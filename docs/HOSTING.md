@@ -1234,6 +1234,11 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **December 26 4:51 PM ET, on the user's yes ("put those three phones on the front page", 4:06 PM) (`ad1829d88`, branch `front-phones`, no migration): release 5.30, the app itself on the front page** ([RELEASE-FRONT-PAGE.md](RELEASE-FRONT-PAGE.md), "The app's screens in the phones"). 27 files.
+  Up in 3 seconds, nobody on for twenty minutes. Its own tests (90 passed, 1 skipped), every stop looked at at two sizes on the branch, and the live page opened as a stranger after: right.
+  - **Weight:** 81 KB compressed, as before; about 25 KB of screens come after the first one's up, from the site's own address (the page's rule on what it may fetch says so now).
+  - **The pictures are on the PC that builds** (`~/.gys/front-page`), not in the repo: build this page's releases there.
+  - **The way back:** rollback.sh to 5.29.
 - **December 26 4:10 PM ET, on the user's yes ("Sports schedule can go live", 4:00 PM) (`77c4658a7`, branch `schedule-two`, no migration): release 5.29, a league's Schedule two across** ([schedule-two-shape.md](design-round/schedule-two-shape.md)). 20 files.
   Up in 3 seconds, five quiet minutes before, twenty before a kickoff. Types, and the 57 tests that name its files (56 passed, 1 skipped); the whole set had run on the branch.
   - **Asked of the server:** your team's section reads that one matchup as its own page does (a read each for a team you follow, when the page opens). Nothing new is polled.

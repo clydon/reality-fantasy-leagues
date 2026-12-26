@@ -17,9 +17,11 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = release 5.29, 77c4658a7, December 26, 2026, 4:10 PM ET)
+## Live (production = release 5.30, ad1829d88, December 26, 2026, 4:51 PM ET)
 
 Newest first. The plan or archive section named holds the detail.
+- **The app itself on the front page: live since 5.30, December 26** (branch `front-phones`; [RELEASE-FRONT-PAGE.md](RELEASE-FRONT-PAGE.md)). No migration. The user: "We can show a populated, exciting real view of the app so expectations are met", and "make sure the first examples they see are more in line with where our app shines": competition and reality shows first, scripted ones after.
+  - *To know:* three phones (the party; the comments, under a television; Home, from show to show), each the app's real screen copied by a script from a made-up couch, never drawn. **After a release that changes one of those screens, copy it again** (`scripts/front/screens.js`; its head and the doc say how). "Your own pace" stays as it was, their word. Nothing scripted in the first eight shows of the first screen.
 - **A league's Schedule two across: live since 5.29, December 26** (branch `schedule-two`; [schedule-two-shape.md](design-round/schedule-two-shape.md)). No migration. The user: "it's too much scrolling just to see schedule and your picks. Your team can have its own section ... with the right column showing useful stats for that upcoming game".
   - *For the user:* "Your team's on top with what's worth knowing beside it, then every other game two across, your pick the lit side. A whole week is two and a half screens; it was five."
   - *To know:* the first line of the stats is the one to know ("Jets favored by 3"); it turns to what matters now once the game's on, and to how it was won after. With scores hidden it says only what isn't a result. The filters are behind the funnel. At 320 wide it's one across. Every league has it.
