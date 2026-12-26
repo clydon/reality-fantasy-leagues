@@ -13,6 +13,7 @@ import { readRoom, writeMe, writeRoom, type Me } from "../keep";
 import { MeRow } from "../me";
 import { AskingContext, Bar, Fields, Fit, ordinal, Sheet } from "../parts";
 import { CrownContext, FacesContext, MeContext, Pet } from "../pet";
+import { faceOf } from "./link";
 import { About, Btn, Code, CodeSheet, Note, Over, Say } from "./kit";
 import { gameLine, Lobby, WHY_TV } from "./lobby";
 import { HalfRowLine, HalfTile, roomFor } from "./half-card";
@@ -61,11 +62,11 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone }: { base: stri
 
   // Whatever a person did waits for this television: their name on the list too.
   const who = useMemo(() => (g ? g.people(now) : s.who), [g, now, s.who]);
-  const faces = useMemo(() => new Map(s.who.filter((w) => w.id !== s.me).map((w) => [w.id, { animal: w.animal, colour: w.colour }])), [s.who, s.me]);
+  const faces = useMemo(() => new Map(s.who.filter((w) => w.id !== s.me).map((w) => [w.id, { face: faceOf(w), colour: w.colour }])), [s.who, s.me]);
   const names = useMemo(() => new Map(s.who.map((w) => [w.id, w])), [s.who]);
   const mine = s.me ? names.get(s.me) : null;
   // The room may have given you another colour: nobody's a twin here.
-  const seenAs = useMemo<Me | null>(() => (mine && me ? { ...me, animal: mine.animal, colour: mine.colour, name: mine.name } : me), [mine, me]);
+  const seenAs = useMemo<Me | null>(() => (mine && me ? { ...me, face: faceOf(mine), colour: mine.colour, name: mine.name } : me), [mine, me]);
   const half = g ? g.trivia(now) : null;
   // Whoever's in front at trivia wears it while it's fought over, and keeps it once it's on: till half-time, when it's anybody's again.
   const wear = half ? half.crowns.join() : null;

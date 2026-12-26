@@ -1,6 +1,9 @@
 // What the page keeps on the phone (docs/PLAN-guests.md, slice 1): you, and each game you're in. Its own names, none of them the app's, and
 // never needed: with nothing kept (a private window), a game lasts as long as the page does.
 import type { GameOn } from "../../rooms/src/protocol";
+import { faceUri } from "../new/ui/face-art";
+import { dealtFace, partsOf } from "../lib/faces";
+import { isPaletteColour } from "../lib/people";
 import type { Saved } from "./alone";
 import type { Mine } from "./room/together";
 
@@ -8,7 +11,8 @@ const PRE = "gys-play:";
 const GAMES = 8;
 
 export interface Me {
-  animal: string;
+  /** Their face, by its code (src/lib/faces.ts). */
+  face: string;
   colour: string;
   name: string;
 }
@@ -29,8 +33,14 @@ function write(key: string, v: unknown) {
   }
 }
 
-export const readMe = () => read<Me>("me");
-export const writeMe = (me: Me) => write("me", me);
+/** Whoever this phone's was: one from when they were animals keeps their name and their color, and is dealt a face. */
+export function readMe(): Me | null {
+  const m = read<Me & { animal?: string }>("me");
+  if (!m || typeof m !== "object") return null;
+  return { face: partsOf(m.face) ? m.face : dealtFace(`${m.animal}${m.name}`), colour: isPaletteColour(m.colour) ? m.colour : "#5089c9", name: typeof m.name === "string" ? m.name.slice(0, 15) : "" };
+}
+/** `drawn`: the face as a picture, for the front page's line (src/front2/yours/line.js), which hasn't the drawing. `animal`: for a page from before, still open or come back to. */
+export const writeMe = (me: Me) => write("me", { ...me, drawn: faceUri(me.face, me.colour, 60), animal: "owl" });
 
 export const keyOf = (event: string, mode: Saved["mode"]) => `game:${event}:${mode}`;
 export function readGame(event: string, mode: Saved["mode"]): Saved | null {

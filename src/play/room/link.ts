@@ -2,6 +2,7 @@
 // been told put together, and the room's clock. It decides nothing, and it's the only thing on this page that speaks to the room: about twenty
 // messages (rooms/src/protocol.ts In), with nowhere to put anything else.
 import { CLOSED, SAY_EVERY_MS, type Asker, type Body, type Call, type Found, type GameOn, type In, type Line, type Meta, type No, type Out, type Quiz, type Vote, type Who } from "../../../rooms/src/protocol";
+import { dealtFace, partsOf } from "../../lib/faces";
 
 export type { Asker, Body, Call, Found, GameOn, Line, Meta, No, Quiz, Vote, Who };
 
@@ -53,10 +54,13 @@ export function told(s: Told, o: Out): Told {
   return n;
 }
 
+/** Somebody's face, as the room says it; dealt by who they are where it's a room from before it did. */
+export const faceOf = (x: { id?: string; name: string; face?: string }) => (partsOf(x.face) ? x.face! : dealtFace(x.id ?? x.name));
+
 export interface Joining {
   key: string;
   name: string;
-  animal: string;
+  face: string;
   colour: string;
   /** No name typed: the room makes it one of a kind. */
   auto: boolean;
