@@ -3,6 +3,7 @@
 // Start a game's wall with no server up (scripts/dev-test/wall-shots.js): the app's own Start a game, opened on what its routes answered (scripts/dev-test/wall-world.js). Nothing's kept or sent.
 //   ?w=<world>            which season it's on
 //   &view=covers          every cover there is instead, at the wall's size; &size=wide|head for the other two, &sport=1 for a sport's, &from=24 for the ones after the first 24 (a picture has room for no more)
+//   &view=night           the covers alone for one night, as they stand on a page of somebody else's (start/night-kinds.tsx); what's tapped is written over them
 //   &couch=1|12           a couch of that many in place of theirs
 //   &length=next|few      as a door that asked for it opens it; &ready=<kind>: straight onto one
 //   &words=sure|choice|none|away|wait   what our describer said to words that were typed
@@ -19,6 +20,8 @@ import { CoverProvider } from "../../covers/parts";
 import { seatsOf, useShowWorld } from "../../covers/use-world";
 import type { Home, WizardOptions } from "../../data";
 import type { CastStats } from "@/lib/game/cast-stats";
+import { NightKinds } from "../../start/night-kinds";
+import { useOn } from "../../start/use-on";
 import { SessionProvider } from "../../session";
 import { ToastHost } from "../../ui/toast";
 
@@ -109,6 +112,17 @@ function Covers({ w, size, sport, from }: { w: World; size: CoverSize; sport: bo
   );
 }
 
+function Night({ w }: { w: World }) {
+  const on = useOn(w.wizard, w.couchId);
+  const [tapped, setTapped] = useState("Nothing tapped");
+  return (
+    <div className="px-4 py-5">
+      <p data-night-tapped className="mb-3 text-body-small">{tapped}</p>
+      {on && <NightKinds on={on} onPick={(x) => setTapped(`${x.name}, ${JSON.stringify(x.g.spec.span)}`)} />}
+    </div>
+  );
+}
+
 export function Lab({ q }: { q: Record<string, string> }) {
   const [w, setW] = useState<World | null>(null);
   const [qc] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity, refetchOnMount: false } } }));
@@ -126,14 +140,14 @@ export function Lab({ q }: { q: Record<string, string> }) {
         qc.setQueryData(["new-design", "saved-games"], { games: [] });
         setW(at);
         if (q.words) said(at, q.words);
-        if (q.view !== "covers") openStartGame({ screen: q.words ? "describe" : undefined, seasonId: at.seasonId, couchId: at.couchId, length: (q.length as "next") ?? null, ready: q.ready ?? null });
+        if (!q.view) openStartGame({ screen: q.words ? "describe" : undefined, seasonId: at.seasonId, couchId: at.couchId, length: (q.length as "next") ?? null, ready: q.ready ?? null });
       });
   }, [q, qc]);
   if (!w) return null;
   return (
     <QueryClientProvider client={qc}>
       <SessionProvider me={{ id: w.home.user.id, name: w.home.user.name, isSuperAdmin: false, viewingAs: null, impersonating: false, impersonatingUntil: null, face: null, hub: null } as never}>
-        {q.view === "covers" ? <Covers w={w} size={(q.size as CoverSize) ?? "tile"} sport={!!q.sport} from={q.from ? Number(q.from) : 0} /> : <StartGameSheets />}
+        {q.view === "covers" ? <Covers w={w} size={(q.size as CoverSize) ?? "tile"} sport={!!q.sport} from={q.from ? Number(q.from) : 0} /> : q.view === "night" ? <Night w={w} /> : <StartGameSheets />}
         <ToastHost />
       </SessionProvider>
     </QueryClientProvider>
