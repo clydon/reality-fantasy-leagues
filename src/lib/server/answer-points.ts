@@ -92,14 +92,14 @@ export interface Walked {
  * (StateLogic.AnswerLogic.walk), so it ends, and knocks anyone out, only as far as they've seen, and the copy carries the walk
  * (withWalk) for everything the engine reads of it: its end (lastEpisode, gameOver, spanView), the scores' `out` and the rank. A
  * state that already carries the walk of exactly what this viewer sees (asItStands', nothing hidden from them) keeps it. `rows`:
- * the game's answers when they've been read already.
+ * the game's answers when they've been read already; `extra`: what the server adds to its facts (serverFacts), when that has.
  */
-export async function walked(o: { leagueId: string; state: LeagueState; playerId: string | null; mark: number | null; rows?: AnswerRow[] }): Promise<Walked> {
+export async function walked(o: { leagueId: string; state: LeagueState; playerId: string | null; mark: number | null; rows?: AnswerRow[]; extra?: Partial<AnswerFacts> }): Promise<Walked> {
   const A = StateLogic.AnswerLogic;
   const seen = StateLogic.GhostLogic.viewFor(o.state, o.playerId, o.mark);
   // Its answers; and the format's groups, the trivia key and the episode facts (A13), read once (the seen copy and the one cut at the
   // game's end have the same cast).
-  const [all, extra] = await Promise.all([o.rows ?? (keepsAnswers(o.state) ? storedAnswers(o.leagueId) : []), serverFacts(o.state, seen, o.leagueId, o.mark)]);
+  const [all, extra] = await Promise.all([o.rows ?? (keepsAnswers(o.state) ? storedAnswers(o.leagueId) : []), o.extra ?? serverFacts(o.state, seen, o.leagueId, o.mark)]);
   const factsOf = (v: LeagueState): AnswerFacts => ({ ...A.facts(v), ...extra });
   // Step C2 part 4c: a draft's own questions, graded on the viewer's own copy and carried on it as the draft's lines, so its table, its
   // series and what reads them (its knockouts, head to head, teams, a handicap) count them as far as they've seen.
@@ -515,7 +515,7 @@ export async function draftLines(o: { leagueId: string; state: LeagueState; play
  * The same for the hub's standings (couch-hub.ts standingOf), with the episode it's through and whether it's over. `rows`:
  * the game's answers when they've been read already (the hub reads its standing now and one episode back).
  */
-export async function answerStanding(o: { leagueId: string; state: LeagueState; playerId: string | null; mark: number | null; rows?: AnswerRow[] }) {
+export async function answerStanding(o: Parameters<typeof walked>[0]) {
   if (!StateLogic.piecesOf(o.state).hasQuestions) return undefined;
   const w = await walked(o);
   // Through its last episode: its span's end, or where it ended early (step A11 part 2b).

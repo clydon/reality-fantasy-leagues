@@ -7,7 +7,7 @@ import { tableOf } from "@/lib/game/game-view";
 import { asksMore, tapOn, type Edge, type Held, type Open, type Tap } from "@/lib/game/game-taps";
 import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueState } from "@/lib/game/types";
-import { keepsAnswers, storedAnswers, answerStanding, walked, type AnswerRow } from "./answer-points";
+import { answerStanding, keepsAnswers, serverFacts, storedAnswers, walked, type AnswerRow } from "./answer-points";
 import { HttpError } from "./db";
 import { putFresh } from "./game-fresh";
 
@@ -142,22 +142,23 @@ export function putSafe(s: LeagueState, t: Tap, open: Open, pg: PageFacts, ctx: 
 
 // ---------- the guard ----------
 
-/** Everybody's points and place after each episode a game has played, as the stored game has them, in the order of its table. `rows`: its answers, read in the write that's being made. */
+/** Everybody's points and place after each episode a game has played, as the stored game has them, in the order of its table. `rows`: its answers, read in the write that's being made. (What the server
+ *  knows of its questions is read once, not once a night: each night is graded on the answers there were for it and the ones before.) */
 export async function playedOf(leagueId: string, s: LeagueState, rows?: AnswerRow[]): Promise<string[]> {
   const from = StateLogic.startEpisode(s);
   const last = StateLogic.SpoilerLogic.latestWithResults(s);
   if (from === null || !last) return [];
   const sheet = !!StateLogic.piecesOf(s).hasQuestions;
+  const all = keepsAnswers(s) ? (rows ?? (await storedAnswers(leagueId))) : [];
+  const extra = keepsAnswers(s) ? await serverFacts(s, s, leagueId) : {};
+  const round = (n: number) => Math.round(n * 1000) / 1000;
   const out: string[] = [];
   for (let n = from; n <= last; n++) {
+    const o = { leagueId, state: s, playerId: null, mark: n, rows: all.filter((r) => r.episode <= n), extra };
     if (sheet) {
-      const at = await answerStanding({ leagueId, state: s, playerId: null, mark: n, rows });
-      const points = s.players.map((p) => [p.id, Math.round((at?.right(p.id) ?? 0) * 1000) / 1000] as const);
-      out.push(JSON.stringify([n, points, tableOf(at!.view, "", () => null, at!.right).map((r) => [r.playerId, r.place])]));
-    } else {
-      const { view } = await walked({ leagueId, state: s, playerId: null, mark: n, rows });
-      out.push(JSON.stringify([n, tableOf(view, "", () => null).map((r) => [r.playerId, r.place, Math.round((r.total ?? 0) * 1000) / 1000, r.points ?? 0])]));
-    }
+      const at = (await answerStanding(o))!;
+      out.push(JSON.stringify([n, s.players.map((p) => [p.id, round(at.right(p.id))]), tableOf(at.view, "", () => null, at.right).map((r) => [r.playerId, r.place])]));
+    } else out.push(JSON.stringify([n, tableOf((await walked(o)).view, "", () => null).map((r) => [r.playerId, r.place, round(r.total ?? 0), r.points ?? 0])]));
   }
   return out;
 }
