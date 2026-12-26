@@ -113,7 +113,7 @@ async function main() {
       await p.locator("[data-game-title] [data-game-menu-open]").click();
       await p.locator('[data-game-menu] :text-is("Manage this game")').click();
       await p.locator(`[data-game-settings="${L.lineup}"]`).waitFor({ timeout: 20000 });
-      check(/Lineup League/.test(await p.locator("[data-pushed-back], button:has-text('Lineup League')").first().innerText().catch(() => "")), "alex · from the game's ⋯ menu (Manage this game), Back named for the game");
+      check(/Lineup League/.test(await p.locator("button:has-text('Lineup League'):visible").first().innerText().catch(() => "")), "alex · from the game's ⋯ menu (Manage this game), Back named for the game");
     });
     await as("jordan", `/show/${S}/game/${L.lineup}`, async (p) => {
       await p.locator("[data-game-page]").waitFor({ timeout: 45000 });
