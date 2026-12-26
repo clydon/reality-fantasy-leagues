@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { AuctionLot } from "@/lib/game/draft-view";
 import type { DraftGame } from "../data";
+import { colourAsField } from "@/lib/people";
 import { colourField } from "../sports/team-field";
 import { Avatar } from "../ui/bars";
 import { FitName } from "../ui/fit-line";
@@ -92,7 +93,7 @@ export function AuctionOpening({ game, name, only = null, onDone }: { game: Draf
             <div
               data-auction-winner={called(lot.playerId)}
               className={`nd-rise flex flex-none items-center gap-3 px-4 py-3 ${seat(lot.playerId)?.you ? "shadow-[inset_0_2px_0_#fff]" : ""}`}
-              style={{ animationDelay: `${LAND}ms`, background: `linear-gradient(90deg, ${colourField(look.colour(idOf(lot.playerId)), "lit")} 20%, transparent)` }}
+              style={{ animationDelay: `${LAND}ms`, background: `linear-gradient(90deg, ${colourField(colourAsField(look.colour(idOf(lot.playerId))), "lit")} 20%, transparent)` }}
             >
               <Avatar id={idOf(lot.playerId)} name={called(lot.playerId)} size={56} colour={look.colour(idOf(lot.playerId))} />
               <span className="min-w-0 flex-1">

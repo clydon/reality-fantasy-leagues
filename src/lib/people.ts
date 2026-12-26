@@ -109,6 +109,10 @@ export function colourAsText(colour: string): string {
   return at;
 }
 
+/** A person's colour as a field behind something (sports/team-field.ts colourField, which deepens it). The pale warm ones come out of that gold, which only ever means something's
+ *  due, so theirs is a slate. */
+export const colourAsField = (colour: string) => (["#cfc8bb", "#f5e3bf", "#b9a083"].includes(colour) ? "#7c86a3" : colour);
+
 /** A name's first letter, for a face with nothing drawn on it; an emoji whole (its first half alone is a broken character). */
 export const initialOf = (name: string): string => ([...name.trim()][0] ?? "").toUpperCase();
 

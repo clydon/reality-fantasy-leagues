@@ -3,6 +3,7 @@
 // Who won, and whoever came near on their steps (docs/design-round/guests-shape.md, the podium): the last page of a game, and of a night kept from one
 // (src/new/party). Whose each face is, is whoever's drawing it to say (pet.tsx's contexts).
 import type { ReactNode } from "react";
+import { colourAsField } from "../lib/people";
 import type { NightRow } from "../lib/sports/call-points";
 import { colourField } from "../new/sports/team-field";
 import { wonWords, YOU } from "./alone";
@@ -32,7 +33,7 @@ export function Podium({ rows: table, me, colour, what, game, played, room, note
   const you = table.find((r) => r.you)!;
   const { stands, more } = standsOf(table);
   const ranked = table.filter((r) => r.place != null).length;
-  const field = ((c) => (c === "#cfc8bb" ? "#7c86a3" : c))(colour ?? "#39435a");
+  const field = colourAsField(colour ?? "#39435a");
   const name = (r: NightRow) => (r.you ? calledOf(me) : r.name);
   const front = table.filter((r) => r.place === 1).length;
   const said = ((w) => (left && w.line ? { ...w, line: front === 1 ? "was in front" : "were in front" } : w))(wonWords(table, name, what));
