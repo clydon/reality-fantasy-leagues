@@ -904,7 +904,7 @@ declare const StateLogic: {
     captainFor(state: LeagueState, epId: string, playerId: string): string | null;
     /** Whether a seat's lineup has nobody as captain while it could: a move of its own. */
     captainNeeded(state: LeagueState, epId: string, playerId: string): boolean;
-    validateCaptain(state: LeagueState, epId: string, playerId: string, castawayId: string | null, lineup?: string[]): string | null;
+    validateCaptain(state: LeagueState, epId: string, playerId: string, castawayId: string | null, lineup?: string[], now?: number): string | null;
     setCaptain(state: LeagueState, epId: string, playerId: string, castawayId: string | null): boolean;
     /** A sport's one-game draft that picks who plays: each seat's first lineup from its picks once the draft's done (BACKLOG 471). */
     firstLineups(state: LeagueState): boolean;
@@ -1600,8 +1600,8 @@ declare const StateLogic: {
   draftFits(state: LeagueState, picked: string[], candidates: string[], g?: unknown, prices?: Map<string, number>): string[];
   draftFitsFor(state: LeagueState, playerId: string, candidates?: string[]): string[];
   activeRosterLineupFor(state: LeagueState, epId: string, playerId: string): string[];
-  setActiveRosterLineup(state: LeagueState, epId: string, playerId: string, castawayIds: string[]): boolean;
-  setActiveRosterCaptain(state: LeagueState, epId: string, playerId: string, castawayId: string | null): boolean;
+  setActiveRosterLineup(state: LeagueState, epId: string, playerId: string, castawayIds: string[], now?: number): boolean;
+  setActiveRosterCaptain(state: LeagueState, epId: string, playerId: string, castawayId: string | null, now?: number): boolean;
   lockActiveRosterLineups(state: LeagueState, epId: string): boolean;
   unlockActiveRosterLineups(state: LeagueState, epId: string): boolean;
   addScoringEvent(state: LeagueState, epId: string, type: string, castawayId: string, units?: number | null): ScoringEvent | null;

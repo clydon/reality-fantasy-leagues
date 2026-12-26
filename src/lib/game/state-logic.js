@@ -5458,13 +5458,13 @@ class ActiveRosterLogic {
   }
   // Null when naming `castawayId` captain for the episode is fine (null: no captain), else why not -- as validateLineup says
   // it (the episode, its lock, the game's span, the player), against `lineup` (the one being set with it) or the one they have.
-  static validateCaptain(state, epId, playerId, castawayId, lineup){
+  static validateCaptain(state, epId, playerId, castawayId, lineup, now){
     if(!ActiveRosterLogic.captainTimes(state)) return 'This game has no captain';
     // BACKLOG 471 (13): a whole team's captain, anyone on it, named until the episode locks (its game's start), as a lineup is.
     if(StatsLogic.wholeTeam(state)){
       const ep = state.episodes.find(e => e.id === epId);
       if(!ep) return 'No such episode';
-      if(ActiveRosterLogic.isLineupLocked(state, epId)) return 'This game has started -- your captain is locked';
+      if(ActiveRosterLogic.isLineupLocked(state, epId, now)) return 'This game has started -- your captain is locked';
       if(!inPlay(state, ep.number)) return 'This game doesn\'t play that episode';
       if(!Core.getPlayer(state, playerId)) return 'No such player';
       const over = KnockoutLogic.moveProblem(state, playerId, ep.number);
@@ -5473,14 +5473,14 @@ class ActiveRosterLogic {
       return ActiveRosterLogic.teamFor(state, ep, playerId).includes(castawayId) ? null : 'Your captain is one of your team';
     }
     const ids = Array.isArray(lineup) ? lineup : ActiveRosterLogic.lineupFor(state, epId, playerId);
-    const problem = ActiveRosterLogic.validateLineup(state, epId, playerId, ids);
+    const problem = ActiveRosterLogic.validateLineup(state, epId, playerId, ids, now);
     if(problem) return problem;
     if(castawayId === null || castawayId === undefined) return null;
     if(!ids.includes(castawayId)) return 'Your captain is one of your starters';
     return null;
   }
-  static setCaptain(state, epId, playerId, castawayId){
-    if(ActiveRosterLogic.validateCaptain(state, epId, playerId, castawayId)) return false;
+  static setCaptain(state, epId, playerId, castawayId, now){
+    if(ActiveRosterLogic.validateCaptain(state, epId, playerId, castawayId, undefined, now)) return false;
     const ep = state.episodes.find(e => e.id === epId);
     if(!ep.captains) ep.captains = {};
     ep.captains[playerId] = castawayId || null;

@@ -7,6 +7,7 @@ import { sportLineup } from "@/lib/sports/lineup-due";
 import { catchingUpMark } from "@/lib/server/late-join";
 import { lateMark } from "@/lib/server/own-pace-seats";
 import { forPlayerChange } from "@/lib/server/change-log";
+import { cameLate, lateMoment, tapOn, tooLate } from "@/lib/server/late-pick";
 
 // Active Roster only: set which of a player's castaways are ACTIVE for this episode (and, set without spoilers, its backups). A member sets
 // their own; the commissioner can set anyone's, same shape as the bet-prediction and pick'em routes.
@@ -22,7 +23,7 @@ export const PUT = apiRoute(
   async (req, { params }: { params: Promise<{ leagueId: string; epId: string; playerId: string }> }) => {
     const { leagueId, epId, playerId } = await params;
     const { user, membership } = await requireLeagueRole(req, leagueId, "member");
-    const body = (await req.json().catch(() => ({}))) as { castawayIds?: string[]; captainId?: string | null; blind?: boolean; backups?: string[] };
+    const body = (await req.json().catch(() => ({}))) as { castawayIds?: string[]; captainId?: string | null; blind?: boolean; backups?: string[]; tapped?: unknown; wall?: unknown; moved?: unknown };
     if (!Array.isArray(body.castawayIds)) throw new HttpError(400, "castawayIds required");
     // Set without spoilers (E3, the user 2026-12-08): a seat behind sets the lineup open ahead of its locked week from the team as it
     // has seen it. Someone who has since left is kept (they score nothing, or the bench fills the spot where the game does); someone
@@ -41,11 +42,12 @@ export const PUT = apiRoute(
       throw new HttpError(403, "You can only set your own lineup");
     }
 
-    const problemIn = (v: LeagueState) =>
-      StateLogic.ActiveRosterLogic.validateLineup(v, epId, playerId, castawayIds) ??
-      (naming ? StateLogic.ActiveRosterLogic.validateCaptain(v, epId, playerId, captainId ?? null, castawayIds) : null);
-    const write = (v: LeagueState) => {
-      StateLogic.setActiveRosterLineup(v, epId, playerId, castawayIds);
+    // `at`: judged as of then, one tapped in time that came late (late-pick.ts); else as it is now.
+    const problemIn = (v: LeagueState, at?: number) =>
+      StateLogic.ActiveRosterLogic.validateLineup(v, epId, playerId, castawayIds, at) ??
+      (naming ? StateLogic.ActiveRosterLogic.validateCaptain(v, epId, playerId, captainId ?? null, castawayIds, at) : null);
+    const write = (v: LeagueState, at?: number) => {
+      StateLogic.setActiveRosterLineup(v, epId, playerId, castawayIds, at);
       // The choice as made without spoilers, for that sheet to show back as it was chosen (who was left out tells nothing); a lineup
       // set any other way drops it. Read by game-view.ts blindLineupOf only; the game scores the lineup above.
       const ep = (v.episodes ?? []).find((e) => e.id === epId) as (LeagueState["episodes"][number] & { lineupsBlind?: Record<string, string[]> }) | undefined;
@@ -54,8 +56,9 @@ export const PUT = apiRoute(
         else if (ep.lineupsBlind && playerId in ep.lineupsBlind) delete ep.lineupsBlind[playerId];
       }
       StateLogic.ActiveRosterLogic.setBackups(v, epId, playerId, backups, chosen.length);
-      if (naming) StateLogic.setActiveRosterCaptain(v, epId, playerId, captainId ?? null);
+      if (naming) StateLogic.setActiveRosterCaptain(v, epId, playerId, captainId ?? null, at);
     };
+    let cameAt: number | null = null;
     await withLeagueLock(leagueId, async (s) => {
       if (blind) castawayIds = castawayIds.filter((id) => (StateLogic.Core.getCastaway(s, id)?.ownerIds ?? []).includes(playerId));
       // A late joiner catching up (StateLogic.GhostLogic): their week, as they see the league.
@@ -67,7 +70,7 @@ export const PUT = apiRoute(
       // Someone playing at their own pace (docs/PLAN-own-pace-games.md): the aired episode, until they've watched it.
       const late = caught === null ? await lateMark(leagueId, s, playerId, epId) : null;
       const mark = caught ?? late;
-      const problem =
+      let problem =
         mark === null
           ? problemIn(s)
           : StateLogic.GhostLogic.applyAs(s, playerId, mark, epId, (v) => {
@@ -76,9 +79,19 @@ export const PUT = apiRoute(
               write(v);
               return null;
             }, { late: late !== null });
+      if (problem && mark === null && playerId === membership.playerId) {
+        // Sent again because its answer was lost on the way: it's in already.
+        const ep = s.episodes.find((e) => e.id === epId) as { lineups?: Record<string, string[]>; captains?: Record<string, string | null> } | undefined;
+        if (JSON.stringify(ep?.lineups?.[playerId]) === JSON.stringify(castawayIds) && (!naming || (ep?.captains?.[playerId] ?? null) === (captainId ?? null))) return;
+        // Tapped before it locked, with no signal: as of then.
+        const at = StateLogic.ActiveRosterLogic.isLineupLocked(s, epId) || StateLogic.gameOf(s).closes === "game" ? await lateMoment(user.id, tapOn(req, body)) : null;
+        if (at !== null && !problemIn(s, at)) [problem, cameAt] = [null, at];
+        else if (tooLate(body.tapped)) problem = tooLate(body.tapped);
+      }
       if (problem) throw new HttpError(400, problem);
-      if (mark === null) write(s);
+      if (mark === null) write(s, cameAt ?? undefined);
     }, forPlayerChange(user.id, membership.playerId, playerId, "lineup", (name) => `Set ${name}'s lineup`, { kind: "lineup", episodeId: epId }));
+    if (cameAt !== null) await cameLate(user.id, leagueId);
     return saved(req);
   }
 );
