@@ -109,7 +109,7 @@ async function claims({ kim, sam, josie }, L) {
   r = await take(sam, L, { addId: c("Ori"), dropId: c("Jelly") });
   check("no free agency before waivers process", r.status === 400 && /isn’t open/.test(r.body.error), r);
 
-  // Processing. Order: Kim (no claim), Sam, Andrew, Josie, Dee.
+  // Processing. Order: Kim (no claim), Sam, Drew, Josie, Dee.
   r = await Ways.runWaivers(sam, L);
   check("only the commissioner can Process now", r.status === 403, r);
   r = await Ways.runWaivers(kim, L);
