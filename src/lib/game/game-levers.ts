@@ -385,5 +385,5 @@ export const extrasOf = (cat: C, s: Spec, pg: PageFacts): string[] => (Array.isA
 /** The kinds one more question can be, by the catalogue's. */
 export const ASK_KINDS: Record<string, string> = {
   out: "Who goes home", winner: "Who wins", who: "Who does it", happens: "Yes or no", count: "How many", ou: "Over or under", most: "Who does most", first: "Who’s first", group: "Which {group}", choice: "Pick a number", order: "In what order", confidence: "Rank them", votes: "How many votes",
-  split: "The final vote", pairs: "Who outlasts", phase: "When it turns", role: "Who’s a traitor", leader: "Top scorer", quote: "Who says it", trivia: "Trivia", chips: "Spread your chips", side: "Who wins it", stat: "Stat leader", total: "Total points", bracket: "The bracket",
+  split: "The final vote", pairs: "Who outlasts", phase: "When it turns", role: "Who’s a traitor", leader: "Top scorer", quote: "Who says it", see: "What’ll happen", trivia: "Trivia", chips: "Spread your chips", side: "Who wins it", stat: "Stat leader", total: "Total points", bracket: "The bracket",
 };

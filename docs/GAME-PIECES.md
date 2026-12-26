@@ -435,6 +435,7 @@ Limits: up to 12 questions a game; an `id` is letters, digits, `.`, `_` or `-`, 
 | `split` | a vote split ("5-2-1") | |
 | `pairs` | for each pair, who outlasts whom | `pairs` 1 to 12, drawn from who's in at the start; asked once |
 | `trivia` | the round's trivia questions (the episode before) | asked each episode |
+| `see` | "Will we see it?": an episode's few yes or no's, `{ [question id]: "yes" or "no" }` | asked each episode, only on a story |
 | `calls` | the show's two calls (Weekly Calls) | a game of its own |
 | `ticket` | a ticket (C6): the questions you put on it and a stake, `{ legs: [ids], stake }`, each leg your own answer to it | settled by its `legs` (below); `legs: { min, max }`, `pays`; a stake (`wager`) |
 | `side` | one of a team game's two sides (sports): its team's id, the faces the server's (`sidesFor`); `draw: true` takes a draw too (soccer's three ways) | settled `final` `winner` (L3 part 2c) |
@@ -475,6 +476,7 @@ players' own mechanics below, which settle the game, never a fact about the show
 | `role` | `who`, `end`, `count` | a secret role (The Traitors' Traitor): who held it, who held it at the end, how many |
 | `fact` | `who` | an episode fact research answers after each episode (today one: `titleQuote`, who says the episode's title) |
 | `trivia` | none | the episode's trivia key (the bot writes a round after each episode) |
+| `see` | none | each yes or no by its own answer, one at a time (`story_questions`, `story_asks`): ChatGPT's, or the couch's own; an open one counts for nobody, and one put right moves the points |
 | `calls` | none | the show's calls (Weekly Calls) |
 | `players` | `majority`, `minority` | the players' own answers: see "The players' own mechanics" |
 | `legs` | none | a ticket's legs (C6): `{ by: "legs", of: [the game's question ids] }`, your own answers to them in the window |
@@ -507,6 +509,7 @@ What's refused here, and why:
 - What's the season's (who wins, where they finish, the jury's split) is asked once, in a game that runs to the season's end.
 - Who stays is one episode's: asked each episode. Which episode a phase starts in is asked once. The boot order asked each
   episode needs a window of several.
+- A story's episode counts as having results once it's aired (`ep.been`, stamped as it's read): its games move on with no research ([PLAN-story-games.md](PLAN-story-games.md)).
 - An episode fact is asked each episode, about that episode; trivia each episode, about the one before (its key is written
   after that one).
 - **An outside number** (A14 part 7, built but off): an episode's TVmaze rating, asked each episode about that one (never once, over a few or
