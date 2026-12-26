@@ -21,8 +21,8 @@ export interface OnNow {
   pg: PageFacts;
   /** The last that's aired or been played. */
   gone: number;
-  /** The most anybody has put on one answer, and on one episode's, the one that's still to come too; and the questions somebody has answered. */
-  answers: { one: number; night: number; asked: ReadonlySet<string> };
+  /** Which of its questions somebody has answered. */
+  answered: ReadonlySet<string>;
 }
 type Can = boolean | Held | null;
 
@@ -63,14 +63,14 @@ export const SAFE: Record<string, (o: OnNow) => Can> = {
     const only = (C.reachOf(o.spec as C.Spec, "matchups", "from", o.pg)?.only ?? []).filter((v) => typeof v === "number" && v > o.gone + 1);
     return only.length > 1 ? { only } : null;
   },
-  // The most a bet can be, down to the most anybody has made.
-  "bank.most": (o) => (o.spec.score?.bank ? { min: Math.max(1, o.answers.night) } : null),
-  "stake.most": (o) => ((o.spec.ask ?? []).some((q: Spec) => typeof q.wager === "number") ? { min: Math.max(1, o.answers.one) } : null),
+  // The most a bet can be. One that's in already stands, whatever it's for; how much it is stays theirs, so it's no floor here.
+  "bank.most": (o) => !!o.spec.score?.bank,
+  "stake.most": (o) => (o.spec.ask ?? []).some((q: Spec) => typeof q.wager === "number"),
   // One more question, asked from the next episode. (A game with lives or knockouts goes by who got one wrong: a new one is a new way out.)
   another: (o) => !!StateLogic.piecesOf(o.s).hasQuestions && !o.spec.score?.lives && !o.spec.rank?.cut && asksMore(o.spec),
   // One nobody has answered yet is still to be made: what it asks, what it's worth, or not at all. (A card's is answered line by line, and a ticket's is what's on it.)
   ask: (o) => {
-    const only = (o.spec.ask ?? []).filter((q: Spec) => !o.answers.asked.has(q.id) && q.answer !== "ticket" && !q.card).map((q: Spec) => q.id as string);
+    const only = (o.spec.ask ?? []).filter((q: Spec) => !o.answered.has(q.id) && q.answer !== "ticket" && !q.card).map((q: Spec) => q.id as string);
     return StateLogic.piecesOf(o.s).hasQuestions && only.length ? { only } : null;
   },
 };
@@ -78,20 +78,9 @@ export const SAFE: Record<string, (o: OnNow) => Can> = {
 /** Whether this game takes any of it now: it's on, whoever's asking runs it, and it's one everybody plays together. (At everybody's own pace there's nobody's "next".) */
 export const changesOn = (s: LeagueState, o: { you: string | null; stage: boolean; started: boolean; over: boolean }): boolean =>
   o.you === "runs" && o.started && !o.over && !o.stage && !StateLogic.StageLogic.on(s) && !StateLogic.GhostLogic.lockedDown(s) && !StateLogic.GhostLogic.ownPace(s);
-/** What anybody has answered (never what they said), and the most that's been bet, on what's been played and on what's next: on one answer, and in one episode. */
-export async function answersIn(leagueId: string, s: LeagueState, client?: PoolClient): Promise<OnNow["answers"]> {
-  const night = new Map<string, number>();
-  const asked = new Set<string>();
-  let one = 0;
-  for (const r of keepsAnswers(s) ? await storedAnswers(leagueId, client) : []) {
-    asked.add(r.question);
-    const stake = Number((r.answer as { stake?: unknown } | null)?.stake) || 0;
-    if (!stake) continue;
-    one = Math.max(one, stake);
-    const at = `${r.playerId}:${r.episode}`;
-    night.set(at, (night.get(at) ?? 0) + stake);
-  }
-  return { one, night: Math.max(0, ...night.values()), asked };
+/** Which of its questions anybody has answered: never who, nor what they said. */
+export async function answeredIn(leagueId: string, s: LeagueState, client?: PoolClient): Promise<ReadonlySet<string>> {
+  return new Set(keepsAnswers(s) ? (await storedAnswers(leagueId, client)).map((r) => r.question) : []);
 }
 /** One that says nothing of what it is: who comes in, how it's run. Nobody's points go by it. */
 export const quiet = (t: Tap): boolean => "run" in t || ("set" in t && Array.isArray(t.set) && t.set[0] === "join");
@@ -125,7 +114,6 @@ export function putSafe(s: LeagueState, t: Tap, open: Open, pg: PageFacts, ctx: 
   if (held && typeof held === "object") {
     const no = new HttpError(409, "It can’t be put to that now");
     if (held.only && !held.only.some((v) => same(v, to))) throw no;
-    if (held.min !== undefined && typeof to === "number" && to < held.min) throw no;
     if (held.parts) {
       const [change, control] = key.split(".");
       const was = (C.controlsFor(StateLogic.gameOf(s) as unknown as C.Spec, change, pg).find((c) => c.id === control)?.value ?? []) as unknown[];

@@ -36,7 +36,7 @@ function on(id, { played = 5, change } = {}) {
     ep.scoringEvents.push({ id: `e${n}`, type: "individualImmunity", castawayId: `c${(n * 5) % 20}` }, { id: `f${n}`, type: "rewardWin", castawayId: `c${(n * 5 + 6) % 20}` });
     ep.resultsStage = "final";
   }
-  return { s, pg, ctx: page.ctx, now: () => ({ s, spec: S.gameOf(s), pg, gone: played, answers: { one: 0, night: 0, asked: new Set() } }) };
+  return { s, pg, ctx: page.ctx, now: () => ({ s, spec: S.gameOf(s), pg, gone: played, answered: new Set() }) };
 }
 const tap = (g, t) => putSafe(g.s, t, safeOpen(g.now()), g.pg, g.ctx, g.now().gone + 1);
 const refused = (g, t, why = /can’t be put to that now/) => assert.throws(() => tap(g, t), (e) => e.status === 409 && why.test(e.message), JSON.stringify(t));
@@ -107,10 +107,12 @@ test("a final's size and when it begins, while it hasn't", async () => {
   assert.equal(safeOpen(late.now())["matchups.playoffs"], undefined, "it's the final next");
 });
 
-test("the most a bet can be, never under one that's been made; and one more question, from the next episode", async () => {
+test("the most a bet can be; and one more question, from the next episode", async () => {
   const bank = on("bank");
   const o = bank.now();
-  assert.deepEqual(safeOpen({ ...o, answers: { one: 60, night: 150, asked: new Set() } })["bank.most"], { min: 150 });
+  assert.equal(safeOpen({ ...o, answered: new Set(["who"]) })["bank.most"], true);
+  assert.ok(tap(bank, { set: ["bank", "most", 200] }));
+  assert.equal(S.gameOf(bank.s).score.bank.most, 200);
   const sheet = on("sheet");
   assert.equal(safeOpen(sheet.now()).another, true);
   const n = S.gameOf(sheet.s).ask.length;
@@ -124,7 +126,7 @@ test("the most a bet can be, never under one that's been made; and one more ques
   assert.equal(safeOpen(on("calls").now()).another, undefined);
   // The one that's just been put in is still to be made; those somebody has answered are as they are.
   const ids = S.gameOf(sheet.s).ask.map((q) => q.id);
-  const some = () => ({ ...sheet.now(), answers: { one: 0, night: 0, asked: new Set(ids.slice(0, n)) } });
+  const some = () => ({ ...sheet.now(), answered: new Set(ids.slice(0, n)) });
   assert.deepEqual(safeOpen(some()).ask, { only: [ids[n]] });
   const put = (t) => putSafe(sheet.s, t, safeOpen(some()), sheet.pg, sheet.ctx, 6);
   assert.ok(put({ ask: [n, "points", 5] }));

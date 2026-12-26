@@ -131,13 +131,13 @@ One closed line at the foot (`advanced.tsx`): every other thing the engine can c
 ## As built: what can change while it's on (piece C, branch `game-safe`)
 
 - **One table says what, and to what** (`server/game-safe.ts` `SAFE`), for the page and the server alike. A captain and what they're worth, till one's been named in an episode that's been played. Any part of the season still to come counting double, on or off, and by how much while all of them are. How many play off,
-  and when that begins, while it hasn't. The most a bet can be, never under one that's been made. One more question, and any that nobody's answered. How many play, what happens when somebody's out, who can join and how long it runs were the page's already. The rest is under "Already set".
+  and when that begins, while it hasn't. The most a bet can be (one that's in already stands, and how much it is isn't said to whoever runs it). One more question, and any that nobody's answered. How many play, what happens when somebody's out, who can join and how long it runs were the page's already. The rest is under "Already set".
 - **One guard over every change there is** (`standsAt`, `unmoved`): everybody's points and place after each episode that's been played, worked out before and after, for everybody, as the stored game has them. One that would move any of them isn't made: "That would change points you've already played for". It's measured from the
   game as it's stored, before a sheet that's sent again is taken back to be done again. (The Scoring page's own numbers count every episode again on purpose, and say so.)
 - **A question put in now is asked from the next one** (the engine's `since`, `AnswerLogic.askedBy`): it has no place on a night that's been, nothing's owed for it and no jackpot has been building. How it works says "From Episode 6".
 - **What it leaves alone:** a game at everybody's own pace (nobody's "next" is anybody else's), one in stages, one that's frozen or over, and lives or knockouts for a new question (it'd be a new way out). A question somebody has answered stays as it was asked; so does a card's line, and a ticket.
 - **Undo** is there till the next one airs, as every change's is, so nothing's been played by what it takes back. A question goes back out only while nobody's answered it.
-- **On the page:** what can still be put in is under Extras, as before it starts (a captain, a double episode). An episode that's been is ticked and dim where it counted double, and can't be tapped. A bet's most goes no lower than somebody has gone.
+- **On the page:** what can still be put in is under Extras, as before it starts (a captain, a double episode). An episode that's been is ticked and dim where it counted double, and can't be tapped.
 - **Checks:** `tests/game-safe.test.js` (each of them open and shut; a captain and a doubled episode changed after the fact, and refused), `tests/question-since.test.js`, `check-board-saves.js` on a game that's on (made, said, undone, nobody's points moved, a past night without the new question).
 
 ### Everything the engine takes that nothing set (the list for piece B)

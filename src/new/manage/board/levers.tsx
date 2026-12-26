@@ -100,18 +100,10 @@ function OwnAmount({ v, other, x, onSet, line = false }: { v: number; other: { m
 /** The kinds that are drawn as a list, not as one value. */
 const LISTS: ReadonlySet<Control["kind"]> = new Set(["counts", "amounts", "checklist", "part", "parts", "when", "texts", "text"]);
 
-/** How far something goes, and of that only what it's held to: no less than so much, and of a list of the season's parts only these to put in or take out. */
-function narrowed(reach: Reach, held: Held, v: unknown): Reach {
-  const low = held.min ?? -Infinity;
-  const is = (x: unknown, y: unknown) => JSON.stringify(x) === JSON.stringify(y);
-  const can = (x: unknown) => !held.parts || held.parts.some((y) => is(x, y));
-  return {
-    ...reach,
-    ...(reach.min !== undefined ? { min: Math.max(reach.min, low) } : {}),
-    ...(reach.options ? { options: reach.options.filter(([o]) => typeof o !== "number" || o >= low) } : {}),
-    ...(reach.other ? { other: { ...reach.other, min: Math.max(reach.other.min, low) } } : {}),
-    ...(held.parts ? { only: (reach.only ?? []).filter(can), stuck: (Array.isArray(v) ? v : []).filter((x) => !can(x)) } : {}),
-  };
+/** How far a list of the season's parts goes, and of that only what it's held to: these to put in or take out, and the rest as they are. */
+function narrowed(reach: Reach, parts: readonly unknown[], v: unknown): Reach {
+  const can = (x: unknown) => parts.some((y) => JSON.stringify(x) === JSON.stringify(y));
+  return { ...reach, only: (reach.only ?? []).filter(can), stuck: (Array.isArray(v) ? v : []).filter((x) => !can(x)) };
 }
 
 /** Drawn by the kind of thing it is, and offered only at what this game can really have: the catalogue's own reach (reachOf), or what the server holds it to (`held`). Null where there's
@@ -122,10 +114,11 @@ export function Lever({ s, pg, change, c, onSet, held = null, fixed = false, mov
   const key = `${change}.${c.id}`;
   const name = sayOf(change, c, board.words, s);
   const v = c.value ?? c.def;
-  // Held, and no further: as far as the catalogue goes, and of that only so much (a game that's on: what's still to come, no less than somebody has bet).
-  const narrows = !!held && !held.only && (held.parts !== undefined || held.max === undefined);
+  // Held, and no further: as far as the catalogue goes, and of that only what's still to come (a game that's on).
+  const parts = held?.parts;
+  const narrows = !!parts;
   const full = useMemo(() => (fixed || (held && !narrows) ? null : question !== null ? C.reachOfQuestion(s, question, c.id, pg) : C.reachOf(s, change, c.id, pg)), [s, change, c.id, pg, fixed, held, narrows, question]);
-  const reach = useMemo(() => (full && narrows ? narrowed(full, held!, v) : full), [full, narrows, held, v]);
+  const reach = useMemo(() => (full && parts ? narrowed(full, parts, v) : full), [full, parts, v]);
   if (fixed) {
     const words = valueOf({ change, c }, board.words);
     if (!words) return null;
