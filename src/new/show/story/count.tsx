@@ -134,7 +134,7 @@ export function CountedByYou({ seasonId, couchId, alone, people, onOpen }: { sea
   return (
     <section data-counted className="px-4 pt-8">
       <h2 className="type-section">{alone || data!.people < 2 ? "What you counted" : "What your couch counted"}</h2>
-      {data!.people > 1 && <p className="type-small mt-0.5 text-muted-foreground">{`${data!.people} of you counted. Where you differ, it’s the middle number`}</p>}
+      {data!.people > 1 && <p className="type-small mt-0.5 text-muted-foreground">{data!.people === 2 ? "Two of you counted. Where you differ, it’s the higher number" : `${data!.people} of you counted. Where you differ, it’s the middle number`}</p>}
       {things.map(({ w, rows }) => (
         <div key={w.id} data-counted-what={w.id} className="border-b border-border py-3.5 last:border-b-0">
           <h3 className="type-row mb-2">{w.label}</h3>

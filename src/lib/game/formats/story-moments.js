@@ -97,10 +97,11 @@ function watchOf(blocks) {
     .slice(0, WATCH_MOST);
 }
 
-/** The middle number of what several people counted: half a step down between two, so nobody runs it up by themselves. */
+/** What several people's counts come to: the middle number, so nobody runs it up by themselves; between two in the middle the higher, since a tap's forgotten far oftener than it's made by
+ *  mistake (the user's yes, 2026-12-26). */
 function middleOf(counts) {
   const s = [...counts].sort((a, b) => a - b);
-  return s.length ? s[Math.floor((s.length - 1) / 2)] : 0;
+  return s.length ? s[Math.floor(s.length / 2)] : 0;
 }
 
 /** Whether a story's rulebook is to be read with only what holds: not for a game that keeps the rules it was made with. */

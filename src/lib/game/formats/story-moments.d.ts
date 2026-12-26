@@ -15,7 +15,7 @@ export function byHand(m: Moment): boolean;
 export function holdsOnStory(m: Moment, blocks: RulebookBlocks): boolean;
 /** What whoever's watching a story can count by eye, up to three. */
 export function watchOf(blocks: unknown): { id: string; label: string }[];
-/** The middle number of what several people counted. */
+/** The middle number of what several people counted; the higher of two in the middle. */
 export function middleOf(counts: number[]): number;
 export function pares(blocks: unknown): boolean;
 /** The ids results are recorded under of what a story's rulebook has that doesn't hold; empty for any other show. */

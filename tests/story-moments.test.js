@@ -75,10 +75,11 @@ test("what a story's watchers can count: what setup asked for, else what our AI 
   assert.deepEqual(S.watchOf(LIBRARY["below-deck"].blocks), []);
 });
 
-test("several people counting: the middle, half a step down between two", () => {
+test("several people counting: the middle, and the higher of two", () => {
   assert.equal(S.middleOf([]), 0);
   assert.equal(S.middleOf([4]), 4);
-  assert.equal(S.middleOf([2, 9]), 2);
+  assert.equal(S.middleOf([2, 9]), 9, "a tap's forgotten oftener than it's made by mistake");
+  assert.equal(S.middleOf([1, 2, 4, 9]), 4);
   assert.equal(S.middleOf([9, 2, 3]), 3);
   assert.equal(S.middleOf([0, 0, 50]), 0, "one person can't run it up");
 });
