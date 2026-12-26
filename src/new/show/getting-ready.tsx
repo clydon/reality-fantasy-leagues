@@ -5,10 +5,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import { User } from "lucide-react";
 import { etaWords, fillLine, restWords, stepShare, type FillStep, type TileState } from "@/lib/season-fill";
 import { AskAiPasteSheet, type AnswerCheck } from "../backstage/ask-ai";
-import { fill, useFill, type FillState } from "../data";
+import { fill, useFill, useHome, type FillState } from "../data";
+import { paths } from "../routes";
 import { useShowColour } from "../tune-in";
 import { useNow } from "../ui/bars";
-import { Btn } from "../ui/parts";
+import { Btn, BtnLink } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { useWakeLock } from "../ui/keep-awake";
@@ -193,7 +194,10 @@ export function useFillProgress(f: FillState | undefined): { share: number; step
 }
 
 /** The call sheet: what's happening now on a line (the tally lit while it goes), then a slate a step, that nobody has to wait, and the free way. */
-export function CallSheet({ f, onPaste, pasteData = { "data-fill-paste": "" } }: { f: FillState; onPaste?: () => void; pasteData?: Record<`data-${string}`, string> }) {
+export function CallSheet({ f, onPaste, pasteData = { "data-fill-paste": "" }, make, lead = true }: { f: FillState; onPaste?: () => void; pasteData?: Record<`data-${string}`, string>; /** As Make it a game is opened from here (a sheet over the page closes). */ make?: () => void; /** Pasting may be the page's yellow while our bot's away; not where it has one of its own. */ lead?: boolean }) {
+  // Its answer needs a person before it's a game: whoever has it on their list is given the way there, and nobody else hears of it.
+  const { data: home } = useHome();
+  const mine = !!home?.shows.some((s) => s.seasonId === f.seasonId && (s.following || s.games.length));
   const colour = useShowColour(f.seasonId, f.backdropUrl || f.artUrl);
   const tiles = f.episodes.map((e) => e.state);
   const going = f.status === "going";
@@ -217,7 +221,7 @@ export function CallSheet({ f, onPaste, pasteData = { "data-fill-paste": "" } }:
       <p className="flex items-center gap-2 text-row font-semibold" aria-live="polite">
         {going && <i className="nd-tally size-2 flex-none rounded-full bg-live" aria-hidden />}
         <span data-call-line className="min-w-0 flex-1">
-          {line}
+          {f.needsLook ? (mine ? "Nearly a game: what we found needs a look" : f.label) : line}
           {going && p.words && !results && <span className="font-normal text-muted-foreground"> · {p.words.charAt(0).toLowerCase() + p.words.slice(1)}</span>}
         </span>
         {going && <span data-call-count className="type-small flex-none text-muted-foreground">{`${f.steps.filter((s) => s.state === "done").length} of ${f.steps.length} done`}</span>}
@@ -226,11 +230,12 @@ export function CallSheet({ f, onPaste, pasteData = { "data-fill-paste": "" } }:
         <Slate
           key={`${s.key}-${s.state === "next" ? "next" : "on"}`}
           step={s.key}
-          state={s.state}
+          // (Waiting for somebody to look at it, not stopped.)
+          state={f.needsLook && s.state === "stuck" ? "next" : s.state}
           index={i}
           title={TITLE[s.key](f.words)}
           // (With no number of its own, whose doing it was: a tick alone read as something you'd done.)
-          count={s.key === "cast" && f.cast.count ? String(f.cast.count) : s.key === "episodes" && s.state !== "next" && f.episodes.length ? `${litOf(f)}/${f.episodes.length}` : s.state === "done" ? "Found" : s.state === "working" ? "Looking" : null}
+          count={s.key === "cast" && f.cast.count ? String(f.cast.count) : s.key === "episodes" && s.state !== "next" && f.episodes.length ? `${litOf(f)}/${f.episodes.length}` : f.needsLook && s.state === "stuck" ? "To check" : s.state === "done" ? "Found" : s.state === "working" ? "Looking" : null}
           progress={s.state === "working" && s.key === f.step ? p.step : null}
         >
           {s.key === "cast" && s.state !== "next" ? (
@@ -247,9 +252,14 @@ export function CallSheet({ f, onPaste, pasteData = { "data-fill-paste": "" } }:
           ) : null}
         </Slate>
       ))}
-      {f.status === "stuck" && f.message && <p className="text-detail font-semibold leading-snug text-live">{f.message}</p>}
+      {f.needsLook && mine && (
+        <BtnLink wide href={`${paths.show(f.seasonId, "games")}?page=make`} data-fill-make onClick={make}>
+          Make it a game
+        </BtnLink>
+      )}
+      {f.status === "stuck" && f.message && !f.needsLook && <p className="text-detail font-semibold leading-snug text-live">{f.message}</p>}
       {pasteable && onPaste && (
-        <Btn tone={f.away ? "must" : "optional"} wide {...pasteData} onClick={onPaste}>
+        <Btn tone={f.away && lead ? "must" : "optional"} wide {...pasteData} onClick={onPaste}>
           {f.away ? "Look it up yourself with ChatGPT, free" : "Or look it up yourself with ChatGPT, free"}
         </Btn>
       )}
@@ -368,9 +378,9 @@ export function RetryButton({ seasonId }: { seasonId: string }) {
 export function ReadyChip({ f }: { f: FillState }) {
   return (
     <button type="button" data-ready-chip={f.status} onClick={() => openGettingReady(f.seasonId)} className="nd-press -mx-[9px] -my-1.5 flex min-h-11 items-center gap-1.5 px-[9px]">
-      <i className={`size-2 rounded-full bg-live ${f.status === "going" ? "nd-tally" : ""}`} aria-hidden />
+      {f.status !== "stuck" && <i className={`size-2 rounded-full bg-live ${f.status === "going" ? "nd-tally" : ""}`} aria-hidden />}
       <span className="text-balance text-center leading-tight">
-        {f.status === "stuck" ? "Stopped partway" : f.step === "episodes" && f.episodes.length ? `Looking up ${f.words.episodes.toLowerCase()}, ${litOf(f)} of ${f.episodes.length} in` : f.step === "rules" ? "Looking up how it’s played" : f.step === "scores" ? "Working out what earns points" : f.step ? `Looking up the ${f.words.people.toLowerCase()}` : "Almost there"}
+        {f.status === "stuck" ? "Try looking it up again" : f.step === "episodes" && f.episodes.length ? `Looking up ${f.words.episodes.toLowerCase()}, ${litOf(f)} of ${f.episodes.length} in` : f.step === "rules" ? "Looking up how it’s played" : f.step === "scores" ? "Working out what earns points" : f.step ? `Looking up the ${f.words.people.toLowerCase()}` : "Almost there"}
       </span>
     </button>
   );

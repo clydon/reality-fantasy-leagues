@@ -15,6 +15,7 @@ import { couchFillsResults } from "./community-results";
 import { fillPeople, pool, HttpError } from "./db";
 import { EVERYTHING, seenThrough } from "./guard";
 import { lateMark } from "./late-join";
+import { picksAfter, type PickToMake } from "./replace";
 import { markRevealed, paceRefusal, tellReveal } from "./reveal";
 import { revealNight, type RevealNight } from "./reveal-night";
 import { weekShown } from "./sport-pace";
@@ -83,6 +84,8 @@ export interface SeasonEpisodes {
   final: { episode: number; finalAt: string | null } | null;
   stillIn: number | null;
   toAir: { from: number; to: number | null } | null;
+  /** When the ones still to come air, by number, where somebody has said (never a guess): the season strip's days. */
+  dates?: Record<number, string>;
   /** A player's quiet "Full scores need one paste" (step 6b): the newest episode you've seen with only its early results, when the couch lets anyone fill them in. */
   fill: { episode: number } | null;
   /** A fix changed your points on an episode you've seen (result-fixes.ts fixNews; put on by the route, whichever way the rest was read). */
@@ -351,6 +354,7 @@ async function episodesFrom(user: SessionUser, seasonId: string, couchId: string
     final: due.final,
     stillIn,
     toAir: count === null || highest < count ? { from: highest + 1, to: count } : null,
+    dates: Object.fromEntries((schedule?.episodes ?? []).flatMap((e) => (e.said && e.airAt && e.number > highest ? [[e.number, e.airAt] as const] : []))),
     fill,
   };
 }
@@ -506,6 +510,8 @@ export interface SeasonReveal {
   /** A slide a game (episode-view.ts slidesOf): each game's own lineup, part and table, in the page's order. Absent on a reveal kept
    *  from before (the reveal then draws its old beats). */
   slides?: RevealSlide[];
+  /** Each game of yours it's emptied a place in, to pick someone new for on the spot (replace.ts picksAfter): the slides after the games' own. */
+  picks?: PickToMake[];
   /** Another episode whose results are in past this one. */
   next: number | null;
   /** The morning update: your Weekly Lineup as it stood when you revealed this episode early (show_follows.early_night),
@@ -577,8 +583,8 @@ function lacksEpisode(h: GameHere, n: number): boolean {
 /**
  * Reveals episode `n` in every game you play on this season, then returns its beats from `couchId`'s games. An
  * episode you've already revealed comes back as it is now (again: true): its final scores, after an early reveal.
- * `replay` (the first-time tour's, docs/PLAN-first-time-tour.md version 2) only plays one you've revealed: nothing is
- * written (no league's mark, no early night), and one you haven't is refused.
+ * `replay` (Replay the reveal) only plays one you've revealed: nothing is written (no league's mark, no early night), and
+ * one you haven't is refused.
  */
 export async function revealSeason(user: SessionUser, seasonId: string, couchId: string | null, n: number, { replay = false }: { replay?: boolean } = {}): Promise<SeasonReveal> {
   // Where you are is yours, not a couch's (show_follows): the reveal moves every league of yours on the season, on
@@ -680,6 +686,7 @@ export async function revealSeason(user: SessionUser, seasonId: string, couchId:
     games: beats.games,
     predictions: beats.predictions,
     slides: beats.slides,
+    ...(replay ? {} : { picks: picksAfter(here, n) }),
     nights,
     table,
     next: nextUp && stageAcross(states, nextUp) ? nextUp : null,
@@ -834,12 +841,12 @@ export interface CatchUpMany {
    *  slide with its opponent, its why and its table. Null when none moved. */
   night: PaceNight | null;
 }
-export type PaceNight = Pick<SeasonReveal, "title" | "airAt" | "stage" | "out" | "happened" | "lineup" | "games" | "predictions" | "table" | "slides" | "summary">;
+export type PaceNight = Pick<SeasonReveal, "title" | "airAt" | "stage" | "out" | "happened" | "lineup" | "games" | "predictions" | "table" | "slides" | "picks" | "summary">;
 
-async function paceNight(seasonId: string, n: number, parts: RevealPart[]): Promise<PaceNight> {
+async function paceNight(seasonId: string, n: number, parts: RevealPart[], picks: PickToMake[]): Promise<PaceNight> {
   const [schedules, summary] = await Promise.all([seasonSchedules([seasonId]), recapOf(seasonId, n)]);
   const aired = schedules.get(seasonId)?.episodes.find((e) => e.number === n);
-  return { title: aired?.title ?? null, airAt: aired?.airAt ?? null, ...revealAcross(parts), summary };
+  return { title: aired?.title ?? null, airAt: aired?.airAt ?? null, ...revealAcross(parts), picks, summary };
 }
 
 /**
@@ -933,5 +940,5 @@ export async function catchUpRevealMany(user: SessionUser, seasonId: string, cou
   }
   // In the page's order, as the show's reveal has them.
   const inOrder = after.here.flatMap((h) => parts.get(h.game.leagueId) ?? []);
-  return { reveals, failed, night: inOrder.length ? await paceNight(seasonId, n, inOrder) : null };
+  return { reveals, failed, night: inOrder.length ? await paceNight(seasonId, n, inOrder, picksAfter(after.here.filter((h) => parts.has(h.game.leagueId)), n)) : null };
 }

@@ -20,8 +20,8 @@ export function WatchAsk({ home }: { home: Home }) {
   const stale = useHome().isStale;
   const asked = by == null && !stale ? (home.user.watchAsk ?? null) : null;
   const told = asked != null && answeredHere(me);
-  // Not over the tour, or anything else that's open: the next time.
-  if (asked != null && !told && !document.querySelector("[role=dialog][data-open], [role=dialog][data-tour]")) {
+  // Not over anything that's open: the next time.
+  if (asked != null && !told && !document.querySelector("[role=dialog][data-open]")) {
     setBy(asked);
     setOpen(true);
   }

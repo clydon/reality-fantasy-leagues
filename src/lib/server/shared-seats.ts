@@ -82,11 +82,11 @@ export async function seatMark(db: Queryable, leagueId: string, playerId: string
 }
 
 /** The kinds of move recordSeatMove records. */
-export type SeatMoveKind = "lineup" | "pick" | "groupSlot" | "prediction" | "finale" | "sheet" | "draft";
+export type SeatMoveKind = "lineup" | "pick" | "groupSlot" | "prediction" | "finale" | "sheet" | "draft" | "replace";
 
 /**
  * Who made a seat's move, on a seat two or more accounts share (nothing else records it: a lineup, a pick, a group slot, a side
- * bet's guess, finale picks, a blind sheet, a draft pick), as its latest of that kind for that episode (`episodeId`; '' for one
+ * bet's guess, finale picks, a blind sheet, a draft pick, somebody new as they go), as its latest of that kind for that episode (`episodeId`; '' for one
  * that isn't an episode's). Written only where the seat is shared, so nothing changes for any other game. In the move's own
  * transaction (withLeagueLock's client); best effort, as the change log is: a failure costs the record, never the move.
  */

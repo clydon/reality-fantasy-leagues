@@ -1,5 +1,6 @@
 "use client";
 
+import { dayOnly } from "@/lib/game/day-only";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { BellRing, X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -80,12 +81,6 @@ function remember(userId: string, patch: Memory) {
   emit();
 }
 
-/** The first-time tour asked on this device (docs/PLAN-first-time-tour.md, tour/tour.tsx): the sheet after a first save doesn't
- *  ask again (unless it showed the iPhone's pictures and the app's on the Home Screen now, as when the sheet showed them). */
-export function markAsked(userId: string, as: "off" | "install") {
-  remember(userId, { asked: { at: Date.now(), as } });
-}
-
 /** Your moves saved: ask once, if this device hasn't (or asked only for the Home Screen and the app is installed now). */
 export function askAfterSave(kinds: string[], done: string | null = null) {
   sheet = { open: true, kinds, fromRow: false, done };
@@ -134,12 +129,17 @@ function lockScreen(show: ShowData, kinds: string[]) {
   if (!up?.airAt) return null;
   const last = episodesOf(show);
   const next = !last || up.number < last;
-  const n = next ? up.number + 1 : up.number;
   // A week on by the calendar, not by the hour (a week can cross a clock change), then two hours before.
   const at = new Date(up.airAt);
   if (next) at.setDate(at.getDate() + 7);
   const airs = at.getTime();
-  at.setHours(at.getHours() - 2);
+  // (Out that day, at an hour nobody has said: the one reminder comes the evening before.)
+  const eve = dayOnly(airs);
+  // (A live game closes at that midnight; the reminder says so.)
+  const locks = new Date(up.locksAt ?? up.airAt);
+  if (next) locks.setDate(locks.getDate() + 7);
+  if (eve) at.setHours(-6, 0, 0, 0);
+  else at.setHours(at.getHours() - 2);
   const kind = kinds.includes("pick") ? "pick" : kinds.includes("lineup") ? "lineup" : show.play?.some((g) => g.pick) ? "pick" : "lineup";
   const verb = kind === "pick" ? "Pick who stays" : "Set your lineup";
   const game = show.play?.find((g) => (kind === "pick" ? g.pick : g.lineup)) ?? show.play?.[0];
@@ -147,9 +147,9 @@ function lockScreen(show: ShowData, kinds: string[]) {
     clock: at.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M$/i, ""),
     date: at.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }),
     // As remind-moves.js says it, two hours before and a day before.
-    title: `${verb} by ${sayTime(airs, at.getTime())}`,
+    title: eve ? `${verb} ${up.locksAt ? `by ${sayTime(locks.getTime(), at.getTime())}` : "tonight"}` : `${verb} by ${sayTime(airs, at.getTime())}`,
     body: [showLabel(show), game?.name].filter(Boolean).join(" · "),
-    before: `${verb} by ${sayTime(airs, airs - 864e5)}`,
+    before: eve ? null : `${verb} by ${sayTime(airs, airs - 864e5)}`,
   };
 }
 
@@ -235,7 +235,7 @@ export function RemindSheet({ show }: { show: ShowData }) {
                 <div className="text-center text-[64px] font-light leading-none tracking-[-.02em] text-white">{pic.clock}</div>
                 <div className="mb-3.5 mt-0.5 text-center text-body-small font-semibold text-white/85">{pic.date}</div>
                 <Notification title={pic.title} body={pic.body} when="now" />
-                <Notification title={pic.before} when="yesterday" dim />
+                {pic.before && <Notification title={pic.before} when="yesterday" dim />}
               </div>
             )}
             <Btn tone="ink" wide data-remind-on data-toast-floor onClick={() => turnOn(close).then(() => qc.invalidateQueries({ queryKey: ["new-design", "profile"] }))}>

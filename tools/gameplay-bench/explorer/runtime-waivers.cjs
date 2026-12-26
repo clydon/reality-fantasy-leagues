@@ -11,7 +11,7 @@
 // The store, per game: { seq, weeks: { [periodId]: { [playerId]: { claim, seq } } } }.
 const S = require('../../../src/lib/game/state-logic');
 const Bots = require('../../../src/lib/game/bot-logic.js');
-const W = S.WaiverLogic, G = S.GhostLogic;
+const W = S.WaiverLogic, G = S.GhostLogic, A = S.AsYouGoLogic;
 
 // ---- A game at your own pace with exclusive teams (waivers.js, ported as is) ----
 function pacedMark(state) {
@@ -54,10 +54,11 @@ function processPeriod(state, store, now, by) {
   return W.process(state, claims, { now, by });
 }
 
-/** Runs `fn` with the engine's ids seeded (Core.uid is random: a processed claim's transaction, a free-agency move): <prefix>_zt-<game>-<the
- *  league log's length>-<a counter>, so a replay writes the same ids. */
+/** Runs `fn` with the engine's ids seeded (Core.uid is random: a processed claim's transaction, a free-agency move, a pick as you go): <prefix>_zt-<game>-<the
+ *  league log's length, or one past the last id's where moves have been taken back since>-<a counter>, so a replay writes the same ids and no two are alike. */
 function seeded(state, gameId, fn) {
-  const uid = S.Core.uid, base = (state.midSeason && state.midSeason.log ? state.midSeason.log.length : 0);
+  const uid = S.Core.uid, log = (state.midSeason && state.midSeason.log) || [];
+  const base = Math.max(log.length, ...log.map(tx => { const m = /_zt-.*-(\d+)-\d+$/.exec(tx.id || ''); return m ? Number(m[1]) + 1 : 0; }));
   let n = 0;
   S.Core.uid = prefix => (prefix || 'id') + '_zt-' + gameId + '-' + base + '-' + n++;
   try { return fn(); } finally { S.Core.uid = uid; }
@@ -68,13 +69,16 @@ function sync(state, store, now, gameId) { return seeded(state, gameId, () => sy
 function syncIn(state, store, now, gameId) {
   if (G.draftsTogether(state)) return syncPaced(state, store, now, gameId);
   const events = [];
+  A.takeBackAhead(state);
+  A.keepSince(state, now);
   W.refit(state);
   W.refresh(state);
   for (let i = 0; i < 8; i++) {
     const step = W.due(state, now);
     if (!step) break;
     const period = W.current(state);
-    if (step === 'open') { const p = openWeek(state, now, gameId); events.push({ type: 'opened', periodId: p.id, episode: p.episode }); }
+    if (step === 'fill') A.fill(state, now);
+    else if (step === 'open') { const p = openWeek(state, now, gameId); events.push({ type: 'opened', periodId: p.id, episode: p.episode }); }
     else if (step === 'cancel') { W.cancel(state); dropClaims(store, period.id); events.push({ type: 'cancelled', periodId: period.id, episode: period.episode }); }
     else if (step === 'process') { processPeriod(state, store, now, 'schedule'); events.push({ type: 'processed', periodId: period.id, episode: period.episode }); }
     else { W.close(state, now); dropClaims(store, period.id); events.push({ type: 'closed', periodId: period.id, episode: period.episode }); }

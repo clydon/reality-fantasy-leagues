@@ -1,6 +1,7 @@
 import { called as first } from "@/lib/game/cast-name.js";
 import { draftSoonWords, draftWhen } from "./draft-words";
 import type { DraftGame, GameView, Move, WaiverWeek } from "../data";
+import { shutBy } from "../clock";
 import { ordinal } from "../games";
 import { paths } from "../routes";
 import { epName, type GameLabel } from "@/lib/game/show-words";
@@ -8,6 +9,7 @@ import { andList } from "@/lib/game/modules";
 import { surname } from "@/lib/sports/matchup-game";
 import { lineupDueLine, lineupDueTitle } from "@/lib/sports/lineup-words";
 import type { MovesTab } from "./moves";
+import { placesIn, placesLeft, whenOf } from "./replace/turn";
 
 // Your move in a game, as the Games tab's card under the game's name says it (the user, 2026-10-31: option D of the "Your moves
 // on Games" canvas): what you've set or what's due, and one tap to it. The most pressing of a game's moves wins: anything due
@@ -28,8 +30,8 @@ export interface YourMove {
   action: string;
   /** It needs you now: the one yellow. */
   due: boolean;
-  /** Your moves on this game's tab, or a page of its own (the draft room, Waivers). */
-  go: { tab: MovesTab } | { href: string };
+  /** Your moves on this game's tab, a page of its own (the draft room, Waivers), or the pick of somebody new (replace/open.ts). */
+  go: { tab: MovesTab } | { href: string } | { pick: true };
 }
 
 export interface MoveContext {
@@ -120,9 +122,32 @@ export function movesOf(g: GameView, o: MoveContext): YourMove[] {
     }
   }
 
+  // Somebody of yours is out: pick someone new, there and then (docs/design-round/replacements-spec.md). Then who came in, till the next one's results; and
+  // if you'd forgotten, that it was the app that picked.
+  const w = o.waivers;
+  const turn = w?.asYouGo ? w.turn : null;
+  if (turn) {
+    const left = placesLeft(turn), made = placesIn(turn);
+    const when = whenOf(turn, { episode: o.episode, ep: o.episode, names: o.names });
+    const base = { kind: "waivers" as const, empty: 0, go: { pick: true as const } };
+    if (left.length)
+      found.push({ ...base, title: `Replace ${names(left.map((p) => p.out.name))}`, line: when.by.replace(/^b/, "B"), faces: left.map((p) => p.out.id), out: left.map((p) => p.out.id), action: "Pick", due: true });
+    // (Once they've started watching, only what they didn't choose is news.)
+    else if (made.length && (turn.open || made.some((p) => p.how === "app")))
+      found.push({
+        ...base,
+        title: `${names(made.map((p) => p.now!.name))}${made.length > 1 ? " are" : "’s"} in for ${names(made.map((p) => p.out.name))}`,
+        line: made.some((p) => p.how === "app") ? "The app’s pick" : `Change it until ${when.until}`,
+        faces: made.map((p) => p.now!.id),
+        out: [],
+        action: turn.open ? "Change" : "See",
+        due: false,
+        ...(turn.open ? {} : { go: { href: `${paths.gamePage(o.seasonId, g.leagueId)}?page=replacements` } }),
+      });
+  }
+
   // The mid-season draft (waivers): someone of yours to replace, your claim, optional swaps. A week waiting on a reveal says
   // nothing here (it would hint at who left).
-  const w = o.waivers;
   if (w && !w.revealFirst && w.stage === "open" && w.period) {
     const href = `${paths.showPage(o.seasonId, "waivers")}?game=${g.leagueId}`;
     const by = (id: string) => first((w.team.find((f) => f.id === id) ?? w.free.find((f) => f.id === id))?.name ?? castName(id));
@@ -247,7 +272,7 @@ export function movesOf(g: GameView, o: MoveContext): YourMove[] {
       found.push({ ...lineup, faces: [], empty: 0, title: `Reveal ${epAt(g.revealFirst)} first`, line: "Who left decides who you can start", action: "Open", due: false });
     } else if (L.locked) {
       // (Locked by its day or its week before its own game: nothing has aired yet, and there's nothing to reveal. BACKLOG 76.)
-      found.push({ ...lineup, empty: 0, title, line: L.lockedBy ? `Locked when the ${L.lockedBy}'s first game began` : "Locked at airtime · scores hidden until you reveal", action: "See", due: false });
+      found.push({ ...lineup, empty: 0, title, line: L.lockedBy ? `Locked when the ${L.lockedBy}'s first game began` : `Locked at ${shutBy(L.airsAt)} · scores hidden until you reveal`, action: "See", due: false });
     } else if (L.eachGame) {
       // Game by game (TEMP-UI, Designs needed item 38): each player locks at their own game, the whole lineup by the week's last.
       const by = L.eachGame.until ? ` · all by ${o.when(L.eachGame.until)}` : "";
@@ -281,7 +306,7 @@ export function movesOf(g: GameView, o: MoveContext): YourMove[] {
     } else if (g.revealFirst) {
       found.push({ ...pick, faces: [], empty: 0, title: `Reveal ${epAt(g.revealFirst)} first`, line: "Who left decides who you can pick", action: "Open", due: false });
     } else if (!P.open) {
-      if (P.pick) found.push({ ...pick, faces: [P.pick], empty: 0, title: `Your ${epAt(P.episode)} pick: ${castName(P.pick)}`, line: "Locked at airtime", action: "See", due: false });
+      if (P.pick) found.push({ ...pick, faces: [P.pick], empty: 0, title: `Your ${epAt(P.episode)} pick: ${castName(P.pick)}`, line: `Locked at ${shutBy(P.airsAt)}`, action: "See", due: false });
     } else if (!P.pick) {
       // Catching up (a late joiner's week, or a game at your own pace): the episode aired long ago; your pick locks when you reveal it.
       found.push({ ...pick, faces: [], empty: 1, title: `Pick a survivor for ${epAt(P.episode)}`, line: P.airsAt ? `Locks ${o.when(P.airsAt)}` : g.catchingUp ? "Until you start watching" : "Locks at airtime", action: "Pick", due: true });

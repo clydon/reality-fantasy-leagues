@@ -323,6 +323,8 @@ const notYes = (answer) => ({ answer, isNot: 'yes' });
 const IS_TRAITOR = { any: [yes('isTraitor'), yes('recruitedAsTraitor'), yes('becameTraitor')] };
 const NOT_TRAITOR = { answer: 'isTraitor', is: 'no' };
 const STAYED = notYes('leftTheGame');
+// Lived through the Round Table: still in, or at the finale (where everyone leaves that night one way or another) there to the end.
+const NOT_BANISHED = { any: [STAYED, ...['Finalist', 'Winner'].map((x) => ({ answer: 'exitMethod', is: x }))] };
 // Danger from the Traitors only means something for a Faithful (or someone not known to be a Traitor)
 // who lived through the night.
 const SAFE_FAITHFUL = [{ not: IS_TRAITOR }, STAYED];
@@ -348,9 +350,9 @@ const researchRules = [
   // The weaker signal only when the stronger one isn't there.
   { when: { all: [...SAFE_FAITHFUL, notYes('onMurderShortlist'), yes('consideredForMurder')] }, award: 'consideredForMurder' },
 
-  { when: { all: [{ answer: 'votesReceived', greaterThan: 0 }, STAYED] }, award: 'survivedRoundTable' },
-  { when: { all: [yes('attendedRoundTable'), { answer: 'votesReceived', equals: 0 }, STAYED] }, award: 'zeroVotes' },
-  { when: { all: [{ answer: 'accusedBy', present: true }, STAYED] }, award: 'accusedAtRoundTable' },
+  { when: { all: [{ answer: 'votesReceived', greaterThan: 0 }, NOT_BANISHED] }, award: 'survivedRoundTable' },
+  { when: { all: [yes('attendedRoundTable'), { answer: 'votesReceived', equals: 0 }, NOT_BANISHED] }, award: 'zeroVotes' },
+  { when: { all: [{ answer: 'accusedBy', present: true }, NOT_BANISHED] }, award: 'accusedAtRoundTable' },
 
   {
     builtIn: 'voteByRole', votes: 'votedFor', ...BY_ROLE,

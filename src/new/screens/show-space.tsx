@@ -49,6 +49,7 @@ import { ShowNotifySheet } from "../show/notify-sheet";
 import { openShowOptions, ShowOptionsButton } from "../settings/show-options";
 import { epName } from "@/lib/game/show-words";
 import { MovesRun } from "../show/moves-run";
+import { PickHost } from "../show/replace/host";
 import { CastPage, HeldTab } from "../show/every/page";
 import { TonightHeader, useTonightLab } from "../show/tonight/header";
 import { EpisodesHeader } from "../show/record/header";
@@ -144,7 +145,8 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
       .then((s) => qc.setQueryData(["new-design", "fill", seasonId], s))
       .catch(() => undefined);
   }, [filling, mine, seasonId, qc]);
-  const fillOn = !!f && (f.status === "going" || f.status === "stuck");
+  // (An answer that needs a person before it's a game is over: "Not a game yet" and its Make it a game say so, not a chip that says it stopped.)
+  const fillOn = !!f && (f.status === "going" || (f.status === "stuck" && !f.needsLook));
   // Round 2k: on a night with an episode for you, Tonight's Start card (show/start-card.tsx) sits under the header (your mark and the
   // timeline) with Before you watch under it, in place of the control's buttons and the strip.
   const sitAny = useStartSituation(show);
@@ -159,10 +161,11 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
   const nightOn = tab === "games" && !ro && !!nightNow(show, 0)?.on;
   // (With a move still to make before you watch, that's first and the card's under it.)
   const moveFirst = nightOn && stripState(show)?.tone === "due";
-  const sit = tab === "tonight" && !ro && !fillOn ? sitAny : null;
   // Tonight A 2.0 (docs/PLAN-tonight-a2.md part 1): a show's Tonight draws its art header (the answer, the season strip, the couch) in
   // the tall bar's and the progress control's place, and the one action under Due. A sport's Tonight keeps today's frame.
   const a2 = tab === "tonight" && !!show.header && show.header.show.kind !== "sport";
+  // (A show's episode to watch is there while the show's looked up, and after it's stopped: the page said "One to watch" with nothing to tap.)
+  const sit = tab === "tonight" && !ro && (a2 || !fillOn) ? sitAny : null;
   // A show's Episodes is an episode at a time (docs/PLAN-episodes-tab.md): its header holds the season's strip, Tonight's own, and the
   // episode the page under it is on. A sport's keeps the bar.
   // A season that hasn't started: how long until it does, in the answer's place, and its own page under it (show/tonight/coming.tsx).
@@ -258,6 +261,7 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
           <MovesSheet show={show} seasonId={seasonId} />
           <MovesListSheet show={show} />
           <MovesRun show={show} />
+          <PickHost show={show} seasonId={seasonId} />
           <RemindSheet show={show} />
           <RevealScreen show={show} seasonId={seasonId} />
           <MorningSheet show={show} seasonId={seasonId} />

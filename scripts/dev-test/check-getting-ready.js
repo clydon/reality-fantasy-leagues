@@ -163,10 +163,9 @@ const showIn = (prompt) => Object.keys(ANSWERS).find((name) => prompt.includes(n
       const row = page.locator('[data-hit="ZT Love Shack"]').first();
       await row.waitFor({ timeout: 20000 });
       await row.click();
-      await page.locator('[data-setting="where-look-up"]').waitFor({ timeout: 20000 });
-      const looks = await page.locator('[data-setting="where-look-up"]').textContent();
-      check(/Get what happened in all 3/.test(looks ?? ""), "How far are you offers to get what happened in all 3, on", looks);
-      await shot("where-look-up");
+      await page.locator("[data-episode]").first().waitFor({ timeout: 20000 });
+      check((await page.locator("[data-episode]").count()) === 3 && !/what happened/i.test(await page.locator("[role=dialog][data-open]").innerText()), "How far are you: the three that are out, and nothing about looking them up (it just happens)");
+      await shot("how-far");
       await page.locator("[data-where-save]").click();
       await page.locator("[data-added-ready]").waitFor({ timeout: 20000 });
       await page.waitForTimeout(1200);
@@ -185,7 +184,7 @@ const showIn = (prompt) => Object.keys(ANSWERS).find((name) => prompt.includes(n
       await shot("call-sheet-faces");
       shack = (await pool.query("SELECT ss.id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.tvmaze_id = 990001 ORDER BY ss.season_number DESC LIMIT 1")).rows[0].id;
       // Continue in background, and it's on Home (its poster says nothing of getting ready: BACKLOG 673).
-      await page.locator("[data-added-done]").click();
+      await page.locator("[role=dialog][data-open] [aria-label=Close]").click();
       await Home.tune(page, shack);
       await shot("home");
       await page.goto(`${A.BASE}/show/${shack}/episodes`);

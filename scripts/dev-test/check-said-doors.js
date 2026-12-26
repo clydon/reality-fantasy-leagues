@@ -128,7 +128,7 @@ const SPORT = `league=${encodeURIComponent(NBA)}`;
     ["Chat, on the show", "GET", `${ONE}?season=${season}`, undefined, "zqxchat zqxshow zqxguess"],
     ["Chat, on the show, read back", "GET", `${ONE}?season=${season}&from=${LONG_AGO}`, undefined, "zqxguess"],
     ["Chat, on the show at its own pace", "GET", `${ONE}?season=${traitors}`, undefined, "zqxpace"],
-    ["Home's couch", "GET", `/api/couches/${couch}/hub`, undefined, "zqxshow zqxgif"],
+    ["Home's couch", "GET", `/api/couches/${couch}/hub`, undefined, "zqxdates zqxhides zqxgif"], // Each person's last words on each show, and their last GIF.
     ["Home", "GET", "/api/me/home?tz=America%2FNew_York"],
     ["who's on now", "GET", `/api/couches/${couch}/now`],
     ["the couch's games", "GET", `/api/couches/${couch}/games?calls=1`],
@@ -522,6 +522,16 @@ const SPORT = `league=${encodeURIComponent(NBA)}`;
     }
     await q("UPDATE show_follows SET private = false WHERE user_id = $1 AND season_id = $2", [users.riley, season]);
     check(out((await sam("GET", `/api/couches/${couch}/hub`)).text).includes("zqx") || out((await sam("GET", `/api/couches/${couch}/hub`)).text).length > 0, "and on Home");
+    // Said on an episode, it's on Home as one: its place there is that episode's page, not the show's Chat.
+    const onHome = async () => (await sam("GET", `/api/couches/${couch}/hub`)).json.talk;
+    const [{ id: five }] = await q("INSERT INTO chat_messages (couch_id, season_id, user_id, author_name, type, text, episode, said_in) VALUES ($1, $2, $3, 'riley', 'message', 'zqxfive on the page of Five', 5, 'episode') RETURNING id", [couch, season, users.riley]);
+    const bit = (await onHome()).bits.find((x) => x.text?.startsWith("zqxfive"));
+    check(bit?.on === 5 && bit.seasonId === season && bit.userId === users.riley, "a line said on an episode shows on Home as one, on Episode 5", bit);
+    await q("UPDATE show_follows SET seen_through = 4 WHERE user_id = $1 AND season_id = $2", [users.sam, season]);
+    const before = await onHome();
+    check(!JSON.stringify(before).includes("zqxfive") && before.waiting.some((x) => x.userId === users.riley && x.seasonId === season && x.episode === 5), "and before Five it's only that riley's waits there", before.waiting);
+    await q("UPDATE show_follows SET seen_through = 5 WHERE user_id = $1 AND season_id = $2", [users.sam, season]);
+    await q("DELETE FROM chat_messages WHERE id = $1", [five]);
     await q("DELETE FROM couch_chat_reads WHERE user_id = $1", [users.sam]);
     check((await sam("GET", `${S}/chat/unread?${C}`)).json.unread > 0, "and the badge counts it");
     await q("UPDATE show_follows SET seen_through = 4 WHERE user_id = $1 AND season_id = $2", [users.sam, season]);

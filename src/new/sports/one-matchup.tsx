@@ -4,10 +4,11 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ChartColumn, ChevronRight } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useSetWatching, type GameQuestions, type GameView } from "../data";
+import type { GameQuestions, GameView } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { Faces } from "../ui/bars";
+import { NOBODY } from "../ui/just-me";
 import { Row } from "../ui/parts";
 import { InPlaceQuestions, Label, SeasonGrid, Strip } from "../show/game-page-parts";
 import { EndLead, YourTeam } from "../show/game-week";
@@ -23,11 +24,10 @@ import { startWord } from "@/lib/sports/make-game";
 import { countsOf } from "@/lib/sports/fantasy";
 import { totalWords } from "@/lib/sports/game-line";
 import { CountsLine } from "./counts";
-import { useOpenSportLive } from "./live-open";
 import { HelpMeChoose } from "./matchup-panel";
 import { MatchupHead, MatchupHero } from "./matchup/hero";
 import { useMatchupModel, type MatchupModel } from "./matchup/model";
-import { QuietRow, ShowAsk, usePlaysAnd, WatchPlate } from "./matchup/ways";
+import { OtherWays, QuietRow, usePlaysAnd, useWayIn, WatchPlate } from "./matchup/ways";
 import { EveryonesBets, OneAsks, paysLine, PersonPicks, pickOf, useTapAnswers, winningNow } from "./one-matchup-asks";
 import { useHideSports } from "./scores";
 import { NamedStatsOf, type PickStats } from "./sport-game-page";
@@ -93,8 +93,6 @@ function Wait({ title, failed }: { title: string; failed: boolean }) {
 function Page({ show, seasonId, g, m, strip, week, league, event, title, d, drill, reveal, join, again, onAway, mm }: OneMatchupIn & { mm: MatchupModel }) {
   const nav = useNav();
   const qc = useQueryClient();
-  const openLive = useOpenSportLive();
-  const setWatching = useSetWatching(mm.couchId, league);
   const playsAnd = usePlaysAnd();
   const hide = useHideSports(league);
   const [stats, setStats] = useState<PickStats | null>(null);
@@ -141,10 +139,7 @@ function Page({ show, seasonId, g, m, strip, week, league, event, title, d, dril
     void qc.invalidateQueries({ queryKey: ["new-design", "matchup-couch", mm.couchId, league, event] });
     void qc.invalidateQueries({ queryKey: ["new-design", "answers", seasonId, g.leagueId] });
   };
-  const watch = () => {
-    if (mm.couchId && moment === "live") void setWatching(event, true).catch(() => {});
-    openLive(league, event);
-  };
+  const way = useWayIn(league, event, moment === "live");
   const person = (playerId: string) => () => drill.open({ kind: "person", playerId, episode: null });
   const projected = (q: Q) => (q.answer === "overUnder" && q.settle?.by === "final" && (q.settle as { take?: string }).take === "total" && mm.projection?.total != null ? `Projected ${totalWords(mm.projection.total, q.line)}, from the betting line` : null);
   // Several questions while it's on: how many each has right as it stands (one-matchup-asks.tsx winningNow).
@@ -195,8 +190,12 @@ function Page({ show, seasonId, g, m, strip, week, league, event, title, d, dril
         </p>
       )}
       {join}
-      {(moment === "live" || (moment === "final" && held)) && <WatchPlate watching={held ? [] : mm.watching} onWatch={watch} held={held} behind={mm.behind} />}
-      {held && <ShowAsk league={league} event={event} />}
+      {(moment === "live" || (moment === "final" && held)) && (
+        <>
+          <WatchPlate watching={held ? [] : mm.watching} way={way} held={held} behind={mm.behind} />
+          <OtherWays way={way} held={held} league={league} event={event} />
+        </>
+      )}
       {/* Held, Show the score is the one way (and at the final it lifts the result too): a second button there said the game was over. */}
       {reveal && !held && <div className="px-4">{reveal}</div>}
       {draft && !begun && strip.tag && <Strip strip={strip} g={g} show={show} className="mx-4 mt-4" />}
@@ -285,8 +284,8 @@ function Page({ show, seasonId, g, m, strip, week, league, event, title, d, dril
       )}
       <div className="mt-6 border-t border-border">
         <QuietRow data="to-matchup" icon={ChartColumn} title={`${game.sides[0].name} at ${game.sides[1].name}`} line={begun ? "The game's stats and every other game on it" : "The numbers and every other game on it"} onClick={() => nav.push(paths.matchup(league, event))} />
-        {!begun && <QuietRow data="watch-pre" title="Watch along" line={`${playsAnd}, from ${start}`} onClick={watch} />}
-        {moment === "final" && !held && <QuietRow data="watch-final" title="Every play" line={playsAnd} onClick={watch} />}
+        {!begun && <QuietRow data="watch-pre" title="Watch along" line={way.just ? NOBODY : `${playsAnd}, from ${start}`} onClick={way.watch} />}
+        {moment === "final" && !held && <QuietRow data="watch-final" title="Every play" line={way.just ? NOBODY : playsAnd} onClick={way.watch} />}
       </div>
 
       <Label>How it plays</Label>

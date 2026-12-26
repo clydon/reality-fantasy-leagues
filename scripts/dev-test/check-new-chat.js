@@ -157,7 +157,8 @@ const check = (ok, what, got) => {
   await p.waitForURL(/\/episodes\?page=ep11/, { timeout: 15_000 });
   await p.locator(`[data-record="${world.EP}"] [data-how-was-it]`).waitFor({ timeout: 30_000 });
   check(true, "Episode 11's page, told with what was said");
-  await p.goBack();
+  await p.locator(".nd-showbar").getByRole("button", { name: "Chat", exact: true }).click({ timeout: 10_000 }).catch((e) => check(false, "its Back says Chat", e.message.split("\n")[0]));
+  await p.waitForURL(/\/chat$/, { timeout: 10_000 }).catch(() => p.goBack());
   await loaded(p);
   check((await stream(p)).length > 5, "and back is Chat");
 
@@ -249,6 +250,33 @@ const check = (ok, what, got) => {
   check((await s.page.locator("[data-not-seen-act]").count()) > 0 && (await s.page.locator("[data-held-talk]").count()) === 1, "it opens the episode, where Watch and I've seen it are");
   check(!s.errors.length, "no page errors (sam)", s.errors.slice(0, 4));
   await s.close();
+
+  console.log("\n-- on no couch --");
+  // Casey, left with the show alone: its Chat tab isn't there, and an old link to it still opens.
+  await q("DELETE FROM couch_members WHERE user_id = $1", [w.users.casey]);
+  const c = await world.browse("casey");
+  await c.page.goto(`${BASE}/show/${w.seasonId}/chat`, { waitUntil: "load" });
+  await c.page.locator("[data-chat-alone]").waitFor({ timeout: 45_000 }).catch(() => {});
+  await c.page.waitForTimeout(1200);
+  await pic(c.page, "no-couch-show");
+  const said = (await c.page.locator("[data-chat-alone]").innerText().catch(() => "")).replace(/\s+/g, " ").trim();
+  check(/^Chat is for a couch: your friends talking about Survivor.*Start a couch Join one$/.test(said), "a show's Chat says what it's for, and how to have one", said);
+  const over = await c.page.evaluate(() => {
+    const [bar, words] = [document.querySelector(".nd-showbar, header"), document.querySelector("[data-chat-alone]")].map((e) => e?.getBoundingClientRect());
+    return bar && words && { bar: [bar.top, bar.bottom], words: words.top, tabs: document.querySelectorAll("nav[aria-label=Show]").length };
+  });
+  check(over && over.bar[0] >= -1 && over.words >= over.bar[1] - 1 && over.tabs === 1 && (await c.page.locator("[data-one-chat]").count()) === 0, "under the show's own bar, none of it covered, and its tabs", over);
+  await c.page.locator("header").getByRole("button", { name: /Home/ }).first().click({ timeout: 10_000 }).catch((e) => check(false, "a way back", e.message.split("\n")[0]));
+  await c.page.waitForURL(/\/home/, { timeout: 15_000 }).catch(() => {});
+  check(/\/home/.test(c.page.url()), "and Back is Home", c.page.url());
+  check((await c.page.locator("[data-door-chat]").count()) === 0, "which has no way in to a Chat");
+  await c.page.goto(`${BASE}/chat`, { waitUntil: "load" });
+  await c.page.locator("[data-chat-alone]").waitFor({ timeout: 45_000 }).catch(() => {});
+  await c.page.waitForTimeout(700);
+  await pic(c.page, "no-couch");
+  check(/It.s only you here/i.test(await c.page.locator("[data-chat-alone]").innerText().catch(() => "")), "the couch's own says it's only you, and how to start one");
+  check(!c.errors.length, "no page errors (casey)", c.errors.slice(0, 4));
+  await c.close();
 
   if (!keep) await world.down(pool);
   await pool.end();

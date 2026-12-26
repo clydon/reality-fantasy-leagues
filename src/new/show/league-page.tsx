@@ -14,7 +14,7 @@ import { has } from "@/lib/game/game-page/compile";
 import { timesWords } from "@/lib/game/game-plays";
 import type { GameView } from "@/lib/game/game-view";
 import { awardsOf, bestWords, firstName, glanceOf, goneBefore, num, ord, pickedOf, playsOf, plural, rec, recordWords, seasonWinnerOf, signed, tabsOf, type GlanceM, type GPerson, type TabKey } from "@/lib/game/glance";
-import { lockTime } from "../clock";
+import { comingTime, lockTime } from "../clock";
 import { whoAt } from "@/lib/game/next-up";
 import { headerWords, howWonWords, lastedWords, livesWords, placeWords, poolSeat, standingWords, type PoolSeat } from "@/lib/game/pool-words";
 import { Tally, type TallyItem } from "../ui/tally";
@@ -68,6 +68,8 @@ import { someNamed, teamNamed } from "@/lib/game/people-named";
 import { twistWhy } from "@/lib/game/move-words";
 import { aheadWords } from "@/lib/game/level-split";
 import { AloneSeason, isAlone, YoursOnTheShow } from "./alone-season";
+import { ReplacementsDoor, SwapDoor, TurnCard, useOwnTurn } from "./replace/on-team";
+import { placesIn, placesLeft } from "./replace/turn";
 import { hasScoring, useScoringPage } from "./scoring-page";
 import { WatchOrSeen } from "./next-watch";
 import { seasonTail } from "@/lib/game/season-name.js";
@@ -131,7 +133,7 @@ function firstOf(wg: GameView, show: ShowData): { title: string; line: string } 
   if (wg.ownPace && typeof wg.from === "number" && wg.from > wg.through) return { title: `You start with ${ep(wg.from)}`, line: wg.catchUp ? `Your first move opens once you've watched ${ep(wg.from - 1)}` : `It opens as soon as the results before it are in` };
   // Round e3b: past the first results (a seat behind, playing together, once every move has locked), never "your first move opens".
   // No explaining (the main session, 2026-12-20): when the next episode is, or nothing more.
-  if (wg.through >= 1) return { title: "Nothing open right now", line: show.upNext?.airAt ? `${ep(show.upNext.number)} airs ${when(show.upNext.airAt)}` : "" };
+  if (wg.through >= 1) return { title: "Nothing open right now", line: show.upNext?.airAt ? `${ep(show.upNext.number)} airs ${comingTime(Date.parse(show.upNext.airAt))}` : "" };
   const trivia = wg.page.questions.some((q) => q.control === "trivia");
   if (trivia) return { title: `First round: questions about ${ep(from)}`, line: `They open once you've watched it, the same for everyone` };
   return { title: `Nothing to set yet`, line: `Your first move opens before ${ep(from)}` };
@@ -403,7 +405,7 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
     const alone = gl.field.length === 1;
     tally = poolTally(poolMe, pool.livesOf);
     if (!wg.over && wg.through < first) {
-      const air = show.upNext?.number === first && show.upNext.airAt && !wg.ownPace ? ` · ${lockTime(Date.parse(show.upNext.airAt))}` : "";
+      const air = show.upNext?.number === first && show.upNext.airAt && !wg.ownPace ? ` · ${comingTime(Date.parse(show.upNext.airAt))}` : "";
       bold = `Scoring starts with ${epName(show.words, first, "short")}${air}`;
       rest = alone ? "Just you" : `${gl.field.length} playing`;
     } else if (wg.over && !alone) {
@@ -424,7 +426,7 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
   } else if (you && wg.gameType === "active-roster" && !wg.over && wg.through < Math.max(1, wg.from ?? 1)) {
     // Before anything has scored (round e3r §3): no place yet; when scoring starts, and who's playing.
     const first = Math.max(1, wg.from ?? 1);
-    const air = show.upNext?.number === first && show.upNext.airAt && !wg.ownPace ? ` · ${lockTime(Date.parse(show.upNext.airAt))}` : "";
+    const air = show.upNext?.number === first && show.upNext.airAt && !wg.ownPace ? ` · ${comingTime(Date.parse(show.upNext.airAt))}` : "";
     bold = `Scoring starts with ${epName(show.words, first, "short")}${air}`;
     rest = gl.field.length > 1 ? `${gl.field.length} playing` : "";
   } else if (isAlone(wg) && wg.page.facts.bank == null && !seasonCallsGame(wg)) {
@@ -684,7 +686,7 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
   // Which of today's strips a state still needs (the draft, waivers, a card, a call, airing): the move this tab doesn't draw itself.
   // A week of waivers this tab draws (its card says who went home and has the Replace button): the strip over it said the same in a
   // second yellow (the check's cold read, lane 3 part 4: two yellow asks for one move).
-  const waiversDrawn = p.moveKind === "waivers" && !!p.waivers && (p.waivers.stage === "open" || (p.waivers.stage === "processed" && !!p.waivers.run) || p.waivers.revealFirst !== null);
+  const waiversDrawn = p.moveKind === "waivers" && !!p.waivers && (!!wg.asYouGo || p.waivers.stage === "open" || (p.waivers.stage === "processed" && !!p.waivers.run) || p.waivers.revealFirst !== null);
   // Lane 5, C18: a game scored by the show's calls (Weekly Calls) draws its calls in place, a row a call.
   const callsOwn = gl.design.value === "calls" && !!gl.you && wg.call && wg.call.call === null ? wg.call : null;
   const callTarget = (episode: number): CallTarget => ({ seasonId, couchId: show.couch?.id ?? null, episode, label: show.header?.show.name ?? "", solo: !show.couch });
@@ -839,6 +841,8 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
   return (
     <div data-mine>
       {stripNode}
+      {/* Somebody of yours is out: your team with the gap in it, and the one yellow (replace/on-team.tsx). */}
+      <TurnCard show={show} leagueId={wg.leagueId} />
       {/* A waiver window (slice 4): the block above the lineup, owed, claimed or run, with its sheets. */}
       {wk && <WaiverBlock show={show} wg={wg} wk={wk} onClaim={() => setSheet("claim")} onRun={() => setSheet("run")} />}
       {wk && <ClaimSheet show={show} wg={wg} wk={wk} open={sheet === "claim"} onClose={() => setSheet(null)} />}
@@ -870,7 +874,10 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
           <FinalePanel show={show} wg={wg} gl={gl} picks={finalePicks} quiet={!!strip.due && p.moveKind !== "answers"} onPlayer={(_, name) => drill.open({ kind: "cast", name })} />
         </div>
       )}
+      {/* (In a market the trade is the game, so it comes first.) */}
+      {wg.market && <SwapDoor show={show} leagueId={wg.leagueId} className="mb-3" />}
       {entry}
+      {!wg.market && <SwapDoor show={show} leagueId={wg.leagueId} className="mt-3" />}
       {finale && finalePicks.qs.length > 0 && finalePicks.due.length === 0 && (
         <div className="mt-3">
           <FinalePanel show={show} wg={wg} gl={gl} picks={finalePicks} onPlayer={(_, name) => drill.open({ kind: "cast", name })} />
@@ -903,6 +910,7 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
       )}
         </>
       )}
+      <ReplacementsDoor show={show} leagueId={wg.leagueId} runs={p.runs} />
     </div>
   );
 }
@@ -919,7 +927,8 @@ function Panel({ children, due = false, data }: { children: ReactNode; due?: boo
 
 function MineHead({ title, lock, due = false, x2 = false, times = 1, dot = false }: { title: string; lock: ReactNode; due?: boolean; x2?: boolean; times?: number; dot?: boolean }) {
   return (
-    // (Short of room, the lock goes under the title: at 200% text the title stood a word a line beside it.)
+    // (Short of room, the lock goes under the title: at 200% text the title stood a word a line beside it. Longer than the row, it goes on to a second line: at
+    // 320 "change it until you start watching" ran off the phone.)
     <div className="flex flex-wrap items-baseline justify-between gap-x-2.5">
       <b className="type-head min-w-0">
         {/* A move due with no yellow button of its own (a pool's faces are the pick): the 8px dot is its present mark (games-shape §2). */}
@@ -932,7 +941,7 @@ function MineHead({ title, lock, due = false, x2 = false, times = 1, dot = false
           </>
         )}
       </b>
-      {lock && <span className={`flex-none whitespace-nowrap text-detail font-bold ${due ? "text-foreground" : "text-muted-foreground"}`}>{lock}</span>}
+      {lock && <span className={`max-w-full flex-none text-pretty text-detail font-bold ${due ? "text-foreground" : "text-muted-foreground"}`}>{lock}</span>}
     </div>
   );
 }
@@ -962,17 +971,21 @@ function LineupEntry(p: LeagueProps) {
   const L = wg.lineup!;
   const gl = glanceOf(wg, { next: show.upNext?.number ?? null });
   const n = gl.now;
+  // Somebody of yours is out, and it's yours to pick who's in for them (replace/on-team.tsx TurnCard, over this).
+  const turn = useOwnTurn(show, wg.leagueId).turn;
+  const toFill = turn?.open ? placesLeft(turn) : [];
   const cw = wg.castWeeks;
   const castOf = (id: string) => wg.cast.find((c) => c.id === id);
   const starters = L.starters.map(castOf).filter((c) => !!c);
   const roster = L.roster.map(castOf).filter((c) => !!c);
   const bench = roster.filter((c) => !L.starters.includes(c.id) && !c.left);
-  const gone = roster.filter((c) => c.left);
+  // (Whoever's being replaced is the gap in your team, over this.)
+  const gone = roster.filter((c) => c.left && !toFill.some((x) => x.out.id === c.id));
   const open = Math.max(0, L.slots - starters.length);
   // Spots the bench can fill, and the rest nobody can (round e3r §3: one line, never three identical empty rows).
   const fillable = Math.min(open, bench.length);
   // Replacements owed while the lineup has nothing to fill: Waivers' button holds the yellow (one yellow a screen).
-  const owesNow = p.waivers?.stage === "open" && (p.waivers.replace?.length ?? 0) > 0;
+  const owesNow = (p.waivers?.stage === "open" && (p.waivers.replace?.length ?? 0) > 0) || toFill.length > 0;
   const empty = open - fillable;
   // Nothing has scored yet: no points line, and a line on what starting means (E3: "0 pts · 0 Ep 0", nothing said only starters score).
   const scored = wg.through >= Math.max(1, wg.from ?? 1);
@@ -1057,7 +1070,7 @@ function LineupEntry(p: LeagueProps) {
   const suggest = ins.length > 0 && ins.length === outs.length && sum(ins) > sum(outs) ? `Start ${ins.map(nameOf).join(" and ")}, bench ${outs.map(nameOf).join(" and ")}` : null;
   const and = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}` : (xs[0] ?? ""));
   // Waivers just ran: who came in for you is tagged New on the bench (slice 4).
-  const isNew = new Set(p.waivers?.stage === "processed" ? (p.waivers.run?.moves ?? []).filter((m) => m.you && m.add).map((m) => m.add!.id) : []);
+  const isNew = new Set(p.waivers?.stage === "processed" ? (p.waivers.run?.moves ?? []).filter((m) => m.you && m.add).map((m) => m.add!.id) : turn ? placesIn(turn).map((x) => x.now!.id) : []);
   const row = (c: NonNullable<ReturnType<typeof castOf>>, btn: string | null) => {
     return (
       <div key={c.id} data-lineup-row={c.id} data-lifted={lift === c.id || undefined} className={`grid grid-cols-[44px_minmax(0,1fr)_auto_auto] items-center gap-x-2.5 border-t border-border py-2 ${c.left ? "text-muted-foreground [&>*:first-child]:opacity-45" : ""} ${lift === c.id ? "chosen -mx-2 px-2" : ""}`}>
@@ -1184,7 +1197,8 @@ function LineupEntry(p: LeagueProps) {
         !wg.done &&
         (() => {
           // Round e3m: the empty row is a door to Waivers with the week's time (it was a grey line nobody could tap).
-          const wv = wg.page.places.includes("move:waivers");
+          if (toFill.length) return null;
+          const wv = !wg.asYouGo && wg.page.places.includes("move:waivers");
           const closes = p.waivers?.closes ?? null;
           const behind = p.waivers?.revealFirst ?? null;
           const line = !wv ? "Nobody's left on your team to start" : closes ? `Fill it in Waivers${behind ? ` after ${epName(show.words, behind, "short")}` : ""} · by ${lockTime(Date.parse(closes))}` : "Fill it in Waivers";
@@ -1313,7 +1327,9 @@ function TeamEntry({ show, wg, drill }: LeagueProps) {
   // Nor whoever was there when a season nobody wins ended.
   const stayed = (c: (typeof team)[number]) => !c.left || c.finish === "end";
   const inn = [...champ, ...team.filter(stayed)];
-  const gone = team.filter((c) => !stayed(c) && !c.won);
+  // (Whoever's being replaced is the gap in your team, over this: replace/on-team.tsx.)
+  const turn = useOwnTurn(show, wg.leagueId).turn;
+  const gone = team.filter((c) => !stayed(c) && !c.won && !(turn?.open && placesLeft(turn).some((x) => x.out.id === c.id)));
   const series = (id: string) => (cw ? cw.episodes.map((_, i) => cw.points[id]?.[i] ?? null) : []);
   // Best ball (the catalog's `best-ball`, l3-shape.md A13): the last episode's best n in words, and each castaway's counted rate.
   const bestN = wg.page.facts.best ?? null;
@@ -2718,7 +2734,7 @@ function StandingsTab(p: LeagueProps & { gl: GlanceM; /** Inside Final under the
       ) : pool && !scored ? (
         <p className="text-row" data-standing-goal="before">
           <b className="font-semibold">Scoring starts with {epName(show.words, Math.max(1, wg.from ?? 1), "short")}</b>
-          {show.upNext?.number === Math.max(1, wg.from ?? 1) && show.upNext.airAt && !wg.ownPace ? ` · ${lockTime(Date.parse(show.upNext.airAt))}` : ""} · no places until then
+          {show.upNext?.number === Math.max(1, wg.from ?? 1) && show.upNext.airAt && !wg.ownPace ? ` · ${comingTime(Date.parse(show.upNext.airAt))}` : ""} · no places until then
         </p>
       ) : pool ? (
         // Who won, once it's over; till then the plate says where you stand and the ladder's order needs no sentence (games-intent.md §5).
@@ -2730,7 +2746,7 @@ function StandingsTab(p: LeagueProps & { gl: GlanceM; /** Inside Final under the
       ) : lineupGame && !scored ? (
         <p className="text-row" data-standing-goal="before">
           <b className="font-semibold">Scoring starts with {epName(show.words, Math.max(1, wg.from ?? 1), "short")}</b>
-          {show.upNext?.number === Math.max(1, wg.from ?? 1) && show.upNext.airAt && !wg.ownPace ? ` · ${lockTime(Date.parse(show.upNext.airAt))}` : ""} · no places until then
+          {show.upNext?.number === Math.max(1, wg.from ?? 1) && show.upNext.airAt && !wg.ownPace ? ` · ${comingTime(Date.parse(show.upNext.airAt))}` : ""} · no places until then
         </p>
       ) : lineupGame && wg.over && wg.you && !p.atEnd ? (
         <p className="text-row" data-standing-goal="final">
@@ -3581,7 +3597,7 @@ function CastawaysTab({ show, wg, m, drill }: LeagueProps & { gl: GlanceM }) {
         latest={show.latestAired ?? null}
         onOpen={(id, name) => (id ? drill.open({ kind: "cast", id }) : drill.open({ kind: "cast", name }))}
       />
-      {wg.page.places.includes("move:waivers") && (
+      {wg.page.places.includes("move:waivers") && !wg.asYouGo && (
         <NavLink href={paths.showPage(show.header?.seasonId ?? "", "waivers")} className="mt-3 flex min-h-11 items-center gap-0.5 text-body-small font-bold">
           Waivers
           <ChevronRight className="size-4" aria-hidden />

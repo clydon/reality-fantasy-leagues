@@ -57,9 +57,9 @@ const say = (ok, what) => (ok || bad++, console.log(`${ok ? "PASS" : "FAIL"}  ${
     const { page, quiet } = b;
     const as = async (id) => {
       await page.context().clearCookies();
-      await page.context().addCookies([{ name: "gys_tour", value: "off", url: process.env.BASE }, ...(id ? [{ name: "better-auth.session_token", value: cookies[id], url: process.env.BASE }] : [])]);
+      if (id) await page.context().addCookies([{ name: "better-auth.session_token", value: cookies[id], url: process.env.BASE }]);
     };
-    const sheet = page.locator("[data-add-show]");
+    const sheet = page.locator("[role=dialog]:has([data-add-show])");
     const shot = async (name) => {
       await quiet(500, 15000).catch(() => undefined);
       await page.screenshot({ path: path.join(SHOTS, `${W}-${name}.png`) });
@@ -76,6 +76,7 @@ const say = (ok, what) => (ok || bad++, console.log(`${ok ? "PASS" : "FAIL"}  ${
     };
     const picker = sheet.locator("[data-where-season-pick]");
     const label = () => sheet.locator("[data-where]").getAttribute("data-where");
+    // (The picker's on its head and the yellow in its foot, outside what scrolls.)
 
     // ---- somebody new ----
     await as("zt_onerow_new");
@@ -88,15 +89,15 @@ const say = (ok, what) => (ok || bad++, console.log(`${ok ? "PASS" : "FAIL"}  ${
     await picker.waitFor({ timeout: 20000 });
     await shot("2-which-season");
     const box = async (sel) => (await sheet.locator(sel).first().boundingBox())?.y ?? -1;
-    say((await picker.inputValue()) === "51" && (await box("[data-where-season]")) < (await box("[data-where]")), "a tap asks which season first, on the one that's on now");
+    say((await picker.inputValue()) === "51" && (await box("[data-where-season]")) < (await box("[data-where]")), "a tap says which season first, on the one that's on now");
     const options = await picker.locator("option").allInnerTexts();
     say(options.length >= 51 && options.filter((o) => !/ · (\d{4}|On now|Coming)/.test(o)).length === 0, `all ${options.length} of them, each with its year: ${options.find((o) => /^Season 20\b/.test(o))}`);
-    const what = () => sheet.locator("[data-setting='where-look-up']").innerText();
+    const what = () => sheet.locator("[data-numbers]").getAttribute("data-numbers");
     const before = await what();
     await picker.selectOption("20");
     await page.waitForFunction(() => /20$/.test(document.querySelector("[data-add-show] [data-where]")?.getAttribute("data-where") ?? ""), null, { timeout: 20000 });
     await shot("3-season-20");
-    say((await label()) === "Survivor 20" && /all 14 episodes/.test(await what()) && !/all 14 episodes/.test(before), `another season is asked about as itself: ${(await what()).split("\n")[0]} (it was ${before.split("\n")[0]})`);
+    say((await label()) === "Survivor 20" && (await what()) === "14" && before !== "14", `another season is asked about as itself: ${await what()} episodes (it was ${before})`);
     say((await picker.inputValue()) === "20" && (await sheet.locator("[data-where-save]").isEnabled()), "the picker is on it, and it can be added");
     // One that isn't here is read from its listing.
     await picker.selectOption("22");
@@ -105,7 +106,7 @@ const say = (ok, what) => (ok || bad++, console.log(`${ok ? "PASS" : "FAIL"}  ${
     // And back to one that hasn't started: asked, never added behind the picker.
     await picker.selectOption("52");
     await page.waitForFunction(() => /52$/.test(document.querySelector("[data-add-show] [data-where]")?.getAttribute("data-where") ?? ""), null, { timeout: 30000 });
-    say((await sheet.locator("[data-setting='where-look-up']").count()) === 0 && !(await q("SELECT 1 FROM show_follows WHERE user_id = 'zt_onerow_new' AND season_id <> $1", [other])).length, "one that hasn't started says so, and nothing's added by looking");
+    say((await sheet.locator("[data-numbers], [data-far]").count()) === 0 && /^Starts |^Coming up/.test(await sheet.locator("[data-go-line]").innerText()) && !(await q("SELECT 1 FROM show_follows WHERE user_id = 'zt_onerow_new' AND season_id <> $1", [other])).length, "one that hasn't started says so, and nothing's added by looking");
     await picker.selectOption("20");
     await page.waitForFunction(() => /20$/.test(document.querySelector("[data-add-show] [data-where]")?.getAttribute("data-where") ?? ""), null, { timeout: 20000 });
     await sheet.locator("[data-where-save]").click();
@@ -145,8 +146,8 @@ const say = (ok, what) => (ok || bad++, console.log(`${ok ? "PASS" : "FAIL"}  ${
     await picker.waitFor({ timeout: 20000 });
     await shot("9-pick-another");
     const title = await page.locator("[role=dialog] h2").first().innerText();
-    say(/which season\?/i.test(title) && (await picker.inputValue()) === "" && (await picker.locator("option:checked").textContent()).trim() === "Pick another season", `whoever has it is asked which season, with none chosen: ${title}`);
-    say((await sheet.locator("[data-where-save]").isDisabled()) && (await sheet.locator("[data-where-save]").innerText()) === "Add to my shows", "and nothing can be added till one is");
+    say(/^survivor$/i.test(title) && (await picker.inputValue()) === "51" && /on your list/i.test(await sheet.locator("[data-sheet-kicker]").innerText()), `whoever has it is told so, on the one they have: ${title}`);
+    say(!(await sheet.locator("[data-where-save], [data-far]").count()) && (await sheet.locator("[data-where-go-to]").count()) === 1, "there's nothing to add or answer, only its page to go to, till they pick another");
     const had = (await picker.locator("option").evaluateAll((els) => els.filter((o) => o.value && o.disabled).map((o) => o.textContent))).join(" | ");
     say(/^Season 51\b[^|]* · On your list$/.test(had), `the one they have is there and says so, and can't be picked: ${had}`);
     await picker.selectOption("50");

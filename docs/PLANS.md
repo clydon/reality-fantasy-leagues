@@ -32,8 +32,8 @@ The small and medium work is in [BACKLOG.md](BACKLOG.md); what's live and in fli
 8. ~~After the finale: remove the classic app (step C, BACKLOG 45)~~ done 2026-12-23 (branch `old-design-out`; its database half is 802); then S3 (177) and R3 (178).
 9. **A15, live calls on the episode's clock** (BACKLOG 179), then the watch-along round (built and live 2026-12-04:
    [PLAN-watch-along-split.md](PLAN-watch-along-split.md)).
-10. **The design round's step 11 and the rest of 12:** the story-show flavor (once a story show can be added and played), then
-    the tour. Step 12's couches, account settings and Where you are's eight controls are now the settings overhaul's (6).
+10. **The design round's step 11:** the story-show flavor (once a story show can be added and played). Step 12's couches, account
+    settings and Where you are's eight controls are now the settings overhaul's (6), and its tour was taken out (2026-12-25).
 11. **The design sweep** (the explorer plan's §6B): every game's every screen, once `preview` has merged, the Designs-needed
     rounds have run and review packets exist.
 
@@ -45,6 +45,7 @@ The gameplay explorer's own steps run alongside, when a step above needs them (t
 
 | Plan | Status | What's next |
 |---|---|---|
+| [design-round/one-room-shape.md](design-round/one-room-shape.md) | The user said yes, 2026-12-25; steps 1 and 2 built the same day (branch `one-room-1`, from release 5.21, for 5.22), and the first piece of 3 (branch `one-room-2`, migration 0522); nothing live | Every watch along is a room: the couch's switch and Just me, one word for it, then the letters on the couch's own (step 3: a friend's way in and the talk are built for a game; the questions and an episode are next), What we're playing (step 4, the main session's), the ground before it starts, and with anybody |
 | [PLAN-ways-in.md](PLAN-ways-in.md) | The user said yes, 2026-12-24; slices 1a, 1b and 2 being built (`ways-1a`, `ways-1b`, `ways-2`), nothing live | A party for tonight, a game and nothing else, a couch for good. 1a first ("Just this game" on somebody's sheet, and every door shut), then a game's own link, then the picks that go on, within a week of it |
 | [PLAN-show-library.md](PLAN-show-library.md) | Built, with release 5 joined in (2026-12-23, branch `show-library`); its release page is [RELEASE-LIBRARY.md](RELEASE-LIBRARY.md) | The release (Thursday, Dec 24), then the first five seasons on the user's word; an agent's way in after it |
 | [PLAN-returns.md](PLAN-returns.md) | Built 2026-12-24 on branch `returns`, not released | Somebody who leaves and comes back, in the engine and on the pages; the user said yes to its five answers on December 24; to go live December 25 |
@@ -74,7 +75,7 @@ The gameplay explorer's own steps run alongside, when a step above needs them (t
 | [PLAN-sports-lines.md](PLAN-sports-lines.md) | Settled (2026-11-22), not started: Phase D of PLAN-sports-couch.md | ESPN only, no paid API. D1 (reading the whole line) can go any time. |
 | [PLAN-team-logos.md](PLAN-team-logos.md) | Settled (2026-11-22), not started; the Terms drafted ([legal/TERMS-draft.md](legal/TERMS-draft.md)) | L0 (stop drawing ESPN's team logos for defenses) can go any time; L2 (making support@ and copyright@ receive mail) is the user's; the DMCA filing is skipped for now (the user, 2026-11-22). |
 | [PLAN-GAMEPLAY-SCENARIO-EXPLORER.md](PLAN-GAMEPLAY-SCENARIO-EXPLORER.md) | Partly done | Its status table and "Next" list at the top; Designs needed (§6A); the design sweep (§6B). The working guide is [GAMEPLAY-EXPLORER.md](GAMEPLAY-EXPLORER.md). |
-| The design round ([DESIGN-PROCESS.md](DESIGN-PROCESS.md), [DESIGN-ROUND-PACKET.md](DESIGN-ROUND-PACKET.md), [design-round/](design-round/)) | Steps 2–9 live | Steps 10 (Sports in full, now PLAN-sports-ready.md's Phase 4), 11 (story shows) and 12 (the tour; its settings part is now PLAN-settings-overhaul.md) not started. decisions.md is the record; an index of the folder is BACKLOG 153. |
+| The design round ([DESIGN-PROCESS.md](DESIGN-PROCESS.md), [DESIGN-ROUND-PACKET.md](DESIGN-ROUND-PACKET.md), [design-round/](design-round/)) | Steps 2–9 live | Steps 10 (Sports in full, now PLAN-sports-ready.md's Phase 4), 11 (story shows) not started; 12 is PLAN-settings-overhaul.md's, and its tour was taken out (2026-12-25). decisions.md is the record; an index of the folder is BACKLOG 153. |
 | The show games redesign ([show-games-build.md](design-round/show-games-build.md), the build's entry page) | Designed and approved for building (2026-12-01); branch `show-games-design` (docs, the mock's tools), not pushed; nothing built | Lane A: slice 1, the game page as a fantasy league page, yours first, for every designed kind, with the stats table as redesigned ([stats-table.md](design-round/stats-table.md), chosen 2026-12-01). Lane B: the states not covered yet ([game-page-coverage.md](design-round/game-page-coverage.md)), reusing that table. BACKLOG 318-322; buying advantages paused as an idea (323). |
 | [PLAN-watch-along-split.md](PLAN-watch-along-split.md) | Built and live (2026-12-04), W1 to W7: the show's watch along on the sports split, folding cards on both views, the cast card pinned first with its calm stats top, Score it by stage, covered results, marks across couches, full-word show columns everywhere | Its leftovers: BACKLOG 355 to 363 (360, the rulebooks' column names, the biggest; 362, a sports held read, first). |
 | [PLAN-player-stats.md](PLAN-player-stats.md) | A plan with its design drawn (2026-11-30), settled with the user (2026-11-30): one stats table for sports and shows, at every pick (Pick · Stats), in the league's new Players tab and the show's Cast tab (Faces · Stats), and the person's page. Combines casual-r1b's switch, casual-backend's stats reads, casual-r1c's rules and casual-first's Part C | Phase 1 (the numbers, server), in a fresh session. |
@@ -117,7 +118,7 @@ Each one's Status line says what was built and when.
   [bingo bank](PLAN-bingo-bank.md), [show formats](PLAN-show-formats.md), [cast import prompt](PLAN-cast-import-prompt.md),
   [universal season cast](PLAN-universal-season-cast.md).
 - **Sports:** [sports data](PLAN-sports-data.md), [sports by team](PLAN-sports-add.md).
-- **The app:** [results settle on their own](PLAN-results-settle.md), [desk parity](PLAN-desk-parity.md), [the first-time tour](PLAN-first-time-tour.md),
+- **The app:** [results settle on their own](PLAN-results-settle.md), [desk parity](PLAN-desk-parity.md),
   [up next](PLAN-up-next.md), [GIF reactions](PLAN-gif-reactions.md), [playtests](PLAN-playtests.md),
   [dashboard, invites and reclaim](PLAN-dashboard-admin-reclaim-invites.md).
 
@@ -130,8 +131,8 @@ Built, then replaced, or overtaken before being built. Each Status line names wh
   [new-user onboarding](PLAN-new-user-onboarding-flow.md), [linked league groups](PLAN-linked-league-groups.md),
   [linked late join](PLAN-linked-late-join.md), [spoiler-free catch-up](PLAN-spoiler-free-catch-up.md),
   [rollout order](PLAN-rollout-order.md).
-- **By the first-time tour:** [guided tour](PLAN-guided-tour.md), [commissioner tour](PLAN-commissioner-tour.md),
-  [practice round](PLAN-practice-round.md).
+- **By the first evening** ([PLAN-front-door.md](PLAN-front-door.md) part 2): [the first-time tour](PLAN-first-time-tour.md), taken out 2026-12-25, and before it [guided tour](PLAN-guided-tour.md),
+  [commissioner tour](PLAN-commissioner-tour.md), [practice round](PLAN-practice-round.md).
 - **By rulebooks and our bot's research:** [admin shows rulebooks](PLAN-admin-shows-rulebooks.md) (built, the design
   reference), [scoring rules as data](PLAN-scoring-rules-as-data.md), [season rule changes](PLAN-season-rule-changes.md),
   [stage 3 format proposals](PLAN-stage-3-format-proposals.md), [AI-generated show formats](PLAN-ai-generated-show-formats.md),

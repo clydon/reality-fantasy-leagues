@@ -114,7 +114,7 @@ function fullAnswer(prompt) {
     const AFTER = /(Your results open|Results) after/i;
     check(/Watch Ep(isode)? 6/i.test(status) && AFTER.test(status), "jordan's Home: Watch Episode 6, and that the results open after it", status.slice(0, 300));
     const all = () => page.locator("[data-hub]").innerText();
-    check((await page.locator('[data-status="reveal"]').count()) === 1 && !(await all()).includes(OUT6), "with I've seen it beside it, and no names");
+    check((await page.locator('[data-channel] [data-seen="reveal"]').count()) === 1 && !(await all()).includes(OUT6), "with I've seen it beside it, and no names");
     await shot("hub-early");
     await page.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "load" });
     await page.locator("[data-seen-it='6']").waitFor({ timeout: 30000 });

@@ -55,10 +55,11 @@ export interface Spoken {
 export const sameRun = (a: Spoken | null | undefined, b: Spoken | null | undefined): boolean =>
   !!a && !!b && a.userId !== null && a.userId === b.userId && a.season === b.season && Math.abs(Date.parse(b.at) - Date.parse(a.at)) < RUN_MS;
 
-/** Who was in a night's talk: "Riley and you", "Riley, Casey and 4 others", and "The whole couch" where all of a few of you were. `names`: the
+/** Who was in a night's talk: "Riley and you", "Riley, Casey and 4 others", "just you", and "The whole couch" where all of a few of you were. `names`: the
  *  others', in the order they first spoke. */
 export function whoWasIn(names: string[], you: boolean, couch: number): string {
   if (couch > 3 && names.length + Number(you) >= couch) return "The whole couch";
+  if (you && !names.length) return "just you";
   const shown = names.length > 3 ? names.slice(0, 2) : names;
   const rest = names.length - shown.length;
   const all = [...shown, ...(rest ? [`${rest} others`] : []), ...(you ? ["you"] : [])];

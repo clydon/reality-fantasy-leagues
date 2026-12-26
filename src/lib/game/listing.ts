@@ -54,6 +54,14 @@ export interface TvEpisode {
   airtime?: string | null;
   airstamp?: string | null;
   runtime?: number | null;
+  /** A still from it, once it's out: small (250 by 140), and the upload itself. */
+  image?: { medium?: string | null; original?: string | null } | null;
+}
+
+/** One of a show's pictures (/shows/:id/images): a "poster", a "background" (wide, often with its lettering on it), a "banner". */
+export interface TvImage {
+  type?: string | null;
+  resolutions?: { original?: { url?: string | null } | null } | null;
 }
 
 /** A show as Add a show's suggestions show it (and what adding it stores in shows.listing). */

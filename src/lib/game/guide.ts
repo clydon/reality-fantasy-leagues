@@ -4,6 +4,8 @@
 // watch along planned for an airing is on that airing's card; one at a time of its own is a card of its own. Only when things air: never a title or a
 // result (the home read sends neither). lib/hub/below.ts makes the week's cards of it. Checked by tests/guide.test.js.
 
+import { dayOnly } from "@/lib/game/day-only";
+
 /** How you're tied to a show: you play it (a game of yours), you watch it (on your list, no game), or it's the couch's. */
 export type GuideTie = "plays" | "watches" | "couch";
 
@@ -125,8 +127,8 @@ export function guideCards(shows: GuideShow[], now: number): GuideCard[] {
         numbers,
         at,
         endsAt,
-        // A streaming season is never on the air (step 14), not even a one-episode drop.
-        live: s.release !== "binge" && at <= now && now < endsAt,
+        // A streaming season is never on the air (step 14), not even a one-episode drop; nor one nobody has said the hour of.
+        live: s.release !== "binge" && !dayOnly(at) && at <= now && now < endsAt,
         drop: s.release === "binge" && numbers.length >= 2 ? numbers.length : null,
         plan: null,
       });

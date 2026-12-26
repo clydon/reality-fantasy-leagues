@@ -108,6 +108,8 @@ const NOT_KEPT = {
     watch_sessions: "a watch along's clock, true for a minute (decided: docs/PLAN-new-design.md step 13; what was said in it is chat_messages, kept)",
     watch_session_people: "its heartbeats",
     sports_watching: "who has a game on right now: read for a day",
+    watch_letters: "the letters that let somebody into tonight's watch along: over by the morning (0522)",
+    watch_guests: "who came by them, for that night; what they said is chat_messages, kept (0522)",
     notifications: "the bell: notices, not the game, thirty days at most (decided: step 15)",
     waiver_runs_seen: "a seen mark (decided: step 15)",
     put_away: "what somebody tapped away in \"If you like\", a week at a time: a seen mark (0511)",

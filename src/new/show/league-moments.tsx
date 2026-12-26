@@ -11,7 +11,7 @@ import { epName } from "@/lib/game/show-words";
 import { LEVEL_WORDS } from "@/lib/game/playoff-runs";
 import type { GameView } from "@/lib/game/game-view";
 import { firstName, glanceOf, num, ord, playsOf, plural, rec, signed, type GlanceM, type GPerson } from "@/lib/game/glance";
-import { lockTime } from "../clock";
+import { lockOf, lockTime } from "../clock";
 import { draftAct, setGroupSlot, useGameQuestions, waivers as waiverApi, type LeagueRoles, type LeagueTwist } from "../data";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
@@ -752,7 +752,7 @@ export function claimPlays(show: ShowData, leagueId: string, due: string | null 
   const up = show.upNext;
   const last = episodesOf(show);
   const own = !!g?.ownPace;
-  const n = own && g?.lineup ? g.lineup.episode : up?.airAt && due ? (Date.parse(due) < Date.parse(up.airAt) ? up.number : up.number + 1) : null;
+  const n = own && g?.lineup ? g.lineup.episode : up?.airAt && due ? (Date.parse(due) < lockOf(up)! ? up.number : up.number + 1) : null;
   if (n == null) return null;
   if (last > 0 && n > last) return "after the finale: no more episodes";
   return !own && up && n > up.number ? `misses Ep ${up.number}, in for Ep ${n}` : `in for Ep ${n}`;

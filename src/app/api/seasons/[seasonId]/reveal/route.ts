@@ -9,8 +9,8 @@ import { revealSeason } from "@/lib/server/season-episodes";
 
 // The one reveal (docs/PLAN-new-design.md step 2): body { episode, couch? } reveals that episode in every game you
 // play on this show (that couch's, with `couch`), at once, and answers its beats. Forward only; an episode you've
-// already revealed answers as it is now (its final scores, after an early reveal). `replay: true` (the first-time tour's) only
-// plays one you've revealed, and writes nothing. See season-episodes.ts.
+// already revealed answers as it is now (its final scores, after an early reveal). `replay: true` (Replay the reveal) only plays
+// one you've revealed, and writes nothing. See season-episodes.ts.
 export const POST = apiRoute(async (req, { params }: { params: Promise<{ seasonId: string }> }) => {
   const { seasonId } = await params;
   const user = await requireAuth(req);

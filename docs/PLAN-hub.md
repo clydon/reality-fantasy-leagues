@@ -411,7 +411,7 @@ the bar." **Slide to look, tap to go.** (Until then a thumb along it went throug
 - **How** (`row.tsx`, `channels.css`): the row has a mask, and one mark (`data-card`), which an IntersectionObserver writes once 52 of Add's 70 px have come in: the mask's fade moves off to the right and the card comes up, 0.2 s, at
   once with less motion. Nothing of ours runs as a thumb moves. The plus at rest stands beside the row, as what melts the posters would melt it too: a picture and no more. The card has its own, and one or the other is in sight,
   never both: whichever's next starts where the other was and goes to its own place in the same 0.2 s. The button is Add itself, in the row all along (a thumb that starts on it slides the row): sticky, its right side allowed 34 px
-  past the row's, and it reaches 8 px to the left, over a gap. So 44 px at the edge are its to a thumb, and a poster that's melting is its own up to there. Come to with Tab, or by the tour, the row goes to its end.
+  past the row's, and it reaches 8 px to the left, over a gap. So 44 px at the edge are its to a thumb, and a poster that's melting is its own up to there. Come to with Tab, the row goes to its end.
 - **The gaps** are 8 px on every phone. (They were worked out from its width, so that the edge cut a poster and there was plainly more; what melts is wider than a poster and its gap, so there's always one in it.) One brought into the
   row stands clear of what melts (`scroll-padding`, 92 px).
 - **No snap.** On a copy of the row in this PC's Chrome, `proximity` brought the same flick to rest at 156 px once and at 546 the next time, sped the row up after the thumb had gone, and stopped a hard one at 312 that runs to the end

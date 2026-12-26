@@ -54,7 +54,7 @@ const say = (ok, what) => (ok || bad++, console.log(`${ok ? "PASS" : "FAIL"}  ${
     b = await open({ width: 390, height: 844, keep: true });
     onScreen(b.page);
     const { page, quiet } = b;
-    await page.context().addCookies([{ name: "better-auth.session_token", value: signed, url: AT }, { name: "gys_tour", value: "off", url: AT }]);
+    await page.context().addCookies([{ name: "better-auth.session_token", value: signed, url: AT }]);
     const settled = async () => {
       await quiet(700, 25000);
       let last = "";

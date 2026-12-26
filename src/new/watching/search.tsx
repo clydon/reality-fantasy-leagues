@@ -15,8 +15,8 @@ import { ShowArt } from "../ui/show-bar";
 // run's search (welcome/first-run.tsx) picks it.
 
 export type SearchRow =
-  // One row a show, with the season most people mean (or the one typed). `more`: it has others to pick from; `ids`: every season of it that's here.
-  | { kind: "season"; key: string; season: CatalogSeason; more: boolean; ids: string[]; title: string; sub: string; art: string | null; position: string; state: RowState }
+  // One row a show, with the season most people mean (or the one typed). `more`: it has others to pick from.
+  | { kind: "season"; key: string; season: CatalogSeason; more: boolean; title: string; sub: string; art: string | null; position: string; state: RowState }
   | { kind: "listing"; key: string; hit: ListingHit; title: string; sub: string; art: string | null; position: string; state: RowState };
 
 /** On your list, set up as a game, the latest season of a show that's here, or not a game yet. */
@@ -93,7 +93,6 @@ export function useShowSearch(q: string, catalog: CatalogSeason[], mine: Set<str
         key: s.seasonId,
         season: s,
         more: f.more,
-        ids: f.all.map((x) => x.seasonId),
         // A show with one season has nothing to say about seasons.
         title: whole || !f.more ? s.show : s.label,
         sub: whole
@@ -130,21 +129,19 @@ export function RowEnd({ state }: { state: RowState }) {
   );
 }
 
-/** The rows, each a tap: its art, name, one line, and where it stands (or `picked` instead, in first run). `ringed`: the row the
- *  first-time tour's practice asks for (its key, or any season of its show's), ringed. */
-export function SearchRows({ rows, onPick, picked, ringed }: { rows: SearchRow[]; onPick: (r: SearchRow) => void; picked?: Set<string>; ringed?: string }) {
+/** The rows, each a tap: its art, name, one line, and where it stands (or `picked` instead, in first run). */
+export function SearchRows({ rows, onPick, picked }: { rows: SearchRow[]; onPick: (r: SearchRow) => void; picked?: Set<string> }) {
   return (
     <div className="mt-1" data-search-results>
-      {rows.map((r) => ({ r, ring: !!ringed && (r.key === ringed || (r.kind === "season" && r.ids.includes(ringed))) })).map(({ r, ring }) => (
+      {rows.map((r) => (
         <button
           key={r.key}
           type="button"
           data-hit={r.title}
           data-hit-kind={r.kind}
           data-hit-season={r.kind === "season" ? r.season.label : undefined}
-          data-practice-pick={ring || undefined}
           onClick={() => onPick(r)}
-          className={`nd-press flex min-h-[76px] w-full items-center gap-3.5 border-b border-border py-2 text-left ${ring ? "relative z-[1] rounded-[3px] px-2 outline-2 outline-offset-2 outline-foreground" : ""}`}
+          className="nd-press flex min-h-[76px] w-full items-center gap-3.5 border-b border-border py-2 text-left"
         >
           <ShowArt seasonId={`search-${r.key}`} artUrl={r.art} name={r.title[0]} position={r.position} className="h-[60px] w-10 flex-none rounded-[3px] text-num" />
           <span className="min-w-0 flex-1">
@@ -193,11 +190,12 @@ export function SearchNote({ loading, unavailable }: { loading: boolean; unavail
 }
 
 /** TVmaze's data is CC BY-SA: credited, with a link back, wherever it's shown. */
-export function ListingsCredit() {
+/** `small`: under a sheet's yellow, where it's the last thing read. */
+export function ListingsCredit({ small = false }: { small?: boolean }) {
   return (
-    <p className="mt-4 text-center text-detail text-muted-foreground">
+    <p data-listings-credit className={`text-center text-muted-foreground ${small ? "mt-2.5 text-badge font-medium" : "mt-4 text-detail"}`}>
       TV listings from{" "}
-      <a href="https://www.tvmaze.com" target="_blank" rel="noreferrer" className="font-semibold underline underline-offset-2">
+      <a href="https://www.tvmaze.com" target="_blank" rel="noreferrer" className={small ? "underline underline-offset-2" : "font-semibold underline underline-offset-2"}>
         TVmaze
       </a>
     </p>
@@ -229,7 +227,7 @@ export function SuggestionCard({ title, sub, art, position, who = [], on, onClic
 /** Shows found, in two groups (docs/design-round/search-first-view.md R1: a label every row shares is said once): the shows here, then
  *  the TV listings'. `limit` rows in all (three under a sports card), then
  *  "More shows · N". */
-export function ShowGroups({ rows, limit, onMore, onFewer, onPick, picked, ringed }: { rows: SearchRow[]; limit: number; onMore: () => void; onFewer?: () => void; onPick: (r: SearchRow) => void; picked?: Set<string>; ringed?: string }) {
+export function ShowGroups({ rows, limit, onMore, onFewer, onPick, picked }: { rows: SearchRow[]; limit: number; onMore: () => void; onFewer?: () => void; onPick: (r: SearchRow) => void; picked?: Set<string> }) {
   const here = rows.filter((r) => r.kind === "season");
   const listed = rows.filter((r) => r.kind === "listing");
   const shownHere = here.slice(0, limit);
@@ -239,9 +237,9 @@ export function ShowGroups({ rows, limit, onMore, onFewer, onPick, picked, ringe
   return (
     <div data-show-groups>
       {shownHere.length > 0 && <GroupLabel>Shows</GroupLabel>}
-      <SearchRows rows={shownHere} onPick={onPick} picked={picked} ringed={ringed} />
+      <SearchRows rows={shownHere} onPick={onPick} picked={picked} />
       {shownListed.length > 0 && <GroupLabel>{shownHere.length ? "More on TV" : "On TV"}</GroupLabel>}
-      <SearchRows rows={shownListed} onPick={onPick} picked={picked} ringed={ringed} />
+      <SearchRows rows={shownListed} onPick={onPick} picked={picked} />
       {hidden > 0 && (
         <button type="button" data-more-shows onClick={onMore} className="nd-press flex min-h-12 w-full items-center gap-1 border-b border-border text-left text-body-small font-semibold text-muted-foreground">
           More shows · {hidden}

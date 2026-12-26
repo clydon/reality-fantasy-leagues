@@ -140,7 +140,7 @@ async function up(pool, { people = 5, fresh = false, shelf = false } = {}) {
       for (const id of Object.values(uid)) await pool.query("INSERT INTO show_follows (user_id, season_id, seen_through) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING", [id, s, hub.EPISODES]);
   }
   await pool.query("DELETE FROM notifications WHERE user_id = ANY($1::text[])", [Object.values(uid)]);
-  // Nobody new to the site: no tour, nothing to be told.
+  // Nobody new to the site: nothing to be told.
   await pool.query("UPDATE couch_members SET joined_at = now() - interval '430 days' WHERE couch_id = $1 AND NOT $2", [w.couchId, fresh]);
   const out = { people, fresh, couchId: w.couchId, seasonId: w.seasonId, seasons, leagues: w.leagues, over, users: uid };
   fs.writeFileSync(FILE, JSON.stringify(out, null, 1));

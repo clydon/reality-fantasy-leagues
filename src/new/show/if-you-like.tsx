@@ -13,6 +13,8 @@ import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { openCall } from "./calls";
 import { showLabel } from "./react";
+import { openPick } from "./replace/open";
+import { placesLeft, whenOf } from "./replace/turn";
 import { openTrivia } from "./trivia";
 import { playsWaivers } from "./waivers";
 
@@ -28,6 +30,9 @@ import { playsWaivers } from "./waivers";
 
 /** The optional swaps to say over the games: open now, yours to use, not put away, and nothing due in that game's waivers. */
 export const likes = (games: WaiverWeek[]) => games.filter((g) => g.window?.left && !g.window.away && g.closes && g.revealFirst === null && !g.replace.length);
+
+/** The same in a game that replaces as you go: a swap of yours left, nothing of yours to fill, not put away. */
+export const swapsNow = (games: WaiverWeek[]) => games.filter((g) => g.turn?.open && g.turn.swaps?.left && !g.turn.swaps.away && !placesLeft(g.turn).length);
 
 /** The line's words: what, how many games when it's more than one, a reason for somebody who uses it, until when. */
 export function likeWords(open: WaiverWeek[]): { what: string; why: string | null; until: string } {
@@ -99,6 +104,17 @@ export function IfYouLike({ show, className = "px-4 pt-2", swapsOnly = false }: 
       away: (on) => waivers.away(seasonId, swaps.map((g) => ({ leagueId: g.leagueId, periodId: g.period!.id })), on),
     });
   }
+  // As you go (replace/): one of yours for somebody free, right here: who goes, then who comes in.
+  for (const g of swapsNow(wv.data?.games ?? []))
+    items.push({
+      key: "swap",
+      what: `swap a player in ${g.name}`,
+      short: "a swap",
+      title: "Swap a player",
+      line: [g.name, `until ${whenOf(g.turn!, show.words).until}`.replace(/(\d) ([AP]M)/, "$1 $2")],
+      go: () => openPick({ leagueId: g.leagueId, swap: true }),
+      away: (on) => waivers.away(seasonId, [{ leagueId: g.leagueId, periodId: `swap:${g.turn!.after}` }], on),
+    });
   for (const l of more ? (lk.data?.likes ?? []) : []) {
     // In a game that scores the calls they're its move, and due.
     if (l.kind === "calls" && show.games.some((g) => g.yourRole && g.gameType === "weekly-calls")) continue;

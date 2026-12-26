@@ -6,7 +6,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { ChevronRight, Eye, Send, X } from "lucide-react";
 import { gifGoes } from "@/lib/game/told-night";
 import { useGameDrill } from "./game-sheets";
-import { chatCouch, postToCouch, revealEpisode, useAfterReveal, useAiredEpisodes, useEndedGames, useEpisodeBingo, useEpisodeGifs, type CatchUpReveal, type PaceNight, type SeasonReveal } from "../data";
+import { chatCouch, postToCouch, revealEpisode, useAfterReveal, useAiredEpisodes, useEndedGames, useEpisodeBingo, useEpisodeGifs, type CatchUpReveal, type PaceNight, type PickToMake, type SeasonReveal } from "../data";
 import { ordinal } from "../games";
 import type { ShowData } from "../screens/show-space";
 import type { GameView } from "@/lib/game/game-view";
@@ -48,6 +48,7 @@ import { rowsShown, someNamed } from "@/lib/game/people-named";
 import { nightsHead } from "@/lib/game/night-words";
 import { nightLines, runLines } from "@/lib/game/your-night";
 import { YourNight } from "./your-night";
+import { PickBeat, PickBeatFoot } from "./replace/pick-beat";
 import { seasonTail, seasonWord } from "@/lib/game/season-name.js";
 
 // The one reveal (the mock's episode.js revealPlay, stages.js, share.js; docs/PLAN-new-design.md step 2): one
@@ -461,6 +462,7 @@ function Broadcast({ show, seasonId, n, replay, run, atEnd, onClose }: { show: S
         // (Going on or back within a run isn't leaving it.) A run left between two of them: what's left is the next.
         onLeft={replay ? undefined : (seen) => !moving() && (!seen || (next != null && !show.plays)) && setLeftReveal(seasonId, seen ? next : n, show.plays ? undefined : run?.to)}
         onEnd={() => leftReveal(seasonId) === n && setLeftReveal(seasonId, null)}
+        picking={show.readOnly ? null : { seasonId, words: show.words }}
         end={
           r && (
             <>
@@ -562,8 +564,8 @@ const BACK_ZONE = 0.28;
 
 /**
  * A reveal's beats, a tap at a time, under its bar (the show and the episode it's for, on every one; Skip, then Close) and over its
- * progress, and what the last beat offers (`end`): the show's own reveal (Broadcast) and the first-time tour's (TourReveal). `gifs`: the
- * couch's GIFs slide and its action (the show's own reveal, on a couch), after who went home. `run`: which of how many episodes in turn
+ * progress, and what the last beat offers (`end`): the show's own reveal (Broadcast) and a game's at your own pace (PaceRevealScreen).
+ * `gifs`: the couch's GIFs slide and its action (the show's own, on a couch), after who went home. `run`: which of how many episodes in turn
  * this is; then a tap past its last slide goes on to the next (`onNext`), and one back from its first to the one before (`onPrev`).
  */
 function Beats({
@@ -592,6 +594,7 @@ function Beats({
   episodeName = null,
   league = null,
   cards = null,
+  picking = null,
   end,
   onClose,
   onLeft,
@@ -636,6 +639,8 @@ function Beats({
   league?: string | null;
   /** The games here won on a bingo card: their slide is your card (bingo.tsx CardReveal), read as the reveal opens so it's there at its slide. */
   cards?: { seasonId: string; couchId: string | null; leagues: Set<string> } | null;
+  /** Whoever it emptied a place of yours of is replaced on its last slides (replace/pick-beat.tsx). */
+  picking?: { seasonId: string; words: ShowData["words"] } | null;
   end: ReactNode;
   onClose: () => void;
   /** Closed, its last beat reached (`seen`) or not (BACKLOG 291: Tonight offers what's left again). Never on Skip all. */
@@ -658,7 +663,10 @@ function Beats({
   const nightIds = new Set((r?.nights ?? []).map((a) => a.leagueId));
   const episode = episodeName ?? `Episode ${n}`;
   const opener = <Opener n={n} r={r} name={name} airAt={airAt} covers={covers} replay={replay} episode={episode} sport={!!league} next={!!run && !run.first} error={error} />;
-  type Beat = { key: string; node: ReactNode; action?: ReactNode };
+  // The picks it ends on, and the ones done with: picked, or left for later.
+  const [came] = useState(() => Date.now());
+  const [picked, setPicked] = useState<string[]>([]);
+  type Beat = { key: string; node: ReactNode; action?: ReactNode; pick?: PickToMake };
   const finale = !!r?.out.some((o) => finishedAs(o));
   const night: Beat[] = r
     ? [
@@ -734,9 +742,19 @@ function Beats({
               ...[...r.games, ...onceEach(r.predictions)].filter((g) => !nightIds.has(g.leagueId)).map((g) => ({ key: `game-${g.leagueId}-${g.gameType}`, node: <GameBeat g={g} /> })),
               ...(r.table ? [{ key: "table", node: <TableBeat r={r} ending={ending} toPlay={toPlay} endings={endings} /> }] : []),
             ];
-  const beats: Beat[] = [...night, ...(r && gifs && !noGifs ? [{ key: "gifs", node: gifs.node, action: gifs.action }] : []), ...yours];
+  const picks: Beat[] = !picking
+    ? []
+    : (r?.picks ?? []).map((p) => ({ key: `pick-${p.leagueId}`, pick: p, node: <PickBeat p={p} read={came} {...picking} tail={episode} done={atEnd || picked.includes(p.leagueId)} /> }));
+  const beats: Beat[] = [...night, ...(r && gifs && !noGifs ? [{ key: "gifs", node: gifs.node, action: gifs.action }] : []), ...yours, ...picks];
   const last = k >= beats.length - 1;
   const at = Math.min(k, beats.length - 1);
+  // Somebody to pick: its faces are what's tapped, so a tap beside them goes nowhere; Done or Later goes on.
+  const pick = beats[at].pick && !atEnd && !picked.includes(beats[at].pick.leagueId) ? beats[at].pick : null;
+  const pickDone = () => {
+    if (!pick) return;
+    setPicked([...picked, pick.leagueId]);
+    if (!last) setK(at + 1);
+  };
   const back = () => {
     // From a slide its line opened, back to the lines.
     if (opened && beats[at].key === `slide-${opened}`) {
@@ -748,7 +766,8 @@ function Beats({
   const on = () => {
     // (Nothing to go on to until it's here: taps while it loaded used to skip the slides they never saw.)
     if (!r) return;
-    if (!last) setK(at + 1);
+    if (pick) pickDone();
+    else if (!last) setK(at + 1);
     else if (onNext) onNext();
     // The end's tap opens the rest of your games where the list was cut to the screen.
     else setAllGames(true);
@@ -783,7 +802,7 @@ function Beats({
   }, [cameOn]);
 
   const opening = beats[at].key === "open" && !!art?.artUrl;
-  const lined = beats[at].key === "yours";
+  const lined = beats[at].key === "yours" || !!pick;
   const Stage = (lined ? "div" : "button") as ElementType;
   // Your night's stage is another element: the keys carry on across it.
   const keyed = useRef(false);
@@ -853,7 +872,7 @@ function Beats({
           keyed.current = false;
           swipe.current = { x: e.clientX, y: e.clientY };
           // Its end lands here even if the finger slides off the stage. (A line's tap is the line's.)
-          if (!(e.target as Element).closest?.("[data-night-line]")) e.currentTarget.setPointerCapture?.(e.pointerId);
+          if (!pick && !(e.target as Element).closest?.("[data-night-line]")) e.currentTarget.setPointerCapture?.(e.pointerId);
         }}
         onPointerUp={(e: PointerEvent<HTMLElement>) => {
           const from = swipe.current;
@@ -864,7 +883,7 @@ function Beats({
           if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
           swiped.current = true;
           if (dx > 0) back();
-          else if (!last || onNext) on();
+          else if (!last || onNext || pick) on();
         }}
         onPointerCancel={() => (swipe.current = null)}
         onKeyDown={(e: KeyboardEvent<HTMLElement>) => {
@@ -882,13 +901,13 @@ function Beats({
             swiped.current = false;
             return;
           }
-          if ((e.target as Element).closest?.("button[data-night-line]")) return;
+          if (pick || (e.target as Element).closest?.("button[data-night-line]")) return;
           // At the left, back one; with nothing before it (or from the keyboard, which has no place), on, as anywhere else.
           const box = e.currentTarget.getBoundingClientRect();
           if (e.detail > 0 && e.clientX - box.left < box.width * BACK_ZONE && (at > 0 || onPrev)) back();
           else on();
         }}
-        className={`flex min-h-0 flex-1 touch-pan-y flex-col overflow-hidden px-4 text-left ${beats[at].key === "open" ? "justify-end pb-6" : beats[at].key === "lineup" || /^(slide|winner|season|yours|together)/.test(beats[at].key) ? "justify-start pt-6" : "justify-center"}`}
+        className={`flex min-h-0 flex-1 touch-pan-y flex-col px-4 text-left ${beats[at].pick ? "overflow-y-auto" : "overflow-hidden"} ${beats[at].key === "open" ? "justify-end pb-6" : beats[at].key === "lineup" || /^(slide|winner|season|yours|together|pick)/.test(beats[at].key) ? "justify-start pt-6" : "justify-center"}`}
       >
         <div key={beats[at].key} data-beat={beats[at].key} aria-busy={(!r && !error) || undefined} className="nd-beat w-full">
           {beats[at].key.startsWith("slide-") ? <Fitted>{beats[at].node}</Fitted> : beats[at].node}
@@ -917,7 +936,8 @@ function Beats({
           </Btn>
         )}
         {r && beats[at].action}
-        {last && r && end}
+        {pick && picking && <PickBeatFoot p={pick} read={came} words={picking.words} onDone={pickDone} />}
+        {last && r && !pick && end}
       </div>
     </>
   );
@@ -1011,60 +1031,11 @@ export function PaceRevealScreen({ show, reveals, night = null, end, onClose }: 
           league={show.header?.sportsLeague ?? null}
           cards={cardsOf(show, play)}
           art={show.header ? { seasonId: show.header.seasonId, artUrl: show.header.show.backdropUrl || show.header.show.artUrl } : null}
+          picking={show.header ? { seasonId: show.header.seasonId, words: show.words } : null}
           end={end}
           onClose={onClose}
         />
       )}
-    </div>,
-    document.body
-  );
-}
-
-/** The first-time tour's reveal: the last episode you revealed on a show you play, again, or a made-up one. */
-export type TourRevealPlay = { name: string; season: string | null } & ({ seasonId: string; couchId: string | null; n: number } | { made: SeasonReveal });
-
-/**
- * The first-time tour's reveal (docs/PLAN-first-time-tour.md version 2), over Home: a replay (POST .../reveal with `replay`, which
- * writes nothing) or a made-up episode (no server at all). Nothing that would be real at the end: no Share your night, no next
- * episode; Back to the tour.
- */
-export function TourReveal({ play, onFail, onClose }: { play: TourRevealPlay; onFail?: () => void; onClose: () => void }) {
-  const [fetched, setFetched] = useState<SeasonReveal | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const asked = useRef(false);
-  useEffect(() => {
-    if ("made" in play || asked.current) return;
-    asked.current = true;
-    revealEpisode(play.seasonId, play.couchId, play.n, { replay: true })
-      .then(setFetched)
-      // A replay that can't be had: the made-up one instead (onFail), else say why.
-      .catch((e: Error) => (onFail ? onFail() : setError(e.message)));
-  }, [play, onFail]);
-  const r = "made" in play ? play.made : fetched;
-  const mounted = useSyncExternalStore(noop, () => true, () => false);
-  if (!mounted) return null;
-  return createPortal(
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="The reveal"
-      data-tour-reveal={"made" in play ? "made" : "replay"}
-      className="dark nd-fixed-x fixed inset-y-0 z-[86] flex flex-col bg-[#0b0a10] text-foreground"
-    >
-      <Beats
-        name={play.name.replace(/^The /, "")}
-        season={play.season}
-        n={"made" in play ? play.made.episode : play.n}
-        r={r}
-        error={error}
-        replay
-        onClose={onClose}
-        end={
-          <Btn tone="ink" wide data-tour-reveal-done onClick={onClose}>
-            Back to the tour
-          </Btn>
-        }
-      />
     </div>,
     document.body
   );

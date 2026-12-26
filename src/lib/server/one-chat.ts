@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { publicMediaSrc } from "@/lib/game/selectors";
 import { heldBy, heldNames, nightOf, type SaidReader } from "@/lib/game/said";
 import { boxFor, CHAT_MOST, CHAT_PAGE, newestOf, placedAt, placeFrom, standOpen, type Placed } from "@/lib/game/one-chat";
 import { howMany, talkers, tell, twoOf } from "@/lib/game/told-night";
@@ -177,6 +178,7 @@ export interface LooseLine extends Placed {
   kind: "line";
   id: string;
   userId: string | null;
+  /** What they go by now, as on the cards; what they went by then, once they've left the couch. */
   name: string;
   type: "message";
   text: string;
@@ -321,7 +323,7 @@ export async function readOneChat(
         const who = m.user_id === user.id && m.said_in === "couch" && m.season_id && m.episode ? behindOn(a, m.season_id, m.episode) : [];
         return [
           {
-            kind: "line", key: x.key, at: x.at, id: m.id, userId: m.user_id, name: m.author_name, type: "message", text: m.text, ...(m.gif ? { gif: m.gif } : {}),
+            kind: "line", key: x.key, at: x.at, id: m.id, userId: m.user_id, name: (m.user_id && nameOf(m.user_id)) || m.author_name, type: "message", text: m.text, ...(m.gif ? { gif: m.gif } : {}),
             sent: new Date(m.created_at).toISOString(), edited: !!m.edited_at, reactions: m.reactions, seasonId: x.league || m.said_in === "couch" ? null : m.season_id, league: x.league,
             can: a.role !== "viewer" && (m.user_id === user.id || moderates || (!!m.season_id && a.runs.has(m.season_id))),
             ...(who.length && m.season_id && m.episode ? { waits: { seasonId: m.season_id, episode: m.episode, who } } : {}),
@@ -391,7 +393,7 @@ async function cardsOf(a: Asking, room: Room, leagues: Map<string, Room>, spots:
           return {
             id: line.id, userId: line.userId, name: line.name, minute: line.at, sent: line.sent, text: line.text,
             answer: last ? { userId: last.userId, name: last.name, text: last.text || "GIF" } : null,
-            moment: people.length === 1 ? { name: people[0], photo: cast.find((c) => c.season_id === x.night.season && c.name === people[0])?.photo ?? null } : null,
+            moment: people.length === 1 ? { name: people[0], photo: publicMediaSrc(cast.find((c) => c.season_id === x.night.season && c.name === people[0])?.photo) } : null,
           };
         })
       : // Nothing but GIFs: who sent one.

@@ -154,12 +154,14 @@ function PickShows({
   const unsaid = picks.unsaid ?? [];
   /** The show being asked about, at the foot. */
   const [asking, setAsking] = useState<string | null>(null);
+  // Room for the wall's last posters to come up over what's asked, from the first time it is.
+  const [room, setRoom] = useState(false);
   const toggle = (id: string) => {
-    if (on.has(id)) return setAsking(id);
-    update({ picked: [...picks.picked, id], where: { ...picks.where, [id]: 0 }, unsaid: [...unsaid, id] });
+    if (!on.has(id)) update({ picked: [...picks.picked, id], where: { ...picks.where, [id]: 0 }, unsaid: [...unsaid, id] });
     setAsking(id);
-    // What's asked comes up over the foot of the page: the poster it's about stays in sight.
-    requestAnimationFrame(() => document.querySelector(`[data-season="${id}"]`)?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
+    setRoom(true);
+    // What's asked comes up over the foot of the page: the poster it's about stays in sight, over it.
+    requestAnimationFrame(() => document.querySelector(`[data-season="${id}"]`)?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
   };
   const drop = (id: string) => {
     update({ picked: picks.picked.filter((x) => x !== id), where: picks.where, unsaid: unsaid.filter((x) => x !== id) });
@@ -194,7 +196,7 @@ function PickShows({
   const found = (catalog ?? []).filter((s) => !s.shelf && on.has(s.seasonId));
   const extras = picks.picked.filter((id) => picks.extra?.[id]);
   const poster = (s: CatalogSeason) => (
-    <button key={s.seasonId} type="button" data-pick={s.label} data-season={s.seasonId} aria-pressed={on.has(s.seasonId)} onClick={() => toggle(s.seasonId)} className="flex flex-col text-left">
+    <button key={s.seasonId} type="button" data-pick={s.label} data-season={s.seasonId} aria-pressed={on.has(s.seasonId)} onClick={() => toggle(s.seasonId)} className="flex scroll-mt-4 flex-col text-left">
       <Poster on={on.has(s.seasonId)}>
         <ShowArt seasonId={s.seasonId} artUrl={splitFrame(s.artUrl).src} name={s.show} className="size-full text-[20px]" />
       </Poster>
@@ -300,6 +302,7 @@ function PickShows({
           toast(`${e.name} added`);
         }}
       />
+      {room && <span aria-hidden className="block h-[300px]" />}
       <Foot>
         {asking && on.has(asking) ? (
           <HowFar key={asking} id={asking} s={catalog?.find((x) => x.seasonId === asking) ?? null} e={picks.extra?.[asking] ?? null} seen={picks.where[asking] ?? 0} said={!unsaid.includes(asking)} onSay={(k) => say(asking, k)} onDone={() => setAsking(null)} onDrop={() => drop(asking)} />
@@ -360,7 +363,7 @@ function HowFar({ id, s, e, seen, said, onSay, onDone, onDrop }: { id: string; s
           OK
         </Btn>
       ) : (
-        <FarChoices label={label} aired={aired} finished={s?.status === "completed"} seen={seen} said={said} onSay={onSay} onDone={onDone} />
+        <FarChoices label={label} aired={aired} total={s ? s.total : data?.season?.episodeCount} finished={(s?.status ?? data?.season?.status) === "completed"} seen={seen} said={said} onSay={onSay} onDone={onDone} />
       )}
     </div>
   );

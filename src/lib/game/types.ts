@@ -863,8 +863,11 @@ export interface MidSeasonLogEntry {
    * (ActiveRosterLogic.heldFor, BACKLOG 57). */
   seen?: number;
   /** Waivers (docs/PLAN-midseason-waivers.md): how it was made -- processed claims, free agency, or
-   * assigned when a pickup was still unfilled at airtime. Absent on live-round moves. */
-  via?: "waivers" | "freeAgency" | "auto" | "ir";
+   * assigned when a pickup was still unfilled at airtime. Absent on live-round moves. As you go (AsYouGoLogic, no `periodId`): `pick`, their own;
+   * `for`, a friend's for them (`by`); `auto`, the app's when they hadn't. */
+  via?: "waivers" | "freeAgency" | "auto" | "ir" | "pick" | "for";
+  /** Whose doing it was, where it was a friend's for them: their player id. */
+  by?: string;
   /** The waiver week it belongs to. */
   periodId?: string;
   /** A stock market (step A10 part 3c): what the move sold for and paid, at the prices then, and its fee (the cash ledger). */
@@ -1024,6 +1027,9 @@ export interface LeagueState {
     priority?: string[];
     /** Waivers: every waiver week, oldest first. */
     waivers?: { periods: WaiverPeriod[] };
+    /** A game that replaces as you go: the rule it's going by, and the episode its first turn is after (null: from the start). A place empty before that is never filled behind anybody
+     *  (StateLogic.AsYouGoLogic.keepSince). */
+    turns?: { by: string; since: number | null };
     /** Step 2.4 (docs/PLAN-sports-ready.md): moves on and off IR, oldest first (StateLogic.IrLogic). */
     ir?: IrMove[];
   };

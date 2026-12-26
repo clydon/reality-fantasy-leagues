@@ -15,6 +15,11 @@ export interface ActionItem {
   episode?: number;
   /** "pickup": who left, whose place it is to fill (a castaway's id). */
   drop?: string;
+  /** As you go: everybody it asks somebody new for. */
+  drops?: string[];
+  /** "pickup" in a game that replaces as you go (AsYouGoLogic): a tap and it's done. `watch`: it closes as you start watching `episode`, whatever `by` says. */
+  asYouGo?: true;
+  watch?: boolean;
   /** "pickup": the deadline (ISO), shown in the viewer's own time ("by Tue 8 PM"); null when there's none. */
   by?: string | null;
   /** When it's due (ISO): a lineup or pick locks at air time, a claim at its deadline, a guess before the

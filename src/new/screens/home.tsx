@@ -1,7 +1,7 @@
 "use client";
 
 import { clockFor } from "../clock";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCouchHub, useCurrentCouch, useEarlyCouchReads, useHome } from "../data";
 import { openStartGame } from "../couch/start-game";
@@ -13,28 +13,23 @@ import { NotesBell } from "../hub/notes";
 import { WatchAsk } from "../hub/watch-ask";
 import { useMe } from "../session";
 import { LookProvider, usePeopleLook } from "../show/people-look";
-import { usePracticeReveal, withPracticeReveal } from "../tour/practice-shows";
-import { Tour } from "../tour/tour";
 import { TopBar } from "../ui/bars";
 import { Btn, EmptyState } from "../ui/parts";
 
 // Home (/home; docs/PLAN-hub.md): Channels, one thing I watch filling the phone and a row of posters to change it (hub/channels/), whoever I am: somebody with
-// nothing to put up yet has its first page (hub/channels/first-page.tsx). Round it, what's opened over it by address (the couch's pages, the tour, Start a game)
+// nothing to put up yet has its first page (hub/channels/first-page.tsx). Round it, what's opened over it by address (the couch's pages, Start a game)
 // and what it asks once (hub/watch-ask.tsx). The couch's own numbers (couch-hub.ts) come in one read beside the home's.
 
 export function HomeScreen() {
   // Times as people say them again, after a sport's pages (clock.ts).
   clockFor(false);
-  const { data: read, error, refetch } = useHome();
+  const { data: home, error, refetch } = useHome();
   // Said till Home's here: a part of the page made after it failed asks again by itself, and while it does the read has forgotten it had.
   const [failed, setFailed] = useState<string | null>(null);
   if (error && failed !== error.message) setFailed(error.message);
-  // The tour's reveal step: Home as it is when results are waiting (tour/practice-shows.ts), for that step alone.
-  const practiceReveal = usePracticeReveal();
-  const home = useMemo(() => (read && practiceReveal ? withPracticeReveal(read, practiceReveal) : read), [read, practiceReveal]);
   const couch = useCurrentCouch(home);
   // The couch's reads alongside the home's, not after it (data.ts).
-  useEarlyCouchReads(read);
+  useEarlyCouchReads(home);
   const { data: hub } = useCouchHub(couch?.id ?? null);
   // BACKLOG 471 (12): one colour each for the couch's people on Home, and two letters where two share one: every face here reads the one look.
   const look = usePeopleLook((couch?.members ?? []).map((m) => ({ id: m.userId, name: m.name })));
@@ -62,8 +57,6 @@ export function HomeScreen() {
       <LookProvider look={look}>
         {/* (A Home that only couldn't be read again stays as it is, as a show's pages do: kept-reads.tsx says so in words.) */}
         {home ? <Channels home={home} couch={couch} hub={hub} /> : failed ? <Unread why={failed} again={() => refetch()} /> : <ChannelsLoading />}
-        {/* The first-time tour (docs/PLAN-first-time-tour.md), once it's asked for. */}
-        <Tour home={home} hub={hub} solo={home?.couches.length === 0} />
       </LookProvider>
       <CouchPages home={home} couch={couch} hub={hub} />
       {home && <WatchAsk home={home} />}

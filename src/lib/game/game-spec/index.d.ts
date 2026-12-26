@@ -836,6 +836,10 @@ export const PRESET_LABELS: Record<PresetId, string>;
 export const NO_WAIVERS: SpecWaivers;
 /** Waivers fit a draft whose castaways can come free (not a shared Outlast). */
 export function waiversFit(spec: Partial<GameSpec>): boolean;
+/** Whether a game's leavers are replaced as you go: a show's shared teams, with nothing to wait for. */
+export function asYouGo(spec: Partial<GameSpec>): boolean;
+/** Its swaps: how many each, every how many episodes; null with none. */
+export function swapsAsYouGo(spec: Partial<GameSpec>): { of: number; every: number } | null;
 /** Side bets go with a draft: nothing else scores them (A4). */
 export function betsFit(spec: Partial<GameSpec>): boolean;
 /** The ask presets (A4): Weekly Calls' question (the show's calls), and a draft's finale predictions as two questions. */

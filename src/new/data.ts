@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "r
 import { phoneTimeZone } from "@/lib/api";
 import { MAX_SCREEN_PARTS, screenPartOf } from "@/lib/screen-parts";
 import { useMeMaybe } from "./session";
-import { resolveFaces } from "@/lib/faces";
+import { resolveNear } from "@/lib/faces";
 import { leagueName } from "@/lib/sports/matchup";
 import type { DraftSoon } from "@/lib/game/draft-soon";
 import type { LineupNeed } from "@/lib/sports/lineup-due";
@@ -22,6 +22,8 @@ import type { ResultGame, SportPick, SportResult } from "@/lib/server/sports/res
 import type { SeasonStats } from "@/lib/server/season-stats";
 import type { LeagueTable, PlayerGame } from "@/lib/server/sports/leaders";
 import type { ChatLine } from "@/lib/server/couch-chat";
+import { isJustMe, setJustMe, useJustMe } from "./just-me";
+import { passOf } from "./pass";
 import { afterSaying } from "@/lib/after-saying";
 import type { RoomChat, RoomLine } from "@/lib/server/league-chat";
 import type { Backstage, Chosen, PasteResult } from "@/lib/server/backstage";
@@ -32,6 +34,7 @@ import type { BotLevel, PoolInfo, SoloSeason } from "@/lib/server/solo";
 import type { ChangeLine } from "@/lib/server/league-changes";
 import type { PreviewLine } from "@/lib/game/results-changes";
 import type { WaiverWeek } from "@/lib/game/waiver-view";
+import type { Replacements } from "@/lib/server/replace";
 import type { GameSettings, LockState, ScoringRules, WaiverAdminGame, WaiverAction } from "@/lib/server/backstage-games";
 import type { CouchMoments } from "@/lib/server/couch-answers";
 import type { ShowChange } from "@/lib/server/show-changes";
@@ -107,6 +110,8 @@ export type { Correction } from "@/lib/server/rulings";
 export type { ChangeLine } from "@/lib/server/league-changes";
 export type { PreviewLine } from "@/lib/game/results-changes";
 export type { WaiverFace, WaiverMove, WaiverRunView, WaiverWeek } from "@/lib/game/waiver-view";
+export type { PickFace, PickPlace, PickTurn, ReplacedRow } from "@/lib/game/pick-view";
+export type { PickToMake, Replacements } from "@/lib/server/replace";
 export type { GameRules, GameSettings, LockState, ScoringRules, WaiverAdminGame } from "@/lib/server/backstage-games";
 export type { OurRules } from "@/lib/server/ours";
 export type { CouchMoments } from "@/lib/server/couch-answers";
@@ -252,6 +257,8 @@ export interface SeasonHeader {
 export interface UpNext {
   number: number;
   airAt: string | null;
+  /** When a live game closes for it, where that isn't as it starts (one whose hour nobody has said: midnight as its day begins). */
+  locksAt?: string;
   runtimeMin: number | null;
   title: string | null;
   note: string | null;
@@ -261,8 +268,12 @@ export interface UpNext {
 export interface Move {
   kind: string;
   text: string;
-  /** "pickup": who left, whose place it is to fill (a castaway's id). */
+  /** "pickup": who left, whose place it is to fill (a castaway's id). `drops`: all of them, where it's as you go. */
   drop?: string;
+  drops?: string[];
+  /** "pickup" in a game that replaces as you go: a tap and it's done. `watch`: it closes as you start watching `episode`, whatever `deadline` says. */
+  asYouGo?: boolean;
+  watch?: boolean;
   /** Its own page, for a move that has one of its own (Weekly Calls, a sheet of questions); any other goes where its card does (show/moves.ts). */
   href?: string;
   leagueId: string;
@@ -355,9 +366,8 @@ export interface CouchShow extends SeasonHeader {
 }
 
 export interface Home {
-  /** You: your face; whether you've seen the first-time tour (docs/PLAN-first-time-tour.md);
-   *  whether you share Where I am (What your couch sees), for your own person sheet. */
-  user: { id: string; name: string; colour: string | null; picture: number | null; face?: string | null; tourSeen?: boolean; shareWhere?: boolean; hubCouch?: string | null; hidden?: number; /** Who asked what they watch, not answered yet (hub/watch-ask.tsx). */ watchAsk?: string };
+  /** You: your face; whether you share Where I am (What your couch sees), for your own person sheet. */
+  user: { id: string; name: string; colour: string | null; picture: number | null; face?: string | null; shareWhere?: boolean; hubCouch?: string | null; hidden?: number; /** Who asked what they watch, not answered yet (hub/watch-ask.tsx). */ watchAsk?: string };
   /** The couches where asking "What do you watch?" would reach somebody. */
   askable?: string[];
   /** Who you play with and share no couch with (server/own-face.ts gameMates): their name and the face they chose, never a photo. */
@@ -397,7 +407,7 @@ async function getOne<T>(path: string): Promise<T> {
   const res = await ask(path);
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw Object.assign(new Error(body.error || `Request failed (${res.status})`), { status: res.status });
+    throw Object.assign(new Error(body.error || `Request failed (${res.status})`), { status: res.status, said: body });
   }
   return res.json();
 }
@@ -780,8 +790,8 @@ export function useSeasonEpisodes(seasonId: string, couchId: string | null, enab
   });
 }
 
-/** The one reveal: episode n in every game of yours on the show, at once; answers its beats (POST .../reveal). `replay` (the
- *  first-time tour's) plays one you've revealed again and writes nothing. */
+/** The one reveal: episode n in every game of yours on the show, at once; answers its beats (POST .../reveal). `replay` plays one
+ *  you've revealed again and writes nothing. */
 export async function revealEpisode(seasonId: string, couchId: string | null, episode: number, { replay = false }: { replay?: boolean } = {}): Promise<SeasonReveal> {
   const res = await fetch(`/api/seasons/${seasonId}/reveal`, {
     method: "POST",
@@ -819,8 +829,9 @@ export async function postToCouch(seasonId: string, couchId: string, text: strin
 
 // ---- a league's room (GET/POST /api/sports/league/chat?league=&couch=, league-chat.ts; docs/PLAN-sports-couch.md B1 session 5) ----
 
-const roomUrl = (league: string, couchId: string, rest = "", query: Record<string, string> = {}) =>
-  `/api/sports/league/chat${rest}?${new URLSearchParams({ league, couch: couchId, ...query })}`;
+/** `room`: a couch's id, or somebody's way into the one game they came by its letters (pass.ts byPass). */
+const roomUrl = (league: string, room: string, rest = "", query: Record<string, string> = {}) =>
+  `/api/sports/league/chat${rest}?${new URLSearchParams({ league, ...((p): Record<string, string> => (p ? { pass: p } : { couch: room }))(passOf(room)), ...query })}`;
 
 /** The game's watch along open here, by its room: the room's poll says so as it asks (docs/PLAN-watch-along-talk.md, slice 5: who's on it
  *  rides the poll that's there). `clock`: a clock of your own, where it is; null live. */
@@ -863,14 +874,61 @@ export function useLeagueRoom(league: string, couchId: string | null, since: Pic
       if (have?.v) query.v = have.v;
       const on = onGame.get(`${league}|${couchId}`)?.();
       if (on) Object.assign(query, { on: on.event }, on.clock != null ? { clock: String(Math.round(on.clock)) } : {}, on.running ? {} : { still: "1" }, on.told ? { told: "1" } : {});
-      const body = await get<RoomChat | { unchanged: true; v: string; here?: RoomChat["here"] }>(roomUrl(league, couchId as string, "", query));
-      return "unchanged" in body && have ? { ...have, here: body.here } : (body as RoomChat);
+      const body = await get<RoomChat | ({ unchanged: true; v: string } & Pick<RoomChat, "here" | "night" | "guest" | "people">)>(roomUrl(league, couchId as string, "", query));
+      // (Who's on it, and by what letters, is said each time; the lines only when they've changed.)
+      return "unchanged" in body && have ? { ...have, here: body.here, night: body.night, guest: body.guest, people: withPeople(have.people, body.people) } : (body as RoomChat);
     },
     enabled: !!couchId,
     refetchInterval: 5_000,
     refetchIntervalInBackground: false,
+    // Not let in any more (a guest who's out: `outOf`): asking again wouldn't change it.
+    retry: (n, e) => n < 3 && !outOf(e),
   });
 }
+type RoomPerson = NonNullable<RoomChat["people"]>[number];
+const withPeople = (had: RoomPerson[] | undefined, more: RoomPerson[] | undefined) => (had && more ? [...new Map([...had, ...more].map((x) => [x.userId, x])).values()] : (more ?? had));
+/** Why somebody who came by the letters isn't in it any more, in the server's words (server/letters.ts OUT), or null for anything else that went wrong. */
+export const outOf = (e: unknown): { why: string; words: string } | null => {
+  const x = e as (Error & { said?: { out?: string } }) | null;
+  return x?.said?.out ? { why: x.said.out, words: x.message } : null;
+};
+
+/** Who's in a game's watch along and on no couch with you, with the faces they go by, as its room last said (it's never asked here): whoever came by its
+ *  letters; to one of them, everybody. */
+export function useRoomPeople(league: string, room: string | null): RoomPerson[] {
+  // (No way of asking of its own: a refetch would take it for the room's, and ask without saying you're on it.)
+  const { data } = useQuery<RoomChat, Error, RoomPerson[]>({ queryKey: ["new-design", "room", league, room, null], enabled: false, select: peopleIn });
+  return data ?? NOBODY_NEW;
+}
+const NOBODY_NEW: RoomPerson[] = [];
+const peopleIn = (r: RoomChat): RoomPerson[] => r.people ?? r.night?.guests.map(({ userId, name, face, colour }) => ({ userId, name, face, colour })) ?? NOBODY_NEW;
+
+export type LettersGame = { name: string; at: string | null; sides: { id: string; short: string; abbr: string | null; color: string | null }[] };
+/** The letters on your couch's watch along of a game (server/letters.ts): on or off, and somebody who came by them out, or back. The room's read has what each
+ *  says at once, on this phone, and in its next answer on everybody's. */
+export function useLettersActions(couchId: string | null, league: string, event: string) {
+  const client = useQueryClient();
+  return useMemo(() => {
+    const at = { couch: couchId, league, event };
+    const put = (night: NonNullable<RoomChat["night"]>) => {
+      client.setQueryData<RoomChat>(["new-design", "room", league, couchId, null], (r) => (r ? { ...r, night, here: r.here?.filter((h) => !h.guest || night.guests.some((g) => g.userId === h.userId && g.in)) } : r));
+      return night;
+    };
+    const ask = (rest: string, body: Record<string, unknown>) => post<NonNullable<RoomChat["night"]>>(`/api/letters${rest}`, { ...at, ...body }).then(put);
+    const lines = () => client.invalidateQueries({ queryKey: ["new-design", "room", league, couchId] });
+    return {
+      turn: (on: boolean, game: LettersGame) => ask("", { on, game }),
+      out: (who: string) => ask("/out", { who }).then(lines),
+      back: (who: string) => ask("/out", { who, undo: true }).then(lines),
+    };
+  }, [client, couchId, league, event]);
+}
+/** The watch alongs you're in by somebody's letters, as the server has it: for a phone that holds a pass to one (pass.ts). */
+export const usePassesIn = (enabled: boolean) =>
+  useQuery({ queryKey: ["new-design", "passes"], queryFn: () => get<{ passes: { pass: string }[] }>("/api/letters"), select: passesIn, enabled, refetchInterval: 60_000 });
+const passesIn = (d: { passes: { pass: string }[] }) => d.passes.map((p) => p.pass);
+/** Gone from somebody else's watch along, for good unless they come by the letters again: whether those would let them in now. */
+export const leaveByPass = (pass: string) => post<{ back: boolean }>("/api/letters/leave", { pass }).then((r) => r.back);
 
 /** The league's Chat tab badge: how many messages you haven't read (every 30 s). */
 export function useRoomBadge(league: string, couchId: string | null) {
@@ -1554,6 +1612,34 @@ export const waivers = {
   freeAgency: (leagueId: string, addId: string, dropId: string) => send(`/api/leagues/${leagueId}/waivers/free-agency`, "POST", { addId, dropId }),
 };
 
+// ---- Somebody's out, pick someone new (src/lib/server/replace.ts): a game that replaces as you go. Your own turn comes with the waivers above. ----
+
+/** Everybody a game has replaced, as far as you've watched; with `player`, that friend's turn too, for whoever runs it to pick for them. */
+export function useReplacements(seasonId: string, couchId: string | null, leagueId: string | null, player: string | null = null, enabled = true) {
+  return useQuery({
+    queryKey: ["new-design", "replacements", seasonId, couchId, leagueId, player],
+    queryFn: () => get<Replacements>(seasonUrl(seasonId, "/replacements", { league: leagueId!, ...couchQuery(couchId), ...(player ? { player } : {}) })),
+    staleTime: 30_000,
+    enabled: enabled && !!leagueId,
+  });
+}
+
+export const replace = {
+  /** `add` in for `drop`, there and then; null takes whoever came in back. `player`: a friend's, for whoever runs the game. */
+  pick: (leagueId: string, drop: string, add: string | null, player: string | null = null) => send(`/api/leagues/${leagueId}/replace`, "POST", { drop, add, ...(player ? { playerId: player } : {}) }),
+  /** One move put back, by whoever runs the game. */
+  undo: (leagueId: string, id: string) => send(`/api/leagues/${leagueId}/replace`, "POST", { undo: id }),
+};
+
+/** After somebody's replaced: your turn, the game (whoever came in plays where the other one did), Home's moves and the list read again. */
+export function useAfterReplace() {
+  const client = useQueryClient();
+  return useCallback(
+    () => Promise.all([["new-design", "waivers"], HOME_KEY, ["new-design", "games"], ["new-design", "game"], ["new-design", "replacements"], ["new-design", "bs2"]].map((queryKey) => client.invalidateQueries({ queryKey }))),
+    [client]
+  );
+}
+
 /** "If you like" on a show (GET /api/seasons/[id]/likes): this week's trivia and the next episode's calls, where there's one of yours to do. */
 export function useLikes(seasonId: string, couchId: string | null, enabled = true) {
   return useQuery({
@@ -2057,8 +2143,9 @@ function facesOf(h: Home): Map<string, HomeFace> {
   const m = new Map<string, HomeFace>();
   m.set(h.user.id, { colour: h.user.colour ?? null, picture: h.user.picture ?? null, face: h.user.face ?? null });
   for (const c of h.couches) for (const x of c.members) if (!m.has(x.userId)) m.set(x.userId, { colour: x.colour ?? null, picture: x.picture ?? null, face: x.face ?? null });
+  const own = [...m].map(([id, f]) => ({ id, face: f.face }));
   for (const x of h.mates ?? []) if (!m.has(x.userId)) m.set(x.userId, { colour: x.colour, picture: null, face: x.face });
-  const drawn = resolveFaces([...m].map(([id, f]) => ({ id, face: f.face })));
+  const drawn = resolveNear(own, (h.mates ?? []).map((x) => ({ id: x.userId, face: x.face })));
   for (const [id, f] of m) f.face = drawn.get(id) ?? f.face;
   DRAWN.set(h, m);
   return m;
@@ -2121,22 +2208,6 @@ export function useAfterProfile() {
 
 /** After joining or leaving a couch or a game: everything the new design reads moves on. */
 export const useAfterCouch = useAfterReveal;
-
-/**
- * The first-time tour finished or skipped (docs/PLAN-first-time-tour.md; /api/me/tour): Home stops asking at once, and the
- * account keeps it (the furthest step it got to). A write that fails leaves it to play again next time.
- */
-export function useTourSeen() {
-  const qc = useQueryClient();
-  return useCallback(
-    (reached: number) => {
-      qc.setQueryData<Home>(HOME_KEY, (h) => (h ? { ...h, user: { ...h.user, tourSeen: true } } : h));
-      // keepalive: it's sent even if the page is left or reloaded straight after.
-      return fetch("/api/me/tour", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ reached }), keepalive: true }).catch(() => null);
-    },
-    [qc]
-  );
-}
 
 // ---- notifications (step 15 part 2; notify-prefs.ts): the bell, read when it opens (its count rides on the home read, never
 // polled), and a show's own switches, read when its sheet opens ----
@@ -3063,8 +3134,9 @@ export function useOnNow(couchId: string | null) {
 }
 
 export const watchApi = {
-  /** The reactions on an episode after `since` (ms; -1 from the start) through your clock's `at`; `open` adds pins and the count. */
-  read: (seasonId: string, couchId: string | null, episode: number, at: number, since: number, open = false, beat = false, together: { id: string; version: number | null } | null = null, rv: string | null = null, heard: number | null = null) =>
+  /** The reactions on an episode after `since` (ms; -1 from the start) through your clock's `at`; `open` adds pins and the count. `games`: whose games of
+   *  yours come with it, where it's open on no couch and you've one (just me: just-me.ts). */
+  read: (seasonId: string, couchId: string | null, episode: number, at: number, since: number, open = false, beat = false, together: { id: string; version: number | null } | null = null, rv: string | null = null, heard: number | null = null, games: string | null = null) =>
     get<WatchRead>(
       seasonUrl(seasonId, `/watch/${episode}`, {
         ...couchQuery(couchId),
@@ -3077,6 +3149,7 @@ export const watchApi = {
         ...(together ? { together: together.id, ...(together.version != null ? { sv: String(together.version) } : {}) } : {}),
         // Community scoring: the results' version it has (empty: none yet); answered null while it holds.
         ...(rv !== null ? { rv } : {}),
+        ...(games && !couchId ? { games } : {}),
       })
     ),
   /** Your watch along's clock for the couch (who's on now): when it starts, pauses or moves; a paused one's beat; closing it. */
@@ -3703,7 +3776,7 @@ import type { LoggedGame } from "@/lib/server/sports/player-log";
 import { markBotSeats } from "./ui/bot-seats";
 import type { Errand } from "@/lib/outbox";
 import { ask, keepPick, outbox } from "./outbox";
-import { placeFirst, placeWaits } from "./sports/place";
+import { placeFirst, placeWaits, sayPlace } from "./sports/place";
 
 /** A sport's player's games in a season, newest first, up to where you may be told. */
 /** A sport's athlete's past seasons (sports/history.ts): the last three before this one, asked when their sheet opens. */
@@ -3864,7 +3937,8 @@ async function pickSend<T>(method: "POST" | "DELETE", body: Record<string, unkno
  * out. Read as the talk opens and once a minute (a friend may add one). `ids`: what the reads below ask for in the finder's place;
  * `ready`: they're known, so the first read is the right one. And finding one, adding it, taking it out.
  */
-export function useRedditAdded(place: RedditPlace, couchId: string | null, on: boolean) {
+/** `mine`: what you add is yours alone (just-me.ts); what the couch added is still there to read. */
+export function useRedditAdded(place: RedditPlace, couchId: string | null, on: boolean, mine = false) {
   const client = useQueryClient();
   const q = useQuery({
     queryKey: ["new-design", "reddit-added", placeKey(place), couchId],
@@ -3893,7 +3967,7 @@ export function useRedditAdded(place: RedditPlace, couchId: string | null, on: b
     look: (ask: { q?: string; link?: string }, upto: number | null) =>
       get<{ threads: OfferedThread[]; why: string | null }>(`/api/reddit/find?${placeQuery(place)}${ask.q ? `&q=${encodeURIComponent(ask.q)}` : ""}${ask.link ? `&link=${encodeURIComponent(ask.link)}` : ""}${upto != null ? `&upto=${Math.round(upto)}` : ""}`),
     add: async (link: string) => {
-      const r = await pickSend<{ whose: AddedThread["whose"] }>("POST", { ...place, couch: couchId, link });
+      const r = await pickSend<{ whose: AddedThread["whose"] }>("POST", { ...place, couch: mine ? null : couchId, link });
       await again();
       return r.whose;
     },
@@ -4097,15 +4171,34 @@ export const midWaiting = (waiting: Errand[], couchId: string | null, event: str
   waiting.filter((e) => e.kind === "mid" && e.note.couchId === couchId && e.note.event === event).map((e) => ({ ...(e.body as unknown as MidAnswer), key: e.key }));
 
 type WhosWatching = { watching: import("@/lib/server/sports/watching").Watching[]; /** (Not in a read a phone kept from before.) */ in?: import("@/lib/server/sports/watching").Watching[] };
-/** You're watching it, or not after all; with `at`, when a game that hasn't started does, you're in for it. */
+/** You're watching it, or not after all; with `at`, when a game that hasn't started does, you're in for it. Never by opening one that's just you (just-me.ts). */
 export function useSetWatching(couchId: string | null, league: string) {
   const client = useQueryClient();
   return useCallback(
     async (game: string, on: boolean, at?: string | null) => {
+      if (on && isJustMe(game)) return [];
       const r = await post<WhosWatching>(`/api/sports/watching?couch=${couchId}`, { league, game, on, ...(at ? { at } : {}) });
       client.setQueryData(["new-design", "watching", couchId, league], r);
       return r.watching;
     },
     [client, couchId, league]
   );
+}
+/** The couch's switch on a game (just-me.ts), from its door and from inside it. Off, whoever's told you're on it stops being: your place goes on being kept, as
+ *  yours, and your marks on it are taken back, on every couch of yours, as many tries as it takes. On, they're told again, once it's `begun`. */
+export function useCouchSwitch(couchId: string | null, league: string, game: string) {
+  const just = useJustMe(game);
+  const client = useQueryClient();
+  const turn = useCallback(
+    (on: boolean, begun: boolean) => {
+      setJustMe(game, !on);
+      sayPlace(game, league);
+      if (!couchId || (on && !begun)) return;
+      // (The same slot both ways: turned back before it was sent, only the last of them goes.)
+      const told = outbox.put({ kind: "watching", slot: `watching:${game}`, url: `/api/sports/watching?couch=${couchId}`, body: { league, game, on, ...(on ? {} : { everywhere: true }) } });
+      told.done.then((r) => r.watching && client.setQueryData(["new-design", "watching", couchId, league], r), () => {});
+    },
+    [client, couchId, league, game]
+  );
+  return { just, turn };
 }

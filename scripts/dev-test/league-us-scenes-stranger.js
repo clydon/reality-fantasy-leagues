@@ -1,5 +1,5 @@
 // Dev-only: league-us-scenes.js's stranger: somebody who's never been here, sent the link to a week's picks. What it says to them, the account, the picks,
-// one made, Back, and their first Home, as they'd have it: the first-time tour not turned off, nobody helping. It looks and says what it sees; what it holds
+// one made, Back, and their first Home, as they'd have it, nobody helping. It looks and says what it sees; what it holds
 // to is short. On another checkout's source with --root. It leaves an account behind: give it a database of its own (a copy of friend-week-world.js's).
 "use strict";
 const TEATIME = "2026-12-24T17:30:00-05:00";

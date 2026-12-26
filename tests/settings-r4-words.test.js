@@ -67,7 +67,14 @@ test("Start a game: Waivers turns on from off, with no schema rule as its reason
   spec.extras = { ...(spec.extras || {}), waivers: { ...Schema.NO_WAIVERS } };
   const off = Gallery.changeStates(spec, "details", pg).find((c) => c.id === "waivers");
   assert.deepEqual([off.on, off.why], [false, null], "off, and nothing in the way");
+  // Its teams are shared, so there's no week to set: only swaps, one each every three episodes till they say otherwise.
+  assert.equal(off.name, "Swaps");
   const on = Gallery.applyChange(spec, "waivers", pg);
-  assert.equal(on.extras.waivers.windows.schedule, "everyEpisode");
+  assert.deepEqual([on.extras.waivers.windows.schedule, on.extras.waivers.windows.swaps], ["every", 1]);
   assert.equal(Gallery.changeStates(on, "details", pg).find((c) => c.id === "waivers").on, true);
+  // One of a kind keeps its waivers, and theirs run every episode.
+  const alone = Gallery.baseSpec(Gallery.baseById("guillotine"), { from: 1, to: null }, pg);
+  alone.extras = { ...(alone.extras || {}), waivers: { ...Schema.NO_WAIVERS } };
+  assert.equal(Gallery.changeStates(alone, "details", pg).find((c) => c.id === "waivers").name, "Waivers");
+  assert.equal(Gallery.applyChange(alone, "waivers", pg).extras.waivers.windows.schedule, "everyEpisode");
 });

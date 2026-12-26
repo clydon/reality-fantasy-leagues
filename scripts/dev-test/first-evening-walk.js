@@ -1,9 +1,12 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 // Dev-only: a new person's first evening walked in a browser (docs/PLAN-front-door.md part 2), six ways, a picture a step, and what each has to
-// be true of. Against a dev server on a local database with the hub round's world up (hub-round-world.js, scene a) and its moment on the server's clock:
+// be true of. Against a dev server on a local database with the hub round's world up (hub-round-world.js, scene a) and its moment on the server's clock;
+// or on any local copy with Survivor and Below Deck in it, at the real time, with a couch to be asked to (new-fixture.js up, --couch="ZT Survivor 51")
+// and a show on now with seven or more episodes out (--partway="Below Deck"):
 //
 //   node --env-file=.env.local scripts/dev-test/first-evening-walk.js [--only=alone,invited,play,game,waiting,watcher] [--out=.ui-atlas/front-door/evening]
-//        [--w=390] [--h=844] [--film] [--as=Theo,Mia]
+//        [--w=390] [--h=844] [--film] [--as=Theo,Mia] [--couch="The Sunday Couch"] [--partway="The Traitors"]
+//        [--invite-far=2]   the friend's link answered partway, in place of all caught up
 //     alone     nobody to play with: two shows, a name, Just me, then Home and its one next thing: a game, asked of them alone
 //     invited   a friend's link: their name, how far they are, the couch, and nothing asked twice
 //     play      came from gameyourshow.com/play: the same name and animal, a link sent, the code to say, no game just now
@@ -23,6 +26,9 @@ const OUT = path.resolve(arg("out", ".ui-atlas/front-door/evening"));
 const [W, H] = [Number(arg("w", "390")), Number(arg("h", "844"))];
 const ONLY = arg("only", null)?.split(",");
 const FILM = process.argv.includes("--film");
+const COUCH = arg("couch", "The Sunday Couch");
+const PARTWAY = arg("partway", "The Traitors");
+const INVITE_FAR = Number(arg("invite-far", "0"));
 const PASS = "zt-pass-12345";
 const TAG = "zt_fd_";
 let off = 0;
@@ -41,7 +47,7 @@ const signups = (mode) => pool.query("INSERT INTO app_settings (key, value) VALU
 
 /** A phone of theirs. `kept`: what's on it already. */
 async function phone(name, { kept = {} } = {}) {
-  const t = await open({ width: W, height: H, tour: true, video: FILM ? path.join(OUT, "film") : null });
+  const t = await open({ width: W, height: H, lean: true, video: FILM ? path.join(OUT, "film") : null });
   const p = t.page;
   p.setDefaultTimeout(45_000);
   await p.clock.install({ time: Date.now() + off });
@@ -88,9 +94,8 @@ async function shows(x, picks) {
     await x.see("[data-how-far]");
     if (show === picks[0][0]) await x.shot("how-far");
     if (typeof far === "number") {
-      await x.p.locator('[data-far="some"]').click();
-      const step = async () => Number(await x.p.locator('[data-far="part"] [data-stepper] b').innerText());
-      for (let i = 0; i < 30 && (await step()) !== far; i++) await x.p.locator(`[data-far="part"] [data-stepper] button`).nth((await step()) < far ? 1 : 0).click();
+      await x.p.locator(`[data-how-far] [data-episode="${far}"]`).click();
+      ok((await x.p.locator("[data-far-line]").innerText()) === `Through Episode ${far}`, "a number tapped says so, and waits for its Done");
       await x.shot("partway");
       await x.p.locator("[data-far-done]").click();
     } else await x.p.locator(`[data-far="${far}"]`).click();
@@ -115,7 +120,7 @@ const WALKS = {
     await signups("open");
     const x = await phone("alone");
     const name = tag();
-    await shows(x, [["Survivor", "all"], ["The Traitors", 6]]);
+    await shows(x, [["Survivor", "all"], [PARTWAY, 6]]);
     await who(x, name);
     await x.at(/start\/3/);
     await x.see('[data-people="ask"]');
@@ -124,12 +129,12 @@ const WALKS = {
     await x.at(/\/home/);
     await x.see("[data-next-thing]");
     await x.p.waitForTimeout(2500);
-    ok(!(await x.p.locator("[data-tour-welcome]").count()), "no tour comes up by itself");
+    ok(!(await x.p.locator('[role="dialog"]:visible').count()), "nothing comes up over it by itself");
     await x.shot("home");
     await x.shot("home-whole", { full: true });
     const u = await user(name);
     const { rows } = await pool.query("SELECT f.seen_through AS n, s.name FROM show_follows f JOIN show_seasons ss ON ss.id = f.season_id JOIN shows s ON s.id = ss.show_id WHERE f.user_id = $1 ORDER BY 2", [u.id]);
-    ok(rows.length === 2 && rows[0].n > 0 && rows[1].n === 6, "both shows are there, as far as they said", rows);
+    ok(rows.length === 2 && rows.every((r) => (r.name.includes(PARTWAY) ? r.n === 6 : r.n > 0)), "both shows are there, as far as they said", rows);
     ok((await x.p.locator('[data-next-thing="game"]').count()) === 1, "just them, they've said: it asks for a game, not who with again");
     await x.p.locator("[data-next-go]").click();
     await x.p.locator('[role="dialog"]:visible').first().waitFor({ timeout: 30_000 });
@@ -139,8 +144,8 @@ const WALKS = {
   },
   async invited() {
     await signups("invites");
-    const { rows: [c] } = await pool.query("SELECT c.id, c.name, i.code FROM couches c LEFT JOIN couch_invites i ON i.couch_id = c.id WHERE c.name = 'The Sunday Couch' ORDER BY c.created_at DESC LIMIT 1");
-    if (!c) return ok(false, "the world's couch is up (hub-round-world.js)");
+    const { rows: [c] } = await pool.query("SELECT c.id, c.name, i.code FROM couches c LEFT JOIN couch_invites i ON i.couch_id = c.id WHERE c.name = $1 ORDER BY c.created_at DESC LIMIT 1", [COUCH]);
+    if (!c) return ok(false, `the couch that asks them is up (${COUCH})`);
     let code = c.code;
     if (!code) {
       code = `ZT${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
@@ -159,7 +164,13 @@ const WALKS = {
     await x.p.locator("[data-who-go]").click();
     await x.see("[data-invite-where]");
     await x.shot("where", { wait: 1200 });
-    await x.p.locator('[data-invite-where] [data-far="all"]').first().click();
+    if (INVITE_FAR) {
+      // Partway: a number waits for its Done, as a slip could show them what they haven't seen; the Done's the way in.
+      await x.p.locator(`[data-invite-where] [data-episode="${INVITE_FAR}"]`).first().click();
+      await x.shot("where-partway");
+      ok((await x.p.locator("[data-far-line]").first().innerText()) === `Through Episode ${INVITE_FAR}` && (await x.p.locator("[data-on-couch]").count()) === 0, "a number tapped says so, and lets nobody in by itself");
+      await x.p.locator("[data-invite-where] [data-far-done]").first().click();
+    } else await x.p.locator('[data-invite-where] [data-far="all"]').first().click();
     await x.see("[data-on-couch]");
     await x.shot("in", { wait: 1500 });
     await x.p.goto(`${BASE}/home`, { waitUntil: "load" });
@@ -253,7 +264,7 @@ const WALKS = {
   async waiting() {
     await signups("approve");
     const x = await phone("waiting");
-    await shows(x, [["The Traitors", "all"]]);
+    await shows(x, [[PARTWAY, "all"]]);
     const name = tag();
     await who(x, name);
     await x.at(/start\/3/);
@@ -320,7 +331,7 @@ async function down() {
     for (const [name, walk] of Object.entries(WALKS)) {
       if (ONLY && !ONLY.includes(name)) continue;
       console.log(name);
-      await walk().catch((e) => ok(false, "it got to its end", e.message.split("\n").slice(0, 2).join(" ")));
+      await walk().catch((e) => ok(false, "it got to its end", e.message.split("\n").slice(0, 6).join(" ")));
     }
   } finally {
     if (was) await pool.query("UPDATE app_settings SET value = $1 WHERE key = 'signups'", [JSON.stringify(was.value)]);

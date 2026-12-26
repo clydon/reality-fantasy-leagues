@@ -46,7 +46,7 @@ async function phone(port, { quick = false, sparing = false } = {}) {
   const base = `http://127.0.0.1:${port}`;
   const b = await open({ width: 390, height: 844, motion: "reduce" });
   const p = b.page;
-  await p.context().addCookies([...cookies[port].split("; ").map((c) => ({ name: c.slice(0, c.indexOf("=")), value: c.slice(c.indexOf("=") + 1), url: base })), { name: "gys_tour", value: "off", url: base }]);
+  await p.context().addCookies(cookies[port].split("; ").map((c) => ({ name: c.slice(0, c.indexOf("=")), value: c.slice(c.indexOf("=") + 1), url: base })));
   if (sparing) await p.addInitScript(() => Object.defineProperty(Navigator.prototype, "connection", { configurable: true, get: () => ({ saveData: true, effectiveType: "3g" }) }));
   const cdp = await p.context().newCDPSession(p);
   await cdp.send("Network.enable");
