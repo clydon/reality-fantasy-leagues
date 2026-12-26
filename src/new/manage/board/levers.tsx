@@ -41,7 +41,7 @@ const DRAWN: Record<string, (b: Board) => ReactNode> = {
   "stats.preset.own": () => <Box><Pencil className="size-6" strokeWidth={2.5} aria-hidden /></Box>,
   "what.by.moments": () => <Box><Num size={26}>+3.5</Num></Box>,
   "what.by.place": (b) => <Box><span className="flex w-16 items-center"><i className="h-[4px] flex-1 rounded-l bg-foreground/35" /><Some b={b} i={0} /></span></Box>,
-  "repeat.repeat.cycle": (b) => <Box>{[2, 5, 7].map((i) => <Some key={i} b={b} i={i} />)}<Then /><Some b={b} i={2} /></Box>,
+  "repeat.repeat.cycle": (b) => <Box>{[2, 5].map((i) => <Some key={i} b={b} i={i} small />)}<Then /><Some b={b} i={2} small /></Box>,
   "repeat.repeat.never": (b) => <Box><Some b={b} i={2} /><Then /><Cast face={null} w={24} h={30} out /></Box>,
   "repeat.repeat.any": (b) => <Box>{[0, 1, 2].map((i) => <Some key={i} b={b} i={2} />)}</Box>,
   "pickmeans.means.staysIn": () => <Box><Cast face={null} w={24} h={30} /><Tick size={18} /></Box>,
@@ -56,7 +56,7 @@ const DRAWN: Record<string, (b: Board) => ReactNode> = {
   "matchups.odd.median": () => <Box><span className="flex items-end gap-1">{[34, 22, 12].map((h, i) => <i key={h} className={`w-3 rounded-[2px] ${i === 1 ? "bg-foreground/80" : "bg-foreground/25"}`} style={{ height: h }} />)}</span></Box>,
   "matchups.odd.bye": (b) => <Box><Person who={b.p.people[0] ?? null} size={28} dim /></Box>,
 };
-const Some = ({ b, i }: { b: Board; i: number }) => <Cast face={someOf(b, i)} w={24} h={30} />;
+const Some = ({ b, i, small = false }: { b: Board; i: number; /** Four things in a row have to fit a third of a small phone. */ small?: boolean }) => <Cast face={someOf(b, i)} w={small ? 18 : 24} h={small ? 23 : 30} />;
 
 // ---------- an amount ----------
 

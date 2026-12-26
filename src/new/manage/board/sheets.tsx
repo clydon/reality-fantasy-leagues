@@ -28,6 +28,8 @@ export interface Part {
   tap: (t: Tap) => void;
   /** The sheet's question mark's been tapped: what each thing in it does. */
   help?: boolean;
+  /** Its questions as a game like it comes, by id: what's said to be changed of one goes by them. */
+  came?: readonly Spec[] | null;
 }
 const cap = (w: string) => (w ? w[0].toUpperCase() + w.slice(1) : w);
 
@@ -68,7 +70,7 @@ const Pays = ({ q, className = "", size = 22 }: { q: BoardAsk; className?: strin
 );
 /** Every question it asks: a tap opens it, and one more under them. Where only which ones it asks can change (a game on today's settings), each has its switch, and what else this season
  *  could ask is under its own. */
-export function Questions({ b, pg, open, tap, at, onAt }: Part & { at: number | "add" | null; onAt: (to: number | "add" | null) => void }) {
+export function Questions({ b, pg, open, tap, came, at, onAt }: Part & { at: number | "add" | null; onAt: (to: number | "add" | null) => void }) {
   const board = useBoard();
   const s = b.spec;
   const asks: Spec[] = s.ask ?? [];
@@ -88,7 +90,7 @@ export function Questions({ b, pg, open, tap, at, onAt }: Part & { at: number | 
       </div>
       </>
     );
-  if (typeof at === "number" && asks[at]) return <OneQuestion key={at} b={b} pg={pg} tap={tap} at={at} onOut={() => onAt(null)} />;
+  if (typeof at === "number" && asks[at]) return <OneQuestion key={at} b={b} pg={pg} tap={tap} came={came} at={at} onOut={() => onAt(null)} />;
   const row = "flex min-h-[58px] w-full items-center gap-2.5 border-t border-border px-3 py-2 text-left first:border-t-0";
   if (!edits) {
     const picks = isOpen(open, "asked");
@@ -142,7 +144,7 @@ export function Questions({ b, pg, open, tap, at, onAt }: Part & { at: number | 
 }
 
 /** One of its questions: what it asks, what it's worth, and its own controls. */
-function OneQuestion({ b, pg, tap, at, onOut }: Pick<Part, "b" | "pg" | "tap"> & { at: number; onOut: () => void }) {
+function OneQuestion({ b, pg, tap, came, at, onOut }: Pick<Part, "b" | "pg" | "tap" | "came"> & { at: number; onOut: () => void }) {
   const { words } = useBoard();
   const raw = b.spec.ask[at];
   const q = askOf(raw);
@@ -160,7 +162,7 @@ function OneQuestion({ b, pg, tap, at, onOut }: Pick<Part, "b" | "pg" | "tap"> &
         <Pays q={q} size={26} />
       </div>
       <Levers>{all.main.map((c) => <Lever key={c.id} s={b.spec} pg={pg} change="question" c={c} question={at} onSet={(v) => tap({ ask: [at, c.id, v] })} />)}</Levers>
-      <More rows={all.rows} b={b} pg={pg} at={at} put={tap} words={words} />
+      <More rows={all.rows} was={came?.find((x) => x.id === raw.id) ?? null} b={b} pg={pg} at={at} put={tap} words={words} />
       {b.spec.ask.length > 1 && <TakeOut onClick={() => (tap({ drop: at }), onOut())} />}
     </>
   );
@@ -168,14 +170,16 @@ function OneQuestion({ b, pg, tap, at, onOut }: Pick<Part, "b" | "pg" | "tap"> &
 /** Of what the catalogue keeps back, what a question's page says all the same. */
 const FIRST: ReadonlySet<string> = new Set(["closes", "pick"]);
 /** The rarer things about one question: each a row, as a game's own are in Advanced, and shut till somebody wants them. */
-function More({ rows, b, pg, at, put, words }: { rows: Control[]; b: BoardState; pg: PageFacts; at: number; put: (t: Tap) => void; words: LeverWords }) {
+function More({ rows, was, b, pg, at, put, words }: { rows: Control[]; /** It, as it came. One that was put in has nothing said of it to be changed: how it is is how somebody put it in. */ was: Spec | null; b: BoardState; pg: PageFacts; at: number; put: (t: Tap) => void; words: LeverWords }) {
   const [open, setOpen] = useState(false);
   const [one, setOne] = useState<string | null>(null);
   const [why, setWhy] = useState(false);
+  const as = useMemo(() => (was ? C.questionControls(was, pg) : null), [was, pg]);
   if (!rows.length) return null;
   const is = rows.map((c): AdvancedRow => {
+    const then = as?.find((x) => x.id === c.id);
     const lever = { change: "question", c };
-    return { key: `question.${c.id}`, name: sayOf("question", c, words), value: valueOf(lever, words), can: true, changed: (c.value ?? c.def) !== c.def, lever };
+    return { key: `question.${c.id}`, name: sayOf("question", c, words), value: valueOf(lever, words), can: true, changed: !!as && JSON.stringify(c.value ?? c.def) !== JSON.stringify(then?.value ?? c.def), lever };
   });
   return (
     <AdvancedLine n={is.length} changed={is.filter((r) => r.changed).length} open={open} onOpen={() => setOpen(!open)}>

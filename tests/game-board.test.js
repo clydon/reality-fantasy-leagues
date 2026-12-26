@@ -11,7 +11,7 @@ const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, ".
 const { cellsOf, fewOf, mostOf, packed, saidOf, kindOf, winOf } = jiti("../src/lib/game/game-board.ts");
 const { withSet } = jiti("../src/lib/game/board-points.ts");
 const { POINTS_NAMES } = jiti("../src/lib/game/scoring-worth.ts");
-const { SAY, OPENS, EXTRAS, ASK_KINDS, RUN, PICTURED, RARER, advancedOf, opensIn, canChange, extrasOf, leverKey, leversOf, sayOf, optionOf, pictured, usualOf, valueOf } = jiti("../src/lib/game/game-levers.ts");
+const { SAY, OPENS, EXTRAS, ASK_KINDS, RUN, PICTURED, RARER, advancedOf, opensIn, canChange, extrasOf, leverKey, leversOf, sayOf, optionOf, partTitle, pictured, usualOf, valueOf } = jiti("../src/lib/game/game-levers.ts");
 const { whyOf, whyPart } = jiti("../src/lib/game/game-why.ts");
 const { heldTo, isOpen, lastOfEach, leanedOn, outWay, tapOn, tapped } = jiti("../src/lib/game/game-taps.ts");
 const { statPoints } = jiti("../src/lib/sports/points-glance.ts");
@@ -135,6 +135,11 @@ test("a draft with something asked beside it says so", () => {
   const asks = cellsOf(s, SHOW, facts).find((c) => c.id === "asks");
   assert.equal(asks.draw.n, 1);
   assert.equal(asks.draw.asks[0].worth, "+3");
+});
+
+test("nobody's ever out of a sport: its part is called Waivers, over its sheet and in Advanced", () => {
+  const words = { part: "week", parts: "weeks" };
+  assert.deepEqual([partTitle("out", true, words), partTitle("out", false, words), partTitle("team", true, words)], ["Waivers", "Somebody’s out", "Your team"]);
 });
 
 test("every control in the catalogue has its short name, and a part of the block that opens it", () => {

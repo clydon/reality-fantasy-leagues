@@ -7,18 +7,22 @@
 //     undone. The question mark: what the choice it's on does, and it changes with it. Advanced: shut, opened, a switch that saves by itself. The links that used to open one of the old
 //     page's lines open its part. The name, by the pencil beside it; frozen and not, from This season's rules; somebody's role, and the ways out; who's replaced, its swaps, and somebody new picked for a friend. riley, who helps: the lock and nothing else. jordan, who plays: no arrows, no jobs, her way out. (Somebody
 //     who only watches is game-board-shots.js's, on a couch with one: --who=casey.)
+//   replace-fixture.js's Couch Cup: somebody new picked for a friend who hasn't, from her face; nothing of it on the sheet of somebody who's an episode behind.
 //   short-games-fixture.js's busy season: the finished games folded on the list, put away in one tap, and the toast's Undo bringing them all back.
 //   Nothing wider than the screen; no page errors.
 //
-//   BASE=http://localhost:3045 node scripts/dev-test/check-game-settings.js [--width=412] [--height=844] [--keep] [--only=page|busy]
+//   BASE=http://localhost:3045 node scripts/dev-test/check-game-settings.js [--width=412] [--height=844] [--keep] [--only=page|busy|friend] [--shots=<folder>]
 //
 // Brings the fixtures up and takes them down; zt-nd rows only; refuses a non-local database. Shares new-fixture's zt_nd_ couch: never run beside another check on it.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
 require("dotenv").config({ path: ".env.local", quiet: true });
+const fs = require("fs");
+const path = require("path");
 const { Pool } = require("pg");
 const { open } = require("./browser");
 const fixture = require("./new-fixture");
 const shortGames = require("./short-games-fixture");
+const replaced = require("./replace-fixture");
 const S = require("./board-page");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
@@ -28,6 +32,8 @@ const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || `--${k}=${d}
 const [W, H] = [Number(arg("width", "412")), Number(arg("height", "844"))];
 const KEEP = args.includes("--keep");
 const ONLY = arg("only", "");
+const SHOTS = arg("shots", "");
+if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 
 let failed = 0;
 const check = (ok, what, more) => {
@@ -256,11 +262,6 @@ async function page(pool) {
     check((await S.done(p)) === "Saved" && (await swaps()) === was + 1, "one more swap: saved once the sheet's shut", `${was}, then ${await swaps()}`);
     await S.undo(p);
     check((await swaps()) === was, "and its Undo", `${await swaps()}`);
-    // Somebody who hasn't picked: from their face, for whoever runs it.
-    const sam = await S.person(p, "sam");
-    await sam.locator('[data-row="pick-for"]').click();
-    await p.locator("[data-pick-someone]").waitFor({ timeout: 20000 });
-    check((await p.locator("[data-pick-someone] [data-free] [data-pick]").count()) > 0 && !(await wide(p)), "and somebody new for a friend who hasn't picked, from their face");
   });
 
   await as("riley", "who helps", async (p, BASE) => {
@@ -294,6 +295,39 @@ async function page(pool) {
   if (!KEEP) await fixture.down(pool);
 }
 
+/** Somebody of a friend's is out and they haven't picked: whoever runs it picks for them, from their face. (replace-fixture.js: a couch of its own.) */
+async function friend(pool) {
+  const g = (await replaced.up(pool, [])).one;
+  const b = await open({ user: "zt_rpsam", pass: replaced.PASSWORD, width: W, height: H, motion: "reduce" });
+  const p = b.page;
+  try {
+    await S.open(p, { BASE: b.BASE, seasonId: g.seasonId, leagueId: g.leagueId });
+    const rose = await S.person(p, "Rose");
+    check(/Pick for them 1 to replace/.test(await words(rose)), "a friend who hasn't picked: it's on her sheet, and how many", await words(rose));
+    if (SHOTS) await p.screenshot({ path: path.join(SHOTS, `friend-sheet-${W}.png`) });
+    await rose.locator('[data-row="pick-for"]').click();
+    const faces = p.locator("[data-pick-someone] [data-free] [data-pick]");
+    await faces.first().waitFor({ timeout: 20000 });
+    check((await faces.count()) >= 4 && !(await wide(p)), "whoever's free, over the settings", `${await faces.count()}`);
+    if (SHOTS) await p.screenshot({ path: path.join(SHOTS, `friend-faces-${W}.png`) });
+    await faces.first().click();
+    await p.locator("[data-pick-done]").click();
+    await p.locator("[data-pick-someone]").waitFor({ state: "detached", timeout: 10000 });
+    check(await until(async () => { const x = await S.person(p, "Rose"); const said = await words(x); await p.keyboard.press("Escape"); await p.waitForTimeout(400); return !/Pick for them/.test(said); }), "picked: there's nobody left to replace for her");
+    // Kim's an episode behind: that somebody of hers is out is news to her.
+    const kim = await S.person(p, "Kim");
+    check(!/Pick for them/.test(await words(kim)), "somebody behind: nothing's said of who she's lost");
+    // (Its show's picture is another site's, which doesn't always let it be read.)
+    const errors = b.errors.filter((e) => !/CORS policy|Failed to load resource: net::/.test(e));
+    check(!errors.length, "sam · a friend's pick: no page errors", errors.slice(0, 3).join(" | "));
+  } catch (e) {
+    check(false, "sam · a friend's pick", e.message.split("\n").slice(0, 3).join(" "));
+  } finally {
+    await b.close();
+    if (!KEEP) await replaced.down(pool);
+  }
+}
+
 async function busy(pool) {
   const b = await shortGames.up(pool, { open: true });
   await as("alex", "a busy season", async (p, BASE) => {
@@ -321,8 +355,9 @@ async function busy(pool) {
 async function main() {
   const pool = new Pool({ connectionString: DB });
   try {
-    if (ONLY !== "busy") await page(pool);
-    if (ONLY !== "page") await busy(pool);
+    if (!ONLY || ONLY === "page") await page(pool);
+    if (!ONLY || ONLY === "friend") await friend(pool);
+    if (!ONLY || ONLY === "busy") await busy(pool);
   } finally {
     if (!KEEP) await shortGames.down(pool);
     await pool.end();

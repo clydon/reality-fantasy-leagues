@@ -106,7 +106,13 @@ function check(ok, what, detail = "") {
       }
       return ((await p.locator("[role=status]").last().textContent().catch(() => "")) || "").trim();
     };
-    const toastUndo = (p = page) => p.locator("[role=status]").getByRole("button", { name: "Undo" }).click();
+    // (It takes no tap in its first half second: ui/toast.tsx.)
+    const toastUndo = async (p = page) => {
+      const button = p.locator("[role=status]").getByRole("button", { name: "Undo" });
+      await button.waitFor({ timeout: 10000 });
+      await p.waitForTimeout(800);
+      await button.click();
+    };
     const text = (p = page) => p.evaluate(() => document.body.innerText);
     const sheetGone = async (p = page) => p.locator("[role=dialog] [data-sheet-handle]").first().waitFor({ state: "hidden", timeout: 8000 }).catch(() => {});
 
@@ -172,7 +178,7 @@ function check(ok, what, detail = "") {
     check(/Frozen: all 3 of your games here/.test(frozeToast) && /Undo/.test(frozeToast), "on: every game you run here, with Undo", frozeToast);
     const locked = await Promise.all(["outlast", "lineup", "pool"].map(state));
     check(locked.every((x) => x.settings.lockedDown === true), "all three games locked down", locked.map((x) => x.settings.lockedDown).join());
-    const { rows: lockLines } = await pool.query("SELECT DISTINCT batch, text FROM league_changes WHERE league_id = ANY($1::uuid[]) AND text LIKE 'Locked the game down%'", [[L.outlast, L.lineup, L.pool]]);
+    const { rows: lockLines } = await pool.query("SELECT DISTINCT batch, text FROM league_changes WHERE league_id = ANY($1::uuid[]) AND text LIKE 'Froze it for the season%'", [[L.outlast, L.lineup, L.pool]]);
     check(lockLines.length === 1, "one batch, a line in Recent changes for the couch to see", JSON.stringify(lockLines));
     const joinable = (await as.riley.call("GET", `/api/couches/${fx.couchId}/games`)).body.games;
     check(joinable.filter((g) => [L.outlast, L.lineup, L.pool].includes(g.leagueId)).every((g) => g.mode === "locked" && g.lockedDown), "nobody new: every game says locked, locked down");
@@ -217,8 +223,9 @@ function check(ok, what, detail = "") {
     check(/Open again: all 3 of your games here/.test(openToast), "off again, from the switch Pool Party's page goes to", openToast);
     check((await Promise.all(["outlast", "lineup", "pool"].map(state))).every((x) => !x.settings.lockedDown), "every game off lock down");
     await toastUndo();
-    await page.waitForTimeout(1500);
-    check((await Promise.all(["outlast", "lineup", "pool"].map(state))).every((x) => x.settings.lockedDown === true), "the toast's Undo locks them down again");
+    const again = async () => (await Promise.all(["outlast", "lineup", "pool"].map(state))).every((x) => x.settings.lockedDown === true);
+    for (let i = 0; i < 40 && !(await again()); i++) await page.waitForTimeout(250);
+    check(await again(), "the toast's Undo locks them down again");
     check((await bs("alex", "games", "PATCH", { lockDown: false })).status === 200 && (await Promise.all(["outlast", "lineup", "pool"].map(state))).every((x) => !x.settings.lockedDown), "and off once more (the rest of the check is casual)");
     check((await undoLine(ptsBatch)).status === 200 && (await pointsNow()) === pts0, "off: the points change undoes, as before the lock");
 
@@ -285,8 +292,8 @@ function check(ok, what, detail = "") {
     await P.settled(page);
     await (await P.person(page, "sam")).locator('[data-row="take-out"]').click();
     await page.locator("[data-hold]:not([disabled])").waitFor();
-    const consequence = await page.locator("[data-guard='3']").innerText();
-    check(/Take sam out of Couch Cup/.test(consequence) && /Their team and points stay in the standings/.test(consequence), "tier 3 asks first, and says what stays", consequence.replace(/\n/g, " | "));
+    const consequence = await page.locator("[role=dialog]:has([data-guard='3'])").last().innerText();
+    check(/Take sam out of Couch Cup/i.test(consequence) && /Their team and points stay in the standings/.test(consequence), "tier 3 asks first, and says what stays", consequence.replace(/\n/g, " | "));
     await shot("hold");
     const hold = await page.locator("[data-hold]").boundingBox();
     await page.mouse.move(hold.x + hold.width / 2, hold.y + hold.height / 2);

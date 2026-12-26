@@ -11,7 +11,7 @@ import { startWord } from "@/lib/sports/make-game";
 import { Steps } from "../../manage/board/steps";
 import { MakeBoard, type MakeBoardProps } from "../../start/board";
 import { Go, headshot, Lab, PEOPLE, STARS, TEAMS, COUCH, type World } from "./kit";
-import { NFL, PAGES, SHOW } from "./games";
+import { NFL, PAGES, SHOW, SHOW_PG } from "./games";
 import { gameOf, type Kind } from "./start";
 
 /** The lab's season and couch, as the server says a real one's (server/start-board.ts). */
@@ -27,7 +27,8 @@ export function boardOf(world: World, sport: boolean): StartBoard {
     starts: [...Array.from({ length: se.total - se.next + 1 }, (_, i) => se.next + i), ...(sport ? [] : [{ phase: "merged" }])],
     ends: [...Array.from({ length: se.total - se.next }, (_, i) => se.next + i), ...(sport ? [] : [{ phase: "merged" }]), null],
     runs: { choices: ["own", "live", "strict"], recommended: sport ? "live" : "own", exclusive: "live", alone: sport ? "own" : null },
-    worth: sport ? [] : world.top.map((t) => ({ id: t.id, says: t.label, show: t.points, of: t.id })),
+    // (Every moment the season's rulebook has, at what it's worth there: what a real season's has.)
+    worth: sport ? [] : SHOW_PG.moments.flatMap((m) => { const show = (m as { defaultPoints?: number | { exclusive: number; shared: number } | null }).defaultPoints; return show ? [{ id: m.id, says: m.label ?? m.id, show, of: m.id }] : []; }),
     saved: sport ? [] : [{ id: "couch", name: "Couch rules", base: "show", points: {} }],
     hints: sport ? null : ["Someone cries", "A blindside", "Someone quits"],
     usual: {},
@@ -83,7 +84,8 @@ export const MADE: Record<string, { k: string; sport?: "season" | "game" | "week
   asks: { k: "sheet", starts: { part: "asks" } },
   ask: { k: "sheet", starts: { part: "asks", ask: 1 } },
   another: { k: "sheet", starts: { part: "asks", ask: "add" } },
-  own: { k: "sheet", starts: { part: "asks", ask: 3 }, made: (s, pg) => C.addOwnQuestion(s, "Does anybody find an idol", { answer: "yesNo", by: "research", moment: "idolFound" }, pg).spec },
+  own: { k: "sheet", starts: { part: "asks", ask: 3 }, made: (s, pg) => C.addOwnQuestion(s, "Does somebody win by fire", { answer: "yesNo", by: "research", moment: "wonFireMaking" }, pg).spec },
+  "some-none": { k: "fantasy", starts: { part: "points" }, made: (s, pg) => { const x = C.setControl(C.applyChange(s, "only", pg), "only", "of", ["wonFireMaking"], pg); return C.setControl(x, "shows", "points", { id: "wonFireMaking", points: 0 }, pg); } },
   bet: { k: "bank", starts: { part: "asks", ask: 0 } },
   squares: { k: "sp-squares", sport: "game", starts: { part: "squares" } },
 };

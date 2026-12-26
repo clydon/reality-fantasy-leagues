@@ -114,6 +114,8 @@ export const OPENS: Record<CellId | "people", { title: string; changes: string[]
   keepers: { title: "Keepers", changes: ["keepers"] },
   people: { title: "Who’s in", changes: ["join", "teams", "share", "handicap", "bot", "solo"] },
 };
+/** What a part's called over what it opens. Nobody's ever out of a sport: who comes in for whom there is its waivers. */
+export const partTitle = (id: CellId | "people", sport: boolean, w: LeverWords): string => (id === "out" && sport ? "Waivers" : inWords(OPENS[id].title, w));
 /** The parts whose changes count from the next episode, never in one that's been played: their sheets say from when. The rest are so at once (who can come in, when a move's due, how long),
  *  or count for every episode there's been (a show's named scorings, as its Scoring page has them). */
 export const FROM_NEXT: readonly (CellId | "people")[] = ["team", "pick", "asks", "win", "lives", "buyback", "out", "cap", "repeat", "captain", "roles", "bounty", "odds", "handicap", "twist", "slots"];
@@ -266,7 +268,8 @@ export function leversOf(cat: C, id: CellId | "people", s: Spec, pg: PageFacts, 
       on = false;
     }
     // (A show has no waivers: who comes in for whom is Somebody's out's ways, and its swaps are with them, there to be put in too: sheets.tsx.)
-    if ((!on && !(rarer && sleeps(cat, change, s, pg))) || (change === "waivers" && !pg.sport && !rarer)) return [];
+    // (And nothing in a sport but what its players do: lasting is a show's.)
+    if ((!on && !(rarer && sleeps(cat, change, s, pg))) || (change === "waivers" && !pg.sport && !rarer) || (change === "what" && pg.sport)) return [];
     return cat
       .controlsFor(s, change, pg)
       .filter((k) => (on || k.asleep) && RARER.has(`${change}.${k.id}`) === rarer && !OLD.has(`${change}.${k.id}`) && !["moments", "stats"].includes(k.kind as string) && (MINE[id]?.(change, k.id, s) ?? true) && !(change === "waivers" && k.id === "feel") && !(placed && change === "size" && !["each", "places"].includes(k.id)) && !(change === "room" && !["opens", "at"].includes(k.id) && !turns))
@@ -293,8 +296,9 @@ export interface AdvancedRow {
   value: string;
   /** It can be changed now. What people's picks have settled is only said. */
   can: boolean;
-  /** It isn't as it came. */
+  /** It isn't as it came, and what it came as: what Reset to default goes back to. */
   changed: boolean;
+  came?: unknown;
   /** The catalogue's control; else it's one of `OwnRow`. */
   lever: LeverOf | null;
 }
@@ -329,6 +333,16 @@ export function advancedOf(cat: C, { spec: s, run, open, pg, cells, words, usual
   const groups = new Map<string, AdvancedRow[]>();
   const seen = new Set<string>();
   const put = (name: string, row: AdvancedRow) => (seen.add(row.key), groups.set(name, [...(groups.get(name) ?? []), row]));
+  // What's been put in since comes as it's put in: that's nobody's change to it.
+  const fresh = new Map<string, Control[]>();
+  const putIn = (change: string): Control[] => {
+    if (!fresh.has(change)) {
+      const c = cat.changeById(change) as unknown as { on?: (s: Spec, pg: PageFacts) => boolean; apply?: unknown } | null;
+      const without = c?.apply ? cat.dropChange(s, change, pg) : s;
+      fresh.set(change, c?.apply && !c.on?.(without, pg) ? cat.controlsFor(cat.applyChange(without, change, pg), change, pg) : []);
+    }
+    return fresh.get(change)!;
+  };
   // (A pair's own rows are for a season that's had pairs, whatever its rulebook has room for: most have tribes, and those have nothing to settle.)
   const parts = cells.filter((c) => c.draw.as !== "pair" || c.draw.of === 2).map((c) => c.id);
   for (const part of [...parts, "people" as const])
@@ -339,7 +353,8 @@ export function advancedOf(cat: C, { spec: s, run, open, pg, cells, words, usual
       const can = isOpen(open, key);
       // (Settled, and it only says that nothing's been asked for: anybody can be picked, nothing counts double, no day for the draft.)
       if (!can && limitsNobody(x)) continue;
-      put(part === "win" ? winOf(s).name : inWords(OPENS[part].title, words), { key, name: sayOf(x.change, x.c, words, s), value, can, changed: can && !same(x.c.value ?? x.c.def ?? null, usual[key] ?? x.c.def ?? null), lever: x });
+      const came = usual[key] ?? (can && !(key in usual) ? putIn(x.change).find((c) => c.id === x.c.id)?.value : null) ?? x.c.def ?? null;
+      put(part === "win" ? winOf(s).name : partTitle(part, !!pg.sport, words), { key, name: sayOf(x.change, x.c, words, s), value, can, changed: can && !same(x.c.value ?? x.c.def ?? null, came), came, lever: x });
     }
   // When: where it starts, till it has, and whether lineups are kept back.
   if (cells.some((c) => c.id === "season") && !Array.isArray(s.stages) && !s.part) {

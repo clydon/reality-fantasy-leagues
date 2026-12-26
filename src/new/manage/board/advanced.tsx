@@ -54,7 +54,7 @@ export function Advanced({ b, se, facts, page, open, usual = {}, onTap, start = 
   if (!rows.length) return null;
   const changed = rows.filter((r) => r.changed);
   const put = (taps: Tap[]) => onTap(taps.map((t) => ({ t, to: (x) => tapped(C, x, t, pg) })));
-  const back = (r: AdvancedRow): Tap => (r.lever ? { set: [r.lever.change, r.lever.c.id, usual[r.key] ?? r.lever.c.def] } : { run: ["hidden", false] });
+  const back = (r: AdvancedRow): Tap => (r.lever ? { set: [r.lever.change, r.lever.c.id, r.came] } : { run: ["hidden", false] });
   return (
     <AdvancedLine n={rows.length} changed={changed.length} open={shown} onOpen={() => setShown(!shown)}>
       {groups.map((g) => (

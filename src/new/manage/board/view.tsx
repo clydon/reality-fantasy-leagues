@@ -55,7 +55,7 @@ export const FrozenRow = ({ onOpen }: { onOpen?: () => void }) => {
 
 /** How somebody new comes in, as it's set: "Ask first". */
 export const joinsOf = (b: BoardState): string => {
-  const own = b.spec.extras?.join ?? (b.spec.get?.by === "draft" && b.spec.get.own === "exclusive" ? "ask" : "open");
+  const own = b.spec.extras?.join ?? "open";
   return optionOf("join", "join", own, String(own), { part: "", parts: "" });
 };
 

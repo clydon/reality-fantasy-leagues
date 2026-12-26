@@ -12,7 +12,7 @@
 
 **One block that is the game**, not a list about it. In the order somebody asks: what do I have, how do I win, when's it due, what makes this game itself (lives, a captain, traitors, a price), how long, what's worth points, and the rest. Then who's in it, then what it could still have.
 
-- **A part is drawn as the thing.** Three of five play: three faces large, two small beside them. Three lives: three hearts. Head to head: two of you. The season: its line, with the next episode on it and whoever plays for it at the end. Points: the numbers.
+- **A part is drawn as the thing.** Three of five play: three faces large, two small beside them. Three lives: three hearts. Head to head: two of you. The season: its line, with the next episode on it and whoever plays for it at the end (near the end the next one's number goes under its own bar, since they and the trophy take the room over the last few: board/season-line.ts). Points: the numbers.
 - **One word where the drawing can't say which question it answers** (To win, Due). Nothing is explained in a line of text. No name is longer than three words, or four with the number in it.
 - **Six controls and no more**, chosen by the kind of value: a count (minus and plus), a choice (each way as a picture), an amount (the numbers), on or off (a switch), when (a place on the season's line), what it's worth (its own page: Scoring). Every one of the catalogue's 95 controls is one of them, and has
   its short name in `levers.tsx` `SAY`.

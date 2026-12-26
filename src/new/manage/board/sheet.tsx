@@ -8,8 +8,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import * as C from "@/lib/game/start-gallery/index.js";
 import { factsFor, turnsOn } from "@/lib/game/block-facts";
-import { cellsOf, lineOf, mostOf, type BoardFacts, type BoardSeason, type CellId } from "@/lib/game/game-board";
-import { inWords, leverKey, leversOf, OPENS, pictured, TAKES_OUT, valueOf, type LeverOf } from "@/lib/game/game-levers";
+import { cellsOf, lineOf, mostOf, type BoardFacts, type BoardSeason, type CellId, type Spec } from "@/lib/game/game-board";
+import { leverKey, leversOf, OPENS, partTitle, pictured, TAKES_OUT, valueOf, type LeverOf } from "@/lib/game/game-levers";
 import { heldTo, isOpen, tapped, type BoardState, type Open, type Tap } from "@/lib/game/game-taps";
 import { whyOf, whyPart } from "@/lib/game/game-why";
 import { Sheet } from "../../ui/sheet";
@@ -45,6 +45,8 @@ export interface PartProps {
   onAllPoints?: () => void;
   /** Everything that scores, where it's changed here and not on a page of its own. */
   lines?: PointLines | null;
+  /** Its questions as a game like it comes (sheets.tsx Part). */
+  came?: readonly Spec[] | null;
   /** One of its questions, open already; its question mark tapped already. */
   at?: number | "add" | null;
   asked?: boolean;
@@ -65,7 +67,7 @@ export function PartSheet({ onClose, at = null, asked = false, ...p }: PartProps
   // Whether anything's been written of what's in it.
   const some = useMemo(() => !!whyPart(p.id, { spec, run, facts: p.facts, words }) || leversOf(C, p.id, spec, C.pageFacts(p.page, { line: lineOf(p.se) })).some((x) => whyOf(leverKey(x), x.c.value ?? x.c.def, words, spec)), [p.id, spec, run, p.facts, p.page, p.se, words]);
   const score = p.b.spec.score ?? {};
-  const title = one === "add" ? "Another question" : one !== null ? "This question" : p.id === "asks" && score.bank ? "The chips" : p.id === "points" && Array.isArray(score.categories) ? "The stats" : p.id === "points" && p.facts.points && ["moments", "stats"].includes(score.by) ? "Fantasy points" : inWords(OPENS[p.id].title, words);
+  const title = one === "add" ? "Another question" : one !== null ? "This question" : p.id === "asks" && score.bank ? "The chips" : p.id === "points" && Array.isArray(score.categories) ? "The stats" : p.id === "points" && p.facts.points && ["moments", "stats"].includes(score.by) ? "Fantasy points" : partTitle(p.id, !!p.facts.sport, words);
   return (
     <Sheet open done onOpenChange={(o) => !o && onClose()} title={title} subtitle={p.sub} back={one !== null ? { label: "Back", onClick: () => setOne(null) } : undefined} ask={some && one === null ? <Ask about={title} on={help} onClick={() => setHelp(!help)} /> : undefined}>
       <PartBody {...p} one={one} onOne={setOne} onClose={onClose} help={help} />
@@ -73,7 +75,7 @@ export function PartSheet({ onClose, at = null, asked = false, ...p }: PartProps
   );
 }
 
-export function PartBody({ id, b, se, facts, page, open, airs = null, onTap, onClose, also, sets = null, onAllPoints, lines = null, one, onOne, help = false }: Omit<PartProps, "sub" | "at" | "asked"> & { one: number | "add" | null; onOne: (to: number | "add" | null) => void; /** Its question mark's been tapped: what each thing in it does, as it's set. */ help?: boolean }) {
+export function PartBody({ id, b, se, facts, page, open, airs = null, onTap, onClose, also, sets = null, onAllPoints, lines = null, came, one, onOne, help = false }: Omit<PartProps, "sub" | "at" | "asked"> & { one: number | "add" | null; onOne: (to: number | "add" | null) => void; /** Its question mark's been tapped: what each thing in it does, as it's set. */ help?: boolean }) {
   const { words } = useBoard();
   const s = b.spec;
   const pg = useFacts(page, se, b, facts.sport);
@@ -130,7 +132,7 @@ export function PartBody({ id, b, se, facts, page, open, airs = null, onTap, onC
     if (moved.length) setLit(({ n }) => ({ n: n + 1, on: Object.fromEntries(moved.map((k) => [k, n + 1])) }));
     onTap(t, (x) => tapped(C, x, t, pg));
   };
-  const part = { b, pg, open, tap, help };
+  const part = { b, pg, open, tap, help, came };
   const whyIt = (x: LeverOf) => whyOf(leverKey(x), x.c.value ?? x.c.def, words, s);
   // What the whole of it is; where that's its one thing, already said by the picture, that.
   const about = help && one === null ? (whyPart(id, { spec: s, run: b.run, facts, words }) ?? (rest.filter((x) => !canPut(x) && said.includes(leverKey(x))).flatMap((x) => whyIt(x) ?? []).join(" ") || null)) : null;

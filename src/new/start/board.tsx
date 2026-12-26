@@ -114,7 +114,7 @@ export function MakeBoard({ on, page, g, came, onChange, without, onInvite, also
       top={top}
     >
       {children}
-      {part && <PartSheet {...drawn} id={part} at={part === starts?.part ? starts.ask : undefined} page={pages} sets={sets} lines={points} airs={on.airsAt ? hourOf(Date.parse(on.airsAt)) : null} onTap={(_, to) => put(to)} onClose={() => setAt(null)} also={also?.(part)} />}
+      {part && <PartSheet {...drawn} id={part} at={part === starts?.part ? starts.ask : undefined} page={pages} sets={sets} lines={points} came={came.ask as Spec[] | undefined} airs={on.airsAt ? hourOf(Date.parse(on.airsAt)) : null} onTap={(_, to) => put(to)} onClose={() => setAt(null)} also={also?.(part)} />}
       {at === "bot" && g.bots && <BotSettings bots={g.bots} onChange={(b) => (onChange({ ...g, bots: b }), b === null && setAt(null))} onClose={() => setAt(null)} />}
     </BoardView>
   );

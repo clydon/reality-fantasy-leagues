@@ -26,7 +26,7 @@ import { sportPageContext } from "@/lib/sports/page";
 import { statPoints, statTable } from "@/lib/sports/points-glance";
 import type { PickTeam } from "@/new/start/pick-from";
 import { teamKeyOf } from "@/lib/sports/team-badge";
-import { regularEnd } from "./air-times";
+import { fantasySeasonEnd, regularEnd } from "./air-times";
 import { keepsAnswers } from "./answer-points";
 import { contextOf, leagueBook } from "./answers";
 import { isSuperAdminUser, isUuid, type SessionUser } from "./auth-helpers";
@@ -36,7 +36,7 @@ import { recordChange, settingsDiff, type ChangeUndo, type EpisodeLockUndo } fro
 import { botsAgain, extrasFor, freshDiff, putFresh, tapsSaid, untouched, usualFor } from "./game-fresh";
 import { gameBots } from "./computer-players";
 import { requestsFor } from "./couch-joins";
-import { requireCouch } from "./couches";
+import { couchMembers, requireCouch } from "./couches";
 import { HttpError, pool, withLeagueLock } from "./db";
 import { settingsBack, settle, stands, type KeptUndo } from "./game-kept";
 import { pointsGlance } from "./game-points";
@@ -142,15 +142,13 @@ export async function gameBoard(user: SessionUser, seasonId: string, couchId: st
   // As they may see it: their copy, held to its span; its spec with nothing of a moment they can't know of yet.
   const view = StateLogic.spanView(StateLogic.GhostLogic.viewFor(full, seat, mark));
   const spec = toldSpec(StateLogic.gameOf(view) as unknown as Spec, untoldMoments(full.settings.rulebook?.data, seen));
-  // How somebody new comes in, as it is: a game whose teams nobody shares takes anybody till it's drafted and nobody after, whatever it was set to.
-  spec.extras = { ...(spec.extras ?? {}), join: StateLogic.GhostLogic.joinMode(full) };
   const pieces = StateLogic.piecesOf(view);
   // One scored outside its state (answers, bingo's lines, a show's calls) is worked out whole to say who's out of it and whether it's over; any other only once it is, for who won.
   const table = !!pieces.hasCalls || !!pieces.hasBingo || keepsAnswers(full) || StateLogic.gameOver(view) ? viewWithCalls(user, seasonId, h) : null;
   const waits = StateLogic.WaiverLogic.supported(full);
-  const [phases, reg, book, points, whole, members, requests, changed, batches, tallies, newMoments, stages, week, asked, toFill] = await Promise.all([
+  const [phases, ends, book, points, whole, members, requests, changed, batches, tallies, newMoments, stages, week, asked, toFill] = await Promise.all([
     rulesOfSeason.then((season) => leaguePhases(pool, leagueId, seasonId, season, seen)),
-    sport ? regularEnd(pool, seasonId) : null,
+    sport ? endsOf(seasonId) : null,
     sport ? null : leagueBook(leagueId, seasonId, seen),
     !sport && pieces.scores === "moments" ? pointsGlance(leagueId, full, view, mark ?? EVERYTHING) : null,
     table,
@@ -173,10 +171,9 @@ export async function gameBoard(user: SessionUser, seasonId: string, couchId: st
   const next = mark === null ? (latest >= aired ? latest + 1 : aired) : mark + 1;
   const listed = Math.max(0, ...(schedule?.episodes ?? []).map((e) => e.number));
   const to = StateLogic.endEpisode(view);
-  // A sport's season is the part of it the game runs over: its regular weeks where it ends with them, everything there is where it goes on.
-  const known = reg && to !== null && (to === reg.through || to === reg.fantasy) ? to : (header.episodeCount ?? listed);
-  const total = Math.max(1, known, to ?? 0, known ? 0 : next);
-  const season: BoardSeason = { part: words.episode.toLowerCase(), parts: words.episodes.toLowerCase(), total, next, end: sport ? null : "finale", ...(sport || header.episodeCount ? {} : { open: true as const }), ...(reg ? { regular: reg.through, rest: reg.through - reg.fantasy } : {}) };
+  const reg = ends?.reg ?? null;
+  const total = totalOf(header, reg, to, listed, next);
+  const season = lineAt(header, words, { next, total, sport: !!sport, ends });
   const over = whole ? whole.over : StateLogic.gameOver(view);
   const drafted = !!type.hasRoster && StateLogic.DraftLogic.isStarted(full);
   const started = span.started || drafted;
@@ -204,6 +201,9 @@ export async function gameBoard(user: SessionUser, seasonId: string, couchId: st
   };
   // Nobody's moved in it and none of it has aired: it can still be made into any other, by whoever runs it. (A game in stages, and each of its stages, is made as it was picked.)
   const fresh = you === "runs" && !game.archived && !started && !over && !game.stageOf && !Array.isArray(spec.stages) && !StateLogic.GhostLogic.lockedDown(full) && (await untouched(pool, leagueId, full));
+  // How somebody new comes in, as it is: a game whose teams nobody shares takes anybody till it's drafted and nobody after, whatever it was set to. (One nobody's moved in is as it's set: that's still
+  // to be changed, and it's what our check goes by.)
+  if (!fresh) spec.extras = { ...(spec.extras ?? {}), join: StateLogic.GhostLogic.joinMode(full) };
   const settled = game.archived ? {} : openOf(full, { you, sport: !!sport, stage: !!game.stageOf, span, phases, gone });
   // (Its questions are opened one by one then, not switched on and off.)
   const open: Open = fresh ? { ...settled, "*": true, asked: false, byhand: settled.byhand ?? false, bot: false } : settled;
@@ -214,7 +214,7 @@ export async function gameBoard(user: SessionUser, seasonId: string, couchId: st
   // (Where a stage starts can be news: only as far as the next one they'll watch.)
   const starts = phases.flatMap((p) => (p.from !== null && p.from <= seen + 1 ? [[p.id, p.from] as const] : []));
 
-  const page = pageIn({ sport, header, words, book, s: full, view, span, aired, phases, seen, first: startOf(spec), cast: fresh });
+  const page = pageIn({ sport, header, words, book, s: full, view, span, aired, phases, seen, first: startOf(spec), cast: fresh, could: fresh ? await couldPlay(couchId, full) : 0 });
   const whose = fresh && sport && picksPlayers(spec as C.Spec) ? await betweenOf(seasonId, sport, span, providers) : null;
   const pg = fresh ? factsFor(C, page, season, { sport, on: turnsOn(spec, sport), pace: run.pace, teams: whose?.teams.map((t) => t.id) }) : null;
   const usual = sport ? usualWaivers(sport) : {};
@@ -247,7 +247,8 @@ export async function gameBoard(user: SessionUser, seasonId: string, couchId: st
       waivers: sport && waits ? waiverDay(view, schedule?.airTz) : null,
       games: week?.games ?? null,
       group: header.show.terms.tribe || null,
-      pairs: spec.get?.groups ? pairedIn(view) : null,
+      // (Said of one nobody's moved in before it has a place for a pair: the season's groups decide what one's called.)
+      pairs: spec.get?.groups || fresh ? pairedIn(view) : null,
       won: over && whole ? wonOf(whole) : null,
     },
     pictures: drawn,
@@ -269,11 +270,13 @@ export async function gameBoard(user: SessionUser, seasonId: string, couchId: st
   };
 }
 
+/** Everybody who could be in a game nobody's moved in: the couch, as Start a game counts it, and its bots. */
+const couldPlay = async (couchId: string, s: LeagueState): Promise<number> => ((await couchMembers([couchId])).get(couchId) ?? []).length + s.players.filter((p) => p.automated && !p.disabled).length;
 /** What the catalogue reads of the season and the couch, for this game: as far as `seen`. */
-function pageIn(o: { sport: string | null; header: SeasonHeader; words: Parameters<typeof sportContext>[2]; book: Parameters<typeof contextOf>[0] | null; s: LeagueState; view: LeagueState; span: GameSpan; aired: number; phases: SeasonPhase[]; seen: number; first: number | null; cast: boolean }): GameBoard["page"] {
+function pageIn(o: { sport: string | null; header: SeasonHeader; words: Parameters<typeof sportContext>[2]; book: Parameters<typeof contextOf>[0] | null; s: LeagueState; view: LeagueState; span: GameSpan; aired: number; phases: SeasonPhase[]; seen: number; first: number | null; cast: boolean; /** How many could be in it: a game nobody's moved in is still to be joined, by whoever's on the couch. */ could: number }): GameBoard["page"] {
   const { sport, header, words, book, s, view, span, aired, phases, seen } = o;
   return {
-    ctx: { ...(sport ? sportContext(sport, header, words) : contextOf(book!)), show: header.show.name, couch: s.players.filter((p) => !p.disabled).length || 1, ...(s.castaways.length ? { pool: s.castaways.length } : {}) },
+    ctx: { ...(sport ? sportContext(sport, header, words) : contextOf(book!)), show: header.show.name, couch: Math.max(1, o.could, s.players.filter((p) => !p.disabled).length), ...(s.castaways.length ? { pool: s.castaways.length } : {}) },
     pack: {
       episodes: { ...(header.episodeCount ? { total: header.episodeCount } : {}), aired, next: { number: span.started ? aired + 1 : (o.first ?? aired + 1) } },
       phases: phases.map((p) => ({ id: p.id, name: p.name, ...(p.from !== null && p.from <= seen + 1 ? { starts: p.from } : {}) })),
@@ -282,8 +285,21 @@ function pageIn(o: { sport: string | null; header: SeasonHeader; words: Paramete
     } as unknown as Pack,
   };
 }
+/** How many there are of its season. A sport's is the part of it the game runs over: its regular weeks where it ends with them, everything there is where it goes on. */
+function totalOf(header: SeasonHeader, reg: Regular, to: number | null, listed: number, next: number): number {
+  const known = reg && to !== null && (to === reg.through || to === reg.fantasy) ? to : (header.episodeCount ?? listed);
+  return Math.max(1, known, to ?? 0, known ? 0 : next);
+}
+type Regular = Awaited<ReturnType<typeof regularEnd>>;
+type Ends = { reg: Regular; fantasy: number | null };
+/** Where a sport's season ends for a game on it, before it's over itself: its league's regular season, and where one won by its players' stats is. (Start a game's line says the same: start-board.ts.) */
+export const endsOf = async (seasonId: string): Promise<Ends> => { const [reg, fantasy] = await Promise.all([regularEnd(pool, seasonId), fantasySeasonEnd(pool, seasonId)]); return { reg, fantasy }; };
 /** The part of its season the page's line draws. */
-const lineAt = (header: SeasonHeader, words: { episode: string; episodes: string }, next: number, sport: boolean): BoardSeason => ({ part: words.episode.toLowerCase(), parts: words.episodes.toLowerCase(), total: Math.max(1, header.episodeCount ?? next), next, end: sport ? null : "finale", ...(sport || header.episodeCount ? {} : { open: true as const }) });
+export const lineAt = (header: SeasonHeader, words: { episode: string; episodes: string }, o: { next: number; total: number; sport: boolean; ends: Ends | null }): BoardSeason => ({
+  part: words.episode.toLowerCase(), parts: words.episodes.toLowerCase(), total: o.total, next: o.next, end: o.sport ? null : "finale",
+  ...(o.sport || header.episodeCount ? {} : { open: true as const }),
+  ...(o.ends?.reg ? { regular: o.ends.reg.through, rest: o.ends.reg.through - o.ends.reg.fantasy } : o.ends?.fantasy ? { rest: Math.max(0, o.total - o.ends.fantasy) } : {}),
+});
 /** Who has somebody to replace and hasn't, each as far as they've watched, and never past where whoever's looking has: it'd say who went. */
 async function placesToFill(leagueId: string, full: LeagueState, seat: string | null, seen: number): Promise<Record<string, number>> {
   const marks = await paceMarks(leagueId, full, pool, undefined, true);
@@ -586,16 +602,19 @@ export async function saveBoard(user: SessionUser, seasonId: string, couchId: st
     const first = structuredClone(StateLogic.gameOf(s)) as unknown as Record<string, unknown>;
     let pg: PageFacts | null = null;
     let ctx: SpecContext | null = null;
-    const line = lineAt(header!, words, startOf(StateLogic.gameOf(s) as unknown as Spec) ?? 1, sport);
+    const ends = sport ? await endsOf(seasonId) : null;
+    const next = startOf(StateLogic.gameOf(s) as unknown as Spec) ?? 1;
+    const line = lineAt(header!, words, { next, total: totalOf(header!, ends?.reg ?? null, StateLogic.endEpisode(s), Math.max(0, ...(schedule?.episodes ?? []).map((e) => e.number)), next), sport, ends });
     for (const t of all) {
       const span = spanOf(s, schedule, phases);
       const o = { you, sport, stage: !!game.stageOf, span, phases, gone: Math.max(latestAired(schedule), StateLogic.SpoilerLogic.latestWithResults(s)) };
       const open = openOf(s, o);
       const [key, to] = tapOn(t) ?? ["", null];
-      if (!open[key] && you === "runs" && header && !span.started && !span.over && !game.stageOf && !StateLogic.StageLogic.on(s) && !StateLogic.GhostLogic.lockedDown(s) && (made.length || (await untouched(client, leagueId, s)))) {
+      // (One of the catalogue's own is made its way, whatever else could make it: a team's size goes with a sport's places and its bench.)
+      if ((!open[key] || ("set" in t && t.set[0] !== "join")) && you === "runs" && header && !span.started && !span.over && !game.stageOf && !StateLogic.StageLogic.on(s) && !StateLogic.GhostLogic.lockedDown(s) && (made.length || (await untouched(client, leagueId, s)))) {
         if (!pg) {
           const book = sport ? null : await leagueBook(leagueId, seasonId, seen);
-          const page = pageIn({ sport: header.sportsLeague ?? null, header, words, book, s, view: s, span, aired: latestAired(schedule), phases, seen, first: line.next, cast: true });
+          const page = pageIn({ sport: header.sportsLeague ?? null, header, words, book, s, view: s, span, aired: latestAired(schedule), phases, seen, first: line.next, cast: true, could: await couldPlay(couchId, s) });
           const league = header.sportsLeague ?? null;
           const between = league && all.some((x) => "from" in x) ? await twoTeams(seasonId, span.from, span.to) : null;
           [pg, ctx] = [factsFor(C, page, line, { sport: league, on: turnsOn(StateLogic.gameOf(s) as unknown as Spec, league), pace: StateLogic.GhostLogic.pace(s), teams: between?.teams.map((x) => x.id) }), page.ctx];
@@ -605,7 +624,7 @@ export async function saveBoard(user: SessionUser, seasonId: string, couchId: st
       }
       if (!key || !isOpen(open, key)) throw new HttpError(409, StateLogic.GhostLogic.lockedDown(s) ? FROZEN : span.over ? "It’s over: nothing in it changes now" : you === "helps" ? "Only whoever runs this game changes that" : "That can’t change now");
       const held = open[key];
-      if (typeof held === "object" && held.only && !held.only.some((v) => same(v, to))) throw new HttpError(409, "It can’t be put to that now");
+      if (typeof held === "object" && ((held.only && !held.only.some((v) => same(v, to))) || (typeof to === "number" && (to > (held.max ?? Infinity) || to < (held.min ?? -Infinity))))) throw new HttpError(409, "It can’t be put to that now");
       if (same(valueNow(s, key), to)) continue;
       lock = (await setOne(s, t, { seasonId, schedule, phases }, leagueId, laterStage(o))) ?? lock;
     }
@@ -626,7 +645,8 @@ export async function saveBoard(user: SessionUser, seasonId: string, couchId: st
       settings: (made.length ? freshDiff : settingsDiff)(before, s.settings as unknown as Record<string, unknown>),
       kept,
       lock,
-      asked: same(asked, now) ? null : { before: asked, after: now, whole },
+      // (A game made into another has its questions in its settings, put back with them.)
+      asked: made.length || same(asked, now) ? null : { before: asked, after: now, whole },
       say: (fields, was) => {
         const spec = StateLogic.gameOf(s) as unknown as Spec;
         if (!made.length || !pg) return settingsSaid(fields, was, spec, { part: words.episode.toLowerCase(), sport, phase });

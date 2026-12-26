@@ -10,6 +10,7 @@ import { TeamMark } from "../../sports/parts";
 import { teamField } from "../../sports/team-field";
 import { FitLine, FitName } from "../../ui/fit-line";
 import { Blank, Cast, Chips, firstOf, Heart, Icon, Num, Person, Tick, useBoard, useSome } from "./kit";
+import { lineWords, NARROWEST, type LineTimes } from "./season-line";
 
 type Of<A extends Draw["as"]> = Extract<Draw, { as: A }>;
 
@@ -332,49 +333,76 @@ const DueArt = () => (
   </span>
 );
 
-/** The season's line: played, the next one marked, to come, and how it ends; what counts double, and where a stage turns. */
-export function Line({ se, from = 1, to = null, times = [], turns = null, finals = 0, meet = 0, open = false, won = [], h = 58 }: { se: Pick<BoardSeason, "total" | "next">; from?: number; to?: number | null; times?: { at: number; says: string }[]; turns?: number | null; finals?: number; /** How many of you play for it at the end. */ meet?: number; /** It ends when somebody gets there. */ open?: boolean; /** Who won, by their seats. */ won?: string[]; h?: number }) {
+/** The season's line: played, the next one marked, to come, and how it ends; what counts double, and where a stage turns. Where its words stand is season-line.ts's. */
+export function Line({ se, from = 1, to = null, times = [], turns = null, finals = 0, meet = 0, open = false, won = [], h = 58 }: { se: Pick<BoardSeason, "total" | "next">; from?: number; to?: number | null; times?: LineTimes[]; turns?: number | null; finals?: number; /** How many of you play for it at the end. */ meet?: number; /** It ends when somebody gets there. */ open?: boolean; /** Who won, by their seats. */ won?: string[]; h?: number }) {
   const { p } = useBoard();
   const last = to ?? se.total;
   const end = <Trophy className="size-[19px] flex-none" strokeWidth={2.25} />;
   const winners = won.slice(0, 3).map((id) => <Person key={id} who={p.people.find((x) => x.id === id) ?? null} size={24} />);
   if (se.total > 34) {
     const at = (Math.min(se.total, Math.max(0, se.next - 1)) / se.total) * 100;
+    const on = se.next <= se.total;
+    // Near the end the number would run into the trophy: under the line.
+    const low = on && (at / 100) * NARROWEST + 18 > NARROWEST - 22 - winners.length * 27;
+    const slide = { left: `${at}%`, transform: `translateX(${at > 92 ? -90 : at < 6 ? 0 : -50}%)` };
     return (
-      <span className="relative block w-full" aria-hidden style={{ height: h }}>
-        <i className="absolute inset-x-0 bottom-0 h-[18px] rounded-[2px] bg-foreground/50" />
-        <i className="absolute bottom-0 left-0 h-[18px] rounded-l-[2px] bg-[color-mix(in_oklab,var(--color-foreground)_20%,var(--color-card))]" style={{ width: `${at}%` }} />
-        {se.next <= se.total && <span className="absolute bottom-0 flex flex-col items-center" style={{ left: `${at}%`, transform: `translateX(${at > 92 ? -90 : at < 6 ? 0 : -50}%)` }}><Num size={19} className="mb-1">{se.next}</Num><i className="h-[18px] w-[6px] rounded-[2px] bg-foreground" /></span>}
-        <span className="absolute right-0 top-0 flex items-center gap-[3px]">{winners}{end}</span>
+      <span className="block w-full" aria-hidden>
+        <span className="relative block w-full" style={{ height: h }}>
+          <i className="absolute inset-x-0 bottom-0 h-[18px] rounded-[2px] bg-foreground/50" />
+          <i className="absolute bottom-0 left-0 h-[18px] rounded-l-[2px] bg-[color-mix(in_oklab,var(--color-foreground)_20%,var(--color-card))]" style={{ width: `${at}%` }} />
+          {on && <span className="absolute bottom-0 flex flex-col items-center" style={slide}>{!low && <Num size={19} className="mb-1">{se.next}</Num>}<i className="h-[18px] w-[6px] rounded-[2px] bg-foreground" /></span>}
+          <span className="absolute right-0 top-0 flex items-center gap-[3px]">{winners}{end}</span>
+        </span>
+        {low && <span className="relative block" style={{ height: 24 }}><span className="absolute top-1.5 flex" style={slide}><Num size={19}>{se.next}</Num></span></span>}
       </span>
     );
   }
   // Whoever plays for it at the end, once that's known: till then, that many of you.
   const last2 = meet > 0 ? Array.from({ length: Math.min(4, p.finals?.length ?? meet) }, (_, i) => p.people.find((x) => x.id === p.finals?.[i]) ?? null) : [];
+  const lastSays = open ? undefined : times.find((t) => last >= t.at && last <= (t.to ?? t.at))?.says;
+  const words = lineWords({ total: se.total, next: se.next, last, end: open ? 0 : 19 + winners.length * 27 + last2.length * 22 + (lastSays ? 24 : 0), times });
+  const low = words.filter((w) => w.under);
+  const gap = se.total > 20 ? 2 : 3;
   return (
-    <span className={`flex w-full items-end ${se.total > 20 ? "gap-[2px]" : "gap-[3px]"}`} aria-hidden style={{ height: h }}>
-      {Array.from({ length: se.total }, (_, i) => i + 1).map((e) => {
-        const on = e >= from && e <= last;
-        const ends = e === last;
-        const late = finals > 0 && e > last - finals && e <= last;
-        // (Past its last there's nothing next in it.)
-        const next = e === se.next && e <= last;
-        const x = times.find((t) => t.at === e)?.says;
-        return (
-          <span key={e} className={`relative flex min-w-0 flex-1 flex-col items-center justify-end ${turns === e ? "ml-[5px]" : ""}`} style={{ height: "100%" }}>
-            {/* (Over a narrow bar the words run past it: to its left at the season's end, to its right near its start.) */}
-            {ends && open ? null : ends ? (
-              <span className={`mb-1.5 flex items-center gap-[3px] ${e > se.total / 2 ? "self-end" : e < 4 ? "self-start" : ""}`}>
-                {winners}
-                {last2.map((w, i) => <Person key={i} who={w} size={19} />)}
-                {x && <Num size={18}>{x}</Num>}
-                {end}
-              </span>
-            ) : x ? <Num size={15} className="mb-1">{x}</Num> : next ? <Num size={19} className="mb-1">{e}</Num> : null}
-            <i className={`block w-full rounded-[2px] ${!on ? "bg-foreground/[.07]" : next ? "bg-foreground" : e < se.next ? "bg-foreground/20" : late || ends ? "bg-foreground/75" : turns && e >= turns ? "bg-[#7fb0e6]/70" : "bg-foreground/50"}`} style={{ height: ends || late ? 26 : 18 }} />
-          </span>
-        );
-      })}
+    <span className="block w-full" aria-hidden>
+      <span className="flex w-full items-end" style={{ height: h, gap }}>
+        {Array.from({ length: se.total }, (_, i) => i + 1).map((e) => {
+          const on = e >= from && e <= last;
+          const ends = e === last;
+          const late = finals > 0 && e > last - finals && e <= last;
+          // (Past its last there's nothing next in it.)
+          const next = e === se.next && e <= last;
+          const tall = ends || late ? 26 : 18;
+          return (
+            <span key={e} className={`relative flex min-w-0 flex-1 flex-col items-center justify-end ${turns === e ? "ml-[5px]" : ""}`} style={{ height: "100%" }}>
+              {/* (Over a narrow bar the words run past it: to its left at the season's end, to its right near its start.) */}
+              {ends && !open && (
+                <span className={`mb-1.5 flex items-center gap-[3px] ${e > se.total / 2 ? "self-end" : e < 4 ? "self-start" : ""}`}>
+                  {winners}
+                  {last2.map((w, i) => <Person key={i} who={w} size={19} />)}
+                  {lastSays && <Num size={18}>{lastSays}</Num>}
+                  {end}
+                </span>
+              )}
+              {words.filter((w) => e >= w.from && e <= w.to).map((w) => {
+                const run = w.to > w.from;
+                const up = w.to > last - Math.max(1, finals) ? 26 : 18;
+                const far = (n: number) => (w.under ? { top: `calc(100% + ${n + 2}px)` } : { bottom: up + n });
+                // (An even run's middle is between two of its bars.)
+                const mid = (w.from + w.to) / 2;
+                return (
+                  <Fragment key={`${w.text}-${w.from}`}>
+                    {run && <i className="absolute h-[2px] bg-foreground/60" style={{ left: e === w.from ? 0 : -gap / 2, right: e === w.to ? 0 : -gap / 2, ...far(4) }} />}
+                    {e === Math.floor(mid) && <span className="absolute flex" style={{ left: mid > e ? `calc(100% + ${gap / 2}px)` : "50%", transform: `translateX(calc(-50% + ${w.off}px))`, ...far(run ? 9 : 4) }}><Num size={w.size}>{w.text}</Num></span>}
+                  </Fragment>
+                );
+              })}
+              <i className={`block w-full rounded-[2px] ${!on ? "bg-foreground/[.07]" : next ? "bg-foreground" : e < se.next ? "bg-foreground/20" : late || ends ? "bg-foreground/75" : turns && e >= turns ? "bg-[#7fb0e6]/70" : "bg-foreground/50"}`} style={{ height: tall }} />
+            </span>
+          );
+        })}
+      </span>
+      {low.length > 0 && <span className="block" style={{ height: low.some((w) => w.to > w.from) ? 29 : 24 }} />}
     </span>
   );
 }
@@ -467,7 +495,8 @@ const Arrow = ({ small = false }: { small?: boolean }) => <ArrowRight className=
 
 export function OutArt({ to, small = false }: { to: Of<"out">["to"]; small?: boolean }) {
   const { p, sport } = useBoard();
-  const [w, h] = small ? [24, 30] : [32, 38];
+  // (Four things in a row have to fit a third of a small phone.)
+  const [w, h] = to === "short" ? (small ? [22, 28] : [28, 34]) : small ? [24, 30] : [32, 38];
   const other = useSome(3);
   const came = p.came ?? other;
   const gone = <Cast face={p.gone} w={w} h={h} out />;

@@ -4,7 +4,7 @@
 // game itself: that it's frozen, whoever's asking to come in. What isn't what the game is (its changes, putting it away) is under everything, quiet.
 import { useEffect, useState } from "react";
 import { ArrowLeftRight, BookOpen, History, Layers, LogOut, Sparkles } from "lucide-react";
-import type { CellId } from "@/lib/game/game-board";
+import type { CellId, Spec } from "@/lib/game/game-board";
 import { canChange, FROM_NEXT } from "@/lib/game/game-levers";
 import type { Tap } from "@/lib/game/game-taps";
 import { countsAgain } from "@/lib/game/scoring-words";
@@ -109,6 +109,7 @@ export function GameSettingsBody({ seasonId, couchId, leagueId, called, line, sh
           facts={facts}
           page={g.page}
           sets={points.sets}
+          came={g.usual.asks as Spec[] | undefined}
           onAllPoints={g.facts.points && !g.facts.sport ? () => (shut(), toScoring()) : undefined}
           open={g.open}
           airs={g.airsAt ? hourOf(Date.parse(g.airsAt)) : null}
