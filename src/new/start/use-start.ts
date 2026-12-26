@@ -71,6 +71,7 @@ export function useStart({ again, door, onGone }: { again: string | null; door: 
         ...rest,
         spec,
         name: nameSaid(x, input),
+        ...(x.named ? { typed: true } : {}),
         // Nobody new can come in: nobody to tell.
         tell: (spec.extras as { join?: string } | undefined)?.join !== "locked",
         ...(o.another ? { another: true } : {}),

@@ -214,7 +214,7 @@ export function One(p: OneProps) {
       over={
         <>
           {p.over}
-          {sheet === "name" && <NameIt name={name} onName={(to) => p.onChange({ ...x, name: to })} onClose={close} />}
+          {sheet === "name" && <NameIt name={name} onName={(to) => to !== name && p.onChange({ ...x, name: to, named: true })} onClose={close} />}
           <Sheet open={sheet === "preview"} onOpenChange={(v) => !v && close()} title="Preview">
             <div data-one-preview className="flex flex-col gap-4 pb-2">
               {preview.played && input.couch.id && <Replay seasonId={input.seasonId} couchId={input.couch.id} kind={x.base.id} />}

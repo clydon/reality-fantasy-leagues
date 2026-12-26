@@ -30,6 +30,8 @@ export interface Setting {
   kind?: "own";
   /** What it goes by: its kind's own name till somebody's given it one. */
   name: string;
+  /** Somebody's given it one: it's kept as they wrote it. */
+  named?: true;
   /** How it came to be here. */
   from: "base" | "community" | "describe" | "saved" | "again";
   /** The moment it's about, where a kind leaves that open. */

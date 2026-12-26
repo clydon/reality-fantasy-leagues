@@ -1,7 +1,7 @@
 // Dev-only: a real game's own kinds in Start a game (src/new/start/match.tsx, sport-wall.tsx), in every sport with a recording (sport-live-fixture.js: football, basketball, hockey, baseball), before
-// it starts and while it's on: each kind tapped on the wall, its first tap taken (a side, a player, over or under) or Start it where there's none, what the server kept of it, and Undo.
+// it starts (one that's on is Make a game's: check-make-game.js): each kind tapped on the wall, its first tap taken (a side, a player, over or under) or Start it where there's none, what the server kept of it, and Undo.
 //
-//   BASE=http://localhost:<port> node scripts/dev-test/check-match-start.js [--sports=nfl,nba,nhl,mlb] [--when=before,on] [--kinds=mk-winner,...] [--width=412] [--out=<dir>]
+//   BASE=http://localhost:<port> node scripts/dev-test/check-match-start.js [--sports=nfl,nba,nhl,mlb] [--kinds=mk-winner,...] [--width=412] [--out=<dir>]
 //
 // --kinds: those alone; without it every one of the game's own (mk-), and a draft on the game from both teams and from one.
 // Needs a development server on this checkout and a local database. Everything's on new-fixture's couch and the stand-in leagues, taken down at the end: never beside another check on them.
@@ -30,11 +30,11 @@ const TAPS = { "mk-winner": 2, "mk-total": 2, "mk-player": 2 };
   let bad = 0;
   const ok = (is, what, saw) => (is || bad++, console.log(`${is ? "ok  " : "FAIL"} ${what}${is || saw === undefined ? "" : `: ${JSON.stringify(saw)}`}`));
 
-  const walk = async (w, sport, when) => {
+  const walk = async (w, sport) => {
     const { page, close, errors, quiet } = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width: W, height: 844, headers: w.headers });
     page.setDefaultTimeout(45000);
-    const at = `${sport}, ${when === "on" ? "on now" : "before it starts"}`;
-    const shot = (n) => page.screenshot({ path: path.join(out, `${sport}-${when}-${n}.png`) });
+    const at = sport;
+    const shot = (n) => page.screenshot({ path: path.join(out, `${sport}-${n}.png`) });
     const wall = async () => {
       await page.goto(`${BASE}/league/${w.league}/games`, { waitUntil: "domcontentloaded" });
       await page.addStyleTag({ content: "nextjs-portal{display:none!important}" }).catch(() => {});
@@ -135,12 +135,10 @@ const TAPS = { "mk-winner": 2, "mk-total": 2, "mk-player": 2 };
     }
   };
 
-  const when = list("when", "before,on");
   for (const sport of list("sports", "nfl,nba,nhl,mlb")) {
     let w = null;
     try {
-      w = await live.up(pool, { sport, into: 30, before: when.includes("before") ? (x) => walk(x, sport, "before") : null });
-      if (when.includes("on")) await walk(w, sport, "on");
+      w = await live.up(pool, { sport, into: 30, before: (x) => walk(x, sport) });
     } catch (e) {
       bad++;
       console.log("FAIL", sport, String(e.stack ?? e).split("\n").slice(0, 3).join(" "));

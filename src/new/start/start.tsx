@@ -311,7 +311,7 @@ function Started({ open, onOpenChange, on, start, waiting }: { open: boolean; on
         const lead = (
           <>
             {untold && <LookFor on={on} untold={untold} onAdded={() => setStack([{ k: "words" }])} />}
-            {x.base.moment && x.from === "base" && <Moments input={input} at={x.moment ?? pg.moments[0]?.id ?? null} onPick={(moment) => ((y) => y && setX({ ...y, name: x.name }))(settingOf(on, x.base, { span: spanOf(x.g.spec), moment }))} />}
+            {x.base.moment && x.from === "base" && <Moments input={input} at={x.moment ?? pg.moments[0]?.id ?? null} onPick={(moment) => ((y) => y && setX({ ...y, name: x.name, named: x.named }))(settingOf(on, x.base, { span: spanOf(x.g.spec), moment }))} />}
           </>
         );
         return <One {...props} x={x} onChange={setX} lead={lead} saved={keys.has(keyOf(x.base.id, x.g.spec))} onSave={() => void save(x)} />;
