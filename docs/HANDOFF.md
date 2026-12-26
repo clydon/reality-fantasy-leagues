@@ -20,6 +20,13 @@ puts its build notes in its plan, not here.
 ## Live (production = origin/master: the clock's episode write-ups fixed, pushed 2026-12-06 night)
 
 Newest first. The plan or archive section named holds the detail.
+- **What's still to come can change while a game's on: built, not released** (2026-12-25, branch `game-safe`, over `game-new`; [game-board-shape.md](design-round/game-board-shape.md), "As built: what can change while it's on"). No migration. The engine takes one more key: a question's `since`, the first
+  episode it's asked for.
+  - *For the user:* "A game that's on can still gain things: a captain, an episode that counts double, one more question, a bigger or smaller final, a new most for a bet. It all counts from the next episode, and nothing anybody's already played for can move."
+  - *Look at once it's live:* a game that's on, opened by whoever runs it: Extras has what can still go in, the questions have Another question, To win opens where there's a final to come. Put a captain in, see it in the next lineup, and Undo it. Add a question to a sheet: it's on this week's and on no week before.
+    Totals before and after (`compare-totals.js`): not a point. `backstage/game` in the logs: a PATCH refused with "already played for" is the guard, and shouldn't be a thing the page offers.
+  - *The way back:* the release before it. A question put in while a game was on reads there as if it had always been asked (past nights show it unanswered, and no points move), and what that game asks can't be changed till the newer one's back, since the older check doesn't know `since`. Everything else of it can (tried).
+  - *To reuse:* `check-board-saves.js` on any world that's on (it now puts in, takes out and asks one more, and looks for it on a night that's been); `game-safe.ts` `playedOf` (everybody's points and place after each episode, for any check of what moves).
 - **A game's settings, on the block: built, not released** (2026-12-25, branch `game-settings`, with release-521 to e658893f4, `fantasy-words` and `levers-3` joined in;
   [game-board-shape.md](design-round/game-board-shape.md), "As built"). No migration. Piece A of three, for a release by itself. Next is B, on branch `game-new`: the same block for a
   game nobody's made yet (it goes live with the new Start a game, `start-wall`) and for one that's been started and nobody's moved in; then C, what's safe while it's on, with one guard for all of it.
