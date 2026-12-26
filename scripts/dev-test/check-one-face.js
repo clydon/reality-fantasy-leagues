@@ -187,11 +187,17 @@ const check = (ok, words, more = "") => {
       await p.locator('[data-every-stat="two"]').waitFor({ timeout: 30000 });
       await t.settle(1000);
       await t.shot("side-by-side");
-      check((await t.sheets()) === 0, "Compare, a face, and the two of them side by side, nothing over them", String(await t.sheets()));
+      // Over the card since 2026-12-26 (the user: Back "sends me back too far and not at the intended spot where I initiated the compare").
+      check((await t.sheets()) === 3 && /\/cast$/.test(new URL(p.url()).pathname), "Compare, a face, and the two of them side by side over the card", `${await t.sheets()}, ${p.url()}`);
       await p.goBack();
-      await p.locator("[data-face-wall]").first().waitFor({ timeout: 30000 });
       await t.settle(1200);
-      check(/\/cast$/.test(new URL(p.url()).pathname), "Back from them is Castaways", p.url());
+      check((await p.locator('[data-every-stat="two"]').count()) === 0 && (await p.locator("[data-compare-pick]").isVisible()), "Back from them is the faces they were picked from");
+      await p.goBack();
+      await t.settle(1200);
+      check((await t.sheets()) === 1 && (await p.locator("[data-face-card]").isVisible()), "then the card", String(await t.sheets()));
+      await p.goBack();
+      await t.settle(1200);
+      check((await t.sheets()) === 0 && /\/cast$/.test(new URL(p.url()).pathname), "then Castaways", p.url());
       await t.go(`/show/${S}/cast`, "[data-face-wall]");
       await p.locator("[data-face-wall] button[data-cast]").first().click();
       await t.read();

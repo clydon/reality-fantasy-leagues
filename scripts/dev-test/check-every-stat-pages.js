@@ -88,7 +88,7 @@ const check = (ok, words, more = "") => {
     await p.locator('[data-grid-row="Devin Way"]').click({ position: { x: 40, y: 20 } });
     await card.waitFor();
     await settle();
-    await card.locator('[data-jump="stats"]').click();
+    await p.locator('[role="dialog"] [data-jump="stats"]').click();
     await settle(700);
     await card.locator('[data-stat="wentOnJourney"] button').first().click();
     await card.locator('[data-everybody="wentOnJourney"]').click();
@@ -141,7 +141,7 @@ const check = (ok, words, more = "") => {
       await two.locator('[data-swap="b"]').click();
       await p.locator('[data-pick="Mike Pinsky"]').click();
       await settle(900);
-      check(/Mike/.test(await two.locator('[data-swap="b"]').innerText()) && /\/cast$/.test(new URL(p.url()).pathname), `${by}: one swapped for another, and the page under it hasn't moved`, p.url());
+      check(/^mike/i.test((await two.locator('[data-swap="b"]').innerText()).trim()) && /\/cast$/.test(new URL(p.url()).pathname), `${by}: one swapped for another, and the page under it hasn't moved`, p.url());
       await asked(bar);
       check((await two.count()) === 0 && (await wall.isVisible()), `${by}: Back is the faces they were picked from`);
       await asked(false);
@@ -221,7 +221,7 @@ const check = (ok, words, more = "") => {
     await settle(700);
     check((await p.locator("[data-face-card]").count()) === 0 && /\/tonight$/.test(new URL(p.url()).pathname), "a castaway's card on Tonight, and the phone's back is Tonight", p.url());
     await p.locator("[data-a2-best] button").first().click();
-    await p.locator('[data-face-card] [data-jump="stats"]').click();
+    await p.locator('[role="dialog"] [data-jump="stats"]').click();
     await settle(700);
     await p.locator("[data-face-card] [data-stat] button").first().click();
     await p.locator("[data-face-card] [data-everybody]").first().click();
