@@ -539,6 +539,8 @@ function galleryFor(page, span) {
     if (!b.spec) return { id: b.id, state: 'needs', why: b.needs ? `Needs ${b.needs}` : 'Needs its own setup' };
     // ("Who's going home" is that one question: where nobody's voted out it would ask another under that name. The sheet has those.)
     if (b.id === 'out' && !pg.results && !pg.sport) return { id: b.id, state: 'off', why: 'Nobody goes home each episode here' };
+    // (Offered only where the season's rules say it's a story: one that never said isn't asked about its characters.)
+    if (b.id === 'see' && !(pg.ctx && pg.ctx.story === true)) return { id: b.id, state: 'off', why: "This show isn't a story" };
     const spec = baseSpec(b, b.len === '1 episode' ? next : season, pg);
     // Held off by the couch's size (round e2r): its own state, shown with the need and, where computer players play it and enough of
     // them would make up the count, the way in (`bots`: how many).
@@ -2095,6 +2097,8 @@ const QUESTION_KINDS = [
   { id: 'phase', name: 'When a stage starts', answer: 'number', settle: { by: 'phase', take: 'starts' }, asked: 'once', points: 3, needs: 'later' },
   { id: 'leader', name: 'Who leads the points', answer: 'person', settle: { by: 'points', take: 'most' }, asked: 'once', points: 3 },
   { id: 'quote', name: 'Who says the title', answer: 'person', settle: { by: 'fact', fact: 'titleQuote', take: 'who' }, asked: 'each', points: 1, needs: 'facts' },
+  // A story's, and a game of its own: never one more question in another (`alone`: its page is where it's answered; docs/PLAN-story-games.md).
+  { id: 'see', name: 'Will we see it?', answer: 'see', settle: { by: 'see' }, asked: 'each', closes: 'start', points: 1, needs: 'story', alone: true },
   { id: 'trivia', name: 'Trivia on the last episode', answer: 'trivia', settle: { by: 'trivia' }, asked: 'each', points: 1, needs: 'trivia' },
   { id: 'side', name: 'Who wins the game', answer: 'side', settle: { by: 'final', take: 'winner' }, asked: 'each', points: 1, sport: true },
   { id: 'stat', name: 'Who leads a stat', answer: 'person', settle: { by: 'stat', take: 'most' }, asked: 'each', points: 2, sport: true },
@@ -2267,7 +2271,8 @@ const statsIn = (pg) => ((pg && pg.ctx && Array.isArray(pg.ctx.stats) && pg.ctx.
 const askStat = (q, pg) => `Who leads: ${(statsIn(pg).find(([k]) => k === q.settle.stat) || [null, q.settle.stat])[1]}?`.slice(0, 200);
 /** A question's controls on this page, each with its value and (for the slots) the season's options, the ones that apply to it. */
 function questionControls(q, pg) {
-  return QUESTION_CONTROLS.filter((k) => !k.when || k.when(q, pg)).map((k) => ({ ...k, ...(k.optionsFor ? { options: k.optionsFor(pg, q) } : {}), value: k.read(q, pg) }));
+  // (An episode's five are asked before it and answered yes or no: only what each is worth is anybody's to set.)
+  return QUESTION_CONTROLS.filter((k) => (q.answer === 'see' ? k.id === 'points' : !k.when || k.when(q, pg))).map((k) => ({ ...k, ...(k.optionsFor ? { options: k.optionsFor(pg, q) } : {}), value: k.read(q, pg) }));
 }
 /** One of a question's controls set, as a new spec: the question at `index` written and, unless it's in its own words, reworded. */
 function setQuestion(spec, index, controlId, value, pg) {
@@ -2288,6 +2293,7 @@ function kindFits(k, pg) {
   if (n === 'grouped') return !!pg.grouped;
   if (n === 'votes') return !!pg.votes;
   if (n === 'trivia') return !!pg.trivia;
+  if (n === 'story') return !!(pg.ctx && pg.ctx.story);
   if (n === 'later') return Array.isArray(pg.later) && pg.later.length > 0;
   if (n === 'roles') return !!(pg.ctx && Array.isArray(pg.ctx.roles) && pg.ctx.roles.length);
   if (n === 'calls') return !!pg.calls;
@@ -2295,7 +2301,7 @@ function kindFits(k, pg) {
 }
 /** The question kinds Add a question offers on this page: a sport's on a sport, a show's on a show, each one the season can settle. */
 function questionKindsFor(pg) {
-  return QUESTION_KINDS.filter((k) => !!k.sport === !!(pg && pg.sport) && kindFits(k, pg));
+  return QUESTION_KINDS.filter((k) => !k.alone && !!k.sport === !!(pg && pg.sport) && kindFits(k, pg));
 }
 /** A question's own: what it asks and how it's settled, for telling two the same (its words and points aside). */
 const sameAsk = (a, b) => isObj(a) && isObj(b) && a.answer === b.answer && (a.each || null) === (b.each || null) && JSON.stringify(a.settle || null) === JSON.stringify(b.settle || null) && (!a.own || a.ask === b.ask);
@@ -2391,6 +2397,8 @@ function addOwnQuestion(spec, words, o, pg) {
 /** A question added to a spec, unless one asking the same is there already, or there's no room (addQuestion's answer). */
 function addAsk(spec, q) {
   const list = asks(spec);
+  // (An episode's five stand alone: they've a page of their own.)
+  if (list.some((x) => x.answer === 'see')) return { spec, question: null, index: -1, added: false, why: 'This one asks five a week already' };
   const at = list.findIndex((x) => sameAsk(x, q));
   if (at >= 0) return { spec, question: list[at], index: at, added: false, why: 'Already asked' };
   if (list.length >= S.MAX_QUESTIONS) return { spec, question: null, index: -1, added: false, why: `A game asks up to ${S.MAX_QUESTIONS} questions` };

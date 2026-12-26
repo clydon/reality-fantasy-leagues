@@ -225,7 +225,7 @@ test("once a kind's been started, its questions offer nothing that isn't a game 
     if (s.ask.length < 12) assert.equal(asksMore(s), more, `${id}: one more`);
     if (!more) alone.push(id);
   }
-  assert.deepEqual([...new Set(alone)].sort(), ["calls", "host", "sp-bracket"]);
+  assert.deepEqual([...new Set(alone)].sort(), ["calls", "host", "see", "sp-bracket"]);
 });
 
 test("where a sport's season ends for a game on it is the same on the page that starts one and on its settings", () => {

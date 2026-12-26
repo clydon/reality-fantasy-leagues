@@ -103,7 +103,7 @@ export const leanedOn = (s: Spec, id: string): boolean =>
   [s.score?.livesOn].flat().includes(id);
 
 /** Whether it can ask one more: not where a host writes them, nor beside the show's calls or a bracket, each a game of its own. */
-export const asksMore = (s: Spec): boolean => s.card?.from !== "host" && (s.ask ?? []).length < 12 && !((s.ask ?? []) as Spec[]).some((q) => q.answer === "calls" || q.answer === "bracket");
+export const asksMore = (s: Spec): boolean => s.card?.from !== "host" && (s.ask ?? []).length < 12 && !((s.ask ?? []) as Spec[]).some((q) => q.answer === "calls" || q.answer === "bracket" || q.answer === "see");
 
 /** The way a game goes when somebody of yours is out, as it stands. */
 export const outWay = (s: Spec): OutWay | "windows" => {

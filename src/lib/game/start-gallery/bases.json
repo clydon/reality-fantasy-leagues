@@ -801,6 +801,49 @@
    }
   },
   {
+   "id": "see",
+   "cat": "predict",
+   "name": "Will we see it?",
+   "aka": [
+    "what will happen",
+    "whatll happen",
+    "will it happen",
+    "yes or no",
+    "story predictions",
+    "guess what happens"
+   ],
+   "plain": "5 yes or no's before each episode",
+   "line": "Yes or no to five things that might happen.",
+   "about": "Before each episode, yes or no to five things that might happen in it: somebody loses their temper, somebody drinks coffee. A point for each one you get right.",
+   "effort": "5 guesses an episode",
+   "len": "Season",
+   "ref": "PLAN-story-games.md: a story's own, first on a scripted show",
+   "spec": {
+    "get": {
+     "by": "none"
+    },
+    "score": {
+     "by": "answers"
+    },
+    "rank": {
+     "by": "total"
+    },
+    "ask": [
+     {
+      "id": "see",
+      "ask": "Will we see it?",
+      "answer": "see",
+      "points": 1,
+      "asked": "each",
+      "closes": "start",
+      "settle": {
+       "by": "see"
+      }
+     }
+    ]
+   }
+  },
+  {
    "id": "sheet",
    "cat": "predict",
    "name": "Three guesses",

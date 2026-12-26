@@ -279,9 +279,9 @@ function asksCell(s: Spec, se: BoardSeason, bank: any): Cell {
   const asks = asksOf(s);
   const first = askedOf(s)[0];
   const season = !first || first.asked === "once" || !first.asked;
-  // (Calls are one line that's two of them.)
+  // (Calls are one line that's two of them, and a story's yes or no's one that's five: docs/PLAN-story-games.md.)
   const calls = first?.answer === "calls";
-  const n = calls ? 2 : asks.length;
+  const n = calls ? 2 : first?.answer === "see" ? 5 : asks.length;
   const lead = bank ? null : `${calls ? "calls" : n === 1 ? "question" : "questions"}${once(s) ? "" : season ? ", once" : ` each ${se.part}`}`;
   return {
     id: "asks",

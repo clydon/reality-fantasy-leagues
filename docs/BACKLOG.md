@@ -5590,8 +5590,6 @@ One line each: the number, done or dropped, and the commit or the reason.
   (`rulebook-schema.js`), and nothing fits. One night a year; what there is to follow is categories and their nominees (a film, a person, a song), known weeks ahead, never a cast; winners arrive one at a time and are certain within the minute.
   So: setup reads the nominees, a ballot everybody fills in before it starts (locked a category at a time as each is read out), points as winners land, upsets worth more, a watch along with what's next, and the season's other shows on one table.
   Shape it before building. [L · the user's ask]
-- **1088** A scripted season's cast has nobody's name as people say it: it comes from the credits (`show-art.ts` charactersOf), so what they go by is never asked, and Harry Potter's Characters says Albus, Severus, Minerva. Our bot asked once a
-  season, as the cast's research asks for a competition's; whoever's on the desk can put one right. [S · goes with 1085]
 - **1087** What a story keeps of its people ([PLAN-story-games.md](PLAN-story-games.md), "What a story keeps"; the user, December 26): our AI only what every recap says, a couple of things counted by whoever watches (blank till then, the middle of
   what people counted), anybody's own moment as now. Its rulebook, its bot's weekly ask, Characters, an episode's page and Start a game all follow. [M · the user's word, next after Will we see it?]
 - **1085** Games for a scripted show: six small parts on one table, one regular way to get the answers, then anything still open one at a time (ask ChatGPT, or ask the couch), a book-spoilers label. **Drawn December 26, and ChatGPT's part tried for real** ([scripted-games-shape.md](design-round/scripted-games-shape.md),

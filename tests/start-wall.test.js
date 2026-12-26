@@ -30,6 +30,22 @@ test("the groups' numbers add up to All's, and each group's is what it shows", (
     for (const g of w.groups) assert.equal(w.kinds.filter((k) => k.group === g.id).length, g.n);
   }
 });
+test("a story leads with what might happen in it, for the season or one night, and nothing else has it", () => {
+  // The user, 2026-12-26: what a character does isn't in a recap; what might happen is anybody's guess.
+  const story = (o = {}) => {
+    const pg = page(5);
+    const on = { ...pg, results: false, winner: false, ctx: { ...pg.ctx, results: false, winner: false, story: true } };
+    const by = new Map(C.galleryFor(on, { from: on.from, to: o.one ? on.from : null }).map((v) => [v.id, v]));
+    return W.showWall({ bases: C.BASES, state: (id) => by.get(id), one: o.one, own: true, goes: false, playing: new Set(o.playing) });
+  };
+  for (const one of [false, true]) {
+    const k = story({ one }).kinds[0];
+    assert.deepEqual([k.id, k.name, k.line], ["see", "Will we see it?", "Five yes or no’s"]);
+    assert.ok(!ids(wall({ one })).includes("see"), "never on a competition");
+  }
+  assert.notEqual(story({ playing: ["see"] }).kinds[0].id, "see", "one the couch has going already isn't the widest");
+  assert.equal(C.galleryFor({ ...page(5), ctx: { ...page(5).ctx, story: undefined } }).find((v) => v.id === "see").state, "off", "a show nobody's said is a story");
+});
 test("one episode's: only what the engine plays in one, none of what's only itself over a few, the quickest first", () => {
   const on = ids(wall({ one: true }));
   assert.equal(on[0], "out");

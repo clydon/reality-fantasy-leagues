@@ -10,7 +10,7 @@
  */
 const TILE_GROUPS = [
   { id: 'team', name: 'Pick a team', tiles: ['fantasy', 'h2h', 'outlast', 'draft', 'bestball', 'cap', 'hat'] },
-  { id: 'each', name: 'Each episode', tiles: ['pool', 'sheet', 'confidence', 'bank', 'host'] },
+  { id: 'each', name: 'Each episode', tiles: ['see', 'pool', 'sheet', 'confidence', 'bank', 'host'] },
   { id: 'other', name: 'Other ways to play', tiles: ['seasonpred', 'coop', 'traitors'] },
 ];
 const TILES = TILE_GROUPS.flatMap((g) => g.tiles);
@@ -83,7 +83,7 @@ const tileOf = (id) => (TILES.includes(id) ? id : FOLDS[id] ? FOLDS[id].into : n
  */
 const KIND_GROUPS = [
   { id: 'team', name: 'Pick a team', kinds: ['outlast', 'fantasy', 'draft', 'few', 'cap', 'bestball', 'hat', 'auction', 'market', 'race', 'spread', 'reverse', 'bounty', 'onemoment', 'keeper'] },
-  { id: 'each', name: 'Each episode', kinds: ['pool', 'sheet', 'out', 'picks', 'lives', 'confidence', 'overunder', 'majority', 'norepeat', 'objectives', 'calls', 'beatbot', 'solo', 'host'] },
+  { id: 'each', name: 'Each episode', kinds: ['see', 'pool', 'sheet', 'out', 'picks', 'lives', 'confidence', 'overunder', 'majority', 'norepeat', 'objectives', 'calls', 'beatbot', 'solo', 'host'] },
   { id: 'bets', name: 'Bets', kinds: ['bank', 'double', 'pot', 'jackpot', 'props', 'parlay'] },
   { id: 'season', name: 'Guess the season', kinds: ['seasonpred', 'most', 'bootorder', 'pairs', 'seal', 'split', 'callearly'] },
   { id: 'twist', name: 'With a twist', kinds: ['h2h', 'guillotine', 'traitors', 'coop', 'teams', 'h2hpicks', 'twovone', 'minis', 'halves', 'redraft', 'twoshows'] },
@@ -113,6 +113,7 @@ const KIND_LINES = {
   onemoment: 'One thing scores',
   keeper: 'Keep your people',
   pool: 'Pick 1 who stays',
+  see: 'Five yes or no’s',
   sheet: 'A few questions',
   out: 'Pick one',
   picks: 'Get their points',

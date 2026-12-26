@@ -56,4 +56,4 @@ A couch's word wins in its own games; else the shared answer; else it's open. A 
 
 Then, one at a time and each its own release: Every time (with what's counted, above), I think…, The awards, Season calls, Theories.
 
-Beside them: a scripted cast's names as people say them ("Snape", never "Severus": its cast comes from credits, so nobody's asked what they go by).
+A scripted cast's names as people say them ("Snape", never "Severus") are looked up by themselves already, once its cast's in and again after its second episode (`goes-by.ts`), so the five and every page say them.

@@ -37,7 +37,9 @@ function first(s: Spec, part: string): string {
       if (summed(s)) return `Pick any ${summed(s)!.pick ?? 1}`;
       if (asks[0].answer === "bracket") return "Fill in a bracket";
       if (asks.length === 1 && RANKED[asks[0].answer ?? ""]) return `${RANKED[asks[0].answer!]}${often}`;
-      return `${asks.length === 1 ? "One guess" : `${asks.length} guesses`}${often}`;
+      // (An episode's five yes or no's are one question of the game's, and five to whoever answers them: docs/PLAN-story-games.md.)
+      const n = asks.reduce((x, q) => x + (q.answer === "see" ? 5 : 1), 0);
+      return `${n === 1 ? "One guess" : `${n} guesses`}${often}`;
     }
   }
 }

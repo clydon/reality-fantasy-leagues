@@ -99,6 +99,20 @@ const out: Draw = () => (
     <Pick i={1} className="!rounded-none" />
   </span>
 );
+// Yes to one, no to another, and one still to say.
+const see: Draw = ({ z }) => (
+  <span className="flex size-full gap-[3px]">
+    {["YES", "NO", "?"].map((w, i) => (
+      <span key={w} className="relative min-w-0 flex-1">
+        <Pick i={i} className="!absolute !inset-0 !rounded-none" dim={i === 2} />
+        <span aria-hidden className="absolute inset-x-0 bottom-0 h-1/2 bg-[linear-gradient(180deg,transparent,rgba(8,10,16,.75))]" />
+        <span className={`absolute inset-x-[8%] bottom-[7%] grid place-items-center rounded-[2px] ${i === 2 ? "bg-background/70" : "bg-[#3b414e] shadow-[inset_0_2px_0_#fff]"}`} style={{ height: z(20) }}>
+          <Num size={z(13)}>{w}</Num>
+        </span>
+      </span>
+    ))}
+  </span>
+);
 // One of everybody; as many squares as there are people for them.
 const pool: Draw = function Pool({ z }) {
   const n = useCovers().people.length;
@@ -854,7 +868,7 @@ const bracket: Draw = ({ z }) => (
 );
 
 export const DRAW: Record<string, Draw> = {
-  draft, few, fantasy, h2h, outlast, out, pool, three, scores, yards, ou, line, bets, winner, margin, every, wins, parlay, own, teams, traitors, majority, coop, cap, host, sip, lives, guillotine, auction, bestball, seasonpred, race, market, picks, norepeat, objectives,
+  see, draft, few, fantasy, h2h, outlast, out, pool, three, scores, yards, ou, line, bets, winner, margin, every, wins, parlay, own, teams, traitors, majority, coop, cap, host, sip, lives, guillotine, auction, bestball, seasonpred, race, market, picks, norepeat, objectives,
   beatbot, solo, props, calls, confidence, bootorder, pairs, most, split, seal, callearly, spread, reverse, bounty, onemoment, h2hpicks, halves, redraft, hat, double, pot, jackpot, keeper, twovone, minis, twoshows, bingo, live, quote, trivia, squares, weeks, cats, bracket,
 };
 /** The catalogue's own ids (a show's, a sport's), and a matchup's own (`mk-`), for the drawings above; any other goes by its own. */
