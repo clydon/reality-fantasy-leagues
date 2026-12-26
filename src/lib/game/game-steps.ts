@@ -32,7 +32,8 @@ function first(s: Spec, part: string): string {
       const asks = ((s.ask ?? []) as Ask[]).filter((q) => q.answer !== "ticket");
       if (!asks.length || asks.every((q) => q.answer === "calls")) return `Make calls${each}`;
       if (asks[0].each === "game") return asks[0].confidence ? "Rank every winner" : asks[0].answer === "overUnder" ? "Guess every total" : "Pick every winner";
-      const often = asks.every((q) => q.asked === "once") ? "" : each;
+      // (Once is how a question is asked that doesn't say: a season's over or under, who outlasts whom.)
+      const often = asks.every((q) => (q.asked ?? "once") === "once") ? "" : each;
       if (summed(s)) return `Pick any ${summed(s)!.pick ?? 1}`;
       if (asks[0].answer === "bracket") return "Fill in a bracket";
       if (asks.length === 1 && RANKED[asks[0].answer ?? ""]) return `${RANKED[asks[0].answer!]}${often}`;

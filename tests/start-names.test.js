@@ -9,6 +9,7 @@ const C = require("../src/lib/game/start-gallery/index.js");
 const { libraryRulebook } = require("../src/lib/game/formats/library/index.js");
 const { contextOf } = jiti("../src/lib/game/question-choices.ts");
 const { asksOf } = jiti("../src/lib/game/game-board.ts");
+const { stepsOf } = jiti("../src/lib/game/game-steps.ts");
 const { askWords } = jiti("../src/new/couch/ready/ready.ts");
 
 const page = (id, show) => C.pageFacts({ ...contextOf({ blocks: libraryRulebook(id).blocks, aliases: null }), show }, { show });
@@ -45,4 +46,11 @@ test("the show's calls are two calls, and a week's sheet is a new one", () => {
   assert.deepEqual(asksOf({ preset: "weekly-calls" }).map((q) => q.says), ["Two calls"]);
   assert.deepEqual(asksOf(specOf("calls", VOTED)).map((q) => q.says), ["Two calls"]);
   assert.ok(asksOf(specOf("props", VOTED)).some((q) => q.says === "A new sheet"));
+});
+test("a question asked once is one guess, not one each episode", () => {
+  const first = (id) => String(stepsOf(specOf(id, VOTED), { part: "episode" })[0]);
+  assert.equal(first("overunder"), "One guess");
+  assert.equal(first("out"), "One guess each episode");
+  assert.doesNotMatch(first("bootorder"), /each/);
+  assert.doesNotMatch(first("pairs"), /each/);
 });
