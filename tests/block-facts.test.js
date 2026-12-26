@@ -15,6 +15,7 @@ const { scoreAgain, scorePool } = jiti("../src/lib/server/sports/scope.ts");
 const { advancedOf, leversOf, OPENS, usualOf } = jiti("../src/lib/game/game-levers.ts");
 const { lineAt } = jiti("../src/lib/server/game-board.ts");
 const { cellsOf } = jiti("../src/lib/game/game-board.ts");
+const { asksMore } = jiti("../src/lib/game/game-taps.ts");
 const { sportPageContext } = jiti("../src/lib/sports/page.ts");
 const { pageCtx } = jiti("../src/lib/game/capability-rows.ts");
 
@@ -205,6 +206,26 @@ test("what a sport's players do is what scores: lasting is a show's to choose", 
     n++;
   }
   assert.ok(n > 30, String(n));
+});
+
+test("once a kind's been started, its questions offer nothing that isn't a game that works: no switch it can't have, no question beside the show's calls or a bracket", () => {
+  const { settings } = S.defaultState();
+  const kept = (spec, showFormat) => S.gameOf(S.migrateLeagueState({ settings: { ...Spec.withSpec(settings, spec), showFormat }, players: [], castaways: [], episodes: [] }));
+  const page = { ctx: { ...pageCtx({ show: "Survivor", season: 51, rulebook: "survivor" }), couch: 4, pool: 14 }, pack: { episodes: { total: 13, aired: 7, next: { number: 8 } } } };
+  const pg = factsFor(C, page, { part: "episode", parts: "episodes", total: 13, next: 8, end: "finale" }, { sport: null, on: "", pace: "live" });
+  const games = C.BASES.flatMap((b) => { const s = b.spec && C.baseSpec(b, { from: 8, to: null }, pg); return s && !Array.isArray(s.stages) ? [[b.id, kept(s, "survivor"), pg]] : []; });
+  for (const league of ["football/nfl", "golf/pga"]) for (const { id } of SP.SPORT_BASES.filter((b) => !b.coming && b.sports.includes(league.split("/")[0]))) try { const s = kind(id, league); if (s && !Array.isArray(s.stages)) games.push([id, kept(s, "sports"), facts(s, league)]); } catch { /* not this sport's */ }
+  const alone = [];
+  for (const [id, s, at] of games.filter(([, s]) => (s.ask ?? []).length)) {
+    for (const [i, q] of s.ask.entries()) for (const c of C.questionControls(q, at).filter((x) => x.kind === "switch")) {
+      const flipped = C.check(C.setQuestion(s, i, c.id, !(c.value ?? c.def), at), at).ok;
+      assert.equal(!!C.reachOfQuestion(s, i, c.id, at), flipped, `${id}: ${q.answer}, ${c.id}`);
+    }
+    const more = C.questionKindsFor(at).some((k) => { const r = C.addQuestion(s, k.id, at); return r.added && C.check(r.spec, at).ok; });
+    if (s.ask.length < 12) assert.equal(asksMore(s), more, `${id}: one more`);
+    if (!more) alone.push(id);
+  }
+  assert.deepEqual([...new Set(alone)].sort(), ["calls", "host", "sp-bracket"]);
 });
 
 test("where a sport's season ends for a game on it is the same on the page that starts one and on its settings", () => {

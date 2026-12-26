@@ -566,7 +566,7 @@ function settingsOf(spec) {
   if (type === 'pickem') {
     Object.assign(out, pickMoments
       ? { poolScore: 'moments', eventPoints: s.score.points === null ? undefined : clone(s.score.points), calls: e.calls === true }
-      : { pickemCorrectPoints: s.score.points, poolSurvive: s.score.means === 'scores' ? 'scores' : undefined, calls: e.calls === true });
+      : { poolScore: undefined, pickemCorrectPoints: s.score.points, poolSurvive: s.score.means === 'scores' ? 'scores' : undefined, calls: e.calls === true });
   }
   out.poolEach = pickMoments && s.get.each > 1 ? s.get.each : undefined;
   // A10 part 2: a pool's lives, buyback, mulligans, second pick and last one standing.
