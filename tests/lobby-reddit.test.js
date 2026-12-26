@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const path = require("path");
 const { stage, worker } = require("../scripts/dev-test/lobby-stage");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { bigOf, EACH_MS, LIKED, LIKED_LEAST, pickFor, streamOf, wordsOf } = jiti("../src/lib/server/lobby-reddit.ts");
+const { bigOf, EACH_MS, LIKED, LIKED_LEAST, look, looked, pickFor, streamOf, wordsOf } = jiti("../src/lib/server/lobby-reddit.ts");
 
 const SIDES = [{ id: "8", abbr: "DET", home: false, name: "Lions", sub: "detroitlions" }, { id: "16", abbr: "MIN", home: true, name: "Vikings", sub: "minnesotavikings" }];
 const T = Date.parse("2027-01-10T18:00:00Z");
@@ -162,4 +162,57 @@ test("the fans' own stream: beside what's on the plays, once a look, to everybod
   } finally {
     c.close();
   }
+});
+test("a look, whole: somebody's walked in on a game that's on; the last few plays and the stream, told again with the next look, and only what's new after that", async (t) => {
+  // A recorded game as if it were on now, two threads of made-up comments, and nobody asked anything: not ESPN, Reddit, a database or the rooms.
+  const sport = jiti("../src/lib/sports/index.ts").sportOf("football/nfl");
+  const recorded = require("./fixtures/espn/nfl-401872999.json");
+  const by = Date.now() - 24.8 * 60_000 - Date.parse(sport.timeline(recorded)[0].at);
+  const moved = JSON.parse(JSON.stringify(recorded).replace(/"(\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?Z)"/g, (_, at) => `"${new Date(Date.parse(at) + by).toISOString()}"`));
+  const live = { event: "401872999", moved };
+  const { pool } = jiti("../src/lib/server/pool.ts");
+  t.mock.method(pool, "query", async () => ({ rows: [] }));
+  const was = { ...process.env };
+  t.after(() => (process.env = was));
+  process.env.REDDIT_CLIENT_ID = "a-check";
+  const kick = Date.parse(live.moved.header.competitions[0].date);
+  let [now, n, votes] = [Date.now(), 0, 6];
+  t.mock.method(Date, "now", () => now);
+  const post = (sub) => ({ data: { children: [{ kind: "t3", data: { id: `thread${sub}`.toLowerCase(), title: "Game Thread: Chicago Bears at Atlanta Falcons", created_utc: (kick - 3_600_000) / 1000, subreddit: sub, permalink: `/r/${sub}/x`, num_comments: 900 } }] } });
+  const comments = (sub) => Array.from({ length: 60 }, (_, i) => ({ kind: "t1", data: { id: `${sub}${Math.floor(now / 5_000) - i}`, body: `what a run that was, number ${(Math.floor(now / 5_000) - i) % 1_000}, says ${sub.slice(0, 3)}`, created_utc: Math.floor(now / 5_000) * 5 - i * 5, score: votes, permalink: "/x", author: "x" } }));
+  const sent = [];
+  t.mock.method(globalThis, "fetch", async (u, o) => {
+    const url = new URL(String(u));
+    if (url.hostname === "rooms.test") return sent.push([o.headers.authorization, JSON.parse(o.body)]), Response.json({ lobbies: 1 });
+    if (/espn/.test(url.hostname)) {
+      const s = structuredClone(require("../scripts/dev-test/espn-replay").asOf(moved, Date.now() - 8_000, { sport }));
+      s.header.competitions[0].status = { type: { state: "in" } };
+      return Response.json(s);
+    }
+    if (/access_token/.test(url.pathname)) return Response.json({ access_token: "x", expires_in: 3600 });
+    const sub = /^\/r\/([^/]+)/.exec(url.pathname)?.[1];
+    if (sub) return Response.json(post(sub));
+    const id = /comments\/thread(\w+)/.exec(url.pathname)?.[1];
+    if (id) return Response.json([{}, { data: { children: comments(id) } }]);
+    throw new Error(`asked ${url}`);
+  });
+  const x = looked();
+  await look(live.event, x, "http://rooms.test", "the-key");
+  assert.equal(sent.length, 1, "one word to the rooms, whatever there was");
+  const [key, a] = sent[0];
+  assert.deepEqual([key, a.event, Object.keys(a).sort()], ["Bearer the-key", live.event, ["event", "items", "stream"]]);
+  assert.ok(a.items.length >= 2 && a.items.every((y) => y.all.length <= (y.big ? 2 : 1) && y.all.every((c) => !c.unliked)), JSON.stringify(a.items).slice(0, 400));
+  assert.ok(a.stream.length >= 15 && a.stream.length <= 25, String(a.stream.length));
+  assert.ok(a.stream.every((c, i) => !i || Math.floor(c.at / EACH_MS) > Math.floor(a.stream[i - 1].at / EACH_MS)));
+  now += 30_000;
+  await look(live.event, x, "http://rooms.test", "the-key");
+  const b = sent[1][1];
+  assert.deepEqual(b.stream.slice(0, a.stream.length), a.stream, "the first look's, once more");
+  const more = b.stream.length - a.stream.length;
+  assert.ok(more >= 5 && more <= 8, String(more));
+  now += 30_000;
+  await look(live.event, x, "http://rooms.test", "the-key");
+  assert.ok(sent[2][1].stream.length <= 8 && sent[2][1].stream[0].at > b.stream.at(-1).at);
+  const once = [...a.items, ...sent[2][1].items].map((y) => y.p);
+  assert.equal(new Set(once).size, once.length);
 });

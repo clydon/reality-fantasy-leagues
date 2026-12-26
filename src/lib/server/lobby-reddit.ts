@@ -3,7 +3,7 @@ import { TEXT_MAX, type Reddit } from "../../../rooms/src/protocol";
 import { sportOf } from "@/lib/sports";
 import { bigPlay, footballLog, type LogSide } from "@/lib/sports/football-log";
 import { surname } from "@/lib/sports/matchup-game";
-import { TeamSport, type EspnSummary, type Play } from "@/lib/sports/sport";
+import type { EspnSummary, Play, TeamSport } from "@/lib/sports/sport";
 import { openNow, roomsAddress } from "./lobbies";
 import type { RedditComment } from "./reddit";
 
@@ -135,7 +135,7 @@ export function streamOf(o: { said: Said[]; sides: GameSide[]; after: number; to
 }
 
 /** A game that's being looked at. */
-interface Looked {
+export interface Looked {
   done: Set<string>;
   used: Set<string>;
   first: boolean;
@@ -147,9 +147,9 @@ interface Looked {
   to: number;
   had: Set<string>;
 }
-const looked = (): Looked => ({ done: new Set(), used: new Set(), first: true, again: { items: [], stream: [] }, said: new Map(), to: 0, had: new Set() });
+export const looked = (): Looked => ({ done: new Set(), used: new Set(), first: true, again: { items: [], stream: [] }, said: new Map(), to: 0, had: new Set() });
 /** One game: its plays, its two threads, what's picked, and the rooms told. */
-async function look(event: string, x: Looked, base: string, key: string): Promise<void> {
+export async function look(event: string, x: Looked, base: string, key: string): Promise<void> {
   const { done } = x;
   const [{ liveAnswer }, { readPlace, threadsOf }, { newestComments, redditOn }, { subredditOf }] = await Promise.all([import("./sports/live-proxy"), import("./reddit-place"), import("./reddit"), import("@/lib/sports/subreddits")]);
   if (!redditOn()) return;
@@ -163,8 +163,8 @@ async function look(event: string, x: Looked, base: string, key: string): Promis
     return t?.id && t.abbreviation && sub ? [{ id: String(t.id), abbr: t.abbreviation, home: c.homeAway === "home", name: t.name ?? t.displayName?.split(" ").at(-1) ?? "", sub }] : [];
   });
   if (sides.length !== 2 || !comp.date) return;
-  const sport = sportOf(league);
-  if (!(sport instanceof TeamSport)) return;
+  // Football's is one of these. (Asked by its class, a script on Windows, which can have two of a file by its two kinds of slash, was told it wasn't, and there was never a word: try-rooms.js.)
+  const sport = sportOf(league) as TeamSport;
   const plays = sport.timeline(summary).filter((p) => !p.final);
   const box = sport.readBox(summary);
   // The first look at a game: the last few plays, since somebody's just walked in, and what went by before them has gone by.
