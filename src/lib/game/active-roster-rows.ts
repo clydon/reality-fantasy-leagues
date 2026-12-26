@@ -97,32 +97,16 @@ export function castawayEpisodeStats(state: LeagueState, epId: string, castawayI
   return statsFrom(state, ep ? StateLogic.ActiveRosterLogic.episodeEvents(state, ep).filter((s) => s.castawayId === castawayId && keep(s.type)).map((s) => ({ ...s, episode: ep.number })) : []);
 }
 
-/** Everyone a player has had this season: owned now, released since, or ever fielded. */
-export function castawaysEverOwned(state: LeagueState, playerId: string) {
-  const fielded = new Set(state.episodes.flatMap((ep) => StateLogic.activeRosterLineupFor(state, ep.id, playerId)));
-  return state.castaways.filter((c) => c.ownerIds.includes(playerId) || c.formerOwnerId === playerId || fielded.has(c.id));
-}
-
 /**
- * Who was on a player's roster for one episode, started or benched. Roster history isn't stored per
- * episode, so it's rebuilt from the mid-season log: picked up after episode N means on the roster
- * from N+1, dropped after episode N means on it through N. Anyone they started that episode counts
- * regardless, and nobody who was already out of the game does.
+ * Who was on a player's team for one episode, started or benched: who the scoring itself has on it then (ActiveRosterLogic.heldFor: who they have now, with every
+ * move that counts from that episode on taken back), less anyone who'd already left. Anyone they started that episode counts regardless. (Worked out here a second
+ * way till 2026-12-25, it put somebody new on the bench of an episode played before they came in, and lost whoever had only ever sat there and been replaced since.)
  */
 export function rosterAtEpisode(state: LeagueState, playerId: string, epId: string) {
   const ep = state.episodes.find((e) => e.id === epId);
   if (!ep) return [];
   const started = new Set(StateLogic.activeRosterLineupFor(state, ep.id, playerId));
-  // (A move made once a later episode's results were in counts from the one after those, as its points do: ActiveRosterLogic.movesFor.)
-  const moves = (state.midSeason.log ?? []).filter((m) => m.playerId === playerId).map((m) => ({ ...m, episode: Math.max(m.episode ?? 0, m.seen ?? 0) }));
+  const held = StateLogic.ActiveRosterLogic.heldFor(state, playerId, ep.number);
   const stints = StateLogic.StintLogic.at(state);
-  return castawaysEverOwned(state, playerId).filter((c) => {
-    if (started.has(c.id)) return true;
-    if (!stints.playedIn(c, ep.number)) return false;
-    const addedAfter = Math.max(0, ...moves.filter((m) => m.addedCastawayId === c.id).map((m) => m.episode));
-    if (ep.number <= addedAfter) return false;
-    const drops = moves.filter((m) => m.droppedCastawayId === c.id && m.episode >= addedAfter).map((m) => m.episode);
-    if (drops.length > 0) return ep.number <= Math.min(...drops);
-    return c.ownerIds.includes(playerId);
-  });
+  return state.castaways.filter((c) => started.has(c.id) || (held.has(c.id) && stints.playedIn(c, ep.number)));
 }
