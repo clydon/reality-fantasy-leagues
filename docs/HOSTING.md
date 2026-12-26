@@ -1234,6 +1234,9 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **December 26 5:10 PM ET, under the standing word (`f77f1bb7d`, branch `card-width`, no migration): release 5.31, small things the user saw on their phone.** A question's card runs edge to edge in a party and in the watch along (it stopped at 350 px, and what was under it showed);
+  who to watch along with has the two teams' own marks, and whoever's in drawn over the colours, which had covered them; the front page's "on now" strip has no gap in it, and asks ESPN's second address where the first turns a phone away. 155 tests that name its files, all passed. Up in 2 seconds.
+  - **The way back:** rollback.sh to 5.30.
 - **December 26 4:51 PM ET, on the user's yes ("put those three phones on the front page", 4:06 PM) (`ad1829d88`, branch `front-phones`, no migration): release 5.30, the app itself on the front page** ([RELEASE-FRONT-PAGE.md](RELEASE-FRONT-PAGE.md), "The app's screens in the phones"). 27 files.
   Up in 3 seconds, nobody on for twenty minutes. Its own tests (90 passed, 1 skipped), every stop looked at at two sizes on the branch, and the live page opened as a stranger after: right.
   - **Weight:** 81 KB compressed, as before; about 25 KB of screens come after the first one's up, from the site's own address (the page's rule on what it may fetch says so now).

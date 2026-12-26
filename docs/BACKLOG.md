@@ -5591,6 +5591,9 @@ One line each: the number, done or dropped, and the commit or the reason.
   Shape it before building. [L · the user's ask]
 - **1087** What a story keeps of its people ([PLAN-story-games.md](PLAN-story-games.md), "What a story keeps"; the user, December 26): our AI only what every recap says, a couple of things counted by whoever watches (blank till then, the middle of
   what people counted), anybody's own moment as now. Its rulebook, its bot's weekly ask, Characters, an episode's page and Start a game all follow. [M · the user's word, next after Will we see it?]
+- **1091** A release nobody notices: the new one started beside the old, warmed by its own first looks, then swapped in (Caddy's address changed, the old one stopped once it's empty). Today it's a restart: whoever opens the app in that second waits (18 seconds on December 26, 4:10 PM, the user), so
+  every release waits for a quiet spell first. Room for two at once is tight (1 GB; each about 290 MB), and whatever runs on a clock would run twice for a minute. Offered to the user December 26, 4:20 PM; not answered yet. [M · hosting]
+- **1092** Reddit's comments in a room on a game: none for a private party, whose room our server doesn't look in on (only the public ones). [S · parties]
 - **1090** A trivia round's night is counted as one question ("1 of 1 right" of three) on the Episodes tab (`answer-points.ts` sheetNights), where the reveal and the bell have it a question at a time. An episode's yes or no's are counted
   one by one there since 5.26; the same few lines would do for trivia. [XS · words]
 - **1085** Games for a scripted show: six small parts on one table. **"Will we see it?" is live since 5.26 (December 26)**: its answers got all at once, then one at a time or by the couch, and the book with its label ([PLAN-story-games.md](PLAN-story-games.md)).

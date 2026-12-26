@@ -17,7 +17,7 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = release 5.30, ad1829d88, December 26, 2026, 4:51 PM ET)
+## Live (production = release 5.31, f77f1bb7d, December 26, 2026, 5:10 PM ET)
 
 Newest first. The plan or archive section named holds the detail.
 - **The app itself on the front page: live since 5.30, December 26** (branch `front-phones`; [RELEASE-FRONT-PAGE.md](RELEASE-FRONT-PAGE.md)). No migration. The user: "We can show a populated, exciting real view of the app so expectations are met", and "make sure the first examples they see are more in line with where our app shines": competition and reality shows first, scripted ones after.
