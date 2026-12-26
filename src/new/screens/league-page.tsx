@@ -5,7 +5,7 @@
 // (where it opens), Games, Players, Chat. This week, the front page until 2026-12-06, was retired into Schedule (the user: "it feels
 // redundant. start with schedule (and scores), then games tab, players, chat"; docs/design-round/schedule-merge-shape.md): its move
 // strip (MoveStrip, here), its stake foot under a game of yours and its lap moved there; its Up next and the room's line went (the
-// Games tab's start tiles and Chat's badge say them). The game cards (useGameCards) are shared by Schedule and a game's sheet. Schedule,
+// Games tab's start tiles and Chat's badge say them). Schedule's games are drawn here (useGameCards). Schedule,
 // Games, Standings and Chat are their own files (league-scores.tsx, league-games.tsx, league-standings.tsx, league-chat.tsx).
 //
 // Every result on it (a record, a score, the table) goes through Hide sports scores: a card says Started with Show the score, and the
@@ -16,7 +16,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight, Gamepad2, Image as ImageIcon, ListOrdered, MessageCircle, Star, Users, type LucideIcon } from "lucide-react";
 import { sportOf } from "@/lib/sports";
 import { LeaguePlayers } from "../stats/league-players";
-import { useCouchTeams, useCurrentCouch, useGameCall, useHome, useLeaguesNow, useLeagueArt, useMySportsGames, useOwnPick, useRoomBadge, useSetWatching, useYourTeams, useOwnCalls, type WeekGame, type WeekSide } from "../data";
+import { useCouchTeams, useCurrentCouch, useHome, useLeaguesNow, useLeagueArt, useMySportsGames, useRoomBadge, useSetWatching, useYourTeams, useOwnCalls, type WeekGame, type WeekSide } from "../data";
 import { NavLink, useNav } from "../nav";
 import { isLeagueTab, LEAGUE_TABS, paths, type LeagueTab } from "../routes";
 import { FollowToggle, theLeague, useLeagueFollow } from "../sports/follow";
@@ -25,7 +25,8 @@ import { openSports, useLeagueGames, useLeagueWeek } from "../sports/sheets";
 import { leagueMove } from "@/lib/sports/league-move";
 import type { Fan } from "@/lib/sports/couch-table";
 import { useCallGames } from "../sports/fan-call";
-import { GameCard, type CardCall } from "../sports/game-card";
+import { GameCard, type CardCall, type CardProps } from "../sports/game-card";
+import { TeamGame } from "../sports/team-game";
 import { showGames } from "../sports/held";
 import { useOpenSportLive } from "../sports/live-open";
 import { useWeekPicks } from "../sports/week-picks";
@@ -275,27 +276,31 @@ export function useTableTeams(league: string): { teams: Team[]; solo: boolean; m
   return { teams, solo: !couch, meId: me?.id ?? "", ready: !!home && (couch ? couchQ.isFetched : ownQ.isFetched) };
 }
 
+/** How a league's games are drawn on its Schedule: a tile, one with the row to itself, or your team's in a section of its own (`yours`: your teams in it). */
+export interface GameLook {
+  wide?: boolean;
+  yours?: string[];
+  /** Watch along is on a row of its own under it (sports/lobbies.tsx). */
+  watchUnder?: boolean;
+  /** Its rows under it, told the side the tile shows as your pick. */
+  foot?: (pick: string | null) => ReactNode;
+}
+
 /**
- * A league's game cards, drawn alike on This week and Schedule (docs/PLAN-sport-show.md slices 1-3): each with the call on it (the
- * couch's one-game Pick'em, any member's tap; solo, your own call on a game of your team's), the couch's fans of each side, and its
- * top line opening the game's sheet. The couch's calls are one read a league (docs/PLAN-sports-polish.md step 0). A game in your
- * week's Pick'em is that sheet's pick instead, shown and made on the card (sports/week-picks.ts): one sheet for the week, never a
- * second call on the game beside it (the user, 2026-12-06).
+ * A league's games as its Schedule draws them (docs/design-round/schedule-two-shape.md): each with who on the couch picked whom (the couch's one-game Who wins,
+ * one read a league: docs/PLAN-sports-polish.md step 0; solo, your own call), a tap opening the game's own screen. A game in your week's Pick'em shows that
+ * sheet's picks instead (sports/week-picks.ts): one sheet for the week, never a second call on the game beside it (the user, 2026-12-06).
  */
-export function useGameCards(league: string): (g: WeekGame, o?: { inSheet?: boolean; /** Watch along is on a row of its own under it (sports/lobbies.tsx). */ watchUnder?: boolean }) => ReactNode {
+export function useGameCards(league: string): (g: WeekGame, o?: GameLook) => ReactNode {
   const now = useNow();
   const { teams, solo, meId } = useTableTeams(league);
   const homeData = useHome().data;
   const couchId = useCurrentCouch(homeData)?.id ?? null;
   const mine = teams.filter((t) => t.followers.some((f) => f.id === meId));
-  const fansOf = (id: string) => (solo ? [] : (teams.find((t) => t.id === id)?.followers ?? []));
   const callsQ = useCallGames(solo ? null : couchId, league);
   // Solo only once home has said there's no couch (`solo` reads true while it loads).
   const ownQ = useOwnCalls(league, [], solo && !!homeData);
-  const callOn = useGameCall(couchId, league);
-  const ownPick = useOwnPick(league);
   const week = useWeekPicks(league);
-  const nav = useNav();
   const openLive = useOpenSportLive();
   const setWatching = useSetWatching(couchId, league);
   // As the game's sheet does it (sports/team.tsx watchAlong): opening it tells the couch you're watching, then the live view.
@@ -311,52 +316,30 @@ export function useGameCards(league: string): (g: WeekGame, o?: { inSheet?: bool
     const c = solo ? ownQ.data?.calls.find((x) => x.event === g.id) : callsQ.data?.games.find((x) => x.event === g.id && x.kind === "call");
     return c ? { picks: c.picks, winner: c.winner } : null;
   };
-  const onCallOf = (g: WeekGame) => {
-    if (week.sheetOf(g.id))
-      return async (side: string | null) => {
-        try {
-          return await week.pick(g.id, side);
-        } catch (e) {
-          // A sheet ranked by how sure: each pick takes a rank, so it's picked on the sheet itself.
-          const href = week.hrefOf(g.id);
-          if ((e as { ranked?: boolean }).ranked && href) {
-            nav.push(href);
-            return "Ranked picks: set them on your sheet";
-          }
-          throw e;
-        }
-      };
-    if (solo) {
-      const team = g.sides.find((s) => mine.some((t) => t.id === s.id))?.id;
-      return team ? (side: string | null) => ownPick({ team, event: g.id, side }) : null;
-    }
-    return couchId ? (side: string | null) => callOn({ event: g.id, team: g.sides[1].id, side }) : null;
-  };
   const scores = useGameScores();
-  // `inSheet`: drawn at the top of its own sheet, so no line to open it.
-  const cardOf = (g: WeekGame, o: { inSheet?: boolean; watchUnder?: boolean } = {}) => (
-    <GameCard
-      key={g.id}
-      g={g}
-      now={now}
-      meId={meId}
-      call={callOf(g)}
-      fans={[fansOf(g.sides[0].id), fansOf(g.sides[1].id)]}
-      onCall={onCallOf(g)}
-      sheet={week.sheetOf(g.id)}
-      pickers={week.sheetOf(g.id) ? week.pickersOf(g.id) : null}
-      onOpen={o.inSheet ? undefined : () => openSports({ kind: "game", league, team: g.sides[1].id, game: g.id })}
-      solo={solo}
-      // The spoiler shield (BACKLOG 427): held, its scores sit under one cover you hold to show, and Watch along is on its face,
-      // yellow for your team's game on now (one tap to Watch from: kickoff or your TV's clock).
-      shield={{
+  const cardOf = (g: WeekGame, o: GameLook = {}) => {
+    const call = callOf(g);
+    const sheet = week.sheetOf(g.id);
+    const card: CardProps = {
+      g,
+      now,
+      meId,
+      call,
+      sheet,
+      pickers: sheet ? week.pickersOf(g.id) : null,
+      onOpen: () => openSports({ kind: "game", league, team: g.sides[1].id, game: g.id }),
+      // The spoiler shield (BACKLOG 427): held, its scores sit under one cover you hold to show, and Watch along is with it, yellow for your team's game on
+      // now (one tap to Watch from: kickoff or your TV's clock).
+      shield: {
         onShow: () => showGames([g], league),
         onWatch: o.watchUnder ? undefined : () => watchAlong(g),
         // (Held, by the clock: the yellow going as the game ended said it had.)
         strong: isOn(g, !scores(g).open, now) && g.sides.some((x) => mine.some((t) => t.id === x.id)),
-      }}
-    />
-  );
+      },
+      foot: o.foot?.(call?.picks.find((p) => p.userId === meId)?.side ?? null),
+    };
+    return o.yours ? <TeamGame key={g.id} {...card} yours={o.yours} /> : <GameCard key={g.id} {...card} wide={o.wide} />;
+  };
   return cardOf;
 }
 

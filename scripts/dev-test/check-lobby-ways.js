@@ -7,7 +7,7 @@
 //   home     the band's under the posters, whole on the first screen, with who of the couch is in and how many in all; a tap asks who with
 //   first    nobody in the lobby yet: "Just bots so far", and no number
 //   couch    Your couch: the watch along opens, and Everybody is under who's here; back on Home a tap goes straight in, unasked
-//   league   the games on now are first, each with its Watch along once
+//   league   your own team's game, on now, is first, then the rest that are on, each with its Watch along once
 //   games    first on Games, for casey too, who follows none of it
 //   all      Everybody goes out to the lobby, and next time straight there; somebody with nobody on a couch isn't asked at all
 //   closed   the lobbies closed: nothing of it on any of the three, nor its room; nor with no such address, nor with no football on (the day before: unasked)
@@ -147,9 +147,9 @@ const outTo = (page) => page.waitForURL(/\/play#join-/, { timeout: 15000 }).then
     await part("league", async () => {
       alex.lobbies = busy;
       await at(p, "/league/football/nfl/schedule", "[data-scores-on]");
-      const first = await p.locator("[data-scores-list] section").first().getAttribute("data-scores-on");
-      check(Number(first) === ids.length, "on its league's page they're first", first);
-      check((await p.locator("[data-scores-on] [data-card-watch]").count()) === 0, "with one Watch along each");
+      const order = await p.locator("[data-scores-list] section").evaluateAll((els) => els.map((e) => (e.dataset.scoresYours ? "yours" : (e.dataset.scoresOn ?? "day"))));
+      check(order[0] === "yours" && Number(order[1]) === ids.length - 1, "on its league's page your team's game is first, then the rest that are on", order);
+      check((await p.locator("[data-scores-on] [data-card-watch], [data-scores-yours] [data-card-watch]").count()) === 0, "with one Watch along each");
       const row = said(await p.locator(`[data-lobby-row="${pats}"]`).innerText());
       check(/65 in/.test(row), "and how many are in", row);
       check(!/\d/.test(said(await p.locator(`[data-lobby-row="${ids[4] ?? ids[3]}"]`).innerText())), "none said where nobody is");

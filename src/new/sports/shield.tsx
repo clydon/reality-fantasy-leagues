@@ -16,7 +16,7 @@ import { toast } from "../ui/toast";
 export const HOLD_MS = 500;
 
 /** The shield row: one line, held height, in the page's own greys (a state, not a banner). */
-export function ShieldRow({ held, showing, onShowAll, onHide, trailing }: { held: number; showing?: boolean; onShowAll: () => void; onHide?: () => void; trailing?: React.ReactNode }) {
+export function ShieldRow({ held, showing, onShowAll, onHide }: { held: number; showing?: boolean; onShowAll: () => void; onHide?: () => void }) {
   const btn = "nd-press inline-flex h-10 flex-none items-center gap-1.5 rounded-[4px] px-3 text-body-small font-bold outline-1 -outline-offset-1 outline-edge focus-visible:outline-2 focus-visible:outline-foreground";
   return (
     <div data-shield={showing ? "showing" : "held"} className="flex h-14 items-center gap-2.5 border-b border-border">
@@ -36,8 +36,6 @@ export function ShieldRow({ held, showing, onShowAll, onHide, trailing }: { held
           <Eye className="size-4" aria-hidden /> Show all
         </button>
       )}
-      {/* The page's own control beside it (the Schedule's filter toggle), so the two share one line. */}
-      {trailing}
     </div>
   );
 }
@@ -46,7 +44,7 @@ export function ShieldRow({ held, showing, onShowAll, onHide, trailing }: { held
  * A held score's cover (positioned by its `className`: relative alone, absolute over a card's scores): press and hold it to show that game. A ring fills round it over HOLD_MS; let go early and nothing shows, and
  * a plain tap says "Hold to show" for a moment. A thumb that starts a scroll on it cancels quietly. Keyboard: hold Enter or Space.
  */
-export function HeldCover({ name, onShow, className = "relative" }: { name: string; onShow: () => void; className?: string }) {
+export function HeldCover({ name, onShow, className = "relative", say = null }: { name: string; onShow: () => void; className?: string; /** What it does, on it, where there's room for the words. */ say?: string | null }) {
   const [holding, setHolding] = useState(false);
   const [hint, setHint] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -109,7 +107,13 @@ export function HeldCover({ name, onShow, className = "relative" }: { name: stri
       }}
       className={`held-hatch grid touch-manipulation select-none place-items-center rounded-[4px] text-muted-foreground outline-1 -outline-offset-1 outline-edge focus-visible:outline-2 focus-visible:outline-foreground ${className}`}
     >
-      <EyeOff className="size-5" aria-hidden />
+      {say ? (
+        <span className="flex flex-col items-center gap-1.5 px-2 text-center text-body-small font-semibold text-foreground">
+          <EyeOff className="size-5 flex-none" aria-hidden /> {say}
+        </span>
+      ) : (
+        <EyeOff className="size-5" aria-hidden />
+      )}
       <svg aria-hidden className="pointer-events-none absolute -inset-[5px] size-[calc(100%+10px)] overflow-visible" preserveAspectRatio="none">
         <rect
           x="1.5"
