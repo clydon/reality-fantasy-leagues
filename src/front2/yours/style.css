@@ -747,3 +747,56 @@ body:not(.up) .y-part > .pin { content-visibility: hidden; }
 }
 /* A phone with its address bar showing: a room's letters are a bit smaller, and whoever's in it has room to talk. */
 @media (min-height: 740px) and (max-height: 800px) and (max-width: 899px) { .p-code b { font-size: 18.5vw; } }
+/* A phone: a plain dark shape with a thin light edge, and one of the app's own screens in it (kit/phone.js). --z: how big against the real thing. */
+.ph { --z: .92; position: absolute; width: calc(412px * var(--z) + 14px); height: calc(760px * var(--z) + 14px); border-radius: calc(44px * var(--z) + 7px); background: #04060a; box-shadow: inset 0 0 0 1.5px #475066, 0 26px 60px rgba(0, 0, 0, .55); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ph-glass { position: absolute; inset: 7px; overflow: hidden; border-radius: calc(44px * var(--z)); background: #0b0a10; }
+.ph-screen { position: relative; width: 412px; height: 760px; transform: scale(var(--z)); transform-origin: 0 0; overflow: hidden; }
+.ph-screen div { flex: none; }
+.ph-thumb { position: absolute; width: 50px; height: 50px; margin: -25px 0 0 -25px; border-radius: 50%; background: rgba(255, 255, 255, .3); box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .7), 0 3px 12px rgba(0, 0, 0, .4); opacity: 0; pointer-events: none; }
+/* The party, on the phones it comes to */
+.p-phones { inset: 0 -16px; bottom: calc(-1 * var(--under)); display: block; overflow: hidden; }
+.on-phones { --under: 200px; }
+.on-phones .k-go, .on-phones .p-alone { z-index: 3; }
+.on-phones .k-go { position: relative; }
+.p-phones > * { transform: translate3d(0, 110%, 0); visibility: hidden; transition: transform .5s var(--out), visibility 0s .5s; }
+.p-phones > .up { transform: none; visibility: visible; transition: transform .62s var(--out), visibility 0s; }
+.p-phones .ph { left: 50%; top: 0; margin-left: calc(-206px * var(--z) - 7px); }
+@media (max-width: 899px) {
+  .y-party.on-phones .y-say > div:nth-child(2) h2 { font-size: min(9.7vw, 41px); white-space: nowrap; }
+  .y-party.on-phones .y-say > div:nth-child(2) h2 br { display: none; }
+  .y-party.on-phones .y-say > div:nth-child(3) h2 { font-size: min(13vw, 54px); }
+  .y-party.on-phones .y-say > div + div p { margin-top: 7px; font-size: 17px; }
+}
+/* The button and the line under it stand on the page's own ground, and the phone goes down behind it. */
+.ph-ground { position: absolute; z-index: 2; inset: auto 0 0; height: calc(var(--foot) + 102px); background: var(--deep, #06120c); opacity: 0; transition: opacity .3s; pointer-events: none; }
+.ph-ground::before { content: ""; position: absolute; inset: auto 0 100%; height: 46px; background: linear-gradient(0deg, var(--deep, #06120c), transparent); }
+.ph-ground.up { opacity: 1; }
+/* A slice of each: cut on the house's slant where the question is, whoever's it is at its side. */
+.way-b { display: grid !important; grid-template-rows: 1fr 1fr; gap: 0; padding: 0 0 calc(var(--under) - 4px); }
+.ph-slice { position: relative; overflow: hidden; clip-path: polygon(0 12px, 100% 0, 100% calc(100% - 12px), 0 100%); }
+.ph-slice .ph { top: calc(-262px * var(--z)); }
+.ph-slice .of-maya { top: calc(-311px * var(--z)); }
+.ph-slice > .k-face { position: absolute; z-index: 1; right: 20px; top: 24px; box-shadow: 0 0 0 2px #0b0a10; }
+.ph-slice > b { position: absolute; z-index: 1; right: 14px; width: 58px; text-align: center; top: 74px; font-size: 14px; }
+.on-phones { --deep: #06120c; }
+/* The other three places: what's in them stands under the words and goes down behind the bar. */
+.h-phones { position: absolute; z-index: 2; inset: var(--from, 214px) 0 0; overflow: hidden; }
+.h-phones > * { transform: translate3d(0, 110%, 0); transition: transform .55s var(--out); }
+.h-phones > .up { transform: none; transition: transform .7s var(--out); }
+.h-phones .ph { left: 50%; margin-left: calc(-206px * var(--z) - 7px); }
+.on-phones .y-say { z-index: 3; }
+.y-pace.on-phones { --from: 244px; }
+.y-pace.on-phones .y-say h2, .y-pace.on-phones .y-say > div + div h2 { font-size: 46px; }
+.y-pace .h-phones .of-maya { --z: .84; top: 0; }
+.y-pace .h-phones .of-you { top: 118px; }
+.h-note { position: absolute; z-index: 3; right: 16px; top: 222px; font-size: 13.5px; font-weight: 600; color: #c3cad9; }
+.y-along.on-phones { --from: 218px; }
+.h-tv { position: absolute; left: 50%; top: 0; width: 300px; aspect-ratio: 16 / 9; margin-left: -150px; padding: 5px; background: #04060a; border-radius: 6px; box-shadow: inset 0 0 0 1.5px #475066, 0 20px 50px rgba(0, 0, 0, .6); }
+.h-tv img { width: 100%; height: 100%; object-fit: cover; border-radius: 2px; }
+.y-along .h-phones .ph { top: 150px; }
+.y-watch.on-phones { --from: 184px; }
+.y-watch .h-phones .ph { --z: .9; top: 0; }
+@media (min-width: 900px) {
+  .h-phones { inset: 116px 48px 0 50%; overflow: visible; }
+  .h-phones .ph { --z: .86; }
+}

@@ -7,6 +7,7 @@ import { $, $$, between, both, clamp, mix, out, put, shortScreen, view, wideScre
 import { COMPUTERS, ROOMS } from "../kit/party.js";
 import { PEOPLE, face } from "../kit/shows.js";
 import { timed } from "./timed.js";
+import { evening } from "./party-phones.js";
 
 const PLAY = "https://gameyourshow.com/play";
 const friend = (k, says) => ({ name: PEOPLE[k].name, html: face(k, 80), says });
@@ -40,14 +41,18 @@ const CROWN = `<svg class="p-crown" viewBox="0 0 60 36" aria-hidden="true"><path
 /** How big they are in the lobby and at an answer: on a phone, on one that isn't tall, on a computer. */
 const sizes = () => (wideScreen() ? [132, 84] : shortScreen() ? [56, 36] : [78, 54]);
 
-export function party(el) {
-  const { all, piles, says, after, heads, lines, wait, doors } = PARTY;
+/** `phones`: the call and what comes of it on the party's own screens, in phones (party-phones.js), "a" or "b"; without, as answers the same people walk to. */
+export function party(el, phones = null) {
+  const { all, piles, says, after, wait, doors } = PARTY;
+  const heads = phones ? [PARTY.heads[0], PARTY.heads[1].replace("<br>", " "), "Touchdown!"] : PARTY.heads;
+  const lines = phones ? [PARTY.lines[0], "Same question, every phone, same moment.", "You called it. Maya didn’t."] : PARTY.lines;
   $(".pin", el).innerHTML = `<div class="y-say">${heads.map((h, i) => `<div><h2 class="cap">${h}</h2><p>${lines[i]}</p></div>`).join("")}</div>
     <div class="p-scene"><div class="p-lobby">${ROOMS ? CODE : ""}<p class="p-here"><span><b class="num">1</b> here</span><span>${wait}</span></p></div>
-      <div class="p-call"><div class="p-q"><small>A real game, two minutes to halftime</small><b class="cap p-ask">A touchdown before halftime?</b><b class="cap p-came">Touchdown!</b></div>
-      <div class="p-says">${["yes", "no"].map((k) => `<button type="button" data-say="${k}" aria-pressed="false"><b class="cap">${k}</b></button>`).join("")}</div></div>
+      ${phones ? '<div class="p-call p-phones"></div>' : `<div class="p-call"><div class="p-q"><small>A real game, two minutes to halftime</small><b class="cap p-ask">A touchdown before halftime?</b><b class="cap p-came">Touchdown!</b></div>
+      <div class="p-says">${["yes", "no"].map((k) => `<button type="button" data-say="${k}" aria-pressed="false"><b class="cap">${k}</b></button>`).join("")}</div></div>`}
       <div class="p-pets" aria-hidden="true">${all.map((p, i) => `<span class="p-pet${p.you ? " you" : ""}">${p.html}<b>${p.name}</b>${ROOMS && i === 4 ? CROWN : ""}${says[i] ? `<q>${says[i]}</q>` : ""}${after[i] ? `<q class="after">${after[i]}</q>` : ""}${p.you ? '<em class="num">+27</em>' : ""}</span>`).join("")}</div></div>
-    ${doors}`;
+    ${phones ? '<div class="ph-ground" aria-hidden="true"></div>' : ""}${doors}`;
+  el.classList.toggle("on-phones", !!phones);
   const words = $$(".y-say > div", el);
   const scene = $(".p-scene", el);
   const [lobby, call, here] = [$(".p-lobby", el), $(".p-call", el), $(".p-here b", el)];
@@ -59,7 +64,9 @@ export function party(el) {
   const answer = (x) => (x.of.you ? mine : x.of.says);
   let [from, to, named] = [[], [], false];
   const clock = timed([1600, 960, 800], draw);
+  const night = phones && evening(call, phones, $(".ph-ground", el), (yes) => ($("p", words[2]).textContent = yes ? lines[2] : "You said no. Dev and Sam called it."));
   function measure() {
+    night?.measure(scene.offsetTop);
     const [w, high] = [scene.clientWidth, scene.clientHeight];
     const [most, alike] = sizes();
     // Two of them say something over their heads, clear of the lobby's own line. Whoever's on somebody else has their name there too (over the crown, for whoever
@@ -71,6 +78,10 @@ export function party(el) {
     named = spare(big) > 84;
     pets.forEach((x, i) => x.q && (x.q.style.bottom = named ? `calc(100% + ${x.hat ? 47 : i === 4 ? 41 : 28}px)` : ""));
     from = piles.map(([x, up]) => ({ x: 4 + x * (w - 8) - 40, y: high - 20 - big - up * (big + 1), k: big / 80 }));
+    if (night) {
+      to = from;
+      return draw();
+    }
     const box = scene.getBoundingClientRect();
     // (Where the answers will be, not where they are on their way in.)
     const lift = call.getBoundingClientRect().top - box.top;
@@ -105,7 +116,7 @@ export function party(el) {
     const gone = between(calls, 0, 0.24);
     put(lobby, { y: -gone * 22, o: 1 - gone });
     const there = between(calls, 0.16, 0.46);
-    put(call, { y: (1 - out(there)) * 34, o: there });
+    if (!night) put(call, { y: (1 - out(there)) * 34, o: there });
     const hit = out(between(over, 0, 0.35));
     put(ask, { y: -hit * 16, o: 1 - clamp(hit * 2) });
     put(came, { s: mix(1.5, 1, hit), r: mix(-5, -2, hit), o: hit });
@@ -115,6 +126,19 @@ export function party(el) {
       const turn = x.of.you ? 0 : 0.16 + (piles[i][1] ? 0.3 : 0) + (i % 3) * 0.07;
       const land = out(between(come, turn, turn + 0.2));
       if (land > 0.4) n++;
+      if (night) {
+        // They go down as the phones come up: it's in their hands from here.
+        const down = both(between(calls, 0, 0.5));
+        put(x.el, { x: from[i].x, y: from[i].y - (1 - land) * 260 + down * view.h * 0.5, o: clamp(land * 4) * (1 - between(calls, 0.3, 0.5)) });
+        put(x.face, { s: from[i].k });
+        const above = piles[i][1];
+        put(x.name, { y: above ? (x.hat ? -123 : -104) : 80 * from[i].k - 80, o: (above ? Number(named) : 1) * land });
+        if (x.hat) put(x.hat, { y: (1 - out(between(come, 0.84, 1))) * -40, r: -7, o: between(come, 0.84, 0.92) });
+        if (x.q) put(x.q, { s: mix(0.6, 1, out(between(come, i === 1 ? 0.66 : 0.88, i === 1 ? 0.8 : 1))), o: clamp(between(come, i === 1 ? 0.66 : 0.88, i === 1 ? 0.76 : 0.96) * 2) * (1 - clamp(calls * 8)) });
+        if (x.after) put(x.after, { o: 0 });
+        if (x.won) put(x.won, { o: 0 });
+        return;
+      }
       const go = 0.22 + ((i * 5) % 7) * 0.07;
       const t = both(between(calls, go, go + 0.34));
       const [a, b] = [from[i], to[i]];
@@ -147,10 +171,11 @@ export function party(el) {
       clock.to(0, Number(px > -view.h * 0.4));
       clock.to(1, Number(s > 0));
       clock.to(2, Number(s > 1));
+      night?.to(s);
       if (s === told) return;
       told = s;
       // Two for the three: the call, and then it coming, are said the same.
-      words.forEach((x, i) => x.classList.toggle("on", i === Math.min(s, 1)));
+      words.forEach((x, i) => x.classList.toggle("on", i === (night ? s : Math.min(s, 1))));
       call.inert = s === 0;
     },
   };

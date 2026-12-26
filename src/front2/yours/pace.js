@@ -3,6 +3,7 @@
 import { $, $$, reduce } from "../kit/kit.js";
 import { PEOPLE, face } from "../kit/shows.js";
 import { timed } from "./timed.js";
+import { paces } from "./hand.js";
 
 const LOCK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 10.5V7.5a4.5 4.5 0 0 1 9 0v3"/><rect x="4.5" y="10.5" width="15" height="10.5" rx="1.5"/></svg>`;
 const EPISODES = 10;
@@ -14,8 +15,10 @@ const ON = [[3, 7, 5], [4, 7, 5], [5, 8, 6], [6, 8, 7], [7, 9, 8], [8, 9, 8], [9
 /** When each of those comes, in ms, slower at the two that matter: the one you go past her in, and the last. */
 const WHEN = [0, 300, 680, 1060, 1440, 1860, 2480, 3140];
 
-export function board(el) {
+/** `phones`: hers and yours, with the app's own standings in them (hand.js), in place of the scoreboard. */
+export function board(el, phones = null) {
   const pin = $(".pin", el);
+  if (phones) return paces(el);
   pin.innerHTML = `<div class="y-say"><div><h2 class="cap">Maya’s four<br>episodes ahead.<br>You can still win.</h2><p>Same game, each at your own pace. Scores stay shut till you say you’ve watched.</p></div>
       <div><h2 class="cap">Nobody waited.<br>Nobody got spoiled.</h2><p>You watched when you felt like it. <span class="r-won">And you won.</span></p></div></div>
     <div class="r-card"><div class="r-road"><i class="r-track">${"<i></i>".repeat(EPISODES)}</i>${["dev", "maya", "you"].map((k) => `<span class="r-here" data-who="${k}">${face(k, 40)}<b class="num"></b></span>`).join("")}</div>
