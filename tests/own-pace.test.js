@@ -333,6 +333,43 @@ test("one-of-a-kind teams: nobody waits for anybody; a place is theirs to fill a
   assert.ok(mine.every((id) => !goneBy4.includes(id)), "somebody who was still in, as far as she'd seen");
 });
 
+test("teams out of a hat, or by bids: nothing's asked till there's a team; then somebody new is theirs as they get there, never one the other drafted and still has", async () => {
+  const A = S.AsYouGoLogic, client = { query: async () => ({ rows: [] }) };
+  for (const order of ["draw", "auction"]) {
+    const s = exclusiveOutlast({ n: 12, eps: 12, waivers: true, get: { by: "draft", each: 2, order, own: "exclusive", ...(order === "auction" ? { budget: { total: 20 } } : {}) } });
+    const at = (n) => ((GhostLogic.lateJoinOf(s, "ann").seenThrough = n), Bots.catchUpTo(s, n));
+    assert.equal(A.on(s), true, order);
+    assert.equal(A.window(s, "ann", null, Date.now()), null, `${order}: before there's a team`);
+    assert.equal(A.open(s, "ann", 2).count, 0);
+    assert.deepEqual(await Waivers.syncWaivers(client, "L", s, Date.now()), []);
+    // The computer player with C10 and C11, who last longest; Ann with C3 and C4, who go in Episodes 4 and 5.
+    S.forceStartDraft(s);
+    if (order === "draw") {
+      assert.equal(GhostLogic.draftDone(s), true);
+      const give = { ann: [3, 4], bot: [10, 11] };
+      for (const c of s.castaways) c.ownerIds = [];
+      for (const [who, is] of Object.entries(give)) for (const i of is) s.castaways[i].ownerIds = [who];
+      s.draftLog = Object.entries(give).flatMap(([playerId, is]) => is.map((i) => ({ playerId, castawayId: s.castaways[i].id, drawn: true }))).map((x, i) => ({ n: i + 1, at: "2026-12-25T00:00:00Z", ...x }));
+    } else assert.equal(S.AuctionLogic.settle(s, { ann: [3, 4].map((i) => ({ castawayId: s.castaways[i].id, bid: 5 })), bot: [10, 11].map((i) => ({ castawayId: s.castaways[i].id, bid: 5 })) }), true);
+    const id = (i) => s.castaways[i].id;
+    assert.deepEqual([ownedBy(s, "ann").sort(), ownedBy(s, "bot").sort()], [[id(3), id(4)].sort(), [id(10), id(11)].sort()], order);
+    at(3);
+    assert.equal(A.open(s, "ann", 3).count, 0, `${order}: nobody of hers has gone yet, whatever the season has played`);
+    at(4);
+    assert.deepEqual(A.open(s, "ann", 4).lossIds, [id(3)], order);
+    const free = S.MidSeasonLogic.availableFor(A.copyAt(s, "ann", 4), "ann", "replace").map((c) => c.id);
+    assert.ok(!free.includes(id(10)) && !free.includes(id(11)), `${order}: nobody the computer player drafted and still has`);
+    assert.equal(A.take(s, "ann", 4, id(3), id(10)).error, "Bot has C10");
+    const got = A.take(s, "ann", 4, id(3), id(7));
+    assert.equal(got.error, undefined, got.error);
+    assert.deepEqual(ownedBy(s, "ann").sort(), [id(4), id(7)].sort(), order);
+    // On she goes, and forgets: the best one free as each of hers goes, from who was still in then.
+    at(5);
+    assert.equal(A.moveOn(s, "ann", 5, 6).length, 1, order);
+    assert.equal(ownedBy(s, "ann").length, 2);
+  }
+});
+
 test("a week that was open as it went over to that: what somebody had claimed in it is their pick now, theirs to change, and it's the last", async () => {
   const A = S.AsYouGoLogic, kind = A.kind, s = lostOneIn4();
   on4(s);
