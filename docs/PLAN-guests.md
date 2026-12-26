@@ -267,8 +267,10 @@ under (`guest-account.ts`, the letters' own way), or by the one they sign in to.
 **Come back to.** A party that's over is found by nobody's letters, so whoever closed the page had lost its last one. Its address, or its letters typed again, on a phone that was in it is straight back to that page (`app.tsx`); with nothing to hand, the door has *Your last party* till it's kept; and once the room's gone, the next day, it's drawn from what the phone wrote down
 (`src/play/past-night.tsx`, which Your parties draws with too). The phone keeps eight.
 
+**A tie looks like one** (the main session, 2026-12-25; `src/play/stands.ts`): the same place is the same step, the same size and a name under each, however many have it, tonight and on a kept night. Up to five stand; past that it's four and how many more.
+
 **The couch line** (`src/play/room/couch-line.tsx`, `src/lib/server/party-games.ts`): over the party's page, on a band of its own, the games of yours on that match-up. It's read as of the last play this phone has reached. A game the server can count part-way (a draft, a lineup) says your place and points then; any other says who you picked, and
-where everybody stands once it's over on your own screen. Asked as the game opens and as the score or the quarter changes, a minute apart at least.
+where everybody stands once it's over on your own screen. Asked as the game opens and as the score or the quarter changes, a minute apart at least. Its people have their faces: a player by ESPN's id, everybody else by what theirs is drawn from (`faces.ts` faceSeed) and their colour, drawn by `pet.tsx` Face, which is `base.ts` animalSrc: change that one and every face in the party follows.
 
 ### What the party's page may ask of our server
 
