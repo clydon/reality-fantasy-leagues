@@ -73,7 +73,12 @@ async function keep(id: number, x: TmdbShow | null, trend: number | null, about:
 export async function weighWeek(rows: ListingRow[], shows: ScheduleShow[], base: string, now: Date, pace: () => Promise<void>): Promise<{ known: number; trending: number } | null> {
   if (!tmdbOn()) return null;
   const trend = new Map<number, { rank: number; x: TmdbShow }>();
-  for (let p = 1; p <= TREND_PAGES; p++) for (const x of (await askTmdb<{ results?: TmdbShow[] }>(`/trending/tv/week?page=${p}`))?.results ?? []) if (x?.id && !trend.has(x.id)) trend.set(x.id, { rank: trend.size + 1, x });
+  for (let p = 1; p <= TREND_PAGES; p++) {
+    const page = await askTmdb<{ results?: TmdbShow[] }>(`/trending/tv/week?page=${p}`);
+    // (Half a list would say the rest had stopped trending; and one that isn't answering isn't waited for five times over.)
+    if (!page) return null;
+    for (const x of page.results ?? []) if (x?.id && !trend.has(x.id)) trend.set(x.id, { rank: trend.size + 1, x });
+  }
   if (!trend.size) return null;
   const by = new Map(shows.map((s) => [s.tvmazeId, s]));
   const listed = new Map(rows.filter((r) => !/^(sports|news)$/i.test(r.type ?? "")).map((r) => [r.tvmazeId, r]));
