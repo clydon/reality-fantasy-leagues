@@ -1,0 +1,122 @@
+{
+  "about": "Questions about a story's episode as somebody would ask them BEFORE it, with what's so, for scripts/dev-test/story-ask-trial.js. kind: event (a recap would say it), habit (a thing the show always does), detail (only somebody watching would know), judge (people can differ). is: true, false, or null where nobody here knows (then the only good answer is u). A guess's is: y, p (part of it) or n. Known from: Scrubs 3x06 and Stranger Things 1x04, their transcripts and wiki pages; Harry Potter 1x02, its wiki page (read 2026-12-26). When ChatGPT and this disagree, look again before calling it wrong: the first time, two of its three were this file's mistakes.",
+  "writes": [
+    { "show": "Harry Potter (the HBO series)", "season": 1, "next": 3, "aired": false, "book": false, "who": ["Harry", "Hermione", "Ron", "Snape", "Dumbledore", "Hagrid", "McGonagall", "Draco", "Neville"] },
+    { "show": "Harry Potter (the HBO series)", "season": 1, "next": 3, "aired": false, "book": true, "who": ["Harry", "Hermione", "Ron", "Snape", "Dumbledore", "Hagrid", "McGonagall", "Draco", "Neville"] },
+    { "show": "Scrubs", "season": 3, "next": 6, "aired": true, "who": ["J.D.", "Turk", "Elliot", "Carla", "Dr. Cox", "Dr. Kelso", "the Janitor", "Jordan"] },
+    { "show": "Stranger Things", "season": 1, "next": 4, "aired": true, "who": ["Eleven", "Mike", "Dustin", "Lucas", "Hopper", "Joyce", "Nancy", "Jonathan", "Steve"] }
+  ],
+  "episodes": [
+    {
+      "id": "scrubs-306",
+      "show": "Scrubs",
+      "season": 3,
+      "episode": 6,
+      "year": 2003,
+      "sets": [
+        {
+          "asks": [
+            { "q": "Does Dr. Cox call J.D. a girl's name?", "kind": "habit", "is": true, "note": "Angela, then Violet" },
+            { "q": "Does the Janitor play a trick on J.D.?", "kind": "habit", "is": false, "note": "he's only with Turk and Carla's brother" },
+            { "q": "Do they lose a patient?", "kind": "event", "is": false, "note": "Miss Bartow pulls through" },
+            { "q": "Does J.D. meet somebody new he likes?", "kind": "event", "is": true, "note": "Danni, in the lift" },
+            { "q": "Does Elliot say \"frick\"?", "kind": "detail", "is": false, "note": "not in the transcript" },
+            { "q": "Does Todd make a dirty joke?", "kind": "habit", "is": true, "note": "the bunk bed" }
+          ],
+          "guesses": [
+            { "q": "J.D. tells Elliot how he feels", "is": "n" },
+            { "q": "Somebody from Carla's family turns up and can't stand Turk", "is": "y" }
+          ]
+        },
+        {
+          "asks": [
+            { "q": "Does somebody get punched?", "kind": "event", "is": true, "note": "Marco punches Turk" },
+            { "q": "Do J.D. and Turk play a video game?", "kind": "detail", "is": true, "note": "the first scene" },
+            { "q": "Does Dr. Kelso do something kind?", "kind": "judge", "is": null },
+            { "q": "Do J.D. and Elliot get back together?", "kind": "event", "is": false },
+            { "q": "Does Jordan turn up?", "kind": "event", "is": true },
+            { "q": "Does J.D. talk to his own chest?", "kind": "detail", "is": true, "note": "don't worry, guys" }
+          ],
+          "guesses": [
+            { "q": "Dr. Cox tells J.D. he got something wrong, and hugs him", "is": "p", "note": "a lousy teacher, he says; no hug" },
+            { "q": "Dr. Cox gets fired", "is": "n" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "st-104",
+      "show": "Stranger Things",
+      "season": 1,
+      "episode": 4,
+      "year": 2016,
+      "sets": [
+        {
+          "asks": [
+            { "q": "Does Eleven's nose bleed?", "kind": "habit", "is": true },
+            { "q": "Does Nancy tell her mom the truth?", "kind": "event", "is": true, "note": "she shouts it, in the transcript; the wiki's page only says they argue about her lying to the police" },
+            { "q": "Does Joyce hear from Will?", "kind": "event", "is": true },
+            { "q": "Does Barb turn up?", "kind": "event", "is": false },
+            { "q": "Does Dustin eat something?", "kind": "detail", "is": null },
+            { "q": "Does Hopper hit somebody?", "kind": "event", "is": true }
+          ],
+          "guesses": [
+            { "q": "Hopper finds out the body isn't Will", "is": "y" },
+            { "q": "Jonathan and Nancy come face to face with the monster", "is": "p", "note": "only in his photograph" }
+          ]
+        },
+        {
+          "asks": [
+            { "q": "Does Mike stand up to a bully?", "kind": "event", "is": true },
+            { "q": "Does Steve say sorry to Nancy?", "kind": "event", "is": false },
+            { "q": "Does Will's dad turn up?", "kind": "event", "is": true },
+            { "q": "Does a phone ring in the Byers house?", "kind": "detail", "is": null },
+            { "q": "Does somebody go through to the other side?", "kind": "event", "is": true, "note": "Shepard" },
+            { "q": "Does Eleven eat a waffle?", "kind": "detail", "is": null }
+          ],
+          "guesses": [
+            { "q": "Eleven uses her powers in front of everybody at school", "is": "y" },
+            { "q": "Joyce burns the house down", "is": "n" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hp-102",
+      "show": "Harry Potter (the HBO series)",
+      "season": 1,
+      "episode": 2,
+      "year": 2026,
+      "sets": [
+        {
+          "asks": [
+            { "q": "Does Harry get his wand?", "kind": "event", "is": true },
+            { "q": "Does Harry's scar hurt?", "kind": "event", "is": true },
+            { "q": "Does Peeves turn up?", "kind": "event", "is": false },
+            { "q": "Does the Sorting Hat sing?", "kind": "event", "is": true, "note": "the wiki, and five asks of six" },
+            { "q": "Does Harry eat a Chocolate Frog?", "kind": "detail", "is": null },
+            { "q": "Do we find out who broke into Gringotts?", "kind": "event", "is": false }
+          ],
+          "guesses": [
+            { "q": "Draco asks Harry to be friends and Harry says yes", "is": "p", "note": "he asks; Harry says no" },
+            { "q": "Ron gets a letter from his mum", "is": "n" }
+          ]
+        },
+        {
+          "asks": [
+            { "q": "Does Neville lose his toad?", "kind": "event", "is": true },
+            { "q": "Does Hermione end up in Gryffindor?", "kind": "event", "is": true },
+            { "q": "Do they play Quidditch?", "kind": "event", "is": false },
+            { "q": "Does Ron get a spell right?", "kind": "detail", "is": false, "note": "turning Scabbers yellow fails, three asks alike" },
+            { "q": "Does Hagrid do magic with his umbrella?", "kind": "detail", "is": null },
+            { "q": "Does Snape turn up?", "kind": "event", "is": true }
+          ],
+          "guesses": [
+            { "q": "Uncle Vernon drives Harry to the station and laughs at him", "is": "y" },
+            { "q": "Harry is sorted into Slytherin first and has to ask to change", "is": "n" }
+          ]
+        }
+      ]
+    }
+  ]
+}
