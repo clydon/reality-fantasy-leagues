@@ -249,7 +249,7 @@ function Started({ open, onOpenChange, on, start, waiting }: { open: boolean; on
     [saved, input, gm, sport, pg]
   );
   const community = useMemo(() => communityOf(input, gm.BASES, gm).filter((c) => c.base), [gm, input]);
-  const [at, setAt] = useState<WallAt>(() => ({ len: start.length === "next" ? (input.sport ? "game" : "next") : start.length === "few" && !input.sport ? "few" : start.event ? "game" : "rest", group: "all", q: start.screen === "describe" ? (askedFor(input.seasonId)?.words ?? "") : "" }));
+  const [at, setAt] = useState<WallAt>(() => ({ len: start.length === "next" ? (input.sport ? "game" : "next") : start.length === "few" && !input.sport ? "few" : start.event && start.length !== "season" ? "game" : "rest", group: "all", q: start.screen === "describe" ? (askedFor(input.seasonId)?.words ?? "") : "" }));
   const seats = useMemo(() => seatsOf(home, input.couch.id), [home, input.couch.id]);
   const playing = useMemo(() => {
     const names = (here?.games ?? []).map((g) => String((g as { name?: string }).name ?? "").toLowerCase());

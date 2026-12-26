@@ -149,7 +149,8 @@ Looked dead, isn't, or isn't yet.
 
 | What | Why it stays |
 |---|---|
-| Labs still waiting: `guests-lab`, `play-lab` (with two files of `home-lab`), the watch lab (`?wa=`, on its branch) | PLAN-guests.md; PLAN-play.md; December 22 |
+| Labs still waiting: `guests-lab`, the watch lab (`?wa=`, on its branch) | PLAN-guests.md; December 22 |
+| `play-lab` and its page, `/home/play` (out 2026-12-25 with the Games page of December 23: the card that played one out, its moods, your row) | PLAN-play.md, "Games, drawn again" |
 | The DIY results card: `/welcome/diy-results`, `results-story/`, `get-results.tsx`, `lib/game/results-card.ts` | PLAN-diy.md step 9 |
 | Preview stories (`/start/preview-story`), `atlas-kit` | PLAN-game-preview.md, PLAN-preview-release.md; the Atlas's own frames |
 | `/desk/lab`, the engine lab | Live for the admin, linked from nowhere; the audit's O32 is "Unsure" |

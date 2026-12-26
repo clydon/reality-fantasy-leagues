@@ -20,6 +20,12 @@ puts its build notes in its plan, not here.
 ## Live (production = origin/master: the clock's episode write-ups fixed, pushed 2026-12-06 night)
 
 Newest first. The plan or archive section named holds the detail.
+- **The Games page, drawn again: built, not released** (2026-12-25, branch `games-home`, over `start-wall`, with which it goes live; [PLAN-play.md](PLAN-play.md), "Games, drawn again"). No migration.
+  - *For the user:* "Games opens on how you're doing: a card a game, with everybody's faces on one line and what it needs from you. Under it, every kind of game there is on the show you pick, and how it'd be going on your couch."
+  - *Look at once it's live:* the couch's own Games page as each of them (places against the show's Games tab, somebody behind sees only as far as they are); the first look at "Play something new" on a show just moved on; Home's hub read in the
+    logs, which asks one small thing more beside the rest (what each game was made as).
+  - *With it:* `WHAT_IFS_AHEAD=on` on the server, so how it would be going is there before anybody looks.
+  - *The way back:* the release before it. Nothing it stores is new.
 - **Somebody's out, pick someone new, in every show's game: built, not released** (2026-12-25; shared teams on `levers` and `levers-fixes`, in release-522 already; one of a kind, your own pace, the merge and the end of Waivers for a show on `levers-3`, with release-522
   joined in; [replacements-build.md](design-round/replacements-build.md)). No migration. Somebody of yours goes home, you tap who you want instead, and they're in; one of a kind and live, whoever's behind goes first. No show's game has a waiver week, a claim or a window,
   and its old page's address goes to the game. A sport keeps its own.

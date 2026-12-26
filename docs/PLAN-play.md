@@ -1,5 +1,8 @@
 # Play: the games' own place
 
+> **The page drawn again (2026-12-25), built on branch `games-home` over `start-wall`, not live:** "Games, drawn again" below says what it is now. It goes live with the new Start a game,
+> whose wall it stands on. The page of December 23 it replaces is described under "Games, as built", for its reasons; how a season's played back and kept is still as that says.
+>
 > **Status (2026-12-23): slices 3, 4 and most of 5 are built on branch `games-page`, over release 5, not merged** ("Games, as built", below;
 > [design-round/first-card-shape.md](design-round/first-card-shape.md)). Slices 6 and 7 are open; 7 is the front door's session's.
 >
@@ -7,7 +10,7 @@
 > something to draw, and the step after a reveal ([design-round/card-picture-shape.md](design-round/card-picture-shape.md)). Slice 2: every
 > kind's line, the wall at `/desk/wall` ([design-round/wall-shape.md](design-round/wall-shape.md)) and its release check.
 > Next: the user looks through the wall. Slices 3 on wait for that. The shape and its reasons:
-> [design-round/play-shape.md](design-round/play-shape.md). The story: https://claude.ai/artifact/8wpY6bVjVtZLivmsiN4Aeq. The wall's story: https://claude.ai/artifact/8NZj7RGn2rXn54pN61uh39. Lab: `/home/play` (dev only).
+> [design-round/play-shape.md](design-round/play-shape.md). The story: https://claude.ai/artifact/8wpY6bVjVtZLivmsiN4Aeq. The wall's story: https://claude.ai/artifact/8NZj7RGn2rXn54pN61uh39.
 
 The hub is for watching; Games is for playing, one tap from it. It holds what's due, how you're doing in each game, and kinds of game you
 haven't tried, each already played by the engine on a season you watch, with your own couch in it. The user, 2026-12-22: "something that
@@ -23,6 +26,33 @@ watching."
 - **Any show with a rulebook.** The runtime took only the four built-in formats; it now takes a season's own researched rulebook (commit
   af0a08b50, mergeable alone). The Traitors 5 and Below Deck 13 play.
 - **A sport by categories,** on a real NBA week of box scores.
+
+## Games, drawn again (2026-12-25, branch `games-home`)
+
+The user, of the page before: "leaves me at a page I just feel... meh"; of the drawing: "yes, build the Games page like this". Two things, in this order.
+
+**Your games** (`src/new/play/your-games.tsx`): a card each, in a row that shows part of the next one. Its kind's own cover on that show or league; its name; your place, large, and one line for how far from whom
+(`lib/game/your-words.ts`); everybody in it on one line, whoever's first at its end, you ringed and in front (`race.tsx`, `lib/game/game-race.ts`); then what it needs of you in yellow, or what's next in grey. A tap on it
+opens the game, one on the yellow the move itself. What needs you is first, then what's on, then by when each next wants you (`lib/game/your-row.ts`). Several of your games on one matchup are one card. Finished ones
+aren't here: "Who's won" has them.
+- **Never past your own mark.** A show's place, gap and line are the couch's read of it at your mark; `tests/game-race.test.js` plays a game on past somebody and checks their line is the same as if it hadn't been. A
+  sport's are its results read's, and while a score in it is one you're saving there's no place, no gap and no line of faces: it says you're saving it.
+- **No new read.** Two of the page's own reads say a little more: the couch's hub says which kind each game is (`kind`: what Start a game made it as, else by its name or how it's won, `lib/game/game-kind.ts`) and
+  its line of people (`race`); a sport's results say their line too.
+
+**Play something new** (`src/new/play/new-game.tsx`): the shows and leagues you follow by their own posters, what's on now first; then **Start a game's own wall**, the same component, standing on this page and not over one
+(`src/new/start/on-page.ts`: no head, its foot is the page's, how long is said and not drawn, every seventh picture is a wide one). A tap opens Start a game's own page of it. Somebody with no shows has what's on now in the library.
+
+**How it would be going** (`lib/game/what-if-words.ts`, a sentence a kind): "Mo'd be winning", "You'd have 740", with the face it's about, in place of a kind's own line where a season's been played back that way. It's worked out from
+the run's own table as far as the reader has seen, on the server, and sent with the list of kinds (`readWhatIfs`), so the page reads no run. Without one a kind keeps its own line, and nothing moves as they come in.
+- **Through a release:** a sentence needs no card to draw it, so one the last release made is still said till this one's own is in. What decides that is the run itself: every seat has a name, a total and a place in the shape the
+  sentences go by, or it says nothing. Preview still waits for this release's own (`old` on a kind says it's another's).
+- **One that stops partway** (too much memory, too long) is remembered by that server alone: what was kept stays, it isn't tried again until there's a new episode, and the next server tries it. It used to be written down as failed over the
+  one before it, for as long as the engine was the same.
+- **Ahead** (`WHAT_IFS_AHEAD=on`): every show somebody here in the last two weeks is on, where it has had an episode in two weeks or they've moved on it, at their couch's size, what's on now first, each played for whoever's furthest along.
+- `scripts/dev-test/check-what-ifs-kept.js` checks all four on a local database.
+
+**To look at it:** `scripts/dev-test/games-shots.js` (no server: every state in one go), `check-games-page.js` (real answers, tapped, with how long it takes to come up; `--root` for a before).
 
 ## Games, as built (2026-12-23, branch `games-page`)
 

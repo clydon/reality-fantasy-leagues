@@ -14,6 +14,7 @@ import { useShowWorld } from "../covers/use-world";
 import { ShowArt } from "../ui/show-bar";
 import { StartFrame, StartHead } from "./frame";
 import { showLengths, type LenId } from "./lengths";
+import { useOnPage } from "./on-page";
 import { WallWaiting } from "./stop";
 import { KindWall, Lengths, WallFoot, type KindWallProps } from "./wall";
 
@@ -45,6 +46,7 @@ export interface StartWallProps {
 /** Start a game on a show. */
 export function ShowWall(p: StartWallProps & { gm: GM; input: Input; pg: PageFacts; bases: Base[]; o: WizardOptions; show: HomeShow | null; stats: CastStats | undefined; again: boolean; few: boolean; own: boolean; /** What plays to the end of the season, asked already. */ verdicts: Map<string, Verdict>; not: KindWallProps["not"]; onKind: (id: string, len: LenId) => void }) {
   const { gm, input, pg, bases, at, verdicts, forYou, own, playing } = p;
+  const page = !!useOnPage();
   const lengths = useMemo(() => showLengths(input, p.few), [input, p.few]);
   const len = lengths.find((l) => l.id === at.len) ?? lengths[0];
   const world = useShowWorld({ seasonId: input.seasonId, art: p.show?.show.backdropUrl || p.show?.show.artUrl || p.o.artUrl, stats: p.stats, seats: p.seats, again: p.again });
@@ -85,15 +87,15 @@ export function ShowWall(p: StartWallProps & { gm: GM; input: Input; pg: PageFac
         onBack={p.onBack}
       />
       {!p.stats ? (
-        <div className="px-4">
+        <div className={page ? "" : "px-4"}>
           <WallWaiting />
         </div>
       ) : (
-          <div data-wall={len.id} className="flex flex-col gap-3 px-4 pb-6 pt-0.5">
+          <div data-wall={len.id} className={`flex flex-col ${page ? "gap-2" : "gap-3 px-4 pb-6 pt-0.5"}`}>
             <Lengths of={lengths} at={len.id} onPick={(id) => p.setAt({ ...at, len: id, group: "all" })} />
             {p.over}
             <div>
-              <KindWall wall={wall} beyond={beyond} bases={bases} group={at.group} onGroup={(group) => p.setAt({ ...at, group })} q={at.q} onPick={pick} onMake={p.onMake} shelves={p.shelves} not={p.not} />
+              <KindWall wall={wall} beyond={beyond} bases={bases} group={at.group} onGroup={(group) => p.setAt({ ...at, group })} q={at.q} onPick={pick} onMake={p.onMake} shelves={p.shelves} once={len.id === "next"} not={p.not} />
             </div>
           </div>
       )}

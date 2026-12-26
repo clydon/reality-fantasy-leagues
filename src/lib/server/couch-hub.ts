@@ -5,6 +5,8 @@ import { asItStands } from "./answer-points";
 import type { AirTime } from "@/lib/game/chat-fold";
 import { accoladesOf, fieldOf, rankingsOf, wonAgain, yourNumbers, type Accolade, type GameStanding, type Person, type Rankings, type YourNumbers } from "@/lib/game/couch-standings";
 import { wonOf, type Won } from "@/lib/game/whos-won";
+import { gameKind } from "@/lib/game/game-kind";
+import { raceOf, type RaceSeat } from "@/lib/game/game-race";
 import { talkOf, type CouchTalk } from "@/lib/game/couch-talk";
 import type { SessionUser } from "./auth-helpers";
 import { ALL, hubCards, madeOf } from "./cards";
@@ -62,6 +64,11 @@ export interface PlayingGame {
    *  a show's or a sport's. */
   picks?: string;
   artUrl: string | null;
+  /** Which of Start a game's kinds it is, for its picture on Games (game-kind.ts); absent where nothing says. */
+  kind?: string;
+  /** Everybody in it on one line, the first first, as far as you've seen (game-race.ts); absent for one that's over, with nobody else in it, or a
+   *  sport's. */
+  race?: RaceSeat[];
   /** Your place as far as you've seen ("T2"), and of how many; null before anything has scored, and in a game with nobody else in it. */
   rank: string | null;
   of: number;
@@ -337,6 +344,11 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
   const youAt = keptRead ?? coldRead!.then((c) => c.marks);
   const accoladesRead = sw.time("accolades", accoladesFor(user, couchId, people, youAt));
   const pointsRead = youAt.then((m) => couchPointCounts(couchId, people.map((p) => p.userId), user.id, m));
+  // What Start a game made each as (beside the rest, so it's no trip of its own in the row).
+  const madeRead = pool.query<{ league_id: string; base: string | null }>("SELECT DISTINCT ON (league_id) league_id, detail->'made'->>'base' AS base FROM league_changes WHERE league_id = ANY($1::uuid[]) AND kind = 'game.start' ORDER BY league_id, created_at", [ids]).then(
+    ({ rows }) => new Map(rows.map((r) => [r.league_id, r.base])),
+    () => new Map<string, string | null>()
+  );
   for (const p of [headersRead, schedulesRead, keptRead, talkRead, accoladesRead, coldRead, pointsRead]) p?.catch(() => {}); // each awaited below
   const [headers, cold, seated, schedules, points, behind] = await Promise.all([
     headersRead,
@@ -348,6 +360,7 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
     pointsRead,
     behindRead,
   ]);
+  const made = await madeRead;
   const mine = new Map<string, string>();
   for (const r of cold ? cold.seats : (seated?.rows ?? [])) if (r.user_id === user.id && r.player_id) mine.set(r.league_id, r.player_id);
   const marks = markedBy(cold ? cold.marks : await keptRead!, behind);
@@ -454,6 +467,11 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
       const moved = was ? was.place - me!.place : 0;
       const league = headers.get(g.seasonId)?.sportsLeague;
       const picks = league && (g.when || (g.span && g.span.from === g.span.to)) ? league : null;
+      const kind = gameKind({ made: made.get(g.leagueId), name: g.name, gameType: g.gameType, sport: !!league, lead: g.lead });
+      // Nobody's anywhere before it starts, whatever its table holds already (a team half drafted). A sport's is its results read's (sports/results.ts), which knows whose scores
+      // are being saved: this one doesn't, so it never says.
+      const early = glance.life === "before" || glance.life === "draft";
+      const race = g.ended || league ? null : (raceOf(g.rows, user.id)?.map((r) => (early ? { ...r, n: 0 } : r)) ?? null);
       return {
         leagueId: g.leagueId,
         seasonId: g.seasonId,
@@ -463,6 +481,8 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
         label: g.label,
         when: g.when ?? null,
         ...(picks ? { picks } : {}),
+        ...(kind ? { kind } : {}),
+        ...(race ? { race } : {}),
         artUrl: g.artUrl,
         // A place only once the game has counted an episode you've seen: before its start everyone's level (no "Best 1st").
         // Nor before anyone has a point, where points are the measure (part 15: "1ST" on the show's poster for everyone in an over or under).

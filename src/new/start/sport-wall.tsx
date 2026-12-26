@@ -23,6 +23,7 @@ import { SeasonCallSheet } from "../sports/season-call";
 import { teamField } from "../sports/team-field";
 import { StartFrame, StartHead } from "./frame";
 import { markOf, matchName, ordered, type MatchGame } from "./match-game";
+import { useOnPage } from "./on-page";
 import type { StartWallProps } from "./show-wall";
 import { KindWall, Lengths, LIT, WallFoot, type WallLength } from "./wall";
 
@@ -136,6 +137,7 @@ function WithMatch(p: SportWallProps & { game: MatchGame & { id: string } }) {
 
 function Standing(p: SportWallProps & { made?: Made[]; onMade?: (k: WallKind) => void; line?: number | null }) {
   const { gm, input, sport, bases, game, marks, at, forYou } = p;
+  const page = !!useOnPage();
   const { league } = sport;
   const lengths = useMemo(() => sportLengths({ input, sport, bases, game }), [input, sport, bases, game]);
   const len = lengths.find((l) => l.id === at.len) ?? lengths[0];
@@ -234,7 +236,7 @@ function Standing(p: SportWallProps & { made?: Made[]; onMade?: (k: WallKind) =>
         title="Start a game"
         onBack={p.onBack}
       />
-        <div data-wall={len?.id ?? "none"} className="flex flex-col gap-3 px-4 pb-6 pt-0.5">
+        <div data-wall={len?.id ?? "none"} className={`flex flex-col ${page ? "gap-2" : "gap-3 px-4 pb-6 pt-0.5"}`}>
           {lengths.length > 1 && <Lengths of={lengths} at={len.id} onPick={(id) => p.setAt({ ...at, len: id, group: "all" })} />}
           {len?.id === "game" && game?.id && <WhichGame league={league} games={p.games} chosen={game} marks={marks} onPick={p.onGame} />}
           {p.over}

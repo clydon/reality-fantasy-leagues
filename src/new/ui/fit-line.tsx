@@ -45,6 +45,37 @@ export function FitLine({ sizes, two = false, least, leading = 1.1, className = 
   );
 }
 
+/** One line said the fullest way that fits its box, measured: the first of these that does, else the last, a size down where even that doesn't. */
+export function FitFirst({ children }: { children: string[] }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const key = children.join("\n");
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const box = el?.parentElement;
+    if (!el || !box) return;
+    const all = key.split("\n");
+    const fit = () => {
+      el.style.fontSize = "";
+      for (const words of all) {
+        el.textContent = words;
+        if (el.offsetWidth <= box.clientWidth) return;
+      }
+      for (let px = parseFloat(getComputedStyle(el).fontSize) - 1; px >= 11 && el.offsetWidth > box.clientWidth; px--) el.style.fontSize = `${px}px`;
+    };
+    fit();
+    let on = true;
+    void document.fonts?.ready.then(() => on && fit());
+    return () => {
+      on = false;
+    };
+  }, [key]);
+  return (
+    <span ref={ref} className="inline-block whitespace-nowrap">
+      {children[0]}
+    </span>
+  );
+}
+
 /** What someone goes by where room is short (under their face, in a narrow column), never cut: `px` is its size there, which steps down a
  *  little, never under 10, then it takes two lines ("Johnny Bananas", "Smith-Njigba" under a small face). Goes inside the block that sets
  *  its look and its width, which doesn't truncate. In the condensed caps its words stand apart (globals.css name-gap), measured so.
