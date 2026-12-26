@@ -81,6 +81,7 @@ const NOT_KEPT = {
     room_versions: "0479's triggers, as rows go in",
     episode_text_chunks: "vectors of episode_research's words, for the old side bets' Suggested answer: nothing has written or read them since 2026-12-23",
     tv_listings: "TVmaze's next eight days, read again once a day",
+    tv_fame: "how well known TMDB says each of those is, and what's trending, asked again once a day",
     sports_cache: "the sports providers' answers, asked again when next wanted (what a score reads of them is in sports_events, kept)",
     reddit_threads: "Reddit's own threads, read again while someone watches; kept three days",
     reddit_comments: "Reddit's own comments, read again while someone watches; kept three days",

@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { useQuery } from "@tanstack/react-query";
+import { Shuffle } from "lucide-react";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import { seasonTail } from "@/lib/game/season-name.js";
-import type { Would } from "@/lib/game/what-if-words";
 import type { LeagueNow } from "@/lib/sports/league-now";
 import { leagueName } from "@/lib/sports/matchup";
-import { sportsApi, useCatalog, useCouchPicks, useLeaguesNow, useWhatIfs, useWizardOptions, useYourTeams, type Couch, type Home, type HomeShow } from "../data";
+import { sportsApi, useCatalog, useCouchPicks, useLeaguesNow, useWizardOptions, useYourTeams, type Couch, type CouchHub, type Home, type HomeShow } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { useUpcomingGames } from "../screens/league-page";
@@ -20,12 +20,14 @@ import { OnPageProvider, type OnPage } from "../start/on-page";
 import { WallWaiting } from "../start/stop";
 import type { StartCtx } from "../start/start";
 import { FitLine } from "../ui/fit-line";
+import { Btn } from "../ui/parts";
 import { ShowArt } from "../ui/show-bar";
 import { LIT } from "../start/lit";
+import { canDeal, Surprise } from "./surprise";
 
-// Play something new, on the Games page: what to play it on, by its own poster, then Start a game's wall itself for it (src/new/start: the same lengths, the same pictures in the same order, the
-// same foot), standing on this page and not over it (start/on-page.ts). A tap on a picture opens Start a game's own page of it. A kind already played back for a couch this size says how it
-// would be going, as far as you've seen (lib/game/what-if-words.ts); the rest say what they are.
+// Play something new, on the Games page: what to play it on, by its own poster, the page's one way to say so; one kind of game already played out on it (surprise.tsx), and Surprise me for another;
+// then Start a game's wall itself for it (src/new/start: the same lengths, the same pictures in the same order, the same foot), standing on this page and not over it (start/on-page.ts). A tap on a
+// picture opens Start a game's own page of it.
 
 const StartGame = dynamic(() => import("../start/start").then((m) => m.StartGame), { loading: () => <WallWaiting /> });
 
@@ -91,15 +93,28 @@ function LeagueArt({ on }: { on: On }) {
   );
 }
 
-/** What to play it on: each by its own poster, the one it's on lit. */
+/** What to play it on: each by its own poster, the one it's on lit, and always whole in its row. */
 function Posters({ ons, at, onPick }: { ons: On[]; at: string; onPick: (id: string) => void }) {
+  const row = useRef<HTMLDivElement>(null);
+  const up = useRef(false);
+  useLayoutEffect(() => {
+    const el = row.current;
+    const lit = el?.querySelector<HTMLElement>("[aria-checked=true]");
+    if (!el || !lit) return;
+    // (With some of the one beside it, so there's more to see that way.)
+    const [a, b] = [lit.offsetLeft - el.offsetLeft - 46, lit.offsetLeft - el.offsetLeft + lit.offsetWidth + 46];
+    const to = a < el.scrollLeft ? a : b > el.scrollLeft + el.clientWidth ? b - el.clientWidth : null;
+    if (to !== null) el.scrollTo({ left: to, behavior: up.current && !window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto" });
+    up.current = true;
+  }, [at]);
   return (
-    <div role="radiogroup" aria-label="Play it on" data-play-on={at} className="flex gap-1.5 overflow-x-auto px-4 pb-0.5 [scroll-padding-inline:16px] [scrollbar-width:none]">
+    <div ref={row} role="radiogroup" aria-label="Play it on" data-play-on={at} className="flex gap-1.5 overflow-x-auto px-4 pb-0.5 [scroll-padding-inline:16px] [scrollbar-width:none]">
       {ons.map((o) => (
         <button key={o.id} type="button" role="radio" data-on={o.id} aria-checked={o.id === at} onClick={() => onPick(o.id)} className={`nd-press w-[78px] flex-none overflow-hidden rounded-[4px] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${o.id === at ? LIT : "bg-card"}`}>
           <span className="relative block h-[84px] w-full overflow-hidden">
             {o.league ? <LeagueArt on={o} /> : <ShowArt seasonId={`on-${o.id}`} artUrl={o.art} name={o.name} bare className="absolute inset-0 size-full" position="50% 30%" />}
-            {o.id !== at && <span className="absolute inset-0 bg-background/35" />}
+            {/* (The picked one's white edge goes over its picture: under it, only a grey name said which.) */}
+            <span className={`absolute inset-0 ${o.id === at ? "shadow-[inset_0_3px_0_#fff]" : "bg-background/50"}`} />
           </span>
           <b className={`flex h-[30px] items-center px-1 text-center font-bold leading-none ${o.id === at ? "" : "text-muted-foreground"}`}>
             <span className="block w-full min-w-0"><FitLine two sizes={[13, 12, 11]} leading={1} className="align-top">{o.name}</FitLine></span>
@@ -112,22 +127,48 @@ function Posters({ ons, at, onPick }: { ons: On[]; at: string; onPick: (id: stri
 
 /** Which it was on, for the way back from a game. */
 let last: { couchId: string | null; on: string } | null = null;
-const NONE: ReadonlyMap<string, Would> = new Map();
 
-export function NewGame({ couch, ons, shuffle }: { couch: Couch | null; ons: On[] | null; /** Surprise me, further up the page: what the foot's Shuffle does. */ shuffle?: () => void }) {
+export function NewGame({ home, hub, couch, ons }: { home: Home; /** What the couch plays; null till it's read. */ hub: Pick<CouchHub, "games"> | null; couch: Couch | null; ons: On[] | null }) {
   const couchId = couch?.id ?? null;
   const [picked, setPicked] = useState<string | null>(() => (last?.couchId === couchId ? last.on : null));
-  const on = ons?.find((o) => o.id === picked) ?? ons?.[0] ?? null;
+  const card = (id: string) => (couch && home.shows.find((s) => s.seasonId === id && canDeal(s))) || null;
+  // It opens on the first there's a game to play out on, and stays there, whatever the row's order comes to while it's up.
+  const on = ons?.find((o) => o.id === picked) ?? ons?.find((o) => card(o.id)) ?? ons?.[0] ?? null;
+  if (on && on.id !== picked) setPicked(on.id);
   const pick = (id: string) => ((last = { couchId, on: id }), setPicked(id));
+  const show = on ? card(on.id) : null;
+  // Another to deal, and how, while there is one: for the button up here, and the foot's Shuffle, which comes up to it.
+  const top = useRef<HTMLElement>(null);
+  const deal = useRef<(() => void) | null>(null);
+  const [deals, setDeals] = useState(false);
+  const hear = useCallback((f: () => void) => {
+    deal.current = f;
+    setDeals(true);
+    return () => ((deal.current = null), setDeals(false));
+  }, []);
+  const shuffle = useCallback(() => {
+    deal.current?.();
+    top.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  }, []);
   const wall = useRef<HTMLDivElement>(null);
   return (
     // (Finding one is from the foot, wherever the page is: what it finds is up on the wall.)
-    <section aria-label="Play something new" data-new-game={on?.id ?? "none"} onFocusCapture={(e) => (e.target as Element).matches("[data-find]") && wall.current?.scrollIntoView({ block: "start" })}>
-      <h2 className="type-section mb-2.5 px-4">Play something new</h2>
+    <section ref={top} aria-label="Play something new" data-new-game={on?.id ?? "none"} className="scroll-mt-2" onFocusCapture={(e) => (e.target as Element).matches("[data-find]") && wall.current?.scrollIntoView({ block: "start" })}>
+      {/* (As high with the button as without it: nothing under it moves as one comes or goes.) */}
+      <div className="mb-2 flex h-11 items-center justify-between gap-2 px-4">
+        <h2 className="type-section min-w-0 text-balance leading-none max-[389px]:max-w-[165px] max-[359px]:text-num">Play something new</h2>
+        {deals && (
+          <Btn data-surprise onClick={() => deal.current?.()} className="h-11 flex-none whitespace-nowrap px-3 max-[359px]:px-2.5">
+            <Shuffle className="size-[18px] max-[399px]:hidden" aria-hidden />
+            Surprise me
+          </Btn>
+        )}
+      </div>
       {on && ons ? (
         <>
           <Posters ons={ons} at={on.id} onPick={pick} />
-          <div ref={wall} className="mt-2 scroll-mt-3 px-4">{on.league ? <LeagueWall key={on.id} on={on} couch={couch} /> : <Wall key={on.id} seasonId={on.seasonId!} couchId={couchId} shuffle={shuffle} />}</div>
+          {show && couch && <Surprise key={show.seasonId} show={show} couchId={couch.id} couch={couch.members.length} mine={hub?.games ?? null} hear={hear} />}
+          <div ref={wall} className="mt-2 scroll-mt-3 px-4">{on.league ? <LeagueWall key={on.id} on={on} couch={couch} /> : <Wall key={on.id} seasonId={on.seasonId!} couchId={couchId} shuffle={deals ? shuffle : undefined} />}</div>
         </>
       ) : (
         <Holding>
@@ -138,16 +179,15 @@ export function NewGame({ couch, ons, shuffle }: { couch: Couch | null; ons: On[
     </section>
   );
 }
-const WAITING: OnPage = { would: NONE };
-const Holding = ({ children }: { children: ReactNode }) => <OnPageProvider value={WAITING}>{children}</OnPageProvider>;
+const HOLDING: OnPage = {};
+const Holding = ({ children }: { children: ReactNode }) => <OnPageProvider value={HOLDING}>{children}</OnPageProvider>;
 
 /** Start a game's wall for one season, on this page. */
 function Wall({ seasonId, couchId, sport, shuffle }: { shuffle?: () => void; seasonId: string; couchId: string | null; sport?: Pick<StartCtx, "event" | "also" | "instead"> }) {
   const [late, setLate] = useState(false);
   const [catchUp, setCatchUp] = useState<number | "here" | null>("here");
   const wiz = useWizardOptions(seasonId, couchId, true, late, catchUp, null);
-  const going = useWhatIfs(sport ? null : seasonId, couchId).data?.kinds;
-  const page = useMemo<OnPage>(() => ({ would: new Map((going ?? []).flatMap((k) => (k.would ? [[k.id, k.would] as const] : []))), ...(shuffle ? { shuffle } : {}) }), [going, shuffle]);
+  const page = useMemo<OnPage>(() => ({ shuffle }), [shuffle]);
   // Started, or shut: the wall again as it first was.
   const [n, setN] = useState(0);
   return (

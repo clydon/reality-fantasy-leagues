@@ -1,8 +1,7 @@
-// The kinds of game a season's played back as, for everybody (docs/PLAN-play.md, "Kept for everyone"): the Games page says how each would be going (what-if-words.ts has its
-// sentence), Start a game's page of it can play it (new/play/replay.tsx), and Surprise me deals them (new/play/surprise.tsx). Each has something to say by the second episode or so (a guess the
-// finale settles has none until then). In the order they're made, the ones most people would play first: a season's are in within some minutes at the lowest priority, the first eleven in a
-// couple. There were only the eleven till 2026-12-26 (the user: "I feel like I've seen repeats": nine of them on Below Deck, where nobody's voted out). Not here: bingo, which isn't promoted,
-// and what's for one person alone. The admins' wall (Find › The wall) plays every kind there is.
+// The kinds of game a season's played back as, for everybody (docs/PLAN-play.md, "Kept for everyone"): the Games page deals them, one card at a time (new/play/surprise.tsx), and Start a game's page
+// of one can play it (new/play/replay.tsx). Each has something to show by the second episode or so (a guess the finale settles has none until then). In the order they're made, the ones most people
+// would play first: a season's are in within some minutes at the lowest priority, the first eleven in a couple. There were only the eleven till 2026-12-26 (the user: "I feel like I've seen repeats":
+// nine of them on Below Deck, where nobody's voted out). Not here: bingo, which isn't promoted, and what's for one person alone. The admins' wall (Find › The wall) plays every kind there is.
 export const WALL_KINDS = [
   ...["pool", "outlast", "guillotine", "fantasy", "coop", "hat", "market", "bank", "h2h", "picks", "majority"],
   ...["draft", "teams", "race", "lives", "double", "props", "sheet", "h2hpicks", "cap", "twist", "jackpot", "traitors", "bounty", "objectives", "auction", "norepeat", "pot", "parlay", "onemoment", "bestball", "reverse", "trivia"],

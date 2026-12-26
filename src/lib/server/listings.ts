@@ -2,7 +2,7 @@ import { airedOf, episodesOf, hitOf, pickSeason, seasonChoices, seasonSpan, seas
 import { wideOf, type Wide } from "@/lib/game/adding";
 import type { TvCastRow } from "@/lib/game/make-game";
 import type { TvGuestCast } from "@/lib/game/show-art";
-import type { TvScheduleEntry } from "@/lib/game/tv-listings";
+import type { TvScheduleEntry, TvScheduleShow } from "@/lib/game/tv-listings";
 import { framedHeader } from "./art-sql";
 import { pool } from "./pool";
 import { stepEpisodes, type StepEpisode } from "./schedule";
@@ -61,6 +61,15 @@ export async function showListing(id: number, base = TVMAZE, images = false): Pr
   if (!show) return null;
   const { _embedded, ...rest } = show;
   return { show: rest, seasons: _embedded?.seasons ?? [], images: _embedded?.images ?? [] };
+}
+
+/** The show with either of these ids elsewhere, or null when TVmaze has none (for one TMDB says is trending: tv-fame.ts). */
+export async function lookupShow(ids: { imdb?: string | null; tvdb?: number | null }, base = TVMAZE): Promise<TvScheduleShow | null> {
+  for (const [name, id] of [["imdb", ids.imdb], ["thetvdb", ids.tvdb]] as const) {
+    const found = id ? await tv<TvScheduleShow>(base, `/lookup/shows?${name}=${encodeURIComponent(String(id))}`) : null;
+    if (found?.id && found.name) return found;
+  }
+  return null;
 }
 
 /** One season's episodes. */

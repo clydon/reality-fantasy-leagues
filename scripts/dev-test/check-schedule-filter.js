@@ -1,6 +1,7 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
 // Dev-only check of the Schedule's filter funnel (the user, 2026-12-07: "Scores hidden and the filter pills take up a lot of vertical
-// space"): with scores held (the default), the filter chips fold behind a funnel on the shield row, one line instead of two.
-//   folded    the shield row carries the funnel; no chips until it's tapped; nothing wider than the screen
+// space"): the filter chips fold behind a funnel, at the end of the Scores · Standings · Playoffs row, whether scores are held or not (2026-12-26).
+//   folded    that row carries the funnel; no chips until it's tapped; nothing wider than the screen
 //   open      a tap opens the chips (aria-expanded); Your teams narrows the list; the funnel wears a dot while a filter's on
 //   kept      folded again with Your teams on, the dot stays; the next week keeps the filter and the fold
 //   tapped    a second tap folds them again
@@ -51,7 +52,7 @@ const check = (ok, what, detail = "") => {
     const ids = () => p.locator("[data-scores-day] [data-game-card], [data-scores-yours] [data-game-card]").evaluateAll((els) => els.map((e) => e.getAttribute("data-game-card")));
 
     // folded
-    check((await p.locator("[data-shield] [data-filter-toggle]").count()) === 1, "folded: the funnel sits on the shield row");
+    check((await p.locator("[data-schedule-views] [data-filter-toggle]").count()) === 1, "folded: the funnel sits at the end of the views' row");
     check((await chips.count()) === 0, "folded: no chips until it's tapped");
     check((await toggle.getAttribute("aria-expanded")) === "false", "folded: aria-expanded false");
     const wide = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

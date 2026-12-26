@@ -13,7 +13,7 @@ import { teamField, type FieldState } from "./team-field";
 
 /** The logo layer, absolutely placed in a `relative overflow-hidden` field. `edge`: the field's outer edge (left for the away side
  *  and for a row, right for the home side). `size`: the logo's square in px (about the field's height; half of it shows). */
-export function HalfLogo({ league, id, abbr, edge, size, faded = false, rest = false, className = "" }: { league: string; id: string; abbr: string | null | undefined; edge: "left" | "right"; size: number; faded?: boolean; /** Not yours: a step down, so a picture's own bright plate never outshines the lit field that is (the checks). */ rest?: boolean; className?: string }) {
+export function HalfLogo({ league, id, abbr, edge, size, faded = false, rest = false, letters = true, className = "" }: { league: string; id: string; abbr: string | null | undefined; edge: "left" | "right"; size: number; faded?: boolean; /** Not yours: a step down, so a picture's own bright plate never outshines the lit field that is (the checks). */ rest?: boolean; /** Off where a name stands beside it with no room for them: the colour's enough. */ letters?: boolean; className?: string }) {
   const picture = useTeamPicture(teamKeyOf(league, id));
   const left = edge === "left";
   // Fully there at the edge, gone by the logo's inner edge: the colour takes over toward the middle.
@@ -33,7 +33,7 @@ export function HalfLogo({ league, id, abbr, edge, size, faded = false, rest = f
     return <img src={picture} alt="" aria-hidden data-half-logo="picture" className={`${cls} object-cover`} style={style} />;
   // No picture: the team's letters, quiet and whole, in the half that shows (cut by the edge as a logo is, "DEN" read "EN": everybody shown it took it for
   // a mistake). A row's field has no room for them beside the name (its colour's enough), nor a card's on the narrowest phones.
-  if (size < 70) return null;
+  if (!letters || size < 70) return null;
   return (
     <span aria-hidden data-half-logo="letters" className={`${cls} grid place-items-center ${size < 100 ? "max-[359px]:hidden" : ""}`} style={{ width: Math.round(size / 2), height: size, [left ? "left" : "right"]: Math.round(size / 24), opacity: faded ? 0.45 : 1 }}>
       <span className="type-score text-white/30" style={{ fontSize: Math.round(size * (String(abbr ?? "").length > 2 ? (size > 100 ? 0.18 : 0.22) : 0.26)) }}>

@@ -43,14 +43,21 @@ aren't here: "Who's won" has them.
 **Play something new** (`src/new/play/new-game.tsx`): the shows and leagues you follow by their own posters, what's on now first; then **Start a game's own wall**, the same component, standing on this page and not over one
 (`src/new/start/on-page.ts`: no head, its foot is the page's, how long is said and not drawn, every seventh picture is a wide one). A tap opens Start a game's own page of it. Somebody with no shows has what's on now in the library.
 
-**How it would be going** (`lib/game/what-if-words.ts`, a sentence a kind): "Mo'd be winning", "You'd have 740", with the face it's about, in place of a kind's own line where a season's been played back that way. It's worked out from
-the run's own table as far as the reader has seen, on the server, and sent with the list of kinds (`readWhatIfs`), so the page reads no run. Without one a kind keeps its own line, and nothing moves as they come in.
-- **Through a release:** a sentence needs no card to draw it, so one the last release made is still said till this one's own is in. What decides that is the run itself: every seat has a name, a total and a place in the shape the
-  sentences go by, or it says nothing. Preview still waits for this release's own (`old` on a kind says it's another's).
+**One picker** (2026-12-26, branch `games-one-picker`; the user, on their phone, of "On Challenge 42 ›" over the played-out card: "wasn't intuitive that that is how to change the show suggested games", and of the
+grey block it left: "Then it suddenly stopped loading images"). Under "Play something new" the row of posters chooses the show for both the played-out card (`src/new/play/surprise.tsx`) and the wall of tiles under it;
+**Surprise me** is at the heading's right while there's another to deal, and the foot's Shuffle deals it too and comes up to it. With no card (a league, a show with nothing played back) Shuffle opens one of the wall's.
+- **It opens on** the first of the posters there can be a card for (`canDeal`: two episodes seen, some left), else the first. What's been picked is kept for the way back from a game.
+- **Never a blank card.** Its place is held only while the list or the first card is on its way, nine seconds at the most. One that won't load is dropped and one more is tried; the one that's up stands till the next is here.
+  With nothing to draw there's no card and no gap, for as long as that show's up: one made a minute later doesn't push the wall along, and is there the next time the show's picked.
+- **No standings on the tiles.** They said how each kind would be going ("Rose'd be winning") from 2026-12-25 to 12-26: with nothing beside it to say it's made up, it read as a game that was on: the user asked
+  why it said who would be winning. A tile says what its kind is. The card says "If all 3 of you had played · made up".
+
+**Through a release** (`src/lib/server/what-ifs.ts`): a season played back by an earlier release is drawn till this one's own is in, wherever it was kept in the shape this release's card draws (`what_ifs.shape`, migration 0534, the
+number `src/lib/kept-pages.ts` has for a game). One in another shape isn't, and is made again. So a release that changes a game's shape is the one that empties the cards for some minutes; raise the number when it does.
 - **One that stops partway** (too much memory, too long) is remembered by that server alone: what was kept stays, it isn't tried again until there's a new episode, and the next server tries it. It used to be written down as failed over the
   one before it, for as long as the engine was the same.
 - **Ahead** (`WHAT_IFS_AHEAD=on`): every show somebody here in the last two weeks is on, where it has had an episode in two weeks or they've moved on it, at their couch's size, what's on now first, each played for whoever's furthest along.
-- `scripts/dev-test/check-what-ifs-kept.js` checks all four on a local database.
+- `scripts/dev-test/check-what-ifs-kept.js` checks all of it on a local database.
 
 **To look at it:** `scripts/dev-test/games-shots.js` (no server: every state in one go), `check-games-page.js` (real answers, tapped, with how long it takes to come up; `--root` for a before).
 
@@ -71,7 +78,7 @@ and where you are; its first move starts it (`src/lib/server/first-move.ts`); th
 gallery as it was.
 
 **Which one is dealt:** a kind nobody on the couch has played, first; then what's been dealt least; chance between equals; never the one just seen. Only where something has happened
-by your own mark (`what_ifs.happens`), so no card stands still. The show is the one that's on, else the one you're furthest along; a tap on its name takes the next.
+by your own mark (`what_ifs.happens`), so no card stands still. The show is the poster that's picked ("One picker", above).
 
 ### Where the replays come from, decided by measuring (2026-12-23)
 
@@ -97,7 +104,7 @@ Nothing's made for a show nobody opens, and after an episode the next look asks 
 - **Not a finished season shipped with the release,** which was the first idea: whoever hadn't watched it would have been told how it ended, and a replay of a show nobody here watches isn't "a
   game on your own show". Until a show's first is in, the wall shows the game's first move, which needs nothing made.
 - **Not on the phone:** 455 KB and 8 to 20 seconds on a slow one. It stays the way to replay a changed setting, if that's ever wanted (slice 5's last part).
-- A release with another engine makes them again, since the card that draws a run is that release's. `WHAT_IFS=off` stops the making.
+- A release with another engine makes them again; till its own are in, the last one's are drawn where their shape still fits ("Through a release", above). `WHAT_IFS=off` stops the making.
 - **Made ahead, built and off** (2026-12-23, release 5): with `WHAT_IFS_AHEAD=on` the walls of whatever somebody here has watched in the last two weeks are made before anybody opens them, after a
   release and on the bot clock's calls, one at a time and only once nobody's been on the site for five minutes; somebody coming puts the one being made back. Off until the main session has turned it on one
   quiet night with `status.sh` open. `scripts/dev-test/warm-walls.js` measures it, and what a replay somebody asked for costs Home (`--asked=5`).

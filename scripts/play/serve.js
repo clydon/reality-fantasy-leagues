@@ -29,7 +29,7 @@ function serve({ dir = path.join(ROOT, ".play"), port = 3033, base = "/play/", s
   const server = http.createServer((req, res) => {
     const at = new URL(req.url, "http://x").pathname;
     asked.push({ method: req.method, path: at, cookie: req.headers.cookie ?? null });
-    const file = at === "/" ? "front.html" : at === base.slice(0, -1) || at === base || (rooms && LETTERS.test(at)) ? (rooms ? "rooms.html" : "index.html") : at.startsWith(base) ? at.slice(base.length) : null;
+    const file = at === "/" ? "front.html" : at === base.slice(0, -1) || at === base || (rooms && LETTERS.test(at)) ? (LETTERS.test(at) ? "rooms.html" : rooms ? "party.html" : "index.html") : at.startsWith(base) ? at.slice(base.length) : null;
     const full = file && path.join(dir, path.normalize(file));
     if (!full || !full.startsWith(dir) || !fs.existsSync(full) || !fs.statSync(full).isFile()) {
       res.writeHead(404, { "content-type": "text/plain" });
@@ -38,7 +38,7 @@ function serve({ dir = path.join(ROOT, ".play"), port = 3033, base = "/play/", s
     const body = file === "front.html" ? Buffer.from(fs.readFileSync(full, "utf8").replace("<html ", `<html data-signups="${signups}"${rooms ? " data-rooms" : ""} `)) : fs.readFileSync(full);
     const ext = path.extname(full);
     const small = /\.(html|js|svg|txt)$/.test(ext) && /gzip/.test(req.headers["accept-encoding"] ?? "");
-    res.writeHead(200, { "content-type": TYPES[ext] ?? "application/octet-stream", "cache-control": /^(index|rooms|front)\.html$/.test(file) ? "no-cache" : "public, max-age=31536000, immutable", ...(/^(index|rooms)\.html$/.test(file) ? { "content-security-policy": rule(`http://${req.headers.host}`, body.toString("utf8", 0, 200)).replace("; frame-ancestors 'none'", ""), "cross-origin-opener-policy": "same-origin" } : {}), ...(small ? { "content-encoding": "gzip" } : {}) });
+    res.writeHead(200, { "content-type": TYPES[ext] ?? "application/octet-stream", "cache-control": /^(index|party|rooms|front)\.html$/.test(file) ? "no-cache" : "public, max-age=31536000, immutable", ...(/^(index|party|rooms)\.html$/.test(file) ? { ...(at === base.slice(0, -1) ? {} : { "x-robots-tag": "noindex, nofollow" }), "content-security-policy": rule(`http://${req.headers.host}`, body.toString("utf8", 0, 200)).replace("; frame-ancestors 'none'", ""), "cross-origin-opener-policy": "same-origin" } : {}), ...(small ? { "content-encoding": "gzip" } : {}) });
     res.end(small ? zlib.gzipSync(body) : body);
   });
   return new Promise((ok) => server.listen(port, () => ok({ url: `http://localhost:${server.address().port}${base.slice(0, -1)}`, front: `http://localhost:${server.address().port}/`, asked, close: () => new Promise((d) => (server.closeAllConnections?.(), server.close(d))) })));

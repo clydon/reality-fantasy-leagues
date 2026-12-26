@@ -2,8 +2,8 @@
 
 // Your games in a league by the matchup they're on, for its Schedule (screens/league-scores.tsx; docs/design-round/couch-quiet-journey.md, round 22c;
 // the user, 2026-12-06: "Is it fair to say game should be just organized by actual game (patriots vs bills)"). A matchup holds your games on it (each
-// by its kind, your pick beside it), your team's game, and the couch's games on it you could join: what a game's card wears over it and under it
-// (StakeHead, StakeFoot). The league's Games tab lists the same games by how long they last (sports/us/our-games.ts).
+// by its kind, your pick beside it), your team's game, and the couch's games on it you could join: what a game's tile wears in rows under it
+// (StakeHead, StakeFoot; `tight`, on a tile half the phone's width). The league's Games tab lists the same games by how long they last (sports/us/our-games.ts).
 
 import { Fragment, useMemo } from "react";
 import { Gamepad2 } from "lucide-react";
@@ -179,31 +179,33 @@ export function stakeWords(r: Row, g: WeekGame | null): string {
   return side ? `${r.kind} (${side})` : r.kind;
 }
 
+/** Under any of a game's tiles: a row a thumb can hit, its width whatever the tile's is. */
+const ROW = "flex min-h-11 items-center gap-2 border-t border-border text-body-small";
+
 /**
- * The top of a matchup's card when you play a game on it (the user, 2026-12-06: "make it look more upfront in the schedule view that
- * a game is being played on it"): a band across the card, your games on it each a link to its game ("You're playing Pick'em ✗ ·
- * Over/under ✓"; a move due says "to do"), so a card of yours is told from the rest while scrolling. A finished game's mark is held
- * where its score is (sports/results.tsx). Nothing when you play nothing on it.
+ * Your games on this matchup alone, each a link to its game with its mark once it's over ("Squares ✓"; a move due says "to do"). Who wins isn't said once your
+ * side of it is lit over it (`pick`, the side the tile shows as yours): over every game of a week it said one thing sixteen times (the user, 2026-12-26). A
+ * finished game's mark is held where its score is (sports/results.tsx). Nothing when you play nothing on it.
  */
-export function StakeHead({ m }: { m: Matchup }) {
+export function StakeHead({ m, pick, tight = false }: { m: Matchup; pick: string | null; tight?: boolean }) {
   const res = useResults(m.over ? (m.g?.league ?? "") : "", null);
   const markOf = (leagueId: string) => {
     const x = res.seen.find((y) => y.r.leagueId === leagueId);
     const p = x && !x.held && x.r.picks.length === 1 ? x.r.picks[0] : null;
     return p && (p.outcome === "right" || p.outcome === "wrong") ? p.outcome : null;
   };
-  if (!m.mine.length) return null;
+  const mine = m.mine.filter((r) => r.move || r.kind !== "Who wins" || !pick || (!!r.pick && r.pick !== pick));
+  if (!mine.length) return null;
   return (
-    <div data-stake-head={m.event} className="flex min-h-11 items-center gap-2.5 border-b border-border bg-foreground/[0.06] px-3.5 py-1.5 text-body-small">
-      <Gamepad2 className="size-[18px] flex-none" aria-hidden />
+    <div data-stake-head={m.event} className={`${ROW} ${tight ? "px-2.5" : "px-3"}`}>
+      <Gamepad2 className="size-[18px] flex-none text-muted-foreground" aria-label="You're playing" />
       <span className="min-w-0 flex-1 leading-snug">
-        <span className="text-muted-foreground">You&rsquo;re playing </span>
-        {m.mine.map((r, i) => (
+        {mine.map((r, i) => (
           <Fragment key={r.leagueId}>
             {i > 0 && <span className="text-muted-foreground"> · </span>}
-            <span className="whitespace-nowrap">
+            <span className={tight ? "" : "whitespace-nowrap"}>
               <NavLink href={r.href} data-stake-game={r.leagueId} className="relative z-[1] -my-3.5 py-3.5 font-semibold underline decoration-foreground/30 underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-foreground">
-                {stakeWords(r, m.g)}
+                {r.pick === pick ? r.kind : stakeWords(r, m.g)}
               </NavLink>
               {markOf(r.leagueId) && (
                 <span className="ml-1.5 inline-flex translate-y-[3px]">
@@ -219,30 +221,31 @@ export function StakeHead({ m }: { m: Matchup }) {
   );
 }
 
-/**
- * Under a matchup's card: who on the couch is watching it, and the couch's games on it you could join (your own games on it are its
- * head: StakeHead).
- */
-export function StakeFoot({ m, couchId, onJoin, watching }: { m: Matchup; couchId: string | null; onJoin: (g: JoinGame) => void; watching: { userId: string; name: string }[] }) {
+/** Under a matchup's tile: who on the couch is watching it, and the couch's games on it you could join (your own games on it: StakeHead). */
+export function StakeFoot({ m, couchId, onJoin, watching, tight = false }: { m: Matchup; couchId: string | null; onJoin: (g: JoinGame) => void; watching: { userId: string; name: string }[]; tight?: boolean }) {
   const join = couchId ? m.join : [];
   if (!join.length && !watching.length) return null;
+  const pad = tight ? "px-2.5" : "px-3";
   return (
-    <div data-stake={m.event} className="flex flex-col border-t border-border px-3.5 py-1.5 text-[13.5px]">
+    <div data-stake={m.event} className="flex flex-col">
       {watching.length > 0 && (
-        <div className="flex min-h-10 items-center">
-          <span data-stake-watching={watching.length} className="flex flex-none items-center gap-1.5 text-muted-foreground">
+        <div className={`${ROW} ${pad}`}>
+          <span data-stake-watching={watching.length} className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
             <People faces={watching.map((w) => ({ id: w.userId, name: w.name }))} />
-            {watching.length === 1 ? `${watching[0].name} watching` : `${watching.length} watching`}
+            <span className="min-w-0 leading-tight">{watching.length === 1 ? `${watching[0].name} watching` : `${watching.length} watching`}</span>
           </span>
         </div>
       )}
       {couchId &&
         join.map((j) => (
-          <div key={j.leagueId} data-stake-join={j.leagueId} className="flex min-h-12 items-center gap-2.5 border-t border-border first:border-t-0">
-            <People faces={j.faces.map((f) => ({ id: f.userId, name: f.name }))} />
-            <span className="min-w-0 flex-1 truncate">
+          <div key={j.leagueId} data-stake-join={j.leagueId} className={`${ROW} py-1.5 ${pad}`}>
+            {!tight && <People faces={j.faces.map((f) => ({ id: f.userId, name: f.name }))} />}
+            <span className="min-w-0 flex-1 leading-tight">
               <b className="font-semibold">{matchupKind(j)}</b>
-              <span className="text-muted-foreground"> · {j.faces.length} playing</span>
+              <span className={`text-muted-foreground ${tight ? "block text-detail" : ""}`}>
+                {tight ? "" : " · "}
+                {j.faces.length} playing
+              </span>
             </span>
             <JoinButton couchId={couchId} g={j} onJoin={onJoin} />
           </div>

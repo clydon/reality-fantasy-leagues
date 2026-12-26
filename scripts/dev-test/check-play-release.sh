@@ -60,12 +60,18 @@ is "an animal" "$(get /play/a/owl.svg) $(head1 content-type)" "200 image/svg+xml
 is "a file that is not there" "$(get /play/nothing.js)" 404
 is "nothing of it reached the app" "$(wc -l < /tmp/app.log)" 0
 # The rooms, shut: their page is in the release, and nothing hands it out as anything.
+hid() { grep -qi "^x-robots-tag:.*noindex" /tmp/head && echo hidden || echo found; }
 is "shut, /play is without them" "$(get /play) $(grep -c "data-rooms" /tmp/body)" "200 0"
 is "and four letters are the app'"'"'s" "$(get /KQRM) $(cat /tmp/body)" "404 the app, two"
 touch /opt/gys/rooms-on
 is "open, /play has them" "$(get /play) $(grep -c "data-rooms" /tmp/body)" "200 1"; is "asked for each time" "$(head1 cache-control)" no-cache
-is "four letters are the same page" "$(get /KQRM) $(grep -c "data-rooms" /tmp/body)" "200 1"; is "in small letters too" "$(get /kqrm) $(grep -c "data-rooms" /tmp/body)" "200 1"
-is "its rule says what it may reach" "$(head1 content-security-policy | grep -c "script-src https://www.gameyourshow.com/play/_/; .*img-src https://www.gameyourshow.com/play/a/ .*connect-src https://site.api.espn.com https://site.web.api.espn.com https://room.gameyourshow.com wss://room.gameyourshow.com;")" 1
+is "and it can be found" "$(hid) $(grep -c "name=\"robots\"" /tmp/body) $(grep -c "rel=\"canonical\" href=\"https://www.gameyourshow.com/play\"" /tmp/body)" "found 0 1"
+is "four letters are the same page" "$(get /KQRM) $(grep -c "data-rooms" /tmp/body)" "200 1"
+is "and never can be, by its answer and in the page" "$(hid) $(grep -c "name=\"robots\" content=\"noindex" /tmp/body)" "hidden 1"
+for x in rooms party index; do is "nor /play/$x.html" "$(get /play/$x.html) $(hid)" "200 hidden"; done
+mv /opt/gys/current/play/party.html /tmp/; is "a release from before party.html" "$(get /play) $(grep -c "name=\"robots\" content=\"noindex" /tmp/body)" "200 1"; mv /tmp/party.html /opt/gys/current/play/
+is "in small letters too" "$(get /kqrm) $(grep -c "data-rooms" /tmp/body)" "200 1"
+is "its rule says what it may reach" "$(head1 content-security-policy | grep -c "script-src https://www.gameyourshow.com/play/_/; .*img-src https://www.gameyourshow.com/play/a/ .*connect-src https://site.api.espn.com https://site.web.api.espn.com https://room.gameyourshow.com wss://room.gameyourshow.com https://www.gameyourshow.com/api/party/;")" 1
 is "and it keeps to itself" "$(head1 cross-origin-opener-policy) $(head1 x-frame-options)" "same-origin DENY"
 is "its files still come" "$(get "$js")" 200
 for x in /help /tour /play/KQRM /KQRMX /KQR /KQRM/x /KQEM; do is "$x isn'"'"'t a room" "$(get $x) $(grep -c "data-rooms" /tmp/body)" "404 0"; done

@@ -21,9 +21,8 @@ const Arrows = ({ s }: { s: number }) => (
   </span>
 );
 
+// (No points on them: under your friends' own faces those read as how a game of yours stands.)
 const draft: Draw = function Draft({ z }) {
-  const pts = usePoints([0, 1, 2]);
-  const tells = pts.every((p) => p != null && p > 0);
   return (
     <span className="flex size-full items-end">
       {([[1, 82], [0, 100], [2, 82]] as const).map(([who, h], i) => (
@@ -32,7 +31,6 @@ const draft: Draw = function Draft({ z }) {
           <span className="absolute left-1 top-1">
             <You i={who} size={z(22)} />
           </span>
-          {tells && <Plate size={z(16)}>{said(pts[i]!)}</Plate>}
         </span>
       ))}
     </span>

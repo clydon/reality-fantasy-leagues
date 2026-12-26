@@ -4,12 +4,10 @@
 // them. Nothing's kept or sent.
 //   ?s=all|one|none|twelve|crowd|saved|behind|watch|alone|noshows|sport    who's looking at it
 //   &profile=<json>   what their own settings answer: a score they're saving
-//   &plain=1       no season's been played back yet: every kind says its own line
-//   &slow=<ms>     how it would be going lands that much later than the rest
+//   &slow=<ms>     what's been played back on a show is said that much later than the rest. Nothing has been here, so there's never a card: check-games-page.js looks at those
 import { useEffect, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { RaceSeat } from "@/lib/game/game-race";
-import type { WouldFact } from "@/lib/game/what-if-words";
 import { StartGameSheets } from "../../couch/start-game";
 import type { CouchHub, Home, HomeShow } from "../../data";
 import { GamesPage } from "../../play/games-page";
@@ -85,12 +83,8 @@ function world(s: string, w: Record<string, World>, now: number) {
   const pickem = { leagueId: "pickem", seasonId: w.nfl2.seasonId, name: "Pick'em · Week 17", events: games.map((x) => x.id), at: sun, over: false, players: of, you: { points: 11, place: 1, rank: "1" }, winners: [], level: false, asks: true, picks: games.map((x, i) => ({ q: "w", answer: "side", event: x.id, mine: String(x.sides[0].id), name: null, line: null, outcome: i ? "waiting" : "right", points: 1 })), seats: [{ name: "Sam", points: 11, place: 1, you: true }, { name: "Mo", points: 9, place: 2, you: false }, { name: "Rose", points: 8, place: 3, you: false }], race: race([["Sam", 11], ["Mo", 9], ["Rose", 8], ["Dev", 8], ["Kim", 6]]) };
   const day = (t: number) => new Date(t).toLocaleDateString("en-CA");
   const lnow = { league: NFL, leagueName: "NFL", season: "2026", on: true, pre: false, stage: "regular", week: "Week 17", from: day(now - 2 * DAY), to: day(now + 4 * DAY), back: null, weeks: [{ label: "Week 17", from: day(now - 2 * DAY), to: day(now + 4 * DAY) }], days: [], regular: { from: "2026-09-10", to: "2027-01-10" } };
-  const said = (i: number): Omit<WouldFact, "seat"> & { id: string } => ({ id: id(NAMES[i % of]), name: NAMES[i % of] }) as never;
-  const you = { id: "me", name: "Sam", you: true };
-  const would: Record<string, unknown> = { fantasy: { ...said(3), say: "winning" }, outlast: { ...you, say: "winning" }, pool: { ...said(1), say: "row", num: 6 }, guillotine: { ...said(4), say: "first" }, coop: { ...you, say: "lives", num: 2 }, hat: { ...said(2), say: "winning" }, market: { ...said(3), say: "richest" }, bank: { ...you, say: "has", num: 740 }, h2h: { ...you, say: "record", num: "4 and 2" }, picks: { ...said(1), say: "level" }, majority: { ...said(4), say: "reads" } };
-  const kinds = Object.entries(would).map(([kind, x]) => ({ id: kind, picture: null, would: x }));
   const catalog = Object.values(w).filter((x) => !x.wizard.sport).map((x) => ((h) => ({ seasonId: x.seasonId, show: h?.show.name ?? "", label: "", season: "", seasonNumber: 1, seasonCalled: null, artUrl: h?.show.artUrl ?? null, artPosition: "50% 30%", status: "airing" }))(x.home.shows.find((y) => y.seasonId === x.seasonId)));
-  return { home, hub, games, pickem: picks ? pickem : null, lnow, kinds, catalog, people };
+  return { home, hub, games, pickem: picks ? pickem : null, lnow, catalog, people };
 }
 
 function answer(url: URL, q: Record<string, string>, w: Record<string, World>, x: ReturnType<typeof world>): unknown {
@@ -108,7 +102,7 @@ function answer(url: URL, q: Record<string, string>, w: Record<string, World>, x
       return o;
     }
     if (season[2] === "stats") return at.stats;
-    if (season[2] === "what-ifs") return { through: 6, seats: x.people.length, kinds: q.plain || x.people.length === 1 ? [] : x.kinds, making: false };
+    if (season[2] === "what-ifs") return { through: 6, seats: x.people.length, kinds: [], making: false };
     return null;
   }
   const all: Answers = {

@@ -1,6 +1,7 @@
 import { ensureSeasonRulebook, freshenUnstarted } from "@db/rulebooks.js";
 import { hitOf, kindOf, pickSeason, sameShow, seasonStatus, type TvSeason } from "@/lib/game/listing";
-import { easternDay, listingDays, scheduleRows, talkOf, weekListings, type ListingRow, type ScheduleShow, type WeekListing } from "@/lib/game/tv-listings";
+import { easternDay, listingDays, scheduleRows, talkOf, weekListings, type AboutShow, type ListingRow, type ScheduleShow, type TrendingShow, type WeekListing } from "@/lib/game/tv-listings";
+import type { Fame } from "@/lib/game/tv-picks";
 import { listedSeason, termsOf } from "./add-show";
 import { remindLibrary } from "./library/fresh";
 import { sweepArt, type ArtSweep } from "./show-art";
@@ -11,6 +12,7 @@ import { refreshSportsEvents } from "./sports/matchup";
 import { linkSportSeasons } from "./sports/season";
 import { pool } from "./db";
 import { loudest, redditOn } from "./reddit";
+import { FRESH_DAYS, weighWeek } from "./tv-fame";
 import { isTvmaze, ListingsUnavailable, scheduleDay, showListing, updatedShows, webScheduleDay } from "./listings";
 
 // All of TV and the daily listings job (docs/PLAN-new-design.md step 11 part 2; docs/HOSTING.md). Once a day:
@@ -22,6 +24,7 @@ import { isTvmaze, ListingsUnavailable, scheduleDay, showListing, updatedShows, 
 //   3. a show here with no listing is linked to one in the week's schedule with the same name (sameShow, one listing only):
 //      a show someone added by name, whose empty first season then takes the listing's, or one an admin set up before the
 //      listings came in, which only gains the link (as Add a show links it: add-show.ts showForListing), so Home's week knows it.
+//   4. how well known each of the week's shows is, and what's trending, asked of TMDB (tv-fame.ts), for what Home puts first.
 // Research's and an admin's rows are never written over (add-show.ts listedSeason). It runs at most once a day (an Eastern
 // day), after the response of a bot clock call that ran no bot job (/api/cron/bot-research: the VM calls it at least every
 // six hours, and that call has woken the database anyway), or by hand (/api/cron/listings). Its last run is app_settings
@@ -36,8 +39,9 @@ const FINISHED_DAYS = 14;
 const GAP_MS = 700;
 
 /** What a run writes. A run by an older one is due again, even on its day: 2 = rows say whether they're a competition
- *  (migration 0147), so the week's rows written before it are rewritten at the clock's next call, not the next day. */
-const RUN_V = 2;
+ *  (migration 0147), so the week's rows written before it are rewritten at the clock's next call, not the next day; 3 = the
+ *  week's shows are weighed (tv_fame, 0533). */
+const RUN_V = 3;
 
 export interface ListingsRun {
   /** The Eastern day it ran for. */
@@ -52,6 +56,8 @@ export interface ListingsRun {
   days?: number;
   failedDays?: string[];
   rows?: number;
+  /** Shows TMDB knew, and how many are trending with something out lately (tv-fame.ts); none: there's no TMDB to ask, or it wasn't answering. */
+  weighed?: { known: number; trending: number };
   /** Listing seasons whose status moved on by date. */
   statuses?: number;
   /** Shows TVmaze said changed that are listing shows here; seasons read again; seasons made. */
@@ -297,8 +303,8 @@ export async function refreshListings(base: string, opts: { now?: Date; force?: 
     errors.push(`${what}: ${(e as Error).message}`.slice(0, 200));
   };
   let shows: ScheduleShow[] = [];
+  const rows: ListingRow[] = [];
   try {
-    const rows: ListingRow[] = [];
     const named = new Map<number, ScheduleShow>();
     const read: string[] = [];
     for (const day of listingDays(now)) {
@@ -322,6 +328,11 @@ export async function refreshListings(base: string, opts: { now?: Date; force?: 
     run.rows = await writeRows(rows, read, easternDay(now, -1));
   } catch (e) {
     note("the week", e);
+  }
+  try {
+    run.weighed = (await weighWeek(rows, shows, base, now, pace)) ?? undefined;
+  } catch (e) {
+    note("how well known", e);
   }
   try {
     run.statuses = await statusesByDate(now);
@@ -395,6 +406,7 @@ export async function refreshListings(base: string, opts: { now?: Date; force?: 
   await pool.query("UPDATE app_settings SET value = $2::jsonb, updated_at = now() WHERE key = $1", [KEY, JSON.stringify(run)]);
   console.log(
     `[listings] ${run.day} (${run.how}): ${run.ok ? "ok" : "not all"}; ${run.rows ?? 0} listings over ${run.days ?? 0} days` +
+      `${run.weighed ? `, ${run.weighed.known} known to TMDB, ${run.weighed.trending} trending` : ""}` +
       `${failed.length ? ` (${failed.length} unanswered)` : ""}, ${run.seasons ?? 0} seasons read again, ${run.made ?? 0} made, ${run.linked ?? 0} linked` +
       `${run.art ? `; art for ${run.art.shows} shows, ${run.art.seasons} seasons, ${run.art.photos} photos` : ""}` +
       `${run.sports ? `; ${run.sports.linked} games linked over ${run.sports.seasons} sport seasons, ${run.sports.people} players in, ${run.sports.games ?? 0} games' facts kept` : ""}` +
@@ -418,19 +430,33 @@ export async function lastNightsTalk(now: Date, base: string, reddit?: string): 
   await pool.query("INSERT INTO app_settings (key, value, updated_at) VALUES ($1, $2::jsonb, now()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()", [TALK, JSON.stringify({ night, rows: said })]);
 }
 
-/** The week on TV as Home reads it (/api/listings/week): the same for everyone, from yesterday on; and last night's talk, on the day after it. */
-export async function listingsWeek(now = new Date()): Promise<{ listings: WeekListing[]; talk?: { tvmazeId: number; comments: number }[] }> {
-  const [{ rows }, talk] = await Promise.all([pool.query(
+/** How many trending shows Home is told of: enough to fill a quiet day once somebody's own are out of them. */
+const TRENDING = 8;
+/** The week on TV as Home reads it (/api/listings/week): the same for everyone, from yesterday on, each with whether it's worth a place in its day's row
+ *  (tv-picks.ts); what's trending on the streaming services, its latest out in the last few days; and last night's talk, on the day after it. */
+export async function listingsWeek(now = new Date()): Promise<{ listings: WeekListing[]; trending: TrendingShow[]; talk?: { tvmazeId: number; comments: number }[] }> {
+  const [{ rows }, trending, talk] = await Promise.all([pool.query(
     // A show set up here is a competition by its own kind (Below Deck is a series however its listing reads); the rest by
     // their listing's (competitionOf).
     `SELECT l.tvmaze_id AS "tvmazeId", l.name, l.network, l.country, l.type, l.art_url AS "artUrl", l.weight, l.air_at AS "airAt",
-            l.runtime_min AS "runtimeMin", l.season, l.number, l.binge, COALESCE(s.kind = 'competition', l.competition) AS competition
-       FROM tv_listings l LEFT JOIN shows s ON s.tvmaze_id = l.tvmaze_id AND s.set_up_at IS NOT NULL
+            l.runtime_min AS "runtimeMin", l.season, l.number, l.binge, COALESCE(s.kind = 'competition', l.competition) AS competition,
+            f.tvmaze_id IS NOT NULL AS looked, f.tmdb_id AS tmdb, f.popularity, f.votes, f.genres, f.trend
+       FROM tv_listings l LEFT JOIN shows s ON s.tvmaze_id = l.tvmaze_id AND s.set_up_at IS NOT NULL LEFT JOIN tv_fame f ON f.tvmaze_id = l.tvmaze_id
       WHERE l.day >= $1::date ORDER BY l.air_at, l.episode_id`,
     [easternDay(now, -1)]
+  ), pool.query<{ tvmazeId: number; about: AboutShow }>(
+    `SELECT tvmaze_id AS "tvmazeId", about FROM tv_fame
+      WHERE trend IS NOT NULL AND (about->>'streaming')::boolean AND COALESCE(about->>'country', 'US') = 'US' AND aired BETWEEN $1::date - $2::int AND $1::date
+      ORDER BY trend LIMIT $3`,
+    [easternDay(now), FRESH_DAYS, TRENDING]
   ), pool.query("SELECT value FROM app_settings WHERE key = $1", [TALK])]);
   const said = talk.rows[0]?.value as { night: string; rows: { tvmazeId: number; comments: number }[] } | undefined;
-  return { ...(said?.night === easternDay(now, -1) && said.rows.length ? { talk: said.rows } : {}), listings: weekListings(rows.map((r) => ({ ...r, airAt: (r.airAt as Date).toISOString() }))) };
+  const fame = new Map<number, Fame | null>(rows.filter((r) => r.looked).map((r) => [r.tvmazeId, r.tmdb == null ? null : { popularity: r.popularity, votes: r.votes, genres: r.genres, trend: r.trend }]));
+  return {
+    ...(said?.night === easternDay(now, -1) && said.rows.length ? { talk: said.rows } : {}),
+    listings: weekListings(rows.map((r) => ({ ...r, airAt: (r.airAt as Date).toISOString() })), fame),
+    trending: trending.rows.map((r) => ({ tvmazeId: r.tvmazeId, ...r.about })),
+  };
 }
 
 /** What a check (or someone by hand) sees: the last run and the rows per day. */

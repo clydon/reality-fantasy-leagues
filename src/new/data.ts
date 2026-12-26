@@ -73,7 +73,7 @@ import type { SavedGame } from "@/lib/server/saved-games";
 import type { GameWordsResult } from "@/lib/server/game-words";
 import type { DeletePreview, EndGame } from "@/lib/server/end-game";
 import type { HiddenShow, WeekEpisode } from "@/lib/server/guide";
-import type { WeekListing } from "@/lib/game/tv-listings";
+import type { TrendingShow, WeekListing } from "@/lib/game/tv-listings";
 import type { PlanAnswerOut, PlanHow, PlanOptions, WatchPlan } from "@/lib/server/watch-plans";
 import type { EpisodeGifs } from "@/lib/server/episode-gifs";
 import type { EpisodeTalk } from "@/lib/server/episode-talk";
@@ -2490,9 +2490,10 @@ export function useStepMark() {
 
 // ---- Home's week (step 11; guide.ts): what I've hidden from it. The week itself comes with the home read; nothing polls. ----
 
-/** `talk`: what was talked about most last night, by its listing and how many comments. */
+/** `trending`: what everybody's watching on the streaming services this week, for a day with little on. `talk`: what was talked about most last night, by its listing and how many comments. */
 export interface ListingsWeek {
   listings: WeekListing[];
+  trending: TrendingShow[];
   talk?: { tvmazeId: number; comments: number }[];
 }
 
@@ -2623,6 +2624,8 @@ export function useWhatIfs(seasonId: string | null, couchId: string | null) {
     staleTime: 5 * 60_000,
     refetchInterval: (q) => (q.state.data?.making ? (q.state.data.kinds.length ? 20_000 : 4_000) : false),
     refetchIntervalInBackground: false,
+    // (Its place on the Games page is held while it's asked for: not for long.)
+    retry: 1,
   });
 }
 export function useWhatIf(seasonId: string | null, couchId: string | null, kind: string | null) {
@@ -2631,6 +2634,7 @@ export function useWhatIf(seasonId: string | null, couchId: string | null, kind:
     queryFn: () => get<unknown>(seasonUrl(seasonId!, "/what-ifs", { couch: couchId!, kind: kind! })),
     enabled: !!seasonId && !!couchId && !!kind,
     staleTime: 30 * 60_000,
+    retry: 1,
   });
 }
 

@@ -91,11 +91,14 @@ async function getJson<T>(url: string, headers: Record<string, string> = {}): Pr
   }
 }
 
+/** What TMDB answers, or null (no such thing, no key, or it isn't answering). `askTmdb`: the same, for how well known a show is (tv-fame.ts). */
 const tmdb = <T>(path: string) => {
   const base = standIn.getStore();
   if (base) return getJson<T>(base + path);
   return tmdbOn() ? getJson<T>(TMDB + path, { Authorization: `Bearer ${process.env.TMDB_READ_TOKEN}` }) : Promise.resolve(null);
 };
+
+export { tmdb as askTmdb };
 
 // ---------- the show on TMDB ----------
 

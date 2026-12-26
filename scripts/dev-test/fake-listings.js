@@ -10,6 +10,8 @@
 //                               US network whose start falls on that date in the East, the show as `show`
 //   GET /schedule/web?date=     the day's streaming: every episode of a show on a web channel, the show as `_embedded.show`
 //                               (a drop has an empty airtime, as TVmaze's do)
+//                               (`tv.days` = { "2026-12-26": { us, web } }: those days answered with TVmaze's own answers, kept in files)
+//   GET /lookup/shows?imdb= or ?thetvdb=   the show with that id elsewhere (its `externals`), a check's own or one in `tv.also`
 //   GET /updates/shows?since=day  { id: when } for every show, or only `tv.updated`'s ids when a check sets it; when is now,
 //                               or `tv.changedAt[id]` (seconds) when a check sets one
 // Shows are made relative to today, so "aired" stays true whenever the check runs. The schedules are worked out from the
@@ -194,7 +196,7 @@ function shows(now = Date.now()) {
 }
 
 async function start(opts = {}) {
-  const tv = { asked: [], down: false, url: null, shows: opts.shows || shows(), updated: null, changedAt: {} };
+  const tv = { asked: [], down: false, url: null, shows: opts.shows || shows(), updated: null, changedAt: {}, days: opts.days || null, also: opts.also || [] };
   const server = http.createServer(async (req, res) => {
     const send = (status, body) => {
       res.writeHead(status, { "content-type": "application/json" });
@@ -220,8 +222,14 @@ async function start(opts = {}) {
       if (!s) return send(404, { name: "Not Found" });
       return send(200, s.cast || []);
     }
+    if (u.pathname === "/lookup/shows") {
+      const [k, id] = [...u.searchParams][0] ?? [];
+      const s = [...tv.shows.map((x) => x.show), ...tv.also].find((x) => id && String(x.externals?.[k]) === id);
+      return s ? send(200, s) : send(404, { name: "Not Found" });
+    }
     if (u.pathname === "/schedule" || u.pathname === "/schedule/web") {
       const date = u.searchParams.get("date") || "";
+      if (tv.days) return send(200, tv.days[date]?.[u.pathname === "/schedule" ? "us" : "web"] ?? []);
       if (u.pathname === "/schedule" && u.searchParams.get("country") !== "US") return send(200, []);
       return send(200, scheduleOf(tv.shows, date, u.pathname === "/schedule/web"));
     }

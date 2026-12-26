@@ -16,12 +16,22 @@ www.gameyourshow.com {
 	# The party's rooms (docs/RELEASE-ROOMS.md) are open while /opt/gys/rooms-on is there: /play is the same page with them in it, and so is a
 	# room's four letters at the top of the site (gameyourshow.com/KQRM, no vowels, either case), with the letters typed in. Looked for at every
 	# request, so they're opened and shut in a second; a release without that page has neither.
+	# /play is for anybody to find in a search, and its page is party.html. Somebody's letters never are: theirs is rooms.html, which says so in the page,
+	# and it's said here over it. Not in robots.ts: an address a search engine may not ask for can still be listed, and it never reads that it shouldn't.
+	# (A release from before party.html has rooms.html for both, and isn't found.)
 	@rooms {
 		path_regexp ^/(play|[B-DF-HJ-NP-RTWXZb-df-hj-np-rtwxz]{4})$
 		expression `file({"root": "/opt/gys", "try_files": ["/rooms-on"]}) && file({"root": "/opt/gys/current", "try_files": ["/play/rooms.html"]})`
 	}
 	handle @rooms {
 		root * /opt/gys/current
+		@letters not path /play
+		header @letters X-Robots-Tag "noindex, nofollow"
+		@door {
+			path /play
+			file /play/party.html
+		}
+		rewrite @door /play/party.html
 		rewrite * /play/rooms.html
 		import party
 		file_server
@@ -43,7 +53,10 @@ www.gameyourshow.com {
 		# What's in it is named by its contents, and kept for good; the page itself is asked for each time.
 		header /play/_/* Cache-Control "public, max-age=31536000, immutable"
 		header /play/a/* Cache-Control "public, max-age=2592000"
-		@html path /play/index.html /play/rooms.html
+		# The pages by their files' own names are /play over again, and one's the letters': not to be found. (It's still /play here for whoever asked for that.)
+		@files path /play/*.html
+		header @files X-Robots-Tag "noindex, nofollow"
+		@html path /play/index.html /play/party.html /play/rooms.html
 		handle @html {
 			import party
 			file_server

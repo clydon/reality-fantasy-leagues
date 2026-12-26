@@ -17,13 +17,34 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = release 5.24.1, 90d6c9d0c, December 26, 2026, 9:37 AM ET)
+## Live (production = release 5.28, 88a4ba996, December 26, 2026, 3:46 PM ET)
 
 Newest first. The plan or archive section named holds the detail.
+- **One show picker on the Games page: live since 5.28, December 26** (branch `games-one`; [PLAN-play.md](PLAN-play.md)). Migration 0534. The user, of a line that switched shows over an empty block: "wasn't intuitive that that is how to change the show suggested games. Then it suddenly stopped loading images".
+  - *For the user:* "Tap a poster and everything under it is that show: a game already played out, then every kind there is. Surprise me deals another."
+  - *To know:* a season played back is shown whichever release made it. Nothing made up stands on a tile, where nothing beside it can say so; on the card it says "made up". There's no card where there's nothing to play back, and no gap.
+- **Google may find the front page and the party page, and nobody's code: live since 5.28, December 26** (branch `found`). `/play` told it to stay away. The user: "We need to make sure Google searches for our site both have the main app and the party game landing page".
+  - *To know:* an address with somebody's code in it says noindex itself (never robots.txt, which would hide that it does). `scripts/dev-test/check-search.js` asks the live site for each. *The user's to do, no rush:* Google Search Console.
+- **Home's TV guide shows what's worth watching: live since 5.27, December 26** (branch `tv-guide`; [home-below.md](design-round/home-below.md)). Migration 0533. The user, with Svengoolie on Home: "I feel like there's too much junk in the tv guide. We should prioritize competition, reality tv, award shows, and trending shows".
+  - *For the user:* "Your shows first, then competitions, reality, award shows and what everybody's watching. Everything else that's on is one tap down, at the foot of the day's list."
+  - *To know:* TVmaze says what's on; how well known a show is comes from TMDB, asked once a day (`tv_fame`), since TVmaze's own weight gives Svengoolie 95 and Below Deck 99. The rule is `src/lib/game/tv-picks.ts`, and no show is named in it. A holiday's own night (New Year's Eve and its countdowns) has a place too, which is ours and not something they asked for. `scripts/dev-test/guide-copy.js` prints what every day of a kept week shows.
+  - *The way back:* the release before it. The migration only adds.
+- **"Will we see it?", the first game for a scripted show: live since 5.26, December 26** (branch `story-games`; [PLAN-story-games.md](PLAN-story-games.md); BACKLOG 1085). Migration 0530. Five questions about each episode, yes or no, answered before you watch it, for the season or for one night.
+  - *For the user:* "On a show that's a story, Start a game opens with Will we see it? Say yes or no to five things before the episode. Afterwards ask ChatGPT for all the answers at once, then anything still open one at a time, or ask the couch."
+  - *To know:* nobody goes home from a story, so no words say so and no results are waited for. A game of one night waits for its answers before anybody's won: all of them in ends it, or two days after the first came in, or two weeks if nobody ever asked. If the show's from a book, a game can ask the book's own
+    questions, and it says "Book spoilers" wherever it's named or joined. Never say on a screen what ChatGPT can't find.
+  - *The live bot* answers at most 15 of these a day; past that it's somebody's own ChatGPT, or the couch. `STORY_BOT=off` in the server's settings switches the bot's part off.
+  - *Next, a release each:* Every time (with what whoever watches counts, BACKLOG 1087), I think…, The awards, Season calls, Theories. Drawn already ([scripted-games-shape.md](design-round/scripted-games-shape.md); https://claude.ai/artifact/GkD9Eq8s7tt42MhNKSLgxR), and the user's said yes.
+  - *The way back:* the release before it. The migration only adds.
+- **Take a sip, for any show or a live game on television: live since 5.25, December 26** (branch `sip`; [PLAN-show-calls.md](PLAN-show-calls.md), "Take a sip"; BACKLOG 1086). Migration 0531. No points, nobody wins, and no AI's asked.
+  - *For the user:* "Everybody's dealt something that always happens. Whoever sees it taps it, and the watch along says whose sip it is. It's in Start a game, for one night."
+  - *To know:* it lives on the night, so it's in no Games tab. A tap reaches somebody once they've got to where it was tapped. It never says who had what, never ranks anybody, and never says "drink", "shot" or "chug". It isn't in a party or a public room.
+  - *The way back:* the release before it. The migration only adds.
+- **A scripted show's episode on Tonight is its name and a picture from it: live since 5.24.2, December 26** (branch `tiles-5242`). Migration 0532. Its tile used to say who "did most" in it (the user, of "Harry, Met creature": "That def did not happen"). The picture shows once you've seen the episode, never before.
+  - *The way back:* the release before it. The migration only adds.
 - **A new show never stops for one word, and a scripted show looks like itself: live since 5.24, December 26** ([PLAN-getting-it-ready.md](PLAN-getting-it-ready.md), the last section; BACKLOG 1081 to 1085). No migration. An answer of ChatGPT's that leaves a word out is filled in, one that can't be used is asked for again, and
   one that was waiting for a look is finished by the next release. A scripted show has its characters the moment it's added, in costume from its own wiki, with who plays them.
   Since 5.24.1 (9:37 AM) no picture says how a show ends: an older season takes only pictures marked as its own, and otherwise keeps its actors' faces.
-  - *The next thing here is the user's to say (December 26):* games for a show that's a story, drawn three times and waiting on their yes ([scripted-games-shape.md](design-round/scripted-games-shape.md); https://claude.ai/artifact/GkD9Eq8s7tt42MhNKSLgxR; BACKLOG 1085, 1086): six small parts on one table, getting the answers as one regular thing and then one at a time (ask ChatGPT, or ask the couch), and Take a sip. Never say on a screen what ChatGPT can't find. Their three picks: a card at a time or a list, what's ticked to begin with, who breaks a tie.
 - **What anybody types is read for slurs and hate, somebody's card in a party, Surprise me kept on the Games page, and Back from Compare: live since 5.23, December 26** (branch `clean-words`; [PLAN-guests.md](PLAN-guests.md),
   "Talk, and trouble"; BACKLOG 1072, 1078, 1079). No migration.
   - *For the user:* "Slurs and hate don't go, wherever anybody types: a couch's name, a username, the chat, a party. Swearing's fine. In a party, tap somebody for their night, and mute, report or vote from there. Surprise me stays on the Games page, with three times the kinds. And Compare is a page over the card, so
@@ -40,7 +61,7 @@ Newest first. The plan or archive section named holds the detail.
   - *For the user:* "Games opens on how you're doing: a card a game, with everybody's faces on one line and what it needs from you. Under it, every kind of game there is on the show you pick, and how it'd be going on your couch."
   - *Look at once it's live:* the couch's own Games page as each of them (places against the show's Games tab, somebody behind sees only as far as they are); the first look at "Play something new" on a show just moved on; Home's hub read in the
     logs, which asks one small thing more beside the rest (what each game was made as).
-  - *With it:* `WHAT_IFS_AHEAD=on` on the server, so how it would be going is there before anybody looks.
+  - *With it:* `WHAT_IFS_AHEAD=on` on the server, so Surprise me's cards are there before anybody looks.
   - *The way back:* the release before it. Nothing it stores is new.
 - **Somebody's out, pick someone new, in every show's game: live since 5.22, December 26** (2026-12-25; shared teams on `levers` and `levers-fixes`, in release-522 already; one of a kind, your own pace, the merge and the end of Waivers for a show on `levers-3`, with release-522
   joined in; [replacements-build.md](design-round/replacements-build.md)). No migration. Somebody of yours goes home, you tap who you want instead, and they're in; one of a kind and live, whoever's behind goes first. No show's game has a waiver week, a claim or a window,

@@ -229,24 +229,26 @@ export function OnBand({ x, onClick }: { x: On | null; onClick?: (x: On) => void
   );
 }
 
-/** Under a game's card on its league's page, while it's on. `x`: null till they've answered. */
-export function LobbyRow({ x, onClick }: { x: On | null; onClick: (x: On) => void }) {
+/** Under a game on its league's page, while it's on. `x`: null till they've answered. `tight`: on a tile half the phone's width, how many are in and no faces. */
+export function LobbyRow({ x, onClick, tight = false }: { x: On | null; onClick: (x: On) => void; tight?: boolean }) {
   const n = x ? (x.here ?? 0) + x.couch.length : 0;
   return (
-    <button type="button" data-lobby-row={x?.game.id ?? "held"} data-here={n || undefined} disabled={!x} onClick={() => x && onClick(x)} className="nd-press flex min-h-14 w-full items-center gap-2.5 border-t border-border bg-card px-4 text-left text-row font-bold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground">
-      <span className="flex-1">Watch along</span>
+    <button type="button" data-lobby-row={x?.game.id ?? "held"} data-here={n || undefined} disabled={!x} onClick={() => x && onClick(x)} className={`nd-press flex w-full items-center border-t border-border bg-card text-left font-bold ${tight ? "min-h-11 gap-1.5 px-2.5 text-body-small" : "min-h-12 gap-2.5 px-3 text-row"} focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground`}>
+      <span className="flex-1 whitespace-nowrap">Watch along</span>
       {n > 0 && x && (
         <>
-          <span aria-hidden className="flex flex-none items-center gap-0.5">
-            {x.couch.length > 0 ? <Faces marks={x.couch} ground="var(--card)" size={24} max={3} /> : null}
-            <Crowd n={Math.min(x.here ?? 0, x.couch.length ? 2 : 4)} size={22} />
-          </span>
+          {!tight && (
+            <span aria-hidden className="flex flex-none items-center gap-0.5">
+              {x.couch.length > 0 ? <Faces marks={x.couch} ground="var(--card)" size={24} max={3} /> : null}
+              <Crowd n={Math.min(x.here ?? 0, x.couch.length ? 2 : 4)} size={22} />
+            </span>
+          )}
           <span className="flex-none">
             <Num n={n} /> in
           </span>
         </>
       )}
-      <ChevronRight className="-mr-1 size-5 flex-none text-muted-foreground" aria-hidden />
+      {!(tight && n) && <ChevronRight className="-mr-1 size-5 flex-none text-muted-foreground max-[374px]:hidden" aria-hidden />}
     </button>
   );
 }
