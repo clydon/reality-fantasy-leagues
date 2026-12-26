@@ -48,6 +48,8 @@ export async function stampAirTimes(db: Pool | PoolClient, state: LeagueState, l
   // Step A14 part 3: a bounty, who voted for whom in each episode the league has results for, as research says it (vote-records.ts).
   await stampVoteRecords(db, state);
   await stampAirs(db, state);
+  // docs/PLAN-story-games.md: a story's episodes that have aired, on a game that asks about each.
+  await stampBeen(db, state);
   await stampSecretRoles(db, state, leagueId);
   await stampHostCards(db, state, leagueId);
   await stampTwists(db, state, leagueId);
@@ -58,7 +60,7 @@ const airRows = (db: Pool | PoolClient, showId: string, wikiSeason: number) =>
   ask(
     db,
     `SELECT ss.id AS season_id, to_char(ss.premiere_date, 'YYYY-MM-DD') AS premiere_date, to_char(ss.air_time, 'HH24:MI') AS air_time, ss.air_tz,
-            sad.air_dates AS wiki_air_dates, sad.runtimes, ss.episode_minutes, ss.release, s.kind = 'sport' AS sport
+            sad.air_dates AS wiki_air_dates, sad.runtimes, ss.episode_minutes, ss.release, s.kind = 'sport' AS sport, ss.status = 'completed' AS over, ss.episode_count
        FROM show_seasons ss JOIN shows s ON s.id = ss.show_id
        -- The wiki's dates with research-confirmed starts over them (0067): a week off moves the locks too.
        LEFT JOIN season_air_dates sad ON sad.season_id = ss.id
@@ -75,6 +77,33 @@ export function airsAhead(state: LeagueState, seasonId: string): void {
   if (!sharing() || !showId || wikiSeason == null) return;
   airRows(pool, showId, wikiSeason).catch(() => {});
   if (StateLogic.AnswerLogic.questions(state).length) playingRows(pool, seasonId).catch(() => {});
+}
+
+/**
+ * docs/PLAN-story-games.md: each episode of a story that's aired, on a game that asks about each ("Will we see it?"), as one that's been (`ep.been`): nobody goes home in a story,
+ * so no results come and none are waited for. By the broadcast's clock whatever the game's pace (whoever hasn't seen it has it taken out of their copy: the spoiler view), a season
+ * that's over all of them. An episode the game has no row for yet gets one, the same each time it's read.
+ */
+async function stampBeen(db: Pool | PoolClient, state: LeagueState): Promise<void> {
+  state.episodes.forEach((ep) => delete ep.been);
+  if (!StateLogic.AnswerLogic.questions(state).some(Spec.isSee)) return;
+  const { showId, wikiSeason } = state.settings ?? {};
+  if (!showId || wikiSeason == null) return;
+  const r = (await airRows(db, showId, wikiSeason)).rows[0];
+  if (!r) return;
+  const season = { premiereDate: r.premiere_date, airTime: r.air_time, airTz: r.air_tz, sport: false };
+  const dates = r.wiki_air_dates || {};
+  const runtimes = (r.runtimes || {}) as Record<string, number>;
+  const from = StateLogic.startEpisode(state) ?? 1;
+  const to = Math.min(StateLogic.endEpisode(state) ?? Infinity, Math.max((r.episode_count as number | null) ?? 0, ...Object.keys(dates).map(Number).filter(Number.isInteger), ...state.episodes.map((e) => e.number)));
+  for (let n = from; n <= to; n++) {
+    const at = Air.episodeAirTime(season, n, dates);
+    const long = r.release === "binge" ? 0 : Number.isInteger(runtimes[n]) ? runtimes[n] : ((r.episode_minutes as number | null) ?? DEFAULT_RUNTIME_MIN);
+    if (!(at ? at.getTime() + long * 60_000 <= Date.now() : r.over)) continue;
+    let ep = state.episodes.find((e) => e.number === n);
+    if (!ep) (ep = StateLogic.ensureEpisodeNumber(state, n, false)).id = `been-${n}`;
+    ep.been = true;
+  }
 }
 
 async function stampAirs(db: Pool | PoolClient, state: LeagueState): Promise<void> {

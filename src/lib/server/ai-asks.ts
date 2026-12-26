@@ -120,7 +120,7 @@ export async function bringHome(address: string): Promise<{ state: "in" | "alrea
     await finishAiUse(`ask:${row.run}`, { answerChars: address.length, ok: false, error: refused });
     return { state: refused === "not-found" ? "not-found" : refused === "not-ours" ? "expired" : "refused", ask: { ...askOf(row), refused } };
   }
-  const answer = { people: read.people, episode: read.episode, repeats: read.repeats, story: read.story, ...(clash.length ? { clash } : {}) };
+  const answer = { people: read.people, episode: read.episode, repeats: read.repeats, story: read.story, ...(clash.length ? { clash } : {}), ...("why" in read ? { why: (read as { why?: unknown }).why } : {}) };
   // Once: a second address for the same ask changes nothing.
   const kept = await pool.query<Row>(`UPDATE ai_asks SET answer = $2, answered_at = now(), refused = NULL WHERE id = $1 AND answered_at IS NULL RETURNING ${COLS}`, [row.id, JSON.stringify(answer)]);
   if (kept.rows[0]) await finishAiUse(`ask:${row.run}`, { answerChars: address.length, ok: true });

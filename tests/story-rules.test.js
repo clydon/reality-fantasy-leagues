@@ -51,14 +51,15 @@ test("whose picture it wears", () => {
 });
 test("five from the list: three big, two small, about different people, the same every time it's asked", () => {
   const seeded = () => { let n = 7; return () => ((n = (n * 16807) % 2147483647), n / 2147483647); };
-  const cast = ["Hal Potts", "Ginny Wells", "Professor Gall", "Neville Long", "Ron Wells", "Dora Vane"];
+  const cast = ["Hal", "Ginny", "Dr. Gall", "The Porter", "Ron", "Dora"];
   const five = anyFive(cast, seeded());
   assert.equal(five.length, 5);
   assert.deepEqual(five.map((x) => x.small), [false, false, false, true, true]);
   const who = five.map((x) => x.who).filter(Boolean);
   assert.equal(new Set(who).size, who.length);
   assert.ok(five.every((x) => askable(x.question) === x.question), JSON.stringify(five));
-  assert.ok(!five.some((x) => /Professor/.test(x.question)), "Gall, not Professor");
+  for (const x of five) if (x.who) assert.ok(x.question.includes(x.who.replace("The ", "the ")), `${x.question}: by what they go by`);
+  assert.match(anyFive(["The Porter"], seeded()).map((x) => x.question).join(" "), /Does the Porter /);
   assert.deepEqual(anyFive(cast, seeded()), five);
   assert.equal(anyFive([], seeded()).length, 5, "nobody listed yet");
 });

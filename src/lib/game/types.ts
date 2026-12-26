@@ -190,6 +190,9 @@ export interface Episode {
   /** L3 part 2c: a game reading a sport's games (scored by their stats, or asking a question one settles), once this episode's game
    *  is final and kept: its results are in. Stamped as statLines are (StateLogic.StatsLogic.stamp), never stored. */
   gameFinal?: boolean;
+  /** docs/PLAN-story-games.md: a story's episode that's aired, on a game that asks about each ("Will we see it?"): it's been, with no results to
+   *  wait for. Stamped by the server on the copy it reads (air-times.ts stampBeen), never stored; the spoiler view drops it past a viewer's mark. */
+  been?: boolean;
   /** L3 part 2e: a squares game, its game's final score as the squares read it (its sides and each period's end), and its digits once
    *  it's locked (the server's draw): stamped as statLines are, never stored (SquaresLogic.settle keeps the digits in state.squares). */
   gameScore?: Pick<import("./game-spec").SportsGameFacts, "status" | "sides" | "periods">;
@@ -365,6 +368,8 @@ export interface LeagueSettings {
   revealedThroughEpisode?: number | null;
   /** A game at your own pace (docs/PLAN-own-pace-games.md, StateLogic.GhostLogic.paceAll): started from an episode that had
    *  aired, every seat a late joiner from the start, each playing one episode at a time whenever they watch. */
+  /** docs/PLAN-story-games.md: it asks out of the book the show's from too, and says so wherever it's shown ("Book spoilers"). */
+  book?: boolean;
   ownPace?: boolean;
   /** At its own pace, made before its first episode aired (StateLogic.GhostLogic.paceTogether): everyone started on the same episode,
    *  so it was drafted as a live game is. Set true, never stored false. */

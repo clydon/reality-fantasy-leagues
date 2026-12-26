@@ -14,6 +14,7 @@ import { leagueGroupFacts } from "@db/format-timeline.js";
 import { pool } from "./db";
 import { stagesOf } from "./stages";
 import { triviaKeyFor } from "./trivia-key";
+import { storyKeyFor } from "./story-key";
 import { episodeFactsFor } from "./episode-facts";
 import { unsureMomentsFor } from "./added-moments";
 import { outsideNumbersFor } from "./outside-numbers";
@@ -362,10 +363,10 @@ async function scheduleLock(leagueId: string, state: LeagueState, now: Date): Pr
  *  an outside number settles the numbers stored for its season (A14 part 7: outside-numbers.ts outsideNumbersFor), and for one a
  *  sport's games settle those games (L3: sportsGamesFor), and (G1 part 4) for one a season's added moment settles what research
  *  couldn't settle of it (added-moments.ts unsureMomentsFor). Each only when the game reads it. */
-export async function serverFacts(state: LeagueState, view: LeagueState, leagueId: string, mark: number | null = null): Promise<Pick<AnswerFacts, "formatGroups" | "trivia" | "episodeFacts" | "unsureMoments" | "bot" | "botCalled" | "outside" | "games" | "slate" | "missed" | "playoffs" | "lines" | "couch">> {
+export async function serverFacts(state: LeagueState, view: LeagueState, leagueId: string, mark: number | null = null): Promise<Pick<AnswerFacts, "formatGroups" | "trivia" | "see" | "episodeFacts" | "unsureMoments" | "bot" | "botCalled" | "outside" | "games" | "slate" | "missed" | "playoffs" | "lines" | "couch">> {
   // B0: and for one the couch's word settles, its word as far as `view` has seen (couch-words.ts couchWordsFor).
-  const [formatGroups, trivia, episodeFacts, unsureMoments, bot, outside, games, couch] = await Promise.all([formatGroupsFor(state, view), triviaKeyFor(state), episodeFactsFor(state, view), unsureMomentsFor(state), botCallsFor(leagueId, state), outsideNumbersFor(state), sportsGamesFor(state, mark, leagueId), couchWordsFor(leagueId, state, view)]);
-  return { ...(formatGroups ? { formatGroups } : {}), ...(trivia ? { trivia } : {}), ...(episodeFacts ? { episodeFacts } : {}), ...(unsureMoments ? { unsureMoments } : {}), ...(bot ?? {}), ...(outside ? { outside } : {}), ...(games ?? {}), ...(couch ? { couch } : {}) };
+  const [formatGroups, trivia, episodeFacts, unsureMoments, bot, outside, games, couch, see] = await Promise.all([formatGroupsFor(state, view), triviaKeyFor(state), episodeFactsFor(state, view), unsureMomentsFor(state), botCallsFor(leagueId, state), outsideNumbersFor(state), sportsGamesFor(state, mark, leagueId), couchWordsFor(leagueId, state, view), storyKeyFor(state, leagueId, mark)]);
+  return { ...(formatGroups ? { formatGroups } : {}), ...(trivia ? { trivia } : {}), ...(see ? { see } : {}), ...(episodeFacts ? { episodeFacts } : {}), ...(unsureMoments ? { unsureMoments } : {}), ...(bot ?? {}), ...(outside ? { outside } : {}), ...(games ?? {}), ...(couch ? { couch } : {}) };
 }
 
 /**

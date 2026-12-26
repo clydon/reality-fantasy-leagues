@@ -577,8 +577,8 @@ const calm = (now: NowM, g: GameView): NowM => (g.done && now.state === "due" ? 
 
 /** What a sheet asks where it's more than some questions, in the words every view of it says: "Rank who goes home", "Play the trivia", "Make your 2
  *  season calls". Null for plain ones. */
-export const sheetAsk = (s: Pick<NonNullable<GameView["sheet"]>, "rank" | "once" | "trivia"> | null | undefined, of: number, answered: number): string | null =>
-  s?.rank ? "Rank who goes home" : s?.trivia ? "Play the trivia" : s?.once ? (answered ? `Make ${of - answered} more` : of === 1 ? "Make your season call" : `Make your ${of} season calls`) : null;
+export const sheetAsk = (s: Pick<NonNullable<GameView["sheet"]>, "rank" | "once" | "trivia" | "see"> | null | undefined, of: number, answered: number): string | null =>
+  s?.rank ? "Rank who goes home" : s?.trivia ? "Play the trivia" : s?.see ? (s.see.said ? `Answer ${s.see.of - s.see.said} more` : "Will we see it?") : s?.once ? (answered ? `Make ${of - answered} more` : of === 1 ? "Make your season call" : `Make your ${of} season calls`) : null;
 
 /** This episode: your state and your move (the editor it opens). */
 function nowOf(g: GameView, design: GlanceDesign, you: GPerson | null, watcher: boolean, ctx: GlanceCtx): NowM {

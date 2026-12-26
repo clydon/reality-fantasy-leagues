@@ -85,14 +85,16 @@ const ANY: [string, boolean][] = [
   ["Does {} laugh out loud?", true],
   ["Does {} drink something?", true],
 ];
-/** Five from the list, three big and two small, about five different people (the show's first, in its own order), the same for everybody: `rand` is seeded by the season and episode. */
+/**
+ * Five from the list, three big and two small, about five different people (the show's first, in its own order: each by what they go by), the same for everybody: `rand` is seeded by the
+ * season and episode.
+ */
 export function anyFive(cast: string[], rand: () => number): { question: string; who: string | null; small: boolean }[] {
   const deal = <T,>(list: T[]) => list.map((x) => ({ x, k: rand() })).sort((a, b) => a.k - b.k).map((o) => o.x);
   const people = deal(cast.slice(0, 8));
-  const name = (n: string) => n.replace(/\s*["“].*?["”]\s*/g, " ").split(" ").filter((w) => !TITLES.has(w.toLowerCase().replace(".", "")))[0] ?? n;
   return [...deal(ANY.filter(([, s]) => !s)).slice(0, 3), ...deal(ANY.filter(([, s]) => s)).slice(0, 2)].map(([q, small]) => {
     if (!q.includes("{}")) return { question: q, who: null, small };
     const who = people.shift() ?? null;
-    return { question: who ? q.replace("{}", name(who)) : q.replace("{}", "somebody"), who, small };
+    return { question: q.replace("{}", who?.replace(/^The /, "the ") ?? "somebody"), who, small };
   });
 }

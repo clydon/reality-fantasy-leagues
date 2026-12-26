@@ -127,6 +127,22 @@ export interface TriviaRoundItem {
   source: string | null;
 }
 
+/** docs/PLAN-story-games.md: one of an episode's yes or no's, as the sheet and the page after it show it: its answer only for an episode you've seen. */
+export interface SeeItem {
+  id: string;
+  /** "Does Dr. Cox call J.D. a girl's name?" (story-rules.ts pastOf, once it's been). */
+  question: string;
+  /** Who's in its picture (their name), and that picture; null: the show's own art. */
+  who: string | null;
+  photo: string | null;
+  book: boolean;
+  answer: "yes" | "no" | null;
+  why: string | null;
+  by: "gpt" | "couch" | "people" | "hand" | null;
+  /** This game couldn't settle it: it counts for nobody. */
+  none?: true;
+}
+
 export interface QuestionPerson {
   playerId: string;
   /** Their account, for their face (null: a seat with none). */
@@ -255,6 +271,9 @@ export interface QuestionView {
   /** A13: a trivia question's round, answered { [id]: option } for any of them; null for any other question, or while you're behind
    *  (see the episode before it first: the round is about it). */
   trivia: TriviaRoundItem[] | null;
+  /** docs/PLAN-story-games.md: an episode's yes or no's, answered { [id]: "yes" | "no" } for any of them ([]: nobody's written them yet); absent for any
+   *  other question, or while you haven't seen the episode before. */
+  see?: SeeItem[];
   mine: unknown;
   /** How many have answered: a count, nobody named. */
   answered: number;
@@ -427,6 +446,7 @@ export const fromFacts = (q: Question) => Spec.fromFacts(q);
 export async function factFaces(state: LeagueState, q: Question, ep: number, facts: AnswerFacts): Promise<Set<string> | Map<string, Set<string>> | BracketField | null> {
   if (q.each === "game") return gameFaces(facts, ep);
   if (Spec.isTrivia(q)) return new Set((facts.trivia?.get(ep) ?? []).flatMap((t) => t.options.map((o) => `${t.id}:${o}`)));
+  if (Spec.isSee(q)) return new Set((facts.see?.get(ep) ?? []).flatMap((t) => [`${t.id}:yes`, `${t.id}:no`]));
   const at = ep || (StateLogic.startEpisode(state) ?? 1);
   if (q.answer === "side") return sidesFor(state, at, facts.games);
   if (q.answer === "bracket") return drawNow(state, at, (q.settle as { of?: string }).of ?? "", { games: facts.games, playoffs: facts.playoffs ?? null });
@@ -622,6 +642,12 @@ async function readFrom(h: GameHere, seasonId: string, now: Date, rows?: AnswerR
   return { h, view: w.view, facts: w.facts, rows: w.rows, walk: w.walk, lines: w.lines ?? null, schedule, finale: finaleEpisode(schedule), now, userId, seasonId };
 }
 
+/** An episode's yes or no as a page shows it, with whose picture it wears. */
+const seeItem = (t: Spec.SeeKeyItem, cast: { name: string; photoUrl?: string | null }[]): SeeItem => ({
+  id: t.id, question: t.question ?? "", who: t.who ?? null, photo: (t.who && publicMediaSrc(cast.find((c) => c.name === t.who)?.photoUrl ?? null)) || null,
+  book: !!t.book, answer: t.answer, why: t.why ?? null, by: t.by ?? null, ...(t.none ? { none: true as const } : {}),
+});
+
 /** A13: a trivia round's key at a window (facts.trivia: the batch written after the episode before it), [] when there's none. */
 const roundKey = (r: Read, ep: number) => r.facts.trivia?.get(ep) ?? [];
 /** A13: which of a round's questions an account has played in the trivia sheet (none said: none), on the batch's own season. */
@@ -775,6 +801,8 @@ const windowFor = (r: Read, q: Question, episode: number | null) => (q.asked ===
 function needsSeen(r: Read, q: Question, episode: number): number | null {
   // A13: a trivia round is about the episode before it (and the season so far).
   if (q.answer === "trivia") return episode > 1 ? episode - 1 : null;
+  // docs/PLAN-story-games.md: what's asked about an episode goes by what's happened before it.
+  if (q.answer === "see") return episode > 1 ? episode - 1 : null;
   if (!namesSomeone(q) || q.closes === "finale") return null;
   // A team sport's games: nobody goes home, so naming a player never waits on the game before (the matchup screen's "Most passing
   // yards?", 2026-12-19: a show's rule, "it says who's still in", had held a sport's person questions to a seat's last game seen).
@@ -880,7 +908,8 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
         return { id: t.id, episode: t.episode, kind: t.kind, question: t.question, options: t.options, ...((who) => (who ? { photos: Object.fromEntries([...who].map(([o, id]) => [o, publicMediaSrc(view.castaways.find((c) => c.id === id)?.photoUrl) ?? null])) } : {}))(peopleNamed(t.options, view.castaways)), played: played.has(t.id), answer: right ? t.answer : null, why: right ? t.why : null, source: right ? t.source : null };
       });
     }
-    const triviaOff = round && !round.length ? (v?.state === "off" ? v.why : "No trivia questions for this round yet") : null;
+    const five = Spec.isSee(q) && !behind ? (facts.see?.get(ep) ?? []).map((t) => seeItem(t, view.castaways)) : null;
+    const triviaOff = five && !five.length ? "No questions for this one yet" : round && !round.length ? (v?.state === "off" ? v.why : "No trivia questions for this round yet") : null;
     // Step C7: a line of the card says its moment this window, its words the line's own ("This week's sheet: Found an idol").
     // Step A14 part 6: a host who sits their own card out: its lines aren't theirs to answer (not a move, refused if sent).
     const card0 = cardView(view, q, ep, r.facts);
@@ -942,6 +971,7 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
       bracket: q.answer === "bracket" && closed ? await bracketRead(view, h.state, q, ep || (StateLogic.startEpisode(h.state) ?? 1), mine, mark, facts) : null,
       offWhy: !behind ? (triviaOff ?? offWhy(q, facts.formatGroups?.get(ep))) : null,
       trivia: round,
+      ...(five ? { see: five } : {}),
       mine,
       answered: new Set(theirs.map((a) => a.playerId)).size,
       verdict: null,
@@ -1317,7 +1347,7 @@ async function answerAt(user: SessionUser, seasonId: string, leagueId: unknown, 
       // Step A14 part 6: a host who sits their own card out.
       if (Spec.isCardLine(q) && StateLogic.HostLogic.sitsOut(h.state, ep, h.playerId)) throw new HttpError(409, HOST_SITS_OUT);
       const seen = needsSeen(r, q, ep);
-      if (seen !== null && mark < seen) throw new HttpError(403, Spec.isTrivia(q) ? `See Episode ${seen} first: the round is about it` : `See Episode ${seen} first: it says who's still in`);
+      if (seen !== null && mark < seen) throw new HttpError(403, Spec.isTrivia(q) ? `See Episode ${seen} first: the round is about it` : Spec.isSee(q) ? `See Episode ${seen} first` : `See Episode ${seen} first: it says who's still in`);
       // Who it can name (still in, your team, a group); for a pairs question, each pair's "index:id" (A8); a trivia round (A13), each
       // of its questions' "id:option".
       const faces = fromFacts(q)
@@ -1517,7 +1547,7 @@ export function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> =
   const questions = g.questions.filter((q) => !skip.has(q.id) && !(PERSON_ANSWERS.has(q.answer) && !(q.answer === "group" ? g.groups : g.cast).length));
   // A13: a trivia round with nothing you can answer yet (no questions, or every one played in the trivia sheet) asks nothing of you.
   // A14 part 6: nor do the lines of a card you chose and sit out.
-  const all = questions.filter((q) => q.status === "open" && !q.card?.sitOut && !(q.trivia && !q.trivia.some((t) => !t.played)));
+  const all = questions.filter((q) => q.status === "open" && !q.card?.sitOut && !(q.trivia && !q.trivia.some((t) => !t.played)) && !(q.see && !q.see.length));
   // C1: a rivalry's side picked, the rest of it is yours to add or not (a margin): never a move (src/lib/sports/rivalry.ts).
   const sided = all.some((q) => q.shown && answered(q.mine));
   const open = sided ? all.filter((q) => q.shown || answered(q.mine)) : all;
@@ -1526,7 +1556,9 @@ export function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> =
   // Every game left waiting on its line, and nothing picked: nothing to do, and nothing done (an NBA week's over/under asked for 26 picks when
   // the lines were out for three of them: due-check-sports.js, 2026-12-23).
   if (picks && !picks.of && open.every((q) => q.each === "game") && open.some((q) => q.games?.some((x) => x.waits)) && !open.some((q) => answered(q.mine) && Object.keys(q.mine as object).length)) return null;
-  const done = (q: QuestionView) => (q.each === "game" && q.games ? gamePicks(q).picked >= gamePicks(q).of : answered(q.mine));
+  // An episode's yes or no's: how many of them, and how many you've said (docs/PLAN-story-games.md).
+  const said = (q: QuestionView) => (q.see ?? []).filter((t) => (q.mine as Record<string, unknown> | null)?.[t.id]).length;
+  const done = (q: QuestionView) => (q.each === "game" && q.games ? gamePicks(q).picked >= gamePicks(q).of : q.see ? said(q) >= q.see.length : answered(q.mine));
   const behind = questions.find((q) => q.status === "behind")?.catchUp ?? null;
   if (!open.length && behind === null) return null;
   const locks = open.map((q) => (q.closesAt ? Date.parse(q.closesAt) : Infinity));
@@ -1550,6 +1582,7 @@ export function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> =
     called: open.length === 1 && typeof open[0].mine === "string" ? (g.cast.find((c) => c.id === open[0].mine)?.name ?? null) : null,
     ...(open.length === 1 && open[0].answer === "confidence" ? { rank: true } : {}),
     ...(open.length === 1 && open[0].answer === "trivia" ? { trivia: true, round: open[0].trivia?.length ?? 0 } : {}),
+    ...(open.length === 1 && open[0].see ? { see: { of: open[0].see.length, said: said(open[0]) } } : {}),
     ...(open.length && open.every((q) => q.asked === "once") && !finale ? { once: true } : {}),
     ...(starts.length ? { games: { first: new Date(Math.min(...starts)).toISOString(), last: new Date(Math.max(...starts)).toISOString(), next: toCome.length ? new Date(Math.min(...toCome)).toISOString() : null, due: unpicked.length ? new Date(Math.min(...unpicked)).toISOString() : null } } : {}),
     ...(picks ? { picks } : {}),
@@ -1849,6 +1882,7 @@ export function sheetMoveText(m: SheetMove): string {
   // One call says itself and what it's worth ("Who wins? · +3": round e3o; Outlast's only move after the draft read "Fill in your sheet").
   if (m.rank && !m.answered) return "Rank who goes home";
   if (m.trivia && !m.answered) return "Play the trivia";
+  if (m.see && !m.answered) return m.see.said ? `Answer ${m.see.of - m.see.said} more (${m.see.said} of ${m.see.of} answered)` : `Will we see it? (${m.see.of} to answer)`;
   if (m.once) return m.answered ? `Make ${m.of - m.answered} more (${m.answered} of ${m.of} made)` : `Make your ${m.of} season ${m.of === 1 ? "call" : "calls"}`;
   if (m.of === 1 && m.ask && !m.answered) return m.points != null ? `${m.ask} · +${m.points}` : m.ask;
   return m.answered ? `Answer ${m.of - m.answered} more (${m.answered} of ${m.of} answered)` : `Answer ${m.of} ${m.of === 1 ? "question" : "questions"}`;

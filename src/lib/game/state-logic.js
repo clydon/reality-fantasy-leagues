@@ -4578,7 +4578,8 @@ function roundPoints(n){ return Seq.round(n); }
 // docs/PLAN-sports-ready.md step 1.1, part 2: a slate's week in progress, its games final so far (`ep.statEarly`: its lines are the
 // games final so far, its results early: EpisodeLogic.resultsStage), so a table moves as each game ends while head to head, a
 // race and a cut wait for the week's last game, as they wait on a show's early results.
-const STAMPED = { episode: ['statLines', 'statBouts', 'gameFinal', 'gameScore', 'squareDigits', 'statGames', 'statEarly', 'statGameStates'], state: ['statGroups', 'statDefs', 'statPeriods', 'statPeriodWords', 'statTeams'] };
+const STAMPED = { episode: ['statLines', 'statBouts', 'gameFinal', 'gameScore', 'squareDigits', 'statGames', 'statEarly', 'statGameStates', 'been'], state: ['statGroups', 'statDefs', 'statPeriods', 'statPeriodWords', 'statTeams'] };
+// docs/PLAN-story-games.md: and `ep.been`, a story's episode once it's aired, on a game that asks about each (air-times.ts stampBeen).
 // The settles a sport's game answers (L1 part 4b).
 const SPORTS_SETTLES = ['final', 'stat'];
 class StatsLogic {
@@ -10229,7 +10230,10 @@ class EpisodeLogic {
       // sport's, once its game is final.
       // Step 1.1, part 2: not a week in progress (its lines so far count in the scoring walk alone, as early results: resultsStage),
       // so its lineups, this week's choice, a waiver week and a move's episode all go on as before its last game is final.
-      || (!!ep.statLines && typeof ep.statLines === 'object' && ep.statEarly !== true) || ep.gameFinal === true);
+      || (!!ep.statLines && typeof ep.statLines === 'object' && ep.statEarly !== true) || ep.gameFinal === true
+      // docs/PLAN-story-games.md: a story's episode that's aired, on a game asking about each. Nobody goes home in a story, so there's nothing
+      // to wait for: the game goes on to the next one, and what it asked is settled by its own answers.
+      || ep.been === true);
   }
   // Nobody went home in this episode (on), or that's taken back (off). Only the season sync's shared
   // "nobody went home" fact sets it (decision-apply.ts).
@@ -11764,6 +11768,7 @@ class SpoilerLogic {
       delete ep.resultsStage; delete ep.noExit; delete ep.returns;
       // L3 part 2: a sport's stat lines and its game's final (StatsLogic.stamp).
       delete ep.statLines; delete ep.statBouts; delete ep.gameFinal; delete ep.gameScore; delete ep.statGames; delete ep.statEarly; delete ep.statGameStates;
+      delete ep.been;
       ep.postMerge = visible ? !!visible.postMerge : false;
       (ep.bets || []).forEach(b => { (b.predictions || []).forEach(p => { p.correct = null; }); delete b.ai; delete b.settledBy; });
       ep.resultsHidden = true;

@@ -307,6 +307,8 @@ export interface BingoMove {
 export interface SheetMove {
   /** It asks one thing, a trivia round: played, not answered (lane 7 part 17). */
   trivia?: boolean;
+  /** docs/PLAN-story-games.md: it asks an episode's few yes or no's: how many, and how many you've said. */
+  see?: { of: number; said: number };
   /** How many that round asks. */
   round?: number;
   /** The episode this week's questions are for, or null (only the game's own). */

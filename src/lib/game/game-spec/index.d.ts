@@ -506,6 +506,8 @@ export interface SeeKeyItem {
   why?: string | null;
   /** How it was settled: by ChatGPT, by this couch, by everybody who saw it, or by hand. */
   by?: "gpt" | "couch" | "people" | "hand" | null;
+  /** This game couldn't settle it (a tie nobody broke, nobody sure): it counts for nobody. */
+  none?: true;
 }
 /** A13: one question of a round's trivia key (trivia_questions, live and not pulled): what the grader reads (id, answer) and what
  *  the round shows (the rest). */
