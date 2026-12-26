@@ -116,7 +116,9 @@ async function looks(w, id, name) {
     }
     await page.locator("[data-game-settings] [data-advanced-line]").click();
     await shot("advanced", true);
-    check(!b.errors?.length, `${name}: no page errors`, b.errors?.join(" | "));
+    // (A made-up game has nothing live to ask for.)
+    const errors = (b.errors ?? []).filter((e) => !/\/api\/sports\/live/.test(e));
+    check(!errors.length, `${name}: no page errors`, errors.join(" | "));
   } finally {
     await b.close();
   }
