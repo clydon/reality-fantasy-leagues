@@ -17,9 +17,12 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = release 5.31, f77f1bb7d, December 26, 2026, 5:10 PM ET)
+## Live (production = release 5.32, 394877889, December 26, 2026, 5:28 PM ET)
 
 Newest first. The plan or archive section named holds the detail.
+- **A scripted show keeps only what every recap says of its people: live since 5.32, December 26** (branch `story-stats`; [PLAN-story-games.md](PLAN-story-games.md); BACKLOG 1087). No migration. The user, of Harry Potter's Characters: "Did we tone down the stats on scripted shows? A lot is unreliable".
+  - *For the user:* "Who's who, large, with who plays them, and what happened to each in the episodes you've seen, in words. Our AI only says who's gone, who got together and who broke up."
+  - *To know:* it's by the kind of show, never by its name; every scripted show gets it, those added before too. *Next:* what's counted by whoever watches ("Used magic", blank till somebody taps), drawn for the user first.
 - **The app itself on the front page: live since 5.30, December 26** (branch `front-phones`; [RELEASE-FRONT-PAGE.md](RELEASE-FRONT-PAGE.md)). No migration. The user: "We can show a populated, exciting real view of the app so expectations are met", and "make sure the first examples they see are more in line with where our app shines": competition and reality shows first, scripted ones after.
   - *To know:* three phones (the party; the comments, under a television; Home, from show to show), each the app's real screen copied by a script from a made-up couch, never drawn. **After a release that changes one of those screens, copy it again** (`scripts/front/screens.js`; its head and the doc say how). "Your own pace" stays as it was, their word. Nothing scripted in the first eight shows of the first screen.
 - **A league's Schedule two across: live since 5.29, December 26** (branch `schedule-two`; [schedule-two-shape.md](design-round/schedule-two-shape.md)). No migration. The user: "it's too much scrolling just to see schedule and your picks. Your team can have its own section ... with the right column showing useful stats for that upcoming game".

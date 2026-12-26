@@ -1234,6 +1234,10 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **December 26 5:28 PM ET, under the standing word (`394877889`, `story-stats` at a39c1515f, no migration): release 5.32, a scripted show keeps only what every recap says of its people** ([PLAN-story-games.md](PLAN-story-games.md), "What a story keeps of its people"). 57 files.
+  All 45 real games on a copy, 2,644 reads: every one the same. 1,258 tests that name its files, 1,257 passed, 1 skipped; the whole set had run on the branch. Up in 4 seconds.
+  - **What went, and how:** nothing's deleted and no job runs. The small moments of a story ("Used magic", "Began a friendship") stop being shown, asked for and scored the moment the new code answers; what our AI once said of them is kept, unseen. A game already scoring by one goes on as it was.
+  - **The way back:** rollback.sh to 5.31 (they'd show again).
 - **December 26 5:10 PM ET, under the standing word (`f77f1bb7d`, branch `card-width`, no migration): release 5.31, small things the user saw on their phone.** A question's card runs edge to edge in a party and in the watch along (it stopped at 350 px, and what was under it showed);
   who to watch along with has the two teams' own marks, and whoever's in drawn over the colours, which had covered them; the front page's "on now" strip has no gap in it, and asks ESPN's second address where the first turns a phone away. 155 tests that name its files, all passed. Up in 2 seconds.
   - **The way back:** rollback.sh to 5.30.
