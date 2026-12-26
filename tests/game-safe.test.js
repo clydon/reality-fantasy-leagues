@@ -124,6 +124,11 @@ test("the most a bet can be; and one more question, from the next episode", asyn
   const props = safeOpen(on("props").now());
   assert.deepEqual([props.another, props.ask], [true, { only: ["boot"] }]);
   assert.equal(safeOpen(on("calls").now()).another, undefined);
+  // Drafted, and its first still to come: it's asked from the start, and one that's asked once before that can be too.
+  const early = on("sheet", { played: 0 });
+  const put0 = (t0) => putSafe(early.s, t0, safeOpen(early.now()), early.pg, early.ctx, 1);
+  assert.ok(put0({ another: "count" }) && put0({ another: "winner" }));
+  assert.deepEqual(S.gameOf(early.s).ask.slice(-2).map((q) => q.since), [undefined, undefined]);
   // The one that's just been put in is still to be made; those somebody has answered are as they are.
   const ids = S.gameOf(sheet.s).ask.map((q) => q.id);
   const some = () => ({ ...sheet.now(), answered: new Set(ids.slice(0, n)) });

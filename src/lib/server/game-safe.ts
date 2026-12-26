@@ -127,9 +127,11 @@ export function putSafe(s: LeagueState, t: Tap, open: Open, pg: PageFacts, ctx: 
     const was = new Set(asks().map((q) => q.id));
     const made = putFresh(s, t, pg, ctx);
     const q = asks().find((x) => !was.has(x.id));
-    // One that closes as the game starts has closed. One asked again and again is asked from the next on: nothing that's been played ever asked it.
-    if (q && q.asked === "once" && (q.closes ?? "start") === "start") throw new HttpError(409, "That one’s asked before it starts, and it has");
-    if (q && q.asked !== "once") {
+    // One that closes as the game starts has closed, once it has. One asked again and again is asked from the next on: nothing that's been played ever asked it. (Drafted, and its first still to come:
+    // it's asked from the start, as any other.)
+    const begun = (StateLogic.startEpisode(s) ?? Infinity) < next;
+    if (q && begun && q.asked === "once" && (q.closes ?? "start") === "start") throw new HttpError(409, "That one’s asked before it starts, and it has");
+    if (q && begun && q.asked !== "once") {
       const problems = StateLogic.setGame(s, { ...StateLogic.gameOf(s), ask: asks().map((x) => (x.id === q.id ? { ...x, since: next } : x)) } as never, { ctx } as never);
       if (problems.length) throw new HttpError(409, problems[0].problem ?? "That doesn’t make a game");
     }

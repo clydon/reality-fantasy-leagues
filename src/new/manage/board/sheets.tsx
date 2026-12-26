@@ -81,7 +81,8 @@ export function Questions({ b, pg, open, tap, came, at, onAt }: Part & { at: num
   const mine = heldTo(open, "ask")?.only ?? null;
   const more = (every || isOpen(open, "another")) && asksMore(s);
   const edits = every || !!mine || more;
-  const kinds = useMemo(() => (at === "add" ? C.questionKindsFor(pg).flatMap((k) => { const r = C.addQuestion(s, k.id, pg); return r.added && (every || !shutAsItStarts(r.question)) && C.check(r.spec, pg).ok ? [{ id: k.id, name: k.name, index: r.index }] : []; }) : []), [at, s, pg, every]);
+  const begun = !every && (startOf(s) ?? Infinity) < (pg.line?.next ?? Infinity);
+  const kinds = useMemo(() => (at === "add" ? C.questionKindsFor(pg).flatMap((k) => { const r = C.addQuestion(s, k.id, pg); return r.added && (!begun || !shutAsItStarts(r.question)) && C.check(r.spec, pg).ok ? [{ id: k.id, name: k.name, index: r.index }] : []; }) : []), [at, s, pg, begun]);
   if (at === "add")
     return (
       <>
