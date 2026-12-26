@@ -129,6 +129,16 @@ then opened. It went wrong in three ways, and doesn't now:
 - **The next episode's lineup,** which the old code kept with a gap in it, is full again (`ActiveRosterLogic.dropCopies`); and a lineup that had been short, with too few still in, is full once somebody's come in.
 - **At your own pace** the weeks that ran ahead of everybody are taken back, as in slice 2: each of them is asked about whoever they've seen go.
 
+## Checked (Dec 25 and 26, on `levers-3` with release-522 joined in)
+
+- **The scores,** on a copy of production, release-522 against this: 81 leagues, no total moves; 43 games, every score, place and pick as each seat has it at every mark (1,929 reads), all the same; and the first thing saved in each moves nothing anybody's seen. What the screens read differs in
+  words, in new fields, and in two games' past benches: who was on a team in an episode is the scoring's own list now (`rosterAtEpisode`), where a second way of working it out put somebody new on the bench of an episode played before they came in, and lost whoever had only ever sat
+  there and been replaced since.
+- **The way back.** 5.21 reads the same 43 games after this has written to them, and six made-up ones in the middle of their season with picks made and one waiting: every score the same, its waiver clock runs, and nobody's asked twice.
+- **The picks' own check** (`check-replace.js`) passes whole at 412 and at 320, and a sport's week (`check-waivers.js`). Every unit test but one that only fails when the whole set runs at once; `BACKLOG 993` has the checks that stop at the same places on the release without this.
+- **Four seasons played through** (the E3 driver, in the first hour of Dec 26: people picking in the browser and changing their minds, friends who forget, one behind, a computer player): a Fantasy league and an Outlast at your own pace, a Fantasy league live, and an Outlast live that
+  fills everybody up at the merge. Every check at every mark passed in all four.
+
 ## Settled
 
 1. **Swaps** go in: the same write with somebody who's still in, counted from your own last one.
