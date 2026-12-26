@@ -11,7 +11,7 @@
 //   --out=<dir>     .ui-atlas/live-party: night.log, <who>-001.jpg on, <who>-end.txt       --only=Sam,Mo
 //   --signal=off    nobody loses theirs
 //   --lobby=<ESPN's number for the game>   into its public lobby by the door's own tile, with nobody to start it (try-rooms.js --lobbies): they play along
-//                   too, and two of them look at the numbers
+//                   too, and two of them look at the numbers. --now: nobody waits for their minute
 //
 // It signs in as nobody and reads nothing of the app's own: a room is Cloudflare's, or this PC's copy of it, and the plays are ESPN's.
 const fs = require("fs");
@@ -52,7 +52,7 @@ const STRANGERS = [
   { id: "Finn", size: [390, 664], think: [4, 10], skips: 0.2, text: 1.3, comes: 150 },
 ];
 const only = arg("only", "").split(",").filter(Boolean);
-const PEOPLE = (LOBBY ? LOBBYERS : SOLO ? STRANGERS : FRIENDS).filter((p) => !only.length || only.includes(p.id) || p.host);
+const PEOPLE = (LOBBY ? LOBBYERS : SOLO ? STRANGERS : FRIENDS).filter((p) => !only.length || only.includes(p.id) || (p.host && !LOBBY)).map((p) => (has("now") ? { ...p, comes: 0 } : p));
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const between = ([a, b]) => a + Math.random() * (b - a);
@@ -85,7 +85,7 @@ function read() {
     came: came?.dataset.cameOf ?? null,
     cameSays: words(came, 160),
     card: $("[data-card]")?.dataset.card ?? null,
-    sheet: !!$('[role="dialog"]'),
+    sheet: !!$('[role="dialog"],dialog[open]'),
     score: words($("[data-score]"), 40),
     you: words($("[data-you-bar]"), 60),
     period: words($("[data-watch-along]"), 120)?.match(/\b(1ST|2ND|3RD|4TH|OT|HALF)/i)?.[0] ?? null,
@@ -310,7 +310,7 @@ function read() {
         log(p.id, `asked: ${s.askSays}`);
         if (LOBBY && asked.size === 2 && (p.id === "Sam" || p.id === "Dev")) await tap("[data-ask] [data-chart]"), await wait(900);
         if (LOBBY && p.id === "Dev" && asked.size % 6 === 3)
-          for (const [sel, what] of [["[data-score]", "the two teams"], ["[data-man-of]", "a player"], ["[data-your-night]", "their night"]]) (await tap(sel, sel === "[data-man-of]" ? (await page.locator(sel).count()) - 1 : 0)) && (await wait(900), await shot(what), await page.keyboard.press("Escape"), await wait(500));
+          for (const [sel, what] of [["[data-score]", "the two teams"], ["[data-man-of]", "a player"], ["[data-your-night]", "their night"]]) (await page.locator(sel).last().evaluate((e) => (e.click(), true)).catch(() => false)) && (await wait(900), await shot(what), await page.keyboard.press("Escape"), await wait(500));
         await shot(`question ${asked.size}`);
         if (Math.random() < p.skips) log(p.id, "let it go by");
         else {
