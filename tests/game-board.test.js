@@ -137,6 +137,16 @@ test("a draft with something asked beside it says so", () => {
   assert.equal(asks.draw.asks[0].worth, "+3");
 });
 
+test("Pick a few adds up what its people do: its question's worth no number, and there's none to set", () => {
+  const league = "football/nfl";
+  const s = SP.sportSpec(SP.sportBase("sp-pick-a-few", league) ?? SP.sportBase("sp-pick-a-few"), league, { from: 3, to: 3 });
+  const page = C.pageFacts(sportPageContext(league, { part: { singular: "week", plural: "weeks" } }), {});
+  const asks = cellsOf(s, { part: "week", parts: "weeks", total: 18, next: 3, end: null }, { sport: league, points: null }).find((c) => c.id === "asks");
+  assert.deepEqual(asks.draw.asks.map((q) => [q.says, q.worth]), [["Pick any three: their fantasy points add up", ""]]);
+  const ids = C.questionControls(s.ask[0], page).map((c) => c.id);
+  assert.ok(ids.includes("counts") && ids.includes("catch") && !ids.includes("points"), ids.join());
+});
+
 test("nobody's ever out of a sport: its part is called Waivers, over its sheet and in Advanced", () => {
   const words = { part: "week", parts: "weeks" };
   assert.deepEqual([partTitle("out", true, words), partTitle("out", false, words), partTitle("team", true, words)], ["Waivers", "Somebody’s out", "Your team"]);

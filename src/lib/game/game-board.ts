@@ -254,7 +254,8 @@ const SHORT: [RegExp, string][] = [
   [/^The boot order$/i, "Who goes, in order"],
 ];
 const askSays = (q: any): string => SHORT.reduce((t, [was, now]) => t.replace(was, now), String(q.ask ?? ""));
-const worthOf = (q: any): string => (typeof q.odds === "number" ? `×${q.odds}` : q.odds === "pool" ? "Pot" : q.wager !== undefined ? "×2" : `+${q.points ?? 1}`);
+/** (Pick a few adds up what they do: nobody's right, so it's worth no number of its own.) */
+const worthOf = (q: any): string => (q.settle?.by === "stat" && q.settle.take === "sum" ? "" : typeof q.odds === "number" ? `×${q.odds}` : q.odds === "pool" ? "Pot" : q.wager !== undefined ? "×2" : `+${q.points ?? 1}`);
 /** One of a game's questions, as its settings say it. */
 export const askOf = (q: Spec): BoardAsk => ({ id: String(q.id), says: askSays(q), answer: String(q.answer ?? "person"), line: typeof q.line === "number" ? q.line : null, worth: worthOf(q), each: q.answer === "order" ? "a spot" : q.share === "split" ? "to share" : null });
 export const asksOf = (s: Spec): BoardAsk[] => ((s.ask ?? []) as any[]).filter((q) => q.answer !== "ticket").map(askOf);

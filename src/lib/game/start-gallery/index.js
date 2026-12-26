@@ -1696,7 +1696,8 @@ const QUESTION_KINDS = [
 const QUESTION_CONTROLS = [
   segment('asked', 'Asked', 'ask.asked', [['each', 'Each episode'], ['once', 'Once'], ['every', 'Every few episodes'], ['phase', 'Each stage']], 'each', { read: (q) => q.asked || 'once', write: (q, v) => ({ ...q, asked: v, ...(v === 'every' ? { every: 2 } : {}) }) }),
   segment('closes', 'Open until', 'ask.closes', [['start', 'It starts'], ['finale', 'The finale starts']], 'start', { read: (q) => q.closes || 'start', write: (q, v) => ({ ...q, closes: v }) }, true),
-  chips('points', 'Worth', [[1, '1'], [2, '2'], [3, '3'], [5, '5']], { min: 0, max: S.MAX_QUESTION_POINTS }, 2, { read: (q) => q.points, write: (q, v) => ({ ...q, points: v }) }),
+  // (Pick a few adds up what its people do: nobody's right, so there's nothing it's worth to be.)
+  chips('points', 'Worth', [[1, '1'], [2, '2'], [3, '3'], [5, '5']], { min: 0, max: S.MAX_QUESTION_POINTS }, 2, { when: (q) => !addsUp(q), read: (q) => q.points, write: (q, v) => ({ ...q, points: v }) }),
   stepper('pick', 'How many to name', [1, S.MAX_PICK], 1, { read: (q) => q.pick || 1, write: (q, v) => ({ ...q, pick: v }) }, true),
   segment('from', 'From', 'ask.from', [['cast', 'Everyone still in'], ['team', 'Your own team']], 'cast', { read: (q) => q.from || 'cast', write: (q, v) => ({ ...q, from: v }) }, true),
   segment('each', 'Ask it about', 'ask.each', [['person', 'Each person still in'], ['game', "Each game of the week"]], null, { read: (q) => q.each || null, write: (q, v) => ({ ...q, each: v || undefined }) }, true),
