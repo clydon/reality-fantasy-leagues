@@ -4,10 +4,9 @@
 // of your own first; under them every game on tonight, the nearest large. How many are in one's lobby, once somebody is, and never a score.
 import { useEffect, useState } from "react";
 import { ChevronRight } from "lucide-react";
-import { Wordmark } from "../new/ui/bars";
 import { hourOf, type Card } from "./board";
 import { CodeBox } from "./code";
-import { Cells, LastNight, Way, type Offer } from "./door";
+import { Cells, Foot, LastNight, Top, What, type Offer } from "./door";
 import { lobbyFor, wasIn, type Me } from "./keep";
 import { MeRow } from "./me";
 import { Bar, Fields, Fit, Halves } from "./parts";
@@ -69,12 +68,7 @@ export function OpenDoor({ me, here = false, last = null, onMe, offer, onPlay, l
         </span>
         <span className="absolute inset-0 block bg-[linear-gradient(180deg,transparent_46%,#06080c)]" />
       </span>
-      <header className="flex items-center justify-between px-4 pt-[calc(12px+env(safe-area-inset-top,0px))]">
-        <span className="block origin-left scale-[.86]">
-          <Wordmark />
-        </span>
-        <Way here={here} />
-      </header>
+      <Top here={here} />
       <form
         className="px-4 pt-3"
         onSubmit={(e) => {
@@ -82,6 +76,7 @@ export function OpenDoor({ me, here = false, last = null, onMe, offer, onPlay, l
           if (found && !shut) onJoin();
         }}
       >
+        <What />
         <CodeBox code={code} onCode={onCode} look={look} />
         <MeRow me={me} onMe={onMe} />
         <div className="mt-2">
@@ -91,7 +86,7 @@ export function OpenDoor({ me, here = false, last = null, onMe, offer, onPlay, l
             <Bar type="submit" title="Play" data="join" line={wasIn(found.code) ? "Back to your place" : found.full ? "It’s full, so on your own: the same questions" : found.door === "ask" ? `Asks ${found.host.name} first` : here ? "The night’s kept for you" : "Nothing to sign up for"} end={<ChevronRight className="size-7" strokeWidth={2.75} aria-hidden />} />
           ) : (
             <button type="button" data-bar="start-one" onClick={onStart} className="nd-press flex h-[58px] w-full items-center justify-between rounded-[3px] bg-white/[.14] px-3.5 text-left focus-visible:outline-2 focus-visible:outline-white">
-              <b className="text-body font-bold">Watch along with your friends</b>
+              <b className="text-body font-bold">Start a party with friends</b>
               <ChevronRight className="size-5" aria-hidden />
             </button>
           )}
@@ -159,6 +154,7 @@ export function OpenDoor({ me, here = false, last = null, onMe, offer, onPlay, l
           </ul>
         )}
         {back.length > 0 && <Cells title="Or play one back, on your own" cards={back} onPlay={onPlay} />}
+        <Foot />
       </section>
     </main>
   );

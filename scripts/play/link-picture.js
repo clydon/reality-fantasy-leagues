@@ -4,6 +4,10 @@
 //   node scripts/play/build.js --front && node scripts/play/link-picture.js && node scripts/play/build.js --front
 //   node scripts/play/link-picture.js --check     says whether the one kept still looks like the page (scripts/dev-test/check-front.js asks this)
 //
+//   node scripts/play/build.js && node scripts/play/link-picture.js --party && node scripts/play/build.js
+//     a link to gameyourshow.com/play's own (src/play/link.jpg): the front page's party (src/front2/yours/party.js), as its question's answered. It has to have
+//     been built once with some picture there; made-up friends, and our own drawn field (public/art/generated/football-night-v1.png).
+//
 // Writes src/app/opengraph-image.jpg: Next puts it on every page of the app that hasn't its own, and scripts/play/build.js on the front page.
 const fs = require("fs");
 const path = require("path");
@@ -24,6 +28,27 @@ async function shoot() {
   await t.page.waitForTimeout(400);
   const now = await t.page.screenshot({ type: "jpeg", quality: 86, scale: "css" });
   return { t, s, now };
+}
+
+/** The party, off the front page as it's handed out: everybody's answer to one question, with nothing to press. */
+async function party() {
+  const s = await serve({ port: 0, rooms: true });
+  const t = await open({ ...SIZE, motion: "reduce" });
+  await t.page.goto(s.front, { waitUntil: "load" });
+  await t.page.evaluate(() => document.fonts.ready);
+  await t.page.addStyleTag({ content: ".k-ways,.y-bar,.y-party .k-go,.y-party .p-alone,.k-steps,.y-steps{display:none!important}" });
+  // Its second state of three: the question, answered (party.js's heads).
+  await t.page.evaluate(() => {
+    const e = document.querySelector('[data-part="party"]');
+    // What whoever's sent it would ask next, in place of the page's own line there.
+    for (const p of e.querySelectorAll(".y-say p")) p.textContent = "The same question on every phone, at the same moment. Free, no account.";
+    scrollTo(0, e.getBoundingClientRect().top + scrollY + (e.offsetHeight - innerHeight) / 2);
+  });
+  await t.page.waitForTimeout(3_500);
+  const now = await t.page.screenshot({ type: "jpeg", quality: 84, scale: "css" });
+  await t.close();
+  await s.close();
+  return now;
 }
 
 /** How far apart two pictures are: the share of a small copy's points that differ by more than a shade. */
@@ -66,6 +91,12 @@ if (require.main === module)
       const { ok, off } = await same();
       console.log(ok ? "the link's picture is the page" : `the link's picture isn't the page any more (${(off * 100).toFixed(1)}% differs): run scripts/play/link-picture.js`);
       process.exit(ok ? 0 : 1);
+    }
+    if (process.argv.includes("--party")) {
+      const now = await party();
+      const file = path.join(__dirname, "..", "..", "src", "play", "link.jpg");
+      fs.writeFileSync(file, now);
+      return console.log(`${path.relative(process.cwd(), file)}: ${(now.length / 1024).toFixed(0)} KB`);
     }
     const { t, s, now } = await shoot();
     fs.writeFileSync(FILE, now);

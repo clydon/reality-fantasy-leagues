@@ -50,8 +50,6 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Game Your Show",
     description: DESCRIPTION,
-    site: "@gameyourshow",
-    creator: "@gameyourshow",
   },
   // iOS ignores most of the web manifest: without these it won't launch full-screen from the home
   // screen, and it would use a screenshot of the page instead of the icon.

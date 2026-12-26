@@ -29,6 +29,36 @@ export const Way = ({ here }: { here: boolean }) => (
     {here ? "Home" : "Sign in"}
   </a>
 );
+/** The top of every door. Whose it is leads to the front page: somebody a search brought here has never seen it. */
+export const Top = ({ here }: { here: boolean }) => (
+  <header className="flex items-center justify-between px-4 pt-[calc(12px+env(safe-area-inset-top,0px))]">
+    <a href="/" aria-label="Game Your Show" className="nd-press flex h-11 origin-left scale-[.86] items-center focus-visible:outline-2 focus-visible:outline-white">
+      <Wordmark />
+    </a>
+    <Way here={here} />
+  </header>
+);
+/** What this is, for somebody with no code and no friend who's told them: two short lines over the code, so the boxes are still the first thing to tap. */
+export const What = () => (
+  <div className="-mt-2 mb-3">
+    <h1 className="text-row font-bold">The party game for football on TV</h1>
+    <p className="text-body-small text-white/85">Call what happens next. Free, no account.</p>
+  </div>
+);
+/** The foot of every door: whose it is, and the way to the rest of it. Nothing here is AI's, so it doesn't say it is. */
+export const Foot = () => (
+  <footer data-small className="mt-9 grid gap-2 border-t border-white/15 pt-4 type-small text-white/70">
+    <p>{SMALL.fun}</p>
+    <p>{SMALL.apartPlay} Scores and photos from ESPN.</p>
+    <p className="-my-2 flex flex-wrap gap-x-5">
+      {[["/", "Make a game of any show"], ["/about", "About"]].map(([to, say]) => (
+        <a key={to} href={to} className="inline-flex min-h-11 items-center font-bold text-white underline underline-offset-[3px]">
+          {say}
+        </a>
+      ))}
+    </p>
+  </footer>
+);
 const nameOf = (c: Pick<Card, "teams">) => c.teams.map((t) => t.name).join(" at ");
 /** One that's about to start: "Starts at 8:15 PM". */
 const soonWords = (c: Card) => c.when.replace(/^Today, /, "Starts at ");
@@ -39,12 +69,7 @@ export function Door({ me, here = false, onMe, offer, onPlay }: { me: Me | null;
   const live = lead?.mode === "live";
   return (
     <main data-door={offer ? (lead?.mode ?? "back") : "looking"} className="relative flex min-h-[100svh] flex-col text-white">
-      <header className="flex items-center justify-between px-4 pt-[calc(12px+env(safe-area-inset-top,0px))]">
-        <span className="block origin-left scale-[.86]">
-          <Wordmark />
-        </span>
-        <Way here={here} />
-      </header>
+      <Top here={here} />
       <form
         className="px-4 pt-4"
         onSubmit={(e) => {
@@ -100,16 +125,7 @@ export function Door({ me, here = false, onMe, offer, onPlay }: { me: Me | null;
             </ul>
           </section>
         )}
-        {/* Nothing here is AI's, so it doesn't say it is. */}
-        <footer data-small className="mt-9 grid gap-2 border-t border-white/15 pt-4 type-small text-white/70">
-          <p>{SMALL.fun}</p>
-          <p>
-            {SMALL.apartPlay} Scores and photos from ESPN.{" "}
-            <a href={`${SITE}/about`} className="-my-3 inline-flex min-h-11 items-center font-bold text-white underline underline-offset-[3px]">
-              About
-            </a>
-          </p>
-        </footer>
+        <Foot />
       </div>
     </main>
   );
@@ -141,12 +157,7 @@ export function CodeDoor({ full, me, here = false, last = null, onMe, offer, onP
         </span>
         <span className="absolute inset-0 block bg-[linear-gradient(180deg,transparent_46%,#06080c)]" />
       </span>
-      <header className="flex items-center justify-between px-4 pt-[calc(12px+env(safe-area-inset-top,0px))]">
-        <span className="block origin-left scale-[.86]">
-          <Wordmark />
-        </span>
-        <Way here={here} />
-      </header>
+      <Top here={here} />
       <form
         className="px-4 pt-4"
         onSubmit={(e) => {
@@ -154,6 +165,7 @@ export function CodeDoor({ full, me, here = false, last = null, onMe, offer, onP
           if (found && !shut) onJoin();
         }}
       >
+        <What />
         <CodeBox code={code} onCode={onCode} look={look} />
         <MeRow me={me} onMe={onMe} />
         <div className="mt-2">
@@ -198,11 +210,12 @@ export function CodeDoor({ full, me, here = false, last = null, onMe, offer, onP
           <ChevronRight className="mb-1 size-7 flex-none" strokeWidth={2.75} aria-hidden />
         </button>
         <button type="button" data-bar="start-one" onClick={onStart} className="nd-press mt-1.5 flex h-[58px] w-full items-center justify-between rounded-[3px] bg-white/[.14] px-3.5 text-left focus-visible:outline-2 focus-visible:outline-white">
-          <b className="text-body font-bold">Watch along with your friends</b>
+          <b className="text-body font-bold">Start a party with friends</b>
           <ChevronRight className="size-5" aria-hidden />
         </button>
         {!!offer?.live.length && <Cells title={live ? "Also on now" : "On now"} cards={offer.live} onPlay={onPlay} />}
         {!!offer?.back.length && <Cells title={lead?.mode === "back" ? "Or another one" : "Or one that’s over"} cards={offer.back} onPlay={onPlay} />}
+        <Foot />
       </section>
     </main>
   );

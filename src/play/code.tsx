@@ -48,9 +48,9 @@ export function CodeBox({ code, onCode, look: l, focus = true }: { code: string;
   return (
     <>
       <label className="block">
-        <h1 className="type-title">
+        <h2 className="type-title">
           <Fit max={64}>Enter the code</Fit>
-        </h1>
+        </h2>
         <span className="relative mt-3 grid grid-cols-4 gap-1.5">
           {[0, 1, 2, 3].map((i) => {
             const next = on && i === Math.min(3, code.length);

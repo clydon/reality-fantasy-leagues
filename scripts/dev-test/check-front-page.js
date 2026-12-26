@@ -112,7 +112,7 @@ const CHECKS = {
       await p.locator("#code-in").fill("kq7rmx");
       await p.locator("[data-join]").click();
       await went(p, "a code at the foot", "/join/KQ7RMX");
-      for (const [sel, to] of [['#end [data-door="start"]', "/start/1"], ['#end [data-door="play"]', "/play"], [".o-foot a", "/about"], ['[data-part="party"] [data-door="play"]', "/play"]]) {
+      for (const [sel, to] of [['#end [data-door="start"]', "/start/1"], ['#end [data-door="play"]', "/play"], [".o-foot a[href$=\"/about\"]", "/about"], ['[data-part="party"] [data-door="play"]', "/play"]]) {
         await p.locator(sel).evaluate((e) => {
           // (One in a held part is there while it's held.)
           const held = e.closest(".pin")?.parentElement;
@@ -236,7 +236,7 @@ const CHECKS = {
     const file = path.join(ROOT, ".play", pic.pathname.replace(/^\/play\//, ""));
     const { width, height, format } = await require("sharp")(file).metadata();
     ok(pic.host === "www.gameyourshow.com" && width === 1200 && height === 630 && format === "jpeg" && fs.statSync(file).size < 300_000, "a link's picture, 1200 by 630, there and light", [width, height, format]);
-    ok(!/https?:\/\/(www\.)?gameyourshow\.com\/(start|play|join|signin)/.test(html.replace(/<meta [^>]*>/g, "")) && !/["'`(]a\/[a-z]/.test(html), "every address in it is its own site's");
+    ok(!/https?:\/\/(www\.)?gameyourshow\.com\/(start|play|join|signin)/.test(html.replace(/<meta [^>]*>|<script type="application\/ld\+json">.*?<\/script>/g, "")) && !/["'`(]a\/[a-z]/.test(html), "every address in it is its own site's");
   },
   app: async () => {
     if (!APP) return console.log("  --    app: no --app");

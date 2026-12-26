@@ -55,6 +55,8 @@ export async function frontPage(): Promise<Response | null> {
 export async function playFile(name: string): Promise<Response | null> {
   const f = await built(name || "index.html");
   if (!f) return null;
+  // The page's own address is the only one of its to be found by a search: the files it's made of are the same page again.
+  const hidden = name.endsWith(".html") ? { "x-robots-tag": "noindex, nofollow" } : null;
   const kept = name.startsWith("_/") ? "public, max-age=31536000, immutable" : name.startsWith("a/") ? "public, max-age=2592000" : "no-cache";
-  return new Response(new Uint8Array(f.body), { headers: { "content-type": f.type, "cache-control": kept, "x-content-type-options": "nosniff", "x-frame-options": "DENY" } });
+  return new Response(new Uint8Array(f.body), { headers: { "content-type": f.type, "cache-control": kept, ...hidden, "x-content-type-options": "nosniff", "x-frame-options": "DENY" } });
 }

@@ -12,8 +12,10 @@
 //   --fast=6: with rooms on this PC only, a live game whose breaks go by six times as fast (scripts/dev-test/watch-night.js): what the app counts in
 //   minutes of a real afternoon is counted in as many of that one. What a person has to answer in is as it is
 //
-// rooms.html is the same page with the rooms open: the code first on the door, and one address more it may ask. Both are in every release, and which
+// party.html is the same page with the rooms open: the code first on the door, and one address more it may ask. Both are in every release, and which
 // is handed out is a file on the server (scripts/server/Caddyfile, docs/RELEASE-ROOMS.md), so they're opened and shut without one.
+// rooms.html is party.html again, for a room's own four letters (gameyourshow.com/KQRM), and tells a search engine to leave it alone: /play is for anybody
+// to find, and somebody's private party never is. A page of its own so that it's said in the page, whatever the server in front of it says or doesn't.
 //
 // The calls' own code and the watch along's parts are the app's files, bundled as they are; three of them read what this page hasn't got (every
 // sport, an account's face, a couch's pictures), and a stand-in takes each one's place (src/play/stand-ins, src/play/sports.ts).
@@ -92,6 +94,9 @@ const common = {
   legalComments: "none",
 };
 const hashed = (name, buf) => name.replace(/(\.\w+)$/, `-${crypto.createHash("sha256").update(buf).digest("hex").slice(0, 10)}$1`);
+/** The picture a link to /play shows, by its contents' name, so whoever's kept an old one asks for the new. */
+const LINK = path.join(PLAY, "link.jpg");
+const PICTURE = hashed("party.jpg", fs.readFileSync(LINK));
 const kb = (n) => `${(n / 1024).toFixed(1)} KB`;
 const gz = (buf) => zlib.gzipSync(buf, { level: 9 }).length;
 
@@ -125,15 +130,41 @@ async function styles(files, js, own) {
   return root.toString();
 }
 
+/** What /play says of itself to a search, and to whoever's sent a link to it. Football alone, since that's all it plays (src/play/sports.ts). */
+const PARTY = {
+  url: "https://www.gameyourshow.com/play",
+  title: "A game to play while watching football · Game Your Show",
+  // With the rooms shut there's nobody to play but the bots, and it doesn't say there is.
+  alone: "A free game to play while you watch NFL football. Call what happens next, against four bots. Nothing to sign up for.",
+  line: "A free watch party game for NFL football. Call what happens next, against your friends or bots. Send four letters and they’re in, with nothing to sign up for.",
+};
+/** What makes a page one to be found: its own address, a link's words and picture (scripts/play/link-picture.js --party), and what it is in a search engine's words. */
+const found = (line) => [
+  `<link rel="canonical" href="${PARTY.url}">`,
+  '<meta property="og:type" content="website">',
+  '<meta property="og:site_name" content="Game Your Show">',
+  `<meta property="og:url" content="${PARTY.url}">`,
+  '<meta property="og:title" content="Call what happens next in the football game">',
+  `<meta property="og:description" content="${line}">`,
+  `<meta property="og:image" content="https://www.gameyourshow.com${BASE}a/${PICTURE}">`,
+  '<meta property="og:image:width" content="1200">',
+  '<meta property="og:image:height" content="630">',
+  '<meta property="og:image:alt" content="A touchdown before halftime? Five friends’ faces, three under Yes and two under No">',
+  '<meta name="twitter:card" content="summary_large_image">',
+  // (Data, not code: the page's rule for scripts has nothing to say about it.)
+  `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "WebApplication", name: "Game Your Show: the party game for football on TV", url: PARTY.url, description: line, applicationCategory: "GameApplication", operatingSystem: "Any", browserRequirements: "Requires JavaScript", isAccessibleForFree: true, isPartOf: { "@type": "WebSite", name: "Game Your Show", url: "https://www.gameyourshow.com/" } })}</script>`,
+];
+const ESPN_FIRST = '<link rel="preconnect" href="https://site.api.espn.com" crossorigin>';
+
 /** What each page is, and who it may ask anything of: /play, ESPN, its own folder and two things of ours (OURS); the front page, its own folder alone. */
 const PAGES = [
   {
     file: "index.html",
     dir: PLAY,
     id: "play",
-    title: "Play · Game Your Show",
-    line: "Call what happens next in the game. Pick an answer, win points. Nothing to sign up for.",
-    head: ['<meta name="robots" content="noindex">', '<link rel="preconnect" href="https://site.api.espn.com" crossorigin>'],
+    title: PARTY.title,
+    line: PARTY.alone,
+    head: [...found(PARTY.alone), ESPN_FIRST],
     img: "'self' data: https://a.espncdn.com",
     connect: `https://site.api.espn.com https://site.web.api.espn.com ${OURS}`,
     without: "This page needs JavaScript to play.",
@@ -141,8 +172,17 @@ const PAGES = [
     ahead: [],
   },
   {
+    file: "party.html",
+    rooms: ROOMS,
+    line: PARTY.line,
+    head: [...found(PARTY.line), ESPN_FIRST],
+  },
+  {
     file: "rooms.html",
     rooms: ROOMS,
+    title: "Play · Game Your Show",
+    line: "Watch the game with your friends: four letters and they're in. Call what happens next, or play on your own.",
+    head: ['<meta name="robots" content="noindex, nofollow">', ESPN_FIRST],
   },
   {
     file: "front.html",
@@ -173,7 +213,7 @@ const PAGES = [
   },
 ].filter((p) => p.id !== "front" || WITH_FRONT);
 // Playing alone's page, whole, and the rooms' address with it.
-Object.assign(PAGES[1], { ...PAGES[0], ...PAGES[1], connect: `${PAGES[0].connect} ${ROOMS} ${ROOMS.replace(/^http/, "ws")}`, line: "Watch the game with your friends: four letters and they're in. Call what happens next, or play on your own." });
+for (const p of PAGES.filter((x) => x.rooms)) Object.assign(p, { ...PAGES[0], ...p, connect: `${PAGES[0].connect} ${ROOMS} ${ROOMS.replace(/^http/, "ws")}` });
 
 /** One page: the code it starts with, its styles, itself as it stands before any of that code has come, and the lot written down. */
 async function write(page, all) {
@@ -288,6 +328,7 @@ function locked(meta, out) {
     await pictures();
     if (fs.existsSync(at("app/opengraph-image.jpg"))) fs.copyFileSync(at("app/opengraph-image.jpg"), path.join(OUT, "a", "link.jpg"));
   }
+  fs.copyFileSync(LINK, path.join(OUT, "a", PICTURE));
   fs.copyFileSync(at("app/icon1.png"), path.join(OUT, "a", "icon.png"));
   fs.copyFileSync(at("app/apple-icon.png"), path.join(OUT, "a", "apple-icon.png"));
 

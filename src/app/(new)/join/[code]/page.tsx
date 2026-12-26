@@ -11,7 +11,9 @@ const justAGame = cache((code: string) => isGameCode(code));
 // What a link says where it's pasted: a link to a game is a game; never a name, a face or anything that's happened.
 export async function generateMetadata({ params, searchParams }: PageProps<"/join/[code]">): Promise<Metadata> {
   const [{ code }, { game }] = await Promise.all([params, searchParams]);
-  return game || (await justAGame(code)) ? { title: "Play a game with me", description: "One tap to join, and nothing gets spoiled." } : { title: "Join a couch" };
+  // An invitation is whoever's it was sent to, working or not: never in anybody's search results.
+  const robots = { index: false, follow: false };
+  return game || (await justAGame(code)) ? { title: "Play a game with me", description: "One tap to join, and nothing gets spoiled.", robots } : { title: "Join a couch", robots };
 }
 
 // An invite to a couch (step 9), or to one game by its own link. Open signed out too: the couch or the game first, then an account (part 2). ?welcome=1:
