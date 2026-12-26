@@ -3,6 +3,7 @@
 import { ArrowLeftRight, ChevronRight } from "lucide-react";
 import type { GameView } from "@/lib/game/game-view";
 import { replaceWords } from "@/lib/game/replace-words.js";
+import { unbroken } from "@/lib/game/show-words";
 import type { ShowData } from "../use-show";
 import { useSeasonWaivers } from "../../data";
 import { Btn } from "../../ui/parts";
@@ -51,7 +52,7 @@ export function TurnCard({ show, leagueId, wg }: { show: ShowData; leagueId: str
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-2.5">
           {/* (An Outlast's page has your team, by name, right under this: so this one says the news.) */}
           <b className="type-head">{turn.lasts ? pickTitle(turn.places)[0].replace(/\.$/, "") : "Your team"}</b>
-          <span className="text-detail font-bold">{when.by.replace(/^b/, "B")}</span>
+          <span className="text-detail font-bold">{unbroken(when.by.replace(/^b/, "B"))}</span>
         </div>
         <TeamLine team={turn.team} places={turn.places} instead={turn.instead?.who} />
         <Btn tone="must" wide data-replace className="mt-3.5" onClick={() => openPick({ leagueId })}>
@@ -72,7 +73,7 @@ export function TurnCard({ show, leagueId, wg }: { show: ShowData; leagueId: str
                   <b className="type-row block text-pretty">
                     You picked {p.asked!.name} for {p.out.name}
                   </b>
-                  {when.knows && <small className="type-small block text-muted-foreground">You’ll know by {when.knows}</small>}
+                  {when.knows && <small className="type-small block text-muted-foreground">You’ll know by {unbroken(when.knows)}</small>}
                 </span>
               </li>
             ))}

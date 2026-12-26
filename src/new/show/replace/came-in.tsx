@@ -3,6 +3,7 @@
 import { ChevronDown } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { ReplacedRow } from "@/lib/game/pick-view";
+import { unbroken } from "@/lib/game/show-words";
 import { airedAt } from "../../clock";
 import { Avatar } from "../../ui/bars";
 import { Btn } from "../../ui/parts";
@@ -60,7 +61,7 @@ function Row({ x, lost, open, onOpen, episode, lasts, onPick, onUndo }: { x: Rep
         <span className="min-w-[5rem] flex-1">
           <b className="type-row block">{nameOf(x.whose)}</b>
           <small className="type-small block text-pretty text-muted-foreground">
-            {x.unseen ? `Hasn’t watched ${episode} yet` : x.asked ? `Has picked${x.asked.first ? `. ${nameOf(x.asked.first)} ${x.asked.first.you ? "go" : "goes"} first` : ""}` : "Hasn’t picked yet"}
+            {x.unseen ? unbroken(`Hasn’t watched ${episode} yet`) : x.asked ? `Has picked${x.asked.first ? `. ${nameOf(x.asked.first)} ${x.asked.first.you ? "go" : "goes"} first` : ""}` : "Hasn’t picked yet"}
           </small>
         </span>
         {!x.unseen && !x.asked && (

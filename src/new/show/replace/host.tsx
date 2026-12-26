@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { PickTurn } from "@/lib/game/pick-view";
-import { epName } from "@/lib/game/show-words";
+import { epName, unbroken } from "@/lib/game/show-words";
 import { replace as write, useAfterReplace, useReplacements, useSeasonWaivers } from "../../data";
 import { failWords, secondTap } from "../../ui/busy";
 import { EmptyState } from "../../ui/parts";
@@ -115,7 +115,7 @@ function PickSheet({ show, seasonId, base, read, leagueId, game, ask, bar, open,
 /** How many swaps they've left, and till when. */
 const SwapsFoot = ({ n, until }: { n: number; until: string }) => (
   <p className="flex min-h-11 items-center border-t border-border pt-3 text-detail leading-tight text-muted-foreground">
-    {n === 1 ? "1 swap left" : `${n} swaps left`} · until {until}
+    {n === 1 ? "1 swap left" : `${n} swaps left`} · until {unbroken(until)}
   </p>
 );
 

@@ -3,6 +3,7 @@
 import { ChevronRight } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { PickTurn, Who } from "@/lib/game/pick-view";
+import { unbroken } from "@/lib/game/show-words";
 import { Peek } from "../../face/peek";
 import { FitName } from "../../ui/fit-line";
 import { Btn } from "../../ui/parts";
@@ -196,21 +197,21 @@ export function PickFoot({ turn, when, whose, end }: Pick<PickProps, "turn" | "w
     <div className="flex min-h-11 items-center justify-between gap-3 border-t border-border pt-3">
       {!left.length && placesWaiting(turn).length ? (
         <span data-knows className="min-w-0 text-pretty text-detail leading-tight text-muted-foreground">
-          {when.knows ? `${whose ? `${whose} knows` : "You’ll know"} by ${when.knows}` : ""}
+          {when.knows ? unbroken(`${whose ? `${whose} knows` : "You’ll know"} by ${when.knows}`) : ""}
         </span>
       ) : !left.length && names.length ? (
         <span data-plays-from className="min-w-0 text-pretty text-detail leading-tight text-muted-foreground">
-          {names.length > 2 ? "All of them" : andList(names)} {turn.lasts ? `${names.length > 1 ? "are" : "is"} on ${whose ? `${whose}’s` : "your"} team` : `${turn.all ? (names.length > 1 ? "score" : "scores") : "can play"} for ${whose ?? "you"} from ${when.from}`}. Change it until {when.until}.
+          {names.length > 2 ? "All of them" : andList(names)} {turn.lasts ? `${names.length > 1 ? "are" : "is"} on ${whose ? `${whose}’s` : "your"} team` : `${turn.all ? (names.length > 1 ? "score" : "scores") : "can play"} for ${whose ?? "you"} from ${unbroken(when.from)}`}. Change it until {unbroken(when.until)}.
         </span>
       ) : ifNot ? (
         <span data-or-you-get={ifNot.name} className="flex min-w-0 items-center gap-2">
           <Face src={ifNot.photo} name={ifNot.name} className="size-8 flex-none rounded-[2px] text-detail" />
           <span className="min-w-0 text-pretty text-detail leading-tight text-muted-foreground">
-            Pick {when.by}, or {whose ? `${whose} gets` : "you get"} {ifNot.name}
+            Pick {unbroken(when.by)}, or {whose ? `${whose} gets` : "you get"} {ifNot.name}
           </span>
         </span>
       ) : (
-        <span className="min-w-0 text-pretty text-detail leading-tight text-muted-foreground">{turn.free.length ? `Pick ${when.by}` : ""}</span>
+        <span className="min-w-0 text-pretty text-detail leading-tight text-muted-foreground">{turn.free.length ? unbroken(`Pick ${when.by}`) : ""}</span>
       )}
       {end}
     </div>
