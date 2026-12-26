@@ -43,7 +43,7 @@ export const SAFE: Record<string, (o: OnNow) => Can> = {
   // Till one's been named in an episode that's been played: from then on it's what they scored by. (One that was named, and taken out of the game since, would count again there.)
   captain: (o) => !named(o) && (!!o.spec.score?.captain || C.canPut(o.spec as C.Spec, "captain", o.pg)),
   // What counts double: any part that's still to come, on or off; and by how much, while all of it is.
-  times: (o) => !(o.spec.score?.times ?? []).length && ahead(o, "finale") && !o.pg.sport && C.canPut(o.spec as C.Spec, "times", o.pg),
+  times: (o) => { const on = partsOf(o, ["times", "on"]); return on.length ? on.every((x) => ahead(o, x)) : ahead(o, "finale") && !o.pg.sport && C.canPut(o.spec as C.Spec, "times", o.pg); },
   "times.on": (o) => {
     const reach = C.reachOf(o.spec as C.Spec, "times", "on", o.pg)?.only as (Edge | "finale")[] | undefined;
     const parts = (reach ?? []).filter((x) => ahead(o, x));

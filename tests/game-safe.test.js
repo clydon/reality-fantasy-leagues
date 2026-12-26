@@ -78,7 +78,7 @@ test("only an episode still to come can count double, on or off; and by how much
   assert.deepEqual(parts.filter((x) => typeof x !== "object"), [6, 7, 8, 9, 10, 11, 12, "finale"]);
   assert.ok(tap(g, { set: ["times", "on", [8, "finale"]] }));
   await unmoved("L", g.s, stood);
-  assert.equal(safeOpen(g.now())["times.x"], true);
+  assert.deepEqual([safeOpen(g.now())["times.x"], safeOpen(g.now()).times], [true, true], "how much, and out again");
   refused(g, { set: ["times", "on", [3, 8, "finale"]] });
   // The finale's aired, and nobody's put in what happened yet: it's been.
   const late = on("fantasy", { played: 12 });
@@ -88,7 +88,7 @@ test("only an episode still to come can count double, on or off; and by how much
   // One that's been: made anyway, the guard bites.
   S.setGame(g.s, { ...S.gameOf(g.s), score: { ...S.gameOf(g.s).score, times: [{ times: 2, episode: 3 }] } }, { ctx: g.ctx });
   await assert.rejects(unmoved("L", g.s, stood), (e) => e.status === 409 && /already played for/.test(e.message));
-  assert.equal(safeOpen(g.now())["times.x"], undefined, "one of them has been");
+  assert.deepEqual([safeOpen(g.now())["times.x"], safeOpen(g.now()).times], [undefined, undefined], "one of them has been");
   refused(g, { set: ["times", "on", []] });
 });
 

@@ -99,15 +99,20 @@ const range = (g, change, control) => { const r = C.reachOf(g.spec, change, cont
 const block = (g) => cellsOf(g.spec, g.season, { ...g.facts, strict: g.run.pace === "strict" }).map((c) => [c.id, c.name, c.draw]);
 
 /** What a tap has to put back: the settings, the locks, and what's people's. (When a week closes is the clock's to say, and it's read afresh. A later episode nobody's touched, made while the
- *  game was to start there, is nothing of anybody's; nor is `swapEvery`, an older name for something else in the settings.) */
+ *  game was to start there, is nothing of anybody's; nor is `swapEvery`, an older name for something else in the settings. A computer player plays on in every write, whatever it's for: what's
+ *  its own isn't looked at.) */
 const touched = (e) => Object.keys(e.lineups ?? {}).length || (e.picks ?? []).length || (e.events ?? []).length || (e.scoringEvents ?? []).length || e.lineupsLocked || e.openPastAir;
-const theirs = (s, claims) => ({
-  settings: { ...s.settings, swapEvery: null },
-  episodes: s.episodes.filter(touched).map(({ id, lineups, captains, picks, lineupsLocked, openPastAir }) => ({ id, lineups, captains, picks, lineupsLocked: !!lineupsLocked, openPastAir: !!openPastAir })),
-  weeks: (s.midSeason?.waivers?.periods ?? []).map(({ processAt: _p, closesAt: _c, ...p }) => p),
-  teams: s.castaways.map((c) => [c.id, c.ownerIds, c.status]),
-  claims,
-});
+const theirs = (s, claims) => {
+  const bots = new Set(s.players.filter((p) => p.automated).map((p) => p.id));
+  const but = (o) => (o ? Object.fromEntries(Object.entries(o).filter(([k]) => !bots.has(k))) : o);
+  return {
+    settings: { ...s.settings, swapEvery: null },
+    episodes: s.episodes.filter(touched).map(({ id, lineups, captains, picks, lineupsLocked, openPastAir }) => ({ id, lineups: but(lineups), captains: but(captains), picks: (picks ?? []).filter((p) => !bots.has(p.playerId)), lineupsLocked: !!lineupsLocked, openPastAir: !!openPastAir })),
+    weeks: (s.midSeason?.waivers?.periods ?? []).map(({ processAt: _p, closesAt: _c, ...p }) => p),
+    teams: s.castaways.map((c) => [c.id, c.ownerIds.filter((id) => !bots.has(id)), c.status]),
+    claims,
+  };
+};
 /** The tap that puts a thing back where it is on this read; null where nothing does. */
 function tapBack(g, key) {
   if (key === "pace" || key === "hidden") return { run: [key, g.run[key]] };
@@ -207,9 +212,10 @@ async function main() {
       if (first.open.points) await scorings(g, first, callers.get(g.user), runs, stored);
       console.log(`${g.id.padEnd(5)} ${first.name}: ${taps.length} taps on ${Object.keys(first.open).length} open, ${done} changed something and undone`);
       // What isn't open: whichever way it's asked for.
+      const doubled = C.controlsFor(first.spec, "times", factsOf(first)).find((c) => c.id === "on")?.value ?? [];
       const shut = [{ set: ["size", "each", 9] }, { set: ["draft", "own", "shared"] }, { put: "captain" }, { take: ["captain"] }, { drop: 0 }, { another: "winner" }, { ask: [0, "points", 9] }, { set: ["what", "by", "place"] }, { span: { to: 0 } }, { set: ["size", "n", 99] }, { out: "windows" }, { set: ["join", "join", "anybody"] }, { run: ["pace", "own"] }, { run: ["lock", "nailed"] }, { run: ["hidden", "yes"] }, { run: ["frozen", true] }, {}, { set: "size" }, { set: ["lock", "closes", "weekly"] }, { set: ["waivers", "feel", "casual"] },
-        // (What's been played: an episode counting double after the fact, what a captain that's scored was worth.)
-        ...(first.is === "on" ? [{ set: ["times", "on", [1]] }, { set: ["times", "when", "episode"] }] : [])];
+        // (What's been played: an episode counting double after the fact, or not counting double any more.)
+        ...(first.is === "on" ? [{ set: ["times", "on", doubled.includes(1) ? doubled.filter((x) => x !== 1) : [...doubled, 1]] }, { set: ["times", "when", "episode"] }] : [])];
       const mine = first.open.ask?.only?.includes(first.spec.ask?.[0]?.id);
       const taken = (t) => ("put" in t && first.open[t.put]) || ("take" in t && first.open[t.take[0]]) || ("another" in t && first.open.another) || (("ask" in t || "drop" in t) && mine);
       for (const tap of shut.filter((t) => !taken(t))) {

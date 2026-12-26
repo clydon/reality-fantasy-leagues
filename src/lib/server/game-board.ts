@@ -259,7 +259,7 @@ export async function gameBoard(user: SessionUser, seasonId: string, couchId: st
     },
     pictures: drawn,
     page,
-    extras: [...(pg ? extrasFor(spec, pg) : safe ? EXTRAS.map(([id]) => id).filter((id) => safe[id] === true && (id === "captain" ? !spec.score?.captain : id === "times")) : []), ...(bots && !bots.add && !over && !StateLogic.GhostLogic.lockedDown(full) ? ["bot"] : [])],
+    extras: [...(pg ? extrasFor(spec, pg) : safe ? EXTRAS.map(([id]) => id).filter((id) => safe[id] === true && (id === "captain" ? !spec.score?.captain : id === "times" && !spec.score?.times?.length)) : []), ...(bots && !bots.add && !over && !StateLogic.GhostLogic.lockedDown(full) ? ["bot"] : [])],
     usual: pg ? usualFor(spec, pg, usual) : usual,
     people: seatsOf(full, drawn, members, user.id, new Set(missing?.people.map((p) => p.playerId))),
     airsAt: onNow(schedule)?.airAt ?? null,
