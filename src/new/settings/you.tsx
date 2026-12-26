@@ -79,6 +79,8 @@ export function YouScreen() {
   const held = p?.hideSportsScores ?? true;
   const shared = p?.sharing.on.where ?? SHARE_DEFAULT.where;
   const googleOnly = !!p && !p.account.password && p.account.google.linked;
+  // Made by a name at a friend's letters (server/guest-account.ts), and nothing chosen since: out of this phone, there's no way back.
+  const noWayBack = !!p && !p.account.password && !p.account.google.linked;
   const quiet = !!p && notifyValue(p, phone, now) !== "On";
 
   return (
@@ -194,7 +196,7 @@ export function YouScreen() {
               <Ask
                 data="sign-out"
                 title="Sign out of this phone?"
-                line={googleOnly ? "You'll sign back in with Google." : "You'll need your username and password to get back in."}
+                line={googleOnly ? "You'll sign back in with Google." : noWayBack ? "You've no password yet, so you couldn't get back in. Choose one in Account first." : "You'll need your username and password to get back in."}
                 keep="Stay signed in"
                 go="Sign out"
                 danger

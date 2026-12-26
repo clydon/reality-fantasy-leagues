@@ -217,7 +217,7 @@ export function SportRange({ gm, input, sport, bases, marks, game, tells, onOpen
 /** A sport's kinds in a line that fits under a small picture. */
 const SHORT: Record<string, string> = {
   "sp-game-draft": "3 players each",
-  "sp-pick-a-few": "Pick 3 players",
+  "sp-pick-a-few": "Fantasy points",
   "sp-scorer-pool": "A point a score",
   "sp-props": "Three calls",
   "sp-margin": "By how much?",

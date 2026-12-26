@@ -191,6 +191,8 @@ export const WHY: Record<string, string | Record<string, string>> = {
   "question.odds": { pool: "Whoever’s right shares what the wrong ones put on it.", "*": "Right, and you get back what you put on it, times this. Wrong, and you lose it." },
   "question.within": { 0: "You have to have it exactly.", "*": "You’re right if you’re no further off than this." },
   "question.rounds": { double: "Each round’s worth twice the one before.", same: "Every round’s worth the same." },
+  "question.counts": "Whatever the people you pick get of it adds up, and that’s your score.",
+  "question.catch": { standard: "A catch by itself is worth nothing.", half: "Each catch is worth half a point.", ppr: "Each catch is worth a point.", own: "A catch is worth what you’ve put it at." },
   "question.fallback": { void: "When nobody can be sure who’s in what, that {part} doesn’t count.", "carry-on": "When nobody can be sure who’s in what, it goes by the people themselves.", "next-stage": "When nobody can be sure who’s in what, it goes by the show’s next stage." },
   "pot.pot": "Everybody who’s right shares this, so the fewer of you, the more you each get.",
   "parlay.times": "Get these right together, and they’re worth this many times more.",

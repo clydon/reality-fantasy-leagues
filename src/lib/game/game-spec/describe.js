@@ -301,6 +301,8 @@ const cardLegs = (s) => {
 const ticketIn = (q, s) => ticketOf((s ? linesOf(s) : []).find((x) => x.id === q.id) || q);
 /** A question as a phrase in a list: "who wins", "total points: over or under (237.5)". */
 /** G3 part 3: a question naming several (a podium's 3, the final three), each it gets scoring. */
+/** People named whose stats add up (Pick a few). */
+const isSum = (q) => isObj(q.settle) && q.settle.by === 'stat' && q.settle.take === 'sum';
 const namesSeveral = (q) => NAMES.includes(q.answer) && isInt(q.pick, 2) && q.each === undefined;
 function questionPhrase(q) {
   const text = askOf(q).replace(/\?$/, '');
@@ -311,7 +313,7 @@ function questionPhrase(q) {
   // Asked of each game of the episode (each: 'game'): "who wins each game", any other "(each game)".
   const phrase = q.each === 'game' ? (/^who wins$/.test(reported) ? 'who wins each game' : `${reported} (each game)`) : reported;
   // A person answer naming several: how many ("pick 3").
-  const picks = namesSeveral(q) ? ` (pick ${q.pick})` : '';
+  const picks = namesSeveral(q) && !isSum(q) ? ` (pick ${q.pick})` : '';
   if (q.answer === 'overUnder' && q.line === LINE_GAME) return `${phrase} (the game's line)`;
   return q.answer === 'overUnder' && typeof q.line === 'number' ? `${phrase} (${q.line})` : `${phrase}${picks}`;
 }
@@ -835,7 +837,7 @@ function answersPhrases(given, parlays, put, bank, s, w) {
   // A9's ways of combining, as far as they're the whole game's.
   // G3 part 3: one question naming several (a podium's 3) scores each of them it gets.
   const several = (q) => namesSeveral(q) && q.share === undefined && q.wager === undefined && !isPlayers(q) && !isBeat(q);
-  let said = all(several) ? ` ${each} for each of them you get.` : ` ${each} for each right answer.`;
+  let said = all((q) => isSum(q) && /\badds? up\b/.test(askOf(q))) ? '' : all(isSum) ? ' What they do adds up.' : all(several) ? ` ${each} for each of them you get.` : ` ${each} for each right answer.`;
   // A14 part 1: the players' own answers settle every one, the same way.
   if (all((q) => isPlayers(q) && q.settle.take === ask[0].settle.take && q.share === undefined && q.wager === undefined)) said = ` ${each} when yours is the answer ${ask[0].settle.take === 'minority' ? 'fewest' : 'most'} of you give.`;
   // A14 part 2: every one played against the bot's own call.
@@ -847,7 +849,7 @@ function answersPhrases(given, parlays, put, bank, s, w) {
   const staked = all((q) => q.wager !== undefined);
   const stakeSaid = staked && said === ` ${each} for each right answer.`;
   if (stakeSaid) said = `${pts.length === 1 && pts[0] === 0 ? '' : said} ${stakeWords(ask, bank)}`;
-  put(said, 'score');
+  if (said) put(said, 'score');
   // C6: a stake beside a share, its own after it; a bank everyone starts with.
   if (staked && !stakeSaid) put(` ${stakeWords(ask, bank)}`, 'score');
   for (const t of tickets) put(` ${ticketWords(t, given, bank, s)}`, 'score');
@@ -893,6 +895,7 @@ function questionRule(q, w, each, ask, bank, s) {
   // Lane 6 part 27: a question that already says how many ("Pick three: who has the most receiving yards?") isn't told it twice.
   if (NAMES.includes(q.answer) && q.pick > 1 && pts !== null) earn = new RegExp(`^(?:pick|name) (?:${say(q.pick)}|${q.pick})\\b`, 'i').test(askOf(q)) ? ` ${cap(pointsWord(pts))} for each one right.` : ` Name ${say(q.pick)}: ${pointsWord(pts)} for each one right.`;
   if (q.answer === 'number' && pts !== null) earn = Number.isInteger(q.within) ? ` ${cap(pointsWord(pts))} if you're ${q.within ? `within ${say(q.within)} of it` : 'exactly right'}.` : ` The closest wins ${pointsWord(pts)}.`;
+  if (isSum(q)) earn = `${/\badds? up\b/.test(askOf(q)) ? '' : ` What ${q.pick > 1 ? `your ${say(q.pick)} do` : 'they do'} adds up.`} You can pick the same ones as anybody else.`;
   // A8's answers.
   if (pts !== null) {
     if (q.answer === 'order') earn = ` Put ${say(q.pick)} in order: ${pointsWord(pts)} for each in its place${q.within ? `, or within ${say(q.within)} ${q.within === 1 ? 'place' : 'places'} of it` : ''}.`;
@@ -986,6 +989,8 @@ function questionRule(q, w, each, ask, bank, s) {
   const couch = st.by === 'couch' ? " The couch says what happened: whoever runs the game settles it, or two of you agreeing." : '';
   // A question that has its own colon ("Pick three: who ...?") follows its when after a comma, never two colons (lane 6 part 27).
   const lead = /: $/.test(when) && askOf(q).includes(':') ? `${when.slice(0, -2)}, ${lowerFirst(askOf(q))}` : `${when}${askOf(q)}`;
+  // What adds up is said, not asked: it ends as a sentence does.
+  if (isSum(q)) return `${lead.replace(/[.?!]?$/, '.')}${from}${earn}${apart}`;
   return `${lead}${lined}${line}${void_}${couch}${from}${earn}${wager}${combineWords(q, w)}${apart}`;
 }
 /** A14 part 1: what a question the players settle earns, as How it works says it: the answer most (or fewest) of you give, to it or

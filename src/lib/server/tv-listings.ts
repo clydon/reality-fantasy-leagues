@@ -1,10 +1,11 @@
-import { ensureSeasonRulebook } from "@db/rulebooks.js";
+import { ensureSeasonRulebook, freshenUnstarted } from "@db/rulebooks.js";
 import { hitOf, kindOf, pickSeason, sameShow, seasonStatus, type TvSeason } from "@/lib/game/listing";
 import { easternDay, listingDays, scheduleRows, talkOf, weekListings, type ListingRow, type ScheduleShow, type WeekListing } from "@/lib/game/tv-listings";
 import { listedSeason, termsOf } from "./add-show";
 import { remindLibrary } from "./library/fresh";
 import { sweepArt, type ArtSweep } from "./show-art";
 import { pruneSportsCache } from "./sports/cache";
+import { pruneLetters } from "./letters";
 import { pruneSteps } from "./visits";
 import { refreshSportsEvents } from "./sports/matchup";
 import { linkSportSeasons } from "./sports/season";
@@ -329,6 +330,13 @@ export async function refreshListings(base: string, opts: { now?: Date; force?: 
     note("listing seasons", e);
   }
   try {
+    // What hasn't started plays by its show's rules as they are now, what the engine has learned since included (db/rulebooks.js).
+    const fresh = await freshenUnstarted(pool);
+    if (fresh.seasons || fresh.games) console.log(`[listings] rules brought up to date: ${fresh.seasons} seasons that haven't started, ${fresh.games} games on one`);
+  } catch (e) {
+    note("the rules of seasons to come", e);
+  }
+  try {
     run.linked = await linkByName(shows, base, now, pace);
   } catch (e) {
     note("shows by name", e);
@@ -377,6 +385,7 @@ export async function refreshListings(base: string, opts: { now?: Date; force?: 
   // Where people have been, past its thirty days (visits.ts).
   try {
     await pruneSteps();
+    await pruneLetters();
   } catch (e) {
     note("visits", e);
   }

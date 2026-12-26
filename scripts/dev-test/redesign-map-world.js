@@ -31,7 +31,7 @@
 //   night        with --night (lane 6 part 21, S6): the Game-night draft on Bills at Chiefs (drafted, played), Eagles at Jets (drafted, live) and Cowboys at Giants
 //                (alex on the clock; another not started); one on Eagles at Jets its kickoff closed mid-draft (part 22, rule 2)
 //                --own (lane 6 part 59): these drafts each at its own pace; --off=alex: alex shows sports scores (nothing holds)
-//   few          with --few (lane 6 part 22, S7): Pick a few (three players by receiving yards) on Bills at Chiefs (played), Eagles at
+//   few          with --few (lane 6 part 22, S7): Pick a few (three players, their fantasy points added up) on Bills at Chiefs (played), Eagles at
 //                Jets (on) and Cowboys at Giants (to come: alex's move)
 //   props        with --props (lane 6 part 38): the gallery's Prop sheet (who wins, the most passing yards, the total) on Bills at
 //                Chiefs (played), Eagles at Jets (on) and Cowboys at Giants (to come: alex's move)
@@ -448,9 +448,9 @@ async function up(pool, o = {}) {
     }
   }
 
-  // --few (lane 6 part 22, S7): Pick a few (football's 'pickAFew': pick three, 3 points for each with the game's most receiving yards)
+  // --few (lane 6 part 22, S7): Pick a few (football's 'pickAFew': any three, their fantasy points added up)
   // through Start a game's route on three of the couch's games, the picks through the answers route, all before kickoff:
-  //   fewBK   Bills at Chiefs (played): alex's, riley and sam in; the Chiefs' WR had the most (alex and sam have him, riley doesn't)
+  //   fewBK   Bills at Chiefs (played): alex's, riley and sam in, each with three
   //   fewEJ   Eagles at Jets (on): alex's, riley and sam in, each with three
   //   fewCG   Cowboys at Giants (tomorrow): alex's, jordan and sam in with theirs; alex none yet (his move)
   if (o.few) {

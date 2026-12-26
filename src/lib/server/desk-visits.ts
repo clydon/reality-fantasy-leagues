@@ -15,7 +15,8 @@ import { flushSteps } from "./visits";
 // Whoever reads it plays in the same games and may be behind on the same shows, so ACTS takes times, a season, a game and an episode's number and
 // nothing more: never an answer, a claim, a bet, a role, a result, or a word anybody wrote. A pick, a lineup, a claim and a draft pick all say "Saved
 // a pick", so which kind it was gives nothing away. Two things are left out whole: a note left for a friend (its module promises nobody else
-// hears there is one: episode-notes.ts) and a sport's season moving on, which the app does by itself.
+// hears there is one: episode-notes.ts) and a sport's season moving on, which the app does by itself. And what they do on an episode by themselves, on no
+// couch, is said without which show (src/new/just-me.ts: "Nobody can see you").
 
 const DAYS = 30;
 /** The most lines a read takes, newest first. */
@@ -36,7 +37,8 @@ const ACTS = `
   UNION ALL SELECT 'pick', updated_at, NULL, league_id, NULL, false, NULL FROM waiver_claims WHERE updated_by = $1
   UNION ALL SELECT 'ran', created_at, NULL, league_id, NULL, false, NULL FROM league_changes WHERE user_id = $1
   UNION ALL SELECT 'call', updated_at, season_id, NULL, NULL, false, NULL FROM episode_calls WHERE user_id = $1
-  UNION ALL SELECT 'call', a.answered_at, c.season_id, NULL, NULL, false, NULL FROM show_call_answers a JOIN show_calls c ON c.id = a.call_id WHERE a.user_id = $1
+  UNION ALL SELECT 'call', a.answered_at, c.season_id, NULL, NULL, false, NULL FROM show_call_answers a JOIN show_calls c ON c.id = a.call_id WHERE a.user_id = $1 AND c.couch_id IS NOT NULL
+  UNION ALL SELECT 'call', a.answered_at, NULL, NULL, NULL, false, NULL FROM show_call_answers a JOIN show_calls c ON c.id = a.call_id WHERE a.user_id = $1 AND c.couch_id IS NULL
   UNION ALL SELECT 'call', answered_at, NULL, NULL, NULL, false, NULL FROM midgame_call_answers WHERE user_id = $1
   UNION ALL SELECT 'chat', created_at, NULL, NULL, NULL, false, NULL FROM chat_messages WHERE user_id = $1 AND type = 'message' AND ${inChat("chat_messages")}
   UNION ALL SELECT 'reacted', created_at, NULL, NULL, NULL, false, NULL FROM chat_reactions WHERE user_id = $1
@@ -44,9 +46,12 @@ const ACTS = `
   UNION ALL SELECT 'vote', voted_at, NULL, NULL, NULL, false, NULL FROM couch_poll_votes WHERE user_id = $1
   UNION ALL SELECT 'gif', updated_at, season_id, NULL, episode, false, NULL FROM episode_gifs WHERE user_id = $1
   UNION ALL SELECT 'plan', created_at, season_id, NULL, NULL, false, NULL FROM watch_plans WHERE created_by = $1
-  UNION ALL SELECT 'watch', p.joined_at, s.season_id, NULL, NULL, false, NULL FROM watch_session_people p JOIN watch_sessions s ON s.id = p.session_id WHERE p.user_id = $1
-  UNION ALL SELECT 'live', created_at, season_id, NULL, NULL, false, NULL FROM chat_messages WHERE user_id = $1 AND ${inNight("chat_messages")}
-  UNION ALL SELECT 'live', created_at, season_id, NULL, NULL, false, NULL FROM watch_reactions WHERE user_id = $1 AND ${quickOf("watch_reactions")}
+  UNION ALL SELECT 'watch', p.joined_at, s.season_id, NULL, NULL, false, NULL FROM watch_session_people p JOIN watch_sessions s ON s.id = p.session_id WHERE p.user_id = $1 AND s.couch_id IS NOT NULL
+  UNION ALL SELECT 'watch', p.joined_at, NULL, NULL, NULL, false, NULL FROM watch_session_people p JOIN watch_sessions s ON s.id = p.session_id WHERE p.user_id = $1 AND s.couch_id IS NULL
+  UNION ALL SELECT 'live', created_at, season_id, NULL, NULL, false, NULL FROM chat_messages WHERE user_id = $1 AND ${inNight("chat_messages")} AND couch_id IS NOT NULL
+  UNION ALL SELECT 'live', created_at, NULL, NULL, NULL, false, NULL FROM chat_messages WHERE user_id = $1 AND ${inNight("chat_messages")} AND couch_id IS NULL
+  UNION ALL SELECT 'live', created_at, season_id, NULL, NULL, false, NULL FROM watch_reactions WHERE user_id = $1 AND ${quickOf("watch_reactions")} AND couch_id IS NOT NULL
+  UNION ALL SELECT 'live', created_at, NULL, NULL, NULL, false, NULL FROM watch_reactions WHERE user_id = $1 AND ${quickOf("watch_reactions")} AND couch_id IS NULL
   UNION ALL SELECT 'trivia', played_at, NULL, NULL, NULL, false, NULL FROM trivia_plays WHERE user_id = $1
   UNION ALL SELECT 'flag', created_at, season_id, NULL, NULL, false, NULL FROM fact_disputes WHERE user_id = $1
   UNION ALL SELECT 'opinion', answered_at, season_id, NULL, NULL, false, NULL FROM result_opinions WHERE asked_of = $1

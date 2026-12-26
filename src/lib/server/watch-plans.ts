@@ -1,3 +1,4 @@
+import { dayOnly } from "@/lib/game/day-only";
 import { personName } from "./person-name";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { couchMembers, requireCouch, type CouchMember } from "./couches";
@@ -257,7 +258,7 @@ export async function planOptions(user: SessionUser, seasonId: string, couchIdIn
   for (const e of schedule?.episodes ?? []) {
     if (e.number <= seen || !e.airAt || episodes.length >= EPISODES_OFFERED) continue;
     const at = Date.parse(e.airAt);
-    episodes.push({ number: e.number, airAt: e.airAt, aired: at <= now.getTime(), live: !binge && at > now.getTime(), planned: planned.get(e.number) ?? null });
+    episodes.push({ number: e.number, airAt: e.airAt, aired: at <= now.getTime(), live: !binge && !dayOnly(at) && at > now.getTime(), planned: planned.get(e.number) ?? null });
   }
   const blocked = !others.length
     ? "Nobody else is on the couch yet: invite someone first"
@@ -282,8 +283,9 @@ export async function planOptions(user: SessionUser, seasonId: string, couchIdIn
   };
 }
 
-/** "Wed 8:00 PM EDT", in the show's own zone (a refusal's words; a push says the reader's: push-events.ts readerWhen). */
+/** "Wed 8:00 PM EDT", in the show's own zone (a refusal's words; a push says the reader's: push-events.ts readerWhen); "Sun, Jan 3" with no hour said. */
 function clock(t: number, tz: string): string {
+  if (dayOnly(t)) return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" }).format(new Date(t));
   return new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short", hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(new Date(t)).replace(", ", " ");
 }
 
@@ -329,6 +331,7 @@ export async function planNight(
   if (how === "live") {
     if (schedule?.release === "binge") throw new HttpError(409, "A streaming season has no live airing: start it together");
     if (out <= now.getTime()) throw new HttpError(409, `Episode ${episode} has aired: start it together instead`);
+    if (dayOnly(out)) throw new HttpError(409, `Nobody has said what time Episode ${episode} is out: pick a time to start it together`);
     at = out;
   } else {
     at = startNow ? now.getTime() : typeof body.startsAt === "string" ? Date.parse(body.startsAt) : NaN;

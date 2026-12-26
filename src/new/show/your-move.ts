@@ -2,6 +2,7 @@ import { called as first } from "@/lib/game/cast-name.js";
 import { replaceWords } from "@/lib/game/replace-words.js";
 import { draftSoonWords, draftWhen } from "./draft-words";
 import type { DraftGame, GameView, Move, WaiverWeek } from "../data";
+import { shutBy } from "../clock";
 import { ordinal } from "../games";
 import { paths } from "../routes";
 import { epName, type GameLabel } from "@/lib/game/show-words";
@@ -85,7 +86,7 @@ export function movesOf(g: GameView, o: MoveContext): YourMove[] {
       found.push({
         ...room,
         title: soon.title,
-        line: soon.due ? soon.line : d.kind === "blind" ? "Pick in private, reveal together" : place >= 0 ? `You pick ${ordinal(place + 1)} · star who you want first` : "Star who you want first",
+        line: soon.due || d.kind === "draw" ? soon.line : d.kind === "blind" ? "Pick in private, reveal together" : place >= 0 ? `You pick ${ordinal(place + 1)} · star who you want first` : "Star who you want first",
         action: "Draft room",
         due: soon.due,
       });
@@ -220,7 +221,7 @@ export function movesOf(g: GameView, o: MoveContext): YourMove[] {
       found.push({ ...lineup, faces: [], empty: 0, title: `Reveal ${epAt(g.revealFirst)} first`, line: "Who left decides who you can start", action: "Open", due: false });
     } else if (L.locked) {
       // (Locked by its day or its week before its own game: nothing has aired yet, and there's nothing to reveal. BACKLOG 76.)
-      found.push({ ...lineup, empty: 0, title, line: L.lockedBy ? `Locked when the ${L.lockedBy}'s first game began` : "Locked at airtime · scores hidden until you reveal", action: "See", due: false });
+      found.push({ ...lineup, empty: 0, title, line: L.lockedBy ? `Locked when the ${L.lockedBy}'s first game began` : `Locked at ${shutBy(L.airsAt)} · scores hidden until you reveal`, action: "See", due: false });
     } else if (L.eachGame) {
       // Game by game (TEMP-UI, Designs needed item 38): each player locks at their own game, the whole lineup by the week's last.
       const by = L.eachGame.until ? ` · all by ${o.when(L.eachGame.until)}` : "";
@@ -254,7 +255,7 @@ export function movesOf(g: GameView, o: MoveContext): YourMove[] {
     } else if (g.revealFirst) {
       found.push({ ...pick, faces: [], empty: 0, title: `Reveal ${epAt(g.revealFirst)} first`, line: "Who left decides who you can pick", action: "Open", due: false });
     } else if (!P.open) {
-      if (P.pick) found.push({ ...pick, faces: [P.pick], empty: 0, title: `Your ${epAt(P.episode)} pick: ${castName(P.pick)}`, line: "Locked at airtime", action: "See", due: false });
+      if (P.pick) found.push({ ...pick, faces: [P.pick], empty: 0, title: `Your ${epAt(P.episode)} pick: ${castName(P.pick)}`, line: `Locked at ${shutBy(P.airsAt)}`, action: "See", due: false });
     } else if (!P.pick) {
       // Catching up (a late joiner's week, or a game at your own pace): the episode aired long ago; your pick locks when you reveal it.
       found.push({ ...pick, faces: [], empty: 1, title: `Pick a survivor for ${epAt(P.episode)}`, line: P.airsAt ? `Locks ${o.when(P.airsAt)}` : g.catchingUp ? "Until you start watching" : "Locks at airtime", action: "Pick", due: true });

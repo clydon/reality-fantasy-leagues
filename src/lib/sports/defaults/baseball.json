@@ -67,8 +67,8 @@
       "spec": { "spec": 1, "span": { "from": 1, "to": null }, "pool": { "of": "cast", "where": null }, "get": { "by": "none" }, "count": null, "score": { "by": "answers" }, "rank": { "by": "total" }, "closes": "start", "ask": [{ "id": "winner", "ask": "Who wins?", "answer": "side", "shown": "picked", "points": 1, "settle": { "by": "final", "take": "winner" }, "asked": "each", "closes": "start" }] }
     },
     "pickAFew": {
-      "about": "Each game, before it starts: pick three players. 3 points for each one who has the most total bases in the game (tied, each of them), most points wins.",
-      "spec": { "spec": 1, "span": { "from": 1, "to": null }, "pool": { "of": "cast", "where": null }, "get": { "by": "none" }, "count": null, "score": { "by": "answers" }, "rank": { "by": "total" }, "closes": "start", "ask": [{ "id": "few", "ask": "Pick three: who has the most total bases?", "answer": "person", "shown": "picked", "pick": 3, "from": "cast", "points": 3, "settle": { "by": "stat", "stat": "TB", "take": "most" }, "asked": "each", "closes": "start" }] }
+      "about": "Each game, before it starts: pick any three players, the same ones as anybody else if you like. Their fantasy points add up, most points wins.",
+      "spec": { "spec": 1, "span": { "from": 1, "to": null }, "pool": { "of": "cast", "where": null }, "get": { "by": "none" }, "count": null, "score": { "by": "answers" }, "rank": { "by": "total" }, "closes": "start", "ask": [{ "id": "few", "ask": "Pick any three: their fantasy points add up", "answer": "person", "shown": "picked", "pick": 3, "from": "cast", "points": 1, "settle": { "by": "stat", "take": "sum", "points": { "R": 1, "TB": 1, "RBI": 1, "BB": 1, "K": -1, "SB": 1, "IP": 3, "PH": -1, "ER": -2, "PBB": -1, "PK": 1, "W": 2, "L": -2, "SV": 5, "HLD": 2 } }, "asked": "each", "closes": "start" }] }
     },
     "categories": {
       "about": "A season-long league by categories: draft a full roster, set a daily lineup, play someone head to head in Yahoo's 5x5's ten categories: each category you win is a win.",

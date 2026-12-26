@@ -32,6 +32,11 @@ export function swapAway(after: number, used: number, away: Set<string>): boolea
   return [...away].filter((id) => id.startsWith("swap:") && Number(id.slice(5)) > used).length >= ENOUGH;
 }
 
+// An app left open since before a show's weeks went (2026-12-26) still reads their half of every week, and stops on a page where it isn't there: nobody to replace, in any of them.
+// (Out a release later.)
+const LEFT_OPEN = { replace: [], outIds: [], soFar: 0, spotsRule: false, missed: null, nobodyFree: false, needs: null, fallback: true };
+const leftOpen = (w: WaiverWeek): WaiverWeek => ({ ...LEFT_OPEN, ...w, how: { ...{ out: "", starts: null }, ...w.how, lanes: { ...{ replace: [] }, ...w.how.lanes } } });
+
 export async function seasonWaivers(user: SessionUser, seasonId: string, couchId: string | null): Promise<{ games: WaiverWeek[]; seen: string[] }> {
   const { here } = await gamesHere(user, seasonId, couchId);
   const out: WaiverWeek[] = [];
@@ -79,7 +84,7 @@ export async function seasonWaivers(user: SessionUser, seasonId: string, couchId
       w.turn.swaps.away = swapAway(w.turn.after, used, new Set(rows.filter((r) => r.league_id === w.leagueId && r.period_id.startsWith(AWAY)).map((r) => r.period_id.slice(AWAY.length))));
     }
   }
-  return { games: out, seen: rows.filter((r) => !r.period_id.startsWith(AWAY)).map((r) => `${r.league_id}:${r.period_id}`) };
+  return { games: out.map(leftOpen), seen: rows.filter((r) => !r.period_id.startsWith(AWAY)).map((r) => `${r.league_id}:${r.period_id}`) };
 }
 
 /** Puts a game's swap away, or brings it back (POST /api/seasons/[id]/waivers { away: { games, on } }). */

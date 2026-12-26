@@ -298,6 +298,8 @@ export interface BingoMove {
   /** Squares you've ticked on it, and the lines they make. */
   ticked: number;
   lines: number;
+  /** It's aired, and nobody's written squares to deal it from: a season's own come minutes after a game at your own pace is started on it. */
+  none?: true;
 }
 
 /** A game's sheet of questions to answer now (step A4 part 2 of docs/PLAN-start-a-game-gpt.md; answers.ts sheetOf): a game of
@@ -552,10 +554,13 @@ export interface GameView extends GameRefIn {
     others: { name: string; week: number | null }[];
     last: number;
     /** A game with teams where yours isn't picked yet (part 3a): how many, from whom (castaway ids of `cast`, who was in before
-     *  your start). */
-    team: { need: number; pool: string[] } | null;
-    /** Exclusive teams, drafted together at the start (sync point 1), while that draft isn't done: waiting, or on. */
+     *  your start). `budget`: under a salary cap or with a market's money, what there is to spend and what each costs then; absent elsewhere. */
+    team: { need: number; pool: string[]; budget?: { total: number; price: Record<string, number> } } | null;
+    /** Exclusive teams, drafted together at the start (sync point 1), while that draft isn't done: waiting, or on. `by`: how it goes (in turns, out
+     *  of a hat, by bids; absent on an older read), and `yours`: an auction's, that your bids are in. */
     draft: "waiting" | "live" | null;
+    by?: "turns" | "hat" | "bids" | null;
+    yours?: boolean;
   } | null;
   /** Step A11 part 3: a co-op game's lives (the couch's together) and its result, won or lost by all, as far as you've seen (its
    *  walk on your copy); null for any other game. What it shows is U1's. */

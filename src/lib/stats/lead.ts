@@ -125,6 +125,12 @@ export function leadOfQuestion(q: Pick<SpecQuestion, "answer" | "settle">, ctx: 
     if (about) return { kind: "track", col, why: `How often it's happened` };
     return { kind: "table", col, beside: [], why: "Most often first" };
   }
+  // People whose stats add up (Pick a few): what they'd do at its own table leads.
+  const table = (st as { points?: Record<string, number> }).points;
+  if (st.by === "stat" && st.take === "sum" && table) {
+    const col = sportCol(ctx, table);
+    return col ? { kind: "table", col, beside: [], why: "Most first" } : NONE("Stats this sport doesn't keep");
+  }
   if (st.by === "stat" && st.stat) {
     const col = sportCol(ctx, { [st.stat]: 1 }, st.take === "least" ? "lower" : undefined);
     if (!col) return NONE("A stat this sport doesn't keep");

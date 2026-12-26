@@ -14,7 +14,7 @@ import { InstallSheet, kindHere, when } from "./account";
 import { phonesApi, PHONES_KEY, usePhones } from "./api";
 import { Ask } from "./controls";
 import { ActionRow, FactRow, Rows, RowsHead, Under, ValueRow } from "./rows";
-import { PasswordSheet } from "./sheets";
+import { FirstPasswordSheet, PasswordSheet } from "./sheets";
 import { YouPage, type Page } from "./you-page";
 
 // Account, one row into your page (docs/design-round/settings-one-door.md): how you sign in, where you're signed in (on this page since
@@ -25,7 +25,7 @@ export function AccountPage({ page, p, onEdit }: { page: Page; p: Profile | unde
   const now = useNow(false);
   const { standalone } = useInstallPrompt();
   const phones = usePhones(page.open);
-  const [sheet, setSheet] = useState<"password" | "install" | null>(null);
+  const [sheet, setSheet] = useState<"password" | "first" | "install" | null>(null);
   const [asking, setAsking] = useState<"others" | null>(null);
   // A phone's words until the page has hydrated: the server can't tell a phone from a computer.
   const computer = useHydrated() && kindHere() === "computer";
@@ -50,6 +50,7 @@ export function AccountPage({ page, p, onEdit }: { page: Page; p: Profile | unde
       <Rows data="sign-in">
         {p?.account.username && <ValueRow data="name" icon={User} title="You sign in as" value={p.account.username} onClick={onEdit} />}
         {p?.account.password && <ValueRow data="password" icon={KeyRound} title="Change password" onClick={() => setSheet("password")} />}
+        {p && !p.account.password && <ValueRow data="first-password" icon={KeyRound} title="Choose a password" onClick={() => setSheet("first")} />}
         {google?.linked && <FactRow data="google" icon={AtSign} title="Google" value="Linked" />}
         {google?.available && !google.linked && <ActionRow data="google" icon={AtSign} title="Sign in with Google too" action={link} />}
       </Rows>
@@ -91,6 +92,7 @@ export function AccountPage({ page, p, onEdit }: { page: Page; p: Profile | unde
       )}
 
       <PasswordSheet open={sheet === "password"} onOpenChange={(o) => !o && setSheet(null)} />
+      <FirstPasswordSheet open={sheet === "first"} onOpenChange={(o) => !o && setSheet(null)} username={p?.account.username ?? null} onSaved={() => void qc.invalidateQueries({ queryKey: ["new-design", "profile"] })} />
       <InstallSheet open={sheet === "install"} onOpenChange={(o) => !o && setSheet(null)} />
     </YouPage>
   );

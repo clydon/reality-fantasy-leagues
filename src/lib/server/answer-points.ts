@@ -401,6 +401,8 @@ async function sportsGamesFor(state: LeagueState, mark: number | null, leagueId:
   const [g, lines, made] = await Promise.all([leagueGames(state, { mark, live: !!partOf(state) }), qs.some((q) => q.line === Spec.LINE_GAME) ? keptLines(leagueId) : undefined, each ? madeAndPicked(leagueId) : null]);
   if (!g) return undefined;
   const missed = made ? missedGames(made, g.eachGame) : [];
+  // A question whose table gives a stat more by position (Pick a few, soccer's goal) reads everyone's position group.
+  if (state.statGroups && qs.some((q) => q.settle?.by === "stat" && q.settle.take === "sum" && q.settle.byPosition)) for (const f of g.games.values()) f.positions = state.statGroups;
   return { games: g.games, ...(each ? { slate: missed.length ? withoutGames(g.eachGame, missed) : g.eachGame } : {}), ...(missed.length ? { missed } : {}), ...(g.playoffs ? { playoffs: g.playoffs } : {}), ...(lines ? { lines } : {}) };
 }
 
