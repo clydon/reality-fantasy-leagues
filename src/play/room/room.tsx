@@ -295,7 +295,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
   const can = (() => {
     const lobby = m.started == null;
     const of = who.filter((w) => w.id !== one?.id && w.line === "here" && !w.out && (lobby ? !!picked && w.came < picked.came : at - w.came >= FRESH_MS));
-    return { of: of.length, not: of.length < 3 ? "There aren’t enough of you who’ve been here a while" : !of.some((w) => w.id === s.me) ? "It’s for whoever was here before them" : null };
+    return { of: of.length, not: of.length < 3 ? "Too few of you have been here long enough" : !of.some((w) => w.id === s.me) ? "It’s for whoever was here before them" : null };
   })();
   const sheet = one && picked && (
         <Person
