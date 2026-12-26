@@ -39,15 +39,18 @@ const plain = (s: string) => s.toLowerCase().replace(/&/g, "and").replace(/[^a-z
 const yearOf = (d: string | null | undefined) => Number((d ?? "").slice(0, 4)) || 0;
 const fameOf = (x: TmdbShow): Omit<Fame, "trend"> => ({ popularity: Number(x.popularity) || 0, votes: Number(x.vote_count) || 0, genres: (x.genre_ids ?? (x.genres ?? []).map((g) => g.id)).filter(Number.isInteger) });
 
-/** The show on TMDB: by its ids elsewhere, else by its whole name, the one that began nearest when it did. */
-async function find(s: ScheduleShow): Promise<TmdbShow | null> {
+/** The show on TMDB: by its ids elsewhere, else by its whole name, the one that began nearest when it did. Null: it isn't there; undefined: TMDB didn't
+ *  answer, which says nothing about the show, so it's asked again tomorrow. */
+async function find(s: ScheduleShow): Promise<TmdbShow | null | undefined> {
   for (const [id, source] of [[s.imdb, "imdb_id"], [s.tvdb, "tvdb_id"]] as const) {
     if (!id) continue;
-    const got = (await askTmdb<{ tv_results?: TmdbShow[] }>(`/find/${encodeURIComponent(String(id))}?external_source=${source}`))?.tv_results?.[0];
-    if (got) return got;
+    const got = await askTmdb<{ tv_results?: TmdbShow[] }>(`/find/${encodeURIComponent(String(id))}?external_source=${source}`);
+    if (!got) return undefined;
+    if (got.tv_results?.[0]) return got.tv_results[0];
   }
-  const found = (await askTmdb<{ results?: TmdbShow[] }>(`/search/tv?query=${encodeURIComponent(s.name)}`))?.results ?? [];
-  const same = found.filter((x) => plain(x.name ?? "") === plain(s.name));
+  const found = await askTmdb<{ results?: TmdbShow[] }>(`/search/tv?query=${encodeURIComponent(s.name)}`);
+  if (!found) return undefined;
+  const same = (found.results ?? []).filter((x) => plain(x.name ?? "") === plain(s.name));
   return same.sort((a, b) => Math.abs(yearOf(a.first_air_date) - (s.year ?? 0)) - Math.abs(yearOf(b.first_air_date) - (s.year ?? 0)))[0] ?? null;
 }
 /** Each of them, a few at a time. */
@@ -76,17 +79,16 @@ export async function weighWeek(rows: ListingRow[], shows: ScheduleShow[], base:
   const listed = new Map(rows.filter((r) => !/^(sports|news)$/i.test(r.type ?? "")).map((r) => [r.tvmazeId, r]));
   const { rows: had } = await pool.query<{ id: number; tmdb: number | null; days: number; about: AboutShow | null }>("SELECT tvmaze_id AS id, tmdb_id AS tmdb, EXTRACT(EPOCH FROM now() - looked_at)::float / 86400 AS days, about FROM tv_fame");
   const was = new Map(had.map((r) => [r.id, r]));
-  // Last week's places are gone first: whoever isn't among them now isn't trending.
-  await pool.query("UPDATE tv_fame SET trend = NULL WHERE trend IS NOT NULL");
   const here = new Set<number>();
   let known = 0;
   await inTurn([...listed.values()], async (r) => {
     const s = by.get(r.tvmazeId);
     const w = was.get(r.tvmazeId);
     if (w && !w.tmdb && w.days < AGAIN_DAYS) return;
-    const x = w?.tmdb ? await askTmdb<TmdbShow>(`/tv/${w.tmdb}`) : s ? await find(s) : null;
+    const x = w?.tmdb ? await askTmdb<TmdbShow>(`/tv/${w.tmdb}`) : s ? await find(s) : undefined;
     // (One it knew yesterday and won't say today keeps yesterday's.)
     if (!x && w?.tmdb) return void here.add(w.tmdb);
+    if (x === undefined) return;
     if (x) (here.add(x.id), known++);
     const t = x ? (trend.get(x.id)?.rank ?? null) : null;
     const full = x && t !== null && x.last_air_date === undefined ? ((await askTmdb<TmdbShow>(`/tv/${x.id}`)) ?? x) : x;
@@ -109,6 +111,8 @@ export async function weighWeek(rows: ListingRow[], shows: ScheduleShow[], base:
     const show = await lookupShow({ imdb: full.external_ids?.imdb_id, tvdb: full.external_ids?.tvdb_id }, base);
     if (show) await keep(show.id, full, rank, aboutShow(show));
   }
+  // Whoever isn't among them now isn't trending. (Last, so nobody opening Home meanwhile finds nothing trending.)
+  await pool.query("UPDATE tv_fame SET trend = NULL WHERE trend IS NOT NULL AND NOT (tmdb_id = ANY($1::int[]))", [[...trend.keys()]]);
   await pool.query("DELETE FROM tv_fame WHERE looked_at < now() - make_interval(days => $1)", [FORGET_DAYS]);
   const { rows: out } = await pool.query<{ n: number }>("SELECT count(*)::int AS n FROM tv_fame WHERE trend IS NOT NULL AND aired >= $1::date - $2::int", [now.toISOString().slice(0, 10), FRESH_DAYS]);
   return { known, trending: out[0].n };

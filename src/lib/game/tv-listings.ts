@@ -9,6 +9,7 @@
 
 import { eveningAt } from "./guide";
 import { kindOf, sameShow, type ListingHit, type TvEpisode, type TvShow } from "./listing";
+import { pickOf, type Fame, type TvPick } from "./tv-picks";
 
 /** A show as TVmaze's schedule embeds it: a listing's show, plus its popularity (0-100). */
 export type TvScheduleShow = TvShow & { weight?: number | null };
@@ -45,6 +46,23 @@ export interface ScheduleShow {
   tvmazeId: number;
   name: string;
   country: string | null;
+  /** Its ids elsewhere and the year it began: how it's found on TMDB (server/tv-fame.ts). */
+  imdb: string | null;
+  tvdb: number | null;
+  year: number | null;
+}
+
+/** A show as its listing has it, whatever it has on: what a trending one's card is made of (tv_fame.about). */
+export interface AboutShow {
+  name: string;
+  type: string | null;
+  network: string | null;
+  country: string | null;
+  art: string | null;
+  weight: number;
+  competition: boolean;
+  /** On a streaming service, so any night is its night. */
+  streaming: boolean;
 }
 
 const ZONE = "America/New_York";
@@ -74,12 +92,13 @@ export function eveningTime(airtime: string | null | undefined): boolean {
 const showOf = (e: TvScheduleEntry): TvScheduleShow | null => e.show ?? e._embedded?.show ?? null;
 const isNews = (s: TvScheduleShow) => (s.type ?? "").trim().toLowerCase() === "news";
 const whereOf = (s: TvScheduleShow) => s.network ?? s.webChannel ?? null;
+const weightOf = (s: TvScheduleShow) => (Number.isFinite(s.weight) ? Math.max(0, Math.min(100, Math.round(s.weight as number))) : 0);
 const minutes = (n: number | null | undefined) => (Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 600 ? (n as number) : null);
 
-// What a competition's blurb says it does: compete, contestants, eliminations, a prize, crowned, judges, voted out, a winner
+// What a competition's blurb says it does: compete, contestants, eliminations, a prize, crowned, judges (not a world that judges people), voted out, a winner
 // (not an award winner on the crew), a cash figure.
 const CONTEST =
-  /\b(?:compet(?:e|es|ed|ing|ition|itions|itor|itors)|contestants?|contenders?|opponents|eliminat(?:ed|ion|ions)|prizes?|crowned|crowning|champions?|championship|battle it out|vote[sd]? \w+ out|judges|judged|facing off)\b|(?<![-\w]|award )winners?\b|\$\s?\d/i;
+  /\b(?:compet(?:e|es|ed|ing|ition|itions|itor|itors)|contestants?|contenders?|opponents|eliminat(?:ed|ion|ions)|prizes?|crowned|crowning|champions?|championship|battle it out|vote[sd]? \w+ out|judges(?! (?:people|others|everyone|them|him|her|you|us)\b)|judged|facing off)\b|(?<![-\w]|award )winners?\b|\$\s?\d/i;
 const QUIZ = /\b(?:quiz\w*|trivia|puzzles?|questions?|answers?|guess\w*)\b/i;
 
 /**
@@ -97,6 +116,12 @@ export function competitionOf(s: Pick<TvShow, "type" | "summary">): boolean {
   return !(type === "game show" && QUIZ.test(blurb)) && CONTEST.test(blurb);
 }
 
+/** A show by itself, as its listing has it. */
+export function aboutShow(s: TvScheduleShow): AboutShow {
+  const where = whereOf(s);
+  return { name: s.name.slice(0, 120), type: s.type ?? null, network: where?.name ?? null, country: where?.country?.code ?? null, art: s.image?.medium ?? s.image?.original ?? null, weight: weightOf(s), competition: competitionOf(s), streaming: !s.network && !!s.webChannel };
+}
+
 /**
  * A day's two schedules as tv_listings rows: the networks' evening (/schedule?country=US) and streaming (/schedule/web) in
  * English on a US or worldwide service (a UK or New Zealand service's shows can't be watched here), evening airings and
@@ -112,7 +137,7 @@ export function scheduleRows(day: string, us: TvScheduleEntry[], web: TvSchedule
     const where = whereOf(s);
     const country = where?.country?.code ?? null;
     if (streaming && ((s.language ?? "") !== "English" || (country != null && country !== "US"))) return;
-    if (!shows.has(s.id)) shows.set(s.id, { tvmazeId: s.id, name: s.name, country });
+    if (!shows.has(s.id)) shows.set(s.id, { tvmazeId: s.id, name: s.name, country, imdb: s.externals?.imdb || null, tvdb: s.externals?.thetvdb || null, year: Number((s.premiered ?? "").slice(0, 4)) || null });
     const at = e.airstamp ? Date.parse(e.airstamp) : NaN;
     if (!Number.isFinite(at) || rows.has(e.id)) return;
     const drop = streaming && !e.airtime;
@@ -130,7 +155,7 @@ export function scheduleRows(day: string, us: TvScheduleEntry[], web: TvSchedule
       type: s.type ?? null,
       network: where?.name ?? null,
       country,
-      weight: Number.isFinite(s.weight) ? Math.max(0, Math.min(100, Math.round(s.weight as number))) : 0,
+      weight: weightOf(s),
       artUrl: s.image?.medium ?? s.image?.original ?? null,
       competition: competitionOf(s),
     });
@@ -159,13 +184,20 @@ export interface WeekListing {
   binge: boolean;
   /** A competition (competitionOf, or a show set up here as one). */
   competition: boolean;
+  /** Worth a place in its day's row, and as what (tv-picks.ts); null: it's under everything else that's on. */
+  pick: TvPick | null;
+}
+/** A streaming show everybody's watching this week, with something out lately, whatever's on tonight. */
+export interface TrendingShow extends AboutShow {
+  tvmazeId: number;
 }
 
-/** The rows as airings: one per show and start, in time order. */
+/** The rows as airings: one per show and start, in time order. `fame`: what TMDB says of each show (none for one nobody's looked up yet). */
 export function weekListings(
-  rows: Pick<ListingRow, "tvmazeId" | "name" | "network" | "country" | "type" | "artUrl" | "weight" | "airAt" | "runtimeMin" | "season" | "number" | "binge" | "competition">[]
+  rows: Pick<ListingRow, "tvmazeId" | "name" | "network" | "country" | "type" | "artUrl" | "weight" | "airAt" | "runtimeMin" | "season" | "number" | "binge" | "competition">[],
+  fame: Map<number, Fame | null> = new Map()
 ): WeekListing[] {
-  const out = new Map<string, WeekListing>();
+  const out = new Map<string, Omit<WeekListing, "pick">>();
   for (const r of rows) {
     const key = `${r.tvmazeId}@${r.airAt}`;
     const had = out.get(key);
@@ -190,7 +222,7 @@ export function weekListings(
       competition: !!r.competition,
     });
   }
-  return [...out.values()].map((l) => ({ ...l, numbers: l.numbers.sort((a, b) => a - b) })).sort((a, b) => a.airAt.localeCompare(b.airAt) || b.weight - a.weight || a.name.localeCompare(b.name));
+  return [...out.values()].map((l) => ({ ...l, numbers: l.numbers.sort((a, b) => a - b), pick: pickOf(l, fame.get(l.tvmazeId)) })).sort((a, b) => a.airAt.localeCompare(b.airAt) || b.weight - a.weight || a.name.localeCompare(b.name));
 }
 
 // ---------- the rest of TV, beside your own (the browser) ----------

@@ -23,41 +23,61 @@ const show = (id, o = {}) => ({
 const over = { status: "completed", upNext: null, latestAired: 13, seenThrough: 13, latestAt: at(-20) };
 const on = (n, when, runtimeMin = 60) => [{ number: n, airAt: when, runtimeMin }];
 const member = (id, marks = {}, o = {}) => ({ userId: id, name: id[0].toUpperCase() + id.slice(1), watching: Object.keys(marks), at: marks, moved: {}, ...o });
-const listing = (name, when, o = {}) => ({ tvmazeId: name.length * 100 + name.charCodeAt(0), name, network: "Bravo", country: "US", type: "Reality", art: null, weight: 90, airAt: when, runtimeMin: 60, season: 3, numbers: [4], binge: false, competition: false, ...o });
-const world = ({ shows = [], couchShows = [], people = [], plans = [], sports = null, listings = [], teams, now = NOW, home: more = {} }) => {
+const listing = (name, when, o = {}) => ({ tvmazeId: name.length * 100 + name.charCodeAt(0), name, network: "Bravo", country: "US", type: "Reality", art: null, weight: 90, airAt: when, runtimeMin: 60, season: 3, numbers: [4], binge: false, competition: false, pick: { kind: "reality", rank: 1 }, ...o });
+const trend = (name, o = {}) => ({ tvmazeId: 9000 + name.length, name, type: "Scripted", network: "Hulu", country: "US", art: null, weight: 99, competition: false, streaming: true, ...o });
+const world = ({ shows = [], couchShows = [], people = [], plans = [], sports = null, listings = [], trending = [], teams, now = NOW, home: more = {} }) => {
   const couch = { id: "c", name: "Couch", members: [member("alex", Object.fromEntries(shows.map((s) => [s.seasonId, s.seenThrough]))), ...people], games: [], seasons: [] };
   const home = { user: { id: "alex", name: "Alex" }, couches: [couch], shows, couchShows, moves: [], plans, guideHidden: [], ...more };
   const h = hubOf(home, couch, undefined, now, sports);
-  return { h, home, couch, week: weekOn(h, home, couch, listings, teams), people: peopleOn(h, couch) };
+  return { h, home, couch, week: weekOn(h, home, couch, listings, teams, trending), people: peopleOn(h, couch) };
 };
 const names = (xs) => xs.map((x) => (isLeague(x) ? x.league : x.name));
 
-test("a day's row: mine, then ours, then the few most worth it, each by the hour; the day's list has all of it, what has no hour last", () => {
+test("a day's row: mine, then ours, then what's worth it of TV's own; the day's list is those by the hour, and everything else is under it", () => {
   const { week } = world({
     shows: [show("Mine", { week: on(8, at(1, 21)) })],
     couchShows: [show("Theirs", { week: on(3, at(1, 20)), following: undefined })],
     people: [member("riley", { Theirs: 2 })],
     listings: [
-      ...["A", "B", "C", "D", "E", "F", "G"].map((x, i) => listing(`Show ${x}`, at(1, 20), { tvmazeId: i + 1, weight: 90 + i })),
-      listing("A drop", at(1, 12), { tvmazeId: 50, binge: true, network: "Hulu", numbers: [1, 2, 3], weight: 99 }),
-      listing("Late talk", at(1, 23), { tvmazeId: 51, type: "Talk Show", weight: 100 }),
-      listing("The news", at(1, 18), { tvmazeId: 52, type: "News", weight: 100 }),
-      listing("A bowl game", at(1, 19), { tvmazeId: 53, type: "Sports", weight: 100 }),
+      ...["A", "B", "C", "D", "E", "F", "G"].map((x, i) => listing(`Show ${x}`, at(1, 20), { tvmazeId: i + 1, pick: { kind: "reality", rank: i } })),
+      listing("A drop", at(1, 12), { tvmazeId: 50, binge: true, network: "Hulu", numbers: [1, 2, 3], pick: { kind: "competition", rank: 1 } }),
+      listing("Late talk", at(1, 23), { tvmazeId: 51, type: "Talk Show", weight: 100, pick: null }),
+      listing("Film night", at(1, 22), { tvmazeId: 54, pick: null }),
+      listing("The news", at(1, 18), { tvmazeId: 52, type: "News", weight: 100, pick: null }),
+      listing("A bowl game", at(1, 19), { tvmazeId: 53, type: "Sports", weight: 100, pick: null }),
     ],
+    trending: [trend("Everybody's")],
   });
-  assert.deepEqual(week.map((d) => [d.title, d.offset, d.short]), [["Tomorrow", 1, "Wed"]], "a day with nothing on isn't there");
-  const [d] = week;
-  assert.deepEqual(names(d.cards).slice(0, 2), ["Mine", "Theirs"]);
-  assert.equal(d.cards.length, 7, "five of the rest");
-  assert.equal(names(d.cards).at(-1), "A drop");
-  assert.ok(!names(d.cards).includes("Late talk"));
-  assert.equal(d.list.length, 11, "the talk show's in the list; the news and a sport's broadcast never are");
-  assert.deepEqual([names(d.list).at(-2), names(d.list).at(-1)], ["Late talk", "A drop"]);
+  assert.deepEqual(week.map((d) => [d.title, d.offset, d.short]), [["Tonight", 0, "Tue"], ["Tomorrow", 1, "Wed"]]);
+  const d = week[1];
+  assert.deepEqual(names(d.cards), ["Mine", "Theirs", "A drop", "Show G", "Show F", "Show E", "Show D", "Show C"], "six of TV's own, a competition first");
+  assert.equal(d.list.length, 8);
+  assert.equal(names(d.list).at(-1), "A drop", "what has no hour last");
+  assert.deepEqual(names(d.more), ["Show A", "Show B", "Film night", "Late talk"], "nothing's lost but the news and a sport's broadcast, which never are here");
   const c = Object.fromEntries(d.cards.map((x) => [x.name, x]));
   assert.deepEqual([c.Mine.line, c.Mine.short, c.Mine.yours], ["9 PM, Episode 8", "Episode 8", true]);
   assert.deepEqual([c.Theirs.yours, c.Theirs.who.map((p) => p.name)], [false, ["Riley"]]);
   assert.deepEqual([c["A drop"].line, c["A drop"].short, c["A drop"].starts], ["Any time on Hulu", "Hulu", true]);
   assert.equal(c["Show G"].line, "8 PM on Bravo");
+});
+
+test("today with little on is filled with what's trending, never with one of ours, one it has already, or one I hid; no other day is", () => {
+  const { week } = world({
+    shows: [show("Mine", { week: on(8, at(1, 21)), show: { tvmazeId: 9001 } })],
+    listings: [listing("On tonight", at(0, 21), { tvmazeId: 9002 }), listing("Junk", at(0, 22), { tvmazeId: 3, pick: null }), listing("Tomorrow's", at(1, 21), { tvmazeId: 4 })],
+    trending: [trend("Mine", { tvmazeId: 9001 }), trend("On tonight", { tvmazeId: 9002 }), trend("Hidden", { tvmazeId: 9003 }), ...["A", "B", "C", "D", "E", "F"].map((x, i) => trend(`Big ${x}`, { tvmazeId: 9010 + i, network: i ? "Apple TV" : null }))],
+    home: { guideHidden: [{ showId: null, tvmazeId: 9003, name: "Hidden" }] },
+  });
+  assert.deepEqual(names(week[0].cards), ["On tonight", "Big A", "Big B", "Big C", "Big D", "Big E"], "six in all");
+  const [a, b] = week[0].cards.slice(1);
+  assert.deepEqual([a.line, b.line, b.short, b.any, b.live, b.starts], ["Trending", "Trending on Apple\u00a0TV", "Trending on Apple TV", true, false, false]);
+  assert.equal(b.listing.tvmazeId, 9011, "what Add goes by");
+  assert.deepEqual([names(week[0].more), names(week[1].cards)], [["Junk"], ["Mine", "Tomorrow's"]]);
+});
+
+test("a day with nothing on isn't there; one with nothing worth it is, for what's behind its foot", () => {
+  const { week } = world({ listings: [listing("Junk", at(2, 21), { pick: null })] });
+  assert.deepEqual(week.map((d) => [d.offset, d.cards.length, d.list.length, names(d.more)]), [[2, 0, 0, ["Junk"]]]);
 });
 
 test("tonight leaves out what's over, keeps what's on, and a show on my list is never the rest of TV's too", () => {
