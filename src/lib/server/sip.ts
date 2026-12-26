@@ -6,7 +6,7 @@ import { tapOf } from "@/lib/sports/late";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { requireCouch } from "./couches";
 import { HttpError, pool, tx } from "./db";
-import { keepsTo, seenThrough } from "./guard";
+import { keepsTo, seenThrough, switchOn } from "./guard";
 import { scoreBook } from "./live-results";
 import { firstAfter } from "./night";
 import { PERSON_NAME_SQL } from "./person-name";
@@ -23,7 +23,7 @@ import { whoIsOn } from "./watch-sessions";
 //   GET    ?bank=1             what a deal's made from, who's on it now, and last time's cards
 //   POST   { put: [{ words, who }], round, at }   the table laid: a deal, another, one put back, your own words in place of a card. `round`: the one it's laid over (0: none yet)
 //   POST   { in: true } | { out: true }           dealt in; sitting it out
-//   POST   { tap: card, at, key, tapped }         it happened
+//   POST   { tap: card, at, key, tapped }         it happened (`at` none: live in a real game, so when it was tapped)
 //   POST   { again: boolean }                     at the end: the same cards next time, or new ones
 //   DELETE .../[key]?at=                          that tap of yours taken back, whether it had got here or not
 //
@@ -48,6 +48,8 @@ export interface SipRead {
   in: boolean;
   /** You said you'd sit it out. */
   out: boolean;
+  /** You've When I'm watching off: a card would tell the couch you're here, so it's yours to ask for, and you're never just dealt in. */
+  quiet?: true;
   /** How many times each has come, by where you are. */
   counts: Record<string, number>;
   /** The last few of them, for whose sip it is. */
@@ -127,6 +129,9 @@ export async function sipRead(user: Pick<SessionUser, "id">, t: SipNight, atIn: 
   const reached = taps.filter((x) => x.who === user.id || seen || (at !== null && x.at <= at));
   const sips = sipsIn(reached);
   const last = sips.slice(-LAST);
+  const mine = !!cardOf(row.cards, user.id);
+  const out = row.sat_out.includes(user.id);
+  const quiet = !!t.couch && !mine && !out && !(await db.query<{ on: boolean }>(`SELECT ${switchOn("now", "$1")} AS on`, [user.id])).rows[0].on;
   const cards = onTable(row.cards, { me: user.id, at, seen });
   const counts: Record<string, number> = {};
   for (const s of sips) counts[s.card] = (counts[s.card] ?? 0) + 1;
@@ -138,8 +143,9 @@ export async function sipRead(user: Pick<SessionUser, "id">, t: SipNight, atIn: 
       cards,
       // (Whoever saw something and has gone since is somebody still.)
       people: await namesOf([...new Set([...cards.flatMap((c) => (c.who === "all" ? [] : c.who)), ...last.map((s) => s.who)])], db),
-      in: !!cardOf(row.cards, user.id),
-      out: row.sat_out.includes(user.id),
+      in: mine,
+      out,
+      ...(quiet ? { quiet: true as const } : {}),
       counts,
       sips: last,
       yours: reached
@@ -298,12 +304,15 @@ async function lay(user: SessionUser, t: SipNight, next: Put[], round: number, a
   });
 }
 
-async function tap(user: SessionUser, t: SipNight, body: Record<string, unknown>, at: number | null, now: number): Promise<{ sip: SipRead | null }> {
+async function tap(user: SessionUser, t: SipNight, body: Record<string, unknown>, said: number | null, now: number): Promise<{ sip: SipRead | null }> {
   const { key, tap: card } = body;
+  const wall = tapOf(body.tapped, now) ?? now;
+  // Live in a real game, a phone says no place: it's when the thumb came down.
+  const at = said ?? (t.sport ? Math.floor(wall) : null);
   if (typeof key !== "string" || !isUuid(key) || typeof card !== "string" || at === null) throw new HttpError(400, "tap: a card, at and key");
   if (t.aired === null || at > t.aired + (t.sport ? 60_000 : AHEAD_SLACK_MS)) throw new HttpError(409, "That moment hasn't aired yet");
-  const wall = tapOf(body.tapped, now) ?? now;
-  return change(user, t, at, async (db, row) => {
+  // (What's come since it was tapped is theirs to see too, where it's been a while on its way.)
+  return change(user, t, said ?? (t.sport ? now : null), async (db, row) => {
     if (!row || !known(row.cards, card)) throw new HttpError(404, "That card isn't on the table");
     // Said again, its answer lost on the way; or taken back before it ever got here.
     if ((await db.query("SELECT 1 FROM sip_taps WHERE user_id = $1 AND key = $2", [user.id, key])).rows.length) return null;

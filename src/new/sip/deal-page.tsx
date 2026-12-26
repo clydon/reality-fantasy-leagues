@@ -176,7 +176,9 @@ function Deal({ open, onClose, place, name, when, on, at = NOWHERE, onWatch, ove
               ))}
               {all && (
                 <div key={all.words} data-sip-all className="col-span-6 flex min-h-[72px] items-center gap-3 rounded-[6px] bg-secondary px-3.5 py-3 duration-300 animate-in fade-in motion-reduce:animate-none">
-                  <Whose who={players.length ? players : [me.id]} people={names} size={30} />
+                  <span className="flex-none max-[359px]:hidden">
+                    <Whose who={players.length ? players : [me.id]} people={names} size={30} />
+                  </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-body-small leading-tight text-muted-foreground">{players.length > 1 ? "Everybody" : "And this one"}</span>
                     <b className="mt-0.5 block type-head">{all.words}</b>
@@ -185,19 +187,19 @@ function Deal({ open, onClose, place, name, when, on, at = NOWHERE, onWatch, ove
                 </div>
               )}
             </div>
-            <div className="mt-2 grid grid-cols-2 gap-2 px-4 max-[359px]:px-3">
-              <Btn wide data-sip-again onClick={dealAgain} disabled={!b} className="h-[50px]">
-                <Shuffle className="size-[18px]" aria-hidden />
-                Deal again
-              </Btn>
-              <Btn wide data-sip-write onClick={() => setWriting(true)} className="h-[50px]">
-                <Pencil className="size-[18px]" aria-hidden />
-                Write one
-              </Btn>
-            </div>
           </>
         )}
-        <div className="sticky bottom-0 bg-background px-4 pt-3 max-[359px]:px-3" style={{ paddingBottom: "calc(14px + env(safe-area-inset-bottom, 0px))" }}>
+        <div className="sticky bottom-0 bg-background px-4 pt-2 max-[359px]:px-3" style={{ paddingBottom: "calc(14px + env(safe-area-inset-bottom, 0px))" }}>
+          <div className="mb-4 grid grid-cols-2 gap-2 max-[359px]:mb-3">
+            <Btn wide data-sip-again onClick={dealAgain} disabled={!b || !cards} className="h-[50px]">
+              <Shuffle className="size-[18px]" aria-hidden />
+              Deal again
+            </Btn>
+            <Btn wide data-sip-write disabled={!cards} onClick={() => setWriting(true)} className="h-[50px]">
+              <Pencil className="size-[18px]" aria-hidden />
+              Write one
+            </Btn>
+          </div>
           <Go ready={!!cards} held={going} onClick={go} label={sip?.out ? "Deal me in" : "Watch along"} />
           {playing && at !== NOWHERE ? (
             <Btn
@@ -213,7 +215,7 @@ function Deal({ open, onClose, place, name, when, on, at = NOWHERE, onWatch, ove
               Sit this one out
             </Btn>
           ) : (
-            <p className="mt-3 text-center text-body-small text-muted-foreground">Anything in the glass. Cocoa counts.</p>
+            <p className="mt-3 text-center text-body-small text-muted-foreground [@media(max-height:620px)]:hidden">Anything in the glass. Cocoa counts.</p>
           )}
         </div>
       </div>
@@ -235,19 +237,31 @@ function CardFace({ c, i, of, people, me }: { c: Laid; i: number; of: number; pe
   const who = c.who as string[];
   const span = of === 1 ? "col-span-6" : of === 2 || of === 4 || (of === 5 && i > 2) ? "col-span-3" : "col-span-2";
   const narrow = span === "col-span-2";
-  const tall = of === 1 ? "min-h-[128px]" : of <= 3 ? "min-h-[196px] [@media(max-height:700px)]:min-h-[150px]" : "min-h-[132px]";
+  const tall = of === 1 ? "min-h-[128px]" : of <= 3 ? "min-h-[196px] [@media(max-height:700px)]:min-h-[150px]" : "min-h-[116px]";
   const nameOf = (id: string) => (id === me ? "You" : (people.find((p) => p.id === id)?.name ?? ""));
   return (
     <div data-sip-card={who.join()} className={`flex flex-col rounded-[6px] p-3 text-white duration-300 animate-in fade-in zoom-in-95 motion-reduce:animate-none max-[359px]:p-2.5 ${span} ${tall}`} style={{ background: tintOf(look, c, me) }}>
-      <span className="flex min-w-0 items-center gap-2">
-        {who.length > 1 ? <Whose who={who} people={people} size={narrow ? 30 : 36} most={narrow ? 2 : 3} /> : <Avatar id={who[0]} name={nameOf(who[0])} size={narrow ? 36 : 40} />}
+      <span className="flex min-w-0 items-center gap-2 max-[359px]:gap-1.5">
+        {who.length > 1 ? <Whose who={who} people={people} size={narrow ? 30 : 36} most={narrow ? 2 : 3} /> : <span className={narrow ? "max-[359px]:[zoom:.75]" : ""}><Avatar id={who[0]} name={nameOf(who[0])} size={narrow ? 36 : 40} /></span>}
         {who.length < 3 && !(narrow && who.length > 1) && <span className="min-w-0 truncate text-body-small font-semibold text-white/85 max-[359px]:text-detail">{who.map(nameOf).join(", ")}</span>}
       </span>
-      <b className={`mt-3 flex-1 hyphens-auto font-bold leading-[1.16] [overflow-wrap:break-word] [text-wrap:pretty] ${of === 1 ? "text-num" : "type-head"} ${narrow ? "max-[359px]:text-body-small" : "max-[359px]:text-row"}`}>{c.words}</b>
-      <span className="mt-2 text-body-small text-white/75 max-[359px]:text-detail">{often(c.n)}</span>
+      <b className={`mt-3 flex-1 hyphens-auto font-bold leading-[1.16] [overflow-wrap:break-word] [text-wrap:pretty] ${of === 1 ? "text-num" : narrow && /\S{10,}/.test(c.words) ? "text-row" : "type-head"} ${narrow ? "max-[359px]:text-body-small" : "max-[359px]:text-row"}`}>{c.words}</b>
+      <span className="mt-2 text-body-small text-white/75 max-[359px]:text-detail"><Often n={c.n} short={narrow} /></span>
     </div>
   );
 }
+
+/** About how often; on the narrowest phones, in a third of one, without the "About". */
+const Often = ({ n, short }: { n: number | null; short: boolean }) => {
+  const all = often(n);
+  if (!short || !all.startsWith("About ")) return <>{all}</>;
+  return (
+    <>
+      <span className="max-[359px]:hidden">About </span>
+      {all.slice(6)}
+    </>
+  );
+};
 
 function Waiting({ failed, onAgain }: { failed: boolean; onAgain: () => void }) {
   return (

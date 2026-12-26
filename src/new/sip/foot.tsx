@@ -56,17 +56,20 @@ function Tile({ c, n, people, look, me, onTap }: { c: Card; n: number; people: S
       data-sip-tile={c.id}
       onClick={onTap}
       aria-label={`${c.words}. ${whose}. ${n} so far`}
-      className="nd-press flex h-[74px] min-w-0 items-center gap-2.5 overflow-hidden rounded-[4px] px-2.5 text-left text-white transition-transform duration-100 active:scale-[0.97] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground motion-reduce:transition-none max-[359px]:gap-1.5 max-[359px]:px-2 [@media(max-height:700px)]:h-[62px]"
+      className="nd-press flex min-h-[74px] min-w-0 items-center gap-2.5 overflow-hidden rounded-[4px] px-2.5 text-left text-white transition-transform duration-100 active:scale-[0.97] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground motion-reduce:transition-none max-[359px]:gap-1.5 max-[359px]:px-2 max-[359px]:py-1 [@media(max-height:700px)]:min-h-[62px]"
       style={{ background: tintOf(look, c, me) }}
     >
-      {c.who === "all" ? <GlassWater className="size-[26px] flex-none max-[359px]:size-5" aria-hidden /> : <Whose who={c.who} people={people} size={c.who.length > 1 ? 24 : 28} most={2} />}
-      <b className="line-clamp-4 min-w-0 flex-1 hyphens-auto text-body-small font-bold leading-[1.13] [overflow-wrap:break-word] max-[359px]:text-detail">{c.words}</b>
+      {c.who === "all" ? <GlassWater className="size-[26px] flex-none max-[359px]:size-5" aria-hidden /> : <span className="flex-none max-[359px]:[zoom:.8]"><Whose who={c.who} people={people} size={c.who.length > 1 ? 24 : 28} most={2} /></span>}
+      <b className="min-w-0 flex-1 hyphens-auto text-body-small font-bold leading-[1.13] [overflow-wrap:break-word] max-[359px]:text-detail">{c.words}</b>
       <b key={n} data-sip-count={n} className={`type-num flex-none text-num-lead ${n ? "animate-in zoom-in-150 duration-300 motion-reduce:animate-none" : "text-white/50"} max-[359px]:text-num`}>
         {n}
       </b>
     </button>
   );
 }
+
+/** Whose sip it is, said to you: everybody's is yours, with nobody else on it. */
+const whoseSip = (c: Card, sip: SipRead, me: string) => takeIt(c.who === "all" && sip.cards.every((x) => x.who === "all" || x.who.every((id) => id === me)) ? [me] : c.who, me, (id) => nameIn(sip.people, id));
 
 type Said = { key: string; card: Card; by: string; name: string };
 const nameIn = (people: SipRead["people"], id: string) => people.find((p) => p.id === id)?.name ?? "Somebody";
@@ -88,7 +91,7 @@ function useSaid(sip: SipRead | null | undefined, at: number | "live", me: strin
     const last = fresh.at(-1);
     const card = last && sip.cards.find((c) => c.id === last.card);
     if (!last || !card || outbox.justBack()) return;
-    say({ key: last.id, card, by: nameIn(sip.people, last.who), name: takeIt(card.who, me, (id) => nameIn(sip.people, id)) });
+    say({ key: last.id, card, by: nameIn(sip.people, last.who), name: whoseSip(card, sip, me) });
     buzz(card.who === "all" || card.who.includes(me) ? "call" : "chat");
   }, [sip, me, say]);
   // (Taken back while it's up: it never happened.)
@@ -127,7 +130,7 @@ function Strip({ said, look, me, people }: { said: Said; look: Look; me: string;
 
 /**
  * The tiles, for everybody on it. `at`: where you are (ms; a real game's own time), or live in one. Somebody who opens the watch along while there's a game on is dealt in, but for whoever's said they'd
- * sit it out.
+ * sit it out, or doesn't tell the couch when they're watching (they can ask for a card).
  */
 export function SipFoot({ place, at, hidden = false, onUp }: { place: SipPlace; at: number | "live"; hidden?: boolean; /** It's just come up here: room's made for it. */ onUp?: () => void }) {
   const me = useMe().id;
@@ -137,13 +140,13 @@ export function SipFoot({ place, at, hidden = false, onUp }: { place: SipPlace; 
   const tapAt = at === "live" ? null : at;
   const { said, say, quiet } = useSaid(sip, at, me);
   const [now, setNow] = useState(() => Date.now());
-  const outside = !!sip && !sip.in && !sip.out;
+  const outside = !!sip && !sip.in && !sip.out && !sip.quiet;
   const asked = useRef<string | null>(null);
   useEffect(() => {
     if (!outside || !sip || asked.current === sip.id) return;
     asked.current = sip.id;
     // (No signal: it's asked again in a while.)
-    sipApi.act(place, { in: true }, tapAt).catch(() => setTimeout(() => (asked.current = null), 10_000));
+    sipApi.act(place, { in: true }, tapAt ?? Date.now()).catch(() => setTimeout(() => (asked.current = null), 10_000));
   }, [outside, sip, place, tapAt]);
   const upOn = sip?.in ? sip.id : null;
   const made = useRef(onUp);
@@ -172,7 +175,7 @@ export function SipFoot({ place, at, hidden = false, onUp }: { place: SipPlace; 
           disabled={!can}
           onClick={() => {
             if (!last) return;
-            undo(last.key, tapAt);
+            undo(last.key, tapAt ?? Date.now());
             quiet();
           }}
           className="nd-press relative flex h-8 flex-none items-center gap-1.5 text-body-small font-bold after:absolute after:-inset-2 disabled:opacity-35"
@@ -194,7 +197,7 @@ export function SipFoot({ place, at, hidden = false, onUp }: { place: SipPlace; 
                 if (secondTap()) return;
                 setNow(Date.now());
                 tap(c.id, tapAt);
-                say({ key: `${c.id}:${Date.now()}`, card: c, by: "You", name: takeIt(c.who, me, (id) => nameIn(sip.people, id)) });
+                say({ key: `${c.id}:${Date.now()}`, card: c, by: "You", name: whoseSip(c, sip, me) });
               }}
             />
           </div>

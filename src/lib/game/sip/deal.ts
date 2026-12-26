@@ -233,10 +233,11 @@ export function tallied(cards: readonly Card[], sips: readonly Sip[]): { words: 
 
 export const often = (n: number | null): string => (n === null ? "Who knows" : n === 1 ? "Once or so" : `About ${n} times`);
 
-/** "Mo", "Rose and Mo", "Rose, Mo and 2 more"; you first. */
+/** "Mo", "Rose and Mo", "Rose, Mo and Sam", "Rose, Mo and 2 more"; you first. */
 export function named(who: readonly string[], me: string, name: (id: string) => string): string {
   const all = [...(who.includes(me) ? ["You"] : []), ...who.filter((x) => x !== me).map(name)];
-  return all.length < 2 ? (all[0] ?? "") : all.length === 2 ? all.join(" and ") : `${all.slice(0, 2).join(", ")} and ${all.length - 2} more`;
+  if (all.length < 2) return all[0] ?? "";
+  return all.length < 4 ? `${all.slice(0, -1).join(", ")} and ${all.at(-1)}` : `${all.slice(0, 2).join(", ")} and ${all.length - 2} more`;
 }
 /** Whose sip it is: "Mo, take a sip"; yours alone, "Take a sip". */
 export function takeIt(who: Card["who"], me: string, name: (id: string) => string): string {

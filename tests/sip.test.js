@@ -300,6 +300,7 @@ test("whose sip it is, and who saw it, in as few words as it takes", () => {
   assert.equal(D.takeIt(["mo"], "you", name), "Mo, take a sip");
   assert.equal(D.takeIt(["you"], "you", name), "Take a sip");
   assert.equal(D.takeIt(["mo", "you"], "you", name), "You and Mo, take a sip");
+  assert.equal(D.takeIt(["mo", "rose", "you"], "you", name), "You, Mo and Rose, take a sip");
   assert.equal(D.takeIt(["mo", "rose", "sam", "bea"], "you", name), "Mo, Rose and 2 more, take a sip");
   assert.equal(D.takeIt("all", "you", name), "Everybody, take a sip");
   assert.equal(D.sawIt("Somebody says “come on in”", "Rose"), "Rose heard “come on in”");

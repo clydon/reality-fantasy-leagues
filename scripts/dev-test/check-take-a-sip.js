@@ -153,6 +153,15 @@ async function show(pool, a, D) {
   r = await act("riley", { in: true, at: 30 * MIN });
   check(r.json.sip.in && !r.json.sip.out, "...and she's back in with a tap");
 
+  // ---------- not telling the couch they're watching ----------
+  await act("jordan", { out: true, at: 0 });
+  await pool.query("UPDATE sip_games SET sat_out = '[]' WHERE season_id = $1", [fx.seasonId]);
+  await pool.query("INSERT INTO user_settings (user_id, share_where) VALUES ($1, false) ON CONFLICT (user_id) DO UPDATE SET share_where = false", [jordan]);
+  check((await read("jordan", 0)).quiet === true && !(await read("riley", 0)).quiet, "with When I'm watching off, a card's there to ask for and never just dealt");
+  r = await act("jordan", { in: true, at: 0 });
+  check(r.json.sip.in && !r.json.sip.quiet, "...and it's his once he asks");
+  await pool.query("UPDATE user_settings SET share_where = true WHERE user_id = $1", [jordan]);
+
   // ---------- the watch along's own read ----------
   const room = async () => (await pool.query("SELECT v::int AS v FROM room_versions WHERE season_id = $1 AND couch_id = $2", [fx.seasonId, fx.couchId])).rows[0]?.v ?? 0;
   const v = await room();
@@ -215,8 +224,11 @@ async function game(pool, a, D) {
     const hers = sip.cards.find((c) => c.who.includes(riley)).id;
     r = await act("alex", { tap: hers, at: now, key: key(), tapped: now });
     check(r.json.sip.counts[hers] === 1, "game: a tap", r.text);
+    r = await act("alex", { tap: hers, at: null, key: key(), tapped: Date.now() - 20_000 });
+    check(r.status === 200 && r.json.sip.counts[hers] === 2, "game: live, a phone needn't say where it is: it's when the thumb came down", r.text);
+    await act("alex", { put: laid(r.json.sip), round: r.json.sip.round, at: null });
     let t = await talk("riley");
-    check(t.sip?.counts[hers] === 1 && !!t.sipAs, "game: live, the talk brings it to riley", t.sip);
+    check(t.sip?.counts[hers] === 2 && !!t.sipAs, "game: live, the talk brings it to riley", t.sip);
     check((await talk("riley", `&sip=${t.sipAs}`)).sip === "same", "game: ...and says only that it's the same till it isn't");
     t = await talk("riley", `&clock=${now - 5 * MIN}`);
     check(t.sip && !t.sip.counts[hers], "game: on a clock of her own five minutes behind, not a word of it", t.sip);

@@ -58,7 +58,7 @@ async function people(pool, couchId = null, from = 0) {
     const u = (out[who] = id());
     await pool.query(`INSERT INTO "user" (id, name, email, "emailVerified", username, "displayUsername", "createdAt", "updatedAt") VALUES ($1, $2, $3, true, $4, $4, now(), now())`, [u, name, `${uname(who)}@example.invalid`, uname(who)]);
     await pool.query(`INSERT INTO account (id, "accountId", "providerId", "userId", password, "createdAt", "updatedAt") VALUES ($1, $2, 'credential', $2, $3, now(), now())`, [id(), u, hash]);
-    await pool.query("INSERT INTO user_settings (user_id, face, colour, tour_seen_at) VALUES ($1, $2, $3, now())", [u, face ? require("./face-of").faceOf(face) : null, colour ?? null]);
+    await pool.query("INSERT INTO user_settings (user_id, face, colour, tour_seen_at, hide_sports_scores) VALUES ($1, $2, $3, now(), false)", [u, face ? require("./face-of").faceOf(face) : null, colour ?? null]);
     if (couchId) await pool.query("INSERT INTO couch_members (couch_id, user_id, role) VALUES ($1, $2, 'member')", [couchId, u]);
   }
   return out;
@@ -151,7 +151,7 @@ async function look(world, users, who, couchId, size) {
     }
     await page.locator("[data-sip-cards]").waitFor();
     if (want("deal")) await shot("deal");
-    const words = () => page.locator("[data-sip-card] > b, [data-sip-all] b").allTextContents();
+    const words = () => page.locator("[data-sip-card] > b, [data-sip-all] b.type-head").allTextContents();
     const was = await words();
     await page.waitForTimeout(600);
     await page.locator("[data-sip-again]").click();
@@ -252,6 +252,69 @@ async function look(world, users, who, couchId, size) {
   }
 }
 
+/** A real game that's over, opened by somebody who'd played along: what it did, once. And, before one starts, Start a game's one game, and its deal. */
+async function around(pool, live, sport, size) {
+  const [width, height] = size.split("x").map(Number);
+  const tag = `${sport}-3-${width}`;
+  const as = async (headers, f) => {
+    const phone = await open({ user: "zt_nd_alex", pass: PASS, width, height, headers });
+    await phone.page.context().addCookies([{ name: "gys_tour", value: "off", url: process.env.BASE }]);
+    try {
+      await f(phone.page, phone);
+    } catch (e) {
+      say(false, `${tag} around: ${String(e.message).split("\n")[0]}`);
+      await phone.page.screenshot({ path: path.join(OUT, `${tag}-around-stuck.png`) }).catch(() => {});
+    } finally {
+      await phone.close();
+    }
+  };
+  const settings = () => pool.query("UPDATE user_settings SET hide_sports_scores = false, tour_seen_at = now() WHERE user_id IN (SELECT id FROM \"user\" WHERE username LIKE 'zt\\_nd\\_%')");
+  const w = await live.up(pool, {
+    over: 4, speed: 1, sport,
+    before: async (b) => {
+      await settings();
+      if (want("start"))
+        await as(b.headers, async (page, phone) => {
+          await page.goto(`${process.env.BASE}/show/${b.seasonId}/games`);
+          await phone.quiet();
+          await page.evaluate(() => window.scrollTo(0, 0));
+          await page.locator("button:has-text('Start a game')").first().click();
+          await page.locator("[data-wall]").waitFor({ timeout: 20_000 });
+          await phone.quiet();
+          if (await page.locator("[data-length='game']").count()) await page.locator("[data-length='game']").click();
+          await page.locator("[data-kind='sip']").scrollIntoViewIfNeeded();
+          await page.waitForTimeout(500);
+          await page.screenshot({ path: path.join(OUT, `${tag}-start-wall.png`) });
+          await page.locator("[data-kind='sip']").click();
+          await page.locator("[data-sip-cards]").waitFor();
+          await page.waitForTimeout(500);
+          await page.screenshot({ path: path.join(OUT, `${tag}-start-deal.png`) });
+        });
+    },
+  });
+  try {
+    if (!want("end")) return;
+    const alex = await api({ user: "zt_nd_alex", pass: PASS, headers: w.headers });
+    const at = `/api/sports/sip?league=${encodeURIComponent(w.league)}&event=${w.event}&couch=${w.couchId}`;
+    const { rows } = await pool.query("SELECT user_id FROM couch_members WHERE couch_id = $1 ORDER BY role DESC LIMIT 3", [w.couchId]);
+    const put = ["A flag", "They show a coach’s face", "A punt"].slice(0, rows.length).map((words, i) => ({ words, who: [rows[i].user_id] }));
+    const { sip } = (await alex.call("POST", at, { put: [...put, { words: "A fumble", who: "all" }], round: 0, at: Date.now() })).body;
+    for (const [i, n] of [7, 5, 4, 1].entries()) for (let k = 0; k < n && sip.cards[i]; k++) await alex.call("POST", at, { tap: sip.cards[i].id, at: Date.now() - (k + 1) * 5 * MIN, key: crypto.randomUUID(), tapped: Date.now() - (k + 1) * 5 * MIN });
+    await as(w.headers, async (page) => {
+      await page.goto(`${process.env.BASE}/home?page=live&league=${encodeURIComponent(w.league)}&event=${w.event}&go=live`);
+      await page.locator("[data-sip-end]").waitFor({ timeout: 30_000 });
+      await page.waitForTimeout(1200);
+      await page.screenshot({ path: path.join(OUT, `${tag}-end.png`) });
+      await page.locator("[data-sip-new]").click();
+      await page.locator("[data-sip-end]").waitFor({ state: "detached" });
+      await page.waitForTimeout(500);
+      await page.screenshot({ path: path.join(OUT, `${tag}-end-after.png`) });
+    });
+  } finally {
+    await live.down(pool, w);
+  }
+}
+
 /** Start a game's: what's for one night, then the deal. */
 async function start(page, phone, world, shot) {
   await page.goto(`${process.env.BASE}/show/${world.seasonId}/games`);
@@ -302,7 +365,9 @@ async function start(page, phone, world, shot) {
           const who = WHO.slice(0, count).map(([x]) => x);
           for (const x of who) await pool.query("INSERT INTO couch_members (couch_id, user_id, role) VALUES ($1, $2, 'member')", [w.couchId, users[x]]);
           await look({ kind: "sport", key: sport, league: w.league, event: w.event, headers: w.headers }, users, who, w.couchId, size);
-          await w.down();
+          await live.down(pool, w);
+          await down(pool);
+          if (count === 3 && (want("end") || want("start"))) await around(pool, live, sport, size);
           await down(pool);
         }
       }

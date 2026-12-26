@@ -11,6 +11,8 @@ import { sipApi, useSip, type SipPlace } from "./table";
 
 // The end of a night of Take a sip (docs/PLAN-show-calls.md, "Take a sip"): what the show did, each thing with how many times. Never whose it was, and nobody's in any order.
 
+/** Past the end of any episode. */
+const LONGEST_MS = 21_600_000;
 const keyOf = (id: string) => `gys-sip-end:${id}`;
 /** Shown once on this phone. */
 const been = (id: string) => {
@@ -47,7 +49,8 @@ function Page({ open, onClose, place, name, on, did, title }: { open: boolean; o
   const same = useAction();
   const most = Math.max(1, ...did.map((d) => d.n));
   const next = (again: boolean) => async () => {
-    await sipApi.act(place, { again }, null);
+    // (From the end of it, so what it did stands while the page goes.)
+    await sipApi.act(place, { again }, "n" in place ? LONGEST_MS : Date.now());
     onClose();
   };
   return (
@@ -80,7 +83,7 @@ function Page({ open, onClose, place, name, on, did, title }: { open: boolean; o
           </ul>
           <span className="relative mt-6 block">
             <MustPlate data-sip-same title="Same cards next time" held={same} onClick={() => void same.run(next(true))} />
-            <ChevronRight className="pointer-events-none absolute right-6 top-1/2 size-6 -translate-y-1/2 text-chyron-foreground" strokeWidth={2.75} aria-hidden />
+            <ChevronRight className="pointer-events-none absolute right-6 top-1/2 size-6 -translate-y-1/2 text-chyron-foreground max-[359px]:hidden" strokeWidth={2.75} aria-hidden />
           </span>
           <Btn wide data-sip-new className="mt-2 h-[50px]" action={next(false)}>
             <Shuffle className="size-[18px]" aria-hidden />
