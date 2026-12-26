@@ -161,7 +161,8 @@ export async function gameBoard(user: SessionUser, seasonId: string, couchId: st
     staff ? voteTallies(leagueId, full) : new Map<string, { start: number; next: number; of: number; tie: boolean }>(),
     staff && full.settings.rulebook ? showNewMoments(seasonId) : ("next" as const),
     StateLogic.StageLogic.on(full) ? stagesOf(full, seat, mark, h.userOf, !!sport) : null,
-    sport && spec.ask?.[0]?.each === "game" ? weekOf(seasonId, sport, providers) : null,
+    // (One that hasn't started could be put to each game: how many there are is with it, to be drawn the moment it is.)
+    sport && spec.ask?.length && (spec.ask[0].each === "game" || latestAired(schedule) < (StateLogic.startEpisode(full) ?? Infinity)) ? weekOf(seasonId, sport, providers) : null,
     you === "runs" && type.hasQuestions ? sheetQuestions(full, leagueId, seasonId, seen) : null,
     staff && StateLogic.AsYouGoLogic.on(full) ? placesToFill(leagueId, full, seat, seen) : {},
   ]);
@@ -517,7 +518,8 @@ export function openOf(s: LeagueState, o: OpenWith): Open {
       const market = !!(StateLogic.gameOf(s) as unknown as Spec).get?.budget?.trade;
       open.out = { only: ["always", ...(lineup ? ["whenShort"] : []), ...(laterStage(o) ? ["refill"] : []), ...(market ? [] : ["none"])] };
       if (!market) {
-        open["waivers.swaps"] = { min: 0, max: 3 };
+        // (Never more than there are of them.)
+        open["waivers.swaps"] = { min: 0, max: Math.min(3, Math.max(1, StateLogic.rosterSize(s))) };
         if (StateLogic.AsYouGoLogic.swaps(s)) open["waivers.often"] = true;
       }
       if (StateLogic.AsYouGoLogic.inTurn(s)) open[StateLogic.AsYouGoLogic.fills(s) !== null ? "refill.first" : "replacements.first"] = true;

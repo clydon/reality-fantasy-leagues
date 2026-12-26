@@ -41,6 +41,8 @@ function* tapsOf({ spec: s }, { pg, se, facts, league }, often = () => true, fir
   if (first && !Array.isArray(s.stages)) for (const c of C.changeStates(s, "compete", pg)) if (!c.on && !c.why && !c.coming) yield [`put ${c.id}`, { put: c.id }];
   if (first) for (const id of ["teams", "handicap"]) { const c = C.changeStates(s, "who", pg).find((x) => x.id === id); if (c && !c.why) yield [c.on ? `take ${id}` : `put ${id}`, c.on ? { take: [id] } : { put: id }]; }
   if (!league && s.get?.by === "draft") for (const out of ["always", "whenShort", "refill", "none"]) if (out !== "whenShort" || s.count?.start) yield [`out ${out}`, { out }];
+  // (How many swaps, and how often, are the sheet's own row under those.)
+  if (!league && s.get?.by === "draft" && !s.get.budget?.trade) for (const [id, v] of [["swaps", 0], ["swaps", Math.min(2, s.get.each)], ["often", "everyEpisode"]]) { const c = C.controlsFor(s, "waivers", pg).find((x) => x.id === id); if (c && c.value !== v && (id !== "often" || (s.extras?.waivers?.windows?.swaps ?? 0) > 0)) yield [`waivers ${id} ${v}`, { set: ["waivers", id, v] }]; }
   const parts = [...cellsOf(s, se, facts).map((c) => c.id), "people"];
   for (const part of parts) for (const rarer of [false, true]) for (const x of leversOf(C, part, s, pg, rarer)) {
     // (Twice is enough of any one of them: asking how far each goes is most of the time this takes.)

@@ -97,8 +97,8 @@ test("one after another, as a sheet sends them: each on what the last one made",
 test("nothing that isn't one of ours, nothing that isn't a game, and no bot left with a game it can't play", () => {
   const s = started("fantasy", ["bot1"]);
   const was = JSON.stringify(s.settings);
-  assert.equal(putFresh(s, { set: ["nothing", "like", "this"] }, pg, page.ctx), false);
-  assert.equal(putFresh(s, { ask: [44, "points", 3] }, pg, page.ctx), false);
+  // What its page could never have shown: a control nobody has, a sport's on a show, a question it hasn't got, how it's run (which is the page's own to set).
+  for (const tap of [{ set: ["nothing", "like", "this"] }, { set: "size" }, { set: ["lock", "closes", "weekly"] }, { ask: [44, "points", 3] }, { drop: 44 }, { run: ["frozen", true] }, { asked: [] }]) assert.throws(() => putFresh(s, tap, pg, page.ctx), (e) => e.status === 409, JSON.stringify(tap));
   assert.throws(() => putFresh(s, { set: ["size", "each", 99] }, pg, page.ctx), /./);
   assert.throws(() => putFresh(s, { take: 4 }, pg, page.ctx), (e) => e.status === 400);
   assert.equal(JSON.stringify(s.settings), was);

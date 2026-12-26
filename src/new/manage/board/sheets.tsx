@@ -296,6 +296,8 @@ export function Outs({ b, pg, open, tap, facts }: Part & { facts: BoardFacts }) 
   const windows = s.extras?.waivers?.windows;
   const n: number = windows && (windows.schedule !== "manual" || how === "refill") ? windows.swaps : 0;
   const often = C.controlsFor(s, "waivers", pg).find((c) => c.id === "often");
+  // (Never more of them than a team is.)
+  const most = heldTo(open, "waivers.swaps")?.max ?? Math.min(3, Math.max(1, s.get?.each ?? 3));
   const put = (id: string, v: unknown) => tap({ set: ["waivers", id, v] });
   return (
     <>
@@ -304,7 +306,7 @@ export function Outs({ b, pg, open, tap, facts }: Part & { facts: BoardFacts }) 
       <Levers className="mt-2">
         <Frame data="waivers.swaps">
           <Label>{inWords(n > 0 && often?.value === "everyEpisode" ? "Swaps each {part}" : "Swaps", w)}</Label>
-          <Stepped n={n} min={0} max={3} what="Swaps" onSet={(v) => put("swaps", v)} />
+          <Stepped n={n} min={0} max={most} what="Swaps" onSet={(v) => put("swaps", v)} />
         </Frame>
         {n > 0 && how !== "refill" && often && <Lever s={s} pg={pg} change="waivers" c={often} onSet={(v) => put("often", v)} />}
       </Levers>

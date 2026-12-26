@@ -222,6 +222,7 @@ test("a show's somebody's out: how many swaps and how often, and who chooses fir
   applyOut(s, "always", null, PHASES, schedule());
   const has = (g) => { const x = openIt(g); return [x["waivers.swaps"], x["waivers.often"], x["replacements.first"], x["refill.first"]]; };
   assert.deepEqual(has(s), [{ min: 0, max: 3 }, undefined, undefined, undefined], "no swaps yet, and anybody can have anybody");
+  assert.deepEqual([[1, 1], [1, 0]].map(([activeSlots, benchSlots]) => has(league({ activeSlots, benchSlots }))[0].max), [2, 1], "never more than there are on a team");
   assert.equal(await said(s, (g) => applyWaiver(g, "swaps", 1)), "1 swap every 3 episodes");
   assert.deepEqual(has(s).slice(0, 2), [{ min: 0, max: 3 }, true]);
   assert.equal(await said(s, (g) => applyWaiver(g, "swaps", 2)), "2 swaps every 3 episodes");
