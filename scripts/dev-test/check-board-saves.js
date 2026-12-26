@@ -123,6 +123,8 @@ function tapBack(g, key) {
   if (key === "another") return { drop: g.spec.ask.length };
   if (key === "ask") return null;
   if (EXTRA.has(key)) return C.changeById(key).on(g.spec, factsOf(g)) ? null : { take: [key] };
+  // (None at all has nothing to say how often, so the catalogue has no number for it: sheets.tsx Outs reads it the same.)
+  if (key === "waivers.swaps") { const w = g.spec.extras?.waivers?.windows; return { set: ["waivers", "swaps", w && w.schedule !== "manual" ? w.swaps : 0] }; }
   const [change, control] = key.split(".");
   return { set: [change, control, C.controlsFor(g.spec, change, factsOf(g)).find((c) => c.id === control)?.value] };
 }
