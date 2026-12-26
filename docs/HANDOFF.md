@@ -56,7 +56,7 @@ Newest first. The plan or archive section named holds the detail.
   - *For the user:* "Games opens on how you're doing: a card a game, with everybody's faces on one line and what it needs from you. Under it, every kind of game there is on the show you pick, and how it'd be going on your couch."
   - *Look at once it's live:* the couch's own Games page as each of them (places against the show's Games tab, somebody behind sees only as far as they are); the first look at "Play something new" on a show just moved on; Home's hub read in the
     logs, which asks one small thing more beside the rest (what each game was made as).
-  - *With it:* `WHAT_IFS_AHEAD=on` on the server, so how it would be going is there before anybody looks.
+  - *With it:* `WHAT_IFS_AHEAD=on` on the server, so Surprise me's cards are there before anybody looks.
   - *The way back:* the release before it. Nothing it stores is new.
 - **Somebody's out, pick someone new, in every show's game: live since 5.22, December 26** (2026-12-25; shared teams on `levers` and `levers-fixes`, in release-522 already; one of a kind, your own pace, the merge and the end of Waivers for a show on `levers-3`, with release-522
   joined in; [replacements-build.md](design-round/replacements-build.md)). No migration. Somebody of yours goes home, you tap who you want instead, and they're in; one of a kind and live, whoever's behind goes first. No show's game has a waiver week, a claim or a window,

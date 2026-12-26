@@ -2624,6 +2624,8 @@ export function useWhatIfs(seasonId: string | null, couchId: string | null) {
     staleTime: 5 * 60_000,
     refetchInterval: (q) => (q.state.data?.making ? (q.state.data.kinds.length ? 20_000 : 4_000) : false),
     refetchIntervalInBackground: false,
+    // (Its place on the Games page is held while it's asked for: not for long.)
+    retry: 1,
   });
 }
 export function useWhatIf(seasonId: string | null, couchId: string | null, kind: string | null) {
@@ -2632,6 +2634,7 @@ export function useWhatIf(seasonId: string | null, couchId: string | null, kind:
     queryFn: () => get<unknown>(seasonUrl(seasonId!, "/what-ifs", { couch: couchId!, kind: kind! })),
     enabled: !!seasonId && !!couchId && !!kind,
     staleTime: 30 * 60_000,
+    retry: 1,
   });
 }
 

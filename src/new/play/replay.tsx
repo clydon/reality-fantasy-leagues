@@ -17,7 +17,7 @@ const names = (g: GameView) => {
 // its place where the first move isn't one person's to make. Nothing where there's none to show yet: the card stands without it.
 export function Replay({ seasonId, couchId, kind, title = true, className = "" }: { seasonId: string; couchId: string; kind: string; title?: boolean; className?: string }) {
   const list = useWhatIfs(seasonId, couchId).data;
-  const has = !!list?.kinds.some((k) => k.id === kind && !k.old);
+  const has = !!list?.kinds.some((k) => k.id === kind);
   const run = useWhatIf(seasonId, couchId, has ? kind : null).data as Run | undefined;
   return run ? <Played run={run} seasonId={seasonId} title={title} className={className} /> : null;
 }

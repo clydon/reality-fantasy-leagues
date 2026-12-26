@@ -5,9 +5,7 @@ import { Bot, ChevronRight, Pencil, Plus, Search, Shuffle, X } from "lucide-reac
 import type { Base } from "@/lib/game/start-gallery/index.js";
 import { findKinds, type Wall, type WallKind } from "@/lib/game/start-gallery/wall.js";
 import { Cover, COVER_H } from "../covers/cover";
-import { FitFirst, FitLine } from "../ui/fit-line";
-import { Avatar } from "../ui/bars";
-import { wouldWords, type Would } from "@/lib/game/what-if-words";
+import { FitLine } from "../ui/fit-line";
 import { LIT } from "./lit";
 import { useOnPage } from "./on-page";
 
@@ -82,32 +80,14 @@ const Takes = ({ k }: { k: WallKind }) =>
     <span data-often="need" className="flex-none text-body-small font-bold leading-tight">Needs {k.need}</span>
   );
 
-/** How it would be going, with whoever it's about: over the line it takes the place of, whose room it keeps, so nothing on the wall moves as it comes. */
-const Going = ({ w, own, end }: { w: Would; own: ReactNode; end: ReactNode }) => (
-  <span data-would={w.say} className="relative block">
-    <span aria-hidden className="invisible">{own}</span>
-    <span className="absolute inset-x-0 top-0 flex items-center gap-1.5 px-3 pt-1">
-      <Avatar id={w.id} name={w.name} size={20} bot={w.bot} />
-      <b className="min-w-0 flex-1 text-body-small font-bold leading-5"><FitFirst>{wouldWords(w)}</FitFirst></b>
-      {end}
-    </span>
-  </span>
-);
-
 /** One kind: its cover, its name whole, what you do, and how much of you it takes. What's off the screen isn't drawn till it's near, and holds its place meanwhile. */
-export function KindTile({ k, wide = false, would = null, onPick }: { k: WallKind & { cover?: string }; wide?: boolean; /** How it would be going for them: said in place of its own line. */ would?: Would | null; onPick: () => void }) {
+export function KindTile({ k, wide = false, onPick }: { k: WallKind & { cover?: string }; wide?: boolean; onPick: () => void }) {
   const size = wide ? "wide" : "tile";
-  const own = (
-    <span className="flex w-full flex-wrap items-baseline justify-between gap-x-2 gap-y-1 px-3 pb-3 pt-1.5">
-      <span data-line className="text-body-small font-semibold leading-tight text-muted-foreground">{k.line}</span>
-      <Takes k={k} />
-    </span>
-  );
   return (
     <button
       type="button"
       data-kind={k.id}
-      aria-label={`${k.name}: ${would ? `${wouldWords(would)[0]}. ` : ""}${k.line}. ${k.need ? `Needs ${k.need} of you${k.bots ? `, ${k.bots === 1 ? "a bot plays" : `${k.bots} bots play`}` : ""}` : k.often}`}
+      aria-label={`${k.name}: ${k.line}. ${k.need ? `Needs ${k.need} of you${k.bots ? `, ${k.bots === 1 ? "a bot plays" : `${k.bots} bots play`}` : ""}` : k.often}`}
       onClick={onPick}
       className={`nd-press relative flex min-w-0 flex-col justify-start overflow-hidden rounded-[4px] bg-card text-left [content-visibility:auto] ${FOCUS} ${wide ? "col-span-2" : ""}`}
       style={{ containIntrinsicSize: `auto ${COVER_H[size] + 64}px` }}
@@ -122,7 +102,10 @@ export function KindTile({ k, wide = false, would = null, onPick }: { k: WallKin
           </FitLine>
         </span>
       </b>
-      {would ? <Going w={would} own={own} end={wide || k.need ? <Takes k={k} /> : null} /> : own}
+      <span className="flex w-full flex-wrap items-baseline justify-between gap-x-2 gap-y-1 px-3 pb-3 pt-1.5">
+        <span data-line className="text-body-small font-semibold leading-tight text-muted-foreground">{k.line}</span>
+        <Takes k={k} />
+      </span>
     </button>
   );
 }
@@ -212,14 +195,12 @@ export interface KindWallProps {
   /** Their own words, to our describer. */
   onMake?: ((words: string) => void) | null;
   shelves?: WallShelf[];
-  /** These are for one episode: how a season of them would be going isn't theirs to say. */
-  once?: boolean;
   /** Kinds this season can't have, and why, in a person's words. */
   not?: { why: string; names: string[] }[];
 }
 
 /** The groups, and the covers under them. Drawn the same wherever it stands. */
-export function KindWall({ wall, beyond = [], bases, group, onGroup, q = "", onPick, onMake, shelves = [], once = false, not = [] }: KindWallProps) {
+export function KindWall({ wall, beyond = [], bases, group, onGroup, q = "", onPick, onMake, shelves = [], not = [] }: KindWallProps) {
   const words = q.trim();
   const found = useMemo(() => (words ? findKinds(words, [...wall.kinds, ...beyond], bases) : []), [words, wall.kinds, beyond, bases]);
   const saved = useMemo(() => (words ? shelves.flatMap((s) => s.kinds.filter((k) => k.name.toLowerCase().includes(words.toLowerCase())).map((k) => ({ s, k }))) : []), [words, shelves]);
@@ -227,9 +208,7 @@ export function KindWall({ wall, beyond = [], bases, group, onGroup, q = "", onP
   const on = shelf || wall.groups.some((g) => g.id === group) ? group : "all";
   const list = on === "all" ? wall.kinds : wall.kinds.filter((k) => k.group === on);
   const [why, setWhy] = useState(false);
-  const on1 = useOnPage();
-  const page = !!on1;
-  const going = (k: WallKind) => (once || (k as { len?: string }).len === "next" ? null : (on1?.would.get(k.id) ?? null));
+  const page = !!useOnPage();
   // The first is wide; down a page of its own so is every seventh after it, between three rows of two.
   const wide = (i: number) => (page ? i % 7 === 0 : i === 0);
   // As it opens, what's in sight; everything under it once that's up, so the page comes in without a hitch.
@@ -243,7 +222,7 @@ export function KindWall({ wall, beyond = [], bases, group, onGroup, q = "", onP
     return (
       <div data-found={found.length} className="grid grid-cols-2 gap-1.5">
         {found.map((k) => (
-          <KindTile key={k.id} k={k} would={going(k)} onPick={() => onPick(k)} />
+          <KindTile key={k.id} k={k} onPick={() => onPick(k)} />
         ))}
         {saved.map(({ s, k }) => (
           <KindTile key={`${s.id}-${k.id}`} k={k} onPick={() => s.onPick(k.id)} />
@@ -279,7 +258,7 @@ export function KindWall({ wall, beyond = [], bases, group, onGroup, q = "", onP
       {!shelf && (
         <div data-kinds={on} className={`grid grid-cols-2 gap-1.5 ${page ? "" : "mt-2.5"}`}>
           {(whole ? list : list.slice(0, 9)).map((k, i) => (
-            <KindTile key={k.id} k={k} wide={wide(i)} would={going(k)} onPick={() => onPick(k)} />
+            <KindTile key={k.id} k={k} wide={wide(i)} onPick={() => onPick(k)} />
           ))}
         </div>
       )}

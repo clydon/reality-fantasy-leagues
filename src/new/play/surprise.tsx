@@ -1,21 +1,22 @@
 "use client";
 
-// Surprise me (docs/PLAN-play.md slice 3; the user, 2026-12-26, of the page before this one: "I love this surprise me section"): one kind of game at a time, already played out by the engine on a
-// show you watch with your couch in it, never past your own mark, on the show's picture. Surprise me deals another: none twice till they've all been round. Play it for real is Start a game's own
-// page of it. Which kinds there are: lib/game/wall-kinds.ts; made ahead by server/what-ifs.ts.
+// The played-out card on the Games page (docs/PLAN-play.md, "One picker"; the user, 2026-12-26, of the page before this one: "I love this surprise me section"): one kind of game at a time, already
+// played out by the engine on the show picked over it (new-game.tsx), with your couch in it, never past your own mark, on the show's picture. Surprise me deals another: none twice till they've
+// all been round. Play it for real is Start a game's own page of it. Which kinds there are: lib/game/wall-kinds.ts; made ahead by server/what-ifs.ts.
+//
+// Nothing stands grey for long: its place is held only while what there is to draw is on its way. With nothing to draw, or nothing that comes, there's no card and the wall is next. (The same
+// day, of a grey block left under a show nobody had played one on yet: "Then it suddenly stopped loading images.")
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronRight, RotateCcw, Shuffle } from "lucide-react";
+import { ChevronRight, RotateCcw } from "lucide-react";
 import { m, AnimatePresence } from "@/new/ui/motion";
 import * as Gallery from "@/lib/game/start-gallery/index.js";
 import { wayName } from "@/lib/game/start-gallery/menu.js";
 import { epName } from "@/lib/game/show-words";
-import { seasonTail } from "@/lib/game/season-name.js";
 import { openStartGame } from "../couch/start-game";
 import { byEpisode, LONG_KINDS, whyWords } from "../couch/ready/ready";
-import { useWhatIf, useWhatIfs, type Couch, type CouchHub, type GameView, type Home, type HomeShow } from "../data";
+import { useWhatIf, useWhatIfs, type CouchHub, type GameView, type HomeShow } from "../data";
 import { useShow, type ShowData } from "../show/use-show";
 import { FitLine } from "../ui/fit-line";
-import { Btn } from "../ui/parts";
 import { ShowArt } from "../ui/show-bar";
 import { EASE, first, isBot, outAt, RunCard, useRun, type Run, type Seat } from "./run-card";
 
@@ -28,24 +29,10 @@ const kindOf = (id: string): Kind | null => {
 };
 /** How many episodes you've left on it, where its season's length is known. */
 const leftOf = (s: HomeShow) => (s.episodeCount ? s.episodeCount - seen(s) : null);
-/** How far you've seen, and the shows there's something to look back on: two episodes, on a show that's a game. */
+/** How far you've seen. */
 const seen = (s: HomeShow) => Math.min(s.seenThrough ?? s.latestAired, s.latestAired);
-const wallShows = (home: Home | undefined) =>
-  (home?.shows ?? [])
-    .filter((s) => s.show.kind !== "sport" && s.ready !== false && (s.following || s.games.length > 0) && seen(s) >= 2)
-    // One with a few episodes to go before one that's nearly over: a game wants room to be played.
-    .filter((s) => leftOf(s) !== 0)
-    .sort((a, b) => Number((leftOf(a) ?? 9) <= 2) - Number((leftOf(b) ?? 9) <= 2) || Number(b.status === "airing") - Number(a.status === "airing") || seen(b) - seen(a));
-const labelOf = (s: HomeShow) => `${s.show.name.replace(/\s*\([^)]*\)\s*$/, "").replace(/^The /, "")}${seasonTail(s)}`;
-
-/** The section, where there's a show to play one on; nothing where there isn't. `hear`: what the foot's Shuffle does. */
-export function Surprise({ home, hub, couch, hear }: { home: Home; hub: { games: CouchHub["games"] } | null | undefined; couch: Couch | null; hear: (deal: () => void) => void }) {
-  const shows = useMemo(() => wallShows(home), [home]);
-  const [on, setOn] = useState(0);
-  const show = shows[on % Math.max(1, shows.length)] ?? null;
-  if (!show || !couch) return null;
-  return <OnShow key={show.seasonId} show={show} couchId={couch.id} couch={couch.members.length} mine={hub?.games ?? null} onShow={shows.length > 1 ? () => setOn((n) => (n + 1) % shows.length) : null} hear={hear} />;
-}
+/** A show there's something to look back on, and something left to play it for: two episodes seen, on one that's a game, and not the last. */
+export const canDeal = (s: HomeShow) => s.show.kind !== "sport" && s.ready !== false && (s.following || s.games.length > 0) && seen(s) >= 2 && leftOf(s) !== 0;
 
 // ---------- one show ----------
 
@@ -89,15 +76,21 @@ function dealFrom(ids: string[], o: { last: string | null; dealt: string[]; play
   return top[Math.floor(Math.random() * top.length)];
 }
 
-function OnShow({ show, couchId, couch, mine, onShow, hear }: { show: HomeShow; couchId: string; couch: number; mine: CouchHub["games"] | null; onShow: (() => void) | null; /** The foot's Shuffle, further down the page, deals here. */ hear: (deal: () => void) => void }) {
+/** Longer than this for its first card, and there isn't one: a phone with no signal gets the wall and not a grey block. */
+const WAIT_MS = 9000;
+
+/** `mine`: the couch's games, null till they're read. `hear`: told how to deal another while there's another to deal, for the buttons that do; what it gives back is called once there isn't. */
+export function Surprise({ show, couchId, couch, mine, hear }: { show: HomeShow; couchId: string; couch: number; mine: CouchHub["games"] | null; hear: (deal: () => void) => () => void }) {
   const seasonId = show.seasonId;
-  const list = useWhatIfs(seasonId, couchId).data;
+  const { data: list, isLoadingError: noList } = useWhatIfs(seasonId, couchId);
   const data = useShow(seasonId);
   const left = leftOf(show);
   // With two episodes to go or fewer, only what's a game in one or two.
   // (Not known yet is as if somebody leaves: a card's never dealt till the show's in.)
   const nobodyGoes = !!data.header && data.header.show.kind !== "competition";
-  const ids = useMemo(() => (list?.kinds ?? []).filter((k) => !k.old && !(nobodyGoes && GOING.has(k.id))).map((k) => k.id).filter((id) => left === null || left > 2 || !LONG_KINDS.has(id)), [list, left, nobodyGoes]);
+  // One that wouldn't load isn't dealt again; two of them, with none up yet, and there's no card.
+  const [failed, setFailed] = useState<string[]>([]);
+  const ids = useMemo(() => (list?.kinds ?? []).map((k) => k.id).filter((id) => !(nobodyGoes && GOING.has(id)) && !failed.includes(id) && (left === null || left > 2 || !LONG_KINDS.has(id))), [list, left, nobodyGoes, failed]);
   // Kinds the couch has played on this phone's read of its games: by name, as a game carries its kind's.
   const played = useMemo(() => new Set(Gallery.BASES.filter((b) => (mine ?? []).some((g) => g.name.toLowerCase().startsWith(b.name.toLowerCase()))).map((b) => b.id)), [mine]);
   // What earlier visits saw, and what this one's been dealt.
@@ -108,17 +101,33 @@ function OnShow({ show, couchId, couch, mine, onShow, hear }: { show: HomeShow; 
   // longest ago. Never the last visit's.
   // (Your games are read first: what you play already decides it, so nothing's dealt and then swapped.)
   const first = useMemo(() => (mine ? [...ids] : []).sort((a, b) => was.indexOf(a) - was.indexOf(b) || Number(played.has(a)) - Number(played.has(b)))[0] ?? null, [ids, was, played, mine]);
-  const id = data.header ? (at ?? first) : null;
-  const { data: run } = useWhatIf(seasonId, couchId, id);
+  // (Below: it has given up on a card here, so it asks for no more of them.)
+  const [none, setNone] = useState(false);
+  const id = data.header && !none ? (at ?? first) : null;
+  const { data: got, isLoadingError: wont } = useWhatIf(seasonId, couchId, id);
+  // What's on the screen: the one that's up stands till the one dealt after it is here.
+  const [up, setUp] = useState<{ id: string; run: Run } | null>(null);
+  const run = got ? (got as Run) : (up?.run ?? null);
+  const on = got ? id : (up?.id ?? null);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- held once it's here
+    if (got && id) setUp({ id, run: got as Run });
+  }, [got, id]);
+  useEffect(() => {
+    if (!wont || !id) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the one that's up stays, or the next is tried for the first
+    setFailed((f) => [...f, id]);
+    setDealt((d) => d.filter((x) => x !== id));
+  }, [wont, id]);
   // The one after, read while this one plays, so a deal is there at once.
   const [ahead, setAhead] = useState<string | null>(null);
   // It's this visit's from when it's up: a kind that comes in after it never takes its place.
   useEffect(() => {
-    if (!run || !id) return;
+    if (!got || !id) return;
     keepSeen(seasonId, id);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- held once it's on the screen
     if (!dealt.length) setDealt([id]);
-  }, [run, id, seasonId, dealt.length]);
+  }, [got, id, seasonId, dealt.length]);
   const next = ahead && ids.includes(ahead) && ahead !== id ? ahead : null;
   useWhatIf(seasonId, couchId, next);
   const pick = useCallback((last: string | null, was: string[]) => dealFrom(ids, { last, dealt: was, played }), [ids, played]);
@@ -126,48 +135,42 @@ function OnShow({ show, couchId, couch, mine, onShow, hear }: { show: HomeShow; 
     // eslint-disable-next-line react-hooks/set-state-in-effect -- chance: dealt after the card's up, never while drawing
     if (id && ids.length > 1) setAhead(pick(id, [...was, ...(dealt.length ? dealt : [id])]));
   }, [id, ids, dealt, pick, was]);
-  const top = useRef<HTMLDivElement>(null);
   const deal = () => {
     const to = next ?? pick(id, [...was, ...dealt]);
-    if (to && id) setDealt((d) => [...(d.length ? d : [id]), to]);
+    if (to && id && to !== id) setDealt((d) => [...(d.length ? d : [id]), to]);
   };
-  useEffect(() =>
-    hear(() => {
-      deal();
-      top.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
-    })
-  );
-  const kind = id ? kindOf(id) : null;
+  const now = useRef(deal);
+  useEffect(() => {
+    now.current = deal;
+  });
+  const kind = on ? kindOf(on) : null;
   const from = epName(data.words, (list?.through ?? seen(show)) + 1, "short");
-  const play = () => openStartGame({ seasonId, couchId, ready: id, door: "games" });
+  const play = () => openStartGame({ seasonId, couchId, ready: on, door: "games" });
+  const card = !!kind && !!run && !!data.header && !!data.space;
+  const another = card && ids.length > 1;
+  useEffect(() => (another ? hear(() => now.current()) : undefined), [another, hear]);
+  // Nothing to draw, or nothing that comes: no card for as long as this show's up, so one made a minute later doesn't push the wall along from under a thumb. It's there the next time.
+  const nothing = !card && (noList || failed.length > 1 || (!!list && !ids.length));
+  useEffect(() => {
+    if (card || none) return;
+    const t = setTimeout(() => setNone(true), nothing ? 0 : WAIT_MS);
+    return () => clearTimeout(t);
+  }, [card, none, nothing]);
+  if (nothing || none) return null;
   const art = (
     <>
       <ShowArt seasonId={`wall-b-${seasonId}`} artUrl={show.show.backdropUrl || show.show.artUrl} name={show.show.name} bare className="absolute inset-0 size-full opacity-60 blur-2xl" />
-      <ShowArt seasonId={`wall-${seasonId}`} artUrl={show.show.backdropUrl || show.show.artUrl} name={show.show.name} bare className="absolute inset-x-0 top-0 h-[300px] w-full object-cover [mask-image:linear-gradient(180deg,transparent,#000_14%,#000_62%,transparent)]" />
+      <ShowArt seasonId={`wall-${seasonId}`} artUrl={show.show.backdropUrl || show.show.artUrl} name={show.show.name} bare className="absolute inset-x-0 top-0 h-[300px] w-full object-cover [mask-image:linear-gradient(180deg,#000_58%,transparent)]" />
     </>
   );
   return (
-    <section ref={top} data-surprise-section={id ?? "none"} data-dealt={dealt.length} className="relative mb-8 mt-4 scroll-mt-14">
-      <div className="relative z-10 flex items-center justify-between gap-2 px-4">
-        {onShow ? (
-          <button type="button" data-wall-show={seasonId} onClick={onShow} className="nd-press flex h-11 min-w-0 items-center gap-1 rounded-[3px] text-row font-bold">
-            <span className="truncate"><span className="max-[359px]:hidden">On </span>{labelOf(show)}</span>
-            <ChevronRight className="size-4 flex-none" aria-hidden />
-          </button>
-        ) : (
-          <b className="truncate text-row">On {labelOf(show)}</b>
-        )}
-        <Btn data-surprise disabled={ids.length < 2} onClick={deal} className="h-11 flex-none bg-[rgba(11,14,21,.6)] px-3.5">
-          <Shuffle className="size-[18px]" aria-hidden />
-          Surprise me
-        </Btn>
-      </div>
-      {kind && run && data.header && data.space ? (
-        <div key={id} className={dealt.length > 1 ? "nd-dealt" : ""}>
-          <Dealt run={{ ...(run as Run), name: kind.name, line: byEpisode(kind.line, data.words.episode.toLowerCase()) }} show={data} art={art} from={from} why={whyLine(whyWords(kind.id, couch, data.words.episode.toLowerCase()), played.has(kind.id) || couch < 2 ? null : "Nobody here has played it", byEpisode(kind.line, data.words.episode.toLowerCase()))} onPlay={play} />
+    <section aria-label="Played out for you" data-surprise-section={on ?? "none"} data-dealt={dealt.length} className="relative mb-8 mt-3">
+      {card ? (
+        <div key={on} className={dealt.length > 1 ? "nd-dealt" : ""}>
+          <Dealt run={{ ...run, name: kind.name, line: byEpisode(kind.line, data.words.episode.toLowerCase()) }} show={data} art={art} from={from} why={whyLine(whyWords(kind.id, couch, data.words.episode.toLowerCase()), played.has(kind.id) || couch < 2 ? null : "Nobody here has played it", byEpisode(kind.line, data.words.episode.toLowerCase()))} onPlay={play} />
         </div>
       ) : (
-        <div aria-busy className="mx-4 mt-3 h-[430px] animate-pulse rounded-[4px] bg-card" />
+        <div aria-busy data-surprise-waiting className="mx-4 h-[620px] animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" />
       )}
     </section>
   );
@@ -236,13 +239,13 @@ function Dealt({ run, show, art, from, why, onPlay }: { run: Run; show: ShowData
   const last = run.weeks[run.weeks.length - 1];
   return (
     <section data-what-if={run.key} data-at={r.at} data-done={r.done || undefined} className="dark relative isolate text-white">
-      <span aria-hidden className={`absolute inset-x-0 -z-10 block h-[392px] overflow-hidden -top-[84px] [mask-image:linear-gradient(180deg,transparent_12%,#000_22%,#000_58%,transparent)]`}>{art}</span>
-      <span aria-hidden className={`absolute inset-x-0 -z-10 h-[392px] -top-[84px] bg-[linear-gradient(180deg,rgba(6,8,12,.7)_0%,transparent_24%,transparent_38%,rgba(11,14,21,.82)_62%,var(--background)_100%)]`} />
+      <span aria-hidden className={`absolute inset-x-0 -z-10 top-0 block h-[372px] overflow-hidden [mask-image:linear-gradient(180deg,#000_56%,transparent)]`}>{art}</span>
+      <span aria-hidden className={`absolute inset-x-0 -z-10 top-0 h-[372px] bg-[linear-gradient(180deg,rgba(6,8,12,.12)_0%,transparent_24%,rgba(11,14,21,.82)_62%,var(--background)_100%)]`} />
       <div className={`px-4 ${linesOf(run.name).length > 1 ? "pt-[14px]" : "pt-[44px]"}`}>
         <h1 className="block w-full">
           {linesOf(run.name).map((l) => (
             <span key={l} className="block w-full">
-              <FitLine sizes={linesOf(run.name).length > 1 ? [62, 56, 50] : [108, 100, 92, 84, 76, 70, 64, 58, 52]} className="type-title leading-[.86] [text-shadow:0_6px_30px_rgba(0,0,0,.45)]">
+              <FitLine sizes={linesOf(run.name).length > 1 ? [62, 56, 50, 45, 40] : [108, 100, 92, 84, 76, 70, 64, 58, 52, 47, 42]} className="type-title leading-[.86] [text-shadow:0_6px_30px_rgba(0,0,0,.45)]">
                 {l}
               </FitLine>
             </span>
