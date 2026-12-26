@@ -23,5 +23,6 @@ test("a record in words: wins, losses, a tie or a hockey overtime loss; anything
   assert.equal(F.recordWords("8-3", "football/nfl"), "8W 3L");
   assert.equal(F.recordWords("8-3-0", "football/nfl"), "8W 3L");
   assert.equal(F.recordWords("30-12-5", "hockey/nhl"), "30W 12L 5OTL");
+  assert.equal(F.recordWords("11-4-1", "soccer/eng.1"), "11W 4D 1L");
   assert.equal(F.recordWords("Home 4-1", "football/nfl"), "Home 4-1");
 });

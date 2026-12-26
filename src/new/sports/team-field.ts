@@ -28,9 +28,11 @@ export function teamWash(color: string | null | undefined, state: FieldState, re
   return `linear-gradient(90deg, ${teamField(color, state)} 0%, color-mix(in oklab, ${teamField(color, state)} 45%, transparent) ${Math.round(reach * 0.55)}%, transparent ${reach}%)`;
 }
 
-/** "6-4-1" said as wins, losses and ties (the cold read: a record alone wasn't read); hockey's third is overtime losses. */
+/** "6-4-1" said as wins, losses and ties (the cold read: a record alone wasn't read); hockey's third is overtime losses, and soccer's come as wins, draws
+ *  and losses ("11-4-1" is one loss: it was read as four). */
 export function recordWords(record: string, league: string): string {
   const m = /^(\d+)-(\d+)(?:-(\d+))?$/.exec(record.trim());
   if (!m) return record;
+  if (league.startsWith("soccer") && m[3]) return `${m[1]}W ${m[2]}D ${m[3]}L`;
   return `${m[1]}W ${m[2]}L${m[3] && m[3] !== "0" ? ` ${m[3]}${league.startsWith("hockey") ? "OTL" : "T"}` : ""}`;
 }

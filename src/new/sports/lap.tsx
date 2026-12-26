@@ -15,6 +15,7 @@ import { Pictogram } from "../couch/gallery-bold/icons";
 import { useLapActions, type GifHit, type Lap, type LapResult, type OpenLap } from "../data";
 import { Btn } from "../ui/parts";
 import { GifPicker } from "../ui/gif-sheet";
+import { FitFirst } from "../ui/fit-line";
 import { Sheet } from "../ui/sheet";
 import { GifTile } from "../show/react";
 import { TeamMark } from "./parts";
@@ -72,10 +73,22 @@ export function useOpenLap(open: OpenLap[] | undefined, opts: { event?: string }
  * winner, gone once posted; it doesn't need a Not this time (a row asks nothing of you). `standalone`: no card of the game on the
  * page, so it names the win itself. The sheet is the page's, kept in one place (LapSheet), so posting never unmounts it.
  */
-export function LapRow(p: { lap: OpenLap; laps: Lap[]; meId: string; standalone?: boolean; onTake: (lap: OpenLap) => void }) {
+export function LapRow(p: { lap: OpenLap; laps: Lap[]; meId: string; standalone?: boolean; /** One line, under a game on the Schedule: `standalone` there, under another game of theirs, so it says which win. */ slim?: boolean; onTake: (lap: OpenLap) => void }) {
   const lap = p.lap;
   const coFans = p.laps.filter((l) => l.event === lap.event && l.userId !== p.meId);
   const others = coFans.length === 1 ? `${coFans[0].name} posted one · ` : coFans.length > 1 ? `${coFans[0].name} and ${coFans.length - 1} more posted · ` : "";
+  if (p.slim) {
+    const won = `the ${lap.score[0]}–${lap.score[1]} win`;
+    return (
+      <button type="button" data-lap-take data-lap-row={lap.event} onClick={() => p.onTake(lap)} className="nd-press flex min-h-11 w-full items-center gap-2 border-t border-border px-3 text-left text-body-small font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground">
+        <Smile className="size-[18px] flex-none text-muted-foreground" aria-hidden />
+        <span className="min-w-0 flex-1">
+          <FitFirst>{p.standalone ? [`React to ${won} over the ${lap.opponent.short}`, `React to ${won}`] : ["React to the win"]}</FitFirst>
+        </span>
+        <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
+      </button>
+    );
+  }
   return (
     <>
       <button

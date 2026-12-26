@@ -12,7 +12,6 @@ import { answersApi, useAfterAnswers, useMySportsGames, useSheetsQuestions, useS
 import { eastDay } from "@/lib/sports/matchup";
 import { picked as hasPick } from "@/lib/sports/week-pick";
 export { favoriteOf } from "@/lib/sports/week-pick";
-import { paths } from "../routes";
 
 type Q = GameQuestions["questions"][number];
 
@@ -35,8 +34,6 @@ export interface WeekPicks {
   /** Pick a side in the sheet (null takes it back); what to say after ("Your pick · Pick'em · Week 12 · 3 of 7 picked"). A sheet
    *  ranked by how sure (each pick a rank) isn't picked from a card: it rejects, and the card opens the sheet. */
   pick: (event: string, side: string | null) => Promise<string>;
-  /** The sheet's page, to open it. */
-  hrefOf: (event: string) => string | null;
   /** Who on the couch picked each side of a game once it's started (each game's picks show at its kickoff: the server cuts them),
    *  by side; empty before. */
   pickersOf: (event: string) => Map<string, Picker[]>;
@@ -78,10 +75,6 @@ export function useWeekPicks(league: string): WeekPicks {
     if (!r) return null;
     return r.q ? sideIn(valueOf(r.q)[event]) : r.g.pick;
   };
-  const hrefOf = (event: string) => {
-    const g = readOf(event)?.g;
-    return g ? paths.gamePage(g.seasonId, g.leagueId) : null;
-  };
   const pick = async (event: string, side: string | null) => {
     const r = readOf(event);
     if (!r?.q || !r.data) throw new Error("Your picks are still loading. Try again.");
@@ -108,5 +101,5 @@ export function useWeekPicks(league: string): WeekPicks {
     const r = readOf(event);
     return r?.q ? pickersIn(r.q.people, event) : new Map<string, Picker[]>();
   };
-  return { sheetOf, pickOf, pick, hrefOf, pickersOf };
+  return { sheetOf, pickOf, pick, pickersOf };
 }
