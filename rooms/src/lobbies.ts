@@ -41,9 +41,10 @@ const NIGHT = 12 * 3_600_000;
 /** The share of a free day public lobbies may have: 100,000 requests, 100,000 rows written, and 13,000 GB-seconds, which is 104,000,000 ms of one room
  *  awake. Friends' parties have what's left, whatever strangers do. */
 export const SHARE: Spent = { req: 60_000, rows: 45_000, ms: 55_000_000 };
-/** What a seat's taken to come to by the end of the night, kept back as it's given, so a lobby that's open can finish. Counted, not guessed
+/** What a seat's taken to come to by the end of the night, kept back as it's given, so a lobby that's open can finish. Counted on a whole real game with ninety
+ *  of them talking (Rams at Seahawks, December 25, 2026), three times what the quieter one it was first set by came to
  *  (scripts/dev-test/lobby-cost.js). */
-export const SEAT: Spent = { req: 37, rows: 19, ms: 21_000 };
+export const SEAT: Spent = { req: 110, rows: 41, ms: 62_000 };
 /** Lobbies one connection can be the first into, in a day. */
 const FIRSTS = 6;
 /** Nobody's put in one with fewer than this while there's another with this many: company, before room. */

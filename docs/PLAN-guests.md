@@ -378,9 +378,12 @@ picked up every eighteen minutes.
 
 | | A free day | A person | Set aside for a seat | Public lobbies may have |
 |---|---|---|---|---|
-| Requests (each message counted as one) | 100,000 | 37 | 37 | 60,000 |
-| **Rows written** | **100,000** | 19 | 19 | 45,000 |
-| Time awake | 29 hours of one room | 21 seconds | 21 seconds | 15 hours |
+| Requests (each message counted as one) | 100,000 | 37 | 110 | 60,000 |
+| **Rows written** | **100,000** | 19 | 41 | 45,000 |
+| Time awake | 29 hours of one room | 21 seconds | 62 seconds | 15 hours |
+
+**What's set aside is from a real night,** not that count: Rams at Seahawks, December 25, 2026, an hour before it to the final on this PC's own rooms, some ninety-five in it at a time and 382 through it, ninety of them talking.
+13,443 requests, 3,870 rows, 98 minutes awake. By it lobbies hold **some 545 people a day**, five full ones, till it's known how Cloudflare counts a message; if twenty are one, the rows are next, at about 1,100 people.
 
 - **Rows are a limit nobody had counted.** Past them no room can so much as open. A friends' room wrote a row for each part of itself that changed and one for each alarm; every room is
   one row now, and a lobby writes once in three seconds at most.
@@ -393,7 +396,7 @@ picked up every eighteen minutes.
   | 25 of them | about 1,270 | 1,389 | 822 | 71 | 78 |
 
   So the ones that are live were never near it: some twenty parties of twenty-five in a day, for a whole game each. With this the requests run out first.
-- **Ten games and 2,000 people** is 73,000 requests by that count, with some 10,000 more for the door: more than lobbies may have, so the last 500 or so are told they're full for today. Cloudflare says twenty messages
+- **Ten games and 2,000 people** is four times what lobbies may have by that night's count, so most of them would be told they're full for today. Cloudflare says twenty messages
   are billed as one and doesn't say whether the free day counts so; if it does, 2,000 people are a tenth of it.
 - **Before it's gone** the desk's Inbox has a line, from 70% on with how much, and it's in the log at 70, 90 and 100.
 - **When the share's gone** the door says so, with when they open again (midnight UTC, 7 PM in New York in winter) and that friends' parties are still open; nobody's put out of a lobby they're in.

@@ -337,8 +337,8 @@ test("the day: strangers have a share of it, and a seat isn't given that can't b
   assert.ok(spare(none, [], 0));
   assert.ok(SHARE.req <= 60_000 && SHARE.rows <= 50_000 && SHARE.ms <= 0.6 * 104_000_000, "friends' parties always have two fifths of a free day");
   const lobbies = (n) => Array.from({ length: n }, () => ({ n: 100, spent: { req: 100, rows: 40, ms: 1000 } }));
-  assert.ok(spare(none, lobbies(14), 0));
-  assert.equal(spare(none, lobbies(18), 0), false, "full of people who've hardly begun, it's spoken for");
+  assert.ok(spare(none, lobbies(4), 0));
+  assert.equal(spare(none, lobbies(6), 0), false, "full of people who've hardly begun, it's spoken for");
   assert.equal(spare({ ...none, rows: SHARE.rows }, [], 0), false);
   // Last night's isn't today's.
   const old = { n: 0, spent: SHARE, before: { ...SHARE } };
