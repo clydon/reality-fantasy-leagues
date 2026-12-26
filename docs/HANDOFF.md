@@ -17,13 +17,25 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = release 5.24.1, 90d6c9d0c, December 26, 2026, 9:37 AM ET)
+## Live (production = release 5.26, a8c2d4699, December 26, 2026, TIME526 ET)
 
 Newest first. The plan or archive section named holds the detail.
+- **"Will we see it?", the first game for a scripted show: live since 5.26, December 26** (branch `story-games`; [PLAN-story-games.md](PLAN-story-games.md); BACKLOG 1085). Migration 0530. Five questions about each episode, yes or no, answered before you watch it, for the season or for one night.
+  - *For the user:* "On a show that's a story, Start a game opens with Will we see it? Say yes or no to five things before the episode. Afterwards ask ChatGPT for all the answers at once, then anything still open one at a time, or ask the couch."
+  - *To know:* nobody goes home from a story, so no words say so and no results are waited for. A game of one night waits for its answers before anybody's won: all of them in ends it, or two days after the first came in, or two weeks if nobody ever asked. If the show's from a book, a game can ask the book's own
+    questions, and it says "Book spoilers" wherever it's named or joined. Never say on a screen what ChatGPT can't find.
+  - *The live bot* answers at most 15 of these a day; past that it's somebody's own ChatGPT, or the couch. `STORY_BOT=off` in the server's settings switches the bot's part off.
+  - *Next, a release each:* Every time (with what whoever watches counts, BACKLOG 1087), I think…, The awards, Season calls, Theories. Drawn already ([scripted-games-shape.md](design-round/scripted-games-shape.md); https://claude.ai/artifact/GkD9Eq8s7tt42MhNKSLgxR), and the user's said yes.
+  - *The way back:* the release before it. The migration only adds.
+- **Take a sip, for any show or a live game on television: live since 5.25, December 26** (branch `sip`; [PLAN-show-calls.md](PLAN-show-calls.md), "Take a sip"; BACKLOG 1086). Migration 0531. No points, nobody wins, and no AI's asked.
+  - *For the user:* "Everybody's dealt something that always happens. Whoever sees it taps it, and the watch along says whose sip it is. It's in Start a game, for one night."
+  - *To know:* it lives on the night, so it's in no Games tab. A tap reaches somebody once they've got to where it was tapped. It never says who had what, never ranks anybody, and never says "drink", "shot" or "chug". It isn't in a party or a public room.
+  - *The way back:* the release before it. The migration only adds.
+- **A scripted show's episode on Tonight is its name and a picture from it: live since 5.24.2, December 26** (branch `tiles-5242`). Migration 0532. Its tile used to say who "did most" in it (the user, of "Harry, Met creature": "That def did not happen"). The picture shows once you've seen the episode, never before.
+  - *The way back:* the release before it. The migration only adds.
 - **A new show never stops for one word, and a scripted show looks like itself: live since 5.24, December 26** ([PLAN-getting-it-ready.md](PLAN-getting-it-ready.md), the last section; BACKLOG 1081 to 1085). No migration. An answer of ChatGPT's that leaves a word out is filled in, one that can't be used is asked for again, and
   one that was waiting for a look is finished by the next release. A scripted show has its characters the moment it's added, in costume from its own wiki, with who plays them.
   Since 5.24.1 (9:37 AM) no picture says how a show ends: an older season takes only pictures marked as its own, and otherwise keeps its actors' faces.
-  - *The next thing here is the user's to say (December 26):* games for a show that's a story, drawn three times and waiting on their yes ([scripted-games-shape.md](design-round/scripted-games-shape.md); https://claude.ai/artifact/GkD9Eq8s7tt42MhNKSLgxR; BACKLOG 1085, 1086): six small parts on one table, getting the answers as one regular thing and then one at a time (ask ChatGPT, or ask the couch), and Take a sip. Never say on a screen what ChatGPT can't find. Their three picks: a card at a time or a list, what's ticked to begin with, who breaks a tie.
 - **What anybody types is read for slurs and hate, somebody's card in a party, Surprise me kept on the Games page, and Back from Compare: live since 5.23, December 26** (branch `clean-words`; [PLAN-guests.md](PLAN-guests.md),
   "Talk, and trouble"; BACKLOG 1072, 1078, 1079). No migration.
   - *For the user:* "Slurs and hate don't go, wherever anybody types: a couch's name, a username, the chat, a party. Swearing's fine. In a party, tap somebody for their night, and mute, report or vote from there. Surprise me stays on the Games page, with three times the kinds. And Compare is a page over the card, so
