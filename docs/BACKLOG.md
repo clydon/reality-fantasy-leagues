@@ -3377,7 +3377,9 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
   quiet toast, and "Nothing on" on the old landing at 1.4 to 1. `check-busy-buttons.js`: a side bet isn't in a sheet any more, seven steps. `check-new-couches.js`: joining a game from an invite, from its first choices
   on (`[data-join-starts]`). `check-gone-behind.js`: the couch's calls, two steps of the holder's part. `check-sports-couch.js`: the Eagles' season by the calendar, four steps, and a league's page from This week on.
   `check-bingo-bank.js`: Episode 5's row on Tonight (`[data-bingo-row]`). `check-spans.js`: `[data-gallery-title]`, which only describing a game has now. `check-new-start-game.js`: a season made a game wants its cast
-  first. (`check-new-watching.js` gets to its end again since `own-pace-start`.) `check-getting-ready.js`: "legs" where the app says episodes. `check-flashes.js --only=load-settings`: "…" and "Your couch" as Settings lands. [M · checks]
+  first. (`check-new-watching.js` gets to its end again since `own-pace-start`.) `check-getting-ready.js`: "legs" where the app says episodes. `check-flashes.js --only=load-settings`: "…" and "Your couch" as Settings lands.
+  The four on own pace, each the same on release-522 with and without `own-pace-start`: `check-own-pace.js`, "All set for Ep 5" on Tonight's strip, then it waits for a team's plate where the Games tab has a card (`[data-pace-team-plate]`); `check-own-pace-start.js`,
+  Game settings' own words for a pace (906 too); `check-own-pace-live.js`, a late lineup in Home's list and in the reminder (is it owed, now the bench fills one nobody set?) and a toast; `check-own-pace-lock-in.js`, the live card's rows. [M · checks]
 - **907** `check-arrivals.js` hasn't been run since the arrivals alert (5.1) and taking the old design out (5.6) were joined, and both changed the same files. It needs a development server for about five minutes, with 3 GB free: `visits.ts` ignores its settings in anything built. [XS · checks]
 
 ### Seen while every kind of game was opened at its own pace (2026-12-25; 1026 to 1029)
