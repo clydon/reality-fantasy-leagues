@@ -2626,6 +2626,8 @@ function reachWith(k, takes, sense, at = { nums: [], stages: [] }) {
     const options = (k.options || []).filter(([v, , note]) => v === was || (note !== 'Coming' && holds(v)));
     return { options, other: k.other && typeof was === 'number' ? between(k.other) : null, say: options.length < (k.options || []).length ? say : null };
   }
+  // On or off, and only ever as it is: there's nothing to choose.
+  if (k.kind === 'switch' && !holds(!was)) return null;
   return {};
 }
 
@@ -2633,7 +2635,8 @@ function reachWith(k, takes, sense, at = { nums: [], stages: [] }) {
  * What a control can really be put to in this game, on this couch and with what's left of the season: a value somebody can reach is always a game that
  * works. Asked of our own check, never kept by hand, so a kind of game nobody's made yet is held too: each value set, fitted as a tap fits it, read back
  * as itself and checked. A stepper's `min` and `max`; a list's `options` that hold; an amount's own number between `other`'s two (halves where it steps
- * by them). `say`: why it stops at its most, in a few words, where a couch, a cast or the season is why. Null for a control this game hasn't got.
+ * by them). `say`: why it stops at its most, in a few words, where a couch, a cast or the season is why. Null for a control this game hasn't got, and for a
+ * switch that can only be as it is.
  */
 function reachOf(spec, id, controlId, pg) {
   const k = controlsFor(spec, id, pg).find((x) => x.id === controlId);

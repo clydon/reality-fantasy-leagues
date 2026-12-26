@@ -35,7 +35,7 @@ function started(id, bots = []) {
   return s;
 }
 const nobody = { query: async () => ({ rows: [{ moved: false }] }) };
-const KINDS = ["fantasy", "h2h", "outlast", "auction", "cap", "lives", "sheet", "bank", "guillotine", "objectives", "traitors"];
+const KINDS = ["fantasy", "h2h", "outlast", "auction", "cap", "lives", "picks", "sheet", "bank", "guillotine", "objectives", "traitors"];
 
 test("a tap on it is made here as the phone drew it, and what it changed, put back, is the game as it was", () => {
   let n = 0;
@@ -65,6 +65,20 @@ test("a tap on it is made here as the phone drew it, and what it changed, put ba
     }
   }
   assert.ok(n > 300, `${n} taps`);
+});
+
+test("any kind made into any other is that one, with nothing left of what it was", () => {
+  const { settings } = S.defaultState();
+  const read = (s) => JSON.parse(JSON.stringify(Spec.gameOf(s)));
+  const kinds = C.BASES.flatMap((b) => { const s = b.spec && C.baseSpec(b, { from: 8, to: null }, pg); return s ? [[b.id, s]] : []; });
+  const alone = new Map(kinds.map(([id, s]) => [id, read(Spec.withSpec(settings, s))]));
+  const off = [];
+  for (const [was, a] of kinds) {
+    const on = Spec.withSpec(settings, a);
+    for (const [id, b] of kinds) try { assert.deepEqual(read(Spec.withSpec(on, b)), alone.get(id)); } catch (e) { off.push(`${was} into ${id}: ${e.message.split("\n").filter((l) => /^[+-] /.test(l)).slice(0, 4).join(" ")}`); }
+  }
+  assert.ok(kinds.length > 40, String(kinds.length));
+  assert.deepEqual(off.slice(0, 12), [], `${off.length} of ${kinds.length ** 2}`);
 });
 
 test("one after another, as a sheet sends them: each on what the last one made", () => {

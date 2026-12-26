@@ -239,7 +239,7 @@ export function limitsFor(spec: Spec, pg: PageFacts & { bots?: number }): Record
 /** A change's controls as this game has them, each with its value. */
 export function controlsFor(spec: Spec, id: string, pg: PageFacts & { bots?: number }): Control[];
 /** What a control can really be put to in this game, on this couch, with what's left of the season: every value in it is a game that works. Null for a control this
- *  game hasn't got. `say`: why it stops at its most, in a few words. */
+ *  game hasn't got, and for a switch that can only be as it is. `say`: why it stops at its most, in a few words. */
 export interface Reach {
   min?: number;
   max?: number;

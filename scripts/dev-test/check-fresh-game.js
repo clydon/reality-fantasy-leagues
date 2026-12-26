@@ -73,8 +73,8 @@ async function everything(pool, runs, id, kind) {
   const often = (k) => { const n = times.get(k) ?? 0; times.set(k, n + 1); return n < EACH; };
   let n = 0;
   for (const [name, t] of tapsOf({ spec: first.spec }, { pg, se: first.season, facts: first.facts, league: first.facts.sport ?? null }, often)) {
-    // (A show's own numbers are its Scoring page's; when it runs from is held to what the season has left.)
-    if (name === "points" || (name === "starts" && !first.open["span.from"]?.only?.some((x) => x?.phase === t.span.from.phase))) continue;
+    // (A show's own numbers are its Scoring page's; when it runs from is held to what the season has left, and what happens when somebody's out to what the page offers: a market always takes trades.)
+    if (name === "points" || (name === "starts" && !first.open["span.from"]?.only?.some((x) => x?.phase === t.span.from.phase)) || ("out" in t && !first.open.out?.only?.includes(t.out))) continue;
     const what = `${kind}: ${name}`;
     const batch = crypto.randomUUID();
     const drawn = tapped(C, first, t, pg);
