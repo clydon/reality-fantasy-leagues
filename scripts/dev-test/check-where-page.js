@@ -175,8 +175,12 @@ const flat = (t) => (t ?? "").replace(/\s+/g, " ").trim();
       await s.locator("[data-where-reveal]").click();
       await b.page.waitForTimeout(2500);
       await shot(b.page, "plays-reveal");
-      const now = b.page.url();
-      say(/reveal/.test(now) && /(ep=|reveal\/|=)4\b/.test(now), "it goes into the reveal of the first of them", now.replace(process.env.BASE, ""));
+      const now = flat(await b.page.locator("body").innerText());
+      say(/page=reveal/.test(b.page.url()) && /episode 4 1 of 2/i.test(now), "it goes into the reveal of the first of them", now.slice(0, 200));
+      // (It's moved him on. Back where he was, for the ones after.)
+      await b.page.goto("about:blank");
+      await q("UPDATE show_follows SET seen_through = 3 WHERE user_id = $1 AND season_id = $2", [fx.users.sam, fx.seasonId]);
+      await q("UPDATE league_memberships SET results_seen_through = 3 WHERE user_id = $1", [fx.users.sam]);
     });
     await part("home", async () => {
       const b = await phone("kim");
