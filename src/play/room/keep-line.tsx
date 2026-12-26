@@ -27,7 +27,7 @@ export function KeepLine({ code, me }: { code: string; /** Who they're playing a
     if (busy) return;
     setBusy(true);
     setWhy(null);
-    const r = await sendNight(code, here || !me ? {} : { make: { name: calledOf(me), animal: me.animal, colour: me.colour } });
+    const r = await sendNight(code, here || !me ? {} : { make: { name: calledOf(me), face: me.face, colour: me.colour } });
     setBusy(false);
     if (r.ok) return setMade(r.made);
     setWhy(r.why === "signal" ? "No signal. Try again once it’s back" : (r.say ?? "That didn’t go. Try again"));

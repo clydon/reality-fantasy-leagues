@@ -101,11 +101,12 @@ const FILMS = {
       await f.waitForSelector("[data-lobby]");
     };
     // Side by side the pages have no storage of their own: they're dressed as a person would do it.
-    for (const [f, animal, colour, name] of [[a, "fox", 3, "Sam"], [b, "bear", 4, "Mo"], [c, "penguin", 1, "Bea"]]) {
+    for (const [f, colour, name] of [[a, 3, "Sam"], [b, 8, "Mo"], [c, 12, "Bea"]]) {
       await f.locator("[data-name]").fill(name);
       await f.locator("[data-me]").evaluate((e) => e.click());
-      await f.locator('[data-animals] [role="radio"]').nth(colour).evaluate((e) => e.click());
-      await f.locator(`[data-animal="${animal}"]`).evaluate((e) => e.click());
+      await f.locator('[data-turn="base1"]').evaluate((e) => e.click());
+      await f.locator("[data-colour]").nth(colour).evaluate((e) => e.click());
+      await f.locator("[data-face-done]").evaluate((e) => e.click());
     }
     await a.locator('[data-bar="start-one"]').evaluate((e) => e.click());
     await a.waitForSelector("[data-watching]");

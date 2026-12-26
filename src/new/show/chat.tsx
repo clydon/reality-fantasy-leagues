@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Theme } from "emoji-picker-react";
 import { Plus, Send } from "lucide-react";
+import { colourAsText } from "@/lib/people";
 import { openCouchSheet } from "../couch/couch-sheets";
 import type { ChatLine } from "../data";
 import { Avatar, usePersonColour } from "../ui/bars";
@@ -71,7 +72,7 @@ export function Line({ item, me, couchId = null, onOpen, onReact, tag, when, foo
           {(!mine || when) && starts && (
             <small className={`mb-0.5 flex min-w-0 items-baseline gap-1.5 text-badge font-bold text-muted-foreground ${m.gif || lap ? "px-1 pt-0.5" : ""}`}>
               {/* In their own colour, as their face wears it (Prime Time: colour comes from the people). */}
-              {!mine && <span style={{ color: personColour }}>{m.name}</span>}
+              {!mine && <span style={{ color: colourAsText(personColour) }}>{m.name}</span>}
               {tag}
               <time dateTime={m.at} className="flex-none font-medium">
                 {when ? `${tag ? "· " : ""}${when}` : timeOf(m.at)}

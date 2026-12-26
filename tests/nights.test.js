@@ -26,12 +26,12 @@ const { joiningOf } = jiti("../src/play/room/use-room.ts");
 const { readMe, writeMe } = jiti("../src/play/keep.ts");
 
 const NOW = Date.now();
-const SAM = { id: "u-sam", name: "Sam", animal: "fox", colour: "#5089c9" };
-const RILEY = { id: "u-riley", name: "Riley", animal: "owl", colour: "#a76bb0" };
+const SAM = { id: "u-sam", name: "Sam", face: "fox.beanie.happy.smile", colour: "#5089c9" };
+const RILEY = { id: "u-riley", name: "Riley", face: "owl.party.open.smile", colour: "#a76bb0" };
 const night = (more = {}) => ({
   letters: "KQRM", started: NOW - 3_600_000, at: NOW - 1_000, event: "401873137", mode: "live", starts: NOW - 7_200_000, teams: [["Broncos", "0a2343"], ["Raiders", "3c4043"]], score: [24, 17], end: "final", played: true, right: 3, of: 7,
   best: { what: "There was a touchdown", said: "Yes", pc: 22, win: 71 },
-  people: [{ name: "Mo", animal: "bear", colour: "#8db85e", points: 260, place: 1 }, { name: "Sam", animal: "fox", colour: "#5089c9", points: 212, place: 2, you: true }],
+  people: [{ name: "Mo", face: "bear.cap.calm.grin", colour: "#8db85e", points: 260, place: 1 }, { name: "Sam", face: "fox.beanie.happy.smile", colour: "#5089c9", points: 212, place: 2, you: true }],
   ...more,
 });
 const fresh = () => (store.clear(), (asked = []), (answer = () => ({ status: 200, body: { id: "n1", here: SAM, made: false } })));
@@ -126,7 +126,7 @@ test("Keep this night, tapped twice or in two tabs, says the same word both time
   fresh();
   answer = () => null;
   party.noteNight(night());
-  const make = { name: "Quick Fox", animal: "fox", colour: "#5089c9" };
+  const make = { name: "Quick Lake", face: "fox.beanie.happy.smile", colour: "#5089c9" };
   await party.sendNight("KQRM", { make });
   await party.sendNight("KQRM", { make });
   assert.match(asked[0].body.once, /^[0-9a-f]{36}$/);
@@ -138,11 +138,11 @@ test("Keep this night, tapped twice or in two tabs, says the same word both time
 
 test("the party has whoever's signed in; a change to it is tonight's, theirs, and gone with them", () => {
   fresh();
-  const guest = { name: "Gran", animal: "cat", colour: "#8db85e" };
+  const guest = { name: "Gran", face: "cat.duck.shades.gum", colour: "#8db85e" };
   writeMe(guest);
   party.writeHere(SAM);
-  assert.deepEqual(readMe(), { name: "Sam", animal: "fox", colour: "#5089c9" });
-  writeMe({ name: "Sammy", animal: "bee", colour: "#5089c9" });
+  assert.deepEqual(readMe(), { name: "Sam", face: "fox.beanie.happy.smile", colour: "#5089c9" });
+  writeMe({ name: "Sammy", face: "tv.egg.happy.smile", colour: "#5089c9" });
   assert.equal(readMe().name, "Sammy");
   assert.equal(party.readTonight(SAM, NOW + 13 * 3_600_000), null, "tomorrow they're themselves");
   assert.equal(party.readTonight(RILEY), null, "nor is it anybody else's");
@@ -151,17 +151,17 @@ test("the party has whoever's signed in; a change to it is tonight's, theirs, an
   party.writeHere(null);
   assert.deepEqual(readMe(), guest, "and whoever had the phone before is as they were");
 });
-test("a room hears a name, an animal and a colour, and never whose they are", () => {
+test("a room hears a name, a face and a colour, and never whose they are", () => {
   fresh();
   party.writeHere({ ...SAM });
-  assert.deepEqual(Object.keys(joiningOf(readMe(), "k")).sort(), ["animal", "auto", "colour", "key", "name"]);
+  assert.deepEqual(Object.keys(joiningOf(readMe(), "k")).sort(), ["auto", "colour", "face", "key", "name"]);
   assert.ok(!JSON.stringify(joiningOf(readMe(), "k")).includes(SAM.id));
   // Nothing that speaks to a room has the phone's word for who's signed in, or your own games.
   for (const f of ["link.ts", "use-room.ts", "together.ts"]) assert.ok(!/lib\/party|couch-line|kept-night/.test(fs.readFileSync(path.join(ROOT, "src/play/room", f), "utf8")), f);
   for (const f of ["couch-line.tsx", "keep-line.tsx"]) assert.ok(!/\.\/link|RoomLink|\.send\(/.test(fs.readFileSync(path.join(ROOT, "src/play/room", f), "utf8")), f);
 });
 test("what's written there by anything else isn't somebody", () => {
-  for (const x of ["{}", "null", "[]", "nonsense", JSON.stringify({ ...SAM, animal: "<img>" }), JSON.stringify({ ...SAM, colour: "url(x)" }), JSON.stringify({ ...SAM, id: 7 })]) {
+  for (const x of ["{}", "null", "[]", "nonsense", JSON.stringify({ ...SAM, colour: "url(x)" }), JSON.stringify({ ...SAM, id: 7 })]) {
     fresh();
     store.set(party.HERE, x);
     assert.equal(party.readHere(), null, x);
@@ -174,12 +174,12 @@ test("a night as it is goes in whole, and nothing else that came with it does", 
   const n = nightOf({ ...night(), talk: ["hello"], userId: "u-riley" }, NOW);
   assert.deepEqual(n, night());
 });
-test("a name can't be markup, a link, a slur or a page long: it's their animal's instead", () => {
+test("a name can't be markup, a link, a slur or a page long: it's their color's instead", () => {
   for (const name of ["<b>hi</b>", "<script>x</script>", "javascript:x//", "evil.com", "@somebody", "Hitler", "", "   ", 7, null, "call 5550104477", "https://x.co"]) {
     const n = night();
     n.people[0].name = name;
     const got = nightOf(n, NOW).people[0].name;
-    assert.equal(got, "Quick Bear", String(name));
+    assert.equal(got, "Quick Sage", String(name));
   }
   const n = night();
   n.people[0].name = "A".repeat(400);
@@ -202,8 +202,13 @@ test("numbers are what a night's can be, and a night that can't have been isn't 
   for (const [what, more] of Object.entries(wrong)) assert.equal(nightOf(night(more), NOW), null, what);
   for (const x of [null, 7, "x", [], {}]) assert.equal(nightOf(x, NOW), null);
   assert.ok(nightOf(night({ people: [p[1], ...Array.from({ length: 99 }, () => p[0])] }), NOW), "a hundred's fine");
-  const odd = nightOf(night({ people: [{ ...p[0], animal: "<svg>", colour: "url(evil)" }, p[1]] }), NOW).people[0];
-  assert.ok(/^[a-z-]+$/.test(odd.animal) && /^#[0-9a-f]{6}$/.test(odd.colour));
+  const odd = nightOf(night({ people: [{ ...p[0], face: "<svg>", colour: "url(evil)" }, p[1]] }), NOW).people[0];
+  assert.ok(/^[a-z]+(\.[a-z]+){3}$/.test(odd.face) && /^#[0-9a-f]{6}$/.test(odd.colour));
+  // One from a page when everybody was an animal: dealt a face, the same one each time.
+  const was = (animal) => nightOf(night({ people: [{ ...p[0], face: undefined, animal }, p[1]] }), NOW).people[0].face;
+  assert.match(was("polar-bear"), /^[a-z]+(\.[a-z]+){3}$/);
+  assert.equal(was("polar-bear"), was("polar-bear"));
+  assert.notEqual(was("polar-bear"), was("owl"));
 });
 test("only one of our own pages, in a browser, can send one", () => {
   const req = (h) => ({ headers: new Headers({ host: "www.gameyourshow.com", "content-type": "application/json", ...h }) });

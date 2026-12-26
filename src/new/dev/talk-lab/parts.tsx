@@ -4,7 +4,7 @@
 // said at it, a night as a card, a night you haven't seen, and the one box that says where your words will land. Local development only.
 import { ChevronDown, ChevronLeft, ChevronRight, CornerDownRight, CornerUpLeft, Send, WifiOff, X } from "lucide-react";
 import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { faceSrc } from "@/lib/faces";
+import { animalSrc } from "@/lib/animals";
 import { inkOf } from "../../games";
 import { threeOf, twoOf, whoTalked, type Part, type Said } from "./rules";
 import { minuteOf, minutesIn, night, PEOPLE, SHOWS, TEAMS, type Case, type Line, type Moment, type Night, type PersonId, type ShowKey } from "./world";
@@ -55,7 +55,7 @@ export function Face({ id, size = 28, ring, className = "", style }: { id: Perso
   return (
     <span className={`relative block flex-none overflow-hidden rounded-[3px] ${className}`} style={{ width: size, height: size, background: p.colour, boxShadow: edge ? `0 0 0 1.5px ${edge}` : undefined, ...style }}>
       {/* eslint-disable-next-line @next/next/no-img-element -- a drawing the app ships */}
-      <img src={faceSrc(p.face)} alt="" draggable={false} className="absolute inset-[7%] size-[86%]" />
+      <img src={animalSrc(p.face)} alt="" draggable={false} className="absolute inset-[7%] size-[86%]" />
     </span>
   );
 }

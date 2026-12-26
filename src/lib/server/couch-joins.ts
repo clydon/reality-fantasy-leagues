@@ -177,7 +177,7 @@ async function fromBefore(found: { couchId: string; at: Date | null }, userId: s
 
 export interface CouchInvite {
   code: string;
-  couch: { id: string; name: string; size: number; faces: { userId: string; name: string; /** As drawn; null where theirs is a picture, which only their couches see. */ face: string | null; colour: string | null }[] };
+  couch: { id: string; name: string; size: number; faces: { userId: string; name: string; /** As drawn: a photo is only their couches' to see. */ face: string | null; colour: string | null }[] };
   /** Whoever's code it is: "riley saved you a seat". */
   from: string | null;
   signedIn: boolean;
@@ -216,11 +216,11 @@ export async function gameInvite(rawCode: unknown, viewer: SessionUser | null): 
   const seasons = await bySeason(await couchGameList(viewer, found.couchId, { says: true, only: found.leagueId }));
   if (!seasons.length) throw new HttpError(404, "No game with that code. Check it with whoever sent it.");
   const [{ rows: looks }, { rows: on }] = await Promise.all([
-    pool.query("SELECT m.user_id, s.face, s.colour, EXISTS (SELECT 1 FROM user_pictures p WHERE p.user_id = m.user_id) AS photo FROM league_memberships m LEFT JOIN user_settings s ON s.user_id = m.user_id WHERE m.league_id = $1", [found.leagueId]),
+    pool.query("SELECT m.user_id, s.face, s.colour FROM league_memberships m LEFT JOIN user_settings s ON s.user_id = m.user_id WHERE m.league_id = $1", [found.leagueId]),
     pool.query("SELECT 1 FROM couch_members WHERE couch_id = $1 AND user_id = $2", [found.couchId, viewer?.id ?? null]),
   ]);
   const drawn = resolveFaces(looks.map((r) => ({ id: r.user_id as string, face: (r.face as string | null) ?? null })));
-  const look = new Map(looks.map((r) => [r.user_id as string, { face: r.photo ? null : (drawn.get(r.user_id) ?? null), colour: (r.colour as string | null) ?? null }]));
+  const look = new Map(looks.map((r) => [r.user_id as string, { face: drawn.get(r.user_id) ?? null, colour: (r.colour as string | null) ?? null }]));
   return {
     code: found.code,
     couch: NO_COUCH,
@@ -249,7 +249,7 @@ export async function couchInvite(rawCode: unknown, viewer: SessionUser | null):
   const faces = resolveFaces(members.map((m) => ({ id: m.userId, face: m.face })));
   return {
     code,
-    couch: { id: rows[0].id, name: rows[0].name, size: members.length, faces: members.slice(0, 6).map((m) => ({ userId: m.userId, name: m.name, face: m.picture != null ? null : (faces.get(m.userId) ?? null), colour: m.colour })) },
+    couch: { id: rows[0].id, name: rows[0].name, size: members.length, faces: members.slice(0, 6).map((m) => ({ userId: m.userId, name: m.name, face: faces.get(m.userId) ?? null, colour: m.colour })) },
     from: found.from,
     signedIn: !!viewer,
     onIt: !!viewer && members.some((m) => m.userId === viewer.id),

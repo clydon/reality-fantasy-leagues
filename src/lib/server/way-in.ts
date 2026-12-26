@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { realEmail } from "@/lib/no-email";
 import { signupModeOf, type SignupMode } from "@/lib/signups";
-import { isFaceChoice } from "@/lib/faces";
+import { choiceOf } from "@/lib/faces";
 import { isPaletteColour } from "@/lib/people";
 import { frameFor, framedUrl, UNFRAMED } from "@/lib/art-frame";
 import { isApprovedUser, isSuperAdminUser, isUuid, type SessionUser } from "./auth-helpers";
@@ -238,13 +238,14 @@ export async function saveFirstRun(user: SessionUser, body: { follows?: unknown;
       console.error(`[first-run] ${user.id} couldn't follow a team:`, e.message);
     }
   }
-  // Their animal and colour, as they picked them before there was an account (a waiting account's profile is shut: this is its one way in).
-  if (isFaceChoice(body.face) && isPaletteColour(body.colour)) {
+  // Their face and colour, as they made them before there was an account (a waiting account's profile is shut: this is its one way in). An animal, from a page left
+  // open, is nobody's now: they're dealt one.
+  if (body.face !== undefined && isPaletteColour(body.colour)) {
     await pool.query(
       `INSERT INTO user_settings (user_id, face, colour) VALUES ($1, $2, $3) ON CONFLICT (user_id) DO UPDATE SET face = $2, colour = $3, updated_at = now()`,
-      [user.id, body.face, body.colour]
+      [user.id, choiceOf(body.face), body.colour]
     );
-    // On a couch by its link already: nobody there loses their animal to them.
+    // On a couch by its link already: nobody there loses their face to them.
     await settleFaces(user.id);
   }
   return { saved };

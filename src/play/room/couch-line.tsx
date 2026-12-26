@@ -124,7 +124,7 @@ function Game({ g, late, head }: { g: PartyGame; late: boolean; head: boolean })
           {g.table.map((r, i) => (
             <li key={i} className={`flex min-h-11 items-center gap-3 px-4 ${r.you ? "chosen" : ""}`}>
               <span className="type-num w-5 flex-none text-num-row text-muted-foreground">{r.place}</span>
-              <Face animal={r.face} colour={r.colour} size={28} name={r.name} />
+              <Face face={r.face} colour={r.colour} size={28} name={r.name} />
               <b className={`type-row min-w-0 flex-1 truncate ${r.you ? "font-extrabold" : "font-semibold"}`}>{r.you ? "You" : r.name}</b>
               {r.points && <b className="type-num text-num-row flex-none">{r.points}</b>}
             </li>

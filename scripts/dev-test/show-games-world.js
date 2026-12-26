@@ -197,7 +197,7 @@ async function up(pool, which = "friends") {
   for (const [who, [name, face, colour]] of Object.entries(LOOKS)) {
     await pool.query(`UPDATE "user" SET name = $2 WHERE id = $1`, [uid[who], name]);
     await renameEverywhere(uid[who], name);
-    await pool.query("INSERT INTO user_settings (user_id, face, colour) VALUES ($1, $2, $3) ON CONFLICT (user_id) DO UPDATE SET face = $2, colour = $3", [uid[who], `animal:${face}`, colour]);
+    await pool.query("INSERT INTO user_settings (user_id, face, colour) VALUES ($1, $2, $3) ON CONFLICT (user_id) DO UPDATE SET face = $2, colour = $3", [uid[who], require("./face-of").faceOf(face), colour]);
   }
   for (const [k, id] of Object.entries(w.leagues)) await pool.query("UPDATE leagues SET name = $2 WHERE id = $1", [id, CALLED[c.show]?.[k] ?? NAMES[k]]);
   await itsCast(pool, w, c.show);

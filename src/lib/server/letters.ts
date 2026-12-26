@@ -435,7 +435,7 @@ export async function passesOf(userId: string): Promise<{ pass: string; league: 
   return rows.filter((r) => !couchGone({ couchId: r.couch_id, league: r.league, event: r.event_id })).map((r) => ({ pass: r.id, league: r.league, event: r.event_id, by: r.by_name }));
 }
 
-// Who somebody is, for whoever isn't on a couch with them: a first name, and the animal they chose; never a photo. Kept a minute.
+// Who somebody is, for whoever isn't on a couch with them: a first name, and their face; never a photo. Kept a minute.
 const faces = new Map<string, { at: number; face: Face }>();
 export async function facesFor(ids: string[]): Promise<Face[]> {
   const now = Date.now();

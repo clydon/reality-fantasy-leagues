@@ -137,13 +137,13 @@ export const whereCap = (aired: number | null) => (aired == null ? 99 : aired);
 export const isName = (name: string): boolean => /[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(name);
 export const NO_NAME = "Your name needs at least one letter.";
 
-/** The usernames to try for somebody by the name they gave and the animal they are, the best first; the sign-in takes 3 to 30 plain letters, digits,
- *  underscores and dots. Sam is sam, then sam_owl and sam_owl2 where somebody has it. One too short is made up to three (mo1, j11), and one with nothing in it
- *  the sign-in takes (李, an emoji) is the animal's (owl, owl2). The last is anybody's guess, so nobody runs out. */
-export function usernamesFor(name: string, animal: string, any: () => number = Math.random): string[] {
+/** The usernames to try for somebody by the name they gave and their color's name, the best first; the sign-in takes 3 to 30 plain letters, digits,
+ *  underscores and dots. Sam is sam, then sam_rose and sam_rose2 where somebody has it. One too short is made up to three (mo1, j11), and one with nothing in it
+ *  the sign-in takes (李, an emoji) is the color's (rose, rose2). The last is anybody's guess, so nobody runs out. */
+export function usernamesFor(name: string, colour: string, any: () => number = Math.random): string[] {
   const own = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9_.]+/g, "").replace(/^[_.]+$/, "");
-  const beast = animal.replace(/[^a-z]/g, "") || "owl";
+  const tint = colour.toLowerCase().replace(/[^a-z]/g, "") || "lake";
   const fit = (a: string, b: string) => a.slice(0, 30 - b.length) + b;
-  const beside = (n: string) => (own ? fit(own, `_${beast}${n}`) : fit(beast, n));
-  return [...new Set([(own || beast).slice(0, 30).padEnd(3, "1"), beside(""), beside("2"), beside("3"), beside("4"), beside(String(100 + Math.floor(any() * 900)))])];
+  const beside = (n: string) => (own ? fit(own, `_${tint}${n}`) : fit(tint, n));
+  return [...new Set([(own || tint).slice(0, 30).padEnd(3, "1"), beside(""), beside("2"), beside("3"), beside("4"), beside(String(100 + Math.floor(any() * 900)))])];
 }

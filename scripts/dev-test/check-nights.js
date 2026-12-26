@@ -33,7 +33,7 @@ const PROPS = {
   tap: { what: "a night of nobody's is Sam's with no tap", file: R, from: "whose ? whose !== user.id : body.tap !== true", to: "whose ? whose !== user.id : false", only: "keep", says: /with no tap/ },
   site: { what: "another site can send one", file: R, from: "if (!ownPage(req)) throw", to: "if (!ownPage(req) && req.method === \"PUT\") throw", only: "keep", says: /another site/ },
   once: { what: "the same tap twice is two accounts", file: R, from: "once ? making.get(once) : undefined", to: "once === \"\" ? making.get(once) : undefined", only: "make", says: /one account/ },
-  first: { what: "an account's made for a night that can't be kept", file: R, from: "  if (!night) throw new HttpError(400, \"That night can't be kept\");\n", to: "  if (!night) { const m = body.make as { name: string }; await makeGuest({ name: m.name, animal: null, colour: null }, whence(req.headers), req.headers); throw new HttpError(400, \"no\"); }\n", only: "make", says: /makes nobody/ },
+  first: { what: "an account's made for a night that can't be kept", file: R, from: "  if (!night) throw new HttpError(400, \"That night can't be kept\");\n", to: "  if (!night) { const m = body.make as { name: string }; await makeGuest({ name: m.name, face: null, colour: null }, whence(req.headers), req.headers); throw new HttpError(400, \"no\"); }\n", only: "make", says: /makes nobody/ },
   many: { what: "accounts by the hundred from one address", file: R, from: "    mayMake(from);\n", to: "", only: "make", says: /ninth/ },
   day: { what: "as many a day as they like", file: N, from: "if (day[0].n >= A_DAY) throw", to: "if (day[0].n >= 1e9) throw", only: "day", says: /a few a day/ },
   row: { what: "several at once are more than a few", file: N, from: "    await db.query(`SELECT 1 FROM \"user\" WHERE id = $1 FOR UPDATE`, [userId]);\n", to: "", only: "day", says: /all at once/ },
@@ -97,7 +97,7 @@ const letters = () => ((n) => `${L[n % 18]}${L[Math.floor(n / 18) % 18]}ZT`.padE
 const NOW = Date.now();
 const night = (more = {}) => ({
   letters: letters(), started: NOW - 3_600_000, at: NOW - 60_000, event: "401873137", mode: "live", starts: NOW - 7_200_000, teams: [["Broncos", "0a2343"], ["Raiders", "3c4043"]], score: [24, 17], end: "final", played: true, right: 3, of: 7, best: null,
-  people: [{ name: "Mo", animal: "bear", colour: "#8db85e", points: 260, place: 1 }, { name: "Sam", animal: "fox", colour: "#5089c9", points: 212, place: 2, you: true }],
+  people: [{ name: "Mo", face: "bear.cap.calm.grin", colour: "#8db85e", points: 260, place: 1 }, { name: "Sam", face: "fox.beanie.happy.smile", colour: "#5089c9", points: 212, place: 2, you: true }],
   ...more,
 });
 const BASE = process.env.BETTER_AUTH_URL || "http://localhost:3000";
@@ -119,7 +119,7 @@ const cookieOf = (r) => r.headers.getSetCookie().map((c) => c.split(";")[0]).joi
   const clear = () => q("DELETE FROM kept_nights WHERE user_id = ANY($1)", [[SAM, RILEY]]);
   /** Somebody with no account taps Keep this night. */
   const keep = async (name, more = {}, h = from()) => {
-    const r = await send(out, { night: night(), for: null, tap: true, make: { name, animal: "owl", colour: "#5089c9" }, once: crypto.randomBytes(18).toString("hex"), ...more }, h);
+    const r = await send(out, { night: night(), for: null, tap: true, make: { name, face: "owl.party.open.smile", colour: "#5089c9" }, once: crypto.randomBytes(18).toString("hex"), ...more }, h);
     if (r.json?.here && !made.includes(r.json.here.id)) made.push(r.json.here.id);
     return r;
   };
@@ -156,7 +156,7 @@ const cookieOf = (r) => r.headers.getSetCookie().map((c) => c.split(";")[0]).joi
       const big = await send(as.sam, { night: night(), for: SAM, talk: "x".repeat(40_000) });
       check(big.status === 413, "nor more than a night's worth", big.status);
       const lies = await send(as.sam, { night: night({ people: [{ ...a.people[0], name: "<img src=x onerror=alert(1)>" }, a.people[1]] }), for: SAM });
-      check(lies.status === 200 && (await rowsOf(SAM)).at(-1).night.people[0].name === "Quick Bear", "a name that's markup is their animal's");
+      check(lies.status === 200 && (await rowsOf(SAM)).at(-1).night.people[0].name === "Quick Sage", "a name that's markup is their color's");
       await clear();
     }
     if (on("make")) {
@@ -164,7 +164,7 @@ const cookieOf = (r) => r.headers.getSetCookie().map((c) => c.split(";")[0]).joi
       const before = await people();
       const r = await keep("Dev");
       const cookie = cookieOf(r);
-      check(r.status === 200 && r.json.made && !!cookie && r.json.here.name === "Dev" && r.json.here.animal === "owl" && r.json.here.colour === "#5089c9", "a name makes the account, in the same animal and colour, and signs this phone in", r.text);
+      check(r.status === 200 && r.json.made && !!cookie && r.json.here.name === "Dev" && r.json.here.face === "owl.party.open.smile" && r.json.here.colour === "#5089c9", "a name makes the account, in the same face and colour, and signs this phone in", r.text);
       const dev = (method, url, body, h = {}) => app.ask(method, url, body, { cookie, ...h });
       const list = await dev("GET", "/api/me/parties");
       check(list.status === 200 && list.json.nights.length === 1, "with the night on it", list.text);
@@ -239,7 +239,7 @@ const cookieOf = (r) => r.headers.getSetCookie().map((c) => c.split(";")[0]).joi
       const before = [];
       for (const r of reads) before.push(await r());
       check(before.every((t) => t.length > 200), "Home, the couch and its games answer", before.map((t) => t.slice(0, 80)));
-      await send(as.sam, { night: night({ people: [{ name: "Zqxsam", animal: "fox", colour: "#5089c9", points: 99_999, place: 1, you: true }] }), for: SAM });
+      await send(as.sam, { night: night({ people: [{ name: "Zqxsam", face: "fox.beanie.happy.smile", colour: "#5089c9", points: 99_999, place: 1, you: true }] }), for: SAM });
       const after = [];
       for (const r of reads) after.push(await r());
       check(after.every((t) => !/zqx|99,?999|ZT"/i.test(t)), "and say nothing of a night with a hundred thousand points");

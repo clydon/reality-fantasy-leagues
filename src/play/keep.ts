@@ -1,7 +1,10 @@
 // What the page keeps on the phone (docs/PLAN-guests.md, slice 1): you, and each game you're in. Its own names, none of them the app's, and
 // never needed: with nothing kept (a private window), a game lasts as long as the page does.
 import type { GameOn } from "../../rooms/src/protocol";
+import { faceUri } from "../new/ui/face-art";
+import { faceFrom } from "../lib/faces";
 import { readHere, readTonight, writeTonight } from "../lib/party";
+import { isPaletteColour } from "../lib/people";
 import type { Saved } from "./alone";
 import type { Mine } from "./room/together";
 
@@ -9,7 +12,8 @@ const PRE = "gys-play:";
 const GAMES = 8;
 
 export interface Me {
-  animal: string;
+  /** Their face, by its code (src/lib/faces.ts). */
+  face: string;
   colour: string;
   name: string;
 }
@@ -30,16 +34,21 @@ function write(key: string, v: unknown) {
   }
 }
 
-/** Who you are here: signed in, yourself as the app has you (src/lib/party.ts), or as you've changed it for tonight. */
+/** Who you are here: signed in, yourself as the app has you (src/lib/party.ts), or as you've changed it for tonight; else whoever this phone's was. One from when they
+ *  were animals keeps their name and their color, and is dealt a face. */
 export function readMe(): Me | null {
   const here = readHere();
-  return here ? (readTonight(here) ?? { name: here.name, animal: here.animal, colour: here.colour }) : read<Me>("me");
+  if (here) return readTonight(here) ?? { name: here.name, face: here.face, colour: here.colour };
+  const m = read<Partial<Me> & { animal?: string }>("me");
+  if (!m || typeof m !== "object") return null;
+  return { face: faceFrom(m), colour: isPaletteColour(m.colour) ? m.colour : "#5089c9", name: typeof m.name === "string" ? m.name.slice(0, 15) : "" };
 }
-/** Signed in, it's for tonight, and never the next person's on this phone. */
+/** Signed in, it's for tonight, and never the next person's on this phone. `drawn`: the face as a picture, for the front page's line (src/front2/yours/line.js), which hasn't
+ *  the drawing. `animal`: for a page from before, still open or come back to. */
 export function writeMe(me: Me) {
   const here = readHere();
   if (here) writeTonight(here, me);
-  else write("me", me);
+  else write("me", { ...me, drawn: faceUri(me.face, me.colour, 60), animal: "owl" });
 }
 
 export const keyOf = (event: string, mode: Saved["mode"]) => `game:${event}:${mode}`;

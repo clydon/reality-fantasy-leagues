@@ -5,6 +5,7 @@ import type { Who } from "../../../rooms/src/protocol";
 import type { Me } from "../keep";
 import { longest } from "../longest";
 import { calledOf } from "../me";
+import { faceOf } from "./link";
 import type { Together } from "./together";
 
 /** Null where there's nothing to keep: left before a question of it was theirs. */
@@ -17,8 +18,8 @@ export function nightNow(g: Together, now: number, me: Me | null, names: Readonl
   const people = table.flatMap((r): NightPerson[] => {
     // Whoever was taken out isn't in it.
     if (!r.you && r.place == null && r.of && !level) return [];
-    const w = r.you ? { name: calledOf(me), animal: me.animal, colour: me.colour } : names.get(r.who);
-    return w ? [{ name: w.name, animal: w.animal, colour: w.colour, points: r.bank ?? 0, place: r.place, ...(r.you && { you: true as const }) }] : [];
+    const w = r.you ? { name: calledOf(me), face: me.face, colour: me.colour } : ((x) => x && { name: x.name, face: faceOf(x), colour: x.colour })(names.get(r.who));
+    return w ? [{ name: w.name, face: w.face, colour: w.colour, points: r.bank ?? 0, place: r.place, ...(r.you && { you: true as const }) }] : [];
   });
   const last = g.plays[g.plays.length - 1]?.score ?? {};
   const [away, home] = g.facts.sides;

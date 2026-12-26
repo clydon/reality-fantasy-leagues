@@ -5,10 +5,10 @@
 const said = document.documentElement.dataset;
 export const ROOMS = !/^#see-bots/.test(location.hash) && (said.rooms != null || said.signups == null);
 
-const pet = (name, animal, colour) => ({ name, html: `<span class="k-face" style="background:${colour}"><img src="${animal}" alt=""></span>` });
+const pet = (name, src) => ({ name, html: `<span class="k-face"><img src="${src}" alt=""></span>` });
 /** Who said what to a touchdown before halftime (yours/party.js): /play's own engine's answers, on the game that comes with it (Denver at Las Vegas, December 20,
  *  two minutes from halftime: src/play/kept-game.json). */
 export const COMPUTERS = [
-  [pet("Rex", "a/shark.svg", "#5089c9"), "no"], [pet("Joy", "a/chick.svg", "#e86f9a"), "yes"], [pet("Ada", "a/elephant.svg", "#cfc8bb"), "no"],
-  [pet("Gus", "a/moose.svg", "#f2804b"), "yes"], [pet("Max", "a/monkey.svg", "#a76bb0"), "no"], [pet("Ivy", "a/hedgehog.svg", "#8db85e"), "no"],
+  [pet("Rex", "a/face-rex.svg"), "no"], [pet("Joy", "a/face-joy.svg"), "yes"], [pet("Ada", "a/face-ada.svg"), "no"],
+  [pet("Gus", "a/face-gus.svg"), "yes"], [pet("Max", "a/face-max.svg"), "no"], [pet("Ivy", "a/face-ivy.svg"), "no"],
 ];

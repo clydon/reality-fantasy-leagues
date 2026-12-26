@@ -212,7 +212,7 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
               <b className="type-num gl-26">{high}</b> high
             </span>
           ) : (
-            who.length > 1 && <span className="min-w-0 truncate text-body-small font-semibold text-white/85">{host ? "Tap anyone to see who they are" : m.climb ? "Waiting? Tap somebody’s animal" : ""}</span>
+            who.length > 1 && <span className="min-w-0 truncate text-body-small font-semibold text-white/85">{host ? "Tap anyone to see who they are" : m.climb ? "Waiting? Climb on somebody" : ""}</span>
           )}
         </div>
         {/* The wrong floor opens and whoever's on it goes: nothing's seen of them below it. */}
@@ -362,7 +362,7 @@ function Tools({ open, onClose, r, onPeople }: { open: boolean; onClose: () => v
       <div data-tools-sheet>
         <div className="-mx-3">
           <TriviaSwitch on={m.quiz} live={m.game.mode === "live"} onChange={(on) => r.link.send({ k: "set", quiz: on })} />
-          <Switch id="climb" name="Standing on each other" note={m.climb ? "Tap an animal to climb on it" : "Nobody can"} on={m.climb} onChange={(on) => r.link.send({ k: "set", climb: on })} />
+          <Switch id="climb" name="Standing on each other" note={m.climb ? "Tap somebody to climb on them" : "Nobody can"} on={m.climb} onChange={(on) => r.link.send({ k: "set", climb: on })} />
         </div>
         <button type="button" data-tools-people onClick={() => (onClose(), onPeople())} className={row}>
           <Layers2 className="size-6 flex-none text-muted-foreground" aria-hidden />

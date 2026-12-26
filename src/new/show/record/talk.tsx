@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CornerDownRight, MessageCircle, Plus } from "lucide-react";
 import type { EpisodeRow } from "@/lib/server/season-episodes";
 import { behindYou, bestOf, gifGoes, giveAwayWords, minutesIn, minuteOf, tell, threeOf, whoHears, type Said, type Told } from "@/lib/game/told-night";
+import { colourAsText } from "@/lib/people";
 import { namesLine } from "../../couch/where";
 import { useEpisodeGifs, type EpisodeLine, type EpisodeTalk } from "../../data";
 import type { ShowData } from "../../screens/show-space";
@@ -50,7 +51,7 @@ function SaidLine({ l, small, lit, unsay }: { l: EpisodeLine; small?: boolean; l
         <Avatar id={l.userId ?? l.name} name={l.name} size={small ? 20 : 24} />
       </span>
       <span className="min-w-0 flex-1 text-row leading-[1.35] [overflow-wrap:anywhere]">
-        <b className="mr-1.5 text-body-small" style={{ color: mine ? "var(--foreground)" : colour }}>
+        <b className="mr-1.5 text-body-small" style={{ color: mine ? "var(--foreground)" : colourAsText(colour) }}>
           {mine ? "You" : l.name}
         </b>
         {l.gif ? (

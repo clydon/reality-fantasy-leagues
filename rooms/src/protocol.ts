@@ -78,7 +78,10 @@ export interface GameOn {
 export interface Who {
   id: string;
   name: string;
-  animal: string;
+  /** Their face, by its code (src/lib/faces.ts). A room kept since before there were any has somebody without: whoever draws them deals one (link.ts faceOf). */
+  face: string;
+  /** What a page from before faces draws them as, till none is open. */
+  animal?: string;
   colour: string;
   came: number;
   /** Came once it was on. */
@@ -198,7 +201,8 @@ export interface Quiz {
 export interface Asker {
   id: string;
   name: string;
-  animal: string;
+  face: string;
+  animal?: string;
   colour: string;
   /** New here; one of a lot from one connection; taken out before. */
   why: "new" | "many" | "back";
@@ -206,7 +210,7 @@ export interface Asker {
 
 /** Phone to room. */
 export type In =
-  | { k: "join"; key: string; name: string; animal: string; colour: string; auto?: boolean }
+  | { k: "join"; key: string; name: string; /** A page from before faces sends an animal in its place. */ face?: string; animal?: string; colour: string; auto?: boolean }
   | { k: "start"; list?: { body: Body; after: number; quick: number }[]; tail?: number }
   | { k: "q"; body: Body; first?: boolean }
   | { k: "a"; q: string; a: string; b: number; /** When it was tapped, by the room's clock: read only where the connection was down. */ at?: number }
@@ -260,7 +264,7 @@ export interface Out {
 /** What four letters find, before anyone's joined: whose it is, what's on and how many, and nobody else's name. */
 export interface Found {
   code: string;
-  host: { name: string; animal: string; colour: string };
+  host: { name: string; face: string; animal?: string; colour: string };
   game: GameOn;
   here: number;
   door: Door;

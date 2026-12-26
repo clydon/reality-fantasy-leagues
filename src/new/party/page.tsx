@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChevronRight, X } from "lucide-react";
+import { faceFrom } from "@/lib/faces";
 import type { Night } from "@/lib/party";
 import { dayOf, PastRest, PastWon, teamsOf, youIn } from "@/play/past-night";
 import { Halves, ordinal } from "@/play/parts";
@@ -74,7 +75,7 @@ function Row({ n, onOpen }: { n: KeptNight; onOpen: () => void }) {
   return (
     <button type="button" data-night={n.id} onClick={onOpen} className="nd-press relative isolate flex min-h-[84px] w-full items-center gap-3 overflow-hidden rounded-[3px] px-3 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground">
       <Halves teams={n.teams.map(([name, color]) => ({ name, color }))} />
-      <Face animal={won.animal} colour={won.colour} size={48} />
+      <Face face={faceFrom(won)} colour={won.colour} size={48} />
       <span className="min-w-0 flex-1 [text-shadow:0_1px_6px_rgba(0,0,0,.5)]">
         <b className="type-caption gl-20 line-clamp-2 leading-none">{teamsOf(n)}</b>
         <span className="mt-1.5 block text-body-small font-semibold">

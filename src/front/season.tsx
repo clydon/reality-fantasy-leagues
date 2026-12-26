@@ -28,11 +28,11 @@ function made(html: string, me: Me | null): Element {
   const t = document.createElement("template");
   t.innerHTML = html.replaceAll("@a/", `${BASE}a/`);
   const el = t.content.firstElementChild!;
-  // Whoever has your animal wears another (as on /play: pet.tsx).
-  if (me) el.querySelector(`img[src="${animalSrc(me.animal)}"]`)?.setAttribute("src", animalSrc("sloth"));
+  // (Everybody was an animal when this page was made, and it's been off since: whoever's looking is the owl.)
+  if (me) el.querySelector(`img[src="${animalSrc("owl")}"]`)?.setAttribute("src", animalSrc("sloth"));
   for (const x of el.querySelectorAll<HTMLElement>("[data-yours]")) {
     x.style.background = me?.colour ?? "";
-    x.querySelector("img")?.setAttribute("src", me ? animalSrc(me.animal) : "");
+    x.querySelector("img")?.setAttribute("src", me ? animalSrc("owl") : "");
   }
   return el;
 }
