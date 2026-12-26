@@ -36,6 +36,8 @@ const note = (x) => fs.appendFileSync(path.join(DIR, "talk.jsonl"), `${JSON.stri
 
 (async () => {
   const began = Date.now();
+  let finished = 0;
+  const over = () => !!finished || Date.now() - began > MINUTES * 60_000;
   const e = await (await fetch(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=${EVENT}`)).json();
   const c0 = e.header.competitions[0];
   const game = { event: EVENT, league: "football/nfl", mode: "live", starts: Date.parse(c0.date), teams: ["away", "home"].map((h) => c0.competitors.find((x) => x.homeAway === h).team).map((t) => [t.name ?? t.nickname ?? t.displayName.split(" ").pop(), t.color ?? ""]) };
@@ -207,8 +209,6 @@ const note = (x) => fs.appendFileSync(path.join(DIR, "talk.jsonl"), `${JSON.stri
       }
     })();
 
-  let finished = 0;
-  const over = () => !!finished || Date.now() - began > MINUTES * 60_000;
   const told = new Set();
   let [report, low, crammed] = [Date.now() + 5 * 60_000, 0, false];
   while (Date.now() - began < MINUTES * 60_000 && first.closed !== 4002) {
