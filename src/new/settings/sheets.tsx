@@ -34,7 +34,7 @@ export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChan
   const router = useRouter();
   const [draft, setDraft] = useState<string | null>(null);
   const [busy, setBusy] = useState<"name" | "face" | null>(null);
-  const [making, setMaking] = useState(false);
+  const [atFace, setAtFace] = useState(false);
   const [unkept, setUnkept] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const name = draft ?? p?.name ?? "";
@@ -82,7 +82,7 @@ export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChan
       // (After the face: keeping one takes away the photo there was.)
       if (w.photo?.blob) await profileApi.picture(w.photo.blob);
       await after(w.photo?.blob ? undefined : saved);
-      setMaking(false);
+      setAtFace(false);
       // (A photo that went can't come back, so there's no Undo that says it can.)
       toast(w.photo?.blob ? "Saved: your photo" : "Saved: your face", p.picture != null || w.photo ? {} : { undo: async () => void (await after(await profileApi.save(was))) });
     } catch (e) {
@@ -111,12 +111,12 @@ export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChan
       }
     >
       <div data-profile-sheet className="flex flex-col">
-        <button type="button" data-your-face disabled={!start} onClick={() => setMaking(true)} className="nd-press flex min-h-[84px] items-center gap-4 rounded-[4px] bg-secondary p-2.5 pr-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground">
+        <button type="button" data-your-face disabled={!start} onClick={() => setAtFace(true)} className="nd-press flex min-h-[84px] items-center gap-4 rounded-[4px] bg-secondary p-2.5 pr-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground">
           <Avatar id={me.id} name={p?.name ?? me.name} size={64} colour={own ? colourOf(me.id, own.colour) : undefined} />
           <b className="min-w-0 flex-1 text-row font-bold">Your face</b>
           <ChevronRight className="size-6 flex-none text-muted-foreground" aria-hidden />
         </button>
-        {start && <FacePage open={making} start={start} photo busy={busy === "face"} problem={unkept} onClose={() => (setMaking(false), setUnkept(null))} onDone={(w) => void wear(w)} />}
+        {start && <FacePage open={atFace} start={start} photo busy={busy === "face"} problem={unkept} onClose={() => (setAtFace(false), setUnkept(null))} onDone={(w) => void wear(w)} />}
 
         <div className="mt-5">
           <Field

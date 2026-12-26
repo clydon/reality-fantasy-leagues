@@ -5182,16 +5182,6 @@ Kept here so their numbers still lead somewhere.
 
 ## Ideas (not planned)
 
-**1020. Make your own face** *(the user, 2026-12-25: "I also want to rethink the avatars, I think the animals are too juvenile. I'm thinking we can almost do a 'create your own' where you can pick a base character face (alien, woman, man, old, some kind of
-animal face) then you can cycle between types of eyes or eyewear, different hair or hats, different mouths/lips/whatever. Back log this idea because I don't want it to hold us back from the upcoming releases").* Not before the releases under way; the animals stay
-till then. To think about first:
-- **One drawing style that isn't a children's book**, by one hand, that reads at 18 px in a list and at 200 on a page: a face is seen small far more than large. Three or four looks drawn for the user to pick from, beside real screens (Home's friends, a table, Chat), before any parts are made.
-- **Parts:** a base (woman, man, older, alien, an animal or two), eyes and eyewear, hair and hats, mouth, skin and colour. Each a layer that fits every base; a few hundred thousand faces out of forty drawings. Kept as a short code on the account, drawn on the phone, so it costs the server nothing.
-- **Making it:** the face big, and under it a row a part with arrows either side, a swipe or a tap for the next one; Surprise me; Undo. Under a minute, and never asked for: everybody starts with a ready-made one of their own, no two alike on a couch (faces.ts deals the animals so now), so nobody has to make one to play.
-- **What it replaces:** the animals (faces.ts, public/art/faces), the pick in your settings, the party's and a guest's face (dealt, changed before you join), the crown and the bot. A picture of your own stays a choice. Somebody who picked an animal keeps it till they change it.
-- **Never:** anything that mocks a kind of person; no guessing what somebody looks like from their name.
-[L · design round first: shape, looks, the user's pick]
-
 **1024. Bots that play like people** *(the user, 2026-12-25: "we record some watch along party game user decisions (public and private) to make our bots mimic real people. (But probably not make the perfect team because then we'd always lose)")*
 - **What's kept, and it's never who:** for each question, what was asked, its odds, the score and the clock, what was picked, how long it took, what was bet, and whether it was right; for Pick a few, which players and how many others had them. No name, no account, no room, nothing anybody said. A room's night becomes a few counts and
   a handful of nameless "ways of playing", written once at the end by the room itself.

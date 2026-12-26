@@ -20,6 +20,11 @@ puts its build notes in its plan, not here.
 ## Live (production = origin/master: the clock's episode write-ups fixed, pushed 2026-12-06 night)
 
 Newest first. The plan or archive section named holds the detail.
+- **Make your own face: built, not released** (2026-12-25, branch `faces`, from release-522 at 95a337b4d). No migration. The animals are out: everybody's face is a base, what's on top, eyes and a mouth, all in their
+  own color, kept as a few words (`user_settings.face`, `own:cat.duck.shades.gum`; [src/lib/faces.ts](../src/lib/faces.ts)) and drawn on the phone (`src/lib/face`). Whoever's never made one is dealt one, never a person's. One page makes it
+  (`src/new/face-maker/maker.tsx`): Settings, a new person's first evening, a friend's four letters, gameyourshow.com/play and a party. **Your color is your face's color**, and there are twenty-one (`people.ts` PALETTE). A computer is a robot and nobody else can be.
+  **The rooms go up before the release** ([RELEASE-ROOMS.md](RELEASE-ROOMS.md), "When the faces go up"). Anything new that draws a person uses `Avatar`, `PersonTile` or `faceUri(seed, color, size)`; the drawing has its own ground, so nothing goes behind it.
+  The look is one constant (`draw.ts` LOOK): `dots` is Real colors, and needs skin and hair kept too. To reuse: `faces-grid.js` (every part on every base, no browser), `faces-pages.js` (the page and every place, checked and pictured), `face-of.js` (a fixture's face by any word).
 - **A friend's four letters, on the couch's own watch along of a game: built, not released** (2026-12-25, branch `one-room-2`, over `one-room-1`; [one-room-shape.md](design-round/one-room-shape.md), "3, the first piece, as built"). **Migration 0522.** gameyourshow.com/AKRM opens on whose it is and who wins, then a name, and they're in the
   talk with no password; Caddy's file is as it was. Anything new in the live view that asks by the couch's id has nobody to ask for a guest: `roomId` is the talk's, `couchId` is null (`live-view.tsx`). Left: BACKLOG 1000 (the questions, then an episode), 1005 to 1007. To reuse: `check-letters.js` (somebody trying each way of spoiling it; `--propped` takes
   twenty stops away in turn), `check-letters-pages.js` (two phones on real pages), and `every-door.js`.

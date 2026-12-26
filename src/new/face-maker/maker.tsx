@@ -35,6 +35,13 @@ const CSS = `
   .face-stage[data-moved="landed"] .fp-base { transform-origin: 50px 60px; animation: face-land 260ms cubic-bezier(0.2, 0.9, 0.2, 1) backwards; }
 }`;
 
+/** A shuffle going by (there's only ever one of these pages up); any tap stops it. */
+let going: ReturnType<typeof setTimeout>[] = [];
+const still = () => {
+  going.forEach(clearTimeout);
+  going = [];
+};
+
 const RING = "outline-2 outline-offset-2 outline-foreground";
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground";
 const BUTTON = `nd-press flex h-[54px] items-center justify-center gap-2.5 rounded-[4px] bg-card text-row font-bold ${FOCUS}`;
@@ -53,12 +60,6 @@ export function FaceMaker({ start, onDone, onClose, photoOf, busy = false, probl
   const [moved, setMoved] = useState<{ part: Part | "all" | "landed"; way: 1 | -1 } | null>(null);
   const [said, setSaid] = useState("");
   const [unread, setUnread] = useState(false);
-  /** A shuffle going by; any tap stops it. */
-  const going = useRef<ReturnType<typeof setTimeout>[]>([]);
-  const still = () => {
-    going.current.forEach(clearTimeout);
-    going.current = [];
-  };
   useEffect(() => still, []);
   const file = useRef<HTMLInputElement>(null);
   const f = partsOf(w.code) ?? anyFace(() => 0);
@@ -87,7 +88,7 @@ export function FaceMaker({ start, onDone, onClose, photoOf, busy = false, probl
     [0, 55, 60, 70, 90, 120, 160].forEach((wait, i, all) => {
       at += wait;
       const end = i === all.length - 1;
-      going.current.push(setTimeout(() => (setMoved({ part: end ? "landed" : "all", way: 1 }), setW(end ? last : { ...last, ...anybody() })), at));
+      going.push(setTimeout(() => (setMoved({ part: end ? "landed" : "all", way: 1 }), setW(end ? last : { ...last, ...anybody() })), at));
     });
   };
   const undo = () => {
@@ -183,7 +184,7 @@ export function FaceMaker({ start, onDone, onClose, photoOf, busy = false, probl
         )}
         <button type="button" data-face-done disabled={busy} aria-busy={busy || undefined} onClick={() => (still(), onDone(w))} className="nd-press relative isolate flex min-h-[58px] min-w-0 flex-1 items-center px-4 text-left text-chyron-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground">
           <span aria-hidden className="absolute inset-0 -z-10 bg-chyron [clip-path:polygon(0_0,100%_0,calc(100%_-_15px)_100%,0_100%)]" />
-          <b className="type-caption block whitespace-nowrap text-[25px] leading-none">{busy ? "Saving" : "That’s me"}</b>
+          <b className="type-caption block whitespace-nowrap text-num-lead leading-none">{busy ? "Saving" : "That’s me"}</b>
         </button>
       </div>
     </div>

@@ -13,9 +13,15 @@ Generated study images are saved as versioned project assets so implementation r
 
 All four are 1024 × 1024 PNGs, generated through Nano Banana MCP using `gemini-2.5-flash-image` on 2026-11-10. They remain candidates until the user selects a direction; saving them does not approve every proposed layout. The first three images were copied byte for byte from the successful study generation, without another provider call or image transformation. The TV companion was generated separately for a distinct decorative role and saved directly into this library; it does not replace functional vector icons.
 
-## Everyone's faces: Fluent Emoji Flat animals (release 1.3)
+## Everyone's faces: drawn in code (December 2026)
 
-People's default faces (src/lib/faces.ts) are 50 animals and a robot from Microsoft's
+A person's face is no picture at all: `src/lib/face` draws it as an SVG from four words and a color (18 bases, 38 tops, 22 pairs of eyes, 21 mouths, 21 colors), on the phone. Our own drawing, nobody's licence. To see every
+part on every base after changing one: `node scripts/dev-test/faces-grid.js tops|eyes|mouths|dealt|robots|colors|cast` (seconds, no browser). The parts' names are kept with people's faces, so one is added and never renamed,
+and `faces.ts` DEALT, what somebody who never made one can be dealt, is never changed at all: it would change their face.
+
+## The animals before them: Fluent Emoji Flat (release 1.3, out of the app since)
+
+Kept for pages still open on somebody's phone, and the design labs drawn with them; when they can go is in [DEAD-CODE.md](DEAD-CODE.md). People's default faces were 50 animals and a robot from Microsoft's
 [Fluent Emoji](https://github.com/microsoft/fluentui-emoji), **Flat** style. They're **source assets, not generated**: each SVG is
 the repo's `assets/<Name>/Flat/<name>_flat.svg` from its `main` branch, fetched 2026-12-21, with its bytes unchanged and only the file
 renamed (`Dog face` is `dog.svg`, `Front-facing baby chick` is `chick.svg`, `Spouting whale` is `whale.svg`, `Tropical fish` is
