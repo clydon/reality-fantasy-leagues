@@ -638,6 +638,7 @@ export function TeamSheet({ seasonId, g, open, onOpenChange, words, onPicked }: 
 /** The reveal, full screen (reveal.tsx PaceRevealScreen: the same beats as the show's), and its end: where each game stands now,
  *  then the way on: the next episode's move, Done for now, or how you finished. */
 function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games: GameView[]; reveals: CatchUpReveal[]; night: PaceNight | null } | null; onClose: () => void }) {
+  const nav = useNav();
   // Each game as it reads now (the reveal refreshed it), for its place.
   const now = (x: GameView) => (show.play ?? []).find((y) => y.leagueId === x.leagueId) ?? x;
   const games = done?.games.map(now) ?? [];
