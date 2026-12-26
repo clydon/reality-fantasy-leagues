@@ -191,7 +191,7 @@ function check(ok, what, detail = "") {
       await watchedRow.click();
       await sheet.locator("[data-where-ask]").waitFor({ timeout: 15_000 });
       await sheet.locator('[data-episode="3"]').waitFor({ timeout: 15_000 });
-      await sheet.locator("[data-where-was]").waitFor();
+      await sheet.locator("[data-where-was]").filter({ hasText: /\w{3} \d+/ }).waitFor({ timeout: 15_000 }).catch(() => {}); // (its day comes with the dates' own read)
       const was = (await sheet.locator("[data-where-was]").innerText()).replace(/\s+/g, " ");
       check(/^Episode 3, \w{3}, \w{3} \d+/.test(was), "it says which he's on and when it aired", was);
       check((await sheet.locator('[data-episode="3"] [data-you-at]').count()) === 1, "his face is on it");
