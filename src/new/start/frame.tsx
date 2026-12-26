@@ -21,16 +21,18 @@ interface FrameProps {
   data?: string;
 }
 export function StartFrame(p: FrameProps) {
-  return useOnPage() ? <OnIt {...p} /> : <Over {...p} />;
+  const page = useOnPage();
+  return page ? <OnIt {...p} findOver={page.findOver} /> : <Over {...p} />;
 }
 
-/** On a page of its own (on-page.ts): the page scrolls, and its foot is the page's. */
-function OnIt({ foot, over, children, data }: FrameProps) {
+/** On a page of its own (on-page.ts): the page scrolls, and its foot is the page's, or over what it's about where the page has a foot. */
+function OnIt({ foot, over, children, data, findOver }: FrameProps & { findOver?: boolean }) {
   const keyboard = useKeyboardLift(true);
   return (
     <div data-start-on-page={data ?? ""}>
+      {foot && findOver && <div data-start-foot className="mb-2">{foot}</div>}
       {children}
-      {foot && (
+      {foot && !findOver && (
         <div data-start-foot data-toast-floor className="nd-fixed-x fixed bottom-0 z-30 border-t border-border bg-background px-4 pt-2.5" style={{ bottom: keyboard?.lift, paddingBottom: keyboard ? 10 : "calc(12px + env(safe-area-inset-bottom, 0px))" }}>
           {foot}
         </div>

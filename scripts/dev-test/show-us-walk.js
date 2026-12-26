@@ -14,7 +14,7 @@
 //   alone    ten games of hers against bots, three episodes in of eight: How you're doing, the plate and what follows it, every line's page and Back
 //   friend   the same couch, as a friend who plays none: one line for all ten, and their names
 //   alone1   one game against bots
-//   none     nobody plays yet; `overnone`, the season's over and nobody did (a copy of `over` with its games taken away)
+//   none     nobody plays yet: what they could, on the tab (play-here-look.js looks at that on real shows); `overnone`, the season's over and nobody did (a copy of `over` with its games taken away)
 //   start    Start a game, by how long, to the app's own card
 //   narrow   320, 360 and 412: nothing cut, nothing too small to tap
 //
@@ -203,7 +203,8 @@ async function alone1() {
 async function none() {
   const p = await as("none", "jordan");
   await p.tab();
-  ok(/Nobody’s playing yet/.test(await p.words("[data-nobody-plays]")) && /of you watch it/.test(await p.words("[data-nobody-plays]")), "nobody plays: that, and who watches", await p.words("[data-nobody-plays]"));
+  await p.page.waitForSelector("[data-play-here] [data-kinds]", { timeout: 60000 });
+  ok(!/Nobody/.test(await p.words("[data-play-here]")) && (await p.page.locator("[data-play-here] [data-kinds] [data-kind]").count()) > 5, "nobody plays: what they could, on the tab itself", (await p.words("[data-play-here]")).slice(0, 200));
   await whole(p, "none-1");
   await p.close();
 }
@@ -518,8 +519,8 @@ async function widepages() {
 async function overnone() {
   const p = await as("overnone", "jordan");
   await p.tab();
-  const said = await p.words("[data-nobody-plays]");
-  ok(/How we did/i.test(said) && /Nobody played/.test(said) && /of you watched it/.test(said), "it's over, seen, and nobody played: said as it was", said);
+  await p.page.waitForSelector("[data-play-here] [data-kinds]", { timeout: 60000 });
+  ok(!/Nobody played/.test(await p.words("body")) && !(await p.page.locator("[data-play-lead], [data-surprise-section]").count()), "it's over, seen, and nobody played: straight to what they could play watching it again");
   await shot(p, "overnone");
   await p.close();
 }

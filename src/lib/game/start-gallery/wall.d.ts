@@ -22,9 +22,9 @@ export interface Wall {
   groups: { id: string; name: string; n: number }[];
   kinds: WallKind[];
 }
-type Verdict = { state: string; need?: number; bots?: number } | undefined;
+type Verdict = { state: string; need?: number; bots?: number; still?: boolean } | undefined;
 export type SportLen = "season" | "week" | "game";
-export function showWall(o: { bases: Base[]; state: (id: string) => Verdict; one?: boolean; each?: string; own?: boolean; playing?: Set<string>; /** Somebody's voted out on it (PageFacts.results); said of every show that isn't told otherwise. */ goes?: boolean; /** There's an episode to watch along, so take a sip's there. */ sip?: boolean }): Wall;
+export function showWall(o: { bases: Base[]; state: (id: string) => Verdict; one?: boolean; each?: string; own?: boolean; playing?: Set<string>; /** Somebody's voted out on it (PageFacts.results); said of every show that isn't told otherwise. */ goes?: boolean; /** There's an episode to watch along, so take a sip's there. */ sip?: boolean; /** It's a story, by its rules (PageFacts.ctx.story). */ story?: boolean }): Wall;
 export function sportWall(o: { bases: Base[]; state: (id: string) => Verdict; away?: (id: string) => boolean; week?: (id: string) => boolean; len: SportLen; daily?: boolean; theirs?: boolean; made?: (Pick<WallKind, "id" | "group" | "name" | "line"> & Partial<WallKind>)[]; own?: boolean; playing?: Set<string>; /** Take a sip, on a real game. */ sip?: boolean }): Wall;
 export function findKinds(q: string, kinds: WallKind[], bases: Base[]): WallKind[];
 export function oftenOf(effort: string | undefined, each: string): string;

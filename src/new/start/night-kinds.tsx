@@ -31,9 +31,9 @@ export function NightKinds({ on, onPick }: { on: On; onPick: (x: Setting) => voi
       const v = by.get(id);
       const b = v?.state === "small" ? gm.baseById(id) : null;
       const spec = b && gm.baseSpec(b, span, input.pg);
-      return b && spec && openToAll(on, spec, b) ? { state: "plays" } : v;
+      return b && spec && openToAll(on, spec, b) ? { ...v, state: "plays" } : v;
     };
-    const w = showWall({ bases: gm.BASES, state: plays, one: true, each: "Weekly", goes: input.pg.results });
+    const w = showWall({ bases: gm.BASES, state: plays, one: true, each: "Weekly", goes: input.pg.results, story: input.pg.ctx.story === true });
     const words = (t: string) => say(t, input.nouns, true);
     return { by, wall: { ...w, kinds: w.kinds.map((k) => ({ ...k, name: words(k.name), line: words(k.line) })) } };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the span is the input's own

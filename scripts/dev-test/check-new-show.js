@@ -469,7 +469,7 @@ function check(ok, what, detail = "") {
       await page.goto(`${BASE}/show/${fx.traitorsSeasonId}/games`, { waitUntil: "networkidle" });
       await page.locator("[data-tab=games]").waitFor({ timeout: 30_000 });
       await page.waitForTimeout(600);
-      check((await page.locator("[data-nobody-plays]").count()) === 1 && (await page.locator("[data-start-a-game]").isVisible()), "a show nobody plays: that, who watches it, and Start a game, in place of the cards");
+      check(await page.locator("[data-play-here] [data-kinds] [data-kind]").first().waitFor({ timeout: 60_000 }).then(() => true, () => false), "a show nobody plays: every kind they could, on the tab itself");
       check((await page.locator(".nd-dock").count()) === 0 && (await page.locator("[data-doing-row]").count()) === 0, "no table and no dock there");
       await fits("Games, a show you don't play");
       await page.screenshot({ path: path.join(out, "games-not-playing.png") });

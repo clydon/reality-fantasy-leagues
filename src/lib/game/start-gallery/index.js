@@ -527,8 +527,27 @@ function whyOff(spec, v, pg) {
   return own ? own.problem || String(own) : spec.__unfit;
 }
 
+/**
+ * Whether a game is about who goes home or who's left, and nothing else in it moves: somebody standing or lasting is what scores, or every question it asks is who goes. The one place that's
+ * decided. Read of a game as it's fitted to a season, it says what happens in it there (a pot on a show where nobody's voted out asks about one of its moments, so it isn't); of a kind's own, what
+ * its words and its picture are about (play/surprise.tsx).
+ */
+const GOES = ['out', 'order', 'outlast'];
+function aboutLeaving(spec) {
+  if (!isObj(spec)) return false;
+  if (Array.isArray(spec.stages)) return spec.stages.length > 0 && spec.stages.every((x) => isObj(x) && aboutLeaving(x.game));
+  const s = expand(spec);
+  const by = isObj(s.score) ? s.score.by : null;
+  if (by === 'survive' || by === 'place') return true;
+  return by === 'answers' && asks(s).length > 0 && asks(s).every((q) => isObj(q.settle) && q.settle.by === 'results' && GOES.includes(q.settle.take));
+}
+
+/** Whether what people do in an episode is all a game goes by: their points, or questions a moment settles ("Who does it most", over or under, a ticket of those, the show's calls:
+ *  a preset, whose one ask is the preset's own). */
+const byDeeds = (s) => byMoments(s) || (s.preset === 'weekly-calls' && !asks(s).length) || (asks(s).length > 0 && asks(s).every((q) => isObj(q.settle) && ['moment', 'calls', 'legs'].includes(q.settle.by)));
+
 /** Every base on this page, each as the gallery shows it: plays (its square), why not (left off the page), coming (dashed),
- *  needs (dashed, with what it needs). `span` is the stretch a season game starts on (the rest of the season by default). */
+ *  needs (dashed, with what it needs); `still`: it plays, on a show nobody's voted out of, and nothing happens in it. `span` is the stretch a season game starts on (the rest of the season by default). */
 function galleryFor(page, span) {
   const pg = isObj(page) && page.ctx && page.from ? page : pageFacts(page);
   const season = span || { from: pg.from, to: null };
@@ -542,8 +561,12 @@ function galleryFor(page, span) {
     // (Offered only where the season's rules say it's a story: one that never said isn't asked about its characters.)
     if (b.id === 'see' && !(pg.ctx && pg.ctx.story === true)) return { id: b.id, state: 'off', why: "This show isn't a story" };
     const spec = baseSpec(b, b.len === '1 episode' ? next : season, pg);
-    // (Nobody in a story is scored by what they did: the few things recaps are sure of make no game of it. Unless somebody's added their own to count.)
-    if (pg.ctx && pg.ctx.story === true && !pg.ctx.counts && byMoments(spec)) return { id: b.id, state: 'off', why: 'Nobody in a story is scored by what they do' };
+    // (Nobody in a story is scored by what they did, nor asked about: the few things recaps are sure of make no game of it, and "Began a romance: over or under 6.5 times?" of a children's story is
+    //  no question. Unless somebody's added their own to count.)
+    // The user, 2026-12-26: "Remember Harry Potter is scripted, so it's not a competition show." One who's killed off is still a story's.
+    const still = !pg.results && !pg.sport && aboutLeaving(spec);
+    if (still && pg.ctx && pg.ctx.story === true) return { id: b.id, state: 'off', why: 'Nobody goes home in a story' };
+    if (pg.ctx && pg.ctx.story === true && !pg.ctx.counts && byDeeds(spec)) return { id: b.id, state: 'off', why: 'Nobody in a story is scored by what they do' };
     // Held off by the couch's size (round e2r): its own state, shown with the need and, where computer players play it and enough of
     // them would make up the count, the way in (`bots`: how many).
     const small = couchProblem(spec, pg);
@@ -551,10 +574,10 @@ function galleryFor(page, span) {
       const need = Number((small.match(/needs (\d+)/) || [])[1]) || 2;
       const short = need - (couchOf(pg) || 1);
       const bots = !botsFit(spec) && short >= 1 && short <= MAX_BOTS ? short : 0;
-      return { id: b.id, state: 'small', why: small, need, bots };
+      return { id: b.id, state: 'small', why: small, need, bots, ...(still ? { still } : {}) };
     }
     const v = check(spec, pg);
-    return { id: b.id, state: v.ok ? 'plays' : 'off', why: v.ok ? null : whyOff(spec, v, pg), short: v.short, fitted: spec.__fitted || null };
+    return { id: b.id, state: v.ok ? 'plays' : 'off', why: v.ok ? null : whyOff(spec, v, pg), short: v.short, fitted: spec.__fitted || null, ...(still ? { still } : {}) };
   });
 }
 
@@ -2872,7 +2895,7 @@ function searchKnown(q, bases) {
 
 module.exports = {
   KIND, CATS, BASES, SPORT, ROWS, CHANGES, QUESTION_KINDS, QUESTION_CONTROLS,
-  kindOf, expand, pageFacts, check, baseById, baseSpec, leftOut, galleryFor, playRow, changeStates, changeById, applyChange, dropChange, setControl, rowLine, homesOf, betOn, offBets, noSideBets,
+  kindOf, expand, pageFacts, check, baseById, baseSpec, leftOut, galleryFor, aboutLeaving, playRow, changeStates, changeById, applyChange, dropChange, setControl, rowLine, homesOf, betOn, offBets, noSideBets,
   searchKnown, botsFit, couchOf, questionKindsFor, addQuestion, questionControls, setQuestion, askWords,
   limitsFor, fitToLimits, controlsFor, reachOf, reachOfQuestion, MAX_BOTS, MOMENT_POINTS, canPut, ownQuestion, momentFor, addOwnQuestion, OWN_ANSWERS, bankExample,
 };

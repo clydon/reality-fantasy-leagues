@@ -139,6 +139,8 @@ export interface OneProps {
   /** Over everything else on it: the question to write, the moment to choose; and what of it isn't done yet, in place of the game. */
   lead?: ReactNode;
   undone?: string | null;
+  /** A first move made before it opened, sent with it. */
+  first?: FirstTapped | null;
   saved: boolean;
   onSave: () => void;
   onInvite?: () => void;
@@ -210,7 +212,7 @@ export function One(p: OneProps) {
       open={p.open}
       onClose={p.onBack}
       data="one"
-      foot={<StartIt when={whenSaid(on, spec)} hears={hears(on, spec)} off={off} busy={starting.busy} onStart={() => void starting.start(on, x, null, { late: p.late })} />}
+      foot={<StartIt when={whenSaid(on, spec)} hears={hears(on, spec)} off={off} busy={starting.busy} onStart={() => void starting.start(on, x, p.first ?? null, { late: p.late })} />}
       over={
         <>
           {p.over}

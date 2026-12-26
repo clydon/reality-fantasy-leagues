@@ -184,7 +184,7 @@ One list under What's on: its name, how it stands in words, and everybody's face
 | **Drives by on the night** | tonight's card: I'm in. Nobody's told | 1 |
 | **Casey, who only watches** | the three of them in the table, no plate, Join on the pool | 0 |
 | **A friend an episode behind** | everything as of theirs, "After Episode 4" | 0 |
-| **A couch where nobody plays yet** | "Nobody's playing yet", who watches it; Start a game | 1 |
+| **A couch where nobody plays yet** | What you could play: a story's own question to answer, or a game played out with you all in it, then every kind as a picture (since 2026-12-26: PLAN-play.md, "A show nobody plays yet") | 0 to see it, 1 to start |
 | **A couch of twelve** | the best four, 7 more, and you | 1 |
 | **The season's over** | How we did: who won what | 0 |
 

@@ -1,6 +1,6 @@
 "use client";
 
-// The played-out card on the Games page (docs/PLAN-play.md, "One picker"; the user, 2026-12-26, of the page before this one: "I love this surprise me section"): one kind of game at a time, already
+// The played-out card on the Games page, and at the top of a show's own Games tab while nothing's going there (show/us/play-here.tsx: `tight`). (docs/PLAN-play.md, "One picker"; the user, 2026-12-26, of the page before this one: "I love this surprise me section".) One kind of game at a time, already
 // played out by the engine on the show picked over it (new-game.tsx), with your couch in it, never past your own mark, on the show's picture. Surprise me deals another: none twice till they've
 // all been round. Play it for real is Start a game's own page of it. Which kinds there are: lib/game/wall-kinds.ts; made ahead by server/what-ifs.ts.
 //
@@ -43,8 +43,9 @@ const whyLine = (feel: string, fresh: string | null, line: string) => {
   const one = /[?!.]$/.test(feel) ? feel : `${feel}.`;
   return fresh && one.length + fresh.length < 52 ? `${one} ${fresh}.` : one;
 };
-/** The ones about who goes home and who's still in. Where nobody's voted out they play, and nothing happens in them: everybody right every episode, and "went home" with nobody over it. */
-const GOING = new Set(["pool", "outlast", "coop", "hat", "traitors", "bounty", "lives", "norepeat", "pot", "double", "jackpot", "h2hpicks", "reverse", "confidence"]);
+/** The ones about who goes home and who's still in, by the catalogue's own word (aboutLeaving). Where nobody's voted out this card has nothing to say of them: everybody right every episode, and
+ *  "went home" with nobody over it. */
+const GOING = new Set(Gallery.BASES.filter((b) => Gallery.aboutLeaving(b.spec)).map((b) => b.id));
 /** Of those, the ones you're out of when you miss. */
 const STAYING = new Set(["pool", "outlast", "norepeat"]);
 /** The kinds this phone has seen played on a show, oldest first: a visit opens on another one. A convenience of this browser's; with none
@@ -80,7 +81,7 @@ function dealFrom(ids: string[], o: { last: string | null; dealt: string[]; play
 const WAIT_MS = 9000;
 
 /** `mine`: the couch's games, null till they're read. `hear`: told how to deal another while there's another to deal, for the buttons that do; what it gives back is called once there isn't. */
-export function Surprise({ show, couchId, couch, mine, hear }: { show: HomeShow; couchId: string; couch: number; mine: CouchHub["games"] | null; hear: (deal: () => void) => () => void }) {
+export function Surprise({ show, couchId, couch, mine, hear, door = "games", tight = false }: { show: HomeShow; couchId: string; couch: number; mine: CouchHub["games"] | null; hear: (deal: () => void) => () => void; /** Where it stands, kept with a game it leads to. */ door?: string | null; /** Under a page's own head and over its tabs: its name smaller and its button straight under it, so both are in the first view. */ tight?: boolean }) {
   const seasonId = show.seasonId;
   const { data: list, isLoadingError: noList } = useWhatIfs(seasonId, couchId);
   const data = useShow(seasonId);
@@ -145,7 +146,7 @@ export function Surprise({ show, couchId, couch, mine, hear }: { show: HomeShow;
   });
   const kind = on ? kindOf(on) : null;
   const from = epName(data.words, (list?.through ?? seen(show)) + 1, "short");
-  const play = () => openStartGame({ seasonId, couchId, ready: on, door: "games" });
+  const play = () => openStartGame({ seasonId, couchId, ready: on, door });
   const card = !!kind && !!run && !!data.header && !!data.space;
   const another = card && ids.length > 1;
   useEffect(() => (another ? hear(() => now.current()) : undefined), [another, hear]);
@@ -164,13 +165,13 @@ export function Surprise({ show, couchId, couch, mine, hear }: { show: HomeShow;
     </>
   );
   return (
-    <section aria-label="Played out for you" data-surprise-section={on ?? "none"} data-dealt={dealt.length} className="relative mb-8 mt-3">
+    <section aria-label="Played out for you" data-surprise-section={on ?? "none"} data-dealt={dealt.length} className={`relative ${tight ? "" : "mb-8 mt-3"}`}>
       {card ? (
         <div key={on} className={dealt.length > 1 ? "nd-dealt" : ""}>
-          <Dealt run={{ ...run, name: kind.name, line: byEpisode(kind.line, data.words.episode.toLowerCase()) }} show={data} art={art} from={from} why={whyLine(whyWords(kind.id, couch, data.words.episode.toLowerCase()), played.has(kind.id) || couch < 2 ? null : "Nobody here has played it", byEpisode(kind.line, data.words.episode.toLowerCase()))} onPlay={play} />
+          <Dealt run={{ ...run, name: kind.name, line: byEpisode(kind.line, data.words.episode.toLowerCase()) }} show={data} art={art} from={from} why={whyLine(whyWords(kind.id, couch, data.words.episode.toLowerCase()), played.has(kind.id) || couch < 2 ? null : "Nobody here has played it", byEpisode(kind.line, data.words.episode.toLowerCase()))} onPlay={play} tight={tight} />
         </div>
       ) : (
-        <div aria-busy data-surprise-waiting className="mx-4 h-[620px] animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" />
+        <div aria-busy data-surprise-waiting className={`mx-4 ${tight ? "h-[500px]" : "h-[620px]"} animate-pulse rounded-[4px] bg-card motion-reduce:animate-none`} />
       )}
     </section>
   );
@@ -225,7 +226,7 @@ const linesOf = (name: string) => {
 };
 
 /** One kind of game, played out. */
-function Dealt({ run, show, art, from, why, onPlay }: { run: Run; show: ShowData; art: ReactNode; /** "Ep 10", "Monday": where it would start for real. */ from: string; /** Why this one. */ why: string; onPlay: () => void }) {
+function Dealt({ run, show, art, from, why, onPlay, tight }: { run: Run; show: ShowData; art: ReactNode; /** "Ep 10", "Monday": where it would start for real. */ from: string; /** Why this one. */ why: string; onPlay: () => void; tight: boolean }) {
   const card = useRef<HTMLDivElement>(null);
   // It starts once its card is truly in sight.
   const [seen, setSeen] = useState(false);
@@ -237,15 +238,26 @@ function Dealt({ run, show, art, from, why, onPlay }: { run: Run; show: ShowData
   }, []);
   const r = useRun(run, seen);
   const last = run.weeks[run.weeks.length - 1];
+  const lines = linesOf(run.name);
+  const sizes = lines.length > 1 ? [62, 56, 50, 45, 40] : [108, 100, 92, 84, 76, 70, 64, 58, 52, 47, 42];
+  const play = (
+    <button type="button" data-play-it onClick={onPlay} className={`nd-press mt-1 flex h-[58px] w-full items-center gap-3 px-4 bg-chyron text-chyron-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_13px)_100%,0_100%)]`}>
+      <b className="type-tab flex-1 text-left" style={{ fontSize: 23 }}>
+        Play it for real
+      </b>
+      <span className="type-row font-bold">from {from}</span>
+      <ChevronRight className="mr-2 size-6" strokeWidth={2.75} aria-hidden />
+    </button>
+  );
   return (
     <section data-what-if={run.key} data-at={r.at} data-done={r.done || undefined} className="dark relative isolate text-white">
       <span aria-hidden className={`absolute inset-x-0 -z-10 top-0 block h-[372px] overflow-hidden [mask-image:linear-gradient(180deg,#000_56%,transparent)]`}>{art}</span>
-      <span aria-hidden className={`absolute inset-x-0 -z-10 top-0 h-[372px] bg-[linear-gradient(180deg,rgba(6,8,12,.12)_0%,transparent_24%,rgba(11,14,21,.82)_62%,var(--background)_100%)]`} />
-      <div className={`px-4 ${linesOf(run.name).length > 1 ? "pt-[14px]" : "pt-[44px]"}`}>
+      <span aria-hidden className={`absolute inset-x-0 -z-10 top-0 h-[372px] ${tight ? "bg-[linear-gradient(180deg,rgba(6,8,12,.2)_0%,rgba(11,14,21,.62)_26%,rgba(11,14,21,.86)_62%,var(--background)_100%)]" : "bg-[linear-gradient(180deg,rgba(6,8,12,.12)_0%,transparent_24%,rgba(11,14,21,.82)_62%,var(--background)_100%)]"}`} />
+      <div className={`px-4 ${tight || lines.length > 1 ? "pt-[14px]" : "pt-[44px]"}`}>
         <h1 className="block w-full">
-          {linesOf(run.name).map((l) => (
+          {(tight ? [run.name] : lines).map((l) => (
             <span key={l} className="block w-full">
-              <FitLine sizes={linesOf(run.name).length > 1 ? [62, 56, 50, 45, 40] : [108, 100, 92, 84, 76, 70, 64, 58, 52, 47, 42]} className="type-title leading-[.86] [text-shadow:0_6px_30px_rgba(0,0,0,.45)]">
+              <FitLine sizes={tight ? [64, 58, 52, 47, 42, 38, 34, 30] : sizes} className="type-title leading-[.86] [text-shadow:0_6px_30px_rgba(0,0,0,.45)]">
                 {l}
               </FitLine>
             </span>
@@ -253,17 +265,18 @@ function Dealt({ run, show, art, from, why, onPlay }: { run: Run; show: ShowData
         </h1>
         <p className="mt-2 type-row text-pretty [text-shadow:0_1px_10px_rgba(0,0,0,.8)]">
           {run.line ?? run.plain}
-          <span data-why className="mt-0.5 block type-small text-white/85">{why}</span>
+          {!tight && <span data-why className="mt-0.5 block type-small text-white/85">{why}</span>}
         </p>
       </div>
       <div ref={card}>
         {/* What the picture under it is, before anyone reads a place off it: never a game that's going on. */}
-        <p data-made-up className="mt-3 px-4 type-row font-bold">
+        <p data-made-up className={`${tight ? "mt-1.5" : "mt-3"} px-4 type-row font-bold`}>
           If {names(last)} had played <span className="font-semibold text-white/75">· made up</span>
         </p>
         <RunCard run={run} show={show} r={r} className="mt-2 px-4" />
       </div>
-      <div className="relative mt-2.5 px-4">
+      <div className={`relative px-4 ${tight ? "mt-1.5" : "mt-2.5"}`}>
+        {tight && play}
         <p className="flex min-h-[34px] items-center justify-between">
           <AnimatePresence mode="wait" initial={false}>
             <m.b key={r.done ? "end" : "run"} className="type-tab" style={{ fontSize: 22 }} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.24, ease: EASE }}>
@@ -276,13 +289,7 @@ function Dealt({ run, show, art, from, why, onPlay }: { run: Run; show: ShowData
             </button>
           )}
         </p>
-        <button type="button" data-play-it onClick={onPlay} className={`nd-press mt-1 flex h-[58px] w-full items-center gap-3 px-4 bg-chyron text-chyron-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_13px)_100%,0_100%)]`}>
-          <b className="type-tab flex-1 text-left" style={{ fontSize: 23 }}>
-            Play it for real
-          </b>
-          <span className="type-row font-bold">from {from}</span>
-          <ChevronRight className="mr-2 size-6" strokeWidth={2.75} aria-hidden />
-        </button>
+        {!tight && play}
         <p className="mt-2 type-small text-white/75">
           {last.table.some((x) => x.team.length) ? "Teams dealt at random." : "A bot picked for you."}
           {run.bots ? ` ${run.bots} ${run.bots === 1 ? "bot" : "bots"}.` : ""}

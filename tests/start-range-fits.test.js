@@ -17,6 +17,9 @@ const ENGINE = {
 test("a kind the show can't have says why in plain words; one that's ours to build says nothing", () => {
   for (const [said, why] of Object.entries(ENGINE)) assert.equal(whyNot(why), said);
   assert.equal(whyNot("The show's results don't say who goes home, so nothing says who voted someone out"), "Nobody goes home or wins");
+  // A story's (start-gallery's own words).
+  assert.equal(whyNot("Nobody goes home in a story"), "Nobody goes home or wins");
+  assert.equal(whyNot("Nobody in a story is scored by what they do"), "The characters don’t score points");
   for (const x of ["There's nowhere to choose who you keep yet", "Coming: C8", "Needs its own setup", null]) assert.equal(whyNot(x), null);
 });
 

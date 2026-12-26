@@ -10,8 +10,9 @@ export function MustPlate({
   held,
   busyTitle = title,
   className = "",
+  end,
   ...button
-}: { title: string; line?: ReactNode; ready?: boolean; held?: Pick<ReturnType<typeof useAction>, "state" | "id">; busyTitle?: string } & Omit<ComponentProps<"button">, "title">) {
+}: { title: string; line?: ReactNode; /** At its right: who it's with. */ end?: ReactNode; ready?: boolean; held?: Pick<ReturnType<typeof useAction>, "state" | "id">; busyTitle?: string } & Omit<ComponentProps<"button">, "title">) {
   const busy = held?.state === "busy";
   return (
     <button
@@ -30,6 +31,7 @@ export function MustPlate({
         <b className="type-caption block whitespace-nowrap text-num-lead leading-none">{busy ? busyTitle : title}</b>
         {line && <span className="mt-1 block text-body-small font-semibold leading-tight opacity-80">{line}</span>}
       </span>
+      {end && <span className="mr-3 flex-none">{end}</span>}
     </button>
   );
 }

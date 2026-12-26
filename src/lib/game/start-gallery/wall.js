@@ -22,7 +22,11 @@ const NIGHT_GROUPS = [['quick', 'Quick'], ['team', 'Pick people'], ['bets', 'Bet
 const NIGHT_ORDER = ['see', 'out', 'draft', 'few', 'sheet', 'sip', 'bank', 'traitors', 'majority', 'own', 'coop', 'overunder', 'cap', 'host', 'parlay'];
 /** Room for a word or two more than under a small picture (menu.js KIND_LINES). */
 const LINES = { traitors: 'Two have a secret', calls: 'Who goes, who’s safe', split: 'How the jury votes', majority: 'Say what they’ll say', bank: 'Bet on anything', few: 'Fantasy points', own: 'Ask anything' };
-/** Take a sip (src/lib/game/sip): the watch along's own, with no points and no engine to ask, so it's here on every show and sport, for one night. `aka`: what somebody'd type for it. */
+/** A story's: what somebody can say of an episode nobody's written up yet, then whatever goes by the things somebody's added to count on it. (Trivia is on Tonight for every other show; here it's a game too, with so
+ *  much of the rest about who goes home or what they did.) */
+const STORY_ORDER = ['see', 'majority', 'trivia', 'sip', 'own'];
+const TRIVIA = 'A quiz on the last one';
+/** Take a sip (src/lib/game/sip): the watch along's own, with no points and no engine to ask, so it's here on every show and sport, for one night (on a story, beside the season's too). `aka`: what somebody'd type for it. */
 const SIP = { id: 'sip', name: 'Take a sip', line: 'See it, sip', often: '10 sec', need: null, bots: 0, n: null, aka: ['drinking game', 'drink', 'drinks', 'party game', 'bingo for drinks'] };
 /** Where nobody's voted out, the ones whose line is about who is. (Who's still there after an episode is asked on those shows too, and fits: somebody's fired, somebody leaves.) */
 const NOBODY_GOES = { calls: 'Two guesses' };
@@ -56,22 +60,27 @@ const grouped = (groups, kinds) => ({ groups: groups.map(([id, name]) => ({ id, 
 
 /**
  * A show's wall. `state(id)`: its verdict here for this long ({ state, need, bots }, start-gallery's galleryFor). `one`: just one episode. `each`: how a season's comes round.
+ * On a show nobody's voted out of, a kind that's about who goes home stands after everything that does something there (its verdict's `still`). `story`: it's a story.
  * `own`: your own question can be asked here. `sip`: there's a night of it to watch along. `playing`: the kinds the couch has going here already. `goes`: somebody's voted out on it.
  */
-function showWall({ bases, state, one = false, each = 'Weekly', own = false, playing = new Set(), goes = true, sip = false }) {
+function showWall({ bases, state, one = false, each = 'Weekly', own = false, playing = new Set(), goes = true, sip = false, story = false }) {
   const byId = new Map(bases.map((b) => [b.id, b]));
-  const groups = one ? Object.entries(NIGHT).map(([g, of]) => [g, Object.keys(of)]) : KIND_GROUPS.map((g) => [g.id, g.kinds]);
+  const quiz = one ? 'quick' : 'each';
+  const groups = (one ? Object.entries(NIGHT).map(([g, of]) => [g, Object.keys(of)]) : KIND_GROUPS.map((g) => [g.id, g.kinds])).map(([g, of]) => [g, story && g === quiz ? [...of, 'trivia'] : of]);
   const kinds = groups.flatMap(([group, ids]) =>
     ids.flatMap((id) => {
       const [b, v] = [byId.get(id), state(id)];
       if (!b || !v || !['plays', 'small'].includes(v.state)) return [];
-      const night = one ? NIGHT[group][id] : null;
-      return [{ id, group, name: set(b.name), line: (!goes && NOBODY_GOES[id]) || (night ? night[1] : set(LINES[id] || KIND_LINES[id] || b.plain)), often: night ? night[0] : oftenOf(b.effort, each), need: v.state === 'small' ? v.need : null, bots: (v.state === 'small' && v.bots) || 0, n: numberOf(b) }];
+      const night = one ? (NIGHT[group][id] ?? ['1 min', TRIVIA]) : null;
+      return [{ id, group, name: set(b.name), line: (!goes && NOBODY_GOES[id]) || (night ? night[1] : set(LINES[id] || KIND_LINES[id] || (id === 'trivia' ? TRIVIA : b.plain))), often: night ? night[0] : oftenOf(b.effort, each), need: v.state === 'small' ? v.need : null, bots: (v.state === 'small' && v.bots) || 0, n: numberOf(b) }];
     })
   );
-  if (sip && one) kinds.push({ ...SIP, group: 'quick' });
+  if (sip && (one || story)) kinds.push({ ...SIP, group: quiz, ...(one ? {} : { often: 'Any night' }) });
   if (own) kinds.push({ id: 'own', group: one ? 'quick' : 'each', name: 'Your own', line: LINES.own, often: one ? '1 min' : each, need: null, bots: 0, n: null });
-  return grouped(one ? NIGHT_GROUPS : KIND_GROUPS.map((g) => [g.id, g.name]), led(inOrder(kinds, one ? NIGHT_ORDER : SEASON_ORDER), playing));
+  const order = one ? NIGHT_ORDER : SEASON_ORDER;
+  const all = led(inOrder(kinds, story ? [...STORY_ORDER, ...order.filter((id) => !STORY_ORDER.includes(id))] : order), playing);
+  const still = (k) => !!(state(k.id) || {}).still;
+  return grouped(one ? NIGHT_GROUPS : KIND_GROUPS.map((g) => [g.id, g.name]), [...all.filter((k) => !still(k)), ...all.filter(still)]);
 }
 
 // ---------- a sport's ----------

@@ -61,6 +61,8 @@ export type StartTarget = {
   pickFrom?: string | null;
   /** Open on this kind already made, its first move on it (the wall's Play it for real). */
   ready?: string | null;
+  /** What they've said already to the question it opened on (a story's, on a show's Games tab): theirs in the game, once it's started. */
+  said?: StartSaid | null;
   /** The door it was opened from, kept with the game it leads to ("games": the Games page; none: anywhere else). */
   door?: string | null;
   /** Where its first step's back goes (the sheet it was opened from: a game's, docs/PLAN-sports-polish.md step 3); none: it closes. */
@@ -70,6 +72,12 @@ export type StartTarget = {
   /** Kinds that are always on where it was opened from (a league's week of picks): theirs, in place of starting one. */
   instead?: Record<string, () => void>;
 };
+export interface StartSaid {
+  /** The episode it's about: a game that starts anywhere else doesn't ask it. */
+  episode: number;
+  question: string;
+  says: "yes" | "no";
+}
 export interface StartAlso {
   id: string;
   title: string;
@@ -178,7 +186,7 @@ function StartRouter({ target: asked, onOpenChange }: { target: StartTarget | nu
       error={(wiz.error as Error | null) ?? null}
       couchId={couchId}
       seasonId={target.seasonId}
-      start={{ late, setLate, catchUp, setCatchUp, again: target.again ?? null, screen: target.screen ?? null, length: target.length ?? null, base: target.ready ?? target.base ?? null, bots: target.bots ?? null, back: target.back ?? null, event: target.event ?? null, pickFrom: target.pickFrom ?? null, door: target.door ?? null, also: target.also ?? [], instead: target.instead }}
+      start={{ late, setLate, catchUp, setCatchUp, again: target.again ?? null, screen: target.screen ?? null, length: target.length ?? null, base: target.ready ?? target.base ?? null, bots: target.bots ?? null, back: target.back ?? null, event: target.event ?? null, pickFrom: target.pickFrom ?? null, door: target.door ?? null, said: target.said ?? null, also: target.also ?? [], instead: target.instead }}
     />
   );
 }
