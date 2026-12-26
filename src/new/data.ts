@@ -875,11 +875,13 @@ export function useLeagueRoom(league: string, couchId: string | null, since: Pic
       const query: Record<string, string> = {};
       if (since) Object.assign(query, { since: since.id, at: since.at });
       if (have?.v) query.v = have.v;
+      if (have?.sipAs) query.sip = have.sipAs;
       const on = onGame.get(`${league}|${couchId}`)?.();
       if (on) Object.assign(query, { on: on.event }, on.clock != null ? { clock: String(Math.round(on.clock)) } : {}, on.running ? {} : { still: "1" }, on.told ? { told: "1" } : {});
-      const body = await get<RoomChat | ({ unchanged: true; v: string } & Pick<RoomChat, "here" | "night" | "guest" | "people">)>(roomUrl(league, couchId as string, "", query));
+      const body = await get<RoomChat | ({ unchanged: true; v: string } & Pick<RoomChat, "here" | "night" | "guest" | "people" | "sip" | "sipAs">)>(roomUrl(league, couchId as string, "", query));
+      if (body.sip === "same") body.sip = have?.sip;
       // (Who's on it, and by what letters, is said each time; the lines only when they've changed.)
-      return "unchanged" in body && have ? { ...have, here: body.here, night: body.night, guest: body.guest, people: withPeople(have.people, body.people) } : (body as RoomChat);
+      return "unchanged" in body && have ? { ...have, here: body.here, night: body.night, sip: body.sip, sipAs: body.sipAs, guest: body.guest, people: withPeople(have.people, body.people) } : (body as RoomChat);
     },
     enabled: !!couchId,
     refetchInterval: 5_000,

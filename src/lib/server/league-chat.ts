@@ -100,6 +100,9 @@ export interface RoomChat {
   here?: import("./sports/here").HereOn[];
   /** The game's letters and who's come by them, for the couch. */
   night?: Night;
+  /** Take a sip on it (sip.ts), or that it's what the phone has already; and what it says to tell it by. */
+  sip?: import("./sip").SipRead | null | "same";
+  sipAs?: string;
   /** For somebody who came by them: whose they were, and who everybody is, since none of them's on a couch with them. */
   guest?: { by: string | null; since: string };
   people?: Face[];

@@ -61,6 +61,11 @@ import { slateQuestion } from "./slate";
 import { dayOf } from "@/lib/sports/hide";
 import { SquaresBoard } from "./squares";
 import { openMakeGame } from "./make-open";
+import { SipFoot } from "../sip/foot";
+import { SipEnd } from "../sip/end";
+import { openSip } from "../sip/host";
+import { heardSip, sipApi, type SipPlace } from "../sip/table";
+import { gameDay } from "../sip/when";
 import { periodOf } from "./scorebug";
 import { noteSeen, showScore, useHeldKnown, useHideSportsKnown, useNow, useScoreWaits, useShownScores } from "./scores";
 import { LiveTabs, WatchStats } from "./watch-stats";
@@ -2102,6 +2107,31 @@ function LiveChat(p: {
   const follows = useYourTeams().data;
   // Half a line typed is still there when the phone closes the app and it's opened again (in-hand.ts).
   const [draft, setDraft] = useInHand("draft", "", (x) => typeof x === "string");
+  const [typing, setTyping] = useState(false);
+  // Take a sip on it (src/new/sip): the couch's comes with its talk; by yourself, it's asked for once.
+  const sipPlace = useMemo<SipPlace>(() => ({ league: p.league, event: p.event, couchId: p.couchId }), [p.league, p.event, p.couchId]);
+  const sips = !p.onLeave && !p.ended && (p.just || !!p.couchId || !p.room);
+  const sipSaid = roomRead.data?.sip;
+  useEffect(() => {
+    if (sipPlace.couchId) heardSip(sipPlace, sipSaid === "same" ? undefined : sipSaid);
+    else void sipApi.read(sipPlace, null).catch(() => {});
+  }, [sipPlace, sipSaid]);
+  const sipAt = p.live || !Number.isFinite(p.moment) ? ("live" as const) : p.moment;
+  const momentNow = useRef(sipAt);
+  useEffect(() => {
+    momentNow.current = sipAt;
+  });
+  const members = useCurrentCouch(useHome().data)?.members;
+  const openDeal = () =>
+    openSip({
+      place: sipPlace,
+      name: p.name,
+      when: gameDay(p.eventAt),
+      on: { league: p.league },
+      couch: (members ?? []).map((m) => ({ id: m.userId, name: m.name })),
+      at: () => (momentNow.current === "live" ? Date.now() : momentNow.current),
+      onWatch: () => {},
+    });
   const { all: unsent, waiting } = useOutbox();
   const came = useRedditPacer({ pool: !p.reddit || off || p.paused ? NO_COMMENTS : p.reddit.comments, live: p.live, moment: p.momentAt, delay: redditDelay(p.live), catchUp: REDDIT_BACK });
   // One that came while you were live is out of sight once you've set your place earlier in the game, a minute short of there.
@@ -2255,6 +2285,8 @@ function LiveChat(p: {
       {p.above}
       {p.byPoints ? <CallTally label="Tonight:" rows={topOf(p.tally).map((r) => ({ ...r, points: r.bank ?? 0 }))} /> : <CallTally rows={p.tally.map((r) => ({ ...r, points: r.right }))} />}
 
+      {sips && <SipFoot place={sipPlace} at={sipAt} hidden={typing || p.paused || p.over} onUp={() => p.overview.onShelf(false)} />}
+      {sips && <SipEnd place={sipPlace} over={p.over} name={p.name} on={{ league: p.league }} game />}
       {/* What you say, the door to making a game, send. Nothing once you aren't in it. */}
       <form
         hidden={!!p.ended}
@@ -2263,21 +2295,23 @@ function LiveChat(p: {
           e.preventDefault();
           void send();
         }}
-        className={`relative z-20 flex-none grid-cols-[1fr_44px] items-center gap-2 border-t border-border bg-background px-3 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-2 ${p.ended ? "hidden" : "grid"}`}
+        className={`relative z-20 flex-none grid-cols-[1fr_44px] items-center gap-2 border-t border-border bg-background px-3 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-2 [[data-sip-foot]+&]:border-t-0 ${p.ended ? "hidden" : "grid"}`}
       >
         <input
           data-sport-chat-input
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
+          onFocus={() => setTyping(true)}
+          onBlur={() => setTyping(false)}
           disabled={!says}
           placeholder={p.just || p.onLeave ? "Say something…" : !p.couchId ? "Chat's for a couch's games" : "Tell your friends…"}
           maxLength={p.onLeave ? 140 : 500}
           aria-label="Chat"
-          className={`h-11 min-w-0 rounded-full bg-card px-4 text-body outline-none placeholder:text-muted-foreground focus:outline-1 focus:outline-foreground disabled:opacity-60 ${(p.just || p.onLeave) && !draft.trim() ? "col-span-2" : ""}`}
+          className={`h-11 min-w-0 rounded-full bg-card px-4 text-body outline-none placeholder:text-muted-foreground focus:outline-1 focus:outline-foreground disabled:opacity-60 ${p.onLeave && !draft.trim() ? "col-span-2" : ""}`}
         />
         {/* Make a game at your moment (docs/PLAN-make-a-game.md step 4: the live view's door; its calls come with step 5). It's the couch's, who hear of
-            it: by yourself, or on somebody else's, there's none. */}
-        <button type="button" hidden={!!draft.trim() || p.just || !!p.onLeave} data-live-calls data-make-door={p.event} aria-label="Make a game on this" onClick={() => openMakeGame({ league: p.league, event: p.event })} className="nd-press grid size-11 place-items-center rounded-full bg-card text-foreground">
+            it: by yourself there's only a sip to take, and on somebody else's there's none. */}
+        <button type="button" hidden={!!draft.trim() || !!p.onLeave} data-live-calls data-make-door={p.event} aria-label="Make a game on this" onClick={() => (p.just || !p.couchId ? openDeal() : openMakeGame({ league: p.league, event: p.event, sip: openDeal }))} className="nd-press grid size-11 place-items-center rounded-full bg-card text-foreground">
           <Gamepad2 className="size-[22px]" aria-hidden />
         </button>
         <button type="submit" hidden={!draft.trim()} data-sport-chat-send aria-label="Send" disabled={!draft.trim() || !says} className="grid size-11 place-items-center rounded-full bg-plate text-plate-foreground disabled:bg-card disabled:text-muted-foreground">

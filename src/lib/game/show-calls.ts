@@ -258,7 +258,7 @@ const IS_WORDS = new Set(["in", "on", "at", "out", "put", "named", "sent", "chos
  * The label as "Who ___?" and "How many ___ tonight?" take it; null for anything that isn't a verb phrase about someone (a sentence,
  * "A guest complains ...", "Crew members continue ..."; a role's condition, "As a Traitor, ..."), which the calls say as it's written.
  */
-function phraseOf(label: string, question?: string | null): { one: string; many: string } | null {
+export function phraseOf(label: string, question?: string | null): { one: string; many: string } | null {
   const words = label.trim().split(/\s+/);
   const first = (words[0] ?? "").toLowerCase();
   const rest = words.slice(1).join(" ");

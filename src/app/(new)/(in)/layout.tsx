@@ -5,6 +5,7 @@ import { SessionProvider } from "@/new/session";
 import { ReadOnlyLayer } from "@/new/read-only";
 import { CouchSheets } from "@/new/couch/couch-sheets";
 import { StartGameSheets } from "@/new/couch/start-game";
+import { SipSheets } from "@/new/sip/host";
 import { PlanSheets } from "@/new/couch/watch-plans";
 import { BingoSheets } from "@/new/show/bingo";
 import { CallSheets } from "@/new/show/calls";
@@ -88,6 +89,7 @@ export default async function SignedInLayout({ children }: { children: React.Rea
         <PassReturn />
       </Suspense>
       <StartGameSheets />
+      <SipSheets />
       <PlanSheets />
       <EpisodeGifSheets />
       <CallSheets />

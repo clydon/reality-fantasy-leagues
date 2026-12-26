@@ -137,6 +137,7 @@ function WithMatch(p: SportWallProps & { game: MatchGame & { id: string } }) {
 
 function Standing(p: SportWallProps & { made?: Made[]; onMade?: (k: WallKind) => void; line?: number | null }) {
   const { gm, input, sport, bases, game, marks, at, forYou } = p;
+  const sip = !!p.onSip;
   const page = !!useOnPage();
   const { league } = sport;
   const lengths = useMemo(() => sportLengths({ input, sport, bases, game }), [input, sport, bases, game]);
@@ -194,10 +195,10 @@ function Standing(p: SportWallProps & { made?: Made[]; onMade?: (k: WallKind) =>
         lengths.flatMap((l) => {
           if (l.id !== len?.id && !every) return [];
           const one = (id: string) => ((s) => !!s && gm.check(withSpan(s, { from: input.from, to: input.from }), input.pg).ok)(sport.specs.get(id));
-          return [[l.id as SportLen, sportWall({ bases, state: (id) => (forYou ? forYou(id, sport.verdicts.get(id), { from: input.from, to: null }) : sport.verdicts.get(id)), away: (id) => sport.away.has(id) && !!game?.id, week: one, len: l.id as SportLen, daily, theirs: l.name === "Every game", made: l.id === "game" ? made : l.id === "season" ? theirs : [], own: p.own && l.id !== "season", playing: p.playing })] as const];
+          return [[l.id as SportLen, sportWall({ bases, state: (id) => (forYou ? forYou(id, sport.verdicts.get(id), { from: input.from, to: null }) : sport.verdicts.get(id)), away: (id) => sport.away.has(id) && !!game?.id, week: one, len: l.id as SportLen, daily, theirs: l.name === "Every game", made: l.id === "game" ? made : l.id === "season" ? theirs : [], own: p.own && l.id !== "season", playing: p.playing, sip })] as const];
         })
       ),
-    [lengths, len?.id, every, bases, sport, game?.id, gm, input, daily, made, theirs, p.own, p.playing, forYou]
+    [lengths, len?.id, every, bases, sport, game?.id, gm, input, daily, made, theirs, p.own, p.playing, forYou, sip]
   );
   const wall = (len && walls.get(len.id as SportLen)) || NONE;
   const beyond = useMemo(() => {
@@ -207,6 +208,7 @@ function Standing(p: SportWallProps & { made?: Made[]; onMade?: (k: WallKind) =>
   const pick = (k: WallKind) => {
     const l = (k as { len?: SportLen }).len ?? (len.id as SportLen);
     if (k.id === "own") return p.onOwn();
+    if (k.id === "sip") return p.onSip?.();
     if (k.id === "mk-season") return mine && mark && p.onTeamSeason(k, { id: mine.id, short: mark.short });
     if (k.id === "mk-meet") return meet && p.onMeetings(k, meet);
     if (k.id === "mk-wins") return setCalling(true);

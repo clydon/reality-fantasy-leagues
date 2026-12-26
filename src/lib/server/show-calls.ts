@@ -38,6 +38,7 @@ import { couchResults, groupsAt, researchEarly, researchFinalAt, scoreBook } fro
 import { firstAfter, type NightNext } from "./night";
 import { notifyShowCall } from "./push-events";
 import { DEFAULT_RUNTIME_MIN, seasonSchedules } from "./schedule";
+import { heardBy, sipRead, type SipRead } from "./sip";
 import { watchAccess } from "./watch-along";
 import { factContextKept, quoteWord } from "./episode-facts";
 import * as Facts from "@/lib/game/formats/episode-facts.js";
@@ -286,9 +287,15 @@ export interface CallsRead {
   calls: CallView[];
   /** Calls tonight: each person's right calls among the decided ones you may see. */
   tally: { who: string; name: string; you: boolean; points: number }[];
+  /** Take a sip on it, as you may see it (sip.ts); null: nobody's dealt one. */
+  sip: SipRead | null;
   /** When this answer next changes with nothing written (night.ts, PLAN-settle-once step 4a): read again then. */
   next?: NightNext;
 }
+
+/** Take a sip on the episode, on the couch they're heard by there: watched privately, or not on their shows, their own. */
+const sipOn = async (user: SessionUser, seasonId: string, n: number, couch: string | null, aired: number, at: number | null) =>
+  sipRead(user, { season: { id: seasonId, n }, couch: await heardBy(user.id, seasonId, couch), aired }, at);
 
 /**
  * What's offered at your point (`at`: your clock, ms; none outside the live view) and the episode's calls as you may see them:
@@ -299,7 +306,7 @@ export async function callsRead(user: SessionUser, seasonId: string, couchId: st
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
   const { n, couch, aired, before } = await callAccess(user, seasonId, couchId, nIn, now);
   const at = before || q.at === undefined || q.at === null || q.at === "" ? null : Math.min(msParam(q.at, "at"), aired);
-  const [results, where, finalAt, endMs, soon] = await Promise.all([
+  const [results, where, finalAt, endMs, soon, sipping] = await Promise.all([
     before ? Promise.resolve([]) : resultsFor(seasonId, n, couch, user.id),
     progress(user.id, seasonId, n),
     researchFinalAt(seasonId, n),
@@ -312,6 +319,7 @@ export async function callsRead(user: SessionUser, seasonId: string, couchId: st
           [seasonId, n, couch, user.id]
         )
       : Promise.resolve(null),
+    before ? null : sipOn(user, seasonId, n, couch, aired, at),
   ]);
   // researchEarly's rule, on the final time read once.
   const early = finalAt !== null && Date.now() < finalAt;
@@ -400,10 +408,10 @@ export async function callsRead(user: SessionUser, seasonId: string, couchId: st
   // lookAgain): further off, it would say when something's been called or scored.
   const taps = results.flatMap((r) => r.taps.filter((tap) => !tap.takenBack).flatMap((tap) => [tap.at, tap.at + LATE_MS]));
   const next: NightNext = {
-    ms: at === null ? null : lookAgain(firstAfter([...moments, ...taps, endMs], at), at),
+    ms: at === null ? null : lookAgain(firstAfter([...moments, ...taps, endMs, sipping?.next], at), at),
     wall: firstAfter([soon?.rows[0]?.t ? Number(soon.rows[0].t) + 10_000 + 250 : null, early ? finalAt : null], now.getTime()),
   };
-  return { offers, people, out: [...goneAt(results, where.seen ? Infinity : at ?? 0)], calls: views, tally: t.map((x) => ({ who: x.userId, name: names.get(x.userId)?.name ?? "Someone", you: !!names.get(x.userId)?.you, points: x.points })), next };
+  return { offers, people, out: [...goneAt(results, where.seen ? Infinity : at ?? 0)], calls: views, tally: t.map((x) => ({ who: x.userId, name: names.get(x.userId)?.name ?? "Someone", you: !!names.get(x.userId)?.you, points: x.points })), sip: sipping?.sip ?? null, next };
 }
 
 export interface MakeBody {

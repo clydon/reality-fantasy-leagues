@@ -12,15 +12,17 @@ const SEASON_ORDER = ['fantasy', 'outlast', 'draft', 'pool', 'sheet', 'few', 'ba
 /** One night's: by what you'd say you want to do in it, the quickest first. A kind that's only itself over a few episodes (two misses, a new team halfway, first to 50) isn't here; its own
  *  page still takes it down to one. [how long it takes you before it starts, a line of its own where the season's wouldn't be so] */
 const NIGHT = {
-  quick: { out: ['10 sec', 'Pick one'], sheet: ['1 min', 'About tonight'], own: ['1 min', 'Ask anything'], overunder: ['10 sec', 'Higher or lower?'], pool: ['10 sec', 'Pick 1 who stays'], most: ['10 sec', 'Name one person'], confidence: ['2 min', 'Rank who goes'], pot: ['10 sec', 'Right ones share'], calls: ['1 min', 'Who goes, who’s safe'], beatbot: ['10 sec', 'Outguess it'], solo: ['10 sec', 'Just you'], bingo: ['1 min', 'Tick what happens'] },
+  quick: { out: ['10 sec', 'Pick one'], sheet: ['1 min', 'About tonight'], sip: ['10 sec', 'See it, sip'], own: ['1 min', 'Ask anything'], overunder: ['10 sec', 'Higher or lower?'], pool: ['10 sec', 'Pick 1 who stays'], most: ['10 sec', 'Name one person'], confidence: ['2 min', 'Rank who goes'], pot: ['10 sec', 'Right ones share'], calls: ['1 min', 'Who goes, who’s safe'], beatbot: ['10 sec', 'Outguess it'], solo: ['10 sec', 'Just you'], bingo: ['1 min', 'Tick what happens'] },
   team: { draft: ['5 min', '3 people each'], few: ['1 min', 'Fantasy points'], cap: ['3 min', '$100 for a team'], picks: ['10 sec', 'Get their points'], onemoment: ['1 min', 'One thing scores'], bestball: ['1 min', 'Your best 3 count'], objectives: ['1 min', 'Hit the goals'], reverse: ['1 min', 'First out scores'], auction: ['5 min', 'Bid for people'] },
   bets: { bank: ['2 min', 'Bet on guesses'], parlay: ['1 min', 'Both right: ×3'], props: ['2 min', 'A few bets'], double: ['10 sec', 'Risk your points'] },
   twist: { traitors: ['5 min', 'Two have a secret'], majority: ['1 min', 'Say what they’ll say'], coop: ['1 min', 'You vs the show'], host: ['3 min', 'You ask'], teams: ['5 min', 'Split into sides'], h2hpicks: ['10 sec', 'Pick vs pick'], bounty: ['5 min', 'Vote theirs out'] },
 };
 const NIGHT_GROUPS = [['quick', 'Quick'], ['team', 'Pick people'], ['bets', 'Bets'], ['twist', 'Twists']];
-const NIGHT_ORDER = ['out', 'draft', 'few', 'sheet', 'bank', 'traitors', 'majority', 'own', 'coop', 'overunder', 'cap', 'host', 'parlay'];
+const NIGHT_ORDER = ['out', 'draft', 'few', 'sheet', 'sip', 'bank', 'traitors', 'majority', 'own', 'coop', 'overunder', 'cap', 'host', 'parlay'];
 /** Room for a word or two more than under a small picture (menu.js KIND_LINES). */
 const LINES = { traitors: 'Two have a secret', calls: 'Who goes, who’s safe', split: 'How the jury votes', majority: 'Say what they’ll say', bank: 'Bet on anything', few: 'Fantasy points', own: 'Ask anything' };
+/** Take a sip (src/lib/game/sip): the watch along's own, with no points and no engine to ask, so it's here on every show and sport, for one night. `aka`: what somebody'd type for it. */
+const SIP = { id: 'sip', name: 'Take a sip', line: 'See it, sip', often: '10 sec', need: null, bots: 0, n: null, aka: ['drinking game', 'drink', 'drinks', 'party game', 'bingo for drinks'] };
 /** Where nobody's voted out, the ones whose line is about who is. (Who's still there after an episode is asked on those shows too, and fits: somebody's fired, somebody leaves.) */
 const NOBODY_GOES = { calls: 'Two guesses' };
 
@@ -53,9 +55,9 @@ const grouped = (groups, kinds) => ({ groups: groups.map(([id, name]) => ({ id, 
 
 /**
  * A show's wall. `state(id)`: its verdict here for this long ({ state, need, bots }, start-gallery's galleryFor). `one`: just one episode. `each`: how a season's comes round.
- * `own`: your own question can be asked here. `playing`: the kinds the couch has going here already. `goes`: somebody's voted out on it.
+ * `own`: your own question can be asked here. `sip`: there's a night of it to watch along. `playing`: the kinds the couch has going here already. `goes`: somebody's voted out on it.
  */
-function showWall({ bases, state, one = false, each = 'Weekly', own = false, playing = new Set(), goes = true }) {
+function showWall({ bases, state, one = false, each = 'Weekly', own = false, playing = new Set(), goes = true, sip = false }) {
   const byId = new Map(bases.map((b) => [b.id, b]));
   const groups = one ? Object.entries(NIGHT).map(([g, of]) => [g, Object.keys(of)]) : KIND_GROUPS.map((g) => [g.id, g.kinds]);
   const kinds = groups.flatMap(([group, ids]) =>
@@ -66,13 +68,14 @@ function showWall({ bases, state, one = false, each = 'Weekly', own = false, pla
       return [{ id, group, name: set(b.name), line: (!goes && NOBODY_GOES[id]) || (night ? night[1] : set(LINES[id] || KIND_LINES[id] || b.plain)), often: night ? night[0] : oftenOf(b.effort, each), need: v.state === 'small' ? v.need : null, bots: (v.state === 'small' && v.bots) || 0, n: numberOf(b) }];
     })
   );
+  if (sip && one) kinds.push({ ...SIP, group: 'quick' });
   if (own) kinds.push({ id: 'own', group: one ? 'quick' : 'each', name: 'Your own', line: LINES.own, often: one ? '1 min' : each, need: null, bots: 0, n: null });
   return grouped(one ? NIGHT_GROUPS : KIND_GROUPS.map((g) => [g.id, g.name]), led(inOrder(kinds, one ? NIGHT_ORDER : SEASON_ORDER), playing));
 }
 
 // ---------- a sport's ----------
 
-const SPORT_GROUPS = [['fantasy', 'Pick players'], ['pools', 'Picks'], ['predict', 'Guesses'], ['bets', 'Bets'], ['versus', 'Duels']];
+const SPORT_GROUPS = [['fantasy', 'Pick players'], ['pools', 'Picks'], ['predict', 'Guesses'], ['bets', 'Bets'], ['versus', 'Duels'], ['silly', 'For laughs']];
 const SPORT_LINES = {
   'sp-league': 'Head to head', 'sp-points': 'Fantasy points', 'sp-bestball': 'No lineup to set', 'sp-cats': 'Win the most stats', 'sp-roto': 'Ranked in every stat', 'sp-guillotine': 'Lowest is out', 'sp-keeper': 'Keep your stars', 'sp-auction': 'Bid for players',
   'sp-week-draft': '3 players each', 'sp-game-draft': '3 players each', 'sp-playoff-draft': '8 for the playoffs', 'sp-pickem': 'Who wins each', 'sp-pickem-team': 'Pick a side', 'sp-confidence': 'Rank your picks', 'sp-h2h-pickem': 'Your picks vs theirs',
@@ -81,7 +84,7 @@ const SPORT_LINES = {
 };
 const SPORT_MINS = { 'sp-pickem-team': '10 sec', 'sp-game-draft': '5 min', 'sp-week-draft': '5 min', 'sp-ou': '10 sec', 'sp-margin': '10 sec', 'sp-bank': '2 min', 'sp-pickem': '2 min', 'sp-confidence': '3 min', 'sp-h2h-pickem': '2 min', 'sp-totals': '2 min', 'ev-draft': '5 min' };
 const SPORT_ORDER = {
-  game: ['sp-game-draft', 'mk-winner', 'sp-pickem-team', 'sp-pick-a-few', 'mk-pool', 'sp-scorer-pool', 'sp-props', 'sp-squares', 'mk-total', 'sp-ou', 'sp-bank', 'sp-margin', 'sp-parlay', 'mk-most', 'mk-player', 'own'],
+  game: ['sp-game-draft', 'mk-winner', 'sp-pickem-team', 'sp-pick-a-few', 'sip', 'mk-pool', 'sp-scorer-pool', 'sp-props', 'sp-squares', 'mk-total', 'sp-ou', 'sp-bank', 'sp-margin', 'sp-parlay', 'mk-most', 'mk-player', 'own'],
   week: ['sp-week-draft', 'sp-pickem', 'sp-confidence', 'sp-h2h-pickem', 'sp-totals'],
   season: ['sp-league', 'sp-points', 'sp-bestball', 'sp-guillotine', 'sp-cats', 'sp-roto', 'sp-auction', 'sp-pickem', 'mk-season', 'mk-meet', 'sp-confidence', 'sp-h2h-pickem', 'sp-totals', 'sp-weeks', 'sp-hr-pool', 'mk-wins'],
 };
@@ -96,7 +99,7 @@ const SAME_ASK = { 'mk-winner': 'sp-pickem-team', 'mk-total': 'sp-ou', 'mk-pool'
  * A sport's wall for one of its three lengths. `state(id)`: its verdict on this page; `away(id)`: a kind made for one team's games, which opens on the matchup's. `week(id)`: it plays over one
  * week. `made`: the matchup's or the team's own kinds, `{ id, group, name, line }`, each in place of the catalogue's that asks the same. `theirs`: the page is one team's games, not a league's.
  */
-function sportWall({ bases, state, away = () => false, week = () => true, len, daily = false, theirs = false, made = [], own = false, playing = new Set() }) {
+function sportWall({ bases, state, away = () => false, week = () => true, len, daily = false, theirs = false, made = [], own = false, playing = new Set(), sip = false }) {
   const instead = new Set(made.map((m) => SAME_ASK[m.id]).filter(Boolean));
   const often = (b) => (len === 'season' ? oftenOf(b.effort, daily ? 'Daily' : 'Weekly') : SPORT_MINS[b.id] || '1 min');
   const lens = [...SPORT_LENS[len], ...(theirs && len === 'season' ? ['Their games'] : [])];
@@ -109,12 +112,13 @@ function sportWall({ bases, state, away = () => false, week = () => true, len, d
     return [{ id: b.id, group: b.cat, name: set(b.name), line: set(SPORT_LINES[b.id] || b.plain), often: often(b), need: v.state === 'small' ? v.need : null, bots: (v.state === 'small' && v.bots) || 0, n: numberOf(b) }];
   });
   for (const m of made) kinds.push({ often: len === 'season' ? 'Once' : '10 sec', need: null, bots: 0, n: null, ...m });
+  if (sip && len === 'game') kinds.push({ ...SIP, group: 'silly' });
   if (own) kinds.push({ id: 'own', group: 'predict', name: 'Your own', line: LINES.own, often: '1 min', need: null, bots: 0, n: null });
   return grouped(SPORT_GROUPS, led(inOrder(kinds, SPORT_ORDER[len]), playing));
 }
 
 /** Every kind in the order it stands, for who's drawn on it (src/new/covers/cast.ts): a few people on from the one before. */
-const KIND_ORDER = [...new Set([...SEASON_ORDER, ...KIND_GROUPS.flatMap((g) => g.kinds), 'out', 'own', ...SPORT_ORDER.season, ...SPORT_ORDER.week, ...SPORT_ORDER.game])];
+const KIND_ORDER = [...new Set([...SEASON_ORDER, ...KIND_GROUPS.flatMap((g) => g.kinds), 'out', 'sip', 'own', ...SPORT_ORDER.season, ...SPORT_ORDER.week, ...SPORT_ORDER.game])];
 
 const plain = (s) => String(s || '').toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9$×]+/g, ' ').trim();
 /**
@@ -128,7 +132,7 @@ function findKinds(q, kinds, bases) {
   const out = [];
   kinds.forEach((k, i) => {
     const b = byId.get(k.id);
-    const [name, aka, does] = [plain(k.name), plain(((b && b.aka) || []).join(' ')), plain(`${k.line} ${(b && b.plain) || ''} ${(b && b.about) || ''}`)];
+    const [name, aka, does] = [plain(k.name), plain(((b && b.aka) || k.aka || []).join(' ')), plain(`${k.line} ${(b && b.plain) || ''} ${(b && b.about) || ''}`)];
     let score = 0;
     for (const w of words) {
       const s = has(name, w) ? 9 : has(aka, w) ? 5 : has(plain(k.line), w) ? 3 : has(does, w) ? 1 : 0;

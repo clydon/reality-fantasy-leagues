@@ -294,6 +294,32 @@ rest to look at), check-calls-no-409 6.
 **Left: step 5** (BACKLOG 364): For now fitted to what's next at your point (the segment coming up, who's in danger), after the main
 session merges `calls` with `fixes` (one push before Survivor 51's Episode 12, Wednesday 2026-12-09, on the user's OK).
 
+## Take a sip (2026-12-26, branch `sip`)
+
+The user: a drinking game, "perfect for all shows", where scoring yourself is fine because it's silly. The drawing is
+`story-games`' `src/new/dev/scripted-lab/sip.tsx`. Everybody's dealt one thing that happens on this show, and there's one for everybody;
+it happens, whoever sees it taps it, and the watch along says whose sip it is. No points, nobody wins, nothing's looked up, whoever
+tapped is believed and Undo is right there. **It never says who had what, never ranks people, and never says "drink", "shot" or
+"chug"** (tests/sip.test.js holds the cards to that).
+
+- **It lives on the night, as a call does** (migration 0531: `sip_games`, one a couch an episode or a real game; `sip_taps`), so it's in
+  no Games tab and costs an open watch along no request of its own: `callsRead` brings it on a show, `/api/sports/league/chat` on a game.
+- **The cards** (`src/lib/game/sip/`): the show's own moments from its rulebook (`own.ts`: only what's come in the episodes before
+  tonight's, said as somebody would, never a role, a way out or a result), then its kind's list (`lists.ts`: competition, reality, story,
+  talk, nine sports and any other; a competition's votes, secrets, judges and teams bring cards of their own), then what somebody types.
+  No show's named in the code and no host is: the app doesn't know who hosts what, so a card says "The host".
+- **The deal** (`deal.ts`): a card each up to five people, then they share; own card and everybody's come to ten at the most by the
+  numbers shown. On the table, a new deal is everybody's, the old cards keep their count, and Undo puts them back.
+- **Each person's own clock:** a tap reaches somebody once they've got to where it was tapped. Two people within 8 seconds of it, or at once
+  by the wall's clock on two televisions up to a minute apart, are one sip. Words somebody wrote wait for whoever isn't there yet.
+- **Screens** (`src/new/sip/`): the tiles and whose sip it is (`foot.tsx`), the deal (`deal-page.tsx`), the end (`end.tsx`: once, what the show
+  did), the row in Make a game (`door.tsx`), and a tile in Start a game's one-night wall (`start-gallery/wall.js`).
+- **Checks:** tests/sip.test.js; `scripts/dev-test/check-take-a-sip.js` over the routes; `scripts/dev-test/sip-look.js` draws every screen on
+  real shows and a replayed game, for one, three and twelve.
+- **Not in a party or a public room.** It'd take: a table and its taps kept in the room (`rooms/src/room.ts`, two messages in `protocol.ts`:
+  lay it, tap it), the rules shared as they are (deal.ts is pure), each tap held by how far behind each television says it is, as the
+  questions are, and in a public room no typed cards and enough people saying so before it's a sip (`enoughOf`).
+
 ## Noticed, not done
 
 - A result for an earlier occurrence scored late (after a call was made) can match the call in step 1's time rule; the shortcut's
