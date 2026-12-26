@@ -131,10 +131,12 @@ async function main() {
   try {
     for (const g of list) {
       const runs = await as(g.user, g);
-      // (A write that changes nothing, first: what was waiting for one, a pick that's overdue filled in, is done before anything's looked at.)
+      // (A place somebody hasn't filled is filled in for them as the next one shuts, theirs to change till it airs: shut and opened again first, so that's been done before anything's looked at. Where it
+      // can't be shut by hand, a write that changes nothing.)
       const found = (await runs.read(g.leagueId)).body;
-      const asIs = ["join.join", "pace", "byhand"].find((k) => found.open?.[k]);
-      if (asIs) await runs.tap(g.leagueId, [tapBack(found, asIs)]);
+      const asIs = ["byhand", "join.join", "pace"].find((k) => found.open?.[k]);
+      if (asIs === "byhand") await runs.undo((await runs.tap(g.leagueId, [{ run: ["lock", found.run.lock.state === "locked" ? "auto" : "locked"] }])).body.batch);
+      else if (asIs) await runs.tap(g.leagueId, [tapBack(found, asIs)]);
       const first = (await runs.read(g.leagueId)).body;
       if (!first.spec) { check(false, `${g.id}: its settings`, JSON.stringify(first)); continue; }
       // Somebody's asked for somebody, where a week's on: what they've asked for has to be there after.
