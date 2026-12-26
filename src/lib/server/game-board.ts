@@ -596,8 +596,10 @@ export async function saveBoard(user: SessionUser, seasonId: string, couchId: st
   await withLeagueLock(leagueId, async (s, client) => {
     const phases = await leaguePhases(client, leagueId, seasonId);
     const sent = await earlier(client, leagueId, user.id, batch);
-    for (const u of sent.undos) await takeBack(client, leagueId, seasonId, s, u);
     const all = lastOfEach([...sent.taps, ...taps], (t) => t);
+    // How everybody stands, for the guard on all of it: as it's stored, before what this sheet has done is taken back to be done again.
+    const played = all.every(quiet) ? null : await standsAt(client, leagueId, s);
+    for (const u of sent.undos) await takeBack(client, leagueId, seasonId, s, u);
     const before = copyJson(s.settings) as unknown as Record<string, unknown>;
     const asked = questionIds(s);
     whole = structuredClone((StateLogic.gameOf(s) as unknown as Spec).ask ?? []);
@@ -605,9 +607,8 @@ export async function saveBoard(user: SessionUser, seasonId: string, couchId: st
     let lock: EpisodeLockUndo | null = null;
     // What only a game nobody's moved in takes, and what the catalogue reads to make it: worked out once, the first time one's asked for.
     const made: Tap[] = [];
-    // And what a game that's on takes of the catalogue's; and how everybody stood, for the guard on all of it.
+    // And what a game that's on takes of the catalogue's.
     const on: Tap[] = [];
-    const played = all.every(quiet) ? null : await standsAt(client, leagueId, s);
     const first = structuredClone(StateLogic.gameOf(s)) as unknown as Record<string, unknown>;
     let ctx: SpecContext | null = null;
     const league = header?.sportsLeague ?? null;
@@ -639,7 +640,7 @@ export async function saveBoard(user: SessionUser, seasonId: string, couchId: st
         pg = await factsAt(span, o.gone + 1);
         const can = safeOpen({ s, spec: StateLogic.gameOf(s) as unknown as Spec, pg, gone: o.gone, answers: await answersIn(leagueId, s, o.gone, client) });
         if (!isOpen(can, soon)) throw new HttpError(409, "That can’t change now");
-        if (putSafe(s, t, can, pg, ctx!)) on.push(t);
+        if (putSafe(s, t, can, pg, ctx!, o.gone + 1)) on.push(t);
         continue;
       }
       if (!key || !isOpen(open, key)) throw new HttpError(409, StateLogic.GhostLogic.lockedDown(s) ? FROZEN : span.over ? "It’s over: nothing in it changes now" : you === "helps" ? "Only whoever runs this game changes that" : "That can’t change now");

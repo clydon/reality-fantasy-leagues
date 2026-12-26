@@ -869,8 +869,9 @@ function answersPhrases(given, parlays, put, bank, s, w) {
     put(` Right on ${listOf(legs)} together: ${{ 2: 'double', 3: 'triple', 4: 'quadruple' }[p.times] || `${p.times} times`} the points.`, 'score');
   }
 }
-/** When a question is asked, as How it works says it (A7's windows too). */
+/** When a question is asked, as How it works says it (A7's windows too); one put in while the game was on, from when. */
 function whenWords(q, w, each) {
+  if (Number.isInteger(q.since) && q.asked !== 'once') return `From ${cap(w.part)} ${q.since}, ${lowerFirst(whenWords({ ...q, since: undefined }, w, each))}`;
   if (q.asked === 'each') return Number.isInteger(q.over) && q.over > 1 ? `Before each ${w.part}, about it and the next ${say(q.over - 1)}: ` : `Before each ${w.part}: `;
   if (q.asked === 'every') return `Every ${say(q.every)} ${w.parts}, before the first: `;
   if (q.asked === 'phase') return 'Once a phase, as it begins: ';

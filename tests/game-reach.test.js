@@ -36,6 +36,7 @@ const NOT_SET = {
   // What a kind of question is made with.
   "ask[].card": "made with it", "ask[].draw": "made with it", "ask[].confidence": "made with it", "ask[].shown": "made with it",
   "ask[].settle.role": "the show's own secret role", "ask[].settle.source": "the one place outside the show it's looked up", "ask[].settle.after": "how long it's looked for",
+  "ask[].since": "written by the server where a question's put into a game that's on: it's asked from the next one (game-safe.ts)",
   "ask[].unit": "goes with those", "ask[].pays": "what a ticket pays, by how many are on it",
 };
 

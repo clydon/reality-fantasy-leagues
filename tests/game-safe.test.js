@@ -38,7 +38,7 @@ function on(id, { played = 5, change } = {}) {
   }
   return { s, pg, ctx: page.ctx, now: () => ({ s, spec: S.gameOf(s), pg, gone: played, answers: { one: 0, night: 0, asked: new Set() } }) };
 }
-const tap = (g, t) => putSafe(g.s, t, safeOpen(g.now()), g.pg, g.ctx);
+const tap = (g, t) => putSafe(g.s, t, safeOpen(g.now()), g.pg, g.ctx, g.now().gone + 1);
 const refused = (g, t, why = /can’t be put to that now/) => assert.throws(() => tap(g, t), (e) => e.status === 409 && why.test(e.message), JSON.stringify(t));
 
 test("everybody's points and places, episode by episode", async () => {
@@ -62,6 +62,10 @@ test("a captain can be put in till one's been named in what's been played; from 
   g.s.episodes[4].captains = { bo: "c5" };
   const then = { played: await playedOf("L", g.s) };
   assert.equal(isOpen(safeOpen(g.now()), "captain.times"), false);
+  const { captain, ...score } = S.gameOf(g.s).score;
+  void captain;
+  const without = { ...g.now(), spec: { ...S.gameOf(g.s), score } };
+  assert.equal(safeOpen(without).captain, undefined, "nor put in again: whoever was named there would count again");
   // And put in anyway, the guard has it: a captain's points from an episode that's been would move.
   S.setGame(g.s, { ...S.gameOf(g.s), score: { ...S.gameOf(g.s).score, captain: { times: 2 } } }, { ctx: g.ctx });
   await assert.rejects(unmoved("L", g.s, then), (e) => e.status === 409 && /already played for/.test(e.message));
@@ -107,12 +111,17 @@ test("the most a bet can be, never under one that's been made; and one more ques
   const n = S.gameOf(sheet.s).ask.length;
   assert.ok(tap(sheet, { another: "count" }));
   assert.equal(S.gameOf(sheet.s).ask.length, n + 1);
+  assert.equal(S.gameOf(sheet.s).ask[n].since, 6, "asked from the next on");
   assert.equal(safeOpen(on("lives").now()).another, undefined);
+  // Beside a card too, whose own lines are nobody's to change; never beside the show's calls.
+  const props = safeOpen(on("props").now());
+  assert.deepEqual([props.another, props.ask], [true, { only: ["boot"] }]);
+  assert.equal(safeOpen(on("calls").now()).another, undefined);
   // The one that's just been put in is still to be made; those somebody has answered are as they are.
   const ids = S.gameOf(sheet.s).ask.map((q) => q.id);
   const some = () => ({ ...sheet.now(), answers: { one: 0, night: 0, asked: new Set(ids.slice(0, n)) } });
   assert.deepEqual(safeOpen(some()).ask, { only: [ids[n]] });
-  const put = (t) => putSafe(sheet.s, t, safeOpen(some()), sheet.pg, sheet.ctx);
+  const put = (t) => putSafe(sheet.s, t, safeOpen(some()), sheet.pg, sheet.ctx, 6);
   assert.ok(put({ ask: [n, "points", 5] }));
   assert.equal(S.gameOf(sheet.s).ask[n].points, 5);
   assert.throws(() => put({ ask: [0, "points", 5] }), (e) => e.status === 409);

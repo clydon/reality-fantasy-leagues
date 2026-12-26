@@ -4,7 +4,7 @@ import type { PageFacts } from "@/lib/game/start-gallery/index.js";
 import type { SpecContext } from "@/lib/game/game-spec/index.js";
 import type { Spec } from "@/lib/game/game-board";
 import { tableOf } from "@/lib/game/game-view";
-import { tapOn, type Edge, type Held, type Open, type Tap } from "@/lib/game/game-taps";
+import { asksMore, tapOn, type Edge, type Held, type Open, type Tap } from "@/lib/game/game-taps";
 import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueState } from "@/lib/game/types";
 import { keepsAnswers, storedAnswers, answerStanding, walked, type AnswerRow } from "./answer-points";
@@ -38,8 +38,8 @@ const finalAt = (o: OnNow, teams: unknown): number | null => {
 
 /** What can be tapped, by change or by control ("captain" is all of it: put in, set, taken out), and to what. */
 export const SAFE: Record<string, (o: OnNow) => Can> = {
-  // Till one's been named in an episode that's been played: from then on it's what they scored by.
-  captain: (o) => (o.spec.score?.captain ? !named(o) : C.canPut(o.spec as C.Spec, "captain", o.pg)),
+  // Till one's been named in an episode that's been played: from then on it's what they scored by. (One that was named, and taken out of the game since, would count again there.)
+  captain: (o) => !named(o) && (!!o.spec.score?.captain || C.canPut(o.spec as C.Spec, "captain", o.pg)),
   // What counts double: any part that's still to come, on or off; and by how much, while all of it is.
   times: (o) => !(o.spec.score?.times ?? []).length && ahead(o, "finale") && !o.pg.sport && C.canPut(o.spec as C.Spec, "times", o.pg),
   "times.on": (o) => {
@@ -65,11 +65,11 @@ export const SAFE: Record<string, (o: OnNow) => Can> = {
   "bank.most": (o) => (o.spec.score?.bank ? { min: Math.max(1, o.answers.night) } : null),
   "stake.most": (o) => ((o.spec.ask ?? []).some((q: Spec) => typeof q.wager === "number") ? { min: Math.max(1, o.answers.one) } : null),
   // One more question, asked from the next episode. (A game with lives or knockouts goes by who got one wrong: a new one is a new way out.)
-  another: (o) => !!StateLogic.piecesOf(o.s).hasQuestions && !o.spec.score?.lives && !o.spec.rank?.cut && !o.spec.card && (o.spec.ask ?? []).length < 12,
-  // One nobody has answered yet is still to be made: what it asks, what it's worth, or not at all.
+  another: (o) => !!StateLogic.piecesOf(o.s).hasQuestions && !o.spec.score?.lives && !o.spec.rank?.cut && asksMore(o.spec),
+  // One nobody has answered yet is still to be made: what it asks, what it's worth, or not at all. (A card's is answered line by line, and a ticket's is what's on it.)
   ask: (o) => {
-    const only = (o.spec.ask ?? []).filter((q: Spec) => !o.answers.asked.has(q.id) && q.answer !== "ticket").map((q: Spec) => q.id as string);
-    return StateLogic.piecesOf(o.s).hasQuestions && !o.spec.card && only.length ? { only } : null;
+    const only = (o.spec.ask ?? []).filter((q: Spec) => !o.answers.asked.has(q.id) && q.answer !== "ticket" && !q.card).map((q: Spec) => q.id as string);
+    return StateLogic.piecesOf(o.s).hasQuestions && only.length ? { only } : null;
   },
 };
 
@@ -116,8 +116,8 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 /** Whether it's in the table: by its own key, or as part of a captain, who's in it whole. */
 export const isSafe = (key: string): boolean => key in SAFE || key.startsWith("captain.");
 
-/** One tap of the table's, made on the game as it's stored: by the catalogue, as a new game's is, held to what's still to come. False where it changed nothing. */
-export function putSafe(s: LeagueState, t: Tap, open: Open, pg: PageFacts, ctx: SpecContext): boolean {
+/** One tap of the table's, made on the game as it's stored: by the catalogue, as a new game's is, held to what's still to come (`next`, the first that is). False where it changed nothing. */
+export function putSafe(s: LeagueState, t: Tap, open: Open, pg: PageFacts, ctx: SpecContext, next: number): boolean {
   const [key, to] = safeKey(t, StateLogic.gameOf(s) as unknown as Spec) ?? ["", null];
   const held = open[key];
   if (held && typeof held === "object") {
@@ -133,11 +133,16 @@ export function putSafe(s: LeagueState, t: Tap, open: Open, pg: PageFacts, ctx: 
     }
   }
   if ("another" in t || "own" in t) {
-    // One that closes as the game starts has closed.
-    const was = new Set(((StateLogic.gameOf(s) as unknown as Spec).ask ?? []).map((q: Spec) => q.id));
+    const asks = () => ((StateLogic.gameOf(s) as unknown as Spec).ask ?? []) as Spec[];
+    const was = new Set(asks().map((q) => q.id));
     const made = putFresh(s, t, pg, ctx);
-    const q = ((StateLogic.gameOf(s) as unknown as Spec).ask ?? []).find((x: Spec) => !was.has(x.id));
+    const q = asks().find((x) => !was.has(x.id));
+    // One that closes as the game starts has closed. One asked again and again is asked from the next on: nothing that's been played ever asked it.
     if (q && q.asked === "once" && (q.closes ?? "start") === "start") throw new HttpError(409, "That one’s asked before it starts, and it has");
+    if (q && q.asked !== "once") {
+      const problems = StateLogic.setGame(s, { ...StateLogic.gameOf(s), ask: asks().map((x) => (x.id === q.id ? { ...x, since: next } : x)) } as never, { ctx } as never);
+      if (problems.length) throw new HttpError(409, problems[0].problem ?? "That doesn’t make a game");
+    }
     return made;
   }
   return putFresh(s, t, pg, ctx);

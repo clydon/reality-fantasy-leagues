@@ -54,7 +54,7 @@ export async function sayWord(leagueId: string, state: LeagueState, o: { userId:
     const span = StateLogic.gameOf(state)?.span as { from?: unknown; to?: unknown } | undefined;
     const from = Spec.spanStart(span as never) ?? 1;
     const to = typeof span?.to === "number" ? span.to : Infinity;
-    if (episode < from || episode > to) throw new HttpError(400, "That episode isn't one of this game's");
+    if (episode < from || episode > to || !StateLogic.AnswerLogic.askedBy(q, episode)) throw new HttpError(400, "That episode isn't one of this game's");
     if (o.mark !== null && episode > o.mark) throw new HttpError(403, "Say what happened once you've seen it");
     if (!state.episodes.some((e) => e.number === episode && StateLogic.episodeHasResults(e))) throw new HttpError(409, "Its results aren't in yet");
   }

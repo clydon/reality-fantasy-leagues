@@ -322,6 +322,8 @@ export interface SpecQuestion {
   opens?: { last: number };
   /** Call the finale early: locks this many episodes before the finale starts, settled by the finale (schema.js). */
   early?: number;
+  /** Asked each, every N or by phase, and put in while the game was on: the first episode it's asked for (schema.js). */
+  since?: number;
   /** A right answer's (a right pick's). */
   points: number;
   settle: SpecSettle;

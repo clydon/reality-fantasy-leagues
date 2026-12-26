@@ -1658,6 +1658,8 @@ declare const StateLogic: {
     /** A7: whether the game asks anything by phase (asked once a phase, or settled by where a phase starts). */
     byPhase(state: LeagueState): boolean;
     /** A7: where a question's windows open, in order (none asked once). */
+    /** Whether the game asks a question by this episode (`since`: the first it's asked for, where it was put in later). */
+    askedBy(q: Question, episode: number): boolean;
     windowStarts(state: LeagueState, q: Question, seen?: number | null): number[];
     /** A7: whether a question's window opens at `episode` (its answers' key; 0 asked once). */
     opensAt(state: LeagueState, q: Question, episode: number): boolean;
