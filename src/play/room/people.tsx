@@ -235,7 +235,7 @@ export function Person({ open: isOpen = false, w, bot = false, night, onClose, l
             <>
               <Act icon={hidden ? Volume2 : VolumeX} data="hide" t={hidden ? "Unmute" : "Mute"} s={hidden ? "They’re muted for you. They aren’t told" : "You won’t see what they say. They aren’t told"} onClick={onHide} />
               {!isHost && !w.out && !isOpen && <Act icon={Users} data="vote" t="Vote to remove them" s={can.not ?? `It takes ${n} of you, or ${hostName}`} off={!!can.not} onClick={() => setAsk(true)} />}
-              {isOpen && <Act icon={Flag} data="report" t={reported ? "Reported" : "Report"} s={reported ? "Enough of you, and they’re muted for everyone" : "Mutes them for you. Enough reports mute them for everyone"} off={reported} onClick={onReport} />}
+              {isOpen && <Act icon={Flag} data="report" t={reported ? "Reported" : "Report"} s={reported ? "And muted for you. Enough of these mute them for all" : "Enough reports and they’re muted for everyone"} off={reported} onClick={onReport} />}
             </>
           )}
         </div>

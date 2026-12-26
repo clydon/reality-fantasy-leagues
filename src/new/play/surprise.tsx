@@ -57,6 +57,8 @@ const whyLine = (feel: string, fresh: string | null, line: string) => {
   const one = /[?!.]$/.test(feel) ? feel : `${feel}.`;
   return fresh && one.length + fresh.length < 52 ? `${one} ${fresh}.` : one;
 };
+/** The ones about who goes home and who's still in. Where nobody's voted out they play, and nothing happens in them: everybody right every episode, and "went home" with nobody over it. */
+const GOING = new Set(["pool", "outlast", "coop", "hat", "traitors", "bounty", "lives", "norepeat", "pot", "double", "jackpot", "h2hpicks", "reverse", "confidence"]);
 /** The kinds this phone has seen played on a show, oldest first: a visit opens on another one. A convenience of this browser's; with none
  *  kept, the wall's own order. */
 const seenKey = (seasonId: string) => `gys_wall:${seasonId}`;
@@ -92,7 +94,9 @@ function OnShow({ show, couchId, couch, mine, onShow, hear }: { show: HomeShow; 
   const data = useShow(seasonId);
   const left = leftOf(show);
   // With two episodes to go or fewer, only what's a game in one or two.
-  const ids = useMemo(() => (list?.kinds ?? []).filter((k) => !k.old).map((k) => k.id).filter((id) => left === null || left > 2 || !LONG_KINDS.has(id)), [list, left]);
+  // (Not known yet is as if somebody leaves: a card's never dealt till the show's in.)
+  const nobodyGoes = !!data.header && data.header.show.kind !== "competition";
+  const ids = useMemo(() => (list?.kinds ?? []).filter((k) => !k.old && !(nobodyGoes && GOING.has(k.id))).map((k) => k.id).filter((id) => left === null || left > 2 || !LONG_KINDS.has(id)), [list, left, nobodyGoes]);
   // Kinds the couch has played on this phone's read of its games: by name, as a game carries its kind's.
   const played = useMemo(() => new Set(Gallery.BASES.filter((b) => (mine ?? []).some((g) => g.name.toLowerCase().startsWith(b.name.toLowerCase()))).map((b) => b.id)), [mine]);
   // What earlier visits saw, and what this one's been dealt.
@@ -103,7 +107,7 @@ function OnShow({ show, couchId, couch, mine, onShow, hear }: { show: HomeShow; 
   // longest ago. Never the last visit's.
   // (Your games are read first: what you play already decides it, so nothing's dealt and then swapped.)
   const first = useMemo(() => (mine ? [...ids] : []).sort((a, b) => was.indexOf(a) - was.indexOf(b) || Number(played.has(a)) - Number(played.has(b)))[0] ?? null, [ids, was, played, mine]);
-  const id = at ?? first;
+  const id = data.header ? (at ?? first) : null;
   const { data: run } = useWhatIf(seasonId, couchId, id);
   // The one after, read while this one plays, so a deal is there at once.
   const [ahead, setAhead] = useState<string | null>(null);
