@@ -109,6 +109,7 @@ export const OPENS: Record<CellId | "people", { title: string; changes: string[]
   bounty: { title: "Bounties", changes: ["bounty"] },
   odds: { title: "All right", changes: ["parlay", "ticket"] },
   handicap: { title: "Head start", changes: ["handicap"] },
+  book: { title: "Book spoilers", changes: ["book"] },
   twist: { title: "The twist", changes: ["toptwist"] },
   spread: { title: "One from each", changes: ["spread"] },
   slots: { title: "{Slot}s", changes: ["slots"] },
@@ -119,7 +120,7 @@ export const OPENS: Record<CellId | "people", { title: string; changes: string[]
 export const partTitle = (id: CellId | "people", sport: boolean, w: LeverWords): string => (id === "out" && sport ? "Waivers" : inWords(OPENS[id].title, w));
 /** The parts whose changes count from the next episode, never in one that's been played: their sheets say from when. The rest are so at once (who can come in, when a move's due, how long),
  *  or count for every episode there's been (a show's named scorings, as its Scoring page has them). */
-export const FROM_NEXT: readonly (CellId | "people")[] = ["team", "pick", "asks", "win", "lives", "buyback", "out", "cap", "repeat", "captain", "roles", "bounty", "odds", "handicap", "twist", "slots"];
+export const FROM_NEXT: readonly (CellId | "people")[] = ["team", "pick", "asks", "win", "lives", "buyback", "out", "cap", "repeat", "captain", "roles", "bounty", "odds", "handicap", "book", "twist", "slots"];
 /** Coming back in, of what there is on lives. */
 const BACK: readonly string[] = ["buyback", "before", "cost"];
 /** Where two parts open the same change, which of its controls are this one's. */
@@ -369,18 +370,18 @@ export function advancedOf(cat: C, { spec: s, run, open, pg, cells, words, usual
 }
 
 /** The parts that were put in, not dealt: what takes each out again. */
-export const TAKES_OUT: Partial<Record<CellId, string[]>> = { captain: ["captain"], roles: ["traitors"], bounty: ["bounty"], odds: ["parlay", "ticket"], cap: ["cap"], handicap: ["handicap"], twist: ["toptwist"], out: ["waivers"], spread: ["spread"], slots: ["slots"], keepers: ["keepers"] };
+export const TAKES_OUT: Partial<Record<CellId, string[]>> = { captain: ["captain"], roles: ["traitors"], bounty: ["bounty"], odds: ["parlay", "ticket"], cap: ["cap"], handicap: ["handicap"], book: ["book"], twist: ["toptwist"], out: ["waivers"], spread: ["spread"], slots: ["slots"], keepers: ["keepers"] };
 
 /** What a game could still have, most wanted first, and what each is called on its tile. */
 export const EXTRAS: [string, string][] = [
-  ["captain", "Captain"], ["times", "Double finale"], ["bounty", "Get theirs out"], ["traitors", "Secret traitors"], ["second", "Second pick"], ["standing", "Lives"], ["bank", "Chips to bet"], ["teams", "Teams"], ["bot", "A bot"], ["handicap", "Head start"],
+  ["book", "The book too"], ["captain", "Captain"], ["times", "Double finale"], ["bounty", "Get theirs out"], ["traitors", "Secret traitors"], ["second", "Second pick"], ["standing", "Lives"], ["bank", "Chips to bet"], ["teams", "Teams"], ["bot", "A bot"], ["handicap", "Head start"],
   ["majority", "Read each other"], ["beatbot", "Beat the bot"], ["double", "Double or nothing"], ["jackpot", "Jackpot"], ["early", "Early pays more"], ["only", "Only some count"], ["reverse", "Backwards"], ["stake", "Stakes"], ["pot", "Split the pot"], ["cap", "On a budget"], ["spread", "One a {group}"], ["toptwist", "Weekly twist"], ["slots", "Plus a {slot}"], ["joined", "New ones half"],
   ["parlay", "All right pays"], ["ticket", "Combine bets"], ["bootcall", "Guess who goes"], ["finalepicks", "Call the finale"], ["waivers", "Waivers"],
 ];
 /** Those this game, this couch and this season can take, by the catalogue's own check. A game in stages has none: each stage has its own. (A sport's season has no finale to count double: which
  *  of its weeks do is Advanced's. A show's swaps are with who's replaced.) */
 /** What a story's five can have besides (docs/PLAN-story-games.md): the rest change how one question's answered or paid, and there are five. */
-const SEE_TOO = ["times", "bot", "handicap"];
+const SEE_TOO = ["book", "bot", "handicap"];
 export const extrasOf = (cat: C, s: Spec, pg: PageFacts): string[] => (Array.isArray(s.stages) ? [] : EXTRAS.map(([id]) => id).filter((id) => ((s.ask ?? []) as { answer?: string }[]).some((q) => q.answer === "see") && !SEE_TOO.includes(id) ? false : (id === "bot" ? !cat.botsFit(s) : !(id === "times" && pg.sport) && !(id === "waivers" && !pg.sport) && cat.canPut(s, id, pg))));
 /** The kinds one more question can be, by the catalogue's. */
 export const ASK_KINDS: Record<string, string> = {

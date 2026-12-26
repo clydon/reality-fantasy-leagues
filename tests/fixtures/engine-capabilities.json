@@ -744,6 +744,39 @@
           }
         },
         {
+          "id": "what.see",
+          "what": "What might happen in an episode of a story: a few yes or no's",
+          "spec": {
+            "get": {
+              "by": "none"
+            },
+            "score": {
+              "by": "answers"
+            },
+            "rank": {
+              "by": "total"
+            },
+            "ask": [
+              {
+                "id": "see",
+                "ask": "Will we see it?",
+                "answer": "see",
+                "points": 1,
+                "asked": "each",
+                "closes": "start",
+                "settle": {
+                  "by": "see"
+                }
+              }
+            ]
+          },
+          "page": {
+            "show": "Pluribus",
+            "season": 1,
+            "rulebook": "pluribus"
+          }
+        },
+        {
           "id": "what.quote",
           "what": "Who says the episode's title quote",
           "step": "A13",
@@ -1230,6 +1263,39 @@
             "show": "Survivor",
             "season": 51,
             "rulebook": "survivor"
+          }
+        },
+        {
+          "id": "settle.see",
+          "what": "Each of a story's yes or no's by its own answer (ChatGPT's, or whoever watched)",
+          "spec": {
+            "get": {
+              "by": "none"
+            },
+            "score": {
+              "by": "answers"
+            },
+            "rank": {
+              "by": "total"
+            },
+            "ask": [
+              {
+                "id": "see",
+                "ask": "Will we see it?",
+                "answer": "see",
+                "points": 1,
+                "asked": "each",
+                "closes": "start",
+                "settle": {
+                  "by": "see"
+                }
+              }
+            ]
+          },
+          "page": {
+            "show": "Pluribus",
+            "season": 1,
+            "rulebook": "pluribus"
           }
         },
         {
@@ -2303,6 +2369,83 @@
     }
   ],
   "examples": [
+    {
+      "id": "p-see",
+      "page": {
+        "show": "Pluribus",
+        "season": 1,
+        "rulebook": "pluribus"
+      },
+      "words": "before every episode ask us five yes or no questions about what might happen in it",
+      "step": "A13",
+      "dials": [
+        "what",
+        "settle"
+      ],
+      "spec": {
+        "get": {
+          "by": "none"
+        },
+        "score": {
+          "by": "answers"
+        },
+        "rank": {
+          "by": "total"
+        },
+        "ask": [
+          {
+            "id": "see",
+            "ask": "Will we see it?",
+            "answer": "see",
+            "points": 1,
+            "asked": "each",
+            "closes": "start",
+            "settle": {
+              "by": "see"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "p-see-book",
+      "page": {
+        "show": "Harry Potter",
+        "season": 1,
+        "rulebook": "pluribus"
+      },
+      "words": "five yes or no guesses an episode, and we've all read the books so use those too",
+      "step": "A13",
+      "dials": [
+        "what",
+        "settle"
+      ],
+      "spec": {
+        "get": {
+          "by": "none"
+        },
+        "score": {
+          "by": "answers"
+        },
+        "rank": {
+          "by": "total"
+        },
+        "ask": [
+          {
+            "id": "see",
+            "ask": "Will we see it?",
+            "answer": "see",
+            "points": 1,
+            "asked": "each",
+            "closes": "start",
+            "settle": {
+              "by": "see"
+            },
+            "book": true
+          }
+        ]
+      }
+    },
     {
       "id": "p1",
       "page": {

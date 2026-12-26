@@ -29,7 +29,7 @@ import { gamesHere, type GameHere } from "./season-games";
 import type { RevealAnswer } from "@/lib/game/episode-view";
 import { playedInSheet, triviaWritten } from "./trivia-key";
 import { factContextForSeason } from "./episode-facts";
-import { tvmazeLinked } from "./outside-numbers";
+import { fromBook, tvmazeLinked } from "./outside-numbers";
 import { drawNow, sidesFor } from "./sports/score";
 import { keepLines } from "./question-lines";
 import { PLAYOFFS } from "@/lib/sports/playoffs";
@@ -1473,8 +1473,8 @@ async function answerAt(user: SessionUser, seasonId: string, leagueId: unknown, 
 export async function questionContext(leagueId: string, seasonId: string, told = Infinity): Promise<SpecContext> {
   // A13: and whether the season's research writes the trivia a trivia question is settled by; part 2, what research has returned
   // of each episode fact on the show; A14 part 7, whether the season is linked to TVmaze (an episode's rating).
-  const [book, trivia, facts, tvmaze] = await Promise.all([leagueBook(leagueId, seasonId, told), triviaWritten(seasonId), factContextForSeason(seasonId), tvmazeLinked(seasonId)]);
-  return { ...contextOf(book), trivia, facts, tvmaze };
+  const [book, trivia, facts, tvmaze, written] = await Promise.all([leagueBook(leagueId, seasonId, told), triviaWritten(seasonId), factContextForSeason(seasonId), tvmazeLinked(seasonId), fromBook(seasonId)]);
+  return { ...contextOf(book), trivia, facts, tvmaze, book: written };
 }
 
 /** The rules a game plays by: the couch's own copy (Make it ours), else the season's rulebook, else its show's format read back

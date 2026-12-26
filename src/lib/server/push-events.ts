@@ -1401,6 +1401,34 @@ export function notifyPoll(o: { pollId: string; couchId: string; seasonId: strin
 }
 
 /**
+ * "Rose is asking" (docs/PLAN-story-games.md; story.ts sayIt): somebody in your game wants to know what you saw in an episode you've both seen, as a poll is somebody asking the couch (the same
+ * switch). Once an episode for each of you, however many they ask about; the asks themselves are on Tonight, a tap each.
+ */
+export function notifyStoryAsk(o: { leagueId: string; seasonId: string; episode: number; past: string; more: number; byName: string; to: string[] }) {
+  notifyAfter("poll", async () => {
+    if (!o.to.length) return null;
+    const info = await seasonInfo(o.seasonId);
+    if (!info) return null;
+    const ep = pushEp(await gameNames(o.seasonId, info.sport), o.episode);
+    return {
+      userIds: o.to,
+      seasonId: o.seasonId,
+      message: async (reader: PushReader) =>
+        (await seenThrough(reader.userId, o.seasonId)) >= o.episode
+          ? {
+              title: `${o.byName} is asking what you saw`,
+              body: truncate(`${info.label} · ${ep}: ${o.past}${o.more ? ` And ${o.more} more.` : ""}`),
+              next: `/show/${o.seasonId}/tonight`,
+              tag: `story-${o.leagueId}-${o.episode}`,
+              key: `story-ask:${o.leagueId}:${o.episode}`,
+              seasonId: o.seasonId,
+            }
+          : null,
+    };
+  });
+}
+
+/**
  * Bingo lines on an episode (step 12 part 3's cards): each person with a line hears "You got a bingo line", and the people on
  * their couches who have a card on that episode hear "riley got a bingo line", only if riley shares her games on the show with
  * that reader (guard.ts shares, asked per reader: she follows it openly, as everywhere bingo shows; step 15 part 3). Only anyone

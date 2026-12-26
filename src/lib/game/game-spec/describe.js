@@ -906,7 +906,7 @@ function questionRule(q, w, each, ask, bank, s) {
     // A13: the round of trivia before each one, about the one before it.
     if (q.answer === 'trivia') earn = ` A few questions about the ${w.part} before it and the season so far, the same for everyone: ${pointsWord(pts)} for each one right.`;
     // docs/PLAN-story-games.md: an episode's yes or no's.
-    if (q.answer === 'see') earn = ` A few yes or no's about it, the same for everyone: ${pointsWord(pts)} for each one right.`;
+    if (q.answer === 'see') earn = ` A few yes or no's about it, the same for everyone: ${pointsWord(pts)} for each one right.${q.book ? " They can come out of the book the show's from." : ''}`;
     // L4 part 2: a draw's bracket.
     if (q.answer === 'bracket') {
       // A draw by its label ("Men's singles"); one the words don't carry is "the draw", never its key ("the mS draw": lane 6 part 27).

@@ -61,11 +61,7 @@ const SPEC = { spec: 1, span: { from: 1, to: null }, get: { by: "none" }, score:
     check(p.status === 200 && p.body.moment === "before" && p.body.items?.length === 5 && !p.body.writing, "five questions there at once, with no bot to write them", p);
     check(p.body.items.every((x) => x.answer === null && !x.yes.length && !x.no.length), "nothing of an answer or of anybody's in them", p.body.items);
     check((await page("lee", 1, L2)).body.items.map((x) => x.id).join() === p.body.items.map((x) => x.id).join(), "the same five for everybody on that season");
-    const everybodys = p.body.items.map((x) => x.question);
-    const swapped = await as.ada.call("POST", `${S}/story`, { league: L, episode: 1, do: "swap", id: p.body.items[0].id });
-    check(swapped.status === 200 && swapped.body.items.length === 5 && swapped.body.items[0].id !== p.body.items[0].id, "one swapped for another in its place", swapped);
-    check(swapped.body.items.slice(1).map((x) => x.question).join() === everybodys.slice(1).join() && (await page("lee", 1, L2)).body.items.map((x) => x.question).join() === everybodys.join(), "in this game alone: everybody else's five are as they were");
-    const ids = swapped.body.items.map((x) => x.id);
+    const ids = p.body.items.map((x) => x.id);
     const answer = (who, says, n = 1, league = L) => as[who].call("POST", `${S}/answers?league=${league}`, { episode: n, answers: { see: Object.fromEntries(says.map((v, i) => [ids[i], v ? "yes" : "no"]).slice(0, says.length)) } });
     for (const [who, says] of [["ada", [1, 1, 0, 1, 0]], ["rose", [1, 0, 0, 0, 1]], ["mo", [0, 1, 1, 1, 0]]]) {
       const r = await answer(who, says);
@@ -162,7 +158,12 @@ const SPEC = { spec: 1, span: { from: 1, to: null }, get: { by: "none" }, score:
     // ---------- the next one, and the table ----------
     p = await page("ada", 2);
     check(p.body.moment === "before" && p.body.items.length === 5, "Episode 2's are open to her with no results from anywhere", p);
-    const twos = p.body.items.map((x) => x.id);
+    // One that's no good is swapped, before anybody in the game's answered: these are this game's own from here, and everybody else's are as they were.
+    const everybodys = p.body.items.map((x) => x.question);
+    const swapped = await as.ada.call("POST", `${S}/story`, { league: L, episode: 2, do: "swap", id: p.body.items[0].id });
+    check(swapped.status === 200 && swapped.body.items.length === 5 && swapped.body.items[0].question !== everybodys[0] && swapped.body.items.slice(1).map((x) => x.question).join() === everybodys.slice(1).join(), "one swapped for another in its place", swapped);
+    check((await page("lee", 2, L2)).body.items.map((x) => x.question).join() === everybodys.join(), "in this game alone: everybody else's five are as they were");
+    const twos = swapped.body.items.map((x) => x.id);
     const two = await as.ada.call("POST", `${S}/answers?league=${L}`, { episode: 2, answers: { see: Object.fromEntries(twos.map((x) => [x, "yes"])) } });
     check(two.status === 200, "and she answers them", two);
     const games = await as.ada.call("GET", `${S}/games?couch=${fx.couchId}`);

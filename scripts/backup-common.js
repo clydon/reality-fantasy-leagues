@@ -41,6 +41,8 @@ const SEASON_TABLES = [
   // bingo card and an outside number are read here every time, never kept with the game.
   "show_calls", "show_call_answers", "show_call_said", "card_choices", "outside_numbers", "trivia_questions", "trivia_flags",
   "bingo_squares", "bingo_square_flags",
+  // A story's yes or no's: what was asked of each episode, how it came out, and what everybody who watched said (0530). A game of them is graded on these every time.
+  "story_questions", "story_says", "story_asks",
   // A sport's season is its games, and every sports score is read from them each time. No job asks the provider again for one over
   // three days ago (sports/matchup.ts), so a game lost here is never scored again.
   "season_events", "sports_events", "sports_plays", "sports_matchups", "sports_slates", "sports_links", "game_lines",
@@ -104,6 +106,7 @@ const NOT_KEPT = {
     preview_uses: "a count against the week's allowance",
     sip_games: "a night's table of cards, with no points and nobody winning: over by the morning (0531)",
     sip_taps: "who saw what happen on TV that night: nothing's counted from it, and it's nobody's to keep (0531)",
+    story_sets: "which episodes our bot's writing or answering just now, and when it last did (0530): it works that out again; the questions and answers are story_questions, kept",
     late_moves: "a count of one night's late picks, for its limit; the picks themselves are kept where every pick is (0529)",
     phone_clocks: "how far each phone's clock is from the server's, learned again the next time it asks for anything (0529)",
     sent_lines: "a phone's own key for a line it sent, two days at most, so one sent again is said once; the line itself is chat_messages, kept (0508)",
@@ -186,6 +189,9 @@ const LATER_TABLES = {
   show_cuts: { since: "0499", fill: null },
   episode_notes: { since: "0501", fill: null },
   library_imports: { since: "0503", fill: null },
+  story_questions: { since: "0530", fill: null },
+  story_says: { since: "0530", fill: null },
+  story_asks: { since: "0530", fill: null },
   point_sets: { since: "0509", fill: null },
   couch_moment_checks: { since: "0506", fill: null },
   couch_moment_looks: { since: "0506", fill: null },

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import { BookOpen, Check, ChevronRight, RefreshCw, X } from "lucide-react";
+import { Check, ChevronRight, RefreshCw, X } from "lucide-react";
 import { answersApi, useAfterStory, useStory, storyApi, type StoryPage, type StoryPageItem, type StoryPerson } from "../../data";
 import { runClosed, runSaved } from "../moves-run-store";
 import { dayOf, hourOf } from "../../clock";
@@ -16,6 +16,7 @@ import { Btn } from "../../ui/parts";
 import { Sheet } from "../../ui/sheet";
 import { ShowArt } from "../../ui/show-bar";
 import { toast } from "../../ui/toast";
+import { BookTag } from "./book-tag";
 import { GetAnswers } from "./get-answers";
 import { STORY_OWNS, STORY_PAGE } from "./open";
 import { answerLine, listOf, namesOf, waitingLine } from "./words";
@@ -31,13 +32,6 @@ const Who = ({ p, size, dim }: { p: StoryPerson; size: number; dim?: boolean }) 
   <span title={p.name} className={`relative flex-none ${dim ? "opacity-35 grayscale" : ""}`}>
     <Avatar id={p.userId ?? p.playerId} name={p.name} size={size} />
     <span className="sr-only">{p.name}</span>
-  </span>
-);
-/** What a game with questions out of the book wears, everywhere it's shown. */
-export const BookTag = ({ small = false }: { small?: boolean }) => (
-  <span data-book className={`inline-flex w-fit flex-none items-center gap-1.5 rounded-[2px] bg-[#f4b860] px-2 font-bold text-[#201303] ${small ? "h-5 text-badge" : "h-[26px] text-detail"}`}>
-    <BookOpen className={small ? "size-3" : "size-[15px]"} strokeWidth={2.5} aria-hidden />
-    Book spoilers
   </span>
 );
 const Picture = ({ item, art, className = "", zoom = 1 }: { item: Pick<StoryPageItem, "photo" | "id">; art: string | null; className?: string; zoom?: number }) =>
@@ -81,6 +75,7 @@ function StoryScreen({ seasonId, leagueId, episode, open, onClose }: { seasonId:
           <ShowArt seasonId={`story-${leagueId}`} artUrl={d?.still ?? d?.art ?? null} name={d?.show ?? ""} bare className="stp-art" position="46% 28%" />
           {d ? (
             <>
+              {d.book && <BookTag className="mb-2.5" />}
               <p className="type-kicker text-detail">{kicker(d)}</p>
               <h1 tabIndex={-1} className="type-title mt-1.5 outline-none">{title}</h1>
             </>
@@ -226,6 +221,14 @@ function Before({ d, seasonId, onClose = () => {}, inline = false }: { d: StoryP
     ) : (
       <p className="type-body px-4 pt-6 text-muted-foreground">Episode {d.episode}’s aren’t in yet.</p>
     );
+  // On the couch and not in the game: whose are in, and what everybody said once it's been.
+  if (!d.you)
+    return (
+      <div className="px-4 pt-4">
+        {done.length > 0 && <InAlready done={done} />}
+        <p className="type-body mt-3 text-muted-foreground">What everybody said shows once you’ve seen Episode {d.episode}.</p>
+      </div>
+    );
   const all = d.items.every((t) => mine[t.id]);
   const card = step === null ? null : d.items[step];
   return (
@@ -236,11 +239,6 @@ function Before({ d, seasonId, onClose = () => {}, inline = false }: { d: StoryP
             <Picture item={t} art={d.art} className="w-[62px] flex-none self-stretch" />
             <span className="min-w-0 flex-1 py-2">
               <b className="text-row block font-semibold leading-snug [text-wrap:pretty]">{t.question}</b>
-              {t.book && (
-                <span className="mt-1.5 block">
-                  <BookTag small />
-                </span>
-              )}
             </span>
             <span className="flex flex-none gap-1.5" role="group" aria-label={t.question}>
               {(["yes", "no"] as const).map((v) => (
@@ -269,8 +267,8 @@ function Before({ d, seasonId, onClose = () => {}, inline = false }: { d: StoryP
       </div>
       {card && (
         <Card item={card} art={d.art} at={step!} n={d.items.length} title="Will we see it?" ep={d.episode} onClose={() => (Object.keys(mine).length ? setStep(null) : onClose())}>
-          {card.book && <BookTag />}
-          <div className={card.book ? "mt-3" : ""}>
+          {d.book && <BookTag />}
+          <div className={d.book ? "mt-3" : ""}>
             <Ask>{card.question}</Ask>
           </div>
           <div className="mt-6 grid grid-cols-2 gap-2">
@@ -381,7 +379,7 @@ function After({ d, seasonId }: { d: StoryPage; seasonId: string }) {
         {d.getting ? (
           <Going words="Getting the answers" />
         ) : !d.got && open.length ? (
-          <MustPlate title="Get the answers" data-story-get held={gpt} onClick={() => askGpt(null)} />
+          d.you && <MustPlate title="Get the answers" data-story-get held={gpt} onClick={() => askGpt(null)} />
         ) : (
           <div className={`flex gap-1.5 ${people.length > 4 ? "-mx-4 overflow-x-auto px-4 [scrollbar-width:none]" : ""}`} data-story-scores>
             {people.map(({ p, n }) => (
@@ -396,7 +394,7 @@ function After({ d, seasonId }: { d: StoryPage; seasonId: string }) {
           </div>
         )}
         {/* The two ways, only once something's still open; all of them in, only how to say one's wrong. */}
-        {d.got && !d.getting && (
+        {d.got && !d.getting && d.you && (
           <div className="mt-1.5 flex min-h-12 items-stretch gap-1.5">
             {open.length ? (
               <>
@@ -438,11 +436,6 @@ function After({ d, seasonId }: { d: StoryPage; seasonId: string }) {
                     <b className="min-w-0 flex-1 text-body font-semibold leading-tight [text-wrap:pretty]">{t.past}</b>
                     <ChevronRight className="size-[18px] flex-none text-muted-foreground" aria-hidden />
                   </span>
-                  {t.book && (
-                    <span className="mt-1">
-                      <BookTag small />
-                    </span>
-                  )}
                   {line && <span className={`type-small mt-0.5 block leading-snug ${t.answer ? "text-muted-foreground" : "font-semibold"}`}>{line}</span>}
                   <span className="mt-1.5 grid grid-cols-2 gap-1.5">
                     <Side v="yes" who={who(t.yes)} out={t.answer} />
@@ -463,7 +456,7 @@ function After({ d, seasonId }: { d: StoryPage; seasonId: string }) {
               <Side v="yes" who={who(tapped.yes)} out={tapped.answer} />
               <Side v="no" who={who(tapped.no)} out={tapped.answer} />
             </div>
-            <div className="mt-4 flex flex-col gap-2">
+            <div className={`mt-4 flex flex-col gap-2 ${d.you ? "" : "hidden"}`}>
               {tapped.asking ? (
                 <Going words="Asking ChatGPT" />
               ) : (

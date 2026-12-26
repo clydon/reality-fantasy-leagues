@@ -306,6 +306,7 @@ const FIELDS = {
   'ask.every': "asked 'every': its run of episodes (2 to 10)",
   'ask.each': "'person': one question about each person still in, answered for each",
   'ask.rollover': 'true: a window nobody gets carries its points into the next',
+  'ask.book': "true: an episode's yes or no's (see) can come out of the book the show's from, which the game says wherever it's shown; left out, they never do",
   'ask.share': 'split: a pot split between everyone right; only: scores only when nobody else has it',
   'ask.shrink': "{ points, per }: a call open to the finale worth less the later it's made",
   'ask.wager': 'a stake: up to n of your points (or "total") on your answer; right wins it, wrong loses it',

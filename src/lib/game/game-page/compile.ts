@@ -36,7 +36,7 @@ export function dialsOf(spec: unknown): { hits: string[]; paths: string[] } {
 }
 
 /** A rider under a question's control: its kind, and what it's set to (a stake's odds, a share's kind, a shrink's per). */
-export type Rider = { kind: "stake" | "double" | "share" | "beat" | "rollover" | "shrink" | "majority" | "rank" | "legs"; value: string | null };
+export type Rider = { kind: "stake" | "double" | "share" | "beat" | "rollover" | "shrink" | "majority" | "rank" | "legs" | "book"; value: string | null };
 
 export interface PageQuestion {
   id: string;
@@ -143,6 +143,7 @@ function questionOf(q: Obj, spec: Obj, stage: string | null): PageQuestion {
   if (q.beat) riders.push({ kind: "beat", value: null });
   if (q.rollover) riders.push({ kind: "rollover", value: null });
   if (q.shrink) riders.push({ kind: "shrink", value: isObj(q.shrink) && typeof q.shrink.per === "string" ? q.shrink.per : "episode" });
+  if (q.book) riders.push({ kind: "book", value: null });
   if (settle.by === "players") riders.push({ kind: "majority", value: null });
   if (q.answer === "confidence" || multiply.on === "rank") riders.push({ kind: "rank", value: null });
   if (q.answer === "ticket") riders.push({ kind: "legs", value: null });

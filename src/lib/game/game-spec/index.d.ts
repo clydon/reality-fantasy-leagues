@@ -318,6 +318,8 @@ export interface SpecQuestion {
   share?: "split" | "only";
   /** A9 (asked each, every N or by phase): a window nobody earns anything on carries its points into the next. */
   rollover?: true;
+  /** docs/PLAN-story-games.md: an episode's yes or no's that can come out of the book the show's from. The game says so wherever it's shown. */
+  book?: true;
   /** A9 (asked once, closing at the finale): its points shrink by `points` for each of the game's episodes that had started when
    *  the answer was made, or each change made once the game started; never below 0. */
   shrink?: { points: number; per: "episode" | "change" };
@@ -791,6 +793,8 @@ export interface SpecContext {
   /** docs/PLAN-story-games.md: false when the show isn't a story (a competition, a sport, a talk show): no yes or no's about an episode.
    *  Left out: it's one. */
   story?: boolean;
+  /** docs/PLAN-story-games.md: whether the show's from a book, as its listing says (shows.from_book), for yes or no's out of it. Left out: not checked. */
+  book?: boolean;
   /** A14 part 7: whether the season is linked to its TVmaze listing (an outside number, an episode's rating, needs it). Left out:
    *  not checked. */
   tvmaze?: boolean;

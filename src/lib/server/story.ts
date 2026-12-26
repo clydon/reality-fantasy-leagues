@@ -19,6 +19,7 @@ import { isUuid, type SessionUser } from "./auth-helpers";
 import { HttpError, pool, tx } from "./db";
 import { botAvailable } from "./episode-recaps";
 import { seenThrough } from "./guard";
+import { notifyStoryAsk } from "./push-events";
 import { LEAGUE_SEASON_JOIN } from "./league-season";
 import { latestAired, seasonSchedules } from "./schedule";
 import { seasonHeaders } from "./show-space";
@@ -45,6 +46,19 @@ const ONE_MS = 110_000;
 const MANY = 40;
 /** Where our bot's link would go: it's only read, never opened. */
 const OURS = "https://www.gameyourshow.com/r";
+
+/**
+ * Whether our bot can be asked for these: it's there, and they haven't had their share of it today. Its allowance is one for the whole site, by the month (docs/HOSTING.md), and an episode's five
+ * and its answers are the same for everybody on it, so this is a night's worth of different episodes. Past it: the list, and your own ChatGPT. STORY_BOT=off: never.
+ */
+const BOT_A_DAY = 15;
+async function botMay(bot?: string): Promise<boolean> {
+  if (process.env.STORY_BOT === "off" || !(await botAvailable(bot).catch(() => false))) return false;
+  // (A check's stand-in costs nobody anything.)
+  if (bot) return true;
+  const { rows } = await pool.query<{ n: number }>("SELECT count(*)::int AS n FROM ai_usage WHERE feature LIKE 'story-%' AND way = 'bot' AND at > now() - interval '24 hours'");
+  return rows[0].n < BOT_A_DAY;
+}
 
 interface Season {
   id: string;
@@ -111,20 +125,20 @@ function asFive(raw: unknown, s: Season): Written[] | null {
 const fromList = (s: Season, n: number, seed = "story"): Written[] =>
   anyFive(s.cast.map((c) => c.called), randomFrom(`${seed}|${s.id}|${n}`)).map((x) => ({ ...x, who: s.cast.find((c) => c.called === x.who)?.name ?? null }));
 
-async function keepFive(s: Season, n: number, five: Written[], source: "bot" | "link" | "list", o: { leagueId?: string; by?: string } = {}): Promise<boolean> {
+async function keepFive(s: Season, n: number, five: Written[], source: "bot" | "link" | "list", o: { book: boolean; leagueId?: string; by?: string }): Promise<boolean> {
   return tx(async (client) => {
-    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`story:${s.id}:${n}:${o.leagueId ?? ""}`]);
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`story:${s.id}:${n}:${o.leagueId ?? ""}:${o.book}`]);
     // Somebody's already said yes or no to what's there: it stays.
     const { rows } = await client.query<{ id: string; said: boolean }>(
       `SELECT q.id, EXISTS (SELECT 1 FROM game_answers a WHERE a.episode = $2 AND a.answer ? q.id::text) AS said FROM story_questions q
-        WHERE q.season_id = $1 AND q.episode_number = $2 AND q.dropped_at IS NULL AND q.league_id IS NOT DISTINCT FROM $3::uuid AND NOT q.book`,
-      [s.id, n, o.leagueId ?? null]
+        WHERE q.season_id = $1 AND q.episode_number = $2 AND q.dropped_at IS NULL AND q.league_id IS NOT DISTINCT FROM $3::uuid AND q.book = $4`,
+      [s.id, n, o.leagueId ?? null, o.book]
     );
     if (rows.some((r) => r.said) || (rows.length && source === "list")) return false;
     await client.query("UPDATE story_questions SET dropped_at = now() WHERE id = ANY($1::uuid[])", [rows.map((r) => r.id)]);
     for (const [i, q] of five.entries())
-      await client.query("INSERT INTO story_questions (season_id, episode_number, league_id, position, question, who, small, source, made_by) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)", [
-        s.id, n, o.leagueId ?? null, i + 1, q.question, q.who, q.small, source, o.by ?? null,
+      await client.query("INSERT INTO story_questions (season_id, episode_number, league_id, position, question, who, small, source, made_by, book) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)", [
+        s.id, n, o.leagueId ?? null, i + 1, q.question, q.who, q.small, source, o.by ?? null, o.book,
       ]);
     return true;
   });
@@ -134,9 +148,9 @@ async function hadLately(seasonId: string, n: number): Promise<string[]> {
   const { rows } = await pool.query<{ question: string }>("SELECT DISTINCT question FROM story_questions WHERE season_id = $1 AND episode_number BETWEEN $2 AND $3 AND dropped_at IS NULL", [seasonId, n - 3, n - 1]);
   return rows.map((r) => r.question);
 }
-const fiveAsk = async (s: Season, n: number, origin: string, plain: boolean) => {
+const fiveAsk = async (s: Season, n: number, withBook: boolean, origin: string, plain: boolean) => {
   const book = makeFive({ rand: serverRand }) as Book;
-  const text = storyQuestion(book, { show: s.show, season: s.number, episode: n, aired: s.aired >= n, who: s.cast.slice(0, 12).map((c) => (c.said ? c.called : c.name)), book: false, had: await hadLately(s.id, n), origin, plain });
+  const text = storyQuestion(book, { show: s.show, season: s.number, episode: n, aired: s.aired >= n, who: s.cast.slice(0, 12).map((c) => (c.said ? c.called : c.name)), book: withBook, had: await hadLately(s.id, n), origin, plain });
   return { book, text };
 };
 
@@ -144,31 +158,31 @@ const fiveAsk = async (s: Season, n: number, origin: string, plain: boolean) => 
  * An episode's questions, if it has none: our bot writes them where it can be asked (`writing`: it is, now), else the list that fits any story. Never waits for the bot: it's asked once the
  * request has answered, and if it comes to nothing the list's go in. One at a time an episode, whoever wants them.
  */
-export async function ensureFive(seasonId: string, n: number, o: { bot?: string } = {}): Promise<{ writing: boolean }> {
+export async function ensureFive(seasonId: string, n: number, o: { book: boolean; bot?: string }): Promise<{ writing: boolean }> {
   const { rows } = await pool.query<{ have: boolean; writing: boolean }>(
-    `SELECT EXISTS (SELECT 1 FROM story_questions WHERE season_id = $1 AND episode_number = $2 AND dropped_at IS NULL AND league_id IS NULL) AS have,
-            COALESCE((SELECT writing_until > now() FROM story_sets WHERE season_id = $1 AND episode_number = $2), false) AS writing`,
-    [seasonId, n]
+    `SELECT EXISTS (SELECT 1 FROM story_questions WHERE season_id = $1 AND episode_number = $2 AND book = $3 AND dropped_at IS NULL AND league_id IS NULL) AS have,
+            COALESCE((SELECT writing_until > now() FROM story_sets WHERE season_id = $1 AND episode_number = $2 AND book = $3), false) AS writing`,
+    [seasonId, n, o.book]
   );
   if (rows[0].have || rows[0].writing) return { writing: rows[0].writing && !rows[0].have };
   const s = await seasonOf(seasonId);
   if (s.episodes !== null && n > s.episodes) return { writing: false };
-  if (!(await botAvailable(o.bot).catch(() => false))) {
-    await keepFive(s, n, fromList(s, n), "list");
+  if (!(await botMay(o.bot))) {
+    await keepFive(s, n, fromList(s, n), "list", { book: o.book });
     return { writing: false };
   }
   const got = await pool.query(
-    `INSERT INTO story_sets (season_id, episode_number, writing_until) VALUES ($1, $2, now() + $3 * interval '1 millisecond')
-     ON CONFLICT (season_id, episode_number) DO UPDATE SET writing_until = EXCLUDED.writing_until WHERE story_sets.writing_until IS NULL OR story_sets.writing_until < now() RETURNING 1`,
-    [seasonId, n, ONE_MS + 10_000]
+    `INSERT INTO story_sets (season_id, episode_number, book, writing_until) VALUES ($1, $2, $4, now() + $3 * interval '1 millisecond')
+     ON CONFLICT (season_id, episode_number, book) DO UPDATE SET writing_until = EXCLUDED.writing_until WHERE story_sets.writing_until IS NULL OR story_sets.writing_until < now() RETURNING 1`,
+    [seasonId, n, ONE_MS + 10_000, o.book]
   );
-  if (got.rowCount) after(() => writeFive(s, n, o.bot));
+  if (got.rowCount) after(() => writeFive(s, n, o.book, o.bot));
   return { writing: true };
 }
-async function writeFive(s: Season, n: number, bot?: string): Promise<void> {
+async function writeFive(s: Season, n: number, withBook: boolean, bot?: string): Promise<void> {
   let kept: Written[] | null = null;
   try {
-    const { book, text } = await fiveAsk(s, n, OURS, true);
+    const { book, text } = await fiveAsk(s, n, withBook, OURS, true);
     const { answer } = await askBot(text, { bot, budgetMs: ONE_MS, priority: "now", use: { feature: "story-five", seasonId: s.id, episode: n } });
     const read = readAnswer(book, addressIn(answer, book.run)) as Read;
     kept = read.ok ? asFive(read.episode.five, s) : null;
@@ -176,8 +190,8 @@ async function writeFive(s: Season, n: number, bot?: string): Promise<void> {
   } catch (e) {
     console.error(`[story] ${s.show} ${s.number}x${n}: our bot couldn't write its five:`, e instanceof Error ? e.message : e);
   }
-  await keepFive(s, n, kept ?? fromList(s, n), kept ? "bot" : "list").catch((e) => console.error("[story] keeping them:", e));
-  await pool.query("UPDATE story_sets SET writing_until = NULL, written_at = now() WHERE season_id = $1 AND episode_number = $2", [s.id, n]).catch(() => undefined);
+  await keepFive(s, n, kept ?? fromList(s, n), kept ? "bot" : "list", { book: withBook }).catch((e) => console.error("[story] keeping them:", e));
+  await pool.query("UPDATE story_sets SET writing_until = NULL, written_at = now() WHERE season_id = $1 AND episode_number = $2 AND book = $3", [s.id, n, withBook]).catch(() => undefined);
 }
 /** The address in a reply, as our bot reads one: from the "?r=" of this ask on. */
 const addressIn = (said: string, run: string) => (said.includes(`?r=${run}`) ? said.slice(said.indexOf(`?r=${run}`)) : "");
@@ -187,12 +201,12 @@ type Read = { ok: boolean; found: boolean; refused: string | null; episode: Reco
 export async function swapOne(user: SessionUser, seasonId: string, leagueId: unknown, id: unknown): Promise<void> {
   const { h, q: qn } = await storyGame(user, seasonId, leagueId);
   if (typeof id !== "string" || !isUuid(id)) throw new HttpError(400, "Which one?");
-  const s = await seasonOf(seasonId);
+  const [s, withBook] = [await seasonOf(seasonId), takesBook(h.state)];
   await tx(async (client) => {
     await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`story-swap:${h.game.leagueId}`]);
     const { rows } = await client.query<{ n: number; small: boolean; own: boolean; question: string }>(
-      "SELECT episode_number AS n, small, league_id IS NOT NULL AS own, question FROM story_questions WHERE id = $1 AND season_id = $2 AND (league_id IS NULL OR league_id = $3) AND dropped_at IS NULL AND NOT book",
-      [id, seasonId, h.game.leagueId]
+      "SELECT episode_number AS n, small, league_id IS NOT NULL AS own, question FROM story_questions WHERE id = $1 AND season_id = $2 AND (league_id IS NULL OR league_id = $3) AND dropped_at IS NULL AND book = $4",
+      [id, seasonId, h.game.leagueId, withBook]
     );
     const q = rows[0];
     if (!q) throw new HttpError(404, "That one's gone");
@@ -201,9 +215,9 @@ export async function swapOne(user: SessionUser, seasonId: string, leagueId: unk
     // This game's own, copied from everybody's the first time.
     if (!q.own)
       await client.query(
-        `INSERT INTO story_questions (season_id, episode_number, league_id, position, question, who, small, source, made_by)
-         SELECT season_id, episode_number, $3, position, question, who, small, source, $4 FROM story_questions WHERE season_id = $1 AND episode_number = $2 AND league_id IS NULL AND dropped_at IS NULL AND NOT book`,
-        [seasonId, q.n, h.game.leagueId, user.id]
+        `INSERT INTO story_questions (season_id, episode_number, league_id, position, question, who, small, source, made_by, book)
+         SELECT season_id, episode_number, $3, position, question, who, small, source, $4, book FROM story_questions WHERE season_id = $1 AND episode_number = $2 AND league_id IS NULL AND dropped_at IS NULL AND book = $5`,
+        [seasonId, q.n, h.game.leagueId, user.id, withBook]
       );
     const { rows: used } = await client.query<{ question: string }>("SELECT question FROM story_questions WHERE season_id = $1 AND episode_number = $2 AND (league_id IS NULL OR league_id = $3)", [seasonId, q.n, h.game.leagueId]);
     const had = new Set(used.map((u) => u.question));
@@ -213,8 +227,8 @@ export async function swapOne(user: SessionUser, seasonId: string, leagueId: unk
     if (!next) throw new HttpError(409, "There isn't another to swap it for");
     await client.query(
       `WITH gone AS (UPDATE story_questions SET dropped_at = now() WHERE season_id = $1 AND episode_number = $2 AND league_id = $3 AND question = $4 AND dropped_at IS NULL RETURNING position)
-       INSERT INTO story_questions (season_id, episode_number, league_id, position, question, who, small, source, made_by) SELECT $1, $2, $3, position, $5, $6, $7, 'list', $8 FROM gone`,
-      [seasonId, q.n, h.game.leagueId, q.question, next.question, next.who, next.small, user.id]
+       INSERT INTO story_questions (season_id, episode_number, league_id, position, question, who, small, source, made_by, book) SELECT $1, $2, $3, position, $5, $6, $7, 'list', $8, $9 FROM gone`,
+      [seasonId, q.n, h.game.leagueId, q.question, next.question, next.who, next.small, user.id, withBook]
     );
   });
 }
@@ -250,6 +264,8 @@ export interface StoryPage {
   still: string | null;
   airAt: string | null;
   book: boolean;
+  /** You've a seat in it: else you read it, and there's nothing to do. */
+  you: boolean;
   episode: number;
   /** before: yours to answer. after: you've seen it. behind: see the one before it first. */
   moment: "before" | "after" | "behind";
@@ -288,8 +304,8 @@ async function whoSaw(ids: string[], seasonId: string, n: number): Promise<strin
   return seen.filter((x): x is string => !!x);
 }
 /** A game that asks these, for somebody in it: its question. */
-async function storyGame(user: SessionUser, seasonId: string, leagueId: unknown) {
-  const h = await gameHere(user, seasonId, leagueId);
+async function storyGame(user: SessionUser, seasonId: string, leagueId: unknown, o: { watching?: boolean } = {}) {
+  const h = await gameHere(user, seasonId, leagueId, o);
   const q = StateLogic.AnswerLogic.questions(h.state).find((x) => Spec.isSee(x));
   if (!q) throw new HttpError(404, "This game doesn't ask that");
   return { h, q };
@@ -309,8 +325,9 @@ const seatsOf = (h: GameHere): StoryPerson[] =>
   h.state.players.filter((p) => !p.disabled).map((p) => ({ playerId: p.id, userId: h.userOf(p.id), name: p.name, you: p.id === h.playerId }));
 
 export async function storyPage(user: SessionUser, seasonId: string, leagueId: unknown, episodeIn: unknown, o: { bot?: string } = {}): Promise<StoryPage> {
-  const { h, q } = await storyGame(user, seasonId, leagueId);
+  const { h, q } = await storyGame(user, seasonId, leagueId, { watching: true });
   const id = h.game.leagueId;
+  const withBook = takesBook(h.state);
   const start = StateLogic.startEpisode(h.state) ?? 1;
   const last = StateLogic.endEpisode(h.state) ?? Infinity;
   const mark = await markOf(user, h, seasonId);
@@ -318,21 +335,21 @@ export async function storyPage(user: SessionUser, seasonId: string, leagueId: u
   const n = episodeIn === undefined || episodeIn === null || episodeIn === "" ? upTo : episodeOf(episodeIn);
   const seen = mark >= n;
   // Up to it, and nobody's written them: they're written now (or the list's go in).
-  const making = n >= start && n <= last && mark >= n - 1 ? await ensureFive(seasonId, n, { bot: o.bot }) : { writing: false };
+  const making = n >= start && n <= last && mark >= n - 1 ? await ensureFive(seasonId, n, { book: withBook, bot: o.bot }) : { writing: false };
   if (seen) await settleLate(id, seasonId, n);
   const [g, accounts, set, asks, bot, eps, headers, schedules, given, own] = await Promise.all([
     gameQuestions(user, seasonId, id, n),
     accountsOf(id),
     // Asked for before: by our bot (for everybody), or by somebody's own link for this game, whether or not it found the episode.
     pool.query<{ getting: boolean; got: boolean }>(
-      `SELECT COALESCE((SELECT getting_until > now() FROM story_sets WHERE season_id = $1 AND episode_number = $2), false) AS getting,
-              COALESCE((SELECT got_at IS NOT NULL FROM story_sets WHERE season_id = $1 AND episode_number = $2), false)
+      `SELECT COALESCE((SELECT getting_until > now() FROM story_sets WHERE season_id = $1 AND episode_number = $2 AND book = $5), false) AS getting,
+              COALESCE((SELECT got_at IS NOT NULL FROM story_sets WHERE season_id = $1 AND episode_number = $2 AND book = $5), false)
                 OR EXISTS (SELECT 1 FROM ai_asks WHERE kind = $4 AND season_id = $1 AND episode_number = $2 AND book->'ask'->>'league' = $3 AND book->'ask'->>'one' IS NULL AND (answered_at IS NOT NULL OR refused = 'not-found')) AS got`,
-      [seasonId, n, id, LINK]
+      [seasonId, n, id, LINK, withBook]
     ),
     seen ? asksOn(id, seasonId, n) : Promise.resolve(new Map<string, AskRow>()),
-    botAvailable(o.bot).catch(() => false),
-    pool.query<{ n: number }>("SELECT DISTINCT episode_number AS n FROM story_questions WHERE season_id = $1 AND dropped_at IS NULL AND (league_id IS NULL OR league_id = $2) ORDER BY 1", [seasonId, id]),
+    botMay(o.bot),
+    pool.query<{ n: number }>("SELECT DISTINCT episode_number AS n FROM story_questions WHERE season_id = $1 AND dropped_at IS NULL AND (league_id IS NULL OR league_id = $2) AND book = $3 ORDER BY 1", [seasonId, id, withBook]),
     seasonHeaders([seasonId]),
     seasonSchedules([seasonId]),
     seen ? null : pool.query<{ player_id: string; answer: Record<string, string> }>("SELECT player_id, answer FROM game_answers WHERE league_id = $1 AND question = $2 AND episode = $3", [id, q.id, n]),
@@ -360,7 +377,7 @@ export async function storyPage(user: SessionUser, seasonId: string, leagueId: u
   return {
     leagueId: id, game: h.game.name, show: header?.name ?? "", art: header?.backdropUrl ?? header?.artUrl ?? null, title: seen ? (ep?.title ?? null) : null, still: seen ? (own.rows[0]?.still ?? null) : null, airAt: ep?.airAt ?? null,
     done: (given?.rows ?? []).filter((r) => all.length && all.every((t) => r.answer?.[t.id])).map((r) => r.player_id), saw,
-    book: takesBook(h.state), episode: n, moment: seen ? "after" : mark < n - 1 ? "behind" : "before", points: q.points, items,
+    book: withBook, you: !h.readOnly, episode: n, moment: seen ? "after" : mark < n - 1 ? "behind" : "before", points: q.points, items,
     people: (view?.people.length ? view.people : seatsOf(h)).map((p) => ({ playerId: p.playerId, userId: p.userId, name: p.name, you: p.you })),
     accounts: Object.fromEntries(accounts.map((a) => [a.id, a.name])),
     bot, writing: making.writing && !items.length, getting: !!set.rows[0]?.getting, got: !!set.rows[0]?.got || items.some((t) => !!t.answer),
@@ -445,18 +462,33 @@ export async function sayIt(user: SessionUser, seasonId: string, leagueId: unkno
   const here = new Set(rows.map((r) => r.id));
   const mine = says.filter(([id]) => here.has(id));
   if (!mine.length) throw new HttpError(404, "That one's gone");
+  /** The ones this asks the rest of the game about: nobody had. */
+  const asked: string[] = [];
   await tx(async (client) => {
     for (const [id, v] of mine) {
       await client.query("INSERT INTO story_says (question_id, user_id, says) VALUES ($1, $2, $3) ON CONFLICT (question_id, user_id) DO UPDATE SET says = EXCLUDED.says, said_at = now()", [id, user.id, v]);
       // One ChatGPT had answered for this game (somebody says it's wrong): its people are asked now, from here.
-      await client.query(
+      const { rowCount } = await client.query(
         `INSERT INTO story_asks AS a (league_id, question_id, asked_by) VALUES ($1, $2, $3)
          ON CONFLICT (league_id, question_id) DO UPDATE SET asked_by = EXCLUDED.asked_by, asked_at = now(), answer = NULL, how = NULL, why = NULL, settled_at = NULL WHERE a.how = 'gpt'`,
         [h.game.leagueId, id, user.id]
       );
+      if (rowCount) asked.push(id);
     }
   });
   for (const [id] of mine) await settleEverywhere(seasonId, n, id, user.id);
+  if (asked.length) await tellAsked(user, h.game.leagueId, seasonId, n, asked);
+}
+/** Whoever's seen it and hasn't said hears they're being asked (push-events.ts notifyStoryAsk), where one of these is still open. */
+async function tellAsked(user: SessionUser, leagueId: string, seasonId: string, n: number, ids: string[]): Promise<void> {
+  const [on, accounts] = await Promise.all([asksOn(leagueId, seasonId, n), accountsOf(leagueId)]);
+  const open = ids.filter((id) => on.get(id) && !on.get(id)!.answer);
+  if (!open.length || accounts.length > MANY) return;
+  const said = new Set(on.get(open[0])!.says.map((x) => x.userId));
+  const to = (await whoSaw(accounts.map((a) => a.id), seasonId, n)).filter((id) => id !== user.id && !said.has(id));
+  if (!to.length) return;
+  const { rows } = await pool.query<{ question: string }>("SELECT question FROM story_questions WHERE id = $1", [open[0]]);
+  notifyStoryAsk({ leagueId, seasonId, episode: n, past: pastOf(rows[0].question), more: open.length - 1, byName: accounts.find((a) => a.id === user.id)?.name ?? "Somebody", to });
 }
 /** A new say settles it in the games they're in, and where a tie was waiting on everybody else; and for everybody, once enough who saw it agree. */
 async function settleEverywhere(seasonId: string, n: number, id: string, userId: string): Promise<void> {
@@ -511,12 +543,12 @@ export async function asksFor(user: SessionUser, seasonId: string): Promise<Stor
 
 type ToAsk = { id: string; text: string; shared: boolean };
 /** What's still open of an episode in a game, or the one tapped into (open or not). */
-async function toAsk(leagueId: string, seasonId: string, n: number, one: string | null): Promise<ToAsk[]> {
+async function toAsk(leagueId: string, seasonId: string, n: number, withBook: boolean, one: string | null): Promise<ToAsk[]> {
   const { rows } = await pool.query<{ id: string; question: string; own: boolean; answer: string | null; word: string | null }>(
     `SELECT q.id, q.question, q.league_id IS NOT NULL AS own, q.answer, a.answer AS word
        FROM story_questions q LEFT JOIN story_asks a ON a.question_id = q.id AND a.league_id = $1
-      WHERE q.season_id = $2 AND q.episode_number = $3 AND q.dropped_at IS NULL AND (q.league_id IS NULL OR q.league_id = $1) ORDER BY q.position`,
-    [leagueId, seasonId, n]
+      WHERE q.season_id = $2 AND q.episode_number = $3 AND q.dropped_at IS NULL AND (q.league_id IS NULL OR q.league_id = $1) AND q.book = $4 ORDER BY q.position`,
+    [leagueId, seasonId, n, withBook]
   );
   const own = rows.some((r) => r.own);
   const open = (r: (typeof rows)[number]) => (r.word ? r.word === "none" : !r.answer);
@@ -534,19 +566,20 @@ export async function getAnswers(user: SessionUser, seasonId: string, leagueId: 
   const n = episodeOf(episodeIn);
   await mustHaveSeen(user, h, seasonId, n);
   const one = typeof o.one === "string" && isUuid(o.one) ? o.one : null;
-  const [s, items] = await Promise.all([seasonOf(seasonId), toAsk(h.game.leagueId, seasonId, n, one)]);
+  const withBook = takesBook(h.state);
+  const [s, items] = await Promise.all([seasonOf(seasonId), toAsk(h.game.leagueId, seasonId, n, withBook, one)]);
   if (!items.length) throw new HttpError(409, one ? "That one's gone" : "They're all answered");
   if (o.way === "bot") {
-    if (!(await botAvailable(o.bot).catch(() => false))) throw new HttpError(503, "ChatGPT isn't answering right now. Open it yourself, or try again in a bit");
+    if (!(await botMay(o.bot))) throw new HttpError(503, "ChatGPT isn't answering right now. Open it yourself, or try again in a bit");
     const until = one ? ONE_MS : ALL_MS;
     const { rowCount } = one
       ? await pool.query("UPDATE story_questions SET asking_until = now() + $2 * interval '1 millisecond' WHERE id = $1 AND (asking_until IS NULL OR asking_until < now())", [one, until])
       : await pool.query(
-          `INSERT INTO story_sets (season_id, episode_number, getting_until) VALUES ($1, $2, now() + $3 * interval '1 millisecond')
-           ON CONFLICT (season_id, episode_number) DO UPDATE SET getting_until = EXCLUDED.getting_until WHERE story_sets.getting_until IS NULL OR story_sets.getting_until < now() RETURNING 1`,
-          [seasonId, n, until]
+          `INSERT INTO story_sets (season_id, episode_number, book, getting_until) VALUES ($1, $2, $4, now() + $3 * interval '1 millisecond')
+           ON CONFLICT (season_id, episode_number, book) DO UPDATE SET getting_until = EXCLUDED.getting_until WHERE story_sets.getting_until IS NULL OR story_sets.getting_until < now() RETURNING 1`,
+          [seasonId, n, until, withBook]
         );
-    if (rowCount) after(() => botAnswers(s, n, h.game.leagueId, items, one, user.id, o.bot));
+    if (rowCount) after(() => botAnswers(s, n, withBook, h.game.leagueId, items, one, user.id, o.bot));
     return null;
   }
   const book = bookFor(s, n, items, one);
@@ -559,7 +592,7 @@ export async function getAnswers(user: SessionUser, seasonId: string, leagueId: 
   return { run: book.run, code };
 }
 
-async function botAnswers(s: Season, n: number, leagueId: string, items: ToAsk[], one: string | null, userId: string, bot?: string): Promise<void> {
+async function botAnswers(s: Season, n: number, withBook: boolean, leagueId: string, items: ToAsk[], one: string | null, userId: string, bot?: string): Promise<void> {
   try {
     const book = bookFor(s, n, items, one);
     const { answer } = await askBot(storyQuestion(book, { show: s.show, season: s.number, episode: n, origin: OURS, plain: true }), {
@@ -579,7 +612,7 @@ async function botAnswers(s: Season, n: number, leagueId: string, items: ToAsk[]
   } finally {
     await (one
       ? pool.query("UPDATE story_questions SET asking_until = NULL WHERE id = $1", [one])
-      : pool.query("UPDATE story_sets SET getting_until = NULL, got_at = now() WHERE season_id = $1 AND episode_number = $2", [s.id, n])
+      : pool.query("UPDATE story_sets SET getting_until = NULL, got_at = now() WHERE season_id = $1 AND episode_number = $2 AND book = $3", [s.id, n, withBook])
     ).catch(() => undefined);
   }
 }
@@ -628,13 +661,13 @@ export const storyAt = (ask: Ask) => {
  * questions it wrote: this game's own.
  */
 export async function landStory(ask: Ask): Promise<void> {
-  const about = ask.about as { league?: string } | null;
+  const about = ask.about as { league?: string; book?: boolean } | null;
   if (!about?.league || !ask.answer) return;
   const s = await seasonOf(ask.seasonId);
   if (ask.kind === LINK_FIVE) {
     const mine = asFive((ask.answer.episode as { five?: unknown }).five, s);
     if (!mine) throw new HttpError(422, "Those weren't questions we could ask");
-    await keepFive(s, ask.episode, mine, "link", { leagueId: about.league, by: ask.userId ?? undefined });
+    await keepFive(s, ask.episode, mine, "link", { book: about.book === true, leagueId: about.league, by: ask.userId ?? undefined });
     return;
   }
   for (const x of answersOf({ episode: ask.answer.episode, why: (ask.answer as { why?: Record<string, string> }).why })) {
@@ -653,41 +686,48 @@ export async function landStory(ask: Ask): Promise<void> {
 export async function fiveByLink(user: SessionUser, seasonId: string, leagueId: unknown, episodeIn: unknown, origin: string): Promise<{ run: string; code: string }> {
   const { h } = await storyGame(user, seasonId, leagueId);
   const n = episodeOf(episodeIn);
-  const { book, text } = await fiveAsk(await seasonOf(seasonId), n, `${origin}/r`, false);
+  const { book, text } = await fiveAsk(await seasonOf(seasonId), n, takesBook(h.state), `${origin}/r`, false);
   const code = await saveBrief(text, user.id);
-  await createAsk({ kind: LINK_FIVE, seasonId, episode: n, userId: user.id, book: { ...book, ask: { league: h.game.leagueId } }, keys: ["five"], briefCode: code, promptChars: text.length, use: { feature: "story-five", leagueId: h.game.leagueId } });
+  await createAsk({ kind: LINK_FIVE, seasonId, episode: n, userId: user.id, book: { ...book, ask: { league: h.game.leagueId, book: takesBook(h.state) } }, keys: ["five"], briefCode: code, promptChars: text.length, use: { feature: "story-five", leagueId: h.game.leagueId } });
   return { run: book.run, code };
 }
 
 // ---------- the clock's ----------
 
 /** The games that ask these and are still going, by season: where they start and end, and how far each of their people is. */
-async function seasonsOn(): Promise<{ seasonId: string; from: number; to: number | null; marks: number[] }[]> {
+async function seasonsOn(): Promise<{ seasonId: string; book: boolean; from: number; to: number | null; marks: number[] }[]> {
   const { rows } = await pool.query<{ season_id: string; state: LeagueState; users: string[] }>(
     `SELECT ss.id AS season_id, l.state, ARRAY(SELECT m.user_id FROM league_memberships m WHERE m.league_id = l.id) AS users
        FROM leagues l ${LEAGUE_SEASON_JOIN}
       WHERE l.deleted_at IS NULL AND (l.settings->'questions' @> '[{"answer":"see"}]'::jsonb OR l.settings->'game'->'ask' @> '[{"answer":"see"}]'::jsonb) LIMIT 300`
   );
+  // (Those with the book and those without are asked apart.)
   const by = new Map<string, { from: number; to: number | null; users: Set<string> }>();
   for (const r of rows) {
     const from = StateLogic.startEpisode(r.state) ?? 1;
     const to = StateLogic.endEpisode(r.state);
-    const g = by.get(r.season_id) ?? { from, to, users: new Set<string>() };
+    const key = `${r.season_id}|${takesBook(r.state)}`;
+    const g = by.get(key) ?? { from, to, users: new Set<string>() };
     g.from = Math.min(g.from, from);
     g.to = g.to === null || to === null ? null : Math.max(g.to, to);
     r.users.slice(0, MANY).forEach((u) => g.users.add(u));
-    by.set(r.season_id, g);
+    by.set(key, g);
   }
-  return Promise.all([...by].map(async ([seasonId, g]) => ({ seasonId, from: g.from, to: g.to, marks: await Promise.all([...g.users].map((u) => seenThrough(u, seasonId))) })));
+  return Promise.all(
+    [...by].map(async ([key, g]) => {
+      const [seasonId, book] = key.split("|");
+      return { seasonId, book: book === "true", from: g.from, to: g.to, marks: await Promise.all([...g.users].map((u) => seenThrough(u, seasonId))) };
+    })
+  );
 }
 /** The next episode somebody's up to with nothing asked about it yet, for our bot's clock (cron/bot-research): written now. */
 export async function runDueStory(o: { bot?: string } = {}): Promise<{ seasonId: string; episode: number } | null> {
   for (const g of await seasonsOn()) {
     const next = [...new Set(g.marks.map((m) => Math.max(g.from, (Number.isFinite(m) ? m : g.from - 1) + 1)))].filter((n) => g.to === null || n <= g.to).sort((a, b) => a - b);
     for (const n of next.slice(0, 6)) {
-      const { rows } = await pool.query("SELECT 1 FROM story_questions WHERE season_id = $1 AND episode_number = $2 AND dropped_at IS NULL AND league_id IS NULL LIMIT 1", [g.seasonId, n]);
+      const { rows } = await pool.query("SELECT 1 FROM story_questions WHERE season_id = $1 AND episode_number = $2 AND book = $3 AND dropped_at IS NULL AND league_id IS NULL LIMIT 1", [g.seasonId, n, g.book]);
       if (rows.length) continue;
-      await ensureFive(g.seasonId, n, { bot: o.bot });
+      await ensureFive(g.seasonId, n, { book: g.book, bot: o.bot });
       return { seasonId: g.seasonId, episode: n };
     }
   }

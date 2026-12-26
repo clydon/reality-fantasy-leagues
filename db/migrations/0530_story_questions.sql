@@ -10,7 +10,7 @@
 --   question    as it's asked before ("Does Dr. Cox call J.D. a girl's name?"); after, "Did ...", worked out from it (story.ts pastOf)
 --   who         whose picture it wears: their name in the season's cast, or null for the show's own
 --   small       something nobody writes up (what somebody eats): likelier to come back open. Never said on a screen
---   book        out of the book the show's from: asked only in a game that takes them, which says so wherever it's shown
+--   book        written with the book the show's from in mind: another set of the same episode's, for the games that take it, which say so wherever they're shown
 --   source      who wrote it: our bot, somebody's own ChatGPT (its link), the list that fits any story, or a person
 --   dropped_at  swapped for another before anybody had answered it
 --   answer      what happened, for everybody: ChatGPT's (ours or somebody's own), everybody's who saw it (five or more, two thirds of
@@ -43,12 +43,16 @@ CREATE INDEX IF NOT EXISTS story_questions_episode ON story_questions (season_id
 CREATE TABLE IF NOT EXISTS story_sets (
   season_id UUID NOT NULL REFERENCES show_seasons(id) ON DELETE CASCADE,
   episode_number INTEGER NOT NULL CHECK (episode_number > 0),
+  book BOOLEAN NOT NULL DEFAULT false,
   writing_until TIMESTAMPTZ,
   written_at TIMESTAMPTZ,
   getting_until TIMESTAMPTZ,
   got_at TIMESTAMPTZ,
-  PRIMARY KEY (season_id, episode_number)
+  PRIMARY KEY (season_id, episode_number, book)
 );
+
+-- Whether the show's from a book, as its listing says (TMDB's keywords: show-art.ts fillBook); null: nobody's looked. Only then can a game ask out of it.
+ALTER TABLE shows ADD COLUMN IF NOT EXISTS from_book BOOLEAN;
 
 -- What somebody who's seen the episode says they saw: their latest, one each. Not theirs alone to settle: story-rules.ts settleOne.
 CREATE TABLE IF NOT EXISTS story_says (

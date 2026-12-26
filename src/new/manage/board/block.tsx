@@ -4,7 +4,7 @@
 // lib/game/game-board.ts's; here is only what each looks like. How many as that many of them, when as a place on the season's line, what it's worth as the number. A tap opens what
 // changes it (sheets.tsx). One arrow means it can change; none, that it's set for good.
 import { Fragment, type ReactNode } from "react";
-import { ArrowRight, ChevronDown, ChevronRight, Dices, EyeOff, Lock, Shield, TrendingUp, Trophy, Tv } from "lucide-react";
+import { ArrowRight, BookOpen, ChevronDown, ChevronRight, Dices, EyeOff, Lock, Shield, TrendingUp, Trophy, Tv } from "lucide-react";
 import { fewOf, packed, type BoardAsk, type BoardFace, type BoardPerson, type BoardSeason, type BoardTeam, type Cell, type Draw } from "@/lib/game/game-board";
 import { TeamMark } from "../../sports/parts";
 import { teamField } from "../../sports/team-field";
@@ -558,6 +558,8 @@ export function Small({ d }: { d: Draw }) {
       return <span className="flex items-center gap-3"><Theirs /><Num size={36}>+{d.points}</Num></span>;
     case "right":
       return <span className="flex items-center gap-2"><span className="flex gap-1">{Array.from({ length: d.n }, (_, i) => <Tick key={i} size={24} />)}</span>{d.times !== null && <Num size={38}>×{d.times}</Num>}</span>;
+    case "book":
+      return <span className="grid h-[42px] w-[34px] place-items-center rounded-[3px] bg-[#f4b860] text-[#201303]"><BookOpen className="size-5" strokeWidth={2.5} aria-hidden /></span>;
     case "start":
       return <Num size={36}>+{d.points}</Num>;
     case "twist":

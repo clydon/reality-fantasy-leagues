@@ -220,6 +220,7 @@ export type Draw =
   | { as: "bounty"; points: number }
   | { as: "right"; n: number; times: number | null }
   | { as: "start"; points: number }
+  | { as: "book" }
   | { as: "twist" }
   | { as: "spread" }
   | { as: "pair"; n: number; /** How many it's drawn as: two, or a few. */ of: 2 | 3 }
@@ -229,7 +230,7 @@ export interface Beside {
   says: string;
 }
 export type CellId =
-  | "team" | "pick" | "asks" | "card" | "squares" | "stages" | "win" | "due" | "season" | "points" | "lives" | "buyback" | "own" | "out" | "way" | "cap" | "repeat" | "captain" | "roles" | "bounty" | "odds" | "handicap" | "twist" | "spread" | "slots" | "keepers";
+  | "team" | "pick" | "asks" | "card" | "squares" | "stages" | "win" | "due" | "season" | "points" | "lives" | "buyback" | "own" | "out" | "way" | "cap" | "repeat" | "captain" | "roles" | "bounty" | "odds" | "handicap" | "book" | "twist" | "spread" | "slots" | "keepers";
 export interface Cell {
   id: CellId;
   /** Of twelve across. */
@@ -484,6 +485,7 @@ export function cellsOf(s: Spec, se: BoardSeason, f: BoardFacts = {}): Cell[] {
     const again = s.get.repeat ?? "any";
     put("repeat", again === "never" ? "Never twice" : again === "cycle" ? "New each time" : "Repeats are fine", { as: "again", same: again === "any" });
   }
+  if (((s.ask ?? []) as any[]).some((q) => q.book)) put("book", "Book spoilers", { as: "book" });
   if (has(r.handicap)) put("handicap", "Head start", { as: "start", points: r.handicap.points });
   return [...top, ...small.filter((c) => OWN.includes(c.id)), ...small.filter((c) => !OWN.includes(c.id))];
 }

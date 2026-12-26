@@ -1637,6 +1637,14 @@ const CHANGES = [
       segment('hits', 'Each moment counts', 'score.hits', [['every', 'Every time'], ['pick', 'Once for each of yours'], ['objective', 'Once for you']], 'every', { read: (s) => (s.score && s.score.hits) || 'every', write: (s, v) => pathSet(clone(s), 'score.hits', v === 'every' ? undefined : v) }, true)],
   },
   {
+    // docs/PLAN-story-games.md: only on a show that's from one, and only for an episode's yes or no's; the game says so wherever it's shown.
+    id: 'book', row: 'play', kinds: ['asks'], name: 'The book too', line: 'Questions out of the book. It can give things away', icon: 'book',
+    fits: (s, pg) => fitsOr(asks(s).some((q) => q.answer === 'see') && !!(pg && pg.ctx && pg.ctx.book), 'This show isn\'t from a book'),
+    on: (s) => asks(s).some((q) => q.answer === 'see' && q.book === true),
+    apply: (s) => ({ ...s, ask: asks(s).map((q) => (q.answer === 'see' ? { ...q, book: true } : q)) }),
+    off: (s) => ({ ...s, ask: asks(s).map((q) => { const { book, ...x } = q; void book; return x; }) }),
+  },
+  {
     id: 'captain', row: 'scoring', kinds: ['draft'], name: 'A captain', line: 'One of yours scores double each week', icon: 'crown',
     homes: { 'multiply.on': ['captain'] },
     fits: (s) => fitsOr(T.captain.fits(s), 'A captain goes with choosing who plays'),

@@ -225,6 +225,10 @@ const GROUP_SLICES = {
   show_setups: "season_id = ANY($S::uuid[])",
   season_fills: "season_id = ANY($S::uuid[])",
   library_imports: "season_id = ANY($S::uuid[])",
+  // An episode's yes or no's are its season's; a game's own only with that game, and what was said by whoever's in one of these.
+  story_questions: "season_id = ANY($S::uuid[]) AND (league_id IS NULL OR league_id = ANY($L::uuid[]))",
+  story_says: "question_id IN (SELECT id FROM story_questions WHERE season_id = ANY($S::uuid[]) AND (league_id IS NULL OR league_id = ANY($L::uuid[]))) AND user_id IN (SELECT user_id FROM league_memberships WHERE league_id = ANY($L::uuid[]))",
+  story_asks: "league_id = ANY($L::uuid[])",
   research_asks: "season_id = ANY($S::uuid[])",
   season_catchups: "season_id = ANY($S::uuid[])",
   catchup_episodes: "season_id = ANY($S::uuid[])",

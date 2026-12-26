@@ -3353,7 +3353,8 @@ function questionProblems(q, at, s, ids, league) {
   if (q.answer === 'see') {
     if (q.asked !== 'each' || q.over !== undefined) add('asked', "They're about one episode, before you watch it: ask them each episode");
     if (q.wager !== undefined) add('wager', "They're a few questions: nothing to stake on one answer");
-  }
+    if (q.book !== undefined && q.book !== true) add('book', 'book is true, or leave it out');
+  } else if (q.book !== undefined) add('book', "Only an episode's yes or no's can come out of the book");
   // The show's calls: Weekly Calls' one question.
   if (q.answer === 'calls') {
     if (!(isObj(s.get) && s.get.by === 'none' && isObj(s.score) && s.score.by === 'answers' && s.ask.length === 1)) add('', "The show's calls are a game of their own: nothing held, scored by them alone");
@@ -3422,7 +3423,7 @@ const KEYS = {
   windows: ['schedule', 'every', 'swaps'],
   draft: ['at', 'timer', 'away', 'opens'],
   bets: ['points'],
-  question: ['id', 'ask', 'answer', 'points', 'settle', 'asked', 'closes', 'pick', 'from', 'line', 'options', 'each', 'every', 'over', 'within', 'chips', 'pairs', 'wager', 'odds', 'split', 'share', 'rollover', 'shrink', 'opens', 'early', 'since', 'fallback', 'beat', 'legs', 'pays', 'card', 'draw', 'rounds', 'confidence', 'shown', 'own', 'unit'],
+  question: ['id', 'ask', 'answer', 'points', 'settle', 'asked', 'closes', 'pick', 'from', 'line', 'options', 'each', 'every', 'over', 'within', 'chips', 'pairs', 'wager', 'odds', 'split', 'share', 'rollover', 'shrink', 'book', 'opens', 'early', 'since', 'fallback', 'beat', 'legs', 'pays', 'card', 'draw', 'rounds', 'confidence', 'shown', 'own', 'unit'],
   settle: ['by', 'take', 'moment', 'role', 'phase', 'stat', 'place', 'fact', 'of', 'tie', 'source', 'after', 'who', 'about', 'ways', 'points', 'byPosition'],
   beat: ['by', 'none'],
 };
@@ -4908,6 +4909,7 @@ function settleProblems(s, ctx, opts) {
     if (st.by === 'trivia' && ctx.trivia === false) out.push([`ask[${i}].settle`, "This season's research writes no trivia, so nothing settles it"]);
     // docs/PLAN-story-games.md: only a show that's a story (ctx.story false: a competition, a sport, a talk show). Unsaid, it's one.
     if (st.by === 'see' && ctx.story === false) out.push([`ask[${i}].settle`, "This show isn't a story: ask about who goes home, or a moment"]);
+    if (q.book && ctx.book === false) out.push([`ask[${i}].book`, "This show isn't from a book"]);
     // A13 part 2: an episode fact only where research says it reliably on the show (ctx.facts: what it returned there, the season
     // tapes' measure and the show's stored episodes: episode-facts.js ratingOf); at the bar (BAR, reliable only until the user says
     // usually too). Left out (a reader that didn't say), not checked, as ctx.trivia.

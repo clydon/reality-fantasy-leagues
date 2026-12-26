@@ -44,6 +44,12 @@ export async function outsideNumbersFor(state: LeagueState): Promise<Map<number,
   return out;
 }
 
+/** Whether a season's show is from a book, as its listing says (show-art.ts fillBook; 0530), for a game that asks out of it (ctx.book). */
+export async function fromBook(seasonId: string): Promise<boolean> {
+  const { rows } = await pool.query("SELECT s.from_book FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [seasonId]);
+  return rows[0]?.from_book === true;
+}
+
 /** Whether a season is linked to its TVmaze listing (our check's ctx.tvmaze: an outside number needs it). */
 export async function tvmazeLinked(seasonId: string): Promise<boolean> {
   const { rows } = await pool.query("SELECT listing_id FROM show_seasons WHERE id = $1", [seasonId]);

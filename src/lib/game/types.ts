@@ -368,8 +368,6 @@ export interface LeagueSettings {
   revealedThroughEpisode?: number | null;
   /** A game at your own pace (docs/PLAN-own-pace-games.md, StateLogic.GhostLogic.paceAll): started from an episode that had
    *  aired, every seat a late joiner from the start, each playing one episode at a time whenever they watch. */
-  /** docs/PLAN-story-games.md: it asks out of the book the show's from too, and says so wherever it's shown ("Book spoilers"). */
-  book?: boolean;
   ownPace?: boolean;
   /** At its own pace, made before its first episode aired (StateLogic.GhostLogic.paceTogether): everyone started on the same episode,
    *  so it was drafted as a live game is. Set true, never stored false. */

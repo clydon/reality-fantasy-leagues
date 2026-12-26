@@ -257,6 +257,19 @@ export async function fillSeasonArt(seasonId: string, listingsBase?: string): Pr
   return true;
 }
 
+/** Whether a show's from a book, as TMDB's keywords have it ("based on novel or book", "based on comic"): what lets a game ask out of it (docs/PLAN-story-games.md). Written once; null while nobody could say. */
+export async function fillBook(showId: string, listingsBase?: string): Promise<boolean | null> {
+  const show = await showRow(showId);
+  if (!show || show.kind === "sport" || !tmdbOn()) return null;
+  const tmdbId = await linkTmdb(show, listingsBase);
+  if (!tmdbId) return null;
+  const r = await tmdb<{ results?: { name?: string | null }[] | null }>(`/tv/${tmdbId}/keywords`);
+  if (!Array.isArray(r?.results)) return null;
+  const book = r.results.some((k) => /\bbased on\b.*\b(novel|novella|book|books|comic|manga|graphic novel|short story|memoir)\b/i.test(k?.name ?? ""));
+  await pool.query("UPDATE shows SET from_book = $2 WHERE id = $1", [showId, book]);
+  return book;
+}
+
 /** A picture from each episode that's out, from TMDB (780 wide: a tile is 250 of a phone's own pixels, a card 900), over the listing's own small one. How many. */
 export async function fillStills(seasonId: string, listingsBase?: string): Promise<number> {
   const s = await linkedSeason(seasonId, listingsBase);
@@ -658,6 +671,12 @@ export async function sweepArt(listingsBase?: string): Promise<ArtSweep> {
         AND (ss.stills_checked_at IS NULL OR (ss.status <> 'completed' AND ss.stills_checked_at < now() - interval '20 hours'))
       ORDER BY EXISTS (SELECT 1 FROM show_follows f WHERE f.season_id = ss.id AND f.following) DESC, ss.stills_checked_at NULLS FIRST, ss.premiere_date DESC LIMIT 12`
   );
+  // Which are from a book, once each, the ones somebody follows first.
+  const { rows: unread } = await pool.query(
+    `SELECT s.id FROM shows s WHERE s.archived = false AND s.from_book IS NULL AND s.kind = 'series' AND s.tmdb_id IS NOT NULL
+      ORDER BY EXISTS (SELECT 1 FROM show_follows f JOIN show_seasons ss ON ss.id = f.season_id WHERE ss.show_id = s.id AND f.following) DESC, s.created_at DESC LIMIT 12`
+  );
+  if (tmdbOn()) for (const x of unread) await fillBook(x.id, listingsBase).catch(() => null);
   if (tmdbOn()) for (const x of stills) out.stills = (out.stills ?? 0) + (await fillStills(x.id, listingsBase).catch(() => 0));
   return out;
 }
