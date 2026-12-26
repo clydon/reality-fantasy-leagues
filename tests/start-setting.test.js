@@ -67,7 +67,7 @@ test("beside Start it: when it starts, and who hears", () => {
   assert.equal(S.whenSaid(w, spec({ from: pg.from, to: null })), `From Episode ${pg.from}`);
   assert.equal(S.whenSaid(w, spec({ from: pg.from, to: pg.from })), `Episode ${pg.from}`);
   assert.equal(S.whenSaid(w, { ...spec(), span: { from: { phase: "merged" }, to: null } }), "From the merge");
-  assert.deepEqual([["Riley"], ["Riley", "Jordan"], ["Riley", "Jordan", "Mo"], []].map((names) => S.hears(on({ names }), spec())), ["Riley hears", "Riley and Jordan hear", "Riley and 2 more hear", null]);
+  assert.deepEqual([["Riley"], ["Riley", "Jordan"], ["Riley", "Jordan", "Mo"], []].map((names) => S.hears(on({ names }), spec())), ["Tells Riley", "Tells Riley and Jordan", "Tells Riley and 2 more", null]);
   assert.equal(S.hears(w, { ...spec(), extras: { join: "locked" } }), null, "just you: nobody's told");
 });
 

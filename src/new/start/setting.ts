@@ -102,11 +102,11 @@ export function whenSaid({ input, o }: On, s: Spec): string {
   const name = epOf(input, from, "long");
   return isOne(s) ? name : `From ${name}`;
 }
-/** Who's told, once it's started. */
+/** Who's told, once it's started: "Tells Riley and 3 more"; nobody, nothing. */
+export const tells = (names: string[]): string | null => (!names.length ? null : `Tells ${names.length > 2 ? `${names[0]} and ${names.length - 1} more` : names.join(" and ")}`);
 export function hears(on: On, s: Spec): string | null {
   if ((s.extras as { join?: string } | undefined)?.join === "locked") return null;
-  const names = boardOf(on.o).people.filter((p) => p.asked).map((p) => p.name);
-  return !names.length ? null : names.length === 1 ? `${names[0]} hears` : names.length === 2 ? `${names[0]} and ${names[1]} hear` : `${names[0]} and ${names.length - 1} more hear`;
+  return tells(boardOf(on.o).people.filter((p) => p.asked).map((p) => p.name));
 }
 export const nameSaid = (x: Setting, input: Input): string => say(x.name, input.nouns, true).replace(/'/g, "’");
 

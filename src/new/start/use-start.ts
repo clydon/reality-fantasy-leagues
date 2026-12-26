@@ -6,6 +6,7 @@ import { startWith } from "@/lib/game/start-board";
 import { useAfterReveal, wizardApi, type SpecStarted } from "../data";
 import { fitWords, say, sizeFit } from "../couch/gallery-bold/model";
 import { picksPlayers, sayWhose, whoseOf } from "../couch/gallery-bold/whose";
+import { nameAlone } from "@/lib/game/spans";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { failWords } from "../ui/busy";
@@ -36,16 +37,17 @@ export function useStart({ again, door, onGone }: { again: string | null; door: 
   /** Seen all of it: a game here starts the season over, and their place goes back with it, so that's asked first. */
   const [ask, setAsk] = useState<(() => void) | null>(null);
 
-  const arrived = (r: Pick<SpecStarted, "leagueId" | "name" | "told" | "holdMs">, o: { seasonId: string; couchId: string | null; says?: string | null }) => {
+  const arrived = (r: Pick<SpecStarted, "leagueId" | "name" | "told" | "holdMs"> & { from?: number | null; to?: number | null }, o: { seasonId: string; couchId: string | null; says?: string | null }) => {
     const secs = Math.round(r.holdMs / 1000);
-    toast(`${o.says ? `${o.says}’s your pick` : `${r.name} started`}${r.told ? `. The couch hears in ${secs} seconds` : ""}`, {
+    const name = nameAlone({ name: r.name, from: r.from ?? null, to: r.to ?? null });
+    toast(`${o.says ? `${o.says}’s your pick` : `${name} started`}${r.told ? `. The couch hears in ${secs} seconds` : ""}`, {
       ms: r.holdMs,
       undo: () => {
         wizardApi.undo(o.seasonId, o.couchId, r.leagueId).then(
           () => {
             nav.replace(paths.show(o.seasonId, "games"));
             void refresh();
-            toast(`${r.name} taken back${r.told ? ": nobody heard" : ""}`);
+            toast(`${name} taken back${r.told ? ": nobody heard" : ""}`);
           },
           (e: Error) => toast.quiet(e.message)
         );

@@ -28,6 +28,7 @@ import { StartIt } from "./foot";
 import { StartFrame } from "./frame";
 import { markOf, ordered, type MatchGame } from "./match-game";
 import { OneHead } from "./one";
+import { tells } from "./setting";
 
 const curly = (t: string) => t.replace(/'/g, "’");
 const up = (t: string) => t.replace(/^./, (c) => c.toUpperCase());
@@ -92,7 +93,7 @@ export function MatchOne({ open, onBack, onGone, league, game, marks, came, seat
       open={open}
       onClose={onBack}
       data="one"
-      foot={<StartIt when={M.at.status === "pre" ? (lockWords(game.at ?? null) ?? "Tonight") : up(part.label)} hears={people.length > 1 ? "The couch hears" : null} off={off} busy={M.busy} onStart={() => go(null)} />}
+      foot={<StartIt when={M.at.status === "pre" ? (lockWords(game.at ?? null) ?? "Tonight") : up(part.label)} hears={tells(people.filter((p) => p.asked).map((p) => p.name))} off={off} busy={M.busy} onStart={() => go(null)} />}
       over={
         <Sheet open={who} onOpenChange={(v) => !v && setWho(false)} title="Whose" tall>
           {who && <SportPick league={league} cast={M.players.map((p) => ({ id: p.id, name: p.name, team: M.sides.find((s) => s.id === p.team)?.short ?? null, position: p.position ?? null, out: p.injury && /^(o|out|ir|d)$/i.test(p.injury) ? p.injury : null, photo: p.headshot ?? null, color: colour(p.team) }) as never)} points={{ [d.stat]: 1 }} likely={amount?.positions ?? []} picked={d.of ? [d.of] : []} onToggle={(id) => (set({ of: id, line: null }), setWho(false))} poolName={came.name} />}

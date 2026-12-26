@@ -58,6 +58,7 @@ import { oneGame } from "./this-week";
 import { RulePics, rulePicsOf, WhoIsIn } from "./first-look";
 import { BeforeLine, EndCard, FinaleCard, WhoIsInTab } from "./life-cards";
 import { glanceLead, glanceLife } from "@/lib/game/modules";
+import { nameAlone } from "@/lib/game/spans";
 import { headLine, reachedAt } from "@/lib/game/page-parts";
 import { ScrubStep, ThenRows } from "./scrub";
 import { GroupTag } from "./night-parts";
@@ -297,14 +298,14 @@ function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: 
           <button type="button" data-game-rules onClick={() => p.drill.open({ kind: "league-rules", waiverNote })} className={`${BAR_BTN} px-3`}>
             How to play
           </button>
-          <OptionsButton of={g.name} data-game-menu-open onClick={p.onMenu} className={`${BAR_BTN} w-11 justify-center`} />
+          <OptionsButton of={nameAlone(g)} data-game-menu-open onClick={p.onMenu} className={`${BAR_BTN} w-11 justify-center`} />
         </span>
       </div>
       {/* On the art. */}
       <div className="dark relative mt-3 text-foreground">
         <GameTitleCard
           kicker={show.header ? kickerOf(show.header.show.name, show.header) : ""}
-          name={g.name}
+          name={nameAlone(g)}
           line={line}
           steps={LEAGUE_STEPS}
           // The game's sentence while it hasn't scored for you yet (the spec's "until your first move").

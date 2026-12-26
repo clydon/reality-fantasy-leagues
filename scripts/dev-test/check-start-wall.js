@@ -104,6 +104,8 @@ if (!/@(localhost|127\.0\.0\.1)[:/]/.test(process.env.AUTH_DATABASE_URL) || !/^z
       const { rows } = await pool.query("SELECT name FROM leagues WHERE id = $1", [id]);
       ok(rows.length === 1 && taps === 3, `started in ${taps} taps from the Games tab, called ${rows[0]?.name}`);
       await page.waitForTimeout(1500);
+      const said = (await page.locator("[data-game-page] h1").first().innerText()).replace(/\s+/g, " ");
+      ok(!/ · \S+ \d+$/.test(said), "its page's name leaves the episode to the line under it", said);
       await shot("started");
       await pool.query("DELETE FROM leagues WHERE id = $1", [id]);
     }
