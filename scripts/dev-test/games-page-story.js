@@ -10,7 +10,8 @@
 //   link     the game's link on a phone nobody's signed in on, an account, where they are, into the game (stills)
 //   friend   back on the maker's phone: the friend's in (friend.webm)
 //   numbers  the data lover's: a team by its points so far, each moment's points, and which count (stills)
-//   games    Games on each show there's something to see on, a surprise, a mood, Play it for real (stills; games.webm)
+//   games    Games on each show there's something to see on, a surprise, another show by its poster, Play it for real (stills; games.webm)
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
 "use strict";
 require("dotenv").config({ path: ".env.local", quiet: true });
 const crypto = require("crypto");
@@ -154,7 +155,7 @@ const SHOW = arg("show");
     if (only.includes("games")) {
       // The couch as it was: whoever joined by the link would be in every replay.
       await db.query(`DELETE FROM "user" WHERE username = 'morgan'`);
-      const wall = () => p.evaluate(() => document.querySelector("[data-games-wall]")?.dataset.gamesWall);
+      const wall = () => p.evaluate(() => document.querySelector("[data-surprise-section]")?.dataset.surpriseSection);
       // Played, and its last words in.
       const played = async () => {
         await p.waitForSelector("[data-what-if][data-done]", { timeout: 40000 });
@@ -187,18 +188,17 @@ const SHOW = arg("show");
       await f.cut(path.join(OUT, "games.webm"));
       // (Filming scales the page: the stills after it are taken on it opened again.)
       await go(me, "/games", 0);
-      await p.waitForSelector("[data-games-feels]");
       await played();
-      await p.locator("[data-games-feels]").scrollIntoViewIfNeeded();
-      await p.waitForTimeout(600);
-      await shot(me, "b3-moods");
-      if (await p.locator("[data-wall-show]").count()) {
-        await p.locator("[data-wall-show]").evaluate((e) => e.click());
+      // Another show, by its own poster.
+      const other = p.locator('[data-on][aria-checked="false"]:not([data-on*="/"])');
+      if (await other.count()) {
+        await other.first().click();
         await p.waitForTimeout(1500);
-        await p.evaluate(() => window.scrollTo(0, 0));
-        await p.waitForSelector("[data-what-if]");
-        await played();
-        await shot(me, "b4-other-show");
+        await p.evaluate(() => document.querySelector("[data-new-game]").scrollIntoView());
+        // (It may be one with nothing to play back: the wall alone.)
+        if (await p.locator("[data-surprise-section]").count()) await played();
+        await shot(me, "b3-other-show");
+        if (!(await p.locator("[data-play-it]").count())) await go(me, "/games", 0);
       }
       await p.locator("[data-play-it]").first().click();
       await p.waitForSelector("[data-ready]");

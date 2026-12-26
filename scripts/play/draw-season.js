@@ -66,12 +66,9 @@ async function draw() {
       return r.fulfill({ response: res, json: { parts: d.parts.map(([k, status, x]) => (ours(k) ? [k, 200, answer(k)] : [k, status, x])) } });
     });
     await p.goto(`${BASE}/games`, { waitUntil: "load", timeout: 120_000 });
-    // The wall's show, by its name's own button, till it's the one this run is laid on.
-    for (let i = 0; i < 12 && !(await p.locator(`[data-wall-show="${on}"]`).count()); i++) {
-      await p.locator("[data-wall-show]").waitFor({ timeout: 60_000 });
-      await p.locator("[data-wall-show]").click();
-      await p.waitForTimeout(700);
-    }
+    // The show this run is laid on, by its own poster.
+    await p.locator(`[data-on="${on}"]`).click({ timeout: 60_000 });
+    await p.waitForSelector(`[data-play-on="${on}"]`);
     await p.waitForSelector("[data-run-card]", { timeout: 60_000 }).catch(async (e) => {
       await p.screenshot({ path: path.join(path.dirname(RUN), "stuck.png") });
       throw e;
