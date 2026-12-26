@@ -182,7 +182,7 @@ export function behindOf(a: Asked, n: Numbers, facts: Facts, plays: Play[]): Beh
     const them = facts.sides.find((s) => s !== him);
     if (!m || !each || !him || !them) return null;
     const got = linesOf({ plays })[id]?.[w.stat] ?? 0;
-    return done({ a: { label: "He has", side: him }, b: { label: "He needs" } }, [
+    return done({ a: { label: "Has", side: him }, b: { label: "Needs" } }, [
       ["Today", String(got), String(w.to), null],
       ["A game", one(each[0]), String(w.to), null],
       ["Last five", one(each[1]), String(w.to), null],

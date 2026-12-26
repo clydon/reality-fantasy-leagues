@@ -263,7 +263,7 @@ on("early-call: a made-up question can't take a real one's place, by one phone o
   assert.equal(c.rooms()[0].shown(c.now).n, 12);
 });
 
-on("dead zone: tapped in time and held up, it counts ten seconds after and no more; and a phone that was connected is late", {}, async (c) => {
+on("dead zone: tapped in time and held up, it counts ten seconds after and no more; on the same line or another", {}, async (c) => {
   const [a, b, d] = await people(c, 3);
   await begin(c, [a, b, d]);
   const once = async (id, back, more = {}) => {
@@ -284,14 +284,21 @@ on("dead zone: tapped in time and held up, it counts ten seconds after and no mo
   assert.deepEqual(await once("dz1", 32_000), [22_500, true], "and its moment's put back no further than ten seconds");
   assert.equal(await once("dz2", 40_000), undefined);
   assert.equal(await once("dz3", 32_000, { at: undefined }), undefined, "one that doesn't say when it was tapped");
-  // Never off the line, and only slow about it.
+  // The signal went and came back with the same line still up: the answer was waiting in it.
   await ask(c, [a, b], "dz4");
   const { t } = b.s.calls.find((x) => x.id === "dz4");
   b.send({ k: "a", q: "dz4", a: "no", b: 20 });
   await c.on(30_000);
   a.send({ k: "a", q: "dz4", a: "yes", b: 40, at: t + 5_000 });
   await c.on(1000);
-  assert.deepEqual(b.s.calls.find((x) => x.id === "dz4").said.map((x) => x.who), [b.me]);
+  assert.deepEqual(b.s.calls.find((x) => x.id === "dz4").said.map((x) => x.who).sort(), [a.me, b.me].sort());
+  await ask(c, [a, b], "dz5");
+  const from = b.s.calls.find((x) => x.id === "dz5").t;
+  b.send({ k: "a", q: "dz5", a: "no", b: 20 });
+  await c.on(36_000);
+  a.send({ k: "a", q: "dz5", a: "yes", b: 40, at: from + 5_000 });
+  await c.on(1000);
+  assert.deepEqual(b.s.calls.find((x) => x.id === "dz5").said.map((x) => x.who), [b.me]);
 });
 
 on("lost ten minutes, they've left: the door doesn't say somebody's there all night", {}, async (c) => {

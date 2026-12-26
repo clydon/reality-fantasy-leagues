@@ -602,6 +602,7 @@ export class Room {
     this.tick(now);
     if (m.k === "join") return this.join(c, m, now);
     if (!p) return;
+    const was = p.heard;
     p.heard = now;
     if (p.out) return m.k === "ask" ? this.askBack(c, p, now) : undefined;
     const isHost = p.id === this.s.meta.host;
@@ -609,7 +610,7 @@ export class Room {
     switch (m.k) {
       case "start": return this.public ? this.begun(p, now) : this.start(p, m, now);
       case "q": return this.name(p, m, now);
-      case "a": return this.answer(p, m, now);
+      case "a": return this.answer(p, m, now, was);
       case "say": return this.type(c, p, m.x, now);
       case "up": return this.climb(p, m.who, now);
       case "down": return this.getOff(p, now);
@@ -911,21 +912,21 @@ export class Room {
     const b = (p.behindAt ?? 0) >= c.t ? (p.behindWas ?? 0) : (p.behind ?? 0);
     return Math.min(BEHIND_MAX, b) * 1_000;
   }
-  private answer(p: Person, m: Extract<In, { k: "a" }>, now: number) {
+  private answer(p: Person, m: Extract<In, { k: "a" }>, now: number, was?: number) {
     const c = this.s.calls.find((x) => x.id === m.q);
     if (!c || !said(m.a, 60) || !(whole(m.b, 0, 10) || m.b === 20 || m.b === 40)) return;
     const odds = c.body.odds as Record<string, unknown> | null;
     if (odds && !Object.hasOwn(odds, m.a)) return;
-    if (now > this.until(c, p) + GRACE_MS) return this.held(p, c, m, now);
+    if (now > this.until(c, p) + GRACE_MS) return this.held(p, c, m, now, was);
     c.ans[p.id] = { a: m.a, b: m.b, t: now };
     if (!c.in.includes(p.id)) c.in.push(p.id);
     this.tellCall(c);
     this.settleEarly(now);
   }
-  /** Tapped in time, and held up by no signal. It counts for five minutes after, where that phone's connection was down as the question shut on it;
-   *  one that was connected and a second late is still late. A changed page can lie about the moment while it's really off the line: it fools a
+  /** Tapped in time, and held up by no signal. It counts for five minutes after, where that phone's connection was down as the question shut on it,
+   *  and ten seconds after for anybody. A changed page can lie about the moment while it's really off the line: it fools a
    *  table of friends for a few points, a few times a night. */
-  private held(p: Person, c: Kept, m: Extract<In, { k: "a" }>, now: number) {
+  private held(p: Person, c: Kept, m: Extract<In, { k: "a" }>, now: number, was?: number) {
     // Among strangers it's ten seconds, which is before the next snap: whoever took their phone off the line to see what came of it first would win every
     // night. And its moment's never put further back than that, for a television that's behind and has seen a play since.
     const late = this.public ? LOBBY.late : LATE_MS;
@@ -933,7 +934,13 @@ export class Room {
     const until = c.latest + this.more(c, p);
     const at = m.at;
     if (typeof at !== "number" || !(at >= c.t - 1_000 && at <= until + 300) || now > until + late || (p.lates ?? 0) >= MOST.late) return;
-    if (!(p.downs ?? []).some(([from, to]) => from <= Math.max(at, c.closes) && to >= c.closes)) return;
+    // A few seconds' worth of no signal leaves the same connection up, with the answer waiting in it: nothing here can tell that from a phone that's lying,
+    // and one that would lie would drop its line and be believed. So ten seconds are anybody's (2026-12-25: three late, and turned away).
+    if (now > until + LOBBY.late && !(p.downs ?? []).some(([from, to]) => from <= Math.max(at, c.closes) && to >= c.closes)) {
+      // It came down the old line as the signal did, a moment before the phone's on another: that line was dead till now, and it'll be said again.
+      p.heard = was;
+      return;
+    }
     const had = c.ans[p.id];
     if (had && had.t >= at) return;
     if (!had?.late) p.lates = (p.lates ?? 0) + 1;

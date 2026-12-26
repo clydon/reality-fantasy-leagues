@@ -246,6 +246,27 @@ test("closed-is-closed: the room's clock shuts it, and an answer a second late, 
   assert.ok(!r.host.s.calls[2].said.some((x) => x.who === dee.me));
 });
 
+test("dead-zone, down the old line: the answer that was waiting in it is believed for ten seconds; past that it's believed when it's said again on another", () => {
+  const r = room();
+  const [mo, dee, kit] = ["Mo", "Dee", "Kit"].map((n) => r.phone(n));
+  r.start();
+  const said = (k, p) => r.host.s.calls[k].said?.find((x) => x.who === p.me);
+  r.ask("b0", mo, kit);
+  const t = r.now + 20_000;
+  r.on(28_400);
+  dee.send({ k: "a", q: "b0", a: "yes", b: 20, at: t });
+  assert.deepEqual([said(0, dee)?.answer, said(0, dee)?.t], ["yes", t], "three seconds after it shut, on a line that never seemed to go");
+  r.on(5 * MIN);
+  r.ask("b1", mo, kit);
+  const t1 = r.now + 3_000;
+  r.on(45_000);
+  dee.send({ k: "a", q: "b1", a: "yes", b: 20, at: t1 });
+  assert.equal(said(1, dee), undefined);
+  dee.id = null;
+  dee.join();
+  dee.send({ k: "a", q: "b1", a: "yes", b: 20, at: t1 });
+  assert.equal(said(1, dee)?.answer, "yes");
+});
 test("dead-zone: tapped in time and held up by no signal, it counts for five minutes; a phone that was connected is still late", () => {
   const MOST = 8;
   const r = room();
@@ -298,13 +319,13 @@ test("dead-zone: tapped in time and held up by no signal, it counts for five min
   mo.join();
   mo.send({ k: "a", q: "p5", a: "yes", b: 40, at: t5 });
   assert.equal(said(5, mo), undefined);
-  // Down and back before it shut, then a second late: that's late.
+  // Down and back before it shut, then more than ten seconds late: that's late.
   r.ask("p6", dee, kit);
   mo.drop();
   r.on(5_000);
   mo.join();
   const t6 = r.now;
-  r.on(21_500);
+  r.on(31_500);
   mo.send({ k: "a", q: "p6", a: "yes", b: 40, at: t6 });
   assert.equal(said(6, mo), undefined);
   // Everybody else was in, so it shut early: a phone in a tunnel couldn't know, and has the whole of its time.
