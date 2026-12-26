@@ -5164,6 +5164,12 @@ till then. To think about first:
 - The cheap first step is the keeping: the sooner a night leaves its nameless record, the sooner there's something to learn from. Till there's enough, today's bots stay.
 - Where: `rooms/src/room.ts` (a night's answers are in its memory till it closes), `src/play/computers.ts` (today's bots).
 
+**1030. The Games page, drawn again: what it left** (2026-12-25, branch `games-home`; docs/PLAN-play.md, "Games, drawn again"):
+- **How it would be going, on a sport.** Only a show's season is played back for everybody, so a league's wall says what each kind is and never "Rose'd be 9 and 6", which the drawing has. The engine plays a real week of box scores already
+  (`what-if.cjs`, by categories); it needs a season's results handed to it, the kinds a sport's would be, and somewhere to keep them. [M · engine, then the wall]
+- **Start a game itself could say it too:** its wall is the same one, told by its page (`start/on-page.ts`). Left off, since nobody asked for it there. [XS · the user's to say]
+- **Several of your games on one matchup are one card,** with what they are in place of the faces: no one of them has the matchup's place. A line each is there if it's wanted. [S]
+
 **1025. A simulated game for somebody watching alone, at their own pace** *(the user, 2026-12-25: "it could be good if you're watching solo on your own pace you can join a simulated game, probably minus their chat")*
 - A recording of the game, your own TV's clock, and a room to play against: the same questions at the same moments as that night, with the others' picks arriving as they did. They're bots by 1024's ways of playing, or, where a lobby was really played on that game, the picks people really made, nameless. **No chat:** it was theirs, and it
   would tell you what's coming.

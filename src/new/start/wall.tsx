@@ -169,9 +169,9 @@ export function WallFoot({ q, onQ, onEnter, onSurprise }: { q: string; onQ: (q: 
           </button>
         )}
       </label>
-      <button type="button" data-surprise aria-label={page ? undefined : "Surprise us"} onClick={onSurprise} className={`nd-press flex h-[52px] flex-none items-center justify-center gap-2 rounded-[4px] bg-secondary text-row font-bold ${page ? "px-4 max-[359px]:px-3" : "w-[52px]"} ${FOCUS}`}>
+      <button type="button" data-surprise aria-label={page ? "Shuffle" : "Surprise us"} onClick={onSurprise} className={`nd-press flex h-[52px] flex-none items-center justify-center gap-2 rounded-[4px] bg-secondary text-row font-bold ${page ? "px-4 max-[359px]:w-[52px] max-[359px]:px-0" : "w-[52px]"} ${FOCUS}`}>
         <Shuffle className="size-5" strokeWidth={2.5} aria-hidden />
-        {page && "Shuffle"}
+        {page && <span className="max-[359px]:hidden">Shuffle</span>}
       </button>
     </div>
   );

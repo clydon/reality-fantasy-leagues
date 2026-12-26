@@ -110,11 +110,10 @@ function answer(url: URL, q: Record<string, string>, w: Record<string, World>, x
     if (season[2] === "what-ifs") return { through: 6, seats: x.people.length, kinds: q.plain || x.people.length === 1 ? [] : x.kinds, making: false };
     return null;
   }
-  const held = q.s === "saved" ? { windows: {}, shown: [] } : { windows: {}, shown: x.games.map((g) => g.id) };
   const all: Answers = {
     "/api/me/home": x.home, "/api/couches/couch/hub": x.hub, "/api/me/profile": { hideSportsScores: q.s === "saved" }, "/api/me/saved-games": { games: [] }, "/api/catalog": { seasons: x.catalog },
     "/api/sports/mine": { games: [], seasons: [], times: x.pickem ? [{ leagueId: "pickem", league: NFL, live: [], next: x.games[1].at, ended: false, event: null, last: Date.parse(x.games[0].at) < Date.now() ? x.games[0].at : null }] : [] },
-    "/api/sports/results": { results: x.pickem ? [x.pickem] : [], games: x.games }, "/api/sports/held": held, "/api/sports/recordings": { recordings: [] },
+    "/api/sports/results": { results: x.pickem ? [x.pickem] : [], games: x.games }, "/api/sports/held": { windows: {}, shown: [] }, "/api/sports/recordings": { recordings: [] },
     "/api/sports/follow": { leagues: [NFL], teams: [] }, "/api/sports/couch": { teams: [], leagues: [] }, "/api/sports/league/now": x.lnow, "/api/sports/week": { days: [{ day: x.games[0].day, games: [x.games[0]] }, { day: x.games[1].day, games: x.games.slice(1) }], down: [] },
     "/api/sports/add": { seasonId: w.nfl2.seasonId, name: "NFL 2026", episodes: 18 }, "/api/preview-live": null, "/api/me/pictures": { pictures: [] },
   };

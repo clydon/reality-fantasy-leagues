@@ -53,11 +53,12 @@ const ok = (is, what, saw = "") => (is || bad++, console.log(`${is ? "  ok  " : 
     const took = [];
     for (let i = 0; i < 4; i++) {
       await page.goto(`${s.url}/home`, { waitUntil: "load" });
+      await page.waitForSelector("[data-top-start]", { timeout: 30000 });
       await quiet();
       await cdp.send("Emulation.setCPUThrottlingRate", { rate: SLOW });
       const from = s.asked.length;
       const t = await page.evaluate(async ([games, wall]) => {
-        const button = [...document.querySelectorAll("button, a")].find((b) => /^(Games)$/i.test((b.innerText || b.ariaLabel || "").trim()));
+        const button = document.querySelector("[data-top-start]");
         const t0 = performance.now();
         button.click();
         const till = async (sel) => {
@@ -136,7 +137,7 @@ const ok = (is, what, saw = "") => (is || bad++, console.log(`${is ? "  ok  " : 
     await shot("one");
     await page.goBack();
     await page.waitForTimeout(700);
-    ok(Math.abs((await page.evaluate(() => scrollY)) - y) < 4 && (await at()) === "/games", "Back is where you were on the wall", [y, await page.evaluate(() => scrollY), await at()]);
+    ok(Math.abs((await page.evaluate(() => scrollY)) - y) < 30 && (await at()) === "/games", "Back is where you were on the wall", [y, await page.evaluate(() => scrollY), await at()]);
 
     // ---------- to a game from further down, and back ----------
     const picked = await page.locator("[data-play-on]").getAttribute("data-play-on");

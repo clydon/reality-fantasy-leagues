@@ -48,9 +48,16 @@ export function GamesPage() {
           </button>
           <h1 className="type-title leading-none" style={{ fontSize: 34 }}>Games</h1>
         </header>
-        <YourGames home={home} hub={hub} couch={couch} />
-        {home && sportAlone(home) && <TheirSport couch={couch} home={home} />}
-        <NewGame key={couch?.id ?? "alone"} couch={couch} ons={ons} />
+        {home ? (
+          <>
+            <YourGames home={home} hub={hub} couch={couch} />
+            {sportAlone(home) && <TheirSport couch={couch} home={home} />}
+            <NewGame key={couch?.id ?? "alone"} couch={couch} ons={ons} />
+          </>
+        ) : (
+          // Opened straight onto it: whether there are any games of theirs to lead with isn't known yet, so nothing's named.
+          <div aria-busy className="mx-4 h-[560px] animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" />
+        )}
       </LookProvider>
     </div>
   );

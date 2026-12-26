@@ -100,8 +100,8 @@ function Posters({ ons, at, onPick }: { ons: On[]; at: string; onPick: (id: stri
             {o.league ? <LeagueArt on={o} /> : <ShowArt seasonId={`on-${o.id}`} artUrl={o.art} name={o.name} bare className="absolute inset-0 size-full" position="50% 30%" />}
             {o.id !== at && <span className="absolute inset-0 bg-background/35" />}
           </span>
-          <b className={`grid h-[30px] place-items-center px-1 text-center font-bold ${o.id === at ? "" : "text-muted-foreground"}`}>
-            <span className="block w-full"><FitLine two sizes={[13, 12, 11]} leading={1}>{o.name}</FitLine></span>
+          <b className={`flex h-[30px] items-center px-1 text-center font-bold leading-none ${o.id === at ? "" : "text-muted-foreground"}`}>
+            <span className="block w-full min-w-0"><FitLine two sizes={[13, 12, 11]} leading={1} className="align-top">{o.name}</FitLine></span>
           </b>
         </button>
       ))}
@@ -151,7 +151,7 @@ function Wall({ seasonId, couchId, sport }: { seasonId: string; couchId: string 
   const [n, setN] = useState(0);
   return (
     <OnPageProvider value={page}>
-      <StartGame key={n} open onOpenChange={(o) => !o && setN((x) => x + 1)} o={wiz.data} loading={wiz.isLoading || (wiz.isPlaceholderData && wiz.isFetching)} error={(wiz.error as Error | null) ?? null} couchId={couchId} seasonId={seasonId} start={{ late, setLate, catchUp, setCatchUp, again: null, screen: null, length: null, door: "games", ...sport }} />
+      <StartGame key={n} open onOpenChange={(o) => !o && setN((x) => x + 1)} o={wiz.data} loading={wiz.isLoading || (wiz.isPlaceholderData && wiz.isFetching)} error={(wiz.error as Error | null) ?? null} couchId={couchId} seasonId={seasonId} start={{ late, setLate, catchUp, setCatchUp, again: null, screen: null, length: sport ? "season" : null, door: "games", ...sport }} />
     </OnPageProvider>
   );
 }

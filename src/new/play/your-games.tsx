@@ -177,14 +177,14 @@ const SKELETON = (
   </div>
 );
 
-export function YourGames({ home, hub, couch }: { home: Home | undefined; hub: CouchHub | undefined; couch: Couch | null }) {
+export function YourGames({ home, hub, couch }: { home: Home; hub: CouchHub | undefined; couch: Couch | null }) {
   const now = useNow();
   // (Somebody who follows no sport and tapped a winner or two has nothing of it on Home, api/me/home: here is their way back to it.)
-  const sporty = !!home && (home.sports !== false || !!hub?.games.some((g) => g.picks && !g.archived));
+  const sporty = (home.sports !== false || !!hub?.games.some((g) => g.picks && !g.archived));
   const mine = useMySportsGames(sporty);
   const at = useMemo(() => new Map((hub?.games ?? []).map((g) => [g.leagueId, g])), [hub]);
   const items = useMemo(() => {
-    const shows = home?.shows ?? [];
+    const shows = home.shows;
     const by = new Map(shows.map((s) => [s.seasonId, s]));
     const sport = new Set(shows.filter((s) => s.show.kind === "sport").map((s) => s.seasonId));
     // On a couch, that couch's (another's are one tap away, on it), and any you're a guest in, which is on none of yours; on none, your own.
@@ -193,7 +193,7 @@ export function YourGames({ home, hub, couch }: { home: Home | undefined; hub: C
     const tapped = all.flatMap((g): RowGame[] => (g.picks ? [{ leagueId: g.leagueId, seasonId: g.seasonId, what: g.label, name: sportsGameName({ name: g.name, gameName: g.gameName, on: { what: g.label } }).split(" · ")[0], season: leagueName(g.picks) }] : []));
     const going = all.filter((g) => g.life !== "archived" && g.life !== "end" && !g.ended && !g.picks);
     // (Filling in a result is whoever runs it's, and Home's alone.)
-    const due = (home?.moves ?? []).filter((m) => m.kind !== "results").map((m) => ({ leagueId: m.leagueId, text: m.text, deadline: m.deadline ?? null }));
+    const due = home.moves.filter((m) => m.kind !== "results").map((m) => ({ leagueId: m.leagueId, text: m.text, deadline: m.deadline ?? null }));
     const rows = going.map((g): ShowRow => ((s) => ({ leagueId: g.leagueId, seasonId: g.seasonId, what: g.label, next: s?.upNext?.airAt ?? null, on: !!s?.upNext?.live, behind: !!s && behindOn(s) }))(by.get(g.seasonId)));
     // One of a show's you're only in as a guest, or on no couch: no couch's read has it, so it's here by its name, with what it needs of you.
     const alone = shows.filter((s) => s.show.kind !== "sport").flatMap((s) => s.games.filter((g) => !g.archived && g.plays !== false && (g.guest || !couch) && !at.has(g.leagueId)).map((g): ShowRow => ({ leagueId: g.leagueId, seasonId: s.seasonId, what: null, next: s.upNext?.airAt ?? null, on: !!s.upNext?.live, behind: behindOn(s) })));
@@ -203,8 +203,10 @@ export function YourGames({ home, hub, couch }: { home: Home | undefined; hub: C
   // The first two and part of the next are in sight; the rest once somebody's moved the row.
   const [moved, setMoved] = useState(false);
   // Nothing's guessed and then moved: it waits for your sports games too, where you have any.
-  if (!home || (couch && !hub) || (sporty && mine.isLoading)) return <section aria-label="Your games" className="pb-7"><div className="mb-2.5 flex min-h-7 items-center px-4"><h2 className="type-section">Your games</h2></div>{SKELETON}</section>;
-  if (!items.length) return null;
+  // (Nobody with none waits to be told so: Home's own read has every game somebody's in.)
+  const none = !home.shows.some((s) => s.games.some((g) => !g.archived)) && !hub?.games.length;
+  if (!none && ((couch && !hub) || (sporty && mine.isLoading))) return <section aria-label="Your games" className="pb-7"><div className="mb-2.5 flex min-h-7 items-center px-4"><h2 className="type-section">Your games</h2></div>{SKELETON}</section>;
+  if (none || !items.length) return null;
   const one = items.length === 1;
   const showOf = (id: string) => home.shows.find((s) => s.seasonId === id);
   const shared = { couchId: couch?.id ?? null, seats, one, me: home.user.id, now, moves: home.moves };
