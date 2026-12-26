@@ -62,9 +62,15 @@ function say(el, g) {
   $("a b", el).textContent = g.on ? "Play along" : "Play";
   return el;
 }
+/** Tonight's games, from ESPN's first address or, where that one turns the phone away, its second (as /play does). */
+const asked = async (host) => {
+  const r = await fetch(`https://${host}/apis/site/v2/sports/football/nfl/scoreboard`, { credentials: "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout?.(6000) });
+  if (!r.ok) throw new Error(String(r.status));
+  return r.json();
+};
 /** ESPN's word on it, by the phone, as /play asks: one that's moved or over is null. */
 async function still(g) {
-  const b = await (await fetch("https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard", { credentials: "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout?.(6000) })).json();
+  const b = await asked("site.api.espn.com").catch(() => asked("site.web.api.espn.com"));
   const m = Date.now() / 6e4;
   const is = (b.events ?? [])
     .map((e) => {

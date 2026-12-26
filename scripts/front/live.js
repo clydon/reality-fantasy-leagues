@@ -67,7 +67,7 @@ function build({ out, base }) {
   const list = placed(words);
   const body = placed(page).replace(/^<title>.*<\/title>\n/, "").replace(/<style>\/\*css\*\/<\/style>\n/, "");
   const [head, main] = [body.slice(0, body.indexOf("<noscript>")), body.slice(body.indexOf("<noscript>"))];
-  const csp = ["default-src 'none'", `script-src 'sha256-${crypto.createHash("sha256").update(code).digest("base64")}'`, "style-src 'unsafe-inline'", "font-src 'self'", "img-src 'self' data:", "connect-src 'self' https://site.api.espn.com", "base-uri 'none'", "form-action 'none'"].join("; ");
+  const csp = ["default-src 'none'", `script-src 'sha256-${crypto.createHash("sha256").update(code).digest("base64")}'`, "style-src 'unsafe-inline'", "font-src 'self'", "img-src 'self' data:", "connect-src 'self' https://site.api.espn.com https://site.web.api.espn.com", "base-uri 'none'", "form-action 'none'"].join("; ");
   const e = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
   // Whose site it is, for a search engine: the name it's listed under, and its mark. Nothing in it that isn't on the page. (Data, not code: the rule for scripts
   // above has nothing to say about it.)

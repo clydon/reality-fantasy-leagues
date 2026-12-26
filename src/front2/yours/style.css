@@ -71,6 +71,8 @@ body:not(.up) .y-part > .pin { content-visibility: hidden; }
 .y-line button { flex: none; min-height: 48px; padding: 0 12px 0 0; font-size: 14px; font-weight: 600; color: #dbe1ec; }
 .y-face { width: 34px; height: 34px; }
 .y-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--live); }
+/* What isn't said takes no room (a face's own style would have it stand there unseen). */
+.y-line [hidden] { display: none; }
 .y-part { position: relative; z-index: 2; }
 /* A part that's nowhere near the screen: its place is kept and nothing in it's drawn, or moving. */
 .far > .pin { content-visibility: hidden; }
