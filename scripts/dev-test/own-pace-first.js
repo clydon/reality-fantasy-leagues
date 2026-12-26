@@ -90,7 +90,7 @@ const RULES = {
 const RULES_ALSO = {
   "nothing's said to be done that hasn't been": (p) => /All set|Nothing to do|Nobody yet|Your lineup [^.·]{0,20} is set/i.exec(p.whole)?.[0] ?? null,
   "the team's asked for": (p, v, where) => (where !== "home" && !/pick your teams?|draw the teams|open the bidding|start the draft|draft together/i.test(p.whole) ? "not a word of it" : null),
-  "one yellow in the first view": (p) => (p.yellow.filter((y) => y.y < p.h && y.y > 0).length > 1 ? JSON.stringify(p.yellow.map((y) => y.says)) : null),
+  "one yellow in the first view": (p) => (p.yellow.filter((y) => y.says && y.y < p.h && y.y > 0).length > 1 ? JSON.stringify(p.yellow.map((y) => y.says)) : null),
   "nothing wider than the phone": RULES["nothing wider than the phone"],
 };
 
@@ -149,9 +149,21 @@ async function walk({ page, quiet, shot, season, id, need, lineup, ask, couch })
   await settle(500);
   await shot("picking");
   const face = page.locator("[data-pace-team-pick] [data-castaway]");
-  for (let i = 0; i < need; i++) await face.nth(i).click();
-  await shot("picked");
   const save = page.locator("[data-pace-team-save]");
+  // Under a price, the dearest first: more than there is to spend can't be saved, and says by how much. Then a team that can be paid for.
+  const { pool, budget } = (await view()).pace.team;
+  const cheap = pool.map((_, i) => i).sort((a, b) => (budget ? budget.price[pool[a]] - budget.price[pool[b]] : 0) || a - b);
+  const dear = budget ? cheap.slice(-need) : [];
+  const cost = dear.reduce((n, i) => n + budget.price[pool[i]], 0);
+  if (budget && cost > budget.total) {
+    for (const i of dear) await face.nth(i).click();
+    const says = await save.innerText();
+    check(!(await save.isEnabled()) && says === `$${cost - budget.total} over: swap someone`, "a team that costs too much can't be saved, and says by how much", says);
+    await shot("too-dear");
+    for (const i of dear) await face.nth(i).click();
+  }
+  for (const i of cheap.slice(0, need)) await face.nth(i).click();
+  await shot("picked");
   check(await save.isEnabled(), `the last of ${need}: it's a team`, await save.innerText());
   await save.click();
   check(await gone("[data-pace-team-pick]"), "saved, and back on the page");
