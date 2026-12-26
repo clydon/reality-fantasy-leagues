@@ -18,17 +18,14 @@
 //                /api/seasons/<id>/answers. Effect: one more answer row of alex's in Bank Night.
 //     surething  alex: Sure Thing's game page, the ranking's Save ([data-ranking-rows] [data-ranking-save], prefilled). Counts POST
 //                /api/seasons/<id>/answers. Effect: one more answer row of alex's in Sure Thing.
-//     waiver     alex: Couch Cup's replacement for Carter in Tonight's moves run (its card's due chip, else the strip's run), the first
-//                free castaway ([data-fa]), then Claim ([data-wv-save]). Counts PUT /api/leagues/<Couch Cup>/waivers/claims.
-//                Effect: one claim row of alex's.
 //     lineup     alex: Lineup League's Ep 6 lineup made a starter short (check-busy-buttons' clearLineup), its sheet in the moves run, a
 //                starter turned on, Save ([data-moves-save] button). Counts PUT .../episodes/<id>/lineups/.... Effect: one more starter.
 //     settings   alex: Backstage's Games you run, Lineup League's Manage this game, Rename ([data-rename] input), its Save
 //                ([data-rename] button[type=submit]). Counts PATCH /api/leagues/<Lineup League>. Effect: the name saved (put back after).
 //     profilename  riley: Your settings' profile sheet ([data-edit-profile]), the name changed, its Save ([data-profile-save]). Counts
 //                PUT /api/me/profile. Effect: riley's username the new one (put back after, outside the window).
-//     profileface  riley: the same sheet, a face from the bunch tried on, Wear it ([data-face-wear]). Counts PUT /api/me/profile.
-//                Effect: riley's face the one tried on.
+//     profileface  riley: the same sheet, Your face ([data-your-face]), its next eyes, That's me ([data-face-done]). Counts PUT /api/me/profile.
+//                Effect: riley's face the one they made.
 //     start      alex: the Games tab's Start a game (show-tab.js), Outlast's tile, Start ([data-gallery-start]). Counts POST
 //                /api/seasons/<id>/start. Effect: one game made.
 //     invite     casey (a watcher) taken off the couch, then Pool Party's invite link (/join/<code>): the couch's Join, Continue
@@ -86,7 +83,7 @@ const KEEP = process.argv.includes("--keep");
 const PASS = "zt-pass-12345";
 
 const WORLDS = {
-  show: ["reveal", "bet", "surething", "waiver", "lineup", "settings", "profilename", "profileface", "start", "invite", "join"],
+  show: ["reveal", "bet", "surething", "lineup", "settings", "profilename", "profileface", "start", "invite", "join"],
   night: ["lockin", "scoreit"],
   sports: ["callit", "few", "half", "squares", "draft", "showscore"],
 };
@@ -366,19 +363,6 @@ const showFlows = {
     ok(after === before + 1, `surething: one answer row more in Sure Thing (${before} → ${after})`);
   },
 
-  async waiver(c) {
-    const { w, pool } = c;
-    const p = await c.page("alex");
-    const id = w.leagues.W3;
-    const d = await openRunAt(p, `/show/${w.seasonId}`, id, "[data-wv-picker]");
-    await d.locator("[data-fa]").first().click();
-    await p.waitForTimeout(400);
-    await tapAndCount(p, "waiver", d.locator("[data-wv-save]").first(), new RegExp(`^PUT /api/leagues/${esc(id)}/waivers/claims\\b`), "Claim");
-    const seat = await seatOf(pool, id, "zt_nd_alex");
-    const rows = (await one(pool, "SELECT count(*)::int AS n FROM waiver_claims WHERE league_id = $1 AND player_id = $2", [id, seat])).n;
-    ok(rows === 1, `waiver: one claim row of alex's in Couch Cup (${rows})`);
-  },
-
   async lineup(c) {
     const { w, pool } = c;
     const p = await c.page("alex");
@@ -439,11 +423,10 @@ const showFlows = {
     await p.goto(`${BASE}/settings`, { waitUntil: "load" });
     await p.locator("[data-edit-profile]").click({ timeout: 45000 });
     await p.locator("[data-profile-sheet]").waitFor({ timeout: 20000 });
-    const choice = p.locator('[data-face-choice^="animal:"]:not([aria-disabled="true"])').nth(3);
-    const face = await choice.getAttribute("data-face-choice");
-    await choice.click();
-    await p.locator("[data-face-wear]").waitFor({ timeout: 10000 });
-    await tapAndCount(p, "profileface", p.locator("[data-face-wear]").first(), /^PUT \/api\/me\/profile(\?|$)/, "Wear it");
+    await p.locator("[data-your-face]").click();
+    await p.locator('[data-turn="eyes1"]').click({ timeout: 10000 });
+    const face = `own:${await p.locator("[data-face-maker]").getAttribute("data-face-maker")}`;
+    await tapAndCount(p, "profileface", p.locator("[data-face-done]").first(), /^PUT \/api\/me\/profile(\?|$)/, "That's me");
     const now = (await one(pool, `SELECT s.face FROM user_settings s JOIN "user" u ON u.id = s.user_id WHERE u.username = 'zt_nd_riley'`))?.face ?? null;
     ok(now === face, `profileface: riley wears ${face} (${now})`);
   },

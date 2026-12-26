@@ -165,7 +165,7 @@ const state = (page) =>
     const s = await phone("sam", "reduce");
     await s.page.goto(`${s.BASE}/show/${sid}/tonight`, { waitUntil: "load" });
     await s.page.locator("[data-start-upto]").click({ timeout: 60000 });
-    await s.page.locator('[data-step-picker] [data-ledger-row="5"]').click();
+    await s.page.locator('[data-step-picker] [data-episode="5"]').click();
     await s.page.waitForTimeout(700);
     await s.page.locator("[data-step-recap]").click();
     await s.page.locator("[aria-label='The reveal'] [data-beat]:not([aria-busy])").first().waitFor({ timeout: 60000 });

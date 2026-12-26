@@ -78,7 +78,7 @@ const DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|
   const pickUpTo = async (p, n) => {
     await p.locator("[data-start-upto]").click();
     await p.locator("[data-step-picker]").waitFor({ timeout: 8000 });
-    await p.locator(`[data-step-picker] [data-ledger-row="${n}"]`).click();
+    await p.locator(`[data-step-picker] [data-episode="${n}"]`).click();
     // (As a person would: a tap where the last one was, within half a second, is a double tap's second, and Yes ignores it.)
     await p.waitForTimeout(700);
   };
@@ -95,7 +95,7 @@ const DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|
     else {
       await p.locator("[data-seen-it-yes]").click();
       await p.locator("[data-step-guard-pick]").click();
-      await p.locator(`[data-step-picker] [data-ledger-row="${n}"]`).click();
+      await p.locator(`[data-step-picker] [data-episode="${n}"]`).click();
       await p.waitForTimeout(700);
     }
     const words = await said(p, "[data-step-recap]");
@@ -223,8 +223,9 @@ const DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|
       const p = s.page;
       await pickUpTo(p, 7);
       check(/Seen up to which\?/i.test(await said(p, sheet)), "run: I've seen up to… opens the picker: Seen up to which?", await said(p, sheet));
-      const rows = (await p.locator("[data-step-picker] [data-ledger-row]").allInnerTexts()).map((t) => t.replace(/\s+/g, " "));
-      check(rows.length === 7 && rows.every((t) => DATE.test(t)), "run: Ep 5 to 11, each with its air date", rows);
+      const rows = await p.locator("[data-step-picker] [data-episode]:enabled").evaluateAll((e) => e.map((x) => x.dataset.episode).join());
+      const was = await said(p, "[data-step-was]");
+      check(rows === "4,5,6,7,8,9,10,11" && DATE.test(was), "run: from where you are to 11, the one tapped with its air date", { rows, was });
       check(/Recap Ep 5 to 7/.test(await said(p, "[data-step-recap]")) && /Skip to Ep 7/.test(await said(p, "[data-step-skip]")), "run: Recap Ep 5 to 7, or Skip to Ep 7");
       await p.locator("[data-step-recap]").click();
       await up(p);

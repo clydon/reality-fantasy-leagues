@@ -546,6 +546,8 @@ const SPORT_WAITS = { 'get.order': { auction: 'now' } };
 //               podium: { take: 'top', place: 3 }, a person answer picking up to 3, each who finishes in it right; ties at the
 //               last place all in), a card's bout's (of: 'main', the main event,
 //               the default, or the bout's id); | { by: 'stat', stat, take: most | least | value, of? } a stat in the game:
+//               ({ by: 'stat', take: 'sum', points, byPosition? }: the people named, what each did at that table added up, nobody
+//               right or wrong: Pick a few; its answer earns the sum, never a point each)
 //               who has the most or least of it (of: a team, among its players; for the most, a list of players by their
 //               provider's ids, ['espn:4240391', ...]: between them alone), or how many (of: a player's, a team's; left
 //               out, the game's). A game an episode: asked each episode (once, on a game of one). Graded from the sports'
@@ -582,7 +584,7 @@ const TAKES = {
   players: ['majority', 'minority'],
   outside: ['rating'],
   final: ['winner', 'total', 'margin', 'bracket', 'top', 'wins', 'call'],
-  stat: ['most', 'least', 'value'],
+  stat: ['most', 'least', 'value', 'sum'],
   couch: [],
 };
 /** The settles that are the season's (known at its end): asked once, in a game that runs to the season's end. */
@@ -595,7 +597,7 @@ const PEOPLE = ['results:winner', 'results:out', 'results:placed', 'results:top'
 /** A14 part 1: the players' own answers, as a settle ('by:take'). A choice takes them too (it takes anything). */
 const PLAYERS_TAKES = ['players:majority', 'players:minority'];
 const SETTLES_FOR = {
-  person: [...PEOPLE, 'stat:most', 'stat:least', 'fact:who', 'final:winner', 'final:top', ...PLAYERS_TAKES, 'couch:'],
+  person: [...PEOPLE, 'stat:most', 'stat:least', 'stat:sum', 'fact:who', 'final:winner', 'final:top', ...PLAYERS_TAKES, 'couch:'],
   group: ['results:out', 'moment:who', 'fact:who', ...PLAYERS_TAKES, 'couch:'],
   order: ['results:order', 'moment:order', 'points:order'],
   confidence: PEOPLE,
@@ -1902,6 +1904,28 @@ function waiversFit(spec) {
   const get = (spec && spec.get) || {};
   return get.by === 'draft' && !(spec.score && spec.score.by === 'place' && get.own === 'shared');
 }
+/** Whether a game's leavers are replaced as you go (state-logic.js AsYouGoLogic.kind, read on the spec): any show's. When somebody's out, you pick someone new:
+ *  no claim, no week, no free agency. A sport keeps its waivers. */
+function asYouGo(spec) {
+  return waiversFit(spec) && !(spec.score && spec.score.by === 'stats');
+}
+/** The phase of the season it waits for, its id, when everybody fills their team up (AsYouGoLogic.fills); null where nothing waits. */
+function fillsAt(spec) {
+  const w = asYouGo(spec) && spec.extras && spec.extras.waivers;
+  return w && isObj(w.from) && typeof w.from.phase === 'string' && w.from.phase ? w.from.phase : null;
+}
+/** Whether two of them can want the same person there, so somebody goes first (AsYouGoLogic.inTurn: live): whoever comes in is one team's alone. */
+function picksInTurn(spec) {
+  const w = asYouGo(spec) && spec.extras && spec.extras.waivers;
+  return !!w && (((w.replace !== 'never' || !!fillsAt(spec)) && waiverOwnOf(spec, 'replace') === 'exclusive') || (!!swapsAsYouGo(spec) && waiverOwnOf(spec, 'swap') === 'exclusive'));
+}
+/** Its swaps, { of, every }: how many each and how often (1: every episode), or null with none (AsYouGoLogic.swaps). `once`: only as everybody fills up. */
+function swapsAsYouGo(spec) {
+  const w = spec && spec.extras && spec.extras.waivers && spec.extras.waivers.windows;
+  if (!w || !(w.swaps > 0)) return null;
+  if (w.schedule === 'manual') return fillsAt(spec) ? { of: w.swaps, every: 1, once: true } : null;
+  return { of: w.swaps, every: w.schedule === 'everyEpisode' ? 1 : w.every || 3 };
+}
 /** Finale predictions go with a draft (supportsFinalePredictions: Outlast and Weekly Lineup). */
 const finaleFits = (spec) => !!(spec && spec.get && spec.get.by === 'draft');
 /** Side bets go with a draft: Outlast's and Weekly Lineup's scoring are the only ones that count them (state-logic.js
@@ -3088,7 +3112,16 @@ function questionProblems(q, at, s, ids, league) {
   if (st.tie !== undefined && st.by !== 'players') add('settle.tie', 'Only your own answers settle on a tie');
   // Where a phase starts is one episode for the whole game.
   if (how === 'phase:starts' && q.asked !== 'once') add('asked', 'Which episode a phase starts in is the game\'s: ask it once');
-  if (st.by === 'stat' && (typeof st.stat !== 'string' || !st.stat)) add('settle.stat', 'Which stat settles it');
+  // The user, 2026-12-25 ("Pick a few" adds up): several people named, what each did at the question's own table of stats added up.
+  const sum = how === 'stat:sum';
+  if (sum) {
+    if (!isObj(st.points) || !Object.keys(st.points).length || !Object.values(st.points).every(isNum) || !Object.values(st.points).some((p) => p !== 0)) add('settle.points', "What they do adds up by a table: each stat's points");
+    if (st.byPosition !== undefined && !(isObj(st.byPosition) && Object.values(st.byPosition).every((t) => isObj(t) && Object.values(t).every(isNum)))) add('settle.byPosition', "A stat's points by position: { stat: { position: points } }");
+    for (const k of ['stat', 'of']) if (st[k] !== undefined) add(`settle.${k}`, 'What they do adds up by its table alone');
+    if (each) add('each', 'What the people you name do adds up over the game: it is asked of the whole game');
+    for (const k of ['share', 'rollover', 'shrink', 'wager', 'odds', 'split', 'beat', 'within']) if (q[k] !== undefined) add(k, "What the people you name do adds up: nobody's right or wrong, so nothing rides on it");
+  } else for (const k of ['points', 'byPosition']) if (st[k] !== undefined) add(`settle.${k}`, 'Only people whose stats add up settle by a table');
+  if (st.by === 'stat' && !sum && (typeof st.stat !== 'string' || !st.stat)) add('settle.stat', 'Which stat settles it');
   if (st.stat !== undefined && st.by !== 'stat') add('settle.stat', 'Only a stat settles by a stat');
   // L1 part 4b: a sport's game settles a question about it, a game an episode: that game's (asked each episode), or asked once,
   // the game's span's (a stat added up over its games: a series' home runs; a final, a game of just one: settleProblems). `of`
@@ -3359,7 +3392,7 @@ const KEYS = {
   draft: ['at', 'timer', 'away', 'opens'],
   bets: ['points'],
   question: ['id', 'ask', 'answer', 'points', 'settle', 'asked', 'closes', 'pick', 'from', 'line', 'options', 'each', 'every', 'over', 'within', 'chips', 'pairs', 'wager', 'odds', 'split', 'share', 'rollover', 'shrink', 'opens', 'early', 'fallback', 'beat', 'legs', 'pays', 'card', 'draw', 'rounds', 'confidence', 'shown', 'own', 'unit'],
-  settle: ['by', 'take', 'moment', 'role', 'phase', 'stat', 'place', 'fact', 'of', 'tie', 'source', 'after', 'who', 'about', 'ways'],
+  settle: ['by', 'take', 'moment', 'role', 'phase', 'stat', 'place', 'fact', 'of', 'tie', 'source', 'after', 'who', 'about', 'ways', 'points', 'byPosition'],
   beat: ['by', 'none'],
 };
 /** The paths of keys a spec has that no game spec does. */
@@ -4215,7 +4248,7 @@ function waiverProblems(w, s) {
   if (!(isObj(win) && WINDOW_SCHEDULES.includes(win.schedule) && isInt(win.every, 2) && isInt(win.swaps, 0))) out.push(['.windows', 'Windows are { schedule: everyEpisode | every | manual, every: 2 or more, swaps: 0 or more }']);
   else if (roster !== null && win.swaps > roster) out.push(['.windows.swaps', `A window swaps at most the team: ${roster}`]);
   // A10 part 3c: a stock market's trades are its windows' swaps.
-  else if (marketOf(s) && win.swaps === 0) out.push(['.windows.swaps', 'A stock market trades in its waiver windows: each needs at least one trade (a swap)']);
+  else if (marketOf(s) && win.swaps === 0) out.push(['.windows.swaps', 'A stock market needs at least one trade each time (a swap)']);
   if (!WAIVER_ORDERS.includes(w.order)) out.push(['.order', `The order is ${WAIVER_ORDERS.join(', ')}`]);
   if (!WAIVER_HOURS.includes(w.hours)) out.push(['.hours', `They run ${WAIVER_HOURS.join(', ')} hours before`]);
   if (typeof w.freeAgency !== 'boolean') out.push(['.freeAgency', 'freeAgency is true or false']);
@@ -4804,6 +4837,7 @@ function settleProblems(s, ctx, opts) {
     }
     // A group answer names a group someone's on, as research records them after each swap: a show whose cast has none can't.
     if (q && q.answer === 'group' && ctx.grouped === false) out.push([`ask[${i}].answer`, "Nobody on the show is in a group (a tribe, a team): name a person instead"]);
+    if (st.by === 'stat' && st.take === 'sum' && isObj(st.points)) for (const k of [...Object.keys(st.points), ...Object.keys(isObj(st.byPosition) ? st.byPosition : {})]) if (!stats.has(k)) out.push([`ask[${i}].settle.points.${k}`, `Nothing counts "${k}": it isn't one of the sport's stats`]);
     if (st.by === 'stat' && typeof st.stat === 'string' && !stats.has(st.stat)) out.push([`ask[${i}].settle.stat`, `Nothing counts "${st.stat}": it isn't one of the sport's stats`]);
     // L1 part 4b: a place's best is its least (1st), so the most of it is the last place, and places don't add up over games.
     else if (st.by === 'stat' && st.take === 'most' && places.has(st.stat)) out.push([`ask[${i}].settle.take`, `${st.stat} is a place: the most of it is the last place, so who places best is the least`]);
@@ -5193,7 +5227,7 @@ module.exports = {
   REPLACE_RULES, WINDOW_SCHEDULES, WAIVER_FEELS, WAIVER_ORDERS, WAIVER_HOURS, DRAFT_TIMERS, MAX_BET_POINTS, JOINS, ORDER_OF,
   MAX_TEAM, MAX_STARTERS, MAX_BENCH, MAX_LINEUP_TEAM, MAX_QUESTIONS, MAX_PICK, MAX_QUESTION_POINTS, MAX_OPTIONS, YES_NO,
   CALLS, finaleQuestions, finaleOf, finaleIn, draftQuestions, draftPlayable, isCalls, isTrivia, isFact, isOutside, OUTSIDE, MAX_OUTSIDE_DAYS, outsideKey, isPlayers, PLAYERS, isBeat, BEAT, BEATS, callsAsk, fullQuestion, optionRange, playable,
-  fullSpec, typeOf, playsAs, flagsOf, sizesOf, specProblems, placeRange, specWaitsFor, waiversFit, finaleFits, betsFit, countKind, presetOf, sameValue, own,
+  fullSpec, typeOf, playsAs, flagsOf, sizesOf, specProblems, placeRange, specWaitsFor, waiversFit, asYouGo, fillsAt, picksInTurn, swapsAsYouGo, finaleFits, betsFit, countKind, presetOf, sameValue, own,
   spanStart, spanPhase, spanEnd, spanEndPhase, phaseTo,
   MAX_STAGES, MAX_STAGE_NAME, MAX_PLACES, OVERALL, STAGE_KINDS, stageGames, stagesOverlap,
   ON_CHANGE, CHANGES, MAX_COPIES, stageOn, stageGame, stageLeagueGame, madeAs, nextStageAts, fallsTo,

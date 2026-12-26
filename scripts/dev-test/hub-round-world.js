@@ -194,7 +194,7 @@ async function up(pool) {
   await nf.linkCast(pool, made.seasonId);
   if (scene === "twelve") Object.assign(users, await extraPeople(pool));
   await rp.load(pool, made.couchId);
-  for (const [who, [face, colour]] of Object.entries(MORE)) if (users[who]) await pool.query(`INSERT INTO user_settings (user_id, face, colour) VALUES ($1, $2, $3) ON CONFLICT (user_id) DO UPDATE SET face = $2, colour = $3`, [users[who], `animal:${face}`, colour]);
+  for (const [who, [face, colour]] of Object.entries(MORE)) if (users[who]) await pool.query(`INSERT INTO user_settings (user_id, face, colour) VALUES ($1, $2, $3) ON CONFLICT (user_id) DO UPDATE SET face = $2, colour = $3`, [users[who], require("./face-of").faceOf(face), colour]);
 
   // The other seasons, each on its own zt show in the real one's art.
   const seasons = { survivor: made.seasonId };

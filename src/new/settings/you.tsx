@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { CircleHelp, KeyRound, LogOut, MessagesSquare, Pencil, ShieldCheck, Sofa, Tv, UserPlus, Users } from "lucide-react";
+import { CircleHelp, KeyRound, LogOut, MessagesSquare, PartyPopper, Pencil, ShieldCheck, Sofa, Tv, UserPlus, Users } from "lucide-react";
 import { logOutTo } from "@/lib/auth-client";
 import { SHARE_DEFAULT } from "@/lib/sharing";
 import { profileApi, useAfterProfile, useCouchHub, useCurrentCouch, useHome, useProfile, type CouchHub } from "../data";
@@ -79,6 +79,8 @@ export function YouScreen() {
   const held = p?.hideSportsScores ?? true;
   const shared = p?.sharing.on.where ?? SHARE_DEFAULT.where;
   const googleOnly = !!p && !p.account.password && p.account.google.linked;
+  // Made by a name at a friend's letters (server/guest-account.ts), and nothing chosen since: out of this phone, there's no way back.
+  const noWayBack = !!p && !p.account.password && !p.account.google.linked;
   const quiet = !!p && notifyValue(p, phone, now) !== "On";
 
   return (
@@ -176,6 +178,7 @@ export function YouScreen() {
             </>
           )}
           <ValueRow data="shows" icon={Tv} title="Your shows" value={home ? String(mine.count) : "…"} onClick={() => page.shows.show()} />
+          <ValueRow data="parties" icon={PartyPopper} title="Your parties" href={paths.parties()} />
         </Rows>
 
         <Rows data="app">
@@ -194,7 +197,7 @@ export function YouScreen() {
               <Ask
                 data="sign-out"
                 title="Sign out of this phone?"
-                line={googleOnly ? "You'll sign back in with Google." : "You'll need your username and password to get back in."}
+                line={googleOnly ? "You'll sign back in with Google." : noWayBack ? "You've no password yet, so you couldn't get back in. Choose one in Account first." : "You'll need your username and password to get back in."}
                 keep="Stay signed in"
                 go="Sign out"
                 danger

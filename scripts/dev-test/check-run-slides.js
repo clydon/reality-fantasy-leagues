@@ -101,7 +101,7 @@ const epOf = (x) => Number(/(\d+)(?: \d+ of \d+)?$/.exec(x.head)?.[1]);
         await p.locator("[data-seen-it-yes]").click();
         await p.locator("[data-step-guard-pick]").click();
       }
-      await p.locator(`[data-step-picker] [data-ledger-row="${last}"]`).click();
+      await p.locator(`[data-step-picker] [data-episode="${last}"]`).click();
       await p.waitForTimeout(700);
       await p.locator("[data-step-recap]").click();
     } else {

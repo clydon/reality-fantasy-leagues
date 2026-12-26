@@ -12,9 +12,9 @@ const CUT = "[clip-path:polygon(0_0,100%_0,calc(100%_-_15px)_100%,0_100%)]";
 
 type Data = { [data: `data-${string}`]: string | number | boolean | undefined };
 
-const Face = ({ children, line, off }: { children: ReactNode; line?: ReactNode; off?: boolean }) => (
+const Face = ({ children, line, off, quiet }: { children: ReactNode; line?: ReactNode; off?: boolean; quiet?: boolean }) => (
   <>
-    <span aria-hidden className={`absolute inset-0 -z-10 ${CUT} ${off ? "bg-secondary" : "bg-chyron"}`} />
+    <span aria-hidden className={`absolute inset-0 -z-10 ${CUT} ${off ? "bg-secondary" : quiet ? "bg-foreground/[.24]" : "bg-chyron"}`} />
     <b className="type-caption flex-none whitespace-nowrap text-num-lead leading-none">{children}</b>
     {line && (
       <>
@@ -38,6 +38,16 @@ export function Go({ children, line, action, disabled, ...data }: { children: Re
     </button>
   );
 }
+
+/** The same in grey, where what it does is somewhere else's to finish (the results it opens). It goes there in the tap itself: nothing's waited for, and a
+ *  sheet closing in the same tap gives it its place in the history (ui/sheet-history.ts). */
+export const GoOn = ({ children, line, onClick, ...data }: { children: ReactNode; line?: ReactNode; onClick: () => void } & Data) => (
+  <button type="button" {...data} onClick={onClick} className={`${SHAPE} text-foreground`}>
+    <Face line={line} quiet>
+      {children}
+    </Face>
+  </button>
+);
 
 /** The same, to somewhere. */
 export const GoLink = ({ children, line, href, onClick, ...data }: { children: ReactNode; line?: ReactNode; href: string; onClick?: () => void } & Data) => (

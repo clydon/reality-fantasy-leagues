@@ -461,30 +461,40 @@ function check(ok, what, detail = "") {
       await pg.waitForTimeout(500);
       await a.shot("profile");
       // A colour that isn't already his (with none chosen, his id picks one, which can be any of them), then another for the picture.
-      const swatches = await pg.locator("[data-colour]").evaluateAll((els) => els.filter((e) => e.getAttribute("aria-checked") === "false").map((e) => e.getAttribute("data-colour")));
+      const maker = async (colour) => {
+        await pg.locator("[data-your-face]:enabled").click();
+        await pg.locator("[data-face-maker]").waitFor({ timeout: 15000 });
+        if (colour) await pg.locator(`[data-colour="${colour}"]`).click();
+      };
+      const wear = () => pg.locator("[data-face-done]").click();
+      await maker();
+      const swatches = await pg.locator("[data-colour]").evaluateAll((els) => els.filter((e) => e.getAttribute("aria-pressed") === "false").map((e) => e.getAttribute("data-colour")));
       const [hex, hex2] = swatches;
-      const rgb = `rgb(${parseInt(hex.slice(1, 3), 16)}, ${parseInt(hex.slice(3, 5), 16)}, ${parseInt(hex.slice(5, 7), 16)})`;
       await pg.locator(`[data-colour="${hex}"]`).click();
+      await a.shot("face-maker");
+      await wear();
       // The saved row first (under a batch's load the PUT can answer slowly), then the toast it answers with.
       let kept = false;
       for (const t = Date.now(); !kept && Date.now() - t < 30000; await new Promise((r) => setTimeout(r, 250))) {
         kept = (await pool.query("SELECT colour FROM user_settings WHERE user_id = $1", [A])).rows[0]?.colour === hex;
       }
       check(kept, `a colour (${hex}): kept on his account`);
-      check(await a.toasted(/Saved: your colour/), "the colour: saved");
-      await pg.waitForFunction((c) => getComputedStyle(document.querySelector("[data-me-card] [data-face]")).backgroundColor === c, rgb, { timeout: 15000 }).catch(() => {});
-      check((await pg.locator("[data-me-card] [data-face]").evaluate((e) => getComputedStyle(e).backgroundColor)) === rgb, "his face on the me card takes it at once");
+      check(await a.toasted(/Saved: your face/), "the colour: saved, with his face");
+      await pg.waitForFunction((c) => document.querySelector("[data-me-card] [data-face]").dataset.faceColour === c, hex, { timeout: 15000 }).catch(() => {});
+      check((await pg.locator("[data-me-card] [data-face]").evaluate((e) => e.dataset.faceColour)) === hex, "his face on the me card takes it at once");
       await pg.waitForTimeout(800);
       await pg.locator("[role=status] button", { hasText: /undo/i }).click();
-      await pg.waitForFunction((h) => document.querySelector(`[data-colour="${h}"]`)?.getAttribute("aria-checked") === "false", hex, { timeout: 15000 }).catch(() => {});
-      check((await pool.query("SELECT colour FROM user_settings WHERE user_id = $1", [A])).rows[0].colour === null, "Undo: back to his id's colour");
-      await pg.locator(`[data-colour="${hex2}"]`).click();
-      await a.toasted(/Saved: your colour/);
+      await pg.waitForFunction((c) => document.querySelector("[data-me-card] [data-face]").dataset.faceColour !== c, hex, { timeout: 15000 }).catch(() => {});
+      const undone = (await pool.query("SELECT colour, face FROM user_settings WHERE user_id = $1", [A])).rows[0];
+      check(undone.colour === null && undone.face === null, "Undo: back to his id's colour, and the face it's dealt", JSON.stringify(undone));
+      await maker(hex2);
       await pg.locator("[data-picture-input]").setInputFiles(ART);
-      check(await a.toasted(/Saved: your picture/), "a picture: chosen and saved");
+      await pg.locator("[data-face-photo]").waitFor();
+      await wear();
+      check(await a.toasted(/Saved: your photo/), "a picture: chosen and saved");
       const pic = await pool.query("SELECT octet_length(picture) AS n, type FROM user_pictures WHERE user_id = $1", [A]);
       check(pic.rows[0]?.type === "image/jpeg" && pic.rows[0].n < 60 * 1024 && fs.statSync(ART).size > pic.rows[0].n, "shrunk in the browser to a small JPEG", JSON.stringify(pic.rows[0]));
-      await pg.locator("[data-profile-face=picture] img").waitFor({ timeout: 15000 });
+      await pg.locator("[data-your-face] [data-face=picture] img").waitFor({ timeout: 15000 });
       await pg.waitForFunction(() => [...document.querySelectorAll("[data-face=picture] img")].some((i) => i.complete && i.naturalWidth === 256), null, { timeout: 15000 }).catch(() => {});
       check((await pg.locator("[data-me-card] [data-face=picture] img").evaluate((i) => i.naturalWidth)) === 256, "the me card shows it (256 by 256)");
       await a.shot("profile-picture");
@@ -510,7 +520,7 @@ function check(ok, what, detail = "") {
 
       // Home: his face is his picture, and it's the one door (no gear beside it).
       await pg.goto(`${BASE}/home`, { waitUntil: "load" });
-      // (A picture of somebody's own, not an animal drawn for them: show/people-look.tsx.)
+      // (A picture of somebody's own, not a face drawn for them: show/people-look.tsx.)
       const own = pg.locator("[data-you-door] [data-me-face] img:not([data-face-art])").first();
       check(await own.waitFor({ timeout: 30000 }).then(() => true, () => false), "Home's top: his picture");
       check((await pg.locator('header [aria-label*="ettings"]').count()) === 1 && (await pg.locator("[data-gear]").count()) === 0, "one door up there, no gear");

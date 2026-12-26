@@ -37,7 +37,7 @@ const sameTeams = (a: SpanEpisode["teams"], b: SpanEpisode["teams"]) =>
 /** A game's kind as people name it (Round 3's archive and its chips): its own name without an episode it was named for ("Split the
  *  Pot · Episode 19" is a Split the Pot). The engine's type name won't do: a pot, a majority and a sheet are all "questions". */
 /** The kinds a game is named when nobody names it (game-spec/describe.js titleShort): "<kind> · <what it's on>" is a built name. */
-const BUILT_KINDS = new Set(["Outlast", "Reverse Outlast", "Best Ball", "Weekly Lineup", "A draft", "Survival Pool", "Weekly Picks", "Weekly Bingo", "Squares", "Co-op", "Predictions", "Bracket"]);
+const BUILT_KINDS = new Set(["Outlast", "Reverse Outlast", "Best Ball", "Weekly Lineup", "A draft", "Fantasy draft", "Survival Pool", "Weekly Picks", "Weekly Bingo", "Squares", "Co-op", "Predictions", "Bracket"]);
 const BUILT_BARE = new Set([...BUILT_KINDS].map((k) => k.replace(/^(?:a|an|the)\s+/i, "").toLowerCase()));
 
 export function kindOf(name: string): string {

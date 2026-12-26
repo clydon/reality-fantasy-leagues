@@ -21,6 +21,7 @@
 //   rp.dressTeams(teams), rp.dressEvents(events), rp.dressLeagues(names)   before the stand-in starts (pickem-week-world's hooks)
 //   rp.leader(team, "QB")                                                  a stand-in team's real leader at QB, RB or WR (null: none)
 //   await rp.load(pool, couch)                                             the logos, faces and league art into the couch
+//   await rp.loadGame(pool, couch, league, [home, away])                   the same for one replayed game's own two teams (check-just-me.js --shots)
 //   node scripts/dev-test/real-pictures.js load [--couch=<id>]             the same on a world already up (default: the zt_nd couch)
 //   node scripts/dev-test/real-pictures.js down                            takes them out again (the world's down leaves the zt people)
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -131,41 +132,8 @@ async function fetchOnce(url, file) {
   return bytes;
 }
 
-/** The logos (as the couch's team pictures), the made-up faces and the couch's league art, into the zt_nd couch. */
-async function load(pool, couch) {
-  if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(process.env.AUTH_DATABASE_URL || "")) throw new Error("real-pictures loads into a local database only");
-  const { rows: on } = await pool.query("SELECT c.id FROM couches c WHERE c.id = $1 AND c.name LIKE 'ZT %'", [couch]);
-  if (!on.length) throw new Error("real-pictures loads into a zt couch only");
-  const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db") } });
-  const { compose, espnTeams } = require("../couch-team-pictures.js");
-  const { setCouchPicture, teamKey } = jiti("../../src/lib/server/couch-pictures.ts");
-  const { rows: owner } = await pool.query("SELECT user_id FROM couch_members WHERE couch_id = $1 ORDER BY (role = 'owner') DESC, joined_at LIMIT 1", [couch]);
-  // ESPN's own logo for each team's colour (couch-team-pictures.js logoFor), its list fetched once; else the tape's default logo.
-  const listFile = path.join(DIR, "espn-nfl-teams.json");
-  let list = fs.existsSync(listFile) ? JSON.parse(fs.readFileSync(listFile, "utf8")) : null;
-  if (!list) {
-    list = await espnTeams("football/nfl").catch(() => []);
-    if (list.length) {
-      fs.mkdirSync(DIR, { recursive: true }); // a fresh folder has no .ui-atlas yet
-      fs.writeFileSync(listFile, JSON.stringify(list));
-    }
-  }
-  for (const [standIn, abbr] of Object.entries(STANDS_FOR)) {
-    const real = tape()[abbr];
-    if (!real) continue;
-    const url = list.find((t) => t.id === real.id)?.logo ?? real.logo;
-    const logo = await fetchOnce(url, path.join(DIR, "logos", `${abbr.toLowerCase()}${path.extname(new URL(url).pathname) || ".png"}`));
-    await setCouchPicture(couch, teamKey(FB, standIn), { bytes: await compose(logo, real.color), type: "image/webp" }, owner[0].user_id, "load");
-  }
-  // Everyone's default face (BACKLOG 600), as production draws it for anyone who hasn't chosen: no uploaded picture, no chosen face.
-  await faces(pool, process.env.FACES === "initial" ? "initial" : null);
-  // First names, as people's profiles carry them (their seats and chat lines too), before the shots read them.
-  const { renameEverywhere } = jiti("../../src/lib/server/profile.ts");
-  for (const who of PEOPLE) {
-    const { rows } = await pool.query(`UPDATE "user" SET name = $2 WHERE username = $1 RETURNING id`, [`zt_nd_${who}`, who[0].toUpperCase() + who.slice(1)]);
-    if (rows[0]) await renameEverywhere(rows[0].id, who[0].toUpperCase() + who.slice(1));
-  }
-  // The show's art: Survivor's poster and backdrop from test-art.js's cache (real art stays out of the repo: public/test-art is ignored).
+/** The show's art: Survivor's poster and backdrop from test-art.js's cache (real art stays out of the repo: public/test-art is ignored). */
+async function showArt(pool) {
   const cache = process.env.ART_CACHE || path.join(os.homedir(), "rfl-art-cache");
   const art = {};
   for (const [k, file] of [["art", "fe5d7acacc815609.webp"], ["backdrop", "f09751d570392071.webp"]]) {
@@ -177,6 +145,72 @@ async function load(pool, couch) {
     art[k] = `/test-art/${file}`;
   }
   if (art.art) await pool.query("UPDATE shows SET art_url = $1, backdrop_url = $2 WHERE slug = 'zt-nd-survivor'", [art.art, art.backdrop ?? null]);
+}
+
+/** First names, as people's profiles carry them (their seats and chat lines too), before the shots read them. */
+async function firstNames(pool, jiti) {
+  const { renameEverywhere } = jiti("../../src/lib/server/profile.ts");
+  for (const who of PEOPLE) {
+    const { rows } = await pool.query(`UPDATE "user" SET name = $2 WHERE username = $1 RETURNING id`, [`zt_nd_${who}`, who[0].toUpperCase() + who.slice(1)]);
+    if (rows[0]) await renameEverywhere(rows[0].id, who[0].toUpperCase() + who.slice(1));
+  }
+}
+
+const ownerOf = async (pool, couch) => (await pool.query("SELECT user_id FROM couch_members WHERE couch_id = $1 ORDER BY (role = 'owner') DESC, joined_at LIMIT 1", [couch])).rows[0].user_id;
+/** ESPN's teams, each with its logo for its colour: fetched once and kept. */
+async function espnList() {
+  const file = path.join(DIR, "espn-nfl-teams.json");
+  if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, "utf8"));
+  const list = await require("../couch-team-pictures.js").espnTeams("football/nfl").catch(() => []);
+  if (list.length) {
+    fs.mkdirSync(DIR, { recursive: true }); // a fresh folder has no .ui-atlas yet
+    fs.writeFileSync(file, JSON.stringify(list));
+  }
+  return list;
+}
+
+/** A replayed game's own teams (sport-live-fixture.js: the real ones' ids, in a made-up league): their logos as the couch's team pictures, its people's
+ *  names and faces, and the show's name and art. They go with the couch. */
+async function loadGame(pool, couch, league, ids) {
+  if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(process.env.AUTH_DATABASE_URL || "")) throw new Error("real-pictures loads into a local database only");
+  const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db") } });
+  const { compose } = require("../couch-team-pictures.js");
+  const { setCouchPicture, teamKey } = jiti("../../src/lib/server/couch-pictures.ts");
+  const [owner, list] = [await ownerOf(pool, couch), await espnList()];
+  for (const id of ids) {
+    const t = list.find((x) => x.id === String(id));
+    if (!t) continue;
+    const logo = await fetchOnce(t.logo, path.join(DIR, "logos", `nfl-${t.id}${path.extname(new URL(t.logo).pathname) || ".png"}`));
+    await setCouchPicture(couch, teamKey(league, t.id), { bytes: await compose(logo, t.color), type: "image/webp" }, owner, "load");
+  }
+  await faces(pool, null);
+  await firstNames(pool, jiti);
+  await showArt(pool);
+  await pool.query("UPDATE shows SET name = 'Survivor' WHERE slug = 'zt-nd-survivor'");
+}
+
+/** The logos (as the couch's team pictures), the made-up faces and the couch's league art, into the zt_nd couch. */
+async function load(pool, couch) {
+  if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(process.env.AUTH_DATABASE_URL || "")) throw new Error("real-pictures loads into a local database only");
+  const { rows: on } = await pool.query("SELECT c.id FROM couches c WHERE c.id = $1 AND c.name LIKE 'ZT %'", [couch]);
+  if (!on.length) throw new Error("real-pictures loads into a zt couch only");
+  const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db") } });
+  const { compose } = require("../couch-team-pictures.js");
+  const { setCouchPicture, teamKey } = jiti("../../src/lib/server/couch-pictures.ts");
+  const owner = await ownerOf(pool, couch);
+  // ESPN's own logo for each team's colour (couch-team-pictures.js logoFor); else the tape's default logo.
+  const list = await espnList();
+  for (const [standIn, abbr] of Object.entries(STANDS_FOR)) {
+    const real = tape()[abbr];
+    if (!real) continue;
+    const url = list.find((t) => t.id === real.id)?.logo ?? real.logo;
+    const logo = await fetchOnce(url, path.join(DIR, "logos", `${abbr.toLowerCase()}${path.extname(new URL(url).pathname) || ".png"}`));
+    await setCouchPicture(couch, teamKey(FB, standIn), { bytes: await compose(logo, real.color), type: "image/webp" }, owner, "load");
+  }
+  // Everyone's default face (BACKLOG 600), as production draws it for anyone who hasn't chosen: no uploaded picture, no chosen face.
+  await faces(pool, process.env.FACES === "initial" ? "initial" : null);
+  await firstNames(pool, jiti);
+  await showArt(pool);
   // The couch's league art: alex's choice of the league's own photo (everyone on the couch sees it: league-art.ts).
   await pool.query(`INSERT INTO user_settings (user_id) SELECT id FROM "user" WHERE username = 'zt_nd_alex' ON CONFLICT (user_id) DO NOTHING`);
   await pool.query(
@@ -199,7 +233,7 @@ async function looks(pool, prefix) {
   const { rows } = await pool.query(`SELECT id, username FROM "user" WHERE starts_with(username, $1)`, [prefix]);
   for (const r of rows) {
     const look = LOOKS[r.username.slice(prefix.length)];
-    if (look) await pool.query("INSERT INTO user_settings (user_id, face, colour) VALUES ($1, $2, $3) ON CONFLICT (user_id) DO UPDATE SET face = $2, colour = $3", [r.id, `animal:${look[0]}`, look[1]]);
+    if (look) await pool.query("INSERT INTO user_settings (user_id, face, colour) VALUES ($1, $2, $3) ON CONFLICT (user_id) DO UPDATE SET face = $2, colour = $3", [r.id, require("./face-of").faceOf(look[0]), look[1]]);
   }
 }
 
@@ -210,7 +244,7 @@ async function faces(pool, face) {
   const { rows } = await pool.query(`SELECT id, username FROM "user" WHERE username LIKE 'zt\_nd\_%'`);
   for (const r of rows) {
     const look = LOOKS[r.username.replace(/^zt_nd_/, "")] ?? null;
-    await pool.query(`UPDATE user_settings SET face = $2, colour = COALESCE($3, colour) WHERE user_id = $1`, [r.id, face ?? (look ? `animal:${look[0]}` : null), look ? look[1] : null]);
+    await pool.query(`UPDATE user_settings SET face = $2, colour = COALESCE($3, colour) WHERE user_id = $1`, [r.id, face ?? (look ? require("./face-of").faceOf(look[0]) : null), look ? look[1] : null]);
   }
 }
 
@@ -225,7 +259,7 @@ async function down(pool) {
   await pool.query(`DELETE FROM couch_pictures WHERE key LIKE $1 AND couch_id IN (SELECT id FROM couches WHERE name LIKE 'ZT %')`, [`team:${FB}:%`]);
 }
 
-module.exports = { looks, STANDS_FOR, leader, dressTeams, dressEvents, dressLeagues, load, down };
+module.exports = { looks, STANDS_FOR, leader, dressTeams, dressEvents, dressLeagues, load, loadGame, down };
 
 if (require.main === module) {
   const { Pool } = require("pg");

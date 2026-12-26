@@ -49,6 +49,7 @@ import { ShowNotifySheet } from "../show/notify-sheet";
 import { openShowOptions, ShowOptionsButton } from "../settings/show-options";
 import { epName } from "@/lib/game/show-words";
 import { MovesRun } from "../show/moves-run";
+import { PickHost } from "../show/replace/host";
 import { CastPage, HeldTab } from "../show/every/page";
 import { TonightHeader, useTonightLab } from "../show/tonight/header";
 import { EpisodesHeader } from "../show/record/header";
@@ -260,6 +261,7 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
           <MovesSheet show={show} seasonId={seasonId} />
           <MovesListSheet show={show} />
           <MovesRun show={show} />
+          <PickHost show={show} seasonId={seasonId} />
           <RemindSheet show={show} />
           <RevealScreen show={show} seasonId={seasonId} />
           <MorningSheet show={show} seasonId={seasonId} />
@@ -371,7 +373,7 @@ function WhereLine({ known, quiet, pace, couchId, seasonId }: { known: Where[]; 
       type="button"
       data-where-line
       onClick={() => openCouchSheet({ kind: "where", couchId, seasonId })}
-      aria-label={`Who’s seen what: ${top}${under ? `, ${under}` : ""}`}
+      aria-label={`Where everyone is: ${top}${under ? `, ${under}` : ""}`}
       className="nd-press mx-2 mt-2.5 flex min-h-[60px] items-center gap-3 rounded-[4px] bg-[rgba(16,14,21,.6)] px-2.5 py-2 text-left backdrop-blur-sm"
     >
       <span className="flex flex-none gap-1.5" aria-hidden>

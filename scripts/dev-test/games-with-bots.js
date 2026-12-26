@@ -59,9 +59,15 @@ async function draftAs(me, leagueId, row, season) {
     return last || "nobody to pick";
   }
   if (!GL.draftsTogether(state)) return null;
-  // An auction's sealed bids come first: the last sheet in settles it, and starting it by hand closes it.
+  // An auction: the bidding opened (the computer players' sheets go in as it opens), then yours, on whoever was in it then, those who go home later too: the
+  // last sheet in settles it.
   if (S.AuctionLogic.on(state)) {
-    const r = await me.call("POST", `/api/seasons/${season}/draft`, { leagueId, action: "bid", bids: [] });
+    if (!S.isDraftStarted(state)) {
+      const o = await Ways.startDraft(me, base);
+      if (o.status !== 200) return `open: ${JSON.stringify(o.body).slice(0, 200)}`;
+    }
+    const bids = GL.draftPool(state, S.startEpisode(state) ?? 1, true).slice(0, S.AuctionLogic.maxBids(state)).map((id) => ({ castawayId: id, bid: 1 }));
+    const r = await me.call("POST", `/api/seasons/${season}/draft`, { leagueId, action: "bid", bids });
     if (r.status !== 200) return `bids: ${JSON.stringify(r.body).slice(0, 200)}`;
     ({ state } = await row());
     return GL.draftDone(state) ? null : "the auction never settled";
@@ -102,7 +108,9 @@ async function spoilers(pool, me, season, couchId, g, next, when) {
   const ids = new Set(s.castaways.map((c) => c.id));
   const named = [];
   const take = (v) => { if (typeof v === "string") { if (ids.has(v)) named.push(v); } else if (Array.isArray(v)) v.forEach(take); else if (v && typeof v === "object") Object.entries(v).forEach(([k, x]) => { if (ids.has(k)) named.push(k); take(x); }); };
-  s.castaways.forEach((c) => (c.ownerIds || []).forEach((o) => bots.includes(o) && named.push(c.id)));
+  // (On a team since the start: whoever goes home from it in an episode you've revealed was no slip.)
+  const owned = new Set();
+  s.castaways.forEach((c) => (c.ownerIds || []).forEach((o) => bots.includes(o) && (named.push(c.id), owned.add(c.id))));
   // A computer player's own entry anywhere in the episodes (a pick, a lineup), from the next one on.
   const walk = (v) => { if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === "object") Object.entries(v).forEach(([k, x]) => (bots.includes(k) ? take(x) : walk(x))); };
   s.episodes.filter((e) => e.number >= next).forEach((e) => walk({ ...e, events: null, results: null }));
@@ -126,7 +134,7 @@ async function spoilers(pool, me, season, couchId, g, next, when) {
     const off = s.draftLog.filter((x) => x.price && then.size && then.get(x.castawayId) !== x.price).length;
     paid = ` · ${off} of ${s.draftLog.length} prices aren't the start's`;
   }
-  const bad = (named.length >= 6 && n(soon) === 0) || named.some((x) => before.has(x)) || told.length > 0;
+  const bad = (named.length >= 6 && n(soon) === 0) || named.some((x) => before.has(x) && !(when !== "start" && owned.has(x))) || told.length > 0;
   console.log(`${bad ? "FAIL" : "ok  "} ${when} ${g.id}: bots name ${n(soon)}/${soon.size} who go soon, ${n(last)}/${last.size} who last, ${n(before)} already out (${named.length} in all)${inAsk.length ? ` · its questions name ${inAsk.filter((x) => soon.has(x)).length} soon, ${inAsk.filter((x) => last.has(x)).length} last` : ""}${told.length ? ` · TOLD OUT: ${[...new Set(told)].slice(0, 4).join(", ")}` : ""}${paid}`);
   return bad ? 1 : 0;
 }

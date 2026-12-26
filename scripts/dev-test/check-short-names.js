@@ -20,9 +20,9 @@ let failed = 0;
 const check = (ok, what, more = "") => (ok || failed++, console.log(`${ok ? "PASS" : "FAIL"}  ${what}${ok || !more ? "" : `  (${String(more).slice(0, 300)})`}`));
 const made = [];
 /** Signed up as the page does it (welcome/you.tsx): their name, and the first username of theirs nobody has. */
-async function signUp(name, animal) {
+async function signUp(name, colour) {
   const tried = [];
-  for (const username of usernamesFor(name, animal)) {
+  for (const username of usernamesFor(name, colour)) {
     tried.push(username);
     const r = await app.ask("POST", "/api/auth/sign-up/email", { name, username, email: placeholderEmail(username), password: PASS });
     if (r.status === 200) {
@@ -38,15 +38,15 @@ async function signUp(name, animal) {
 const row = async (username) => (await pool.query('SELECT id, name, username FROM "user" WHERE username = $1', [username])).rows[0];
 
 (async () => {
-  // (Animals nobody else's check signs up as.)
-  const mo = await signUp("Mo", "hedgehog");
-  check((await row(mo.username))?.name === "Mo" && /^mo(1|_hedgehog\d*)$/.test(mo.username), "two letters: Mo's Mo, and signs in as mo1 or the first that's free", mo.username);
-  const again = await signUp("Mo", "hedgehog");
+  // (Colors nobody else's check signs up in.)
+  const mo = await signUp("Mo", "Orchid");
+  check((await row(mo.username))?.name === "Mo" && /^mo(1|_orchid\d*)$/.test(mo.username), "two letters: Mo's Mo, and signs in as mo1 or the first that's free", mo.username);
+  const again = await signUp("Mo", "Orchid");
   check(again.username !== mo.username && again.tried.includes(mo.username) && (await row(again.username)).name === "Mo", "another Mo: called the same, and the next username", again.username);
-  const j = await signUp("J", "ladybug");
+  const j = await signUp("J", "Fern");
   check((await row(j.username)).name === "J" && j.username.length >= 3, "one letter", j.username);
-  const owl = await signUp("🦉", "polar-bear");
-  check((await row(owl.username)).name === "🦉" && /^polarbear\d*$/.test(owl.username), "an emoji: kept whole, and signs in as the animal", owl.username);
+  const owl = await signUp("🦉", "Pebble");
+  check((await row(owl.username)).name === "🦉" && /^pebble\d*$/.test(owl.username), "an emoji: kept whole, and signs in as their color", owl.username);
 
   const read = async (who) => (await who.as("GET", "/api/me/profile")).json;
   const was = await read(mo);

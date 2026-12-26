@@ -170,16 +170,18 @@ export async function resultsResearch(seasonId: string, now = new Date()): Promi
 
 /**
  * Asks for every aired episode with no results, and again for any that failed; answers how many it asked about (0: none to
- * ask). The bot's clock is told at once (production's; a development server's check calls the cron route itself).
+ * ask). A season longer than what's left of their day has as many as fit, the first of them first: the rest come by themselves, behind these
+ * (watched-results.ts), where before the whole of it was turned away. The bot's clock is told at once (production's; a development server's check calls the cron route itself).
  */
 export async function askResults(userId: string, seasonId: string, now = new Date(), o: { quiet?: boolean } = {}): Promise<number> {
   const r = await resultsResearch(seasonId, now);
   if (!r) return 0;
   const failed = r.asked.filter((a) => a.status === "failed").map((a) => a.episode);
-  const episodes = [...r.missing, ...failed].sort((a, b) => a - b);
-  if (!episodes.length) return 0;
+  const wanted = [...r.missing, ...failed].sort((a, b) => a - b);
+  if (!wanted.length) return 0;
   const { rows } = await pool.query("SELECT count(*)::int AS n FROM research_asks WHERE asked_by = $1 AND asked_at > now() - interval '1 day'", [userId]);
-  if (rows[0].n + episodes.length > ASKS_A_DAY) throw new HttpError(429, `That's more than ${ASKS_A_DAY} episodes' results in a day. Try again tomorrow.`);
+  const episodes = wanted.slice(0, Math.max(0, ASKS_A_DAY - rows[0].n));
+  if (!episodes.length) throw new HttpError(429, `That's more than ${ASKS_A_DAY} episodes' results in a day. Try again tomorrow.`);
   // One that failed starts over (its tries count from now); one waiting or being asked by now is left as it is.
   await pool.query(
     `INSERT INTO research_asks (season_id, episode_number, asked_by, quiet) SELECT $1, unnest($2::int[]), $3, $5

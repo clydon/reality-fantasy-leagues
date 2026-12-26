@@ -1,9 +1,11 @@
 "use client";
 
 import { createContext, useContext, useMemo, type ReactNode } from "react";
-import { colourOf, initialOf, paletteColour, PALETTE, pictureUrl } from "@/lib/people";
-import { BOT_FACE, distinctFaces, faceSeed } from "@/lib/faces";
+import { colourOf, initialOf, inkOn, paletteColour, PALETTE, pictureUrl, SPREAD } from "@/lib/people";
+import { groundOf } from "@/lib/face/draw";
+import { BOT_FACE, faceSeed, resolveNear } from "@/lib/faces";
 import { useFaces, useFacesRead } from "../data";
+import { useMeMaybe } from "../session";
 import { isBotSeat } from "../ui/bot-seats";
 import { faceUri } from "../ui/face-art";
 
@@ -31,10 +33,16 @@ export interface Look {
 }
 
 const firstLetter = initialOf;
+const NOBODY: { userId: string; face: string | null; colour: string | null }[] = [];
 
-/** One colour each for these people (user ids, else seat ids), distinct across them wherever the palette allows. */
-export function usePeopleLook(seats: (string | { id: string; name: string })[]): Look {
-  const faces = useFaces();
+/** One colour each for these people (user ids, else seat ids), distinct across them wherever the palette allows. `others`: the faces of anybody here that the
+ *  home read hasn't, being on no couch with you (whoever's come by a watch along's letters: sports/letters.tsx). */
+export function usePeopleLook(seats: (string | { id: string; name: string })[], others: { userId: string; face: string | null; colour: string | null }[] = NOBODY): Look {
+  const known = useFaces();
+  const faces = useMemo(() => (others.length ? new Map([...others.map((x) => [x.userId, { face: x.face, colour: x.colour, picture: null }] as const), ...known]) : known), [known, others]);
+  // They come after your own in everything: a stranger never makes somebody of yours another face, or another colour.
+  const me = useMeMaybe()?.id;
+  const passing = useMemo(() => new Set(others.map((x) => x.userId).filter((id) => id !== me)), [me, others]);
   const read = useFacesRead();
   const ids = seats.map((x) => (typeof x === "string" ? x : x.id));
   // Sorted, so a reveal that reorders the standings never repaints anyone.
@@ -42,7 +50,7 @@ export function usePeopleLook(seats: (string | { id: string; name: string })[]):
   // Each one's name, for the letters two share (a seat named once is enough).
   const names = [...new Map(seats.filter((x): x is { id: string; name: string } => typeof x !== "string").map((x) => [x.id, x.name])).entries()].sort().map(([id, n]) => `${id}=${n}`).join("|");
   return useMemo(() => {
-    const people = key ? key.split(",") : [];
+    const people = key ? key.split(",").sort((a, b) => Number(passing.has(a)) - Number(passing.has(b))) : [];
     const colours = new Map<string, string>();
     // A chosen colour is its chooser's, unless someone here chose it first (BACKLOG 471, 12: two test seats who both chose blue were
     // one blue in one table): the second takes the next one nobody here has, as someone who didn't choose does.
@@ -62,13 +70,14 @@ export function usePeopleLook(seats: (string | { id: string; name: string })[]):
     for (const id of people) {
       if (colours.has(id)) continue;
       const own = colourOf(id);
-      const pick = taken.has(own) ? (PALETTE.map((p) => p.hex as string).find((h) => !taken.has(h)) ?? own) : own;
+      const pick = taken.has(own) ? (SPREAD.find((h) => !taken.has(h)) ?? own) : own;
       colours.set(id, pick);
       taken.add(pick);
     }
-    // One face each here (BACKLOG 600): everyone on your couches as the home read draws them (already one animal each: data.ts
-    // facesOf); anyone else here takes a free one. Computer players wear the robot, never an animal.
-    const faceOf = distinctFaces(people.filter((id) => !isBotSeat(id)).map((id) => ({ id, face: faces.get(id)?.face })));
+    // One face each here (BACKLOG 600): everyone on your couches as the home read draws them (data.ts facesOf); anyone else here
+    // gives way. Computer players are the robot, which nobody else is.
+    const seen = people.filter((id) => !isBotSeat(id)).map((id) => ({ id, face: faces.get(id)?.face }));
+    const faceOf = resolveNear(seen.filter((x) => !passing.has(x.id)), seen.filter((x) => passing.has(x.id)));
     // Two letters where two share the first, while those two letters tell them apart.
     const nameOf = new Map(names ? names.split("|").map((x) => [x.slice(0, x.indexOf("=")), x.slice(x.indexOf("=") + 1)] as [string, string]) : []);
     const byLetter = new Map<string, string[]>();
@@ -92,7 +101,7 @@ export function usePeopleLook(seats: (string | { id: string; name: string })[]):
         return p != null ? pictureUrl(id, p) : null;
       },
     };
-  }, [key, names, faces, read]);
+  }, [key, names, faces, read, passing]);
 }
 
 const LookContext = createContext<Look | null>(null);
@@ -137,24 +146,26 @@ export function PersonTile({ id, name, size = 30, you = false, out = false, bot 
   const pic = robot || pending ? null : look.picture(id);
   const seed = robot || pic || pending ? null : look.face(id);
   const letter = look.initial(id, name);
+  const colour = look.colour(id);
   return (
     <span
       aria-hidden
       data-person-tile={you ? "you" : ""}
       data-face-of={robot ? undefined : id}
       data-face={pending ? "pending" : undefined}
-      className={`type-num relative grid flex-none place-items-center overflow-hidden rounded-[7px] ${out || pending ? "bg-secondary text-muted-foreground" : "text-[#121018]"} ${you ? "shadow-[0_0_0_2px_var(--background),0_0_0_4.5px_var(--foreground)]" : ""}`}
-      style={{ width: size, height: size, fontSize: Math.round(size * (letter.length > 1 ? 0.42 : 0.55)), background: out || pending ? undefined : look.colour(id) }}
+      data-seed={seed ?? undefined}
+      className={`type-num relative grid flex-none place-items-center overflow-hidden rounded-[7px] ${out || pending ? "bg-secondary text-muted-foreground" : ""} ${you ? "shadow-[0_0_0_2px_var(--background),0_0_0_4.5px_var(--foreground)]" : ""}`}
+      style={{ width: size, height: size, fontSize: Math.round(size * (letter.length > 1 ? 0.42 : 0.55)), ...(!out && !pending && { background: seed ? groundOf(colour) : robot ? undefined : colour, color: inkOn(colour) }) }}
     >
-      {/* A computer player (slice 5; the user: "a robot nameplate profile picture"): a robot face in its own colour, never an initial.
+      {/* A computer player (slice 5; the user: "a robot nameplate profile picture"): the robot, never an initial.
           Under a picture, its colour alone while it loads (a picture out shows their initial, quiet). */}
       {robot ? (
-        // eslint-disable-next-line @next/next/no-img-element -- Fluent's robot (release 1.3), which no person wears
-        <img src={faceUri(BOT_FACE)} alt="" draggable={false} data-bot-face className="size-[84%]" />
+        // eslint-disable-next-line @next/next/no-img-element -- drawn here (a data URL), nothing fetched
+        <img src={faceUri(BOT_FACE, null, size)} alt="" draggable={false} data-bot-face className="absolute inset-0 size-full" />
       ) : seed || pending || (pic && !out) ? null : letter}
       {seed && (
         // eslint-disable-next-line @next/next/no-img-element -- a face drawn here from its seed (a data URL), nothing fetched
-        <img src={faceUri(seed)} alt="" draggable={false} data-face-art className={`absolute inset-0 size-full ${out ? "opacity-45 grayscale" : ""}`} />
+        <img src={faceUri(seed, colour, size)} alt="" draggable={false} data-face-art className={`absolute inset-0 size-full ${out ? "opacity-45 grayscale" : ""}`} />
       )}
       {pic && !out && (
         // eslint-disable-next-line @next/next/no-img-element -- a tiny private picture the browser keeps for good (?v=)
@@ -173,21 +184,23 @@ export function PersonFill({ id, name }: { id: string; name: string }) {
   const pending = !robot && !look.known(id);
   const pic = robot || pending ? null : look.picture(id);
   const seed = robot || pic || pending ? null : look.face(id);
+  const colour = look.colour(id);
   return (
     <span
       aria-hidden
       data-person-fill
       data-face-of={robot ? undefined : id}
       data-face={pending ? "pending" : undefined}
-      className={`type-num absolute inset-0 grid place-items-center overflow-hidden text-[#121018] ${pending ? "bg-secondary" : ""}`}
-      style={{ background: pending ? undefined : look.colour(id) }}
+      data-seed={seed ?? undefined}
+      className={`type-num absolute inset-0 grid place-items-center overflow-hidden ${pending || robot ? "bg-secondary" : ""}`}
+      style={pending || robot ? undefined : { background: seed ? groundOf(colour) : colour, color: inkOn(colour) }}
     >
       {pending ? null : robot ? (
-        // eslint-disable-next-line @next/next/no-img-element -- Fluent's robot (release 1.3), which no person wears
-        <img src={faceUri(BOT_FACE)} alt="" draggable={false} data-bot-face className="size-[84%]" />
+        // eslint-disable-next-line @next/next/no-img-element -- drawn here (a data URL), nothing fetched
+        <img src={faceUri(BOT_FACE, null, 32)} alt="" draggable={false} data-bot-face className="size-full" />
       ) : seed ? (
         // eslint-disable-next-line @next/next/no-img-element -- a face drawn here from its seed (a data URL), nothing fetched
-        <img src={faceUri(seed)} alt="" draggable={false} className="size-full" />
+        <img src={faceUri(seed, colour, 32)} alt="" draggable={false} className="size-full" />
       ) : pic ? (
         // eslint-disable-next-line @next/next/no-img-element -- a tiny private picture the browser keeps for good (?v=)
         <img src={pic} alt="" draggable={false} className="size-full object-cover" />
@@ -210,7 +223,7 @@ export function NamePlate({ id, name, you = false }: { id: string; name: string;
     );
   return (
     <span data-plate={name} className="type-caption inline-flex h-[18px] flex-none items-stretch overflow-hidden rounded-[2px] bg-secondary text-[11.5px] leading-[18px] tracking-[0.04em]">
-      <i aria-hidden className="grid w-4 place-items-center pr-[3px] not-italic text-[#121018] [clip-path:polygon(0_0,100%_0,calc(100%-4px)_100%,0_100%)]" style={{ background: look.colour(id) }}>
+      <i aria-hidden className="grid w-4 place-items-center pr-[3px] not-italic [clip-path:polygon(0_0,100%_0,calc(100%-4px)_100%,0_100%)]" style={{ background: look.colour(id), color: inkOn(look.colour(id)) }}>
         {initialOf(name)}
       </i>
       <b className="pl-[3px] pr-1.5 font-[inherit] text-foreground">{name.split(" ")[0]}</b>

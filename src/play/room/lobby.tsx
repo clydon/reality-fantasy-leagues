@@ -116,7 +116,7 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
             <span className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-body font-bold">
               {(host || roomy) && <Pet id={m.host} size={30} />}
               {host || roomy ? (
-                <span className="min-w-0 truncate">{name}&rsquo;s room</span>
+                <span className="min-w-0 truncate">{host ? "Your watch along" : `With ${name}`}</span>
               ) : (
                 // No room for it under here: the two things somebody who's just come in has to know.
                 <span data-in className="min-w-0 leading-tight">
@@ -133,11 +133,11 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
             </button>
           )}
           {host && (
-            <button type="button" data-tools onClick={() => setOpen(true)} aria-label="Your room" className="nd-press grid size-11 flex-none place-items-center rounded-full bg-[#06080c]/55 focus-visible:outline-2 focus-visible:outline-white">
+            <button type="button" data-tools onClick={() => setOpen(true)} aria-label="Your watch along" className="nd-press grid size-11 flex-none place-items-center rounded-full bg-[#06080c]/55 focus-visible:outline-2 focus-visible:outline-white">
               <Settings2 className="size-5" aria-hidden />
             </button>
           )}
-          <button type="button" data-leave onClick={onLeave} aria-label="Leave the room" className="nd-press grid size-11 flex-none place-items-center rounded-full bg-[#06080c]/55 focus-visible:outline-2 focus-visible:outline-white">
+          <button type="button" data-leave onClick={onLeave} aria-label="Leave" className="nd-press grid size-11 flex-none place-items-center rounded-full bg-[#06080c]/55 focus-visible:outline-2 focus-visible:outline-white">
             <X className="size-5" aria-hidden />
           </button>
         </div>
@@ -153,7 +153,7 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
         )}
         {host ? (
           <>
-            <h1 className="sr-only">Your room</h1>
+            <h1 className="sr-only">Your watch along</h1>
             <div className={`mx-4 mt-2 flex gap-1.5 ${quiet}`}>
               <Turn id="door" label="New people" value={DOOR.find((x) => x[0] === m.door)![1]} onClick={() => link.send({ k: "set", door: m.door === "yes" ? "ask" : m.door === "ask" ? "no" : "yes" })} />
               <Turn id="type" label="New people" value={m.type ? "Can type" : "Can’t type"} onClick={() => link.send({ k: "set", type: !m.type })} />
@@ -212,7 +212,7 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
               <b className="type-num gl-26">{high}</b> high
             </span>
           ) : (
-            who.length > 1 && <span className="min-w-0 truncate text-body-small font-semibold text-white/85">{host ? "Tap anyone to see who they are" : m.climb ? "Waiting? Tap somebody’s animal" : ""}</span>
+            who.length > 1 && <span className="min-w-0 truncate text-body-small font-semibold text-white/85">{host ? "Tap anyone to see who they are" : m.climb ? "Waiting? Climb on somebody" : ""}</span>
           )}
         </div>
         {/* The wrong floor opens and whoever's on it goes: nothing's seen of them below it. */}
@@ -356,13 +356,13 @@ function Tools({ open, onClose, r, onPeople }: { open: boolean; onClose: () => v
         setSure(false);
         onClose();
       }}
-      title="Your room"
+      title="Your watch along"
       line="Yours till the game’s over"
     >
       <div data-tools-sheet>
         <div className="-mx-3">
           <TriviaSwitch on={m.quiz} live={m.game.mode === "live"} onChange={(on) => r.link.send({ k: "set", quiz: on })} />
-          <Switch id="climb" name="Standing on each other" note={m.climb ? "Tap an animal to climb on it" : "Nobody can"} on={m.climb} onChange={(on) => r.link.send({ k: "set", climb: on })} />
+          <Switch id="climb" name="Standing on each other" note={m.climb ? "Tap somebody to climb on them" : "Nobody can"} on={m.climb} onChange={(on) => r.link.send({ k: "set", climb: on })} />
         </div>
         <button type="button" data-tools-people onClick={() => (onClose(), onPeople())} className={row}>
           <Layers2 className="size-6 flex-none text-muted-foreground" aria-hidden />
@@ -374,7 +374,7 @@ function Tools({ open, onClose, r, onPeople }: { open: boolean; onClose: () => v
         <button type="button" data-close-room onClick={() => (sure ? r.link.send({ k: "end" }) : setSure(true))} className={row}>
           <DoorClosed className="size-6 flex-none text-live" aria-hidden />
           <span className="min-w-0 flex-1">
-            <b className="block text-body font-bold text-live">{sure ? "Yes, close it for everyone" : "Close the room"}</b>
+            <b className="block text-body font-bold text-live">{sure ? "Yes, close it for everyone" : "Close it"}</b>
             <span className="block text-body-small text-muted-foreground">{sure ? "The letters stop working" : "For everyone"}</span>
           </span>
         </button>

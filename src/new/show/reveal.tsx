@@ -6,7 +6,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { ChevronRight, Eye, Send, X } from "lucide-react";
 import { gifGoes } from "@/lib/game/told-night";
 import { useGameDrill } from "./game-sheets";
-import { chatCouch, postToCouch, revealEpisode, useAfterReveal, useAiredEpisodes, useEndedGames, useEpisodeBingo, useEpisodeGifs, type CatchUpReveal, type PaceNight, type SeasonReveal } from "../data";
+import { chatCouch, postToCouch, revealEpisode, useAfterReveal, useAiredEpisodes, useEndedGames, useEpisodeBingo, useEpisodeGifs, type CatchUpReveal, type PaceNight, type PickToMake, type SeasonReveal } from "../data";
 import { ordinal } from "../games";
 import type { ShowData } from "../screens/show-space";
 import type { GameView } from "@/lib/game/game-view";
@@ -24,6 +24,7 @@ import { Face } from "./parts";
 import { lacksResults, openEpisodeAsk } from "./episode-ask";
 import { dropKeptReveal, inTurn, keepInTurn, keptReveal, readInTurn, turnOver } from "./reveal-prefetch";
 import { WatchedSheet } from "./reveal-ask";
+import { SeenTeamsFirst, teamsFirst } from "./pace-plate";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { epName } from "@/lib/game/show-words";
@@ -48,6 +49,7 @@ import { rowsShown, someNamed } from "@/lib/game/people-named";
 import { nightsHead } from "@/lib/game/night-words";
 import { nightLines, runLines } from "@/lib/game/your-night";
 import { YourNight } from "./your-night";
+import { PickBeat, PickBeatFoot } from "./replace/pick-beat";
 import { seasonTail, seasonWord } from "@/lib/game/season-name.js";
 
 // The one reveal (the mock's episode.js revealPlay, stages.js, share.js; docs/PLAN-new-design.md step 2): one
@@ -241,6 +243,8 @@ export function RevealScreen({ show, seasonId }: { show: ShowData; seasonId: str
   const unasked = fromLink && (!whereKnown || linked > (show.seenThrough ?? 0));
   // Until it's answered the reveal isn't up: Tonight under it, then the ask over Tonight.
   const up = page.open && !unasked;
+  // At your own pace with no team yet, nothing can be shown: that's asked for first, and this goes on once there is one.
+  const held = unasked && whereKnown && linked != null ? teamsFirst(show, linked) : null;
   // Nothing to play: back to the show under it, never a black screen with no way out.
   const lost = page.open && n == null;
   useEffect(() => {
@@ -262,7 +266,8 @@ export function RevealScreen({ show, seasonId }: { show: ShowData; seasonId: str
     >
       {up && n != null && <Broadcast key={`${n}${replay ? "-again" : ""}`} show={show} seasonId={seasonId} n={n} replay={replay} run={run} atEnd={run != null && !!tapped?.end} onClose={page.close} />}
       {/* Its Yes plays it (the address says so before the ask closes); Not yet, or Back, closes the reveal with nothing written. */}
-      {unasked && whereKnown && linked != null && (
+      {held && <SeenTeamsFirst show={show} g={held} onClose={page.close} />}
+      {unasked && whereKnown && linked != null && !held && (
         <WatchedSheet
           open
           onOpenChange={(o) => !o && !yes(asked) && page.close()}
@@ -461,6 +466,7 @@ function Broadcast({ show, seasonId, n, replay, run, atEnd, onClose }: { show: S
         // (Going on or back within a run isn't leaving it.) A run left between two of them: what's left is the next.
         onLeft={replay ? undefined : (seen) => !moving() && (!seen || (next != null && !show.plays)) && setLeftReveal(seasonId, seen ? next : n, show.plays ? undefined : run?.to)}
         onEnd={() => leftReveal(seasonId) === n && setLeftReveal(seasonId, null)}
+        picking={show.readOnly ? null : { seasonId, words: show.words }}
         end={
           r && (
             <>
@@ -592,6 +598,7 @@ function Beats({
   episodeName = null,
   league = null,
   cards = null,
+  picking = null,
   end,
   onClose,
   onLeft,
@@ -636,6 +643,8 @@ function Beats({
   league?: string | null;
   /** The games here won on a bingo card: their slide is your card (bingo.tsx CardReveal), read as the reveal opens so it's there at its slide. */
   cards?: { seasonId: string; couchId: string | null; leagues: Set<string> } | null;
+  /** Whoever it emptied a place of yours of is replaced on its last slides (replace/pick-beat.tsx). */
+  picking?: { seasonId: string; words: ShowData["words"] } | null;
   end: ReactNode;
   onClose: () => void;
   /** Closed, its last beat reached (`seen`) or not (BACKLOG 291: Tonight offers what's left again). Never on Skip all. */
@@ -658,7 +667,10 @@ function Beats({
   const nightIds = new Set((r?.nights ?? []).map((a) => a.leagueId));
   const episode = episodeName ?? `Episode ${n}`;
   const opener = <Opener n={n} r={r} name={name} airAt={airAt} covers={covers} replay={replay} episode={episode} sport={!!league} next={!!run && !run.first} error={error} />;
-  type Beat = { key: string; node: ReactNode; action?: ReactNode };
+  // The picks it ends on, and the ones done with: picked, or left for later.
+  const [came] = useState(() => Date.now());
+  const [picked, setPicked] = useState<string[]>([]);
+  type Beat = { key: string; node: ReactNode; action?: ReactNode; pick?: PickToMake };
   const finale = !!r?.out.some((o) => finishedAs(o));
   const night: Beat[] = r
     ? [
@@ -734,9 +746,19 @@ function Beats({
               ...[...r.games, ...onceEach(r.predictions)].filter((g) => !nightIds.has(g.leagueId)).map((g) => ({ key: `game-${g.leagueId}-${g.gameType}`, node: <GameBeat g={g} /> })),
               ...(r.table ? [{ key: "table", node: <TableBeat r={r} ending={ending} toPlay={toPlay} endings={endings} /> }] : []),
             ];
-  const beats: Beat[] = [...night, ...(r && gifs && !noGifs ? [{ key: "gifs", node: gifs.node, action: gifs.action }] : []), ...yours];
+  const picks: Beat[] = !picking
+    ? []
+    : (r?.picks ?? []).map((p) => ({ key: `pick-${p.leagueId}`, pick: p, node: <PickBeat p={p} read={came} {...picking} tail={episode} done={atEnd || picked.includes(p.leagueId)} /> }));
+  const beats: Beat[] = [...night, ...(r && gifs && !noGifs ? [{ key: "gifs", node: gifs.node, action: gifs.action }] : []), ...yours, ...picks];
   const last = k >= beats.length - 1;
   const at = Math.min(k, beats.length - 1);
+  // Somebody to pick: its faces are what's tapped, so a tap beside them goes nowhere; Done or Later goes on.
+  const pick = beats[at].pick && !atEnd && !picked.includes(beats[at].pick.leagueId) ? beats[at].pick : null;
+  const pickDone = () => {
+    if (!pick) return;
+    setPicked([...picked, pick.leagueId]);
+    if (!last) setK(at + 1);
+  };
   const back = () => {
     // From a slide its line opened, back to the lines.
     if (opened && beats[at].key === `slide-${opened}`) {
@@ -748,7 +770,8 @@ function Beats({
   const on = () => {
     // (Nothing to go on to until it's here: taps while it loaded used to skip the slides they never saw.)
     if (!r) return;
-    if (!last) setK(at + 1);
+    if (pick) pickDone();
+    else if (!last) setK(at + 1);
     else if (onNext) onNext();
     // The end's tap opens the rest of your games where the list was cut to the screen.
     else setAllGames(true);
@@ -783,7 +806,7 @@ function Beats({
   }, [cameOn]);
 
   const opening = beats[at].key === "open" && !!art?.artUrl;
-  const lined = beats[at].key === "yours";
+  const lined = beats[at].key === "yours" || !!pick;
   const Stage = (lined ? "div" : "button") as ElementType;
   // Your night's stage is another element: the keys carry on across it.
   const keyed = useRef(false);
@@ -853,7 +876,7 @@ function Beats({
           keyed.current = false;
           swipe.current = { x: e.clientX, y: e.clientY };
           // Its end lands here even if the finger slides off the stage. (A line's tap is the line's.)
-          if (!(e.target as Element).closest?.("[data-night-line]")) e.currentTarget.setPointerCapture?.(e.pointerId);
+          if (!pick && !(e.target as Element).closest?.("[data-night-line]")) e.currentTarget.setPointerCapture?.(e.pointerId);
         }}
         onPointerUp={(e: PointerEvent<HTMLElement>) => {
           const from = swipe.current;
@@ -864,7 +887,7 @@ function Beats({
           if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
           swiped.current = true;
           if (dx > 0) back();
-          else if (!last || onNext) on();
+          else if (!last || onNext || pick) on();
         }}
         onPointerCancel={() => (swipe.current = null)}
         onKeyDown={(e: KeyboardEvent<HTMLElement>) => {
@@ -882,13 +905,13 @@ function Beats({
             swiped.current = false;
             return;
           }
-          if ((e.target as Element).closest?.("button[data-night-line]")) return;
+          if (pick || (e.target as Element).closest?.("button[data-night-line]")) return;
           // At the left, back one; with nothing before it (or from the keyboard, which has no place), on, as anywhere else.
           const box = e.currentTarget.getBoundingClientRect();
           if (e.detail > 0 && e.clientX - box.left < box.width * BACK_ZONE && (at > 0 || onPrev)) back();
           else on();
         }}
-        className={`flex min-h-0 flex-1 touch-pan-y flex-col overflow-hidden px-4 text-left ${beats[at].key === "open" ? "justify-end pb-6" : beats[at].key === "lineup" || /^(slide|winner|season|yours|together)/.test(beats[at].key) ? "justify-start pt-6" : "justify-center"}`}
+        className={`flex min-h-0 flex-1 touch-pan-y flex-col px-4 text-left ${beats[at].pick ? "overflow-y-auto" : "overflow-hidden"} ${beats[at].key === "open" ? "justify-end pb-6" : beats[at].key === "lineup" || /^(slide|winner|season|yours|together|pick)/.test(beats[at].key) ? "justify-start pt-6" : "justify-center"}`}
       >
         <div key={beats[at].key} data-beat={beats[at].key} aria-busy={(!r && !error) || undefined} className="nd-beat w-full">
           {beats[at].key.startsWith("slide-") ? <Fitted>{beats[at].node}</Fitted> : beats[at].node}
@@ -917,7 +940,8 @@ function Beats({
           </Btn>
         )}
         {r && beats[at].action}
-        {last && r && end}
+        {pick && picking && <PickBeatFoot p={pick} read={came} words={picking.words} onDone={pickDone} />}
+        {last && r && !pick && end}
       </div>
     </>
   );
@@ -1011,6 +1035,7 @@ export function PaceRevealScreen({ show, reveals, night = null, end, onClose }: 
           league={show.header?.sportsLeague ?? null}
           cards={cardsOf(show, play)}
           art={show.header ? { seasonId: show.header.seasonId, artUrl: show.header.show.backdropUrl || show.header.show.artUrl } : null}
+          picking={show.header ? { seasonId: show.header.seasonId, words: show.words } : null}
           end={end}
           onClose={onClose}
         />

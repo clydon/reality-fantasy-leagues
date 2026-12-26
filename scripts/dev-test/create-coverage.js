@@ -77,7 +77,7 @@ const BASE_PART = {
   bank: "bets", props: "bets", parlay: "bets", pot: "bets", double: "bets", jackpot: "bets",
   cap: "market", market: "market", auction: "pay", guillotine: "knock", lives: "standing", h2h: "h2h", race: "win", coop: "win", teams: "who", h2hpicks: "h2h",
   traitors: "twists", bounty: "scoring", twist: "twists", host: "card", majority: "answers", beatbot: "answers", solo: "who",
-  minis: "minis", halves: "season", redraft: "season", twoshows: "season", bingotrivia: "minis", trivia: "card", hat: "way", spread: "have", reverse: "scoring", onemoment: "scoring", keeper: "have",
+  minis: "minis", halves: "season", redraft: "season", twoshows: "season", bingotrivia: "minis", trivia: "card", hat: "way", draft: "way", spread: "have", reverse: "scoring", onemoment: "scoring", keeper: "have",
   livecalls: "live", twovone: "coming", vsbot: "coming",
 };
 // Each sports base's part: by its category, then the exceptions.

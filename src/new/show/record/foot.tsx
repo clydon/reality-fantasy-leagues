@@ -1,13 +1,13 @@
 "use client";
 
 // Under an episode's page: what else today's episode page held, a row each (docs/PLAN-episodes-tab.md, part 0). (What happened in words is under
-// the episode's title: what-happened.tsx.) Your games that night, the waiver week it opened, its corrections, and the reveal again. (Its GIFs and what was said on it: talk.tsx.) A row with nothing in it
+// the episode's title: what-happened.tsx.) Your games that night, its corrections, and the reveal again. (Its GIFs and what was said on it: talk.tsx.) A row with nothing in it
 // isn't there.
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode, type Ref } from "react";
 import { ChevronRight, Gamepad2, History, Play, RotateCcw } from "lucide-react";
 import { gifGoes } from "@/lib/game/told-night";
 import type { EpisodeRow } from "@/lib/server/season-episodes";
-import { useCouchMoments, useEpisodeResults, useSeasonWaivers, useShowChange } from "../../data";
+import { useCouchMoments, useEpisodeResults, useShowChange } from "../../data";
 import { paths } from "../../routes";
 import { useShown } from "../../ui/loaded";
 import { Sheet } from "../../ui/sheet";
@@ -27,7 +27,6 @@ import { Neighbours } from "./beside";
 import { fixedBy } from "./fixes";
 import { Stands } from "./moment-sheet";
 import type { Ctx } from "./pieces";
-import { movesIn, playsWaivers, WaiverEpisodeRow } from "../waivers";
 import { seasonTail } from "@/lib/game/season-name.js";
 
 function FootRow({ icon: Icon, small, children, ...rest }: { icon: typeof Play; small?: string | null; children: ReactNode } & ComponentProps<"button">) {
@@ -94,15 +93,9 @@ function FootRows({ ctx, e, changes, setChanges, last }: FootProps) {
   const here = useOnScreen();
   const results = useEpisodeResults(seasonId, couchId, n, here);
   const calls = useCallsBefore(seasonId, couchId, n);
-  const moves = useSeasonWaivers(seasonId, couchId, playsWaivers(show) && !ro);
-  const waivers = moves.data?.games ?? [];
   const target: GifTarget = { seasonId, couchId, episode: n, label: showLabel(show), solo: show.solo, goes: gifGoes(show) };
   const sheets = show.games.filter((g) => g.yourRole && g.gameType === "questions" && !g.archived);
   const lines = e.lines ?? [];
-  const weeks = waivers.flatMap((w) => [
-    ...w.runs.filter((r) => r.episode === n && movesIn(r) > 0).map((r) => ({ w, r })),
-    ...(w.stage === "open" && w.period?.episode === n && (w.replace.length || w.swapsAllowed) ? [{ w, r: null }] : []),
-  ]);
   const plays = !ro && show.games.some((g) => g.yourRole);
   const added = useCouchMoments(seasonId, couchId, n, plays && here);
   const change = useShowChange(seasonId, couchId, n, plays && here);
@@ -121,7 +114,7 @@ function FootRows({ ctx, e, changes, setChanges, last }: FootProps) {
     const k = c.ruling || c.hereOnly || !c.batch ? c.decisionId : c.batch;
     saves.set(k, [...(saves.get(k) ?? []), c]);
   }
-  if (waiting || moves.isLoading || (!had && !calls.asked)) return <FootHeld />;
+  if (waiting || (!had && !calls.asked)) return <FootHeld />;
   return (
     <>
       {/* The couch's own, only when there's something in them. */}
@@ -131,14 +124,6 @@ function FootRows({ ctx, e, changes, setChanges, last }: FootProps) {
           <CouchMomentsCard seasonId={seasonId} couchId={couchId} episode={n} />
           <ShowChangeCard seasonId={seasonId} couchId={couchId} episode={n} seasonName={`${show.header!.show.name}${seasonTail(show.header)}`} />
         </div>
-      )}
-      {/* The one thing here with a time on it comes first. */}
-      {weeks.length > 0 && (
-        <section data-foot-waivers className="mx-4 mt-3 rounded-[4px] bg-card px-3.5 [&>*:first-child]:border-t-0">
-          {weeks.map(({ w, r }) => (
-            <WaiverEpisodeRow key={`${w.leagueId}-${r?.periodId ?? "open"}`} seasonId={seasonId} week={w} run={r} many={waivers.length > 1} plain />
-          ))}
-        </section>
       )}
       <section data-foot className="mx-4 mt-3 rounded-[4px] bg-card px-3.5">
         {plays && (
@@ -162,7 +147,7 @@ function FootRows({ ctx, e, changes, setChanges, last }: FootProps) {
         )}
       </section>
       {/* Once all that's over it is in, so it never moves under a thumb either. */}
-      {!moves.isLoading && <Neighbours n={n} last={last} />}
+      <Neighbours n={n} last={last} />
       {changes && (
         <Sheet open onOpenChange={(o) => !o && setChanges(false)} title="Changes" subtitle={`Episode ${n}`}>
           <div data-changes className="flex flex-col gap-2.5 pb-2">

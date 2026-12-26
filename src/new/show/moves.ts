@@ -34,7 +34,7 @@ export interface MoveCard {
   title: string;
   line: string;
   action: string;
-  /** Opens the moves sheet at this tab (of this game's), or goes to `href` (waivers, the drafts), or opens Call it for this
+  /** Opens the moves sheet at this tab (of this game's), or goes to `href` (the drafts), or opens Call it for this
    *  episode (Weekly Calls). */
   tab?: MovesTab;
   leagueId?: string;
@@ -44,6 +44,8 @@ export interface MoveCard {
   bingo?: number;
   /** Opens this game's sheet of questions (a Prediction Sheet, step A4 part 2). */
   sheet?: { leagueId: string; game: string };
+  /** Opens this game's pick of somebody new (replace/open.ts openPick). */
+  pick?: string;
 }
 
 /** A required move as Tonight's card. `twin`: another move of the same kind is due here (two leagues), so name it. `paced`: you're
@@ -74,7 +76,8 @@ export function moveCard(m: Move, seasonId: string, twin: boolean, paced = false
       // What the game asks (l4-shape.md A1: action-items.js's pickAsk), then when it locks: "Pick who stays · locks Wed 8:00 PM".
       return { key, title: m.text || "Pick who stays", line: `${when ? `locks ${when}` : paced ? "until you start watching" : "locks at airtime"}${which}`, action: "Make my pick", tab: "pool", leagueId: m.leagueId };
     case "pickup":
-      return { key, title: m.text, line: `${when ? `Due ${when} · ` : ""}you pick who comes in${which}`, action: "Pick who comes in", href: `${paths.showPage(seasonId, "waivers")}?game=${m.leagueId}` };
+      // Somebody new to pick (replace/): a tap and it's done, till the next one's on, or till you watch it.
+      return { key, title: m.text, line: `${m.watch && m.episode != null ? `before you watch ${epAt(m.episode)}` : when ? `by ${when}` : `before ${m.episode != null ? epAt(m.episode) : "the next one"}`}${which}`, action: "Pick", pick: m.leagueId, leagueId: m.leagueId };
     case "draftStart":
       // Whoever runs the game (action-items.js runnerItems): nobody picks until they start it (docs/design-round/draft-start-spec.md).
       return {
@@ -94,7 +97,7 @@ export function moveCard(m: Move, seasonId: string, twin: boolean, paced = false
       return { key, title: m.episode != null ? `Choose ${epAt(m.episode)}'s twist` : m.text, line: `${[m.detail, when ? `by ${when}` : null].filter(Boolean).join(" · ")}${which}`, action: "Choose", href: paths.gamePage(seasonId, m.leagueId) };
     case "calls":
       if (m.late) return { key, title: m.text, line: `Weekly Calls · before you start watching${which}`, action: "Call it", call: m.episode ?? undefined, leagueId: m.leagueId };
-      return { key, title: m.text, line: `Weekly Calls · closes at airtime${when ? ` · ${when}` : ""}${which}`, action: "Call it", call: m.episode ?? undefined, leagueId: m.leagueId };
+      return { key, title: m.text, line: `Weekly Calls · closes ${when ?? "at airtime"}${which}`, action: "Call it", call: m.episode ?? undefined, leagueId: m.leagueId };
     case "questions": {
       // "Answer 1 more (3 of 4 answered)": the title, and how many in the line. One question by what you do ("Pick who wins": due-words.js).
       const [, title, more] = /^(.*?)\s*\((.*)\)$/.exec(m.text) ?? [null, m.text, null];

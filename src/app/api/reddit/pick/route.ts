@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { apiRoute } from "@/lib/server/api-route";
 import { isApprovedUser, isUuid, requireAuth } from "@/lib/server/auth-helpers";
-import { HttpError } from "@/lib/server/http-error";
+import { HttpError } from "@/lib/server/db";
+import { guestOn } from "@/lib/server/letters";
 import { isUsable, type Whose } from "@/lib/reddit-added";
 import { redditFor, redditOn, threadById, threadIdOf } from "@/lib/server/reddit";
 import { addedFor, addThread, askedPlace, readPlace, takeOut } from "@/lib/server/reddit-place";
@@ -12,7 +13,7 @@ import { addedFor, addThread, askedPlace, readPlace, takeOut } from "@/lib/serve
 // GET     what's been added that you see: { added: [{ sub, id, title, url, whose, yours, by }] }.
 // POST    { ...place, couch, link }: checked with Reddit, then kept for whoever it's for: everyone only where the app reads that subreddit
 //         here and has no thread in it, so nobody swaps the real one for everyone; else you and your couch, in its place there. Answers
-//         { thread, whose }.
+//         { thread, whose }. Not from somebody on that league's game by a friend's four letters (letters.ts guestOn).
 // DELETE  { ...place, couch, sub, whose }: takes one out (everyone's, only whoever added it).
 
 const bodyOf = async (req: Request) => (await req.json().catch(() => ({}))) as Record<string, unknown>;
@@ -29,6 +30,8 @@ export const POST = apiRoute(async (req) => {
   if (!isApprovedUser(user)) throw new HttpError(403, "Your account isn't open yet.");
   const b = await bodyOf(req);
   const asked = askedPlace((k) => b[k]);
+  // Somebody there by the couch's four letters adds none: it's the couch's own people who choose what's put in front of them.
+  if ("league" in asked && (await guestOn(user.id, asked.league))) throw new HttpError(403, "Only the couch adds a thread here.");
   const base = redditFor(req);
   if (!redditOn(base)) throw new HttpError(503, "Reddit isn't set up here.");
   const id = await threadIdOf(typeof b.link === "string" ? b.link.slice(0, 500) : "", base);

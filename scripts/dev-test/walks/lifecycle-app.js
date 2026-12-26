@@ -2,13 +2,10 @@
 // (show-games-build.md, slice 4). Each moment is its own world in the local database:
 //   node scripts/dev-test/glance-world.js --state=finale --dress=real --live --out=.ui-atlas/glance/world-finale.json
 //   node scripts/dev-test/glance-world.js --state=over --dress=real --live --out=.ui-atlas/glance/world-over.json
-//   node scripts/dev-test/glance-world.js --state=waivers --dress=real --live --at=owed --out=.ui-atlas/glance/world-waivers.json
-//   node scripts/dev-test/glance-world.js --state=waivers --dress=real --live --at=run --out=.ui-atlas/glance/world-waivers-run.json
 //   node scripts/dev-test/draft-fixture.js up --live=6 --world=.ui-atlas/glance/world-draft-fixture.json   (the drafts)
 //   node scripts/dev-test/walk-app.js --walk=scripts/dev-test/walks/lifecycle-app.js --base=http://localhost:3022
 //        --user=<that world's conor sign-in> --pass=zt-pass-12345 --only=<one scenario: its world's>
-// A scenario reads its world from --var=<finale|over|waivers|run|draft>:<file> (defaults above). Read only: nothing is saved (a claim
-// is chosen and its button read, never pressed). Behind at the end is Morgan's (sign in as Morgan: --only=final-behind).
+// A scenario reads its world from --var=<finale|over|draft>:<file> (defaults above). Read only: nothing is saved. Behind at the end is Morgan's (sign in as Morgan: --only=final-behind).
 const fs = require("fs");
 const path = require("path");
 
@@ -28,8 +25,6 @@ module.exports = (ctx) => {
   };
   const fin = W("finale", ".ui-atlas/glance/world-finale.json");
   const over = W("over", ".ui-atlas/glance/world-over.json");
-  const wv = W("waivers", ".ui-atlas/glance/world-waivers.json");
-  const run = W("run", ".ui-atlas/glance/world-waivers-run.json");
   // The draft fixture (draft-fixture.js up --live=6): Alex on the clock at pick 7 of the snake; its blind draft started, Riley and
   // Jordan locked in (scratch: started and locked by hand for this round; the fixture's `up` leaves it waiting).
   const dr = W("draft", ".ui-atlas/glance/world-draft-fixture.json");
@@ -199,75 +194,6 @@ module.exports = (ctx) => {
           wait: 1500,
           check: async (p) => (await p.locator("[data-final-tab]").count()) === 0 && (await p.locator("[data-final-line]").count()) === 0 && (await p.locator("[data-behind-alert]").count()) === 1 && !/^Final$/i.test((await p.locator('[data-league-tab-button="mine"]').innerText()).trim()),
         },
-      ],
-    },
-    {
-      id: "waivers",
-      path: page(wv, "exclusive"),
-      title: "Owed a replacement: claim, in order",
-      why: "Alexis went home in Ep 5; Conor claims 2nd of 3 and wants a backup.",
-      optional: true,
-      steps: [
-        {
-          you: "Look at My team",
-          expect: "Alexis went home in Ep 5, Replace Alexis; claims run when, I claim 2nd of 3, and no claim gets me the most points left",
-          do: async () => {},
-          wait: 1500,
-          check: async (p) => {
-            const t = await p.locator('[data-waiver-block="owed"]').innerText();
-            return /Alexis went home in Ep 5/.test(t) && /Replace Alexis/.test(t) && /2nd of 3/.test(t) && /most points/.test(t);
-          },
-        },
-        {
-          you: "Tap Replace Alexis",
-          expect: "Replace Alexis: the order in a line, the free castaways by points, nothing chosen yet",
-          do: (p) => p.locator("[data-waiver-claim]").click(),
-          wait: 2500,
-          check: async (p) => /Replace Alexis/i.test(await sheetSays(p)) && /You claim 2nd/.test(await sheetSays(p)) && /Choose who comes in/.test(await sheetSays(p)),
-        },
-        {
-          you: "Tap the first two rings",
-          expect: "They say 1st and 2nd, and the button names both: Claim X, then Y",
-          do: async (p) => {
-            const rings = p.locator('[role="dialog"] [data-ring]');
-            await rings.nth(0).click();
-            await rings.nth(1).click();
-          },
-          wait: 500,
-          check: async (p) => /1st/.test(await sheetSays(p)) && /2nd/.test(await sheetSays(p)) && /Claim \S+, then \S+/.test(await p.locator("[data-claim-save]").innerText()),
-        },
-        {
-          you: "Tap the first ring again (changed my mind)",
-          expect: "It's off; the other becomes 1st; the button names one",
-          do: (p) => p.locator('[role="dialog"] [data-ring]').nth(0).click(),
-          wait: 400,
-          check: async (p) => !/, then/.test(await p.locator("[data-claim-save]").innerText()) && /^Claim \S+$/.test((await p.locator("[data-claim-save]").innerText()).trim()),
-        },
-        { you: "Phone Back", expect: "My team, still owed (nothing saved)", do: back, wait: 900, check: async (p) => (await sheets(p)) === 0 && (await p.locator('[data-waiver-block="owed"]').count()) === 1 },
-      ],
-    },
-    {
-      id: "waivers-run",
-      path: page(run, "exclusive"),
-      title: "Waivers ran: did I get her?",
-      why: "The morning after claims ran.",
-      optional: true,
-      steps: [
-        {
-          you: "Look at My team",
-          expect: "You got <someone>, my choice for Alexis; free agency until when; everyone's moves",
-          do: async () => {},
-          wait: 1500,
-          check: async (p) => /You got/.test(await p.locator('[data-waiver-block="run"]').innerText()) && /for Alexis/.test(await p.locator('[data-waiver-block="run"]').innerText()),
-        },
-        {
-          you: "Tap Everyone's moves",
-          expect: "The week in picking order: who got whom, and why",
-          do: (p) => p.locator("[data-waiver-run]").click(),
-          wait: 900,
-          check: async (p) => (await sheets(p)) === 1 && (await p.locator("[data-run-move]").count()) >= 2 && /You got/.test(await sheetSays(p)),
-        },
-        { you: "Phone Back", expect: "My team again", do: back, wait: 900, check: async (p) => (await sheets(p)) === 0 },
       ],
     },
   ];

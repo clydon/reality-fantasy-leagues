@@ -1,7 +1,7 @@
 "use client";
 
 import { Peek } from "@/new/face/peek";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { couches, draftAct, gamesApi, useAfterCouch, type CatchUpReveal, type GameView, type PaceNight } from "../data";
 import { aheadWords } from "../couch/pace";
@@ -10,12 +10,14 @@ import { ordinal } from "../games";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
-import { epName, type GameLabel } from "@/lib/game/show-words";
+import { epName, yourTeam, type GameLabel } from "@/lib/game/show-words";
+import { sheetAsk } from "@/lib/game/glance";
 import { Btn } from "../ui/parts";
 import { FitName } from "../ui/fit-line";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { faceIn, first, openMoves } from "./moves";
+import { openPick } from "./replace/open";
 import { stripState, useStripGo } from "./strip";
 import { endingWords, waitingWords } from "./waiting-words";
 import { PaceRevealScreen } from "./reveal";
@@ -26,6 +28,7 @@ import { lacksResults, openEpisodeAsk } from "./episode-ask";
 import { Face } from "./parts";
 import { failedWords } from "./reveal-failed";
 import { openSheet } from "./questions";
+import { openCall } from "./calls";
 import { useWakeLock } from "../ui/keep-awake";
 import { finishWords, howWonWords, lastedWords, poolSeatsOf, whoWords } from "@/lib/game/pool-words";
 
@@ -35,7 +38,7 @@ import { finishWords, howWonWords, lastedWords, poolSeatsOf, whoWords } from "@/
 // through usePaceReveal below: "Reveal Ep 4" there, the gap small on it past one ahead ("2 ahead of riley": the words are the
 // guardrail, nothing locks), and revealing without your move asks once. The reveal opens what happened, with "Pick for Episode N"
 // as the way on and "Done for now" as the quiet way out. Plates stay only for what isn't the weekly loop: drafting together,
-// picking your team, a waiver moment, and how you finished. "Catching up" is the engine's word and never shows here.
+// picking your team, and how you finished. "Catching up" is the engine's word and never shows here.
 
 /** "1st", "Tied 2nd": a table rank ("1", "T2") as people say it. */
 function placeWords(rank: string): string {
@@ -44,42 +47,61 @@ function placeWords(rank: string): string {
   return rank.startsWith("T") ? `Tied ${ordinal(n)}` : ordinal(n);
 }
 
-/** Whether a game shows a plate of its own on Tonight: own pace with a sync point or an end to say (drafting together, picking
- *  your team, a waiver moment, how you finished). Its weekly loop is the strip's and the control's (catchingUpIn). A caught-up
+/** Whether a game shows a plate of its own on Tonight: own pace with something to do first or an end to say (drafting together, picking
+ *  your team, how you finished). Its weekly loop is the strip's and the control's (catchingUpIn). A caught-up
  *  seat on a season still airing has nothing of its own: its move is the strip's, as any game's (PRODUCT.md principle 11). */
-export const hasPacePlate = (g: GameView) => !!(g.ownPace && g.pace && (g.pace.draft || g.pace.team || g.pace.gather || (!g.catchUp && g.over)));
+export const hasPacePlate = (g: GameView) => !!(g.ownPace && g.pace && (g.pace.draft || g.pace.team || (!g.catchUp && g.over)));
 
-/** A game at your own pace with an aired episode to play next: its move is the strip's, its reveal the control's. A waiver moment
- *  asks you to wait on its plate, but nothing locks: the control still reveals it. */
+/** A game at your own pace with an aired episode to play next: its move is the strip's, its reveal the control's. */
 export const catchingUpIn = (g: GameView) => !!(g.ownPace && g.pace && !g.pace.draft && !g.pace.team && !g.archived && g.catchUp && g.catchUp.latest >= g.catchUp.week);
 
 /** A game of questions' move for the episode you're on (its sheet: a betting pool's bets, a prediction sheet's answers), or null. */
 const sheetFor = (g: GameView) => (g.sheet && g.sheet.of > 0 && !g.sheet.finale && (!g.catchUp || g.sheet.episode === g.catchUp.week) ? g.sheet : null);
+/** A game of the show's calls: the ones for the episode you're on, or null. (A pool's Who goes home? goes with its pick.) */
+const callsFor = (g: GameView) => (g.call && !g.pick && !g.lineup && g.call.of > 0 && (!g.catchUp || g.call.episode === g.catchUp.week) ? g.call : null);
 /** Your move for that episode is in (a game with no weekly move has nothing to make). Round e3b, the reveal: a game of questions'
- *  too (its sheet: a bank's bets once any stake is placed, other questions once all are answered), never only picks and lineups. */
+ *  too (its sheet: a bank's bets once any stake is placed, other questions once all are answered), never only picks and lineups. With no team of
+ *  yours yet, or the draft still to come, nothing is (a lineup out of nobody read as set). */
 export const movedIn = (g: GameView) => {
+  if (g.pace?.team || g.pace?.draft) return false;
   if (g.pick) return !!g.pick.pick;
   if (g.lineup) return g.lineup.set;
   const sh = sheetFor(g);
-  return !sh ? true : sh.bank ? sh.answered > 0 : sh.answered >= sh.of;
+  const calls = callsFor(g);
+  return sh ? (sh.bank ? sh.answered > 0 : sh.answered >= sh.of) : calls ? calls.made >= calls.of : true;
 };
 /** The move a game asks of you for an episode, in its own word (round e3b, the reveal): bets, a lineup, a pick or answers; null when
- *  it has none. */
-export type MoveWord = "bets" | "lineup" | "pick" | "answers";
-export const moveWordOf = (g: GameView): MoveWord | null => (g.pick ? "pick" : g.lineup ? "lineup" : sheetFor(g) ? (sheetFor(g)!.bank ? "bets" : "answers") : null);
-/** "Place your bets for Ep 6", "Set your lineup for Ep 6", "Make your pick for Ep 6", "Answer Ep 6's questions". */
-export const moveLabel = (w: MoveWord, ep: string) => (w === "bets" ? `Place your bets for ${ep}` : w === "lineup" ? `Set your lineup for ${ep}` : w === "pick" ? `Make your pick for ${ep}` : `Answer ${ep}'s questions`);
+ *  it has none. Before any of them, your team or the draft it all comes from. */
+export type MoveWord = "team" | "draft" | "bets" | "lineup" | "pick" | "answers" | "calls";
+export const moveWordOf = (g: GameView): MoveWord | null =>
+  g.pace?.team ? "team" : g.pace?.draft ? "draft" : g.pick ? "pick" : g.lineup ? "lineup" : sheetFor(g) ? (sheetFor(g)!.bank ? "bets" : "answers") : callsFor(g) ? "calls" : null;
+/** The move as its button says it: "Pick your team", "Draw the teams", "Place your bets for Ep 6", "Set your lineup for Ep 6", "Make your pick for Ep 6",
+ *  "Answer Ep 6's questions", and a sheet that asks more than that by what it asks ("Rank who goes home", "Make your 2 season calls"), as the page
+ *  under it says it. */
+export function moveLabel(g: GameView, ep: string, words: Pick<ShowData["words"], "people">): string {
+  const w = moveWordOf(g);
+  const sh = sheetFor(g);
+  if (w === "team") return `Pick your ${yourTeam(words)}`;
+  if (w === "draft") return g.pace!.by === "hat" ? "Draw the teams" : g.pace!.by === "bids" ? (g.pace!.draft === "live" ? "Place your bids" : "Open the bidding") : "Start the draft";
+  if (w === "bets") return `Place your bets for ${ep}`;
+  if (w === "lineup") return `Set your lineup for ${ep}`;
+  if (w === "pick") return `Make your pick for ${ep}`;
+  if (w === "calls") return ((c) => (c.made ? `Make ${c.of - c.made} more ${c.of - c.made === 1 ? "call" : "calls"} for ${ep}` : `Make your ${c.of === 1 ? "call" : `${c.of} calls`} for ${ep}`))(callsFor(g)!);
+  return (sh && sheetAsk(sh, sh.of, sh.answered)) ?? `Answer ${ep}'s ${sh?.of === 1 ? "question" : "questions"}`;
+}
 /** "Your bets for Ep 6 are in", "Your lineup for Ep 6 is set", "Your pick for Ep 6 is in", "Your answers for Ep 6 are in". */
 export const madeLabel = (w: MoveWord, ep: string) => (w === "lineup" ? `Your lineup for ${ep} is set` : w === "pick" ? `Your pick for ${ep} is in` : `Your ${w} for ${ep} are in`);
-/** Go to the move: a lineup or pick in Your moves; a game of questions' sheet (on its game page, scrolled to). */
-export function goToMove(g: GameView, seasonId: string) {
+/** Go to the move: a lineup or pick in Your moves; a game of questions' sheet, or its calls (on its game page, scrolled to). */
+export function goToMove(g: GameView, show: ShowData) {
+  const seasonId = show.header?.seasonId ?? "";
   const w = moveWordOf(g);
   if (w === "lineup" || w === "pick") return openMoves(w === "lineup" ? "lineup" : "pool", g.leagueId);
   const href = paths.gamePage(seasonId, g.leagueId);
   if (typeof window !== "undefined" && window.location.pathname === href) {
-    document.getElementById("gp-move")?.scrollIntoView({ block: "start", behavior: "smooth" });
+    (document.getElementById("gp-move") ?? document.querySelector("[data-mine-panel]"))?.scrollIntoView({ block: "start", behavior: "smooth" });
     return;
   }
+  if (w === "calls") return openCall({ seasonId, couchId: show.couch?.id ?? null, episode: g.call!.episode, label: showLabel(show), solo: show.solo });
   // Anywhere else, its sheet over the screen you're on (never the game page beside its Reveal: the user, 2026-12-19).
   openSheet({ seasonId, leagueId: g.leagueId, episode: null, game: g.name, finale: g.sheet?.finale });
 }
@@ -98,7 +120,7 @@ export function PaceAsk({ show, open, onOpenChange, ep, missing, reach, busy, on
   const many = missing.length > 1;
   const noun = many ? "moves" : w === "answers" ? "answers" : w;
   const bonus = missing.map((g) => g.sheet?.bank?.bonus ?? 0).reduce((a, b) => a + b, 0);
-  const not = w === "bets" ? "Place my bets" : w === "lineup" ? "Set my lineup" : w === "pick" ? "Make my pick" : many ? "Make my moves" : "Answer them";
+  const not = w === "bets" ? "Place my bets" : w === "lineup" ? "Set my lineup" : w === "pick" ? "Make my pick" : many ? "Make my moves" : w === "calls" ? "Make my calls" : "Answer them";
   // A sport's week (round e3n): its scores are seen, not watched; its results shown, not revealed.
   const sport = show.header?.show.kind === "sport" || !!show.header?.sportsLeague;
   const one = noun === "lineup" || noun === "pick";
@@ -111,7 +133,7 @@ export function PaceAsk({ show, open, onOpenChange, ep, missing, reach, busy, on
       disabled={busy}
       onClick={() => {
         onOpenChange(false);
-        if (missing[0]) goToMove(missing[0], show.header?.seasonId ?? "");
+        if (missing[0]) goToMove(missing[0], show);
       }}
     >
       Not yet · {not}
@@ -155,15 +177,22 @@ export interface PaceReveal {
   games: GameView[];
   /** Every move for it is in. */
   moved: boolean;
-  /** A waiver moment asks you to wait first (its plate). */
-  waits: boolean;
   /** "2 ahead of riley": the gap past one ahead, without the "you'll be" the button has no room for. */
   ahead: string | null;
 }
 
+/** Your games at your own pace whose teams are still to come, where that's every game you play here: nothing of theirs is on yet, and the episode they start
+ *  from is what's next. (Tonight read a show like that as one watched as it airs, "Before you watch · All set" over a team nobody had picked. With a game
+ *  under way, or one at live pace, that one says what's next.) */
+const beforeTeams = (show: ShowData): GameView[] => {
+  const yours = show.header?.show.kind === "sport" ? [] : (show.play ?? []).filter((g) => !!g.yourRole && !g.archived && !g.stageOf && !g.over);
+  return yours.every((g) => g.ownPace && (g.pace?.team || g.pace?.draft) && g.catchUp && g.catchUp.latest >= g.catchUp.week) ? yours : [];
+};
+
 /** The control's own-pace reveal, or null. */
 export function paceReveal(show: ShowData): PaceReveal | null {
-  const all = (show.play ?? []).filter(catchingUpIn);
+  const going = (show.play ?? []).filter(catchingUpIn);
+  const all = going.length ? going : beforeTeams(show);
   if (!all.length) return null;
   const n = Math.min(...all.map((g) => g.catchUp!.week));
   const games = all.filter((g) => g.catchUp!.week === n);
@@ -175,7 +204,7 @@ export function paceReveal(show: ShowData): PaceReveal | null {
       others.set(o.name, o.week == null ? had : had == null ? o.week : Math.min(o.week, had));
     }
   const ahead = aheadWords(n, [...others].map(([name, week]) => ({ name, week })));
-  return { n, games, moved: games.every(movedIn), waits: games.some((g) => !!g.pace!.gather && !g.pace!.gather.open), ahead: ahead?.replace(/^you'll be /, "") ?? null };
+  return { n, games, moved: games.every(movedIn), ahead: ahead?.replace(/^you'll be /, "") ?? null };
 }
 
 /** One game's page's own-pace reveal: the whole night's (paceReveal) where what this game's reveal carries is every game it covers (the
@@ -185,7 +214,7 @@ export function paceRevealOf(show: ShowData, g: GameView): PaceReveal | null {
   const all = paceReveal(show);
   const along = new Set([g.leagueId, ...(g.catchUp.along ?? [])]);
   if (all && all.n === g.catchUp.week && all.games.some((x) => x.leagueId === g.leagueId) && all.games.every((x) => along.has(x.leagueId))) return all;
-  return { n: g.catchUp.week, games: [g], moved: movedIn(g), waits: false, ahead: null };
+  return { n: g.catchUp.week, games: [g], moved: movedIn(g), ahead: null };
 }
 
 /** The control's reveal for games at your own pace. `start()` always asks first (the user, 2026-12-18): with a move for it missing,
@@ -201,7 +230,9 @@ export function usePaceReveal(show: ShowData, r: PaceReveal | null, onDone?: () 
   const nav = useNav();
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
-  const [asking, setAsking] = useState<"move" | "watched" | null>(null);
+  // "team": picking it, and no more; "first": picking it before the reveal; "on": just picked, so on to whichever of the two asks fits.
+  const [asked, setAsking] = useState<"team" | "first" | "on" | "move" | "watched" | null>(null);
+  const asking = asked === "on" ? (r?.moved ? "watched" : "move") : asked;
   const [done, setDone] = useState<{ games: GameView[]; reveals: CatchUpReveal[]; night: PaceNight | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const seasonId = show.header?.seasonId ?? "";
@@ -259,7 +290,14 @@ export function usePaceReveal(show: ShowData, r: PaceReveal | null, onDone?: () 
       setBusy(false);
     }
   };
-  const start = () => r && setAsking(r.moved ? "watched" : "move");
+  // Nothing's revealed in a game with no team (the server refuses it), so I've seen it asks for that first, then goes on.
+  const teamless = r?.games.find((g) => g.pace?.team) ?? null;
+  const undrafted = r?.games.find((g) => g.pace?.draft) ?? null;
+  const start = () => {
+    if (!r) return;
+    if (undrafted) return noTeamsYet(undrafted, () => nav.push(draftRoom(seasonId, undrafted)));
+    setAsking(teamless ? "first" : r.moved ? "watched" : "move");
+  };
   const missing = r?.games.filter((g) => !movedIn(g)) ?? [];
   // A sport's week (round e3n): its scores are seen, not watched.
   const sport = show.header?.show.kind === "sport" || !!show.header?.sportsLeague;
@@ -282,10 +320,114 @@ export function usePaceReveal(show: ShowData, r: PaceReveal | null, onDone?: () 
           onYes={() => void run()}
         />
       )}
+      {teamless && <TeamSheet seasonId={seasonId} g={teamless} open={asked === "team" || asked === "first"} onOpenChange={(o) => !o && setAsking((was) => (was === "team" || was === "first" ? null : was))} words={show.words} onPicked={() => setAsking((was) => (was === "first" ? "on" : was))} />}
       <RevealedSheet show={show} done={done} onClose={() => (setDone(null), onDone?.())} />
     </>
   );
-  return { start, busy, node };
+  return { start, busy, node, /** Your team, picked over the page you're on. */ pickTeam: () => setAsking("team") };
+}
+
+/** I've seen it, in a game whose teams are still to be made: there's nothing to show in it till they are. */
+const noTeamsYet = (g: GameView, go: () => void) => toast(`${g.name} has no teams yet`, { quiet: true, label: g.pace?.by === "hat" ? "Draw them" : "Go to the draft", undo: go });
+
+/** The game that has to have its teams before episode `n` can be shown, or null. */
+export const teamsFirst = (show: ShowData, n: number): GameView | null => {
+  const r = paceReveal(show);
+  return (r?.n === n && r.games.find((g) => g.pace?.team || g.pace?.draft)) || null;
+};
+
+/** I've seen it by a link (Home's, a push's: reveal.tsx RevealScreen) with no team of yours yet: the picking first, as every other I've seen it does
+ *  (usePaceReveal `start`), and the ask goes on from there; teams still to be made are said, with the way to them. It played on to "Nothing to reveal". */
+export function SeenTeamsFirst({ show, g, onClose }: { show: ShowData; g: GameView; onClose: () => void }) {
+  const nav = useNav();
+  const seasonId = show.header?.seasonId ?? "";
+  const picked = useRef(false);
+  const making = !g.pace?.team;
+  useEffect(() => {
+    if (!making) return;
+    onClose();
+    noTeamsYet(g, () => nav.push(draftRoom(seasonId, g)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as it's asked for
+  }, [making]);
+  return making ? null : <TeamSheet seasonId={seasonId} g={g} open onOpenChange={(o) => !o && !picked.current && onClose()} words={show.words} onPicked={() => (picked.current = true)} />;
+}
+
+/** Where a game at your own pace drafts, or draws its teams. */
+export const draftRoom = (seasonId: string, g: Pick<GameView, "leagueId">) => `${paths.showPage(seasonId, "draft")}?game=${g.leagueId}`;
+
+/** A draft at your own pace that waits on you: yours to start or to draw, your turn's, your bids to place. */
+const draftWaitsOnYou = (g: GameView) => (g.pace?.draft === "live" ? !g.pace.yours : g.pace?.draft === "waiting" && (g.yourRole === "commissioner" || g.yourRole === "admin"));
+
+/** Your games with nobody in them for you as you go to watch episode `n`: a team to pick, or a draft that waits on you. (One you've started the episode in
+ *  already isn't asked about: that's done.) */
+export const teamlessFor = (show: ShowData, n: number): GameView[] =>
+  (show.play ?? []).filter((g) => !g.archived && !g.stageOf && g.catchUp?.week === n && g.watching == null && (!!g.pace?.team || draftWaitsOnYou(g)));
+
+// "Watch anyway" said for a game's episode on this phone: it isn't asked again.
+const ANYWAY = "gys_watch_anyway";
+const anyway = (): string[] => {
+  try {
+    const kept: unknown = JSON.parse(localStorage.getItem(ANYWAY) ?? "[]");
+    return Array.isArray(kept) ? kept.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+};
+
+/**
+ * Going to watch an episode with no team of yours yet, asked once at the start of it (the main session, 2026-12-25: "one plain question at the moment it
+ * matters"). Starting it is what costs: where you choose who plays, an episode started with nobody to choose from counts for nothing, whoever you pick
+ * after. Pick my team opens the picking here and leaves you at the start; a draft goes to its room.
+ */
+export function TeamFirst({ show, n }: { show: ShowData; n: number }) {
+  const g = teamlessFor(show, n)[0];
+  // (A game each: with two of them, the second is asked once the first has its team.)
+  return g ? <TeamFirstAsk key={g.leagueId} show={show} n={n} g={g} /> : null;
+}
+
+function TeamFirstAsk({ show, n, g }: { show: ShowData; n: number; g: GameView }) {
+  const nav = useNav();
+  const key = `${g.leagueId}:${n}`;
+  const [at, setAt] = useState<"ask" | "pick" | "gone">(() => (anyway().includes(key) ? "gone" : "ask"));
+  const ep = epName(show.words, n, "long");
+  const own = yourTeam(show.words);
+  const seasonId = show.header?.seasonId ?? "";
+  // Which game, where they play more than one here.
+  const here = (show.play ?? []).filter((x) => !x.archived && !x.stageOf && !x.over).length > 1 ? ` in ${g.name}` : "";
+  const by = g.pace?.team ? null : (g.pace?.by ?? "turns");
+  const say = {
+    team: { title: `Pick your ${own} first?`, line: `${ep} won't count${here} without ${own === "teams" ? "them" : "one"}`, go: `Pick my ${own}` },
+    hat: { title: "Draw the teams first?", line: `${ep} won't count${here} until you do`, go: "Draw the teams" },
+    bids: { title: g.pace?.draft === "live" ? "Place your bids first?" : "Open the bidding first?", line: `${ep} won't count${here} until everyone has a team`, go: g.pace?.draft === "live" ? "Place my bids" : "Go to the auction" },
+    turns: { title: "Draft first?", line: `${ep} won't count${here} until you've drafted`, go: "Go to the draft" },
+  }[by ?? "team"];
+  return (
+    <>
+      <Sheet open={at === "ask"} onOpenChange={(o) => !o && setAt((was) => (was === "ask" ? "gone" : was))} title={say.title} subtitle={say.line}>
+        <div data-team-first={g.leagueId} className="flex flex-col gap-2 pt-1">
+          <Btn tone="must" wide data-team-first-go onClick={() => (by ? nav.push(draftRoom(seasonId, g)) : setAt("pick"))}>
+            {say.go}
+          </Btn>
+          <Btn
+            tone="optional"
+            wide
+            data-team-first-anyway
+            onClick={() => {
+              try {
+                localStorage.setItem(ANYWAY, JSON.stringify([...anyway().filter((x) => x !== key), key].slice(-40)));
+              } catch {
+                // (Nowhere to keep it: it's asked again next time.)
+              }
+              setAt("gone");
+            }}
+          >
+            Watch anyway
+          </Btn>
+        </div>
+      </Sheet>
+      {g.pace?.team && <TeamSheet seasonId={seasonId} g={g} open={at === "pick"} onOpenChange={(o) => !o && setAt("gone")} words={show.words} />}
+    </>
+  );
 }
 
 /** A game you've seen to its end, at any pace (round e3r §2: strict had no finished card at all). */
@@ -304,9 +446,7 @@ export function OwnPacePlates({ show }: { show: ShowData }) {
         g.pace?.draft ? (
           <DraftPlate key={g.leagueId} show={show} g={g} />
         ) : g.pace?.team ? (
-          <TeamPlate key={g.leagueId} seasonId={show.header?.seasonId ?? null} g={g} names={show.words.names} />
-        ) : g.pace?.gather ? (
-          <GatherPlate key={g.leagueId} show={show} g={g} />
+          <TeamPlate key={g.leagueId} seasonId={show.header?.seasonId ?? null} g={g} words={show.words} />
         ) : (
           <FinishPlate key={g.leagueId} show={show} g={g} />
         )
@@ -372,60 +512,11 @@ function DraftPlate({ show, g }: { show: ShowData; g: GameView }) {
   );
 }
 
-/**
- * A waiver moment (sync point 2): someone's team lost a person in an episode you've reached. Until everyone's there, it asks you
- * to wait, in words only (the user's pick): "OK, I'll wait"; the next episode's reveal stays in the progress control. Once
- * everyone's there, its waiver week is on: the usual waivers page.
- */
-function GatherPlate({ show, g }: { show: ShowData; g: GameView }) {
-  const nav = useNav();
-  const [waits, setWaits] = useState(false);
-  const gather = g.pace!.gather!;
-  const lost = gather.lost.map((l) => `${first(l.name)} went home from ${l.yours ? "your" : `${l.team}'s`} team`).join(" · ");
-  if (gather.open) {
-    return (
-      <div data-pace-waivers={g.leagueId} className="flex flex-col gap-2.5 rounded-[4px] bg-plate p-3.5 text-plate-foreground shadow-plate">
-        <span className={TAG}>
-          After {epOf(show.words.names, gather.episode, "tag")} · {g.name}
-        </span>
-        <b className="type-caption text-[28px] leading-none">Everyone&rsquo;s here: waivers</b>
-        <p className="text-detail leading-snug text-plate-muted">{lost}. Claims settle once everyone owed a replacement has put theirs in.</p>
-        {show.header && (
-          <Btn tone="must" wide data-pace-waivers-go onClick={() => nav.push(paths.showPage(show.header!.seasonId, "waivers"))}>
-            Go to waivers
-          </Btn>
-        )}
-      </div>
-    );
-  }
-  return (
-    <div data-pace-gather={g.leagueId} data-pace-gather-episode={gather.episode} className="flex flex-col gap-2.5 rounded-[4px] bg-plate p-3.5 text-plate-foreground shadow-plate">
-      <span className={TAG}>
-        After {epOf(show.words.names, gather.episode, "tag")} · {g.name}
-      </span>
-      <b className="type-caption text-[28px] leading-none">Waivers after {epOf(show.words.names, gather.episode)}</b>
-      <p className="text-detail leading-snug text-plate-muted">
-        {lost}. Wait for everyone else before watching more episodes, so the waivers are fair.
-      </p>
-      <p className="text-detail leading-snug text-plate-muted">
-        Waiting on {namesLine(gather.waiting)}.
-      </p>
-      {waits ? (
-        <small className="text-detail text-plate-muted">Thanks: the waivers open once everyone&rsquo;s on {epOf(show.words.names, gather.episode)}.</small>
-      ) : (
-        <Btn tone="ink" wide data-pace-gather-wait onClick={() => setWaits(true)}>
-          OK, I&rsquo;ll wait
-        </Btn>
-      )}
-      {g.catchUp && <small className="text-detail text-plate-muted">Going on anyway? Reveal {epName(show.words, g.catchUp.week, "short")} at the top.</small>}
-    </div>
-  );
-}
-
 /** A game with teams where yours isn't picked yet (part 3a): the plate's first step, before Pick · Watch · Reveal. */
-function TeamPlate({ seasonId, g, names }: { seasonId: string | null; g: GameView; names?: Record<number, GameLabel> | null }) {
+function TeamPlate({ seasonId, g, words }: { seasonId: string | null; g: GameView; words: ShowData["words"] }) {
   const [open, setOpen] = useState(false);
   const team = g.pace!.team!;
+  const names = words.names;
   const week = g.catchUp?.week ?? 1;
   return (
     <div data-pace-team-plate={g.leagueId} className="flex flex-col gap-2.5 rounded-[4px] bg-plate p-3.5 text-plate-foreground shadow-plate">
@@ -439,24 +530,41 @@ function TeamPlate({ seasonId, g, names }: { seasonId: string | null; g: GameVie
       <Btn tone="must" wide data-pace-team-open onClick={() => setOpen(true)}>
         Pick your team
       </Btn>
-      <TeamSheet seasonId={seasonId} g={g} open={open} onOpenChange={setOpen} names={names} />
+      <TeamSheet seasonId={seasonId} g={g} open={open} onOpenChange={setOpen} words={words} />
     </div>
   );
 }
 
-/** Who you can have, as faces: tap to take, tap again to put back; the button counts down to your team. */
-export function TeamSheet({ seasonId, g, open, onOpenChange, names }: { seasonId: string | null; g: GameView; open: boolean; onOpenChange: (o: boolean) => void; names?: Record<number, GameLabel> | null }) {
+/** Who a team's picked from, and with what: "5 from all 21 castaways", "4 from who was still in before Episode 5 · $100 to spend". (The first ones picked start:
+ *  the sheet says that itself, before they're tapped.) */
+export function teamFrom(g: GameView, words: ShowData["words"]): string {
+  const { need, pool, budget } = g.pace!.team!;
+  const week = g.catchUp?.week ?? 1;
+  const from = week <= 1 ? `all ${pool.length} ${words.people.toLowerCase()}` : `who was still in before ${epOf(words.names, week)}`;
+  return `${need} from ${from}${budget ? ` · $${budget.total} to spend` : ""}`;
+}
+
+/** Who you can have, as faces: tap to take, tap again to put back; the button counts down to your team. Under a price, each one's is under their name
+ *  and what's left to spend is with the button: a team that costs too much can't be saved, and says by how much. `onPicked`: it's in, and what's next. */
+export function TeamSheet({ seasonId, g, open, onOpenChange, words, onPicked }: { seasonId: string | null; g: GameView; open: boolean; onOpenChange: (o: boolean) => void; words: ShowData["words"]; onPicked?: () => void }) {
   const after = useAfterCouch();
   const [team, setTeam] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  const { need, pool } = g.pace!.team!;
+  const { need, pool, budget } = g.pace!.team!;
+  const own = yourTeam(words);
+  const week = g.catchUp?.week ?? 1;
+  const left = budget ? Math.round((budget.total - team.reduce((n, id) => n + (budget.price[id] ?? 0), 0)) * 100) / 100 : null;
+  const over = left != null && left < 0;
+  // (Not once they've started the episode: its lineup's closed.)
+  const starts = g.lineup && g.watching == null && g.lineup.slots < need ? g.lineup.slots : 0;
   const save = async () => {
     setBusy(true);
     try {
       await gamesApi.team(g.leagueId, team);
       await after();
+      onPicked?.();
       onOpenChange(false);
-      toast("Your team's in");
+      toast(own === "teams" ? "Your teams are in" : "Your team's in");
     } catch (e) {
       toast.quiet((e as Error).message);
     } finally {
@@ -464,7 +572,31 @@ export function TeamSheet({ seasonId, g, open, onOpenChange, names }: { seasonId
     }
   };
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title="Pick your team" subtitle={`${need} · from who was still in before ${epOf(names, g.catchUp?.week ?? 1)}`}>
+    <Sheet
+      open={open}
+      onOpenChange={(o) => !busy && onOpenChange(o)}
+      busy={busy}
+      title={`Pick your ${own}`}
+      subtitle={teamFrom(g, words)}
+      foot={
+        <Btn tone="must" wide data-pace-team-save disabled={busy || team.length !== need || over} onClick={save}>
+          {busy ? "Saving…" : over ? `$${-left!} over: swap someone` : team.length === need ? (own === "teams" ? "These are my teams" : "This is my team") : `Pick ${need - team.length} more${left != null && team.length ? ` · $${left} left` : ""}`}
+        </Btn>
+      }
+    >
+      {/* The order counts, so it's said over the faces (the start card's own words: ready-card.tsx), and on each one that plays. */}
+      {starts > 0 ? (
+        <p data-team-starts className="mb-3 text-row leading-snug">
+          Your first {starts} play {epOf(words.names, week)}. <span className="text-muted-foreground">Swap them any time before you watch.</span>
+        </p>
+      ) : (
+        g.lineup &&
+        g.watching != null && (
+          <p data-team-starts className="mb-3 text-row leading-snug">
+            You&rsquo;ve started {epOf(words.names, week)}, so they play from the next one.
+          </p>
+        )
+      )}
       <div data-pace-team-pick className="grid grid-cols-4 gap-2">
         {pool.map((id) => {
           const c = faceIn(g, id);
@@ -484,10 +616,14 @@ export function TeamSheet({ seasonId, g, open, onOpenChange, names }: { seasonId
                     <Check className="size-3.5" strokeWidth={3} aria-hidden />
                   </span>
                 )}
-                <span className="block px-1.5 pb-1.5 pt-1">
+                <span className="relative block px-1.5 pb-1.5 pt-1">
+                  {on && team.indexOf(id) < starts && (
+                    <span data-team-plays className="absolute bottom-full left-0 rounded-tr-[2px] bg-good px-1.5 text-badge font-bold leading-[18px] text-good-foreground">Plays</span>
+                  )}
                   <b className="type-caption block text-body-small">
                     <FitName px={14}>{first(c?.name ?? "?")}</FitName>
                   </b>
+                  {budget && <small data-team-price className="type-num block text-detail text-plate-muted">${budget.price[id] ?? 0}</small>}
                 </span>
               </button>
               <Peek seasonId={seasonId} who={{ name: c?.name ?? "", photo: c?.photo ?? null }} called={first(c?.name ?? "")} game={g.leagueId} choose={{ label: on ? `Take ${first(c?.name ?? "")} off` : `Pick ${first(c?.name ?? "")}`, note: `${team.length} of ${need} picked`, quiet: on, off: !on && team.length >= need, onChoose: () => setTeam(on ? team.filter((x) => x !== id) : [...team, id]) }} />
@@ -495,9 +631,6 @@ export function TeamSheet({ seasonId, g, open, onOpenChange, names }: { seasonId
           );
         })}
       </div>
-      <Btn tone="must" wide className="sticky bottom-0 mt-4" data-pace-team-save disabled={busy || team.length !== need} onClick={save}>
-        {busy ? "Saving…" : team.length === need ? `This is my team` : `Pick ${need - team.length} more`}
-      </Btn>
     </Sheet>
   );
 }
@@ -505,6 +638,7 @@ export function TeamSheet({ seasonId, g, open, onOpenChange, names }: { seasonId
 /** The reveal, full screen (reveal.tsx PaceRevealScreen: the same beats as the show's), and its end: where each game stands now,
  *  then the way on: the next episode's move, Done for now, or how you finished. */
 function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games: GameView[]; reveals: CatchUpReveal[]; night: PaceNight | null } | null; onClose: () => void }) {
+  const nav = useNav();
   // Each game as it reads now (the reveal refreshed it), for its place.
   const now = (x: GameView) => (show.play ?? []).find((y) => y.leagueId === x.leagueId) ?? x;
   const games = done?.games.map(now) ?? [];
@@ -513,10 +647,9 @@ function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games:
   const k = done ? Math.max(0, done.reveals.findIndex((x) => x.next != null)) : 0;
   const g = games[k] ?? null;
   const next = done?.reveals[k]?.next ?? null;
-  const nav = useNav();
   // The next episode's move in the game's own words, opening where the game makes it (round e3b, the reveal: "Pick for Ep 7" opened a
-  // pick's sheet for a betting pool).
-  const nextWord: MoveWord = (g && moveWordOf(g)) ?? (g?.lineup && !g?.pick ? "lineup" : "pick");
+  // pick's sheet for a betting pool). A game with nothing to make (best ball, a hat, Outlast) goes on to the episode itself.
+  const nextWord = g ? moveWordOf(g) : null;
   const stripGo = useStripGo(show);
   const due0 = stripState(show);
   const dueMove = due0 && due0.tone === "due" && due0.tag !== "Draft" ? due0 : null;
@@ -587,10 +720,11 @@ function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games:
               data-pace-next
               onClick={() => {
                 onClose();
-                goToMove(g, show.header?.seasonId ?? "");
+                if (nextWord) goToMove(g, show);
+                else nav.push(paths.watch(show.header?.seasonId ?? "", next));
               }}
             >
-              {moveLabel(nextWord, epOf(show.words.names, next))}
+              {nextWord ? moveLabel(g, epOf(show.words.names, next), show.words) : `Watch ${epOf(show.words.names, next)}`}
             </Btn>
             {owed && (
               <Btn
@@ -598,7 +732,7 @@ function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games:
                 data-pace-replace
                 onClick={() => {
                   onClose();
-                  nav.push(`${paths.showPage(show.header?.seasonId ?? "", "waivers")}?game=${owed.leagueId}`);
+                  openPick({ leagueId: owed.leagueId });
                 }}
               >
                 {owed.text}

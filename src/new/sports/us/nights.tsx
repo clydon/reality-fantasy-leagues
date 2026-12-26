@@ -6,6 +6,8 @@
 
 import { useState, type ReactNode } from "react";
 import { useSetWatching, useWatching, useYourTeams, type Couch, type WeekGame } from "../../data";
+import { setJustMe } from "../../just-me";
+import { sayPlace } from "../place";
 import { paths } from "../../routes";
 import { NightCard, type NightPerson } from "../../couch/us/night-card";
 import { secondTap } from "../../ui/busy";
@@ -45,6 +47,11 @@ export function useNights(league: string, couch: Couch | null, meId: string, gam
   const tap = async (g: WeekGame) => {
     if (secondTap()) return;
     const next = !mine(g.id);
+    // Saying so is telling the couch, whatever this game was before.
+    if (next) {
+      setJustMe(g.id, false);
+      sayPlace(g.id, league);
+    }
     setTapped((x) => ({ ...x, [g.id]: next }));
     try {
       await setWatching(g.id, next, g.at);

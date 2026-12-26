@@ -60,13 +60,6 @@ const FROM: [id: string, of: string, whose: ReactNode][] = [
       Comments are from <A href="https://www.reddit.com">Reddit</A>, by the people who wrote them. GIFs are powered by <A href="https://klipy.com">KLIPY</A>.
     </>,
   ],
-  [
-    "animals",
-    "The animals",
-    <>
-      Microsoft’s <A href="https://github.com/microsoft/fluentui-emoji">Fluent Emoji</A> (MIT licence).
-    </>,
-  ],
 ];
 
 const Part = ({ id, title, children }: { id: string; title: string; children: ReactNode }) => (

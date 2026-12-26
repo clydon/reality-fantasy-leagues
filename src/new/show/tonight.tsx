@@ -1,5 +1,6 @@
 "use client";
 
+import { dayOnly } from "@/lib/game/day-only";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChevronRight, EyeOff, MessageCircle, Plus, Tv, Users } from "lucide-react";
@@ -20,6 +21,7 @@ import { epName } from "@/lib/game/show-words";
 import { Btn } from "../ui/parts";
 import { toast } from "../ui/toast";
 import { Face, IconBox } from "./parts";
+import { IfYouLike } from "./if-you-like";
 import { SwapWindowRows, WaiversRanPlate } from "./waivers";
 import { useGameDrill, type Door } from "./game-sheets";
 import { CatchUpSheet, CatchUpStrips } from "../couch/join-game";
@@ -71,7 +73,7 @@ export function Tonight({ seasonId, show }: { seasonId: string; show: ShowData }
 
 /**
  * A show's Tonight under A 2.0's first view (docs/PLAN-tonight-a2.md part 2; the order: docs/design-round/tonight-a2/body-shape.md).
- * First what's yours to act on this week, today's plates as they were: a streaming drop, Add to my shows, waivers, swap windows,
+ * First what's yours to act on this week, today's plates as they were: a streaming drop, Add to my shows, a swap if you like,
  * catching up, the reminder, the live bingo row, the next episode's plans, the final stretch. Then the body (show/tonight/body.tsx):
  * the final order once it's over, Last time with the wait for results at its head and Fill it in and the couch's calls under it, the
  * couch's talk, trivia, the roster and Gone, Best on the night, the stats; then Play it for a watcher. The game boards (Your night, the
@@ -103,9 +105,8 @@ function ShowTonight({ seasonId, show }: { seasonId: string; show: ShowData }) {
       <BingoLink show={show} />
       <DropPlate show={show} />
       {!playing && <Following show={show} />}
-      {playing && <WaiversRanPlate seasonId={seasonId} show={show} />}
       {playing && <FixedLine seasonId={seasonId} show={show} />}
-      {playing && <SwapWindowRows seasonId={seasonId} show={show} />}
+      {playing && <IfYouLike show={show} swapsOnly className="mx-4 border-b border-border" />}
       {playing && <CatchUpStrips show={show} onOpen={setCatchUp} />}
       <CatchUpSheet show={show} game={catchUp} onOpenChange={(o) => !o && setCatchUp(null)} />
       {playing && <RemindRow seasonId={seasonId} show={show} />}
@@ -751,7 +752,7 @@ function NextEpisode({ seasonId, show, sit, games = true }: { seasonId: string; 
             {games ? <Users className="size-5 flex-none text-muted-foreground" aria-hidden /> : <IconBox icon={Users} />}
             <span className="min-w-0 flex-1">
               <b className="block text-row font-semibold">{games ? "Watch it together" : "Plan it with the couch"}</b>
-              <small className="block text-detail text-muted-foreground">{show.ownPace || show.streaming ? "Pick a time, start at the same moment, anyone can pause" : games ? "Ask the couch for the live airing, or pick a time" : `Ask who's in for ${epName(show.words, up.number, "short")} live, or pick a time`}</small>
+              <small className="block text-detail text-muted-foreground">{show.ownPace || show.streaming || (t != null && dayOnly(t)) ? "Pick a time, start at the same moment, anyone can pause" : games ? "Ask the couch for the live airing, or pick a time" : `Ask who's in for ${epName(show.words, up.number, "short")} live, or pick a time`}</small>
             </span>
             <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
           </button>

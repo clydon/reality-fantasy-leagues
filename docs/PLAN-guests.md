@@ -8,6 +8,7 @@
 > [guests-first-view.md](design-round/guests-first-view.md), [guests-shape.md](design-round/guests-shape.md). A show's night: the same lab (`g-*`), its seasons from `scripts/dev-test/glass-seasons.js`, its sums `glass-nights.js`. Trivia: `quiz-*`. A member's own games: `my-*`. What the user has said:
 > [PLAN-walkthrough-games.md](PLAN-walkthrough-games.md) and the two below, which win.
 > This replaces the plan of 2026-12-13; what still holds from it is under "Kept".
+> **On the page a room is a watch along** ("With Sam", "Watch along with your friends"), from branch `one-room-1` (2026-12-25; [one-room-shape.md](design-round/one-room-shape.md), "2, as built"). *Room* is the code's word and this plan's.
 
 Two doors. **gameyourshow.com/play:** somebody told you four letters; you type them with your name and you're in. No letters: play what's on, or
 start a room. **A game's link:** the first pick, then save it.
@@ -44,7 +45,7 @@ And this has to work for all shows, we can't have custom code for every new show
 **Trivia in the lobby, and rooting** (the same evening): "Trivia! Sports would be strictly stat based. And related to players in the game your watching. Shows could just use the three we typically ask, plus the rest in the bank. We would interactively show who guess right, wron. Animated. Also for sports, it can be team based trivia by who you are rooting for
 (Rooting for vs who you think will win, I kinda think we should have a rooting for, and a middle ground of you aren't rooting for anyone)" · "Shows could use stats too" · "top 5 percent of trivia gets a crown drawn on their animal for the remainder of the watch along."
 
-**Is it possible securely? Yes.** Someone with no account never reaches our server at all, so there's nothing of ours for them to get at. What
+**Is it possible securely? Yes.** Someone with no account doesn't reach our server (since 2026-12-25 the page may ask it two things, for somebody signed in or as a night's kept: "A night kept", below), so there's nothing of ours for them to get at. What
 they can still do to each other, and to the free allowance the rooms run on, is in the table below.
 
 ## What the user still has to say
@@ -249,8 +250,47 @@ number alone; each phone writes them out from its own numbers. It starts by itse
 | Still-here messages | Answered without waking a room; whether they count isn't said | None are sent: a phone asks only after it's said something, or been picked up |
 
 **The page is at the app's own address now,** not one of its own, so what keeps it from our server is one lock, in two places: the page says what it may reach, and Caddy says it again by folder (`scripts/server/Caddyfile`,
-`party`). Its scripts and pictures come from /play's own two folders, it may ask ESPN and the rooms, and a window of the app's opened from it can't be read. The build refuses a page with one of our
+`party`). Its scripts and pictures come from /play's own two folders, it may ask ESPN, the rooms and, since `kept-nights`, one folder of ours (`/api/party/`), and a window of the app's opened from it can't be read. The build refuses a page with any other of our
 routes in it. Every route was tried from its own console, every way a page has (`check-rooms-page.js lock`).
+
+## A night kept, and the couch line, as built (2026-12-25)
+
+Branch `kept-nights`, built, not released. **Migration 0521** and **a new Caddyfile** ([RELEASE-ROOMS.md](RELEASE-ROOMS.md), "A night kept"). The user, 2026-12-25: "If they want to ensure they don't lose progress they can optionally sign in or create an account", and "Yes build those"; the
+couch line the same day: "it's details are shown in that party even tho it's not relevant to that party. (Maybe have some indication that it's a couch game ...)".
+
+**Who's signed in, with nobody asked.** The party and the app are on one address, so they share the phone's storage. The app writes down who's signed in as it opens (`gys-play:who`: an account's id, what the couch calls them, their animal and colour) and takes it away as they sign out, at the sign-in page, or as somebody
+else comes in (`src/lib/party.ts`, `src/new/party/left-word.tsx`). The party starts from it. A change made there is the party's, for twelve hours. Somebody with a photo, or their initial, is their animal there: it's what the rest of the room would see. The room hears a name, an animal and a colour, as ever.
+
+**A night** is written down on the phone as each question's settled and as it ends (`src/play/room/kept-night.ts`), marked with whoever was signed in as it began. For them it's sent as it ends. Played with nobody signed in, it's nobody's until somebody taps **Keep this night**, and then it's kept by an account made of the name they're playing
+under (`guest-account.ts`, the letters' own way), or by the one they sign in to. Left before the end, it's as far as it got, on the same row if they come back. One place reads them: `/parties`, **Your parties**, drawn with the last page's own parts (`src/play/podium.tsx`, `table.tsx`).
+
+**Come back to.** A party that's over is found by nobody's letters, so whoever closed the page had lost its last one. Its address, or its letters typed again, on a phone that was in it is straight back to that page (`app.tsx`); with nothing to hand, the door has *Your last party* till it's kept; and once the room's gone, the next day, it's drawn from what the phone wrote down
+(`src/play/past-night.tsx`, which Your parties draws with too). The phone keeps eight.
+
+**A tie looks like one** (the main session, 2026-12-25; `src/play/stands.ts`): the same place is the same step, the same size and a name under each, however many have it, tonight and on a kept night. Up to five stand; past that it's four and how many more.
+
+**The couch line** (`src/play/room/couch-line.tsx`, `src/lib/server/party-games.ts`): over the party's page, on a band of its own, the games of yours on that match-up. It's read as of the last play this phone has reached. A game the server can count part-way (a draft, a lineup) says your place and points then; any other says who you picked, and
+where everybody stands once it's over on your own screen. Asked as the game opens and as the score or the quarter changes, a minute apart at least. Its people have their faces: a player by ESPN's id, everybody else by what theirs is drawn from (`faces.ts` faceSeed) and their colour, drawn by `pet.tsx` Face, which is `base.ts` animalSrc: change that one and every face in the party follows.
+
+### What the party's page may ask of our server
+
+**It doesn't reach our server for somebody with no account, until they tap Keep this night.** Not *can't*: the browser's rule opens to one folder, `https://www.gameyourshow.com/api/party/`, with two things in it, and the page asks for neither unless the phone says somebody's signed in, or they tap. A stranger who opened the console could ask both: the games
+answer 401, and the other makes an account, as `/start` would. The rule is in two places (`scripts/play/build.js` OURS, `scripts/server/Caddyfile`), the build refuses any other route of ours, and `tests/nights.test.js` holds the folder to those two.
+
+### What somebody trying to spoil it can still do
+
+| They try | What stops it | What they can still do |
+|---|---|---|
+| Make a night up | Every number's held to what a night can be, a name or a line goes by the party's filter, a hundred people, 30 KB, one a room | Keep a made-up win. They alone see it, and nothing counts it |
+| Fill the table | Six new ones a day each, however many at once | Six a day, for good |
+| Write in somebody's list, read it, or take one out | Every read and write is by the account that's signed in; a night marked as another's is refused, and so is an admin acting as them | With somebody's phone, unlocked and signed in, whatever they could |
+| Have the last person's night on a phone that's passed round | It's marked with who was signed in as it began, and one that's nobody's needs a tap | On a phone where nobody was signed in, tap Keep this night on a night somebody else played |
+| Make accounts in bulk | Eight an hour from one address (`letters-gate.ts` Made, shared with the letters), only from our own page, only with a night that could be one, and not while new people can't come in | Eight an hour from each address they have |
+| Put markup or a link in a name | The filter; the pages draw text, never markup | A rude word it hasn't got, on their own page |
+| Send one from another site | `Origin`, `Sec-Fetch-Site` and the type are checked | Nothing found |
+| Tell from the room that somebody's signed in, or has a game on it | The page says nothing of either to it | Nothing found |
+
+**Checked by** `tests/nights.test.js`; `check-nights.js` (the routes, and `--propped`: sixteen stops taken away in turn, each noticed); `check-couch-line.js` (a recorded game asked as of six moments, on and over); `check-nights-pages.js` (two phones, the built page, the app beside it).
 
 ## How it runs: the phone does the work
 
@@ -648,7 +688,7 @@ it, and asks our server nothing. A stale one lands on the app's page, which send
 
 **What stops the party's page asking for them:**
 
-1. **The browser.** The page's own rules let it reach ESPN and the room and nothing else (`connect-src`), so a request to gameyourshow.com isn't refused by us: it never leaves.
+1. **The browser.** The page's own rules let it reach ESPN, the room and one folder of ours (`connect-src`; two things in it, "A night kept"), so any other request to gameyourshow.com isn't refused by us: it never leaves.
 2. **It isn't signed in.** Our cookie is for gameyourshow.com alone, and no route of ours answers another address.
 3. **The code isn't in it.** The party's build fails if anything in it names one of our routes, or brings in a file that does.
 

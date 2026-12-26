@@ -5,19 +5,19 @@
 //
 // Three zt people on one couch ("ZT first paint"), each a different choice:
 //   zt_fp_pic   an uploaded picture (a made-up teal square, never a real one)
-//   zt_fp_peep  an animal picked from the bunch (animal:owl)
+//   zt_fp_peep  a face they made (the frog in the party hat)
 //   zt_fp_init  their initial
 // Each signs in on a new phone (nothing kept: a cold load) and opens each page (--pages, default home,settings) with the home and
 // profile reads held --delay ms (default 2500). From the first byte the page parses to the loaded page, every face tile marked with its
 // owner (data-face-of: ui/bars.tsx Avatar, show/people-look.tsx PersonTile/PersonFill, settings/sheets.tsx FaceTile) is watched
 // (a MutationObserver installed before the page's own scripts), and every look it takes is judged against its owner's choice:
 //   picture  never the face their id makes, never a letter (under the picture while it loads: their colour alone)
-//   peep     only the owl, never another animal (their id's), never a letter
-//   own      their default: an animal (the one their couches resolve them to), never a letter
+//   peep     only that one, never another (their id's), never a letter
+//   own      the one they're dealt (as their couches resolve it), never a letter
 //   initial  never a drawn face, never a picture
 // A quiet block is always fine. Then the viewer's own avatar in the header must have landed on their choice, and on Settings, the
 // profile sheet (opened with its read held) must never guess either. With "game" in --pages, new-fixture's zt_nd couch is put up too
-// (alex a picture, riley the owl, jordan an initial, sam his default animal) and alex, riley and jordan each open the Lineup League's
+// (alex a picture, riley the frog, jordan an initial, sam the one he's dealt) and alex, riley and jordan each open the Lineup League's
 // page cold: everyone's faces there, from the home read.
 //
 //   node scripts/dev-test/check-face-first-paint.js [run | up | down] [--delay=2500] [--pages=home,settings,game] [--keep] [--shots=<dir>]
@@ -42,7 +42,7 @@ const PEOPLE = [
   { key: "peep", name: "Pete", choice: "peep" },
   { key: "init", name: "Ivy", choice: "initial" },
 ];
-const PEEP = "owl";
+const PEEP = "frog.party.open.tongue";
 const idOf = (p) => `zt-fp-${p.key}`;
 const userOf = (p) => `zt_fp_${p.key}`;
 
@@ -85,7 +85,7 @@ async function up(pool) {
     await pool.query(`INSERT INTO account (id, "accountId", "providerId", "userId", password, "createdAt", "updatedAt") VALUES ($1, $2, 'credential', $2, $3, now(), now())`, [
       crypto.randomUUID(), idOf(p), hash,
     ]);
-    const face = p.choice === "peep" ? `animal:${PEEP}` : p.choice === "initial" ? "initial" : null;
+    const face = p.choice === "peep" ? `own:${PEEP}` : p.choice === "initial" ? "initial" : null;
     await pool.query("INSERT INTO user_settings (user_id, face) VALUES ($1, $2)", [idOf(p), face]);
   }
   // A made-up picture: a teal square with a darker disc, nobody's face.
@@ -103,15 +103,15 @@ const WATCH = () => {
   const seen = new Map();
   window.__faceLooks = [];
   const t0 = performance.now();
-  // An animal's drawing (never the robot: a computer player's).
-  const isFace = (src) => src.includes("/art/faces/") && !src.endsWith("/robot.svg");
+  // A drawn face, which says whose code it is (data-seed) on the tile; a computer player's tile is nobody's, so it's never looked at.
+  const isFace = (src) => src.startsWith("data:image/svg");
   const look = (el) => {
     const imgs = [...el.querySelectorAll("img")];
     const art = imgs.find((i) => isFace(i.getAttribute("src") || ""));
     const pic = imgs.some((i) => (i.getAttribute("src") || "").includes("/picture"));
-    const text = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim();
+    const text = el.textContent.trim();
     const pending = el.getAttribute("data-face") === "pending" || el.getAttribute("data-profile-face") === "pending";
-    return { id: el.getAttribute("data-face-of"), art: art ? art.getAttribute("src") : null, pic, text, pending };
+    return { id: el.getAttribute("data-face-of"), art: art ? el.getAttribute("data-seed") : null, pic, text, pending };
   };
   const scan = () => {
     for (const el of document.querySelectorAll("[data-face-of]")) {
@@ -159,9 +159,9 @@ const tilesNow = (p) =>
       const imgs = [...el.querySelectorAll("img")];
       return {
         id: el.getAttribute("data-face-of"),
-        art: imgs.find((i) => (i.getAttribute("src") || "").includes("/art/faces/") && !(i.getAttribute("src") || "").endsWith("/robot.svg"))?.getAttribute("src") ?? null,
+        art: imgs.some((i) => (i.getAttribute("src") || "").startsWith("data:image/svg")) ? el.getAttribute("data-seed") : null,
         pic: imgs.some((i) => (i.getAttribute("src") || "").includes("/picture")),
-        text: [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim(),
+        text: el.textContent.trim(),
         pending: el.getAttribute("data-face") === "pending" || el.getAttribute("data-profile-face") === "pending",
       };
     })
@@ -235,7 +235,7 @@ async function upGame(pool) {
   const pic = (await pool.query("SELECT picture FROM user_pictures WHERE user_id = $1", [idOf(PEOPLE[0])])).rows[0].picture;
   for (const [who, choice] of Object.entries(ND)) {
     const uid = world.users[who];
-    const face = choice === "peep" ? `animal:${PEEP}` : choice === "initial" ? "initial" : null;
+    const face = choice === "peep" ? `own:${PEEP}` : choice === "initial" ? "initial" : null;
     await pool.query("INSERT INTO user_settings (user_id, face) VALUES ($1, $2) ON CONFLICT (user_id) DO UPDATE SET face = $2", [uid, face]);
     if (choice === "picture")
       await pool.query("INSERT INTO user_pictures (user_id, picture, type, updated_at) VALUES ($1, $2, 'image/jpeg', now()) ON CONFLICT (user_id) DO UPDATE SET picture = $2, updated_at = now()", [uid, pic]);
@@ -254,22 +254,22 @@ async function main() {
     }
     await up(pool);
     const game = PAGES.includes("game") ? await upGame(pool) : null;
-    if (CMD === "up") return void console.log(`up: ${PEOPLE.map(userOf).join(", ")} (password ${PASSWORD}) on "${COUCH}"${game ? "; zt_nd_alex, riley, jordan with a picture, the owl, an initial" : ""}`);
-    const { faceSrc, resolveFaces } = jiti("../../src/lib/faces.ts");
-    // Each one's default as their couches resolve it (one animal each: lib/faces.ts), as the app draws it.
+    if (CMD === "up") return void console.log(`up: ${PEOPLE.map(userOf).join(", ")} (password ${PASSWORD}) on "${COUCH}"${game ? "; zt_nd_alex, riley, jordan with a picture, the frog, an initial" : ""}`);
+    const { faceSeed, resolveFaces } = jiti("../../src/lib/faces.ts");
+    // Each one's default as their couches resolve it (lib/faces.ts), as the app draws it.
     const drawnOf = async (ids) => {
       const { rows } = await pool.query("SELECT u.id, s.face FROM \"user\" u LEFT JOIN user_settings s ON s.user_id = u.id WHERE u.id = ANY($1)", [ids]);
       const d = resolveFaces(rows.map((r) => ({ id: r.id, face: r.face })));
-      return (id) => { const f = d.get(id); return f && f !== "initial" ? faceSrc(f.slice(f.indexOf(":") + 1)) : null; };
+      return (id) => faceSeed(id, d.get(id));
     };
     const fp = await drawnOf(PEOPLE.map(idOf));
-    const owners = new Map(PEOPLE.map((p) => [idOf(p), { key: p.key, choice: p.choice, own: fp(idOf(p)), peep: faceSrc(PEEP) }]));
+    const owners = new Map(PEOPLE.map((p) => [idOf(p), { key: p.key, choice: p.choice, own: fp(idOf(p)), peep: PEEP }]));
     for (const page of PAGES.filter((x) => x !== "game"))
-      for (const v of PEOPLE) await visit({ key: v.key, user: userOf(v), id: idOf(v), choice: v.choice }, page, page === "settings" ? "/settings" : "/", owners);
+      for (const v of PEOPLE) await visit({ key: v.key, user: userOf(v), id: idOf(v), choice: v.choice }, page, page === "settings" ? "/settings" : "/home", owners);
     if (game) {
       const { nd, world } = game;
       const ndOwn = await drawnOf(Object.values(world.users));
-      for (const who of Object.keys(world.users)) owners.set(world.users[who], { key: who, choice: ND[who] ?? "own", own: ndOwn(world.users[who]), peep: faceSrc(PEEP) });
+      for (const who of Object.keys(world.users)) owners.set(world.users[who], { key: who, choice: ND[who] ?? "own", own: ndOwn(world.users[who]), peep: PEEP });
       // The Lineup League's page: its table and lineups name everyone, their faces from the home read.
       for (const who of ["alex", "riley", "jordan"])
         await visit({ key: who, user: nd.username(who), id: world.users[who], choice: ND[who] }, "game", `/show/${world.seasonId}/games?game=${encodeURIComponent(world.leagues.lineup)}`, owners);

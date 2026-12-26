@@ -17,7 +17,11 @@ const line = (spec, slots = null) => P.headLine(page(spec), "Episode", slots);
 const lineup = { get: { by: "draft", each: 5 }, count: { start: 3 }, score: { by: "moments" } };
 
 test("the line under the name: what you do, then how you win", () => {
-  assert.equal(line({ ...lineup, rank: { by: "total" } }), "Start 3 each episode · most points wins");
+  assert.equal(line({ ...lineup, rank: { by: "total" } }), "Start 3 each episode · most fantasy points wins");
+  // A show's Fantasy draft: everybody drafted counts, never "your best 3"; one thing that scores isn't fantasy points.
+  const draft = { get: { by: "draft", each: 3 }, count: { best: 3 }, score: { by: "moments" }, rank: { by: "total" } };
+  assert.equal(line(draft), "A team of 3 · most fantasy points wins");
+  assert.equal(line({ ...draft, score: { by: "moments", only: ["cried"] } }), "A team of 3 · most points wins");
   assert.equal(line({ ...lineup, rank: { by: "total", race: { to: 85 } } }), "Start 3 each episode · first to 85 wins");
   assert.equal(line({ ...lineup, rank: { by: "weeks" } }, 2), "Start 2 each episode · win the most episodes");
   assert.equal(line({ ...lineup, rank: { by: "matchups" } }), "Start 3 each episode · win your matchups");

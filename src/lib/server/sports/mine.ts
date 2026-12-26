@@ -28,7 +28,7 @@ export interface MyGame {
 
 /** Not a call (Make a game step 5; BACKLOG 308): a moment of a game's watch along, never one of your games on it (show-space.ts
  *  games' liveCall says the same). */
-const NOT_A_CALL = `COALESCE(COALESCE(l.settings->'game'->'ask', l.settings->'questions')->0->'settle'->>'take', '') <> 'call' AND NOT (COALESCE(l.settings->'make'->>'prompt', '') = 'true')`;
+export const NOT_A_CALL = `COALESCE(COALESCE(l.settings->'game'->'ask', l.settings->'questions')->0->'settle'->>'take', '') <> 'call' AND NOT (COALESCE(l.settings->'make'->>'prompt', '') = 'true')`;
 
 export async function myGames(userId: string): Promise<MyGame[]> {
   const { rows } = await pool.query(

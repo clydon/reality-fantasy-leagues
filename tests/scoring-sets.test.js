@@ -161,7 +161,7 @@ test("what everybody's told: who, what, and their own points, never a dash or a 
   const one = { label: "Found an idol", from: 3, to: 4 };
   assert.deepEqual(changedNotice({ ...base, set: null, things: [one], total: { was: 44, now: 46 } }), { title: "Alex changed the points in Fantasy league", body: "Survivor 51 · Found an idol: +4 now, was +3. Every episode was counted again: you’ve 46, not 44." });
   assert.match(changedNotice({ ...base, set: null, things: [one], total: { was: 44, now: 44 } }).body, /and your points are the same\.$/);
-  assert.match(changedNotice({ ...base, set: { to: "show" }, things: [one], total: null }).body, /They’re the show’s points again\. Every episode was counted again\.$/);
+  assert.match(changedNotice({ ...base, set: { to: "show" }, things: [one], total: null }).body, /They’re on Default again\. Every episode was counted again\.$/);
   assert.match(changedNotice({ ...base, set: { to: "nominus" }, things: [one], total: null }).body, /Nothing costs points now\./);
   assert.match(changedNotice({ ...base, set: { name: "Mom rules" }, things: [one], total: null }).body, /They’re “Mom rules” now\./);
   assert.match(changedNotice({ ...base, set: { to: "clear" }, things: [one, one, one], total: null }).body, /3 things are worth something else now\./);
@@ -170,4 +170,10 @@ test("what everybody's told: who, what, and their own points, never a dash or a 
   assert.equal(savedLine({ set: null, things: 1, scored: false }), "Changed what 1 thing is worth");
   assert.equal(savedLine({ set: { to: "clear" }, things: 9, scored: true }), "Cleared the points and picked what scores. Every episode was counted again");
   assert.deepEqual([1, 2, 3, 4, 11, 12, 13, 21, 22].map(nth), ["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd"]);
+});
+
+test("what a show's points are called is written once: Default, No negatives, This game's own (the user, 2026-12-25)", () => {
+  const { POINTS_NAMES } = jiti("../src/lib/game/scoring-worth.ts");
+  assert.deepEqual([POINTS_NAMES.show, POINTS_NAMES.nominus, POINTS_NAMES.own], ["Default", "No negatives", "This game’s own"]);
+  assert.equal(require("../src/lib/game/start-gallery/index.js").CHANGES.find((c) => c.id === "shows").name, POINTS_NAMES.show, "Start a game's own word for it");
 });

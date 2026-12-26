@@ -1,6 +1,7 @@
 "use client";
 
 import { RuleText } from "./rule-text";
+import { countsOf, countsSaid } from "@/lib/sports/fantasy";
 import { HowToPlayBody, VersusBody } from "./league-sheets";
 import { hasScoring, useScoringPage } from "./scoring-page";
 import { finishedWords } from "@/lib/game/finished";
@@ -27,6 +28,7 @@ import { FaceWall } from "./cast";
 import { LATE_SET, LateMark, LineupSheet, signed } from "./lineup-sheet";
 import { castName, faceIn, first } from "./moves";
 import { Face } from "./parts";
+import { useSwap } from "./replace/on-team";
 import { answerWords, verdictWords } from "./questions";
 import { CompareBody, EpisodeGames, GameTable, MatchupBody, MatchupTitle, PersonSeason } from "./game-week";
 import { oneGame } from "./this-week";
@@ -285,7 +287,7 @@ function Level({ level, drill, crumb, plain, ...ctx }: Ctx & { level: Level; dri
   if (d.kind === "table") {
     const wg = gctx.wg ?? g;
     return (
-      <Sheet open={level.open} onOpenChange={onOpenChange} crumb={crumb} plain={plain} title={`Everyone in ${ownName(wg)}`} subtitle="Their points at this game's scoring, and who has them">
+      <Sheet open={level.open} onOpenChange={onOpenChange} crumb={crumb} plain={plain} title={`Everyone in ${ownName(wg)}`} subtitle={`${((c) => (c ? countsSaid(c) : "Their points at this game's scoring"))(countsOf(show.header?.sportsLeague, wg.scoring))}, and who has them`}>
         <GameTable g={wg} words={show.words} onFace={(id, n) => go.open({ kind: "cast", id, ...(n != null ? { episode: n } : {}) })} ground="var(--card)" />
       </Sheet>
     );
@@ -295,7 +297,7 @@ function Level({ level, drill, crumb, plain, ...ctx }: Ctx & { level: Level; dri
       <ol className="list-decimal pb-2 pl-[18px] text-row leading-[1.45]" data-rules-sheet>
         {gctx.rules.map((x) => (
           <li key={x} className="mb-2 pl-1">
-            <RuleText text={x} league={show.header?.sportsLeague ?? null} />
+            <RuleText text={x} league={show.header?.sportsLeague ?? null} points={g.scoring} />
           </li>
         ))}
       </ol>
@@ -314,6 +316,7 @@ function CastLevel({ show, seasonId, g, d, sheet, go }: { show: ShowData; season
   const game = g?.leagueId;
   const from = useMemo((): From => ({ ...(game ? { game } : {}), ...(d.episode != null ? { night: d.episode } : {}) }), [game, d.episode]);
   const at = { from, go, plain: sheet.plain, open: sheet.open && !!name, onOpenChange: sheet.onOpenChange };
+  const swap = useSwap(show, game, face?.id);
   if (sport) {
     // By name and, for a face, its team: two players can share a name (step 1.3), each on their own team.
     const people = (roster.data?.groups ?? []).flatMap((grp) => grp.people.map((p) => ({ p, team: grp.name })));
@@ -334,7 +337,12 @@ function CastLevel({ show, seasonId, g, d, sheet, go }: { show: ShowData; season
   const pickId = g && face ? face.id : null;
   const pool = !!(g && pickId && g.page.main === "ladder" && g.pick?.open);
   const canPick = pool && g!.pick!.available.includes(pickId!) && g!.pick!.pick !== pickId && g!.pick!.second?.id !== pickId;
-  return <ShowFace {...at} key={name} show={show} seasonId={seasonId} name={name} photo={face?.photo ?? null} foot={canPick ? <PickFoot show={show} g={g!} id={pickId!} /> : pool ? <PickedFoot show={show} g={g!} id={pickId!} /> : undefined} />;
+  const swapFoot = swap && (
+    <Btn wide data-swap-free onClick={() => (sheet.onOpenChange(false), swap())}>
+      Swap for somebody free
+    </Btn>
+  );
+  return <ShowFace {...at} key={name} show={show} seasonId={seasonId} name={name} photo={face?.photo ?? null} foot={swapFoot ? swapFoot : canPick ? <PickFoot show={show} g={g!} id={pickId!} /> : pool ? <PickedFoot show={show} g={g!} id={pickId!} /> : undefined} />;
 }
 
 /** Compare with…: the face wall; a face goes to the two of them side by side, their own page (every/people.tsx). */

@@ -6,7 +6,7 @@
 //
 //   lock     play-cannot-ask, play-cannot-act: from the page's own console, signed in to the app beside it, every one of our routes by every way a
 //            page has of reaching one; a window of the app's opened from it; and the build with a route of ours pasted in, which has to fail
-//   door     the letters: found, wrong, a pasted address, the address with them in it; no score of a game that's on; day-gone and no signal, said
+//   door     the letters: found, wrong, a pasted address, the address with them in it, a friend's own; no score of a game that's on; day-gone and no signal, said
 //   name     one that won't do, and the next one that does     host   both switches, who's here, Remove and Undo, asked in, asked back
 //   room     the questions, the talk, what won't go, hidden words, a vote on somebody    taken  taken out: the page, asking, let back
 //   trivia   the lobby's: written from this phone's own numbers, grey till tapped, the run, who was last, the crown, and gone as it starts
@@ -99,6 +99,8 @@ async function phone(T, { width = 390, height = 844, at = "/play", site = T.site
 async function join(s, code) {
   await s.p.locator("[data-code-box]").fill(code);
   await s.p.waitForSelector('[data-door="found"]');
+  // The same letters typed again have their last answer for a moment, till the new one's in: a tap in that moment is on a button that's shut.
+  await s.p.waitForSelector('[data-door="found"] [data-bar="join"]:not([disabled])');
   await tap(s.p, '[data-bar="join"]');
 }
 /** A room of one's own, on the game that comes with the page. */
@@ -116,7 +118,10 @@ const RUN = {};
 
 RUN.lock = async (T) => {
   // The app beside it: a server of our own at the same address, that notes whatever reaches it.
-  const api = fs.readdirSync(path.join(ROOT, "src/app/api"), { recursive: true }).map(String).filter((f) => /route\.tsx?$/.test(f)).map((f) => `/api/${path.dirname(f).replace(/\\/g, "/")}`.replace(/\[+\.*(\w+)\]+/g, "1"));
+  const api = fs.readdirSync(path.join(ROOT, "src/app/api"), { recursive: true }).map(String).filter((f) => /route\.tsx?$/.test(f)).map((f) => `/api/${path.dirname(f).replace(/\\/g, "/")}`.replace(/\[+\.*(\w+)\]+/g, "1"))
+    // But for the one folder it may (src/app/api/party: a night kept, and your own games on the match-up). Those two are check-nights.js's to spoil, and that
+    // nothing else gets out by them, from a page that's signed in, is check-nights-pages.js's.
+    .filter((u) => !u.startsWith("/api/party/"));
   const reached = [];
   const page = await serve({ port: 0, dir: T.dir, rooms: true });
   const inner = new URL(page.url).port;
@@ -246,7 +251,7 @@ RUN.door = async (T) => {
   await p.locator("[data-code-box]").fill(`gameyourshow.com/${code.toLowerCase()}`);
   ok(await there(p, `[data-found="${code}"]`), "a pasted address is its last four letters");
   const box = await text(p, "[data-found]");
-  ok(/Sam’s room/.test(box) && /Cowboys at Rams, 2 here/.test(box) && !/Priya/.test(box), "stranger-sees: whose, what's on and how many, and nobody else's name", box);
+  ok(/With Sam/.test(box) && /Cowboys at Rams, 2 here/.test(box) && !/Priya/.test(box), "stranger-sees: whose, what's on and how many, and nobody else's name", box);
   await shot(p, "door-found");
   const y = await p.locator("[data-name]").evaluate((e) => e.getBoundingClientRect().top);
   await p.locator("[data-code-box]").fill("bbcd");
@@ -264,20 +269,26 @@ RUN.door = async (T) => {
     await p.context().route(ROOMS, go);
     await p.locator("[data-code-box]").fill("");
     await p.locator("[data-code-box]").fill(code);
-    ok(await there(p, '[data-found="full-day"]'), `day-gone: ${how} is "Rooms are full for today"`);
+    ok(await there(p, '[data-found="full-day"]'), `day-gone: ${how} is "We’re full for today"`);
     ok(!(await p.locator('[data-no-code] [data-bar="play"]').isDisabled()), "and Play's still under it");
     if (how === "1027's page") {
       await shot(p, "door-day-gone");
       await tap(p, '[data-bar="start-one"]');
       await there(p, "[data-watching]");
       await tap(p, "[data-watching]");
-      ok(/full for today/.test(await text(p, '[role="alert"]')), "Start a room says the same");
+      ok(/full for today/.test(await text(p, '[role="alert"]')), "Watch along with your friends says the same");
       await tap(p, "[data-back]");
       await there(p, "[data-door]");
     }
     await p.context().unroute(ROOMS);
   }
   ok(s.errors.filter((e) => !/Failed to load|429|500|ERR_|1027/.test(e)).length === 0, "nothing thrown", s.errors.filter((e) => !/Failed to load|429|500|ERR_/.test(e)).join(" / "));
+  // A friend's own watch along has four letters too, which no party ever has (src/lib/letters.ts): typed here they're the app's page, and the rooms never hear.
+  const heard = [];
+  p.on("request", (r) => ROOMS.test(r.url()) && heard.push(r.url()));
+  await p.locator("[data-code-box]").fill("akrm");
+  ok(await p.waitForURL(/\/AKRM$/, { timeout: 8_000 }).then(() => true, () => false), "a friend's own letters go to the friend's page", p.url());
+  ok(!heard.length, "and the rooms aren't asked", heard.join(" "));
   await s.close();
 };
 
@@ -351,6 +362,8 @@ RUN.host = async (T) => {
   await tap(p, '[data-person="BigTuna"]');
   await tap(p, '[data-act="hush"]');
   ok(await tuna.until((x) => x.who.find((w) => w.name === "BigTuna")?.hush), "Stop them typing");
+  // The sheet's own closing, heard: opened in the same instant it's shut again.
+  await wait(400);
   await tap(p, "[data-host-people]");
   await tap(p, '[data-person="BigTuna"]');
   await tap(p, '[data-act="remove"]');
@@ -434,7 +447,7 @@ RUN.taken = async (T) => {
   await sam.until((x) => x.who.length === 2);
   sam.send({ k: "out", who: [sam.who("BigTuna").id] });
   ok(await there(p, '[data-page="out"]'), "out-is-out: the page says so");
-  ok(/out of Sam’s room/i.test(await text(p, "h1")) && /just for tonight/.test(await text(p, "main")), "whose, who did it, and that it's for tonight");
+  ok(/out of Sam’s watch along/i.test(await text(p, "h1")) && /just for tonight/.test(await text(p, "main")), "whose, who did it, and that it's for tonight");
   await shot(p, "out");
   await p.reload();
   await p.waitForSelector("main");
@@ -445,7 +458,7 @@ RUN.taken = async (T) => {
   sam.send({ k: "let", who: sam.s.asks[0].id, yes: true });
   ok(await there(p, "[data-lobby]"), "a yes opens the room on the same page");
   sam.send({ k: "end" });
-  ok(await there(p, '[data-page="Sam closed the room"]'), "closed before it's begun, everybody's told, and by whom");
+  ok(await there(p, '[data-page="Sam closed it"]'), "closed before it's begun, everybody's told, and by whom");
   ok(thrown(s) === "", "nothing thrown", thrown(s));
   await s.close();
 };

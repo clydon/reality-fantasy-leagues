@@ -2,6 +2,9 @@
 // the walk, 2026-12-23, found five names for one pick). Home, Channels, the strip, the Games tab, the sheet and the push all say these.
 // Plain CommonJS so the hourly job (db/reminders.js) can require it under bare node, as move-words.js is; types in due-words.d.ts.
 
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
+const { dayOnly } = require("./day-only.js");
+
 /** What's asked, as what you do about it: "Who wins? · +3" is "Pick who wins" (what it's worth is the question's own page's), "It's your turn to draft"
  *  "Make your draft pick". Anything else as it is. */
 function asDoing(text) {
@@ -43,7 +46,20 @@ const dayNumber = (p) => Date.parse(`${part(p, "month")} ${part(p, "day")}, ${pa
  * together.
  */
 function sayTime(t, now, tz) {
+  // Nobody has said its hour (day-only.js): its day alone, the same one everywhere.
+  if (dayOnly(t)) {
+    const q = partsIn(t, "UTC");
+    const off = Math.round(dayNumber(q) - dayNumber(partsIn(now, tz)));
+    return off === 0 ? "today" : off < 7 ? part(q, "weekday") : `${part(q, "weekday")}, ${part(q, "month")} ${part(q, "day")}`;
+  }
   const p = partsIn(t, tz);
+  // Midnight is the night it ends: "midnight tonight", "Saturday, midnight", never "Sun 12 AM".
+  if (part(p, "hour") === "12" && part(p, "minute") === "00" && part(p, "dayPeriod") === "AM") {
+    const q = partsIn(t - 1, tz);
+    const off = Math.round(dayNumber(q) - dayNumber(partsIn(now, tz)));
+    if (off === 0) return "midnight tonight";
+    return off < 7 ? `${new Intl.DateTimeFormat("en-US", { timeZone: tz || undefined, weekday: "long" }).format(new Date(t - 1))}, midnight` : `${part(q, "weekday")}, ${part(q, "month")} ${part(q, "day")}, midnight`;
+  }
   const hour = `${part(p, "hour")}${part(p, "minute") === "00" ? "" : `:${part(p, "minute")}`} ${part(p, "dayPeriod")}`;
   const days = Math.round(dayNumber(p) - dayNumber(partsIn(now, tz)));
   const h24 = (Number(part(p, "hour")) % 12) + (part(p, "dayPeriod") === "PM" ? 12 : 0);

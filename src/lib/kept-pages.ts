@@ -21,7 +21,8 @@ export const PAGE_READS: Readonly<Record<string, number>> = {
   // 2: who's won each of a season's games, by the one rule (whos-won.ts), in place of your record and the kinds.
   archive: 2,
   answers: 2,
-  waivers: 1,
+  // 2: a game that replaces as you go has no week, and somebody's turn to pick in its place (pick-view.ts). 3: and who goes first there.
+  waivers: 3,
   // "If you like" over the games (likes.ts).
   likes: 1,
   stats: 1,
@@ -81,7 +82,8 @@ export const HOME_READS: Readonly<Record<string, number>> = {
   "league-art": 1,
   "listings-week": 1,
   // 2: a league's, a season's or a game's own switch for its scores (hide.ts OwnSwitches): one kept from before would draw what that hides.
-  profile: 2,
+  // 3: the color you are drawn in (`wears`), which the page that makes your face opens on.
+  profile: 3,
   "team-pictures": 1,
 };
 

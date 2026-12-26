@@ -1,10 +1,11 @@
 "use client";
 
+import { dayOnly } from "@/lib/game/day-only";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { BellRing, X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { enablePushOnThisDevice, notificationPermission } from "@/lib/push-client";
-import { useProfile, useSeasonWaivers } from "../data";
+import { useProfile } from "../data";
 import { episodesOf, type ShowData } from "./use-show";
 import { useMe } from "../session";
 import { useNow } from "../ui/bars";
@@ -128,12 +129,17 @@ function lockScreen(show: ShowData, kinds: string[]) {
   if (!up?.airAt) return null;
   const last = episodesOf(show);
   const next = !last || up.number < last;
-  const n = next ? up.number + 1 : up.number;
   // A week on by the calendar, not by the hour (a week can cross a clock change), then two hours before.
   const at = new Date(up.airAt);
   if (next) at.setDate(at.getDate() + 7);
   const airs = at.getTime();
-  at.setHours(at.getHours() - 2);
+  // (Out that day, at an hour nobody has said: the one reminder comes the evening before.)
+  const eve = dayOnly(airs);
+  // (A live game closes at that midnight; the reminder says so.)
+  const locks = new Date(up.locksAt ?? up.airAt);
+  if (next) locks.setDate(locks.getDate() + 7);
+  if (eve) at.setHours(-6, 0, 0, 0);
+  else at.setHours(at.getHours() - 2);
   const kind = kinds.includes("pick") ? "pick" : kinds.includes("lineup") ? "lineup" : show.play?.some((g) => g.pick) ? "pick" : "lineup";
   const verb = kind === "pick" ? "Pick who stays" : "Set your lineup";
   const game = show.play?.find((g) => (kind === "pick" ? g.pick : g.lineup)) ?? show.play?.[0];
@@ -141,9 +147,9 @@ function lockScreen(show: ShowData, kinds: string[]) {
     clock: at.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M$/i, ""),
     date: at.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }),
     // As remind-moves.js says it, two hours before and a day before.
-    title: `${verb} by ${sayTime(airs, at.getTime())}`,
+    title: eve ? `${verb} ${up.locksAt ? `by ${sayTime(locks.getTime(), at.getTime())}` : "tonight"}` : `${verb} by ${sayTime(airs, at.getTime())}`,
     body: [showLabel(show), game?.name].filter(Boolean).join(" · "),
-    before: `${verb} by ${sayTime(airs, airs - 864e5)}`,
+    before: eve ? null : `${verb} by ${sayTime(airs, airs - 864e5)}`,
   };
 }
 
@@ -229,7 +235,7 @@ export function RemindSheet({ show }: { show: ShowData }) {
                 <div className="text-center text-[64px] font-light leading-none tracking-[-.02em] text-white">{pic.clock}</div>
                 <div className="mb-3.5 mt-0.5 text-center text-body-small font-semibold text-white/85">{pic.date}</div>
                 <Notification title={pic.title} body={pic.body} when="now" />
-                <Notification title={pic.before} when="yesterday" dim />
+                {pic.before && <Notification title={pic.before} when="yesterday" dim />}
               </div>
             )}
             <Btn tone="ink" wide data-remind-on data-toast-floor onClick={() => turnOn(close).then(() => qc.invalidateQueries({ queryKey: ["new-design", "profile"] }))}>
@@ -255,13 +261,6 @@ function slippedBy(show: ShowData, seasonId: string) {
   return { key: `${seasonId}:${e.number}`, title: `Episode ${e.number}'s ${what} slipped by` };
 }
 
-/** A waiver week of yours that ran with a spot owed and no claim in (round e3m), the latest you've seen: "Ep 11's waivers slipped by". */
-function waiversSlipped(weeks: { missed: { episode: number } | null }[] | undefined, seasonId: string, sport: boolean) {
-  const ep = Math.max(0, ...(weeks ?? []).map((w) => w.missed?.episode ?? 0));
-  return ep ? { key: `${seasonId}:w${ep}`, // ("Waivers" and "claims" are the Waivers page's words on a show: PLAN-tonight-a2 part 4.)
-    title: sport ? `Ep ${ep}'s waivers slipped by` : `Ep ${ep}'s replacements slipped by`, waivers: true } : null;
-}
-
 /** Under Tonight's heading: after Not now, until it's closed; or once after a move slipped by. */
 export function RemindRow({ seasonId, show }: { seasonId: string; show: ShowData }) {
   const me = useMe();
@@ -269,9 +268,7 @@ export function RemindRow({ seasonId, show }: { seasonId: string; show: ShowData
   const m = read(me.id);
   const now = useNow(false);
   const up = show.upNext;
-  const wv = useSeasonWaivers(seasonId, show.couch?.id ?? null, !!show.plays && !show.readOnly);
-  const sport = show.header?.show.kind === "sport";
-  const slip: { key: string; title: string; waivers?: boolean } | null = slippedBy(show, seasonId) ?? waiversSlipped(wv.data?.games, seasonId, sport);
+  const slip = slippedBy(show, seasonId);
   const freshSlip = slip && m.slipped?.key !== slip.key && (!m.slipped || now - m.slipped.at > WEEK) ? slip : null;
   const want = !!up?.airAt && !up.live && (!!freshSlip || (!!m.asked && !m.closed));
   const { phone, reaches } = useReach(want);
@@ -289,7 +286,7 @@ export function RemindRow({ seasonId, show }: { seasonId: string; show: ShowData
       <span className="min-w-0 flex-1">
         <b className="block text-row font-bold leading-tight">{freshSlip ? freshSlip.title : "Get a nudge before it locks?"}</b>
         <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
-          {freshSlip ? (freshSlip.waivers ? (sport ? "Want a nudge before claims run?" : "Want a nudge before the next choice closes?") : `Want a nudge before Episode ${up!.number} locks?`) : "The day before, and 2 hours before."}
+          {freshSlip ? `Want a nudge before Episode ${up!.number} locks?` : "The day before, and 2 hours before."}
         </small>
       </span>
       <Btn className="h-10 flex-none px-3.5 leading-[calc(1.25/0.875)]" data-remind-row-on onClick={on}>

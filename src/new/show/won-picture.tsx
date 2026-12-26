@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Crown, HeartCrack, HeartPlus, ShieldCheck, X } from "lucide-react";
 import type { BracketSide, NightCell, StoryPicture, StoryRow, StorySeat, Turn } from "@/lib/game/won-story";
+import { colourAsField } from "@/lib/people";
 import { colourField } from "../sports/team-field";
 import { RaceChart } from "../sports/race-chart";
 import { Avatar } from "../ui/bars";
@@ -46,7 +47,7 @@ function Crowned({ seat, size, yours, land, k = 0 }: { seat: StorySeat; size: nu
 /** One winner: the title over the ground at the left, their face large on their colour at the right, the two blending between them.
  *  Several (a tie, a couch team, the couch): the title, then their faces side by side, their colours meeting. */
 export function WinnerField({ winners, look, title, yours, land, short }: { winners: StorySeat[]; look: Look; title: string; yours: boolean; land: number; short: boolean }) {
-  const colour = (s: StorySeat) => colourField(look.colour(s.id), "lit");
+  const colour = (s: StorySeat) => colourField(colourAsField(look.colour(s.id)), "lit");
   const fade = { animation: `nd-beat-fade .4s ${EASE} ${land}ms both` };
   // One long word stands beside the face, so it goes by its longest ("MAXIMILIAN WON" ran under the bear).
   const size = title.length > 14 || (winners.length === 1 && Math.max(...title.split(" ").map((w) => w.length)) > 8) ? "text-headline-card" : "text-headline";

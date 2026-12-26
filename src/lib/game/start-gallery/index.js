@@ -27,6 +27,7 @@ const Wallet = require('../wallet/index.js');
 /** A waiver feel's name, as Manage this game says it (settings Round 0's names; backstage-games.ts FEEL_NAMES). */
 const FEEL_NAMES = { casual: 'Relaxed', balanced: 'Standard', competitive: 'Strict' };
 const DATA = require('./bases.json');
+const Few = require('../../sports/few-counts.js');
 /** A moment's points as the maker's Scoring page steps them: halves, −20 to +20. */
 const { MOMENT_POINTS } = require('../moment-points.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
@@ -123,7 +124,7 @@ function check(spec, pg) {
   const type = !problems.length && !waits.length ? S.typeOf(spec) : null;
   let words = null;
   try {
-    words = describeSpec(spec, { ...ctx, show: ctx.show || (pg && pg.show) || 'this show' });
+    words = describeSpec(spec, { ...ctx, show: ctx.show || (pg && pg.show) || 'this show', ownPace: !!(pg && pg.ownPace) });
   } catch {
     words = null;
   }
@@ -582,6 +583,28 @@ const chips = (id, label, options, other, def, rw, more) => ({ id, label, kind: 
 const stepper = (id, label, range, def, rw, more) => ({ id, label, kind: 'stepper', range, def, more: !!more, ...rw });
 const toggle = (id, label, def, rw, more) => ({ id, label, kind: 'switch', def, more: !!more, ...rw });
 const text = (id, label, max, def, rw, more) => ({ id, label, kind: 'text', max, def, more: !!more, ...rw });
+
+// A show's game replaces as you go (state-logic.js AsYouGoLogic): nobody claims or waits for a week. Where teams are one of a kind, two of them can want the
+// same person, so somebody goes first (inTurn); where anybody can have anybody, or at your own pace, nobody does.
+const REPLACE_WHEN = [['always', 'Whenever one goes home'], ['whenShort', 'When your team is short']];
+const waiversOf = (s) => (isObj(s) && isObj(s.extras) && isObj(s.extras.waivers) ? s.extras.waivers : null);
+const asYouGo = (s, pg) => !(pg && pg.sport) && S.asYouGo(s);
+const weekly = (s, pg) => !asYouGo(s, pg);
+/** A show's game: it has no waivers, whether or not anybody could come free in it. */
+const onShow = (s, pg) => (pg ? !pg.sport : S.asYouGo(s));
+const inTurn = (s, pg) => asYouGo(s, pg) && !(pg && pg.ownPace) && S.picksInTurn(s);
+/** Whoever's behind goes first where that's a question, unless they say otherwise (the user, 2026-12-25). */
+const BEHIND = { order: 'leastPoints' };
+/** A stock market trades by swaps, so it keeps as many as its team however people are replaced (S.marketWaivers); any other game's waivers as they are. */
+const traded = (s, w) => (isObj(s.get) && isObj(s.get.budget) && isObj(s.get.budget.trade) && !(isObj(w.windows) && w.windows.swaps > 0) ? { ...w, windows: S.marketWaivers(s.get.each).windows } : w);
+/** Teams one of a kind, live: who goes first where two of them want the same new person. */
+const GOES_FIRST = segment('first', 'If two of you want the same one', null, [['leastPoints', 'Whoever’s behind goes first'], ['mostPoints', 'Whoever’s ahead goes first'], ['rolling', 'You take turns']], 'leastPoints', { ...field('extras.waivers.order', 'rolling'), when: inTurn }, true);
+/** Its swaps: how many each, none where only whoever runs it opened windows (there are none now). */
+const swapsOf = (s) => (S.swapsAsYouGo(s) || { of: 0 }).of;
+const withSwaps = (s, n) => {
+  const w = waiversOf(s) || { ...S.NO_WAIVERS }, was = isObj(w.windows) ? w.windows : S.NO_WAIVERS.windows;
+  return { ...s, extras: { ...(s.extras || {}), waivers: { ...w, windows: { ...was, schedule: was.schedule === 'manual' ? 'every' : was.schedule, swaps: n } } } };
+};
 
 /** Computer players' most seats (computer-players.ts MAX_BOTS: tests/create-catalog-b0.test.js holds them equal). */
 const MAX_BOTS = 5;
@@ -1048,7 +1071,7 @@ const CHANGES = [
     id: 'draft', row: 'play', kinds: ['draft'], name: 'How the draft runs', line: 'By turns, in private, out of a hat, or bids', icon: 'order',
     on: () => true,
     controls: [
-      segment('own', 'Can two of you have the same castaway?', 'get.own', [['shared', 'Yes', 'Drafted in private; anyone can join later'], ['exclusive', 'No', 'By turns; waivers for whoever is left']], 'shared', {
+      segment('own', 'Can two of you have the same castaway?', 'get.own', [['shared', 'Yes', 'Drafted in private; anyone can join later'], ['exclusive', 'No', 'By turns']], 'shared', {
         read: (s) => (s.get && s.get.own) || 'shared',
         // A hat keeps its hat either way (dealt to one of you, or to several); leaving bids for shared ends the bidding (its budget
         // goes, or the game would read as a salary cap); otherwise shared is drafted in private, and nobody sharing is by turns.
@@ -1086,10 +1109,17 @@ const CHANGES = [
     id: 'market', row: 'play', kinds: ['draft'], name: 'Buy and sell', line: 'Trade castaways like shares each week', icon: 'chart',
     fits: (s) => fitsOr(isDraft(s) && s.get.order !== 'auction', 'Trading goes with a priced draft') || fitsOr(isObj(s.score) && s.score.by === 'moments', 'Prices come from points for what happens, not from stats'),
     on: (s) => isDraft(s) && isObj(s.get.budget) && isObj(s.get.budget.trade),
-    apply: (s) => ({ ...s, get: { ...s.get, own: 'shared', order: 'blind', budget: { total: S.BUDGET.total, trade: {} } }, rank: { ...plainRank(s), by: 'worth' } }),
-    off: (s) => ({ ...s, get: Object.fromEntries(Object.entries(s.get).filter(([k]) => k !== 'budget')), rank: { ...plainRank(s), by: 'total' } }),
+    // (A game that replaces people already, with no swaps, gets the trades: they're its swaps. Off, they go with it.)
+    apply: (s) => {
+      const get = { ...s.get, own: 'shared', order: 'blind', budget: { total: S.BUDGET.total, trade: {} } }, w = waiversOf(s);
+      return { ...s, get, rank: { ...plainRank(s), by: 'worth' }, ...(w ? { extras: { ...s.extras, waivers: traded({ get }, w) } } : {}) };
+    },
+    off: (s) => {
+      const w = waiversOf(s), its = w && JSON.stringify(w.windows) === JSON.stringify(S.marketWaivers(s.get.each).windows);
+      return { ...s, get: Object.fromEntries(Object.entries(s.get).filter(([k]) => k !== 'budget')), rank: { ...plainRank(s), by: 'total' }, ...(its ? { extras: { ...s.extras, waivers: { ...w, windows: { ...S.NO_WAIVERS.windows } } } } : {}) };
+    },
     controls: [
-      segment('left', 'Money not spent', 'get.budget.left', [['cash', 'Cash to trade with'], ['lost', 'Lost'], ['bids', 'Bids on free agents', 'Coming']], S.MARKET_LEFT, field('get.budget.left', S.MARKET_LEFT)),
+      segment('left', 'Money not spent', 'get.budget.left', [['cash', 'Cash to trade with'], ['lost', 'Lost'], ['bids', 'Bids on somebody new', 'Coming']], S.MARKET_LEFT, field('get.budget.left', S.MARKET_LEFT)),
       stepper('fee', 'A trade costs', [0, 10], S.TRADE.fee, field('get.budget.trade.fee', S.TRADE.fee), true),
     ],
   },
@@ -1132,28 +1162,30 @@ const CHANGES = [
     id: 'replacements', row: 'play', kinds: ['draft'], name: 'Replacements', line: 'Pick someone new when one of yours goes home', icon: 'swap',
     fits: (s, pg) => fitsOr(isDraft(s) && S.waiversFit(s) && pg.results, 'Replacements need castaways who come free'),
     on: (s) => isObj(s.extras) && isObj(s.extras.waivers) && s.extras.waivers.replace !== 'never',
-    apply: (s) => ({ ...s, extras: { ...(s.extras || {}), waivers: { ...S.NO_WAIVERS, replace: 'always' } } }),
+    apply: (s, pg) => ({ ...s, extras: { ...(s.extras || {}), waivers: traded(s, { ...S.NO_WAIVERS, replace: 'always', ...(s.get && s.get.own === 'exclusive' && !(pg && pg.sport) ? BEHIND : {}) }) } }),
     off: (s) => ({ ...s, extras: { ...(s.extras || {}), waivers: s.get && s.get.own === 'exclusive' ? { ...S.NO_WAIVERS } : null } }),
     controls: [
-      segment('replace', 'When', null, [['always', 'Whenever one goes home'], ['whenShort', 'When your team is short'], ['windows', 'In set windows']], 'always', field('extras.waivers.replace', 'always')),
+      segment('replace', 'When', null, REPLACE_WHEN, 'always', field('extras.waivers.replace', 'always')),
       segment('own', 'From', 'extras.waivers.own', [['exclusive', "Only who's free"], ['shared', 'Anyone still in']], 'exclusive', {
         read: (s) => (s.extras && s.extras.waivers && isObj(s.extras.waivers.own) && s.extras.waivers.own.replace) || (s.get && s.get.own) || 'exclusive',
         write: (s, v) => pathSet(clone(s), 'extras.waivers.own', { replace: v }),
       }, true),
+      GOES_FIRST,
     ],
   },
   {
     // The couch's Survivor 51 Outlast (round e3o; the user, 2026-12-11: "a mid season replenish and optional one drop (swap) ... it
     // helps the game not feel like a lost cause halfway thru"): nothing replaced until a later stage (the merge), whose first episode
     // refills everyone who's out, with one optional add/drop. Offered, never the default (the user's pick).
-    id: 'refill', row: 'play', kinds: ['draft'], name: 'Refill at the merge', line: "Everyone who's out is replaced at the merge, plus one optional swap", icon: 'swap',
+    id: 'refill', row: 'play', kinds: ['draft'], name: 'Refill at the merge', line: 'Nobody’s replaced till the merge, then everybody fills their team up and can swap one', icon: 'swap',
     fits: (s, pg) => fitsOr(isDraft(s) && S.waiversFit(s) && pg.results && Array.isArray(pg.later) && pg.later.length > 0, 'A refill needs a stage still to come, like the merge'),
     on: (s) => isObj(s.extras) && isObj(s.extras.waivers) && isObj(s.extras.waivers.from),
     apply: (s, pg) => ({
       ...s,
-      extras: { ...(s.extras || {}), waivers: { ...S.NO_WAIVERS, from: { phase: (pg && pg.later && pg.later[0] && pg.later[0].id) || 'merged' }, windows: { ...S.NO_WAIVERS.windows, swaps: 1 }, freeAgency: false, autoFill: false } },
+      extras: { ...(s.extras || {}), waivers: { ...S.NO_WAIVERS, from: { phase: (pg && pg.later && pg.later[0] && pg.later[0].id) || 'merged' }, windows: { ...S.NO_WAIVERS.windows, swaps: 1 }, ...(s.get && s.get.own === 'exclusive' ? BEHIND : {}) } },
     }),
     off: (s) => ({ ...s, extras: { ...(s.extras || {}), waivers: s.get && s.get.own === 'exclusive' ? { ...S.NO_WAIVERS } : null } }),
+    controls: [GOES_FIRST],
   },
   {
     id: 'pool', row: 'play', kinds: ['draft', 'pick'], name: "Who's in the pool", line: 'Everyone still in, or only some', icon: 'filter',
@@ -1239,7 +1271,7 @@ const CHANGES = [
     })],
   },
   {
-    id: 'shows', row: 'scoring', kinds: ['draft', 'pick'], name: "The show's points", line: 'Every moment at the rulebook’s points', icon: 'book',
+    id: 'shows', row: 'scoring', kinds: ['draft', 'pick'], name: 'Default', line: 'Every moment at the rulebook’s points', icon: 'book',
     fits: (s) => fitsOr(byMoments(s), 'This game scores by lasting'),
     on: (s) => byMoments(s) && !s.score.only && !s.score.noLoss && !s.score.big,
     // B0 (decision 10: a moment's points at start, the maker's Scoring page's editor reused: MOMENT_POINTS' step and limit): every
@@ -1307,14 +1339,14 @@ const CHANGES = [
     off: (s) => ({ ...s, score: Object.fromEntries(Object.entries(s.score).filter(([k]) => k !== 'reverse')) }),
   },
   {
-    id: 'joined', row: 'scoring', kinds: ['draft'], name: 'How they joined', line: 'A replacement or a pickup scores less, or more', icon: 'join',
+    id: 'joined', row: 'scoring', kinds: ['draft'], name: 'How they joined', line: 'Somebody new scores less, or more', icon: 'join',
     homes: { 'multiply.on': ['joined'] },
     fits: (s, pg) => fitsOr(T.replacements.fits(s, pg), 'This needs replacements on an all-yours draft scored by lasting'),
     on: (s) => isObj(s.score) && Array.isArray(s.score.multiply),
     apply: (s) => ({ ...s, score: { ...s.score, multiply: [{ joined: 'replacement', times: [0.5] }] }, extras: { ...(s.extras || {}), waivers: { ...S.NO_WAIVERS, replace: 'always', own: { replace: 'shared' } } } }),
     off: (s) => ({ ...s, score: Object.fromEntries(Object.entries(s.score).filter(([k]) => k !== 'multiply')) }),
     controls: [
-      segment('joined', 'Who', 'score.multiply.joined', [['replacement', 'A replacement'], ['pickup', 'Any pickup'], ['swap', 'A swap'], ['draft', 'Drafted']], 'replacement', {
+      segment('joined', 'Who', 'score.multiply.joined', [['replacement', 'A replacement'], ['pickup', 'Anybody new'], ['swap', 'A swap'], ['draft', 'Drafted']], 'replacement', {
         read: (s) => (s.score && s.score.multiply && s.score.multiply[0] && s.score.multiply[0].joined) || 'replacement',
         write: (s, v) => {
           const multiply = s.score.multiply.map((m, i) => (i === 0 ? { ...m, joined: v, times: v === 'draft' ? 1.5 : Array.isArray(m.times) ? m.times : [m.times] } : m));
@@ -1527,16 +1559,20 @@ const CHANGES = [
 
   // ---- The details ----
   {
+    // Where teams are shared nobody waits for anybody, so there's no waiver week to set: only swaps, off till they're turned on.
     id: 'waivers', row: 'details', kinds: ['draft'], name: 'Waivers', line: 'Swaps for someone free during the season', icon: 'swap',
-    fits: (s) => fitsOr(S.waiversFit(s), 'Waivers need castaways who come free'),
-    on: (s) => isObj(s.extras) && isObj(s.extras.waivers) && !(s.extras.waivers.replace === 'never' && s.extras.waivers.windows && s.extras.waivers.windows.swaps === 0),
-    apply: (s) => ({ ...s, extras: { ...(s.extras || {}), waivers: { ...S.NO_WAIVERS, replace: 'whenShort', windows: { ...S.NO_WAIVERS.windows, schedule: 'everyEpisode', swaps: 1 } } } }),
-    off: (s) => ({ ...s, extras: { ...(s.extras || {}), waivers: { ...S.NO_WAIVERS } } }),
+    nameFor: (s, pg) => (onShow(s, pg) ? ['Swaps', 'One of yours for somebody else still in'] : null),
+    fits: (s, pg) => fitsOr(S.waiversFit(s), onShow(s, pg) ? 'Swaps need somebody free to bring in' : 'Waivers need castaways who come free'),
+    on: (s, pg) => (asYouGo(s, pg) ? swapsOf(s) > 0 : isObj(s.extras) && isObj(s.extras.waivers) && !(s.extras.waivers.replace === 'never' && s.extras.waivers.windows && s.extras.waivers.windows.swaps === 0)),
+    apply: (s, pg) => (asYouGo(s, pg) ? withSwaps(s, 1) : { ...s, extras: { ...(s.extras || {}), waivers: { ...S.NO_WAIVERS, replace: 'whenShort', windows: { ...S.NO_WAIVERS.windows, schedule: 'everyEpisode', swaps: 1 } } } }),
+    off: (s, pg) => (asYouGo(s, pg) ? withSwaps(s, 0) : { ...s, extras: { ...(s.extras || {}), waivers: { ...S.NO_WAIVERS } } }),
     controls: [
       // Settings Round 4: Manage this game's names for the feels (the stored values stay casual, balanced, competitive).
-      { ...segment('feel', 'How it feels', null, S.WAIVER_FEELS.map((v) => [v, FEEL_NAMES[v] || v]), 'balanced', field('extras.waivers.feel', 'balanced')), rec: 'balanced' },
-      segment('order', 'Who goes first', null, [['rolling', 'Rolling'], ['leastPoints', 'Fewest points'], ['mostPoints', 'Most points']], 'rolling', field('extras.waivers.order', 'rolling'), true),
-      segment('hours', 'Claims close', null, S.WAIVER_HOURS.map((h) => [h, `${h} h before`]), 24, field('extras.waivers.hours', 24), true),
+      { ...segment('feel', 'How it feels', null, S.WAIVER_FEELS.map((v) => [v, FEEL_NAMES[v] || v]), 'balanced', field('extras.waivers.feel', 'balanced')), rec: 'balanced', when: weekly },
+      segment('order', 'Who goes first', null, [['rolling', 'Rolling'], ['leastPoints', 'Fewest points'], ['mostPoints', 'Most points']], 'rolling', { ...field('extras.waivers.order', 'rolling'), when: weekly }, true),
+      segment('hours', 'Claims close', null, S.WAIVER_HOURS.map((h) => [h, `${h} h before`]), 24, { ...field('extras.waivers.hours', 24), when: weekly }, true),
+      stepper('swaps', 'Swaps each', [1, 3], 1, { read: (s) => swapsOf(s), write: (s, v) => withSwaps(s, v), when: asYouGo }),
+      segment('often', 'How often', null, [['everyEpisode', 'Every episode'], ['every', 'Every 3']], 'every', { ...field('extras.waivers.windows.schedule', 'every'), when: asYouGo }),
     ],
   },
   {
@@ -1700,12 +1736,41 @@ const QUESTION_CONTROLS = [
       void ways;
       return { ...q, ...(q.own ? {} : { ask: wayWords(q.ask, was && was.word, now && now.word) }), settle: now ? { ...settle, ways: [...now.exits] } : settle };
     } },
+  // The user, 2026-12-25: a sport's Pick a few adds up what your people do, by fantasy points or by one stat (sports/few-counts.js).
+  { id: 'counts', label: 'What counts', kind: 'segment', vocab: null, options: [], def: 'fantasy', more: false,
+    when: (q, pg) => addsUp(q) && !!fewSport(pg),
+    optionsFor: (pg, q) => [...Few.fewCounts(fewSport(pg)).map((c) => [c.id, c.label]), ...(Few.fewCountOf(fewSport(pg), q && q.settle && q.settle.points) ? [] : [['own', 'Your own']])],
+    read: (q, pg) => { const c = Few.fewCountOf(fewSport(pg), q.settle.points); return c ? c.id : 'own'; },
+    write: (q, v, pg) => {
+      const c = Few.fewCounts(fewSport(pg)).find((x) => x.id === v);
+      return c ? withTable(q, c, pg) : q;
+    } },
+  { id: 'catch', label: 'Scoring', kind: 'segment', vocab: null, options: Few.KINDS.map(([id, label]) => [id, label]), def: 'half', more: false,
+    when: (q, pg) => addsUp(q) && fewSport(pg) === 'football' && (Few.fewCountOf('football', q.settle.points) || {}).id === 'fantasy',
+    read: (q) => { const r = Number(q.settle.points.REC || 0); return (Few.KINDS.find(([, , n]) => n === r) || ['own'])[0]; },
+    write: (q, v) => {
+      const k = Few.KINDS.find(([id]) => id === v);
+      if (!k) return q;
+      const { REC, ...rest } = q.settle.points;
+      void REC;
+      return { ...q, settle: { ...q.settle, points: k[2] ? { ...rest, REC: k[2] } : rest } };
+    } },
   { id: 'line', label: 'The line', kind: 'stepper', vocab: null, range: [0.5, 9999.5], step: 1, def: 2.5, more: false,
     when: (q) => q.answer === 'overUnder' && typeof q.line === 'number',
     read: (q) => q.line,
     // Always a half, so nobody pushes: 5 is 5.5.
     write: (q, v) => ({ ...q, line: halfLine(v) }) },
 ];
+/** A question whose people's stats add up (a sport's Pick a few). */
+const addsUp = (q) => isObj(q) && isObj(q.settle) && q.settle.by === 'stat' && q.settle.take === 'sum' && isObj(q.settle.points);
+/** Which sport a page is, where it has a Pick a few: its context's (specContextOf). */
+const fewSport = (pg) => { const id = pg && pg.sport && pg.ctx && pg.ctx.sport; return id && Few.fewCounts(id).length ? id : null; };
+/** A question on another table of points, its own words after it. */
+function withTable(q, c, pg) {
+  const { byPosition, ...settle } = q.settle;
+  void byPosition;
+  return { ...q, ...(q.own ? {} : { ask: Few.fewAsk(fewSport(pg), c.points, q.pick || 1) }), settle: { ...settle, points: { ...c.points }, ...(c.byPosition ? { byPosition: clone(c.byPosition) } : {}) } };
+}
 /** The most an over/under's line goes to (yards, minutes: a season's total passing yards). */
 const MAX_LINE = 9999.5;
 /** A line as a half, at least 0.5 (B0: an over/under never ties). */
@@ -1733,6 +1798,7 @@ function whomWords(q, pg) {
  *  "Played an idol or advantage, by Kristin: over or under 0.5 times?", "How many times: Found an idol?". A question in its own
  *  words (`own`: B0's own question) keeps them. */
 function askWords(q, pg) {
+  if (addsUp(q) && !q.own && fewSport(pg)) return Few.fewAsk(fewSport(pg), q.settle.points, q.pick || 1);
   if (!counted(q) || q.own) return q.ask;
   const st = q.settle;
   const m = isVotes(q) ? null : ((pg && pg.moments) || []).find((x) => x.id === st.moment);
@@ -2038,7 +2104,8 @@ function changeStates(spec, row, pg) {
     // B0: a control a limit of this couch or cast holds says so (limitsFor): its max, and why under its label.
     const lim = limitsFor(spec, pg);
     const controls = (c.controls || []).filter((k) => (!k.when || (on && k.when(spec, pg))) && (!k.kept || (on && k.kept(spec)))).map((k) => ({ ...k, value: on ? k.read(spec, pg) : k.def, ...(k.optionsFor ? { options: k.optionsFor(pg, spec) } : {}), ...(lim[`${c.id}.${k.id}`] ? { limit: lim[`${c.id}.${k.id}`] } : {}) }));
-    return { id: c.id, name: c.name, line: c.line, icon: c.icon, on, why, coming: c.coming || null, sheet: c.sheet || null, start: c.start || null, controls };
+    const [name, line] = (c.nameFor && c.nameFor(spec, pg)) || [c.name, c.line];
+    return { id: c.id, name, line, icon: c.icon, on, why, coming: c.coming || null, sheet: c.sheet || null, start: c.start || null, controls };
   });
 }
 const changeById = (id) => CHANGES.find((c) => c.id === id) || null;

@@ -8,7 +8,7 @@ Branch `rooms` (folder `C:\Users\conor\rfl-calls`), built 2026-12-23. **No migra
 1. **gameyourshow.com/play opens on a code:** four letters, your name, Play. Playing against the bots is under it.
 2. **gameyourshow.com/KQRM** is the same page with the letters in.
 3. **Start a room:** a football game that's on or within the hour, or last Sunday's played back in 20 minutes with no TV.
-4. **The lobby:** everybody's animal, a chat, standing on each other, and trivia about tonight's players. Whoever does best wears a paper crown.
+4. **The lobby:** everybody's face, a chat, standing on each other, and trivia about tonight's players. Whoever does best wears a paper crown.
    At half-time there's a round for the crown again, on the game's own card, for no points ([halftime-trivia.md](design-round/halftime-trivia.md)): the room and the page each need the other's new version for it, and without it
    half-time is as it was.
 5. **The same questions to everybody at once,** 200 points each, one table, who won. Each shuts as soon as everyone who's playing is in. The talk goes on under who won.
@@ -40,6 +40,28 @@ From this folder. Steps 1 to 4 change nothing anybody can see.
 4. **Caddy:** `bash scripts/server/caddy.sh` to see it, `--go` to put it there. It also gives /play a stricter rule about what the page may reach, rooms or none.
 5. **Open:** `. scripts/server/target.sh; gys_ssh 'sudo touch /opt/gys/rooms-on'`
 6. **Look:** /play on two phones, one of them on mobile data. Start a room on one, type its letters on the other, play a question.
+
+## A night kept (branch `kept-nights`)
+
+**Migration 0521** (it only adds: one table, `kept_nights`), **and a Caddyfile that has to go up by hand:** a release doesn't touch it.
+
+1. **The release:** `bash scripts/server/release.sh`, as ever.
+2. **Caddy, after it:** `bash scripts/server/caddy.sh` shows one change, `https://www.gameyourshow.com/api/party/` at the end of `connect-src`; `bash scripts/server/caddy.sh --go` puts it there with a reload.
+3. **It took,** if this prints the folder: `curl -s -D - -o /dev/null https://www.gameyourshow.com/play | grep -i content-security | grep -o "https://www.gameyourshow.com/api/party/"`. Nothing printed is the old file still.
+4. **Look,** signed in: /play has your name in it. A game with a friend to its end says "Kept in Your parties".
+
+**In either order nothing breaks.** The new file with the old page: the old page asks for nothing there. The new page with the old file: a night somebody signed in has played waits on their phone, and the app sends it as it's next opened; "I have an account" works, by way of the app; the couch line isn't there; and **Keep this night
+says there's no signal,** which is the one thing wrong with that order, so step 2 follows step 1 closely.
+
+**Back:** a release rolled back leaves the table and the rule where they are, and neither does anything. Nights waiting on phones go with the next release that knows them.
+
+## When the faces go up (branch `faces`)
+
+People at a party are the faces they've made, not animals, and the room checks what a phone sends against the lists. **Put the rooms up first** (`cd rooms && npx wrangler deploy`), then the release: a room from before throws a new
+page's face away and calls everybody Quick Owl, where the new room takes both.
+- **A party that's on while the rooms go up** keeps going: everybody in it is dealt a face, the same one on every new page, and a page from before goes on drawing the animals it knew.
+- **A page from before, in a new room,** sends its animal: it's dealt a face the new pages see, keeps "Quick Owl" for a name, and draws everybody else as one of eight animals (`room.ts` ANIMALS).
+- **Taken back:** the rooms can stay as they are; a page from before finds an animal kept beside the face on the phone (`src/play/keep.ts` writeMe).
 
 ## To turn it off
 

@@ -12,9 +12,11 @@ import { End } from "./end";
 import { scoreboard } from "./espn";
 import { Game, Landing } from "./game";
 import { KEPT, kept, keptCard } from "./kept";
-import { lastGame, lastRoom, newKey, played, readGame, readMe, writeMe, writeRoom, type Me } from "./keep";
+import { lastGame, lastRoom, newKey, wasInTonight, played, readGame, readMe, writeMe, writeRoom, type Me } from "./keep";
 import { anyone } from "./me";
 import { BASE } from "./base";
+import { isOver, readNight, sendWaiting } from "../lib/party";
+import { useHere, useLastNight } from "./here";
 import { Bar } from "./parts";
 import { MeContext } from "./pet";
 import { LEAGUE } from "./sports";
@@ -158,6 +160,18 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
     };
   }, [rooms]);
   /* eslint-enable react-hooks/set-state-in-effect */
+  // Signed in, out, or as somebody else, in the app or another tab: the door has whoever it is now. In a room you're who you came in as.
+  const here = useHere();
+  const [as, setAs] = useState<string | null>(null);
+  if (ready && where.at !== "room" && as !== (here ? JSON.stringify(here) : "")) {
+    if (as !== null) setMe(readMe() ?? anyone());
+    setAs(here ? JSON.stringify(here) : "");
+  }
+  // Nights of theirs that ended with no signal, or were left for good.
+  const mine = here?.id;
+  useEffect(() => {
+    if (mine) void sendWaiting(mine);
+  }, [mine]);
   const list = useList(ready && !event && where.at !== "room");
   const onMe = (m: Me) => {
     setMe(m);
@@ -233,7 +247,7 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
             <Landing card={{ teams: [{ name: "", color: null }, { name: "", color: null }] }} gone={false} late />
           </div>
         ) : !rooms ? (
-          <Door me={me} onMe={onMe} offer={offer} onPlay={play} />
+          <Door me={me} here={!!here} onMe={onMe} offer={offer} onPlay={play} />
         ) : (
           <Suspense fallback={<div className="min-h-[100svh]" />}>
             {where.at === "room" ? (
@@ -243,6 +257,7 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
             ) : (
               <Coded
                 base={rooms}
+                here={here?.id ?? null}
                 left={where.left}
                 me={me}
                 onMe={onMe}
@@ -264,18 +279,29 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
 }
 
 /** The door with the code first. */
-function Coded({ base, left, me, onMe, offer, onPlay, onJoin, onStart }: { base: string; /** The room they've just come out of. */ left?: string; me: Me | null; onMe: (m: Me) => void; offer: Offer | null; onPlay: (c: Card) => void; onJoin: (code: string) => void; onStart: () => void }) {
+function Coded({ base, here, left, me, onMe, offer, onPlay, onJoin, onStart }: { base: string; /** Whoever's signed in. */ here: string | null; /** The room they've just come out of. */ left?: string; me: Me | null; onMe: (m: Me) => void; offer: Offer | null; onPlay: (c: Card) => void; /** `instead`: in the door's own place, so Back isn't the door again. */ onJoin: (code: string, instead?: boolean) => void; onStart: () => void }) {
   const { code, setCode, back, look } = useCode(base);
   useEffect(() => {
     const at = left ?? lettersIn();
+    // Over, as far as this phone saw: its letters aren't asked about, which counts as a wrong guess, and by its own address it's straight to its last page.
+    const over = (c: string) => wasInTonight(c, Date.now()) && ((x) => !!x && isOver(x.night))(readNight(c));
+    if (at && over(at)) return left ? undefined : onJoin(at, true);
     const was = at ? "" : lastRoom(Date.now());
-    if (was) back(was);
-    else setCode(at);
+    if (!was) setCode(at);
+    else if (!over(was)) back(was);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the address's own letters, once: after that they're whoever's typing
   }, []);
+  // Its letters find nobody once it's over, and whoever was in it still has its last page. (Not as they come back out of it: they'd never be out.)
+  useEffect(() => {
+    if (!left && look && "why" in look && look.why === "none" && wasInTonight(tidy(code), Date.now())) onJoin(tidy(code), !!lettersIn());
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as it's known
+  }, [look]);
+  const last = useLastNight(here);
   return (
     <CodeDoor
       me={me}
+      here={!!here}
+      last={last && { teams: last.teams.map((t) => t[0]).join(" at "), open: () => onJoin(last.letters) }}
       onMe={onMe}
       offer={offer}
       onPlay={onPlay}
@@ -293,7 +319,7 @@ function Coded({ base, left, me, onMe, offer, onPlay, onJoin, onStart }: { base:
   );
 }
 
-const WHY = { lots: "That’s three rooms today from here, which is as many as anyone gets. Somebody else can start this one.", "full-day": "Rooms are full for today. You can still play on your own.", signal: "No signal. Try again once it’s back." };
+const WHY = { lots: "That’s three today from here, which is as many as anyone gets. Somebody else can start this one.", "full-day": "We’re full for today. You can still play on your own.", signal: "No signal. Try again once it’s back." };
 function Starting({ base, me, list, onBack, onRoom }: { base: string; me: Me | null; list: List | null; onBack: () => void; onRoom: (code: string) => void }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [why, setWhy] = useState<string | null>(null);

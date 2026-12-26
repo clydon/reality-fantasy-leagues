@@ -4,6 +4,7 @@ import { has } from "./game-page/compile";
 import type { GameView } from "./game-view";
 import { askLine, firstName, num, plural, type GlanceM } from "./glance";
 import type { StageStep } from "./slide-rows";
+import { yourTeam } from "./show-words";
 
 // What a game's page reads of its own rule from the game's view (lane 8, part 4; docs/design-round/l8-p4-page-shape.md): the line under its
 // name, who won each episode, when a race was won, how a guillotine's season is cut, what makes you win at the finale. Pure, for the tests;
@@ -20,11 +21,13 @@ export function headLine(wg: Pick<GameView, "page"> & Partial<Pick<GameView, "te
   // Nobody else in it (lane 7 part 19): what you do, and no winning over anyone.
   if (wg.table?.length !== 1) return line;
   return line
-    .replace(/ · (?:most points|most lines|the biggest bank|longest streak|the most valuable team) wins$/, "")
+    .replace(/ · (?:most points|most fantasy points|most lines|the biggest bank|longest streak|the most valuable team) wins$/, "")
     .replace(/ · last one standing$/, "")
     .replace(/(first to \S+) wins$/, "$1")
     .replace(/ · you win or lose together$/, wg.page.facts.lives ? ` · ${plural(wg.page.facts.lives, "life", "lives")}` : "");
 }
+/** A team by its size: "A team of 5", "One each", and "5 teams each" on a show whose people are teams (never "a team of 5 teams"). */
+const teamSays = (each: number, people: string) => (each === 1 ? "One each" : yourTeam({ people }) === "teams" ? `${num(each)} teams each` : `A team of ${num(each)}`);
 function headWords(wg: Pick<GameView, "page"> & Partial<Pick<GameView, "teams">>, episode: string, slots: number | null, words: { people: string; group: string }): string {
   const { page } = wg;
   const f = page.facts;
@@ -63,21 +66,23 @@ function headWords(wg: Pick<GameView, "page"> & Partial<Pick<GameView, "teams">>
             : page.rank === "total" && f.scoreBy !== "place"
               ? f.teams
                 ? `the best team ${wg.teams?.score === "mean" ? "average" : "total"} wins`
-                : "most points wins"
+                : f.scoreBy === "moments" && !f.some
+                  ? "most fantasy points wins"
+                  : "most points wins"
               : null);
   const does =
     page.get === "pick"
       ? (f.each ?? 1) === 1
         ? `Pick ${f.scoreBy === "survive" ? "who stays" : "someone"} ${each}`
         : `Pick ${num(f.each!)} ${words.people} ${each}`
-      : f.best
+      : f.best && f.best !== f.each
         ? `Your best ${num(f.best)} count ${each}`
         : (slots ?? f.start)
           ? `Start ${num((slots ?? f.start)!)} ${each}`
           : page.get === "draft" && f.each
             ? has(page, "move", "spread")
               ? `Someone from each ${words.group}`
-              : `A team of ${num(f.each)}`
+              : teamSays(f.each, words.people)
             : null;
   if (!does || page.get === "none" || page.get === "card" || page.get === "squares") return kind;
   if (f.scoreBy === "place") return `${does} · ${f.reverse ? "the sooner they go, the better" : "the longer they last, the better"}`;

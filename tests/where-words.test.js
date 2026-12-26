@@ -1,38 +1,37 @@
-// What moving where you are does, said before it's saved (src/new/watching/where-words.ts). Run with `npm test`.
+// What a move of where you are says before it's saved, and how far everybody else has got (src/new/watching/where-words.ts). `npm test`.
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("path");
-const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { outWords, runName, whereChange } = jiti("../src/new/watching/where-words.ts");
+const path = require("node:path");
+const jiti = require("jiti")(__filename, { interopDefault: true, alias: { "@": path.join(__dirname, "..", "src") } });
+const { runName, whereChange, farWords } = jiti("../src/new/watching/where-words.ts");
 
-const show = { one: (n) => `Episode ${n}`, many: "Episodes", named: false };
-const team = { one: (n) => ["", "Chiefs at Bills", "Jets at Chiefs", "Chiefs at Broncos"][n], many: "Games", named: true };
+const show = { one: (n) => `Episode ${n}`, many: "Episodes", named: false, plays: false };
+const team = { one: (n) => ["", "Rays at Brewers", "Chiefs at Bills", "Jets at Bills"][n], many: "Games", named: true, plays: false };
 
-test("what's out: of how many where that's known, in the show's own word", () => {
-  assert.equal(outWords({ aired: 4, total: 16 }), "4 of 16 episodes out");
-  assert.equal(outWords({ aired: 14, total: 14 }), "All 14 episodes out");
-  assert.equal(outWords({ aired: 1, total: null }), "1 episode out so far");
-  assert.equal(outWords({ aired: 3, total: 7, episodeWord: "Game" }), "3 of 7 games out");
-  assert.equal(outWords({ aired: 0, total: 16 }), null);
-});
-
-test("a run of episodes as people say it", () => {
+test("a run of episodes, by number; of a team's games, by name or by how many", () => {
   assert.equal(runName(7, 7, show), "Episode 7");
   assert.equal(runName(7, 8, show), "Episodes 7 and 8");
   assert.equal(runName(7, 12, show), "Episodes 7 to 12");
-  assert.equal(runName(1, 2, team), "Chiefs at Bills and Jets at Chiefs");
-  assert.equal(runName(1, 3, team), "Chiefs at Bills to Chiefs at Broncos");
+  assert.equal(runName(2, 2, team), "Chiefs at Bills");
+  assert.equal(runName(1, 3, team), "3 games");
 });
 
-test("forward says what you'll be shown, in your games where you play", () => {
-  assert.equal(whereChange(6, 7, { ...show, plays: true }), "Shows Episode 7’s results, in all your games.");
-  assert.equal(whereChange(5, 8, { ...show, plays: true }), "Shows the results of Episodes 6 to 8, one at a time, in all your games.");
-  assert.equal(whereChange(6, 7, { ...show, plays: false }), "Shows you Episode 7: what happened, the stats, what was said.");
+test("going on shows, going back hides again", () => {
+  assert.equal(whereChange(6, 9, show), "Shows Episodes 7 to 9");
+  assert.equal(whereChange(6, 7, show), "Shows Episode 7");
+  assert.equal(whereChange(6, 5, show), "Hides Episode 6 again");
+  assert.equal(whereChange(6, 4, show), "Hides Episodes 5 and 6 again");
+  assert.equal(whereChange(6, 0, show), "Hides all 6 again");
+  assert.equal(whereChange(1, 0, show), "Hides Episode 1 again");
+  assert.equal(whereChange(6, 6, show), "");
+  assert.equal(whereChange(0, 2, team), "Shows 2 games");
 });
 
-test("back says what's hidden again; staying says nothing", () => {
-  assert.equal(whereChange(7, 6, { ...show, plays: true }), "Hides Episode 7 again.");
-  assert.equal(whereChange(7, 4, { ...show, plays: false }), "Hides Episodes 5 to 7 again.");
-  assert.equal(whereChange(7, 0, { ...show, plays: false }), "Hides every one of them again.");
-  assert.equal(whereChange(7, 7, { ...show, plays: true }), "");
+test("on a season you play, going on is its reveal, one at a time", () => {
+  assert.equal(whereChange(7, 8, { ...show, plays: true }), "Its reveal is next");
+  assert.equal(whereChange(7, 9, { ...show, plays: true }), "Their reveals are next");
+});
+
+test("everybody else by what they've still to watch, never as behind", () => {
+  assert.deepEqual([0, 4, 8, 9, 10].map((n) => farWords(n, 9)), ["Not started", "5 to watch", "1 to watch", "All caught up", "All caught up"]);
 });

@@ -1,6 +1,7 @@
 import StateLogic from "@/lib/game/state-logic.js";
 import { once } from "./request-once";
 import * as Spec from "@/lib/game/game-spec/index.js";
+import { draftKindOf } from "@/lib/game/action-items.js";
 import { asItStands, finaleEpisode, keepsAnswers, leagueAnswers, storedAnswers, type AnswerRow } from "./answer-points";
 import { sheetOf } from "./answers";
 import { gameView, weekProgress, type GameRefIn, type GameView, type UserOf, type WeekProgress } from "@/lib/game/game-view";
@@ -74,39 +75,6 @@ async function seatsIn(userId: string, leagueIds: string[]) {
     }
   }
   return { mine, users, marks };
-}
-
-/**
- * A waiver moment you've reached (docs/PLAN-own-pace-games.md, sync point 2): the earliest episode up to your mark where someone's
- * team lost a person and its waiver week hasn't settled, in a game with exclusive teams and waivers. Who isn't there yet (its
- * people, by their marks; computer players keep pace), and whether its week is on.
- */
-function gatherOf(state: LeagueState, mark: number | null, me: string): NonNullable<GameView["pace"]>["gather"] {
-  const G = StateLogic.GhostLogic;
-  const W = StateLogic.WaiverLogic;
-  if (!G.draftsTogether(state) || !G.draftDone(state) || !W.enabled(state) || mark === null) return null;
-  const start = StateLogic.startEpisode(state) ?? 1;
-  const periods = W.periods(state);
-  for (let n = start; n <= mark; n++) {
-    const ep = state.episodes.find((e) => e.number === n);
-    if (!ep) continue;
-    // Waivers that start with a later stage (Outlast's refill at the merge): a loss before it waits for that window, never for the
-    // others to gather (round e3o: "Waivers after Episode 2 · Wait for everyone else · Waiting on ." stood until the finale's eve).
-    if (W.waiting(state, n)) continue;
-    const week = periods.find((p) => p.episode === n);
-    if (week && week.phase !== "open") continue;
-    // A game that replaces nobody outside its windows (the merge's refill done): a loss with no week for it waits for nothing (round
-    // e3o: after the merge's window ran, an Ep 9 loss brought "Wait for everyone else · Waiting on ." back until the finale's eve).
-    if (!week && W.replaceRule(state) === "never") continue;
-    const lost = state.castaways.filter((c) => c.exitEpisodeId === ep.id && W.lossOpen(state, c));
-    if (!lost.length) continue;
-    const waiting = state.players
-      .filter((p) => p.id !== me && !p.automated && !p.disabled && p.lateJoin && (p.lateJoin.seenThrough ?? (p.lateJoin.startEpisode ?? 1) - 1) < n)
-      .map((p) => p.name);
-    const teamOf = (c: (typeof lost)[number]) => state.players.find((p) => p.id === (c.ownerIds ?? [])[0])?.name ?? "someone";
-    return { episode: n, lost: lost.map((c) => ({ name: c.name, team: teamOf(c), yours: (c.ownerIds ?? []).includes(me) })), waiting, open: !!week && !waiting.length };
-  }
-  return null;
 }
 
 /**
@@ -852,12 +820,15 @@ async function readViewWithCalls(user: SessionUser, seasonId: string, h: GameHer
     const G = StateLogic.GhostLogic;
     const start = G.lateJoinOf(h.state, h.playerId)?.startEpisode;
     const pool = G.needsTeam(h.state, h.playerId) && Number.isInteger(start) ? G.draftPool(h.state, start as number, !G.sharedJoin(h.state)) : null;
+    const draft = G.draftsTogether(h.state) && !G.draftDone(h.state) ? (StateLogic.DraftLogic.isStarted(h.state) ? "live" : "waiting") : null;
+    const kind = draft ? draftKindOf(h.state) : null;
     view.pace = {
       others: othersIn(h.state, h.playerId, h.marks),
       last: Math.max(0, ...h.state.episodes.map((e) => e.number)),
-      team: pool ? { need: Math.min(G.teamSize(h.state), pool.length), pool } : null,
-      draft: G.draftsTogether(h.state) && !G.draftDone(h.state) ? (StateLogic.DraftLogic.isStarted(h.state) ? "live" : "waiting") : null,
-      gather: gatherOf(h.state, h.mark, h.playerId),
+      team: pool ? { need: Math.min(G.teamSize(h.state), pool.length), pool, ...teamBudget(h.state, start as number, pool) } : null,
+      draft,
+      ...(draft ? { by: kind === "draw" ? "hat" : kind === "auction" ? "bids" : "turns" } : {}),
+      ...(kind === "auction" ? { yours: StateLogic.AuctionLogic.hasLocked(h.state, h.playerId) } : {}),
     };
   }
   // A game that starts when a phase does (step A3 of docs/PLAN-start-a-game-gpt.md): the phase by name, from its rulebook.
@@ -895,6 +866,17 @@ async function readViewWithCalls(user: SessionUser, seasonId: string, h: GameHer
     if (picked) view.winners = picked;
   }
   return view;
+}
+
+/** What a team to pick has to spend, and what each of `pool` costs then: the prices as they stood before `start`, by the check the pick is held to
+ *  (GhostLogic.teamAt). Nothing for a game that prices nobody. */
+function teamBudget(state: LeagueState, start: number, pool: string[]): { budget?: { total: number; price: Record<string, number> } } {
+  if (!StateLogic.BudgetLogic.priced(state)) return {};
+  const then = StateLogic.SpoilerLogic.viewThrough(state, Math.max(0, start - 1));
+  const total = StateLogic.BudgetLogic.cap(then);
+  if (total === null) return {};
+  const prices = StateLogic.PriceLogic.prices(then);
+  return { budget: { total, price: Object.fromEntries(pool.map((id) => [id, prices.get(id) ?? 0])) } };
 }
 
 function refOf(g: Game): GameRefIn {

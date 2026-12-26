@@ -30,7 +30,8 @@ import type { SportsProvider } from "./types";
 // held back for a hidden score: the client holds a game's result exactly where it holds its score (scores.tsx useGameScore), and the
 // record counts only what it shows. Read whole each time (a game costs about 10 ms twice: its view and its grade).
 
-export type PickOutcome = "right" | "wrong" | "off" | "waiting";
+/** "counted": one of several whose stats add up (Pick a few), worth what they did, nobody right or wrong. */
+export type PickOutcome = "right" | "wrong" | "off" | "waiting" | "counted";
 
 /** One answer of yours, about one game. */
 export interface SportPick {
@@ -61,6 +62,8 @@ export interface SportPick {
   outcome: PickOutcome;
   /** Off because a player its question names never got into the game (lane 6 part 63): who, by surname. */
   sat?: string[];
+  /** One of several whose stats add up (Pick a few): `points` is what they were worth to you. */
+  sum?: true;
   /** What it earned (null: counted on the question's whole, a week's pick). */
   points: number | null;
 }
@@ -316,6 +319,12 @@ export async function sportPart(h: { leagueId: string; state: LeagueState; playe
         for (const x of a.answer) {
           const id = named(x);
           if (!id) continue;
+          // What they do adds up: nobody's right or wrong, each worth what they did.
+          if (q.settle?.by === "stat" && q.settle.take === "sum") {
+            const worth = v?.state === "known" ? Math.round((v.worth?.[id] ?? 0) * q.points * 100) / 100 : null;
+            picks.push({ q: q.id, answer: q.answer, event: null, mine: id, name: cast.get(id) ?? null, number: numberOf(id), last: lastOf(id), line: null, outcome: !v || v.state === "waiting" ? "waiting" : v.state === "off" ? "off" : "counted", points: worth, sum: true, episode: a.episode });
+            continue;
+          }
           const each = !v || v.state === "waiting" ? "waiting" : v.state === "off" ? "off" : v.right.includes(id) ? "right" : "wrong";
           picks.push({ q: q.id, answer: q.answer, event: null, mine: id, name: cast.get(id) ?? null, number: numberOf(id), last: lastOf(id), ...ofStat(q, id), line: null, outcome: each, points: each === "right" ? q.points : each === "wrong" ? 0 : null, episode: a.episode });
         }
@@ -440,7 +449,7 @@ export function resultFrom(p: SportPart, game: { leagueId: string; name: string 
     winners: p.winners.map((w) => ({ id: idOf(w), name: w.name, you: w.you, bot: w.bot })),
     seats: p.seats ?? [],
     level: p.level,
-    picks: p.picks.map((x) => ({ q: x.q, answer: x.answer, event: x.episode === null ? x.event : (one ?? events.byEp.get(x.episode)?.[0] ?? null), mine: x.mine, name: x.name, ...(x.number ? { number: x.number } : {}), ...(x.last ? { last: x.last } : {}), line: x.line, ...(x.asked ? { asked: x.asked } : {}), ...(x.stat ? { stat: x.stat, of: x.of } : {}), ...(x.sat ? { sat: x.sat } : {}), outcome: x.outcome, points: x.points })),
+    picks: p.picks.map((x) => ({ q: x.q, answer: x.answer, event: x.episode === null ? x.event : (one ?? events.byEp.get(x.episode)?.[0] ?? null), mine: x.mine, name: x.name, ...(x.number ? { number: x.number } : {}), ...(x.last ? { last: x.last } : {}), line: x.line, ...(x.asked ? { asked: x.asked } : {}), ...(x.stat ? { stat: x.stat, of: x.of } : {}), ...(x.sat ? { sat: x.sat } : {}), ...(x.sum ? { sum: true as const } : {}), outcome: x.outcome, points: x.points })),
     asks: p.asks,
     ...(p.cats ? { cats: p.cats } : {}),
     ...(p.squares ? { squares: p.squares } : {}),

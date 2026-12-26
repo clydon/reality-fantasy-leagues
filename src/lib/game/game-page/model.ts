@@ -65,7 +65,7 @@ export interface HeroM {
 
 /** Where the strip goes: Your moves at a tab, a page (the draft room, Waivers), the questions (on this page or their sheet), the
  *  bingo card, Call it. */
-export type Go = { tab: "lineup" | "pool" | "outlast" } | { href: string } | { sheet: true } | { bingo: number } | { call: number } | { twist: true } | { slots: true } | null;
+export type Go = { tab: "lineup" | "pool" | "outlast" } | { href: string } | { pick: true } | { sheet: true } | { bingo: number } | { call: number } | { twist: true } | { slots: true } | null;
 
 export interface StripM {
   kind: "move" | "answers" | "bingo" | "calls" | "twist" | "slots" | "out" | "set" | "over" | "start";
@@ -132,7 +132,7 @@ export interface MoveIn {
   title: string;
   line: string;
   due: boolean;
-  go: { tab: "lineup" | "pool" | "outlast" } | { href: string };
+  go: { tab: "lineup" | "pool" | "outlast" } | { href: string } | { pick: true };
 }
 
 export interface PageContext {
@@ -421,7 +421,7 @@ function stripOf(g: GameView, page: GamePage, phase: Phase, ctx: PageContext): S
     const called = named ? calledOf(g.cast.find((c) => c.name === named) ?? { name: named }) : null;
     return { kind: "answers", tag: "Set", tone: "quiet", title: called ? `Your call: ${called}` : g.sheet.of === 1 ? "Your answer is in" : `Your ${g.sheet.of} answers are in`, line: g.sheet.games?.next ? "Change each pick until its game starts" : lock ? `Change until ${lock}` : "Change until it locks", due: false, inPlace, go: { sheet: true } };
   }
-  if (g.bingo?.open) return { kind: "bingo", tag: "Bingo", tone: "chy", title: `Your card for ${epName(ctx.words, g.bingo.episode)}`, line: `Tick it as it airs · ${plural(g.bingo.ticked, "square")} so far`, due: true, inPlace: false, go: { bingo: g.bingo.episode } };
+  if (g.bingo?.open && !g.bingo.none) return { kind: "bingo", tag: "Bingo", tone: "chy", title: `Your card for ${epName(ctx.words, g.bingo.episode)}`, line: `Tick it as it airs · ${plural(g.bingo.ticked, "square")} so far`, due: true, inPlace: false, go: { bingo: g.bingo.episode } };
   if (g.call?.open && g.call.made < g.call.of) return { kind: "calls", tag: "Your calls", tone: "chy", title: `${plural(g.call.of - g.call.made, "call")} for ${epName(ctx.words, g.call.episode)}`, line: g.call.airsAt ? `Locks ${ctx.when(g.call.airsAt)}` : "Before it airs", due: true, inPlace: false, go: { call: g.call.episode } };
   // A draft that hasn't started and isn't yours to start: tagged as the draft, not "Set" (nothing of yours is set yet).
   if (m) return { kind: "move", tag: m.kind === "draft" ? "Draft" : "Set", tone: "quiet", title: m.title, line: m.line, due: false, inPlace: false, go: m.go };
@@ -571,7 +571,7 @@ export function chipsOf(page: GamePage, line: string, twists?: GameView["twists"
   add(has(page, "move", "vote"), "The couch votes");
   add(has(page, "move", "host"), "A host writes the card");
   add(has(page, "move", "squares"), "Squares");
-  add(has(page, "move", "waivers"), f.refill ? (/merge/i.test(f.refill) ? "Refill at the merge" : "A refill later") : "Waivers");
+  add(has(page, "move", "waivers"), f.refill ? (/merge/i.test(f.refill) ? "Refill at the merge" : "A refill later") : f.asYouGo ? "Replacements" : "Waivers");
   add(has(page, "rider", "beat"), "Beat the bot");
   add(has(page, "rider", "stake") && !!f.bank, `A bank of ${f.bank}`);
   // A tag the short line already says goes ("3 lives" beside "· 3 lives", "The cut" beside "Lowest score is cut", "Buy back in"

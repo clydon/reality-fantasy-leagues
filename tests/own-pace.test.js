@@ -215,8 +215,8 @@ test("3a: someone who started after your week holds nobody in your copy", () => 
 const G2 = require("../src/lib/game/game-spec/index.js");
 const Waivers = require("../src/lib/server/waivers.js");
 
-/** An exclusive Outlast (snake, 2 each) made own-pace from `from` on a played-out season, waivers on when `waivers`. */
-function exclusiveOutlast({ from = 3, waivers = false, n = 12, eps = 8 } = {}) {
+/** An exclusive Outlast (snake, 2 each) made own-pace from `from` on a played-out season, waivers on when `waivers`; `get`: teams that come another way. */
+function exclusiveOutlast({ from = 3, waivers = false, n = 12, eps = 8, get = null } = {}) {
   const s = S.defaultState();
   S.updateSettings(s, "showId", "survivor");
   S.updateSettings(s, "leagueTypeId", "classic-draft");
@@ -226,7 +226,7 @@ function exclusiveOutlast({ from = 3, waivers = false, n = 12, eps = 8 } = {}) {
     { id: "bot", name: "Bot", color: "#00f", active: true, disabled: false, automated: true },
   ];
   S.updateSettings(s, "setupComplete", true);
-  const spec = { preset: "outlast", span: { from, to: null }, get: { by: "draft", each: 2, order: "snake", own: "exclusive" } };
+  const spec = { preset: "outlast", span: { from, to: null }, get: get ?? { by: "draft", each: 2, order: "snake", own: "exclusive" } };
   if (waivers) spec.extras = { waivers: { ...G2.NO_WAIVERS, replace: "always" } };
   assert.deepEqual(S.setGame(s, spec, { ctx: CTX }), []);
   for (let k = 1; k <= eps; k++) {
@@ -258,6 +258,39 @@ test("sync point 1: exclusive teams draft together, the bot drafting from the ca
   assert.equal(ownedBy(s, "bot").length, 2);
 });
 
+test("sync point 1, out of a hat: dealt from the cast as it stood before the start, on a season with nobody left in it (BACKLOG 482)", () => {
+  const all = { n: 8, eps: 8, get: { by: "draft", each: 2, order: "draw", own: "exclusive" } };
+  const s = exclusiveOutlast({ ...all, from: 3 });
+  assert.equal(s.castaways.filter((c) => c.status === "active").length, 0, "everybody's gone by the end");
+  assert.equal(GhostLogic.draftDone(s), false);
+  S.forceStartDraft(s);
+  assert.equal(GhostLogic.draftDone(s), true, "drawn as it's asked");
+  const dealt = [...ownedBy(s, "ann"), ...ownedBy(s, "bot")];
+  assert.deepEqual([ownedBy(s, "ann").length, ownedBy(s, "bot").length], [2, 2]);
+  assert.ok(!dealt.includes(s.castaways[0].id) && !dealt.includes(s.castaways[1].id), "nobody who'd gone before Episode 3");
+  // One nobody's asked to draw is never drawn by a write or a look.
+  const waits = exclusiveOutlast(all);
+  assert.equal(S.DrawLogic.settle(waits), false);
+  assert.equal(S.DrawLogic.drawn(waits), false);
+});
+
+test("sync point 1, an auction: open till everybody's bids are in, on the cast as it stood before the start, and never a word of who leaves later (BACKLOG 482)", () => {
+  const s = exclusiveOutlast({ n: 8, eps: 8, get: { by: "draft", each: 2, order: "auction", own: "exclusive", budget: { total: 20 } } });
+  const A = S.AuctionLogic;
+  const sheet = (...is) => is.map((i) => ({ castawayId: s.castaways[i].id, bid: 5 }));
+  assert.match(A.validateBids(s, "ann", sheet(4)), /hasn't opened/);
+  S.forceStartDraft(s);
+  assert.equal(A.due(s, Date.now()), false, "its first episode aired long ago, and that closes nothing");
+  assert.equal(A.validateBids(s, "ann", sheet(4, 5)), null, "two who go home in Episodes 5 and 6 are there to be bid on");
+  assert.equal(A.validateBids(s, "ann", sheet(1)), "C1 is already out", "one who'd gone before Episode 3 isn't");
+  const bot = Bots.auctionBids(s);
+  assert.equal(bot.length, 1, "the computer player bids too");
+  assert.ok(bot[0].bids.every((x) => ![s.castaways[0].id, s.castaways[1].id].includes(x.castawayId)));
+  assert.equal(A.settle(s, { ann: sheet(4, 5), bot: bot[0].bids }), true);
+  assert.equal(GhostLogic.draftDone(s), true);
+  assert.deepEqual([ownedBy(s, "ann").length, ownedBy(s, "bot").length], [2, 2], "and everybody has a team");
+});
+
 test("asking whether the draft's done writes nothing: whoever joined before it is put in its order on a copy (a page's reads share the state)", () => {
   const s = exclusiveOutlast();
   s.draftOrder = ["ann", "bot"];
@@ -271,40 +304,93 @@ test("asking whether the draft's done writes nothing: whoever joined before it i
   assert.deepEqual(s.draftOrder, ["ann", "bot"]);
 });
 
-test("sync point 2: a waiver moment opens a week on the cast as it stood then, only once everyone's there, and settles", async () => {
+/** Ann with C3 (who goes home in Episode 4) and somebody who lasts, and the computer player's two; both of them on Episode 4. */
+function lostOneIn4() {
   const s = exclusiveOutlast({ waivers: true });
   s.draftOrder = ["ann", "bot"];
   s.draftForceStarted = true;
-  // ann takes C3 (goes home in Episode 4) and someone still free who lasts (C8 on: past the episodes played here); the bot its two.
   S.draftToCurrentTurn(s, s.castaways[3].id);
   Bots.run(s);
   S.draftToCurrentTurn(s, s.castaways.slice(8).find((c) => !(c.ownerIds || []).length).id);
   Bots.run(s);
   assert.equal(GhostLogic.draftDone(s), true);
+  return s;
+}
+const on4 = (s) => ((GhostLogic.lateJoinOf(s, "ann").seenThrough = 4), Bots.catchUpTo(s, 4));
+
+test("one-of-a-kind teams: nobody waits for anybody; a place is theirs to fill as they get to the episode that emptied it, on the cast as it stood then", async () => {
+  const A = S.AsYouGoLogic, s = lostOneIn4();
   const client = { query: async () => ({ rows: [] }) };
-  // Nobody's past Episode 2 yet: nothing to open.
   assert.deepEqual(await Waivers.syncWaivers(client, "L", s, Date.now()), []);
-  // ann reveals 3 and 4 (C3 goes home in 4): ann's there, so the week opens at 4 (the bot keeps pace).
-  GhostLogic.lateJoinOf(s, "ann").seenThrough = 4;
-  Bots.catchUpTo(s, 4);
-  const ev = await Waivers.syncWaivers(client, "L", s, Date.now());
-  assert.deepEqual(ev.map((e) => [e.type, e.episode]), [["opened", 4]]);
-  const week = S.WaiverLogic.current(s);
-  assert.equal(week.episode, 4, "the week is Episode 4's, not the season's end");
-  assert.equal(S.WaiverLogic.replacementsOwed(Waivers.pacedCopy(s), "ann", week).count, 1, "ann owes one, on the cast at 4");
-  // Its time runs out (no claim): it settles.
-  const later = Date.now() + 48 * 3600 * 1000;
-  const ev2 = await Waivers.syncWaivers(client, "L", s, later);
-  assert.ok(ev2.some((e) => e.type === "processed" && e.episode === 4), JSON.stringify(ev2));
-  // Everyone moves on past it: the week closes, ann's empty spot filled from who was still in.
-  GhostLogic.lateJoinOf(s, "ann").seenThrough = 5;
-  Bots.catchUpTo(s, 5);
-  const ev3 = await Waivers.syncWaivers(client, "L", s, later + 60 * 1000);
-  assert.ok(ev3.some((e) => e.type === "closed" && e.episode === 4), JSON.stringify(ev3));
-  const mine = ownedBy(s, "ann");
+  on4(s);
+  assert.deepEqual(await Waivers.syncWaivers(client, "L", s, Date.now()), [], "no week, whatever the season has played");
+  assert.equal(S.WaiverLogic.current(s), null);
+  assert.deepEqual(A.open(s, "ann", 4).lossIds, [s.castaways[3].id]);
+  // Moving on without picking: filled from who was still in then.
+  assert.equal(A.moveOn(s, "ann", 4, 5).length, 1);
+  const mine = ownedBy(s, "ann"), goneBy4 = s.castaways.slice(0, 4).map((c) => c.id);
   assert.equal(mine.length, 2, "two again");
-  const goneBy5 = s.castaways.slice(0, 5).map((c) => c.id);
-  assert.ok(mine.every((id) => !goneBy5.includes(id)), "the replacement was still in");
+  assert.ok(mine.every((id) => !goneBy4.includes(id)), "somebody who was still in, as far as she'd seen");
+});
+
+test("teams out of a hat, or by bids: nothing's asked till there's a team; then somebody new is theirs as they get there, never one the other drafted and still has", async () => {
+  const A = S.AsYouGoLogic, client = { query: async () => ({ rows: [] }) };
+  for (const order of ["draw", "auction"]) {
+    const s = exclusiveOutlast({ n: 12, eps: 12, waivers: true, get: { by: "draft", each: 2, order, own: "exclusive", ...(order === "auction" ? { budget: { total: 20 } } : {}) } });
+    const at = (n) => ((GhostLogic.lateJoinOf(s, "ann").seenThrough = n), Bots.catchUpTo(s, n));
+    assert.equal(A.on(s), true, order);
+    assert.equal(A.window(s, "ann", null, Date.now()), null, `${order}: before there's a team`);
+    assert.equal(A.open(s, "ann", 2).count, 0);
+    assert.deepEqual(await Waivers.syncWaivers(client, "L", s, Date.now()), []);
+    // The computer player with C10 and C11, who last longest; Ann with C3 and C4, who go in Episodes 4 and 5.
+    S.forceStartDraft(s);
+    if (order === "draw") {
+      assert.equal(GhostLogic.draftDone(s), true);
+      const give = { ann: [3, 4], bot: [10, 11] };
+      for (const c of s.castaways) c.ownerIds = [];
+      for (const [who, is] of Object.entries(give)) for (const i of is) s.castaways[i].ownerIds = [who];
+      s.draftLog = Object.entries(give).flatMap(([playerId, is]) => is.map((i) => ({ playerId, castawayId: s.castaways[i].id, drawn: true }))).map((x, i) => ({ n: i + 1, at: "2026-12-25T00:00:00Z", ...x }));
+    } else assert.equal(S.AuctionLogic.settle(s, { ann: [3, 4].map((i) => ({ castawayId: s.castaways[i].id, bid: 5 })), bot: [10, 11].map((i) => ({ castawayId: s.castaways[i].id, bid: 5 })) }), true);
+    const id = (i) => s.castaways[i].id;
+    assert.deepEqual([ownedBy(s, "ann").sort(), ownedBy(s, "bot").sort()], [[id(3), id(4)].sort(), [id(10), id(11)].sort()], order);
+    at(3);
+    assert.equal(A.open(s, "ann", 3).count, 0, `${order}: nobody of hers has gone yet, whatever the season has played`);
+    at(4);
+    assert.deepEqual(A.open(s, "ann", 4).lossIds, [id(3)], order);
+    const free = S.MidSeasonLogic.availableFor(A.copyAt(s, "ann", 4), "ann", "replace").map((c) => c.id);
+    assert.ok(!free.includes(id(10)) && !free.includes(id(11)), `${order}: nobody the computer player drafted and still has`);
+    assert.equal(A.take(s, "ann", 4, id(3), id(10)).error, "Bot has C10");
+    const got = A.take(s, "ann", 4, id(3), id(7));
+    assert.equal(got.error, undefined, got.error);
+    assert.deepEqual(ownedBy(s, "ann").sort(), [id(4), id(7)].sort(), order);
+    // On she goes, and forgets: the best one free as each of hers goes, from who was still in then.
+    at(5);
+    assert.equal(A.moveOn(s, "ann", 5, 6).length, 1, order);
+    assert.equal(ownedBy(s, "ann").length, 2);
+  }
+});
+
+test("a week that was open as it went over to that: what somebody had claimed in it is their pick now, theirs to change, and it's the last", async () => {
+  const A = S.AsYouGoLogic, kind = A.kind, s = lostOneIn4();
+  on4(s);
+  // As its weeks used to run: one opens at the episode they've both reached, and Ann claims somebody.
+  let claims = [];
+  const client = { query: async (sql) => ({ rows: /^SELECT \*/.test(sql) ? claims : [] }) };
+  A.kind = () => false;
+  try {
+    assert.deepEqual((await Waivers.syncWaivers(client, "L", s, Date.now())).map((e) => [e.type, e.episode]), [["opened", 4]]);
+  } finally {
+    A.kind = kind;
+  }
+  const free = s.castaways.slice(8).find((c) => !(c.ownerIds || []).length).id;
+  claims = [{ player_id: "ann", pairs: [{ addId: free, dropId: s.castaways[3].id }] }];
+  await Waivers.syncWaivers(client, "L", s, Date.now());
+  assert.ok(ownedBy(s, "ann").includes(free), "who she'd claimed");
+  assert.deepEqual(A.made(s, "ann", 4).map((tx) => [tx.addedCastawayId, tx.via, tx.waited]), [[free, "pick", true]]);
+  assert.equal(S.WaiverLogic.current(s), null);
+  claims = [];
+  assert.deepEqual(await Waivers.syncWaivers(client, "L", s, Date.now()), [], "and no more of them");
+  assert.equal(S.WaiverLogic.periods(s).length, 0, "nothing of it is left but her pick");
 });
 
 // ---- One person at their own pace on a live game (the user, 2026-11-09): Backstage's "Plays at their own pace" ----

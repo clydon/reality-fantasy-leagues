@@ -4,6 +4,8 @@ import { glanceCats, nowFor } from "@/lib/sports/categories-view";
 import { CategoryStrip } from "../sports/categories";
 import { stakeWords } from "@/lib/sports/game-glance";
 import { startWord } from "@/lib/sports/make-game";
+import { countsOf } from "@/lib/sports/fantasy";
+import { CountsLine } from "../sports/counts";
 import { bySlots, slotsFor, slotWord } from "./slot-words";
 import { leadLine, statWords } from "@/lib/sports/box-words";
 import { useWeekShow } from "../sports/week-show";
@@ -562,9 +564,9 @@ export function ResultSquare({ r }: { r: "win" | "loss" | "tie" | "quiet" | "fin
   return <b className={`type-num grid size-6 flex-none place-items-center rounded-[2px] text-num-row ${r === "win" ? "bg-good text-good-foreground" : r === "quiet" ? "border border-dashed border-edge text-muted-foreground" : "bg-input text-foreground"}`}>{t}</b>;
 }
 
-/** The waiver week in a line (an exclusive draft's): who you lost and that you're owed one, your claim once it's in, what the
- *  week gave you once it ran (and why, when it wasn't your first choice). Null when there's no week, or shared teams. */
-export function waiverLine(ww: WaiverWeek | undefined, g: GameView, when: (iso: string) => string, words: ShowData["words"], short?: boolean): string | null {
+/** A sport's waiver week in a line (one-of-a-kind teams): your claim once it's in, what the week gave you once it ran (and why, when it wasn't your first
+ *  choice). Null when there's no week, or shared teams. */
+export function waiverLine(ww: WaiverWeek | undefined, g: GameView, when: (iso: string) => string): string | null {
   if (!ww || ww.shared || !ww.period || ww.revealFirst !== null) return null;
   const name = (id: string | undefined) => castName(faceIn(g, id ?? "") ?? ww.free.find((f) => f.id === id), g) || "someone";
   if (ww.stage === "open") {
@@ -573,15 +575,13 @@ export function waiverLine(ww: WaiverWeek | undefined, g: GameView, when: (iso: 
       const order = spot.addIds.slice(0, 2).map((id) => name(id));
       return `Your claim is in: ${order[0]} first${order[1] ? `, then ${order[1]}` : ""}${ww.period.due ? ` · claims run ${when(ww.period.due)}` : ""}`;
     }
-    if (ww.replace.length) return `${name(ww.replace[0])} went home in ${epName(words, ww.period.episode, "short")}.${short ? "" : " You're owed a replacement."}`;
     return null;
   }
   if (ww.stage === "processed" && ww.run && ww.run.episode === ww.period.episode) {
     const mine = ww.run.moves.find((m) => m.you && m.add);
     if (mine?.add) {
       const why = mine.choice && mine.choice > 1 && mine.why ? `, your ${mine.why.replace(/\.?$/, ".").replace(/^(\d+\w+) choice: /, "$1 choice: ")}` : ".";
-      const early = ww.period.due && Date.parse(ww.run.at) < Date.parse(ww.period.due) ? " It ran early: everyone owed one had claimed." : "";
-      return `You got ${castName(faceIn(g, mine.add.id) ?? mine.add, g)}${why}${early}`;
+      return `You got ${castName(faceIn(g, mine.add.id) ?? mine.add, g)}${why}`;
     }
   }
   return null;
@@ -593,13 +593,15 @@ export function waiverLine(ww: WaiverWeek | undefined, g: GameView, when: (iso: 
 /** A multiplier as a person reads it: 2, 1½. */
 const timesSay = (x: number) => (Number.isInteger(x) ? String(x) : Number.isInteger(x * 2) ? `${Math.floor(x) || ""}½` : String(x));
 
-export function YourTeam({ g, words, onFace, onSheet, held = false, league = null }: { g: GameView; words: ShowData["words"]; onFace: (id: string) => void; onSheet: () => void; held?: boolean; league?: string | null }) {
+export function YourTeam({ g, words, onFace, onSheet, held = false, league = null, noCounts = false }: { g: GameView; words: ShowData["words"]; onFace: (id: string) => void; onSheet: () => void; held?: boolean; league?: string | null; noCounts?: boolean }) {
   const r = g.you;
   // BACKLOG 471 (13): a whole team's captain (a sport's draft where everyone counts: no lineup), named here until the game starts,
   // one tap on whoever you want, with Undo; their points shown as they count.
   const cap = !g.lineup && g.twists?.captain?.epId ? g.twists.captain : null;
   // A sport's categories game scores no points (lane 6 S4): each player's stat line, never a column of zeros or a total.
   const cats = !!g.categories;
+  // What its points are ("Fantasy points, Half PPR"); a game on one matchup says it over everyone's teams (one-matchup.tsx).
+  const counts = noCounts ? null : countsOf(league, g.scoring);
   const client = useQueryClient();
   const [naming, setNaming] = useState<string | null>(null);
   const nameCaptain = async (id: string, undoing = false) => {
@@ -654,6 +656,11 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
           <ChevronRight className="size-4" aria-hidden />
         </button>}
       </div>
+      {counts && !held && !cats && (
+        <p className="-mt-1 mb-1">
+          <CountsLine counts={counts} />
+        </p>
+      )}
       {spent !== undefined && <p data-team-spent className="-mt-1 mb-0.5 text-detail font-semibold">Spent {spent} of {prices!.budget}</p>}
       {cap && (
         <p className="-mt-1 mb-1 text-detail text-muted-foreground" data-team-key>

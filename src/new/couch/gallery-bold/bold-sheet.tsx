@@ -50,8 +50,11 @@ import { openSports, useLeagueWeek } from "../../sports/sheets";
 import { eastDay } from "@/lib/sports/hold";
 import { usualLen } from "./parts";
 import { picksPlayers, sayWhose, scoped, tooSmall, whoseOf, whosePossessive, whoseWords } from "./whose";
-import { PickFrom, Positions, WhatScores, withTeams } from "./your-way";
+import { FewCounts, PickFrom, Positions, WhatScores, withTeams } from "./your-way";
 import { needCounts, needPositions, positionWords, statGameOf } from "@/lib/sports/your-way";
+import { countsOf, countsSaid } from "@/lib/sports/fantasy";
+import { addsUp } from "@/lib/sports/few-counts";
+import { POINTS_NAMES } from "@/lib/game/scoring-worth";
 import { sportOf } from "@/lib/sports";
 import { failWords, secondTap } from "../../ui/busy";
 import { startWord } from "@/lib/sports/make-game";
@@ -877,7 +880,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     if (!g || askOf(g.spec)) return g;
     // Shared, where that lets one person start it with their own team, and it plays.
     const spec = sharedDraft(gm, g.spec, g.base);
-    return spec !== g.spec && askOf(spec) && gm.check(spec, { ...pg, bots: g.bots?.n ?? 0 }).ok ? { ...g, spec, fitted: null } : g;
+    return spec !== g.spec && askOf(spec) && gm.check(spec, { ...pg, bots: g.bots?.n ?? 0, ownPace: input.ownPace || g.pace === "own" }).ok ? { ...g, spec, fitted: null } : g;
   };
   const readyNow = ((r) => (r ? readyOf(r.base, r.bots ? { n: r.bots, level: "normal" } : null) : null))(asked ? { base: asked, bots: (verdicts.get(asked.id) as { bots?: number } | undefined)?.bots ?? 0 } : (ready[0] ?? null));
 
@@ -915,7 +918,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   };
   /** The front with a game up. */
   const rangeOf = (g: Game) => {
-    const pgG = { ...pg, bots: g.bots?.n ?? 0 };
+    const pgG = { ...pg, bots: g.bots?.n ?? 0, ownPace: input.ownPace || g.pace === "own" };
     const paceOf = (x: Game) => input.ownPace || lockOf(x.spec, x.span, input, x.pace).value === "own";
     const own = paceOf(g);
     const kind = gm.kindOf(g.spec);
@@ -1127,6 +1130,8 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
       const ask = say(String(q.ask ?? ""), input.nouns, true);
       if (q.answer === "overUnder" && typeof q.line === "number") return `${when}, everyone calls it: ${ask.replace(/:\s*over or under.*$/i, "").replace(/\?$/, "").replace(/^./, (c) => c.toLowerCase())}, over or under ${q.line}${q.unit ? ` ${q.unit}` : ""}. ${stretch}`;
       const kind = kindOfQuestion(q).word;
+      // People whose stats add up (Pick a few): what they do is the score, no points for a right one.
+      if (addsUp(q)) return `${when === "Once" ? "Before it starts" : when}, ${ask.replace(/^./, (c) => c.toLowerCase())}. ${stretch}`;
       return `${when}, everyone answers: ${ask} ${kind === "Who" ? `A ${input.nouns.person}` : kind}, worth ${Number(q.points ?? 0)}. ${stretch}`;
     }
     // Round e3x: a sport's draft on one game says the game its three choices made (e3x-first-view.md R4): "Everyone drafts 2 Patriots:
@@ -1144,10 +1149,10 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
       const capWords = cap ? ` Your first pick is captain: ${cap === 1.5 ? "1½" : cap}× points.` : "";
       // A bench (BACKLOG 471): the positions are who starts.
       const start = (g.spec.count as { start?: number } | undefined)?.start;
-      if (c && typeof start === "number") return `Everyone drafts ${get.each ?? 3}${only ? ` ${only}` : ""} and starts ${positionWords(c, order)}.${capWords} ${stat ? stat.most : "Most points wins"}.`;
-      return `Everyone drafts ${get.each ?? 3}${only ? ` ${only}` : ""}${c ? `: ${positionWords(c, order)}` : only ? "" : " from both teams"}.${capWords} ${stat ? stat.most : "Most points wins"}.`;
+      if (c && typeof start === "number") return `Everyone drafts ${get.each ?? 3}${only ? ` ${only}` : ""} and starts ${positionWords(c, order)}.${capWords} ${stat ? stat.most : "Most fantasy points wins"}.`;
+      return `Everyone drafts ${get.each ?? 3}${only ? ` ${only}` : ""}${c ? `: ${positionWords(c, order)}` : only ? "" : " from both teams"}.${capWords} ${stat ? stat.most : "Most fantasy points wins"}.`;
     }
-    const v = gm.check(g.spec, { ...pg, bots: g.bots?.n ?? 0 });
+    const v = gm.check(g.spec, { ...pg, bots: g.bots?.n ?? 0, ownPace: input.ownPace || g.pace === "own" });
     const own = g.own.length ? ` Plus ${g.own.length === 1 ? "a moment" : `${g.own.length} moments`} of your own.` : "";
     // The engine's sentence, without its "A game for Survivor 51:" (the header says where).
     const sentences = (v.sentence ?? "").trim().replace(/^An? [^:]{2,60}? for [^:]+:\s*/i, "").split(/(?<=\.)\s+/);
@@ -1164,7 +1169,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   const levelSummaryOf = (g: Game, row: string): string => {
     // A sport's draft on one game: the same sentence as its own screen (summaryOf's round e3x one), never the engine's season words.
     if (sport && input.total === 1 && gm.kindOf(g.spec) === "draft" && (g.spec.score as { by?: string } | undefined)?.by === "stats") return summaryOf(g);
-    const v = gm.check(g.spec, { ...pg, bots: g.bots?.n ?? 0 });
+    const v = gm.check(g.spec, { ...pg, bots: g.bots?.n ?? 0, ownPace: input.ownPace || g.pace === "own" });
     const all = (v.sentence ?? "").trim().replace(/^An? [^:]{2,60}? for [^:]+:\s*/i, "").split(/(?<=\.)\s+/).filter(Boolean);
     const first = (all[0] ?? "").replace(/^./, (c) => c.toUpperCase());
     // Which moments count is the list on the level itself: never said again as a sentence of them.
@@ -1207,7 +1212,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
           lock={lock}
           onRow={(row, focus) => push({ k: "change", row, focus })}
           onPopular={(id, row) => {
-            const pgB = { ...pg, bots: game.bots?.n ?? 0 };
+            const pgB = { ...pg, bots: game.bots?.n ?? 0, ownPace: input.ownPace || game.pace === "own" };
             const st = gm.changeStates(game.spec, row, pgB).find((c) => c.id === id);
             if (!st || (st.why && !st.on)) return;
             change(row, st.on ? gm.dropChange(game.spec, id, pgB) : gm.applyChange(game.spec, id, pgB));
@@ -1600,7 +1605,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   } else if (game && level.k === "change") {
     const row = level.row;
     // A computer player is a player: the changes that need 2 or more of you count it (pg.bots).
-    const states = gm.changeStates(game.spec, row, { ...pg, bots: game.bots?.n ?? 0 });
+    const states = gm.changeStates(game.spec, row, { ...pg, bots: game.bots?.n ?? 0, ownPace: input.ownPace || game.pace === "own" });
     const playName = gm.playRow(game.spec).name;
     const qGame = gm.kindOf(game.spec) === "questions";
     title = ROW_TITLE[row] ?? (row === "play" ? (gm.kindOf(game.spec) === "draft" ? "How you get them" : qGame ? "Ways to ask" : playName) : gm.ROWS.find((r) => r.id === row)?.name ?? row);
@@ -1664,9 +1669,9 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
           onOwnWhat={(w) => setGame(ownWhatGame(gm, game, i, w, pg))}
           onAsk={(m) => setGame(askedAgain(gm, game, i, pg, m))}
         />
-        <Group data="question-more" className="mt-[22px]">
+        {!addsUp(q) && <Group data="question-more" className="mt-[22px]">
           <Row control data="worth" label="Worth" sub="Points for a right answer" value={<Stepper data="q-worth" label="Worth" value={Number(q.points ?? 0)} min={0} max={10} unit={Number(q.points) === 1 ? "point" : "points"} onSet={(v) => change("play", gm.setQuestion(game.spec, i, "points", Math.round(v), pg))} />} />
-        </Group>
+        </Group>}
         {list.length > 1 && (
           <button
             type="button"
@@ -1845,7 +1850,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     title = "Every rule";
     subtitle = `${say(game.name, input.nouns, true)} · ${input.label}`;
     backTo = { label: `Back to ${game.name}`, onClick: back };
-    const v = gm.check(game.spec, { ...pg, bots: game.bots?.n ?? 0 });
+    const v = gm.check(game.spec, { ...pg, bots: game.bots?.n ?? 0, ownPace: input.ownPace || game.pace === "own" });
     body = (
       <div data-gallery-rules className="flex flex-col gap-3 pb-2 text-row leading-snug">
         <p className="text-body font-semibold">{game.name}, in the engine&rsquo;s own words.</p>
@@ -2137,8 +2142,8 @@ function BaseBody(p: {
   const later = input.stages.find((s, i) => i > 0 && !(s.at != null && s.at <= input.from));
   // Every change of every row as the game stands: how each is set, and what else it could be. Read once a game, not on every render.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const states = useMemo(() => Object.fromEntries(ALL_ROWS.map((r) => [r, gm.changeStates(game.spec, r, { ...pg, bots: game.bots?.n ?? 0 }).flatMap((x) => asOffered(x, pg) ?? [])])) as Record<string, ChangeState[]>, [game.spec, pg, game.bots?.n]);
-  const rowLine = (row: string) => (states[row] ?? []).filter((x) => x.on).map((x) => x.name).join(" · ").replace(/ · The show's points|The show's points · /, "").replace(/(?<!One game)^One game · /, "").replace("A new draft at a stage", later ? `A new draft at ${later.start}` : "A new draft at a stage");
+  const states = useMemo(() => Object.fromEntries(ALL_ROWS.map((r) => [r, gm.changeStates(game.spec, r, { ...pg, bots: game.bots?.n ?? 0, ownPace: input.ownPace || game.pace === "own" }).flatMap((x) => asOffered(x, pg) ?? [])])) as Record<string, ChangeState[]>, [game.spec, pg, game.bots?.n, input.ownPace, game.pace]);
+  const rowLine = (row: string) => (states[row] ?? []).filter((x) => x.on).map((x) => x.name).join(" · ").replace(/ · Default\b|\bDefault · /, "").replace(/(?<!One game)^One game · /, "").replace("A new draft at a stage", later ? `A new draft at ${later.start}` : "A new draft at a stage");
   // A length's card says what its title doesn't: one episode's day, else where it runs from and to.
   const lengthLine = (l: (typeof lengths)[number]) => {
     if (l.id === "regular" && typeof l.span.to === "number") return `Through ${epOf(input, l.span.to, "long")}`;
@@ -2164,17 +2169,19 @@ function BaseBody(p: {
   };
   // A rule's value in the engine's own words: Your team reads what it is ("Draft 5, start 3"), not the names of its changes;
   // Scoring reads the show's points until something changes them.
-  const shortParts = (gm.check(game.spec, { ...pg, bots: game.bots?.n ?? 0 }).short?.line ?? "").split(" · ").filter((x) => x && !/^(from |episode|episodes|just |the rest|till |through |rest of|all season|the season|game \d|games \d|week|this week|tonight|every game|the series)/i.test(x));
+  const shortParts = (gm.check(game.spec, { ...pg, bots: game.bots?.n ?? 0, ownPace: input.ownPace || game.pace === "own" }).short?.line ?? "").split(" · ").filter((x) => x && !/^(from |episode|episodes|just |the rest|till |through |rest of|all season|the season|game \d|games \d|week|this week|tonight|every game|the series)/i.test(x));
   const withBots = game.bots && !gm.botsFit(game.spec) ? game.bots : null;
   const valueOf = (r: string) => {
     if (r === "who") return `${(rowLine(r) || defaultLine(r)).replace(/^The couch\b/, "Everybody here")}${withBots ? ` · ${botsWords(withBots)}` : ""}`;
     if (r === "play") return game.spec.get?.by === "draft" ? draftLine(game.spec, input.nouns.person).split(" · ")[0] : (shortParts[0] ?? (rowLine(r) || defaultLine(r))).replace(/^Pick (\d+) to stay in$/, (_, n: string) => `${n} who ${n === "1" ? "stays" : "stay"}`);
     if (r === "scoring") {
       const out = gm.leftOut(game.spec, pg).length;
-      const said = rowLine(r).split(" · ").filter((x) => x && !/^(What scores|The show's points|Only some moments.*)$/.test(x)).join(" · ");
+      const said = rowLine(r).split(" · ").filter((x) => x && !/^(What scores|Default|Only some moments.*)$/.test(x)).join(" · ");
       const moments = input.sport || (gm.expand(game.spec).score as { by?: string } | undefined)?.by !== "moments" ? null : momentsLine(gm, game.spec, pg);
-      if (moments) return said ? `${moments} · ${said}` : moments;
-      return said || (input.sport ? "Standard points" : out ? `The show's points, ${out} left out` : "The show's points");
+      const some = ((x) => x?.only !== undefined || x?.hits !== undefined)(gm.expand(game.spec).score as { only?: unknown; hits?: unknown } | undefined);
+      if (moments) return `${some ? "" : "Fantasy points · "}${said ? `${moments} · ${said}` : moments}`;
+      const counts = countsOf(input.league, (game.spec.score as { points?: Record<string, number> } | undefined)?.points);
+      return said || (counts ? countsSaid(counts) : input.sport ? "Standard points" : out ? `${POINTS_NAMES.show}, ${out} left out` : POINTS_NAMES.show);
     }
     // Round e3x: a sport's one-stat game wins by that stat ("Most touchdowns"), as its sentence says, never "Most points" beside it.
     const stat = r === "compete" && p.sport ? statGameOf(sportOf(p.sport.league), (game.spec.score as { points?: Record<string, number> } | undefined)?.points) : null;
@@ -2188,7 +2195,7 @@ function BaseBody(p: {
   const asks = (Array.isArray(game.spec.ask) ? game.spec.ask : []) as Record<string, unknown>[];
   const bank = !!(game.spec.score as { bank?: unknown } | undefined)?.bank;
   // B3: the couch's limits count its computer players; a game's own parts read and write through them.
-  const pgB = { ...pg, bots: game.bots?.n ?? 0 };
+  const pgB = { ...pg, bots: game.bots?.n ?? 0, ownPace: input.ownPace || game.pace === "own" };
   const setPlay = (s: Spec) => p.setGame({ ...game, spec: s, before: "play" in game.before ? game.before : { ...game.before, play: game.spec } });
   const playStates = kind === "draft" || kind === "pick" ? states.play : [];
   const capPart = playStates.find((c) => c.id === "cap" && c.on) ?? null;
@@ -2239,7 +2246,7 @@ function BaseBody(p: {
   // A lineup (starters and a bench, not best ball or every one counting) has starters to hide (schema.js: extras.hideStarters).
   const hideable = kind === "draft" && !!game.spec.count && typeof game.spec.count === "object" && "start" in (game.spec.count as object);
   const hidden = !!(game.spec.extras as { hideStarters?: boolean } | undefined)?.hideStarters;
-  const worth = one ? Number(one.points ?? 0) : null;
+  const worth = one && !addsUp(one) ? Number(one.points ?? 0) : null;
   // The episodes a question can be asked in (its span), drawn under Asked.
   const spanEps = spanEpisodes(game.span, input);
   // Alone (Just me): your own word stands (decision 27).
@@ -2359,7 +2366,7 @@ function BaseBody(p: {
       rows: [
         setting("compete"),
         shown("scoring") && setting("scoring"),
-        one && !bank && !p.top && (
+        worth !== null && !bank && !p.top && (
           <Row
             key="worth"
             control
@@ -2473,6 +2480,7 @@ function BaseBody(p: {
           {/* Round e3x (e3x-first-view.md R1): a sport's draft says its three choices first, in the order people say them (whose,
               then what scores, then positions, which follow from it), the team after them. */}
           {kind === "draft" && statsPart && league && <WhatScores gm={gm} spec={game.spec} pg={pgB} league={league} onSpec={setScoring} own={ownPoints} setOwn={setOwnPoints} first={!!whose} />}
+          {kind === "questions" && league && <FewCounts gm={gm} spec={game.spec} pg={pgB} onSpec={setYourWay} />}
           {kind === "draft" && statsPart && league && <Positions gm={gm} spec={game.spec} pg={pgB} league={league} onSpec={setYourWay} poolOf={poolOf} />}
           {kind === "draft" && <TeamPart gm={gm} spec={game.spec} pg={pgB} onSpec={(s) => setPlay(s)} oneGame={!!input.sport && input.total === 1} />}
           {statsPart && <StatColumns gm={gm} spec={game.spec} pg={pgB} onSpec={setScoring} />}
@@ -2523,7 +2531,7 @@ function BaseBody(p: {
         <Row data="find" mark={<Search className="size-[18px]" />} label="Find a setting" open={opened === "find"} onClick={() => toggle("find")} />
         {opened === "find" && (
           <Opened data="find">
-            <FindChange gm={gm} game={game} pg={pg} onToggle={(id, row) => p.onPopular(id, row)} />
+            <FindChange gm={gm} game={game} pg={pg} ownPace={input.ownPace || game.pace === "own"} onToggle={(id, row) => p.onPopular(id, row)} />
           </Opened>
         )}
         {!p.summary && <Row data="every-rule" mark={<ScrollText className="size-[18px]" />} label="Every rule, written out" go onClick={p.onRules} />}
@@ -2615,12 +2623,12 @@ function LeftOpen({ gm, game, pg, said, nouns, onSpec }: { gm: GM; game: Game; p
 }
 
 /** Find a change: one field, any change by its words (its name, its line, what people call it), shown as its squares. */
-function FindChange({ gm, game, pg, onToggle }: { gm: GM; game: Game; pg: Input["pg"]; onToggle: (id: string, row: string) => void }) {
+function FindChange({ gm, game, pg, ownPace, onToggle }: { gm: GM; game: Game; pg: Input["pg"]; ownPace: boolean; onToggle: (id: string, row: string) => void }) {
   const [q, setQ] = useState("");
   const ws = q.trim().toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1);
   const found = ws.length
     ? ["who", "compete", "bets", "play", "scoring", "twists", "season", "details"]
-        .flatMap((row) => gm.changeStates(game.spec, row, { ...pg, bots: game.bots?.n ?? 0 }).map((st) => ({ row, st })))
+        .flatMap((row) => gm.changeStates(game.spec, row, { ...pg, bots: game.bots?.n ?? 0, ownPace }).map((st) => ({ row, st })))
         .filter(({ st }) => {
           const hay = `${st.name} ${st.line} ${gm.changeById(st.id)?.aka ?? ""}`.toLowerCase();
           return ws.every((w) => hay.includes(w));
@@ -2688,7 +2696,7 @@ function MomentRow({ input, game, setGame, gm }: { input: Input; game: Game; set
 }
 
 const ALL_ROWS = ["who", "compete", "bets", "play", "scoring", "twists", "season", "details"];
-const DEFAULT_LINE: Record<string, string> = { who: "The couch, each for themselves", compete: "Most points", bets: "No bets", play: "", scoring: "The show's points", twists: "None", season: "One game all the way", details: "As recommended" };
+const DEFAULT_LINE: Record<string, string> = { who: "The couch, each for themselves", compete: "Most points", bets: "No bets", play: "", scoring: POINTS_NAMES.show, twists: "None", season: "One game all the way", details: "As recommended" };
 const defaultLine = (r: string) => DEFAULT_LINE[r] ?? "";
 // ---------- a change ----------
 

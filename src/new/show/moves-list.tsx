@@ -5,7 +5,7 @@ import { Check, ChevronRight } from "lucide-react";
 import { epName } from "@/lib/game/show-words";
 import { glanceOf, type GlanceM } from "@/lib/game/glance";
 import type { GameView } from "@/lib/game/game-view";
-import { lockTime } from "../clock";
+import { lockOf, lockTime } from "../clock";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
@@ -15,6 +15,7 @@ import { openCall } from "./calls";
 import { isRequired, moveCard, openMove } from "./moves";
 import { catchingUpIn } from "./pace-plate";
 import { openSheet } from "./questions";
+import { openPick } from "./replace/open";
 import { showLabel } from "./react";
 import { startRun } from "./moves-run-store";
 
@@ -95,16 +96,16 @@ export function MovesListSheet({ show }: { show: ShowData }) {
     rows.push({
       key: `${m.kind}:${m.leagueId}:${m.episode ?? ""}`,
       title: c.title,
-      sub: [m.leagueName, m.deadline ? `${m.kind === "pickup" ? "Choose by" : "Due"} ${lockTime(Date.parse(m.deadline))}` : c.line].filter(Boolean).join(" · "),
+      sub: [m.leagueName, m.kind === "pickup" ? c.line : m.deadline ? `Due ${lockTime(Date.parse(m.deadline))}` : c.line].filter(Boolean).join(" · "),
       due: true,
       at: m.deadline ? Date.parse(m.deadline) : null,
-      // A replacement's episode is the one that caused it, not the one the moves are for (round e3r: "Before Ep 12" over Ep 13's).
-      ep: m.kind === "pickup" ? null : (m.episode ?? null),
+      ep: m.episode ?? null,
       go: () => {
         if (c.href) {
           closeMovesList();
           return nav.push(c.href);
         }
+        if (c.pick) return openPick({ leagueId: c.pick });
         if (c.call != null) return openCall({ seasonId, couchId: show.couch?.id ?? null, episode: c.call, label: showLabel(show), solo: show.solo });
         // One game's move in its own sheet.
         if (c.tab) return openMove(c.tab, c.leagueId ?? m.leagueId);
@@ -114,13 +115,13 @@ export function MovesListSheet({ show }: { show: ShowData }) {
   // Soonest first (a replacement owed tonight before the picks that lock at airtime); a tie keeps the games' order.
   const due = rows.filter((r) => r.due).sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity));
   const set = rows.filter((r) => !r.due);
-  const until = show.upNext?.airAt ? lockTime(Date.parse(show.upNext.airAt)) : null;
+  const air = lockOf(show.upNext);
+  const until = air != null ? lockTime(air) : null;
   // The episode the moves are for: the next one, or the one you're catching up on when every row is for it.
   const eps = new Set(rows.map((r) => r.ep).filter((e): e is number => e != null));
   const forEp = eps.size === 1 ? [...eps][0] : next;
   const title = forEp ? `Before ${epName(show.words, forEp, "short")}` : "Your moves";
   // When it locks: at airtime, said once; something due sooner (a replacement owed) says the first time instead.
-  const air = show.upNext?.airAt ? Date.parse(show.upNext.airAt) : null;
   const soonest = due.map((r) => r.at ?? null).filter((t): t is number => t != null).sort((a, b) => a - b)[0] ?? null;
   // At your own pace nothing locks at airtime: the lineup waits until you start watching (round e3r §8).
   const own = games.length > 0 && games.every((g) => g.ownPace);

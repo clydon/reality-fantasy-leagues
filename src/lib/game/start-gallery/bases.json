@@ -209,6 +209,40 @@
    }
   },
   {
+   "id": "draft",
+   "cat": "fantasy",
+   "name": "Fantasy draft",
+   "aka": [
+    "points draft",
+    "snake draft",
+    "draft for points"
+   ],
+   "plain": "3 people each; what they do scores",
+   "line": "Take turns picking three. Most fantasy points wins.",
+   "about": "Take turns picking three castaways, so nobody shares, then just watch. All three score fantasy points for what they do: winning immunity, finding an idol, surviving a vote. Most points wins.",
+   "effort": "Pick once, then just watch",
+   "len": "Season",
+   "ref": "the user, 2026-12-25: a show's Fantasy draft, as a sport's (three each, in turns, nobody shares, everybody drafted counts), scored by the show's moments",
+   "spec": {
+    "get": {
+     "by": "draft",
+     "each": 3,
+     "order": "snake",
+     "own": "exclusive"
+    },
+    "count": {
+     "best": 3
+    },
+    "score": {
+     "by": "moments",
+     "points": null
+    },
+    "rank": {
+     "by": "total"
+    }
+   }
+  },
+  {
    "id": "bestball",
    "cat": "fantasy",
    "name": "Best ball",
@@ -2365,9 +2399,9 @@
   {
    "id": "s-short",
    "cat": "fantasy",
-   "name": "Game-night draft",
-   "plain": "A few players, one game",
-   "about": "Pick a few players for one game. Most points that night wins.",
+   "name": "Fantasy draft",
+   "plain": "3 players each, one game",
+   "about": "Pick a few players for one game. Most fantasy points that night wins.",
    "effort": "Pick once, then just watch",
    "len": "1 game",
    "ref": "basketball.json short"
@@ -2386,8 +2420,8 @@
    "id": "s-few",
    "cat": "pools",
    "name": "Pick a few",
-   "plain": "Pick 3 to score most",
-   "about": "Pick three players; their points are yours.",
+   "plain": "Any 3: their points add up",
+   "about": "Pick any three players; their fantasy points are yours.",
    "effort": "3 picks a game",
    "len": "1 game",
    "ref": "basketball.json pickAFew"

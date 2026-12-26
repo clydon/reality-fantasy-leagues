@@ -84,7 +84,7 @@ async function show(pool) {
     await set("riley", "seen_at = now() - interval '70 seconds'");
     const said = await p.getByText("Riley dropped off").waitFor({ timeout: 45000 }).then(() => true, () => false);
     check(said, "show: the edge says who dropped off, in a small couch");
-    await p.locator("[data-talk-here]").click();
+    await p.locator("button[data-here-open], button[data-talk-here]").first().click();
     await wait(400);
     const lines = (await p.locator("[data-talk-friend]").allInnerTexts()).map((x) => x.replace(/\s+/g, " "));
     check(/Riley last here .* ago/.test(lines[lines.length - 1]), `show: the list says when (${lines.join(" · ")})`);
@@ -148,7 +148,7 @@ async function game(pool) {
     await p.screenshot({ path: path.join(OUT, "game-here.png") });
     const said = await p.getByText(/Riley dropped off/).waitFor({ timeout: 70000 }).then(() => true, () => false);
     check(said, "game: unheard from for 45 seconds, riley's dropped off");
-    await p.locator("[data-talk-here]").first().click();
+    await p.locator("button[data-here-open], button[data-talk-here]").first().click();
     await wait(400);
     await p.screenshot({ path: path.join(OUT, "game-dropped.png") });
     check(!b.errors.length, "game: no page errors", b.errors.slice(0, 3).join(" | "));

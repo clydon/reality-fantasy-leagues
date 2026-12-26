@@ -276,7 +276,9 @@ export type SpecSettle =
   | { by: "final"; take: "winner" | "total" | "margin" | "bracket"; of?: string }
   /** L1 part 4b: a stat in a sport's game, `of` a player or a team (else the game's); the most's, a list of players by their
    *  provider's ids: between them alone. */
-  | { by: "stat"; stat: string; take: "most" | "least" | "value"; of?: string | string[] };
+  | { by: "stat"; stat: string; take: "most" | "least" | "value"; of?: string | string[] }
+  /** The people named, what each did in the game at this table added up (Pick a few): nobody's right or wrong. */
+  | { by: "stat"; take: "sum"; points: Record<string, number>; byPosition?: Record<string, Record<string, number>>; stat?: undefined; of?: undefined };
 
 /** A question answered before its lock (A4), each settled by data. */
 export interface SpecQuestion {
@@ -375,6 +377,8 @@ export interface SportsGameFacts {
   sides: { id: string; score: number; shootout?: number }[];
   lines: Record<string, Record<string, number>>;
   teams: Record<string, string>;
+  /** Everyone's position group, where a question's table gives a stat more by position (soccer's goal). */
+  positions?: Record<string, string>;
   places?: Record<string, number | null>;
   /** The stats whose values are places (a missing one: out of the places). */
   placed?: string[];
@@ -514,7 +518,7 @@ export type PlayersTally = { answer: string; n: number }[];
  *  groups the right people were on; a question about each person, each one's verdict by castaway id). */
 export type Verdict =
   /** L1 part 4b: a sports question live, where it stands now (the value, or who's ahead). */
-  | { state: "waiting"; live?: { right?: string[]; value?: number; each?: Record<string, Verdict> } }
+  | { state: "waiting"; live?: { right?: string[]; value?: number; worth?: Record<string, number>; each?: Record<string, Verdict> } }
   /** `sat` (lane 6 part 63): the players it names who never got into the game, by the ids it names them, when that's why. */
   | { state: "off"; why: string; tally?: PlayersTally; sat?: string[] }
   | {
@@ -523,6 +527,8 @@ export type Verdict =
       tally?: PlayersTally;
       right: string[];
       value?: number;
+      /** People whose stats add up (settle take "sum"): what each is worth to whoever named them. */
+      worth?: Record<string, number>;
       groups?: string[];
       each?: Record<string, Verdict>;
       /** L1 part 4b: known before the game's final (an over on the total, past its line). */
@@ -705,6 +711,8 @@ export interface SpecContext {
   show?: string;
   /** Settings Round 4 (BACKLOG 243): a running game's rules kept in its settings, for How it plays (game-rules.ts runningOf). */
   running?: { benchFill?: number; newMoments?: "start" | "next" | "vote" };
+  /** Everybody plays it at their own pace: nobody waits for anybody, so a rule or two is said otherwise. */
+  ownPace?: boolean;
   /** What the show calls one of its people, lower case ("castaway"), and many ("castaways"). */
   castaway?: string;
   castaways?: string;
@@ -830,6 +838,10 @@ export const PRESET_LABELS: Record<PresetId, string>;
 export const NO_WAIVERS: SpecWaivers;
 /** Waivers fit a draft whose castaways can come free (not a shared Outlast). */
 export function waiversFit(spec: Partial<GameSpec>): boolean;
+/** Whether a game's leavers are replaced as you go: a show's (a sport's game keeps its waivers). */
+export function asYouGo(spec: Partial<GameSpec>): boolean;
+/** Its swaps: how many each, every how many episodes; null with none. */
+export function swapsAsYouGo(spec: Partial<GameSpec>): { of: number; every: number; once?: boolean } | null;
 /** Side bets go with a draft: nothing else scores them (A4). */
 export function betsFit(spec: Partial<GameSpec>): boolean;
 /** The ask presets (A4): Weekly Calls' question (the show's calls), and a draft's finale predictions as two questions. */

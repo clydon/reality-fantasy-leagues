@@ -145,14 +145,14 @@ const CHECKS = {
     await visit(async (p) => ok(!(await p.locator(".y-line").count()), "a quiet day: no line"), { at: quiet });
     const kept = (p) => p.addInitScript(() => {
       if (localStorage.getItem("gys-play:me")) return;
-      localStorage.setItem("gys-play:me", JSON.stringify({ animal: "otter", colour: "#5089c9", name: "" }));
+      localStorage.setItem("gys-play:me", JSON.stringify({ face: "frog.party.open.tongue", drawn: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9'%3E%3Crect width='9' height='9'/%3E%3C/svg%3E", colour: "#5089c9", name: "Otto" }));
       localStorage.setItem("gys-play:games", '["game:1:back"]');
       localStorage.setItem("gys-play:game:1:back", JSON.stringify({ v: 1, asked: [{ q: {}, mine: { answer: "yes" } }], bank: 247, done: true }));
     });
     await visit(async (p) => {
       const t = await p.locator(".y-line").innerText();
-      ok(/Quick Otter/.test(t) && /247 points last time/.test(t) && /Play again/.test(t), "somebody who's played gets theirs back", t);
-      ok(await p.locator(".y-face img").evaluate((i) => i.naturalWidth > 0), "with their animal");
+      ok(/Otto/.test(t) && /247 points last time/.test(t) && /Play again/.test(t), "somebody who's played gets theirs back", t);
+      ok(await p.locator(".y-face img").evaluate((i) => i.naturalWidth > 0), "with their face");
       await p.getByText("Not you?").click();
       ok(!(await p.locator(".y-line").count()), "Not you? puts it away");
       await p.reload();

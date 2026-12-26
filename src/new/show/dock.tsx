@@ -3,7 +3,7 @@
 import { Peek } from "@/new/face/peek";
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowLeftRight, Check, ChevronDown, ChevronRight, Plus, RotateCcw, ShieldCheck, X } from "lucide-react";
-import { lockTime } from "../clock";
+import { lockOf, lockTime } from "../clock";
 import { moves as write, setGroupSlot, useAfterSave, useLeaguesNow, useSeasonGameAhead, useSeasonStats, type GameView, type Move } from "../data";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
@@ -17,6 +17,7 @@ import { toast } from "../ui/toast";
 import { ordinal } from "../games";
 import { WatchOrSeen } from "./next-watch";
 import { castName, closeMoves, faceIn, first, openMoves, sheetTabs, useMovesSheet, type MovesTab, type SheetTab } from "./moves";
+import { openPick } from "./replace/open";
 import { catchingUpIn, movedIn } from "./pace-plate";
 import { backIn } from "@/lib/game/away";
 import { called } from "@/lib/game/cast-name.js";
@@ -85,11 +86,13 @@ export function MovesSheet({ show, seasonId }: { show: ShowData; seasonId: strin
     if (show.header?.show.kind !== "sport" && startRun(show, game)) return;
     // Something to answer that isn't a run's (the week's calls): its own sheet.
     if (want === "ask") return void (game && openAsk(show, game, nav.push));
+    // Somebody new to pick (a push, an old link to a game's waivers), or who came in, to change.
+    if (want === "replace") return void (game && openPick({ leagueId: game }));
     openMoves(want as MovesTab, game);
   }, [show, nav]);
   const up = show.upNext;
   // One lock time in one form on every surface (round e3r §8: clock.ts lockTime, as the strip and the game page say it).
-  const until = up?.airAt ? lockTime(Date.parse(up.airAt)) : null;
+  const until = up?.airAt ? lockTime(lockOf(up)!) : null;
   // At your own pace a move waits until you start watching it, never airtime (E3, BACKLOG 448); behind, the same moment.
   const ownAll = (show.play ?? []).some((g) => g.lineup || g.pick) && (show.play ?? []).filter((g) => g.lineup || g.pick).every((g) => g.ownPace);
   // Your episode, not the season's: someone catching up sets their own next episode's moves, open until they reveal it
@@ -140,7 +143,8 @@ export function MovesSheet({ show, seasonId }: { show: ShowData; seasonId: strin
       : yours.length === 1
         ? `${epName(show.words, yours[0])}${byGame ? " · each player locks when their game starts" : behind || ownAll ? (show.header?.show.kind === "sport" ? sportBehind : " · change it until you start watching") : until ? ` · change anything until ${until}` : ""}`
         : up
-          ? `${epWords(up.number)}${until ? ` · change anything until ${until}` : ""}`
+          ? // (A team that only has to last has nothing to change till anything: its season at their own pace said "change anything until Fri".)
+            `${epWords(up.number)}${until && sheetTabs(show.play ?? []).some((t) => t.kind !== "outlast") ? ` · change anything until ${until}` : ""}`
           : undefined;
   if (next) return <AheadSheet show={show} seasonId={seasonId} game={next} open={open} onClose={closeMoves} />;
   return (
@@ -188,7 +192,7 @@ function moveLine(g: GameView, inWindow: boolean, lockedIn: boolean): string {
  */
 export function MovesInPlace({ show, seasonId, game }: { show: ShowData; seasonId: string; game: GameView }) {
   const up = show.upNext;
-  const until = up?.airAt ? lockTime(Date.parse(up.airAt)) : null;
+  const until = up?.airAt ? lockTime(lockOf(up)!) : null;
   const night = show.header?.show.kind === "sport" ? null : windowEpisode(show);
   const ep = game.lineup?.episode ?? game.pick?.episode ?? null;
   const inWindow = night != null && ep === night;
@@ -337,7 +341,7 @@ function MovesBody({
   const lock = useLockIn(seasonId);
   const after = useAfterSave();
   const game = (id: string | null) => play.find((g) => g.leagueId === id);
-  // Someone of yours to replace in a game: a waiver move (the home's), whose page is pushed over the show.
+  // Somebody of yours to replace in a game (the home's move).
   const pickup = (leagueId: string) => show.moves.find((m) => m.kind === "pickup" && m.leagueId === leagueId);
 
   // Whether a tab still has something for you to do (its dot).
@@ -545,7 +549,7 @@ function MovesBody({
         {aheadRow}
         </>
       );
-    if (t.kind === "outlast" && g) return <OutlastPanel g={g} pickup={pickup(g.leagueId)} seasonId={seasonId} />;
+    if (t.kind === "outlast" && g) return <OutlastPanel g={g} pickup={pickup(g.leagueId)} />;
     return null;
   };
 
@@ -952,11 +956,11 @@ function LineupPanel({
     return (
       <>
         <LineupSwitch view={view} onView={setView} />
-        <LineupRows g={g} starters={starters} onStarters={onStarters} toggle={toggle} stuck={stuck} filled={filled} slotOf={slotOf} seasonId={seasonId} />
+        <LineupRows g={g} starters={starters} onStarters={onStarters} toggle={toggle} stuck={stuck} filled={filled} slotOf={slotOf} seasonId={seasonId} pickup={pickup} />
         {backups && onBackups && <BackupRows seasonId={seasonId} g={g} order={backups} onOrder={onBackups} />}
         {pieces && cap && <CaptainRow g={g} starters={starters} times={cap.times} captain={pieces.captain} onCaptain={pieces.onCaptain} />}
         {pieces && (g.twists?.slots ?? []).map((x) => <SlotRow key={x.slot} g={g} slot={x} picked={pieces.slots[x.slot] ?? null} pending={pieces.slots} onPick={(id) => pieces.onSlot(x.slot, id)} />)}
-        {pickup && <ReplaceRow pickup={pickup} seasonId={seasonId} />}
+        {pickup && <ReplaceRow pickup={pickup} />}
       </>
     );
   // A sport's week (its players' games stamped): the lineup by its slots (round e3n).
@@ -966,7 +970,6 @@ function LineupPanel({
         {statLead && <LineupSwitch view={view} onView={setView} />}
         {/* Untouched, where it came from: your draft (BACKLOG 469 h), or last week's. */}
         <SportLineup seasonId={seasonId} g={g} roster={l.roster} starters={starters} onStarters={onStarters} stuck={stuck} ls={ls} games={l.games} league={league} from={!sameSet(starters, l.starters) ? null : l.fromDraft ? "from your draft" : l.carried ? "same as last week" : null} />
-        {pickup && <ReplaceRow pickup={pickup} seasonId={seasonId} />}
       </>
     );
   return (
@@ -1007,9 +1010,9 @@ function LineupPanel({
           if (c.left && pickup) {
             return (
               <div key={c.id} className="relative">
-                <NavLink href={paths.showPage(seasonId, "waivers")} className={tile}>
+                <button type="button" onClick={() => pickNew(pickup)} className={tile}>
                   {body}
-                </NavLink>
+                </button>
                 <Peek seasonId={seasonId} who={c} called={castName(c, g)} game={g.leagueId} />
               </div>
             );
@@ -1037,7 +1040,7 @@ function LineupPanel({
       </div>
       {pieces && cap && <CaptainRow g={g} starters={starters} times={cap.times} captain={pieces.captain} onCaptain={pieces.onCaptain} />}
       {pieces && (g.twists?.slots ?? []).map((x) => <SlotRow key={x.slot} g={g} slot={x} picked={pieces.slots[x.slot] ?? null} pending={pieces.slots} onPick={(id) => pieces.onSlot(x.slot, id)} />)}
-      {pickup && <ReplaceRow pickup={pickup} seasonId={seasonId} />}
+      {pickup && <ReplaceRow pickup={pickup} />}
     </>
   );
 }
@@ -1410,7 +1413,7 @@ function fillFor(g: GameView): string[] {
  * can start, or that a spot was filled for you); presets (Best lately, Same as the last episode, Clear); then your team, each with their
  * season, the last five episodes as a spark, and a tick that starts or benches them (a tap on the row). Who went home, last, dimmed.
  */
-function LineupRows({ g, starters, onStarters, toggle, stuck, filled, slotOf, seasonId }: { g: GameView; starters: string[]; onStarters: (s: string[]) => void; toggle: (id: string) => void; stuck: Set<string>; filled: string[]; slotOf: (id: string) => string | null; seasonId: string }) {
+function LineupRows({ g, starters, onStarters, toggle, stuck, filled, slotOf, seasonId, pickup }: { g: GameView; starters: string[]; onStarters: (s: string[]) => void; toggle: (id: string) => void; stuck: Set<string>; filled: string[]; slotOf: (id: string) => string | null; seasonId: string; pickup?: Move }) {
   const l = g.lineup!;
   const roster = l.roster.map((id) => faceIn(g, id)).filter((c) => !!c);
   const still = roster.filter((c) => !c.left);
@@ -1436,9 +1439,15 @@ function LineupRows({ g, starters, onStarters, toggle, stuck, filled, slotOf, se
           <>
             {goneNames.length > 0 && <b className="text-foreground">{goneNames.join(", ")}</b>}
             {goneNames.length > 0 ? " went home, so only" : "Only"} {still.length} of your {roster.length} can start.
+            {pickup ? (
+              <button type="button" data-replace onClick={() => pickNew(pickup)} className="nd-press mt-2 flex h-10 w-full items-center justify-center rounded-[6px] bg-secondary text-body-small font-bold text-foreground">
+                {pickup.text}
+              </button>
+            ) : !g.asYouGo && g.page.places.includes("move:waivers") ? (
             <NavLink data-lineup-waivers href={`${paths.showPage(seasonId, "waivers")}?game=${g.leagueId}`} onClick={() => closeMoves()} className="nd-press mt-2 flex h-10 w-full items-center justify-center rounded-[6px] bg-secondary text-[14.5px] font-bold text-foreground">
               Replace them in Waivers
             </NavLink>
+            ) : null}
           </>
         ) : filled.length ? (
           <>
@@ -1657,17 +1666,20 @@ export function GroupRows({ g, picked, taken, onPick, busy }: { g: GameView; pic
   );
 }
 
-/** Someone to replace: the waiver row, to the Waivers page. */
-function ReplaceRow({ pickup, seasonId }: { pickup: Move; seasonId: string }) {
+/** The faces to pick from, over where you are, in this sheet's place. */
+const pickNew = (m: Move) => {
+  closeMoves();
+  openPick({ leagueId: m.leagueId });
+};
+
+/** Somebody of yours to replace: the row that opens the faces. */
+function ReplaceRow({ pickup }: { pickup: Move }) {
   return (
-    <NavLink href={paths.showPage(seasonId, "waivers")} className="nd-press mt-2 flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left">
+    <button type="button" data-replace onClick={() => pickNew(pickup)} className="nd-press mt-2 flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left">
       <IconBox icon={ArrowLeftRight} />
-      <span className="min-w-0 flex-1">
-        <b className="block text-row font-semibold">{pickup.text}</b>
-        <small className="block text-detail text-muted-foreground">Waivers{pickup.deadline ? ` · due ${lockTime(Date.parse(pickup.deadline))}` : ""}</small>
-      </span>
+      <b className="min-w-0 flex-1 text-row font-semibold">{pickup.text}</b>
       <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
-    </NavLink>
+    </button>
   );
 }
 
@@ -1978,7 +1990,7 @@ function PickPlaces({ g, first: one, second, place, onPlace, onClear, always, li
   );
 }
 
-function OutlastPanel({ g, pickup, seasonId }: { g: GameView; pickup: Move | undefined; seasonId: string }) {
+function OutlastPanel({ g, pickup }: { g: GameView; pickup: Move | undefined }) {
   const team = (g.you?.team ?? []).map((id) => faceIn(g, id)).filter((c) => !!c);
   if (!team.length) return <Note>Your team shows here once the draft&rsquo;s done.</Note>;
   return (
@@ -1998,7 +2010,7 @@ function OutlastPanel({ g, pickup, seasonId }: { g: GameView; pickup: Move | und
           <b className="type-num text-num">{c.points ?? 0}</b>
         </div>
       ))}
-      {pickup && <ReplaceRow pickup={pickup} seasonId={seasonId} />}
+      {pickup && <ReplaceRow pickup={pickup} />}
     </>
   );
 }

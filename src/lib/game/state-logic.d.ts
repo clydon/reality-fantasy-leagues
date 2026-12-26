@@ -1,7 +1,7 @@
 // Ambient typing for state-logic.js (forked from the live app -- see the provenance comment at
 // that file's top), covering what this repo's components actually call. Not exhaustive — extend
 // as more of the file gets used.
-import type { LeagueState, ScoreRow, DraftTurn, Player, LateJoin, Castaway, Tribe, Bet, BetAnswer, Episode, PickEmPick, ScoringEvent, EpisodeProposalPayload, MidSeasonLogEntry, WaiverPeriod, WaiverRun, WaiverClaim, WaiverPair, WaiverWindows, ReplaceRule, WaiverFeel, WaiverRecommendation, GroupSlotPick, FormatGroup, EpisodeFormatGroups } from "./types";
+import type { LeagueState, ScoreRow, DraftTurn, Player, LateJoin, Castaway, Tribe, Bet, BetAnswer, Episode, PickEmPick, ScoringEvent, EpisodeProposalPayload, MidSeasonLogEntry, PickQueue, PickAsk, WaiverPeriod, WaiverRun, WaiverClaim, WaiverPair, WaiverWindows, ReplaceRule, WaiverFeel, WaiverRecommendation, GroupSlotPick, FormatGroup, EpisodeFormatGroups } from "./types";
 import type { AuctionTable, PlacedBid, SheetBid } from "./auction-team.js";
 import type { GameFormat, SeasonChange, SeasonChangeSkip } from "./formats/index.js";
 import type { GameSpec, SpecContext, SpecInput, SpecProblem, Question, AnswerFacts, Verdict, GroupSlots, PoolParts, flagsOf } from "./game-spec/index.js";
@@ -449,7 +449,7 @@ declare const StateLogic: {
     schedule(state: LeagueState, period: WaiverPeriod): { processAt: string; closesAt: string | null };
     refresh(state: LeagueState): void;
     /** The step waiting at `now` (ms). */
-    due(state: LeagueState, now: number): "open" | "process" | "close" | "cancel" | null;
+    due(state: LeagueState, now: number): "open" | "process" | "close" | "cancel" | "line" | "settle" | "fill" | null;
     /** Step 2.5: waivers every game day (the spec's waivers.daily on a lineup locking at each game, its days stamped). */
     daily(state: LeagueState): boolean;
     gameDays(state: LeagueState): { until: string; first: number; last: number; episode: number }[];
@@ -489,6 +489,102 @@ declare const StateLogic: {
     undo(state: LeagueState): string | null;
     /** Blanks what a viewer's copy mustn't show from episodes after their mark (mutates the copy). */
     redact(state: LeagueState, seenThrough: number | null | undefined): void;
+  };
+  /** Shared teams on a show: somebody's out, pick someone new, as you go; no waiver weeks (docs/design-round/replacements-shape.md). */
+  AsYouGoLogic: {
+    /** Whether this game replaces as you go. */
+    on(state: LeagueState): boolean;
+    /** Whether it's a game that would, whether or not it's set to replace anybody now. */
+    kind(state: LeagueState): boolean;
+    /** Whether a logged move is one of these (a waiver week's carry their week). */
+    isOne(tx: MidSeasonLogEntry | null | undefined): boolean;
+    /** The game's swaps: `of` each, every `every` episodes; null with none. `once`: only as everybody fills their team up. */
+    swaps(state: LeagueState): { of: number; every: number; once?: true } | null;
+    /** Its swaps in the turn after `after`: none till the phase it waits for has started. */
+    swapsAt(state: LeagueState, after: number): { of: number; every: number; once?: true } | null;
+    /** The episode after which a game that waits for a phase (the merge) fills everybody's team up; Infinity while it isn't known, null where nothing waits. */
+    fills(state: LeagueState): number | null;
+    /** A seat's turn: the episode its moves are made after, and what closes them; null with nothing open. */
+    window(state: LeagueState, playerId: string, mark: number | null, now?: number): { after: number; until: string | null; watch: boolean } | null;
+    heldAfter(state: LeagueState, playerId: string, after: number): Set<string>;
+    /** What's empty on a seat's team as episode `after` ended. */
+    open(state: LeagueState, playerId: string, after: number): { count: number; lossIds: string[]; outIds: string[]; nobodyFree?: true };
+    /** The moves a seat has made in the turn after `after`, oldest first. */
+    made(state: LeagueState, playerId: string, after: number): MidSeasonLogEntry[];
+    swapsLeft(state: LeagueState, playerId: string, after: number): number;
+    copyAt(state: LeagueState, playerId: string, after: number): LeagueState;
+    problem(view: LeagueState, playerId: string, after: number, dropId: string, addId: string): string | null;
+    /** `addId` in for `dropId`, there and then; whoever already came in for them this turn is changed. */
+    take(
+      state: LeagueState,
+      playerId: string,
+      after: number,
+      dropId: string,
+      addId: string,
+      opts?: { via?: "pick" | "for" | "auto"; by?: string | null; at?: string; late?: boolean }
+    ): { tx: MidSeasonLogEntry; error?: undefined } | { error: string; tx?: undefined };
+    /** The move of this turn that let `castawayId` go, or brought them in, taken back; null with none, or where it can't be (backProblem). */
+    giveBack(state: LeagueState, playerId: string, after: number, castawayId: string): MidSeasonLogEntry | null;
+    /** Why a move can't be taken back: whoever they swapped is on somebody else's team now. */
+    backProblem(state: LeagueState, tx: MidSeasonLogEntry): string | null;
+    /** Whose one-of-a-kind team somebody's on, and whether they've come in this turn. */
+    holderOf(state: LeagueState, castawayId: string, after: number): { playerId: string; just: boolean } | null;
+    /** One of a kind, live: whether moves of a kind go in turn (left out: either). */
+    inTurn(state: LeagueState, kind?: "replace" | "swap"): boolean;
+    queueOf(state: LeagueState, after: number): PickQueue | null;
+    /** What a seat has picked and is waiting for, as the league says it: the places, and how many swaps. */
+    askedBy(state: LeagueState, playerId: string, after: number): { out: string[]; swaps: number };
+    /** The turn opens, or its order's read again. */
+    lineUp(state: LeagueState, now?: number): PickQueue;
+    /** Every place still empty, in the order they're filled. */
+    line(state: LeagueState, after: number, asks?: Record<string, PickAsk[]>): { playerId: string; dropId: string; round: number; rank: number; asked: boolean }[];
+    /** When whoever goes first has had their chance (ms; Infinity: nothing to go by). */
+    waitsTill(state: LeagueState, after: number): number;
+    /** A seat's own places still empty, in the order they're filled, each with who goes before it and hasn't picked yet. */
+    waitsFor(state: LeagueState, playerId: string, after: number, now?: number): { dropId: string; asked: boolean; first: string[] }[];
+    /** Who goes before a seat's pick for `dropId` and hasn't picked yet: nobody, and it's theirs there and then. */
+    before(state: LeagueState, playerId: string, after: number, dropId: string, now?: number): string[];
+    /** Why a seat can't pick these for `dropId` and wait its turn, or null. */
+    askProblem(state: LeagueState, playerId: string, after: number, dropId: string, adds: string[]): string | null;
+    /** One tap: theirs there and then, or kept waiting (`asks`, changed with it) while somebody who goes first hasn't picked. */
+    pick(
+      state: LeagueState,
+      playerId: string,
+      after: number,
+      dropId: string,
+      addId: string,
+      asks: Record<string, PickAsk[]>,
+      opts?: { ifNot?: string | null; by?: string | null; now?: number; at?: string }
+    ): { tx: MidSeasonLogEntry; asked?: undefined; error?: undefined } | { asked: true; tx?: undefined; error?: undefined } | { error: string; tx?: undefined; asked?: undefined };
+    /** Whoever they'd picked, or whoever came in, taken back. */
+    unpick(state: LeagueState, playerId: string, after: number, castawayId: string, asks: Record<string, PickAsk[]>): { tx: MidSeasonLogEntry | null; asked?: undefined; error?: undefined } | { asked: true; tx?: undefined; error?: undefined } | { error: string; tx?: undefined; asked?: undefined };
+    /** A seat's waiting picks as they're kept (ranked pairs), and back. */
+    pairsOf(list: PickAsk[] | undefined): { dropId: string; addId: string; swap?: true; by?: string }[];
+    asksOf(pairs: unknown): PickAsk[];
+    setAsks(state: LeagueState, after: number, asks: Record<string, PickAsk[]>, now?: number): void;
+    /** Everybody's waiting picks, each given the moment it can be; `asks` loses each as it is. What came of them (`tx` null: a swap that didn't happen). */
+    settle(
+      state: LeagueState,
+      after: number,
+      asks: Record<string, PickAsk[]>,
+      opts?: { now?: number; choose?: (state: LeagueState, playerId: string, after: number, dropId: string) => string[] }
+    ): { playerId: string; dropId: string; tx: MidSeasonLogEntry | null; passed: { castawayId: string; byPlayerId: string | null }[] }[];
+    unmake(state: LeagueState, txId: string): MidSeasonLogEntry | null;
+    /** Whoever comes in for `dropId` if the seat doesn't pick. `view`: the seat's own copy. */
+    nextBest(view: LeagueState, playerId: string, after: number, dropId: string | null, n?: number): string | null;
+    /** Whoever a seat gets for `dropId` if nobody picks from here on. */
+    ifNobody(state: LeagueState, playerId: string, after: number, dropId: string): string | null;
+    /** Whoever a seat has let go in the turn after `after`: they come back by taking that move back. */
+    letGo(state: LeagueState, playerId: string, after: number): Set<string>;
+    fillSeat(state: LeagueState, playerId: string, after: number, opts?: { late?: boolean; at?: string }): MidSeasonLogEntry[];
+    unfilled(state: LeagueState, now?: number): { playerId: string; after: number }[];
+    /** Live: whoever hasn't picked by the time the next one starts gets the best one free. */
+    fill(state: LeagueState, now?: number): MidSeasonLogEntry[];
+    /** At your own pace: a seat moving on has each place filled as the episode after it starts. */
+    moveOn(state: LeagueState, playerId: string, from: number, to: number, at?: string): MidSeasonLogEntry[];
+    due(state: LeagueState, now: number): "process" | "close" | "line" | "settle" | "fill" | null;
+    /** Moves logged past where their seats are (weeks that ran on the season as it stood, BACKLOG 130), taken back. How many. */
+    takeBackAhead(state: LeagueState): number;
   };
   /** Who's in and who's out, asked of an episode (docs/PLAN-returns.md): never exitEpisodeId held against an episode by the reader itself. */
   StintLogic: {
@@ -550,6 +646,8 @@ declare const StateLogic: {
     /** Own pace: showing a game's score while it's played counts its episode watched for this seat (BACKLOG 471). */
     watchedLive(state: LeagueState, playerId: string, n: number): boolean;
     markCaughtUp(state: LeagueState, playerId: string, seenThrough: number): void;
+    /** A seat's mark moved on, forward only; in a game that replaces as you go its empty places are filled on the way. */
+    moveTo(state: LeagueState, playerId: string, to: number): void;
     /** A game at your own pace (docs/PLAN-own-pace-games.md): settings.ownPace, every seat a late joiner from the start. */
     ownPace(state: LeagueState): boolean;
     /** Anyone (a computer player too) still catching up: a game on a finished season isn't over for them. */
@@ -558,6 +656,8 @@ declare const StateLogic: {
     paceAll(state: LeagueState, from: number): void;
     /** Exclusive teams at your own pace: they draft together at the game's start (sync point 1). */
     draftsTogether(state: LeagueState): boolean;
+    /** The game as a draft of its reads the cast: as it stands, or at your own pace as it stood before the game's start (a copy; don't write to it). */
+    draftCast(state: LeagueState): LeagueState;
     /** The game's draft is complete. */
     draftDone(state: LeagueState): boolean;
     /** A seat joining an exclusive own-pace game before its draft; a reason on refusal, else null. */
@@ -804,7 +904,7 @@ declare const StateLogic: {
     captainFor(state: LeagueState, epId: string, playerId: string): string | null;
     /** Whether a seat's lineup has nobody as captain while it could: a move of its own. */
     captainNeeded(state: LeagueState, epId: string, playerId: string): boolean;
-    validateCaptain(state: LeagueState, epId: string, playerId: string, castawayId: string | null, lineup?: string[]): string | null;
+    validateCaptain(state: LeagueState, epId: string, playerId: string, castawayId: string | null, lineup?: string[], now?: number): string | null;
     setCaptain(state: LeagueState, epId: string, playerId: string, castawayId: string | null): boolean;
     /** A sport's one-game draft that picks who plays: each seat's first lineup from its picks once the draft's done (BACKLOG 471). */
     firstLineups(state: LeagueState): boolean;
@@ -1088,6 +1188,10 @@ declare const StateLogic: {
     /** C4: how a move of `kind` holds whom it brings in (the waivers' own for it, else the draft's); no kind, the draft's. */
     ownOf(state: LeagueState, kind?: "replace" | "swap"): "exclusive" | "shared";
     isShared(state: LeagueState, kind?: "replace" | "swap"): boolean;
+    /** One-of-a-kind teams at your own pace, on a show: somebody new can end up on two of them. */
+    bothGet(state: LeagueState, kind?: "replace" | "swap"): boolean;
+    /** Whether somebody's on a team by a move, not the draft. */
+    cameIn(state: LeagueState, playerId: string, castawayId: string): boolean;
     isAvailableFor(state: LeagueState, castawayId: string, playerId: string, kind?: "replace" | "swap"): boolean;
   };
   setFinalePick(state: LeagueState, playerId: string, idx: number, value: string | null): void;
@@ -1496,8 +1600,8 @@ declare const StateLogic: {
   draftFits(state: LeagueState, picked: string[], candidates: string[], g?: unknown, prices?: Map<string, number>): string[];
   draftFitsFor(state: LeagueState, playerId: string, candidates?: string[]): string[];
   activeRosterLineupFor(state: LeagueState, epId: string, playerId: string): string[];
-  setActiveRosterLineup(state: LeagueState, epId: string, playerId: string, castawayIds: string[]): boolean;
-  setActiveRosterCaptain(state: LeagueState, epId: string, playerId: string, castawayId: string | null): boolean;
+  setActiveRosterLineup(state: LeagueState, epId: string, playerId: string, castawayIds: string[], now?: number): boolean;
+  setActiveRosterCaptain(state: LeagueState, epId: string, playerId: string, castawayId: string | null, now?: number): boolean;
   lockActiveRosterLineups(state: LeagueState, epId: string): boolean;
   unlockActiveRosterLineups(state: LeagueState, epId: string): boolean;
   addScoringEvent(state: LeagueState, epId: string, type: string, castawayId: string, units?: number | null): ScoringEvent | null;

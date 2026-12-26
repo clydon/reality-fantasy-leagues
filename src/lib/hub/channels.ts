@@ -4,6 +4,7 @@
 //
 // Spoilers: a mark is someone's who shares it (the home read leaves out the rest), and an episode past mine is a number and who, never what.
 // A sport's channels, and each league's line, are ./sports.ts's: hubOf puts them in the row beside the shows', by the same rules.
+import { dayOnly } from "@/lib/game/day-only";
 import { frameWindow, splitFrame } from "@/lib/art-frame";
 import { SETTLED_MS } from "@/lib/game/chat-fold";
 import { allOutWords, epCount, showWords } from "@/lib/game/show-words";
@@ -342,7 +343,7 @@ function watchOf(raw: Raw, home: HomeShow | null, people: { p: Person; at: Recor
 const seated = (w: Watch) => !!w.home?.games.some((g) => !!g.yourRole);
 /** On this minute, and yours to be in: one you're up to (someone six behind has their own to watch first). */
 const liveFor = (w: Watch) => !!w.next?.live && w.yours && w.left <= 1;
-const startsSoon = (w: Watch, now: number) => w.next?.at != null && w.next.at > now && w.next.at - now < SOON && w.left === 0;
+const startsSoon = (w: Watch, now: number) => w.next?.at != null && !dayOnly(w.next.at) && w.next.at > now && w.next.at - now < SOON && w.left === 0;
 /** The first one you haven't seen. */
 const firstOf = (w: Watch) => (w.home?.show.kind === "talk" ? w.out : w.mine! + 1);
 const plays = (w: Watch) => w.games.some((g) => g.plays !== false);
@@ -804,7 +805,7 @@ export function stopsOf(w: Watch, here: Now[], now: number): Stop[] {
   const dot = (key: string, n: number, label: string, solid: boolean): Stop => ({ key, who: [], label, ep: null, dot: { n, solid } });
   if (on > top) stops.push(dot("on", on, "On now", true));
   else if (w.out > top && stops.length < 4) stops.push(dot("out", w.out, "Out now", true));
-  else if (w.next?.at != null && w.next.at > now && w.out > 0 && stops.length < 4) stops.push(dot("next", w.next.n, dayDiff(w.next.at, now) === 0 ? hourOf(w.next.at) : shortDay(w.next.at, now), false));
+  else if (w.next?.at != null && w.next.at > now && w.out > 0 && stops.length < 4) stops.push(dot("next", w.next.n, dayDiff(w.next.at, now) !== 0 ? shortDay(w.next.at, now) : dayOnly(w.next.at) ? "Today" : hourOf(w.next.at), false));
   return stops;
 }
 
@@ -974,19 +975,3 @@ export const canAsk = (p: Person, w: Watch, n: number) => !p.you && n > 0 && (w.
 export const questionsFor = ({ p, w, n }: Asked) => readyQuestions(p.name, `${w.word} ${n}`, w.yours);
 /** My own words, only where they can't be past whoever's asked: I've seen no more of it than they have. */
 export const canWrite = ({ w, n }: Asked) => w.mine == null || w.mine <= n;
-
-/**
- * How far each group of faces on a season's line steps aside (px), so two episodes side by side near its end are two groups with a number
- * each: held inside the line, "12" and "13" stood on the same spot and one face covered the other. `at`: the share of the line each is at, in
- * order; `wide`: how wide each is; `line`: the narrowest the line gets, so a wider phone's only stand further apart. They touch, no more (`lap`),
- * and overlap only where they could never all fit.
- */
-export function stepAside(at: number[], wide: number[], line: number, lap = 1): number[] {
-  const held = at.map((p, i) => Math.max(0, Math.min(p * line - wide[i] / 2, line - wide[i])));
-  const need = wide.slice(0, -1).reduce((n, w) => n + w - lap, wide.at(-1) ?? 0);
-  const step = (i: number) => (wide[i] - lap) * Math.min(1, line / need);
-  const to = [...held];
-  for (let i = 1; i < to.length; i++) to[i] = Math.max(to[i], to[i - 1] + step(i - 1));
-  for (let i = to.length - 1; i >= 0; i--) to[i] = Math.max(0, Math.min(to[i], i === to.length - 1 ? line - wide[i] : to[i + 1] - step(i)));
-  return to.map((x, i) => Math.round(x - held[i]));
-}

@@ -1,19 +1,19 @@
 {
   "space": {
     "n": 1,
-    "shape": "764a18f7b2cb"
+    "shape": "e18f08e8395a"
   },
   "games": {
     "n": 3,
-    "shape": "9833d12d39d3"
+    "shape": "cb96d9c25fde"
   },
   "game": {
     "n": 3,
-    "shape": "68a1ebc5b650"
+    "shape": "96c35ef81672"
   },
   "games-others": {
     "n": 3,
-    "shape": "a5ca424aae1e"
+    "shape": "be703e234dc7"
   },
   "episodes": {
     "n": 1,
@@ -25,11 +25,11 @@
   },
   "answers": {
     "n": 2,
-    "shape": "5d1648a08aa4"
+    "shape": "c9000fa13308"
   },
   "waivers": {
-    "n": 1,
-    "shape": "080592a5d3a0"
+    "n": 3,
+    "shape": "f48ea716701a"
   },
   "likes": {
     "n": 1,
@@ -109,7 +109,7 @@
   },
   "backstage": {
     "n": 1,
-    "shape": "ccda78a40b35"
+    "shape": "94d27dd480d0"
   },
   "recaps": {
     "n": 1,
@@ -145,7 +145,7 @@
   },
   "home": {
     "n": 4,
-    "shape": "77a802c2420f"
+    "shape": "d29e9492f510"
   },
   "couch-hub": {
     "n": 4,
@@ -177,7 +177,7 @@
   },
   "sports-results": {
     "n": 2,
-    "shape": "0492566081ab"
+    "shape": "592b2e1025ce"
   },
   "sports-week": {
     "n": 3,
@@ -204,8 +204,8 @@
     "shape": "7c458ebd22c2"
   },
   "profile": {
-    "n": 2,
-    "shape": "cde5d47bdc46"
+    "n": 3,
+    "shape": "cd8f4bcb2c34"
   },
   "team-pictures": {
     "n": 1,

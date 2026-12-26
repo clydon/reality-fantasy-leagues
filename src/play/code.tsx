@@ -5,9 +5,10 @@
 // under the boxes before anything's tapped; nothing under it ever moves. The boxes are one field, drawn as four.
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
+import { isOurs } from "../lib/letters";
 import { Fit } from "./parts";
 import { Face } from "./pet";
-import { look, tidy, type Look } from "./room/link";
+import { faceOf, look, tidy, type Look } from "./room/link";
 
 export type Finding = { code: string; look: Look | null };
 /** What the letters so far have found. Asked once they're four, never while they're being typed. */
@@ -17,6 +18,8 @@ export function useCode(base: string): { code: string; setCode: (x: string) => v
   const [tries, setTries] = useState(0);
   useEffect(() => {
     if (code.length !== 4) return;
+    // A friend's own watch along has four letters too (lib/letters.ts), and no party ever has those: they're the app's page, at the same address.
+    if (isOurs(code)) return void window.location.assign(`/${code}`);
     let on = true;
     void look(base, code).then((l) => on && setFound({ code, look: l }));
     return () => {
@@ -28,9 +31,9 @@ export function useCode(base: string): { code: string; setCode: (x: string) => v
 }
 
 const WHY = {
-  none: ["No room has those letters", "Check them with whoever sent them"],
+  none: ["Nobody has those letters", "Check them with whoever sent them"],
   wait: ["That’s a few wrong ones", "Try again in a minute"],
-  "full-day": ["Rooms are full for today", "You can still play on your own, below"],
+  "full-day": ["We’re full for today", "You can still play on your own, below"],
   signal: ["No signal", "It looks again when it’s back"],
 } as const;
 const ordinal = (n: number) => `${n} here`;
@@ -46,7 +49,7 @@ export function CodeBox({ code, onCode, look: l, focus = true }: { code: string;
     <>
       <label className="block">
         <h1 className="type-title">
-          <Fit max={64}>Enter the room code</Fit>
+          <Fit max={64}>Enter the code</Fit>
         </h1>
         <span className="relative mt-3 grid grid-cols-4 gap-1.5">
           {[0, 1, 2, 3].map((i) => {
@@ -61,16 +64,16 @@ export function CodeBox({ code, onCode, look: l, focus = true }: { code: string;
               </span>
             );
           })}
-          <input ref={box} data-code-box value={code} onChange={(e) => onCode(e.target.value)} onFocus={() => setOn(true)} onBlur={() => setOn(false)} autoFocus={focus && !code} autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="go" aria-label="Room code, four letters" className="absolute inset-0 size-full cursor-text opacity-0" style={{ fontSize: 24 }} />
+          <input ref={box} data-code-box value={code} onChange={(e) => onCode(e.target.value)} onFocus={() => setOn(true)} onBlur={() => setOn(false)} autoFocus={focus && !code} autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="go" aria-label="The code, four letters" className="absolute inset-0 size-full cursor-text opacity-0" style={{ fontSize: 24 }} />
         </span>
       </label>
       {/* What it found, said here at once; its place is kept, so nothing under it moves. */}
       <div role="status" className="flex h-[66px] items-center gap-3" data-found={found?.code ?? (l && "why" in l ? l.why : "")}>
         {found ? (
           <span className="gl-in flex min-w-0 items-center gap-3">
-            <Face animal={found.host.animal} colour={found.host.colour} size={40} />
+            <Face face={faceOf(found.host)} colour={found.host.colour} size={40} />
             <span className="min-w-0 leading-tight">
-              <b className="block truncate text-body font-bold">{found.host.name}&rsquo;s room</b>
+              <b className="block truncate text-body font-bold">With {found.host.name}</b>
               <span className="block truncate text-body text-white/90">
                 {found.door === "no" ? `${found.host.name} isn’t letting new people in` : `${game}, ${found.full ? `full with ${found.here}` : ordinal(found.here)}`}
               </span>

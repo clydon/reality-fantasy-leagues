@@ -1,4 +1,5 @@
-// The server half of mid-season waivers (docs/PLAN-midseason-waivers.md, docs/PLAN-waivers-v2.md).
+// The server half of mid-season waivers (docs/PLAN-midseason-waivers.md, docs/PLAN-waivers-v2.md): a sport's weeks, and a show's picks
+// that wait on somebody who goes first (readAsks, writeAsks: a show has no weeks, StateLogic.AsYouGoLogic).
 // Everything that touches waiver_claims lives here, so there's one file to audit for the privacy the
 // mechanic rests on: a player's claims are never readable by anyone else, the commissioner included.
 // readOwnClaim is the only read that returns a claim's contents, and the routes only ever ask it for the
@@ -16,8 +17,10 @@ const Bots = require("../game/bot-logic.js");
 
 const W = StateLogic.WaiverLogic;
 const G = StateLogic.GhostLogic;
+const A = StateLogic.AsYouGoLogic;
+const Lineups = StateLogic.ActiveRosterLogic;
 
-// ---- A game at your own pace with exclusive teams (docs/PLAN-own-pace-games.md, sync point 2) ----
+// ---- A sport's game at your own pace with exclusive teams (docs/PLAN-own-pace-games.md, sync point 2; a show's waits for nobody) ----
 // Everyone plays at their own pace, so the league's state holds results past most people's episode (a whole finished season). Its
 // waivers run on a copy of the league as it stood at the episode every person has reached (the lowest mark of its people:
 // computer players keep pace), never the season's later statuses: a week opens there only when someone's team lost a person in
@@ -28,9 +31,11 @@ const G = StateLogic.GhostLogic;
 // season's last episode, and the clock cancelled it in the same write). A week held by an Undo stays held: it runs by hand, or
 // once everyone has moved past it.
 
+// (A show's game waits for nobody: two of them can have the same new person, each at their own episode: StateLogic.MidSeasonLogic.bothGet; the user, 2026-12-25.)
+
 /** The episode every person in the game has reached, or null for any other game. */
 function pacedMark(state) {
-  if (!G.draftsTogether(state)) return null;
+  if (!G.draftsTogether(state) || A.kind(state)) return null;
   const people = state.players.filter((p) => !p.automated && !p.disabled && p.lateJoin);
   if (!people.length) return null;
   return Math.min(...people.map((p) => (Number.isInteger(p.lateJoin.seenThrough) ? p.lateJoin.seenThrough : (p.lateJoin.startEpisode || 1) - 1)));
@@ -44,7 +49,7 @@ const OWNED_KEYS = ["ownerIds", "acquiredVia", "replenishClaimed", "formerOwnerI
 /** What whoever runs the game acts on: the copy at everyone's episode in a game at its own pace with exclusive teams (`none`: such
  *  a game with nobody on an episode yet, so there's nothing to act on), else the league itself. */
 function handOn(state) {
-  if (!G.draftsTogether(state)) return { on: state, copy: null, none: false };
+  if (!G.draftsTogether(state) || A.kind(state)) return { on: state, copy: null, none: false };
   const copy = pacedCopy(state);
   return { on: copy || state, copy, none: !copy };
 }
@@ -188,6 +193,47 @@ async function dropClaims(client, leagueId, periodId) {
   await client.query("DELETE FROM waiver_claims WHERE league_id=$1 AND period_id=$2", [leagueId, periodId]);
 }
 
+// ---- One-of-a-kind teams, live: picks waiting their turn (StateLogic.AsYouGoLogic, "One of a kind, live") ----
+// Somebody who goes before them hasn't picked yet, so what they've picked, and who they'd have instead, is kept here as a week's claim is: nobody else can
+// read it, whoever runs the game included. Its period is the turn's; its pairs are each place's choices, first first. The league says only that they have one
+// (midSeason.queue). It goes as it's given.
+const turnId = (after) => `go:${after}`;
+
+/** Everybody's waiting picks in the turn after `after`, as the engine settles them: { seat: [{ dropId, swap, adds, by }] }. */
+async function readAsks(db, leagueId, after, playerId = null) {
+  const { rows } = await db.query(
+    "SELECT player_id, pairs FROM waiver_claims WHERE league_id=$1 AND period_id=$2 AND ($3::text IS NULL OR player_id=$3)",
+    [leagueId, turnId(after), playerId]
+  );
+  return Object.fromEntries(rows.map((r) => [r.player_id, A.asksOf(r.pairs)]));
+}
+
+/** One seat's waiting picks, as they are now (none: the row goes), and the league's word that there are some. `userId`: whose doing it was; null, the clock's,
+ *  which has given some of them, so what's left is as they last had it. */
+async function writeAsks(client, leagueId, state, after, asks, playerId, userId) {
+  const pairs = A.pairsOf(asks[playerId]);
+  if (!pairs.length) await client.query("DELETE FROM waiver_claims WHERE league_id=$1 AND period_id=$2 AND player_id=$3", [leagueId, turnId(after), playerId]);
+  else {
+    await client.query(
+      `INSERT INTO waiver_claims (league_id, period_id, player_id, pairs, updated_by) VALUES ($1,$2,$3,$4::jsonb,$5)
+       ON CONFLICT (league_id, period_id, player_id) DO UPDATE SET pairs=EXCLUDED.pairs, updated_by=COALESCE(EXCLUDED.updated_by, waiver_claims.updated_by),
+         updated_at=CASE WHEN EXCLUDED.updated_by IS NULL THEN waiver_claims.updated_at ELSE now() END`,
+      [leagueId, turnId(after), playerId, JSON.stringify(pairs), userId || null]
+    );
+  }
+  A.setAsks(state, after, asks);
+}
+
+/** Whoever's turn has come is given who they picked; what's left waiting stays, and the rest goes. */
+async function settleAsks(client, leagueId, state, at) {
+  const after = A.turnNow(state);
+  const asks = await readAsks(client, leagueId, after);
+  const had = { ...asks };
+  const told = A.settle(state, after, asks, { now: at, choose: Bots.placeChoice });
+  for (const id of Object.keys(had)) if (JSON.stringify(asks[id]) !== JSON.stringify(had[id])) await writeAsks(client, leagueId, state, after, asks, id, null);
+  return { after, told };
+}
+
 // Runs the open week's claims, computer players' included: a bot claims when its week processes,
 // from the league as it stands then (bot-logic.js waiverClaim), rather than holding a row.
 async function processPeriod(client, leagueId, state, now, by) {
@@ -210,19 +256,38 @@ async function processPeriod(client, leagueId, state, now, by) {
  */
 async function syncWaivers(client, leagueId, state, now) {
   const at = now === undefined ? Date.now() : now;
-  if (G.draftsTogether(state)) return syncPaced(client, leagueId, state, at);
+  if (G.draftsTogether(state) && !A.kind(state)) return syncPaced(client, leagueId, state, at);
   const events = [];
+  // A game that went over to replacing as you go (AsYouGoLogic) in the middle of its season: what it had running is handed over, and what its weeks did ahead of everybody at their own
+  // pace, which nobody's reached, is theirs to choose again.
+  if (A.kind(state) && W.current(state)) await lastWeek(client, leagueId, state, at);
+  A.takeBackAhead(state);
+  if (A.keepSince(state, at)) Lineups.dropCopies(state, at);
   // A league still on the suggestion for the team count given at creation is fitted to the teams it has
   // once the draft starts (WaiverLogic.refit), before anything is opened on those settings.
   W.refit(state);
   // Times first (air times are stamped fresh on every read and write), so a week processed here
   // records the schedule it ran on.
   W.refresh(state);
+  // One of a kind, live: who goes first is read again on every write, in case the results were put right.
+  if (A.inTurn(state) && A.queueOf(state, A.turnNow(state))) A.lineUp(state, at);
   for (let i = 0; i < 8; i++) {
     const step = W.due(state, at);
     if (!step) break;
     const period = W.current(state);
-    if (step === "open") {
+    if (step === "fill") {
+      // As you go: the next one's on, so whoever hadn't picked gets the best one free. Said where it's theirs to change, never as a push.
+      if (!A.fill(state, at).length) break;
+      events.push({ type: "filled", periodId: null, episode: null });
+    } else if (step === "line") {
+      // A turn opens: somebody's lost somebody. Whatever an earlier one still had waiting has had its chance.
+      const { after } = A.lineUp(state, at);
+      await client.query("DELETE FROM waiver_claims WHERE league_id=$1 AND period_id LIKE 'go:%' AND period_id<>$2", [leagueId, turnId(after)]);
+      events.push({ type: "lined", periodId: turnId(after), episode: after });
+    } else if (step === "settle") {
+      const { after } = await settleAsks(client, leagueId, state, at);
+      events.push({ type: "settled", periodId: turnId(after), episode: after });
+    } else if (step === "open") {
       const p = W.open(state, at);
       events.push({ type: "opened", periodId: p.id, episode: p.episode });
     } else if (step === "cancel") {
@@ -240,6 +305,35 @@ async function syncWaivers(client, leagueId, state, now) {
   }
   W.refresh(state);
   return events;
+}
+
+/** The week a show's game still had running as it went over to replacing as you go, and that's the last of them. What somebody had asked for in it is their pick now, at the episode
+ *  they're on: theirs there and then; or, one of a kind and live, kept till it's their turn, with who they'd have instead. Either way it's theirs to change till they start the next one, and
+ *  said once, as any pick that's waited is. Whoever hadn't asked picks for themselves (nobody's filled in for: WaiverLogic.close). */
+async function lastWeek(client, leagueId, state, at) {
+  const period = W.current(state);
+  const begun = G.ownPace(state) ? null : A.begun(state, at);
+  // (Its next episode on already, so its time had come; or a window opened by hand in a game that otherwise replaces nobody: it's run as it would have been.)
+  const late = !A.on(state) || (!!begun && begun.number > period.episode);
+  const claims = period.phase === "open" && !late ? await readClaims(client, leagueId, state, period) : {};
+  if (late && period.phase === "open") await processPeriod(client, leagueId, state, at, "schedule");
+  if (period.phase === "open") W.cancel(state);
+  else W.close(state, at);
+  await dropClaims(client, leagueId, period.id);
+  const asks = {};
+  for (const [playerId, claim] of Object.entries(claims)) {
+    const seat = G.isCatchingUp(state, playerId) ? G.lateJoinOf(state, playerId) : null;
+    const after = seat ? seat.seenThrough : period.episode;
+    const swaps = (id) => (StateLogic.getCastaway(state, id) || {}).status === "active";
+    for (const a of A.asksOf((claim.pairs || []).map((p) => ({ ...p, swap: swaps(p.dropId) })))) {
+      if (A.inTurn(state, a.swap ? "swap" : "replace")) {
+        const mine = asks[playerId] || (asks[playerId] = []);
+        const adds = a.adds.filter((add) => !mine.some((x) => x.adds[0] === add) && !A.askProblem(state, playerId, after, a.dropId, [add]));
+        if (adds.length) mine.push({ ...a, adds });
+      } else a.adds.some((add) => !!A.take(state, playerId, after, a.dropId, add, { via: "pick", at: new Date(at).toISOString(), waited: true }).tx);
+    }
+  }
+  for (const playerId of Object.keys(asks)) if (asks[playerId].length) await writeAsks(client, leagueId, state, period.episode, asks, playerId, null);
 }
 
 /** syncWaivers for a game at your own pace with exclusive teams: the same steps, on the copy at everyone's episode. */
@@ -339,4 +433,4 @@ function currentWeek(state) {
   return none ? null : W.current(on);
 }
 
-module.exports = { readOwnClaim, saveClaim, syncWaivers, processNow, openWindow, undoRun, currentWeek, pacedCopy };
+module.exports = { readOwnClaim, saveClaim, readAsks, writeAsks, syncWaivers, processNow, openWindow, undoRun, currentWeek, pacedCopy };

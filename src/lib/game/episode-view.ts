@@ -2,7 +2,6 @@ import { byeWords } from "./match-words";
 import { awayOf } from "./away";
 import type { Castaway, Episode, LeagueState } from "./types";
 import StateLogic from "./state-logic.js";
-import { askedToReplace } from "./seat-done.js";
 import type { GamePieces } from "./state-logic.js";
 import { castawayEpisodeStats, rosterAtEpisode } from "./active-roster-rows";
 import { secretEvents } from "./cast-stats";
@@ -535,8 +534,6 @@ export interface RevealPart {
     /** The news cost you (one of yours went home, you were cut): the slide's Live Red. */
     cost: boolean;
     bench: { name: string; passes: string } | null;
-    /** Waivers owe a replacement for one who went home tonight: whom, and when the window closes (an instant). */
-    claim: { names: string[]; by: string | null; nobodyFree: boolean } | null;
   } | null;
   game: RevealGame | null;
   predictions: RevealGame | null;
@@ -1053,7 +1050,7 @@ function plainNight(o: { full: LeagueState; after: LeagueState; me: string; n: n
   }
   const read = { table: { ...o.table, ...extra }, match: null, game: null } as unknown as RevealPart;
   const change = teamNightWords(read, n, { lead, values });
-  const say = (head: string, standing: string, cost = false) => ({ night: { head, body: standing, standing, cost, bench: null, claim: null }, table: extra });
+  const say = (head: string, standing: string, cost = false) => ({ night: { head, body: standing, standing, cost, bench: null }, table: extra });
   if (!change) return news ? say(news.head, StateLogic.AnswerLogic.questions(after).every((q: { asked: string }) => q.asked === "once") ? "Points come at the end" : "", !!news.cost) : null;
   // Where it left you and the gap, without the night's points (the news has said them).
   const left = teamNightWords(read, n, { lead, values, gone: ["-"] })?.body ?? "";
@@ -1123,7 +1120,7 @@ function nightOf(o: {
   const outAt = outs?.get(me);
   if (typeof outAt === "number" && outAt < n && table.rows.some((r) => r.you)) {
     const words = { head: "you're out", body: `Cut after Ep ${outAt}` };
-    return { night: { ...words, standing: words.body, cost: false, bench: null, claim: null }, table: extra };
+    return { night: { ...words, standing: words.body, cost: false, bench: null }, table: extra };
   }
   const cut = outs ? { you: cutNow.includes(me), names: cutNow.filter((id) => id !== me).map((id) => first(after.players.find((p) => p.id === id)?.name ?? "Someone")), over: cutRule(wasView.twists.cut?.stand, n, 1)?.replace(/^lowest (.*) is cut$/, "$1") ?? null } : null;
   // Yours who went home this episode: a whole team's, a lineup's whole roster's (best ball's too).
@@ -1132,7 +1129,7 @@ function nightOf(o: {
   const crowned = after.castaways.some((c) => exitNumber(after, c) === n && S.isWinnerExit(after, c.exitMethod));
   const gone = crowned ? [] : mine.filter((c) => exitNumber(after, c) === n && isKnockedOut(after, c));
   // Someone who went home from your bench cost the night nothing (lane 8 part 1: "Linnea went home" in red over a night that led): the
-  // place is the news, and they keep their row and the replacement owed.
+  // place is the news, and they keep their row.
   const told = lineup && !lineup.best && lineup.starters.length ? gone.filter((c) => lineup.starters.some((x) => x.name === c.name)) : gone;
   // The bench's pass: your best bench player in for your lowest starter (a lineup's only: best ball counts its best on its own).
   let bench: { name: string; points: number; gain: number } | null = null;
@@ -1146,19 +1143,6 @@ function nightOf(o: {
   const read = { table: { ...table, ...extra }, match: o.match, game: o.part } as RevealPart;
   const words = teamNightWords(read, n, { bench, cut, lead, values, gone: told.map((c) => calledOf(c)) });
   if (!words) return { night: null, table: extra };
-  // A replacement owed for one who went home tonight (the waivers module's question 2), and by when: the run while choices are open, as
-  // the strip, the card and the reminder say it (action-items.js); it said the next airing, a day after the choice had closed.
-  let claim: NonNullable<RevealPart["night"]>["claim"] = null;
-  const W = S.WaiverLogic;
-  const period = gone.length && W.enabled(after) ? W.current(after) : null;
-  if (period && !period.hidden) {
-    const owed = askedToReplace(after, me, period);
-    const names = gone.filter((c) => owed.outIds.includes(c.id)).map((c) => calledOf(c));
-    if (names.length || owed.nobodyFree) {
-      const when = W.schedule(after, period);
-      claim = { names: names.length ? names : gone.map((c) => calledOf(c)), by: (period.phase === "open" && !period.hold ? when.processAt : when.closesAt) ?? when.closesAt ?? when.processAt ?? null, nobodyFree: !!owed.nobodyFree && !names.length };
-    }
-  }
   // Knockouts: below the next cut's line is the night's news (the check: "Still 2nd" hid it), in Live Red, with the distance to safe.
   let danger = false;
   if (extra.cut?.going.includes(me) && !cut?.you && !told.length && !o.match) {
@@ -1210,7 +1194,7 @@ function nightOf(o: {
   }
   const passes = bench && words.body.startsWith("Starting ") ? words.body : null;
   const standing = passes ? (teamNightWords(read, n, { cut, lead, values, gone: told.map((c) => calledOf(c)) })?.body ?? "").replace(/^No points/, moments ? "0 points" : "No points") : words.body;
-  return { night: { head: words.head, body: words.body, standing, cost: (!!cut?.you && !last) || danger || (told.length > 0 && !o.match && !last), bench: bench && passes ? { name: bench.name, passes } : null, claim }, table: extra };
+  return { night: { head: words.head, body: words.body, standing, cost: (!!cut?.you && !last) || danger || (told.length > 0 && !o.match && !last), bench: bench && passes ? { name: bench.name, passes } : null }, table: extra };
 }
 
 /** The reveal's main table across every game's part: a lineup's final table first, else a pool's, a placement game's, an early lineup's.

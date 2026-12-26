@@ -9,6 +9,7 @@
 //   node scripts/front/live.js pack        the page's pictures as they're made now (scripts/front/build.js yours, link.js) into that folder, and the list
 //   node scripts/front/live.js check       whether the folder has every one on the list
 const crypto = require("crypto");
+const { faceFile } = require("./faces");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -17,8 +18,8 @@ const ROOT = path.join(__dirname, "..", "..");
 const LIST = path.join(ROOT, "src", "front2", "pictures.json");
 const STORE = process.env.FRONT_PICTURES || path.join(os.homedir(), ".gys", "front-page");
 const sum = (buf) => crypto.createHash("sha256").update(buf).digest("hex").slice(0, 16);
-/** The app's own, in the repo: the animals and the lettering. */
-const ours = (f) => [path.join(ROOT, "public", "art", "faces", "animals-v1", path.basename(f)), path.join(ROOT, "src", "play", "fonts", path.basename(f))].find((p) => fs.existsSync(p));
+/** The app's own, in the repo: the lettering. */
+const ours = (f) => [path.join(ROOT, "src", "play", "fonts", path.basename(f))].find((p) => fs.existsSync(p));
 
 const SAYS = {
   title: "Game Your Show: turn any show into a game",
@@ -46,8 +47,8 @@ function build({ out, base }) {
   const { parts } = require("./build");
   const files = stored();
   const { html: page, js, css, words } = parts("yours");
-  const named = new Set([...files.map(([f]) => f), ...[...`${page}${js}${css}`.matchAll(/["'`(](a\/[\w./-]+\.(?:svg|woff2))/g)].map((m) => m[1]), ...["owl", "fox", "bear", "penguin", "tiger"].map((x) => `a/${x}.svg`)]);
-  const all = [...named].map((f) => files.find((x) => x[0] === f) ?? [f, fs.readFileSync(ours(f) ?? (() => { throw new Error(`The front page asks for ${f}, which nobody has`); })())]);
+  const named = new Set([...files.map(([f]) => f), ...[...`${page}${js}${css}`.matchAll(/["'`(](a\/[\w./-]+\.(?:svg|woff2))/g)].map((m) => m[1]), ...["you", "maya", "dev", "riley", "sam"].map((x) => `a/face-${x}.svg`)]);
+  const all = [...named].map((f) => files.find((x) => x[0] === f) ?? [f, faceFile(f) ?? fs.readFileSync(ours(f) ?? (() => { throw new Error(`The front page asks for ${f}, which nobody has`); })())]);
   // One folder for the lot, named by all of it: a phone keeps it for good, and a new page never finds an old picture.
   const at = `${base}_/front-${sum(Buffer.concat(all.flatMap(([f, b]) => [Buffer.from(f), Buffer.from(sum(b))])))}/`;
   const dir = path.join(out, at.slice(base.length));

@@ -1,10 +1,22 @@
-import { faceSrc } from "@/lib/faces";
+import { svgOf } from "@/lib/face/draw";
+import { specOf } from "@/lib/faces";
 
-// A face's drawing (BACKLOG 600, src/lib/faces.ts): since release 1.3 one of Fluent Emoji's Flat animals (or the robot for a computer
-// player), a small SVG the app ships (public/art/faces/animals-v1, kept by the browser for good), shown over the person's colour (the
-// drawing has no ground of its own, so the couch colour still says who it is).
+// A face's picture, for an <img>: drawn here from its code and the person's colour (src/lib/faces.ts), its ground in it, and kept, so a page with the
+// same person on it forty times has drawn them once.
 
-/** The drawing for a seed (one of the animals, or the robot). */
-export function faceUri(seed: string): string {
-  return faceSrc(seed);
+/** (A table of a hundred at two sizes, and what Shuffle went by on the way.) */
+const KEEP = 800;
+const kept = new Map<string, string>();
+
+/** The drawing for a seed on a colour, as an address. `size`: what it's shown at, since a small one comes closer in; `round`: it's shown in a circle. */
+export function faceUri(seed: string, colour: string | null, size: number, round = false): string {
+  const near = size < 40, key = `${seed}|${colour}|${near ? 1 : 0}${round ? 1 : 0}`;
+  let uri = kept.get(key);
+  if (!uri) {
+    const svg = svgOf(specOf(seed, colour), near ? 32 : 96, round);
+    uri = `data:image/svg+xml,${svg.replace(/"/g, "'").replace(/[%#<>]/g, (x) => encodeURIComponent(x))}`;
+    if (kept.size >= KEEP) kept.clear();
+    kept.set(key, uri);
+  }
+  return uri;
 }
