@@ -1,3 +1,4 @@
+import { dayOnly } from "@/lib/game/day-only";
 import type { PoolClient } from "pg";
 import { seasonStatus, type TvSeason } from "@/lib/game/listing";
 import { isUuid, type SessionUser } from "./auth-helpers";
@@ -209,8 +210,9 @@ function rundownOf(sch: SeasonSchedule, status: Status, now: Date): DeskSetup["r
       number: n,
       day: k === 0 ? (Number(fmt(t, tz, { hour: "numeric", hour12: false })) >= 17 ? "Tonight" : "Today") : k === 1 ? "Tomorrow" : mdIn(t, tz, now),
       today: k === 0,
-      hm: hm.replace(/\s?[AP]M$/, ""),
-      ap: hm.slice(-2),
+      // (Its listing gives the day and no hour.)
+      hm: dayOnly(t.getTime()) ? "Any" : hm.replace(/\s?[AP]M$/, ""),
+      ap: dayOnly(t.getTime()) ? "time" : hm.slice(-2),
       title: title ?? `Episode ${n}${count === n && n > 1 ? " · the finale" : n === 1 ? " · the premiere" : ""}`,
       date: fmt(t, tz, { weekday: "long", month: "long", day: "numeric" }) + yearOf(t, tz, now),
     };

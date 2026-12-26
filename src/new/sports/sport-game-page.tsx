@@ -84,7 +84,8 @@ export function useBehindIn(seasonId: string | null, episode: number | null, lea
 /** Who's on one side of a result, you first ("You, Sam and 4 more": people-named.ts). */
 const whoSaid = (ps: { you?: boolean; name: string }[]) => someNamed([...ps].sort((a, b) => Number(!!b.you) - Number(!!a.you)).map((p) => (p.you ? "You" : p.name)));
 
-export type PickStats = Record<string, { line: string; lead: boolean }>;
+/** `worth`: what they've done, where it adds up with the others named (Pick a few). */
+export type PickStats = Record<string, { line: string; lead: boolean; worth?: number }>;
 
 /** Pick a few's picks, each one's stat so far as the watch along's chips read it ("87 yds · 1st": watch-yours.tsx namedAnswers), live
  *  and at the final, for its page's faces. Mount it only while the game's score is open to you (begun, shown or never held): it reads
@@ -113,7 +114,7 @@ function PickStatsAt({ league, event, couchId, g, onStats, all = false }: { leag
     stats = {};
     namedAnswers({ leagueId: g.leagueId, named }, at).forEach((a, i) => {
       // Before a line's read the chip says who they are ("WR · PHI"); the page's faces already do, so only a number goes in.
-      if (a.second && /\d/.test(a.second)) stats![named.mine[i].id] = { line: a.second, lead: a.rank === 1 };
+      if (a.second && /\d/.test(a.second)) stats![named.mine[i].id] = { line: a.second, lead: a.rank === 1, ...(a.worth !== undefined ? { worth: a.worth } : {}) };
     });
   }
   const key = JSON.stringify(stats);

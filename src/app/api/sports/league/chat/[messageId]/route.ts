@@ -24,7 +24,7 @@ export const PATCH = apiRoute(async (req, { params }: { params: Promise<RoutePar
 export const DELETE = apiRoute(async (req, { params }: { params: Promise<RouteParams> }) => {
   const { messageId } = await params;
   const user = await requireAuth(req);
-  const scope = await roomOf(req, user);
+  const scope = await roomOf(req, user, { guests: true });
   if (new URL(req.url).searchParams.get("sent") === "1") {
     await takeBackSent(user.id, messageId, (db, line) => db.query("DELETE FROM chat_messages WHERE id = $1 AND user_id = $2", [line, user.id]));
     return NextResponse.json({ ok: true });

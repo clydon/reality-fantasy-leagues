@@ -31,7 +31,9 @@ function stampAirTimes(state, seasons) {
   const season = showId && wikiSeason != null ? seasons.get(`${showId}|${wikiSeason}`) : null;
   const catchingUp = StateLogic.RevealLogic.isCatchingUp(state);
   for (const ep of state.episodes) {
-    const at = season && !catchingUp ? Air.episodeAirTime(season.schedule, ep.number, season.wikiAirDates) : null;
+    // (One with no hour said, played live, closes at midnight as its day begins, as the app stamps it.)
+    const lock = season && !catchingUp && !StateLogic.GhostLogic.ownPace(state) ? Air.dayLock(season.schedule, ep.number, season.wikiAirDates) : null;
+    const at = lock || (season && !catchingUp ? Air.episodeAirTime(season.schedule, ep.number, season.wikiAirDates) : null);
     if (at) ep.airsAt = at.toISOString();
     else delete ep.airsAt;
   }

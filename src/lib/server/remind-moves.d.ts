@@ -27,7 +27,7 @@ export function whenText(airAt: Date, now: Date): string;
 export function remindMessage(
   moves: OpenMove[],
   season: { id: string; label: string; ep?: string; tz?: string | null },
-  next: { number: number; airAt: string | null } | null,
+  next: { number: number; airAt: string | null; /** Its own start, where its moves close before it's out. */ out?: string | null } | null,
   byName: string | null,
   now?: Date,
   /** What they did: "sent a reminder" unless said (a friend's Nudge: "nudged you"). */

@@ -899,7 +899,10 @@ export async function liveLocks(userId: string, seasonId: string, n: number, cou
   const states = await statesOf(leagues.map((l) => l.id));
   const out: Omit<LiveLock, "faces">[] = [];
   for (const l of leagues) {
-    const view = StateLogic.GhostLogic.viewFor(StateLogic.migrateLeagueState(structuredClone(states.get(l.id))), l.player_id, n - 1);
+    const stored = states.get(l.id) as LeagueState | undefined;
+    // No team yet, at your own pace (one to pick, or a draft still to come): there's nothing to lock. The start asks for it first (pace-plate.tsx TeamFirst).
+    if (!stored || StateLogic.GhostLogic.needsTeam(stored, l.player_id) || (StateLogic.GhostLogic.draftsTogether(stored) && !StateLogic.GhostLogic.draftDone(stored))) continue;
+    const view = StateLogic.GhostLogic.viewFor(StateLogic.migrateLeagueState(structuredClone(stored)), l.player_id, n - 1);
     const pieces = StateLogic.piecesOf(view);
     const ep = (view.episodes ?? []).find((e) => e.number === n) ?? null;
     const nameOf = (id: string) => view.castaways.find((c) => c.id === id)?.name ?? "";

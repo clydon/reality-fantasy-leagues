@@ -15,7 +15,8 @@ import type { MatchupAsk, MatchupModel } from "./matchup/model";
 import type { MatchupCouchGame } from "../data";
 import type { GameView } from "@/lib/game/game-view";
 import { cellOf, payNames, regulationOf, squaresAtMoment, squaresLead, squaresLeader } from "@/lib/sports/squares-view";
-import { endsPeriod, namedShareAt, sheetShareAt, tableAtMoment, weekAtMoment, weekRaceAt } from "@/lib/sports/moment-table";
+import { num } from "@/lib/game/glance";
+import { endsPeriod, namedShareAt, sheetShareAt, sumWorth, type SumTable, tableAtMoment, weekAtMoment, weekRaceAt } from "@/lib/sports/moment-table";
 import { countedOnly } from "@/lib/sports/full-lines";
 import { leadLine } from "@/lib/sports/box-words";
 import { startWord } from "@/lib/sports/make-game";
@@ -56,13 +57,13 @@ type Game = LiveGames["games"][number] & { team: Holding[]; held: boolean;
 
 /** A game's question naming players a stat settles (Pick a few: lane 6 part 23), as the matchup read carries it (matchup-couch.ts
  *  `named`), each of your picks with their number, position and side from the game's cast (the draft's chips' anatomy). */
-export type Named = { ask: string; stat: string; points: number; right: string[] | null; mine: { id: string; name: string; last?: string | null; photo: string | null; number: string | null; role: string | null; team: string | null; line: string }[] };
+export type Named = { ask: string; stat: string; points: number; /** Where what they do adds up (Pick a few): its table. */ table?: SumTable; right: string[] | null; mine: { id: string; name: string; last?: string | null; photo: string | null; number: string | null; role: string | null; team: string | null; line: string }[] };
 
 /** Your picks in a game's named question, read into the game's own cast (holdingsOf's source) for their numbers and sides. */
 export function namedOf(n: MatchupCouchGame["named"], v: GameView | undefined): Named | null {
   if (!n || !n.mine.length) return null;
   const cast = new Map((v?.cast ?? []).map((c) => [c.id, c]));
-  return { ask: n.ask, stat: n.stat, points: n.points, right: n.right, mine: n.mine.map((m) => { const c = cast.get(m.id); return { id: m.id, name: c?.name ?? m.name, last: c?.last ?? null, photo: c?.photo ?? m.photo, number: c?.number ?? null, role: c?.role ?? null, team: c?.tribe?.name ?? null, line: n.lines?.[m.id] ?? m.id }; }) };
+  return { ask: n.ask, stat: n.stat, points: n.points, ...(n.table ? { table: n.table } : {}), right: n.right, mine: n.mine.map((m) => { const c = cast.get(m.id); return { id: m.id, name: c?.name ?? m.name, last: c?.last ?? null, photo: c?.photo ?? m.photo, number: c?.number ?? null, role: c?.role ?? null, team: c?.tribe?.name ?? null, line: n.lines?.[m.id] ?? m.id }; }) };
 }
 
 /** Your team in a game whose team scores (a draft, best ball), with each one's points on the matchup's episode: a game on one game
@@ -175,6 +176,8 @@ export type Answer = {
   opens: "plays" | "stats";
   /** A person's place among the game's lines at your moment (1: the most), once they've any of it; absent otherwise. */
   rank?: number;
+  /** What they've done, where it adds up with the others you named (Pick a few). */
+  worth?: number;
   /** A person's surname and number apart (the label has them as one: "Kelce #87"). */
   person?: { name: string; number: string | null };
   /** What it answers, for the door's card where the chip's label alone doesn't say ("Total points", "Most passing yards"). */
@@ -407,6 +410,12 @@ export function namedAnswers(g: { leagueId: string; named: Named | null }, at: A
     const short = castName({ name: p.name, role: p.role ?? "P", last: p.last }, { cast: n.mine.map((x) => ({ name: x.name, role: x.role ?? "P", last: x.last })) });
     const side = at.sides.find((x) => x.name === p.team);
     const who = [p.role, side?.abbr ?? side?.short].filter(Boolean).join(" · ") || null;
+    // What they do adds up (Pick a few): what each has so far, no place among everybody, nobody right or wrong.
+    if (n.table) {
+      const read = at.started && Object.keys(at.lines).length > 0;
+      const worth = read ? sumWorth(n.table, p.id, p.line, at.lines) : null;
+      return { key: `n:${g.leagueId}:${p.id}`, label: p.number ? `${short} #${p.number}` : short, second: worth === null ? who : num(worth), state: null, mark: { photo: p.photo, name: short }, opens: "stats", about: n.ask, person: { name: short, number: p.number }, worth: worth ?? undefined, aria: `${short}${worth === null ? "" : `, ${num(worth)} points${at.over ? "" : " so far"}`}` };
+    }
     return personAnswer(`n:${g.leagueId}:${p.id}`, { value: p.id, line: p.line, name: short, jersey: p.number, photo: p.photo }, n.stat, n.ask, n.right, at, who);
   });
 }
@@ -416,6 +425,8 @@ export function namedAnswers(g: { leagueId: string; named: Named | null }, at: A
  *  the board yet, "Your 3 picks · nothing yet". Null before it begins (nothing read at your moment). */
 export function namedWords(answers: Answer[]): string | null {
   if (!answers.length) return null;
+  // Added up: your total so far, at your moment.
+  if (answers.some((a) => a.worth !== undefined)) return `${num(Math.round(answers.reduce((n, a) => n + (a.worth ?? 0), 0) * 100) / 100)} points`;
   if (answers.every((a) => a.state)) return `${answers.filter((a) => a.state === "right").length} of ${answers.length} right`;
   const placed = answers.filter((a) => a.rank != null).sort((x, y) => x.rank! - y.rank!);
   if (!placed.length) return answers.some((a) => a.second && /\d/.test(a.second)) ? `Your ${answers.length} picks · nothing yet` : null;

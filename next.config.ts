@@ -80,6 +80,8 @@ const nextConfig: NextConfig = {
           { source: `/${page}/:rest+`, destination: `/was/${page}/:rest+` },
         ]),
       ],
+      // A friend's four letters (src/lib/letters.ts), or a slip at them: only where no page has that name (/home, /desk).
+      fallback: [{ source: "/:letters([A-Za-z0-9]{4})", destination: "/letters/:letters" }],
     };
   },
   // The service worker must never be served from a cache: browsers only pick up a new sw.js when

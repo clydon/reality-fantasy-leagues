@@ -28,6 +28,15 @@ export type Adding =
   | { kind: "season"; s: WhereSeason; /** Who's on it, where the caller knows (a show's own page); else the couch's, from Home. */ people?: Standing[]; /** Where they'd got to before, on one they've been on. */ start?: number }
   | { kind: "listing"; hit: ListingHit; season?: number | null };
 
+/** What heads a show here, kept for the page after it's added (added.tsx). `season`: the pill's words. */
+export interface Head {
+  title: string;
+  season: string | null;
+  wide: Wide | null;
+  id: string;
+  poster: string | null;
+}
+
 const plain = (name: string) => name.replace(/\s*\([^)]*\)\s*$/, "").trim() || name;
 
 export function useAddIt(
@@ -36,7 +45,7 @@ export function useAddIt(
     /** Another of its seasons, by number. None: this one only. */
     onPick?: (number: number, hit: ListingHit) => void;
     /** Resolves once it's added; throws when it isn't. */
-    onAdd: (seen: number, priv: boolean) => Promise<unknown>;
+    onAdd: (seen: number, priv: boolean, head: Head) => Promise<unknown>;
     /** Gone to its page (the sheet closes). */
     onGo: () => void;
   }
@@ -107,16 +116,18 @@ export function useAddIt(
   const wide = own ? wideOf({ ours: own.wideUrl, poster: own.artUrl }) : data ? (data.wide ?? wideOf({ poster: listed?.art ?? hit!.thumb })) : q.error ? wideOf({ poster: hit!.thumb }) : null;
   const better = own && !own.wideUrl && listed && listed.number === own.seasonNumber && data?.wide ? data.wide : wide;
 
+  const poster = own ? own.artUrl : (listed?.art ?? hit!.thumb);
+  const at = pick?.seasons.find((c) => c.number === pick.number);
   const add = async () => {
     setAdding(key);
-    await o.onAdd(seen, !!couch && priv);
+    await o.onAdd(seen, !!couch && priv, { title, season: at ? pillOf(at) : null, wide: better, id: show, poster });
   };
   const off = !s || reading;
   const failed = !!q.error && !!hit && !data;
   return {
     title,
     hero: {
-      art: <HeadArt key={better?.src ?? "none"} wide={own && !own.wideUrl && waiting ? null : better} id={show} poster={own ? own.artUrl : (listed?.art ?? hit!.thumb)} />,
+      art: <HeadArt key={better?.src ?? "none"} wide={own && !own.wideUrl && waiting ? null : better} id={show} poster={poster} />,
       kicker: s && !reading ? kickerOf(s, !!yours) : null,
       aside: pick ? <SeasonPill pick={pick} /> : waiting ? <span aria-hidden data-where-picking className="h-11 w-[112px] flex-none" /> : null,
     },
@@ -163,7 +174,7 @@ export function useAddIt(
 }
 
 /** Its picture across the sheet's top: a colour of its own first, then the small one, then the whole one over it. One that doesn't come leaves its poster. */
-function HeadArt({ wide, id, poster }: { wide: Wide | null; id: string; poster: string | null }) {
+export function HeadArt({ wide, id, poster }: { wide: Wide | null; id: string; poster: string | null }) {
   const [on, setOn] = useState(false);
   const [broken, setBroken] = useState(false);
   const w = broken && wide?.from !== "poster" ? wideOf({ poster }) : broken ? null : wide;

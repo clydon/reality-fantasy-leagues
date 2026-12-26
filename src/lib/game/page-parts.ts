@@ -4,6 +4,7 @@ import { has } from "./game-page/compile";
 import type { GameView } from "./game-view";
 import { askLine, firstName, num, plural, type GlanceM } from "./glance";
 import type { StageStep } from "./slide-rows";
+import { yourTeam } from "./show-words";
 
 // What a game's page reads of its own rule from the game's view (lane 8, part 4; docs/design-round/l8-p4-page-shape.md): the line under its
 // name, who won each episode, when a race was won, how a guillotine's season is cut, what makes you win at the finale. Pure, for the tests;
@@ -25,6 +26,8 @@ export function headLine(wg: Pick<GameView, "page"> & Partial<Pick<GameView, "te
     .replace(/(first to \S+) wins$/, "$1")
     .replace(/ · you win or lose together$/, wg.page.facts.lives ? ` · ${plural(wg.page.facts.lives, "life", "lives")}` : "");
 }
+/** A team by its size: "A team of 5", "One each", and "5 teams each" on a show whose people are teams (never "a team of 5 teams"). */
+const teamSays = (each: number, people: string) => (each === 1 ? "One each" : yourTeam({ people }) === "teams" ? `${num(each)} teams each` : `A team of ${num(each)}`);
 function headWords(wg: Pick<GameView, "page"> & Partial<Pick<GameView, "teams">>, episode: string, slots: number | null, words: { people: string; group: string }): string {
   const { page } = wg;
   const f = page.facts;
@@ -79,7 +82,7 @@ function headWords(wg: Pick<GameView, "page"> & Partial<Pick<GameView, "teams">>
           : page.get === "draft" && f.each
             ? has(page, "move", "spread")
               ? `Someone from each ${words.group}`
-              : `A team of ${num(f.each)}`
+              : teamSays(f.each, words.people)
             : null;
   if (!does || page.get === "none" || page.get === "card" || page.get === "squares") return kind;
   if (f.scoreBy === "place") return `${does} · ${f.reverse ? "the sooner they go, the better" : "the longer they last, the better"}`;

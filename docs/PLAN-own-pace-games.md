@@ -78,6 +78,8 @@ https://claude.ai/artifact/3E6rgiMSJcP3MYJaQkS3rh. Seven flows; part 1's built s
 
 ## Exclusive teams: own pace with two sync points (the user, 2026-11-06)
 
+(One, for a show, since 2026-12-25: the draft. Each of you picks somebody new as you get there, and two of you can have the same one, so there's no waiver moment to wait at: docs/design-round/replacements-build.md, slice 4.)
+
 Exclusive ownership needs everyone on the same episode only twice, so **exclusive teams play at your own pace with two sync
 points**, and everything else stays as built. The use case (the user): a group starting a season late, a couple of episodes
 behind (live or finished), drafting at an episode (Episode 1, before the season, or wherever they are), playing forward at their
@@ -329,6 +331,8 @@ it always does, so a later joiner keeps the head start of picking from who was s
   team plate and sheet at 390px, the lineup step, a lineup on an aired episode, the bot's lineup set at the reveal).
 
 ## As built: exclusive teams, two sync points (2026-11-06)
+
+(One, for a show, since 2026-12-25: the draft. Each of you picks somebody new as you get there, and two of you can have the same one, so there's no waiver moment to wait at: docs/design-round/replacements-build.md, slice 4.)
 
 Outlast at your own pace is exclusive again (as Outlast is everywhere: 3a's forced sharing taken out), with the two sync points;
 Weekly Lineup stays shared (its preset). Everything else at your own pace is unchanged.
@@ -609,8 +613,62 @@ an explanation: an explanation (a lock would take away a game that works).
   `check-own-pace-live.js`; a 200-case engine campaign on the commissioner's seed (`.ui-atlas/campaigns/commish-fixed2`: 200
   pass, neither old finding, both failures now if they come back).
 
+## As built: a game opened before its first move (2026-12-25, branch `own-pace-start`; for release 5.22)
+
+**What was wrong** (library-5's walk): a Fantasy league at your own pace, opened before you'd picked anybody, said "Your lineup for Ep 1 is set · Change", "Starting 0 of 3", "No one left to start 3 spots · Fill it in Waivers",
+under a yellow "Watch Episode 1". There was no way to pick a team on that page. The engine calls a lineup of nobody out of nobody "set" (`need` is 0), and every screen that asked "is it set?" believed it.
+
+**The rule for a team nobody's picked** (`GhostLogic`, as it was; none of it changed):
+- Nobody's stopped from watching. **Starting an episode closes its lineup**, so where you say who plays, an episode started with no team counts for nothing, whoever you pick after ("You've started watching it, so it's locked").
+- Where nobody sets a lineup (best ball, Outlast, a hat), a team picked after it still counts for the episode in full.
+- Its results wait either way: "I've seen it" is refused till there's a team.
+- A first lineup nobody set isn't filled in either. Only a later one carries over.
+
+**What it does now:**
+- **Your team is a move of its own** (`pace-plate.tsx` `moveWordOf`: "team", and "draft" for one still to be made), before anything an episode asks. The page's yellow is **Pick your team**, watching is quiet under it, and the first tab is your team's empty
+  places and who they come from. Nothing of a lineup, a bench or who comes in till there is one. The glance, the strip, a run of moves and the Games tab all read the same.
+- **The show's Tonight** is at your own pace from the first (`beforeTeams`): it said "Before you watch · All set" over "Nobody yet", with Watch in the yellow. The strip asks for the team, and Watch Episode 1 is white under it.
+- **Watching without one asks once** (`TeamFirst`, over the watch along's start, so every Watch in the app meets it): "Pick your team first?" · "Episode 1 won't count without one" · **Pick my team** · Watch anyway. Watch anyway isn't asked again for that episode on
+  that phone. Starting then says "Enjoy Episode 1", never "Locked in".
+- **I've seen it** picks the team first, then asks what it always asks: on the page, on Tonight, and by its link, which is Home's (`SeenTeamsFirst`; it ended on "Nothing to reveal for that episode yet").
+- **The first ones you pick start** the episode you're on, as they do in a team picked with the game (`first-move.ts` `firstOnesStart`, from the `team` route), and the sheet says so before you tap. A cap's sheet has each price and what's left, and a team that costs
+  too much can't be saved.
+- Started with nobody in it, the page says "No lineup for Ep 1 · Closed when you started watching", in place of "Change it until you start watching" over places nobody could fill.
+- **A hat and an auction play at your own pace** (BACKLOG 482, found by these pages; engine). Both read who's still in from the season as it stands, so on a finished one a hat dealt nobody, an auction closed the moment it opened, and a refused bid said "already out" of
+  somebody who goes home later. They read the cast as it stood before the game's start now, as a turn-based draft always has (`GhostLogic.draftCast`), no airtime closes an auction of a season that had aired, and its computer players bid.
+- **Out of a hat has a room.** "Draw the teams" opened "No draft room here" (every hat, not only at your own pace): `draft.tsx` `DrawRoom` has who's in it and the draw, and the teams turn over as a blind draft's do.
+- **An auction that isn't open** asks for it to be opened. It asked for bids nobody could place.
+- **The show's calls** play at your own pace (`calls.ts` `callsMade`, `lateOn`): the episode's calls were open to you and the game never looked, so it asked nothing all season. (They stay open till you've seen the episode, where every other move closes as you start it:
+  BACKLOG 1029.)
+- **Trivia** says its first round is about Episode 1, once you've watched it. It isn't offered on a season that's over with none written (`trivia-key.ts` `triviaWritten`): a round is written the day before the next episode, so there'd never be one.
+- **A bingo card** with no squares to deal it from yet says so (`BingoMove.none`): a finished season's are written minutes after the game's started, and till then it said "Tick it as it airs" over none.
+- On **a show whose people are teams** (The Amazing Race): "Everyone picks five teams", "3 teams each", "Pick your teams", and a game's tabs are **My teams** and **All teams**.
+
+**What each kind says first,** opened at your own pace before anything's done (The Amazing Race 39, Survivor 51 and The Traitors 3; `own-pace-first.js --table`; the yellow in bold):
+
+| Kind | It said first | It says first now |
+|---|---|---|
+| Fantasy league, Head-to-head league, Salary cap, Stock market, Team battle, Race to a target, Twist of the week | **Watch Episode 1** · "Your lineup for Ep 1 is set · Change" · "No one left to start 3 spots" | **Pick your team** · "Your team, 0 of 5", its places empty |
+| Best ball, One-moment draft | **Watch Episode 1**, and nothing about a team | **Pick your team** · "Your team, 0 of 5" |
+| Out of a hat | **Watch Episode 1** · "Draw the teams · Star who you want first", which opened "No draft room here" | **Draw the teams** · "Dealt at random, to everyone at once" |
+| Auction draft | **Watch Episode 1** and **Place your bids**, two yellows · "Your lineup for Ep 1 is set", with the bidding not open | **Open the bidding** |
+| Outlast, Fantasy draft, Guillotine, Reverse draft, One from each tribe, Secret Traitors, Bounty hunters | "The draft hasn't started · Sam starts it", to Sam · Set up the draft, with no yellow | **Start the draft** · "you start it" |
+| The show's calls | **Watch Episode 1** · "Your first move opens once you've watched Ep 0", and no calls asked all season | **Make your 2 calls for Ep 1** |
+| Trivia | **Watch Episode 1** · "Your first move opens once you've watched Ep 0" | **Watch Episode 1** · "First round: questions about Ep 1" |
+| Bingo | **Watch Episode 1** · its card, and with no squares written yet "Tick it as it airs" and an airtime that had gone | **Watch Episode 1** · its card, or "Its squares aren't written yet" |
+| Season predictions, Boot order, Who does it most?, Over / under, Who outlasts whom, The final vote, Seal your winner, Call the finale early | **Answer Ep 1's questions** over "Make your season call" | **Make your season call**, or "your 2 season calls" |
+| Confidence picks | **Answer Ep 1's questions** over "Rank who goes home" | **Rank who goes home** |
+| Betting pool, Prop bets | **Place your bets for Ep 1** | the same |
+| Prediction sheet, Parlay, Split the pot, Double or nothing, Jackpot, Together vs the show, Rotating host, Match the majority, Solo predictions, Beat the bot | **Answer Ep 1's questions** | the same |
+| Survival pool, Last one standing, No repeats, Weekly picks, Objectives, Head-to-head picks | the faces to pick from, "Until you start watching" | the same (Head-to-head picks' first tab said My team: My pick) |
+
+Not at your own pace yet: Bingo & trivia, Two halves and Redraft on a shake-up (games in stages). Title quote and One from each tribe go by the show.
+
+To check it again: `own-pace-first.js` (every kind on any show, its first page held to the rules; `--also=home,tonight,games` the same of those, `--walk` the ways through, `--seen=4` from part way), `tests/own-pace-first.test.js`,
+`tests/show-us.test.js`, and `games-with-bots.js rehearse --spoilers` (a game of every kind played against computer players on a season that's over).
+
 ## Noticed, not fixed
-- (2026-11-14) **A shared-team game at its own pace runs its waivers on the season as it stands, not per person.** A seat that's
+- (2026-11-14; **done 2026-12-25**, docs/design-round/replacements-build.md: each person picks at their own episode, shared teams or one of a kind) **A shared-team game at its own pace runs its waivers on the season as it stands, not per person.** A seat that's
   behind and makes a move has it logged at the league's latest episode, so its carried lineups for the weeks in between (which
   it hasn't played) still field someone it let go, if they're still in. Nobody loses points by it; it's the per-person waivers
   the parts list always owed ("drafts + waivers per person"), and BACKLOG 69's stored case is its cousin.

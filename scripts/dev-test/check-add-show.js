@@ -8,10 +8,11 @@
 //     kinds    a stand-in's: new today, thirty, a daily one of hundreds, one out with no picture and a long name, not started, a match
 //     saves    a double tap adds once; what's saved; on your list after; hidden
 //     slow     a listing that takes two seconds, one that doesn't answer, a picture that comes last
+//     nohour   a service that gives days and no hour: Home, its week, its page, its episodes, and no hour said on any of them
 //     places   a friend's shelf on Home, and a show's own page: who's standing where, and never somebody who hides it
 //
 // Its pages are this checkout's source (page-here.js): no build and no dev server. Three people of its own on a couch of theirs (zt_add_*), and shows with
-// TVmaze ids 990201 to 990209, all taken out at the end. AUTH_DATABASE_URL has to be local. One browser at a time: run it through the turn queue.
+// TVmaze ids 990201 to 990211, all taken out at the end. AUTH_DATABASE_URL has to be local. One browser at a time: run it through the turn queue.
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
@@ -47,6 +48,15 @@ function season(id, number, total, out, { every = 7, ago = 2, still = null, orde
 const ART = (x) => `/mock/showcase/art/${x}.jpg`;
 const us = { name: "ZT Network", country: { name: "United States", code: "US", timezone: "America/New_York" } };
 const show = (id, name, seasons, o = {}) => ({ show: { id, name, type: o.type ?? "Scripted", genres: [], status: o.status ?? "Running", premiered: "2024-01-05", network: us, webChannel: null, image: o.poster ? { medium: o.poster, original: o.poster } : null, url: `https://www.tvmaze.com/shows/${id}`, schedule: { time: "21:00", days: [] } }, seasons, images: (o.wide ?? []).map((u) => ({ type: "background", resolutions: { original: { url: u } } })) });
+function noHour(id, name, days) {
+  const day = (n) => new Date(Date.now() + n * DAY - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+  const s = show(id, name, [{
+    season: { id: id * 10 + 1, number: 1, name: "", episodeOrder: days.length, premiereDate: day(days[0]), endDate: day(days.at(-1)) },
+    episodes: days.map((d, i) => ({ id: id * 1000 + i, season: 1, number: i + 1, type: "regular", name: `Secret ${i + 1}`, airdate: day(d), airtime: "", airstamp: `${day(d)}T12:00:00+00:00`, runtime: 60, image: null })),
+  }], { poster: "/mock/showcase/art/harry-potter.jpg" });
+  Object.assign(s.show, { network: null, webChannel: { name: "ZT Stream", country: null }, schedule: { time: "", days: [] } });
+  return s;
+}
 const SHOWS = [
   show(990201, "ZT Wizard School", [season(9902011, 1, 8, 2, { ago: 0, still: ART("harry-potter") })], { poster: ART("severance") }),
   show(990202, "ZT Long Island", [season(9902021, 1, 13, 13, { ago: 700 }), season(9902022, 2, 13, 13, { ago: 350, still: ART("the-bear") }), season(9902023, 3, 30, 24, { ago: 2, still: ART("survivor") })], { poster: ART("survivor"), type: "Reality" }),
@@ -56,6 +66,9 @@ const SHOWS = [
   show(990206, "ZT Every Night", [season(9902061, 1, 260, 260, { ago: 0, every: 1, order: null })], { type: "Talk Show", poster: ART("late-night") }),
   show(990207, "ZT Cup Final", [season(9902071, 2026, 7, 4, { ago: 1, every: 2, title: (n) => `Game ${n}: ZT Rays at ZT Brewers` })], { type: "Sports", poster: ART("f1") }),
   show(990208, "ZT One Night Only", [season(9902081, 1, 1, 1, { ago: 40 })], { status: "Ended", poster: ART("squid-game") }),
+  // A streaming service's: days, and no hour, which TVmaze stamps noon UTC. Two out today; the next in two days.
+  noHour(990210, "ZT No Hour", [0, 0, 2, 9, 16]),
+  noHour(990211, "ZT No Hour Yet", [3, 10, 17]),
   show(990209, "ZT Tap Twice", [season(9902091, 1, 6, 3, { ago: 1 })], { poster: ART("the-wire") }),
 ];
 
@@ -65,7 +78,7 @@ const SHOWS = [
   const q = async (sql, p) => (await c.query(sql, p)).rows;
   fs.mkdirSync(SHOTS, { recursive: true });
   const down = async () => {
-    await q("DELETE FROM shows WHERE tvmaze_id BETWEEN 990201 AND 990209");
+    await q("DELETE FROM shows WHERE tvmaze_id BETWEEN 990201 AND 990211");
     await q("DELETE FROM couches WHERE created_by LIKE 'zt_add_%'");
     await q(`DELETE FROM "user" WHERE id LIKE 'zt_add_%'`);
   };
@@ -248,7 +261,20 @@ const SHOWS = [
       say(posts.length === 1 && kept.length === 1 && kept[0].seen_through === 2 && kept[0].private && kept[0].following, "a double tap adds it once: seen through 2, hidden", { posts, kept });
       const [fills] = await q("SELECT f.episodes FROM season_fills f JOIN show_seasons ss ON ss.id = f.season_id JOIN shows s ON s.id = ss.show_id WHERE s.tvmaze_id = 990209");
       say(fills?.episodes === true, "and what happened in the ones that are out is looked up, unasked", fills);
+      const said = async () => ({ kicker: await kicker2(), name: await now.locator("h2").innerText(), go: await now.locator("[data-added-go]").innerText(), bars: await now.locator("[data-slate]").count() });
+      const now = page.locator("[role=dialog]:has([data-added-ready])");
+      const kicker2 = async () => (await now.locator("[data-sheet-kicker]").innerText()).toLowerCase();
+      const a = await said();
+      say(a.kicker === "on your list" && /tap twice/i.test(a.name) && /go to show/i.test(a.go) && a.bars >= 2 && (await now.locator("[data-head-art] img").count()) > 0, "added: the same picture and name, on your list, a bar a step, and Go to show", a);
       await shot("added");
+      // Its answer needs somebody to look: whoever added it is given the way there.
+      await q("UPDATE season_fills SET stuck_at = now(), message = 'ChatGPT''s answer needs a look before it''s a game.' WHERE season_id IN (SELECT ss.id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.tvmaze_id = 990209)");
+      await now.locator("[data-fill-make]").waitFor({ timeout: 20000 });
+      say(!/ChatGPT.s answer/.test(await now.innerText()) && !(await now.locator(".text-live").count()), "needs a look: said plainly, never in red, with Make it a game to tap", await now.locator("[data-call-line]").innerText());
+      await shot("needs-a-look");
+      await now.locator("[data-fill-make]").click();
+      await page.waitForURL(/page=make/, { timeout: 20000 });
+      say((await page.locator("[role=dialog][data-open] [data-added-ready]").count()) === 0, "and it goes there, the sheet gone");
       await find("ZT Tap Twice");
       say((await kicker()) === "on your list" && !(await sheet.locator("[data-far], [role=switch], [data-where-save]").count()), "on your list: nothing to ask");
       await shot("on-your-list");
@@ -292,6 +318,28 @@ const SHOWS = [
       say(await sheet.locator('[data-episode="4"]').waitFor({ timeout: 30000 }).then(() => true, () => false), "asked again, it's there");
       await sheet.getByRole("button", { name: "Back to search" }).click();
       say((await page.locator("[data-add-input]").inputValue()) === "ZT Cup Final", "Back goes to the search, its words kept");
+    }
+
+    if (doing("nohour")) {
+      // What the noon it's stamped with would be here: never on the page.
+      const said = new Date(`${new Date().toISOString().slice(0, 10)}T12:00:00Z`).toLocaleTimeString("en-US", { hour: "numeric" }).replace(/\s/, "\\s?");
+      const guess = new RegExp(`(?<!\\d|:)${said.replace("\\s?", "(?::00)?\\s?")}`);
+      for (const [listing, seen, name] of [[990210, 2, "out"], [990211, 0, "coming"]]) {
+        const { body } = await as("zt_add_sam", "POST", "/api/me/shows", { listing, seenThrough: seen });
+        for (const at of [`/show/${body.seasonId}/tonight`, `/show/${body.seasonId}/episodes`, `/show/${body.seasonId}/games`, "/home"]) {
+          await page.goto(process.env.BASE + at, { waitUntil: "domcontentloaded" });
+          await quiet(1500, 25000).catch(() => undefined);
+          if (at === "/home") await page.locator(`[data-tile="${body.seasonId}"]`).first().click({ timeout: 15000 }).catch(() => undefined);
+          await page.waitForTimeout(1200);
+          const text = await page.locator("body").innerText();
+          say(!guess.test(text), `${name}, ${at.split("/").pop()}: no hour nobody gave`, (text.match(new RegExp(`.{0,40}${guess.source}.{0,20}`)) ?? [])[0]);
+          await page.screenshot({ path: path.join(SHOTS, `${W}-nohour-${name}-${at.split("/").pop()}.png`) });
+        }
+      }
+      await page.locator("[data-below-week]").first().scrollIntoViewIfNeeded().catch(() => undefined);
+      await page.waitForTimeout(700);
+      say(/any time/i.test(await page.locator('[data-below="week"]').innerText().catch(() => "")), "Home's week has it any time that day");
+      await page.screenshot({ path: path.join(SHOTS, `${W}-nohour-week.png`) });
     }
 
     if (doing("places")) {

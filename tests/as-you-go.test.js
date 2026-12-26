@@ -7,6 +7,9 @@ const assert = require("node:assert/strict");
 const S = require("../src/lib/game/state-logic.js");
 const Bots = require("../src/lib/game/bot-logic.js");
 const { actionItems } = require("../src/lib/game/action-items.js");
+const path = require("path");
+const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
+const { rosterAtEpisode } = jiti("../src/lib/game/active-roster-rows.ts");
 const { HOUR, T0, airs, league, play, own, lineup, perEpisode, picked, WIN, WON, paced, OUT, POINTS } = require("./helpers/as-you-go-world");
 const A = S.AsYouGoLogic;
 const W = S.WaiverLogic;
@@ -48,6 +51,29 @@ test("live: a place opens with the results, a pick is theirs at once, two people
   for (const who of ["ann", "bo", "cy"]) assert.deepEqual(perEpisode(s, who, 3), was[who], `${who}'s first three episodes stand`);
   play(s, 4, [], [["c11", WIN]]);
   assert.equal(perEpisode(s, "ann", 4)[3], WON);
+});
+
+test("an episode's team, as its page lists it: who was on it then, whoever only sat on the bench and has been replaced since, and nobody who came in after", () => {
+  const s = league({ through: 2, out: { 2: ["c3"] } });
+  const on = (who, n) => rosterAtEpisode(s, who, `ep${n}`).map((c) => c.id).sort();
+  picked(A.take(s, "ann", 2, "c3", "c11"));
+  play(s, 3, ["c11"]);
+  picked(A.take(s, "ann", 3, "c11", "c12"));
+  play(s, 4);
+  // (c3 and c11 never started for Ann, and neither's hers now.)
+  assert.deepEqual([1, 2, 3, 4].map((n) => on("ann", n)), [
+    ["c0", "c1", "c2", "c3", "c4"],
+    ["c0", "c1", "c2", "c3", "c4"],
+    ["c0", "c1", "c11", "c2", "c4"],
+    ["c0", "c1", "c12", "c2", "c4"],
+  ]);
+  // From when a game had weeks: a move made with a later episode's results in counts from the one after those, on the page as in the points.
+  s.midSeason.log.push({ id: "old", type: "pickup", playerId: "bo", droppedCastawayId: "c7", addedCastawayId: "c13", episode: 2, seen: 3, at: "2026-10-15T00:00:00Z" });
+  s.castaways.find((c) => c.id === "c7").ownerIds = [];
+  s.castaways.find((c) => c.id === "c13").ownerIds = ["bo"];
+  assert.deepEqual([2, 3, 4].map((n) => on("bo", n).filter((id) => id === "c7" || id === "c13")), [["c7"], ["c7"], ["c13"]]);
+  // Whatever the page lists is what the points are read from.
+  for (const who of ["ann", "bo", "cy"]) for (const ep of s.episodes.slice(0, 4)) assert.deepEqual(on(who, ep.number), S.ActiveRosterLogic.teamFor(s, ep, who).slice().sort());
 });
 
 test("changing your mind: another tap changes it, they can be taken back, and nobody else's is touched, in any order", () => {

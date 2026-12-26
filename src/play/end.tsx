@@ -162,7 +162,7 @@ function YourGame({ g, calls, now, place }: { g: Alone; calls: PointCall[]; now:
         {right} of {of} right
         {top && place != null && top.place! < place && top.place! <= 3 && <span data-top={top.place}>. You were {ordinal(top.place!)} for a while, with {top.bank}</span>}
       </p>
-      <svg viewBox={`0 0 ${W} ${H}`} className="mt-3 block w-full" role="img" aria-label={`Your points as each of ${calls.length} questions was settled, from 200 to ${end.bank}. The middle one of ${g.room ? "the room" : "the bots"} ended on ${end.mid}`}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="mt-3 block w-full" role="img" aria-label={`Your points as each of ${calls.length} questions was settled, from 200 to ${end.bank}. The middle one of ${g.room ? "all of you" : "the bots"} ended on ${end.mid}`}>
         <path d={line("mid")} fill="none" stroke="rgba(255,255,255,.42)" strokeWidth="1.5" />
         <path d={line("bank")} fill="none" stroke="#fff" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
         {pts.map((p, i) => i > 0 && p.right != null && <circle key={i} cx={x(i)} cy={y(p.bank)} r={5} fill={p.right ? "var(--good)" : "#06080c"} stroke={p.right ? "#06080c" : "#fff"} strokeWidth="2" />)}

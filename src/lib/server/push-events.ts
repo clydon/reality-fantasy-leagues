@@ -1,3 +1,4 @@
+import { dayOnly } from "@/lib/game/day-only";
 import { calledOf } from "@/lib/game/cast-name.js";
 import StateLogic from "@/lib/game/state-logic.js";
 import type { Castaway, LeagueState } from "@/lib/game/types";
@@ -136,7 +137,7 @@ async function markOf(userId: string, seasonId: string | null, leagueId: string 
 /** A time still to come, as the app says one ("Sun 8 PM", "8 PM tonight", past a week "Sun, Jan 3, 8 PM": due-words.js): on the reader's own clock,
  *  else the season's with its zone. A plan ten days off read as the coming Sunday. */
 function readerWhen(at: number, reader: PushReader, seasonTz: string): string {
-  if (reader.tz) return sayTime(at, Date.now(), reader.tz);
+  if (reader.tz || dayOnly(at)) return sayTime(at, Date.now(), reader.tz || seasonTz);
   const zone = new Intl.DateTimeFormat("en-US", { timeZone: seasonTz, timeZoneName: "short" }).formatToParts(new Date(at)).find((p) => p.type === "timeZoneName")?.value;
   return [sayTime(at, Date.now(), seasonTz), zone].filter(Boolean).join(" ");
 }

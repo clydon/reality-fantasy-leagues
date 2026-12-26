@@ -4,6 +4,7 @@ import { couchGamesOnSeasons, type JoinGame } from "../couch-joins";
 import { pool } from "../db";
 import { couchAsks, providerIdsOf, type CouchAsk } from "./asks";
 import { couchPicked } from "./calls";
+import type { SumTable } from "@/lib/sports/moment-table";
 import { pickersIn } from "@/lib/sports/week-pick";
 import type { BankQuestion, BetKind, MatchupBank } from "@/lib/sports/bank-view";
 
@@ -92,9 +93,12 @@ export interface MatchupWeek {
 export interface MatchupNamed {
   question: string;
   ask: string;
+  /** Whose most settles it; none ("") where what they do adds up (`table`). */
   stat: string;
   take: string;
   points: number;
+  /** Pick a few: what each one does is worth, added up. */
+  table?: SumTable;
   mine: { id: string; name: string; photo: string | null }[];
   /** Who was right, once it's settled as far as you've seen; null while it isn't. */
   right: string[] | null;
@@ -118,7 +122,7 @@ function bankOf(view: { bank: { start: number } | null; questions: QuestionView[
   const own = view.questions.filter((q) => q.each == null && q.wager != null);
   const kindOf = (q: QuestionView): BetKind =>
     q.answer === "ticket" ? "ticket" : q.answer === "overUnder" && q.settle?.by === "final" && q.settle.take === "total" ? "total" : q.settle?.by === "final" && q.settle.take === "margin" ? "margin" : q.answer === "person" && q.settle?.by === "stat" ? "top" : "other";
-  const questions: BankQuestion[] = own.map((q) => ({ id: q.id, kind: kindOf(q), ask: q.ask, line: q.line, options: q.options, stat: q.settle?.by === "stat" ? q.settle.stat : null, odds: typeof q.odds === "number" ? q.odds : null, off: q.verdict?.state === "off" }));
+  const questions: BankQuestion[] = own.map((q) => ({ id: q.id, kind: kindOf(q), ask: q.ask, line: q.line, options: q.options, stat: q.settle?.by === "stat" ? (q.settle.stat ?? null) : null, odds: typeof q.odds === "number" ? q.odds : null, off: q.verdict?.state === "off" }));
   const seats = new Map<string, MatchupBank["seats"][number]>();
   for (const q of own)
     for (const p of q.people) {
@@ -148,7 +152,7 @@ function namedOf(view: { questions: QuestionView[]; cast: QuestionFace[] }): Mat
   const mine = ids.map((id) => ({ id, name: face(id)?.name ?? "", photo: face(id)?.photo ?? null }));
   const idsOf = (x: unknown) => ((a) => (Array.isArray(a) ? a : a != null ? [a] : []))(unwrap(x)).filter((x): x is string => typeof x === "string");
   const picks = q.people.map((p) => ({ playerId: p.playerId, ids: idsOf(p.answer) })).filter((p) => p.ids.length);
-  return { question: q.id, ask: q.ask, stat: q.settle.stat, take: q.settle.take, points: q.points, mine, right: q.verdict?.state === "known" ? q.verdict.right : null, picks, lines: {} };
+  return { question: q.id, ask: q.ask, stat: q.settle.stat ?? "", take: q.settle.take, points: q.points, ...(q.settle.take === "sum" ? { table: { points: q.settle.points, ...(q.settle.byPosition ? { byPosition: q.settle.byPosition } : {}) } } : {}), mine, right: q.verdict?.state === "known" ? q.verdict.right : null, picks, lines: {} };
 }
 
 /** A sheet's over/unders on the game's total that you answered, with their lines (a line not out yet: left out). */
@@ -258,6 +262,7 @@ export async function matchupCouch(user: SessionUser, couchId: string, league: s
           const ids = [...new Set([...named.mine.map((x) => x.id), ...named.picks.flatMap((x) => x.ids)])];
           const state = (await pool.query("SELECT state FROM leagues WHERE id = $1", [c.leagueId])).rows[0]?.state;
           if (state) named.lines = Object.fromEntries(await providerIdsOf(state, c.seasonId!, ids).catch(() => new Map<string, string>()));
+          if (state && named.table?.byPosition) named.table.groups = Object.fromEntries(ids.flatMap((id) => (state.statGroups?.[id] ? [[id, state.statGroups[id]]] : [])));
         }
         return named;
       };

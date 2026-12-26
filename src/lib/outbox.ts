@@ -13,7 +13,7 @@ export interface Errand {
   /** What it settles: a later one for the same takes its place while it's still here, but for an answer to a call (EACH). */
   slot: string | null;
   url: string;
-  method: "POST" | "DELETE";
+  method: "POST" | "PUT" | "DELETE";
   body: Record<string, unknown> | null;
   /** Asked before it, each time, till it's a yes: joining the call it answers, or where they are in its game. */
   first: Ahead | Ahead[] | null;
@@ -48,7 +48,7 @@ export interface Wires {
   load(): string | null;
   save(list: string | null): void;
   /** One try; it never throws. */
-  send(url: string, method: "POST" | "DELETE", body: Record<string, unknown> | null, ms: number): Promise<Heard>;
+  send(url: string, method: Errand["method"], body: Record<string, unknown> | null, ms: number): Promise<Heard>;
   steady(): number;
   /** In `ms`; what it answers calls it off. */
   later(run: () => void, ms: number): () => void;
@@ -134,7 +134,7 @@ export function unheard(path: string, method = "GET"): string | null {
 }
 
 /** What an answer means for what was asked: it's in, it's a no, or it's asked again. */
-export function meaning(h: Heard, method: "POST" | "DELETE"): "yes" | "no" | "again" {
+export function meaning(h: Heard, method: Errand["method"]): "yes" | "no" | "again" {
   if (h.status >= 200 && h.status < 300) return "yes";
   // Gone already is what was wanted; in it already, too.
   if (h.status === 404 && method === "DELETE") return "yes";

@@ -3,7 +3,7 @@ import StateLogic from "@/lib/game/state-logic.js";
 import { auth } from "@/lib/auth";
 import { realEmail } from "@/lib/no-email";
 import { isPaletteColour, paletteColour } from "@/lib/people";
-import { choiceOf, isFaceChoice, resolveFaces } from "@/lib/faces";
+import { choiceOf, isFaceChoice, resolveNear } from "@/lib/faces";
 import { sharingFrom, SHARE_SWITCHES, type ShareSwitch, type Sharing } from "@/lib/sharing";
 import type { OwnSwitches } from "@/lib/sports/hide";
 import { USERNAME_RULE } from "@/lib/usernames";
@@ -98,8 +98,10 @@ export async function readProfile(user: SessionUser): Promise<Profile> {
     readNotify(user.id, isSuperAdminUser(user)),
     facesNear(user.id),
   ]);
-  // Every animal someone else near you wears, picked or by default (one each: lib/faces.ts resolveFaces).
-  const taken = [...near.drawn].filter(([id, f]) => id !== user.id && f !== "initial").map(([id, face]) => ({ face, userId: id, name: near.names.get(id) ?? "" }));
+  // Every animal someone else on your couches wears, picked or by default (one each: lib/faces.ts resolveNear; anybody only passing gives way to you).
+  const taken = [...near.drawn].filter(([id, f]) => id !== user.id && f !== "initial" && !near.passing.has(id)).map(([id, face]) => ({ face, userId: id, name: near.names.get(id) ?? "" }));
+  // As you'd be drawn if you'd never picked.
+  const unpicked = (passing: boolean) => [...near.raw].filter(([id]) => near.passing.has(id) === passing).map(([id, face]) => ({ id, face: id === user.id ? null : face }));
   const r = rows[0];
   if (!r) throw new HttpError(404, "No such account");
   const name = (r.name as string | null)?.trim() || (r.username as string);
@@ -109,7 +111,7 @@ export async function readProfile(user: SessionUser): Promise<Profile> {
     picture: r.picture == null ? null : Number(r.picture),
     face: choiceOf(r.face),
     drawn: near.drawn.get(user.id) ?? "initial",
-    original: resolveFaces([...near.raw].map(([id, face]) => ({ id, face: id === user.id ? null : face }))).get(user.id) ?? "initial",
+    original: resolveNear(unpicked(false), unpicked(true)).get(user.id) ?? "initial",
     taken,
     hideScores: !r.immediate,
     hideSportsScores: !!r.sports_hidden,
@@ -220,7 +222,7 @@ export async function saveSettings(
     // theirs.
     if (typeof body.face === "string" && body.face !== "initial") {
       const near = await facesNear(session.user.id);
-      const theirs = [...near.drawn].find(([id, f]) => id !== session.user.id && f === body.face);
+      const theirs = [...near.drawn].find(([id, f]) => id !== session.user.id && f === body.face && !near.passing.has(id));
       if (theirs) throw new HttpError(409, `${near.names.get(theirs[0]) ?? "Someone"} wears that face on your couch. Pick another.`);
     }
     args.push(body.face);
