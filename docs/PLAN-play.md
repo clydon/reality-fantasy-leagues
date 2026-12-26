@@ -61,6 +61,28 @@ number `src/lib/kept-pages.ts` has for a game). One in another shape isn't, and 
 
 **To look at it:** `scripts/dev-test/games-shots.js` (no server: every state in one go), `check-games-page.js` (real answers, tapped, with how long it takes to come up; `--root` for a before).
 
+## A show nobody plays yet (2026-12-26, branch `games-empty`)
+
+The user, of Harry Potter's Games tab: "still looks bleak". It said "Nobody's playing yet", with a grey Start a game and three quarters of the screen empty. Any show's Games tab with nothing going on it is now what you could play
+there (`src/new/show/us/play-here.tsx`), in this order:
+
+| | What | Which shows |
+|---|---|---|
+| 1. What it leads with | **"Will we see it?"**: one of the next episode's own questions, large, on the show's picture, Yes and No under it, and Play it with the faces of who else watches | a story, by its rules (`isStory`) |
+| | **A game played out** with your couch in it (`surprise.tsx`, as on the Games page) | where there's one to show: two episodes seen, some left, something played back |
+| | nothing: straight to the pictures, with who there is to play with beside their heading | not begun, seen none or one of it, seen to its end, nothing played back yet |
+| 2. The night you watch together | "I'm in", on its day | a couch |
+| 3. Every kind | Start a game's own wall (`Wall` in `new-game.tsx`), standing on the tab. Finding one is over the pictures: the foot of the phone is the tabs' (`on-page.ts` `findOver`). A story's leaves out the one it led with (`led`) | all |
+| 4. At the foot | bingo, trivia, calls and polls; finished games; What counts | all |
+
+- **Yes or No is an answer.** It opens the game's own page with that question and answer first on it, still theirs to change, and it goes in as the game starts (`StartTarget.said`, `start/said-first.tsx`, `first-move.ts`). Where nobody has
+  written that episode's five yet it came from the list that fits any story, and those five go in as that game's own (`story.ts` `saidAhead`): what they answered is what the game asks. Start it from another episode, or with the book, and the
+  question isn't there, so nothing's promised that isn't kept.
+- **Opening the tab writes nothing** and asks our bot nothing (`storyAhead` only reads). It's the next episode by your own mark.
+- **"Nobody" isn't said.** With a game there the tab is as it was. Once they're all over it's what was played, then this.
+- **On no couch** it says so before anything's tapped: the show's picture and its question, and the yellow is Start a couch. Alone on one, "On your own".
+- `scripts/dev-test/play-here-look.js` looks at each on a copy of the live database, and walks a No to a Yes to a started game.
+
 ## Games, as built (2026-12-23, branch `games-page`)
 
 **The page** (`/games`, `src/new/play/games-page.tsx`), what the user described and no more: your games in one row, where you are in each (one that needs

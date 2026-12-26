@@ -68,7 +68,9 @@ export function ShowWall(p: StartWallProps & { gm: GM; input: Input; pg: PageFac
       })
     );
   }, [lengths, len.id, every, gm, pg, bases, input, verdicts, own, playing, forYou, sip]);
-  const wall = walls.get(len.id)!;
+  // (One the page has led with already is still found by typing.)
+  const led = onPage?.led;
+  const wall = useMemo(() => ((w) => (led && !every ? { ...w, kinds: w.kinds.filter((k) => k.id !== led) } : w))(walls.get(len.id)!), [walls, len.id, led, every]);
   const beyond = useMemo(() => {
     const seen = new Set(wall.kinds.map((k) => k.id));
     return [...walls].flatMap(([id, w]) => w.kinds.filter((k) => !seen.has(k.id) && seen.add(k.id)).map((k) => ({ ...k, len: id })));

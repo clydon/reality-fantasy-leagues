@@ -2,6 +2,7 @@ import { after } from "next/server";
 import { calledOf } from "@/lib/game/cast-name.js";
 import { readAnswer } from "@/lib/game/formats/answer-codes.js";
 import { makeFive, makeOne, makeSee, storyQuestion } from "@/lib/game/formats/story-codes.js";
+import { isStory } from "@/lib/game/formats/story-moments.js";
 import * as Spec from "@/lib/game/game-spec/index.js";
 import { randomFrom } from "@/lib/game/seeded";
 import { publicMediaSrc } from "@/lib/game/selectors";
@@ -21,14 +22,16 @@ import { botAvailable } from "./episode-recaps";
 import { seenThrough } from "./guard";
 import { notifyStoryAsk } from "./push-events";
 import { LEAGUE_SEASON_JOIN } from "./league-season";
+import { seasonBlocks } from "./phase-starts";
 import { latestAired, seasonSchedules } from "./schedule";
 import { seasonHeaders } from "./show-space";
-import { takesBook } from "./story-key";
+import { storyKeyFor, takesBook } from "./story-key";
 
 // "Will we see it?" (docs/PLAN-story-games.md; docs/design-round/scripted-games-shape.md; migration 0530): the few yes or no's a game on a story asks about each episode. What's asked, how
 // it's answered, and how the people who watched settle one. Answering before you watch is the engine's (answers.ts); a game's own copy of them for its grade is story-key.ts's.
 //
 //   ensureFive     an episode's questions, before anybody's up to it: our bot's where it can be asked, else the list that fits any story. Never none
+//   storyAhead     one of the next episode's, for a show nobody's playing on yet: only read, nothing's written and our bot isn't asked. Answered there, it's in the game that starts (saidAhead)
 //   storyPage      the page: before it, yours to answer; once you've seen it, what everybody said and how it came out
 //   getAnswers     Ask ChatGPT, for everything still open or for one alone: our bot, or a link somebody carries themselves (landStory reads it home)
 //   sayIt          Ask the couch: what you saw, and the rest of the game's asked. settleAsk is the rule at work
@@ -196,6 +199,51 @@ async function writeFive(s: Season, n: number, withBook: boolean, bot?: string):
 /** The address in a reply, as our bot reads one: from the "?r=" of this ask on. */
 const addressIn = (said: string, run: string) => (said.includes(`?r=${run}`) ? said.slice(said.indexOf(`?r=${run}`)) : "");
 type Read = { ok: boolean; found: boolean; refused: string | null; episode: Record<string, unknown>; why?: Record<string, string> };
+
+/** One of the next episode's yes or no's, before there's a game to ask it in (a show's Games tab: src/new/show/us/play-here.tsx). */
+export interface StoryAhead {
+  episode: number;
+  question: string;
+  /** Whose picture it wears, by their name in the cast. */
+  who: string | null;
+  photo: string | null;
+}
+/**
+ * What a story could be asked about the episode somebody's up to: one of that episode's five where they've been written, else of the list's, the same ones a game started now would have. Null for a
+ * show that isn't a story, and once there's nothing left of the season to ask about. A read and no more: opening a tab writes nothing down and asks nobody.
+ */
+export async function storyAhead(user: SessionUser, seasonId: string): Promise<StoryAhead | null> {
+  if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
+  if (!isStory((await seasonBlocks(seasonId, 1)).blocks)) return null;
+  const [s, mark] = await Promise.all([seasonOf(seasonId), seenThrough(user.id, seasonId)]);
+  const n = (Number.isFinite(mark) ? mark : s.aired) + 1;
+  if (s.episodes !== null && n > s.episodes) return null;
+  const [{ rows }, { rows: cast }] = await Promise.all([
+    pool.query<Written>("SELECT question, who, small FROM story_questions WHERE season_id = $1 AND episode_number = $2 AND league_id IS NULL AND NOT book AND dropped_at IS NULL ORDER BY position, created_at, id", [seasonId, n]),
+    pool.query<{ name: string; photo: string | null }>("SELECT name, photo_url AS photo FROM season_cast WHERE season_id = $1", [seasonId]),
+  ]);
+  const five = (rows.length ? rows : fromList(s, n)).map((q) => ({ ...q, photo: publicMediaSrc(cast.find((c) => c.name === q.who)?.photo ?? null) || null }));
+  // One of the big ones, about somebody where one is: whether a door gets slammed is no way to be asked in.
+  const big = five.filter((x) => !x.small);
+  const q = big.find((x) => x.photo) ?? big[0] ?? five[0];
+  return q ? { episode: n, question: q.question, who: q.who, photo: q.photo } : null;
+}
+/**
+ * What somebody said to one of those, as an answer in the game they've just started: by its words, since it may not have been kept yet. Where nobody's written that episode's five, the list's go in
+ * as this game's own, the ones they were shown, so what they answered is what it asks. {}: it asks others by now, and theirs isn't one of them.
+ */
+export async function saidAhead(seasonId: string, leagueId: string, state: LeagueState, said: unknown): Promise<Record<string, "yes" | "no">> {
+  const given = new Map(Object.entries(said && typeof said === "object" ? said : {}).filter((x): x is [string, "yes" | "no"] => x[1] === "yes" || x[1] === "no"));
+  const n = StateLogic.startEpisode(state) ?? 1;
+  const five = async () => (await storyKeyFor(state, leagueId, n - 1))?.get(n) ?? [];
+  let has = await five();
+  if (!has.length) {
+    const s = await seasonOf(seasonId);
+    await keepFive(s, n, fromList(s, n), "list", { book: takesBook(state), leagueId });
+    has = await five();
+  }
+  return Object.fromEntries(has.flatMap((q) => ((v) => (v ? [[q.id, v]] : []))(given.get(q.question ?? ""))));
+}
 
 /** One of them somebody doesn't like, for another from the list, while nobody in the game's answered any. The rest of the season keeps the ones it has: these are this game's own from here. */
 export async function swapOne(user: SessionUser, seasonId: string, leagueId: unknown, id: unknown): Promise<void> {

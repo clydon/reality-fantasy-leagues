@@ -182,17 +182,18 @@ export function NewGame({ home, hub, couch, ons }: { home: Home; /** What the co
 const HOLDING: OnPage = {};
 const Holding = ({ children }: { children: ReactNode }) => <OnPageProvider value={HOLDING}>{children}</OnPageProvider>;
 
-/** Start a game's wall for one season, on this page. */
-function Wall({ seasonId, couchId, sport, shuffle }: { shuffle?: () => void; seasonId: string; couchId: string | null; sport?: Pick<StartCtx, "event" | "also" | "instead"> }) {
+/** Start a game's wall for one season, on this page; or on a show's own (show/us/play-here.tsx), which says how it stands there (`on`), what else it has to start and that it isn't the Games page's. */
+export function Wall({ seasonId, couchId, sport, shuffle, on, also, door = "games" }: { shuffle?: () => void; seasonId: string; couchId: string | null; sport?: Pick<StartCtx, "event" | "also" | "instead">; on?: Pick<OnPage, "findOver" | "led">; also?: StartCtx["also"]; door?: string | null }) {
   const [late, setLate] = useState(false);
   const [catchUp, setCatchUp] = useState<number | "here" | null>("here");
   const wiz = useWizardOptions(seasonId, couchId, true, late, catchUp, null);
-  const page = useMemo<OnPage>(() => ({ shuffle }), [shuffle]);
+  const [findOver, led] = [on?.findOver, on?.led];
+  const page = useMemo<OnPage>(() => ({ shuffle, findOver, led }), [shuffle, findOver, led]);
   // Started, or shut: the wall again as it first was.
   const [n, setN] = useState(0);
   return (
     <OnPageProvider value={page}>
-      <StartGame key={n} open onOpenChange={(o) => !o && setN((x) => x + 1)} o={wiz.data} loading={wiz.isLoading || (wiz.isPlaceholderData && wiz.isFetching)} error={(wiz.error as Error | null) ?? null} couchId={couchId} seasonId={seasonId} start={{ late, setLate, catchUp, setCatchUp, again: null, screen: null, length: sport ? "season" : null, door: "games", ...sport }} />
+      <StartGame key={n} open onOpenChange={(o) => !o && setN((x) => x + 1)} o={wiz.data} loading={wiz.isLoading || (wiz.isPlaceholderData && wiz.isFetching)} error={(wiz.error as Error | null) ?? null} couchId={couchId} seasonId={seasonId} start={{ late, setLate, catchUp, setCatchUp, again: null, screen: null, length: sport ? "season" : null, door, also, ...sport }} />
     </OnPageProvider>
   );
 }

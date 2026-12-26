@@ -1,6 +1,7 @@
 import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueState } from "@/lib/game/types";
 import { calledOf } from "@/lib/game/cast-name.js";
+import { isSee } from "@/lib/game/game-spec/index.js";
 import { answerQuestions } from "./answers";
 import type { SessionUser } from "./auth-helpers";
 import { plainChange } from "./change-log";
@@ -9,6 +10,7 @@ import { lockBlindFor, startDraft } from "./draft";
 import { catchingUpMark } from "./late-join";
 import { lateMark } from "./own-pace-seats";
 import { personName } from "./person-name";
+import { saidAhead } from "./story";
 
 // A game's first move, made with it (docs/design-round/first-card-shape.md: "a move is the start"). Start a game's POST carries it as
 // `first`, and it's checked and written by the same rules as the move made on the game's own page; refused, the game isn't kept
@@ -16,6 +18,7 @@ import { personName } from "./person-name";
 //
 //   { people: ["Fraser"] }                 a pick for the first episode; or a whole team anybody can share, whose first ones start
 //   { answers: { winner: "Fraser" } }      a game of questions: what's answered of its first ones
+//   { answers: { see: { "Does Snape lie?": "yes" } } }   a story's yes or no's, by their words: they've no ids till the game's made
 //
 // The people are named as the season names them (season_cast.name): the league's own ids don't exist until it's made.
 
@@ -86,7 +89,15 @@ export async function makeFirstMove(user: SessionUser, seasonId: string, leagueI
     // A question about someone is answered with the game's own id for them.
     const id = (x: unknown) => (typeof x === "string" ? idsOf(s, [x])[0] : x);
     const answers = Object.fromEntries(Object.entries(first.answers).map(([k, v]) => [k, asks.get(k)?.answer === "person" ? (Array.isArray(v) ? v.map(id) : id(v)) : v]));
-    await answerQuestions(user, seasonId, leagueId, { answers });
+    // One of a story's, answered before there was a game: that one, as this game asks it. Where it asks others by now there's no answer of theirs, and the game stands.
+    for (const k of Object.keys(answers)) {
+      const q = asks.get(k);
+      if (!q || !isSee(q)) continue;
+      const said = await saidAhead(seasonId, leagueId, s, answers[k]);
+      if (Object.keys(said).length) answers[k] = said;
+      else delete answers[k];
+    }
+    if (Object.keys(answers).length) await answerQuestions(user, seasonId, leagueId, { answers });
     return;
   }
   const people = first.people!;

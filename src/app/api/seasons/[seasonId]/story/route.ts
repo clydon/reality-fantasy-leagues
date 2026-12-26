@@ -4,10 +4,11 @@ import { botFor } from "@/lib/server/ask-bot";
 import { requireAuth } from "@/lib/server/auth-helpers";
 import { HttpError } from "@/lib/server/db";
 import { siteOf } from "@/lib/server/site";
-import { asksFor, fiveByLink, getAnswers, pasteStory, sayIt, storyPage, storyRun, swapOne } from "@/lib/server/story";
+import { asksFor, fiveByLink, getAnswers, pasteStory, sayIt, storyAhead, storyPage, storyRun, swapOne } from "@/lib/server/story";
 
 // "Will we see it?" (docs/PLAN-story-games.md; src/lib/server/story.ts): an episode's yes or no's in one game.
 //   GET ?league=&episode=   the page (no episode: the one you're up to)
+//   GET ?ahead=1            { ahead }: one of the next episode's, where nobody's playing yet; null on a show that isn't a story. Only read: nothing's written, our bot isn't asked
 //   GET ?asks=1             what you're being asked about this season ("Rose is asking"), for Tonight
 //   GET ?run=               where your own trip to ChatGPT's got to: { state: out | in | not-found | part }
 //   POST { league, episode, do }
@@ -21,6 +22,7 @@ export const maxDuration = 300;
 export const GET = apiRoute(async (req, { params }: { params: Promise<{ seasonId: string }> }) => {
   const [user, { seasonId }] = [await requireAuth(req), await params];
   const q = new URL(req.url).searchParams;
+  if (q.get("ahead")) return NextResponse.json({ ahead: await storyAhead(user, seasonId) });
   if (q.get("asks")) return NextResponse.json({ asks: await asksFor(user, seasonId) });
   if (q.get("run")) return NextResponse.json({ state: await storyRun(user, q.get("run")!) });
   return NextResponse.json(await storyPage(user, seasonId, q.get("league"), q.get("episode"), { bot: botFor(req) }));

@@ -41,6 +41,7 @@ import { LaunchRow, WhatsOn } from "./whats-on";
 import { countedYet, latestSeen, lengthOf, lineFor, yourLine } from "./night";
 import { nightRowOf } from "@/lib/game/night-rows";
 import { UsTab } from "./us/tab";
+import { PlayHere } from "./us/play-here-waiting";
 import { anyShared } from "@/lib/game/show-us";
 import { seasonTail } from "@/lib/game/season-name.js";
 
@@ -216,7 +217,8 @@ function YourGamesHere({ show }: { show: ShowData }) {
           <div aria-busy className="mx-4 mt-4 h-72 animate-pulse rounded-[4px] bg-card" />
         )
       ) : (
-        <PlayIt show={show} />
+        // On your own and in no game here: what you could play, the same as a couch's with nothing going (us/play-here.tsx). Not a game yet: Make it one.
+        show.ready && !sport && show.solo ? <PlayHere show={show} /> : <PlayIt show={show} />
       )}
       {/* On your own (step 9 part 3): the season's public pool and your practice couch, when you're solo. */}
       {show.solo && <SoloGames show={show} />}

@@ -12,10 +12,13 @@
 "use strict";
 const START = '[data-start-row="start"], [data-start-row="pace"], [data-play-start], [data-start-a-game]';
 
-const canStart = (page, { timeout = 60000 } = {}) => page.locator(START).first().waitFor({ timeout });
+// With nothing going there the wall's on the tab itself (src/new/show/us/play-here.tsx): it's up already.
+const HERE = "[data-play-here] [data-wall]";
+const canStart = (page, { timeout = 60000 } = {}) => page.locator(`${HERE}, ${START}`).first().waitFor({ timeout });
 async function start(page, { kind = "every", long = null, timeout = 60000 } = {}) {
   await canStart(page, { timeout });
-  await page.locator(START).first().click({ timeout });
+  if (await page.locator("[data-play-here]").count()) await page.locator(HERE).waitFor({ timeout });
+  else await page.locator(START).first().click({ timeout });
   if (kind === "every") return;
   const Page = require("./start-page");
   await Page.up(page, { timeout });
@@ -30,4 +33,4 @@ async function extras(page, { timeout = 15000 } = {}) {
 const game = (page, id) => page.locator(`[data-our-game="${id}"], [data-own-game="${id}"], [data-on="${id}"]`).first();
 const due = (page) => page.locator('[data-strip="due"] button').first();
 
-module.exports = { START, canStart, start, extras, game, due };
+module.exports = { START, HERE, canStart, start, extras, game, due };

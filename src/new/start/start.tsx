@@ -16,7 +16,7 @@ import { useHome, useSeasonStats, useWatchCard, type WizardOptions } from "../da
 import { baseOfGame, communityOf, epOf, say, type HowLong, type Span } from "../couch/gallery-bold/model";
 import { nextGame, useTeamMarks, type Mark } from "../couch/gallery-bold/sport";
 import { keyOf, savedRows, useSaved, useToggleSaved } from "../couch/gallery-bold/saved";
-import { openStartGame, type StartAlso } from "../couch/start-game";
+import { openStartGame, type StartAlso, type StartSaid } from "../couch/start-game";
 import { openCouchSheet } from "../couch/couch-sheets";
 import { notHere } from "../couch/start-range/fits";
 import { seatsOf } from "../covers/use-world";
@@ -32,6 +32,7 @@ import { MatchOne, type MatchDraft } from "./match";
 import { matchName, type MatchGame } from "./match-game";
 import { One, type OneProps } from "./one";
 import { AskIt, canAsk, Moments, NO_ASK, withAsk, type OwnAsk } from "./own";
+import { SaidFirst } from "./said-first";
 import { SeasonOne, type SeasonAsk } from "./season-one";
 import { changed } from "@/lib/game/start-board";
 import { alone, boardOf, movedTo, openToAll, settingOf, spanOf, type Door, type On, type Setting } from "./setting";
@@ -75,6 +76,7 @@ export interface StartCtx {
   event?: string | null;
   pickFrom?: string | null;
   door?: string | null;
+  said?: StartSaid | null;
   also?: StartAlso[];
   /** Kinds that are always on where it was opened from: theirs, in place of starting one. */
   instead?: Record<string, () => void>;
@@ -146,6 +148,9 @@ function Started({ open, onOpenChange, on, start, waiting }: { open: boolean; on
   const [x, setX] = useState<Setting | null>(null);
   const [ask, setAsk] = useState<OwnAsk>(NO_ASK);
   const [untold, setUntold] = useState<Untold | null>(null);
+  // What they'd said before it opened, theirs to change till it's started. It's there only while the game as it stands would ask it: an episode's yes or no's, from that episode, not the book's.
+  const [said, setSaid] = useState(start.said ?? null);
+  const askedOf = (y: Setting) => ((q) => (said && q && !q.book && spanOf(y.g.spec).from === said.episode ? { said, id: q.id } : null))(((y.g.spec.ask ?? []) as { id: string; answer?: string; book?: boolean }[]).find((q) => q.answer === "see"));
   const push = (page: Page) => setStack((s) => [...s, page]);
   const back = () => {
     if (starting.busy) return;
@@ -331,13 +336,15 @@ function Started({ open, onOpenChange, on, start, waiting }: { open: boolean; on
         return sipPage(isOpen, over);
       case "one": {
         if (!x) return null;
+        const mine = askedOf(x);
         const lead = (
           <>
+            {mine && <SaidFirst said={mine.said} onSay={(says) => setSaid({ ...mine.said, says })} />}
             {untold && <LookFor on={on} untold={untold} onAdded={() => setStack([{ k: "words" }])} />}
             {x.base.moment && x.from === "base" && <Moments input={input} at={x.moment ?? pg.moments[0]?.id ?? null} onPick={(moment) => ((y) => y && setX({ ...y, name: x.name, named: x.named }))(settingOf(on, x.base, { span: spanOf(x.g.spec), moment }))} />}
           </>
         );
-        return <One {...props} x={x} onChange={setX} lead={lead} saved={keys.has(keyOf(x.base.id, x.g.spec))} onSave={() => void save(x)} />;
+        return <One {...props} x={x} onChange={setX} lead={lead} first={mine && { first: { answers: { [mine.id]: { [mine.said.question]: mine.said.says } } }, says: "" }} saved={keys.has(keyOf(x.base.id, x.g.spec))} onSave={() => void save(x)} />;
       }
       case "own": {
         if (!x) return null;

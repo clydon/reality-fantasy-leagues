@@ -3,7 +3,7 @@
 // A show's Games tab (docs/design-round/show-games-tab-spec.md; the league's, live since 5.13, is the same room): what's due stands over it (strip.tsx, open
 // on this tab), then what you may do; How we're doing, a line a person and their place in each of our games, then your games against bots a line each, and a
 // friend's in one; then What's on, by how long each lasts, everybody's faces under each of ours, with one Start a game beside it. Where no two of us are in
-// a game together it's How you're doing, your own list alone.
+// a game together it's How you're doing, your own list alone. With nothing going, it's what you could play (play-here.tsx), under whatever's been played.
 
 import { useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
@@ -16,7 +16,6 @@ import { byWords, sayHow } from "@/lib/game/whos-won-words";
 import { GAME_NAMES } from "@/lib/server/league-season";
 import { joinable, JoinButton, JoinGameSheet } from "../../couch/join-game";
 import { WhatsOn, type OnLine } from "../../couch/us/whats-on";
-import { knownMark } from "../../couch/where";
 import { useCouchGames, useSeasonArchive, type ArchivedGame, type DraftGame, type GameView, type JoinGame } from "../../data";
 import { NavLink, useNav } from "../../nav";
 import { paths } from "../../routes";
@@ -29,7 +28,7 @@ import { oneGame } from "../this-week";
 import { episodesOf, seasonOver, type ShowData } from "../use-show";
 import { SeasonWon } from "../../won/page";
 import { BookTag, isBookGame } from "../story/book-tag";
-import { openStartGame } from "../../couch/start-game";
+import { openStartGame, type StartAlso } from "../../couch/start-game";
 import { useOpenWatch } from "../watch-open";
 import { askOf, resultOf, resultWords, startWords } from "../whats-on";
 import { EpisodePage } from "./episode";
@@ -38,6 +37,7 @@ import { OurGame } from "./our-game";
 import { PairPage } from "./pair";
 import { SeasonPage } from "./season";
 import { FriendsAlone, Solo } from "./solo";
+import { PlayHere, PlayHereWaiting } from "./play-here-waiting";
 import { OurTable } from "./table";
 
 const FOCUS = "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground";
@@ -59,12 +59,13 @@ export function UsTab({ show, others, drafts, extras }: { show: ShowData; /** Th
   const total = episodesOf(show) || null;
   const openWatch = useOpenWatch();
   /** Start a game, every kind there is; and on the episode on now, or the first one out they haven't seen, one made from their point in it. */
-  const start = () => {
+  const also = (): StartAlso[] => {
     const live = show.upNext?.live ? show.upNext.number : null;
     const mine1 = (show.seenThrough ?? show.latestAired) + 1;
     const out = live ?? (!over && mine1 <= show.latestAired ? mine1 : null);
-    openStartGame({ seasonId, couchId, also: out === null ? [] : [{ id: "make", title: `Make one on ${epName(show.words, out, "short")}`, sub: live ? "On now, from your point on" : "Out now, from your point on", onPick: () => openWatch(out, { make: true }) }] });
+    return out === null ? [] : [{ id: "make", title: `Make one on ${epName(show.words, out, "short")}`, sub: live ? "On now, from your point on" : "Out now, from your point on", onPick: () => openWatch(out, { make: true }) }];
   };
+  const start = () => openStartGame({ seasonId, couchId, also: also() });
   const [toJoin, setToJoin] = useState<JoinGame | null>(null);
   const done = usePushedPage("archive");
   const theirs = usePushedPage("theirs", ["who"]);
@@ -165,6 +166,29 @@ export function UsTab({ show, others, drafts, extras }: { show: ShowData; /** Th
       <FriendsAlone xs={friends.map((f) => ({ userId: f.userId, name: nameFor(f.userId, f.name), n: f.games.length, over: f.games.every((g) => g.over), seen: seenOf(f.userId) }))} onOpen={(id) => theirs.showWith({ who: id })} />
     </div>
   );
+  // ---- nothing going: what you could play, under whatever's been played ----
+  // (Yours, the couch's, one of a friend's you could look in on, one to join: any of them still on, and the tab's about those.)
+  const going = [...together, ...own, ...rest, ...friends.flatMap((f) => f.games)].some((g) => !g.over) || joins.length > 0;
+  const idle = !going && !!couchId && show.ready;
+  // (What there is to join, and what's finished, come after the page: till they're in there's no saying there's nothing.)
+  const asking = idle && ((onCouch && couchGames.isLoading) || archive.isLoading);
+  const foot = (
+    <>
+      <button type="button" data-extras onClick={() => more.show()} className={LINE}>
+        <span className="min-w-0 flex-1 text-pretty">
+          <b className="type-row">Bingo, trivia, calls and polls</b>
+          <span className="whitespace-nowrap text-detail text-muted-foreground"> if you like</span>
+        </span>
+        <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
+      </button>
+      {finished > 0 && (
+        <button type="button" data-finished={finished} onClick={() => done.show()} className={LINE}>
+          <b className="type-row min-w-0 flex-1">{`${finished} finished ${finished === 1 ? "game" : "games"}`}</b>
+          <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
+        </button>
+      )}
+    </>
+  );
   return (
     <div className="px-4" data-show-us={own.length} data-ours={together.length}>
       <div className="-mx-4">{show.games.some((g) => g.yourRole) && <IfYouLike show={show} />}</div>
@@ -183,31 +207,19 @@ export function UsTab({ show, others, drafts, extras }: { show: ShowData; /** Th
           {alone}
         </section>
       ) : (
-        !lines.length && !ended.length && <NobodyYet show={show} />
+        !idle && !lines.length && !ended.length && <WhoWatches show={show} />
       )}
-      <WhatsOn
-        title={over ? "What we played" : undefined}
-        lead={<UsNightNext show={show} />}
-        groups={groups}
-        onStart={!show.solo && show.ready ? start : undefined}
-        foot={
-          <>
-            <button type="button" data-extras onClick={() => more.show()} className={LINE}>
-              <span className="min-w-0 flex-1 text-pretty">
-                <b className="type-row">Bingo, trivia, calls and polls</b>
-                <span className="whitespace-nowrap text-detail text-muted-foreground"> if you like</span>
-              </span>
-              <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
-            </button>
-            {finished > 0 && (
-              <button type="button" data-finished={finished} onClick={() => done.show()} className={LINE}>
-                <b className="type-row min-w-0 flex-1">{`${finished} finished ${finished === 1 ? "game" : "games"}`}</b>
-                <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
-              </button>
-            )}
-          </>
-        }
-      />
+      {idle ? (
+        <>
+          {groups.length > 0 && !asking && <WhatsOn title="What we played" groups={groups} />}
+          <div className={`-mx-4 ${table.length || alone || groups.length ? "pt-8" : ""}`}>
+            {asking ? <PlayHereWaiting show={show} /> : <PlayHere show={show} also={also()} under={<div className="px-4 pt-6 empty:hidden"><UsNightNext show={show} /></div>} />}
+          </div>
+          {!asking && <div className="mt-8 overflow-hidden rounded-[4px] bg-card [&>*:first-child]:border-t-0">{foot}</div>}
+        </>
+      ) : (
+        <WhatsOn title={over ? "What we played" : undefined} lead={<UsNightNext show={show} />} groups={groups} onStart={!show.solo && show.ready ? start : undefined} foot={foot} />
+      )}
       {couchId && <JoinGameSheet door={couchId} game={toJoin} onOpenChange={(o) => !o && setToJoin(null)} />}
       <SeasonWon seasonId={seasonId} couchId={onCouch ? couchId : null} own={page0?.won} />
       <PushedPage open={more.open} onClose={more.close} title={`With each ${show.words.episode.toLowerCase()}`} back="Games">
@@ -233,28 +245,21 @@ export function UsTab({ show, others, drafts, extras }: { show: ShowData; /** Th
   );
 }
 
-/** Nobody's in a game here: who watches it. `done`: it's over and you've seen it, so nobody will be; with some of it still to watch, somebody could. */
-function NobodyYet({ show }: { show: ShowData }) {
+/** Nobody's in a game here, and none can be started: who watches it. */
+function WhoWatches({ show }: { show: ShowData }) {
   const xs = (show.people ?? []).map((p) => ({ id: p.userId, name: p.name }));
   const n = xs.length;
-  const at = knownMark(show);
-  const done = seasonOver(show) && !show.upNext && (at === null || at >= episodesOf(show));
+  if (!n) return null;
   return (
-    <section className="pt-8" data-nobody-plays>
-      <h2 className="type-section">{done ? "How we did" : "How we’re doing"}</h2>
-      <div className="mt-4 rounded-[4px] bg-card px-3.5 py-3.5">
-        <b className="block text-body font-semibold">{done ? "Nobody played" : "Nobody’s playing yet"}</b>
-        {n > 0 && (
-          <span className="mt-1.5 flex items-center gap-2 text-detail text-muted-foreground">
-            <span className="flex flex-none gap-[5px]" aria-hidden>
-              {xs.slice(0, 6).map((p) => (
-                <Avatar key={p.id} id={p.id} name={p.name} size={20} />
-              ))}
-            </span>
-            {`${n < 7 ? ["One", "Both", "Three", "Four", "Five", "Six"][n - 1] : n} of you ${done ? "watched" : n === 1 ? "watches" : "watch"} it`}
-          </span>
-        )}
-      </div>
+    <section className="pt-8" data-who-watches={n}>
+      <span className="flex items-center gap-2 rounded-[4px] bg-card px-3.5 py-3.5 text-row">
+        <span className="flex flex-none gap-[5px]" aria-hidden>
+          {xs.slice(0, 6).map((p) => (
+            <Avatar key={p.id} id={p.id} name={p.name} size={24} />
+          ))}
+        </span>
+        {`${n < 7 ? ["One", "Both", "Three", "Four", "Five", "Six"][n - 1] : n} of you ${n === 1 ? "watches" : "watch"} it`}
+      </span>
     </section>
   );
 }
