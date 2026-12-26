@@ -1,7 +1,6 @@
 // Take a sip (docs/PLAN-show-calls.md, "Take a sip"): everybody's dealt one thing that happens on this show, and there's one for everybody; it happens, whoever sees it taps it, and whoever's it is
 // sips. Nobody wins, nothing's looked up and nothing's settled. What's dealt, who shares, two taps as one, and what's said, with no database: the server (lib/server/sip.ts), the screens
 // (src/new/sip) and tests/sip.test.js all read it here.
-import { fnv1a } from "@/lib/game/fnv.js";
 import { shuffled } from "./shuffle";
 import type { SipCard } from "./own";
 
@@ -113,16 +112,46 @@ export function dealOut(cards: readonly Card[], who: string): Card[] {
   return cards.map((x) => (x !== c ? x : left.length ? { ...x, who: left } : { ...x, off: true as const }));
 }
 
-/** Somebody's own words in place of a card: `card`'s. It's there for anybody who's got as far as they had when they wrote it (`at`). */
-export function write(d: Dealt, o: { card: string; words: string; by: string; at: number | null }): Card[] {
-  const id = `${d.round}-w${fnv1a(`${o.words}:${d.cards.length}`).toString(36)}`;
-  return d.cards.flatMap((c) => {
-    if (c.off || (c.id !== o.card && c.was?.id !== o.card)) return [c];
-    const { words, n, was } = c;
-    // (What somebody else has already had said to them is what's there till then, never two back.)
-    const before = was && c.at && c.at > (o.at ?? 0) ? was : { id: c.id, words, n };
-    return [{ id, words: o.words, n: null, who: c.who, by: o.by, ...(o.at ? { at: o.at, was: before } : {}) }, { ...c, off: true as const }];
+/** A card as a phone puts it down: its words, and whose. */
+export interface Put {
+  words: string;
+  who: string[] | "all";
+}
+const sameWho = (a: Card["who"], b: Card["who"]) => a === "all" || b === "all" ? a === b : a.length === b.length && a.every((x) => b.includes(x));
+
+/**
+ * The table laid: a deal, another one, one put back, or somebody's own words in place of a card. One that's been on it with the same people is that card again, its count with it. Words that
+ * aren't the bank's are whoever put them down's own (`by`): they're there for anybody who's got as far as they had when they wrote them (`at`), and till then it's the card they took the place of.
+ */
+export function put(d: Dealt, next: readonly Put[], o: { by: string; at: number | null; bank: readonly SipCard[] }): Dealt {
+  const round = d.round + 1;
+  const had = [...live(d.cards), ...d.cards.filter((c) => c.off).reverse()];
+  let n = 0;
+  const cards = next.map((x): Card => {
+    const again = had.find((c) => c.words === x.words && sameWho(c.who, x.who));
+    if (again) return { ...again, off: undefined };
+    const id = x.who === "all" ? `${round}-all` : `${round}-${++n}`;
+    const from = o.bank.find((c) => c.words === x.words);
+    if (from) return asCard(from, id, x.who);
+    const over = live(d.cards).find((c) => sameWho(c.who, x.who));
+    // (Over one somebody else wrote further on, it's what was there before that one: never theirs early.)
+    const was = over && (over.was && over.at && over.at > (o.at ?? 0) ? over.was : { id: over.id, words: over.words, n: over.n });
+    return { id, words: x.words, n: null, who: x.who, by: o.by, ...(o.at && was ? { at: o.at, was } : {}) };
   });
+  const on = new Set(cards.map((c) => c.id));
+  return { round, cards: [...cards, ...d.cards.filter((c) => !on.has(c.id)).map((c) => ({ ...c, off: true as const }))].map(({ off, ...c }) => (off ? { ...c, off } : c)) };
+}
+/** Why a table can't be laid so, or null. */
+export function wontDo(next: readonly Put[], bank: readonly SipCard[]): string | null {
+  const own = next.filter((x) => x.who !== "all");
+  if (own.length < 1 || own.length > HANDFUL || next.length !== own.length + 1) return "A card a person, and one for everybody";
+  const who = own.flatMap((x) => x.who);
+  if (new Set(who).size !== who.length || own.some((x) => !x.who.length)) return "One card each";
+  if (new Set(next.map((x) => x.words.toLowerCase())).size !== next.length) return "That one's out already";
+  if (next.some((x) => x.words.length < 2 || x.words.length > WORDS_MOST)) return `Keep it to ${WORDS_MOST} letters`;
+  const n = (x: Put) => bank.find((c) => c.words === x.words)?.n ?? WRITTEN;
+  const all = n(next.find((x) => x.who === "all")!);
+  return own.some((x) => n(x) + all > SIPS) ? "That's a lot of sips" : null;
 }
 
 /** Where somebody is: `at` null before they've started. `seen`: it's nothing new to them wherever they are. */

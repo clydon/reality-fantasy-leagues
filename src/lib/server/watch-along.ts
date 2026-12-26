@@ -288,13 +288,17 @@ async function couchOf(user: SessionUser, couchId: string | null): Promise<{ id:
  * something (it's aired, it's theirs to watch), with the couch said to and how much of the episode has aired (ms).
  */
 export async function watchAccess(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, now = new Date()): Promise<{ n: number; couch: string | null; aired: number }> {
+  const { n, couch, aired } = await nightAccess(user, seasonId, couchId, nIn, now);
+  if (aired === null) throw new HttpError(409, `Episode ${n} hasn't aired yet`);
+  return { n, couch, aired };
+}
+/** The same, for what can be made before it airs (take a sip's cards: sip.ts): `aired` null till it does. */
+export async function nightAccess(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, now = new Date()): Promise<{ n: number; couch: string | null; aired: number | null }> {
   const n = episodeNumber(nIn);
   const ctx = await context(user, seasonId, couchId, now, true);
   const may = mayWatch(n, { mark: ctx.mark, latestAired: ctx.latest, next: ctx.next, live: ctx.live });
   if (!may.ok) throw new HttpError(may.status, may.error);
-  const aired = airedFor(ctx.schedule, n, now);
-  if (may.status === "soon" || aired === null) throw new HttpError(409, `Episode ${n} hasn't aired yet`);
-  return { n, couch: ctx.couch, aired };
+  return { n, couch: ctx.couch, aired: may.status === "soon" ? null : airedFor(ctx.schedule, n, now) };
 }
 
 /** Who else on the couch is on this episode right now, and who's dropped off it, as this viewer may be told. */

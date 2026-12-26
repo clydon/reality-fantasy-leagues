@@ -206,24 +206,50 @@ test("sitting it out takes your card with you, but never one you share; coming b
   const pair = six.find((c) => c.who.length === 2);
   assert.deepEqual(D.dealOut(six, pair.who[0]).find((c) => c.id === pair.id).who, [pair.who[1]]);
 });
+/** The table with one card's words changed, as a phone sends it. */
+const laid = (d, words, who, o) => D.put(d, live(d.cards).map((c) => ({ words: c.who === who || c.who.includes?.(who) ? words : c.words, who: c.who })), { by: "p2", at: null, bank, ...o });
 test("words somebody wrote in the middle wait for whoever isn't there yet: till then it's the card it took the place of", () => {
   const d = start(3);
   const his = D.cardOf(d.cards, "p1");
-  const cards = D.write(d, { card: his.id, words: "She finds the idol", by: "p2", at: 600_000 });
-  const see = (me, at, seen) => D.onTable(cards, { me, at, seen }).find((c) => c.who.includes("p1")).words;
-  assert.equal(see("p3", 300_000), his.words);
-  assert.equal(see("p3", null), his.words);
-  assert.equal(see("p3", 600_000), "She finds the idol");
-  assert.equal(see("p2", 0), "She finds the idol", "their own");
-  assert.equal(see("p3", null, true), "She finds the idol", "seen it all before");
-  assert.ok(D.known(cards, his.id), "a tap on the old one still counts");
-  assert.equal(D.onTable(cards, { me: "p3", at: 0 }).length, 4);
+  const next = laid(d, "She finds the idol", "p1", { at: 600_000 });
+  const see = (cards, me, at, seen) => D.onTable(cards, { me, at, seen }).find((c) => c.who.includes("p1")).words;
+  assert.equal(see(next.cards, "p3", 300_000), his.words);
+  assert.equal(see(next.cards, "p3", null), his.words);
+  assert.equal(see(next.cards, "p3", 600_000), "She finds the idol");
+  assert.equal(see(next.cards, "p2", 0), "She finds the idol", "their own");
+  assert.equal(see(next.cards, "p3", null, true), "She finds the idol", "seen it all before");
+  assert.ok(D.known(next.cards, his.id), "a tap on the old one still counts");
+  assert.equal(D.onTable(next.cards, { me: "p3", at: 0 }).length, 4);
   // Written before anybody's started, it's everybody's at once.
-  assert.equal(D.onTable(D.write(d, { card: his.id, words: "Ours", by: "p2", at: null }), { me: "p3", at: null }).find((c) => c.who.includes("p1")).words, "Ours");
+  assert.equal(see(laid(d, "Ours", "p1", { at: null }).cards, "p3", null), "Ours");
   // Written over by somebody who's behind.
-  const twice = D.write({ round: 1, cards }, { card: his.id, words: "Another", by: "p3", at: 60_000 });
-  assert.equal(live(twice).length, 4);
-  assert.equal(D.onTable(twice, { me: "p1", at: 0 }).find((c) => c.who.includes("p1")).words, his.words, "never the one that gives it away");
+  const twice = laid(next, "Another", "p1", { by: "p3", at: 60_000 });
+  assert.equal(live(twice.cards).length, 4);
+  assert.equal(see(twice.cards, "p2", 0), his.words, "never the one that gives it away");
+});
+test("a new deal in the middle takes the old cards off and keeps their count; put back, they're the same cards", () => {
+  const d = start(3);
+  const again = D.deal({ bank, people: crew(3), seed: "s", round: 2, not: d.cards.map((c) => c.words) });
+  const next = D.put(d, again.map(({ words, who }) => ({ words, who })), { by: "p1", at: 5, bank });
+  assert.deepEqual(live(next.cards).map((c) => c.words), again.map((c) => c.words));
+  assert.ok(live(next.cards).every((c) => c.n && !c.by), "the bank's own say how often");
+  assert.equal(next.cards.filter((c) => c.off).length, 4);
+  const back = D.put(next, d.cards.map(({ words, who }) => ({ words, who })), { by: "p1", at: 9, bank });
+  assert.deepEqual(live(back.cards).map((c) => c.id), d.cards.map((c) => c.id));
+  assert.equal(new Set(back.cards.map((c) => c.id)).size, back.cards.length);
+});
+test("what can't be laid: no card for somebody, two for one, the same twice, too long, or too many sips", () => {
+  const b = [{ words: "A flag", n: 8 }, { words: "A touchdown", n: 4 }, { words: "A sack", n: 2 }];
+  const no = (...xs) => D.wontDo(xs.map(([words, who]) => ({ words, who })), b);
+  assert.equal(no(["A flag", ["a"]], ["A sack", "all"]), null);
+  assert.match(no(["A flag", ["a"]], ["A touchdown", "all"]), /sips/);
+  assert.match(no(["A flag", ["a"]], ["Ours", "all"]), /sips/, "one that's written counts for three");
+  assert.match(no(["A flag", ["a"]]), /everybody/);
+  assert.match(no(["A sack", "all"]), /everybody/);
+  assert.match(no(["A flag", ["a"]], ["Ours", ["a"]], ["A sack", "all"]), /each/);
+  assert.match(no(["ours", ["a"]], ["Ours", "all"]), /already/);
+  assert.match(no(["x".repeat(43), ["a"]], ["A sack", "all"]), /letters/);
+  for (const kind of KINDS) assert.equal(D.wontDo(D.deal({ bank: O.bankOf({ kind }), people: crew(7), seed: kind }), O.bankOf({ kind })), null, kind);
 });
 
 // ---------- taps ----------
