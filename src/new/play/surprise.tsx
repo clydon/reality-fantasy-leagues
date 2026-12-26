@@ -248,7 +248,7 @@ function Dealt({ run, show, art, from, why, onPlay }: { run: Run; show: ShowData
             </span>
           ))}
         </h1>
-        <p className="mt-2 type-row text-balance [text-shadow:0_1px_10px_rgba(0,0,0,.8)]">
+        <p className="mt-2 type-row text-pretty [text-shadow:0_1px_10px_rgba(0,0,0,.8)]">
           {run.line ?? run.plain}
           <span data-why className="mt-0.5 block type-small text-white/85">{why}</span>
         </p>

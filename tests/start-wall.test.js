@@ -37,6 +37,13 @@ test("one episode's: only what the engine plays in one, none of what's only itse
   assert.ok(on.length >= 25, String(on.length));
   assert.ok(wall({ one: true }).kinds.every((k) => /^\d+ (sec|min)$/.test(k.often)), "each says how long it takes you");
 });
+test("where nobody's voted out, no kind's line asks who goes home", () => {
+  const line = (o) => W.showWall({ bases: C.BASES, state: () => ({ state: "plays" }), ...o }).kinds.find((k) => k.id === "calls").line;
+  for (const one of [false, true]) {
+    assert.match(line({ one }), /^Who goes/);
+    assert.equal(line({ one, goes: false }), "Two guesses");
+  }
+});
 test("every kind says what you do in words that fit two to a row, and how much of you it takes", () => {
   for (const w of [wall(), wall({ one: true })]) for (const k of w.kinds) {
     assert.ok(k.line.length <= 21, `${k.id}: ${k.line}`);

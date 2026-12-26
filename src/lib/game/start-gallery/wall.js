@@ -21,6 +21,8 @@ const NIGHT_GROUPS = [['quick', 'Quick'], ['team', 'Pick people'], ['bets', 'Bet
 const NIGHT_ORDER = ['out', 'draft', 'few', 'sheet', 'bank', 'traitors', 'majority', 'own', 'coop', 'overunder', 'cap', 'host', 'parlay'];
 /** Room for a word or two more than under a small picture (menu.js KIND_LINES). */
 const LINES = { traitors: 'Two have a secret', calls: 'Who goes, who’s safe', split: 'How the jury votes', majority: 'Say what they’ll say', bank: 'Bet on anything', few: 'Fantasy points', own: 'Ask anything' };
+/** Where nobody's voted out, the ones whose line is about who is. (Who's still there after an episode is asked on those shows too, and fits: somebody's fired, somebody leaves.) */
+const NOBODY_GOES = { calls: 'Two guesses' };
 
 /** How much of you a kind takes, in a word: what decides it for somebody who forgets, and for somebody who can't get enough. `each`: how this one comes round (Weekly, Daily, Every ep). */
 function oftenOf(effort, each) {
@@ -51,9 +53,9 @@ const grouped = (groups, kinds) => ({ groups: groups.map(([id, name]) => ({ id, 
 
 /**
  * A show's wall. `state(id)`: its verdict here for this long ({ state, need, bots }, start-gallery's galleryFor). `one`: just one episode. `each`: how a season's comes round.
- * `own`: your own question can be asked here. `playing`: the kinds the couch has going here already.
+ * `own`: your own question can be asked here. `playing`: the kinds the couch has going here already. `goes`: somebody's voted out on it.
  */
-function showWall({ bases, state, one = false, each = 'Weekly', own = false, playing = new Set() }) {
+function showWall({ bases, state, one = false, each = 'Weekly', own = false, playing = new Set(), goes = true }) {
   const byId = new Map(bases.map((b) => [b.id, b]));
   const groups = one ? Object.entries(NIGHT).map(([g, of]) => [g, Object.keys(of)]) : KIND_GROUPS.map((g) => [g.id, g.kinds]);
   const kinds = groups.flatMap(([group, ids]) =>
@@ -61,7 +63,7 @@ function showWall({ bases, state, one = false, each = 'Weekly', own = false, pla
       const [b, v] = [byId.get(id), state(id)];
       if (!b || !v || !['plays', 'small'].includes(v.state)) return [];
       const night = one ? NIGHT[group][id] : null;
-      return [{ id, group, name: set(b.name), line: night ? night[1] : set(LINES[id] || KIND_LINES[id] || b.plain), often: night ? night[0] : oftenOf(b.effort, each), need: v.state === 'small' ? v.need : null, bots: (v.state === 'small' && v.bots) || 0, n: numberOf(b) }];
+      return [{ id, group, name: set(b.name), line: (!goes && NOBODY_GOES[id]) || (night ? night[1] : set(LINES[id] || KIND_LINES[id] || b.plain)), often: night ? night[0] : oftenOf(b.effort, each), need: v.state === 'small' ? v.need : null, bots: (v.state === 'small' && v.bots) || 0, n: numberOf(b) }];
     })
   );
   if (own) kinds.push({ id: 'own', group: one ? 'quick' : 'each', name: 'Your own', line: LINES.own, often: one ? '1 min' : each, need: null, bots: 0, n: null });
