@@ -34,7 +34,7 @@ Newest first. The plan or archive section named holds the detail.
     pick from. `backstage/game` in the logs for a PATCH that's refused: the phone offered something the server doesn't take.
   - *The way back:* the release before it. Whatever a new game was made into is kept as any game of that kind is, so the older code plays it.
   - *To reuse:* `check-fresh-game.js --kinds=` (any kind started for real, and everything in it tapped, said and undone; `--world` a sport's), `board-taps.js` (what can be tapped on a game, for any check), and `page-here.js`, which runs from a checkout inside another too.
-- **A game's settings, on the block: built, not released** (2026-12-25, branch `game-settings`, with release-521 to e658893f4, `fantasy-words` and `levers-3` joined in;
+- **A game's settings, on the block: built, not released** (2026-12-25, branch `game-settings-join`, with release 5.22, `fantasy-words` and `levers-3` to d5ca267ac joined in;
   [game-board-shape.md](design-round/game-board-shape.md), "As built"). No migration. Piece A of three, for a release by itself. Next is B, on branch `game-new`: the same block for a
   game nobody's made yet (it goes live with the new Start a game, `start-wall`) and for one that's been started and nobody's moved in; then C, what's safe while it's on, with one guard for all of it.
   - *For the user:* "A game's settings are a page you can see now: your team, how it's won, when it's due, how long it runs, what scores, each drawn, and you tap the one you want to change. The rarer things are one line at the

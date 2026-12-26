@@ -3344,6 +3344,14 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 - **811** Somebody's marks keep only the latest, so an evening of catching up says one episode in What they've been doing. Keep each as a step ("seen:<season>:<n>") where the mark is written, if it's missed.
 - **812** Keepers and a sport's injured spot are saved without a `seatMove` (change-log.ts forPlayerChange's last argument), so the timeline shows the game's page and not that a pick was saved. Give those writes one.
 
+### A game's settings, seen: what's left (2026-12-25, branches `game-settings`, `game-new` and `game-safe`; docs/design-round/game-board-shape.md; 1040 to 1044)
+
+- **1040** Shutting an episode by hand fills in whoever forgot to pick somebody new, as its airtime does. Its Undo opens it again and leaves them filled in: theirs to change till it airs, but they'd had nobody asked for. Undo could let go of what the shutting filled in (`league-changes.ts` episodeLock; the picks are
+  `via: 'auto'`). [XS]
+- **1042** A game in stages, and each of its stages, stays as it was picked till it starts: its settings draw it and open nothing but who can join and when it's due (`game-board.ts` gameBoard's `fresh`). What could be put to another stage, or taken out, would be the same taps on `stages[].game`, once somebody wants it. [M]
+- **1043** A question in your own words, on a game's block, is a yes or no settled by a moment the show has. The engine takes a choice, a person or a number too, and the couch's own word; nothing on the block asks for them (`sheets.tsx` OwnWords). [S · a drawing for which it is]
+- **1041** Nobody but whoever opens Recent changes is told that a game's rules changed. New points are told to everybody, since every episode's counted again; a captain put in partway says so only in the next lineup ("No captain yet"). Whether the couch should hear of it, and in what words, is the user's to say. [XS once said]
+
 ### Checks left behind by the screens (2026-12-24, after the old design came out; 905 to 907)
 
 - **905** `check-new-show.js` fails five steps, the same on 5.6 as on the branch after it, so none came with that branch. It expects: a lineup's button on a move row (`[data-move^="lineup-"]`), so "Tonight and your moves" stops there; "N of 4 lineups set · N of 4 picks made" on the next episode's page; one `[data-foot-games]` and somebody's exit when Ep 4's box on the strip is tapped; a Rules button on a game's table on the Games tab; and "N of 4" (`[data-progress]`) on Home's Up next. For each: read where the app says it now and look there, or drop the step if it's gone. [S · checks]
