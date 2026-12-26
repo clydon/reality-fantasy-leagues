@@ -21,14 +21,16 @@ export interface OnNow {
   pg: PageFacts;
   /** The last that's aired or been played. */
   gone: number;
-  /** The most anybody has put on one answer in what's been played, and on one episode's; and the questions somebody has answered. */
+  /** The most anybody has put on one answer, and on one episode's, the one that's still to come too; and the questions somebody has answered. */
   answers: { one: number; night: number; asked: ReadonlySet<string> };
 }
 type Can = boolean | Held | null;
 
 const partsOf = (o: OnNow, key: [string, string]): Edge[] => (C.controlsFor(o.spec as C.Spec, key[0], o.pg).find((c) => c.id === key[1])?.value ?? []) as Edge[];
-/** Whether a part of the season is still to come: an episode after the last that's aired, the finale, a stage that hasn't begun. */
-const ahead = (o: OnNow, at: Edge | "finale"): boolean => (typeof at === "number" ? at > o.gone : at === "finale" ? !StateLogic.seasonEnded(o.s) : !!at && (o.pg.later ?? []).some((p) => p.id === at.phase));
+/** Whether there's any of the season still to come. (A finale that's aired has been, whether or not anybody's put in what happened.) */
+const more = (o: OnNow): boolean => !StateLogic.seasonEnded(o.s) && (o.pg.line?.total ?? Infinity) > o.gone;
+/** Whether a part of it is: an episode after the last that's aired, the finale, a stage that hasn't begun. */
+const ahead = (o: OnNow, at: Edge | "finale"): boolean => (typeof at === "number" ? at > o.gone : more(o) && (at === "finale" || (!!at && (o.pg.later ?? []).some((p) => p.id === at.phase))));
 const named = (o: OnNow): boolean => o.s.episodes.some((e) => e.number <= o.gone && Object.values((e as { captains?: Record<string, unknown> }).captains ?? {}).some(Boolean));
 /** Where its playoffs would begin with this many in them: null for none. */
 const finalAt = (o: OnNow, teams: unknown): number | null => {
@@ -76,15 +78,15 @@ export const SAFE: Record<string, (o: OnNow) => Can> = {
 /** Whether this game takes any of it now: it's on, whoever's asking runs it, and it's one everybody plays together. (At everybody's own pace there's nobody's "next".) */
 export const changesOn = (s: LeagueState, o: { you: string | null; stage: boolean; started: boolean; over: boolean }): boolean =>
   o.you === "runs" && o.started && !o.over && !o.stage && !StateLogic.StageLogic.on(s) && !StateLogic.GhostLogic.lockedDown(s) && !StateLogic.GhostLogic.ownPace(s);
-/** What anybody has answered (never what they said), and the most that's been bet in what's been played: on one answer, and in one episode. */
-export async function answersIn(leagueId: string, s: LeagueState, gone: number, client?: PoolClient): Promise<OnNow["answers"]> {
+/** What anybody has answered (never what they said), and the most that's been bet, on what's been played and on what's next: on one answer, and in one episode. */
+export async function answersIn(leagueId: string, s: LeagueState, client?: PoolClient): Promise<OnNow["answers"]> {
   const night = new Map<string, number>();
   const asked = new Set<string>();
   let one = 0;
   for (const r of keepsAnswers(s) ? await storedAnswers(leagueId, client) : []) {
     asked.add(r.question);
     const stake = Number((r.answer as { stake?: unknown } | null)?.stake) || 0;
-    if (!stake || r.episode > gone) continue;
+    if (!stake) continue;
     one = Math.max(one, stake);
     const at = `${r.playerId}:${r.episode}`;
     night.set(at, (night.get(at) ?? 0) + stake);

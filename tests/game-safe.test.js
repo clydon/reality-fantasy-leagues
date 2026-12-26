@@ -80,6 +80,11 @@ test("only an episode still to come can count double, on or off; and by how much
   await unmoved("L", g.s, stood);
   assert.equal(safeOpen(g.now())["times.x"], true);
   refused(g, { set: ["times", "on", [3, 8, "finale"]] });
+  // The finale's aired, and nobody's put in what happened yet: it's been.
+  const late = on("fantasy", { played: 12 });
+  assert.ok(safeOpen(late.now())["times.on"].parts.includes("finale") && safeOpen(late.now()).times, "one to go");
+  const aired = { ...late.now(), gone: 13 };
+  assert.deepEqual([safeOpen(aired).times, safeOpen(aired)["times.on"]], [undefined, undefined], "aired, and no results");
   // One that's been: made anyway, the guard bites.
   S.setGame(g.s, { ...S.gameOf(g.s), score: { ...S.gameOf(g.s).score, times: [{ times: 2, episode: 3 }] } }, { ctx: g.ctx });
   await assert.rejects(unmoved("L", g.s, stood), (e) => e.status === 409 && /already played for/.test(e.message));

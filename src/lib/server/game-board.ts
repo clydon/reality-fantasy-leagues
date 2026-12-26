@@ -221,7 +221,7 @@ export async function gameBoard(user: SessionUser, seasonId: string, couchId: st
   // On, what's still to come of it can change too (game-safe.ts); not in a game in stages, nor one everybody's at their own episode of.
   const safe = fresh || !changesOn(full, { you, stage: !!game.stageOf, started, over: over || game.archived })
     ? null
-    : safeOpen({ s: full, spec: StateLogic.gameOf(full) as unknown as Spec, pg: factsFor(C, page, season, { sport, on: turnsOn(spec, sport), pace: run.pace }), gone, answers: await answersIn(leagueId, full, gone) });
+    : safeOpen({ s: full, spec: StateLogic.gameOf(full) as unknown as Spec, pg: factsFor(C, page, season, { sport, on: turnsOn(spec, sport), pace: run.pace }), gone, answers: await answersIn(leagueId, full) });
   // (A new one's questions are opened one by one, not switched on and off.)
   const open: Open = fresh ? { ...settled, "*": true, asked: false, byhand: settled.byhand ?? false, bot: false } : safe ? { ...settled, ...safe } : settled;
 
@@ -638,7 +638,7 @@ export async function saveBoard(user: SessionUser, seasonId: string, couchId: st
       const [soon] = safeKey(t, StateLogic.gameOf(s) as unknown as Spec) ?? [""];
       if (!open[key] && isSafe(soon) && header && changesOn(s, { you, stage: !!game.stageOf, started: span.started || StateLogic.DraftLogic.isStarted(s), over: span.over })) {
         pg = await factsAt(span, o.gone + 1);
-        const can = safeOpen({ s, spec: StateLogic.gameOf(s) as unknown as Spec, pg, gone: o.gone, answers: await answersIn(leagueId, s, o.gone, client) });
+        const can = safeOpen({ s, spec: StateLogic.gameOf(s) as unknown as Spec, pg, gone: o.gone, answers: await answersIn(leagueId, s, client) });
         if (!isOpen(can, soon)) throw new HttpError(409, "That can’t change now");
         if (putSafe(s, t, can, pg, ctx!, o.gone + 1)) on.push(t);
         continue;
