@@ -272,7 +272,7 @@ async function browserHalf(pool, fx, bot) {
 
   // Set up first: a name of its own, bots beside you, and left half set.
   await wall();
-  await Start.pick(page, "pool");
+  await Start.pick(page, "pool", { long: "next" });
   await tap("[data-one-name]");
   await page.locator("[data-name-it] input").fill("Sunday pool");
   await page.locator("[data-name-it] button[type=submit]").click();
@@ -288,7 +288,7 @@ async function browserHalf(pool, fx, bot) {
   await Start.begin(page);
   await page.waitForURL(/\/game\//);
   const own = (await leagues()).at(-1);
-  check(own.name === "Sunday pool" && own.state.players.some((x) => x.automated), "Start it: by that name, with a bot in it");
+  check(own.name === "Sunday pool" && own.state.players.some((x) => x.automated), "Start it: by that name as they wrote it, no episode put on it, with a bot in it", own.name);
   await undone();
 
   // Saved, on the wall by its name, and off again; a browser's older saves move up once.
