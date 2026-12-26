@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
 // Dev-only check of the Schedule's filter funnel (the user, 2026-12-07: "Scores hidden and the filter pills take up a lot of vertical
 // space"): the filter chips fold behind a funnel, at the end of the Scores · Standings · Playoffs row, whether scores are held or not (2026-12-26).
 //   folded    that row carries the funnel; no chips until it's tapped; nothing wider than the screen
