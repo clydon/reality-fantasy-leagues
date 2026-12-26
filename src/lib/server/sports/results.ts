@@ -4,6 +4,7 @@ import type { Question, Verdict } from "@/lib/game/game-spec/index.js";
 import type { SessionUser } from "../auth-helpers";
 import { pool } from "../db";
 import { LEAGUE_SEASON_JOIN } from "../league-season";
+import { raceOf, type RaceSeat } from "@/lib/game/game-race";
 import { gameView, type GameRefIn, type GameView } from "@/lib/game/game-view";
 import type { LeagueState } from "@/lib/game/types";
 import { keepsAnswers, leagueAnswers, storedAnswers, walked, type AnswerRow } from "../answer-points";
@@ -89,6 +90,9 @@ export interface SportResult {
   /** Everyone's total and place, best first (lane 6's glance words: the gap to the person ahead, who leads), once anything has
    *  scored; at most 30. A game won by weeks won (rank.by 'weeks', the gallery's Weekly high score) carries each seat's weeks won. */
   seats?: { name: string; points: number; place: number; you: boolean; weeks?: number }[];
+  /** Everybody in it on one line, the first first, as far as you've seen (lib/game/game-race.ts), scored yet or not; absent with nobody else in it, and
+   *  once it's over. A screen holding its score doesn't draw it. */
+  race?: RaceSeat[];
   /** Everyone level (nobody won outright). */
   level: boolean;
   picks: SportPick[];
@@ -218,6 +222,7 @@ export interface SportPart {
   /** Who's first, each with their seat: the read puts its own account on a seat it shares (season-games.ts seatsIn's userOf). */
   winners: (SportResult["winners"][number] & { seat: string })[];
   seats: NonNullable<SportResult["seats"]>;
+  race: RaceSeat[] | null;
   level: boolean;
   /** Your answers, each with the episode it's for, whose game the read names from its season; null for a question about each game,
    *  which names its own. */
@@ -415,6 +420,7 @@ function partOf(h: { state: LeagueState }, g: GameView, table: GameView["table"]
     you: { points: you?.total ?? 0, place: g.players > 1 && scored ? (you?.place ?? null) : null, rank: g.players > 1 && scored && you ? (table === g.table ? (g.you?.rank ?? null) : `${table.filter((r) => r.place === you.place).length > 1 ? "T" : ""}${you.place}`) : null },
     winners: g.players > 1 && scored ? top.map((r) => ({ id: r.userId ?? r.playerId, name: r.name, you: r.you, bot: !!r.bot, seat: r.playerId })) : [],
     seats: g.players > 1 && scored ? [...table].sort((a, b) => a.place - b.place).slice(0, 30).map((r) => ({ name: r.name, points: r.total, place: r.place, you: !!r.you, ...(g.weeksWon ? { weeks: g.weeksWon[r.playerId] ?? 0 } : {}) })) : [],
+    race: g.over ? null : raceOf(table.map((r) => ({ userId: r.userId ?? null, name: r.name, place: r.side?.place ?? r.place, rank: r.rank, total: r.total, seat: r.playerId, you: !!r.you, ...(r.side ? { side: r.side.id, sidePoints: r.side.points } : {}), ...(g.weeksWon ? { weeks: g.weeksWon[r.playerId] ?? 0 } : {}), ...(r.lives !== undefined ? { lives: r.lives } : {}), ...(r.record ? { record: r.record } : {}), ...(r.outAt != null || r.lives === 0 ? { out: true } : {}), ...(r.bot ? { bot: true as const } : {}) })), ""),
     level: g.players > 1 && scored && top.length === table.length,
     picks,
     asks,
@@ -439,6 +445,7 @@ export function resultFrom(p: SportPart, game: { leagueId: string; name: string 
     you: p.you,
     winners: p.winners.map((w) => ({ id: idOf(w), name: w.name, you: w.you, bot: w.bot })),
     seats: p.seats ?? [],
+    ...(p.race ? { race: p.race } : {}),
     level: p.level,
     picks: p.picks.map((x) => ({ q: x.q, answer: x.answer, event: x.episode === null ? x.event : (one ?? events.byEp.get(x.episode)?.[0] ?? null), mine: x.mine, name: x.name, ...(x.number ? { number: x.number } : {}), ...(x.last ? { last: x.last } : {}), line: x.line, ...(x.asked ? { asked: x.asked } : {}), ...(x.stat ? { stat: x.stat, of: x.of } : {}), ...(x.sat ? { sat: x.sat } : {}), outcome: x.outcome, points: x.points })),
     asks: p.asks,
