@@ -56,8 +56,8 @@ function tapsFor(g) {
   const out = [];
   const add = (key, to, tap) => out.push({ key, to, tap });
   for (const [key, held] of Object.entries(g.open)) {
-    // (A show's named scorings are the Scoring page's to save: `scorings` below.)
-    if (!held || key === "points") continue;
+    // (A show's named scorings are the Scoring page's to save: `scorings` below. All of a game nobody's moved in is open: check-fresh-game.js walks those.)
+    if (!held || key === "points" || key === "*") continue;
     const only = held.only ?? null;
     // A long list by its ends and its middle.
     const some = (xs) => (xs.length <= EACH ? xs : [xs[0], ...xs.slice(1, -1).filter((_, i) => i % Math.ceil((xs.length - 2) / Math.max(1, EACH - 2)) === 0), xs.at(-1)].filter((x, i, a) => a.indexOf(x) === i));
