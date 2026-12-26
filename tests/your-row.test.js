@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other tests */
 "use strict";
 // Your games on the Games page, in the order they want you (src/lib/game/your-row.ts): what needs you, what's on, then by when each next does; one card a matchup.
 const test = require("node:test");

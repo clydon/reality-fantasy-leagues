@@ -32,7 +32,7 @@ const faults = () => {
     const box = el.closest("[data-kind], [data-cover], [data-game], [data-on]");
     if (box && (b.right > box.getBoundingClientRect().right + 1 || b.left < box.getBoundingClientRect().left - 1)) out.push(`over its box "${el.textContent.trim().slice(0, 40)}"`);
     else if (!el.closest(".overflow-x-auto") && (b.right > innerWidth + 1 || b.left < -1)) out.push(`off the side "${el.textContent.trim().slice(0, 40)}"`);
-    if (el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).textOverflow === "ellipsis") out.push(`cut short "${el.textContent.trim().slice(0, 50)}"`);
+    if (el.clientWidth && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).textOverflow === "ellipsis") out.push(`cut short "${el.textContent.trim().slice(0, 50)}"`);
   }
   // Nobody on a game's line on top of anybody else.
   for (const line of document.querySelectorAll("[data-race]")) {

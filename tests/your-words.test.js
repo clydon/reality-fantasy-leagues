@@ -5,7 +5,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { interopDefault: true, alias: { "@": path.join(__dirname, "../src") } });
-const { standOf, lineOf } = jiti("../src/lib/game/your-words.ts");
+const { standOf, lineOf, gapOf } = jiti("../src/lib/game/your-words.ts");
 const say = (o) => ((s) => [s.place, s.line])(standOf({ life: "mid", of: 5, ...o }));
 
 test("a place and how far from whom", () => {
@@ -26,6 +26,14 @@ test("a game not counted in points says what's true in place of a gap", () => {
   assert.deepEqual(say({ chip: "2 lives", rank: "T1", coop: { lives: 2 }, fact: "The couch has 2 lives left" }), ["2 lives", "All of you together"]);
   assert.deepEqual(say({ chip: null, rank: null, fact: "Your pick to win: Kirby · still in" }), [null, "Your pick to win: Kirby · still in"]);
   assert.deepEqual(say({ of: 1, chip: "42 points", rank: null, fact: "8 above the average pick" }), ["42", "Points"]);
+});
+
+test("off the line itself, for a sport's: who's just ahead, else level, else just behind", () => {
+  const race = (...rows) => rows.map(([name, n, you]) => ({ id: name, name, n, ...(you ? { you: true } : {}) }));
+  assert.equal(gapOf(race(["Sam", 11, 1], ["Mo Lee", 9], ["Rose", 8])), "2 ahead of Mo");
+  assert.equal(gapOf(race(["Rose", 12], ["Mo", 11.5], ["Sam", 9, 1])), "2.5 behind Mo");
+  assert.equal(gapOf(race(["Rose", 12], ["Sam", 12, 1], ["Mo", 9])), "Level with Rose");
+  assert.equal(gapOf(race(["Rose", 0], ["Sam", 0, 1], ["Mo", 0])), "Everybody\u2019s level");
 });
 
 test("before it starts there's no place, whatever its table says already", () => {

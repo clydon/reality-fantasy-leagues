@@ -95,9 +95,8 @@ const Going = ({ w, own, end }: { w: Would; own: ReactNode; end: ReactNode }) =>
 );
 
 /** One kind: its cover, its name whole, what you do, and how much of you it takes. What's off the screen isn't drawn till it's near, and holds its place meanwhile. */
-export function KindTile({ k, wide = false, onPick }: { k: WallKind & { cover?: string }; wide?: boolean; onPick: () => void }) {
+export function KindTile({ k, wide = false, would = null, onPick }: { k: WallKind & { cover?: string }; wide?: boolean; /** How it would be going for them: said in place of its own line. */ would?: Would | null; onPick: () => void }) {
   const size = wide ? "wide" : "tile";
-  const would = useOnPage()?.would.get(k.id) ?? null;
   const own = (
     <span className="flex w-full flex-wrap items-baseline justify-between gap-x-2 gap-y-1 px-3 pb-3 pt-1.5">
       <span data-line className="text-body-small font-semibold leading-tight text-muted-foreground">{k.line}</span>
@@ -213,12 +212,14 @@ export interface KindWallProps {
   /** Their own words, to our describer. */
   onMake?: ((words: string) => void) | null;
   shelves?: WallShelf[];
+  /** These are for one episode: how a season of them would be going isn't theirs to say. */
+  once?: boolean;
   /** Kinds this season can't have, and why, in a person's words. */
   not?: { why: string; names: string[] }[];
 }
 
 /** The groups, and the covers under them. Drawn the same wherever it stands. */
-export function KindWall({ wall, beyond = [], bases, group, onGroup, q = "", onPick, onMake, shelves = [], not = [] }: KindWallProps) {
+export function KindWall({ wall, beyond = [], bases, group, onGroup, q = "", onPick, onMake, shelves = [], once = false, not = [] }: KindWallProps) {
   const words = q.trim();
   const found = useMemo(() => (words ? findKinds(words, [...wall.kinds, ...beyond], bases) : []), [words, wall.kinds, beyond, bases]);
   const saved = useMemo(() => (words ? shelves.flatMap((s) => s.kinds.filter((k) => k.name.toLowerCase().includes(words.toLowerCase())).map((k) => ({ s, k }))) : []), [words, shelves]);
@@ -226,7 +227,9 @@ export function KindWall({ wall, beyond = [], bases, group, onGroup, q = "", onP
   const on = shelf || wall.groups.some((g) => g.id === group) ? group : "all";
   const list = on === "all" ? wall.kinds : wall.kinds.filter((k) => k.group === on);
   const [why, setWhy] = useState(false);
-  const page = !!useOnPage();
+  const on1 = useOnPage();
+  const page = !!on1;
+  const going = (k: WallKind) => (once || (k as { len?: string }).len === "next" ? null : (on1?.would.get(k.id) ?? null));
   // The first is wide; down a page of its own so is every seventh after it, between three rows of two.
   const wide = (i: number) => (page ? i % 7 === 0 : i === 0);
   // As it opens, what's in sight; everything under it once that's up, so the page comes in without a hitch.
@@ -240,7 +243,7 @@ export function KindWall({ wall, beyond = [], bases, group, onGroup, q = "", onP
     return (
       <div data-found={found.length} className="grid grid-cols-2 gap-1.5">
         {found.map((k) => (
-          <KindTile key={k.id} k={k} onPick={() => onPick(k)} />
+          <KindTile key={k.id} k={k} would={going(k)} onPick={() => onPick(k)} />
         ))}
         {saved.map(({ s, k }) => (
           <KindTile key={`${s.id}-${k.id}`} k={k} onPick={() => s.onPick(k.id)} />
@@ -276,7 +279,7 @@ export function KindWall({ wall, beyond = [], bases, group, onGroup, q = "", onP
       {!shelf && (
         <div data-kinds={on} className={`grid grid-cols-2 gap-1.5 ${page ? "" : "mt-2.5"}`}>
           {(whole ? list : list.slice(0, 9)).map((k, i) => (
-            <KindTile key={k.id} k={k} wide={wide(i)} onPick={() => onPick(k)} />
+            <KindTile key={k.id} k={k} wide={wide(i)} would={going(k)} onPick={() => onPick(k)} />
           ))}
         </div>
       )}

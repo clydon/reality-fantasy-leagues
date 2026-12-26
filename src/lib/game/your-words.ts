@@ -1,5 +1,6 @@
 // A game's words on its card on Games (new/play/your-games.tsx): your place, large, and the one line under its name that says why you're there.
 
+import type { RaceSeat } from "./game-race";
 import { ordinal } from "./modules";
 
 /** What of a game its card is said from: the couch's read of it (server/couch-hub.ts), or a sport's glance (lib/sports/game-glance.ts). */
@@ -35,6 +36,21 @@ export function lineOf(fact: string | null | undefined, room: number): string {
   const one = said.find((p) => WHERE.test(p)) ?? said[0];
   // Whose it is goes last: how far is what it's for.
   return set(cap(one.length <= room ? one : one.replace(/( in \d+(?:st|nd|rd|th))$/, "").replace(/( ahead) of \S.*$|( behind) \S.*$/, (m, a?: string, b?: string) => (one.length - 12 > room ? (a ?? b ?? m) : m))));
+}
+
+/** How far you are from whoever's nearest, off the line itself: who's just ahead, else who you're level with, else who's just behind. */
+export function gapOf(race: RaceSeat[]): string | null {
+  const you = race.find((r) => r.you);
+  if (!you) return null;
+  const by = (r: RaceSeat) => Math.round(Math.abs(r.n - you.n) * 10) / 10;
+  const first = (r: RaceSeat) => r.name.split(" ")[0];
+  const others = race.filter((r) => r !== you && !r.out);
+  const up = others.filter((r) => r.n > you.n).at(-1);
+  if (up) return `${by(up)} behind ${first(up)}`;
+  const level = others.filter((r) => r.n === you.n);
+  if (level.length) return level.length === race.length - 1 && race.length > 2 ? "Everybody\u2019s level" : `Level with ${level.length > 2 ? `${first(level[0])} and ${level.length - 1} more` : level.map(first).join(" and ")}`;
+  const down = others.find((r) => r.n < you.n);
+  return down ? `${by(down)} ahead of ${first(down)}` : null;
 }
 
 /** Your place and the line under the game's name. `place` is null where it has none to say yet (before it starts, nothing scored, a game asked once). */

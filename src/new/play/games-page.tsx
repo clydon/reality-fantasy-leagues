@@ -46,7 +46,7 @@ export function GamesPage() {
           <button type="button" aria-label="Back" data-games-back onClick={() => nav.back(paths.home)} className="nd-press grid size-11 place-items-center rounded-[3px] focus-visible:outline-2 focus-visible:outline-foreground">
             <ChevronLeft className="size-6" strokeWidth={2.5} aria-hidden />
           </button>
-          <h1 className="type-title text-[34px] leading-none">Games</h1>
+          <h1 className="type-title leading-none" style={{ fontSize: 34 }}>Games</h1>
         </header>
         <YourGames home={home} hub={hub} couch={couch} />
         {home && sportAlone(home) && <TheirSport couch={couch} home={home} />}

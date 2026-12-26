@@ -18,6 +18,7 @@ import { teamField } from "../sports/team-field";
 import { OnPageProvider, type OnPage } from "../start/on-page";
 import { WallWaiting } from "../start/stop";
 import type { StartCtx } from "../start/start";
+import { FitLine } from "../ui/fit-line";
 import { ShowArt } from "../ui/show-bar";
 import { LIT } from "../start/lit";
 
@@ -77,7 +78,7 @@ function LeagueArt({ on }: { on: On }) {
   const up = useUpcomingGames(on.league!, on.lnow ?? null).filter((g) => g.sides.length === 2);
   const g = up.find((x) => x.sides.some((s) => mine.has(s.id))) ?? up[0];
   const sides = g ? [...g.sides].sort((a, b) => Number(!!a.home) - Number(!!b.home)) : [];
-  if (sides.length < 2) return <span className="absolute inset-0 grid place-items-center bg-secondary"><b className="type-caption text-[19px]">{on.name}</b></span>;
+  if (sides.length < 2) return <span className="absolute inset-0 grid place-items-center bg-secondary"><b className="type-caption" style={{ fontSize: 19 }}>{on.name}</b></span>;
   return (
     <span className="absolute inset-0" style={{ background: `linear-gradient(104deg, ${teamField(sides[0].color, "lit")} 50%, ${teamField(sides[1].color, "lit", true)} 50.2%)` }}>
       {sides.map((s, i) => (
@@ -99,7 +100,9 @@ function Posters({ ons, at, onPick }: { ons: On[]; at: string; onPick: (id: stri
             {o.league ? <LeagueArt on={o} /> : <ShowArt seasonId={`on-${o.id}`} artUrl={o.art} name={o.name} bare className="absolute inset-0 size-full" position="50% 30%" />}
             {o.id !== at && <span className="absolute inset-0 bg-background/35" />}
           </span>
-          <b className={`block truncate px-1 py-1.5 text-center text-detail font-bold ${o.id === at ? "" : "text-muted-foreground"}`}>{o.name}</b>
+          <b className={`grid h-[30px] place-items-center px-1 text-center font-bold ${o.id === at ? "" : "text-muted-foreground"}`}>
+            <span className="block w-full"><FitLine two sizes={[13, 12, 11]} leading={1}>{o.name}</FitLine></span>
+          </b>
         </button>
       ))}
     </div>
@@ -127,7 +130,7 @@ export function NewGame({ couch, ons }: { couch: Couch | null; ons: On[] | null 
         </>
       ) : (
         <Holding>
-          <span className="mb-2 flex gap-1.5 overflow-hidden px-4">{[0, 1, 2, 3, 4].map((i) => <span key={i} className="h-[112px] w-[78px] flex-none animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" />)}</span>
+          <span className="mb-2 flex gap-1.5 overflow-hidden px-4">{[0, 1, 2, 3, 4].map((i) => <span key={i} className="h-[114px] w-[78px] flex-none animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" />)}</span>
           <div className="px-4"><WallWaiting /></div>
         </Holding>
       )}

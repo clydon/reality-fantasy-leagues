@@ -24,7 +24,7 @@ export function SportFirst({ leagues, couch }: { leagues: string[]; couch: Couch
   if (nows.some((q) => q.isLoading)) return <div aria-busy className="mx-4 mb-7 h-[180px] animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" />;
   if (!on.length) return null;
   return (
-    <div data-games-sport={on.length} className="px-4 pb-7">
+    <div data-games-sport={on.length}>
       {on.map(({ league, lnow }) => (
         <OneLeague key={league} league={league} lnow={lnow} couch={couch} alone={on.length === 1} />
       ))}
@@ -47,10 +47,10 @@ function OneLeague({ league, lnow, couch, alone }: { league: string; lnow: Leagu
   const day = next.first?.at ? eastDay(Date.parse(next.first.at)) : null;
   const when = next.live ? "On now" : next.first?.at ? dayWords(next.first.at, now) : null;
   const said = when && (alone ? when : `${name} ${/^(On now|Tonight|Today|Tomorrow)$/.test(when) ? when.toLowerCase() : when}`);
-  if (week.loading) return <div aria-busy className="h-[180px] animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" />;
+  if (week.loading) return <div aria-busy className="mx-4 mb-7 h-[180px] animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" />;
   if (!said || !day) return null;
   return (
-    <section data-games-league={league}>
+    <section data-games-league={league} className="px-4 pb-7">
       <BigDaySection league={league} big={{ name: said, day, games: next.games }} couchId={couch?.id ?? null} round={!t ? undefined : !t.cols.length ? null : t.unit === "week" ? (weekAt(lnow.weeks, day)?.from ?? lnow.from ?? undefined) : day} />
       {next.all > next.games.length && (
         <NavLink href={paths.league(league)} data-games-every className="nd-press flex min-h-11 items-center gap-1 text-body-small font-semibold">

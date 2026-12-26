@@ -7,7 +7,7 @@ import { gameKind } from "@/lib/game/game-kind";
 import type { RaceSeat } from "@/lib/game/game-race";
 import { epName, showWords } from "@/lib/game/show-words";
 import { seasonWord } from "@/lib/game/season-name.js";
-import { standOf } from "@/lib/game/your-words";
+import { gapOf, standOf } from "@/lib/game/your-words";
 import { yourGames, type RowGame, type ShowRow, type YourItem } from "@/lib/game/your-row";
 import { NOW_KINDS } from "@/lib/hub/words";
 import { matchupWords } from "@/lib/sports/game-glance";
@@ -92,14 +92,14 @@ function Card({ id, href, cover, corner, name, place, line, race, due, next, one
         </span>
         <span className="flex w-full items-start gap-3 px-3 pt-2.5">
           <span className="min-w-0 flex-1">
-            <b className="type-caption block text-[23px] italic leading-none">
+            <b className="type-caption block italic leading-none">
               <FitLine sizes={[23, 21, 19, 17, 15]} leading={1} className="name-gap">
                 {name}
               </FitLine>
             </b>
             <span data-game-line className="mt-1.5 block truncate text-body-small font-semibold leading-5 text-muted-foreground">{line || "\u00a0"}</span>
           </span>
-          {place && <b data-game-place className={`type-num flex-none leading-none ${place.length > 4 ? "text-[25px]" : "text-[34px]"}`}>{place}</b>}
+          {place && <b data-game-place className="type-num flex-none leading-none" style={{ fontSize: place.length > 4 ? 25 : 34 }}>{place}</b>}
         </span>
         <span className="block w-full px-3 pb-3 pt-2.5"><span className="block h-[30px]">{race}</span></span>
         {!due && <span data-game-next className="mt-auto flex h-11 w-full items-center border-t border-border px-3 text-body-small font-semibold text-muted-foreground"><span className="truncate">{next ?? "Nothing to do just now"}</span></span>}
@@ -107,7 +107,7 @@ function Card({ id, href, cover, corner, name, place, line, race, due, next, one
       {due && (
         <NavLink href={due.href} data-game-due={id} className={`nd-press relative isolate flex h-11 w-full flex-none items-center justify-between gap-2 px-3 text-chyron-foreground ${FOCUS}`}>
           <span aria-hidden className="absolute inset-0 -z-10 bg-chyron" />
-          <b className="type-caption min-w-0 flex-1 text-[19px] leading-none">
+          <b className="type-caption min-w-0 flex-1 leading-none">
             <FitLine two sizes={[19, 17, 15]} leading={0.95}>
               {due.what}
             </FitLine>
@@ -172,7 +172,7 @@ function PlayersCover({ kind, league, sides, tonight, couchId, seats, one, teams
 const SKELETON = (
   <div aria-busy className="flex gap-2 overflow-hidden px-4">
     {[0, 1].map((i) => (
-      <span key={i} className="h-[250px] w-[min(300px,calc(100vw-56px))] flex-none animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" />
+      <span key={i} className="h-[259px] w-[min(300px,calc(100vw-56px))] flex-none animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" />
     ))}
   </div>
 );
@@ -203,14 +203,14 @@ export function YourGames({ home, hub, couch }: { home: Home | undefined; hub: C
   // The first two and part of the next are in sight; the rest once somebody's moved the row.
   const [moved, setMoved] = useState(false);
   // Nothing's guessed and then moved: it waits for your sports games too, where you have any.
-  if (!home || (couch && !hub) || (sporty && mine.isLoading)) return <section aria-label="Your games" className="pb-7"><h2 className="type-section mb-2.5 px-4">Your games</h2>{SKELETON}</section>;
+  if (!home || (couch && !hub) || (sporty && mine.isLoading)) return <section aria-label="Your games" className="pb-7"><div className="mb-2.5 flex min-h-7 items-center px-4"><h2 className="type-section">Your games</h2></div>{SKELETON}</section>;
   if (!items.length) return null;
   const one = items.length === 1;
   const showOf = (id: string) => home.shows.find((s) => s.seasonId === id);
   const shared = { couchId: couch?.id ?? null, seats, one, me: home.user.id, now, moves: home.moves };
   return (
     <section aria-label="Your games" data-your-games={items.length} className="pb-7">
-      <div className="mb-2.5 flex items-center justify-between px-4">
+      <div className="mb-2.5 flex min-h-7 items-center justify-between px-4">
         <h2 className="type-section">Your games</h2>
         {anyWon(hub) && (
           <NavLink href={`${paths.home}?page=won`} data-games-won className={`nd-press -my-2 flex h-11 items-center gap-0.5 text-body-small font-bold text-muted-foreground ${FOCUS}`}>
@@ -304,6 +304,8 @@ function SportGame({ x, hub, show, couchId, seats, one, me, now, moves, near }: 
   const next = x.on ? "On now" : at && Date.parse(at) > now ? ((t) => `${dayWord(t, now).replace(/^./, (c) => c.toUpperCase())}, ${hourOf(t)}`)(Date.parse(at)) : null;
   const league = g0.season ?? leagueName(x.league);
   const race = many || saved ? NO_RACE : (r?.race ?? NO_RACE);
+  // (Its league's words for it say how the picks went; beside a place, how far from whom comes first.)
+  const line = stand.place && race && /^\d/.test(stand.place) ? (gapOf(race) ?? stand.line) : stand.line;
   return (
     <Card
       id={x.key}
@@ -312,7 +314,7 @@ function SportGame({ x, hub, show, couchId, seats, one, me, now, moves, near }: 
       corner={many || !g0.what || g0.what === league ? league : `${league} · ${g0.what}`}
       name={(many ? (g0.what ?? league) : (g0.name ?? g0.what ?? league)).replace(/'/g, "’")}
       place={many ? null : stand.place}
-      line={stand.line}
+      line={line}
       race={race ? <Race race={race} me={me} /> : many ? <span className="flex h-full items-center"><span className="truncate text-body-small font-bold">{games.map((g) => g.name).join(" · ")}</span></span> : null}
       due={dueOf(moves, ids, g0.seasonId, wordsOf(show), true, now)}
       next={next}

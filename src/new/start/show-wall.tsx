@@ -95,7 +95,7 @@ export function ShowWall(p: StartWallProps & { gm: GM; input: Input; pg: PageFac
             <Lengths of={lengths} at={len.id} onPick={(id) => p.setAt({ ...at, len: id, group: "all" })} />
             {p.over}
             <div>
-              <KindWall wall={wall} beyond={beyond} bases={bases} group={at.group} onGroup={(group) => p.setAt({ ...at, group })} q={at.q} onPick={pick} onMake={p.onMake} shelves={p.shelves} not={p.not} />
+              <KindWall wall={wall} beyond={beyond} bases={bases} group={at.group} onGroup={(group) => p.setAt({ ...at, group })} q={at.q} onPick={pick} onMake={p.onMake} shelves={p.shelves} once={len.id === "next"} not={p.not} />
             </div>
           </div>
       )}

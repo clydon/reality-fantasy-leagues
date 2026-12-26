@@ -79,9 +79,9 @@ function world(s: string, w: Record<string, World>, now: number) {
   const T = (abbreviation: string, short: string, color: string, tid: string) => ({ id: tid, abbreviation, short, name: short, color, logo: null });
   const [min, det, phi, dal, kc, buf] = [T("MIN", "Vikings", "4f2683", "16"), T("DET", "Lions", "0076b6", "8"), T("PHI", "Eagles", "06424d", "21"), T("DAL", "Cowboys", "002a5c", "6"), T("KC", "Chiefs", "e31837", "12"), T("BUF", "Bills", "00338d", "2")];
   const begun = s === "saved" ? new Date(now - 1.5 * 3_600_000).toISOString() : null;
-  const match = (eid: string, a: object, h: object, at: string) => ({ id: eid, league: NFL, at, state: Date.parse(at) < now ? "in" : "pre", final: false, sides: [{ ...a, home: false, score: null }, { ...h, home: true, score: null }] });
+  const match = (eid: string, a: object, h: object, at: string) => ({ id: eid, day: new Date(at).toLocaleDateString("en-CA"), league: NFL, at, state: Date.parse(at) < now ? "in" : "pre", final: false, sides: [{ id: "", ...a, home: false, score: null }, { id: "", ...h, home: true, score: null }] });
   const games = [match("g1", min, det, begun ?? sun), match("g2", phi, dal, sun), match("g3", kc, buf, sun)];
-  const pickem = { leagueId: "pickem", seasonId: w.nfl2.seasonId, name: "Pick'em · Week 17", events: games.map((x) => x.id), at: sun, over: false, players: of, you: { points: 11, place: 1, rank: "1" }, winners: [], level: false, asks: true, picks: [], seats: [{ name: "Sam", points: 11, place: 1, you: true }, { name: "Mo", points: 9, place: 2, you: false }, { name: "Rose", points: 8, place: 3, you: false }], race: race([["Sam", 11], ["Mo", 9], ["Rose", 8], ["Dev", 8], ["Kim", 6]]) };
+  const pickem = { leagueId: "pickem", seasonId: w.nfl2.seasonId, name: "Pick'em · Week 17", events: games.map((x) => x.id), at: sun, over: false, players: of, you: { points: 11, place: 1, rank: "1" }, winners: [], level: false, asks: true, picks: games.map((x, i) => ({ q: "w", answer: "side", event: x.id, mine: String(x.sides[0].id), name: null, line: null, outcome: i ? "waiting" : "right", points: 1 })), seats: [{ name: "Sam", points: 11, place: 1, you: true }, { name: "Mo", points: 9, place: 2, you: false }, { name: "Rose", points: 8, place: 3, you: false }], race: race([["Sam", 11], ["Mo", 9], ["Rose", 8], ["Dev", 8], ["Kim", 6]]) };
   const day = (t: number) => new Date(t).toLocaleDateString("en-CA");
   const lnow = { league: NFL, leagueName: "NFL", season: "2026", on: true, pre: false, stage: "regular", week: "Week 17", from: day(now - 2 * DAY), to: day(now + 4 * DAY), back: null, weeks: [{ label: "Week 17", from: day(now - 2 * DAY), to: day(now + 4 * DAY) }], days: [], regular: { from: "2026-09-10", to: "2027-01-10" } };
   const said = (i: number): Omit<WouldFact, "seat"> & { id: string } => ({ id: id(NAMES[i % of]), name: NAMES[i % of] }) as never;
@@ -112,10 +112,10 @@ function answer(url: URL, q: Record<string, string>, w: Record<string, World>, x
   }
   const held = q.s === "saved" ? { windows: {}, shown: [] } : { windows: {}, shown: x.games.map((g) => g.id) };
   const all: Answers = {
-    "/api/me/home": x.home, "/api/couches/couch/hub": x.hub, "/api/me/profile": { hideSports: true, sports: {}, settings: {} }, "/api/me/saved-games": { games: [] }, "/api/catalog": { seasons: x.catalog },
+    "/api/me/home": x.home, "/api/couches/couch/hub": x.hub, "/api/me/profile": { hideSportsScores: q.s === "saved" }, "/api/me/saved-games": { games: [] }, "/api/catalog": { seasons: x.catalog },
     "/api/sports/mine": { games: [], seasons: [], times: x.pickem ? [{ leagueId: "pickem", league: NFL, live: [], next: x.games[1].at, ended: false, event: null, last: Date.parse(x.games[0].at) < Date.now() ? x.games[0].at : null }] : [] },
     "/api/sports/results": { results: x.pickem ? [x.pickem] : [], games: x.games }, "/api/sports/held": held, "/api/sports/recordings": { recordings: [] },
-    "/api/sports/follow": { leagues: [NFL], teams: [] }, "/api/sports/couch": { teams: [], leagues: [] }, "/api/sports/league/now": x.lnow, "/api/sports/week": { games: x.games, more: null },
+    "/api/sports/follow": { leagues: [NFL], teams: [] }, "/api/sports/couch": { teams: [], leagues: [] }, "/api/sports/league/now": x.lnow, "/api/sports/week": { days: [{ day: x.games[0].day, games: [x.games[0]] }, { day: x.games[1].day, games: x.games.slice(1) }], down: [] },
     "/api/sports/add": { seasonId: w.nfl2.seasonId, name: "NFL 2026", episodes: 18 }, "/api/preview-live": null, "/api/me/pictures": { pictures: [] },
   };
   return p in all ? all[p] : null;

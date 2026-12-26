@@ -103,7 +103,10 @@ const ok = (is, what, saw = "") => (is || bad++, console.log(`${is ? "  ok  " : 
       const open1 = await page.evaluate(() => ({ at: location.pathname + location.search, sheet: [...document.querySelectorAll('[role="dialog"]')].map((d) => d.innerText.slice(0, 60)) }));
       ok(open1.sheet.length > 0 || /draft|blind/.test(open1.at), "a tap on the yellow is the move itself", open1);
       await shot("move");
-      for (let i = 0; i < 3 && (await at()) !== "/games"; i++) await page.goBack(), await page.waitForTimeout(700);
+      for (let i = 0; i < 3 && (await at()) !== "/games"; i++) {
+        await page.goBack();
+        await page.waitForTimeout(700);
+      }
       ok((await at()) === "/games", "and Back from it is this page", await at());
     }
 
@@ -129,7 +132,7 @@ const ok = (is, what, saw = "") => (is || bad++, console.log(`${is ? "  ok  " : 
     const kind = await tile.getAttribute("data-kind");
     await tile.click();
     await page.waitForTimeout(900);
-    ok(await page.evaluate((k) => !!document.querySelector(`[role="dialog"] [data-one]`) || !!document.querySelector(`[role="dialog"]`)?.innerText, kind), `a picture (${kind}) opens Start a game's own page of it`);
+    ok(await page.evaluate(() => !!document.querySelector('[role="dialog"]')?.innerText), `a picture (${kind}) opens Start a game's own page of it`);
     await shot("one");
     await page.goBack();
     await page.waitForTimeout(700);
