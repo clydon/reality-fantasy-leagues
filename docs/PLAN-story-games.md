@@ -5,6 +5,17 @@ like and why: [design-round/scripted-games-shape.md](design-round/scripted-games
 
 **Settled:** the five are answered a card at a time, then listed; what's ticked is what suits the show; a tie goes to everybody else who's seen that episode. No screen says what ChatGPT can't find.
 
+## What a story keeps of its people (the user, 2026-12-26)
+
+"I think scripted shows might be over ambitious in all the stats it gets. So many small nuances aren't covered in recaps." "That's not to say the community can't design it themselves, but that's for them to create not us." "We can even
+keep some ambitious stats but leave it blank to be community tracked. Like used magic is a great thing that people might want to do."
+
+- **From recaps, by our AI:** only what every recap says. Who's killed off or written out, who got together, who broke up, and the write-up.
+- **Counted by whoever watches:** a couple of things the show's known for ("Used magic"), blank till somebody taps them. While you watch, tap the face of whoever just did it; it goes on that character's page. Several people counting the
+  same episode: the middle number, so nobody can run it up. Nobody counted: blank, never 0. Our AI never fills one in. This and the game Every time are one thing.
+- **Anybody's own moment** stays as it is: added by hand, looked up by our AI, put right by a person.
+- Start a game leads with these games on a story, never with one that scores characters by what they did. Nothing saved is deleted.
+
 ## The game
 
 A league like any other: its spec asks one question each episode, `{ id: 'see', answer: 'seen', settle: { by: 'seen' }, asked: 'each', points: 1 }`, the way trivia is asked (A13): the episode's five live outside the game's state, the server
@@ -40,4 +51,6 @@ A couch's word wins in its own games; else the shared answer; else it's open. A 
 5. The book: the choice, the label, the door.
 6. A season played through by three people at their own pace; then out.
 
-Then, one at a time and each its own release: I think…, Every time, The awards, Season calls, Theories.
+Then, one at a time and each its own release: Every time (with what's counted, above), I think…, The awards, Season calls, Theories.
+
+Beside them: a scripted cast's names as people say them ("Snape", never "Severus": its cast comes from credits, so nobody's asked what they go by).

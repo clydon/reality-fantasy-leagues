@@ -23,10 +23,11 @@ has to be able to settle them, simply enough for grandma; and what it can't tell
 **The user's word, December 26, on the second look** (which split them into "the big ones" and "yours to spot"): "We dont want reveal that we can't get everything. This is just a regular thing to retrieve answers. Then for things that
 are not reliable we can one by one ask gpt or community settle." So no screen says what ChatGPT can or can't find, and no question's marked as somebody's to settle.
 
-1. **One page from the episode's end on**, "Did we see it?": every question with who said yes and who said no. One yellow button, **Get the answers**.
+1. **One page from the episode's end on**, "Did we see it?": every question with who said yes and who said no. One yellow button, **Get the answers**, and nothing else to choose (the user, later that day: "the user won't
+   see this at all if gpt answers all the questions, right?").
 2. **The regular sheet**, the one that gets any episode's results (`get-results.tsx`: Get Episode 6's answers, Open ChatGPT, tap its link). All of it goes in one ask, guesses too. With the season paid for there's no sheet: they arrive.
-3. **They land where they are.** The side it came out on is lifted and ticked, a few words of why, the button's place becomes the scores. Nothing moves.
-4. **One that comes back unsure is simply still open**, with two buttons: **Ask ChatGPT** (about it alone) and **Ask the couch**. An answer somebody taps because it's wrong gets the same two. One way in for everything.
+3. **They land where they are.** The side it came out on is lifted and ticked, a few words of why, the button's place becomes the scores. Nothing moves. With all of them in, that's the end of it: nobody sees 4 or 5.
+4. **Something still open:** two ways at the page's top for everything that is, **Ask ChatGPT again** and **Ask the couch**. No buttons in the rows. **Tap into a question** to ask about that one alone, open or wrong.
 5. **Ask the couch:** yes, no or not sure, whoever asks first. It reaches everybody else on Tonight as "Rose is asking", answered where it is with one tap. Nobody sees what anybody said till they've said.
 
 The rules under it: only whoever's seen the episode is asked; most of those who were sure settles it, as soon as it can't change; alone, it's your word; a tie goes to everybody else who's seen it, on any couch, and with nobody else it
