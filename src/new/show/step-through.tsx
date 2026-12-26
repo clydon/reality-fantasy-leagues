@@ -4,8 +4,9 @@ import { useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { useAfterWatching, useAiredEpisodes, watching } from "../data";
 import { dayDiff } from "../clock";
-import { Ladder } from "../watching/ladder";
-import type { WhereSeason } from "../watching/where";
+import { numbersOf } from "@/lib/game/adding";
+import { SeasonGrid, TALL_ROWS } from "../watching/season-grid";
+import { dayOf } from "../watching/where";
 import { openWhere, type ShowData } from "./use-show";
 import { useWakeLock } from "../ui/keep-awake";
 import { usePushedPage } from "../ui/page";
@@ -238,7 +239,6 @@ export function StepGuard({
     }
     onOpenChange(o);
   };
-  const ep = show.words.ep;
   const next = seen + 1;
   const missed = show.moves
     .filter((m) => m.late && m.episode != null && m.episode <= (picking ? draft : next) && (m.kind === "lineup" || m.kind === "pick"))
@@ -284,20 +284,29 @@ export function StepGuard({
     >
       {picking ? (
         <div data-step-picker className="flex flex-col gap-2">
-          {/* The rows of Where you are (watching/ladder.tsx), from the first one out: a tap puts you on it. A hairline at its foot: a long
-              run scrolls, and a row cut by the edge mustn't run into the words under it. */}
-          <div className="border-b border-border">
-            <Ladder
-              s={{ aired: latest, epWord: ep, episodeWord: show.words.episode, names: show.words.names } as WhereSeason}
-              seen={draft}
-              named={seen}
-              episodes={air.episodes}
-              from={next}
-              you={{ id: me.id, name: me.name }}
-              toggle
-              onChange={(n) => setDraft(Math.max(seen, n))}
-            />
-          </div>
+          {/* The season as Where everyone is has it (watching/season-grid.tsx), from where you are on: a tap puts you on it. */}
+          <SeasonGrid
+            {...numbersOf(latest, show.header?.episodeCount, { least: 1, rows: TALL_ROWS })!}
+            tall
+            aired={latest}
+            seen={draft}
+            word={show.words.episode}
+            names={show.words.names ? Object.fromEntries(Object.keys(show.words.names).map((n) => [n, epName(show.words, Number(n), "long")])) : undefined}
+            people={[]}
+            you={{ id: me.id, name: me.name }}
+            from={Math.max(1, seen)}
+            to={latest}
+            go={1}
+            onSay={setDraft}
+          />
+          {draft > seen && (
+            <p data-step-was aria-live="polite" className="text-body-small font-semibold text-muted-foreground">
+              <b className="font-bold text-foreground">
+                {show.words.episode} {draft}
+              </b>
+              {[show.words.names?.[draft] ? epName(show.words, draft, "long") : null, dayOf(air.of(draft))].filter(Boolean).map((x) => `, ${x}`)}
+            </p>
+          )}
           {missed.map((m) => (
             <p key={m} className="text-row leading-normal">
               {m}

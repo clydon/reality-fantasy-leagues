@@ -1,8 +1,39 @@
 import type { SeasonChoice } from "@/lib/game/listing";
 import type { GameLabel } from "@/lib/game/show-words";
-import type { CatalogSeason, StepEpisode } from "../data";
+import type { ReactNode } from "react";
+import type { CatalogSeason, SeasonEpisodes, StepEpisode } from "../data";
 
-// A season as the watching sheets have it: where you are in one of yours (where-you-are.tsx, the ladder), and adding one (add-it.tsx).
+// A season as the watching sheets have it: where everyone is on one (where-you-are.tsx), and adding one (add-it.tsx).
+
+/** Somebody on it. */
+export interface At {
+  userId: string;
+  name: string;
+  /** The last episode they've seen; 0: not started. */
+  seen: number;
+  /** What they're doing now, in words ("Watching Episode 9 now"), where `now`. */
+  line?: string;
+  now?: boolean;
+  /** Not on the app since the last one came out: they may have seen it. */
+  away?: boolean;
+  /** When they last moved on in it ("Watched 2 h ago"). */
+  news?: string;
+  /** What there is to do about them, beside them. */
+  aside?: ReactNode;
+}
+
+export const dayOf = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }) : null);
+
+/** Of a season's own episodes as you may see them: on one you play, the next whose results you haven't seen and the last (every one after it whose results
+ *  are in: "hidden" is an episode out with results you haven't seen); and who left in each you have. */
+export function resultsOf(e: SeasonEpisodes | null | undefined, plays: boolean): Pick<WhereSeason, "reveal" | "revealTo" | "outs"> {
+  const reveal = plays ? (e?.reveal?.episode ?? null) : null;
+  return {
+    reveal,
+    revealTo: reveal != null ? Math.max(reveal, ...e!.episodes.filter((x) => x.status === "hidden").map((x) => x.number)) : null,
+    outs: Object.fromEntries((e?.episodes ?? []).filter((x) => x.status === "seen" && x.out?.length).map((x) => [x.number, x.out!.map((c) => ({ name: c.name, photo: c.photo }))])),
+  };
+}
 
 /** Which of a show's seasons, where its listing has more than one (the user, 2026-11-05: Below Deck came up as its 13th, with no way to an earlier
  *  one). `mine`: which of them, by number, are on your list already (there, and not to be picked). */

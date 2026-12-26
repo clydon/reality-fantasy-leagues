@@ -8,9 +8,9 @@ import { useReadOnly, type ReadOnlyGame } from "../read-only";
 import { movesByDue } from "../hub/due";
 import { isShowTab } from "../routes";
 import { RUNNER_JOBS } from "../manage/jobs";
-import { namesLine, plainName } from "../couch/where";
-import { ownName } from "../games";
+import { marksOf, plainName } from "../couch/where";
 import { openWatching, type WhereTarget } from "../watching/sheets";
+import { resultsOf } from "../watching/where";
 import { ownPace } from "@/lib/game/streaming";
 import { showWords } from "@/lib/game/show-words";
 import { seasonTail } from "@/lib/game/season-name.js";
@@ -159,6 +159,8 @@ export function whereTarget(show: ShowData, me: string | null = null): WhereTarg
   const h = show.header;
   if (!h) return null;
   const name = plainName(h.show.name);
+  // Everybody else on it who says where they are, and whoever plays here and doesn't.
+  const marks = marksOf((show.people ?? []).filter((p) => p.userId !== me), null);
   return {
     seasonId: h.seasonId,
     label: `${name}${seasonTail(h)}`,
@@ -178,15 +180,10 @@ export function whereTarget(show: ShowData, me: string | null = null): WhereTarg
     names: show.words.names ?? null,
     total: h.episodeCount ?? null,
     next: show.upNext && !show.upNext.live ? { number: show.upNext.number, airAt: show.upNext.airAt ?? null } : null,
-    reveal: show.plays ? (show.episodes?.reveal?.episode ?? null) : null,
-    // (Every one after it whose results are in too: "hidden" is an episode out with results you haven't seen.)
-    revealTo: show.plays && show.episodes?.reveal ? Math.max(show.episodes.reveal.episode, ...show.episodes.episodes.filter((e) => e.status === "hidden").map((e) => e.number)) : null,
+    ...resultsOf(show.episodes, show.plays),
     couchId: show.couch?.id ?? null,
-    people: (show.people ?? []).filter((p) => p.userId !== me && p.seen != null).map((p) => {
-      const plays = [...new Set(p.playing.flatMap((id) => show.games.filter((g) => g.leagueId === id).map((g) => ownName(g))))];
-      return { userId: p.userId, name: p.name, seen: Math.max(0, p.seen!), line: plays.length ? `Plays ${namesLine(plays, 3)}` : "Watches it" };
-    }),
-    outs: Object.fromEntries((show.episodes?.episodes ?? []).filter((e) => e.status === "seen" && e.out?.length).map((e) => [e.number, e.out!.map((c) => ({ name: c.name, photo: c.photo }))])),
+    people: marks.known.map((p) => ({ userId: p.userId, name: p.name, seen: p.seen })),
+    quiet: marks.quiet.map((p) => p.name),
   };
 }
 

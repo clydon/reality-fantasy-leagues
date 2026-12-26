@@ -223,7 +223,7 @@ const Page = memo(function Page({ h, home, couch, hub, sure, waiting, band = NO_
           <Under home={home} couch={couch} hub={hub} h={h} asking={asking} />
         </div>
       </div>
-      <WhoSheet h={h} hub={hub} couch={couch} id={who} onClose={onWhoClose} asking={asking} seen={seen} leave={setLeaving} read={setReading} />
+      <WhoSheet h={h} hub={hub} couch={couch} id={who} onClose={onWhoClose} asking={asking} leave={setLeaving} read={setReading} />
       <LeaveSheet x={leaving} couchId={couchId} onClose={onLeft} />
       <ReadSheet x={reading} now={h.now} onClose={onRead} />
       {askSheet}
@@ -552,7 +552,7 @@ const Where = memo(function Where({ h, c, open, stepped }: { h: Hub; c: Channel;
       type="button"
       data-where={w.who.length}
       onClick={() => open(c.id)}
-      aria-label={`Who’s seen what of ${w.name}: ${w.who.map((x) => `${x.p.you ? "you" : x.p.name} ${x.n ? `on ${w.word} ${x.n}` : "not started"}${x.away ? ", not on since the last one came out" : ""}${sealed(x.p) ? ", with a note waiting for you" : ""}`).join(", ")}`}
+      aria-label={`Where everyone is on ${w.name}: ${w.who.map((x) => `${x.p.you ? "you" : x.p.name} ${x.n ? `on ${w.word} ${x.n}` : "not started"}${x.away ? ", not on since the last one came out" : ""}${sealed(x.p) ? ", with a note waiting for you" : ""}`).join(", ")}`}
       className="nd-press relative mt-3 flex min-h-[60px] w-full items-start justify-between focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
     >
       {(!alone || w.over) && <span aria-hidden className="absolute inset-x-4 top-[18px] h-[2px] bg-white/40" />}

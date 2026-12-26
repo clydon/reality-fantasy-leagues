@@ -754,7 +754,7 @@ function Ruler({
     : [];
   return (
     <div data-ruler data-arrive={arriving || undefined} className="relative -mx-1 mt-2 w-[calc(100%+8px)] px-[18px] pb-1">
-      <button type="button" data-ruler-open onClick={onOpen} aria-label={`Who’s seen what: ${label}`} className="absolute inset-0 rounded-[4px]" />
+      <button type="button" data-ruler-open onClick={onOpen} aria-label={`Where everyone is: ${label}`} className="absolute inset-0 rounded-[4px]" />
       <span data-ruler-body className="pointer-events-none relative block">
         {body}
         {/* Its place held on a couch from the first frame; its words come with the couch's faces (BACKLOG 532). */}

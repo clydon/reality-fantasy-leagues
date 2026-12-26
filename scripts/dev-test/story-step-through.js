@@ -58,17 +58,17 @@ const FLOWS = {
     // Recap them in turn or Skip to it.
     {
       id: "pick",
-      steps: [{ tap: "[data-start-seen]" }, { tap: "[data-step-guard-pick]" }, { wait: "[data-step-picker]" }, { shot: "picker" }, { tapNth: ["[data-step-picker] [data-ledger-row]", 4] }, { shot: "picked" }],
+      steps: [{ tap: "[data-start-seen]" }, { tap: "[data-step-guard-pick]" }, { wait: "[data-step-picker]" }, { shot: "picker" }, { tapNth: ["[data-step-picker] [data-episode]", 4] }, { shot: "picked" }],
     },
     {
       id: "recap",
       writes: true,
-      steps: [{ tap: "[data-start-seen]" }, { tap: "[data-step-guard-pick]" }, { tapLast: "[data-step-picker] [data-ledger-row]" }, { tap: "[data-step-recap]" }, { wait: `${sheet} [data-stage]` }, { skip: true }, { shot: "end" }],
+      steps: [{ tap: "[data-start-seen]" }, { tap: "[data-step-guard-pick]" }, { tapLast: "[data-step-picker] [data-episode]" }, { tap: "[data-step-recap]" }, { wait: `${sheet} [data-stage]` }, { skip: true }, { shot: "end" }],
     },
     {
       id: "skip",
       writes: true,
-      steps: [{ tap: "[data-start-seen]" }, { tap: "[data-step-guard-pick]" }, { tapLast: "[data-step-picker] [data-ledger-row]" }, { tap: "[data-step-skip]" }, { wait: `${sheet} [data-stage]` }, { pause: 2500 }, { shot: "reveal" }],
+      steps: [{ tap: "[data-start-seen]" }, { tap: "[data-step-guard-pick]" }, { tapLast: "[data-step-picker] [data-episode]" }, { tap: "[data-step-skip]" }, { wait: `${sheet} [data-stage]` }, { pause: 2500 }, { shot: "reveal" }],
     },
     { id: "later", steps: [{ tap: "[data-start-seen]" }, { tap: "[data-step-guard-no]" }, { pause: 1500 }, { shot: "later" }] },
   ],

@@ -116,7 +116,7 @@ const plain = (t) => t.replace(/\s+/g, " ").trim();
         let way = await tap(...(TO > FROM + 1 ? ["[data-start-upto]", ...one.slice(1)] : one));
         if (TO > FROM + 1) {
           await tap("[data-step-guard-pick]");
-          const row = page.locator(`[data-step-picker] [data-ledger-row='${TO}']`);
+          const row = page.locator(`[data-step-picker] [data-episode='${TO}']`);
           if (await row.count()) {
             await row.click();
             await page.waitForTimeout(400);

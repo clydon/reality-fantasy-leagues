@@ -12,9 +12,9 @@ const CUT = "[clip-path:polygon(0_0,100%_0,calc(100%_-_15px)_100%,0_100%)]";
 
 type Data = { [data: `data-${string}`]: string | number | boolean | undefined };
 
-const Face = ({ children, line, off }: { children: ReactNode; line?: ReactNode; off?: boolean }) => (
+const Face = ({ children, line, off, quiet }: { children: ReactNode; line?: ReactNode; off?: boolean; quiet?: boolean }) => (
   <>
-    <span aria-hidden className={`absolute inset-0 -z-10 ${CUT} ${off ? "bg-secondary" : "bg-chyron"}`} />
+    <span aria-hidden className={`absolute inset-0 -z-10 ${CUT} ${off ? "bg-secondary" : quiet ? "bg-foreground/[.24]" : "bg-chyron"}`} />
     <b className="type-caption flex-none whitespace-nowrap text-num-lead leading-none">{children}</b>
     {line && (
       <>
@@ -27,13 +27,14 @@ const Face = ({ children, line, off }: { children: ReactNode; line?: ReactNode; 
   </>
 );
 
-export function Go({ children, line, action, disabled, ...data }: { children: ReactNode; line?: ReactNode; action: () => unknown; disabled?: boolean } & Data) {
+/** `quiet`: grey, where what it does is somewhere else's to finish (the results it opens). */
+export function Go({ children, line, action, disabled, quiet, ...data }: { children: ReactNode; line?: ReactNode; action: () => unknown; disabled?: boolean; quiet?: boolean } & Data) {
   const { state, run, id } = useAction();
   const held = state !== "idle";
   const off = disabled && !held;
   return (
-    <button type="button" {...data} disabled={off} data-busy={state === "busy" || undefined} data-toast-floor aria-busy={state === "busy" || undefined} aria-disabled={held || undefined} onClick={() => !held && void run(action)} className={`${SHAPE} ${off ? "text-muted-foreground" : "text-chyron-foreground"} ${held ? "nd-held" : ""}`}>
-      <Face line={line} off={off}>{children}</Face>
+    <button type="button" {...data} disabled={off} data-busy={state === "busy" || undefined} data-toast-floor aria-busy={state === "busy" || undefined} aria-disabled={held || undefined} onClick={() => !held && void run(action)} className={`${SHAPE} ${off ? "text-muted-foreground" : quiet ? "text-foreground" : "text-chyron-foreground"} ${held ? "nd-held" : ""}`}>
+      <Face line={line} off={off} quiet={quiet}>{children}</Face>
       <BusyBits state={state} id={id} />
     </button>
   );

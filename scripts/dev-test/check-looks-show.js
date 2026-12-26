@@ -205,23 +205,21 @@ const go = async (page, url, ready) => {
         await go(page, `${show("race")}/tonight`, "[data-mark-door]");
         for (const [door, name] of [["[data-mark-door]", "your mark"], ["button[data-a2-couch]", "the couch's line"]]) {
           await page.locator(door).first().click();
-          await page.locator(`${sheet} [data-ledger-here]`).waitFor({ timeout: 20000 });
+          await page.locator(`${sheet} [data-where-at]`).waitFor({ timeout: 20000 });
           await page.waitForTimeout(700);
           // "How far along each of us is, so nobody spoils it."
-          check(/Who.s seen what/i.test(await page.locator(sheet).innerText()), `${name} opens Who's seen what`);
-          check((await page.locator(`${sheet} [data-where-group]`).count()) >= 1, `${name}: faces on the episodes they're up to`);
-          // Two rounds of readers took big bare numbers for places in a league.
-          const rows = (await page.locator(`${sheet} [data-ledger-row]`).allInnerTexts()).map((t) => t.replace(/\s+/g, " "));
-          check(rows.length > 1 && rows.every((t) => /^[a-z]+ \d+ \D/i.test(t)), `${name}: each row says which episode (a race's are legs), never a bare number`, rows);
-          check(/All caught up|\d+ to watch/.test(rows[0]) && rows.some((t) => /\d+ to watch/.test(t)) && !rows.some((t) => /behind/.test(t)), `${name}: the furthest first, and how many the rest have still to watch`, rows);
+          check(/Where everyone is/i.test(await page.locator(sheet).innerText()), `${name} opens Where everyone is`);
+          check((await page.locator(`${sheet} [data-episode] [data-standing]`).count()) >= 1, `${name}: faces on the episodes they're up to`);
+          const rows = (await page.locator(`${sheet} [data-who-row]`).allInnerTexts()).map((t) => t.replace(/\s+/g, " "));
+          check(/All caught up|\d+ to watch|now$/.test(rows[0]) && !rows.some((t) => /behind/.test(t)), `${name}: the furthest first, and how many the rest have still to watch`, rows);
+          const aloud = await page.locator(`${sheet} [data-episode]`).evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+          check(aloud.every((t) => /^I’ve seen [A-Z][a-z]+ \d+/.test(t)), `${name}: each number says which episode it is aloud (a race's are legs)`, aloud);
           if (door === "[data-mark-door]") {
-            // A long season folds the runs nobody's on: a tap opens them.
-            if (await page.locator(`${sheet} [data-ledger-older]`).count()) await page.locator(`${sheet} [data-ledger-older]`).last().click();
-            await page.locator(`${sheet} [data-ledger-row="5"]`).click();
-            const said = await page.locator(`${sheet} [data-where-change]`).innerText();
-            check(/^Hides .* again\.$/.test(said) && (await page.locator(`${sheet} [data-where-save]`).count()) === 1, "a tap says what it hides before it's saved", said);
+            await page.locator(`${sheet} [data-episode="5"]`).click();
+            const said = await page.locator(`${sheet} [data-where-save] [data-go-line]`).innerText();
+            check(/^Hides .* again$/.test(said) && (await page.locator(`${sheet} [data-where-save]`).count()) === 1, "a tap says what it hides before it's saved", said);
           }
-          await whole(page, `who's seen what, from ${name}`, sheet);
+          await whole(page, `where everyone is, from ${name}`, sheet);
           await page.keyboard.press("Escape");
           await page.waitForTimeout(700);
         }
