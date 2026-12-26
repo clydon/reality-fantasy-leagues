@@ -49,6 +49,8 @@ const check = (ok, what, more) => {
 };
 const sorted = (v) => (Array.isArray(v) ? v.map(sorted) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().filter((k) => v[k] != null).map((k) => [k, sorted(v[k])])) : v);
 const same = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
+/** Its settings, but for `swapEvery`: an older name for something else in them. */
+const own = (s) => ({ ...s, swapEvery: null });
 const differ = (a, b, at = "", out = []) => {
   if (out.length > 5 || same(a, b)) return out;
   if (a && b && typeof a === "object" && typeof b === "object") for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) differ(a[k], b[k], `${at}.${k}`, out);
@@ -65,7 +67,7 @@ async function everything(pool, runs, id, kind) {
   const first = (await runs.read(id)).body;
   check(first.open?.["*"] === true && first.is === "before", `${kind}: nobody's moved in it, so all of it opens`, JSON.stringify([first.is, first.open]));
   check(first.extras.some((x) => x !== "bot"), `${kind}: what else it could have`, JSON.stringify(first.extras));
-  const was = (await stored(pool, id)).settings;
+  const was = own((await stored(pool, id)).settings);
   const pg = pageOf(first);
   const times = new Map();
   const often = (k) => { const n = times.get(k) ?? 0; times.set(k, n + 1); return n < EACH; };
@@ -81,11 +83,11 @@ async function everything(pool, runs, id, kind) {
     if (r.status !== 200) continue;
     n++;
     check(same(block({ ...first, ...drawn }), block(r.body.board)), `${what}: drawn as it's tapped, answered as something else`, differ(block({ ...first, ...drawn }), block(r.body.board)).join(" | "));
-    if (r.body.batch === null) { check(same(was, (await stored(pool, id)).settings), `${what}: nothing said, and something's different`, differ(was, (await stored(pool, id)).settings).join(" | ")); continue; }
+    if (r.body.batch === null) { check(same(was, own((await stored(pool, id)).settings)), `${what}: nothing said, and something's different`, differ(was, own((await stored(pool, id)).settings)).join(" | ")); continue; }
     const { rows } = await pool.query("SELECT text FROM league_changes WHERE batch = $1", [batch]);
     check(rows.length === 1 && rows[0].text.length > 3 && !/undefined|null|\[object|NaN|\{/.test(rows[0].text), `${what}: how it's said`, rows.map((l) => l.text).join(" / "));
     const back = await runs.undo(batch);
-    const now = (await stored(pool, id)).settings;
+    const now = own((await stored(pool, id)).settings);
     check(back.status === 200 && same(was, now), `${what}: Undo doesn't put it back`, `${back.status} ${differ(was, now).join(" | ")}`);
   }
   return n;
@@ -124,6 +126,8 @@ async function sports(pool, world) {
   for (const [name, w] of Object.entries(world.games)) {
     const call = (await api({ user: Object.values(w.users)[0], pass: fixture.PASSWORD, keep: true })).call;
     const runs = settings(call, { seasonId: w.seasonId, couchId: w.couchId });
+    // (A made-up game has nobody playing in it: this one's given two teams.)
+    if (name === "night") await pool.query("UPDATE sports_events f SET teams = $2::jsonb FROM season_events e WHERE e.season_id = $1 AND f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id AND f.provider = 'zt-gb'", [w.seasonId, JSON.stringify([{ id: "16", name: "Minnesota Vikings", abbreviation: "MIN", home: false }, { id: "8", name: "Detroit Lions", abbreviation: "DET", home: true }])]);
     const o = (await call("GET", `/api/seasons/${w.seasonId}/start?couch=${w.couchId}&wizard=1`)).body;
     check(!!o?.wizard?.board, `${name}: Start a game's read has the block's`, JSON.stringify(o)?.slice(0, 300));
     if (!o?.wizard?.board) continue;
@@ -140,6 +144,7 @@ async function sports(pool, world) {
       if (arg("only", "") === "look") { await pool.query("DELETE FROM leagues WHERE id = $1", [id]); continue; }
       const n = await everything(pool, runs, id, `${name} ${kind}`);
       const g = (await runs.read(id)).body;
+      check(name !== "night" || !!g.whose, `${name} ${kind}: whose players there are to pick from`, JSON.stringify(g.whose));
       if (g.whose) {
         // Between two teams: one's players, both again, and nobody else's.
         const [a] = g.whose.teams;
@@ -197,7 +202,7 @@ async function main() {
     if (arg("only", "") !== "look") {
       // With bots in it: their teams are in at once, and in again by the size the game is now.
       const id = await begin("fantasy", { bots: 2, level: "normal" });
-      const picks = async () => (await pool.query("SELECT cardinality(castaway_ids) AS n FROM blind_draft_picks WHERE league_id = $1 ORDER BY 1", [id])).rows.map((r) => r.n);
+      const picks = async () => (await pool.query("SELECT jsonb_array_length(castaway_ids) AS n FROM blind_draft_picks WHERE league_id = $1 ORDER BY 1", [id])).rows.map((r) => r.n);
       const before = await picks();
       const g = (await runs.read(id)).body;
       check(before.length === 2 && g.open["*"] === true, "a bot's team being in is nobody's move", JSON.stringify([before, g.open["*"]]));
@@ -209,7 +214,7 @@ async function main() {
       const state = await stored(pool, id);
       const me = state.players.find((p) => !p.automated);
       const mine = state.castaways.filter((c) => c.status === "active").slice(0, each).map((c) => c.id);
-      await pool.query("INSERT INTO blind_draft_picks (league_id, player_id, castaway_ids, locked_at) VALUES ($1, $2, $3, now())", [id, me.id, mine]);
+      await pool.query("INSERT INTO blind_draft_picks (league_id, player_id, castaway_ids, locked_at) VALUES ($1, $2, $3::jsonb, now())", [id, me.id, JSON.stringify(mine)]);
       const on = (await runs.read(id)).body;
       check(!on.open["*"] && !on.extras.some((x) => x !== "bot"), "once somebody's team is in, it's only what a game that's on can change", JSON.stringify([on.open, on.extras]));
       const late = await runs.tap(id, [{ put: "captain" }]);

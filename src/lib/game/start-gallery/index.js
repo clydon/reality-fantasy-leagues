@@ -2015,9 +2015,10 @@ const CHANGES = [
     id: 'join', row: 'details', name: 'Who can join', line: 'Anyone on the couch, they ask first, or nobody new', icon: 'door',
     on: () => true,
     controls: [segment('join', 'Joining', null, [['open', 'Anyone on the couch'], ['ask', 'They ask first'], ['locked', 'Nobody new', "Just you: nobody joins, and the couch isn't told"]], 'open', {
-      // Left alone it's the engine's own: open where two of you can have the same one, else they ask (a team nobody shares has nobody to give a newcomer).
-      read: (s) => pathGet(s, 'extras.join') ?? (isDraft(s) && s.get.own === 'exclusive' ? 'ask' : 'open'),
-      write: (s, v) => pathSet(clone(s), 'extras.join', v),
+      // Left alone, anybody on the couch walks in: all season where two of you can have the same one; where nobody shares, till it's drafted, and they ask from then on (GhostLogic.joinMode).
+      // So it's never written as open there: it's left alone.
+      read: (s) => pathGet(s, 'extras.join') ?? 'open',
+      write: (s, v) => pathSet(clone(s), 'extras.join', v === 'open' && isDraft(s) && s.get.own === 'exclusive' ? undefined : v),
     })],
   },
   // Lineups hidden went in Settings Round 4: the app hides others' lineups until the lock whatever extras.hideStarters says, so the

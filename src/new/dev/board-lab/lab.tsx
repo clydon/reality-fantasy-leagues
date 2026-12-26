@@ -6,7 +6,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { ChevronLeft } from "lucide-react";
 import * as C from "@/lib/game/start-gallery/index.js";
 import { withSet } from "@/lib/game/board-points";
-import { cellsOf, type BoardPoints, type Cell, type CellId, type Spec } from "@/lib/game/game-board";
+import { cellsOf, type BoardPoints, type BoardSeason as Season, type Cell, type CellId, type Spec } from "@/lib/game/game-board";
 import { extrasOf, FROM_NEXT, usualOf } from "@/lib/game/game-levers";
 import { countsAgain } from "@/lib/game/scoring-words";
 import { POINTS_NAMES } from "@/lib/game/scoring-worth";
@@ -191,6 +191,46 @@ const Covers = ({ world, sport = false }: { world: World; sport?: boolean }) => 
     </Lab>
   );
 };
+/** The season's line where everything on it comes together: near its end, whoever plays for it and the trophy beside the week that's next, and what counts double. */
+function OneLine({ world, says, se, spec, sport = false }: { world: World; says: string; se: Season; spec: Spec; sport?: boolean }) {
+  const facts = factsOf(world, spec, sport ? "football/nfl" : null, se, se.next > se.total);
+  const board = useWorld({ se, facts, pictures: picturesOf(world, spec, sport, seatsOf(COUCH.length, "sam")) });
+  return (
+    <div className="px-4 pt-3" data-line={says}>
+      <span className="type-label text-muted-foreground">{says}</span>
+      <div className="mt-1.5"><BoardWorld value={board}><Block cells={cellsOf(spec, se, facts).filter((c) => c.id === "season")} se={se} fixed={() => false} /></BoardWorld></div>
+    </div>
+  );
+}
+const Lines = ({ world, late = false }: { world: World; late?: boolean }) => {
+  const week = (next: number, teams = 2, over = {}): Omit<Parameters<typeof OneLine>[0], "world" | "says"> => ({ sport: true, se: { part: "week", parts: "weeks", total: 22, next, end: null }, spec: { ...find("nfl").spec(), span: { from: next, to: 18 }, rank: { by: "headToHead", playoffs: { teams } }, ...over } as Spec });
+  const show = (next: number, id: string, times: unknown[] = [], total = 13): Omit<Parameters<typeof OneLine>[0], "world" | "says"> => {
+    const spec = find(id).spec() as Spec;
+    return { se: { ...SHOW, total, next }, spec: { ...spec, score: { ...spec.score, times } } as Spec };
+  };
+  const all: [string, Omit<Parameters<typeof OneLine>[0], "world" | "says">][] = late
+    ? [
+        ["The next one counts double, and the finale", show(11, "outlast", [{ episode: 11, times: 2 }, { finale: true, times: 2 }])],
+        ["The last three before the finale, on a long one", show(26, "league", [{ from: 27, to: 29, times: 2 }], 30)],
+        ["From episode 8 on", show(5, "league", [{ from: 8, times: 2 }])],
+        ["Two side by side, on a long one", show(12, "outlast", [{ episode: 13, times: 2 }, { episode: 14, times: 2 }], 24)],
+        ["A race", show(12, "race", [{ episode: 13, times: 2 }])],
+        ["It's over", show(14, "league")],
+        ["Every game, four left", { sport: true, se: { part: "game", parts: "games", total: 162, next: 159, end: null }, spec: find("pickem").spec() as Spec }],
+        ["Every game, halfway", { sport: true, se: { part: "game", parts: "games", total: 162, next: 71, end: null }, spec: find("pickem").spec() as Spec }],
+      ]
+    : [
+        ["Three weeks left", week(16)],
+        ["Two weeks left", week(17)],
+        ["One week left", week(18)],
+        ["Two left, four play for it", week(17, 4)],
+        ["A show, three left", show(11, "league")],
+        ["A show, two left", show(12, "outlast")],
+        ["A show, one left", show(13, "outlast")],
+        ["A show, one left, two play for it", show(13, "league")],
+      ];
+  return <Lab world={world} sport={false}><div className="pb-6">{all.map(([says, x]) => <OneLine key={says} world={world} says={says} {...x} />)}</div></Lab>;
+};
 type F = (p: { world: World }) => ReactNode;
 export const FRAMES: Record<string, F> = {
   "start-wall": ({ world }) => <StartWall world={world} />,
@@ -215,6 +255,8 @@ export const FRAMES: Record<string, F> = {
   "open-points-show": ({ world }) => <Settings world={world} id="league" open="points" />,
   "open-points": ({ world }) => <Settings world={world} id="nfl" open="points" />,
   "start-sp-pickem": ({ world }) => <StartOne world={world} sport k={kindsFor(true, "week").kinds.find((k) => k.id === "sp-pickem")!} len="week" live />,
+  "lines-end": ({ world }) => <Lines world={world} />,
+  "lines-double": ({ world }) => <Lines world={world} late />,
   "covers-show": ({ world }) => <Covers world={world} />,
   "covers-sport": ({ world }) => <Covers world={world} sport />,
   "set-advanced": ({ world }) => <Settings world={world} id="league" all live />,

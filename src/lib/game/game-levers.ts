@@ -268,7 +268,8 @@ export function leversOf(cat: C, id: CellId | "people", s: Spec, pg: PageFacts, 
       on = false;
     }
     // (A show has no waivers: who comes in for whom is Somebody's out's ways, and its swaps are with them, there to be put in too: sheets.tsx.)
-    if ((!on && !(rarer && sleeps(cat, change, s, pg))) || (change === "waivers" && !pg.sport && !rarer)) return [];
+    // (And nothing in a sport but what its players do: lasting is a show's.)
+    if ((!on && !(rarer && sleeps(cat, change, s, pg))) || (change === "waivers" && !pg.sport && !rarer) || (change === "what" && pg.sport)) return [];
     return cat
       .controlsFor(s, change, pg)
       .filter((k) => (on || k.asleep) && RARER.has(`${change}.${k.id}`) === rarer && !OLD.has(`${change}.${k.id}`) && !["moments", "stats"].includes(k.kind as string) && (MINE[id]?.(change, k.id, s) ?? true) && !(change === "waivers" && k.id === "feel") && !(placed && change === "size" && !["each", "places"].includes(k.id)) && !(change === "room" && !["opens", "at"].includes(k.id) && !turns))

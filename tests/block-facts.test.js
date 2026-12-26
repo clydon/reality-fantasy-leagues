@@ -4,7 +4,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
-const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
+const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src"), "@db": path.join(__dirname, "..", "db") } });
 const C = require("../src/lib/game/start-gallery/index.js");
 const SP = require("../src/lib/game/start-gallery/sports.js");
 const S = require("../src/lib/game/state-logic.js");
@@ -12,7 +12,8 @@ const Spec = require("../src/lib/game/game-spec/index.js");
 const { bidsAnyway, countsNow, factsFor, fantasyOf, fromNow, turnsOn } = jiti("../src/lib/game/block-facts.ts");
 const { putFresh, tapsSaid, usualFor } = jiti("../src/lib/server/game-fresh.ts");
 const { scoreAgain, scorePool } = jiti("../src/lib/server/sports/scope.ts");
-const { advancedOf, usualOf } = jiti("../src/lib/game/game-levers.ts");
+const { advancedOf, leversOf, OPENS, usualOf } = jiti("../src/lib/game/game-levers.ts");
+const { lineAt } = jiti("../src/lib/server/game-board.ts");
 const { cellsOf } = jiti("../src/lib/game/game-board.ts");
 const { sportPageContext } = jiti("../src/lib/sports/page.ts");
 const { pageCtx } = jiti("../src/lib/game/capability-rows.ts");
@@ -170,4 +171,47 @@ test("a control handed a value of another shape changes nothing, and one nobody 
   }
   for (const k of Object.keys(NOT)) assert.ok(kinds.has(k), `no control of the kind "${k}" was met`);
   assert.ok(met.size > 130, `${met.size} controls`);
+});
+
+// ---------- found on real new games ----------
+
+test("a team nobody shares, left alone, says anybody walks in, and putting that back is a game that works", () => {
+  const page = { ctx: { ...pageCtx({ show: "Survivor", season: 51, rulebook: "survivor" }), couch: 2, pool: 14 }, pack: { episodes: { total: 13, aired: 7, next: { number: 8 } } } };
+  const pg = factsFor(C, page, { part: "episode", parts: "episodes", total: 13, next: 8, end: "finale" }, { sport: null, on: "", pace: "live" });
+  const spec = C.setControl(C.baseSpec(C.baseById("fantasy"), { from: 8, to: null }, pg), "draft", "own", "exclusive", pg);
+  const { extras: { join, ...extras } = {}, ...rest } = spec;
+  void join;
+  const alone = { ...rest, extras };
+  const reads = (s) => C.controlsFor(s, "join", pg)[0].value;
+  assert.equal(reads(alone), "open");
+  const asks = C.setControl(alone, "join", "join", "ask", pg);
+  assert.equal(reads(asks), "ask");
+  const back = C.setControl(asks, "join", "join", "open", pg);
+  assert.equal(back.extras?.join, undefined, "it's left to the engine, which lets them in till it's drafted");
+  assert.deepEqual([reads(back), C.check(back, pg).problems], ["open", []]);
+  // Where two of you can have the same one it's all season, and it's written down.
+  const shared = C.setControl(C.setControl(asks, "draft", "own", "shared", pg), "join", "join", "open", pg);
+  assert.deepEqual([shared.extras.join, C.check(shared, pg).problems], ["open", []]);
+});
+
+test("what a sport's players do is what scores: lasting is a show's to choose", () => {
+  let n = 0;
+  for (const league of ["football/nfl", "basketball/nba", "soccer/eng.1", "golf/pga"]) for (const { id } of SP.SPORT_BASES.filter((b) => !b.coming && b.sports.includes(league.split("/")[0]))) {
+    let spec = null;
+    try { spec = kind(id, league); } catch { /* not this sport's */ }
+    if (!spec || Array.isArray(spec.stages)) continue;
+    const pg = facts(spec, league);
+    for (const part of Object.keys(OPENS)) for (const rarer of [false, true]) assert.deepEqual(leversOf(C, part, spec, pg, rarer).filter((x) => x.change === "what").map((x) => x.c.id), [], `${id}, ${league}: ${part}`);
+    n++;
+  }
+  assert.ok(n > 30, String(n));
+});
+
+test("where a sport's season ends for a game on it is the same on the page that starts one and on its settings", () => {
+  const header = { episodeCount: 22 };
+  const words = { episode: "Week", episodes: "Weeks" };
+  const at = (ends) => lineAt(header, words, { next: 3, total: 22, sport: true, ends });
+  assert.deepEqual(at({ reg: { through: 18, fantasy: 17 }, fantasy: 17 }), { part: "week", parts: "weeks", total: 22, next: 3, end: null, regular: 18, rest: 1 });
+  assert.deepEqual(at({ reg: null, fantasy: 21 }), { part: "week", parts: "weeks", total: 22, next: 3, end: null, rest: 1 }, "no playoffs known: one won by stats still stops a week early");
+  assert.deepEqual(at({ reg: null, fantasy: null }), { part: "week", parts: "weeks", total: 22, next: 3, end: null });
 });
