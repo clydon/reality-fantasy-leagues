@@ -5,7 +5,9 @@
 // simply not said (the home read leaves it out): nothing here counts who's missing.
 import { dayOnly } from "@/lib/game/day-only";
 import { addLocalDays, eveningAt, GUIDE_DAYS, guideWeek, startOfLocalDay, type GuideCard } from "@/lib/game/guide";
-import { alsoOn, dailyStreaming, type AlsoOnItem, type WeekListing } from "@/lib/game/tv-listings";
+import { sameShow } from "@/lib/game/listing";
+import { alsoOn, dailyStreaming, type AlsoOnItem, type TrendingShow, type WeekListing } from "@/lib/game/tv-listings";
+import { picksIn } from "@/lib/game/tv-picks";
 import { hourOf } from "@/new/clock";
 import { foldSports } from "@/new/couch/where";
 import type { Couch, Home } from "@/new/data";
@@ -23,7 +25,7 @@ export interface Night {
   mine: boolean;
 }
 
-/** Something on this week: mine, somebody's here, or the rest of TV's (`listing`). */
+/** Something on this week: mine, somebody's here, or TV's own (`listing`). */
 export interface OnCard {
   key: string;
   at: number;
@@ -67,8 +69,10 @@ export interface OnDay {
   /** "December 23". */
   full: string;
   cards: OnCard[];
-  /** All of it, by the hour, what has no hour last. */
+  /** Those and the leagues, by the hour, what has no hour last. */
   list: (OnCard | OnLeague)[];
+  /** Everything else that's on that evening, the same way: in the day's sheet, behind one row, and never on Home. */
+  more: OnCard[];
 }
 /** A team somebody here follows, and who. */
 export interface FollowedHere {
@@ -83,19 +87,18 @@ export function whoSays(who: Person[], one: string, many: string): string {
 }
 export const isLeague = (x: OnCard | OnLeague): x is OnLeague => "league" in x;
 
-/** How many of the rest of TV stand in the row: the day's list has it all. */
-const REST = 5;
-/** Never among the rest of TV: a sport is its league's line, and the news is nobody's show. */
+/** How many of TV's own stand in the row, at the most: what's worth it (lib/game/tv-picks.ts), never whatever's on. */
+const WORTH = 6;
+/** Never here at all: a sport is its league's line, and the news is nobody's show. */
 const OUT = /^(sports|news)$/i;
-/** Nor in the row: nobody comes to it for these, though the day's list has them. */
-const LESS = /^(talk show|variety|panel show)$/i;
+/** On one night a year: its listing says Episode 1, and nothing starts with it. */
+const ONE_NIGHT = new Set(["award", "holiday"]);
 const startsWith = (l: Pick<WeekListing, "numbers">) => l.numbers.includes(1);
-/** What people here would care about first: a competition, a season that's just starting, then the most watched. */
-const worth = (l: AlsoOnItem) => l.weight + (l.competition ? 5 : 0) + (startsWith(l) ? 6 : 0) + (/^reality$/i.test(l.type ?? "") ? 4 : 0);
 
-/** The week by day, today first; a day with nothing on isn't there. In the row, mine, then ours, then the rest, each by when it's on. `teams`: the
- *  ones somebody on the couch follows (where.ts followedHere), asked for only by somebody with a sport of their own. */
-export function weekOn(h: Hub, home: Home, couch: Couch | null, listings: WeekListing[], teams: FollowedHere[] = [], days = GUIDE_DAYS): OnDay[] {
+/** The week by day, today first; a day with nothing on isn't there. In the row, mine, then ours, each by when it's on, then what's worth it of
+ *  TV's own: a competition first, reality, award shows, what's trending. `teams`: the ones somebody on the couch follows (where.ts followedHere), asked
+ *  for only by somebody with a sport of their own. `trending`: streaming shows everybody's watching, which fill today where it has little on. */
+export function weekOn(h: Hub, home: Home, couch: Couch | null, listings: WeekListing[], teams: FollowedHere[] = [], trending: TrendingShow[] = [], days = GUIDE_DAYS): OnDay[] {
   const now = h.now;
   const today = startOfLocalDay(now);
   const starts = Array.from({ length: days }, (_, i) => ({ offset: i, start: addLocalDays(today, i) }));
@@ -114,6 +117,7 @@ export function weekOn(h: Hub, home: Home, couch: Couch | null, listings: WeekLi
   const leaguesOfMine = new Set(h.sports ? [...h.sports.leagues.filter((l) => l.follows).map((l) => l.league), ...[...h.sports.plays.values()].map((p) => p.league)] : []);
   const daily = dailyStreaming(listings);
   const rest = alsoOn(listings.filter((l) => !OUT.test(l.type ?? "") && !daily.has(l.tvmazeId)), starts, exclude, now);
+  const isNew = (l: Pick<TrendingShow, "tvmazeId" | "name" | "network" | "country">) => !exclude.ids.has(l.tvmazeId) && !exclude.names.some((name) => sameShow(name, l));
   const person = (x: { userId: string; name: string }): Person => ({ id: x.userId, name: x.name, you: x.userId === h.you.id });
   const ofOurs = (c: GuideCard): OnCard => {
     const w = of.get(c.seasonId) ?? null;
@@ -130,27 +134,34 @@ export function weekOn(h: Hub, home: Home, couch: Couch | null, listings: WeekLi
   };
   const ofTv = (l: AlsoOnItem): OnCard => ({
     key: l.key, at: l.at, any: l.binge, live: !l.binge && l.at <= now, name: l.name.replace(/\s*\([^)]*\)\s*$/, ""), line: `${l.binge ? "Any time" : hourOf(l.at)}${l.network ? ` on ${l.network}` : ""}`,
-    short: l.network ?? "On TV", art: l.art, who: [], yours: false, starts: startsWith(l), w: null, listing: l, n: null, plan: null,
+    short: l.network ?? "On TV", art: l.art, who: [], yours: false, starts: startsWith(l) && !ONE_NIGHT.has(l.pick?.kind ?? ""), w: null, listing: l, n: null, plan: null,
   });
+  /** One that's trending, there any night: nothing of it need be out today, and its line never says it is. */
+  const ofTrend = (t: TrendingShow): OnCard => {
+    const said = t.network ? `Trending on ${t.network}` : "Trending";
+    const l: AlsoOnItem = { ...t, key: `${t.tvmazeId}@trending`, at: today, endsAt: today, airAt: new Date(today).toISOString(), runtimeMin: null, season: null, numbers: [], binge: true, pick: null };
+    // (Under its poster the service's name keeps to one line: "Trending on", then "Apple TV".)
+    return { ...ofTv(l), line: t.network ? `Trending on ${t.network.replace(/ /g, "\u00a0")}` : said, short: said };
+  };
   return starts.flatMap(({ offset, start }) => {
     const end = addLocalDays(today, offset + 1);
     const mine = (own[offset]?.cards ?? []).filter((c) => offset > 0 || c.drop != null || c.endsAt > now).map(ofOurs);
     // A show twice in one evening is once.
     const all = (rest[offset]?.all ?? []).filter((l, i, xs) => xs.findIndex((x) => x.tvmazeId === l.tvmazeId) === i);
-    const few = all
-      .filter((l) => !LESS.test(l.type ?? ""))
-      .sort((a, b) => worth(b) - worth(a) || a.at - b.at)
-      .slice(0, REST)
-      .sort((a, b) => Number(a.binge) - Number(b.binge) || a.at - b.at);
+    const few = picksIn(all, WORTH);
+    const worth = few.map(ofTv);
+    if (offset === 0) worth.push(...trending.filter((t) => isNew(t) && !few.some((l) => l.tvmazeId === t.tvmazeId)).slice(0, WORTH - few.length).map(ofTrend));
     const thatDay = (m: Match) => m.at >= start && m.at < end;
     const leagues = leaguesOn(games.filter(thatDay), teams, h.you.id, leaguesOfMine, (l) => (h.sports?.matches ?? []).filter((m) => m.league === l && thatDay(m)).length);
-    const list = [...mine, ...all.map(ofTv), ...leagues].sort((a, b) => Number(anyTime(a)) - Number(anyTime(b)) || a.at - b.at || nameIn(a).localeCompare(nameIn(b)));
-    if (!list.length) return [];
+    const byHour = (a: OnCard | OnLeague, b: OnCard | OnLeague) => Number(anyTime(a)) - Number(anyTime(b)) || a.at - b.at || nameIn(a).localeCompare(nameIn(b));
+    const list = [...mine, ...worth, ...leagues].sort(byHour);
+    const more = all.filter((l) => !worth.some((c) => c.listing?.tvmazeId === l.tvmazeId)).map(ofTv).sort(byHour);
+    if (!list.length && !more.length) return [];
     const d = new Date(start);
     const name = NIGHTS[d.getDay()];
     return [{
       offset, title: offset === 0 ? (eveningAt(now) ? "Tonight" : "Today") : offset === 1 ? "Tomorrow" : name, short: name.slice(0, 3), date: d.getDate(),
-      full: d.toLocaleDateString("en-US", { month: "long", day: "numeric" }), cards: [...mine.sort((a, b) => Number(b.yours) - Number(a.yours) || a.at - b.at), ...few.map(ofTv)], list,
+      full: d.toLocaleDateString("en-US", { month: "long", day: "numeric" }), cards: [...mine.sort((a, b) => Number(b.yours) - Number(a.yours) || a.at - b.at), ...worth], list, more,
     }];
   });
 }

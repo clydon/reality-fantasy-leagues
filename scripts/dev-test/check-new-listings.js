@@ -12,8 +12,8 @@
 //     a show TVmaze didn't say changed not asked about, a listed show's next season made when announced (a set-up show's
 //     with a rulebook); shows linked by name: one added by name takes the listing's season (its number, its episodes), one
 //     with a schedule only gains the link.
-//   In a real browser at --width (390 by default), as alex: tomorrow in Home's week (his own and the couch's first, then the evening's
-//   most worth watching: never the news, daytime, abroad, or a daily streaming soap), a drop's day, the day's whole list by the hour
+//   In a real browser at --width (390 by default), as alex: tomorrow in Home's week (his own and the couch's first, then what's
+//   worth a place, tv-picks.ts, by the listings alone since there's no TMDB here: never the news, daytime, abroad, or a daily streaming soap), a drop's day, the day's whole list by the hour
 //   (after midnight is the night before's), one added from it (where you are, then it's his, once), what he'd hidden from the TV guide
 //   left out and brought back, the show added by name at its listing's time, no titles anywhere; nothing wider than the screen,
 //   no page errors. Screenshots go to <outDir>.
@@ -94,16 +94,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const art = (slug) => `/mock/showcase/art/${slug}.jpg`;
     const extra = [
       // B and D are competitions by their blurbs (the guide's Competitions); A's is a docusoap's, C has none.
-      N(990100, "ZT Prime A", at(1, 20), { weight: 95, art: art("amazing-race"), summary: "<p>A family runs the busiest pawn shop in town.</p>" }),
+      N(990100, "ZT Prime A", at(1, 20), { weight: 99, art: art("amazing-race"), summary: "<p>A family runs the busiest pawn shop in town.</p>" }),
       N(990102, "ZT Prime B", at(1, 21), { weight: 90, art: art("dwts"), summary: "<p>Celebrity couples <b>compete</b> for the mirrorball.</p>" }),
-      N(990103, "ZT Prime C", at(1, 22), { weight: 85, art: art("drag-race") }),
+      N(990103, "ZT Prime C", at(1, 22), { weight: 98, art: art("drag-race") }),
       N(990104, "ZT Prime D", at(1, 20, 30), { weight: 40, summary: "Each week the houseguests vote someone out of the house." }),
       N(990113, "ZT After Midnight", at(1, 24, 35), { weight: 20, type: "Talk Show" }),
       N(990105, "ZT Morning", at(1, 9), { weight: 99, type: "Talk Show" }),
       N(990106, "ZT News Hour", at(1, 19), { weight: 99, type: "News" }),
       N(990101, "ZT Late Show", at(1, 23, 35), { weight: 97, type: "Talk Show" }),
       N(990111, "ZT Named Show", at(1, 19), { weight: 30, season: 4, episodeOrder: 10 }),
-      N(990107, "ZT Stream Drop", at(2, 12), { web: { name: "ZT Stream", country: null }, drop: true, episodes: 3, weight: 70, type: "Scripted", art: art("pluribus") }),
+      N(990107, "ZT Stream Drop", at(2, 12), { web: { name: "ZT Stream", country: null }, drop: true, episodes: 3, weight: 98, type: "Scripted", art: art("pluribus") }),
       N(990108, "ZT Abroad", at(2, 12), { web: { name: "ZT Iplayer", country: "GB" }, drop: true, weight: 99, type: "Scripted" }),
       N(990109, "ZT Foreign", at(2, 12), { web: { name: "ZT Stream", country: null }, drop: true, language: "Korean", weight: 99 }),
       N(990110, "ZT Hide Me", at(2, 20), { weight: 99, art: art("big-brother") }),
@@ -213,7 +213,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check(has("ZT Stream Drop").length === 3 && has("ZT Stream Drop").every((x) => x.binge && x.network === "ZT Stream" && x.country === null), "a worldwide service's drop: its three episodes, as a drop");
     check(["ZT Morning", "ZT News Hour", "ZT Abroad", "ZT Foreign"].every((n) => !has(n).length), "never daytime, the news, a service abroad or another language");
     check(has("ZT Daily Soap").length >= 6 && has("ZT Daily Soap").every((x) => x.binge), "a daily streaming show's episodes are kept (the guide's Also on leaves them out)", String(has("ZT Daily Soap").length));
-    check(has("ZT Prime A")[0]?.weight === 95, "each with its popularity");
+    check(has("ZT Prime A")[0]?.weight === 99, "each with its popularity");
     const cols = (await pool.query("SELECT column_name FROM information_schema.columns WHERE table_name = 'tv_listings'")).rows.map((c) => c.column_name);
     check(!cols.some((c) => /title|summary/.test(c)), "tv_listings has no title (nothing an episode's about)", cols.join(","));
     const week = await fetch(`${BASE}/api/listings/week`, { headers: H });
@@ -223,7 +223,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const dropAiring = wb.listings.filter((l) => l.name === "ZT Stream Drop");
     check(dropAiring.length === 1 && dropAiring[0].numbers.join() === "1,2,3" && dropAiring[0].binge, "a drop is one airing (episodes 1-3)", JSON.stringify(dropAiring));
     check(!TITLES.test(weekText), "no episode titles in the week's read");
-    check(wb.listings.every((l) => Object.keys(l).sort().join() === "airAt,art,binge,competition,country,name,network,numbers,runtimeMin,season,tvmazeId,type,weight"), "each airing: when, what and where, nothing else", Object.keys(wb.listings[0] ?? {}).join());
+    check(wb.listings.every((l) => Object.keys(l).sort().join() === "airAt,art,binge,competition,country,name,network,numbers,pick,runtimeMin,season,tvmazeId,type,weight"), "each airing: when, what, where and whether it's worth a place, nothing else", Object.keys(wb.listings[0] ?? {}).join());
     const comps = [...new Set(wb.listings.filter((l) => l.competition).map((l) => l.name))].sort();
     check(comps.join() === "ZT Prime B,ZT Prime D,ZT Traitors", "competitions: the two whose blurbs say so, and the couch's Traitors (set up here as one) though its listing has none", comps.join());
     check((await pool.query("SELECT bool_or(competition) AS c FROM tv_listings WHERE tvmaze_id = 990002")).rows[0].c === false, "(the Traitors' row says what its listing does; its kind here decides on read)");
@@ -316,6 +316,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         await pg.locator(`[data-week-rest='${offset}']`).evaluate((e) => e.click());
         await pg.locator(`[data-day-list='${offset}']`).waitFor({ timeout: 10_000 });
         await pg.waitForTimeout(400);
+        // Everything else that's on is behind a row at its foot.
+        const more = pg.locator(`[data-day-list='${offset}'] [data-day-more='shut'] [aria-expanded]`);
+        if (await more.count()) await more.click();
         return pg.locator(`[data-day-list='${offset}'] [data-day-row]`).evaluateAll((xs) => xs.map((x) => x.querySelector("b").textContent));
       };
 
@@ -325,7 +328,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       const [ids, says] = [tomorrow.map((x) => x[0]), tomorrow.map((x) => x[1])];
       const firstOfTv = ids.findIndex((x) => /^9901\d\d$/.test(x));
       check(firstOfTv > 0 && says.slice(0, firstOfTv).some((x) => /Late Show/.test(x)) && !says.slice(firstOfTv).some((x) => /Late Show|Traitors/.test(x)), "tomorrow: his own and the couch's first, and never again among the rest", says.join(", "));
-      check(["ZT Prime A", "ZT Prime B", "ZT Prime C", "ZT Prime D"].every((x) => says.slice(firstOfTv).includes(x)), "then the evening's most worth watching", says.join(", "));
+      check(["ZT Prime A", "ZT Prime B", "ZT Prime C", "ZT Prime D"].every((x) => says.slice(firstOfTv).includes(x)), "then what's worth a place", says.join(", "));
+      check(!says.includes("ZT After Midnight"), "a small talk show has none", says.join(", "));
       check(!ids.some((x) => ["990105", "990106", "990108", "990109"].includes(x)), "never daytime, the news, a service abroad or another language", ids.join(", "));
       check(!(await pg.locator('[data-guide-card^="990114@"]').count()), "nor the daily streaming soap, on any day, though it's the most watched");
       const named = card(`${namedSeason.id}:1`);
@@ -341,7 +345,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
       // The whole evening, by the hour; one added from it.
       const all = await list(1);
-      check(all.at(-1) === "ZT After Midnight" && ["ZT Prime A", "ZT Prime D", "ZT Prime B", "ZT Prime C"].every((x, k, xs) => all.includes(x) && (!k || all.indexOf(xs[k - 1]) < all.indexOf(x))), "the day whole, by the hour, 12:35 AM last (the night before's)", all.join(", "));
+      check(all.at(-1) === "ZT After Midnight" && ["ZT Prime A", "ZT Prime D", "ZT Prime B", "ZT Prime C"].every((x, k, xs) => all.includes(x) && (!k || all.indexOf(xs[k - 1]) < all.indexOf(x))), "the day whole, by the hour, everything else at its foot, 12:35 AM last (the night before's)", all.join(", "));
       check(/TVmaze/.test(await sheet().innerText()), "with where it's from");
       await shot("day-list");
       await pg.locator('[data-day-add="ZT Prime B"]').click();

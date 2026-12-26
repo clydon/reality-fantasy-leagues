@@ -95,10 +95,26 @@ test("a competition, from its listing: a reality or game show whose blurb says i
   assert.equal(c("Scripted", "Rival chefs compete for the top job in a cut-throat kitchen."), false, "a drama about a competition");
   assert.equal(c("Reality", null), false, "no blurb, no telling");
   assert.equal(c(null, "They compete for $1 million"), false);
+  assert.equal(c("Reality", "Trying to find her way in a world that judges people by their size."), false, "a world that judges people isn't a panel");
+  assert.equal(c("Reality", "Three judges taste what they made."), true);
   const s = (id, summary) => show(id, `Show ${id}`, { summary });
   const { rows } = T.scheduleRows("2026-10-27", [ep(1, s(10, "Castaways compete.")), ep(2, s(11, "A family business.")), ep(3, show(12, "Scripted", { type: "Scripted", summary: "They compete." }))], []);
   assert.deepEqual(rows.map((r) => `${r.tvmazeId}:${r.competition}`), ["10:true", "11:false", "12:false"], "each row says so");
   assert.deepEqual(T.weekListings(rows).filter((l) => l.competition).map((l) => l.tvmazeId), [10], "and so does the week");
+});
+
+test("a show by itself, for one that's trending: where it is, and whether any night is its night", () => {
+  const s = T.aboutShow(show(40, "Everybody's Show", { network: null, webChannel: { name: "Hulu", country: { code: "US" } }, type: "Scripted", weight: 99.6 }));
+  assert.deepEqual(s, { name: "Everybody's Show", type: "Scripted", network: "Hulu", country: "US", art: "https://img/40.jpg", weight: 100, competition: false, streaming: true });
+  assert.equal(T.aboutShow(show(41, "On Air")).streaming, false);
+  const { shows } = T.scheduleRows("2026-10-27", [ep(1, show(10, "A", { premiered: "2015-01-13", externals: { imdb: "tt1", thetvdb: 7 } })), ep(2, show(11, "B"))], []);
+  assert.deepEqual(shows.map((x) => [x.imdb, x.tvdb, x.year]), [["tt1", 7, 2015], [null, null, null]], "how TMDB is asked for each of the day's");
+});
+
+test("the week: each says whether it's worth a place, by what TMDB says of it where it's been asked", () => {
+  const row = (tvmazeId) => ({ tvmazeId, name: `Show ${tvmazeId}`, network: "X", country: "US", type: "Reality", artUrl: null, weight: 99, airAt: "2026-10-28T00:00:00.000Z", runtimeMin: 60, season: 2, number: 3, binge: false, competition: false });
+  const known = new Map([[1, { popularity: 20, votes: 90, genres: [10764], trend: null }], [2, null]]);
+  assert.deepEqual(T.weekListings([row(1), row(2), row(3)], known).map((l) => l.pick?.kind ?? null), ["reality", null, "reality"], "one TMDB hasn't got isn't; one nobody's asked about goes by its listing");
 });
 
 test("the week: a show's episodes starting together are one airing, in time order", () => {

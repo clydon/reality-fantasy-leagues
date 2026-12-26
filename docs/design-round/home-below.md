@@ -41,10 +41,18 @@ Nothing said with nothing to say; what the first screen's line has just said of 
 
 ## The rules (`src/lib/hub/below.ts`, `tests/hub-below.test.js`)
 
-- **A day's row:** mine, then ours, then five of the rest worth most here (the most watched, a little more for a competition, a reality show or a season
-  that starts). No talk show or panel show. A day with nothing isn't there. It ends in **The rest of Wednesday**.
-- **The day's list** is all of it, mine and ours among the rest, by the hour, so what's on at nine is one place to look; what has no hour is last, under
-  Any time. ‹ and › (or a swipe) are the days either side. No news, no daily soap, no sport's own broadcast.
+- **A day's row:** mine, then ours, then up to six of TV's own that are worth it (below). A day with nothing isn't there. It ends in **The rest of
+  Wednesday**.
+- **What's worth it** (`src/lib/game/tv-picks.ts`; 2026-12-26, the user: "there's too much junk in the tv guide. We should prioritize competition,
+  reality tv, award shows, and trending shows"): competitions, then reality people follow, award shows, a holiday's own night (New Year's Eve), then
+  what's trending or a big new series, a place for each kind before a second helping of any. TVmaze says what a show is and TMDB how well known it is
+  (`tv_fame`, asked by the daily job), since TVmaze's own popularity puts a horror host's film night beside Below Deck. A day with fewer than five
+  takes smaller reality up to five, and today is filled to six with what's trending on the streaming services, out in the last ten days, which its
+  line says ("Trending on Hulu"). With no TMDB it goes by the listings alone. No show is named in the code; `tests/tv-picks.test.js` holds it to a real
+  week, and `scripts/dev-test/guide-copy.js` shows one on Home.
+- **The day's list** is that row and the leagues, by the hour, so what's on at nine is one place to look; what has no hour is last, under Any time. At its
+  foot one shut row, **Everything else on TV**, with how many, opens in place (open by itself with nothing over it). ‹ and › (or a swipe) are the days
+  either side. No news, no daily soap, no sport's own broadcast.
 - **A sport is one line a league** (`couch/where.ts` foldSports, followedHere), with the day's games of the teams somebody here follows, two or three named,
   and never one a team. Only for somebody with a sport of theirs. In the playoffs, a team's next game isn't said while its last one's score is held.
 - **On a row, and under a poster of mine:** Add where it isn't mine; **Watch together** where it is (on a couch, and not once it's on), which plans a night
@@ -90,7 +98,7 @@ A cold reader (sixteen pictures, no context) and one design reviewer (28 of 40 b
 
 ## Reads
 
-The home read's own, plus the week's listings after the page is up: one call, one query, the same for everybody, kept five minutes by the server and an
+The home read's own, plus the week's listings after the page is up: one call, a query for the listings and one for what's trending, the same for everybody, kept five minutes by the server and an
 hour by the phone. `members[].began` and who can be asked are on the home read from queries it makes already. A friend's shelf asks for the couch's teams
 (Home has them already for anybody with a sport) and who's on what now, when it's opened.
 

@@ -73,7 +73,7 @@ import type { SavedGame } from "@/lib/server/saved-games";
 import type { GameWordsResult } from "@/lib/server/game-words";
 import type { DeletePreview, EndGame } from "@/lib/server/end-game";
 import type { HiddenShow, WeekEpisode } from "@/lib/server/guide";
-import type { WeekListing } from "@/lib/game/tv-listings";
+import type { TrendingShow, WeekListing } from "@/lib/game/tv-listings";
 import type { PlanAnswerOut, PlanHow, PlanOptions, WatchPlan } from "@/lib/server/watch-plans";
 import type { EpisodeGifs } from "@/lib/server/episode-gifs";
 import type { EpisodeTalk } from "@/lib/server/episode-talk";
@@ -2490,9 +2490,10 @@ export function useStepMark() {
 
 // ---- Home's week (step 11; guide.ts): what I've hidden from it. The week itself comes with the home read; nothing polls. ----
 
-/** `talk`: what was talked about most last night, by its listing and how many comments. */
+/** `trending`: what everybody's watching on the streaming services this week, for a day with little on. `talk`: what was talked about most last night, by its listing and how many comments. */
 export interface ListingsWeek {
   listings: WeekListing[];
+  trending: TrendingShow[];
   talk?: { tvmazeId: number; comments: number }[];
 }
 

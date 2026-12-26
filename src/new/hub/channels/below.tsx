@@ -98,7 +98,7 @@ function Card({ id, name, art, href, tag, live, faces, said, add, bar, children 
         {!add && bar}
       </span>
       <span className="mt-2.5 block pr-1">
-        <b className="line-clamp-3 text-row font-bold leading-tight">{name}</b>
+        <b className="block text-row font-bold leading-tight [overflow-wrap:anywhere]">{name}</b>
         {children}
       </span>
     </div>
@@ -122,14 +122,17 @@ function useTeamsHere(h: Hub, home: Home, couch: Couch | null) {
   }, [h.sports, h.you, home, couch, follows]);
 }
 
+/** Counted where there's more of the day than its posters. */
+const seeAll = (d: OnDay) => (d.list.length > d.cards.length ? `See all ${d.list.length}` : "See all");
 const dayName = (d: OnDay) => (d.offset < 2 ? d.title.toLowerCase() : d.title);
 
 /** The week in one row of posters: slid, its title is the day they're on; a day tapped goes there; and a day's row ends in the rest of it. */
 export function Week({ h, home, couch }: { h: Hub; home: Home; couch: Couch | null }) {
   const week = useListingsWeek();
   const listings = week.data?.listings;
+  const trending = week.data?.trending;
   const teams = useTeamsHere(h, home, couch);
-  const days = useMemo(() => weekOn(h, home, couch, listings ?? [], teams), [h, home, couch, listings, teams]);
+  const days = useMemo(() => weekOn(h, home, couch, listings ?? [], teams, trending), [h, home, couch, listings, teams, trending]);
   const top = useRef<HTMLElement>(null);
   const box = useRef<HTMLDivElement>(null);
   // The day it's on, by how far off it is: which days there are changes as the listings land.
@@ -196,8 +199,8 @@ export function Week({ h, home, couch }: { h: Hub; home: Home; couch: Couch | nu
     <section ref={top} data-below="week" data-guide aria-label="What’s on this week" className="scroll-mt-2 pt-12">
       <div className="flex items-baseline justify-between gap-3 px-4">
         <h2 className="type-section ch-head">{d.title}</h2>
-        {d.list.length > d.cards.length && <button type="button" data-week-all aria-label={`See all ${d.list.length}, ${dayName(d)}`} onClick={() => setOpen(d.offset)} className="nd-press -my-2 flex h-11 flex-none items-center gap-0.5 text-body-small font-bold">
-          See all {d.list.length}
+        {(d.list.length > d.cards.length || d.more.length > 0) && <button type="button" data-week-all aria-label={`${seeAll(d)}, ${dayName(d)}`} onClick={() => setOpen(d.offset)} className="nd-press -my-2 flex h-11 flex-none items-center gap-0.5 text-body-small font-bold">
+          {seeAll(d)}
           <ChevronRight className="size-4" aria-hidden />
         </button>}
       </div>
@@ -235,7 +238,7 @@ function OnTv({ c, home, together }: { c: OnCard; home: Home; /** The couch a ni
   );
 }
 
-/** Where a day's row ends: the rest of that day. */
+/** Where a day's row ends: that day by the hour, with whatever isn't among its posters. */
 function Rest({ d, onOpen }: { d: OnDay; onOpen: () => void }) {
   const more = d.list.length - d.cards.length;
   return (
@@ -251,15 +254,14 @@ function Rest({ d, onOpen }: { d: OnDay; onOpen: () => void }) {
 
 // ---------- a day, all of it ----------
 
-/** One day of TV as a plain list, by the hour: mine and ours among the rest, a league in a line. ‹ and › are the days either side. */
+/** One day of TV as a plain list, by the hour: mine and ours among what's worth it, a league in a line, and at its foot everything else that's on, shut till
+ *  it's asked for. ‹ and › are the days either side. */
 function DaySheet({ days, at, home, couch, onStep, onClose }: { days: OnDay[]; at: number | null; home: Home; couch: Couch | null; onStep: (offset: number) => void; onClose: () => void }) {
   // The day it was opened on stays in it as it goes.
   const [last, setLast] = useState(at);
   if (at != null && at !== last) setLast(at);
   const k = days.findIndex((d) => d.offset === (at ?? last));
   const d = days[k];
-  const timed = d?.list.filter((x) => isLeague(x) || !x.any) ?? [];
-  const any = d?.list.filter((x): x is OnCard => !isLeague(x) && x.any) ?? [];
   const names = useLeagueNames(d?.list.flatMap((x) => (isLeague(x) ? [x.league] : [])) ?? []);
   return (
     <Sheet
@@ -271,18 +273,49 @@ function DaySheet({ days, at, home, couch, onStep, onClose }: { days: OnDay[]; a
     >
       {d && (
         <div data-day-list={d.offset}>
-          {timed.map((x, i) => (
-            <Line key={x.key} x={x} time={i && hourOf(timed[i - 1].at) === hourOf(x.at) ? null : hourOf(x.at)} home={home} couch={couch} names={names} />
-          ))}
-          {any.length > 0 && <h3 className={`text-row font-bold ${timed.length ? "mt-7" : ""}`}>Any time</h3>}
-          {any.map((x) => (
-            <Line key={x.key} x={x} time={undefined} home={home} couch={couch} names={names} />
-          ))}
+          <Lines xs={d.list} home={home} couch={couch} names={names} />
+          {d.more.length > 0 && <Everything key={d.offset} xs={d.more} alone={!d.list.length} home={home} couch={couch} />}
           <Hidden home={home} />
           <ListingsCredit />
         </div>
       )}
     </Sheet>
+  );
+}
+
+/** By the hour, then what has none. */
+function Lines({ xs, home, couch, names }: { xs: (OnCard | OnLeague)[]; home: Home; couch: Couch | null; names: Record<string, string | null> }) {
+  const timed = xs.filter((x) => isLeague(x) || !x.any);
+  const any = xs.filter((x) => !isLeague(x) && x.any);
+  return (
+    <>
+      {timed.map((x, i) => (
+        <Line key={x.key} x={x} time={i && hourOf(timed[i - 1].at) === hourOf(x.at) ? null : hourOf(x.at)} home={home} couch={couch} names={names} />
+      ))}
+      {any.length > 0 && <h3 className={`text-row font-bold ${timed.length ? "mt-7" : ""}`}>Any time</h3>}
+      {any.map((x) => (
+        <Line key={x.key} x={x} time={undefined} home={home} couch={couch} names={names} />
+      ))}
+    </>
+  );
+}
+
+/** Everything else on that evening: one row that opens where it is. `alone`: there's nothing over it, so it's open already. */
+function Everything({ xs, alone, home, couch }: { xs: OnCard[]; alone: boolean; home: Home; couch: Couch | null }) {
+  const [open, setOpen] = useState(alone);
+  return (
+    <div data-day-more={open ? "open" : "shut"} className={alone ? "" : "mt-7"}>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="nd-press flex min-h-[56px] w-full items-center gap-3 border-y border-border text-left">
+        <b className="min-w-0 flex-1 text-row font-bold">Everything else on TV</b>
+        <span className="type-num flex-none text-body-small text-muted-foreground">{xs.length}</span>
+        <ChevronDown className={`size-5 flex-none text-muted-foreground ${open ? "rotate-180" : ""}`} aria-hidden />
+      </button>
+      {open && (
+        <div className="mt-2">
+          <Lines xs={xs} home={home} couch={couch} names={{}} />
+        </div>
+      )}
+    </div>
   );
 }
 

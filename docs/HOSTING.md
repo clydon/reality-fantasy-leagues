@@ -1416,6 +1416,10 @@ never handles it: the user does the reset and the pasting.
   Home: `/api/listings/week` is now asked on their first Home of each hour, not only when the guide opened: one query (150 to 900 rows), kept five
   minutes in the server's memory. The daily listings job asks Reddit one thing more a day (last night's most commented episode threads) and keeps five
   show ids with counts in app_settings `tv_talk`. No new polling, schedule or service.
+- **2026-12-26 (branch `tv-guide`, not released; migration 0533, a table of its own, `tv_fame`): the guide puts first what's worth it.** The daily listings job
+  also asks TMDB how well known each of the week's shows is and what's trending: about 130 small asks a day, five at a time, with the key the site has
+  already, and up to 12 more of TVmaze's for trending shows it hasn't met. About 100 to 200 small rows, not backed up (made again daily). With TMDB down
+  what's kept stands. The week's read is one more small query in the same trip. The job runs again once by itself after the release (`RUN_V` 3).
 - **2026-12-23 (branch `old-design-out`, over release 5, the arrivals alert and the clean-up; not released; no migration of its own): the older design taken out** ([RELEASE-OLD-DESIGN-OUT.md](RELEASE-OLD-DESIGN-OUT.md)).
   - **Less asked of the server:** its pages asked for a whole game every 15 seconds while one was open, and that route is gone. An old address costs one session read, one query and a redirect
     (`/was/…`); an /api address with no route answers in words with no database at all.
