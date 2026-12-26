@@ -6,7 +6,8 @@
 // says is open on it, to each value it can be put to (`--each`: how many of a long list):
 //   what the phone draws the moment it's tapped (game-taps.ts) is what the server answers, part for part; nobody's points or place in what's been played moves; it's one line in Recent
 //   changes in plain words; and Undo puts the stored game back exactly: its settings and everything that's people's (their lineups, a week of replacements that's on, and what they've asked for in
-//   it, which is private: written here for one seat, and gone at the end). Tapped back in the same sheet, it's as if nobody had touched it.
+//   it, which is private: written here for one seat, and gone at the end). Tapped back in the same sheet, it's as if nobody had touched it. A question put into a game that's on is asked from the
+//   next episode, and isn't on any night that's been.
 // A show's named scorings the same, by the Scoring page's own save: what's drawn for one as it's tried is what the page says once it's on it, and its Undo puts the game back.
 // Then what isn't allowed: anything not open, by whoever runs it; anything but the lock, by whoever helps; anything at all by a player, by somebody watching, on a frozen game, on somebody
 // else's batch or one that's been undone. Two taps where the second can't be: neither is kept. A sheet sent three times is one line and one Undo; put back where it was, none.
@@ -173,6 +174,13 @@ async function main() {
         const kept = await stored(g.leagueId);
         const moved = differ(table, tableOf(kept));
         check(!moved.length, `${what}: somebody's points in what's been played moved`, moved.join(" | "));
+        // A question put in now is asked from the next one: no night that's been has it.
+        if (t.key === "another") {
+          const q = now.spec.ask.at(-1);
+          const asked = async (n) => ((await callers.get(g.user)("GET", `/api/seasons/${g.seasonId}/answers?league=${g.leagueId}&episode=${n}`)).body.questions ?? []).map((x) => x.id);
+          const at = first.season.next;
+          if (q.asked !== "once") check(q.since === at && !(await asked(at - 1)).includes(q.id) && (await asked(at)).includes(q.id), `${what}: asked from Episode ${at}`, JSON.stringify([q.since, await asked(at - 1), await asked(at)]));
+        }
         const said = await lines(batch);
         if (r.body.batch === null) {
           // It was so already: nothing's different, and nothing says it is.
