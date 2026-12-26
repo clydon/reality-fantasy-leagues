@@ -33,6 +33,8 @@ const faults = () => {
     const r = b.getBoundingClientRect();
     if (!r.width || !b.checkVisibility({ visibilityProperty: true })) continue;
     for (const x of b.querySelectorAll("img, svg, i")) {
+      // (An arrow at the end of a row hangs over its edge by a hair, so it lines up with the ones that don't.)
+      if (/(^|\s)-m[lrx]-/.test(x.getAttribute("class") ?? "")) continue;
       // (As much of it as shows: a photo's often bigger than the frame it's cut to.)
       let { left, right } = x.getBoundingClientRect();
       for (let up = x.parentElement; up && up !== b; up = up.parentElement) if (getComputedStyle(up).overflowX !== "visible") { const c = up.getBoundingClientRect(); left = Math.max(left, c.left); right = Math.min(right, c.right); }

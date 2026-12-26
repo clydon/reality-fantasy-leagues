@@ -635,7 +635,7 @@ export async function saveBoard(user: SessionUser, seasonId: string, couchId: st
       }
       if (!key || !isOpen(open, key)) throw new HttpError(409, StateLogic.GhostLogic.lockedDown(s) ? FROZEN : span.over ? "It’s over: nothing in it changes now" : you === "helps" ? "Only whoever runs this game changes that" : "That can’t change now");
       const held = open[key];
-      if (typeof held === "object" && held.only && !held.only.some((v) => same(v, to))) throw new HttpError(409, "It can’t be put to that now");
+      if (typeof held === "object" && ((held.only && !held.only.some((v) => same(v, to))) || (typeof to === "number" && (to > (held.max ?? Infinity) || to < (held.min ?? -Infinity))))) throw new HttpError(409, "It can’t be put to that now");
       if (same(valueNow(s, key), to)) continue;
       lock = (await setOne(s, t, { seasonId, schedule, phases }, leagueId, laterStage(o))) ?? lock;
     }
