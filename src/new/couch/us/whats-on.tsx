@@ -17,6 +17,8 @@ export interface OnLine {
   name: ReactNode;
   /** How it stands, in words ("You're ahead of Riley, 31 to 22"), never two bare numbers; or who's in it. */
   says?: ReactNode;
+  /** Something to know before it's opened ("Book spoilers"), under how it stands. */
+  tag?: ReactNode;
   /** Something of yours to do in it: the dot. */
   due?: boolean;
   /** Its page; `onOpen` instead where a tap opens something over this one. */
@@ -58,6 +60,7 @@ export function GameLine({ x }: { x: OnLine }) {
             {typeof x.says === "string" ? unbroken(x.says) : x.says}
           </span>
         )}
+        {x.tag && <span className="mt-1.5 block">{x.tag}</span>}
       </span>
       {!x.end && (x.href || x.onOpen) && <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />}
     </>

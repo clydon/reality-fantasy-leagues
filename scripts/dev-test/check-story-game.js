@@ -6,7 +6,10 @@
 //     agreeing makes it everybody's;
 //   - one that's still open: Ada asks the couch, Rose is asked on Tonight, two agreeing settles it, the points follow; a tie waits on everybody else; nobody sure is nobody's;
 //   - one that's wrong: said so, asked, and put right;
-//   - the next episode opens with no results from anywhere, and the table adds up.
+//   - the next episode opens with no results from anywhere, and the table adds up;
+//   - a game out of the book has five of its own, says so to whoever could come in, and gives none of them to a game that isn't;
+//   - a game of one episode: waiting on its answers once it's been watched, nobody anywhere in it, not over; with them in, over, its reveal "3 of 5 right" and nothing of who went home, and
+//     Home, the Games tab and the finished games all have who won.
 //
 //   BASE=http://localhost:3152 node scripts/dev-test/check-story-game.js [--keep]
 //
@@ -171,6 +174,58 @@ const SPEC = { spec: 1, span: { from: 1, to: null }, get: { by: "none" }, score:
     const row = (name) => g?.table?.find((x) => x.name === name)?.total;
     // Ada said yes yes no yes no; it was yes yes no yes no: five. Rose yes no no no yes: two.
     check(g && row("Ada") === 5 && row("Rose") === 2, "the table: Ada 5, Rose 2", g ? { table: g.table?.map((x) => [x.name, x.total]) } : games);
+
+    // ---------- out of the book ----------
+    const [was] = await q("SELECT s.id, s.from_book FROM shows s JOIN show_seasons ss ON ss.show_id = s.id WHERE ss.id = $1", [fx.seasonId]);
+    const BOOK = { ...SPEC, ask: SPEC.ask.map((x) => ({ ...x, book: true })) };
+    const startIt = (who, spec, name) => as[who].call("POST", `${S}/start?couch=${fx.couchId}`, { spec, name, tell: false });
+    await q("UPDATE shows SET from_book = NULL WHERE id = $1", [was.id]);
+    const no = await startIt("ada", BOOK, "By the book");
+    check(no.status >= 400 && /book/i.test(JSON.stringify(no.body)), "a show that isn't from a book has no game out of one", no);
+    await q("UPDATE shows SET from_book = true WHERE id = $1", [was.id]);
+    const yes = await startIt("ada", { ...BOOK, span: { from: 2, to: null } }, "By the book");
+    const L3 = yes.body.leagueId;
+    check(yes.status === 200 && L3, "a show that is, does", yes);
+    const hersToo = await page("ada", 2, L3);
+    const plain = await page("ada", 2);
+    check(hersToo.body.book === true && hersToo.body.items.length === 5 && !hersToo.body.items.some((x) => plain.body.items.some((y) => y.id === x.id)), "it has five of its own", hersToo);
+    const [kept] = await q("SELECT count(*) FILTER (WHERE book)::int AS book, count(*)::int AS n FROM story_questions WHERE id = ANY($1::uuid[])", [hersToo.body.items.map((x) => x.id)]);
+    const [others] = await q("SELECT count(*) FILTER (WHERE book)::int AS book FROM story_questions WHERE id = ANY($1::uuid[])", [plain.body.items.map((x) => x.id)]);
+    check(kept.book === 5 && others.book === 0, "every one of them kept as the book's, and none in a game that isn't", { kept, others });
+    const toJoin = await as.mo.call("GET", `/api/couches/${fx.couchId}/games`);
+    const list = (toJoin.body.games ?? (toJoin.body.seasons ?? []).flatMap((s) => s.games)) || [];
+    check(list.find((x) => x.leagueId === L3)?.book === true && !list.find((x) => x.leagueId === L)?.book, "whoever could come in is told it's out of the book, and only there", list.map((x) => [x.name, x.book]));
+    await q("UPDATE shows SET from_book = $2 WHERE id = $1", [was.id, was.from_book]);
+
+    // ---------- one episode's game ----------
+    const night = await startIt("ada", { ...SPEC, span: { from: 2, to: 2 } }, "Just tonight");
+    const N = night.body.leagueId;
+    check(night.status === 200 && N, "a game of Episode 2 alone", night);
+    await as.rose.call("POST", `/api/couches/${fx.couchId}/games/${N}`, { action: "join", start: 2 });
+    const five = (await page("ada", 2, N)).body.items.map((x) => x.id);
+    const say = (who, says) => as[who].call("POST", `${S}/answers?league=${N}`, { episode: 2, answers: { see: Object.fromEntries(says.map((v, i) => [five[i], v ? "yes" : "no"])) } });
+    await say("ada", [1, 1, 1, 0, 0]);
+    await say("rose", [1, 0, 0, 0, 0]);
+    const first = (await seen("ada", 2)).body;
+    check(first.night?.leaves === false, "nobody goes home from a story", first.night);
+    const viewOf = async (who, id) => ((await as[who].call("GET", `${S}/games?couch=${fx.couchId}`)).body.games ?? []).find((x) => x.leagueId === id);
+    const waits = await viewOf("ada", N);
+    check(waits && !waits.over && waits.toGet?.episode === 2 && waits.toGet.of === 5, "watched, and nobody's said yet what happened: it isn't over, and its answers are there to get", waits && { over: waits.over, toGet: waits.toGet });
+    const mine = first.slides?.find((x) => x.leagueId === N);
+    const saidOn = mine?.game?.answers ?? mine?.answers ?? [];
+    check(saidOn.length === 5 && saidOn.every((x) => x.mark === "open" && /^Did /.test(x.ask)), "the reveal has what she said, each still open", saidOn);
+    const hubSays = async () => JSON.stringify((await as.ada.call("GET", `/api/couches/${fx.couchId}/hub`)).body);
+    check(/No points yet/.test(await hubSays()), "Home has nobody anywhere in it");
+    // yes, no, yes, no, no: four of Ada's five, four of Rose's... then one put her way: three of Rose's.
+    await q("UPDATE story_questions SET answer = CASE WHEN position IN (1, 2, 3) THEN 'yes' ELSE 'no' END, settled_by = 'gpt', settled_at = now() WHERE id = ANY($1::uuid[])", [five]);
+    const told = (await seen("rose", 2)).body.slides?.find((x) => x.leagueId === N);
+    const words = JSON.stringify([told?.night, told?.game]);
+    check(/3 of 5 right/.test(words) && (told?.game?.answers ?? told?.answers ?? []).filter((x) => x.mark === "right").length === 3, "with them in, the reveal says three of her five were right", words);
+    const over = await viewOf("ada", N);
+    const done = await as.ada.call("GET", `${S}/archive?couch=${fx.couchId}&record=1`);
+    const ended = (done.body.games ?? []).find((x) => x.leagueId === N);
+    check((!over || over.over) && ended && ended.ended === 2, "and it's over, with the finished games", { over: over?.over, games: done.body.games?.map((x) => [x.name, x.ended]) });
+    check(/You won by 2 points/.test(await hubSays()), "Home says she won it, and by how much");
     console.log(failures ? `\n${failures} FAILED` : "\nall held");
   } finally {
     if (!process.argv.includes("--keep")) await fixture.down(pool).catch((e) => console.error("down:", e.message));

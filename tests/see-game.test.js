@@ -55,7 +55,13 @@ test("an answer is a yes or a no to this episode's own questions", () => {
   assert.match(why({ a: "yes" }, new Set()), /no questions/i);
 });
 test("how it plays, said; and computer players answer all of them, never by the answers", () => {
-  assert.match(JSON.stringify(Spec.describeSpec(game(), {})), /yes or no's about it, the same for everyone: 1 point for each one right/);
+  const said_ = (g) => Spec.describeSpec(g, { show: "Scrubs" });
+  assert.equal(said_(game()).sentence, "A game for Scrubs: everyone says yes or no to five things that might happen in each episode, all season. A point for each right answer.");
+  assert.equal(said_({ ...game(), span: { from: 3, to: 3 } }).sentence, "A game for Scrubs: everyone says yes or no to five things that might happen in Episode 3. A point for each right answer.");
+  assert.equal(said_(game()).short.line, "All season · 5 yes or no's");
+  assert.ok(!said_(game()).rules.some((r) => /one question|book/i.test(r)), "never one question, nor the book where it isn't in it");
+  assert.ok(said_(game([{ ...SEE, book: true }])).rules.includes("They can come out of the book, so they can give away what's ahead."));
+  for (const g of [game(), game([{ ...SEE, book: true }]), { ...game(), span: { from: 3, to: 3 } }]) assert.equal(said_(g).rules.length, said_(g).ruleAt.length);
   assert.equal(A.botsWhy(game()), null);
 });
 test("on a story's season: graded for an episode with no results at all, a table of it, and only what the reader was handed", () => {
@@ -78,4 +84,68 @@ test("on a story's season: graded for an episode with no results at all, a table
   assert.deepEqual(points([one, [2, [{ id: "d", answer: null }]]]), { "see|1 ann": 2, "see|1 bo": 1 });
   assert.deepEqual(points([one, [2, [{ id: "d", answer: "yes" }]]]), { "see|1 ann": 2, "see|1 bo": 1, "see|2 ann": 1 });
   assert.equal(L.opensAt(s, SEE, 3), true, "each episode it plays");
+});
+
+// ---------- its end, and what the screens say of it ----------
+const jiti = require("jiti")(__filename, { alias: { "@": require("path").join(__dirname, "..", "src"), "@db": require("path").join(__dirname, "..", "db") } });
+test("its last episode's been: it isn't over while something it asked is open, and is once it's waited long enough", () => {
+  const s = S.defaultState();
+  S.updateSettings(s, "showId", "zt-story");
+  S.updateSettings(s, "wikiSeason", 1);
+  S.updateSettings(s, "leagueTypeId", Spec.madeAs(Spec.typeOf(game())));
+  s.players = [{ id: "ann", name: "Ann", color: "#000" }];
+  S.updateSettings(s, "setupComplete", true);
+  const night = { ...game(), span: { from: 2, to: 2 } };
+  assert.deepEqual(S.setGame(s, night, { ctx: CTX }), []);
+  for (let k = 1; k <= 3; k++) S.ensureEpisodeNumber(s, k, false);
+  assert.equal(S.gameOver(s), false, "it hasn't been on");
+  s.episodes.find((e) => e.number === 1).been = true;
+  assert.equal(S.gameOver(s), false, "the one before it has");
+  s.episodes.find((e) => e.number === 2).been = true;
+  assert.equal(S.gameOver(s), true);
+  s.storyWaits = { until: Date.now() + 60_000 };
+  assert.equal(S.gameOver(s), false, "nobody's said yet what happened");
+  s.storyWaits = { until: Date.now() - 1 };
+  assert.equal(S.gameOver(s), true);
+  assert.ok(S.StatsLogic.stampedKeys().includes("storyWaits") && S.StatsLogic.stampedKeys().includes("been"), "stamped, never saved");
+});
+test("an episode nobody's said anything of has no number, and the ones after it still add up", () => {
+  const { playsOf } = jiti("../src/lib/game/game-plays.ts");
+  const s = S.defaultState();
+  S.updateSettings(s, "leagueTypeId", Spec.madeAs(Spec.typeOf(game())));
+  assert.deepEqual(S.setGame(s, game(), { ctx: CTX }), []);
+  for (let k = 1; k <= 3; k++) (S.ensureEpisodeNumber(s, k, false).been = true);
+  const plays = playsOf(s, { rows: [{ playerId: "ann", picks: [], weeks: [] }], through: 3, outside: new Map([["ann", new Map([[1, 4], [3, 2]])]]), open: [2] });
+  assert.deepEqual(plays.rows.ann.map((x) => [x.episode, x.points, x.total]), [[1, 4, 4], [2, null, null], [3, 2, 6]]);
+});
+test("nobody's anywhere in it till something's in: said so, never tied first", () => {
+  const { nothingIn } = jiti("../src/lib/game/glance.ts");
+  const table = [{ total: 0 }, { total: 0 }];
+  assert.equal(nothingIn({ table, toGet: { episode: 1, of: 5 } }), true);
+  assert.equal(nothingIn({ table }), false, "any other game nobody's scored in");
+  assert.equal(nothingIn({ table: [{ total: 3 }, { total: 0 }], toGet: { episode: 2, of: 5 } }), false, "the first episode's are in, and this one's aren't");
+});
+test("a night of it, told: each its own question, in the past, the open ones among them", () => {
+  const { apart } = jiti("../src/lib/server/answers.ts");
+  const q = {
+    id: "see", ask: "Will we see it?", answer: "see", points: 1, status: "closed", mine: { a: "yes", b: "yes", c: "no" }, verdict: { state: "known", right: [], each: {} },
+    see: [{ id: "a", question: "Does Harry get a letter?", answer: "yes" }, { id: "b", question: "Does somebody get hurt?", answer: "no" }, { id: "c", question: "Does it end on a cliffhanger?", answer: null }],
+    people: [{ playerId: "p1", you: true, answer: { a: "yes", b: "yes", c: "no" }, right: true, earned: 1 }, { playerId: "p2", you: false, answer: { b: "no" }, right: true, earned: 1 }],
+  };
+  const d = apart({ questions: [q, { id: "x", status: "open", see: null }] });
+  assert.deepEqual(d.questions.map((x) => x.id), ["see:a", "see:b", "see:c", "x"]);
+  assert.deepEqual(d.questions.slice(0, 3).map((x) => [x.ask, x.verdict.state, x.people.map((p) => p.right)]), [
+    ["Did Harry get a letter?", "known", [true, null]],
+    ["Did somebody get hurt?", "known", [false, true]],
+    ["Did it end on a cliffhanger?", "waiting", [null, null]],
+  ]);
+  assert.equal(apart({ questions: [{ ...q, status: "open" }] }).questions.length, 1, "before it's closed, they're one");
+});
+test("the book's among what it could have, on a show that's from one alone", () => {
+  const C = require("../src/lib/game/start-gallery/index.js");
+  const { extrasOf } = jiti("../src/lib/game/game-levers.ts");
+  const pg = (book) => C.pageFacts({ ctx: { ...CTX, book, couch: 3 }, pack: { cast: [] } }, { show: "Scrubs" });
+  const spec = C.baseSpec(C.BASES.find((b) => b.id === "see"), { from: 1, to: null }, pg(true));
+  assert.deepEqual([extrasOf(C, spec, pg(true)).includes("book"), extrasOf(C, spec, pg(false)).includes("book")], [true, false]);
+  assert.equal(C.applyChange(spec, "book", pg(true)).ask[0].book, true);
 });

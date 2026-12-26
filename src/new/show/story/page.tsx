@@ -18,7 +18,7 @@ import { ShowArt } from "../../ui/show-bar";
 import { toast } from "../../ui/toast";
 import { BookTag } from "./book-tag";
 import { GetAnswers } from "./get-answers";
-import { STORY_OWNS, STORY_PAGE } from "./open";
+import { doneGetting, isGetting, STORY_OWNS, STORY_PAGE } from "./open";
 import { answerLine, listOf, namesOf, waitingLine } from "./words";
 
 // "Will we see it?" (docs/PLAN-story-games.md; drawn in src/new/dev/scripted-lab/, the shape: docs/design-round/scripted-games-shape.md). One page an episode, pushed over whatever you're on:
@@ -357,8 +357,10 @@ function After({ d, seasonId }: { d: StoryPage; seasonId: string }) {
   const after = useAfterStory();
   /** The one tapped into. */
   const [one, setOne] = useState<string | null>(null);
+  /** Opened to get them (the reveal's end, Tonight's row): asked for at once. */
+  const [first] = useState(() => isGetting(d.leagueId, d.episode) && d.you && !d.got && !d.getting && d.items.some((t) => !t.answer && !t.none));
   /** ChatGPT's sheet: everything open, or one alone. */
-  const [get, setGet] = useState<{ one: string | null } | null>(null);
+  const [get, setGet] = useState<{ one: string | null } | null>(() => (first && !d.bot ? { one: null } : null));
   /** The couch being asked: these, a card each. */
   const [asking, setAsking] = useState<string[] | null>(null);
   const open = d.items.filter((t) => !t.answer && !t.none);
@@ -373,6 +375,13 @@ function After({ d, seasonId }: { d: StoryPage; seasonId: string }) {
   // Our bot's to ask where it can be; else yours, by its link.
   const askGpt = (id: string | null) => (d.bot ? void gpt.run(() => storyApi.get(seasonId, d.leagueId, d.episode, id ? { one: id } : {}).then(() => after(seasonId, d.leagueId))) : setGet({ one: id }));
   const waiting = open.length > 0 && !toSay.length;
+  useEffect(() => {
+    doneGetting();
+    if (!first || !d.bot) return;
+    const go = setTimeout(() => askGpt(null), 0);
+    return () => clearTimeout(go);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- as it opens
+  }, []);
   return (
     <>
       <div className="px-4 pt-3" data-story-state={d.getting ? "getting" : !d.got ? "none" : open.length ? "open" : "done"}>

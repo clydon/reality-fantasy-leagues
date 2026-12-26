@@ -12,6 +12,7 @@ import { Seat } from "../../couch/us/seat";
 import type { GameView } from "../../data";
 import { NavLink } from "../../nav";
 import { gameLine } from "../board";
+import { BookTag, isBookGame } from "../story/book-tag";
 import type { ShowData } from "../use-show";
 import { Hands } from "./hands";
 import { NightMark } from "./marks";
@@ -45,6 +46,7 @@ export function OurGame({ show, g, name, me, ep, href, nameFor, says }: { show: 
         </span>
         {go}
       </span>
+      {isBookGame(g) && <BookTag small className="mt-1.5" />}
       {people.length > 0 && (
         <span data-our-lines={shown.length} className="mt-2 grid gap-1">
           {shown.map((p) => {

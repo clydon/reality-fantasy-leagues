@@ -13,7 +13,7 @@ import { chipsOf, type PageModel, type StripM } from "@/lib/game/game-page/model
 import { has } from "@/lib/game/game-page/compile";
 import { timesWords } from "@/lib/game/game-plays";
 import type { GameView } from "@/lib/game/game-view";
-import { awardsOf, bestWords, firstName, glanceOf, goneBefore, num, ord, pickedOf, playsOf, plural, rec, recordWords, seasonWinnerOf, signed, tabsOf, type GlanceM, type GPerson, type TabKey } from "@/lib/game/glance";
+import { awardsOf, bestWords, firstName, glanceOf, goneBefore, nothingIn, num, ord, pickedOf, playsOf, plural, rec, recordWords, seasonWinnerOf, signed, tabsOf, TO_COME, type GlanceM, type GPerson, type TabKey } from "@/lib/game/glance";
 import { comingTime, lockTime } from "../clock";
 import { whoAt } from "@/lib/game/next-up";
 import { headerWords, howWonWords, lastedWords, livesWords, placeWords, poolSeat, standingWords, type PoolSeat } from "@/lib/game/pool-words";
@@ -44,6 +44,7 @@ import { answerWords, CallsBoard, rankingOf, RankingRows, offReason, rowsFit, Se
 import { CallResultLine, CallRows, CallsSaid, type CallTarget } from "./calls";
 import { Face } from "./parts";
 import { YourAnswers } from "./your-answers";
+import { BookTag, isBookGame } from "./story/book-tag";
 import { StoryInline } from "./story/page";
 import { onlyStory } from "./story/open";
 import { PersonTile, ScoreSpark, Spark, useLook } from "./people-look";
@@ -150,7 +151,8 @@ export function LeaguePage(p: LeagueProps) {
   const me = useMeMaybe();
   const { show, wg } = p;
   const gl = glanceOf(wg, { next: show.upNext?.number ?? null, watcher: !!p.watcher });
-  const behind = !!p.reveal && (p.week?.tone === "behind" || p.week?.tone === "early");
+  // (One whose last episode you've seen waits on its answers, never on you: docs/PLAN-story-games.md.)
+  const behind = !!p.reveal && (p.week?.tone === "behind" || p.week?.tone === "early") && !(wg.toGet && wg.to !== null && wg.through >= wg.to);
   // Over (slice 4, the lifecycle's Final): the first tab is Final, the header's line the result. Someone behind keeps the behind state
   // (their copy isn't over until they've seen the finale). A watcher too (lane 1 part 5): the look-in, never Join once it's over.
   const final = wg.over && !behind;
@@ -321,6 +323,7 @@ function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: 
           // The game's sentence while it hasn't scored for you yet (the spec's "until your first move").
           sentence={p.firstVisit && g.sentence ? g.sentence : null}
           onAway={p.onAway}
+          tag={isBookGame(wg) ? <BookTag /> : null}
         />
         {/* Before its first result, the rule it's played by as its pictures (round e2r, R3); else the twists' chips under the kind line. */}
         {p.firstVisit && !wg.over && p.lifeCard !== "before" && rulePicsOf(wg, p.roles ? { name: p.roles.roles.name, count: p.roles.roles.count } : null).length > 0 ? (
@@ -411,7 +414,9 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
   const pool = you && gl.design.value === "streak" ? poolOf(wg, show) : null;
   const poolMe = pool && you ? (pool.by.get(you.playerId) ?? null) : null;
   let tally: TallyItem[] | null = null;
-  if (pool && poolMe && you) {
+  // (Nobody's anywhere till something's in: docs/PLAN-story-games.md.)
+  if (you && !wg.over && nothingIn(wg)) bold = TO_COME;
+  else if (pool && poolMe && you) {
     const first = Math.max(1, wg.from ?? 1);
     const alone = gl.field.length === 1;
     tally = poolTally(poolMe, pool.livesOf);
@@ -1660,7 +1665,8 @@ function RecapLine({ show, wg, gl, news, second, onTab }: LeagueProps & { gl: Gl
   const bankQ = useGameQuestions(show.header?.seasonId ?? null, wg.leagueId, null, wg.page.facts.bank != null && !!gl.you);
   const night = bankQ.data?.bank?.nights.find((x) => x.episode === L.ep) ?? null;
   // Nothing before the game's own start (lane 3 part 5: "Ep 5: 0 points · T1" on a game that starts with Ep 6).
-  if (L.ep < 1 || L.ep < (wg.from ?? 1) || (!gl.you && gl.design.measure !== "hearts")) return null;
+  // (Nor of an episode whose answers are still to be got.)
+  if (L.ep < 1 || L.ep < (wg.from ?? 1) || wg.toGet?.episode === L.ep || (!gl.you && gl.design.measure !== "hearts")) return null;
   // Out of a pool before this episode (round e3p): it wasn't your night at all, never "your pick went home" and no place.
   const poolMe = gl.you ? poolOf(wg, show)?.by.get(gl.you.playerId) : null;
   const wasOut = !!poolMe && poolMe.out != null && poolMe.out < L.ep;

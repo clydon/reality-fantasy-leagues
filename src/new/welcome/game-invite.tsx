@@ -11,6 +11,7 @@ import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
 import { Avatar, Wordmark } from "../ui/bars";
 import { Btn, BtnLink } from "../ui/parts";
+import { BookDoor } from "../show/story/book-tag";
 import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { InviteWayIn } from "./invite";
@@ -162,6 +163,7 @@ export function GameInvite({ code, inv, g, season, way, welcome }: { code: strin
       </section>
       <section className="px-4 pt-2">
         {doing && <p className="text-num font-extrabold leading-tight tracking-[-0.01em]">{doing}.</p>}
+        {g.book && <BookDoor className="mt-3" />}
         {who && (
           <p data-invite-playing className="mt-3 flex items-center gap-2.5 text-body-small text-muted-foreground">
             {inv.just ? <Faces people={faces} size={30} apart /> : (
@@ -218,7 +220,7 @@ export function GameInvite({ code, inv, g, season, way, welcome }: { code: strin
           {!playing && !closed && !asked && (
             <p className="mt-3 text-center text-body-small leading-snug text-muted-foreground">
               {/* (A sport's live: there's no episode of it to be on.) */}
-              {[from && `It starts with Episode ${from}.`, !season.sportsLeague && "Nothing past the episode you\u2019re on ever shows.", !inv.onIt && !inv.just && `You\u2019ll join ${inv.couch.name}, the group playing it.`].filter(Boolean).join(" ")}
+              {[from && `It starts with Episode ${from}.`, !season.sportsLeague && !g.book && "Nothing past the episode you\u2019re on ever shows.", !inv.onIt && !inv.just && `You\u2019ll join ${inv.couch.name}, the group playing it.`].filter(Boolean).join(" ")}
             </p>
           )}
         </div>

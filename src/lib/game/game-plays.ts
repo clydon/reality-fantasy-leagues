@@ -128,6 +128,8 @@ export interface PlaysIn {
   through: number;
   /** What the server counted outside the state, each episode's by player (a game of questions, Weekly Calls, bingo). */
   outside?: Map<string, Map<number, number>> | null;
+  /** Of those, the episodes nothing's settled for yet (GameCalls.open): their squares have no number. */
+  open?: number[];
   /** The next episode's moves in, by player (a lineup, a pick: weekProgress; a game of questions: the server's), else null. */
   next?: { episode: number; set: Record<string, boolean | null> } | null;
   coop?: CoopWalk | null;
@@ -157,6 +159,7 @@ export function playsOf(view: LeagueState, i: PlaysIn): GamePlays {
       const mine = i.outside.get(id);
       let run = 0;
       for (const n of episodes) {
+        if (i.open?.includes(n)) continue;
         const p = mine?.get(n) ?? 0;
         run += p;
         points.get(id)!.set(n, p);

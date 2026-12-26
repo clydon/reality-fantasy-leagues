@@ -165,8 +165,12 @@ function readStory(book, address) {
   for (const tok of part('a').replace(/^EP_/i, '').split(',').filter(Boolean)) {
     const key = byCode.get(tok.slice(0, 2).toUpperCase());
     const says = { y: 'yes', n: 'no', u: 'unknown' }[tok.slice(2, 3).toLowerCase()];
-    if (!key || !says) out.problems.push(`no such answer: ${tok}`);
-    else ((episode[key] = says), n++);
+    if (!key || !says) {
+      out.problems.push(`no such answer: ${tok}`);
+      continue;
+    }
+    episode[key] = says;
+    n++;
   }
   if (!n) return { ...out, episode, refused: 'part', problems: ['the address has no answers after it'] };
   const why = {};

@@ -1560,6 +1560,8 @@ export function clockMoments(s: LeagueState, clock?: SeasonClock): number[] {
     const host = hosts ? StateLogic.HostLogic.closesAt(s, ep.number) : null;
     if (host !== null) out.push(host);
   }
+  // (A story's last episode still open: the game's over then, whatever's in.)
+  if (s.storyWaits) out.push(s.storyWaits.until);
   const W = StateLogic.WaiverLogic;
   const week = W.enabled(s) ? W.current(s) : null;
   if (week) {

@@ -21,6 +21,7 @@ import { Face } from "../show/parts";
 import { faceIn, first, openMoves } from "../show/moves";
 import { playsNextLine, RevealAsk } from "../show/reveal-ask";
 import { placeChips, type RulerChip } from "../show/ruler-chips";
+import { BookDoor, BookTag } from "../show/story/book-tag";
 
 // Joining a game on the couch (docs/PLAN-new-design.md step 9; the mock's round2.js joinRoute, catchupSheet, catchupStrip
 // and catchupStep): each game says who may join it (anyone on the couch, ask first, or nobody new), a game underway asks
@@ -131,6 +132,7 @@ export function JoinGameRow({ couchId, g, strong, said, onJoin }: { couchId: str
         {g.players > 0 && <span className="type-small text-muted-foreground">{g.players} playing</span>}
       </div>
       {g.does && <p className="mt-1.5 type-sub">{g.does}</p>}
+      {g.book && <BookTag small className="mt-1.5" />}
       {!said && <p className="mt-1 type-small text-muted-foreground">{joinLine(g)}</p>}
       <div className="mt-2.5 flex items-center gap-3">
         {g.you?.playing ? (
@@ -384,6 +386,7 @@ export function JoinStart({ door, game, inPlace, onJoined, noPlaying = false, la
   if (!canJoin)
     return (
       <div data-join-ask className="flex flex-col gap-4">
+        {game.book && <BookDoor said={inPlace} />}
         {!noPlaying && <PlayingRow people={people} />}
         {game.you?.asked ? (
           <div className="flex items-center gap-3">
@@ -508,6 +511,7 @@ export function JoinStart({ door, game, inPlace, onJoined, noPlaying = false, la
     }
   return (
     <div data-join-start className="flex flex-col gap-4">
+      {game.book && <BookDoor said={inPlace} />}
       {!noPlaying && <PlayingRow people={people} />}
       {game.underway && !game.sport && me && <JoinRuler latest={latest} mark={Math.min(mark, latest)} next={latest + 1} me={me} groups={groups} />}
       <div className="flex flex-col gap-2">

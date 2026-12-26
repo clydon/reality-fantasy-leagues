@@ -16,6 +16,7 @@ import { makeCode, normalizeCode } from "./codes";
 import { askedBack, couchMembers, ensureOwner, leftWithGames, newCouch, requireCouch } from "./couches";
 import { pool, HttpError, withLeagueLock } from "./db";
 import { lateStages, seatIn } from "./stages";
+import { takesBook } from "./story-key";
 import { followLeagueProgress } from "./follows";
 import { gameAt, type GameCode } from "./game-invites";
 import type { MakeAsk } from "@/lib/sports/make-game";
@@ -343,6 +344,8 @@ export interface JoinGame {
   gameType: string;
   /** What it has you do, in a line (does-line.ts): only on an invite, which somebody who's never played reads. */
   does?: string | null;
+  /** Its questions come out of the book the show's from, so they can give away what's ahead ("Book spoilers"). */
+  book?: boolean;
   /** A game of public picks (docs/PLAN-sports-couch.md C1, C2): a rivalry's or a fan's call, joined by picking on its card. */
   picked?: "rivalry" | "call" | null;
   /** A question on one game (src/lib/sports/game-asks.ts: the total, a part's winner, the most): its question's id, joined by answering. */
@@ -480,6 +483,7 @@ async function couchGameList(viewer: SessionUser | null, couchId: string, { says
       on: g.on,
       gameType: g.gameType,
       ...(says ? { does: doesLine(StateLogic.gameOf(s), g.on || StateLogic.endEpisode(s) === StateLogic.startEpisode(s) ? null : "episode") } : {}),
+      ...(takesBook(s) ? { book: true } : {}),
       picked: pickedKindOfGame(StateLogic.gameOf(s), StateLogic.AnswerLogic.questions(s)),
       ask: askIdOf(StateLogic.gameOf(s)),
       seasonId: g.seasonId,

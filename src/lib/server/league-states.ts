@@ -1,6 +1,9 @@
 import type { LeagueState } from "@/lib/game/types";
 import { copyState } from "@/lib/game/copy-state.js";
+import StateLogic from "@/lib/game/state-logic.js";
+import * as Spec from "@/lib/game/game-spec";
 import { pool } from "./db";
+import { stampBeen } from "./story-been";
 import { frozenForChecks } from "./request-once";
 
 // A league's state is 20-40 KB (a MB on a long season), and the polls read the same few every few seconds (the league poll,
@@ -25,6 +28,8 @@ function remember(id: string, hash: string, state: LeagueState) {
 export async function leagueStates(ids: string[]): Promise<Map<string, LeagueState>> {
   const out = await readStates(ids);
   for (const [id, state] of out) out.set(id, copyState(state));
+  // (A story has no results to be stored: which of its episodes have been is the clock's, so it's put on whoever's copy asks about them.)
+  await Promise.all([...out].filter(([, s]) => StateLogic.AnswerLogic.questions(s).some(Spec.isSee)).map(([id, s]) => stampBeen(pool, s, id).catch((e) => console.error(`[league-states] ${id}'s episodes that have been:`, e))));
   return out;
 }
 

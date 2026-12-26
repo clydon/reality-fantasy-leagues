@@ -28,6 +28,7 @@ import { latestSeen, quickName } from "../night";
 import { oneGame } from "../this-week";
 import { episodesOf, seasonOver, type ShowData } from "../use-show";
 import { SeasonWon } from "../../won/page";
+import { BookTag, isBookGame } from "../story/book-tag";
 import { openStartGame } from "../../couch/start-game";
 import { useOpenWatch } from "../watch-open";
 import { askOf, resultOf, resultWords, startWords } from "../whats-on";
@@ -106,10 +107,10 @@ export function UsTab({ show, others, drafts, extras }: { show: ShowData; /** Th
   const lines: { long: Length; from: number | null; to: number | null; x: OnLine }[] = [
     // (One you could still join is its own line, with Join on it.)
     ...together.filter((g) => !joins.some((j) => j.leagueId === g.leagueId)).map((g) => ({ long: lengthOf(g, total), from: g.from, to: g.to, x: { id: g.leagueId, name: nameOf(g), whole: <OurGame show={show} g={g} name={oneGame(g) ? quickName(nameOf(g)) : nameOf(g)} me={me} ep={seen} href={hrefOf(g)} nameFor={nameFor} says={saysOf(g)} /> } })),
-    ...rest.map((g) => ({ long: lengthOf(g, total), from: g.from, to: g.to, x: { id: g.leagueId, name: oneGame(g) ? quickName(nameOf(g)) : nameOf(g), says: gameLine(show, g, !!draftOf(g)).fact, href: paths.gamePage(seasonId, g.leagueId) } })),
+    ...rest.map((g) => ({ long: lengthOf(g, total), from: g.from, to: g.to, x: { id: g.leagueId, name: oneGame(g) ? quickName(nameOf(g)) : nameOf(g), says: gameLine(show, g, !!draftOf(g)).fact, tag: isBookGame(g) ? <BookTag small /> : undefined, href: paths.gamePage(seasonId, g.leagueId) } })),
     ...joins.map((j) => {
       const span = j.span ?? { from: null, to: null };
-      return { long: lengthOf(span, total), from: span.from, to: span.to, x: { id: j.leagueId, name: j.span && j.span.from === j.span.to ? quickName(j.name) : j.name?.trim() || j.gameName, says: j.span && j.span.from === j.span.to ? askOf(j) : startWords(j, E, show.words.names), href: paths.gamePage(seasonId, j.leagueId), end: couchId ? <JoinButton couchId={couchId} g={j} onJoin={setToJoin} /> : undefined } };
+      return { long: lengthOf(span, total), from: span.from, to: span.to, x: { id: j.leagueId, name: j.span && j.span.from === j.span.to ? quickName(j.name) : j.name?.trim() || j.gameName, says: j.span && j.span.from === j.span.to ? askOf(j) : startWords(j, E, show.words.names), tag: j.book ? <BookTag small /> : undefined, href: paths.gamePage(seasonId, j.leagueId), end: couchId ? <JoinButton couchId={couchId} g={j} onJoin={setToJoin} /> : undefined } };
     }),
   ];
   const label = (long: Length, xs: typeof lines): string => {
@@ -182,7 +183,7 @@ export function UsTab({ show, others, drafts, extras }: { show: ShowData; /** Th
           {alone}
         </section>
       ) : (
-        !lines.length && <NobodyYet show={show} />
+        !lines.length && !ended.length && <NobodyYet show={show} />
       )}
       <WhatsOn
         title={over ? "What we played" : undefined}

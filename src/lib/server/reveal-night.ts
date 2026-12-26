@@ -58,7 +58,8 @@ export async function revealNight(user: SessionUser, seasonId: string, couchId: 
     ...(sprung ? { sprung } : {}),
     ...(boards.length ? { boards } : {}),
     ...(turn ? { began: { name: turn.label, about: turn.about ?? null, groups: [...groups].map(([name, people]) => ({ name, colour: f.colours[name.toLowerCase()] ?? null, people })) } } : {}),
-    leaves: goingHomeEachEpisode(f.book.blocks) || told.filter((e) => (e.events ?? []).length).length * 2 >= told.length,
+    // (Nobody's sent home from a story, and with nothing told yet there's nothing to go by.)
+    leaves: !(f.book.blocks.kind === "series" && f.book.blocks.start === "scripted") && (goingHomeEachEpisode(f.book.blocks) || (told.length > 0 && told.filter((e) => (e.events ?? []).length).length * 2 >= told.length)),
   };
 }
 

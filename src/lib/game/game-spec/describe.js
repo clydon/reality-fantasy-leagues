@@ -304,6 +304,10 @@ const ticketIn = (q, s) => ticketOf((s ? linesOf(s) : []).find((x) => x.id === q
 /** People named whose stats add up (Pick a few). */
 const isSum = (q) => isObj(q.settle) && q.settle.by === 'stat' && q.settle.take === 'sum';
 const namesSeveral = (q) => NAMES.includes(q.answer) && isInt(q.pick, 2) && q.each === undefined;
+/** docs/PLAN-story-games.md: how many yes or no's an episode has, and whether they're all a game asks. */
+const SEES = 5;
+const isSee = (q) => isObj(q) && q.answer === 'see';
+const onlySee = (asks) => asks.length > 0 && asks.every(isSee);
 function questionPhrase(q) {
   const text = askOf(q).replace(/\?$/, '');
   const lower = /^[A-Z][a-z]/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text;
@@ -616,8 +620,12 @@ function sentenceParts(s, w) {
     // C7: each line of the card a question.
     const card = cardOf(s);
     const n = asks.reduce((k, q) => k + questionLines(q, s), 0);
-    put(`everyone answers ${say(n)} ${n === 1 ? 'question' : 'questions'} before ${one ? `${w.Part} ${first}` : askWhen(asks, w)}`, 'ask');
-    if (n) put(`: ${listOf(asks.map((q) => (isCardQuestion(q) ? cardPhrase(q, card) : questionPhrase(q))))}`, 'ask');
+    // docs/PLAN-story-games.md: an episode's yes or no's are what might happen in it, never "one question".
+    if (onlySee(asks)) put(`everyone says yes or no to ${say(SEES)} things that might happen in ${one ? `${w.Part} ${first}` : `each ${w.part}`}`, 'ask');
+    else {
+      put(`everyone answers ${say(n)} ${n === 1 ? 'question' : 'questions'} before ${one ? `${w.Part} ${first}` : askWhen(asks, w)}`, 'ask');
+      if (n) put(`: ${listOf(asks.map((q) => (isCardQuestion(q) ? cardPhrase(q, card) : questionPhrase(q))))}`, 'ask');
+    }
     spanSaid = one;
   } else {
     put('nothing to pick', 'get');
@@ -1857,10 +1865,15 @@ function rulesOf(s, w) {
     at(each ? 'each' : 'start');
     // A bracket alone is filled in, not answered (lane 6 part 27).
     const bracketOnly = s.ask.length === 1 && s.ask[0].answer === 'bracket';
-    rules.push(`${teamParts(s) ? 'No draft.' : 'No draft, no team.'} ${bracketOnly ? 'Fill in a bracket' : `Answer ${say(asked)} ${asked === 1 ? 'question' : 'questions'}`}${each ? '' : ` before ${askWhen(s.ask, w)}`}:`);
+    const sees = onlySee(s.ask);
+    if (sees) {
+      const q = s.ask[0];
+      rules.push(`${teamParts(s) ? 'No draft.' : 'No draft, no team.'} Say yes or no to ${say(SEES)} things that might happen in ${its === 'the' ? 'the' : 'each'} ${w.part}, the same for everyone. ${cap(pointsWord(q.points))} for each one right.`);
+      if (q.book) rules.push(`They can come out of the book, so they can give away what's ahead.`);
+    } else rules.push(`${teamParts(s) ? 'No draft.' : 'No draft, no team.'} ${bracketOnly ? 'Fill in a bracket' : `Answer ${say(asked)} ${asked === 1 ? 'question' : 'questions'}`}${each ? '' : ` before ${askWhen(s.ask, w)}`}:`);
     if (card && card.of.length && Number.isInteger(card.each) && s.ask.some(isCardQuestion)) rules.push(cardSentence(card, w), ...hostRules(card, w));
     const bank = bankOf(s);
-    for (const q of s.ask) {
+    for (const q of sees ? [] : s.ask) {
       at(each && q.asked !== 'once' ? 'each' : 'start');
       rules.push(questionRule(q, w, each, s.ask, bank, s));
     }
@@ -2146,6 +2159,7 @@ function holdShort(s, w) {
   if (asks.length === 1 && asks[0].answer === 'bracket') return 'Pick every round';
   // A question naming a few people (Pick a few) is said as what you do too: "Pick 3".
   if (asks.length === 1 && NAMES.includes(asks[0].answer) && isInt(asks[0].pick, 2) && !asks[0].each) return `Pick ${asks[0].pick}`;
+  if (onlySee(asks)) return `${SEES} yes or no's`;
   return !asks.length ? 'Questions' : asks.length === 1 ? '1 question' : `${asks.length} questions`;
 }
 

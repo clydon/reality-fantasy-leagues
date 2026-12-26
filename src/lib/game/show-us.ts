@@ -2,7 +2,7 @@
 // from what the server already answers for this tab (GameView, cut at the reader's own episode), so there's nothing here to hold back. Pure
 // (tests/show-us.test.js); src/new/show/us/ draws it.
 import type { GameView, TableRow } from "./game-view";
-import { goneBefore, num, recordWords, type GlanceM } from "./glance";
+import { goneBefore, nothingIn, num, recordWords, type GlanceM } from "./glance";
 import { amountOf } from "./modules";
 
 /** The couch's people in a game: never its bots. */
@@ -11,7 +11,7 @@ export const usIn = (g: Pick<GameView, "table">): TableRow[] => g.table.filter((
 export const anyShared = (games: Pick<GameView, "table" | "stageOf" | "archived">[]): boolean => games.some((g) => !g.stageOf && !g.archived && usIn(g).length > 1);
 /** It has counted an episode, as far as the reader's seen: there's a place to have. Never one that's all of you against the show, where nobody's ahead of
  *  anybody. */
-export const counting = (g: Pick<GameView, "from" | "through" | "drafting" | "coop" | "table">): boolean => g.from !== null && g.through >= g.from && !g.drafting && !g.coop && g.table.length > 0;
+export const counting = (g: Pick<GameView, "from" | "through" | "drafting" | "coop" | "table"> & Partial<Pick<GameView, "toGet">>): boolean => g.from !== null && g.through >= g.from && !g.drafting && !g.coop && g.table.length > 0 && !nothingIn(g);
 
 /** Everybody in it's on one place (nothing scored, or nobody's slipped): nobody's first, so nobody's said to be. */
 export const allLevel = (g: Pick<GameView, "table">): boolean => g.table.length > 1 && g.table.every((r) => r.place === g.table[0].place);

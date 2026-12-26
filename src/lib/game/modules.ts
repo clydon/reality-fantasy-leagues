@@ -4,7 +4,7 @@ import { matchOf, type MatchIn } from "./match-words";
 import { LEVEL_WORDS, runWords, wonFinal } from "./playoff-runs";
 export { matchOf, roundName, type MatchIn } from "./match-words";
 import type { GamePage } from "./game-page/compile";
-import { GLANCE, num, seasonWinnerOf, type GlanceDesign, type GlanceM } from "./glance";
+import { GLANCE, nothingIn, num, seasonWinnerOf, TO_COME, type GlanceDesign, type GlanceM } from "./glance";
 export { bestWords } from "./glance";
 import type { GameView } from "./game-view";
 import { nextUp, whoAt } from "./next-up";
@@ -931,6 +931,7 @@ function aloneYard(g: Partial<Pick<GameView, "plays" | "through">>, yard: string
 
 /** The lead's words for a game as its production read gives it (Tonight, the Games tab, the page: glance.ts). */
 export function glanceLead(gl: Pick<GlanceM, "field" | "design" | "now"> & Partial<Pick<GlanceM, "lines">>, g: Pick<GameView, "page" | "matchups" | "coop" | "table"> & Partial<Pick<GameView, "twists" | "teams" | "cast" | "calls" | "plays" | "through">>): LeadWords {
+  if (nothingIn(g)) return { line: TO_COME, chip: "", watcher: TO_COME, fact: TO_COME };
   // Lane 5, C13: a game of season calls before a point: no place, your winner and whether they're still in (every view's lead).
   const winner = g.cast && g.calls ? seasonWinnerOf({ page: g.page, cast: g.cast, calls: g.calls }) : null;
   if (winner && !gl.field.some((p) => p.value !== 0)) {

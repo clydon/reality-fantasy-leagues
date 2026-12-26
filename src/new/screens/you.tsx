@@ -11,6 +11,7 @@ import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
 import { PageHeader, Wordmark } from "../ui/bars";
 import { Btn, BtnLink, EmptyState, SectionHead } from "../ui/parts";
+import { BookTag } from "../show/story/book-tag";
 import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { GameInvite, GameInviteLoading, invitedGame } from "../welcome/game-invite";
@@ -149,6 +150,7 @@ export function JoinScreen({ code, way, welcome, game = null, just = false }: { 
                         {g.players > 0 && <span className="type-small text-muted-foreground">{g.players} playing</span>}
                       </div>
                       {g.does && <p className="mt-1.5 type-sub">{g.does}</p>}
+                      {g.book && <BookTag small className="mt-1.5" />}
                       {!one && <p className="mt-1 type-small text-muted-foreground">{joinLine({ ...g, you: null })}</p>}
                     </li>
                   ))}

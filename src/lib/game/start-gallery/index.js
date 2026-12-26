@@ -1638,7 +1638,7 @@ const CHANGES = [
   },
   {
     // docs/PLAN-story-games.md: only on a show that's from one, and only for an episode's yes or no's; the game says so wherever it's shown.
-    id: 'book', row: 'play', kinds: ['asks'], name: 'The book too', line: 'Questions out of the book. It can give things away', icon: 'book',
+    id: 'book', row: 'play', kinds: ['questions'], name: 'The book too', line: 'Questions out of the book. It can give things away', icon: 'book',
     fits: (s, pg) => fitsOr(asks(s).some((q) => q.answer === 'see') && !!(pg && pg.ctx && pg.ctx.book), 'This show isn\'t from a book'),
     on: (s) => asks(s).some((q) => q.answer === 'see' && q.book === true),
     apply: (s) => ({ ...s, ask: asks(s).map((q) => (q.answer === 'see' ? { ...q, book: true } : q)) }),

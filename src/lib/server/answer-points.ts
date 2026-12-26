@@ -431,7 +431,19 @@ export async function leagueAnswers(o: { leagueId: string; state: LeagueState; p
   // table reads who's out from the walk (gameView puts it on its copy of the league).
   // Graded once, for the table (unless its walk has the points), the bot's line and (U1 step 2b) the season grid's squares.
   const graded = StateLogic.AnswerLogic.grade(w.view, w.rows, w.facts);
-  return { right: pointsOf(w, w.walk && !w.facts.bot ? null : graded), move: null, walk: w.walk, bot: botLine(w, graded), episodes: episodesOfEarned(graded.earned), next: answersIn(w), asked: askedNights(w.view, w.rows, graded, w.facts) };
+  return { right: pointsOf(w, w.walk && !w.facts.bot ? null : graded), move: null, walk: w.walk, bot: botLine(w, graded), episodes: episodesOfEarned(graded.earned), ...storyOpen(w), next: answersIn(w), asked: askedNights(w.view, w.rows, graded, w.facts) };
+}
+
+/** docs/PLAN-story-games.md: on a game that asks an episode's yes or no's and nothing else, the episodes nobody's said yet what happened in; and the last one you've seen, where it's one of
+ *  them: its answers are what's next to get. */
+function storyOpen(w: Walked): Pick<GameCalls, "open" | "toGet"> {
+  const qs = StateLogic.AnswerLogic.questions(w.view);
+  if (!qs.length || !qs.every(Spec.isSee)) return {};
+  const been = w.view.episodes.filter((e) => StateLogic.inPlay(w.view, e.number) && StateLogic.episodeHasResults(e)).map((e) => e.number).sort((a, b) => a - b);
+  const open = been.filter((n) => qs.every((q) => Spec.verdictOf(q, n, w.facts).state === "waiting"));
+  const last = been.at(-1);
+  const of = last === undefined ? 0 : (w.facts.see?.get(last) ?? []).length;
+  return { open, ...(of && open.includes(last!) ? { toGet: { episode: last!, of } } : {}) };
 }
 
 /** U1 step 2b: whose answers are in for the next episode's questions (who, never what), for the season grid's next column; null
@@ -545,9 +557,21 @@ export async function sheetNights(o: { leagueId: string; state: LeagueState; pla
       const mine = list.find((r) => r.playerId === o.playerId);
       if (!mine) continue;
       const n = out.get(ep) ?? { answered: 0, settled: 0, off: 0, right: 0, earned: 0 };
-      n.answered++;
       // As the grade has it (A14 part 1: a question the players settle, on the window's answers).
       const v = verdicts.get(`${q.id}|${ep}`) ?? Spec.verdictOf(q, ep, facts);
+      // docs/PLAN-story-games.md: an episode's yes or no's, counted one by one ("3 of 5 right").
+      if (Spec.isSee(q)) {
+        const said = Object.entries((mine.answer ?? {}) as Record<string, string>);
+        const each = v.state === "known" ? (v.each ?? {}) : {};
+        n.answered += said.length;
+        n.settled += v.state === "off" ? said.length : said.filter(([id]) => each[id]).length;
+        if (v.state === "off") n.off += said.length;
+        n.right += said.filter(([id, a]) => (each[id] as { right?: string[] } | undefined)?.right?.includes(a)).length;
+        n.earned += earned.get(`${q.id}|${ep}`)?.get(o.playerId) ?? 0;
+        out.set(ep, n);
+        continue;
+      }
+      n.answered++;
       // Off (nobody went home, right on the line): settled, but it doesn't count either way.
       if (v.state !== "waiting") n.settled++;
       if (v.state === "off") n.off++;

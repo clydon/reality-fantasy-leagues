@@ -60,6 +60,7 @@ import { EpisodeFocus } from "../show/tonight/strip";
 import { useShow, openWhere, seasonOver, allOut, couchPeople, type ShowData } from "../show/use-show";
 import { TonightAction } from "../show/tonight/action";
 import { StoryAsks } from "../show/story/asks";
+import { StoryGet } from "../show/story/get-row";
 import { comingNow, ComingHeader } from "../show/tonight/coming";
 
 export type { ShowData };
@@ -236,6 +237,8 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
           {/* A 2.0: Due (the strip; under a Start card its Before you watch is the card's), then the one action. */}
           {a2 && !ro && !coming && <MovesStrip show={show} tab={tab} night={!sit} jobs={false} />}
           {a2 && !ro && !coming && <TonightAction show={show} sit={sit} />}
+          {/* The last one's answers, where nobody's got them yet (story/get-row.tsx). */}
+          {a2 && !ro && !coming && <StoryGet show={show} />}
           {a2 && !ro && <RunnerJobs show={show} />}
           {/* A reveal you left early comes before the episode up next: it's the one before (BACKLOG 291). */}
           {tab === "tonight" && !a2 && !ro && <LeftRevealRow show={show} />}

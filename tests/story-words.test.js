@@ -1,5 +1,6 @@
 "use strict";
 // "Did we see it?"'s words (src/new/show/story/words.ts; docs/PLAN-story-games.md): what stands under a question, and who's next. Never what ChatGPT can or can't find.
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the tests */
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");

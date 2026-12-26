@@ -20,7 +20,13 @@ export function noteStories(games: (Pick<GameView, "leagueId" | "page"> | null |
 }
 export const isStory = (leagueId: string) => asks.has(leagueId);
 
-/** An episode's page: before you watch it, yours to answer; after, how it went. No episode: the one you're up to. */
-export function openStory(o: { seasonId: string; leagueId: string; episode?: number | null }) {
+/** The page being opened to get an episode's answers: it asks for them as it comes, once. */
+let getting: string | null = null;
+export const isGetting = (leagueId: string, episode: number): boolean => getting === `${leagueId}:${episode}`;
+export const doneGetting = () => void (getting = null);
+
+/** An episode's page: before you watch it, yours to answer; after, how it went (`get`: and its answers asked for). No episode: the one you're up to. */
+export function openStory(o: { seasonId: string; leagueId: string; episode?: number | null; get?: boolean }) {
+  getting = o.get && o.episode ? `${o.leagueId}:${o.episode}` : null;
   pushPage(STORY_PAGE, STORY_OWNS, { season: o.seasonId, game: o.leagueId, ...(o.episode ? { ep: String(o.episode) } : {}) });
 }

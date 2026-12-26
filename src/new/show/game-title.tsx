@@ -13,7 +13,7 @@ import { useTitleStep } from "../ui/title-card";
 // screen, the card is the game's introduction). No state (no record, place or "Final"), so it can't spoil; not a control. When its
 // name scrolls under the top, the page's bar takes the name (`onAway`), so the name is on screen once.
 
-export function GameTitleCard({ kicker, name, sentence, onAway, line, steps, aside = null }: { /** Empty: none. */ kicker: string; name: string; sentence: string | null; onAway?: (away: boolean) => void; line?: string | null; steps?: number[]; /** Beside the name (a one-matchup game's people: sports/one-matchup.tsx). */ aside?: ReactNode }) {
+export function GameTitleCard({ kicker, name, sentence, onAway, line, steps, aside = null, tag = null }: { /** Empty: none. */ kicker: string; name: string; sentence: string | null; onAway?: (away: boolean) => void; line?: string | null; steps?: number[]; /** Beside the name (a one-matchup game's people: sports/one-matchup.tsx). */ aside?: ReactNode; /** What everybody should know before they read on ("Book spoilers"). */ tag?: ReactNode }) {
   const ref = useRef<HTMLHeadingElement>(null);
   const size = useTitleStep(ref, name, steps);
   useEffect(() => {
@@ -43,6 +43,7 @@ export function GameTitleCard({ kicker, name, sentence, onAway, line, steps, asi
           {line}
         </p>
       )}
+      {tag && <div className="mt-2.5">{tag}</div>}
       {sentence && (
         <p data-game-sentence className="mt-2 type-body text-foreground/90">
           {sentence}

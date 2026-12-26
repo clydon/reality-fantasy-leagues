@@ -14,15 +14,16 @@ export interface NightSum {
 /** "You won 2 of 3", "You shared 1 of 3", "No wins for you in 3", "Nobody won outright". One game alone says its own outcome by name
  *  (lane 6 part 54: "No wins for you in 1" over the week's Pick'em read as the whole week, and the next slide said "You beat Sam"):
  *  "You won the Pick'em", "You shared the Pick'em", "2nd in the Pick'em", "T2 in the Pick'em". */
+const the = (kind: string) => (/\?$/.test(kind) ? kind : `the ${kind}`);
 export function nightsHead(nights: NightSum[]): string {
   const firsts = nights.filter((a) => !!a.you && a.you.place === 1 && !a.level && !a.nobody);
   const outright = firsts.filter((a) => a.winners.length === 1).length;
   const shared = firsts.length - outright;
   if (nights.length === 1) {
     const [a] = nights;
-    if (outright) return `You won the ${a.kind}`;
-    if (shared) return `You shared the ${a.kind}`;
-    if (a.you && !a.nobody && !a.level) return `${a.you.rank.startsWith("T") ? a.you.rank : ordinal(a.you.place)} in the ${a.kind}`;
+    if (outright) return `You won ${the(a.kind)}`;
+    if (shared) return `You shared ${the(a.kind)}`;
+    if (a.you && !a.nobody && !a.level) return `${a.you.rank.startsWith("T") ? a.you.rank : ordinal(a.you.place)} in ${the(a.kind)}`;
   }
   return outright
     ? `You won ${outright} of ${nights.length}${shared ? `, and shared ${shared}` : ""}`

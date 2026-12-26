@@ -327,6 +327,10 @@ function worthMove(g: GameView, playerId: string): number | null {
   return Math.round(((w.seats[playerId]?.[i] ?? 0) - (i ? (w.seats[playerId]?.[i - 1] ?? 0) : (g.prices?.budget ?? 0))) * 100) / 100;
 }
 
+/** docs/PLAN-story-games.md: everything it's asked so far is still to be got, so nobody's anywhere in it: said in place of "Tied 1st". */
+export const TO_COME = "Answers to come";
+export const nothingIn = (g: { toGet?: unknown; table: { total: number }[] }): boolean => !!g.toGet && g.table.every((r) => !r.total);
+
 export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
   const watcher = !!ctx.watcher;
   const page = g.page;
@@ -415,6 +419,10 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
       standing = `${firsts.join(" and ")}${picked.length > 2 ? ` and ${plural(picked.length - 2, "other")}` : ""} picked to win`;
       goal = named.every((w) => w.n === named[0].n) && picked.length === 2 ? `${named[0].n} each` : named.map((w) => `${called(w.name)} ${w.n}`).join(", ");
     }
+  } else if (nothingIn(g)) {
+    // docs/PLAN-story-games.md: nobody's said yet what happened: no place, only what it's waiting on.
+    standing = TO_COME;
+    goal = "";
   } else if (winner && !field.some((p) => p.value !== 0)) {
     // Lane 5, C13: a game whose points all settle at the finale, before a point: no place ("Tied 1st with everyone" said nothing),
     // your winner and whether they're still in.

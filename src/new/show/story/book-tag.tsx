@@ -13,3 +13,11 @@ export const BookTag = ({ small = false, className = "" }: { small?: boolean; cl
     Book spoilers
   </span>
 );
+
+/** At a door into one, before anybody's in: the label, and what it means for whoever's coming in. `said`: the label's already over it (the game's own page). */
+export const BookDoor = ({ said = false, className = "" }: { said?: boolean; className?: string }) => (
+  <div data-book-door className={`flex flex-col gap-2 ${className}`}>
+    {!said && <BookTag />}
+    <p className="text-pretty text-body leading-snug">Its questions can give away what’s ahead in the book.</p>
+  </div>
+);

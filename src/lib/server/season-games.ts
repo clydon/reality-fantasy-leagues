@@ -214,7 +214,7 @@ export function overByMark(state: LeagueState, mark: number | null): boolean | n
   const pieces = StateLogic.piecesOf(state);
   // A sport's game that reads its games (stats, squares, a question a game's final settles): their results are stamped on at read
   // time (StatsLogic.STAMPED) and never stored, so the stored state can't say (the review, B3).
-  if (pieces.hasCalls || pieces.hasBingo || pieces.hasDraftQuestions || StateLogic.StageLogic.on(state) || Spec.answerParts(StateLogic.gameOf(state)) || StateLogic.StatsLogic.readsGames(state)) return null;
+  if (pieces.hasCalls || pieces.hasBingo || pieces.hasDraftQuestions || StateLogic.StageLogic.on(state) || Spec.answerParts(StateLogic.gameOf(state)) || StateLogic.StatsLogic.readsGames(state) || StateLogic.AnswerLogic.questions(state).some(Spec.isSee)) return null;
   if (!StateLogic.gameOver(state)) return false;
   return mark === null || mark >= endedOf(state);
 }

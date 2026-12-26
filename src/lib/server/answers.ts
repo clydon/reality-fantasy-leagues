@@ -28,6 +28,7 @@ import { seasonBook } from "./calls";
 import { gamesHere, type GameHere } from "./season-games";
 import type { RevealAnswer } from "@/lib/game/episode-view";
 import { playedInSheet, triviaWritten } from "./trivia-key";
+import { pastOf } from "@/lib/game/story-rules";
 import { factContextForSeason } from "./episode-facts";
 import { fromBook, tvmazeLinked } from "./outside-numbers";
 import { drawNow, sidesFor } from "./sports/score";
@@ -755,6 +756,26 @@ export function roundQuestions(q: QuestionView, v: Extract<Verdict, { state: "kn
       }),
     };
   });
+}
+
+/**
+ * docs/PLAN-story-games.md: an episode's yes or no's once it's closed, a question of its own each as a graded trivia round's are, those still open among them: what it asked, what
+ * everybody said, right or not, and what it paid. For whatever tells a night ("3 of 5 right"); the game's own page has them as one.
+ */
+export function apart<T extends { questions: QuestionView[] }>(d: T): T {
+  if (!d.questions.some((q) => q.see && q.status === "closed")) return d;
+  const said = (answer: unknown, id: string) => ((answer && typeof answer === "object" ? (answer as Record<string, unknown>)[id] : null) ?? null) as string | null;
+  const each = (q: QuestionView): QuestionView[] =>
+    q.see!.map((t) => ({
+      ...q, id: `${q.id}:${t.id}`, round: q.id, ask: pastOf(t.question), answer: "yesNo", options: null, see: undefined, mine: said(q.mine, t.id),
+      verdict: t.answer ? { state: "known", right: [t.answer] } : { state: "waiting" },
+      people: q.people.map((p) => {
+        const a = said(p.answer, t.id);
+        const right = a === null || !t.answer ? null : a === t.answer;
+        return { ...p, answer: a, right, earned: right ? q.points : 0 };
+      }),
+    }));
+  return { ...d, questions: d.questions.flatMap((q) => (q.see?.length && q.status === "closed" ? each(q) : [q])) };
 }
 
 /** The game's bank (step C6: score.bank), or null: beside one, every stake is drawn from it (Spec.drawsOnBank). */
@@ -1630,7 +1651,7 @@ export function bankBehindProblem(o: { bonus: number; stake: number; bonusRoom: 
  */
 export async function revealAnswers(h: GameHere, seasonId: string, n: number): Promise<{ answers: RevealAnswer[]; news: { head: string; cost?: boolean } | null; note: string | null }> {
   const r = await readFrom({ ...h, mark: n }, seasonId, new Date(), undefined, h.userOf(h.playerId));
-  const d = await readQuestions(r, n);
+  const d = apart(await readQuestions(r, n));
   const photo = (id: string) => d.cast.find((c) => c.id === id)?.photo ?? null;
   const nameOf = (id: string) => d.cast.find((c) => c.id === id)?.name ?? (d.groups ?? []).find((g) => g.id === id)?.name ?? "";
   // A person by what they go by (cast-name.js), an athlete by surname (only a sport's roster gives last names: BACKLOG 675), a group by
@@ -1815,7 +1836,8 @@ export async function revealAnswers(h: GameHere, seasonId: string, n: number): P
  * when a call of yours went home that episode ("Jenna, your winner, is out"). Null when there's nothing of yours to say. `outAt`: the
  * episode each person went home in (the league's state), for the season calls. `week`: a sport's games that week, for its picks.
  */
-export function sheetNightWords(d: GameQuestions, seen: number, outAt: Map<string, number>, week?: Parameters<typeof picksRight>[1]): { head: string; body: string } | null {
+export function sheetNightWords(all: GameQuestions, seen: number, outAt: Map<string, number>, week?: Parameters<typeof picksRight>[1]): { head: string; body: string } | null {
+  const d = apart(all);
   const n0 = (x: number) => Math.round(x).toLocaleString("en-US");
   const points = (x: number) => `${x > 0 ? "+" : ""}${n0(x)} ${Math.abs(Math.round(x)) === 1 ? "point" : "points"}`;
   const shortOf = (id: string) => calledOf(d.cast.find((c) => c.id === id));

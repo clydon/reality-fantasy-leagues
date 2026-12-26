@@ -33,6 +33,7 @@ import { paceOf, TheRest, WinnerField, WonPicture } from "./won-picture";
 import { CategoryStrip, RotoPlaces } from "../sports/categories";
 import { aheadWords } from "@/lib/game/level-split";
 import { NightBars } from "./night-bars";
+import { saidOn } from "./story/reveal";
 
 // The reveal's game slides (docs/design-round/l1-views-shape.md §6): a slide a game, every game in the page's order (each with its own
 // lineup, never only the first game's), then at a season's end a winner's slide a game and one "Your season". Full screen on Night;
@@ -53,12 +54,12 @@ const unitOf = (u: NonNullable<RevealSlide["table"]>["unit"]) => (u === "episode
 /** The kicker: the game's square and "LINEUP LEAGUE · EPISODE 6". */
 export function Kicker({ id, name, tail }: { id: string; name: string; tail: string }) {
   const { color } = gameMark(id, name);
+  // (A game of one episode is named for it already.)
+  const said = name.endsWith(` · ${tail}`) ? name : `${name} · ${tail}`;
   return (
     <span className="type-kicker mb-3 flex items-center gap-2 text-muted-foreground">
       <i aria-hidden className="size-2 flex-none rounded-[1px]" style={{ background: color }} />
-      <span className="truncate">
-        {name} · {tail}
-      </span>
+      <span className="truncate">{said}</span>
     </span>
   );
 }
@@ -94,8 +95,11 @@ export function GameSlide({
   episode = null,
   card = null,
   ends = false,
+  open = false,
 }: {
   s: RevealSlide;
+  /** "Will we see it?" with nothing in yet (story/reveal.ts): what you said, and nothing else to tell. */
+  open?: boolean;
   /** A game of bingo: whose card, on which episode (its slide is the card). */
   card?: { seasonId: string; couchId: string | null } | null;
   n: number;
@@ -157,6 +161,14 @@ export function GameSlide({
   // aren't moments: a row would have no why). An episode's goals are the rows of a game played on them (each goal, and who of yours hit
   // it), never its picks as well.
   const rows = !!nt && !league && !same && !s.goals && !!s.lineup && s.lineup.starters.length > 0 && s.lineup.starters.length <= 5;
+  if (open)
+    return (
+      <div data-reveal-slide={s.leagueId} data-reveal-open>
+        <Kicker id={s.leagueId} name={name} tail={tail} />
+        <Big>Did we see it?</Big>
+        <Answers list={saidOn(s).map((a) => ({ ...a, payoff: "", rule: null, also: undefined }))} />
+      </div>
+    );
   // Co-op (lane 4, A27): the couch's hearts, tonight's one emptying when nobody saw it coming, the night in words.
   if (g?.coop)
     return (
@@ -377,6 +389,7 @@ function Yours({ l, passes, moved = [] }: { l: NonNullable<RevealSlide["lineup"]
  * decided it or what was right, who else said the same, what it paid; each mark lands in turn (300 ms, 250 ms apart), then the ladder. A
  * call of three people is one row with its three faces.
  */
+const yesNo = (a: { said: string; photo: string | null }) => !a.photo && /^(Yes|No)$/.test(a.said);
 function Answers({ list }: { list: NonNullable<NonNullable<RevealSlide["game"]>["answers"]> }) {
   const look = usePeopleLook(list.flatMap((a) => a.also ?? []));
   const anyAlso = list.some((a) => a.also?.length);
@@ -415,9 +428,10 @@ function Answers({ list }: { list: NonNullable<NonNullable<RevealSlide["game"]>[
           <NightRow
             key={`${a.ask}:${i}`}
             data={`answer-${a.mark}`}
-            ask={a.ask}
+            // (A yes or no is in its tile: what it was about is the line.)
+            ask={yesNo(a) ? null : a.ask}
             tile={a.photo ? <Tile photo={a.photo} name={a.said} out={a.out} mark={mark} at={i} /> : <Tile word={word} mark={mark} at={i} />}
-            name={a.said}
+            name={yesNo(a) ? a.ask : a.said}
             dim={a.mark === "off"}
             also={{ people: a.also ?? [], colour: look.colour }}
             verb="Also said by"

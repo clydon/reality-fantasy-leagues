@@ -256,7 +256,11 @@ export function KeptReads({ who, hidden, children }: { who: string | null; hidde
       if (was.v !== VERSION || was.who !== who || (was.hidden ?? 0) !== hidden || Date.now() - was.at > MAX_AGE_MS) return forgetKeptReads();
       const queries = was.state.queries.filter((q) => HOME_READS[String(q.queryKey[1])] === (was.shapes?.[String(q.queryKey[1])] ?? 1));
       hydrate(qc, { ...was.state, queries } as unknown as Parameters<typeof hydrate>[1]);
-      for (const q of queries) kept.set(q.queryHash, was.at);
+      // (Asked again whatever its age, as a show's are: opened again within the minute after "I've seen it", Home was as it stood before it.)
+      for (const q of queries) {
+        kept.set(q.queryHash, was.at);
+        qc.getQueryCache().get(q.queryHash)?.invalidate();
+      }
     } catch {
       forgetKeptReads();
     }

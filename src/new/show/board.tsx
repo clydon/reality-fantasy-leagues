@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronRight } from "lucide-react";
 import { Hearts } from "../ui/hearts";
 import { epName, yourTeam } from "@/lib/game/show-words";
-import { glanceOf, num, plural, rec, recordWords, type GlanceM, type GPerson } from "@/lib/game/glance";
+import { glanceOf, nothingIn, num, plural, rec, recordWords, TO_COME, type GlanceM, type GPerson } from "@/lib/game/glance";
 import type { GameView } from "@/lib/game/game-view";
 import { amountOf, cardWords, finaleTimesOf, glanceEnd, glanceLead, glanceLife, isSeasonWinner, leadOf, matchOf, placeWords, togetherWords, type LeadIn } from "@/lib/game/modules";
 import { headLine } from "@/lib/game/page-parts";
@@ -97,6 +97,7 @@ function lineOf(show: ShowData, g: GameView, gl: GlanceM, o: { watcher: boolean;
   if (o.drafting || life.life === "before") return none(headLine(g, show.words.episode, g.lineup?.slots ?? null, { people: show.words.people.toLowerCase(), group: "group" }) || seats);
   const over = life.life === "end" || life.life === "archived";
   const lead = glanceLead(gl, g);
+  if (!over && nothingIn(g)) return none(TO_COME);
   if (o.watcher && over && g.teams?.set) return none(finishOf(show, g, gl, false, life.line, "points", false).replace(/ · your team was \d+\w+$/, ""));
   if (o.watcher && over) return none(g.coop ? (togetherWords({ coop: g.coop }) ?? life.line) : life.line);
   if (o.watcher) {
@@ -299,7 +300,7 @@ export function gameLine(show: ShowData, g: GameView, drafting: boolean) {
   const row = played.plays.rows[gl.you?.playerId ?? ""]?.find((x) => x.episode === n)?.points ?? null;
   // Season calls pay at the end: a "0" a night says nothing.
   const later = isSeasonWinner(glanceLead(all, g).fact) || (!!overUnderOf(g) && all.field.every((p) => p.value === 0));
-  const night = has && !later && gl.last.ep >= 1 ? nightCell(gl.last, { kind: gl.design.last, money: gl.design.value === "worth", calls: gl.design.value === "calls" ? (row ?? 0) : null, lines: gl.design.last === "lines" && row != null ? row / (played.linePoints ?? 1) : null }) : null;
+  const night = has && !later && g.toGet?.episode !== n && gl.last.ep >= 1 ? nightCell(gl.last, { kind: gl.design.last, money: gl.design.value === "worth", calls: gl.design.value === "calls" ? (row ?? 0) : null, lines: gl.design.last === "lines" && row != null ? row / (played.linePoints ?? 1) : null }) : null;
   // The column is places: a game led by something else ("1 life", "Up 3") says that first in its line, where the place was.
   const you = gl.you ?? all.you;
   const place = you && w.chip && !/^\d+(st|nd|rd|th)$|^(Tied|Won|Finished|Out)/.test(w.chip) && !g.coop ? placeWords(you.place, you.tied) : null;

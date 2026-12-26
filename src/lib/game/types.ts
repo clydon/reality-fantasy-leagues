@@ -1134,6 +1134,9 @@ export interface LeagueState {
    *  season's team out), stamped for a game with no end of its own (through the final), never saved: it ends there
    *  (StateLogic.lastEpisode). */
   seasonLast?: number;
+  /** docs/PLAN-story-games.md: a game that asks about each episode of a story ("Will we see it?") whose last one's been and has something still open: it isn't over till that's in, or
+   *  `until` (ms) at the latest. Stamped on every read (air-times.ts stampBeen), never saved. */
+  storyWaits?: { until: number };
   /** Step 2.6 (docs/PLAN-sports-ready.md): a team sport's game at its own pace, the last episode its seats have watched by now at the
    *  latest (sports/pace.ts paceFloor), stamped with the air times, never saved: GhostLogic.keepPace moves them to it. */
   paceFloor?: number;

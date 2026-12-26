@@ -32,6 +32,8 @@ const CHIP_WORDS = [
   [/^Squares$/, /squares/],
   [/^2 calls$/, /two calls/],
   [/^(\d+) questions?$|^Questions$/, /answers (\w+) questions?/],
+  // An episode's yes or no's (docs/PLAN-story-games.md): what might happen in it.
+  [/^5 yes or no's$/, /says yes or no to five things that might happen/],
   // What makes it different.
   [/^Captain scores/, /captain who scores/],
   [/^Finale counts/, /in the finale count/],

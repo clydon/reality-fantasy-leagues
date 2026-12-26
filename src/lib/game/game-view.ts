@@ -368,6 +368,10 @@ export interface GameCalls {
   /** U1 step 2b: what each episode added for each seat, by player id (a game of questions' points, right calls, bingo lines at the
    *  game's points), as far as this viewer has seen: the season grid's squares (game-plays.ts). */
   episodes?: Map<string, Map<number, number>> | null;
+  /** docs/PLAN-story-games.md: the episodes nobody's said yet what happened in, on a game that asks nothing else: no number there, never 0. */
+  open?: number[];
+  /** And the last one you've seen, where it's one of those: what there is to get, and how many it asked. */
+  toGet?: { episode: number; of: number };
   /** U1 step 2b: the next episode's questions, whose answers are in (who, never what), for the grid's next column. */
   next?: { episode: number; set: Record<string, boolean | null> } | null;
   /** A game of questions, each settled night of each seat's answers (asked-nights.ts): the card's picture. */
@@ -525,6 +529,8 @@ export interface GameView extends GameRefIn {
   winners?: { id: string; name: string; n: number }[] | null;
   /** Round 3's night row: the seats that have answered the sheet's episode (season-games.ts), never what they answered. */
   sheetIn?: string[] | null;
+  /** docs/PLAN-story-games.md: "Will we see it?": the last episode you've seen, while nobody's said yet what happened in it, and how many it asked. Its answers are what's next to get. */
+  toGet?: { episode: number; of: number };
   progress: WeekProgress | null;
   /** Results you haven't revealed stand in the way of this week's lineup or pick: the first of them. */
   revealFirst: number | null;
@@ -745,7 +751,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
   const waiting = own
     ? StateLogic.GhostLogic.lateWaiting(full, own.marks, now).map((w) => ({ ...w, name: everyone.find((r) => r.playerId === w.playerId)?.name ?? "someone" }))
     : [];
-  const plays = playsOf(view, { rows: table, through, outside: calls?.episodes ?? null, next: nextIn, coop: calls?.walk?.coop ?? null });
+  const plays = playsOf(view, { rows: table, through, outside: calls?.episodes ?? null, open: calls?.open, next: nextIn, coop: calls?.walk?.coop ?? null });
   for (const [pid, eps] of toPlay) {
     for (const sq of plays.rows[pid] ?? []) if (eps.includes(sq.episode)) sq.provisional = true;
     for (const r of everyone) if (r.playerId === pid) r.toPlay = eps;
@@ -818,6 +824,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     bingo: calls?.bingo ?? null,
     linePoints: pieces.hasBingo ? pointsPerLine(view) : null,
     sheet: null,
+    ...(calls?.toGet && !over ? { toGet: calls.toGet } : {}),
     progress,
     // Playing at your own pace with the aired episode still open to you: its results don't stand in the way of its own move.
     // Set without spoilers: the seat chose to set it without revealing, so no "Reveal Ep N first" stands in its way.
