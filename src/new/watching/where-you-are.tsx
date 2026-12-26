@@ -18,7 +18,7 @@ import { useNav } from "../nav";
 import { paths } from "../routes";
 import { useMe } from "../session";
 import { Avatar } from "../ui/bars";
-import { Go } from "../ui/go";
+import { Go, GoOn } from "../ui/go";
 import { Sheet } from "../ui/sheet";
 import { whereCap } from "../way-in";
 import { HeadArt } from "./add-it";
@@ -41,10 +41,12 @@ interface Doors {
   onAdd?: () => void;
   /** Under everybody: what else the page that opened it has. */
   under?: ReactNode;
+  /** At the foot, till a number's tapped. */
+  idle?: ReactNode;
 }
 
 /** Where everyone is, as a sheet. `t` null: nothing's drawn, and it's on its way out. */
-export function WhereEveryone({ t, onOpenChange, onPerson, onAdd, under }: { t: WhereTarget | null; onOpenChange: (o: boolean) => void } & Pick<Doors, "onPerson" | "onAdd" | "under">) {
+export function WhereEveryone({ t, onOpenChange, onPerson, onAdd, under, idle }: { t: WhereTarget | null; onOpenChange: (o: boolean) => void } & Pick<Doors, "onPerson" | "onAdd" | "under" | "idle">) {
   const save = useSaveWhere();
   const nav = useNav();
   // The last one asked about, kept while the sheet slides away.
@@ -55,6 +57,7 @@ export function WhereEveryone({ t, onOpenChange, onPerson, onAdd, under }: { t: 
     onPerson,
     onAdd,
     under,
+    idle,
     onSave: async (seen) => (await save(at!, seen)) && onOpenChange(false),
     onReveal: (from, to) => {
       onOpenChange(false);
@@ -179,9 +182,9 @@ function useWhere(t: WhereTarget | null, o: Doors): { title: string; hero: { art
     foot: moved ? (
       <div data-where-foot>
         {t.plays ? (
-          <Go quiet action={() => o.onReveal(start + 1, seen)} line={whereChange(start, seen, words)} data-where-reveal={seen}>
+          <GoOn onClick={() => o.onReveal(start + 1, seen)} line={whereChange(start, seen, words)} data-where-reveal={seen}>
             I’ve seen {seen - start > 1 ? "them" : "it"}
-          </Go>
+          </GoOn>
         ) : (
           <Go action={() => o.onSave(seen)} line={whereChange(start, seen, words)} data-where-save>
             {seen ? `I’m on ${seen}` : "Not started"}
@@ -190,15 +193,18 @@ function useWhere(t: WhereTarget | null, o: Doors): { title: string; hero: { art
       </div>
     ) : !yours ? (
       o.onAdd && (
-        <Go quiet action={o.onAdd} data-where-add>
+        <GoOn onClick={o.onAdd} data-where-add>
           Add to my shows
-        </Go>
+        </GoOn>
       )
     ) : (
       (moves || waits) && (
-        <p data-where-hint className="flex min-h-11 items-center justify-center text-center text-body-small font-semibold text-muted-foreground">
-          {[!moves ? null : t.plays ? "Seen another? Tap it" : "Somewhere else? Tap the last one you’ve seen", waits].filter(Boolean).join(". ")}
-        </p>
+        <>
+          <p data-where-hint className="flex min-h-11 items-center justify-center text-balance text-center text-body-small font-semibold text-muted-foreground">
+            {[!moves ? null : t.plays ? "Seen another? Tap it" : "Somewhere else? Tap the last one you’ve seen", waits].filter(Boolean).join(". ")}
+          </p>
+          {o.idle}
+        </>
       )
     ),
   };

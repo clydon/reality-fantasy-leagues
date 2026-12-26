@@ -71,6 +71,14 @@ export const WhoSheet = memo(function WhoSheet({ h, hub, couch, id, onClose, ask
       t={id ? t : null}
       onOpenChange={(o) => !o && onClose()}
       onPerson={couch ? (userId) => (onClose(), openCouchSheet({ kind: "person", couchId: couch.id, userId })) : undefined}
+      idle={
+        w?.mine != null &&
+        w.left > 0 && (
+          <NavLink href={paths.watch(w.id, w.mine + 1)} data-who-watch className="nd-press flex h-[52px] items-center justify-center rounded-[3px] bg-foreground text-row font-bold text-background">
+            Watch {w.word} {w.mine + 1}
+          </NavLink>
+        )
+      }
       under={w && <More h={h} hub={hub} couch={couch} w={w} close={onClose} read={read} />}
     />
   );
@@ -116,11 +124,6 @@ function More({ h, hub, couch, w, close, read }: { read: (x: Note) => void; h: H
         >
           <Line icon={<History className="size-5" aria-hidden />} title="The story so far" line={`What happened, up to ${w.word} ${me}`} />
         </button>
-      )}
-      {me != null && w.left > 0 && (
-        <NavLink href={paths.watch(w.id, me + 1)} className="nd-press mt-4 flex h-[52px] items-center justify-center rounded-[3px] bg-foreground text-row font-bold text-background">
-          Watch {w.word} {me + 1}
-        </NavLink>
       )}
     </div>
   );

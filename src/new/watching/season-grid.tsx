@@ -183,7 +183,7 @@ function Inside({ id, n, you, who }: { id: string; n: number; you: { id: string;
               <Avatar id={p.id} name={p.name} size={28} />
             </span>
           );
-          const cls = `relative block rounded-[3px] ${i ? "-ml-2" : ""}`;
+          const cls = `relative block rounded-[3px] ${i ? "-ml-2 max-[359px]:-ml-3" : ""}`;
           return you && p.id === you.id ? (
             <m.span key={p.id} data-you-at={n} layoutId={`where-${id}`} transition={{ duration: 0.36, ease: [0.16, 1, 0.3, 1] }} className={`${cls} z-[1] shadow-[0_0_0_2px_var(--foreground)]`}>
               {face}

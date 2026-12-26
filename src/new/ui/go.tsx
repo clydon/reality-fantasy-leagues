@@ -27,18 +27,27 @@ const Face = ({ children, line, off, quiet }: { children: ReactNode; line?: Reac
   </>
 );
 
-/** `quiet`: grey, where what it does is somewhere else's to finish (the results it opens). */
-export function Go({ children, line, action, disabled, quiet, ...data }: { children: ReactNode; line?: ReactNode; action: () => unknown; disabled?: boolean; quiet?: boolean } & Data) {
+export function Go({ children, line, action, disabled, ...data }: { children: ReactNode; line?: ReactNode; action: () => unknown; disabled?: boolean } & Data) {
   const { state, run, id } = useAction();
   const held = state !== "idle";
   const off = disabled && !held;
   return (
-    <button type="button" {...data} disabled={off} data-busy={state === "busy" || undefined} data-toast-floor aria-busy={state === "busy" || undefined} aria-disabled={held || undefined} onClick={() => !held && void run(action)} className={`${SHAPE} ${off ? "text-muted-foreground" : quiet ? "text-foreground" : "text-chyron-foreground"} ${held ? "nd-held" : ""}`}>
-      <Face line={line} off={off} quiet={quiet}>{children}</Face>
+    <button type="button" {...data} disabled={off} data-busy={state === "busy" || undefined} data-toast-floor aria-busy={state === "busy" || undefined} aria-disabled={held || undefined} onClick={() => !held && void run(action)} className={`${SHAPE} ${off ? "text-muted-foreground" : "text-chyron-foreground"} ${held ? "nd-held" : ""}`}>
+      <Face line={line} off={off}>{children}</Face>
       <BusyBits state={state} id={id} />
     </button>
   );
 }
+
+/** The same in grey, where what it does is somewhere else's to finish (the results it opens). It goes there in the tap itself: nothing's waited for, and a
+ *  sheet closing in the same tap gives it its place in the history (ui/sheet-history.ts). */
+export const GoOn = ({ children, line, onClick, ...data }: { children: ReactNode; line?: ReactNode; onClick: () => void } & Data) => (
+  <button type="button" {...data} onClick={onClick} className={`${SHAPE} text-foreground`}>
+    <Face line={line} quiet>
+      {children}
+    </Face>
+  </button>
+);
 
 /** The same, to somewhere. */
 export const GoLink = ({ children, line, href, onClick, ...data }: { children: ReactNode; line?: ReactNode; href: string; onClick?: () => void } & Data) => (
