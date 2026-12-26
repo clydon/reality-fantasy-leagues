@@ -196,7 +196,7 @@ export function bioOf(v: unknown): CastBio | null {
   if (!v || typeof v !== "object" || Array.isArray(v)) return null;
   const b = v as Record<string, unknown>;
   const out: CastBio = {};
-  for (const k of ["hometown", "residence", "occupation", "line", "source"] as const) if (typeof b[k] === "string" && (b[k] as string).trim()) out[k] = (b[k] as string).trim();
+  for (const k of ["hometown", "residence", "occupation", "line", "source", "playedBy"] as const) if (typeof b[k] === "string" && (b[k] as string).trim()) out[k] = (b[k] as string).trim();
   if (Number.isInteger(b.age)) out.age = b.age as number;
   // A team of two (season_cast.bio.two): each of them by name, with a face where there's one.
   const two = Array.isArray(b.two) ? (b.two as { name?: unknown; photo?: unknown }[]).filter((x) => typeof x?.name === "string" && x.name.trim()).map((x) => ({ name: (x.name as string).trim(), photo: typeof x.photo === "string" ? publicMediaSrc(x.photo) : null })) : [];

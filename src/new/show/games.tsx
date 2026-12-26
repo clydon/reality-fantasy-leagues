@@ -682,7 +682,7 @@ function RulesSheet({ game, onGame }: { game: GameView | null; onGame: (g: GameV
 /** What the plate says a show of each kind could be (the mock's rbPlate), before it's a game. */
 const MAKE_LINE: Record<string, string> = {
   competition: "One question to ChatGPT finds the cast and what scores. Then Survival Pool or a draft.",
-  series: "Draft the cast, start three each week, and score what they get up to. One question to ChatGPT sets it up.",
+  series: "Guess what happens, or pick a few of them and score what they get up to. One question to ChatGPT sets it up.",
   talk: "A bingo card and two calls every show, all season. One question to ChatGPT sets it up.",
   sport: "Draft who's competing and start some each event, or pick one to finish well. One question to ChatGPT sets it up.",
 };
@@ -691,7 +691,8 @@ const MAKE_LINE: Record<string, string> = {
 const PLAY_LINE: Record<string, string> = {
   // (Never a kind by name: which games fit is the show's rules to say, and a Survival Pool fits one where somebody goes home most episodes.)
   competition: "One episode or the whole season. Start a game offers the ones that fit this show.",
-  series: "Weekly Lineup: draft the cast, start three each week, and score what they get up to.",
+  // (Watched for what happens in it, not for who wins: the lightest first.)
+  series: "Guess what happens each time, or pick a few of them and score what they get up to.",
   talk: "Weekly Bingo and Weekly Calls: a card and two calls every show, all season. Coming with episode games.",
   sport: "Weekly Lineup: draft from the whole field, start some each event. Or Survival Pool: one pick to score each event.",
 };
@@ -707,7 +708,7 @@ export function PlayIt({ show }: { show: ShowData }) {
   const name = (h?.show.name ?? "This show").replace(/\s*\([^)]*\)\s*$/, "").replace(/^The /, "");
   const label = `${name}${seasonTail(h)}`;
   const watchers = (show.people ?? []).filter((p) => p.watching).length;
-  const button = "nd-press mt-3 flex h-[52px] items-center justify-center rounded-[3px] bg-plate-foreground px-4 text-row font-bold text-plate";
+  const button = "nd-press mt-3 flex h-[52px] items-center justify-center rounded-[3px] bg-plate-foreground/[.14] px-4 text-row font-bold text-plate-foreground";
   return (
     <div data-play-it={show.ready ? "play" : "make"} className="mx-4 mt-[26px] rounded-[4px] bg-plate p-4 text-plate-foreground shadow-plate">
       <span className="type-kicker inline-block bg-plate-foreground py-1 pl-[7px] pr-3.5 text-plate [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)]">
@@ -841,6 +842,8 @@ function Archived({ g, scope: show }: { g: GameView; scope: Scope }) {
 export function HowRow({ show, name, quiet = false }: { show: ShowData; name: string; quiet?: boolean }) {
   const how = usePushedPage("how-it-works");
   const page = useHowItWorks(show.header?.seasonId ?? "", show.couch?.id ?? null, !!show.header);
+  // A competition has rules. Any other show has what's counted on it.
+  const title = !show.header || show.header.show.kind === "competition" || show.header.show.kind === "sport" ? `How ${name} works` : `What counts on ${name}`;
   const parts = (page.data?.how.jump ?? [])
     .map((j) => j.label)
     .filter(Boolean)
@@ -850,14 +853,14 @@ export function HowRow({ show, name, quiet = false }: { show: ShowData; name: st
     return (
       <div className="px-4 pt-3">
         <button type="button" data-how-row onClick={() => how.show()} className="nd-press flex min-h-12 w-full items-center justify-between gap-2 px-3.5 text-left text-row font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground">
-          {`How ${name} works`}
+          {title}
           <ChevronRight className="size-4 flex-none" aria-hidden />
         </button>
       </div>
     );
   return (
     <section className="mt-[26px] px-4">
-      <Row icon={BookOpen} title={`How ${name} works`} detail={parts.length ? parts.join(", ").replace(/\bepisode\b/gi, (w) => (w[0] === "E" ? show.words.episode : show.words.episode.toLowerCase())) : "The show, the games and what scores"} onClick={how.show} />
+      <Row icon={BookOpen} title={title} detail={parts.length ? parts.join(", ").replace(/\bepisode\b/gi, (w) => (w[0] === "E" ? show.words.episode : show.words.episode.toLowerCase())) : "The show, the games and what scores"} onClick={how.show} />
     </section>
   );
 }

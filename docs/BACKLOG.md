@@ -5580,5 +5580,10 @@ One line each: the number, done or dropped, and the commit or the reason.
 - **1076** The numbers at /play are made with a release, for each team's next game, so a week's games have none till there's a release after the week before's. A job of its own every Tuesday would end that. [S]
 - **1077** Not seen in a lobby yet: a whole real game on the real Cloudflare with strangers in it (two phones met and talked in one there, December 26), and the last page an hour after the final as it closes. [XS · the first evening]
 - **1078** Reddit's comments in the couch's own watch along aren't read for slurs, as a lobby's are (`lobby-reddit.ts` asks `textOf`). They're Reddit's to moderate and nobody's typed them here; 1,500 at once is half a second of the live server. [XS]
+- **1081** "Harry Potter 1": a show with only one season says its number wherever its season's named (`season-name.js` seasonTail knows the number and not how many there are). It wants a word from the server on every read
+  that carries a season, and the SQL twin. [S · names]
+- **1082** A character's picture from Fandom is 200 px wide in the app (another site's page is given no more), which is soft on a card's head at 412. Our own copy at 600 would mend it: fetched with no referer it comes at any
+  width. Where it's kept, and what taking one down means, first. [S · pictures]
+- **1083** A scripted show Fandom has under another name (The Pitt, The Bear, The Last of Us) keeps its actors' headshots. Our bot could be asked for the page's address alone, once. [S · pictures]
 - **1080** `tests/ui-atlas.test.js` takes a port between 47,500 and 48,000 by chance, and this PC keeps some of those for itself (EACCES): once in a while it fails for that alone and passes again. `scripts/dev-test/listen.js` is the way round it. [XS · checks]
 - **1079** The other ways to a page of Castaways' (a leader on Tonight, a moment's sheet, Home's numbers) still leave what's open, and Back from there fetches it again: on a phone with a weak signal nothing's seen to happen for seconds. A bar's Back that says it's been tapped would do for all of them. [S]

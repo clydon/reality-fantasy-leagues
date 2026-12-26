@@ -112,7 +112,7 @@ export function fillLine(
   if (o.status !== "going") return o.full < o.tiles.length ? restToCome(o.full, o.tiles.length, w) : "All set";
   if (o.away) return "On hold for now. It carries on by itself.";
   if (o.step === "rules") return "Reading how it's played";
-  if (o.step === "scores") return "Working out what scores points";
+  if (o.step === "scores") return "Working out what counts";
   if (o.step === "cast") return `Finding the ${w.people.toLowerCase()}`;
   if (o.tiles.length) {
     const n = o.tiles.length;

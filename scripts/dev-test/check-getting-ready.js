@@ -17,6 +17,9 @@
 //     episodes' question asked and pasted;
 //   - an answer that can't be read, three times: stopped partway, then Try again starts it over and it finishes;
 //   - only someone who follows the season starts it; nothing to get, nothing written.
+//   --only=mend (none of the above): a setup that used to stop for one word (2026-12-26): a scripted show's characters are in, with who plays them, before our bot has said
+//   anything; a part of its season that left out whether its groups change is filled in, with no second ask; an answer that can't be used is asked for again, told what was
+//   wrong; and one that was waiting for a look when the release started is finished by the clock, with nobody asked.
 //
 //   npm run dev                                                  (in another terminal)
 //   node scripts/dev-test/check-getting-ready.js <outDir> [--width=390] [--keep] [--api]
@@ -40,7 +43,7 @@ if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-ge
 
 const args = process.argv.slice(2);
 const out = args.find((a) => !a.startsWith("--"));
-if (!out) throw new Error("usage: check-getting-ready.js <outDir> [--width=390] [--keep] [--api]");
+if (!out) throw new Error("usage: check-getting-ready.js <outDir> [--width=390] [--keep] [--api] [--only=mend]");
 const width = Number((args.find((a) => a.startsWith("--width=")) || "--width=390").slice(8));
 const apiOnly = args.includes("--api");
 
@@ -51,7 +54,9 @@ function check(ok, what, detail = "") {
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const clone = (v) => JSON.parse(JSON.stringify(v));
-const answerFrom = (id, show) => `Here's the rulebook:\n\`\`\`json\n${JSON.stringify({ ...clone(LIBRARY[id].blocks), show }, null, 1)}\n\`\`\``;
+/** What's done to a stand-in's answer before it's sent (--only=mend). */
+let mend = (b) => b;
+const answerFrom = (id, show) => `Here's the rulebook:\n\`\`\`json\n${JSON.stringify(mend({ ...clone(LIBRARY[id].blocks), show }), null, 1)}\n\`\`\``;
 const castAnswer = (people) => `\`\`\`json\n${JSON.stringify({ castaways: people.map(([name, group, two]) => ({ name, photoUrl: "", startingGroup: group, ...(two ? { two } : {}) })), sources: ["https://example.invalid/cast"] })}\n\`\`\``;
 /** What happened, for every episode the recap prompt lists: about somebody it says is in it (one that names none of them is another show's:
  *  episode-recaps.ts aboutOthers). */
@@ -139,6 +144,43 @@ const showIn = (prompt) => Object.keys(ANSWERS).find((name) => prompt.includes(n
     const summaries = async (sid) => (await pool.query("SELECT count(*)::int AS n FROM season_episodes WHERE season_id = $1 AND summary IS NOT NULL", [sid])).rows[0].n;
     /** Ready for another run now (the job waits a few minutes after a failed try). */
     const due = (sid) => pool.query("UPDATE season_fills SET tried_at = now() - interval '1 hour' WHERE season_id = $1", [sid]);
+
+    // ---- what used to stop for one word ----
+    if (args.includes("--only=mend")) {
+      const setups = () => bot.asked.filter((x) => x.kind === "setup");
+      const drop = await add("alex", 990004, 0);
+      bot.down = true;
+      await post("alex", drop, { action: "start", episodes: false });
+      await until(drop, (s) => s.away);
+      const there = (await pool.query("SELECT name, bio->>'playedBy' AS by FROM season_cast WHERE season_id = $1 ORDER BY sort_order", [drop])).rows;
+      check(there.length === 2 && there.every((x) => x.by), "a scripted show: its characters and who plays them are in while our bot's away", JSON.stringify(there));
+      bot.down = false;
+      mend = (b) => (b.season.phases.push({ id: "ztLater", name: "Later on", starts: { type: "announced" }, groups: { type: "couples", singular: "Pair" } }), b);
+      await due(drop);
+      const m1 = await until(drop, (s) => s.status !== "going" || !["rules", "cast"].includes(s.step));
+      check(!!(await showOf(drop)).set_up_at && setups().length === 1, "a part that didn't say whether its groups change: a game at the first ask", JSON.stringify({ step: m1.step, asks: setups().length, message: m1.message }));
+      const yacht = await add("alex", 990011, 0);
+      let bad = 1;
+      mend = (b) => (bad-- > 0 && delete b.cast.singular, b);
+      await post("alex", yacht, { action: "start", episodes: false });
+      await until(yacht, (s) => !s.asking && !s.due, 20000);
+      const [job] = (await pool.query("SELECT tries, stuck_at, message FROM season_fills WHERE season_id = $1", [yacht])).rows;
+      check(!job.stuck_at && job.tries === 1, "an answer that can't be used isn't left for somebody to look at", JSON.stringify(job));
+      await due(yacht);
+      await post("alex", yacht, { action: "go" });
+      await until(yacht, (s) => s.status !== "going" || !["rules", "cast"].includes(s.step));
+      const again = setups().at(-1)?.prompt ?? "";
+      check(!!(await showOf(yacht)).set_up_at && setups().length === 3 && /answered this once and it couldn't be used: .*what one of them is called is missing/.test(again), "it's asked for again, told what was wrong, and it's a game", again.slice(-260));
+      // One a release before this left waiting: its answer in, and good by today's check.
+      mend = (b) => b;
+      const love = await add("alex", 990003, 0);
+      await pool.query("INSERT INTO show_setups (season_id, started_by, via, stage, rules_answer, cast_answer, cast_from) SELECT $1, started_by, 'bot', 'ready', $2, $3, 'chat' FROM season_fills WHERE season_id = $4", [love, answerFrom("the-amazing-race", "ZT Love Shack"), castAnswer(SHACK), yacht]);
+      await pool.query("INSERT INTO season_fills (season_id, started_by, episodes, message, stuck_at) SELECT $1, started_by, false, 'ChatGPT''s answer needs a look before it''s a game.', now() - interval '1 day' FROM season_fills WHERE season_id = $2", [love, yacht]);
+      const was = setups().length;
+      const clock = await fetch(`${require("./browser").BASE}/api/cron/bot-research`, { method: "POST", headers: { authorization: `Bearer ${process.env.CRON_SECRET}`, ...headers } });
+      check(clock.status === 200 && !!(await showOf(love)).set_up_at && (await castOf(love)).length === 7 && setups().length === was, "one that was waiting for a look: the clock finishes it, with nobody asked", `${clock.status} ${(await castOf(love)).length} ${setups().length - was} ${(await clock.text()).slice(0, 200)}`);
+      return;
+    }
 
     // ---- in a browser: Add a show, and it gets ready ----
     let shack;

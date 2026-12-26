@@ -156,3 +156,31 @@ test("a segment that sends someone home with no way out it causes is flagged", (
   a.waysOut[0].cause = "ownChoice";
   assert.match(at(R.reviewRulebook(a).warnings).join("\n"), /segments\[council\]: Council sends someone home, but no way out says it's the cause/);
 });
+
+test("what an answer left unsaid about the groups comes from the rest of it, and never holds a show back", () => {
+  const show = (groups, phase, changes = []) => {
+    const b = clone(BUILT_IN_BLOCKS.traitors.blocks);
+    b.cast.groups = groups;
+    b.season.phases = [
+      { id: "first", name: "The first part", starts: { type: "episode", n: 1 } },
+      { id: "second", name: "The second part", starts: { type: "announced" }, changes, ...(phase !== undefined && { groups: phase }) },
+    ];
+    for (const x of b.segments) for (const f of ["phase", "from", "until"]) if (x[f] && x[f] !== "finale") (delete x[f], f === "phase" && (x.often = "someEpisodes"));
+    return R.reviewRulebook(b);
+  };
+  const said = (r) => r.problems.map((p) => p.message).filter((m) => /groups change|one group is called/.test(m));
+  // A part's own split, with one word of it missing: the season's (Harry Potter's was, and its whole cast waited on it).
+  let r = show({ type: "sides", singular: "House", change: "never" }, { type: "couples", singular: "Pair" });
+  assert.deepEqual([r.blocks.season.phases[1].groups.change, said(r)], ["never", []]);
+  // Split as the season already is: nothing new, so nobody's told everybody's on a new one.
+  r = show({ type: "sides", singular: "House", change: "never" }, { type: "sides", singular: "House" });
+  assert.deepEqual(["groups" in r.blocks.season.phases[1], said(r)], [false, []]);
+  // The season's own: at set points where a part changes them, else never.
+  r = show({ type: "sides", singular: "Team" }, undefined, ["groupsReshuffle"]);
+  assert.deepEqual([r.blocks.cast.groups.change, said(r)], ["atPhases", []]);
+  r = show({ type: "sides", singular: "Team" }, undefined);
+  assert.deepEqual([r.blocks.cast.groups.change, said(r)], ["never", []]);
+  // What was said stands.
+  r = show({ type: "sides", singular: "Team", change: "often" }, { type: "couples", singular: "Pair", change: "often" });
+  assert.deepEqual([r.blocks.cast.groups.change, r.blocks.season.phases[1].groups.change], ["often", "often"]);
+});

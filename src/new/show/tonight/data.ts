@@ -120,7 +120,9 @@ export function labOf(show: ShowData, now = Date.now(), forced?: Stage | null, e
   for (const e of eps) for (const o of e.out ?? []) if (o.tribe) tribes.set(o.tribe.name, o.tribe.colour ?? null);
   // Everyone on one group after a merge, whoever's asking: the reads say so (lib/game/one-group.ts).
   const cast = castOf(show.play, extra.stats ?? null, tribes);
-  const stillIn = cast.filter((c) => !c.left).sort((a, b) => (a.tribe?.name ?? "").localeCompare(b.tribe?.name ?? "") || a.name.localeCompare(b.name));
+  // (In a competition by name, to be found; on any other show as they're billed, whoever it's about first.)
+  const byName = !h || h.show.kind === "competition";
+  const stillIn = cast.filter((c) => !c.left).sort((a, b) => (a.tribe?.name ?? "").localeCompare(b.tribe?.name ?? "") || (byName ? a.name.localeCompare(b.name) : 0));
   const gone = cast.filter((c) => c.left).sort((a, b) => (a.place ?? 99) - (b.place ?? 99));
   // (The winner and the finalists are `left` once the finale's seen: they lead the order by place.)
   const stage = forced ?? stageOf(show, now);

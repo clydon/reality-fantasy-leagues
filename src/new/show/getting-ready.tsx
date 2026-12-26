@@ -36,7 +36,7 @@ import { epName } from "@/lib/game/show-words";
 
 const TITLE: Record<FillStep, (w: FillState["words"]) => string> = {
   rules: () => "How it's played",
-  scores: () => "What earns points",
+  scores: () => "What counts",
   cast: (w) => `The ${w.people.toLowerCase()}`,
   episodes: (w) => `${w.episodes}`,
 };
@@ -380,7 +380,7 @@ export function ReadyChip({ f }: { f: FillState }) {
     <button type="button" data-ready-chip={f.status} onClick={() => openGettingReady(f.seasonId)} className="nd-press -mx-[9px] -my-1.5 flex min-h-11 items-center gap-1.5 px-[9px]">
       {f.status !== "stuck" && <i className={`size-2 rounded-full bg-live ${f.status === "going" ? "nd-tally" : ""}`} aria-hidden />}
       <span className="text-balance text-center leading-tight">
-        {f.status === "stuck" ? "Try looking it up again" : f.step === "episodes" && f.episodes.length ? `Looking up ${f.words.episodes.toLowerCase()}, ${litOf(f)} of ${f.episodes.length} in` : f.step === "rules" ? "Looking up how it’s played" : f.step === "scores" ? "Working out what earns points" : f.step ? `Looking up the ${f.words.people.toLowerCase()}` : "Almost there"}
+        {f.status === "stuck" ? "Try looking it up again" : f.step === "episodes" && f.episodes.length ? `Looking up ${f.words.episodes.toLowerCase()}, ${litOf(f)} of ${f.episodes.length} in` : f.step === "rules" ? "Looking up how it’s played" : f.step === "scores" ? "Working out what counts" : f.step ? `Looking up the ${f.words.people.toLowerCase()}` : "Almost there"}
       </span>
     </button>
   );

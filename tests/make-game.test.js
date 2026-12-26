@@ -91,8 +91,8 @@ test("the cast from a TV listing: a scripted series' characters, else the people
     { person: { name: "Lee Actor" }, character: { name: "Nora Vale" } },
   ];
   assert.deepEqual(M.castFromListing(rows, "scripted"), [
-    { name: "Nora Vale", photoUrl: "nora.jpg", group: null, note: "Lee Actor" },
-    { name: "Dr. Ives", photoUrl: null, group: null, note: "Max Player" },
+    { name: "Nora Vale", photoUrl: "nora.jpg", group: null, note: "Lee Actor", bio: { playedBy: "Lee Actor" } },
+    { name: "Dr. Ives", photoUrl: null, group: null, note: "Max Player", bio: { playedBy: "Max Player" } },
     { name: "Host Person", photoUrl: "h.jpg", group: null, note: null },
   ]);
   const crew = [

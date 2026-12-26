@@ -199,3 +199,24 @@ before any push.
   summaries, not the stats. Doing those by hand would be one paste an episode: a step for the free model if stats matter there.
 - The Challenge's built-in format (`challenge`) reads its rules from the built-in, so "How it's played" is instant for it. A cast
   answer for The Challenge's 34 people is one long ask; the bot's ~2-3 min fits in a run.
+
+## It never stops for one word, and a scripted show looks like itself (2026-12-26)
+
+The user, of Harry Potter the day after adding it (no cast, no write-ups, "Not a game yet"): "is this what a user should expect? Feels baron", "Remember Harry Potter is scripted, so it's not a
+competition show", and "we want the photos to be the show's cast photos ... if we can get that via our setup it'd feel more immersive".
+
+ChatGPT's answer had come back in 83 seconds, with a rulebook and twenty characters. One part of the season left out whether its groups change, our check wouldn't have it, and the whole show waited
+for somebody to look, with nothing on any page saying so. Since then:
+
+- **What an answer leaves unsaid about the groups comes from the rest of it** (`rulebook-research.js` tidyGroups). A part split as the season already is says nothing new and isn't kept: it read as "From here
+  everybody's on a new House".
+- **An answer that can't be used is asked for again, told what was wrong** (`make-game.ts` autoMake `again`), up to three times, before anybody has to look. A bad one used to be kept, so asking again only read it again.
+- **Whatever was waiting for a look when a release starts is tried once more by it** (`season-fill.ts` lookAgain), on the bot's clock.
+- **A scripted show's characters are in the moment it's added** (`castAtOnce`), from its listing, with who plays them (`season_cast.bio.playedBy`; said on their card).
+- **In costume** (`costume-photos.ts`, `costume-match.ts`): their pictures from the show's own wiki at Fandom, with nobody asked. The wiki's found by the show's name and known by its actors' names; the page
+  with the most of them named in its files is this version's (a wiki of the books and the films has them all); whoever isn't there has their own page's picture only where that page says this show's
+  actor plays them. Thirteen of Harry Potter's 21 in a second; eight of twelve other shows tried. Whoever has none keeps the listing's headshot, and it looks again each week while the season's on.
+  Fandom gives another site's page a picture 200 px wide: a tile's size, a little soft on a card. `node scripts/dev-test/costume-photos.js "<show>" --urls` says what any show would get.
+- **Its words:** Tonight doesn't say what a show isn't; "Guess what happens each time, or pick a few of them"; "What counts on Harry Potter", not how it works; its people as they're billed, not by name.
+
+Checked by `check-getting-ready.js --api --only=mend`, `tests/costume-match.test.js`, `tests/rulebook-research.test.js`, and on a copy of the couch with Harry Potter put back to where it had stopped.

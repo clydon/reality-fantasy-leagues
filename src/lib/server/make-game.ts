@@ -194,6 +194,13 @@ async function templateOf(show: Show): Promise<{ ref: TemplateRef; blocks: Ruleb
   return ref && blocks ? { ref, blocks } : null;
 }
 
+/** What was wrong with an answer that couldn't be used, kept on its attempt till it's asked again. */
+const UNUSED = "Couldn't be used: ";
+/** What's wrong with an answer, in the check's own words. */
+const whyNot = (w: Worked | null) => [...(w?.review.problems ?? ["it couldn't be read"]), ...(w?.review.needsCast && !w.review.problems.length ? ["who's in it is missing"] : [])].join("; ").slice(0, 280);
+/** The same question, told what was wrong with the last answer to it. */
+const againLines = (wrong: string | null) => (wrong ? `\n\nYou've answered this once and it couldn't be used: ${wrong}. Send the whole JSON again with that put right. Every field asked for is in it, each with one of its listed values.` : "");
+
 async function rulesPrompt(show: Show): Promise<string> {
   const h = show.header;
   return buildRulebookPrompt({ show: show.askedAs, season: seasonWords(h), airing: h.status === "airing", template: (await templateOf(show))?.blocks ?? null });
@@ -324,7 +331,7 @@ async function listingCast(show: Show, kind: RulebookKind, start: SeriesStart | 
   // A scripted season's own people, where TMDB has them; TVmaze's are the whole show's, right for a first season and the best there is for another.
   if (start === "scripted") {
     const own = await charactersOf(show.header.seasonId, base).catch((e) => (console.error("[make-game] characters:", e), []));
-    if (own.length >= 3) return own;
+    if (own.length >= 3) return own.map((c) => ({ ...c, ...(c.note && { bio: { playedBy: c.note } }) }));
   }
   try {
     return castFromListing(await showCast(show.tvmazeId, base), start);
@@ -332,6 +339,26 @@ async function listingCast(show: Show, kind: RulebookKind, start: SeriesStart | 
     if (e instanceof ListingsUnavailable) return [];
     throw e;
   }
+}
+
+/**
+ * A scripted show's characters as it's added, from the listing (the season's own, with who plays them): nobody has to be asked, so the page that says who's in it is never empty while how it
+ * works is found out, nor if it can't be. Setting it up finds them there (listingCast). Any other kind waits for its answer: a listing has everybody a reality show ever had.
+ */
+export async function castAtOnce(seasonId: string, base: string): Promise<number> {
+  const show = await showOf(seasonId);
+  if (show.header.ready || startOf(show.type) !== "scripted") return 0;
+  const listed = await listingCast(show, "series", "scripted", base);
+  for (const [i, p] of listed.entries())
+    await pool.query("INSERT INTO season_cast (season_id, name, tribe_name, photo_url, bio, sort_order) VALUES ($1, $2, $3, $4, $5::jsonb, $6) ON CONFLICT (season_id, lower(name)) WHERE provider_ids IS NULL DO NOTHING", [
+      seasonId,
+      p.name.slice(0, 120),
+      p.group,
+      p.photoUrl,
+      p.bio ? JSON.stringify(p.bio) : null,
+      i,
+    ]);
+  return listed.length;
 }
 
 /** A sport's people from its linked games, team by team (their position as the line); linked and filled now when there are none. */
@@ -513,7 +540,7 @@ export async function askMake(user: SessionUser, seasonId: string, couchId: stri
 }
 
 /** Our bot's ask, after the response: how it works, then the cast (TVmaze's for a scripted series or talk show), as time allows. */
-async function runAsk(id: string, seasonId: string, base: string, bot?: string): Promise<void> {
+async function runAsk(id: string, seasonId: string, base: string, bot?: string, wrong: string | null = null): Promise<void> {
   const t0 = Date.now();
   const left = () => BUDGET_MS - (Date.now() - t0);
   const set = (fields: string, values: unknown[]) => pool.query(`UPDATE show_setups SET ${fields}, updated_at = now() WHERE id = $1`, [id, ...values]);
@@ -521,7 +548,7 @@ async function runAsk(id: string, seasonId: string, base: string, bot?: string):
     const show = await showOf(seasonId);
     let row = await rowById(id);
     if (!row.rules_answer) {
-      const { answer } = await askBot(await rulesPrompt(show), { bot, budgetMs: left() - 5_000, use: { feature: "make-rules", seasonId } });
+      const { answer } = await askBot((await rulesPrompt(show)) + againLines(wrong), { bot, budgetMs: left() - 5_000, use: { feature: "make-rules", seasonId } });
       const parsed = parseRulebookAnswer(answer);
       if (!parsed.cast && !parsed.segments) throw new Error("ChatGPT answered something else. Ask again.");
       await set("rules_answer = $2, stage = 'cast'", [answer]);
@@ -534,7 +561,11 @@ async function runAsk(id: string, seasonId: string, base: string, bot?: string):
       const listed = await listingCast(show, key, start, base);
       if (listed.length) await set("cast_answer = $2, cast_from = 'listing'", [JSON.stringify(listed)]);
       else if (needsCast(key)) {
-        if (!worked.data) throw new Error("ChatGPT's answer doesn't fit. Ask again.");
+        if (!worked.data) {
+          // Not kept: with it there, asking again only read it again.
+          await set("rules_answer = NULL", []);
+          throw new Error(UNUSED + whyNot(worked));
+        }
         // Not enough time left in this request for a second ask: the page that's open carries on.
         if (left() < CAST_NEEDS_MS) return void (await set("stage = 'cast', asking_at = NULL, seconds = $2", [Math.round((Date.now() - t0) / 1000)]));
         // This season and no other (show-art.ts castAnchor): a season named like an older one got the older one's cast.
@@ -563,11 +594,13 @@ async function runAsk(id: string, seasonId: string, base: string, bot?: string):
  * in it. When our check passes it's set up as Looks right sets it up, new until another couch checks it (never the desk's,
  * whoever added it). "done" once it's a game; "paused" when the time ran out between the two asks (the next run carries on),
  * or with `ask` false (our bot's away) while what's been pasted isn't both answers yet; "busy" while an ask is going already
- * (someone's own, from Make it a game); "needs" when the answer needs a person (Make it a game shows the review). A failed ask
+ * (someone's own, from Make it a game); "needs" when the answer needs a person (Make it a game shows the review). With `again`, an answer
+ * of our bot's that can't be used is a failed ask, and the next one is told what was wrong with it: nobody has to look at what asking again
+ * puts right (the user, 2026-12-26, of a show left with nothing: "is this what a user should expect? Feels barren"). A failed ask
  * throws its reason. Copy and paste (season-fill.ts fillPaste, the free way) fills the same attempt, so answers pasted there
  * are set up here too, with no bot.
  */
-export async function autoMake(userId: string, seasonId: string, base: string, bot?: string, o: { ask?: boolean } = {}): Promise<"done" | "paused" | "busy" | "needs"> {
+export async function autoMake(userId: string, seasonId: string, base: string, bot?: string, o: { ask?: boolean; again?: boolean } = {}): Promise<"done" | "paused" | "busy" | "needs"> {
   const show = await showOf(seasonId);
   if (show.header.ready) return "done";
   await pool.query("INSERT INTO show_setups (season_id, started_by, via) VALUES ($1, $2, 'bot') ON CONFLICT (season_id) WHERE done_at IS NULL DO NOTHING", [seasonId, userId]);
@@ -575,19 +608,30 @@ export async function autoMake(userId: string, seasonId: string, base: string, b
   if (!row || askingNow(row)) return "busy";
   if (row.stage !== "ready" && o.ask === false) return "paused";
   if (row.stage !== "ready") {
+    const wrong = row.message?.startsWith(UNUSED) ? row.message.slice(UNUSED.length) : null;
     const { rowCount } = await pool.query(
       `UPDATE show_setups SET via = 'bot', asking_at = now(), message = NULL, stage = CASE WHEN rules_answer IS NULL THEN 'rules' ELSE 'cast' END, updated_at = now()
         WHERE id = $1 AND (asking_at IS NULL OR asking_at < now() - make_interval(secs => $2))`,
       [row.id, ASK_STALE_MS / 1000]
     );
     if (!rowCount) return "busy";
-    await runAsk(row.id, seasonId, base, bot);
+    await runAsk(row.id, seasonId, base, bot, wrong);
     row = await rowById(row.id);
-    if (row.stage === "failed") throw new Error(row.message ?? "ChatGPT didn't answer");
+    if (row.stage === "failed") throw new Error(row.message?.startsWith(UNUSED) ? "ChatGPT's answer couldn't be used." : (row.message ?? "ChatGPT didn't answer"));
     if (row.stage !== "ready") return "paused";
   }
   const worked = workOut(row, show, Infinity);
-  if (!worked?.review.approvable) return "needs";
+  if (!worked?.review.approvable) {
+    if (!o.again || row.via !== "bot") return "needs";
+    // What's wrong is said to the next ask; a cast that's in stays where only how it works couldn't be used.
+    const rules = !worked || worked.review.problems.length > 0;
+    await pool.query(
+      `UPDATE show_setups SET stage = 'failed', message = $2, rules_answer = CASE WHEN $3 THEN NULL ELSE rules_answer END,
+              cast_answer = CASE WHEN $4 THEN NULL ELSE cast_answer END, cast_from = CASE WHEN $4 THEN NULL ELSE cast_from END, updated_at = now() WHERE id = $1`,
+      [row.id, UNUSED + whyNot(worked), rules, !!worked?.review.needsCast]
+    );
+    throw new Error("ChatGPT's answer couldn't be used.");
+  }
   // Whoever added it, as plain someone: what it makes is new until another couch checks it, even when they run the desk.
   await confirmMake({ id: userId } as SessionUser, seasonId, null, base, { auto: true });
   return "done";

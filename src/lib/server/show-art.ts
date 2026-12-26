@@ -22,7 +22,8 @@ import {
 } from "@/lib/game/show-art";
 import { pool, withLeagueLock } from "./db";
 import { cutFor, type ShowCut, type StoredCut } from "./show-cuts";
-import { episodeGuestCast, ListingsUnavailable, seasonListing, showCast, showListing } from "./listings";
+import { episodeGuestCast, isTvmaze, ListingsUnavailable, seasonListing, showCast, showListing } from "./listings";
+import { costumePhotos } from "./costume-photos";
 import { applyApprovedCastToLeagues, seasonCastRows } from "./season-cast";
 import { askedSeason, SEASON_NAME_SQL } from "@/lib/game/season-name.js";
 
@@ -35,6 +36,7 @@ import { askedSeason, SEASON_NAME_SQL } from "@/lib/game/season-name.js";
 //     removing TMDB later is one UPDATE on that host. TMDB's data may be kept six months: the daily job re-asks before then.
 //   * TVmaze (no key, already the listings) for a season's poster (written where seasons are made, add-show.ts) and, where
 //     TMDB has nobody, the premiere's guest cast.
+//   * The show's own wiki at Fandom (no key) for a scripted show's characters in costume (costume-photos.ts), before anybody's headshot.
 //   * Wikipedia (no key) for a sport's athletes: only freely licensed photos, through Jolpica's links for Formula 1, else a
 //     search by name and the sport. Wikimedia rate-limits bursts, so it's asked in batches, one call at a time.
 //
@@ -427,6 +429,9 @@ async function sportPhotos(s: SeasonRow, want: { name: string; group: string | n
   return out;
 }
 
+/** None yet, or one a finder brought: never one somebody chose. */
+const FOUND = /^($|https?:\/\/(image\.tmdb\.org|static\.tvmaze\.com|static\.wikia\.nocookie\.net)\/)/i;
+
 export interface PhotosFound {
   looked: number;
   found: number;
@@ -435,19 +440,23 @@ export interface PhotosFound {
 
 /**
  * Photos for a season's cast (season_cast) where there's none yet or only a finder's worse one: photoTiers (this season's
- * credits, then the whole show's); a sport's from Wikipedia. Then every league on the season gets them (an approved cast only,
- * as an admin's photo change would).
+ * credits, then the whole show's); a sport's from Wikipedia. A scripted show's (its people have who plays them) are the characters
+ * as they look in it where the show's own wiki has them (costume-photos.ts), in place of a listing's headshot, and one of those is never
+ * swapped for a headshot after. Then every league on the season gets them (an approved cast only, as an admin's photo change would).
  */
 export async function fillCastPhotos(seasonId: string, listingsBase?: string, opts: { roster?: boolean; only?: string[] } = {}): Promise<PhotosFound> {
   const result: PhotosFound = { looked: 0, found: 0, from: {} };
   const s = await linkedSeason(seasonId, listingsBase);
   if (!s || s.art_off) return result;
-  const { rows: cast } = await pool.query("SELECT id, name, tribe_name, photo_url FROM season_cast WHERE season_id = $1 ORDER BY sort_order", [seasonId]);
+  const { rows: cast } = await pool.query("SELECT id, name, tribe_name, photo_url, bio->>'playedBy' AS played_by FROM season_cast WHERE season_id = $1 ORDER BY sort_order", [seasonId]);
   // `only`: just these people (a sport's cast growing from its games looks only for who it just added).
   const only = opts.only ? new Set(opts.only.map((n) => n.toLowerCase())) : null;
-  const want = cast.filter((c) => replaceablePhoto(c.photo_url) && (!only || only.has((c.name as string).toLowerCase())));
+  // (Never from a check's stand-in listings.)
+  const scripted = !only && s.kind !== "sport" && cast.some((c) => c.played_by) && (!listingsBase || isTvmaze(listingsBase));
+  const costumes = scripted ? await costumePhotos(s.show_name, cast.map((c) => ({ name: c.name as string, playedBy: c.played_by as string | null }))) : new Map<string, string>();
+  const want = cast.filter((c) => (costumes.has(c.name) ? FOUND.test(c.photo_url ?? "") : replaceablePhoto(c.photo_url) && !(c.photo_url && c.played_by)) && (!only || only.has((c.name as string).toLowerCase())));
   result.looked = want.length;
-  const found = new Map<string, { url: string; from: string }>();
+  const found = new Map<string, { url: string; from: string }>([...costumes].map(([name, url]) => [name, { url, from: "wiki" }]));
   if (want.length) {
     if (s.kind === "sport") {
       const people = want.map((c) => ({ name: c.name as string, group: (c.tribe_name as string | null) ?? null }));

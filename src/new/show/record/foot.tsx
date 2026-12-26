@@ -136,9 +136,12 @@ function FootRows({ ctx, e, changes, setChanges, last }: FootProps) {
             Changes to this episode
           </FootRow>
         )}
-        <FootRow icon={Play} data-replay-reveal onClick={() => openReveal(n, { replay: true })}>
-          Replay the reveal
-        </FootRow>
+        {/* (An episode with nothing in yet, of a show nobody plays, has nothing to go through again.) */}
+        {(e.status === "seen" || e.summary) && (
+          <FootRow icon={Play} data-replay-reveal onClick={() => openReveal(n, { replay: true })}>
+            Replay the reveal
+          </FootRow>
+        )}
         {/* Over results already in: whoever runs a game here, for now (episode-ask.ts). */}
         {!ro && show.runs.length > 0 && (
           <FootRow icon={RotateCcw} data-ep-again onClick={() => openEpisodeAsk(n, { again: true })}>

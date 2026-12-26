@@ -377,7 +377,7 @@ export function castCard({ stats: d, every, games, name, from = {}, words = { ep
     // (A picture each only where both of them have one: most teams of two come with the one of them together.)
     photos: two?.every((x) => x.photo) ? [...new Set(two.map((x) => x.photo))] : [c.photo],
     colour: d.groups.find((g) => g.name === c.group)?.colour ?? null,
-    sub: [c.group, c.bio?.partner ? `With ${c.bio.partner.name}` : null, ...(noExits ? traits.slice(1) : [c.position, ...traits]), c.finish || c.out === null ? null : c.place ? `${nth(c.place)} of ${d.cast.length}`.replace(/ /g, "\u00a0") : null].filter(Boolean).join(" · ") || null,
+    sub: [c.bio?.playedBy ? `Played by ${c.bio.playedBy}` : null, c.group, c.bio?.partner ? `With ${c.bio.partner.name}` : null, ...(noExits ? traits.slice(1) : [c.position, ...traits]), c.finish || c.out === null ? null : c.place ? `${nth(c.place)} of ${d.cast.length}`.replace(/ /g, "\u00a0") : null].filter(Boolean).join(" · ") || null,
     standing,
     best,
     about,

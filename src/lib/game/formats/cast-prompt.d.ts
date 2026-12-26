@@ -17,6 +17,8 @@ export interface CastBio {
   two?: { name: string; photo: string | null }[];
   /** Whoever is with them and isn't playing for themselves (a rulebook's cast.partner: a dancer's pro). */
   partner?: { name: string; photo: string | null };
+  /** A scripted show's: who plays them, as its listing has it. */
+  playedBy?: string;
 }
 
 export interface CastRow {

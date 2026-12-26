@@ -9,7 +9,7 @@ import { pool, HttpError } from "./db";
 import { gamesOn } from "./desk-cast";
 import { castByItself, castPastedByItself, castQuestion } from "./desk-cast-page";
 import { mayFill, pasteRecaps, recapPromptFor, recapsByItself, recapsMissing } from "./episode-recaps";
-import { autoMake, makePrompt, pasteMake } from "./make-game";
+import { autoMake, castAtOnce, makePrompt, pasteMake } from "./make-game";
 import { notifyReady } from "./push-events";
 import { askResults, notFound, resultsResearch } from "./research-asks";
 import { isTvmaze } from "./listings";
@@ -19,8 +19,9 @@ import { seasonHeaders } from "./show-space";
 
 // Getting it ready (docs/PLAN-getting-it-ready.md, db/migrations/0160): a season someone adds gets ready by itself, in order:
 //   rules     how it's played: a show that's a game plays by its rulebook (ensureSeasonRulebook, no bot); a brand-new show is made
-//             a game by our bot (make-game.ts autoMake: how it works, then who's in it), applied when our check passes, else it
-//             waits for a person in Make it a game;
+//             a game by our bot (make-game.ts autoMake: how it works, then who's in it), applied when our check passes, else asked
+//             again, told what was wrong; only then does it wait for a person in Make it a game. A scripted show's characters are
+//             there before any of it, from the listing;
 //   cast      who's in it, for a show that's a game with nobody in this season's cast and no game on it (desk-cast-page.ts
 //             castByItself: our bot's answer, sent);
 //   episodes  each aired episode's results queued when they're ours to look up (research-asks.ts: one at a time on the bot's
@@ -46,6 +47,8 @@ const CARRY_MS = 30_000;
 
 const AWAY = "Our bot's away right now. It carries on when it's back.";
 const NEEDS_LOOK = "ChatGPT's answer needs a look before it's a game.";
+/** When this release started: whatever was waiting for a look from before it is tried once more by it, since its check, or what it asks, may be another one now. */
+const STARTED = new Date();
 /** A season that hasn't started, whose people nobody could find: they haven't been announced. The job's done as far as it can be, and the clock
  *  asks again every few days until they are, or it starts. Nobody's told either time. */
 const NOT_SAID = "Who's in it hasn't been announced yet.";
@@ -149,7 +152,9 @@ async function doStep(step: FillStep, row: FillRow, f: FillFacts, o: RunOpts, le
       return "next";
     }
     if (!by) return "needs";
-    const made = await autoMake(by, row.season_id, o.base, o.bot, { ask });
+    // Who's in it, where the listing knows: there from the start, whatever becomes of the rest.
+    if (!f.cast && (await castAtOnce(row.season_id, o.base).catch((e) => (console.error("[season-fill] cast at once:", row.season_id, e), 0)))) await photos(row.season_id, o.base);
+    const made = await autoMake(by, row.season_id, o.base, o.bot, { ask, again: row.tries + 1 < TRIES });
     if (made === "done") await photos(row.season_id, o.base);
     return made === "done" ? "next" : made === "needs" ? "needs" : "stop";
   }
@@ -527,8 +532,15 @@ async function whoAgainAt(): Promise<number | null> {
   return at.length ? Math.min(...at) : null;
 }
 
+/** Those that were waiting for a look when this release started, back in line (STARTED). How many. */
+async function lookAgain(): Promise<number> {
+  const { rowCount } = await pool.query("UPDATE season_fills SET stuck_at = NULL, tries = 0, message = NULL, tried_at = NULL, updated_at = now() WHERE done_at IS NULL AND message = $1 AND stuck_at < $2", [NEEDS_LOOK, STARTED]);
+  return rowCount ?? 0;
+}
+
 /** When the next job comes due (null: none), for the clock's `next`. */
 export async function fillsNextAt(): Promise<Date | null> {
+  await lookAgain();
   let next: number | null = await whoAgainAt();
   for (const r of await openRows()) {
     const at = dueAt(r);
@@ -540,6 +552,7 @@ export async function fillsNextAt(): Promise<Date | null> {
 /** One run of the earliest job that's due, within `budgetMs` (a clock call that ran no research). The season it ran, or null. */
 export async function runDueFill(o: RunOpts): Promise<string | null> {
   const now = Date.now();
+  await lookAgain();
   await askWhoAgain();
   const due = (await openRows()).find((r) => {
     const at = dueAt(r);

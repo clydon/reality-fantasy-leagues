@@ -237,7 +237,7 @@ export function castFromListing(rows: TvCastRow[], start: SeriesStart | null): M
     seen.add(name.toLowerCase());
     const photo = scripted ? (r.character?.image?.medium ?? r.person?.image?.medium ?? null) : (r.person?.image?.medium ?? null);
     const note = scripted ? person : character && !SELF.test(character) && character !== person ? character : null;
-    out.push({ name, photoUrl: photo || null, group: null, note });
+    out.push({ name, photoUrl: photo || null, group: null, note, ...(scripted && person && { bio: { playedBy: person } }) });
     if (out.length >= LISTING_CAST_MAX) break;
   }
   return out;

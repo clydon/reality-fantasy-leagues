@@ -202,13 +202,8 @@ function CouchWords({ show, lab }: { show: ShowData; lab: Lab }) {
   );
 }
 
-/** Streaming and Not a game yet (the old couch line's tags). */
+/** Streaming (the old couch line's tag). That a show isn't a game is said where games are, never on the night you watch it. */
 function Tags({ show }: { show: ShowData }) {
-  if (!show.streaming && show.ready) return null;
-  return (
-    <>
-      {show.streaming && <span data-streaming className="type-kicker rounded-[2px] px-[7px] py-[2px] outline-1 -outline-offset-1 outline-white/60">Streaming</span>}
-      {!show.ready && <span data-not-a-game className="type-kicker rounded-[2px] px-[7px] py-[2px] outline-1 -outline-offset-1 outline-white/60">Not a game yet</span>}
-    </>
-  );
+  if (!show.streaming) return null;
+  return <span data-streaming className="type-kicker rounded-[2px] px-[7px] py-[2px] outline-1 -outline-offset-1 outline-white/60">Streaming</span>;
 }

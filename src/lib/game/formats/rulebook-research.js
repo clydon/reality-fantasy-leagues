@@ -267,6 +267,28 @@ function parseRulebookAnswer(answer) {
   return parsed;
 }
 
+const GROUP_CHANGE = OPT.groupChange.map((o) => o[0]);
+/**
+ * What an answer left unsaid about the groups, where the rest of it says: a part of the season's are the season's own but for what it gives, and the season's change at set points if any
+ * part changes them, else never. That one word missing from one part held back a whole show, its cast with it (Harry Potter, 2026-12-25). A part split as the season already is says nothing
+ * new, and isn't kept: it read as everybody being put on a new one there.
+ */
+function tidyGroups(blocks, warnings) {
+  const own = isObj(blocks.cast) && isObj(blocks.cast.groups) ? blocks.cast.groups : null;
+  const phases = (isObj(blocks.season) ? list(blocks.season.phases) : []).filter(isObj);
+  const word = (g) => String(g.singular || '').trim().toLowerCase();
+  for (const p of phases) if (own && isObj(p.groups) && p.groups.type === own.type && (!word(p.groups) || word(p.groups) === word(own))) delete p.groups;
+  const fill = (g, at, name, change, singular) => {
+    if (!GROUP_CHANGE.includes(g.change)) {
+      g.change = change;
+      warnings.push({ at: `${at}.change`, message: `${name}: it didn't say whether the groups change, so ${change === 'never' ? 'never' : 'at set points'}` });
+    }
+    if (singular && !(typeof g.singular === 'string' && g.singular.trim())) g.singular = singular;
+  };
+  if (own) fill(own, 'cast.groups', "Who's playing", phases.some((p) => p.groups !== undefined || [].concat(p.changes || []).some((c) => /^groups/.test(String(c)))) ? 'atPhases' : 'never', null);
+  for (const [i, p] of phases.entries()) if (isObj(p.groups)) fill(p.groups, `season.phases[${p.id || i}].groups`, p.name || 'A phase', own ? own.change : 'never', own && own.singular);
+}
+
 /**
  * An answer -> blocks to review. Tidies what it can without changing meaning (and says so in `warnings`):
  * the schema number, missing or non-camelCase ids (made from names, kept unique), references given by a name
@@ -288,6 +310,7 @@ function reviewRulebook(answer, { castNames = [], keep = [] } = {}) {
   if (isObj(blocks.cast) && blocks.cast.partner === null) delete blocks.cast.partner;
   // A phase's own groups given as "none" is everyone on their own.
   for (const p of isObj(blocks.season) ? list(blocks.season.phases) : []) if (isObj(p) && isObj(p.groups) && (p.groups.type === 'none' || p.groups.type == null)) p.groups = null;
+  tidyGroups(blocks, warnings);
 
   // Ids, made from names where missing or not camelCase, and unique across the rulebook.
   const used = new Set();
