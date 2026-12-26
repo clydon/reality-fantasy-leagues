@@ -1180,13 +1180,13 @@ test("talk, in a crowd: whoever goes on typing waits twice as long each time, wh
     assert.equal(r.host.s.lines.at(-1).text, "good game everyone", "somebody else isn't slowed by it");
     return said;
   };
-  assert.ok(all(5) >= 45, "among five friends, one every five seconds till the night's fifty");
+  assert.ok(all(5) >= 50, "among five friends, one every five seconds");
   assert.ok(all(25) >= 45, "and a friends' room that's full");
   const crowd = all(40);
   assert.ok(crowd >= 5 && crowd <= 12, `in a crowd of forty: ${crowd} in five minutes`);
 });
 
-test("talk, lobby-talk: five seconds between, a line long, no links, handles or long numbers, fifty a night, and one that's stopped is told", () => {
+test("talk, lobby-talk: five seconds between, a line long, no links, handles or long numbers, a hundred and twenty a night, and one that's stopped is told", () => {
   const r = room();
   const mo = r.phone("Mo");
   for (let i = 0; i < 20; i++) mo.closed ?? mo.send({ k: "say", x: `Shouting ${"abcdefghijklmnopqrst"[i]}` });
@@ -1217,8 +1217,8 @@ test("talk, lobby-talk: five seconds between, a line long, no links, handles or 
   r.on(5_100);
   assert.equal(dee.send({ k: "say", x: "Why" }).no.why, "not-now");
   const kit = r.phone("Kit");
-  for (let i = 0; i < 60; i++) (r.on(5_100), kit.send({ k: "say", x: `Again ${i}` }));
-  assert.equal(r.room.s.lines.filter((l) => l.who === kit.me).length, 50);
+  for (let i = 0; i < 130; i++) (r.on(5_100), kit.send({ k: "say", x: `Again ${i}` }));
+  assert.equal(r.room.s.lines.filter((l) => l.who === kit.me).length, 120);
   assert.equal(kit.no.why, "lots");
   assert.ok("text" in textOf("It’s 27-24 with 2:10 left, 4th and 12 at the 35"));
 });

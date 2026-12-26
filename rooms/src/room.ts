@@ -27,7 +27,7 @@ const BEEN_IN_MS = 5 * 60_000;
 const CLIMB_EVERY_MS = 2_000;
 const REST_MS = 30_000;
 /** What one person can send in a night, of all of it and of typing. */
-export const MOST = { all: 240, typed: 50, named: 40, late: 8, halves: 6 };
+export const MOST = { all: 400, typed: 120, named: 40, late: 8, halves: 6 };
 /** Another round's the same half-time's, this long after the last was called: nobody's television has to get there first. */
 const SAME_HALF_MS = 20 * 60_000;
 /** From one connection, before the host's asked about the rest. */

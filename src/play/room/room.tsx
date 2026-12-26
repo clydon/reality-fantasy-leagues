@@ -42,7 +42,7 @@ const WONT: Partial<Record<No, string>> = {
   link: "No links, handles or phone numbers in here",
   soon: "One every few seconds",
   again: "You’ve just said that",
-  lots: "That’s 50 messages, the most anyone gets in a night",
+  lots: "That’s 120 messages, the most anyone gets in a night",
   "not-now": "You can’t type in this room just now",
 };
 const NAMES: Partial<Record<No, string>> = { "name-taken": "Somebody has that name", "name-host": "That’s too close to the host’s name", "name-word": "Try another name" };
