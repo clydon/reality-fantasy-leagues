@@ -236,7 +236,7 @@ const CHECKS = {
     const file = path.join(ROOT, ".play", pic.pathname.replace(/^\/play\//, ""));
     const { width, height, format } = await require("sharp")(file).metadata();
     ok(pic.host === "www.gameyourshow.com" && width === 1200 && height === 630 && format === "jpeg" && fs.statSync(file).size < 300_000, "a link's picture, 1200 by 630, there and light", [width, height, format]);
-    ok(!/https?:\/\/(www\.)?gameyourshow\.com\/(start|play|join|signin)/.test(html.replace(/<meta [^>]*>/g, "")) && !/["'`(]a\/[a-z]/.test(html), "every address in it is its own site's");
+    ok(!/https?:\/\/(www\.)?gameyourshow\.com\/(start|play|join|signin)/.test(html.replace(/<meta [^>]*>|<script type="application\/ld\+json">.*?<\/script>/g, "")) && !/["'`(]a\/[a-z]/.test(html), "every address in it is its own site's");
   },
   app: async () => {
     if (!APP) return console.log("  --    app: no --app");

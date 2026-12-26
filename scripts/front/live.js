@@ -23,7 +23,8 @@ const ours = (f) => [path.join(ROOT, "src", "play", "fonts", path.basename(f))].
 
 const SAYS = {
   title: "Game Your Show: turn any show into a game",
-  line: "Any show, any sport. Our AI sets it up, or you can. Play with your friends at your own pace, watch along with the comments, or just follow what you watch. Free, on any phone.",
+  // In the words somebody looks for it by ("survivor fantasy league"), and short enough that a search shows all of it.
+  line: "Like a fantasy league, for any show: Survivor, Love Island, even sports. Guess what happens and see which friend was right, whenever you watch. Free.",
   shared: "Turn any show into a game",
   sharedLine: "Guess what happens. See which friend was right. Any show, any sport, whenever you watch.",
 };
@@ -63,6 +64,10 @@ function build({ out, base }) {
   const [head, main] = [body.slice(0, body.indexOf("<noscript>")), body.slice(body.indexOf("<noscript>"))];
   const csp = ["default-src 'none'", `script-src 'sha256-${crypto.createHash("sha256").update(code).digest("base64")}'`, "style-src 'unsafe-inline'", "font-src 'self'", "img-src 'self' data:", "connect-src https://site.api.espn.com", "base-uri 'none'", "form-action 'none'"].join("; ");
   const e = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+  // Whose site it is, for a search engine: the name it's listed under, and its mark. Nothing in it that isn't on the page. (Data, not code: the rule for scripts
+  // above has nothing to say about it.)
+  const home = "https://www.gameyourshow.com/";
+  const who = JSON.stringify({ "@context": "https://schema.org", "@graph": [{ "@type": "WebSite", "@id": `${home}#site`, name: "Game Your Show", url: home, publisher: { "@id": `${home}#us` } }, { "@type": "Organization", "@id": `${home}#us`, name: "Game Your Show", url: home, logo: `https://www.gameyourshow.com${base}a/apple-icon.png` }] });
   const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -85,6 +90,7 @@ function build({ out, base }) {
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Turn any show into a game, beside posters of a dozen shows and two sides' letters">
 <meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">${who}</script>
 ${head.trim()}
 <style>${placed(css)}</style>
 ${main.slice(0, main.indexOf("</noscript>") + 11)}

@@ -62,6 +62,9 @@ ten seconds.
 `scripts/server/Caddyfile` isn't in a release: it's put live by itself, only when it changes. `bash scripts/server/caddy.sh` shows what would change
 and whether Caddy takes it; `--go` puts it there, and puts the old one back if the site doesn't answer.
 
+**What a search may list** (`/`, `/play`, About, and never an address with somebody's code in it): `node scripts/dev-test/check-search.js` asks the live site as Googlebot does,
+after a release and after the Caddyfile. `/play` is only found once both are up; whichever goes first, a room's letters stay out (their page says so itself).
+
 **gameyourshow.com/play** is a folder in the release (`/opt/gys/current/play`, made by `scripts/play/build.js`), handed out by Caddy without the app.
 A rollback takes it back too. A release with no such folder has no such page: the app answers its own 404. [RELEASE-PLAY.md](RELEASE-PLAY.md) says
 how to turn it off alone.

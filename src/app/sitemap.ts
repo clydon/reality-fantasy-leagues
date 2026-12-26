@@ -1,15 +1,15 @@
 import type { MetadataRoute } from "next";
 
-// The front door is the only page a signed-out crawler can actually see -- everything else sits
-// asks you to sign in. One URL is still worth a sitemap: it's what tells Google the
-// canonical host (vs. www) and gives it a lastmod to re-check.
+// The pages somebody can read without an account, for a search engine to come to: the front page, the party game and About. Everything else asks you to sign in, or is
+// somebody's own (an invitation, a room's four letters) and says it isn't to be listed. Terms joins them once it's written (app/(new)/terms: it's a stand-in, and says
+// noindex). `changed` is the day what the page says last changed, put right by hand with it: a search engine that finds the date true comes back by it, and one that's
+// always today is a date it learns to ignore.
+const PAGES = [
+  { at: "/", changed: "2026-12-26" },
+  { at: "/play", changed: "2026-12-26" },
+  { at: "/about", changed: "2026-12-26" },
+];
+
 export default function sitemap(): MetadataRoute.Sitemap {
-  return [
-    {
-      url: "https://www.gameyourshow.com",
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 1,
-    },
-  ];
+  return PAGES.map((p) => ({ url: `https://www.gameyourshow.com${p.at}`, lastModified: p.changed }));
 }

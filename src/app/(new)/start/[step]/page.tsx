@@ -4,7 +4,7 @@ import { onACouch, wayIn } from "@/lib/server/way-in";
 import { paths, START_GAME, START_STEPS } from "@/new/routes";
 import { StartScreen } from "@/new/welcome/first-run";
 
-export const metadata: Metadata = { title: "Get started" };
+export const metadata: Metadata = { title: "Get started", robots: { index: false } };
 
 // First run: what you watch, who you are, who with, a first game (docs/PLAN-front-door.md part 2). Open signed out too. ?error= back from
 // Google without a session; ?search opens the search on step 1. ?asked: a friend asked what they watch (hub/watch-ask.tsx), so it's step 1 alone, back to Home.
