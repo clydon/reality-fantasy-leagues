@@ -100,6 +100,8 @@ function tapBack(g, key) {
   if (key === "out") return outWay(g.spec) === "windows" ? null : { out: outWay(g.spec) };
   if (key.startsWith("span.")) return { span: { [key.slice(5)]: g.spec.span?.[key.slice(5)] ?? (key === "span.to" ? null : 1) } };
   if (key === "asked") return { asked: g.spec.ask.map((q) => q.id) };
+  // (None at all has nothing to say how often, so the catalogue has no number for it: sheets.tsx Outs reads it the same.)
+  if (key === "waivers.swaps") { const w = g.spec.extras?.waivers?.windows; return { set: ["waivers", "swaps", w && w.schedule !== "manual" ? w.swaps : 0] }; }
   const [change, control] = key.split(".");
   return { set: [change, control, C.controlsFor(g.spec, change, C.pageFacts(g.page, {})).find((c) => c.id === control)?.value] };
 }
