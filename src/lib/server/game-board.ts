@@ -173,10 +173,8 @@ export async function gameBoard(user: SessionUser, seasonId: string, couchId: st
   const next = mark === null ? (latest >= aired ? latest + 1 : aired) : mark + 1;
   const listed = Math.max(0, ...(schedule?.episodes ?? []).map((e) => e.number));
   const to = StateLogic.endEpisode(view);
-  // A sport's season is the part of it the game runs over: its regular weeks where it ends with them, everything there is where it goes on.
-  const known = reg && to !== null && (to === reg.through || to === reg.fantasy) ? to : (header.episodeCount ?? listed);
-  const total = Math.max(1, known, to ?? 0, known ? 0 : next);
-  const season: BoardSeason = { part: words.episode.toLowerCase(), parts: words.episodes.toLowerCase(), total, next, end: sport ? null : "finale", ...(sport || header.episodeCount ? {} : { open: true as const }), ...(reg ? { regular: reg.through, rest: reg.through - reg.fantasy } : {}) };
+  const total = totalOf(header, reg, to, listed, next);
+  const season = lineAt(header, words, { next, total, sport: !!sport, reg });
   const over = whole ? whole.over : StateLogic.gameOver(view);
   const drafted = !!type.hasRoster && StateLogic.DraftLogic.isStarted(full);
   const started = span.started || drafted;
@@ -282,8 +280,18 @@ function pageIn(o: { sport: string | null; header: SeasonHeader; words: Paramete
     } as unknown as Pack,
   };
 }
+/** How many there are of its season. A sport's is the part of it the game runs over: its regular weeks where it ends with them, everything there is where it goes on. */
+function totalOf(header: SeasonHeader, reg: Regular, to: number | null, listed: number, next: number): number {
+  const known = reg && to !== null && (to === reg.through || to === reg.fantasy) ? to : (header.episodeCount ?? listed);
+  return Math.max(1, known, to ?? 0, known ? 0 : next);
+}
+type Regular = Awaited<ReturnType<typeof regularEnd>>;
 /** The part of its season the page's line draws. */
-const lineAt = (header: SeasonHeader, words: { episode: string; episodes: string }, next: number, sport: boolean): BoardSeason => ({ part: words.episode.toLowerCase(), parts: words.episodes.toLowerCase(), total: Math.max(1, header.episodeCount ?? next), next, end: sport ? null : "finale", ...(sport || header.episodeCount ? {} : { open: true as const }) });
+const lineAt = (header: SeasonHeader, words: { episode: string; episodes: string }, o: { next: number; total: number; sport: boolean; reg: Regular }): BoardSeason => ({
+  part: words.episode.toLowerCase(), parts: words.episodes.toLowerCase(), total: o.total, next: o.next, end: o.sport ? null : "finale",
+  ...(o.sport || header.episodeCount ? {} : { open: true as const }),
+  ...(o.reg ? { regular: o.reg.through, rest: o.reg.through - o.reg.fantasy } : {}),
+});
 /** Who has somebody to replace and hasn't, each as far as they've watched, and never past where whoever's looking has: it'd say who went. */
 async function placesToFill(leagueId: string, full: LeagueState, seat: string | null, seen: number): Promise<Record<string, number>> {
   const marks = await paceMarks(leagueId, full, pool, undefined, true);
@@ -586,7 +594,9 @@ export async function saveBoard(user: SessionUser, seasonId: string, couchId: st
     const first = structuredClone(StateLogic.gameOf(s)) as unknown as Record<string, unknown>;
     let pg: PageFacts | null = null;
     let ctx: SpecContext | null = null;
-    const line = lineAt(header!, words, startOf(StateLogic.gameOf(s) as unknown as Spec) ?? 1, sport);
+    const reg = sport ? await regularEnd(pool, seasonId) : null;
+    const next = startOf(StateLogic.gameOf(s) as unknown as Spec) ?? 1;
+    const line = lineAt(header!, words, { next, total: totalOf(header!, reg, StateLogic.endEpisode(s), Math.max(0, ...(schedule?.episodes ?? []).map((e) => e.number)), next), sport, reg });
     for (const t of all) {
       const span = spanOf(s, schedule, phases);
       const o = { you, sport, stage: !!game.stageOf, span, phases, gone: Math.max(latestAired(schedule), StateLogic.SpoilerLogic.latestWithResults(s)) };
