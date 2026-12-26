@@ -99,6 +99,8 @@ async function phone(T, { width = 390, height = 844, at = "/play", site = T.site
 async function join(s, code) {
   await s.p.locator("[data-code-box]").fill(code);
   await s.p.waitForSelector('[data-door="found"]');
+  // The same letters typed again have their last answer for a moment, till the new one's in: a tap in that moment is on a button that's shut.
+  await s.p.waitForSelector('[data-door="found"] [data-bar="join"]:not([disabled])');
   await tap(s.p, '[data-bar="join"]');
 }
 /** A room of one's own, on the game that comes with the page. */
@@ -116,7 +118,10 @@ const RUN = {};
 
 RUN.lock = async (T) => {
   // The app beside it: a server of our own at the same address, that notes whatever reaches it.
-  const api = fs.readdirSync(path.join(ROOT, "src/app/api"), { recursive: true }).map(String).filter((f) => /route\.tsx?$/.test(f)).map((f) => `/api/${path.dirname(f).replace(/\\/g, "/")}`.replace(/\[+\.*(\w+)\]+/g, "1"));
+  const api = fs.readdirSync(path.join(ROOT, "src/app/api"), { recursive: true }).map(String).filter((f) => /route\.tsx?$/.test(f)).map((f) => `/api/${path.dirname(f).replace(/\\/g, "/")}`.replace(/\[+\.*(\w+)\]+/g, "1"))
+    // But for the one folder it may (src/app/api/party: a night kept, and your own games on the match-up). Those two are check-nights.js's to spoil, and that
+    // nothing else gets out by them, from a page that's signed in, is check-nights-pages.js's.
+    .filter((u) => !u.startsWith("/api/party/"));
   const reached = [];
   const page = await serve({ port: 0, dir: T.dir, rooms: true });
   const inner = new URL(page.url).port;
@@ -357,6 +362,8 @@ RUN.host = async (T) => {
   await tap(p, '[data-person="BigTuna"]');
   await tap(p, '[data-act="hush"]');
   ok(await tuna.until((x) => x.who.find((w) => w.name === "BigTuna")?.hush), "Stop them typing");
+  // The sheet's own closing, heard: opened in the same instant it's shut again.
+  await wait(400);
   await tap(p, "[data-host-people]");
   await tap(p, '[data-person="BigTuna"]');
   await tap(p, '[data-act="remove"]');
