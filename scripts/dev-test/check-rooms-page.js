@@ -99,6 +99,8 @@ async function phone(T, { width = 390, height = 844, at = "/play", site = T.site
 async function join(s, code) {
   await s.p.locator("[data-code-box]").fill(code);
   await s.p.waitForSelector('[data-door="found"]');
+  // The same letters typed again have their last answer for a moment, till the new one's in: a tap in that moment is on a button that's shut.
+  await s.p.waitForSelector('[data-door="found"] [data-bar="join"]:not([disabled])');
   await tap(s.p, '[data-bar="join"]');
 }
 /** A room of one's own, on the game that comes with the page. */
@@ -360,6 +362,8 @@ RUN.host = async (T) => {
   await tap(p, '[data-person="BigTuna"]');
   await tap(p, '[data-act="hush"]');
   ok(await tuna.until((x) => x.who.find((w) => w.name === "BigTuna")?.hush), "Stop them typing");
+  // The sheet's own closing, heard: opened in the same instant it's shut again.
+  await wait(400);
   await tap(p, "[data-host-people]");
   await tap(p, '[data-person="BigTuna"]');
   await tap(p, '[data-act="remove"]');
