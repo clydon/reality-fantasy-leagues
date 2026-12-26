@@ -27,9 +27,12 @@ async function rooms({ port = 8787, sites = [], opens = 500, vars = {}, log = fa
   const keep = from ?? fs.mkdtempSync(path.join(os.tmpdir(), "gys-rooms-"));
   const all = { SITES: [PAGE, ...sites].join(","), TEST: String(opens), ...vars };
   // A copy as it is now: wrangler starts itself again as a file it's reading changes, and everybody in it is dropped in the middle of a check.
-  const still = path.join(ROOT, "rooms", ".still", String(port));
-  fs.rmSync(still, { recursive: true, force: true });
+  const copy = path.join(ROOT, "rooms", ".still", String(port));
+  const still = path.join(copy, "rooms");
+  fs.rmSync(copy, { recursive: true, force: true });
   fs.mkdirSync(still, { recursive: true });
+  // What it takes of the app's own, where it looks for it.
+  for (const f of ["faces.ts", "people.ts", "face"]) fs.cpSync(path.join(ROOT, "src", "lib", f), path.join(copy, "src", "lib", f), { recursive: true });
   for (const f of ["src", "wrangler.jsonc", "tsconfig.json"]) fs.cpSync(path.join(ROOT, "rooms", f), path.join(still, f), { recursive: true });
   const args = [process.env.WRANGLER || path.join(ROOT, "rooms", "node_modules", "wrangler", "bin", "wrangler.js"), "dev", "--port", String(port), "--persist-to", keep, "--show-interactive-dev-session=false"];
   for (const [k, v] of Object.entries(all)) args.push("--var", `${k}:${v}`);
@@ -38,7 +41,7 @@ async function rooms({ port = 8787, sites = [], opens = 500, vars = {}, log = fa
   for (const s of [p.stdout, p.stderr]) s.on("data", (d) => ((out += d), log && process.stdout.write(d)));
   const url = `http://localhost:${port}`;
   for (let i = 0; ; i++) {
-    if (await fetch(url, { headers: { origin: PAGE } }).then((r) => r.ok, () => false)) break;
+    if (await fetch(url, { headers: { origin: PAGE }, signal: AbortSignal.timeout(2_000) }).then((r) => r.ok, () => false)) break;
     if (i > 160 || p.exitCode != null) throw new Error(`the rooms didn't start:\n${out.slice(-2000)}`);
     await wait(250);
   }
@@ -54,7 +57,7 @@ async function rooms({ port = 8787, sites = [], opens = 500, vars = {}, log = fa
       else p.kill();
       await new Promise((r) => (p.exitCode != null ? r() : p.once("exit", r)));
       await wait(300);
-      fs.rmSync(still, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+      fs.rmSync(copy, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
       if (stays && !gone) return;
       try {
         fs.rmSync(keep, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
