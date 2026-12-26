@@ -88,6 +88,7 @@ lineup or a pick, never a replacement; `waiver-pushes.js`, `backstage.ts`, `card
 - **What a friend ahead of you did is never said.** The faces come from your own copy at your own episode, so "Mo has them" is only there for a pick made at an episode you've watched; one made later says nothing till you get there.
 - **Finding out** is the two faces on the one photo, and under the headline "Mo picked Kilby too. You each get all Kilby's points." On your team a friend's face stands on whoever you share, and Replacements has "On Mo's team too".
 - **A running game** whose weeks ran on the season as it finished (BACKLOG 130) has the moves past where each person is taken back the first time anything's saved in it, as slice 2's did, so they choose as they get there.
+- **Before there's a team** (PLAN-own-pace-games.md, "a game opened before its first move") there's nothing of a bench, a swap or who comes in, and nobody's owed anybody: picking the team is the one thing asked (`tests/pick-view.test.js`).
 - **Proof.** `tests/as-you-go-both.test.js`: sixty made-up seasons, everybody at their own speed: no point anybody's already played for moves, nobody drafted is ever on two teams, and nobody's told of a pick past where they are.
 
 ## Slice 5: the merge (Dec 25)
