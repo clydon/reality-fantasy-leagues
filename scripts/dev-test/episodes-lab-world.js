@@ -3,7 +3,7 @@
 // accepted result's sources (the pages that reported it), the real tribe changes (Dina, Ep 4), who was sent to Exile, who voted for
 // whom, and the season's own rulebook, copied from the same local database onto the zt season.
 //
-//   node scripts/dev-test/episodes-lab-world.js up --stage=after|complete|traitors|below-deck [--source=restore_finale]
+//   node scripts/dev-test/episodes-lab-world.js up --stage=after|complete|traitors|below-deck [--source=restore_finale, or 5432/restore_finale on another local server]
 //   node scripts/dev-test/tonight-lab-world.js down
 //
 // Then the server on the stage's clock (tonight-lab-world.js's header) and episodes-lab-shots.js. Reads only the show's own tables from
@@ -25,7 +25,12 @@ if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("a local 
   execFileSync(process.execPath, [path.join(__dirname, "tonight-lab-world.js"), "up", `--stage=${arg("stage", "complete")}`, `--source=${source}`], { stdio: "inherit" });
   const w = JSON.parse(fs.readFileSync(path.join(".ui-atlas", "ti", "world.json"), "utf8"));
   const pool = new Pool({ connectionString: DB });
-  const src = new Pool({ connectionString: DB.replace(/\/[^/?]+(\?|$)/, `/${source}$1`) });
+  // Another local server's by its port ("5432/restore_finale"), as real-season.js reads one.
+  const from = new URL(DB);
+  const [name, port] = source.split("/").reverse();
+  from.pathname = `/${name}`;
+  if (port) from.port = port;
+  const src = new Pool({ connectionString: from.toString() });
   try {
     const zt = w.survivorSeasonId;
     const [{ id: real, rulebook_id: book }] = (await src.query("SELECT ss.id, ss.rulebook_id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.slug = 'survivor' AND ss.season_number = 51")).rows;

@@ -38,7 +38,6 @@ const wallShows = (home: Home | undefined) =>
     .sort((a, b) => Number((leftOf(a) ?? 9) <= 2) - Number((leftOf(b) ?? 9) <= 2) || Number(b.status === "airing") - Number(a.status === "airing") || seen(b) - seen(a));
 const labelOf = (s: HomeShow) => `${s.show.name.replace(/\s*\([^)]*\)\s*$/, "").replace(/^The /, "")}${seasonTail(s)}`;
 
-
 /** The section, where there's a show to play one on; nothing where there isn't. `hear`: what the foot's Shuffle does. */
 export function Surprise({ home, hub, couch, hear }: { home: Home; hub: { games: CouchHub["games"] } | null | undefined; couch: Couch | null; hear: (deal: () => void) => void }) {
   const shows = useMemo(() => wallShows(home), [home]);
@@ -59,6 +58,8 @@ const whyLine = (feel: string, fresh: string | null, line: string) => {
 };
 /** The ones about who goes home and who's still in. Where nobody's voted out they play, and nothing happens in them: everybody right every episode, and "went home" with nobody over it. */
 const GOING = new Set(["pool", "outlast", "coop", "hat", "traitors", "bounty", "lives", "norepeat", "pot", "double", "jackpot", "h2hpicks", "reverse", "confidence"]);
+/** Of those, the ones you're out of when you miss. */
+const STAYING = new Set(["pool", "outlast", "norepeat"]);
 /** The kinds this phone has seen played on a show, oldest first: a visit opens on another one. A convenience of this browser's; with none
  *  kept, the wall's own order. */
 const seenKey = (seasonId: string) => `gys_wall:${seasonId}`;
@@ -146,7 +147,7 @@ function OnShow({ show, couchId, couch, mine, onShow, hear }: { show: HomeShow; 
     </>
   );
   return (
-    <section ref={top} data-surprise-section={id ?? "none"} data-dealt={dealt.length} className="relative mt-4 scroll-mt-14">
+    <section ref={top} data-surprise-section={id ?? "none"} data-dealt={dealt.length} className="relative mb-8 mt-4 scroll-mt-14">
       <div className="relative z-10 flex items-center justify-between gap-2 px-4">
         {onShow ? (
           <button type="button" data-wall-show={seasonId} onClick={onShow} className="nd-press flex h-11 min-w-0 items-center gap-1 rounded-[3px] text-row font-bold">
@@ -190,7 +191,14 @@ function endWords(run: Run): string {
   const match = g.matchups?.last as { result?: string; points?: number; against?: number } | null | undefined;
   if (g.categories && match) return match.result === "win" ? "Again on Monday?" : `${first(g.table.find((x) => !x.you)?.name ?? "They")} takes it, ${match.against} to ${match.points}`;
   if (g.coop) return (g.coop as { lives: number }).lives ? `${(g.coop as { lives: number }).lives} lives left` : "Three misses. The show wins";
-  if (tied.length > 1) return tied.length === g.table.length ? "Nobody's cracked" : `${tied.map(call).sort((a) => (a === "You" ? -1 : 0)).join(" and ")} haven't missed`;
+  if (tied.length > 1) {
+    const who = tied.map(call).sort((a, b) => Number(b === "You") - Number(a === "You"));
+    const them = `${who.slice(0, -1).join(", ")} and ${who[who.length - 1]}`;
+    // A team's its place together; then a game somebody goes out of, by who hasn't; else it's a tie, which is all it is.
+    if (tied[0].side && tied.every((x) => x.side?.id === tied[0].side!.id)) return `${them} are ahead`;
+    if (tied.length === g.table.length) return STAYING.has(run.base) ? "Nobody's cracked" : "Everybody's tied";
+    return STAYING.has(run.base) ? `${them} are still in` : `${them} are tied`;
+  }
   // What's open: how far you are from whoever's just above you, or they from you.
   const unit = (n: number) => (g.season?.worth ? `$${Math.max(1, Math.round(n))}` : `${Math.round(n * 10) / 10}`);
   if (!you) return `${call(lead)}'s ahead`;
@@ -240,7 +248,7 @@ function Dealt({ run, show, art, from, why, onPlay }: { run: Run; show: ShowData
             </span>
           ))}
         </h1>
-        <p className="mt-2 type-row [text-shadow:0_1px_10px_rgba(0,0,0,.8)]">
+        <p className="mt-2 type-row text-balance [text-shadow:0_1px_10px_rgba(0,0,0,.8)]">
           {run.line ?? run.plain}
           <span data-why className="mt-0.5 block type-small text-white/85">{why}</span>
         </p>
