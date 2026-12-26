@@ -17,14 +17,18 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = release 5.28, 88a4ba996, December 26, 2026, 3:46 PM ET)
+## Live (production = release 5.29, 77c4658a7, December 26, 2026, 4:10 PM ET)
 
 Newest first. The plan or archive section named holds the detail.
+- **A league's Schedule two across: live since 5.29, December 26** (branch `schedule-two`; [schedule-two-shape.md](design-round/schedule-two-shape.md)). No migration. The user: "it's too much scrolling just to see schedule and your picks. Your team can have its own section ... with the right column showing useful stats for that upcoming game".
+  - *For the user:* "Your team's on top with what's worth knowing beside it, then every other game two across, your pick the lit side. A whole week is two and a half screens; it was five."
+  - *To know:* the first line of the stats is the one to know ("Jets favored by 3"); it turns to what matters now once the game's on, and to how it was won after. With scores hidden it says only what isn't a result. The filters are behind the funnel. At 320 wide it's one across. Every league has it.
+  - `scripts/dev-test/schedule-copy.js` takes its pictures on a copy, at an hour and in a state it's told, with made-up scores.
 - **One show picker on the Games page: live since 5.28, December 26** (branch `games-one`; [PLAN-play.md](PLAN-play.md)). Migration 0534. The user, of a line that switched shows over an empty block: "wasn't intuitive that that is how to change the show suggested games. Then it suddenly stopped loading images".
   - *For the user:* "Tap a poster and everything under it is that show: a game already played out, then every kind there is. Surprise me deals another."
   - *To know:* a season played back is shown whichever release made it. Nothing made up stands on a tile, where nothing beside it can say so; on the card it says "made up". There's no card where there's nothing to play back, and no gap.
 - **Google may find the front page and the party page, and nobody's code: live since 5.28, December 26** (branch `found`). `/play` told it to stay away. The user: "We need to make sure Google searches for our site both have the main app and the party game landing page".
-  - *To know:* an address with somebody's code in it says noindex itself (never robots.txt, which would hide that it does). `scripts/dev-test/check-search.js` asks the live site for each. *The user's to do, no rush:* Google Search Console.
+  - *To know:* an address with somebody's code in it says noindex itself (never robots.txt, which would hide that it does). `scripts/dev-test/check-search.js` asks the live site for each. Both pages were asked for in Google Search Console the same afternoon.
 - **Home's TV guide shows what's worth watching: live since 5.27, December 26** (branch `tv-guide`; [home-below.md](design-round/home-below.md)). Migration 0533. The user, with Svengoolie on Home: "I feel like there's too much junk in the tv guide. We should prioritize competition, reality tv, award shows, and trending shows".
   - *For the user:* "Your shows first, then competitions, reality, award shows and what everybody's watching. Everything else that's on is one tap down, at the foot of the day's list."
   - *To know:* TVmaze says what's on; how well known a show is comes from TMDB, asked once a day (`tv_fame`), since TVmaze's own weight gives Svengoolie 95 and Below Deck 99. The rule is `src/lib/game/tv-picks.ts`, and no show is named in it. A holiday's own night (New Year's Eve and its countdowns) has a place too, which is ours and not something they asked for. `scripts/dev-test/guide-copy.js` prints what every day of a kept week shows.
