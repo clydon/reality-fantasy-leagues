@@ -6,7 +6,7 @@ import "./fit.js";
 import { $, $$, between, clamp, make, mix, out, put, reduce, scroller, src, view, whileSeen, wideScreen } from "../kit/kit.js";
 import { deal } from "../kit/deal.js";
 import { ROOMS } from "../kit/party.js";
-import { doors, follow, night, talk, typed } from "../kit/pieces.js";
+import { doors, follow, night, typed } from "../kit/pieces.js";
 import { sports } from "../kit/seasons.js";
 import { KINDS, anyShow, face, ours } from "../kit/shows.js";
 import { LEAGUES, SPOKEN } from "../kit/sports.js";
@@ -14,7 +14,7 @@ import { SIDES, lightOf, own, side } from "../kit/marks.js";
 import { beats } from "./beats.js";
 import { codeOf, doorOf } from "./codes.js";
 import { DEALS, FIRSTS, filled, games as fiveOf } from "./games.js";
-import { castOf, lineup, standing } from "./lead.js";
+import { castOf, lineup, standing, woven } from "./lead.js";
 import { IDEAS, dealt as inTurn } from "./ideas.js";
 import { line } from "./line.js";
 import { home as inHand, watched } from "./hand.js";
@@ -24,13 +24,10 @@ import { match } from "./sport.js";
 import { lift, steps } from "./steps.js";
 import { BOOKS, OWN_ON, ROUND, scoring } from "./scores.js";
 import { plays } from "./timed.js";
-import { channels, stats as statsOf } from "./watch.js";
+import { stats as statsOf } from "./watch.js";
 import { H, set, stage, world } from "./world.js";
 
 const part = (n) => $(`[data-part="${n}"]`);
-/** Phones with the app's own screens in them, a part at a time, till they've been chosen: ?phones=party-b,pace,along,watch, or ?phones=all. Without it the page is as it was. */
-const asked = (/[?&]phones=([\w,-]*)/.exec(location.search) ?? [])[1]?.split(",") ?? [];
-const phones = (k) => (asked.includes(`${k}-b`) ? "b" : asked.includes(k) || asked.includes("all") ? "a" : null);
 const wide = wideScreen();
 document.documentElement.classList.toggle("rooms-on", ROOMS);
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
@@ -71,7 +68,6 @@ function plan() {
   used.clear();
   const only = (s) => mine ?? s;
   // The first screen has the first six to itself; the parts take theirs so that no two together are alike.
-  const has = (k) => (s) => s.kind === k;
   const soon = lead.find((s) => s.at.is === "soon" && !s.turn && s.score !== KINDS[s.kind].score) ?? lead.find((s) => s.at.is === "soon");
   if (soon) used.add(soon.key);
   // Whoever's in a game is somebody: a show whose people we can show, a different one each time.
@@ -84,7 +80,6 @@ function plan() {
   used.add(TYPED.key);
   show.made = mine ? [mine] : [...new Set([TYPED, ...ROUND.map(by).filter(Boolean)])];
   show.own = mine && mine.kind !== "sport" ? mine : (by(OWN_ON) ?? lead[0]);
-  show.along = only(next(has("drama")));
   // The big ones again where a part's one show long (the user, 2026-12-23: "I want more popular shows shown first").
   const big = (k) => list.find((x) => x.key === k);
   // (A season somebody's behind on is a show's: nobody's four episodes behind on football.)
@@ -93,11 +88,9 @@ function plan() {
   show.typed = mine ?? list.find((s) => s.key === "bigbrother") ?? lead[0];
   show.games = [only(cast[1] ?? cast[0]), only(cast[2] ?? cast[0]), only(SPORTS[0]), only(cast[3] ?? cast[1] ?? cast[0]), only(cast[0]), only(cast[0])];
   show.soon = mine ? (mine.at?.is === "soon" ? mine : null) : (soon ?? null);
-  // Three that anybody might have on: two everybody knows, and one that's coming.
-  const watched = [big("bigbrother") ?? next((s) => s.at.is === "on" && s.kind !== "sport"), number, soon ?? lead.find((s) => s.kind === "drama")].filter(Boolean);
-  show.watch = (mine ? [mine, ...watched.filter((s) => s.key !== mine.key)] : watched).slice(0, 3);
-  // (In a phone it's the couch's own three, whatever somebody's typed: what's in it is the app's.)
-  if (phones("watch")) show.watch = ["dwts", "severance", "amazingrace"].map(big);
+  // What's in the phones is the app's own, with one couch's shows in it, whatever somebody's typed (kit/screens): the light behind them is theirs, in their order.
+  show.watch = ["amazingrace", "dwts", "severance"].map((k) => big(k) ?? lead[0]);
+  show.along = big("bigbrother") ?? lead[0];
   show.end = mine;
 }
 
@@ -113,8 +106,6 @@ const setsOf = () => {
 };
 let table;
 let tallied;
-let chat;
-let home;
 let played = false;
 const type = typed(part("typed"));
 const coat = (el, s) => [["--c", s.c], ["--deep", s.deep], ["--glow", s.glow]].forEach(([k, v]) => el.style.setProperty(k, v));
@@ -130,11 +121,7 @@ function say() {
   coat(part("made"), show.made[0]);
   tallied?.stop();
   tallied = scoring(part("made"), show.made.map(booked), booked(show.own), (i) => another("made0", whole(show.made[i])));
-  chat = talk($(".y-talk"), show.along.chat);
-  span = [show.along.chat[1][1] + 0.4, show.along.chat.at(-1)[1] + 0.6];
   $("[data-gone]").textContent = show.night.gone;
-  home?.stop();
-  home = phones("watch") ? inHand(part("watch"), (i) => another("watch", show.watch[i])) : channels(part("watch"), show.watch, (i) => another("watch", show.watch[i]));
   const soon = part("soon");
   soon.hidden = !show.soon;
   if (show.soon) {
@@ -200,7 +187,8 @@ const below = (px) => px > view.h * 0.2;
 // Posters by the dozen, each row its own way; and a name that isn't on any of them goes into the box.
 const rank = (s) => s.turn ?? (s.front ? 9 + s.front : s.art?.near ? 50 : 99);
 // (A phone's has sixty: as many as go past, and no more to fetch.)
-const posters = list.filter((s) => s.art?.poster && s !== TYPED).sort((a, b) => rank(a) - rank(b)).slice(0, wide ? 160 : 50);
+// (One in five is a scripted show, wherever on it somebody looks: any show, and what most come for first.)
+const posters = woven(list.filter((s) => s.art?.poster && s !== TYPED).sort((a, b) => rank(a) - rank(b)), 4, 5).slice(0, wide ? 160 : 50);
 /** A side's letters as a tile, as big as a poster: every sixth one on the wall. */
 const tile = (l, k) => `<div class="y-tile" style="--b:${lightOf(l, k)}">${side(l, k)}<small class="cap">${LEAGUES[l].short}</small></div>`;
 const tiles = [0, 1, 2, 3].flatMap((i) => SPORTS.filter((s) => s.on).map((s) => tile(s.league, LEAGUES[s.league].tiles[i])));
@@ -247,16 +235,6 @@ const room = () => {
   if (pair) scoreList.style.setProperty("--room", `${Math.max(0, scoreList.offsetTop + scoreList.offsetHeight - pair.parentElement.offsetHeight - saidTo.made - 12)}px`);
 };
 
-/** The episode's clock goes by itself, from just after the second thing anybody said to the last of them. */
-const tick = [$(".y-clock b"), $(".y-clock u")];
-let span = [0, 45];
-const along = plays([[0, 0], [900, 0], [6600, 1]], (t) => {
-  const m = mix(...span, t);
-  tick[0].textContent = `${Math.floor(m)}:${String(Math.floor((m % 1) * 60)).padStart(2, "0")}`;
-  put(tick[1], { sx: Math.max(0.001, m / 62) });
-  chat?.at(m);
-});
-
 const todo = $$(".y-todo li");
 const soon = plays([[0, 0], [760, 0.6]], (p) => {
   put($(".y-days"), { y: mix(50, 0, out(between(p, 0, 0.3))), o: between(p, 0, 0.16) });
@@ -268,9 +246,10 @@ const dealt = $(".g-deal");
 const GAMES = DEALS.map((g, i) => (i === 2 ? { ...g, at: (...a) => { const p = g.at(...a); return mine ? p : { ...p, plate: 0, dim: 0, o: (p.o ?? 1) * (1 - (p.dim ?? 0)) }; } } : g));
 const five = fiveOf(part("games"), () => table);
 const sport = match(part("sport"), SPORTS);
-const playing = party(part("party"), phones("party"));
-const pace = board(part("pace"), phones("pace"));
-const beside = phones("along") && watched(part("along"));
+const playing = party(part("party"));
+const pace = board(part("pace"));
+const along = watched(part("along"));
+const home = inHand(part("watch"), (i) => show.watch[i] && another("watch", show.watch[i]));
 const counted = statsOf(part("stats"));
 /** An episode at a time to where you are, then sorted another way, and another: for whoever asks for less, sorted once. */
 const stats = plays([[0, 0], [350, 0.04], [2500, 0.56], [4300, 0.56], [4301, 0.7], [6200, 0.7], [6201, 0.9]], (p) => counted.run(p), 0.56);
@@ -336,13 +315,11 @@ function lay() {
   add("typed", show.typed, () => ({ x: wide ? -view.w * 0.3 : view.w * 0.1, o: 0.3, veil: 0.74 }));
   add("sport", { ...lead[0], c: "#123", deep: "#07080c", glow: "#fff", kind: "sport", lines: [], art: null, when: "", name: "Any game" }, () => ({ o: 0 }));
   add("party", { ...lead[0], c: "#2f7d3a", deep: "#06120c", glow: "#d9f27a", kind: "sport", lines: [], when: "", name: "Football", art: SPORTS.find((x) => x.league === "nfl").art }, (p) => ({ o: 0, far: mix(1.02, 1.12, p), foot: 0.5, veil: 0.2 }));
-  if (phones("pace")) add("pace", list.find((x) => x.key === "amazingrace"), () => ({ o: 0, veil: 0.4 }));
-  else add("pace", show.pace, () => ({ x: view.w * 0.2, o: 0.24, veil: 0.66 }));
-  if (phones("along")) add("along", list.find((x) => x.key === "severance"), () => ({ o: 0, far: 1.3, veil: 0.62 }));
-  else add("along", show.along, () => ({ x: wide ? 0 : view.w * 0.1, s: 1.04, veil: 0.22 }));
+  add("pace", show.pace, () => ({ x: view.w * 0.2, o: 0.24, veil: 0.66 }));
+  // (Behind a phone, only its show's light: whoever's in it is on the screen.)
+  add("along", show.along, () => ({ o: 0, far: 1.3, veil: 0.62 }));
   add("night", show.night, () => ({ x: 0, y: wide ? 0 : -H() * 0.2, veil: 0.1 }));
-  if (phones("watch")) add("watch", show.watch[0], () => ({ o: 0, far: 1.2, veil: 0.5 }));
-  else add("watch", show.watch[0], (p, _, stands) => ({ x: wide ? view.w * 0.1 : view.w * 0.08, y: under("watch", stands, 0.84), s: wide ? 1 : 0.84, veil: 0.06 }));
+  add("watch", show.watch[0], () => ({ o: 0, far: 1.2, veil: 0.5 }));
   add("stats", { ...lead[0], c: "#23315c", deep: "#080c18", glow: "#ffb45a", kind: "sport", lines: [], art: null, when: "", name: "Survivor" }, () => ({ veil: 0 }));
   if (show.soon) add("soon", show.soon, () => ({ x: wide ? 0 : view.w * 0.16, veil: 0.12 }));
   stops.push({ id: "end", get show() { return show.end ?? stops[0].show; }, at: top("end"), pose: () => ({ x: wide ? 0 : view.w * 0.14, y: wide ? 0 : -H() * 0.12, veil: wide ? 0.1 : 0.24 }) });
@@ -354,8 +331,8 @@ const page = stage(stops, (i) => {
   const s = stops[i].show;
   // Only what's drawn in the show's own light and isn't in a part of its own: said to the whole page, every element on it would be worked out again as you go.
   roof.style.setProperty("--deep", s.deep);
-  // One yellow button a screen: the party has its own, so the bar's steps back.
-  bar.classList.toggle("quiet", stops[i].id === "party" || (stops[i].id === "watch" && !!phones("watch")));
+  // One yellow button a screen: the party has its own, and Home in its phone, so the bar's steps back.
+  bar.classList.toggle("quiet", stops[i].id === "party" || stops[i].id === "watch");
   if (stops[i].id === "end") coat(part("end"), s);
   const name = mine?.name ?? (i > 1 && s.name ? s.name : "Any show");
   showing.textContent = name;
@@ -381,8 +358,8 @@ const clock = scroller([
   one("sport", (px) => sport.run(px)),
   states("party", (px, size) => playing.run(px, size)),
   states("pace", (px, size) => pace.run(px, size)),
-  one("along", (px) => (beside ? beside.run(here(px)) : along(here(px), below(px)))),
-  one("watch", (px) => home?.run(px)),
+  one("along", (px) => along(here(px))),
+  one("watch", home),
   one("stats", (px) => stats(here(px), below(px))),
   one("soon", (px) => soon(here(px), below(px))),
 // With a wheel, nothing stays between two: one world and the next, one state and the next. A state's drawn no faster than it can be seen.
@@ -539,7 +516,6 @@ const measure = () => {
   page.measure();
   where.measure();
   table?.measure();
-  chat?.measure();
   playing.measure();
   pace.measure();
   counted.measure();

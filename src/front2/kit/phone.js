@@ -1,49 +1,73 @@
 // A phone with one of the app's own screens in it: a plain dark shape, nobody's brand, and in it the screen as the app has it, copied from the app itself
 // (scripts/front/screens.js), at close to its real size and cut by whatever's round it.
 //
+// The screens are files of their own, asked for once the first screen of the page is up and its pictures are in: nothing of a phone's in the way of what somebody came to. Till
+// one's here the phone is dark, and goes to whichever state it's been asked for when it is.
+//
 // It's a picture: nothing in it can be reached by a key, and nothing's read of it out loud, since the words beside it say what it shows. A tap on something in it that looks
 // like it does something does (`tap`): where it was is worked out from where the finger came down.
 import { $, make, reduce } from "./kit.js";
 import { put } from "./phone-put.js";
 
-/** A screen's own look, once on the page however many phones have it. */
-const worn = new Set();
-/** `screen`: one of kit/screens; `whose`: which of the people in it. `z` is how big it is against the real thing. */
-export function phone(screen, whose, { name = "", cls = "" } = {}) {
-  if (!worn.has(screen)) {
-    worn.add(screen);
-    document.head.append(Object.assign(document.createElement("style"), { textContent: screen.css }));
+/** (Each by its whole address: where the page is handed out they're in a folder named by what's in it, scripts/front/live.js.) */
+const FILES = { party: "a/ph/party.json", friends: "a/ph/friends.json", couch: "a/ph/couch.json" };
+/** What comes before `a/` in any of them, which their pictures' addresses want too. */
+const ROOT = FILES.party.slice(0, -15);
+const up = new Promise((r) => (document.readyState === "complete" ? r() : addEventListener("load", () => setTimeout(r, 700))));
+const kept = {};
+const fetched = async (name, left = 3) => {
+  try {
+    const r = await fetch(FILES[name], { credentials: "omit" });
+    if (!r.ok) throw r;
+    const s = JSON.parse((await r.text()).replace(/(src=\\"|url\()a\//g, `$1${ROOT}a/`));
+    document.head.append(Object.assign(document.createElement("style"), { textContent: s.css }));
+    return s;
+  } catch (e) {
+    // No signal just then: again in a while, and then it's left dark.
+    if (!left) throw e;
+    await new Promise((r) => setTimeout(r, 4000));
+    return fetched(name, left - 1);
   }
-  let states = screen.phones[whose];
-  const el = make(`<div class="ph ${cls}" data-whose="${whose}" aria-hidden="true"${name ? ` data-name="${name}"` : ""}><div class="ph-glass" inert><div class="ph-screen"></div></div></div>`);
+};
+const screenOf = (name) => (kept[name] ??= up.then(() => fetched(name)));
+
+/** `screen`: one of FILES; `whose`: which of the people in it, and `states`, how many there are of it. */
+export function phone(screen, whose, states) {
+  const el = make(`<div class="ph of-${whose}" aria-hidden="true"><div class="ph-glass" inert><div class="ph-screen"></div></div></div>`);
   const box = $(".ph-screen", el);
-  // (Its pictures are asked for with it, so it's empty till the first screen's are in.)
-  const first = () => (box.at ?? -1) < 0 && put(box, states, 0, screen.drawings);
-  if (document.readyState === "complete") first();
-  else addEventListener("load", () => setTimeout(first, 600));
+  let kit = null;
+  let who = whose;
+  let want = 0;
+  const draw = () => kit && put(box, kit.phones[who], want, kit.drawings, kit.phones[kit.base]?.[0]);
+  screenOf(screen).then((s) => {
+    kit = s;
+    draw();
+    if (!reduce) box.animate([{ opacity: 0 }, { opacity: 1 }], 260);
+  }, () => {});
   const at = (hook) => [...box.querySelectorAll(`.h-${hook}`)];
   return {
     el,
-    box,
     at,
-    last: states.length - 1,
-    /** Somebody else's screen in the same phone: how it went for whoever said something different. */
-    wear(who, n) {
-      states = screen.phones[who];
-      box.at = -1;
-      put(box, states, n, screen.drawings);
-    },
+    last: states - 1,
     /** Which state's up. */
-    show: (n) => put(box, states, n, screen.drawings),
+    show: (n) => ((want = n), draw()),
+    /** Somebody else's screen in the same phone: how it went for whoever said something different. */
+    wear(other, n) {
+      [who, want] = [other, n];
+      box.at = -1;
+      draw();
+    },
     /** On to another state as a thumb goes on to it: what was there goes off to the left, and what's next comes in from the right. */
     swipe(n) {
-      if (reduce) return put(box, states, n, screen.drawings);
-      const was = box.cloneNode(true);
-      box.before(was);
-      put(box, states, n, screen.drawings);
+      const was = !reduce && kit && box.cloneNode(true);
+      want = n;
+      if (was) box.before(was);
+      draw();
+      if (!was) return;
       const z = getComputedStyle(box).transform;
       const go = (e, a, b) => e.animate([{ transform: `translate3d(${a},0,0) ${z}` }, { transform: `translate3d(${b},0,0) ${z}` }], { duration: 560, easing: "cubic-bezier(.16,1,.3,1)", fill: "backwards" });
-      go(was, "0", "-100%").finished.then(() => was.remove(), () => was.remove());
+      const gone = () => was.remove();
+      go(was, "0", "-100%").finished.then(gone, gone);
       go(box, "100%", "0");
     },
     /** A finger on it: `f(hook, i)` with the name of what it came down on, or null. */

@@ -119,23 +119,25 @@ What that changed besides:
   go a beat at a time; each is said once to a screen reader. No Next button to see: that was taken off on purpose.
 - **A small phone, or one with everything bigger, has the same page smaller** (`fit.js`), never one with its foot cut off.
 
-## Phones with the app in them, to choose from (2026-12-26, branch `front-phones`; not live)
+## Phones with the app in them (2026-12-26, branch `front-phones`)
 
-The user: "I think the homepage could use some 'simulated' phone screens too", then "We can show a populated, exciting real view of the app so expectations are met." So
-what's in the phones is the app's own screens, copied from the app and never drawn again: `scripts/front/screens.js` opens the real thing with a made-up couch in the middle
-of something, copies each finished screen as plain boxes with their own type, colours and faces, and holds each copy up to a photo of the screen it's of. Run it again after
-a release that changes one. Nothing but boxes, words and drawings is kept (`tests/front-screens.test.js`).
+The user: "I think the homepage could use some 'simulated' phone screens too", then "We can show a populated, exciting real view of the app so expectations are met." Four
+places were drawn, and of them: "yes, put those three phones on the front page. Just keep what we have today for 'Your own pace'." So what's in the phones is the app's own
+screens, copied from the app and never drawn again (how, and when to do it over: [../RELEASE-FRONT-PAGE.md](../RELEASE-FRONT-PAGE.md), "The app's screens in the phones").
+24 swipes, as before: each phone's in the place of what was there.
 
-`?phones=party,pace,along,watch` on the page switches them on, a place at a time (`party-b`: the party's second way; `all`). Without it the page is as it was. 24 swipes either way.
+| Place | What's in the phone |
+| --- | --- |
+| The party, two swipes | One question, everybody's answers, the touchdown. A tap on Yes or No plays it out that way. On a computer Maya's and Dev's are beside yours |
+| The comments waited | Big Brother on a television, and your phone under it, 38 minutes into the watch along |
+| Or just watch | Home, a swipe from one show to the next: The Amazing Race, Dancing with the Stars, Severance |
 
-| Place | What's in the phone | Whose screen |
-| --- | --- | --- |
-| The party, two swipes | One question on every phone, everybody's answers, the touchdown. A tap on Yes or No plays it out that way. (`b`: a slice each of yours and Maya's) | `src/play`, in a real room on this PC |
-| Your own pace, two swipes | How we're doing, hers after Episode 7 and yours after 3; then you catch up | a show's Games tab |
-| Watching along | The show on a television, your phone under it, 38 minutes in | the watch along |
-| Or just watch | Home, a swipe from one show to the next | Home |
+- **A phone's cut, never shrunk:** at nine tenths of its real size, so its small print is 12 px and one fills a phone's screen.
+- **Changed as it's copied, and nothing else:** players' names are off the party, its "Replay" is the "Live" a game that's on has in the same place, and whoever's reading is
+  You on everybody's phone.
+- **With rooms shut** the party's as it was, with the bots in it.
 
-- **A phone's cut, never shrunk:** at nine tenths of its real size, so its small print is 12 px and one fills a phone's screen. Two at once are a slice of each.
-- **Taken off as it's copied:** players' names in the party, and its "Replay" is the "Live" a game that's on has in the same place.
-- **Left for whoever builds the ones that are chosen:** the watch along's strip says "Not scored, 0 in", since its made-up Severance has no cast; `beats.js` has the
-  phones' own checks in it (`--with=phones=all`) and hasn't been run over them, nor has a phone 640 tall been looked at.
+**What most people come for, first** (the user, the same day: "most people who organically find our app would rather see competition shows and reality shows in the examples ...
+make sure the first examples they see are more in line with where our app shines"). The first screen's first eight are never scripted, and one in four after them is; the wall of
+posters has one in five, wherever somebody looks; and every part leads with a competition or a reality show (`woven`, `src/front2/yours/lead.js`; held by
+`tests/front-screens.test.js`). Severance is third of the three on Home, to say it takes any show.

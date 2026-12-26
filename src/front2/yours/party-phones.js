@@ -1,33 +1,20 @@
-// The call, on the phones it comes to (the user, 2026-12-26: "I think the homepage could use some 'simulated' phone screens too", then "a populated, exciting real view of
-// the app so expectations are met"). They're the party's own screens (kit/screens/party.json, scripts/front/screens.js), of one evening: Maya leads, you say yes and she says
-// no, and there's a touchdown. Two ways to show it:
-//
-//   a  yours, as big as it is in your hand: the question lands, your thumb says yes, and everybody's face lands on what they said
-//   b  yours and Maya's, a slice of each, where the question is: the same thing lands on both at the same moment, and does one of you good
-//
-// On a computer there's room for them whole.
+// The call, on the phone it comes to (the user, 2026-12-26, of what was drawn: "yes, put those three phones on the front page"). It's the party's own screen (kit/screens,
+// scripts/front/screens.js), of one evening: Maya leads, you say yes and she says no, and there's a touchdown. Yours is as big as it is in your hand: the question lands, your
+// thumb says yes, and everybody's face lands on what they said. On a computer Maya's and Dev's are beside it, whole, and it lands on all three.
 import { make, reduce, shortScreen, wideScreen } from "../kit/kit.js";
 import { phone } from "../kit/phone.js";
-import { face } from "../kit/shows.js";
-import PARTY from "../kit/screens/party.json";
 
 const PLAY = "https://gameyourshow.com/play#bots";
-const [ASK, SAID, CLOSED, CAME] = ["ask", "said", "closed", "came"].map((s) => PARTY.states.indexOf(s));
+/** Its states, in the order they were copied (scripts/front/screens/party.js). */
+const [ASK, SAID, CLOSED, CAME] = [0, 1, 2, 3];
 const OUT = "cubic-bezier(.16,1,.3,1)";
 
 /** `el`: where the phones stand; `ground`: what they go down behind; `told(yes)`: which way it went for you, since the words beside it say so. */
-export function evening(el, way, ground, told) {
+export function evening(el, ground, told) {
   const wide = wideScreen();
-  const whose = way === "b" ? ["you", "maya"] : wide ? ["maya", "dev", "you"] : ["you"];
-  const all = whose.map((k) => phone(PARTY, k, { cls: `of-${k}` }));
-  const yours = all[whose.indexOf("you")];
-  el.classList.add(`way-${way}`);
-  if (way === "b") el.append(...all.map((p, i) => {
-    const s = make(`<div class="ph-slice">${face(whose[i], 46)}<b>${i ? "Maya" : "You"}</b></div>`);
-    s.prepend(p.el);
-    return s;
-  }));
-  else el.append(...all.map((p) => p.el));
+  const yours = phone("party", "you", 4);
+  const all = wide ? [phone("friends", "maya", 4), phone("friends", "dev", 4), yours] : [yours];
+  el.append(...all.map((p) => p.el));
   const parts = [...el.children];
   const finger = make('<i class="ph-thumb"></i>');
   yours.el.append(finger);

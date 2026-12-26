@@ -41,8 +41,9 @@ const CROWN = `<svg class="p-crown" viewBox="0 0 60 36" aria-hidden="true"><path
 /** How big they are in the lobby and at an answer: on a phone, on one that isn't tall, on a computer. */
 const sizes = () => (wideScreen() ? [132, 84] : shortScreen() ? [56, 36] : [78, 54]);
 
-/** `phones`: the call and what comes of it on the party's own screens, in phones (party-phones.js), "a" or "b"; without, as answers the same people walk to. */
-export function party(el, phones = null) {
+/** With rooms open, the call and what comes of it are on the party's own screen, in a phone (party-phones.js); with them shut, they're answers the bots walk to. */
+export function party(el) {
+  const phones = ROOMS;
   const { all, piles, says, after, wait, doors } = PARTY;
   const heads = phones ? [PARTY.heads[0], PARTY.heads[1].replace("<br>", " "), "Touchdown!"] : PARTY.heads;
   const lines = phones ? [PARTY.lines[0], "Same question, every phone, same moment.", "You called it. Maya didn’t."] : PARTY.lines;
@@ -64,7 +65,7 @@ export function party(el, phones = null) {
   const answer = (x) => (x.of.you ? mine : x.of.says);
   let [from, to, named] = [[], [], false];
   const clock = timed([1600, 960, 800], draw);
-  const night = phones && evening(call, phones, $(".ph-ground", el), (yes) => ($("p", words[2]).textContent = yes ? lines[2] : "You said no. Dev and Sam called it."));
+  const night = phones ? evening(call, $(".ph-ground", el), (yes) => ($("p", words[2]).textContent = yes ? lines[2] : "You said no. Dev and Sam called it.")) : null;
   function measure() {
     night?.measure(scene.offsetTop);
     const [w, high] = [scene.clientWidth, scene.clientHeight];

@@ -11,7 +11,8 @@ function faces() {
   const { specOf } = jiti("../../src/lib/faces.ts");
   const { COMPUTERS } = jiti("../../src/play/computers.ts");
   const who = { ...require("../../src/front2/kit/faces.json"), ...Object.fromEntries(COMPUTERS.map((c) => [c.name.toLowerCase(), [c.face, c.colour]])) };
-  return (all = Object.fromEntries(Object.entries(who).map(([k, [face, colour]]) => [`a/face-${k}.svg`, Buffer.from(svgOf(specOf(face, colour), 96))])));
+  // (`.s`: as the app draws it small, closer in, for what's copied from the app: scripts/front/screens.js.)
+  return (all = Object.fromEntries(Object.entries(who).flatMap(([k, [face, colour]]) => [["", 96], [".s", 32]].map(([s, size]) => [`a/face-${k}${s}.svg`, Buffer.from(svgOf(specOf(face, colour), size))]))));
 }
 /** The one of that name, or nothing. */
 module.exports = { faceFile: (f) => faces()[f] ?? null };

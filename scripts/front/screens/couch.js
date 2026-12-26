@@ -2,13 +2,14 @@
 // The couch in the front page's phones (scripts/front/screens.js): Maya, Dev, Riley, Sam and you, with their own faces, in the middle of several shows, on the real app. It
 // stands on every-show-world.js's shows (their own art and casts; WHAT HAPPENED IS MADE UP, so nothing here is how a real season went) and makes one couch of them.
 //
-//   node scripts/front/screens/couch.js up      a local database only, one of this piece's own (it's written all over)
+//   node scripts/front/screens/couch.js up [--house=<database>] | severance | house (only that one again)      a local database only, one of this piece's own (it's written all over)
 //
 //   race       The Amazing Race 39, its season over, everybody at their own pace in one game: you've seen 3 episodes, Dev 5, Maya 7
 //   dance      Dancing with the Stars 35, six in, a new one tonight, a close race
 //   bake       The Great British Bake Off 17, five in
 //   ahead      The Traitors 6, nothing on yet
-//   severance  Severance 2, watched by everybody and played by nobody; you're 38 minutes into Episode 7 and your friends were there before you
+//   severance  Severance 2, watched by everybody and played by nobody: a story, for what the app is with one
+//   house      Big Brother 28, fifteen in and you've one to watch: you're 38 minutes into it, and your friends were there before you
 //
 // Sign in as zt_es_alex (you), zt_es_riley (Maya), zt_es_jordan (Dev), zt_es_sam (Riley), zt_es_casey (Sam); password zt-pass-12345.
 const { execFileSync } = require("child_process");
@@ -34,13 +35,50 @@ const RACE = {
   seats: ["jordan", "sam", "alex", "riley"],
 };
 
-/** What's said along Severance's seventh, by the minute: nothing that happens in it. */
+/** What's said along Big Brother's fifteenth, by the minute: what always happens on it, and nothing that did. */
 const ALONG = [
-  [3, "riley", "ok nobody text me for an hour"], [9, "casey", "why is this hallway so LONG"], [16, "jordan", "I trust him less every week"], [22, "riley", "never trust a man that cheerful"],
-  [27, "sam", "is it bad that I want the finger traps"], [31, "casey", "I would last one day there"], [34, "riley", "WHAT"], [35, "sam", "I had to pause it"], [36.4, "jordan", "I need a week to think about that"], [37.3, "casey", "pausing for snacks. and feelings"],
+  [3, "riley", "ok nobody text me for an hour"], [9, "casey", "why is everyone whispering in the pantry"], [16, "jordan", "I trust him less every week"], [22, "riley", "she said that to HIS FACE"],
+  [27, "sam", "nobody in there has slept"], [31, "casey", "I would last one day in that house"], [34, "riley", "WHAT"], [35, "sam", "I had to pause it"], [36.4, "jordan", "I need a week to think about that"], [37.3, "casey", "pausing for snacks. and feelings"],
 ];
 /** And on Dancing's chat, since the last one. */
 const CHAT = [["riley", 40, "I have been robbed by three judges"], ["jordan", 38, "that was a 7?? that was a NINE"], ["sam", 30, "my captain fell over and still got more points than all of you"], ["casey", 9, "can we talk about the glitter"], ["riley", 3, "tonight. I'm coming for first"]];
+
+/** Severance as the desk sets a story up: its characters, and rules that say nobody's voted out of it and nothing's scored unless somebody wants it to be. */
+const STORY = {
+  schema: 1, kind: "series", show: "Severance", start: "scripted", tagline: "Work stays at work", premise: "Office workers whose memories of work and home are kept apart begin to wonder what they do all day.",
+  cast: { unit: "people", singular: "character", plural: "characters", usualSize: 8, properties: [], groups: { type: "sides", change: "never", singular: "Group" } },
+  season: { phases: [{ id: "theSeason", name: "The Season", starts: { type: "episode", n: 1 }, changes: [], summary: "One story, an episode at a time." }], finale: { summary: "The season's story ends.", decidedBy: "nobody" } },
+  waysOut: [{ id: "seasonEnds", name: "Season Ends", means: "ending" }], twists: [], leftOut: [],
+  segments: [{ id: "theStory", name: "The Story", often: "everyEpisode", summary: "What happens in it.", decidedBy: "nobody", onTheLine: "nothing" }],
+  customMoments: [{ id: "secretDiscovered", label: "Discovered a secret", short: "Found secret", counted: "eachTime", answeredBy: "research", reliability: "usually" }],
+};
+const CHARACTERS = ["Mark", "Helly", "Irving", "Dylan", "Milchick", "Cobel", "Burt", "Gemma"];
+
+/** A story, watched by everybody and played by nobody. */
+async function severance(pool, w, uid, couch) {
+  const q = (...a) => pool.query(...a);
+  const R = require("../../../db/rulebooks.js");
+  const evening = (d) => new Date(new Date().setHours(20, 0, 0, 0) + d * DAY).toISOString();
+  await q("DELETE FROM shows WHERE slug = 'zt-es-severance'");
+  await q("DELETE FROM show_formats WHERE id = 'made-zt-es-severance'");
+  const art = process.env.SCREENS_ART || "http://localhost:3172";
+  const show = (await q("INSERT INTO shows (slug, name, kind, castaway_term, castaway_plural, tribe_term, format, art_url, backdrop_url, subreddit, created_by) VALUES ('zt-es-severance', 'Severance', 'series', 'Character', 'Characters', 'Group', 'survivor', $1, $2, 'SeveranceAppleTVPlus', $3) RETURNING id", [`${art}/severance-poster.webp`, `${art}/severance.webp`, uid.alex])).rows[0].id;
+  const eps = 10;
+  const sev = (await q("INSERT INTO show_seasons (show_id, season_number, status, premiere_date, finale_date, air_time, episode_count, episode_minutes, results_by) VALUES ($1, 2, 'completed', $2, $3, '21:00', $4, 50, 'admin') RETURNING id", [show, evening(-300).slice(0, 10), evening(-237).slice(0, 10), eps])).rows[0].id;
+  for (let n = 1; n <= eps; n++) await q("INSERT INTO season_episodes (season_id, number, air_at, runtime_min, source) VALUES ($1, $2, $3, 50, 'admin')", [sev, n, evening(-300 + (n - 1) * 7)]);
+  for (const [i, name] of CHARACTERS.entries()) await q("INSERT INTO season_cast (season_id, name, sort_order) VALUES ($1, $2, $3)", [sev, name, i]);
+  await q("UPDATE show_seasons SET cast_approved_at = now(), cast_size = $2 WHERE id = $1", [sev, CHARACTERS.length]);
+  const book = await R.createRulebook(pool, { name: "Severance 2", kind: "series", ownerKind: "season", seasonId: sev, status: "in_force", blocks: STORY, reviewStatus: "approved" });
+  const saved = await R.saveBlocks(pool, book.id, STORY, null);
+  if (saved.refused) throw new Error(`Severance's rules: ${JSON.stringify(saved.refused)}`);
+  await q("INSERT INTO show_formats (id, name, status, proposal, data) VALUES ('made-zt-es-severance', 'Severance', 'approved', '{\"madeFrom\": \"rulebook\"}', $1)", [JSON.stringify({ ...saved.rulebook.compiled, id: "made-zt-es-severance" })]);
+  await q("UPDATE shows SET format = 'made-zt-es-severance' WHERE id = $1", [show]);
+  await q("UPDATE show_seasons SET rulebook_id = $2, rulebook_live = true WHERE id = $1", [sev, book.id]);
+  for (const [who, n] of Object.entries({ alex: 6, riley: 8, jordan: 7, sam: 9, casey: 7 })) await q("INSERT INTO show_follows (user_id, season_id, seen_through, seen_at) VALUES ($1, $2, $3, now() - interval '1 day')", [uid[who], sev, n]);
+  // (Somebody's word on it, which Home says is there and keeps for after.)
+  await sayOnNight(pool, { seasonId: sev, episode: 7, ms: 34 * MIN, userId: uid.riley, couchId: couch, text: "WHAT", ago: "3 days" });
+  w.severance = { on: { seasonId: sev, episodes: eps, episode: 7 } };
+}
 
 async function up() {
   const run = (a) => execFileSync(process.execPath, [path.join(ROOT, "scripts/dev-test/every-show-world.js"), ...a], { cwd: ROOT, stdio: ["ignore", "ignore", "inherit"] });
@@ -113,42 +151,68 @@ async function up() {
   await q("DELETE FROM chat_messages WHERE couch_id = $1", [couch]);
   for (const [who, hours, text] of CHAT) await q("INSERT INTO chat_messages (couch_id, season_id, user_id, author_name, type, text, author_seen, created_at) VALUES ($1, $2, $3, $4, 'message', $5, 6, now() - make_interval(mins => $6))", [couch, w.dance.on.seasonId, uid[who], WHO[who][0], text, hours * 60]);
 
-  // Severance: a story, watched and not played.
-  await q("DELETE FROM shows WHERE slug = 'zt-es-severance'");
-  const art = process.env.SCREENS_ART || "http://localhost:3172";
-  const show = (await q("INSERT INTO shows (slug, name, kind, castaway_term, tribe_term, format, art_url, backdrop_url, subreddit, created_by) VALUES ('zt-es-severance', 'Severance', 'series', 'Character', 'Group', 'survivor', $1, $2, 'SeveranceAppleTVPlus', $3) RETURNING id", [`${art}/severance-poster.webp`, `${art}/severance.webp`, uid.alex])).rows[0].id;
-  const eps = 10;
-  const sev = (await q("INSERT INTO show_seasons (show_id, season_number, status, premiere_date, finale_date, air_time, episode_count, episode_minutes, results_by) VALUES ($1, 2, 'completed', $2, $3, '21:00', $4, 50, 'admin') RETURNING id", [show, evening(-300).slice(0, 10), evening(-237).slice(0, 10), eps])).rows[0].id;
-  for (let n = 1; n <= eps; n++) await q("INSERT INTO season_episodes (season_id, number, air_at, runtime_min, source) VALUES ($1, $2, $3, 50, 'admin')", [sev, n, evening(-300 + (n - 1) * 7)]);
-  await see(sev, { alex: 6, riley: 8, jordan: 7, sam: 9, casey: 7 }, []);
-  for (const [m, who, text] of ALONG) await sayOnNight(pool, { seasonId: sev, episode: 7, ms: m * MIN, userId: uid[who], couchId: couch, text, ago: "3 days" });
-  // You're partway through it, and two of them have it on as well.
-  await q("DELETE FROM watch_sessions WHERE season_id = $1", [sev]);
-  w.severance = { on: { seasonId: sev, episodes: eps, episode: 7 } };
+  await severance(pool, w, uid, couch);
   w.couch = couch;
   w.users = uid;
   await q("DELETE FROM notifications WHERE user_id = ANY($1::text[])", [Object.values(uid)]);
   fs.writeFileSync(FILE, JSON.stringify(w, null, 1));
+  await house(pool, w, SOURCE);
   await pool.end();
   console.log("the couch is up");
 }
-/** Your clock on Severance's seventh, running from there; and Dev's and Sam's near it. */
+/** Big Brother 28, fifteen in: everybody's seen the fifteenth but you, and it's on your television now. `source`: a copy that has its rules (the newest backup's may not). */
+async function house(pool, w, source) {
+  const q = (...a) => pool.query(...a);
+  execFileSync(process.execPath, [path.join(ROOT, "scripts/dev-test/every-show-world.js"), "up", `--source=${source}`, "--only=house", "--stage=on"], { cwd: ROOT, stdio: ["ignore", "ignore", "inherit"] });
+  const s = (w.house = JSON.parse(fs.readFileSync(FILE, "utf8")).house).on;
+  const uid = w.users;
+  await q("UPDATE leagues SET couch_id = $1 WHERE id = ANY($2::uuid[])", [w.couch, Object.values(s.leagues)]);
+  await q("DELETE FROM couches WHERE id <> $1 AND created_by = $2", [w.couch, uid.alex]);
+  await q("DELETE FROM leagues WHERE id = $1", [s.leagues.outlast]);
+  await q("UPDATE leagues SET name = 'House Rules' WHERE id = $1", [s.leagues.lineup]);
+  const jiti = require("jiti")(__filename, { alias: { "@": path.join(ROOT, "src"), "@db": path.join(ROOT, "db") } });
+  const { renameEverywhere } = jiti("../../../src/lib/server/profile.ts");
+  for (const [who, [name]] of Object.entries(WHO)) await renameEverywhere(uid[who], name);
+  const n = s.through;
+  for (const [who, seen] of Object.entries({ alex: n - 1, riley: n, jordan: n, sam: n, casey: n })) {
+    await q("UPDATE show_follows SET seen_through = $3, seen_at = now() - interval '2 days' WHERE user_id = $1 AND season_id = $2", [uid[who], s.seasonId, seen]);
+    await q("UPDATE league_memberships SET results_seen_through = $3 WHERE user_id = $1 AND league_id = $2", [uid[who], s.leagues.lineup, seen]);
+  }
+  await q("UPDATE shows SET subreddit = 'BigBrother' WHERE slug = 'zt-es-house-on'");
+  await q("DELETE FROM chat_messages WHERE season_id = $1", [s.seasonId]);
+  for (const [m, who, text] of ALONG) await sayOnNight(pool, { seasonId: s.seasonId, episode: n, ms: m * MIN, userId: uid[who], couchId: w.couch, text, ago: "2 days" });
+  // Two things you scored early on in it: Tonight's door has a count. (A friend's you haven't opened would hold what's said after it, as it should.) (Who they're of is far up the talk by the time it's copied: it's made up, about real people.)
+  const cast = (await q("SELECT name FROM season_cast WHERE season_id = $1 ORDER BY sort_order", [s.seasonId])).rows.map((r) => r.name);
+  for (const [who, moment, m, i] of [["alex", "wasHaveNot", 5, 3], ["alex", "wasHaveNot", 6, 5]]) {
+    const { rows } = await q("INSERT INTO live_results (season_id, episode, couch_id, entry, kind, moment, people) VALUES ($1, $2, $3, $4, 'event', $4, $5) RETURNING id", [s.seasonId, n, w.couch, moment, [cast[i]]]);
+    await q("INSERT INTO live_result_taps (result_id, user_id, runtime_ms, mode) VALUES ($1, $2, $3, 'stream')", [rows[0].id, uid[who], m * MIN]);
+  }
+  await q("DELETE FROM notifications WHERE user_id = ANY($1::text[])", [Object.values(uid)]);
+  w.along = { seasonId: s.seasonId, episode: n, sub: "BigBrother", title: `Big Brother - S28E${n} - Episode Discussion` };
+  fs.writeFileSync(FILE, JSON.stringify(w, null, 1));
+}
+/** Your clock on it, running from there; and Dev's and Sam's near it, watching it again. */
 async function watching(q, w, minute) {
-  const { seasonId, episode } = w.severance.on;
+  const { seasonId, episode } = w.along;
   await q("DELETE FROM watch_sessions WHERE season_id = $1", [seasonId]);
-  for (const [who, off] of [["alex", 0], ["jordan", -0.6], ["casey", 0.4]]) {
+  for (const [who, off] of [["jordan", -0.6], ["casey", 0.4]]) {
     const { rows } = await q("INSERT INTO watch_sessions (season_id, episode, couch_id, started_by, mode, clock_ms, running_since) VALUES ($1, $2, $3, $4, 'stream', $5, now()) RETURNING id", [seasonId, episode, w.couch, w.users[who], Math.round((minute + off) * MIN)]);
     await q("INSERT INTO watch_session_people (session_id, user_id, seen_at) VALUES ($1, $2, now() + interval '2 hours')", [rows[0].id, w.users[who]]);
   }
 }
-/** The race seen as far as that, by whoever: their game with it. */
-async function seenRace(q, w, who, n) {
-  const { seasonId, leagues } = w.race.whole;
-  await q("UPDATE show_follows SET seen_through = $3 WHERE user_id = $1 AND season_id = $2", [w.users[who], seasonId, n]);
-  await q("UPDATE league_memberships SET results_seen_through = $3 WHERE user_id = $1 AND league_id = $2", [w.users[who], leagues.lineup, n]);
-  const { rows } = await q("SELECT l.state, m.player_id FROM leagues l JOIN league_memberships m ON m.league_id = l.id WHERE l.id = $1 AND m.user_id = $2", [leagues.lineup, w.users[who]]);
-  rows[0].state.players.find((p) => p.id === rows[0].player_id).lateJoin = { startEpisode: 1, catchingUp: n < 12, seenThrough: n };
-  await q("UPDATE leagues SET state = $2 WHERE id = $1", [leagues.lineup, JSON.stringify(rows[0].state)]);
+/** Where Big Brother's rules are: a copy on the same Postgres that has them (--house=<database>). */
+const SOURCE = (process.argv.find((a) => a.startsWith("--house=")) ?? "--house=rfl_games_home").slice(8);
+/** Only that one again, on the couch that's up. */
+async function again() {
+  const w = JSON.parse(fs.readFileSync(FILE, "utf8"));
+  const pool = new Pool({ connectionString: DB });
+  if (process.argv[2] === "house") await house(pool, w, SOURCE);
+  else {
+    await severance(pool, w, w.users, w.couch);
+    fs.writeFileSync(FILE, JSON.stringify(w, null, 1));
+  }
+  await pool.end();
+  console.log(`${process.argv[2]} is up again`);
 }
-module.exports = { FILE, WHO, watching, seenRace };
-if (require.main === module) up().then(() => process.exit(0), (e) => (console.error(e), process.exit(1)));
+module.exports = { FILE, WHO, watching };
+if (require.main === module) (["severance", "house"].includes(process.argv[2]) ? again() : up()).then(() => process.exit(0), (e) => (console.error(e), process.exit(1)));

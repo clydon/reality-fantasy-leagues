@@ -3,17 +3,17 @@
 // it stands (scripts/front/screens/copy.js). Run it again after a release that changes one of those screens, look at the sheets it leaves, and commit what it wrote.
 //
 //   node scripts/front/screens.js party --play=<dir>     gameyourshow.com/play's (screens/party.js); <dir> is scripts/play/build.js --out=<dir> --rooms=http://localhost:8797
-//   node scripts/front/screens.js couch                  Home, a show, a watch along (screens/pages.js), on screens/couch.js's couch, with the app at $BASE
+//   node scripts/front/screens.js couch                  Home and a watch along (screens/pages.js), on screens/couch.js's couch, with the app at $BASE
 //       --keep=<dir>    what was copied, and the photo of each screen it was copied from, there (.ui-atlas/front2/screens)
 //       --pack          only packed again, from what's in there (--quick: and not held up to its photos)
 //
-// Writes src/front2/kit/screens/<name>.json: { size, css, drawings, phones: { <whose>: [html, [[path, html], ...], ...] }, states }. A screen's pictures (posters, a show's art) are the
-// shows' own, so they go with the front page's others, outside the repo, as a/ph/<name>.webp. Then holds each copy up to its photo, side by side, and says how much differs.
+// Writes src/front2/kit/screens/<name>.json: { size, states, css, drawings, base, phones: { <whose>: [html, [[path, html], ...], ...] } }. A screen's pictures (posters, a show's art) are the
+// shows' own, so they go with the front page's others, outside the repo, as a/ph/<name>.webp (scripts/front/live.js pack). Then holds each copy up to its photo, side by side, and says how much differs.
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const sharp = require("sharp");
-const { pack } = require("./screens/copy");
+const { pack, uncovered } = require("./screens/copy");
 const { faceFile } = require("./faces");
 const { launch } = require("../dev-test/browser");
 
@@ -25,8 +25,8 @@ const MADE = path.join(ROOT, ".ui-atlas", "front2", "a", "ph");
 const OUT = path.join(ROOT, "src", "front2", "kit", "screens");
 
 /** A drawing as its own marks, whatever size it's said to be. */
-const bare = (svg) => svg.replace(/<svg[^>]*>/, "").replace(/\s+/g, " ").replace(/id="[^"]*"|url\(#[^)]*\)/g, "").trim();
-const OURS = ["you", "maya", "dev", "riley", "sam"].map((k) => [`a/face-${k}.svg`, bare(faceFile(`a/face-${k}.svg`).toString("utf8"))]);
+const bare = (svg) => svg.replace(/'/g, '"').replace(/<svg[^>]*>/, "").replace(/\s+/g, " ").replace(/id="[^"]*"|url\(#[^)]*\)/g, "").trim();
+const OURS = ["you", "maya", "dev", "riley", "sam"].flatMap((k) => [`a/face-${k}.svg`, `a/face-${k}.s.svg`]).map((f) => [f, bare(faceFile(f).toString("utf8"))]);
 /** What each picture is on the front page: somebody's face, or a file of its own beside the others. */
 async function picturesOf(trees) {
   const all = new Map();
@@ -83,7 +83,7 @@ async function sheet(name, kept, whose, stills) {
     for (const k of whose)
       for (let i = 0; i < stills[k].length; i++) {
         await page.setContent(`<!doctype html><style>${css}\n.ph-screen{position:relative;width:${w}px;height:${h}px;overflow:hidden}.ph-screen div{flex:none}\n${inline(kept.css)}</style><div class="ph-screen"></div>`);
-        await page.evaluate(`(${PUT})(document.querySelector(".ph-screen"), ${JSON.stringify(kept.phones[k].map((x) => (typeof x === "string" ? inline(x) : x.map(([p, t]) => [p, inline(t)]))))}, ${i}, ${JSON.stringify(kept.drawings)})`);
+        await page.evaluate(`(${PUT})(document.querySelector(".ph-screen"), ${JSON.stringify(kept.phones[k].map((x) => (typeof x === "string" ? inline(x) : x.map(([p, t]) => [p, inline(t)]))))}, ${i}, ${JSON.stringify(kept.drawings)}, ${JSON.stringify(inline(kept.phones[kept.base][0]))})`);
         await page.evaluate(() => Promise.all([document.fonts.ready, ...[...document.images].map((x) => x.decode().catch(() => {}))]));
         await page.waitForTimeout(150);
         const made = await page.screenshot();
@@ -99,6 +99,16 @@ async function sheet(name, kept, whose, stills) {
   }
 }
 
+/** What's on the television over the watch along: the show it's of, from the kit's own two pictures of it (scripts/front/pictures.py), the person back in front of what's behind them. */
+async function television(key = "bigbrother") {
+  const { art } = JSON.parse(fs.readFileSync(path.join(ROOT, "src", "front2", "shows.json"), "utf8")).shows.find((s) => s.key === key);
+  const [w, h] = [1920, Math.round((1920 * art.size[1]) / art.size[0])];
+  const at = (f) => path.join(ROOT, ".ui-atlas", "front2", f);
+  const near = await sharp(at(art.nearWide ?? art.near)).resize(Math.round(w * art.at[2]), Math.round(h * art.at[3]), { fit: "fill" }).toBuffer();
+  const whole = await sharp(at(art.wide)).resize(w, h, { fit: "fill" }).composite([{ input: near, left: Math.round(w * art.at[0]), top: Math.round(h * art.at[1]) }]).png().toBuffer();
+  await sharp(whole).resize({ width: 760 }).webp({ quality: 72 }).toFile(path.join(MADE, "tv.webp"));
+}
+
 /** The party's evening twice: as it goes, and with you saying no, which is what a tap on No comes to. */
 async function evenings(o) {
   const { party } = require("./screens/party");
@@ -112,19 +122,21 @@ async function evenings(o) {
   return { shots: { ...yes.shots, no: no.shots.you }, stills: { ...yes.stills, no: no.stills.you } };
 }
 
-async function keep(name, { shots, stills, states, size }) {
+async function keep(name, { shots: all, stills, states, size }) {
+  const shots = Object.fromEntries(Object.entries(all).map(([k, l]) => [k, l.map(uncovered)]));
   const whose = Object.keys(shots);
-  // (A card caught on its way in, on a busy PC, is where it was going.)
+  // What's put right in a copy: a card caught on its way in, on a busy PC, is where it was going; words that are only their outline, copied before the copier knew of one; a room's
+  // letters are the ones the page says beside it; and who's reading is You on everybody's phone, never the name the couch has for them.
   const settle = (n) => {
     if (n.h?.includes("card")) for (const k of ["transform", "transform-origin", "opacity"]) delete n.s[k];
-    // (Words that are only their outline, copied before the copier knew of one.)
     if (n.s?.color === "rgba(0, 0, 0, 0)" && !n.s["-webkit-text-stroke-width"]) Object.assign(n.s, { "-webkit-text-stroke-width": "1.3px", "-webkit-text-stroke-color": "rgb(243, 246, 251)" });
+    if (n.k === "text") n.t = n.t.replace(/^[B-DF-HJ-NP-RTWXZ]{4}$/, "KQRM").replace(/\bAlex\b/g, "You");
     (n.c ?? []).forEach(settle);
   };
   Object.values(shots).flat().forEach(settle);
   const picture = await picturesOf(Object.values(shots).flat());
   const { css, drawings, phones } = pack(`${name[0]}_`, whose.map((k) => shots[k]), picture);
-  const kept = { size, states, css, drawings, phones: Object.fromEntries(whose.map((k, i) => [k, phones[i]])) };
+  const kept = { size, states, base: whose[0], css, drawings, phones: Object.fromEntries(whose.map((k, i) => [k, phones[i]])) };
   fs.mkdirSync(OUT, { recursive: true });
   const file = path.join(OUT, `${name}.json`);
   fs.writeFileSync(file, `${JSON.stringify(kept, null, 1)}\n`);
@@ -148,5 +160,11 @@ async function keep(name, { shots, stills, states, size }) {
     fs.writeFileSync(tape, JSON.stringify({ ...about, shots: got.shots, stills: Object.fromEntries(Object.entries(got.stills).map(([k, l]) => [k, l.map((b) => b.toString("base64"))])) }));
   }
   const t = JSON.parse(fs.readFileSync(tape, "utf8"));
-  await keep(name, { ...t, stills: Object.fromEntries(Object.entries(t.stills).map(([k, l]) => [k, l.map((b) => Buffer.from(b, "base64"))])) });
+  const some = (from, whose, states) => Object.fromEntries(whose.map((k) => [k, from[k].slice(0, states).map((x) => (typeof x === "string" ? Buffer.from(x, "base64") : x))]));
+  // The party's is two files: yours, which every phone has, and your friends' beside it, which only a computer has room for. (Its last state's nobody's: the talk after.)
+  if (name === "party") for (const [file, whose] of [["party", ["you", "no"]], ["friends", ["maya", "dev"]]]) await keep(file, { size: t.size, states: t.states.slice(0, 4), shots: some(t.shots, whose, 4), stills: some(t.stills, whose, 4) });
+  else {
+    await keep(name, { ...t, shots: some(t.shots, ["home", "along"]), stills: some(t.stills, ["home", "along"]) });
+    await television();
+  }
 })().then(() => process.exit(process.exitCode ?? 0), (e) => (console.error(e), process.exit(1)));

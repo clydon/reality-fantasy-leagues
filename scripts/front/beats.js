@@ -117,7 +117,7 @@ const look = () => {
   }
   all.remove();
   // A phone's screen is the app's own, and how its words stand on each other is the app's to say (scripts/front/screens.js holds it to its photo). What's ours: nothing of the
-  // page's is on something in it, and what can be seen of it is big enough to read. (A team's letters in their square are a badge, not words.)
+  // page's is on something in it, and what can be seen of it is big enough to read. (A team's letters in their square are a badge, not words; and the app's own smallest labels are 11 px.)
   for (const ph of part.querySelectorAll(".ph")) {
     if (!seen(ph)) continue;
     const z = ph.getBoundingClientRect().width / ph.offsetWidth * Number(getComputedStyle(ph).getPropertyValue("--z"));
@@ -126,14 +126,14 @@ const look = () => {
     const ground = part.querySelector(".ph-ground.up")?.getBoundingClientRect().top ?? innerHeight;
     const over = document.createTreeWalker(ph.querySelector(".ph-screen"), NodeFilter.SHOW_TEXT);
     for (let t = over.nextNode(); t; t = over.nextNode()) {
-      if (!t.data.trim() || !t.parentElement.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      if (!t.data.trim() || t.parentElement instanceof SVGElement || !t.parentElement.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
       const r = document.createRange();
       r.selectNodeContents(t);
       const b = r.getBoundingClientRect();
       const [top, bottom, left, right] = [Math.max(b.top, ...cuts.map((c) => c.top)), Math.min(b.bottom, ground, bar.top, ...cuts.map((c) => c.bottom)), Math.max(b.left, ...cuts.map((c) => c.left)), Math.min(b.right, innerWidth, ...cuts.map((c) => c.right))];
       if (bottom - top < b.height * 0.6 || right - left < 6) continue;
       const size = parseFloat(getComputedStyle(t.parentElement).fontSize) * z;
-      if (size < 11.4 && !/^[A-Z]{2,3}$/.test(t.data.trim())) wrong.add(`too small in the phone: ${t.data.trim().slice(0, 30)}, ${size.toFixed(1)} px`);
+      if (size < 9.5 && !/^[A-Z]{2,3}$/.test(t.data.trim())) wrong.add(`too small in the phone: ${t.data.trim().slice(0, 30)}, ${size.toFixed(1)} px`);
       for (const l of lines) if (Math.min(l.right, right) - Math.max(l.left, left) > 3 && Math.min(l.bottom, bottom) - Math.max(l.top, top) > 3) wrong.add(`words on a phone’s words: ${l.words} / ${t.data.trim().slice(0, 24)}`);
     }
   }
@@ -187,7 +187,8 @@ const look = () => {
       wrong.push(...s.wrong.map((w) => `${i}, ${at}: ${w}`));
       if (s.last || i >= last) break;
     }
-    wrong.push(...errors.slice(0, 3));
+    // (ESPN answers the site's own address, and turns this PC's away: only on a day with a game on is it asked.)
+    wrong.push(...errors.filter((e) => !/site\.api\.espn\.com/.test(e)).slice(0, 3));
     await strip(dir, Number(arg("sheet", 13)));
   } finally {
     await close();

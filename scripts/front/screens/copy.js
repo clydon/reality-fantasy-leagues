@@ -6,8 +6,8 @@
 //   const kept = pack("p", [[tree, tree, ...], ...], picture)   several phones' states as one: { css, drawings, phones: [[html, [[path, html], ...], ...]] }
 //       a phone's first state whole, and of every one after it only what changed; `picture(src)` says what each picture is on the front page
 //
-// WHAT'S LEFT BEHIND, on purpose: every attribute (ids, data-, aria-, addresses, keys), every script and listener, whatever's hidden, off the screen or only for a
-// screen reader. What's copied is boxes, words, drawings and the way they look, and nothing else: tests/front-screens.test.js holds what's kept to that.
+// WHAT'S LEFT BEHIND, on purpose: every attribute (ids, data-, aria-, addresses, keys), every script and listener, whatever's hidden, off the screen, scrolled
+// out of sight, under something that fills the screen, or only for a screen reader. What's copied is boxes, words, drawings and the way they look, and nothing else: tests/front-screens.test.js holds what's kept to that.
 const inPage = ({ hooks, size }) => {
   const [W, H] = size;
   // What's coming in has come in: a card's own way in is under a second, and it's the front page's to do again.
@@ -65,8 +65,8 @@ const inPage = ({ hooks, size }) => {
     return seen(svg, up);
   }
 
-  /** One of it: a box, a picture, a drawing or words. `up`: what it has from whatever it's in. */
-  function box(e, up, top = false) {
+  /** One of it: a box, a picture, a drawing or words. `up`: what it has from whatever it's in; `clip`: what can be seen of it from there ([left, top, right, bottom]). */
+  function box(e, up, top = false, clip = [0, 0, W, H]) {
     const s = getComputedStyle(e);
     if (s.display === "none" || /^(SCRIPT|STYLE|TEMPLATE|LINK|NOSCRIPT|IFRAME|TITLE)$/.test(e.tagName)) return null;
     const b = e.getBoundingClientRect();
@@ -80,7 +80,8 @@ const inPage = ({ hooks, size }) => {
       pinned.push([e, up]);
       return { k: "box", h: [], c: [], s: { width: px(s.width), height: px(s.height), "margin-top": s.marginTop, "margin-bottom": s.marginBottom } };
     }
-    const off = b.bottom < -4 || b.top > H + 4 || b.right < -4 || b.left > W + 4;
+    // Off the screen, or scrolled out of what it's in: its place is kept, and nothing of what it says.
+    const off = b.bottom < clip[1] - 1 || b.top > clip[3] + 1 || b.right < clip[0] - 1 || b.left > clip[2] + 1;
     if (off && loose && !e.children.length) return null;
     const inline = s.display === "inline" && e.tagName !== "IMG";
     const now = {};
@@ -128,7 +129,7 @@ const inPage = ({ hooks, size }) => {
         const t = /pre/.test(s.whiteSpace) ? k.data : k.data.replace(/\s+/g, " ");
         if (t) node.c.push({ k: "text", t });
       } else if (k.nodeType === 1) {
-        const x = box(k, now);
+        const x = box(k, now, false, s.overflowX === "visible" && s.overflowY === "visible" ? clip : [Math.max(clip[0], b.left), Math.max(clip[1], b.top), Math.min(clip[2], b.right), Math.min(clip[3], b.bottom)]);
         if (x) node.c.push(x);
       }
     }
@@ -162,6 +163,15 @@ async function copy(page, { hooks = {}, size = null } = {}) {
   return page.evaluate(inPage, { hooks, size: size ?? [v.width, v.height] });
 }
 
+/** Without what's under something that fills the screen: a page a sheet's over is nobody's to read, and there may be anything on it. */
+function uncovered(tree) {
+  const solid = (c) => c && !/^rgba\(.*, 0(\.\d+)?\)$|\/ 0?\.\d+\)$|transparent/.test(c);
+  // (By itself, or by the one box that it is.)
+  const fills = (n) => n.k === "box" && parseFloat(n.s.width) >= parseFloat(tree.s.width) - 1 && parseFloat(n.s.height) >= parseFloat(tree.s.height) - 1 && (solid(n.s["background-color"]) || (n.c.length === 1 && fills(n.c[0])));
+  const over = tree.c.findLastIndex((n, i) => i > 0 && fills(n));
+  return over > 0 ? { ...tree, c: tree.c.slice(over) } : tree;
+}
+
 const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 /** Several phones' states, as one style and one piece of page each. `name`: what the classes begin with. */
 function pack(name, phones, picture) {
@@ -193,7 +203,12 @@ function pack(name, phones, picture) {
     if (!same(a, b) || a.c.some((x) => x.k === "text") || b.c.some((x) => x.k === "text")) return [[path.join("."), html(b)]];
     return a.c.flatMap((x, i) => changes(x, b.c[i], [...path, i]));
   };
-  const all = phones.map((states) => states.map((t, i) => (i ? changes(states[i - 1], t) : html(t))));
+  // One that begins nearly as the first does (the same screen on another evening) is kept as what's different from it, where that's shorter.
+  const all = phones.map((states, p) => states.map((t, i) => {
+    if (i) return changes(states[i - 1], t);
+    const [whole, less] = [html(t), p ? changes(phones[0][0], t) : null];
+    return less && JSON.stringify(less).length < whole.length * 0.6 ? less : whole;
+  }));
   return { css: [...looks].map(([s, c]) => `.${c}{${s}}`).join("\n"), drawings, phones: all };
 }
-module.exports = { copy, pack };
+module.exports = { copy, pack, uncovered };
