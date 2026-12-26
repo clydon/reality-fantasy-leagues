@@ -131,6 +131,10 @@ async function main() {
   try {
     for (const g of list) {
       const runs = await as(g.user, g);
+      // (A write that changes nothing, first: what was waiting for one, a pick that's overdue filled in, is done before anything's looked at.)
+      const found = (await runs.read(g.leagueId)).body;
+      const asIs = ["join.join", "pace", "byhand"].find((k) => found.open?.[k]);
+      if (asIs) await runs.tap(g.leagueId, [tapBack(found, asIs)]);
       const first = (await runs.read(g.leagueId)).body;
       if (!first.spec) { check(false, `${g.id}: its settings`, JSON.stringify(first)); continue; }
       // Somebody's asked for somebody, where a week's on: what they've asked for has to be there after.
