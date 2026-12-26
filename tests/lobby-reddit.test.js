@@ -1,19 +1,19 @@
 // What Reddit makes of a play, in a public lobby (src/lib/server/lobby-reddit.ts picks, rooms/src/room.ts `said` passes on): one a play at the most, on a
-// score one from each side, nothing that a person couldn't say, none where the room's talking, and the same on every phone.
+// score one from each side, the most upvoted first, nothing that a person couldn't say, none where the room's talking, and the same on every phone.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const { stage, worker } = require("../scripts/dev-test/lobby-stage");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { pickFor, wordsOf } = jiti("../src/lib/server/lobby-reddit.ts");
+const { bigOf, pickFor, wordsOf } = jiti("../src/lib/server/lobby-reddit.ts");
 
-const SIDES = [{ id: "8", abbr: "DET", name: "Lions", sub: "detroitlions" }, { id: "16", abbr: "MIN", name: "Vikings", sub: "minnesotavikings" }];
+const SIDES = [{ id: "8", abbr: "DET", home: false, name: "Lions", sub: "detroitlions" }, { id: "16", abbr: "MIN", home: true, name: "Vikings", sub: "minnesotavikings" }];
 const T = Date.parse("2027-01-10T18:00:00Z");
 const play = (n, at, more = {}) => ({ id: `40187313700${String(n).padStart(3, "0")}`, at: new Date(T + at * 1000).toISOString(), kind: "rush", people: ["g"], score: { 8: 0, 16: 0 }, text: "", period: 1, ...more });
 const PEOPLE = { g: { name: "Jahmyr Gibbs" }, s: { name: "Amon-Ra St. Brown" } };
 let n = 0;
 const said = (side, at, body, score = 2) => ({ id: `c${++n}`, sub: SIDES[side].sub, side: SIDES[side], at: T + at * 1000, score, body, url: "" });
-const pick = (plays, all, now, done = new Set()) => pickFor({ plays, people: PEOPLE, said: all, sides: SIDES, done, now: T + now * 1000 });
+const pick = (plays, all, now, done = new Set()) => pickFor({ plays, big: bigOf(plays, SIDES), people: PEOPLE, said: all, sides: SIDES, done, now: T + now * 1000 });
 
 test("one a play, about it: whoever names somebody in it, never the moment before, and each play once", () => {
   const plays = [play(1, 0), play(2, 45)];
@@ -31,6 +31,30 @@ test("on a score, one from each side; none for a timeout; and nothing that's lon
   const got = pick(plays, all, 170);
   assert.deepEqual(got.map((x) => [x.p, !!x.big, x.all.map((y) => y.sub).sort()]), [[plays[1].id, true, ["detroitlions", "minnesotavikings"]]]);
   assert.deepEqual(pick(plays, all, 3_000), []);
+});
+test("the most upvoted that's about it, whoever it names; and what nobody's upvoted is said to be that", () => {
+  const plays = [play(1, 0)];
+  const all = [said(0, 20, "Gibbs is so hard to tackle", 1), said(1, 25, "what a run that was", 4), said(0, 30, "nice run by the line there", 3)];
+  assert.deepEqual(pick(plays, all, 80)[0].all.map((x) => [x.text, x.unliked]), [["what a run that was", undefined]]);
+  // As many each: whoever names him.
+  assert.equal(pick(plays, [said(1, 25, "what a run that was", 3), said(0, 20, "Gibbs is so hard to tackle", 3)], 80)[0].all[0].text, "Gibbs is so hard to tackle");
+  // Nobody's upvoted any: it waits as long as it can for one, and then it's the best there is.
+  assert.deepEqual(pick(plays, [all[0]], 40), []);
+  assert.deepEqual(pick(plays, [all[0]], 80)[0].all.map((x) => [x.text, x.unliked]), [["Gibbs is so hard to tackle", true]]);
+});
+test("liked goes by the thread: 2 is nothing where the best few of that minute have twenty", () => {
+  const plays = [play(1, 0)];
+  const busy = [said(0, 20, "lol", 22), said(0, 22, "lmao", 21), said(0, 24, "my heart", 20)];
+  assert.equal(pick(plays, [...busy, said(0, 30, "Gibbs is so hard to tackle", 2)], 80)[0].all[0].unliked, true);
+  // The other team's thread is quiet, and 2 there is as good as it gets.
+  assert.equal(pick(plays, [...busy, said(0, 30, "Gibbs is so hard to tackle", 5), said(1, 30, "we can't stop Gibbs at all", 2)], 80)[0].all[0].text, "we can't stop Gibbs at all");
+});
+test("big is a score, a turnover and a kick that missed: one from each side, and it waits for both", () => {
+  const plays = [play(1, 0), play(2, 60, { kind: "interception", text: "J.Goff pass deep left intended for A.St. Brown INTERCEPTED by B.Murphy at MIN 20." }), play(3, 120, { kind: "field-goal", text: "W.Reichard 49 yard field goal is No Good, Wide Left." }), play(4, 180)];
+  assert.deepEqual([...bigOf(plays, SIDES)], [plays[1].id, plays[2].id]);
+  const all = [said(0, 80, "what a terrible throw that was", 3), said(1, 82, "great pick by the corner there", 6)];
+  assert.deepEqual(pick(plays, all, 110), []);
+  assert.deepEqual(pick(plays, all, 140).map((x) => [x.p, x.big, x.all.length, x.all[0].team]), [[plays[1].id, true, 2, "16"]]);
 });
 test("what isn't fit: links, pictures, names, marks, other games, anybody hurt, long ones, and whatever a person couldn't type", () => {
   const bad = ["look https://x.com/a", "![gif](giphy|abc)", "[this](http://a.b)", "u/somebody called it", "over in r/nfl they hate it", ">!Bears lose!< lol", "[removed]", "The Cowboys just scored too", "I hope he breaks his leg", "a ".repeat(90), "ok", "> quoted\nyes that run", "Edit: spelling", Buffer.from("a2lsbCBhbGwgamV3cw==", "base64").toString()];
@@ -59,11 +83,16 @@ test("the room: our own server's and nobody else's, once a play, to everybody in
     await c.on(500);
     assert.deepEqual(a.s.reddit, b.s.reddit);
     assert.equal(a.s.reddit["401873137001"][0].text, "What a run");
+    // Whether anybody'd upvoted it goes round with it, and nothing else that's sent does.
+    await post(c, [{ p: "401873137009", all: [from(c, "What a catch", { unliked: true, by: "somebody" })] }]);
+    await c.on(500);
+    assert.deepEqual(Object.keys(b.s.reddit["401873137009"][0]).sort(), ["at", "sub", "team", "text", "unliked"]);
+    assert.equal(a.s.reddit["401873137001"][0].unliked, undefined);
     // Again, or not as it should be: nothing.
     const slur = Buffer.from("a2lsbCBhbGwgamV3cw==", "base64").toString();
     await post(c, [{ p: "401873137001", all: [from(c, "Another one")] }, { p: "401873137002", all: [from(c, slur)] }, { p: "x", all: [from(c, "What a run")] }, { p: "401873137003", all: [from(c, "see http://a.com")] }, { p: "401873137004", all: [from(c, "What a run", { sub: "<b>" })] }, { p: "401873137005", all: "What a run" }]);
     await c.on(500);
-    assert.deepEqual(Object.keys(b.s.reddit), ["401873137001"]);
+    assert.deepEqual(Object.keys(b.s.reddit).sort(), ["401873137001", "401873137009"]);
     assert.equal(b.s.reddit["401873137001"][0].text, "What a run");
   } finally {
     c.close();

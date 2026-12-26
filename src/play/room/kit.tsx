@@ -2,11 +2,12 @@
 
 // Parts of a room that more than one of its screens has (docs/design-round/guests-shape.md, "Running a room"): the letters, large and small, a
 // button of two the same weight, a line you type in, and a card said to everyone. Drawn in the lab (src/new/dev/guests-lab).
-import { useEffect, useState, type ReactNode } from "react";
-import { Eye, EyeOff, Send } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Eye, EyeOff, Send, Smile, X } from "lucide-react";
 import { TEXT_MAX } from "../../../rooms/src/protocol";
 import { Fit, Sheet } from "../parts";
 import { Pet } from "../pet";
+import { Emojis, usePop } from "./foot";
 
 /** Where to go and what to put in, in the words you'd say it in; the letters as large as the phone is wide. A tap covers them. */
 export function Letters({ code, less = false, onHide }: { /** There's a question under them. */ less?: boolean; code: string; /** Held up, and put back: the page has something else in their place. */ onHide?: () => void }) {
@@ -118,12 +119,17 @@ export const About = ({ id, t, s, off = false, end }: { id: string; t: string; s
   </span>
 );
 
-/** What you say: the same box in the same place, before it starts and all night. What wouldn't go stays in it, and says why over it. */
-export function Say({ onSay, why, onType, dark = false, ask = "Say something", quick, children }: { /** Beside the box while there's nothing in it. */ quick?: ReactNode; /** What the box says, empty. */ ask?: string; /** True once it's gone. */ onSay: (text: string) => boolean; /** Why the last one didn't go, or why nobody can. */ why: { text: string; shut?: boolean } | null; onType?: () => void; /** On the two teams' ground. */ dark?: boolean; children?: ReactNode }) {
+/** What you say: the same box in the same place, before it starts and all night. What wouldn't go stays in it, and says why over it. The emoji are in its own end,
+ *  where every messaging app has them, till there's something typed to send. */
+export function Say({ onSay, onTap, why, onType, dark = false, roomy = false, ask = "Say something", children }: { /** An emoji, said by itself. */ onTap?: (e: string) => void; /** There's a talk over it that gives way, so the last things said stay in sight over the emoji; anywhere else, or on a phone too short for both, they're on a card over whatever's there. */ roomy?: boolean; /** What the box says, empty. */ ask?: string; /** True once it's gone. */ onSay: (text: string) => boolean; /** Why the last one didn't go, or why nobody can. */ why: { text: string; shut?: boolean } | null; onType?: () => void; /** On the two teams' ground. */ dark?: boolean; children?: ReactNode }) {
   const [text, setText] = useState("");
   /** The last thing sent: back in the box if it wouldn't go. */
   const [last, setLast] = useState("");
   const shut = !!why?.shut;
+  const input = useRef<HTMLInputElement>(null);
+  const end = useRef<HTMLDivElement>(null);
+  const pop = usePop(end);
+  const open = pop.open && !shut && !!onTap;
   if (why && !shut && last && !text) {
     setText(last);
     setLast("");
@@ -137,37 +143,71 @@ export function Say({ onSay, why, onType, dark = false, ask = "Say something", q
         setLast(text);
         setText("");
       }}
-      className="relative flex items-center gap-1.5"
+      className={`relative flex items-center gap-1.5 ${open && roomy ? "[@media(min-height:680px)]:mt-[190px]" : ""}`}
     >
       {why && !shut && (
-        <p role="alert" data-why className="gl-in absolute bottom-[calc(100%+8px)] left-0 z-30 rounded-[3px] bg-white px-2.5 py-1.5 text-body-small font-bold leading-tight text-[#06080c]">
+        <p role="alert" data-why className="gl-in pointer-events-none absolute bottom-[calc(100%+8px)] left-0 z-40 rounded-[3px] bg-white px-2.5 py-1.5 text-body-small font-bold leading-tight text-[#06080c]">
           {why.text}
         </p>
       )}
-      <label className={`flex h-12 min-w-0 flex-1 items-center rounded-full pl-4 pr-1 outline-1 -outline-offset-1 focus-within:outline-2 ${dark ? "bg-[#06080c]/65 outline-white/45 focus-within:outline-white" : "bg-card outline-transparent focus-within:outline-foreground"} ${shut ? "opacity-70" : ""}`}>
-        <input
-          data-say
-          value={text}
-          disabled={shut}
-          onChange={(e) => {
-            setText(e.target.value);
-            onType?.();
-          }}
-          maxLength={TEXT_MAX}
-          placeholder={shut ? why!.text : ask}
-          aria-label="Say something"
-          autoComplete="off"
-          enterKeyHint="send"
-          className={`min-w-0 flex-1 bg-transparent outline-none ${dark ? "text-white placeholder:text-white/80" : "text-foreground placeholder:text-muted-foreground"}`}
-          style={{ fontSize: 16 }}
-        />
-        {text.trim() && (
-          <button type="submit" data-send aria-label="Send" className={`relative grid size-10 flex-none place-items-center rounded-full after:absolute after:-inset-1 after:content-[''] focus-visible:outline-2 ${dark ? "bg-white/20" : "bg-foreground/[.12]"}`}>
-            <Send className="size-5" aria-hidden />
-          </button>
+      <div ref={end} className="min-w-0 flex-1">
+        <label className={`flex h-12 items-center rounded-full pl-4 pr-1 outline-1 -outline-offset-1 has-[input:focus]:outline-2 ${dark ? "bg-[#06080c]/65 outline-white/45 has-[input:focus]:outline-white" : "bg-card outline-transparent has-[input:focus]:outline-foreground"} ${shut ? "opacity-70" : ""}`}>
+          <input
+            ref={input}
+            data-say
+            value={text}
+            disabled={shut}
+            onFocus={() => pop.set(false)}
+            onChange={(e) => {
+              setText(e.target.value);
+              onType?.();
+            }}
+            maxLength={TEXT_MAX}
+            placeholder={shut ? why!.text : ask}
+            aria-label="Say something"
+            autoComplete="off"
+            enterKeyHint="send"
+            className={`min-w-0 flex-1 bg-transparent outline-none ${dark ? "text-white placeholder:text-white/80" : "text-foreground placeholder:text-muted-foreground"}`}
+            style={{ fontSize: 16 }}
+          />
+          {text.trim() ? (
+            <button type="submit" data-send aria-label="Send" className={`relative grid size-10 flex-none place-items-center rounded-full after:absolute after:-inset-1 after:content-[''] focus-visible:outline-2 ${dark ? "bg-white/20" : "bg-foreground/[.12]"}`}>
+              <Send className="size-5" aria-hidden />
+            </button>
+          ) : (
+            onTap &&
+            !shut && (
+              <button
+                type="button"
+                data-emoji-open
+                aria-expanded={open}
+                aria-label={open ? "Close the emoji" : "Emoji"}
+                onClick={(e) => {
+                  // In a label, a tap would be the box's, and the keyboard would come up over them.
+                  e.preventDefault();
+                  input.current?.blur();
+                  pop.set(!open);
+                }}
+                className={`relative grid size-10 flex-none place-items-center rounded-full after:absolute after:-inset-1 after:content-[''] focus-visible:outline-2 focus-visible:outline-foreground ${open ? (dark ? "bg-white/20" : "bg-foreground/[.12]") : ""}`}
+              >
+                {open ? <X className="size-5" aria-hidden /> : <Smile className={`size-6 ${dark ? "text-white/85" : "text-muted-foreground"}`} strokeWidth={2} aria-hidden />}
+              </button>
+            )
+          )}
+        </label>
+        {pop.shield && <span aria-hidden data-shield className="absolute inset-x-0 bottom-full z-30 block h-52" />}
+        {open && (
+          <div data-emoji-panel={roomy ? "roomy" : "card"} className={`gl-in absolute inset-x-0 bottom-[calc(100%+12px)] z-30 rounded-[4px] bg-plate px-1 py-1.5 text-plate-foreground shadow-[var(--plate-shadow)] ${roomy ? "[@media(min-height:680px)]:bottom-[calc(100%+6px)] [@media(min-height:680px)]:bg-transparent [@media(min-height:680px)]:p-0 [@media(min-height:680px)]:shadow-none" : ""}`}>
+            <Emojis
+              onTap={(e) => {
+                // What was typed before it went: it isn't what comes back if this doesn't.
+                setLast("");
+                onTap(e);
+              }}
+            />
+          </div>
         )}
-      </label>
-      {!text.trim() && !shut && quick}
+      </div>
       {children}
     </form>
   );

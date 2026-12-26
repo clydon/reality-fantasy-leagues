@@ -6,6 +6,7 @@ import { faceFrom } from "../lib/faces";
 import { readHere, readTonight, writeTonight } from "../lib/party";
 import { isPaletteColour } from "../lib/people";
 import type { Saved } from "./alone";
+import { fansOf, type Fans } from "./room/fans";
 import type { Mine } from "./room/together";
 
 const PRE = "gys-play:";
@@ -34,9 +35,12 @@ function write(key: string, v: unknown) {
   }
 }
 
-/** Whether what Reddit says of a play is in the public lobbies you're in: it is till you turn it off. */
-export const readReddit = () => read<boolean>("reddit") !== false;
-export const writeReddit = (on: boolean) => write("reddit", on);
+/** Whose fans you hear on Reddit in a public lobby, and how often (room/fans.ts): both teams' best till you say otherwise. */
+export const readFans = () => fansOf(read<unknown>("reddit"));
+export const writeFans = (x: Fans) => write("reddit", x);
+/** The emoji you've said lately, the last first. */
+export const readLately = () => ((x) => (Array.isArray(x) ? x.filter((e): e is string => typeof e === "string") : []))(read<unknown>("emoji"));
+export const writeLately = (x: string[]) => write("emoji", x);
 
 /** Whether you've asked for the numbers (room/numbers-parts.tsx): once tapped they're there for the night. */
 export const readChart = (now: number) => now - (read<number>("chart") ?? 0) < 12 * 3_600_000;

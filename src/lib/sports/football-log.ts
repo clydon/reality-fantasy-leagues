@@ -37,6 +37,9 @@ export type LogPlay = {
   scored: string | null;
 };
 
+/** A play everybody'd look up for: a score, the ball gone over, or a kick at goal that missed. */
+export const bigPlay = (r: LogPlay): boolean => !!r.scored || r.noteBad;
+
 export type LogMarker = { kind: "marker"; play: Play; words: string };
 export type LogRow = LogPlay | LogMarker;
 

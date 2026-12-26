@@ -1181,7 +1181,7 @@ export class Room {
       if (!this.public || this.s.meta.started == null || !/^\d{6,24}$/.test(p ?? "") || had[p] || !Array.isArray(all)) continue;
       const fine = all.slice(0, big ? 2 : 1).flatMap((x): Reddit[] => {
         const t = textOf(x?.text);
-        return "text" in t && t.text === x.text && /^\d{1,6}$/.test(x.team) && /^\w{2,24}$/.test(x.sub) && Number.isFinite(x.at) && x.at < now + 60_000 ? [{ team: x.team, sub: x.sub, text: t.text, at: x.at }] : [];
+        return "text" in t && t.text === x.text && /^\d{1,6}$/.test(x.team) && /^\w{2,24}$/.test(x.sub) && Number.isFinite(x.at) && x.at < now + 60_000 ? [{ team: x.team, sub: x.sub, text: t.text, at: x.at, ...(x.unliked === true && { unliked: true as const }) }] : [];
       });
       if (!fine.length || (!big && this.s.lines.filter((l) => l.t > fine[0].at - 60_000).length >= TALKING)) continue;
       had[p] = fine;

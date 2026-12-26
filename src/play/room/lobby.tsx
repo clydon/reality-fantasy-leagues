@@ -30,6 +30,8 @@ export function whenLine(g: { mode: "live" | "back"; starts: number }, now: numb
 
 export interface Saying {
   onSay: (text: string) => boolean;
+  /** An emoji, said by itself. */
+  onTap: (e: string) => void;
   why: { text: string; shut?: boolean } | null;
   onType: () => void;
 }

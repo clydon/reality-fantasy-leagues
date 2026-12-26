@@ -60,6 +60,9 @@ export interface Reddit {
   text: string;
   /** When it was said (ms). */
   at: number;
+  /** Nobody else there had upvoted it when it was picked: a phone that's asked for the best ones leaves it out. Not said is that they had, which is what a room or
+   *  a server from before this (2026-12-26) comes to. */
+  unliked?: true;
 }
 /** With this many lines from people since the play, there's no need of anybody else's: only a score still has one. */
 export const TALKING = 8;
@@ -288,7 +291,7 @@ export type In =
   | { k: "leave" }
   /** In on something to play along with, changed, or out of it (`x` empty). A square: its number, or "deal". */
   | { k: "pick"; g: Along; x: string[] }
-  /** A reaction to a play: a cheer, a laugh, an ouch. */
+  /** A reaction to a play: a cheer, a laugh, an ouch. No page has sent one since 2026-12-26 (the emoji are lines of the talk); it's taken quietly from one somebody's had open since before. */
   | { k: "cheer"; p: string; e: 0 | 1 | 2 }
   /** In a public lobby, that somebody shouldn't be in it, and the line of theirs it's about. */
   | { k: "report"; who: string; line?: number }

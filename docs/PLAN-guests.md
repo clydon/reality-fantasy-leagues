@@ -298,7 +298,7 @@ pick stamped after the first of them. The squares' numbers come from a seed the 
 
 ### Talk, and trouble
 
-- **A slur or hate said without one never leaves the room.** Whoever wrote it isn't told: it's on their own phone as if it was said. The third, and nobody hears them for the night, their reactions either; they play on.
+- **A slur or hate said without one never leaves the room.** Whoever wrote it isn't told: it's on their own phone as if it was said. The third, and nobody hears them for the night, their emoji either; they play on.
   Another name on the same connection, in this lobby or the next, is the same person. Swearing's fine. Among friends it's still said that it won't go, and nobody's silenced behind their back.
 - **The filter** (`rooms/src/filter.ts`): English, Spanish and French; look-alike letters, figures for letters, stars, spaces, dots, marks nobody can see and a line through it undone; hate said without a slur by its shape ("get rid of all the …"). Held against 5,318 players and
   every team in four leagues, 32,329 American towns, the 50,000 commonest words of three languages, and 23,570 lines from real game threads (10 stopped, each of them rightly): `scripts/dev-test/filter-words.js`.
@@ -315,19 +315,48 @@ pick stamped after the first of them. The squares' numbers come from a seed the 
 - **Reports:** three different people, or one in ten of a crowd, one voice a connection, who've been there ten minutes or were there first. The lines it was about go from every phone but theirs.
 - **The desk** has each with the line and the two before it, why, and one button: Silence for whoever's been reported, which is as if the filter had, and Undo once they are. Kept two weeks.
 
+### The foot
+
+> The user, 2026-12-26, in a live public room, of the three reactions there were (a cheer, a laugh, an ouch, each hung beside the newest play): "Honestly I don't like these reactions. I feel like
+> we should have a emoji picker then a reddit toggle (which has an minimal expanded menu of toggling a team's subreddit, and the frequency)." And of how often: "Definitely prioritize upvoted
+> comments (I know when live it might be comments with 2+)."
+
+**What it's for:** saying something without looking away from the television for long. Two things: the box, with the emoji in its own end, and Reddit's button beside it (public rooms alone).
+
+- **Emoji** (`src/play/room/emoji.ts`, `foot.tsx`): 28 of them, four rows of seven at every width, the row you've used lately first. They open over the box and the talk gives them the height, so what's said last is
+  still in sight; on a phone too short for both, before a game and on the last page they're on a card over whatever's there. They stay while you tap a few and go at a tap anywhere else, Escape, typing, or a question coming up.
+- **One tap is a line of the talk**: the same `say` as a typed one, so five seconds between, the filter, Mute, reports and being silenced all hold it, and the room didn't change for it. A line that's nothing but an emoji (six at the most) is large, with
+  no bubble, by its face, whoever tapped or typed it.
+- **A few in a row** are the first at once, then the rest of them together as the next line (five at the most), since the room takes one every five seconds. The same one again inside four minutes goes as two of it, then three: the room says nothing twice.
+- **Which 28:** each was asked what somebody out to spoil a room would do with it, alone and ten in a row. The reasons for what isn't there are over the list. Adding one means asking that again.
+- **The reactions are gone from the page.** The room still takes one quietly from a page that was open before.
+
 ### Reddit, a play at a time
 
 `src/lib/server/lobby-reddit.ts`: every 30 seconds, for up to eight games whose lobby has a real person in it, our server reads the two teams' game threads (the couches' own reader, which keeps one read a thread for
-everybody) and the game's plays (the live route's own), picks at most one comment a play, or one a side on a score, and hands it to the rooms. The room holds it to the talk's own filter, and with eight lines from people since
-the play takes none but a score's. Each phone shows it under its play at its own television's time, with one switch, Reddit, on to begin with.
+everybody) and the game's plays (the live route's own), picks at most one comment a play, or one a side on a big one (a score, a turnover, a kick at goal that missed), and hands it to the rooms. The room holds it to the talk's own filter, and with eight
+lines from people since the play takes none but a big one's. Each phone shows it under its play at its own television's time.
+
+**The most upvoted first,** of those that are about the play; naming somebody in it, and being short, settle a tie. *Liked* is 2 or more, and one of the three most upvoted things said in its own thread around that play, since 2 is
+nothing in a busy one. It waits up to 75 seconds for one that's liked, then takes the best there is and says it's `unliked`.
+
+**Each phone keeps to as much as it's asked for** (`src/play/room/fans.ts`; the button in the foot, lit while it's on): a switch for each team's subreddit, and how often. **Big plays:** those alone, one from each side. **The best ones,**
+which everybody starts on: only what's liked. **Every play:** all of it. It's what's shown, not what's sent, so a change is on the page at once. Both off is off, for the next game too.
+
+**Somebody walking in** has its word on one of the last few plays within half a minute: while there's an NFL game on and nobody in a room, the rooms are asked every 20 seconds (by our key: what the doors are told is up to a minute old), and the first look at
+a game goes back eight plays. Till 2026-12-26 it was every two minutes and three plays, and the user was three minutes in with none.
 
 | | One game (3½ hours) | Ten at once (eight are read) |
 |---|---|---|
 | Asked of Reddit | about 900 | 32 a minute: a third of the 1,000 in ten minutes the site may ask, and the couches' own reads of the same threads aren't asked twice |
-| Asked of ESPN | about 420 | 16 a minute |
+| Asked of ESPN | about 420, and 144 a day for whether there's a game on | 16 a minute |
 | Told to the rooms | about 100 | 5 a minute |
 
+Asking whether anybody's in one: 720 times a day with no football on, as before, and about 2,300 on a full Sunday nobody comes, of Cloudflare's 100,000.
+
 `LOBBY_REDDIT=off` in the site's settings stops it. With Reddit away there are none, and nothing says so.
+
+**A private party has none, and no button.** What it would take is in "Reddit in a party", below.
 
 ### Numbers, for whoever wants them
 
@@ -656,8 +685,8 @@ with one button: "14 people just came in. Remove all 14". And the host can have 
 are told to go to the other, and both notebooks become one, so everybody keeps their points and the table's right. "Another room joined yours. 31 of you
 now." It never happens during a call, and a second opens again only at fifty, so they can't go back and forth.
 
-**Nothing's ever said for anyone.** Ready-made lines were drawn and taken out (the user: "it lessens the authenticity"). **Everyone has the three reactions,** and many
-people's to one play are one row under it that counts them, faces first, so a touchdown at fifty is two rows and not forty. One every three seconds.
+**Nothing's ever said for anyone.** Ready-made lines were drawn and taken out (the user: "it lessens the authenticity"). *The three reactions this had are gone since
+2026-12-26: everyone has the emoji, one tap each, as lines of the talk ("The foot", above).*
 
 **The room's own doing is on the board too:** a call that's settled says so in one row ("Yes. 32 of 46 had it"), and who's in front when that changes. Every phone has
 both already; nothing's sent for them.
@@ -862,6 +891,11 @@ type in a public room, and never that they're signed in or have games. *Cloudfla
 The couch's own control, on the talk's edge: Off, A few, All, a switch for each thread, Add a thread. **It starts off:** twelve friends fill a talk that four don't. **Only somebody signed in has it.** Reddit refuses a page that isn't its own (asked from a phone's browser on 2026-12-22: 403, and
 no leave for other pages), so a guest's phone can't read it, and ours reading it for them is our server working for people with no account. Nothing on a guest's phone says there's something they haven't got. A thread the host adds is for everyone in the room with an
 account, a thread anybody else adds is for their own phone, and both wait for your TV.
+
+**How it could be fed (found 2026-12-26, not built).** The public rooms' way has three things a private one lacks: our server knows which games have a room (`lobbies.ts` keeps the list; a private room's is known to nobody, on
+purpose), the list hands it to each of them, and the room takes it only when it's public (`room.ts` `said`). So: a private room of a live NFL game would say so to the same list as it starts and ends, by its game and never its letters;
+our server's one read a game would go to those as well; and the room would take it. It asks nothing more of Reddit for a game that has a public room too. It costs a wake of each room for each comment, about 100 a game, against the 1,500 to 2,500
+messages a full one is already. It'd start off, as above, and the first line above (only somebody signed in has it) is the user's to change: the public rooms have since given it to guests.
 
 ## What it costs
 

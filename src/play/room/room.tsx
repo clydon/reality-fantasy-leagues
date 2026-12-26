@@ -6,14 +6,17 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { CROWD, type No, type Who } from "../../../rooms/src/protocol";
 import { reachedAt } from "../../lib/sports/moment-read";
+import { subredditOf } from "../../lib/sports/subreddits";
 import { gameDay } from "../board";
 import { YOU } from "../alone";
 import { End } from "../end";
 import { Game, SaidBy } from "../game";
-import { readChart, readReddit, readRoom, writeChart, writeMe, writeReddit, writeRoom, type Me } from "../keep";
+import { readChart, readFans, readRoom, writeChart, writeFans, writeMe, writeRoom, type Me } from "../keep";
 import { MeRow } from "../me";
 import { AskingContext, Bar, Fields, Fit, ordinal, Sheet } from "../parts";
 import { CrownContext, FacesContext, MeContext, Pet } from "../pet";
+import type { Fans } from "./fans";
+import { FromFans, Words, type Sub } from "./foot";
 import { faceOf } from "./link";
 import { About, Btn, Code, CodeSheet, Note, Over, Say } from "./kit";
 import { gameLine, Lobby, WHY_TV } from "./lobby";
@@ -29,7 +32,7 @@ import { useNight } from "../here";
 import { isOver } from "../../lib/party";
 import { leaving, useKeeping } from "./kept-night";
 import { CouchLine, usePartyGames } from "./couch-line";
-import { BehindSheet, Column, Goodnight, HostBar, NightSheet, Reactions, type Tab } from "./night";
+import { BehindSheet, Column, Goodnight, HostBar, NightSheet, type Tab } from "./night";
 import { scoredOf } from "./quiz";
 import { isBot } from "../computers";
 import { saidBy } from "../record";
@@ -77,7 +80,8 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
     keepHidden(all);
     writeRoom(code, { muted: [...all] });
   };
-  const [reddit, setReddit] = useState(readReddit);
+  const [fans, setFans] = useState(readFans);
+  const hear = (x: Fans) => (setFans(x), writeFans(x));
   // Numbers, for whoever wants them: the game's own file, and what's been tapped.
   const [chart, setChart] = useState(() => readChart(Date.now()));
   const [sheet2, setSheet2] = useState<"teams" | "night" | { man: string } | null>(null);
@@ -186,9 +190,13 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
   })(g && now - since < SHOWN_MS + 3_000 && g.saved.asked.some((a) => a.mine));
   const saying = {
     onSay: (x: string) => link.say(x),
+    onTap: (e: string) => link.tap(e),
     why: shut ? { text: shut, shut: true } : no ? { text: no === "soon" && (link.no?.wait ?? 0) > 6_000 ? `Your next in ${Math.ceil(link.no!.wait! / 1000)} seconds: there are a lot of you` : (WONT[no] ?? "That didn’t go") } : null,
     onType: () => link.seenNo(),
   };
+
+  // Reddit's in the public rooms alone: a private party has no button for it, and nothing says there's something it hasn't got.
+  const subs = open && g ? g.facts.sides.flatMap((x): Sub[] => ((sub) => (sub ? [{ team: x.id, sub, color: x.color }] : []))(subredditOf(m.game.league, x.abbr))) : [];
 
   // ---- said to everyone, one at a time and in this order, and never over a question ----
   const v = s.vote;
@@ -359,10 +367,12 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
               // One that couldn't wait has the place to itself, on a phone without the height for both.
               tile: half?.card && !(card && roomFor() < 710) ? { key: half.card.key, body: <HalfTile key={half.card.key} z={half.card} g={g} now={now} names={names} /> } : null,
               row: half?.row && <HalfRowLine key={s.quiz?.rounds?.length} row={half.row} names={names} me={s.me} onAnother={() => g.another()} />,
-              column: <Column g={g} now={now} names={names} lines={lines} unsaid={link.unsaid} crowned={half?.line ?? null} hidden={hidden} reddit={open && reddit} onMan={(man) => setSheet2({ man })} onOne={(id, line) => id !== s.me && setOne({ id, line })} />,
+              column: <Column g={g} now={now} names={names} lines={lines} unsaid={link.unsaid} taps={link.held} crowned={half?.line ?? null} fans={open ? fans : null} onMan={(man) => setSheet2({ man })} onOne={(id, line) => id !== s.me && setOne({ id, line })} />,
               foot: (
                 <div data-foot className="relative z-20 flex-none border-t border-border bg-background px-3 pb-[calc(env(safe-area-inset-bottom,0px)+10px)] pt-2">
-                  <Say {...saying} quick={<Reactions g={g} />} />
+                  <Say {...saying} roomy>
+                    {subs.length > 0 && <FromFans subs={subs} fans={fans} onFans={hear} />}
+                  </Say>
                 </div>
               ),
               card: <Over card={card} />,
@@ -388,7 +398,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
         )}
         {g && (
           <>
-            <NightSheet along={along} reddit={open ? { on: reddit, set: (on) => (setReddit(on), writeReddit(on)) } : undefined} open={tab != null} tab={tab ?? "points"} onTab={setTab} onClose={() => setTab(null)} g={g} now={now} me={seenAs} room={room} host={host} fresh={open ? [] : fresh} onOne={pick} onId={pickId} onOutAll={() => (link.send({ k: "out", who: fresh.map((w) => w.id) }), setTab(null))} onEnd={() => (link.send({ k: "end" }), setTab(null))} onWatching={m.game.mode === "live" ? () => (setTab(null), setBehind(true)) : undefined} />
+            <NightSheet along={along} open={tab != null} tab={tab ?? "points"} onTab={setTab} onClose={() => setTab(null)} g={g} now={now} me={seenAs} room={room} host={host} fresh={open ? [] : fresh} onOne={pick} onId={pickId} onOutAll={() => (link.send({ k: "out", who: fresh.map((w) => w.id) }), setTab(null))} onEnd={() => (link.send({ k: "end" }), setTab(null))} onWatching={m.game.mode === "live" ? () => (setTab(null), setBehind(true)) : undefined} />
             <PlayerSheet id={sheet2 && typeof sheet2 === "object" ? sheet2.man : null} n={numbers} g={g} onClose={() => setSheet2(null)} />
             <TeamsSheet open={sheet2 === "teams"} n={numbers} g={g} box={r.box} behind={g.behind > 0} onClose={() => setSheet2(null)} />
             <YourNight open={sheet2 === "night"} g={g} now={now} colour={mine?.colour ?? "#f2804b"} onClose={() => setSheet2(null)} />
@@ -435,7 +445,9 @@ function Talk({ lines, names, me, at, onOne }: { lines: { id: number; who: strin
                   <b className="text-body-small font-bold">{you ? "You" : w.name}</b>
                   <small className="text-detail text-muted-foreground">{at - l.t < 60_000 ? "Just now" : `${Math.floor((at - l.t) / 60_000)} min ago`}</small>
                 </span>
-                <span className="mt-1 block text-body leading-[1.3] [overflow-wrap:anywhere]">{l.text}</span>
+                <span className="mt-1 block text-body leading-[1.3] [overflow-wrap:anywhere]">
+                  <Words>{l.text}</Words>
+                </span>
               </span>
             </button>
           </li>
