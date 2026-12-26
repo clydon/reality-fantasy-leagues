@@ -136,10 +136,13 @@ const WORDS = {
       side: "one of a team game's two sides",
       bracket: "a draw's winners round by round",
       trivia: "the round's trivia questions about the episode before (settle trivia)",
+      see: "a few yes or no's about the episode on a show that's a story, answered before it (settle see)",
       ticket: 'a ticket (a parlay): one stake on several of your answers, its legs, the payout growing with each leg (settle legs; wager the stake)',
     },
     sport: ['side', 'bracket'],
-    show: ['calls', 'split', 'pairs', 'trivia'],
+    // docs/PLAN-story-games.md: made on Start a game's screens, on a show that's a story; the writer's prompt is measured as it is.
+    screens: ['see'],
+    show: ['calls', 'split', 'pairs', 'trivia', 'see'],
   },
   'ask.settle': {
     what: 'what data settles a question (settle: { by, take })',
@@ -151,6 +154,7 @@ const WORDS = {
       points: "each person's points by the game's rules (take: most, order)",
       calls: "the show's calls (Weekly Calls)",
       trivia: "the episode's trivia key",
+      see: "each of the episode's yes or no's by its own answer",
       fact: 'an episode fact research answers (take: who; fact: titleQuote, who says the title)',
       players: 'the players\' own answers (take: majority or minority)',
       legs: "a ticket's legs (of: the question ids)",
@@ -162,8 +166,8 @@ const WORDS = {
     sport: ['final', 'stat'],
     // B0 (PLAN-create-a-game.md): made on Start a game's screens (your own question), never by the writer: the writer's prompt is
     // measured as it is (Describe's 98% found), and an AI choosing the couch over research is a call of its own (BACKLOG 428).
-    screens: ['couch'],
-    show: ['results', 'moment', 'role', 'phase', 'calls', 'trivia', 'fact', 'outside'],
+    screens: ['couch', 'see'],
+    show: ['results', 'moment', 'role', 'phase', 'calls', 'trivia', 'see', 'fact', 'outside'],
   },
   'ask.settle.source': { what: "an outside number's source", values: { tvmaze: "TVmaze's episode rating" } },
   'ask.settle.tie': { what: 'a tie at the majority', values: { none: "nobody's right", all: 'everyone tied is right' } },

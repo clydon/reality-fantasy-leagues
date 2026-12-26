@@ -260,11 +260,13 @@ const VOCAB = {
     bracket: 'now',
     // A13: the episode's trivia, settled by its key (the bot's trivia research).
     trivia: 'now',
+    // docs/PLAN-story-games.md: "Will we see it?", an episode's few yes or no's, settled one by one by their own answers.
+    see: 'now',
     // C6 part 2: a ticket a player builds from the game's other questions (its legs), settled by them.
     ticket: 'now',
   },
   // A14 part 1: the players' own answers (the answer most of you give, or fewest), as data: the couch never decides what happened.
-  'ask.settle': { results: 'now', moment: 'now', role: 'now', phase: 'now', points: 'now', calls: 'now', trivia: 'now', fact: 'now', players: 'now', legs: 'now',
+  'ask.settle': { results: 'now', moment: 'now', role: 'now', phase: 'now', points: 'now', calls: 'now', trivia: 'now', see: 'now', fact: 'now', players: 'now', legs: 'now',
     // B0 (PLAN-create-a-game.md): the couch's word on the game's own question (couch-word.js: whoever runs the game, or two of the couch agreeing).
     couch: 'now',
     // A14 part 7: a number from a vetted outside source (an episode's TVmaze rating), built and checked but waiting: the user said no to
@@ -438,6 +440,13 @@ const SPORT_WAITS = { 'get.order': { auction: 'now' } };
 //                         and neither does a question pulled after it was asked, or an answer naming none of the key's
 //                         questions (the batch was written again after it was answered). The server reads the key
 //                         (answer-points.ts, facts.trivia), never the state
+//           docs/PLAN-story-games.md:
+//             see         "Will we see it?": the episode's few yes or no's (story_questions: one set a season and episode, the
+//                         same for every game on it), asked before you watch it: answered { [question id]: 'yes' | 'no' }, its
+//                         points for each one right. Settled a question at a time, by its own answer (ChatGPT's, the couch's word,
+//                         or everybody's who saw it), never by the episode's results, and only for an episode you've seen; one
+//                         still open counts for nobody yet, and one put right works the points out again. The server reads them
+//                         (answer-points.ts, facts.see), never the state
 //   wager   (A8) a yes or no, a choice, an over/under, or one person or group: stake up to `wager` of your points on it,
 //           { answer, stake }: right, its points and the stake; wrong, the stake lost. A9: 'total', any of your points (the
 //           game's, as they stand for you when you answer: "bet any of your points, double or nothing"). C6, money: the stake is
@@ -524,6 +533,7 @@ const SPORT_WAITS = { 'get.order': { auction: 'now' } };
 //               rulebook's points): who scored most, the leaderboard
 //             { by: 'calls' } (Call it's)
 //             { by: 'trivia' } (A13: the episode's trivia key; a trivia answer only)
+//             { by: 'see' } (docs/PLAN-story-games.md: each of the episode's yes or no's by its own answer; a see answer only)
 //             { by: 'fact', fact: id, take: who } (A13 part 2) an episode fact research answers after each episode
 //               (formats/episode-facts.js FACTS: titleQuote, who says its title quote): who it names (a group answer: the
 //               group they were on); asked each episode, about that one. Void when research isn't sure, the title isn't a
@@ -584,6 +594,7 @@ const TAKES = {
   points: ['most', 'order'],
   calls: [],
   trivia: [],
+  see: [],
   legs: [],
   fact: ['who'],
   players: ['majority', 'minority'],
@@ -619,6 +630,7 @@ const SETTLES_FOR = {
   choice: null,
   calls: ['calls:'],
   trivia: ['trivia:'],
+  see: ['see:'],
   ticket: ['legs:'],
 };
 /** A window's most episodes (asked every N; over N). */
@@ -1403,6 +1415,8 @@ function draftQuestions(s) {
 const isCalls = (q) => isObj(q) && q.answer === 'calls';
 /** A13: a question answered from the episode's trivia key. */
 const isTrivia = (q) => isObj(q) && q.answer === 'trivia';
+/** docs/PLAN-story-games.md: "Will we see it?", an episode's few yes or no's. */
+const isSee = (q) => isObj(q) && q.answer === 'see';
 /** C6 part 2: a ticket a player builds from the game's other questions, settled by its legs. */
 const isTicket = (q) => isObj(q) && q.answer === 'ticket';
 /** C6 part 2: a ticket's most legs, its most payout (its stake's winnings, times), and its defaults when the spec leaves them out (the
@@ -1769,8 +1783,8 @@ const isBeat = (q) => isObj(q) && isObj(q.beat) && q.beat.by === 'bot';
 const BEAT = { none: 'plays' };
 /** A14 part 2: the answers the bot makes its call on (one call, right or wrong; a number the closest). */
 const BEATS = ['person', 'group', 'yesNo', 'number', 'overUnder', 'choice'];
-/** The settles that settle themselves, with no take: the show's calls, the episode's trivia key (A13). */
-const NO_TAKE = ['calls', 'trivia', 'legs', 'couch'];
+/** The settles that settle themselves, with no take: the show's calls, the episode's trivia key (A13), its yes or no's own answers. */
+const NO_TAKE = ['calls', 'trivia', 'see', 'legs', 'couch'];
 /** B0: what your own over/under or number counts in (show-calls.ts OWN_UNITS's, less none). */
 const OWN_UNITS = ['minutes', 'votes', 'times'];
 /** An ask that's exactly the show's calls (Weekly Calls). */
@@ -3023,7 +3037,7 @@ function questionProblems(q, at, s, ids, league) {
   else ids.add(q.id);
   if (typeof q.ask !== 'string' || !q.ask.trim()) add('ask', 'A question asks something');
   else if (q.ask.length > 200) add('ask', 'A question is 200 characters at most');
-  if (!one('ask.answer', q.answer)) add('answer', 'The answer is a person, group, side, yesNo, number, overUnder, choice, calls, order, confidence, chips, split, pairs, trivia, bracket or ticket');
+  if (!one('ask.answer', q.answer)) add('answer', 'The answer is a person, group, side, yesNo, number, overUnder, choice, calls, order, confidence, chips, split, pairs, trivia, see, bracket or ticket');
   if (!(isNum(q.points) && q.points >= 0 && (league || q.points <= MAX_QUESTION_POINTS))) add('points', `A right answer is worth 0 to ${MAX_QUESTION_POINTS}`);
   if (!one('ask.asked', q.asked)) add('asked', 'A question is asked once, each episode, every few episodes, or once a phase');
   // A7's windows: every N episodes (asked every), over the next N (asked each).
@@ -3038,9 +3052,9 @@ function questionProblems(q, at, s, ids, league) {
   else if (q.closes === 'finale' && q.asked !== 'once') add('closes', 'Only a question asked once waits for the finale: one asked each episode closes as it starts');
   const st = isObj(q.settle) ? q.settle : {};
   let settled = false;
-  if (!one('ask.settle', st.by)) add('settle', 'Data settles every question: results, moment, role, phase, points, calls, trivia, fact, players (your own answers), legs (a ticket\'s), final, stat or couch (the couch\'s word)');
+  if (!one('ask.settle', st.by)) add('settle', 'Data settles every question: results, moment, role, phase, points, calls, trivia, see, fact, players (your own answers), legs (a ticket\'s), final, stat or couch (the couch\'s word)');
   else if (NO_TAKE.includes(st.by)) {
-    if (st.take !== undefined) add('settle.take', st.by === 'calls' ? 'The calls settle themselves: no take' : st.by === 'legs' ? 'Its legs settle it: no take' : 'The trivia key settles it: no take');
+    if (st.take !== undefined) add('settle.take', st.by === 'calls' ? 'The calls settle themselves: no take' : st.by === 'legs' ? 'Its legs settle it: no take' : st.by === 'see' ? 'Their own answers settle them: no take' : 'The trivia key settles it: no take');
     else settled = true;
   } else if (!TAKES[st.by].includes(st.take)) add('settle.take', `${st.by} takes ${TAKES[st.by].join(', ')}`);
   else settled = true;
@@ -3052,6 +3066,7 @@ function questionProblems(q, at, s, ids, league) {
   }
   if (q.answer !== 'calls' && st.by === 'calls') add('answer', "Only the show's calls are settled as calls");
   if (q.answer !== 'trivia' && st.by === 'trivia') add('answer', "Only trivia is settled by the episode's trivia key");
+  if (q.answer !== 'see' && st.by === 'see') add('answer', "Only the episode's yes or no's are settled by their own answers");
   // C7: a question on the card is settled by its line's moment each episode.
   if (q.card !== undefined) cardQuestionProblems(q, s).forEach(([where, p]) => add(where, p));
   else if (st.by === 'moment' && (typeof st.moment !== 'string' || !st.moment)) add('settle.moment', 'Which moment settles it');
@@ -3090,7 +3105,7 @@ function questionProblems(q, at, s, ids, league) {
       const same = (k) => JSON.stringify(a[k] === undefined ? null : a[k]) === JSON.stringify(b[k] === undefined ? null : b[k]);
       if (typeof st.of !== 'string' || !st.of || st.of === q.id) add('settle.of', "Which of the game's other questions: its id");
       else if (!of) add('settle.of', `The game has no question "${st.of}"`);
-      else if (isPlayers(of) || isCalls(of) || isTrivia(of) || of.each !== undefined || isCardQuestion(of)) add('settle.of', "It's what most of you answer to a question of the game's own, one answer each");
+      else if (isPlayers(of) || isCalls(of) || isTrivia(of) || isSee(of) || of.each !== undefined || isCardQuestion(of)) add('settle.of', "It's what most of you answer to a question of the game's own, one answer each");
       else if (of.answer !== q.answer || !['options', 'line', 'from'].every(same)) add('settle.of', "It's answered the same way as the question it's about: the same kind of answer, options, line and from");
       else if (!['asked', 'every', 'over'].every(same)) add('settle.of', 'It is asked when the question it\'s about is: the same asked, every and over');
       else if (NAMES.includes(of.answer) && (of.pick === undefined ? 1 : of.pick) !== 1) add('settle.of', 'The question it\'s about names one');
@@ -3333,6 +3348,11 @@ function questionProblems(q, at, s, ids, league) {
   if (q.answer === 'trivia') {
     if (q.asked !== 'each' || q.over !== undefined) add('asked', 'Trivia is a round before each episode, about the one before it: ask it each episode');
     if (q.wager !== undefined) add('wager', 'Trivia is a few questions: nothing to stake on one answer');
+  }
+  // docs/PLAN-story-games.md: an episode's yes or no's are about that episode, answered before you watch it, a few of them at once.
+  if (q.answer === 'see') {
+    if (q.asked !== 'each' || q.over !== undefined) add('asked', "They're about one episode, before you watch it: ask them each episode");
+    if (q.wager !== undefined) add('wager', "They're a few questions: nothing to stake on one answer");
   }
   // The show's calls: Weekly Calls' one question.
   if (q.answer === 'calls') {
@@ -4886,6 +4906,8 @@ function settleProblems(s, ctx, opts) {
     // A13: the trivia key is the season's research's (its trivia run, on in our usual): a season whose research writes none
     // (ctx.trivia false: the desk switched its trivia run off) has nothing to settle it. Unsaid, it's written.
     if (st.by === 'trivia' && ctx.trivia === false) out.push([`ask[${i}].settle`, "This season's research writes no trivia, so nothing settles it"]);
+    // docs/PLAN-story-games.md: only a show that's a story (ctx.story false: a competition, a sport, a talk show). Unsaid, it's one.
+    if (st.by === 'see' && ctx.story === false) out.push([`ask[${i}].settle`, "This show isn't a story: ask about who goes home, or a moment"]);
     // A13 part 2: an episode fact only where research says it reliably on the show (ctx.facts: what it returned there, the season
     // tapes' measure and the show's stored episodes: episode-facts.js ratingOf); at the bar (BAR, reliable only until the user says
     // usually too). Left out (a reader that didn't say), not checked, as ctx.trivia.
@@ -5228,7 +5250,7 @@ module.exports = {
   MAX_CARD, CARD, CARD_OUT_HOURS, CARD_FALLBACK, CARD_TAKES, CARD_ANSWERS, MAX_HOST_HOURS, HOST_CARD, drawInTurn, cardOf, botCard, hostCard, chosenCard, hostLines, rankedLines, cardLines, cardWaiting, cardEach, questionLines, isCardQuestion, isCardLine, cardMoment, onlyCard, onlyAt, askOf, linesAsked, lifeRides,
   REPLACE_RULES, WINDOW_SCHEDULES, WAIVER_FEELS, WAIVER_ORDERS, WAIVER_HOURS, DRAFT_TIMERS, MAX_BET_POINTS, JOINS, ORDER_OF,
   MAX_TEAM, MAX_STARTERS, MAX_BENCH, MAX_LINEUP_TEAM, MAX_QUESTIONS, MAX_PICK, MAX_QUESTION_POINTS, MAX_OPTIONS, YES_NO,
-  CALLS, finaleQuestions, finaleOf, finaleIn, draftQuestions, draftPlayable, isCalls, isTrivia, isFact, isOutside, OUTSIDE, MAX_OUTSIDE_DAYS, outsideKey, isPlayers, PLAYERS, isBeat, BEAT, BEATS, callsAsk, fullQuestion, optionRange, playable,
+  CALLS, finaleQuestions, finaleOf, finaleIn, draftQuestions, draftPlayable, isCalls, isTrivia, isSee, isFact, isOutside, OUTSIDE, MAX_OUTSIDE_DAYS, outsideKey, isPlayers, PLAYERS, isBeat, BEAT, BEATS, callsAsk, fullQuestion, optionRange, playable,
   fullSpec, typeOf, playsAs, flagsOf, sizesOf, specProblems, placeRange, specWaitsFor, waiversFit, asYouGo, fillsAt, picksInTurn, swapsAsYouGo, finaleFits, betsFit, countKind, presetOf, sameValue, own,
   spanStart, spanPhase, spanEnd, spanEndPhase, phaseTo,
   MAX_STAGES, MAX_STAGE_NAME, MAX_PLACES, OVERALL, STAGE_KINDS, stageGames, stagesOverlap,

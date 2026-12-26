@@ -335,5 +335,5 @@ function timesOf(t: unknown): PageFacts["times"] {
 /** Whether a page has a place ("badge", "captain"). */
 export const has = (p: Pick<GamePage, "places">, kind: PlaceKind, id: string) => p.places.includes(`${kind}:${id}`);
 
-/** The sixteen answer controls (schema.js's answer kinds), each drawn by the page and the questions sheet. */
-export const CONTROLS = ["person", "group", "yesNo", "number", "overUnder", "choice", "calls", "order", "confidence", "chips", "split", "pairs", "side", "bracket", "trivia", "ticket"] as const;
+/** The seventeen answer controls (schema.js's answer kinds), each drawn by the page and the questions sheet. */
+export const CONTROLS = ["person", "group", "yesNo", "number", "overUnder", "choice", "calls", "order", "confidence", "chips", "split", "pairs", "side", "bracket", "trivia", "see", "ticket"] as const;

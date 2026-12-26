@@ -37,6 +37,9 @@
 //                   each), the questions the bot's trivia research wrote after the episode before and a second ask passed, less
 //                   any pulled (two flags, or an admin's); a round with none has no entry. The server's (answer-points.ts
 //                   triviaKeyFor), never the state's: without it, a trivia question waits
+//     see           (docs/PLAN-story-games.md) Map episode -> its yes or no's: [{ id, answer: 'yes' | 'no' | null }] (null: still open, or
+//                   an episode the viewer hasn't seen), as the league has them (its couch's word first: story-key.ts storyKeyFor). The
+//                   server's, never the state's: without it, they wait
 //     episodeFacts  (A13 part 2) Map episode -> each episode fact research said about it (formats/episode-facts.js outcomeOf:
 //                   { state: 'who', who } | 'outside' | 'none' | 'unsure'), for each episode research has stored its answer for
 //                   (one without the facts section: 'unsure', research didn't say); the server's (episode-facts.ts
@@ -88,7 +91,7 @@
 //   lostStakes(q, v, answers), bonusCover(lost, bank), bonusCovered(earned, me)  round e3b's bonus bets: a window's losing stakes,
 //                                 what an episode's bonus bets cover of them (the grade's line), and what they've covered so far
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, see ./schema.js */
-const { YES_NO, NAMES, NUMBERS, optionRange, isBeat, ODDS, ticketOf, isCardLine, cardMoment, cardWaiting, outsideKey, LINE_GAME, drawsOnBank, fullSpec, isCalls, isTrivia, BONUS_LINE, splitBet } = require('./schema.js');
+const { YES_NO, NAMES, NUMBERS, optionRange, isBeat, ODDS, ticketOf, isCardLine, cardMoment, cardWaiting, outsideKey, LINE_GAME, drawsOnBank, fullSpec, isCalls, isTrivia, isSee, BONUS_LINE, splitBet } = require('./schema.js');
 // C2 part 3 (docs/PLAN-start-a-game-gpt.md track C): a window's points are the scoring sequence's lines and combines; the grading
 // (which answers are right, and how many right ones each has) is here.
 const Seq = require('../sequence/index.js');
@@ -413,6 +416,24 @@ function triviaVerdict(episode, facts) {
   for (const t of key) each[t.id] = known([t.answer]);
   return { state: 'known', right: [], each };
 }
+
+/**
+ * docs/PLAN-story-games.md, "Will we see it?": an episode's yes or no's, each by its own answer (facts.see), by id as a trivia round's
+ * are. It waits for no results, only for an answer: one still open isn't in it, so it counts for nobody yet, and one put right works
+ * the points out again. None settled: waiting, till the game's over (then it doesn't count either way), or the episode's gone by with
+ * nothing asked.
+ */
+function seeVerdict(episode, facts) {
+  if (!(facts.see instanceof Map)) return WAITING;
+  const key = facts.see.get(episode) || [];
+  if (!key.length) return facts.episodes.has(episode) ? off("There was nothing asked about it: it doesn't count either way") : WAITING;
+  const each = {};
+  for (const t of key) if (YES_NO.includes(t.answer)) each[t.id] = known([t.answer]);
+  if (Object.keys(each).length) return { state: 'known', right: [], each };
+  return facts.over ? off("Nobody settled them: they don't count either way") : WAITING;
+}
+/** A few questions at once, each graded by its own key: a trivia round, an episode's yes or no's. */
+const isRound = (q) => isTrivia(q) || isSee(q);
 
 /**
  * A13 part 2: an episode fact (facts.episodeFacts: what research said of it, the server's), graded once its episode has results as
@@ -827,6 +848,7 @@ function plainVerdict(q, episode, facts, answers) {
   if (st && st.by === 'moment' && facts && facts.unsureMoments instanceof Map && facts.unsureMoments.size) return addedVerdict(q, episode, facts, answers);
   if (st && st.by === 'players') return playersVerdict(q, episode, facts, answers);
   if (st && st.by === 'trivia') return triviaVerdict(episode, facts);
+  if (st && st.by === 'see') return seeVerdict(episode, facts);
   if (st && st.by === 'outside') return outsideVerdict(q, episode, facts);
   if (st && st.by === 'couch') return couchVerdict(q, episode, facts);
   if (st && st.by === 'fact') {
@@ -878,9 +900,9 @@ function onTimeline(q, v, fg, facts) {
 
 /** Whether an answer is void (A6 on F3): a group answer whose every pick is a group that didn't play the episode as offered. A13:
  *  a trivia answer naming none of the key's questions (the batch was written again after it was answered, or every one it named
- *  was pulled). */
+ *  was pulled). An episode's yes or no's, one naming none that are settled yet. */
 function voided(q, v, a) {
-  if (q.answer === 'trivia') return !!v && isObj(v.each) && !triviaNamed(v, a).length;
+  if (isRound(q)) return !!v && isObj(v.each) && !triviaNamed(v, a).length;
   if (q.answer !== 'group' || !v || !Array.isArray(v.held)) return false;
   const mine = picks(q, a);
   return mine.length > 0 && mine.every((x) => !v.held.includes(x));
@@ -1023,7 +1045,7 @@ function eachVerdict(q, episode, facts) {
   return { state: 'known', right: [], each };
 }
 
-/** A13: the key's questions a trivia answer ({ id: option }) named, by id. */
+/** A13: the key's questions a trivia answer ({ id: option }) named, by id; an episode's yes or no's the same. */
 const triviaNamed = (v, a) => (isObj(a) ? Object.keys(v.each).filter((id) => Object.prototype.hasOwnProperty.call(a, id)) : []);
 /** A13: how many of a trivia answer's questions are right (exactly one of its options, the key's). */
 const triviaRight = (v, a) => triviaNamed(v, a).filter((id) => a[id] === v.each[id].right[0]).length;
@@ -1180,8 +1202,8 @@ function pointsFor(q, v, answers, facts) {
     }
     return out;
   }
-  // A13: trivia, its points for each of the key's questions answered right.
-  if (q.answer === 'trivia') {
+  // A13: trivia, its points for each of the key's questions answered right; an episode's yes or no's, for each settled so far.
+  if (isRound(q)) {
     if (!isObj(v.each)) return out;
     const pts = isNum(q.points) ? q.points : 0;
     for (const a of answers) {
@@ -1283,7 +1305,7 @@ function isRight(q, v, mine, answers, facts) {
   // A void answer (A6 on F3: a group that didn't play the episode as it was offered) is neither right nor wrong.
   if (voided(q, v, q.wager ? (betOf(q, mine.answer) || {}).answer : mine.answer)) return null;
   // A13: trivia is right when any of its questions are (a life rides on getting one).
-  if (q.answer === 'trivia') return isObj(v.each) && triviaRight(v, mine.answer) > 0;
+  if (isRound(q)) return isObj(v.each) && triviaRight(v, mine.answer) > 0;
   if (q.each || q.answer === 'pairs') {
     if (!isObj(v.each) || !isObj(mine.answer)) return false;
     const base = baseOf(q);
@@ -1669,6 +1691,14 @@ function answerProblem(q, value, faces, o) {
       if (faces && Object.entries(value).some(([id, o]) => !faces.has(`${id}:${o}`))) return "Answer this round's questions, each with one of its options";
       return null;
     }
+    case 'see': {
+      // { [question id]: 'yes' | 'no' }, `faces` each of the episode's "id:yes" and "id:no" (none: nobody's written them yet).
+      if (!isObj(value) || !Object.keys(value).length) return 'Say yes or no to one of them: { question: yes or no }';
+      if (Object.values(value).some((o) => !YES_NO.includes(o))) return 'Each one is yes or no';
+      if (faces && !faces.size) return 'There are no questions for this episode yet';
+      if (faces && Object.entries(value).some(([id, o]) => !faces.has(`${id}:${o}`))) return "Answer this episode's questions";
+      return null;
+    }
     default: return "This question isn't answered here";
   }
 }
@@ -1709,7 +1739,7 @@ function factsThrough(facts, k) {
 // ---- computer players (docs/PLAN-start-a-game-redo.md E1b) ----
 
 /** The answer kinds a computer player gives (bot-logic.js answers). */
-const BOT_ANSWERS = ['person', 'group', 'yesNo', 'number', 'overUnder', 'choice', 'order', 'confidence', 'chips', 'pairs', 'split', 'ticket', 'side', 'trivia', 'bracket'];
+const BOT_ANSWERS = ['person', 'group', 'yesNo', 'number', 'overUnder', 'choice', 'order', 'confidence', 'chips', 'pairs', 'split', 'ticket', 'side', 'trivia', 'see', 'bracket'];
 /** Whether a computer player answers this question: one of BOT_ANSWERS (staked too, a card's lines once the card's out, a host's too,
  *  and about each person or game: E1b), but not an over/under on the game's own line (read from ESPN as it opens). The gallery and
  *  the server (computer-players.ts botsPlay, through bot-logic.js) both read this one rule. */
@@ -1740,7 +1770,7 @@ function botsWhy(spec) {
 }
 /** Whether a question's faces come from the server's facts (answers.ts factFaces): about each game, a trivia round, a side, a
  *  bracket. A person's answer and a computer player's are checked against the same ones. */
-const fromFacts = (q) => isObj(q) && (q.each === 'game' || isTrivia(q) || q.answer === 'side' || q.answer === 'bracket');
+const fromFacts = (q) => isObj(q) && (q.each === 'game' || isRound(q) || q.answer === 'side' || q.answer === 'bracket');
 /** E1e: whether a computer player reads a question from the server's facts: its faces (fromFacts), a game's live line kept as it
  *  opens, or a number a game's final settles (the sport's scale, from the season's finals and the line). */
 const readsFacts = (q) => fromFacts(q) || (isObj(q) && (q.line === LINE_GAME || (q.answer === 'number' && isObj(q.settle) && q.settle.by === 'final')));

@@ -848,6 +848,11 @@ function answerFor(state, playerId, q0, faces, ep, answered, ctx) {
     }
     return out;
   }
+  // An episode's yes or no's (docs/PLAN-story-games.md): nobody knows yet, so it's a guess, yes a little more often than no. It never reads an answer.
+  if (q.answer === "see") {
+    const key = ctx && ctx.facts && ctx.facts.see ? ctx.facts.see.get(ep) || [] : [];
+    return key.length ? Object.fromEntries(key.map((t) => [t.id, feel(`see|${t.id}`) < 0.6 ? "yes" : "no"])) : null;
+  }
   // A bracket (L3 part 2e): each round's winners from the draw as listed, a winner of each listed match, the rest paired in order,
   // each round's from the round before's and whoever enters there.
   if (q.answer === "bracket") {
