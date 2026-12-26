@@ -76,7 +76,7 @@ export const UNDO_MS = 10_000;
 export const TALL = 5;
 
 /** The lobby's trivia: a question's time, everyone's run to their answers, and how long the answer's up. */
-export const QUIZ = { ask: 12_000, settle: 350, over: 4_300, first: 3_500, most: 40 };
+export const QUIZ = { ask: 12_000, settle: 350, over: 4_300, first: 3_500, most: 40, ever: 120 };
 /** Trivia waits for whoever's only just come to tap one, this long. */
 export const JUST_MS = 3 * QUIZ.ask;
 /** Trivia at half-time, on the game's own card (docs/design-round/halftime-trivia.md): how many in a round, how many more a phone names in case some can't
@@ -268,7 +268,7 @@ export type In =
   | { k: "set"; door?: Door; type?: boolean; climb?: boolean; quiz?: boolean }
   | { k: "quiz"; ids: string[] }
   | { k: "t"; n: number; a: 0 | 1 }
-  | { k: "more" }
+  | { k: "more"; /** What to ask, where all there was has been asked (questions by what each is about, as the first ones were). */ ids?: string[] }
   /** This phone's own plays have got to half-time, or somebody's tapped Another round: what it would ask. `n`: how many rounds there've been, so that
    *  what's said about one isn't taken for the next. */
   | { k: "half"; n: number; ids: string[] }

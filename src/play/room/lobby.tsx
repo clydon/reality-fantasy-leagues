@@ -6,8 +6,9 @@
 import { useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, ChevronsUpDown, DoorClosed, Layers2, MessageSquare, Settings2, X } from "lucide-react";
 import { tallest } from "../../../rooms/src/piles";
-import type { Who } from "../../../rooms/src/protocol";
+import { QUIZ, type Who } from "../../../rooms/src/protocol";
 import { Bar, Fields, Sheet, textScale } from "../parts";
+import { moreOf } from "./trivia";
 import { CrownContext, Pet } from "../pet";
 import { Crowd } from "./crowd";
 import { Letters, Say, useSend } from "./kit";
@@ -238,9 +239,9 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
             />
           </div>
         )}
-        {quiz && z!.rest && (
+        {quiz && z!.rest && (link.s.quiz!.k + 1 < link.s.quiz!.ids.length || link.s.quiz!.ids.length < QUIZ.ever) && (
           <div className={`relative z-[31] flex-none px-4 ${quiet}`}>
-            <button type="button" data-more onClick={() => link.send({ k: "more" })} className="nd-press h-12 w-full rounded-[3px] bg-[#0b1018]/90 text-row font-bold focus-visible:outline-2 focus-visible:outline-white">
+            <button type="button" data-more onClick={() => link.send({ k: "more", ...(r.pool && link.s.quiz && link.s.quiz.k + 1 >= link.s.quiz.ids.length && { ids: moreOf(r.pool, m.code, link.s.quiz.ids) }) })} className="nd-press h-12 w-full rounded-[3px] bg-[#0b1018]/90 text-row font-bold focus-visible:outline-2 focus-visible:outline-white">
               More trivia
             </button>
           </div>

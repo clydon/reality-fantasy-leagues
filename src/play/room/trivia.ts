@@ -105,6 +105,8 @@ function dice(seed: string): () => number {
 }
 /** Asked about players people have heard of first: whoever does the most of the biggest things. */
 const fame = (p: Counted) => Math.max((p.n.passingYards ?? 0) / 3000, (p.n.rushingYards ?? 0) / 900, (p.n.receivingYards ?? 0) / 800, (p.n.sacks ?? 0) / 14, (p.n.fieldGoalsMade ?? 0) / 60);
+/** More of it, once all there was has been asked: others, as long as there are any. */
+export const moreOf = (pool: Pool, code: string, had: string[]): string[] => ((x) => (x.length >= 3 ? x : dealt(pool, `${code}:${had.length}`, 36, { told: had.slice(-10) })))(dealt(pool, `${code}:${had.length}`, 36, { not: had, told: had.slice(-10) }));
 /** A lobby's worth: nobody more than four times, nothing more than four, and never the same thing or person twice running, nor one
  *  side right three times if it can be helped, nor somebody's number again once it's been on the screen: that's half the answer. With the game on (`today`:
  *  everyone's numbers in it so far), whoever's been in it is asked about first, and never something it's turned round since: "Smith had more" while

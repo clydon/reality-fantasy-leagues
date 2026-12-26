@@ -4,10 +4,11 @@
 // everybody who's come with a computer in each place nobody has, the trivia and the talk. Nobody's room: there's nothing to send, set or start.
 import { useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, MessageSquare, X } from "lucide-react";
-import type { Who } from "../../../rooms/src/protocol";
+import { QUIZ, type Who } from "../../../rooms/src/protocol";
 import { hourOf } from "../board";
 import { TABLE } from "../computers";
 import { Fields, Fit, Sheet, textScale } from "../parts";
+import { moreOf } from "./trivia";
 import { CrownContext } from "../pet";
 import { Crowd } from "./crowd";
 import { Say } from "./kit";
@@ -136,9 +137,9 @@ export function OpenLobby({ r, who, hidden, saying, card, along, onPeople, onOne
               />
             </div>
           )}
-          {quiz && z!.rest && (
+          {quiz && z!.rest && (link.s.quiz!.k + 1 < link.s.quiz!.ids.length || link.s.quiz!.ids.length < QUIZ.ever) && (
             <div className={`relative z-[31] flex-none px-4 ${quiet}`}>
-              <button type="button" data-more onClick={() => link.send({ k: "more" })} className="nd-press h-12 w-full rounded-[3px] bg-[#0b1018]/90 text-row font-bold focus-visible:outline-2 focus-visible:outline-white">
+              <button type="button" data-more onClick={() => link.send({ k: "more", ...(r.pool && link.s.quiz && link.s.quiz.k + 1 >= link.s.quiz.ids.length && { ids: moreOf(r.pool, m.code, link.s.quiz.ids) }) })} className="nd-press h-12 w-full rounded-[3px] bg-[#0b1018]/90 text-row font-bold focus-visible:outline-2 focus-visible:outline-white">
                 More trivia
               </button>
             </div>

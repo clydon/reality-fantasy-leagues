@@ -636,6 +636,13 @@ export class Room {
       case "half": return this.halfTime(p, m, now);
       case "more": {
         if (!this.s.quiz?.rest || this.s.meta.started != null) return;
+        if (this.s.quiz.k + 1 >= this.s.quiz.ids.length) {
+          // As the phone that asked has them; from one that doesn't say, the first ones again.
+          if (this.s.quiz.ids.length >= QUIZ.ever) return;
+          const more = idsOf(m.ids).slice(0, QUIZ.most);
+          this.s.quiz.ids = [...this.s.quiz.ids, ...(more.length >= 3 ? more : this.s.quiz.ids.slice(0, QUIZ.most))];
+          this.news.ids = true;
+        }
         this.s.quiz.rest = false;
         this.s.quiz.idle = 0;
         this.s.quiz.next = now + 600;
@@ -1182,7 +1189,9 @@ export class Room {
       if (q.k + 1 >= r.k + r.of || q.idle >= 3) (r.over = read), (q.next = null);
       else q.next = Math.max(read + HALF.gap, q.t + HALF.every);
     } else {
-      if (q.idle >= 3) q.rest = true;
+      // Nobody's playing, or that was the last there was: it waits for somebody to want more. (An hour before a game it ran dry in nine minutes, and the last
+      // one stood there for whoever came: 2026-12-25.)
+      if (q.idle >= 3 || q.k + 1 >= q.ids.length) q.rest = true;
       q.next = now + QUIZ.settle + runOf(took).whole + QUIZ.over;
     }
     this.news.now = true;

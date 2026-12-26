@@ -401,6 +401,18 @@ test("trivia: nobody sees what anybody said till it's up, it waits for nobody, a
   mo.send({ k: "more" });
   r.on(1_000);
   assert.equal(mo.s.quiz.k, k + 1);
+  // All there was has been asked: it waits, and whoever wants more says what (and where a page doesn't, it's the first ones again).
+  const all = r.room.s.quiz.ids.length;
+  for (let i = 0; i < 400 && !(r.room.s.quiz.rest && r.room.s.quiz.k + 1 === r.room.s.quiz.ids.length); i++) {
+    if (r.room.s.quiz.rest) mo.send({ k: "more" });
+    if (!r.room.s.quiz.shut) mo.send({ k: "t", n: r.room.s.quiz.k, a: 0 });
+    r.on(1_000);
+  }
+  assert.deepEqual([mo.s.quiz.k + 1, mo.s.quiz.rest], [all, true]);
+  const others = ["sacks:91:92", "sacks:93:94", "sacks:95:96"];
+  mo.send({ k: "more", ids: others });
+  r.on(1_000);
+  assert.deepEqual([r.host.s.quiz.k, r.host.s.quiz.ids.slice(all), !!r.host.s.quiz.rest], [all, others, false]);
   // Somebody late has what everybody's said so far, so the same crown.
   assert.deepEqual(r.phone("Dee").s.quiz.said, r.room.s.quiz.said);
   // Off for everyone, and gone the moment it starts.
