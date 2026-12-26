@@ -150,7 +150,7 @@ function roundTrip(state, label, sport) {
   // `running`: the rules a running game keeps in its settings, as game-rules.ts runningOf reads them (benchFill: always full from that
   // episode, release 1; newMoments where it plays the show's rulebook).
   const running = { ...(typeof st.benchFill === "number" ? { benchFill: st.benchFill } : {}), ...(st.rulebook && st.newMoments ? { newMoments: st.newMoments } : {}) };
-  const ctx = { castaway: f.terms.castaway.toLowerCase(), groups: f.eventCategories.map((c) => c.label).filter(Boolean), group: f.terms.tribe, winner: f.winnerExitMethod != null, running };
+  const ctx = { castaway: f.terms.castaway.toLowerCase(), groups: f.eventCategories.map((c) => c.label).filter(Boolean), group: f.terms.tribe, winner: f.winnerExitMethod != null, ownPace: S.GhostLogic.ownPace(state), running };
   // The Rules sheet reads the league's spec (A2): the one it carries, or this one.
   assert.deepEqual(G.describeSpec(spec, ctx).rules, gameRules(state), `${label}: How it works is the Rules sheet's`);
   return spec;

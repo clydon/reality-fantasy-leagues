@@ -38,7 +38,7 @@ export const Step = ({ dir, off, onClick, what }: { dir: 1 | -1; off: boolean; o
 export const Stepped = ({ n, min, max, what, onSet, shown = n }: { n: number; min: number; max: number; what: string; onSet: (n: number) => void; shown?: ReactNode }) => (
   <span className="flex flex-none items-center gap-1">
     <Step dir={-1} off={n <= min} what={what} onClick={() => onSet(n - 1)} />
-    <output aria-label={what} className="grid w-[46px] place-items-center"><Num key={n} size={34} className="board-in text-center">{shown}</Num></output>
+    <output aria-label={what} className="grid min-w-[46px] place-items-center"><Num key={n} size={34} className="board-in text-center">{shown}</Num></output>
     <Step dir={1} off={n >= max} what={what} onClick={() => onSet(n + 1)} />
   </span>
 );

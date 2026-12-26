@@ -114,15 +114,15 @@ const TAPS = { "mk-winner": 2, "mk-total": 2, "mk-player": 2 };
           await shot(`draft-${which}-from`);
           ok(got === 3, `${at}, a draft: both teams or either one`, got);
           if (!got) break;
-          const was = JSON.stringify((await Start.game(page))?.spec?.pool);
-          await from.nth(which === "both" ? 0 : 1).click();
+          const pick = from.nth(which === "both" ? 0 : 1);
+          const team = which === "both" ? null : await pick.getAttribute("data-pick");
+          await pick.click();
           await page.waitForTimeout(500);
-          const now = (await Start.game(page))?.spec;
-          if (which === "one") ok(JSON.stringify(now?.pool) !== was, `${at}, a draft from one team: the game changes`, now?.pool);
+          ok((await pick.getAttribute("aria-pressed")) === "true", `${at}, a draft: ${which === "both" ? "both teams" : "one team"} chosen`);
           await page.keyboard.press("Escape");
           await page.waitForTimeout(700);
           await shot(`draft-${which}`);
-          await through(`a draft, ${which === "both" ? "both teams" : "one team"}`, () => Start.begin(page), { spec: (s) => JSON.stringify(teamsIn(s)) === JSON.stringify(teamsIn(now)) });
+          await through(`a draft, ${which === "both" ? "both teams" : "one team"}`, () => Start.begin(page), { spec: (s) => (team ? JSON.stringify(teamsIn(s)) === JSON.stringify([team]) : teamsIn(s)?.length !== 1) });
         }
     } catch (e) {
       bad++;

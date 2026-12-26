@@ -28,7 +28,6 @@ import { StartIt } from "./foot";
 import { StartFrame } from "./frame";
 import { markOf, ordered, type MatchGame } from "./match-game";
 import { OneHead } from "./one";
-import { tells } from "./setting";
 
 const curly = (t: string) => t.replace(/'/g, "’");
 const up = (t: string) => t.replace(/^./, (c) => c.toUpperCase());
@@ -93,7 +92,7 @@ export function MatchOne({ open, onBack, onGone, league, game, marks, came, seat
       open={open}
       onClose={onBack}
       data="one"
-      foot={<StartIt when={M.at.status === "pre" ? (lockWords(game.at ?? null) ?? "Tonight") : up(part.label)} hears={tells(people.filter((p) => p.asked).map((p) => p.name))} off={off} busy={M.busy} onStart={() => go(null)} />}
+      foot={<StartIt when={M.at.status === "pre" ? (lockWords(game.at ?? null) ?? "Tonight") : up(part.label)} off={off} busy={M.busy} onStart={() => go(null)} />}
       over={
         <Sheet open={who} onOpenChange={(v) => !v && setWho(false)} title="Whose" tall>
           {who && <SportPick league={league} cast={M.players.map((p) => ({ id: p.id, name: p.name, team: M.sides.find((s) => s.id === p.team)?.short ?? null, position: p.position ?? null, out: p.injury && /^(o|out|ir|d)$/i.test(p.injury) ? p.injury : null, photo: p.headshot ?? null, color: colour(p.team) }) as never)} points={{ [d.stat]: 1 }} likely={amount?.positions ?? []} picked={d.of ? [d.of] : []} onToggle={(id) => (set({ of: id, line: null }), setWho(false))} poolName={came.name} />}
@@ -103,8 +102,8 @@ export function MatchOne({ open, onBack, onGone, league, game, marks, came, seat
       <OneHead kind={came.kind} name={came.name} line={came.line} often={came.often} onBack={onBack} />
       <div data-one-page={came.kind} className="px-4 pb-6">
         {M.moved && <p data-one-moved className="mb-2 rounded-[4px] bg-card px-3.5 py-3 text-row font-bold leading-snug">{curly(M.moved)}</p>}
-        {answers.length > 0 && <FirstTap key={`${d.kind}-${d.stat}`} question={curly(d.kind === "winner" ? "Who wins?" : words.sentence.replace(/:?\s*over or under[^?]*\?*$/i, "").replace(/([^?.])$/, "$1?"))} answers={answers} faces={one} busy={M.busy} off={!!off} onTap={go} />}
-        {spec && <Steps of={stepsOf(spec, { part: "game", sport: league })} />}
+        {answers.length > 0 && <FirstTap key={`${d.kind}-${d.stat}`} question={curly(d.kind === "winner" ? "Who wins?" : d.kind === "ou" ? `How many ${d.stat === "score" ? MG.scoreWord(league) : (amount?.plural ?? "")}?` : words.sentence)} answers={answers} faces={one} busy={M.busy} off={!!off} onTap={go} />}
+        {spec && <Steps of={stepsOf({ ...spec, span: { from: 1, to: 1 } }, { part: "game", sport: league })} />}
         <Levers>
           {player && (
             <button type="button" data-lever="player" onClick={() => setWho(true)} className="nd-press flex min-h-[66px] w-full items-center gap-3 px-3.5 py-1.5 text-left">

@@ -3369,6 +3369,13 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 - **1029** On a season that's over, calls stay open till you've seen the episode, where every other move closes as you start it (`calls.ts` `pacedOpen`; on a season still airing they close with the rest, `lateOn`). In The show's calls somebody could change one half way through.
   Close them as the episode's started, for whoever plays a game at their own pace on it, with the rows saying "until you start watching"? [S · calls]
 
+### Start a game, built the way it was drawn: what's left (2026-12-26, branch `start-wall`; 1060 to 1064)
+- **1060.** The covers at their two larger sizes (the head of a kind's page, the wide one): about a dozen of the hundred looked at, the rest not. `node scripts/dev-test/wall-shots.js --only=covers-wide-0,covers-wide-24,covers-wide-48,covers-head-0,covers-head-24,covers-head-48,covers-sport-wide,covers-sport-head-0,covers-sport-head-24` draws them with no server. [S · look]
+- **1061.** About twenty-five dev checks were moved to the new Start a game and not run since (each opens it through `scripts/dev-test/start-page.js`): check-describe-wait, check-coming-season, check-look-couch, own-pace-first, the end-to-end driver (e2e-create.js, which puts the game between the cover and Start it through the page's own readout) among them. Run each as it's next needed. [M · checks]
+- **1062.** The watch along's picker has its part and nobody using it: `src/new/start/night-kinds.tsx` (`on` from `useOn`, a tap hands back a game for `useStart`). Not looked at on a screen: `wall-shots.js --only=picker,picker-traitors`. Shows only. [S · with the room's picker]
+- **1063.** A real game's own kinds (Who wins, touchdowns, a player's yards) wait on that game's own read before they can start: Start it says "One moment", and would go on saying so if the read never came. [S · polish]
+- **1064.** Start a game on a phone hasn't been timed on production (the wall draws up to 38 covers). [S · speed]
+
 ### Seen while the row of posters was made to browse (2026-12-24; 894 to 896)
 
 - **894** The Updating line (`.nd-updating::after`, `new.css`) goes on animating while it's hidden: the only thing on Home still styled again as a thumb moves the row. Let it run only while it's shown. [XS · speed]

@@ -245,7 +245,7 @@ export function useMakeModel(league: string, event: string, d: Draft | null) {
         return;
       }
       // A call goes in the chat (it tells nobody by push: BACKLOG 308); any other game, the couch hears.
-      toast(`Made · ${x.kind === "call" ? "in the chat" : "the couch hears"} in ${Math.round((r.holdMs ?? 10_000) / 1000)} s`, {
+      toast(`Made${x.kind === "call" || r.told ? ` · ${x.kind === "call" ? "in the chat" : "the couch hears"} in ${Math.round((r.holdMs ?? 10_000) / 1000)} s` : ""}`, {
         ms: r.holdMs,
         undo: () => {
           wizardApi.undo(r.seasonId, couch.id, r.leagueId).then(

@@ -89,13 +89,15 @@ function rosterOf(s, teamId, which) {
   }
   const POS = { passing: ["Quarterback", "QB"], rushing: ["Running Back", "RB"], receiving: ["Wide Receiver", "WR"], defensive: ["Linebacker", "LB"], interceptions: ["Cornerback", "CB"], kicking: ["Place Kicker", "PK"], punting: ["Punter", "P"], batting: ["Designated Hitter", "DH"], pitching: ["Pitcher", "P"] };
   // Basketball's and hockey's box scores say each player's own (without it nobody could be drafted: "more than the 0 who can be drafted").
-  const SAID = { G: "Guard", PG: "Point Guard", SG: "Shooting Guard", F: "Forward", SF: "Small Forward", PF: "Power Forward", C: "Center", LW: "Left Wing", RW: "Right Wing", D: "Defense" };
+  // (Baseball's own, its C a catcher.)
+  const SAID = which === "mlb" ? { P: "Pitcher", C: "Catcher", "1B": "First Baseman", "2B": "Second Baseman", "3B": "Third Baseman", SS: "Shortstop", LF: "Left Fielder", CF: "Center Fielder", RF: "Right Fielder", DH: "Designated Hitter" } : { G: "Guard", PG: "Point Guard", SG: "Shooting Guard", F: "Forward", SF: "Small Forward", PF: "Power Forward", C: "Center", LW: "Left Wing", RW: "Right Wing", D: "Defense" };
+  const at = (a) => a.athlete.position ?? a.position;
   const out = new Map();
   for (const t of s.boxscore?.players ?? []) {
     if (String(t.team?.id) !== String(teamId)) continue;
     for (const g of t.statistics ?? []) {
       const [position, abbr] = POS[g.name] ?? ["Athlete", "ATH"];
-      for (const a of g.athletes ?? []) if (!out.has(a.athlete.id)) out.set(a.athlete.id, { id: String(a.athlete.id), name: a.athlete.displayName, ...(SAID[a.athlete.position?.abbreviation] ? { position: SAID[a.athlete.position.abbreviation], abbr: a.athlete.position.abbreviation } : { position, abbr }) });
+      for (const a of g.athletes ?? []) if (!out.has(a.athlete.id)) out.set(a.athlete.id, { id: String(a.athlete.id), name: a.athlete.displayName, ...(SAID[at(a)?.abbreviation] ? { position: SAID[at(a).abbreviation], abbr: at(a).abbreviation } : { position, abbr }) });
     }
   }
   return [...out.values()];
@@ -179,8 +181,12 @@ async function up(pool, { signedIn = signIn, into: asked = 70, speed = 1, sport:
     if (r.status !== 200) throw new Error(`couldn't start ${JSON.stringify(g)} on the game: ${r.status} ${JSON.stringify(r.body).slice(0, 300)}`);
     more.push(r.body);
   }
+  // Its own page can be read while it's still to come, as ESPN's can: its teams and its players, nothing played.
+  const sportOfIt = jiti("../../src/lib/sports/index.ts").sportOf(LEAGUE);
+  const early = before ? espn.replay(s, { speed: 1, from: bounds(s, sportOfIt).first - 2 * H }) : null;
   // before: more made while it's still to come, by whoever calls this (watch-along-game.js: the couch's calls and squares).
   await before?.({ couchId: fx.couchId, headers, league: LEAGUE, event, teams, home: teams[0], away: teams[1], seasonId: started.body.seasonId, leagueId: started.body.leagueId, also: more });
+  if (early) espn.replays.splice(espn.replays.indexOf(early), 1);
   // The other seasons the couch plays it on (`seasons`), each with a game of alex's, before kickoff as production's were.
   const others = {};
   for (const kind of seasons) {

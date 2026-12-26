@@ -35,8 +35,6 @@ const fakeBot = require("./fake-bot");
 const B = require("../../tests/fixtures/game-words/bank.js");
 const GM = require("../../src/lib/game/start-gallery/index.js");
 const G = require("../../src/lib/game/game-spec/index.js");
-// What Start a game holds back until it plays (flags.ts, TypeScript: read through jiti, as the other dev checks read .ts).
-const FLAGS = require("jiti")(__filename)(path.join(__dirname, "..", "..", "src", "new", "couch", "gallery-bold", "flags.ts"));
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-start-a-game runs against a local database only");
@@ -252,6 +250,7 @@ async function browserHalf(pool, fx, bot) {
     await page.waitForTimeout(700); // (An Undo takes no tap in its first half second.)
     await Start.undo(page);
     await page.waitForFunction(() => /taken back/.test(document.querySelector("[data-toast]")?.textContent || ""), null, { timeout: 15000 }).catch(() => {});
+    await page.waitForURL((u) => !/\/game\//.test(u.pathname), { timeout: 15000 }).catch(() => {}); // (Said a moment before the page it was on has gone.)
   };
 
   // One tap: the face is the pick and the start.
