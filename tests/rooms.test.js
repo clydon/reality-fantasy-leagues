@@ -7,6 +7,7 @@ const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 const { Room } = jiti("../rooms/src/room.ts");
 const { heightOf } = jiti("../rooms/src/piles.ts");
+const { isPaletteColour } = jiti("../src/lib/people.ts");
 const { nameOf, textOf, codeOk, codeFrom, alike, works } = jiti("../rooms/src/filter.ts");
 const { HALF, LETTERS, runOf } = jiti("../rooms/src/protocol.ts");
 const { told } = jiti("../src/play/room/link.ts");
@@ -67,7 +68,7 @@ function room({ mode = "live", host = "Sam", ip = "home", holds } = {}) {
         shut: (code) => (id === p.id && (p.closed = code), r.ends.delete(id), r.room.gone(id, r.now)),
       });
       r.room.connect({ id: p.id, ip: p.ip, who: null });
-      p.send({ k: "join", key: p.key, name, animal: "owl", colour: "#5089c9", ...more });
+      p.send({ k: "join", key: p.key, name, face: "tv.egg.happy.smile", colour: "#5089c9", ...more });
       return p;
     };
     p.send = (m) => {
@@ -120,12 +121,39 @@ test("names: slurs in four alphabets, look-alikes of the host's, spacing, a dupl
   for (const x of ["5550104477", "@sam_real", "foo.com", "   ", "...", "x".repeat(0)]) assert.equal(r.phone(x).no?.why, "name-word", JSON.stringify(x));
   for (const x of ["Priya", "Lou Ann", "Kassandra", "Dickson", "Lucía", "李雷", "J.J.", "Big Tuna", "Essex Joe"]) assert.equal(nameOf(x), x);
   assert.equal(r.phone("A".repeat(60)).s.who.at(-1).name.length, 15);
-  // Nobody typing a name is one of a kind anyway, and no two are the same animal on the same colour.
+  // Nobody typing a name is one of a kind anyway, and no two are the same face in the same color.
   const quick = [r.phone("", { join: { name: "", auto: true } }), r.phone("", { join: { name: "", auto: true } })];
-  assert.deepEqual(quick.map((p) => p.s.who.find((w) => w.id === p.me).name), ["Quick Owl", "Quick Owl 2"]);
-  const looks = r.host.s.who.map((w) => w.animal + w.colour);
+  assert.deepEqual(quick.map((p) => p.s.who.find((w) => w.id === p.me).name), ["Quick Lake", "Quick Lake 2"]);
+  const looks = r.host.s.who.map((w) => w.face + w.colour);
   assert.equal(new Set(looks).size, looks.length);
   assert.equal(alike("Sаm"), alike("sam"));
+});
+
+test("faces: only ever parts from the lists, on one of the colors there are; anything else is dealt, and a page from before keeps its animal", () => {
+  const r = room();
+  let n = 0;
+  const of = (join) => { const p = r.phone(names[n++], { join }); return p.s.who.find((w) => w.id === p.me); };
+  const mine = of({ face: "cat.duck.shades.gum", colour: "#4c8a58" });
+  assert.deepEqual([mine.face, mine.colour], ["cat.duck.shades.gum", "#4c8a58"]);
+  const seen = new Set();
+  for (const face of ["bot.none.open.flat", "bot", "cat.long.shades.gum", 'cat"/><script>.duck.shades.gum', "x".repeat(1000), "own:cat.duck.shades.gum", 7, null, { base: "cat" }]) {
+    const w = of({ face });
+    assert.match(w.face, /^[a-z]+\.[a-z]+\.[a-z]+\.[a-z]+$/, String(face).slice(0, 40));
+    assert.ok(!/^(bot|man|woman|older)\./.test(w.face), w.face);
+    seen.add(w.face);
+  }
+  assert.equal(seen.size, 9, "each their own");
+  for (const colour of ["red", "#e8b33f", "#35b5a5", 'x"', null, "#5089C9"]) assert.ok(isPaletteColour(of({ colour }).colour), String(colour));
+  // The same face in the same color as somebody's: the next color.
+  const twin = of({ face: "cat.duck.shades.gum", colour: "#4c8a58" });
+  assert.equal(twin.face, mine.face);
+  assert.notEqual(twin.colour, mine.colour);
+  // A page left open since before: an animal, and the name it's told them.
+  const old = r.phone("", { join: { face: undefined, animal: "polar-bear", colour: "#e86f9a", name: "", auto: true } });
+  const w = old.s.who.find((x) => x.id === old.me);
+  assert.deepEqual([w.animal, w.name, w.colour], ["polar-bear", "Quick Polar Bear", "#e86f9a"]);
+  assert.match(w.face, /^[a-z]+(\.[a-z]+){3}$/);
+  for (const x of r.host.s.who) assert.match(x.animal, /^[a-z-]+$/, "and it has one to draw for everybody");
 });
 
 test("stranger-sees: before you've joined, the game, the host and how many; nothing of anybody else, and nothing after either", () => {
@@ -1204,7 +1232,7 @@ test("filter-closed: with the filter broken, nobody can type and no name's typed
     globalThis.String.prototype.normalize = was;
   }
   assert.equal(r.host.s.meta.mute, true);
-  assert.equal(who(r.host, "Quick Owl").id, r.host.me);
+  assert.equal(who(r.host, "Quick Lake").id, r.host.me);
   const mo = r.phone("Mo");
   assert.equal(mo.send({ k: "say", x: "Hello" }).no.why, "not-now");
   assert.equal(r.room.s.lines.length, 0);

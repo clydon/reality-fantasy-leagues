@@ -1,6 +1,7 @@
 "use client";
 
 import { CornerDownRight } from "lucide-react";
+import { colourAsText } from "@/lib/people";
 import { useMe } from "../session";
 import { Avatar, usePersonColour } from "../ui/bars";
 import { Photo } from "./tonight/parts";
@@ -28,7 +29,7 @@ export function CardLine({ line, when, photo, last }: { line: CardLineShown; whe
       </span>
       <span className="min-w-0 flex-1">
         <span className="type-small block truncate text-muted-foreground">
-          <b style={{ color: mine ? "var(--foreground)" : colour }}>{mine ? "You" : line.name}</b>, {when}
+          <b style={{ color: mine ? "var(--foreground)" : colourAsText(colour) }}>{mine ? "You" : line.name}</b>, {when}
         </span>
         <span className="type-row mt-0.5 line-clamp-2 [overflow-wrap:anywhere]">{line.text}</span>
         {a && (

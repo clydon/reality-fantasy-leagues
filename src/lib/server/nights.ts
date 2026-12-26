@@ -1,7 +1,8 @@
 import { nameOf, textOf } from "../../../rooms/src/filter";
 import { LETTERS } from "../../../rooms/src/protocol";
-import { ANIMALS } from "@/lib/faces";
+import { faceFrom } from "@/lib/faces";
 import { asHere, isOver, type Here, type Night, type NightPerson } from "@/lib/party";
+import { colourName, colourOf, isPaletteColour } from "@/lib/people";
 import { HttpError, pool, tx } from "./db";
 import { readOwnFace } from "./own-face";
 
@@ -27,7 +28,6 @@ const ROOM = new RegExp(`^[${LETTERS}]{4}$`);
 
 const whole = (x: unknown, least: number, most: number): x is number => typeof x === "number" && Number.isInteger(x) && x >= least && x <= most;
 const obj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
-const plain = (animal: string) => `Quick ${animal.replace("-", " ").replace(/(^| )./g, (c) => c.toUpperCase())}`;
 
 /** The night as it'll be kept, or null for one that can't have been. Only what's named here is ever kept of what came. */
 export function nightOf(raw: unknown, now = Date.now()): Night | null {
@@ -47,8 +47,9 @@ export function nightOf(raw: unknown, now = Date.now()): Night | null {
   const people: NightPerson[] = [];
   for (const p of n.people as unknown[]) {
     if (!obj(p) || !whole(p.points, 0, POINTS) || !(p.place === null || whole(p.place, 1, PEOPLE))) return null;
-    const animal = (ANIMALS as readonly string[]).includes(p.animal as string) ? (p.animal as string) : ANIMALS[0];
-    people.push({ name: nameOf(p.name) ?? plain(animal), animal, colour: typeof p.colour === "string" && /^#[0-9a-f]{6}$/i.test(p.colour) ? p.colour.toLowerCase() : "#5089c9", points: p.points, place: p.place as number | null, ...(p.you === true && { you: true as const }) });
+    // (Only ever parts from the lists, and one of the colors there are.)
+    const colour = isPaletteColour(p.colour) ? p.colour : colourOf(String(p.name));
+    people.push({ name: nameOf(p.name) ?? `Quick ${colourName(colour)}`, face: faceFrom({ face: p.face, animal: typeof p.animal === "string" ? p.animal.slice(0, 24) : "", name: String(p.name).slice(0, 40) }), colour, points: p.points, place: p.place as number | null, ...(p.you === true && { you: true as const }) });
   }
   if (people.filter((p) => p.you).length !== 1) return null;
   return { letters: n.letters, started: n.started, at: n.at, event: n.event, mode: n.mode, starts: n.starts, teams: teams as [string, string][], score: n.score as [number, number], end: n.end, played: n.played, right: n.right, of: n.of, best: bestOf(n.best), people };

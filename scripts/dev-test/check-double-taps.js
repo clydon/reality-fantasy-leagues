@@ -24,8 +24,8 @@
 //                ([data-rename] button[type=submit]). Counts PATCH /api/leagues/<Lineup League>. Effect: the name saved (put back after).
 //     profilename  riley: Your settings' profile sheet ([data-edit-profile]), the name changed, its Save ([data-profile-save]). Counts
 //                PUT /api/me/profile. Effect: riley's username the new one (put back after, outside the window).
-//     profileface  riley: the same sheet, a face from the bunch tried on, Wear it ([data-face-wear]). Counts PUT /api/me/profile.
-//                Effect: riley's face the one tried on.
+//     profileface  riley: the same sheet, Your face ([data-your-face]), its next eyes, That's me ([data-face-done]). Counts PUT /api/me/profile.
+//                Effect: riley's face the one they made.
 //     start      alex: the Games tab's Start a game (show-tab.js), Outlast's tile, Start ([data-gallery-start]). Counts POST
 //                /api/seasons/<id>/start. Effect: one game made.
 //     invite     casey (a watcher) taken off the couch, then Pool Party's invite link (/join/<code>): the couch's Join, Continue
@@ -423,11 +423,10 @@ const showFlows = {
     await p.goto(`${BASE}/settings`, { waitUntil: "load" });
     await p.locator("[data-edit-profile]").click({ timeout: 45000 });
     await p.locator("[data-profile-sheet]").waitFor({ timeout: 20000 });
-    const choice = p.locator('[data-face-choice^="animal:"]:not([aria-disabled="true"])').nth(3);
-    const face = await choice.getAttribute("data-face-choice");
-    await choice.click();
-    await p.locator("[data-face-wear]").waitFor({ timeout: 10000 });
-    await tapAndCount(p, "profileface", p.locator("[data-face-wear]").first(), /^PUT \/api\/me\/profile(\?|$)/, "Wear it");
+    await p.locator("[data-your-face]").click();
+    await p.locator('[data-turn="eyes1"]').click({ timeout: 10000 });
+    const face = `own:${await p.locator("[data-face-maker]").getAttribute("data-face-maker")}`;
+    await tapAndCount(p, "profileface", p.locator("[data-face-done]").first(), /^PUT \/api\/me\/profile(\?|$)/, "That's me");
     const now = (await one(pool, `SELECT s.face FROM user_settings s JOIN "user" u ON u.id = s.user_id WHERE u.username = 'zt_nd_riley'`))?.face ?? null;
     ok(now === face, `profileface: riley wears ${face} (${now})`);
   },

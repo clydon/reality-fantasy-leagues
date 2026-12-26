@@ -212,15 +212,15 @@ export function anyShow(typed) {
   return { ...KINDS[kind], name, lines, colour: hue[0], deep: hue[1], glow: hue[2], any: true };
 }
 
-/** The couch: made up, and the page says so. An animal each, as the app has it. */
+/** The couch: made up, and the page says so. A face each, as the app draws them (faces.json; scripts/front/faces.js). */
 export const PEOPLE = {
-  you: { name: "You", face: "owl", colour: "#f3f6fb" },
-  maya: { name: "Maya", face: "fox", colour: "#a76bb0" },
-  dev: { name: "Dev", face: "bear", colour: "#f2804b" },
-  riley: { name: "Riley", face: "penguin", colour: "#5089c9" },
-  sam: { name: "Sam", face: "tiger", colour: "#8db85e" },
+  you: { name: "You", face: "you", colour: "#f3f6fb" },
+  maya: { name: "Maya", face: "maya", colour: "#a76bb0" },
+  dev: { name: "Dev", face: "dev", colour: "#f2804b" },
+  riley: { name: "Riley", face: "riley", colour: "#5089c9" },
+  sam: { name: "Sam", face: "sam", colour: "#8db85e" },
   r: { name: "Reddit", face: null, colour: "#ff4500" },
 };
-export const face = (k, size) => `<span class="k-face" style="width:${size}px;height:${size}px;background:${PEOPLE[k].colour}">${PEOPLE[k].face ? `<img src="a/${PEOPLE[k].face}.svg" alt="" width="${size}" height="${size}">` : ""}</span>`;
-/** Every one's file by its own name, so the build finds them: a/owl.svg a/fox.svg a/bear.svg a/penguin.svg a/tiger.svg */
-export const FACES = ["a/owl.svg", "a/fox.svg", "a/bear.svg", "a/penguin.svg", "a/tiger.svg"];
+export const face = (k, size) => `<span class="k-face" style="width:${size}px;height:${size}px;background:${PEOPLE[k].colour}">${PEOPLE[k].face ? `<img src="a/face-${PEOPLE[k].face}.svg" alt="" width="${size}" height="${size}">` : ""}</span>`;
+/** Every one's file by its own name, so the build finds them: a/face-you.svg a/face-maya.svg a/face-dev.svg a/face-riley.svg a/face-sam.svg */
+export const FACES = ["a/face-you.svg", "a/face-maya.svg", "a/face-dev.svg", "a/face-riley.svg", "a/face-sam.svg"];

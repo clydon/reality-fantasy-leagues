@@ -118,7 +118,7 @@ async function shots() {
         await s.quiet();
         await shot(s, "walk-2-bar");
         await upTo(p);
-        await p.locator("[data-step-picker] [data-ledger-row='7']").click();
+        await p.locator("[data-step-picker] [data-episode='7']").click();
         await p.waitForTimeout(400);
         await shot(s, "walk-3-picker");
         await click(p, "[data-step-recap]");
@@ -172,7 +172,7 @@ async function shots() {
           await click(p, "[data-step-guard-pick]");
           await p.locator("[data-step-picker]").waitFor({ timeout: 10_000 });
         } else await upTo(p);
-        await p.locator("[data-step-picker] [data-ledger-row='11']").click();
+        await p.locator("[data-step-picker] [data-episode='11']").click();
         await p.waitForTimeout(400);
         await shot(s, "player-2-picker");
         await click(p, "[data-step-recap]");
@@ -188,7 +188,7 @@ async function shots() {
       try {
         await tonight(s, w.seasonId);
         await click(s.page, (await s.page.locator("[data-start-seen]").count()) ? "[data-start-seen]" : "[data-start-alt]");
-        if (await s.page.locator("[data-step-picker]").count()) await s.page.locator("[data-step-picker] [data-ledger-row='7']").click();
+        if (await s.page.locator("[data-step-picker]").count()) await s.page.locator("[data-step-picker] [data-episode='7']").click();
         await click(s.page, "[data-step-guard-yes]");
         await through(s, "one");
       } finally {
@@ -201,7 +201,7 @@ async function shots() {
       try {
         await tonight(s, w.seasonId);
         await upTo(s.page);
-        await s.page.locator("[data-step-picker] [data-ledger-row='10']").click();
+        await s.page.locator("[data-step-picker] [data-episode='10']").click();
         await click(s.page, "[data-step-recap]");
         await through(s, "ten", { most: 80 });
       } finally {

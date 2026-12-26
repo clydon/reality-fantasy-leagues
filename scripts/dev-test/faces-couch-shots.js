@@ -1,13 +1,12 @@
-// Dev-only frames of a couch's faces where many show at once (release 1.3's animals: the user, 2026-12-21, "go with Fluent Flat animals.
-// If there's only a set number of options make sure the UI doesn't repeat them"): Home, a matchup's couch picks, its watch along (the
-// live view's people) and a Squares board, each at 390, signed in as alex. Every face is an animal, one each, a computer player the
+// Dev-only frames of a couch's faces where many show at once (src/lib/faces.ts): Home, a matchup's couch picks, its watch along (the
+// live view's people) and a Squares board, each at 390, signed in as alex. Every face is somebody's own or the one they're dealt, a computer player the
 // robot; the frames are for a person's eye (check-face-first-paint.js and tests/faces.test.js are the checks).
 //
 //   node scripts/dev-test/faces-couch-shots.js [--out=.ui-atlas/stories/faces-couch] [--views=home,matchup,live,squares] [--keep]
 //
 // Needs the app at BASE (from .env.local) and the local database: it puts up redesign-map-world.js (--squares --night --few: new-fixture's
 // zt_nd couch and the stand-in football week, Eagles at Jets on now, Cowboys at Giants tomorrow), gives jordan their initial and riley
-// the owl (everyone else their default animal), shoots, and takes the world down unless --keep. zt people only; .ui-atlas is ignored.
+// the frog in the party hat (everyone else the one they're dealt), shoots, and takes the world down unless --keep. zt people only; .ui-atlas is ignored.
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
@@ -29,7 +28,7 @@ async function main() {
     w = await map.up(pool, { squares: true, night: true, few: true });
     const users = (await pool.query("SELECT id, username FROM \"user\" WHERE username = ANY($1)", [["zt_nd_jordan", "zt_nd_riley"]])).rows;
     for (const u of users)
-      await pool.query("INSERT INTO user_settings (user_id, face) VALUES ($1, $2) ON CONFLICT (user_id) DO UPDATE SET face = $2", [u.id, u.username === "zt_nd_jordan" ? "initial" : "animal:owl"]);
+      await pool.query("INSERT INTO user_settings (user_id, face) VALUES ($1, $2) ON CONFLICT (user_id) DO UPDATE SET face = $2", [u.id, u.username === "zt_nd_jordan" ? "initial" : "own:frog.party.open.tongue"]);
     fs.mkdirSync(OUT, { recursive: true });
     const { page: p, close } = await open({ user: "zt_nd_alex", pass: "zt-pass-12345", width: 390, height: 844, motion: "off", headers: w.headers });
     try {

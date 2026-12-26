@@ -7,6 +7,7 @@ import { phoneTimeZone } from "@/lib/api";
 import { MAX_SCREEN_PARTS, screenPartOf } from "@/lib/screen-parts";
 import { useMeMaybe } from "./session";
 import { resolveNear } from "@/lib/faces";
+import { resolveColours } from "@/lib/people";
 import { leagueName } from "@/lib/sports/matchup";
 import type { DraftSoon } from "@/lib/game/draft-soon";
 import type { LineupNeed } from "@/lib/sports/lineup-due";
@@ -2132,10 +2133,10 @@ export function useFaces(): Map<string, HomeFace> {
   const early = useMemo(() => (me && mine ? new Map<string, HomeFace>([[me.id, mine]]) : NO_FACES), [me, mine]);
   return data ?? early;
 }
-/** `face`: as drawn (an animal or "initial", resolved across your couches: facesOf). */
+/** `face` and `colour`: as drawn ("own:<code>" or "initial"; a PALETTE hex), resolved across your couches: facesOf. */
 type HomeFace = { colour: string | null; picture: number | null; face: string | null };
 const NO_FACES = new Map<string, HomeFace>();
-// Each one's face as drawn (release 1.3: one animal each across everyone near you, lib/faces.ts resolveFaces; the server's
+// Each one's face as drawn (lib/faces.ts resolveFaces, across everyone near you; the server's
 // own-face and profile reads resolve the same people the same way), kept per home read.
 const DRAWN = new WeakMap<Home, Map<string, HomeFace>>();
 function facesOf(h: Home): Map<string, HomeFace> {
@@ -2144,23 +2145,24 @@ function facesOf(h: Home): Map<string, HomeFace> {
   const m = new Map<string, HomeFace>();
   m.set(h.user.id, { colour: h.user.colour ?? null, picture: h.user.picture ?? null, face: h.user.face ?? null });
   for (const c of h.couches) for (const x of c.members) if (!m.has(x.userId)) m.set(x.userId, { colour: x.colour ?? null, picture: x.picture ?? null, face: x.face ?? null });
-  const own = [...m].map(([id, f]) => ({ id, face: f.face }));
+  const own = [...m].map(([id, f]) => ({ id, face: f.face, colour: f.colour }));
   for (const x of h.mates ?? []) if (!m.has(x.userId)) m.set(x.userId, { colour: x.colour, picture: null, face: x.face });
-  const drawn = resolveNear(own, (h.mates ?? []).map((x) => ({ id: x.userId, face: x.face })));
-  for (const [id, f] of m) f.face = drawn.get(id) ?? f.face;
+  const mates = (h.mates ?? []).map((x) => ({ id: x.userId, face: x.face, colour: x.colour }));
+  const [drawn, colours] = [resolveNear(own, mates), resolveColours(own, mates)];
+  for (const [id, f] of m) Object.assign(f, { face: drawn.get(id) ?? f.face, colour: colours.get(id) ?? f.colour });
   DRAWN.set(h, m);
   return m;
 }
 
 function faceIn(h: Home, userId: string): PersonFace | null {
-  const face = facesOf(h).get(userId)?.face ?? null;
-  if (h.user.id === userId) return { userId, name: h.user.name, colour: h.user.colour ?? null, picture: h.user.picture ?? null, face };
+  const { face = null, colour = null } = facesOf(h).get(userId) ?? {};
+  if (h.user.id === userId) return { userId, name: h.user.name, colour, picture: h.user.picture ?? null, face };
   for (const c of h.couches) {
     const m = c.members.find((x) => x.userId === userId);
-    if (m) return { userId, name: m.name, colour: m.colour ?? null, picture: m.picture ?? null, face };
+    if (m) return { userId, name: m.name, colour, picture: m.picture ?? null, face };
   }
   const mate = h.mates?.find((x) => x.userId === userId);
-  return mate ? { userId, name: mate.name, colour: mate.colour, picture: null, face } : null;
+  return mate ? { userId, name: mate.name, colour, picture: null, face } : null;
 }
 
 export const profileApi = {
@@ -2185,10 +2187,6 @@ export const profileApi = {
     const out = await res.json().catch(() => ({}));
     if (!res.ok) throw Object.assign(new Error(out.error || `Couldn't save (${res.status})`), { status: res.status });
     return out;
-  },
-  removePicture: async (): Promise<void> => {
-    const res = await fetch("/api/me/picture", { method: "DELETE" });
-    if (!res.ok) throw new Error("Couldn't remove it. Try again.");
   },
 };
 
@@ -2256,7 +2254,7 @@ export function useCatalog(enabled = true) {
 export const saveFirstRun = (follows: FirstRunFollow[], teams: { league: string; team?: string }[] = []) => post<{ saved: number }>("/api/me/first-run", { follows, teams });
 export type FirstRunFollow = ({ seasonId: string } | { listing: number } | { name: string }) & { seenThrough: number };
 
-/** The animal and colour a new account was made with, waiting to be let in or not. */
+/** The face and colour a new account was made with, waiting to be let in or not. */
 export const saveWho = (me: { face: string; colour: string }) => post<{ saved: number }>("/api/me/first-run", { follows: [], teams: [], ...me });
 
 /** Early access's two questions (src/lib/server/early-access.ts): their answers (null until said) and the shows they follow. */

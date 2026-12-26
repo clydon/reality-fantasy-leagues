@@ -35,7 +35,7 @@ export function PassReturn() {
       data="pass-return"
       mark={
         <span className="flex-none">
-          <Faces people={[{ ...p.by, face: p.by.face ?? "animal" }]} size={40} apart />
+          <Faces people={[p.by]} size={40} apart />
         </span>
       }
       title={

@@ -9,7 +9,7 @@ import { whence } from "@/lib/server/letters-gate";
 type Params = { params: Promise<{ letters: string }> };
 
 // Four letters at the door (server/letters.ts), for anybody, signed in or not. GET: whose they are, the game and how many are there, or why not. POST { pick, name,
-// animal, colour }: in, as you are; with no account, one's made by the name, on this phone, and it's signed in by the answer.
+// face, colour }: in, as you are; with no account, one's made by the name, on this phone, and it's signed in by the answer.
 export const GET = apiRoute(async (req, { params }: Params) => {
   const { letters } = await params;
   const session = await auth.api.getSession({ headers: req.headers }).catch(() => null);
@@ -19,7 +19,7 @@ export const GET = apiRoute(async (req, { params }: Params) => {
 export const POST = apiRoute(async (req, { params }: Params) => {
   const { letters } = await params;
   const from = whence(req.headers);
-  const body = (await req.json().catch(() => ({}))) as { pick?: unknown; name?: unknown; animal?: unknown; colour?: unknown };
+  const body = (await req.json().catch(() => ({}))) as { pick?: unknown; name?: unknown; face?: unknown; colour?: unknown };
   const session = await auth.api.getSession({ headers: req.headers }).catch(() => null);
   if (session) {
     const { user } = await requireSession(req);
@@ -29,7 +29,7 @@ export const POST = apiRoute(async (req, { params }: Params) => {
   // The name first, and the letters with it: nothing's made for one that won't do, nor by letters that don't work.
   const name = await nameFor(body.name, letters, from);
   mayMake(from);
-  const { userId, cookies } = await makeGuest({ name, animal: body.animal, colour: body.colour }, from, req.headers);
+  const { userId, cookies } = await makeGuest({ name, face: body.face, colour: body.colour }, from, req.headers);
   const res = NextResponse.json(await comeIn(userId, letters, body, from));
   for (const c of cookies) res.headers.append("set-cookie", c);
   return res;

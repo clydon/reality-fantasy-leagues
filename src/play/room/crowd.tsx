@@ -1,6 +1,6 @@
 "use client";
 
-// Everybody who's come, standing on the two teams' ground as their animals (docs/design-round/guests-shape.md, "The idea"; drawn in the lab:
+// Everybody who's come, standing on the two teams' ground (docs/design-round/guests-shape.md, "The idea"; drawn in the lab:
 // src/new/dev/guests-lab/room.tsx). They land one by one, stand on each other, and what somebody's just said is over the pile, where nobody stands.
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { heightOf, topOf, type Piles } from "../../../rooms/src/piles";

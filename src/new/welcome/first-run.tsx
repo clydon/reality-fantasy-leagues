@@ -34,7 +34,7 @@ import { WhoForm } from "./you";
 
 // A new person's first evening (/start/1..4, docs/PLAN-front-door.md part 2): three questions, any of them skippable, each kept as it's
 // answered (and a fourth once there's a couch). 1 What do you watch, and how far are you (asked at the foot as each show's picked: it's what keeps it unspoiled); 2 Who are
-// you: a name and an animal, brought along from gameyourshow.com/play, and the account that keeps them; 3 Who with: a link to send, a code
+// you: a name and a face, brought along from gameyourshow.com/play, and the account that keeps them; 3 Who with: a link to send, a code
 // to say, a code of theirs, or just you; 4 with a couch made, a first game on it (first-game.tsx). Then Home, which has something on it and asks the one next thing itself (hub/next-thing.tsx).
 // Until there's an account the picks wait on this device (way-in.ts); after, everything's on the server, so any phone goes on from what
 // isn't answered yet (the page asks for that: app/(new)/start).
@@ -495,7 +495,7 @@ function WhoAreYou({ way, chosen, byId, picks, error }: { way: WayIn; chosen: st
     <>
       <Heading>Who are you?</Heading>
       <p className="mt-2.5 mb-5 type-body text-muted-foreground">What your friends will see.</p>
-      <WhoForm way={way} back={{ to: paths.start(2), error: `${paths.start(2)}?error=google` }} verified={next} signIn={paths.signin(next)} problem={error ? "Couldn’t sign in with Google. Try again, or pick a password below." : null} emailHint={way.signups === "open" ? undefined : "so we can tell you when you’re in"} onIn={keep} onCheck={setCheck} foot={(b) => <Foot>{b}</Foot>} />
+      <WhoForm way={way} back={{ to: paths.start(2), error: `${paths.start(2)}?error=google` }} verified={next} signIn={paths.signin(next)} problem={error ? "Couldn’t sign in with Google. Try again, or pick a password below." : null} emailHint={way.signups === "open" ? undefined : "so we can tell you when you’re in"} photo={way.me ? way.me.approved : way.signups === "open"} onIn={keep} onCheck={setCheck} foot={(b) => <Foot>{b}</Foot>} />
     </>
   );
 }

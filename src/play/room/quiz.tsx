@@ -38,7 +38,7 @@ export interface Quizzing {
   crowns: string[];
   /** Nobody's playing: it waits to be asked. */
   rest: boolean;
-  /** Which it is, so each one's animals hop once. */
+  /** Which it is, so each one's people hop once. */
   k: number;
 }
 /** Everybody's trivia so far, for the crown: the same on every phone, from the same taps. */

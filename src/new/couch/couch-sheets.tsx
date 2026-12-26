@@ -39,7 +39,7 @@ export type CouchSheet =
   | { kind: "handOn"; couchId: string }
   /** Someone on the couch: what they watch and how far they are (person-sheet.tsx). `back`: the sheet it was opened from. */
   | { kind: "person"; couchId: string; userId: string; back?: { kind: "details"; couchId: string } | { kind: "where"; couchId: string; seasonId: string } }
-  /** Who's seen what on a show (where-sheet.tsx): Tonight's line about the couch opens it, with the page's own way to a reveal. */
+  /** Where everyone is on a show (where-sheet.tsx): Tonight's line about the couch opens it, with the page's own way to a reveal. */
   | { kind: "where"; couchId: string; seasonId: string; openReveal?: (n: number, o?: { through?: number }) => void };
 
 // The open sheet, and how many times each kind has opened: a sheet is keyed by its count, so each opening starts fresh
@@ -109,7 +109,7 @@ export function CouchSheets() {
         userId={sheet?.kind === "person" ? sheet.userId : null}
         back={
           sheet?.kind === "person" && sheet.back
-            ? { label: sheet.back.kind === "details" ? "Back to the couch" : "Back to who’s seen what", onClick: () => sheet.back && openCouchSheet(sheet.back) }
+            ? { label: sheet.back.kind === "details" ? "Back to the couch" : "Back to where everyone is", onClick: () => sheet.back && openCouchSheet(sheet.back) }
             : undefined
         }
         onOpenChange={close}

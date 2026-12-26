@@ -112,7 +112,7 @@ export function LettersDoor({ found, me }: { found: AtDoor; me: { id: string; na
 
   const go = async () => {
     setProblem(null);
-    const res = await fetch(`/api/letters/${found.letters}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pick, ...(who && { name: who.name.trim(), animal: who.animal, colour: who.colour }) }) }).catch(() => null);
+    const res = await fetch(`/api/letters/${found.letters}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pick, ...(who && { name: who.name.trim(), face: who.face, colour: who.colour }) }) }).catch(() => null);
     const r = (await res?.json().catch(() => null)) as { league?: string; event?: string; pass?: string | null; error?: string; field?: string } | null;
     if (!res?.ok || !r?.event || !r.league) {
       setProblem(r?.error ?? "Couldn’t reach us. Try again.");
@@ -128,7 +128,7 @@ export function LettersDoor({ found, me }: { found: AtDoor; me: { id: string; na
   return (
     <Frame state="open">
       <div className="mt-1.5 flex items-center gap-3.5">
-        <Faces people={[{ userId: by.userId, name: by.name, face: by.face ?? "animal", colour: by.colour }]} size={64} apart />
+        <Faces people={[{ userId: by.userId, name: by.name, face: by.face, colour: by.colour }]} size={64} apart />
         <div className="min-w-0">
           <h1 className="type-title text-balance text-headline max-[359px]:text-headline-card">Watch with {by.name}</h1>
           <p className="mt-1.5 flex min-h-[22px] items-center gap-2 text-body text-foreground/85">
@@ -262,7 +262,7 @@ export function LettersShut({ why, by = null }: { why: NoDoor | { why: "no" | "f
     <Frame state={why.why}>
       {by && (
         <span className="mt-3">
-          <Faces people={[{ userId: by.userId, name: by.name, face: by.face ?? "animal", colour: by.colour }]} size={64} apart />
+          <Faces people={[{ userId: by.userId, name: by.name, face: by.face, colour: by.colour }]} size={64} apart />
         </span>
       )}
       <h1 className="type-title mt-5 text-balance text-headline">{title}</h1>

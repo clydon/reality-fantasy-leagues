@@ -44,7 +44,7 @@ const Plate = ({ face, children, end, data }: { face: ReactNode; children: React
 /** Not in somebody else's any more, and why, in the server's words (server/letters.ts OUT). Whose it was goes by the face the door had: nothing here's told of
  *  them now. */
 export const EndedPlate = ({ words, by }: { words: string; by: Pass["by"] }) => (
-  <Plate face={<Faces people={[{ ...by, face: by.face ?? "animal" }]} size={34} apart />} data={{ "data-ended": "" }}>
+  <Plate face={<Faces people={[by]} size={34} apart />} data={{ "data-ended": "" }}>
     <b className="font-bold">{words}</b>
   </Plate>
 );

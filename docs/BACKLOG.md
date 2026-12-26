@@ -3445,6 +3445,8 @@ The user's yes, December 25: [one-room-shape.md](design-round/one-room-shape.md)
 - **1007** The other way round, on an episode's watch along: who's here has the couch's switch at its foot, where a game's has a row to Who can come in. They're one when an episode has letters (1000). [XS]
 - **1001** What you say and answer on a game that's just you is on that phone alone, and goes after three days (`src/new/sports/alone.ts`). Another phone of yours hasn't it, where an episode's is kept on our server, on no couch. A game's could be, with a lane of its own beside the league's room. An episode's switch is the other way about: it's this phone's, so a second screen open on the same episode is still the couch's till it's turned there. (A game's is kept with your account.) [S · if anybody misses it]
 - **1002** Home's big button and a league's page have no Just me beside them. Watch from, the screen after them the first time in, has it, and so has the game's own page; by then Home's button has told the couch, and Just me takes that back. (Once it's chosen for a game, Home's button says so.) [XS · look first]
+- **1048** From Where everyone is (2026-12-25, branch `where-everyone`): Tonight's own line on the couch still says "1 behind" and "2 ahead" of people (`tonight/header.tsx`), where the sheet behind it says what they've still to watch. S
+- **1049** Somebody's sheet, opened from the couch's: a tap on their league goes there with the couch's sheet still up over it. Seen with page-here.js, on 5.22 as well (`check-where-everyone.js --only=sport`); look on a package first. S
 - **1004** Seen on the way, on the party's lobby at 320, from before: "Waiting? Tap somebody's ani…" is cut, and Start it's arrow sits on its words once they take two lines (`src/play/room/lobby.tsx`). [XS · the party]
 - **1021** Playing alone against the bots isn't kept: Your parties is the nights with people in them (`src/play/room/kept-night.ts`). Its last page could have the same line. [S · party]
 - **1022** The couch line isn't in the party's lobby, where a draft has no points yet: what could be said there is who you've got (`src/play/room/couch-line.tsx`). [S · party]
@@ -5168,16 +5170,6 @@ Kept here so their numbers still lead somewhere.
 
 ## Ideas (not planned)
 
-**1020. Make your own face** *(the user, 2026-12-25: "I also want to rethink the avatars, I think the animals are too juvenile. I'm thinking we can almost do a 'create your own' where you can pick a base character face (alien, woman, man, old, some kind of
-animal face) then you can cycle between types of eyes or eyewear, different hair or hats, different mouths/lips/whatever. Back log this idea because I don't want it to hold us back from the upcoming releases").* Not before the releases under way; the animals stay
-till then. To think about first:
-- **One drawing style that isn't a children's book**, by one hand, that reads at 18 px in a list and at 200 on a page: a face is seen small far more than large. Three or four looks drawn for the user to pick from, beside real screens (Home's friends, a table, Chat), before any parts are made.
-- **Parts:** a base (woman, man, older, alien, an animal or two), eyes and eyewear, hair and hats, mouth, skin and colour. Each a layer that fits every base; a few hundred thousand faces out of forty drawings. Kept as a short code on the account, drawn on the phone, so it costs the server nothing.
-- **Making it:** the face big, and under it a row a part with arrows either side, a swipe or a tap for the next one; Surprise me; Undo. Under a minute, and never asked for: everybody starts with a ready-made one of their own, no two alike on a couch (faces.ts deals the animals so now), so nobody has to make one to play.
-- **What it replaces:** the animals (faces.ts, public/art/faces), the pick in your settings, the party's and a guest's face (dealt, changed before you join), the crown and the bot. A picture of your own stays a choice. Somebody who picked an animal keeps it till they change it.
-- **Never:** anything that mocks a kind of person; no guessing what somebody looks like from their name.
-[L · design round first: shape, looks, the user's pick]
-
 **1024. Bots that play like people** *(the user, 2026-12-25: "we record some watch along party game user decisions (public and private) to make our bots mimic real people. (But probably not make the perfect team because then we'd always lose)")*
 - **What's kept, and it's never who:** for each question, what was asked, its odds, the score and the clock, what was picked, how long it took, what was bet, and whether it was right; for Pick a few, which players and how many others had them. No name, no account, no room, nothing anybody said. A room's night becomes a few counts and
   a handful of nameless "ways of playing", written once at the end by the room itself.
@@ -5551,3 +5543,5 @@ One line each: the number, done or dropped, and the commit or the reason.
 - **992** The explorer's random walk (`node scripts/gameplay-bench.js campaign`) hadn't been run since mid-November and is behind the app: of 80 cases (seed 252) its checks `once-moment` and `share-overpaid` fail on questions (4), `waivers-by-hand` on a window turned off once it's
   run (1), and two shapes it deals aren't ones the engine plays now. The same on release 5.21, so none of it is news about a game; `as-you-go-honored`, new with the picks, has failed nothing. Bring them up to the app, then run it whole. [S · explorer]
 - **991** Two people on one shared team aren't told which of them picked somebody new: it's kept (`seat_moves`, kind `replace`), and nothing shows it, as with a lineup. [XS · needs a place to say it]
+- **1030** Two on one couch who chose the same color: in a game the second is drawn in another one, face and line both, so two lines never read as one, while Home has them as they chose. Their own color everywhere, or the game's? [XS · the user's call]
+- **1031** Faces: `check-new-settings.js`'s names part expects names in lower case and an older list of rows in Settings; it's older than both. `faces-grid.js all` after any change to a part. [XS · checks]

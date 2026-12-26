@@ -1,5 +1,5 @@
-import { ANIMALS, defaultAnimal, faceSeed } from "./faces";
-import { colourOf, PALETTE } from "./people";
+import { dealtFace, faceFrom, faceSeed, partsOf } from "./faces";
+import { colourOf, isPaletteColour } from "./people";
 
 // What the party (gameyourshow.com/play: src/play) and the app leave each other on the phone (docs/PLAN-guests.md, "A night kept"). They're on one address,
 // so they share its storage, and that's how the party knows somebody who's signed in without asking us: the app writes down who, as it opens. Nothing here
@@ -10,12 +10,16 @@ import { colourOf, PALETTE } from "./people";
 export interface Here {
   id: string;
   name: string;
-  animal: string;
+  /** Their face, by its code (faces.ts). */
+  face: string;
   colour: string;
+  /** What a party's page from before faces needs to find here to know they're signed in. */
+  animal?: string;
 }
 export interface NightPerson {
   name: string;
-  animal: string;
+  /** By its code. A night kept before faces has an animal in its place, and whoever draws it deals them one: `faceFrom`. */
+  face: string;
   colour: string;
   points: number;
   /** Null: everybody level, or only watching. */
@@ -104,16 +108,17 @@ export function onParty(fn: () => void) {
 
 // ---- who's here ----
 
-/** Somebody as a party has people: a first name, an animal and a colour. Their initial, or a photo, is their animal there: it's what everybody else in the
+/** Somebody as a party has people: a first name, a face and a colour. Their initial, or a photo, is their face there: it's what everybody else in the
  *  room would see. */
 export const asHere = (u: { id: string; name: string; face?: string | null; colour?: string | null }): Here => ({
   id: u.id,
   name: (u.name.trim().split(/\s+/)[0] ?? "").slice(0, 15),
-  animal: faceSeed(u.id, u.face ?? null) ?? defaultAnimal(u.id),
+  face: faceSeed(u.id, u.face ?? null) ?? dealtFace(u.id),
   colour: colourOf(u.id, u.colour),
+  animal: "owl",
 });
-const isHere = (w: Here | null): w is Here => !!w && typeof w.id === "string" && !!w.id && typeof w.name === "string" && (ANIMALS as readonly string[]).includes(w.animal) && PALETTE.some((c) => c.hex === w.colour);
-export const readHere = (): Here | null => ((w) => (isHere(w) ? w : null))(read<Here>(HERE));
+const isHere = (w: Here | null): w is Here => !!w && typeof w.id === "string" && !!w.id && typeof w.name === "string" && isPaletteColour(w.colour);
+export const readHere = (): Here | null => ((w) => (isHere(w) ? (partsOf(w.face) ? w : { ...w, face: faceFrom(w) }) : null))(read<Here>(HERE));
 /** Null: nobody is any more, and what they'd called themselves in the party goes with it. */
 export function writeHere(w: Here | null) {
   const had = read<Here>(HERE);
@@ -123,12 +128,13 @@ export function writeHere(w: Here | null) {
 }
 
 /** What somebody signed in has changed about themselves for tonight, on this page alone: tomorrow they're themselves again. */
-export function readTonight(me: Here, now = Date.now()): { name: string; animal: string; colour: string } | null {
-  const x = read<{ of: string; at: number; me: { name: string; animal: string; colour: string } }>(FOR_TONIGHT);
-  return x?.of === me.id && now - x.at < 12 * 3_600_000 ? x.me : null;
+export function readTonight(me: Here, now = Date.now()): { name: string; face: string; colour: string } | null {
+  const x = read<{ of: string; at: number; me: { name: string; face?: string; colour: string } }>(FOR_TONIGHT);
+  // (Changed on a page from when they were animals: the name and the color stand, and the face is their own.)
+  return x?.of === me.id && now - x.at < 12 * 3_600_000 ? { name: x.me.name, face: partsOf(x.me.face) ? x.me.face! : me.face, colour: x.me.colour } : null;
 }
-export const writeTonight = (me: Here, x: { name: string; animal: string; colour: string }, now = Date.now()) =>
-  write(FOR_TONIGHT, x.name === me.name && x.animal === me.animal && x.colour === me.colour ? null : { of: me.id, at: now, me: { name: x.name, animal: x.animal, colour: x.colour } });
+export const writeTonight = (me: Here, x: { name: string; face: string; colour: string }, now = Date.now()) =>
+  write(FOR_TONIGHT, x.name === me.name && x.face === me.face && x.colour === me.colour ? null : { of: me.id, at: now, me: { name: x.name, face: x.face, colour: x.colour, animal: "owl" } });
 
 // ---- the nights ----
 
@@ -163,7 +169,7 @@ export const isDue = (x: OnPhone, me: string, now = Date.now()) => x.for === me 
 
 /** What a tap has to say besides: it's theirs after all, and where there's no account, who to make one for. */
 export interface Tap {
-  make?: { name: string; animal: string; colour: string };
+  make?: { name: string; face: string; colour: string };
 }
 export type Sent = { ok: true; made: boolean } | { ok: false; why: "signal" | "out" | "full" | "no"; say?: string };
 /** Our server's told of it. The only thing the party ever asks of it but your own games (src/play/couch-line.tsx). */

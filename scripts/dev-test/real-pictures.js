@@ -233,7 +233,7 @@ async function looks(pool, prefix) {
   const { rows } = await pool.query(`SELECT id, username FROM "user" WHERE starts_with(username, $1)`, [prefix]);
   for (const r of rows) {
     const look = LOOKS[r.username.slice(prefix.length)];
-    if (look) await pool.query("INSERT INTO user_settings (user_id, face, colour) VALUES ($1, $2, $3) ON CONFLICT (user_id) DO UPDATE SET face = $2, colour = $3", [r.id, `animal:${look[0]}`, look[1]]);
+    if (look) await pool.query("INSERT INTO user_settings (user_id, face, colour) VALUES ($1, $2, $3) ON CONFLICT (user_id) DO UPDATE SET face = $2, colour = $3", [r.id, require("./face-of").faceOf(look[0]), look[1]]);
   }
 }
 
@@ -244,7 +244,7 @@ async function faces(pool, face) {
   const { rows } = await pool.query(`SELECT id, username FROM "user" WHERE username LIKE 'zt\_nd\_%'`);
   for (const r of rows) {
     const look = LOOKS[r.username.replace(/^zt_nd_/, "")] ?? null;
-    await pool.query(`UPDATE user_settings SET face = $2, colour = COALESCE($3, colour) WHERE user_id = $1`, [r.id, face ?? (look ? `animal:${look[0]}` : null), look ? look[1] : null]);
+    await pool.query(`UPDATE user_settings SET face = $2, colour = COALESCE($3, colour) WHERE user_id = $1`, [r.id, face ?? (look ? require("./face-of").faceOf(look[0]) : null), look ? look[1] : null]);
   }
 }
 

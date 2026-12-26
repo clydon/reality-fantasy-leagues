@@ -228,7 +228,7 @@ test("the computers: the same question gets the same answer, from its odds and t
     assert.deepEqual(say(), say());
     assert.ok((answerOf(c, "401:1", { yes: 58, no: 42 }, 13, 13)?.bet ?? 0) <= 13);
   }
-  assert.equal(new Set(COMPUTERS.map((c) => c.animal)).size, COMPUTERS.length);
+  assert.equal(new Set(COMPUTERS.map((c) => c.face)).size, COMPUTERS.length);
 });
 
 test("two tabs: whichever is further on has the plays, and an answer given in either counts once", () => {

@@ -95,7 +95,7 @@ export async function partyGames(user: SessionUser, league: string, event: strin
 
 /** A game before its people have their faces. */
 type Read = Omit<PartyGame, "table"> & { table: (Omit<PartyGame["table"][number], "face" | "colour"> & { seat: string; userId: string | null; bot: boolean })[] };
-/** Everybody in the tables as the app draws them for this reader: a face each across their couches, on the colour they chose. */
+/** Everybody in the tables as the app draws them for this reader: a face and a color each, the ones they are on every page of theirs. */
 async function faced(me: string, games: Read[]): Promise<PartyGame[]> {
   const ids = [...new Set(games.flatMap((g) => g.table.flatMap((r) => r.userId ?? [])))];
   const [near, { rows }] = await Promise.all([
@@ -109,7 +109,7 @@ async function faced(me: string, games: Read[]): Promise<PartyGame[]> {
       ...r,
       face: bot ? BOT_FACE : userId ? faceSeed(userId, near?.drawn.get(userId) ?? own.get(userId)?.face ?? null) : null,
       // A computer's on a quiet tile, as the app has it.
-      colour: bot ? "var(--secondary)" : colourOf(userId ?? seat, userId ? own.get(userId)?.colour : null),
+      colour: bot ? "var(--secondary)" : ((userId && near?.colours.get(userId)) || colourOf(userId ?? seat, userId ? own.get(userId)?.colour : null)),
     })),
   }));
 }

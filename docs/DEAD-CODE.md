@@ -81,7 +81,6 @@ package is a development one now).
 - **Row 6a's pieces that are unfinished, not old:** `shared-seats.ts` `seatMoves`, `ours.ts` `copiesReach`, `modules.ts` `leadDesign`, `firstNight` and `ViewId`.
 - **The formats' `research.sentences`** (some 110 lines in five files): only the model read them in the app, but the rulebooks' golden test does.
 - **A theme in saved bench scenarios** (`presentation.theme`): the documents carry it, so the field stays; there's one to choose.
-- **`inkOf`** (`src/new/games.ts`), as the colour itself: three branches in flight say it (`watch-along-build`, `watch-along`, `guests`). Out once they've merged.
 
 ## Left with nobody since
 
@@ -246,3 +245,13 @@ JSON), GAMEPLAY-COVERAGE (its ledger). Outside docs/: AGENTS.md's
 `node scripts/dev-test/dead-code.js` (its header has the questions it answers), before and after. What this one taught: a class name can
 belong to two things (`.nd-flip` was a list's motion and the draft's own card flip), a package can be there only because another brought it
 (the image tool's MCP SDK came with shadcn), and a plan's open step can still want an old walk. So each row was read again, not only counted.
+
+## The animals: out of the app since people make their own faces (branch `faces`, 2026-12-25)
+
+Their fifty files and the robot (`public/art/faces/animals-v1`, 0.3 MB) stay for now, and so does what else a page from before still asks for. All of it can go together **once the release has been up for two weeks**: nobody's phone has a page that old open by then,
+and a rollback goes nowhere near it.
+
+- `public/art/faces/animals-v1`, the rule for it in `next.config.ts`, and the copy of it `scripts/play/build.js` puts in `/play/a`. **First** redraw or drop what still draws with them: the labs (`guests-lab`, `talk-lab`, by `src/lib/animals.ts`) and the
+  first front page (`src/front`, off; `play/base.ts` animalSrc).
+- `profile.ts` `original` and `taken`, sent empty for a picker that's gone.
+- The room's `animal` (`rooms/src/protocol.ts`, `room.ts` ANIMAL and ANIMALS), and the one `src/play/keep.ts` and `welcome/you.tsx` write beside a face.

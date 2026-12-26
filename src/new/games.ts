@@ -2,6 +2,8 @@
 // is. Keyed by the name the server gives a game (GameRef.gameName, "Weekly Lineup"). Weekly Lineup is Lake, not
 // the mock's yellow: yellow is only for what you must do (the critique, 2026-10-23).
 
+import { colourAsText } from "@/lib/people";
+
 export const GAME_STYLE = {
   Outlast: { colour: "#f2804b", line: "Draft a team. Last one standing carries you." },
   "Weekly Lineup": { colour: "#5089c9", line: "Start your best three each week." },
@@ -44,9 +46,8 @@ export const isGameName = (name: string): name is GameName => Object.prototype.h
 /** A game's colour (its dot, its name as text), or a quiet one for a game the new design doesn't know yet. */
 export const gameColour = (name: string) => (isGameName(name) ? GAME_STYLE[name].colour : "var(--muted-foreground)");
 
-/** Any bright colour as text: the colour itself (a light ground, gone since 2026-12-23, wanted it deeper). Nothing here says it any more; the watch
- *  along's and the guests' branches do, so it goes once they've merged. */
-export const inkOf = (colour: string) => colour;
+/** Any bright colour as text: the colour itself, and a person's darker ones a shade lighter. */
+export const inkOf = colourAsText;
 
 /** "1st", "2nd", "11th". */
 export const ordinal = (n: number) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? "th"}`;

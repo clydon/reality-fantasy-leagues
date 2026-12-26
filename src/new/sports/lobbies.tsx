@@ -6,12 +6,12 @@
 // the other is in the watch along itself (ui/here.tsx) and in the lobby's own menu. With the lobbies closed there's nothing of this anywhere, nor room for it.
 //
 // Which games, their order and what's said: lib/sports/lobbies.ts. How many are in: one small answer for every game, asked for only by a page that has a
-// football game on, or about to be. A face here is never anybody's in a lobby: they're the animals everybody goes by there.
+// football game on, or about to be. A face here is never anybody's in a lobby: they're dealt, by where they stand.
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
-import { ANIMALS, BOT_FACE } from "@/lib/faces";
-import { colourOf } from "@/lib/people";
+import { BOT_FACE, dealtFace } from "@/lib/faces";
+import { SPREAD } from "@/lib/people";
 import { chooseWith, chosenWith, couchLine, gameLine, hasLobbies, keepOpen, keptOpen, onNow, worthAsking, type LobbiesNow, type OnNow, type With } from "@/lib/sports/lobbies";
 import { ON_FOR } from "@/lib/game/your-row";
 import { teamKeyOf } from "@/lib/sports/team-badge";
@@ -178,12 +178,10 @@ function WhoWith({ x, couch, open, onOpenChange, onChoose }: { x: On; couch: Who
 // ---------- the ways in ----------
 
 const Num = ({ n }: { n: number }) => <span className="type-num text-[1.2em] leading-none text-foreground">{n}</span>;
-/** One of the animals everybody goes by in a lobby: nobody's own. */
+/** One of the faces in a lobby's picture: nobody's own. */
 const Pet = ({ i = 0, size, bot = false }: { i?: number; size: number; bot?: boolean }) => (
-  <span className="relative grid flex-none place-items-center overflow-hidden rounded-[3px] bg-secondary" style={{ width: size, height: size, ...(bot ? {} : { background: colourOf(`lobby-${i}`) }) }}>
-    {/* eslint-disable-next-line @next/next/no-img-element -- Fluent's animals, as every face's */}
-    <img src={faceUri(bot ? BOT_FACE : ANIMALS[(i * 7 + 5) % ANIMALS.length])} alt="" draggable={false} className="size-[84%]" />
-  </span>
+  // eslint-disable-next-line @next/next/no-img-element -- drawn here (a data URL), nothing fetched
+  <img src={bot ? faceUri(BOT_FACE, null, size) : faceUri(dealtFace(`lobby-${i}`), SPREAD[(i * 5) % SPREAD.length], size)} alt="" draggable={false} width={size} height={size} className="block flex-none rounded-[3px]" />
 );
 const Crowd = ({ n, size }: { n: number; size: number }) => Array.from({ length: n }, (_, i) => <Pet key={i} i={i} size={size} />);
 /** The two teams' colours, meeting on the slant. */

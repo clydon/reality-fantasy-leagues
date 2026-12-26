@@ -12,6 +12,7 @@ const http = require("http");
 const path = require("path");
 const zlib = require("zlib");
 const esbuild = require("esbuild");
+const { faceFile } = require("./faces");
 
 const ROOT = path.join(__dirname, "..", "..");
 const SRC = path.join(ROOT, "src", "front2");
@@ -71,7 +72,7 @@ function build(name) {
   const html = page.replace("/*shows*/", () => words).replace("/*css*/", () => css).replace("/*js*/", () => js.replace(/<\/script/g, "<\\/script"));
   const files = new Set([...html.matchAll(/\b(a\/[\w./-]+\.(?:webp|svg|woff2|jpg|json))/g)].map((m) => m[1]));
   // The couch, whose faces are put together by name.
-  for (const f of ["owl", "fox", "bear", "penguin", "tiger"]) files.add(`a/${f}.svg`);
+  for (const f of ["you", "maya", "dev", "riley", "sam"]) files.add(`a/face-${f}.svg`);
   // A cast is named by its folder: `a/cast/<season>/`.
   for (const m of html.matchAll(/a\/cast\/([\w-]+)\//g)) for (const f of fs.existsSync(path.join(MADE, "a", "cast", m[1])) ? fs.readdirSync(path.join(MADE, "a", "cast", m[1])).filter((n) => html.includes(n.slice(0, -5))) : []) files.add(`a/cast/${m[1]}/${f}`);
   // Shows, by name: what of each the page asks for.
@@ -79,6 +80,13 @@ function build(name) {
   fs.rmSync(path.join(out, "a"), { recursive: true, force: true });
   let bytes = 0;
   for (const f of files) {
+    const drawn = faceFile(f);
+    if (drawn) {
+      fs.mkdirSync(path.dirname(path.join(out, f)), { recursive: true });
+      fs.writeFileSync(path.join(out, f), drawn);
+      bytes += drawn.length;
+      continue;
+    }
     const src = from(f);
     // (One written as the PC ran out of memory is there, and empty.)
     if (!src || !fs.statSync(src).size) {

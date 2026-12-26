@@ -5,7 +5,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { interopDefault: true, alias: { "@": path.join(__dirname, "..", "src") } });
-const { hubOf, gamesOf, nightOf, stopsOf, lineOf, lifeOf, canAsk, canWrite, questionsFor, steady, placeSentence, stepAside, outWords } = jiti("../src/lib/hub/channels.ts");
+const { hubOf, gamesOf, nightOf, stopsOf, lineOf, lifeOf, canAsk, canWrite, questionsFor, steady, placeSentence, outWords } = jiti("../src/lib/hub/channels.ts");
 const { matchOf, clockWords, scoredWords, runsFor } = jiti("../src/lib/hub/sports.ts");
 const { agoOf, byWords, when, startsIn, cutAt } = jiti("../src/lib/hub/words.ts");
 const { isReadyQuestion, readyQuestions } = jiti("../src/lib/hub/questions.ts");
@@ -693,19 +693,6 @@ test("where a game is, and what a score was, in the sport's own words", () => {
   assert.deepEqual([c(NFL, 5, "3:10"), c(NFL, 2, "0:00"), c(NFL, 2, "0:00", { half: true }), c("hockey/nhl", 4, "1:00"), c("basketball/nba", 3, "4:12")], ["3:10 left · overtime", "End of the 2nd", "Halftime", "1:00 left · overtime", "4:12 left · 3rd"]);
   assert.equal(c("baseball/mlb", 5, null, { detail: "Top 5th" }), "Top 5th");
   assert.deepEqual([scoredWords(NFL, 6), scoredWords(NFL, 3), scoredWords(NFL, 1), scoredWords("hockey/nhl", 1), scoredWords("basketball/nba", 2), scoredWords("baseball/mlb", 3)], ["Touchdown", "Field goal", null, "Goal", null, "3 runs score"]);
-});
-
-// ---- the season's line
-
-test("two episodes side by side at the line's end are two groups, each with its number", () => {
-  const stand = (at, wide, line) => stepAside(at, wide, line).map((x, i) => Math.max(0, Math.min(at[i] * line - wide[i] / 2, line - wide[i])) + x);
-  // One on 12 and two on 13 of 13 (the couch's own Survivor): both had been held to the same spot.
-  assert.deepEqual(stand([12 / 13, 1], [26, 41.6], 270).map(Math.round), [203, 228]);
-  assert.deepEqual(stepAside([4 / 14, 1], [26, 26], 270), [0, 0]);
-  // At the start of one, and more than there's room for: in order, inside the line.
-  assert.deepEqual(stand([0, 1 / 13], [26, 26], 270).map(Math.round), [0, 25]);
-  const many = stand(Array.from({ length: 14 }, (_, i) => i / 13), Array(14).fill(26), 270);
-  assert.ok(many.every((x, i) => x >= 0 && x <= 244.5 && (!i || x > many[i - 1])), String(many));
 });
 
 // ---- words

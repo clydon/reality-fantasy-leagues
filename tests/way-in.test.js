@@ -72,24 +72,24 @@ test("where you are, in words", () => {
 });
 
 test("a name as short as you like, and a username made up under it that the sign-in takes", () => {
-  const first = (name, animal = "owl") => W.usernamesFor(name, animal, () => 0)[0];
+  const first = (name, colour = "Lake") => W.usernamesFor(name, colour, () => 0)[0];
   assert.deepEqual(["Sam", "Theo B", "José", "Mary-Kate", "J.R."].map((n) => first(n)), ["sam", "theob", "jose", "marykate", "j.r."]);
   // Two letters, and one: made up to three.
   assert.deepEqual(["Mo", "Jo", "Al", "Ed", "J", "a"].map((n) => first(n)), ["mo1", "jo1", "al1", "ed1", "j11", "a11"]);
-  // Nothing in it the sign-in takes: the animal's.
-  assert.deepEqual(["李", "Али", "🦉", "🦉🦉🦉"].map((n) => first(n, "polar-bear")), ["polarbear", "polarbear", "polarbear", "polarbear"]);
+  // Nothing in it the sign-in takes: the color's.
+  assert.deepEqual(["李", "Али", "🦉", "🦉🦉🦉"].map((n) => first(n, "Pebble")), ["pebble", "pebble", "pebble", "pebble"]);
   // Everything offered is one it takes, whatever the name.
   for (const name of ["Mo", "J", "李", "🦉", "Sam", "x".repeat(40), "__", "Maximilian-Alexander"])
-    for (const animal of ["bee", "polar-bear", "hedgehog"])
-      for (const u of W.usernamesFor(name, animal)) assert.match(u, /^[a-z0-9_.]{3,30}$/, `${name} as the ${animal}: ${u}`);
+    for (const colour of ["Sky", "Pebble", "Orchid"])
+      for (const u of W.usernamesFor(name, colour)) assert.match(u, /^[a-z0-9_.]{3,30}$/, `${name} in ${colour}: ${u}`);
 });
 
-test("a username somebody has already: the same name with the animal beside it, and nobody runs out", () => {
-  assert.deepEqual(W.usernamesFor("Mo", "owl", () => 0), ["mo1", "mo_owl", "mo_owl2", "mo_owl3", "mo_owl4", "mo_owl100"]);
-  assert.deepEqual(W.usernamesFor("Sam", "polar-bear", () => 0.5), ["sam", "sam_polarbear", "sam_polarbear2", "sam_polarbear3", "sam_polarbear4", "sam_polarbear550"]);
-  assert.deepEqual(W.usernamesFor("李", "bee", () => 0.999), ["bee", "bee2", "bee3", "bee4", "bee999"]);
+test("a username somebody has already: the same name with their color beside it, and nobody runs out", () => {
+  assert.deepEqual(W.usernamesFor("Mo", "Lake", () => 0), ["mo1", "mo_lake", "mo_lake2", "mo_lake3", "mo_lake4", "mo_lake100"]);
+  assert.deepEqual(W.usernamesFor("Sam", "Pebble", () => 0.5), ["sam", "sam_pebble", "sam_pebble2", "sam_pebble3", "sam_pebble4", "sam_pebble550"]);
+  assert.deepEqual(W.usernamesFor("李", "Sky", () => 0.999), ["sky", "sky2", "sky3", "sky4", "sky999"]);
   // However long, the ones after it are still others.
-  assert.equal(new Set(W.usernamesFor("x".repeat(40), "hedgehog")).size, 6);
+  assert.equal(new Set(W.usernamesFor("x".repeat(40), "Orchid")).size, 6);
 });
 
 test("a face with nothing drawn on it: the name's first letter, an emoji whole", () => {
