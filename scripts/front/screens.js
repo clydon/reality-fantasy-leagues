@@ -55,7 +55,8 @@ async function picturesOf(trees) {
     const kept = path.join(KEEP, "pictures", crypto.createHash("sha256").update(src).digest("hex").slice(0, 16));
     if (!fs.existsSync(kept)) {
       fs.mkdirSync(path.dirname(kept), { recursive: true });
-      fs.writeFileSync(kept, data ? Buffer.from(src.slice(data[0].length), "base64") : Buffer.from(await (await fetch(src)).arrayBuffer()));
+      const own = /^http:\/\/localhost:3172\/([\w.-]+)/.exec(src)?.[1];
+      fs.writeFileSync(kept, data ? Buffer.from(src.slice(data[0].length), "base64") : own ? fs.readFileSync(path.join(ROOT, ".ui-atlas", "every-show", "art", own)) : Buffer.from(await (await fetch(src)).arrayBuffer()));
     }
     // Twice what it's drawn at is as sharp as a phone is; more is only weight.
     const f = `${crypto.createHash("sha256").update(src).digest("hex").slice(0, 10)}.webp`;
@@ -113,6 +114,14 @@ async function evenings(o) {
 
 async function keep(name, { shots, stills, states, size }) {
   const whose = Object.keys(shots);
+  // (A card caught on its way in, on a busy PC, is where it was going.)
+  const settle = (n) => {
+    if (n.h?.includes("card")) for (const k of ["transform", "transform-origin", "opacity"]) delete n.s[k];
+    // (Words that are only their outline, copied before the copier knew of one.)
+    if (n.s?.color === "rgba(0, 0, 0, 0)" && !n.s["-webkit-text-stroke-width"]) Object.assign(n.s, { "-webkit-text-stroke-width": "1.3px", "-webkit-text-stroke-color": "rgb(243, 246, 251)" });
+    (n.c ?? []).forEach(settle);
+  };
+  Object.values(shots).flat().forEach(settle);
   const picture = await picturesOf(Object.values(shots).flat());
   const { css, drawings, phones } = pack(`${name[0]}_`, whose.map((k) => shots[k]), picture);
   const kept = { size, states, css, drawings, phones: Object.fromEntries(whose.map((k, i) => [k, phones[i]])) };
@@ -129,7 +138,12 @@ async function keep(name, { shots, stills, states, size }) {
   fs.mkdirSync(KEEP, { recursive: true });
   if (!has("pack")) {
     const log = (x) => console.log(`  ${x}`);
-    const got = name === "party" ? await evenings({ dir: arg("play", path.join(ROOT, ".play")), log }) : await require("./screens/pages").pages({ base: process.env.BASE, log });
+    const got = name === "party" ? await evenings({ dir: arg("play", path.join(ROOT, ".play")), log }) : await require("./screens/pages").pages({ log, only: arg("only", "").split(",").filter(Boolean) });
+    // (--only=along,pace: the rest as they were.)
+    if (arg("only", "") && fs.existsSync(tape)) {
+      const was = JSON.parse(fs.readFileSync(tape, "utf8"));
+      for (const k of Object.keys(got.shots)) if (!got.shots[k].length) [got.shots[k], got.stills[k]] = [was.shots[k], was.stills[k].map((b) => Buffer.from(b, "base64"))];
+    }
     const about = name === "party" ? { states: require("./screens/party").STATES, size: [412, 760] } : { states: got.states, size: [412, 760] };
     fs.writeFileSync(tape, JSON.stringify({ ...about, shots: got.shots, stills: Object.fromEntries(Object.entries(got.stills).map(([k, l]) => [k, l.map((b) => b.toString("base64"))])) }));
   }

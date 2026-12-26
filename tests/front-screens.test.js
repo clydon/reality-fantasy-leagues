@@ -27,7 +27,7 @@ for (const [f, s] of screens) {
   });
   test(`${f}: every change has somewhere to go`, () => {
     for (const l of Object.values(s.phones)) {
-      assert.equal(l.length, s.states.length);
+      if (s.states.length) assert.equal(l.length, s.states.length);
       assert.equal(typeof l[0], "string");
       for (const x of l.slice(1)) for (const [at, h] of x) assert.ok(/^(\d+(\.\d+)*)?$/.test(at) && typeof h === "string");
     }

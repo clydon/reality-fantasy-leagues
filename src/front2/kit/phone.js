@@ -17,7 +17,10 @@ export function phone(screen, whose, { name = "", cls = "" } = {}) {
   let states = screen.phones[whose];
   const el = make(`<div class="ph ${cls}" data-whose="${whose}" aria-hidden="true"${name ? ` data-name="${name}"` : ""}><div class="ph-glass" inert><div class="ph-screen"></div></div></div>`);
   const box = $(".ph-screen", el);
-  put(box, states, 0, screen.drawings);
+  // (Its pictures are asked for with it, so it's empty till the first screen's are in.)
+  const first = () => (box.at ?? -1) < 0 && put(box, states, 0, screen.drawings);
+  if (document.readyState === "complete") first();
+  else addEventListener("load", () => setTimeout(first, 600));
   const at = (hook) => [...box.querySelectorAll(`.h-${hook}`)];
   return {
     el,

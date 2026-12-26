@@ -118,3 +118,24 @@ What that changed besides:
 - **Tapping, for whoever can't swipe** (the user asked): the strip's bars are a finger tall; keys, and a Next and a Back that show only while somebody's on them,
   go a beat at a time; each is said once to a screen reader. No Next button to see: that was taken off on purpose.
 - **A small phone, or one with everything bigger, has the same page smaller** (`fit.js`), never one with its foot cut off.
+
+## Phones with the app in them, to choose from (2026-12-26, branch `front-phones`; not live)
+
+The user: "I think the homepage could use some 'simulated' phone screens too", then "We can show a populated, exciting real view of the app so expectations are met." So
+what's in the phones is the app's own screens, copied from the app and never drawn again: `scripts/front/screens.js` opens the real thing with a made-up couch in the middle
+of something, copies each finished screen as plain boxes with their own type, colours and faces, and holds each copy up to a photo of the screen it's of. Run it again after
+a release that changes one. Nothing but boxes, words and drawings is kept (`tests/front-screens.test.js`).
+
+`?phones=party,pace,along,watch` on the page switches them on, a place at a time (`party-b`: the party's second way; `all`). Without it the page is as it was. 24 swipes either way.
+
+| Place | What's in the phone | Whose screen |
+| --- | --- | --- |
+| The party, two swipes | One question on every phone, everybody's answers, the touchdown. A tap on Yes or No plays it out that way. (`b`: a slice each of yours and Maya's) | `src/play`, in a real room on this PC |
+| Your own pace, two swipes | How we're doing, hers after Episode 7 and yours after 3; then you catch up | a show's Games tab |
+| Watching along | The show on a television, your phone under it, 38 minutes in | the watch along |
+| Or just watch | Home, a swipe from one show to the next | Home |
+
+- **A phone's cut, never shrunk:** at nine tenths of its real size, so its small print is 12 px and one fills a phone's screen. Two at once are a slice of each.
+- **Taken off as it's copied:** players' names in the party, and its "Replay" is the "Live" a game that's on has in the same place.
+- **Left for whoever builds the ones that are chosen:** the watch along's strip says "Not scored, 0 in", since its made-up Severance has no cast; `beats.js` has the
+  phones' own checks in it (`--with=phones=all`) and hasn't been run over them, nor has a phone 640 tall been looked at.

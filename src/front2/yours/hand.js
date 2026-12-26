@@ -4,7 +4,7 @@
 //   paces    one game on two phones: hers has the scores through Episode 7, yours stops at 3; then you've watched, and it's yours
 //   watched  the show on a television and your phone under it, the talk coming in at your minute
 //   home     your Home, a swipe from one show to the next
-import { $, $$, make, reduce, view } from "../kit/kit.js";
+import { $, $$, make, reduce, src, view, wideScreen } from "../kit/kit.js";
 import { phone } from "../kit/phone.js";
 import COUCH from "../kit/screens/couch.json";
 import { timed, turns } from "./timed.js";
@@ -19,13 +19,21 @@ const lift = (els, on) => els.forEach((x, i) => {
 export function paces(el) {
   const pin = $(".pin", el);
   el.classList.add("on-phones");
-  pin.innerHTML = `<div class="y-say"><div><h2 class="cap">Maya’s four<br>episodes ahead.<br>You can still win.</h2><p>Same game. Your scores wait for you.</p></div>
+  pin.innerHTML = `<div class="y-say"><div><h2 class="cap">Maya’s four<br>episodes ahead.<br>You can still win.</h2><p>Same game, each at your own pace.</p></div>
       <div><h2 class="cap">Nobody waited.<br>Nobody got spoiled.</h2><p>You watched when you felt like it. And you won.</p></div></div>
-    <div class="h-phones"></div><p class="h-note">Example scores</p>`;
+    <div class="h-phones"></div><p class="h-note">Example</p>`;
   const words = $$(".y-say > div", pin);
   const box = $(".h-phones", pin);
   const [hers, yours] = [phone(COUCH, "maya", { cls: "of-maya" }), phone(COUCH, "pace", { cls: "of-you" })];
-  box.append(hers.el, yours.el);
+  // On a phone, a slice of each, where the scores are; on a computer there's room for them whole.
+  const wide = wideScreen();
+  const parts = [[hers, "Maya’s"], [yours, "Yours"]].map(([p, whose]) => {
+    if (wide) return p.el;
+    const s = make(`<div class="h-half"><div class="h-cut"></div><b class="cap">${whose}</b></div>`);
+    s.firstElementChild.append(p.el);
+    return s;
+  });
+  box.append(...parts);
   for (const p of [hers, yours]) p.tap(["go"], door);
   let state = 0;
   // You catch up in one swipe: as far as she is, then to the end.
@@ -43,7 +51,7 @@ export function paces(el) {
     measure() {},
     run(px, size) {
       const s = Number(px > size * 0.5);
-      lift([hers.el, yours.el], px > -view.h * 0.4);
+      lift(parts, px > -view.h * 0.4);
       clock.to(0, s);
       if (s === told) return;
       told = s;
@@ -55,8 +63,8 @@ export function paces(el) {
 export function watched(el) {
   const pin = $(".pin", el);
   el.classList.add("on-phones");
-  $(".y-talk", pin).hidden = $(".y-clock", pin).hidden = true;
-  const box = make('<div class="h-phones"><div class="h-tv" aria-hidden="true"><img src="a/ph/tv-severance.webp" alt=""></div></div>');
+  $(".t-from > span", pin).innerHTML = "<b>Reddit, at your minute.</b> Your friends too, three days late.";
+  const box = make(`<div class="h-phones"><div class="h-tv" aria-hidden="true"><img ${src("a/ph/tv-severance.webp")} alt=""></div></div>`);
   pin.append(box);
   const p = phone(COUCH, "along", { cls: "of-you" });
   box.append(p.el);
@@ -79,8 +87,7 @@ export function watched(el) {
 export function home(el, turn) {
   const pin = $(".pin", el);
   el.classList.add("on-phones");
-  $(".c-now", pin).hidden = $(".c-rail", pin).hidden = true;
-  $(".y-say p", pin).textContent = "Every show you follow, and where your friends are.";
+  $(".y-say p", pin).textContent = "Every show you follow. Where everyone is.";
   $(".h-phones", pin)?.remove();
   const box = make('<div class="h-phones"></div>');
   pin.append(box);

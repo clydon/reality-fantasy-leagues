@@ -20,7 +20,7 @@ const MIN = 60_000;
 /** What strangers said at each minute: made up, and nothing of what happens in it. */
 const REDDIT = [[33.2, "the way I GASPED", 812], [34.4, "nobody in this building has ever smiled normally", 1400], [35.6, "I have rewound this three times", 640], [36.7, "what", 2300], [36.9, "my cat looked up from the TV and then at me", 990]];
 
-async function pages({ log = () => {} }) {
+async function pages({ log = () => {}, only = [] }) {
   const w = JSON.parse(fs.readFileSync(FILE, "utf8"));
   const pool = new Pool({ connectionString: process.env.AUTH_DATABASE_URL });
   const q = (...a) => pool.query(...a);
@@ -35,7 +35,8 @@ async function pages({ log = () => {} }) {
   /** (The yellow one: what a tap on it comes to is the front page's own door.) */
   const GO = '[class*="bg-chyron"]';
   const take = async (page, k, hooks = {}) => {
-    await page.evaluate(() => Promise.all([...document.images].map((x) => x.decode().catch(() => {}))));
+    // (One further down that waits to be asked for never comes: only what's begun is waited for, and not for long.)
+    await page.evaluate(() => Promise.race([new Promise((r) => setTimeout(r, 4000)), Promise.all([...document.images].filter((x) => x.loading !== "lazy").map((x) => x.decode().catch(() => {})))]));
     shots[k].push(await copy(page, { hooks: { go: GO, ...hooks } }));
     stills[k].push(await page.screenshot());
     log(k);
@@ -50,11 +51,11 @@ async function pages({ log = () => {} }) {
   const down = async (page) => {
     await page.evaluate(() => {
       const h = [...document.querySelectorAll("h2, h3")].find((x) => /How we.re doing/i.test(x.textContent));
-      if (h) scrollTo({ top: h.getBoundingClientRect().top + scrollY - 64, behavior: "instant" });
+      if (h) scrollTo({ top: h.getBoundingClientRect().top + scrollY - 132, behavior: "instant" });
     });
     await page.waitForTimeout(700);
   };
-  const failed = async (what, f) => { try { await f(); } catch (e) { log(`${what}: ${e.message.split("\n")[0]}`); } };
+  const failed = async (what, f) => { if (!only.length || only.includes(what)) try { await f(); } catch (e) { log(`${what}: ${e.message.split("\n")[0]}`); } };
   try {
     const race = w.race.whole;
     const GAME = `/show/${race.seasonId}/games`;
@@ -91,7 +92,14 @@ async function pages({ log = () => {} }) {
     await failed("along", async () => {
       await watching(q, w, 37.0);
       await go(y.page, `/show/${w.severance.on.seasonId}/tonight?page=watch&ep=7`, "main");
+      // Where Sam is: it's the same minute, and the clock's already running.
+      await y.page.getByRole("button", { name: /Join (Sam|Dev)/ }).first().click();
       await y.page.waitForTimeout(6000);
+      // (The night slid up out of the way, for more of the talk: nobody keeps score of a drama.)
+      await y.page.locator('[role="separator"][data-live-split]').focus();
+      await y.page.keyboard.press("Home");
+      await y.page.evaluate(() => document.activeElement?.blur());
+      await y.page.waitForTimeout(2500);
       await take(y.page, "along");
       await y.page.waitForTimeout(24_000);
       await take(y.page, "along");
