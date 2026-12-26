@@ -273,8 +273,9 @@ export interface OnGameNow {
 const gameReader = (me: string, reach: ReadonlyMap<string, number>): SaidReader => ({ me, here: true, mark: Infinity, fold: null, shares: () => true, game: (l) => gameReached(l, reach) });
 
 /** A couch's room about a league, as somebody may have it: `where` its lines, $1 the couch and $2 the league (league-chat.ts WHERE). */
-export async function leagueRoom(me: string, s: { couchId: string; league: string; where: string }, on: OnGameNow | null = null): Promise<Room> {
-  const params = [s.couchId, s.league];
+/** `more`: what else `where` names, from $3 on (somebody who came by the letters has the one game, from when they came: letters.ts). */
+export async function leagueRoom(me: string, s: { couchId: string; league: string; where: string; more?: unknown[] }, on: OnGameNow | null = null): Promise<Room> {
+  const params = [s.couchId, s.league, ...(s.more ?? [])];
   const reach = (
     await reachOf(
       [me],
@@ -652,6 +653,8 @@ export interface NightRow {
   kind: ReactionKind;
   text: string | null;
   gif: Gif | null;
+  /** Yours, said to nobody, among what the couch says. */
+  alone?: true;
 }
 
 /** Said to couch $c by someone on it who isn't $me. */
@@ -710,7 +713,7 @@ export async function nightLines(o: {
   // Seen the episode already, you may read it all: here it still comes as your clock reaches it.
   const heard = lines.filter(({ l }) => mayRead(l, reader) && heardBy(l, reader)).map(({ r }) => r);
   return {
-    lines: heard.filter((r) => r.fresh).map((r) => ({ id: r.id, runtime_ms: r.at_ms, user_id: r.user_id, name: r.name, kind: r.gif ? "gif" : r.said_in === "note" ? "note" : "text", text: r.text, gif: r.gif })),
+    lines: heard.filter((r) => r.fresh).map((r) => ({ id: r.id, runtime_ms: r.at_ms, user_id: r.user_id, name: r.name, kind: r.gif ? "gif" : r.said_in === "note" ? "note" : "text", text: r.text, gif: r.gif, ...(o.couch && r.couch_id === null ? { alone: true as const } : {}) })),
     minutes: heard.map((r) => r.at_ms as number),
     next: nextHeard(lines.map(({ l }) => l), reader),
   };

@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import * as C from "@/lib/game/start-gallery/index.js";
 import { factsFor, turnsOn } from "@/lib/game/block-facts";
 import { cellsOf, lineOf, mostOf, type BoardFacts, type BoardSeason, type CellId, type Spec } from "@/lib/game/game-board";
-import { leverKey, leversOf, OPENS, partTitle, pictured, TAKES_OUT, valueOf, type LeverOf } from "@/lib/game/game-levers";
+import { leverKey, leversOf, OPENS, partTitle, pictured, sayOf, TAKES_OUT, valueOf, type LeverOf } from "@/lib/game/game-levers";
 import { heldTo, isOpen, tapped, type BoardState, type Open, type Tap } from "@/lib/game/game-taps";
 import { whyOf, whyPart } from "@/lib/game/game-why";
 import { Sheet } from "../../ui/sheet";
@@ -136,6 +136,8 @@ export function PartBody({ id, b, se, facts, page, open, airs = null, onTap, onC
   const whyIt = (x: LeverOf) => whyOf(leverKey(x), x.c.value ?? x.c.def, words, s);
   // What the whole of it is; where that's its one thing, already said by the picture, that.
   const about = help && one === null ? (whyPart(id, { spec: s, run: b.run, facts, words }) ?? (rest.filter((x) => !canPut(x) && said.includes(leverKey(x))).flatMap((x) => whyIt(x) ?? []).join(" ") || null)) : null;
+  /** The sheet's title has said its name ("Captain", "The draft"): by itself in there, it needn't again. */
+  const titled = (x: LeverOf) => partTitle(id, !!sport, words).toLowerCase().includes(sayOf(x.change, x.c, words, s).toLowerCase());
   const draw = (x: LeverOf, alone = false) => {
     const why = help ? whyIt(x) : null;
     const it = control(x, alone);
@@ -151,7 +153,7 @@ export function PartBody({ id, b, se, facts, page, open, airs = null, onTap, onC
   const takes = id === "people" || (id === "out" && !sport) ? [] : (TAKES_OUT[id] ?? []).filter((x) => isOpen(open, x));
   const bank = !!s.score?.bank;
   const page1 = one === null;
-  const levers = page1 && can.length > 0 && <Levers className={worth && sport ? "mb-2" : ownWays ? "mt-2" : ""}>{can.map((x) => draw(x, can.length === 1 && !ownWays))}</Levers>;
+  const levers = page1 && can.length > 0 && <Levers className={worth && sport ? "mb-2" : ownWays ? "mt-2" : ""}>{can.map((x) => draw(x, can.length === 1 && !ownWays && titled(x)))}</Levers>;
   return (
     <div data-board-sheet={id} className="flex flex-col">
       {about && <Said className="mb-3">{about}</Said>}

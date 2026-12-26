@@ -483,11 +483,17 @@ export function openOf(s: LeagueState, o: OpenWith): Open {
   } else if (type.hasRoster && !type.hasActiveRoster && !drafted) open["size.each"] = true;
   if (lineup && s.settings.bestBall !== true) open.hidden = true;
   // Teams nobody shares, at your own pace: whoever's in when the draft starts is who's in. Played together, anybody walks in till then (joinMode), and somebody lets them in after.
-  if (!G.draftsTogether(s)) open["join.join"] = { only: [...(G.sharedJoin(s) || !drafted ? ["open"] : []), "ask", "locked"] };
+  // (Once somebody's out of it for good, or its stages take nobody more, it takes nobody, whatever it's set to: nothing to choose. What its stages say is only on a copy that has read them.)
+  if (!G.draftsTogether(s) && !G.someoneOut(s) && !(StateLogic.StageLogic.walkOf(s) && StateLogic.StageLogic.closed(s))) open["join.join"] = { only: [...(G.sharedJoin(s) || !drafted ? ["open"] : []), "ask", "locked"] };
   if (!o.sport && !o.stage && G.pace(s) !== "own") open.pace = { only: ["live", "strict"] };
   // One game of a sport is that game: it ends at the final, so a season is never cut down to one (there'd be no way back). A game in stages runs from its first stage to its last.
   const one = (o.sport && o.span.from !== null && o.span.from === o.span.to) || StateLogic.StageLogic.on(s);
-  const ends: Edge[] = o.span.from === null || one ? [] : [...o.span.ends.filter((n) => !o.sport || n !== o.span.from), ...o.span.endPhases.map((p) => ({ phase: p.id })), null];
+  // Head to head, its last ones are its playoffs. An end so near that they'd begin in one that's been played would make that one of theirs, and everybody's record with it: it isn't offered, nor a stage
+  // (the day it starts can move, and them with it: the catalogue's own rule). Once they've begun, it ends when they do.
+  const finals = StateLogic.MatchupLogic.parts(s)?.playoffs ?? null;
+  const begun = !!finals && (StateLogic.MatchupLogic.playoffsFrom(s) ?? Infinity) <= o.gone;
+  const room = (n: number) => !finals || (finals.from !== null ? n >= finals.from + finals.rounds - 1 : n - finals.rounds + 1 > o.gone);
+  const ends: Edge[] = o.span.from === null || one || begun ? [] : [...o.span.ends.filter((n) => (!o.sport || n !== o.span.from) && room(n)), ...(finals ? [] : o.span.endPhases.map((p) => ({ phase: p.id }))), null];
   if (ends.length > 1) open["span.to"] = { only: ends };
   const starts: Edge[] = one ? [] : [...o.span.starts, ...o.span.phases.map((p) => ({ phase: p.id }))];
   if (starts.length > 1) open["span.from"] = { only: starts };
@@ -505,7 +511,8 @@ export function openOf(s: LeagueState, o: OpenWith): Open {
       const market = !!(StateLogic.gameOf(s) as unknown as Spec).get?.budget?.trade;
       open.out = { only: ["always", ...(lineup ? ["whenShort"] : []), ...(laterStage(o) ? ["refill"] : []), ...(market ? [] : ["none"])] };
       if (!market) {
-        open["waivers.swaps"] = { min: 0, max: 3 };
+        // (Never more than there are of them.)
+        open["waivers.swaps"] = { min: 0, max: Math.min(3, Math.max(1, StateLogic.rosterSize(s))) };
         if (StateLogic.AsYouGoLogic.swaps(s)) open["waivers.often"] = true;
       }
       if (StateLogic.AsYouGoLogic.inTurn(s)) open[StateLogic.AsYouGoLogic.fills(s) !== null ? "refill.first" : "replacements.first"] = true;

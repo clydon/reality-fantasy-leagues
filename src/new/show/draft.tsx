@@ -144,8 +144,8 @@ export function DraftScreen({ seasonId, kind }: { seasonId: string; kind: "snake
   const asked = useSearchParams().get("game");
   const [chosen, setChosen] = useState<string | null>(asked);
   const [settings, setSettings] = useState(false);
-  // An auction's bids are placed at the turn-based room's address (draft-words.ts draftRoomPage).
-  const games = (data.data?.games ?? []).filter((g) => g.kind === kind || (kind === "snake" && g.kind === "auction"));
+  // An auction's bids are placed at the turn-based room's address, and a hat's teams drawn there (draft-words.ts draftRoomPage).
+  const games = (data.data?.games ?? []).filter((g) => g.kind === kind || (kind === "snake" && (g.kind === "auction" || g.kind === "draw")));
   const game = pickGame(games, chosen);
   // The other room's address with a draft open there (a blind draft reached by the Draft room's, or the other way round): straight to
   // it, in place of "No draft room here" (E3, BACKLOG 448).
@@ -163,7 +163,7 @@ export function DraftScreen({ seasonId, kind }: { seasonId: string; kind: "snake
   // cut), and its chips only what tells them apart.
   const onOne = sport && games.length > 1 && new Set(games.map((g) => draftSaid(g.name).on)).size === 1;
   const head = game ? (sport ? draftSaid(game.name).head : game.name) : "";
-  const sub = game && sport ? [draftSaid(game.name).on ?? name, game.kind === "auction" ? null : kind === "snake" ? "in turns" : (game.seats?.length ?? 2) > 1 ? "shared" : null].filter(Boolean).join(" · ") : game ? [game.kind !== "auction" && kind === "snake" ? "Picking teams" : null, show.header ? `${name.replace(/^The /, "")}${seasonTail(show.header)}` : null, game.kind === "auction" || kind === "snake" || (game.seats?.length ?? 2) < 2 ? null : "shared"].filter(Boolean).join(" · ") : "";
+  const sub = game && sport ? [draftSaid(game.name).on ?? name, game.kind === "auction" ? null : kind === "snake" ? "in turns" : (game.seats?.length ?? 2) > 1 ? "shared" : null].filter(Boolean).join(" · ") : game ? [game.kind === "draw" ? "Drawing teams" : game.kind !== "auction" && kind === "snake" ? "Picking teams" : null, show.header ? `${name.replace(/^The /, "")}${seasonTail(show.header)}` : null, game.kind === "auction" || kind === "snake" || (game.seats?.length ?? 2) < 2 ? null : "shared"].filter(Boolean).join(" · ") : "";
 
   const fresh = !sport && !!game && game.phase !== "done" && game.cast.every((c) => !c.points);
   const scored = useSeasonStats(seasonId, couchId, null, fresh).data?.cast;
@@ -181,7 +181,7 @@ export function DraftScreen({ seasonId, kind }: { seasonId: string; kind: "snake
           <X className="size-5" aria-hidden />
         </button>
         <div className="min-w-0 text-center leading-tight">
-          <b className="type-caption block truncate text-[19px]">{game ? (game.kind === "auction" ? "The auction" : kind === "blind" ? "Blind draft" : /\bdraft\b/i.test(head) ? head : `${head} draft`) : kind === "blind" ? "Blind draft" : "Draft room"}</b>
+          <b className="type-caption block truncate text-[19px]">{game ? (game.kind === "auction" ? "The auction" : game.kind === "draw" ? head : kind === "blind" ? "Blind draft" : /\bdraft\b/i.test(head) ? head : `${head} draft`) : kind === "blind" ? "Blind draft" : "Draft room"}</b>
           <small className="block truncate text-xs text-muted-foreground">{sub}</small>
         </div>
         {game?.commissioner && game.phase !== "done" ? (
@@ -250,6 +250,8 @@ export function DraftScreen({ seasonId, kind }: { seasonId: string; kind: "snake
         )
       ) : game.phase === "done" ? (
         <BlindReveal key={game.leagueId} seasonId={seasonId} show={show} game={game} />
+      ) : game.kind === "draw" ? (
+        <DrawRoom key={game.leagueId} seasonId={seasonId} show={show} game={game} onSettings={() => setSettings(true)} />
       ) : (
         <BlindRoom key={game.leagueId} seasonId={seasonId} show={show} game={game} onSettings={() => setSettings(true)} sport={sport} />
       )}
@@ -1133,18 +1135,20 @@ function WaitingCard({ seasonId, show, game, onSettings }: { seasonId: string; s
         tone="quiet"
         lead={
           <span className="grid size-11 flex-none place-items-center rounded-[3px] bg-secondary text-foreground">
-            {game.kind !== "snake" ? <Eye className="size-5" aria-hidden /> : <Users className="size-5" aria-hidden />}
+            {game.kind === "draw" ? <Shuffle className="size-5" aria-hidden /> : game.kind !== "snake" ? <Eye className="size-5" aria-hidden /> : <Users className="size-5" aria-hidden />}
           </span>
         }
-        kick={game.kind === "blind" ? "Blind draft" : game.kind === "auction" ? "The auction" : "The draft"}
+        kick={game.kind === "blind" ? "Blind draft" : game.kind === "auction" ? "The auction" : game.kind === "draw" ? "The draw" : "The draft"}
         line={
           at != null
-            ? `Starts ${airTime(at)} · ${calm(at, now)}`
+            ? `${game.kind === "draw" ? "Drawn" : "Starts"} ${airTime(at)} · ${calm(at, now)}`
             : game.waits
               ? game.waits
               : game.commissioner
-                ? `Nobody can ${game.kind === "auction" ? "bid" : "pick"} until you start it`
-                : `Waiting for ${game.runBy ?? "whoever runs the game"} to start the draft`
+                ? game.kind === "draw"
+                  ? "Nobody has a team until you draw them"
+                  : `Nobody can ${game.kind === "auction" ? "bid" : "pick"} until you start it`
+                : `Waiting for ${game.runBy ?? "whoever runs the game"} to ${game.kind === "draw" ? "draw the teams" : "start the draft"}`
         }
       />
       {game.commissioner && (
@@ -1158,14 +1162,43 @@ function WaitingCard({ seasonId, show, game, onSettings }: { seasonId: string; s
             className="flex-1"
             data-draft-start
             onClick={async () => {
-              if (await write(game.leagueId, { action: "start" })) toast(game.kind === "auction" ? "The bidding is open: everyone can bid" : game.kind === "blind" ? "The draft is open: everyone can pick" : `The draft is open: ${seatName(game, game.turns[0])} ${game.turns[0] === game.you ? "pick" : "picks"} first`);
+              if (await write(game.leagueId, { action: "start" })) toast(game.kind === "draw" ? "The teams are drawn" : game.kind === "auction" ? "The bidding is open: everyone can bid" : game.kind === "blind" ? "The draft is open: everyone can pick" : `The draft is open: ${seatName(game, game.turns[0])} ${game.turns[0] === game.you ? "pick" : "picks"} first`);
             }}
           >
-            {game.kind === "auction" ? "Open the bidding now" : "Start the draft now"}
+            {game.kind === "auction" ? "Open the bidding now" : game.kind === "draw" ? "Draw the teams now" : "Start the draft now"}
           </Btn>
         </div>
       )}
     </>
+  );
+}
+
+/** Out of a hat (step A10 part 3's draw): nobody picks, so until it's drawn there's how it goes, who's in it, and the one button; drawn, the teams turn over
+ *  together, as a blind draft's do (BlindReveal). It had no room: "Draw the teams" opened "No draft room here". */
+function DrawRoom({ seasonId, show, game, onSettings }: { seasonId: string; show: ShowData; game: DraftGame; onSettings: () => void }) {
+  const people = (game.size === 1 ? show.words.person : show.words.people).toLowerCase();
+  // (At your own pace a game's people are whoever's here when the teams come: GhostLogic.paceSeat.)
+  const shuts = !!show.play?.find((g) => g.leagueId === game.leagueId)?.ownPace;
+  return (
+    <div data-draw-room>
+      <WaitingCard seasonId={seasonId} show={show} game={game} onSettings={onSettings} />
+      <section className="mt-6 px-4">
+        <h2 className="type-head">Who&rsquo;s in it</h2>
+        <p className="mb-2 mt-1 text-pretty text-detail text-muted-foreground">
+          Everyone&rsquo;s dealt {game.size} {people} at random, all at once.{shuts ? " Nobody new can join after." : ""}
+        </p>
+        <ul>
+          {game.seats.map((s) => (
+            <li key={s.playerId} data-seat={s.playerId} className="flex min-h-12 items-center gap-3 border-t border-border">
+              <SeatFace game={game} playerId={s.playerId} />
+              <b className="min-w-0 flex-1 truncate text-row">{s.name}</b>
+              {s.you && <span className="type-kicker rounded-[2px] bg-secondary px-1.5 py-0.5 ">You</span>}
+              {s.bot && <span className="type-kicker rounded-[2px] bg-secondary px-1.5 py-0.5 text-muted-foreground">Computer</span>}
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
   );
 }
 
@@ -2019,7 +2052,12 @@ function BlindReveal({ seasonId, show, game, onAgain }: { seasonId: string; show
   const small = crowded(game) ? teams.filter((t) => t.playerId !== game.you) : [];
   const told = small.length ? (big.length ? 0.9 : 0) + small.length * 0.1 : teams.length * 0.9;
   // Your team alone fills the screen (round e3r check: five small faces over half a screen of black): three across, the faces large.
-  const next = show.upNext && (
+  // (Out of a hat there's no lineup to set: the game itself is what's next.)
+  const next = game.kind === "draw" ? (
+    <BtnLink tone="must" wide href={paths.gamePage(seasonId, game.leagueId)} replace data-draft-next>
+      Go to {game.name}
+    </BtnLink>
+  ) : show.upNext && (
     <BtnLink tone="must" wide href={paths.gamePage(seasonId, game.leagueId)} replace data-draft-next className="h-auto min-h-[52px] flex-col gap-0 py-1.5 leading-tight">
       Set your {epName(show.words, show.upNext.number, "short")} lineup
       {show.upNext.airAt && <small className="text-detail font-semibold opacity-75">{show.header?.show.kind === "sport" ? "First game" : "It airs"} {lockTime(Date.parse(show.upNext.airAt))}</small>}
@@ -2094,7 +2132,7 @@ function BlindReveal({ seasonId, show, game, onAgain }: { seasonId: string; show
           </button>
         )}
         {/* The next step leads (round e3r §7: the reveal ended on a white "Go to the show" with nothing about what's next). */}
-        {show.upNext ? (
+        {show.upNext || game.kind === "draw" ? (
           <>
             {small.length ? null : next}
             <BtnLink wide href={paths.show(seasonId)} replace className={small.length ? "" : "mt-2"}>

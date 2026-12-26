@@ -13,13 +13,14 @@ const { cellsOf } = jiti("../../src/lib/game/game-board.ts");
 const { extrasOf, leverKey, leversOf } = jiti("../../src/lib/game/game-levers.ts");
 const { lineTap, statLines } = jiti("../../src/lib/sports/stat-lines.ts");
 const { captainTimes, countsBy, countsStats } = jiti("../../src/lib/sports/game-ways.ts");
+const { asksMore } = jiti("../../src/lib/game/game-taps.ts");
 const { statGames } = jiti("../../src/lib/sports/your-way.ts");
 const { sportOf } = jiti("../../src/lib/sports/index.ts");
 
 /** A few of the values a control offers: each of a few, both ends of a number, one more and one fewer of a list. */
 function valuesOf(c, r) {
   const v = c.value ?? c.def;
-  if (c.kind === "switch") return [!v];
+  if (c.kind === "switch") return r ? [!v] : [];
   if (c.kind === "when") return ["2027-01-09T20:00:00.000Z"];
   if (c.kind === "text") return ["Mole"];
   if (c.kind === "texts") return [["Reds", "Blues"]];
@@ -40,19 +41,21 @@ function* tapsOf({ spec: s }, { pg, se, facts, league }, often = () => true, fir
   if (first && !Array.isArray(s.stages)) for (const c of C.changeStates(s, "compete", pg)) if (!c.on && !c.why && !c.coming) yield [`put ${c.id}`, { put: c.id }];
   if (first) for (const id of ["teams", "handicap"]) { const c = C.changeStates(s, "who", pg).find((x) => x.id === id); if (c && !c.why) yield [c.on ? `take ${id}` : `put ${id}`, c.on ? { take: [id] } : { put: id }]; }
   if (!league && s.get?.by === "draft") for (const out of ["always", "whenShort", "refill", "none"]) if (out !== "whenShort" || s.count?.start) yield [`out ${out}`, { out }];
+  // (How many swaps, and how often, are the sheet's own row under those.)
+  if (!league && s.get?.by === "draft" && !s.get.budget?.trade) for (const [id, v] of [["swaps", 0], ["swaps", Math.min(2, s.get.each)], ["often", "everyEpisode"]]) { const c = C.controlsFor(s, "waivers", pg).find((x) => x.id === id); if (c && c.value !== v && (id !== "often" || (s.extras?.waivers?.windows?.swaps ?? 0) > 0)) yield [`waivers ${id} ${v}`, { set: ["waivers", id, v] }]; }
   const parts = [...cellsOf(s, se, facts).map((c) => c.id), "people"];
   for (const part of parts) for (const rarer of [false, true]) for (const x of leversOf(C, part, s, pg, rarer)) {
     // (Twice is enough of any one of them: asking how far each goes is most of the time this takes.)
     if (!often(leverKey(x))) continue;
-    const no = ["switch", "when", "text", "texts"].includes(x.c.kind);
+    const no = ["when", "text", "texts"].includes(x.c.kind);
     for (const v of valuesOf(x.c, no ? null : C.reachOf(s, x.change, x.c.id, pg))) yield [`${leverKey(x)} ${x.c.kind === "stepper" ? (v > (x.c.value ?? 0) ? "up" : "down") : JSON.stringify(v).slice(0, 40)}`, { set: [x.change, x.c.id, v] }];
   }
   if (parts.includes("asks")) {
     if (first && (s.ask ?? []).length < 6) for (const k of C.questionKindsFor(pg)) { const r = C.addQuestion(s, k.id, pg); if (r.added && C.check(r.spec, pg).ok) yield [`another ${k.id}`, { another: k.id }]; }
-    if (!league && pg.moments[0]) yield ["own", { own: ["Does anybody cry", pg.moments[0].id] }];
+    if (!league && pg.moments[0] && asksMore(s)) yield ["own", { own: ["Does anybody cry", pg.moments[0].id] }];
     for (const [i, q] of (s.ask ?? []).entries()) for (const c of C.questionControls(q, pg)) {
       if ((c.id === "points" && (q.wager || q.odds)) || !often(`${q.answer}${q.asked}.${c.id}`)) continue;
-      for (const v of valuesOf(c, ["switch", "text"].includes(c.kind) ? null : C.reachOfQuestion(s, i, c.id, pg))) yield [`${q.answer}${q.asked}${q.settle?.by}.${c.id} ${c.kind === "stepper" ? (v > (c.value ?? 0) ? "up" : "down") : JSON.stringify(v).slice(0, 40)}`, { ask: [i, c.id, v] }];
+      for (const v of valuesOf(c, c.kind === "text" ? null : C.reachOfQuestion(s, i, c.id, pg))) yield [`${q.answer}${q.asked}${q.settle?.by}.${c.id} ${c.kind === "stepper" ? (v > (c.value ?? 0) ? "up" : "down") : JSON.stringify(v).slice(0, 40)}`, { ask: [i, c.id, v] }];
     }
   }
   if (s.score?.by === "moments" && s.score.hits === undefined) yield ["points", { set: ["shows", "points", { id: pg.moments[0]?.id, points: 7 }] }];

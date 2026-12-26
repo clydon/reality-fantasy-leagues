@@ -7,7 +7,7 @@ const assert = require("node:assert/strict");
 const fs = require("fs");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { ANIMALS, BUNCH, BOT_FACE, bunchFace, choiceOf, defaultAnimal, distinctFaces, faceSeed, faceSrc, isFaceChoice, resolveFaces } = jiti("../src/lib/faces.ts");
+const { ANIMALS, BUNCH, BOT_FACE, bunchFace, choiceOf, defaultAnimal, distinctFaces, faceSeed, faceSrc, isFaceChoice, resolveFaces, resolveNear } = jiti("../src/lib/faces.ts");
 
 test("the animals: forty or more, each once, each a file the app ships; the robot is never one of them", () => {
   assert.ok(ANIMALS.length >= 40);
@@ -96,4 +96,19 @@ test("a page's faces: everyone already drawn keeps theirs, a stranger takes a fr
   assert.equal(f.get("a"), "animal:fox");
   assert.equal(f.get("b"), "animal:owl");
   assert.ok(!["animal:fox", "animal:owl"].includes(f.get("z")));
+});
+
+test("whoever's only passing gives way: a stranger who picked the dog too makes nobody of yours another animal", () => {
+  const own = [{ id: "z-sam", face: "animal:dog" }, { id: "m-riley", face: null }, { id: "y-jo", face: "initial" }];
+  const alone = resolveFaces(own);
+  // (Their ids sort first, which among your own would give them the dog.)
+  const f = resolveNear(own, [{ id: "a-dev", face: "animal:dog" }, { id: "b-zed", face: alone.get("m-riley") }, { id: "c-ann", face: "initial" }, { id: "d-lou", face: null }, { id: "z-sam", face: "animal:owl" }]);
+  for (const [id, face] of alone) assert.equal(f.get(id), face, id);
+  assert.equal(f.get("c-ann"), "initial", "a letter's anybody's");
+  const animals = [...f.values()].filter((x) => x !== "initial");
+  assert.equal(new Set(animals).size, animals.length, "one each");
+  // One nobody has is theirs, as they picked it.
+  const free = ANIMALS.map(bunchFace).find((a) => ![...alone.values()].includes(a));
+  assert.equal(resolveNear(own, [{ id: "a-dev", face: free }]).get("a-dev"), free);
+  assert.deepEqual([...resolveNear(own, [])], [...alone]);
 });

@@ -6,6 +6,8 @@
 #   bash scripts/server/library.sh the-great-british-bake-off-17 [more names]         a try: what it adds, what differs, or why not
 #   bash scripts/server/library.sh --go the-great-british-bake-off-17 [more names]    the same, kept
 #   bash scripts/server/library.sh --back <import id>                                  one import taken back, while nobody's used it
+#   bash scripts/server/library.sh --finale [--go] survivor-20 [more names]            what a finished season's last votes were worth, on one that's
+#                                                                                      there and nobody plays (scripts/finale-credits.js makes it)
 #
 # A name is a folder in ~/.gys/library (scripts/library.js makes and checks them). What goes in is kept on the server too (/opt/gys/library),
 # so there are always two copies. One file at a time, each in a transaction of its own: a file refused stops nothing before it.
@@ -13,23 +15,25 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 . scripts/server/target.sh
 from="${LIBRARY_DIR:-$HOME/.gys/library}"
-go=""; back=""; names=()
+go=""; back=""; what="season"; names=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --go) go=1 ;;
+    --finale) what="finale" ;;
     --back) back="${2:?an import id}"; shift ;;
-    *) [[ "$1" =~ ^[a-z0-9-]+$ ]] || { echo "not a name: $1" >&2; exit 1; }; [ -f "$from/$1/season.json" ] || { echo "no $1 in $from" >&2; exit 1; }; names+=("$1") ;;
+    *) [[ "$1" =~ ^[a-z0-9-]+$ ]] || { echo "not a name: $1" >&2; exit 1; }; names+=("$1") ;;
   esac
   shift
 done
 [[ -z "$back" || "$back" =~ ^[0-9a-f-]{36}$ ]] || { echo "not an import id" >&2; exit 1; }
-[ -n "$back" ] || [ ${#names[@]} -gt 0 ] || { sed -n '2,13p' "$0" | cut -c3-; exit 1; }
+[ -n "$back" ] || [ ${#names[@]} -gt 0 ] || { sed -n '2,15p' "$0" | cut -c3-; exit 1; }
+for n in "${names[@]}"; do [ -f "$from/$n/$what.json" ] || { echo "no $what.json for $n in $from" >&2; exit 1; }; done
 
 up="/tmp/gys-library-$$"
 gys_ssh "mkdir -m 700 $up"
 trap 'gys_ssh "sudo rm -rf $up" || true' EXIT
 scp -q -i "$GYS_KEY" scripts/server/library-post.js "$GYS_SERVER:$up/post.js"
-for n in "${names[@]}"; do scp -q -i "$GYS_KEY" "$from/$n/season.json" "$GYS_SERVER:$up/$n.json"; done
+for n in "${names[@]}"; do scp -q -i "$GYS_KEY" "$from/$n/$what.json" "$GYS_SERVER:$up/$n$([ $what = finale ] && echo .finale || true).json"; done
 
 gys_ssh "sudo bash -s" "$up" "${go:-0}" "${back:-none}" <<'REMOTE'
 set -euo pipefail

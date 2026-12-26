@@ -187,17 +187,11 @@
     },
     {
       "id": "sp-pick-a-few", "sports": ["football", "basketball", "baseball", "hockey", "soccer"], "cat": "pools", "on": ["game"],
-      "name": "Pick a few", "plain": "Pick 3: who has the most?",
-      "about": "Before each of their games, pick three players. Three points for each one who leads the game in the stat, and the most points wins.",
+      "name": "Pick a few", "aka": ["pick three", "most yards", "best three"], "plain": "Any 3: their fantasy points add up",
+      "about": "Before each of their games, pick any three players, the same ones as anybody else if you like. Their fantasy points add up, or one stat you choose, and the most points wins.",
       "effort": "3 picks a game", "len": "Their games",
       "spec": { "standard": "pickAFew" },
-      "by": {
-        "football": { "plain": "Pick 3: who gets the most receiving yards?", "about": "Before each of their games, pick three players. Three points for each one with the most receiving yards in the game (a tie pays each), and the most points wins." },
-        "basketball": { "plain": "Pick 3: who scores the most?", "about": "Before each of their games, pick three players. Three points for each one who's the game's top scorer (a tie pays each), and the most points wins." },
-        "baseball": { "plain": "Pick 3: who gets the most total bases?", "about": "Before each of their games, pick three players. Three points for each one with the most total bases in the game (a tie pays each), and the most points wins." },
-        "hockey": { "plain": "Pick 3: who gets the most points?", "about": "Before each of their games, pick three players. Three points for each one with the most points (goals and assists) in the game (a tie pays each), and the most points wins." },
-        "soccer": { "plain": "Pick 3: who scores the most?", "about": "Before each of their matches, pick three players. Three points for each one who scores the most goals in it (a tie pays each), and the most points wins." }
-      }
+      "by": { "soccer": { "about": "Before each of their matches, pick any three players, the same ones as anybody else if you like. Their fantasy points add up, or one stat you choose, and the most points wins." } }
     },
     {
       "id": "sp-scorer-pool", "sports": ["football", "baseball", "hockey", "soccer"], "cat": "pools", "on": ["game"],

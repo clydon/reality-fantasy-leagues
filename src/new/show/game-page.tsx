@@ -3,11 +3,12 @@
 import { SendGame } from "../couch/ready/send-it";
 import { calledOf } from "@/lib/game/cast-name.js";
 import { useNow } from "../sports/scores";
-import { goToMove, madeLabel, movedIn, moveLabel, moveWordOf, PaceAsk, paceRevealOf, usePaceReveal } from "./pace-plate";
+import { draftRoom, goToMove, madeLabel, movedIn, moveLabel, moveWordOf, PaceAsk, paceRevealOf, usePaceReveal } from "./pace-plate";
 import { playsNextLine, RevealAsk } from "./reveal-ask";
 import { useRevealAsk } from "./reveal";
 import { epName, inShowWords } from "@/lib/game/show-words";
-import { num, plural } from "@/lib/game/glance";
+import { firstName, num, plural } from "@/lib/game/glance";
+import { missedMove } from "@/lib/game/due-words.js";
 /** "Ep 5's", "Bills at Chiefs'": a name ending in s takes the apostrophe alone (lane 6 part 26: "Chiefs's"). */
 const possessive = (name: string) => (/s$/.test(name) ? `${name}'` : `${name}'s`);
 import { useGameArt } from "./game-art";
@@ -32,7 +33,7 @@ import { useRegisterWeekShow } from "../sports/week-show";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { BookOpen, ChartColumn, ChevronRight, ListOrdered, LogOut, SlidersHorizontal } from "lucide-react";
-import { lockTime } from "../clock";
+import { lockOf, lockTime } from "../clock";
 import { JoinStart } from "../couch/join-game";
 import { setCouch, useHome, couches, useAfterCouch, useAfterReveal, useEpisodeGames, useGameQuestions, useLeagueRoles, useLeagueTwist, useSeasonDraft, useSeasonGame, useSeasonWaivers, useCouchGames, useLeaguesNow, type GameView } from "../data";
 import { useNav } from "../nav";
@@ -164,6 +165,7 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
   const couchId = show.couch?.id ?? null;
   // Theirs, and on none of their couches (docs/PLAN-ways-in.md): it isn't theirs to send on, and leaving it asks no couch.
   const guest = !!show.games.find((x) => x.leagueId === g.leagueId)?.guest;
+  const nav = useNav();
   const settingsPage = useGameSettingsPage();
   const scoring = useScoringPage();
   // Your move in this game, as the Games tab's card says it (the draft and the mid-season draft included).
@@ -186,7 +188,7 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
     show: show.header?.show.name ?? "",
     words: show.words,
     sport: show.header?.sportsLeague ?? null,
-    next: show.upNext ? { number: show.upNext.number, airsAt: show.upNext.airAt } : null,
+    next: show.upNext ? { number: show.upNext.number, airsAt: show.upNext.airAt && new Date(lockOf(show.upNext)!).toISOString() } : null,
     when,
     move: mv ? { kind: mv.kind, title: mv.title, line: mv.line, due: mv.due, go: mv.go } : null,
     line: inShowWords(x.short, show.words),
@@ -320,17 +322,22 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
     const q = asks?.length === 1 && (asks[0].pick ?? 1) > 1 ? asks[0] : null;
     const ids = q && Array.isArray(q.mine) ? (q.mine as unknown[]).filter((x): x is string => typeof x === "string") : [];
     if (!q || !ids.length) return null;
-    const known = q.verdict?.state === "known" ? q.verdict.right : null;
+    const v = q.verdict?.state === "known" ? q.verdict : null;
+    // What they do adds up (Pick a few): each one's own number, nobody right or wrong.
+    const sum = q.settle?.by === "stat" && q.settle.take === "sum";
+    const known = v && !sum ? v.right : null;
     return ids.map((id) => {
       const f = q.faces?.find((x) => x.id === id);
-      return { id, name: f?.name ?? "someone", photo: f?.photo ?? null, right: known ? known.includes(id) : null, points: q.points, stat: pickStats?.[id] ?? null };
+      return { id, name: f?.name ?? "someone", photo: f?.photo ?? null, right: known ? known.includes(id) : null, points: q.points, ...(sum ? { scored: v ? (v.worth?.[id] ?? 0) : null } : {}), stat: pickStats?.[id] ?? null };
     });
   })();
   const severalPicks =
     asks?.length === 1 && asks[0].answer === "bracket"
       ? `${asks[0].points} ${asks[0].points === 1 ? "point" : "points"} for each one right in the first round${asks[0].rounds === "same" ? " and every round after" : ", double each round after"}.`
       : asks?.length === 1 && (asks[0].pick ?? 1) > 1
-        ? `${asks[0].points} ${asks[0].points === 1 ? "point" : "points"} for each one right.`
+        ? asks[0].settle?.by === "stat" && asks[0].settle.take === "sum"
+          ? "What they do adds up."
+          : `${asks[0].points} ${asks[0].points === 1 ? "point" : "points"} for each one right.`
         : null;
   // A one-game sports game of one question (a side, over/under, yes/no, a choice): its page is the game (sports/sport-game-page.tsx).
   const sportQ = sportTitle && sportLeague && singleGame ? sportOneQuestion(asks) : null;
@@ -463,13 +470,16 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
   const calledOff = asks?.length === 1 && asks[0].verdict?.state === "off" && asks[0].verdict.sat ? `Called off · ${asks[0].verdict.why.split(":")[0]}` : null;
   const sportFinal =
     sportLeague && singleGame && !wg.squares && wg.over && wg.you
-      ? calledOff ?? oneGameFinal(wg, picksRow?.every((p) => p.right !== null) ? `${picksRow.filter((p) => p.right).length} of ${picksRow.length} right` : teamRow ? `${num(wg.you.total)} points` : null, !!teamRow)
+      ? calledOff ?? oneGameFinal(wg, picksRow?.every((p) => p.right !== null) ? `${picksRow.filter((p) => p.right).length} of ${picksRow.length} right` : teamRow || picksRow?.some((p) => "scored" in p) ? `${num(wg.you.total)} points` : null, !!teamRow)
       : null;
   // Round e3b, the reveal (docs/design-round/e3b-reveal-spec.md): at your own pace your move for the episode comes before its reveal.
   // While it's undone the move is the card's primary and the reveal asks first (PaceAsk: have you started it?); once it's in, the
   // reveal is primary again with the move's line beside it.
   const moveWord = paced ? moveWordOf(wg) : null;
   const moveDue = !!moveWord && !movedIn(wg);
+  // A team to pick, or the teams to draw, is due whether you've started the episode or not; any other move closed as you started it.
+  const first = moveWord === "team" || moveWord === "draft";
+  const started = paced && wg.watching === wg.catchUp!.week;
   // Every Reveal asks first (the user, 2026-12-18): with your move undone, have you started it (PaceAsk); with it in, watched all of
   // it (RevealAsk, as Tonight's control asks).
   const [asking, setAsking] = useState<"move" | "watched" | null>(null);
@@ -478,7 +488,9 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
   // A show's, at your own pace: the reveal itself, as Tonight's I've seen it plays it (a note said "revealed" and the page changed under it).
   const pacedReveal = usePaceReveal(show, paced && !sportLeague ? paceRevealOf(show, wg) : null);
   const epShort = revealEp !== null ? epName(show.words, revealEp, "short") : "";
-  const toMove = () => goToMove(wg, seasonId);
+  const toMove = () => (moveWord === "team" ? pacedReveal.pickTeam() : moveWord === "draft" ? nav.push(draftRoom(seasonId, wg)) : goToMove(wg, show));
+  // Somebody else's to draw: who, and that it comes first.
+  const theirs = moveWord === "draft" && wg.pace?.draft === "waiting" && wg.yourRole !== "commissioner" && wg.yourRole !== "admin";
   const inFlight = useRef(false);
   const revealHere = async () => {
     if (inFlight.current) return;
@@ -535,14 +547,25 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
   // A show's game, one-episode games included (slice 5: no Standings, Final with Play again); a sport's keeps today's page.
   const league = show.header?.show.kind !== "sport" && !sportLeague;
   const look = usePeopleLook(g.table.map((r) => ({ id: r.userId ?? r.playerId, name: r.name })));
+  // Your move where it isn't the yellow: in (and yours to change till you start), somebody else's to do first, or closed with nothing in as you started.
+  const moveLine = !moveWord
+    ? null
+    : !moveDue
+      ? { label: madeLabel(moveWord, epShort), go: started ? null : toMove }
+      : theirs
+        ? { label: `${wg.draftSoon?.runBy ? firstName(wg.draftSoon.runBy) : "Whoever started it"} ${wg.pace?.by === "hat" ? "draws the teams" : "starts the draft"} first`, go: null }
+        : started && !first
+          ? { label: missedMove({ kind: moveWord, ep: epShort }).title, go: null }
+          : null;
   const leagueReveal =
     week && (week.tone === "behind" || week.tone === "early") && revealEp !== null
       ? {
           early: week.tone === "early",
           busy: pacedReveal.busy,
           go: () => (paced ? pacedReveal.start() : airAsk.ask(revealEp)),
-          move: moveDue && moveWord ? { label: moveLabel(moveWord, epShort), go: toMove } : null,
-          made: !moveDue && moveWord ? { label: madeLabel(moveWord, epShort), go: toMove } : null,
+          // (Calls say when they close, on their own rows right under it.)
+          move: moveDue && moveWord && !theirs && (first || !started) ? { label: moveLabel(wg, epShort, show.words), go: toMove, line: first || moveWord === "calls" ? null : "Open until you start watching" } : null,
+          made: moveLine,
         }
       : null;
   // The title card's kicker and name, and the bar that stays once it's scrolled away says the same (lane 6 part 26: the bar said a

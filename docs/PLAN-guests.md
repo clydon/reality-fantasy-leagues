@@ -8,6 +8,7 @@
 > [guests-first-view.md](design-round/guests-first-view.md), [guests-shape.md](design-round/guests-shape.md). A show's night: the same lab (`g-*`), its seasons from `scripts/dev-test/glass-seasons.js`, its sums `glass-nights.js`. Trivia: `quiz-*`. A member's own games: `my-*`. What the user has said:
 > [PLAN-walkthrough-games.md](PLAN-walkthrough-games.md) and the two below, which win.
 > This replaces the plan of 2026-12-13; what still holds from it is under "Kept".
+> **On the page a room is a watch along** ("With Sam", "Watch along with your friends"), from branch `one-room-1` (2026-12-25; [one-room-shape.md](design-round/one-room-shape.md), "2, as built"). *Room* is the code's word and this plan's.
 
 Two doors. **gameyourshow.com/play:** somebody told you four letters; you type them with your name and you're in. No letters: play what's on, or
 start a room. **A game's link:** the first pick, then save it.

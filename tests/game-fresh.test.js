@@ -35,7 +35,7 @@ function started(id, bots = []) {
   return s;
 }
 const nobody = { query: async () => ({ rows: [{ moved: false }] }) };
-const KINDS = ["fantasy", "h2h", "outlast", "auction", "cap", "lives", "sheet", "bank", "guillotine", "objectives", "traitors"];
+const KINDS = ["fantasy", "h2h", "outlast", "auction", "cap", "lives", "picks", "sheet", "bank", "guillotine", "objectives", "traitors"];
 
 test("a tap on it is made here as the phone drew it, and what it changed, put back, is the game as it was", () => {
   let n = 0;
@@ -67,6 +67,20 @@ test("a tap on it is made here as the phone drew it, and what it changed, put ba
   assert.ok(n > 300, `${n} taps`);
 });
 
+test("any kind made into any other is that one, with nothing left of what it was", () => {
+  const { settings } = S.defaultState();
+  const read = (s) => JSON.parse(JSON.stringify(Spec.gameOf(s)));
+  const kinds = C.BASES.flatMap((b) => { const s = b.spec && C.baseSpec(b, { from: 8, to: null }, pg); return s ? [[b.id, s]] : []; });
+  const alone = new Map(kinds.map(([id, s]) => [id, read(Spec.withSpec(settings, s))]));
+  const off = [];
+  for (const [was, a] of kinds) {
+    const on = Spec.withSpec(settings, a);
+    for (const [id, b] of kinds) try { assert.deepEqual(read(Spec.withSpec(on, b)), alone.get(id)); } catch (e) { off.push(`${was} into ${id}: ${e.message.split("\n").filter((l) => /^[+-] /.test(l)).slice(0, 4).join(" ")}`); }
+  }
+  assert.ok(kinds.length > 40, String(kinds.length));
+  assert.deepEqual(off.slice(0, 12), [], `${off.length} of ${kinds.length ** 2}`);
+});
+
 test("one after another, as a sheet sends them: each on what the last one made", () => {
   const s = started("fantasy");
   const does = (t) => assert.ok(putFresh(s, t, pg, page.ctx), JSON.stringify(t));
@@ -83,8 +97,8 @@ test("one after another, as a sheet sends them: each on what the last one made",
 test("nothing that isn't one of ours, nothing that isn't a game, and no bot left with a game it can't play", () => {
   const s = started("fantasy", ["bot1"]);
   const was = JSON.stringify(s.settings);
-  assert.equal(putFresh(s, { set: ["nothing", "like", "this"] }, pg, page.ctx), false);
-  assert.equal(putFresh(s, { ask: [44, "points", 3] }, pg, page.ctx), false);
+  // What its page could never have shown: a control nobody has, a sport's on a show, a question it hasn't got, how it's run (which is the page's own to set).
+  for (const tap of [{ set: ["nothing", "like", "this"] }, { set: "size" }, { set: ["lock", "closes", "weekly"] }, { ask: [44, "points", 3] }, { drop: 44 }, { run: ["frozen", true] }, { asked: [] }]) assert.throws(() => putFresh(s, tap, pg, page.ctx), (e) => e.status === 409, JSON.stringify(tap));
   assert.throws(() => putFresh(s, { set: ["size", "each", 99] }, pg, page.ctx), /./);
   assert.throws(() => putFresh(s, { take: 4 }, pg, page.ctx), (e) => e.status === 400);
   assert.equal(JSON.stringify(s.settings), was);

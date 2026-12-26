@@ -54,6 +54,30 @@ test("whoever runs a drafted game: how many play, off the team everybody has; wh
   assert.deepEqual(heldTo(open, "join.join").only, ["open", "ask", "locked"]);
 });
 
+test("who can join is nobody's to change once the game takes nobody: somebody's out of it for good", () => {
+  const cuts = (at) => { const s = league({ played: 3 }); const g = S.gameOf(s); assert.deepEqual(S.setGame(s, { ...g, rank: { by: "standing", cut: [{ at, out: 1, tie: "keep", quiet: "cut" }] } }, { ctx: { moments: [], results: true, winner: true, roles: [], grouped: true, jury: true, phases: [] } }), []); return s; };
+  const late = cuts({ every: 6 });
+  assert.equal(S.GhostLogic.someoneOut(late), false);
+  assert.ok(isOpen(openIt(late), "join.join"), "nobody yet");
+  const out = cuts({ every: 1 });
+  out.episodes[0].scoringEvents.push({ id: "x", type: "individualImmunity", castawayId: "a" });
+  out.episodes[0].lineups = { ann: ["a", "b", "c"], bo: ["f", "g", "h"] };
+  if (S.GhostLogic.someoneOut(out)) assert.ok(!isOpen(openIt(out), "join.join"));
+  else assert.fail("the test's own game never cut anybody");
+});
+
+test("head to head with playoffs: never an end that would have them begin in what's been played, and none once they've begun", () => {
+  const duel = (rank, over = {}) => { const s = league(over); s.seasonEpisodes = 13; const g = S.gameOf(s); assert.deepEqual(S.setGame(s, { ...g, rank: { by: "matchups", ...rank } }, { ctx: { moments: [], results: true, winner: true, roles: [], grouped: true, jury: true, phases: [{ id: "merged" }] } }), []); return s; };
+  const ends = (s, o) => heldTo(openIt(s, o), "span.to")?.only ?? null;
+  assert.deepEqual(ends(duel({ playoffs: { teams: 2 } })).slice(0, 2), [4, 5], "a final alone can be the next one");
+  assert.deepEqual(ends(duel({ playoffs: { teams: 4 } })), [5, 6, 7, 8, 9, 10, 11, 12, 13, null], "two rounds: the next and the one after, at the soonest; and never a stage, whose day can move");
+  assert.deepEqual(ends(duel({})).slice(0, 2), [4, 5], "none, and it can end whenever");
+  // Ended at each of them, nothing that's been played is one of theirs.
+  for (const end of ends(duel({ playoffs: { teams: 4 } })).filter((n) => typeof n === "number")) { const s = duel({ playoffs: { teams: 4 } }, { endEpisode: end }); assert.ok(S.MatchupLogic.playoffsFrom(s) > 3, `to ${end}: from ${S.MatchupLogic.playoffsFrom(s)}`); }
+  // They've begun: it's over when they are.
+  assert.equal(ends(duel({ playoffs: { teams: 4 } }, { endEpisode: 4 }), { gone: 3 }), null);
+});
+
 test("before it's drafted, its size is the couch's to say, and where it starts is too till that's aired", () => {
   const open = openIt(league({ played: 0, drafted: false }), { schedule: schedule(0), gone: 0 });
   assert.equal(open["size.n"], true);
@@ -198,6 +222,7 @@ test("a show's somebody's out: how many swaps and how often, and who chooses fir
   applyOut(s, "always", null, PHASES, schedule());
   const has = (g) => { const x = openIt(g); return [x["waivers.swaps"], x["waivers.often"], x["replacements.first"], x["refill.first"]]; };
   assert.deepEqual(has(s), [{ min: 0, max: 3 }, undefined, undefined, undefined], "no swaps yet, and anybody can have anybody");
+  assert.deepEqual([[1, 1], [1, 0]].map(([activeSlots, benchSlots]) => has(league({ activeSlots, benchSlots }))[0].max), [2, 1], "never more than there are on a team");
   assert.equal(await said(s, (g) => applyWaiver(g, "swaps", 1)), "1 swap every 3 episodes");
   assert.deepEqual(has(s).slice(0, 2), [{ min: 0, max: 3 }, true]);
   assert.equal(await said(s, (g) => applyWaiver(g, "swaps", 2)), "2 swaps every 3 episodes");

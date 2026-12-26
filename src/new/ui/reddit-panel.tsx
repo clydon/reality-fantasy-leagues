@@ -82,7 +82,7 @@ function TakeOut({ sub, onTakeOut }: { sub: string; onTakeOut: () => Promise<unk
 }
 
 /** Over the talk, from its edge. A tap outside closes it, and so does Back. `start`: where it opens (finding a thread, with none here). */
-export function RedditPanel({ amount, setAmount, threads, dotOf, finder, start = "main", onClose }: { amount: RedditAmount; setAmount: (a: RedditAmount) => void; threads: PanelThread[]; dotOf: (sub: string) => string; finder: Finder; start?: "main" | "find"; onClose: () => void }) {
+export function RedditPanel({ amount, setAmount, threads, dotOf, finder, start = "main", onClose }: { amount: RedditAmount; setAmount: (a: RedditAmount) => void; threads: PanelThread[]; dotOf: (sub: string) => string; finder: Finder | null; start?: "main" | "find"; onClose: () => void }) {
   const [step, setStep] = useState(start);
   useSheetHistory(true, onClose);
   const [silenced, setSilenced] = useSilenced();
@@ -109,7 +109,7 @@ export function RedditPanel({ amount, setAmount, threads, dotOf, finder, start =
         data-reddit-panel={step}
         className="absolute inset-x-3 top-1 z-20 flex max-h-[calc(100%-0.5rem)] flex-col overflow-hidden rounded-[6px] bg-card shadow-[0_18px_40px_rgba(0,0,0,.55)] outline-1 -outline-offset-1 outline-border motion-safe:animate-[chat-in_.2s_cubic-bezier(.2,.8,.3,1)_both]"
       >
-        {step === "find" ? (
+        {step === "find" && finder ? (
           <FindThread
             finder={finder}
             have={threads.map((t) => ({ id: t.id, sub: t.sub, title: t.told ? t.title : null, real: t.real }))}
@@ -158,11 +158,13 @@ export function RedditPanel({ amount, setAmount, threads, dotOf, finder, start =
               )}
             </div>
           ))}
-          {!threads.length && <p className="border-t border-border py-3 text-body-small text-muted-foreground">No Reddit thread found for this one yet.</p>}
-          <button type="button" data-reddit-find onClick={() => setStep("find")} className="flex min-h-12 w-full items-center gap-3 border-t border-border text-left text-row font-semibold">
-            <Plus className="-ml-1 size-4 flex-none" aria-hidden />
-            Find another thread
-          </button>
+          {finder && !threads.length && <p className="border-t border-border py-3 text-body-small text-muted-foreground">No Reddit thread found for this one yet.</p>}
+          {finder && (
+            <button type="button" data-reddit-find onClick={() => setStep("find")} className="flex min-h-12 w-full items-center gap-3 border-t border-border text-left text-row font-semibold">
+              <Plus className="-ml-1 size-4 flex-none" aria-hidden />
+              Find another thread
+            </button>
+          )}
         </div>
         </>
         )}

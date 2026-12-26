@@ -3,6 +3,7 @@
 //
 // Spoilers: when things air and how far someone who shares it is, never a title or a result. Whoever keeps a show, or everything, to themselves is
 // simply not said (the home read leaves it out): nothing here counts who's missing.
+import { dayOnly } from "@/lib/game/day-only";
 import { addLocalDays, eveningAt, GUIDE_DAYS, guideWeek, startOfLocalDay, type GuideCard } from "@/lib/game/guide";
 import { alsoOn, dailyStreaming, type AlsoOnItem, type WeekListing } from "@/lib/game/tv-listings";
 import { hourOf } from "@/new/clock";
@@ -118,9 +119,11 @@ export function weekOn(h: Hub, home: Home, couch: Couch | null, listings: WeekLi
     const w = of.get(c.seasonId) ?? null;
     const n = c.numbers[0];
     const word = w?.word ?? "Episode";
+    // A whole season's drop, or one whose listing gives the day and no hour (lib/game/day-only.js).
+    const any = c.drop != null || dayOnly(c.at);
     const ep = c.drop ? `All ${c.drop} ${word.toLowerCase()}s` : `${word} ${n}`;
     return {
-      key: c.key, at: c.at, any: c.drop != null, live: c.live, name: w?.name ?? c.name, line: c.drop ? `${ep}, any time` : `${hourOf(c.at)}, ${ep}`, short: ep, art: w?.poster ?? c.artUrl,
+      key: c.key, at: c.at, any, live: c.live, name: w?.name ?? c.name, line: any ? `${ep}, any time` : `${hourOf(c.at)}, ${ep}`, short: ep, art: w?.poster ?? c.artUrl,
       who: c.faces.map(person).filter((p) => !p.you), yours: c.tie !== "couch", starts: n === 1, w, listing: null, n,
       plan: c.plan && { id: c.plan.id, going: c.plan.faces.map(person), mine: c.plan.you === "host" || c.plan.you === "in" },
     };

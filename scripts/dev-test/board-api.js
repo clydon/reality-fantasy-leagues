@@ -6,6 +6,8 @@
 //   const g = (await alex.read(leagueId)).body;                       the page's one read (GameBoard)
 //   const r = await alex.save(leagueId, { activeSlots: 2 });          { status, body: { board, batch } }
 //   await alex.undo(r.body.batch);
+//
+// `callAs(user, pass)` is somebody signed in: over HTTP at BASE, or, where the check was started with --here, the app's routes in this same process (in-process.js), with no server at all.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
 
 /** What each plain change is tapped as. */
@@ -46,4 +48,15 @@ function settings(call, { seasonId, couchId }) {
   };
 }
 
-module.exports = { settings, tapsOf };
+let app = null;
+/** Somebody signed in, as `settings` wants them. */
+async function callAs(user, pass) {
+  if (!process.argv.includes("--here")) return (await require("./browser").api({ user, pass, keep: true, headers: { connection: "close" } })).call;
+  app ??= require("./in-process").app({ whole: true });
+  const ask = await app.signIn(user, pass);
+  return async (method, url, body) => { const r = await ask(method, url, body); return { status: r.status, body: r.json ?? r.text }; };
+}
+/** The routes' own connections, let go: or a check that ran them never ends. */
+const closeHere = async () => void (await app?.close());
+
+module.exports = { settings, tapsOf, callAs, closeHere };

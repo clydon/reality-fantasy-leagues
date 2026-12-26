@@ -82,13 +82,21 @@ test("soccer's pick'em: a league match that ends level is a draw; a cup tie won 
   assert.deepEqual(Object.keys(shapeOf(keptDraw)), ["kind", "periods"], "a draw with no shootout keeps only its periods' ends (L4 part 2)");
 });
 
-test("pick a few: three names, each one who leads the game scoring; the 76ers' opener's tie at the top, Bermuda's winner", () => {
+/** The rule Pick a few had till 2026-12-25 (3 points for whoever has the most of a stat): games already going finish on it. */
+const mostOf = (q, stat) => ({ ...q, points: 3, settle: { by: "stat", stat, take: "most" } });
+
+test("pick a few: three names, what they do added up on the real opener; the rule before it still pays its tie at the top; Bermuda's winner", () => {
   const nba = sportOf("basketball/nba");
   const sixers = finalOf(nba, require("./fixtures/espn/nba-401909093.json"));
-  const q = spec("basketball", "pickAFew").ask[0];
+  const now = spec("basketball", "pickAFew").ask[0];
+  const q = mostOf(now, "PTS");
   const [maxey, mitchell, embiid] = ["Tyrese Maxey", "Donovan Mitchell", "Joel Embiid"].map((n) => nameOf(sixers.box, n));
   // Maxey and Mitchell tied on 32: both right, 3 points each.
   assert.deepEqual(points(q, sixers.facts, [["a", [maxey, mitchell, embiid]], ["b", [maxey, embiid, nameOf(sixers.box, "Evan Mobley")]], ["c", [embiid]]]), { a: 6, b: 3 });
+  // Added up at Yahoo's points, by hand from the box: points, 1.2 a rebound, 1.5 an assist, 3 a steal or a block, -1 a turnover.
+  const byHand = (id) => { const l = sixers.facts.games.get(1).lines[id]; const n = (k) => l[k] || 0; return n("PTS") + 1.2 * n("REB") + 1.5 * n("AST") + 3 * n("STL") + 3 * n("BLK") - n("TO"); };
+  const sum = (...ids) => Math.round(ids.reduce((t, id) => t + byHand(id), 0) * 100) / 100;
+  assert.deepEqual(points(now, sixers.facts, [["a", [maxey, mitchell, embiid]], ["c", [embiid]]]), { a: sum(maxey, mitchell, embiid), c: sum(embiid) });
   // Its pick'em: the side that won.
   assert.deepEqual(points(spec("basketball", "pickem").ask[0], sixers.facts, [["a", "20"], ["b", "5"]]), { a: 1 });
   // A field: one of three is the winner.
@@ -102,7 +110,7 @@ test("pick a few: three names, each one who leads the game scoring; the 76ers' o
   // Baseball's by total bases (derived from the plays' counts: Sport.full), the Red Sox-Yankees game's leader.
   const mlb = sportById("baseball");
   const game = finalOf(mlb, require("./fixtures/espn/mlb-401907924.json"));
-  const tb = verdictOf(spec("baseball", "pickAFew").ask[0], 1, game.facts);
+  const tb = verdictOf(mostOf(spec("baseball", "pickAFew").ask[0], "TB"), 1, game.facts);
   assert.equal(tb.state, "known");
   assert.ok(tb.value >= 4 && tb.right.length >= 1, `the most total bases: ${tb.value}`);
 });

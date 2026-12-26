@@ -459,7 +459,8 @@ test("every recorded game through the poller, in virtual time: each answer's sta
   // newest one waits its `alone` (a flag's 30 s), while the recording, knowing the next snap, holds it till 25 s before that, so
   // for a while live has it and the recording doesn't yet. Every other answer equals the recording.
   // Bills at Patriots (2026-12-06, the couch's game, recorded for round e3n): nine flags and reviews, each its 30 s.
-  const expected = { "nfl-401872958.json": 6, "nfl-401873017.json": 5, "nfl-401873105.json": 9, "college-football-401856727.json": 1, "college-football-401856835.json": 3, "nhl-401892582.json": 1 };
+  // Pick a few's two (Bears at Falcons, Titans at Bengals: tests/pick-few-real-games.test.js): theirs are flags too, and a fumble looked at again.
+  const expected = { "nfl-401872958.json": 6, "nfl-401872999.json": 8, "nfl-401873031.json": 12, "nfl-401873017.json": 5, "nfl-401873105.json": 9, "college-football-401856727.json": 1, "college-football-401856835.json": 3, "nhl-401892582.json": 1 };
   for (const { file, summary } of games) {
     const sport = sportFor(summary);
     // By the sport's own play times (college baseball's stat crew stamps its plays 12 hours early).

@@ -65,9 +65,23 @@ export async function botsAgain(client: PoolClient, leagueId: string, s: LeagueS
   }
 }
 
+/** Whether it's something this game's page could have shown: a control of something it has, one of its questions. (Whether it can be put to that is our check's to say. How many swaps is there to be set
+ *  whether or not anybody's replaced.) */
+function shown(spec: Spec, tap: Tap, pg: PageFacts): boolean {
+  if ("run" in tap || "asked" in tap) return false;
+  if ("set" in tap) {
+    if (!Array.isArray(tap.set)) return false;
+    const [change, control] = tap.set.map(String);
+    const has = change === "waivers" || !!(C.changeById(change) as unknown as { on?: (s: Spec, pg: PageFacts) => boolean } | null)?.on?.(spec, pg);
+    return C.controlsFor(spec as C.Spec, change, pg).some((c) => c.id === control && (has || c.asleep));
+  }
+  if ("ask" in tap) return Array.isArray(tap.ask) && !!(spec.ask ?? [])[tap.ask[0]] && C.questionControls(spec.ask[tap.ask[0]], pg).some((c) => c.id === tap.ask[1]);
+  return !("drop" in tap) || !!(spec.ask ?? [])[tap.drop];
+}
 /** One tap, made on the game as it's stored. False where it changed nothing. */
 export function putFresh(s: LeagueState, tap: Tap, pg: PageFacts, ctx: SpecContext): boolean {
   const spec = StateLogic.gameOf(s) as unknown as Spec;
+  if (!shown(spec, tap, pg)) throw new HttpError(409, "This game hasn’t got that");
   let next: Spec;
   try {
     next = tapped(C, { spec: structuredClone(spec), run: { pace: "live", lock: null, hidden: null }, offered: [] }, tap, pg).spec;

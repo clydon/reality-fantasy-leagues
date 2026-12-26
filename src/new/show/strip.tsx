@@ -2,13 +2,14 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, ChevronRight, Hourglass, Lock, Plus } from "lucide-react";
-import { lockTime } from "../clock";
+import { lockOf, lockTime, shutBy } from "../clock";
 import type { Move } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { draftRoomPage, draftSoonWords, draftWhen, startWords } from "./draft-words";
 import type { ShowData } from "../screens/show-space";
-import { epName, unbroken } from "@/lib/game/show-words";
+import { epName, unbroken, yourTeam } from "@/lib/game/show-words";
+import { sheetAsk } from "@/lib/game/glance";
 import { dueTitle, missedMove } from "@/lib/game/due-words.js";
 import { pickAsk } from "@/lib/game/move-words.js";
 import { ownName } from "../games";
@@ -151,7 +152,7 @@ function nightState(show: ShowData, open: Move[]): StripState | null {
   if (n == null && up?.live) {
     const groups = nightGroups(show, up.number, new Set()).filter((g) => g.locked);
     if (!groups.length) return null;
-    return { tone: "locked", tag: epName(show.words, up.number, "tag"), ...(missedWords(show, up.number, groups) ?? { title: "Locked at airtime", line: null }), open: { tab: groups[0].tab, leagueId: groups[0].leagueId }, night: { groups, episode: up.number, onAir: true, name: epName(show.words, up.number, "long") } };
+    return { tone: "locked", tag: epName(show.words, up.number, "tag"), ...(missedWords(show, up.number, groups) ?? { title: `Locked at ${shutBy(up.locksAt)}`, line: null }), open: { tab: groups[0].tab, leagueId: groups[0].leagueId }, night: { groups, episode: up.number, onAir: true, name: epName(show.words, up.number, "long") } };
   }
   return null;
 }
@@ -215,7 +216,7 @@ function paceSay(show: ShowData, g: GameView): { verb: string; game: string } {
   const m = show.moves.find((x) => x.leagueId === g.leagueId && isRequired(x) && x.kind !== "pickup");
   if (m) return restOf(show, [m])[0];
   const w = moveWordOf(g);
-  return { verb: w === "bets" ? "Place your bets" : w === "answers" ? "Answer your questions" : g.lineup && !g.pick ? "Set your lineup" : "Pick who stays", game: ownName(g) };
+  return { verb: w === "bets" ? "Place your bets" : w === "answers" ? (sheetAsk(g.sheet, g.sheet?.of ?? 0, g.sheet?.answered ?? 0) ?? "Answer your questions") : w === "calls" ? "Make your calls" : g.lineup && !g.pick ? "Set your lineup" : "Pick who stays", game: ownName(g) };
 }
 
 /** A night closed to you with nothing of yours in: what happened, which game, and what's next. No blame, and nothing to tap that can't be done. */
@@ -265,7 +266,7 @@ export function stripState(show: ShowData): StripState | null {
   const paceDue = isSport(show)
     ? []
     : (show.play ?? []).flatMap((g) => {
-        const m = g.yourRole ? paceMove(g, (k) => epName({ ...show.words, ep: show.words.episode }, k, "short"), { draftHref: page(g) }) : null;
+        const m = g.yourRole ? paceMove(g, (k) => epName({ ...show.words, ep: show.words.episode }, k, "short"), { draftHref: page(g), own: yourTeam(show.words) }) : null;
         return m?.due ? [{ g, m }] : [];
       });
   // Behind in a game played together, your week locked and a later lineup still open (E3, BACKLOG 448): its deadline, to the game page
@@ -324,7 +325,7 @@ export function stripState(show: ShowData): StripState | null {
     const more = mine.length + open.length + paceDue.length - 1;
     // A game of questions' move (round e3b, the reveal: its bets or answers, seen since movedIn reads its sheet), in its own words: its
     // sheet over the screen you're on, in a moves run (never the game page beside its Reveal: the user, 2026-12-19).
-    const sheetMove = ["bets", "answers"].includes(moveWordOf(g) ?? "");
+    const sheetMove = ["bets", "answers", "calls"].includes(moveWordOf(g) ?? "");
     const say = paceSay(show, g);
     return {
       tone: "due",
@@ -386,16 +387,16 @@ export function stripState(show: ShowData): StripState | null {
     const rest = titles.length - two;
     const title = titles.slice(0, two).join(" · ") + (rest > 0 && isSport(show) ? ` · ${rest} more` : "");
     const dues = open.map((m) => (m.deadline ? Date.parse(m.deadline) : null)).filter((d): d is number => d != null);
-    const first = dues.length ? Math.min(...dues) : up?.airAt ? Date.parse(up.airAt) : null;
+    const first = dues.length ? Math.min(...dues) : lockOf(up);
     // A move for an episode already out (a claim after Ep 5) is tagged by its deadline's day, as Home's plate tags it (lane 3 part 5:
     // Home's "TUE" and Tonight's "EP 5" for one deadline).
-    const dayTag = n != null && up && n !== up.number && dues.length ? new Date(Math.min(...dues)).toLocaleDateString("en-US", { weekday: "short" }) : null;
+    const dayTag = n != null && up && n !== up.number && dues.length ? new Date(Math.min(...dues) - 1).toLocaleDateString("en-US", { weekday: "short" }) : null;
     // A due move whose game waits on results you haven't revealed comes after the reveal (the control holds it, and the yellow).
     const waitsOn = open.map((m) => (m.late ? null : (show.play?.find((g) => g.leagueId === m.leagueId)?.revealFirst ?? null))).find((x) => x != null) ?? null;
     if (!isSport(show)) {
       const lead = open.find((m) => m.kind === "draftTurn") ?? open[0];
       const own = lead.kind !== "pickup" && !!show.play?.find((g) => g.leagueId === lead.leagueId)?.ownPace;
-      const at = lead.deadline ? Date.parse(lead.deadline) : lead.kind === "pickup" ? null : up?.airAt ? Date.parse(up.airAt) : null;
+      const at = lead.deadline ? Date.parse(lead.deadline) : lead.kind === "pickup" ? null : lockOf(up);
       // (Not until the games have loaded: before that a game's pace isn't known, as below.)
       const paceMoves: DueMove[] = paceDue.map(({ g, m }) => ({ kind: "draft", leagueId: g.leagueId, title: m.title }));
       const words = dueWords(show, [...dueMoves(show, open), ...paceMoves], { by: at != null && show.play != null ? lockTime(at) : null, own, after: waitsOn != null ? epName(show.words, waitsOn, "short") : null });
@@ -456,7 +457,7 @@ export function stripState(show: ShowData): StripState | null {
   // The air time is the control's: the strip says until when in words (R1: each fact once).
   // At your own pace a move waits until you start watching, never airtime (E3, BACKLOG 448).
   // Playing together, the lock in its one form (round e3r §8; e3p's "words agree" check: "until it airs" beside "Locks Wed 8:19 AM").
-  const line = others.every((g) => g.ownPace) ? "Change anything until you start watching" : up.airAt ? `Change anything until ${lockTime(Date.parse(up.airAt))}` : "Change anything until it airs";
+  const line = others.every((g) => g.ownPace) ? "Change anything until you start watching" : up.airAt ? `Change anything until ${lockTime(lockOf(up)!)}` : "Change anything until it airs";
   return { tone: "set", tag: epName(show.words, up.number, "tag"), title: `All set for ${epName(show.words, up.number, "short")}`, line };
 }
 

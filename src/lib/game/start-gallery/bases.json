@@ -2516,8 +2516,8 @@
    "id": "s-few",
    "cat": "pools",
    "name": "Pick a few",
-   "plain": "Pick 3 to score most",
-   "about": "Pick three players; their points are yours.",
+   "plain": "Any 3: their points add up",
+   "about": "Pick any three players; their fantasy points are yours.",
    "effort": "3 picks a game",
    "len": "1 game",
    "ref": "basketball.json pickAFew"

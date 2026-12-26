@@ -27,6 +27,7 @@ const Wallet = require('../wallet/index.js');
 /** A waiver feel's name, as Manage this game says it (settings Round 0's names; backstage-games.ts FEEL_NAMES). */
 const FEEL_NAMES = { casual: 'Relaxed', balanced: 'Standard', competitive: 'Strict' };
 const DATA = require('./bases.json');
+const Few = require('../../sports/few-counts.js');
 /** A moment's points as the maker's Scoring page steps them: halves, −20 to +20. */
 const { MOMENT_POINTS } = require('../moment-points.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
@@ -2103,7 +2104,8 @@ const QUESTION_CONTROLS = [
   segment('answer', 'Answered with', 'ask.answer', [['yesNo', 'Yes or no'], ['person', 'Somebody']], 'yesNo', { when: (q) => q.own === true && isObj(q.settle) && q.settle.by === 'moment', read: (q) => q.answer, write: (q, v) => ({ ...q, answer: v, settle: { ...q.settle, take: OWN_TAKE[v] } }) }),
   segment('asked', 'Asked', 'ask.asked', [['each', 'Each episode'], ['once', 'Once'], ['every', 'Every few episodes'], ['phase', 'Each stage']], 'each', { read: (q) => q.asked || 'once', write: (q, v) => ({ ...q, asked: v, ...(v === 'every' ? { every: 2 } : {}) }) }),
   segment('closes', 'Open until', 'ask.closes', [['start', 'It starts'], ['finale', 'The finale starts']], 'start', { read: (q) => q.closes || 'start', write: (q, v) => ({ ...q, closes: v }) }, true),
-  chips('points', 'Worth', [[1, '1'], [2, '2'], [3, '3'], [5, '5']], { min: 0, max: S.MAX_QUESTION_POINTS }, 2, { read: (q) => q.points, write: (q, v) => ({ ...q, points: v }) }),
+  // (Pick a few adds up what its people do: nobody's right, so there's nothing it's worth to be.)
+  chips('points', 'Worth', [[1, '1'], [2, '2'], [3, '3'], [5, '5']], { min: 0, max: S.MAX_QUESTION_POINTS }, 2, { when: (q) => !addsUp(q), read: (q) => q.points, write: (q, v) => ({ ...q, points: v }) }),
   stepper('pick', 'How many to name', [1, S.MAX_PICK], 1, { read: (q) => q.pick || 1, write: (q, v) => ({ ...q, pick: v }) }, true),
   segment('from', 'From', 'ask.from', [['cast', 'Everyone still in'], ['team', 'Your own team']], 'cast', { read: (q) => q.from || 'cast', write: (q, v) => ({ ...q, from: v }) }, true),
   segment('each', 'Ask it about', 'ask.each', [['person', 'Each person still in'], ['game', "Each game of the week"]], null, { read: (q) => q.each || null, write: (q, v) => ({ ...q, each: v || undefined }) }, true),
@@ -2172,12 +2174,41 @@ const QUESTION_CONTROLS = [
       void ways;
       return { ...q, ...(q.own ? {} : { ask: wayWords(q.ask, was && was.word, now && now.word) }), settle: now ? { ...settle, ways: [...now.exits] } : settle };
     } },
+  // The user, 2026-12-25: a sport's Pick a few adds up what your people do, by fantasy points or by one stat (sports/few-counts.js).
+  { id: 'counts', label: 'What counts', kind: 'segment', vocab: null, options: [], def: 'fantasy', more: false,
+    when: (q, pg) => addsUp(q) && !!fewSport(pg),
+    optionsFor: (pg, q) => [...Few.fewCounts(fewSport(pg)).map((c) => [c.id, c.label]), ...(Few.fewCountOf(fewSport(pg), q && q.settle && q.settle.points) ? [] : [['own', 'Your own']])],
+    read: (q, pg) => { const c = Few.fewCountOf(fewSport(pg), q.settle.points); return c ? c.id : 'own'; },
+    write: (q, v, pg) => {
+      const c = Few.fewCounts(fewSport(pg)).find((x) => x.id === v);
+      return c ? withTable(q, c, pg) : q;
+    } },
+  { id: 'catch', label: 'Scoring', kind: 'segment', vocab: null, options: Few.KINDS.map(([id, label]) => [id, label]), def: 'half', more: false,
+    when: (q, pg) => addsUp(q) && fewSport(pg) === 'football' && (Few.fewCountOf('football', q.settle.points) || {}).id === 'fantasy',
+    read: (q) => { const r = Number(q.settle.points.REC || 0); return (Few.KINDS.find(([, , n]) => n === r) || ['own'])[0]; },
+    write: (q, v) => {
+      const k = Few.KINDS.find(([id]) => id === v);
+      if (!k) return q;
+      const { REC, ...rest } = q.settle.points;
+      void REC;
+      return { ...q, settle: { ...q.settle, points: k[2] ? { ...rest, REC: k[2] } : rest } };
+    } },
   { id: 'line', label: 'The line', kind: 'stepper', vocab: null, range: [0.5, 9999.5], step: 1, def: 2.5, more: false,
     when: (q) => q.answer === 'overUnder' && typeof q.line === 'number',
     read: (q) => q.line,
     // Always a half, so nobody pushes: 5 is 5.5.
     write: (q, v) => ({ ...q, line: halfLine(v) }) },
 ];
+/** A question whose people's stats add up (a sport's Pick a few). */
+const addsUp = (q) => isObj(q) && isObj(q.settle) && q.settle.by === 'stat' && q.settle.take === 'sum' && isObj(q.settle.points);
+/** Which sport a page is, where it has a Pick a few: its context's (specContextOf). */
+const fewSport = (pg) => { const id = pg && pg.sport && pg.ctx && pg.ctx.sport; return id && Few.fewCounts(id).length ? id : null; };
+/** A question on another table of points, its own words after it. */
+function withTable(q, c, pg) {
+  const { byPosition, ...settle } = q.settle;
+  void byPosition;
+  return { ...q, ...(q.own ? {} : { ask: Few.fewAsk(fewSport(pg), c.points, q.pick || 1) }), settle: { ...settle, points: { ...c.points }, ...(c.byPosition ? { byPosition: clone(c.byPosition) } : {}) } };
+}
 /** The most an over/under's line goes to (yards, minutes: a season's total passing yards). */
 const MAX_LINE = 9999.5;
 /** A line as a half, at least 0.5 (B0: an over/under never ties). */
@@ -2205,6 +2236,7 @@ function whomWords(q, pg) {
  *  "Played an idol or advantage, by Kristin: over or under 0.5 times?", "How many times: Found an idol?". A question in its own
  *  words (`own`: B0's own question) keeps them. */
 function askWords(q, pg) {
+  if (addsUp(q) && !q.own && fewSport(pg)) return Few.fewAsk(fewSport(pg), q.settle.points, q.pick || 1);
   if (!counted(q) || q.own) return q.ask;
   const st = q.settle;
   const m = isVotes(q) ? null : ((pg && pg.moments) || []).find((x) => x.id === st.moment);
@@ -2577,6 +2609,8 @@ function reachWith(k, takes, sense, at = { nums: [], stages: [] }) {
     const options = (k.options || []).filter(([v, , note]) => v === was || (note !== 'Coming' && holds(v)));
     return { options, other: k.other && typeof was === 'number' ? between(k.other) : null, say: options.length < (k.options || []).length ? say : null };
   }
+  // On or off, and only ever as it is: there's nothing to choose.
+  if (k.kind === 'switch' && !holds(!was)) return null;
   return {};
 }
 
@@ -2584,7 +2618,8 @@ function reachWith(k, takes, sense, at = { nums: [], stages: [] }) {
  * What a control can really be put to in this game, on this couch and with what's left of the season: a value somebody can reach is always a game that
  * works. Asked of our own check, never kept by hand, so a kind of game nobody's made yet is held too: each value set, fitted as a tap fits it, read back
  * as itself and checked. A stepper's `min` and `max`; a list's `options` that hold; an amount's own number between `other`'s two (halves where it steps
- * by them). `say`: why it stops at its most, in a few words, where a couch, a cast or the season is why. Null for a control this game hasn't got.
+ * by them). `say`: why it stops at its most, in a few words, where a couch, a cast or the season is why. Null for a control this game hasn't got, and for a
+ * switch that can only be as it is.
  */
 function reachOf(spec, id, controlId, pg) {
   const k = controlsFor(spec, id, pg).find((x) => x.id === controlId);

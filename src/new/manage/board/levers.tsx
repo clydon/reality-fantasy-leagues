@@ -141,7 +141,8 @@ export function Lever({ s, pg, change, c, onSet, held = null, fixed = false, mov
       </Frame>
     );
   }
-  if (c.kind === "switch" || (c.options?.length === 2 && c.options.every(([o]) => typeof o === "boolean"))) return <Toggle on={!!v} name={name} moved={moved} data={key} onClick={() => onSet(!v)} />;
+  // (One that can only be as it is isn't a switch.)
+  if (c.kind === "switch" || (c.options?.length === 2 && c.options.every(([o]) => typeof o === "boolean"))) return !held && (!reach || (reach.options && reach.options.length < 2)) ? null : <Toggle on={!!v} name={name} moved={moved} data={key} onClick={() => onSet(!v)} />;
   // More than one thing at once, or its own words: under its name, as wide as the sheet; under a row that's said its name, by itself.
   const list = () => {
     const it = { change, c, name, onSet, reach: { ...(reach ?? {}), ...(held?.only ? { only: [...held.only] } : {}) } };

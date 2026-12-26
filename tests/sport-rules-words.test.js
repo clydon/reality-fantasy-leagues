@@ -14,7 +14,8 @@ const football = require("../src/lib/sports/defaults/football.json");
 
 const TOURNAMENT = { part: { singular: "tournament", plural: "tournaments" } };
 const bracket = (span) => ({ ...structuredClone(tennis.specs.bracket.spec), span });
-const pickAFew = () => structuredClone(football.specs.pickAFew.spec);
+/** The rule it had till 2026-12-25: 3 points for whoever has the most (games already going finish on it). */
+const pickAFew = () => { const s = structuredClone(football.specs.pickAFew.spec); return { ...s, ask: [{ ...s.ask[0], ask: "Pick three: who has the most receiving yards?", points: 3, settle: { by: "stat", stat: "RECYDS", take: "most" } }] }; };
 
 test("a bracket's draw by its label, else the draw: never its key", () => {
   const without = describeSpec(bracket({ from: 1, to: null }), TOURNAMENT).rules.join(" ");
@@ -57,16 +58,16 @@ test("an event's number is its name; a team's game keeps its number", () => {
   assert.equal(inShowWords("From Episode 11", team), "From Week 11");
 });
 
-test("Pick a few's gallery words pay as its game does (release 1.1, the NBA live test): three points for each one who tops it", () => {
+test("Pick a few's gallery words pay as its game does (release 1.1, the NBA live test): their fantasy points add up (2026-12-25)", () => {
   const { sportBase, sportSpec } = require("../src/lib/game/start-gallery/sports.js");
   for (const league of ["basketball/nba", "football/nfl", "hockey/nhl", "baseball/mlb"]) {
     const b = sportBase("sp-pick-a-few", league);
-    // The gallery said "Three points if one of them is the top scorer"; the page and the engine pay each pick that tops the game.
-    assert.match(b.about, /Three points for each one /, league);
-    assert.doesNotMatch(b.about, /if one of them/, league);
+    assert.match(b.about, /Their fantasy points add up/, league);
+    assert.doesNotMatch(b.about, /if one of them|for each one/i, league);
     const spec = sportSpec("sp-pick-a-few", league, { from: 1, to: 1 });
     assert.ok(spec, `${league}: a one-game spec, which This game's square and the team route set up`);
-    assert.equal(spec.ask[0].points, 3, league);
-    assert.match(describeSpec(spec, TOURNAMENT).rules.join(" "), /3 points for each one right/, league);
+    assert.equal(spec.ask[0].settle.take, "sum", league);
+    assert.match(describeSpec(spec, TOURNAMENT).rules.join(" "), /their fantasy points add up\. You can pick the same ones/, league);
+    assert.doesNotMatch(describeSpec(spec, TOURNAMENT).rules.join(" "), /for each one right/, league);
   }
 });

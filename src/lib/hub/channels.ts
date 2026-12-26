@@ -4,6 +4,7 @@
 //
 // Spoilers: a mark is someone's who shares it (the home read leaves out the rest), and an episode past mine is a number and who, never what.
 // A sport's channels, and each league's line, are ./sports.ts's: hubOf puts them in the row beside the shows', by the same rules.
+import { dayOnly } from "@/lib/game/day-only";
 import { frameWindow, splitFrame } from "@/lib/art-frame";
 import { SETTLED_MS } from "@/lib/game/chat-fold";
 import { allOutWords, epCount, showWords } from "@/lib/game/show-words";
@@ -342,7 +343,7 @@ function watchOf(raw: Raw, home: HomeShow | null, people: { p: Person; at: Recor
 const seated = (w: Watch) => !!w.home?.games.some((g) => !!g.yourRole);
 /** On this minute, and yours to be in: one you're up to (someone six behind has their own to watch first). */
 const liveFor = (w: Watch) => !!w.next?.live && w.yours && w.left <= 1;
-const startsSoon = (w: Watch, now: number) => w.next?.at != null && w.next.at > now && w.next.at - now < SOON && w.left === 0;
+const startsSoon = (w: Watch, now: number) => w.next?.at != null && !dayOnly(w.next.at) && w.next.at > now && w.next.at - now < SOON && w.left === 0;
 /** The first one you haven't seen. */
 const firstOf = (w: Watch) => (w.home?.show.kind === "talk" ? w.out : w.mine! + 1);
 const plays = (w: Watch) => w.games.some((g) => g.plays !== false);
@@ -804,7 +805,7 @@ export function stopsOf(w: Watch, here: Now[], now: number): Stop[] {
   const dot = (key: string, n: number, label: string, solid: boolean): Stop => ({ key, who: [], label, ep: null, dot: { n, solid } });
   if (on > top) stops.push(dot("on", on, "On now", true));
   else if (w.out > top && stops.length < 4) stops.push(dot("out", w.out, "Out now", true));
-  else if (w.next?.at != null && w.next.at > now && w.out > 0 && stops.length < 4) stops.push(dot("next", w.next.n, dayDiff(w.next.at, now) === 0 ? hourOf(w.next.at) : shortDay(w.next.at, now), false));
+  else if (w.next?.at != null && w.next.at > now && w.out > 0 && stops.length < 4) stops.push(dot("next", w.next.n, dayDiff(w.next.at, now) !== 0 ? shortDay(w.next.at, now) : dayOnly(w.next.at) ? "Today" : hourOf(w.next.at), false));
   return stops;
 }
 

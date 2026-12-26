@@ -8,7 +8,6 @@ import {
   useAfterWatching,
   useCatalog,
   useCurrentCouch,
-  useFill,
   useHome,
   watching,
   type CatalogSeason,
@@ -18,14 +17,14 @@ import {
 } from "../data";
 import { paths } from "../routes";
 import { useNav } from "../nav";
-import { CallSheet, useFillPaste, useFillSync } from "../show/getting-ready";
-import { Btn, BtnLink } from "../ui/parts";
+import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { useAction } from "../ui/busy";
 import { toast } from "../ui/toast";
 import { AddNewBlock, ListingsCredit, ScopeSwitch, SearchNote, ShowGroups, SuggestionCard, whenLine, useShowSearch, type SearchRow } from "./search";
 import { CouchFollows, LeagueTiles, SportsCard, SportsRows, useCouchFollows, useRankedSports, useTeamSearch, type TeamPick } from "../sports/search";
-import { useAddIt, type Adding } from "./add-it";
+import { useAddIt, type Adding, type Head } from "./add-it";
+import { useAdded, type Added } from "./added";
 import type { WhereSeason } from "./where";
 import type { At } from "./ladder";
 import { useSaveWhere } from "./where-save";
@@ -193,8 +192,8 @@ type Step =
   | { kind: "name"; name: string }
   // A team or a league the search found (U1's sports slice): its season, Play the next game and Start a game…
   | { kind: "league"; league: string; leagueName: string }
-  // Added: Getting it ready plays (show/getting-ready.tsx) while its rules, cast and episodes come in.
-  | { kind: "ready"; seasonId: string; label: string }
+  // Added: what's being looked up for it, under the same head (added.tsx).
+  | ({ kind: "ready" } & Added)
   | null;
 
 function AddShowSheet({ open, scope: firstScope, onOpenChange }: { open: boolean; scope?: SearchScope; onOpenChange: (o: boolean) => void }) {
@@ -272,17 +271,17 @@ function AddShowSheet({ open, scope: firstScope, onOpenChange }: { open: boolean
 
   // Added: it gets ready by itself (Getting it ready: its rules, its cast, then the episodes that are out), and
   // the sheet plays it; with nothing to get, the toast as before.
-  const done = async (label: string, ready: boolean, seasonId: string) => {
+  const done = async (label: string, ready: boolean, seasonId: string, head: Head | null = null) => {
     await refresh();
     const f = await fill.start(seasonId).catch(() => null);
     if (f && (f.status === "going" || f.status === "stuck")) {
       qc.setQueryData(["new-design", "fill", seasonId], f);
-      return setStep({ kind: "ready", seasonId, label });
+      return setStep({ kind: "ready", seasonId, label, head });
     }
     toast(`${label} added to your shows${ready ? "" : " · not a game yet"}`);
     setStep(null);
   };
-  const addSeason = async (s: WhereSeason, ready: boolean, seen: number, priv = false) => {
+  const addSeason = async (s: WhereSeason, ready: boolean, seen: number, priv = false, head: Head | null = null) => {
     try {
       await watching.follow(s.seasonId, { following: true, seenThrough: seen, ...(priv ? { private: true } : {}) });
     } catch (e) {
@@ -292,13 +291,13 @@ function AddShowSheet({ open, scope: firstScope, onOpenChange }: { open: boolean
       if (status === 404 && s.tvmazeId) {
         void qc.invalidateQueries({ queryKey: ["new-design", "catalog"] });
         const r = await watching.add({ listing: s.tvmazeId, seenThrough: seen, private: priv });
-        return done(r.label, r.ready, r.seasonId);
+        return done(r.label, r.ready, r.seasonId, head);
       }
       // You play it: it's followed, and where you are moves with your games.
       if (status !== 409) throw e;
       await watching.follow(s.seasonId, { following: true, ...(priv ? { private: true } : {}) });
     }
-    await done(s.label, ready, s.seasonId);
+    await done(s.label, ready, s.seasonId, head);
   };
   // A season on your list still opens (the user, 2026-11-05): it says so there, and its show's other seasons can be picked from it.
   const pickSeason = (s: WhereSeason, ready: boolean, more = false) => {
@@ -316,40 +315,38 @@ function AddShowSheet({ open, scope: firstScope, onOpenChange }: { open: boolean
   const it = useAddIt(step?.kind === "season" || step?.kind === "listing" ? step : null, {
     onPick: pickOther,
     onGo: () => onOpenChange(false),
-    onAdd: async (seen, priv) => {
-      if (step?.kind === "season") return addSeason(step.s, step.ready, seen, priv);
+    onAdd: async (seen, priv, head) => {
+      if (step?.kind === "season") return addSeason(step.s, step.ready, seen, priv, head);
       if (step?.kind !== "listing") return;
       const r = await watching.add({ listing: step.hit.tvmazeId, ...(step.season != null ? { season: step.season } : {}), seenThrough: seen, private: priv });
-      await done(r.label, r.ready, r.seasonId);
+      await done(r.label, r.ready, r.seasonId, head);
     },
   });
+  const added = useAdded(step?.kind === "ready" ? step : null, () => onOpenChange(false));
+  /** A sheet that's all one show: being added, or just added. */
+  const one = it ?? added;
   const pick = (r: SearchRow) => {
     if (r.kind === "season") return pickSeason(r.season, r.season.ready, r.more);
     setStep({ kind: "listing", hit: r.hit });
   };
   const title = !step
     ? "Add a show or team"
-    : step.kind === "ready"
-      ? "Looking it up"
-      : step.kind === "name"
+    : step.kind === "name"
         ? `Add ${step.name}?`
         : step.kind === "league"
           ? step.leagueName
-          : it!.title;
+          : one!.title;
   const subtitle = !step
     ? undefined
-    : step.kind === "ready"
-      ? `${step.label} is on your shows`
-      : step.kind === "name"
+    : step.kind === "name"
         ? "A show nobody here has added yet"
         : step.kind === "league"
           ? "Every game, week by week"
           : undefined;
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title={title} subtitle={subtitle} tall={!step} hero={it?.hero} foot={it?.foot} back={it ? { label: "Back to search", onClick: () => setStep(null) } : undefined}>
+    <Sheet open={open} onOpenChange={onOpenChange} title={title} subtitle={subtitle} tall={!step} hero={one?.hero} foot={one?.foot} back={it ? { label: "Back to search", onClick: () => setStep(null) } : undefined}>
       <div data-add-show={step ? step.kind : "search"}>
-        {step?.kind === "ready" && <AddedReady seasonId={step.seasonId} onDone={() => onOpenChange(false)} />}
-        {step && step.kind !== "ready" && !it && (
+        {step && !one && (
           <button type="button" onClick={() => setStep(null)} className="-ml-1 mb-2 flex h-11 items-center gap-1 text-body-small font-semibold text-muted-foreground">
             <ChevronLeft className="size-4" aria-hidden /> Back to search
           </button>
@@ -452,7 +449,7 @@ function AddShowSheet({ open, scope: firstScope, onOpenChange }: { open: boolean
             {(q.trim() ? scope !== "sports" && !folded && search.rows.some((r) => r.kind === "listing") : scope !== "sports" && !!(suggestions.length || shelves.length)) && <ListingsCredit />}
           </>
         )}
-        {it?.body}
+        {one?.body}
         {step?.kind === "name" && (
           <div data-add-name>
             <p className="text-detail leading-normal text-muted-foreground">
@@ -491,28 +488,5 @@ function ShowsFold({ n, q, loading, onOpen }: { n: number; q: string; loading: b
       </span>
       <ChevronDown className="size-4 flex-none" aria-hidden />
     </button>
-  );
-}
-
-/** Added, and getting ready (show/getting-ready.tsx): the call sheet as its rules, cast and episodes come in; Go to the show, or
- *  Continue in background (Home's poster shows it), or Done once it's all in. */
-function AddedReady({ seasonId, onDone }: { seasonId: string; onDone: () => void }) {
-  const f = useFill(seasonId).data;
-  useFillSync(seasonId, f);
-  const paste = useFillPaste(f);
-  if (!f) return <div aria-busy className="h-[220px] animate-pulse rounded-[4px] bg-background" />;
-  return (
-    <div data-added-ready={f.status}>
-      <CallSheet f={f} onPaste={paste.open} />
-      <div className="mt-5 flex flex-col gap-2">
-        <BtnLink tone="must" wide href={paths.show(seasonId)} data-added-go onClick={onDone}>
-          Go to the show
-        </BtnLink>
-        <Btn wide data-added-done onClick={onDone}>
-          {f.status === "going" ? "Continue in background" : "Done"}
-        </Btn>
-      </div>
-      {paste.sheet}
-    </div>
   );
 }

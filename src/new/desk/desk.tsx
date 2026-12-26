@@ -1,5 +1,6 @@
 "use client";
 
+import { dayOnly } from "@/lib/game/day-only";
 import { useState, type ReactNode } from "react";
 import { BookOpen, Bot, Check, CheckCheck, ChevronRight, Download, Flag, LayoutGrid, Play, RotateCcw, Search, Sparkles, Trophy, Tv, User, Users, Zap } from "lucide-react";
 import { colourOf } from "@/lib/people";
@@ -220,6 +221,7 @@ const TIME = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digi
 function whenOf(iso: string, now = new Date()) {
   const d = new Date(iso);
   const today = d.toDateString() === now.toDateString();
+  if (dayOnly(d.getTime())) return { day: today ? "Today" : d.toLocaleDateString("en-US", { weekday: "short" }), hm: "Any", ap: "time", today };
   // The parts, not a split on a space: some engines put a narrow no-break space before PM.
   const parts = TIME.formatToParts(d);
   const hm = parts.filter((p) => (p.type !== "dayPeriod" && p.type !== "literal") || p.value === ":").map((p) => p.value).join("");

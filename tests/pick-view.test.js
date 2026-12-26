@@ -18,6 +18,28 @@ const userOf = (id) => `u-${id}`;
 const rows = (s, me, mark, o = {}) => replacedRows(s, { me, mark, runs: false, userOf, now: T0, ...o });
 const say = (r) => [r.episode, r.whose.playerId, r.out.id, r.now?.id ?? null, r.how];
 
+test("no team yet, at your own pace: nobody's owed anybody and there's nothing to swap, however much of the season's in", () => {
+  const { actionItems } = require("../src/lib/game/action-items.js");
+  for (const one of [false, true])
+    for (const from of [1, 6]) {
+      const s = paced({ out: OUT, points: POINTS, marks: { ann: 0, bo: 3, cy: 0 }, one, settings: { waiverWindows: { schedule: "every", every: 1, swaps: 1 } } });
+      for (const c of s.castaways) c.ownerIds = c.ownerIds.filter((id) => id !== "ann");
+      for (const e of s.episodes) delete e.lineups.ann;
+      // (Joined where the show was for them: the episode before theirs is as far as they can have got with no team.)
+      s.players.find((p) => p.id === "ann").lateJoin = { startEpisode: from, catchingUp: true, seenThrough: from - 1 };
+      const how = `${one ? "one of a kind" : "shared"}, from Episode ${from}`;
+      assert.equal(A.window(s, "ann", from - 1, T0), null, how);
+      assert.equal(A.open(A.copyAt(s, "ann", from - 1), "ann", from - 1).count, 0, how);
+      assert.equal(pickTurn(s, "ann", from - 1, { now: T0 }), null, how);
+      assert.deepEqual(actionItems(G.viewFor(s, "ann", from - 1), "ann", T0).filter((x) => x.kind === "pickup" || x.kind === "waivers"), [], how);
+      // Nor does the app fill what isn't there, as they or anybody else goes on.
+      const was = JSON.stringify(s.castaways.map((c) => c.ownerIds));
+      A.moveOn(s, "ann", from - 1, from);
+      assert.equal(JSON.stringify(s.castaways.map((c) => c.ownerIds)), was, how);
+      assert.ok(!rows(s, "ann", from - 1).some((r) => r.whose.playerId === "ann"), how);
+    }
+});
+
 test("a turn: the gap in your team, everybody you could have with the most points first, and who comes in if you don't", () => {
   const s = league({ through: 3, out: { 3: ["c0"] }, points: { 1: [["c0", WIN]], 2: [["c12", WIN], ["c12", "idolFound"]], 3: [["c1", WIN], ["c11", WIN]] } });
   const t = pickTurn(s, "ann", 3, { now: T0 });

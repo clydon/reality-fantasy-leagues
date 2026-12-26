@@ -356,8 +356,9 @@ async function main() {
         for (const id of lg.pace.team.pool.slice(0, 5)) await e.page.locator(`[data-pace-team-pick] [data-castaway='${id}']`).click();
         await shotAs(e.page, "lineup-team-sheet");
         await e.page.locator("[data-pace-team-save]").click();
-        await e.page.locator('[data-strip="due"]').filter({ hasNotText: /Pick your team/ }).waitFor();
-        check(/lineup|starting/i.test((await e.page.locator('[data-strip="due"] [data-strip-title]').textContent()) || ""), "with a team, the strip asks for the lineup");
+        // The first of them start, as in a team picked with its game: nothing's left to do before Episode 1.
+        await e.page.locator('[data-strip="due"]').filter({ hasText: /Pick your team/ }).waitFor({ state: "detached" });
+        check((await e.page.locator('[data-strip="due"]').count()) === 0, "with a team, nothing's asked: its first ones start", await e.page.locator('[data-strip="due"]').allInnerTexts());
         await shotAs(e.page, "lineup-plate");
       } finally {
         await e.close();
@@ -367,7 +368,7 @@ async function main() {
       check(r.status === 200, "jordan picks a team", r.body);
     }
     lg = ((await jordan.call("GET", `/api/seasons/${season}/games?couch=${couch}`)).body.games || []).find((g) => g.leagueId === lineupId);
-    check(lg && !lg.pace.team && lg.lineup && lg.lineup.episode === 1, "team in: Episode 1's lineup to set", lg && { team: lg.pace.team, lineup: lg.lineup && lg.lineup.episode });
+    check(lg && !lg.pace.team && lg.lineup && lg.lineup.episode === 1 && lg.lineup.set && lg.lineup.starters.length === lg.lineup.slots, "team in: the first of them start Episode 1", lg && { team: lg.pace.team, lineup: lg.lineup });
     r = await jordan.call("PUT", `/api/leagues/${lineupId}/episodes/${lg.lineup.epId}/lineups/${lg.playerId}`, { castawayIds: lg.lineup.roster.slice(0, lg.lineup.slots) });
     check(r.status === 200, "jordan sets Episode 1's lineup (aired long ago, open in their copy)", r.body);
     r = await jordan.call("POST", `/api/seasons/${season}/catchup`, { leagueId: lineupId, couch });

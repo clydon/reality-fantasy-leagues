@@ -1,8 +1,9 @@
 // Dev-only: every change a game's settings page can make, on the real route and the stored game (src/lib/server/game-board.ts, game-set.ts), with no browser: signed in over HTTP.
 //
-//   BASE=http://localhost:3045 node scripts/dev-test/check-board-saves.js [--world=<world.json>] [--games=W1,W3] [--each=3]
+//   BASE=http://localhost:3045 node scripts/dev-test/check-board-saves.js [--world=<world.json>] [--games=W1,W3] [--each=3] [--here]
 //
-// Needs a dev server and a world up: game-types-world.js's (`--state=mid --pools --predict --pairwise`; its zt_nd_ people) or sports-cats-world.js's. For every game and everything the server
+// `--here`: no server, the routes in this process (in-process.js): the same check in a few hundred MB, from a checkout inside another too.
+// Needs a dev server (or --here) and a world up: game-types-world.js's (`--state=mid --pools --predict --pairwise`; its zt_nd_ people) or sports-cats-world.js's. For every game and everything the server
 // says is open on it, to each value it can be put to (`--each`: how many of a long list):
 //   what the phone draws the moment it's tapped (game-taps.ts) is what the server answers, part for part; nobody's points or place in what's been played moves; it's one line in Recent
 //   changes in plain words; and Undo puts the stored game back exactly: its settings and everything that's people's (their lineups, a week of replacements that's on, and what they've asked for in
@@ -18,8 +19,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { Pool } = require("pg");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src") } });
-const { api } = require("./browser");
-const { settings } = require("./board-api");
+const { callAs, closeHere, settings } = require("./board-api");
 const { gamesOf } = require("./game-board-shots");
 const C = require("../../src/lib/game/start-gallery/index.js");
 const StateLogic = require("../../src/lib/game/state-logic.js");
@@ -56,8 +56,8 @@ function tapsFor(g) {
   const out = [];
   const add = (key, to, tap) => out.push({ key, to, tap });
   for (const [key, held] of Object.entries(g.open)) {
-    // (A show's named scorings are the Scoring page's to save: `scorings` below.)
-    if (!held || key === "points") continue;
+    // (A show's named scorings are the Scoring page's to save: `scorings` below. All of a game nobody's moved in is open: check-fresh-game.js walks those.)
+    if (!held || key === "points" || key === "*") continue;
     const only = held.only ?? null;
     // A long list by its ends and its middle.
     const some = (xs) => (xs.length <= EACH ? xs : [xs[0], ...xs.slice(1, -1).filter((_, i) => i % Math.ceil((xs.length - 2) / Math.max(1, EACH - 2)) === 0), xs.at(-1)].filter((x, i, a) => a.indexOf(x) === i));
@@ -100,6 +100,8 @@ function tapBack(g, key) {
   if (key === "out") return outWay(g.spec) === "windows" ? null : { out: outWay(g.spec) };
   if (key.startsWith("span.")) return { span: { [key.slice(5)]: g.spec.span?.[key.slice(5)] ?? (key === "span.to" ? null : 1) } };
   if (key === "asked") return { asked: g.spec.ask.map((q) => q.id) };
+  // (None at all has nothing to say how often, so the catalogue has no number for it: sheets.tsx Outs reads it the same.)
+  if (key === "waivers.swaps") { const w = g.spec.extras?.waivers?.windows; return { set: ["waivers", "swaps", w && w.schedule !== "manual" ? w.swaps : 0] }; }
   const [change, control] = key.split(".");
   return { set: [change, control, C.controlsFor(g.spec, change, C.pageFacts(g.page, {})).find((c) => c.id === control)?.value] };
 }
@@ -125,12 +127,18 @@ async function main() {
   const couchOf = async (g) => (show ? world.couchId : world.games[g.id].couchId);
   const callers = new Map();
   const as = async (user, g) => {
-    if (!callers.has(user)) callers.set(user, (await api({ user, pass: PASS, keep: true, headers: { connection: "close" } })).call);
+    if (!callers.has(user)) callers.set(user, await callAs(user, PASS));
     return settings(callers.get(user), { seasonId: g.seasonId, couchId: await couchOf(g) });
   };
   try {
     for (const g of list) {
       const runs = await as(g.user, g);
+      // (A place somebody hasn't filled is filled in for them as the next one shuts, theirs to change till it airs: shut and opened again first, so that's been done before anything's looked at. Where it
+      // can't be shut by hand, a write that changes nothing.)
+      const found = (await runs.read(g.leagueId)).body;
+      const asIs = ["byhand", "join.join", "pace"].find((k) => found.open?.[k]);
+      if (asIs === "byhand") await runs.undo((await runs.tap(g.leagueId, [{ run: ["lock", found.run.lock.state === "locked" ? "auto" : "locked"] }])).body.batch);
+      else if (asIs) await runs.tap(g.leagueId, [tapBack(found, asIs)]);
       const first = (await runs.read(g.leagueId)).body;
       if (!first.spec) { check(false, `${g.id}: its settings`, JSON.stringify(first)); continue; }
       // Somebody's asked for somebody, where a week's on: what they've asked for has to be there after.
@@ -191,7 +199,7 @@ async function main() {
     }
     if (show && (!only.length || only.includes("W1"))) await whose(list.find((g) => g.id === "W1"), { as, stored, lines, world });
   } finally {
-    await pool.end();
+    await Promise.all([pool.end(), closeHere()]);
   }
   console.log(failed ? `\n${failed} FAILED, ${passed} passed` : `\nALL PASS (${passed})`);
   process.exitCode = failed ? 1 : 0;

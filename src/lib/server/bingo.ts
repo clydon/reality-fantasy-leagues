@@ -835,6 +835,9 @@ export async function leagueBingo(o: {
     from === null ? new Map<string, number>() : bingoLines(o.seasonId, userIds, { from, through, couchId: o.couchId, book: o.book, byEpisode, bots, cards }),
     o.playerId && from !== null ? bingoMove(o.userId, o.seasonId, mark, from, schedule, now) : Promise.resolve(null),
   ]);
+  // (An aired episode's card with no squares to deal it from is no card yet: it said "Tick it as it airs" over nothing.)
+  const card = move && (end === null || move.episode <= end) ? move : null;
+  const bare = !!card?.open && !card.ticked && !(await bankFor(o.seasonId, card.episode, o.userId)).from;
   // Points per line (step A9 of docs/PLAN-start-a-game-gpt.md), 1 when the game says none: the sequence's count at a line's points.
   const each = pointsPerLine(o.state);
   // Over for you: whoever hasn't watched to its last episode can still tick a line (and a square needs two of you to say it happened), so
@@ -847,7 +850,7 @@ export async function leagueBingo(o: {
     episodes: episodesByPlayer(o.state.players, tallyOf, byEpisode, each),
     cards: Object.fromEntries(o.state.players.map((p) => [p.id, [...(cards.get(tallyOf(p.id) ?? "") ?? [])].sort((a, b) => a.episode - b.episode)])),
     move: null,
-    bingo: move && (end === null || move.episode <= end) ? move : null,
+    bingo: card && bare ? { ...card, none: true } : card,
     through,
     ended,
     ...(ended ? { waiting: waiting.map(({ name, from, to }) => ({ name, from, to })) } : {}),

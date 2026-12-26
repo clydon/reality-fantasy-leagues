@@ -2,8 +2,9 @@
 
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { colourOf, initialOf, paletteColour, PALETTE, pictureUrl } from "@/lib/people";
-import { BOT_FACE, distinctFaces, faceSeed } from "@/lib/faces";
+import { BOT_FACE, faceSeed, resolveNear } from "@/lib/faces";
 import { useFaces, useFacesRead } from "../data";
+import { useMeMaybe } from "../session";
 import { isBotSeat } from "../ui/bot-seats";
 import { faceUri } from "../ui/face-art";
 
@@ -31,10 +32,16 @@ export interface Look {
 }
 
 const firstLetter = initialOf;
+const NOBODY: { userId: string; face: string | null; colour: string | null }[] = [];
 
-/** One colour each for these people (user ids, else seat ids), distinct across them wherever the palette allows. */
-export function usePeopleLook(seats: (string | { id: string; name: string })[]): Look {
-  const faces = useFaces();
+/** One colour each for these people (user ids, else seat ids), distinct across them wherever the palette allows. `others`: the faces of anybody here that the
+ *  home read hasn't, being on no couch with you (whoever's come by a watch along's letters: sports/letters.tsx). */
+export function usePeopleLook(seats: (string | { id: string; name: string })[], others: { userId: string; face: string | null; colour: string | null }[] = NOBODY): Look {
+  const known = useFaces();
+  const faces = useMemo(() => (others.length ? new Map([...others.map((x) => [x.userId, { face: x.face, colour: x.colour, picture: null }] as const), ...known]) : known), [known, others]);
+  // They come after your own in everything: a stranger who's a dog too never makes somebody of yours another animal, or another colour.
+  const me = useMeMaybe()?.id;
+  const passing = useMemo(() => new Set(others.map((x) => x.userId).filter((id) => id !== me)), [me, others]);
   const read = useFacesRead();
   const ids = seats.map((x) => (typeof x === "string" ? x : x.id));
   // Sorted, so a reveal that reorders the standings never repaints anyone.
@@ -42,7 +49,7 @@ export function usePeopleLook(seats: (string | { id: string; name: string })[]):
   // Each one's name, for the letters two share (a seat named once is enough).
   const names = [...new Map(seats.filter((x): x is { id: string; name: string } => typeof x !== "string").map((x) => [x.id, x.name])).entries()].sort().map(([id, n]) => `${id}=${n}`).join("|");
   return useMemo(() => {
-    const people = key ? key.split(",") : [];
+    const people = key ? key.split(",").sort((a, b) => Number(passing.has(a)) - Number(passing.has(b))) : [];
     const colours = new Map<string, string>();
     // A chosen colour is its chooser's, unless someone here chose it first (BACKLOG 471, 12: two test seats who both chose blue were
     // one blue in one table): the second takes the next one nobody here has, as someone who didn't choose does.
@@ -68,7 +75,8 @@ export function usePeopleLook(seats: (string | { id: string; name: string })[]):
     }
     // One face each here (BACKLOG 600): everyone on your couches as the home read draws them (already one animal each: data.ts
     // facesOf); anyone else here takes a free one. Computer players wear the robot, never an animal.
-    const faceOf = distinctFaces(people.filter((id) => !isBotSeat(id)).map((id) => ({ id, face: faces.get(id)?.face })));
+    const seen = people.filter((id) => !isBotSeat(id)).map((id) => ({ id, face: faces.get(id)?.face }));
+    const faceOf = resolveNear(seen.filter((x) => !passing.has(x.id)), seen.filter((x) => passing.has(x.id)));
     // Two letters where two share the first, while those two letters tell them apart.
     const nameOf = new Map(names ? names.split("|").map((x) => [x.slice(0, x.indexOf("=")), x.slice(x.indexOf("=") + 1)] as [string, string]) : []);
     const byLetter = new Map<string, string[]>();
@@ -92,7 +100,7 @@ export function usePeopleLook(seats: (string | { id: string; name: string })[]):
         return p != null ? pictureUrl(id, p) : null;
       },
     };
-  }, [key, names, faces, read]);
+  }, [key, names, faces, read, passing]);
 }
 
 const LookContext = createContext<Look | null>(null);

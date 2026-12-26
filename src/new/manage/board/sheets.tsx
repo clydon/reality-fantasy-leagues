@@ -8,7 +8,7 @@ import * as C from "@/lib/game/start-gallery/index.js";
 import type { Control, PageFacts } from "@/lib/game/start-gallery/index.js";
 import { askOf, winOf, type BoardAsk, type BoardFacts, type BoardSeason, type Spec } from "@/lib/game/game-board";
 import { ASK_KINDS, inWords, RARER, sayOf, valueOf, type AdvancedRow, type LeverWords } from "@/lib/game/game-levers";
-import { heldTo, isOpen, leanedOn, outWay, type BoardRun, type BoardState, type Edge, type LockState, type Open, type OutWay, type Tap } from "@/lib/game/game-taps";
+import { asksMore, heldTo, isOpen, leanedOn, outWay, type BoardRun, type BoardState, type Edge, type LockState, type Open, type OutWay, type Tap } from "@/lib/game/game-taps";
 import { whyOf } from "@/lib/game/game-why";
 import { endOf, startOf } from "@/lib/game/spans";
 import { Switch } from "../../settings/controls";
@@ -133,7 +133,7 @@ export function Questions({ b, pg, open, tap, came, at, onAt }: Part & { at: num
           </button>
         );
       })}
-      {!s.card && asks.length < 12 && (
+      {asksMore(s) && (
         <button type="button" data-another onClick={() => onAt("add")} className="nd-press flex min-h-[54px] w-full items-center gap-2.5 border-t border-border px-3 text-left">
           <span className="grid w-[52px] flex-none place-items-center"><Plus className="size-5" strokeWidth={2.75} aria-hidden /></span>
           <b className="text-row font-bold">Another question</b>
@@ -151,7 +151,7 @@ function OneQuestion({ b, pg, tap, came, at, onOut }: Pick<Part, "b" | "pg" | "t
   const all = useMemo(() => {
     const list = C.questionControls(raw, pg).filter((c) => !(c.id === "points" && (raw.wager || raw.odds)));
     // What there's a choice about, and only that: most of the rarer ones are for one kind of question.
-    const rows = list.filter((c) => c.more && !FIRST.has(c.id)).filter((c) => { if (c.kind === "switch") return true; const r = C.reachOfQuestion(b.spec, at, c.id, pg); return !!r && ((r.options?.length ?? 0) + (r.other ? 1 : 0) > 1 || (r.min !== undefined && r.min < (r.max ?? r.min))); });
+    const rows = list.filter((c) => c.more && !FIRST.has(c.id)).filter((c) => { const r = C.reachOfQuestion(b.spec, at, c.id, pg); return !!r && (c.kind === "switch" || (r.options?.length ?? 0) + (r.other ? 1 : 0) > 1 || (r.min !== undefined && r.min < (r.max ?? r.min))); });
     return { main: list.filter((c) => !c.more || FIRST.has(c.id)), rows };
   }, [b.spec, raw, at, pg]);
   return (
@@ -280,6 +280,8 @@ export function Outs({ b, pg, open, tap, facts }: Part & { facts: BoardFacts }) 
   const windows = s.extras?.waivers?.windows;
   const n: number = windows && (windows.schedule !== "manual" || how === "refill") ? windows.swaps : 0;
   const often = C.controlsFor(s, "waivers", pg).find((c) => c.id === "often");
+  // (Never more of them than a team is.)
+  const most = heldTo(open, "waivers.swaps")?.max ?? Math.min(3, Math.max(1, s.get?.each ?? 3));
   const put = (id: string, v: unknown) => tap({ set: ["waivers", id, v] });
   return (
     <>
@@ -288,7 +290,7 @@ export function Outs({ b, pg, open, tap, facts }: Part & { facts: BoardFacts }) 
       <Levers className="mt-2">
         <Frame data="waivers.swaps">
           <Label>{inWords(n > 0 && often?.value === "everyEpisode" ? "Swaps each {part}" : "Swaps", w)}</Label>
-          <Stepped n={n} min={0} max={3} what="Swaps" onSet={(v) => put("swaps", v)} />
+          <Stepped n={n} min={0} max={most} what="Swaps" onSet={(v) => put("swaps", v)} />
         </Frame>
         {n > 0 && how !== "refill" && often && <Lever s={s} pg={pg} change="waivers" c={often} onSet={(v) => put("often", v)} />}
       </Levers>
