@@ -3470,6 +3470,9 @@ The user's yes, December 25: [one-room-shape.md](design-round/one-room-shape.md)
 - **1001** What you say and answer on a game that's just you is on that phone alone, and goes after three days (`src/new/sports/alone.ts`). Another phone of yours hasn't it, where an episode's is kept on our server, on no couch. A game's could be, with a lane of its own beside the league's room. An episode's switch is the other way about: it's this phone's, so a second screen open on the same episode is still the couch's till it's turned there. (A game's is kept with your account.) [S · if anybody misses it]
 - **1002** Home's big button and a league's page have no Just me beside them. Watch from, the screen after them the first time in, has it, and so has the game's own page; by then Home's button has told the couch, and Just me takes that back. (Once it's chosen for a game, Home's button says so.) [XS · look first]
 - **1004** Seen on the way, on the party's lobby at 320, from before: "Waiting? Tap somebody's ani…" is cut, and Start it's arrow sits on its words once they take two lines (`src/play/room/lobby.tsx`). [XS · the party]
+- **1021** Playing alone against the bots isn't kept: Your parties is the nights with people in them (`src/play/room/kept-night.ts`). Its last page could have the same line. [S · party]
+- **1022** The couch line isn't in the party's lobby, where a draft has no points yet: what could be said there is who you've got (`src/play/room/couch-line.tsx`). [S · party]
+- **1023** A game watched to its end in a party is still one the app holds the score of, for somebody who hides sports scores: the party never tells the app they've seen it. Nothing's spoiled; it asks once more than it need. [S · party]
 
 ### Who's won: what's left (2026-12-24, branch `whos-won-build`; 960 to 962)
 

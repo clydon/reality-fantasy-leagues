@@ -57,6 +57,8 @@ const SEASON_TABLES = [
 const OWN_TABLES = [
   "user_days", "user_pictures", "league_art_pictures", "team_follows", "league_follows", "saved_games", "sports_shown", "sports_recordings",
   "sports_places", "sports_suggestion_dismissals", "early_access_answers",
+  // A party's night, kept for whoever was in it: nothing else has it (0521).
+  "kept_nights",
 ];
 const PEOPLE_TABLES = ["user", "user_settings", "notification_prefs"];
 const TABLES = [...LEAGUE_TABLES, ...SEASON_TABLES, ...OWN_TABLES, ...PEOPLE_TABLES];
@@ -210,7 +212,7 @@ const MISSED = {
   season_fills: "0160", research_asks: "0152", season_catchups: "0441", catchup_episodes: "0441", catchup_holds: "0441",
   catchup_answers: "0441", game_word_asks: "0214", reddit_picks: "0475", issue_reports: "0001", app_settings: "0027",
   user_days: "0157", user_pictures: "0135", league_art_pictures: "0455", team_follows: "0307", league_follows: "0313", saved_games: "0442",
-  sports_shown: "0470", sports_recordings: "0438", sports_places: "0465", sports_suggestion_dismissals: "0459", early_access_answers: "0471",
+  sports_shown: "0470", sports_recordings: "0438", sports_places: "0465", sports_suggestion_dismissals: "0459", early_access_answers: "0471", kept_nights: "0521",
 };
 for (const [table, since] of Object.entries(MISSED)) LATER_TABLES[table] = { since, fill: null, taken: "2026-12-22" };
 

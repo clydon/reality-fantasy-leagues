@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { CROWD, type No, type Who } from "../../../rooms/src/protocol";
+import { reachedAt } from "../../lib/sports/moment-read";
 import { gameDay } from "../board";
 import { YOU } from "../alone";
 import { End } from "../end";
@@ -16,6 +17,12 @@ import { CrownContext, FacesContext, MeContext, Pet } from "../pet";
 import { About, Btn, Code, CodeSheet, Note, Over, Say } from "./kit";
 import { gameLine, Lobby, WHY_TV } from "./lobby";
 import { HalfRowLine, HalfTile, roomFor } from "./half-card";
+import { KeepLine } from "./keep-line";
+import { Past } from "./past";
+import { useNight } from "../here";
+import { isOver } from "../../lib/party";
+import { leaving, useKeeping } from "./kept-night";
+import { CouchLine, usePartyGames } from "./couch-line";
 import { BehindSheet, Column, Goodnight, HostBar, NightSheet, type Tab } from "./night";
 import { scoredOf } from "./quiz";
 import { AskerCard, Everyone, isIn, Person, seenOf, VoteCard, type Room } from "./people";
@@ -76,7 +83,14 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone }: { base: stri
     setAsked(true);
     writeRoom(code, { asked: true });
   };
+  useKeeping(g, now, seenAs, names);
+  const past = useNight(code);
+  // Yours alone, and nothing of it goes down the link.
+  const reached = g?.plays[g.plays.length - 1];
+  const yours = usePartyGames(g && m ? { league: m.game.league, event: m.game.event, at: reachedAt(g.plays, Infinity, null) ?? m.game.starts - 1_000, sig: `${reached?.period}:${Object.values(reached?.score ?? {}).join("-")}`, over: g.finished && !g.stopped } : null);
+  const couchLine = (foot = false) => <CouchLine of={yours} foot={foot} still={!!g?.up} late={!!g && (g.mode === "back" || g.behind > 0) && !(g.finished && !g.stopped)} />;
   const leave = () => {
+    if (!g?.finished) leaving(g, seenAs, names);
     link.stop(true);
     onDoor(code);
   };
@@ -89,9 +103,11 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone }: { base: stri
     if (inside) writeRoom(code, { was: true });
   }, [inside, code]);
   const teams = readRoom(code).game?.teams;
+  // The room's gone, and this phone has what came of it.
+  if (past && isOver(past.night) && (link.way === "over" || link.way === "none" || link.no?.why === "over")) return <Past n={past.night} onDoor={() => onDoor()} />;
   if (link.way === "elsewhere") return <Page teams={teams} title="You’re in on another tab" line="This phone’s place is open there." act="Play here instead" onAct={() => location.reload()} onDoor={onDoor} />;
-  if (link.way === "over" || link.no?.why === "over") return <Page teams={teams} title="That one’s over" line="Ask for new letters, or start one of your own." onDoor={onDoor} />;
-  if (link.way === "none") return <Page title="Nobody has those letters" line="Check them with whoever sent them." onDoor={onDoor} />;
+  if (link.way === "over" || link.no?.why === "over") return <Page teams={teams} title="That one’s over" line="Ask for new letters, or start one of your own." more={<KeepLine code={code} me={seenAs} />} onDoor={onDoor} />;
+  if (link.way === "none") return <Page title="Nobody has those letters" line="Check them with whoever sent them." more={<KeepLine code={code} me={seenAs} />} onDoor={onDoor} />;
   if (link.way === "lots") return <Page teams={teams} title="That’s all for tonight" line="This phone’s sent as much as it can. Your points are kept." onDoor={onDoor} />;
   if (s.you?.at === "out" || s.you?.at === "asking" || s.you?.at === "refused") return <Outside r={r} onDoor={onDoor} onAlone={onAlone} />;
   if (!m || !s.me) return <GettingIn r={r} code={code} me={me} onMe={onMe} onDoor={onDoor} onAlone={onAlone} />;
@@ -251,6 +267,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone }: { base: stri
             day={gameDay(g.facts.starts ?? now, now)}
             onLeave={leave}
             room={{
+              top: couchLine(),
               code: <Code code={code} hid={covered} onOpen={() => setLetters(true)} />,
               behind: (
                 <button type="button" data-tv onClick={() => setBehind(true)} className="relative underline underline-offset-2 after:absolute after:-inset-x-2 after:-inset-y-3 after:content-['']">
@@ -274,7 +291,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone }: { base: stri
             }}
           />
         )}
-        {g?.finished && <End game={g} now={now} me={seenAs} next={null} note={((o) => o && `${o.names.length > 2 ? `${o.names.length} phones have` : `${o.names.join(" and ")}’s phone${o.names.length > 1 ? "s have" : " has"}`} no signal. The points could still change till ${new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" }).format(o.until)}`)(g.outstanding(now))} onAgain={done} onDoor={done} talk={<Goodnight names={names} lines={lines} me={s.me} saying={saying} onOne={(id, line) => setOne({ id, line })} />} />}
+        {g?.finished && <End game={g} now={now} me={seenAs} next={null} note={((o) => o && `${o.names.length > 2 ? `${o.names.length} phones have` : `${o.names.join(" and ")}’s phone${o.names.length > 1 ? "s have" : " has"}`} no signal. The points could still change till ${new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" }).format(o.until)}`)(g.outstanding(now))} onAgain={done} onDoor={done} keep={<><KeepLine code={code} me={seenAs} />{couchLine(true)}</>} talk={<Goodnight names={names} lines={lines} me={s.me} saying={saying} onOne={(id, line) => setOne({ id, line })} />} />}
         {!g && m.started != null && !r.ready && <Waiting away={r.away} teams={m.game.teams} onDoor={leave} />}
         {(!g || (m.started != null && at < m.started + 900)) && !g?.finished && (!m.started || at < m.started + 900) && (
           <div className={g ? "pointer-events-none absolute inset-0 z-40" : "absolute inset-0"}>

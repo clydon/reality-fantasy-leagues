@@ -41,6 +41,20 @@ From this folder. Steps 1 to 4 change nothing anybody can see.
 5. **Open:** `. scripts/server/target.sh; gys_ssh 'sudo touch /opt/gys/rooms-on'`
 6. **Look:** /play on two phones, one of them on mobile data. Start a room on one, type its letters on the other, play a question.
 
+## A night kept (branch `kept-nights`)
+
+**Migration 0521** (it only adds: one table, `kept_nights`), **and a Caddyfile that has to go up by hand:** a release doesn't touch it.
+
+1. **The release:** `bash scripts/server/release.sh`, as ever.
+2. **Caddy, after it:** `bash scripts/server/caddy.sh` shows one change, `https://www.gameyourshow.com/api/party/` at the end of `connect-src`; `bash scripts/server/caddy.sh --go` puts it there with a reload.
+3. **It took,** if this prints the folder: `curl -s -D - -o /dev/null https://www.gameyourshow.com/play | grep -i content-security | grep -o "https://www.gameyourshow.com/api/party/"`. Nothing printed is the old file still.
+4. **Look,** signed in: /play has your name in it. A game with a friend to its end says "Kept in Your parties".
+
+**In either order nothing breaks.** The new file with the old page: the old page asks for nothing there. The new page with the old file: a night somebody signed in has played waits on their phone, and the app sends it as it's next opened; "I have an account" works, by way of the app; the couch line isn't there; and **Keep this night
+says there's no signal,** which is the one thing wrong with that order, so step 2 follows step 1 closely.
+
+**Back:** a release rolled back leaves the table and the rule where they are, and neither does anything. Nights waiting on phones go with the next release that knows them.
+
 ## To turn it off
 
 - **All of it, in a second:** `. scripts/server/target.sh; gys_ssh 'sudo rm /opt/gys/rooms-on'`. Whoever's in a room stays in it till they reload; nobody new gets in.
