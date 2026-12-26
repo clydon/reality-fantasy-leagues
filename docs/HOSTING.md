@@ -1234,6 +1234,9 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **December 26 5:43 PM ET, under the standing word (`b6bf0ee56`, branch `party-logos`, no migration): release 5.33, your couch's own pictures for the teams in a party** ([PLAN-guests.md](PLAN-guests.md)). 260 tests that name its files, 259 passed, 1 skipped. Up in 2 seconds.
+  - **One more thing the party's page asks of the app:** `/api/party/pictures`, for whoever's signed in and nobody else (401 without a session: tried on the live site), the pictures of couches they're on now, made small, never kept. The Caddyfile's rule is the same folder, so it didn't change.
+  - **The way back:** rollback.sh to 5.32.
 - **December 26 5:28 PM ET, under the standing word (`394877889`, `story-stats` at a39c1515f, no migration): release 5.32, a scripted show keeps only what every recap says of its people** ([PLAN-story-games.md](PLAN-story-games.md), "What a story keeps of its people"). 57 files.
   All 45 real games on a copy, 2,644 reads: every one the same. 1,258 tests that name its files, 1,257 passed, 1 skipped; the whole set had run on the branch. Up in 4 seconds.
   - **What went, and how:** nothing's deleted and no job runs. The small moments of a story ("Used magic", "Began a friendship") stop being shown, asked for and scored the moment the new code answers; what our AI once said of them is kept, unseen. A game already scoring by one goes on as it was.

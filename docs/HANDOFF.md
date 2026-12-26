@@ -17,9 +17,10 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = release 5.32, 394877889, December 26, 2026, 5:28 PM ET)
+## Live (production = release 5.33, b6bf0ee56, December 26, 2026, 5:43 PM ET)
 
 Newest first. The plan or archive section named holds the detail.
+- **Your couch's own pictures for the teams, in a party: live since 5.33, December 26** (branch `party-logos`; [PLAN-guests.md](PLAN-guests.md)). The user, in a public room: "if the person has logo the UI should use it". Theirs alone, on their own phone and signed in; everybody else sees the three letters. The front page never shows one.
 - **A scripted show keeps only what every recap says of its people: live since 5.32, December 26** (branch `story-stats`; [PLAN-story-games.md](PLAN-story-games.md); BACKLOG 1087). No migration. The user, of Harry Potter's Characters: "Did we tone down the stats on scripted shows? A lot is unreliable".
   - *For the user:* "Who's who, large, with who plays them, and what happened to each in the episodes you've seen, in words. Our AI only says who's gone, who got together and who broke up."
   - *To know:* it's by the kind of show, never by its name; every scripted show gets it, those added before too. *Next:* what's counted by whoever watches ("Used magic", blank till somebody taps), drawn for the user first.
