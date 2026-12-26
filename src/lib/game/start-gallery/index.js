@@ -500,7 +500,8 @@ function baseSpec(base, span, pg, moment) {
   if (pg) {
     fitPhases(s, span, pg);
     // Why it still can't be this season's game: the gallery's line for it, never part of the game.
-    const unfit = unfitWhy(s, pg);
+    // ("Who's going home" is only that question: where nobody's voted out it would ask another under that name, so it's off, and the sheet has those.)
+    const unfit = base.id === 'out' && !pg.results && !pg.sport ? 'Nobody goes home each episode here' : unfitWhy(s, pg);
     if (unfit) Object.defineProperty(s, '__unfit', { value: unfit, enumerable: false });
   }
   return s;
