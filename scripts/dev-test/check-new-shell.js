@@ -5,7 +5,7 @@
 //     "/" goes to /home from then on, by the cookie, and through AuthGate on a device without it;
 //   - the hub's show card tunes into the show (the Tune in bumper, since 2026-10-30), the tabs slide
 //     sideways with the show bar and tab bar still, Games you run (Backstage's address since settings Round 3a) and the
-//     pages a game's Manage this game opens (This season's rules) push in and pop back, How it works
+//     pages a game's settings open (This season's rules) push in and pop back, How it works
 //     is a page pushed over the show that the back gesture closes, the hub's bell opens Notifications, the guard
 //     chip says where you are, first run steps forward;
 //   - every navigation is a view transition of the right kind (html[data-nav], and the CSS animations that ran);
@@ -182,7 +182,7 @@ function recordTransitions() {
     await moved("Cast → Tonight", "right", "nd-showbar");
 
     // ---- the menu, Games you run and a page under it ----
-    // (settings Round 3a: Backstage's index of pages is gone; Games you run lists the games, each opening its Manage this game,
+    // (settings Round 3a: Backstage's index of pages is gone; Games you run lists the games, each opening its settings,
     // whose links push the pages that are left: here This season's rules.)
     const at = (p) => (u) => u.pathname === p;
     await page.locator("[data-show-options]").click();
@@ -194,20 +194,21 @@ function recordTransitions() {
     check((await page.locator("[data-settings-row]").count()) === 3, "Games you run has the three alex runs");
     await snap("backstage");
     await page.locator(`[data-settings-row="${fx.leagues.lineup}"]`).click();
-    await page.locator(`[data-game-settings="${fx.leagues.lineup}"] [data-setting-line="rulebook"] a`).waitFor({ timeout: 20_000 });
-    await snap("manage-this-game");
+    const rules = page.locator(`[data-game-settings="${fx.leagues.lineup}"] [data-row="rulebook"]`);
+    await rules.waitFor({ timeout: 20_000 });
+    await snap("game-settings");
     await page.evaluate(() => (window.__vt.length = 0));
-    await page.locator(`[data-game-settings="${fx.leagues.lineup}"] [data-setting-line="rulebook"] a`).click();
+    await rules.click();
     await page.waitForURL(at(`/show/${sid}/backstage/rules`));
-    await moved("Manage this game → This season's rules", "push");
+    await moved("A game's settings → This season's rules", "push");
     await snap("backstage-rules");
     const before = await page.evaluate(() => history.length);
-    // Its back says where it goes: Games you run, or Manage this game when the page knows the game (?game=).
+    // Its back says where it goes.
     await page.getByRole("button", { name: /^(Games you run|Manage this game)$/ }).first().click();
     await page.waitForURL(at(`/show/${sid}/backstage`));
     await moved("This season's rules → Games you run (back)", "pop", desktop ? "nd-nudge-out-r" : "nd-to-right");
     check((await page.evaluate(() => history.length)) === before, "back is the browser's back (no new history entry)");
-    // Back lands where it left: Manage this game still open over Games you run; the browser's back closes it.
+    // Back lands where it left: the game's settings still open over Games you run; the browser's back closes it.
     if (new URL(page.url()).searchParams.get("page")) {
       await page.goBack();
       await page.waitForFunction(() => !new URLSearchParams(location.search).get("page"), null, { timeout: 15_000 }).catch(() => {});

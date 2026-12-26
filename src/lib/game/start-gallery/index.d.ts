@@ -74,6 +74,15 @@ export interface PageFacts {
   lastSeason?: string;
   /** Who's still in as the starter has seen them (the page's pack): a question about one of them (B0). */
   cast: { id: string; name: string }[];
+  /** What whoever draws the page knows of the season that the page doesn't say: the next part of it, the last there is, a sport's regular season's last and how many before that a league's own final is (game-board.ts lineOf).
+   *  And the positions a sport's draft can ask for (lib/sports your-way.ts needPositions). */
+  line?: { next: number; total: number | null; regular?: number | null; rest: number };
+  needs?: { value: string; label: string; takes?: string[] }[];
+  /** Why this one's sport can't have a game that works anywhere else (a screen it hasn't got: block-facts.ts), or null. */
+  holds?: (spec: Spec) => string | null;
+  /** A sport's league ("football/nfl"), and what its own two taps make of a game (whose players, what counts: block-facts.ts). */
+  league?: string;
+  sportWay?: (spec: Spec, tap: { from: readonly string[] | null } | { counts: { by: string; too: boolean; captain: number } }) => Spec;
 }
 
 export interface Verdict {
@@ -92,7 +101,9 @@ export interface Verdict {
 
 export type RulePart = "start" | "each" | "win" | "odd";
 
-export type ControlKind = "segment" | "chips" | "stepper" | "switch" | "text" | "checklist";
+/** What a value is. One of a few (`segment`, `chips`), a number, on or off, words; some of a few ticked ([key]); some of many, each with how many ({ key: n }); a part of the season still to
+ *  come (12 | { phase } | null) or some of them ([12, "finale", { phase }]); a day and a time (an ISO time, or null); a number for each place ([n]), or words for each (["Reds"]). All but the first five are written whole. */
+export type ControlKind = "segment" | "chips" | "stepper" | "switch" | "text" | "checklist" | "counts" | "part" | "parts" | "when" | "amounts" | "texts";
 export interface Control {
   id: string;
   label: string;
@@ -111,6 +122,13 @@ export interface Control {
   step?: number;
   /** B0: what this couch or cast holds it to (limitsFor): its most (or least) and why, said under its label. */
   limit?: Limit;
+  /** It's there while its change is off, and setting it puts the change in (what counts double: nothing, till an episode's tapped). */
+  asleep?: boolean;
+  /** Of a long list, any of them is as good as another to the game. */
+  alike?: boolean;
+  /** A part of the season that can be none of them; and whether the last of its episodes is the show's finale. */
+  none?: boolean;
+  finale?: boolean;
   /** B0: a control on what Start sends (computer players), read and written on { bots: { n, level } }, not the spec. */
   on?: "start";
   more: boolean;
@@ -170,6 +188,8 @@ export function baseSpec(base: Base, span: { from: number | { phase: string }; t
 export function galleryFor(page: PageFacts, span?: { from: number; to: null }): { id: string; state: "plays" | "off" | "coming" | "needs" | "small"; why: string | null; short?: Verdict["short"]; need?: number; bots?: number; fitted?: { each: number; to: number | "shared"; pool: number; people: number } | null }[];
 export function playRow(spec: Spec): { name: string; headline: boolean };
 export function changeStates(spec: Spec, row: string, pg: PageFacts): ChangeState[];
+/** Whether a change could be put in: this game hasn't got it, and with it, it's a game that works. */
+export function canPut(spec: Spec, id: string, pg: PageFacts): boolean;
 export function changeById(id: string): (typeof CHANGES)[number] | null;
 export function applyChange(spec: Spec, id: string, pg: PageFacts): Spec;
 export function dropChange(spec: Spec, id: string, pg: PageFacts): Spec;
@@ -216,6 +236,26 @@ export function makeIt(spec: Spec, id: string, pg: PageFacts): { spec: Spec; row
 export function bankExample(spec: Spec): { start: number; bonus: number; most: number | null; best: number | null; stake: number | null; great: number | null; never: number } | null;
 /** The limits this couch (with its computer players, pg.bots) and cast put on a game's controls, by 'change.control'. */
 export function limitsFor(spec: Spec, pg: PageFacts & { bots?: number }): Record<string, Limit>;
+/** A change's controls as this game has them, each with its value. */
+export function controlsFor(spec: Spec, id: string, pg: PageFacts & { bots?: number }): Control[];
+/** What a control can really be put to in this game, on this couch, with what's left of the season: every value in it is a game that works. Null for a control this
+ *  game hasn't got, and for a switch that can only be as it is. `say`: why it stops at its most, in a few words. */
+export interface Reach {
+  min?: number;
+  max?: number;
+  options?: [unknown, string, string?][];
+  other?: { min: number; max: number; step: number } | null;
+  /** Each of a list with a number: its key, its words, and whether that number can go down and up from where it is. */
+  rows?: [key: string, words: string, down: boolean, up: boolean][];
+  /** The parts of the season it can be, or can have in it. */
+  only?: unknown[];
+  /** Of what's ticked, what can't be unticked. */
+  stuck?: unknown[];
+  say?: string | null;
+}
+export function reachOf(spec: Spec, id: string, control: string, pg: PageFacts & { bots?: number }): Reach | null;
+/** The same of one of a question's own controls. */
+export function reachOfQuestion(spec: Spec, index: number, control: string, pg: PageFacts & { bots?: number }): Reach | null;
 /** A game held to its limits, and what changed in words for the toast with Undo. */
 export function fitToLimits(spec: Spec, pg: PageFacts & { bots?: number }): { spec: Spec; fitted: { key: string; was: number; now: number; said: string }[] };
 /** Your own question's answers, and how it's settled: the couch's word, or research through a moment its research answers. */
@@ -233,6 +273,8 @@ export interface OwnQuestion {
 }
 /** Your own question in a season game, or why not (in words). */
 export function ownQuestion(words: string, o: OwnQuestion, pg: PageFacts): { question: Record<string, unknown> | null; why: string | null };
+/** Which of the season's moments a question in somebody's own words sounds like, by its id; null where none does. */
+export function momentFor(words: string, pg: PageFacts): string | null;
 /** Your own question added (as addQuestion: never a silent duplicate). */
 export function addOwnQuestion(spec: Spec, words: string, o: OwnQuestion, pg: PageFacts): { spec: Spec; question: Record<string, unknown> | null; index: number; added: boolean; why: string | null };
 export function homesOf(): { key: string; value: string; row: string; change: string | null; control: string | null }[];

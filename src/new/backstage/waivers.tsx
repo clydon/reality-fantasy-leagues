@@ -21,14 +21,14 @@ import { toast } from "../ui/toast";
 import { Face } from "../show/parts";
 
 // A game's waivers for whoever runs it (the mock's backstage.js bsWaivers with waivers.js's simple settings and 3B window; docs/
-// PLAN-new-design.md step 6a). Since settings Round 3a (the user's pick, 2026-11-21) they live on the game's Manage this game,
-// not a Backstage page of their own, on one line. A sport's opens to the open week (WaiverWeek: who has picks in, never what they
-// are, since picks are private until they run; Pick for them; Run now, tier 2: a preview first, Undo while free agency is open; the
-// window's Change or Turn off), the week as it stands, the last run with Undo, how waivers work (one choice of feel, Relaxed ·
-// Standard · Strict, applied on tap with Undo, the rest under Fine-tune) and what players see (WaiverRule). A show's has no week
-// (StateLogic.AsYouGoLogic): when somebody's replaced, swaps, and who goes first. A Helper runs the week; the rest is a
-// Commissioner's. Pick for them (step 7): someone who hasn't put picks in, helped over the phone; you see their team and who's free,
-// never what they picked. It's also on that person's sheet in Who's playing (manage/people.tsx).
+// PLAN-new-design.md step 6a). They live on the game's settings (settings Round 3a; ../manage/settings.tsx), not a page of their
+// own. A sport's opens to the open week (WaiverWeek: who has picks in, never what they are, since picks are private until they run;
+// Pick for them; Run now, tier 2: a preview first, Undo while free agency is open; the window's Change or Turn off), the week as it
+// stands, the last run with Undo, how waivers work (one choice of feel, Relaxed · Standard · Strict, applied on tap with Undo, the
+// rest under Fine-tune) and what players see (WaiverRule). A show's has no week (StateLogic.AsYouGoLogic): when somebody's replaced,
+// swaps, and who goes first. A Helper runs the week; the rest is a Commissioner's. Pick for them (step 7): someone who hasn't put
+// picks in, helped over the phone; you see their team and who's free, never what they picked. It's also on that person's sheet in
+// Who's in (../manage/person.tsx).
 
 /** Pick for them: one of theirs and who comes in, sent for them; the rest of their picks stay as they are. */
 export function ClaimFor({ seasonId, couchId, game, who, onClose }: { seasonId: string; couchId: string; game: WaiverAdminGame; who: { playerId: string; name: string } | null; onClose: () => void }) {
@@ -164,7 +164,7 @@ function Caption({ children, className = "" }: { children: ReactNode; className?
   return <p className={`type-label pb-1.5 text-muted-foreground ${className}`}>{children}</p>;
 }
 
-/** Replacing people who leave's value on Manage this game: when they're replaced, then how windows come (one name per fact: the
+/** Replacing people who leave's value on the game's settings: when they're replaced, then how windows come (one name per fact: the
  *  check's finding 2, so "every 3 episodes" is on the line, not only on a page behind it). */
 export function waiverRuleValue(g: WaiverAdminGame, words?: Pick<ShowWords, "episode" | "episodes">, sport = false): string {
   const rule = RULES.find(([k]) => k === g.settings.replaceRule)?.[1] ?? "";
@@ -174,12 +174,6 @@ export function waiverRuleValue(g: WaiverAdminGame, words?: Pick<ShowWords, "epi
   const line = [g.asYouGo && g.start.word ? `Everybody fills up at ${g.start.word}${g.settings.replaceRule === "never" ? "" : `, then ${rule.charAt(0).toLowerCase()}${rule.slice(1)}`}` : rule, g.asYouGo ? (w.swaps && w.schedule !== "manual" ? `${w.swaps} ${w.swaps === 1 ? "swap" : "swaps"} each ${w.schedule === "everyEpisode" ? "episode" : `${w.every} episodes`}` : null) : g.settings.replaceRule === "never" ? null : schedule(w), g.start.name ? `starts with ${g.start.name}` : null].filter(Boolean).join(" · ");
   const said = words ? inShowWords(line, words) : line;
   return sport ? said.replace(/\bgoes home\b/g, "is out") : said;
-}
-
-/** The same in two or three words, for the row's right edge; how often is on the row it opens. */
-export function waiverRuleShort(g: WaiverAdminGame): string {
-  if (g.asYouGo && g.start.word) return `At ${g.start.word}`;
-  return { always: "Pick a new one", whenShort: "If you need one", windows: "At set times", never: "None" }[g.settings.replaceRule];
 }
 
 /** The open week: who's picked (never what), Pick for them, Run now (tier 2: a preview first), then the window's Change or Turn off. */
@@ -279,7 +273,7 @@ export function WaiverWeek({ seasonId, couchId, g }: { seasonId: string; couchId
   );
 }
 
-/** Replacing people who leave, opened in place on Manage this game: the week as it stands (a window to open, the last run with
+/** Replacing people who leave, in a game's settings: the week as it stands (a window to open, the last run with
  *  Undo), how waivers work (the Commissioner's to change; a Helper reads it as a value), and what players see. */
 export function WaiverRule({ seasonId, couchId, g }: { seasonId: string; couchId: string; g: WaiverAdminGame }) {
   const [opening, setOpening] = useState(false);
@@ -490,7 +484,7 @@ function OpenWindowSheet({ open, onOpenChange, seasonId, couchId, g }: { open: b
   );
 }
 
-// ---------- How waivers work: one choice of feel, Fine-tune under it (the Commissioner's, in place on Manage this game) ----------
+// ---------- How waivers work: one choice of feel, Fine-tune under it (the Commissioner's, in the game's settings) ----------
 
 function WaiverSettings({ seasonId, couchId, g, onUndo }: { seasonId: string; couchId: string; g: WaiverAdminGame; onUndo: (batch: string, what: string) => Promise<void> }) {
   const [fine, setFine] = useState(false);

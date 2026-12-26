@@ -25,6 +25,7 @@ const path = require("path");
 const { Pool } = require("pg");
 const S = require("../../src/lib/game/state-logic.js");
 const world = require("./game-types-world");
+const { settings } = require("./board-api");
 const hub = require("./hub-fixture");
 const more = require("./more-people");
 
@@ -188,7 +189,7 @@ async function bell(pool) {
   await pool.query("INSERT INTO user_settings (user_id, notes_read_at) VALUES ($1, now() - interval '2 days') ON CONFLICT (user_id) DO UPDATE SET notes_read_at = now() - interval '2 days'", [w.users.alex]);
   // Casey asks to join Lineup League, which asks first.
   if (w.users.casey) {
-    ok(await alex.call("PATCH", `/api/seasons/${w.seasonId}/backstage/settings?couch=${w.couchId}`, { leagueId: w.leagues.W1, set: { joinMode: "ask" }, text: "New people ask before they join" }), "ask first");
+    ok(await settings(alex.call, w).save(w.leagues.W1, { joinMode: "ask" }), "ask first");
     ok(await (await as("casey")).call("POST", `/api/couches/${w.couchId}/games/${w.leagues.W1}`, { action: "ask" }), "casey asks");
   }
   if (w.users.riley) {

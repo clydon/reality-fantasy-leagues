@@ -175,6 +175,7 @@ if (SPORT) process.env.SPORTS_TAPE_URL ||= `http://127.0.0.1:${opt("tape", ST.PO
 const Ways = require("./game-ways");
 const Tab = require("./league-tab");
 const E2E = require("./e2e-create");
+const Board = require("./board-page");
 const ARCH = ["live", "behind", "binge", "forgets"];
 
 let H_ = null;
@@ -1195,6 +1196,8 @@ async function makeGame(r) {
   if (SPORT && !MATCHUP && S().endEpisode(st)) r.season.episodeCount = S().endEpisode(st);
   log(`made ${r.leagueId}: pace ${r.made.pace}, ${r.made.players.length} seat(s)`);
 }
+/** A game's settings, as its ⋯ opens them. */
+const settingsPage = (r, p, line) => Board.open(p, { BASE, seasonId: r.season.seasonId, leagueId: r.leagueId, line });
 /** How people are replaced (--waivers), as whoever runs the game sets it (its Replacements, by the route the page uses): nobody till the merge and then one swap
  *  each too, or whoever goes home with a swap every three episodes. */
 async function setReplacing(r) {
@@ -1224,20 +1227,14 @@ async function finaleCallOpensLate(r) {
   if (out.status !== 0 || !ask.includes("winner opens last 1")) r.problems.push(`The finale call couldn't be set to open late: ${said.split("\n").slice(-1)[0]}`);
   r.steps.push(`The finale call: "Who wins?" opens once you've seen the episode before the finale (finale-winner-only.js; Start a game doesn't offer it: BACKLOG 326) › asks ${ask.join(", ")}`);
 }
-/** Backstage › Game settings › How moves lock › Late moves: None (everything locks when it airs). */
+/** Its settings › When it's due › When it airs. */
 async function strictInBackstage(r, p, dir) {
-  // Games you run (Backstage's address) › the game's row › Manage this game.
-  await p.goto(`${BASE}/show/${r.season.seasonId}/backstage/settings`, { waitUntil: "domcontentloaded" });
-  await p.addStyleTag({ content: "nextjs-portal{display:none!important}" }).catch(() => {});
-  await p.locator(`[data-settings-row="${r.leagueId}"]`).waitFor({ timeout: 60000 });
-  await p.locator(`[data-settings-row="${r.leagueId}"]`).click();
-  await p.locator(`[data-game-settings="${r.leagueId}"]`).waitFor({ timeout: 20000 });
-  await p.locator('[data-setting-line="pace"] button').first().click();
-  await p.locator('[data-settings-choice="late-none"]').waitFor({ timeout: 10000 });
-  await p.locator('[data-settings-choice="late-none"]').click();
-  await p.waitForTimeout(1500);
+  await settingsPage(r, p);
+  await Board.part(p, "due");
+  await Board.pick(p, "pace", "strict");
+  await Board.done(p);
   await E2E.shot(p, path.join(dir, "3-strict.jpg"));
-  r.steps.push("Manage this game › How moves lock › Late moves: None");
+  r.steps.push("Its settings › When it's due › When it airs");
 }
 
 const stateOf = async (id) => (await one("SELECT state FROM leagues WHERE id = $1", [id])).state;

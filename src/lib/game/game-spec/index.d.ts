@@ -324,6 +324,8 @@ export interface SpecQuestion {
   opens?: { last: number };
   /** Call the finale early: locks this many episodes before the finale starts, settled by the finale (schema.js). */
   early?: number;
+  /** Asked each, every N or by phase, and put in while the game was on: the first episode it's asked for (schema.js). */
+  since?: number;
   /** A right answer's (a right pick's). */
   points: number;
   settle: SpecSettle;
@@ -737,6 +739,9 @@ export interface SpecContext {
   positions?: ({ key: string; label?: string } | string)[];
   formats?: ({ key: string; label?: string } | string)[];
   sizes?: { starters?: number; bench?: number };
+  /** A sport's: the places its lineups have by name and its flexes, each with whose positions fill it; and what its rosters list somebody hurt as, the usual ones first. */
+  places?: { label: string; of: "position"; values: string[] }[];
+  hurt?: { key: string; label: string }[];
   /** L1 part 4b: the sport's shape, what its games' finals say: a team game's winner (a side), total and margin; a field's
    *  and a card's winner (a person; a card's bout by `of`). */
   shape?: "team" | "field" | "card";
@@ -831,6 +836,8 @@ export type SpecFields = Partial<Record<keyof LeagueSettings | "joinMode" | "rep
 
 export const SPEC_VERSION: 1;
 export const VOCAB: Record<string, Record<string, Builder>>;
+/** Every key a game can have, by the part of it they're in (tests/game-reach.test.js holds a game's settings to them: whatever the engine takes, somebody can set). */
+export const KEYS: Record<string, readonly string[] | Record<string, readonly string[]>>;
 export const PRESETS: Record<PresetId, GameSpec>;
 export const PRESET_TYPES: Record<PresetId, LeagueTypeId>;
 export const TYPE_PRESETS: Partial<Record<LeagueTypeId, PresetId>>;
@@ -1110,6 +1117,7 @@ export function madeAs(kind: LeagueTypeId): LeagueTypeId;
 
 /** A10 part 1: a draft's most group slots, and a slot's defaults when the spec leaves them out. */
 export const MAX_GROUP_SLOTS: number;
+export const MAX_IR: number;
 export const GROUP_SLOTS: GroupSlots;
 /** A10 part 2: a pool's most lives, buybacks, mulligans and a buyback's most cost; a buyback's and a second pick's defaults. */
 export const MAX_LIVES: number;

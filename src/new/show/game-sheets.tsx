@@ -199,7 +199,7 @@ function Level({ level, drill, crumb, plain, ...ctx }: Ctx & { level: Level; dri
     const wg = gctx.wg ?? g;
     return (
       <Sheet open={level.open} onOpenChange={onOpenChange} crumb={crumb} plain={plain} title="How to play" subtitle={wg.name}>
-        {/* Scoring and How it works are pages over the game: the sheets go down with the tap (as Manage this game does from its ⋯). */}
+        {/* Scoring and How it works are pages over the game: the sheets go down with the tap (as Settings does from its ⋯). */}
         <HowToPlayBody g={wg} show={show} rules={gctx.rules} waiverNote={d.waiverNote ?? null} onScoring={hasScoring(wg) ? () => (drill.closeAll(), scoring.openOn(wg)) : null} onHow={() => (drill.closeAll(), how.show())} />
       </Sheet>
     );

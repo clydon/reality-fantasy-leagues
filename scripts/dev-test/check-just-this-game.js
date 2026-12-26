@@ -202,6 +202,7 @@ if (arg("propped")) {
 const { Pool } = require("pg");
 const W = require("./just-this-game-world");
 const { app: appOf, phone, unphone } = require("./in-process");
+const { tapsOf } = require("./board-api");
 const pool = new Pool({ connectionString: process.env.AUTH_DATABASE_URL, max: 4 });
 const app = appOf({ whole: true });
 const ONLY = arg("only") ? new Set(String(arg("only")).split(",")) : null;
@@ -487,7 +488,7 @@ const check = (ok, what, got) => {
     check(inWeek.r.status === 200 && (await off("kim")) && inWeek.to("riley").length === 1 && /kim/.test(JSON.stringify(inWeek.to("riley"))) && !inWeek.to("sam").length && !inWeek.to("alex").length && !inWeek.to("theo").length, "into a week's picks: riley, who sent it, hears she's in, and nobody else", [inWeek.r.text, inWeek.all]);
 
     // Ask first, then nobody new.
-    const rule = (mode) => w.did(`who can join: ${mode}`, alex("PATCH", `${S}/backstage/settings?${C}`, { leagueId: leagues.lineup, set: { joinMode: mode } }));
+    const rule = (mode) => w.did(`who can join: ${mode}`, alex("PATCH", `${S}/backstage/game?${C}&game=${leagues.lineup}`, { taps: tapsOf({ joinMode: mode }) }));
     await rule("ask");
     const lee = await w.account("lee");
     await phone(pool, users.lee, "lee");

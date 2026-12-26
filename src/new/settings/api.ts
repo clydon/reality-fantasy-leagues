@@ -67,7 +67,7 @@ export const couchChatApi = {
   save: (couchId: string, chat: ChatMode | null) => call<{ chat: ChatMode | null }>(`/api/couches/${couchId}/chat-notify`, "PUT", { chat }),
 };
 
-/** Settings Round 3a's writes for Manage this game: rename a game (A13), take someone out of one game (A14). */
+/** Settings Round 3a's writes for a game's settings: rename a game (A13), take someone out of one game (A14). */
 export interface OutOfGame {
   name: string;
   games: string[];

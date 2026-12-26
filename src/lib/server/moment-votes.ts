@@ -155,7 +155,7 @@ export async function castVote(user: SessionUser, seasonId: string, couchId: str
   return openVotes(user, seasonId, couchId);
 }
 
-/** How each vote stands for whoever runs the game (Manage this game): the tally, and whether a tie waits for the Commissioner. */
+/** How each vote stands for whoever runs the game (its settings): the tally, and whether a tie waits for the Commissioner. */
 export async function voteTallies(leagueId: string, s: LeagueState): Promise<Map<string, { start: number; next: number; of: number; tie: boolean }>> {
   const out = new Map<string, { start: number; next: number; of: number; tie: boolean }>();
   for (const [id, m] of Object.entries(s.settings.momentsFrom ?? {})) {

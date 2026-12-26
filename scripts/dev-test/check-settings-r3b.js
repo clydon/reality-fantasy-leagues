@@ -16,6 +16,8 @@ require("dotenv").config({ path: ".env.local", quiet: true });
 const { Pool } = require("pg");
 const { api } = require("./browser");
 const fixture = require("./new-fixture");
+const { settings } = require("./board-api");
+const Logic = require("../../src/lib/game/state-logic.js");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-settings-r3b runs against a local database only");
@@ -37,8 +39,11 @@ const brief = (x) => JSON.stringify(x)?.slice(0, 220);
     const as = {};
     for (const who of ["alex", "riley", "jordan"]) as[who] = await api({ user: fixture.username(who), pass: fixture.PASSWORD });
     const state = async (id) => (await pool.query("SELECT state FROM leagues WHERE id = $1", [id])).rows[0].state;
-    const settingsOf = async (who, id) => (await as[who].call("GET", `/api/seasons/${S}/backstage/settings${q}`)).body.games?.find((g) => g.leagueId === id);
-    const patch = (who, body) => as[who].call("PATCH", `/api/seasons/${S}/backstage/settings${q}`, body);
+    const board = (who) => settings(as[who].call, { seasonId: S, couchId: fx.couchId });
+    const settingsOf = async (who, id) => (await board(who).read(id)).body;
+    /** Whether the one that's on is shut for whoever hasn't watched it either, as the engine has it. */
+    const closed = async (id) => { const s = await state(id); return Logic.closedForPlay(Logic.currentEpisode(s)); };
+    const patch = (who, body) => as[who].call("PATCH", `/api/seasons/${S}/backstage/games${q}`, body);
     const undo = (who, batch) => as[who].call("POST", `/api/seasons/${S}/changes/${batch}/undo${q}`);
     const at = (n, ms) =>
       pool.query(
@@ -52,42 +57,43 @@ const brief = (x) => JSON.stringify(x)?.slice(0, 220);
     let g = await settingsOf("riley", L.lineup);
 
     // ---------- 166: a runner sets a move someone forgot (Pool Party: nobody's picked Episode 6 yet) ----------
-    const miss = (await settingsOf("alex", L.pool))?.missing;
+    const miss = (await settingsOf("alex", L.pool))?.due;
     const forgot = miss?.people?.find((p) => p.userId === fx.users.jordan) ?? miss?.people?.[0];
     if (!forgot) check(false, "Pool Party lists who hasn't picked for Episode 6", brief(miss));
     else {
-      check(miss.kind === "pick" && miss.episode === 6 && forgot.options.length > 0, `Manage lists ${forgot.name} without a pick, with who they may pick`, brief(forgot));
-      const pickFor = (who) => as[who].call("PUT", `/api/leagues/${L.pool}/episodes/${miss.epId}/picks`, { playerId: forgot.playerId, castawayId: forgot.options[0].id });
+      check(miss.kind === "pick" && miss.episode === 6 && forgot.options.length > 0, `its settings list ${forgot.name} without a pick, with who they may pick`, brief(forgot));
+      const pickFor = (who) => as[who].call("PUT", `/api/leagues/${L.pool}/episodes/${miss.epId}/picks`, { playerId: forgot.playerId, castawayId: forgot.options[0] });
       check((await pickFor("riley")).status === 403, "riley, who doesn't run Pool Party, can't make it for them");
       const r0 = await pickFor("alex");
-      const left = (await settingsOf("alex", L.pool))?.missing;
+      const left = (await settingsOf("alex", L.pool))?.due;
       check(r0.status === 200 && !(left?.people ?? []).some((p) => p.playerId === forgot.playerId), `alex makes ${forgot.name}'s pick, and they're off the list`, `${r0.status} ${brief(r0.body)}`);
       const said = (await as.alex.call("GET", `/api/seasons/${S}/changes${q}`)).body.lines?.some((l) => new RegExp(`Made ${forgot.name}'s pick`).test(l.text));
       check(!!said, "Recent changes says it was made for them", brief((await as.alex.call("GET", `/api/seasons/${S}/changes${q}`)).body.lines?.slice(0, 3)));
     }
 
-    check(g?.lock?.episode === 6 && g.lock.state === "auto" && !g.lock.aired && !g.lock.closed, "before it airs: Episode 6's lineups are the game's rule, open", brief(g?.lock));
-    let r = await patch("riley", { leagueId: L.lineup, lock: "locked" });
-    g = await settingsOf("riley", L.lineup);
-    check(r.status === 200 && r.body.batch && g.lock.state === "locked" && g.lock.closed, "riley locks them early", brief({ r: r.body, lock: g.lock }));
+    const lock = async (who, to) => {
+      const r = await board(who).save(L.lineup, { lock: to });
+      g = await settingsOf(who, L.lineup);
+      return r;
+    };
+    check(g?.run?.lock?.says === "Episode 6" && g.run.lock.state === "auto" && !g.run.lock.aired && !(await closed(L.lineup)), "before it airs: Episode 6's lineups are the game's rule, open", brief(g?.run));
+    let r = await lock("riley", "locked");
+    check(r.status === 200 && r.body.batch && g.run.lock.state === "locked" && (await closed(L.lineup)), "riley locks them early", brief(g.run));
     r = await undo("riley", r.body.batch);
     g = await settingsOf("riley", L.lineup);
-    check(r.status === 200 && g.lock.state === "auto" && !g.lock.closed, "Undo opens them again (the server's undo)", brief({ r: r.body, lock: g.lock }));
-    r = await patch("riley", { leagueId: L.lineup, lock: "open" });
-    g = await settingsOf("riley", L.lineup);
-    check(r.status === 200 && g.lock.state === "auto", "open before airtime is just the game's rule", brief(g.lock));
+    check(r.status === 200 && g.run.lock.state === "auto" && !(await closed(L.lineup)), "Undo opens them again (the server's undo)", brief({ r: r.body, lock: g.run.lock }));
+    r = await lock("riley", "open");
+    check(r.status === 200 && g.run.lock.state === "auto", "open before airtime is just the game's rule", brief(g.run.lock));
 
     // ---------- after it airs ----------
     await at(6, -3600_000);
     g = await settingsOf("riley", L.lineup);
-    check(g.lock.aired && g.lock.state === "auto" && g.lock.late === true, "an hour after it airs: the game's rule, late moves on", brief(g.lock));
-    r = await patch("riley", { leagueId: L.lineup, lock: "open" });
-    g = await settingsOf("riley", L.lineup);
-    check(r.status === 200 && g.lock.state === "open" && !g.lock.closed, "riley opens them to everyone", brief(g.lock));
+    check(g.run.lock.aired && g.run.lock.state === "auto" && g.run.lock.late === true, "an hour after it airs: the game's rule, late moves on", brief(g.run.lock));
+    r = await lock("riley", "open");
+    check(r.status === 200 && g.run.lock.state === "open" && !(await closed(L.lineup)), "riley opens them to everyone", brief(g.run.lock));
     const openBatch = r.body.batch;
-    r = await patch("riley", { leagueId: L.lineup, lock: "locked" });
-    g = await settingsOf("riley", L.lineup);
-    check(r.status === 200 && g.lock.state === "locked" && g.lock.closed, "then locks them for everyone", brief(g.lock));
+    r = await lock("riley", "locked");
+    check(r.status === 200 && g.run.lock.state === "locked" && (await closed(L.lineup)), "then locks them for everyone", brief(g.run.lock));
     const lockedBatch = r.body.batch;
     // jordan hasn't watched Episode 6 (he's through 5): his late lineup is refused while it's locked for everyone.
     let s = await state(L.lineup);
@@ -100,34 +106,35 @@ const brief = (x) => JSON.stringify(x)?.slice(0, 220);
     check((await undo("riley", openBatch)).status === 409, "the earlier change can't be undone once a later one moved the lock");
     r = await undo("riley", lockedBatch);
     g = await settingsOf("riley", L.lineup);
-    check(r.status === 200 && g.lock.state === "open", "Undo puts it back to open to everyone", brief(g.lock));
-    const line = (await as.alex.call("GET", `/api/seasons/${S}/changes${q}`)).body.lines?.find((l) => /Locked Episode 6's lineups for everyone/.test(l.text));
+    check(r.status === 200 && g.run.lock.state === "open", "Undo puts it back to open to everyone", brief(g.run.lock));
+    const line = (await as.alex.call("GET", `/api/seasons/${S}/changes${q}`)).body.lines?.find((l) => /^Episode 6 shut/.test(l.text));
     check(!!line, "Recent changes names it: locked for everyone", brief((await as.alex.call("GET", `/api/seasons/${S}/changes${q}`)).body.lines?.slice(0, 3)));
-    await patch("riley", { leagueId: L.lineup, lock: "auto" });
+    await lock("riley", "auto");
 
     // ---------- late moves (pace) ----------
-    r = await patch("alex", { leagueId: L.lineup, pace: "strict" });
+    r = await board("alex").save(L.lineup, { pace: "strict" });
     s = await state(L.lineup);
     check(r.status === 200 && r.body.batch && s.settings.lockAtAir === true, "alex: no late moves (strict)", brief(r.body));
     r = await undo("alex", r.body.batch);
     s = await state(L.lineup);
     check(r.status === 200 && !s.settings.lockAtAir, "Undo: late moves on the honor system again", brief(r.body));
-    check((await patch("riley", { leagueId: L.lineup, pace: "strict" })).status === 403, "riley, a Helper, can't change late moves");
+    check((await board("riley").save(L.lineup, { pace: "strict" })).status === 409, "riley, a Helper, can't change late moves");
 
     // ---------- a Prediction Sheet's questions ----------
     await at(6, 2 * 24 * 3600_000);
     r = await as.jordan.call("POST", `/api/seasons/${S}/start${q}`, { game: "questions", tell: false });
     const sheet = r.body.leagueId;
     g = sheet && (await settingsOf("jordan", sheet));
-    const on = (g?.questions?.list ?? []).filter((x) => x.on).map((x) => x.id);
-    if (!g?.questions?.editable || on.length < 2) check(false, "a new Prediction Sheet has questions to change", brief({ start: r.body, q: g?.questions }));
+    const asks = (x) => (x?.spec?.ask ?? []).map((q) => q.id);
+    const on = asks(g);
+    if (!g?.open?.asked || on.length < 2) check(false, "a new Prediction Sheet has questions to change", brief({ start: r.body, on, open: g?.open }));
     else {
-      r = await patch("jordan", { leagueId: sheet, questions: on.slice(1) });
+      r = await board("jordan").save(sheet, { questions: on.slice(1) });
       g = await settingsOf("jordan", sheet);
-      check(r.status === 200 && r.body.batch && g.questions.list.filter((x) => x.on).length === on.length - 1, "jordan takes a question off", brief(r.body));
+      check(r.status === 200 && r.body.batch && asks(g).length === on.length - 1 && g.offered.some((x) => x.id === on[0]), "jordan takes a question off, and it's there to put back", brief(r.body.error));
       r = await undo("jordan", r.body.batch);
       g = await settingsOf("jordan", sheet);
-      check(r.status === 200 && g.questions.list.filter((x) => x.on).map((x) => x.id).join() === on.join(), "Undo puts it back", brief(r.body));
+      check(r.status === 200 && asks(g).join() === on.join(), "Undo puts it back", brief(r.body));
     }
 
     // ---------- computer players ----------
@@ -155,26 +162,22 @@ const brief = (x) => JSON.stringify(x)?.slice(0, 220);
 
     // ---------- A15: How long until a phase starts ----------
     g = await settingsOf("alex", L.lineup);
-    const endAt = g?.span?.endPhases?.[0];
-    if (!endAt) check(false, "Lineup League can end at a phase still to come", brief(g?.span));
+    const endAt = g?.open?.["span.to"]?.only?.find((x) => x && typeof x === "object");
+    if (!endAt) check(false, "Lineup League can end at a phase still to come", brief(g?.open));
     else {
-      r = await patch("alex", { leagueId: L.lineup, set: { endPhase: endAt.id } });
-      g = await settingsOf("alex", L.lineup);
-      check(r.status === 200 && g.span.endPhase?.id === endAt.id, `alex: it ends when ${endAt.name} starts`, brief({ r: r.body, span: g.span }));
+      r = await board("alex").save(L.lineup, { endPhase: endAt.phase });
+      check(r.status === 200 && r.body.board.spec.span.to?.phase === endAt.phase, `alex: it ends when ${g.facts.phases[endAt.phase]} starts`, brief(r.body.board?.spec.span ?? r.body));
       r = await undo("alex", r.body.batch);
       g = await settingsOf("alex", L.lineup);
-      check(r.status === 200 && !g.span.endPhase && g.span.to === null, "Undo: to the season's end again", brief(g.span));
-      check((await patch("alex", { leagueId: L.lineup, set: { endPhase: "nope" } })).status === 400, "a phase that isn't one: 400");
+      check(r.status === 200 && g.spec.span.to === null, "Undo: to the season's end again", brief(g.spec.span));
+      check((await board("alex").save(L.lineup, { endPhase: "nope" })).status === 409, "a phase that isn't one: refused");
     }
 
     // ---------- 165: an empty slot fills from the bench ----------
     // Release 1 (the user, 2026-12-20): a show's lineup is always full, with no setting: the switch is gone, so Game settings refuses
     // the write (a game made before takes it from its next episode by migration 0487: scripts/dev-test/check-bench-fill.js).
     await at(6, 2 * 24 * 3600_000);
-    g = await settingsOf("alex", L.lineup);
-    check(g?.lineup && !("fill" in g.lineup), "Lineup League: no bench-fill setting to show", brief(g?.lineup));
-    r = await patch("alex", { leagueId: L.lineup, set: { benchFill: true } });
-    check(r.status === 400, "a benchFill write is refused: it's no setting", brief(r.body));
+    check((await board("alex").tap(L.lineup, [{ set: ["size", "fill", true] }])).status === 409, "a bench-fill write is refused: it's no setting");
 
     // ---------- A17: when the show adds a moment mid-season ----------
     // Lineup League on its season's rulebook (the local season isn't), then "Individual immunity win" recorded as gained now, the way
@@ -187,7 +190,7 @@ const brief = (x) => JSON.stringify(x)?.slice(0, 220);
     const MOMENT = "individualImmunity";
     if (!st.settings.rulebook || !ids.includes(MOMENT)) check(false, "Lineup League plays by its season's rulebook, with individual immunity", brief(ids.slice(0, 5)));
     else {
-      r = await patch("alex", { leagueId: L.lineup, set: { newMoments: "vote" } });
+      r = await patch("alex", { leagueId: L.lineup, newMoments: "vote" });
       check(r.status === 200 && r.body.batch, "alex: new moments go to the players' vote", brief(r.body));
       st = await state(L.lineup);
       const got = await R.recordAddedMoments(pool, S, st.settings, ids.filter((x) => x !== MOMENT));
@@ -196,7 +199,7 @@ const brief = (x) => JSON.stringify(x)?.slice(0, 220);
       check(got.join() === MOMENT && rec?.from === 6 && rec.rule === "vote" && !!rec.closes, "recorded: counts from Episode 6 for now, the vote closing when it airs", brief(rec));
       g = await settingsOf("alex", L.lineup);
       const a = g?.moments?.added?.find((x) => x.id === MOMENT);
-      check(g?.moments?.rule === "vote" && a && a.tally?.of === 4 && a.tally.start === 0, "Manage this game lists it: 0 of 4 voted", brief(g?.moments));
+      check(g?.moments?.rule === "vote" && a && a.tally?.of === 4 && a.tally.start === 0, "its settings list it: 0 of 4 voted", brief(g?.moments));
       const votes = async (who) => (await as[who].call("GET", `/api/seasons/${S}/moment-votes${q}`)).body.votes ?? [];
       let v = (await votes("jordan")).find((x) => x.id === MOMENT);
       check(!!v && v.mine === null && v.from === 6 && v.earlier.length > 0 && v.earlier.every((x) => x.episode < 6), "jordan sees the vote, with what counting it from the start would add (episodes he's seen)", brief(v));

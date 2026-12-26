@@ -10863,10 +10863,12 @@ class AnswerLogic {
   // Where a question's windows open (A7), in order: asked each, every episode the game plays; every N, each run of N from its
   // first; by phase, its first, then where each later phase's opened (state.phaseWindows); asked once, none (its key is 0).
   // `seen` (a viewer's mark; none: everything): a phase window shows only once they're up to the episode before it, so someone
-  // further behind never learns a phase began.
+  // further behind never learns a phase began. One put in while the game was on (`since`) opens from that episode: before it the
+  // game never asked it, so no night that's been has a gap where its answer would be.
   static windowStarts(state, q, seen){
-    const first = startEpisode(state);
-    if(q.asked === 'once' || first === null) return [];
+    const start = startEpisode(state);
+    if(q.asked === 'once' || start === null) return [];
+    const first = AnswerLogic.askedBy(q, start) ? start : q.since;
     const last = endEpisode(state);
     const upTo = last !== null ? last : Math.max(first, ...(state.episodes || []).map(e => e.number));
     if(q.asked === 'phase'){
@@ -10879,16 +10881,19 @@ class AnswerLogic {
     for(let n = first; n <= upTo; n += step) out.push(n);
     return out;
   }
+  // Whether the game asks a question by this episode: one that's been in it from the start always does (`since`: the first it's
+  // asked for, for one put in later).
+  static askedBy(q, episode){ return !Number.isInteger(q.since) || q.since <= episode; }
   // Whether a question's window opens at `episode` (its answers' key), and the one an episode is in (the latest that opens at or
   // before it), or null.
   static opensAt(state, q, episode){
     if(q.asked === 'once') return episode === 0;
-    if(q.asked === 'each') return inPlay(state, episode);
+    if(q.asked === 'each') return inPlay(state, episode) && AnswerLogic.askedBy(q, episode);
     return inPlay(state, episode) && AnswerLogic.windowStarts(state, q).includes(episode);
   }
   static windowAt(state, q, episode, seen){
     if(q.asked === 'once' || !Number.isInteger(episode)) return null;
-    if(q.asked === 'each') return inPlay(state, episode) ? episode : null;
+    if(q.asked === 'each') return AnswerLogic.opensAt(state, q, episode) ? episode : null;
     const at = AnswerLogic.windowStarts(state, q, seen).filter(n => n <= episode);
     return at.length ? at[at.length - 1] : null;
   }
@@ -11032,7 +11037,7 @@ class AnswerLogic {
       if(!starts.has(q.id)){ const list = AnswerLogic.windowStarts(state, q); starts.set(q.id, { list, set: new Set(list) }); }
       return starts.get(q.id);
     };
-    const opens = (q, ep) => (q.asked === 'each' ? inPlay(state, ep) : windows(q).set.has(ep) && inPlay(state, ep));
+    const opens = (q, ep) => (q.asked === 'each' ? AnswerLogic.opensAt(state, q, ep) : windows(q).set.has(ep) && inPlay(state, ep));
     // A14 part 6: a host who sits their own card out (card.hostAnswers false): their answers to its lines that episode earn nothing.
     const hostSits = !!(HostLogic.of(state) && HostLogic.of(state).hostAnswers === false && f.cardChoices instanceof Map);
     (answers || []).forEach(a => {

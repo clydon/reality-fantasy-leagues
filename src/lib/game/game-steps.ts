@@ -1,0 +1,62 @@
+import { countsOf } from "@/lib/sports/fantasy";
+import { kindOf, winOf, type Spec, type WinWay } from "./game-board";
+import { endOf, startOf } from "./spans";
+
+// How a game goes, in three (docs/design-round/game-board-shape.md, "Start a game"): what you do, what happens, how it's won. Read off the game itself, so whatever's changed in it is said
+// here too, and a kind nobody's thought of yet has its three. Two to four words each: tests/start-board.test.js holds them to it on every kind there is.
+
+type Ask = { answer?: string; asked?: string; each?: string; confidence?: unknown };
+/** A question that's more than one guess. */
+const RANKED: Record<string, string> = { order: "Order them", confidence: "Rank them" };
+const one = (s: Spec) => startOf(s) !== null && startOf(s) === endOf(s);
+
+function first(s: Spec, part: string): string {
+  const n = Number(s.get?.each ?? 1);
+  const each = one(s) ? "" : ` each ${part}`;
+  switch (kindOf(s)) {
+    case "stages":
+      return "Play each part";
+    case "squares":
+      return s.get.take === "deal" ? "Get your squares" : "Take squares";
+    case "card":
+      return "Get a card";
+    case "pick":
+      return `Pick ${n === 1 ? "one" : n}${each}`;
+    case "draft":
+      if (s.get.budget) return s.get.order === "auction" ? `Bid for ${n}` : `Buy ${n}`;
+      return s.get.order === "draw" ? `Get dealt ${n}` : s.get.order === "snake" || !s.get.order ? `Draft ${n}` : `Pick any ${n}`;
+    default: {
+      const asks = ((s.ask ?? []) as Ask[]).filter((q) => q.answer !== "ticket");
+      if (!asks.length || asks.every((q) => q.answer === "calls")) return `Make calls${each}`;
+      if (asks[0].each === "game") return asks[0].confidence ? "Rank every winner" : asks[0].answer === "overUnder" ? "Guess every total" : "Pick every winner";
+      const often = asks.every((q) => q.asked === "once") ? "" : each;
+      if (asks[0].answer === "bracket") return "Fill in a bracket";
+      if (asks.length === 1 && RANKED[asks[0].answer ?? ""]) return `${RANKED[asks[0].answer!]}${often}`;
+      return `${asks.length === 1 ? "One guess" : `${asks.length} guesses`}${often}`;
+    }
+  }
+}
+function then(s: Spec, sport: string | null): string {
+  const st = s.score ?? {};
+  const n = Number(s.get?.each ?? 1);
+  if (Array.isArray(s.stages)) return (s.stages as { alongside?: boolean }[]).some((x) => x.alongside) ? "It all adds up" : "Then start again";
+  if (s.count?.start && s.count.start < n) return `Play ${s.count.start}`;
+  if (s.count?.best && s.count.best < n) return `Best ${s.count.best} count`;
+  if (st.bank) return "Bet on them";
+  if (st.roles) return `Find the ${String(st.roles.name ?? "traitor").trim().toLowerCase().split(" ").pop() || "traitor"}`;
+  if (st.lives) return "Miss, lose a life";
+  if (st.by === "survive") return st.means === "scores" ? "They have to score" : "They have to last";
+  if (st.by === "place") return st.reverse ? "They go early" : "They stay in";
+  if (Array.isArray(st.categories)) return "They fill the stats";
+  if (st.by === "stats") return countsOf(sport, st.points)?.name ?? "Fantasy points";
+  if (st.by === "lines") return "Mark it off";
+  if (kindOf(s) === "squares") return "The score lands";
+  return kindOf(s) === "draft" || kindOf(s) === "pick" ? "Fantasy points" : "See who’s right";
+}
+const WON: Partial<Record<WinWay, string>> = { matchups: "Beat a friend", coop: "Beat the show", cut: "Don’t be last", teams: "Best side wins", categories: "Win most stats", points: "Most points wins", chips: "Most chips wins", lines: "Most lines wins" };
+function last(s: Spec): string {
+  if (kindOf(s) === "squares") return "Your square wins";
+  const won = winOf(s);
+  return WON[won.draw.way] ?? won.name;
+}
+export const stepsOf = (s: Spec, o: { part: string; sport?: string | null }): [string, string, string] => [first(s, o.part), then(s, o.sport ?? null), last(s)];

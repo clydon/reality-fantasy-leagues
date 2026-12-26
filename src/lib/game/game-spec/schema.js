@@ -472,6 +472,9 @@ const SPORT_WAITS = { 'get.order': { auction: 'now' } };
 //           `every` episodes from the game's first, about that run) | phase (A7: once for each phase of the season the game
 //           plays, about the phase: the game's first, then each later one from the first episode still open once data says
 //           where it starts). An answer is for its window: the episode it opens at (game_answers.episode)
+//   since   N (asked each, every or by phase): the first episode it's asked for, where it was put in while the game was on (the
+//           settings page, game-safe.ts, writes it): before then the game never asked it, so nothing that's been played has it
+//           (AnswerLogic.askedBy). Left out, the game's first
 //   over    (A7) asked each, about that episode and the next over - 1: a rolling window ("within the next 3 episodes")
 //   every   (A7) asked every: how many episodes each run is, 2 to MAX_WINDOW
 //   closes  start: when its window's first episode starts (asked each, every or by phase), or the game's first does (asked
@@ -3269,6 +3272,12 @@ function questionProblems(q, at, s, ids, league) {
     else if (!(q.asked === 'once' && q.closes === 'finale')) add('early', 'Only a call that waits for the finale can lock before it: asked once, closing at the finale');
     else if (isObj(q.opens) && isInt(q.opens.last, 1) && q.opens.last <= q.early) add('early', 'It has to open before it locks: open for more of the last episodes than it locks before the finale');
   }
+  // One put in while the game was on: asked from an episode of the game's own.
+  if (q.since !== undefined) {
+    if (!isInt(q.since, 1)) add('since', "The first episode it's asked for, by its number");
+    else if (q.asked === 'once') add('since', "Asked once, it's about the whole game: only one asked again and again is asked from an episode on");
+    else if (isObj(s) && isObj(s.span) && isInt(s.span.to, 1) && q.since > s.span.to) add('since', `The game's last is Episode ${s.span.to}: it would never be asked`);
+  }
   // F3 part 2: a group question asked each episode about one episode reads its groups from the format's state over time on a
   // season played in groups the league doesn't hold (pairs); `fallback` says what it does when they aren't sure.
   if (q.fallback !== undefined) {
@@ -3391,7 +3400,7 @@ const KEYS = {
   windows: ['schedule', 'every', 'swaps'],
   draft: ['at', 'timer', 'away', 'opens'],
   bets: ['points'],
-  question: ['id', 'ask', 'answer', 'points', 'settle', 'asked', 'closes', 'pick', 'from', 'line', 'options', 'each', 'every', 'over', 'within', 'chips', 'pairs', 'wager', 'odds', 'split', 'share', 'rollover', 'shrink', 'opens', 'early', 'fallback', 'beat', 'legs', 'pays', 'card', 'draw', 'rounds', 'confidence', 'shown', 'own', 'unit'],
+  question: ['id', 'ask', 'answer', 'points', 'settle', 'asked', 'closes', 'pick', 'from', 'line', 'options', 'each', 'every', 'over', 'within', 'chips', 'pairs', 'wager', 'odds', 'split', 'share', 'rollover', 'shrink', 'opens', 'early', 'since', 'fallback', 'beat', 'legs', 'pays', 'card', 'draw', 'rounds', 'confidence', 'shown', 'own', 'unit'],
   settle: ['by', 'take', 'moment', 'role', 'phase', 'stat', 'place', 'fact', 'of', 'tie', 'source', 'after', 'who', 'about', 'ways', 'points', 'byPosition'],
   beat: ['by', 'none'],
 };
@@ -5212,9 +5221,9 @@ function stagedWaits(s) {
 }
 
 module.exports = {
-  SPEC_VERSION, VOCAB, SPORT_WAITS, TAKES, SETTLES_FOR, SEASON_TAKES, EACH_SETTLES_FOR, NAMES, NUMBERS, MAX_WINDOW, LATE_HOURS, windowed,
+  KEYS, SPEC_VERSION, VOCAB, SPORT_WAITS, TAKES, SETTLES_FOR, SEASON_TAKES, EACH_SETTLES_FOR, NAMES, NUMBERS, MAX_WINDOW, LATE_HOURS, windowed,
   RANKS, MAX_ORDER, MAX_WITHIN, MAX_CHIPS, MAX_PAIRS, WAGERS, WAGER_TOTAL, ODDS, oddsTimes, MAX_SPLIT, SPLIT_LEAST, SPLIT_STEP, splitBet, MAX_BANK, BANK, MAX_BONUS, BONUS_LINE, bankOf, drawsOnBank, isTicket, ticketOf, MAX_TICKET_LEGS, MAX_PAYS, TICKET, SHARES, SHRINK_PER, LEGS, MAX_LEGS, MAX_TIMES, MAX_WHEN, WHEN, MAX_JOINED, JOINED, multipliersOf, MAX_BOUNTY, BOUNTY, bountyOf, MAX_ROLE_SEATS, MAX_ROLE_POINTS, MAX_ROLE_NAME, ROLES, rolesOf, MAX_TWISTS, MAX_TWIST_NAME, MAX_TWIST_HOURS, TWIST, twistOf, PRESETS, PRESET_TYPES, TYPE_PRESETS, PRESET_LABELS, NO_WAIVERS, DRAFT_ROOM,
-  MAX_GROUP_SLOTS, GROUP_SLOTS, covers, poolFilter, needsPeople, poolCount, inFilter, MAX_LIVES, MAX_BUYBACKS, MAX_MULLIGANS, MAX_BUYBACK_COST, BUYBACK, SECOND_PICK, NEVER, poolParts, poolWays,
+  MAX_GROUP_SLOTS, GROUP_SLOTS, MAX_IR, covers, poolFilter, needsPeople, poolCount, inFilter, MAX_LIVES, MAX_BUYBACKS, MAX_MULLIGANS, MAX_BUYBACK_COST, BUYBACK, SECOND_PICK, NEVER, poolParts, poolWays,
   DRAFT_ACROSS, DRAW_OWN, spreadBounds, needsProblems, slotsProblems, MAX_BUDGET, BUDGET, CAP, AUCTION, MAX_BIDS, ceilingFor, budgetParts, TRADE, MARKET_LEFT,
   marketWaivers, marketOf, waiverOwnOf, waiverMoves, KEEP, keepParts, SEATS, MAX_SEAT_PEOPLE, seatPeople, teamsOf,
   MAX_RACE, MAX_CUTS, MAX_CUT_OUT, CUT, CUT_AT, knockoutParts, DRAFT_END, POOL_END, ANSWERS_END, COOP, answerParts, livesQuestion, questionsGame, isPool, poolByPoints,

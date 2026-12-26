@@ -93,3 +93,35 @@ export function scorePool(spec: Record<string, unknown>, league: string): string
   spec.pool = { ...p, where: { ...(where ?? {}), ...(groups ? { positions: groups } : {}), ...(positions ? { props: { ...(isObj(where?.props) ? where.props : {}), position: positions } } : {}) } };
   return groups;
 }
+
+/** A game's positions once what scores in it has changed, on a game nobody has moved in: those that can score at the table it has now, where they were scorePool's at the one it had. Its maker's own
+ *  stay. The same spec where nothing's different. */
+export function scoreAgain(spec: Record<string, unknown>, was: Record<string, unknown>, league: string): Record<string, unknown> {
+  const whereOf = (s: Record<string, unknown>) => (isObj(s.pool) && isObj(s.pool.where) ? s.pool.where : {});
+  const positionsOf = (where: Record<string, unknown>) => JSON.stringify([where.positions ?? null, (isObj(where.props) ? where.props.position : null) ?? null]);
+  const bare = (s: Record<string, unknown>) => {
+    const { positions: _p, props, ...where } = whereOf(s);
+    void _p;
+    const { position: _q, ...rest } = isObj(props) ? props : {};
+    void _q;
+    return { ...s, pool: { ...(isObj(s.pool) ? s.pool : { of: "cast" }), where: { ...where, ...(Object.keys(rest).length ? { props: rest } : {}) } } } as Record<string, unknown>;
+  };
+  const ours = (s: Record<string, unknown>) => { const x = bare(s); scorePool(x, league); return x; };
+  if (positionsOf(whereOf(spec)) !== positionsOf(whereOf(was)) || positionsOf(whereOf(ours(was))) !== positionsOf(whereOf(was))) return spec;
+  const next = ours(spec);
+  return positionsOf(whereOf(next)) === positionsOf(whereOf(spec)) ? spec : next;
+}
+
+/** The two teams a game's between, where it's played on one game at a time between the same two (a matchup's season, or one game of a team's); null anywhere else. `held`: its season is one of
+ *  theirs, so "both" has to name them (scopeTeams). */
+export async function twoTeams(seasonId: string, from: number | null, to: number | null): Promise<{ teams: { id: string; name: string; abbreviation?: string | null }[]; held: boolean } | null> {
+  const { rows } = await pool.query<{ episode: number; teams: { id: string; name: string; abbreviation?: string | null }[] | null }>(
+    `SELECT e.episode, COALESCE(f.teams, e.teams) AS teams FROM season_events e
+       LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
+      WHERE e.season_id = $1 AND ($2::int IS NULL OR e.episode >= $2) AND ($3::int IS NULL OR e.episode <= $3) ORDER BY e.episode LIMIT 60`,
+    [seasonId, from, to]
+  );
+  if (!rows.length || new Set(rows.map((r) => r.episode)).size !== rows.length) return null;
+  const teams = new Map(rows.flatMap((r) => (r.teams ?? []).map((t) => [String(t.id), { ...t, id: String(t.id) }] as const)));
+  return teams.size === 2 ? { teams: [...teams.values()], held: (await scopeTeams(seasonId, null, null)) !== null } : null;
+}

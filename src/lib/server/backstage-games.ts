@@ -4,49 +4,39 @@ import { rulebookFor } from "@/lib/game/formats/blocks/index.js";
 import { pointGroups } from "@/lib/game/formats/rulebook-describe.js";
 import type { PointGroup } from "@/lib/game/formats/rulebook-describe";
 import { castOf } from "@/lib/game/game-view";
-import { compileGame } from "@/lib/game/game-page/compile";
 import { gameRules } from "@/lib/game/game-rules";
-import { headLine } from "@/lib/game/page-parts";
+import { publicMediaSrc } from "@/lib/game/selectors";
 import type { AddedMoment, LeagueState, ReplaceRule, WaiverFeel, WaiverWindows } from "@/lib/game/types";
 import { waiverHow, waiverWeek, type WaiverWeek } from "@/lib/game/waiver-view";
 import { startWord } from "@/lib/game/waiver-sentences";
 import { windowLine } from "@/lib/game/waiver-words.js";
 import { blocksAt } from "@/lib/game/formats/rulebook-patch.js";
-import { MAX_BENCH, MAX_STARTERS, MAX_TEAM } from "@/lib/game/game-spec/index.js";
-import { defaultNewMoments, inForceEdits, lineage, rulebookForLeague } from "@db/rulebooks.js";
+import { inForceEdits, lineage, rulebookForLeague } from "@db/rulebooks.js";
 import { untoldMoments } from "@/lib/game/formats/told.js";
-import { voteTallies } from "./moment-votes";
 import { isSuperAdminUser } from "./auth-helpers";
 import type { BackstageScope } from "./backstage";
-import { plainChange, settingsSetChange, type ChangeSpec, type EpisodeLockUndo, type LockFlags } from "./change-log";
+import { plainChange, settingsSetChange, type ChangeSpec } from "./change-log";
 import { pool, withLeagueLock, HttpError } from "./db";
+import { applySettings, FROZEN, lockOf, spanOf } from "./game-set";
 import { refused } from "./game-writes";
 import { EVERYTHING, seenThrough } from "./guard";
 import { readyLeague } from "./league-read";
 import { leagueStates } from "./league-states";
-import { endedThrough } from "./calls";
 import { leaguePhases, seasonBlocks, settleIn, type SeasonPhase } from "./phase-starts";
 import { notifyWaiverWindow } from "./push-events";
-import { latestAired, seasonSchedules, type SeasonSchedule } from "./schedule";
+import { seasonSchedules } from "./schedule";
 import type { Game } from "./show-space";
 import { windowSnapshot, type WindowSnapshot } from "./waiver-pushes";
 import { currentWeek, openWindow, processNow, saveClaim, undoRun } from "./waivers";
 import { ourRules, type OurRules } from "./ours";
-import { contextOf, leagueBook } from "./answers";
-import { questionChoices, questionLine } from "@/lib/game/question-choices";
-import { showWords } from "@/lib/game/show-words";
-import { finalName } from "@/lib/sports";
-import { regularEnd } from "./air-times";
-import { rescopePool } from "./sports/scope";
-import type { Question } from "@/lib/game/game-spec/index.js";
-import { recommendedOf } from "@/lib/game/recommended";
 
 // Backstage II (docs/PLAN-new-design.md step 6a): the game's own pages for whoever runs it. Waivers (the week running,
-// who has picks in, Run now, a window, the feel and Fine-tune), Game settings (lineup size, who can join, each with
-// Reset to recommended) and Scoring rules' read side (the rulebook the games follow, and each game's points). Members &
-// roles are backstage-members.ts. A Game admin runs results and waivers; settings, rules and roles are a Commissioner's.
-// Lock it down (step 15 part 4, the mock's competitive mode): one switch for every game you run here, nobody new joins
-// (GhostLogic.allowed), and the rules are frozen for the season: Game settings, the points and Make it ours refuse changes.
+// who has picks in, Run now, a window, the feel and Fine-tune), the games you run with what each is waiting on, and Scoring
+// rules' read side (the rulebook the games follow, and each game's points). One game's settings are game-board.ts, and what can
+// be set in it game-set.ts; Members & roles are backstage-members.ts. A Game admin runs results and waivers; settings, rules and
+// roles are a Commissioner's. Lock it down (step 15 part 4, the mock's competitive mode): one switch for every game you run here,
+// nobody new joins (GhostLogic.allowed), and the rules are frozen for the season: a game's settings, the points and Make it ours
+// refuse changes.
 //
 // Every write is one batch in Recent changes (change-log.ts) and answers its id, so the toast's Undo can take it back
 // (tier 1); running waivers moves standings, so it's previewed first (tier 2) and carries its own Undo while free agency
@@ -54,7 +44,7 @@ import { recommendedOf } from "@/lib/game/recommended";
 
 const FEELS: WaiverFeel[] = ["casual", "balanced", "competitive"];
 
-interface Loaded {
+export interface Loaded {
   game: Game;
   state: LeagueState;
   commissioner: boolean;
@@ -188,7 +178,7 @@ export interface WaiverAdminGame {
   how: WaiverWeek["how"];
 }
 
-function waiverAdmin(l: Loaded, me: string, mark: number | null, users: Map<string, string>, batches: Map<string, string>, phases: SeasonPhase[]): WaiverAdminGame | null {
+export function waiverAdmin(l: Loaded, me: string, mark: number | null, users: Map<string, string>, batches: Map<string, string>, phases: SeasonPhase[]): WaiverAdminGame | null {
   const W = StateLogic.WaiverLogic;
   const s = l.state;
   if (!W.supported(s)) return null;
@@ -302,7 +292,7 @@ async function usersByLeague(leagueIds: string[], me: string | null = null): Pro
 }
 
 /** The newest run's line in Recent changes per waiver week, still open to Undo. */
-async function runBatches(leagueIds: string[]): Promise<Map<string, string>> {
+export async function runBatches(leagueIds: string[]): Promise<Map<string, string>> {
   if (!leagueIds.length) return new Map();
   const { rows } = await pool.query(
     `SELECT DISTINCT ON (undo->>'periodId') undo->>'periodId' AS period, batch FROM league_changes
@@ -512,594 +502,52 @@ export async function waiverWrite(scope: BackstageScope, leagueId: unknown, body
   return { batch: changed ? batch : null, text: label };
 }
 
-// ---- Game settings ----
+// ---- the games you run, listed ----
 
-// Recommended settings: the game's own base's sizes (recommended.ts recommendedOf, BACKLOG 234); Who can join's depends on
-// ownership (GhostLogic.recommendedJoinMode).
-
+/** A game on Games you run: what it's waiting on next, and who still has to. How it plays, and changing it, is its settings page's (game-board.ts). */
 export interface GameSettings {
   leagueId: string;
   name: string;
-  gameName: string;
-  gameType: string;
-  /** What you do in it and how it's won ("Start 3 each episode · most points wins"), as its page says under its name. */
-  does: string;
   commissioner: boolean;
-  shared: boolean;
-  draftStarted: boolean;
-  /** Scored by what people do on the show: it has a Scoring page, where whoever runs it changes its points. */
-  scoring: boolean;
-  /** The next episode: lineup changes start there. */
-  from: number | null;
-  /** Weekly Lineup: who scores each week and the bench (the bench is set at the draft); `max`: the most each can be now (the
-   *  game spec's limits, or the team once it's drafted). */
-  lineup: {
-    starters: number;
-    bench: number;
-    rec: { starters: number; bench: number };
-    max: { starters: number; bench: number };
-    /** Others see only whether you've set your lineup until it locks (settings.hideStartersUntilLock; lane 6 part 5: classic setup
-     *  alone had it); null where it isn't offered (best ball: nothing to hide, every one counts by the result). `kickoff`: a sport's,
-     *  whose lineup locks at each game's start ("until kickoff"), not an episode's. */
-    hide: boolean | null;
-    kickoff: boolean;
-  } | null;
-  /** Outlast: the team's size, set at the draft; `max`: the game spec's limit. */
-  team: { size: number; rec: number; max: number } | null;
-  /** Who can join (step 9): anyone on the couch (castaways on several teams: they catch up), ask me first, or nobody new.
-   *  `fixed`: the game decides it, nothing to choose (its own teams at its own pace: anyone until its draft starts, nobody after;
-   *  StateLogic.GhostLogic.joinMode, BACKLOG 68). */
-  joining: { mode: "open" | "ask" | "locked"; rec: "open" | "ask"; fixed: boolean };
-  /** Waivers' one line, for the row into its page; null without waivers. */
-  waivers: string | null;
-  /** Lock it down (step 15 part 4): competitive mode, nobody new, rules frozen for the season. */
-  lockedDown: boolean;
-  /** The game's pace (docs/PLAN-own-pace-games.md, "Pace is the game's setting"; StateLogic.GhostLogic.pace): at your own pace (it
-   *  waits for people), live (a move stays open after an episode airs until you've watched it or the next one airs: the default) or
-   *  strict (everything locks at airtime). `of`: a stage of a game in stages follows that game's, by its name (changed there). */
-  pace: { mode: "own" | "live" | "strict"; of: string | null };
-  /** How long it runs (step 6 of docs/PLAN-sports-data.md) and where it starts (step A3 of docs/PLAN-start-a-game-gpt.md): from
-   *  its start to its last episode (null: the season's end); `over` once that's in, when its end doesn't change; `ends`: the
-   *  episodes still to come, from its start, it can end with instead (none while it waits for its phase); `started` once its
-   *  first episode has aired (or has results), when its start doesn't change; `starts`: until then, the episodes still to come
-   *  it can start with instead (up to its end). Numbers only: a later episode's title can be a quote from it.
-   *
-   *  A game that starts when a phase of the season does (`phase`): `from` is null while it waits for it, then the episode it
-   *  plays from once data says where the phase starts (phase-starts.ts). `phases`: until it's started, the phases still to come
-   *  it can start with instead (never the first: that's Episode 1), each with the episode it would play from when that's known. */
-  span: {
-    from: number | null;
-    to: number | null;
-    over: boolean;
-    ends: { number: number }[];
-    started: boolean;
-    starts: { number: number }[];
-    phase: { id: string; name: string } | null;
-    phases: { id: string; name: string; at: number | null }[];
-    /** Step 2.7 (docs/PLAN-sports-ready.md): a sport's season that goes on into its playoffs: where its regular season ends
-     *  (`fantasy` a stats game's default end) and its final's name, so How long can say "Through the Super Bowl" (no end) and the
-     *  regular season's; else null. */
-    playoffs: { through: number; fantasy: number; final: string } | null;
-    /** Settings Round 3b (A15): an end at a phase ("until the merge starts", A12 part 1's endPhase), and the phases it could end
-     *  at now: the season's phases still to come, after where it starts, until it's over. */
-    endPhase: { id: string; name: string } | null;
-    endPhases: { id: string; name: string; at: number | null }[];
-  };
-  /**
-   * The lock on its current episode's lineups or picks (a game with either; else null): closed at its start, unless whoever runs
-   * it overrode that (state-logic.js closedForPlay). `why`: its start, by hand, or its results (which no override opens).
-   */
-  lock: {
-    episode: number;
-    what: "lineups" | "picks";
-    closed: boolean;
-    why: "air" | "hand" | "results" | null;
-    overridden: boolean;
-    airsAt: string | null;
-    /** Settings Round 3b (BACKLOG 157): the state by its effect. `auto` is the game's own rule (before airtime: open until it
-     *  airs; after: open to whoever hasn't watched where late moves are on, else locked); `locked` is locked by hand (early, or
-     *  for everyone after airtime); `open` is open to everyone past airtime. */
-    state: LockState;
-    aired: boolean;
-    /** Late moves on the honour system (pace live): after airtime Auto leaves it open to whoever hasn't watched. */
-    late: boolean;
-  } | null;
-  /**
-   * A Prediction Sheet's questions (step A4 part 2 of docs/PLAN-start-a-game-gpt.md): its own (on), then the rest the show's
-   * moments can ask (question-choices.ts, off). `editable` until the game starts (its first episode's start locks the questions
-   * asked once, and answers are in): by a Commissioner, unless it's locked down; `why` says what stops it. Null for any other game.
-   */
-  questions: { list: { id: string; ask: string; line: string; on: boolean; season: boolean }[]; editable: boolean; why: string | null } | null;
-  /**
-   * Settings Round 3b (A16's 166): the people who haven't set this episode's lineup or pick while it's open (before it airs), for
-   * whoever runs the game to set for them: each person's choices (their team for a lineup; who they may pick for a pool), read
-   * through what the runner has seen (null when they're behind it, or there's nothing open). Never anyone's move itself.
-   */
-  /**
-   * Settings Round 3b (A17): when the show adds a moment mid-season (a game scored by the rulebook's moments; else null): the game's
-   * rule (`set`: chosen, else the show's default `rec`), and the moments it gained, each from when it counts here, how a vote stands.
-   */
-  moments: {
-    rule: "start" | "next" | "vote";
-    rec: "start" | "next";
-    set: boolean;
-    added: { id: string; name: string; points: number; from: number; rule: "next" | "vote"; closes: string | null; settled: AddedMoment["settled"] | null; tally: { start: number; next: number; of: number; tie: boolean } | null }[];
-  } | null;
-  missing: {
-    episode: number;
-    epId: string;
-    kind: "lineup" | "pick";
-    starters: number;
-    /** How many could: the people `people` is some of (never the runner). */
-    of: number;
-    people: { playerId: string; userId: string | null; name: string; options: { id: string; name: string; photo: string | null }[] }[];
-  } | null;
+  /** From its start to its last episode (null: the season's end; `from` null while it waits for its stage of the season); `over` once that's in. */
+  span: { from: number | null; to: number | null; over: boolean; phase: string | null };
+  /** Its current episode's lineups or picks (null: it has neither, or that one's results are in). */
+  lock: { episode: number; what: "lineups" | "picks"; closed: boolean; airsAt: string | null } | null;
+  /** How many of whoever could haven't set theirs for it: never whoever's asking, their own strip says so. */
+  missing: { kind: "lineup" | "pick"; n: number; of: number } | null;
+  /** It has waivers, whose week can come due before the episode does. */
+  waivers: boolean;
+  /** It has a team to draft, and hasn't. */
+  toDraft: boolean;
+  /** Frozen for the season. */
+  frozen: boolean;
 }
-
-/** A Prediction Sheet's questions for Game settings: its own, then what else the show's moments can ask. */
-async function questionsOf(l: Loaded, seasonId: string, started: boolean, part: string, told: number): Promise<GameSettings["questions"]> {
-  const s = l.state;
-  if (!StateLogic.getLeagueType(s).hasQuestions) return null;
-  const { own, offered } = await sheetQuestions(s, l.game.leagueId, seasonId, told);
-  const ids = new Set(own.map((q) => q.id));
-  const toEnd = StateLogic.endEpisode(s) === null;
-  const list = [
-    ...own.map((q) => ({ id: q.id, ask: q.ask, line: questionLine(q, part), on: true, season: !!offered.find((c) => c.question.id === q.id)?.season })),
-    ...offered.filter((c) => !ids.has(c.question.id) && (toEnd || !c.season)).map((c) => ({ id: c.question.id, ask: c.question.ask, line: questionLine(c.question, part), on: false, season: c.season })),
-  ];
-  const why = !l.commissioner ? "Only a Commissioner changes the questions" : StateLogic.GhostLogic.lockedDown(s) ? FROZEN : started ? "Its questions are set: the game has started, and answers are in" : null;
-  return { list, editable: !why, why };
-}
-
-/** A game of questions' own questions, and what the show's moments can ask (by the rules it plays by), with the show's ctx. `told`: as far as whoever's
- *  offered them has got (known-rules.ts); all of them where it only checks what was sent. */
-async function sheetQuestions(s: LeagueState, leagueId: string, seasonId: string, told = Infinity) {
-  const book = await leagueBook(leagueId, seasonId, told);
-  const ctx = contextOf(book);
-  // The spec's own (step C7: a question on the card is one, not its lines: AnswerLogic.questions makes those).
-  const own = StateLogic.gameOf(s).ask as Question[];
-  return { own, offered: questionChoices(book, ctx), ctx };
-}
-
-/**
- * A Prediction Sheet's questions changed in Game settings (step A4 part 2): `ids` are the ones it asks, of its own and what the
- * show's moments can ask, in that order. A Commissioner's, until the game starts, not while it's locked down; written through
- * the game's writer with the show's ctx (RosterLogic.setGame: data settles every question). A line in Recent changes; Undo is the
- * screen's (the earlier list sent back), since a set of questions can only be written with the show's ctx.
- */
-export async function questionsWrite(scope: BackstageScope, leagueId: unknown, ids: unknown): Promise<{ questions: string[]; batch: string }> {
-  if (!Array.isArray(ids) || !ids.every((x) => typeof x === "string")) throw new HttpError(400, "questions is a list of the questions' ids");
-  const game = gameIn(scope, leagueId, { commissioner: true });
-  let text = "";
-  let out: string[] = [];
-  let before: string[] = [];
-  const batch = crypto.randomUUID();
-  await withLeagueLock(
-    game.leagueId,
-    async (s) => {
-      before = (StateLogic.gameOf(s)?.ask ?? []).map((q: { id: string }) => q.id);
-      out = await setQuestions(s, game.leagueId, scope.seasonId, ids as string[]);
-      text = `Changed ${game.name}'s questions: ${(StateLogic.gameOf(s)?.ask ?? []).map((q: { ask: string }) => q.ask).join(" · ")}`;
-    },
-    // Settings Round 3b: a typed Undo (rule 6), written back with the show's ctx (league-changes.ts undoBatch).
-    () => ({ ...plainChange(scope.user.id, "settings", text), batch, undo: { type: "questionList", before, after: out } })
-  );
-  return { questions: out, batch };
-}
-
-/** A Prediction Sheet's questions set to `ids` (questionsWrite and its Undo): refused once it's started, or while it's frozen. */
-export async function setQuestions(s: LeagueState, leagueId: string, seasonId: string, ids: string[]): Promise<string[]> {
-  const schedule = (await seasonSchedules([seasonId])).get(seasonId);
-  if (!StateLogic.getLeagueType(s).hasQuestions) throw new HttpError(409, "Only a Prediction Sheet has questions to change");
-  if (StateLogic.GhostLogic.lockedDown(s)) throw new HttpError(409, FROZEN);
-  if (spanState(s, schedule, []).started) throw new HttpError(409, "Its questions are set: the game has started, and answers are in");
-  const { own, offered, ctx } = await sheetQuestions(s, leagueId, seasonId);
-  const toEnd = StateLogic.endEpisode(s) === null;
-  const all = [...own, ...offered.filter((c) => !own.some((q) => q.id === c.question.id) && (toEnd || !c.season)).map((c) => c.question)];
-  const unknown = ids.find((id) => !all.some((q) => q.id === id));
-  if (unknown) throw new HttpError(400, `"${unknown}" isn't one of its questions`);
-  // In the order given (the screen sends its list's order), so an Undo puts them back exactly as they were.
-  const ask = [...new Set(ids)].map((id) => all.find((q) => q.id === id)!);
-  if (!ask.length) throw new HttpError(400, "A Prediction Sheet asks at least one question");
-  refused(StateLogic.setGame(s, { ...StateLogic.gameOf(s), ask }, { ctx }), 409);
-  return ask.map((q) => q.id);
-}
-
-/** A game's lock for Game settings (GameSettings.lock). */
-function lockOf(s: LeagueState): GameSettings["lock"] {
-  const type = StateLogic.getLeagueType(s);
-  if (!type.hasActiveRoster && !type.hasWeeklyPicks) return null;
-  // A team that all counts (a sport's one-game draft: no lineup to set) has no lineups to lock (lane 6 part 28: "Game 12's lineups").
-  if (!type.hasWeeklyPicks && !hasLineup(s)) return null;
-  const ep = StateLogic.currentEpisode(s);
-  if (!ep) return null;
-  const results = StateLogic.episodeHasResults(ep) || (type.hasWeeklyPicks && StateLogic.pickEmDecided(ep, s));
-  const closed = results || StateLogic.closedForPlay(ep);
-  return {
-    episode: ep.number,
-    what: type.hasActiveRoster ? "lineups" : "picks",
-    closed,
-    why: results ? "results" : !closed ? null : ep.lineupsLocked ? "hand" : "air",
-    overridden: !!ep.openPastAir || !!ep.lineupsLocked,
-    airsAt: ep.airsAt ?? null,
-    state: ep.lineupsLocked ? "locked" : ep.openPastAir ? "open" : "auto",
-    aired: StateLogic.hasAired(ep),
-    // Rule 2: a sport's game locks at kickoff for everyone, whatever its pace, so it's never open to whoever hasn't watched.
-    late: StateLogic.GhostLogic.pace(s) === "live" && !StateLogic.GhostLogic.kicksOff(s),
-  };
-}
-
-export type LockState = "auto" | "locked" | "open";
-const LOCK_STATES: readonly LockState[] = ["auto", "locked", "open"];
-
-/** The flags a lock state stores on its episode (`open` before airtime is just Auto: it's open until it airs). */
-function lockFlags(state: LockState, aired: boolean): LockFlags {
-  return { lineupsLocked: state === "locked", openPastAir: state === "open" && aired };
-}
-
-/**
- * The current episode's lineups or picks by hand (whoever runs the game; tier 1, a line in Recent changes, a typed Undo): a state
- * by its effect (Settings Round 3b, BACKLOG 157). Before airtime: `auto` (open until it airs) or `locked` (early). After airtime:
- * `auto` (the game's rule: open to whoever hasn't watched where late moves are on, else locked at airtime), `open` (to everyone,
- * on the honour system: a couch that sat down late) or `locked` (for everyone, watched or not: GhostLogic.lateWindow closes on
- * it). Never once its results are in. `true`/`false` still mean locked and the opposite of Auto (the old switch).
- */
-export async function lockWrite(scope: BackstageScope, leagueId: unknown, to: unknown): Promise<{ state: LockState; closed: boolean; batch: string }> {
-  const game = gameIn(scope, leagueId);
-  if (typeof to !== "boolean" && !LOCK_STATES.includes(to as LockState)) throw new HttpError(400, "lock: auto, locked or open");
-  let text = "";
-  let state: LockState = "auto";
-  let closed = false;
-  let undo: EpisodeLockUndo | null = null;
-  const batch = crypto.randomUUID();
-  await withLeagueLock(
-    game.leagueId,
-    (s) => {
-      const lock = lockOf(s);
-      const ep = StateLogic.currentEpisode(s);
-      if (!lock || !ep) throw new HttpError(409, "This game has no lineups or picks to lock");
-      if (lock.why === "results") throw new HttpError(409, `Episode ${ep.number}'s results are in: it stays locked`);
-      const aired = StateLogic.hasAired(ep);
-      state = to === true ? "locked" : to === false ? (aired ? "open" : "auto") : (to as LockState);
-      if (state === "open" && !aired) state = "auto";
-      const before: LockFlags = { lineupsLocked: !!ep.lineupsLocked, openPastAir: !!ep.openPastAir };
-      const after = lockFlags(state, aired);
-      if (before.lineupsLocked === after.lineupsLocked && before.openPastAir === after.openPastAir) {
-        closed = !!lockOf(s)?.closed;
-        return;
-      }
-      setLockFlags(ep, after);
-      closed = !!lockOf(s)?.closed;
-      undo = { type: "episodeLock", episodeId: ep.id, before, after };
-      const name = `Episode ${ep.number}'s ${lock.what}`;
-      text =
-        state === "locked"
-          ? aired
-            ? `Locked ${name} for everyone`
-            : `Locked ${name} early`
-          : state === "open"
-            ? `Opened ${name} to everyone past its start`
-            : aired
-              ? `Put ${name} back on the game's rule`
-              : `Opened ${name} until it airs`;
-    },
-    () => (undo ? { ...plainChange(scope.user.id, "settings", text), batch, undo } : null)
-  );
-  return { state, closed, batch };
-}
-
-/** An episode's lock flags written (lockWrite, and its Undo). */
-export function setLockFlags(ep: { lineupsLocked?: boolean; openPastAir?: boolean }, f: LockFlags): void {
-  if (f.lineupsLocked) ep.lineupsLocked = true;
-  else delete ep.lineupsLocked;
-  if (f.openPastAir) ep.openPastAir = true;
-  else delete ep.openPastAir;
-}
-
-/**
- * The game's pace, live or strict (docs/PLAN-own-pace-games.md, "Pace is the game's setting"; a Commissioner's, tier 1, a line in
- * Recent changes): whether a move stays open after an episode airs until you've watched it (or the next one airs), for everyone in
- * the game, or everything locks at airtime. Not while it's locked down, nor on a game at your own pace (it waits for each of you
- * already). A game in stages sets it once: its stages follow (stages.ts seatStage, after this write commits), so a stage refuses it.
- */
-export async function paceWrite(scope: BackstageScope, leagueId: unknown, mode: unknown): Promise<{ mode: "live" | "strict"; batch: string }> {
-  if (mode !== "live" && mode !== "strict") throw new HttpError(400, "pace: live or strict");
-  const game = gameIn(scope, leagueId, { commissioner: true });
-  const batch = crypto.randomUUID();
-  if (game.stageOf) throw new HttpError(409, "A stage follows its game: change it there");
-  await withLeagueLock(
-    game.leagueId,
-    (s) => {
-      if (StateLogic.GhostLogic.lockedDown(s)) throw new HttpError(409, FROZEN);
-      const problem = StateLogic.GhostLogic.setPace(s, mode);
-      if (problem) throw new HttpError(409, problem);
-    },
-    // Settings Round 3b: pace is a setting (settings.lockAtAir), so its Undo is the typed settingsSet one (rule 6).
-    settingsSetChange(scope.user.id, mode === "live" ? "Moves stay open until you've watched, or the next episode airs" : "Moves lock at airtime", { batch })
-  );
-  return { mode, batch };
-}
-
-/**
- * Where a game is on its season for How long: the latest episode it's played (a game scored outside its state, Weekly Calls and
- * Weekly Bingo, by what's aired), whether it's over, and the episodes it could end with: still to come, from its start, listed.
- * Whether it's started (its first episode has aired, or has results), and until then the episodes it could start with: still to
- * come, listed, up to its end, and the phases of the season still to come (`phases`, its rulebook's: step A3). A game waiting for
- * its phase hasn't started, and has no end to choose until its start is settled.
- */
-function spanState(s: LeagueState, schedule: SeasonSchedule | undefined, phases: SeasonPhase[], playoffs: GameSettings["span"]["playoffs"] = null): GameSettings["span"] {
-  const type = StateLogic.getLeagueType(s);
-  const outside = !!type.hasCalls || !!type.hasBingo;
-  const played = outside ? latestAired(schedule) : StateLogic.SpoilerLogic.latestWithResults(s);
-  const end = StateLogic.endEpisode(s);
-  const over = outside ? endedThrough(schedule, played, end) : StateLogic.gameOver(s);
-  const from = StateLogic.startEpisode(s);
-  const ends = from === null ? [] : (schedule?.episodes ?? []).filter((e) => e.number >= from && e.number > played).map((e) => ({ number: e.number }));
-  const gone = Math.max(played, latestAired(schedule));
-  const started = from !== null && gone >= from;
-  const starts = started ? [] : (schedule?.episodes ?? []).filter((e) => e.number > gone && (end === null || e.number <= end)).map((e) => ({ number: e.number }));
-  const id = StateLogic.startPhase(s);
-  const phase = id ? { id, name: phases.find((p) => p.id === id)?.name ?? id } : null;
-  const later = started || over ? [] : phases.filter((p) => !p.first && (p.from === null || p.from > gone)).map((p) => ({ id: p.id, name: p.name, at: p.from }));
-  const endId = StateLogic.endPhase(s);
-  const endPhase = endId ? { id: endId, name: phases.find((p) => p.id === endId)?.name ?? endId } : null;
-  const startAt = id ? phases.findIndex((p) => p.id === id) : -1;
-  const endPhases = over
-    ? []
-    : phases
-        .filter((p, i) => !p.first && p.id !== id && i > startAt && (p.from === null || (p.from > gone && (from === null || p.from > from))))
-        .map((p) => ({ id: p.id, name: p.name, at: p.from }));
-  return { from, to: end, over, ends, started, starts, phase, phases: later, playoffs, endPhase, endPhases };
-}
-
-/** A game locked down (step 15 part 4): its rules don't change for the season. */
-export const FROZEN = "Frozen for the season: the rules don't change. Turn off Freeze rules and joining on Manage this game first.";
-
-// What Game settings may change, and the limits (the bench and Outlast's team are set at the draft; a game's end only before
-// it's reached, its start only before it airs: an episode, or a phase of the season, step A3).
-const SETTING_FIELDS = ["activeSlots", "benchSlots", "teamSize", "allowLateJoiners", "joinMode", "endEpisode", "endPhase", "startEpisode", "startPhase", "newMoments", "hideStartersUntilLock"];
-
-/** The settings Lock it down freezes: Game settings' and the points (waivers stay the week's business). Undo asks too. */
-export const FROZEN_FIELDS = new Set([...SETTING_FIELDS, "eventPoints"]);
 
 export async function gameSettings(scope: BackstageScope): Promise<{ games: GameSettings[] }> {
-  const [loaded, schedules] = await Promise.all([load(scope), seasonSchedules([scope.seasonId])]);
+  const ids = scope.games.map((g) => g.leagueId);
+  const [loaded, schedules, mark, users, season] = await Promise.all([load(scope), seasonSchedules([scope.seasonId]), markOf(scope), usersByLeague(ids, scope.user.id), seasonBlocks(scope.seasonId, Infinity)]);
   const schedule = schedules.get(scope.seasonId);
-  // Each game's phases, from the rulebook it plays by (its couch's own copy, else the season's, read once): Starts' phases.
-  const told = (await markOf(scope)) ?? Infinity;
-  const season = await seasonBlocks(scope.seasonId, told);
-  const phases = await Promise.all(loaded.map((l) => leaguePhases(pool, l.game.leagueId, scope.seasonId, season, told)));
-  // Step 2.7: a sport's season that goes on into its playoffs (a full slate, a team's season).
-  const { rows: [on] } = await pool.query<{ kind: string; sports_league: string | null; episode_term: string | null }>("SELECT s.kind, s.sports_league, s.episode_term FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [scope.seasonId]);
-  const sportLeague = on?.kind === "sport" && on.sports_league ? on.sports_league.replace(/^[a-z]+:/, "") : null;
-  // The show's word for an episode.
-  const word = showWords({ episode: on?.episode_term ?? null }).episode;
-  const reg = sportLeague ? await regularEnd(pool, scope.seasonId) : null;
-  const playoffs = reg && sportLeague ? { ...reg, final: finalName(sportLeague) } : null;
-  // A Prediction Sheet's questions (step A4 part 2), switchable until it starts, in the show's word for an episode (as Start a game).
-  const sheets = loaded.some((l) => StateLogic.getLeagueType(l.state).hasQuestions)
-    ? await (async () => {
-        const part = word.toLowerCase();
-        return Promise.all(loaded.map((l, i) => questionsOf(l, scope.seasonId, spanState(l.state, schedule, phases[i]).started, part, told)));
-      })()
-    : loaded.map(() => null);
-  // Settings Round 3b (A17): the show's default for a moment added mid-season, and each vote's tally.
-  const rec = (await defaultNewMoments(pool, scope.seasonId)) as "start" | "next";
-  const tallies = await Promise.all(loaded.map((l) => voteTallies(l.game.leagueId, l.state)));
-  // Settings Round 3b (166): who's who in each game, and how far the runner's seen, for the moves someone hasn't set.
-  const seen = await seenThrough(scope.user.id, scope.seasonId);
-  const members = new Map<string, Map<string, string>>();
-  const { rows: memberRows } = await pool.query<{ league_id: string; user_id: string; player_id: string | null }>(
-    "SELECT league_id, user_id, player_id FROM league_memberships WHERE league_id = ANY($1::uuid[])",
-    [loaded.map((l) => l.game.leagueId)]
-  );
-  for (const m of memberRows) if (m.player_id) (members.get(m.league_id) ?? members.set(m.league_id, new Map()).get(m.league_id)!).set(m.player_id, m.user_id);
+  const phases = await Promise.all(loaded.map((l) => (StateLogic.startPhase(l.state) ? leaguePhases(pool, l.game.leagueId, scope.seasonId, season, mark ?? Infinity) : Promise.resolve([]))));
   return {
-    games: loaded.map((l, i) => {
+    games: loaded.map((l, i): GameSettings => {
       const s = l.state;
+      const span = spanOf(s, schedule, phases[i]);
+      const lock = lockOf(s);
+      const missing = missingOf(s, mark, users.get(l.game.leagueId) ?? new Map(), scope.user.id);
       const type = StateLogic.getLeagueType(s);
-      const W = StateLogic.WaiverLogic;
-      const next = StateLogic.currentEpisode(s);
-      const c = W.supported(s) ? W.config(s) : null;
       return {
         leagueId: l.game.leagueId,
         name: l.game.name,
-        gameName: l.game.gameName,
-        gameType: l.game.gameType,
-        does: headLine({ page: compileGame(StateLogic.gameOf(s) as unknown as Record<string, unknown>) }, word, StateLogic.piecesOf(s).hasActiveRoster ? StateLogic.ActiveRosterLogic.activeSlots(s) : null),
         commissioner: l.commissioner,
-        shared: s.settings.ownershipMode === "shared",
-        draftStarted: StateLogic.DraftLogic.isStarted(s),
-        scoring: StateLogic.piecesOf(s).scores === "moments",
-        from: next?.number ?? null,
-        lineup: type.hasActiveRoster && hasLineup(s) ? lineupOf(s) : null,
-        team: type.hasRoster && !type.hasActiveRoster ? { size: StateLogic.rosterSize(s), rec: recommendedOf(s).teamSize, max: MAX_TEAM } : null,
-        joining: { mode: StateLogic.GhostLogic.joinMode(s), rec: StateLogic.GhostLogic.recommendedJoinMode(s), fixed: StateLogic.GhostLogic.draftsTogether(s) },
-        waivers: c ? `${RULE_WORDS[c.replaceRule]} · ${c.waiverWindows.swaps > 0 ? `${c.waiverWindows.swaps} optional swap${c.waiverWindows.swaps === 1 ? "" : "s"} each time waivers open` : "no optional swaps"}` : null,
-        lockedDown: StateLogic.GhostLogic.lockedDown(s),
-        pace: { mode: StateLogic.GhostLogic.pace(s), of: l.game.stageOf ? (loaded.find((x) => x.game.leagueId === l.game.stageOf)?.game.name ?? "its game") : null },
-        span: spanState(s, schedule, phases[i], playoffs),
-        lock: lockOf(s),
-        questions: sheets[i],
-        missing: missingOf(s, seen, members.get(l.game.leagueId) ?? new Map(), scope.user.id),
-        moments: momentsOf(s, rec, tallies[i], told),
+        span: { from: span.from, to: span.to, over: span.over, phase: span.phase?.name ?? null },
+        lock: lock && { episode: lock.episode, what: lock.what, closed: lock.closed, airsAt: lock.airsAt },
+        missing: missing && { kind: missing.kind, n: missing.people.length, of: missing.of },
+        waivers: StateLogic.WaiverLogic.supported(s),
+        toDraft: !!type.hasRoster && !type.hasActiveRoster && !StateLogic.DraftLogic.isStarted(s),
+        frozen: StateLogic.GhostLogic.lockedDown(s),
       };
     }),
   };
-}
-
-/** Whether a game has a lineup to set: starters or a bench (a sport's one-game draft has neither; its whole team counts). */
-const hasLineup = (s: LeagueState) => StateLogic.ActiveRosterLogic.activeSlots(s) + StateLogic.ActiveRosterLogic.benchSlots(s) > 0;
-
-/** A Weekly Lineup's sizes for Game settings: once it's drafted the team is fixed, so starters go up to it. A league already
- *  past a limit shows its own size as the most (it can come down, never grow: game-spec specProblems' opts.was). */
-function lineupOf(s: LeagueState): NonNullable<GameSettings["lineup"]> {
-  const starters = StateLogic.ActiveRosterLogic.activeSlots(s);
-  const bench = StateLogic.ActiveRosterLogic.benchSlots(s);
-  const drafted = StateLogic.DraftLogic.isStarted(s);
-  return {
-    starters,
-    bench,
-    rec: { starters: recommendedOf(s).activeSlots, bench: recommendedOf(s).benchSlots },
-    max: { starters: Math.min(drafted ? starters + bench : Infinity, Math.max(MAX_STARTERS, starters)), bench: drafted ? bench : Math.max(MAX_BENCH, bench) },
-    hide: s.settings.bestBall === true ? null : s.settings.hideStartersUntilLock === true,
-    kickoff: !!(s.settings as { statScoring?: unknown }).statScoring,
-  };
-}
-
-/** A Game settings change (`set`), or `reset`: that section back to recommended. Commissioner only; one batch with Undo. */
-export async function settingsWrite(
-  scope: BackstageScope,
-  leagueId: unknown,
-  body: { set?: Record<string, unknown>; reset?: "lineup" | "team" | "joining"; text?: string }
-): Promise<{ batch: string | null }> {
-  const game = gameIn(scope, leagueId, { commissioner: true });
-  // Reset reads the game's own Recommended, from its state as it stands.
-  const rec = body.reset === "lineup" || body.reset === "team" ? recommendedOf((await leagueStates([game.leagueId])).get(game.leagueId) as LeagueState) : null;
-  const set: Record<string, unknown> =
-    body.reset === "lineup"
-      ? { activeSlots: rec!.activeSlots, benchSlots: rec!.benchSlots }
-      : body.reset === "team"
-        ? { teamSize: rec!.teamSize }
-        : body.reset === "joining"
-          ? { joinMode: "recommended" }
-          : (body.set ?? {});
-  if (!Object.keys(set).length || Object.keys(set).some((k) => !SETTING_FIELDS.includes(k))) throw new HttpError(400, `set may change ${SETTING_FIELDS.join(", ")}`);
-  const spanned = "endEpisode" in set || "endPhase" in set || "startEpisode" in set || "startPhase" in set;
-  const schedule = spanned ? (await seasonSchedules([scope.seasonId])).get(scope.seasonId) : undefined;
-  const batch = crypto.randomUUID();
-  let changed = false;
-  await withLeagueLock(
-    game.leagueId,
-    async (s, client) => {
-      if (StateLogic.GhostLogic.lockedDown(s)) throw new HttpError(409, FROZEN);
-      const drafted = StateLogic.DraftLogic.isStarted(s);
-      const phases = spanned ? await leaguePhases(client, game.leagueId, scope.seasonId) : [];
-      const spanBefore = spanned ? spanState(s, schedule, phases) : null;
-      for (const [k, v] of Object.entries(set)) {
-        if (k === "allowLateJoiners") {
-          refused(StateLogic.updateSettings(s, k, v !== false));
-          continue;
-        }
-        // How long it runs (step 6 of docs/PLAN-sports-data.md): only before its end is reached, and only to an episode still
-        // to come, from its start, that the listing has (null: the season's end).
-        if (k === "endEpisode") {
-          const now = spanState(s, schedule, phases);
-          if (now.over) throw new HttpError(409, "It's over: its last episode is in");
-          if (v !== null && !now.ends.some((e) => e.number === v)) throw new HttpError(400, "Pick an episode still to come, from where it starts");
-          // An episode (or the season's end) in place of a phase end (Settings Round 3b).
-          if (StateLogic.endPhase(s)) refused(StateLogic.updateSettings(s, "endPhase", undefined));
-          refused(StateLogic.updateSettings(s, k, v));
-          continue;
-        }
-        // Or until a phase of the season still to come starts (Settings Round 3b, A15; A12 part 1's endPhase): its last episode is
-        // the one before that phase's first, settled now when that's known (phase-starts.ts settleIn), else when it is.
-        if (k === "endPhase") {
-          const now = spanState(s, schedule, phases);
-          if (now.over) throw new HttpError(409, "It's over: its last episode is in");
-          if (typeof v !== "string" || !now.endPhases.some((p) => p.id === v)) throw new HttpError(400, "Pick a phase of the season still to come, after where it starts");
-          refused(StateLogic.updateSettings(s, "endEpisode", null));
-          refused(StateLogic.updateSettings(s, k, v));
-          settleIn(s, phases, schedule);
-          continue;
-        }
-        // Where it starts (step A3 of docs/PLAN-start-a-game-gpt.md): only before its first episode airs, and only to an episode
-        // still to come that the listing has, up to its end. Nothing before it scores; its draft can happen first.
-        if (k === "startEpisode") {
-          const now = spanState(s, schedule, phases);
-          if (now.started) throw new HttpError(409, "It's started: its first episode has aired, so its start stays");
-          if (!now.starts.some((e) => e.number === v)) throw new HttpError(400, "Pick an episode still to come, up to where it ends");
-          refused(StateLogic.updateSettings(s, k, v));
-          continue;
-        }
-        // Or when a phase of the season still to come starts (step A3): it waits for it, and plays from where data says it
-        // starts, settled now when that's known (phase-starts.ts). Switching back to an episode is startEpisode's.
-        if (k === "startPhase") {
-          const now = spanState(s, schedule, phases);
-          if (now.started) throw new HttpError(409, "It's started: its first episode has aired, so its start stays");
-          if (typeof v !== "string" || !now.phases.some((p) => p.id === v)) throw new HttpError(400, "Pick a phase of the season still to come");
-          refused(StateLogic.updateSettings(s, k, v));
-          settleIn(s, phases, schedule);
-          continue;
-        }
-        // Lane 6 part 5: starters kept from the others until the lineup locks (week-view.ts), on or off at once: a lineup already
-        // locked shows as it did.
-        if (k === "hideStartersUntilLock") {
-          if (typeof v !== "boolean") throw new HttpError(400, "hideStartersUntilLock is true or false");
-          if (!StateLogic.piecesOf(s).hasActiveRoster || s.settings.bestBall === true) throw new HttpError(409, "Only a game with starters has them to hide");
-          if (v) s.settings.hideStartersUntilLock = true;
-          else delete s.settings.hideStartersUntilLock;
-          continue;
-        }
-        // Settings Round 3b (A17): when the show adds a moment mid-season: from the start, from the next episode, or the players vote.
-        // Moments it already gained keep how they count (each one's own call is momentWrite's).
-        if (k === "newMoments") {
-          if (v !== "start" && v !== "next" && v !== "vote") throw new HttpError(400, "newMoments: start, next or vote");
-          if (!s.settings.rulebook) throw new HttpError(409, "This game doesn't score the show's moments");
-          s.settings.newMoments = v;
-          continue;
-        }
-        // Who can join (step 9): open, ask or locked; anything else is the recommended one. An exclusive game can't be
-        // open (its castaways are one team's each, so whoever runs it lets people in).
-        if (k === "joinMode") {
-          const mode = v === "recommended" ? StateLogic.GhostLogic.recommendedJoinMode(s) : v;
-          if (mode !== "open" && mode !== "ask" && mode !== "locked") throw new HttpError(400, "Who can join is open, ask or locked");
-          if (mode === "open" && !StateLogic.GhostLogic.sharedJoin(s)) throw new HttpError(400, "Each castaway is on one team here, so new players need your OK");
-          refused(StateLogic.updateSettings(s, k, mode));
-          continue;
-        }
-        const n = Number(v);
-        if (!Number.isInteger(n)) throw new HttpError(400, `${k} must be a whole number`);
-        const now = Number((s.settings as unknown as Record<string, number>)[k]);
-        // The team is what everyone drafted: once the draft has started its size doesn't move, so a Weekly Lineup's
-        // starters come off the bench (or go back to it), and the bench and Outlast's team stay as they are.
-        if ((k === "benchSlots" || k === "teamSize") && drafted) {
-          if (n !== now && !(k === "benchSlots" && "activeSlots" in set)) throw new HttpError(409, "That's set at the draft");
-          continue;
-        }
-        // The limits are the game spec's (one set, for every write); its validator holds them too, and lets a league already
-        // past one come down.
-        if (k === "activeSlots") {
-          const roster = StateLogic.rosterSize(s);
-          if (n < 1 || (drafted && n > roster)) throw new HttpError(400, drafted ? `Starters must be 1 to ${roster}, the team's size` : `Starters must be 1 to ${MAX_STARTERS}`);
-        }
-        if (k === "benchSlots" && n < 0) throw new HttpError(400, `Bench must be 0 to ${MAX_BENCH}`);
-        if (k === "teamSize" && n < 1) throw new HttpError(400, `Team size must be 1 to ${MAX_TEAM}`);
-        // Drafted, the team stays as it is and the starters come off its bench: one change to the spec's count.
-        // A lineup's slots (cast properties, chunk 5) stay while they still add up to the starters; otherwise the plain count.
-        if (k === "activeSlots" && drafted) {
-          const was = StateLogic.gameOf(s).count as { slots?: { n: number }[] } | null;
-          const slots = was && Array.isArray(was.slots) && was.slots.reduce((t, x) => t + x.n, 0) === n ? { slots: was.slots } : {};
-          refused(StateLogic.setGame(s, { ...StateLogic.gameOf(s), count: { start: n, ...slots } as never }));
-        }
-        else refused(StateLogic.updateSettings(s, k, n));
-        // Fewer starters from the next episode: a lineup already set for it (or carried into it) keeps its first ones.
-        if (k === "activeSlots" && n < now) {
-          for (const ep of s.episodes.filter((e) => !StateLogic.ActiveRosterLogic.isLineupLocked(s, e.id))) {
-            for (const p of s.players) {
-              const lineup = StateLogic.activeRosterLineupFor(s, ep.id, p.id);
-              if (lineup.length > n) ep.lineups = { ...(ep.lineups ?? {}), [p.id]: lineup.slice(0, n) };
-            }
-          }
-        }
-      }
-      // Whose players it picks from follows How long (sports/scope.ts, the user's 2026-11-21): one game of a team's season made the
-      // rest of it picks from the team's players, and back. A pool its maker limited stays as it is.
-      if (spanBefore) {
-        const g = StateLogic.gameOf(s) as unknown as Record<string, unknown>;
-        const after = spanState(s, schedule, phases);
-        const next = await rescopePool(g, scope.seasonId, spanBefore, after);
-        if (next !== g) refused(StateLogic.setGame(s, next as never));
-      }
-    },
-    (b, a) => {
-      const spec = settingsSetChange(scope.user.id, body.reset ? "Set the game back to recommended" : (body.text ?? "Changed the game's settings"), { batch });
-      const out = typeof spec === "function" ? spec(b, a) : spec;
-      changed = !!out;
-      return out;
-    }
-  );
-  return { batch: changed ? batch : null };
 }
 
 /**
@@ -1108,7 +556,7 @@ export async function settingsWrite(
  */
 export async function lockDownWrite(scope: BackstageScope, on: unknown): Promise<{ batch: string | null; games: number }> {
   if (typeof on !== "boolean") throw new HttpError(400, "lockDown must be true or false");
-  const mine = scope.games.filter((g) => g.yourRole === "commissioner" || isSuperAdminUser(scope.user));
+  const mine = ownedBy(scope);
   if (!mine.length) throw new HttpError(403, "Only a Commissioner changes this");
   const batch = crypto.randomUUID();
   let changed = 0;
@@ -1117,7 +565,7 @@ export async function lockDownWrite(scope: BackstageScope, on: unknown): Promise
       game.leagueId,
       (s) => refused(StateLogic.updateSettings(s, "lockedDown", on)),
       (b, a) => {
-        const spec = settingsSetChange(scope.user.id, on ? "Locked the game down for the season: nobody new joins, the rules are frozen" : "Took the game off lock down: back to casual", { batch });
+        const spec = settingsSetChange(scope.user.id, on ? "Froze it for the season: nobody new, and nothing changes" : "Unfroze it: settings and joining are open again", { batch });
         const out = typeof spec === "function" ? spec(b, a) : spec;
         if (out) changed++;
         return out;
@@ -1126,6 +574,9 @@ export async function lockDownWrite(scope: BackstageScope, on: unknown): Promise
   }
   return { batch: changed ? batch : null, games: changed };
 }
+
+/** The games here that are theirs to freeze: every one they run. */
+const ownedBy = (scope: BackstageScope) => scope.games.filter((g) => g.yourRole === "commissioner" || isSuperAdminUser(scope.user));
 
 /** Whether any of these games is locked down: Make it ours and the couch's rules are frozen while one is. */
 export async function anyLockedDown(leagueIds: string[]): Promise<boolean> {
@@ -1157,6 +608,8 @@ export interface ScoringRules {
   ours: OurRules;
   /** A game here is locked down (step 15 part 4): the rules are frozen for the season, nothing on this page changes. */
   frozen: boolean;
+  /** How many games here Freeze for the season would freeze: every one they run. 0: it isn't theirs to. */
+  freezes: number;
 }
 
 export async function scoringRules(scope: BackstageScope): Promise<ScoringRules> {
@@ -1200,12 +653,24 @@ export async function scoringRules(scope: BackstageScope): Promise<ScoringRules>
     games,
     ours: await ourRules(scope),
     frozen: loaded.some((l) => StateLogic.GhostLogic.lockedDown(l.state)),
+    freezes: ownedBy(scope).length,
   };
 }
 
-/** Who hasn't set this episode's lineup or pick (GameSettings.missing): only before it airs, only people (not computer players or
- *  empty seats), and only when the runner has seen what comes before it (their choices would say who's gone). */
-function missingOf(s: LeagueState, seen: number | null, users: Map<string, string>, me: string): GameSettings["missing"] {
+/** Who hasn't set this episode's lineup or pick, and who each could put in it, for whoever runs the game to set for them (Settings Round 3b, A16's 166): never anybody's move itself. */
+export interface MissingMoves {
+  episode: number;
+  epId: string;
+  kind: "lineup" | "pick";
+  starters: number;
+  /** How many could: the people `people` is some of (never whoever's asking). */
+  of: number;
+  /** Whoever anybody here could choose, by id. */
+  faces: Record<string, { name: string; photo: string | null }>;
+  people: { playerId: string; userId: string | null; name: string; options: string[] }[];
+}
+/** Only before it airs, only people (not bots or empty seats), and only when whoever's asking has seen what comes before it (their choices would say who's gone). */
+export function missingOf(s: LeagueState, seen: number | null, users: Map<string, string>, me: string): MissingMoves | null {
   const pieces = StateLogic.piecesOf(s);
   const lineup = !!pieces.hasActiveRoster;
   const pick = !lineup && !!pieces.hasWeeklyPicks;
@@ -1214,24 +679,38 @@ function missingOf(s: LeagueState, seen: number | null, users: Map<string, strin
   if (!ep || StateLogic.closedForPlay(ep) || StateLogic.episodeHasResults(ep)) return null;
   if (seen !== null && seen !== Infinity && seen < ep.number - 1) return null;
   const view = StateLogic.GhostLogic.viewFor(s, null, seen);
-  const faces = new Map(castOf(view).map((f) => [f.id, f]));
-  const face = (id: string) => ({ id, name: faces.get(id)?.name ?? view.castaways.find((c) => c.id === id)?.name ?? "?", photo: faces.get(id)?.photo ?? null });
-  // Not the runner's own: that's their strip's move (the check's fix: the count matched the rows).
+  // Not whoever's asking: their own is their strip's move (the check's fix: the count matched the rows).
   const others = view.players.filter((p) => !p.automated && !p.disabled && users.has(p.id) && users.get(p.id) !== me);
   const people = others
     .filter((p) => !StateLogic.GhostLogic.movedFor(view, p.id, ep.id))
     .map((p) => {
       const options = lineup
-        ? view.castaways.filter((c) => c.status === "active" && (c.ownerIds ?? []).includes(p.id)).map((c) => face(c.id))
-        : ((StateLogic.PickEmLogic as unknown as { eligibility: (s: LeagueState, e: string, p: string) => { available: string[] } }).eligibility(view, ep.id, p.id).available).map(face);
+        ? view.castaways.filter((c) => c.status === "active" && (c.ownerIds ?? []).includes(p.id)).map((c) => c.id)
+        : (StateLogic.PickEmLogic as unknown as { eligibility: (s: LeagueState, e: string, p: string) => { available: string[] } }).eligibility(view, ep.id, p.id).available;
       return { playerId: p.id, userId: users.get(p.id) ?? null, name: p.name, options };
     })
     .filter((x) => x.options.length > 0);
-  return people.length ? { episode: ep.number, epId: ep.id, kind: lineup ? "lineup" : "pick", starters: lineup ? StateLogic.ActiveRosterLogic.activeSlots(s) : 1, of: others.length, people } : null;
+  if (!people.length) return null;
+  const named = new Set(people.flatMap((p) => p.options));
+  return {
+    episode: ep.number,
+    epId: ep.id,
+    kind: lineup ? "lineup" : "pick",
+    starters: lineup ? StateLogic.ActiveRosterLogic.activeSlots(s) : 1,
+    of: others.length,
+    faces: Object.fromEntries(view.castaways.filter((c) => named.has(c.id)).map((c) => [c.id, { name: c.name, photo: publicMediaSrc(c.photoUrl) }])),
+    people,
+  };
 }
 
-/** A game's moments gained mid-season for Manage this game (GameSettings.moments): only a game scored by the rulebook's moments. */
-function momentsOf(s: LeagueState, rec: "start" | "next", tallies: Map<string, { start: number; next: number; of: number; tie: boolean }>, told: number): GameSettings["moments"] {
+/** What a game does when the show springs a new moment mid-season (Settings Round 3b, A17), and each it's gained: from when it counts here, and how a vote stands. */
+export interface NewMoments {
+  rule: "start" | "next" | "vote";
+  rec: "start" | "next";
+  added: { id: string; name: string; points: number; from: number; rule: "next" | "vote"; closes: string | null; settled: AddedMoment["settled"] | null; tally: { start: number; next: number; of: number; tie: boolean } | null }[];
+}
+/** Only a game scored by the rulebook's moments. */
+export function momentsOf(s: LeagueState, rec: "start" | "next", tallies: Map<string, { start: number; next: number; of: number; tie: boolean }>, told: number): NewMoments | null {
   if (!s.settings.rulebook || StateLogic.gameOf(s).score.by !== "moments") return null;
   const set = s.settings.newMoments === "start" || s.settings.newMoments === "next" || s.settings.newMoments === "vote";
   // (One a later change to the show brought isn't there yet for whoever runs it and hasn't got there.)
@@ -1240,7 +719,29 @@ function momentsOf(s: LeagueState, rec: "start" | "next", tallies: Map<string, {
     .filter(([id]) => !later.has(id))
     .map(([id, m]) => ({ id, name: m.name, points: StateLogic.ActiveRosterLogic.pointsFor(s, id), from: m.from, rule: m.rule, closes: m.closes, settled: m.settled ?? null, tally: tallies.get(id) ?? null }))
     .sort((a, b) => b.from - a.from || a.name.localeCompare(b.name));
-  return { rule: set ? s.settings.newMoments! : rec, rec, set, added };
+  return { rule: set ? s.settings.newMoments! : rec, rec, added };
+}
+
+/** Settings Round 3b (A17): what the game does when the show springs a new moment mid-season: from the start, from the next episode, or the players vote. */
+export async function newMomentsWrite(scope: BackstageScope, leagueId: unknown, rule: unknown): Promise<{ batch: string | null }> {
+  const game = gameIn(scope, leagueId, { commissioner: true });
+  const batch = crypto.randomUUID();
+  const said = { start: "count from the start", next: "count from the next episode", vote: "go to the players’ vote" }[String(rule)];
+  let changed = false;
+  await withLeagueLock(
+    game.leagueId,
+    async (s) => {
+      if (StateLogic.GhostLogic.lockedDown(s)) throw new HttpError(409, FROZEN);
+      await applySettings(s, { newMoments: rule }, { seasonId: scope.seasonId, schedule: undefined, phases: [] });
+    },
+    (b, a) => {
+      const spec = settingsSetChange(scope.user.id, `New twists ${said}`, { batch });
+      const out = typeof spec === "function" ? spec(b, a) : spec;
+      changed = !!out;
+      return out;
+    }
+  );
+  return { batch: changed ? batch : null };
 }
 
 /**

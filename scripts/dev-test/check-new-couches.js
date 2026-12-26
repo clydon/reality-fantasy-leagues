@@ -23,7 +23,7 @@
 //   guarded), starting a couch (its code by Invite a
 //   friend), joining one with the code boxes (to its invite page); kat's invite page (Join the couch, then each game's
 //   button), joining Weekly Lineup live with a team, Tonight's catch-up strip and a catch-up reveal, Commercial break's
-//   Join a game; alex's request in Games you run's Needs you (Let in), Manage this game's Who can join, the show's ⋯ Invite a friend
+//   Join a game; alex's request in Games you run's Needs you (Let in), a game's settings' Who can join, the show's ⋯ Invite a friend
 //   (Members' Invite went with Members & roles in settings Round 3a: inviting is the couch's, so the ⋯'s is the one now),
 //   Settings' couches; the invite page signed out. Nothing wider than the screen; no page errors.
 // Screenshots go to <outDir>.
@@ -40,6 +40,8 @@ const crypto = require("crypto");
 const { Pool } = require("pg");
 const { open, api, BASE } = require("./browser");
 const fixture = require("./new-fixture");
+const { settings } = require("./board-api");
+const P = require("./board-page");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-new-couches runs against a local database only");
@@ -126,17 +128,17 @@ async function newcomer(pool, who) {
     check(kInv.onIt === true && kInv.signedIn === true, "the invite page knows she's on it now");
 
     // ---- who can join: Game settings ----
-    const settings = async (who, leagueId, body) => as[who].call("PATCH", `/api/seasons/${sid}/backstage/settings?couch=${couch}`, { leagueId, ...body });
-    const gs = (await as.alex.call("GET", `/api/seasons/${sid}/backstage/settings?couch=${couch}`)).body;
-    const joiningOf = (name) => gs.games?.find((g) => g.gameName === name)?.joining;
-    check(joiningOf("Outlast")?.mode === "ask" && joiningOf("Outlast")?.rec === "ask" && joiningOf("Weekly Lineup")?.mode === "open", "Game settings: Outlast ask (recommended), Weekly Lineup open", JSON.stringify(gs.games?.map((g) => g.joining)));
-    check((await settings("alex", L.outlast, { set: { joinMode: "open" } })).status === 400, "an exclusive game can't be open to anyone");
-    const lock = await settings("alex", L.lineup, { set: { joinMode: "locked" }, text: "Closed the game to new players" });
+    const board = settings(as.alex.call, { seasonId: sid, couchId: couch });
+    const joining0 = {};
+    for (const k of ["outlast", "lineup"]) { const g = (await board.read(L[k])).body; joining0[k] = [g.spec.extras.join, g.open["join.join"].only.join()]; }
+    check(JSON.stringify(joining0) === JSON.stringify({ outlast: ["ask", "ask,locked"], lineup: ["open", "open,ask,locked"] }), "A game's settings: Outlast ask (nobody walks in), Weekly Lineup open", JSON.stringify(joining0));
+    check((await board.save(L.outlast, { joinMode: "open" })).status === 409, "an exclusive game can't be open to anyone");
+    const lock = await board.save(L.lineup, { joinMode: "locked" });
     check(lock.status === 200 && (await state("lineup")).settings.allowLateJoiners === false, "locking Weekly Lineup closes it in classic too", JSON.stringify(lock.body));
     const refused = await as.kat.call("POST", `/api/couches/${couch}/games/${L.lineup}`, { action: "join", start: 6, team: [] });
     check(refused.status === 403 && /Nobody new/.test(refused.body.error), "locked: kat can't join it", JSON.stringify(refused.body));
-    const reset = await settings("alex", L.lineup, { reset: "joining" });
-    check(reset.status === 200 && (await state("lineup")).settings.joinMode === "open" && (await state("lineup")).settings.allowLateJoiners === true, "Reset to recommended: open again", JSON.stringify(reset.body));
+    const reset = await board.save(L.lineup, { joinMode: "open" });
+    check(reset.status === 200 && (await state("lineup")).settings.joinMode === "open" && (await state("lineup")).settings.allowLateJoiners === true, "and open again", JSON.stringify(reset.body).slice(0, 200));
 
     // ---- Ask me first: Outlast ----
     const games = async (who) => (await as[who].call("GET", `/api/couches/${couch}/games`)).body;
@@ -393,23 +395,19 @@ async function newcomer(pool, who) {
       await page.locator('[data-request="zt_nd_jordan"] [data-let-in]').click();
       check(/zt_nd_jordan can join now/.test(await toasted(/can join now/, page)), "Let in");
       check((await pool.query("SELECT outcome FROM game_join_requests WHERE league_id = $1 AND user_id = $2 ORDER BY created_at DESC LIMIT 1", [L.outlast, fx.users.jordan])).rows[0]?.outcome === "let-in", "jordan's let in");
-      // (Round 4, B4: each game's settings are a page of their own; a link opens one with Who can join open.)
-      const joining = async (leagueId, game) => {
-        await page.goto(`${BASE}/show/${sid}/backstage/settings?page=game-settings&game=${leagueId}&line=joining`);
-        await page.locator(`[data-settings-game="${game}"] [data-setting-line="joining"][data-setting-open="yes"] [data-join]`).first().waitFor({ timeout: 30_000 });
-        return page.locator(`[data-settings-game="${game}"] [data-join]`).evaluateAll((els) => els.map((e) => e.getAttribute("data-join")));
+      // (Each game's settings are a page of their own; a link opens one with Who's in open.)
+      const joining = async (leagueId) => {
+        await P.open(page, { BASE, seasonId: sid, leagueId, line: "joining" });
+        await page.locator('[data-board-sheet="people"]').waitFor({ timeout: 30_000 });
+        return P.lever(page, "join.join").locator("[data-pick]").evaluateAll((els) => els.map((e) => e.dataset.pick));
       };
-      const outlastModes = await joining(L.outlast, "Outlast");
-      const lineupModes = await joining(L.lineup, "Weekly Lineup");
+      const outlastModes = await joining(L.outlast);
+      const lineupModes = await joining(L.lineup);
       check(outlastModes.join() === "ask,locked" && lineupModes.join() === "open,ask,locked", "Who can join: Outlast ask or nobody new; Weekly Lineup any of three", `${outlastModes} / ${lineupModes}`);
       await shot("who-can-join", page);
-      await page.locator('[data-settings-game="Weekly Lineup"] [data-join="ask"]').click();
-      const joinSaid = await toasted(/[Tt]hey ask first/, page);
-      check(/they ask first/i.test(joinSaid) && (await state("lineup")).settings.joinMode === "ask", "Weekly Lineup: They ask first, saved at once", joinSaid);
-      // (A toast's Undo takes no tap for its first half second: ui/toast.tsx.)
-      await page.waitForTimeout(700);
-      await page.locator("[role=status]").getByRole("button", { name: "Undo" }).click();
-      await page.waitForTimeout(1500);
+      await P.pick(page, "join.join", "ask");
+      check((await P.done(page)) === "Saved" && (await state("lineup")).settings.joinMode === "ask", "Weekly Lineup: they ask first, saved once it's shut");
+      await P.undo(page);
       check((await state("lineup")).settings.joinMode === "open", "and Undo opens it again", (await state("lineup")).settings.joinMode);
       // Members & roles' Invite is gone (settings Round 3a: Who's playing has no Invite; it's the couch's): the ⋯'s below is it.
       await page.goto(`${BASE}/show/${sid}/tonight`);

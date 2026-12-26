@@ -8,7 +8,9 @@ import { isSuperAdminUser, type SessionUser } from "./auth-helpers";
 import { EVERYTHING, seenThrough } from "./guard";
 import { withdrawResults } from "./community-results";
 import { requireCouch } from "./couches";
-import { anyLockedDown, FROZEN, FROZEN_FIELDS, setLockFlags, setQuestions } from "./backstage-games";
+import { anyLockedDown } from "./backstage-games";
+import { settingsBack } from "./game-kept";
+import { FROZEN, FROZEN_FIELDS, questionsBack, setLockFlags } from "./game-set";
 import { botsIn, removeProblem, restoreBots, restoreProblem } from "@/lib/game/computer-players";
 import { pool, withLeagueLock, HttpError } from "./db";
 import { deletedHere, restoreGame } from "./end-game";
@@ -266,14 +268,7 @@ export async function undoBatch(user: SessionUser, seasonId: string, couchId: st
         refused(StateLogic.updateSettings(s, undo.field, undo.before), 409);
       } else if (undo.type === "settingsSet") {
         if (Object.keys(undo.after).some((k) => JSON.stringify(settings[k] ?? null) !== JSON.stringify(undo.after[k]))) throw new HttpError(409, "Those settings have changed since");
-        for (const [k, v] of Object.entries(undo.before)) {
-          if (v === null) delete settings[k];
-          else settings[k] = v;
-        }
-        // The fields are back as they were: a league carrying its spec carries theirs (the game-specs flag), before the
-        // waiver switches below are read from it.
-        StateLogic.syncGame(s);
-        StateLogic.WaiverLogic.mirrorLegacy(s);
+        settingsBack(s, undo);
         // An archive taken back (step 10 part 2b): what came in while it stood still reaches it now.
         if ("archivedAt" in undo.before && !settings.archivedAt) await syncLeagueDecisions(client, r.league_id, s);
       } else if (undo.type === "ruling") {
@@ -311,7 +306,7 @@ export async function undoBatch(user: SessionUser, seasonId: string, couchId: st
       } else if (undo.type === "questionList") {
         const now = (StateLogic.gameOf(s)?.ask ?? []).map((q: { id: string }) => q.id);
         if (now.join() !== undo.after.join()) throw new HttpError(409, "Its questions have changed since");
-        await setQuestions(s, r.league_id, seasonId, undo.before);
+        await questionsBack(s, r.league_id, seasonId, undo);
       } else if (undo.type === "bot") {
         if (undo.action === "add") {
           const problem = removeProblem(s);

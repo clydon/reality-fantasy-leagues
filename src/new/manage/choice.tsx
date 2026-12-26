@@ -12,7 +12,7 @@ export function Choices({ children, label, ...data }: { children: ReactNode; lab
   );
 }
 
-/** A choice on Manage this game: chosen as anything chosen is, a lift with the ink's rule along its top, or set aside with why. Shared by the
+/** A choice on a page for whoever runs a game: chosen as anything chosen is, a lift with the ink's rule along its top, or set aside with why. Shared by the
  *  game's own lines (game-settings.tsx) and its waivers' (backstage/waivers.tsx), so a rule picked anywhere on the page looks the
  *  same. `dataset`: the choice's own data attributes for the checks (`{ "data-feel": "casual" }`); `children` sit under its line. */
 export function Choice({

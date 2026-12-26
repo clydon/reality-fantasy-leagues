@@ -10,7 +10,8 @@ export const pts = (n: number, sign = true): string => {
   return `${n < 0 && a ? "−" : sign && n > 0 && a ? "+" : ""}${a % 1 === 0.5 ? `${Math.floor(a) || ""}½` : a}`;
 };
 /** "×2", "×½". */
-const by = (n: number) => `×${pts(n, false)}`;
+export const timesSay = (n: number) => `×${pts(n, false)}`;
+const by = timesSay;
 const TIMES: Record<number, string> = { 2: "Double points", 3: "Triple points", 0.5: "Half points", 0: "No points" };
 
 /** Why a line of its own is there: "Captain, ×2", "Double points this episode". */
@@ -50,8 +51,12 @@ export function ordered<T extends { points: number; did: [number, string[]][] }>
 /** "1st", "2nd", "11th". */
 export const nth = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 const things = (n: number) => (n === 1 ? "1 thing" : `${n} things`);
+/** What a change of points does that no other setting of a game does, said where the others say "From Episode 8", and with its Undo. */
+export const countsAgain = (part: string) => `Counts every ${part.toLowerCase()} again`;
+
 /** How many of a game's numbers differ from the usual ones: never "changed", where nobody may have changed them. */
 export const differ = (n: number) => `${n} ${n === 1 ? "differs" : "differ"} from ${POINTS_NAMES.show}`;
+
 /** What a change was, in Recent changes. */
 export function savedLine(o: { set: SetSaid; things: number; scored: boolean }): string {
   const s = o.set;

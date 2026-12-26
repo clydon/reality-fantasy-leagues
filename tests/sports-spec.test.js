@@ -62,23 +62,24 @@ test("a sport's ctx: its stats with places marked, its position groups, its bout
   const f1 = specContextOf(sportOf("racing/f1"));
   for (const k of ["POS", "FIN", "GRID", "SPR", "QUAL"]) assert.ok(f1.stats.find((s) => s.key === k).place, k);
   assert.ok(!f1.stats.find((s) => s.key === "PG").place, "places gained is a count");
-  assert.deepEqual(f1.sizes, { starters: 5, bench: 2 }, "F1's own roster: five drivers, and the app's bench of two (BACKLOG 79)");
+  // (Three more of each than the sport's own: F1's five drivers and the app's bench of two (BACKLOG 79), baseball's 18 and 5.)
+  assert.deepEqual(f1.sizes, { starters: 8, bench: 5 });
   assert.deepEqual(specContextOf(sportById("tennis")).formats, [{ key: "3", label: "3 sets" }, { key: "5", label: "5 sets" }]);
   assert.deepEqual(specContextOf(sportById("mma")).formats.map((f) => f.label), ["3 rounds", "5 rounds"]);
   assert.deepEqual(specContextOf(sportById("soccer")).positions.map((g) => g.key), ["GK", "DEF", "MID", "FWD"]);
-  assert.deepEqual(specContextOf(sportById("baseball")).sizes, { starters: 18, bench: 5 });
+  assert.deepEqual(specContextOf(sportById("baseball")).sizes, { starters: 21, bench: 8 });
   assert.equal(specCloses("event"), "start");
   assert.equal(specCloses("daily"), "daily");
   assert.equal(specCloses("weekly"), "weekly");
 });
 
-test("the check: a sport's roster raises a show's sizes, and only as far as the sport's", () => {
+test("the check: a sport's roster raises a show's sizes, and only a few past the sport's", () => {
   const season = defaultsFor("baseball").specs.season.spec;
   const ctx = specContextOf(sportById("baseball"));
   assert.ok(problems(season, { stats: ctx.stats }).some((p) => /A draft is 1 to 14 each/.test(p)), "a show's limits without the sport's roster");
   assert.deepEqual(problems(season, ctx), []);
-  assert.ok(problems({ ...season, get: { ...season.get, each: 30 } }, ctx).some((p) => /A draft is 1 to 24 each/.test(p)));
-  assert.ok(problems({ ...season, count: { start: 20 } }, ctx).some((p) => /A lineup starts 1 to 18/.test(p)));
+  assert.ok(problems({ ...season, get: { ...season.get, each: 30 } }, ctx).some((p) => /A draft is 1 to 29 each/.test(p)));
+  assert.ok(problems({ ...season, count: { start: 22 } }, ctx).some((p) => /A lineup starts 1 to 21/.test(p)));
 });
 
 test("the check: a place scores only by place, its ranges once each; a position is the sport's; a format a bout's", () => {

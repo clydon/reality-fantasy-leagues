@@ -14,7 +14,7 @@ import { toast } from "../ui/toast";
 
 // A runner's jobs (Backstage's Needs you until settings Round 3a; docs/design-round/settings-r3-spec.md, "Needs you"): someone
 // asking to join (Let in, or decline quietly), a game with nobody to play against yet (your code for the couch), a draft to set
-// up. Shown on each game's Manage this game and on Games you run, as the bell shows them: whose it is or what kind, what it is, and what to do on
+// up. Shown on Games you run, and over a game's own settings (settings.tsx), as the bell shows them: whose it is or what kind, what it is, and what to do on
 // the row itself, the first in yellow. Results aren't a runner's job any more: the bot settles every season (C30), and a runner's fix lives on the
 // episode's page.
 
@@ -23,15 +23,16 @@ import { toast } from "../ui/toast";
 export const RUNNER_JOBS = new Set<Need["id"]>(["draft", "invite", "request", "neverLeft"]);
 
 /** Where a job is done: someone never sent home, on the crowning episode's page at Add, begun with them (the fix's own check settles it;
- *  asked only of a runner who's seen it); the rest on the game's Manage this game. */
+ *  asked only of a runner who's seen it); the rest in the game's settings. */
 function jobHref(seasonId: string, need: Need): string {
   if (need.id !== "neverLeft") return manageHref(seasonId, need.leagueId!);
   const who = need.neverLeft?.names?.[0];
   return who ? paths.episode(seasonId, need.episode, { who, add: true }) : `${paths.backstage(seasonId, "results")}?ep=${need.episode}`;
 }
 
-/** A game's Manage this game over Games you run. */
-export const manageHref = (seasonId: string, leagueId: string) => `${paths.backstage(seasonId)}?page=game-settings&game=${leagueId}&from=games`;
+/** A game's settings over Games you run, opened at one of its lines (`line`: the job's). */
+export const manageHref = (seasonId: string, leagueId: string, line?: string) =>
+  `${paths.backstage(seasonId)}?page=game-settings&game=${leagueId}&from=games${line ? `&line=${line}` : ""}`;
 
 /** `must`: the first of them, the page's one yellow. `here`: on that game's own page, where its name is said already. */
 export function JobRow({ seasonId, couchId, need, must, here }: { seasonId: string; couchId: string | null; need: Need; must?: boolean; here?: boolean }) {
@@ -120,7 +121,7 @@ function RequestJob({ couchId, need, tone, here }: { couchId: string | null; nee
 /**
  * A runner's job under the strip (Settings Round 3b, BACKLOG 157; PFD R2 and R5): one quiet line, never a second yellow, only while
  * a job is really theirs to do now (someone asking to join; a draft to start is the strip's own move already). It names the game, the
- * job, and "+N more" past one; a tap opens that game's Manage this game.
+ * job, and "+N more" past one; a tap opens that game's settings.
  */
 export function RunnerLine({ show }: { show: ShowData }) {
   const seasonId = show.header?.seasonId ?? "";

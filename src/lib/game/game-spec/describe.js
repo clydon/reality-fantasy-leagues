@@ -415,7 +415,9 @@ function someoneNew(s, w) {
   const waivers = s.extras.waivers, out = [];
   if (!isObj(waivers) || !asYouGo(s)) return out;
   const till = fillsAt(s), swap = swapsAsYouGo(s), win = isObj(waivers.windows) ? waivers.windows : {};
-  const FORGET = 'Forget, and the best one free comes in.', plays = s.count && (s.count.start || s.count.best), short = plays ? `your team can’t play ${say(plays)}` : 'your team’s short';
+  const FORGET = 'Forget, and the best one free comes in.', plays = s.count && (s.count.start || s.count.best), few = waivers.short;
+  // (How few that is can be the game's own: only once two are left, say.)
+  const short = Number.isInteger(few) && few !== plays - 1 ? (few ? `you’ve only ${say(few)} left` : 'you’ve nobody left') : plays ? `your team can’t play ${say(plays)}` : 'your team’s short';
   const rule = waivers.replace === 'windows' && win.schedule === 'manual' ? 'never' : waivers.replace;
   const every = win.schedule === 'everyEpisode' ? `Every ${w.part}` : `Every ${win.every || 3} ${w.parts}`;
   const how = { always: 'When somebody’s out, pick someone new.', whenShort: `When ${short}, pick someone new for whoever’s out.`, windows: `${every}, pick someone new for whoever’s out.` }[rule];
@@ -869,8 +871,9 @@ function answersPhrases(given, parlays, put, bank, s, w) {
     put(` Right on ${listOf(legs)} together: ${{ 2: 'double', 3: 'triple', 4: 'quadruple' }[p.times] || `${p.times} times`} the points.`, 'score');
   }
 }
-/** When a question is asked, as How it works says it (A7's windows too). */
+/** When a question is asked, as How it works says it (A7's windows too); one put in while the game was on, from when. */
 function whenWords(q, w, each) {
+  if (Number.isInteger(q.since) && q.asked !== 'once') return `From ${cap(w.part)} ${q.since}, ${lowerFirst(whenWords({ ...q, since: undefined }, w, each))}`;
   if (q.asked === 'each') return Number.isInteger(q.over) && q.over > 1 ? `Before each ${w.part}, about it and the next ${say(q.over - 1)}: ` : `Before each ${w.part}: `;
   if (q.asked === 'every') return `Every ${say(q.every)} ${w.parts}, before the first: `;
   if (q.asked === 'phase') return 'Once a phase, as it begins: ';

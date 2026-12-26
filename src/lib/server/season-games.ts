@@ -411,6 +411,26 @@ async function watcherAt(userId: string, seasonId: string, state: LeagueState, s
   return { mark, live: mark === null, at: mark === null ? statsAt(state, behind) : undefined };
 }
 
+/** A couch game with no seat of yours in it, at your own mark. `page`: its own page, where a member who plays none of it reads what a player does. */
+async function watchedHere(user: SessionUser, seasonId: string, g: Game, state: LeagueState, seen: number, users: Map<string, string> | undefined, page: boolean): Promise<GameHere> {
+  const { at, mark, live } = await watcherAt(user.id, seasonId, state, seen);
+  const ready = await readyOnce(g.leagueId, state, { live, ...(at ? { at } : {}) });
+  const { state: walked, answers } = await standingHere(g.leagueId, ready, user.id);
+  return { game: g, ref: refOf(g), state: walked, playerId: "", mark, userOf: (p) => users?.get(p) ?? null, readOnly: true, ...(page ? { watcher: true as const } : {}), ...(answers ? { answers } : {}) };
+}
+
+/** One of the couch's games, whoever on it is looking: yours as you play it, else as somebody watching it reads it, at your own mark (its settings: game-board.ts). Null where it isn't the
+ *  couch's, or can't be read. */
+export async function gameHere(user: SessionUser, seasonId: string, couchId: string, leagueId: string): Promise<GameHere | null> {
+  const { seen, here } = await gamesHere(user, seasonId, couchId, null, leagueId);
+  if (here[0]) return here[0];
+  const g = (await games(user.id, { couchIds: [couchId], seasonId, withSolo: true })).find((x) => x.leagueId === leagueId);
+  if (!g) return null;
+  const [{ users }, states] = await Promise.all([seatsIn(user.id, [leagueId]), readStates([leagueId])]);
+  const state = states.get(leagueId);
+  return state ? watchedHere(user, seasonId, g, state, seen, users.get(leagueId), true) : null;
+}
+
 /** The game open read-only (read-only.ts), at your own mark: no seat, so no late joiner's week of yours either. */
 async function readOnlyHere(user: SessionUser, seasonId: string, ro: ReadOnly): Promise<{ seen: number; here: GameHere[] }> {
   const [[g], seen] = await Promise.all([games(user.id, { leagueId: ro.leagueId, seasonId }), seenThrough(user.id, seasonId)]);
@@ -742,11 +762,7 @@ export async function couchOthers(user: SessionUser, seasonId: string, couchId: 
     const state = states.get(g.leagueId);
     if (!state) continue;
     try {
-      const { at, mark, live } = await watcherAt(user.id, seasonId, state, seen);
-      const ready = await readyLeague(g.leagueId, state, { live, ...(at ? { at } : {}) });
-      const { state: walked, answers } = await standingHere(g.leagueId, ready, user.id);
-      const h: GameHere = { game: g, ref: refOf(g), state: walked, playerId: "", mark, userOf: (p) => users.get(g.leagueId)?.get(p) ?? null, readOnly: true, ...(opts.only ? { watcher: true as const } : {}), ...(answers ? { answers } : {}) };
-      const view = await viewWithCalls(user, seasonId, h, memo);
+      const view = await viewWithCalls(user, seasonId, await watchedHere(user, seasonId, g, state, seen, users.get(g.leagueId), !!opts.only), memo);
       // `over`: Tonight's board keeps a game that ended until it's archived (BACKLOG 576 (f): a watcher sees who won, as a player does).
       if (opts.only || opts.over || !view.over) out.push(view);
     } catch (e) {
@@ -759,7 +775,7 @@ export async function couchOthers(user: SessionUser, seasonId: string, couchId: 
 /** A season's default for a moment its show adds mid-season (db/rulebooks.js defaultNewMoments: its format, its seasons here), read
  *  once a season for ten minutes: every game's view on a busy season asks it. */
 const NEW_MOMENTS = new Map<string, { at: number; rule: Promise<"start" | "next"> }>();
-function showNewMoments(seasonId: string): Promise<"start" | "next"> {
+export function showNewMoments(seasonId: string): Promise<"start" | "next"> {
   const had = NEW_MOMENTS.get(seasonId);
   if (had && Date.now() - had.at < 600_000) return had.rule;
   const rule = (defaultNewMoments(pool, seasonId) as Promise<"start" | "next">).catch(() => "next" as const);

@@ -1049,7 +1049,7 @@ export function notifyLateJoinerStarted(leagueId: string, name: string, startEpi
   });
 }
 
-/** A game's Manage this game (src/new/manage/jobs.tsx manageHref, which a server module can't import): over Games you run. */
+/** A game's settings (src/new/manage/jobs.tsx manageHref, which a server module can't import): over Games you run. */
 const manageNext = (seasonId: string, leagueId: string) => `/show/${seasonId}/backstage?page=game-settings&game=${leagueId}&from=games`;
 
 /** Invited to a league: reaches the invitee only if the identifier matches an existing account. */
@@ -1076,7 +1076,7 @@ export function notifyInvite(leagueIds: string | string[], identifier: string, i
 
 /**
  * Someone on the couch asked to join a game whose Who can join is "They ask first" (step 9): whoever runs it hears, with a link to
- * that game's Manage this game, where the request waits among its jobs (classic: the game's players). Its key is the request's, so the bell's
+ * that game's settings, where the request waits over the block (classic: the game's players). Its key is the request's, so the bell's
  * row lets them in itself and knows when somebody has (bell-asks.ts). `gameName`: the game's own name, as every list has it.
  */
 export function notifyJoinRequest(requestId: string, leagueId: string, seasonId: string | null, name: string, gameName: string) {
