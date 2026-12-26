@@ -135,6 +135,7 @@ if (!/@(localhost|127\.0\.0\.1)[:/]/.test(process.env.AUTH_DATABASE_URL) || !/^z
         await settle();
         if (await page.locator("[data-kind=mk-winner]").count()) {
           await Start.pick(page, "mk-winner");
+          await page.locator("[data-tap]").first().waitFor({ timeout: 20000 }).catch(() => {});
           ok((await page.locator("[data-tap]").count()) === 2, `${name}: who wins, its two sides a tap each`);
           await shot(`${name}-winner`);
           await page.goBack();

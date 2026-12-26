@@ -324,7 +324,7 @@ function Started({ open, onOpenChange, on, start, waiting }: { open: boolean; on
       case "words":
         return <Words open={isOpen} onBack={back} on={on} words={at.q} onWords={(q) => setAt({ ...at, q })} bases={bases.filter((b) => verdicts.get(b.id)?.state === "plays")} onGame={(y, u, only) => show(y, { untold: u, instead: only })} onKind={(b) => openBase(b)} over={over} />;
       case "match":
-        return <MatchOne open={isOpen} onBack={back} onGone={onGone} league={sport!.league} game={page.game} came={page.of} seats={seats} onInvite={invite} />;
+        return <MatchOne open={isOpen} onBack={back} onGone={onGone} league={sport!.league} game={page.game} marks={marks} came={page.of} seats={seats} onInvite={invite} />;
       case "season":
         return <SeasonOne {...props} ask={page.ask} couchId={input.couch.id} savedKeys={keys} onSave={save} />;
     }

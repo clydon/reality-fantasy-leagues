@@ -9,6 +9,7 @@ import type { BoardSeat, Spec } from "@/lib/game/game-board";
 import { stepsOf } from "@/lib/game/game-steps";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import { lockWords } from "../couch/gallery-bold/model";
+import type { Mark } from "../couch/gallery-bold/sport";
 import type { CoverSeat } from "../covers/cast";
 import { Frame, Label, Levers, Picks, Stepped } from "../manage/board/controls";
 import { BoardWorld } from "../manage/board/kit";
@@ -25,7 +26,7 @@ import { Sheet } from "../ui/sheet";
 import { FirstTap, type TapAnswer } from "./first-tap";
 import { StartIt } from "./foot";
 import { StartFrame } from "./frame";
-import type { MatchGame } from "./match-game";
+import { markOf, ordered, type MatchGame } from "./match-game";
 import { OneHead } from "./one";
 
 const curly = (t: string) => t.replace(/'/g, "’");
@@ -43,7 +44,7 @@ export interface MatchDraft {
   often: string;
   d: Draft;
 }
-export function MatchOne({ open, onBack, onGone, league, game, came, seats, onInvite }: { open: boolean; onBack: () => void; /** It's started. */ onGone: () => void; league: string; game: MatchGame & { id: string }; came: MatchDraft; seats: CoverSeat[]; onInvite?: () => void }) {
+export function MatchOne({ open, onBack, onGone, league, game, marks, came, seats, onInvite }: { open: boolean; onBack: () => void; /** It's started. */ onGone: () => void; league: string; game: MatchGame & { id: string }; /** Its teams' letters and colours, there before the live game's read. */ marks: Map<string, Mark>; came: MatchDraft; seats: CoverSeat[]; onInvite?: () => void }) {
   const nav = useNav();
   const [d, setD] = useState(came.d);
   const [who, setWho] = useState(false);
@@ -71,7 +72,7 @@ export function MatchOne({ open, onBack, onGone, league, game, came, seats, onIn
   }, [M.players, d.kind, d.stat, counted, amount]);
   const one = d.kind === "most" || (d.kind === "pool" && d.count === 1 && d.how === "pick");
   const answers: TapAnswer[] =
-    d.kind === "winner" ? M.ordered.map((s) => ({ id: s.id, says: s.short, art: <TeamMark abbr={s.abbr ?? s.short.slice(0, 3).toUpperCase()} color={s.color ?? null} size="md" team={teamKeyOf(league, s.id)} /> }))
+    d.kind === "winner" ? ordered(game.sides).map((s) => ((m) => ({ id: s.id, says: m.short, art: <TeamMark abbr={m.abbr} color={m.color} size="md" team={teamKeyOf(league, s.id)} /> }))(markOf(marks, s)))
     : d.kind === "ou" ? [{ id: "over", says: `Over ${M.lineNow}` }, { id: "under", says: `Under ${M.lineNow}` }]
     : one ? likely.map((p) => ({ id: p.name, says: p.short, photo: p.headshot, colour: colour(p.team) }))
     : [];
