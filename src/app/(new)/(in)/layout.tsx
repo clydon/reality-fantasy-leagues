@@ -10,6 +10,7 @@ import { PlanSheets } from "@/new/couch/watch-plans";
 import { BingoSheets } from "@/new/show/bingo";
 import { CallSheets } from "@/new/show/calls";
 import { QuestionSheets } from "@/new/show/questions";
+import { StoryHost } from "@/new/show/story/page";
 import { PollSheets } from "@/new/show/polls";
 import { EpisodeGifSheets } from "@/new/show/react";
 import { TriviaSheets } from "@/new/show/trivia";
@@ -94,6 +95,9 @@ export default async function SignedInLayout({ children }: { children: React.Rea
       <EpisodeGifSheets />
       <CallSheets />
       <QuestionSheets />
+      <Suspense fallback={null}>
+        <StoryHost />
+      </Suspense>
       <PollSheets />
       <BingoSheets />
       <TriviaSheets />

@@ -78,16 +78,16 @@ export const Quiet = ({ children, ...props }: { children: ReactNode; onClick: ()
 
 /** What to look for in ChatGPT, drawn small: its two lines as the question sets them (the phone test, 2026-12-13: the same
  *  words every time), the link ringed. `hold`: the way round, the phone's own menu on a held link. */
-export function ChatGptPicture({ layer, episode, hold = false, recap = false }: { layer: "who" | "full"; episode: string; hold?: boolean; recap?: boolean }) {
+export function ChatGptPicture({ layer = "who", episode, hold = false, recap = false, found, what }: { layer?: "who" | "full"; episode: string; hold?: boolean; recap?: boolean; /** Its first line, and what it sends back, where this isn't an episode's results. */ found?: string; what?: string }) {
   return (
     <div aria-hidden className="mt-4 rounded-[4px] bg-secondary p-3.5">
       <span className="block text-badge font-bold tracking-[0.06em] text-muted-foreground uppercase">In ChatGPT</span>
       <div className="mt-2 text-row leading-6">
         <span className="block text-muted-foreground">
-          {recap ? <>Found {episode}&rsquo;s recap.</> : <>Found {episode}&rsquo;s {layer === "who" ? "results" : "full results"} with high confidence.</>}
+          {found ? found : recap ? <>Found {episode}&rsquo;s recap.</> : <>Found {episode}&rsquo;s {layer === "who" ? "results" : "full results"} with high confidence.</>}
         </span>
         <span className="mt-3 mb-1 ml-1 inline-block rounded-[2px] text-[19px] leading-7 font-bold underline decoration-2 underline-offset-4 outline-2 outline-offset-[6px] outline-foreground">
-          Tap here to send the {recap ? "recap" : "results"} back to Game Your Show
+          Tap here to send the {what ?? (recap ? "recap" : "results")} back to Game Your Show
         </span>
         {hold ? (
           <span className="mt-3 ml-1 flex w-fit items-center gap-2 rounded-[3px] bg-background px-3 py-2 text-body-small font-semibold">

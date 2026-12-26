@@ -30,16 +30,19 @@ function stepsTo(to: string, key: string): number | null {
   return null;
 }
 
+/** Open `key`'s page over the screen you're on, from outside a component (story/open.ts). */
+export function pushPage(key: string, owns: string[], extra: Record<string, string>) {
+  const url = new URL(window.location.href);
+  url.searchParams.set("page", key);
+  for (const k of owns) url.searchParams.delete(k);
+  for (const [k, v] of Object.entries(extra)) url.searchParams.set(k, v);
+  openedHere = key;
+  window.history.pushState(null, "", url);
+}
+
 export function usePushedPage(key: string, owns: string[] = []) {
   const params = useSearchParams();
-  const push = (extra: Record<string, string>) => {
-    const url = new URL(window.location.href);
-    url.searchParams.set("page", key);
-    for (const k of owns) url.searchParams.delete(k);
-    for (const [k, v] of Object.entries(extra)) url.searchParams.set(k, v);
-    openedHere = key;
-    window.history.pushState(null, "", url);
-  };
+  const push = (extra: Record<string, string>) => pushPage(key, owns, extra);
   return {
     open: params.get("page") === key,
     show() {

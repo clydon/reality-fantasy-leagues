@@ -59,6 +59,7 @@ import { LookProvider } from "../show/tonight/motion";
 import { EpisodeFocus } from "../show/tonight/strip";
 import { useShow, openWhere, seasonOver, allOut, couchPeople, type ShowData } from "../show/use-show";
 import { TonightAction } from "../show/tonight/action";
+import { StoryAsks } from "../show/story/asks";
 import { comingNow, ComingHeader } from "../show/tonight/coming";
 
 export type { ShowData };
@@ -230,6 +231,8 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
         {!ro && tab !== "tonight" && !eps && !cast && !inner && !chat && show.header && <ProgressControl show={show} compact watchBelow={nightOn} />}
         <div data-under-control hidden={tab === "tonight" && !known}>
           {nightOn && !moveFirst && <UsNightOn show={show} />}
+          {/* Somebody in a game of yours wants to know what you saw (story/asks.tsx): a tap, before anything of your own. */}
+          {a2 && !ro && !coming && <StoryAsks show={show} />}
           {/* A 2.0: Due (the strip; under a Start card its Before you watch is the card's), then the one action. */}
           {a2 && !ro && !coming && <MovesStrip show={show} tab={tab} night={!sit} jobs={false} />}
           {a2 && !ro && !coming && <TonightAction show={show} sit={sit} />}

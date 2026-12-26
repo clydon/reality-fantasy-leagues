@@ -1882,7 +1882,7 @@ export function sheetMoveText(m: SheetMove): string {
   // One call says itself and what it's worth ("Who wins? · +3": round e3o; Outlast's only move after the draft read "Fill in your sheet").
   if (m.rank && !m.answered) return "Rank who goes home";
   if (m.trivia && !m.answered) return "Play the trivia";
-  if (m.see && !m.answered) return m.see.said ? `Answer ${m.see.of - m.see.said} more (${m.see.said} of ${m.see.of} answered)` : `Will we see it? (${m.see.of} to answer)`;
+  if (m.see && !m.answered) return m.see.said ? `Answer ${m.see.of - m.see.said} more (${m.see.said} of ${m.see.of} answered)` : `Answer ${m.see.of} questions`;
   if (m.once) return m.answered ? `Make ${m.of - m.answered} more (${m.answered} of ${m.of} made)` : `Make your ${m.of} season ${m.of === 1 ? "call" : "calls"}`;
   if (m.of === 1 && m.ask && !m.answered) return m.points != null ? `${m.ask} · +${m.points}` : m.ask;
   return m.answered ? `Answer ${m.of - m.answered} more (${m.answered} of ${m.of} answered)` : `Answer ${m.of} ${m.of === 1 ? "question" : "questions"}`;

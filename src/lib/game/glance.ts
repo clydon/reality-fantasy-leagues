@@ -166,7 +166,8 @@ export function askLine(page: Pick<GamePage, "main" | "rank" | "get" | "facts" |
   const each = qs.filter((q) => q.section !== "once");
   if (each.length === 1 && (each[0].control === "confidence" || each[0].riders.some((r) => r.kind === "rank"))) return "Rank who goes home, surest first";
   if (each.length === 1 && each[0].control === "trivia") return "Trivia on each episode";
-  return `${plural(each.length, "question")} an episode`;
+  // (An episode's yes or no's are one question of its spec, and five to whoever answers them: docs/PLAN-story-games.md.)
+  return `${plural(each.reduce((n, q) => n + (q.control === "see" ? 5 : 1), 0), "question")} an episode`;
 }
 
 /** Lane 5, C13: your call for the season's winner in a game of season calls (GameView.calls), as far as you've seen: who, and whether
@@ -578,7 +579,7 @@ const calm = (now: NowM, g: GameView): NowM => (g.done && now.state === "due" ? 
 /** What a sheet asks where it's more than some questions, in the words every view of it says: "Rank who goes home", "Play the trivia", "Make your 2
  *  season calls". Null for plain ones. */
 export const sheetAsk = (s: Pick<NonNullable<GameView["sheet"]>, "rank" | "once" | "trivia" | "see"> | null | undefined, of: number, answered: number): string | null =>
-  s?.rank ? "Rank who goes home" : s?.trivia ? "Play the trivia" : s?.see ? (s.see.said ? `Answer ${s.see.of - s.see.said} more` : "Will we see it?") : s?.once ? (answered ? `Make ${of - answered} more` : of === 1 ? "Make your season call" : `Make your ${of} season calls`) : null;
+  s?.rank ? "Rank who goes home" : s?.trivia ? "Play the trivia" : s?.see ? (s.see.said ? `Answer ${s.see.of - s.see.said} more` : `Answer ${s.see.of} questions`) : s?.once ? (answered ? `Make ${of - answered} more` : of === 1 ? "Make your season call" : `Make your ${of} season calls`) : null;
 
 /** This episode: your state and your move (the editor it opens). */
 function nowOf(g: GameView, design: GlanceDesign, you: GPerson | null, watcher: boolean, ctx: GlanceCtx): NowM {

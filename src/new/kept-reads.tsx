@@ -9,6 +9,7 @@ import { airedAt } from "./clock";
 import type { GameView, Home } from "./data";
 import { forgetReads, keepRead, keptOf } from "./kept-store";
 import { readOnlyNow } from "./read-only";
+import { noteStories } from "./show/story/open";
 import { markBotSeats } from "./ui/bot-seats";
 import { toast } from "./ui/toast";
 
@@ -217,7 +218,11 @@ function putBack(qc: QueryClient, r: KeptRead) {
   const q = qc.getQueryCache().build(qc, { queryKey: r.key, gcTime: Infinity });
   if (q.state.data !== undefined) return;
   const data = JSON.parse(r.json) as unknown;
-  if (r.name === "games") markBotSeats(((data as { games?: GameView[] }).games ?? []).flatMap((g) => (g.table ?? []).filter((x) => x.bot).map((x) => x.playerId)));
+  if (r.name === "games") {
+    const games = (data as { games?: GameView[] }).games ?? [];
+    markBotSeats(games.flatMap((g) => (g.table ?? []).filter((x) => x.bot).map((x) => x.playerId)));
+    noteStories(games);
+  }
   kept.set(q.queryHash, r.at);
   q.setData(data, { updatedAt: r.at, manual: true });
   q.invalidate();

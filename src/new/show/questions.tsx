@@ -19,6 +19,7 @@ import { Face, IconBox } from "./parts";
 import { Answer, ANSWERED_HERE } from "./answer-controls";
 import { BetFlow } from "./bet-flow";
 import { RunBar, runClosed, runSaved } from "./moves-run-store";
+import { isStory, openStory } from "./story/open";
 import { someNamed } from "@/lib/game/people-named";
 
 // A game's questions (docs/PLAN-start-a-game-gpt.md step A4 part 2; the server's answers.ts): a Prediction Sheet's, or a draft's
@@ -51,6 +52,8 @@ const SERVER: Store = { target: null, n: 0 };
 
 /** Open a game's questions: this week's (to answer), or an episode's (how they went). */
 export function openSheet(target: SheetTarget) {
+  // "Will we see it?" has a page of its own (story/page.tsx).
+  if (isStory(target.leagueId)) return openStory(target);
   store = { ...store, target: null };
   emit();
   setTimeout(() => {

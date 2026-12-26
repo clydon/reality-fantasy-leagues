@@ -61,8 +61,10 @@ const SPEC = { spec: 1, span: { from: 1, to: null }, get: { by: "none" }, score:
     check(p.status === 200 && p.body.moment === "before" && p.body.items?.length === 5 && !p.body.writing, "five questions there at once, with no bot to write them", p);
     check(p.body.items.every((x) => x.answer === null && !x.yes.length && !x.no.length), "nothing of an answer or of anybody's in them", p.body.items);
     check((await page("lee", 1, L2)).body.items.map((x) => x.id).join() === p.body.items.map((x) => x.id).join(), "the same five for everybody on that season");
+    const everybodys = p.body.items.map((x) => x.question);
     const swapped = await as.ada.call("POST", `${S}/story`, { league: L, episode: 1, do: "swap", id: p.body.items[0].id });
     check(swapped.status === 200 && swapped.body.items.length === 5 && swapped.body.items[0].id !== p.body.items[0].id, "one swapped for another in its place", swapped);
+    check(swapped.body.items.slice(1).map((x) => x.question).join() === everybodys.slice(1).join() && (await page("lee", 1, L2)).body.items.map((x) => x.question).join() === everybodys.join(), "in this game alone: everybody else's five are as they were");
     const ids = swapped.body.items.map((x) => x.id);
     const answer = (who, says, n = 1, league = L) => as[who].call("POST", `${S}/answers?league=${league}`, { episode: n, answers: { see: Object.fromEntries(says.map((v, i) => [ids[i], v ? "yes" : "no"]).slice(0, says.length)) } });
     for (const [who, says] of [["ada", [1, 1, 0, 1, 0]], ["rose", [1, 0, 0, 0, 1]], ["mo", [0, 1, 1, 1, 0]]]) {
@@ -70,6 +72,7 @@ const SPEC = { spec: 1, span: { from: 1, to: null }, get: { by: "none" }, score:
       check(r.status === 200, `${who} answers all five`, r);
     }
     check((await as.ada.call("POST", `${S}/story`, { league: L, episode: 1, do: "swap", id: ids[1] })).status === 409, "none's swapped once somebody's answered");
+    check((await page("ada", 1)).body.done.length === 3, "who's done is said, before anybody's watched");
     p = await page("ada", 1);
     check(p.body.items.map((x) => x.mine).join() === "yes,yes,no,yes,no" && p.body.items.every((x) => !x.yes.length), "hers are kept, and nobody else's shown yet", p.body.items);
     const junk = await as.ada.call("POST", `${S}/answers?league=${L}`, { episode: 1, answers: { see: { [ids[0]]: "maybe" } } });

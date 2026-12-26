@@ -645,6 +645,7 @@ export function useSeasonGames(seasonId: string, couchId: string | null, enabled
     queryFn: () =>
       get<{ seenThrough: number | null; games: GameView[]; settled?: true }>(`/api/seasons/${seasonId}/games${query}`).then((r) => {
         markBotSeats((r.games ?? []).flatMap((g) => (g.table ?? []).filter((x) => x.bot).map((x) => x.playerId)));
+        noteStories(r.games ?? []);
         return r;
       }),
     staleTime: 60_000,
@@ -2830,6 +2831,71 @@ export const withMine = (d: GameQuestions, answers: Record<string, unknown>): Ga
   questions: d.questions.map((q) => (q.id in answers ? { ...q, mine: answers[q.id] as typeof q.mine, people: q.people.map((p) => (p.you ? { ...p, answer: answers[q.id] as typeof p.answer } : p)) } : q)),
 });
 
+// ---- "Will we see it?" (docs/PLAN-story-games.md; server/story.ts): an episode's yes or no's in a game. Its page asks again every 3 s while something's out (our bot writing them, or getting
+// the answers), and while the couch has been asked, every 15. ----
+
+import type { StoryAsk, StoryPage } from "@/lib/server/story";
+export type { StoryAsk, StoryPage, StoryPageItem, StoryPerson } from "@/lib/server/story";
+const storyUrl = (seasonId: string, query: Record<string, string> = {}) => `/api/seasons/${seasonId}/story${Object.keys(query).length ? `?${new URLSearchParams(query)}` : ""}`;
+const storyKey = (seasonId: string | null, leagueId: string | null) => ["new-design", "story", seasonId, leagueId];
+
+export function useStory(seasonId: string, leagueId: string, episode: number | null, enabled = true) {
+  return useQuery({
+    queryKey: [...storyKey(seasonId, leagueId), episode],
+    queryFn: () => get<StoryPage>(storyUrl(seasonId, { league: leagueId, ...(episode ? { episode: String(episode) } : {}) })),
+    enabled,
+    staleTime: 5_000,
+    retry: (n, e) => n < 2 && ![400, 403, 404, 409].includes((e as { status?: number }).status ?? 0),
+    refetchInterval: (q) => {
+      const d = q.state.data;
+      if (!d) return false;
+      if (d.writing || d.getting || d.items.some((t) => t.asking)) return 3_000;
+      return d.items.some((t) => t.asked && !t.answer && !t.none) ? 15_000 : false;
+    },
+  });
+}
+/** Where a trip to ChatGPT's got to: out, home, or why what came back couldn't be used. */
+export function useStoryRun(seasonId: string, run: string | null) {
+  return useQuery({
+    queryKey: ["new-design", "story-run", seasonId, run],
+    queryFn: () => get<{ state: "out" | "in" | "not-found" | "part" }>(storyUrl(seasonId, { run: run! })),
+    enabled: !!run,
+    staleTime: 0,
+    retry: false,
+    refetchInterval: (q) => (q.state.data && q.state.data.state !== "out" ? false : 3_000),
+  });
+}
+/** What you're being asked on a season: "Rose is asking". */
+export function useStoryAsks(seasonId: string | null, enabled = true) {
+  return useQuery({
+    queryKey: ["new-design", "story-asks", seasonId],
+    queryFn: () => get<{ asks: StoryAsk[] }>(storyUrl(seasonId!, { asks: "1" })),
+    enabled: enabled && !!seasonId,
+    staleTime: 30_000,
+  });
+}
+const storyDo = <T = StoryPage>(seasonId: string, league: string, episode: number, what: Record<string, unknown>) => post<T>(storyUrl(seasonId), { league, episode, ...what });
+export const storyApi = {
+  say: (seasonId: string, league: string, episode: number, says: Record<string, "yes" | "no" | "unsure">) => storyDo(seasonId, league, episode, { do: "say", says }),
+  /** Our bot's to get, for everything open or for one. */
+  get: (seasonId: string, league: string, episode: number, o: { one?: string }) => storyDo<object>(seasonId, league, episode, { do: "get", way: "bot", ...o }),
+  /** Yours to carry. */
+  link: (seasonId: string, league: string, episode: number, one: string | null) => storyDo<{ run: string; code: string }>(seasonId, league, episode, { do: "get", way: "link", ...(one ? { one } : {}) }),
+  paste: (seasonId: string, run: string, text: string) => post<{ ok: true }>(storyUrl(seasonId), { do: "paste", run, text }),
+  swap: (seasonId: string, league: string, episode: number, id: string) => storyDo(seasonId, league, episode, { do: "swap", id }),
+};
+/** Something on the page changed: it, the game's score and what's due are read again (`page`: as the write answered it). */
+export function useAfterStory() {
+  const client = useQueryClient();
+  return useCallback(
+    (seasonId: string, leagueId: string, page?: StoryPage) => {
+      if (page) client.setQueriesData<StoryPage>({ queryKey: storyKey(seasonId, leagueId) }, (was) => (was && was.episode !== page.episode ? was : page));
+      for (const queryKey of [storyKey(seasonId, leagueId), ["new-design", "answers", seasonId, leagueId], ["new-design", "games", seasonId], ["new-design", "story-asks", seasonId], HOME_KEY]) void client.invalidateQueries({ queryKey });
+    },
+    [client]
+  );
+}
+
 /** Several games' questions at once (the chat's calls on a game, for the night's tally: Make a game step 5). */
 export function useGamesQuestions(games: { seasonId: string; leagueId: string }[], every: number | false = false) {
   return useQueries({
@@ -3783,6 +3849,7 @@ export function useMakeLine(league: string | null, athlete: string | null, stat:
 export type { LoggedGame } from "@/lib/server/sports/player-log";
 import type { LoggedGame } from "@/lib/server/sports/player-log";
 import { markBotSeats } from "./ui/bot-seats";
+import { noteStories } from "./show/story/open";
 import type { Errand } from "@/lib/outbox";
 import { ask, keepPick, outbox } from "./outbox";
 import { placeFirst, placeWaits, sayPlace } from "./sports/place";
