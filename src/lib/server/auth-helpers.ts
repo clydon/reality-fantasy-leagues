@@ -2,6 +2,8 @@ import { auth } from "@/lib/auth";
 import { once } from "./request-once";
 import { pool } from "./db";
 import { HttpError } from "./http-error";
+import { heardFrom } from "./heard";
+import { notePhone } from "./phone-clock";
 import { personHere } from "./looks";
 import { roleAtLeast } from "./roles";
 import { viewAsOf } from "./view-as";
@@ -77,6 +79,8 @@ function touchLastSeen(req: Request, session: Session) {
   const fresh = step(req, who);
   const userId = session.user.id;
   const now = Date.now();
+  heardFrom(userId, now);
+  notePhone(userId, req.headers.get("x-gys-phone"));
   if (now - (lastTouched.get(userId) ?? 0) < TOUCH_MS) return void (fresh && came(who, now, true));
   lastTouched.set(userId, now);
   pool
