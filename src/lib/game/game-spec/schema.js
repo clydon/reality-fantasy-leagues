@@ -204,6 +204,7 @@ const SPEC_VERSION = 1;
 // A12 part 2: the kinds of format change a stage can start on (a twist or a role never), and "major" by default.
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, as index.js
 const { placeRange } = require('./place-range.js');
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, as index.js
 const { TRIGGER_KINDS, MAJOR } = require('../formats/format-timeline.js');
 // A13 part 2: the episode facts research answers (who says the title quote), and how reliably it does on a show.
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, as index.js

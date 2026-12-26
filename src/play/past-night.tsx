@@ -3,6 +3,7 @@
 // A night that's over, drawn from what was written down of it (src/lib/party.ts Night) with the last page's own parts: on the phone it was played on, once its
 // room's gone (room/past.tsx), and in the app, kept (src/new/party/page.tsx).
 import type { ReactNode } from "react";
+import { faceFrom } from "../lib/faces";
 import type { NightRow } from "../lib/sports/call-points";
 import { isOver, type Night } from "../lib/party";
 import { YOU } from "./alone";
@@ -19,8 +20,8 @@ export const youIn = (n: Night) => n.people.find((p) => p.you)!;
 /** Its people as the party's own parts have them: you as you, everybody else by where they are in the list. */
 function castOf(n: Night) {
   const y = youIn(n);
-  const me: Me = { name: y.name, animal: y.animal, colour: y.colour };
-  const faces = new Map(n.people.map((p, i) => [`p${i}`, { animal: p.animal, colour: p.colour }]));
+  const me: Me = { name: y.name, face: faceFrom(y), colour: y.colour };
+  const faces = new Map(n.people.map((p, i) => [`p${i}`, { face: faceFrom(p), colour: p.colour }]));
   const rows = n.people.map((p, i): NightRow => ({ who: p.you ? YOU : `p${i}`, name: p.name, you: !!p.you, bank: p.points, place: p.place, right: p.you ? n.right : 0, of: p.you ? n.of : 0 }));
   return { me, faces, rows };
 }

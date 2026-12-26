@@ -3,7 +3,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronLeft } from "lucide-react";
 import { isBotSeat } from "./bot-seats";
-import { colourOf, initialOf, pictureUrl } from "@/lib/people";
+import { colourOf, initialOf, inkOn, pictureUrl } from "@/lib/people";
+import { groundOf } from "@/lib/face/draw";
 import { BOT_FACE, faceSeed } from "@/lib/faces";
 import { faceUri } from "./face-art";
 import { useFacesRead, usePerson } from "../data";
@@ -15,7 +16,7 @@ import { paths } from "../routes";
 // title, an action on the right). A show's own bar is show-bar.tsx.
 
 /**
- * Someone's square (the mock's .av): their picture, else their initial on their colour (step 15 part 1: the colour and picture
+ * Someone's square (the mock's .av): their picture, else their face in their colour (step 15 part 1: the colour and picture
  * they chose in their profile, which come with the home read for you and everyone on your couches; anyone else, and anyone
  * before the home is read, is on the colour their id picks). `colour` sets it outright (a computer player).
  */
@@ -33,14 +34,12 @@ export function Avatar({ id, name, size = 34, colour, bot }: { id: string; name:
   // and its name plate agree (the e3-fast review: the Fan and the Forgetter one orange in the reveal's table).
   const look = useLookOrNull();
   const [broken, setBroken] = useState<number | null>(null);
-  // Never seen on this phone, and no signal to fetch it with: their colour alone, not a browser's broken picture.
-  const [missing, setMissing] = useState<string | null>(null);
-  // A computer player (E1): Fluent's robot on a quiet tile, never an initial or an animal that reads as a person's (ui/bot-seats.ts).
+  // A computer player (E1): the robot, which no person can be (ui/bot-seats.ts).
   if (bot || isBotSeat(id))
     return (
-      <span className="relative grid flex-none place-items-center overflow-hidden rounded-[3px] bg-secondary text-foreground outline-1 -outline-offset-1 outline-border" style={{ width: size, height: size }} data-face="bot" aria-hidden>
-        {/* eslint-disable-next-line @next/next/no-img-element -- Fluent's robot (release 1.3), which no person wears */}
-        <img src={faceUri(BOT_FACE)} alt="" draggable={false} data-bot-face className="size-[84%]" />
+      <span className="relative block flex-none overflow-hidden rounded-[3px] bg-secondary" style={{ width: size, height: size }} data-face="bot" aria-hidden>
+        {/* eslint-disable-next-line @next/next/no-img-element -- drawn here (a data URL), nothing fetched */}
+        <img src={faceUri(BOT_FACE, null, size)} alt="" draggable={false} data-bot-face className="size-full" />
       </span>
     );
   // Their choice not in yet (a cold load, before the home read: release 1.3): a quiet tile, never the face their id makes or an
@@ -52,18 +51,21 @@ export function Avatar({ id, name, size = 34, colour, bot }: { id: string; name:
   const seed = picture != null ? null : look ? look.face(id) : faceSeed(id, face?.face);
   // Two letters where two on the page share the first (the page's look: "Fa", "Fo"), set smaller to fit.
   const letter = look ? look.initial(id, face?.name ?? name) : initialOf(face?.name ?? name);
+  const theirs = colour ?? look?.colour(id) ?? colourOf(id, face?.colour);
   return (
     <span
-      className="type-num relative grid flex-none place-items-center overflow-hidden rounded-[3px] text-[#121018]"
-      style={{ width: size, height: size, fontSize: Math.round(size * (letter.length > 1 ? 0.38 : 0.46)), background: colour ?? look?.colour(id) ?? colourOf(id, face?.colour) }}
+      className="type-num relative grid flex-none place-items-center overflow-hidden rounded-[3px]"
+      style={{ width: size, height: size, fontSize: Math.round(size * (letter.length > 1 ? 0.38 : 0.46)), color: inkOn(theirs), background: seed ? groundOf(theirs) : theirs }}
+      data-seed={seed ?? undefined}
+      data-face-colour={theirs}
       data-face={picture != null ? "picture" : seed ? "art" : "initial"}
       data-face-of={id}
       aria-hidden
     >
       {/* Under a picture, its colour alone while it loads: never a letter that reads as the face. */}
-      {picture != null || (seed && missing === seed) ? null : seed ? (
+      {picture != null ? null : seed ? (
         // eslint-disable-next-line @next/next/no-img-element -- a face drawn here from its seed (a data URL), nothing fetched
-        <img src={faceUri(seed)} alt="" draggable={false} onError={() => setMissing(seed)} className="absolute inset-0 size-full" />
+        <img src={faceUri(seed, theirs, size)} alt="" draggable={false} className="absolute inset-0 size-full" />
       ) : (
         letter
       )}

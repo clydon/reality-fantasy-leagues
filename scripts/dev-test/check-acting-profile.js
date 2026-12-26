@@ -165,12 +165,13 @@ async function actAs(id) {
       check(sheetText.includes("Changes go in their desk History"), "the sheet says where changes go", sheetText.slice(0, 160));
       const note = pg.locator("[data-profile-name-note]");
       check((await note.count()) === 1 && (await note.innerText()).trim() === "Your couch sees it, and you sign in with it.", "the name says it's the sign-in too");
-      await pg.locator('[data-face-choice^="animal:"]').nth(2).click();
-      await pg.locator("[data-face-wear]").click();
-      await pg.locator("[data-face-foot]").waitFor({ state: "detached", timeout: 10000 }).catch(() => {});
+      await pg.locator("[data-your-face]").click();
+      await pg.locator('[data-turn="eyes1"]').click();
+      await pg.locator("[data-face-done]").click();
+      await pg.locator("[data-face-page]").waitFor({ state: "detached", timeout: 10000 }).catch(() => {});
       await pg.waitForTimeout(800);
       const toastText = (await pg.locator("body").innerText()).replace(/\s+/g, " ");
-      check(/Saved: your face/.test(toastText) && !/theirs to change/.test(toastText), "Wear it saves while acting, no refusal", toastText.slice(-200));
+      check(/Saved: your face/.test(toastText) && !/theirs to change/.test(toastText), "That's me saves while acting, no refusal", toastText.slice(-200));
       check((await lines()).some((x) => x.action === "face" && x.text === "Changed their face · while acting as them" && x !== l[0]) && (await lines()).filter((x) => x.action === "face").length === 2, "the sheet's face is in History too");
       await pg.screenshot({ path: path.join(out, "profile-acting-worn.png") });
       const wide = await pg.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

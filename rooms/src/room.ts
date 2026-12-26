@@ -7,6 +7,8 @@
 // and whoever runs it calls `tick` then.
 import { alike, nameOf, textOf, works } from "./filter";
 import { climb, off, topOf } from "./piles";
+import { dealtBeside, dealtFace, partsOf, shape } from "../../src/lib/faces";
+import { colourName, colourOf, isPaletteColour, SPREAD } from "../../src/lib/people";
 import {
   ASK_MS, BEHIND_MAX, CLOSED, COUNT_MS, CROWD, enoughOf, FULL, HALF, JUST_MS, LATE_MS, LOBBY, needsOf, QUIZ, reportsOf, TALKING, TROUBLE, SAME_BREAK_MS, SAY_EVERY_MS, SETTLED_MS, UNDO_MS, runOf,
   ALONG, type Along, type Asker, type Body, type Call, type Door, type Found, type GameOn, type In, type Line, type Meta, type No, type Note, type Out, type Picked, type Picks, type Quiz, type Reddit, type Round, type Vote, type Who,
@@ -36,9 +38,12 @@ const LINES_KEPT = 120;
 /** Plays whose reactions are kept: as far back as the talk goes. */
 const CHEERED = 40;
 const LIVES_MS = { live: 7 * 3_600_000, back: 2.5 * 3_600_000 };
+/** Before December 2026 everybody was an animal, and a page from then may still be open on somebody's phone: it sends one, and draws these. */
 const ANIMAL = /^[a-z][a-z-]{1,24}$/;
-const COLOUR = /^#[0-9a-f]{6}$/i;
-const COLOURS = ["#e8b33f", "#8db85e", "#f2804b", "#5089c9", "#a76bb0", "#e86f9a", "#cfc8bb"];
+const ANIMALS = ["owl", "fox", "bear", "penguin", "tiger", "panda", "koala", "otter"];
+
+/** Theirs, or the one dealt to somebody a room's had since before there were any. */
+const faceOf = (p: { id: string; face?: string }) => p.face ?? dealtFace(p.id);
 
 interface Person extends Who {
   key: string;
@@ -250,12 +255,12 @@ export class Room {
     this.loose.add("places");
     return "yes";
   }
-  /** What the door says of it: how many, a few of their animals, and nobody's name. */
+  /** What the door says of it: how many, a few of their faces, and nobody's name. */
   shown(now: number): { n: number; faces: [string, string][]; full: boolean } {
     const here = this.counts(now);
-    return { n: here.length, faces: here.slice(-6).map((p) => [p.animal, p.colour]), full: this.noRoom(now) };
+    return { n: here.length, faces: here.slice(-6).map((p) => [faceOf(p), p.colour]), full: this.noRoom(now) };
   }
-  private enter(c: Conn, m: Extract<In, { k: "join" }>, now: number, look: { name: string; animal: string; colour: string }, same: (x: string) => boolean) {
+  private enter(c: Conn, m: Extract<In, { k: "join" }>, now: number, look: { name: string; face: string; animal: string; colour: string }, same: (x: string) => boolean) {
     const may = this.hold(m.key, c, now);
     if (may !== "yes") return this.no(c, "join", may === "house" || may === "wait" ? may : "full", now, may === "wait" ? LOBBY.pace : undefined);
     const place = this.s.places!.find((x) => x.key === m.key)!;
@@ -312,7 +317,7 @@ export class Room {
   found(): Found {
     const h = this.host;
     const { code, game, door, started } = this.s.meta;
-    return { code, host: { name: h?.name ?? "", animal: h?.animal ?? "owl", colour: h?.colour ?? COLOURS[0] }, game, here: this.inIt().length, door, full: this.full, started: started != null };
+    return { code, host: { name: h?.name ?? "", face: h ? faceOf(h) : dealtFace(code), animal: h?.animal ?? "owl", colour: h?.colour ?? SPREAD[0] }, game, here: this.inIt().length, door, full: this.full, started: started != null };
   }
 
   // ---- what's told ----
@@ -345,7 +350,7 @@ export class Room {
     this.news.meta = true;
     this.touch("meta");
   }
-  private pub = ({ id, name, animal, colour, came, late, line, since, behind, out, hush }: Person): Who => ({ id, name, animal, colour, came, ...(late && { late }), line, since, ...(behind && { behind }), ...(out && { out }), ...(hush && { hush }) });
+  private pub = ({ id, name, face, animal, colour, came, late, line, since, behind, out, hush }: Person): Who => ({ id, name, face: faceOf({ id, face }), animal, colour, came, ...(late && { late }), line, since, ...(behind && { behind }), ...(out && { out }), ...(hush && { hush }) });
   private pubCall = ({ id, body, t, closes, shut, first, in: who, ans }: Kept): Call => ({ id, body, t, closes, ...(shut && { shut }), ...(first && { first }), in: who, ...(shut && { said: Object.entries(ans).map(([w, x]) => ({ who: w, answer: x.a, bet: x.b, t: x.t, ...(x.late && { late: x.late }) })) }) });
   /** The one that's up, and what everyone said to the last; all of it for somebody who's just come in. `ids`: which they are, too. */
   private pubQuiz(all: boolean, ids = all): Partial<Quiz> | undefined {
@@ -403,7 +408,7 @@ export class Room {
       now
     );
   }
-  private asksFor = (): Asker[] => this.s.asks.map(({ id, name, animal, colour, why }) => ({ id, name, animal, colour, why }));
+  private asksFor = (): Asker[] => this.s.asks.map(({ id, name, face, animal, colour, why }) => ({ id, name, face: faceOf({ id, face }), animal, colour, why }));
 
   /** Hand round what's changed, once, to everybody in it. */
   flush(now: number) {
@@ -523,16 +528,20 @@ export class Room {
       return this.say(c.id, { you: { at: "asking", host: this.host?.name } }, now);
     }
     if (this.s.refused.includes(m.key)) return this.say(c.id, { you: { at: "refused", host: this.host?.name } }, now);
-    const animal = ANIMAL.test(m.animal ?? "") ? m.animal : "owl";
-    const colour = COLOUR.test(m.colour ?? "") ? m.colour.toLowerCase() : COLOURS[0];
-    const own = `Quick ${animal.replace("-", " ").replace(/(^| )./g, (x) => x.toUpperCase())}`;
+    // Only ever parts from the lists, and one of the colors there are: anything else is dealt.
+    const colour = isPaletteColour(m.colour) ? m.colour : colourOf(m.key);
+    const face = partsOf(m.face) ? m.face! : dealtBeside(m.key, new Set(this.s.people.map((p) => shape(faceOf(p)))));
+    const was = !m.face && typeof m.animal === "string" && ANIMAL.test(m.animal) ? m.animal : null;
+    const animal = was ?? ANIMALS[m.key.charCodeAt(0) % ANIMALS.length];
+    // (The name that page has already told them.)
+    const own = `Quick ${was ? was.replace("-", " ").replace(/(^| )./g, (x) => x.toUpperCase()) : colourName(colour)}`;
     const auto = m.auto === true || !this.filter;
     let name = auto ? own : nameOf(m.name);
     if (!name) return this.no(c, "join", "name-word", now);
     // "Mo" and "M o" are one name; "Mo 2" is how the second of them gets in.
     const read = (x: string) => alike(x) + x.replace(/\D/g, "");
     const same = (x: string) => [...this.s.people, ...this.s.asks].some((p) => read(p.name) === read(x));
-    if (this.public) return this.enter(c, m, now, { name, animal, colour }, same);
+    if (this.public) return this.enter(c, m, now, { name, face, animal, colour }, same);
     if (!isHost && !auto && this.host && alike(name) === alike(this.host.name)) return this.no(c, "join", "name-host", now);
     if (auto) for (let i = 2; same(name) && i < 99; i++) name = `${own} ${i}`;
     else if (same(name)) return this.no(c, "join", "name-taken", now);
@@ -545,7 +554,7 @@ export class Room {
       if (meta.door === "no" && !barred) return this.no(c, "join", "shut", now);
       if (meta.door === "ask" || barred || many) {
         if (this.s.asks.length >= 40) return this.no(c, "join", "shut", now);
-        const a: Asking = { id: `a${this.next()}`, key: m.key, ip: c.ip, name, animal, colour, why: barred ? "back" : many ? "many" : "new" };
+        const a: Asking = { id: `a${this.next()}`, key: m.key, ip: c.ip, name, face, animal, colour, why: barred ? "back" : many ? "many" : "new" };
         this.s.asks.push(a);
         this.news.asks = true;
         this.touch("asks");
@@ -553,14 +562,14 @@ export class Room {
         return this.say(c.id, { you: { at: "asking", host: this.host.name } }, now);
       }
     }
-    this.admit(c, { key: m.key, ip: c.ip, name, animal, colour }, now, isHost);
+    this.admit(c, { key: m.key, ip: c.ip, name, face, animal, colour }, now, isHost);
   }
 
-  private admit(c: Conn | null, m: Pick<Person, "key" | "ip" | "net" | "mark" | "quiet" | "name" | "animal" | "colour">, now: number, isHost = false) {
+  private admit(c: Conn | null, m: Pick<Person, "key" | "ip" | "net" | "mark" | "quiet" | "name" | "face" | "colour"> & { animal?: string }, now: number, isHost = false) {
     const { meta } = this.s;
-    // No two alike: the next colour of the same animal nobody has.
-    const taken = (x: string) => this.s.people.some((p) => p.animal === m.animal && p.colour === x);
-    const colour = taken(m.colour) ? (COLOURS.find((x) => !taken(x)) ?? m.colour) : m.colour;
+    // No two alike: the same face is in the next color nobody with it has.
+    const taken = (x: string) => this.s.people.some((p) => faceOf(p) === m.face && p.colour === x);
+    const colour = taken(m.colour) ? (SPREAD.find((x) => !taken(x)) ?? m.colour) : m.colour;
     const p: Person = { id: `p${this.next()}`, ...m, colour, came: now, line: c ? "here" : "lost", since: now, sent: 0, typed: 0, named: 0 };
     if (meta.started != null && now > meta.started) p.late = true;
     if (!meta.type) p.mute = true;
@@ -753,7 +762,7 @@ export class Room {
   private askBack(c: Conn, p: Person, now: number) {
     if (p.asked) return;
     p.asked = true;
-    this.s.asks.push({ id: p.id, key: p.key, ip: p.ip, name: p.name, animal: p.animal, colour: p.colour, why: "back" });
+    this.s.asks.push({ id: p.id, key: p.key, ip: p.ip, name: p.name, face: faceOf(p), animal: p.animal, colour: p.colour, why: "back" });
     this.news.asks = true;
     this.touch("asks", "people");
     this.outPage(c, p, now);

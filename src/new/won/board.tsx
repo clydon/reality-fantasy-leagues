@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { called, namesOf, rowSays, runSays, wonLine } from "@/lib/game/whos-won-words";
 import { leadingIn, tiedIn, winnersOf, winsIn, type WonBand, type WonGame, type WonRun } from "@/lib/game/whos-won";
+import { inkOn } from "@/lib/people";
 import { ordinal } from "../games";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
@@ -280,7 +281,7 @@ function Cell({ g, i }: { g: WonGame; i: number }) {
     );
   const won = n === 1;
   return (
-    <span data-place={n} data-won={won || undefined} className={`grid place-items-center text-center ${won ? "h-[34px] w-[37px] rounded-[3px] text-[#121018]" : i === me ? "" : "text-muted-foreground"}`} style={won ? { background: colour(i) ?? undefined } : undefined}>
+    <span data-place={n} data-won={won || undefined} className={`grid place-items-center text-center ${won ? "h-[34px] w-[37px] rounded-[3px]" : i === me ? "" : "text-muted-foreground"}`} style={won ? ((c) => ({ background: c ?? undefined, color: inkOn(c ?? "") }))(colour(i)) : undefined}>
       <span>
         {/* eslint-disable-next-line design-system/no-hand-typed-size -- a place in a cell: a row's 15 is hard to find across six columns, a column's 22 leaves no room for "tied" */}
         <b className={`type-num block text-[18px] ${won || i === me ? "" : "font-semibold"}`}>{ordinal(n)}</b>

@@ -1,6 +1,6 @@
 "use client";
 
-// Everybody who's come, standing on the two teams' ground as their animals (docs/design-round/guests-shape.md, "The idea"; drawn in the lab:
+// Everybody who's come, standing on the two teams' ground (docs/design-round/guests-shape.md, "The idea"; drawn in the lab:
 // src/new/dev/guests-lab/room.tsx). They land one by one, stand on each other, and what somebody's just said is over the pile, where nobody stands.
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { heightOf, topOf, type Piles } from "../../../rooms/src/piles";
@@ -23,7 +23,7 @@ const perRow = (w: number, s: number) => Math.max(1, Math.floor((w + GAP) / (s +
 /** Sized for a few more than there are, so everyone doesn't shrink a little each time somebody walks in. */
 const STEPS = [2, 4, 5, 8, 12, 16, 25, 40, 61, 100, 250];
 const roomFor = (n: number) => STEPS.find((x) => x >= n) ?? n;
-/** Smaller than this an animal's a dot: on a short phone a few of a crowd stand for it, and how many there are is said over them. */
+/** Smaller than this a face is a dot: on a short phone a few of a crowd stand for it, and how many there are is said over them. */
 const LEAST = 18;
 
 function sizeFor(n: number, w: number, h: number, named: boolean): number {

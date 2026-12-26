@@ -79,7 +79,7 @@ const inspect = () => {
     if (film.length ? !film.includes(name) : ONLY && !ONLY.includes(name)) continue;
     const t = await open({ width: W, height: H, motion: arg("motion", "on"), video: film.length ? path.join(OUT, "film") : null });
     // Everyone's the same person in a picture.
-    await t.page.addInitScript(() => localStorage.getItem("gys-play:me") || localStorage.setItem("gys-play:me", JSON.stringify({ animal: "owl", colour: "#e86f9a", name: "" })));
+    await t.page.addInitScript(() => localStorage.getItem("gys-play:me") || localStorage.setItem("gys-play:me", JSON.stringify({ face: "frog.party.open.tongue", colour: "#e86f9a", name: "" })));
     await t.page.goto(s.front, { waitUntil: "load" });
     await t.page.waitForFunction(() => window.__here);
     await t.page.evaluate(() => document.fonts.ready);

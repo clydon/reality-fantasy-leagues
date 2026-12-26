@@ -14,17 +14,16 @@ const read = (k) => {
     return null;
   }
 };
-const title = (s) => s.replace(/-/g, " ").replace(/(^| )./g, (x) => x.toUpperCase());
-
 /** Whoever last played on this phone (src/play/keep.ts): who they are, and how they did. */
 function theirs() {
-  if (see === "back") return { me: { animal: "fox", colour: "#a76bb0", name: "Quick Fox" }, bank: 247, done: true };
+  if (see === "back") return { me: { drawn: "a/face-maya.svg", name: "Maya" }, bank: 247, done: true };
   const me = read("me");
   const game = read((read("games") ?? [])[0] ?? "");
-  // (An animal's a name, never an address: it's about to be in one.)
-  if (!me || !/^[a-z-]{2,20}$/.test(me.animal) || !/^#[0-9a-f]{3,8}$/i.test(me.colour ?? "") || !game?.asked?.some((a) => a.mine)) return null;
-  if (read("not-me") === `${me.animal}${me.name}`) return null;
-  return { me: { ...me, name: me.name?.trim() || `Quick ${title(me.animal)}` }, bank: Number.isFinite(game.bank) ? Math.round(game.bank) : null, done: !!game.done };
+  // (Their face as /play drew it, a picture and nothing else. Somebody from when they were animals has none till they've been back.)
+  if (!me || !game?.asked?.some((a) => a.mine)) return null;
+  if (read("not-me") === `${me.face}${me.name}`) return null;
+  const drawn = /^data:image\/svg\+xml,/.test(me.drawn ?? "") ? me.drawn : null;
+  return { me: { drawn, name: String(me.name ?? "").trim() || "You" }, bank: Number.isFinite(game.bank) ? Math.round(game.bank) : null, done: !!game.done };
 }
 /** How long a game goes on, in minutes, till ESPN says. */
 const LASTS = 195;
@@ -42,15 +41,16 @@ const two = (el, a, b) => {
 function yours(who) {
   const el = bare();
   const f = $(".y-face", el);
-  f.hidden = false;
-  f.style.background = who.me.colour;
-  f.innerHTML = `<img src="${see ? "a" : "/play/a"}/${who.me.animal}.svg" alt="">`;
+  if (who.me.drawn) {
+    f.hidden = false;
+    f.append(Object.assign(document.createElement("img"), { src: who.me.drawn, alt: "" }));
+  }
   two(el, who.me.name, who.bank == null ? "" : `${who.bank} points${who.done ? " last time" : " so far"}`);
   $("a b", el).textContent = who.done ? "Play again" : "Carry on";
   $("button", el).hidden = false;
   $("button", el).addEventListener("click", () => {
     try {
-      localStorage.setItem("gys-play:not-me", JSON.stringify(`${read("me")?.animal}${read("me")?.name}`));
+      localStorage.setItem("gys-play:not-me", JSON.stringify(`${read("me")?.face}${read("me")?.name}`));
     } catch {}
     el.remove();
   });

@@ -72,7 +72,10 @@ const INSTALLED = args.includes("--installed");
 const ONE_CHAT = fs.existsSync(path.join(ROOT, "src/new/screens/couch-chat.tsx"));
 /** A friend's four letters, at the top of the site (since a couch's watch along has had them): app/(new)/letters/[letters], which asks who they are before it's drawn. */
 const LETTERS = fs.existsSync(path.join(ROOT, "src/new/welcome/letters-door.tsx"));
+/** The nights kept from a party (docs/PLAN-guests.md), and what tells a party who's signed in on this phone. */
+const PARTIES = fs.existsSync(path.join(ROOT, "src/new/party/page.tsx"));
 const ENTRY = `
+  ${PARTIES ? 'import { PartiesPage } from "@/new/party/page"; import { BackToIt } from "@/new/party/back"; import { PartyWord } from "@/new/party/left-word";' : ""}
   ${LETTERS ? 'import { LettersDoor, LettersShut, StraightIn } from "@/new/welcome/letters-door"; import { PassReturn } from "@/new/sports/pass-return";' : ""}
   ${OUTBOX ? 'import { OutboxHost } from "@/new/outbox";' : ""}
   ${INSTALLED ? 'import { PhoneBack } from "@/new/app/phone-back"; import { RememberPage } from "@/new/last-page";' : ""}
@@ -126,6 +129,7 @@ const ENTRY = `
     [/^\\/home$/, () => <HomeScreen />],
     [/^\\/games$/, () => <GamesPage />],
     [/^\\/settings$/, () => <YouScreen />],
+    ${PARTIES ? '[/^\\/parties$/, () => <PartiesPage />], [/^\\/parties\\/back$/, () => <BackToIt room={new URLSearchParams(location.search).get("room")} />],' : ""}
     [/^\\/desk(?:\\/([a-z-]+))?$/, (m) => <DeskScreen tab={m[1] ?? "inbox"} item={null} />],
     [/^\\/desk\\/(show|season|person|couch|game|rulebook|report|fact|castaway)\\/([^/]+)(?:\\/([a-z-]+))?$/, (m) => <DeskScreen tab={null} item={{ kind: m[1], id: m[2], sub: m[1] === "season" ? m[3] : undefined, showPage: m[1] === "show" ? m[3] : undefined, visits: m[3] === "visits" }} />],
     [/^\\/show\\/([^/]+)\\/scoring$/, (m) => <ScoringScreen seasonId={m[1]} />],
@@ -142,7 +146,7 @@ const ENTRY = `
     [/^\\/join\\/([A-Za-z0-9]+)$/, (m, q) => <Join key={m[1]} code={m[1]} q={q} />],
     [/^\\/about$/, () => <About />],
     [/^\\/terms$/, () => <Terms />],
-    ${LETTERS ? "[/^\\/(?!home$|desk$|play$)([A-Za-z0-9]{4})$/, (m) => <Letters key={m[1]} letters={m[1]} />]," : ""}
+    ${LETTERS ? "[/^\\/(?!home$|desk$|chat$|play$)([A-Za-z0-9]{4})$/, (m) => <Letters key={m[1]} letters={m[1]} />]," : ""}
   ];
   ${
     LETTERS
@@ -188,6 +192,7 @@ const ENTRY = `
         ${OUTBOX ? "<OutboxHost who={me.id} />" : ""}
         ${INSTALLED ? "<Suspense fallback={null}><RememberPage /></Suspense>" : ""}
         <Suspense fallback={null}><Page /></Suspense>
+        ${PARTIES ? "<PartyWord />" : ""}
         <CouchSheets /><WatchingSheets /><ShowOptionsHost /><SportsSheets />
         <Suspense fallback={null}><SportLivePage /></Suspense>
         ${LETTERS ? "<Suspense fallback={null}><PassReturn /></Suspense>" : ""}
@@ -229,10 +234,10 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
 const FONTS = `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&display=block">`;
 
 /** Up, on a port of this machine: { url, app, asked, close }. `asked`: every /api answered since, as [method, address, status, ms]. */
-async function serve({ port = 3158, db } = {}) {
+async function serve({ port = 3158, db, /** The address people have it at, where something stands in front of it (check-nights-pages.js). */ site } = {}) {
   const url = process.env.AUTH_DATABASE_URL || (() => (require("dotenv").config({ path: path.join(HERE, ".env.local"), quiet: true }), process.env.AUTH_DATABASE_URL))();
   if (db) process.env.AUTH_DATABASE_URL = url.replace(/\/[^/?]+(\?|$)/, `/${db}$1`);
-  process.env.BETTER_AUTH_URL = `http://127.0.0.1:${port}`;
+  process.env.BETTER_AUTH_URL = site ?? `http://127.0.0.1:${port}`;
   // A screen reads its parts one by one: as one call they'd be loaded over each other here (serve-routes.js has it the same).
   process.env.SCREEN_CALLS = "off";
   process.chdir(HERE);
@@ -279,7 +284,7 @@ async function serve({ port = 3158, db } = {}) {
       const me = way && who;
       if (at.pathname === "/__me") return r.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(me));
       // (Google's button is a production key's.)
-      const outside = /^\/(signin|start|join|about|terms)\b/.test(at.pathname) || (LETTERS && /^\/(?!home$|desk$|play$)[A-Za-z0-9]{4}$/.test(at.pathname));
+      const outside = /^\/(signin|start|join|about|terms)\b/.test(at.pathname) || (LETTERS && /^\/(?!home$|desk$|chat$|play$)[A-Za-z0-9]{4}$/.test(at.pathname));
       const wayIn = { me: way, google: false, reset: door.resetBy(), signups: await door.signupMode() };
       r.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
       r.end(`<!doctype html><html lang="en" class="dark h-full antialiased"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Here</title>${me ? boot : ""}${FONTS}<link rel="stylesheet" href="/page.css"><style>:root{--font-archivo:"Archivo"}</style></head><body class="min-h-full flex flex-col bg-background"><div id="root">${me || outside ? "" : "<p data-signed-out>Signed out</p>"}</div><script>globalThis.__ME=${JSON.stringify(me).replace(/</g, "\\u003c")};globalThis.__WAY=${JSON.stringify(wayIn).replace(/</g, "\\u003c")}</script>${me || outside ? '<script src="/page.js"></script>' : ""}</body></html>`);
@@ -303,7 +308,7 @@ if (require.main === module) {
     kid.on("exit", (code) => process.exit(code ?? 1));
     for (const s of ["SIGINT", "SIGTERM"]) process.on(s, () => kid.kill(s));
   } else
-    serve({ port: Number(arg("port", "3158")), db: arg("db") || undefined }).then(
+    serve({ port: Number(arg("port", "3158")), db: arg("db") || undefined, site: arg("site") || undefined }).then(
       (s) => console.log(`up: ${s.url}`),
       (e) => (console.error(e), process.exit(1))
     );

@@ -10,7 +10,8 @@ import { averages, forgive, linesOf, liveFetch, seasonOf, summary, teamPages } f
 import { factsNow, factsOf, sidesOf, type Facts } from "../facts";
 import { kept, KEPT } from "../kept";
 import { readRoom, writeRoom, type Me } from "../keep";
-import { quick } from "../me";
+import { dealtFace } from "../../lib/faces";
+import { calledOf } from "../me";
 import { football, LEAGUE } from "../sports";
 import type { Trouble } from "../use-game";
 import { RoomLink } from "./link";
@@ -51,7 +52,7 @@ export interface InRoom {
 }
 /** Which season a day's in: one's named for the year it began. */
 const seasonOfDay = (ms: number | null) => (ms ? ((d) => d.getUTCFullYear() - (d.getUTCMonth() < 6 ? 1 : 0))(new Date(ms)) : null);
-export const joiningOf = (me: Me | null, key: string) => ({ key, name: me?.name.trim() || quick(me?.animal ?? "owl"), animal: me?.animal ?? "owl", colour: me?.colour ?? "#5089c9", auto: !me?.name.trim() });
+export const joiningOf = (me: Me | null, key: string) => ({ key, name: calledOf(me), face: me?.face ?? dealtFace(key), colour: me?.colour ?? "#5089c9", auto: !me?.name.trim() });
 
 export function useRoom(base: string, code: string, me: Me | null): InRoom {
   const [link] = useState(() => {

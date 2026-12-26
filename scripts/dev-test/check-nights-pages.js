@@ -5,7 +5,7 @@
 //   node scripts/dev-test/check-nights-pages.js [parts: night,account,close,tabs,old,out,ties,line] [--tie] [--size=412x915] [--shots=<dir>] [--app=http://localhost:3141]
 //
 //   night    Sam, signed in from the app, hosts; Dana, with no account, comes in by the letters. A game played back to its end: the party has Sam's name and
-//            animal by itself; Dana's phone never asks our server for anything; both last pages; Sam's is kept with no tap; Dana keeps it, and has an account;
+//            face by itself; Dana's phone never asks our server for anything; both last pages; Sam's is kept with no tap; Dana keeps it, and has an account;
 //            Your parties, one opened, one taken out; a room is never told an account
 //            (--tie: Dana and Mo finish level)
 //   account  "I have an account": signed in, and back on the same page with it kept; and from that page, signed in, nothing else of the app's answers
@@ -124,7 +124,7 @@ const BEGAN = new Date();
 
     const w = await fixture.up(pool);
     await q(`UPDATE "user" SET name = initcap(replace(username, 'zt_nd_', '')) WHERE username LIKE 'zt\\_nd\\_%'`);
-    await q("INSERT INTO user_settings (user_id, face, colour) VALUES ($1, 'animal:fox', '#f2804b') ON CONFLICT (user_id) DO UPDATE SET face = EXCLUDED.face, colour = EXCLUDED.colour", [w.users.sam]);
+    await q("INSERT INTO user_settings (user_id, face, colour) VALUES ($1, 'own:fox.beanie.happy.smile', '#f2804b') ON CONFLICT (user_id) DO UPDATE SET face = EXCLUDED.face, colour = EXCLUDED.colour", [w.users.sam]);
     const SAM = w.users.sam;
     let ip = 0;
     /** Every phone still open, for a picture of where it was if a part stops. */
@@ -238,9 +238,9 @@ const BEGAN = new Date();
       await signIn(s, "zt_nd_sam");
       await known(s.p, SAM);
       const me = await here(s.p);
-      ok(me.name === "Sam" && me.animal === "fox" && me.colour === "#f2804b", "the app writes down who's signed in, as it opens", me);
+      ok(me.name === "Sam" && me.face === "fox.beanie.happy.smile" && me.colour === "#f2804b", "the app writes down who's signed in, as it opens", me);
       await door(s.p);
-      ok((await s.p.locator("[data-name]").inputValue()) === "Sam" && (await s.p.locator("[data-me]").getAttribute("data-me")) === "fox", "the party has Sam's name in, and Sam's fox");
+      ok((await s.p.locator("[data-name]").inputValue()) === "Sam" && (await s.p.locator("[data-me]").getAttribute("data-me")) === "fox.beanie.happy.smile", "the party has Sam's name in, and Sam's face");
       ok((await text(s.p, "[data-way]")) === "Home", "and the way to the app is Home, not Sign in");
       await shot(s.p, "0-door-signed-in");
       const code = await start(s.p);
@@ -414,7 +414,7 @@ const BEGAN = new Date();
       const both = await b.evaluate(() => {
         const key = Object.keys(localStorage).find((k) => k.startsWith("gys-play:night:"));
         const { night } = JSON.parse(localStorage.getItem(key));
-        const body = JSON.stringify({ night, for: null, tap: true, make: { name: "Tess", animal: "cat", colour: "#5089c9" }, once: "ab".repeat(18) });
+        const body = JSON.stringify({ night, for: null, tap: true, make: { name: "Tess", face: "cat.duck.shades.gum", colour: "#5089c9" }, once: "ab".repeat(18) });
         const send = () => fetch("/api/party/nights", { method: "POST", headers: { "content-type": "application/json" }, body }).then((x) => x.json());
         return Promise.all([send(), send()]);
       });
@@ -487,7 +487,7 @@ const BEGAN = new Date();
       let hour = 0;
       const ids = {};
       for (const [name, places] of Object.entries(nights)) {
-        const people = places.map((place, i) => ({ name: who[i], animal: animals[i], colour: colours[i % 6], points: place ? 280 - place * 20 : 200, place, ...(i === 0 && { you: true }) }));
+        const people = places.map((place, i) => ({ name: who[i], face: require("./face-of").codeOf(animals[i]), colour: colours[i % 6], points: place ? 280 - place * 20 : 200, place, ...(i === 0 && { you: true }) }));
         const night = { letters: "ZZTT", started: Date.now() - ++hour * 3_600_000, at: Date.now(), event, mode: "live", starts: T.back.starts, teams: T.back.teams, score: [31, 30], end: "final", played: true, right: 3, of: 7, best: null, people };
         ids[name] = (await q("INSERT INTO kept_nights (user_id, letters, started, night, over) VALUES ($1, $2, to_timestamp($3 / 1000.0), $4, true) RETURNING id", [SAM, night.letters, night.started, JSON.stringify(night)]))[0].id;
       }

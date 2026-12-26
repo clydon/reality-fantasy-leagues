@@ -113,10 +113,10 @@ export function OpenDoor({ me, here = false, last = null, onMe, offer, onPlay, l
             {inLead ? (
               <span className="flex min-w-0 items-center gap-2">
                 <span className="flex -space-x-1">
-                  {inLead.faces.map(([animal, colour], i) => (
+                  {inLead.faces.map(([face, colour], i) => (
                     // A narrow phone has the newest four, and how many there are always.
                     <span key={i} className={i < inLead.faces.length - 4 ? "max-[374px]:hidden" : ""}>
-                      <Face animal={animal} colour={colour} size={26} />
+                      <Face face={face} colour={colour} size={26} />
                     </span>
                   ))}
                 </span>

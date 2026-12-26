@@ -6,12 +6,13 @@
 //     keep: true                         what it held stays when it's closed: rooms({ from: r.keep }) is the same rooms again; r.close(true) clears it
 //     sites: ["http://localhost:1234"]   the pages that may use it, beside the pretend phones' own; opens: rooms a day from one address (500)
 //   const { phone, code } = await open(r, { mode: "live" });   a new room and its host's phone, in it
+//     face: one of the app's codes; without, it's a phone with a page from before faces, which sends an animal
 //   const p = await new Phone(r, { ip: "10.0.0.2", name: "Priya" }).join(code);
 //   p.send({ k: "say", x: "Hi" });  p.s (what it's been told, put together);  p.got (every message, as text);  await p.until((s) => s.meta.started)
 //   await new Phone(r).lobby(game)                         into a game's public lobby: rooms({ vars: { LOBBIES: "yes" } })
 //   p.drop() (the connection's gone);  await p.join(code) (the same phone again)
 //
-// Needs `npm install` in rooms/ once. Reads and writes nothing of the app's.
+// Needs `npm install` in rooms/ once, or WRANGLER=<another checkout's rooms/node_modules/wrangler/bin/wrangler.js>. Reads and writes nothing of the app's.
 const { spawn } = require("child_process");
 const crypto = require("crypto");
 const fs = require("fs");
@@ -30,7 +31,7 @@ async function rooms({ port = 8787, sites = [], opens = 500, vars = {}, log = fa
   fs.rmSync(still, { recursive: true, force: true });
   fs.mkdirSync(still, { recursive: true });
   for (const f of ["src", "wrangler.jsonc", "tsconfig.json"]) fs.cpSync(path.join(ROOT, "rooms", f), path.join(still, f), { recursive: true });
-  const args = [path.join(ROOT, "rooms", "node_modules", "wrangler", "bin", "wrangler.js"), "dev", "--port", String(port), "--persist-to", keep, "--show-interactive-dev-session=false"];
+  const args = [process.env.WRANGLER || path.join(ROOT, "rooms", "node_modules", "wrangler", "bin", "wrangler.js"), "dev", "--port", String(port), "--persist-to", keep, "--show-interactive-dev-session=false"];
   for (const [k, v] of Object.entries(all)) args.push("--var", `${k}:${v}`);
   const p = spawn(process.execPath, args, { cwd: still, env: { ...process.env, WRANGLER_SEND_METRICS: "false", WRANGLER_HIDE_BANNER: "true", CI: "1" }, stdio: ["ignore", "pipe", "pipe"] });
   let out = "";
@@ -70,8 +71,8 @@ const put = (list, more) => {
   return [...m.values()];
 };
 class Phone {
-  constructor(r, { ip = "10.0.0.2", name = "Priya", animal = "owl", colour = "#5089c9", key = crypto.randomBytes(12).toString("hex") } = {}) {
-    Object.assign(this, { r, ip, name, animal, colour, key, got: [], sent: 0, closed: null });
+  constructor(r, { ip = "10.0.0.2", name = "Priya", animal = "owl", face, colour = "#5089c9", key = crypto.randomBytes(12).toString("hex") } = {}) {
+    Object.assign(this, { r, ip, name, animal, face, colour, key, got: [], sent: 0, closed: null });
     this.fresh();
   }
   fresh() {
@@ -108,7 +109,7 @@ class Phone {
   async join(code, more = {}) {
     await this.connect(code);
     this.s.you = this.s.no = null;
-    this.send({ k: "join", key: this.key, name: this.name, animal: this.animal, colour: this.colour, ...more });
+    this.send({ k: "join", key: this.key, name: this.name, ...(this.face ? { face: this.face } : { animal: this.animal }), colour: this.colour, ...more });
     await this.until((s) => s.you || s.no || this.closed);
     return this;
   }

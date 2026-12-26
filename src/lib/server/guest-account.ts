@@ -1,8 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { auth } from "@/lib/auth";
-import { ANIMALS, bunchFace } from "@/lib/faces";
+import { ownFace, partsOf } from "@/lib/faces";
 import { placeholderEmail } from "@/lib/no-email";
-import { PALETTE } from "@/lib/people";
+import { colourName, isPaletteColour, PALETTE } from "@/lib/people";
 import { invitesLetIn } from "@/lib/signups";
 import { usernamesFor } from "@/new/way-in";
 import { isApprovedUser, isSuperAdminUser, type SessionUser } from "./auth-helpers";
@@ -27,15 +27,15 @@ export async function letIn(user: SessionUser): Promise<void> {
   await pool.query(`UPDATE "user" SET approved = true WHERE id = $1`, [user.id]);
 }
 
-export async function makeGuest(who: { name: string; animal: unknown; colour: unknown }, from: string, headers: Headers): Promise<{ userId: string; cookies: string[] }> {
+export async function makeGuest(who: { name: string; /** Its code; anything that isn't one (an animal, from a page left open) is left to be dealt. */ face: unknown; colour: unknown }, from: string, headers: Headers): Promise<{ userId: string; cookies: string[] }> {
   if (!invitesLetIn(await signupMode())) throw new HttpError(403, "New people can't come in just now. Sign in if you've been here before.", { why: "signups" });
-  const animal = ANIMALS.find((a) => a === who.animal) ?? ANIMALS[randomBytes(1)[0] % ANIMALS.length];
-  const colour = PALETTE.find((c) => c.hex === who.colour)?.hex ?? PALETTE[randomBytes(1)[0] % PALETTE.length].hex;
+  const face = partsOf(who.face) ? ownFace(who.face as string) : null;
+  const colour = isPaletteColour(who.colour) ? who.colour : PALETTE[randomBytes(1)[0] % PALETTE.length].hex;
   // For the one sign-in below, and gone with it.
   const password = randomBytes(24).toString("base64url");
   let userId: string | null = null;
   let username = "";
-  for (username of usernamesFor(who.name, animal)) {
+  for (username of usernamesFor(who.name, colourName(colour))) {
     userId = await auth.api.signUpEmail({ body: { name: who.name, username, email: placeholderEmail(username), password } }).then(
       (r) => r.user.id,
       (e: { body?: { code?: string } }) => {
@@ -48,7 +48,7 @@ export async function makeGuest(who: { name: string; animal: unknown; colour: un
   if (!userId) throw new HttpError(409, "Taken. Add a letter.", { field: "name" });
   made.one(from);
   await pool.query(`UPDATE "user" SET approved = true WHERE id = $1`, [userId]);
-  await pool.query("INSERT INTO user_settings (user_id, face, colour) VALUES ($1, $2, $3) ON CONFLICT (user_id) DO UPDATE SET face = EXCLUDED.face, colour = EXCLUDED.colour", [userId, bunchFace(animal), colour]);
+  await pool.query("INSERT INTO user_settings (user_id, face, colour) VALUES ($1, $2, $3) ON CONFLICT (user_id) DO UPDATE SET face = EXCLUDED.face, colour = EXCLUDED.colour", [userId, face, colour]);
   const res = await auth.api.signInUsername({ body: { username, password }, headers, asResponse: true });
   if (!res.ok) throw new HttpError(500, "Couldn't get you in. Try again.");
   await pool.query(`DELETE FROM account WHERE "userId" = $1 AND "providerId" = 'credential'`, [userId]);

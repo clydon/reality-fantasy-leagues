@@ -164,7 +164,7 @@ const later = (ms) => void (shift += ms);
     const look = (letters, h = from()) => app.ask("GET", `/api/letters/${letters}`, undefined, h);
     /** Somebody with no account, in by the letters: their own way of asking, and their pass. */
     const comeBy = async (letters, body, h = from()) => {
-      const r = await app.ask("POST", `/api/letters/${letters}`, { pick: "9308", animal: "owl", colour: "#5089c9", ...body }, h);
+      const r = await app.ask("POST", `/api/letters/${letters}`, { pick: "9308", face: "frog.party.open.tongue", colour: "#5089c9", ...body }, h);
       const cookie = r.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
       const id = cookie ? (await q(`SELECT id, username, name FROM "user" WHERE name = $1 ORDER BY "createdAt" DESC LIMIT 1`, [body.name.trim()]))[0] : null;
       if (id) made.push(id.id);
@@ -242,21 +242,21 @@ const later = (ms) => void (shift += ms);
         `SELECT u.approved, (SELECT count(*)::int FROM account a WHERE a."userId" = u.id) AS accounts, s.face, (SELECT count(*)::int FROM couch_members cm WHERE cm.user_id = u.id) AS couches FROM "user" u JOIN user_settings s ON s.user_id = u.id WHERE u.id = $1`,
         [dev.id.id]
       );
-      check(u.approved && u.accounts === 0 && /owl$/.test(u.face) && u.couches === 0, "his account: in, no password anybody has, his animal, and on no couch", u);
+      check(u.approved && u.accounts === 0 && u.face === "own:frog.party.open.tongue" && u.couches === 0, "his account: in, no password anybody has, his face, and on no couch", u);
       const me = await dev.as("GET", "/api/me/home");
       check(me.status === 200 && me.json.user.name === "Dev", "and his phone's signed in", me.text.slice(0, 200));
       const pw = [await dev.as("POST", "/api/me/password", { password: "short" }), await dev.as("POST", "/api/me/password", { password: "owl-owl-owl" }), await dev.as("POST", "/api/me/password", { password: "another-one" })];
       const there2 = await app.signIn(dev.id.username, "owl-owl-owl").then((as) => as("GET", "/api/me/home"), (e) => ({ status: String(e.message).slice(0, 200) }));
       check(pw.map((x) => x.status).join() === "400,200,409" && there2.status === 200 && there2.json.user.name === "Dev", "a password when he likes, once, and then another phone's his too", [pw.map((x) => [x.status, x.text]), there2.status]);
       const rileys = (await riley("GET", "/api/me/home")).json.mates?.find((x) => x.name === "Dev");
-      check(/owl$/.test(rileys?.face ?? "") && !(me.json.mates ?? []).length, "Riley's phone knows his face, wherever his words are; his knows nobody's", [rileys, me.json.mates]);
+      check(rileys?.face === "own:frog.party.open.tongue" && !(me.json.mates ?? []).length, "Riley's phone knows his face, wherever his words are; his knows nobody's", [rileys, me.json.mates]);
       const r = await there(sam);
       const g = r.json.night?.guests ?? [];
-      check(g.length === 1 && g[0].name === "Dev" && g[0].by.name === "Sam" && g[0].pick === "9308" && /owl$/.test(g[0].face) && r.json.here.some((x) => x.name === "Dev" && x.guest), "the couch hears who, by whose letters, and who he says wins", r.json.night);
+      check(g.length === 1 && g[0].name === "Dev" && g[0].by.name === "Sam" && g[0].pick === "9308" && g[0].face === "own:frog.party.open.tongue" && r.json.here.some((x) => x.name === "Dev" && x.guest), "the couch hears who, by whose letters, and who he says wins", r.json.night);
       const his = await D();
       check(
         his.json.here.map((x) => x.name).join() === "Sam" && his.json.guest.by === "Sam" && his.json.people.length > 0 && his.json.people.every((x) => Object.keys(x).sort().join() === "colour,face,name,userId"),
-        "he's told who's there, by a name and an animal",
+        "he's told who's there, by a name and a face",
         { here: his.json.here, people: his.json.people }
       );
       const casey = await app.signIn("zt_nd_casey", W.PASSWORD);

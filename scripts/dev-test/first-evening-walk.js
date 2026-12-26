@@ -9,7 +9,7 @@
 //        [--invite-far=2]   the friend's link answered partway, in place of all caught up
 //     alone     nobody to play with: two shows, a name, Just me, then Home and its one next thing: a game, asked of them alone
 //     invited   a friend's link: their name, how far they are, the couch, and nothing asked twice
-//     play      came from gameyourshow.com/play: the same name and animal, a link sent, the code to say, no game just now
+//     play      came from gameyourshow.com/play: the same name and face, a link sent, the code to say, no game just now
 //     game      a link sent, then a first game: another one dealt, a face tapped, sent on, and Home says what's next (needs no world but a local copy's shows)
 //     waiting   not let in yet: the two questions, the list, and something to do meanwhile
 //     watcher   follows shows, wants no game: what's asked goes away and stays away; and back on another phone, /start goes on from what isn't answered
@@ -180,16 +180,16 @@ const WALKS = {
     ok(!(await x.p.locator('[data-next-thing="people"], [data-next-thing="show"]').count()), "Home asks for neither shows nor people: they have both");
     const u = await user(name);
     ok(u.approved, "the invite let them in");
-    ok(!!u.face && !!u.colour, "their animal came with them", u);
+    ok(!!u.face && !!u.colour, "their face came with them", u);
     await x.end();
   },
   async play() {
     await signups("open");
-    const x = await phone("play", { kept: { "gys-play:me": JSON.stringify({ animal: "owl", colour: "#5089c9", name: "Theo" }) } });
+    const x = await phone("play", { kept: { "gys-play:me": JSON.stringify({ face: "frog.party.open.tongue", colour: "#5089c9", name: "Theo" }) } });
     await shows(x, [["Survivor", "none"]]);
     await x.at(/start\/2/);
-    await x.see('[data-you="owl"]');
-    ok((await x.p.locator("#you-name").inputValue()) === "Theo", "their name and animal are the ones they played with");
+    await x.see('[data-you="frog.party.open.tongue"]');
+    ok((await x.p.locator("#you-name").inputValue()) === "Theo", "their name and face are the ones they played with");
     const name = tag();
     await who(x, name);
     await x.at(/start\/3/);
@@ -214,7 +214,7 @@ const WALKS = {
     await x.shot("home", { wait: 2500 });
     ok(/with/i.test(await x.p.locator("[data-next-thing] h2").innerText()), "the next thing is a game with them");
     const u = await user(name);
-    ok(u.face === "animal:owl" && u.colour === "#5089c9", "the owl's theirs here too", u);
+    ok(u.face === "own:frog.party.open.tongue" && u.colour === "#5089c9", "the face is theirs here too", u);
     await x.end();
   },
   async game() {

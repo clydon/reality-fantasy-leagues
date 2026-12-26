@@ -6,7 +6,7 @@ import { viewOf } from "@/lib/sports/call-view";
 import { makeWords, type MakeAsk } from "@/lib/sports/make-game";
 import type { BoxPerson, Play, StatDef } from "@/lib/sports/sport";
 import type { Side } from "../../sports/live-strip";
-import { ANIMALS } from "@/lib/faces";
+import { ANIMALS } from "@/lib/animals";
 import { PALETTE } from "@/lib/people";
 
 export interface NightCall {

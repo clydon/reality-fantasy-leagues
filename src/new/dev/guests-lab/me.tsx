@@ -4,9 +4,8 @@
 // and the colours; the name is a field. The door and the page a code opens have the same row. Local development only.
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
-import { ANIMALS } from "@/lib/faces";
+import { ANIMALS, animalSrc } from "@/lib/animals";
 import { PALETTE } from "@/lib/people";
-import { faceUri } from "../../ui/face-art";
 import { Sheet } from "../../ui/sheet";
 import { wear } from "./night";
 
@@ -24,7 +23,7 @@ export function Me({ look, name, onLook, onName, bad = false, open: first = fals
   wear(look);
   const face = (l: Look, cls: string) => (
     // eslint-disable-next-line @next/next/no-img-element -- a drawing the app ships
-    <img src={faceUri(l.animal)} alt="" draggable={false} className={`rounded-[3px] ${cls}`} style={{ background: l.colour }} />
+    <img src={animalSrc(l.animal)} alt="" draggable={false} className={`rounded-[3px] ${cls}`} style={{ background: l.colour }} />
   );
   return (
     <div className="flex items-stretch gap-2">

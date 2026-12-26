@@ -276,7 +276,7 @@ same on every phone). Playing alone has the same four.
 
 **The same seat.** Which lobby you were in is kept with your key on the phone: closed, reloaded, no signal or left, it's the same seat and points till it closes.
 
-**An animal, never a photo** (the user, 2026-12-25): what strangers see of anybody in a lobby is their animal, its colour and the name they go by there, signed in or not. The room is told nothing else, so
+**A face they made, never a photo** (the user, 2026-12-25; animals till the faces came the same night): what strangers see of anybody in a lobby is that face, its colour and the name they go by there, signed in or not. The room is told nothing else, so
 it has nothing else to pass on.
 
 ### A record of a night (BACKLOG 1024; not built)

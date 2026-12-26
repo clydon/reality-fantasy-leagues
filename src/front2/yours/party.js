@@ -1,7 +1,7 @@
 // The party: a watch along you throw for tonight's game (the user, 2026-12-24: "Party games are always live ... I think that's how we should frame and sell it on
-// the homepage tour"). Three swipes: they gather, everybody calls it, it happens, and the same animals walk from one to the next.
+// the homepage tour"). Three swipes: they gather, everybody calls it, it happens, and the same people walk from one to the next.
 //
-// Only what a room does (docs/RELEASE-ROOMS.md, branch rooms): four letters and no account, animals standing on each other, trivia with a paper crown, one
+// Only what a room does (docs/RELEASE-ROOMS.md, branch rooms): four letters and no account, people standing on each other, trivia with a paper crown, one
 // question to everybody at the same moment, football. Till rooms are open (kit/party.js) it's the same picture with bots in it, and nothing's said of friends.
 import { $, $$, between, both, clamp, mix, out, put, shortScreen, view, wideScreen } from "../kit/kit.js";
 import { COMPUTERS, ROOMS } from "../kit/party.js";

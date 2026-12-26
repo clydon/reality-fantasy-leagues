@@ -7,7 +7,7 @@ import { CalendarPlus, ChevronRight, Plus } from "lucide-react";
 import type { NightRow, PointCall } from "@/lib/sports/call-points";
 import { colourField } from "../../sports/team-field";
 import { Pet } from "./pet";
-import { faceUri } from "../../ui/face-art";
+import { animalSrc } from "@/lib/animals";
 import { Bar, Crowd, Fit, useFilm } from "./room";
 import { lineOf, lookOf, ordinal, rareOf, tableAt, type Guest, type Night } from "./night";
 
@@ -168,7 +168,7 @@ function Round({ id, name, size = 44, you }: { id: string; name: string; size?: 
   return (
     <span className="relative block flex-none overflow-hidden rounded-full" style={{ width: size, height: size, background: l.colour, boxShadow: you ? "0 0 0 2.5px #fff, 0 3px 10px rgba(0,0,0,.45)" : undefined }}>
       {/* eslint-disable-next-line @next/next/no-img-element -- a drawing the app ships */}
-      <img src={faceUri(l.animal)} alt={name} className="absolute inset-[7%] size-[86%]" />
+      <img src={animalSrc(l.animal)} alt={name} className="absolute inset-[7%] size-[86%]" />
     </span>
   );
 }

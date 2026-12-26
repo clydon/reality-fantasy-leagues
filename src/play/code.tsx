@@ -8,7 +8,7 @@ import { X } from "lucide-react";
 import { isOurs } from "../lib/letters";
 import { Fit } from "./parts";
 import { Face } from "./pet";
-import { look, tidy, type Look } from "./room/link";
+import { faceOf, look, tidy, type Look } from "./room/link";
 
 export type Finding = { code: string; look: Look | null };
 /** What the letters so far have found. Asked once they're four, never while they're being typed. */
@@ -71,7 +71,7 @@ export function CodeBox({ code, onCode, look: l, focus = true }: { code: string;
       <div role="status" className="flex h-[66px] items-center gap-3" data-found={found?.code ?? (l && "why" in l ? l.why : "")}>
         {found ? (
           <span className="gl-in flex min-w-0 items-center gap-3">
-            <Face animal={found.host.animal} colour={found.host.colour} size={40} />
+            <Face face={faceOf(found.host)} colour={found.host.colour} size={40} />
             <span className="min-w-0 leading-tight">
               <b className="block truncate text-body font-bold">With {found.host.name}</b>
               <span className="block truncate text-body text-white/90">

@@ -11,7 +11,7 @@ import { hereOf, keepNight, MOST_BYTES, nightOf, ownPage } from "@/lib/server/ni
 // The party's page (gameyourshow.com/play) may ask our server two things, and this folder is all its rule lets it reach (scripts/server/Caddyfile).
 //
 // A night, kept (server/nights.ts). POST { night, for }: for whoever's signed in, where it says it was theirs as it was played. { night, for: null, tap: true }:
-// played with nobody signed in, and somebody has tapped Keep this night. With an account it's theirs; with none, { make: { name, animal, colour }, once } makes
+// played with nobody signed in, and somebody has tapped Keep this night. With an account it's theirs; with none, { make: { name, face, colour }, once } makes
 // one of the name they're playing under, as a couch's letters do (server/guest-account.ts), and the answer signs this phone in.
 //
 // Answers { id, here, made }: `here` is who they are, for the phone to write down.
@@ -43,15 +43,15 @@ export const POST = apiRoute(async (req) => {
     if (whose ? whose !== user.id : body.tap !== true) throw new HttpError(409, "Somebody else is signed in here", { why: "other" });
     return NextResponse.json({ id: await keepNight(user.id, night), here: await hereOf(user), made: false });
   }
-  const make = body.make && typeof body.make === "object" ? (body.make as { name?: unknown; animal?: unknown; colour?: unknown }) : null;
+  const make = body.make && typeof body.make === "object" ? (body.make as { name?: unknown; face?: unknown; colour?: unknown }) : null;
   if (whose || body.tap !== true || !make) throw new HttpError(401, "Not logged in");
   const once = typeof body.once === "string" && /^[0-9a-f]{36}$/.test(body.once) ? body.once : null;
   const from = whence(req.headers);
   let one = once ? making.get(once) : undefined;
   if (!one) {
     mayMake(from);
-    // A name with nothing in it that can be one is their animal's, as in the room.
-    one = makeGuest({ name: nameOf(make.name) ?? night.people.find((p) => p.you)!.name, animal: make.animal, colour: make.colour }, from, req.headers);
+    // A name with nothing in it that can be one is their color's, as in the room.
+    one = makeGuest({ name: nameOf(make.name) ?? night.people.find((p) => p.you)!.name, face: make.face, colour: make.colour }, from, req.headers);
     if (once) {
       const key = once;
       making.set(key, one);

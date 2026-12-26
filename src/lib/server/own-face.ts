@@ -1,4 +1,5 @@
 import { resolveNear } from "@/lib/faces";
+import { resolveColours } from "@/lib/people";
 import { pool } from "./db";
 
 // Your own face, read by the signed-in layout with your session (release 1.3; the user, 2026-12-21: "on first load my face flashes as
@@ -8,8 +9,9 @@ import { pool } from "./db";
 // where it couldn't be read: the screens then draw a quiet tile, never a face that guesses.
 
 export interface OwnFace {
+  /** As drawn: the one you chose, else the one that's yours among everybody near you. */
   colour: string | null;
-  /** As drawn: "animal:<name>" or "initial". */
+  /** As drawn: "own:<code>" or "initial". */
   face: string | null;
   picture: number | null;
 }
@@ -48,29 +50,29 @@ export async function gameMates(userId: string): Promise<GameMate[]> {
 }
 
 /**
- * Everyone near you (on your couches, or in your games: gameMates) and you, each one's face as drawn, and their first names: one animal each, as
+ * Everyone near you (on your couches, or in your games: gameMates) and you, each one's face as drawn, as
  * the home read draws them (src/new/data.ts facesOf: the same people, the same rule).
  */
-export async function facesNear(userId: string): Promise<{ drawn: Map<string, string>; names: Map<string, string>; raw: Map<string, string | null>; /** On none of their couches. */ passing: Set<string> }> {
+export async function facesNear(userId: string): Promise<{ drawn: Map<string, string>; /** Each one's color, the same way (people.ts resolveColours). */ colours: Map<string, string>; raw: Map<string, { face: string | null; colour: string | null }> }> {
   const mates = gameMates(userId);
   mates.catch(() => {}); // awaited below
   const { rows } = await pool.query(
-    `SELECT DISTINCT b.user_id, s.face, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name
+    `SELECT DISTINCT b.user_id, s.face, s.colour
        FROM couch_members a JOIN couches c ON c.id = a.couch_id AND c.deleted_at IS NULL
-       JOIN couch_members b ON b.couch_id = a.couch_id JOIN "user" u ON u.id = b.user_id
+       JOIN couch_members b ON b.couch_id = a.couch_id
        LEFT JOIN user_settings s ON s.user_id = b.user_id
       WHERE a.user_id = $1
      UNION
-     SELECT u.id, s.face, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15)
+     SELECT u.id, s.face, s.colour
        FROM "user" u LEFT JOIN user_settings s ON s.user_id = u.id WHERE u.id = $1`,
     [userId]
   );
   const near = await mates;
-  const raw = new Map([...rows.map((r) => [r.user_id as string, (r.face as string | null) ?? null] as const), ...near.map((m) => [m.userId, m.face] as const)]);
+  const raw = new Map([...rows.map((r) => [r.user_id as string, { face: (r.face as string | null) ?? null, colour: (r.colour as string | null) ?? null }] as const), ...near.map((m) => [m.userId, { face: m.face, colour: m.colour }] as const)]);
+  const [own, passing] = [rows.map((r) => ({ id: r.user_id as string, face: r.face, colour: r.colour })), near.map((m) => ({ id: m.userId, face: m.face, colour: m.colour }))];
   return {
-    drawn: resolveNear(rows.map((r) => ({ id: r.user_id as string, face: r.face })), near.map((m) => ({ id: m.userId, face: m.face }))),
-    passing: new Set(near.map((m) => m.userId)),
-    names: new Map([...rows.map((r) => [r.user_id as string, r.name as string] as const), ...near.map((m) => [m.userId, m.name] as const)]),
+    drawn: resolveNear(own, passing),
+    colours: resolveColours(own, passing),
     raw,
   };
 }
@@ -79,16 +81,16 @@ export async function readOwnFace(userId: string): Promise<OwnFaceRead | null> {
   try {
     const [{ rows }, near] = await Promise.all([
       pool.query(
-        `SELECT s.colour, (EXTRACT(EPOCH FROM p.updated_at) * 1000)::bigint AS picture, (SELECT count(*) FROM user_hidden_again h WHERE h.user_id = u.id)::int AS hidden,
+        `SELECT (EXTRACT(EPOCH FROM p.updated_at) * 1000)::bigint AS picture, (SELECT count(*) FROM user_hidden_again h WHERE h.user_id = u.id)::int AS hidden,
                 EXISTS (SELECT 1 FROM couch_members cm JOIN couches c ON c.id = cm.couch_id AND c.deleted_at IS NULL WHERE cm.user_id = u.id) AS couch
-           FROM "user" u LEFT JOIN user_settings s ON s.user_id = u.id LEFT JOIN user_pictures p ON p.user_id = u.id WHERE u.id = $1`,
+           FROM "user" u LEFT JOIN user_pictures p ON p.user_id = u.id WHERE u.id = $1`,
         [userId]
       ),
       facesNear(userId),
     ]);
     const r = rows[0];
     if (!r) return null;
-    return { colour: (r.colour as string | null) ?? null, face: near.drawn.get(userId) ?? null, picture: r.picture != null ? Number(r.picture) : null, hidden: Number(r.hidden), couch: !!r.couch };
+    return { colour: near.colours.get(userId) ?? null, face: near.drawn.get(userId) ?? null, picture: r.picture != null ? Number(r.picture) : null, hidden: Number(r.hidden), couch: !!r.couch };
   } catch {
     return null;
   }
