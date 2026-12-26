@@ -2,8 +2,9 @@
 // --stage=complete), as someone who plays: any stat in two taps and at once (with the server held for 3 s), Back by the name of where you
 // were and to the same place down the page, the phone's own back, a sheet and what's under it, another stat in one's place, a reload and a link
 // straight to each page, a link asking for someone's night, an older ?rank= link, a stat that isn't there; somebody's card (src/new/face) over a
-// stat, open on the night touched, and from an older link to a person's page; the doors (Tonight's stat of the week, a board's name and its
-// people, All N stats; the hub's By the numbers; a stat on somebody's card), each opening on what was tapped with Back to where it was; 320 to 430 px wide with nothing cut sideways.
+// stat, open on the night touched, and from an older link to a person's page; a stat of theirs and two side by side over the card (since 2026-12-26),
+// Back a level at a time to where it was asked for; the doors (Tonight's stat of the week, a board's name and its people, All N stats; the hub's By the
+// numbers), each opening on what was tapped with Back to where it was; 320 to 430 px wide with nothing cut sideways.
 //
 //   BASE=http://localhost:3032 node scripts/dev-test/check-every-stat-pages.js [--world=.ui-atlas/ti/world.json]
 //
@@ -91,12 +92,15 @@ const check = (ok, words, more = "") => {
     await settle(700);
     await card.locator('[data-stat="wentOnJourney"] button').first().click();
     await card.locator('[data-everybody="wentOnJourney"]').click();
-    await p.locator('[data-stat-page="wentOnJourney"]').waitFor({ timeout: 15000 });
+    await p.locator('[role="dialog"] [data-stat-page="wentOnJourney"]').waitFor({ timeout: 15000 });
     await settle(700);
-    check((await p.locator('[role="dialog"][data-state="open"]').count()) === 0, "a stat of theirs, everybody's: the card's gone");
-    await p.locator("[data-back]").click();
+    check(/votes:stayed/.test(at()), "a stat of theirs, everybody's, stands over the card: the page under it hasn't moved", at());
+    await p.goBack();
+    await settle(900);
+    check((await p.locator('[role="dialog"] [data-stat-page]').count()) === 0 && (await card.isVisible()), "Back is their card");
+    await p.goBack();
     await p.locator('[data-stat-page="votes:stayed"]').waitFor({ timeout: 15000 });
-    await settle(700);
+    await settle(900);
     check((await p.locator('[data-by="episode"]').getAttribute("aria-selected")) === "true" && (await p.locator('[role="dialog"][data-state="open"]').count()) === 0, "Back on the stat, by episode still, nothing over it");
     await p.locator("[data-back]").click();
     await page("home");
@@ -120,17 +124,31 @@ const check = (ok, words, more = "") => {
     await p.locator('[data-face-card="Devin Way"]').waitFor({ timeout: 30000 });
     check(/\/cast$/.test(new URL(p.url()).pathname) && !new URL(p.url()).searchParams.get("who"), "an older link to somebody's page is Castaways with their card over it", p.url());
     await settle(700);
-    await p.locator("[data-compare]").click();
-    await p.locator('[data-face-wall] button[data-cast="Sharonda"], [data-pick="Sharonda Cox"]').last().click();
-    await page("two");
-    await settle(700);
-    await p.locator('[data-swap="b"]').click();
-    await p.locator('[data-pick="Mike Pinsky"]').click();
-    await p.waitForURL(/Pinsky/);
-    await settle(700);
-    await p.locator("[data-back]").click();
-    await p.waitForURL((u) => /\/cast$/.test(u.pathname));
-    check(true, "swapping one, then Back, is Castaways");
+    // Over the card, a level at a time: the faces, then the two of them. Whoever has more is lit on every row, whatever the row counts.
+    const two = p.locator('[role="dialog"] [data-every-stat="two"]');
+    const wall = p.locator("[data-compare-pick]");
+    const asked = async (bar) => {
+      if (bar) await p.locator("[data-sheet-crumb] [data-crumb]:visible").last().click();
+      else await p.goBack();
+      await settle(900);
+    };
+    for (const bar of [true, false]) {
+      const by = bar ? "the bar" : "the phone";
+      await p.locator('[data-face-card="Devin Way"] [data-compare]').click();
+      await wall.locator("button").filter({ hasText: /Sharonda/ }).first().click();
+      await two.waitFor({ timeout: 15000 });
+      await settle(700);
+      await two.locator('[data-swap="b"]').click();
+      await p.locator('[data-pick="Mike Pinsky"]').click();
+      await settle(900);
+      check(/Mike/.test(await two.locator('[data-swap="b"]').innerText()) && /\/cast$/.test(new URL(p.url()).pathname), `${by}: one swapped for another, and the page under it hasn't moved`, p.url());
+      await asked(bar);
+      check((await two.count()) === 0 && (await wall.isVisible()), `${by}: Back is the faces they were picked from`);
+      await asked(false);
+      check((await wall.count()) === 0 && (await p.locator('[data-face-card="Devin Way"]').isVisible()), `${by}: the next Back is the card`);
+    }
+    await asked(false);
+    check((await p.locator("[data-face-card]").count()) === 0 && /\/cast$/.test(new URL(p.url()).pathname), "and the last one Castaways", p.url());
 
     console.log("links");
     for (const [to, k, sees] of [
@@ -208,7 +226,9 @@ const check = (ok, words, more = "") => {
     await p.locator("[data-face-card] [data-stat] button").first().click();
     await p.locator("[data-face-card] [data-everybody]").first().click();
     await settled();
-    check((await p.locator("[data-season-grid]").count()) === 1 && !!new URL(p.url()).searchParams.get("who"), "a stat on it leads to everybody's, night by night, on them", at());
+    check((await p.locator('[role="dialog"] [data-stat-page]').count()) === 1 && /\/tonight$/.test(new URL(p.url()).pathname), "a stat on it opens everybody's over the card, and Tonight hasn't moved", p.url());
+    await asked(false);
+    check(await p.locator("[data-face-card]").isVisible(), "and Back is the card");
     await p.goto(`${BASE}/home?page=numbers`, { waitUntil: "load" });
     const row = p.locator(`[data-numbers-show="${W.seasonId}"] [data-numbers-tile]`).first();
     await row.waitFor({ timeout: 20000 });

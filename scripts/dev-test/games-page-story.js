@@ -169,7 +169,7 @@ const SHOW = arg("show");
       await fresh();
       await played();
       await shot(me, "b1-games");
-      await p.locator("[data-surprise]").click();
+      await p.locator("[data-surprise]").first().click();
       await p.waitForTimeout(900);
       await played();
       await shot(me, "b2-surprise");

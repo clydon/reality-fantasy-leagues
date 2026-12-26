@@ -310,8 +310,8 @@ pick stamped after the first of them. The squares' numbers come from a seed the 
   they're let in. No key (`OPENAI_KEY`), no answer or the day's asks gone: the filter's word stands. The desk's Public lobbies says which are reading.
 - **Everywhere else anybody types** has the same two looks (`src/lib/server/typed.ts`, in front of every write in `api-route.ts`; an account's name in `auth.ts`): couches, chats, games, teams, polls, notes. They're told
   it won't go, and nobody's silenced. Not the desk's, passwords, or a report, which may have to say what somebody was called.
-- **Somebody's card** (`people.tsx` Person): a tap on them in the talk, the points or who's here. Their points, how many right, their best call and last few; what they've said; Mute, kept for the night, with Undo; and
-  Report, or the vote among friends.
+- **Somebody's card** (`people.tsx` Person): a tap on them in the talk, the points or who's here. Their points, how many right, their best call and last few; what they've said; Mute, kept for the night, and Unmute in its place;
+  and Report, or the vote among friends.
 - **Reports:** three different people, or one in ten of a crowd, one voice a connection, who've been there ten minutes or were there first. The lines it was about go from every phone but theirs.
 - **The desk** has each with the line and the two before it, why, and one button: Silence for whoever's been reported, which is as if the filter had, and Undo once they are. Kept two weeks.
 

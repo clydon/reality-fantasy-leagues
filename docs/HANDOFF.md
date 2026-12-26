@@ -20,6 +20,17 @@ puts its build notes in its plan, not here.
 ## Live (production = release 5.22, 535c35828, December 26, 2026, 1:26 AM ET)
 
 Newest first. The plan or archive section named holds the detail.
+- **What anybody types is read for slurs and hate, somebody's card in a party, Surprise me kept on the Games page, and Back from Compare: built, not released** (2026-12-26, branch `clean-words`, joined into `release-523`; [PLAN-guests.md](PLAN-guests.md),
+  "Talk, and trouble"; BACKLOG 1072, 1078, 1079). No migration.
+  - *For the user:* "Slurs and hate don't go, wherever anybody types: a couch's name, a username, the chat, a party. Swearing's fine. In a party, tap somebody for their night, and mute, report or vote from there. Surprise me stays on the Games page, with three times the kinds. And Compare is a page over the card, so
+    Back is where you were."
+  - *The root of the Back bug:* a sheet left by going to another page from a sheet over it never finished closing, and its unseen cover took every tap on the next page. `useLeft` in `src/new/ui/sheet.tsx` takes one like that away within a second; anything that draws its own popup uses it too.
+  - *Look at once it's live:* Replace, somebody's card, Compare, then the bar's Back and the phone's; a couch's chat with a line that won't go ("Not sent"), and what was typed is still there. Nothing's logged of a refusal, so a wrong one is somebody's to say.
+  - *A key's wanted, not needed:* `OPENAI_KEY` on the server and in the rooms (OpenAI's free moderation check). With none, the filter's word stands, and About mustn't name OpenAI. How sure it has to be (`meaning.ts` THREAT and SURE) hasn't been held against real answers yet.
+  - *The way back:* the release before it. Nothing it stores is new.
+- **Public lobbies: built, joined into `release-523`, and switched off** (2026-12-25 and 26, branch `public-lobby`; [PLAN-guests.md](PLAN-guests.md), "The public lobby"; [RELEASE-ROOMS.md](RELEASE-ROOMS.md)). No migration. The rooms' Worker goes up first and can't go back past it.
+  - *For the user:* "Anybody can walk into the game that's on and call it with everybody else, up to 100 in a lobby. It's off till you turn it on: the desk, Find, Public lobbies."
+  - *Look at once it's live:* `/play` as it was; the desk's page says Off. A friends' party changes with it: four computers to start, and a chart on a question for whoever wants one.
 - **The Games page, drawn again: built, not released** (2026-12-25, branch `games-home`, over `start-wall`, with which it goes live; [PLAN-play.md](PLAN-play.md), "Games, drawn again"). No migration.
   - *For the user:* "Games opens on how you're doing: a card a game, with everybody's faces on one line and what it needs from you. Under it, every kind of game there is on the show you pick, and how it'd be going on your couch."
   - *Look at once it's live:* the couch's own Games page as each of them (places against the show's Games tab, somebody behind sees only as far as they are); the first look at "Play something new" on a show just moved on; Home's hub read in the
