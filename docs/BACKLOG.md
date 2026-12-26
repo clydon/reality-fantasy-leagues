@@ -5586,6 +5586,10 @@ One line each: the number, done or dropped, and the commit or the reason.
   width. Where it's kept, and what taking one down means, first. [S · pictures]
 - **1086** Take a sip, a drinking game for any show or sport (the user, December 26: "perfect for all shows"): everybody's dealt one thing the show always does, whoever sees it taps it, nobody wins. Drawn on Survivor, Below Deck, Scrubs and an NFL game
   ([scripted-games-shape.md](design-round/scripted-games-shape.md), "Take a sip"). It needs no engine and no AI. [M · being built on `sip`]
+- **1089** Award shows as a kind of show of their own (the user, December 26: "We should have a separate category of show for this"): the Oscars, the Emmys, the Grammys, the Golden Globes. Today they share a kind with talk and variety shows
+  (`rulebook-schema.js`), and nothing fits. One night a year; what there is to follow is categories and their nominees (a film, a person, a song), known weeks ahead, never a cast; winners arrive one at a time and are certain within the minute.
+  So: setup reads the nominees, a ballot everybody fills in before it starts (locked a category at a time as each is read out), points as winners land, upsets worth more, a watch along with what's next, and the season's other shows on one table.
+  Shape it before building. [L · the user's ask]
 - **1088** A scripted season's cast has nobody's name as people say it: it comes from the credits (`show-art.ts` charactersOf), so what they go by is never asked, and Harry Potter's Characters says Albus, Severus, Minerva. Our bot asked once a
   season, as the cast's research asks for a competition's; whoever's on the desk can put one right. [S · goes with 1085]
 - **1087** What a story keeps of its people ([PLAN-story-games.md](PLAN-story-games.md), "What a story keeps"; the user, December 26): our AI only what every recap says, a couple of things counted by whoever watches (blank till then, the middle of

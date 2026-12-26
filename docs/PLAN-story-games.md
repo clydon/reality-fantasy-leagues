@@ -14,6 +14,9 @@ keep some ambitious stats but leave it blank to be community tracked. Like used 
 - **Counted by whoever watches:** a couple of things the show's known for ("Used magic"), blank till somebody taps them. While you watch, tap the face of whoever just did it; it goes on that character's page. Several people counting the
   same episode: the middle number, so nobody can run it up. Nobody counted: blank, never 0. Our AI never fills one in. This and the game Every time are one thing.
 - **Anybody's own moment** stays as it is: added by hand, looked up by our AI, put right by a person.
+- **All of it is worked out as a show's added** (the user: "I don't want to have to ask Claude code to customize things like this all the time when adding new shows"). Setup already knows a story from the rest, and that alone turns these on;
+  what's worth counting on this one is asked in the same question that writes its rules, and what people call everybody as its cast's filled in. Shows added before get both by themselves, the next time the daily job looks at them. No show's
+  named in the code.
 - Start a game leads with these games on a story, never with one that scores characters by what they did. Nothing saved is deleted.
 
 ## The game
