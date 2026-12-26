@@ -237,6 +237,34 @@ on("the desk: our own server with the key and nobody else", {}, async (c) => {
   c.env.DESK_KEY = undefined;
   assert.equal((await desk(c)).status, 404, "with no key set there's no desk");
 });
+on("the desk's Silence: somebody who's been reported isn't heard, here or in the next one, and isn't told; Undo's in the same place", {}, async (c) => {
+  const [a, b, d] = await people(c, 3);
+  const other = await c.phone().join(401873138);
+  await c.on(11 * 60_000);
+  await say(c, a, "you people should go home and cry");
+  const line = b.s.lines.find((l) => /go home and cry/.test(l.text));
+  b.send({ k: "report", who: a.me, line: line.id });
+  await c.on(1_000);
+  const [t] = (await desk(c)).trouble;
+  assert.deepEqual([t.k, t.by, t.silenced], ["report", 1, undefined]);
+  const is = (await desk(c, { do: "silence", id: t.id })).trouble;
+  assert.deepEqual(is.map((x) => [x.id, x.k, x.silenced]), [[t.id, "report", true]], "the same row, and no other");
+  await c.on(5 * 60_000);
+  await say(c, a, "still typing away");
+  assert.ok(!heard(d, "still typing away"));
+  assert.ok(heard(a, "still typing away"), "on their own phone it's as if it was said");
+  assert.ok(!JSON.stringify(a.s).includes("silence"), "and nothing says so");
+  const next = await c.phone({ ip: a.ip, name: "Somebody" }).join(401873138);
+  await say(c, next, "hello over here");
+  assert.ok(!heard(other, "hello over here"), "nor in the next one, by another name");
+  c.sleep();
+  const back = (await desk(c, { do: "undo", id: t.id })).trouble[0];
+  assert.deepEqual([back.silenced, !!back.undone], [undefined, true]);
+  await c.on(5 * 60_000);
+  await say(c, a, "back again");
+  assert.ok(heard(d, "back again"));
+  assert.ok((await desk(c, { do: "silence", id: t.id })).trouble[0].silenced, "and it can be done again");
+});
 on("the desk: what's open, the switch, Shut, who's silenced and Undo", { LOBBIES: "no" }, async (c) => {
   assert.equal((await desk(c)).on, false);
   assert.equal((await c.phone().join(G)).why, "off");

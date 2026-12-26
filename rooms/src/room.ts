@@ -67,7 +67,7 @@ interface Person extends Who {
   /** A public lobby's: who the front desk has them as (lobbies.ts), and the talk's own trouble. Nobody's told, themselves least of all. */
   mark?: string;
   strikes?: number;
-  quiet?: { t: number; why: "words" | "reports" | "before" };
+  quiet?: { t: number; why: "words" | "reports" | "before" | "desk" };
   cheers?: number;
   cheeredAt?: number;
 }
@@ -1024,10 +1024,20 @@ export class Room {
 
   /** Nobody hears them for the night, here or in another lobby, by another name on the same connection either. They play on, and nothing says so. */
   private silence(p: Person, why: "words" | "reports", now: number, about?: Line) {
+    this.quieten(p, why, now);
+    this.note({ k: "quiet", why, ...(why === "reports" && { by: this.reporters(p.id).length }) }, p, now, about);
+  }
+  private quieten(p: Person, why: "words" | "reports" | "desk", now: number) {
     p.quiet = { t: now, why };
     if (!this.s.hushed?.includes(p.ip)) this.s.hushed = [...(this.s.hushed ?? []), p.ip];
     this.touch("people", "hushed");
-    this.note({ k: "quiet", why, ...(why === "reports" && { by: this.reporters(p.id).length }) }, p, now, about);
+  }
+  /** The desk's Silence, for somebody who's been reported: as if they'd been stopped three times. */
+  silenced(id: string, now: number): boolean {
+    const p = this.person(id);
+    if (!p || p.quiet) return false;
+    this.quieten(p, "desk", now);
+    return true;
   }
   /** Heard again (the desk's Undo). What they've said meanwhile stays theirs. */
   unsilence(id: string): boolean {

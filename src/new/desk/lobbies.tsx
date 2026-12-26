@@ -18,6 +18,8 @@ import { agoOf, DeskHeader, DeskRow, IconLead, Section, SwitchRow } from "./part
 // Server: src/lib/server/lobbies-desk.ts.
 
 const EVERY_MS = 20_000;
+/** Silenced is for the night: there's nothing to do about last week's. */
+const NIGHT_MS = 12 * 3_600_000;
 const PATH = "/lobbies";
 const at = (t: number) => new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 const people = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
@@ -89,16 +91,17 @@ export function LobbiesPage() {
                 <div className="flex items-center gap-3">
                   <span className="min-w-0 flex-1">
                     <b className="flex items-center gap-2 text-row font-semibold">
-                      {t.k === "quiet" && <VolumeX className="size-4 flex-none" aria-hidden />}
+                      {t.silenced && <VolumeX className="size-4 flex-none" aria-hidden />}
                       {t.name}
                     </b>
                     <small className="mt-0.5 block text-detail text-muted-foreground">
-                      {t.undone ? "Heard again" : whyOf(t)} · {agoOf(new Date(t.t).toISOString(), now)}
+                      {t.undone ? "Heard again" : t.k === "report" && t.silenced ? `Silenced. ${whyOf(t)}` : whyOf(t)} · {agoOf(new Date(t.t).toISOString(), now)}
                     </small>
                   </span>
-                  {t.k === "quiet" && !t.undone && (
-                    <Btn data-undo={t.id} action={() => send({ do: "undo", id: t.id }, `${t.name} can be heard again`)}>
-                      Undo
+                  {/* One place for it: silenced, it's the way back. They play on, and see their own lines. */}
+                  {(t.silenced || now - t.t < NIGHT_MS) && (
+                    <Btn key={t.silenced ? "undo" : "silence"} {...(t.silenced ? { "data-undo": t.id } : { "data-silence": t.id })} action={() => send({ do: t.silenced ? "undo" : "silence", id: t.id }, t.silenced ? `${t.name} can be heard again` : `Nobody hears ${t.name} tonight`)}>
+                      {t.silenced ? "Undo" : "Silence"}
                     </Btn>
                   )}
                 </div>

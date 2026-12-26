@@ -6,7 +6,7 @@ import { roomsAddress } from "./lobbies";
 // (rooms/src/lobbies.ts `desk`), and this machine has the one key to them: LOBBIES_KEY here, DESK_KEY there. Read only while somebody has the page open.
 
 export type LobbiesDesk = Desk;
-type Ask = { do: "look" } | { do: "switch"; on: boolean } | { do: "shut" | "undo"; id: string };
+type Ask = { do: "look" } | { do: "switch"; on: boolean } | { do: "shut" | "silence" | "undo"; id: string };
 
 export async function lobbiesDesk(m: Ask): Promise<LobbiesDesk> {
   const [base, key] = [roomsAddress(), process.env.LOBBIES_KEY];
@@ -20,6 +20,6 @@ export async function lobbiesDesk(m: Ask): Promise<LobbiesDesk> {
 export function askOf(b: unknown): Ask | null {
   const m = b as { do?: unknown; on?: unknown; id?: unknown };
   if (m?.do === "switch" && typeof m.on === "boolean") return { do: "switch", on: m.on };
-  if ((m?.do === "shut" || m?.do === "undo") && typeof m.id === "string" && /^[a-z0-9]{3,40}$/i.test(m.id)) return { do: m.do, id: m.id };
+  if ((m?.do === "shut" || m?.do === "silence" || m?.do === "undo") && typeof m.id === "string" && /^[a-z0-9]{3,40}$/i.test(m.id)) return { do: m.do, id: m.id };
   return null;
 }

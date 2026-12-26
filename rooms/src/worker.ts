@@ -154,6 +154,11 @@ export class RoomObject extends DurableObject<Env> {
     this.write(Date.now());
     return true;
   }
+  async silence(id: string): Promise<boolean> {
+    if (!this.room?.public || !this.room.silenced(id, Date.now())) return false;
+    this.write(Date.now());
+    return true;
+  }
   /** What Reddit made of the last few plays (POST /said). */
   async said(items: Parameters<Room["said"]>[0]): Promise<void> {
     if (!this.room?.public) return;

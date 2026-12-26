@@ -23,6 +23,8 @@ interface Kept {
   spent: Spent;
   before?: Spent;
 }
+/** Trouble as it's kept: with whether the desk last silenced them or let them be heard. */
+type Told = Trouble & { quieted?: boolean };
 interface Day {
   day: string;
   /** What the ones that are over took. */
@@ -79,7 +81,7 @@ export class Lobbies extends DurableObject<Env> {
   private on: boolean | null;
   private wroteAt = 0;
   private salt: string;
-  private trouble: Trouble[];
+  private trouble: Told[];
   /** Whoever's silenced tonight, by their connection. */
   private quiet: Record<string, number>;
   /** One at a time for a game: two people at the same second are in the same lobby. */
@@ -91,7 +93,7 @@ export class Lobbies extends DurableObject<Env> {
     this.all = kv.get<Kept[]>("all") ?? [];
     this.on = kv.get<boolean>("on") ?? null;
     this.day = kv.get<Day>("day") ?? this.fresh(Date.now());
-    this.trouble = kv.get<Trouble[]>("trouble") ?? [];
+    this.trouble = kv.get<Told[]>("trouble") ?? [];
     this.quiet = kv.get<Record<string, number>>("quiet") ?? {};
     this.salt = kv.get<string>("salt") ?? "";
     if (!this.salt) kv.put("salt", (this.salt = crypto.randomUUID()));
@@ -223,11 +225,20 @@ export class Lobbies extends DurableObject<Env> {
     }
     const lobby = m.do === "shut" && this.all.find((x) => x.id === m.id);
     if (lobby) await this.close(lobby), this.keep(now, true);
-    const t = m.do === "undo" && this.trouble.find((x) => x.id === m.id && x.k === "quiet" && !x.undone);
-    if (t) {
-      t.undone = now;
-      if (t.mark) delete this.quiet[t.mark];
-      await this.room(t.lobby).unsilence(t.who).catch(() => false);
+    const t = (m.do === "undo" || m.do === "silence") && this.trouble.find((x) => x.id === m.id);
+    if (t && (m.do === "undo") === this.silenced(t, now)) {
+      // Everything there is of theirs says the same: it's one person, silenced or not.
+      const all = this.trouble.filter((x) => x === t || (t.mark ? x.mark === t.mark : x.who === t.who && x.lobby === t.lobby));
+      for (const x of all) {
+        if (m.do === "undo") x.undone = now;
+        else delete x.undone;
+        x.quieted = m.do === "silence";
+      }
+      if (t.mark) {
+        if (m.do === "undo") delete this.quiet[t.mark];
+        else this.quiet[t.mark] = now;
+      }
+      for (const [lobby, who] of new Map(all.map((x) => [`${x.lobby}/${x.who}`, [x.lobby, x.who] as const])).values()) await (m.do === "undo" ? this.room(lobby).unsilence(who) : this.room(lobby).silence(who)).catch(() => false);
       this.ctx.storage.kv.put("trouble", this.trouble);
       this.ctx.storage.kv.put("quiet", this.quiet);
     }
@@ -236,10 +247,12 @@ export class Lobbies extends DurableObject<Env> {
       set: this.on != null,
       lobbies: [...this.all].sort((a, b) => b.n - a.n).map(({ id, event, teams, starts, n, full, opened, closes }) => ({ id, event, teams, starts, n, full, opened, ...(closes && { closes }) })),
       // Never a connection's mark: it's nothing to anybody but here.
-      trouble: [...this.trouble].reverse().map(({ mark: _, ...x }) => (void _, x)),
+      trouble: [...this.trouble].reverse().map((x) => (({ mark: _, quieted: __, ...rest }) => (void _, void __, { ...rest, ...(this.silenced(x, now) && { silenced: true }) }))(x)),
       used: usedOf(this.day.spent, this.all, this.day.asked),
     };
   }
+  /** Whether nobody hears whoever it's about: by their connection, which is them in the next lobby too; or by what was last done about it. */
+  private silenced = (t: Told, now: number) => (t.mark ? now - (this.quiet[t.mark] ?? -Infinity) < NIGHT : (t.quieted ?? t.k === "quiet") && !t.undone);
   private async close(x: Kept) {
     await this.room(x.id).shut().catch(() => {});
     if (this.all.includes(x)) this.drop(x);

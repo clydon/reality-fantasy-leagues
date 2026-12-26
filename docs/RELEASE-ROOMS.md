@@ -50,7 +50,7 @@ From this folder. Steps 1 to 4 change nothing anybody can see.
 - **Reddit a play** starts with the site, once it has `LOBBIES_KEY` and somebody's in a lobby. `LOBBY_REDDIT=off` stops it.
 - **On and off:** the desk's Find › Public lobbies. Off closes every one that's open, at once, and /play is the door it was. Once it's been touched it wins over `LOBBIES` in
   `rooms/wrangler.jsonc`, which is only what a new one starts as.
-- **Watching over it:** the same page. The ones open now with Shut; reports, with the line and the two before it; who's silenced and why, with Undo. It asks Cloudflare three times a minute while it's open, and never otherwise.
+- **Watching over it:** the same page. The ones open now with Shut; reports, with the line and the two before it, and Silence; who's silenced and why, with Undo. It asks Cloudflare three times a minute while it's open, and never otherwise.
 - **Rooms that are open as it's deployed** are read as they were written, and written the new way from then on.
 
 ## To turn it off

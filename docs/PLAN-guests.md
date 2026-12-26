@@ -302,7 +302,7 @@ pick stamped after the first of them. The squares' numbers come from a seed the 
 - **The filter** (`rooms/src/filter.ts`): English, Spanish and French; look-alike letters, figures for letters, stars, spaces, dots, marks nobody can see and a line through it undone; hate said without a slur by its shape ("get rid of all the …"). Held against 5,318 players and
   every team in four leagues, 32,329 American towns, the 50,000 commonest words of three languages, and 23,570 lines from real game threads (10 stopped, each of them rightly): `scripts/dev-test/filter-words.js`.
 - **Reports:** three different people, or one in ten of a crowd, one voice a connection, who've been there ten minutes or were there first. The lines it was about go from every phone but theirs.
-- **The desk** has each with the line and the two before it, why, and Undo. Kept two weeks.
+- **The desk** has each with the line and the two before it, why, and one button: Silence for whoever's been reported, which is as if the filter had, and Undo once they are. Kept two weeks.
 
 ### Reddit, a play at a time
 

@@ -370,6 +370,8 @@ export interface Trouble extends Note {
   event: string;
   /** Taken back at the desk. */
   undone?: number;
+  /** Nobody hears them now, whoever or whatever it was that silenced them. */
+  silenced?: boolean;
 }
 export interface Desk {
   on: boolean;
