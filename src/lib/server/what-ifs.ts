@@ -65,8 +65,17 @@ interface Job {
   couchId: string;
 }
 /** `queue`: asked for by somebody looking; `ahead`: made before anybody does, only while nobody's here (`waiting`: till they've gone). */
-const g = globalThis as { __whatIfs?: { queue: Job[]; ahead: Job[]; busy: boolean; waiting: boolean; stopped: Map<string, number>; said: Map<string, Said> } };
-const work = (g.__whatIfs ??= { queue: [], ahead: [], busy: false, waiting: false, stopped: new Map(), said: new Map() });
+interface Work {
+  queue: Job[];
+  ahead: Job[];
+  busy: boolean;
+  waiting: boolean;
+  /** Below: gaveUp, saidOf. */
+  stopped: Map<string, number>;
+  said: Map<string, Said>;
+}
+const g = globalThis as { __whatIfs?: Work };
+const work: Work = (g.__whatIfs ??= { queue: [], ahead: [], busy: false, waiting: false, stopped: new Map<string, number>(), said: new Map<string, Said>() });
 const same = (a: Job) => (b: Job) => a.seasonId === b.seasonId && a.base === b.base && a.seats === b.seats;
 const keyOf = (j: Pick<Job, "seasonId" | "base" | "seats">) => `${j.seasonId}|${j.base}|${j.seats}`;
 /** One that stopped partway (too much memory, too long), and how far it was being played: not tried again by this server till there's a new episode. In memory alone, so the next release

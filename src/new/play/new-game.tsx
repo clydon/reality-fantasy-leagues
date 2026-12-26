@@ -44,7 +44,9 @@ function inOrder(shows: HomeShow[]): HomeShow[] {
 
 /** What there is to play on, in order: your shows and leagues; with neither, what's on in the library. Null till that's known. */
 export function useOns(home: Home | undefined): On[] | null {
-  const follows = useYourTeams(home?.sports !== false).data;
+  const sporty = !!home && home.sports !== false;
+  const read = useYourTeams(sporty);
+  const follows = read.data;
   const leagues = useMemo(() => [...new Set([...(home?.shows ?? []).flatMap((s) => (s.sportsLeague && (s.following || s.games.some((g) => !g.archived)) ? [s.sportsLeague] : [])), ...(follows?.leagues ?? []), ...(follows?.teams ?? []).map((t) => t.league)])], [home, follows]);
   const nows = useLeaguesNow(leagues);
   const shows = useMemo(() => inOrder((home?.shows ?? []).filter(plays)), [home]);
@@ -54,7 +56,8 @@ export function useOns(home: Home | undefined): On[] | null {
   return useMemo(() => {
     if (!home) return null;
     const ofShows = shows.map((s): On => ({ id: s.seasonId, name: short(s.show.name), art: s.show.artUrl, seasonId: s.seasonId }));
-    if (known.includes("?") && !ofShows.length) return null;
+    // (In together: a league that came in after would push the shows along from under a thumb. From Home it's all here already.)
+    if (sporty && (read.isLoading || known.includes("?"))) return null;
     const ofLeagues = leagues.flatMap((league, i): On[] => ((n) => (n && (n.on || n.pre) ? [{ id: league, name: n.leagueName ?? leagueName(league), art: null, seasonId: null, league, lnow: n }] : []))(nows[i].data));
     // Two seasons of one show say which.
     const twice = new Set(ofShows.map((o) => o.name).filter((n, i, all) => all.indexOf(n) !== i));
@@ -65,7 +68,7 @@ export function useOns(home: Home | undefined): On[] | null {
     if (named.length || ofLeagues.length) return [...named.slice(0, cut), ...ofLeagues, ...named.slice(cut)];
     return library ? library.filter((s) => s.status === "airing").concat(library.filter((s) => s.status === "upcoming")).slice(0, 12).map((s) => ({ id: s.seasonId, name: short(s.show), art: s.artUrl, seasonId: s.seasonId })) : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `known` is what of `nows` this goes by; the list itself is new each time
-  }, [home, shows, leagues, known, library]);
+  }, [home, shows, leagues, known, library, sporty, read.isLoading]);
 }
 
 /** A league on its tile: its next game's two teams. */
@@ -112,13 +115,15 @@ export function NewGame({ couch, ons }: { couch: Couch | null; ons: On[] | null 
   const [picked, setPicked] = useState<string | null>(() => (last?.couchId === couchId ? last.on : null));
   const on = ons?.find((o) => o.id === picked) ?? ons?.[0] ?? null;
   const pick = (id: string) => ((last = { couchId, on: id }), setPicked(id));
+  const wall = useRef<HTMLDivElement>(null);
   return (
-    <section aria-label="Play something new" data-new-game={on?.id ?? "none"} className="scroll-mt-3">
+    // (Finding one is from the foot, wherever the page is: what it finds is up on the wall.)
+    <section aria-label="Play something new" data-new-game={on?.id ?? "none"} onFocusCapture={(e) => (e.target as Element).matches("[data-find]") && wall.current?.scrollIntoView({ block: "start" })}>
       <h2 className="type-section mb-2.5 px-4">Play something new</h2>
       {on && ons ? (
         <>
           <Posters ons={ons} at={on.id} onPick={pick} />
-          <div className="mt-2 px-4">{on.league ? <LeagueWall key={on.id} on={on} couch={couch} /> : <Wall key={on.id} seasonId={on.seasonId!} couchId={couchId} />}</div>
+          <div ref={wall} className="mt-2 scroll-mt-3 px-4">{on.league ? <LeagueWall key={on.id} on={on} couch={couch} /> : <Wall key={on.id} seasonId={on.seasonId!} couchId={couchId} />}</div>
         </>
       ) : (
         <Holding>

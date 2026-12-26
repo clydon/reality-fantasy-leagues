@@ -101,12 +101,13 @@ export interface Said {
 /** How it would be going where the reader is: after the last episode they've seen, or the last it's been played to where that's behind them. Never one past them. */
 export function wouldAt(said: Said | undefined, mark: number, seats: { id: string; name: string }[]): Would | null {
   if (!said || mark < said.from) return null;
-  const { seat, ...fact } = said.facts[Math.min(mark - said.from + 1, said.facts.length - 1)] ?? {};
-  if (!seat || !fact.say) return null;
+  const at = said.facts[Math.min(mark - said.from + 1, said.facts.length - 1)];
+  if (!at) return null;
+  const { seat, ...fact } = at;
   const n = /^seat-(\d+)$/.exec(seat)?.[1];
   const who = n ? seats[Number(n) - 1] : null;
   if (n && !who) return null;
-  return { ...(fact as Omit<WouldFact, "seat">), id: who?.id ?? seat, name: who?.name ?? fact.name!, ...(n === "1" ? { you: true as const } : {}), ...(n ? {} : { bot: true as const }) };
+  return { ...fact, id: who?.id ?? seat, name: who?.name ?? fact.name, ...(n === "1" ? { you: true as const } : {}), ...(n ? {} : { bot: true as const }) };
 }
 
 /** "Mo'd", "You'd"; after an s, a d or a t it can't be heard, so it's said whole: "James would". */

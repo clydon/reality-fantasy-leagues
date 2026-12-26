@@ -195,8 +195,10 @@ export function YourGames({ home, hub, couch }: { home: Home | undefined; hub: C
     // (Filling in a result is whoever runs it's, and Home's alone.)
     const due = (home?.moves ?? []).filter((m) => m.kind !== "results").map((m) => ({ leagueId: m.leagueId, text: m.text, deadline: m.deadline ?? null }));
     const rows = going.map((g): ShowRow => ((s) => ({ leagueId: g.leagueId, seasonId: g.seasonId, what: g.label, next: s?.upNext?.airAt ?? null, on: !!s?.upNext?.live, behind: !!s && behindOn(s) }))(by.get(g.seasonId)));
-    return yourGames({ shows: rows, sports: [...sports, ...tapped], times: mine.data?.times ?? [], due, now });
-  }, [home, hub, couch, mine.data, now]);
+    // One of a show's you're only in as a guest, or on no couch: no couch's read has it, so it's here by its name, with what it needs of you.
+    const alone = shows.filter((s) => s.show.kind !== "sport").flatMap((s) => s.games.filter((g) => !g.archived && g.plays !== false && (g.guest || !couch) && !at.has(g.leagueId)).map((g): ShowRow => ({ leagueId: g.leagueId, seasonId: s.seasonId, what: null, next: s.upNext?.airAt ?? null, on: !!s.upNext?.live, behind: behindOn(s) })));
+    return yourGames({ shows: [...rows, ...alone], sports: [...sports, ...tapped], times: mine.data?.times ?? [], due, now });
+  }, [home, hub, at, couch, mine.data, now]);
   const seats = useMemo(() => seatsOf(home, couch?.id), [home, couch]);
   // The first two and part of the next are in sight; the rest once somebody's moved the row.
   const [moved, setMoved] = useState(false);
@@ -220,7 +222,7 @@ export function YourGames({ home, hub, couch }: { home: Home | undefined; hub: C
       <div onScroll={moved ? undefined : () => setMoved(true)} className={one ? "px-4" : "flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 [scrollbar-width:none]"}>
         {items.map((x, i) => {
           const near = moved || i < 3;
-          return x.kind === "show" ? <ShowGame key={x.key} x={x} g={at.get(x.key)!} show={showOf(x.game.seasonId)} near={near} {...shared} /> : <SportGame key={x.key} x={x} show={showOf((x.kind === "matchup" ? x.games[0] : x.game).seasonId)} near={near} {...shared} hub={at} />;
+          return x.kind === "show" ? <ShowGame key={x.key} x={x} g={at.get(x.key)} show={showOf(x.game.seasonId)} near={near} {...shared} /> : <SportGame key={x.key} x={x} show={showOf((x.kind === "matchup" ? x.games[0] : x.game).seasonId)} near={near} {...shared} hub={at} />;
         })}
       </div>
     </section>
@@ -245,22 +247,24 @@ function dueOf(moves: Move[], ids: string[], seasonId: string, words: ReturnType
   return { href: sport ? toTheMove(gameDoor(href, seasonId, m.leagueId), m.kind) : href, what: card.title.replace(/ · \+\d+$/, "").replace(/'/g, "’"), by: bySoon(m, now) };
 }
 
-function ShowGame({ x, g, show, couchId, seats, one, me, now, moves, near }: Shared & { x: Extract<YourItem, { kind: "show" }>; g: HubGame; show: HomeShow | undefined }) {
-  const { place, line } = standOf(g);
-  const kind = g.kind ?? "own";
+function ShowGame({ x, g, show, couchId, seats, one, me, now, moves, near }: Shared & { x: Extract<YourItem, { kind: "show" }>; g: HubGame | undefined; show: HomeShow | undefined }) {
+  const { place, line } = g ? standOf(g) : { place: null, line: "" };
+  const ref = show?.games.find((y) => y.leagueId === x.key);
+  const name = g?.name ?? ref?.name ?? "";
+  const kind = g?.kind ?? gameKind({ name, gameType: g?.gameType ?? ref?.gameType }) ?? "own";
   // A pot of chips is yours to see at a glance; a race's finish is its name's.
-  const mine = kind === "bank" ? g.race?.find((r) => r.you)?.n : undefined;
+  const mine = kind === "bank" ? g?.race?.find((r) => r.you)?.n : undefined;
   return (
     <Card
-      id={g.leagueId}
-      href={paths.gamePage(g.seasonId, g.leagueId)}
+      id={x.key}
+      href={paths.gamePage(x.game.seasonId, x.key)}
       cover={show ? <ShowCover kind={kind} show={show} couchId={couchId} seats={seats} near={near} one={one} n={mine} /> : inPlace(kind)}
-      corner={show ? onOf(show) : g.label}
-      name={g.name.replace(/ · (Episode|Week|Ep) \d+$/, "").replace(/'/g, "’")}
+      corner={show ? onOf(show) : (g?.label ?? "")}
+      name={name.replace(/ · (Episode|Week|Ep) \d+$/, "").replace(/'/g, "’")}
       place={place}
       line={line}
-      race={g.race ? <Race race={g.race} me={me} /> : null}
-      due={dueOf(moves, [g.leagueId], g.seasonId, wordsOf(show), false, now)}
+      race={g?.race ? <Race race={g.race} me={me} /> : null}
+      due={dueOf(moves, [x.key], x.game.seasonId, wordsOf(show), false, now)}
       next={nextOf(show, now)}
       one={one}
     />
