@@ -20,6 +20,13 @@ puts its build notes in its plan, not here.
 ## Live (production = origin/master: the clock's episode write-ups fixed, pushed 2026-12-06 night)
 
 Newest first. The plan or archive section named holds the detail.
+- **A game that's just been started can still be made into any other, and the block for one nobody's made: built, not released** (2026-12-25, branch `game-new`, over `game-settings`;
+  [game-board-shape.md](design-round/game-board-shape.md), "As built: a game nobody's made yet"). No migration. It goes live with the wall (`start-wall`), which draws every new game with it (`start/board.tsx` `MakeBoard`).
+  - *For the user:* "Till somebody's picked, everything about a game you've just started can still change: how it's won, how many you each have, what scores, what it asks, who you can pick. From the first pick on, it's what a game that's on can change."
+  - *Look at once it's live:* one of each length started, and its settings opened before anybody has picked: everything has its arrow. A captain put in, how you win changed, a question added, each undone from its "Saved" and from Recent changes. One pick made, and it's back to the short list. In a sport: how many play, and who you can
+    pick from. `backstage/game` in the logs for a PATCH that's refused: the phone offered something the server doesn't take.
+  - *The way back:* the release before it. Whatever a new game was made into is kept as any game of that kind is, so the older code plays it.
+  - *To reuse:* `check-fresh-game.js --kinds=` (any kind started for real, and everything in it tapped, said and undone; `--world` a sport's), `board-taps.js` (what can be tapped on a game, for any check), and `page-here.js`, which runs from a checkout inside another too.
 - **A game's settings, on the block: built, not released** (2026-12-25, branch `game-settings`, with release-521 to e658893f4, `fantasy-words` and `levers-3` joined in;
   [game-board-shape.md](design-round/game-board-shape.md), "As built"). No migration. Piece A of three, for a release by itself. Next is B, on branch `game-new`: the same block for a
   game nobody's made yet (it goes live with the new Start a game, `start-wall`) and for one that's been started and nobody's moved in; then C, what's safe while it's on, with one guard for all of it.
