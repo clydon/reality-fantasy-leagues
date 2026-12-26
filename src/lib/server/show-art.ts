@@ -23,6 +23,7 @@ import {
 import { pool, withLeagueLock } from "./db";
 import { cutFor, type ShowCut, type StoredCut } from "./show-cuts";
 import { episodeGuestCast, isTvmaze, ListingsUnavailable, seasonListing, showCast, showListing } from "./listings";
+import { nothingToTell } from "@/lib/game/costume-match";
 import { costumePhotos } from "./costume-photos";
 import { applyApprovedCastToLeagues, seasonCastRows } from "./season-cast";
 import { askedSeason, SEASON_NAME_SQL } from "@/lib/game/season-name.js";
@@ -429,6 +430,20 @@ async function sportPhotos(s: SeasonRow, want: { name: string; group: string | n
   return out;
 }
 
+/** A year and a bit: a season that premiered since then has nothing after it to give away. */
+export const CURRENT_MS = 400 * 86_400_000;
+/** A scripted season's characters in costume (costume-photos.ts), with what the TV listing knows of the show: whether it's a comedy, and its own pictures of them in the part. */
+async function costumesOf(s: SeasonRow, people: { name: string; playedBy: string | null }[], base?: string): Promise<Map<string, string>> {
+  const [listing, listed] = s.tvmaze_id ? await Promise.all([showListing(s.tvmaze_id, base).catch(() => null), showCast(s.tvmaze_id, base).catch(() => [])]) : [null, []];
+  const portraits = new Map(listed.flatMap((r) => (r.character?.name && r.character.image?.medium && !r.self ? [[r.character.name.trim(), r.character.image.medium] as const] : [])));
+  return costumePhotos(s.show_name, people, {
+    season: s.season_number,
+    current: !s.premiere || Date.parse(s.premiere) > Date.now() - CURRENT_MS,
+    light: nothingToTell(listing?.show.genres ?? []),
+    portraits,
+  });
+}
+
 /** None yet, or one a finder brought: never one somebody chose. */
 const FOUND = /^($|https?:\/\/(image\.tmdb\.org|static\.tvmaze\.com|static\.wikia\.nocookie\.net)\/)/i;
 
@@ -453,7 +468,7 @@ export async function fillCastPhotos(seasonId: string, listingsBase?: string, op
   const only = opts.only ? new Set(opts.only.map((n) => n.toLowerCase())) : null;
   // (Never from a check's stand-in listings.)
   const scripted = !only && s.kind !== "sport" && cast.some((c) => c.played_by) && (!listingsBase || isTvmaze(listingsBase));
-  const costumes = scripted ? await costumePhotos(s.show_name, cast.map((c) => ({ name: c.name as string, playedBy: c.played_by as string | null }))) : new Map<string, string>();
+  const costumes = scripted ? await costumesOf(s, cast.map((c) => ({ name: c.name as string, playedBy: c.played_by as string | null })), listingsBase) : new Map<string, string>();
   const want = cast.filter((c) => (costumes.has(c.name) ? FOUND.test(c.photo_url ?? "") : replaceablePhoto(c.photo_url) && !(c.photo_url && c.played_by)) && (!only || only.has((c.name as string).toLowerCase())));
   result.looked = want.length;
   const found = new Map<string, { url: string; from: string }>([...costumes].map(([name, url]) => [name, { url, from: "wiki" }]));

@@ -5,7 +5,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { matchCostumes, wikiNames } = jiti("../src/lib/game/costume-match.ts");
+const { matchCostumes, nothingToTell, wikiNames } = jiti("../src/lib/game/costume-match.ts");
 const { costumePhotos } = jiti("../src/lib/server/costume-photos.ts");
 
 const file = (title, o = {}) => ({ title: `File:${title}`, width: 600, height: 750, mime: "image/jpeg", url: `https://static.wikia.nocookie.net/zt/images/${title.replace(/ /g, "_")}/revision/latest?cb=1`, ...o });
@@ -27,7 +27,7 @@ test("never the show's own name, a poster, a badge, two people, a wide still or 
     file("Hal Potts tiny.jpg", { width: 120, height: 150 }),
     file("Hal Potts trailer", { mime: "video/youtube" }),
   ];
-  assert.deepEqual(names(matchCostumes(no, CAST)), {});
+  assert.deepEqual(names(matchCostumes(no, CAST, { show: "Hal Potts" })), {});
 });
 test("of several, the one that goes with the others'", () => {
   const got = names(matchCostumes([file("Hal Potts smiling.jpg"), file("Hal Potts promo.jpg"), file("Neville Long promo 2.jpg"), file("Ginny Wells promo.jpg")], CAST));
@@ -59,16 +59,44 @@ const wiki = ({ page = [], own = {}, name = "halpotts" }) => {
 };
 test("the page of this version, then whoever's own page says this show's actor plays them", async () => {
   const w = wiki({ page: [file("Hal Potts promo.jpg"), file("Ginny Wells promo.jpg"), file("Neville Long promo.jpg")], own: { "Ron Wells": "{{Infobox|name=Ron Wells|hair=red}}" } });
-  assert.deepEqual(Object.keys(names(await costumePhotos("Hal Potts", PEOPLE, w.read))).sort(), ["Ginny Wells", "Hal Potts", "Neville Long"], "Ron's page is about every Ron there's been");
+  assert.deepEqual(Object.keys(names(await costumePhotos("Hal Potts", PEOPLE, { read: w.read }))).sort(), ["Ginny Wells", "Hal Potts", "Neville Long"], "Ron's page is about every Ron there's been");
   const said = wiki({ page: [file("Hal Potts promo.jpg"), file("Ginny Wells promo.jpg"), file("Neville Long promo.jpg")], own: { "Ron Wells": "{{Infobox|name=Ron Wells|portrayer=[[Di Four]]}}" } });
-  assert.equal(names(await costumePhotos("Hal Potts", PEOPLE, said.read))["Ron Wells"], "Ron_Wells_own.png");
+  assert.equal(names(await costumePhotos("Hal Potts", PEOPLE, { light: true, read: said.read }))["Ron Wells"], "Ron_Wells_own.png");
 });
 test("a picture or two isn't a set, no wiki is nothing, and nobody's asked without the actors' names", async () => {
-  assert.equal((await costumePhotos("Hal Potts", PEOPLE, wiki({ page: [file("Hal Potts promo.jpg")] }).read)).size, 0);
+  assert.equal((await costumePhotos("Hal Potts", PEOPLE, { read: wiki({ page: [file("Hal Potts promo.jpg")] }).read })).size, 0);
   const none = wiki({ name: "elsewhere" });
-  assert.equal((await costumePhotos("Hal Potts", PEOPLE, none.read)).size, 0);
+  assert.equal((await costumePhotos("Hal Potts", PEOPLE, { read: none.read })).size, 0);
   assert.ok(none.asked.length >= 2, "it tried what the wiki could be called");
   const quiet = wiki({ page: [file("Hal Potts promo.jpg")] });
-  assert.equal((await costumePhotos("Hal Potts", PEOPLE.map((p) => ({ name: p.name })), quiet.read)).size, 0);
+  assert.equal((await costumePhotos("Hal Potts", PEOPLE.map((p) => ({ name: p.name })), { read: quiet.read })).size, 0);
   assert.deepEqual(quiet.asked, []);
+});
+
+test("never how it ends: a name that tells, another season's, and an older one's only when it says so", () => {
+  const files = [file("Hal Potts Finale.png"), file("Neville Long graduation.jpg"), file("Ginny Wells S4 promo.jpg"), file("Hal Potts promo.jpg"), file("Neville Long S2 promo.jpg"), file("Ron Wells Season 2 promo.jpg")];
+  assert.deepEqual(names(matchCostumes(files, CAST, { season: 2 })), { "Neville Long": "Neville_Long_S2_promo.jpg", "Hal Potts": "Hal_Potts_promo.jpg", "Ron Wells": "Ron_Wells_Season_2_promo.jpg" });
+  assert.deepEqual(names(matchCostumes(files, CAST, { season: 2, marked: true })), { "Neville Long": "Neville_Long_S2_promo.jpg", "Ron Wells": "Ron_Wells_Season_2_promo.jpg" });
+});
+test("a season's own picture named for the show isn't the one it's named for", () => {
+  const files = [file("Hal Potts season 1.jpg"), file("Ron Wells season 1.jpg")];
+  assert.deepEqual(names(matchCostumes(files, CAST, { show: "Hal Potts", season: 1 })), { "Ron Wells": "Ron_Wells_season_1.jpg" });
+  assert.deepEqual(names(matchCostumes(files, CAST, { show: "The Glass Door", season: 1 })), { "Hal Potts": "Hal_Potts_season_1.jpg", "Ron Wells": "Ron_Wells_season_1.jpg" });
+});
+test("a comedy where somebody did it isn't one where pictures tell nothing", () => {
+  assert.equal(nothingToTell(["Comedy"]), true);
+  assert.equal(nothingToTell(["Drama", "Comedy", "Medical"]), true);
+  assert.equal(nothingToTell(["Comedy", "Mystery", "Supernatural"]), false);
+  assert.equal(nothingToTell(["Drama", "Fantasy"]), false);
+});
+test("their own pages, and the listing's portraits of an older season, are a comedy's alone", async () => {
+  const set = [file("Hal Potts promo.jpg"), file("Ginny Wells promo.jpg"), file("Neville Long promo.jpg")];
+  const own = { "Ron Wells": "{{Infobox|name=Ron Wells|portrayer=[[Di Four]]}}" };
+  const ask = (o, page = set) => costumePhotos("Hal Potts", PEOPLE, { season: 1, read: wiki({ page, own }).read, ...o });
+  const ron = new Map([["Ron Wells", "https://static.tvmaze.com/ron.jpg"]]);
+  assert.equal((await ask({ current: true })).has("Ron Wells"), false, "as he is at the end: not for a drama");
+  assert.match((await ask({ current: true, light: true })).get("Ron Wells"), /Ron_Wells_own/);
+  assert.equal((await ask({ current: true, portraits: ron })).get("Ron Wells"), "https://static.tvmaze.com/ron.jpg", "a season that's on has nothing after it");
+  assert.equal((await ask({ current: false, portraits: ron })).size, 0, "an older one: nothing that doesn't say it's that season's");
+  assert.equal((await ask({ current: false, light: true, portraits: ron })).size, 4);
 });

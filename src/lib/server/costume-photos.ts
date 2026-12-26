@@ -1,9 +1,12 @@
-import { matchCostumes, wikiNames, type WikiFile } from "@/lib/game/costume-match";
+import { matchCostumes, seasonIn, wikiNames, type WikiFile } from "@/lib/game/costume-match";
 
 // A scripted show's characters as they look in it, from its own wiki (docs/PLAN-getting-it-ready.md, "In costume"): the listings have the actors' headshots, and a character's picture only
 // once somebody's put one there. Nobody's asked anything: the wiki is found by the show's name, known to be the right one by its actors' names (a wiki of the books and the films has pages for
-// all of them), and the page that has the most of them named in its files is this version's. Whoever isn't there has their own page's picture, where that page says this show's actor plays
-// them: a wiki of several versions doesn't, so nobody gets the film's. Fandom gives another site's page a picture 200 px wide, which is a tile's size.
+// all of them), and the page that has the most of them named in its files is this version's. Fandom gives another site's page a picture 200 px wide, which is a tile's size.
+//
+// Never one that says how it ends. A character's own page has them as they are at the end (Stranger Things' was its finale), and a portrait can be the last season's: seen in its first,
+// either says who lives. So a season that's on has its own set, and the TV listing's portraits; an older one only files marked as that season's; and their own pages, or another season's
+// portraits, are for a comedy, where they tell nobody anything. Their own page's picture is only taken where that page says this show's actor plays them: a wiki of several versions doesn't.
 //
 // Its own time limit, and never an error: with nothing found they keep their headshots.
 
@@ -28,8 +31,25 @@ const readWiki: WikiRead = async (wiki, query) => {
   return r?.ok && /json/.test(r.headers.get("content-type") ?? "") ? ((await r.json().catch(() => null)) as Json | null) : null;
 };
 
+export interface CostumeFor {
+  /** Which season it is, by its number. */
+  season?: number;
+  /** It's on, or was this last year: nothing after it to give away. */
+  current?: boolean;
+  /** A comedy with nothing to find out (costume-match.ts nothingToTell). */
+  light?: boolean;
+  /** The TV listing's own picture of each of them in the part. */
+  portraits?: Map<string, string>;
+  read?: WikiRead;
+}
 /** Each character's picture, by name; the ones with none aren't in it. `people` in the show's own order: its first few are who the wiki's known by. */
-export async function costumePhotos(show: string, people: { name: string; playedBy?: string | null }[], read: WikiRead = readWiki): Promise<Map<string, string>> {
+export async function costumePhotos(show: string, people: { name: string; playedBy?: string | null }[], o: CostumeFor = {}): Promise<Map<string, string>> {
+  const { season, current = true, light = false, portraits = new Map<string, string>() } = o;
+  const got = await fromWiki(show, people, { season, current, light, read: o.read ?? readWiki });
+  if (current || light) for (const p of people) if (!got.has(p.name) && portraits.has(p.name)) got.set(p.name, portraits.get(p.name)!);
+  return got;
+}
+async function fromWiki(show: string, people: { name: string; playedBy?: string | null }[], { season, current, light, read }: { season?: number; current: boolean; light: boolean; read: WikiRead }): Promise<Map<string, string>> {
   const till = Date.now() + BUDGET_MS;
   const none = new Map<string, string>();
   const actors = people.map((p) => p.playedBy).filter((x): x is string => !!x && x.includes(" ")).slice(0, 5);
@@ -50,16 +70,19 @@ export async function costumePhotos(show: string, people: { name: string; played
       pages.map(async (titles) => {
         const got = await read(wiki, { generator: "images", titles, gimlimit: "500", prop: "imageinfo", iiprop: "url|size|mime" });
         const files: WikiFile[] = Object.values(got?.query?.pages ?? {}).flatMap((p) => (p.imageinfo?.[0] ? [{ title: p.title, ...p.imageinfo[0] }] : []));
-        return matchCostumes(files, people.map((p) => p.name));
+        // An older season's: a page of that season's own, or files that say they're from it.
+        const page = seasonIn(titles);
+        if (season && page !== null && page !== season) return new Map<string, string>();
+        return matchCostumes(files, people.map((p) => p.name), { show, season, marked: !current && !light && page !== season });
       })
     )) {
-      if (found.size > best.size) (more.push(best), (best = found));
-      else more.push(found);
+      more.push(found.size > best.size ? best : found);
+      if (found.size > best.size) best = found;
     }
     // Three or more, or it's not a set of them but a picture that happened to be there.
     const out = best.size >= 3 ? new Map(best) : new Map<string, string>();
     if (out.size) for (const m of more) for (const [who, url] of m) if (!out.has(who)) out.set(who, url);
-    for (const [who, url] of await ownPages(wiki, people.filter((p) => !out.has(p.name)), read)) out.set(who, url);
+    if (light) for (const [who, url] of await ownPages(wiki, people.filter((p) => !out.has(p.name)), read)) out.set(who, url);
     if (out.size >= 3) return out;
   }
   return none;

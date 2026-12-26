@@ -225,7 +225,8 @@ export const LISTING_CAST_MAX = 40;
  * The cast from a show's TV listing: a scripted series' characters (who plays them as the line), else the people (their
  * role as the line, when it's a role and not "Self"). Each name once.
  */
-export function castFromListing(rows: TvCastRow[], start: SeriesStart | null): MadeCastRow[] {
+/** `faces`: the actors' own pictures, never them in the part: a listing has one of each character, often the last season's, which tells somebody on the first who's still there. */
+export function castFromListing(rows: TvCastRow[], start: SeriesStart | null, o: { faces?: boolean } = {}): MadeCastRow[] {
   const out: MadeCastRow[] = [];
   const seen = new Set<string>();
   for (const r of rows ?? []) {
@@ -235,7 +236,7 @@ export function castFromListing(rows: TvCastRow[], start: SeriesStart | null): M
     const name = scripted ? character! : person;
     if (!name || seen.has(name.toLowerCase())) continue;
     seen.add(name.toLowerCase());
-    const photo = scripted ? (r.character?.image?.medium ?? r.person?.image?.medium ?? null) : (r.person?.image?.medium ?? null);
+    const photo = scripted && !o.faces ? (r.character?.image?.medium ?? r.person?.image?.medium ?? null) : (r.person?.image?.medium ?? null);
     const note = scripted ? person : character && !SELF.test(character) && character !== person ? character : null;
     out.push({ name, photoUrl: photo || null, group: null, note, ...(scripted && person && { bio: { playedBy: person } }) });
     if (out.length >= LISTING_CAST_MAX) break;

@@ -214,8 +214,11 @@ for somebody to look, with nothing on any page saying so. Since then:
 - **Whatever was waiting for a look when a release starts is tried once more by it** (`season-fill.ts` lookAgain), on the bot's clock.
 - **A scripted show's characters are in the moment it's added** (`castAtOnce`), from its listing, with who plays them (`season_cast.bio.playedBy`; said on their card).
 - **In costume** (`costume-photos.ts`, `costume-match.ts`): their pictures from the show's own wiki at Fandom, with nobody asked. The wiki's found by the show's name and known by its actors' names; the page
-  with the most of them named in its files is this version's (a wiki of the books and the films has them all); whoever isn't there has their own page's picture only where that page says this show's
-  actor plays them. Thirteen of Harry Potter's 21 in a second; eight of twelve other shows tried. Whoever has none keeps the listing's headshot, and it looks again each week while the season's on.
+  with the most of them named in its files is this version's (a wiki of the books and the films has them all). Thirteen of Harry Potter's 21 in a second; eight of twelve other shows tried. Whoever has
+  none keeps the listing's headshot, and it looks again each week while the season's on.
+  **Never one that says how it ends** (2026-12-26: Stranger Things' own pages have them as they are in its finale, and somebody on its first season would see who's there). A season that's on, or was
+  this last year, has its own set and the TV listing's portraits; an older one only files marked as that season's; a character's own page, or a portrait from another season, only for a comedy with
+  nothing to find out (`nothingToTell`: Abbott Elementary, not Wednesday), and then only where the page says this show's actor plays them. So an older drama mostly keeps its actors' faces.
   Fandom gives another site's page a picture 200 px wide: a tile's size, a little soft on a card. `node scripts/dev-test/costume-photos.js "<show>" --urls` says what any show would get.
 - **Its words:** Tonight doesn't say what a show isn't; "Guess what happens each time, or pick a few of them"; "What counts on Harry Potter", not how it works; its people as they're billed, not by name.
 

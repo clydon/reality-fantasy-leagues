@@ -31,7 +31,7 @@ import { pool, HttpError } from "./db";
 import { logDesk } from "./desk";
 import { seenThrough } from "./guard";
 import { ListingsUnavailable, showCast } from "./listings";
-import { castAnchor, castPhotosFor, charactersOf, findArtLater, notThisSeason } from "./show-art";
+import { CURRENT_MS, castAnchor, castPhotosFor, charactersOf, findArtLater, notThisSeason } from "./show-art";
 import { followSeason } from "./sports/season";
 import { NAMES_CAME } from "./season-cast";
 import { seasonHeaders, type SeasonHeader } from "./show-space";
@@ -334,7 +334,9 @@ async function listingCast(show: Show, kind: RulebookKind, start: SeriesStart | 
     if (own.length >= 3) return own.map((c) => ({ ...c, ...(c.note && { bio: { playedBy: c.note } }) }));
   }
   try {
-    return castFromListing(await showCast(show.tvmazeId, base), start);
+    // An older season gets the actors' faces: the listing's pictures of them in the part can be the last season's.
+    const old = !!show.header.premiereDate && Date.parse(show.header.premiereDate) < Date.now() - CURRENT_MS;
+    return castFromListing(await showCast(show.tvmazeId, base), start, { faces: old });
   } catch (e) {
     if (e instanceof ListingsUnavailable) return [];
     throw e;
