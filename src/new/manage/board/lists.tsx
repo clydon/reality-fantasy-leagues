@@ -81,6 +81,8 @@ export function SeasonPick({ change, c, reach, name, onSet, total, many = false 
   const on = (many ? (v as unknown[]) : v === undefined ? [] : [v]) ?? [];
   const only = reach.only ?? [];
   const has = (x: unknown) => on.some((y) => same(x, y));
+  // On, and staying on: it's been.
+  const past = (x: unknown) => (reach.stuck ?? []).some((y) => same(x, y));
   // The last of them is the finale, by whichever name it goes.
   const of = (n: number): unknown => (many && c.finale && n === total ? "finale" : n);
   const tap = (x: unknown) => (many ? onSet(has(x) ? on.filter((y) => !same(x, y)) : [...on, x]) : !has(x) && onSet(x));
@@ -92,7 +94,7 @@ export function SeasonPick({ change, c, reach, name, onSet, total, many = false 
           {Array.from({ length: total }, (_, i) => i + 1).map((n) => {
             const lit = has(of(n));
             return (
-              <button key={n} type="button" data-pick={n} disabled={!lit && !only.some((x) => same(x, of(n)))} aria-pressed={lit} onClick={() => tap(of(n))} className={`nd-press grid h-11 min-w-0 place-items-center rounded-[3px] disabled:opacity-25 ${lit ? "chosen" : "bg-foreground/[.07]"}`}>
+              <button key={n} type="button" data-pick={n} disabled={past(of(n)) || (!lit && !only.some((x) => same(x, of(n))))} aria-pressed={lit} onClick={() => tap(of(n))} className={`nd-press grid h-11 min-w-0 place-items-center rounded-[3px] ${lit ? "chosen disabled:opacity-60" : "bg-foreground/[.07] disabled:opacity-25"}`}>
                 <Num size={19}>{n}</Num>
               </button>
             );

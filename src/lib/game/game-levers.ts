@@ -141,7 +141,7 @@ export const RUN: Record<string, CellId | "people"> = { pace: "due", byhand: "du
 /** Whether anything in this part can change now: it has its arrow. */
 export function canChange(id: CellId | "people", open: Open, s: Spec): boolean {
   if (Object.keys(RUN).some((k) => RUN[k] === id && isOpen(open, k))) return true;
-  if (id === "asks" && isOpen(open, "questions")) return true;
+  if (id === "asks" && ["questions", "another", "ask"].some((k) => isOpen(open, k))) return true;
   return Object.keys(SAY).some((k) => !RARER.has(k) && opensIn(id, k, s) && isOpen(open, k));
 }
 

@@ -36,7 +36,7 @@ function on(id, { played = 5, change } = {}) {
     ep.scoringEvents.push({ id: `e${n}`, type: "individualImmunity", castawayId: `c${(n * 5) % 20}` }, { id: `f${n}`, type: "rewardWin", castawayId: `c${(n * 5 + 6) % 20}` });
     ep.resultsStage = "final";
   }
-  return { s, pg, ctx: page.ctx, now: () => ({ s, spec: S.gameOf(s), pg, gone: played, bets: { one: 0, night: 0 } }) };
+  return { s, pg, ctx: page.ctx, now: () => ({ s, spec: S.gameOf(s), pg, gone: played, answers: { one: 0, night: 0, asked: new Set() } }) };
 }
 const tap = (g, t) => putSafe(g.s, t, safeOpen(g.now()), g.pg, g.ctx);
 const refused = (g, t, why = /can’t be put to that now/) => assert.throws(() => tap(g, t), (e) => e.status === 409 && why.test(e.message), JSON.stringify(t));
@@ -101,13 +101,24 @@ test("a final's size and when it begins, while it hasn't", async () => {
 test("the most a bet can be, never under one that's been made; and one more question, from the next episode", async () => {
   const bank = on("bank");
   const o = bank.now();
-  assert.deepEqual(safeOpen({ ...o, bets: { one: 60, night: 150 } })["bank.most"], { min: 150 });
+  assert.deepEqual(safeOpen({ ...o, answers: { one: 60, night: 150, asked: new Set() } })["bank.most"], { min: 150 });
   const sheet = on("sheet");
   assert.equal(safeOpen(sheet.now()).another, true);
   const n = S.gameOf(sheet.s).ask.length;
   assert.ok(tap(sheet, { another: "count" }));
   assert.equal(S.gameOf(sheet.s).ask.length, n + 1);
   assert.equal(safeOpen(on("lives").now()).another, undefined);
+  // The one that's just been put in is still to be made; those somebody has answered are as they are.
+  const ids = S.gameOf(sheet.s).ask.map((q) => q.id);
+  const some = () => ({ ...sheet.now(), answers: { one: 0, night: 0, asked: new Set(ids.slice(0, n)) } });
+  assert.deepEqual(safeOpen(some()).ask, { only: [ids[n]] });
+  const put = (t) => putSafe(sheet.s, t, safeOpen(some()), sheet.pg, sheet.ctx);
+  assert.ok(put({ ask: [n, "points", 5] }));
+  assert.equal(S.gameOf(sheet.s).ask[n].points, 5);
+  assert.throws(() => put({ ask: [0, "points", 5] }), (e) => e.status === 409);
+  assert.throws(() => put({ drop: 0 }), (e) => e.status === 409);
+  assert.ok(put({ drop: n }));
+  assert.deepEqual(S.gameOf(sheet.s).ask.map((q) => q.id), ids.slice(0, n));
 });
 
 test("whose it is, and when: only whoever runs it, only while it's on, never one everybody's at their own episode of", () => {
@@ -117,6 +128,6 @@ test("whose it is, and when: only whoever runs it, only while it's on, never one
   s.settings.lockedDown = true;
   assert.equal(changesOn(s, at), false);
   assert.ok(quiet({ run: ["lock", "locked"] }) && quiet({ set: ["join", "join", "ask"] }) && !quiet({ set: ["size", "n", 2] }));
-  assert.deepEqual([safeKey({ put: "captain" }), safeKey({ take: ["captain"] }), safeKey({ another: "count" }), safeKey({ drop: 0 })], [["captain", true], ["captain", false], ["another", true], null]);
+  assert.deepEqual([safeKey({ put: "captain" }), safeKey({ take: ["captain"] }), safeKey({ another: "count" }), safeKey({ drop: 1 }, { ask: [{ id: "a" }, { id: "b" }] })], [["captain", true], ["captain", false], ["another", true], ["ask", "b"]]);
   assert.ok(Object.keys(SAFE).length > 7);
 });

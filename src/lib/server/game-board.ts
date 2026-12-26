@@ -41,7 +41,7 @@ import { requireCouch } from "./couches";
 import { HttpError, pool, withLeagueLock } from "./db";
 import { settingsBack, settle, stands, type KeptUndo } from "./game-kept";
 import { pointsGlance } from "./game-points";
-import { betsIn, changesOn, isSafe, putSafe, quiet, safeKey, safeOpen, standsAt, unmoved } from "./game-safe";
+import { answersIn, changesOn, isSafe, putSafe, quiet, safeKey, safeOpen, standsAt, unmoved } from "./game-safe";
 import { applyLock, applyOut, applyPace, applySettings, applyWaiver, FROZEN, hasLineup, hoursNow, lockOf, joinSet, placed, questionsBack, setLockFlags, setQuestions, sheetQuestions, spanOf, type GameSpan, type SetWith } from "./game-set";
 import { EVERYTHING, seenThrough } from "./guard";
 import { leagueStates } from "./league-states";
@@ -219,7 +219,7 @@ export async function gameBoard(user: SessionUser, seasonId: string, couchId: st
   // On, what's still to come of it can change too (game-safe.ts); not in a game in stages, nor one everybody's at their own episode of.
   const safe = fresh || !changesOn(full, { you, stage: !!game.stageOf, started, over: over || game.archived })
     ? null
-    : safeOpen({ s: full, spec: StateLogic.gameOf(full) as unknown as Spec, pg: factsFor(C, page, season, { sport, on: turnsOn(spec, sport), pace: run.pace }), gone, bets: await betsIn(leagueId, full, gone) });
+    : safeOpen({ s: full, spec: StateLogic.gameOf(full) as unknown as Spec, pg: factsFor(C, page, season, { sport, on: turnsOn(spec, sport), pace: run.pace }), gone, answers: await answersIn(leagueId, full, gone) });
   // (A new one's questions are opened one by one, not switched on and off.)
   const open: Open = fresh ? { ...settled, "*": true, asked: false, byhand: settled.byhand ?? false, bot: false } : safe ? { ...settled, ...safe } : settled;
 
@@ -625,10 +625,10 @@ export async function saveBoard(user: SessionUser, seasonId: string, couchId: st
         continue;
       }
       // One that's on takes of the catalogue's what's still to come (game-safe.ts).
-      const [soon] = safeKey(t) ?? [""];
+      const [soon] = safeKey(t, StateLogic.gameOf(s) as unknown as Spec) ?? [""];
       if (!open[key] && isSafe(soon) && header && changesOn(s, { you, stage: !!game.stageOf, started: span.started || StateLogic.DraftLogic.isStarted(s), over: span.over })) {
         pg = await factsAt(span, o.gone + 1);
-        const can = safeOpen({ s, spec: StateLogic.gameOf(s) as unknown as Spec, pg, gone: o.gone, bets: await betsIn(leagueId, s, o.gone, client) });
+        const can = safeOpen({ s, spec: StateLogic.gameOf(s) as unknown as Spec, pg, gone: o.gone, answers: await answersIn(leagueId, s, o.gone, client) });
         if (!isOpen(can, soon)) throw new HttpError(409, "That can’t change now");
         if (putSafe(s, t, can, pg, ctx!)) on.push(t);
         continue;

@@ -21,8 +21,8 @@ export interface OnNow {
   pg: PageFacts;
   /** The last that's aired or been played. */
   gone: number;
-  /** The most anybody has put on one answer, and on one episode's. */
-  bets: { one: number; night: number };
+  /** The most anybody has put on one answer in what's been played, and on one episode's; and the questions somebody has answered. */
+  answers: { one: number; night: number; asked: ReadonlySet<string> };
 }
 type Can = boolean | Held | null;
 
@@ -62,29 +62,34 @@ export const SAFE: Record<string, (o: OnNow) => Can> = {
     return only.length > 1 ? { only } : null;
   },
   // The most a bet can be, down to the most anybody has made.
-  "bank.most": (o) => (o.spec.score?.bank ? { min: Math.max(1, o.bets.night) } : null),
-  "stake.most": (o) => ((o.spec.ask ?? []).some((q: Spec) => typeof q.wager === "number") ? { min: Math.max(1, o.bets.one) } : null),
+  "bank.most": (o) => (o.spec.score?.bank ? { min: Math.max(1, o.answers.night) } : null),
+  "stake.most": (o) => ((o.spec.ask ?? []).some((q: Spec) => typeof q.wager === "number") ? { min: Math.max(1, o.answers.one) } : null),
   // One more question, asked from the next episode. (A game with lives or knockouts goes by who got one wrong: a new one is a new way out.)
   another: (o) => !!StateLogic.piecesOf(o.s).hasQuestions && !o.spec.score?.lives && !o.spec.rank?.cut && !o.spec.card && (o.spec.ask ?? []).length < 12,
+  // One nobody has answered yet is still to be made: what it asks, what it's worth, or not at all.
+  ask: (o) => {
+    const only = (o.spec.ask ?? []).filter((q: Spec) => !o.answers.asked.has(q.id) && q.answer !== "ticket").map((q: Spec) => q.id as string);
+    return StateLogic.piecesOf(o.s).hasQuestions && !o.spec.card && only.length ? { only } : null;
+  },
 };
 
 /** Whether this game takes any of it now: it's on, whoever's asking runs it, and it's one everybody plays together. (At everybody's own pace there's nobody's "next".) */
 export const changesOn = (s: LeagueState, o: { you: string | null; stage: boolean; started: boolean; over: boolean }): boolean =>
   o.you === "runs" && o.started && !o.over && !o.stage && !StateLogic.StageLogic.on(s) && !StateLogic.GhostLogic.lockedDown(s) && !StateLogic.GhostLogic.ownPace(s);
-/** The most anybody has bet in what's been played: on one answer, and in one episode. */
-export async function betsIn(leagueId: string, s: LeagueState, gone: number, client?: PoolClient): Promise<OnNow["bets"]> {
-  const spec = StateLogic.gameOf(s) as unknown as Spec;
-  if (!spec.score?.bank && !(spec.ask ?? []).some((q: Spec) => typeof q.wager === "number")) return { one: 0, night: 0 };
+/** What anybody has answered (never what they said), and the most that's been bet in what's been played: on one answer, and in one episode. */
+export async function answersIn(leagueId: string, s: LeagueState, gone: number, client?: PoolClient): Promise<OnNow["answers"]> {
   const night = new Map<string, number>();
+  const asked = new Set<string>();
   let one = 0;
-  for (const r of await storedAnswers(leagueId, client)) {
+  for (const r of keepsAnswers(s) ? await storedAnswers(leagueId, client) : []) {
+    asked.add(r.question);
     const stake = Number((r.answer as { stake?: unknown } | null)?.stake) || 0;
     if (!stake || r.episode > gone) continue;
     one = Math.max(one, stake);
     const at = `${r.playerId}:${r.episode}`;
     night.set(at, (night.get(at) ?? 0) + stake);
   }
-  return { one, night: Math.max(0, ...night.values()) };
+  return { one, night: Math.max(0, ...night.values()), asked };
 }
 /** One that says nothing of what it is: who comes in, how it's run. Nobody's points go by it. */
 export const quiet = (t: Tap): boolean => "run" in t || ("set" in t && Array.isArray(t.set) && t.set[0] === "join");
@@ -99,20 +104,21 @@ export function safeOpen(o: OnNow): Open {
   return out;
 }
 
-/** What a tap is on, in the table's words, and what it puts it to. */
-export function safeKey(t: Tap): [key: string, to: unknown] | null {
+/** What a tap is on, in the table's words, and what it puts it to: one of its questions is the question. */
+export function safeKey(t: Tap, spec?: Spec): [key: string, to: unknown] | null {
   if ("put" in t) return [t.put, true];
   if ("take" in t) return t.take.length === 1 ? [t.take[0], false] : null;
   if ("another" in t || "own" in t) return ["another", true];
+  if ("ask" in t || "drop" in t) return ["ask", (spec?.ask ?? [])["ask" in t ? t.ask?.[0] : t.drop]?.id ?? null];
   return tapOn(t);
 }
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-/** Whether a control's own key is in the table, or its change's. */
-export const isSafe = (key: string): boolean => key in SAFE || key.split(".")[0] in SAFE;
+/** Whether it's in the table: by its own key, or as part of a captain, who's in it whole. */
+export const isSafe = (key: string): boolean => key in SAFE || key.startsWith("captain.");
 
 /** One tap of the table's, made on the game as it's stored: by the catalogue, as a new game's is, held to what's still to come. False where it changed nothing. */
 export function putSafe(s: LeagueState, t: Tap, open: Open, pg: PageFacts, ctx: SpecContext): boolean {
-  const [key, to] = safeKey(t) ?? ["", null];
+  const [key, to] = safeKey(t, StateLogic.gameOf(s) as unknown as Spec) ?? ["", null];
   const held = open[key];
   if (held && typeof held === "object") {
     const no = new HttpError(409, "It can’t be put to that now");

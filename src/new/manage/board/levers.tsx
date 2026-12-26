@@ -11,7 +11,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { ArrowRight, ChevronDown, EyeOff, Lock, Pencil } from "lucide-react";
 import * as C from "@/lib/game/start-gallery/index.js";
-import type { Control, PageFacts } from "@/lib/game/start-gallery/index.js";
+import type { Control, PageFacts, Reach } from "@/lib/game/start-gallery/index.js";
 import type { Spec } from "@/lib/game/game-board";
 import { optionOf, sayOf, valueOf } from "@/lib/game/game-levers";
 import type { Held } from "@/lib/game/game-taps";
@@ -100,6 +100,20 @@ function OwnAmount({ v, other, x, onSet, line = false }: { v: number; other: { m
 /** The kinds that are drawn as a list, not as one value. */
 const LISTS: ReadonlySet<Control["kind"]> = new Set(["counts", "amounts", "checklist", "part", "parts", "when", "texts", "text"]);
 
+/** How far something goes, and of that only what it's held to: no less than so much, and of a list of the season's parts only these to put in or take out. */
+function narrowed(reach: Reach, held: Held, v: unknown): Reach {
+  const low = held.min ?? -Infinity;
+  const is = (x: unknown, y: unknown) => JSON.stringify(x) === JSON.stringify(y);
+  const can = (x: unknown) => !held.parts || held.parts.some((y) => is(x, y));
+  return {
+    ...reach,
+    ...(reach.min !== undefined ? { min: Math.max(reach.min, low) } : {}),
+    ...(reach.options ? { options: reach.options.filter(([o]) => typeof o !== "number" || o >= low) } : {}),
+    ...(reach.other ? { other: { ...reach.other, min: Math.max(reach.other.min, low) } } : {}),
+    ...(held.parts ? { only: (reach.only ?? []).filter(can), stuck: (Array.isArray(v) ? v : []).filter((x) => !can(x)) } : {}),
+  };
+}
+
 /** Drawn by the kind of thing it is, and offered only at what this game can really have: the catalogue's own reach (reachOf), or what the server holds it to (`held`). Null where there's
  *  nothing to choose. `alone`: the only one in its sheet, whose title has said its name. `question`: one of the game's questions' own, by its place. */
 export function Lever({ s, pg, change, c, onSet, held = null, fixed = false, moved = 0, question = null, alone = false, bare = false }: { s: Spec; pg: PageFacts; change: string; c: Control; onSet: (v: unknown) => void; held?: Held | null; fixed?: boolean; moved?: number; question?: number | null; alone?: boolean; /** Only what changes it, under a row that's said its name and how it's set (advanced.tsx): no picture, no line of its own. */ bare?: boolean }) {
@@ -108,7 +122,10 @@ export function Lever({ s, pg, change, c, onSet, held = null, fixed = false, mov
   const key = `${change}.${c.id}`;
   const name = sayOf(change, c, board.words, s);
   const v = c.value ?? c.def;
-  const reach = useMemo(() => (fixed || held ? null : question !== null ? C.reachOfQuestion(s, question, c.id, pg) : C.reachOf(s, change, c.id, pg)), [s, change, c.id, pg, fixed, held, question]);
+  // Held, and no further: as far as the catalogue goes, and of that only so much (a game that's on: what's still to come, no less than somebody has bet).
+  const narrows = !!held && !held.only && (held.parts !== undefined || held.max === undefined);
+  const full = useMemo(() => (fixed || (held && !narrows) ? null : question !== null ? C.reachOfQuestion(s, question, c.id, pg) : C.reachOf(s, change, c.id, pg)), [s, change, c.id, pg, fixed, held, narrows, question]);
+  const reach = useMemo(() => (full && narrows ? narrowed(full, held!, v) : full), [full, narrows, held, v]);
   if (fixed) {
     const words = valueOf({ change, c }, board.words);
     if (!words) return null;
@@ -120,7 +137,7 @@ export function Lever({ s, pg, change, c, onSet, held = null, fixed = false, mov
     );
   }
   const presets = AMOUNTS[key];
-  const [min, max, say] = held ? [held.min, held.max, held.say ?? null] : [reach?.min, reach?.max, reach?.say ?? null];
+  const [min, max, say] = held && !narrows ? [held.min, held.max, held.say ?? null] : [reach?.min, reach?.max, reach?.say ?? null];
   if (c.kind === "stepper" && !presets) {
     const n = Number(v);
     const [low, high] = [min ?? n, max ?? n];
@@ -168,7 +185,7 @@ export function Lever({ s, pg, change, c, onSet, held = null, fixed = false, mov
     );
   }
   // An amount: the numbers, and one of your own. A choice: each way drawn, where it can be.
-  let options = (held ? (c.options ?? []).filter(([o]) => !held.only || held.only.includes(o)).map(([o, w]) => [o, w]) : (reach?.options ?? [])) as [unknown, string][];
+  let options = (held && !narrows ? (c.options ?? []).filter(([o]) => !held.only || held.only.includes(o)).map(([o, w]) => [o, w]) : (reach?.options ?? [])) as [unknown, string][];
   let other = reach?.other ?? null;
   if (presets && min != null && max != null) {
     options = presets.filter((n) => n >= min && n <= max).map((n) => [n, String(n)]);

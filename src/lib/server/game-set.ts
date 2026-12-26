@@ -8,7 +8,7 @@ import type { LeagueState } from "@/lib/game/types";
 import { contextOf, leagueBook } from "./answers";
 import { endedThrough } from "./calls";
 import type { EpisodeLockUndo, LockFlags, QuestionsUndo } from "./change-log";
-import { HttpError } from "./db";
+import { HttpError, pool } from "./db";
 import { refused } from "./game-writes";
 import { settleIn, type SeasonPhase } from "./phase-starts";
 import { latestAired, seasonSchedules, type SeasonSchedule } from "./schedule";
@@ -221,7 +221,13 @@ export async function setQuestions(s: LeagueState, leagueId: string, seasonId: s
 /** And exactly as they were: an Undo's (change-log.ts QuestionsUndo). Lines from before the questions themselves were kept have only their ids. */
 export async function questionsBack(s: LeagueState, leagueId: string, seasonId: string, { before, whole }: Pick<QuestionsUndo, "before" | "whole">): Promise<void> {
   if (!whole) return void (await setQuestions(s, leagueId, seasonId, before));
-  if (spanOf(s, (await seasonSchedules([seasonId])).get(seasonId), []).started) throw new HttpError(409, "Its questions are set: the game has started, and answers are in");
+  // (Once it's on, one that was put in goes only while nobody has answered it: game-safe.ts.)
+  const back = new Set((whole as Question[]).map((q) => q.id));
+  const gone = (StateLogic.gameOf(s).ask as Question[]).filter((q) => !back.has(q.id)).map((q) => q.id);
+  if (spanOf(s, (await seasonSchedules([seasonId])).get(seasonId), []).started && gone.length) {
+    const { rows } = await pool.query("SELECT EXISTS (SELECT 1 FROM game_answers WHERE league_id = $1 AND question = ANY($2)) AS answered", [leagueId, gone]);
+    if (rows[0].answered) throw new HttpError(409, "Somebody has answered it already");
+  }
   const { ctx } = await sheetQuestions(s, leagueId, seasonId);
   refused(StateLogic.setGame(s, { ...StateLogic.gameOf(s), ask: whole as Question[] }, { ctx }), 409);
 }

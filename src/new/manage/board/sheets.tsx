@@ -70,12 +70,18 @@ const Pays = ({ q, className = "", size = 22 }: { q: BoardAsk; className?: strin
 );
 /** Every question it asks: a tap opens it, and one more under them. Where only which ones it asks can change (a game on today's settings), each has its switch, and what else this season
  *  could ask is under its own. */
+/** Asked once, and shut as it starts: too late for one that has. */
+const shutAsItStarts = (q: Spec | null | undefined): boolean => !!q && q.asked === "once" && (q.closes ?? "start") === "start";
 export function Questions({ b, pg, open, tap, came, at, onAt }: Part & { at: number | "add" | null; onAt: (to: number | "add" | null) => void }) {
   const board = useBoard();
   const s = b.spec;
   const asks: Spec[] = s.ask ?? [];
-  const edits = isOpen(open, "question");
-  const kinds = useMemo(() => (at === "add" ? C.questionKindsFor(pg).flatMap((k) => { const r = C.addQuestion(s, k.id, pg); return r.added && C.check(r.spec, pg).ok ? [{ id: k.id, name: k.name, index: r.index }] : []; }) : []), [at, s, pg]);
+  // All of them, on a game nobody's moved in. On one that's on, those nobody has answered yet, and one more.
+  const every = isOpen(open, "question");
+  const mine = heldTo(open, "ask")?.only ?? null;
+  const more = (every || isOpen(open, "another")) && !s.card && asks.length < 12;
+  const edits = every || !!mine || more;
+  const kinds = useMemo(() => (at === "add" ? C.questionKindsFor(pg).flatMap((k) => { const r = C.addQuestion(s, k.id, pg); return r.added && (every || !shutAsItStarts(r.question)) && C.check(r.spec, pg).ok ? [{ id: k.id, name: k.name, index: r.index }] : []; }) : []), [at, s, pg, every]);
   if (at === "add")
     return (
       <>
@@ -124,6 +130,15 @@ export function Questions({ b, pg, open, tap, came, at, onAt }: Part & { at: num
     <div className="mb-2 overflow-hidden rounded-[4px] bg-card">
       {asks.map((raw, i) => {
         const q = askOf(raw);
+        if (!every && !mine?.includes(q.id))
+          return (
+            <div key={q.id} className={row}>
+              <AnswerArt q={q} i={i} />
+              <span className="min-w-0 flex-1 text-row font-semibold leading-tight">{q.says}</span>
+              <Pays q={q} />
+              <i className="-mr-1 size-4 flex-none" aria-hidden />
+            </div>
+          );
         return (
           <button key={q.id} type="button" onClick={() => onAt(i)} className={`nd-press ${row}`}>
             <AnswerArt q={q} i={i} />
@@ -133,7 +148,7 @@ export function Questions({ b, pg, open, tap, came, at, onAt }: Part & { at: num
           </button>
         );
       })}
-      {!s.card && asks.length < 12 && (
+      {more && (
         <button type="button" data-another onClick={() => onAt("add")} className="nd-press flex min-h-[54px] w-full items-center gap-2.5 border-t border-border px-3 text-left">
           <span className="grid w-[52px] flex-none place-items-center"><Plus className="size-5" strokeWidth={2.75} aria-hidden /></span>
           <b className="text-row font-bold">Another question</b>

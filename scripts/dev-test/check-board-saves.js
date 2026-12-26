@@ -27,6 +27,8 @@ const { cellsOf, fewOf, mostOf } = jiti("../../src/lib/game/game-board.ts");
 const { withSet } = jiti("../../src/lib/game/board-points.ts");
 const { POINTS_NAMES } = jiti("../../src/lib/game/scoring-worth.ts");
 const { leanedOn, outWay, tapped } = jiti("../../src/lib/game/game-taps.ts");
+const { EXTRAS } = jiti("../../src/lib/game/game-levers.ts");
+const { factsFor, turnsOn } = jiti("../../src/lib/game/block-facts.ts");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-board-saves runs against a local database only");
@@ -71,15 +73,27 @@ function tapsFor(g) {
       const off = ids.find((id) => !leanedOn(g.spec, id));
       if (ids.length > 1 && off) add(key, "one fewer", { asked: ids.filter((id) => id !== off) });
       if (g.offered[0]) add(key, "one more", { asked: [...ids, g.offered[0].id] });
-    } else {
+    } else if (soon(g, key, held)) for (const [to, tap] of soon(g, key, held)) add(key, to, tap);
+    else {
       const [change, control] = key.split(".");
-      const values = only ?? (held.max !== undefined ? Array.from({ length: held.max - (held.min ?? 1) + 1 }, (_, i) => (held.min ?? 1) + i) : (C.reachOf(g.spec, change, control, C.pageFacts(g.page, {})).options ?? []).map(([v]) => v));
+      const values = only ?? (held.max !== undefined ? Array.from({ length: held.max - (held.min ?? 1) + 1 }, (_, i) => (held.min ?? 1) + i) : (C.reachOf(g.spec, change, control, factsOf(g)).options ?? []).map(([v]) => v).filter((v) => typeof v !== "number" || v >= (held.min ?? -Infinity)));
       for (const v of some(values.length ? values : range(g, change, control))) add(key, v, { set: [change, control, v] });
     }
   }
   return out;
 }
-const range = (g, change, control) => { const r = C.reachOf(g.spec, change, control, C.pageFacts(g.page, {})); return r.min == null ? [] : Array.from({ length: r.max - r.min + 1 }, (_, i) => r.min + i); };
+const factsOf = (g) => factsFor(C, g.page, g.season, { sport: g.facts.sport ?? null, on: turnsOn(g.spec, g.facts.sport ?? null), pace: g.run.pace });
+const EXTRA = new Set(EXTRAS.map(([id]) => id));
+/** What a game that's on takes of the catalogue's (game-safe.ts): something put in, or taken out; parts of the season still to come; a question more, and one nobody's answered. Null: a plain control. */
+function soon(g, key, held) {
+  const pg = factsOf(g);
+  if (key === "another") { const k = C.questionKindsFor(pg).find((x) => { const r = C.addQuestion(g.spec, x.id, pg); return r.added && !(r.question.asked === "once" && (r.question.closes ?? "start") === "start") && C.check(r.spec, pg).ok; }); return k ? [["in", { another: k.id }]] : []; }
+  if (key === "ask") { const at = g.spec.ask.findIndex((q) => q.id === held.only[0]); return typeof g.spec.ask[at].points === "number" ? [["worth more", { ask: [at, "points", g.spec.ask[at].points + 1] }]] : []; }
+  if (held.parts) { const [change, control] = key.split("."); const v = C.controlsFor(g.spec, change, pg).find((x) => x.id === control)?.value ?? []; return [held.parts[0], held.parts.at(-1)].map((x) => [x, { set: [change, control, v.some((y) => same(x, y)) ? v.filter((y) => !same(x, y)) : [...v, x]] }]); }
+  if (EXTRA.has(key)) return C.changeById(key).on(g.spec, pg) ? [["out", { take: [key] }], ...(key === "captain" ? [[3, { set: ["captain", "times", 3] }]] : [])] : [["in", { put: key }]];
+  return null;
+}
+const range = (g, change, control) => { const r = C.reachOf(g.spec, change, control, factsOf(g)); return r.min == null ? [] : Array.from({ length: r.max - r.min + 1 }, (_, i) => r.min + i); };
 /** What the block says of a game, part for part. */
 const block = (g) => cellsOf(g.spec, g.season, { ...g.facts, strict: g.run.pace === "strict" }).map((c) => [c.id, c.name, c.draw]);
 
@@ -100,8 +114,11 @@ function tapBack(g, key) {
   if (key === "out") return outWay(g.spec) === "windows" ? null : { out: outWay(g.spec) };
   if (key.startsWith("span.")) return { span: { [key.slice(5)]: g.spec.span?.[key.slice(5)] ?? (key === "span.to" ? null : 1) } };
   if (key === "asked") return { asked: g.spec.ask.map((q) => q.id) };
+  if (key === "another") return { drop: g.spec.ask.length };
+  if (key === "ask") return null;
+  if (EXTRA.has(key)) return C.changeById(key).on(g.spec, factsOf(g)) ? null : { take: [key] };
   const [change, control] = key.split(".");
-  return { set: [change, control, C.controlsFor(g.spec, change, C.pageFacts(g.page, {})).find((c) => c.id === control)?.value] };
+  return { set: [change, control, C.controlsFor(g.spec, change, factsOf(g)).find((c) => c.id === control)?.value] };
 }
 /** Everybody's points and place in what's been played, as the stored game has it. */
 function tableOf(state) {
@@ -145,7 +162,7 @@ async function main() {
       for (const t of taps) {
         const what = `${g.id} ${first.name}: ${t.key} to ${JSON.stringify(t.to)}`;
         const batch = crypto.randomUUID();
-        const drawn = tapped(C, first, t.tap, C.pageFacts(first.page, {}));
+        const drawn = tapped(C, first, t.tap, factsOf(first));
         const r = await runs.tap(g.leagueId, [t.tap], batch);
         check(r.status === 200, what, `${r.status} ${JSON.stringify(r.body)}`);
         if (r.status !== 200) continue;
@@ -182,8 +199,12 @@ async function main() {
       if (first.open.points) await scorings(g, first, callers.get(g.user), runs, stored);
       console.log(`${g.id.padEnd(5)} ${first.name}: ${taps.length} taps on ${Object.keys(first.open).length} open, ${done} changed something and undone`);
       // What isn't open: whichever way it's asked for.
-      const shut = [{ set: ["size", "each", 9] }, { set: ["draft", "own", "shared"] }, { put: "captain" }, { take: ["captain"] }, { drop: 0 }, { another: "winner" }, { ask: [0, "points", 9] }, { set: ["what", "by", "place"] }, { span: { to: 0 } }, { set: ["size", "n", 99] }, { out: "windows" }, { set: ["join", "join", "anybody"] }, { run: ["pace", "own"] }, { run: ["lock", "nailed"] }, { run: ["hidden", "yes"] }, { run: ["frozen", true] }, {}, { set: "size" }, { set: ["lock", "closes", "weekly"] }, { set: ["waivers", "feel", "casual"] }];
-      for (const tap of shut) {
+      const shut = [{ set: ["size", "each", 9] }, { set: ["draft", "own", "shared"] }, { put: "captain" }, { take: ["captain"] }, { drop: 0 }, { another: "winner" }, { ask: [0, "points", 9] }, { set: ["what", "by", "place"] }, { span: { to: 0 } }, { set: ["size", "n", 99] }, { out: "windows" }, { set: ["join", "join", "anybody"] }, { run: ["pace", "own"] }, { run: ["lock", "nailed"] }, { run: ["hidden", "yes"] }, { run: ["frozen", true] }, {}, { set: "size" }, { set: ["lock", "closes", "weekly"] }, { set: ["waivers", "feel", "casual"] },
+        // (What's been played: an episode counting double after the fact, what a captain that's scored was worth.)
+        ...(first.is === "on" ? [{ set: ["times", "on", [1]] }, { set: ["times", "when", "episode"] }] : [])];
+      const mine = first.open.ask?.only?.includes(first.spec.ask?.[0]?.id);
+      const taken = (t) => ("put" in t && first.open[t.put]) || ("take" in t && first.open[t.take[0]]) || ("another" in t && first.open.another) || (("ask" in t || "drop" in t) && mine);
+      for (const tap of shut.filter((t) => !taken(t))) {
         const r = await runs.tap(g.leagueId, [tap]);
         check(r.status >= 400 && r.status < 500, `${g.id}: ${JSON.stringify(tap)} isn't something it can be changed to`, `${r.status}`);
       }
