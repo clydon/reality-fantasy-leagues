@@ -4,6 +4,8 @@
 export interface MakeTarget {
   league: string;
   event: string;
+  /** Take a sip on it, where it's opened from its watch along (src/new/sip). */
+  sip?: () => void;
 }
 
 let current: { t: MakeTarget | null; n: number } = { t: null, n: 0 };

@@ -3,7 +3,7 @@
 // Every kind of game, drawn as the thing you'd do in it (docs/design-round/game-board-shape.md): filled to the edges, no words but a number, the people the season's own and the couch
 // yours (cast.ts says who). One drawing at every size: `z` scales what isn't a picture. A kind with none here fails tests/covers.test.js.
 import { Fragment, type ComponentType, type ReactNode } from "react";
-import { ArrowDown, ArrowRight, ArrowUp, Eye, Mic, RefreshCw, Trophy, Tv } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUp, Eye, GlassWater, Mic, RefreshCw, Trophy, Tv } from "lucide-react";
 import { Badge, Big, Chips, Foot, Gone, Heart, Num, Pick, Plate, Row, Team, Tick, useCovers, useField, usePoints, useTheirs, You } from "./parts";
 
 export interface DrawProps {
@@ -335,6 +335,24 @@ const host: Draw = ({ z }) => (
     <You i={0} size={z(56)} />
     <span className="absolute -bottom-1 -right-2 grid place-items-center rounded-full bg-foreground text-background" style={{ width: z(28), height: z(28) }}>
       <Mic style={{ width: z(16), height: z(16) }} strokeWidth={2.75} />
+    </span>
+  </span>
+);
+// A thing each, and the glass.
+const sip: Draw = ({ z }) => (
+  <span className="flex size-full items-stretch gap-[4%] p-[7%]">
+    <span className="flex min-w-0 flex-1 flex-col justify-center" style={{ gap: z(4) }}>
+      {[86, 62, 74].map((w, i) => (
+        <span key={i} className="flex items-center rounded-[3px] bg-foreground/[.16]" style={{ gap: z(5), padding: z(3) }}>
+          <You i={i} size={z(20)} />
+          <span className="min-w-0 flex-1">
+            <i className="block rounded-[1px] bg-foreground/60" style={{ height: z(4), width: `${w}%` }} />
+          </span>
+        </span>
+      ))}
+    </span>
+    <span className="grid w-[36%] place-items-center">
+      <GlassWater style={{ width: z(46), height: z(46) }} strokeWidth={1.75} />
     </span>
   </span>
 );
@@ -836,7 +854,7 @@ const bracket: Draw = ({ z }) => (
 );
 
 export const DRAW: Record<string, Draw> = {
-  draft, few, fantasy, h2h, outlast, out, pool, three, scores, yards, ou, line, bets, winner, margin, every, wins, parlay, own, teams, traitors, majority, coop, cap, host, lives, guillotine, auction, bestball, seasonpred, race, market, picks, norepeat, objectives,
+  draft, few, fantasy, h2h, outlast, out, pool, three, scores, yards, ou, line, bets, winner, margin, every, wins, parlay, own, teams, traitors, majority, coop, cap, host, sip, lives, guillotine, auction, bestball, seasonpred, race, market, picks, norepeat, objectives,
   beatbot, solo, props, calls, confidence, bootorder, pairs, most, split, seal, callearly, spread, reverse, bounty, onemoment, h2hpicks, halves, redraft, hat, double, pot, jackpot, keeper, twovone, minis, twoshows, bingo, live, quote, trivia, squares, weeks, cats, bracket,
 };
 /** The catalogue's own ids (a show's, a sport's), and a matchup's own (`mk-`), for the drawings above; any other goes by its own. */

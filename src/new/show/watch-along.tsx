@@ -141,6 +141,11 @@ import { useOpenReveal, useRevealAsk } from "./reveal";
 import { movedIn, moveWordOf, paceReveal, TeamFirst, teamlessFor, usePaceReveal } from "./pace-plate";
 import { SeenAlready, useSeenAlready } from "./seen-already";
 import { buzz } from "./buzz";
+import { SipFoot } from "../sip/foot";
+import { SipEnd } from "../sip/end";
+import { SipRow } from "../sip/door";
+import { openSip } from "../sip/host";
+import { heardSip, type SipPlace } from "../sip/table";
 
 // Watch along (docs/PLAN-new-design.md step 13 part 1; the mock's index.html openWatch and watching.js's wrap of it): the one name
 // for watching with the couch. A layer over the show space (`?page=watch&ep=N`, so the hub and a link open it too): start it when
@@ -351,6 +356,10 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const { waiting: unsent, all: unanswered } = useOutbox();
   const calls = useMemo(() => withUnsent(callsRead, unanswered), [callsRead, unanswered]);
   const [makeOpen, setMakeOpen] = useInHand("make", false, isYes);
+  // Take a sip (src/new/sip): the calls' read brings it.
+  const sipPlace = useMemo<SipPlace>(() => ({ seasonId, n, couchId }), [seasonId, n, couchId]);
+  useEffect(() => heardSip(sipPlace, callsRead?.sip), [sipPlace, callsRead]);
+  const [typing, setTyping] = useState(false);
   const [undone, setUndone] = useState(0);
   const [callBusy, setCallBusy] = useState(false);
   // Opened from a Make a game door (Tonight, the Games tab): the sheet opens once you're watching (the Start sheet first if you
@@ -1922,6 +1931,19 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     panels.cast = <CastPanel sc={sc} results={shown} n={n} onOpen={(name) => drill.open({ kind: "cast", name })} onStats={() => lookInto("stack", "cast")} />;
   }
   const stopText = typeof sp.stop === "number" ? "Overview open" : shelf.open ? "Overview" : "Chat largest";
+  const sipOn = { seasonId, art: header.show.backdropUrl || header.show.artUrl, name: showName };
+  const openDeal = () => {
+    setMakeOpen(false);
+    openSip({
+      place: sipPlace,
+      name: showName,
+      when: epName(show.words, n),
+      on: sipOn,
+      couch: (show.couch?.members ?? []).map((m) => ({ id: m.userId, name: m.name })),
+      at: () => clockAt(clockRef.current, wallClock()),
+      onWatch: () => void loadCallsRef.current(),
+    });
+  };
 
   return (
     <Layer className={paused || ad ? "nd-wa-paused" : ""}>
@@ -2180,6 +2202,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
       {/* The bar (W1): Score it at the thumb (the screen's one yellow), the chat's input with its GIF chip that turns into send as
           you type, and the game button. A show with nothing to score has the chat's filter at its left, as on sports. The start and
           the end are panels of their own. */}
+      {phase === "on" && !preAir && <SipFoot place={sipPlace} at={pos} hidden={typing || stagesOpen} onUp={() => !sp.looking && shelf.open && closeShelf()} />}
       {/* One you're past, said to friends who may not be: the same warning its page gives. (That nobody hears you is said on the talk's edge.) */}
       {phase === "on" && !toYourself && info?.scope === "couch" && show.seenThrough != null && show.seenThrough > n && <WhoItReaches show={show} n={n} mark={show.seenThrough} className="relative z-20 flex-none border-t border-border bg-background px-4 pt-2" />}
       {phase === "on" && (
@@ -2190,7 +2213,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
           e.preventDefault();
           void send();
         }}
-        className="relative z-20 flex flex-none items-center gap-2 border-t border-border bg-background px-3 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-2 [[data-behind]+&]:border-t-0"
+        className="relative z-20 flex flex-none items-center gap-2 border-t border-border bg-background px-3 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-2 [[data-behind]+&]:border-t-0 [[data-sip-foot]+&]:border-t-0"
       >
         {sc || preAir ? (
           <ScorePill
@@ -2216,6 +2239,8 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
             maxLength={TEXT_MAX}
             onChange={(e) => setText(e.target.value)}
             disabled={phase !== "on"}
+            onFocus={() => setTyping(true)}
+            onBlur={() => setTyping(false)}
             placeholder={toYourself ? "Say something…" : "Tell your friends…"}
             aria-label="Chat at this moment"
             enterKeyHint="send"
@@ -2232,10 +2257,12 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
           )}
         </span>
         {!sc && !scAsked && !preAir && <i aria-hidden className="size-11 flex-none rounded-full bg-card" />}
-        {sc && !preAir && (
+        {(sc || scAsked) && !preAir && (
           <GameButton
             bar
             onClick={() => {
+              // (With no rulebook there's nothing to call: only this.)
+              if (!sc) return openDeal();
               setMakeOpen(true);
               void loadCalls();
             }}
@@ -2322,6 +2349,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         onStart={makeCall}
         solo={!couchId}
         undone={undone}
+        top={<SipRow place={sipPlace} onOpen={openDeal} />}
         onEvery={() => {
           setMakeOpen(false);
           openStartGame({ seasonId, couchId, length: "next" });
@@ -2347,6 +2375,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         />
       )}
 
+      <SipEnd place={sipPlace} over={phase === "end"} name={`${showName} · ${epName(show.words, n)}`} on={sipOn} />
       {drill.sheets}
       <GifSheet
         open={sheet === "gif"}

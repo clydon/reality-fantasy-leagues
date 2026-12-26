@@ -74,12 +74,15 @@ const INSTALLED = args.includes("--installed");
 const ONE_CHAT = fs.existsSync(path.join(ROOT, "src/new/screens/couch-chat.tsx"));
 /** A friend's four letters, at the top of the site (since a couch's watch along has had them): app/(new)/letters/[letters], which asks who they are before it's drawn. */
 const LETTERS = fs.existsSync(path.join(ROOT, "src/new/welcome/letters-door.tsx"));
+/** Take a sip, over a watch along. */
+const SIP = fs.existsSync(path.join(ROOT, "src/new/sip/host.tsx"));
 /** The nights kept from a party (docs/PLAN-guests.md), and what tells a party who's signed in on this phone. */
 const PARTIES = fs.existsSync(path.join(ROOT, "src/new/party/page.tsx"));
 const ENTRY = `
   ${PARTIES ? 'import { PartiesPage } from "@/new/party/page"; import { BackToIt } from "@/new/party/back"; import { PartyWord } from "@/new/party/left-word";' : ""}
   ${LETTERS ? 'import { LettersDoor, LettersShut, StraightIn } from "@/new/welcome/letters-door"; import { PassReturn } from "@/new/sports/pass-return";' : ""}
   ${OUTBOX ? 'import { OutboxHost } from "@/new/outbox";' : ""}
+  ${SIP ? 'import { SipSheets } from "@/new/sip/host";' : ""}
   ${INSTALLED ? 'import { PhoneBack } from "@/new/app/phone-back"; import { RememberPage } from "@/new/last-page";' : ""}
   import { createRoot } from "react-dom/client";
   import { Suspense, useEffect, useState } from "react";
@@ -198,7 +201,7 @@ const ENTRY = `
         <CouchSheets /><WatchingSheets /><ShowOptionsHost /><SportsSheets />
         <Suspense fallback={null}><SportLivePage /></Suspense>
         ${LETTERS ? "<Suspense fallback={null}><PassReturn /></Suspense>" : ""}
-        <StartGameSheets /><QuestionSheets /><PlanSheets /><BingoSheets /><CallSheets /><PollSheets /><EpisodeGifSheets /><TriviaSheets />
+        <StartGameSheets /><QuestionSheets /><PlanSheets /><BingoSheets /><CallSheets /><PollSheets /><EpisodeGifSheets /><TriviaSheets />${SIP ? "<SipSheets />" : ""}
       </KeptReads></SessionProvider>
     )}</App></NewShell></MotionProvider></QueryProvider></Router>
   );`;

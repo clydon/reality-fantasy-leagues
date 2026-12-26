@@ -124,7 +124,7 @@ function start(who: string) {
 /** What answers a call: said before anything's heard of how it went. */
 const CALLS = ["mid", "call"] as const;
 /** The watch alongs' own reads and heartbeats. */
-const WATCHING = /^\/api\/(night\/|seasons\/[^/]+\/watch\b|sports\/(midgame|league\/chat)\b|screen\?.*%2Fwatch\b)/;
+const WATCHING = /^\/api\/(night\/|seasons\/[^/]+\/watch\b|sports\/(midgame|sip|league\/chat)\b|screen\?.*%2Fwatch\b)/;
 /** One of those that never comes back is given up, so the next can ask; a shared clock's sooner, since a pause minutes late would stop everybody. */
 const READ_MS = 20_000;
 const SHARED_MS = 8_000;

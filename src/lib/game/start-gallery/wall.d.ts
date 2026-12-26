@@ -15,6 +15,8 @@ export interface WallKind {
   bots: number;
   /** The number on its cover, where it has one. */
   n: number | null;
+  /** What else it's called, for finding it, where it isn't one of the catalogue's. */
+  aka?: string[];
 }
 export interface Wall {
   groups: { id: string; name: string; n: number }[];
@@ -22,8 +24,8 @@ export interface Wall {
 }
 type Verdict = { state: string; need?: number; bots?: number } | undefined;
 export type SportLen = "season" | "week" | "game";
-export function showWall(o: { bases: Base[]; state: (id: string) => Verdict; one?: boolean; each?: string; own?: boolean; playing?: Set<string>; /** Somebody's voted out on it (PageFacts.results); said of every show that isn't told otherwise. */ goes?: boolean }): Wall;
-export function sportWall(o: { bases: Base[]; state: (id: string) => Verdict; away?: (id: string) => boolean; week?: (id: string) => boolean; len: SportLen; daily?: boolean; theirs?: boolean; made?: (Pick<WallKind, "id" | "group" | "name" | "line"> & Partial<WallKind>)[]; own?: boolean; playing?: Set<string> }): Wall;
+export function showWall(o: { bases: Base[]; state: (id: string) => Verdict; one?: boolean; each?: string; own?: boolean; playing?: Set<string>; /** Somebody's voted out on it (PageFacts.results); said of every show that isn't told otherwise. */ goes?: boolean; /** There's an episode to watch along, so take a sip's there. */ sip?: boolean }): Wall;
+export function sportWall(o: { bases: Base[]; state: (id: string) => Verdict; away?: (id: string) => boolean; week?: (id: string) => boolean; len: SportLen; daily?: boolean; theirs?: boolean; made?: (Pick<WallKind, "id" | "group" | "name" | "line"> & Partial<WallKind>)[]; own?: boolean; playing?: Set<string>; /** Take a sip, on a real game. */ sip?: boolean }): Wall;
 export function findKinds(q: string, kinds: WallKind[], bases: Base[]): WallKind[];
 export function oftenOf(effort: string | undefined, each: string): string;
 export const KIND_ORDER: string[];

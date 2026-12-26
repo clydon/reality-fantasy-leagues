@@ -169,7 +169,7 @@ const triesOf = (offers: Offer[]) => {
  * Every kind of game. A square opens its setup (its answers, yours tapped in it or later on the card, how long answers stay open, who
  * settles it, More rules, the summary over Start it). Back goes from the setup to the menu, keeping what was set on that square.
  */
-export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, onEvery, solo = false, undone = 0 }: { open: boolean; onClose: () => void; read: CallsRead | null; sc: ScoreIt | null; episode: number; at: number; onStart: (b: MakeCallBody) => Promise<boolean>; onEvery?: () => void; solo?: boolean; undone?: number }) {
+export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, onEvery, top = null, solo = false, undone = 0 }: { /** Something else to start here, over the squares. */ top?: React.ReactNode; open: boolean; onClose: () => void; read: CallsRead | null; sc: ScoreIt | null; episode: number; at: number; onStart: (b: MakeCallBody) => Promise<boolean>; onEvery?: () => void; solo?: boolean; undone?: number }) {
   const [chip, setChip] = useState<Chip>("now");
   // The square open: an offer's id, or your own ("own", "own-ou" from Over/under, "own-people" from Call it): each keeps its own setup.
   const [picked, setPicked] = useState<string | null>(null);
@@ -352,6 +352,7 @@ export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, o
         </Group>
       ) : !o ? (
         <div data-call-menu={at0} className="flex flex-col">
+          {top && <div className="mb-3">{top}</div>}
           {own && <SayIt value={typed} onChange={setTyped} onGo={sayGo} tries={triesOf(calls)} fieldRef={field} placeholder="Ask the couch something" label="Ask the couch something: it becomes your own question" />}
           <MenuChips chips={chips.map((c) => ({ id: c.id, name: c.name, n: null }))} value={at0} onPick={(id) => setChip(id as Chip)} />
           {!read ? (

@@ -8,7 +8,7 @@
 export interface Errand {
   /** Made on the phone, the same for every try. */
   key: string;
-  /** What it is, for whoever says how it went: "mid", "call", "said", "score", "result", "lock", "say", "unsay". */
+  /** What it is, for whoever says how it went: "mid", "call", "said", "score", "result", "lock", "say", "unsay", "sip", "unsip". */
   kind: string;
   /** What it settles: a later one for the same takes its place while it's still here, but for an answer to a call (EACH). */
   slot: string | null;

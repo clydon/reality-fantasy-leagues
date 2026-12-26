@@ -39,6 +39,7 @@ import { Face } from "../show/parts";
 // builds the spec on the server from the choice), the couch hears after the 10-second Undo, and your pick or your call opens here.
 // Over the squares, while the game's on: the best call to make right now, one tap (best-call.tsx).
 
+import { SipRow } from "../sip/door";
 
 type Chip = "now" | "call" | "ou" | "players" | "score";
 const CHIPS: { id: Chip; label: string }[] = [
@@ -179,6 +180,11 @@ export function MakeGame({ target, onClose }: { target: MakeTarget; onClose: () 
           <p className="text-row text-muted-foreground">This game is over: nothing left to make a game on.</p>
         ) : view === "menu" ? (
           <>
+          {target.sip && (
+            <div className="mb-3">
+              <SipRow place={{ league, event, couchId: couch?.id ?? null }} onOpen={() => (onClose(), target.sip!())} />
+            </div>
+          )}
           {best && game && ordered.length === 2 && at.status === "in" && <BestCall league={league} event={event} game={game} sides={ordered as Side[]} moment={behind ? m : Infinity} now={M.now} couchId={couch?.id ?? null} onMade={onClose} />}
           <Menu chip={chip} setChip={setChip} squares={shown} onOpen={(s, slot) => open(s.d, slot === "player" ? "player" : "setup")} slotText={(s, slot) => slotText(s.d, slot)} tile={(s, slot) => tileOf(s.d, slot)} loading={!game} />
           </>

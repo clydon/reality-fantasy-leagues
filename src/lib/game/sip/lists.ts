@@ -72,7 +72,7 @@ const HAS: Record<Has, ListCard[]> = {
   ],
   teams: [
     ["Somebody says “as a team”", 3, "team"],
-    ["Somebody says “communication”", 2, "team"],
+    ["Somebody blames the other side", 2, "team"],
     ["Two people on one side argue", 2, "argue"],
     ["Everybody puts a hand in", 1, "team"],
   ],

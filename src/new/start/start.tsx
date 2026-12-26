@@ -12,7 +12,7 @@ import type { CastStats } from "@/lib/game/cast-stats";
 import { locksByGame } from "@/lib/game/spans";
 import { eastDay } from "@/lib/sports/hold";
 import { fromTeams } from "@/lib/sports/game-ways";
-import { useHome, useSeasonStats, type WizardOptions } from "../data";
+import { useHome, useSeasonStats, useWatchCard, type WizardOptions } from "../data";
 import { baseOfGame, communityOf, epOf, say, type HowLong, type Span } from "../couch/gallery-bold/model";
 import { nextGame, useTeamMarks, type Mark } from "../couch/gallery-bold/sport";
 import { keyOf, savedRows, useSaved, useToggleSaved } from "../couch/gallery-bold/saved";
@@ -29,7 +29,7 @@ import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { MatchOne, type MatchDraft } from "./match";
-import type { MatchGame } from "./match-game";
+import { matchName, type MatchGame } from "./match-game";
 import { One, type OneProps } from "./one";
 import { AskIt, canAsk, Moments, NO_ASK, withAsk, type OwnAsk } from "./own";
 import { SeasonOne, type SeasonAsk } from "./season-one";
@@ -38,6 +38,9 @@ import { alone, boardOf, movedTo, openToAll, settingOf, spanOf, type Door, type 
 import { showLengths } from "./lengths";
 import { ShowWall, type StartWallProps, type Verdict, type WallAt } from "./show-wall";
 import { SportWall } from "./sport-wall";
+import { SipDeal } from "../sip/deal-page";
+import { gameDay } from "../sip/when";
+import { useOpenSportLive } from "../sports/live-open";
 import { WallStop, WallWaiting } from "./stop";
 import { useOn } from "./use-on";
 import { useStart } from "./use-start";
@@ -123,10 +126,11 @@ export function StartGame(p: StartProps) {
 }
 
 /** What's over the wall, the last of them on top. */
-type Page = { k: "one" } | { k: "own" } | { k: "words" } | { k: "match"; of: MatchDraft; game: MatchGame & { id: string } } | { k: "season"; ask: SeasonAsk };
+type Page = { k: "sip" } | { k: "one" } | { k: "own" } | { k: "words" } | { k: "match"; of: MatchDraft; game: MatchGame & { id: string } } | { k: "season"; ask: SeasonAsk };
 
 function Started({ open, onOpenChange, on, start, waiting }: { open: boolean; onOpenChange: (o: boolean) => void; on: On; start: StartCtx; waiting: boolean }) {
   const { gm, o, input, sport } = on;
+  const nav = useNav();
   const { data: home } = useHome();
   const pg = input.pg;
   const bases = sport ? sport.bases : gm.BASES;
@@ -300,12 +304,31 @@ function Started({ open, onOpenChange, on, start, waiting }: { open: boolean; on
 
   // ---------- drawn ----------
   const invite = input.couch.id ? () => openCouchSheet({ kind: "invite", couchId: input.couch.id! }) : undefined;
+  // Take a sip: on the episode you'd watch along next, or the game it's on. It's no game of the engine's: its deal is all there is to it.
+  const night = useWatchCard(input.seasonId, input.couch.id, !sport).data?.episode ?? null;
+  const openLive = useOpenSportLive();
+  const sipping = sport ? !!game?.id : !!night;
+  const sipPage = (isOpen: boolean, over: ReactNode) => {
+    const couch = (home?.couches.find((c) => c.id === input.couch.id)?.members ?? []).map((m) => ({ id: m.userId, name: m.name }));
+    const at = { open: isOpen, onClose: back, over, couch };
+    if (sport)
+      return game?.id ? (
+        <SipDeal {...at} place={{ league: sport.league, event: game.id, couchId: input.couch.id }} name={matchName(game, marks)} when={gameDay(game.at ?? null)} on={{ league: sport.league }} onWatch={() => (onOpenChange(false), openLive(sport.league, game.id!))} />
+      ) : null;
+    if (!night) return null;
+    const art = here?.show.backdropUrl || here?.show.artUrl || o.artUrl;
+    return (
+      <SipDeal {...at} place={{ seasonId: input.seasonId, n: night, couchId: input.couch.id }} name={input.show} when={epOf(input, night, "long")} on={{ seasonId: input.seasonId, art: art ?? null, name: input.show }} onWatch={() => (onOpenChange(false), nav.push(paths.watch(input.seasonId, night)))} />
+    );
+  };
   const shared: Pick<OneProps, "starting" | "people" | "marks" | "onInvite"> = { starting, people, marks, onInvite: invite };
   const onStarts: OneProps["onStarts"] = (to) => (start.setCatchUp(to.catchUp), start.setLate(to.late));
   const pageOf = (page: Page, i: number, over: ReactNode): ReactNode => {
     const isOpen = open && stack.length > i;
     const props = { ...shared, open: isOpen, onBack: back, on, waiting, late, onStarts, over };
     switch (page.k) {
+      case "sip":
+        return sipPage(isOpen, over);
       case "one": {
         if (!x) return null;
         const lead = (
@@ -351,6 +374,7 @@ function Started({ open, onOpenChange, on, start, waiting }: { open: boolean; on
       ) : null,
     onMake: (words) => (askFor(on, words), push({ k: "words" })),
     onOwn: () => openOwn(sport ? undefined : runOf(at.len)),
+    onSip: sipping ? () => push({ k: "sip" }) : null,
     seats,
     shelves,
     playing,

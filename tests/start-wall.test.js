@@ -112,3 +112,18 @@ test("a sport played most days says Daily, a weekly one Weekly", () => {
   assert.equal(sport("football/nfl", "season").kinds.find((k) => k.id === "sp-league").often, "Weekly");
   assert.equal(sport("football/nfl", "season").kinds.find((k) => k.id === "sp-bestball").often, "Once");
 });
+
+test("take a sip is there for one night, on every show and sport, and found by what anybody'd call it; never over a season", () => {
+  const show = (o) => W.showWall({ bases: C.BASES, state: () => ({ state: "plays" }), sip: true, ...o });
+  const one = show({ one: true });
+  assert.ok(ids(one).includes("sip"));
+  assert.ok(ids(one).indexOf("sip") < 8, "near the top");
+  assert.equal(one.groups.reduce((n, g) => n + g.n, 0), one.kinds.length);
+  assert.ok(!ids(show({ one: false })).includes("sip"));
+  assert.ok(!ids(show({ one: true, sip: false })).includes("sip"), "nothing to watch along: nothing to sip to");
+  for (const q of ["drinking game", "drinking", "sip"]) assert.equal(W.findKinds(q, one.kinds, C.BASES)[0].id, "sip", q);
+  for (const league of LEAGUES) {
+    assert.ok(ids(sport(league, "game", { sip: true })).includes("sip"), league);
+    for (const len of ["season", "week"]) assert.ok(!ids(sport(league, len, { sip: true })).includes("sip"), `${league} ${len}`);
+  }
+});
