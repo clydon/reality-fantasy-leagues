@@ -1,0 +1,84 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
+// Dev-only: the faces people make (src/lib/face, src/lib/faces.ts), many to a picture, to see what doesn't sit right after a part's added or moved. No browser and no server: each
+// is drawn as the app draws it and set by sharp, which takes seconds. Look at what comes out: a part that floats, is cut, or reads as another at 22 px is what it's for.
+//
+//   node scripts/dev-test/faces-grid.js tops|eyes|mouths [--from=0 --to=99] [--bases=cat,tv]    each of them (across) on every base (down), the rest plain
+//   node scripts/dev-test/faces-grid.js dealt [--n=60] [--size=64]                                what sixty people who never made one are dealt
+//   node scripts/dev-test/faces-grid.js robots                                                     the party's computers and the app's, at every size they're shown at
+//   node scripts/dev-test/faces-grid.js colors                                                     one face in all twenty-one
+//   node scripts/dev-test/faces-grid.js cast                                                       six people at 96, 54, 32, 28 and 22, square and round
+//   --look=dots: everything in its own colors.   --out=<file.png> (.ui-atlas/faces/<what>.png)
+const fs = require("fs");
+const path = require("path");
+const sharp = require("sharp");
+const ROOT = path.join(__dirname, "..", "..");
+const jiti = require("jiti")(__filename, { alias: { "@": path.join(ROOT, "src") } });
+const D = jiti("../../src/lib/face/draw.ts");
+const F = jiti("../../src/lib/faces.ts");
+const P = jiti("../../src/lib/people.ts");
+
+const [what = "cast", ...args] = process.argv.slice(2);
+const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);
+const LOOK = arg("look", D.LOOK);
+const OUT = path.resolve(arg("out", path.join(".ui-atlas", "faces", `${what}.png`)));
+const hue = (i) => P.SPREAD[((i % 21) + 21) % 21];
+
+/** Rows of cells: a face ({ seed, colour, size, round }), a word, or nothing. */
+async function sheet(rows, gap = 6) {
+  const at = [];
+  let y = 12, wide = 0;
+  for (const row of rows) {
+    let x = 12;
+    const tall = Math.max(...row.map((c) => c?.size ?? 16));
+    for (const c of row) {
+      if (typeof c === "string") at.push({ x, y, svg: `<svg xmlns="http://www.w3.org/2000/svg" width="112" height="16"><text x="2" y="12" font-family="Segoe UI, sans-serif" font-size="12" fill="#aab3c2">${c}</text></svg>` }), (x += 112 + gap);
+      else {
+        if (c?.seed) at.push({ x, y: y + ((tall - c.size) >> 1), svg: D.svgOf({ ...F.specOf(c.seed, c.colour), skin: c.i % 6, hairColour: c.i % 4 }, c.size, c.round, LOOK), size: c.size, round: c.round });
+        x += (c?.size ?? 112) + gap;
+      }
+    }
+    wide = Math.max(wide, x);
+    y += tall + gap;
+  }
+  const over = await Promise.all(
+    at.map(async ({ x, y: top, svg, size, round }) => {
+      let img = sharp(Buffer.from(svg), { density: 72 * 3 }).resize(size, size, { fit: "inside", withoutEnlargement: !size });
+      if (size) {
+        const r = round ? size / 2 : 3;
+        img = sharp(await img.png().toBuffer()).composite([{ input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><rect width="${size}" height="${size}" rx="${r}"/></svg>`), blend: "dest-in" }]);
+      } else img = sharp(Buffer.from(svg));
+      return { input: await img.png().toBuffer(), left: x, top };
+    })
+  );
+  fs.mkdirSync(path.dirname(OUT), { recursive: true });
+  await sharp({ create: { width: wide + 8, height: y + 8, channels: 4, background: "#0b0e15" } }).composite(over).png().toFile(OUT);
+  console.log(`${OUT} (${wide + 8} x ${y + 8})`);
+}
+
+(async () => {
+  if (["tops", "eyes", "mouths"].includes(what)) {
+    const xs = { tops: D.TOP, eyes: D.EYES, mouths: D.MOUTH }[what].slice(Number(arg("from", "0")), Number(arg("to", "99")));
+    const bases = arg("bases", D.BASES.join()).split(",");
+    const cell = (b, x, i) => ({ seed: [b, what === "tops" ? x : "none", what === "eyes" ? x : "open", what === "mouths" ? x : "smile"].join("."), colour: hue(i * 5 + 2), size: 112, i });
+    return sheet([xs, ...bases.map((b, i) => xs.map((x) => (what === "tops" && !D.topsOf(b).includes(x) ? null : cell(b, x, i))))]);
+  }
+  if (what === "dealt") {
+    const n = Number(arg("n", "60")), size = Number(arg("size", "64"));
+    const ids = Array.from({ length: n }, (_, i) => `person-${i}`), drawn = F.resolveFaces(ids.map((id) => ({ id, face: null })));
+    return sheet(Array.from({ length: Math.ceil(n / 12) }, (_, r) => ids.slice(r * 12, r * 12 + 12).map((id, i) => ({ seed: F.faceSeed(id, drawn.get(id)), colour: P.colourOf(id), size, i }))));
+  }
+  if (what === "robots") {
+    const { COMPUTERS } = jiti("../../src/play/computers.ts");
+    const all = [...COMPUTERS, { face: F.BOT_FACE, colour: null }];
+    return sheet([112, 60, 34, 28, 22].map((size) => all.map((c, i) => ({ seed: c.face, colour: c.colour, size, i }))));
+  }
+  if (what === "colors") return sheet([112, 28].map((size) => P.PALETTE.map((c, i) => ({ seed: "cat.duck.shades.gum", colour: c.hex, size, i }))));
+  if (what === "cast") {
+    const cast = [["tv.egg.happy.smile", "#5089c9"], ["woman.long.starshades.smile", "#e86f9a"], ["toast.beanie.glasses.handlebar", "#f2804b"], ["woman.afro.shades.gum", "#a76bb0"], ["man.viking.sharp.beard", "#8cc3dc"], ["older.duck.side.mustache", "#8db85e"], ["frog.party.open.tongue", "#6c6fd0"], ["man.cowboy.patch.pipe", "#3f5fc0"], ["octopus.jester.movie.grin", "#a2466b"]];
+    return sheet([96, 54, 32, 28, 22].flatMap((size) => [false, true].map((round) => cast.map(([seed, colour], i) => ({ seed, colour, size, round, i })))));
+  }
+  throw new Error(`${what}? See the top of this file.`);
+})().catch((e) => {
+  console.error(e.message);
+  process.exit(1);
+});

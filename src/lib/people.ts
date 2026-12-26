@@ -2,17 +2,40 @@
 // Shared by the server (what a colour may be) and the screens (ui/bars.tsx Avatar). Pure.
 
 /**
- * The colours a face can be, each light enough for the initial's dark ink. Gold and teal left on 2026-11-15 (the user,
- * docs/design-round/decisions.md): gold only ever means "due for you" and teal a win, so no face wears either.
+ * The colours a person can be, in the order they're picked from (src/new/face-maker/maker.tsx): the face's own (src/lib/face/draw.ts), and their line on every graph. The six there
+ * were before December 2026 are among them as they were. None is gold, teal or red (the user, 2026-11-15, docs/design-round/decisions.md): gold only ever means "due for
+ * you", teal a win, and red somebody out. No two of them are so close that two lines side by side read as one (tests/people.test.js). Their names are what
+ * somebody with none is called ("Quick Rose") and what goes beside a username that's taken (sam_lake), so each is one plain word.
  */
 export const PALETTE = [
-  { hex: "#a76bb0", name: "Orchid" },
-  { hex: "#f2804b", name: "Ember" },
+  { hex: "#8cc3dc", name: "Sky" },
   { hex: "#5089c9", name: "Lake" },
+  { hex: "#3f5fc0", name: "Cobalt" },
+  { hex: "#6c6fd0", name: "Iris" },
+  { hex: "#8a5bd0", name: "Violet" },
+  { hex: "#a76bb0", name: "Orchid" },
+  { hex: "#c9a4e2", name: "Lilac" },
+  { hex: "#f3b4cb", name: "Blush" },
   { hex: "#e86f9a", name: "Rose" },
+  { hex: "#c2418c", name: "Berry" },
+  { hex: "#a2466b", name: "Plum" },
+  { hex: "#c9654a", name: "Brick" },
+  { hex: "#f2804b", name: "Ember" },
+  { hex: "#f7bd95", name: "Peach" },
+  { hex: "#a9744f", name: "Cocoa" },
+  { hex: "#8f8a45", name: "Olive" },
   { hex: "#8db85e", name: "Sage" },
-  { hex: "#cfc8bb", name: "Bone" },
+  { hex: "#b7dcab", name: "Mint" },
+  { hex: "#4c8a58", name: "Fern" },
+  { hex: "#cfc8bb", name: "Pebble" },
+  { hex: "#8590a6", name: "Slate" },
 ] as const;
+
+/** The order they're given out in, where somebody needs one nobody here has: the first six as they always were, then each the furthest from those before it. */
+export const SPREAD: readonly string[] = ["Orchid", "Ember", "Lake", "Rose", "Sage", "Pebble", "Cobalt", "Fern", "Lilac", "Brick", "Plum", "Violet", "Berry", "Peach", "Slate", "Mint", "Cocoa", "Blush", "Sky", "Iris", "Olive"].map((n) => PALETTE.find((c) => c.name === n)!.hex);
+
+/** A colour's name: "Rose". */
+export const colourName = (hex: string | null | undefined): string => PALETTE.find((c) => c.hex === hex)?.name ?? "Lake";
 
 /** A retired colour someone chose, and the nearest hue left that their face wears instead (teal to Lake, gold to Ember). */
 const RETIRED: Record<string, string> = { "#35b5a5": "#5089c9", "#e0b23a": "#f2804b" };
@@ -44,6 +67,15 @@ export function colourOf(id: string, chosen?: string | null): string {
   return FROM_ID[h % FROM_ID.length];
 }
 
+/** The dark ones: a letter on them is white, and as a word on the app's dark ground each is said a shade lighter (4.5 to 1 or better, both). */
+const DARK: Record<string, string> = { "#3f5fc0": "#7f97e6", "#6c6fd0": "#8f92e4", "#8a5bd0": "#a98aea", "#c2418c": "#dd6cae", "#a2466b": "#cf7a9d" };
+/** And one that only needs it as a word. */
+const WORD: Record<string, string> = { ...DARK, "#4c8a58": "#6fae7b" };
+/** What's written on a person's colour: a letter on a nameplate. */
+export const inkOn = (colour: string) => (colour in DARK ? "#ffffff" : "#121018");
+/** A person's colour as words: their name in the talk. */
+export const colourAsText = (colour: string) => WORD[colour] ?? colour;
+
 /** A name's first letter, for a face with nothing drawn on it; an emoji whole (its first half alone is a broken character). */
 export const initialOf = (name: string): string => ([...name.trim()][0] ?? "").toUpperCase();
 
@@ -51,7 +83,7 @@ export const initialOf = (name: string): string => ([...name.trim()][0] ?? "").t
 export const pictureUrl = (userId: string, version: number) => `/api/people/${encodeURIComponent(userId)}/picture?v=${version}`;
 
 /** A face as the screens draw it: their name, chosen colour (null: from their id), picture version (null: none) and face (src/lib/
- *  faces.ts: null for the one their id makes, "initial", or one of the bunch). */
+ *  faces.ts: null for the one their id is dealt, "initial", or one they made). */
 export interface Face {
   userId: string;
   name: string;
