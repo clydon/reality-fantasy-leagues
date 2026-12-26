@@ -28,6 +28,9 @@ const read = (...p) => fs.readFileSync(path.join(SRC, ...p), "utf8").replaceAll(
 /** Where a page's `a/...` comes from: a picture made for it, or one the app has already. */
 const from = (f) => [path.join(MADE, f), path.join(ROOT, "public", "art", "faces", "animals-v1", path.basename(f)), path.join(ROOT, "src", "play", "fonts", path.basename(f))].find((p) => fs.existsSync(p));
 
+/** One of the app's screens that a phone on the page has in it (scripts/front/screens.js), as short as it goes. */
+const screen = (f) => { const m = /^a\/ph\/(\w+)\.json$/.exec(f); return m ? Buffer.from(JSON.stringify(JSON.parse(read("kit", "screens", `${m[1]}.json`)))) : null; };
+
 /** The try-out stands on the page as it was live before the round it's for: its style goes over that one's (src/front2/try/pick.js, try/was). */
 const OVER = { try: "try/was" };
 
@@ -70,7 +73,10 @@ function build(name) {
   fs.mkdirSync(out, { recursive: true });
   const { html: page, js, css, words } = parts(name);
   const html = page.replace("/*shows*/", () => words).replace("/*css*/", () => css).replace("/*js*/", () => js.replace(/<\/script/g, "<\\/script"));
-  const files = new Set([...html.matchAll(/\b(a\/[\w./-]+\.(?:webp|svg|woff2|jpg|json))/g)].map((m) => m[1]));
+  const NAMED = /\b(a\/[\w./-]+\.(?:webp|svg|woff2|jpg|json))/g;
+  const files = new Set([...html.matchAll(NAMED)].map((m) => m[1]));
+  // And what's in a phone's own.
+  for (const f of [...files]) if (screen(f)) for (const m of screen(f).toString("utf8").matchAll(NAMED)) files.add(m[1]);
   // The couch, whose faces are put together by name.
   for (const f of ["you", "maya", "dev", "riley", "sam"]) files.add(`a/face-${f}.svg`);
   // A cast is named by its folder: `a/cast/<season>/`.
@@ -80,7 +86,7 @@ function build(name) {
   fs.rmSync(path.join(out, "a"), { recursive: true, force: true });
   let bytes = 0;
   for (const f of files) {
-    const drawn = faceFile(f);
+    const drawn = faceFile(f) ?? screen(f);
     if (drawn) {
       fs.mkdirSync(path.dirname(path.join(out, f)), { recursive: true });
       fs.writeFileSync(path.join(out, f), drawn);
@@ -156,7 +162,7 @@ function inside(name) {
   console.log(`${name}-inside: ${fs.readdirSync(to).map((f) => `${f} ${(fs.statSync(path.join(to, f)).size / 1024).toFixed(0)} KB`).join(", ")} (${files.join(" + ")} pictures)`);
 }
 
-module.exports = { parts };
+module.exports = { parts, screen };
 if (require.main === module) for (const n of NAMES) build(n), args.includes("--inside") && inside(n);
 if (require.main === module && port) {
   const TYPES = { html: "text/html; charset=utf-8", webp: "image/webp", svg: "image/svg+xml", woff2: "font/woff2", jpg: "image/jpeg", json: "application/json", webm: "video/webm", mp4: "video/mp4" };

@@ -60,12 +60,39 @@ Then the release tried here first (DEPLOY.md, "A release tried here"), since it 
 | --- | --- |
 | New shows, dates, casts | `scripts/front/seed-shows.js` (its header), then `casts.py`, `pictures.py --tv`, seed again |
 | Football's games to come | `node scripts/front/games-on.js`, with the shows |
+| The screens in the phones | "The app's screens in the phones", below |
 | Build, look, pack | `node scripts/front/build.js yours --serve=3033`, then `scripts/front/link.js`, `scripts/front/live.js pack`, and commit pictures.json |
 | Hold it to its scroll | `scripts/front/walk.js` (an ordinary thumb from top to foot, a still a swipe: one swipe is one beat), `gestures.js` (a finger held, a nudge, a swipe back, the strip, keys, a wheel), `swipes.js` (a computer: no nudge does nothing, nothing stays half way), `work.js` (what a frame asks of a phone) |
 | Look at every beat | `scripts/front/beats.js <name> --size=320x568` (or `--reduce`, `--bots`, `--mine=Survivor`): a still of each, what a screen reader's told, and any words cut off or on other words |
 
 Which show leads, what's on now and which sport goes first come from today's date by themselves. **The list wants new shows every six months** (the user):
 `node scripts/front/seed-shows.js --check` says when nothing on it is on or about to start.
+
+## The app's screens in the phones
+
+Three parts have a phone with one of the app's own screens in it: the party, the comments, and Or just watch. They're copies of the real screens (`src/front2/kit/screens/*.json`,
+their pictures with the page's others as `a/ph/`), so **after a release that changes one of these, they're made again**: `/play` in a game, the watch along, or Home. Nothing
+else needs it, and a page with older copies still works.
+
+```
+# 1. The party. No app needed: this PC's own rooms (`npm install` in rooms/ once, or WRANGLER=<another checkout's>). About nine minutes: it plays the game twice.
+node scripts/play/build.js --out=.play-screens --rooms=http://localhost:8797
+node scripts/front/screens.js party --play=.play-screens
+
+# 2. Home and the watch along: the app itself, on a copy of the database that's only for this (it's written all over). A minute and a half.
+node scripts/front/screens/couch.js up            the made-up couch (AUTH_DATABASE_URL: the copy; --house=<a copy that has Big Brother's rules>)
+BASE=http://localhost:<port> node scripts/front/screens.js couch       with the app at BASE on that copy; --only=home or --only=along for one of them
+
+# 3. Look at the sheets it leaves (.ui-atlas/front2/screens/*.jpg: the photo, and the copy as the page draws it), then the page, then pack and commit.
+node scripts/front/build.js yours --serve=3035
+node scripts/front/live.js pack
+node --test tests/front-*.test.js
+```
+
+It says how much of each copy differs from its photo: 2% or less is right. More on one of the party's means only that the photo was taken a moment after the copy: look.
+Only boxes, words, drawings and how they look are kept, and `tests/front-screens.test.js` holds them to that (no address, id, account or script). If a screen's own
+marks change (`data-mid-answer`, `data-you-bar`, "Join Sam"), the script says what it was waiting for: `screens/party.js` and `screens/pages.js` have them.
+`a/ph/party.json` and `couch.json` (28 KB) are asked for once the first screen's up, and `friends.json` only on a computer; the page itself is 80 KB, as it was.
 
 ## Checks
 
@@ -90,6 +117,14 @@ On the five parts drawn again and one swipe a page ([design-round/front-page-2.m
 | `beats.js`: 412 by 826, 390 by 664, 320 by 568, 1280 by 800; less motion; somebody's own show, a sport, one nobody's heard of; rooms shut and open | All 25 whole: no word cut, behind a bar or on another; each said once to a screen reader |
 | `check-front-page.js` | All as it should be. `lift` is new: the first screen lifting by itself used to move Save my spot from under a finger that was tapping it |
 | `tests/front-*.test.js`; `count-games.js --over=5000` | 27 of 27; still more than 5,000 |
+
+With the phones in it, and competition and reality shows first, 2026-12-26, branch `front-phones`:
+
+| Check | What it said |
+| --- | --- |
+| `beats.js`: 412 by 760, 360 by 640, and 412 by 760 with less motion | Nothing wrong: nothing cut, covered or on another. (At 360 a half in a score touched the next face, from before this; it's clear now) |
+| `check-front-page.js` | All 51 as they should be, with rooms shut and open |
+| `tests/front-*.test.js` | 41 of 41 |
 
 ## Not covered
 

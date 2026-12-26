@@ -1,68 +1,8 @@
-// For whoever only watches: the app's own Home, a show filling the screen and the rest along the foot, each with your place in it and whoever else is on it; then
-// the stats, moving as the episode does, and stopping where you stopped.
+// The stats, moving as the episode does, and stopping where you stopped.
 //
 // The people are Survivor 51's own cast, six of them dealt afresh each time the page opens; the numbers are made up, and the table says so where it says whose
 // they are. (Real ones would tell somebody who's behind on it how it went, on the part that promises they won't be told.)
-import { $, $$, between, clamp, mix, out, put, reduce, src, view } from "../kit/kit.js";
-import { face } from "../kit/shows.js";
-import { timed, turns } from "./timed.js";
-
-// ---------- your shows ----------
-
-/** What's said of each of the three by where it stands, and who else is on it. */
-const SAID = [
-  { you: (s) => (s.at?.is === "soon" ? s.at.says : `${s.at?.is === "on" ? `${s.at.says}. ` : ""}You’re one behind`), who: ["maya", "dev"], words: (s) => (s.at?.is === "soon" ? "Maya’s seen the first season twice" : "Maya’s two ahead of you, and not saying a word") },
-  { you: () => "You left off at Episode 3", who: ["sam"], words: "Sam just started this one too" },
-  { you: (s) => (s.at?.is === "soon" ? s.at.says : "Whenever you like"), who: ["riley", "maya", "dev"], words: "Everybody’s waiting for this one" },
-];
-/** Three shows, one after another by themselves. `turn(i)`: another of them has the screen. */
-export function channels(el, shows, turn) {
-  const now = $(".c-now", el);
-  now.innerHTML = shows.map((s, i) => `<div><b class="cap"></b><p>${SAID[i].you(s)}</p><span class="c-who">${SAID[i].who.map((k) => face(k, 34)).join("")}<em></em></span></div>`).join("");
-  $$("b", now).forEach((b, i) => {
-    b.textContent = shows[i].name;
-    b.classList.toggle("long", shows[i].name.length > 12);
-  });
-  $$("em", now).forEach((e, i) => (e.textContent = typeof SAID[i].words === "function" ? SAID[i].words(shows[i]) : SAID[i].words));
-  const rail = $(".c-rail", el);
-  rail.innerHTML = shows.map((s, i) => `<li><span class="c-pic" style="--c:${s.c}">${s.art?.poster ? `<img ${src(s.art.poster)} alt="">` : `<b class="cap"></b>`}</span><span class="c-on">${SAID[i].who.map((k) => face(k, 26)).join("")}</span></li>`).join("");
-  $$(".c-pic > b", rail).forEach((b) => (b.textContent = shows[$$("li", rail).indexOf(b.closest("li"))].name));
-  const [one, tile] = [[...now.children], [...rail.children]];
-  const [pics, on] = [tile.map((t) => t.firstElementChild), tile.map((t) => [...t.lastElementChild.children])];
-  /** Which one has the screen, and which it's taking over from. */
-  let [up, was] = [0, -1];
-  // Everybody drops in once, as the part comes up; and one show takes over from another.
-  const clock = timed([700, 460], draw);
-  function draw() {
-    const [come, over] = clock.is;
-    const t = was < 0 ? 1 : out(over);
-    one.forEach((o, i) => put(o, i === up ? { x: (1 - t) * 60, o: was < 0 ? 1 : clamp(t * 2.4 - 1.1) } : { x: i === was ? -t * 60 : 0, o: i === was ? 1 - clamp(t * 2.4) : 0 }));
-    tile.forEach((_, i) => {
-      const near = i === up ? t : i === was ? 1 - t : 0;
-      put(pics[i], { y: -near * 13, s: mix(0.92, 1.1, near), o: mix(0.78, 1, near) });
-      on[i].forEach((f, k) => {
-        const g = out(between(come, i * 0.16 + k * 0.12, 0.44 + i * 0.16 + k * 0.12));
-        put(f, { y: (1 - g) * -70 - near * 13, s: mix(0.4, 1, g), o: clamp(g * 3) });
-      });
-    });
-  }
-  const rolls = turns(2700, () => {
-    [was, up] = [up, (up + 1) % shows.length];
-    clock.is[1] = clock.want[1] = 0;
-    clock.to(1, 1);
-    turn(up);
-  });
-  draw();
-  /** `px`: how far past its top the page is. */
-  const run = (px) => {
-    const here = px > -view.h * 0.4 && px < view.h * 0.6;
-    clock.to(0, Number(px > -view.h * 0.55));
-    rolls(here && shows.length > 1);
-  };
-  return { run, stop: () => rolls(false) };
-}
-
-// ---------- the stats ----------
+import { $, $$, between, clamp, put, reduce, src } from "../kit/kit.js";
 
 /** By their pictures' numbers (scripts/front/casts.py), as people call them. */
 const CAST = ["Thien An", "Carter", "Kilby", "Mike", "Cristian", "Brady", "Ori", "Kristin", "Linnea", "Jelly", "Eric", "Rob"];

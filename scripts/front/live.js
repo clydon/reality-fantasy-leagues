@@ -45,11 +45,16 @@ function stored(list = JSON.parse(fs.readFileSync(LIST, "utf8")).files) {
 
 /** Writes front.html into `out` and its files under `out`/_/, named by what's in them. */
 function build({ out, base }) {
-  const { parts } = require("./build");
+  const { parts, screen } = require("./build");
   const files = stored();
   const { html: page, js, css, words } = parts("yours");
   const named = new Set([...files.map(([f]) => f), ...[...`${page}${js}${css}`.matchAll(/["'`(](a\/[\w./-]+\.(?:svg|woff2))/g)].map((m) => m[1]), ...["you", "maya", "dev", "riley", "sam"].map((x) => `a/face-${x}.svg`)]);
-  const all = [...named].map((f) => files.find((x) => x[0] === f) ?? [f, faceFile(f) ?? fs.readFileSync(ours(f) ?? (() => { throw new Error(`The front page asks for ${f}, which nobody has`); })())]);
+  // What's in the phones: the app's screens, each a file that's asked for once the first screen's up (src/front2/kit/phone.js), and whoever's in them.
+  for (const [, f] of js.matchAll(/["'`](a\/ph\/\w+\.json)["'`]/g)) {
+    named.add(f);
+    for (const [, x] of screen(f).toString("utf8").matchAll(/\b(a\/[\w./-]+\.(?:svg|webp))/g)) named.add(x);
+  }
+  const all = [...named].map((f) => files.find((x) => x[0] === f) ?? [f, screen(f) ?? faceFile(f) ?? fs.readFileSync(ours(f) ?? (() => { throw new Error(`The front page asks for ${f}, which nobody has`); })())]);
   // One folder for the lot, named by all of it: a phone keeps it for good, and a new page never finds an old picture.
   const at = `${base}_/front-${sum(Buffer.concat(all.flatMap(([f, b]) => [Buffer.from(f), Buffer.from(sum(b))])))}/`;
   const dir = path.join(out, at.slice(base.length));
@@ -62,7 +67,7 @@ function build({ out, base }) {
   const list = placed(words);
   const body = placed(page).replace(/^<title>.*<\/title>\n/, "").replace(/<style>\/\*css\*\/<\/style>\n/, "");
   const [head, main] = [body.slice(0, body.indexOf("<noscript>")), body.slice(body.indexOf("<noscript>"))];
-  const csp = ["default-src 'none'", `script-src 'sha256-${crypto.createHash("sha256").update(code).digest("base64")}'`, "style-src 'unsafe-inline'", "font-src 'self'", "img-src 'self' data:", "connect-src https://site.api.espn.com", "base-uri 'none'", "form-action 'none'"].join("; ");
+  const csp = ["default-src 'none'", `script-src 'sha256-${crypto.createHash("sha256").update(code).digest("base64")}'`, "style-src 'unsafe-inline'", "font-src 'self'", "img-src 'self' data:", "connect-src 'self' https://site.api.espn.com", "base-uri 'none'", "form-action 'none'"].join("; ");
   const e = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
   // Whose site it is, for a search engine: the name it's listed under, and its mark. Nothing in it that isn't on the page. (Data, not code: the rule for scripts
   // above has nothing to say about it.)

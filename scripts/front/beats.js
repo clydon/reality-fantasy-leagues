@@ -8,6 +8,7 @@
 //   node scripts/front/beats.js <name> [--size=412x826] [--quick] [--reduce] [--bots | --rooms] [--mine=Survivor] [--from=0] [--to=99] [--sheet=13] [--port=3035]
 //        --quick    each as it ends up, half a second apiece, and nothing listened for: for a row of sizes
 //        --reduce   for somebody who asks for less motion: every beat still there, and nothing on its way anywhere
+//        --with     what the page is asked for in its address: --with=phones=all has the phones on (yours/main.js)
 //        --mine     somebody's own show, typed first
 //        --style    rules of your own over the page's, to try one, or to see this catch something
 // Writes .ui-atlas/front2/beats/<name>/<n>-<part>.png and <name>.jpg, the film strip. Exits 1 with anything wrong.
@@ -32,7 +33,7 @@ const look = () => {
   const roof = document.querySelector(".y-steps [aria-current] i").getBoundingClientRect().bottom;
   const bar = document.querySelector(".y-bar.on .y-barrow")?.getBoundingClientRect() ?? { top: innerHeight, left: 0, right: innerWidth };
   // Going by behind the words, on a card, or drawn over a picture on purpose.
-  const SKIP = ".y-rows, .g-lanes, .p-came, .d-who, .a-fly, .mark, .w-name, .k-sr, .y-stop, .q-row, .n-slide, .y-peek, .r-here";
+  const SKIP = ".y-rows, .g-lanes, .p-came, .d-who, .a-fly, .mark, .w-name, .k-sr, .y-stop, .q-row, .n-slide, .y-peek, .r-here, .ph";
   const seen = (e) => {
     if (!e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
     let o = 1;
@@ -115,6 +116,27 @@ const look = () => {
       }
   }
   all.remove();
+  // A phone's screen is the app's own, and how its words stand on each other is the app's to say (scripts/front/screens.js holds it to its photo). What's ours: nothing of the
+  // page's is on something in it, and what can be seen of it is big enough to read. (A team's letters in their square are a badge, not words; and the app's own smallest labels are 11 px.)
+  for (const ph of part.querySelectorAll(".ph")) {
+    if (!seen(ph)) continue;
+    const z = ph.getBoundingClientRect().width / ph.offsetWidth * Number(getComputedStyle(ph).getPropertyValue("--z"));
+    const cuts = [];
+    for (let e = ph.querySelector(".ph-glass"); e && e !== part; e = e.parentElement) if (getComputedStyle(e).overflowX !== "visible") cuts.push(e.getBoundingClientRect());
+    const ground = part.querySelector(".ph-ground.up")?.getBoundingClientRect().top ?? innerHeight;
+    const over = document.createTreeWalker(ph.querySelector(".ph-screen"), NodeFilter.SHOW_TEXT);
+    for (let t = over.nextNode(); t; t = over.nextNode()) {
+      if (!t.data.trim() || t.parentElement instanceof SVGElement || !t.parentElement.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      const r = document.createRange();
+      r.selectNodeContents(t);
+      const b = r.getBoundingClientRect();
+      const [top, bottom, left, right] = [Math.max(b.top, ...cuts.map((c) => c.top)), Math.min(b.bottom, ground, bar.top, ...cuts.map((c) => c.bottom)), Math.max(b.left, ...cuts.map((c) => c.left)), Math.min(b.right, innerWidth, ...cuts.map((c) => c.right))];
+      if (bottom - top < b.height * 0.6 || right - left < 6) continue;
+      const size = parseFloat(getComputedStyle(t.parentElement).fontSize) * z;
+      if (size < 9.5 && !/^[A-Z]{2,3}$/.test(t.data.trim())) wrong.add(`too small in the phone: ${t.data.trim().slice(0, 30)}, ${size.toFixed(1)} px`);
+      for (const l of lines) if (Math.min(l.right, right) - Math.max(l.left, left) > 3 && Math.min(l.bottom, bottom) - Math.max(l.top, top) > 3) wrong.add(`words on a phone’s words: ${l.words} / ${t.data.trim().slice(0, 24)}`);
+    }
+  }
   const heads = [...part.querySelectorAll("h2, .y-last, .y-into, .g-count > .cap")].filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && Number(getComputedStyle(e).opacity) > 0.9);
   if (!heads.length) wrong.add("no heading");
   return [...wrong];
@@ -127,7 +149,7 @@ const look = () => {
   const wrong = [];
   const shot = (f) => page.screenshot({ path: path.join(dir, `${f}.png`) });
   try {
-    await page.goto(`http://localhost:${arg("port", 3035)}/yours/${has("bots") ? "#see-bots" : has("rooms") ? "#see-rooms" : ""}`);
+    await page.goto(`http://localhost:${arg("port", 3035)}/yours/${arg("with", "") ? `?${arg("with", "")}` : ""}${has("bots") ? "#see-bots" : has("rooms") ? "#see-rooms" : ""}`);
     await page.waitForTimeout(quick ? 2200 : 3000);
     if (arg("style", "")) await page.addStyleTag({ content: arg("style", "") });
     if (arg("mine", "")) {
@@ -165,7 +187,8 @@ const look = () => {
       wrong.push(...s.wrong.map((w) => `${i}, ${at}: ${w}`));
       if (s.last || i >= last) break;
     }
-    wrong.push(...errors.slice(0, 3));
+    // (ESPN answers the site's own address, and turns this PC's away: only on a day with a game on is it asked.)
+    wrong.push(...errors.filter((e) => !/site\.api\.espn\.com/.test(e)).slice(0, 3));
     await strip(dir, Number(arg("sheet", 13)));
   } finally {
     await close();

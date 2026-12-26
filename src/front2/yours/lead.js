@@ -48,5 +48,17 @@ export function lineup(shows, today) {
     out.splice(out.indexOf(s), 1);
     out.splice(s.turn - 1, 0, s);
   }
-  return out;
+  return woven(out, 8, 4);
+}
+
+/** Somebody wrote what happens in it. */
+export const scripted = (s) => s.kind === "drama" || s.kind === "comedy";
+/** Where the app's at its best first (the user, 2026-12-26: "most people who organically find our app would rather see competition shows and reality shows in the examples ... make sure
+ *  the first examples they see are more in line with where our app shines"): each list keeps its own order, and one that's scripted is after the `first` of the rest, one in every
+ *  `each` from there. */
+export function woven(list, first, each) {
+  const [real, written] = [list.filter((s) => !scripted(s)), list.filter(scripted)];
+  const out = real.splice(0, first);
+  while (real.length && written.length) out.push(written.shift(), ...real.splice(0, each - 1));
+  return [...out, ...real, ...written];
 }

@@ -1,7 +1,7 @@
 <title>Yours</title>
 <link rel="preload" href="a/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <style>/*css*/</style>
-<noscript><style>.y-part>.pin{content-visibility:visible!important}.y-part{height:auto!important}.pin{height:auto;min-height:0;position:static;padding:0!important}.y-say,.g-count{position:static!important;padding:30px 16px 0;opacity:1!important}.y-say>div,.g-count>*{opacity:1!important;visibility:visible!important;grid-area:auto!important}.y-say>div+div{margin-top:28px}.pin::before,.y-bar,.y-ways,.y-clock,.s-card,.s-line,.y-more,.y-rows,.y-notin,.y-diy,.g-same,.g-deal,.g-lanes,.c-rail,.q-box,.m-fields,.m-leagues,.n-slide,.n-go,.m-said,.y-soon{display:none}</style></noscript>
+<noscript><style>.y-part>.pin{content-visibility:visible!important}.y-part{height:auto!important}.pin{height:auto;min-height:0;position:static;padding:0!important}.y-say,.g-count{position:static!important;padding:30px 16px 0;opacity:1!important}.y-say>div,.g-count>*{opacity:1!important;visibility:visible!important;grid-area:auto!important}.y-say>div+div{margin-top:28px}.pin::before,.y-bar,.y-ways,.h-note,.s-card,.s-line,.y-more,.y-rows,.y-notin,.y-diy,.g-same,.g-deal,.g-lanes,.q-box,.m-fields,.m-leagues,.n-slide,.n-go,.m-said,.y-soon{display:none}</style></noscript>
 <!-- For whoever has no thumb to swipe with: a beat on, a beat back, each said as it comes (beats.js). Seen only while they're on one. -->
 <div class="y-ways" role="group" aria-label="Go through this page"><button type="button" data-go="1">Next</button><button type="button" data-go="-1">Back</button></div>
 <p class="k-sr y-aloud" aria-live="polite"></p>
@@ -123,15 +123,14 @@
     </div>
   </section>
 
-  <!-- Watch along: friends and Reddit, each at the minute it was said, as the episode's clock goes. -->
+  <!-- Watch along: the show on a television and your phone under it, friends and Reddit each at the minute it was said. (hand.js puts both there.) -->
   <section class="y-part y-one y-along" data-part="along">
     <div class="pin">
       <div class="y-say">
         <h2 class="cap">The comments waited.</h2>
-        <p class="t-from">{{reddit}}<span><b>Reddit, at your minute.</b> Your friends too. Three days late, and it still lands as it happens.</span></p>
+        <p class="t-from">{{reddit}}<span><b>Reddit, at your minute.</b> Your friends too, three days late.</span></p>
       </div>
-      <div class="y-talk"></div>
-      <div class="y-clock" aria-hidden="true"><b class="wide">0:00</b><i><u></u></i></div>
+      <p class="h-note">Example</p>
     </div>
   </section>
 
@@ -152,15 +151,13 @@
     </div>
   </section>
 
-  <!-- Or just watch: the app's Home. A show fills the screen; the rest are along the foot, each with whoever's on it. -->
+  <!-- Or just watch: the app's own Home in your hand, a show filling it and then the next. (hand.js) -->
   <section class="y-part y-one y-watch" data-part="watch">
     <div class="pin">
       <div class="y-say">
         <h2 class="cap">Or just watch.</h2>
-        <p>No game needed. Every show you follow, where you left off, and what your friends are on.</p>
+        <p>Every show you follow. Where everyone is.</p>
       </div>
-      <div class="c-now"></div>
-      <ul class="c-rail" aria-hidden="true"></ul>
     </div>
   </section>
 
