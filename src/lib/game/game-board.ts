@@ -258,9 +258,9 @@ const bare = (stage: string) => stage.replace(/^the /i, "");
 const SHORT: [RegExp, string][] = [
   [/^Rank everyone.*$/i, "Rank who’s going"],
   [/^The host's questions$/i, "The host asks"],
-  [/^This episode’s sheet$/i, "A new sheet"],
+  [/^This (episode|week)[’']s sheet$/i, "A new sheet"],
   [/^Two calls before each episode$/i, "Two calls"],
-  [/^Who goes home\? Pick who most of us will$/i, "Who will most of you say?"],
+  [/^Who (goes home|has the best episode)\? Pick who most of us will$/i, "Who will most of you say?"],
   [/^Who wins\? Rank your picks.*$/i, "Who wins? Surest first"],
   [/^The boot order$/i, "Who goes, in order"],
 ];
@@ -269,22 +269,26 @@ const askSays = (q: any): string => SHORT.reduce((t, [was, now]) => t.replace(wa
 const worthOf = (q: any): string => (q.settle?.by === "stat" && q.settle.take === "sum" ? "" : typeof q.odds === "number" ? `×${q.odds}` : q.odds === "pool" ? "Pot" : q.wager !== undefined ? "×2" : `+${q.points ?? 1}`);
 /** One of a game's questions, as its settings say it. */
 export const askOf = (q: Spec): BoardAsk => ({ id: String(q.id), says: askSays(q), answer: String(q.answer ?? "person"), line: typeof q.line === "number" ? q.line : null, worth: worthOf(q), each: q.answer === "order" ? "a spot" : q.share === "split" ? "to share" : null });
-export const asksOf = (s: Spec): BoardAsk[] => ((s.ask ?? []) as any[]).filter((q) => q.answer !== "ticket").map(askOf);
+/** What it asks, its tickets aside (they're made of the rest). The show's calls are kept by name alone, so what they ask is said here. */
+const askedOf = (s: Spec): any[] => ((s.ask ?? (s.preset === "weekly-calls" ? [{ id: "calls", ask: "Two calls before each episode", answer: "calls", points: 1, asked: "each" }] : [])) as any[]).filter((q) => q.answer !== "ticket");
+export const asksOf = (s: Spec): BoardAsk[] => askedOf(s).map(askOf);
 
 /** How many are on the block itself, of a long sheet. */
 const ASKS = 3;
 function asksCell(s: Spec, se: BoardSeason, bank: any): Cell {
   const asks = asksOf(s);
-  const first = ((s.ask ?? []) as any[]).find((q) => q.answer !== "ticket");
+  const first = askedOf(s)[0];
   const season = !first || first.asked === "once" || !first.asked;
-  const n = asks.length;
-  const lead = bank ? null : `${n === 1 ? "question" : "questions"}${once(s) ? "" : season ? ", once" : ` each ${se.part}`}`;
+  // (Calls are one line that's two of them.)
+  const calls = first?.answer === "calls";
+  const n = calls ? 2 : asks.length;
+  const lead = bank ? null : `${calls ? "calls" : n === 1 ? "question" : "questions"}${once(s) ? "" : season ? ", once" : ` each ${se.part}`}`;
   return {
     id: "asks",
     w: 12,
     name: "",
     whole: true,
-    draw: { as: "asks", asks: asks.slice(0, ASKS), more: Math.max(0, n - ASKS), bank: bank ? { start: bank.start ?? 0, bonus: bank.bonus ?? 0, each: se.part } : null, n, lead },
+    draw: { as: "asks", asks: asks.slice(0, ASKS), more: Math.max(0, asks.length - ASKS), bank: bank ? { start: bank.start ?? 0, bonus: bank.bonus ?? 0, each: se.part } : null, n, lead },
   };
 }
 

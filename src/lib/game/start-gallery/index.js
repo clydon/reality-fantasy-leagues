@@ -466,6 +466,8 @@ function unfitWhy(s, pg) {
  */
 function fitResults(s, pg) {
   if (pg.results || pg.sport || !isObj(s) || !Array.isArray(s.ask)) return;
+  // (What most of you will say needs no results, only a question somebody here could be the answer to.)
+  for (const q of asks(s)) if (isObj(q.settle) && q.settle.by === 'players' && q.answer === 'person') q.ask = String(q.ask).replace(/^Who goes home\?/, 'Who has the best episode?');
   const used = new Set(asks(s).map((q) => isObj(q.settle) && q.settle.moment).filter(Boolean));
   const said = biggestFirst(pg).filter((m) => m.answeredBy === 'research' && m.label && worthOf(m) > 0);
   if (!said.length) return;
@@ -482,6 +484,8 @@ function baseSpec(base, span, pg, moment) {
   let s = expand(base.spec);
   const open = base.moment ? moment || (pg && pg.moments[0] && pg.moments[0].id) || null : null;
   if (base.moment) s = openMoment(s, open, pg);
+  // One episode's count is a small one: 6.5 is a season's.
+  if (span && span.to != null && span.from === span.to && !(pg && pg.sport)) for (const q of asks(s)) if (q.answer === 'overUnder' && isObj(q.settle) && q.settle.by === 'moment' && q.line > 1.5) [q.ask, q.line] = [String(q.ask).replace(' this season', '').replace(String(q.line), '1.5'), 1.5];
   if (pg) fitResults(s, pg);
   if (pg) fitMoments(s, pg, open);
   if (pg) fitWays(s, pg);
@@ -500,8 +504,7 @@ function baseSpec(base, span, pg, moment) {
   if (pg) {
     fitPhases(s, span, pg);
     // Why it still can't be this season's game: the gallery's line for it, never part of the game.
-    // ("Who's going home" is only that question: where nobody's voted out it would ask another under that name, so it's off, and the sheet has those.)
-    const unfit = base.id === 'out' && !pg.results && !pg.sport ? 'Nobody goes home each episode here' : unfitWhy(s, pg);
+    const unfit = unfitWhy(s, pg);
     if (unfit) Object.defineProperty(s, '__unfit', { value: unfit, enumerable: false });
   }
   return s;
@@ -534,6 +537,8 @@ function galleryFor(page, span) {
     if (b.noScreen) return { id: b.id, state: 'off', why: b.noScreen };
     if (b.coming) return { id: b.id, state: 'coming', why: `Coming: ${b.coming}` };
     if (!b.spec) return { id: b.id, state: 'needs', why: b.needs ? `Needs ${b.needs}` : 'Needs its own setup' };
+    // ("Who's going home" is that one question: where nobody's voted out it would ask another under that name. The sheet has those.)
+    if (b.id === 'out' && !pg.results && !pg.sport) return { id: b.id, state: 'off', why: 'Nobody goes home each episode here' };
     const spec = baseSpec(b, b.len === '1 episode' ? next : season, pg);
     // Held off by the couch's size (round e2r): its own state, shown with the need and, where computer players play it and enough of
     // them would make up the count, the way in (`bots`: how many).

@@ -129,6 +129,8 @@ export function askWords(a: FirstAsk, ep: string, people: string, still: string)
   if (a.kind === "pick") return a.n > 1 ? `Pick ${a.n} for ${ep}` : a.stays ? `Who’s still ${still} after ${ep}?` : `Whose ${ep} will be the best?`;
   if (a.kind === "team") return a.n === 1 ? `Pick your one` : `Pick your ${a.n} ${people}`;
   const q = a.ask.replace(/:\s*over or under.*$/i, "");
+  // An over or under is about a number, whatever it counts: "Played an idol: how many times?".
+  if (q !== a.ask && !/[?.!]$/.test(q)) return `${q}: how many${/ times\??$/i.test(a.ask) ? " times" : ""}?`;
   return /[?.!]$/.test(q) ? q : /\?/.test(q) ? `${q}.` : `${q}?`;
 }
 
