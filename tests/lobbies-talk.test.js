@@ -297,3 +297,133 @@ on("the desk: what's open, the switch, Shut, who's silenced and Undo", { LOBBIES
   c.sleep();
   assert.equal((await desk(c)).on, false, "and stays off");
 });
+
+// ---- what it means, once the filter's let it by (rooms/src/meaning.ts) ----
+
+const { jiti } = require("../scripts/dev-test/lobby-stage");
+const { forget } = jiti("../../rooms/src/meaning.ts");
+/** OpenAI, as the test has it: `says` what's hate and how sure it is; it answers when it's told to, or at once. */
+function openai(says, { wait = false } = {}) {
+  forget();
+  const real = globalThis.fetch;
+  const o = { asked: [], go: () => {}, end: () => (globalThis.fetch = real) };
+  globalThis.fetch = async (u, req) => {
+    assert.equal(u, "https://api.openai.com/v1/moderations");
+    assert.equal(req.headers.authorization, "Bearer sk-test");
+    const { input } = JSON.parse(req.body);
+    o.asked.push(input);
+    if (wait) await new Promise((y) => (o.go = y));
+    if (o.away) throw new Error("away");
+    return { ok: true, status: 200, json: async () => ({ results: input.map((x) => ((n) => ({ categories: { hate: n > 0 }, category_scores: { hate: n } }))(says(x))) }) };
+  };
+  return o;
+}
+const read = (name, says, how, run) =>
+  on(name, { OPENAI_KEY: "sk-test" }, async (c) => {
+    const o = openai(says, how);
+    try {
+      await run(c, o);
+    } finally {
+      o.end();
+    }
+  });
+const never = () => 0;
+
+read("a line's on its writer's phone at once, and on everybody's once it's been read; nobody's sent it twice", never, { wait: true }, async (c, o) => {
+  const join = people(c, 3);
+  for (let i = 0; i < 40; i++) (await new Promise((y) => setImmediate(y)), o.go());
+  const [a, b, d] = await join;
+  await say(c, a, "what a catch by him", 500);
+  assert.ok(heard(a, "what a catch by him") && !heard(b, "what a catch by him") && !heard(d, "what a catch by him"));
+  o.go();
+  await c.on(20);
+  assert.ok(heard(b, "what a catch by him") && heard(d, "what a catch by him"), "straight away, not with the next thing");
+  for (const p of [a, b, d]) assert.equal(p.got.filter((t) => t.includes("what a catch by him")).length, 1);
+  assert.deepEqual(o.asked.at(-1), ["what a catch by him"]);
+});
+read("what it means is hate, and it's as if the filter had stopped it: nobody has it, and whoever wrote it isn't told", (x) => (/that lot/.test(x) ? 0.95 : 0), {}, async (c) => {
+  const [a, b] = await people(c, 2);
+  await say(c, a, "send that lot home");
+  assert.ok(heard(a, "send that lot home") && !a.no && !heard(b, "send that lot home"));
+  assert.ok(!b.got.join("").includes("that lot"), "not a byte of it");
+  await say(c, a, "nice drive though");
+  assert.ok(heard(b, "nice drive though"));
+  await say(c, a, "that lot again");
+  await say(c, a, "that lot, always that lot");
+  await say(c, a, "good game everyone");
+  assert.ok(heard(a, "good game everyone") && !heard(b, "good game everyone"), "the third, and nobody hears them tonight");
+  assert.ok(!/quiet|hush|silen|strike|unheard|held|report/i.test(a.got.join("")), "not a word of it anywhere");
+});
+read("one it's only half sure of isn't passed on, and isn't held against them", (x) => (/maybe/.test(x) ? 0.6 : 0), {}, async (c) => {
+  const [a, b] = await people(c, 2);
+  for (const x of ["maybe one", "maybe two", "maybe three", "maybe four"]) await say(c, a, x, 9_000);
+  await say(c, a, "good game everyone", 9_000);
+  assert.ok(!heard(b, "maybe one") && !heard(b, "maybe four") && heard(b, "good game everyone"));
+});
+read("with OpenAI away, or a room that fell while it was asking, the filter's word stands", never, { wait: true }, async (c, o) => {
+  const join = people(c, 2);
+  for (let i = 0; i < 40; i++) (await new Promise((y) => setImmediate(y)), o.go());
+  const [a, b] = await join;
+  await say(c, a, "is this thing on", 100);
+  o.away = true;
+  o.go();
+  await c.on(100);
+  assert.ok(heard(b, "is this thing on"));
+  o.away = false;
+  await c.on(6_000);
+  await say(c, a, "still here everybody", 5_000);
+  assert.ok(!heard(b, "still here everybody"));
+  // It falls: made again from what it wrote.
+  for (const x of c.env.ROOMS.all.values()) x.obj = null;
+  await a.back();
+  await b.back();
+  await c.on(1_000);
+  assert.deepEqual([heard(a, "still here everybody"), heard(b, "still here everybody"), a.closed, b.closed, a.s.lines.map((l) => l.text), b.s.lines.map((l) => l.text)], [true, true, null, null, ["is this thing on", "still here everybody"], ["is this thing on", "still here everybody"]]);
+});
+read("a slur's never sent to be read, nor what somebody nobody hears says; a busy talk is a few asks and not one a line", never, {}, async (c, o) => {
+  const [a, ...rest] = await people(c, 8);
+  const from = o.asked.length;
+  for (const x of BAD.slice(0, 3)) await say(c, a, x);
+  await say(c, a, "good game everyone");
+  assert.equal(o.asked.length, from);
+  rest.forEach((p, i) => p.send({ k: "say", x: `line number ${"abcdefg"[i]}` }));
+  await c.on(3_000);
+  assert.ok(o.asked.length - from <= 3, `${o.asked.length - from} asks`);
+  assert.ok(rest.every((p) => rest.every((_, i) => heard(p, `line number ${"abcdefg"[i]}`))));
+});
+read("a name's read before anybody has it; somebody coming back to theirs isn't asked about again", (x) => (/lot/i.test(x) ? 0.9 : 0), {}, async (c, o) => {
+  const a = await c.phone({ name: "Not That Lot" }).join(G);
+  assert.deepEqual([a.no?.k, a.no?.why], ["join", "name-word"]);
+  const b = await c.phone({ name: "Marcus" }).join(G);
+  assert.ok(b.me);
+  const n = o.asked.length;
+  b.drop();
+  await c.on(1_000);
+  await b.back();
+  assert.ok(b.me && o.asked.length === n);
+});
+read("among friends it's said that it won't go, and it's off their own phone too", (x) => (/that lot/.test(x) ? 0.95 : 0), {}, async (c) => {
+  const host = c.phone({ name: "Dee" });
+  const { code } = await c.ask("/open", { ip: host.ip, body: { game: c.game(G), key: host.key } });
+  host.id = code;
+  await host.back();
+  const b = c.phone({ name: "Mo" });
+  b.id = code;
+  await b.back();
+  assert.ok(host.me && b.me);
+  for (const x of ["send that lot home", "that lot", "that lot again"]) {
+    b.no = null;
+    await say(c, b, x);
+    assert.deepEqual([b.no?.k, b.no?.why], ["say", "word"]);
+    assert.ok(!heard(b, x) && !heard(host, x));
+  }
+  await say(c, b, "sorry, good game");
+  assert.ok(heard(host, "sorry, good game"), "and nobody's silenced among friends");
+});
+on("a slur sent a piece at a time: the piece that makes it goes no further", {}, async (c) => {
+  const [a, b] = await people(c, 2);
+  const w = Buffer.from("ZmFnZ290", "base64").toString();
+  await say(c, a, w.slice(0, 2));
+  await say(c, a, w.slice(2));
+  assert.ok(heard(b, w.slice(0, 2)) && heard(a, w.slice(2)) && !heard(b, w.slice(2)) && !a.no);
+});

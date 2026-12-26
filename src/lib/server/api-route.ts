@@ -7,6 +7,7 @@ import { inRequest } from "./request-once";
 import { inBackground, lookStarted, stirred, untilQuiet } from "./looks";
 import { askedAheadFor } from "./ask-ahead";
 import { inAiRequest } from "./ai-usage";
+import { readTyped } from "./typed";
 import { OLD_PAGES, OURS_AGAIN } from "@/lib/old-addresses";
 
 const READS = new Set(["GET", "HEAD", "OPTIONS"]);
@@ -31,6 +32,8 @@ export function apiRoute<Args extends unknown[]>(
     if (ahead) await untilQuiet();
     const ended = ahead ? () => {} : lookStarted();
     try {
+      // Whatever's been typed into it, before any route has it (typed.ts): no slurs and no hate, anywhere in the app.
+      if (!READS.has(req.method)) await readTyped(req);
       // Under `next dev`, a check's request (its stand-in ESPN, or a stand-in world's that asks nobody) says so to what runs under
       // it without the request (a league read's live points: sports/live-lines.ts), so a check never reaches the real ESPN.
       const standIn = process.env.NODE_ENV === "development" ? sportsFor(req) : undefined;

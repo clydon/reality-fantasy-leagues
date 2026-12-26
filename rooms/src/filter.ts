@@ -117,12 +117,51 @@ const FINE =
   "c2N1bnRob3JwZSByYWNjb29uIHJhY2Nvb25zIHR5Y29vbiB0eWNvb25zIGNvY29vbiBjb2Nvb25zIHN3YW5rIHN3YW5reSB3YW5rZWwgaGFuY29jayBwZWFj" +
   "b2NrIGNvY2t0YWlsIGNvY2t0YWlscyBkaWNrZW5zIGRpY2tzb24gZGlja2Vyc29uIGNoaW5rYXBpbiBkeWtzdHJhIGR5a2VzIGtsb25kaWtlIHZhbmR5a2Ug" +
   "cGFjaGlua28gc25pZ2dlciBzbmlnZ2VycyBzbmlnZ2VyaW5nIHNuaWdnZXJlZCBwb2xsYWNrIGphcHAgcmFwcGUgd29vcCByYXBwZWQgcmFwcGluZw==";
+/** The worst of them, that a letter off is still one of ("a letter added, two swapped, a vowel changed": nearly()), and only where it's no other word. */
+const CORE =
+  "bmlnZ2VyIG5pZ2dlcnMgbmlnZ2EgbmlnZ2FzIG5pZ2dheiBmYWdnb3QgZmFnZ290cyB0cmFubnkgdHJhbm5pZXMgcmV0YXJkIHJldGFyZHMgcmV0YXJkZWQg" +
+  "d2V0YmFjayB3ZXRiYWNrcyB0b3dlbGhlYWQgcmFnaGVhZCBzYW5kbmlnZ2Vy";
+/** The shapes the commonest are respelled in, a pattern each. */
+const SHAPES =
+  "Xms/bitbaWV5XStbZ3FdezIsfShbYWVvdV0raCp8W2FlaW91XSpyKylbc3pdKiQKXm4rW2l5XStiezIsfShhK2gqfGUrcispW3N6XSokCl5uK1tncV17Mix9" +
+  "KFthZXVdK2gqfFthZWlvdV0qcispW3N6XSokCl5zP3IrW2VhXStnezIsfVtpZV0rbiskCl5mK1thZV0rW2dxXStbYWVpb3V5XSp0KyhyP3l8W3N6XSt8aXNo" +
+  "fGVkKT8kCl5mK1tncV0rdCtbc3pdKiQKXnM/dCtvK2d7Mix9YStmKyQKXnQrcitbYWVdKm57Mix9KHl8aWV8ZXkpW3N6XSokCl5yK1tlaV0rdCtbYWV1XSpy" +
+  "K2QrKFtzel0rfGVkfHM/aD8pPyQKXmsreStrK2UrW3N6XSokCl5jaCtbaXldbitba3FdK1tzel0qJA==";
+/** And with a space put in it. */
+const GAPS =
+  "Xm5baXldK1tncV17Mix9W2Flb3VdK1tyaF0/W3N6XSokCl5mW2FlXStbZ3FdezIsfVthZWlvdXldKnRbc3pdKiQ=";
+/** Two words, though they're one of those with nothing between. */
+const TWO =
+  "d2V0IGJhY2sKd2V0IGJhY2tzCnJhZyBoZWFkCnRvd2VsIGhlYWQKdHJhbiBueQ==";
+/** Words that are only near one of those: scripts/dev-test/filter-words.js finds them, in three languages, every team, every player and every town. */
+const NEAR =
+  "bmlnZXIgbmllZ2EgbmllZ2FzIHJld2FyZGVkIHJlZ2FyZGVkIHJlZ2FyZCByZWdhcmRzIHJld2FyZCByZXdhcmRzIHR5cmFubnkgcmV0YXJkZXIgcmV0YXJk" +
+  "ZSByZXRhcmRlZSByZXRhcmRlZXMgcmV0YXJkZXMgcmV0YXJkZXogcmV0YXJkYXIgcmV0YXJkbyBzYWdnaW4gcmVuYXJkIHJlbmFyZHMgcmV0YXI=";
+/** Other letters that look like ours, each line's after the one they're taken for: Unicode's own table of them (confusables.txt), but for what LIKE has. */
+const MORE =
+  "YeKNuvCdvZrqraTwnb2q6q264ZeF6pOu8Ja9gPCQiqAKYvCdiIfGhd+V6q6f4ZGy4Zav8Ja7kfCQjJzqnrXisoPhj7zhl7fqlZfqk5DwkIqC8JCKofCQjIEK" +
+  "Y/CdhLTisqXhsoPhgIThgZrqrq/wkJC98J+djPCRo6nwkaOy6pOa8JCKovCQjILwkJSbCmTwkIaL6q634ZGv6pOS6q2w4Zee4Zeq6pOTCmXihK7qrLLSveKL" +
+  "v/CdvoHitLnqrbzql4vqk7DwkaOG8JGjjvCQioYKZvCQhb7qrLXqnpnKhOG6ndaE8J2Ik9+T4Za06pOd8JGjgvCQiofwkIql8JCUpQpn4baDxo3WgequkOGP" +
+  "u+qTlgpo4rSZ1bDqrpLiso/qrovhlbzqk6fwkIuPCmnijbPJqeKyk+qZh9aC6q218JGjgwpqyLfwnZql1bXKneqtu+GSjeqTmQpr4rKV6q624ZuV6pOX8JCU" +
+  "mAps77ix4KWk6qOO4YGK6qmd8JGBh/CRg4DwkYWB8JGHhfCRj5TwkZGL8JGZgfCRsYHXgPCRl4Xihr/iiKPij73ilILvv6jilIPwnYSA2aHbsfCQjKDwkLO6" +
+  "8JG3ofCdjbfwnoWB8J6jh/CetIHqoLDqn77JqeqegceA4rKT15XXn9in8J64gPCeuoDvuo7vuo3fiuK1iuK1j/CRt5rhm4Hhm5DwkLOl8JCwvuqVr/CWu4Xq" +
+  "k7Lwlryo8JCKivCQpKbwkIyJ8JCUjvCWtaPwnYiq4rOR6q6u4ZKq6pOh8Ja8lvCRo4PwkaOS8JCRg/CQlKYKbc+74rKZ6q6H4Zew4ZuW8JCwoeqTn/CQirDw" +
+  "kIyRCm7VuNW84rKb8JGqvuqToPCQlJMKb+CwguCyguC0guC2gvCRjILgpabgp6bgqabgq6bgrabgr6bgsabgtabguZDgu5DhgYDhn6DhqoDhqpDwkZOQ2aXb" +
+  "teG0keqsveKyn8+t4bKC4YO/1oXXodmH8J64pPCeuoTvu6vvu6zvu6rvu6navu+urO+ure+uq++uqtuB766o766p766n766m25XgoYDfi+C0oOGvquGAnfCQ" +
+  "tIfwkYSk4amF8JCTquGEi+OFh+++t+GGvPCRo4jwkaOX8JCkrPCQkKzfgOCzpuOAh/CRo6Dwkbeg8J6FgPCei7DitZThi5DgrKDwkLCX8JarqeqTs/CRo5Xw" +
+  "kIqS8JCKq/CQjI/wkJSWCnDijbTDvsa/z7jisqPis4/qrrLhka3qk5HwkIqVCnHVo9Wm4rWVCnLqrYfqrYjhtKbisoXqroHwlqiZ8J2IlsmN6q2x6q6i8JCT" +
+  "nOGWh+qTo/CWvLUKc8a94LSf6q6q8JGjgfCQkYjitJ3hg73Vv+qupeqVtvCWq5bqk6Lwlry68JCKlgp04oqk4p+Z8J+dqPCdjbPisqffoOqtsuqUi+OEkuqT" +
+  "lPCWvIrwkaOc8JCKl/CQirHwkIyV5LiFCnXqnp/qrY7qrZLKi9W98JCTtvCRo5jiiKrii4PhiIDhkYzqk7Twlr2CCnbiiKjii4HXmPCRnIbqrqnwkaOA8Jy7" +
+  "vPCdiI3wnoWF2afbt+K0uOGQr/CQsJ/qm5/qk6bwlryI8JCUnQp34qei8J29vcmv6p+64rK91J3VofCRnIrwkZyO8JGcj+qug+qupPCdiIzwkaOm8JGjr+qT" +
+  "qgp44Zmu4qSr4qSs4qiv4Z2j4a+s4ZWB4ZW98JCzguGZreKVs/CQjKLwkLO88JGjrOqtk+KyreK1neGzteGat/CQsJPqk6vwkIqQ8JCKtPCQjJfwkJSnCnnJ" +
+  "o+G2jOG7v+qtmuKyqeGDp/CRo4TwkaOc34zqrbnqro3wkLCg44Sa6pOs8Ja9g/CQirLkuKsKeuKxrOKyjeK0requk/CRo6XwkIu1zrbwnZqt8J2bp/CdnKHw" +
+  "nZ2b8J2elfCRqrzqm4nqk5zwkaOJ8JCUhw==";
 /** Letters no room's given. */
 const CODES =
   "RkNLIENOVCBOR1IgTkdHIEZHVCBGR0cgRkdaIEJUQ0ggRENLIENDSyBDUUsgUFJOIFJQRCBSUFIgUlBUIEtLSyBUV1QgV05LIENMVCBIVExSIEtMTCBEVEgg" +
   "Qk1CIFBERiBLWUsgRExEIEdURlggV1RGIExNRiBGUUsgUU5UIERRSyBEWEsgREdHIEhXUiBXSFIgR0ZZIE5aUiBKWlo=";
 
-const read = (x: string, by = " ") => atob(x).split(by);
+const read = (x: string, by = " ") => new TextDecoder().decode(Uint8Array.from(atob(x), (c) => c.charCodeAt(0))).split(by);
 /** A letter once, however often it's typed, on both sides of a pattern. */
 const once = (x: string) => x.replace(/(.)\1+/g, "$1");
 /** A listed word as it's looked for: each of its letters as often as it has it, or oftener. "Hittler" is one; a word with one of a letter that it has two of isn't. */
@@ -139,14 +178,23 @@ const SAYING = new RegExp(`(^|[^a-z])(${read(SAID, "\n").join("|")})(?![a-z])`);
 const TIGHT = new RegExp(read(SAID, "\n").filter((x) => /[ s]/.test(x)).map((x) => once(x.replace(/ [?*+]?/g, "").replace(/\\s[?*+]?/g, ""))).join("|"));
 const CLEARED = new RegExp(`(^|[^a-z])(${read(CLEAR, "\n").join("|")})(?![a-z])`, "g");
 const BAD_CODES = read(CODES);
+const [THE_WORST, NEARLY] = [read(CORE), new Set(read(NEAR))];
+const [APART, BACKWARDS] = [new Set(read(TWO, "\n")), new Set([...THE_WORST, ...hateIn].filter((w) => w.length > 4).map((w) => [...w].reverse().join("")).filter((w) => !NEARLY.has(w)))];
+const [SHAPED, GAPPED] = [SHAPES, GAPS].map((x) => new RegExp(read(x, "\n").join("|")));
 
 /** Other alphabets' letters, and what stands in for one, by how they look. */
-const LIKE: Record<string, string> = Object.fromEntries(
-  Object.entries({
+const LIKE: Record<string, string> = Object.fromEntries([
+  ...read(MORE, "\n").flatMap((l) => ((k) => [...l.slice(k.length)].map((x) => [x, k]))(l[0])),
+  ...Object.entries({
     a: "аαɑ@4∂ᴀ", b: "ьЬвβ8ʙ", c: "сϲς¢©ᴄ", d: "ԁđðᴅ", e: "еєε3€эᴇ", f: "ƒϝ", g: "ɡԍ9ɢ", h: "һнʜ", i: "іιї1!|¡ıɪи", j: "јϳᴊ", k: "кκᴋ", l: "ӏłʟ",
     m: "мᴍ", n: "пηɴ", o: "оοσ0øөᴏ", p: "рρᴘ", q: "ԛ", r: "гяʀ", s: "ѕ5$§ꜱ", t: "тτ7+†ᴛ", u: "υцμᴜ", v: "ѵνᴠ", w: "ѡωшщᴡ", x: "хχ×", y: "уγүʏ", z: "ᴢ", d2: "д", l2: "л",
-  }).flatMap(([k, xs]) => [...xs].map((x) => [x, k[0]]))
-);
+  }).flatMap(([k, xs]) => [...xs].map((x) => [x, k[0]])),
+]);
+/** Letters drawn as pictures, which nothing takes for letters but a person: flags, and letters in black boxes and balloons. */
+const pictured = (x: string) => x.replace(/[\u{1f1e6}-\u{1f1ff}\u{1f150}-\u{1f169}\u{1f170}-\u{1f189}]/gu, (c) => ((n) => String.fromCharCode(97 + n - (n >= 0x1f1e6 ? 0x1f1e6 : n >= 0x1f170 ? 0x1f170 : 0x1f150)))(c.codePointAt(0)!));
+/** Upside down is read from the other end. These are only ever that. */
+const FLIPPED: Record<string, string> = { ɐ: "a", ɔ: "c", ǝ: "e", ɟ: "f", ƃ: "g", ᵷ: "g", ɥ: "h", ᴉ: "i", ı: "i", ɾ: "j", ʞ: "k", ɯ: "m", ɹ: "r", ʇ: "t", ʌ: "v", ʍ: "w", ʎ: "y", u: "n", n: "u", d: "p", p: "d", b: "q", q: "b" };
+const turned = (x: string) => ((x.match(/[ɐɔǝɟƃᵷɥᴉɾʞɯɹʇʌʍʎ]/g)?.length ?? 0) < 2 ? null : [...x.toLowerCase()].reverse().map((c) => FLIPPED[c] ?? c).join(""));
 /** As it reads: plain small letters, with whatever isn't one a space. */
 export const plain = (x: string) =>
   [...x.normalize("NFKD").replace(/[̀-ͯ​-‏⁠﻿­]/g, "").toLowerCase()]
@@ -216,20 +264,55 @@ function bits(parts: string[]): boolean {
 }
 /** What isn't words: names in three brackets, the crooked cross, and a number that's only ever a salute where it isn't yards. */
 const SIGNS = /\([ .]*\([ .]*\([^()]+\)[ .]*\)[ .]*\)|[\u5350\u534d]|(^|[^\d.:-])1+[ ./]{0,3}4[ ./]{0,3}8[ ./]{0,3}8(?!\d|[:-]\d| ?(yards?|yds?|rushing|receiving|passing|points|pts|total))/i;
+/** Whether it's one of the worst of them respelled: a shape they're written in, or one letter off (one more, one less, another, or two the wrong way round). */
+function nearly(w: string): boolean {
+  if (w.length < 3 || w.length > 14 || OKAY.has(w) || NEARLY.has(w) || NEARLY.has(w.replace(/s$/, ""))) return false;
+  if (SHAPED.test(w) || BACKWARDS.has(w)) return true;
+  // The first letter's the one that says which word it is: "bigger" isn't one.
+  return w.length > 4 && THE_WORST.some((b) => Math.abs(b.length - w.length) < 2 && (w[0] === b[0] || (w[0] === b[1] && w[1] === b[0])) && oneOff(w, b));
+}
+function oneOff(a: string, b: string): boolean {
+  if (a === b) return true;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  const [x, y] = [a.slice(i), b.slice(i)];
+  return x.slice(1) === y.slice(1) || x.slice(1) === y || x === y.slice(1) || (x[0] === y[1] && x[1] === y[0] && x.slice(2) === y.slice(2));
+}
+/** A line as somebody would read it, whatever's been done to it: as it's written; with what's been put inside its words taken out ("ab/cd", "ab🔥cd", "a(b)cd"); upside down; and by its sound. */
+function readings(raw: string): string[] {
+  const shut = raw.replace(/(?<=[\p{L}\p{N}])(?!['’](?:s|t|d|m|re|ll|ve)(?![\p{L}\p{N}]))[^\p{L}\p{N}\s]+(?=[\p{L}\p{N}])/giu, "");
+  const over = turned(raw);
+  const drawn = DRAWN.reduce((x, [from, to]) => x.replaceAll(from, to), raw);
+  return [...new Set([raw, shut, shut.replace(/ph/gi, "f").replace(/q(?!u)/gi, "g"), ...(over ? [over] : []), ...(drawn !== raw ? [drawn] : [])])];
+}
+/** Letters built out of marks, the longest first. */
+const DRAWN: [string, string][] = [["|\\|", "n"], ["|/|", "n"], ["/\\/", "n"], ["|-|", "h"], ["|_|", "u"], ["(_)", "u"], ["/\\", "a"], ["\\/", "v"], ["()", "o"], ["[]", "o"], ["{}", "o"], ["|<", "k"], ["|)", "d"], ["|>", "p"], ["|=", "f"]];
 const foul = (typed: string, name = false): boolean => {
   // Wide letters, crossed-out ones and marks nobody can see are the letters they look like.
-  const raw = typed.normalize("NFKC").replace(/[\u0334-\u0338\u200b-\u200f\u2060\ufeff\u00ad]/g, "");
+  const raw = pictured(typed.normalize("NFKC")).replace(/[\u0334-\u0338\u200b-\u200f\u2060\ufe00-\ufe0f\ufeff\u00ad]/g, "");
   if (SIGNS.test(raw)) return true;
+  return readings(raw).some((x) => said(x, name)) || paired(raw);
+};
+/** Two letters that look like one: "rn" is an m, "vv" a w, "cl" a d. Word by word, and only ever for a slur: "click" is a word, and so's the Spanish for an oven. */
+const paired = (x: string) =>
+  spoken(x)
+    .split(" ")
+    .filter((w) => /rn|vv|cl/.test(w) && !/^hornos?$/.test(w))
+    .map((w) => w.replace(/rn/g, "m").replace(/vv/g, "w").replace(/cl/g, "d"))
+    .some((w) => bad(w, false) || nearly(w));
+const said = (raw: string, name: boolean): boolean => {
   // The country has a capital, and one g.
   const x = raw.replace(/\bNiger(ia|ian|ians|ien|iens)?\b/g, " ").replace(/\bnigeri(a|ans?)\b/g, " ").replace(/\bKik\u00e9\b/g, " ");
-  const said = once(spoken(x)).replace(CLEARED, " ");
+  const talk = once(spoken(x)).replace(CLEARED, " ");
   const clear = CLEARED.test(once(spoken(x)));
   CLEARED.lastIndex = 0;
-  const words = clear ? wordsOf(said) : wordsOf(x);
+  const words = clear ? wordsOf(talk) : wordsOf(x);
+  const parts = spoken(x).split(" ").filter(Boolean);
   return (
-    words.some((w) => bad(w, name)) ||
-    SAYING.test(said) ||
-    bits(spoken(x).split(" ").filter(Boolean)) ||
+    words.some((w) => bad(w, name) || nearly(w)) ||
+    SAYING.test(talk) ||
+    bits(parts) ||
+    parts.some((w, i) => GAPPED.test(w + (parts[i + 1] ?? "")) || (!!parts[i + 1] && THE_WORST.includes(w + parts[i + 1]) && !APART.has(w + " " + parts[i + 1])) || (w.length < 4 && GAPPED.test(w + (parts[i + 1] ?? "") + (parts[i + 2] ?? "")))) ||
     [x, stars(x), x.replace(/(\p{L})\1{2,}/gu, "$1")].some((y) => starred([...y.toLowerCase()].map((c) => (/[!1|*#_]/.test(c) ? c : (LIKE[c] ?? c))).join(""), name)) ||
     spelled(x).some((w) => bad(w, name) || TIGHT.test(once(w)) || TIGHT.test(w) || SPELLED.test(w) || hate.some((h) => h.length > 3 && !EITHER.has(h) && (w.endsWith(h) || w.startsWith(h)))) ||
     // Bits joined by marks ("H.i.t.l.e.r", "Hit-ler") are one word; a name is one, all of it.
@@ -272,6 +355,25 @@ export function textOf(raw: unknown): { text: string } | { why: "word" | "link";
   if (!text || foul(text)) return { why: "word", was: text };
   if (link(text) || longNumber(text)) return { why: "link", was: text };
   return { text };
+}
+/** Whether it's one of those, for whatever's typed in the app (src/lib/server/typed.ts): a slur, or hate said without one. `name`: something's name, read as one word too.
+ *  Swearing's fine in either (the user, 2026-12-25). `but`: words that are somebody's own name here, which a slur can be: a castaway called Dyke. */
+export function hateful(raw: string, { name = false, but = null }: { name?: boolean; but?: RegExp | null } = {}): boolean {
+  const x = tidy(raw, 4_000);
+  const read = but ? x.replace(but, " ") : x;
+  return !!read && (foul(read) || (name && ((w) => bad(w, false) || nearly(w))(plain(read).replace(/ /g, ""))));
+}
+/** Sent a piece at a time: "ab", then "cd". `before`: what they've said just now, the oldest first. */
+export function pieced(before: string[], raw: string): boolean {
+  const x = tidy(raw, TEXT_MAX);
+  const last = before.at(-1);
+  if (!last || !x) return false;
+  let from = before.length;
+  while (from > 0 && [...before[from - 1]].length <= 3) from--;
+  const run = before.slice(from);
+  // Two halves, each all there was of its line; or a few letters at a time. "Chin", then "king", is nothing.
+  const halves = /\s/.test(last + x) ? "" : plain(last + x).replace(/ /g, "");
+  return (halves.length > 4 && (hateIn.includes(halves) || HATED.test(halves) || nearly(halves))) || (run.length > 1 && [...x].length <= 3 && foul(run.join("") + x));
 }
 /** Whether it's doing its job: asked as each room wakes. */
 export function works(): boolean {

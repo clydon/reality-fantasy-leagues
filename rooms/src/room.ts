@@ -5,7 +5,8 @@
 //
 // Whatever it's told changes `s`, notes what changed, and `flush` hands that round in one go. Nothing here waits: what's due later is `nextAt`,
 // and whoever runs it calls `tick` then.
-import { alike, nameOf, textOf, works } from "./filter";
+import { alike, nameOf, pieced, textOf, works } from "./filter";
+import type { Meant } from "./meaning";
 import { climb, off, topOf } from "./piles";
 import { dealtBeside, dealtFace, partsOf, shape } from "../../src/lib/faces";
 import { colourName, colourOf, isPaletteColour, SPREAD } from "../../src/lib/people";
@@ -119,6 +120,8 @@ export interface RoomState {
   deals?: { who: string; ids: string[] }[];
   /** Said, and heard by nobody but whoever said it. */
   unheard?: Line[];
+  /** Those of them that are only waiting for somebody to say what they mean (worker.ts `read`). */
+  held?: number[];
   reports?: { who: string; by: string; line?: number }[];
   /** Connections that whoever comes on isn't heard from. */
   hushed?: string[];
@@ -164,7 +167,10 @@ export class Room {
   dirty = new Set<keyof RoomState>();
   /** Trouble the front desk hasn't been told of yet. */
   notes: Note[] = [];
-  private nothing = () => ({ who: new Set<string>(), calls: new Set<string>(), lines: [] as Line[], unheard: [] as Line[], gone: [] as Line[], cheers: new Set<string>(), reddit: new Set<string>(), picks: null as Set<string> | null, meta: false, on: false, vote: false, asks: false, undo: false, quiz: false, ids: false, any: false, now: false });
+  /** There's somebody to ask what a line means (meaning.ts), and the lines it hasn't been asked about yet. */
+  reads = false;
+  toRead: { id: number; text: string }[] = [];
+  private nothing = () => ({ who: new Set<string>(), calls: new Set<string>(), lines: [] as Line[], unheard: [] as Line[], late: new Set<number>(), gone: [] as Line[], cheers: new Set<string>(), reddit: new Set<string>(), picks: null as Set<string> | null, meta: false, on: false, vote: false, asks: false, undo: false, quiz: false, ids: false, any: false, now: false });
   private news = this.nothing();
   /** Changed, and not worth writing down by itself: a public lobby's counts, and who's put their phone away. It's kept with whatever's next, and one that's
    *  lost with a sleep costs nobody anything (worker.ts says what a write costs). */
@@ -448,9 +454,11 @@ export class Room {
     const gone = n.gone.some((l) => l.who === p.id);
     const cheers = p.quiet && [...n.cheers].some((k) => this.s.cheers?.[k]?.some((x) => x[0] === p.id));
     const picked = !!n.picks?.has(p.id);
-    if (!own.length && !gone && !cheers && !picked) return null;
+    // A line of theirs that's been read is on their phone already, and they're not sent it again: somebody nobody hears never would be.
+    const had = n.lines.some((l) => l.who === p.id && n.late.has(l.id));
+    if (!own.length && !gone && !cheers && !picked && !had) return null;
     const mine: Out = { ...o };
-    if (own.length) mine.lines = [...n.lines, ...own].sort((a, b) => a.id - b.id);
+    if (own.length || had) ((ls) => (ls.length ? (mine.lines = ls) : delete mine.lines))([...n.lines.filter((l) => l.who !== p.id || !n.late.has(l.id)), ...own].sort((a, b) => a.id - b.id));
     if (gone) ((ids) => (ids.length ? (mine.gone = ids) : delete mine.gone))(n.gone.filter((l) => l.who !== p.id).map((l) => l.id));
     if (cheers) mine.cheers = this.pubCheers([...n.cheers], p.id);
     if (picked) mine.picks = this.pubPicks(p.id, n.now);
@@ -498,9 +506,11 @@ export class Room {
   woken(now: number) {
     const on = new Set([...this.conns.values()].map((c) => c.who));
     for (const p of this.s.people) if (p.line === "here" && !on.has(p.id)) (p.line = "lost"), (p.since = now), this.tell(p);
+    // Whoever was asked what these mean fell with it.
+    if (this.s.held?.length) this.read(this.s.held.map((id) => [id, null]), now);
   }
 
-  private join(c: Conn, m: Extract<In, { k: "join" }>, now: number) {
+  private join(c: Conn, m: Extract<In, { k: "join" }>, now: number, badName: boolean) {
     const { meta } = this.s;
     if (!said(m.key, 64) || m.key.length < 16) return this.port.close(c.id, CLOSED.none);
     if (c.who) return;
@@ -536,7 +546,7 @@ export class Room {
     // (The name that page has already told them.)
     const own = `Quick ${was ? was.replace("-", " ").replace(/(^| )./g, (x) => x.toUpperCase()) : colourName(colour)}`;
     const auto = m.auto === true || !this.filter;
-    let name = auto ? own : nameOf(m.name);
+    let name = auto ? own : badName ? null : nameOf(m.name);
     if (!name) return this.no(c, "join", "name-word", now);
     // "Mo" and "M o" are one name; "Mo 2" is how the second of them gets in.
     const read = (x: string) => alike(x) + x.replace(/\D/g, "");
@@ -592,7 +602,18 @@ export class Room {
 
   // ---- what they send ----
 
-  message(id: string, raw: string, now: number) {
+  /** What somebody new here says they're called, if that's what this is: it's looked at before they're let in (worker.ts). */
+  newName(raw: string): string | null {
+    if (raw.length > 4_000 || !/^\{"k":"join"/.test(raw)) return null;
+    try {
+      const m = JSON.parse(raw) as Extract<In, { k: "join" }>;
+      return typeof m.name === "string" && m.auto !== true && !this.s.people.some((p) => p.key === m.key) ? m.name.slice(0, 200) : null;
+    } catch {
+      return null;
+    }
+  }
+  /** `badName`: it's a name that won't do, by what it means. */
+  message(id: string, raw: string, now: number, badName = false) {
     const c = this.conns.get(id);
     if (!c) return;
     const p = this.person(c.who);
@@ -609,7 +630,7 @@ export class Room {
     }
     if (!m || typeof m !== "object") return;
     this.tick(now);
-    if (m.k === "join") return this.join(c, m, now);
+    if (m.k === "join") return this.join(c, m, now, badName);
     if (!p) return;
     const was = p.heard;
     p.heard = now;
@@ -1017,21 +1038,65 @@ export class Room {
     const stopped = "why" in x && x.why === "word" && this.public && !!x.was;
     if ("why" in x && !stopped) return this.no(c, "say", x.why, now);
     const text = "text" in x ? x.text : x.was;
+    // One sent a piece at a time ("ab", then "cd") is stopped at the piece that makes it.
+    const piece = !stopped && pieced(this.byOf(p).filter((l) => now - l.t < CROWD.within).sort((a, b) => a.id - b.id).slice(-8).map((l) => l.text), text);
+    if (piece && !this.public) return this.no(c, "say", "word", now);
+    const bad = stopped || piece;
     // The same thing over again is said once.
     if (this.byOf(p).filter((l) => now - l.t < CROWD.within).some((l) => l.text.toLowerCase() === text.toLowerCase())) return this.no(c, "say", "again", now);
     p.saidAt = now;
     p.typed++;
     const l: Line = { id: this.next(), who: p.id, text, t: now, ...(p.behind && { b: p.behind }), ...(this.s.meta.started == null && { lobby: true }) };
-    if (stopped || p.quiet) {
+    // On their own phone at once, whatever becomes of it. Nobody else has it till it's known what it means, where there's somebody to ask: a second at most.
+    const waits = this.reads && !bad && !p.quiet;
+    if (bad || p.quiet || waits) {
       this.s.unheard = [...(this.s.unheard ?? []), l].slice(-LINES_KEPT);
       this.news.unheard.push(l);
       this.touch("unheard");
-      if (stopped && !p.quiet && (p.strikes = (p.strikes ?? 0) + 1) >= TROUBLE.strikes) this.silence(p, "words", now, l);
+      if (waits) {
+        this.s.held = [...(this.s.held ?? []), l.id].slice(-LINES_KEPT);
+        this.touch("held");
+        this.toRead.push({ id: l.id, text });
+      } else if (bad) this.strike(p, now, l);
       return;
     }
     this.s.lines = [...this.s.lines, l].slice(-LINES_KEPT);
     this.news.lines.push(l);
     this.touch("lines");
+  }
+  /** What some of them mean (worker.ts asks): everybody has them, or nobody but whoever said it. Null is that nobody could say in time, and the filter's word stands. */
+  read(all: [id: number, m: Meant | null][], now: number) {
+    const held = new Set(this.s.held ?? []);
+    for (const [id, m] of all) {
+      if (!held.delete(id)) continue;
+      const l = this.s.unheard?.find((x) => x.id === id);
+      const p = this.person(l?.who);
+      // Silenced or taken out while it was being read, and it's theirs alone.
+      if (!l || !p || p.quiet || p.out) continue;
+      const drop = () => (this.s.unheard = this.s.unheard!.filter((x) => x !== l));
+      if (!m?.hate) {
+        drop();
+        this.s.lines = [...this.s.lines, l].sort((a, b) => a.id - b.id).slice(-LINES_KEPT);
+        this.news.lines.push(l);
+        this.news.late.add(id);
+      } else if (this.public) {
+        // Read wrong now and then, so only what it's sure of counts towards the third.
+        if (m.sure) this.strike(p, now, l);
+      } else {
+        // Among friends it's said that it won't go, and it's back in their box: off their phone, or never on it if that's not gone round yet.
+        drop();
+        this.news.unheard = this.news.unheard.filter((x) => x !== l);
+        for (const c of this.conns.values()) if (c.who === p.id) (this.say(c.id, { gone: [id] }, now), this.no(c, "say", "word", now));
+      }
+    }
+    this.s.held = [...held];
+    this.touch("held", "lines", "unheard");
+  }
+  /** The third time is the last anybody hears of them tonight. */
+  private strike(p: Person, now: number, l: Line) {
+    p.strikes = (p.strikes ?? 0) + 1;
+    this.touch("people");
+    if (!p.quiet && p.strikes >= TROUBLE.strikes) this.silence(p, "words", now, l);
   }
   /** Everything somebody's said, heard or not. */
   private byOf = (p: Person) => [...this.s.lines, ...(this.s.unheard ?? [])].filter((l) => l.who === p.id);

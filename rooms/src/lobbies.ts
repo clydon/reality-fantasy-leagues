@@ -250,6 +250,7 @@ export class Lobbies extends DurableObject<Env> {
       // Never a connection's mark: it's nothing to anybody but here.
       trouble: [...this.trouble].reverse().map((x) => (({ mark: _, quieted: __, ...rest }) => (void _, void __, { ...rest, ...(this.silenced(x, now) && { silenced: true }) }))(x)),
       used: usedOf(this.day.spent, this.all, this.day.asked),
+      reads: !!this.env.OPENAI_KEY,
     };
   }
   /** Whether nobody hears whoever it's about: by their connection, which is them in the next lobby too; or by what was last done about it. */

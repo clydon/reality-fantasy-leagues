@@ -386,6 +386,8 @@ export interface Desk {
   trouble: Trouble[];
   /** How much of what lobbies may have of the day is gone or spoken for, in hundredths. */
   used: number;
+  /** OpenAI's read of a line is asked for as well as the filter's (meaning.ts). Not said by the rooms from before it. */
+  reads?: boolean;
 }
 
 /** Why a socket was closed for good (the rest are tried again). */

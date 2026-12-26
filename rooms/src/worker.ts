@@ -13,6 +13,7 @@
 // and waits for what's due within SOON_MS by itself. A friends' room doesn't: there it's the time that would run out first (scripts/dev-test/party-cost.js). If it falls in between, its phones come back and say it again.
 import { DurableObject } from "cloudflare:workers";
 import { codeFrom, codeOk } from "./filter";
+import { meaningOf } from "./meaning";
 import type { Lobbies as Hall } from "./lobbies";
 import { CLOSED, FULL, isLobby, type GameOn, type Lobbies as Door, type Spent } from "./protocol";
 import { Room, type Conn, type RoomState } from "./room";
@@ -33,6 +34,8 @@ export interface Env {
   LOBBIES?: string;
   /** What our own server says to be let at the desk (POST /desk): `wrangler secret put DESK_KEY`. Not there, there's no desk. */
   DESK_KEY?: string;
+  /** OpenAI's, for what a line means (meaning.ts): `wrangler secret put OPENAI_KEY`. Not there, the filter's the only one that reads them. */
+  OPENAI_KEY?: string;
   /** Checks only: take the address somebody's at from the x-test-ip header, and allow this many rooms a day. */
   TEST?: string;
 }
@@ -80,6 +83,8 @@ export class RoomObject extends DurableObject<Env> {
   private told = "";
   private telling: ReturnType<typeof setTimeout> | null = null;
   private closing = false;
+  /** Asking what some lines mean: one ask at a time, with everything typed since the last, so a busy talk is an ask every half second and not one a line. */
+  private reading = false;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -100,7 +105,7 @@ export class RoomObject extends DurableObject<Env> {
   }
   private make() {
     const to = (id: string) => this.ctx.getWebSockets(id)[0];
-    return new Room({
+    const r = new Room({
       send: (id, text) => {
         try {
           to(id)?.send(text);
@@ -117,6 +122,8 @@ export class RoomObject extends DurableObject<Env> {
       },
       random: Math.random,
     });
+    r.reads = !!this.env.OPENAI_KEY;
+    return r;
   }
 
   /** These letters, if nobody has them, nor had them lately. */
@@ -222,8 +229,25 @@ export class RoomObject extends DurableObject<Env> {
     const c = ws.deserializeAttachment() as Conn | null;
     if (!c || !this.room || typeof data !== "string") return;
     this.busy(Date.now());
-    this.room.message(c.id, data, Date.now());
+    // A name's looked at before it's let in: it's what everybody sees of them all night. (A line's looked at once it's on its writer's own phone: `read`.)
+    const name = this.env.OPENAI_KEY ? this.room.newName(data) : null;
+    const wont = !!name && !!(await meaningOf([name], this.env.OPENAI_KEY))[0]?.hate;
+    if (!this.room) return;
+    this.room.message(c.id, data, Date.now(), wont);
     await this.after();
+  }
+  /** What's been typed since the last time, read for what it means. */
+  private async read() {
+    const r = this.room;
+    if (!r || this.reading || !r.toRead.length) return;
+    this.reading = true;
+    const lines = r.toRead.splice(0, 32);
+    this.busy(Date.now(), 400);
+    const means = await meaningOf(lines.map((l) => l.text), this.env.OPENAI_KEY);
+    this.reading = false;
+    if (this.room !== r) return;
+    r.read(lines.map((l, i) => [l.id, means[i]]), Date.now());
+    await this.after(true);
   }
   async webSocketClose(ws: WebSocket) {
     await this.left(ws);
@@ -283,6 +307,7 @@ export class RoomObject extends DurableObject<Env> {
       }, GATHER_MS - (now - this.flushedAt));
     }
     this.tellHall(now);
+    if (r.toRead.length && !this.reading) this.ctx.waitUntil(this.read());
     if (r.notes.length) {
       const notes = r.notes.splice(0);
       this.ctx.waitUntil(this.env.HALL.get(this.env.HALL.idFromName("hall")).noted(r.s.meta.code, notes).catch(() => {}));

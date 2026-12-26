@@ -58,6 +58,7 @@ export function LobbiesPage() {
       <Section className="mt-4">
         <SwitchRow on={d.on} data="lobbies" disabled={busy} title={d.on ? "On" : "Off"} line={d.on ? "Anybody at /play can join one for tonight’s games" : "Friends’ parties and playing alone aren’t touched"} onChange={(on) => (on || !inThem ? void run(() => send({ do: "switch", on }, on ? "Public lobbies are on" : "Public lobbies are off")) : setSure("off"))} />
         {d.on && <p data-lobbies-used className="mt-2.5 text-detail text-muted-foreground">{d.used}% of what they may use today</p>}
+        <p data-lobbies-read={d.reads ? "both" : "ours"} className="mt-1 text-detail text-muted-foreground">{d.reads ? "Our filter and OpenAI both read what’s typed" : "Only our filter reads what’s typed: OpenAI’s check has no key yet"}</p>
       </Section>
       <Section title="Open now" aside={d.lobbies.length ? people(inThem) : undefined}>
         {!d.lobbies.length ? (

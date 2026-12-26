@@ -1,10 +1,12 @@
 import { letter } from "@/lib/server/letter";
 import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
 import { username, admin } from "better-auth/plugins";
 import { previewSession } from "./preview-session";
 import { isPlaceholderEmail } from "@/lib/no-email";
 import { signupModeOf } from "@/lib/signups";
 import { pool as authPool } from "@/lib/server/pool";
+import { NAME_WONT, nameWontDo } from "@/lib/server/typed";
 
 // The app's own pool (pool.ts), not one of its own: that one had no guard for an idle connection Neon drops, which can end the
 // server instance (BACKLOG 39).
@@ -82,18 +84,28 @@ export const auth = betterAuth({
   databaseHooks: {
     user: {
       create: {
-        before: async (user) => ({
-          data: {
-            ...user,
-            // A display name is at most 15 characters (the user, 2026-12-08: an arbitrary limit, so long names aren't an edge case).
-            name: String(user.name ?? "").trim().slice(0, 15),
-            emailVerified: isPlaceholderEmail(user.email) || user.emailVerified === true,
-            ...((await openSignups()) ? { approved: true } : {}),
-          },
-        }),
+        before: async (user, ctx) => {
+          // A slur's nobody's name (typed.ts). One that Google has for them isn't typed here, so it's left off and not refused: they'd have no way in.
+          const theirs = user as { name?: string; username?: string | null; displayUsername?: string | null };
+          const no = await nameWontDo(theirs.name, theirs.username, theirs.displayUsername);
+          if (no && !/callback|social/.test(ctx?.path ?? "")) throw new APIError("BAD_REQUEST", { message: NAME_WONT, code: "NAME_WONT_DO" });
+          return {
+            data: {
+              ...user,
+              // A display name is at most 15 characters (the user, 2026-12-08: an arbitrary limit, so long names aren't an edge case).
+              name: no ? "Somebody" : String(user.name ?? "").trim().slice(0, 15),
+              emailVerified: isPlaceholderEmail(user.email) || user.emailVerified === true,
+              ...((await openSignups()) ? { approved: true } : {}),
+            },
+          };
+        },
       },
       update: {
-        before: async (data) => (typeof data.name === "string" ? { data: { ...data, name: data.name.trim().slice(0, 15) } } : { data }),
+        before: async (data) => {
+          const theirs = data as { name?: string; username?: string | null; displayUsername?: string | null };
+          if (await nameWontDo(theirs.name, theirs.username, theirs.displayUsername)) throw new APIError("BAD_REQUEST", { message: NAME_WONT, code: "NAME_WONT_DO" });
+          return typeof data.name === "string" ? { data: { ...data, name: data.name.trim().slice(0, 15) } } : { data };
+        },
       },
     },
   },
