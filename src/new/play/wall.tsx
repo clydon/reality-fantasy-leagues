@@ -253,7 +253,7 @@ function KindCard({ g, at, made, show, form }: { g: Kind; at: string; made: stri
 
 function Playing({ run, show, on, form }: { run: Run; show: ShowData; on: boolean; form: Form }) {
   // As the tab has it: nothing held over the card (that's Play's).
-  const r = useRun(run, on, false);
+  const r = useRun(run, on);
   const Icon = r.done ? RotateCcw : r.held ? Play : Pause;
   return (
     <>

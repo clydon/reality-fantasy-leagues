@@ -1,5 +1,5 @@
 // A game, ready (docs/design-round/first-card-shape.md): the first move one person can make alone in each kind, which kinds a show's front deals,
-// and the wall's kinds and moods (src/lib/game/wall-kinds.ts).
+// and the kinds a season's played back as (src/lib/game/wall-kinds.ts).
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other tests */
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -7,7 +7,7 @@ const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "../src") } });
 const G = require("../src/lib/game/start-gallery/index.js");
 const R = jiti("../src/new/couch/ready/ready.ts");
-const { WALL_KINDS, FEELS } = jiti("../src/lib/game/wall-kinds.ts");
+const { WALL_KINDS } = jiti("../src/lib/game/wall-kinds.ts");
 const base = (id) => G.baseById(id);
 
 test("a pick each episode is one face, and who stays is asked of a pool alone", () => {
@@ -50,13 +50,12 @@ test("the front deals what plays, the couch's own kinds last, and nothing about 
   assert.ok(ids({ leaves: false }).length >= 3);
 });
 
-test("the wall's kinds are in the gallery with a line and a reason, and every mood holds some of them", () => {
+test("the wall's kinds are in the gallery with a line and a reason", () => {
   for (const id of WALL_KINDS) {
     assert.ok(base(id)?.spec, id);
     assert.ok(base(id).line, id);
     assert.notEqual(R.whyWords(id, 3, "episode"), "Another way to play", `${id} says why it's this one`);
   }
-  for (const f of FEELS) assert.ok(f.kinds.every((k) => WALL_KINDS.includes(k)), f.id);
 });
 
 test("a replay is offered once something's happened in it, never standing still", () => {

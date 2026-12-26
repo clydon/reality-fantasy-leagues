@@ -143,7 +143,7 @@ export function StartGameSheets() {
   }, []);
   return (
     <>
-      <PickShowSheet key={`pick-${n}`} open={!!target && !target.seasonId} couchId={target?.couchId ?? null} beside={target?.door === "games"} onOpenChange={onOpenChange} />
+      <PickShowSheet key={`pick-${n}`} open={!!target && !target.seasonId} couchId={target?.couchId ?? null} onOpenChange={onOpenChange} />
       <StartRouter key={`start-${n}`} target={target?.seasonId ? target : null} onOpenChange={onOpenChange} />
     </>
   );
@@ -388,7 +388,7 @@ function ToNextGame({ league, team, onNone }: { league: string; team: { id: stri
  * the couch's faces on the side each took), three and the rest a tap away; then longer games. Every row opens: a show game its page
  * (where you join it in place), a matchup its screen (a team there is the pick), a longer game its page. Nothing here picks, and nothing is yellow.
  */
-function JoinIn({ couchId, beside = false, onListed, onReady }: { couchId: string; beside?: boolean; onListed: (events: Set<string>) => void; onReady: () => void }) {
+function JoinIn({ couchId, onListed, onReady }: { couchId: string; onListed: (events: Set<string>) => void; onReady: () => void }) {
   const nav = useNav();
   const cg = useCouchGames(couchId, true, { calls: true });
   const ji = useJoinIn(couchId);
@@ -418,7 +418,7 @@ function JoinIn({ couchId, beside = false, onListed, onReady }: { couchId: strin
   // A day everybody knows (Christmas): the couch's picks on it stand by themselves, whoever's looking, and open where they're picked.
   const days = longer.filter((g) => g.many && !g.played && isNamedDay(g.on?.what ?? ""));
   const rest = longer.filter((g) => !days.includes(g));
-  const yours = beside ? null : <YourGames couchId={couchId} games={games} seasons={cg.data?.seasons ?? []} now={now} />;
+  const yours = <YourGames couchId={couchId} games={games} seasons={cg.data?.seasons ?? []} now={now} />;
   // Someone with no team and no sports game (the home's `sports`): the couch's sports fold into one closed row (Home's round: the couch
   // shielded from sports, a way in kept).
   const shielded = noSports && (matchups.length > 0 || rest.length > 0);
@@ -833,7 +833,7 @@ const SectionHead = ({ children }: { children: string }) => <h3 className="mb-0.
 /** Pick the show (the mock's startGamePicker): your shows still to finish, soonest first; how many games the couch has on each.
  *  Round e3y: "What's it on?", the teams you follow first (their next games), then your shows, then the sports leagues; a team's own
  *  seasons (one game, their games) fold into its rows. */
-function PickShowSheet({ open, couchId: asked, beside = false, onOpenChange }: { open: boolean; couchId: string | null; /** Opened from Games, which has your games on it already: what's left to play, not them again. */ beside?: boolean; onOpenChange: (o: boolean) => void }) {
+function PickShowSheet({ open, couchId: asked, onOpenChange }: { open: boolean; couchId: string | null; onOpenChange: (o: boolean) => void }) {
   const { data: home } = useHome();
   // (Tapped before the page knew which couch, it's the one you're on, once that's in: it opened on nobody's, with nothing of the couch's to join.)
   const current = useCurrentCouch(home);
@@ -893,7 +893,7 @@ function PickShowSheet({ open, couchId: asked, beside = false, onOpenChange }: {
     <Sheet
       open={open}
       onOpenChange={(o) => (o ? null : setView("pick"), onOpenChange(o))}
-      title={view === "teams" ? "Every team" : beside ? "What else is on" : "Games"}
+      title={view === "teams" ? "Every team" : "Games"}
       subtitle={view === "teams" ? "Tap one for its next game" : undefined}
       back={view === "teams" ? { label: "Back", onClick: () => setView("pick") } : undefined}
     >
@@ -901,7 +901,7 @@ function PickShowSheet({ open, couchId: asked, beside = false, onOpenChange }: {
         <EveryTeam leagues={gridLeagues} />
       ) : (
       <div data-start-pick className="flex flex-col pb-2">
-        {couchId && <JoinIn couchId={couchId} beside={beside} onListed={setListed} onReady={joinDone} />}
+        {couchId && <JoinIn couchId={couchId} onListed={setListed} onReady={joinDone} />}
         {/* Start a new game waits for Join in (the slow filmstrip: drawn first, its rows were pushed out of view as Join in arrived). */}
         {!joinReady && couchId ? null : (
         <>

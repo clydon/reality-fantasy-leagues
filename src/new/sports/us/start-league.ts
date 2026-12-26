@@ -9,13 +9,20 @@ import type { WeekGame } from "../../data";
 import { openMakeGame } from "../make-open";
 import { isOn, useGameScores, useNow } from "../scores";
 import { openSports, useLeagueWeek } from "../sheets";
+import type { SportTarget } from "../start-handoff";
 
 /**
  * A league's Start a game (its Games tab; the Games page, for somebody here for a sport): the wall, on the league's own season (src/new/start/sport-wall.tsx). Its one game is yours or the
  * couch's own rivalry first, the one asked for (`event`), else whatever's next; what's on now is a row over the covers, for the rest of it. `onPicks`: the way to the week's own picks, which
  * are always on, so Pick'em goes there and none is started.
  */
-export function useLeagueStart({ league, name, lnow, onPicks }: { league: string; name: string; lnow: LeagueNow | null; onPicks: (() => void) | null }): (event?: string | null) => void {
+export function useLeagueStart(p: { league: string; name: string; lnow: LeagueNow | null; onPicks: (() => void) | null }): (event?: string | null) => void {
+  const target = useLeagueTarget(p);
+  return (event = null) => openSports({ kind: "start", target: target(event) });
+}
+
+/** What it opens on, for the wall where it stands on a page (the Games page: src/new/play/new-game.tsx). */
+export function useLeagueTarget({ league, name, lnow, onPicks }: Parameters<typeof useLeagueStart>[0]): (event?: string | null) => Extract<SportTarget, { kind: "slate" }> {
   const now = useNow();
   const { teams, meId } = useTableTeams(league);
   const pre = !!lnow?.pre;
@@ -35,16 +42,12 @@ export function useLeagueStart({ league, name, lnow, onPicks }: { league: string
   // (Three days ahead is as far as a league with games every night is asked to look before it's whatever's next.)
   const soon = (g: WeekGame) => (lnow?.week && lnow.to ? eastDay(Date.parse(g.at!)) <= lnow.to : Date.parse(g.at!) - now < 3 * 86_400_000);
   const first = pre ? null : firstGame(upcoming, { soon, yours, between });
-  return (event = null) =>
-    openSports({
-      kind: "start",
-      target: {
-        kind: "slate",
-        league,
-        leagueName: name,
-        event: (event && upcoming.some((g) => g.id === event) ? event : first?.id) ?? undefined,
-        also: [...live].sort((a, b) => Number(yours(b)) - Number(yours(a))).slice(0, 2).map((g) => ({ id: `on-now-${g.id}`, title: `${g.sides[0].short} at ${g.sides[1].short}`, sub: "On now. Play the rest of it", onPick: () => openMakeGame({ league, event: g.id }) })),
-        instead: onPicks ? { "sp-pickem": onPicks } : undefined,
-      },
-    });
+  return (event = null) => ({
+    kind: "slate",
+    league,
+    leagueName: name,
+    event: (event && upcoming.some((g) => g.id === event) ? event : first?.id) ?? undefined,
+    also: [...live].sort((a, b) => Number(yours(b)) - Number(yours(a))).slice(0, 2).map((g) => ({ id: `on-now-${g.id}`, title: `${g.sides[0].short} at ${g.sides[1].short}`, sub: "On now. Play the rest of it", onPick: () => openMakeGame({ league, event: g.id }) })),
+    instead: onPicks ? { "sp-pickem": onPicks } : undefined,
+  });
 }

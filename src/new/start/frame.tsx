@@ -5,11 +5,42 @@ import { Dialog } from "@base-ui/react/dialog";
 import { ChevronLeft } from "lucide-react";
 import { useKeyboardLift } from "../ui/sheet";
 import { useSheetHistory } from "../ui/sheet-history";
+import { OnPageProvider, useOnPage } from "./on-page";
 
 // A page over whatever it was opened from, the whole phone (Start a game's wall, and the page of the one you tap): what's on it scrolls, its foot stays in sight and stands on the keyboard
 // while that's up, and the phone's back goes one step. Anything a tap on it opens is a sheet over it, so coming back is where you were: the same place on the page, nothing drawn again.
 
-export function StartFrame({ open, onClose, foot, over, children, data }: { open: boolean; /** Back, the phone's or the page's own. */ onClose: () => void; foot?: ReactNode; /** What opens over it: a sheet of its own, which Escape and the phone's back close first. */ over?: ReactNode; children: ReactNode; data?: string }) {
+interface FrameProps {
+  open: boolean;
+  /** Back, the phone's or the page's own. */
+  onClose: () => void;
+  foot?: ReactNode;
+  /** What opens over it: a sheet of its own, which Escape and the phone's back close first. */
+  over?: ReactNode;
+  children: ReactNode;
+  data?: string;
+}
+export function StartFrame(p: FrameProps) {
+  return useOnPage() ? <OnIt {...p} /> : <Over {...p} />;
+}
+
+/** On a page of its own (on-page.ts): the page scrolls, and its foot is the page's. */
+function OnIt({ foot, over, children, data }: FrameProps) {
+  const keyboard = useKeyboardLift(true);
+  return (
+    <div data-start-on-page={data ?? ""}>
+      {children}
+      {foot && (
+        <div data-start-foot data-toast-floor className="nd-fixed-x fixed bottom-0 z-30 border-t border-border bg-background px-4 pt-2.5" style={{ bottom: keyboard?.lift, paddingBottom: keyboard ? 10 : "calc(12px + env(safe-area-inset-bottom, 0px))" }}>
+          {foot}
+        </div>
+      )}
+      <OnPageProvider value={null}>{over}</OnPageProvider>
+    </div>
+  );
+}
+
+function Over({ open, onClose, foot, over, children, data }: FrameProps) {
   const popup = useRef<HTMLDivElement>(null);
   const keyboard = useKeyboardLift(open);
   useSheetHistory(open, onClose);
@@ -38,8 +69,12 @@ export function StartFrame({ open, onClose, foot, over, children, data }: { open
   );
 }
 
-/** Its head: what it's on (the show's picture, a game's two teams), Back on it, and its name. */
-export function StartHead({ ground, kicker, title, onBack }: { ground: ReactNode; kicker: ReactNode; title: string; onBack: () => void }) {
+/** Its head: what it's on (the show's picture, a game's two teams), Back on it, and its name. On a page, that has said all three. */
+export function StartHead(p: { ground: ReactNode; kicker: ReactNode; title: string; onBack: () => void }) {
+  return useOnPage() ? null : <Head {...p} />;
+}
+
+function Head({ ground, kicker, title, onBack }: Parameters<typeof StartHead>[0]) {
   return (
     <header className="relative flex min-h-[148px] flex-col justify-end overflow-hidden" style={{ paddingTop: "calc(60px + env(safe-area-inset-top, 0px))" }}>
       <span aria-hidden className="absolute inset-0">

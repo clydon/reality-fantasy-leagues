@@ -36,7 +36,7 @@ const SEATS = 6;
 const REST_MS = Number(process.env.WHAT_IF_REST_MS) || 8_000;
 /** Longer than this and the process is stopped. On the server's one slow core, with the app busy beside it, the slowest kind took 40 seconds (a Betting
  *  pool for six on a cast of 22: docs/HOSTING.md); one that has used up its burst has 2.5 times less, so there's room for that. */
-const LONGEST_MS = 180_000;
+const LONGEST_MS = Number(process.env.WHAT_IF_LONGEST_MS) || 180_000;
 /** The most a kind's engine may keep in memory. Measured on a season of 22 people (2026-12-23): at 96 it ran out; at 160 with the space for new
  *  objects held small the process peaks at 135 MB, less than it did at 96 without. One that wants more is stopped, never the machine. */
 const HEAP = ["--max-old-space-size=160", "--max-semi-space-size=4"];

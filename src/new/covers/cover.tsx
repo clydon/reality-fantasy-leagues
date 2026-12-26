@@ -1,7 +1,8 @@
 "use client";
 
 // A kind of game's cover (docs/design-round/game-board-shape.md): the game drawn as the thing you'd do in it, with this season's own people or tonight's two teams' players, and your own
-// couch (cast.ts: who, and never past what you've seen). One drawing (draw.tsx) at three sizes: on the wall, the wall's first and widest, and a page's head with its buttons over it.
+// couch (cast.ts: who, and never past what you've seen). One drawing (draw.tsx) at a few sizes: on the wall, the wall's widest, a page's head with its buttons over it, and a
+// game of yours on the Games page (a card, or the one card there is).
 import { memo, useMemo } from "react";
 import { splitFrame } from "@/lib/art-frame";
 import { KIND_ORDER } from "@/lib/game/start-gallery/wall.js";
@@ -10,10 +11,10 @@ import { startAt } from "./cast";
 import { DRAW, drawingOf } from "./draw";
 import { One, useCovers } from "./parts";
 
-export type CoverSize = "tile" | "wide" | "head";
-const K: Record<CoverSize, number> = { tile: 1.35, wide: 1.9, head: 2 };
+export type CoverSize = "tile" | "wide" | "head" | "card" | "whole";
+const K: Record<CoverSize, number> = { tile: 1.35, wide: 1.9, head: 2, card: 1.4, whole: 1.7 };
 /** How tall it stands, held whatever's in it. */
-export const COVER_H: Record<CoverSize, number> = { tile: 112, wide: 156, head: 232 };
+export const COVER_H: Record<CoverSize, number> = { tile: 112, wide: 156, head: 232, card: 104, whole: 104 };
 /** A page's head has its buttons over the top of it: only the ground's behind them. */
 const HEAD_FROM = 64;
 

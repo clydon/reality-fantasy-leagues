@@ -2,11 +2,16 @@
 
 import { useEffect, useRef, useState } from "react";
 import { RotateCcw } from "lucide-react";
-import { useCurrentCouch, useHome, useWhatIf, useWhatIfs } from "../data";
+import { useCurrentCouch, useHome, useWhatIf, useWhatIfs, type GameView } from "../data";
 import { useShow } from "../show/use-show";
 import { LookProvider, usePeopleLook } from "../show/people-look";
-import { RunCard, useRun, type Run } from "./run-card";
-import { names } from "./what-if";
+import { first, isBot, RunCard, useRun, type Run } from "./run-card";
+
+/** Who played it: the couch by how many they are, never a computer player. */
+const names = (g: GameView) => {
+  const others = g.table.filter((x) => !x.you && !isBot(x)).map((x) => first(x.name));
+  return !others.length ? "you" : others.length === 1 ? `you and ${others[0]}` : others.length === 2 ? "you three" : `all ${others.length + 1} of you`;
+};
 
 // A kind of game already played on this season, on its card (docs/PLAN-play.md): for the front of Start a game, under a game's first move, or in
 // its place where the first move isn't one person's to make. Nothing where there's none to show yet: the card stands without it.
@@ -30,7 +35,7 @@ function Played({ run, seasonId, title, className }: { run: Run; seasonId: strin
     io.observe(ref.current);
     return () => io.disconnect();
   }, []);
-  const r = useRun(run, on, false);
+  const r = useRun(run, on);
   return (
     <div ref={ref} data-replay-of={run.base} className={className}>
       {title && (

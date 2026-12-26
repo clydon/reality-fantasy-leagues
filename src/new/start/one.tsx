@@ -105,7 +105,7 @@ function usePreview(on: On, x: Setting) {
     enabled: show,
     staleTime: 30_000,
   }).data;
-  const played = useWhatIfs(show ? input.seasonId : null, input.couch.id).data?.kinds.some((k) => k.id === base.id) ?? false;
+  const played = useWhatIfs(show ? input.seasonId : null, input.couch.id).data?.kinds.some((k) => k.id === base.id && !k.old) ?? false;
   const go = () => {
     const ask = { season: input.seasonId, couch: input.couch.id, game: { base: base.id, spec: x.g.spec as unknown as Record<string, unknown> }, name: nameSaid(x, input), back: window.location.pathname + window.location.search };
     if (!tryPreview(ask)) toast.quiet("This tab can’t keep it. Allow it to store things, then try again");
