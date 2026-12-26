@@ -233,7 +233,7 @@ const foul = (typed: string, name = false): boolean => {
     [x, stars(x), x.replace(/(\p{L})\1{2,}/gu, "$1")].some((y) => starred([...y.toLowerCase()].map((c) => (/[!1|*#_]/.test(c) ? c : (LIKE[c] ?? c))).join(""), name)) ||
     spelled(x).some((w) => bad(w, name) || TIGHT.test(once(w)) || TIGHT.test(w) || SPELLED.test(w) || hate.some((h) => h.length > 3 && !EITHER.has(h) && (w.endsWith(h) || w.startsWith(h)))) ||
     // Bits joined by marks ("H.i.t.l.e.r", "Hit-ler") are one word; a name is one, all of it.
-    x.split(/\s+/).some((w) => /[a-z][._*#~-]+[a-z]/i.test(w) && bad(plain(w).replace(/ /g, ""), name)) ||
+    x.split(/\s+/).some((w) => /[\p{L}\p{N}][._*#~-]+[\p{L}\p{N}]/u.test(w) && bad(plain(w).replace(/ /g, ""), name)) ||
     (name && bad(plain(x).replace(/ /g, ""), true))
   );
 };
