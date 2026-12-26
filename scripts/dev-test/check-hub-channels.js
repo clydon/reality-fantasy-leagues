@@ -623,7 +623,7 @@ const PARTS = {
       await sheet(page).waitFor();
       await page.waitForTimeout(500);
       await shot(page, "where");
-      check((await page.locator("[data-who-row]").count()) === 3, "a tap on who's seen what: all of them");
+      check((await page.locator("[data-who-row]").count()) === 2 && (await page.locator("[data-you-at]").count()) === 1, "a tap on where everyone is: the two of them by name, and me on my number");
       await page.locator("[data-who-row]").last().tap();
       await page.waitForTimeout(900);
       check((await page.locator("[role=dialog][data-open]").count()) === 1 && (await page.locator("[data-who-row]").count()) === 0, "someone opened from there, in its place");
@@ -861,7 +861,7 @@ const PARTS = {
       await page.locator("[data-where]").tap();
       await sheet(page).waitFor();
       await page.waitForTimeout(400);
-      check((await page.locator("[data-who-seen]").count()) === 1 && (await page.locator("[data-who-row] [data-ask]").count()) === 0, "Who's seen what has it on my own row, and nobody to ask while the newest one out is still to see: the chat would keep their answer from me");
+      check((await page.locator("[data-episode='8']:enabled").count()) === 1 && (await page.locator("[data-who-row] [data-ask]").count()) === 0, "Where everyone is has it to tap, and nobody to ask while the newest one out is still to see: the chat would keep their answer from me");
       await shot(page, "who-seen");
       await shut(page);
       // A show I play: one behind, it's the reveal's to move me, and it asks first.

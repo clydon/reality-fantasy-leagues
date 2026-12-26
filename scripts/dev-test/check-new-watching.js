@@ -311,8 +311,8 @@ async function newcomer(pool, who, approved = true) {
       await page.locator('[data-options-sheet] [data-row="watched"]').waitFor({ timeout: 30_000 });
       // Watched, on the show's ⋯, opens Where you are, on the episode ledger.
       await page.locator('[data-options-sheet] [data-row="watched"]').click();
-      await sheet(page).locator('[data-ledger-row="1"]').waitFor({ timeout: 15000 });
-      await sheet(page).locator('[data-ledger-row="1"]').click();
+      await sheet(page).locator('[data-episode="1"]').waitFor({ timeout: 15000 });
+      await sheet(page).locator('[data-episode="1"]').click();
       await sheet(page).locator("[data-where-save]").click();
       const movedBack = await toasted(/Through Ep 1 on/, page);
       check(/Through Ep 1 on ZT Love Shack/.test(movedBack) && /Undo/.test(movedBack), "where you are, moved back to Episode 1 (\"Through Ep 1 on\" the show, with Undo)", movedBack);

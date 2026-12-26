@@ -371,7 +371,7 @@ function check(ok, what, detail = "") {
       await pg.locator(`[data-channel="${tid}"] [data-where]`).click();
       const onIt = pg.locator("[role=dialog] [data-who-row]").filter({ hasText: u("riley") }).first();
       await onIt.waitFor({ timeout: 15000 });
-      check(/Ep(isode)? 2\b/.test(await onIt.innerText()), "and Who's on it: riley, Episode 2", await onIt.innerText());
+      check((await pg.locator('[role=dialog] [data-episode="2"] [data-standing]').count()) === 1, "and Where everyone is: riley, on 2", await onIt.innerText());
       await a.wide("Home, on it");
       await a.shot("home-couch-show");
       await pg.keyboard.press("Escape");

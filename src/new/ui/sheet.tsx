@@ -70,7 +70,7 @@ export function Sheet({
   /** What the sheet is about is its whole head (Add to my shows: watching/add-it.tsx): a picture edge to edge, `kicker` and the title big over its foot,
    *  `aside` at the title's right, and Close (and Back) on dark discs. As tall as it is whether the picture's come or not; the sheet may be nearly the
    *  screen. */
-  hero?: { art: ReactNode; kicker?: ReactNode; aside?: ReactNode };
+  hero?: { art: ReactNode; kicker?: ReactNode; aside?: ReactNode; /** Less of the picture: what's under it is what's come for. */ low?: boolean };
   children: ReactNode;
 }) {
   const popupRef = useRef<HTMLDivElement>(null);
@@ -190,11 +190,11 @@ const DISC = "nd-press absolute top-2.5 grid size-11 place-items-center rounded-
 /** The title's sizes on a picture that has something at its right (title-card.ts). */
 const HERO_STEPS = [44, 36, 30, 26];
 
-function Hero({ hero, title, back, busy }: { hero: { art: ReactNode; kicker?: ReactNode; aside?: ReactNode }; title: ReactNode; back?: { label: string; onClick: () => void }; busy?: boolean }) {
+function Hero({ hero, title, back, busy }: { hero: { art: ReactNode; kicker?: ReactNode; aside?: ReactNode; low?: boolean }; title: ReactNode; back?: { label: string; onClick: () => void }; busy?: boolean }) {
   const name = useRef<HTMLHeadingElement>(null);
   const size = useTitleStep(name, typeof title === "string" ? title : "", HERO_STEPS);
   return (
-    <div data-sheet-hero className="relative flex min-h-[196px] flex-none flex-col justify-end rounded-t-[14px] [@media(max-height:680px)]:min-h-[156px]">
+    <div data-sheet-hero className={`relative flex flex-none flex-col justify-end rounded-t-[14px] ${hero.low ? "min-h-[156px] [@media(max-height:680px)]:min-h-[132px]" : "min-h-[196px] [@media(max-height:680px)]:min-h-[156px]"}`}>
       <span aria-hidden className="absolute inset-0 overflow-hidden rounded-t-[14px]">
         {hero.art}
         <span className="absolute inset-0 bg-gradient-to-t from-card via-card/45 to-transparent" />

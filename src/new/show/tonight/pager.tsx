@@ -67,7 +67,9 @@ export function capsHeadline(e: EpisodeRow, lab: Lab): string {
 export function A2Pager({ lab, open, className = "", ask, recap }: { lab: Lab; open: (name: string) => void; className?: string; ask?: (n: number) => ReactNode; recap?: (n: number) => string }) {
   const cards = lab.seen;
   const rail = useRef<HTMLDivElement>(null);
-  const [at, setAt] = useState(cards.length - 1);
+  const [place, setAt] = useState(cards.length - 1);
+  // (Gone back a few episodes, there are fewer cards than the one it was on.)
+  const at = Math.max(0, Math.min(place, cards.length - 1));
   const { active, reduced } = useLook();
   const focus = useEpisodeFocus();
   const [arrived, setArrived] = useState<Set<number>>(() => new Set());

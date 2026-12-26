@@ -11,14 +11,14 @@
 //     shows, once, the two teams' marks and names under it, no game or week number and no Add; it opens the league's page;
 //   - watching a game: said in green on it, and it comes first; riley, following nobody: the league's name and nothing under it;
 //   - sam, on an NFL team's and an NBA team's: "1 show and 2 sports"; alex's own, three of them watched privately: one row that says so;
-//   - the show's own sheet (who's on it): "3 of you watch it · 5 of 13 episodes out", never a bare "13 out";
+//   - the show's own sheet (who's on it): Where everyone is, five numbers out and eight to come;
 //   - the couch's own sheet, What you play together: with games on nine of those teams' seasons, Survivor, then the NFL once, with riley's teams and what
 //     they play there by kind, the most played first; "since" is Survivor's, or not said;
 //   Your own pages, the same (settings): Your shows counts and lists the NFL once, opening its page; Notifications names it once; Who sees what I
 //   watch has one switch for it: one write for all of its seasons, and one Undo that opens just those again (one hidden by hand stays hidden).
 //   While it's off riley's sheet of alex has no NFL, and the couch's read doesn't say alex follows it or its teams; with Where I am off, nor then;
 //   Survivor's Tonight: the couch's line opens who's seen what (Caught up · Episode 5, Up to Episode 3 of 5, Place not shown: jordan),
-//   whose rows say what each plays, and riley's row opens riley's sheet, whose back arrow returns to it;
+//   who each have what they've still to watch, and riley's row opens riley's sheet, whose back arrow returns to it;
 //   each person on their episode, in the season strip of Survivor's Tonight (it was Episodes' rows till docs/PLAN-episodes-tab.md):
 //   - as alex (caught up): Episode 5 carries you and riley, Episode 3 sam, no face on an episode nobody's up to; the words under it say
 //     so, and that one isn't sharing (jordan);
@@ -276,7 +276,7 @@ function check(ok, what, detail = "") {
       await alex.page.locator(`[data-channel="${sid}"] [data-where]`).waitFor({ timeout: 60_000 });
       await tap(alex, `[data-channel="${sid}"] [data-where]`);
       all = await dialog(alex);
-      check(/3 of you watch it · 5 of 13 episodes out/.test(all), "who's on Survivor: 3 of you watch it · 5 of 13 episodes out", all.slice(0, 160));
+      check(/where everyone is/i.test(all) && (await alex.page.locator("[role=dialog] [data-episode]").count()) === 5 && (await alex.page.locator("[role=dialog] [data-to-come-episode]").count()) === 8, "who's on Survivor: a number an episode, 5 of 13 out", all.slice(0, 160));
       await alex.shot("who");
     }
 
@@ -351,18 +351,13 @@ function check(ok, what, detail = "") {
       await alex.page.goto(`${alex.BASE}/show/${sid}/tonight`);
       await alex.page.locator("[data-a2-couch]").first().waitFor({ timeout: 30_000 });
       await tap(alex, "[data-a2-couch]");
-      const ws = alex.page.locator("[data-where-sheet='true']");
+      const ws = alex.page.locator("[role=dialog][data-open]:has([data-where-ask])");
       check(await ws.waitFor({ timeout: 15_000 }).then(() => true, () => false), "the couch's line opens who's seen what");
-      const groups = await ws.locator("[data-where-group]").evaluateAll((els) => els.map((e) => e.getAttribute("data-where-group")));
-      check(JSON.stringify(groups) === JSON.stringify(["5", "3", "quiet"]), "everybody's face on the episode they're up to, the furthest first, 5 and 3, then whose place isn't shown", groups.join(", "));
+      const groups = await ws.locator("[data-episode]:has([data-standing])").evaluateAll((els) => els.map((e) => e.dataset.episode));
+      check(JSON.stringify(groups) === JSON.stringify(["3", "5"]), "everybody's face on the episode they're up to", groups.join(", "));
       const wsText = ((await ws.textContent()) ?? "").replace(/\s+/g, " ");
       check(/plays? here too, without saying where they are/.test(wsText), "and who plays here without saying where they are", wsText.slice(-160));
-      const rileyAt = await ws.evaluate((el, who) => {
-        for (const b of el.querySelectorAll("button[data-where-group]")) if (b.getAttribute("aria-label").includes(who)) return b.dataset.whereGroup;
-        return null;
-      }, name("riley"));
-      await tap(alex, `[data-where-sheet='true'] [data-where-group="${rileyAt}"]`);
-      check(/Plays /.test((await ws.textContent()) ?? ""), "a tap on the faces says who they are, and what they play here");
+      check(/All caught up/.test(await ws.locator(`[data-where-person="${name("riley")}"]`).innerText()), "each by name, with how far they've got");
       await alex.fits("who's seen what");
       await alex.shot("where-sheet");
       await tap(alex, `[data-where-person="${name("riley")}"]`);

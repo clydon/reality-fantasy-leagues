@@ -113,13 +113,14 @@ const SHOWS_ALL = 21;
 
 /**
  * The numbers to tap. Null where the two answers are enough: one out, none out, or nobody knows how many there are. `last`: the last number drawn;
- * `toCome`: how many more there'll be, said rather than drawn; `scrolls`: too many to stand still.
+ * `toCome`: how many more there'll be, said rather than drawn; `scrolls`: too many to stand still. (`least`: fewer out than this and there's nothing to ask;
+ * `rows`: how many stand still.)
  */
-export function numbersOf(aired: number | null, total?: number | null): { last: number; toCome: number; scrolls: boolean } | null {
-  if (!aired || aired < 2) return null;
+export function numbersOf(aired: number | null, total?: number | null, { least = 2, rows = ROWS } = {}): { last: number; toCome: number; scrolls: boolean } | null {
+  if (aired == null || aired < least) return null;
   const all = Math.max(total ?? 0, aired);
   const last = all <= SHOWS_ALL ? all : aired;
-  return { last, toCome: all - last, scrolls: last > ACROSS * ROWS };
+  return { last, toCome: all - last, scrolls: last > ACROSS * rows };
 }
 
 /** The rows worth drawing of a long season scrolled to `top`: what's in sight and a little either side. A short one is drawn whole. */
