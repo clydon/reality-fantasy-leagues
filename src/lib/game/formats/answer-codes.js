@@ -32,11 +32,12 @@
 // Works from a checklist as data (./checklist.js: a list of fields), for any show. Plain CommonJS; `rand`
 // (0 to 1) is handed in so a server can use its own source and a test a fixed one.
 
-/* eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, like the formats */
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, like the formats */
 const { listedAs, listed } = require('./cast-listed.js');
 
-const LETTERS = 'BCDFGHJKMNPQRSTVWXZ'; // no vowels (no words), nothing that reads as a digit
-const MIXED = 'BCDFGHJKMNPQRSTVWXZ23456789';
+const { LETTERS, MIXED, pick, codes } = require('./codes.js');
+// "Will we see it?"'s questions (docs/PLAN-story-games.md), read the same way: a book of theirs is handed on.
+const { storyQuestion: seeQuestion, readStory } = require('./story-codes.js');
 
 /** The fields every checklist has that are about the answer, not the episode: never asked in codes. */
 const NOT_ASKED = ['name', 'sources', 'confidence'];
@@ -53,26 +54,6 @@ function carriedAs(field) {
   if (field.type === 'enum' || field.type === 'exitMethod') return 'choice';
   if (field.type === 'string' && (/votedFor$/i.test(field.key) || /written exactly as|name appears in the list/i.test(field.description || ''))) return 'person';
   return null;
-}
-
-function pick(alphabet, n, rand) {
-  let out = '';
-  for (let i = 0; i < n; i++) out += alphabet[Math.floor(rand() * alphabet.length) % alphabet.length];
-  return out;
-}
-
-/** `count` codes of `n` characters, no two the same, none in `taken`. */
-function codes(alphabet, n, count, rand, taken = new Set()) {
-  const out = [];
-  let tries = 0;
-  while (out.length < count) {
-    if (++tries > count * 200 + 1000) throw new Error(`answer-codes: no room for ${count} codes of ${n}`);
-    const c = pick(alphabet, n, rand);
-    if (taken.has(c)) continue;
-    taken.add(c);
-    out.push(c);
-  }
-  return out;
 }
 
 /**
@@ -211,6 +192,7 @@ function questionLine(q, book) {
  */
 function buildQuestion(book, { show, season, episode, episodeWords = `Episode ${episode}`, origin, sites = [], pages = [], about = '', cast = [], called = {} }) {
   const address = (a) => `${origin}/?r=${book.run}-${a.code}`;
+  if (book.see) return seeQuestion(book, { show, season, episode, origin });
   if (book.claims) return claimsQuestion(book, { show, season, episode, episodeWords, address, sites, pages });
   if (!book.questions.length) return storyQuestion(book, { show, season, episode, episodeWords, address, sites, pages, about, cast: listed(cast, called) });
   const mine = book.questions.filter((q) => q.of === 'person');
@@ -364,6 +346,7 @@ function storyWords(text, key) {
  *   problems  what couldn't be read, for whoever looks
  */
 function readAnswer(book, address) {
+  if (book.see) return readStory(book, address);
   // A copied link can carry markdown's escapes (\&) and whatever followed it.
   const text = String(address || '').replace(/\\([&_#?=.~-])/g, '$1');
   const problems = [];
