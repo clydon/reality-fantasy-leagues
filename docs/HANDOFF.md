@@ -17,9 +17,13 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = release 5.26, a8c2d4699, December 26, 2026, 2:12 PM ET)
+## Live (production = release 5.27, 45e22d7bd, December 26, 2026, 3:02 PM ET)
 
 Newest first. The plan or archive section named holds the detail.
+- **Home's TV guide shows what's worth watching: live since 5.27, December 26** (branch `tv-guide`; [home-below.md](design-round/home-below.md)). Migration 0533. The user, with Svengoolie on Home: "I feel like there's too much junk in the tv guide. We should prioritize competition, reality tv, award shows, and trending shows".
+  - *For the user:* "Your shows first, then competitions, reality, award shows and what everybody's watching. Everything else that's on is one tap down, at the foot of the day's list."
+  - *To know:* TVmaze says what's on; how well known a show is comes from TMDB, asked once a day (`tv_fame`), since TVmaze's own weight gives Svengoolie 95 and Below Deck 99. The rule is `src/lib/game/tv-picks.ts`, and no show is named in it. A holiday's own night (New Year's Eve and its countdowns) has a place too, which is ours and not something they asked for. `scripts/dev-test/guide-copy.js` prints what every day of a kept week shows.
+  - *The way back:* the release before it. The migration only adds.
 - **"Will we see it?", the first game for a scripted show: live since 5.26, December 26** (branch `story-games`; [PLAN-story-games.md](PLAN-story-games.md); BACKLOG 1085). Migration 0530. Five questions about each episode, yes or no, answered before you watch it, for the season or for one night.
   - *For the user:* "On a show that's a story, Start a game opens with Will we see it? Say yes or no to five things before the episode. Afterwards ask ChatGPT for all the answers at once, then anything still open one at a time, or ask the couch."
   - *To know:* nobody goes home from a story, so no words say so and no results are waited for. A game of one night waits for its answers before anybody's won: all of them in ends it, or two days after the first came in, or two weeks if nobody ever asked. If the show's from a book, a game can ask the book's own

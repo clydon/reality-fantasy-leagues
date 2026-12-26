@@ -1234,6 +1234,10 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **December 26 3:02 PM ET, under the standing word (`45e22d7bd`, branch `tv-guide`, migration 0533): release 5.27, Home's TV guide shows what's worth watching** ([home-below.md](design-round/home-below.md)). 24 files. 5,705 tests, 5,700 passed and 5 skipped.
+  Up in 2 seconds, six quiet minutes before. No game's rules or scores are touched, so the real games weren't compared again.
+  - **The daily listings job** asks TMDB more (the entry for 0533, below): run by hand at 3:02 PM it took 32 seconds, knew 84 of the week's shows and found 12 trending. It runs by itself the next day as ever.
+  - **The way back:** rollback.sh to 5.26, which reads none of the new table.
 - **December 26 2:12 PM ET, under the standing word (`a8c2d4699`, branch `story-games`, migration 0530): release 5.26, "Will we see it?", the first game for a scripted show** ([PLAN-story-games.md](PLAN-story-games.md)). 110 files, about 4,400 lines in and 260 out. 5,695 tests, 5,689 passed and 5 skipped; one failed only when all run at once, and passed alone ten times of ten.
   45 real games on a copy, 2,644 reads, every one the same as before the release.
   - **Five questions an episode**, yes or no, answered before it. The answers come from ChatGPT in one go, or one at a time, or from the couch. A game of one night waits for them before anybody's won, and nobody goes home from a story.
@@ -1416,7 +1420,7 @@ never handles it: the user does the reset and the pasting.
   Home: `/api/listings/week` is now asked on their first Home of each hour, not only when the guide opened: one query (150 to 900 rows), kept five
   minutes in the server's memory. The daily listings job asks Reddit one thing more a day (last night's most commented episode threads) and keeps five
   show ids with counts in app_settings `tv_talk`. No new polling, schedule or service.
-- **2026-12-26 (branch `tv-guide`, not released; migration 0533, a table of its own, `tv_fame`): the guide puts first what's worth it.** The daily listings job
+- **2026-12-26 (branch `tv-guide`, live with 5.27; migration 0533, a table of its own, `tv_fame`): the guide puts first what's worth it.** The daily listings job
   also asks TMDB how well known each of the week's shows is and what's trending: about 130 small asks a day, five at a time, with the key the site has
   already, and up to 12 more of TVmaze's for trending shows it hasn't met. About 100 to 200 small rows, not backed up (made again daily). With TMDB down
   what's kept stands. The week's read is one more small query in the same trip. The job runs again once by itself after the release (`RUN_V` 3).
