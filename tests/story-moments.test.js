@@ -14,7 +14,7 @@ const custom = (id, label, o = {}) => ({ id, label, counted: "yesNo", answeredBy
 const old = () => {
   const b = structuredClone(LIBRARY.scrubs.blocks);
   delete b.watchFor;
-  b.customMoments = [custom("magicUsed", "Used magic", { counted: "eachTime" }), custom("friendshipBegins", "Began a friendship"), custom("argument", "Got in an argument", { during: { segment: b.segments[0].id } }), custom("romanceBegins", "A romantic relationship begins"), custom("romanceEnds", "Ended a romance"), custom("sang", "Broke into song", { answeredBy: "league", reliability: "patchy" })];
+  b.customMoments = [custom("magicUsed", "Used magic", { counted: "eachTime" }), custom("friendshipBegins", "Began a friendship"), custom("argument", "Got in an argument", { counted: "eachTime", during: { segment: b.segments[0].id } }), custom("romanceBegins", "A romantic relationship begins"), custom("romanceEnds", "Ended a romance"), custom("sang", "Broke into song", { answeredBy: "league", reliability: "patchy" })];
   b.points = { magicUsed: 2, argument: -1 };
   return b;
 };
@@ -66,4 +66,19 @@ test("what our AI's asked, and what's kept of its answer: the two of a couple, a
   const kept = reviewRulebook(old(), { keep: old().customMoments.map((m) => m.label) }).blocks.customMoments.map((m) => m.id);
   assert.deepEqual(kept, old().customMoments.map((m) => m.id), "a rulebook checked again keeps what's in it, and doesn't say a couple twice");
   assert.equal(reviewRulebook({ ...LIBRARY["below-deck"].blocks, watchFor: [{ id: "a", label: "A" }] }).blocks.watchFor, undefined);
+});
+
+test("what a story's watchers can count: what setup asked for, else what our AI had thought of counting, three at most", () => {
+  assert.deepEqual(S.watchOf({ ...old(), watchFor: [{ id: "castASpell", label: "Cast a spell" }] }), [{ id: "castASpell", label: "Cast a spell" }]);
+  assert.deepEqual(S.watchOf(old()).map((w) => w.id), ["magicUsed", "argument"], "only what happens more than once, in the order it thought of them");
+  assert.ok(S.watchOf(old()).every((w) => w.label.length <= S.WATCH_LETTERS));
+  assert.deepEqual(S.watchOf(LIBRARY["below-deck"].blocks), []);
+});
+
+test("several people counting: the middle, half a step down between two", () => {
+  assert.equal(S.middleOf([]), 0);
+  assert.equal(S.middleOf([4]), 4);
+  assert.equal(S.middleOf([2, 9]), 2);
+  assert.equal(S.middleOf([9, 2, 3]), 3);
+  assert.equal(S.middleOf([0, 0, 50]), 0, "one person can't run it up");
 });

@@ -106,6 +106,35 @@ const LINEUP = { spec: 1, span: { from: 1, to: null }, ...require("../../src/lib
       await mark("ada", 2);
     }
 
+    // ---------- counted by whoever watches ----------
+    {
+      const C = (who, n, o = {}) => as[who].call("POST", `${S}/counts?couch=${fx.couchId}`, { episode: 2, what: "patientSaved", who: "Ellie Rudd", n, ...o });
+      const read = async (who) => (await as[who].call("GET", `${S}/counts?couch=${fx.couchId}`)).body;
+      const first = await read("ada");
+      check(first.watch?.length === 3 && first.watch[0].label === "Saved a patient" && !first.couch.length && !first.mine.length, "three things to count, out of what our AI once thought of, and all of them blank", first);
+      await mark("rose", 2);
+      await mark("mo", 2);
+      await C("ada", 2);
+      check((await read("rose")).couch.some((c) => c[2] === "Ellie Rudd" && c[3] === 2), "one person's count is the couch's, till somebody else counts");
+      await C("rose", 9);
+      await C("mo", 3);
+      check((await read("ada")).couch.find((c) => c[2] === "Ellie Rudd")?.[3] === 3, "three people's: the middle one, so nobody runs it up", (await read("ada")).couch);
+      await C("mo", 0);
+      check((await read("ada")).couch.find((c) => c[2] === "Ellie Rudd")?.[3] === 2, "taken back, it's as if Mo never counted: the middle of two is the lower");
+      check((await C("ada", 1, { what: "argument" })).status === 400 && (await C("ada", 100)).status === 400 && (await C("ada", 1, { who: "Nobody" })).status === 404 && (await C("ada", 1, { episode: 7 })).status === 409, "nothing that isn't counted here, no silly number, nobody else, and no episode that isn't out");
+      check((await as.lee.call("GET", `${S}/counts?couch=${fx.couchId}`)).status === 403 || (await as.lee.call("GET", `${S}/counts?couch=${fx.couchId}`)).status === 404, "somebody off the couch can't read it");
+      await mark("rose", 4);
+      await C("rose", 5, { episode: 4 });
+      await C("ada", 1, { episode: 3 });
+      const ahead = await read("ada");
+      check(ahead.mine.some((m) => m[0] === 3) && !ahead.couch.some((c) => c[0] > 2) && ahead.mine.every((m) => m[0] <= 3), "of an episode she hasn't seen, Ada has her own and nobody else's", ahead);
+      const st = await reads("ada", 2);
+      check(none(st), "and no count is in the stats, or anywhere our AI's are");
+      await q("DELETE FROM story_counts WHERE season_id = $1", [fx.seasonId]);
+      await mark("rose", 3);
+      await mark("mo", 0);
+    }
+
     // ---------- the pictures ----------
     const OUT = opt("shots");
     if (OUT) {

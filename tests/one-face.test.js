@@ -29,6 +29,7 @@ const NOT_OURS = {
   "src/new/backstage/waivers.tsx#ClaimFor": RUNNER,
   "src/new/manage/person.tsx#MoveFor": RUNNER,
   "src/new/show/couch-moments.tsx#AnswerSheet": SAYING,
+  "src/new/show/story/count.tsx#CountWall": SAYING,
   "src/new/show/live-view.tsx#ScoreItSheet": SAYING,
   "src/new/show/live-view.tsx#ExactlySheet": SAYING,
   "src/new/show/score-stages.tsx#OneStage": SAYING,

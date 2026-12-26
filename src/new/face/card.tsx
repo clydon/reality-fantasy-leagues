@@ -231,7 +231,13 @@ const Portrait = ({ photo }: { photo: string | null }) => photo && <Face src={ph
 
 /** What a story has told of somebody, by episode, the newest first: what happened to them, plainly, then the sentences that name them. */
 function ToldOf({ told, photo, more }: { told: NonNullable<FaceCard["told"]>; photo: string | null; more?: ReactNode }) {
-  if (!told.length) return more ?? <Portrait photo={photo} />;
+  if (!told.length)
+    return (
+      <>
+        {more}
+        <Portrait photo={photo} />
+      </>
+    );
   return (
     <section data-part="story" className="scroll-mt-1 pt-1.5">
       {told.map((x, i) => (

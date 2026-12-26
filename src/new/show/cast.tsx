@@ -34,6 +34,7 @@ import { arePairs } from "@/lib/game/pairs";
 import { pluralWord } from "@/lib/game/show-words";
 import { Crowd, isCrowd } from "./crowd";
 import { Characters } from "./story/characters";
+import { CountedByYou } from "./story/count";
 import { PairTile } from "./pair-tile";
 import { mainValue } from "@/lib/cast-props-words";
 import { propertyMatches } from "@/lib/game/formats/rulebook-schema.js";
@@ -138,7 +139,7 @@ function ShowCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
       <>
         {/* (What an episode's still short of is its own page's to say: who did what isn't waited for here.) */}
         {fillState?.status === "going" && fillState.steps.some((s) => s.key === "episodes") && <EpisodesComing f={fillState} />}
-        <Characters d={all} every={every.read} words={w} titles={titles} marks={{ mine: team?.names ?? new Set(), points: worth?.by ?? null }} onOpen={(c) => openFace(seasonId, c.name)} />
+        <Characters d={all} every={every.read} words={w} titles={titles} marks={{ mine: team?.names ?? new Set(), points: worth?.by ?? null }} counted={show.readOnly ? undefined : <CountedByYou seasonId={seasonId} couchId={couchId} alone={!!show.solo} people={all.cast} onOpen={(name) => openFace(seasonId, name)} />} onOpen={(c) => openFace(seasonId, c.name)} />
       </>
     );
   }

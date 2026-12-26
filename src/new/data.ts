@@ -2839,9 +2839,35 @@ export const withMine = (d: GameQuestions, answers: Record<string, unknown>): Ga
 // the answers), and while the couch has been asked, every 15. ----
 
 import type { StoryAsk, StoryPage } from "@/lib/server/story";
+import type { StoryCounts } from "@/lib/server/story-counts";
 export type { StoryAsk, StoryPage, StoryPageItem, StoryPerson } from "@/lib/server/story";
 const storyUrl = (seasonId: string, query: Record<string, string> = {}) => `/api/seasons/${seasonId}/story${Object.keys(query).length ? `?${new URLSearchParams(query)}` : ""}`;
 const storyKey = (seasonId: string | null, leagueId: string | null) => ["new-design", "story", seasonId, leagueId];
+
+const countsKey = (seasonId: string, couchId: string | null) => ["new-design", "story-counts", seasonId, couchId];
+/** What a story's watchers have counted by eye (GET /api/seasons/[id]/counts; docs/PLAN-story-games.md). */
+export function useStoryCounts(seasonId: string, couchId: string | null, enabled = true) {
+  return useQuery({ queryKey: countsKey(seasonId, couchId), queryFn: () => get<StoryCounts>(seasonUrl(seasonId, "/counts", { couch: couchId ?? "" })), enabled, staleTime: 15_000 });
+}
+/** Counts one: on screen at once, sent as the whole number, and put back where it couldn't be saved. The last of several quick taps is the one whose answer's kept. */
+export function useCountIt(seasonId: string, couchId: string | null) {
+  const qc = useQueryClient();
+  const last = useRef(0);
+  return async (episode: number, what: string, who: string, n: number) => {
+    const key = countsKey(seasonId, couchId);
+    const was = qc.getQueryData<StoryCounts>(key);
+    const mine = (was?.mine ?? []).filter((m) => !(m[0] === episode && m[1] === what && m[2] === who));
+    if (was) qc.setQueryData<StoryCounts>(key, { ...was, mine: n ? [...mine, [episode, what, who, n]] : mine });
+    const turn = ++last.current;
+    try {
+      const now = await post<StoryCounts>(seasonUrl(seasonId, "/counts", { couch: couchId ?? "" }), { episode, what, who, n });
+      if (turn === last.current) qc.setQueryData(key, now);
+    } catch (e) {
+      await qc.invalidateQueries({ queryKey: key });
+      throw e;
+    }
+  };
+}
 
 export function useStory(seasonId: string, leagueId: string, episode: number | null, enabled = true) {
   return useQuery({
