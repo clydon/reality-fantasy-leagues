@@ -86,14 +86,19 @@ export function resolveColours(own: { id: string; colour: unknown }[], passing: 
   return out;
 }
 
-/** The dark ones: a letter on them is white, and as a word on the app's dark ground each is said a shade lighter (4.5 to 1 or better, both). */
-const DARK: Record<string, string> = { "#3f5fc0": "#7f97e6", "#6c6fd0": "#8f92e4", "#8a5bd0": "#a98aea", "#c2418c": "#dd6cae", "#a2466b": "#cf7a9d" };
-/** And one that only needs it as a word. */
-const WORD: Record<string, string> = { ...DARK, "#4c8a58": "#6fae7b" };
-/** What's written on a person's colour: a letter on a nameplate, a winner's place. */
-export const inkOn = (colour: string) => (colour in DARK ? "#ffffff" : "#121018");
-/** A person's colour as words: their name in the talk. */
-export const colourAsText = (colour: string) => WORD[colour] ?? colour;
+/** How bright a colour is, 0 to 1, as contrast is measured. */
+const bright = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
+/** What's written on a person's colour (a letter on a nameplate, a winner's place): dark, or white on the ones that are dark themselves. */
+export const inkOn = (colour: string) => (bright(colour) < 0.197 ? "#ffffff" : "#121018");
+const words = new Map<string, string>();
+/** A person's colour as words, their name in the talk: a dark one a shade or two lighter, so it's as easy to read there as any (4.5 to 1 on a panel). */
+export function colourAsText(colour: string): string {
+  if (!/^#[0-9a-f]{6}$/i.test(colour)) return colour;
+  let at = words.get(colour) ?? colour;
+  for (let k = 0.04; bright(at) < 0.217 && k < 0.7; k += 0.04) at = `#${[1, 3, 5].map((i) => parseInt(colour.slice(i, i + 2), 16)).map((v) => Math.round(v + (255 - v) * k).toString(16).padStart(2, "0")).join("")}`;
+  words.set(colour, at);
+  return at;
+}
 
 /** A name's first letter, for a face with nothing drawn on it; an emoji whole (its first half alone is a broken character). */
 export const initialOf = (name: string): string => ([...name.trim()][0] ?? "").toUpperCase();

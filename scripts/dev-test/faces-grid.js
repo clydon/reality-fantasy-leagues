@@ -5,7 +5,7 @@
 //   node scripts/dev-test/faces-grid.js tops|eyes|mouths [--from=0 --to=99] [--bases=cat,tv]    each of them (across) on every base (down), the rest plain
 //   node scripts/dev-test/faces-grid.js dealt [--n=60] [--size=64]                                what sixty people who never made one are dealt
 //   node scripts/dev-test/faces-grid.js robots                                                     the party's computers and the app's, at every size they're shown at
-//   node scripts/dev-test/faces-grid.js colors                                                     one face in all twenty-one
+//   node scripts/dev-test/faces-grid.js colors                                                     one face in every one
 //   node scripts/dev-test/faces-grid.js cast                                                       six people at 96, 54, 32, 28 and 22, square and round
 //   node scripts/dev-test/faces-grid.js lines                                                      a season's graph with ten people in it, four times: the ten given out first, and the closest
 //   --look=dots: everything in its own colors.   --out=<file.png> (.ui-atlas/faces/<what>.png)
@@ -22,7 +22,7 @@ const [what = "cast", ...args] = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);
 const LOOK = arg("look", D.LOOK);
 const OUT = path.resolve(arg("out", path.join(".ui-atlas", "faces", `${what}.png`)));
-const hue = (i) => P.SPREAD[((i % 21) + 21) % 21];
+const hue = (i) => P.SPREAD[i % P.SPREAD.length];
 
 /** Rows of cells: a face ({ seed, colour, size, round }), a word, or nothing. */
 async function sheet(rows, gap = 6) {
@@ -73,7 +73,7 @@ async function sheet(rows, gap = 6) {
     const all = [...COMPUTERS, { face: F.BOT_FACE, colour: null }];
     return sheet([112, 60, 34, 28, 22].map((size) => all.map((c, i) => ({ seed: c.face, colour: c.colour, size, i }))));
   }
-  if (what === "colors") return sheet([112, 28].map((size) => P.PALETTE.map((c, i) => ({ seed: "cat.duck.shades.gum", colour: c.hex, size, i }))));
+  if (what === "colors") return sheet(Array.from({ length: Math.ceil(P.PALETTE.length / 14) }, (_, r) => P.PALETTE.slice(r * 14, r * 14 + 14)).flatMap((row) => [row.map((c) => c.name.padEnd(8)), row.map((c, i) => ({ seed: "cat.duck.shades.gum", colour: c.hex, size: 112, i })), row.map((c, i) => ({ seed: "cat.duck.shades.gum", colour: c.hex, size: 28, i }))]));
   if (what === "lines") {
     const by = (names) => names.split(" ").map((n) => P.PALETTE.find((c) => c.name === n).hex);
     const sets = [["Given out first", P.SPREAD.slice(0, 10)], ["Blues and pinks", by("Sky Lake Cobalt Iris Violet Orchid Lilac Blush Rose Berry")], ["Warm and green", by("Plum Brick Ember Peach Cocoa Olive Sage Mint Fern Pebble")], ["The closest pairs", by("Brick Cocoa Iris Violet Peach Pebble Olive Fern Lake Slate")]];

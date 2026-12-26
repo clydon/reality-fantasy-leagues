@@ -3,7 +3,7 @@
 // Making your own face: one page, wherever it opens (the user, 2026-12-25: "just a simple arrow left or right to choose base top eyes mouth then a color picker"; "also have a
 // shuffle button"). Your face is the square everybody sees, with an arrow each side of what it changes: by the hair, by the eyes, by the mouth, and who you are at
 // the foot. Nothing on it to read. Whatever holds it (page.tsx in the app, src/play/face-page.tsx at /play) opens it, shuts it and keeps what comes back.
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Camera, ChevronLeft, ChevronRight, Shuffle, Undo2, X } from "lucide-react";
 import { BASES, boxOf, EYES, faceSvg, LOOK, MOUTH, topsOf } from "../../lib/face/draw";
 import { anyFace, codeOf, onto, partsOf, type FaceParts } from "../../lib/faces";
@@ -28,6 +28,11 @@ const CSS = `
 .face-stage[data-way="-1"] { --way: -1; }
 .face-turn { top: calc(var(--at) * 100% / 92); height: 52px; }
 @container (max-width: 266px) { .face-turn { top: calc(var(--near) * 100% / 92); height: calc(24cqw * 100 / 92); max-height: 46px; } }
+/* (Sixteen before the first, seven between: as many as fit at 44 or more, and a half.) */
+.face-colours { --fit: 7; grid-auto-columns: calc((100% + 16px - 7px * var(--fit)) / (var(--fit) + 0.5)); scrollbar-width: none; }
+.face-colours::-webkit-scrollbar { display: none; }
+@media (max-width: 399px) { .face-colours { --fit: 6; } }
+@media (max-width: 359px) { .face-colours { --fit: 5; } }
 @keyframes face-in { from { transform: translateX(calc(var(--way) * 26px)); opacity: 0; } }
 @keyframes face-land { from { transform: scale(1.13); } 60% { transform: scale(0.97); } }
 @media (prefers-reduced-motion: no-preference) {
@@ -62,12 +67,21 @@ export function FaceMaker({ start, onDone, onClose, photoOf, busy = false, probl
   const [unread, setUnread] = useState(false);
   useEffect(() => still, []);
   const file = useRef<HTMLInputElement>(null);
+  // Your color's in sight as the page opens, and wherever Shuffle or Undo has gone to it.
+  const row = useRef<HTMLDivElement>(null), opened = useRef(false), passing = moved?.part === "all";
+  useLayoutEffect(() => {
+    const box = row.current, on = box?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!box || !on || passing) return;
+    const at = on.offsetLeft - box.offsetLeft - box.scrollLeft;
+    if (at < 16 || at + on.offsetWidth > box.clientWidth - 16) box.scrollTo({ left: on.offsetLeft - box.offsetLeft - (box.clientWidth - on.offsetWidth) / 2, behavior: opened.current && !window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "instant" });
+    opened.current = true;
+  }, [w.colour, passing]);
   const f = partsOf(w.code) ?? anyFace(() => 0);
 
   const wear = (next: Partial<Worn>) => {
     still();
     setUnread(false);
-    setWas([...was.slice(-60), w]);
+    setWas([...was.slice(-200), w]);
     setW({ ...w, ...next });
   };
   const turn = (part: Part, way: 1 | -1) => {
@@ -120,7 +134,7 @@ export function FaceMaker({ start, onDone, onClose, photoOf, busy = false, probl
         </button>
       </div>
       <div className="relative grid min-h-0 flex-1 place-items-center">
-        <div data-moved={moved?.part} data-way={moved?.way} className="face-stage relative aspect-square w-[calc(100%-108px)] max-[359px]:w-[calc(100%-88px)]" style={{ maxWidth: "min(300px, 42dvh, max(150px, calc(100dvh - 354px)))" }}>
+        <div data-moved={moved?.part} data-way={moved?.way} className="face-stage relative aspect-square w-[calc(100%-108px)] max-[359px]:w-[calc(100%-88px)]" style={{ maxWidth: "min(300px, 42dvh, max(150px, calc(100dvh - 316px)))" }}>
           <span className="absolute inset-0 overflow-hidden rounded-[6px]">
             {w.photo ? (
               // eslint-disable-next-line @next/next/no-img-element -- their own small picture
@@ -163,9 +177,10 @@ export function FaceMaker({ start, onDone, onClose, photoOf, busy = false, probl
           <Undo2 className="size-[22px]" strokeWidth={2.5} aria-hidden />
         </button>
       </div>
-      <div role="group" aria-label="Color" className="grid flex-none grid-cols-7 gap-[7px] pb-4">
+      {/* Two rows that go on past the edge, the next one cut in half there, so it's plain there are more. */}
+      <div ref={row} role="group" aria-label="Color" data-colours className="face-colours -mx-4 mb-3 grid flex-none grid-flow-col grid-rows-2 gap-[7px] overflow-x-auto overflow-y-hidden overscroll-x-contain px-4 py-1">
         {PALETTE.map((c) => (
-          <button key={c.hex} type="button" data-colour={c.hex} aria-label={c.name} aria-pressed={w.colour === c.hex} onClick={() => (setMoved(null), wear({ colour: c.hex }))} className={`nd-press h-10 rounded-[3px] ${FOCUS} ${w.colour === c.hex ? RING : ""}`} style={{ background: c.hex }} />
+          <button key={c.hex} type="button" data-colour={c.hex} aria-label={c.name} aria-pressed={w.colour === c.hex} onClick={() => (setMoved(null), wear({ colour: c.hex }))} className={`nd-press h-11 rounded-[3px] ${FOCUS} ${w.colour === c.hex ? RING : ""}`} style={{ background: c.hex }} />
         ))}
       </div>
       <div className="flex flex-none items-center gap-2 pb-4">

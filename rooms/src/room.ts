@@ -330,7 +330,7 @@ export class Room {
       return this.say(c.id, { you: { at: "asking", host: this.host?.name } }, now);
     }
     if (this.s.refused.includes(m.key)) return this.say(c.id, { you: { at: "refused", host: this.host?.name } }, now);
-    // Only ever parts from the lists, and one of the twenty-one colors: anything else is dealt.
+    // Only ever parts from the lists, and one of the colors there are: anything else is dealt.
     const colour = isPaletteColour(m.colour) ? m.colour : colourOf(m.key);
     const face = partsOf(m.face) ? m.face! : dealtBeside(m.key, new Set(this.s.people.map((p) => shape(faceOf(p)))));
     const was = !m.face && typeof m.animal === "string" && ANIMAL.test(m.animal) ? m.animal : null;

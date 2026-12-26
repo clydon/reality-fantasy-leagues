@@ -22,7 +22,7 @@ const OWN = "own:";
 export const codeOf = (f: FaceParts) => `${f.base}.${f.hair}.${f.eyes}.${f.mouth}`;
 /** A code's parts, each of them on the lists and right for the rest, or null: nothing a person sends is ever drawn but through here. */
 export function partsOf(code: unknown): FaceParts | null {
-  if (typeof code !== "string" || code.length > 64) return null;
+  if (typeof code !== "string" || code.length > 80) return null;
   const [base, hair, eyes, mouth, more] = code.split(".");
   return more === undefined && BASES.includes(base) && topsOf(base).includes(hair) && EYES.includes(eyes) && MOUTH.includes(mouth) ? { base, hair, eyes, mouth } : null;
 }
@@ -90,7 +90,7 @@ export function faceSeed(userId: string, face: FaceChoice | undefined): string |
 /** What tells two faces apart across a room, whatever their eyes are: who, and what's on top. */
 export const shape = (code: string) => code.slice(0, code.indexOf(".", code.indexOf(".") + 1));
 
-/** The first face dealt to them that nobody in `worn` (shapes) has. (There are over four hundred: a couch never runs out.) */
+/** The first face dealt to them that nobody in `worn` (shapes) has. (There are hundreds: a couch never runs out.) */
 export function dealtBeside(id: string, worn: ReadonlySet<string>): string {
   let code = dealtFace(id);
   for (let i = 1; i < 400 && worn.has(shape(code)); i++) code = dealtFace(id, i);

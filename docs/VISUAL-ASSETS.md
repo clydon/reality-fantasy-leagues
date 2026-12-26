@@ -15,7 +15,7 @@ All four are 1024 × 1024 PNGs, generated through Nano Banana MCP using `gemini-
 
 ## Everyone's faces: drawn in code (December 2026)
 
-A person's face is no picture at all: `src/lib/face` draws it as an SVG from four words and a color (18 bases, 38 tops, 22 pairs of eyes, 21 mouths, 21 colors), on the phone. Our own drawing, nobody's licence. To see every
+A person's face is no picture at all: `src/lib/face` draws it as an SVG from four words and a color, on the phone. Our own drawing, nobody's licence. To see every
 part on every base after changing one: `node scripts/dev-test/faces-grid.js tops|eyes|mouths|dealt|robots|colors|cast` (seconds, no browser). The parts' names are kept with people's faces, so one is added and never renamed,
 and `faces.ts` DEALT, what somebody who never made one can be dealt, is never changed at all: it would change their face.
 

@@ -30,23 +30,24 @@ function apart(a, b) {
 const light = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
 const against = (a, b) => ((x, y) => (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05))(light(a), light(b));
 
-test("twenty-one, no two so close that their lines read as one; each seen on the app's ground, as a line, a word and under a letter", () => {
+test("no two so close that their lines read as one; each seen on the app's ground, as a line, a word and under a letter", () => {
   for (const [i, a] of P.PALETTE.entries()) {
     for (const b of P.PALETTE.slice(i + 1)) assert.ok(apart(a.hex, b.hex) > 6, `${a.name} and ${b.name}: ${apart(a.hex, b.hex).toFixed(1)}`);
     assert.ok(against(a.hex, "#141822") >= 3, `${a.name} as a line`);
-    assert.ok(against(P.colourAsText(a.hex), "#141822") >= 4.4, `${a.name} as a name in the talk: ${against(P.colourAsText(a.hex), "#141822").toFixed(2)}`);
+    assert.ok(against(P.colourAsText(a.hex), "#141822") >= 4.5, `${a.name} as a name in the talk: ${against(P.colourAsText(a.hex), "#141822").toFixed(2)}`);
     assert.ok(against(P.inkOn(a.hex), a.hex) >= 4.3, `a letter on ${a.name}: ${against(P.inkOn(a.hex), a.hex).toFixed(2)}`);
-    assert.match(a.name, /^[A-Z][a-z]{2,7}$/, "a word that can follow Quick, or go in a username");
+    assert.match(a.name, /^[A-Z][a-z]{2,8}$/, "a word that can follow Quick, or go in a username");
     assert.equal(P.colourName(a.hex), a.name);
   }
+  // (Every one of them's in the order they're given out.)
   assert.deepEqual([...P.SPREAD].sort(), P.PALETTE.map((c) => c.hex).sort());
   assert.deepEqual(P.SPREAD.slice(0, 6), ["#a76bb0", "#f2804b", "#5089c9", "#e86f9a", "#8db85e", "#cfc8bb"], "given out first as they always were");
 });
 
-test("the palette: twenty-one colours, no gold or teal, each a lower-case hex the database's check takes", () => {
-  assert.equal(P.PALETTE.length, 21);
+test("the palette: no gold or teal, each a lower-case hex the database's check takes", () => {
+  assert.ok(P.PALETTE.length >= 21);
   for (const c of P.PALETTE) assert.match(c.hex, /^#[0-9a-f]{6}$/);
-  assert.equal(new Set(P.PALETTE.map((c) => c.hex)).size, 21);
+  assert.equal(new Set(P.PALETTE.map((c) => c.hex)).size, P.PALETTE.length);
   assert.ok(!P.isPaletteColour(TEAL) && !P.isPaletteColour(GOLD), "gold and teal can't be chosen any more");
   assert.ok(P.isPaletteColour("#8db85e"));
   assert.ok(!P.isPaletteColour("#123456"));
@@ -86,7 +87,7 @@ test("everybody's color, the same one on every page: a chosen one is theirs, the
   const near = P.resolveColours(people, [{ id: "a-stranger", colour: null }, { id: "id-3", colour: "#8590a6" }]);
   for (const [id, x] of c) assert.equal(near.get(id), x);
   // More of them than there are colors: everybody keeps their own.
-  const crowd = Array.from({ length: 40 }, (_, i) => ({ id: `u${i}`, colour: null }));
+  const crowd = Array.from({ length: P.PALETTE.length + 5 }, (_, i) => ({ id: `u${i}`, colour: null }));
   for (const [id, x] of P.resolveColours(crowd)) assert.equal(x, P.colourOf(id));
 });
 

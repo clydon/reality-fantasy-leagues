@@ -1,16 +1,17 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
 // Dev-only: making your own face, as a thumb does it, and the faces everywhere they're drawn (src/new/face-maker, src/lib/faces.ts): checks and pictures at each size.
 //
-//   settings   your picture, Your face: every arrow, all eighteen, Shuffle and Undo, a tap over a shuffle, Close and the phone's Back leave you as you were, That's me keeps
+//   settings   your picture, Your face: every arrow, every base, Shuffle and Undo, a tap over a shuffle, Close and the phone's Back leave you as you were, That's me keeps
 //              it; a photo on, your drawn face beside it, and back; and what the server says to a face that isn't one
-//   places     twelve people, half of whom never made one: Home, Games, a game's table and its season graph, Tonight, Chat, the episodes, somebody's profile, the bell, a reveal
+//   places     twelve people, half of whom never made one: Home, Games, a game's table and its season graph, Tonight, Chat, the episodes, the bell
+//   reveal     Episode 5's, as somebody two behind, slide by slide
 //   play       gameyourshow.com/play as it's built: the door, its page (no camera), Back, a phone from when people were animals, a room's lobby with twelve in it, the crowd,
 //              the bots, and how long a hundred faces take
 //   first      a new person's first evening, Who are you?
 //
-//   node scripts/dev-test/faces-pages.js [settings,places,play,first] [--sizes=412x760,320x568] [--out=.ui-atlas/faces/pages] [--port=3187] [--root=<another checkout, before>]
+//   node scripts/dev-test/faces-pages.js [settings,places,reveal,first,play] [--sizes=412x760,320x568] [--out=.ui-atlas/faces/pages] [--port=3187] [--root=<another checkout, before>]
 //
-// settings, places and first need .env.local's own local database, migrated (game-types-world.js's couch goes up on it, and down after) and no server (page-here.js). play needs
+// all but play need .env.local's own local database, migrated (game-types-world.js's couch goes up on it, and down after) and no server (page-here.js). play needs
 // `node scripts/play/build.js --rooms=http://localhost:8791 --out=.ui-atlas/play-faces` first, and wrangler (room-stage.js WRANGLER). One browser at a time. Exit 1 on anything wrong.
 "use strict";
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -18,7 +19,7 @@ const fs = require("fs");
 const path = require("path");
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);
-const PARTS = (args.find((a) => !a.startsWith("--")) ?? "settings,places,play,first").split(",");
+const PARTS = (args.find((a) => !a.startsWith("--")) ?? "settings,places,reveal,first,play").split(",");
 const SIZES = arg("sizes", "412x760,320x568").split(",").map((x) => x.split("x").map(Number));
 const OUT = path.resolve(arg("out", path.join(".ui-atlas", "faces", "pages")));
 const PORT = Number(arg("port", "3187"));
@@ -26,6 +27,7 @@ const ROOMS_AT = 8791;
 process.env.BASE = `http://127.0.0.1:${PORT}`;
 const { open, BASE } = require("./browser");
 const nf = require("./new-fixture");
+const { BASES } = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src") } })("../../src/lib/face/draw.ts");
 fs.mkdirSync(OUT, { recursive: true });
 
 let [right, wrong] = [0, 0];
@@ -46,7 +48,7 @@ const MADE = {
 /** The maker as it stands: which arrows touch, are small, or are off the screen. */
 const arrows = (p) =>
   p.evaluate(() => {
-    const all = [...document.querySelectorAll("[data-turn], [data-shuffle], [data-undo], [data-colour], [data-picture-choose], [data-face-done], [data-face-close]")].map((e) => ({ is: e.dataset.turn ?? Object.keys(e.dataset)[0], r: e.getBoundingClientRect() })).filter((x) => x.r.width);
+    const all = [...document.querySelectorAll("[data-turn], [data-shuffle], [data-undo], [data-colours], [data-picture-choose], [data-face-done], [data-face-close]")].map((e) => ({ is: e.dataset.turn ?? Object.keys(e.dataset)[0], r: e.getBoundingClientRect() })).filter((x) => x.r.width);
     const out = [];
     for (const [i, a] of all.entries()) {
       if (a.r.left < 0 || a.r.right > innerWidth || a.r.top < 0 || a.r.bottom > innerHeight + 0.5) out.push(`${a.is} is off the screen`);
@@ -56,6 +58,17 @@ const arrows = (p) =>
     if (document.documentElement.scrollWidth > innerWidth) out.push("scrolls sideways");
     return out;
   });
+/** The colors: two rows, 44 or more, the last one in sight cut, and yours among them. */
+const row = (p) =>
+  p.evaluate(() => {
+    const box = document.querySelector("[data-colours]"), b = box.getBoundingClientRect(), all = [...box.children].map((e) => [e, e.getBoundingClientRect()]), out = [];
+    if (new Set(all.map(([, r]) => Math.round(r.top))).size !== 2) out.push("not two rows");
+    if (all.some(([, r]) => r.width < 44 || r.height < 44)) out.push(`${Math.round(all[0][1].width)} x ${Math.round(all[0][1].height)}`);
+    const on = all.find(([e]) => e.getAttribute("aria-pressed") === "true")?.[1];
+    if (!on || on.left < b.left || on.right > b.right) out.push("yours isn't in sight");
+    if (box.scrollLeft < 2 && !all.some(([, r]) => r.left < b.right - r.width * 0.3 && r.right > b.right + r.width * 0.3)) out.push("nothing's cut at the edge");
+    return out;
+  });
 const now = (p) => p.locator("[data-face-maker]").getAttribute("data-face-maker");
 const colour = (p) => p.locator('[data-colour][aria-pressed="true"]').getAttribute("data-colour");
 
@@ -63,6 +76,8 @@ const colour = (p) => p.locator('[data-colour][aria-pressed="true"]').getAttribu
 async function walk(p, what) {
   const bad = await arrows(p);
   ok(!bad.length, `${what}: nothing touches, nothing's small, all of it on the screen`, bad);
+  const colors = await row(p);
+  ok(!colors.length, `${what}: the colors are two rows, a thumb's size, one cut at the edge, yours in sight`, colors);
   const start = await now(p), was = await colour(p);
   for (const part of ["hair", "eyes", "mouth", "base"])
     for (const way of ["1", "-1"]) {
@@ -71,11 +86,11 @@ async function walk(p, what) {
       if (a === (await now(p))) ok(false, `${what}: ${part} ${way} changed nothing`);
     }
   const seen = new Set();
-  for (let i = 0; i < 18; i++) {
+  for (let i = 0; i < BASES.length; i++) {
     await p.locator('[data-turn="base1"]').click();
     seen.add((await now(p)).split(".")[0]);
   }
-  ok(seen.size === 18, `${what}: all eighteen are there`, [...seen]);
+  ok(seen.size === BASES.length, `${what}: all ${BASES.length} are there`, [...seen]);
   for (let i = 0; i < 3; i++) {
     await p.locator("[data-shuffle]").click();
     await wait(800);
@@ -86,7 +101,7 @@ async function walk(p, what) {
   const stopped = await now(p);
   await wait(900);
   ok((await now(p)) === stopped, `${what}: a tap stops a shuffle where it is`);
-  for (let i = 0; i < 60 && (await p.locator("[data-undo]").isEnabled()); i++) await p.locator("[data-undo]").click();
+  for (let i = 0; i < 90 && (await p.locator("[data-undo]").isEnabled()); i++) await p.locator("[data-undo]").click();
   ok((await now(p)) === start && (await colour(p)) === was, `${what}: Undo goes all the way back`, [start, await now(p)]);
   return start;
 }
@@ -231,7 +246,13 @@ const RUN = {
       } finally {
         await close();
       }
-      // Sam is two behind: Episode 5's reveal, slide by slide.
+    }
+  },
+
+  // Sam is two behind: Episode 5's reveal, slide by slide.
+  async reveal({ q, ids, world }) {
+    const S = `/show/${world.seasonId}`;
+    for (const [w_, h] of SIZES) {
       const sam = await open({ user: nf.username("sam"), pass: nf.PASSWORD, width: w_, height: h, motion: "reduce" });
       try {
         const p = sam.page;
@@ -240,6 +261,7 @@ const RUN = {
         await p.locator('[data-strip-ep="5"]').click({ timeout: 45_000 });
         await p.locator("[data-not-seen-act][data-reveal-plate]").click();
         await p.locator("[data-watched-yes]").click();
+        await p.waitForURL(/page=reveal/, { timeout: 20_000 }).catch(() => {});
         const stage = p.locator("[data-stage]").first();
         await stage.waitFor({ timeout: 20_000 });
         for (let i = 1; i <= 9 && (await stage.count()); i++) {
@@ -249,7 +271,8 @@ const RUN = {
         }
         ok(true, `reveal ${w_}: walked`);
       } catch (e) {
-        ok(false, `reveal ${w_} ran`, String(e.message).slice(0, 300));
+        ok(false, `reveal ${w_} ran`, `${sam.page.url()} ${String(e.message).slice(0, 300)}`);
+        await sam.page.screenshot({ path: sized("reveal-stopped", [w_, h]) });
       } finally {
         await sam.close();
       }
@@ -366,7 +389,7 @@ const RUN = {
       try {
         const { faceUri } = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src") } })("../../src/new/ui/face-art.ts");
         const { SPREAD } = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src") } })("../../src/lib/people.ts");
-        const drawn = Array.from({ length: 100 }, (_, i) => faceUri(codeOf(`crowd-${i}`), SPREAD[i % 21], 34));
+        const drawn = Array.from({ length: 100 }, (_, i) => faceUri(codeOf(`crowd-${i}`), SPREAD[i % SPREAD.length], 34));
         await p.goto(`${site}/play`);
         await p.locator("[data-me]:enabled").waitFor();
         const time = (srcs) =>

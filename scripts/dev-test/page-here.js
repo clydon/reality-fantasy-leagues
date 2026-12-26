@@ -142,7 +142,7 @@ const ENTRY = `
     [/^\\/join\\/([A-Za-z0-9]+)$/, (m, q) => <Join key={m[1]} code={m[1]} q={q} />],
     [/^\\/about$/, () => <About />],
     [/^\\/terms$/, () => <Terms />],
-    ${LETTERS ? "[/^\\/(?!home$|desk$|play$)([A-Za-z0-9]{4})$/, (m) => <Letters key={m[1]} letters={m[1]} />]," : ""}
+    ${LETTERS ? "[/^\\/(?!home$|desk$|chat$|play$)([A-Za-z0-9]{4})$/, (m) => <Letters key={m[1]} letters={m[1]} />]," : ""}
   ];
   ${
     LETTERS
@@ -274,7 +274,7 @@ async function serve({ port = 3158, db } = {}) {
       const me = way && who;
       if (at.pathname === "/__me") return r.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(me));
       // (Google's button is a production key's.)
-      const outside = /^\/(signin|start|join|about|terms)\b/.test(at.pathname) || (LETTERS && /^\/(?!home$|desk$|play$)[A-Za-z0-9]{4}$/.test(at.pathname));
+      const outside = /^\/(signin|start|join|about|terms)\b/.test(at.pathname) || (LETTERS && /^\/(?!home$|desk$|chat$|play$)[A-Za-z0-9]{4}$/.test(at.pathname));
       const wayIn = { me: way, google: false, reset: door.resetBy(), signups: await door.signupMode() };
       r.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
       r.end(`<!doctype html><html lang="en" class="dark h-full antialiased"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Here</title>${me ? boot : ""}${FONTS}<link rel="stylesheet" href="/page.css"><style>:root{--font-archivo:"Archivo"}</style></head><body class="min-h-full flex flex-col bg-background"><div id="root">${me || outside ? "" : "<p data-signed-out>Signed out</p>"}</div><script>globalThis.__ME=${JSON.stringify(me).replace(/</g, "\\u003c")};globalThis.__WAY=${JSON.stringify(wayIn).replace(/</g, "\\u003c")}</script>${me || outside ? '<script src="/page.js"></script>' : ""}</body></html>`);

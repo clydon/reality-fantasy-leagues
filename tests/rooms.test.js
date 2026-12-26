@@ -129,7 +129,7 @@ test("names: slurs in four alphabets, look-alikes of the host's, spacing, a dupl
   assert.equal(alike("Sаm"), alike("sam"));
 });
 
-test("faces: only ever parts from the lists, on one of the twenty-one; anything else is dealt, and a page from before keeps its animal", () => {
+test("faces: only ever parts from the lists, on one of the colors there are; anything else is dealt, and a page from before keeps its animal", () => {
   const r = room();
   let n = 0;
   const of = (join) => { const p = r.phone(names[n++], { join }); return p.s.who.find((w) => w.id === p.me); };
