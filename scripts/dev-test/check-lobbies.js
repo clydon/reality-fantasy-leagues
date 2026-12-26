@@ -233,7 +233,7 @@ RUN.live = async (T) => {
 RUN.talk = async (T) => {
   const t = tonight(33);
   const all = [];
-  for (let i = 0; i < 11; i++) all.push(await guest(T, i).lobby(t.game));
+  for (let i = 0; i < 15; i++) all.push(await guest(T, i).lobby(t.game));
   const s = await page(T, t);
   await s.p.waitForSelector(`[data-lobby="${t.event}"]`);
   await tap(s.p, `[data-lobby="${t.event}"]`);
@@ -260,6 +260,14 @@ RUN.talk = async (T) => {
   await looked(s, "somebody");
   await shot(s, "who");
   ok(await there(s.p, "[data-act=report]"), "there's a way to report them");
+  await s.p.keyboard.press("Escape");
+  await wait(400);
+  await tap(s.p, "[data-you-bar]");
+  await there(s.p, "[data-table]");
+  ok((await s.p.locator("[data-table] [data-row]").count()) <= 8 && (await s.p.locator("[data-table] .chosen").count()) === 1, "a crowd's table is the front of it, and you");
+  await shot(s, "crowd-table");
+  await tap(s.p, "[data-whole-table]");
+  ok((await s.p.locator("[data-table] [data-row]").count()) === 16, "and all of it's a tap away", String(await s.p.locator("[data-table] [data-row]").count()));
 };
 // Joined with two minutes left: the final's by itself, and there's an hour to talk after.
 RUN.end = async (T) => {
