@@ -2,7 +2,7 @@ import { isAPIError } from "better-auth/api";
 import StateLogic from "@/lib/game/state-logic.js";
 import { auth } from "@/lib/auth";
 import { realEmail } from "@/lib/no-email";
-import { isPaletteColour, paletteColour } from "@/lib/people";
+import { colourOf, isPaletteColour, paletteColour } from "@/lib/people";
 import { choiceOf, isFaceChoice } from "@/lib/faces";
 import { sharingFrom, SHARE_SWITCHES, type ShareSwitch, type Sharing } from "@/lib/sharing";
 import type { OwnSwitches } from "@/lib/sports/hide";
@@ -34,8 +34,10 @@ import { ownOf, ownSwitches } from "./sports/score-switch";
 export interface Profile {
   /** The name you gave, whose first word everybody sees (person-name.ts); your username where there's none. */
   name: string;
-  /** The colour you chose (a PALETTE hex), else null: your face's colour comes from your id. */
+  /** The colour you chose (a PALETTE hex), else null. */
   colour: string | null;
+  /** The colour you're drawn in: that one, else the one that's yours among everybody near you. */
+  wears: string;
   /** Your picture's version (when it was saved, ms), else null. */
   picture: number | null;
   /** Your face (src/lib/faces.ts): the one you made, null for the one you're dealt (and for an animal from before), or "initial". */
@@ -102,6 +104,7 @@ export async function readProfile(user: SessionUser): Promise<Profile> {
   return {
     name,
     colour: paletteColour(r.colour),
+    wears: near.colours.get(user.id) ?? colourOf(user.id, r.colour as string | null),
     picture: r.picture == null ? null : Number(r.picture),
     face: choiceOf(r.face),
     drawn: near.drawn.get(user.id) ?? "initial",

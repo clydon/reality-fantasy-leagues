@@ -18,7 +18,7 @@ export interface Worn {
 }
 
 /** Each part, how far down the drawing it is (of 92), and how far down its arrows are where the square's a small one: there they stand further apart, so no two touch. */
-const PARTS = [["hair", "Top", 21, 12], ["eyes", "Eyes", 50, 38], ["mouth", "Mouth", 68, 62], ["base", "Base", 86, 86]] as const;
+const PARTS = [["hair", "Top", 21, 11], ["eyes", "Eyes", 50, 37], ["mouth", "Mouth", 68, 61], ["base", "Base", 86, 85]] as const;
 type Part = (typeof PARTS)[number][0];
 const rowOf = (f: FaceParts, part: Part): readonly string[] => (part === "base" ? BASES : part === "hair" ? topsOf(f.base) : part === "eyes" ? EYES : MOUTH);
 
@@ -182,7 +182,7 @@ export function FaceMaker({ start, onDone, onClose, photoOf, busy = false, probl
             <Drawn code={w.code} colour={w.colour} size={58} />
           </button>
         )}
-        <button type="button" data-face-done disabled={busy} aria-busy={busy || undefined} onClick={() => (still(), onDone(w))} className="nd-press relative isolate flex min-h-[58px] min-w-0 flex-1 items-center px-4 text-left text-chyron-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground">
+        <button type="button" data-face-done data-toast-floor disabled={busy} aria-busy={busy || undefined} onClick={() => (still(), onDone(w))} className="nd-press relative isolate flex min-h-[58px] min-w-0 flex-1 items-center px-4 text-left text-chyron-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground">
           <span aria-hidden className="absolute inset-0 -z-10 bg-chyron [clip-path:polygon(0_0,100%_0,calc(100%_-_15px)_100%,0_100%)]" />
           <b className="type-caption block whitespace-nowrap text-num-lead leading-none">{busy ? "Saving" : "That’s me"}</b>
         </button>

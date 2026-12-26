@@ -67,11 +67,30 @@ export function colourOf(id: string, chosen?: string | null): string {
   return FROM_ID[h % FROM_ID.length];
 }
 
+/**
+ * Everybody's colour among these people (the same everyone, asked in the same places, as lib/faces.ts resolveNear: a face is all one colour, so it has to be the same one on
+ * every page). One somebody chose is theirs, whoever else chose it. The rest keep their id's while it's theirs alone, else have the next one nobody here has; whoever's only
+ * `passing` comes last. More people than there are colours, and everybody keeps their own.
+ */
+export function resolveColours(own: { id: string; colour: unknown }[], passing: { id: string; colour: unknown }[] = []): Map<string, string> {
+  const seen = new Set<string>();
+  const people = [own, passing].flatMap((xs) => [...xs].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))).filter((p) => !seen.has(p.id) && seen.add(p.id));
+  const out = new Map(people.flatMap((p) => ((c) => (c ? [[p.id, c] as const] : []))(paletteColour(p.colour))));
+  const taken = new Set(out.values());
+  for (const { id } of people) {
+    if (out.has(id)) continue;
+    const theirs = colourOf(id), colour = people.length > PALETTE.length || !taken.has(theirs) ? theirs : (SPREAD.find((c) => !taken.has(c)) ?? theirs);
+    out.set(id, colour);
+    taken.add(colour);
+  }
+  return out;
+}
+
 /** The dark ones: a letter on them is white, and as a word on the app's dark ground each is said a shade lighter (4.5 to 1 or better, both). */
 const DARK: Record<string, string> = { "#3f5fc0": "#7f97e6", "#6c6fd0": "#8f92e4", "#8a5bd0": "#a98aea", "#c2418c": "#dd6cae", "#a2466b": "#cf7a9d" };
 /** And one that only needs it as a word. */
 const WORD: Record<string, string> = { ...DARK, "#4c8a58": "#6fae7b" };
-/** What's written on a person's colour: a letter on a nameplate. */
+/** What's written on a person's colour: a letter on a nameplate, a winner's place. */
 export const inkOn = (colour: string) => (colour in DARK ? "#ffffff" : "#121018");
 /** A person's colour as words: their name in the talk. */
 export const colourAsText = (colour: string) => WORD[colour] ?? colour;

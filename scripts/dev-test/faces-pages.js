@@ -193,6 +193,12 @@ const RUN = {
       ["table", `${S}/game/${world.leagues.W1}`, null], ["outlast", `${S}/game/${world.leagues.W3}`, null], ["pool", `${S}/game/${world.leagues.W2}`, null], ["settings", "/settings", null], ["games-page", "/games", null],
       ["bell", "/home", async (p) => p.locator("[data-bell], [data-notes-bell], [aria-label^='Notifications']").first().click({ timeout: 6000 })],
     ];
+    const tab = (name) => async (p) => {
+      await p.locator("button, [role=tab]").filter({ hasText: new RegExp(`^${name}$`, "i") }).first().click({ timeout: 6000 });
+      await wait(700);
+      await p.locator("[data-race-line]").nth(3).evaluate((e) => e.scrollIntoView({ block: "center" })).catch(() => {});
+    };
+    PAGES.push(["standings", `${S}/game/${world.leagues.W1}`, tab("Standings")], ["pool-standings", `${S}/game/${world.leagues.W2}`, tab("Standings")], ["h2h", `${S}/game/${world.leagues.W4}`, tab("Matchup")], ["scores", `${S}/game/${world.leagues.W1}`, tab("Scores")]);
     const size = SIZES[0];
     for (const [w_, h] of SIZES) {
       const { page: p, errors, close } = await open({ user: nf.username("alex"), pass: nf.PASSWORD, width: w_, height: h, motion: "reduce" });
@@ -203,13 +209,49 @@ const RUN = {
           await wait(1200);
           if (act) await act(p).then(() => wait(900), (e) => console.log(`  ${name}: ${String(e.message).split("\n")[0]}`));
           await p.screenshot({ path: sized(`at-${name}`, [w_, h]) });
-          if (w_ === size[0] && !act) await p.screenshot({ path: sized(`whole-${name}`, [w_, h]), fullPage: true });
+          if (w_ === size[0] && name !== "bell") await p.screenshot({ path: sized(`whole-${name}`, [w_, h]), fullPage: true });
           const x = await p.evaluate(() => ({ drawn: document.querySelectorAll('img[src^="data:image/svg"]').length, broken: [...document.images].filter((i) => i.src.startsWith("data:") && i.complete && !i.naturalWidth).length, old: document.querySelectorAll('img[src*="/art/faces/"]').length, wide: document.documentElement.scrollWidth - innerWidth }));
           ok(!x.broken && !x.old && x.wide <= 0, `${name} ${w_}: ${x.drawn} faces drawn, no animal left, nothing broken`, x);
         }
         ok(!errors.filter((e) => !/Failed to load resource|ERR_/.test(e)).length, `places ${w_}: the pages threw nothing`, errors.slice(0, 3));
+        // The couch's own colors are the same on every page: what each one's in on Home, and in a game.
+        const inColor = async (url) => {
+          await p.goto(`${BASE}${url}`, { waitUntil: "domcontentloaded" });
+          await p.waitForLoadState("networkidle", { timeout: 25_000 }).catch(() => {});
+          await wait(900);
+          return p.evaluate(() => Object.fromEntries([...document.querySelectorAll("[data-face-of][data-seed]")].map((e) => [e.dataset.faceOf, `${e.dataset.seed} ${/fill='(%23[0-9a-f]{6})'/.exec(e.querySelector("img")?.getAttribute("src") ?? "")?.[1]}`])));
+        };
+        if (w_ === size[0]) {
+          const all = [];
+          for (const u of ["/home", `${S}/games`, `${S}/tonight`, `${S}/chat`, "/chat", `${S}/game/${world.leagues.W1}`]) all.push([u, await inColor(u)]);
+          const seen = new Map(), moved = [];
+          for (const [u, m] of all) for (const [id, x] of Object.entries(m)) (seen.has(id) && seen.get(id) !== x ? moved.push(`${id.slice(0, 6)} on ${u}: ${x}, was ${seen.get(id)}`) : seen.set(id, x));
+          ok(seen.size >= 9 && !moved.length, `${seen.size} people are the same face in the same color on six pages`, moved);
+        }
       } finally {
         await close();
+      }
+      // Sam is two behind: Episode 5's reveal, slide by slide.
+      const sam = await open({ user: nf.username("sam"), pass: nf.PASSWORD, width: w_, height: h, motion: "reduce" });
+      try {
+        const p = sam.page;
+        await q("UPDATE show_follows SET seen_through = 4 WHERE user_id = $1 AND season_id = $2", [ids.sam, world.seasonId]);
+        await p.goto(`${BASE}${S}/episodes`, { waitUntil: "domcontentloaded" });
+        await p.locator('[data-strip-ep="5"]').click({ timeout: 45_000 });
+        await p.locator("[data-not-seen-act][data-reveal-plate]").click();
+        await p.locator("[data-watched-yes]").click();
+        const stage = p.locator("[data-stage]").first();
+        await stage.waitFor({ timeout: 20_000 });
+        for (let i = 1; i <= 9 && (await stage.count()); i++) {
+          await wait(1500);
+          await p.screenshot({ path: sized(`reveal-${i}`, [w_, h]) });
+          await require("./browser").tapStage(stage).catch(() => {});
+        }
+        ok(true, `reveal ${w_}: walked`);
+      } catch (e) {
+        ok(false, `reveal ${w_} ran`, String(e.message).slice(0, 300));
+      } finally {
+        await sam.close();
       }
     }
   },
@@ -361,6 +403,8 @@ const RUN = {
   let s = null, pool = null, W = null, was = null;
   try {
     if (app) {
+      // (Before anything of the app's is loaded: the address it signs people in at is this one.)
+      s = await require("./page-here").serve({ port: PORT });
       const { Pool } = require("pg");
       if (!/@(localhost|127\.0\.0\.1)[:/]/.test(process.env.AUTH_DATABASE_URL ?? "")) throw new Error("a local database only");
       pool = new Pool({ connectionString: process.env.AUTH_DATABASE_URL, max: 4 });
@@ -370,12 +414,11 @@ const RUN = {
       const ids = { ...world.users, ...(await require("./more-people").add(pool, world, { people: 11 })) };
       for (const [k, [face, col]] of Object.entries(MADE)) if (ids[k]) await q("INSERT INTO user_settings (user_id, face, colour) VALUES ($1, $2, $3) ON CONFLICT (user_id) DO UPDATE SET face = $2, colour = $3", [ids[k], face && `own:${face}`, col]);
       await q("DELETE FROM user_pictures WHERE user_id = ANY($1)", [Object.values(ids)]);
-      s = await require("./page-here").serve({ port: PORT });
       const settings = async (mode) => {
         was ??= await q("SELECT value FROM app_settings WHERE key = 'signups'").catch(() => null);
         await q("INSERT INTO app_settings (key, value) VALUES ('signups', $1) ON CONFLICT (key) DO UPDATE SET value = $1", [JSON.stringify(mode)]).catch((e) => console.log(`  signups: ${e.message}`));
       };
-      for (const part of PARTS.filter((x) => x !== "play")) await RUN[part]({ q, ids, world, settings });
+      for (const part of PARTS.filter((x) => x !== "play")) await RUN[part]({ q, ids, world, settings }).catch((e) => ok(false, `${part} ran to its end`, String(e.stack ?? e).slice(0, 600)));
     }
     if (PARTS.includes("play")) await RUN.play();
   } catch (e) {

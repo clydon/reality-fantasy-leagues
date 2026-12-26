@@ -7,6 +7,7 @@
 //   node scripts/dev-test/faces-grid.js robots                                                     the party's computers and the app's, at every size they're shown at
 //   node scripts/dev-test/faces-grid.js colors                                                     one face in all twenty-one
 //   node scripts/dev-test/faces-grid.js cast                                                       six people at 96, 54, 32, 28 and 22, square and round
+//   node scripts/dev-test/faces-grid.js lines                                                      a season's graph with ten people in it, four times: the ten given out first, and the closest
 //   --look=dots: everything in its own colors.   --out=<file.png> (.ui-atlas/faces/<what>.png)
 const fs = require("fs");
 const path = require("path");
@@ -73,6 +74,21 @@ async function sheet(rows, gap = 6) {
     return sheet([112, 60, 34, 28, 22].map((size) => all.map((c, i) => ({ seed: c.face, colour: c.colour, size, i }))));
   }
   if (what === "colors") return sheet([112, 28].map((size) => P.PALETTE.map((c, i) => ({ seed: "cat.duck.shades.gum", colour: c.hex, size, i }))));
+  if (what === "lines") {
+    const by = (names) => names.split(" ").map((n) => P.PALETTE.find((c) => c.name === n).hex);
+    const sets = [["Given out first", P.SPREAD.slice(0, 10)], ["Blues and pinks", by("Sky Lake Cobalt Iris Violet Orchid Lilac Blush Rose Berry")], ["Warm and green", by("Plum Brick Ember Peach Cocoa Olive Sage Mint Fern Pebble")], ["The closest pairs", by("Brick Cocoa Iris Violet Peach Pebble Olive Fern Lake Slate")]];
+    const W = 412, H = 250, one = ([name, cs], k) => {
+      const at = cs.map((c, i) => { let v = 0; return [c, Array.from({ length: 13 }, (_, e) => (e ? (v += 2 + ((i * 7 + e * 5 + k * 3) % 9)) : 0)), i]; });
+      const top = Math.max(...at.map((x) => x[1].at(-1)));
+      const y = (v) => 215 - (v / top) * 180, ends = at.map((x) => [x[2], y(x[1].at(-1))]).sort((a, b) => a[1] - b[1]);
+      ends.forEach((e, i) => i && (e[1] = Math.max(e[1], ends[i - 1][1] + 19)));
+      const spot = Object.fromEntries(ends);
+      return `<g transform="translate(${(k % 2) * W} ${Math.floor(k / 2) * H})"><text x="14" y="20" font-family="Segoe UI, sans-serif" font-weight="700" font-size="13" fill="#f3f6fb">${name}</text>${at.map(([c, vs, i]) => `<polyline fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${vs.map((v, e) => `${14 + e * 28},${y(v).toFixed(1)}`).join(" ")}"/><svg x="${W - 52}" y="${(spot[i] - 9).toFixed(1)}" width="18" height="18" viewBox="11 5 78 78">${D.faceSvg(LOOK, F.specOf(F.dealtFace(`line-${i}`), c))}</svg>`).join("")}</g>`;
+    };
+    fs.mkdirSync(path.dirname(OUT), { recursive: true });
+    await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W * 2}" height="${H * 2}"><rect width="100%" height="100%" fill="#141822"/>${sets.map(one).join("")}</svg>`), { density: 144 }).png().toFile(OUT);
+    return console.log(OUT);
+  }
   if (what === "cast") {
     const cast = [["tv.egg.happy.smile", "#5089c9"], ["woman.long.starshades.smile", "#e86f9a"], ["toast.beanie.glasses.handlebar", "#f2804b"], ["woman.afro.shades.gum", "#a76bb0"], ["man.viking.sharp.beard", "#8cc3dc"], ["older.duck.side.mustache", "#8db85e"], ["frog.party.open.tongue", "#6c6fd0"], ["man.cowboy.patch.pipe", "#3f5fc0"], ["octopus.jester.movie.grin", "#a2466b"]];
     return sheet([96, 54, 32, 28, 22].flatMap((size) => [false, true].map((round) => cast.map(([seed, colour], i) => ({ seed, colour, size, round, i })))));

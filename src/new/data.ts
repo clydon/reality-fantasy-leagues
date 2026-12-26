@@ -7,6 +7,7 @@ import { phoneTimeZone } from "@/lib/api";
 import { MAX_SCREEN_PARTS, screenPartOf } from "@/lib/screen-parts";
 import { useMeMaybe } from "./session";
 import { resolveNear } from "@/lib/faces";
+import { resolveColours } from "@/lib/people";
 import { leagueName } from "@/lib/sports/matchup";
 import type { DraftSoon } from "@/lib/game/draft-soon";
 import type { LineupNeed } from "@/lib/sports/lineup-due";
@@ -2128,7 +2129,7 @@ export function useFaces(): Map<string, HomeFace> {
   const early = useMemo(() => (me && mine ? new Map<string, HomeFace>([[me.id, mine]]) : NO_FACES), [me, mine]);
   return data ?? early;
 }
-/** `face`: as drawn ("own:<code>" or "initial", resolved across your couches: facesOf). */
+/** `face` and `colour`: as drawn ("own:<code>" or "initial"; a PALETTE hex), resolved across your couches: facesOf. */
 type HomeFace = { colour: string | null; picture: number | null; face: string | null };
 const NO_FACES = new Map<string, HomeFace>();
 // Each one's face as drawn (lib/faces.ts resolveFaces, across everyone near you; the server's
@@ -2140,23 +2141,24 @@ function facesOf(h: Home): Map<string, HomeFace> {
   const m = new Map<string, HomeFace>();
   m.set(h.user.id, { colour: h.user.colour ?? null, picture: h.user.picture ?? null, face: h.user.face ?? null });
   for (const c of h.couches) for (const x of c.members) if (!m.has(x.userId)) m.set(x.userId, { colour: x.colour ?? null, picture: x.picture ?? null, face: x.face ?? null });
-  const own = [...m].map(([id, f]) => ({ id, face: f.face }));
+  const own = [...m].map(([id, f]) => ({ id, face: f.face, colour: f.colour }));
   for (const x of h.mates ?? []) if (!m.has(x.userId)) m.set(x.userId, { colour: x.colour, picture: null, face: x.face });
-  const drawn = resolveNear(own, (h.mates ?? []).map((x) => ({ id: x.userId, face: x.face })));
-  for (const [id, f] of m) f.face = drawn.get(id) ?? f.face;
+  const mates = (h.mates ?? []).map((x) => ({ id: x.userId, face: x.face, colour: x.colour }));
+  const [drawn, colours] = [resolveNear(own, mates), resolveColours(own, mates)];
+  for (const [id, f] of m) Object.assign(f, { face: drawn.get(id) ?? f.face, colour: colours.get(id) ?? f.colour });
   DRAWN.set(h, m);
   return m;
 }
 
 function faceIn(h: Home, userId: string): PersonFace | null {
-  const face = facesOf(h).get(userId)?.face ?? null;
-  if (h.user.id === userId) return { userId, name: h.user.name, colour: h.user.colour ?? null, picture: h.user.picture ?? null, face };
+  const { face = null, colour = null } = facesOf(h).get(userId) ?? {};
+  if (h.user.id === userId) return { userId, name: h.user.name, colour, picture: h.user.picture ?? null, face };
   for (const c of h.couches) {
     const m = c.members.find((x) => x.userId === userId);
-    if (m) return { userId, name: m.name, colour: m.colour ?? null, picture: m.picture ?? null, face };
+    if (m) return { userId, name: m.name, colour, picture: m.picture ?? null, face };
   }
   const mate = h.mates?.find((x) => x.userId === userId);
-  return mate ? { userId, name: mate.name, colour: mate.colour, picture: null, face } : null;
+  return mate ? { userId, name: mate.name, colour, picture: null, face } : null;
 }
 
 export const profileApi = {

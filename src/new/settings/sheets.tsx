@@ -42,7 +42,7 @@ export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChan
   // What they'd sign in as: as they do now where the name still fits it, else made from the new one, and the next where somebody has that.
   const signIn = p?.account.username ?? null;
   const [taken, setTaken] = useState<string | null>(null);
-  const tint = colourName(colourOf(me.id, p?.colour));
+  const tint = colourName(p?.wears ?? colourOf(me.id, me.face?.colour));
   const logins = useMemo(() => (isName(name) ? usernamesFor(name, tint) : []), [name, tint]);
   // (sam_owl, and sam_rose from when they were in rose, are still Sam's.)
   const login = (signIn && signIn.replace(/_[a-z]+\d*$/, "") === logins[0] ? signIn : [signIn, taken].find((u) => !!u && logins.includes(u))) ?? logins[0] ?? null;
@@ -92,10 +92,8 @@ export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChan
     }
   };
 
-  // Yours as the profile read has it, else as the signed-in layout read it (release 1.3).
-  const own = p ?? me.face ?? null;
   const seed = p ? faceSeed(me.id, p.drawn) : null;
-  const start: Worn | null = !p ? null : { code: seed ?? dealtFace(me.id), colour: colourOf(me.id, p.colour), photo: p.picture != null ? { url: pictureUrl(me.id, p.picture) } : null };
+  const start: Worn | null = !p ? null : { code: seed ?? dealtFace(me.id), colour: p.wears, photo: p.picture != null ? { url: pictureUrl(me.id, p.picture) } : null };
   return (
     <Sheet
       open={open}
@@ -112,7 +110,7 @@ export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChan
     >
       <div data-profile-sheet className="flex flex-col">
         <button type="button" data-your-face disabled={!start} onClick={() => setAtFace(true)} className="nd-press flex min-h-[84px] items-center gap-4 rounded-[4px] bg-secondary p-2.5 pr-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground">
-          <Avatar id={me.id} name={p?.name ?? me.name} size={64} colour={own ? colourOf(me.id, own.colour) : undefined} />
+          <Avatar id={me.id} name={p?.name ?? me.name} size={64} />
           <b className="min-w-0 flex-1 text-row font-bold">Your face</b>
           <ChevronRight className="size-6 flex-none text-muted-foreground" aria-hidden />
         </button>

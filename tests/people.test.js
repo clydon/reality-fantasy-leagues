@@ -74,6 +74,22 @@ test("someone's colour: their choice, else the one their id picks; nobody's face
   assert.ok(slots.has(TEAL) && slots.has(GOLD), "the ids reach both retired slots");
 });
 
+test("everybody's color, the same one on every page: a chosen one is theirs, the rest are told apart, a stranger gives way", () => {
+  const ids = Array.from({ length: 12 }, (_, i) => `id-${i}`);
+  const people = ids.map((id, i) => ({ id, colour: i < 2 ? "#e86f9a" : null }));
+  const c = P.resolveColours(people);
+  assert.deepEqual([c.get("id-0"), c.get("id-1")], ["#e86f9a", "#e86f9a"], "both chose it");
+  assert.equal(new Set([...c.values()]).size, 11, "and nobody else is like anybody");
+  assert.deepEqual([...P.resolveColours([...people].reverse())].sort(), [...c].sort(), "whatever order they come in");
+  // Alone in it, it's the one their id has always had.
+  for (const id of ids) assert.equal(P.resolveColours([{ id, colour: null }]).get(id), P.colourOf(id));
+  const near = P.resolveColours(people, [{ id: "a-stranger", colour: null }, { id: "id-3", colour: "#8590a6" }]);
+  for (const [id, x] of c) assert.equal(near.get(id), x);
+  // More of them than there are colors: everybody keeps their own.
+  const crowd = Array.from({ length: 40 }, (_, i) => ({ id: `u${i}`, colour: null }));
+  for (const [id, x] of P.resolveColours(crowd)) assert.equal(x, P.colourOf(id));
+});
+
 test("a stored choice as the palette has it today", () => {
   assert.equal(P.paletteColour("#a76bb0"), "#a76bb0");
   assert.equal(P.paletteColour(TEAL), "#5089c9");

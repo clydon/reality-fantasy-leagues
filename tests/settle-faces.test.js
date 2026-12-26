@@ -21,7 +21,8 @@ test("somebody who joins takes nobody's face", { skip: !LOCAL && "no local datab
   const [ann, bob, kit, dee] = ["ann", "bob", "kit", "dee"].map((x) => `${tag}-${x}`);
   const couch = crypto.randomUUID();
   const join = (id) => pool.query("INSERT INTO couch_members (couch_id, user_id, role, via) VALUES ($1, $2, 'member', 'couch')", [couch, id]);
-  const pick = (id, face) => pool.query("INSERT INTO user_settings (user_id, face) VALUES ($1, $2) ON CONFLICT (user_id) DO UPDATE SET face = $2", [id, face]);
+  const pick = (id, face, colour) => pool.query("INSERT INTO user_settings (user_id, face, colour) VALUES ($1, $2, $3) ON CONFLICT (user_id) DO UPDATE SET face = $2, colour = $3", [id, face, colour]);
+  const inColour = async (id) => Object.fromEntries([...(await facesNear(id)).colours].map(([who, c]) => [who.slice(tag.length + 1), c]));
   const seenBy = async (id) => Object.fromEntries([...(await facesNear(id)).drawn].map(([who, f]) => [who.slice(tag.length + 1), f]));
   try {
     for (const id of [ann, bob, kit, dee])
@@ -29,17 +30,19 @@ test("somebody who joins takes nobody's face", { skip: !LOCAL && "no local datab
     await pool.query("INSERT INTO couches (id, name) VALUES ($1, $2)", [couch, tag]);
     await join(ann);
     await join(bob);
-    const before = await seenBy(ann);
+    const [before, wore] = [await seenBy(ann), await inColour(ann)];
     assert.deepEqual(before, Object.fromEntries([...resolveFaces([{ id: ann, face: null }, { id: bob, face: null }])].map(([id, f]) => [id.slice(tag.length + 1), f])));
 
     // Kit signs up on a link, and makes the one Ann's been all along: his is his, and hers is hers.
-    await pick(kit, before.ann);
+    await pick(kit, before.ann, wore.ann);
     await join(kit);
     assert.notEqual((await seenBy(bob)).ann, before.ann, "what went wrong: hers went to him");
     await settleFaces(kit);
     const with3 = await seenBy(bob);
     assert.deepEqual([with3.ann, with3.bob], [before.ann, before.bob], "the two who were there are who they were");
     assert.equal(with3.kit, before.ann);
+    const now = await inColour(bob);
+    assert.deepEqual([now.ann, now.bob, now.kit], [wore.ann, wore.bob, wore.ann], "and nobody's turned another color");
 
     // Dee's made nothing, so hers is one nobody has.
     await join(dee);
