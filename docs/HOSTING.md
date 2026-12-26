@@ -1234,7 +1234,7 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
-- **December 26 TIME526 ET, under the standing word (`a8c2d4699`, branch `story-games`, migration 0530): release 5.26, "Will we see it?", the first game for a scripted show** ([PLAN-story-games.md](PLAN-story-games.md)). 110 files, about 4,400 lines in and 260 out. 5,695 tests, 5,689 passed; one failed only when all run at once, and passed alone ten times of ten.
+- **December 26 2:12 PM ET, under the standing word (`a8c2d4699`, branch `story-games`, migration 0530): release 5.26, "Will we see it?", the first game for a scripted show** ([PLAN-story-games.md](PLAN-story-games.md)). 110 files, about 4,400 lines in and 260 out. 5,695 tests, 5,689 passed and 5 skipped; one failed only when all run at once, and passed alone ten times of ten.
   45 real games on a copy, 2,644 reads, every one the same as before the release.
   - **Five questions an episode**, yes or no, answered before it. The answers come from ChatGPT in one go, or one at a time, or from the couch. A game of one night waits for them before anybody's won, and nobody goes home from a story.
   - **The migration** adds four tables (`story_questions`, `story_sets`, `story_says`, `story_asks`) and `shows.from_book`, and changes nothing that's there. The backup keeps all but `story_sets`, which is only what the bot's doing just now.

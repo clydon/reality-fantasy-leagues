@@ -17,7 +17,7 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = release 5.26, a8c2d4699, December 26, 2026, TIME526 ET)
+## Live (production = release 5.26, a8c2d4699, December 26, 2026, 2:12 PM ET)
 
 Newest first. The plan or archive section named holds the detail.
 - **"Will we see it?", the first game for a scripted show: live since 5.26, December 26** (branch `story-games`; [PLAN-story-games.md](PLAN-story-games.md); BACKLOG 1085). Migration 0530. Five questions about each episode, yes or no, answered before you watch it, for the season or for one night.
