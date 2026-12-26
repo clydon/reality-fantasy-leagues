@@ -15,7 +15,7 @@ globalThis.localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null)
 let asked = [];
 let answer = () => ({ status: 200, body: {} });
 globalThis.fetch = async (url, o = {}) => {
-  asked.push({ url, method: o.method ?? "GET", body: o.body ? JSON.parse(o.body) : null });
+  asked.push({ url, method: o.method ?? "GET", as: o.headers?.["x-gys-as"], body: o.body ? JSON.parse(o.body) : null });
   const a = answer(url, o);
   if (!a) throw new TypeError("no signal");
   return { ok: a.status < 400, status: a.status, json: async () => a.body };
@@ -158,7 +158,22 @@ test("a room hears a name, a face and a colour, and never whose they are", () =>
   assert.ok(!JSON.stringify(joiningOf(readMe(), "k")).includes(SAM.id));
   // Nothing that speaks to a room has the phone's word for who's signed in, or your own games.
   for (const f of ["link.ts", "use-room.ts", "together.ts"]) assert.ok(!/lib\/party|couch-line|kept-night/.test(fs.readFileSync(path.join(ROOT, "src/play/room", f), "utf8")), f);
-  for (const f of ["couch-line.tsx", "keep-line.tsx"]) assert.ok(!/\.\/link|RoomLink|\.send\(/.test(fs.readFileSync(path.join(ROOT, "src/play/room", f), "utf8")), f);
+  for (const f of ["room/couch-line.tsx", "room/keep-line.tsx", "stand-ins/team-pictures.tsx", "team.tsx"]) assert.ok(!/\/link"|RoomLink|\.send\(/.test(fs.readFileSync(path.join(ROOT, "src/play", f), "utf8")), f);
+  // A card has each team's id by now, for this phone to find a picture by: a room's told the names and the colours, as it always was.
+  const { gameOf } = jiti("../src/play/board.ts");
+  assert.deepEqual(gameOf({ event: "1", mode: "live", starts: 5, when: "", teams: [{ name: "Broncos", color: "#fc4c02", id: "7", abbr: "DEN" }, { name: "Raiders", color: null, id: "13", abbr: "LV" }] }).teams, [["Broncos", "fc4c02"], ["Raiders", ""]]);
+});
+test("your couch's pictures are asked for as you, and written down nowhere", async () => {
+  fresh();
+  answer = () => ({ status: 200, body: { pictures: { 7: "data:image/webp;base64,AA" } } });
+  const was = JSON.stringify([...store]);
+  assert.deepEqual(await party.readPartyPictures(SAM, "football/nfl", ["7", "13"]), { 7: "data:image/webp;base64,AA" });
+  assert.deepEqual(asked.map((a) => [a.method, a.url, a.as]), [["GET", "/api/party/pictures?league=football%2Fnfl&team=7&team=13", SAM.id]]);
+  assert.equal(JSON.stringify([...store]), was, "the next person on this phone isn't them");
+  answer = () => ({ status: 401, body: {} });
+  assert.equal(await party.readPartyPictures(SAM, "football/nfl", ["7"]), "out");
+  answer = () => null;
+  assert.equal(await party.readPartyPictures(SAM, "football/nfl", ["7"]), null, "no signal");
 });
 test("what's written there by anything else isn't somebody", () => {
   for (const x of ["{}", "null", "[]", "nonsense", JSON.stringify({ ...SAM, colour: "url(x)" }), JSON.stringify({ ...SAM, id: 7 })]) {
@@ -244,11 +259,11 @@ test("the same place is the same step and the same size, with a name each, howev
 // ---- what it can reach, and who reads it ----
 
 const files = (dir) => fs.readdirSync(path.join(ROOT, dir), { recursive: true }).map((f) => path.join(dir, String(f)).replace(/\\/g, "/")).filter((f) => /\.(ts|tsx|js)$/.test(f));
-test("the party's page may reach one folder of ours, by the server's own rule, and there are two things in it", () => {
+test("the party's page may reach one folder of ours, by the server's own rule, and there are three things in it", () => {
   const rule = /Content-Security-Policy "([^"]+)"/.exec(fs.readFileSync(path.join(ROOT, "scripts/server/Caddyfile"), "utf8"))[1];
   const connect = /connect-src ([^;]+)/.exec(rule)[1].split(" ");
   assert.deepEqual(connect.filter((x) => /www\.gameyourshow|^\/|self|\*/.test(x)), ["https://www.gameyourshow.com/api/party/"]);
-  assert.deepEqual(files("src/app/api/party").sort(), ["src/app/api/party/games/route.ts", "src/app/api/party/nights/route.ts"]);
+  assert.deepEqual(files("src/app/api/party").sort(), ["src/app/api/party/games/route.ts", "src/app/api/party/nights/route.ts", "src/app/api/party/pictures/route.ts"]);
 });
 test("nothing the party's made of asks our server for anything else", () => {
   for (const f of [...files("src/play"), "src/lib/party.ts"]) for (const m of fs.readFileSync(path.join(ROOT, f), "utf8").matchAll(/\/api\/([\w-]+)/g)) assert.ok(m[1] === "party" && f === "src/lib/party.ts", `${f} names /api/${m[1]}`);

@@ -11,6 +11,7 @@ import type { Card } from "./board";
 import { CodeBox } from "./code";
 import { wasIn, type Me } from "./keep";
 import { MeRow } from "./me";
+import { TileTeams } from "./team";
 import { Bar, Fields, Fit, Halves } from "./parts";
 import type { Look } from "./room/link";
 
@@ -94,6 +95,7 @@ export function Door({ me, here = false, onMe, offer, onPlay }: { me: Me | null;
                 <span className="mt-2 flex items-center gap-2 text-body-small font-semibold">
                   {live && <Dot />}
                   {live ? lead.when : lead.mode === "back" ? `${lead.when}, play by play` : soonWords(lead)}
+                  {here && <TileTeams teams={lead.teams} className="ml-auto" />}
                 </span>
               </div>
             )}
@@ -110,8 +112,8 @@ export function Door({ me, here = false, onMe, offer, onPlay }: { me: Me | null;
         </div>
       </form>
       <div className="px-4 pb-[calc(20px+env(safe-area-inset-bottom,0px))]">
-        {!!offer?.live.length && <Cells title={live ? "Also on now" : "On now"} cards={offer.live} onPlay={onPlay} />}
-        {!!offer?.back.length && <Cells title={lead?.mode === "back" ? "Or another one" : "Or one that’s over"} cards={offer.back} onPlay={onPlay} />}
+        {!!offer?.live.length && <Cells title={live ? "Also on now" : "On now"} cards={offer.live} onPlay={onPlay} here={here} />}
+        {!!offer?.back.length && <Cells title={lead?.mode === "back" ? "Or another one" : "Or one that’s over"} cards={offer.back} onPlay={onPlay} here={here} />}
         {!!offer?.next.length && (
           <section className="gl-fade mt-6" data-next>
             <h2 className="mb-1 text-row font-bold">Next live</h2>
@@ -195,6 +197,7 @@ export function CodeDoor({ full, me, here = false, last = null, onMe, offer, onP
               <span className="mt-2 flex items-center gap-2 text-body-small font-semibold">
                 {live && <Dot />}
                 {live ? lead.when : "On your own, against four bots"}
+                {here && <TileTeams teams={lead.teams} className="ml-1" />}
               </span>
             </span>
           )}
@@ -213,15 +216,15 @@ export function CodeDoor({ full, me, here = false, last = null, onMe, offer, onP
           <b className="text-body font-bold">Start a party with friends</b>
           <ChevronRight className="size-5" aria-hidden />
         </button>
-        {!!offer?.live.length && <Cells title={live ? "Also on now" : "On now"} cards={offer.live} onPlay={onPlay} />}
-        {!!offer?.back.length && <Cells title={lead?.mode === "back" ? "Or another one" : "Or one that’s over"} cards={offer.back} onPlay={onPlay} />}
+        {!!offer?.live.length && <Cells title={live ? "Also on now" : "On now"} cards={offer.live} onPlay={onPlay} here={here} />}
+        {!!offer?.back.length && <Cells title={lead?.mode === "back" ? "Or another one" : "Or one that’s over"} cards={offer.back} onPlay={onPlay} here={here} />}
         <Foot />
       </section>
     </main>
   );
 }
 
-export function Cells({ title, cards, onPlay }: { title: string; cards: Card[]; onPlay: (c: Card) => void }) {
+export function Cells({ title, cards, onPlay, here = false }: { title: string; cards: Card[]; onPlay: (c: Card) => void; /** Signed in: with the two teams' marks. */ here?: boolean }) {
   return (
     <section className="gl-fade mt-6">
       <h2 className="mb-2 text-row font-bold">{title}</h2>
@@ -230,6 +233,7 @@ export function Cells({ title, cards, onPlay }: { title: string; cards: Card[]; 
           <li key={c.event}>
             <button type="button" data-game={c.event} onClick={() => onPlay(c)} className="nd-press relative isolate flex h-full min-h-[84px] w-full flex-col justify-end overflow-hidden rounded-[3px] px-3 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
               <Halves teams={c.teams} />
+              {here && <TileTeams teams={c.teams} className="mb-auto pb-2.5" />}
               <b className="type-caption gl-20 line-clamp-2 flex-none leading-none max-[349px]:text-[17px]! [text-shadow:0_1px_6px_rgba(0,0,0,.5)]">{nameOf(c)}</b>
               <span className="mt-1.5 flex items-center gap-1.5 text-detail font-semibold">
                 {c.mode === "live" && <Dot />}

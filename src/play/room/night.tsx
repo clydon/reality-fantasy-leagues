@@ -10,7 +10,8 @@ import { teamField } from "../../new/sports/team-field";
 import { footballLog, type LogPlay } from "../../lib/sports/football-log";
 import { ledgerOf } from "../../lib/sports/call-points";
 import { viewOf } from "../../lib/sports/call-view";
-import { TeamMark } from "../../new/sports/parts";
+import type { Side } from "../../new/sports/live-strip";
+import { Team, TeamCode } from "../team";
 import { label, LandingContext, shortOf, Yours } from "../game";
 import { movedOf } from "../record";
 import type { Me } from "../keep";
@@ -113,7 +114,7 @@ function Moment({ r, g, cheers, onMan }: { onMan?: (id: string) => void; r: LogP
   const mark = lost && lost !== "Missed" ? to : by;
   return (
     <li data-play-line={r.play.id} data-scored={r.scored ? "" : undefined} data-turned={lost ?? undefined} className="gl-in relative flex flex-none items-center gap-2.5 rounded-[3px] bg-plate px-3 py-2.5 text-plate-foreground">
-      <TeamMark abbr={mark.abbr} color={mark.color} size="sm" />
+      <Team side={mark} size="sm" />
       <span className="min-w-0 flex-1">
         <b className="type-caption gl-20 block leading-none">{lost === "Missed" ? `${by.short} miss the kick` : lost ? `${lost}, ${to.short} ball` : `${r.td ? "Touchdown" : r.type}, ${by.short}`}</b>
         <span className="mt-1 block truncate text-body-small text-plate-muted">{plainly(r.who)}</span>
@@ -128,7 +129,9 @@ function Moment({ r, g, cheers, onMan }: { onMan?: (id: string) => void; r: LogP
         <span className="grid flex-none grid-cols-[auto_auto] items-baseline gap-x-2" role="img" aria-label={`${a.short} ${r.play.score[a.id] ?? 0}, ${h.short} ${r.play.score[h.id] ?? 0}`}>
           {[a, h].map((s) => (
             <Fragment key={s.id}>
-              <small className="text-detail font-bold leading-none text-plate-muted">{s.abbr}</small>
+              <small className="text-detail font-bold leading-none text-plate-muted">
+                <TeamCode side={s} />
+              </small>
               <b className="type-num gl-20 text-right leading-[1.05]">{r.play.score[s.id] ?? 0}</b>
             </Fragment>
           ))}
@@ -143,7 +146,7 @@ function PlayLine({ r, g, cheers, onMan }: { onMan?: (id: string) => void; r: Lo
   return (
     <li data-play-line={r.play.id} className="relative flex flex-none items-baseline gap-2 text-body-small text-muted-foreground">
       <span className={`type-num min-w-[34px] flex-none text-right text-num-row ${(r.yards ?? 0) > 0 ? "text-good" : (r.yards ?? 0) < 0 ? "text-live" : ""}`}>{r.icon || r.yards == null ? "" : signed(r.yards)}</span>
-      {side && <span className="min-w-8 flex-none font-bold">{side.abbr}</span>}
+      {side && <span className="min-w-8 flex-none font-bold"><TeamCode side={side} /></span>}
       <span className="line-clamp-2 min-w-0 leading-snug">
         {r.note === "incomplete" ? "No catch" : r.type}
         {r.who ? `, ${plainly(r.who)}` : ""}
@@ -158,7 +161,7 @@ function PlayLine({ r, g, cheers, onMan }: { onMan?: (id: string) => void; r: Lo
   );
 }
 interface Fold {
-  abbr: string | null;
+  side: Side | null;
   plays: LogPlay[];
 }
 /** A drive's plays on one line, once something's been said since: what it came to. A tap has them back one by one. */
@@ -169,9 +172,9 @@ function Drive({ f, onOpen }: { f: Fold; onOpen: () => void }) {
   const words = [snaps.length ? `${snaps.length} play${snaps.length > 1 ? "s" : ""}, ${yards < 0 ? `−${-yards}` : yards} yards` : "", end.icon ? end.type.toLowerCase() : ""].filter(Boolean).join(", ");
   return (
     <li className="flex-none">
-      <button type="button" data-drive={f.plays.length} onClick={onOpen} aria-label={`${f.abbr ?? ""} ${words}. Show each one`} className="nd-press relative flex w-full items-baseline gap-2 text-left text-body-small text-muted-foreground after:absolute after:inset-x-0 after:-inset-y-2.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-foreground">
+      <button type="button" data-drive={f.plays.length} onClick={onOpen} aria-label={`${f.side?.abbr ?? ""} ${words}. Show each one`} className="nd-press relative flex w-full items-baseline gap-2 text-left text-body-small text-muted-foreground after:absolute after:inset-x-0 after:-inset-y-2.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-foreground">
         <span className="w-[34px] flex-none" />
-        <span className="min-w-8 flex-none font-bold">{f.abbr}</span>
+        <span className="min-w-8 flex-none font-bold">{f.side && <TeamCode side={f.side} />}</span>
         <span className="min-w-0 truncate">{words.replace(/^./, (x) => x.toUpperCase())}</span>
         <ChevronDown className="size-3.5 flex-none self-center" aria-hidden />
       </button>
@@ -228,7 +231,7 @@ const NEWEST = 3;
 type Played = Extract<Item, { k: "play" }>;
 const quiet = (r: LogPlay) => !r.scored && !turned(r);
 /** Friends first: the plays between two things said fold up, a drive to a line, unless it's been opened. */
-function folded(items: Item[], cheered: ReadonlySet<string>, abbrOf: (unit: string | null | undefined) => string | null, open: ReadonlySet<string>): Item[] {
+function folded(items: Item[], cheered: ReadonlySet<string>, sideOf: (unit: string | null | undefined) => Side | null, open: ReadonlySet<string>): Item[] {
   const out: Item[] = [];
   for (let i = 0; i < items.length; ) {
     const run: Played[] = [];
@@ -244,7 +247,7 @@ function folded(items: Item[], cheered: ReadonlySet<string>, abbrOf: (unit: stri
       const drive = rest.slice(k, of < 0 ? undefined : k + of);
       const key = `d${drive[0].key}`;
       if (drive.length < 2 || open.has(key)) out.push(...drive);
-      else out.push({ k: "drive", key, t: drive[0].t, f: { abbr: abbrOf(unit), plays: drive.map((x) => x.r) } });
+      else out.push({ k: "drive", key, t: drive[0].t, f: { side: sideOf(unit), plays: drive.map((x) => x.r) } });
       k += drive.length;
     }
     out.push(...run.slice(rest.length));
@@ -291,7 +294,7 @@ export function Column({ g, now, names, lines, unsaid, crowned, hidden, reddit =
     out.sort((a, b) => a.t - b.t);
     if (lines[0]?.lobby) out.unshift({ k: "part", words: "Before the game", t: 0, key: "before" });
     const team = new Map(log.map((d) => [d.unit, d.team]));
-    return folded(out, new Set(cheered.split(",")), (unit) => g.facts.sides.find((s) => s.id === team.get(unit ?? ""))?.abbr ?? null, open);
+    return folded(out, new Set(cheered.split(",")), (unit) => g.facts.sides.find((s) => s.id === team.get(unit ?? "")) ?? null, open);
   }, [plays, landing, lines, told, late, missed, crown, cheered, g, open]);
   useEffect(() => {
     const el = box.current;

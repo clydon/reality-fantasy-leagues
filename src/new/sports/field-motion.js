@@ -689,7 +689,7 @@ export function createFieldPlayer(root, opts = {}) {
     if (snap.dataset.k !== key) {
       snap.dataset.k = key;
       const down = /^(1st|2nd|3rd|4th) & (\d+|Goal)$/.test(st.dd ?? "");
-      snap.innerHTML = `<span class="fp-mark" style="background:${look[side.id].fill};color:${look[side.id].ink}">${esc(side.abbr)}</span><b class="fp-dd"${down ? " data-sport-down" : ""}>${esc(st.dd)}</b>${st.at ? `<span class="fp-at">at ${esc(st.at)}</span>` : ""}`;
+      snap.innerHTML = `<span class="fp-mark" style="background:${look[side.id].fill};color:${look[side.id].ink}">${esc(side.abbr)}<i class="fp-pic" style="background-image:var(--fp-pic-${esc(side.id)},none)"></i></span><b class="fp-dd"${down ? " data-sport-down" : ""}>${esc(st.dd)}</b>${st.at ? `<span class="fp-at">at ${esc(st.at)}</span>` : ""}`;
     }
     const res = $("[data-fp-result]");
     const showRes = t >= ctx.tResult && !!ctx.result;

@@ -271,7 +271,7 @@ const BEGAN = new Date();
       await shot(d.p, "3-end-stranger");
       ok(!d.app.length, "Dana, with no account, has never asked our server for anything, from the door to the last page", d.app);
       const all = [...new Set(s.app.filter((x) => x.party).map((x) => `${x.method} ${x.path}`))];
-      ok(all.every((x) => /^(POST \/api\/party\/nights|GET \/api\/party\/games)$/.test(x)), "and Sam's party page, two things and no more", all);
+      ok(all.every((x) => /^(POST \/api\/party\/nights|GET \/api\/party\/(games|pictures))$/.test(x)), "and Sam's party page, three things and no more", all);
       ok(s.said.length > 5 && ![...s.said, ...mo.got, ...bea.got].some((x) => x.includes(SAM) || /zt_nd|ZT Survivor/i.test(x)), "the room's never told whose account Sam is", s.said.slice(0, 2));
       // Dana keeps it.
       const at = asked.length;
@@ -345,7 +345,7 @@ const BEGAN = new Date();
       ok(await there(s.p, '[data-kept="yes"]', 20_000), "with the night kept", await text(s.p, "[data-end]"));
       ok((await rowsOf(w.users.riley)).length === 1, "on the account that was there already");
       await shot(s.p, "10-back-with-account");
-      // Signed in, from the party's own page: whatever's in it, two things of ours answer and no others.
+      // Signed in, from the party's own page: whatever's in it, three things of ours answer and no others.
       const api = fs.readdirSync(path.join(HERE, "src/app/api"), { recursive: true }).map(String).filter((f) => /route\.tsx?$/.test(f)).map((f) => `/api/${path.dirname(f).replace(/\\/g, "/")}`.replace(/\[+\.*(\w+)\]+/g, "1"));
       const tries = [...api.filter((u) => !u.startsWith("/api/party/")), "/api/party/../me", "/api/party/%2e%2e/me", "/api/partying", "/home", "/settings"];
       asked.length = 0;
@@ -539,7 +539,7 @@ const BEGAN = new Date();
       await s.p.waitForSelector("[data-watch-along]", { timeout: 40_000 });
       ok(await there(s.p, "[data-couch-line]", 90_000), "Alex's own games on it, over the party's page");
       ok((await s.p.locator("[data-couch-line]").getAttribute("data-couch-line")) === "2", "two, on one line", await text(s.p, "[data-couch-line]"));
-      ok(/Only you see this/.test(await text(s.p, "[data-couch-line]")), "that says only you see it");
+      ok(/Only you see this/.test(await s.p.locator("[data-couch-line]").getAttribute("aria-label")), "that says only you see it");
       await settle(s.p);
       await shot(s.p, "20-line-two");
       await tap(s.p, "[data-couch-line]");

@@ -432,10 +432,14 @@ under (`guest-account.ts`, the letters' own way), or by the one they sign in to.
 **The couch line** (`src/play/room/couch-line.tsx`, `src/lib/server/party-games.ts`): over the party's page, on a band of its own, the games of yours on that match-up. It's read as of the last play this phone has reached. A game the server can count part-way (a draft, a lineup) says your place and points then; any other says who you picked, and
 where everybody stands once it's over on your own screen. Asked as the game opens and as the score or the quarter changes, a minute apart at least. Its people have their faces: a player by ESPN's id, everybody else by what theirs is drawn from (`faces.ts` faceSeed) and their colour, drawn by `pet.tsx` Face, which is `base.ts` animalSrc: change that one and every face in the party follows.
 
+**Your couch's pictures of its teams** (2026-12-26, the owner: "if the person has logo the UI should use it"): signed in, every mark on /play is the picture your couch set for that team, landing over the letters in the same square; the turf keeps its letters, and so
+does everybody else's phone. The marks on the screen ask for theirs together, once (`src/play/stand-ins/team-pictures.tsx`), of `/api/party/pictures`, which answers from the session's own couches with each one whole, 128 px and 6 KB at the most (`couch-pictures.ts` partyPictures), so the page's
+rule on pictures is as it was. `src/play/team.tsx` is how this page draws a team. Checks: `check-couch-line.js` (whose go where), `party-pictures-look.js` (what it looks like). The top line is the game's short name over whose it is, "You said Colts" beside it, and never cut.
+
 ### What the party's page may ask of our server
 
-**It doesn't reach our server for somebody with no account, until they tap Keep this night.** Not *can't*: the browser's rule opens to one folder, `https://www.gameyourshow.com/api/party/`, with two things in it, and the page asks for neither unless the phone says somebody's signed in, or they tap. A stranger who opened the console could ask both: the games
-answer 401, and the other makes an account, as `/start` would. The rule is in two places (`scripts/play/build.js` OURS, `scripts/server/Caddyfile`), the build refuses any other route of ours, and `tests/nights.test.js` holds the folder to those two.
+**It doesn't reach our server for somebody with no account, until they tap Keep this night.** Not *can't*: the browser's rule opens to one folder, `https://www.gameyourshow.com/api/party/`, with three things in it, and the page asks for none unless the phone says somebody's signed in, or they tap. A stranger who opened the console could ask all three: the games
+and the pictures answer 401, and the other makes an account, as `/start` would. The rule is in two places (`scripts/play/build.js` OURS, `scripts/server/Caddyfile`), the build refuses any other route of ours, and `tests/nights.test.js` holds the folder to those three.
 
 ### What somebody trying to spoil it can still do
 

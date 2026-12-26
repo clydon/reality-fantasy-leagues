@@ -9,7 +9,9 @@ import { ChevronRight, EyeOff, Sofa } from "lucide-react";
 import { readPartyGames, writeHere, type PartyGame } from "../../lib/party";
 import { useHere } from "../here";
 import { Face as Photo } from "../../new/show/parts";
+import type { Side } from "../../new/sports/live-strip";
 import { headshotOf } from "../../new/sports/midgame/parts";
+import { FitLine } from "../../new/ui/fit-line";
 import { Sheet } from "../parts";
 import { Face } from "../pet";
 import { LEAGUE } from "../sports";
@@ -58,26 +60,41 @@ export function usePartyGames(o: { league: string; event: string; at: number; si
 }
 const NONE: PartyGame[] = [];
 
-const mine = (g: PartyGame) => [g.couch, g.name].filter(Boolean).join(" · ");
-const stand = (g: PartyGame) => [g.place, g.points].filter(Boolean).join(", ") || (g.pick ? `You said ${g.pick}` : g.people.length ? `${g.people.length} of yours playing` : "");
+/** What it goes by on one line: "Pick'em". Which week it is, is the game this is all on. */
+const shortName = (g: PartyGame) => g.name.replace(/ · Week \d+$/, "");
+/** Who you said, as everybody says it: "Colts". */
+const pickOf = (g: PartyGame, sides: Side[]) => sides.find((s) => s.name === g.pick)?.short ?? g.pick;
+const stand = (g: PartyGame, sides: Side[]) => [g.place, g.points].filter(Boolean).join(", ") || (g.pick ? `You said ${pickOf(g, sides)}` : g.people.length ? `${g.people.length} of yours playing` : "");
 
 /** `still`: a question's up, so it doesn't come in under anybody's thumb: it waits for a quiet moment, and then it's there for good. */
-export function CouchLine({ of: { games, asOf, now }, late, still = false, foot = false }: { of: ReturnType<typeof usePartyGames>; /** This phone's behind the app's own pages. */ late: boolean; still?: boolean; /** On the last page, in its flow. */ foot?: boolean }) {
+export function CouchLine({ of: { games, asOf, now }, sides, late, still = false, foot = false }: { of: ReturnType<typeof usePartyGames>; /** The two that are playing. */ sides: Side[]; /** This phone's behind the app's own pages. */ late: boolean; still?: boolean; /** On the last page, in its flow. */ foot?: boolean }) {
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState(foot);
   if (games.length && !shown && !still) setShown(true);
   if (!games.length || !shown) return null;
   const one = games.length === 1 ? games[0] : null;
-  const about = one ? mine(one) : `${games.length} games of yours`;
+  const about = one ? shortName(one) : `${games.length} games of yours`;
   return (
     <>
-      <button type="button" data-couch-line={games.length} data-as-of={`${asOf} ${now}`} onClick={() => setOpen(true)} aria-label={`${about}${one ? `, ${stand(one)}` : ""}. Only you see this`} className={`nd-press relative z-20 flex w-full flex-none items-center gap-2.5 bg-black px-4 text-left text-foreground focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-foreground ${foot ? "min-h-[58px] border-b border-white/15" : "min-h-11 border-b border-border pt-[env(safe-area-inset-top,0px)]"}`}>
+      <button type="button" data-couch-line={games.length} data-as-of={`${asOf} ${now}`} onClick={() => setOpen(true)} aria-label={`${about}${one ? `${one.couch ? `, ${one.couch}` : ""}, ${stand(one, sides)}` : ""}. Only you see this`} className={`nd-press relative z-20 flex w-full flex-none items-center gap-2.5 bg-black px-4 text-left text-foreground focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-foreground ${foot ? "min-h-[58px] border-b border-white/15" : "min-h-11 border-b border-border pt-[env(safe-area-inset-top,0px)]"}`}>
         <Sofa className="size-[18px] flex-none text-muted-foreground" aria-hidden />
         <span className="min-w-0 flex-1 leading-tight">
-          <span className="block truncate text-body-small font-semibold">{about}</span>
-          <span className="block text-detail text-muted-foreground">Only you see this</span>
+          {/* Never cut: the game over whose it is, each a size down or on two lines before it loses a letter. */}
+          <b className="block font-semibold">
+            <FitLine two sizes={[14, 13]}>
+              {about}
+            </FitLine>
+          </b>
+          <span className="flex items-center gap-1 text-muted-foreground">
+            <EyeOff className="size-3.5 flex-none" aria-hidden />
+            <span className="block min-w-0 flex-1">
+              <FitLine two sizes={[13, 12]}>
+                {one?.couch ?? "Only you see this"}
+              </FitLine>
+            </span>
+          </span>
         </span>
-        {one && <b className="type-num max-w-[45%] flex-none truncate text-num-row">{stand(one)}</b>}
+        {one && <b className="type-num max-w-[50%] flex-none text-right text-num-row leading-tight">{stand(one, sides)}</b>}
         <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
       </button>
       <Sheet open={open} onClose={() => setOpen(false)} title={one ? one.name : "Your games on this"} line={one?.couch ?? undefined}>
@@ -87,7 +104,7 @@ export function CouchLine({ of: { games, asOf, now }, late, still = false, foot 
         </p>
         <div className="flex flex-col gap-7">
           {games.map((g) => (
-            <Game key={g.id} g={g} late={late} head={!one} />
+            <Game key={g.id} g={g} sides={sides} late={late} head={!one} />
           ))}
         </div>
       </Sheet>
@@ -95,7 +112,7 @@ export function CouchLine({ of: { games, asOf, now }, late, still = false, foot 
   );
 }
 
-function Game({ g, late, head }: { g: PartyGame; late: boolean; head: boolean }) {
+function Game({ g, sides, late, head }: { g: PartyGame; sides: Side[]; late: boolean; head: boolean }) {
   return (
     <section data-couch-game={g.id}>
       {head && (
@@ -104,7 +121,7 @@ function Game({ g, late, head }: { g: PartyGame; late: boolean; head: boolean })
           {g.couch && <span className="type-small block text-muted-foreground">{g.couch}</span>}
         </h3>
       )}
-      {g.pick && <p className="type-row mb-2 font-semibold">You said {g.pick}</p>}
+      {g.pick && <p className="type-row mb-2 font-semibold">You said {pickOf(g, sides)}</p>}
       {g.people.length > 0 && (
         <ul data-couch-people={g.people.length} className="mb-3">
           {g.people.map((p, i) => (

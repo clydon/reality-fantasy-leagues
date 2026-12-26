@@ -217,6 +217,7 @@ const cookieOf = (r) => r.headers.getSetCookie().map((c) => c.split(";")[0]).joi
       check(seen.status === 403 && !/Broncos/.test(seen.text), "an admin acting as Sam sees none of them", seen.text);
       check((await acting("DELETE", `/api/me/parties?id=${id}`)).status === 403 && (await send(acting, { night: night(), for: SAM })).status === 403 && (await rowsOf(SAM)).length === 1, "takes none out, and writes none");
       check((await acting("GET", `/api/party/games?league=football/nfl&event=401873137&at=${NOW}`, undefined, { "x-gys-as": SAM })).status === 403, "nor has Sam's games in a party");
+      check((await acting("GET", "/api/party/pictures?league=football/nfl&team=7", undefined, { "x-gys-as": SAM })).status === 403, "nor Sam's couch's pictures");
       check((await as.sam("DELETE", `/api/me/parties?id=${id}`)).status === 200 && (await as.sam("GET", "/api/me/parties")).json.nights.length === 0, "Sam takes it out");
       check((await rowsOf(SAM))[0].night === null, "and the night itself is gone, not hidden");
       await send(as.sam, { night: a, for: SAM });

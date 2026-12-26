@@ -4,7 +4,7 @@ import { isImpersonating, requireAuthSession } from "@/lib/server/auth-helpers";
 import { HttpError } from "@/lib/server/db";
 import { partyGames } from "@/lib/server/party-games";
 
-// The second and last thing the party's page asks of our server (../nights/route.ts): the games of yours on the match-up a party's on, as far as that phone has
+// The second of the three things the party's page asks of our server (../nights, ../pictures): the games of yours on the match-up a party's on, as far as that phone has
 // got (server/party-games.ts). GET ?league=football/nfl&event=401&at=<ms of the last play reached>&over=1, and `x-gys-as`, whose phone it thinks it is. Only for
 // somebody signed in: a page that doesn't know it's anybody's never asks.
 export const GET = apiRoute(async (req) => {

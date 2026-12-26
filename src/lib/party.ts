@@ -3,8 +3,8 @@ import { colourOf, isPaletteColour } from "./people";
 
 // What the party (gameyourshow.com/play: src/play) and the app leave each other on the phone (docs/PLAN-guests.md, "A night kept"). They're on one address,
 // so they share its storage, and that's how the party knows somebody who's signed in without asking us: the app writes down who, as it opens. Nothing here
-// asks for anything but `sendNight`, for somebody signed in or as they tap Keep this night, and `readPartyGames`, for somebody signed in: the two things a
-// party's page ever says to our server. A phone with storage off (a private window) has none of it, and the party's as it was.
+// asks for anything but `sendNight`, for somebody signed in or as they tap Keep this night, and `readPartyGames` and `readPartyPictures`, for somebody signed
+// in: the three things a party's page ever says to our server. A phone with storage off (a private window) has none of it, and the party's as it was.
 
 /** Who's signed in on this phone, as the app wrote it down. `id` stays on the phone and goes to our server: never to a room. */
 export interface Here {
@@ -172,7 +172,7 @@ export interface Tap {
   make?: { name: string; face: string; colour: string };
 }
 export type Sent = { ok: true; made: boolean } | { ok: false; why: "signal" | "out" | "full" | "no"; say?: string };
-/** Our server's told of it. The only thing the party ever asks of it but your own games (src/play/couch-line.tsx). */
+/** Our server's told of it. The only thing the party ever asks of it but your own games and your couch's pictures (below). */
 export async function sendNight(letters: string, tap?: Tap): Promise<Sent> {
   const x = readNight(letters);
   if (!x) return { ok: false, why: "no" };
@@ -231,6 +231,20 @@ export async function readPartyGames(me: Here, o: { league: string; event: strin
     const r = await fetch(`/api/party/games?${new URLSearchParams({ league: o.league, event: o.event, at: String(Math.floor(o.at)), ...(o.over && { over: "1" }) })}`, { headers: { "x-gys-as": me.id } });
     if (r.status === 401) return "out";
     return r.ok ? ((await r.json()) as { games: PartyGame[] }).games : null;
+  } catch {
+    return null;
+  }
+}
+
+// ---- your couch's pictures for the teams ----
+
+/** Your own couch's pictures for these teams (src/lib/server/couch-pictures.ts partyPictures), by the team's id: none for one it hasn't set. Asked by somebody
+ *  signed in, never by anybody else, and never written down here: the next person on this phone isn't them. "out": they aren't signed in, after all. */
+export async function readPartyPictures(me: Here, league: string, teams: string[]): Promise<Record<string, string> | "out" | null> {
+  try {
+    const r = await fetch(`/api/party/pictures?${new URLSearchParams([["league", league], ...teams.map((t) => ["team", t])])}`, { headers: { "x-gys-as": me.id } });
+    if (r.status === 401) return "out";
+    return r.ok ? ((await r.json()) as { pictures: Record<string, string> }).pictures : null;
   } catch {
     return null;
   }

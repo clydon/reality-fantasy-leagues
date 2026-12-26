@@ -7,7 +7,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { BarChart3 } from "lucide-react";
 import type { Side } from "../../new/sports/live-strip";
 import { headshotOf } from "../../new/sports/midgame/parts";
-import { TeamMark } from "../../new/sports/parts";
+import { Team } from "../team";
 import { teamField } from "../../new/sports/team-field";
 import { Face } from "../../new/show/parts";
 import { surname } from "../../lib/sports/matchup-game";
@@ -35,7 +35,7 @@ export function BehindRows({ a, n, g }: { a: Asked; n: Numbers; g: Alone }) {
   if (!b) return <p data-numbers="none" className="pb-2.5 text-body-small text-muted-foreground">No numbers for this one</p>;
   const head = (x: { label: string; side?: Side }, right: boolean) => (
     <span className={`flex min-w-0 items-center gap-1.5 text-detail font-bold ${right ? "flex-row-reverse text-right" : ""}`}>
-      {x.side && <TeamMark abbr={x.side.abbr} color={x.side.color} size="xs" />}
+      {x.side && <Team side={x.side} size="xs" />}
       <span className="min-w-0 truncate">{x.label}</span>
     </span>
   );
@@ -207,7 +207,7 @@ export function TeamsSheet({ open, n, g, box, behind, onClose }: { open: boolean
     <Sheet open={open} onClose={onClose} title="Side by side">
       <div data-side-by-side={season ? "season" : "today"} className="overflow-hidden rounded-[4px] bg-background pb-1.5">
         <div className="flex items-center justify-between px-3.5 pb-1 pt-3">
-          <TeamMark abbr={away.abbr} color={away.color} />
+          <Team side={away} />
           {n && (
             <span className="flex gap-[3px]" role="tablist">
               {["Today", "This season"].map((x, i) => (
@@ -217,7 +217,7 @@ export function TeamsSheet({ open, n, g, box, behind, onClose }: { open: boolean
               ))}
             </span>
           )}
-          <TeamMark abbr={home.abbr} color={home.color} />
+          <Team side={home} />
         </div>
         {rows.map(([what, a, b, [x, y], low]) => {
           const best = x === y ? null : x > y !== !!low ? 0 : 1;

@@ -4,6 +4,8 @@
 //
 //   yours    Alex has both, by the couch's name; Riley, on the couch and in neither, has none; Jordan has Jordan's
 //   clock    asked as of each quarter: the draft's points are never more than a later one's, nor anything of a play that hadn't happened; the pick says who and no place
+//   pictures the two teams' pictures (src/app/api/party/pictures): Alex's couch has set one of them, and Alex and Riley have it, small; Jordan's hub is another couch
+//            that's set its own; somebody on neither has none, nor anybody signed out, looking in as somebody else, or on a phone that thinks it's another's
 //   over     the game over for everybody else: a phone still in the 2nd quarter reads what it read there, to the letter; at its own end, the places
 //
 //   node scripts/dev-test/check-couch-line.js      about two minutes; no server and no browser. The zt_nd couch, up and down. Exit 1 on a failure
@@ -62,6 +64,55 @@ async function up(pool, { signedIn, into = 70, ...more } = {}) {
       }
     },
   });
+}
+/** Whose pictures go where. Made-up ones, on the couch and on one of Jordan's and a stranger's own. */
+async function pictures(pool, app, w, phones, ids, check) {
+  const sharp = require("sharp");
+  // Noise, which is as large as a picture that size gets: a logo's a fifth of it.
+  const made = (r) => sharp({ create: { width: 256, height: 256, channels: 3, background: { r, g: 60, b: 90 }, noise: { type: "gaussian", mean: 110, sigma: 40 } } }).webp({ quality: 90 }).toBuffer();
+  const [ours, theirs] = [await made(200), await made(20)];
+  const key = (t) => `team:${w.league}:${t.id}`;
+  const set = (couch, t, bytes) => pool.query("INSERT INTO couch_pictures (couch_id, key, picture, type, set_by) VALUES ($1, $2, $3, 'image/webp', $4) ON CONFLICT (couch_id, key) DO UPDATE SET picture = EXCLUDED.picture, version = couch_pictures.version + 1, set_at = now()", [couch, key(t), bytes, ids.alex]);
+  const other = (await pool.query("INSERT INTO couches (name, created_by) VALUES ('ZT party pictures', $1) RETURNING id", [ids.jordan])).rows[0].id;
+  try {
+    await pool.query("INSERT INTO couch_members (couch_id, user_id, role, via) VALUES ($1, $2, 'owner', 'couch')", [other, ids.jordan]);
+    // (Three couch pictures, and only the first is Alex's to see: the other two are another couch's.)
+    await set(w.couchId, w.home, ours);
+    await set(other, w.home, theirs);
+    await set(other, w.away, theirs);
+    await pool.query("INSERT INTO user_settings (user_id, hub_couch) VALUES ($1, $2) ON CONFLICT (user_id) DO UPDATE SET hub_couch = EXCLUDED.hub_couch", [ids.jordan, other]);
+    const url = `/api/party/pictures?league=${w.league}&team=${w.home.id}&team=${w.away.id}`;
+    const ask = (who, headers = { "x-gys-as": ids[who] }, at = url) => phones[who]("GET", at, undefined, headers);
+    const [a, r, j] = [await ask("alex"), await ask("riley"), await ask("jordan")];
+    const of = (x) => x.json?.pictures ?? {};
+    check(a.status === 200 && Object.keys(of(a)).join() === w.home.id, "Alex has the one Alex's couch has set, and not the other couch's", [a.status, Object.keys(of(a))]);
+    check(of(r)[w.home.id] === of(a)[w.home.id], "Riley, on that couch, the same");
+    check(Object.keys(of(j)).length === 2 && of(j)[w.home.id] !== of(a)[w.home.id], "Jordan's on both, and has the hub's own", Object.keys(of(j)));
+    const all = [...Object.values(of(a)), ...Object.values(of(j))];
+    check(all.every((x) => /^data:image\/webp;base64,[\w+/=]+$/.test(x) && x.length <= 6 * 1024), "each is whole in the answer, and 6 KB at the most", all.map((x) => x.length));
+    const size = await sharp(Buffer.from(all[0].split(",")[1], "base64")).metadata();
+    check(size.width >= 64 && size.width === size.height && size.width <= 128, "a small square", [size.width, size.height]);
+    check(a.headers.get("cache-control") === "private, no-store", "kept by nothing on the way", a.headers.get("cache-control"));
+    check(![w.couchId, other, ...Object.values(ids)].some((id) => JSON.stringify([a.json, j.json]).includes(id)), "and it doesn't say whose couch");
+    // Everybody it isn't for.
+    const none = async (res, n, what) => check(res.status === n && !/base64/.test(res.text), what, [res.status, res.text.slice(0, 120)]);
+    await none(await app.ask("GET", url), 401, "signed out: nothing");
+    await none(await app.ask("GET", url, undefined, { "x-gys-as": ids.alex }), 401, "signed out, saying it's Alex: nothing");
+    await none(await ask("jordan", { "x-gys-as": ids.alex }), 401, "Jordan, on a phone that thinks it's Alex's: nothing");
+    await none(await ask("alex", {}), 401, "nor asked without saying whose phone it is");
+    await pool.query("DELETE FROM couch_members WHERE couch_id = $1 AND user_id = $2", [w.couchId, ids.riley]);
+    const out = await ask("riley");
+    check(out.status === 200 && !Object.keys(of(out)).length, "Riley, off the couch, has none from then on, though it's been made small already", out.text.slice(0, 120));
+    // A new one in its place is there at once.
+    await set(w.couchId, w.home, theirs);
+    check(of(await ask("alex"))[w.home.id] !== of(a)[w.home.id], "one that's changed is the new one");
+    await pool.query("DELETE FROM couch_pictures WHERE couch_id = $1", [w.couchId]);
+    check(!Object.keys(of(await ask("alex"))).length, "and one that's taken away is gone");
+    for (const bad of [`league=../x&team=1`, `league=${w.league}`, `league=${w.league}&team=a`, `league=${w.league}&team=1'`, `league=${w.league}&${Array.from({ length: 41 }, (_, i) => `team=${i + 1}`).join("&")}`]) await none(await ask("alex", undefined, `/api/party/pictures?${bad}`), 400, `not ${bad.slice(0, 50)}`);
+  } finally {
+    await pool.query("UPDATE user_settings SET hub_couch = NULL WHERE hub_couch = $1", [other]);
+    await pool.query("DELETE FROM couches WHERE id = $1", [other]);
+  }
 }
 /** The final and its box kept, as the job keeps them (sports/finals.ts), with no word of the real ESPN. */
 async function keepFinal(app, w) {
@@ -130,6 +181,7 @@ if (require.main === module)
         const bots = d.table.filter((r) => r.face === "bot").length;
         check(d.table.every((r) => r.face && r.colour) && bots === 2 && new Set(d.table.filter((r) => r.face !== "bot").map((r) => r.face)).size === 2, "everybody in the table has their face and their colour, and a computer's is a robot's", d.table);
         check(!/userId|"seat"|zt_nd_\w+@/.test(JSON.stringify(mine)) && !Object.values(ids).some((id) => JSON.stringify(mine).includes(id)), "and nobody's account is in it", mine);
+        await pictures(pool, app, w, phones, ids, check);
       } else {
         const done = await ask("alex", end, true);
         check(sum(draftOf(early)) < sum(draftOf(done)), "over live, a phone still in the 1st half has what there was then", [draftOf(early), draftOf(done)]);
