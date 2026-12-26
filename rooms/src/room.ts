@@ -11,7 +11,7 @@ import { climb, off, topOf } from "./piles";
 import { dealtBeside, dealtFace, partsOf, shape } from "../../src/lib/faces";
 import { colourName, colourOf, isPaletteColour, SPREAD } from "../../src/lib/people";
 import {
-  ASK_MS, BEHIND_MAX, CLOSED, COUNT_MS, CROWD, enoughOf, FULL, HALF, JUST_MS, LATE_MS, LOBBY, needsOf, QUIZ, reportsOf, TALKING, TROUBLE, SAME_BREAK_MS, SAY_EVERY_MS, SETTLED_MS, UNDO_MS, runOf,
+  ASK_MS, BEHIND_MAX, CLOSED, COUNT_MS, CROWD, enoughOf, FULL, HALF, JUST_MS, LATE_MS, LOBBY, needsOf, QUIZ, reportsOf, STREAM, TALKING, TROUBLE, SAME_BREAK_MS, SAY_EVERY_MS, SETTLED_MS, UNDO_MS, runOf,
   ALONG, type Along, type Asker, type Body, type Call, type Door, type Found, type GameOn, type In, type Line, type Meta, type No, type Note, type Out, type Picked, type Picks, type Quiz, type Reddit, type Round, type Vote, type Who,
 } from "./protocol";
 
@@ -130,6 +130,8 @@ export interface RoomState {
   seed?: string;
   /** What Reddit made of the newest plays. */
   reddit?: Record<string, Reddit[]>;
+  /** And the fans' own stream. */
+  fans?: Reddit[];
   /** Reactions, a play each, the newest plays'. */
   cheers?: Record<string, [string, 0 | 1 | 2][]>;
 }
@@ -170,7 +172,7 @@ export class Room {
   /** There's somebody to ask what a line means (meaning.ts), and the lines it hasn't been asked about yet. */
   reads = false;
   toRead: { id: number; text: string }[] = [];
-  private nothing = () => ({ who: new Set<string>(), calls: new Set<string>(), lines: [] as Line[], unheard: [] as Line[], late: new Set<number>(), gone: [] as Line[], cheers: new Set<string>(), reddit: new Set<string>(), picks: null as Set<string> | null, meta: false, on: false, vote: false, asks: false, undo: false, quiz: false, ids: false, any: false, now: false });
+  private nothing = () => ({ who: new Set<string>(), calls: new Set<string>(), lines: [] as Line[], unheard: [] as Line[], late: new Set<number>(), gone: [] as Line[], cheers: new Set<string>(), reddit: new Set<string>(), fans: [] as Reddit[], picks: null as Set<string> | null, meta: false, on: false, vote: false, asks: false, undo: false, quiz: false, ids: false, any: false, now: false });
   private news = this.nothing();
   /** Changed, and not worth writing down by itself: a public lobby's counts, and who's put their phone away. It's kept with whatever's next, and one that's
    *  lost with a sleep costs nobody anything (worker.ts says what a write costs). */
@@ -404,6 +406,7 @@ export class Room {
         lines: [...this.s.lines.filter((l) => !this.person(l.who)?.out), ...(this.s.unheard ?? []).filter((l) => l.who === p.id)].sort((a, b) => a.id - b.id),
         ...(this.s.picks && { picks: this.pubPicks(p.id, true) }),
         ...(this.s.reddit && { reddit: this.s.reddit }),
+        ...(this.s.fans && { fans: this.s.fans }),
         ...(this.s.cheers && { cheers: this.pubCheers(Object.keys(this.s.cheers), p.id) }),
         meta: this.pubMeta(true),
         on: this.s.on,
@@ -431,6 +434,7 @@ export class Room {
     if (n.gone.length) o.gone = n.gone.map((l) => l.id);
     if (n.cheers.size) o.cheers = this.pubCheers([...n.cheers], null);
     if (n.reddit.size) o.reddit = Object.fromEntries([...n.reddit].map((k) => [k, this.s.reddit![k]]));
+    if (n.fans.length) o.fans = n.fans;
     if (n.picks) o.picks = this.pubPicks(null, this.news.now);
     if (n.meta) o.meta = this.pubMeta(false);
     if (n.on) o.on = this.s.on;
@@ -1175,14 +1179,15 @@ export class Room {
 
   /** From our own server: what Reddit made of a play, one of them, or one from each side on a score. It's held to what a person's words are, and a room
    *  that's talking has no need of it. */
-  said(items: { p: string; big?: boolean; all: Reddit[] }[], now: number) {
+  said(items: { p: string; big?: boolean; all: Reddit[] }[], now: number, stream?: unknown) {
     const had = (this.s.reddit ??= {});
+    const fan = (x: Reddit): Reddit[] => {
+      const t = textOf(x?.text);
+      return "text" in t && t.text === x.text && /^\d{1,6}$/.test(x.team) && /^\w{2,24}$/.test(x.sub) && Number.isFinite(x.at) && x.at < now + 60_000 ? [{ team: x.team, sub: x.sub, text: t.text, at: x.at, ...(x.unliked === true && { unliked: true as const }) }] : [];
+    };
     for (const { p, big, all } of items) {
       if (!this.public || this.s.meta.started == null || !/^\d{6,24}$/.test(p ?? "") || had[p] || !Array.isArray(all)) continue;
-      const fine = all.slice(0, big ? 2 : 1).flatMap((x): Reddit[] => {
-        const t = textOf(x?.text);
-        return "text" in t && t.text === x.text && /^\d{1,6}$/.test(x.team) && /^\w{2,24}$/.test(x.sub) && Number.isFinite(x.at) && x.at < now + 60_000 ? [{ team: x.team, sub: x.sub, text: t.text, at: x.at, ...(x.unliked === true && { unliked: true as const }) }] : [];
-      });
+      const fine = all.slice(0, big ? 2 : 1).flatMap(fan);
       if (!fine.length || (!big && this.s.lines.filter((l) => l.t > fine[0].at - 60_000).length >= TALKING)) continue;
       had[p] = fine;
       this.news.reddit.add(p);
@@ -1190,6 +1195,20 @@ export class Room {
     }
     newest(had);
     for (const k of this.news.reddit) if (!had[k]) this.news.reddit.delete(k);
+    if (this.public && this.s.meta.started != null) this.stream(stream, fan);
+  }
+  /** The fans' own stream. However much the room's talking: whoever has it on the page asked for all of it. It isn't worth a row by itself, twice a minute all night: a room that sleeps on
+   *  it has the next half minute's soon enough. */
+  private stream(all: unknown, fan: (x: Reddit) => Reddit[]) {
+    if (!Array.isArray(all)) return;
+    const key = (x: Reddit) => `${x.sub}/${x.at}/${x.text}`;
+    const known = new Set(this.s.fans?.map(key));
+    const more = all.slice(0, STREAM / 2).flatMap(fan).filter((x) => !known.has(key(x)) && known.add(key(x)));
+    if (!more.length) return;
+    this.s.fans = [...(this.s.fans ?? []), ...more].slice(-STREAM);
+    this.news.fans.push(...more);
+    this.news.any = true;
+    this.loose.add("fans");
   }
 
   // ---- playing along ----

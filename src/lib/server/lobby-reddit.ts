@@ -10,7 +10,7 @@ import type { RedditComment } from "./reddit";
 // What Reddit made of a play, in a public lobby with few in it (the user, 2026-12-25: one comment a play at the most, hung under the play it's about, from
 // either team's subreddit; on a score one from each side, and since 2026-12-26 on a turnover or a missed kick too). **What's been upvoted comes first** (the
 // user, 2026-12-26: "Definitely prioritize upvoted comments (I know when live it might be comments with 2+)"), and each phone keeps to as much of it as it
-// was asked to (src/play/room/fans.ts): so what nobody's upvoted is said to be that. A phone can't read Reddit, so this machine does, once a game whoever's in its lobby: the two
+// was asked to (src/play/room/fans.ts): so one that too few have is said to be that. Beside what's hung on a play goes the fans' own stream, for whoever asks for all of it (the same day). A phone can't read Reddit, so this machine does, once a game whoever's in its lobby: the two
 // teams' game threads, by the couches' own reader (reddit.ts, which keeps one read a thread for everybody), and the plays by the live route's own poller.
 // It picks, and the rooms pass on what it picked (rooms/src/room.ts `said`), so every phone has the same one, each at its own television's time.
 //
@@ -28,10 +28,17 @@ const ON_MS = 10 * 60_000;
 /** Reddit allows this site 1,000 asks in ten minutes, and the couches come first: these are at most 320 of them. */
 export const GAMES_MOST = 8;
 /** What's said about a play is said from here after it (sooner where it names somebody in it: before that it's about the one before) till here. One that's
- *  liked is picked as soon as it's there, and the best of what there is once that's gone by: votes take a minute to come. */
-const SAID = { named: 5_000, from: 12_000, soon: 35_000, to: 75_000 };
-/** Liked is upvoted by somebody else, and in a thread that's busy one of the few most upvoted of what was said there around that play: 2 is nothing in one of those. */
-const LIKED = { least: 2, few: 3 };
+ *  liked is picked as soon as it's there, and the best of what there is once `wait`'s gone by: votes take a minute to come. */
+const SAID = { named: 5_000, from: 12_000, soon: 35_000, to: 75_000, wait: 90_000 };
+/** **The best ones, to be set here:** this many upvotes; and where nothing about a play has them by the end of the wait, the most upvoted with at least LIKED_LEAST. Less than that, and it's for
+ *  whoever asks for every play. Measured on two real threads while their game was on (r/bengals and r/Colts, 2026-12-26, 12 minutes, 285 comments), of those that old:
+ *  5 or more, 35% and 10% at a minute, 40% and 14% at 75 seconds, 42% and 21% at 90; 3 or more, 64% and 44%, then 67% and 50%; 2 or more, 77% and 60%, then 80% and 60%, which says nothing. */
+export const LIKED = 5;
+export const LIKED_LEAST = 3;
+/** The fans' own stream, for whoever asks for all of it: at the most one of these, the most upvoted said in it and then the soonest, so it can be read. */
+export const EACH_MS = 4_000;
+/** What's said in the last few seconds hasn't all come in; and the first look, or one after a stop, goes this far back. */
+const STREAM = { settles: 8_000, back: 100_000 };
 /** A play older than this as it's looked at has gone by: nobody's told about the first quarter in the third. */
 const LATE_MS = 4 * 60_000;
 /** But for the first look at a game, whose room's just opened: this many plays back, and as old as a break makes them. */
@@ -74,51 +81,73 @@ export interface Item {
   big?: true;
   all: Reddit[];
 }
+type Said = RedditComment & { side: GameSide };
+type Picked = { c: Said; text: string };
+const told = (all: Picked[], liked: (c: Said) => boolean): Reddit[] => all.map(({ c, text }) => ({ team: c.side.id, sub: c.side.sub, text, at: c.at, ...(!liked(c) && { unliked: true as const }) }));
 /** The one comment about each play whose moment's just gone by, or none: said while it was the last thing that happened, about somebody in it or liked by
- *  a few; on a big one, one from each side. The most upvoted of those that are about it, whoever they name. `done`: plays looked at already, which this adds to. */
-export function pickFor(o: { plays: Play[]; big: ReadonlySet<string>; people: Record<string, { name: string }>; said: (RedditComment & { side: GameSide })[]; sides: GameSide[]; done: Set<string>; now: number; /** How old a play can be. */ late?: number }): Item[] {
+ *  a few; on a big one (`big`: bigOf), one from each side. The most upvoted of those that are about it, whoever they name. `done`: plays looked at already, and `used`: comments that
+ *  have been on one, both of which this adds to. */
+export function pickFor(o: { plays: Play[]; big: ReadonlySet<string>; people: Record<string, { name: string }>; said: Said[]; sides: GameSide[]; done: Set<string>; used?: Set<string>; now: number; /** How old a play can be. */ late?: number }): Item[] {
   const out: Item[] = [];
-  const used = new Set<string>();
+  const used = o.used ?? new Set<string>();
   o.plays.forEach((p, i) => {
     const at = Date.parse(p.at ?? "");
     if (!Number.isFinite(at) || o.done.has(p.id) || o.now < at + SAID.soon) return;
     const big = o.big.has(p.id);
-    const last = o.now >= at + SAID.to;
     if (o.now > at + (o.late ?? LATE_MS) || (SNAP.test(p.kind) && !big)) return void o.done.add(p.id);
     // Till the next thing happens: past that it's as likely about that one. A big one's talked about over whatever comes after it.
     const next = Date.parse(o.plays.slice(i + 1).find((x) => !SNAP.test(x.kind))?.at ?? "");
     const to = at + (big || !Number.isFinite(next) ? SAID.to : Math.min(SAID.to, Math.max(20_000, next - at + 8_000)));
     const names = surnamesOf(p.people.map((id) => o.people[id]?.name ?? ""));
-    const then = o.said.filter((c) => c.at >= at + SAID.named && c.at <= to);
-    // Each thread by its own: one's ten times the size of the other.
-    const bar = new Map(o.sides.map((s) => [s.id, Math.max(LIKED.least, then.filter((c) => c.side.id === s.id).map((c) => c.score).sort((a, b) => b - a)[LIKED.few - 1] ?? 0)]));
-    const about = then.flatMap((c) => {
-      if (used.has(c.id) || c.score < 1) return [];
+    const about = o.said.flatMap((c) => {
+      if (used.has(c.id) || c.at < at + SAID.named || c.at > to || c.score < 1) return [];
       const text = wordsOf(c.body, o.sides);
       if (!text) return [];
       const named = names.some((n) => new RegExp(`\\b${n}\\b`, "i").test(text));
       if (!named && !(c.at >= at + SAID.from && (c.score >= 2 || big) && ABOUT.test(text))) return [];
       // Between two as liked as each other: somebody in it named, then something short and said straight off, which reads as somebody in the room.
-      return [{ c, text, liked: c.score >= bar.get(c.side.id)!, tie: (named ? 4 : 0) + (text.length < 70 ? 1.5 : 0) - (c.at - at) / 60_000 }];
-    }).sort((a, b) => Number(b.liked) - Number(a.liked) || b.c.score - a.c.score || b.tie - a.tie || a.c.at - b.c.at);
+      return [{ c, text, tie: (named ? 4 : 0) + (text.length < 70 ? 1.5 : 0) - (c.at - at) / 60_000 }];
+    }).sort((a, b) => b.c.score - a.c.score || b.tie - a.tie || a.c.at - b.c.at);
     const picked = big ? o.sides.flatMap((s) => about.find((x) => x.c.side.id === s.id) ?? []).sort((a, b) => about.indexOf(a) - about.indexOf(b)) : about.slice(0, 1);
-    // A big one waits for both sides; anything else for one that's liked, or for its time to go by.
-    if (!last && (big || !picked[0]?.liked)) return;
+    // Till its time's gone by it waits for one that's liked; a big one for one from both sides.
+    if (o.now < at + SAID.wait && picked.filter((x) => x.c.score >= LIKED).length < (big ? 2 : 1)) return;
     o.done.add(p.id);
     if (!picked.length) return;
     for (const x of picked) used.add(x.c.id);
-    out.push({ p: p.id, ...(big && { big: true as const }), all: picked.map((x) => ({ team: x.c.side.id, sub: x.c.side.sub, text: x.text, at: x.c.at, ...(!x.liked && { unliked: true as const }) })) });
+    // Each of these is the most upvoted there is from where it's from: short of LIKED, nothing there has it.
+    out.push({ p: p.id, ...(big && { big: true as const }), all: told(picked, (c) => c.score >= LIKED_LEAST) });
   });
   return out;
+}
+/** What the fans have been saying from `after` till `to`, whether or not it's about a play: one every EACH_MS at the most. A stranger's told no more by it than by the rest (wordsOf). `had`:
+ *  what's gone round lately, which isn't said twice, and which this adds to. */
+export function streamOf(o: { said: Said[]; sides: GameSide[]; after: number; to: number; had: Set<string> }): Reddit[] {
+  const best = new Map<number, Picked>();
+  for (const c of [...o.said].sort((a, b) => b.score - a.score || a.at - b.at)) {
+    if (c.at < o.after || c.at >= o.to || c.score < 1 || best.has(Math.floor(c.at / EACH_MS))) continue;
+    const text = wordsOf(c.body, o.sides);
+    if (!text || o.had.has(text.toLowerCase())) continue;
+    o.had.add(text.toLowerCase());
+    best.set(Math.floor(c.at / EACH_MS), { c, text });
+  }
+  for (const x of [...o.had].slice(0, -100)) o.had.delete(x);
+  return told([...best.values()].sort((a, b) => a.c.at - b.c.at), () => true);
 }
 
 /** A game that's being looked at. */
 interface Looked {
   done: Set<string>;
+  used: Set<string>;
   first: boolean;
   /** What the first look found, told once more with the next: a room only takes it once its game's begun, which is a few seconds after somebody walks in. */
-  again: Item[];
+  again: { items: Item[]; stream: Reddit[] };
+  /** What's been said lately, by its number, as it was last read: a busy thread's newest hundred can be less than a play waits for its votes. */
+  said: Map<string, Said>;
+  /** How far the stream's got, and what's been in it. */
+  to: number;
+  had: Set<string>;
 }
+const looked = (): Looked => ({ done: new Set(), used: new Set(), first: true, again: { items: [], stream: [] }, said: new Map(), to: 0, had: new Set() });
 /** One game: its plays, its two threads, what's picked, and the rooms told. */
 async function look(event: string, x: Looked, base: string, key: string): Promise<void> {
   const { done } = x;
@@ -141,7 +170,7 @@ async function look(event: string, x: Looked, base: string, key: string): Promis
   // The first look at a game: the last few plays, since somebody's just walked in, and what went by before them has gone by.
   if (x.first) for (const p of plays.slice(0, -FIRST.plays)) done.add(p.id);
   const place = await readPlace({ league, teams: sides.map((s) => s.abbr), names: sides.map((s) => s.name), at: Date.parse(comp.date) });
-  const said = (
+  const read = (
     await Promise.all(
       (await threadsOf(place, null)).map(async (t) => {
         const side = sides.find((s) => s.sub.toLowerCase() === t.sub.toLowerCase());
@@ -149,11 +178,20 @@ async function look(event: string, x: Looked, base: string, key: string): Promis
       })
     )
   ).flat();
-  const items = pickFor({ plays: plays.slice(-12), big: bigOf(plays, sides), people: box?.people ?? {}, said, sides, done, now: Date.now(), ...(x.first && { late: FIRST.late }) });
-  const all = [...x.again, ...items];
-  x.again = x.first ? items : [];
+  const now = Date.now();
+  for (const c of read) x.said.set(c.id, c);
+  for (const [id, c] of x.said) if (c.at < now - FIRST.late - SAID.to) x.said.delete(id);
+  const known = [...x.said.values()];
+  const items = pickFor({ plays: plays.slice(-12), big: bigOf(plays, sides), people: box?.people ?? {}, said: known, sides, done, used: x.used, now, ...(x.first && { late: FIRST.late }) });
+  // Only ones that have all come in, by whole slots, so the next look goes on from where this one stopped.
+  const to = Math.floor((now - STREAM.settles) / EACH_MS) * EACH_MS;
+  const stream = streamOf({ said: known, sides, after: Math.max(x.to, to - STREAM.back), to, had: x.had });
+  x.to = to;
+  const all = { event, items: [...x.again.items, ...items], stream: [...x.again.stream, ...stream] };
+  x.again = x.first ? { items, stream } : { items: [], stream: [] };
   x.first = false;
-  if (all.length) await fetch(`${base}/said`, { method: "POST", headers: { authorization: `Bearer ${key}` }, body: JSON.stringify({ event, items: all }), signal: AbortSignal.timeout(8_000) });
+  // Once a look, whatever there is: it's an ask of every room of the game, and never one a comment.
+  if (all.items.length || all.stream.length) await fetch(`${base}/said`, { method: "POST", headers: { authorization: `Bearer ${key}` }, body: JSON.stringify(all), signal: AbortSignal.timeout(8_000) });
 }
 
 /** Whether there's an NFL game on, or one within a few minutes of it; and yes where nobody can say. */
@@ -186,7 +224,7 @@ export function lobbyReddit() {
       // The fullest first (lobbies.ts): more than there's room for, and the rest go without.
       for (const g of games.slice(0, GAMES_MOST)) {
         wait = EVERY_MS;
-        if (!seen.has(g.event)) seen.set(g.event, { done: new Set(), first: true, again: [] });
+        if (!seen.has(g.event)) seen.set(g.event, looked());
         await look(g.event, seen.get(g.event)!, base, key).catch((e) => console.error("[lobbies] Reddit:", (e as Error).message));
       }
       for (const k of seen.keys()) if (!games.some((g) => g.event === k)) seen.delete(k);

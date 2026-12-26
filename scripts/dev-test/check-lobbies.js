@@ -11,7 +11,8 @@
 //   crowd    sixty-four of them before it starts, on a phone of each size
 //   live     it starts by itself on two phones, the same question on both, a pretend stranger's made-up one on neither
 //   talk     the plays, people, their emoji and Reddit in one column; who somebody is
-//   foot     the emoji: open, one tap each, a few in a row, somebody else's, somebody muted, a question coming up; Reddit's menu: a team off, how often, kept over a reload
+//   foot     the emoji: open, one tap each, a few in a row, somebody else's, somebody muted, a question coming up; Reddit's menu: a team off, how often, kept over a reload; and all of it, for a minute
+//            and a half, with somebody's words among it: a drip, and their words still up
 //   end      the last two minutes: it's over by itself, who won, and the talk after
 //   seats    eight from one Wi-Fi, the day's share gone, a lobby that's over: what each says, and what there is to do
 //   numbers  the chart on a question and in Pick a few, a player, the score, your night; and what was picked, how it's going
@@ -386,10 +387,6 @@ RUN.foot = async (T) => {
   const one = await heard();
   ok(one.length > 0 && !one.includes(off), "a team off, and what it said is gone at once", one.join());
   await pic("foot-fans-one");
-  await tap(s.p, '[data-often="big"]');
-  const under = await s.p.locator("[data-reddit]").evaluateAll((x) => x.filter((e) => { let p = e.previousElementSibling; while (p?.dataset.reddit) p = p.previousElementSibling; return !p?.matches("[data-scored],[data-turned]"); }).length);
-  ok(under === 0, "big plays is nothing but those");
-  await tap(s.p, '[data-often="every"]');
   await s.p.locator("[data-column]").evaluate((e) => e.click());
   await wait(400);
   ok((await n("[data-fans-menu]")) === 0, "a tap anywhere else puts it away");
@@ -399,6 +396,63 @@ RUN.foot = async (T) => {
   ok((await n("[data-reddit]")) === 0 && (await n('[data-fans="off"]')) === 1, "both off is off");
   await wait(400);
   await pic("foot-fans-off");
+  // All of it: what they've said for the last while, then seven more every half minute, as our server's looks go.
+  await tap(s.p, "[data-fans-of]", 0);
+  await tap(s.p, "[data-fans-of]", 1);
+  const lines = { ATL: ["Where was the safety on that", "Every single week with this defense", "OK we need a long drive now", "Penix has been good though", "I can't watch the rest of this", "Just get Bijan the ball", "Our pass rush is nowhere", "At least it's early", "Somebody wake the offense up", "He was held on that, come on", "Down two scores in the first again", "Take a shot deep, why not", "This crowd is so quiet"], CHI: ["Swift is having a day", "Loveland is going to be special", "That's how you finish a drive", "Fourteen in a quarter, who are we", "Don't let up now", "The line is moving people", "Caleb looks so calm back there", "Now get a stop", "I've waited years for this offense", "Please keep running it", "Best first quarter all season", "Kick it deep and play defense", "He never even looked at the rush"] };
+  let n0 = 0;
+  const some = (from, to) => Array.from({ length: Math.floor((to - from) / 4_000) }, (_, k) => ((x, n) => ({ team: x.id, sub: subs[x.id], text: lines[x.abbr][Math.floor(n / 2) % 13], at: from + k * 4_000 }))(t.sides[n0 % 2], n0++));
+  const send = (stream) => fetch(`${T.r.url}/said`, { method: "POST", headers: { authorization: `Bearer ${KEY}` }, body: JSON.stringify({ event: t.event, items: [], stream }) });
+  let to = Date.now() - 8_000;
+  await send(some(to - 96_000, to));
+  await wait(1_000);
+  ok((await n("[data-stream]")) === 0, "nobody who hasn't asked for all of it has any");
+  await tap(s.p, '[data-often="all"]');
+  await wait(400);
+  ok((await n("[data-stream]")) > 3, "and it's there at once for whoever does", String(await n("[data-stream]")));
+  await looked(s, "all of it");
+  await pic("foot-fans-all");
+  await s.p.locator("[data-column]").evaluate((e) => e.click());
+  all[2].send({ k: "say", x: "Told you they'd run it in" });
+  await all[0].until((x) => x.lines.some((l) => /run it in/.test(l.text)));
+  const began = Date.now();
+  const seen = () => s.p.evaluate(() => {
+    const [box, l] = [document.querySelector("[data-column]"), [...document.querySelectorAll('[data-line-of="Marcus"]')].at(-1)];
+    const [a, c] = [box.getBoundingClientRect(), l?.getBoundingClientRect()];
+    return { up: !!c && c.bottom > a.top + 14 && c.top < a.bottom, fans: document.querySelectorAll("[data-stream]").length + [...document.querySelectorAll("[data-more-fans]")].reduce((k, x) => k + Number(x.dataset.moreFans), 0) };
+  });
+  let [gone, was, most] = [null, (await seen()).fans, 0];
+  const times = [];
+  for (let k = 0; k < 90; k++) {
+    if (k % 30 === 5) {
+      const next = Date.now() - 8_000;
+      await send(some(to, next));
+      to += Math.floor((next - to) / 4_000) * 4_000;
+    }
+    if (k === 24) all[5].send({ k: "say", x: "My dad is a Falcons fan, he's left the room" });
+    if (k === 40) all[7].send({ k: "say", x: "😂" });
+    const x = await seen();
+    for (let q = was; q < x.fans; q++) times.push(Date.now());
+    was = x.fans;
+    if (!x.up && !gone) gone = Math.round((Date.now() - began) / 1000);
+    if (k === 45) await pic("foot-all");
+    await wait(1_000);
+  }
+  for (const at of times) most = Math.max(most, times.filter((y) => y >= at && y < at + 8_000).length);
+  await looked(s, "all of it, a while on");
+  await pic("foot-all-later");
+  console.log(`  all of it: ${times.length} came in ${Math.round((Date.now() - began) / 1000)} s, at most ${most} in eight seconds; Marcus's words were up for ${gone ?? "the whole"} s`);
+  ok(times.length > 12 && most <= 3, "a drip, never a pile", `${times.length}, ${most}`);
+  ok(gone == null || gone >= 60, "somebody's words are up for a minute at the least", String(gone));
+  if (await n("[data-more-fans]")) {
+    const [k, m] = [await n("[data-stream]"), Number(await s.p.locator("[data-more-fans]").last().getAttribute("data-more-fans"))];
+    await s.p.locator("[data-more-fans]").last().evaluate((e) => e.click());
+    await wait(200);
+    ok((await n("[data-stream]")) >= k + m, "the rest of a run is a tap away");
+  } else ok(false, "a long run's folded");
+  await tap(s.p, "[data-fans]");
+  await tap(s.p, "[data-fans-of]", 0);
+  await tap(s.p, "[data-fans-of]", 1);
   await s.p.reload();
   ok(await there(s.p, '[data-fans="off"]', 25_000), "and it's kept");
   ok(!(await text(s.p, "[data-you-bar]")).includes("Reddit"), "with no other switch");

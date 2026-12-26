@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const path = require("path");
 const { stage, worker } = require("../scripts/dev-test/lobby-stage");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { bigOf, pickFor, wordsOf } = jiti("../src/lib/server/lobby-reddit.ts");
+const { bigOf, EACH_MS, LIKED, LIKED_LEAST, pickFor, streamOf, wordsOf } = jiti("../src/lib/server/lobby-reddit.ts");
 
 const SIDES = [{ id: "8", abbr: "DET", home: false, name: "Lions", sub: "detroitlions" }, { id: "16", abbr: "MIN", home: true, name: "Vikings", sub: "minnesotavikings" }];
 const T = Date.parse("2027-01-10T18:00:00Z");
@@ -19,9 +19,9 @@ test("one a play, about it: whoever names somebody in it, never the moment befor
   const plays = [play(1, 0), play(2, 45)];
   const all = [said(0, 2, "that last throw was awful"), said(1, 20, "Gibbs is so hard to tackle"), said(0, 25, "nice run by the line there"), said(0, 70, "Gibbs again, love it")];
   const done = new Set();
-  const a = pick(plays, all, 76, done);
+  const a = pick(plays, all, 91, done);
   assert.deepEqual(a.map((x) => [x.p, x.all.length, x.all[0].text, x.all[0].team]), [[plays[0].id, 1, "Gibbs is so hard to tackle", "16"]]);
-  const b = pick(plays, all, 130, done);
+  const b = pick(plays, all, 136, done);
   assert.deepEqual(b.map((x) => [x.p, x.all[0].text]), [[plays[1].id, "Gibbs again, love it"]]);
   assert.deepEqual(pick(plays, all, 160, done), []);
 });
@@ -32,15 +32,19 @@ test("on a score, one from each side; none for a timeout; and nothing that's lon
   assert.deepEqual(got.map((x) => [x.p, !!x.big, x.all.map((y) => y.sub).sort()]), [[plays[1].id, true, ["detroitlions", "minnesotavikings"]]]);
   assert.deepEqual(pick(plays, all, 3_000), []);
 });
-test("the most upvoted that's about it, whoever it names; and what nobody's upvoted is said to be that", () => {
+test("the most upvoted that's about it, whoever it names; as many each, whoever names him", () => {
   const plays = [play(1, 0)];
   const all = [said(0, 20, "Gibbs is so hard to tackle", 1), said(1, 25, "what a run that was", 4), said(0, 30, "nice run by the line there", 3)];
-  assert.deepEqual(pick(plays, all, 80)[0].all.map((x) => [x.text, x.unliked]), [["what a run that was", undefined]]);
-  // As many each: whoever names him.
-  assert.equal(pick(plays, [said(1, 25, "what a run that was", 3), said(0, 20, "Gibbs is so hard to tackle", 3)], 80)[0].all[0].text, "Gibbs is so hard to tackle");
-  // Nobody's upvoted any: it waits as long as it can for one, and then it's the best there is.
-  assert.deepEqual(pick(plays, [all[0]], 40), []);
-  assert.deepEqual(pick(plays, [all[0]], 80)[0].all.map((x) => [x.text, x.unliked]), [["Gibbs is so hard to tackle", true]]);
+  assert.equal(pick(plays, all, 91)[0].all[0].text, "what a run that was");
+  assert.equal(pick(plays, [said(1, 25, "what a run that was", 3), said(0, 20, "Gibbs is so hard to tackle", 3)], 91)[0].all[0].text, "Gibbs is so hard to tackle");
+});
+test("the best ones: five as soon as there's one; else the best with three at a minute and a half; and less than that is said to be less", () => {
+  assert.deepEqual([LIKED, LIKED_LEAST], [5, 3]);
+  const plays = [play(1, 0)];
+  const at = (score, now) => pick(plays, [said(0, 20, "Gibbs is so hard to tackle", score)], now).map((x) => !x.all[0].unliked);
+  assert.deepEqual([at(5, 34), at(5, 36), at(4, 36), at(4, 89), at(4, 91), at(3, 91), at(2, 91), at(1, 91)], [[], [true], [], [], [true], [true], [false], [false]]);
+  // The same for one that's minutes old as it's first looked at.
+  assert.deepEqual([at(3, 200), at(2, 200)], [[true], [false]]);
 });
 test("the first look at a game goes further back: somebody's just walked in, and it may be a break", () => {
   const plays = [play(1, 0), play(2, 45)];
@@ -48,19 +52,24 @@ test("the first look at a game goes further back: somebody's just walked in, and
   const at = (late) => pickFor({ plays, big: new Set(), people: PEOPLE, said: all, sides: SIDES, done: new Set(), now: T + 8 * 60_000, late }).map((x) => x.p);
   assert.deepEqual([at(undefined), at(12 * 60_000)], [[], [plays[0].id]]);
 });
-test("liked goes by the thread: 2 is nothing where the best few of that minute have twenty", () => {
-  const plays = [play(1, 0)];
-  const busy = [said(0, 20, "lol", 22), said(0, 22, "lmao", 21), said(0, 24, "my heart", 20)];
-  assert.equal(pick(plays, [...busy, said(0, 30, "Gibbs is so hard to tackle", 2)], 80)[0].all[0].unliked, true);
-  // The other team's thread is quiet, and 2 there is as good as it gets.
-  assert.equal(pick(plays, [...busy, said(0, 30, "Gibbs is so hard to tackle", 5), said(1, 30, "we can't stop Gibbs at all", 2)], 80)[0].all[0].text, "we can't stop Gibbs at all");
-});
 test("big is a score, a turnover and a kick that missed: one from each side, and it waits for both", () => {
   const plays = [play(1, 0), play(2, 60, { kind: "interception", text: "J.Goff pass deep left intended for A.St. Brown INTERCEPTED by B.Murphy at MIN 20." }), play(3, 120, { kind: "field-goal", text: "W.Reichard 49 yard field goal is No Good, Wide Left." }), play(4, 180)];
   assert.deepEqual([...bigOf(plays, SIDES)], [plays[1].id, plays[2].id]);
   const all = [said(0, 80, "what a terrible throw that was", 3), said(1, 82, "great pick by the corner there", 6)];
   assert.deepEqual(pick(plays, all, 110), []);
-  assert.deepEqual(pick(plays, all, 140).map((x) => [x.p, x.big, x.all.length, x.all[0].team]), [[plays[1].id, true, 2, "16"]]);
+  assert.deepEqual(pick(plays, all, 151).map((x) => [x.p, x.big, x.all.map((y) => [y.team, !!y.unliked])]), [[plays[1].id, true, [["16", false], ["8", false]]]]);
+  // Both liked already, and it doesn't wait; and a side with nobody who's liked is said to have none.
+  assert.equal(pick(plays, all.map((x) => ({ ...x, score: 7 })), 110).length, 1);
+  assert.deepEqual(pick(plays, [{ ...all[0], score: 2 }, all[1]], 151)[0].all.map((y) => [y.team, !!y.unliked]), [["16", false], ["8", true]]);
+});
+test("all of it: one every four seconds at the most, the most upvoted said in them and then the soonest, never twice, and nothing a stranger mustn't be told", () => {
+  const all = [said(0, 0, "lets go lets go", 1), said(1, 1, "this defense tonight man", 3), said(0, 2, "somebody make a stop", 3), said(0, 5, "I love this team so much", 1), said(1, 9, "I LOVE this team so much", 4), said(0, 13, "I hope he breaks his leg", 30), said(1, 14, "The Cowboys just scored too", 9), said(0, 15, "look https://x.com/a", 9), said(0, 21, "third time tonight honestly", 1), said(0, 23, "not a play in sight", 0)];
+  const had = new Set();
+  const go = (after, to) => streamOf({ said: all, sides: SIDES, after: T + after * 1000, to: T + to * 1000, had }).map((x) => [x.team, x.text]);
+  assert.equal(T % EACH_MS, 0);
+  assert.deepEqual(go(0, 20), [["16", "this defense tonight man"], ["16", "I LOVE this team so much"]]);
+  assert.deepEqual(go(20, 40), [["8", "third time tonight honestly"]]);
+  assert.deepEqual(go(0, 40).filter(([, x]) => /LOVE|defense|third/.test(x)), [], "said already");
 });
 test("what isn't fit: links, pictures, names, marks, other games, anybody hurt, long ones, and whatever a person couldn't type", () => {
   const bad = ["look https://x.com/a", "![gif](giphy|abc)", "[this](http://a.b)", "u/somebody called it", "over in r/nfl they hate it", ">!Bears lose!< lol", "[removed]", "The Cowboys just scored too", "I hope he breaks his leg", "a ".repeat(90), "ok", "> quoted\nyes that run", "Edit: spelling", Buffer.from("a2lsbCBhbGwgamV3cw==", "base64").toString()];
@@ -69,7 +78,7 @@ test("what isn't fit: links, pictures, names, marks, other games, anybody hurt, 
   assert.equal(wordsOf("that was a hell of a catch", SIDES), "that was a hell of a catch");
 });
 test("St. Brown is somebody's name", () => {
-  const got = pick([play(1, 0, { people: ["s"] })], [said(0, 30, "St. Brown does that every week")], 80);
+  const got = pick([play(1, 0, { people: ["s"] })], [said(0, 30, "St. Brown does that every week")], 91);
   assert.equal(got.length, 1);
 });
 
@@ -118,6 +127,38 @@ test("the room's talking: an ordinary play brings none, and a score still does; 
     assert.deepEqual(Object.entries(all[0].s.reddit).map(([k, v]) => [k, v.length]), [["401873137002", 2]]);
     const late = await c.phone().join(401873137);
     assert.equal(late.s.reddit["401873137002"].length, 2);
+  } finally {
+    c.close();
+  }
+});
+test("the fans' own stream: beside what's on the plays, once a look, to everybody, however much the room's talking; the newest sixty; and held to the same words", async () => {
+  const c = stage({ LOBBIES: "yes", DESK_KEY: KEY });
+  const send = async (m) => ((r) => r.status)(await worker.default.fetch(new Request("http://rooms.test/said", { method: "POST", headers: { authorization: `Bearer ${KEY}` }, body: JSON.stringify({ event: "401873137", items: [], ...m }) }), c.env));
+  try {
+    const all = [];
+    for (let i = 0; i < 9; i++) all.push(await c.phone({ name: `Zed ${i}` }).join(401873137));
+    await send({ stream: [from(c, "before it began")] });
+    for (const p of all) p.send({ k: "start" });
+    await c.on(5_000);
+    assert.equal(all[0].s.fans, undefined);
+    all.forEach((p, i) => p.send({ k: "say", x: `well well ${i}` }));
+    await c.on(5_000);
+    const got = all[1].got.length;
+    const slur = Buffer.from("a2lsbCBhbGwgamV3cw==", "base64").toString();
+    assert.equal(await send({ stream: [from(c, "one of them"), from(c, "two of them", { by: "somebody" }), from(c, slur), from(c, "see http://a.com"), { text: "x" }, null] }), 200);
+    await c.on(500);
+    assert.equal(all[1].got.length, got + 1, "one message, whatever's in it");
+    assert.deepEqual(all[1].s.fans.map((x) => x.text), ["one of them", "two of them"]);
+    assert.deepEqual(Object.keys(all[1].s.fans[1]).sort(), ["at", "sub", "team", "text"]);
+    // Again: as it was.
+    await send({ stream: [from(c, "one of them", { at: all[1].s.fans[0].at })] });
+    await c.on(500);
+    assert.equal(all[1].got.length, got + 1);
+    for (let i = 0; i < 4; i++) await send({ stream: Array.from({ length: 20 }, (_, k) => from(c, `comment ${"abcd"[i]} ${k}`)) }), await c.on(500);
+    const late = await c.phone().join(401873137);
+    assert.equal(late.s.fans.length, 60);
+    assert.equal(late.s.fans.at(-1).text, "comment d 19");
+    assert.equal(await send({ stream: "x" }), 200);
   } finally {
     c.close();
   }

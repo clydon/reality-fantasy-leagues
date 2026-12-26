@@ -319,7 +319,7 @@ pick stamped after the first of them. The squares' numbers come from a seed the 
 
 > The user, 2026-12-26, in a live public room, of the three reactions there were (a cheer, a laugh, an ouch, each hung beside the newest play): "Honestly I don't like these reactions. I feel like
 > we should have a emoji picker then a reddit toggle (which has an minimal expanded menu of toggling a team's subreddit, and the frequency)." And of how often: "Definitely prioritize upvoted
-> comments (I know when live it might be comments with 2+)."
+> comments (I know when live it might be comments with 2+)." Then, with the pictures: "I rather best ones, every play, all. Best ones doing 5 upvotes?"
 
 **What it's for:** saying something without looking away from the television for long. Two things: the box, with the emoji in its own end, and Reddit's button beside it (public rooms alone).
 
@@ -337,11 +337,32 @@ pick stamped after the first of them. The squares' numbers come from a seed the 
 everybody) and the game's plays (the live route's own), picks at most one comment a play, or one a side on a big one (a score, a turnover, a kick at goal that missed), and hands it to the rooms. The room holds it to the talk's own filter, and with eight
 lines from people since the play takes none but a big one's. Each phone shows it under its play at its own television's time.
 
-**The most upvoted first,** of those that are about the play; naming somebody in it, and being short, settle a tie. *Liked* is 2 or more, and one of the three most upvoted things said in its own thread around that play, since 2 is
-nothing in a busy one. It waits up to 75 seconds for one that's liked, then takes the best there is and says it's `unliked`.
+**The most upvoted first,** of those that are about the play; naming somebody in it, and being short, settle a tie.
 
-**Each phone keeps to as much as it's asked for** (`src/play/room/fans.ts`; the button in the foot, lit while it's on): a switch for each team's subreddit, and how often. **Big plays:** those alone, one from each side. **The best ones,**
-which everybody starts on: only what's liked. **Every play:** all of it. It's what's shown, not what's sent, so a change is on the page at once. Both off is off, for the next game too.
+**One of the best has 5 upvotes** (`LIKED` in that file). A play waits up to 90 seconds for one; if nothing about it has 5 by then, it's the best there is with 3 or more (`LIKED_LEAST`); with less than 3 it's sent as `unliked`, for whoever asks for every play.
+On a big play each side's own is held to that. It's the same for somebody live, behind or late. Measured on two real threads while their game was on (December 26, 2026, twelve minutes; r/bengals, 180 comments, and r/Colts, 105), of the comments that old:
+
+| | At 60 s | At 75 s | At 90 s |
+|---|---|---|---|
+| 2 or more | 77% and 60% | 80% and 60% | |
+| 3 or more | 64% and 44% | 67% and 50% | |
+| **5 or more** | **35% and 10%** | **40% and 14%** | **42% and 21%** |
+
+The most anybody had at 75 seconds was 13 and 8. So 2 says nothing, and 5 does, live too.
+
+**Each phone keeps to as much as it's asked for** (`src/play/room/fans.ts`; the button in the foot, lit while it's on): a switch for each team's subreddit, and how much. **Best ones,** which everybody starts on: those with the upvotes.
+**Every play:** the best there is on each. **All:** those, and the fans' own stream. A big play has one from each side in all three. It's what's shown, not what's sent, so a change is on the page at once. Both off is off, for the next game too.
+
+**The fans' own stream** is everything new from the two threads, each where it was said between the plays, whether or not it's about one. It's one every four seconds at the most (the most upvoted said in them, then the soonest), never the same thing twice, and
+what a stranger's never shown is as strict as for the rest. With a team off there's about half of it. On the page:
+
+- **It drips.** Our server looks every half minute, so each comes up 44 seconds after it was said, or when the television gets there if that's later, and never before the play it came after.
+- **Whoever's here comes first.** What fans say in the half minute after somebody's words goes over them, not under.
+- **A run of them is three,** and the rest a line that opens ("5 more from fans"), so it's as tall as it'll get after a few. A big play's own never folds.
+- In the check, with one every four seconds and two others talking, somebody's words were still up a minute and a half on.
+
+**What it adds to a room of 100** (`lobby-cost.js --people=100`, with `--fans` and without): 600 requests on the evening's 3,400 (it's told once a look, and never once a comment), no rows, no time awake to speak of, and 220 KB more to each phone on 710. The room keeps the newest
+60 in its memory and writes them down only with something else. It goes to every phone, and one that isn't on All puts it by and draws nothing.
 
 **Somebody walking in** has its word on one of the last few plays within half a minute: while there's an NFL game on and nobody in a room, the rooms are asked every 20 seconds (by our key: what the doors are told is up to a minute old), and the first look at
 a game goes back eight plays. Till 2026-12-26 it was every two minutes and three plays, and the user was three minutes in with none.
@@ -350,7 +371,7 @@ a game goes back eight plays. Till 2026-12-26 it was every two minutes and three
 |---|---|---|
 | Asked of Reddit | about 900 | 32 a minute: a third of the 1,000 in ten minutes the site may ask, and the couches' own reads of the same threads aren't asked twice |
 | Asked of ESPN | about 420, and 144 a day for whether there's a game on | 16 a minute |
-| Told to the rooms | about 100 | 5 a minute |
+| Told to the rooms | about 420, once a look | 16 a minute |
 
 Asking whether anybody's in one: 720 times a day with no football on, as before, and about 2,300 on a full Sunday nobody comes, of Cloudflare's 100,000.
 

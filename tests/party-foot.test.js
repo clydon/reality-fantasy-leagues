@@ -7,7 +7,7 @@ const path = require("path");
 const { stage } = require("../scripts/dev-test/lobby-stage");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 const { ACROSS, asSaid, EMOJI, latelyAnd, onlyEmoji, withLately } = jiti("../src/play/room/emoji.ts");
-const { fansOf, hears, hearsSub, turn } = jiti("../src/play/room/fans.ts");
+const { DRIP_MS, fansOf, hears, hearsSub, HOLD_MS, keyOf, onAll, OFTEN, RUN, turn, woven } = jiti("../src/play/room/fans.ts");
 const { textOf } = jiti("../rooms/src/filter.ts");
 const { RoomLink } = jiti("../src/play/room/link.ts");
 const G = 401873137;
@@ -53,14 +53,38 @@ test("a phone hears both teams' best to begin with; one off, both off, and off f
   assert.deepEqual(fansOf(JSON.parse(JSON.stringify(one))), one);
   assert.equal(fansOf({ often: "hourly", off: "x" }).often, "best");
 });
-test("how often: big plays only, the liked ones, or all; and what a room from before doesn't say is taken as liked", () => {
+test("how often: the liked ones, one for every play, or all of it; what a room from before doesn't say is taken as liked", () => {
+  assert.deepEqual(OFTEN.map(([, name]) => name), ["Best ones", "Every play", "All"]);
   const x = { team: "4", sub: "bengals", text: "x", at: 0 };
-  const no = { ...x, unliked: true };
-  const at = (often) => [[x, true], [no, true], [x, false], [no, false]].map(([c, big]) => hears({ off: [], often }, c, big));
-  assert.deepEqual(at("big"), [true, true, false, false]);
-  assert.deepEqual(at("best"), [true, false, true, false]);
-  assert.deepEqual(at("every"), [true, true, true, true]);
+  const of = (often) => [x, { ...x, unliked: true }].map((c) => hears({ off: [], often }, c));
+  assert.deepEqual([of("best"), of("every"), of("all")], [[true, false], [true, true], [true, true]]);
+  assert.deepEqual([onAll({ off: [], often: "all" }), onAll({ off: [], often: "all", none: true }), onAll({ off: [], often: "every" }), onAll(null)], [true, false, false, false]);
+  // What was one of the three for an afternoon.
+  assert.equal(fansOf({ off: [], often: "big" }).often, "best");
 });
+
+const fan = (t, sub = "bengals") => ({ t, c: { team: "4", sub, text: `said at ${t}`, at: t } });
+const show = (xs) => xs.map((x) => (x.k === "fan" ? x.t / 1000 : x.k === "fans" ? `+${x.n}` : x.key));
+const none = { keep: () => false, open: new Set() };
+test("all of it: each at its own moment between the plays, and a run of them is as tall as it'll get after three", () => {
+  const items = [{ k: "play", key: "p1", t: 0 }, { k: "play", key: "p2", t: 40_000 }];
+  assert.deepEqual(show(woven(items, [fan(8_000), fan(44_000)], none)), ["p1", 8, "p2", 44]);
+  const run = Array.from({ length: 9 }, (_, i) => fan(4_000 * (i + 1)));
+  assert.deepEqual(show(woven(items, run, none)), ["p1", `+${9 - RUN}`, 28, 32, 36, "p2"]);
+  assert.deepEqual(show(woven(items, run.slice(0, 4), none)), ["p1", 4, 8, 12, 16, "p2"]);
+  // A tap has them all, and still has as more come; a big play's own isn't folded.
+  const key = woven(items, run, none).find((x) => x.k === "fans").key;
+  assert.equal(woven(items, [...run, fan(38_000)], { ...none, open: new Set([key]) }).length, 12);
+  assert.deepEqual(show(woven(items, run, { ...none, keep: (c) => c.at === 8_000 })), ["p1", "+5", 8, 28, 32, 36, "p2"]);
+});
+test("somebody here comes first: what the fans say in the half minute after them goes over their words, and stays there", () => {
+  const items = [{ k: "play", key: "p1", t: 0 }, { k: "line", key: "sam", t: 10_000 }, { k: "line", key: "rose", t: 12_000 }];
+  const said = Array.from({ length: 10 }, (_, i) => fan(10_000 + 4_000 * i + 1_000));
+  assert.deepEqual(show(woven(items, said.slice(0, 7), none)), ["p1", "+4", 27, 31, 35, "sam", "rose"]);
+  assert.ok(said[7].t - items[1].t < HOLD_MS && said[8].t - items[2].t >= HOLD_MS);
+  assert.deepEqual(show(woven(items, said, none)), ["p1", "+5", 31, 35, 39, "sam", "rose", 43, 47]);
+});
+
 test("Reddit's mark is the file's own, to the letter", () => {
   const file = fs.readFileSync(path.join(__dirname, "../src/front2/kit/reddit.html"), "utf8");
   const ours = /REDDIT = "([^"]+)"/.exec(fs.readFileSync(path.join(__dirname, "../src/play/room/foot.tsx"), "utf8"))[1];
@@ -165,4 +189,35 @@ test("with no signal it's kept, and goes as there is some", (t) => {
   assert.deepEqual([a.went, a.link.held], [[], ["🎉"]]);
   a.hear({ all: true, me: "a", now: Date.now() });
   assert.deepEqual(a.went, ["🎉"]);
+});
+
+test("a phone that isn't on All does nothing with the stream but put it by; one that is draws it; and it keeps the newest sixty", (t) => {
+  const a = line(t);
+  let drawn = 0;
+  a.link.onChange = () => drawn++;
+  const said = (n) => Array.from({ length: n }, (_, i) => ({ team: "4", sub: "bengals", text: `number ${i}`, at: i }));
+  a.hear({ now: Date.now(), fans: said(7) });
+  assert.equal(drawn, 0);
+  assert.equal(a.link.s.fans.length, 7);
+  // Anything else with it, and it's as it was.
+  a.hear({ now: Date.now(), fans: said(1), lines: [] });
+  assert.equal(drawn, 1);
+  a.link.hearAll(true);
+  a.hear({ now: Date.now(), fans: said(70) });
+  assert.equal(drawn, 2);
+  assert.equal(a.link.s.fans.length, 60);
+  a.hear({ all: true, me: "a", now: Date.now() });
+  assert.equal(a.link.s.fans, undefined, "come back in, it's whatever the room has");
+});
+test("a fan's words are never up before the play they came after, and one at a time for whoever's live", () => {
+  const { Together } = jiti("../src/play/room/together.ts");
+  const at = Together.prototype.fan;
+  const T = 1_800_000_000_000;
+  const plays = [{ id: "1", at: new Date(T).toISOString() }, { id: "2", at: new Date(T + 40_000).toISOString() }];
+  const g = (behind, ups) => ({ facts: { plays }, behind, ups: new Map(Object.entries(ups)), fan: at });
+  const up = { 1: T + 15_000, 2: T + 55_000 };
+  assert.deepEqual(g(0, up).fan({ at: T + 8_000 }), { from: T + 8_000 + DRIP_MS, t: T + 15_001 });
+  assert.deepEqual(g(0, up).fan({ at: T + 30_000 }), { from: T + 30_000 + DRIP_MS, t: T + 30_000 });
+  assert.equal(g(100, { 1: T + 115_000 }).fan({ at: T + 45_000 }).from, Infinity, "their television hasn't got to it");
+  assert.equal(g(100, { 1: T + 115_000, 2: T + 155_000 }).fan({ at: T + 45_000 }).from, T + 155_000);
 });

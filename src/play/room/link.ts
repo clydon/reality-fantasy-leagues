@@ -1,7 +1,7 @@
 // The phone's line to its room (docs/PLAN-guests.md, "How it runs"; the room itself: rooms/src/room.ts): joined, dropped and joined again, what's
 // been told put together, and the room's clock. It decides nothing, and it's the only thing on this page that speaks to the room: about twenty
 // messages (rooms/src/protocol.ts In), with nowhere to put anything else.
-import { CLOSED, isLobby, SAY_EVERY_MS, TEXT_MAX, type Asker, type Body, type Call, type Found, type GameOn, type In, type Line, type Lobbies, type Meta, type No, type Out, type Picks, type Quiz, type Reddit, type Vote, type Who } from "../../../rooms/src/protocol";
+import { CLOSED, isLobby, SAY_EVERY_MS, STREAM, TEXT_MAX, type Asker, type Body, type Call, type Found, type GameOn, type In, type Line, type Lobbies, type Meta, type No, type Out, type Picks, type Quiz, type Reddit, type Vote, type Who } from "../../../rooms/src/protocol";
 import { faceFrom } from "../../lib/faces";
 import { asSaid, HELD_MOST } from "./emoji";
 
@@ -22,6 +22,7 @@ export interface Told {
   quiz: Quiz | null;
   picks?: Picks;
   reddit?: Record<string, Reddit[]>;
+  fans?: Reddit[];
   asks: Asker[];
   undo: { who: string[]; until: number } | null;
 }
@@ -56,6 +57,7 @@ export function told(s: Told, o: Out): Told {
   if (o.quiz) n.quiz = { ids: [], ...had, ...o.quiz, shut: o.quiz.shut, said: { ...had?.said, ...o.quiz.said }, at: { ...had?.at, ...o.quiz.at } } as Quiz;
   if (o.picks) n.picks = { ...n.picks, ...o.picks };
   if (o.reddit) n.reddit = { ...n.reddit, ...o.reddit };
+  if (o.fans) n.fans = [...(n.fans ?? []), ...o.fans].slice(-STREAM);
   if (o.gone) n.lines = n.lines.filter((l) => !o.gone!.includes(l.id));
   if (o.asks) n.asks = o.asks;
   if ("undo" in o) n.undo = o.undo ?? null;
@@ -119,6 +121,8 @@ export class RoomLink {
   unsaid: string[] = [];
   /** Emoji tapped faster than the room takes lines, or with no signal: they go together as the next one. */
   held: string[] = [];
+  /** The fans' own stream is on this phone's page (fans.ts onAll). Till it is, what comes of it is put by and nothing's drawn for it. */
+  private all = false;
   /** When a line of yours last went (this phone's steady clock), and the emoji in it if that's what it was, till the room's word on it is in. */
   private went = -Infinity;
   private tapped: string[] | null = null;
@@ -175,6 +179,9 @@ export class RoomLink {
     this.ws = null;
     // Said goodbye: the room shuts it, once that's reached it.
     if (!leave) ws?.close();
+  }
+  hearAll(on: boolean) {
+    this.all = on;
   }
   /** Typing again: what was wrong with the last one has been read. */
   seenNo() {
@@ -279,6 +286,7 @@ export class RoomLink {
       this.away = null;
       this.catchUp();
     }
+    if (!this.all && Object.keys(o).every((k) => k === "now" || k === "fans")) return;
     this.changed();
   }
 

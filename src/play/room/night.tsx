@@ -18,7 +18,7 @@ import { Sheet } from "../parts";
 import { Pet } from "../pet";
 import { Table } from "../table";
 import { onlyEmoji } from "./emoji";
-import { hears, type Fans } from "./fans";
+import { hears, hearsSub, keyOf, onAll, woven, type Fans, type Woven } from "./fans";
 import { RedditMark, Words } from "./foot";
 import type { CrownLine } from "./half";
 import { CrownItem } from "./half-card";
@@ -43,15 +43,25 @@ const signed = (y: number) => (y > 0 ? `+${y}` : y < 0 ? `−${-y}` : "0");
 /** The ball gone over, or a kick that missed: said as that, whoever's it was. */
 const turned = (r: LogPlay) => (!r.noteBad || r.scored ? null : r.note === "intercepted" ? "Intercepted" : r.note === "no good" ? "Missed" : "Fumbled away");
 
-/** What Reddit made of a play, under it: quieter than anybody who's here, with no face, and nothing to tap. */
-const FromReddit = ({ x, g }: { x: Reddit; g: Together }) => (
-  <li data-reddit={x.sub} className="-mt-0.5 flex flex-none items-start gap-2 pl-3 pr-1 text-body-small leading-snug text-muted-foreground">
+/** What Reddit made of a play, under it: quieter than anybody who's here, with no face, and nothing to tap. `stream`: one of all they're saying, where whose it is is the mark's to say. */
+const FromReddit = ({ x, g, stream = false }: { x: Reddit; g: Together; stream?: boolean }) => (
+  <li data-reddit={x.sub} data-stream={stream ? "" : undefined} className="-mt-0.5 flex flex-none items-start gap-2 pl-3 pr-1 text-body-small leading-snug text-muted-foreground">
     <span className="mt-px flex-none">
       <RedditMark size={18} on={teamField(g.facts.sides.find((s) => s.id === x.team)?.color, "lit")} />
     </span>
     <span className="min-w-0 [overflow-wrap:anywhere]">
-      {x.text} <span className="opacity-75">r/{x.sub}</span>
+      {x.text} <span className={stream ? "sr-only" : "opacity-75"}>r/{x.sub}</span>
     </span>
+  </li>
+);
+
+/** The rest of a run of them, on one line: a tap has them all. */
+const MoreFans = ({ n, onOpen }: { n: number; onOpen: () => void }) => (
+  <li className="flex-none">
+    <button type="button" data-more-fans={n} onClick={onOpen} className="nd-press relative flex items-center gap-2 pl-[38px] text-left text-body-small leading-snug text-muted-foreground after:absolute after:-inset-y-2.5 after:inset-x-0 after:content-[''] focus-visible:outline-2 focus-visible:outline-foreground">
+      {n} more from fans
+      <ChevronDown className="size-3.5 flex-none" aria-hidden />
+    </button>
   </li>
 );
 
@@ -172,8 +182,8 @@ const NEWEST = 3;
 type Played = Extract<Item, { k: "play" }>;
 const quiet = (r: LogPlay) => !bigPlay(r);
 /** Friends first: the plays between two things said fold up, a drive to a line, unless it's been opened. */
-function folded(items: Item[], heard: (r: LogPlay) => boolean, abbrOf: (unit: string | null | undefined) => string | null, open: ReadonlySet<string>): Item[] {
-  const out: Item[] = [];
+function folded(items: (Item | Woven)[], heard: (r: LogPlay) => boolean, abbrOf: (unit: string | null | undefined) => string | null, open: ReadonlySet<string>): (Item | Woven)[] {
+  const out: (Item | Woven)[] = [];
   for (let i = 0; i < items.length; ) {
     const run: Played[] = [];
     for (let x = items[i]; x?.k === "play" && quiet(x.r) && !heard(x.r); x = items[++i]) run.push(x);
@@ -215,8 +225,14 @@ export function Column({ g, now, names, lines, unsaid, taps, crowned, fans, onMa
   const missed = g.tooLate(now).map((x) => `${x.id}/${x.at}`).join();
   const crown = JSON.stringify(crowned);
   const reddit = g.link.s.reddit;
-  const heardOf = useCallback((r: LogPlay) => (fans ? (reddit?.[r.play.id] ?? []).filter((c) => hears(fans, c, bigPlay(r))) : []), [fans, reddit]);
-  const items = useMemo<Item[]>(() => {
+  const saying = g.link.s.fans;
+  // The fans' own stream, where it's asked for. One that's in it and was picked for a play as well stays where it was said, and isn't said twice.
+  const all = onAll(fans);
+  const stream = useMemo(() => new Map((all ? (saying ?? []) : []).map((c) => [keyOf(c), c])), [all, saying]);
+  const heardOf = useCallback((r: LogPlay) => (fans ? (reddit?.[r.play.id] ?? []).filter((c) => hears(fans, c) && !stream.has(keyOf(c))) : []), [fans, reddit, stream]);
+  const at = g.link.time(now);
+  const dripped = [...stream.values()].filter((c) => hearsSub(fans!, c.sub) && at >= g.fan(c).from).map(keyOf).join("\n");
+  const items = useMemo<(Item | Woven)[]>(() => {
     const log = plays.length ? footballLog(plays, g.facts.sides) : [];
     const out: Item[] = [
       ...log
@@ -233,8 +249,13 @@ export function Column({ g, now, names, lines, unsaid, taps, crowned, fans, onMa
     if (lines[0]?.lobby) out.unshift({ k: "part", words: "Before the game", t: 0, key: "before" });
     const team = new Map(log.map((d) => [d.unit, d.team]));
     // A play Reddit's said something about doesn't fold away with the rest.
-    return folded(out, (r) => heardOf(r).length > 0, (unit) => g.facts.sides.find((s) => s.id === team.get(unit ?? ""))?.abbr ?? null, open);
-  }, [plays, landing, lines, told, late, missed, crown, heardOf, g, open]);
+    const up = new Set(dripped ? dripped.split("\n") : []);
+    const said = [...stream].flatMap(([k, c]) => (up.has(k) ? [{ t: g.fan(c).t, c }] : [])).sort((a, b) => a.t - b.t);
+    // A big play's one from each side is never folded away in the rest of what they said.
+    const bigs = said.length ? new Set(out.flatMap((x) => (x.k === "play" && !quiet(x.r) ? (reddit?.[x.r.play.id] ?? []).map(keyOf) : []))) : null;
+    const withFans = said.length ? woven(out, said, { keep: (c) => bigs!.has(keyOf(c)), open }) : out;
+    return folded(withFans, (r) => heardOf(r).length > 0, (unit) => g.facts.sides.find((s) => s.id === team.get(unit ?? ""))?.abbr ?? null, open);
+  }, [plays, landing, lines, told, late, missed, crown, heardOf, stream, dripped, reddit, g, open]);
   useEffect(() => {
     const el = box.current;
     if (el && stuck.current && !finger.current) el.scrollTop = el.scrollHeight;
@@ -263,7 +284,6 @@ export function Column({ g, now, names, lines, unsaid, taps, crowned, fans, onMa
     const id = window.setTimeout(down, READING_MS);
     return () => window.clearTimeout(id);
   }, [up, read, down]);
-  const at = g.link.time(now);
   const newest = lines.at(-1);
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
@@ -303,6 +323,8 @@ export function Column({ g, now, names, lines, unsaid, taps, crowned, fans, onMa
                 </Fragment>
               );
             }
+            if (x.k === "fan") return <FromReddit key={x.key} x={x.c} g={g} stream />;
+            if (x.k === "fans") return <MoreFans key={x.key} n={x.n} onOpen={() => setOpen((s) => new Set([...s, x.key]))} />;
             if (x.k === "drive") return <Drive key={x.key} f={x.f} onOpen={() => setOpen((s) => new Set([...s, x.key]))} />;
             if (x.k === "part")
               return (

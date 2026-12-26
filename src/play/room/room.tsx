@@ -15,7 +15,7 @@ import { readChart, readFans, readRoom, writeChart, writeFans, writeMe, writeRoo
 import { MeRow } from "../me";
 import { AskingContext, Bar, Fields, Fit, ordinal, Sheet } from "../parts";
 import { CrownContext, FacesContext, MeContext, Pet } from "../pet";
-import type { Fans } from "./fans";
+import { onAll, type Fans } from "./fans";
 import { FromFans, Words, type Sub } from "./foot";
 import { faceOf } from "./link";
 import { About, Btn, Code, CodeSheet, Note, Over, Say } from "./kit";
@@ -82,6 +82,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
   };
   const [fans, setFans] = useState(readFans);
   const hear = (x: Fans) => (setFans(x), writeFans(x));
+  useEffect(() => link.hearAll(onAll(fans)), [link, fans]);
   // Numbers, for whoever wants them: the game's own file, and what's been tapped.
   const [chart, setChart] = useState(() => readChart(Date.now()));
   const [sheet2, setSheet2] = useState<"teams" | "night" | { man: string } | null>(null);

@@ -18,6 +18,7 @@ import { linesOf } from "../espn";
 import { inputOf, type Facts } from "../facts";
 import { comeTo, type Came } from "./along";
 import { calledIn, Half, halfOf, still, type HalfNow, type HalfTime } from "./half";
+import { DRIP_MS } from "./fans";
 import type { RoomLink } from "./link";
 import { BEAT_MS, bodyOf, checked, clean, costsOf, firstOf, promptOf, questionsOf, reachedAt, RESULT_MS, timeOf } from "./questions";
 import { dealt, type Pool } from "./trivia";
@@ -71,6 +72,15 @@ export class Together extends Alone {
   toldAt = (id: string) => this.told.get(id) ?? 0;
   /** When a line reached this screen. */
   lineAt = (l: Line) => (l.who === this.link.s.me ? l.t : this.quiet(l.t, l.b) ? Math.max(l.t, this.upAt(this.halfAll!.id)) : l.t + Math.max(0, this.behind - (l.b ?? 0)) * 1_000);
+  /** What a fan's said on Reddit: from when it's on this screen, and where it goes in the column. Never before the play it was said after is up here, whatever the feed made of either; and
+   *  after that play, though the comment was typed before the play had got to anybody's phone. */
+  fan(c: { at: number }): { from: number; t: number } {
+    const all = this.facts.plays;
+    let i = all.length - 1;
+    while (i >= 0 && !(timeOf(all[i]) <= c.at)) i--;
+    const up = i < 0 ? 0 : (this.ups.get(all[i].id) ?? Infinity);
+    return { from: Math.max(c.at + Math.max(DRIP_MS, this.behind * 1_000), up), t: Math.max(c.at + this.behind * 1_000, up + 1) };
+  }
   /** Put away by you before it shut. */
   private passed = new Set<string>();
   kept: (() => void) | null = null;
