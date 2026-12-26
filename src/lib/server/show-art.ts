@@ -12,6 +12,7 @@ import {
   replaceablePhoto,
   seasonCharacters,
   tmdbCredits,
+  tmdbImage,
   tvmazeCredits,
   wikiHitIs,
   wikiTitle,
