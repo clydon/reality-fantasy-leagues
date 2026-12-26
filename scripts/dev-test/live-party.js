@@ -238,7 +238,7 @@ function read() {
       await shot(`set to wait ${p.behind} seconds`);
       await tap('[data-btn="matched"]');
     }
-    let [started, scored, quietAt] = [0, 0, 0];
+    let [started, scored, quietAt, tables] = [0, 0, 0, 0];
     const drops = has("signal=off") || arg("signal", "") === "off" ? [] : [...(p.drops ?? [])];
     const [asked, quizzed, halves] = [new Set(), new Set(), new Set()];
     let [last, next, gone, line, open_] = [{}, Date.now() + 180_000, false, 0, 0];
@@ -341,7 +341,19 @@ function read() {
         await shot("how it came out");
         if (p.says && !SOLO && Math.random() < 0.25) await say(p.says[++line % p.says.length]);
       }
-      if (Date.now() > next) (next = Date.now() + 300_000), await shot("every five minutes");
+      if (Date.now() > next) {
+        next = Date.now() + 300_000;
+        await shot("every five minutes");
+        // The table, and how what they played along with is going.
+        if (LOBBY && p.host && s.at === "the game" && ++tables % 4 === 1 && !s.ask && (await tap("[data-you-bar]"))) {
+          await wait(1_200);
+          await shot("the table");
+          await page.locator("[data-along-rows]").first().scrollIntoViewIfNeeded({ timeout: 1_500 }).catch(() => {});
+          await wait(500);
+          await shot("what they're in");
+          await page.keyboard.press("Escape").catch(() => {});
+        }
+      }
       if (s.at === "the last page" && last.at !== s.at) {
         await wait(3_000);
         await shot("the last page");
