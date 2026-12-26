@@ -6,10 +6,11 @@
 //   places     twelve people, half of whom never made one: Home, Games, a game's table and its season graph, Tonight, Chat, the episodes, the bell
 //   reveal     Episode 5's, as somebody two behind, slide by slide
 //   play       gameyourshow.com/play as it's built: the door, its page (no camera), Back, a phone from when people were animals, a room's lobby with twelve in it, the crowd,
-//              the bots, and how long a hundred faces take
+//              the bots, and how long a hundred faces take; and, where .ui-atlas/play-old has the page as it was with animals (built with the same --rooms=), one of those in it too
+//   nights     your parties: a night kept with faces in it, and one kept while they were still animals
 //   first      a new person's first evening, Who are you?
 //
-//   node scripts/dev-test/faces-pages.js [settings,places,reveal,first,play] [--sizes=412x760,320x568] [--out=.ui-atlas/faces/pages] [--port=3187] [--root=<another checkout, before>]
+//   node scripts/dev-test/faces-pages.js [settings,places,reveal,first,nights,play] [--sizes=412x760,320x568] [--out=.ui-atlas/faces/pages] [--port=3187] [--root=<another checkout, before>]
 //
 // all but play need .env.local's own local database, migrated (game-types-world.js's couch goes up on it, and down after) and no server (page-here.js). play needs
 // `node scripts/play/build.js --rooms=http://localhost:8791 --out=.ui-atlas/play-faces` first, and wrangler (room-stage.js WRANGLER). One browser at a time. Exit 1 on anything wrong.
@@ -19,7 +20,7 @@ const fs = require("fs");
 const path = require("path");
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);
-const PARTS = (args.find((a) => !a.startsWith("--")) ?? "settings,places,reveal,first,play").split(",");
+const PARTS = (args.find((a) => !a.startsWith("--")) ?? "settings,places,reveal,first,nights,play").split(",");
 const SIZES = arg("sizes", "412x760,320x568").split(",").map((x) => x.split("x").map(Number));
 const OUT = path.resolve(arg("out", path.join(".ui-atlas", "faces", "pages")));
 const PORT = Number(arg("port", "3187"));
@@ -324,6 +325,48 @@ const RUN = {
     }
   },
 
+  async nights({ q, ids }) {
+    const { codeOf } = require("./face-of");
+    const now = Date.now(), who = ["Mo", "Alex", "Bea", "Priya", "Kit"];
+    const night = (letters, at, person) => ({
+      letters, started: at - 3 * 3_600_000, at, event: "401873137", mode: "live", starts: at - 3 * 3_600_000, teams: [["Broncos", "0a2343"], ["Raiders", "3c4043"]], score: [24, 17], end: "final", played: true, right: 5, of: 9,
+      best: { what: "There was a touchdown", said: "Yes", pc: 22, win: 71 },
+      people: who.map((name, i) => ({ name, ...person(name, i), colour: ["#f5e3bf", "#5089c9", "#e86f9a", "#307609", "#f2804b"][i], points: 290 - i * 22, place: i + 1, ...(name === "Alex" && { you: true }) })),
+    });
+    await q("DELETE FROM kept_nights WHERE user_id = $1", [ids.alex]);
+    for (const [letters, at, person] of [["KQRM", now - 3_600_000, (name) => ({ face: codeOf(name) })], ["BCDF", now - 30 * 3_600_000, (_, i) => ({ animal: ["bear", "fox", "owl", "polar-bear", "cat"][i] })]]) {
+      const n = night(letters, at, person);
+      await q("INSERT INTO kept_nights (user_id, letters, started, night, over) VALUES ($1, $2, to_timestamp($3 / 1000.0), $4, true)", [ids.alex, letters, n.started, JSON.stringify(n)]);
+    }
+    for (const size of SIZES) {
+      const { page: p, errors, close } = await open({ user: nf.username("alex"), pass: nf.PASSWORD, width: size[0], height: size[1], motion: "reduce" });
+      try {
+        await p.goto(`${BASE}/parties`, { waitUntil: "domcontentloaded" });
+        await p.locator("[data-night]").nth(1).waitFor({ timeout: 45_000 });
+        await wait(700);
+        await p.screenshot({ path: sized("parties", size) });
+        const here = await p.evaluate(() => JSON.parse(localStorage.getItem("gys-play:who") ?? "null"));
+        ok(/^[a-z]+(\.[a-z]+){3}$/.test(here?.face ?? ""), `nights ${size.join("x")}: the app has written down who's signed in, by their face`, here);
+        for (const [i, what] of ["with faces", "with animals"].entries()) {
+          await p.locator("[data-night]").nth(i).click();
+          await p.locator("[data-podium]").waitFor();
+          await wait(900);
+          await p.screenshot({ path: sized(`night-${i + 1}`, size) });
+          const pets = await p.locator("[data-night-open] [data-pet]").evaluateAll((xs) => xs.map((x) => x.dataset.pet));
+          const x = await p.evaluate(() => ({ broken: [...document.images].filter((e) => e.complete && !e.naturalWidth).length, old: document.querySelectorAll('img[src*="/art/faces/"]').length }));
+          ok(pets.length >= 3 && pets.every((y) => /^[a-z]+(\.[a-z]+){3}$/.test(y)) && !x.old, `nights ${size.join("x")}: a night kept ${what} has everybody's face on it`, [pets, x]);
+          await p.goBack();
+          await wait(700);
+        }
+        ok(!errors.filter((e) => !/Failed to load resource|ERR_/.test(e)).length, `nights ${size.join("x")}: the page threw nothing`, errors);
+      } catch (e) {
+        ok(false, `nights ${size.join("x")} ran to its end`, String(e.message).slice(0, 300));
+      } finally {
+        await close();
+      }
+    }
+  },
+
   async play() {
     const { rooms, Phone } = require("./room-stage");
     const { serve } = require("../play/serve");
@@ -331,7 +374,8 @@ const RUN = {
     const dir = path.resolve(".ui-atlas/play-faces");
     const page = await serve({ port: 0, dir, rooms: true });
     const site = new URL(page.url).origin;
-    const r = await rooms({ port: ROOMS_AT, sites: [site] });
+    const before = fs.existsSync(path.resolve(".ui-atlas/play-old", "rooms.html")) ? await serve({ port: 0, dir: path.resolve(".ui-atlas/play-old"), rooms: true }) : null;
+    const r = await rooms({ port: ROOMS_AT, sites: [site, ...(before ? [new URL(before.url).origin] : [])] });
     const NAMES = ["Mo", "Bea", "Priya", "Kit", "Lou", "Christopher", "Nan", "Ari", "Dee", "Tomas", "Ines"];
     try {
       for (const size of SIZES) {
@@ -381,6 +425,25 @@ const RUN = {
           ok(pets >= 12, `${at}: twelve in the lobby, each their own face`, pets);
           ok(!(await p.locator('img[src*="/a/owl.svg"], img[src*="/a/penguin.svg"]').count()), `${at}: nobody's an animal, whatever their page is`);
           ok(!errors.filter((e) => !/Failed to load|ERR_/.test(e)).length, `${at}: the page threw nothing`, errors.slice(0, 3));
+          // Somebody whose page has been open since they were animals comes in by the letters.
+          if (before && size === SIZES[0]) {
+            const o = await open({ width: size[0], height: size[1] });
+            await o.page.context().route(/espn\.com|espncdn\.com/, (route) => route.abort());
+            await o.page.addInitScript(() => localStorage.setItem("gys-play:me", JSON.stringify({ animal: "penguin", colour: "#e86f9a", name: "" })));
+            await o.page.goto(`${new URL(before.url).origin}/play`);
+            await o.page.locator("[data-code-box]").fill(code);
+            await o.page.waitForSelector('[data-door="found"]');
+            await o.page.locator('[data-bar="join"]').first().evaluate((e) => e.click());
+            await o.page.locator("[data-lobby]").waitFor();
+            await wait(2500);
+            await o.page.screenshot({ path: sized("lobby-old-page", size) });
+            const seen = await o.page.evaluate(() => ({ pets: document.querySelectorAll("[data-pet]").length, broken: [...document.images].filter((i) => i.complete && !i.naturalWidth).length }));
+            ok(seen.pets >= 13 && !seen.broken, `${at}: a page from before is in the same room, and everybody's drawn on it`, seen);
+            const mates = await p.locator("[data-pet]").evaluateAll((xs) => xs.map((x) => x.dataset.pet));
+            ok(mates.length >= 13 && mates.every((x) => /^[a-z]+(\.[a-z]+){3}$/.test(x)), `${at}: and everybody on ours has a face, that one too`, mates);
+            ok(!o.errors.filter((e) => !/Failed to load|ERR_/.test(e)).length, `${at}: the page from before threw nothing`, o.errors.slice(0, 3));
+            await o.close();
+          }
           // And the bots, by yourself.
           await p.goto(`${site}/play`);
           await p.locator("[data-me]:enabled").waitFor();
@@ -430,6 +493,7 @@ const RUN = {
       }
     } finally {
       await page.close();
+      await before?.close();
       await r.close();
     }
   },

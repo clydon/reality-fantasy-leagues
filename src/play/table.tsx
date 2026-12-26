@@ -6,7 +6,7 @@ import type { Me } from "./keep";
 import { calledOf } from "./me";
 import { Pet } from "./pet";
 
-/** Everyone's points: you by the name you gave, the computers by theirs with a robot at their corner. `moved`: places since the last one settled;
+/** Everyone's points: you by the name you gave, the computers by theirs, each its own robot. `moved`: places since the last one settled;
  *  `who`: a tap on somebody has what they've said. */
 export function Table({ rows, me, room = false, notes, moved, who }: { rows: NightRow[]; me: Me | null; /** People, not computers. */ room?: boolean; /** Said beside a name: gone, left, or only watching. */ notes?: ReadonlyMap<string, string>; moved?: ReadonlyMap<string, number>; who?: (id: string) => ReactNode }) {
   const [open, setOpen] = useState<string | null>(null);
