@@ -7,6 +7,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const S = require("../src/lib/game/state-logic.js");
 const Bots = require("../src/lib/game/bot-logic.js");
+require("./helpers/keeps-weeks").keepWeeks(); // a waiver week is a sport's now
 const W = S.WaiverLogic;
 
 const HOUR = 3600e3;
@@ -409,7 +410,7 @@ test("waivers that start when a phase does: none before it, a window replacing e
   assert.deepEqual(at("tribes"), ["extras.waivers.from.phase"], "the first phase is from the start");
   assert.deepEqual(at("jury"), ["extras.waivers.from.phase"]);
   assert.deepEqual(at(""), ["extras.waivers.from"]);
-  assert.match(G.describeSpec(spec, { phases: [{ id: "merged", name: "Merged" }] }).details.find((d) => d.id === "waivers").value, /^From when Merged starts: no replacements · /);
+  assert.match(G.describeSpec(spec, { phases: [{ id: "merged", name: "Merged" }] }).details.find((d) => d.id === "waivers").value, /^At the merge, everybody who’s out · /);
 });
 
 // ---- Replacement rules ----

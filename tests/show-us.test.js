@@ -225,7 +225,7 @@ test("at your own pace the plate names its game and what follows, in the order a
   const { stripState } = jiti("../src/new/show/strip.tsx");
   const { thenWords } = jiti("../src/new/show/pick-words.ts");
   const from = Object.values(w.games).map((x) => x.views.conor.game).find((g) => g.pick);
-  const pool = (id, name) => ({ ...from, leagueId: id, name, yourRole: "commissioner", over: false, archived: false, done: undefined, revealFirst: null, late: null, lateNext: null, ownPace: true, pace: { others: [], last: 13, team: null, draft: null, gather: null }, catchUp: { week: 4, latest: 8 }, catchingUp: true, pick: { ...from.pick, episode: 4, pick: null, open: true } });
+  const pool = (id, name) => ({ ...from, leagueId: id, name, yourRole: "commissioner", over: false, archived: false, done: undefined, revealFirst: null, late: null, lateNext: null, ownPace: true, pace: { others: [], last: 13, team: null, draft: null }, catchUp: { week: 4, latest: 8 }, catchingUp: true, pick: { ...from.pick, episode: 4, pick: null, open: true } });
   const move = (id, name) => ({ kind: "pick", leagueId: id, leagueName: name, text: "Pick who stays", episode: 4, deadline: null, who: "you" });
   const [a, b, c] = [pool("a", "Pool Party"), pool("b", "Pick Two"), pool("c", "Called It")];
   // Home has Pick Two first.
@@ -245,7 +245,7 @@ test("at your own pace with no team yet, that's the move everywhere, and nothing
   const from = Object.values(w.games).map((x) => x.views.conor.game).find((g) => g.lineup);
   const at = { ...from, leagueId: "f", name: "Fantasy league", yourRole: "commissioner", over: false, archived: false, done: undefined, revealFirst: null, late: null, lateNext: null, ahead: null, watching: null, ownPace: true, catchUp: { week: 1, latest: 13, along: [] } };
   // As the engine has it before a team: a lineup of nobody out of nobody, which it counts as set.
-  const none = { ...at, lineup: { ...from.lineup, episode: 1, set: true, need: 0, starters: [], roster: [] }, pace: { others: [], last: 13, draft: null, gather: null, team: { need: 5, pool: ["x"] } } };
+  const none = { ...at, lineup: { ...from.lineup, episode: 1, set: true, need: 0, starters: [], roster: [] }, pace: { others: [], last: 13, draft: null, team: { need: 5, pool: ["x"] } } };
   const words = showOf([none]).words;
   assert.deepEqual([P.movedIn(none), P.moveWordOf(none), P.moveLabel(none, "Ep 1", words)], [false, "team", "Pick your team"]);
   assert.equal(P.moveLabel(none, "Ep 1", { ...words, people: "Teams" }), "Pick your teams");

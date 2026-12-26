@@ -72,7 +72,7 @@ export function inputOf(o: WizardOptions, home: Home | undefined, couchId: strin
   const ctx = wz.page.ctx;
   const aired = typeof pack.episodes?.aired === "number" ? pack.episodes.aired : 0;
   const total = typeof pack.episodes?.total === "number" ? pack.episodes.total : null;
-  const pg = gm.pageFacts(wz.page, { show: o.label });
+  const pg = { ...gm.pageFacts(wz.page, { show: o.label }), ownPace: o.ownPace };
   const starts = new Map((pack.phases ?? []).map((p) => [p.id, typeof p.starts === "number" ? p.starts : null]));
   const phases = (ctx.phases ?? []).filter((p) => p && p.id);
   const from = o.from;

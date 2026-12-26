@@ -4,9 +4,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, u
 import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeftRight, ArrowRight, Calendar, Check, ChevronDown, ChevronRight, CircleHelp, Info, Play, Plus, RefreshCw, Zap } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, Calendar, Check, ChevronDown, ChevronRight, CircleHelp, Info, Play, RefreshCw } from "lucide-react";
 import { airTime, lockTime } from "../clock";
-import { claimPlays } from "./league-moments";
 import { useSeasonStats, useSeasonWaivers, waivers as write, type SeasonStats, type WaiverFace, type WaiverMove, type WaiverRunView, type WaiverWeek } from "../data";
 import { gameColour, ordinal } from "../games";
 import { gameMark } from "../ui/game-mark";
@@ -16,7 +15,6 @@ import { isTabOf, useShow, type ShowData } from "./use-show";
 import { Avatar, useNow } from "../ui/bars";
 import { FitName } from "../ui/fit-line";
 import { usePushedPage, PushedPage } from "../ui/page";
-import { useAction } from "../ui/busy";
 import { Btn, EmptyState, SectionHead } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { ShowBar } from "../ui/show-bar";
@@ -30,32 +28,23 @@ import { WatchOrSeen } from "./next-watch";
 import { useCastNames } from "../sports/faces";
 import { Face, IconBox } from "./parts";
 import { epName } from "@/lib/game/show-words";
-import { whyWorth } from "@/lib/game/waiver-worth";
-import { waiversAheadWords } from "./card-words";
-import { IfYouLike } from "./if-you-like";
-import { resultsAsk } from "./seen-it";
 import { useRevealAsk } from "./reveal";
-import { runSaved } from "./moves-run-store";
-import { OwnPick } from "./replace/host";
 
-// Simple waivers, the player's side (the mock's waivers.js "simple", picked 2026-10-23; docs/PLAN-new-design.md step 6a):
-// a page pushed over the show from the moves dock, Tonight and Episodes. "Replace Jenna" (yellow: you need to) and
-// "Optional · 1 free swap" (uncoloured), your whole team with one quiet positive tag each, and every button says Swap
-// (yellow on whoever's out). One picker for every swap, with the Cast tab's own controls; your pick yellow, backups
-// outlined. Nothing is chosen for you: the most points left only comes in if you forget, and the page says so. Picking
-// order as faces, lowest score first. Saving a spot writes your private claim through the league route the classic app
-// uses (/waivers/claims, a spot at a time); the run plays like an episode (a reveal, then a page of its own in picking
-// order), then free agency until airtime. No points copy: what someone scored stays in past weeks.
+// A sport's waivers, the player's side (the mock's waivers.js "simple", picked 2026-10-23; docs/PLAN-new-design.md step 6a): a page pushed over the season
+// from the moves dock, Tonight and Episodes: whether a week's open and until when, your whole team with one quiet positive tag each and Drop on whoever you
+// may, who's free, and the picking order as faces, lowest score first. One picker, with the Cast tab's own controls; your pick first, backups outlined.
+// Saving a spot writes your private claim through the league's route (/waivers/claims, a spot at a time); the run plays like an episode (a reveal, then a
+// page of its own in picking order), then free agency until airtime. A show has none of it: somebody's out, you pick someone new (replace/), and an old
+// link to its waivers goes to the game.
 
 const names = (list: string[]) => (list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}` : (list[0] ?? ""));
 
-// A cast member's name where room is short (BACKLOG 88): an athlete by surname, a defense by its nickname, as the game page names
-// them (sports/faces.ts useCastNames, the season's roster read on the phone); a show's cast by first name, as before. Each of the
-// file's doors (the episode row, the plate, the overlays, the screen) provides it.
+// An athlete's name where room is short (BACKLOG 88): by surname, a defense by its nickname, as the game page names them (sports/faces.ts useCastNames, the
+// season's roster read on the phone). Each of the file's doors (the episode row, the plate, the overlays, the screen) provides it.
 type Namer = (n: string | null | undefined) => string;
 const NO_CAST: { name: string }[] = [];
 const CastNames = createContext<Namer>((n) => (n ? first(n) : ""));
-/** Their position ("WR"), a sport's only. */
+/** Their position ("WR"). */
 const CastRoles = createContext<(n: string | null | undefined) => string | null>(() => null);
 function Names({ seasonId, children }: { seasonId: string; children: ReactNode }) {
   const show = useShow(seasonId);
@@ -68,11 +57,8 @@ function Names({ seasonId, children }: { seasonId: string; children: ReactNode }
 }
 
 /** Which game's waivers the page shows: `?game=`, else the first with something to do. */
-function pickGame(all: WaiverWeek[], asked: string | null): WaiverWeek | null {
-  // A game that replaces as you go has no week, and nothing on this page.
-  const weeks = all.filter((w) => !w.asYouGo);
-  return weeks.find((w) => w.leagueId === asked) ?? weeks.find((w) => w.stage === "open" && (w.replace.length || w.swapsLeft)) ?? weeks.find((w) => w.stage !== "none") ?? weeks[0] ?? null;
-}
+const pickGame = (weeks: WaiverWeek[], asked: string | null): WaiverWeek | null =>
+  weeks.find((w) => w.leagueId === asked) ?? weeks.find((w) => w.stage === "open" && w.swapsLeft > 0) ?? weeks.find((w) => w.stage !== "none") ?? weeks[0] ?? null;
 
 /** After a waiver write: the waivers, your moves and the games read again. */
 function useAfterWaivers() {
@@ -118,22 +104,18 @@ export function unseenRun(weeks: WaiverWeek[] | undefined, seen: string[] | unde
 export const playsWaivers = (show: ShowData) => show.games.some((g) => g.yourRole && (g.gameType === "classic-draft" || g.gameType === "active-roster"));
 
 /** The moves a run made: who got whom, and free agency's since. */
-export const movesIn = (run: WaiverRunView) => run.moves.filter((m) => m.outcome === "got").length + run.freeAgency.length;
+export const movesIn = (run: WaiverRunView) => run.moves.length + run.freeAgency.length;
 
-/** A run's moves by player, you first, then in the run's order (picking order, where there is one): each player's moves made,
- *  and whoever made none. */
+/** A run's moves by player, you first, then in the run's order (picking order, where there is one). */
 function byPlayer(run: WaiverRunView) {
-  const made = [...run.moves.filter((m) => m.outcome === "got" && m.add), ...run.freeAgency.filter((m) => m.add)];
+  const made = [...run.moves, ...run.freeAgency].filter((m) => m.add);
   const players: { playerId: string; name: string; userId: string | null; you: boolean; moves: WaiverMove[] }[] = [];
   for (const m of made) {
     const p = players.find((x) => x.playerId === m.playerId);
     if (p) p.moves.push(m);
     else players.push({ playerId: m.playerId, name: m.name, userId: m.userId, you: m.you, moves: [m] });
   }
-  players.sort((a, b) => Number(b.you) - Number(a.you));
-  const none = run.moves.filter((m) => m.outcome !== "got" && !players.some((p) => p.playerId === m.playerId));
-  const missed = none.filter((m, i) => none.findIndex((x) => x.playerId === m.playerId) === i);
-  return { players, missed };
+  return players.sort((a, b) => Number(b.you) - Number(a.you));
 }
 
 /** A player's moves in a line: "You got Ori for Carter"; several, "You got Jelly, Carter and Thien" (the faces say for whom). */
@@ -145,9 +127,9 @@ const gotLine = (p: { you: boolean; name: string; moves: WaiverMove[] }, nm: Nam
 /**
  * Episodes' row for a waiver week, just above the episode that opened it (2026-10-31, the user: every week's moves where they
  * happened, at a glance, then a page of its own). A run: the game's label in its colour, what you got as a headline, your swaps as
- * faces (who left, faded, then who came in), everyone else in a line. A week still open: what's due, to the Waivers page.
+ * faces (who left, faded, then who came in), everyone else in a line. A week still open: that it is, to the Waivers page.
  */
-export function WaiverEpisodeRow(props: { seasonId: string; week: WaiverWeek; run: WaiverRunView | null; many: boolean; /** A show's: what it does, not what it's called (the Waivers page explains waivers). */ plain?: boolean }) {
+export function WaiverEpisodeRow(props: { seasonId: string; week: WaiverWeek; run: WaiverRunView | null; many: boolean }) {
   return (
     <Names seasonId={props.seasonId}>
       <WaiverEpisodeRowBody {...props} />
@@ -155,13 +137,12 @@ export function WaiverEpisodeRow(props: { seasonId: string; week: WaiverWeek; ru
   );
 }
 
-function WaiverEpisodeRowBody({ seasonId, week, run, many, plain }: { seasonId: string; week: WaiverWeek; run: WaiverRunView | null; many: boolean; plain?: boolean }) {
+function WaiverEpisodeRowBody({ seasonId, week, run, many }: { seasonId: string; week: WaiverWeek; run: WaiverRunView | null; many: boolean }) {
   const nm = useContext(CastNames);
   const ran = usePushedPage("waivers-ran", ["wv", "run"]);
-  const label = plain ? `Swaps in ${week.name}` : many ? `${week.name} waivers` : "Waivers";
-  const owed = names(week.replace.map((id) => nm(week.team.find((f) => f.id === id)?.name ?? "someone")));
+  const label = many ? `${week.name} waivers` : "Waivers";
   if (run) {
-    const { players } = byPlayer(run);
+    const players = byPlayer(run);
     const lead = players[0];
     const rest = players.slice(1);
     const count = movesIn(run);
@@ -215,61 +196,22 @@ function WaiverEpisodeRowBody({ seasonId, week, run, many, plain }: { seasonId: 
         <ArrowLeftRight className="size-5" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
-        <b className="block text-base font-semibold">
-          {plain ? `${week.replace.length ? `Replace ${owed}` : "Swap players"} in ${week.name}` : `${label} · after Episode ${week.period?.episode}`}
-        </b>
-        <small className="mt-0.5 block text-detail text-muted-foreground">
-          {plain ? `Open since Episode ${week.period?.episode}${week.replace.length ? "" : ". Only if you want to"}` : `Open · ${week.replace.length ? `replace ${owed}` : "optional add/drops"}`}
-        </small>
+        <b className="block text-base font-semibold">{`${label} · after Episode ${week.period?.episode}`}</b>
+        <small className="mt-0.5 block text-detail text-muted-foreground">Open · optional add/drops</small>
       </span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
     </NavLink>
   );
 }
 
-/** Tonight's "Waivers ran" plate (the mock's tabTonight): a run you haven't watched, while its week is still going. */
 /** Tonight, an add/drop window open with your add/drops unused (round e3m; the user, 2026-12-10: "even if someone's team is full, are they
- *  appropriately alerted that they could swap players?"): one quiet row a game, optional (no badge, no yellow), with its close. A seat
- *  behind hears it on the Seen it ask instead (seen-it.tsx). */
+ *  appropriately alerted that they could swap players?"): one quiet row a game, optional (no badge, no yellow), with its close; behind, that there is one. */
 export function SwapWindowRows({ seasonId, show }: { seasonId: string; show: ShowData }) {
   const wv = useSeasonWaivers(seasonId, show.couch?.id ?? null, playsWaivers(show));
-  // Owed a replacement too: the strip leads with that; this row still names the window, quietly.
   const open = (wv.data?.games ?? []).filter((g) => g.window?.left && g.closes && g.revealFirst === null);
-  // Behind (round e3m), where the hero's Reveal asks rather than the Seen it card (at your own pace): the week's time, what's owed so
-  // far and a window, from what you've seen; the card says the same when it's the one asking (seen-it.tsx).
-  const behind = resultsAsk(show) ? [] : (wv.data?.games ?? []).filter((g) => g.revealFirst !== null && g.closes);
+  // Behind (round e3m): the week's time, which is everyone's.
+  const behind = (wv.data?.games ?? []).filter((g) => g.revealFirst !== null && g.closes);
   if (!open.length && !behind.length) return null;
-  // A show's Tonight: one row each, however many games (Tonight A 2.0's part 3: each game's own is its card's, on Games). A sport's keeps
-  // a row a game.
-  if (show.header?.show.kind !== "sport") {
-    const waiversAt = (gs: { leagueId: string }[]) => `${paths.showPage(seasonId, "waivers")}${gs.length === 1 ? `?game=${gs[0].leagueId}` : ""}`;
-    const soonest = (gs: { closes: string | null }[]) => lockTime(Math.min(...gs.map((g) => Date.parse(g.closes!))));
-    const ahead = behind.length ? waiversAheadWords(behind.map((g) => ({ name: g.name, soFar: g.soFar ?? 0, window: g.window?.swaps ?? null, revealFirst: g.revealFirst! })), soonest(behind), (n) => epName(show.words, n, "short")) : null;
-    const row = (words: { title: string; line: string }, href: string, data: Record<string, string | number>, until?: string) => (
-      <NavLink href={href} {...data} className="nd-press mx-4 flex min-h-[64px] items-center gap-3 border-b border-border py-3">
-        <IconBox icon={ArrowLeftRight} />
-        <span className="min-w-0 flex-1">
-          <b className="block text-row font-bold leading-tight">{words.title}</b>
-          <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
-            {until && (
-              <>
-                Until <b className="whitespace-nowrap font-bold text-foreground">{until}</b> ·{" "}
-              </>
-            )}
-            {words.line}
-          </small>
-        </span>
-        <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
-      </NavLink>
-    );
-    return (
-      <>
-        {ahead && row(ahead, waiversAt(behind), { "data-waiver-ahead": behind.length })}
-        {/* What's optional is one line, the Games tab's own, put away with a tap. */}
-        <IfYouLike show={show} swapsOnly className="mx-4 border-b border-border" />
-      </>
-    );
-  }
   return (
     <>
       {behind.map((g) => (
@@ -280,7 +222,7 @@ export function SwapWindowRows({ seasonId, show }: { seasonId: string; show: Sho
               {g.name} · waivers run <span className="whitespace-nowrap">{lockTime(Date.parse(g.closes!))}</span>
             </b>
             <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
-              {[g.soFar ? `${g.soFar === 1 ? "1 spot" : `${g.soFar} spots`} to fill so far` : null, g.window ? `you can swap up to ${g.window.swaps} too` : null, `watch Ep ${g.revealFirst} first`].filter(Boolean).join(" · ")}
+              {[g.window ? `you can swap up to ${g.window.swaps}` : null, `watch Ep ${g.revealFirst} first`].filter(Boolean).join(" · ")}
             </small>
           </span>
           <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
@@ -302,6 +244,7 @@ export function SwapWindowRows({ seasonId, show }: { seasonId: string; show: Sho
   );
 }
 
+/** Tonight's "Waivers ran" plate (the mock's tabTonight): a run you haven't watched, while its week is still going. */
 export function WaiversRanPlate(props: { seasonId: string; show: ShowData }) {
   return (
     <Names seasonId={props.seasonId}>
@@ -315,8 +258,7 @@ function WaiversRanPlateBody({ seasonId, show }: { seasonId: string; show: ShowD
   const replay = usePushedPage("waivers-run", ["wv"]);
   const week = unseenRun(wv.data?.games, wv.data?.seen);
   if (!week?.run) return null;
-  const mine = week.run.moves.find((m) => m.you && m.outcome === "got" && m.add);
-  const sport = show.header?.show.kind === "sport";
+  const mine = week.run.moves.find((m) => m.you && m.add);
   return (
     <section className="mt-[18px] px-4">
       <button
@@ -326,13 +268,12 @@ function WaiversRanPlateBody({ seasonId, show }: { seasonId: string; show: ShowD
         className="nd-press flex min-h-14 w-full items-stretch overflow-hidden rounded-[3px] bg-plate text-left text-plate-foreground shadow-plate"
       >
         <span className="type-caption -mr-[13px] flex items-center whitespace-nowrap bg-good py-0 pl-[11px] pr-[22px] text-sm tracking-[0.04em] text-good-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_13px)_100%,0_100%)]">
-          {sport ? "Waivers" : "New"}
+          Waivers
         </span>
         <span className="flex flex-1 flex-col justify-center gap-[3px] py-[7px] pl-5 pr-2.5">
-          {/* On a show, what happened in plain words: "waivers" is the Waivers page's (PLAN-tonight-a2 part 4). */}
-          <span className="type-caption text-[19px]">{sport ? "Waivers ran" : "The replacements are in"}</span>
+          <span className="type-caption text-[19px]">Waivers ran</span>
           <span className="text-detail text-plate-muted">
-            {mine ? "See who you got" : "See who got who"} · {week.name} · after {sport ? "Episode" : "Ep"} {week.run.episode}
+            {mine ? "See who you got" : "See who got who"} · {week.name} · after Episode {week.run.episode}
           </span>
         </span>
         <span className="grid place-items-center px-3">
@@ -364,32 +305,18 @@ function WaiverOverlaysBody({ seasonId, show }: { seasonId: string; show: ShowDa
 
 // ---------- the page ----------
 
-/**
- * A replacement owed, as a sheet over the screen you're on (a moves run's step, moves-run.tsx): the game's first spot still to claim,
- * in the claim's own sheet (PickSheet), never the Waivers page. Nothing until the game's waivers are read.
- */
-export function ReplaceSheet({ show, seasonId, leagueId, bar, onClose }: { show: ShowData; seasonId: string; leagueId: string; bar?: ReactNode; onClose: () => void }) {
-  return (
-    <Names seasonId={seasonId}>
-      <ReplaceSheetBody show={show} seasonId={seasonId} leagueId={leagueId} bar={bar} onClose={onClose} />
-    </Names>
-  );
-}
-function ReplaceSheetBody({ show, seasonId, leagueId, bar, onClose }: { show: ShowData; seasonId: string; leagueId: string; bar?: ReactNode; onClose: () => void }) {
-  const couchId = show.couch?.id ?? null;
-  const data = useSeasonWaivers(seasonId, couchId, true);
-  const week = data.data?.games.find((g) => g.leagueId === leagueId) ?? null;
-  if (!week) return null;
-  // As you go: the faces, a tap and it's done (replace/host.tsx). Picked, it's a step of the run that's been made; with a place still empty, one to come back to.
-  if (week.asYouGo) return <OwnPick show={show} seasonId={seasonId} leagueId={leagueId} bar={bar} onClose={(left, made) => (made && runSaved(left > 0), onClose())} />;
-  const claimed = new Map(week.spots.map((s) => [s.dropId, s.addIds]));
-  const id = week.replace.find((x) => !(claimed.get(x) ?? []).length) ?? week.replace[0];
-  const drop = [...week.team, ...week.free].find((f) => f.id === id);
-  if (!drop) return null;
-  return <PickSheet seasonId={seasonId} show={show} couchId={couchId} week={week} drop={drop} taken={week.spots.filter((s) => s.dropId !== id).map((s) => s.addIds[0])} onClose={onClose} bar={bar} />;
-}
-
+/** A season's Waivers page. A show has none, so an old link to one goes to the game it was for, with whoever's to pick over it; with no game named, to
+ *  its games. */
 export function WaiversScreen(props: { seasonId: string }) {
+  const show = useShow(props.seasonId);
+  const q = useSearchParams();
+  const router = useRouter();
+  const game = q.get("game") ?? q.get("wv");
+  const to = !show.header || show.header.show.kind === "sport" ? null : game ? `${paths.gamePage(props.seasonId, game)}?moves=replace&game=${game}` : paths.show(props.seasonId, "games");
+  useEffect(() => {
+    if (to) router.replace(to);
+  }, [to, router]);
+  if (to) return <div className="h-24 animate-pulse bg-card" aria-busy />;
   return (
     <Names seasonId={props.seasonId}>
       <WaiversScreenBody {...props} />
@@ -404,15 +331,8 @@ function WaiversScreenBody({ seasonId }: { seasonId: string }) {
   const data = useSeasonWaivers(seasonId, couchId, !!show.home);
   const asked = useSearchParams().get("game");
   const [game, setGame] = useState<string | null>(asked);
-  const week = data.data ? pickGame(data.data.games, game) : null;
-  // One that replaces as you go has nothing here: an old link to its waivers goes to the game, with what's yours to pick up over it.
-  const gone = data.data?.games.find((g) => g.asYouGo && (g.leagueId === asked || !week));
-  const to = gone && `${paths.gamePage(seasonId, gone.leagueId)}?${gone.turn?.open && gone.turn.places.length ? `moves=replace&game=${gone.leagueId}` : "page=replacements"}`;
-  const router = useRouter();
-  useEffect(() => {
-    if (to) router.replace(to);
-  }, [to, router]);
-  const weeks = (data.data?.games ?? []).filter((g) => !g.asYouGo);
+  const weeks = data.data?.games ?? [];
+  const week = pickGame(weeks, game);
   const name = show.header?.show.name ?? "Show";
   // Opened from a game (?game=), Back names that game, where it goes (lane 3 part 5: "ZT Survivor" over Best Ball's waivers).
   const from = asked ? data.data?.games.find((g) => g.leagueId === asked) : null;
@@ -438,10 +358,10 @@ function WaiversScreenBody({ seasonId }: { seasonId: string }) {
       )}
       {data.error ? (
         <EmptyState icon={ArrowLeftRight} title="Couldn't load waivers" line={(data.error as Error).message} />
-      ) : !data.data || to ? (
+      ) : !data.data ? (
         <div aria-busy className="mx-4 mt-6 h-72 animate-pulse rounded-[4px] bg-card" />
       ) : !week ? (
-        <EmptyState icon={ArrowLeftRight} title="No waivers here" line="None of your games on this show has replacements or add/drops." />
+        <EmptyState icon={ArrowLeftRight} title="No waivers here" line="None of your games here has add/drops." />
       ) : (
         <>
           {weeks.length > 1 && (
@@ -484,12 +404,11 @@ function Week({ seasonId, show, week }: { seasonId: string; show: ShowData; week
   // Its Reveal Ep N asks first, as every Reveal does (BACKLOG 524), then plays on Tonight.
   const revealAsk = useRevealAsk(show);
   // Past waivers: the latest week anyone moved in (a quiet week says nothing), else the latest.
-  // A week you missed (round e3m) is the one to look back at: it says your own outcome.
-  const missedAt = week.missed?.episode ?? (week.missedWindow && !week.window ? week.missedWindow.episode : null);
+  // A window you let pass (round e3m) is the one to look back at.
+  const missedAt = week.missedWindow && !week.window ? week.missedWindow.episode : null;
   const missedRun = missedAt != null ? (week.runs.find((r) => r.episode === missedAt) ?? null) : null;
   const past = missedRun ?? [...week.runs].reverse().find((r) => movesIn(r) > 0) ?? week.run;
   const pastMoves = past ? movesIn(past) : 0;
-  const owed = week.stage === "open" && !week.revealFirst && week.over == null && !week.done && week.replace.some((id) => !(week.spots.find((s) => s.dropId === id)?.addIds ?? []).length);
   const rows = (
     <section className="mt-[26px] px-4">
       {week.run && (
@@ -499,7 +418,7 @@ function Week({ seasonId, show, week }: { seasonId: string; show: ShowData; week
             <span className="min-w-0 flex-1">
               <b className="block text-row font-semibold">Past waivers</b>
               <small className="block text-detail text-muted-foreground">
-                After Episode {past?.episode} · {missedRun ? (week.missed ? "no claim from you" : "you didn't use your add/drops") : `${pastMoves} ${pastMoves === 1 ? "move" : "moves"}`}
+                After Episode {past?.episode} · {missedRun ? "you didn't use your add/drops" : `${pastMoves} ${pastMoves === 1 ? "move" : "moves"}`}
               </small>
             </span>
             <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
@@ -527,13 +446,12 @@ function Week({ seasonId, show, week }: { seasonId: string; show: ShowData; week
   return (
     <>
       {/* What you let pass (round e3m), above whatever this week is: said once you've seen it. */}
-      {(week.missed || (week.missedWindow && !week.window)) && (
+      {week.missedWindow && !week.window && (
         <div className="mt-4 px-3">
-          <MissedLine week={week} />
+          <MissedLine week={week} win={week.missedWindow} />
         </div>
       )}
-      {/* Somebody to pick leads (place-a-bet-spec.md): the window's own line comes under them, in OpenWeek. */}
-      {!week.revealFirst && week.over == null && !week.done && !(week.stage === "open" && week.replace.length > 0) && <WindowHead week={week} show={show} />}
+      {!week.revealFirst && week.over == null && !week.done && <WindowHead week={week} show={show} />}
       {week.over != null && !week.revealFirst ? (
         <OverWeek week={week} show={show} />
       ) : week.done ? (
@@ -543,22 +461,17 @@ function Week({ seasonId, show, week }: { seasonId: string; show: ShowData; week
           icon={ArrowLeftRight}
           title={`${epName(show.words, week.revealFirst)} comes first`}
           line={
-            // Round e3m: the week's time is everyone's, and what's owed is said from what you've seen; nothing past your mark.
+            // Round e3m: the week's time is everyone's; nothing past your mark.
             <>
-              Who you can replace this week would give away who went home.
-              {week.soFar > 0 && (
-                <span data-wv-so-far={week.soFar} className="mt-2 block text-foreground">
-                  From what you&apos;ve seen: <b>{week.soFar === 1 ? "1 spot" : `${week.soFar} spots`}</b> of yours to fill.
-                </span>
-              )}
+              Who&apos;s free depends on it.
               {week.window && (
                 <span data-wv-window={week.window.swaps} className="mt-2 block text-foreground">
-                  An add/drop window too: up to <b>{week.window.swaps === 1 ? "1 add/drop" : `${week.window.swaps} add/drops`}</b>, optional.
+                  An add/drop window: up to <b>{week.window.swaps === 1 ? "1 add/drop" : `${week.window.swaps} add/drops`}</b>, optional.
                 </span>
               )}
               {week.closes && (
                 <span data-wv-closes className="mt-2 block text-foreground">
-                  Claims run <b>{lockTime(Date.parse(week.closes))}</b>.{week.soFar > 0 ? (week.fallback ? " No claim by then? The free castaway with the most points comes in." : week.soFar > 1 ? " No claim by then? The spots stay empty." : " No claim by then? The spot stays empty.") : ""}
+                  Claims run <b>{lockTime(Date.parse(week.closes))}</b>.
                 </span>
               )}
             </>
@@ -570,14 +483,14 @@ function Week({ seasonId, show, week }: { seasonId: string; show: ShowData; week
             </>
           }
         />
-      ) : week.stage === "open" && (week.replace.length || week.swapsAllowed) ? (
+      ) : week.stage === "open" && week.swapsAllowed ? (
         <OpenWeek seasonId={seasonId} show={show} week={week} />
       ) : week.stage === "processed" ? (
         <RanWeek seasonId={seasonId} week={week} show={show} />
       ) : (
         <Quiet week={week} show={show} />
       )}
-      {!week.revealFirst && week.over == null && !owed && <FreePool week={week} />}
+      {!week.revealFirst && week.over == null && <FreePool week={week} />}
       {!week.revealFirst && rows}
       <WaiversHow open={how} onOpenChange={setHow} how={week.how} gameName={week.name} />
       <div className="h-28" />
@@ -591,21 +504,20 @@ function Week({ seasonId, show, week }: { seasonId: string; show: ShowData; week
  * period is open and/or if I'm able to pickup players as they are eliminated and if the player pool is shared or exclusive"): whether
  * it's open and until when, drawn on the way to the next episode (now, when claims run, the episode), then what you may do, in words.
  */
-function WindowHead({ week, show, under = false }: { week: WaiverWeek; show: ShowData; /** Under somebody to pick, who say what's owed and who picks before you. */ under?: boolean }) {
+function WindowHead({ week, show }: { week: WaiverWeek; show: ShowData }) {
   const now = useNow(false);
   const due = week.stage === "open" && week.period?.due ? Date.parse(week.period.due) : null;
   const until = week.stage === "processed" && week.freeAgency && week.period?.until ? Date.parse(week.period.until) : null;
   const air = show.upNext?.airAt ? Date.parse(show.upNext.airAt) : null;
   const pos = week.order.findIndex((o) => o.you) + 1;
-  const swaps = week.stage === "open" ? Math.max(0, week.swapsLeft - week.spots.filter((s) => !week.outIds.includes(s.dropId)).length) : 0;
+  const swaps = week.stage === "open" ? Math.max(0, week.swapsLeft - week.spots.length) : 0;
   // Open but nothing of yours to do: the quiet card below says it ("Nothing to do until after Ep 6"), never "Open" over it.
-  if (week.stage === "open" && !week.replace.length && !week.swapsAllowed) return null;
+  if (week.stage === "open" && !week.swapsAllowed) return null;
   const head =
     due != null ? `Open until ${lockTime(due, now)}` : week.stage === "processed" ? (until != null ? `Claims ran · free agency until ${lockTime(until, now)}` : "Claims ran") : week.nextWindow ? `Next window opens after Ep ${week.nextWindow}` : "Closed for now";
   const can = [
-    !under && week.stage === "open" && week.replace.length ? `${week.replace.length} to replace` : null,
     swaps ? `You may swap ${swaps} ${swaps === 1 ? "player" : "players"} for anyone free` : null,
-    !under && week.stage === "open" && !week.shared && pos > 0 ? `You're ${ordinal(pos)} in line of ${week.order.length}` : null,
+    week.stage === "open" && !week.shared && pos > 0 ? `You're ${ordinal(pos)} in line of ${week.order.length}` : null,
     // The user's third question in the first view (lane 2 part 3's cold read found it only at Who's free, below the fold).
     week.stage === "open" ? (week.shared ? "anyone can have anyone" : "one team each") : null,
   ].filter(Boolean);
@@ -758,15 +670,11 @@ function PersonRow({ f, line, bars, action, onOpen }: { f: WaiverFace; line: Rea
   );
 }
 
-/** The week's move, the strip's object (a caption plate with its tag): yellow while it's owed, the quiet panel once it's in. */
-function MovePlate({ due, tag, title, line, onTap, done }: { due: boolean; tag: ReactNode; title: string; line: string; onTap?: () => void; done?: boolean }) {
-  const body = (
-    <>
-      <span
-        className={`type-caption -mr-[13px] flex flex-none items-center gap-1.5 whitespace-nowrap py-0 pl-[11px] pr-[22px] text-row tracking-[0.04em] [clip-path:polygon(0_0,100%_0,calc(100%_-_13px)_100%,0_100%)] ${
-          due ? "bg-chyron text-chyron-foreground" : "bg-secondary text-foreground"
-        }`}
-      >
+/** Where the week's got to, the strip's object (a caption plate with its tag), quiet: nothing here is owed. */
+function MovePlate({ tag, title, line, done }: { tag: ReactNode; title: string; line: string; done?: boolean }) {
+  return (
+    <div data-wv-plate="set" className="flex min-h-[64px] w-full items-stretch overflow-hidden rounded-[3px] bg-card text-left text-foreground outline-1 -outline-offset-1 outline-border">
+      <span className="type-caption -mr-[13px] flex flex-none items-center gap-1.5 whitespace-nowrap bg-secondary py-0 pl-[11px] pr-[22px] text-row tracking-[0.04em] text-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_13px)_100%,0_100%)]">
         {done && <Check className="size-4 text-good" strokeWidth={3} aria-hidden />}
         {tag}
       </span>
@@ -774,23 +682,8 @@ function MovePlate({ due, tag, title, line, onTap, done }: { due: boolean; tag: 
         <b data-wv-head className="text-[18px] font-bold leading-tight">
           {title}
         </b>
-        <small className={`text-body-small leading-tight ${due ? "text-plate-muted" : "text-muted-foreground"}`}>{line}</small>
+        <small className="text-body-small leading-tight text-muted-foreground">{line}</small>
       </span>
-      {onTap && (
-        <span className="grid flex-none place-items-center px-2.5">
-          <ChevronRight className={`size-5 ${due ? "" : "text-muted-foreground"}`} aria-hidden />
-        </span>
-      )}
-    </>
-  );
-  const cls = `flex min-h-[64px] w-full items-stretch overflow-hidden rounded-[3px] text-left ${due ? "bg-plate text-plate-foreground shadow-plate" : "bg-card text-foreground outline-1 -outline-offset-1 outline-border"}`;
-  return onTap ? (
-    <button type="button" data-wv-plate={due ? "due" : "set"} onClick={onTap} className={`nd-press ${cls}`}>
-      {body}
-    </button>
-  ) : (
-    <div data-wv-plate={due ? "due" : "set"} className={cls}>
-      {body}
     </div>
   );
 }
@@ -814,171 +707,13 @@ function WaiverFaceSheet({ seasonId, show, leagueId, face, onClose, foot }: { se
   );
 }
 
-/**
- * An owed spot, as the page's move (the user, 2026-11-16: "it's not clear at first who I'm replacing because the picture of Carter
- * isn't there... I'd rather the Swap button exist and it bring up Who comes in for Carter"): who's leaving, by face, the deadline
- * once, and Swap (the page's one yellow) opening the picker. Once claimed, the quiet panel: who's leaving, who comes in, Change.
- */
-/** A week that ran with a spot of yours owed and no claim in (round e3m): said once you've seen its episode, above this week's. */
-function MissedLine({ week }: { week: WaiverWeek }) {
-  // A swap window you let pass (the user, 2026-12-10), said until the next one opens.
-  const win = week.missedWindow && !week.window ? week.missedWindow : null;
-  if (!week.missed && !win) return null;
+/** A window you let pass (the user, 2026-12-10), said until the next one opens. */
+function MissedLine({ week, win }: { week: WaiverWeek; win: NonNullable<WaiverWeek["missedWindow"]> }) {
   return (
-    <>
-      {week.missed && (
-        <p data-wv-missed={week.missed.episode} className="flex items-start gap-2 px-1 pb-1 text-detail leading-snug text-muted-foreground">
-          <Info className="mt-0.5 size-4 flex-none" aria-hidden />
-          Ep {week.missed.episode}&apos;s waivers ran without a claim from you: no one came in
-        </p>
-      )}
-      {win && (
-        <p data-wv-missed-window={win.episode} className="flex items-start gap-2 px-1 pb-1 text-detail leading-snug text-muted-foreground">
-          <Info className="mt-0.5 size-4 flex-none" aria-hidden />
-          Ep {win.episode}&apos;s add/drop window closed: you didn&apos;t use your {win.swaps === 1 ? "add/drop" : `${win.swaps} add/drops`} · {week.nextWindow ? `next window after Ep ${week.nextWindow}` : "no more windows on the schedule"}
-        </p>
-      )}
-    </>
-  );
-}
-
-function SpotPlate({ out, add, line, onSwap, onFace, lead = true, spot = false, first1 = false }: { /** Somebody picks before you, so it's your pick and not yet yours (the cold read: "comes in" said as done). */ first1?: boolean;  out: WaiverFace; add: WaiverFace | null; line: string; onSwap: () => void; onFace?: (f: WaiverFace) => void; lead?: boolean; spot?: boolean }) {
-  const nm = useContext(CastNames);
-  const due = !add;
-  // The grey lift with the chyron's edge for a spot to fill, never a white plate (round e3r §7, the No White Blocks Rule); one yellow
-  // Swap on the screen, the first spot's (the One Chyron Rule), the rest the quiet button.
-  return (
-    <div
-      data-wv-plate={due ? "due" : "set"}
-      data-wv-spot={out.name}
-      className={`flex min-h-[76px] items-center gap-3 rounded-[3px] py-2.5 pl-2.5 pr-3 ${due ? "bg-secondary text-foreground shadow-[inset_0_0_0_1px_var(--edge)]" : "bg-card text-foreground outline-1 -outline-offset-1 outline-border"}`}
-    >
-      {add ? (
-        // Claimed: who comes in, with who's leaving small and faded at its corner (room for the words beside them).
-        <button type="button" data-door-cast={add.name} aria-label={`${add.name}: their season`} onClick={() => onFace?.(add)} disabled={!onFace} className="nd-press relative flex-none pb-2 pr-2">
-          <Face src={add.photo} name={add.name} className="size-14 rounded-[3px]" />
-          <Face src={out.photo} name={out.name} out className="absolute bottom-0 right-0 size-7 rounded-[2px] outline-2 outline-card" />
-        </button>
-      ) : (
-        <button type="button" data-door-cast={out.name} aria-label={`${out.name}: their season`} onClick={() => onFace?.(out)} disabled={!onFace} className="nd-press flex-none">
-          <Face src={out.photo} name={out.name} out className="size-14 rounded-[3px]" />
-        </button>
-      )}
-      <span className="min-w-0 flex-1">
-        <b data-wv-head className="block text-[17px] font-bold leading-tight">
-          {/* Only when short (round e3m): a spot to fill, named by whose it was, not a fresh exit to replace. */}
-          {add ? (first1 ? `Your pick: ${nm(add.name)}, for ${nm(out.name)}` : `${nm(add.name)} comes in for ${nm(out.name)}`) : spot ? `Fill ${nm(out.name)}'s spot` : `${nm(out.name)} went home`}
-        </b>
-        <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{line}</small>
-      </span>
-      <Btn tone={due && lead ? "must" : "optional"} data-swap={out.name} className="h-11 min-w-[84px] flex-none px-3.5" onClick={onSwap}>
-        {due ? "Pick" : "Change"}
-      </Btn>
-    </div>
-  );
-}
-
-/** An owed spot in Your team: a blank slot (dashed), the team's shape kept; once claimed, who's coming in, faded till it runs.
- *  No button: the plate's Swap is the move (a tap here opens the same picker). */
-function SlotRow({ out, add, until, onTap }: { out: WaiverFace; add: WaiverFace | null; until: string | null; onTap: () => void }) {
-  const nm = useContext(CastNames);
-  return (
-    <button type="button" data-wv-slot={out.name} onClick={onTap} className="nd-press flex min-h-[64px] w-full items-center gap-3 border-t border-border py-2 text-left first:border-t-0">
-      <span className="grid size-12 flex-none place-items-center overflow-hidden rounded-[3px] bg-card outline-1 -outline-offset-1 outline-border">
-        {add ? <Face src={add.photo} name={add.name} className="size-full opacity-55" /> : <Plus className="size-5 text-muted-foreground" aria-hidden />}
-      </span>
-      <span className="min-w-0 flex-1">
-        <b className={`block text-body leading-tight ${add ? "" : "text-muted-foreground"}`}>{add ? `${nm(add.name)}, coming in` : "Open spot"}</b>
-        <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{add ? `for ${nm(out.name)}${until ? ` · from ${until}` : ""}` : `${nm(out.name)}'s · out Ep ${out.out ?? "?"}`}</small>
-      </span>
-    </button>
-  );
-}
-
-const FIRST_FEW = 4;
-/**
- * Somebody of yours went home (docs/design-round/place-a-bet-spec.md; BACKLOG 705): that, said as what to do, then the free people right under
- * it, best first, each with their points and why they're worth it. A tap picks (your private claim: it can change until it runs), Undo in
- * its toast. Everyone free, ranked any way, and backups are the sheet's (PickSheet), a tap on.
- */
-function PickSomeone({ out, week, taken, pts, when, comesIn, empty, onAll, onFace }: { out: WaiverFace; week: WaiverWeek; taken: string[]; pts: ReturnType<typeof useEpisodePoints>; when: string; /** Who'd come in with nobody picked. */ comesIn: string | null; /** Nobody would: the spot stays empty. */ empty: boolean; onAll: () => void; onFace: (f: WaiverFace) => void }) {
-  const nm = useContext(CastNames);
-  const role = useContext(CastRoles);
-  const after = useAfterWaivers();
-  const [going, setGoing] = useState<string | null>(null);
-  const picking = useAction();
-  const free = week.free
-    .filter((f) => !taken.includes(f.id))
-    .map((f) => ({ f, total: pts.points(f), last: [...pts.weeks(f.name)].reverse().find((v) => v != null) ?? null }))
-    .sort((a, b) => b.total - a.total || (b.last ?? 0) - (a.last ?? 0) || a.f.name.localeCompare(b.f.name));
-  const pos = week.shared ? -1 : week.order.findIndex((o) => o.you);
-  const ahead = pos > 0 ? week.order.slice(0, pos).map((o) => o.name) : [];
-  const pick = async (f: WaiverFace) => {
-    setGoing(f.id);
-    try {
-      await write.pick(week.leagueId, out.id, [f.id]);
-      await after();
-      toast(ahead.length ? `Your pick: ${nm(f.name)}` : `${nm(f.name)} comes in for ${nm(out.name)}`, { undo: () => void write.pick(week.leagueId, out.id, []).then(after, (e: Error) => toast.quiet(e.message)) });
-    } catch (e) {
-      setGoing(null);
-      throw e;
-    }
-  };
-  return (
-    <section data-wv-pick={out.name} className="mt-4 px-4">
-      <div className="flex items-center gap-3">
-        <button type="button" data-door-cast={out.name} aria-label={`${out.name}: their season`} onClick={() => onFace(out)} className="nd-press flex-none">
-          <Face src={out.photo} name={out.name} out className="size-14 rounded-[3px]" />
-        </button>
-        <span className="min-w-0">
-          <b data-wv-head className="type-section block text-balance">{`${nm(out.name)} went home. Pick someone new`}</b>
-          {when && <small className="mt-1 block text-detail text-muted-foreground">{when.charAt(0).toUpperCase() + when.slice(1)}</small>}
-        </span>
-      </div>
-      {free.length ? (
-        <ul className="mt-3 border-t border-border">
-          {free.slice(0, FIRST_FEW).map(({ f, total }) => {
-            const why = whyWorth(f.id, free.map((x) => ({ id: x.f.id, total: x.total, last: x.last, tag: x.f.tag })), week.weeksThrough != null || !role(f.name) ? "episode" : "game");
-            return (
-              <li key={f.id} className="relative flex items-center gap-3 border-b border-border">
-                <button type="button" data-door-cast={f.name} aria-label={`${f.name}: their season`} onClick={() => onFace(f)} className="nd-press flex-none py-2">
-                  <Face src={f.photo} name={f.name} className="size-12 rounded-[3px]" />
-                </button>
-                <span className="pointer-events-none absolute left-0 top-1/2 size-12 -translate-y-1/2 [&>button]:pointer-events-auto">
-                  <WhoMark small name={nm(f.name)} onOpen={() => onFace(f)} />
-                </span>
-                <button type="button" data-wv-bring={f.name} disabled={!!going} aria-busy={going === f.id || undefined} onClick={() => void picking.run(() => pick(f))} className="nd-press flex min-h-[68px] min-w-0 flex-1 items-center gap-3 py-2 text-left">
-                  <span className="min-w-0 flex-1">
-                    <b className="block truncate text-body font-semibold leading-tight">{nm(f.name)}</b>
-                    <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{[why, why ? null : [role(f.name), f.group?.name].filter(Boolean).join(" · ") || null].filter(Boolean).join(" · ")}</small>
-                    {f.id === comesIn && <small data-wv-comes-in className="mt-0.5 block text-detail font-semibold text-foreground">Comes in if you don&rsquo;t pick</small>}
-                  </span>
-                  <span className="flex-none text-right">
-                    <b className="type-num block text-num leading-none">{Math.round(total * 10) / 10}</b>
-                    <small className="text-badge text-muted-foreground">points</small>
-                  </span>
-                  <span className={`grid h-10 w-[68px] flex-none place-items-center rounded-[3px] text-body-small font-bold ${going === f.id ? "bg-secondary shadow-[inset_0_3px_0_var(--foreground)]" : "bg-secondary outline-1 -outline-offset-1 outline-edge"}`}>{going === f.id ? <Check className="chip-land size-5 stroke-[3]" aria-label="Picked" /> : "Pick"}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <p className="mt-3 rounded-[3px] bg-card p-3 text-body-small text-muted-foreground">Nobody&rsquo;s free right now.</p>
-      )}
-      {free.length > 0 && (
-        <button type="button" data-swap={out.name} data-wv-all onClick={onAll} className="nd-press flex min-h-12 w-full items-center justify-between text-left text-row font-semibold">
-          {free.length > FIRST_FEW ? `Everyone free · ${free.length}` : week.shared ? "Compare them" : "Compare them, or choose backups"}
-          <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
-        </button>
-      )}
-      {ahead.length > 0 && (
-        <p data-wv-ahead className="text-detail leading-snug text-muted-foreground">
-          {`${ahead.length > 3 ? `${ahead.length} people pick` : `${names(ahead)} ${ahead.length > 1 ? "pick" : "picks"}`} before you. If yours is taken, you get the best one left.`}
-        </p>
-      )}
-      {!comesIn && empty && <p className="mt-1 text-detail text-muted-foreground">Nobody comes in if you don&rsquo;t pick.</p>}
-    </section>
+    <p data-wv-missed-window={win.episode} className="flex items-start gap-2 px-1 pb-1 text-detail leading-snug text-muted-foreground">
+      <Info className="mt-0.5 size-4 flex-none" aria-hidden />
+      Ep {win.episode}&apos;s add/drop window closed: you didn&apos;t use your {win.swaps === 1 ? "add/drop" : `${win.swaps} add/drops`} · {week.nextWindow ? `next window after Ep ${week.nextWindow}` : "no more windows on the schedule"}
+    </p>
   );
 }
 
@@ -991,92 +726,34 @@ function OpenWeek({ seasonId, show, week }: { seasonId: string; show: ShowData; 
   const pts = useEpisodePoints(seasonId, show.couch?.id ?? null, week);
   const spots = new Map(week.spots.map((s) => [s.dropId, s.addIds]));
   const byId = new Map([...week.team, ...week.free].map((f) => [f.id, f]));
-  const picked = (id: string) => (spots.get(id)?.length ?? 0) > 0;
-  const place = week.shared ? -1 : week.order.findIndex((o) => o.you);
-  const ahead = place > 0 ? week.order.slice(0, place).map((o) => o.name) : [];
-  const open = week.replace.filter((id) => !picked(id));
-  // The first of yours with nobody picked for them: they lead the page, the free people right under them.
-  const lead = open.length ? (byId.get(open[0]) ?? null) : null;
-  const swapSpots = week.spots.filter((s) => !week.outIds.includes(s.dropId));
-  const left = Math.max(0, week.swapsLeft - swapSpots.length);
   const total = week.spots.length;
+  const left = Math.max(0, week.swapsLeft - total);
   const nameOf = (id: string) => nm(byId.get(id)?.name ?? "someone");
   const due = week.period?.due ? Date.parse(week.period.due) : null;
   const until = due != null ? lockTime(due, now) : null;
   const episode = week.period?.episode ?? null;
-  // When a claim plays, in episodes, as the game page says it (round e3r: league-moments.tsx claimPlays).
-  const plays = claimPlays(show, week.leagueId, week.period?.due);
-  // Your team: whoever's on a plate above is a blank slot here, the team's shape kept (the user, 2026-11-16).
   const team = week.team;
   const max = Math.max(1, ...team.flatMap((f) => pts.weeks(f.name).map((v) => v ?? 0)));
   const anyPoints = team.some((f) => pts.weeks(f.name).some((v) => (v ?? 0) !== 0));
   const bars = (f: WaiverFace) => (anyPoints ? <WeekBars values={pts.weeks(f.name)} max={max} /> : null);
   const pointsLine = (f: WaiverFace) => [role(f.name), f.group?.name, `${Math.round(pts.points(f) * 10) / 10} points`].filter(Boolean).join(" · ");
-  // The game page's words (round e3r check: two phrasings of one promise).
-  // Who comes in with no claim, shown rather than the rule (the main session, lane 2 part 3: "Grandma reads who she'd get, not how
-  // it's chosen"): today's free castaway with the most points, the one the fallback would take now.
-  const comesIn = week.fallback ? ([...week.free].sort((a, b) => b.points - a.points)[0] ?? null) : null;
-  const fallback = comesIn ? `No claim? ${first(nm(comesIn.name))} comes in${until ? ` ${until}` : ""}` : week.fallback ? `No claim by ${until ?? "then"}? The free castaway with the most points comes in.` : `No claim by ${until ?? "then"}? ${week.replace.filter((id) => !(spots.get(id) ?? []).length).length > 1 ? "The spots stay empty." : "The spot stays empty."}`;
 
   return (
     <>
-      {lead && (
-        <PickSomeone
-          key={lead.id}
-          out={lead}
-          week={week}
-          taken={week.spots.filter((s) => s.dropId !== lead.id).map((s) => s.addIds[0])}
-          pts={pts}
-          when={[plays, until ? `pick by ${until}` : null].filter(Boolean).join(" · ")}
-          comesIn={open.length === 1 ? (comesIn?.id ?? null) : null}
-          empty={!week.fallback}
-          onAll={() => setPicking(lead.id)}
-          onFace={setLooking}
-        />
-      )}
-      <section data-wv-week="open" className="mt-4 flex flex-col gap-2 px-3 empty:hidden">
-        {week.replace.length ? (
-          week.replace.map((id) => {
-            const out = byId.get(id);
-            if (!out || id === lead?.id) return null;
-            const adds = spots.get(id) ?? [];
-            const add = adds[0] ? (byId.get(adds[0]) ?? null) : null;
-            const line = add
-              ? [adds.length > 1 ? `Backup${adds.length > 2 ? "s" : ""}: ${adds.slice(1).map(nameOf).join(", ")}` : week.shared ? null : ahead.length ? `${ahead.length > 2 ? `${ahead.length} people pick` : `${names(ahead)} ${ahead.length > 1 ? "pick" : "picks"}`} first; if ${nm(add.name)}'s taken, you get the best one left` : null, until ? `change until ${until}` : null, plays].filter(Boolean).join(" · ")
-              : [week.needs, week.spotsRule ? `Out in Ep ${out.out ?? episode}` : "Pick a replacement", plays].filter(Boolean).join(" · ");
-            return <SpotPlate key={id} out={out} add={add} line={line} lead={false} first1={ahead.length > 0} spot={week.spotsRule} onSwap={() => setPicking(id)} onFace={setLooking} />;
-          })
-        ) : total ? (
-          <MovePlate due={false} done tag={episode ? `Ep ${episode}` : "In"} title={`${total} add/drop${total === 1 ? "" : "s"} in`} line={until ? `Change anything until ${until}` : "Change anything until they run"} />
+      <section data-wv-week="open" className="mt-4 flex flex-col gap-2 px-3">
+        {total ? (
+          <MovePlate done tag={episode ? `Ep ${episode}` : "In"} title={`${total} add/drop${total === 1 ? "" : "s"} in`} line={until ? `Change anything until ${until}` : "Change anything until they run"} />
         ) : (
-          <MovePlate due={false} tag={episode ? `Ep ${episode}` : "Add/drop"} title={`Any add/drops? ${left} this week`} line={until ? `Optional · until ${until}` : "Optional"} />
-        )}
-        {open.length > 1 && (
-          <p data-wv-fallback className="flex items-start gap-2 px-1 pt-1 text-detail leading-snug text-muted-foreground">
-            {comesIn ? <Face src={comesIn.photo} name={comesIn.name} className="size-6 flex-none rounded-[2px]" /> : <Zap className="mt-0.5 size-4 flex-none" aria-hidden />}
-            <span className="self-center">{fallback}</span>
-          </p>
-        )}
-        {/* Owed a replacement in an add/drop window (round e3m): the window is said too, not left to the Drop buttons below. */}
-        {week.replace.length > 1 && left > 0 && !lead && (
-          <p data-wv-window-too={left} className="flex items-start gap-2 px-1 pt-1 text-detail leading-snug text-muted-foreground">
-            <ArrowLeftRight className="mt-0.5 size-4 flex-none" aria-hidden />
-            An add/drop window too: {left === 1 ? "1 add/drop" : `${left} add/drops`} left, optional · Drop one of yours below
-          </p>
+          <MovePlate tag={episode ? `Ep ${episode}` : "Add/drop"} title={`Any add/drops? ${left} this week`} line={until ? `Optional · until ${until}` : "Optional"} />
         )}
       </section>
-      {week.replace.length > 0 && <WindowHead week={week} show={show} under />}
 
       {team.length > 0 && (
         <section className="mt-[22px] px-4">
-          <SectionHead title="Your team" aside={anyPoints ? barsAside(pts.through, true) : left && week.replace.length ? `${left} add/drop${left === 1 ? "" : "s"} left` : undefined} flush />
+          <SectionHead title="Your team" aside={anyPoints ? barsAside(pts.through, true) : undefined} flush />
           <div className="flex flex-col">
             {team.map((f) => {
               const adds = spots.get(f.id) ?? [];
-              if (week.replace.includes(f.id)) {
-                const add = adds[0] ? (byId.get(adds[0]) ?? null) : null;
-                return <SlotRow key={f.id} out={f} add={add} until={until} onTap={() => setPicking(f.id)} />;
-              }
               const out = f.out != null;
               const going = adds.length > 0 && !out;
               return (
@@ -1188,12 +865,12 @@ function Done({ week, show }: { week: WaiverWeek; show: ShowData }) {
   return (
     <>
       <section data-wv-week="done" className="mt-4 px-3">
-        <MovePlate due={false} tag="Waivers" title="Nothing to claim" line={`You're out of ${week.name}, so nobody you add can score for you`} />
+        <MovePlate tag="Waivers" title="Nothing to claim" line={`You're out of ${week.name}, so nobody you add can score for you`} />
       </section>
       {last && (
         <section data-wv-last className="mt-[22px] px-4">
           <SectionHead title="Last time" aside={`After Ep ${last.episode}`} flush />
-          <MovesList moves={[...last.moves.filter((m) => m.outcome === "got"), ...last.freeAgency.filter((m) => m.add)]} shared={week.shared} open={drill.open} game={week.leagueId} />
+          <MovesList moves={[...last.moves, ...last.freeAgency.filter((m) => m.add)]} shared={week.shared} open={drill.open} game={week.leagueId} />
         </section>
       )}
       {drill.sheets}
@@ -1204,23 +881,22 @@ function Done({ week, show }: { week: WaiverWeek; show: ShowData }) {
 function Quiet({ week, show }: { week: WaiverWeek; show: ShowData }) {
   // Who moved and whom they got open their sheets over the page (the drill pass, 2026-11-17).
   const drill = useGameDrill(show);
-  const next = week.how.lanes.episodes.find((n, i) => n > week.how.lanes.now && (week.how.lanes.swap[i] || week.how.lanes.replace[i]));
+  const next = week.how.lanes.episodes.find((n, i) => n > week.how.lanes.now && week.how.lanes.swap[i]);
   // Last time: the latest week anyone moved in, so a quiet week still shows the game moving.
   const last = [...week.runs].reverse().find((r) => movesIn(r) > 0) ?? null;
   return (
     <>
       <section data-wv-week="quiet" className="mt-4 px-3">
         <MovePlate
-          due={false}
           tag="This week"
           title={next ? `Nothing to do until after Ep ${next}` : "Nothing to do this week"}
-          line={week.nobodyFree ? "Nobody's free to pick up: your team plays as it is" : week.how.starts ? `${week.how.starts}. Your team plays as it is till then` : "Your team plays as it is"}
+          line="Your team plays as it is"
         />
       </section>
       {last && (
         <section data-wv-last className="mt-[22px] px-4">
           <SectionHead title="Last time" aside={`After Ep ${last.episode}`} flush />
-          <MovesList moves={[...last.moves.filter((m) => m.outcome === "got"), ...last.freeAgency.filter((m) => m.add)]} shared={week.shared} open={drill.open} game={week.leagueId} />
+          <MovesList moves={[...last.moves, ...last.freeAgency.filter((m) => m.add)]} shared={week.shared} open={drill.open} game={week.leagueId} />
         </section>
       )}
       <Order week={week} due={null} />
@@ -1259,9 +935,7 @@ function OverWeek({ week, show }: { week: WaiverWeek; show: ShowData }) {
 // ---------- after the run: who you got, everyone's moves, free agency ----------
 
 function moveLine(m: WaiverMove, shared: boolean, nm: Namer): { title: string; line: string } {
-  const who = m.you ? "You" : m.name;
-  if (m.outcome !== "got" || !m.add) return { title: `${who}: no change`, line: m.why };
-  return { title: `${who} got ${nm(m.add.name)}`, line: `for ${m.drop ? nm(m.drop.name) : "a spot"}${shared || !m.why ? "" : ` · ${m.why}`}` };
+  return { title: `${m.you ? "You" : m.name} got ${nm(m.add?.name)}`, line: `for ${m.drop ? nm(m.drop.name) : "a spot"}${shared || !m.why ? "" : ` · ${m.why}`}` };
 }
 
 function RanWeek({ seasonId, week, show }: { seasonId: string; week: WaiverWeek; show: ShowData }) {
@@ -1269,34 +943,25 @@ function RanWeek({ seasonId, week, show }: { seasonId: string; week: WaiverWeek;
   const drill = useGameDrill(show);
   const [fa, setFa] = useState(false);
   const [faPick, setFaPick] = useState<WaiverFace | null>(null);
-  const can = week.freeAgency && (week.replace.length > 0 || week.swapsLeft > 0);
+  const can = week.freeAgency && week.swapsLeft > 0;
   const run = week.run;
-  const mine = run?.moves.filter((m) => m.you && m.outcome === "got" && m.add) ?? [];
-  const missed = run?.moves.filter((m) => m.you && m.outcome !== "got") ?? [];
+  const mine = run?.moves.filter((m) => m.you && m.add) ?? [];
   const until = week.period?.until ?? null;
   return (
     <>
       <section data-wv-week="ran" className="mt-4 px-3">
         {/* The week's result on the move's plate (step 8: every state of the week leads with the same object). */}
         <MovePlate
-          due={false}
           done={mine.length > 0}
           tag="Ran"
           title={mine.length ? `You got ${names(mine.map((m) => nm(m.add!.name)))}` : "No change for you"}
           line={mine.length ? `${names(mine.map((m) => `${nm(m.add!.name)} for ${m.drop ? nm(m.drop.name) : "a spot"}`))} · waivers ran after Ep ${run?.episode ?? week.period?.episode}` : `Waivers ran after Ep ${run?.episode ?? week.period?.episode}`}
         />
       </section>
-      <section className="px-4">
-        {missed.map((m, i) => (
-          <p key={i} className="mt-2 type-body text-muted-foreground">
-            {m.why}.
-          </p>
-        ))}
-      </section>
-      {run && run.moves.some((m) => m.outcome === "got") && (
+      {run && run.moves.length > 0 && (
         <section className="mt-[26px] px-4">
           <SectionHead title="Everyone's moves" aside={week.shared ? undefined : "In picking order"} flush />
-          <MovesList moves={run.moves.filter((m) => m.outcome === "got")} shared={week.shared} open={drill.open} game={week.leagueId} />
+          <MovesList moves={run.moves} shared={week.shared} open={drill.open} game={week.leagueId} />
         </section>
       )}
       {/* Free agency while it's open: one button into its list, where the choice is made (the user, 2026-11-16). */}
@@ -1352,7 +1017,7 @@ function MovesList({ moves, shared, numbered, open, game }: { moves: WaiverMove[
   );
 }
 
-// ---------- the picker: one sheet for any swap, with the Cast tab's controls ----------
+// ---------- the picker: who comes in for one of yours, with the Cast tab's controls ----------
 
 function PickSheet({
   seasonId,
@@ -1362,7 +1027,6 @@ function PickSheet({
   drop,
   taken,
   onClose,
-  bar,
 }: {
   seasonId: string;
   show: ShowData;
@@ -1371,8 +1035,6 @@ function PickSheet({
   drop: WaiverFace;
   taken: string[];
   onClose: () => void;
-  /** A moves run's line (moves-run.tsx). */
-  bar?: ReactNode;
 }) {
   const nm = useContext(CastNames);
   const role = useContext(CastRoles);
@@ -1389,7 +1051,6 @@ function PickSheet({
   const full = useSeasonStats(seasonId, couchId);
   const ranged = useSeasonStats(seasonId, couchId, range, !!range);
   const after = useAfterWaivers();
-  const out = drop.out != null;
   const d = (range && ranged.data) || full.data;
   const byName = new Map((d?.cast ?? []).map((c) => [c.name, c]));
   // A game scored by moments: its own points, as the page and My team count them (lane 3 part 5: the season's stats read another
@@ -1425,14 +1086,10 @@ function PickSheet({
       await write.pick(week.leagueId, drop.id, adds);
       await after();
       const add = pool.find((f) => f.id === adds[0]);
-      // In a run (moves-run.tsx) the run says "Saved" and opens what's next.
-      if (runSaved()) return onClose();
       toast(
         adds.length
           ? `${nm(add?.name ?? "They")} comes in for ${nm(drop.name)}${week.shared ? "" : `, unless someone ahead of you takes ${nm(add?.name ?? "them")} first`}`
-          : out
-            ? `Cleared${week.fallback ? `. Forget, and ${nm(drop.name)}'s spot gets the most points left` : ""}`
-            : `${nm(drop.name)} stays`
+          : `${nm(drop.name)} stays`
       );
       onClose();
     } catch (e) {
@@ -1449,8 +1106,7 @@ function PickSheet({
       open
       onOpenChange={(o) => !o && onClose()}
       title={`Who comes in for ${nm(drop.name)}?`}
-      bar={bar}
-      subtitle={`${out ? `Replaces ${nm(drop.name)}` : `Optional add/drop · ${nm(drop.name)} goes back to free agents`}${due ? ` · due ${due}` : ""}`}
+      subtitle={`Optional add/drop · ${nm(drop.name)} goes back to free agents${due ? ` · due ${due}` : ""}`}
     >
       <div data-wv-picker>
         {through > 1 && !few && (
@@ -1580,7 +1236,7 @@ function PickSheet({
         </Btn>
         {current.length > 0 && (
           <Btn data-wv-clear wide className="mt-2" disabled={busy} action={() => save([])}>
-            {out ? "Clear my pick" : `Keep ${nm(drop.name)}`}
+            Keep {nm(drop.name)}
           </Btn>
         )}
       </div>
@@ -1621,9 +1277,8 @@ function FreeAgencySheet({ seasonId, show, open, onOpenChange, week, pick = null
   const [looking, setLooking] = useState<WaiverFace | null>(null);
   const [busy, setBusy] = useState(false);
   const after = useAfterWaivers();
-  const owed = week.team.filter((f) => week.replace.includes(f.id));
-  const can = owed.length > 0 || week.swapsLeft > 0;
-  const drops = week.team.filter((f) => week.replace.includes(f.id) || (f.out == null && week.swapsLeft > 0));
+  const can = week.swapsLeft > 0;
+  const drops = week.team.filter((f) => f.out == null && can);
   const until = week.period?.until ? airTime(Date.parse(week.period.until)) : null;
   const go = async (drop: WaiverFace) => {
     if (!add) return;
@@ -1631,7 +1286,7 @@ function FreeAgencySheet({ seasonId, show, open, onOpenChange, week, pick = null
     try {
       await write.freeAgency(week.leagueId, add.id, drop.id);
       await after();
-      toast(`${nm(add.name)}'s on your team · ${nm(drop.name)} ${drop.out != null ? "is replaced" : "is a free agent"}`);
+      toast(`${nm(add.name)}'s on your team · ${nm(drop.name)} is a free agent`);
       setAdd(null);
       onOpenChange(false);
     } catch (e) {
@@ -1675,7 +1330,7 @@ function FreeAgencySheet({ seasonId, show, open, onOpenChange, week, pick = null
               ))}
             </ul>
             <p className="mt-3 text-detail text-muted-foreground">
-              {can ? (owed.length ? `Replace ${names(owed.map((f) => nm(f.name)))}, or use a swap.` : `${week.swapsLeft} swap${week.swapsLeft === 1 ? "" : "s"} left this week.`) : "Nothing left to move this week."}
+              {can ? `${week.swapsLeft} swap${week.swapsLeft === 1 ? "" : "s"} left this week.` : "Nothing left to move this week."}
             </p>
           </>
         ) : (
@@ -1683,10 +1338,10 @@ function FreeAgencySheet({ seasonId, show, open, onOpenChange, week, pick = null
             {drops.map((f) => (
               <li key={f.id} className="relative">
                 <button type="button" data-fa-drop={f.name} disabled={busy} onClick={() => go(f)} className="nd-press flex min-h-[56px] w-full items-center gap-2.5 border-t border-border py-1.5 text-left">
-                  <Face src={f.photo} name={f.name} out={f.out != null} className="size-10 flex-none rounded-[3px]" />
+                  <Face src={f.photo} name={f.name} className="size-10 flex-none rounded-[3px]" />
                   <span className="min-w-0 flex-1">
                     <b className="block text-row">{f.name}</b>
-                    <small className="block text-detail text-muted-foreground">{f.out != null ? `Out · Episode ${f.out}` : `${f.points} points`}</small>
+                    <small className="block text-detail text-muted-foreground">{f.points} points</small>
                   </span>
                 </button>
                 <span className="pointer-events-none absolute left-0 top-1/2 size-10 -translate-y-1/2 [&>button]:pointer-events-auto">
@@ -1725,7 +1380,7 @@ function FreeAgencySheet({ seasonId, show, open, onOpenChange, week, pick = null
   );
 }
 
-// ---------- How waivers work here: three answers, then when moves happen ----------
+// ---------- How waivers work here: two answers, then when moves happen ----------
 
 export function WaiversHow({ open, onOpenChange, how, gameName }: { open: boolean; onOpenChange: (o: boolean) => void; how: WaiverWeek["how"]; gameName: string }) {
   return (
@@ -1735,8 +1390,7 @@ export function WaiversHow({ open, onOpenChange, how, gameName }: { open: boolea
   );
 }
 
-/** The three answers and When moves happen (also under a game's rules on the Games tab). */
-export function WaiversHowBody({ how }: { how: WaiverWeek["how"] }) {
+function WaiversHowBody({ how }: { how: WaiverWeek["how"] }) {
   const L = how.lanes;
   const lane = (name: string, on: boolean[]) => (
     <div className="flex items-center gap-1">
@@ -1750,7 +1404,6 @@ export function WaiversHowBody({ how }: { how: WaiverWeek["how"] }) {
     <div data-wv-how-sheet className="flex flex-col gap-3">
         {(
           [
-            ["Someone of yours voted out?", how.out],
             ["Drop someone still in for someone free?", how.swap],
             ["Two of you want the same person?", how.order],
           ] as const
@@ -1762,7 +1415,6 @@ export function WaiversHowBody({ how }: { how: WaiverWeek["how"] }) {
         ))}
         <p className="type-caption mt-1 text-row tracking-[0.04em]">When moves happen</p>
         <div className="flex flex-col gap-1.5" data-wv-lanes>
-          {lane("Replace", L.replace)}
           {lane("Add/drop", L.swap)}
           <div className="flex items-center gap-1">
             <span className="w-16 flex-none" />
@@ -1818,9 +1470,8 @@ function RunBeats({ week, onSeen, onClose }: { week: WaiverWeek; onSeen: () => v
   const nm = useContext(CastNames);
   const [k, setK] = useState(0);
   const run = week.run!;
-  const mine = run.moves.filter((m) => m.you && m.outcome === "got" && m.add);
+  const mine = run.moves.filter((m) => m.you && m.add);
   const lost = mine.find((m) => (m.choice ?? 1) > 1 && !week.shared);
-  const got = run.moves.filter((m) => m.outcome === "got");
   const beats: { key: string; node: ReactNode }[] = [
     {
       key: "open",
@@ -1880,7 +1531,7 @@ function RunBeats({ week, onSeen, onClose }: { week: WaiverWeek; onSeen: () => v
       node: (
         <div>
           <Kick>Everyone&apos;s moves</Kick>
-          {got.length ? <MovesList moves={got} shared={week.shared} /> : <p className="text-[18px] text-muted-foreground">Nobody moved this time.</p>}
+          {run.moves.length ? <MovesList moves={run.moves} shared={week.shared} /> : <p className="text-[18px] text-muted-foreground">Nobody moved this time.</p>}
         </div>
       ),
     },
@@ -1943,7 +1594,7 @@ function RunBeats({ week, onSeen, onClose }: { week: WaiverWeek; onSeen: () => v
   );
 }
 
-/** One move as a card: who left (faded, and when) → who came in (still in, or since gone), and why where order mattered. */
+/** One move as a card: who was let go (faded) → who came in, and why where order mattered. */
 function SwapCard({ m, shared }: { m: WaiverMove; shared: boolean }) {
   const nm = useContext(CastNames);
   const add = m.add!;
@@ -1958,7 +1609,7 @@ function SwapCard({ m, shared }: { m: WaiverMove; shared: boolean }) {
               <b className="block text-row font-semibold text-muted-foreground">
                 <FitName px={15}>{nm(m.drop.name)}</FitName>
               </b>
-              <small className="block text-[12px] text-muted-foreground">{m.drop.out ? `Out Ep ${m.drop.out}` : m.kind === "swap" ? "Swapped out" : "Out"}</small>
+              <small className="block text-[12px] text-muted-foreground">Dropped</small>
             </span>
           </>
         ) : (
@@ -1972,8 +1623,7 @@ function SwapCard({ m, shared }: { m: WaiverMove; shared: boolean }) {
           <b className="block text-row font-semibold">
             <FitName px={15}>{nm(add.name)}</FitName>
           </b>
-          <small className={`block text-[12px] leading-tight ${add.out ? "text-muted-foreground" : "text-good"}`}>{add.out ? `Out Ep ${add.out}` : "Still in"}</small>
-          {why && <small className="block text-[12px] leading-tight text-muted-foreground">{why}</small>}
+                    {why && <small className="block text-[12px] leading-tight text-muted-foreground">{why}</small>}
         </span>
       </span>
     </li>
@@ -1982,7 +1632,7 @@ function SwapCard({ m, shared }: { m: WaiverMove; shared: boolean }) {
 
 /**
  * A run's own page, like an episode's (the mock's wvRunPage; redrawn 2026-10-31): each player's moves as cards, you first (in
- * picking order where there is one), then who made none and why. `?run=` picks the week (Episodes' rows), else the latest.
+ * picking order where there is one). `?run=` picks the week (Episodes' rows), else the latest.
  */
 export function WaiverRunPage({ weeks }: { weeks: WaiverWeek[] | null }) {
   const page = usePushedPage("waivers-ran", ["wv", "run"]);
@@ -1991,7 +1641,7 @@ export function WaiverRunPage({ weeks }: { weeks: WaiverWeek[] | null }) {
   const asked = params.get("run");
   const week = weeks?.find((w) => w.leagueId === wv && w.runs.length) ?? null;
   const run = (asked && week?.runs.find((r) => r.periodId === asked)) || week?.run || null;
-  const { players, missed } = run ? byPlayer(run) : { players: [], missed: [] };
+  const players = run ? byPlayer(run) : [];
   const count = run ? movesIn(run) : 0;
   // The week's still going (free agency until airtime) only for the latest run, while its week is.
   const going = !!week && !!run && week.period?.id === run.periodId && week.stage === "processed";
@@ -2004,7 +1654,7 @@ export function WaiverRunPage({ weeks }: { weeks: WaiverWeek[] | null }) {
           </p>
           <p className="mt-1 text-detail text-muted-foreground">
             Ran {airTime(Date.parse(run.at))} · {count} {count === 1 ? "move" : "moves"}
-            {week.shared ? " · castaways can be on several teams, so nobody's pick was taken" : " · picks went through in picking order"}
+            {week.shared ? " · nobody's pick was taken: anyone can have anyone" : " · picks went through in picking order"}
           </p>
           {players.map((p) => (
             <section key={p.playerId} data-wv-player={p.you ? "you" : p.name} className="mt-6">
@@ -2023,11 +1673,6 @@ export function WaiverRunPage({ weeks }: { weeks: WaiverWeek[] | null }) {
             </section>
           ))}
           {players.length === 0 && <p className="mt-6 text-row text-muted-foreground">Nobody moved this week.</p>}
-          {missed.length > 0 && (
-            <p data-wv-missed className="mt-6 border-t border-border pt-3 text-detail leading-snug text-muted-foreground">
-              No change: {missed.map((m) => `${m.you ? "you" : m.name} (${m.why.toLowerCase()})`).join(", ")}.
-            </p>
-          )}
           {going && (
             <p className="mt-4 flex items-center gap-1.5 text-detail text-muted-foreground">
               <RefreshCw className="size-3.5" aria-hidden />

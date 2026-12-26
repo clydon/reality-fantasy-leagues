@@ -228,7 +228,7 @@ function MoveRow({ show, g, gl, m }: { show: ShowData; g: GameView; gl: GlanceM;
   };
   const busy = state !== "idle";
   return (
-    <div data-card-move-row={m.kind} data-pace-draft-plate={m.kind === "pace-draft" ? g.leagueId : undefined} data-pace-team-plate={m.kind === "pace-team" ? g.leagueId : undefined} data-pace-waivers={m.kind === "pace-waivers" && m.due ? g.leagueId : undefined} data-pace-gather={m.kind === "pace-waivers" && !m.due ? g.leagueId : undefined} className="flex min-h-[52px] items-center gap-2.5 border-t border-border py-1.5">
+    <div data-card-move-row={m.kind} data-pace-draft-plate={m.kind === "pace-draft" ? g.leagueId : undefined} data-pace-team-plate={m.kind === "pace-team" ? g.leagueId : undefined} className="flex min-h-[52px] items-center gap-2.5 border-t border-border py-1.5">
       {m.faces.length > 0 && (
         <span aria-hidden className="flex flex-none gap-1">
           {m.faces.slice(0, 2).map((id) => {
@@ -374,7 +374,7 @@ export function GameCard({ show, g, name, moves = [], draft = null, watcher = fa
   // Nor of a seat that can't score any more (seat-done.js): nothing it could set would count, and its line says how its season went.
   const mine = !watcher && !over && !now.done;
   const epWhole = (k: number) => epName({ ...show.words, ep: show.words.episode }, k, "short");
-  const pace = mine ? paceMove(g, epWhole, { draftHref: paths.showPage(seasonId, "draft"), waiversHref: `${paths.showPage(seasonId, "waivers")}?game=${g.leagueId}`, own: yourTeam(show.words) }) : null;
+  const pace = mine ? paceMove(g, epWhole, { draftHref: paths.showPage(seasonId, "draft"), own: yourTeam(show.words) }) : null;
   const at = nowGl.now.locks ? lockTime(Date.parse(nowGl.now.locks)) : null;
   const until = now.ownPace || now.sheet?.late ? "Until you start watching" : at ? `${nowGl.now.state === "due" ? "By" : "Change until"} ${at}` : null;
   const rows = mine ? cardMoves(moves, nowGl.now, { name: (id) => castName(now.cast.find((c) => c.id === id), now), until, pace, own: !!now.ownPace, said: now.sheet?.of === 1 ? (now.sheet.called ?? null) : null, people: show.words.people.toLowerCase(), liked, asked }) : [];

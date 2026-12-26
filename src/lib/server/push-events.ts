@@ -1131,7 +1131,7 @@ export function notifyHandedOn(o: { userId: string; leagueIds: string[]; games: 
       message: {
         title: `You run ${o.games} now`,
         // Results settle by themselves (docs/PLAN-results-settle.md), so they aren't the runner's to list.
-        body: `You're ${many ? "their" : "its"} Commissioner: ${many ? "their" : "its"} rules, waivers and who plays are yours.`,
+        body: `You're ${many ? "their" : "its"} Commissioner: ${many ? "their" : "its"} rules and who plays are yours.`,
         next: ls.seasonId ? `/show/${ls.seasonId}/backstage` : "/home",
         tag: `handed-${o.key}`,
         key: `handed:${o.key}:${o.userId}`,

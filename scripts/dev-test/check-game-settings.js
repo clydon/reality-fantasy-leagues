@@ -8,9 +8,8 @@
 //     named for the game), a link opening a rule (&line=joining), a change saved with Undo on the toast; riley (a Helper): one
 //     notice, the lines with nothing to open but Replacing people who leave (the week is hers; how waivers work reads as a
 //     value), no rename, Freeze not hers, the lock's action live.
-//   The waiver week on Manage this game (settings Round 3a's pick, no Waivers page of its own): Outlast's open week as a job
-//     that opens in place (who's picked, Pick for them, Run now), Replacing people who leave's value naming how windows come
-//     and opening in place to the week and the feel, and Pick for them on sam's sheet in Who's playing.
+//   Replacements on Manage this game: a show's has no week to run (whoever forgets gets the best one free), so no job and no window;
+//     its value says how it's set, and it opens in place to when somebody's replaced.
 //   short-games-fixture.js's busy season: Episode 20's games and the 57 finished folded; Archive all 57 in one tap, every one
 //     archived, and the toast's Undo bringing them all back.
 //   Nothing wider than the screen; no page errors.
@@ -114,7 +113,7 @@ async function main() {
       await p.locator("[data-game-title] [data-game-menu-open]").click();
       await p.locator('[data-game-menu] :text-is("Manage this game")').click();
       await p.locator(`[data-game-settings="${L.lineup}"]`).waitFor({ timeout: 20000 });
-      check(/Lineup League/.test(await p.locator("[data-pushed-back], button:has-text('Lineup League')").first().innerText().catch(() => "")), "alex · from the game's ⋯ menu (Manage this game), Back named for the game");
+      check(/Lineup League/.test(await p.locator("button:has-text('Lineup League'):visible").first().innerText().catch(() => "")), "alex · from the game's ⋯ menu (Manage this game), Back named for the game");
     });
     await as("jordan", `/show/${S}/game/${L.lineup}`, async (p) => {
       await p.locator("[data-game-page]").waitFor({ timeout: 45000 });
@@ -151,23 +150,15 @@ async function main() {
       check((await freeze.locator("[data-setting=freeze]:not([disabled])").count()) === 0 && /Freeze the rules/i.test(await freeze.innerText()), "riley · Freeze the rules isn't hers to switch", await freeze.innerText().catch(() => ""));
     });
     await as("alex", `/show/${S}/backstage/settings?page=game-settings&game=${L.outlast}`, async (p) => {
-      await p.locator(`[data-game-settings="${L.outlast}"] [data-job=waivers]`).waitFor({ timeout: 45000 });
-      check(/still (?:has|have) .+ to replace|replaced|Nobody has anybody/.test(await p.locator("[data-job=waivers]").innerText()), "alex · Outlast's open week is a job on Manage this game, with how many are still to choose");
-      await p.locator("[data-job=waivers] [data-job-toggle]").click();
-      await p.locator("[data-waiver-week]").waitFor({ timeout: 10000 });
-      check((await p.locator("[data-waiver-week] [data-claim]").count()) >= 2 && (await p.locator("[data-waiver-week] [data-bs-run]").count()) === 1, "alex · it opens in place: who's picked and Run now");
-      check((await p.locator("[data-waiver-week] [data-claim-for-open]").count()) >= 1, "alex · Pick for them beside someone with no picks in");
-      check(!(await wide(p)), "alex · the week fits the screen");
+      await p.locator(`[data-game-settings="${L.outlast}"] [data-setting-line=waivers] > button`).waitFor({ timeout: 45000 });
+      check((await p.locator("[data-job=waivers], [data-waiver-week], [data-bs-open]").count()) === 0, "alex · Outlast's replacements are no job of his: no week to run");
+      await p.waitForFunction(() => !/…/.test(document.querySelector("[data-setting-line=waivers] > button")?.innerText ?? "…"), null, { timeout: 15000 }).catch(() => {}); // (its own read, after the page's)
       const value = await p.locator("[data-setting-line=waivers] > button").innerText();
-      check(/Pick a new one|If you need one|At set times|None/.test(value), "alex · When one goes home says how it's set, in two or three words", value.replace(/\n/g, " | "));
+      check(/Pick a new one|If you need one|At set times|None/.test(value), "alex · its value says how it's set, in two or three words", value.replace(/\n/g, " | "));
       await p.locator("[data-setting-line=waivers] > button").click();
       await p.locator("[data-waiver-rule] [data-bs-feel-sheet]").waitFor({ timeout: 10000 });
-      check((await p.locator("[data-waiver-rule] [data-feel]").count()) === 3, "alex · it opens in place to the three feels");
-      check(!(await wide(p)), "alex · Replacing people who leave, opened, fits the screen");
-      await p.locator('[data-who-plays] [data-person="sam"]').click();
-      await p.locator('[data-person-pick-for="sam"]').click({ timeout: 10000 });
-      await p.locator("[role=dialog][data-open] [data-claim-for]").waitFor({ timeout: 10000 });
-      check(true, "alex · Pick for them on sam's sheet in Who's playing opens his pick");
+      check((await p.locator("[data-waiver-rule] [data-rule]").count()) === 3 && (await p.locator("[data-waiver-rule] [data-feel], [data-waiver-rule] [data-bs-open]").count()) === 0, "alex · it opens in place to when somebody's replaced, and no windows");
+      check(!(await wide(p)), "alex · opened, it fits the screen");
     });
     await fixture.down(pool);
 

@@ -78,6 +78,8 @@ https://claude.ai/artifact/3E6rgiMSJcP3MYJaQkS3rh. Seven flows; part 1's built s
 
 ## Exclusive teams: own pace with two sync points (the user, 2026-11-06)
 
+(One, for a show, since 2026-12-25: the draft. Each of you picks somebody new as you get there, and two of you can have the same one, so there's no waiver moment to wait at: docs/design-round/replacements-build.md, slice 4.)
+
 Exclusive ownership needs everyone on the same episode only twice, so **exclusive teams play at your own pace with two sync
 points**, and everything else stays as built. The use case (the user): a group starting a season late, a couple of episodes
 behind (live or finished), drafting at an episode (Episode 1, before the season, or wherever they are), playing forward at their
@@ -119,7 +121,7 @@ syncronous, others can be played asyncronouly, some can be a hybrid of both and 
       episode settles once everyone has revealed it ("Settles when Joanna reaches Episode 3"). Words only, as decided: nothing
       blocks anyone.
   - **Together**: watching at the same time is the watch along's planned night. The separate together mode stays dropped.
-- **The wizard says it on the game**: "At your own pace", or "At your own pace · syncs at the draft and at waivers".
+- **The wizard says it on the game**: "At your own pace", or "At your own pace · syncs at the draft". (And at waivers, till 2026-12-25: a show's game waits for nobody now, and two of you can have the same new person. docs/design-round/replacements-build.md, slice 4.)
 - **Order.** Engine first: the catch-up loop for every kind of spec game, `paceOf(spec)` naming its sync points, the census,
   and part 4's Prediction Sheet folded in. Then U1: the wizard on aired seasons and Run it back.
 
@@ -329,6 +331,8 @@ it always does, so a later joiner keeps the head start of picking from who was s
   team plate and sheet at 390px, the lineup step, a lineup on an aired episode, the bot's lineup set at the reveal).
 
 ## As built: exclusive teams, two sync points (2026-11-06)
+
+(One, for a show, since 2026-12-25: the draft. Each of you picks somebody new as you get there, and two of you can have the same one, so there's no waiver moment to wait at: docs/design-round/replacements-build.md, slice 4.)
 
 Outlast at your own pace is exclusive again (as Outlast is everywhere: 3a's forced sharing taken out), with the two sync points;
 Weekly Lineup stays shared (its preset). Everything else at your own pace is unchanged.
@@ -664,7 +668,7 @@ To check it again: `own-pace-first.js` (every kind on any show, its first page h
 `tests/show-us.test.js`, and `games-with-bots.js rehearse --spoilers` (a game of every kind played against computer players on a season that's over).
 
 ## Noticed, not fixed
-- (2026-11-14) **A shared-team game at its own pace runs its waivers on the season as it stands, not per person.** A seat that's
+- (2026-11-14; **done 2026-12-25**, docs/design-round/replacements-build.md: each person picks at their own episode, shared teams or one of a kind) **A shared-team game at its own pace runs its waivers on the season as it stands, not per person.** A seat that's
   behind and makes a move has it logged at the league's latest episode, so its carried lineups for the weeks in between (which
   it hasn't played) still field someone it let go, if they're still in. Nobody loses points by it; it's the per-person waivers
   the parts list always owed ("drafts + waivers per person"), and BACKLOG 69's stored case is its cousin.

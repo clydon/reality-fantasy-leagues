@@ -47,7 +47,7 @@ const CHIP_WORDS = [
   [/^1 from each/, /from across the/],
   // G3 part 3b: a pool of some teams' or positions' players ("Forwards only": "everyone drafts 3, forwards only").
   [/^(.+) only$/, (m) => new RegExp(`, ${esc(m[1])} only`, 'i')],
-  [/^(Draftees|Swaps|Pickups|Replacements) score/, /draft|swap|pickup|replacement/i],
+  [/^(Draftees|Swaps|Add\/drops|New people|Replacements) score/, /draft|swap|add\/drop|new (person|people)|replacement/i],
   [/^Finale picks$/, /final three and the winner/],
   [/^\d+ (life|lives)$/, /li(fe|ves)/],
   [/wrong picks? forgiven$/, /forgiven|wrong pick/i],

@@ -97,9 +97,9 @@ export function watchAction(show: ShowData): { kind: "reveal" | "watched" | "pac
   const sport = show.header?.show.kind === "sport";
   const waits = (m: ShowData["moves"][number]) => !m.late && (show.play?.find((g) => g.leagueId === m.leagueId)?.revealFirst ?? null) != null;
   if (up) return { kind: up.play ? "reveal" : "watched", n: up.n, primary: !sport && up.play && show.moves.filter(isRequired).every(waits) };
-  // At your own pace: yellow once your move for it is in, nothing else is due, and no waiver moment asks you to wait.
+  // At your own pace: yellow once your move for it is in and nothing else is due.
   const pace = paceReveal(show);
-  if (pace) return { kind: "pace", n: pace.n, primary: !sport && pace.moved && !pace.waits && stripState(show)?.tone !== "due" };
+  if (pace) return { kind: "pace", n: pace.n, primary: !sport && pace.moved && stripState(show)?.tone !== "due" };
   // Watch along while it's on, unless you've watched it already (E3: after the finale it still offered Watch along).
   const seen = knownMark(show);
   if (show.upNext?.live && (show.following || show.plays) && !(seen != null && seen >= show.upNext.number)) return { kind: "live", n: show.upNext.number, primary: false };
@@ -208,8 +208,7 @@ export function ProgressControl({
   const sport = show.header?.show.kind === "sport";
   const revealWord = sport ? "Show" : "Reveal";
   const toWatch = !sport && action && action.kind !== "live" && seen != null && action.n <= Math.max(latest, seen + 1) ? (action.kind === "pace" ? action.n : seen + 1) : null;
-  // A waiver moment that asks you to wait for the others is what's next, not the episode.
-  const watchYellow = !moveFirst && !(action?.kind === "pace" && pace?.waits) && !(toWatch != null && watchingIt(show, toWatch));
+  const watchYellow = !moveFirst && !(toWatch != null && watchingIt(show, toWatch));
   if (compact) {
     // One action, the same one the tall control has (the behind question's Yes is the reveal's own ask here).
     const act = !ready ? (

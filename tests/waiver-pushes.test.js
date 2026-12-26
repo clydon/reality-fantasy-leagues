@@ -1,15 +1,13 @@
 // Mid-season waivers, phase 3 (docs/PLAN-midseason-waivers.md; the canvas's board 11): who hears what
-// when a week processes, the reminders six hours before, the hourly job (db/waivers.js), the alert
-// strip's pickup item and Overview's status plate. Same league as tests/waivers.test.js: Couch Crew
-// after Episode 3, where Sam lost Jelly. Run with `npm test`.
+// when a week processes and when a window opens, the reminder six hours before one runs, and the hourly
+// job (db/waivers.js). A sport's; what a show says is tests/pick-settled.test.js. Same league as tests/waivers.test.js: Couch Crew after
+// Episode 3, where Sam lost Jelly. Run with `npm test`.
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const path = require("path");
-const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 const S = require("../src/lib/game/state-logic.js");
 const WP = require("../src/lib/server/waiver-pushes.js");
-const { actionItems } = require("../src/lib/game/action-items.js");
 const { runWaivers } = require("../db/waivers.js");
+require("./helpers/keeps-weeks").keepWeeks(); // a waiver week is a sport's now
 const W = S.WaiverLogic;
 
 const HOUR = 3600e3;
@@ -104,9 +102,8 @@ test("processed: names to those who've revealed, the same words to those who hav
   W.process(quiet, {}, { now: PROCESS_AT });
   const q = WP.processedMessages(quiet, W.current(quiet), "Couch Crew", PEOPLE).map((m) => m.userId);
   assert.ok(!q.includes("u-dee"));
-  // Sam made no claim and is still owed: told to use free agency.
-  const samQ = WP.processedMessages(quiet, W.current(quiet), "Couch Crew", PEOPLE).find((m) => m.userId === "u-sam");
-  assert.equal(samQ.message.title, "Couch Crew: still someone to replace");
+  // Sam put nothing in and got nobody: nothing either.
+  assert.ok(!q.includes("u-sam"));
   assert.ok(q.includes("u-josie"));
 });
 
@@ -126,7 +123,7 @@ test("the waiver clock's times read in the season's zone", () => {
   assert.equal(WP.clock(new Date(PROCESS_AT).toISOString(), "America/New_York", false), "8:00 PM EDT");
 });
 
-// Just enough of pg's Pool for the job and the reminders: the league above, four members, the log.
+// Just enough of pg's Pool for the job and the reminder: the league above, four members, the log.
 function fakePool(state, { seen = { sam: 3, kim: 3, josie: 2, dee: 3 } } = {}) {
   const logged = new Set();
   const writes = [];
@@ -168,28 +165,33 @@ function fakePool(state, { seen = { sam: 3, kim: 3, josie: 2, dee: 3 } } = {}) {
 }
 const quietLog = () => {};
 
-test("six hours before: owed with no claim, and not revealed; once each; not after an undo", async () => {
+test("six hours before: whoever hasn't revealed the week is told to first, once; nobody else, and nobody after an undo", async () => {
   const s = opened();
   const pool = fakePool(s);
   const lg = { id: "L1", name: "Couch Crew", state: s };
   assert.equal(await WP.remindWaivers(pool, lg, PROCESS_AT - 7 * HOUR, { log: quietLog }), 0);
-  const sent = await WP.remindWaivers(pool, lg, PROCESS_AT - 5 * HOUR, { log: quietLog });
-  // Episode 3's week is a swap window too, and a full team with its swap unused hears nothing: optional is never a push (2026-12-23).
+  // Josie's on Episode 2. Everybody else could add and drop, and hears nothing: optional is never a push (the user, 2026-12-23).
   assert.ok(W.isWindow(W.current(s)));
-  assert.equal(sent, 2);
-  assert.deepEqual([...pool.logged].sort(), ["u-josie|L1|waiverReveal|3", "u-sam|L1|waiverPickup|3"]);
+  const lines = [];
+  assert.equal(await WP.remindWaivers(pool, lg, PROCESS_AT - 5 * HOUR, { log: (l) => lines.push(l) }), 1);
+  assert.deepEqual([...pool.logged], ["u-josie|L1|waiverReveal|3"]);
+  assert.match(lines[0], /^u-josie -- Ep 3 waivers close at 8:00 PM EDT: Couch Crew · Reveal Ep 3 first to claim$/);
   assert.equal(await WP.remindWaivers(pool, lg, PROCESS_AT - 4 * HOUR, { log: quietLog }), 0);
 
-  // Sam's claim is in: nothing for Sam.
-  const s2 = opened();
-  W.setClaimsIn(s2, W.current(s2), ["sam"]);
-  const p2 = fakePool(s2);
-  await WP.remindWaivers(p2, { id: "L1", name: "Couch Crew", state: s2 }, PROCESS_AT - 5 * HOUR, { log: quietLog });
-  assert.deepEqual([...p2.logged], ["u-josie|L1|waiverReveal|3"]);
-
   // Held after an undo: no time to remind about.
-  W.current(s2).hold = true;
-  assert.equal(await WP.remindWaivers(fakePool(s2), { id: "L1", name: "Couch Crew", state: s2 }, PROCESS_AT - 5 * HOUR, { log: quietLog }), 0);
+  W.current(s).hold = true;
+  assert.equal(await WP.remindWaivers(fakePool(s), lg, PROCESS_AT - 5 * HOUR, { log: quietLog }), 0);
+});
+
+test("a show's game has no week to be reminded of, one it still had open as it went over included", async () => {
+  const kind = S.AsYouGoLogic.kind;
+  S.AsYouGoLogic.kind = () => true;
+  try {
+    const s = opened();
+    assert.equal(await WP.remindWaivers(fakePool(s), { id: "L1", name: "Couch Crew", state: s }, PROCESS_AT - 5 * HOUR, { log: quietLog }), 0);
+  } finally {
+    S.AsYouGoLogic.kind = kind;
+  }
 });
 
 test("the hourly job processes a week whose time has come, writes it, and announces it once", async () => {
@@ -207,7 +209,7 @@ test("the hourly job processes a week whose time has come, writes it, and announ
   assert.equal(r.steps, 1);
   assert.equal(pool.writes.length, 1);
   assert.equal(W.current(pool.writes[0]).phase, "processed");
-  assert.ok(r.announced >= 2, "Sam (still owed) and Josie (not revealed) hear about it");
+  assert.ok(r.announced >= 2, "Josie (not revealed) and whoever has a swap left hear about it");
   assert.ok(lines.some((l) => l.includes("u-josie -- Couch Crew: waivers ran")));
 
   // Nothing new an hour later: no second announcement.
@@ -225,27 +227,6 @@ test("--dry changes nothing", async () => {
   assert.equal(r.steps, 1);
   assert.equal(pool.writes.length, 0);
   assert.equal(pool.logged.size, 0);
-});
-
-test("the alert strip: someone to replace with no claim in, never before you've revealed", () => {
-  const s = opened();
-  const [it] = actionItems(s, "sam", 3).filter((x) => x.kind === "pickup");
-  assert.equal(it.text, "Replace Jelly");
-  assert.equal(it.drop, "jelly");
-  assert.equal(it.by, new Date(PROCESS_AT).toISOString());
-  assert.equal(it.detail, "first choice, then backups");
-  assert.equal(actionItems(s, "sam", 2).filter((x) => x.kind === "pickup").length, 0, "not revealed");
-  assert.equal(actionItems(s, "sam", null).filter((x) => x.kind === "pickup").length, 1, "sees results as they come");
-  assert.equal(actionItems(s, "kim", 3).filter((x) => x.kind === "pickup").length, 0, "owed nothing");
-  W.setClaimsIn(s, W.current(s), ["sam"]);
-  assert.equal(actionItems(s, "sam", 3).filter((x) => x.kind === "pickup").length, 0, "claim in");
-
-  // Free agency, still owed: until airtime.
-  const fa = opened();
-  W.process(fa, {}, { now: PROCESS_AT });
-  const [f] = actionItems(fa, "sam", 3).filter((x) => x.kind === "pickup");
-  assert.equal(f.drop, "jelly");
-  assert.equal(f.by, new Date(EP4_AIRS).toISOString());
 });
 
 test("the spoiler view drops who was nudged", () => {
@@ -279,8 +260,6 @@ test("window open: the sheet's line to the rotation, no names, reveal first if y
   assert.equal(msgs["u-josie"].title, msgs["u-sam"].title, "the same line, revealed or not");
   assert.equal(msgs["u-josie"].body, "Couch Crew: claims due Mon 8:00 PM EDT. Reveal Episode 3 first to make yours.");
   assert.doesNotMatch(JSON.stringify(msgs), NAMES);
-  // The sheet (and the commissioner's plate) say it the same way: waivers-words.ts re-exports this line.
-  assert.equal(jiti("../src/lib/game/waiver-sentences.ts").windowLine(s, period), line);
 });
 
 test("window changed: told again only if the line or the deadline moved", () => {

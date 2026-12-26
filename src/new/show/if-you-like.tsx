@@ -2,11 +2,10 @@
 
 import { useState } from "react";
 import { ChevronRight, X } from "lucide-react";
+import type { PickTurn } from "@/lib/game/pick-view";
 import { epName, unbroken } from "@/lib/game/show-words";
 import { lockTime } from "../clock";
 import { likesApi, useAfterCouch, useLikes, useSeasonWaivers, waivers, type Like, type WaiverWeek } from "../data";
-import { NavLink, useNav } from "../nav";
-import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
 import { useAction } from "../ui/busy";
 import { Sheet } from "../ui/sheet";
@@ -14,39 +13,28 @@ import { toast } from "../ui/toast";
 import { openCall } from "./calls";
 import { showLabel } from "./react";
 import { openPick } from "./replace/open";
-import { placesLeft, whenOf } from "./replace/turn";
+import { placesIn, placesLeft, whenOf } from "./replace/turn";
 import { openTrivia } from "./trivia";
 import { playsWaivers } from "./waivers";
 
 // If you like (docs/design-round/games-due-spec.md; the user, 2026-12-23: "that includes optional things like waivers. We just don't want things
 // to become noise so optional things could maybe be disposable"). What you may do and lose nothing by leaving, in one line under what's due: no
-// fill, no colour, no count of its own, never a push. Its × puts it away for that window, on your account, everywhere it's said, with Undo; the
-// game's own card has it then, and its Waivers page always does. The next window brings it back; three put away in a row with none used, and it
-// stops coming up by itself until you use one (season-waivers.ts `window.away`, likes.ts putAway). A place of yours that's empty is never here:
-// that's due.
+// fill, no colour, no count of its own, never a push. Its × puts it away till the next one, on your account, everywhere it's said, with Undo; the
+// game's own page always has it. Three put away in a row with none used, and it stops coming up by itself until you use one (season-waivers.ts
+// swapAway, likes.ts putAway). A place of yours that's empty is never here: that's due.
 //
 // One line whatever's in it (BACKLOG 869): an optional swap, this week's trivia, the next episode's calls. Two or more, it says how many and
 // which, and the tap lists them, each with its own ×. Trivia and calls only for somebody who's done one here, or whose couch has done this one.
 
-/** The optional swaps to say over the games: open now, yours to use, not put away, and nothing due in that game's waivers. */
-export const likes = (games: WaiverWeek[]) => games.filter((g) => g.window?.left && !g.window.away && g.closes && g.revealFirst === null && !g.replace.length);
-
-/** The same in a game that replaces as you go: a swap of yours left, nothing of yours to fill, not put away. */
+/** The swaps to say over the games: yours to use now, nothing of yours to fill, not put away. */
 export const swapsNow = (games: WaiverWeek[]) => games.filter((g) => g.turn?.open && g.turn.swaps?.left && !g.turn.swaps.away && !placesLeft(g.turn).length);
 
-/** The line's words: what, how many games when it's more than one, a reason for somebody who uses it, until when. */
-export function likeWords(open: WaiverWeek[]): { what: string; why: string | null; until: string } {
-  const until = lockTime(Math.min(...open.map((g) => Date.parse(g.closes!))));
-  const one = open.length === 1 ? open[0] : null;
-  const what = one ? `swap a player in ${one.name}` : `swap a player in ${open.length} games`;
-  // Somebody who has swapped before hears what makes it worth a look: who's free with more points than their lowest still in.
-  const better = open.flatMap((g) => {
-    if (!g.window?.uses) return [];
-    const low = g.team.filter((f) => f.out == null).sort((a, b) => a.points - b.points)[0];
-    const n = low ? g.free.filter((f) => f.points > low.points).length : 0;
-    return low && n ? [{ low, n }] : [];
-  })[0];
-  return { what, why: better ? `${better.n} free ${better.n === 1 ? "has" : "have"} more points than ${better.low.name.split(" ")[0]}` : null, until };
+/** For somebody who's swapped before, what makes it worth a look: who's free with more points than the fewest on their team. */
+export function swapWhy(turn: PickTurn): string | null {
+  const low = turn.swaps?.uses ? [...turn.team].sort((a, b) => a.points - b.points)[0] : null;
+  const theirs = new Set(placesIn(turn).map((p) => p.now!.id));
+  const n = low ? turn.free.filter((f) => f.points > low.points && !theirs.has(f.id)).length : 0;
+  return low && n ? `${n} free ${n === 1 ? "has" : "have"} more points than ${low.name}` : null;
 }
 
 /** Trivia and calls, in the line on their own, among others, and in the list. */
@@ -67,15 +55,13 @@ interface Item {
   title: string;
   /** The game it's in, a reason to look, until when. */
   line: (string | null)[];
-  href?: string;
-  go?: () => void;
+  go: () => void;
   away: (on: boolean) => Promise<unknown>;
 }
 
-export function IfYouLike({ show, className = "px-4 pt-2", swapsOnly = false }: { show: ShowData; className?: string; /** On Waivers' own row: its swaps, and nothing else. */ swapsOnly?: boolean }) {
+export function IfYouLike({ show, className = "px-4 pt-2", swapsOnly = false }: { show: ShowData; className?: string; /** On Tonight: its swaps, and nothing else. */ swapsOnly?: boolean }) {
   const seasonId = show.header?.seasonId ?? "";
   const couchId = show.couch?.id ?? null;
-  const nav = useNav();
   const plays = playsWaivers(show);
   const wv = useSeasonWaivers(seasonId, couchId, plays);
   const more = !swapsOnly && !!seasonId && show.header?.show.kind !== "sport" && !show.readOnly;
@@ -91,27 +77,14 @@ export function IfYouLike({ show, className = "px-4 pt-2", swapsOnly = false }: 
   // Drawn once, whole: never one that turns into two as the second read lands.
   if ((plays && wv.isPending) || (more && lk.isPending)) return null;
   const items: Item[] = [];
-  const swaps = likes(wv.data?.games ?? []);
-  if (swaps.length) {
-    const w = likeWords(swaps);
-    items.push({
-      key: "swap",
-      what: w.what,
-      short: "a swap",
-      title: "Swap a player",
-      line: [swaps.length < 3 ? listed(swaps.map((g) => g.name)) : `${swaps.length} games`, w.why, `until ${w.until}`.replace(/(\d) ([AP]M)/, "$1 $2")],
-      href: `${paths.showPage(seasonId, "waivers")}${swaps.length === 1 ? `?game=${swaps[0].leagueId}` : ""}`,
-      away: (on) => waivers.away(seasonId, swaps.map((g) => ({ leagueId: g.leagueId, periodId: g.period!.id })), on),
-    });
-  }
-  // As you go (replace/): one of yours for somebody free, right here: who goes, then who comes in.
+  // One of yours for somebody free, right here (replace/): who goes, then who comes in.
   for (const g of swapsNow(wv.data?.games ?? []))
     items.push({
       key: "swap",
       what: `swap a player in ${g.name}`,
       short: "a swap",
       title: "Swap a player",
-      line: [g.name, `until ${whenOf(g.turn!, show.words).until}`.replace(/(\d) ([AP]M)/, "$1 $2")],
+      line: [g.name, swapWhy(g.turn!), `until ${whenOf(g.turn!, show.words).until}`.replace(/(\d) ([AP]M)/, "$1 $2")],
       go: () => openPick({ leagueId: g.leagueId, swap: true }),
       away: (on) => waivers.away(seasonId, [{ leagueId: g.leagueId, periodId: `swap:${g.turn!.after}` }], on),
     });
@@ -143,15 +116,9 @@ export function IfYouLike({ show, className = "px-4 pt-2", swapsOnly = false }: 
   return (
     <section data-if-you-like={items.length} className={className}>
       <div className="flex items-center">
-        {one?.href ? (
-          <NavLink href={one.href} className={line}>
-            {body}
-          </NavLink>
-        ) : (
-          <button type="button" onClick={() => (one ? one.go!() : setList(true))} className={line}>
-            {body}
-          </button>
-        )}
+        <button type="button" onClick={() => (one ? one.go() : setList(true))} className={line}>
+          {body}
+        </button>
         <Away items={items} />
       </div>
       <Sheet open={list && items.length > 1} onOpenChange={(o) => !o && close()} title="If you like">
@@ -162,8 +129,7 @@ export function IfYouLike({ show, className = "px-4 pt-2", swapsOnly = false }: 
                 type="button"
                 onClick={() => {
                   close();
-                  if (x.href) nav.push(x.href);
-                  else x.go!();
+                  x.go();
                 }}
                 className={`nd-press min-h-14 min-w-0 flex-1 py-2.5 text-left ${gone.includes(x.key) ? "text-muted-foreground" : ""}`}
               >

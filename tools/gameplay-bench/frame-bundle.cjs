@@ -55,5 +55,5 @@ function responses(base,m,theme='night'){
  return {schemaVersion:1,dataset:m.datasetId,capturedAt:new Date(m.now).toISOString(),context:ctx,provenance:m.provenance,responses};
 }
 /** Own-pace pace line the games route adds beside a production gameView (as the pilot always has). */
-function paceOf(view,people,marks,viewerId,last,catchingUp){return {others:people.filter(p=>p.id!==viewerId).map(p=>({name:p.name,week:catchingUp(p)?marks[p.id]+1:null})),last,team:null,draft:null,gather:null};}
+function paceOf(view,people,marks,viewerId,last,catchingUp){return {others:people.filter(p=>p.id!==viewerId).map(p=>({name:p.name,week:catchingUp(p)?marks[p.id]+1:null})),last,team:null,draft:null};}
 module.exports={responses,paceOf,clone};

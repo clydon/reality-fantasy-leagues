@@ -13,8 +13,6 @@
 //      is ever reachable (elementFromPoint at its centre lands elsewhere) while a sheet or the gap is up;
 //   3. the end: no sheet, "All set for Ep 6", the strip no longer due, still on Tonight, never the game page or Waivers;
 //   4. a way out at every step: a run started from a card's yellow chip ends on the sheet's X, on Tonight (--only=out).
-// On today's master the strip opens the moves list and the replacement's row goes to the Waivers page (and an own-pace game of
-// questions to its game page, `?to=move`): steps 1 and 2 fail there.
 //
 //   BASE=http://localhost:3027 node scripts/dev-test/check-moves-run.js [--width=390] [--keep] [--only=run|out] [--frames=<dir>]
 // --frames saves the run's first views for a story: <dir>/run-1.png .. run-3.png (each sheet), run-gap-1.png (between sheets),
@@ -76,9 +74,9 @@ const revealReachable = (p) =>
 /** Makes the move in whichever sheet is up, then saves it. */
 async function makeMove(p) {
   const dialog = p.locator('[role="dialog"]:visible').last();
-  if (await dialog.locator("[data-wv-picker]").count()) {
-    await dialog.locator("[data-fa]").first().click();
-    await dialog.locator("[data-wv-save]").click();
+  if (await dialog.locator("[data-pick-someone]").count()) {
+    await dialog.locator("[data-free] [data-pick]").first().click();
+    await dialog.locator("[data-pick-done]").click();
     return "replacement";
   }
   if (await dialog.locator("[data-pick]").count()) {

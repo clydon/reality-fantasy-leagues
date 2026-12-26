@@ -132,7 +132,7 @@ export function teamFaces(cast: Cast[], ids: string[], through: number, name: (c
 /** A move on a card: what it is, until when, and its way in. */
 export interface CardMove {
   key: string;
-  kind: YourMove["kind"] | "now" | "pace-draft" | "pace-team" | "pace-waivers";
+  kind: YourMove["kind"] | "now" | "pace-draft" | "pace-team";
   title: string;
   line: string;
   /** Its button's words; null: nothing to open. */
@@ -142,7 +142,7 @@ export interface CardMove {
   set: boolean;
   /** An optional extra (an add/drop window) beside the week's own move. */
   optional: boolean;
-  /** A pick's face, a claim's two (the one leaving greyed). */
+  /** A pick's face; who's out, greyed. */
   faces: string[];
   out: string[];
   go: YourMove["go"] | { start: "draft" } | { sheet: "team" } | { editor: true };
@@ -150,9 +150,9 @@ export interface CardMove {
 
 const list = (xs: string[]) => (xs.length < 3 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 
-/** An own-pace game's moment before (or between) episodes: drafting together, picking your team, waivers everyone waits for
- *  (GameView.pace; pace-plate.tsx has the sport's plates). Null when it has none. */
-export function paceMove(g: Pick<GameView, "pace" | "catchUp" | "yourRole" | "archived">, ep: (n: number) => string, o: { draftHref: string; waiversHref: string; /** What yours is called ("teams" where the show's people are teams: show-words.ts yourTeam). */ own?: "team" | "teams" }): CardMove | null {
+/** An own-pace game's moment before its first episode: drafting together, or picking your team (GameView.pace; pace-plate.tsx has the
+ *  sport's plates). Null when it has none. */
+export function paceMove(g: Pick<GameView, "pace" | "catchUp" | "yourRole" | "archived">, ep: (n: number) => string, o: { draftHref: string; /** What yours is called ("teams" where the show's people are teams: show-words.ts yourTeam). */ own?: "team" | "teams" }): CardMove | null {
   const p = g.pace;
   if (!p || g.archived) return null;
   const week = g.catchUp?.week ?? 1;
@@ -170,13 +170,6 @@ export function paceMove(g: Pick<GameView, "pace" | "catchUp" | "yourRole" | "ar
     return { ...base, key: "pace", kind: "pace-draft", title: hat ? "The teams aren't drawn yet" : bids ? "The bidding isn't open yet" : "Draft together", line: `Whoever started the game ${hat ? "draws them" : bids ? "opens it" : "starts the draft"}, once you're all here`, action: "Draft room", due: false, go: { href: o.draftHref } };
   }
   if (p.team) return { ...base, key: "pace", kind: "pace-team", title: `Pick your ${o.own ?? "team"}`, line: `${p.team.need} from who was still in before ${ep(week)}, yours for the whole game`, action: "Pick", go: { sheet: "team" } };
-  if (p.gather) {
-    const lost = list(p.gather.lost.map((l) => `${firstName(l.name)} went home from ${l.yours ? "your" : `${l.team}'s`} team`));
-    // Nobody of yours left: theirs to choose, nothing of yours is due.
-    if (p.gather.open && !p.gather.lost.some((l) => l.yours)) return { ...base, key: "pace", kind: "pace-waivers", title: `Replacements after ${ep(p.gather.episode)}`, line: `${lost}. You find out once everyone has chosen`, action: "See", due: false, go: { href: o.waiversHref } };
-    if (p.gather.open) return { ...base, key: "pace", kind: "pace-waivers", title: "Everyone's here: choose who comes in", line: `${lost}. You find out once everyone has chosen`, action: "Choose", go: { href: o.waiversHref } };
-    return { ...base, key: "pace", kind: "pace-waivers", title: `Replacements after ${ep(p.gather.episode)}`, line: `${lost}. Wait for ${list(p.gather.waiting)} before you watch on, so it's fair`, action: null, due: false, go: { href: o.waiversHref } };
-  }
   return null;
 }
 
@@ -267,39 +260,4 @@ export function nightCell(last: LastM, x: { kind: string; money?: boolean; calls
   if (x.calls != null) return cell(x.calls ? signed(x.calls) : "0", `${num(x.calls)} right`);
   if (w === "Won it") return cell("Won", "won the episode");
   return cell(x.money ? w.replace(/^([+−]?)/, "$1$$") : w);
-}
-
-// ---------- Tonight's one row ----------
-
-/**
- * What waits on a reveal, on the card that asks "Seen it?" (seen-it.tsx): the replacements due before long, in one line however many
- * games have them (a line a game pushed the question's own buttons and everything due below the first view). One game by its name:
- * "Couch Cup · choose replacements by" Tue 8 PM "· 1 spot to fill so far"; several: "Choose replacements by" Tue 8 PM "· 4 games" (the
- * spots across them said nothing: the cold read's "4 games · 1 spot"); not all by one time, the first. `at`: the time, said in bold
- * between the two.
- */
-export function seenStakes(games: { name: string; closes: string; soFar: number; swaps: number }[]): { lead: string; at: string; rest: string } | null {
-  if (!games.length) return null;
-  const spots = games.reduce((n, g) => n + g.soFar, 0);
-  const swaps = games.filter((g) => g.swaps > 0).length;
-  const by = [...games].sort((a, b) => Date.parse(a.closes) - Date.parse(b.closes));
-  const one = games.length === 1;
-  const verb = spots ? "choose replacements" : "choose any replacements";
-  return {
-    lead: `${one ? `${games[0].name} · ${verb}` : `C${verb.slice(1)}`} by `,
-    at: by[0].closes,
-    rest: [one ? null : by.every((g) => g.closes === by[0].closes) ? `${games.length} games` : `the first of ${games.length} games`, one && spots ? `${plural(spots, "spot")} to fill so far` : null, swaps ? (one ? `you can swap up to ${games[0].swaps} too` : "you can swap players too") : null].filter(Boolean).map((x) => ` · ${x}`).join(""),
-  };
-}
-
-/** Someone behind: the games whose replacements are due before they've caught up, one row: "Choose replacements by Tue 8 PM · 3 games" /
- *  "2 spots to fill so far · watch Ep 7 first"; with none owed yet, the time alone. */
-export function waiversAheadWords(games: { name: string; soFar: number; window: number | null; revealFirst: number }[], when: string, ep: (n: number) => string): { title: string; line: string } {
-  const spots = games.reduce((n, g) => n + (g.soFar || 0), 0);
-  const swaps = games.reduce((n, g) => n + (g.window ?? 0), 0);
-  const first = Math.min(...games.map((g) => g.revealFirst));
-  return {
-    title: `${spots ? "Choose replacements" : "Any replacements"} by ${when} · ${games.length === 1 ? games[0].name : `${games.length} games`}`,
-    line: [spots ? `${plural(spots, "spot")} to fill so far` : null, swaps ? `you can swap up to ${swaps} too` : null, `watch ${ep(first)} first`].filter(Boolean).join(" · "),
-  };
 }

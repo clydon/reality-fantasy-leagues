@@ -4,9 +4,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const S = require("../src/lib/game/state-logic.js");
-const { syncWaivers, saveClaim, openWindow } = require("../src/lib/server/waivers.js");
+const { syncWaivers, saveClaim, readAsks, openWindow } = require("../src/lib/server/waivers.js");
+const WP = require("../src/lib/server/waiver-pushes.js");
 const { runWaivers } = require("../db/waivers.js");
-const { HOUR, T0, airs, league, play, own, lineup, picked } = require("./helpers/as-you-go-world");
+const { HOUR, T0, airs, league, single, play, own, lineup, picked, paced, WIN } = require("./helpers/as-you-go-world");
 const A = S.AsYouGoLogic, W = S.WaiverLogic;
 
 /** The league, and the claims beside it. */
@@ -56,21 +57,23 @@ async function open(s, claims = {}, at = T0) {
 }
 const asked = (s, who, after = 3) => (A.window(s, who, null, T0 + HOUR) ? A.open(s, who, after).lossIds : null);
 
-test("what somebody had claimed is their pick, theirs to change; whoever hadn't claimed is asked", async () => {
+test("what somebody had claimed is their pick, said to them once and theirs to change; whoever hadn't claimed is asked", async () => {
   const s = league({ through: 3, out: { 3: ["c0"] } });
   const pool = await open(s, { ann: [["c0", "c11"], ["c0", "c12"]] });
+  const was = WP.settledSoFar(s);
   await syncWaivers(pool, "L1", s, T0 + HOUR);
   assert.equal(W.periods(s).length, 0, "no week, and none to come");
   assert.equal(pool.claims.size, 0);
   assert.deepEqual(A.made(s, "ann", 3).map((tx) => [tx.droppedCastawayId, tx.addedCastawayId, tx.via, tx.periodId]), [["c0", "c11", "pick", undefined]]);
+  assert.deepEqual(WP.justSettled(was, s).map((x) => [x.playerId, WP.settledMessage(s, x).title]), [["ann", "c11’s in for c0"]]);
   assert.deepEqual(lineup(s, 4, "ann"), ["c11", "c1", "c2"], "in the place they came in for");
   assert.deepEqual(asked(s, "bo"), ["c0"]);
   picked(A.take(s, "ann", 3, "c0", "c12"));
   assert.ok(own(s, "ann").includes("c12"));
-  // Once: the next write moves nothing.
-  const log = JSON.stringify(s.midSeason.log);
+  // Once: the next write says and moves nothing.
+  const now = WP.settledSoFar(s);
   await syncWaivers(pool, "L1", s, T0 + 2 * HOUR);
-  assert.equal(JSON.stringify(s.midSeason.log), log);
+  assert.deepEqual(WP.justSettled(now, s), []);
 });
 
 test("a place left empty from before is asked about, never filled behind anybody; whoever still hasn't picked as the next one starts gets the best one free", async () => {
@@ -110,6 +113,34 @@ test("a window opened by hand in a game that replaces nobody: what was asked for
   });
   await syncWaivers(pool, "L1", s, T0 + HOUR);
   assert.deepEqual([W.current(s), own(s, "ann")], [null, ["c11", "c12", "c2", "c3", "c4"]]);
+});
+
+test("one of a kind, live: a claim waits its turn, with who they'd have instead, and it's whoever's behind who goes first, asked or not", async () => {
+  const s = single({ through: 3, out: { 3: ["c0", "c3", "c6"] }, points: { 1: [["c4", WIN]], 2: [["c7", WIN], ["c7", WIN], ["c12", WIN]] } });
+  const pool = await open(s, { bo: [["c3", "c9"]], cy: [["c6", "c9"], ["c6", "c10"]] });
+  await syncWaivers(pool, "L1", s, T0 + HOUR);
+  assert.deepEqual(s.midSeason.log, [], "Ann, who's behind, hasn't picked");
+  assert.deepEqual(await readAsks(pool, "L1", 3), { bo: [{ dropId: "c3", adds: ["c9"] }], cy: [{ dropId: "c6", adds: ["c9", "c10"] }] });
+  assert.deepEqual([asked(s, "ann"), A.waitsFor(s, "bo", 3, T0 + HOUR)[0].first], [["c0"], ["ann"]]);
+  const was = WP.settledSoFar(s);
+  picked(A.take(s, "ann", 3, "c0", "c12"));
+  await syncWaivers(pool, "L1", s, T0 + 2 * HOUR);
+  assert.deepEqual(WP.justSettled(was, s).map((x) => WP.settledMessage(s, x)), [{ title: "c9’s in for c3", beat: null }, { title: "c10’s in for c6", beat: "bo picked c9 first" }]);
+});
+
+test("at your own pace, one of a kind: a claim made ahead of the others is taken at the episode its own person is on", async () => {
+  // Everybody's reached 5, where c0 (Ann's) went; Bo, on 7, lost c3 there too, and the week only ever ran at 5.
+  const s = paced({ out: { 5: ["c0", "c3"], 6: ["c12"] }, points: {}, marks: { ann: 5, bo: 7, cy: 5 }, one: true });
+  const pool = fakePool(s), now = Date.now();
+  await before(async () => {
+    await syncWaivers(pool, "L1", s, now);
+    for (const [who, pairs] of Object.entries({ bo: [["c3", "c12"], ["c3", "c9"]] })) assert.equal((await saveClaim(pool, "L1", s, who, { pairs: pairs.map(([dropId, addId]) => ({ dropId, addId })) }, `u-${who}`)).error, undefined);
+  });
+  assert.deepEqual([W.current(s).episode, W.current(s).phase], [5, "open"]);
+  await syncWaivers(pool, "L1", s, now + HOUR);
+  // (c12 has gone by the episode Bo's on, so it's who they'd put after.)
+  assert.deepEqual(A.made(s, "bo", 7).map((tx) => [tx.droppedCastawayId, tx.addedCastawayId, tx.via]), [["c3", "c9", "pick"]]);
+  assert.deepEqual([W.current(s), A.open(s, "ann", 5).lossIds], [null, ["c0"]]);
 });
 
 test("turned on in the middle of a season: everybody with a place empty is asked, and it starts again if it's turned off and on", async () => {
@@ -155,10 +186,13 @@ test("a lineup that had been short is full again once somebody's come in", () =>
   assert.deepEqual(lineup(s, 4, "ann"), ["c0", "c1", "c11"]);
 });
 
-test("the hourly job hands it over too, whoever it finds first", async () => {
+test("the hourly job hands it over too, whoever it finds first, and tells them once", async () => {
   const s = league({ through: 3, out: { 3: ["c0"] } });
   const pool = await open(s, { ann: [["c0", "c11"]] });
-  await runWaivers(pool, { now: T0 + HOUR, log: () => {} });
+  const lines = [], go = (now) => runWaivers(pool, { now, log: (l) => lines.push(l) });
+  assert.equal((await go(T0 + HOUR)).announced, 1);
   assert.ok(own(pool.state, "ann").includes("c11"));
   assert.equal(pool.state.midSeason.turns.since, 3);
+  assert.ok(lines.some((l) => /u-ann .*c11’s in for c0/.test(l)), lines.join("\n"));
+  assert.equal((await go(T0 + 2 * HOUR)).announced, 0);
 });

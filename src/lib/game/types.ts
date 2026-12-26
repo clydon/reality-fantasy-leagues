@@ -868,6 +868,10 @@ export interface MidSeasonLogEntry {
   via?: "waivers" | "freeAgency" | "auto" | "ir" | "pick" | "for";
   /** Whose doing it was, where it was a friend's for them: their player id. */
   by?: string;
+  /** One-of-a-kind teams, live (AsYouGoLogic.settle): it was picked while somebody who goes first still could, and settled after; and whoever they'd have had
+   * sooner, with who had them by then. */
+  waited?: true;
+  passed?: { castawayId: string; byPlayerId: string | null }[];
   /** The waiver week it belongs to. */
   periodId?: string;
   /** A stock market (step A10 part 3c): what the move sold for and paid, at the prices then, and its fee (the cash ledger). */
@@ -880,6 +884,28 @@ export interface MidSeasonLogEntry {
     added: { acquiredVia?: string | null } | null;
     dropped: { replenishClaimed?: boolean; formerOwnerId?: string | null; departedVia?: string | null } | null;
   };
+}
+
+/** One-of-a-kind teams, live: whose turn it is after an episode somebody's lost somebody in (AsYouGoLogic, "One of a kind, live"). Public but for who
+ *  anybody's picked and is waiting for (waiver_claims, as a week's claims are); taken out of the copy of whoever hasn't seen that episode. */
+export interface PickQueue {
+  after: number;
+  /** When it opened (ISO): its results came in. */
+  at: string;
+  /** Everybody who can move, whoever goes first first, as things stood then. */
+  order: string[];
+  /** Who's picked and is waiting: the places they've picked for, and how many swaps they've asked for. */
+  in: Record<string, { out: string[]; swaps: number }>;
+  /** Swaps that didn't happen: whose, who stays, whoever they'd wanted and who had them first. */
+  stayed?: { playerId: string; castawayId: string; wanted?: string; byPlayerId?: string | null }[];
+}
+/** A pick that's waiting: for whom (somebody out, or, a `swap`, somebody still in), whoever they want and whoever they'd have instead, and a friend whose doing
+ *  it was. */
+export interface PickAsk {
+  dropId: string;
+  swap?: boolean;
+  adds: string[];
+  by?: string | null;
 }
 
 export type ReplaceRule = "always" | "whenShort" | "windows" | "never";
@@ -1027,6 +1053,8 @@ export interface LeagueState {
     priority?: string[];
     /** Waivers: every waiver week, oldest first. */
     waivers?: { periods: WaiverPeriod[] };
+    /** One-of-a-kind teams, live: whose turn it is to pick someone new. */
+    queue?: PickQueue;
     /** A game that replaces as you go: the rule it's going by, and the episode its first turn is after (null: from the start). A place empty before that is never filled behind anybody
      *  (StateLogic.AsYouGoLogic.keepSince). */
     turns?: { by: string; since: number | null };

@@ -7,20 +7,23 @@ const assert = require("node:assert/strict");
 const S = require("../src/lib/game/state-logic.js");
 const Bots = require("../src/lib/game/bot-logic.js");
 const { actionItems } = require("../src/lib/game/action-items.js");
+const path = require("path");
+const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
+const { rosterAtEpisode } = jiti("../src/lib/game/active-roster-rows.ts");
 const { HOUR, T0, airs, league, play, own, lineup, perEpisode, picked, WIN, WON, paced, OUT, POINTS } = require("./helpers/as-you-go-world");
 const A = S.AsYouGoLogic;
 const W = S.WaiverLogic;
 const G = S.GhostLogic;
 
-test("which games: a show's with shared teams that replaces as people leave, or has swaps; the rest keep their weeks", () => {
+test("which games: any show's that replaces as people leave, or has swaps, or fills everybody up at the merge; there's no week in any of them", () => {
   const on = (settings) => A.on(league({ settings }));
   assert.equal(on({}), true);
   assert.equal(on({ replaceRule: "whenShort" }), true);
   assert.equal(on({ replaceRule: "never" }), false, "nothing to do");
   assert.equal(on({ replaceRule: "never", waiverWindows: { schedule: "every", every: 3, swaps: 1 } }), true, "swaps alone");
-  assert.equal(on({ replaceRule: "windows", waiverWindows: { schedule: "every", every: 3, swaps: 1 } }), false, "in windows: weeks");
-  assert.equal(on({ waiverStartPhase: "merged" }), false, "waits for the merge: weeks");
-  assert.equal(on({ ownershipMode: "exclusive" }), false, "one of a kind: weeks");
+  assert.equal(on({ replaceRule: "windows", waiverWindows: { schedule: "every", every: 3, swaps: 1 } }), true, "an older one's set windows");
+  assert.equal(on({ replaceRule: "never", waiverStartPhase: "merged" }), true, "at the merge: as-you-go-merge.test.js");
+  assert.equal(on({ ownershipMode: "exclusive" }), true, "one of a kind: whose turn it is, as-you-go-turns.test.js");
   // No week ever opens, and nobody can open one.
   const s = league({ through: 3, out: { 3: ["c0"] } });
   assert.equal(W.due(s, T0), null);
@@ -48,6 +51,29 @@ test("live: a place opens with the results, a pick is theirs at once, two people
   for (const who of ["ann", "bo", "cy"]) assert.deepEqual(perEpisode(s, who, 3), was[who], `${who}'s first three episodes stand`);
   play(s, 4, [], [["c11", WIN]]);
   assert.equal(perEpisode(s, "ann", 4)[3], WON);
+});
+
+test("an episode's team, as its page lists it: who was on it then, whoever only sat on the bench and has been replaced since, and nobody who came in after", () => {
+  const s = league({ through: 2, out: { 2: ["c3"] } });
+  const on = (who, n) => rosterAtEpisode(s, who, `ep${n}`).map((c) => c.id).sort();
+  picked(A.take(s, "ann", 2, "c3", "c11"));
+  play(s, 3, ["c11"]);
+  picked(A.take(s, "ann", 3, "c11", "c12"));
+  play(s, 4);
+  // (c3 and c11 never started for Ann, and neither's hers now.)
+  assert.deepEqual([1, 2, 3, 4].map((n) => on("ann", n)), [
+    ["c0", "c1", "c2", "c3", "c4"],
+    ["c0", "c1", "c2", "c3", "c4"],
+    ["c0", "c1", "c11", "c2", "c4"],
+    ["c0", "c1", "c12", "c2", "c4"],
+  ]);
+  // From when a game had weeks: a move made with a later episode's results in counts from the one after those, on the page as in the points.
+  s.midSeason.log.push({ id: "old", type: "pickup", playerId: "bo", droppedCastawayId: "c7", addedCastawayId: "c13", episode: 2, seen: 3, at: "2026-10-15T00:00:00Z" });
+  s.castaways.find((c) => c.id === "c7").ownerIds = [];
+  s.castaways.find((c) => c.id === "c13").ownerIds = ["bo"];
+  assert.deepEqual([2, 3, 4].map((n) => on("bo", n).filter((id) => id === "c7" || id === "c13")), [["c7"], ["c7"], ["c13"]]);
+  // Whatever the page lists is what the points are read from.
+  for (const who of ["ann", "bo", "cy"]) for (const ep of s.episodes.slice(0, 4)) assert.deepEqual(on(who, ep.number), S.ActiveRosterLogic.teamFor(s, ep, who).slice().sort());
 });
 
 test("changing your mind: another tap changes it, they can be taken back, and nobody else's is touched, in any order", () => {

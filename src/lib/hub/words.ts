@@ -82,7 +82,8 @@ export function byWords(m: Pick<Move, "kind" | "deadline" | "late">, now: number
   if (!m.deadline) return NOW_KINDS.has(m.kind) ? "now" : "before you watch";
   const t = Date.parse(m.deadline);
   if (dayOnly(t)) return t <= now ? "now" : `by ${when(t, now)}`;
-  if (t - now <= SOON) return t <= now ? "now" : `locks ${when(t, now)}`;
+  // (Somebody new to pick doesn't lock: past its time we've picked for you.)
+  if (t - now <= SOON && (t <= now || m.kind !== "pickup")) return t <= now ? "now" : `locks ${when(t, now)}`;
   // (Midnight is the night it ends.)
   if (hourOf(t) === "12 AM") {
     const night = dayDiff(t - 1, now);

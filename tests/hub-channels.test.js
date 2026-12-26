@@ -702,6 +702,9 @@ test("by when, and when", () => {
   assert.equal(byWords({ kind: "lineup", deadline: at(3) }, NOW), "by Friday, 8 PM");
   assert.equal(byWords({ kind: "draftTurn", deadline: null }, NOW), "now");
   assert.equal(byWords({ kind: "lineup", deadline: at(3), late: true }, NOW), "before you watch it");
+  // Somebody new to pick doesn't lock: past its time we pick for you.
+  assert.equal(byWords({ kind: "lineup", deadline: at(0, 20, 7) }, NOW), "locks in 35 minutes");
+  assert.equal(byWords({ kind: "pickup", deadline: at(0, 20, 7) }, NOW), "by 8:07 PM tonight");
   assert.equal(when(at(0, 20, 7) && Date.parse(at(0, 20, 7)), NOW), "in 35 minutes");
   assert.deepEqual(startsIn(Date.parse(at(21, 21)), NOW), ["Starts in three weeks", "Tuesday, December 1 at 9 PM"]);
 });

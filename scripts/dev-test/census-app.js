@@ -4,7 +4,7 @@
 // Two sources, both real renders of today's code:
 //   - the app itself on the zt_nd couch (new-fixture.js), its two finished seasons (hub-fixture.js) and the guide's shows
 //     (guide-fixture.js: a talk show, a series on air now, a streaming drop), signed in as each person: Home and its week,
-//     the show's five tabs, the game pages and their sheets, the reveal, watch along, waivers, Backstage, settings, the
+//     the show's five tabs, the game pages and their sheets, the reveal, watch along, picking someone new, Backstage, settings, the
 //     signed-out pages, and the watching-only situations (a show with no game, behind, friends at different paces, caught up
 //     mid-season, an old season);
 //   - the UI Atlas's registered cases (its recorded playtest couch and the derived states: saved, locked, waiting, early,
@@ -156,12 +156,7 @@ function situations() {
     { id: "chat-alex", surface: "chat", who: "alex", go: show(S51, "chat"), ready: "[data-chat]", act: async (p) => { await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); await p.waitForTimeout(600); }, flavor: "competition", lens: "caught up", full: false },
     { id: "chat-sam", surface: "chat", who: "sam", go: show(S51, "chat"), ready: "[data-chat]", act: async (p) => { await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); await p.waitForTimeout(600); }, flavor: "competition", lens: "two behind: the fold", full: false },
     { id: "watch-alex", surface: "watch", who: "alex", go: show(S51, "tonight") + "?page=watch", ready: "[data-watch-along], [data-tab='tonight']", flavor: "competition", lens: "watch along", full: false },
-    { id: "waivers-alex", surface: "waivers", who: "alex", go: `/show/${S51}/waivers`, ready: "body", wait: 2500, flavor: "competition", lens: "waivers", full: true },
-    { id: "waivers-sam", surface: "waivers", who: "sam", go: `/show/${S51}/waivers`, ready: "body", wait: 2500, flavor: "competition", lens: "waivers, two episodes behind (gated)", full: true },
-    { id: "waivers-riley", surface: "waivers", who: "riley", go: `/show/${S51}/waivers`, ready: "body", wait: 2500, flavor: "competition", lens: "waivers, nothing to replace (swaps)", full: true },
-    { id: "waivers-pick", surface: "waivers", who: "alex", go: `/show/${S51}/waivers`, ready: "body", wait: 2500, act: async (p) => { const plate = p.locator('[data-wv-plate] [data-swap]'); if (await plate.count()) await plate.first().click(); else await p.getByRole("button", { name: "Swap", exact: true }).last().click(); await sheetOpen(p); }, flavor: "competition", lens: "waivers: the claim picker", full: false },
-    { id: "waivers-how", surface: "waivers", who: "alex", go: `/show/${S51}/waivers`, ready: "body", wait: 2500, act: async (p) => { await tap(p, ':is(button,a):has-text("How waivers work")'); await sheetOpen(p); }, flavor: "competition", lens: "waivers: How waivers work here", full: false },
-    { id: "waivers-lineup", surface: "waivers", who: "alex", go: `/show/${S51}/waivers`, ready: "body", wait: 2500, act: async (p) => { await tap(p, ':is(button,a):has-text("Weekly Lineup")'); await p.waitForTimeout(900); }, flavor: "competition", lens: "waivers: the other game (shared draft)", full: true },
+    { id: "pick-new-alex", surface: "replace", who: "alex", go: show(S51, "games"), ready: '[data-tab="games"]', act: async (p) => { await tap(p, '[data-strip] button'); await p.locator("[data-pick-someone]").first().waitFor({ timeout: 12000 }).catch(() => {}); await sheetOpen(p); }, flavor: "competition", lens: "one of yours is out: pick someone new", full: false },
     { id: "scoring-alex", surface: "scoring", who: "alex", go: `/show/${S51}/scoring`, ready: "body", wait: 2500, flavor: "competition", lens: "how it scores", full: true },
     { id: "backstage-alex", surface: "backstage", who: "alex", go: `/show/${S51}/backstage`, ready: "body", wait: 2500, flavor: "competition", lens: "a commissioner's Backstage", full: true },
     { id: "start-game-alex", surface: "wizard", who: "riley", go: show(TR, "games"), ready: '[data-tab="games"]', flavor: "competition", lens: "a watched show with no game: start one", full: true },

@@ -1,10 +1,10 @@
 // Today's show games, the doors behind the first view (round 17 of docs/WALKTHROUGH.md, with show-games-today.js): the point values a
-// game scores by, its waiver schedule, the show's rules; then the same games as a friend who's behind and missing moves, and as
+// game scores by, the show's rules; then the same games as a friend who's behind and missing moves, and as
 // people who only watch (walk-watchers.js). Every expectation was written before the walk was first played.
 //
 //   node scripts/dev-test/walk-app.js --walk=scripts/dev-test/walks/show-games-doors.js --base=<server> --var=season:<id>
 //        --var=lineup:<league> --var=pool:<league> [--var=show:Survivor]
-//        --only=points-table,waiver-schedule,how-show-works          as the person who runs and plays them (--lend=<username> on a copy)
+//        --only=points-table,how-show-works          as the person who runs and plays them (--lend=<username> on a copy)
 //        --only=behind-glance,behind-pool                            as a friend a week behind who forgets (--lend=<their username>)
 //        --only=watch-couch                                          --user=zt_watch_couch --pass=zt-pass-12345
 //        --only=watch-solo                                           --user=zt_watch_solo --pass=zt-pass-12345
@@ -34,17 +34,6 @@ module.exports = (ctx) => {
         { you: "Tap the rules door under How it plays", expect: "Every rule, the points table among them: each moment with its points", do: (p) => tapText(p, /^All \d+ rules$/), wait: 2500, full: true, check: async (p) => /immunity[^.]{0,60}[+−-]?\d/i.test(await text(p)) },
         { you: "Look for the points table further down", expect: "Moments grouped (challenges, tribal council...) with + and − values", do: (p) => p.mouse.wheel(0, 1600), wait: 800, full: true },
         { you: "Phone Back", expect: "The game's page, where I was", do: back, wait: 1500 },
-      ],
-    },
-    {
-      id: "waiver-schedule",
-      title: "When do waivers run, and how many swaps do I get?",
-      why: "A castaway of his went home. He wants this window's deadline and the next windows, in plain words.",
-      path: game(v.lineup), couch: v["couch-lineup"],
-      steps: [
-        { you: "Tap the swaps line under my place", expect: "Waivers: this window's deadline, swaps left, and when the next one opens", do: (p) => tapText(p, /swaps open|swap up to|waiver/i), wait: 2500, full: true },
-        { you: "Tap how waivers work here", expect: "The schedule (every 3 episodes, from which episode), who picks first, how a claim wins", do: (p) => tapText(p, /how waivers work/i), wait: 2000, full: true, check: async (p) => /every|after (episode|ep)/i.test(await text(p)) },
-        { you: "Phone Back, twice", expect: "The game's page", do: async (p) => (await back(p), await p.waitForTimeout(700), await back(p)), wait: 1500 },
       ],
     },
     {

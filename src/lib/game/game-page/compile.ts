@@ -1,4 +1,4 @@
-import { asYouGo, ROLES, VOCAB, type GameSpec } from "../game-spec/index.js";
+import { asYouGo, ROLES, swapsAsYouGo, VOCAB, type GameSpec } from "../game-spec/index.js";
 import { GRAMMAR, mainOf, type MainBlock, type PlaceKind } from "./grammar";
 
 // A game's spec, compiled to its page (ported from the U0 mocks' compile.js and dials.js): the one code path every generated page
@@ -241,7 +241,9 @@ export function compileGame(spec: Obj): GamePage {
     // read on the spec). A draft preset carries "no waivers" as an object (replace never, no swaps): E3's Outlast wore a Waivers tag
     // while its Waivers page said "No waivers here".
     const wv = isObj(ex.waivers) ? (ex.waivers as { replace?: string; windows?: { swaps?: number }; from?: unknown }) : null;
-    if (wv && (wv.replace !== "never" || (wv.windows?.swaps ?? 0) > 0 || !!wv.from)) put("move", "waivers");
+    // (A show's swaps in windows only somebody opened by hand are none: there are no windows.)
+    const swaps = asYouGo(spec as Partial<GameSpec>) ? !!swapsAsYouGo(spec as Partial<GameSpec>) : (wv?.windows?.swaps ?? 0) > 0;
+    if (wv && (wv.replace !== "never" || swaps || !!wv.from)) put("move", "waivers");
     if (g.card && (gt.by === "pick" || gt.by === "draft")) put("main", "weeklyCard");
   }
   // The questions, each with its control, riders, lock and section.

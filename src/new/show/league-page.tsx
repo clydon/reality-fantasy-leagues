@@ -63,13 +63,13 @@ import { ScrubStep, ThenRows } from "./scrub";
 import { GroupTag } from "./night-parts";
 import { ChangedPart, CutsPart, EpisodesWonPart, GoalsNight, GoalsSeason, MarketHoldings, MarketNight, RaceTrack, SlotsPart, stageLinesOf, StagesPart, stageStepsOf, TeamCards, TogetherPart, WhoHolds, WorthChart } from "./own-part";
 import { LEVEL_WORDS, playoffRun, runWords } from "@/lib/game/playoff-runs";
-import { AuctionDraftTab, CardStrip, OutlastNight, OutlastStandings, outlastOf, BountyPanel, PairSlotPanel, SlotRows, TwistLater, RoleLine, episodeTimes, OneEpLine, BotSeason, botTally, StagedStandings, StageLine, StageRail, stagesOf, BlindDraftTab, DraftBoardTab, DraftLine, draftOn, DraftRoomLink, SnakeDraftTab, championsOf, ClaimSheet, FinalePanel, FinalLine, FinalTab, finaleAhead, finaleNext, KeptBoard, RunSheet, useFinalePicks, WaiverBlock, X2, YourSeasonPicks } from "./league-moments";
+import { AuctionDraftTab, CardStrip, OutlastNight, OutlastStandings, outlastOf, BountyPanel, PairSlotPanel, SlotRows, TwistLater, RoleLine, episodeTimes, OneEpLine, BotSeason, botTally, StagedStandings, StageLine, StageRail, stagesOf, BlindDraftTab, DraftBoardTab, DraftLine, draftOn, DraftRoomLink, SnakeDraftTab, championsOf, FinalePanel, FinalLine, FinalTab, finaleAhead, finaleNext, KeptBoard, RunSheet, useFinalePicks, WaiverBlock, X2, YourSeasonPicks } from "./league-moments";
 import { someNamed, teamNamed } from "@/lib/game/people-named";
 import { twistWhy } from "@/lib/game/move-words";
 import { aheadWords } from "@/lib/game/level-split";
 import { AloneSeason, isAlone, YoursOnTheShow } from "./alone-season";
-import { ReplacementsDoor, SwapDoor, TurnCard, useOwnTurn } from "./replace/on-team";
-import { placesIn, placesLeft } from "./replace/turn";
+import { hasTooWords, ReplacementsDoor, SwapDoor, TurnCard, useOwnTurn } from "./replace/on-team";
+import { placesIn } from "./replace/turn";
 import { hasScoring, useScoringPage } from "./scoring-page";
 import { WatchOrSeen } from "./next-watch";
 import { teamFrom, TeamSheet } from "./pace-plate";
@@ -688,7 +688,7 @@ export function poolTally(x: PoolSeat, livesOf: number | null): TallyItem[] {
 // ---------- My tab: your entry for the upcoming episode, edited in place ----------
 
 function waiversNote(p: LeagueProps): string | null {
-  return waiverLine(p.waivers, p.wg, when, p.show.words, false);
+  return waiverLine(p.waivers, p.wg, when);
 }
 
 function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabKey) => void }) {
@@ -697,22 +697,22 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
   const n = gl.now;
   // (A secret role is the lineup's own line, a tribe slot its own row.)
   const note = (x: { tag: string }) => x.tag !== "Secret" && !(wg.lineup && /^Group slot/.test(x.tag));
-  // Which of today's strips a state still needs (the draft, waivers, a card, a call, airing): the move this tab doesn't draw itself.
-  // A week of waivers this tab draws (its card says who went home and has the Replace button): the strip over it said the same in a
-  // second yellow (the check's cold read, lane 3 part 4: two yellow asks for one move).
-  const waiversDrawn = p.moveKind === "waivers" && !!p.waivers && (!!wg.asYouGo || p.waivers.stage === "open" || (p.waivers.stage === "processed" && !!p.waivers.run) || p.waivers.revealFirst !== null);
+  // Which of today's strips a state still needs (the draft, a card, a call, airing): the move this tab doesn't draw itself.
+  // Somebody to replace is drawn here (TurnCard, with its Replace button): the strip over it said the same in a second yellow (the check's cold read,
+  // lane 3 part 4: two yellow asks for one move).
+  const replaceDrawn = p.moveKind === "waivers";
   // Lane 5, C18: a game scored by the show's calls (Weekly Calls) draws its calls in place, a row a call.
   const callsOwn = gl.design.value === "calls" && !!gl.you && wg.call && wg.call.call === null ? wg.call : null;
   // At your own pace, the episode you're on once you've started it: nothing's asked of you, and what you called is still here to see.
   const callsAt = callsOwn?.episode ?? (gl.design.value === "calls" && !!gl.you && wg.ownPace && wg.catchUp && wg.catchUp.week <= wg.catchUp.latest && wg.catchUp.week >= (wg.from ?? 1) ? wg.catchUp.week : null);
   const callTarget = (episode: number): CallTarget => ({ seasonId, couchId: show.couch?.id ?? null, episode, label: show.header?.show.name ?? "", solo: !show.couch });
-  const drawn = (n.editor === "lineup" && !!wg.lineup) || (n.editor === "pick" && !!wg.pick) || (n.editor === "answers" && m.inPlace === "questions") || callsAt != null || waiversDrawn;
+  const drawn = (n.editor === "lineup" && !!wg.lineup) || (n.editor === "pick" && !!wg.pick) || (n.editor === "answers" && m.inPlace === "questions") || callsAt != null || replaceDrawn;
   // No team of yours yet, at your own pace: the tab is the team to come, and nothing of a lineup, a bench or who comes in till there is one. The plate over the
   // tabs has the button (`plated`); with nothing aired to watch yet there's no plate, and it's here.
   const teamFirst = !!wg.pace?.team || !!wg.pace?.draft;
   const plated = !!p.reveal && (p.week?.tone === "behind" || p.week?.tone === "early");
   const stripNode = drawn || n.state === "out" || !!wg.pace?.team || (teamFirst && plated) ? null : strip.due || strip.tag === "Draft" ? <Strip strip={strip} g={wg} show={show} className="mb-3" /> : strip.go && !strip.inPlace ? <OptionalLine strip={strip} g={wg} show={show} /> : null;
-  const waiver = teamFirst ? null : waiverLine(p.waivers, wg, when, show.words, p.moveKind === "waivers" && strip.due);
+  const waiver = teamFirst ? null : waiverLine(p.waivers, wg, when);
   // The finale next (its season picks lead or follow), whether or not it counts double (lane 3: an Outlast's "Who wins?").
   const finale = finaleNext(show, wg) || finaleAhead(show, wg);
   // A parlay (slice 6): the game's first, and what its questions are worth on their own (from the answers read).
@@ -727,9 +727,9 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
   const rows = !parlay && n.editor === "answers" && m.inPlace === "questions" && rowsFit(sheetQ.data) ? sheetQ.data! : null;
   const bankRows = !parlay && n.editor === "answers" && m.inPlace === "questions" && sheetQ.data?.bank ? sheetQ.data : null;
   const ranking = !parlay && !bankRows && n.editor === "answers" && m.inPlace === "questions" && rankingOf(sheetQ.data) ? sheetQ.data! : null;
-  // A week you haven't revealed counts too (round e3m): it still has a time and, from what you've seen, maybe a spot to fill.
+  // A sport's week. One you haven't revealed counts too (round e3m): it still has a time.
   const wk = !teamFirst && p.waivers && (p.waivers.stage === "open" || (p.waivers.stage === "processed" && !!p.waivers.run) || p.waivers.revealFirst !== null) ? p.waivers : null;
-  const [sheet, setSheet] = useState<"claim" | "run" | null>(null);
+  const [runOpen, setRunOpen] = useState(false);
   const finalePicks = useFinalePicks(seasonId, wg, finale);
   // A bank (round e3b): the answers read's numbers, for an empty bank's card.
   const bankQ = useGameQuestions(seasonId, wg.leagueId, null, wg.page.facts.bank != null && !!wg.you && !wg.over);
@@ -866,11 +866,10 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
     <div data-mine>
       {stripNode}
       {/* Somebody of yours is out: your team with the gap in it, and the one yellow (replace/on-team.tsx). */}
-      <TurnCard show={show} leagueId={wg.leagueId} />
-      {/* A waiver window (slice 4): the block above the lineup, owed, claimed or run, with its sheets. */}
-      {wk && <WaiverBlock show={show} wg={wg} wk={wk} onClaim={() => setSheet("claim")} onRun={() => setSheet("run")} />}
-      {wk && <ClaimSheet show={show} wg={wg} wk={wk} open={sheet === "claim"} onClose={() => setSheet(null)} />}
-      {wk && <RunSheet show={show} wk={wk} open={sheet === "run"} onClose={() => setSheet(null)} />}
+      <TurnCard show={show} leagueId={wg.leagueId} wg={wg} />
+      {/* A sport's waiver window (slice 4): the block above the lineup, open or run, with who got whom. */}
+      {wk && <WaiverBlock show={show} wg={wg} wk={wk} onRun={() => setRunOpen(true)} />}
+      {wk && <RunSheet show={show} wk={wk} open={runOpen} onClose={() => setRunOpen(false)} />}
       {/* Anything else of a window's (today's line, opening today's Waivers page). */}
       {waiver && !wk && (
         <NavLink href={paths.showPage(seasonId, "waivers")} data-waiver-line className="nd-press mb-3 flex min-h-12 items-center justify-between gap-2 rounded-[12px] bg-card px-3.5 py-2 text-[14.5px] font-semibold">
@@ -894,7 +893,7 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
       {/* The finale (slice 4): its season picks lead while one is due (a winner who went home), else follow the lineup. */}
       {finale && finalePicks.qs.length > 0 && finalePicks.due.length > 0 && (
         <div className="mb-3">
-          {/* One yellow a screen, on the soonest lock (the plan's batch, rule 2): a sooner move due (waivers) keeps this one quiet. */}
+          {/* One yellow a screen, on the soonest lock (the plan's batch, rule 2): a sooner move due (somebody to replace) keeps this one quiet. */}
           <FinalePanel show={show} wg={wg} gl={gl} picks={finalePicks} quiet={!!strip.due && p.moveKind !== "answers"} onPlayer={(_, name) => drill.open({ kind: "cast", name })} />
         </div>
       )}
@@ -1047,7 +1046,7 @@ function LineupEntry(p: LeagueProps) {
   const n = gl.now;
   // Somebody of yours is out, and it's yours to pick who's in for them (replace/on-team.tsx TurnCard, over this).
   const turn = useOwnTurn(show, wg.leagueId).turn;
-  const toFill = turn?.open ? placesLeft(turn) : [];
+  const toFill = turn?.open ? turn.places.filter((x) => !x.now) : [];
   const cw = wg.castWeeks;
   const castOf = (id: string) => wg.cast.find((c) => c.id === id);
   const starters = L.starters.map(castOf).filter((c) => !!c);
@@ -1061,8 +1060,8 @@ function LineupEntry(p: LeagueProps) {
   const open = missed ? 0 : Math.max(0, L.slots - starters.length);
   // Spots the bench can fill, and the rest nobody can (round e3r §3: one line, never three identical empty rows).
   const fillable = Math.min(open, bench.length);
-  // Replacements owed while the lineup has nothing to fill: Waivers' button holds the yellow (one yellow a screen).
-  const owesNow = (p.waivers?.stage === "open" && (p.waivers.replace?.length ?? 0) > 0) || toFill.length > 0;
+  // Somebody to replace while the lineup has nothing to fill: that button holds the yellow (one yellow a screen).
+  const owesNow = toFill.length > 0;
   const empty = open - fillable;
   // Nothing has scored yet: no points line, and a line on what starting means (E3: "0 pts · 0 Ep 0", nothing said only starters score).
   const scored = wg.through >= Math.max(1, wg.from ?? 1);
@@ -1169,6 +1168,7 @@ function LineupEntry(p: LeagueProps) {
           <small className="line-clamp-2 block text-detail text-muted-foreground">
             {wg.twists?.captain?.castawayId === c.id && !c.left && <span className="font-semibold text-foreground">Captain · </span>}
             {c.left ? `Went home ${epName(show.words, c.out ?? wg.through, "short")}` : wg.market?.price[c.id] ? marketWords(wg.market.price[c.id], epName(show.words, wg.market.through, "short")) : !scored ? `Plays ${epName(show.words, L.episode, "short")}` : <SplitLine total={c.points ?? 0} weeks={scoringWeeks(cw, c.id)} words={show.words} />}
+            {!c.left && hasTooWords(wg, c.id) ? ` · ${hasTooWords(wg, c.id)}` : ""}
           </small>
         </span>
         {c.left || wg.market ? <span /> : <ScoreSpark weeks={(scoringWeeks(cw, c.id) ?? []).slice(-5)} label={sparkLabel(scoringWeeks(cw, c.id) ?? [], show.words)} />}
@@ -1331,7 +1331,7 @@ function LineupEntry(p: LeagueProps) {
       {/* Due with a full lineup shown, the one yellow says who starts and saves it; set, Best lately's swap while it's better; the
           sheet stays for what the card can't do in place (a captain, blind backups, group slots) and a lineup that isn't full. */}
       {editable && inPlace && n.state === "due" && starters.length === L.slots ? (
-        // One yellow a screen (piece 6's critique, P1): a replacement owed holds it (Waivers' Replace), so this one is grey then.
+        // One yellow a screen (piece 6's critique, P1): somebody to replace holds it, so this one is grey then.
         <button type="button" data-edit-lineup="save" disabled={busy} onClick={() => void setStarters(L.starters, `${and(L.starters.map(nameOf))} start`, null)} className={`nd-press mt-3.5 flex min-h-[52px] w-full items-center justify-center rounded-[3px] px-4 text-center text-row font-bold leading-tight ${owesNow ? "bg-secondary text-foreground" : "bg-chyron text-chyron-foreground"}`}>
           Start {and(L.starters.map(nameOf))}
         </button>
@@ -1408,7 +1408,7 @@ function TeamEntry({ show, wg, drill }: LeagueProps) {
   const inn = [...champ, ...team.filter(stayed)];
   // (Whoever's being replaced is the gap in your team, over this: replace/on-team.tsx.)
   const turn = useOwnTurn(show, wg.leagueId).turn;
-  const gone = team.filter((c) => !stayed(c) && !c.won && !(turn?.open && placesLeft(turn).some((x) => x.out.id === c.id)));
+  const gone = team.filter((c) => !stayed(c) && !c.won && !(turn?.open && turn.places.some((x) => !x.now && x.out.id === c.id)));
   const series = (id: string) => (cw ? cw.episodes.map((_, i) => cw.points[id]?.[i] ?? null) : []);
   // Best ball (the catalog's `best-ball`, l3-shape.md A13): the last episode's best n in words, and each castaway's counted rate.
   const bestN = wg.page.facts.best ?? null;
@@ -1438,6 +1438,7 @@ function TeamEntry({ show, wg, drill }: LeagueProps) {
             </>
           )}
           {c.won ? `Won it all${outlast ? ` · ${plural(c.points ?? 0, "point")}` : ""}` : c.finish === "end" ? "Finished the season" : c.left ? `Went home ${epName(show.words, c.out ?? wg.through, "short")}${outlast && c.place ? ` · ${ord(c.place)} · ${plural(c.points ?? 0, "point")}` : ""}` : outlast ? `${plural(c.points ?? 0, "point")} · still in` : bw && weeks.length ? `${plural(c.points ?? 0, "point")} · counted ${countedIn(c.id)} of ${heldFor(c.id)}` : `${plural(c.points ?? 0, "point")} this season`}
+          {!c.left && hasTooWords(wg, c.id) ? ` · ${hasTooWords(wg, c.id)}` : ""}
         </small>
       </span>
       {/* (An Outlast's weeks are a point a boot while they're in: a flat line, so no sparkline.) */}

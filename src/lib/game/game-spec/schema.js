@@ -1904,17 +1904,27 @@ function waiversFit(spec) {
   const get = (spec && spec.get) || {};
   return get.by === 'draft' && !(spec.score && spec.score.by === 'place' && get.own === 'shared');
 }
-/** Whether a game's leavers are replaced as you go (state-logic.js AsYouGoLogic.kind, read on the spec): a show's shared teams, with no window or phase to wait
- *  for. Anybody can have anybody, so there's no claim, no order and no wait: when somebody's out, you pick someone new. A sport keeps its waivers. */
+/** Whether a game's leavers are replaced as you go (state-logic.js AsYouGoLogic.kind, read on the spec): any show's. When somebody's out, you pick someone new:
+ *  no claim, no week, no free agency. A sport keeps its waivers. */
 function asYouGo(spec) {
-  if (!waiversFit(spec) || (spec.get.own || 'shared') !== 'shared' || (spec.score && spec.score.by === 'stats')) return false;
-  const w = (spec.extras && spec.extras.waivers) || {}, own = w.own || {};
-  return !w.from && w.replace !== 'windows' && own.replace !== 'exclusive' && own.swap !== 'exclusive';
+  return waiversFit(spec) && !(spec.score && spec.score.by === 'stats');
 }
-/** Its swaps, { of, every }: how many each and how often (1: every episode), or null with none (AsYouGoLogic.swaps). */
+/** The phase of the season it waits for, its id, when everybody fills their team up (AsYouGoLogic.fills); null where nothing waits. */
+function fillsAt(spec) {
+  const w = asYouGo(spec) && spec.extras && spec.extras.waivers;
+  return w && isObj(w.from) && typeof w.from.phase === 'string' && w.from.phase ? w.from.phase : null;
+}
+/** Whether two of them can want the same person there, so somebody goes first (AsYouGoLogic.inTurn: live): whoever comes in is one team's alone. */
+function picksInTurn(spec) {
+  const w = asYouGo(spec) && spec.extras && spec.extras.waivers;
+  return !!w && (((w.replace !== 'never' || !!fillsAt(spec)) && waiverOwnOf(spec, 'replace') === 'exclusive') || (!!swapsAsYouGo(spec) && waiverOwnOf(spec, 'swap') === 'exclusive'));
+}
+/** Its swaps, { of, every }: how many each and how often (1: every episode), or null with none (AsYouGoLogic.swaps). `once`: only as everybody fills up. */
 function swapsAsYouGo(spec) {
   const w = spec && spec.extras && spec.extras.waivers && spec.extras.waivers.windows;
-  return w && w.swaps > 0 && w.schedule !== 'manual' ? { of: w.swaps, every: w.schedule === 'everyEpisode' ? 1 : w.every || 3 } : null;
+  if (!w || !(w.swaps > 0)) return null;
+  if (w.schedule === 'manual') return fillsAt(spec) ? { of: w.swaps, every: 1, once: true } : null;
+  return { of: w.swaps, every: w.schedule === 'everyEpisode' ? 1 : w.every || 3 };
 }
 /** Finale predictions go with a draft (supportsFinalePredictions: Outlast and Weekly Lineup). */
 const finaleFits = (spec) => !!(spec && spec.get && spec.get.by === 'draft');
@@ -4238,7 +4248,7 @@ function waiverProblems(w, s) {
   if (!(isObj(win) && WINDOW_SCHEDULES.includes(win.schedule) && isInt(win.every, 2) && isInt(win.swaps, 0))) out.push(['.windows', 'Windows are { schedule: everyEpisode | every | manual, every: 2 or more, swaps: 0 or more }']);
   else if (roster !== null && win.swaps > roster) out.push(['.windows.swaps', `A window swaps at most the team: ${roster}`]);
   // A10 part 3c: a stock market's trades are its windows' swaps.
-  else if (marketOf(s) && win.swaps === 0) out.push(['.windows.swaps', 'A stock market trades in its waiver windows: each needs at least one trade (a swap)']);
+  else if (marketOf(s) && win.swaps === 0) out.push(['.windows.swaps', 'A stock market needs at least one trade each time (a swap)']);
   if (!WAIVER_ORDERS.includes(w.order)) out.push(['.order', `The order is ${WAIVER_ORDERS.join(', ')}`]);
   if (!WAIVER_HOURS.includes(w.hours)) out.push(['.hours', `They run ${WAIVER_HOURS.join(', ')} hours before`]);
   if (typeof w.freeAgency !== 'boolean') out.push(['.freeAgency', 'freeAgency is true or false']);
@@ -5217,7 +5227,7 @@ module.exports = {
   REPLACE_RULES, WINDOW_SCHEDULES, WAIVER_FEELS, WAIVER_ORDERS, WAIVER_HOURS, DRAFT_TIMERS, MAX_BET_POINTS, JOINS, ORDER_OF,
   MAX_TEAM, MAX_STARTERS, MAX_BENCH, MAX_LINEUP_TEAM, MAX_QUESTIONS, MAX_PICK, MAX_QUESTION_POINTS, MAX_OPTIONS, YES_NO,
   CALLS, finaleQuestions, finaleOf, finaleIn, draftQuestions, draftPlayable, isCalls, isTrivia, isFact, isOutside, OUTSIDE, MAX_OUTSIDE_DAYS, outsideKey, isPlayers, PLAYERS, isBeat, BEAT, BEATS, callsAsk, fullQuestion, optionRange, playable,
-  fullSpec, typeOf, playsAs, flagsOf, sizesOf, specProblems, placeRange, specWaitsFor, waiversFit, asYouGo, swapsAsYouGo, finaleFits, betsFit, countKind, presetOf, sameValue, own,
+  fullSpec, typeOf, playsAs, flagsOf, sizesOf, specProblems, placeRange, specWaitsFor, waiversFit, asYouGo, fillsAt, picksInTurn, swapsAsYouGo, finaleFits, betsFit, countKind, presetOf, sameValue, own,
   spanStart, spanPhase, spanEnd, spanEndPhase, phaseTo,
   MAX_STAGES, MAX_STAGE_NAME, MAX_PLACES, OVERALL, STAGE_KINDS, stageGames, stagesOverlap,
   ON_CHANGE, CHANGES, MAX_COPIES, stageOn, stageGame, stageLeagueGame, madeAs, nextStageAts, fallsTo,

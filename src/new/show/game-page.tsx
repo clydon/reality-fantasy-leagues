@@ -762,7 +762,7 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
                         : week
               }
               colour={week.tone === "out" ? null : colour}
-              note={waiverLine(waivers?.find((w) => w.leagueId === wg.leagueId), wg, when, show.words, wmove?.kind === "waivers" && strip.due)}
+              note={waiverLine(waivers?.find((w) => w.leagueId === wg.leagueId), wg, when)}
               news={news}
               move={moveDue && movePart ? <>{movePart}{reveal}</> : movePart}
               reveal={moveDue && movePart ? null : reveal}
@@ -908,7 +908,7 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
           <Rows flat data="game">
             {manage && <ValueRow data="manage" icon={KeyRound} title="Manage this game" onClick={() => (setMenu(false), manage())} />}
             {/* A show's game: the one How to play its page's button opens, and Scoring beside it. A sport's keeps its rules. */}
-            <ValueRow data="rules" icon={BookOpen} title={league ? "How to play" : "How it plays"} value={`${m.rules.length} rules`} onClick={() => (setMenu(false), drill.open(league ? { kind: "league-rules", waiverNote: waiverLine(waivers?.find((w) => w.leagueId === wg.leagueId), wg, when, show.words, false) } : { kind: "rules" }))} />
+            <ValueRow data="rules" icon={BookOpen} title={league ? "How to play" : "How it plays"} value={`${m.rules.length} rules`} onClick={() => (setMenu(false), drill.open(league ? { kind: "league-rules", waiverNote: waiverLine(waivers?.find((w) => w.leagueId === wg.leagueId), wg, when) } : { kind: "rules" }))} />
             {league && hasScoring(wg) && <ValueRow data="scoring" icon={ListOrdered} title="Scoring" onClick={() => (setMenu(false), scoring.openOn(wg))} />}
             {wg.you && <ValueRow data="sheet" icon={ChartColumn} title={oneMatchup ? "Your picks" : "Your weeks"} onClick={() => (setMenu(false), drill.open({ kind: "person", playerId: wg.you!.playerId, episode: null }))} />}
           </Rows>

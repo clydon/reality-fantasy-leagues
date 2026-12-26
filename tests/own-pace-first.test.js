@@ -13,8 +13,8 @@ const { showWords, yourTeam } = jiti("../src/lib/game/show-words.ts");
 const { compileGame } = jiti("../src/lib/game/game-page/compile.ts");
 const { BASES } = require("../src/lib/game/start-gallery/index.js");
 
-const pace = (p, over = {}) => ({ archived: false, yourRole: "player", catchUp: { week: 1, latest: 8 }, pace: { others: [], last: 13, team: null, draft: null, gather: null, ...p }, ...over });
-const move = (g, o = {}) => W.paceMove(g, (n) => `Episode ${n}`, { draftHref: "/draft", waiversHref: "/waivers", ...o });
+const pace = (p, over = {}) => ({ archived: false, yourRole: "player", catchUp: { week: 1, latest: 8 }, pace: { others: [], last: 13, team: null, draft: null, ...p }, ...over });
+const move = (g, o = {}) => W.paceMove(g, (n) => `Episode ${n}`, { draftHref: "/draft", ...o });
 const runs = { yourRole: "commissioner" };
 
 test("before the first move: the teams, said as they come (in turns, out of a hat, by bids)", () => {

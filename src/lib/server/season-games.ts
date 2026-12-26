@@ -78,39 +78,6 @@ async function seatsIn(userId: string, leagueIds: string[]) {
 }
 
 /**
- * A waiver moment you've reached (docs/PLAN-own-pace-games.md, sync point 2): the earliest episode up to your mark where someone's
- * team lost a person and its waiver week hasn't settled, in a game with exclusive teams and waivers. Who isn't there yet (its
- * people, by their marks; computer players keep pace), and whether its week is on.
- */
-function gatherOf(state: LeagueState, mark: number | null, me: string): NonNullable<GameView["pace"]>["gather"] {
-  const G = StateLogic.GhostLogic;
-  const W = StateLogic.WaiverLogic;
-  if (!G.draftsTogether(state) || !G.draftDone(state) || !W.enabled(state) || mark === null) return null;
-  const start = StateLogic.startEpisode(state) ?? 1;
-  const periods = W.periods(state);
-  for (let n = start; n <= mark; n++) {
-    const ep = state.episodes.find((e) => e.number === n);
-    if (!ep) continue;
-    // Waivers that start with a later stage (Outlast's refill at the merge): a loss before it waits for that window, never for the
-    // others to gather (round e3o: "Waivers after Episode 2 · Wait for everyone else · Waiting on ." stood until the finale's eve).
-    if (W.waiting(state, n)) continue;
-    const week = periods.find((p) => p.episode === n);
-    if (week && week.phase !== "open") continue;
-    // A game that replaces nobody outside its windows (the merge's refill done): a loss with no week for it waits for nothing (round
-    // e3o: after the merge's window ran, an Ep 9 loss brought "Wait for everyone else · Waiting on ." back until the finale's eve).
-    if (!week && W.replaceRule(state) === "never") continue;
-    const lost = state.castaways.filter((c) => c.exitEpisodeId === ep.id && W.lossOpen(state, c));
-    if (!lost.length) continue;
-    const waiting = state.players
-      .filter((p) => p.id !== me && !p.automated && !p.disabled && p.lateJoin && (p.lateJoin.seenThrough ?? (p.lateJoin.startEpisode ?? 1) - 1) < n)
-      .map((p) => p.name);
-    const teamOf = (c: (typeof lost)[number]) => state.players.find((p) => p.id === (c.ownerIds ?? [])[0])?.name ?? "someone";
-    return { episode: n, lost: lost.map((c) => ({ name: c.name, team: teamOf(c), yours: (c.ownerIds ?? []).includes(me) })), waiting, open: !!week && !waiting.length };
-  }
-  return null;
-}
-
-/**
  * A game at your own pace (docs/PLAN-own-pace-games.md): everyone else in it (not its computer players, which are never behind
  * anyone) and the episode they're on, null once they've finished. The words a strip and the reveal button make of it are the
  * sheet's (src/new/couch/pace.ts); nothing here locks.
@@ -862,7 +829,6 @@ async function readViewWithCalls(user: SessionUser, seasonId: string, h: GameHer
       draft,
       ...(draft ? { by: kind === "draw" ? "hat" : kind === "auction" ? "bids" : "turns" } : {}),
       ...(kind === "auction" ? { yours: StateLogic.AuctionLogic.hasLocked(h.state, h.playerId) } : {}),
-      gather: gatherOf(h.state, h.mark, h.playerId),
     };
   }
   // A game that starts when a phase does (step A3 of docs/PLAN-start-a-game-gpt.md): the phase by name, from its rulebook.

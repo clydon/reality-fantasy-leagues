@@ -65,9 +65,9 @@ export const GLANCE: Record<MainBlock, GlanceDesign> = {
  *  A `Record`, so a new move doesn't compile without one. */
 export const EDITOR_OF: Record<MoveKind, string> = {
   lineup: "the lineup sheet (Your moves)",
-  waivers: "the Waivers page",
+  waivers: "the pick someone new sheet (replace/pick-someone.tsx); a sport's, the Waivers page",
   pick: "the pick, in place on My pick (Pick · Stats)",
-  trade: "the Waivers page (the market)",
+  trade: "the same sheet, to swap one of yours; a sport's, the Waivers page (the market)",
   answers: "the questions, in place on My answers",
   tick: "the bingo card",
   squares: "the squares sheet",

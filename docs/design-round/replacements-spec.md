@@ -18,6 +18,8 @@ fill in.**
 
 No new colour. Yellow is one button, on the Games tab and Home, when a place is empty. The pick itself has none: the faces are the button. No dashed line, nothing white, no badge.
 
+**Built:** shared teams, live and at your own pace (slice 2); one of a kind, live (3) and at your own pace (4); the merge (5). What each came out as is in `replacements-build.md`.
+
 ## The pick
 
 A sheet over wherever it was opened, and the reveal's last slide of yours, the same parts in the same order: the headline, your team, who goes first if anybody does, the faces, one line at the foot.
@@ -28,10 +30,12 @@ A sheet over wherever it was opened, and the reveal's last slide of yours, the s
   The gap is first.
 - **The faces**, under "Pick one" ("Or somebody else" once you have), are four across at 412 (as many as fit at 78 px or more), best first, name and points under each. A tap picks: the face lands in the gap (260 ms, the app's own `chip-land`), and its tile takes the lift.
   A tap on another changes it. A tap on the same one takes it back. (No toast: it covered the foot, and the headline, the team and the face all say it.)
-- **Who goes first** is a line between them, only when somebody does: Rose's face, "**Rose needs somebody too.** Pick anyway: if you both want the same person, Rose goes first, on fewer points." Once you've picked there are
-  **two tiles side by side in the empty place, a word under each: Kilby, *Your pick*, with Rose's face on the corner, and Linnea, *Backup*.** A tap on the backup makes the faces below the choice for it, under "Your backup". Linnea is the
-  best one left till you choose. Under them, one line with nothing to press: "You'll know by Tuesday." (Slice 3's. It was a sentence with a name to change in it.)
-- **Two of you with the same one** (at your own pace): "**Mo picked Kilby too.** You each get all Kilby's points.", both your faces on the photo.
+- **Who goes first** isn't said before you pick. Once you have, and somebody who goes before you hasn't, there are **two tiles side by side in the empty place, a word under each: Kilby, *Your pick*, with Rose's face on the corner, and
+  Linnea, *If not*.** The two are joined, in the faces' own tile, and the lift is on the one the faces under them are for. A tap on "If not" makes them the choice for that one, under "If not Kilby". Linnea is the best one left till you
+  choose. The foot is one line with nothing to press: "You'll know by Tue 8 PM". (As built in slice 3. The line that explained it came out, and the sentence with a name to change in it: the main session, Dec 25.)
+- **Two of you with the same one** (at your own pace): "**Mo picked Kilby too.** You each get all Kilby's points.", both your faces on the photo. A friend's face is on whoever they have, in the faces to pick from and on your team, once you've watched the
+  episode they picked them at.
+- **Everybody fills up** (the merge): "3 of yours are out. / Pick 3 new people", every gap in your team at once. A tap fills the first gap, and the headline counts down to the last, by name. The button that opens it says "Fill your team up".
 - **The foot** is one line: by when, and who you get if you don't, with their face ("Pick by Wednesday 8 PM, or you get Kristin"), and Compare. Once you've picked: "Kilby can play for you from Episode 8. Change it until Wednesday 8 PM." where you choose who plays, "Kilby scores for you …" only where your whole team does (the lab says "scores" in both)
   and Done, outlined. In the results it's Later instead of Compare. For a friend it says their name wherever it would say you.
 - **Compare**: All season, the last 3, the best episode; whoever's out is the first row, to measure by; then a row each with a bar an episode, what earned the points, the points, and Pick.

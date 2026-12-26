@@ -5,13 +5,10 @@
 //     both linked, the game's name once the first is unlinked (the second review, 2026-12-18: it counted both either way).
 //   - Tonight: the control's I've seen it opens the ask; Yes tapped twice in one frame writes once (one POST /catchup, before the fix two),
 //     and every game ends on the episode.
-// Then on night-fixture.js's world (jordan behind, Ep 6's results in, Couch Cup's waivers waiting on it): a game page's waivers moment
-// "Seen Ep 6" ([data-waiver-reveal], BACKLOG 524) opens the airing reveal's ask, writing and opening nothing; so does Your moves' "Have
-// you started watching Episode 6? · Yes, see the results" (the started gate: having started isn't having watched all of it). That
+// Then on night-fixture.js's world (jordan behind, Ep 6's results in): Your moves' "Have you started watching Episode 6? · Yes, see the
+// results" opens the airing reveal's ask, writing and opening nothing (the started gate: having started isn't having watched all of it). That
 // ask's Not yet ("Not yet, lock in my moves", BACKLOG 537, the user's option a) locks the moves in and reveals nothing: one POST
 // /lock-in, no /reveal or /catchup, no reveal opened, the viewer's mark where it was, and Your moves says "Locked in for Episode 6".
-// Then the waivers moment's Yes, on the game's own page, plays Ep 6's reveal on Tonight and writes it (the final review, finding 2: it
-// only put ?page=reveal on the game page's address, where no reveal is mounted).
 // Then on new-fixture.js's world (sam behind: seen 3, results through 5), every other way to the reveal asks first and writes nothing
 // before Yes (the third review, 2026-12-18): a link straight to the reveal (?page=reveal&ep=4: a push, anything that didn't ask); Home's
 // bar (Watch Episode N, to its watch along, never the reveal) and I've seen it beside it; the bar's Seen it; a game page's airing I've seen it (it opened
@@ -299,22 +296,6 @@ async function main() {
     b.page.on("request", (r) => {
       if (r.method() === "POST" && /\/(reveal|catchup)$/.test(new URL(r.url()).pathname)) writes.push(r.url());
     });
-    let found = null;
-    for (const id of Object.values(w.leagues ?? {})) {
-      await b.page.goto(b.BASE + `/show/${w.seasonId}/game/${id}`, { waitUntil: "load" });
-      const btn = b.page.locator("[data-waiver-reveal]").first();
-      if (await btn.waitFor({ timeout: 20000 }).then(() => true, () => false)) {
-        found = id;
-        await btn.click();
-        break;
-      }
-    }
-    check(!!found, "a game page shows the waivers moment's Seen Ep 6", Object.keys(w.leagues ?? {}));
-    if (found) {
-      const asked = await b.page.locator("[data-watched-no]").first().waitFor({ timeout: 5000 }).then(() => true, () => false);
-      await b.page.waitForTimeout(1000);
-      check(asked && !writes.length && !/[?&]page=reveal/.test(b.page.url()), "the waivers moment's Seen Ep 6 asks first, nothing written or opened", { asked, writes, url: b.page.url() });
-    }
     // Your moves in the window, Ep 6's results in: the started gate's "Yes, see the results" asks the reveal's question (it was a link
     // straight to the reveal).
     let gate = null;
@@ -351,22 +332,6 @@ async function main() {
       const said = await b.page.getByText(`Locked in for Episode ${w.episode}.`).first().waitFor({ timeout: 20000 }).then(() => true, () => false);
       const gateGone = !(await b.page.locator("[data-started-gate]").count());
       check(said && gateGone, "Your moves then says Locked in for Episode 6, no gate", { said, gateGone });
-    }
-    // The final review (finding 2): the waivers moment's Yes, on the game's own page (no reveal mounted there), plays Ep 6's reveal and
-    // writes it: before, it only put ?page=reveal on the game page's address, and nothing played or was written.
-    if (found) {
-      writes.length = 0;
-      await b.page.goto(b.BASE + `/show/${w.seasonId}/game/${found}`, { waitUntil: "load" });
-      await b.page.locator("[data-waiver-reveal]").first().click();
-      const yes = b.page.locator("[data-reveal-yes]").first();
-      if (await yes.waitFor({ timeout: 10000 }).then(() => true, () => false)) {
-        await b.page.waitForTimeout(600);
-        await yes.click();
-        const plays = await b.page.locator('[aria-label="The reveal"] [data-beat]').first().waitFor({ timeout: 45000 }).then(() => true, () => false);
-        await b.page.waitForTimeout(2500);
-        const url = new URL(b.page.url());
-        check(plays && writes.length >= 1 && url.pathname === `/show/${w.seasonId}/tonight` && url.searchParams.get("ep") === String(w.episode), `the waivers moment's Yes, from the game's page, plays Ep ${w.episode}'s reveal and writes it`, { plays, writes, url: b.page.url() });
-      } else check(false, "the waivers moment's Seen Ep 6 asks, again");
     }
   } finally {
     if (b) await b.close();

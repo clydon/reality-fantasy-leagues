@@ -1,6 +1,7 @@
 // The waiver clock, hourly (docs/PLAN-midseason-waivers.md, phase 3): processes every waiver week whose
 // time has come -- and opens and closes them -- in leagues nobody has loaded since, so "Waivers
-// processed" goes out on time; then the reminders six hours before a week processes.
+// processed" goes out on time, and sends the reminder six hours before one runs. A show's game has no
+// weeks: its picks settle and its empty places are filled by the same clock (StateLogic.AsYouGoLogic).
 //
 //   node db/waivers.js          # do whatever is due now
 //   node db/waivers.js --dry    # say what would happen; change, record and send nothing
@@ -9,8 +10,8 @@
 // lazily (withLeagueLock in src/lib/server/db.ts, on any write or a load with a step due), with the same
 // code (src/lib/server/waivers.js syncWaivers) under the same row lock, so a week processes exactly
 // once whichever gets there first, and whoever processed it announces it (waiver-pushes.js
-// sendProcessed). Reminders go out at most once each (reminder_log), so running this more often only
-// makes it more punctual.
+// sendProcessed, sendSettled). Reminders are sent once each: reminder_log's primary key says so, so
+// running this more often only makes it more punctual.
 //
 // Only leagues whose waivers could do anything (the clock, WaiverLogic.due, decides the rest). Air
 // times are stamped from the catalog as the app stamps them (src/lib/server/air-times.ts); a league with no season, or catching up, has
@@ -43,17 +44,18 @@ async function runWaivers(pool, opts = {}) {
   const log = opts.log || ((line) => sayOf(`[waivers] ${line}`));
   const seasons = new Map((await loadSeasons(pool, "TRUE")).map((s) => [`${s.slug}|${s.season_number}`, s]));
   // Every league whose waivers could do anything (WaiverLogic.enabled, coarsely; the clock in
-  // stepLeague decides the rest): replacements on, swaps in its windows, or a week still running (a
+  // stepLeague decides the rest): replacements on, swaps in its windows, a phase everybody fills up at, or a week still running (a
   // window the commissioner opened in a league that's otherwise off). The pre-v2 switches too, for any league the
   // backfill (0063) hasn't reached.
   const { rows } = await pool.query(
     `SELECT id FROM leagues WHERE deleted_at IS NULL AND COALESCE(state->'settings'->>'archivedAt', '') = '' AND (
        COALESCE(state->'settings'->>'replaceRule', 'never') <> 'never'
        OR COALESCE((state->'settings'->'waiverWindows'->>'swaps')::int, 0) > 0
+       OR COALESCE(state->'settings'->>'waiverStartPhase', '') <> ''
        OR state->'settings'->>'replenishEnabled' = 'true' OR state->'settings'->>'tradeEnabled' = 'true'
        OR EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(state->'midSeason'->'waivers'->'periods', '[]'::jsonb)) p WHERE p->>'phase' <> 'closed'))`
   );
-  // opts.leagueIds: only these (the dev test bank's, scripts/dev-test/check-waivers-alerts.js).
+  // opts.leagueIds: only these (the dev test bank's, scripts/dev-test/check-waivers.js).
   const only = opts.leagueIds ? new Set(opts.leagueIds) : null;
   let steps = 0;
   let announced = 0;
@@ -79,6 +81,7 @@ async function stepLeague(pool, id, seasons, now, opts) {
   const client = await pool.connect();
   let league;
   let processed = null;
+  let settled = [];
   try {
     await client.query("BEGIN");
     const { rows } = await client.query("SELECT name, state FROM leagues WHERE id=$1 FOR UPDATE", [id]);
@@ -89,6 +92,7 @@ async function stepLeague(pool, id, seasons, now, opts) {
     const state = rows[0].state;
     stampAirTimes(state, seasons);
     const before = WP.snapshot(state);
+    const waited = WP.settledSoFar(state);
     let events = [];
     let moved = false;
     if (StateLogic.WaiverLogic.due(state, now)) {
@@ -104,8 +108,10 @@ async function stepLeague(pool, id, seasons, now, opts) {
     } else {
       await client.query("ROLLBACK");
     }
-    events.forEach((e) => opts.log(`${opts.dry ? "(dry) " : ""}${rows[0].name}: Episode ${e.episode}'s week ${e.type}`));
+    // (A game that replaces as you go has no weeks: a turn lined up, picks settled in it, places filled as the next one starts.)
+    events.forEach((e) => opts.log(`${opts.dry ? "(dry) " : ""}${rows[0].name}: ${e.episode ? `Episode ${e.episode}'s ${e.type === "lined" || e.type === "settled" ? "turn" : "week"} ${e.type}` : e.type}`));
     processed = WP.justProcessed(before, state);
+    settled = WP.justSettled(waited, state);
     league = { id, name: rows[0].name, state, steps: events.length, announced: 0 };
   } catch (e) {
     await client.query("ROLLBACK").catch(() => {});
@@ -115,6 +121,7 @@ async function stepLeague(pool, id, seasons, now, opts) {
   }
   // After the commit, never inside it: a push for a week that was then rolled back would be a lie.
   if (processed) league.announced = await WP.sendProcessed(pool, id, league.state, processed, { dry: opts.dry, log: opts.log });
+  if (settled.length) league.announced += await WP.sendSettled(pool, id, league.state, settled, { dry: opts.dry, log: opts.log });
   return league;
 }
 

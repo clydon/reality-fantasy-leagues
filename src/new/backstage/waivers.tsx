@@ -2,12 +2,11 @@
 
 import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftRight, Check, ChevronRight, Clock, Users, Zap, type LucideIcon } from "lucide-react";
-import { airTime, lockTime } from "../clock";
+import { Check, ChevronRight, Clock, Users, Zap, type LucideIcon } from "lucide-react";
+import { airTime } from "../clock";
 import { calledOf } from "@/lib/game/cast-name.js";
 import { inShowWords, type ShowWords } from "@/lib/game/show-words";
 import { backstage, gameAdmin, type WaiverAdminGame, type WaiverWeek } from "../data";
-import { NoteLook } from "../hub/note-look";
 import { Choice, Choices } from "../manage/choice";
 import { Segmented } from "../settings/controls";
 import { Rows, ToggleRow } from "../settings/rows";
@@ -16,22 +15,22 @@ import { paths } from "../routes";
 import { WaiversHow } from "../show/waivers";
 import { Avatar } from "../ui/bars";
 import { GuardSheet } from "../ui/guards";
-import { Btn, BtnLink } from "../ui/parts";
+import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { Face } from "../show/parts";
 
 // A game's waivers for whoever runs it (the mock's backstage.js bsWaivers with waivers.js's simple settings and 3B window; docs/
 // PLAN-new-design.md step 6a). Since settings Round 3a (the user's pick, 2026-11-21) they live on the game's Manage this game,
-// not a Backstage page of their own: an open week is a job (WaiverJob) that opens in place to who has picks in (never what they
-// are: picks are private until they run), Pick for them, Run now (tier 2: a preview first, Undo while free agency is open) and
-// the window's Change or Turn off; Replacing people who leave opens in place (WaiverRule) to the week as it stands, the last run
-// with Undo, how waivers work (one choice of feel, Relaxed · Standard · Strict, applied on tap with Undo, the rest under
-// Fine-tune) and what players see. A Helper runs the week; the feel and Fine-tune are a Commissioner's. Pick for them (step 7):
-// someone who hasn't put picks in, helped over the phone; you see their spots and who's free, never what they picked. It's also
-// on that person's sheet in Who's playing (manage/people.tsx).
+// not a Backstage page of their own, on one line. A sport's opens to the open week (WaiverWeek: who has picks in, never what they
+// are, since picks are private until they run; Pick for them; Run now, tier 2: a preview first, Undo while free agency is open; the
+// window's Change or Turn off), the week as it stands, the last run with Undo, how waivers work (one choice of feel, Relaxed ·
+// Standard · Strict, applied on tap with Undo, the rest under Fine-tune) and what players see (WaiverRule). A show's has no week
+// (StateLogic.AsYouGoLogic): when somebody's replaced, swaps, and who goes first. A Helper runs the week; the rest is a
+// Commissioner's. Pick for them (step 7): someone who hasn't put picks in, helped over the phone; you see their team and who's free,
+// never what they picked. It's also on that person's sheet in Who's playing (manage/people.tsx).
 
-/** Pick for them: one spot of theirs and who comes in, sent for them; the rest of their picks stay as they are. */
+/** Pick for them: one of theirs and who comes in, sent for them; the rest of their picks stay as they are. */
 export function ClaimFor({ seasonId, couchId, game, who, onClose }: { seasonId: string; couchId: string; game: WaiverAdminGame; who: { playerId: string; name: string } | null; onClose: () => void }) {
   const after = useAfter();
   const view = useQuery({
@@ -43,13 +42,11 @@ export function ClaimFor({ seasonId, couchId, game, who, onClose }: { seasonId: 
   });
   const week = view.data?.week ?? null;
   const failed = view.error ? (view.error as Error).message : null;
-  const [chosen, setSpot] = useState<string | null>(null);
-  const spot = chosen ?? week?.replace[0] ?? null;
+  const [spot, setSpot] = useState<string | null>(null);
   const [add, setAdd] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const first = (n: string) => n.split(" ")[0];
-  const spots = week ? [...week.replace, ...(week.swapsAllowed ? week.team.filter((f) => f.out == null && !week.replace.includes(f.id)).map((f) => f.id) : [])] : [];
-  const face = (id: string) => week?.team.find((f) => f.id === id);
+  const spots = week?.swapsAllowed ? week.team.filter((f) => f.out == null) : [];
   return (
     <Sheet open={!!who} onOpenChange={(o) => !o && onClose()} title={who ? `Pick for ${who.name}` : "Pick for them"} subtitle={`${game.name} · you won't see what they picked`}>
       <div data-claim-for>
@@ -58,21 +55,21 @@ export function ClaimFor({ seasonId, couchId, game, who, onClose }: { seasonId: 
         ) : !week ? (
           <div aria-busy className="h-40 animate-pulse rounded-[4px] bg-secondary" />
         ) : !spots.length ? (
-          <p className="py-4 text-sm text-muted-foreground">{who?.name} has nobody to replace this week, and no add/drops.</p>
+          <p className="py-4 text-sm text-muted-foreground">{who?.name} has no add/drops this week.</p>
         ) : (
           <>
-            <p className="type-label mb-2 text-muted-foreground">{week.replace.length ? "Who goes" : "Drop"}</p>
+            <p className="type-label mb-2 text-muted-foreground">Drop</p>
             <div className="flex flex-wrap gap-1.5">
-              {spots.map((id) => (
+              {spots.map((f) => (
                 <button
-                  key={id}
+                  key={f.id}
                   type="button"
-                  data-claim-spot={id}
-                  aria-pressed={spot === id}
-                  onClick={() => setSpot(id)}
-                  className={`flex h-11 items-center rounded-[2px] px-3 text-sm font-semibold ${spot === id ? "chosen" : "bg-secondary"}`}
+                  data-claim-spot={f.id}
+                  aria-pressed={spot === f.id}
+                  onClick={() => setSpot(f.id)}
+                  className={`flex h-11 items-center rounded-[2px] px-3 text-sm font-semibold ${spot === f.id ? "chosen" : "bg-secondary"}`}
                 >
-                  {week.replace.includes(id) ? "Replace" : "Drop"} {calledOf(face(id)) || "someone"}
+                  {calledOf(f) || "Someone"}
                 </button>
               ))}
             </div>
@@ -174,57 +171,15 @@ export function waiverRuleValue(g: WaiverAdminGame, words?: Pick<ShowWords, "epi
   // No replacements has no windows to time (lane 6 part 6, the cold read: "No replacements · a window every episode" contradicted
   // itself); a sport's in its own words ("a window every week", "is out" for "goes home").
   const w = g.settings.windows;
-  const line = [rule, g.asYouGo ? (w.swaps && w.schedule !== "manual" ? `${w.swaps} ${w.swaps === 1 ? "swap" : "swaps"} each ${w.schedule === "everyEpisode" ? "episode" : `${w.every} episodes`}` : null) : g.settings.replaceRule === "never" ? null : schedule(w), g.start.name ? `starts with ${g.start.name}` : null].filter(Boolean).join(" · ");
+  const line = [g.asYouGo && g.start.word ? `Everybody fills up at ${g.start.word}${g.settings.replaceRule === "never" ? "" : `, then ${rule.charAt(0).toLowerCase()}${rule.slice(1)}`}` : rule, g.asYouGo ? (w.swaps && w.schedule !== "manual" ? `${w.swaps} ${w.swaps === 1 ? "swap" : "swaps"} each ${w.schedule === "everyEpisode" ? "episode" : `${w.every} episodes`}` : null) : g.settings.replaceRule === "never" ? null : schedule(w), g.start.name ? `starts with ${g.start.name}` : null].filter(Boolean).join(" · ");
   const said = words ? inShowWords(line, words) : line;
   return sport ? said.replace(/\bgoes home\b/g, "is out") : said;
 }
 
 /** The same in two or three words, for the row's right edge; how often is on the row it opens. */
 export function waiverRuleShort(g: WaiverAdminGame): string {
+  if (g.asYouGo && g.start.word) return `At ${g.start.word}`;
   return { always: "Pick a new one", whenShort: "If you need one", windows: "At set times", never: "None" }[g.settings.replaceRule];
-}
-
-/** An open waiver window as a job on Manage this game (settings Round 3a, the user's pick on the check's second choice: the week on
- *  the game, not a page of its own). It opens in place to who's picked, Pick for them and Run now; it asks nothing of whoever
- *  runs it, so its button's never the page's yellow, unless they play alone and it's theirs to choose. */
-export function WaiverJob({ seasonId, couchId, g, must, said }: { seasonId: string; couchId: string; g: WaiverAdminGame; must?: boolean; /** How many still have somebody to replace. */ said: string }) {
-  const [open, setOpen] = useState(false);
-  const p = g.period;
-  if (p?.phase !== "open") return null;
-  const out = g.owing?.out ?? 0;
-  // Nobody else playing: it's yours to choose, and the way to it, never a list of who hasn't.
-  const alone = g.claims.length === 1 && g.claims[0].you;
-  const yours = !!g.owing?.you;
-  const week = (
-    <Btn small data-job-toggle aria-expanded={open} onClick={() => setOpen(!open)}>
-      {open ? "Close" : alone ? "More" : "See who"}
-    </Btn>
-  );
-  return (
-    <div data-job="waivers" data-bs-plate="open" data-job-open={open ? "yes" : "no"} className="border-t border-border px-3.5 first:border-t-0">
-      <NoteLook
-        mark={
-          <span className="grid size-10 place-items-center rounded-[3px] bg-secondary">
-            <ArrowLeftRight className="size-5" aria-hidden />
-          </span>
-        }
-        title={said}
-        line={p.due ? `Due ${lockTime(Date.parse(p.due))}${alone ? "" : yours ? ", yours too" : ". Nothing for you to do"}` : undefined}
-        end={alone ? undefined : week}
-        under={
-          alone && (
-            <span className="mt-2.5 flex gap-2">
-              <BtnLink small tone={must && out && !open ? "must" : "optional"} href={paths.gamePage(seasonId, g.leagueId)} data-job-choose>
-                {out ? "Choose" : "See it"}
-              </BtnLink>
-              {week}
-            </span>
-          )
-        }
-      />
-      {open && <WaiverWeek seasonId={seasonId} couchId={couchId} g={g} />}
-    </div>
-  );
 }
 
 /** The open week: who's picked (never what), Pick for them, Run now (tier 2: a preview first), then the window's Change or Turn off. */
@@ -336,12 +291,10 @@ export function WaiverRule({ seasonId, couchId, g }: { seasonId: string; couchId
     g.over && !p
       ? "This game is over: no more waiver windows."
       : p?.phase === "open"
-      ? `${p.window ? "A window is open" : "Replacements are open"}${g.owing ? ": who’s chosen is at the top" : ", and nobody has anybody to replace"}.`
+      ? `${p.window ? "A window is open" : "Waivers are open"}.`
       : p
         ? `Free agency is open, after Episode ${p.episode}${p.until ? `, until ${airTime(Date.parse(p.until))}` : ""}.`
-        : g.how.starts
-          ? `No window open. ${g.how.starts}, then a window to replace everyone who's out.`
-          : "No window open. Players replace who's out when one opens.";
+        : "No window open.";
   const undoRun = async () => {
     if (g.run!.batch) return undoBatch(g.run!.batch, "the waiver run");
     try {
@@ -464,7 +417,7 @@ function RunLines({ r }: { r: RunPreview }) {
 const PRESETS: [string, string, string, boolean, (roster: number) => number][] = [
   ["rep", "Replace who's out", "Everyone replaces who's out.", true, () => 0],
   ["one", "Replace + 1 add/drop", "And 1 optional add/drop each, for anyone.", true, () => 1],
-  ["all", "Add/drop anyone", "Replace who's out and add/drop any of the rest, e.g. after the merge.", true, (r) => r],
+  ["all", "Add/drop anyone", "Replace who's out and add/drop any of the rest.", true, (r) => r],
 ];
 
 function windowWords(replace: boolean, swaps: number, roster: number): string {
@@ -559,8 +512,10 @@ function WaiverSettings({ seasonId, couchId, g, onUndo }: { seasonId: string; co
     [null, "From the start", "As set below, from the game's first episode"],
     ...st.phases.map((x): [string, string, string] => [
       x.id,
-      `When ${x.name} starts`,
-      `Nothing before it. ${st.phase === x.id && st.at !== null ? `Episode ${st.at}` : "Its first episode"} opens a window to replace everyone who's out, then as set below`,
+      g.asYouGo ? `At ${x.word}` : `When ${x.name} starts`,
+      g.asYouGo
+        ? "Nobody’s replaced till then, then everybody fills their team up"
+        : `Nothing before it. ${st.phase === x.id && st.at !== null ? `Episode ${st.at}` : "Its first episode"} opens a window to replace everyone who's out, then as set below`,
     ]),
   ];
   return (
@@ -611,14 +566,32 @@ function WaiverSettings({ seasonId, couchId, g, onUndo }: { seasonId: string; co
       )}
       {(fine || g.asYouGo) && (
         <div data-fine-body className="flex flex-col gap-2 pb-1">
-          <p className="text-body-small font-semibold">When they&apos;re replaced</p>
+          <p className="text-body-small font-semibold">{g.asYouGo && st.phase ? "And after that" : <>When they&apos;re replaced</>}</p>
           <Choices>
             {RULES.filter(([k]) => !(g.asYouGo && k === "windows")).map(([k, t, d]) => (
               <Choice key={k} data={`rule-${k}`} dataset={{ "data-rule": k }} title={t} line={d} chosen={S.replaceRule === k} onPick={() => S.replaceRule !== k && set("replaceRule", k)} />
             ))}
           </Choices>
           {g.asYouGo ? (
-            <AsYouGoSwaps S={S} set={set} />
+            <>
+              <AsYouGoSwaps S={S} set={set} />
+              {g.inTurn && (
+                <>
+                  <p className="mt-2 text-body-small font-semibold">If two of you want the same one</p>
+                  <Choices>
+                    {(
+                      [
+                        ["leastPoints", "Whoever’s behind goes first"],
+                        ["mostPoints", "Whoever’s ahead goes first"],
+                        ["rolling", "You take turns going first"],
+                      ] as const
+                    ).map(([k, t]) => (
+                      <Choice key={k} data={`order-${k}`} dataset={{ "data-order": k }} title={t} chosen={S.orderBy === k} onPick={() => S.orderBy !== k && set("replenishOrderBy", k)} />
+                    ))}
+                  </Choices>
+                </>
+              )}
+            </>
           ) : (
             <>
           <p className="mt-2 text-body-small font-semibold">Waiver windows</p>

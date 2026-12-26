@@ -330,7 +330,9 @@ function invariants(session, document, before, record, step, inject, known = new
         // KnockoutLogic.frees, found by campaign sport-places-api case 7, where the check had counted them on two teams. Who is out
         // is the cut's own rule, with its own invariant: read from the engine here.)
         const SL = require('../../../src/lib/game/state-logic'), outs = SL.KnockoutLogic.frees(st) ? new Set(SL.KnockoutLogic.outs(st).keys()) : new Set(), held = c => c.ownerIds.filter(id => !outs.has(id));
-        if (SL.gameOf(st).get.own === 'exclusive' && !game.spec.extras?.waivers?.own && st.castaways.some(c => held(c).length > 1)) fail('a castaway on two teams: ' + st.castaways.filter(c => held(c).length > 1).map(c => c.id).join(','));
+        // (At everybody's own pace on a show, somebody new can be on two teams: whoever drafted them is still the only one who did.)
+        const mine = c => SL.MidSeasonLogic.bothGet(st) ? held(c).filter(id => !SL.MidSeasonLogic.cameIn(st, id, c.id)) : held(c), two = st.castaways.filter(c => mine(c).length > 1);
+        if (SL.gameOf(st).get.own === 'exclusive' && !game.spec.extras?.waivers?.own && two.length) fail('a castaway on two teams: ' + two.map(c => c.id).join(','));
         for (const w of Object.values(store?.weeks || {})) for (const x of Object.values(w)) for (const pair of x.claim.pairs || []) if (JSON.stringify(st).includes(JSON.stringify(pair))) fail('a claim is in the league state');
         for (const p of st.midSeason?.waivers?.periods || []) {
           const was = (prior?.midSeason?.waivers?.periods || []).find(x => x.id === p.id);
@@ -358,19 +360,35 @@ function invariants(session, document, before, record, step, inject, known = new
           const fail = m => { throw new Violation('as-you-go-honored', game.id + ': ' + m + ' on a ' + a.type + ' step', step); }, teamOf = (s, id) => s.castaways.filter(c => c.ownerIds.includes(id)).map(c => c.id);
           if ((st.midSeason?.waivers?.periods || []).length > (prior.midSeason?.waivers?.periods || []).length) fail('a waiver week opened');
           const markOf = id => before.contexts.show.marks.find(m => m.personId === id)?.through ?? 0, latest = Math.max(0, ...prior.episodes.filter(e => S0.EpisodeLogic.hasResults(e)).map(e => e.number)), paced = S0.GhostLogic.ownPace(st);
+          // One of a kind, live: what's waiting its turn (the runtime's store, private), as the league's own word for it has it.
+          const turnIn = (s, at) => S0.SpoilerLogic.latestWithResults(at) && s.stores.waivers?.[game.id]?.weeks?.['go:' + S0.SpoilerLogic.latestWithResults(at)] || {}, asks = turnIn(snap, st), had0 = turnIn(before, prior), q = st.midSeason?.queue;
+          if (A.inTurn(st)) {
+            const said = q && q.after === S0.SpoilerLogic.latestWithResults(st) ? q.in : {};
+            for (const [pid, x] of Object.entries(asks)) { const list = A.asksOf(x.claim.pairs), w = said[pid]; if (!w || list.filter(y => y.swap).length !== w.swaps || JSON.stringify(list.filter(y => !y.swap).map(y => y.dropId)) !== JSON.stringify(w.out)) fail(pid + "'s waiting picks aren't as the league says: " + JSON.stringify([list, w ?? null])); }
+            for (const pid of Object.keys(said)) if (!asks[pid]) fail('the league says ' + pid + " has a pick waiting, and there's none");
+            const shared = S0.MidSeasonLogic.isShared(st, 'replace') || S0.MidSeasonLogic.isShared(st, 'swap'), outs = S0.KnockoutLogic.outs(st);
+            if (!shared) for (const c of st.castaways) if (c.ownerIds.filter(id => !outs.has(id) && !S0.GhostLogic.isGhost(st.players.find(p => p.id === id))).length > 1 && !(prior.castaways.find(x => x.id === c.id)?.ownerIds.length > 1)) fail(c.name + ' is on two one-of-a-kind teams: ' + c.ownerIds);
+          }
           if (a.type === 'replace' && a.gameId === game.id) {
-            const who = a.forId ?? a.personId, view = S0.GhostLogic.viewFor(prior, who, markOf(who));
+            const who = a.forId ?? a.personId, view = S0.GhostLogic.viewFor(prior, who, markOf(who)), waits = Object.values(asks).length || Object.values(had0).length;
             for (const p of st.players) {
               const had = teamOf(prior, p.id), has = teamOf(st, p.id), came = has.filter(id => !had.includes(id)), left = had.filter(id => !has.includes(id));
-              if (p.id !== who && (came.length || left.length)) fail(p.id + "'s team changed with " + who + "'s pick");
+              // (Whoever had a pick waiting, and a computer player whose turn it now is, are settled as they pick.)
+              const theirs = had0[p.id] ? A.asksOf(had0[p.id].claim.pairs).length : 0, turned = theirs || p.automated;
+              if (p.id !== who && !turned && (came.length || left.length)) fail(p.id + "'s team changed with " + who + "'s pick");
+              if (has.length !== had.length) fail(p.id + "'s team went from " + had + ' to ' + has);
               if (p.id !== who) continue;
-              if (came.length > 1 || left.length > 1 || has.length !== had.length) fail(who + "'s team went from " + had + ' to ' + has);
-              if (a.addId && !has.includes(a.addId)) fail(who + ' picked ' + a.addId + ", who isn't on the team");
+              if (came.length > 1 + theirs || left.length > 1 + theirs) fail(who + "'s team went from " + had + ' to ' + has);
+              const kept = asks[who] && A.asksOf(asks[who].claim.pairs).some(x => x.dropId === a.dropId && x.adds[0] === a.addId);
+              if (a.addId && !has.includes(a.addId) && !kept) fail(who + ' picked ' + a.addId + ", who isn't on the team" + (waits ? ', nor waiting' : ''));
               if (a.addId && view.castaways.find(c => c.id === a.addId)?.status !== 'active') fail(who + ' was given ' + a.addId + ', out as far as they have watched');
             }
           }
-          if (S0.WaiverLogic.due(st, Date.parse(snap.clock)) === 'fill') fail('a place the app fills was left waiting');
-          const others = paced && (S0.BountyLogic.of(st) || S0.MatchupLogic.on(st) || S0.TeamLogic.on(st));
+          const step1 = S0.WaiverLogic.due(st, Date.parse(snap.clock));
+          if (step1 === 'fill') fail('a place the app fills was left waiting');
+          if (step1 === 'settle' || step1 === 'line') fail('a turn was left to ' + step1);
+          // (An Outlast's place is a value, not points earned while it's held: whoever has somebody has their whole place, so a replacement moves it, as it always has.)
+          const others = S0.piecesOf(st).scores === 'place' || (paced && (S0.BountyLogic.of(st) || S0.MatchupLogic.on(st) || S0.TeamLogic.on(st)));
           if ((st.midSeason?.log || []).length !== (prior.midSeason?.log || []).length || a.type === 'replace') {
             if (a.type !== 'results' && !others) for (const p of st.players) for (let n = S0.startEpisode(st) ?? 1; n <= Math.min(latest, paced ? markOf(p.id) : latest); n++) {
               const mine = s => S0.computeScores(S0.GhostLogic.viewFor(s, p.id, n)).find(x => x.playerId === p.id)?.total ?? 0, was = mine(prior), now = mine(st);
