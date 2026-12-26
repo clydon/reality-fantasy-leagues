@@ -194,7 +194,7 @@ function Inside({ id, n, you, who }: { id: string; n: number; you: { id: string;
             </span>
           );
         })}
-        {all.length > shown.length && <span className="ml-1 text-num-row leading-none">+{all.length - shown.length}</span>}
+        {all.length > shown.length && <span className="ml-1 text-num-row leading-none max-[359px]:ml-0.5 max-[359px]:text-badge">+{all.length - shown.length}</span>}
       </span>
     </span>
   );

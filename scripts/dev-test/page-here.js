@@ -46,7 +46,9 @@ const NEXT = {
     export const useRouter = () => router;
     export const usePathname = () => use(() => at.split("?")[0]);
     export const useSearchParams = () => { const q = use(() => at.split("?")[1] ?? ""); return useMemo(() => new URLSearchParams(q), [q]); };
-    export const useParams = () => ({});
+    // The address's own parts, as the app's folders name them. (With none, a reveal opened by a tap was on no show, and closed as it opened.)
+    const PARTS = [/^\\/show\\/(?<seasonId>[^/]+)(?:\\/game\\/(?<leagueId>[^/]+))?/, /^\\/league\\/(?<sport>[^/]+)(?:\\/(?<code>[^/]+)(?:\\/game\\/(?<event>[^/]+)|\\/team\\/(?<team>[^/]+))?)?/];
+    export const useParams = () => { const p = usePathname(); return useMemo(() => Object.fromEntries(Object.entries(PARTS.map((r) => r.exec(p)).find(Boolean)?.groups ?? {}).filter(([, v]) => v !== undefined)), [p]); };
     export const useSelectedLayoutSegment = () => null;
     export const redirect = (href) => router.replace(href);
     export const notFound = () => { throw new Error("not found"); };`,
