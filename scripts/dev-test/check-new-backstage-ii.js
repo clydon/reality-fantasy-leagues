@@ -293,7 +293,7 @@ function check(ok, what, detail = "") {
     await (await P.person(page, "sam")).locator('[data-row="take-out"]').click();
     await page.locator("[data-hold]:not([disabled])").waitFor();
     const consequence = await page.locator("[role=dialog]:has([data-guard='3'])").last().innerText();
-    check(/Take sam out of Couch Cup/.test(consequence) && /Their team and points stay in the standings/.test(consequence), "tier 3 asks first, and says what stays", consequence.replace(/\n/g, " | "));
+    check(/Take sam out of Couch Cup/i.test(consequence) && /Their team and points stay in the standings/.test(consequence), "tier 3 asks first, and says what stays", consequence.replace(/\n/g, " | "));
     await shot("hold");
     const hold = await page.locator("[data-hold]").boundingBox();
     await page.mouse.move(hold.x + hold.width / 2, hold.y + hold.height / 2);

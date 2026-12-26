@@ -192,7 +192,7 @@ export type Draw =
   | { as: "stages"; stages: { id: string; name: string; each: number }[] }
   | { as: "win"; way: WinWay; to?: number; sides?: number }
   | { as: "due" }
-  | { as: "season"; from: number; to: number | null; times: { at: number; says: string }[]; turns: number | null; finals: number; meet: number; open: boolean; won: string[] }
+  | { as: "season"; from: number; to: number | null; times: { at: number; /** The last of a run of them. */ to?: number; says: string }[]; turns: number | null; finals: number; meet: number; open: boolean; won: string[] }
   | { as: "points"; points: BoardPoints }
   | { as: "stats"; stats: string[] }
   | { as: "place" }
@@ -382,7 +382,8 @@ function seasonCell(s: Spec, se: BoardSeason, f: BoardFacts): Cell {
   const last = to ?? se.total;
   const times = (Array.isArray(s.score?.times) ? (s.score.times as any[]) : []).flatMap((t) => {
     const at = t.finale ? last : (t.episode ?? t.from ?? null);
-    return typeof at === "number" ? [{ at, says: `×${t.times === 0.5 ? "½" : t.times}` }] : [];
+    const upTo = typeof t.from === "number" && !t.episode ? Math.min(last, t.to ?? last) : 0;
+    return typeof at === "number" ? [{ at, ...(upTo > at ? { to: upTo } : {}), says: `×${t.times === 0.5 ? "½" : t.times}` }] : [];
   });
   return {
     id: "season",
