@@ -160,7 +160,7 @@ export function PlayerSheet({ id, n, g, onClose }: { id: string | null; n: Numbe
             <LastFive five={m.five} h={56} wide colour={teamField(side.color, "lit")} />
           </div>
         )}
-        {m && <Pairs rows={[["Away", m.away, "Home", m.home], [[`Against the ${other?.short ?? ""}`, `vs ${other?.abbr ?? ""}`], m.vs, "Indoors", m.in], [["First half", "1st half"], m.first, ["Second half", "2nd half"], m.second]]} />}
+        {m && <Pairs rows={[["Away", m.away, "Home", m.home], [[`vs the ${other?.short ?? ""}`, `vs ${other?.abbr ?? ""}`], m.vs, "Indoors", m.in], [["First half", "1st half"], m.first, ["Second half", "2nd half"], m.second]]} />}
       </div>
     </Sheet>
   );

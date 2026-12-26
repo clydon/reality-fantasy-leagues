@@ -254,7 +254,7 @@ export function Column({ g, now, names, lines, unsaid, crowned, hidden, reddit =
   const box = useRef<HTMLDivElement>(null);
   const stuck = useRef(true);
   /** When a hand was last on it: only that takes it off what's newest. A question coming up over it moves it too. */
-  const held = useRef(0);
+  const held = useRef(-Infinity);
   /** Under a finger it stands still, or a line goes by before it's tapped. */
   const finger = useRef(false);
   /** Scrolled back up it: what's new is a tap away, and nothing moves under them. */
@@ -390,7 +390,8 @@ export function Column({ g, now, names, lines, unsaid, crowned, hidden, reddit =
               </li>
             );
           })}
-          {!g.saved.asked.length && (
+          {/* Till there's been one since they came: whoever walks in at the third quarter was never told either. */}
+          {!g.link.s.calls.some((c) => c.t >= (names.get(g.link.s.me ?? "")?.came ?? 0)) && (
             <li data-first-line className="py-1 text-body leading-snug">
               Everyone starts with 200 points. A question comes when the teams take a break: tap an answer, win some or lose some.
             </li>

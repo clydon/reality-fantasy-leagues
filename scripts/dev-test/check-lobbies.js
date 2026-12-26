@@ -220,6 +220,14 @@ RUN.live = async (T) => {
   const rows = await a.p.locator("[data-table] [data-row]").count();
   ok(rows === 5, "five at the table: two of them, somebody new, and the bots that are left", String(rows));
   await a.p.keyboard.press("Escape");
+  // Somebody who walks in once there's been a question's told how it goes, as everybody was.
+  const c = await page(T, t, { name: "Kim" });
+  await c.p.waitForSelector(`[data-lobby="${t.event}"]`);
+  await tap(c.p, `[data-lobby="${t.event}"]`);
+  await there(c.p, "[data-watch-along]", 25_000);
+  if (await there(c.p, 'button:has-text("Cable")', 12_000)) await tap(c.p, 'button:has-text("Cable")');
+  ok(await there(c.p, "[data-first-line]", 8_000), "one who comes in late's told how it goes");
+  await shot(c, "live-came-late");
 };
 // The game's talk: the plays, people, a cheer and what Reddit said, all in the one column; then who somebody is, hidden and reported.
 RUN.talk = async (T) => {
