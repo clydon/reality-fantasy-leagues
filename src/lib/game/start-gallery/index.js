@@ -542,6 +542,8 @@ function galleryFor(page, span) {
     // (Offered only where the season's rules say it's a story: one that never said isn't asked about its characters.)
     if (b.id === 'see' && !(pg.ctx && pg.ctx.story === true)) return { id: b.id, state: 'off', why: "This show isn't a story" };
     const spec = baseSpec(b, b.len === '1 episode' ? next : season, pg);
+    // (Nobody in a story is scored by what they did: the few things recaps are sure of make no game of it. Unless somebody's added their own to count.)
+    if (pg.ctx && pg.ctx.story === true && !pg.ctx.counts && byMoments(spec)) return { id: b.id, state: 'off', why: 'Nobody in a story is scored by what they do' };
     // Held off by the couch's size (round e2r): its own state, shown with the need and, where computer players play it and enough of
     // them would make up the count, the way in (`bots`: how many).
     const small = couchProblem(spec, pg);

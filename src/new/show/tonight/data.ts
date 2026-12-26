@@ -164,7 +164,7 @@ export function labOf(show: ShowData, now = Date.now(), forced?: Stage | null, e
     standouts: standoutsOf(extra.book ?? null, n ?? 0),
     about: aboutsOf(seen, extra.book?.cast ?? extra.stats ?? cast),
     leaves: usuallyLeave(seen),
-    story: (extra.book?.cast ?? extra.stats ?? []).some((c) => !!c.bio?.playedBy),
+    story: !!extra.book?.story || (extra.book?.cast ?? extra.stats ?? []).some((c) => !!c.bio?.playedBy),
     stills: Object.fromEntries(seen.flatMap((e) => (e.still ? [[e.number, e.still] as const] : []))),
   };
 }

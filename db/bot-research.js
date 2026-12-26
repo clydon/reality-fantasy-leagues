@@ -289,24 +289,27 @@ async function tiebreakOn(pool) {
  * nothing of the rest of the episode. One query for the questions, one for their history, one for the desk's Settle again.
  */
 async function tiebreakQuestions(pool, seasonId = null) {
+  // (Never about what a story's people aren't counted by any more: nobody's asked that again.)
+  const { goneResults, stillCounted } = require("./rulebooks.js");
+  const gone = await goneResults(pool, seasonId);
   const { rows } = await pool.query(
     `WITH q AS (
        SELECT d.season_id, d.episode_number, NULL::timestamptz AS flag_at, true AS disputed
          FROM season_decisions d
         WHERE (d.fact_status = 'disputed' OR (d.fact_status = 'reported' AND d.status = 'pending')) AND d.locked_at IS NULL
-          AND ($1::uuid IS NULL OR d.season_id = $1)
+          AND ($1::uuid IS NULL OR d.season_id = $1) AND ${stillCounted("d", 2)}
        UNION ALL
        SELECT x.season_id, x.episode_number, x.created_at, false
          FROM fact_disputes x
         WHERE x.status = 'open' AND ($1::uuid IS NULL OR x.season_id = $1)
-          AND (x.decision_id IS NULL OR EXISTS (SELECT 1 FROM season_decisions d WHERE d.id = x.decision_id AND d.locked_at IS NULL))
+          AND (x.decision_id IS NULL OR EXISTS (SELECT 1 FROM season_decisions d WHERE d.id = x.decision_id AND d.locked_at IS NULL AND ${stillCounted("d", 2)}))
      )
      SELECT q.season_id, q.episode_number,
             array_agg(q.flag_at) FILTER (WHERE q.flag_at IS NOT NULL) AS flags, bool_or(q.disputed) AS disputed,
             (SELECT max(er.researched_at) FROM episode_research er JOIN show_seasons ss ON ss.show_id = er.show_id AND ss.season_number = er.season_number
               WHERE ss.id = q.season_id AND er.episode_number = q.episode_number AND er.source NOT IN ('combined', 'tiebreak') AND er.withdrawn_at IS NULL AND NOT ${OF_A_FIX}) AS newest
        FROM q GROUP BY q.season_id, q.episode_number`,
-    [seasonId]
+    [seasonId, gone]
   );
   if (!rows.length) return [];
   const { rows: history } = await pool.query(

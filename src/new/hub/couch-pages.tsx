@@ -324,7 +324,8 @@ function useNumbers(shows: HomeShow[], couchId: string | null): { numbers: Numbe
       ];
     }
     const read = every[shows.filter((x) => !isSport(x)).indexOf(s)]?.data;
-    if (!read?.mark) return [];
+    // (A story's people aren't counted: nobody leads anything there.)
+    if (!read?.mark || read.story) return [];
     const book = bookOf(read, false);
     const lead = (x: Stat, rank: Standing[]): Lead => ({ key: x.key, name: x.label, who: topOf(x, rank), n: rank[0].v, limit: upTo(x, { book, ep: "Ep" }), ...(x.unit === "share" ? { big: numberOf(x, rank[0]) } : { big: nightNumber(rank[0].v), next: nextOf(rank) }) });
     const all = tellingOf(book)

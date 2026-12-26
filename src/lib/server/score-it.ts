@@ -1,6 +1,7 @@
 import { markOf } from "@/lib/game/moment-mark";
 import { entryShapes, type EntryShapes } from "@/lib/game/formats/rulebook-entry.js";
 import { momentsFor } from "@/lib/game/formats/rulebook-moments.js";
+import { byHand, isStory } from "@/lib/game/formats/story-moments.js";
 import type { RulebookBlocks } from "@/lib/game/formats/rulebook-schema";
 import { partRules, wayRules, type PartRule, type WayRule } from "@/lib/game/part-rules";
 import { publicMediaSrc } from "@/lib/game/selectors";
@@ -49,6 +50,8 @@ export interface ScoreIt {
    * row shows a second tile once the first is seen; anywhere else adding and fixing are equal choices.
    */
   twice: string[];
+  /** A story: nobody scores one as they watch it, but where somebody's added something of their own to count ("own": formats/story-moments.js). Absent on any other show. */
+  story?: "told" | "own";
 }
 
 /** One answer, one person: the stages whose second time tonight is a second winner (a group's win or a pick of N isn't). */
@@ -154,6 +157,7 @@ export async function shapesOf(seasonId: string, n: number, book: NonNullable<Sc
     waysOut: waysOf(book).map((w) => w.id),
     parts: partRules(blocks, book.aliases as Parameters<typeof partRules>[1]),
     ways: wayRules(blocks, book.aliases as Parameters<typeof wayRules>[1]),
+    ...(isStory(blocks) ? { story: momentsFor(blocks).some(byHand) ? ("own" as const) : ("told" as const) } : {}),
     twice,
   };
 }

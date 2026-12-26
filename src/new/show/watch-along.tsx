@@ -1876,7 +1876,11 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const bingoCard = bingoQ.data && bingoQ.data.status !== "none" && bingoQ.data.squares.length && !gamesShown.some((g) => g.picture?.kind === "card") ? bingoQ.data : null;
   // The shelf (ui/shelf.tsx): your games, Tonight and the cast, one open at a time over the talk. While a door's look has the top further
   // open, that's the one thing open, and the shelf's folded over it.
-  const doorIds = [...gamesShown.map((g) => g.leagueId), ...(sc ? ["cast", "tonight"] : [])];
+  // Nobody scores a story: its night has a door only once there's something in it (a call, a bingo card, something somebody put in), and the yellow button to put things in is there for a game
+  // that counts them, or something somebody's added of their own to count.
+  const counted = !sc?.story || sc.story === "own" || gamesShown.some((g) => !!g.picture && ["lineup", "team", "picks"].includes(g.picture.kind));
+  const nightDoor = !!sc && (!sc.story || yourCalls.length > 0 || shown.length > 0 || !!bingoCard);
+  const doorIds = [...gamesShown.map((g) => g.leagueId), ...(sc ? (nightDoor ? ["cast", "tonight"] : ["cast"]) : [])];
   const shelf = shelfOf({ ids: doorIds, ask: waiting ? "tonight" : null, ready: !!info && scAsked && !!calls });
   const shelfOpen = sp.looking ? null : shelf.open;
   const closeShelf = () => {
@@ -1899,18 +1903,19 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     const right = callsDecided.filter((c) => c.decision!.answer === c.yours).length;
     const lines = bingoCard ? (bingoCard.calls ? bingoCard.called.length : fullLines(bingoCard.squares, new Set(bingoCard.ticked)).length) : 0;
     const cast = castCount(sc, shown, n);
-    doors.push(
-      {
+    if (nightDoor)
+      doors.push({
         id: "tonight",
         label: "Tonight",
         width: 64,
         // What it counts, in words: your calls once they've come in, else what's happened.
-        value: callsDecided.length ? <DoorCount n={right} unit="right" /> : shown.length ? <DoorCount n={shown.length} unit={shown.length === 1 ? "result" : "results"} /> : <small className="self-center whitespace-nowrap text-badge font-semibold text-muted-foreground">Not scored</small>,
+        value: callsDecided.length ? <DoorCount n={right} unit="right" /> : shown.length ? <DoorCount n={shown.length} unit={shown.length === 1 ? "result" : "results"} /> : sc.story ? <DoorCount n={bingoCard?.ticked.length ?? yourCalls.length} unit={bingoCard ? "ticked" : yourCalls.length === 1 ? "call" : "calls"} /> : <small className="self-center whitespace-nowrap text-badge font-semibold text-muted-foreground">Not scored</small>,
         aria: `Tonight, ${callsDecided.length ? `${right} of ${callsDecided.length} right` : shown.length ? `${shown.length} ${shown.length === 1 ? "result" : "results"}` : "nothing scored yet"}${waiting ? ", one waits for your answer" : ""}`,
         news: `${shown.length}|${callsDecided.length}|${lines}`,
         waiting: !!waiting,
-      },
-      { id: "cast", label: "Cast", width: 52, value: <DoorCount {...cast} />, aria: `The ${sc.words.people}, ${cast.n}${cast.unit ? " still in" : ""}`, news: String(cast.n) }
+      });
+    doors.push(
+      { id: "cast", label: sc.story ? show.words.people : "Cast", width: sc.story ? 72 : 52, value: <DoorCount {...cast} />, aria: `The ${sc.words.people}, ${cast.n}${cast.unit ? " still in" : ""}`, news: String(cast.n) }
     );
     panels.tonight = (
       <TonightPanel
@@ -1928,7 +1933,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         onAll={() => lookInto("tonight", null)}
       />
     );
-    panels.cast = <CastPanel sc={sc} results={shown} n={n} onOpen={(name) => drill.open({ kind: "cast", name })} onStats={() => lookInto("stack", "cast")} />;
+    panels.cast = <CastPanel sc={sc} results={shown} n={n} onOpen={(name) => drill.open({ kind: "cast", name })} onStats={sc.story ? undefined : () => lookInto("stack", "cast")} />;
   }
   const stopText = typeof sp.stop === "number" ? "Overview open" : shelf.open ? "Overview" : "Chat largest";
   const sipOn = { seasonId, art: header.show.backdropUrl || header.show.artUrl, name: showName };
@@ -2215,7 +2220,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         }}
         className="relative z-20 flex flex-none items-center gap-2 border-t border-border bg-background px-3 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-2 [[data-behind]+&]:border-t-0 [[data-sip-foot]+&]:border-t-0"
       >
-        {sc || preAir ? (
+        {sc && !counted ? null : sc || preAir ? (
           <ScorePill
             sc={sc}
             results={shown}

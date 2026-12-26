@@ -19,6 +19,23 @@ keep some ambitious stats but leave it blank to be community tracked. Like used 
   named in the code.
 - Start a game leads with these games on a story, never with one that scores characters by what they did. Nothing saved is deleted.
 
+**Built, part A (what's unreliable goes), December 26.** One place decides it, `src/lib/game/formats/story-moments.js`: of the moments a scripted show's rulebook builds, only killed off, written out, back again, got together and
+broke up hold, and anything a person added; the rest are switched off as they're read (`rulebook-moments.js` momentsFor), for every season there is, with no show named and no job to run. Rules compiled before are read without them
+(`heldData`, `db/rulebooks.js`), results that have them stay where they are and aren't asked about, settled again or shown (`goneResults`).
+
+| Where | What a story has |
+|---|---|
+| Setup's question | "Got together" and "Broke up", and `watchFor`: up to three things to count by eye, a few words each, never researched (part B's) |
+| Characters (`src/new/show/story/characters.tsx`) | Who's who, large, with who plays them. Whoever a write-up names stands with the last sentence that names them, those in one sentence together, newest episode first; then who's gone, then everybody else. No Faces and Stats |
+| A character's card | What happened to them, plainly, and every sentence that names them, by episode with its picture; nothing told yet: their picture, large. No bars, stats or Compare |
+| An episode's page | Its write-up, anything big that happened, then who's in it. Never "who did what" on its way |
+| Tonight | No Stats; its episode by its name; "The characters", never how many are still in |
+| The watch along | No "Not scored" and no Score it, but for somebody's own moment or a game that counts by one; its characters' door, and a game's own |
+| Start a game | No kind that scores by moments, till somebody's added their own to count |
+| A game made before, by those moments | Its rules, points and history to its end (`blocks.everything`, only in memory). Our bot isn't asked for them any more: from then on they're in only if somebody puts them in |
+
+The sentences are found in the write-ups by name (`src/lib/game/story-told.ts`), and only in episodes the reader's seen. `scripts/dev-test/check-story-keeps.js` holds all of it, on ZT Clinic with its rules written the old way.
+
 ## The game
 
 A league like any other: its spec asks one question each episode, `{ id: 'see', answer: 'seen', settle: { by: 'seen' }, asked: 'each', points: 1 }`, the way trivia is asked (A13): the episode's five live outside the game's state, the server

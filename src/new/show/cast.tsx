@@ -33,6 +33,7 @@ import { allOf, isPoints, rankOf } from "@/lib/stats/every";
 import { arePairs } from "@/lib/game/pairs";
 import { pluralWord } from "@/lib/game/show-words";
 import { Crowd, isCrowd } from "./crowd";
+import { Characters } from "./story/characters";
 import { PairTile } from "./pair-tile";
 import { mainValue } from "@/lib/cast-props-words";
 import { propertyMatches } from "@/lib/game/formats/rulebook-schema.js";
@@ -128,6 +129,18 @@ function ShowCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
     if (fillState && (fillState.status === "going" || (fillState.status === "stuck" && !fillState.needsLook))) return <CastComing f={fillState} />;
     const people = w.people.toLowerCase();
     return <EmptyState icon={Users} title={`No ${people} yet`} line={`The ${people} show up here once the season's cast is in.`} />;
+  }
+  // A story's are told, not counted (story/characters.tsx): who's who, and what the write-ups say of each.
+  if (all.story) {
+    if (!every.ctx || !every.read) return every.error ? <EmptyState icon={Users} title={`Couldn't load the ${w.people.toLowerCase()}`} line={every.error.message} /> : <HeldRows />;
+    const titles = Object.fromEntries((show.episodes?.episodes ?? []).flatMap((e) => (e.title && e.number <= every.read!.mark ? [[e.number, e.title] as const] : [])));
+    return (
+      <>
+        {/* (What an episode's still short of is its own page's to say: who did what isn't waited for here.) */}
+        {fillState?.status === "going" && fillState.steps.some((s) => s.key === "episodes") && <EpisodesComing f={fillState} />}
+        <Characters d={all} every={every.read} words={w} titles={titles} marks={{ mine: team?.names ?? new Set(), points: worth?.by ?? null }} onOpen={(c) => openFace(seasonId, c.name)} />
+      </>
+    );
   }
   // (Where you are is the header's: cast-header.tsx.)
   if (!all.through) {

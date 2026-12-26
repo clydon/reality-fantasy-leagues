@@ -82,6 +82,8 @@ export function tonightCounts(results: LiveSeen[]): Map<string, Record<string, n
 
 /** Whether people leave this show (a competition): someone has, or its Score it has a way out to record. */
 export function leavesOf(sc: ScoreIt, left: Set<string>): boolean {
+  // (Somebody can be written out of a story, and nobody's "still in" it.)
+  if (sc.story) return false;
   return (sc.gone ?? []).length > 0 || left.size > 0 || sc.shapes.segments.some((s) => s.entries.some((e) => (e.wayOut ?? []).length > 0));
 }
 
@@ -176,7 +178,7 @@ function Face({ p, sc, n, size, onOpen, lift = false, did = null }: { p: Person;
 /** Everybody still in, and who's gone after them, greyed: the shelf's panel (ui/shelf.tsx), a face and a name each and no more. Six across,
  *  or seven where that's what puts everybody still in on two rows.
  *  Its head says the groups by their colour; Stats is the cast card's own side, further down the top. A face opens that person's sheet. */
-export function CastPanel({ sc, results, n, onOpen, onStats }: { sc: ScoreIt; results: LiveSeen[]; n: number; onOpen: (name: string) => void; onStats: () => void }) {
+export function CastPanel({ sc, results, n, onOpen, onStats }: { sc: ScoreIt; results: LiveSeen[]; n: number; onOpen: (name: string) => void; /** Absent on a story: nobody in one is counted. */ onStats?: () => void }) {
   const { left, did, groupDid } = tonightOf(results, sc);
   const { groups, out, stillIn } = peopleOf(sc, left, n);
   const named = groups.filter((g) => g.name);
@@ -197,10 +199,12 @@ export function CastPanel({ sc, results, n, onOpen, onStats }: { sc: ScoreIt; re
         ) : (
           <span className="truncate">{leaves ? `${stillIn} still in${out.length ? `, ${out.length} out` : ""}` : cap(sc.words.people)}</span>
         )}
-        <button type="button" data-cast-stats onClick={onStats} className="nd-press relative ml-auto flex h-8 flex-none items-center gap-0.5 font-bold after:absolute after:-inset-x-2 after:-inset-y-1.5">
-          Stats
-          <ChevronRight className="size-4" aria-hidden />
-        </button>
+        {onStats && (
+          <button type="button" data-cast-stats onClick={onStats} className="nd-press relative ml-auto flex h-8 flex-none items-center gap-0.5 font-bold after:absolute after:-inset-x-2 after:-inset-y-1.5">
+            Stats
+            <ChevronRight className="size-4" aria-hidden />
+          </button>
+        )}
       </div>
       <ul aria-label={cap(sc.words.people)} className={`grid gap-y-1 ${stillIn > 12 ? "grid-cols-7" : "grid-cols-6"}`}>
         {[...groups.flatMap((g) => g.people), ...out].map((p) => (

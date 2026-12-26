@@ -237,7 +237,7 @@ export function Roster({ show, lab, open }: { show: ShowData; lab: Lab; open: (n
   return (
     <>
       <section className="mt-8 px-4" data-a2-roster>
-        <Head aside={lab.mark ? `${lab.phase && !lab.phase.first ? `${lab.phase.name} · after` : "After"} Ep ${lab.mark}` : `${here.length} ${word}`}>{ended.length ? ended.map((x) => x.said).join(", ") : gone.length ? `${lab.stillIn.length} still in` : `The ${word}`}</Head>
+        <Head aside={lab.mark ? `${lab.phase && !lab.phase.first ? `${lab.phase.name} · after` : "After"} Ep ${lab.mark}` : `${here.length} ${word}`}>{ended.length ? ended.map((x) => x.said).join(", ") : gone.length && !lab.story ? `${lab.stillIn.length} still in` : `The ${word}`}</Head>
         {pairs && (
           <div data-pairs={tribes.length} className="mt-3 grid grid-cols-3 gap-x-2.5 gap-y-3">
             {tribes.map((t) => (
@@ -419,7 +419,8 @@ export function BestOnTheNight({ lab, open }: { lab: Lab; open: (name: string) =
  *  "Rainb…" and "Matth…" were cut), then every stat. Counted by Castaways' own book (every/page.tsx), so a number here is the number on the
  *  page it opens: a stat opens its page, someone on a board opens it on them. Read once it's near: it's the last thing on Tonight. */
 export function StatsBoard({ d, ...rest }: { d: SeasonStats | null; complete: boolean; show: ShowData }) {
-  return d?.through && d.featured.length ? <SeasonBoards d={d} {...rest} /> : null;
+  // (Nobody in a story is counted.)
+  return d?.through && !d.story && d.featured.length ? <SeasonBoards d={d} {...rest} /> : null;
 }
 function SeasonBoards({ d, complete, show }: { d: SeasonStats; complete: boolean; show: ShowData }) {
   const seasonId = show.header!.seasonId;

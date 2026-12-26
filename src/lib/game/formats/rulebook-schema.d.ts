@@ -184,12 +184,16 @@ export interface RulebookBlocks {
   waysOut: RulebookWayOut[];
   twists?: RulebookTwist[];
   customMoments?: RulebookCustomMoment[];
+  /** A story's: up to three things it's known for that whoever's watching can count by eye ("Used magic"). Never researched, never a moment (story-moments.js). */
+  watchFor?: { id: string; label: string }[];
   points?: Record<string, Points>;
   /** off: a couch's own copy doesn't count it (Make it ours). */
   momentNotes?: Record<string, { reliability?: "reliable" | "usually" | "patchy"; answeredBy?: "research" | "league"; off?: boolean; tags?: MomentTag[]; short?: string }>;
   /** How research asks: the search hint's lines, and each question by the blocks' own key. */
   research?: { searchHint?: string[]; questions?: Record<string, RulebookQuestion>; checks?: Record<string, RulebookCheck> };
   leftOut?: string[];
+  /** Only ever in memory, never saved: a game on a story made when its rules had more than recaps can be trusted with, read whole (story-moments.js). */
+  everything?: true;
 }
 
 /** One thing a show sorts its people by, in its own words: Below Deck's department, a job inside it, The Challenge's status. */

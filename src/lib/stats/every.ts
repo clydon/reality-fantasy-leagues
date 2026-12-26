@@ -1,6 +1,7 @@
 import { fold } from "@/lib/game/formats/cast-listed.js";
 import type { Finish } from "@/lib/game/finished";
 import { partName } from "@/lib/game/part-words";
+import type { Told } from "@/lib/game/story-told";
 import { plainStat, saysLess } from "./plain";
 import { listed, sum, voteWords } from "./say";
 
@@ -63,6 +64,8 @@ export interface EveryStat {
   turns: { label: string; from: number }[];
   /** On a show where a win or a naming makes somebody something until the next one leaves, which moments do (lib/stats/holds.ts). */
   holds?: Holds | null;
+  /** On a story: what its write-ups say of its people, by episode, first to last (lib/game/story-told.ts). Its people are told in words, not counted. Absent on any other show. */
+  story?: { told: Told[] };
 }
 /** What a win or a naming makes somebody until somebody leaves: Big Brother's Head of Household, whoever's nominated. By moment. */
 export type Holds = { title: Record<string, string>; risk: Record<string, string>; clear: string[] };

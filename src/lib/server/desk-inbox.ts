@@ -1,7 +1,7 @@
 import { tiebreakNext, tiebreakOn, tiebreakQuestions, usualSchedule, type BotScheduleRun } from "@db/bot-research.js";
 import { catchUpHeld, holdsWaiting } from "./catch-up";
 import { BINGO_BANK_LACK, KINDS, when, type RunKind } from "@/lib/desk-bot-words";
-import { phaseCues } from "@db/rulebooks.js";
+import { goneResults, phaseCues, stillCounted } from "@db/rulebooks.js";
 import { pool } from "./db";
 import { SEASON_NAME as seasonName, STRANDED } from "./desk";
 import { lackingUsual, scheduleOf } from "./desk-bot";
@@ -104,9 +104,10 @@ async function disputes(): Promise<InboxItem[]> {
     `SELECT d.season_id, d.episode_number, ${seasonName} AS season,
             count(*) FILTER (WHERE NOT ${WAITING})::int AS split, count(*) FILTER (WHERE ${WAITING})::int AS waiting
        FROM season_decisions d JOIN show_seasons ss ON ss.id = d.season_id JOIN shows s ON s.id = ss.show_id
-      WHERE d.locked_at IS NULL AND d.fact_status IS NOT NULL
+      WHERE d.locked_at IS NULL AND d.fact_status IS NOT NULL AND ${stillCounted("d", 1)}
         AND (d.fact_status = 'disputed' OR ${WAITING} OR EXISTS (SELECT 1 FROM fact_disputes x WHERE x.decision_id = d.id AND x.status = 'open'))
-      GROUP BY d.season_id, d.episode_number, season`
+      GROUP BY d.season_id, d.episode_number, season`,
+    [await goneResults(pool)]
   );
   const out: { item: InboxItem; newest: number }[] = [];
   const results = (n: number) => (n === 1 ? "a result" : `${n} results`);

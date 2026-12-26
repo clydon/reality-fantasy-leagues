@@ -25,12 +25,15 @@ export const PAGE_READS: Readonly<Record<string, number>> = {
   waivers: 3,
   // "If you like" over the games (likes.ts).
   likes: 1,
-  stats: 1,
+  // 2: a story's people aren't counted by what recaps can't be trusted with.
+  stats: 2,
   // Castaways' Stats, its pages and Tonight's boards (data.ts useEveryStat, under the stats' own key: pageRead).
-  "every-stat": 1,
+  // 2: the same; a story's are told in words (`story`).
+  "every-stat": 2,
   // A show's Episodes tab: the season's results, the episode's shapes, what was said on it and its fixes; then what its foot reads, an episode each (its changes, a
   // moment the couch added, a change in the show).
-  record: 1,
+  // 2: the same.
+  record: 2,
   shapes: 1,
   "episode-talk": 1,
   fixes: 1,

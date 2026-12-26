@@ -3,7 +3,7 @@
 // show's own parts in the order its rulebook runs them; and what each was worth in your game, from the lines the game itself scored.
 // Pure (tests/episode-moments.test.js).
 import { calledOf } from "@/lib/game/cast-name.js";
-import { FINISHED_IT, type Finish } from "@/lib/game/finished";
+import { FINISHED_IT, plainWay, type Finish } from "@/lib/game/finished";
 import { rankedBy, type Ranked } from "@/lib/game/night-board";
 import { pairedWith } from "@/lib/game/pairs";
 import { partName, wonWords } from "@/lib/game/part-words";
@@ -146,8 +146,9 @@ export const leaving = (m: Pick<Moment, "kind" | "finish">) => m.kind === "elimi
 /** What a way out is by the show's rules (score-it.ts); by its words only on a phone that kept an episode from before it was told. */
 const wayIn = (sc: ScoreIt, method: string | null): { word: string; finish: Finish | null } => {
   const said = method ?? "";
-  const word = Object.values(sc.labels).find((l) => l.toLowerCase() === said.toLowerCase()) ?? (said || "Out");
-  return sc.ways?.[said.toLowerCase()] ?? { word, finish: sc.ways ? null : /sole survivor|winner|^won/i.test(word) ? "won" : /final tribal|jury|runner|finalist/i.test(word) ? "final" : null };
+  const word = plainWay(Object.values(sc.labels).find((l) => l.toLowerCase() === said.toLowerCase()) ?? (said || "Out"));
+  const way = sc.ways?.[said.toLowerCase()];
+  return way ? { ...way, word: plainWay(way.word) } : { word, finish: sc.ways ? null : /sole survivor|winner|^won/i.test(word) ? "won" : /final tribal|jury|runner|finalist/i.test(word) ? "final" : null };
 };
 /** Somebody back in the game that night (docs/PLAN-returns.md): news of the size of somebody leaving. */
 export const cameBack = (m: Pick<Moment, "kind" | "type">) => m.kind === "event" && isReturn(m.type);

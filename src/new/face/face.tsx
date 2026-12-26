@@ -66,8 +66,8 @@ export function ShowFace({ show, seasonId, name, photo = null, fixing, ...x }: S
   const who = cast.find((c) => same(c.name, name)) ?? (called.length === 1 ? called[0] : null);
   const { from } = x;
   const card = useMemo(
-    () => (stats.data && every.data && who ? castCard({ stats: stats.data, every: every.data, games: active(show.play, from), name: who.name, from, words: show.words, noExits: series, places: placesIn(every.data, who.name) }) : null),
-    [stats.data, every.data, who, show.play, show.words, from, series]
+    () => (stats.data && every.data && who ? castCard({ stats: stats.data, every: every.data, games: active(show.play, from), name: who.name, from, words: show.words, noExits: series, places: placesIn(every.data, who.name), ...(every.data.story ? { nights: new Map((show.episodes?.episodes ?? []).map((e) => [e.number, { name: e.title ?? null, still: e.still ?? null }])) } : {}) }) : null),
+    [stats.data, every.data, who, show.play, show.words, show.episodes, from, series]
   );
   const ro = !!show.readOnly;
   const acts: Acts = {

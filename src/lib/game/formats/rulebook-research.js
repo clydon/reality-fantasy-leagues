@@ -14,6 +14,7 @@
 //
 // Plain CommonJS, browser-safe, like everything in formats/.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, see index.js */
+const { tidyStory } = require('./story-moments.js');
 const { OPT, KINDS, SCHEMA_VERSION, TWIST_FIELDS, camelId, groupKinds, dropMisfitRefinements, forbiddenPropertyKind, RESERVED_PROPERTY_KEYS, NOT_STATED } = require('./rulebook-schema.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
@@ -44,6 +45,13 @@ function shown(template) {
   return rest;
 }
 
+/** A story's, with only what one keeps now: a season written before would have the next one repeat what it's not asked any more. */
+function storyShown(template) {
+  const out = JSON.parse(JSON.stringify(template));
+  tidyStory(out);
+  return out;
+}
+
 function buildRulebookPrompt({ show, season, airing = false, through = null, template, change } = {}) {
   const what = [show, season].filter(Boolean).join(', ');
   const parts = [];
@@ -61,7 +69,7 @@ function buildRulebookPrompt({ show, season, airing = false, through = null, tem
     '- The vote or decision that crowns the winner is "season.finale", not a segment. A final duel that only happens near the end (a fire-making challenge, a final race) is a segment with "often": "onePhase" and "phase": "finale".',
     '- For a talk, variety or awards show: the moments are what might or might not happen tonight, so people can call them (someone breaks character, a surprise cameo, the host sings, a winner cries), never what happens every show (the monologue airs). They\'re answered by "league".',
     '- For a reality series (Below Deck, Real Housewives): a moment is something ONE cast member did or had done to them, that a recap would pin on them by name ("Got in an argument", "Was named in a guest complaint", "Got the captain\'s praise", "Was sent home by the captain"). Things that happen to the show as a whole (the tip is revealed, a guest complains, the weather turns, the crew stays up late) are not moments: leave them out, or write them as what a person did.',
-    '- For a scripted series: the moments are what happens to the characters that anyone watching could say yes or no to (in the episode, at the centre of the story, a big reveal about them, in danger and survives, a romance starts or ends), and the comings and goings are written out, killed off and new characters. "segments" are the regular parts of the episode\'s structure (a cold open, the ending), not its themes.',
+    '- For a scripted series: recaps only ever tell the biggest things that happen to a character, so "customMoments" are these two and no others: "Got together" (two people become a couple, get engaged or marry) and "Broke up". Being killed off or written out are "waysOut". Never anything smaller (who argued, made a friend, found something out, was in danger, used a power): nobody can say for certain from a recap, so leave it out. What this show is known for that somebody could count by eye as they watch goes in "watchFor", which nobody researches. "segments" are the regular parts of the episode\'s structure (a cold open, the ending), not its themes.',
     '- For a sport or live event: "segments" are the parts of one event that decide something (qualifying, the race; for a team sport, the game itself), never each inning, quarter or lap. What competitors do in it (a home run, a goal, a fastest lap, places gained) are "customMoments", counted "eachTime" or "perUnit". "waysOut" are only withdrawals (injured, ejected, did not finish); winning or losing an event is its segment\'s result, and winning the title is the finale.',
     '- "cast.properties" are what the show sorts its people by besides its groups, as the show itself bills them or splits them by: a department and the job inside it (Below Deck: a department of Interior, Deck, Galley or Bridge, and a job such as Chief Stew or Bosun), whether someone is a veteran or a rookie (The Challenge), pro or celebrity (Dancing with the Stars), returning player or new (a returnee season), in the show\'s own terms. Gender isn\'t one to list: the cast\'s research asks it of every show. Never a secret role (that\'s a twist), never the groups again, never a sport\'s position. Never ethnicity, religion, sexuality, health or age, and nothing anyone would guess from a name or a photo. A show that sorts its people by nothing else has "properties": [].',
     '- "twists" are things that recur or last, and each is one of the four types. Similar advantages that score alike are one twist ("Idols and advantages"), with their kinds listed in its summary. Anything else goes in "leftOut".',
@@ -187,6 +195,7 @@ function buildRulebookPrompt({ show, season, airing = false, through = null, tem
     '    "exceptWinners": true when it happens during a segment someone wins and its winners can\'t have it (chosen to join a reward they didn\'t win)',
     '    "who": only for a talk, variety or awards show, when the moment can be about one of the cast (which cast member broke character): ' + choices('who'),
     '  } ],',
+    '  "watchFor": only for a scripted series, up to three things its characters are known for doing that anybody watching could tap each time they see one, each something ONE character does on screen, more than once in a season: [{ "id", "label": two or three plain words in the past, 24 letters at most ("Used magic", "Told a lie", "Broke the rules"), never a judgement ("Was funny") and never how the story turns out } ],',
     '  "leftOut": ["anything that didn\'t fit the choices above, one sentence each, no names or results"],',
     '  "phaseStarts": only for a season already under way: { "<phase id>": the episode it started in }, for the phases it has reached',
     '}'
@@ -204,7 +213,7 @@ function buildRulebookPrompt({ show, season, airing = false, through = null, tem
     parts.push(
       '',
       'Start from this rulebook of a similar show and correct it to fit, rather than starting over. Keep what matches; change, add or remove the rest:',
-      JSON.stringify(shown(template), null, 1)
+      JSON.stringify(storyShown(shown(template)), null, 1)
     );
   }
   return parts.join('\n');
@@ -437,6 +446,9 @@ function reviewRulebook(answer, { castNames = [], keep = [] } = {}) {
     delete blocks.research;
     warnings.push({ at: 'research', message: 'Left out how research asks: that comes from the rulebook' });
   }
+  // A story keeps only what every recap says of its people (story-moments.js), whatever was answered.
+  const small = tidyStory(blocks, { keep });
+  if (small.length) warnings.push({ at: 'customMoments', message: `Left out, too small for a recap to be sure of: ${small.join(', ')}` });
   // A refinement that doesn't go with its item (a finishing place for a segment that doesn't decide the top three) is
   // left out, never the item: it only adds to what the item already says.
   const { dropped, problems } = dropMisfitRefinements(blocks);

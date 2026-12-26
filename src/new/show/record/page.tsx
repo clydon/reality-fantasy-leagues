@@ -12,7 +12,7 @@ import { m } from "@/new/ui/motion";
 import { Clock, Eye, Tv } from "lucide-react";
 import { called } from "@/lib/game/cast-name.js";
 import type { EpisodeRow } from "@/lib/server/season-episodes";
-import type { Turn } from "@/lib/server/season-stats";
+import type { SeasonStats, Turn } from "@/lib/server/season-stats";
 import { dayDiff, lockTime } from "../../clock";
 import { useAfterResults, useEpisodeShapes, useEpisodeTalk, useFill, useSayOnEpisode, useSeasonStats, type EpisodeTalk, type FixesRead, type FixView, type OpinionView } from "../../data";
 import { midLine, useFinalLine } from "../../final-words";
@@ -57,6 +57,7 @@ import { openFace } from "../../face/open";
 import { MomentSheet } from "./moment-sheet";
 import { useLinkAsk } from "./pick";
 import { StageBegins } from "./stage-begins";
+import { InTheEpisode } from "../story/in-the-episode";
 import { StillIn } from "./still-in";
 import { votedFor } from "./votes";
 import { WhatHappened } from "./what-happened";
@@ -131,6 +132,8 @@ interface Season {
   mate: (name: string) => string | null;
   /** What each of them who's left was, on a show with secret roles. */
   was: (name: string) => string | null;
+  /** A story's: its people as far as you've seen, told in words and never counted; null on any other show. */
+  story: SeasonStats | null;
   fix: FixesRead | null;
   fixes: FixView[];
 }
@@ -145,7 +148,7 @@ function useSeason(seasonId: string, show: ShowData, n: number, seen: boolean): 
   return useMemo(() => {
     const mates = new Map((stats?.cast ?? []).flatMap((c) => (c.bio?.partner ? [[c.name, c.bio.partner.name] as const] : [])));
     const roles = new Map((stats?.cast ?? []).map((c) => [c.name, c.role]));
-    return { rec: data, failed, again: refetch, turns: stats?.turns ?? [], mate: (name: string) => mates.get(name) ?? null, was: (name: string) => roles.get(name) ?? null, fix, fixes: said };
+    return { rec: data, failed, again: refetch, turns: stats?.turns ?? [], mate: (name: string) => mates.get(name) ?? null, was: (name: string) => roles.get(name) ?? null, story: stats?.story ? stats : null, fix, fixes: said };
   }, [data, failed, refetch, stats, fix, said]);
 }
 
@@ -224,10 +227,10 @@ const SeenEpisode = memo(function SeenEpisode({ seasonId, show, n, last, row, la
   // (Asked for with them. The page is drawn without it where it couldn't be read, where there's no signal to read it by, and where it's slow.)
   if (!rec || !shapes.data || (waits && !show.readOnly)) return <Held />;
   const ctx: Ctx = { seasonId, couchId: show.couch?.id ?? null, show, rec, facts: rec.facts, sc: shapes.data, ep: n, night: rec.game?.nights[n] ?? null, call: (name) => short[name] ?? called(name), mate: season.mate, was: season.was, play: false, fixes: season.fixes, fix: season.fix };
-  return <Record ctx={ctx} e={e} turn={season.turns.find((t) => t.from === n) ?? null} mark={mark} last={last} beside={beside} talk={show.readOnly ? undefined : talk.data} />;
+  return <Record ctx={ctx} e={e} turn={season.turns.find((t) => t.from === n) ?? null} mark={mark} last={last} beside={beside} story={season.story} talk={show.readOnly ? undefined : talk.data} />;
 });
 
-function Record({ ctx: read0, e, turn, mark, last, beside, talk }: { ctx: Ctx; e: EpisodeRow; turn: Turn | null; mark: number; last: number; beside: boolean; talk: EpisodeTalk | undefined }) {
+function Record({ ctx: read0, e, turn, mark, last, beside, story, talk }: { ctx: Ctx; e: EpisodeRow; turn: Turn | null; mark: number; last: number; beside: boolean; story: SeasonStats | null; talk: EpisodeTalk | undefined }) {
   const { show, sc, facts, night, ep } = read0;
   const ro = !!show.readOnly;
   // A link may name someone (?who=: a castaway's story, a stat's night), a question (?asked=) or open Add (?add=1: "When did Drew go home?").
@@ -289,11 +292,12 @@ function Record({ ctx: read0, e, turn, mark, last, beside, talk }: { ctx: Ctx; e
     const rest = moments.filter((x) => !x.minor && x.kind === "event" && !won.includes(x)).sort((a, b) => size(b) - size(a) || low(a) - low(b) || a.units.length - b.units.length);
     // Somebody back in the game leads, but for the night somebody wins it all.
     const back = moments.filter(cameBack);
-    const lead = ends.length || back.length ? (ends.some(ended) ? [...ends, ...back] : [...back, ...ends]) : won.length || boards.length ? [] : rest.slice(0, 1);
+    // (A story has only big ones: each at that size, and who's in it after.)
+    const lead = story ? [...back, ...ends, ...rest.filter((x) => !cameBack(x))] : ends.length || back.length ? (ends.some(ended) ? [...ends, ...back] : [...back, ...ends]) : won.length || boards.length ? [] : rest.slice(0, 1);
     // What has no row of its own here: it's on somebody's face, or in the vote.
     const elsewhere = moments.filter((x) => x.kind === "event" && !won.includes(x) && !lead.includes(x));
     return { ends, won, moved, lead, elsewhere, all: [...elsewhere, ...moved, ...won, ...lead] };
-  }, [parts, moments, sc, night, facts, boards]);
+  }, [parts, moments, sc, night, facts, boards, story]);
   // What was said on it, each line at what it was about (told-night.ts).
   const { told, at } = useTold(all, talk);
   const { say, unsay } = useSayOnEpisode(ctx.seasonId, ctx.couchId, ep);
@@ -343,7 +347,9 @@ function Record({ ctx: read0, e, turn, mark, last, beside, talk }: { ctx: Ctx; e
       {/* The story in words first, then the night's own news. */}
       {(moments.length > 0 || !!e.summary) && <WhatHappened ctx={ctx} e={e} ask={!ro && show.ready} />}
       {turn?.stage && <StageBegins turn={turn} moved={moved} ctx={ctx} onOpen={open} onFace={setPerson} />}
-      {!moments.length && <div data-record-empty>{coming(<ResultsComing show={show} n={ep} stage="waiting" airAt={e.airAt} finalAt={e.finalAt ?? null} ask={!ro && show.ready} />)}</div>}
+      {/* A story's has who's in it, in place of everybody's night (below); and nothing it waits on, but its own words. */}
+      {story && !moments.length && !e.summary && <div data-record-empty>{coming()}</div>}
+      {!story && !moments.length && <div data-record-empty>{coming(<ResultsComing show={show} n={ep} stage="waiting" airAt={e.airAt} finalAt={e.finalAt ?? null} ask={!ro && show.ready} />)}</div>}
       <div className="flex flex-col gap-0.5">
         {lead.map((x, i) => (
           <WithTalk key={x.key} said={told.at.get(x.key)} unsay={unsay}>
@@ -372,6 +378,7 @@ function Record({ ctx: read0, e, turn, mark, last, beside, talk }: { ctx: Ctx; e
           </button>
         ))}
       </div>
+      {story && <InTheEpisode ctx={ctx} d={story} onOpen={setPerson} />}
       {boards.map((b) => (
         <NightBoard key={b.part} b={b} ctx={ctx} left={ends} onFace={setPerson} />
       ))}
@@ -397,7 +404,7 @@ function Record({ ctx: read0, e, turn, mark, last, beside, talk }: { ctx: Ctx; e
         </section>
       )}
       {/* Only who left in so far (early results): they're above, and nobody else has a night yet. */}
-      {(read.yours.length > 0 || moments.some((x) => x.kind !== "elimination")) && (
+      {(read.yours.length > 0 || (!story && moments.some((x) => x.kind !== "elimination"))) && (
         <section data-everyone className="px-4 pt-8">
           {read.yours.length > 0 && (
             <>
@@ -432,7 +439,7 @@ function Record({ ctx: read0, e, turn, mark, last, beside, talk }: { ctx: Ctx; e
       <UnderTheFold>
         {!ro && <HowWasIt ctx={ctx} e={e} told={told} lit={lit} unsay={unsay} />}
         <div className="pt-8">
-          {!ro && moments.length > 0 && (
+          {!ro && (moments.length > 0 || !!story) && (
             <div className="px-4 pb-3">
               <button type="button" data-add-moment onClick={() => openAdd()} className="nd-press type-button flex h-[52px] w-full items-center justify-center gap-2 rounded-[3px] border border-edge bg-card">
                 <Plus className="size-5" aria-hidden />
@@ -442,7 +449,7 @@ function Record({ ctx: read0, e, turn, mark, last, beside, talk }: { ctx: Ctx; e
           )}
           <Foot ctx={ctx} e={e} changes={changes} setChanges={setChanges} last={last} beside={beside} />
         </div>
-        {!!moments.length && shown && coming()}
+        {!!moments.length && !story && shown && coming()}
       </UnderTheFold>
       {/* Room under the last row for the box, and the lower third on it. */}
       {!ro && <div aria-hidden style={{ height: 76 + (canSay ? box : 0) }} />}

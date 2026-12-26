@@ -49,6 +49,8 @@ export function capsHeadline(e: EpisodeRow, lab: Lab): string {
   const short = (c: { name: string }) => lab.short[c.name] ?? first(c.name);
   const outs = e.out ?? [];
   const won = whoWon(outs);
+  // A story's episode is its name, whoever's gone by the end of it.
+  if (lab.story && !won.length && lab.titles[e.number]) return lab.titles[e.number];
   if (won.length) return won.length === 1 ? `${short(won[0])} ${/\s(?:&|and)\s/.test(short(won[0])) ? "win" : "wins"}` : won.length === 2 ? `${short(won[0])} and ${short(won[1])} win` : `${won.length} winners`;
   const gone = mentionOrder(outs.filter((c) => kind(c) === "out"), e);
   // Somebody back in the game is the rarer news, so it leads: "Ada back, Cal out" (docs/PLAN-returns.md).

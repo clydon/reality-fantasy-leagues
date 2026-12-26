@@ -53,6 +53,8 @@ export async function episodeResults(user: SessionUser, seasonId: string, couchI
   for (const f of shared) {
     // "Nobody went home" is about no one: the episode page says so itself (its stage), and "Something else" flags it.
     if (f.kind === "noexit") continue;
+    // (On a story, what its people aren't counted by any more.)
+    if (f.kind === "event" && view.gone.has(f.eventType)) continue;
     const { castaway } = StateLogic.Core.findCastawayByName(state, f.name);
     const stillIn = castaway?.status !== "eliminated";
     if (stillIn && (secretKinds.has(f.kind) || (f.kind === "event" && telling.has(f.eventType)) || (f.kind === "holding" && tellsHolding(f.eventType)))) continue;

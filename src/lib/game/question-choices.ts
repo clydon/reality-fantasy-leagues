@@ -1,6 +1,7 @@
 import { callMoments, type CallBook } from "./calls";
 import { goingHomeEachEpisode } from "./formats/rulebook-fits.js";
 import { momentsFor } from "./formats/rulebook-moments.js";
+import { byHand, isStory } from "./formats/story-moments.js";
 import { castProperties, kindOf, partWord, withGender } from "./formats/rulebook-schema.js";
 import * as Spec from "./game-spec/index.js";
 import type { Question, SpecContext } from "./game-spec/index.js";
@@ -48,7 +49,9 @@ export function contextOf(book: CallBook): SpecContext {
     moments: momentsFor(blocks).map((m) => ({ id: aliases?.events?.[m.id] ?? m.id, label: m.label, defaultPoints: m.defaultPoints, answeredBy: m.aiFrom ? ("research" as const) : m.answeredBy, auto: !!m.auto, off: !!m.off })),
     results: kind !== "series" && kind !== "talk",
     // docs/PLAN-story-games.md: a story (a series that started as one), for the yes or no's asked about its episodes. A series that never said: unknown, so it isn't refused.
-    ...(kind === "series" && !blocks.start ? {} : { story: kind === "series" && blocks.start === "scripted" }),
+    ...(kind === "series" && !blocks.start ? {} : { story: isStory(blocks) }),
+    // Whether anybody's added something of their own for its people to be counted by (formats/story-moments.js): with nothing, no game's offered that scores them.
+    ...(isStory(blocks) && momentsFor(blocks).some(byHand) ? { counts: true as const } : {}),
     winner: (blocks.waysOut ?? []).some((w) => w.means === "winner"),
     calls: kind === "talk" ? "couch" : "results",
     phases: (blocks.season?.phases ?? []).map((p) => ({ id: p.id, name: p.name })),

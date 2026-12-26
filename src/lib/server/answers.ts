@@ -14,6 +14,7 @@ import type { AnswerFacts, FormatGroups, Question, SpecContext, SportsGameFacts,
 import type { BracketField, BracketStanding } from "@/lib/game/sequence/bracket";
 import Bracket from "@/lib/game/sequence/bracket.js";
 import type { RulebookBlocks } from "@/lib/game/formats/rulebook-schema";
+import { goneIds } from "@/lib/game/formats/story-moments.js";
 import type { LeagueState } from "@/lib/game/types";
 import type { CallBook } from "@/lib/game/calls";
 import { contextOf } from "@/lib/game/question-choices";
@@ -1502,9 +1503,17 @@ export async function questionContext(leagueId: string, seasonId: string, told =
  *  as blocks (with a built-in's aliases): calls.ts seasonBook. `told`: how far whoever it's for has got (known-rules.ts). */
 export async function leagueBook(leagueId: string, seasonId: string, told: number): Promise<CallBook> {
   const { rows } = await pool.query("SELECT r.id, r.blocks, r.aliases, COALESCE(r.compiled ? 'told', false) AS sprung FROM rulebooks r JOIN leagues l ON l.rulebook_id = r.id WHERE l.id = $1 AND r.status <> 'archived'", [leagueId]);
-  if (!rows[0]?.blocks) return seasonBook(seasonId, told);
+  if (!rows[0]?.blocks) return asPlayed(leagueId, await seasonBook(seasonId, told));
   const own = await asKnown({ id: rows[0].id as string, blocks: rows[0].blocks as unknown, compiled: rows[0].sprung ? { told: [] } : null }, told);
-  return { blocks: own.blocks as RulebookBlocks, aliases: rows[0].aliases };
+  return asPlayed(leagueId, { blocks: own.blocks as RulebookBlocks, aliases: rows[0].aliases });
+}
+
+/** A game on a story made with a moment the show's rules don't keep any more reads them whole to its end (formats/story-moments.js); any other's as they are. */
+async function asPlayed(leagueId: string, book: CallBook): Promise<CallBook> {
+  const gone = goneIds(book.blocks, book.aliases);
+  if (!gone.size) return book;
+  const { rows } = await pool.query("SELECT 1 FROM leagues l, jsonb_array_elements(CASE WHEN jsonb_typeof(l.state->'settings'->'rulebook'->'data'->'events') = 'array' THEN l.state->'settings'->'rulebook'->'data'->'events' ELSE '[]'::jsonb END) e WHERE l.id = $1 AND e->>'id' = ANY($2::text[]) LIMIT 1", [leagueId, [...gone]]);
+  return rows.length ? { ...book, blocks: { ...(book.blocks as RulebookBlocks), everything: true } } : book;
 }
 
 /** The rules a game will play by for its questions: a couch's own copy (Make it ours, ours.ts copyOf, already read), else the
