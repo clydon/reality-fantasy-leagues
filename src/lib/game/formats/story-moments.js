@@ -78,6 +78,32 @@ function holdsOnStory(m, blocks) {
   return byHand(m) || ofACouple(m.label);
 }
 
+/**
+ * What whoever's watching a story can count by eye, up to three: what setup asked for (`watchFor`); on a rulebook from before it asked, what our AI had thought of counting each time it
+ * happened, which was what the show's known for ("Used magic"), only never something to be sure of from a recap. [] for any other show.
+ */
+function watchOf(blocks) {
+  if (!isStory(blocks)) return [];
+  if (list(blocks.watchFor).length) return blocks.watchFor.slice(0, WATCH_MOST).map((w) => ({ id: w.id, label: w.label }));
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- the two read each other
+  const { momentsFor } = require('./rulebook-moments.js');
+  const counted = new Map(list(blocks.customMoments).flatMap((m, i) => (m && m.counted === 'eachTime' ? [[m.id, i]] : [])));
+  return momentsFor({ ...blocks, everything: true })
+    .filter((m) => m.custom && counted.has(m.id) && !holdsOnStory(m, blocks))
+    // (In the order it thought of them: what the show's known for came first, what anybody does last.)
+    .sort((a, b) => counted.get(a.id) - counted.get(b.id))
+    .map((m) => ({ id: m.id, label: m.label.length <= WATCH_LETTERS ? m.label : m.short }))
+    .filter((w) => w.label.length <= WATCH_LETTERS)
+    .slice(0, WATCH_MOST);
+}
+
+/** What several people's counts come to: the middle number, so nobody runs it up by themselves; between two in the middle the higher, since a tap's forgotten far oftener than it's made by
+ *  mistake (the user's yes, 2026-12-26). */
+function middleOf(counts) {
+  const s = [...counts].sort((a, b) => a - b);
+  return s.length ? s[Math.floor(s.length / 2)] : 0;
+}
+
 /** Whether a story's rulebook is to be read with only what holds: not for a game that keeps the rules it was made with. */
 const pares = (blocks) => isStory(blocks) && blocks.everything !== true;
 
@@ -120,4 +146,4 @@ function heldData(data, blocks, aliases) {
   return out;
 }
 
-module.exports = { isStory, TOGETHER, WATCH_MOST, WATCH_LETTERS, tidyStory, byHand, holdsOnStory, pares, goneIds, heldData };
+module.exports = { isStory, TOGETHER, WATCH_MOST, WATCH_LETTERS, tidyStory, byHand, holdsOnStory, watchOf, middleOf, pares, goneIds, heldData };

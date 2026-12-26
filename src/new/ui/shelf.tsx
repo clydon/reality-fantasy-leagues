@@ -11,6 +11,8 @@ import { clampSplit, type Stop } from "./live-chat";
 
 /** A panel's most: half of an 844 phone, and about 40% of a 667 one, is still the talk's. */
 const PANEL_MOST = "max-h-[166px] [@media(max-height:700px)]:max-h-[154px]";
+/** One you tap in as you watch (a story's faces, story/count.tsx) has room for two rows of them and the top of the next. */
+const PANEL_TALL = "max-h-[264px] [@media(max-height:700px)]:max-h-[214px]";
 
 const read = (key: string | null) => {
   try {
@@ -59,7 +61,7 @@ export function useShelf(season: string, night: string) {
 
 /** Each thing's panel, one open. One that's been open stays, folded and out of reach, so it opens as it was left. `moved`: somebody's
  *  tapped; what the screen comes with is there at once. */
-export function ShelfPanels({ open, panels, moved, boxRef }: { open: string | null; panels: Record<string, ReactNode>; moved: boolean; boxRef?: RefObject<HTMLDivElement | null> }) {
+export function ShelfPanels({ open, panels, moved, boxRef, tall }: { open: string | null; panels: Record<string, ReactNode>; moved: boolean; /** The one of them that's tapped in. */ tall?: string | null; boxRef?: RefObject<HTMLDivElement | null> }) {
   const [seen, setSeen] = useState<string[]>([]);
   if (open && !seen.includes(open)) setSeen([...seen, open]);
   return (
@@ -75,7 +77,7 @@ export function ShelfPanels({ open, panels, moved, boxRef }: { open: string | nu
             className={`grid transition-[grid-template-rows] duration-300 ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none ${open === id ? `grid-rows-[1fr] ${moved ? "starting:grid-rows-[0fr]" : ""}` : "grid-rows-[0fr]"}`}
           >
             <div className="min-h-0 overflow-hidden">
-              <div className={`${PANEL_MOST} overflow-y-auto overscroll-y-contain border-t border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}>{panels[id]}</div>
+              <div className={`${id === tall ? PANEL_TALL : PANEL_MOST} overflow-y-auto overscroll-y-contain border-t border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}>{panels[id]}</div>
             </div>
           </div>
         ))}

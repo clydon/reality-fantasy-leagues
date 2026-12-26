@@ -16,6 +16,7 @@ import type { ShowData } from "../screens/show-space";
 import type { Door } from "../show/game-sheets";
 import { castName, first } from "../show/moves";
 import { PastSeasons } from "../show/past-seasons";
+import { CountOne } from "../show/story/count";
 import { slotWord } from "../show/slot-words";
 import { useNow } from "../ui/bars";
 import { useHeldFrom } from "../sports/held";
@@ -80,7 +81,10 @@ export function ShowFace({ show, seasonId, name, photo = null, fixing, ...x }: S
     fixing,
   };
   const failed = stats.error || every.error;
-  return <FaceCardSheet {...x} card={card} who={{ called: who?.first ?? first(name), name: who?.name ?? name, photos: [who?.photo ?? photo] }} acts={acts} empty={failed ? "Couldn’t load them. Check your connection, then try again." : stats.data && !who ? "Nothing recorded for them yet." : undefined} />;
+  // On a story, what you saw them do, to count: in the episode you came from, else the last you've seen.
+  const ep = from?.night ?? every.data?.mark ?? 0;
+  const count = every.data?.story && card?.told && who && !ro && ep > 0 ? <CountOne seasonId={seasonId} couchId={couchId} ep={ep} episode={show.words.episode} name={who.name} /> : undefined;
+  return <FaceCardSheet {...x} card={card} more={count} who={{ called: who?.first ?? first(name), name: who?.name ?? name, photos: [who?.photo ?? photo] }} acts={acts} empty={failed ? "Couldn’t load them. Check your connection, then try again." : stats.data && !who ? "Nothing recorded for them yet." : undefined} />;
 }
 
 export interface AthleteWho {

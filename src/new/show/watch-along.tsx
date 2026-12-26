@@ -78,6 +78,7 @@ import {
   type LiveLock,
   type LiveSeen,
   type ScoreIt,
+  useStoryCounts,
 } from "../data";
 import { paths } from "../routes";
 import { episodeOf, setJustMe, useJustMe } from "../just-me";
@@ -126,6 +127,7 @@ import { carriedOn, carryingOn, endWatching, reopened, writeWatching } from "./w
 import { useGameDrill } from "./game-sheets";
 import { catchingUpOn, useLockIn, windowEpisode } from "./strip-night";
 import { epName } from "@/lib/game/show-words";
+import { CountWall } from "./story/count";
 import { ResultFeed, ScoreItSheet, ScorePill, whatOf, type ScoreActions, type ScoreOpen } from "./live-view";
 import { StageSheet, type StageActions, type StageOpen } from "./score-stages";
 import { ScoreTyped } from "./score-typed";
@@ -328,6 +330,8 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   // Community scoring (docs/PLAN-community-scoring.md slice 3): the season's Score it, the couch's results as they reach you (the
   // poll's `rv` keeps them: nothing new while their version holds), where Score it is open, and the reactions you haven't seen.
   const [sc, setSc] = useState<ScoreIt | null>(null);
+  // On a story, what's counted by eye.
+  const counts = useStoryCounts(seasonId, couchId, !!sc?.story);
   const [scTried, setScTried] = useState(0);
   // The first answer about it is in: until then its place is held, and after it a show with nothing to score has none.
   const [scAsked, setScAsked] = useState(false);
@@ -1933,7 +1937,10 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         onAll={() => lookInto("tonight", null)}
       />
     );
-    panels.cast = <CastPanel sc={sc} results={shown} n={n} onOpen={(name) => drill.open({ kind: "cast", name })} onStats={sc.story ? undefined : () => lookInto("stack", "cast")} />;
+    // On a story it's who you tap as they do it, where there's anything to count (story/count.tsx).
+    const eye = sc.story ? counts.data : null;
+    if (eye?.watch.length) panels.cast = <CountWall seasonId={seasonId} couchId={couchId} ep={n} people={sc.cast.map((c) => ({ name: c.name, first: called(c.name), photo: c.photo }))} now className="px-2.5 pb-3 pt-2.5" />;
+    else panels.cast = <CastPanel sc={sc} results={shown} n={n} onOpen={(name) => drill.open({ kind: "cast", name })} onStats={sc.story ? undefined : () => lookInto("stack", "cast")} />;
   }
   const stopText = typeof sp.stop === "number" ? "Overview open" : shelf.open ? "Overview" : "Chat largest";
   const sipOn = { seasonId, art: header.show.backdropUrl || header.show.artUrl, name: showName };
@@ -2041,7 +2048,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
               doorIds.length > 0 && (
                 <YoursPanel
                   chips={<GameChips games={gamesShown} doors={doors} chosen={sp.looking && deep ? (deep.focus?.startsWith("g:") ? deep.focus.slice(2) : deep.focus === "cast" ? "cast" : "tonight") : shelfOpen} onChoose={(id) => (id === shelfOpen ? closeShelf() : openShelf(id))} fresh={chipChanges.fresh} />}
-                  row={<ShelfPanels open={shelfOpen} panels={panels} moved={shelf.moved} boxRef={shelfRef} />}
+                  row={<ShelfPanels open={shelfOpen} panels={panels} moved={shelf.moved} boxRef={shelfRef} tall={sc?.story && counts.data?.watch.length ? "cast" : null} />}
                   said={chipChanges.line}
                 />
               )

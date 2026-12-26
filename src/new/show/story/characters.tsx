@@ -3,7 +3,7 @@
 // A story's Characters (docs/PLAN-story-games.md, "What a story keeps of its people"; the user, 2026-12-26: "So many small nuances aren't covered in recaps", and of the show as it was,
 // "feels barren"): who's who, large, with who plays them, and what's known of each in words. Whoever the write-ups name stands with the last sentence that names them, those in one sentence
 // together, the newest episode first; then who's gone, then everybody else. Nothing's counted, and what isn't known isn't there. Every sentence is from an episode you've seen (every-stat.ts).
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 import type { CastStat, SeasonStats } from "../../data";
 import type { EveryStat } from "@/lib/stats/every";
 import type { Told } from "@/lib/game/story-told";
@@ -65,7 +65,7 @@ function lastTold(told: Told[], people: EveryStat["people"], here: Map<string, C
   return [...at].map(([t, who]) => ({ t, who: who.sort((a, b) => place(t, a) - place(t, b)) })).sort((a, b) => b.t.ep - a.t.ep || told.indexOf(a.t) - told.indexOf(b.t));
 }
 
-export function Characters({ d, every, words, titles, marks, onOpen }: { d: SeasonStats; every: EveryStat; words: { episode: string; ep: string; people: string }; /** The names of the episodes you've seen. */ titles: Record<number, string>; marks?: Marks; onOpen: (c: CastStat) => void }) {
+export function Characters({ d, every, words, titles, marks, counted, onOpen }: { d: SeasonStats; every: EveryStat; words: { episode: string; ep: string; people: string }; /** The names of the episodes you've seen. */ titles: Record<number, string>; marks?: Marks; /** What's been counted by eye, under the newest episode's people. */ counted?: ReactNode; onOpen: (c: CastStat) => void }) {
   const [all, setAll] = useState(false);
   const { shown, gone, rest, big } = useMemo(() => {
     const here = new Map(d.cast.map((c) => [c.name, c]));
@@ -80,15 +80,19 @@ export function Characters({ d, every, words, titles, marks, onOpen }: { d: Seas
   const eps = [...new Set(shown.map((x) => x.t.ep))];
   return (
     <div data-characters className="px-4 pb-6">
-      {eps.map((ep) => (
-        <section key={ep} data-told-ep={ep} className="pt-5">
+      {eps.map((ep, k) => (
+        <Fragment key={ep}>
+        <section data-told-ep={ep} className="pt-5">
           <h2 className="type-section">{`${words.episode} ${ep}`}</h2>
           {titles[ep] && <p className="type-small mt-0.5 text-muted-foreground">{titles[ep]}</p>}
           {shown.filter((x) => x.t.ep === ep).map(({ t, who }, i) => (
             <Piece key={t.words} t={t} who={who} first={!i} tile={tile} big={big} marks={marks} onOpen={onOpen} />
           ))}
         </section>
+        {!k && counted && <div className="-mx-4">{counted}</div>}
+        </Fragment>
       ))}
+      {!eps.length && counted && <div className="-mx-4">{counted}</div>}
       {gone.length > 0 && (
         <section data-characters-gone className="pt-8">
           <h2 className="type-section mb-3">Gone</h2>
@@ -111,7 +115,7 @@ export function Characters({ d, every, words, titles, marks, onOpen }: { d: Seas
 }
 
 /** Whoever one sentence is about, and the sentence: by themselves beside it, two or more in a row over it. */
-function Piece({ t, who, first, tile, big, marks, onOpen }: { t: Told; who: CastStat[]; first: boolean; tile: (c: CastStat, px?: number) => React.ReactNode; big: Map<string, string>; marks?: Marks; onOpen: (c: CastStat) => void }) {
+function Piece({ t, who, first, tile, big, marks, onOpen }: { t: Told; who: CastStat[]; first: boolean; tile: (c: CastStat, px?: number) => ReactNode; big: Map<string, string>; marks?: Marks; onOpen: (c: CastStat) => void }) {
   const space = first ? "pt-3" : "mt-5 border-t border-border pt-5";
   if (who.length === 1) {
     const [c] = who;

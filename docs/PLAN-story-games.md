@@ -34,6 +34,15 @@ broke up hold, and anything a person added; the rest are switched off as they're
 | Start a game | No kind that scores by moments, till somebody's added their own to count; and none about who goes home or who's left (the user, 2026-12-26: "Remember Harry Potter is scripted, so it's not a competition show"), though people in one can be killed off. Both are said under Not on this show. What's left, in this order: Will we see it?, Read each other, Trivia, Take a sip. Nor any that only asks about what they do (Over or under, The show's calls, Who does it most) or a question of your own on the wall, since till somebody's added things to count all there'd be to ask about is who got together. A new person's first game goes by the same rule and opens on Will we see it? |
 | A game made before, by those moments | Its rules, points and history to its end (`blocks.everything`, only in memory). Our bot isn't asked for them any more: from then on they're in only if somebody puts them in |
 
+**Built, part B (counted by whoever watches), December 26, on the branch: waiting on the user's look.** `src/new/show/story/count.tsx`, `src/lib/server/story-counts.ts`, migration 0535 (`story_counts`: one person's own tally of one
+character doing one thing in one episode).
+
+- **What's counted:** `watchFor`, or on rules from before setup asked, the first three things our AI had thought of counting each time they happened (`watchOf`): "Used magic", "Met a creature", "Discovered a secret". No job, no ask.
+- **While you watch:** the characters' door in the watch along is a wall of faces. What's being counted is lit over it; a tap is one more; Undo is on the line under it.
+- **After:** the same wall on the episode's page ("What did you see?"), and − and + on a character's card.
+- **What it comes to:** on Characters, "What your couch counted", the middle of what those who counted came to (between two, the lower). Nobody counted: it isn't there, and never a 0. Nobody's numbers but your own from an episode you haven't seen.
+- Our AI never writes one, and no game scores by one. Every time (below) is the game of it.
+
 The sentences are found in the write-ups by name (`src/lib/game/story-told.ts`), and only in episodes the reader's seen. `scripts/dev-test/check-story-keeps.js` holds all of it, on ZT Clinic with its rules written the old way.
 
 ## The game
