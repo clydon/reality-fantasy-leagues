@@ -112,7 +112,7 @@ const CHECKS = {
       await p.locator("#code-in").fill("kq7rmx");
       await p.locator("[data-join]").click();
       await went(p, "a code at the foot", "/join/KQ7RMX");
-      for (const [sel, to] of [['#end [data-door="start"]', "/start/1"], ['#end [data-door="play"]', "/play"], [".o-foot a", "/about"], ['[data-part="party"] [data-door="play"]', "/play"]]) {
+      for (const [sel, to] of [['#end [data-door="start"]', "/start/1"], ['#end [data-door="play"]', "/play"], [".o-foot a[href$=\"/about\"]", "/about"], ['[data-part="party"] [data-door="play"]', "/play"]]) {
         await p.locator(sel).evaluate((e) => {
           // (One in a held part is there while it's held.)
           const held = e.closest(".pin")?.parentElement;
