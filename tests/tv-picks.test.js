@@ -12,15 +12,14 @@ const WEEK = require("./fixtures/tv-week.json");
 
 const row = (day, fame = (x) => x.fame) => picksIn(WEEK[day].map((x) => ({ name: x.name, pick: pickOf(x, fame(x)) })), 6);
 const names = (xs) => xs.map((x) => x.name);
-const kinds = (xs) => xs.map((x) => x.pick.kind);
 
 test("a real week: what each day shows", () => {
   assert.deepEqual(Object.fromEntries(Object.keys(WEEK).map((d) => [d, names(row(d))])), {
     "2026-12-26": ["Love Is Blind: South Africa", "Family Film And TV Awards"],
     "2026-12-27": ["Sister Wives", "Home Town", "90 Day Fiancé: The Other Way", "Kennedy Center Honors", "The Simpsons"],
-    "2026-12-28": ["Make Some Noise", "Below Deck", "Maine Cabin Masters"],
+    "2026-12-28": ["Make Some Noise", "Below Deck", "Maine Cabin Masters", "90 Day: Hunt for Love", "90 Day: Florida"],
     "2026-12-29": ["The Boulet Brothers' Dragula", "The Real Housewives of New York City", "Moonshiners", "My Big Fat Fabulous Life", "7 Little Johnstons", "Only Murders in the Building"],
-    "2026-12-30": ["Beast Games", "Jet Lag: The Game", "Expedition Unknown", "Bad Monkey"],
+    "2026-12-30": ["Beast Games", "Jet Lag: The Game", "Expedition Unknown", "Wife Swap: The Real Housewives Edition", "Bad Monkey"],
     "2026-12-31": ["New Year's Eve Live with Anderson Cooper and Andy Cohen", "Dick Clark's New Year's Rockin' Eve with Ryan Seacrest", "New Year's Eve Live: Nashville's Big Bash", "The Day"],
     "2027-01-01": ["Mark Rober's SCHOOLED!", "Gold Rush", "Mama June: From Not to Hot", "Dexter: Resurrection", "Frisco King", "Yellowjackets"],
     "2027-01-02": ["The Rockford Files"],
@@ -60,10 +59,9 @@ test("the row: competitions first, a place for each kind before a second helping
   assert.deepEqual(picksIn([{ name: "junk", pick: null }], 6), [], "a day with nothing worth it has none");
 });
 
-test("smaller reality fills a thin day up to three, and never stands in a day that has them", () => {
+test("smaller reality fills a thin day up to five, and never stands in a day that has them", () => {
   const thin = (n) => ({ name: `thin ${n}`, pick: { kind: "reality", rank: n / 100, thin: true } });
   const big = (n) => ({ name: `big ${n}`, pick: { kind: "reality", rank: n } });
-  assert.deepEqual(names(picksIn([thin(90), big(1), thin(95), thin(80)], 6)), ["big 1", "thin 95", "thin 90"]);
-  assert.deepEqual(names(picksIn([thin(90), big(1), big(2), big(3)], 6)), ["big 3", "big 2", "big 1"]);
-  assert.deepEqual(kinds(row("2026-12-28")), ["competition", "reality", "reality"]);
+  assert.deepEqual(names(picksIn([thin(90), big(1), big(2), big(3), thin(95), thin(80)], 6)), ["big 3", "big 2", "big 1", "thin 95", "thin 90"]);
+  assert.deepEqual(names(picksIn([thin(90), ...[1, 2, 3, 4, 5].map(big)], 6)), ["big 5", "big 4", "big 3", "big 2", "big 1"]);
 });

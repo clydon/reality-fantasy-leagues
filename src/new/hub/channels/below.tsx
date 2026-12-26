@@ -98,7 +98,7 @@ function Card({ id, name, art, href, tag, live, faces, said, add, bar, children 
         {!add && bar}
       </span>
       <span className="mt-2.5 block pr-1">
-        <b className="line-clamp-3 text-row font-bold leading-tight">{name}</b>
+        <b className="block text-row font-bold leading-tight [overflow-wrap:anywhere]">{name}</b>
         {children}
       </span>
     </div>

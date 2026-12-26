@@ -91,6 +91,8 @@ export const isLeague = (x: OnCard | OnLeague): x is OnLeague => "league" in x;
 const WORTH = 6;
 /** Never here at all: a sport is its league's line, and the news is nobody's show. */
 const OUT = /^(sports|news)$/i;
+/** On one night a year: its listing says Episode 1, and nothing starts with it. */
+const ONE_NIGHT = new Set(["award", "holiday"]);
 const startsWith = (l: Pick<WeekListing, "numbers">) => l.numbers.includes(1);
 
 /** The week by day, today first; a day with nothing on isn't there. In the row, mine, then ours, each by when it's on, then what's worth it of
@@ -132,7 +134,7 @@ export function weekOn(h: Hub, home: Home, couch: Couch | null, listings: WeekLi
   };
   const ofTv = (l: AlsoOnItem): OnCard => ({
     key: l.key, at: l.at, any: l.binge, live: !l.binge && l.at <= now, name: l.name.replace(/\s*\([^)]*\)\s*$/, ""), line: `${l.binge ? "Any time" : hourOf(l.at)}${l.network ? ` on ${l.network}` : ""}`,
-    short: l.network ?? "On TV", art: l.art, who: [], yours: false, starts: startsWith(l), w: null, listing: l, n: null, plan: null,
+    short: l.network ?? "On TV", art: l.art, who: [], yours: false, starts: startsWith(l) && !ONE_NIGHT.has(l.pick?.kind ?? ""), w: null, listing: l, n: null, plan: null,
   });
   /** One that's trending, there any night: nothing of it need be out today, and its line never says it is. */
   const ofTrend = (t: TrendingShow): OnCard => {

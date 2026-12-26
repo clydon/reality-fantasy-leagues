@@ -71,7 +71,7 @@ export function pickOf(x: Pickable, fame: Fame | null | undefined): TvPick | nul
 /** The order they stand in, and how many of each have a place before any kind has more. */
 const ORDER: [PickKind, number][] = [["competition", 2], ["reality", 1], ["award", 1], ["holiday", 1], ["trending", 1]];
 /** A day with fewer than this is filled up to it with what's `thin`. */
-const LEAST = 3;
+const LEAST = 5;
 const byRank = (a: { pick?: TvPick | null }, b: { pick?: TvPick | null }) => (b.pick?.rank ?? 0) - (a.pick?.rank ?? 0);
 /** A day's row: up to `n` of them, a place for every kind that's on before a second helping of any, best first within each. */
 export function picksIn<T extends { pick?: TvPick | null }>(all: T[], n: number): T[] {

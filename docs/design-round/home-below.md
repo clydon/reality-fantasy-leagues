@@ -46,8 +46,8 @@ Nothing said with nothing to say; what the first screen's line has just said of 
 - **What's worth it** (`src/lib/game/tv-picks.ts`; 2026-12-26, the user: "there's too much junk in the tv guide. We should prioritize competition,
   reality tv, award shows, and trending shows"): competitions, then reality people follow, award shows, a holiday's own night (New Year's Eve), then
   what's trending or a big new series, a place for each kind before a second helping of any. TVmaze says what a show is and TMDB how well known it is
-  (`tv_fame`, asked by the daily job), since TVmaze's own popularity puts a horror host's film night beside Below Deck. A day with fewer than three
-  takes smaller reality up to three, and today is filled to six with what's trending on the streaming services, out in the last ten days, which its
+  (`tv_fame`, asked by the daily job), since TVmaze's own popularity puts a horror host's film night beside Below Deck. A day with fewer than five
+  takes smaller reality up to five, and today is filled to six with what's trending on the streaming services, out in the last ten days, which its
   line says ("Trending on Hulu"). With no TMDB it goes by the listings alone. No show is named in the code; `tests/tv-picks.test.js` holds it to a real
   week, and `scripts/dev-test/guide-copy.js` shows one on Home.
 - **The day's list** is that row and the leagues, by the hour, so what's on at nine is one place to look; what has no hour is last, under Any time. At its

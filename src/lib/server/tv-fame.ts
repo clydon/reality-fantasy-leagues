@@ -94,7 +94,10 @@ export async function weighWeek(rows: ListingRow[], shows: ScheduleShow[], base:
     // (One it knew yesterday and won't say today keeps yesterday's.)
     if (!x && w?.tmdb) return void here.add(w.tmdb);
     if (x === undefined) return;
-    if (x) (here.add(x.id), known++);
+    if (x) {
+      here.add(x.id);
+      known++;
+    }
     const t = x ? (trend.get(x.id)?.rank ?? null) : null;
     const full = x && t !== null && x.last_air_date === undefined ? ((await askTmdb<TmdbShow>(`/tv/${x.id}`)) ?? x) : x;
     await keep(r.tvmazeId, full, t, t !== null ? { name: r.name, type: r.type, network: r.network, country: r.country, art: r.artUrl, weight: r.weight, competition: r.competition, streaming: r.binge } : null);

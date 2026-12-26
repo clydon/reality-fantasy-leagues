@@ -75,6 +75,11 @@ test("today with little on is filled with what's trending, never with one of our
   assert.deepEqual([names(week[0].more), names(week[1].cards)], [["Junk"], ["Mine", "Tomorrow's"]]);
 });
 
+test("a night that comes once a year starts nothing, though its listing calls it Episode 1", () => {
+  const { week } = world({ listings: [listing("The Awards", at(1, 20), { numbers: [1], pick: { kind: "award", rank: 1 } }), listing("New season", at(1, 21), { numbers: [1] })] });
+  assert.deepEqual(week[0].cards.map((c) => [c.name, c.starts]), [["New season", true], ["The Awards", false]]);
+});
+
 test("a day with nothing on isn't there; one with nothing worth it is, for what's behind its foot", () => {
   const { week } = world({ listings: [listing("Junk", at(2, 21), { pick: null })] });
   assert.deepEqual(week.map((d) => [d.offset, d.cards.length, d.list.length, names(d.more)]), [[2, 0, 0, ["Junk"]]]);
