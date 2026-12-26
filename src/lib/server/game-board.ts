@@ -159,7 +159,8 @@ export async function gameBoard(user: SessionUser, seasonId: string, couchId: st
     staff ? voteTallies(leagueId, full) : new Map<string, { start: number; next: number; of: number; tie: boolean }>(),
     staff && full.settings.rulebook ? showNewMoments(seasonId) : ("next" as const),
     StateLogic.StageLogic.on(full) ? stagesOf(full, seat, mark, h.userOf, !!sport) : null,
-    sport && spec.ask?.[0]?.each === "game" ? weekOf(seasonId, sport, providers) : null,
+    // (One that hasn't started could be put to each game: how many there are is with it, to be drawn the moment it is.)
+    sport && spec.ask?.length && (spec.ask[0].each === "game" || latestAired(schedule) < (StateLogic.startEpisode(full) ?? Infinity)) ? weekOf(seasonId, sport, providers) : null,
     you === "runs" && type.hasQuestions ? sheetQuestions(full, leagueId, seasonId, seen) : null,
     staff && StateLogic.AsYouGoLogic.on(full) ? placesToFill(leagueId, full, seat, seen) : {},
   ]);
