@@ -431,7 +431,12 @@ export function openOf(s: LeagueState, o: OpenWith): Open {
   if (!o.sport && !o.stage && G.pace(s) !== "own") open.pace = true;
   // One game of a sport is that game: it ends at the final, so a season is never cut down to one (there'd be no way back). A game in stages runs from its first stage to its last.
   const one = (o.sport && o.span.from !== null && o.span.from === o.span.to) || StateLogic.StageLogic.on(s);
-  const ends: Edge[] = o.span.from === null || one ? [] : [...o.span.ends.filter((n) => !o.sport || n !== o.span.from), ...o.span.endPhases.map((p) => ({ phase: p.id })), null];
+  // Head to head, its last ones are its playoffs. An end so near that they'd begin in one that's been played would make that one of theirs, and everybody's record with it: it isn't offered, nor a stage nobody knows
+  // the day of yet. Once they've begun, it ends when they do.
+  const finals = StateLogic.MatchupLogic.parts(s)?.playoffs ?? null;
+  const begun = !!finals && (StateLogic.MatchupLogic.playoffsFrom(s) ?? Infinity) <= o.gone;
+  const room = (n: number | null) => !finals || (n !== null && (finals.from !== null ? n >= finals.from + finals.rounds - 1 : n - finals.rounds + 1 > o.gone));
+  const ends: Edge[] = o.span.from === null || one || begun ? [] : [...o.span.ends.filter((n) => (!o.sport || n !== o.span.from) && room(n)), ...o.span.endPhases.filter((p) => room(p.at === null ? null : p.at - 1)).map((p) => ({ phase: p.id })), null];
   if (ends.length > 1) open["span.to"] = { only: ends };
   const starts: Edge[] = one ? [] : [...o.span.starts, ...o.span.phases.map((p) => ({ phase: p.id }))];
   if (starts.length > 1) open["span.from"] = { only: starts };

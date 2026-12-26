@@ -300,7 +300,9 @@ export function Long({ b, pg, open, tap, se, facts }: Part & { se: BoardSeason; 
     if (!isOpen(open, "span.to")) return [];
     const held = heldTo(open, "span.to")?.only as Edge[] | undefined;
     if (held) return held;
-    const all: Edge[] = [...Array.from({ length: Math.max(0, se.total - first) }, (_, i) => first + i), ...(pg.later ?? []).slice(0, 1).map((x) => ({ phase: x.id })), null];
+    // (Its playoffs are its last ones, so it has to know when those are: not at a stage nobody knows the day of.)
+    const finals = !!s.rank?.playoffs && s.rank.playoffs.from == null;
+    const all: Edge[] = [...Array.from({ length: Math.max(0, se.total - first) }, (_, i) => first + i), ...(finals ? [] : (pg.later ?? []).slice(0, 1).map((x) => ({ phase: x.id }))), null];
     return all.filter((v) => C.check({ ...s, span: { ...s.span, to: v } }, pg).ok);
   }, [open, s, pg, se.total, first]);
   const nums = (xs: Edge[]) => xs.filter((x): x is number => typeof x === "number").sort((a, z) => a - z);
