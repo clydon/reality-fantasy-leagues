@@ -193,7 +193,7 @@ function CouchWords({ show, lab }: { show: ShowData; lab: Lab }) {
       {couchId ? (
         <button type="button" data-a2-couch onClick={() => openCouchSheet({ kind: "where", couchId, seasonId, openReveal })} className="nd-press flex min-h-11 w-full flex-col justify-center rounded-[3px] px-2 py-1 text-left">
           {body}
-          <span className="sr-only">: who&rsquo;s seen what</span>
+          <span className="sr-only">: where everyone is</span>
         </button>
       ) : (
         <div data-a2-couch className="px-2 py-1">{body}</div>

@@ -732,7 +732,7 @@ function Ruler({
   );
   const everyone = couch && (
     <>
-      {quietCount ? `${quietCount} not sharing · ` : ""}Who&rsquo;s seen what
+      {quietCount ? `${quietCount} not sharing · ` : ""}Where everyone is
       <ChevronRight className="size-4" aria-hidden />
     </>
   );
