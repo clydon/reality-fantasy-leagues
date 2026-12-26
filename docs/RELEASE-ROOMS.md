@@ -41,11 +41,11 @@ From this folder. Steps 1 to 4 change nothing anybody can see.
 5. **Open:** `. scripts/server/target.sh; gys_ssh 'sudo touch /opt/gys/rooms-on'`
 6. **Look:** /play on two phones, one of them on mobile data. Start a room on one, type its letters on the other, play a question.
 
-## Public lobbies (branch `public-lobby`, not up)
+## Public lobbies (up since December 26, 2026, 7:41 AM ET, and on since 7:46)
 
 - **The rooms first, then the page.** The page asks the rooms whether there are any, and with the old rooms, or with `LOBBIES` "no", it's the door it was. `npx wrangler deploy` makes one more
   object (`HALL`) by itself (`migrations`, `v2`). *A migration can't be rolled back past:* `wrangler rollback` won't go to before it, so going back is this code with `LOBBIES` "no".
-- **One key, in two places,** so the desk can reach them: `openssl rand -hex 24`, then the same thing as `npx wrangler secret put DESK_KEY` in `rooms/` and as `LOBBIES_KEY` in the site's settings
+- **One key, in two places** (both have it), so the desk can reach them: `openssl rand -hex 24`, then the same thing as `npx wrangler secret put DESK_KEY` in `rooms/` and as `LOBBIES_KEY` in the site's settings
   (docs/DEPLOY.md). Without it the desk's page says so, and nothing else is any different.
 - **OpenAI's key, in two places too** (`OPENAI_KEY`: `npx wrangler secret put OPENAI_KEY` in `rooms/`, and the site's settings), for what a line means (`rooms/src/meaning.ts`). An account with no card on it can't be charged.
   `.session-loop/openai-key.ps1` takes it from the clipboard, tries it, puts it in both and measures it. Take it out of either and that one goes by the filter alone.

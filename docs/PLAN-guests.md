@@ -1,7 +1,7 @@
 # Guests: playing with no account
 
-> **Status (2026-12-23): slice 1, playing alone, is live. A friends' room (2a to 2c), with the lobby's trivia, is built on branch `rooms` and not released** ("2a to 2c as built", below; its
-> release: [RELEASE-ROOMS.md](RELEASE-ROOMS.md)). **The rest is designed and drawn, and waits.** The user, 2026-12-22: "yes, start building playing alone at
+> **Status (2026-12-26): playing alone (12-23), a friends' room with its trivia (12-25), a night kept (12-26) and the public rooms (12-26, on since 7:46 AM ET) are live** (what's up and how it's
+> turned off: [RELEASE-ROOMS.md](RELEASE-ROOMS.md)). **The rest is designed and drawn, and waits.** The user, 2026-12-22: "yes, start building playing alone at
 > /play". The story:
 > https://claude.ai/artifact/W5U9bgMypR5kZLkdvfC1jK (private). Every screen: `/welcome/guests-lab` (development only, 404 anywhere else),
 > `scripts/dev-test/guests-lab-shots.js --list`. The design's papers: [guests-intent.md](design-round/guests-intent.md),
@@ -415,7 +415,7 @@ picked up every eighteen minutes.
 
 ## A night kept, and the couch line, as built (2026-12-25)
 
-Branch `kept-nights`, built, not released. **Migration 0521** and **a new Caddyfile** ([RELEASE-ROOMS.md](RELEASE-ROOMS.md), "A night kept"). The user, 2026-12-25: "If they want to ensure they don't lose progress they can optionally sign in or create an account", and "Yes build those"; the
+Live since release 5.22, 2026-12-26. **Migration 0521** and **a new Caddyfile** ([RELEASE-ROOMS.md](RELEASE-ROOMS.md), "A night kept"). The user, 2026-12-25: "If they want to ensure they don't lose progress they can optionally sign in or create an account", and "Yes build those"; the
 couch line the same day: "it's details are shown in that party even tho it's not relevant to that party. (Maybe have some indication that it's a couch game ...)".
 
 **Who's signed in, with nobody asked.** The party and the app are on one address, so they share the phone's storage. The app writes down who's signed in as it opens (`gys-play:who`: an account's id, what the couch calls them, their animal and colour) and takes it away as they sign out, at the sign-in page, or as somebody

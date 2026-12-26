@@ -17,21 +17,22 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = release 5.22, 535c35828, December 26, 2026, 1:26 AM ET)
+## Live (production = release 5.23, a7f05d2cb, December 26, 2026, 7:43 AM ET)
 
 Newest first. The plan or archive section named holds the detail.
-- **What anybody types is read for slurs and hate, somebody's card in a party, Surprise me kept on the Games page, and Back from Compare: built, not released** (2026-12-26, branch `clean-words`, joined into `release-523`; [PLAN-guests.md](PLAN-guests.md),
+- **What anybody types is read for slurs and hate, somebody's card in a party, Surprise me kept on the Games page, and Back from Compare: live since 5.23, December 26** (branch `clean-words`; [PLAN-guests.md](PLAN-guests.md),
   "Talk, and trouble"; BACKLOG 1072, 1078, 1079). No migration.
   - *For the user:* "Slurs and hate don't go, wherever anybody types: a couch's name, a username, the chat, a party. Swearing's fine. In a party, tap somebody for their night, and mute, report or vote from there. Surprise me stays on the Games page, with three times the kinds. And Compare is a page over the card, so
     Back is where you were."
   - *The root of the Back bug:* a sheet left by going to another page from a sheet over it never finished closing, and its unseen cover took every tap on the next page. `useLeft` in `src/new/ui/sheet.tsx` takes one like that away within a second; anything that draws its own popup uses it too.
-  - *Look at once it's live:* Replace, somebody's card, Compare, then the bar's Back and the phone's; a couch's chat with a line that won't go ("Not sent"), and what was typed is still there. Nothing's logged of a refusal, so a wrong one is somebody's to say.
+  - Nothing's logged of a refusal, so a wrong one is somebody's to say.
   - *A key's wanted, not needed:* `OPENAI_KEY` on the server and in the rooms (OpenAI's free moderation check). With none, the filter's word stands, and About mustn't name OpenAI. How sure it has to be (`meaning.ts` THREAT and SURE) hasn't been held against real answers yet.
   - *The way back:* the release before it. Nothing it stores is new.
-- **Public lobbies: built, joined into `release-523`, and switched off** (2026-12-25 and 26, branch `public-lobby`; [PLAN-guests.md](PLAN-guests.md), "The public lobby"; [RELEASE-ROOMS.md](RELEASE-ROOMS.md)). No migration. The rooms' Worker goes up first and can't go back past it.
-  - *For the user:* "Anybody can walk into the game that's on and call it with everybody else, up to 100 in a lobby. It's off till you turn it on: the desk, Find, Public lobbies."
-  - *Look at once it's live:* `/play` as it was; the desk's page says Off. A friends' party changes with it: four computers to start, and a chart on a question for whoever wants one.
-- **The Games page, drawn again: built, not released** (2026-12-25, branch `games-home`, over `start-wall`, with which it goes live; [PLAN-play.md](PLAN-play.md), "Games, drawn again"). No migration.
+- **Public lobbies: live since 5.23 and switched on, December 26, 7:46 AM, at the user's word ("I want the party games on", "And public rooms")** (branch `public-lobby`; [PLAN-guests.md](PLAN-guests.md), "The public lobby"; [RELEASE-ROOMS.md](RELEASE-ROOMS.md)). No migration. The rooms' Worker is b4ce8c1d and can't go back past it.
+  - *For the user:* "Anybody can walk into the game that's on and call it with everybody else, up to 100 in a lobby. The switch is on the desk: Find, Public lobbies." Every NFL game of the next 14 hours is at `/play`'s door, on Home, and on the league's page.
+  - *Tried live:* two phones met in the 8 PM game's lobby at 7:46 AM and talked. *Still to see:* one through a whole real game with strangers in it, and its last page an hour after the final (BACKLOG 1077).
+  - *Off:* the desk's switch, at once; `LOBBY_REDDIT=off` for the comments alone. A friends' party changed with it: four computers to start, and a chart on a question for whoever wants one.
+- **The Games page, drawn again: live since 5.23, December 26** (2026-12-25, branch `games-home`, over `start-wall`; [PLAN-play.md](PLAN-play.md), "Games, drawn again"). No migration.
   - *For the user:* "Games opens on how you're doing: a card a game, with everybody's faces on one line and what it needs from you. Under it, every kind of game there is on the show you pick, and how it'd be going on your couch."
   - *Look at once it's live:* the couch's own Games page as each of them (places against the show's Games tab, somebody behind sees only as far as they are); the first look at "Play something new" on a show just moved on; Home's hub read in the
     logs, which asks one small thing more beside the rest (what each game was made as).
@@ -50,21 +51,21 @@ Newest first. The plan or archive section named holds the detail.
   (`src/new/face-maker/maker.tsx`): Settings, a new person's first evening, a friend's four letters, gameyourshow.com/play and a party. **Your color is your face's color**, one of `people.ts` PALETTE. A computer is a robot and nobody else can be.
   **The rooms go up before the release** ([RELEASE-ROOMS.md](RELEASE-ROOMS.md), "When the faces go up"). Anything new that draws a person uses `Avatar`, `PersonTile` or `faceUri(seed, color, size)`; the drawing has its own ground, so nothing goes behind it.
   A new part goes on the end of its list and is never renamed; what somebody who's made none can be dealt (`faces.ts` DEALT) never changes. To reuse: `faces-grid.js` (every part on every base, no browser), `faces-pages.js` (the page and every place, checked and pictured), `face-of.js` (a fixture's face by any word).
-- **What's still to come can change while a game's on: built, not released** (2026-12-25, branch `game-safe`, over `game-new`; [game-board-shape.md](design-round/game-board-shape.md), "As built: what can change while it's on"). No migration. The engine takes one more key: a question's `since`, the first
+- **What's still to come can change while a game's on: live since 5.23, December 26** (2026-12-25, branch `game-safe`, over `game-new`; [game-board-shape.md](design-round/game-board-shape.md), "As built: what can change while it's on"). No migration. The engine takes one more key: a question's `since`, the first
   episode it's asked for.
   - *For the user:* "A game that's on can still gain things: a captain, an episode that counts double, one more question, a bigger or smaller final, a new most for a bet. It all counts from the next episode, and nothing anybody's already played for can move."
   - *Look at once it's live:* a game that's on, opened by whoever runs it: Extras has what can still go in, the questions have Another question, To win opens where there's a final to come. Put a captain in, see it in the next lineup, and Undo it. Add a question to a sheet: it's on this week's and on no week before.
     Totals before and after (`compare-totals.js`): not a point. `backstage/game` in the logs: a PATCH refused with "already played for" is the guard, and shouldn't be a thing the page offers.
   - *The way back:* the release before it. A question put in while a game was on reads there as if it had always been asked (past nights show it unanswered, and no points move), and what that game asks can't be changed till the newer one's back, since the older check doesn't know `since`. Everything else of it can (tried).
   - *To reuse:* `check-board-saves.js` on any world that's on (it now puts in, takes out and asks one more, and looks for it on a night that's been); `game-safe.ts` `playedOf` (everybody's points and place after each episode, for any check of what moves).
-- **A game that's just been started can still be made into any other, and the block for one nobody's made: built, not released** (2026-12-25, branch `game-new`, over `game-settings`;
+- **A game that's just been started can still be made into any other, and the block for one nobody's made: live since 5.23, December 26** (2026-12-25, branch `game-new`, over `game-settings`;
   [game-board-shape.md](design-round/game-board-shape.md), "As built: a game nobody's made yet"). No migration. It goes live with the wall (`start-wall`), which draws every new game with it (`start/board.tsx` `MakeBoard`).
   - *For the user:* "Till somebody's picked, everything about a game you've just started can still change: how it's won, how many you each have, what scores, what it asks, who you can pick. From the first pick on, it's what a game that's on can change."
   - *Look at once it's live:* one of each length started, and its settings opened before anybody has picked: everything has its arrow. A captain put in, how you win changed, a question added, each undone from its "Saved" and from Recent changes. One pick made, and it's back to the short list. In a sport: how many play, and who you can
     pick from. `backstage/game` in the logs for a PATCH that's refused: the phone offered something the server doesn't take.
   - *The way back:* the release before it. Whatever a new game was made into is kept as any game of that kind is, so the older code plays it.
   - *To reuse:* `check-fresh-game.js --kinds=` (any kind started for real, and everything in it tapped, said and undone; `--world` a sport's), `board-taps.js` (what can be tapped on a game, for any check), and `page-here.js`, which runs from a checkout inside another too.
-- **A game's settings, on the block: built, not released** (2026-12-25, branch `game-settings-join`, with release 5.22, `fantasy-words` and `levers-3` to d5ca267ac joined in;
+- **A game's settings, on the block: live since 5.23, December 26** (2026-12-25, branch `game-settings-join`, with release 5.22, `fantasy-words` and `levers-3` to d5ca267ac joined in;
   [game-board-shape.md](design-round/game-board-shape.md), "As built"). No migration. Piece A of three, for a release by itself. Next is B, on branch `game-new`: the same block for a
   game nobody's made yet (it goes live with the new Start a game, `start-wall`) and for one that's been started and nobody's moved in; then C, what's safe while it's on, with one guard for all of it.
   - *For the user:* "A game's settings are a page you can see now: your team, how it's won, when it's due, how long it runs, what scores, each drawn, and you tap the one you want to change. The rarer things are one line at the
