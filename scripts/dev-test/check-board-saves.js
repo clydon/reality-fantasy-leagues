@@ -1,8 +1,9 @@
 // Dev-only: every change a game's settings page can make, on the real route and the stored game (src/lib/server/game-board.ts, game-set.ts), with no browser: signed in over HTTP.
 //
-//   BASE=http://localhost:3045 node scripts/dev-test/check-board-saves.js [--world=<world.json>] [--games=W1,W3] [--each=3]
+//   BASE=http://localhost:3045 node scripts/dev-test/check-board-saves.js [--world=<world.json>] [--games=W1,W3] [--each=3] [--here]
 //
-// Needs a dev server and a world up: game-types-world.js's (`--state=mid --pools --predict --pairwise`; its zt_nd_ people) or sports-cats-world.js's. For every game and everything the server
+// `--here`: no server, the routes in this process (in-process.js): the same check in a few hundred MB, from a checkout inside another too.
+// Needs a dev server (or --here) and a world up: game-types-world.js's (`--state=mid --pools --predict --pairwise`; its zt_nd_ people) or sports-cats-world.js's. For every game and everything the server
 // says is open on it, to each value it can be put to (`--each`: how many of a long list):
 //   what the phone draws the moment it's tapped (game-taps.ts) is what the server answers, part for part; nobody's points or place in what's been played moves; it's one line in Recent
 //   changes in plain words; and Undo puts the stored game back exactly: its settings and everything that's people's (their lineups, a week of replacements that's on, and what they've asked for in
@@ -18,8 +19,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { Pool } = require("pg");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src") } });
-const { api } = require("./browser");
-const { settings } = require("./board-api");
+const { callAs, closeHere, settings } = require("./board-api");
 const { gamesOf } = require("./game-board-shots");
 const C = require("../../src/lib/game/start-gallery/index.js");
 const StateLogic = require("../../src/lib/game/state-logic.js");
@@ -125,7 +125,7 @@ async function main() {
   const couchOf = async (g) => (show ? world.couchId : world.games[g.id].couchId);
   const callers = new Map();
   const as = async (user, g) => {
-    if (!callers.has(user)) callers.set(user, (await api({ user, pass: PASS, keep: true, headers: { connection: "close" } })).call);
+    if (!callers.has(user)) callers.set(user, await callAs(user, PASS));
     return settings(callers.get(user), { seasonId: g.seasonId, couchId: await couchOf(g) });
   };
   try {
@@ -191,7 +191,7 @@ async function main() {
     }
     if (show && (!only.length || only.includes("W1"))) await whose(list.find((g) => g.id === "W1"), { as, stored, lines, world });
   } finally {
-    await pool.end();
+    await Promise.all([pool.end(), closeHere()]);
   }
   console.log(failed ? `\n${failed} FAILED, ${passed} passed` : `\nALL PASS (${passed})`);
   process.exitCode = failed ? 1 : 0;
