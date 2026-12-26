@@ -160,7 +160,9 @@ function stage(vars = {}, { now = Date.parse("2027-01-10T18:00:00Z"), code = own
         p.got.push(t);
         const m = JSON.parse(t);
         if (m.no) p.no = m.no;
-        p.s = told(p.s, m);
+        // The page has nothing for a reaction any more (2026-12-26), and the room still takes one from a page left open since before: kept here, to be checked.
+        const cheers = m.cheers || (!m.all && p.s.cheers) ? { ...(!m.all && p.s.cheers), ...m.cheers } : null;
+        p.s = { ...told(p.s, m), ...(cheers && { cheers }) };
         p.heard?.(m);
       };
       ws.on.close = (code) => p.ws === ws && (p.closed = code);

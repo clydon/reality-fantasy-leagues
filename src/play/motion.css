@@ -26,6 +26,11 @@
   0%, 100% { transform: none; }
   45% { transform: translateY(-20px); }
 }
+/* An emoji said with one tap: it jumps, and it's in the talk. */
+@keyframes gl-tapped { 0% { transform: none; } 35% { transform: translateY(-9px) scale(1.28); } 100% { transform: none; } }
+.gl-tapped { animation: gl-tapped 0.34s cubic-bezier(0.16, 1, 0.3, 1); }
+/* The phone's own emoji, never the page's letters' idea of one. */
+.gl-emoji { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; font-weight: 400; font-style: normal; }
 .gl-hop { animation: gl-hop 0.46s cubic-bezier(0.3, 0, 0.3, 1); }
 /* The whole room, when somebody wins the night. */
 .gl-cheer { animation: gl-hop 0.5s cubic-bezier(0.3, 0, 0.3, 1) 2; }
@@ -73,7 +78,7 @@
 @keyframes gl-crown { 0% { transform: translateY(-34px) rotate(-30deg) scale(1.5); opacity: 0; } 70% { transform: translateY(1px) rotate(-3deg); opacity: 1; } 100% { transform: rotate(-7deg); } }
 .gl-crown { animation: gl-crown 0.6s cubic-bezier(0.3, 0, 0.2, 1) both; }
 @media (prefers-reduced-motion: reduce) {
-  .gl-land, .gl-hop, .gl-cheer, .gl-roll, .gl-count, .gl-rise, .gl-in, .gl-slide, .gl-turn, .gl-fly { animation: gl-fade 0.2s ease both; }
+  .gl-land, .gl-hop, .gl-cheer, .gl-roll, .gl-count, .gl-rise, .gl-in, .gl-slide, .gl-turn, .gl-fly, .gl-tapped { animation: gl-fade 0.2s ease both; }
   .gl-cheers { animation: none; opacity: 0; }
   .gl-move, .gl-part, .gl-seam { transition: none; }
   .gl-said { animation: gl-fade 0.2s ease both; }

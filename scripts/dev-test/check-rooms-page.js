@@ -231,7 +231,7 @@ function liveGame(from, { toHalf = null, half = null, s = recorded(), teams = ()
     }
     return teams(u);
   };
-  return { event, answer, moved, plays: football.timeline(moved).filter((p) => !p.final), sides: c.competitors.map((x) => ({ id: String(x.team.id), home: x.homeAway === "home" })) };
+  return { event, answer, moved, plays: football.timeline(moved).filter((p) => !p.final), sides: c.competitors.map((x) => ({ id: String(x.team.id), abbr: x.team.abbreviation, home: x.homeAway === "home" })) };
 }
 
 RUN.door = async (T) => {

@@ -60,7 +60,13 @@ export interface Reddit {
   text: string;
   /** When it was said (ms). */
   at: number;
+  /** Too few had upvoted it when it was picked for it to be one of the best (lobby-reddit.ts LIKED): a phone that's asked for the best ones leaves it out. Not said is that they had, which is what a room or
+   *  a server from before this (2026-12-26) comes to. */
+  unliked?: true;
 }
+/** Beside what's hung on a play there's the fans' own stream, each at its own moment, for whoever's asked for All (Out.fans). The newest of it that are kept: four minutes of one every four
+ *  seconds. A room or a page from before it (2026-12-26) has none, and is as it was. */
+export const STREAM = 60;
 /** With this many lines from people since the play, there's no need of anybody else's: only a score still has one. */
 export const TALKING = 8;
 /** Most in a friends' room; past it is the audience. */
@@ -288,7 +294,7 @@ export type In =
   | { k: "leave" }
   /** In on something to play along with, changed, or out of it (`x` empty). A square: its number, or "deal". */
   | { k: "pick"; g: Along; x: string[] }
-  /** A reaction to a play: a cheer, a laugh, an ouch. */
+  /** A reaction to a play: a cheer, a laugh, an ouch. No page has sent one since 2026-12-26 (the emoji are lines of the talk); it's taken quietly from one somebody's had open since before. */
   | { k: "cheer"; p: string; e: 0 | 1 | 2 }
   /** In a public lobby, that somebody shouldn't be in it, and the line of theirs it's about. */
   | { k: "report"; who: string; line?: number }
@@ -316,6 +322,8 @@ export interface Out {
   cheers?: Record<string, [who: string, e: 0 | 1 | 2][]>;
   /** What Reddit made of a play, one or two of them, by its number. */
   reddit?: Record<string, Reddit[]>;
+  /** What's new of the fans' own stream, once a look of our server's and never one at a time. */
+  fans?: Reddit[];
   /** Lines that have been taken back. */
   gone?: number[];
   /** The host's: who's at the door, and whether the last removal can be taken back. */

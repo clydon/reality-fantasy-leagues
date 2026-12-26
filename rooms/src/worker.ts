@@ -167,11 +167,11 @@ export class RoomObject extends DurableObject<Env> {
     return true;
   }
   /** What Reddit made of the last few plays (POST /said). */
-  async said(items: Parameters<Room["said"]>[0]): Promise<void> {
+  async said(items: Parameters<Room["said"]>[0], stream?: unknown): Promise<void> {
     if (!this.room?.public) return;
     const now = Date.now();
     this.busy(now);
-    this.room.said(items, now);
+    this.room.said(items, now, stream);
     await this.after(true);
   }
   async shut(): Promise<void> {
@@ -419,7 +419,7 @@ async function ourServer(req: Request, env: Env, said: boolean): Promise<Respons
   const m = (await req.text().then((t) => (t.length < 20_000 ? JSON.parse(t) : null)).catch(() => null)) as Record<string, unknown> | null;
   if (said) {
     if (typeof m?.event !== "string" || !Array.isArray(m.items) || m.items.length > 20) return no(400);
-    return Response.json({ lobbies: await env.HALL.get(env.HALL.idFromName("hall")).said(m.event, m.items) }, { headers: { "cache-control": "no-store" } });
+    return Response.json({ lobbies: await env.HALL.get(env.HALL.idFromName("hall")).said(m.event, m.items, m.stream) }, { headers: { "cache-control": "no-store" } });
   }
   const is = await env.HALL.get(env.HALL.idFromName("hall")).desk({ do: String(m?.do ?? "look"), ...(typeof m?.on === "boolean" && { on: m.on }), ...(typeof m?.id === "string" && { id: m.id }) });
   return Response.json(is, { headers: { "cache-control": "no-store" } });

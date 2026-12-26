@@ -10,7 +10,9 @@
 //   along    the five to play along with: each opened, picked, seen in the row; nobody else's till it begins
 //   crowd    sixty-four of them before it starts, on a phone of each size
 //   live     it starts by itself on two phones, the same question on both, a pretend stranger's made-up one on neither
-//   talk     the plays, people, cheers and Reddit in one column; who somebody is
+//   talk     the plays, people, their emoji and Reddit in one column; who somebody is
+//   foot     the emoji: open, one tap each, a few in a row, somebody else's, somebody muted, a question coming up; Reddit's menu: a team off, how often, kept over a reload; and all of it, for a minute
+//            and a half, with somebody's words among it: a drip, and their words still up
 //   end      the last two minutes: it's over by itself, who won, and the talk after
 //   seats    eight from one Wi-Fi, the day's share gone, a lobby that's over: what each says, and what there is to do
 //   numbers  the chart on a question and in Pick a few, a player, the score, your night; and what was picked, how it's going
@@ -20,10 +22,13 @@ const path = require("path");
 const { execFileSync } = require("child_process");
 const { stage, phone, liveGame, tap, there, text, wait } = require("./check-rooms-page");
 const { Phone } = require("./room-stage");
+const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src") } });
+const { bigOf } = jiti("../../src/lib/server/lobby-reddit.ts");
+const { subredditOf } = jiti("../../src/lib/sports/subreddits.ts");
 
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
-const PARTS = (args.find((a) => !a.startsWith("--")) ?? "off,door,alone,along,crowd,live,talk,numbers,seats,end").split(",");
+const PARTS = (args.find((a) => !a.startsWith("--")) ?? "off,door,alone,along,crowd,live,talk,foot,numbers,seats,end").split(",");
 const SHOTS = arg("shots", null) && path.resolve(arg("shots"));
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 const [W, H] = arg("size", "412x760").split("x").map(Number);
@@ -53,7 +58,7 @@ function tonight(mins) {
   const live = liveGame(mins * 60_000);
   const kick = Date.parse(live.plays[0].at);
   // The recording hasn't the teams' colours: ESPN's, as they are.
-  for (const c of live.moved.header.competitions[0].competitors) c.team.color ??= { BUF: "00338d", NE: "002a5c" }[c.team.abbreviation];
+  for (const c of live.moved.header.competitions[0].competitors) c.team.color ??= { BUF: "00338d", NE: "002a5c", CHI: "c83803", ATL: "a71930" }[c.team.abbreviation];
   const others = [["9", "Packers", "204e32", "3", "Bears", "0b1c3a", 200], ["2", "Bills", "00338d", "7", "Broncos", "fb4f14", 420], ["12", "Chiefs", "e31837", "33", "Ravens", "29126f", -26 * 60], ["26", "Seahawks", "002244", "15", "Dolphins", "008e97", -50 * 60]];
   const answer = (u) => {
     const a = live.answer(u);
@@ -229,7 +234,7 @@ RUN.live = async (T) => {
   ok(await there(c.p, "[data-first-line]", 8_000), "one who comes in late's told how it goes");
   await shot(c, "live-came-late");
 };
-// The game's talk: the plays, people, a cheer and what Reddit said, all in the one column; then who somebody is, hidden and reported.
+// The game's talk: the plays, people, their emoji and what Reddit said, all in the one column; then who somebody is, hidden and reported.
 RUN.talk = async (T) => {
   const t = tonight(33);
   const all = [];
@@ -248,7 +253,7 @@ RUN.talk = async (T) => {
   all[1].send({ k: "say", x: "told you, every time inside the 20" });
   const subs = { 2: "buffalobills", 17: "patriots" };
   ok((await say(t.event, last.map((p) => ({ p: p.id, all: t.sides.map((x) => ({ team: x.id, sub: subs[x.id] ?? "nfl", text: x.home ? "How is he that open again" : "Just hand it to him every time", at: Date.now() })) })))).lobbies === 1, "what Reddit said goes to its lobby");
-  for (const i of [3, 4, 5]) all[i].send({ k: "cheer", p: last[1].id, e: 0 });
+  for (const i of [3, 5]) all[i].send({ k: "say", x: "🎉" });
   await wait(1500);
   all[4].send({ k: "say", x: "I had him in Pick a few, thank you very much" });
   ok(await there(s.p, "[data-reddit]", 6_000), "and is under its play");
@@ -268,6 +273,189 @@ RUN.talk = async (T) => {
   await shot(s, "crowd-table");
   await tap(s.p, "[data-whole-table]");
   ok((await s.p.locator("[data-table] [data-row]").count()) === 16, "and all of it's a tap away", String(await s.p.locator("[data-table] [data-row]").count()));
+};
+// What's at the foot: the emoji, and Reddit's button (docs/PLAN-guests.md, "The foot").
+RUN.foot = async (T) => {
+  const t = tonight(24);
+  const s = await page(T, t);
+  /** As a thumb leaves it: a key's ring round what had it last is no phone's. */
+  const pic = async (name) => (await s.p.evaluate(() => document.activeElement?.blur?.()), shot(s, name));
+  await s.p.waitForSelector(`[data-lobby="${t.event}"]`);
+  await tap(s.p, `[data-lobby="${t.event}"]`);
+  await there(s.p, "[data-emoji-open]");
+  await tap(s.p, "[data-emoji-open]");
+  await wait(500);
+  await looked(s, "the emoji before it starts");
+  await pic("foot-lobby");
+  await s.p.keyboard.press("Escape");
+  ok(await there(s.p, "[data-watch-along]", 25_000), "in, with it on");
+  if (await there(s.p, 'button:has-text("Cable")', 12_000)) await tap(s.p, 'button:has-text("Cable")');
+  const n = (sel) => s.p.locator(sel).count();
+  const own = () => s.p.locator('[data-line-of="you"]').allInnerTexts();
+  /** Open or shut, whichever it was. */
+  const emoji = async (on) => ((await s.p.locator("[data-emoji-open]").getAttribute("aria-expanded")) === String(on) ? null : tap(s.p, "[data-emoji-open]"));
+  // Open as a question comes: it's put away, and the question has the page.
+  if (!(await n("[data-ask]"))) {
+    await emoji(true);
+    ok(await there(s.p, "[data-emojis]"), "the emoji open");
+    ok(await there(s.p, "[data-ask]", 90_000), "a question comes");
+    ok((await n("[data-emojis]")) === 0, "a question puts them away");
+  }
+  await wait(700);
+  await emoji(true);
+  await wait(500);
+  await looked(s, "the emoji with a question up");
+  await pic("foot-question");
+  await emoji(false);
+  // Once there's been one: in a lobby enough of the phones have to have a question of their own before it's asked, and these can't.
+  const all = [];
+  for (let i = 0; i < 9; i++) all.push(await guest(T, i).lobby(t.game));
+  // Past the question, where there's most of the night.
+  await s.p.waitForSelector("[data-ask]", { state: "detached", timeout: 60_000 }).catch(() => {});
+  if (await there(s.p, 'button:has-text("Cable")', 12_000)) await tap(s.p, 'button:has-text("Cable")');
+  await wait(12_000);
+  const plays = t.plays.filter((p) => Date.parse(p.at) < Date.now() - 12_000 && p.team && !/timeout|penalty/.test(p.kind)).slice(-7);
+  const subs = Object.fromEntries(t.sides.map((x) => [x.id, subredditOf("football/nfl", x.abbr)]));
+  const words = ["How is he that open again", "This offense is fun again", "Somebody cover the middle, please", "That line is winning this on its own", "Hold them here and it's still a game", "Just hand it to him again"];
+  const both = ["We can't stop the run at all", "Nobody laid a hand on him"];
+  const big = bigOf(t.plays, t.sides);
+  const items = plays.map((p, i) => ({ p: p.id, ...(big.has(p.id) && { big: true }), all: (big.has(p.id) ? t.sides : [t.sides[i % 2]]).map((x, k) => ({ team: x.id, sub: subs[x.id], text: big.has(p.id) ? both[k] : words[i % words.length], at: Date.now() - 9_000, ...(i % 3 === 1 && { unliked: true }) })) }));
+  await fetch(`${T.r.url}/said`, { method: "POST", headers: { authorization: `Bearer ${KEY}` }, body: JSON.stringify({ event: t.event, items }) });
+  all[4].send({ k: "say", x: "I had him in Pick a few, thank you very much" });
+  await there(s.p, "[data-reddit]", 6_000);
+  await wait(500);
+  ok((await n("[data-reactions]")) === 0 && (await n('[data-fans="on"]')) === 1, "the three are gone, and Reddit's lit");
+  await looked(s, "the foot");
+  await pic("foot-rest");
+  await emoji(true);
+  await wait(500);
+  const small = await s.p.locator("[data-emoji]").evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).filter((r) => r.width < 41 || r.height < 44).length);
+  ok((await n("[data-emoji][aria-label]")) === 28 && !small, "28 of them, each says what it is and is a thumb's size", String(small));
+  await looked(s, "the emoji");
+  await pic("foot-emoji");
+  for (const e of ["🎉", "🔥", "🔥"]) await tap(s.p, `[data-emoji="${e}"]`);
+  ok(await there(s.p, '[data-unsaid="held"]', 2_000), "the second and third wait a moment, in sight");
+  ok(await all[0].until((x) => ["🎉", "🔥🔥"].every((e) => x.lines.some((l) => l.text === e)), 9_000), "somebody else has the first, then the two together");
+  all[4].send({ k: "say", x: "😂" });
+  all[1].send({ k: "say", x: "💔" });
+  // From a page that was open before this one was put up.
+  all[2].send({ k: "cheer", p: plays.at(-1).id, e: 0 });
+  await wait(1_500);
+  ok((await n("[data-emojis]")) === 1, "they stay up while you're at it");
+  ok((await n("[data-only-emoji]")) >= 4, "all of them large, whoever's", String(await n("[data-only-emoji]")));
+  await pic("foot-said-open");
+  await s.p.locator("[data-say]").focus();
+  ok((await n("[data-emojis]")) === 0, "typing puts them away");
+  await s.p.evaluate(() => document.activeElement.blur());
+  await wait(500);
+  await looked(s, "what they said");
+  await pic("foot-said");
+  // The same again inside four minutes is two of it.
+  await wait(3_000);
+  await emoji(true);
+  await tap(s.p, '[data-emoji="🎉"]');
+  ok(await all[0].until((x) => x.lines.some((l) => l.text === "🎉🎉")), "the same again is two of it, not a telling-off", (await own()).join());
+  ok((await s.p.locator("[data-emoji]").first().getAttribute("data-emoji")) === "🔥", "and nothing's moved under the thumb");
+  await s.p.keyboard.press("Escape");
+  await emoji(true);
+  ok((await s.p.locator("[data-emoji]").evaluateAll((x) => x.slice(0, 2).map((e) => e.dataset.emoji))).join() === "🎉,🔥", "opened again, the ones just used are first");
+  await s.p.keyboard.press("Escape");
+  // Muted: nothing of theirs, an emoji either.
+  await tap(s.p, '[data-line-of="Nell"] button');
+  await tap(s.p, "[data-act=hide]");
+  await s.p.keyboard.press("Escape");
+  all[4].send({ k: "say", x: "🥳" });
+  await all[0].until((x) => x.lines.some((l) => l.text === "🥳"));
+  await wait(600);
+  ok((await n('[data-line-of="Nell"]')) === 0, "somebody you've muted says nothing by it");
+  // Reddit.
+  const heard = () => s.p.locator("[data-reddit]").evaluateAll((x) => x.map((e) => e.dataset.reddit));
+  const best = await heard();
+  await tap(s.p, "[data-fans]");
+  await wait(500);
+  ok((await n("[data-fans-menu] [role=switch]")) === 2 && (await n("[data-fans-menu] [role=radio]")) === 3, "a switch a team, and three ways of how often");
+  await looked(s, "Reddit's menu");
+  await pic("foot-fans");
+  await tap(s.p, '[data-often="every"]');
+  const every = await heard();
+  ok(every.length > best.length, "every play is more than the best ones", `${every.length}, ${best.length}`);
+  await wait(400);
+  await pic("foot-fans-every");
+  await tap(s.p, "[data-fans-of]", 0);
+  const off = await s.p.locator("[data-fans-of]").first().getAttribute("data-fans-of");
+  await wait(400);
+  const one = await heard();
+  ok(one.length > 0 && !one.includes(off), "a team off, and what it said is gone at once", one.join());
+  await pic("foot-fans-one");
+  await s.p.locator("[data-column]").evaluate((e) => e.click());
+  await wait(400);
+  ok((await n("[data-fans-menu]")) === 0, "a tap anywhere else puts it away");
+  await pic("foot-one-left");
+  await tap(s.p, "[data-fans]");
+  await tap(s.p, "[data-fans-of]", 1);
+  ok((await n("[data-reddit]")) === 0 && (await n('[data-fans="off"]')) === 1, "both off is off");
+  await wait(400);
+  await pic("foot-fans-off");
+  // All of it: what they've said for the last while, then seven more every half minute, as our server's looks go.
+  await tap(s.p, "[data-fans-of]", 0);
+  await tap(s.p, "[data-fans-of]", 1);
+  const lines = { ATL: ["Where was the safety on that", "Every single week with this defense", "OK we need a long drive now", "Penix has been good though", "I can't watch the rest of this", "Just get Bijan the ball", "Our pass rush is nowhere", "At least it's early", "Somebody wake the offense up", "He was held on that, come on", "Down two scores in the first again", "Take a shot deep, why not", "This crowd is so quiet"], CHI: ["Swift is having a day", "Loveland is going to be special", "That's how you finish a drive", "Fourteen in a quarter, who are we", "Don't let up now", "The line is moving people", "Caleb looks so calm back there", "Now get a stop", "I've waited years for this offense", "Please keep running it", "Best first quarter all season", "Kick it deep and play defense", "He never even looked at the rush"] };
+  let n0 = 0;
+  const some = (from, to) => Array.from({ length: Math.floor((to - from) / 4_000) }, (_, k) => ((x, n) => ({ team: x.id, sub: subs[x.id], text: lines[x.abbr][Math.floor(n / 2) % 13], at: from + k * 4_000 }))(t.sides[n0 % 2], n0++));
+  const send = (stream) => fetch(`${T.r.url}/said`, { method: "POST", headers: { authorization: `Bearer ${KEY}` }, body: JSON.stringify({ event: t.event, items: [], stream }) });
+  let to = Date.now() - 8_000;
+  await send(some(to - 96_000, to));
+  await wait(1_000);
+  ok((await n("[data-stream]")) === 0, "nobody who hasn't asked for all of it has any");
+  await tap(s.p, '[data-often="all"]');
+  await wait(400);
+  ok((await n("[data-stream]")) > 3, "and it's there at once for whoever does", String(await n("[data-stream]")));
+  await looked(s, "all of it");
+  await pic("foot-fans-all");
+  await s.p.locator("[data-column]").evaluate((e) => e.click());
+  all[2].send({ k: "say", x: "Told you they'd run it in" });
+  await all[0].until((x) => x.lines.some((l) => /run it in/.test(l.text)));
+  const began = Date.now();
+  const seen = () => s.p.evaluate(() => {
+    const [box, l] = [document.querySelector("[data-column]"), [...document.querySelectorAll('[data-line-of="Marcus"]')].at(-1)];
+    const [a, c] = [box.getBoundingClientRect(), l?.getBoundingClientRect()];
+    return { up: !!c && c.bottom > a.top + 14 && c.top < a.bottom, fans: document.querySelectorAll("[data-stream]").length + [...document.querySelectorAll("[data-more-fans]")].reduce((k, x) => k + Number(x.dataset.moreFans), 0) };
+  });
+  let [gone, was, most] = [null, (await seen()).fans, 0];
+  const times = [];
+  for (let k = 0; k < 90; k++) {
+    if (k % 30 === 5) {
+      const next = Date.now() - 8_000;
+      await send(some(to, next));
+      to += Math.floor((next - to) / 4_000) * 4_000;
+    }
+    if (k === 24) all[5].send({ k: "say", x: "My dad is a Falcons fan, he's left the room" });
+    if (k === 40) all[7].send({ k: "say", x: "😂" });
+    const x = await seen();
+    for (let q = was; q < x.fans; q++) times.push(Date.now());
+    was = x.fans;
+    if (!x.up && !gone) gone = Math.round((Date.now() - began) / 1000);
+    if (k === 45) await pic("foot-all");
+    await wait(1_000);
+  }
+  for (const at of times) most = Math.max(most, times.filter((y) => y >= at && y < at + 8_000).length);
+  await looked(s, "all of it, a while on");
+  await pic("foot-all-later");
+  console.log(`  all of it: ${times.length} came in ${Math.round((Date.now() - began) / 1000)} s, at most ${most} in eight seconds; Marcus's words were up for ${gone ?? "the whole"} s`);
+  ok(times.length > 12 && most <= 3, "a drip, never a pile", `${times.length}, ${most}`);
+  ok(gone == null || gone >= 60, "somebody's words are up for a minute at the least", String(gone));
+  if (await n("[data-more-fans]")) {
+    const [k, m] = [await n("[data-stream]"), Number(await s.p.locator("[data-more-fans]").last().getAttribute("data-more-fans"))];
+    await s.p.locator("[data-more-fans]").last().evaluate((e) => e.click());
+    await wait(200);
+    ok((await n("[data-stream]")) >= k + m, "the rest of a run is a tap away");
+  } else ok(false, "a long run's folded");
+  await tap(s.p, "[data-fans]");
+  await tap(s.p, "[data-fans-of]", 0);
+  await tap(s.p, "[data-fans-of]", 1);
+  await s.p.reload();
+  ok(await there(s.p, '[data-fans="off"]', 25_000), "and it's kept");
+  ok(!(await text(s.p, "[data-you-bar]")).includes("Reddit"), "with no other switch");
 };
 // Joined with two minutes left: the final's by itself, and there's an hour to talk after.
 RUN.end = async (T) => {

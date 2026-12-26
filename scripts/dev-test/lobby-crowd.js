@@ -133,7 +133,7 @@ const note = (x) => fs.appendFileSync(path.join(DIR, "talk.jsonl"), `${JSON.stri
     if (p && p.id !== last) {
       last = p.id;
       for (const x of people) {
-        if (Math.random() < (p.scoring ? 0.3 : p.yards > 12 ? 0.08 : 0.01)) setTimeout(() => x.send({ k: "cheer", p: p.id, e: p.team === mind.facts.sides[x.side]?.id ? 0 : pick([1, 2]) }), (x.late + between(1, 15)) * 1000);
+        if (Math.random() < (p.scoring ? 0.3 : p.yards > 12 ? 0.08 : 0.01)) setTimeout(() => x.send({ k: "say", x: pick(p.team === mind.facts.sides[x.side]?.id ? ["🎉", "🔥", "🙌"] : ["😱", "😬", "💔"]) }), (x.late + between(1, 15)) * 1000);
         if (x.hourly && Math.random() < (p.scoring ? 0.35 : p.yards > 15 ? 0.06 : 0)) setTimeout(() => chat(x), (x.late + between(2, 25)) * 1000);
       }
     }

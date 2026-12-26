@@ -1,8 +1,9 @@
 // The phone's line to its room (docs/PLAN-guests.md, "How it runs"; the room itself: rooms/src/room.ts): joined, dropped and joined again, what's
 // been told put together, and the room's clock. It decides nothing, and it's the only thing on this page that speaks to the room: about twenty
 // messages (rooms/src/protocol.ts In), with nowhere to put anything else.
-import { CLOSED, isLobby, SAY_EVERY_MS, type Asker, type Body, type Call, type Found, type GameOn, type In, type Line, type Lobbies, type Meta, type No, type Out, type Picks, type Quiz, type Reddit, type Vote, type Who } from "../../../rooms/src/protocol";
+import { CLOSED, isLobby, SAY_EVERY_MS, STREAM, TEXT_MAX, type Asker, type Body, type Call, type Found, type GameOn, type In, type Line, type Lobbies, type Meta, type No, type Out, type Picks, type Quiz, type Reddit, type Vote, type Who } from "../../../rooms/src/protocol";
 import { faceFrom } from "../../lib/faces";
+import { asSaid, HELD_MOST } from "./emoji";
 
 export type { Asker, Body, Call, Found, GameOn, Line, Lobbies, Meta, No, Picks, Quiz, Vote, Who };
 
@@ -20,8 +21,8 @@ export interface Told {
   vote: Vote | null;
   quiz: Quiz | null;
   picks?: Picks;
-  cheers?: Record<string, [who: string, e: 0 | 1 | 2][]>;
   reddit?: Record<string, Reddit[]>;
+  fans?: Reddit[];
   asks: Asker[];
   undo: { who: string[]; until: number } | null;
 }
@@ -55,8 +56,8 @@ export function told(s: Told, o: Out): Told {
   const had = o.quiz?.ids && o.quiz.k === -1 ? null : n.quiz;
   if (o.quiz) n.quiz = { ids: [], ...had, ...o.quiz, shut: o.quiz.shut, said: { ...had?.said, ...o.quiz.said }, at: { ...had?.at, ...o.quiz.at } } as Quiz;
   if (o.picks) n.picks = { ...n.picks, ...o.picks };
-  if (o.cheers) n.cheers = { ...n.cheers, ...o.cheers };
   if (o.reddit) n.reddit = { ...n.reddit, ...o.reddit };
+  if (o.fans) n.fans = [...(n.fans ?? []), ...o.fans].slice(-STREAM);
   if (o.gone) n.lines = n.lines.filter((l) => !o.gone!.includes(l.id));
   if (o.asks) n.asks = o.asks;
   if ("undo" in o) n.undo = o.undo ?? null;
@@ -82,6 +83,9 @@ const AGAIN_MAX_MS = 15_000;
 const FEW = 12;
 /** Said something and heard nothing for this long: the connection's dead and hasn't said so. */
 const DEAF_MS = 7_000;
+
+/** An emoji the room says is this much too soon still goes, that much later. In a crowd it can be two minutes, and nobody'd know what it was about by then. */
+const SOON_MS = 6_000;
 
 /** A clock that only goes on: not moved with the phone's own, nor stopped with the page while the phone's asleep (some stop it: the wall clock's
  *  word is taken for that stretch, and no other). */
@@ -115,6 +119,14 @@ export class RoomLink {
   heard = 0;
   /** Typed with no signal: it goes when there's some. */
   unsaid: string[] = [];
+  /** Emoji tapped faster than the room takes lines, or with no signal: they go together as the next one. */
+  held: string[] = [];
+  /** The fans' own stream is on this phone's page (fans.ts onAll). Till it is, what comes of it is put by and nothing's drawn for it. */
+  private all = false;
+  /** When a line of yours last went (this phone's steady clock), and the emoji in it if that's what it was, till the room's word on it is in. */
+  private went = -Infinity;
+  private tapped: string[] | null = null;
+  private next: ReturnType<typeof setTimeout> | null = null;
   private ws: WebSocket | null = null;
   private tries = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -162,10 +174,14 @@ export class RoomLink {
     removeEventListener("online", this.now);
     if (this.timer) clearTimeout(this.timer);
     if (this.deaf) clearTimeout(this.deaf);
+    if (this.next) clearTimeout(this.next);
     const ws = this.ws;
     this.ws = null;
     // Said goodbye: the room shuts it, once that's reached it.
     if (!leave) ws?.close();
+  }
+  hearAll(on: boolean) {
+    this.all = on;
   }
   /** Typing again: what was wrong with the last one has been read. */
   seenNo() {
@@ -253,7 +269,13 @@ export class RoomLink {
     const o = JSON.parse(text) as Out;
     if (o.now) this.off = this.off == null || o.now - at > this.off || Math.abs(o.now - at - this.off) > 5_000 ? o.now - at : this.off;
     this.heard = Math.max(this.heard, o.now ?? 0);
-    if (o.no) this.no = { ...o.no, at: Date.now() };
+    // A tap a moment too soon isn't anybody's to be told about: it goes as soon as it can. One that has to wait longer than it'd mean anything is said, and gone.
+    const early = o.no?.k === "say" && o.no.why === "soon" && this.tapped && (o.no.wait ?? 0) <= SOON_MS;
+    if (early) {
+      this.held = [...this.tapped!, ...this.held].slice(0, HELD_MOST);
+      this.letIn(o.no!.wait! + 150);
+    } else if (o.no) this.no = { ...o.no, at: Date.now() };
+    if (o.no?.k === "say" || o.lines?.some((l) => l.who === this.s.me)) this.tapped = null;
     this.s = told(this.s, o);
     if (o.you && o.you.at !== "in" && !o.all) this.s = { ...NOTHING, you: o.you };
     this.tries = 0;
@@ -264,23 +286,60 @@ export class RoomLink {
       this.away = null;
       this.catchUp();
     }
+    if (!this.all && Object.keys(o).every((k) => k === "now" || k === "fans")) return;
     this.changed();
   }
 
   /** What was typed in the dark, one at a time as the room takes them. */
   private catchUp() {
-    if (!this.unsaid.length || this.way !== "in" || this.stopped) return;
+    if (this.way !== "in" || this.stopped) return;
+    if (!this.unsaid.length) return this.let();
+    this.went = steady();
     this.send({ k: "say", x: this.unsaid.shift()! });
     this.changed();
-    if (this.unsaid.length) setTimeout(() => this.catchUp(), SAY_EVERY_MS + 400);
+    if (this.unsaid.length || this.held.length) setTimeout(() => this.catchUp(), SAY_EVERY_MS + 400);
   }
   /** Something to say: now, or when there's a signal. */
   say(x: string): boolean {
-    if (this.send({ k: "say", x })) return true;
+    // What was tapped and hasn't gone goes in front of it: apart, one of the two would be too soon after the other.
+    const all = this.held.length && [...x].length + this.held.length * 2 < TEXT_MAX ? `${this.held.join("")} ${x}` : x;
+    if (this.send({ k: "say", x: all })) {
+      this.went = steady();
+      this.tapped = null;
+      if (all !== x) this.held = [];
+      return true;
+    }
     if (this.unsaid.length >= 3) return false;
     this.unsaid.push(x);
     this.changed();
     return true;
+  }
+  /** An emoji tapped: it's a line of its own, at once; and a few in a row are the first, then the rest of them together. */
+  tap(e: string) {
+    this.seenNo();
+    if (this.held.length >= HELD_MOST) return;
+    this.held = [...this.held, e];
+    this.let();
+    this.changed();
+  }
+  /** What's held goes, if the room would take it now. */
+  private let() {
+    if (!this.held.length || this.way !== "in" || this.unsaid.length || this.stopped) return;
+    const wait = this.went + SAY_EVERY_MS + 150 - steady();
+    if (wait > 0) return this.letIn(wait);
+    const x = asSaid(this.held, this.s.lines.filter((l) => l.who === this.s.me), this.time());
+    if (!this.send({ k: "say", x })) return;
+    this.went = steady();
+    this.tapped = this.held;
+    this.held = [];
+    this.changed();
+  }
+  private letIn(ms: number) {
+    if (this.next) clearTimeout(this.next);
+    this.next = setTimeout(() => {
+      this.next = null;
+      this.let();
+    }, ms);
   }
   /** Whether it went. An answer that didn't is together.ts's to send again; nothing else is worth saying late. */
   send(m: In): boolean {

@@ -1,4 +1,4 @@
-import type { Lobbies as Told } from "../../../rooms/src/protocol";
+import type { Desk, Lobbies as Told } from "../../../rooms/src/protocol";
 import { roomsOn } from "./front";
 
 // Which games have a public lobby open at gameyourshow.com/play, and how many are in each (docs/PLAN-guests.md, "The public lobby"), for the ways into one
@@ -35,19 +35,33 @@ const today = () => new Date().toISOString().slice(0, 10);
 /** 70 and up, or null: nothing's asked for it, it's as this machine last heard, which is within half a minute while anybody's in one (lobby-reddit.ts). */
 export const lobbiesUsed = (): number | null => (used?.day === today() ? used.most : null);
 
+function noted(n: number | undefined) {
+  if (!Number.isInteger(n) || n! < 70) return;
+  const was = lobbiesUsed() ?? 0;
+  used = { day: today(), most: Math.max(was, Math.min(100, n!)) };
+  // Once at 70 and once at 90: the log has when.
+  for (const at of [70, 90, 100]) if (was < at && used.most >= at) console.warn(`[lobbies] ${at}% of today's share used`);
+}
+/** The games with somebody in their lobby this moment, the fullest first, for lobby-reddit.ts: by our key, since what the doors are told is up to a minute old while
+ *  they're quiet, and somebody who's just walked into the first is who it's for. None with the rooms off, or not answering. */
+export async function openNow(base: string, key: string): Promise<{ event: string; here: number }[]> {
+  if (!(await roomsOn())) return [];
+  const r = await fetch(`${base}/desk`, { method: "POST", headers: { authorization: `Bearer ${key}` }, body: JSON.stringify({ do: "look" }), cache: "no-store", signal: AbortSignal.timeout(8_000) });
+  if (!r.ok) throw new Error(`the rooms said ${r.status}`);
+  const x = (await r.json()) as Desk;
+  noted(x.used);
+  const here = new Map<string, number>();
+  for (const l of x.on ? x.lobbies : []) if (/^\d{6,12}$/.test(l.event) && l.n > 0 && !l.closes) here.set(l.event, (here.get(l.event) ?? 0) + l.n);
+  return [...here].map(([event, n]) => ({ event, here: n })).sort((a, b) => b.here - a.here);
+}
+
 let kept: { is: LobbiesNow; till: number } | null = null;
 let asking: Promise<LobbiesNow> | null = null;
 
 async function ask(base: string): Promise<LobbiesNow> {
   const r = await fetch(`${base}/lobbies`, { headers: { origin: process.env.ROOMS_ORIGIN ?? FROM }, cache: "no-store", signal: AbortSignal.timeout(2_500) });
   const x = (await r.json()) as Told;
-  const n = x.full ? 100 : x.used;
-  if (r.ok && Number.isInteger(n) && n! >= 70) {
-    const was = lobbiesUsed() ?? 0;
-    used = { day: today(), most: Math.max(was, Math.min(100, n!)) };
-    // Once at 70 and once at 90: the log has when.
-    for (const at of [70, 90, 100]) if (was < at && used.most >= at) console.warn(`[lobbies] ${at}% of today's share used`);
-  }
+  if (r.ok) noted(x.full ? 100 : x.used);
   if (!r.ok || !x.on || x.full) return NONE;
   // Ids and whole numbers, whatever it says: this goes out as ours.
   const games = Object.entries(x.games ?? {}).flatMap(([event, g]) => (/^\d{6,12}$/.test(event) && Number.isInteger(g?.n) && g.n > 0 ? [{ league: "football/nfl", event, here: Math.min(g.n, 999), href: `/play#join-${event}` }] : []));

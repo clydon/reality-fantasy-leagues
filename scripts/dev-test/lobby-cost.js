@@ -3,11 +3,14 @@
 // and time awake, how much each person came to (rooms/src/lobbies.ts SEAT is set by it), and whether the day held.
 //
 //   node scripts/dev-test/lobby-cost.js [--games=1] [--people=100] [--free: nobody's turned away, to see what it would have come to] [--seed=1]
+//        [--fans: the fans' own stream too, seven comments every half minute; without it, only what's hung on plays, about a hundred a game]
 //
 // Ten games and 2,000 people take a few minutes. Reads and writes nothing.
 const { stage, body } = require("./lobby-stage");
 const arg = (k, d) => (process.argv.slice(2).find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
 const [GAMES, PEOPLE, FREE] = [Number(arg("games", "1")), Number(arg("people", "100")), process.argv.includes("--free")];
+const FANS = process.argv.includes("--fans");
+const KEY = "lobby-cost-its-own-key-for-the-desk";
 let seed = Number(arg("seed", "1"));
 const dice = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
 const between = (a, b) => a + dice() * (b - a);
@@ -16,7 +19,7 @@ const ids = Array.from({ length: 36 }, (_, i) => `passingYards:${100 + i}:${200 
 
 (async () => {
   const began = performance.now();
-  const c = stage({ LOBBIES: "yes" }, { now: Date.parse("2027-01-10T17:00:00Z") });
+  const c = stage({ LOBBIES: "yes", DESK_KEY: KEY }, { now: Date.parse("2027-01-10T17:00:00Z") });
   const { SEAT, SHARE } = require("./lobby-stage").jiti("../../rooms/src/lobbies.ts");
   if (FREE) Object.assign(SHARE, { req: Infinity, rows: Infinity, ms: Infinity });
   const NAMES = "Bills Jets Bears Packers Lions Vikings Rams Cowboys Eagles Giants Texans Colts Titans Jaguars Ravens Steelers Browns Bengals Chiefs Raiders".split(" ");
@@ -52,7 +55,7 @@ const ids = Array.from({ length: 36 }, (_, i) => `passingYards:${100 + i}:${200 
         all.push(p);
         if (!p.s.quiz && p.s.meta.started == null) p.send({ k: "quiz", ids });
         if (p.s.meta.started == null) for (const [g, x] of [["few", ["1", "2", "3"]], ["winner", ["7"]], ["squares", ["deal"]], ["td", ["1", "2", "3"]]]) if (dice() < 0.6) c.at(between(5, 90) * 1000, () => p.send({ k: "pick", g, x }));
-        for (let n = 0; n < (dice() < 0.5 ? between(1, 12) : 0); n++) c.at(Math.max(1, g.kick - c.now) + between(1, 170) * MIN, () => p.send({ k: "cheer", p: `${g.event}${String(Math.floor((c.now - g.kick) / 40_000)).padStart(4, "0")}`, e: Math.floor(dice() * 3) }));
+        for (let n = 0; n < (dice() < 0.5 ? between(1, 12) : 0); n++) c.at(Math.max(1, g.kick - c.now) + between(1, 170) * MIN, () => p.send({ k: "say", x: ["🎉", "😂", "🔥", "😱", "💔"][Math.floor(dice() * 5)] }));
         if (dice() < 0.25) c.at(20_000, () => p.send({ k: "behind", s: 40 }));
         for (let n = 0; n < p.says; n++) c.at(between(0.5, 170) * MIN, () => p.send({ k: "say", x: `line ${n} of ${i}` }));
         // A phone's locked for a while about every eighteen minutes: its line goes, and is back when it's picked up.
@@ -61,6 +64,14 @@ const ids = Array.from({ length: 36 }, (_, i) => `passingYards:${100 + i}:${200 
         c.at(p.till, () => ((p.gone = true), p.send({ k: "leave" })));
       });
     }
+    // What Reddit's saying, from our server: a look every half minute.
+    const { worker } = require("./lobby-stage");
+    const fan = (n) => ({ team: "4", sub: "bengals", text: `about as long as one of these is, on the whole, ${n}`, at: c.now - 20_000 });
+    for (let m = 0; m < 400; m++)
+      c.at(g.kick - c.now + 60_000 + m * 30_000, async () => {
+        const items = m % 4 ? [] : [{ p: `${g.event}${String(m).padStart(4, "0")}`, all: [fan(m)] }];
+        if (items.length || FANS) await worker.default.fetch(new Request("http://rooms.test/said", { method: "POST", headers: { authorization: `Bearer ${KEY}` }, body: JSON.stringify({ event: String(g.event), items, ...(FANS && { stream: Array.from({ length: 7 }, (_, k) => fan(m * 7 + k)) }) }) }), c.env);
+      });
     // It's on: each phone says so as its plays come, till it's started.
     c.at(g.kick - c.now, () => all.forEach((p) => c.at(between(0, 10_000), () => p.s.meta?.started == null && p.send({ k: "start" }))));
     for (let q = 0; q < 14; q++) c.at(g.kick - c.now + (8 + q * 12) * MIN, () => all.forEach((p) => c.at(between(500, 2_600), () => p.s.calls.some((x) => x.id === `${g.event}q${q}`) || p.send({ k: "q", body: body(`${g.event}q${q}`) }))));
@@ -96,6 +107,8 @@ const ids = Array.from({ length: 36 }, (_, i) => `passingYards:${100 + i}:${200 
   console.log(`each: ${JSON.stringify(each)} (kept back for a seat: ${JSON.stringify(SEAT)}); each phone sent ${(sent / people).toFixed(1)}`);
   console.log(`the whole evening, with the door: ${c.took().req + door.req} requests (${c.took().req} and ${door.req}), ${c.took().rows} rows, ${(all.ms / 3_600_000).toFixed(1)} hours awake`);
   console.log(`of a free day: ${Math.round((c.took().req + door.req) / 1000)}% of the requests, ${Math.round(c.took().rows / 1000)}% of the rows, ${Math.round((all.ms * 0.125) / 13_000 / 10)}% of the time`);
+  const bytes = games.flatMap((g) => g.all.map((p) => p.got.reduce((n, t) => n + t.length, 0)));
+  console.log(`sent out: ${(bytes.reduce((a, b) => a + b, 0) / 1_048_576).toFixed(1)} MB, ${Math.round(bytes.reduce((a, b) => a + b, 0) / bytes.length / 1024)} KB a phone`);
   c.close();
 })().catch((e) => {
   console.error(e);

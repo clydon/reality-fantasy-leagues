@@ -189,10 +189,10 @@ export class Lobbies extends DurableObject<Env> {
   private room = (id: string) => this.env.ROOMS.get(this.env.ROOMS.idFromName(`lobby:${id}`));
 
   /** From our own server, to every lobby of a game with somebody in it: how many that was. */
-  async said(event: string, items: unknown[]): Promise<number> {
+  async said(event: string, items: unknown[], stream?: unknown): Promise<number> {
     this.tidy(Date.now());
     const to = this.open ? this.all.filter((x) => x.event === event && x.n > 0 && !x.closes) : [];
-    await Promise.all(to.map((x) => this.room(x.id).said(items as Parameters<RoomObject["said"]>[0]).catch(() => {})));
+    await Promise.all(to.map((x) => this.room(x.id).said(items as Parameters<RoomObject["said"]>[0], stream).catch(() => {})));
     return to.length;
   }
 
