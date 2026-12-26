@@ -1234,6 +1234,13 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **December 26 3:46 PM ET, under the standing word (`88a4ba996`, branches `games-one` and `found`, migration 0534): release 5.28, one show picker on the Games page, and both pages open to Google** ([PLAN-play.md](PLAN-play.md); [DEPLOY.md](DEPLOY.md)).
+  Up in 3 seconds, nobody on for twenty minutes. Looks and words, so types and the tests that name its files: 138, all passed.
+  - **A season played back outlives a release:** `what_ifs.shape` says which shape a run is kept in, and one in the shape this release draws is shown whichever release made it. They're still made again after a release, while nobody's here; the card no longer waits for that.
+  - **The Caddyfile changed** (`bash scripts/server/caddy.sh --go`, 3:47 PM): `/play` is `party.html`, which may be found; a room's four letters are `rooms.html`, which says it mustn't be, in the page and in a header. In the app, `/join/<code>`, `/signin` and `/start/<n>` say so too: `/join` didn't before.
+    `node scripts/dev-test/check-search.js` asks the live site as Googlebot does: all as it should be. Run it after any release that touches these pages, and after caddy.sh.
+  - **The user's own, not done yet:** Google Search Console for the domain (a TXT record at Cloudflare, the sitemap, both pages asked for). Nothing waits on it.
+  - **The way back:** rollback.sh to 5.27 (with the new Caddyfile it hands out `rooms.html` for `/play`, as before, and isn't found).
 - **December 26 3:02 PM ET, under the standing word (`45e22d7bd`, branch `tv-guide`, migration 0533): release 5.27, Home's TV guide shows what's worth watching** ([home-below.md](design-round/home-below.md)). 24 files. 5,705 tests, 5,700 passed and 5 skipped.
   Up in 2 seconds, six quiet minutes before. No game's rules or scores are touched, so the real games weren't compared again.
   - **The daily listings job** asks TMDB more (the entry for 0533, below): run by hand at 3:02 PM it took 32 seconds, knew 84 of the week's shows and found 12 trending. It runs by itself the next day as ever.
