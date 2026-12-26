@@ -154,10 +154,19 @@ function WhoWith({ x, couch, open, onOpenChange, onChoose }: { x: On; couch: Who
           <span className={line}>{couchLine(x.couch.map((w) => w.name))}</span>
         </button>
         <button type="button" data-with="all" onClick={() => onChoose("all")} className={door}>
-          <span aria-hidden className="relative flex h-[128px] w-full flex-wrap content-end justify-center gap-[3px] overflow-hidden px-2 pb-3 max-[359px]:[&>*:nth-child(n+19)]:hidden">
+          {/* The two teams, each in its own half (your couch's picture of it, else its letters), and whoever's in along the foot: drawn over the colours, which stood on top of them. */}
+          <span aria-hidden className="relative flex h-[128px] w-full flex-col justify-between overflow-hidden pb-2.5 pt-3">
             <Halves g={x.game} />
-            <span className="absolute inset-0 bg-black/20" />
-            {x.here ? <Crowd n={Math.min(x.here, 24)} size={24} /> : Array.from({ length: 4 }, (_, i) => <Pet key={i} size={32} bot />)}
+            <span className="relative flex justify-between px-4 max-[359px]:px-2.5">
+              {[x.game.away, x.game.home].map((t) => (
+                <span key={t.id} className="max-[359px]:[zoom:.78]">
+                  <TeamMarkAt t={t} size={60} plain />
+                </span>
+              ))}
+            </span>
+            <span className="relative flex justify-center gap-[3px]">
+              {x.here ? <Crowd n={Math.min(x.here, 6)} size={26} /> : Array.from({ length: 4 }, (_, i) => <Pet key={i} size={26} bot />)}
+            </span>
           </span>
           <b className={name}>Everybody</b>
           <span className={line}>
