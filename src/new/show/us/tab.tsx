@@ -18,19 +18,18 @@ import { joinable, JoinButton, JoinGameSheet } from "../../couch/join-game";
 import { WhatsOn, type OnLine } from "../../couch/us/whats-on";
 import { knownMark } from "../../couch/where";
 import { useCouchGames, useSeasonArchive, type ArchivedGame, type DraftGame, type GameView, type JoinGame } from "../../data";
-import { later, type Wait } from "../../later";
 import { NavLink, useNav } from "../../nav";
 import { paths } from "../../routes";
 import { Avatar } from "../../ui/bars";
-import { LaterWait } from "../../ui/later-failed";
 import { PushedPage, usePushedPage } from "../../ui/page";
-import { Sheet } from "../../ui/sheet";
 import { gameLine } from "../board";
 import { IfYouLike } from "../if-you-like";
 import { latestSeen, quickName } from "../night";
 import { oneGame } from "../this-week";
 import { episodesOf, seasonOver, type ShowData } from "../use-show";
 import { SeasonWon } from "../../won/page";
+import { openStartGame } from "../../couch/start-game";
+import { useOpenWatch } from "../watch-open";
 import { askOf, resultOf, resultWords, startWords } from "../whats-on";
 import { EpisodePage } from "./episode";
 import { UsNightNext } from "./night";
@@ -40,15 +39,6 @@ import { SeasonPage } from "./season";
 import { FriendsAlone, Solo } from "./solo";
 import { OurTable } from "./table";
 
-const StartShow = later("show-start", () => import("./start").then((m) => m.StartShow), StartWaiting);
-/** Tapped before it's here: its sheet, up at once. */
-function StartWaiting({ open, onOpenChange, wait }: { show: ShowData; open: boolean; onOpenChange: (o: boolean) => void; wait: Wait }) {
-  return (
-    <Sheet open={open} onOpenChange={onOpenChange} title="Start a game">
-      <LaterWait wait={wait} block="h-[318px] rounded-[4px] bg-secondary" />
-    </Sheet>
-  );
-}
 const FOCUS = "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground";
 const LINE = `nd-press flex min-h-12 w-full items-center gap-3 border-t border-border px-3.5 py-2 text-left ${FOCUS}`;
 
@@ -66,7 +56,14 @@ export function UsTab({ show, others, drafts, extras }: { show: ShowData; /** Th
   const me = show.home?.user.id ?? "";
   const seen = latestSeen(show);
   const total = episodesOf(show) || null;
-  const [startOpen, setStartOpen] = useState(false);
+  const openWatch = useOpenWatch();
+  /** Start a game, every kind there is; and on the episode on now, or the first one out they haven't seen, one made from their point in it. */
+  const start = () => {
+    const live = show.upNext?.live ? show.upNext.number : null;
+    const mine1 = (show.seenThrough ?? show.latestAired) + 1;
+    const out = live ?? (!over && mine1 <= show.latestAired ? mine1 : null);
+    openStartGame({ seasonId, couchId, also: out === null ? [] : [{ id: "make", title: `Make one on ${epName(show.words, out, "short")}`, sub: live ? "On now, from your point on" : "Out now, from your point on", onPick: () => openWatch(out, { make: true }) }] });
+  };
   const [toJoin, setToJoin] = useState<JoinGame | null>(null);
   const done = usePushedPage("archive");
   const theirs = usePushedPage("theirs", ["who"]);
@@ -191,7 +188,7 @@ export function UsTab({ show, others, drafts, extras }: { show: ShowData; /** Th
         title={over ? "What we played" : undefined}
         lead={<UsNightNext show={show} />}
         groups={groups}
-        onStart={!show.solo && show.ready ? () => setStartOpen(true) : undefined}
+        onStart={!show.solo && show.ready ? start : undefined}
         foot={
           <>
             <button type="button" data-extras onClick={() => more.show()} className={LINE}>
@@ -210,7 +207,6 @@ export function UsTab({ show, others, drafts, extras }: { show: ShowData; /** Th
           </>
         }
       />
-      <StartShow show={show} open={startOpen} onOpenChange={setStartOpen} />
       {couchId && <JoinGameSheet door={couchId} game={toJoin} onOpenChange={(o) => !o && setToJoin(null)} />}
       <SeasonWon seasonId={seasonId} couchId={onCouch ? couchId : null} own={page0?.won} />
       <PushedPage open={more.open} onClose={more.close} title={`With each ${show.words.episode.toLowerCase()}`} back="Games">

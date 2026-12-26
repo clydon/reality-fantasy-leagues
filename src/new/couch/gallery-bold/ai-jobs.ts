@@ -90,6 +90,9 @@ export function pickIn(k: string, pick: number) {
   if (j && j.pick !== pick) setJob(k, { ...j, pick });
 }
 
+/** The words a season's was last asked with. */
+export const askedFor = (seasonId: string): Job | null => jobs[jobKey(seasonId)] ?? null;
+
 export function useJobs(): Record<string, Job> {
   return useSyncExternalStore(
     (l) => {

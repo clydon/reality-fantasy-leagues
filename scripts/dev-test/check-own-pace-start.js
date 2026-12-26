@@ -234,31 +234,24 @@ function check(ok, label, detail) {
       a.page.on("pageerror", (e) => errors.push(String(e)));
       try {
         await a.page.goto(`${a.BASE}/show/${sid}/games`);
-        await require("./show-tab").start(a.page);
-        // Start a game (docs/PLAN-start-a-game-redo.md B1; the user's call, 2026-11-18: how moves lock is two plain cards on every
-        // game, Together or At your own pace; the strict way isn't offered, nothing is marked Recommended).
-        await a.page.locator("[data-gallery=gallery]").waitFor({ timeout: 60000 });
-        await a.page.locator('[data-gallery-lead="pool"], [data-gallery-base="pool"]').first().click();
-        // How moves lock is a line among the game's choices, opened with a tap.
-        const paceRow = a.page.locator('[data-setup-row="pace"]').first();
-        const rowSays = async () => ((await paceRow.textContent()) || "").replace(/\s+/g, " ");
-        check(/Your own pace/.test(await rowSays()), "a game's screen: Pace, at your own pace already", await rowSays());
-        await paceRow.click();
-        const paceBox = a.page.locator("[data-gallery-lock]");
-        await paceBox.waitFor();
-        await paceBox.scrollIntoViewIfNeeded();
-        let said = ((await paceBox.textContent()) || "").replace(/\s+/g, " ");
-        check((await paceBox.getAttribute("data-gallery-lock")) === "own" && (await a.page.locator("[data-gallery-option=lock-own][data-chosen]").count()) === 1, "  opened: at your own pace chosen", said);
-        const choices = a.page.locator("[data-gallery-option^=lock-]");
-        check((await choices.count()) === 2 && !/Recommended|airtime/i.test(said), "  two plain cards, nothing marked Recommended, no At airtime", said);
+        // When it's due is a part of the block, on the page of the one that's tapped.
+        await require("./show-tab").start(a.page, { kind: "pool" });
+        const Start = require("./start-page");
+        const due = a.page.locator('[data-one-page] [data-cell="due"]');
+        check((await Start.game(a.page)).pace === "own", "a game's page: at your own pace already", await due.innerText());
+        await due.click();
+        const ways = a.page.locator('[data-board-sheet="due"] [data-lever="pace"] [data-pick]');
+        await ways.first().waitFor();
+        let said = await a.page.locator('[data-board-sheet="due"]').innerText();
+        check((await ways.count()) >= 2 && !/Recommended/i.test(said), "  each way drawn, nothing marked Recommended", said);
         const wide = await a.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-        const tall = await choices.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+        const tall = await ways.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
         check(wide <= 0 && tall.every((h) => h >= 44), "  each a full tap target, nothing wider than the screen", { wide, tall });
         await shot(a.page, "wizard-when-moves-lock");
-        await a.page.locator("[data-gallery-option=lock-live]").click();
-        said = await rowSays();
-        check(/Together$/.test(said.trim()) && !/Your own pace/.test(said), "  Together chosen: its line says so", said);
+        await a.page.locator('[data-board-sheet="due"] [data-pick="live"]').click();
+        check((await Start.game(a.page)).pace === "live", "  when you watch, chosen");
         await shot(a.page, "wizard-together");
+        await a.page.keyboard.press("Escape");
         await a.page.keyboard.press("Escape");
         await P.open(a.page, { BASE: a.BASE, seasonId: sid, leagueId: G });
         said = await P.cell(a.page, "due").innerText();
@@ -279,27 +272,17 @@ function check(ok, label, detail) {
         await pool.query("INSERT INTO season_game_ideas (season_id, ideas, made_at) VALUES ($1, $2::jsonb, now()) ON CONFLICT (season_id) DO UPDATE SET ideas = EXCLUDED.ideas", [sid, JSON.stringify([MADE])]);
         await a.page.goto(`${a.BASE}/show/${sid}/games`);
         await require("./show-tab").start(a.page);
-        // Start a game (B1): the made-for game is in Community and saved games; its own screen, then Change it first.
-        await a.page.locator("[data-gallery=gallery]").waitFor({ timeout: 60000 });
-        const toggle = a.page.locator("[data-gallery-community-toggle]");
-        if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
-        await a.page.locator("[data-gallery-made] [data-gallery-community-row]").first().click();
-        await a.page.locator("[data-gallery-change-first]").click();
-        await a.page.locator('[data-setup-row="pace"]').first().click();
-        const pace2 = a.page.locator("[data-gallery-lock]");
-        await pace2.waitFor();
-        await pace2.scrollIntoViewIfNeeded();
-        said = ((await pace2.textContent()) || "").replace(/\s+/g, " ");
-        check((await pace2.getAttribute("data-gallery-lock")) === "live" && (await a.page.locator("[data-gallery-option=lock-live][data-chosen]").count()) === 1, "a game with teams of its own starts on Together", said);
-        await shot(a.page, "wizard-own-teams-starts-live");
-        const ownChoice = ((await a.page.locator("[data-gallery-option=lock-own]").textContent()) || "").replace(/\s+/g, " ");
-        check(!/Recommended/.test(said) && /no one new can join/i.test(ownChoice), "  At your own pace says what it closes, before it's chosen; nothing Recommended", ownChoice);
-        await a.page.locator("[data-gallery-option=lock-own]").click();
-        said = ((await a.page.locator("[role=dialog]").last().textContent()) || "").replace(/\s+/g, " ");
-        check((await pace2.getAttribute("data-gallery-lock")) === "own" && /the draft together first/.test(said), "  own pace chosen: it says the draft is together first", said.slice(0, 400));
+        await Start.up(a.page);
+        await a.page.locator('[data-shelf="made"] [data-kind]').first().click();
+        await a.page.locator(Start.ONE).last().waitFor();
+        check((await Start.game(a.page)).pace === "live", "a game with teams of its own isn't at your own pace till somebody says so");
+        await a.page.locator('[data-one-page] [data-cell="due"]').click();
+        await a.page.locator('[data-board-sheet="due"] [data-pick="own"]').click();
+        check((await Start.game(a.page)).pace === "own", "  and it can be put so");
         const wide2 = await a.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         check(wide2 <= 0, "  nothing wider than the screen", wide2);
         await shot(a.page, "wizard-own-teams-own-pace");
+        await a.page.keyboard.press("Escape");
         await a.page.keyboard.press("Escape");
         // Its settings: who can join the Outlast is said, not offered.
         await P.open(a.page, { BASE: a.BASE, seasonId: sid, leagueId: X });

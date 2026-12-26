@@ -54,7 +54,7 @@ const until = async (fn, ms = 9000) => {
     const { users: U, seasonId: S, couchId: C, leagues: L } = JSON.parse(fs.readFileSync(world.FILE, "utf8"));
     const one = async (sql, p) => (await pool.query(sql, p)).rows[0];
     const phone = async (username) => {
-      const b = await open({ width, height: 844, front: true });
+      const b = await open({ width, height: 844 });
       phones.push(b);
       const it = await world.sessionOf(pool, username);
       await b.page.context().addCookies([{ ...it, url: BASE }]);
@@ -246,22 +246,17 @@ const until = async (fn, ms = 9000) => {
     await a.waitForTimeout(900);
     await fits(a, "Recent changes", "[data-changes]");
 
-    // ---------- start a game's settings ----------
+    // ---------- the page of a game nobody's made yet ----------
     await go(a, `/show/${S}/games`, require("./show-tab").START);
-    await require("./show-tab").start(a);
-    await a.locator("[data-range-more]").first().waitFor({ timeout: 30000 });
-    await a.waitForTimeout(800);
-    await a.locator("[data-range-more]").first().click();
-    await a.locator("[data-gallery-rows] [data-setup-row]").first().waitFor();
+    await require("./show-tab").start(a, { kind: "fantasy" });
     await a.waitForTimeout(900);
-    const rows = await a.evaluate(() => {
-      const foot = document.querySelector("[data-gallery-startbar]").getBoundingClientRect().top;
-      return [...document.querySelectorAll("[data-gallery-rows] [data-setup-row]")].map((e) => ({ id: e.dataset.setupRow, h: Math.round(e.getBoundingClientRect().height), seen: e.getBoundingClientRect().bottom <= foot }));
+    const seen = await a.evaluate(() => {
+      const foot = document.querySelector("[data-start-it]").getBoundingClientRect().top;
+      return [...document.querySelectorAll("[data-one-page] [data-steps] li, [data-one-page] [data-cell]")].filter((e) => e.getBoundingClientRect().bottom <= foot).length;
     });
-    check(rows.filter((r) => r.seen).length >= (width < 360 ? 4 : 6), `Start a game's settings: ${rows.filter((r) => r.seen).length} on the first screen`, JSON.stringify(rows));
-    if (width >= 380) check(rows.every((r) => r.h <= 62), "two lines each and no more", JSON.stringify(rows));
-    await shot(a, "start-settings");
-    await fits(a, "Start a game's settings", "[data-gallery-rows]");
+    check(seen >= 3, `the page of the one that's tapped: how it goes, on the first screen (${seen})`);
+    await shot(a, "start-one");
+    await fits(a, "the page of the one that's tapped", "[data-one-page]");
 
     // ---------- the public pool ----------
     const p = await phone("zt_so_alex");

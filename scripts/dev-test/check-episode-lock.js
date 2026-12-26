@@ -130,17 +130,17 @@ function check(ok, what, detail = "") {
       };
 
       await page.goto(`${BASE}/show/${sid}/games`, { waitUntil: "load" });
-      // Start a game (docs/PLAN-start-a-game-redo.md B1): Include it is a card under a game's How long?.
-      await require("./show-tab").start(page);
-      await page.locator("[data-gallery=gallery]").waitFor({ timeout: 60000 });
-      await page.locator("[data-gallery-lead]").first().click();
-      await page.locator("[data-gallery-option=late]").waitFor({ timeout: 10000 }).catch(() => {});
-      check((await page.locator("[data-gallery-option=late]:not([data-chosen])").count()) === 1, "Start a game: Include Episode 6 · on now, not chosen");
-      await page.locator("[data-gallery-option=late]").click();
-      await page.locator("[data-gallery-option=late][data-chosen]").waitFor({ timeout: 15000 }).catch(() => {});
-      const readout = await page.locator("[data-gallery-length]").innerText().catch(() => "");
-      check((await page.locator("[data-gallery-option=late][data-chosen]").count()) === 1 && /Episode 6/i.test(readout), `chosen: the game starts from Episode 6 (${readout.split(/\s*\n\s*/).slice(0, 3).join(" · ")})`);
-      await page.locator("[data-gallery-option=late]").scrollIntoViewIfNeeded();
+      // Start a game: the one that's on now can be counted in, on the page of the one that's tapped.
+      const Start = require("./start-page");
+      await require("./show-tab").start(page, { kind: "pool" });
+      const on = page.locator('[data-lever="starts"] [data-pick="late"]');
+      await on.waitFor({ timeout: 10000 }).catch(() => {});
+      check((await on.getAttribute("aria-pressed").catch(() => null)) === "false", "Start a game: Episode 6, on now, offered and not chosen");
+      await on.click();
+      await page.locator('[data-lever="starts"] [data-pick="late"][aria-pressed="true"]').waitFor({ timeout: 15000 }).catch(() => {});
+      const starts = (await Start.game(page))?.span?.from;
+      check(starts === 6, "chosen: the game starts from Episode 6", String(starts));
+      await on.scrollIntoViewIfNeeded();
       await page.waitForTimeout(400); // not b.settle(): its evaluate crashed the tab here (2026-10-27), the page itself fine
       await shot("start-include");
       await wide("Start a game");

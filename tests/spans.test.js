@@ -7,7 +7,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { kindOf, spanChoices, spanEnds, spanName, seriesEnd, nextSpan } = jiti("../src/lib/game/spans.ts");
+const { kindOf, nameAlone, spanChoices, spanEnds, spanName, seriesEnd, nextSpan } = jiti("../src/lib/game/spans.ts");
 const { buildDemoState } = jiti("../src/lib/game/demo-season-builder.ts");
 const S = require("../src/lib/game/state-logic.js");
 const { withWeeks } = require("./helpers/keeps-weeks");
@@ -281,6 +281,18 @@ test("a game waiting for its phase plays nothing: no episode in play, nothing as
   const whole = S.migrateLeagueState(JSON.parse(JSON.stringify(buildDemoState(data, "classic-draft", EPISODES))));
   S.updateSettings(whole, "startPhase", "merged");
   assert.deepEqual([S.gameOver(whole), S.startEpisode(whole)], [true, null], "over, never started");
+});
+
+// Its own page says the episode under the name (12-25): the name is the game's alone there, and a number that isn't its episode is somebody's own.
+test("nameAlone: a one-episode game's own name leaves its episode off", () => {
+  const at = (name, from, to) => nameAlone({ name, from, to });
+  assert.equal(at("Who's going home · Episode 7", 7, 7), "Who's going home");
+  assert.equal(at("Who's going home 2 · Episode 7", 7, 7), "Who's going home 2");
+  assert.equal(at("Sam's draft · Leg 3", 3, 3), "Sam's draft");
+  assert.equal(at("Our night · Take 2", 7, 7), "Our night · Take 2");
+  assert.equal(at("Who's going home · Episode 7", 7, 9), "Who's going home · Episode 7");
+  assert.equal(at("Kitchen cup · Round 2", 2, null), "Kitchen cup · Round 2");
+  assert.equal(at("Episode 7", 7, 7), "Episode 7");
 });
 
 // Round 3: a game's kind from its name (the archive's chips and record), whatever a show calls its episodes, a counter after it too.

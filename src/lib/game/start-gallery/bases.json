@@ -153,8 +153,9 @@
    "id": "h2h",
    "cat": "fantasy",
    "also": "versus",
-   "name": "Head-to-head league",
+   "name": "Head to head",
    "aka": [
+    "head-to-head league",
     "matchups",
     "head-to-head fantasy"
    ],
@@ -243,6 +244,40 @@
    }
   },
   {
+   "id": "few",
+   "cat": "fantasy",
+   "name": "Pick a few",
+   "aka": [
+    "pick three",
+    "daily fantasy",
+    "draft in private"
+   ],
+   "plain": "Pick any 3; their fantasy points are yours",
+   "line": "Pick any three. Most fantasy points wins.",
+   "about": "Everyone picks three castaways in private, and two of you can have the same one. All three score fantasy points for what they do: winning immunity, finding an idol, surviving a vote. Most points wins.",
+   "effort": "Pick once, then just watch",
+   "len": "Season",
+   "ref": "game-board-shape.md: Fantasy draft with no turns to wait for (the user, 2026-12-25: picking a set of players on fantasy points)",
+   "spec": {
+    "get": {
+     "by": "draft",
+     "each": 3,
+     "order": "blind",
+     "own": "shared"
+    },
+    "count": {
+     "best": 3
+    },
+    "score": {
+     "by": "moments",
+     "points": null
+    },
+    "rank": {
+     "by": "total"
+    }
+   }
+  },
+  {
    "id": "bestball",
    "cat": "fantasy",
    "name": "Best ball",
@@ -300,7 +335,7 @@
   {
    "id": "cap",
    "cat": "fantasy",
-   "name": "Salary cap",
+   "name": "On a budget",
    "aka": [
     "salary cap",
     "daily fantasy",
@@ -331,8 +366,9 @@
   {
    "id": "market",
    "cat": "fantasy",
-   "name": "Stock market",
+   "name": "Buy and sell",
    "aka": [
+    "stock market",
     "stocks",
     "buy low, sell high"
    ],
@@ -367,6 +403,7 @@
    "cat": "fantasy",
    "name": "Guillotine",
    "aka": [
+    "knockouts",
     "elimination league",
     "chopping block"
    ],
@@ -466,8 +503,9 @@
   {
    "id": "spread",
    "cat": "fantasy",
-   "name": "One from each tribe",
+   "name": "One from each",
    "aka": [
+    "one from each tribe",
     "one per tribe",
     "one from each group"
    ],
@@ -494,8 +532,9 @@
    "id": "keeper",
    "noScreen": "There's nowhere to choose who you keep yet",
    "cat": "fantasy",
-   "name": "Keeper league",
+   "name": "Keepers",
    "aka": [
+    "keeper league",
     "dynasty",
     "keepers"
    ],
@@ -512,8 +551,9 @@
    "id": "onemoment",
    "cat": "fantasy",
    "also": "party",
-   "name": "One-moment draft",
+   "name": "One thing only",
    "aka": [
+    "one-moment draft",
     "crying draft",
     "single-moment draft"
    ],
@@ -638,8 +678,9 @@
   {
    "id": "picks",
    "cat": "pools",
-   "name": "Weekly picks",
+   "name": "Picks for points",
    "aka": [
+    "weekly picks",
     "pick of the week",
     "weekly pick"
    ],
@@ -669,8 +710,9 @@
   {
    "id": "objectives",
    "cat": "pools",
-   "name": "Objectives",
+   "name": "Weekly goals",
    "aka": [
+    "objectives",
     "missions",
     "challenges"
    ],
@@ -761,8 +803,9 @@
   {
    "id": "sheet",
    "cat": "predict",
-   "name": "Prediction sheet",
+   "name": "Three guesses",
    "aka": [
+    "prediction sheet",
     "prediction game",
     "picks sheet",
     "who goes home"
@@ -825,8 +868,9 @@
   {
    "id": "seasonpred",
    "cat": "predict",
-   "name": "Season predictions",
+   "name": "Season guesses",
    "aka": [
+    "season predictions",
     "preseason picks",
     "winner pick",
     "final three"
@@ -878,8 +922,9 @@
   {
    "id": "bootorder",
    "cat": "predict",
-   "name": "Boot order",
+   "name": "The order they go",
    "aka": [
+    "boot order",
     "boot list",
     "elimination order"
    ],
@@ -919,8 +964,9 @@
    "id": "most",
    "cat": "predict",
    "also": "party",
-   "name": "Who does it most?",
+   "name": "Who does it most",
    "aka": [
+    "who does it most?",
     "who cries most",
     "over the season"
    ],
@@ -993,10 +1039,51 @@
    "spec": null
   },
   {
+   "id": "out",
+   "cat": "predict",
+   "name": "Who's going home",
+   "aka": [
+    "who goes home",
+    "who's out",
+    "elimination guess"
+   ],
+   "plain": "One guess before each episode",
+   "line": "Guess who goes home. A point if you're right.",
+   "about": "Before each episode, guess who goes home. A point for everyone who gets it right.",
+   "effort": "1 guess an episode",
+   "len": "Season",
+   "ref": "game-board-shape.md: one night's quickest question, every episode's as well",
+   "spec": {
+    "get": {
+     "by": "none"
+    },
+    "score": {
+     "by": "answers"
+    },
+    "rank": {
+     "by": "total"
+    },
+    "ask": [
+     {
+      "id": "out",
+      "ask": "Who goes home?",
+      "answer": "person",
+      "points": 1,
+      "asked": "each",
+      "settle": {
+       "by": "results",
+       "take": "out"
+      }
+     }
+    ]
+   }
+  },
+  {
    "id": "overunder",
    "cat": "predict",
-   "name": "Over / under",
+   "name": "Over or under",
    "aka": [
+    "over / under",
     "over under",
     "totals"
    ],
@@ -1196,8 +1283,9 @@
   {
    "id": "callearly",
    "cat": "predict",
-   "name": "Call the finale early",
+   "name": "Call it early",
    "aka": [
+    "call the finale early",
     "finale call",
     "early finale pick",
     "lock it early"
@@ -1357,8 +1445,9 @@
   {
    "id": "props",
    "cat": "bets",
-   "name": "Prop bets",
+   "name": "Weekly bets",
    "aka": [
+    "prop bets",
     "props",
     "prop sheet",
     "side bets"
@@ -1624,8 +1713,9 @@
   {
    "id": "h2hpicks",
    "cat": "versus",
-   "name": "Head-to-head picks",
+   "name": "Pick duel",
    "aka": [
+    "head-to-head picks",
     "pick'em head to head",
     "duel"
    ],
@@ -1688,8 +1778,9 @@
   {
    "id": "race",
    "cat": "versus",
-   "name": "Race to a target",
+   "name": "Race to 50",
    "aka": [
+    "race to a target",
     "first to",
     "race"
    ],
@@ -1728,8 +1819,9 @@
   {
    "id": "coop",
    "cat": "versus",
-   "name": "Together vs the show",
+   "name": "All together",
    "aka": [
+    "together vs the show",
     "co-op",
     "together",
     "beat the show"
@@ -1993,8 +2085,9 @@
   {
    "id": "majority",
    "cat": "party",
-   "name": "Match the majority",
+   "name": "Read each other",
    "aka": [
+    "match the majority",
     "family feud",
     "guess the room"
    ],
@@ -2035,8 +2128,9 @@
   {
    "id": "bounty",
    "cat": "party",
-   "name": "Bounty hunters",
+   "name": "Bounties",
    "aka": [
+    "bounty hunters",
     "vote steal",
     "bounty hunter"
    ],
@@ -2288,8 +2382,9 @@
   {
    "id": "redraft",
    "cat": "season",
-   "name": "Redraft on a shake-up",
+   "name": "Redraft",
    "aka": [
+    "redraft on a shake-up",
     "redraft",
     "shake-up draft"
    ],
@@ -2339,8 +2434,9 @@
   {
    "id": "twoshows",
    "cat": "season",
-   "name": "Two shows, one league",
+   "name": "Two shows",
    "aka": [
+    "two shows, one league",
     "crossover",
     "two seasons"
    ],

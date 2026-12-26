@@ -8,7 +8,7 @@ import { statGames } from "@/lib/sports/your-way";
 import { sportOf } from "@/lib/sports";
 import { Frame, Label, Levers, Picks, Toggle } from "../manage/board/controls";
 
-/** `points`: the fantasy points to go back to: the ones it came with, or the sport's own (game-ways.ts fantasyPoints). */
+/** `points`: the fantasy points to go back to: the ones it came with, or the sport's own (lib/game/block-facts.ts fantasyOf). */
 export function WhatCounts({ spec, league, points, onSpec }: { spec: Spec; league: string; points: Record<string, number>; onSpec: (s: Spec) => void }) {
   const stats = countsStats(spec, league);
   const captain = captainTimes(spec);

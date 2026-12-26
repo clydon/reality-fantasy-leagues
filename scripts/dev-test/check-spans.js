@@ -187,13 +187,14 @@ function check(ok, what, detail = "") {
       await backRow.scrollIntoViewIfNeeded();
       await shot("games-run-it-back");
       await backRow.click();
-      // Start a game (B1): Again opens the old game on its own screen, on the next stretch (Episodes 8–9).
-      await page.locator("[data-gallery=base]").waitFor({ timeout: 60000 });
-      const length = await page.locator("[data-gallery-length]").innerText();
-      check(/Weekly Lineup/i.test(await page.locator("[data-gallery-title]").innerText()) && /Episode 8 to Episode 9/.test(length), "  Again: the same Weekly Lineup on its screen, Episode 8 to Episode 9", `${await page.locator("[data-gallery-title]").innerText()} · ${length.split("\n").slice(0, 3).join(" · ")}`);
+      // Again opens the old game on its page, on the next stretch (Episodes 8 and 9).
+      const Start = require("./start-page");
+      await page.locator(Start.ONE).last().waitFor({ timeout: 60000 });
+      const g = await Start.game(page);
+      check(/Weekly Lineup/i.test(await page.locator("[data-one]").last().innerText()) && g?.span?.from === 8 && g.span.to === 9, "  Again: the same Weekly Lineup on its page, Episode 8 to Episode 9", JSON.stringify(g?.span));
       await shot("run-it-back-sheet");
       await wide("Play it again");
-      await page.locator("[data-gallery-start]").click();
+      await Start.begin(page);
       await page.locator("text=Weekly Lineup started").first().waitFor({ timeout: 20000 });
       const { rows: again } = await pool.query("SELECT id, state FROM leagues WHERE created_by = $1 AND state->'settings'->>'endEpisode' = '9' AND deleted_at IS NULL", [fx.users.jordan]);
       check(again.length === 1 && again[0].state.settings.startEpisode === 8 && again[0].state.settings.leagueTypeId === "active-roster", "  Start: a Weekly Lineup over Episodes 8–9");

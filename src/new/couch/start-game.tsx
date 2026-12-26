@@ -11,8 +11,8 @@ import { Sheet } from "../ui/sheet";
 import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { resumeJobs, setReopen } from "./gallery-bold/ai-jobs";
-import { plainStart } from "./gallery-bold/flags";
 import { lockWords } from "./gallery-bold/model";
+import { WallStop, WallWaiting } from "../start/stop";
 import { TeamMark } from "../sports/parts";
 import { openSports, startOn } from "../sports/sheets";
 import { useStripGames } from "../sports/strip-games";
@@ -48,7 +48,7 @@ export type StartTarget = {
   couchId?: string | null;
   again?: string | null;
   /** The sheet's view to open on (Describe's See it: "describe"). */
-  screen?: "describe" | "own";
+  screen?: "describe";
   /** How long a game starts out: "next" for just the next episode or game (a team's Next game), "few" for a show's next three, "season" for the season
    *  where a game can run it (a team's Their season), else each game's own default. */
   length?: "next" | "few" | "season" | null;
@@ -65,7 +65,17 @@ export type StartTarget = {
   door?: string | null;
   /** Where its first step's back goes (the sheet it was opened from: a game's, docs/PLAN-sports-polish.md step 3); none: it closes. */
   back?: (() => void) | null;
+  /** What else the door it was opened from has to start, a row each over the wall ("Make one on Ep 8", from your point in it). */
+  also?: StartAlso[];
+  /** Kinds that are always on where it was opened from (a league's week of picks): theirs, in place of starting one. */
+  instead?: Record<string, () => void>;
 };
+export interface StartAlso {
+  id: string;
+  title: string;
+  sub: string;
+  onPick: () => void;
+}
 
 type Store = { target: StartTarget | null; n: number };
 let store: Store = { target: null, n: 0 };
@@ -74,25 +84,26 @@ const emit = () => listeners.forEach((l) => l());
 const SERVER: Store = { target: null, n: 0 };
 
 /** The gallery and everything past it: not sent with every page (later.tsx). The kinds of game come with it, for its first look. */
-const BoldSheet = later(
+const StartGame = later(
   "start",
-  () => Promise.all([import("./gallery-bold/bold-sheet"), import("@/lib/game/start-gallery/index.js")]).then(([m]) => m.BoldSheet),
+  () => Promise.all([import("../start/start"), import("@/lib/game/start-gallery/index.js")]).then(([m]) => m.StartGame),
   StartWaiting
 );
-/** Till it's here: its own loading look (bold-sheet.tsx). */
-function StartWaiting({ open, onOpenChange, o, wait }: { open: boolean; onOpenChange: (o: boolean) => void; o?: { label: string; couch: { name: string } }; wait: Wait }) {
+/** Till it's here: its own loading look (start/stop.tsx). */
+function StartWaiting({ open, onOpenChange, o, seasonId, start, wait }: { open: boolean; onOpenChange: (o: boolean) => void; o?: { label: string }; seasonId: string; start: { back?: (() => void) | null }; wait: Wait }) {
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title="Start a game" subtitle={o ? `${o.label} · ${o.couch.name}` : undefined}>
-      <div data-gallery={wait.failed ? "failed" : "loading"} className="flex flex-col gap-3 pb-2">
-        <LaterWait wait={wait} block="h-72 rounded-[4px] bg-secondary" />
+    <WallStop open={open} seasonId={seasonId} label={o?.label ?? null} onBack={() => (onOpenChange(false), start.back?.())}>
+      <div data-gallery={wait.failed ? "failed" : "loading"} className="flex flex-col gap-3">
+        {!wait.failed && <WallWaiting />}
+        <LaterWait wait={wait} block="hidden" />
       </div>
-    </Sheet>
+    </WallStop>
   );
 }
 
 /** Open Start a game: for a season, or Pick the show first. */
 export function openStartGame(target: StartTarget = {}) {
-  void BoldSheet.bring();
+  void StartGame.bring();
   store = { ...store, target: null };
   emit();
   setTimeout(() => {
@@ -155,18 +166,19 @@ function StartRouter({ target: asked, onOpenChange }: { target: StartTarget | nu
   const [late, setLate] = useState(false);
   // At your own pace: where it starts (an episode that's aired; null: where the options say).
   // A show's opens where you are (your own next episode, when you're behind); Play it again, where the options say.
-  const [catchUp, setCatchUp] = useState<number | "here" | null>(() => (asked?.again || plainStart() ? null : "here"));
+  const [catchUp, setCatchUp] = useState<number | "here" | null>(() => (asked?.again ? null : "here"));
   const wiz = useWizardOptions(target?.seasonId ?? null, couchId, !!target?.seasonId, late, catchUp, target?.again ?? null);
   if (!target?.seasonId) return null;
   return (
-    <BoldSheet
+    <StartGame
       open={!!asked}
       onOpenChange={onOpenChange}
       o={wiz.data}
       loading={wiz.isLoading || (wiz.isPlaceholderData && wiz.isFetching)}
       error={(wiz.error as Error | null) ?? null}
       couchId={couchId}
-      start={{ late, setLate, catchUp, setCatchUp, again: target.again ?? null, screen: target.screen ?? null, length: target.length ?? null, base: target.base ?? null, bots: target.bots ?? null, back: target.back ?? null, event: target.event ?? null, pickFrom: target.pickFrom ?? null, door: target.door ?? null, ready: target.ready ?? null }}
+      seasonId={target.seasonId}
+      start={{ late, setLate, catchUp, setCatchUp, again: target.again ?? null, screen: target.screen ?? null, length: target.length ?? null, base: target.ready ?? target.base ?? null, bots: target.bots ?? null, back: target.back ?? null, event: target.event ?? null, pickFrom: target.pickFrom ?? null, door: target.door ?? null, also: target.also ?? [], instead: target.instead }}
     />
   );
 }

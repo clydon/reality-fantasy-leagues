@@ -65,7 +65,7 @@ function partsOf(w) {
   const show = `/show/${w.seasonId}`;
   const push = (q) => `history.pushState(null, "", location.pathname + "?${q}")`;
   return {
-    start: { page: `${show}/games`, can: "[data-start-a-game]", tap: `document.querySelector("[data-start-a-game]").click(); (function every(n) { const b = document.querySelector("[data-start-every]"); b ? b.click() : n && setTimeout(every, 40, n - 1); })(400)`, up: "[data-gallery]", is: "[data-gallery]:not([data-gallery=loading]):not([data-gallery=failed])" },
+    start: { page: `${show}/games`, can: "[data-start-a-game]", tap: `document.querySelector("[data-start-a-game]").click()`, up: "[data-start-frame]", is: "[data-wall]" },
     watch: { page: `${show}/tonight`, can: "[data-tab] button, [data-tab] a[href]", tap: push("page=watch&ep=6"), up: "[data-watch-along]", is: "[data-watch-along]:not(:has([data-later-back], [aria-busy]))" },
     settings: { page: `${show}/game/${w.leagues.lineup}`, can: "[data-options]", tap: push(`page=game-settings&game=${w.leagues.lineup}`), up: '[role=dialog][aria-hidden="false"]', is: "[data-game-settings] [data-board]" },
     ...(EVENT

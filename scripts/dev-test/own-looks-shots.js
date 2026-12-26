@@ -82,21 +82,17 @@ const COUCH_SAYS = /the couch (answers|settles|says|confirms)|two (of you )?agre
     };
 
     // ---- Start a game › Scoring ----
-    await p.goto(`${page.BASE}/show/${sid}/games?start=1`);
-    if (!(await p.locator('[data-gallery-base="fantasy"]').first().waitFor({ timeout: 15000 }).then(() => true, () => false))) {
-      await p.goto(`${page.BASE}/show/${sid}/games`);
-      await tap("[data-start-game], [data-games-start], button:has-text('Start a game')");
-    }
-    await tap('[data-gallery-base="fantasy"]');
-    await tap("[data-setup-row=scoring]");
-    const own = p.locator("[data-gallery-own-input]");
+    await p.goto(`${page.BASE}/show/${sid}/games`);
+    await require("./show-tab").start(p, { kind: "fantasy" });
+    await tap('[data-one-page] [data-cell="points"]');
+    const own = p.locator("[data-own-add] input, input[data-own-add]").first();
     for (const w of ["Cries on camera", "Somebody falls in the water"]) {
       await own.fill(w);
       await own.press("Enter");
       await p.waitForTimeout(250);
     }
-    await tap('[data-setup-seg="own-counted-0"] [data-option="eachTime"]');
-    await shot("1-scoring", "[data-gallery-own-moments]");
+    await shot("1-scoring", "[data-board-sheet=points]");
+    await p.keyboard.press("Escape");
 
     // ---- the show's rules ----
     const call = (body) => p.evaluate(([u, b]) => fetch(u, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.json()), [`/api/seasons/${sid}/backstage/rules?couch=${fx.couchId}`, body]);

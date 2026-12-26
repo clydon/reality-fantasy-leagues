@@ -224,7 +224,7 @@ function FinalStretch({ show }: { show: ShowData }) {
   const starters = [
     { base: "callearly", name: "Call the finale early", line: `Who wins? Locks as ${epName(w, locks, "short")} starts`, length: null },
     { base: "pool", name: "Survival pool", line: `The last ${left} · pick one who stays each ${w.episode.toLowerCase()}`, length: null },
-    { base: "sheet", name: "Prediction sheet", line: `Just ${epName(w, next, "short")} · three guesses`, length: "next" as const },
+    { base: "sheet", name: "Three guesses", line: `Just ${epName(w, next, "short")} · three guesses`, length: "next" as const },
   ];
   const putAway = () => {
     try {

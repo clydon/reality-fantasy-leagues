@@ -58,6 +58,14 @@ export function kindOf(name: string): string {
   return name.replace(/\s*·\s*[A-Za-z][A-Za-z' ]{0,24}?\s\d+(\s\d+)?\s*$/, "").replace(/\s*[:-]\s*(Episode|Ep|Week|Game|Night)\s*\d+\s*$/i, "").trim() || name;
 }
 
+/** A game's own name, on its own page: without the one episode it's over in ("Who's going home · Episode 7"), since the line under it says that. In a list the name keeps it,
+ *  where two of a kind sit side by side. A number somebody typed that isn't its episode stays. */
+export function nameAlone(g: { name: string; from: number | null; to: number | null }): string {
+  if (g.from === null || g.from !== g.to) return g.name;
+  const m = /^(.*\S)\s*·\s*[A-Za-z][A-Za-z' ]{0,24}?\s(\d+)\s*$/.exec(g.name);
+  return m && Number(m[2]) === g.from ? m[1] : g.name;
+}
+
 export function spanName(from: number, to: number | null, part: PartWord): string {
   if (to === null) return `${cap(part.singular)} ${from} on`;
   return to === from ? `${cap(part.singular)} ${from}` : `${cap(part.plural)} ${from}–${to}`;

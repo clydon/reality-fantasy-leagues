@@ -74,7 +74,7 @@ async function sideOf(db, port) {
 /** One page opened on a phone that has kept nothing. */
 async function visit(open, side, name) {
   const to = side.pages[name];
-  const phone = await open({ width: 390, height: 844, motion: "reduce", front: true });
+  const phone = await open({ width: 390, height: 844, motion: "reduce" });
   const p = phone.page;
   try {
     await p.context().addCookies([{ name: "better-auth.session_token", value: side.value, url: side.base }]);

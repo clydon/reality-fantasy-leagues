@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { useCurrentCouch, useHome, sportsApi } from "../data";
-import { openStartGame } from "../couch/start-game";
+import { openStartGame, type StartTarget } from "../couch/start-game";
 import { Btn } from "../ui/parts";
-import { Sheet } from "../ui/sheet";
+import { WallStop, WallWaiting } from "../start/stop";
 import type { StartWhen } from "./team";
 
 // Start a game on a team, or on a league's season (docs/PLAN-start-a-game-redo.md B1): the team's games (or the league's slate) are
@@ -15,8 +15,8 @@ import type { StartWhen } from "./team";
 
 /** What a game starts on: a team's games (from its sheet), or a league's slate (its sheet). */
 export type SportTarget =
-  | { kind: "team"; league: string; team: string; teamName: string; when: StartWhen; base?: string; bots?: number; screen?: "own"; pickFrom?: string | null }
-  | { kind: "slate"; league: string; leagueName: string; base?: string; length?: "next"; event?: string };
+  | { kind: "team"; league: string; team: string; teamName: string; when: StartWhen; base?: string; bots?: number; pickFrom?: string | null }
+  | { kind: "slate"; league: string; leagueName: string; base?: string; length?: "next"; event?: string; also?: StartTarget["also"]; instead?: StartTarget["instead"] };
 
 export function SportStartHandoff({ target, onOpenChange, onBack }: { target: SportTarget | null; onOpenChange: (o: boolean) => void; onBack?: () => void }) {
   const { data: home } = useHome();
@@ -46,10 +46,9 @@ export function SportStartHandoff({ target, onOpenChange, onBack }: { target: Sp
           couchId,
           length: (target.kind === "team" && target.when.kind === "next") || (target.kind === "slate" && target.length === "next") ? "next" : target.kind === "team" && target.when.kind === "season" ? "season" : null,
           ...(target.kind === "team" && target.base ? { base: target.base, bots: target.bots ?? null } : target.kind === "slate" && target.base ? { base: target.base } : {}),
-          ...(target.kind === "team" && target.screen ? { screen: target.screen } : {}),
           ...(target.kind === "team" && target.pickFrom ? { pickFrom: target.pickFrom } : {}),
           // B5 (decision 16): a matchup's Start a game opens on This game with that game.
-          ...(target.kind === "slate" && target.event ? { event: target.event } : {}),
+          ...(target.kind === "slate" ? { event: target.event ?? null, also: target.also, instead: target.instead } : {}),
           // Its first step goes back to the sheet it came from (a game's), as the phone's back does (docs/PLAN-sports-polish.md step 3).
           back: onBack ?? null,
         });
@@ -63,25 +62,20 @@ export function SportStartHandoff({ target, onOpenChange, onBack }: { target: Sp
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target, couchId]);
   const name = target?.kind === "team" ? target.teamName : target?.kind === "slate" ? target.leagueName : "";
+  // The wall's own shape while its season's found, so nothing moves as it comes.
+  const leave = () => (onOpenChange(false), onBack?.());
   return (
-    <Sheet open={!!target} onOpenChange={onOpenChange} title="Start a game" subtitle={name} back={onBack ? { label: "Back", onClick: onBack } : undefined}>
-      <div data-sport-handoff={error ? "error" : "adding"} className="flex flex-col gap-3 pb-2">
+    <WallStop open={!!target} seasonId="" label={name} onBack={leave}>
+      <div data-sport-handoff={error ? "error" : "adding"} className="flex flex-col gap-3">
         {error ? (
           <>
-            <p className="type-body ">{error}</p>
-            {onBack && (
-              <Btn tone="ink" wide onClick={onBack}>
-                Back
-              </Btn>
-            )}
+            <p className="type-body">{error}</p>
+            <Btn wide onClick={leave}>Back</Btn>
           </>
         ) : (
-          <>
-            <p className="type-body text-muted-foreground">Getting {name}&rsquo;s games&hellip;</p>
-            <div aria-busy className="h-40 animate-pulse rounded-[4px] bg-secondary" />
-          </>
+          <WallWaiting />
         )}
       </div>
-    </Sheet>
+    </WallStop>
   );
 }

@@ -241,7 +241,7 @@ const reduced = () => typeof window !== "undefined" && window.matchMedia("(prefe
 /** How far the phone's keyboard covers the bottom of the layout viewport while the sheet is open (`lift`), and the height of
  *  the viewport it leaves; null with no keyboard up (a resize under about 120px is the browser's bars, not a keyboard). The
  *  visual viewport's own scroll counts too: the browser pans it to a focused field, and the sheet has to follow. */
-function useKeyboardLift(open: boolean): { lift: number; height: number } | null {
+export function useKeyboardLift(open: boolean): { lift: number; height: number } | null {
   const [k, setK] = useState<{ lift: number; height: number } | null>(null);
   useEffect(() => {
     const vv = typeof window !== "undefined" ? window.visualViewport : null;

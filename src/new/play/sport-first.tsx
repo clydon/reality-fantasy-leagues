@@ -1,11 +1,11 @@
 "use client";
 
 // Games, for somebody who's here for a sport and watches no show (sent the link to a week's picks, most often): the page is about the sport they came for.
-// What's on next, to pick right there, the same rows as on its league's own Games tab (sports/us/big-day.tsx); then that league's Start a game, how long
-// first (sports/us/start-here.tsx). What a show has for them comes after, in a line. Anybody with a show on their list has the page as it always was
+// What's on next, to pick right there, the same rows as on its league's own Games tab (sports/us/big-day.tsx); then that league's Start a game
+// (sports/us/start-league.ts). What a show has for them comes after, in a line. Anybody with a show on their list has the page as it always was
 // (games-page.tsx), and none of this is fetched for them.
 
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { useCouchPicks, useLeaguesNow, useYourTeams, type Couch, type Home } from "../data";
 import { NavLink, useNav } from "../nav";
@@ -15,7 +15,7 @@ import { useLeagueWeek } from "../sports/sheets";
 import { isOn, useGameScores, useNow } from "../sports/scores";
 import { BigDaySection } from "../sports/us/big-day";
 import { usePicksDoor } from "../sports/us/picks-door";
-import { StartHere, type StartAt } from "../sports/us/start-here";
+import { useLeagueStart } from "../sports/us/start-league";
 import { Btn } from "../ui/parts";
 import { openWatching } from "../watching/sheets";
 import { eastDay } from "@/lib/sports/hold";
@@ -62,8 +62,7 @@ function OneLeague({ league, lnow, couch, alone, lead }: { league: string; lnow:
   const next = nextUp(up, live, { day: (at) => eastDay(Date.parse(at)), today: eastDay(now), yours: (g) => g.sides.some((s) => mine.has(s.id)), most: alone ? 4 : 2 });
   const t = useCouchPicks(couch?.id ?? null, league).data;
   const toPicks = usePicksDoor(league, couch?.id ?? null, t?.due ?? null, up[0]?.id ?? null, () => nav.push(paths.league(league, "games")));
-  const [open, setOpen] = useState(false);
-  const [at, setAt] = useState<StartAt>({ long: "night", game: null });
+  const start = useLeagueStart({ league, name, lnow, onPicks: couch && t?.unit === "week" ? () => void toPicks() : null });
   const day = next.first?.at ? eastDay(Date.parse(next.first.at)) : null;
   const when = next.live ? "On now" : next.first?.at ? dayWords(next.first.at, now) : null;
   const said = when && (alone ? when : `${name} ${/^(On now|Tonight|Today|Tomorrow)$/.test(when) ? when.toLowerCase() : when}`);
@@ -86,10 +85,9 @@ function OneLeague({ league, lnow, couch, alone, lead }: { league: string; lnow:
         )
       )}
       {/* On the game that's over the button, whoever's it is: said to be tonight, it opened on two friends' teams on Sunday. */}
-      <Btn tone={lead ? "must" : "optional"} wide data-games-start={league} className="mt-5" onClick={() => (setAt({ long: "night", game: next.games[0]?.id ?? null }), setOpen(true))}>
+      <Btn tone={lead ? "must" : "optional"} wide data-games-start={league} className="mt-5" onClick={() => start(next.games[0]?.id ?? null)}>
         {alone ? "Start a game" : `Start a game on the ${name}`}
       </Btn>
-      <StartHere league={league} name={name} lnow={lnow} at={at} onAt={setAt} open={open} onOpenChange={setOpen} onPicks={couch && t?.unit === "week" ? () => void toPicks() : null} />
     </section>
   );
 }

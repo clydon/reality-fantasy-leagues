@@ -62,7 +62,7 @@ import { lineupChangeable, waiverLine, WeekBlock, WeekGames, YourTeam } from "./
 import { oneGameFinal } from "@/lib/sports/game-glance";
 import { sportOf } from "@/lib/sports";
 import { TeamSport } from "@/lib/sports/sport";
-import { kindOf } from "@/lib/game/spans";
+import { kindOf, nameAlone } from "@/lib/game/spans";
 import { OneMatchup, oneMatchupAsks } from "../sports/one-matchup";
 import { oneGame, thisWeek, weekShowOf } from "./this-week";
 import { AgainRow, finalLine } from "./whats-on";
@@ -572,9 +572,9 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
   // built name, "BRACKET · US OPEN", under a card titled "Bracket"), and so does a sport's reveal ask.
   const titleKicker = slateQ || slatePending ? (leagueNow?.leagueName ?? sportLeague?.split("/").pop()?.toUpperCase() ?? "") : sportTitle ? sportTitle.kicker : show.header ? kickerOf(show.header.show.name, show.header) : "";
   const turn = turnIn(g.name);
-  const titleName = slateQ || slatePending ? (turn ? `${turn} picks` : "The week's picks") : sportTitle ? sportTitle.title : g.name;
+  const titleName = slateQ || slatePending ? (turn ? `${turn} picks` : "The week's picks") : sportTitle ? sportTitle.title : nameAlone(g);
   // A week's picks has the one name, on its card, on its ⋯ and as somebody leaves it: it was "Pick'em · Week 16" to whoever left "Week 16 picks".
-  const called = turn && (slateQ || slatePending) ? titleName : g.name;
+  const called = turn && (slateQ || slatePending) ? titleName : sportTitle ? g.name : nameAlone(g);
   const leave = useLeave({ seasonId, couchId: guest ? null : (show.couch?.id ?? null), leagueId: g.leagueId, name: called, picks: g.gameType === "questions", after: afterReveal });
   // Who's in it with you, by first name up to three ("You, Riley and Sam"), else how many ("You and 5 others").
   const others = wg.table.filter((r) => !r.you).map((r) => r.name.split(" ")[0]);
@@ -593,7 +593,7 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
           open={asking === "watched"}
           onOpenChange={(o) => (setAsking(o ? "watched" : null), setRevealError(null))}
           title={sportLeague ? `Ready for ${epName(show.words, revealEp, "long")}'s results?` : `Watched all of ${epName(show.words, revealEp, "long")}?`}
-          subtitle={sportTitle ? titleName : wg.name}
+          subtitle={titleName}
           error={revealError}
           data={{ "data-reveal-ask": revealEp }}
           // How far it reaches: this game and the games of yours its reveal carries (the server's catchUp.along, by the rule that moves
@@ -623,7 +623,7 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
         <>
           <div className="sticky top-0 z-20 h-0" data-game-namebar={away ? "on" : "off"}>
             <div aria-hidden={!away} inert={!away} className={`bg-background/95 shadow-[0_1px_0_var(--border)] backdrop-blur transition-opacity duration-200 motion-reduce:transition-none ${away ? "opacity-100" : "pointer-events-none opacity-0"}`}>
-              <TopBar onBack={onBack} show={show.header?.show.name ?? ""} game={g.name} onMenu={() => setMenu(true)} />
+              <TopBar onBack={onBack} show={show.header?.show.name ?? ""} game={nameAlone(g)} onMenu={() => setMenu(true)} />
             </div>
           </div>
           <LeaguePage
@@ -896,7 +896,7 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
         <>
           <MovesRun show={show} />
           <PickHost show={show} seasonId={seasonId} />
-          <ReplacementsPage show={show} seasonId={seasonId} leagueId={g.leagueId} back={g.name} />
+          <ReplacementsPage show={show} seasonId={seasonId} leagueId={g.leagueId} back={nameAlone(g)} />
           <RemindSheet show={show} />
         </>
       )}

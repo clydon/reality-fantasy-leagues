@@ -350,13 +350,19 @@ function wayWords(ask, was, now) {
   return [...from, ...to].reduce((t, [a, b]) => t.replace(new RegExp(a, 'i'), (m) => (m.charAt(0) === m.charAt(0).toUpperCase() ? b.charAt(0).toUpperCase() + b.slice(1) : b)), ask);
 }
 /** The moment a base that leaves it open starts on (the starter picks it first): the one asked for, else the season's first. */
-function openMoment(s, moment) {
+function openMoment(s, moment, pg) {
   if (!moment) return s;
   if (isObj(s.score) && Array.isArray(s.score.only) && s.score.only.length === 1) {
     s.score.only = [moment];
     if (isObj(s.score.points) && Object.keys(s.score.points).length <= 1) s.score.points = { [moment]: 1 };
   }
-  for (const q of asks(s)) if (q.settle && q.settle.by === 'moment' && q.settle.take === 'most') q.settle.moment = moment;
+  // It asks about the moment it's settled by, in the season's own words for it: "Who cries the most?" was asked of who won the most rewards.
+  const label = moment !== 'cried' && ((pg && pg.moments) || []).find((m) => m.id === moment)?.label;
+  for (const q of asks(s)) {
+    if (!q.settle || q.settle.by !== 'moment' || q.settle.take !== 'most') continue;
+    q.settle.moment = moment;
+    if (label) q.ask = `Who does it most: ${label.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())}?`;
+  }
   return s;
 }
 
@@ -475,7 +481,7 @@ function baseSpec(base, span, pg, moment) {
   if (!base || !base.spec) return null;
   let s = expand(base.spec);
   const open = base.moment ? moment || (pg && pg.moments[0] && pg.moments[0].id) || null : null;
-  if (base.moment) s = openMoment(s, open);
+  if (base.moment) s = openMoment(s, open, pg);
   if (pg) fitResults(s, pg);
   if (pg) fitMoments(s, pg, open);
   if (pg) fitWays(s, pg);
@@ -952,9 +958,9 @@ const CHANGES = [
     controls: [segment('ties', 'A tied week', 'rank.ties', [['all', 'Each of them wins it'], ['split', 'They share it'], ['none', 'Nobody wins it']], S.WEEKS.ties, field('rank.ties', S.WEEKS.ties))],
   },
   {
-    id: 'knockouts', row: 'compete', name: 'Knockouts', line: 'The lowest score is out', icon: 'cut',
+    id: 'knockouts', row: 'compete', name: 'Guillotine', line: 'The lowest score is out', icon: 'cut',
     homes: { 'rank.by': ['standing'] },
-    fits: (s, pg) => needCouch(3, pg, 'Knockouts') || fitsOr(isDraft(s) || isQuestions(s), 'Knockouts need a score that can be lowest'),
+    fits: (s, pg) => needCouch(3, pg, 'A guillotine') || fitsOr(isDraft(s) || isQuestions(s), 'A guillotine needs a score that can be lowest'),
     on: (s) => isObj(s.rank) && Array.isArray(s.rank.cut),
     apply: (s, pg) => {
       const len = lengthOf(s, pg) || 8;
@@ -2011,7 +2017,7 @@ const CHANGES = [
   },
   {
     // Just me (docs/design-round/couch-quiet-journey.md, the user took the recommendation 2026-12-06): at Start, nobody new is a game
-    // for one, so the couch isn't told it started (bold-sheet.tsx startGame) and it's never on their lists to join. Its words stay
+    // for one, so the couch isn't told it started (start/use-start.ts) and it's never on their lists to join. Its words stay
     // Manage this game's ("Nobody new": Settings Round 4, one set of words); its help line says what it means at Start.
     id: 'join', row: 'details', name: 'Who can join', line: 'Anyone on the couch, they ask first, or nobody new', icon: 'door',
     on: () => true,
@@ -2383,61 +2389,6 @@ function addAsk(spec, q) {
   if (at >= 0) return { spec, question: list[at], index: at, added: false, why: 'Already asked' };
   if (list.length >= S.MAX_QUESTIONS) return { spec, question: null, index: -1, added: false, why: `A game asks up to ${S.MAX_QUESTIONS} questions` };
   return { spec: { ...clone(spec), ask: [...clone(list), q] }, question: q, index: list.length, added: true, why: null };
-}
-
-// ---------- Make it… (B0; PLAN-create-a-game.md decision 20: four shortcuts, then More ways) ----------
-
-/** Each kind of game's shortcuts, most wanted first (parts doc round 24b: a draft's eight as d-fantasy draws them; a pool's lives,
- *  a second pick, bets, teams; a questions game's host, beat the bot, the majority), then the ways every game has. Each is a change
- *  (with a control set after it's on), named as a verb would say it; makeItFor keeps the ones that fit this game, in order. */
-const MAKE_IT_ALL = ['matchups', 'race', 'teams', 'knockouts', 'bot'];
-const MAKE_IT = {
-  draft: ['matchups', 'race', 'traitors', 'teams', 'redraft', 'standing', 'bot'],
-  pick: ['standing', 'second', 'teams', 'matchups', 'knockouts', 'bot'],
-  questions: ['host', 'beatbot', 'majority', 'bank', 'matchups', 'race', 'coop', 'teams', 'bot'],
-  card: MAKE_IT_ALL,
-  squares: MAKE_IT_ALL,
-  stages: ['teams', 'bot'],
-};
-/** A shortcut's name and what it sets once on: [name, control, value] (a name with {later}: the season's next stage). */
-const MAKE_IT_SAYS = {
-  matchups: ['Head to head'], race: ['A race to 50', 'to', 50], traitors: ['A secret traitor', 'count', 1], bank: ['With bets'],
-  teams: ['In teams'], redraft: ['Redraft at {later}'], standing: ['Last one standing'], bot: ['Bots'], second: ['A second pick'],
-  knockouts: ['Knockouts'], host: ['A rotating host'], beatbot: ['Beat the bot'], majority: ['Match the majority'], coop: ['Together, against the show'],
-};
-/** Make it… for this game: each shortcut that fits it and isn't on yet, { id, name, row }, the first four and the rest (More ways). */
-function makeItFor(spec, pg) {
-  const kind = kindOf(spec);
-  // The season's next stage by its start name ("the merge": the phase's startName, else the merge's by its id, as model.ts's
-  // START_NAMES until research writes one, plan E7), else "the next stage".
-  const next = pg && pg.later && pg.later[0];
-  const phase = next && ((pg.phases || []).find((x) => x.id === next.id) || next);
-  const later = next ? (phase && typeof phase.startName === 'string' && phase.startName ? phase.startName : /merge/i.test(next.id) ? 'the merge' : 'the next stage') : null;
-  const out = [];
-  for (const id of MAKE_IT[kind] || MAKE_IT_ALL) {
-    const c = changeById(id);
-    if (!c) continue;
-    const st = changeStates(spec, c.row, pg).find((x) => x.id === id);
-    if (!st || st.on || st.why || st.coming) continue;
-    // A race wants the room to be one: with a few episodes left nobody would get there.
-    if (id === 'race' && pg && isInt(pg.left, 1) && pg.left < 8) continue;
-    // Nobody plays against a show on a football game.
-    const name = id === 'coop' && pg && pg.sport ? 'Together' : MAKE_IT_SAYS[id][0];
-    if (name.includes('{later}') && !later) continue;
-    out.push({ id, name: name.replace('{later}', later), row: c.row });
-  }
-  return { first: out.slice(0, 4), more: out.slice(4) };
-}
-/** A shortcut made: the spec with its change on (and its value set), the row it opens, and what the toast says ("Made it: A race to
- *  50"). Computer players are the start's: `start` says what Start sends. Null when it doesn't fit. */
-function makeIt(spec, id, pg) {
-  const offer = [...makeItFor(spec, pg).first, ...makeItFor(spec, pg).more].find((x) => x.id === id);
-  if (!offer) return null;
-  if (id === 'bot') return { spec, row: 'who', said: `Made it: ${offer.name}`, start: { bots: { n: 1, level: 'normal' } } };
-  let next = applyChange(spec, id, pg);
-  const [, control, value] = MAKE_IT_SAYS[id];
-  if (control) next = setControl(next, id, control, value, pg);
-  return check(next, pg).ok ? { spec: next, row: offer.row, said: `Made it: ${offer.name}`, start: null } : null;
 }
 
 // ---------- limits that follow this couch and this cast (B0; decision 14; BACKLOG 413) ----------
@@ -2899,5 +2850,5 @@ module.exports = {
   KIND, CATS, BASES, SPORT, ROWS, CHANGES, QUESTION_KINDS, QUESTION_CONTROLS,
   kindOf, expand, pageFacts, check, baseById, baseSpec, leftOut, galleryFor, playRow, changeStates, changeById, applyChange, dropChange, setControl, rowLine, homesOf, betOn, offBets, noSideBets,
   searchKnown, botsFit, couchOf, questionKindsFor, addQuestion, questionControls, setQuestion, askWords,
-  MAKE_IT, makeItFor, makeIt, limitsFor, fitToLimits, controlsFor, reachOf, reachOfQuestion, MAX_BOTS, MOMENT_POINTS, canPut, ownQuestion, momentFor, addOwnQuestion, OWN_ANSWERS, bankExample,
+  limitsFor, fitToLimits, controlsFor, reachOf, reachOfQuestion, MAX_BOTS, MOMENT_POINTS, canPut, ownQuestion, momentFor, addOwnQuestion, OWN_ANSWERS, bankExample,
 };

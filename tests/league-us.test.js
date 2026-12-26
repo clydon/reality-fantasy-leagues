@@ -207,32 +207,6 @@ test("how long a game lasts, from what it's on; its name on its line, its pictur
   assert.equal(moveLine({ text: "Your turn to draft", deadline: null }, THURSDAY, TZ), "Make your draft pick");
 });
 
-test("Start a game offers only what the catalog has for that sport, as the catalog has it", () => {
-  const { kindsFor, seasonCovers } = jiti("../src/lib/sports/us-start.ts");
-  const { scoreWord } = jiti("../src/lib/sports/make-game.ts");
-  const catalog = require("../src/lib/game/start-gallery/sports.json").bases;
-  const pictures = require("fs").readFileSync(path.join(__dirname, "../src/new/couch/gallery-bold/icons.tsx"), "utf8");
-  for (const league of ["football/nfl", "basketball/nba", "baseball/mlb", "hockey/nhl", "soccer/eng.1"]) {
-    const sport = league.split("/")[0];
-    const kinds = kindsFor(league);
-    for (const long of ["night", "week", "season"]) assert.ok(kinds.some((k) => k.long === long), `${league}: something for ${long}`);
-    for (const k of kinds) {
-      const b = catalog.find((x) => x.id === k.id);
-      assert.ok(b && !b.coming && b.sports.includes(sport), `${league}: ${k.id} can be played`);
-      assert.ok(b.on.includes(k.long === "night" ? "game" : "slate"), `${k.id} runs that long`);
-      assert.ok(new RegExp(`^  "?${k.icon}"?: `, "m").test(pictures), `${k.icon} is drawn`);
-    }
-    const ou = kinds.find((k) => k.id === "sp-ou");
-    assert.ok(ou.line.includes(` ${sport === "soccer" ? "goals" : scoreWord(league)} `), ou.line);
-    const bank = catalog.find((x) => x.id === "sp-bank");
-    assert.equal((bank.by?.[sport]?.spec ?? bank.spec).score.bank.start, 500, "what the pool's line says everybody gets");
-  }
-  assert.deepEqual(kindsFor("golf/pga"), []);
-  const weeks = ["Week 16", "Week 17", "Week 18", "Wild Card"].map((label) => ({ label, from: "", to: "" }));
-  const now = { pre: false, back: null, stage: "regular", week: "Week 16", weeks, regular: { from: "2026-09-09", to: "2027-01-10", weeks: 18 } };
-  assert.deepEqual([seasonCovers(now), seasonCovers({ ...now, week: "Week 18" }), seasonCovers({ ...now, stage: "post", week: "Wild Card" }), seasonCovers({ ...now, weeks: [], week: "Week 9" }), seasonCovers({ ...now, pre: true, back: "2026-09-09" }), seasonCovers(null)], ["Week 16 to Week 18", "Week 18", "The playoffs", "From now to January 10", "It starts September 9", "From now to the end"]);
-});
-
 test("the list says which of its columns it goes by, where there's more than one", () => {
   const cols = (...labels) => labels.map((label) => ({ label }));
   assert.deepEqual([orderSaid(cols("This week", "Last week", "Season")), orderSaid(cols("Last night", "Season")), orderSaid(cols("Season")), orderSaid([])], ["Best this week first", "Best last night first", null, null]);

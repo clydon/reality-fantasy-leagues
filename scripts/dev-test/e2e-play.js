@@ -679,34 +679,18 @@ async function matchupFromGamesTab(r, p, dir) {
   await p.locator("[data-league-games-tab]:not([data-loading])").waitFor({ timeout: 90000 });
   // (Start a game's first length is one real game: the fans' own team's next.)
   await Tab.sheet(p, "night");
-  const row = p.locator('[data-covers="night"]').first();
+  const row = p.locator("[data-which-game]").first();
   const ours = (await pool().query("SELECT teams FROM season_events WHERE event_id = $1 LIMIT 1", [EVENT])).rows[0]?.teams?.map((t) => t.name) ?? [];
   const found = ours.length === 2 && (await row.innerText().catch(() => "")).split("\n").some((l) => ours.every((t) => l.includes(t.split(" ").pop())));
   await settle(p, null, { quiet: 400, max: 4000 });
   await E2E.shot(p, path.join(dir, "0-league-games.jpg"));
   await fullShot(p, path.join(dir, "0-league-games-full.jpg"));
-  const head = (await textOf(p, '[data-covers="night"]')).slice(0, 120);
+  const head = (await textOf(p, "[data-which-game]")).slice(0, 120);
   r.nextGame = { ok: found, head };
   r.steps.push(`The league's Games tab: ${found ? `the fans' next game first (${head})` : `NOT the run's game (${head || "no next game"})`}`);
   if (!found) throw new Error(`the league's Games tab doesn't offer ${EVENT} as the next game: ${head}`);
   await Tab.start(p, { kind: "sp-game-draft" });
-  const base = p.locator('[data-gallery="base"]').first();
-  if (!(await base.waitFor({ timeout: 20000 }).then(() => true).catch(() => false))) {
-    // A tile may open How it plays first: its Set it up goes on.
-    const setUp = p.getByRole("button", { name: /set it up/i }).first();
-    if (await setUp.count()) {
-      await E2E.shot(p, path.join(dir, "0-how-it-plays.jpg")).catch(() => {});
-      await setUp.click();
-      await base.waitFor({ timeout: 20000 });
-    } else {
-      // Round e3x: a couch of one taps Game-night draft and lands on Start a game's menu, the draft nowhere and nothing said why
-      // (it needs two players). The run goes on the gallery's way (Every kind of game › the tile, held off › computer players).
-      await E2E.shot(p, path.join(dir, "0-tile-fell-back.jpg")).catch(() => {});
-      (r.findings ||= []).push("The Games tab's Game-night draft tile, for a couch of one, opens Start a game's menu with the draft nowhere on it and nothing said why");
-      r.tileFellBack = true;
-    }
-  }
-  r.steps.push(`Games tab › the next game › Game-night draft${r.tileFellBack ? " (fell back to Start a game's menu)" : ""}`);
+  r.steps.push("Games tab › the next game › Fantasy draft");
 }
 /** A seat's order over the players free now in a one-game draft (every one scores): the season so far before this game, the
  *  Tinkerer by the tape's numbers, the Fan and the Forgetter by a taste of their own, the Drive-by by the numbers alone. */
@@ -1055,13 +1039,12 @@ async function makeGame(r) {
     // (A season that hasn't begun has one length to start, all of it: "It starts September 9".)
     if (await p.locator("[data-start-a-game]").count()) await Tab.sheet(p, "season").catch(() => {});
     const seen = {
-      season: await p.locator('[data-start-by-length="season"]').count(),
-      label: (await textOf(p, '[data-covers="season"]')).split("\n")[0],
-      off: await p.locator("[data-start-a-game]").count() ? 0 : 1,
-      week: await p.locator('[data-length="week"], [data-length="night"]').count(),
+      season: await p.locator('[data-wall="season"]').count(),
+      off: await p.locator("[data-start-a-game]").count() || (await p.locator("[data-wall]").count()) ? 0 : 1,
+      week: await p.locator('[data-length="week"], [data-length="game"]').count(),
       bar: await p.locator("[data-league-bar]").first().innerText().catch(() => ""),
     };
-    const ok = seen.season > 0 && !seen.off && !seen.week && /it starts|the season to come/i.test(seen.label) && /preseason/i.test(seen.bar);
+    const ok = seen.season > 0 && !seen.off && !seen.week && /preseason/i.test(seen.bar);
     r.preseason = { ok, ...seen, bar: seen.bar.replace(/\s+/g, " ").slice(0, 120) };
     if (!ok) r.problems.push(`The league's Games tab in the preseason: ${JSON.stringify(r.preseason)}`);
     r.steps.push(`The league's Games tab in the preseason: ${ok ? "the season to come offered" : "NOT as designed"}`);
@@ -1073,7 +1056,7 @@ async function makeGame(r) {
   // the run opens, then the setup and the made game below.
   await E2E.shot(p, path.join(dir, "0-sheet.jpg"));
   try {
-    if (!MATCHUP || r.tileFellBack) await E2E.openBase(p, GALLERY_BASE);
+    if (!MATCHUP) await E2E.openBase(p, GALLERY_BASE);
   } catch (e) {
     // A game this couch can't make (Outlast alone: "Needs 2 of you"): not applicable, with Start a game's own reason (the test
     // matrix's n/a), its square shot as it says so. A sport's sheet for a couch of one that doesn't offer the game at all: n/a too,
@@ -1086,23 +1069,7 @@ async function makeGame(r) {
     }
     if (!/held off/i.test(why)) throw e;
     await E2E.shot(p, path.join(dir, "0-held-off.jpg"));
-    // Alone, where computer players make up the count (round e3o: the user's call): the held-off tile's way in, "Play it with a
-    // computer player", as a person takes it.
-    let took = false;
-    // The gallery's id (a sport's base is the gallery's sp-league, not the run's `nfl`).
-    const tile = p.locator(`[data-gallery-tile="${GALLERY_BASE}"]`).first();
-    if (await tile.count()) {
-      await tile.click();
-      const way = p.getByRole("button", { name: /^Play it with (a|\d+) computer players?$/i }).first();
-      if (await way.waitFor({ timeout: 8000 }).then(() => true).catch(() => false)) {
-        await E2E.shot(p, path.join(dir, "0-held-off-way.jpg"));
-        await way.click();
-        await p.locator('[data-gallery="base"]').waitFor({ timeout: 15000 });
-        r.steps.push(`Start a game › ${BASE_ID}: held off ("${why.replace(/^held off:\s*/i, "")}") › Play it with a computer player`);
-        r.botsByWay = true;
-        took = true;
-      }
-    }
+    const took = false;
     if (!took) {
       r.na = why.replace(/^held off:\s*/i, "");
       r.steps.push(`Start a game › ${BASE_ID}: held off ("${r.na}"): n/a for this case`);
@@ -1110,69 +1077,58 @@ async function makeGame(r) {
       return;
     }
   }
+  const Start = require("./start-page");
   if (MATCHUP && POSITIONS) {
-    await p.locator('[data-setup-seg="positions"] [data-option="set"]').first().click();
-    await p.waitForTimeout(300);
-    for (let pass = 0; pass < 3; pass++)
-      for (const v of ["QB", "RB", "WR", "TE", "W/R", "W/R/T", "PK", "DEF"]) {
-        const box = p.locator(`[data-setup-stepper="position-${v}"]`).first();
-        if (!(await box.count())) continue;
-        const now = Number((await box.innerText()).replace(/\D/g, "")) || 0;
-        const want = POSITIONS[v] ?? 0;
-        if (now < want) await box.locator('button[aria-label^="Raise"]').click();
-        else if (now > want) await box.locator('button[aria-label^="Lower"]').click();
-        await p.waitForTimeout(150);
-      }
-    for (let i = 0; i < BENCH; i++) await p.locator('[data-setup-stepper="bench"] button[aria-label^="Raise"]').first().click(), await p.waitForTimeout(150);
-    r.steps.push(`Start a game › Positions › ${opt("positions", "")}${BENCH ? ` · ${BENCH} on the bench` : ""}`);
+    // (As Your team's Lineup leaves the game: each place, and the bench beside them.)
+    const { spec } = await Start.game(p);
+    const take = { "W/R": ["WR", "RB"], "W/R/T": ["WR", "RB", "TE"] };
+    const needs = Object.entries(POSITIONS).filter(([, n]) => n > 0).map(([v, n]) => (take[v] ? { of: "position", label: v, values: take[v], n } : { of: "position", value: v, n }));
+    const start = needs.reduce((t, n) => t + n.n, 0);
+    await Start.put(p, { ...spec, get: { ...spec.get, needs, each: start + BENCH }, count: BENCH ? { start, slots: needs.map((n) => ({ label: n.label ?? n.value, of: "position", values: n.values ?? [n.value], n: n.n })) } : { all: true } });
+    r.steps.push(`Start a game › Your team › ${opt("positions", "")}${BENCH ? ` · ${BENCH} on the bench` : ""}`);
   }
   if (MATCHUP && CAPTAIN) {
-    const opt = p.locator(`[data-setup-seg="captain"] [data-option="${CAPTAIN}"]`).first();
-    if (!(await opt.waitFor({ timeout: 15000 }).then(() => true).catch(() => false))) throw new Error(`Start a game offers no captain at ${CAPTAIN}×`);
-    await opt.click();
-    await settle(p, null, { quiet: 400, max: 3000 });
-    r.steps.push(`Start a game › What scores › A captain › ${CAPTAIN}×`);
+    await p.locator('[data-one-page] [data-cell="points"]').click();
+    const times = p.locator(`[data-lever="captain"] [data-pick="${CAPTAIN}"]`).first();
+    if (!(await times.waitFor({ timeout: 15000 }).then(() => true).catch(() => false))) throw new Error(`Start a game offers no captain at ${CAPTAIN}×`);
+    await times.click();
+    await p.keyboard.press("Escape");
+    r.steps.push(`Start a game › Points › A captain › ${CAPTAIN}×`);
   }
   await E2E.shot(p, path.join(dir, "0-base.jpg"));
   await E2E.shot(p, path.join(dir, "0-base-full.jpg"), { whole: true });
   r.steps.push(`Start a game › ${BASE_ID}`);
   const want = PACE === "own" ? "own" : "live";
   const g0 = await E2E.sheetGame(p);
-  // The Pace row's two cards (Together or At your own pace), where the sheet offers them.
-  try {
-    await E2E.tap(p, '[data-setup-row="pace"]', "the Pace row").catch(async () => {
-      if (await E2E.visible(p, '[data-setup-row="more"]')) await E2E.tap(p, '[data-setup-row="more"]', "More rules");
-      await E2E.tap(p, '[data-setup-row="pace"]', "the Pace row");
-    });
-    await E2E.shot(p, path.join(dir, "0-pace-row.jpg")).catch(() => {});
-    const card = `[data-gallery-lock] [data-gallery-option="lock-${want}"]`;
-    if ((await p.locator(card).getAttribute("data-chosen").catch(() => null)) === null) await E2E.tap(p, card, `the ${want === "own" ? "At your own pace" : "Together"} card`);
-    r.steps.push(`Pace › ${want === "own" ? "At your own pace" : "Together"}`);
-    await E2E.toBase(p).catch(() => {});
-  } catch (e) {
-    const why = String(e.message).split(/\r?\n/)[0];
-    r.steps.push(`Pace: not offered (${why})`);
-    if (PACE === "strict") r.problems.push(`Start a game offers no Together for this case, so the game can't be made to lock at airtime: ${why}`);
+  // When it's due: a part of the block, where it can be chosen (a sport's is its start).
+  if (await p.locator('[data-one-page] [data-cell="due"]').count()) {
+    if (!SPORT) {
+      await p.locator('[data-one-page] [data-cell="due"]').click();
+      await E2E.shot(p, path.join(dir, "0-pace-row.jpg")).catch(() => {});
+      const way = p.locator(`[data-board-sheet="due"] [data-pick="${want}"]`).first();
+      if (await way.count()) await way.click();
+      else r.problems.push(`Start a game offers no ${want} for this case`);
+      await p.keyboard.press("Escape");
+      await p.waitForTimeout(400);
+    } else await Start.pace(p, want);
+    r.steps.push(`When it's due › ${want === "own" ? "At your pace" : "When you watch"}`);
   }
   if (CASE === "bots") {
-    await E2E.openRow(p, "who");
     await E2E.toggle(p, "bot");
-    await E2E.toBase(p);
-    r.steps.push("Who's playing › Computer players");
+    r.steps.push("Extras › A bot");
   }
   // Outlast with its finale call, as the couch's real game is (memory finale-call-opens-late): Finale picks tapped here, then cut to
   // "Who wins?" opening late below (Start a game doesn't offer the late opening yet: BACKLOG 326).
   if (BASE_ID === "outlast") {
-    await E2E.openRow(p, "twists");
-    await E2E.toggle(p, "finalepicks");
+    const page = (await (await p.request.get(`${BASE}/api/seasons/${r.season.seasonId}/start?wizard=1&couch=${r.couchId ?? ""}`)).json().catch(() => null))?.wizard?.page;
+    await E2E.toggle(p, "finalepicks", page ? require("../../src/lib/game/start-gallery/index.js").pageFacts(page, {}) : {});
     await E2E.shot(p, path.join(dir, "0-finale-picks.jpg")).catch(() => {});
-    await E2E.toBase(p);
-    r.steps.push("Twists › Finale picks");
+    r.steps.push("Extras › Finale picks");
   }
   const made = await E2E.sheetGame(p);
   r.sheet = { before: g0 && g0.pace, pace: made && made.pace, bots: made && made.bots };
   await E2E.shot(p, path.join(dir, "1-setup.jpg"), { whole: true });
-  await E2E.tap(p, "[data-gallery-start]", "Start");
+  await Start.begin(p);
   await p.getByRole("button", { name: /^undo$/i }).first().waitFor({ timeout: 15000 }).catch(() => {});
   await p.waitForTimeout(1200);
   await E2E.shot(p, path.join(dir, "2-made.jpg"));

@@ -110,7 +110,7 @@ async function as(who, o = {}) {
 }
 /** Somebody with no account and no cookie, the app as it meets them: its front not turned off, and nothing shown to this phone before. */
 const stranger = async () => {
-  const { page, close } = await open({ width: 390, height: 844, lean: true, front: true });
+  const { page, close } = await open({ width: 390, height: 844, lean: true });
   if (CLOCK) await page.context().addInitScript(clockScript(CLOCK));
   page.setDefaultTimeout(30000);
   const wrong = [];

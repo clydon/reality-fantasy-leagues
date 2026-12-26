@@ -8,7 +8,7 @@
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { builtName, sportsTitle } from "@/lib/sports/game-title";
-import { endOf, kindOf, startOf } from "@/lib/game/spans";
+import { endOf, kindOf, nameAlone, startOf } from "@/lib/game/spans";
 import { DidntLoad } from "../couch/people-table";
 import { useGameBoard, type GameBoard } from "../data";
 import { later, type Wait } from "../later";
@@ -45,7 +45,7 @@ export function GameSettingsPage({ seasonId, show }: { seasonId: string; show: S
   // Its own name, before the read's back too: whoever opened it tapped it. A sport's goes by what it is, and over it what it's on ("Eagles at Jets, NFL Week 12").
   const name = g?.name ?? show.games.find((x) => x.leagueId === id)?.name ?? "";
   const titled = league && h && g ? sportsTitle({ name: g.name, from: startOf(g.spec), to: endOf(g.spec), names: h.gameNames ?? null, season: h.show.name, league: league.split("/").pop()!.toUpperCase(), ask: null }) : null;
-  const called = titled?.title ?? (league && builtName(name) ? kindOf(name) : name);
+  const called = titled?.title ?? (league && builtName(name) ? kindOf(name) : g ? nameAlone({ name, from: startOf(g.spec), to: endOf(g.spec) }) : name);
   const back = from === "game" ? called || "Back" : from === "games" ? "Games you run" : (h?.show.name ?? "Back").replace(/^The /, "");
   const gone = !g && (q.error as { status?: number } | null)?.status === 404;
   return (

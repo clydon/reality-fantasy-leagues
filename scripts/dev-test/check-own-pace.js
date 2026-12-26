@@ -224,17 +224,12 @@ async function main() {
         await shot(a.page, "games-your-episode");
         await a.page.goBack();
         await a.page.waitForTimeout(700);
-        await Show.start(a.page);
-        // Start a game (docs/PLAN-start-a-game-redo.md B1): the gallery on a finished season, a game's screen with where it starts.
-        await a.page.locator("[data-gallery=gallery]").waitFor({ timeout: 60000 });
-        await a.page.locator("[data-gallery-lead], [data-gallery-base]").first().click();
-        await a.page.locator("[data-gallery=base]").waitFor();
+        await Show.start(a.page, { kind: "pool" });
         await shot(a.page, "start-sheet");
-        // (The wizard's own start choices are check-own-pace-start.js's.)
-        const here = await a.page.locator("[role=dialog]").last().innerText();
-        // alex has revealed 4 by now (above), so where alex is is 5.
-        check(/Episode 5 to the finale/.test(here || ""), "a game starts where alex is: Episode 5 to the finale", here);
-        check((await a.page.locator("[data-gallery-option='lock-live']").count()) === 0, "no Together card: every episode is out, so it's at your own pace");
+        // alex has revealed 4 by now (above), so where alex is is 5. (The other ways it can run are check-own-pace-start.js's.)
+        const here = await require("./start-page").game(a.page);
+        check(here?.span?.from === 5 && here.span.to === null, "a game starts where alex is: Episode 5 to the finale", JSON.stringify(here?.span));
+        check(here?.pace === "own", "every episode is out, so it's at your own pace");
         await a.page.keyboard.press("Escape");
 
         await a.page.goto(`${a.BASE}/show/${season}/tonight`);

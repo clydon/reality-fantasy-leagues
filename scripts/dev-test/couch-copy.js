@@ -64,7 +64,7 @@ const wrongs = () => {
       tokens.push(token);
       const value = encodeURIComponent(`${token}.${crypto.createHmac("sha256", process.env.BETTER_AUTH_SECRET).update(token).digest("base64")}`);
       const read = async (p) => (await fetch(`${BASE}${p}`, { headers: { cookie: `better-auth.session_token=${value}` } })).json();
-      const phone = await open({ width: 390, height: HEIGHT, motion: "reduce", front: true });
+      const phone = await open({ width: 390, height: HEIGHT, motion: "reduce" });
       const p = phone.page;
       await p.context().addCookies([{ name: "better-auth.session_token", value, url: BASE }]);
       let errors = [];
@@ -160,8 +160,9 @@ const wrongs = () => {
         const s = seasons.find((x) => x.kind !== "sport" && x.follows);
         await go(`/show/${s.id}/games`, "start: its show's Games");
         await require("./show-tab").start(p, { timeout: 10_000 });
+        await require("./start-page").pick(p, (await p.locator('[data-kinds] [data-kind="pool"]').count()) ? "pool" : ((await p.locator("[data-kinds] [data-kind]").first().getAttribute("data-kind")) ?? "pool"));
         await look("start: the front");
-        const face = p.locator("[data-ready-face]:visible, [data-ready-answer]:visible, [data-ready-start]:visible, [data-gallery-start]:visible").first();
+        const face = p.locator("[data-tap]:visible, [data-start-it]:visible").first();
         if (!(await face.count())) found(`person ${n}, start`, "nothing on the front to begin a game with");
         else {
           await face.click({ timeout: 10_000 });

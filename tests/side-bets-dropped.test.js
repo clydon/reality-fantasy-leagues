@@ -37,11 +37,10 @@ test("no game starts with side bets: a Weekly Lineup's and an Outlast's base, wh
   assert.equal(staged.extras, undefined, "a game in stages has no extras of its own");
 });
 
-test("nothing offers them: the bets row has no Side bets, Make it… no 'With bets' for a draft, and a game that had them reads as no bet", () => {
+test("nothing offers them: the bets row has no Side bets, and a game that had them reads as no bet", () => {
   const lineup = C.baseSpec(C.baseById("fantasy"), { from: pg.from, to: null }, pg);
   for (const row of C.ROWS.map((r) => r.id)) assert.ok(!C.changeStates(lineup, row, pg).some((c) => c.id === "side"), `${row}: no Side bets`);
   assert.equal(C.changeById("side"), null);
-  assert.ok(!C.makeItFor(lineup, pg).first.concat(C.makeItFor(lineup, pg).more).some((x) => /bets/i.test(x.name)));
   const had = { ...lineup, extras: { ...lineup.extras, bets: { points: 1 } } };
   assert.equal(C.betOn(had), false, "its kept side bets aren't a bet the bets row shows");
   assert.deepEqual(C.offBets(had).extras.bets, { points: 1 }, "and No bets never takes their points away");

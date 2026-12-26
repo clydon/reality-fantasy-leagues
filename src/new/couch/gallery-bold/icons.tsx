@@ -165,7 +165,7 @@ const ART: Record<string, () => Art> = {
   trophy: () => ({ fill: [<path key="c" d="M14 5h20v10a10 10 0 0 1-20 0z" />, <path key="h" d="M9 8h5v4H12a2 2 0 0 0 2 2v4a6 6 0 0 1-5-6zM39 8h-5v4h2a2 2 0 0 1-2 2v4a6 6 0 0 0 5-6z" />, <rect key="s" x="21.6" y="24" width="4.8" height="9" />, <rect key="b" x="13" y="33" width="22" height="9" rx="1.5" />], knock: [star(24, 13, 4.4)] }),
 };
 /** A sport's base that shares a show base's idea draws its icon. */
-const SAME: Record<string, string> = { "s-season": "h2h", "s-best": "bestball", "s-short": "fantasy", "s-pickem": "trophy", "s-few": "picks", "s-props": "sheet", "s-ou": "overunder", "s-bank": "bank", "s-live": "livecalls" };
+const SAME: Record<string, string> = { few: "draft", out: "pool", "s-season": "h2h", "s-best": "bestball", "s-short": "fantasy", "s-pickem": "trophy", "s-few": "picks", "s-props": "sheet", "s-ou": "overunder", "s-bank": "bank", "s-live": "livecalls" };
 
 /** A change's icon word, drawn: the bases' pictograms where one fits, else a plain mark. */
 const WORD: Record<string, string> = {

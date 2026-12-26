@@ -1,10 +1,13 @@
 import { countsOf } from "@/lib/sports/fantasy";
+import { addsUp } from "@/lib/sports/few-counts";
 import { kindOf, winOf, type Spec, type WinWay } from "./game-board";
 import { endOf, startOf } from "./spans";
 
 // How a game goes, in three (docs/design-round/game-board-shape.md, "Start a game"): what you do, what happens, how it's won. Read off the game itself, so whatever's changed in it is said
 // here too, and a kind nobody's thought of yet has its three. Two to four words each: tests/start-board.test.js holds them to it on every kind there is.
 
+/** The people it has you name, where what they do is your score (Pick a few). */
+const summed = (s: Spec) => ((q) => (q?.length === 1 && addsUp(q[0]) ? (q[0] as { pick?: number; settle: { points?: Record<string, number> } }) : null))(s.ask as unknown[] | undefined);
 type Ask = { answer?: string; asked?: string; each?: string; confidence?: unknown };
 /** A question that's more than one guess. */
 const RANKED: Record<string, string> = { order: "Order them", confidence: "Rank them" };
@@ -30,6 +33,7 @@ function first(s: Spec, part: string): string {
       if (!asks.length || asks.every((q) => q.answer === "calls")) return `Make calls${each}`;
       if (asks[0].each === "game") return asks[0].confidence ? "Rank every winner" : asks[0].answer === "overUnder" ? "Guess every total" : "Pick every winner";
       const often = asks.every((q) => q.asked === "once") ? "" : each;
+      if (summed(s)) return `Pick any ${summed(s)!.pick ?? 1}`;
       if (asks[0].answer === "bracket") return "Fill in a bracket";
       if (asks.length === 1 && RANKED[asks[0].answer ?? ""]) return `${RANKED[asks[0].answer!]}${often}`;
       return `${asks.length === 1 ? "One guess" : `${asks.length} guesses`}${often}`;
@@ -49,6 +53,7 @@ function then(s: Spec, sport: string | null): string {
   if (st.by === "place") return st.reverse ? "They go early" : "They stay in";
   if (Array.isArray(st.categories)) return "They fill the stats";
   if (st.by === "stats") return countsOf(sport, st.points)?.name ?? "Fantasy points";
+  if (summed(s)) return countsOf(sport, summed(s)!.settle.points)?.name ?? "Fantasy points";
   if (st.by === "lines") return "Mark it off";
   if (kindOf(s) === "squares") return "The score lands";
   return kindOf(s) === "draft" || kindOf(s) === "pick" ? "Fantasy points" : "See who’s right";

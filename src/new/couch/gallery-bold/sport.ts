@@ -27,48 +27,6 @@ export interface SportView {
   away: Map<string, Spec>;
 }
 
-/** A sport's game types drawn with the show gallery's pictograms, by what they are. */
-export const SPORT_ICON: Record<string, string> = {
-  "sp-league": "fantasy",
-  "sp-points": "fantasy",
-  "sp-bestball": "bestball",
-  "sp-cats": "s-cats",
-  "sp-roto": "s-roto",
-  "sp-guillotine": "guillotine",
-  "sp-keeper": "keeper",
-  "sp-dynasty": "keeper",
-  "sp-auction": "auction",
-  "sp-cap": "cap",
-  "sp-week-draft": "fantasy",
-  "sp-game-draft": "fantasy",
-  "sp-playoff-draft": "trophy",
-  "sp-pickem": "picks",
-  "sp-pickem-team": "picks",
-  "sp-confidence": "confidence",
-  "sp-h2h-pickem": "h2hpicks",
-  "sp-ats": "overunder",
-  "sp-survivor": "pool",
-  "sp-pick-a-few": "objectives",
-  "sp-scorer-pool": "most",
-  "sp-hr-pool": "most",
-  "sp-streak": "lives",
-  "sp-props": "props",
-  "sp-ou": "overunder",
-  "sp-totals": "overunder",
-  "sp-margin": "split",
-  "sp-score": "quote",
-  "sp-first-scorer": "calls",
-  "sp-squares": "s-squares",
-  "sp-bank": "bank",
-  "sp-parlay": "parlay",
-  "sp-bracket": "s-bracket",
-  "sp-cup-bracket": "s-bracket",
-  "sp-weeks": "teams",
-  "sp-live": "livecalls",
-};
-export const sportIcon = (id: string) => SPORT_ICON[id] ?? (id.startsWith("ev-") ? "trophy" : "sheet");
-
-
 /** A sport's categories in its fans' words, the chip saying what its heading says. */
 const CAT_WORDS: Record<string, { short: string; name: string }> = {
   pools: { short: "Pick'em", name: "Pick'em and pools" },

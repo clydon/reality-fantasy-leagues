@@ -1,5 +1,4 @@
-// Dev-only check for Start a game (docs/PLAN-start-a-game-redo.md B1: the bold gallery, src/new/couch/gallery-bold/, for every
-// start; the catalog src/lib/game/start-gallery; the server's src/lib/server/start-spec.ts), against the dev server, on
+// Dev-only check for Start a game (docs/design-round/game-board-shape.md; src/new/start/; the catalog src/lib/game/start-gallery; the server's src/lib/server/start-spec.ts), against the dev server, on
 // new-fixture.js's couch (alex, riley, jordan, sam on ZT Survivor 51's three linked games; results through Episode 5; Episode 6
 // three days out) with the stand-in bot (fake-bot.js, by the x-gys-bot header): no real bot is asked.
 //   API:
@@ -15,18 +14,9 @@
 //   - Play it again's page: `again` gives the old game's rules (`againSpec`, its dates left out);
 //   - a moment added for research from our AI's offer (added-moments: what Describe's "Add it for research" calls), read back
 //     on the page and scored by a game built with it.
-//   In a real browser at --width (390 by default), as jordan: the Games tab's Start a game opens the gallery (Choose a game, the
-//   ready game, the chips, nothing wider than the screen, no yellow before a game's screen); the ready game opens Ready to start and
-//   Start makes it (the toast's Undo, the game's own page), Undo takes it back; a base's screen (How long's cards, the two lock
-//   cards, Make it…, a rule's change screen and Done, the yellow Start alone), Computer players in Who's playing (two, sharp: the
-//   Start bar says them, the game has their seats; offered on a Prediction sheet at either pace, on Prop bets and on Redraft, a
-//   game in stages), and Start on Together (its
-//   pace written live);
-//   saved games (the heart beside Start keeps it on the account, Community and saved games lists it and reopens it for the length
-//   it was saved with, the heart takes it off, a browser's older saves move up once); Include it on an episode on now (the fixture's Episode 6 moved to half an hour ago, then back); Describe (the wait, the result
-//   from the stand-in bot, Start it to Ready to start; words asking for computer players start with them: E1d), leaving it (a See it toast reopens it), and its errors (our AI away with the
-//   words kept, no game in the words, today's asks used); Make it a game chained (a ready show's ?page=make&then=start opens the
-//   gallery). No page errors.
+//   In a real browser at --width (390 by default), as jordan (src/new/start/): a face tapped is the pick and the start, and Undo takes it back; one set up first, with a name and a bot, left on
+//   the wall to pick up again, and started; saved and taken off; words made into a game by the stand-in, left and come back to, and what's said when there's none; your own question; Make it a
+//   game chained. No page errors. (check-start-wall.js looks at the wall itself.)
 //
 //   npm run dev  (or node scripts/lane.js dev; in another terminal)
 //   node scripts/dev-test/check-start-a-game.js <outDir> [--width=390] [--keep] [--api | --browser]
@@ -39,13 +29,12 @@ const fs = require("fs");
 const path = require("path");
 const { Pool } = require("pg");
 const { open, api: signIn, BASE } = require("./browser");
+const Start = require("./start-page");
 const fixture = require("./new-fixture");
 const fakeBot = require("./fake-bot");
 const B = require("../../tests/fixtures/game-words/bank.js");
 const GM = require("../../src/lib/game/start-gallery/index.js");
 const G = require("../../src/lib/game/game-spec/index.js");
-// What Start a game holds back until it plays (flags.ts, TypeScript: read through jiti, as the other dev checks read .ts).
-const FLAGS = require("jiti")(__filename)(path.join(__dirname, "..", "..", "src", "new", "couch", "gallery-bold", "flags.ts"));
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-start-a-game runs against a local database only");
@@ -243,275 +232,157 @@ async function apiHalf(pool, fx, bot) {
 }
 
 async function browserHalf(pool, fx, bot) {
-  const headers = { "x-gys-bot": bot.url };
-  const { page, close } = await open({ user: "zt_nd_jordan", pass: fixture.PASSWORD, width: WIDTH, height: 844, motion: "off", headers, patient: true }); // (taps wait as a person does: browser.js)
-  const errors = [];
-  page.on("pageerror", (e) => errors.push(String(e)));
-  await page.addStyleTag({ content: "nextjs-portal{display:none!important}" }).catch(() => {});
-  const shot = (n) => page.screenshot({ path: path.join(out, `${WIDTH}-${n}.png`) });
-  const sheet = page.locator("[role=dialog][data-open]");
-  const wide = async (where) => {
-    const w = await page.evaluate(() => document.documentElement.scrollWidth);
-    check(w <= WIDTH, `${where}: nothing wider than the screen (${w})`);
-  };
-  /** Yellow buttons on screen (bg-chyron): Start alone, and only once a game is chosen (the step line's lit segment isn't one). */
-  const yellows = () =>
-    page.evaluate(() =>
-      [...document.querySelectorAll("[role=dialog][data-open] button")].filter((el) => {
-        const r = el.getBoundingClientRect();
-        if (!r.width || !r.height || r.top > innerHeight) return false;
-        return getComputedStyle(el).backgroundColor === "rgb(255, 197, 49)";
-      }).length
-    );
   const sid = fx.seasonId;
-  const openSheet = async () => {
+  const { page, close, errors } = await open({ user: "zt_nd_jordan", pass: fixture.PASSWORD, width: WIDTH, height: 844, motion: "off", headers: { "x-gys-bot": bot.url }, patient: true }); // (taps wait as a person does: browser.js)
+  page.setDefaultTimeout(30000);
+  const shot = (n) => page.screenshot({ path: path.join(out, `${WIDTH}-${n}.png`) });
+  const wide = async (where) => check((await page.evaluate(() => document.documentElement.scrollWidth)) <= WIDTH, `${where}: nothing wider than the screen`);
+  const tap = async (sel) => ((el) => el.scrollIntoViewIfNeeded().then(() => el.click()))(page.locator(sel).first());
+  const toast = () => page.locator("[data-toast]").innerText().catch(() => "");
+  const leagues = async () => (await pool.query("SELECT id, name, state FROM leagues WHERE created_by = $1 AND deleted_at IS NULL ORDER BY created_at", [fx.users.jordan])).rows;
+  const wall = async () => {
     await page.goto(`${BASE}/show/${sid}/games`);
-    // Start a game's own entry (the Games tab's Start row, or its first-game button): never What's on's Make a game rows, which
-    // lead the tab while an episode airs and open the watch along (BACKLOG 414).
+    await page.waitForTimeout(1500);
     await require("./show-tab").start(page);
-    await page.locator("[data-gallery=gallery]").waitFor({ timeout: 60000 });
-    await page.waitForTimeout(500);
+    await Start.up(page);
   };
-  const tap = async (sel) => {
-    const el = page.locator(sel).first();
-    await el.scrollIntoViewIfNeeded().catch(() => {});
-    await el.click();
-    await page.waitForTimeout(350);
-  };
-  const leaguesNow = async () => (await pool.query("SELECT id, name, deleted_at, state FROM leagues WHERE couch_id = $1 AND stage_of IS NULL ORDER BY created_at", [fx.couchId])).rows;
-  const toastDone = async () => {
-    await page.locator('[data-toast="done"]').waitFor({ timeout: 20000 });
-    return (await page.locator('[data-toast="done"]').innerText()).replace(/\n/g, " ");
+  const undone = async () => {
+    await page.waitForTimeout(700); // (An Undo takes no tap in its first half second.)
+    await Start.undo(page);
+    await page.waitForFunction(() => /taken back/.test(document.querySelector("[data-toast]")?.textContent || ""), null, { timeout: 15000 }).catch(() => {});
+    await page.waitForURL((u) => !/\/game\//.test(u.pathname), { timeout: 15000 }).catch(() => {}); // (Said a moment before the page it was on has gone.)
   };
 
-  // The gallery: its step line, the ready game, the chips, no yellow yet.
-  await openSheet();
-  const head = await sheet.innerText();
-  // The gallery pass (gallery-pass-shape.md G1, G2): How long, then the tiles in their groups, no chips.
-  const groups = await page.locator("[data-gallery-group]").count();
-  const tiles = await page.locator("[data-gallery-group] [data-gallery-base]").count();
-  check(/Start a game/i.test(head) && groups >= 3 && tiles >= 10 && tiles <= 14 && (await page.locator("[data-gallery-chip]").count()) === 0 && (await page.locator("[data-gallery-howlong]").count()) === 1, `the gallery opens: How long, ${tiles} tiles in ${groups} groups, no chips`);
-  const ready = (await page.locator("[data-gallery-ready-start]").count()) === 1;
-  console.log(`      (${ready ? "a ready game for the next episode" : "no ready game on this season: tonight's Prediction sheet instead"})`);
-  check((await yellows()) === 0, `...no yellow before a game is chosen (${await yellows()})`);
-  await shot("01-gallery");
-  await wide("the gallery");
+  // One tap: the face is the pick and the start.
+  await wall();
+  const n0 = (await leagues()).length;
+  await Start.pick(page, "out", { long: "next" });
+  await shot("01-one-tap");
+  await wide("the page of the one that's tapped");
+  const face = await page.locator("[data-tap]").first().getAttribute("data-tap");
+  await Start.tap(page, face);
+  await page.waitForURL(/\/game\//);
+  const made = (await leagues()).at(-1);
+  check((await leagues()).length === n0 + 1 && JSON.stringify(made.state).includes(face), `a face tapped starts the game with them picked (${made?.name}, ${face})`);
+  check(/your pick/.test(await toast()), "...said, with Undo", await toast());
+  await shot("02-started");
+  await undone();
+  check((await leagues()).length === n0 && !/\/game\//.test(page.url()), "Undo takes it back, and off its page", page.url());
 
-  // The ready game (or tonight's Prediction sheet): Ready to start, then Start, then Undo.
-  const before = (await leaguesNow()).length;
-  if (ready) {
-    await tap("[data-gallery-ready-start]");
-    await page.locator("[data-gallery=done]").waitFor({ timeout: 10000 });
-    check(/Ready to start/.test(await sheet.innerText()) && (await page.locator("[data-gallery-start]").count()) === 1, "the ready game opens Ready to start, its Start bar docked");
-  } else {
-    // How long up front: the next episode, then the sheet opens on it (its own How long says so).
-    await tap('[data-setup-seg=howlong] [data-option="next"]');
-    await tap('[data-gallery-base="sheet"]');
-    await page.locator("[data-gallery=base]").waitFor({ timeout: 10000 });
-    await tap('[data-setup-row="length"]');
-    check((await page.locator("[data-gallery-option=length-next][data-chosen]").count()) === 1, "tonight's Prediction sheet: How long's next episode carried in, Just Episode 6 chosen");
-  }
-  await shot("02-ready");
-  await page.locator("[data-gallery-start]").click();
-  const t1 = await toastDone();
-  await page.waitForURL(/\/game\//, { timeout: 20000 }).catch(() => {});
-  const afterStart = await leaguesNow();
-  check(afterStart.length === before + 1 && /started/.test(t1) && /\/game\//.test(page.url()), `Start makes it and opens its page: "${t1}"`);
-  await shot("03-started");
-  await page.locator('[data-toast="done"] button').click();
-  await page.waitForFunction(() => /taken back/.test(document.querySelector("[data-toast]")?.textContent || ""), null, { timeout: 10000 }).catch(() => {});
-  check(!!(await leaguesNow()).at(-1)?.deleted_at || (await leaguesNow()).length === before, "Undo takes it back");
+  // Set up first: a name of its own, bots beside you, and left half set.
+  await wall();
+  await Start.pick(page, "pool", { long: "next" });
+  await tap("[data-one-name]");
+  await page.locator("[data-name-it] input").fill("Sunday pool");
+  await page.locator("[data-name-it] button[type=submit]").click();
+  await tap('[data-one-page] [data-extra="bot"]');
+  check(/Sunday pool/i.test(await page.locator("[data-one]").innerText()), "its name, changed from the pencil");
+  await Start.back(page);
+  await page.locator('[data-also="resume"]').waitFor();
+  check(/Sunday pool/.test(await page.locator('[data-also="resume"]').innerText()), "back on the wall, it's there to pick up again");
+  await tap('[data-also="resume"]');
+  await page.locator(Start.ONE).last().waitFor();
+  check((await Start.game(page)).bots?.n === 1, "...as it was left, its bot with it");
+  await shot("03-set-up");
+  await Start.begin(page);
+  await page.waitForURL(/\/game\//);
+  const own = (await leagues()).at(-1);
+  check(own.name === "Sunday pool" && own.state.players.some((x) => x.automated), "Start it: by that name as they wrote it, no episode put on it, with a bot in it", own.name);
+  await undone();
 
-  // A base's screen: How long, the two lock cards, Make it…, a rule's change, the one yellow; Start on Together.
-  await openSheet();
-  await tap('[data-gallery-lead="fantasy"], [data-gallery-base="fantasy"]');
-  await page.locator("[data-gallery=base]").waitFor({ timeout: 10000 });
-  await tap('[data-setup-row="length"]');
-  check((await page.locator("[data-gallery-option^=length-]").count()) >= 2, `How long?: ${await page.locator("[data-gallery-option^=length-]").count()} length cards`);
-  await tap('[data-setup-row="pace"]');
-  check((await page.locator("[data-gallery-option=lock-live]").count()) === 1 && (await page.locator("[data-gallery-option=lock-own]").count()) === 1, "Together, or at your own pace?: the two plain cards");
-  // What's held back is what flags.ts holds back (Try it went on with the preview's release, step 15): each shown just when it plays.
-  // Your own moments live in How it scores (opened from its row), no longer a row of their own on the base screen.
-  const held = [["[data-gallery-preview]", FLAGS.TRY_IT, "Try it"], ["[data-gallery-ask]", FLAGS.ASK_FIRST, "Ask the couch first"]];
-  for (const [sel, on, name] of held) check(((await page.locator(sel).count()) > 0) === !!on, `...${name} ${on ? "shown: it plays" : "held back until it plays"}`);
-  check((await yellows()) === 1, `...Start the one yellow (${await yellows()})`);
-  await shot("04-base");
-  await wide("a game's screen");
-  await tap("[data-gallery-option=lock-live]");
-  // The Start bar's line says the stretch and how it locks when it has one; the pace card's choice is what's checked.
-  check((await page.locator("[data-gallery-option=lock-live][data-chosen]").count()) === 1, "Together chosen");
-  // Who's playing sits under More rules when it's folded there (the setup's rows since round e3).
-  if (!(await page.locator("[data-gallery-row=who]").count())) await tap("[data-gallery-row=more]");
-  await tap("[data-gallery-row=who]");
-  await page.locator("[data-gallery=change]").waitFor({ timeout: 10000 });
-  check((await page.locator("[data-gallery-choice]").count()) >= 2, `a rule's change screen: ${await page.locator("[data-gallery-choice]").count()} choices`);
-  // E1a: Computer players in Who's playing: on, two of them, sharp; their controls under the square.
-  await tap('[data-gallery-choice="bot"]');
-  await page.locator('[data-trow="bot"] [data-setup-stepper="n"]').waitFor({ timeout: 5000 }).catch(() => {});
-  await tap('[data-trow="bot"] [data-setup-stepper="n"] button[aria-label^="Raise"]');
-  await tap('[data-trow="bot"] [data-control="level"] [data-option="sharp"]');
-  await page.locator('[data-trow="bot"] [data-setup-stepper="n"]', { hasText: "2" }).waitFor({ timeout: 8000 }).catch(() => {});
-  check((await page.locator('[data-gallery-choice="bot"][data-chosen]').count()) === 1 && /2/.test(await page.locator('[data-trow="bot"] [data-setup-stepper="n"]').innerText()), `Computer players: on, two of them (${await page.locator('[data-gallery-choice="bot"][data-chosen]').count()} chosen, ${JSON.stringify(await page.locator('[data-trow="bot"] [data-setup-stepper="n"]').innerText())}; ${(await page.locator('[data-gallery-choice="bot"]').innerText()).replace(/\n/g, " ")})`);
-  await shot("04b-bots");
-  await tap("[data-gallery-done], [data-sheet-back]");
-  await page.locator("[data-gallery=base]").waitFor({ timeout: 10000 });
-  check(/2 (computer players|bots)/.test(await page.locator("[data-gallery-startbar]").innerText()), `the Start bar says them: ${(await page.locator("[data-gallery-startbar]").innerText()).replace(/\n/g, " · ")}`);
-  const n0 = (await leaguesNow()).length;
-  await page.locator("[data-gallery-start]").click();
-  await toastDone();
-  await page.waitForURL(/\/game\//, { timeout: 20000 }).catch(() => {});
-  const fantasy = (await leaguesNow()).at(-1);
-  const pace = fantasy && fantasy.state && fantasy.state.settings && fantasy.state.settings.pace;
-  check((await leaguesNow()).length === n0 + 1 && pace !== "own", `Start on Together: made, live (${pace ?? "live"})`);
-  const seats = ((fantasy && fantasy.state && fantasy.state.players) || []).filter((x) => x.automated);
-  check(seats.length === 2 && seats.every((x) => x.botLevel === "sharp"), `...with its two computer players, sharp (${seats.map((x) => `${x.name}: ${x.botLevel}`).join(", ")})`);
-  // A Prediction sheet's questions they answer (E1b): offered; a Bingo card's lines they don't play yet: dashed with the reason.
-  await openSheet();
-  await tap('[data-gallery-lead="sheet"], [data-gallery-base="sheet"]');
-  await page.locator("[data-gallery=base]").waitFor({ timeout: 10000 });
-  // At your own pace (where a show's game starts) offered too (E1b's second slice: they answer as they catch up); Together, offered.
-  if ((await page.locator("[data-gallery-option=lock-own][data-chosen]").count()) === 1) {
-    await tap("[data-gallery-row=who]");
-    check((await page.locator('[data-gallery-choice="bot"]:not([data-off])').count()) === 1, "on a Prediction sheet at your own pace, Computer players offered: they answer each week as they catch up");
-    await tap("[data-gallery-done], [data-sheet-back]");
-    await page.locator("[data-gallery=base]").waitFor({ timeout: 10000 });
-  }
-  // (When you play is shut again on the way back from Who's playing.)
-  if (!(await page.locator("[data-gallery-option=lock-live]").count())) await tap("[data-gallery-row=pace]");
-  await tap("[data-gallery-option=lock-live]");
-  await tap("[data-gallery-row=who]");
-  check((await page.locator('[data-gallery-choice="bot"]:not([data-off])').count()) === 1, "on a Prediction sheet played Together, Computer players offered: they answer its questions");
-  // (Prop bets and Redraft went from a show's tiles with the gallery pass: start-gallery/menu.js FOLDS. Bots on them are the engine's: botsFit.)
-  await shot("05-fantasy-page");
-
-  // Saved games on the account: the heart beside Start, the row in Community and saved games, reopened, taken off; and a browser's
-  // saves from before the account kept them move up once.
-  const savedRows = async () => (await pool.query("SELECT key, base, name, length, saved_on FROM saved_games WHERE user_id = $1 ORDER BY created_at", [fx.users.jordan])).rows;
+  // Saved, on the wall by its name, and off again; a browser's older saves move up once.
+  const savedRows = async () => (await pool.query("SELECT key, base, name, length FROM saved_games WHERE user_id = $1 ORDER BY created_at", [fx.users.jordan])).rows;
   await pool.query("DELETE FROM saved_games WHERE user_id = $1", [fx.users.jordan]);
-  await openSheet();
-  await tap('[data-gallery-lead="fantasy"], [data-gallery-base="fantasy"]');
-  await page.locator("[data-gallery=base]").waitFor({ timeout: 10000 });
-  await tap('[data-setup-row="length"]');
-  await tap("[data-gallery-option=length-next]");
-  await tap("[data-gallery-save]");
-  await page.waitForFunction(() => /Saved/.test(document.querySelector("[data-toast]")?.textContent || ""), null, { timeout: 10000 }).catch(() => {});
+  await wall();
+  await Start.pick(page, "pool", { long: "next" });
+  await tap("[data-tail=save]");
+  await page.locator('[data-tail=save][aria-pressed="true"]').waitFor().catch(() => {});
   let rows = await savedRows();
-  check(rows.length === 1 && rows[0].base === "fantasy" && rows[0].length === "one" && /Survivor/.test(rows[0].saved_on), `the heart saves it on the account (${rows.map((r) => `${r.name}, ${r.length}`).join("; ")})`);
-  await shot("05b-saved");
-  await openSheet();
-  const savedTile = '[data-gallery-group="saved"] [data-gallery-base="fantasy"]';
-  await page.locator(savedTile).first().waitFor({ timeout: 10000 }).catch(() => {});
-  check((await page.locator(savedTile).count()) === 1, "...under Saved, at the end of Start a game");
-  await tap(savedTile);
-  await page.locator("[data-gallery=base]").waitFor({ timeout: 10000 }).catch(() => {});
-  await tap('[data-setup-row="length"]');
-  check((await page.locator("[data-gallery-option=length-next][data-chosen]").count()) === 1, "...reopened on its screen, for the length it was saved with");
-  await tap("[data-gallery-save]");
-  await page.waitForFunction(() => /Taken off/.test(document.querySelector("[data-toast]")?.textContent || ""), null, { timeout: 10000 }).catch(() => {});
+  check(rows.length === 1 && rows[0].base === "pool" && rows[0].length === "one", "the heart saves it on the account", JSON.stringify(rows));
+  await wall();
+  check((await page.locator('[data-shelf="saved"] [data-kind]').count()) === 1, "...a cover under Saved");
+  await tap('[data-shelf="saved"] [data-kind]');
+  await page.locator(Start.ONE).last().waitFor();
+  const again = await Start.game(page);
+  check(again.span.from === again.span.to, "...opened for as long as it was saved for", JSON.stringify(again.span));
+  await tap("[data-tail=save]");
+  await page.locator('[data-tail=save][aria-pressed="false"]').waitFor().catch(() => {});
   check((await savedRows()).length === 0, "...and the heart again takes it off");
-  const old = GM.baseSpec(GM.baseById("pool"), { from: 6, to: null }, GM.pageFacts((await (await signIn({ user: "zt_nd_jordan", pass: fixture.PASSWORD })).call("GET", `/api/seasons/${sid}/start?couch=${fx.couchId}&wizard=1`)).body.wizard.page));
-  await page.evaluate((spec) => localStorage.setItem("gys_saved_games", JSON.stringify([{ key: "x", name: "Old pool", base: "pool", spec, length: "season", from: "base", savedAt: new Date().toISOString(), on: "ZT Survivor 51" }])), old);
-  await openSheet();
-  await page.waitForTimeout(1500);
-  rows = await savedRows();
-  const left = await page.evaluate(() => localStorage.getItem("gys_saved_games"));
-  check(rows.length === 1 && rows[0].name === "Old pool" && !left, `a browser's older saves move up to the account once (${rows.map((r) => r.name).join(", ")}; left in the browser: ${left ? "yes" : "no"})`);
-  await pool.query("DELETE FROM saved_games WHERE user_id = $1", [fx.users.jordan]);
 
-  // Include it: the fixture's Episode 6 moved to half an hour ago, then back.
-  const { rows: was } = await pool.query("SELECT premiere_date, air_time, air_tz FROM show_seasons WHERE id = $1", [sid]);
-  await pool.query(
-    `UPDATE show_seasons SET premiere_date = ((now() AT TIME ZONE air_tz) - interval '30 minutes')::date - 35,
-            air_time = ((now() AT TIME ZONE air_tz) - interval '30 minutes')::time WHERE id = $1`,
-    [sid]
-  );
-  try {
-    await openSheet();
-    await tap('[data-gallery-lead="fantasy"], [data-gallery-base="fantasy"]');
-    await page.locator("[data-gallery=base]").waitFor({ timeout: 10000 });
-    await tap('[data-setup-row="length"]');
-    const inc = page.locator("[data-gallery-option=late]");
-    check((await inc.count()) === 1, "Include it: offered while Episode 6 is on");
-    if (await inc.count()) {
-      await tap("[data-gallery-option=late]");
-      await page.waitForFunction(() => document.querySelector("[data-gallery-option=late]")?.hasAttribute("data-chosen"), null, { timeout: 15000 }).catch(() => {});
-      check((await page.locator("[data-gallery-option=late][data-chosen]").count()) === 1, "...chosen, the options read again from the episode on now");
-      await shot("06-include");
-    }
-  } finally {
-    await pool.query("UPDATE show_seasons SET premiere_date = $2, air_time = $3 WHERE id = $1", [sid, was[0].premiere_date, was[0].air_time]);
-  }
-
-  // Describe: the wait, the result, Start it to Ready to start.
-  await openSheet();
+  // Their words, made into a game: the wait, then its own page.
+  const words = async (w) => {
+    await wall();
+    await page.locator("[data-find]").fill(w);
+    await tap("[data-make-it]");
+  };
+  await pool.query("DELETE FROM game_word_asks WHERE user_id = $1", [fx.users.jordan]);
   bot.delayMs = 2500;
-  await page.locator("[data-gallery-say]").fill(g01().words);
-  await tap("[data-gallery-say-go]");
-  await page.locator("[data-gallery-describe=wait]").waitFor({ timeout: 10000 });
-  await shot("07-wait");
-  await page.locator("[data-gallery-describe=result]").waitFor({ timeout: 30000 });
-  check((await page.locator("[data-gallery-heard] mark").count()) > 0, "Describe's result: what we heard, marked");
-  await shot("08-result");
-  await wide("Describe's result");
-  // Start is the game's own Start bar under the answer (Describe's round 3: docs/design-round/describe-choice-check.md): it makes
-  // the game our AI made, as a base's Start does, and Undo takes it back.
-  const had = (await leaguesNow()).length;
-  await tap("[data-gallery-start]");
-  const told = await toastDone().catch(() => "");
-  check((await leaguesNow()).length === had + 1 && /started/.test(told), `...Start it: the game our AI made, started ("${told}")`);
-  await page.locator('[data-toast="done"] button').click().catch(() => {});
-  await page.waitForFunction(() => /taken back/.test(document.querySelector("[data-toast]")?.textContent || ""), null, { timeout: 10000 }).catch(() => {});
-  // E1d: words asking for computer players: our AI's answer has them beside the game, and the game's own screen under the answer
-  // says them on Who's playing (Describe's round 3).
-  await openSheet();
-  await page.locator("[data-gallery-say]").fill(g01().words + BOTS_WORDS);
-  await tap("[data-gallery-say-go]");
-  await page.locator("[data-gallery-describe=result]").waitFor({ timeout: 30000 });
-  const who = (await page.locator('[data-describe-game] [data-gallery-row="who"]').first().locator("xpath=..").innerText().catch(() => "")).replace(/\s+/g, " ");
-  check(/2 (computer players|bots)/.test(who), `...words asking for two computer players: the game's screen has them (${who.slice(0, 160)})`);
+  await words(g01().words);
+  await page.locator("[data-words-page=wait]").waitFor();
+  await shot("04-wait");
+  await page.locator(Start.ONE).last().waitFor({ timeout: 40000 });
+  check((await page.locator("[data-one]").innerText()).includes(g01().words.slice(0, 24)), "words typed and made: its own page, with the words under its name");
+  await shot("05-from-words");
+  await wide("the game made from words");
+  const n1 = (await leagues()).length;
+  await Start.begin(page);
+  await page.waitForURL(/\/game\//);
+  check((await leagues()).length === n1 + 1, "...and Start it makes it");
+  await undone();
+  await words(g01().words + BOTS_WORDS);
+  await page.locator(Start.ONE).last().waitFor({ timeout: 40000 });
+  check((await Start.game(page)).bots?.n === 2, "words that ask for two bots: they're in it");
 
-  // Leaving it: a See it toast.
-  await openSheet();
-  await page.locator("[data-gallery-say]").fill(g01().words);
-  await tap("[data-gallery-say-go]");
-  await page.locator("[data-gallery-describe=wait]").waitFor({ timeout: 10000 });
-  // (A bare tap: browser.js's click waits for the page's reads, and the ask is one: it left after the answer was in.)
-  const bk = await page.locator("[data-sheet-back]").boundingBox();
-  await page.mouse.click(bk.x + bk.width / 2, bk.y + bk.height / 2);
-  await page.waitForFunction(() => /ready/.test(document.querySelector("[data-toast]")?.textContent || ""), null, { timeout: 30000 }).catch(() => {});
+  // Left while it's being made: a toast when it's in, and that opens it.
+  await words(g01().words);
+  await page.locator("[data-words-page=wait]").waitFor();
+  const at = await page.locator("[data-start-back]").last().boundingBox();
+  await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2); // (A bare tap: a patient one waits for the page's reads, and the ask is one.)
   const seeIt = page.locator('[data-toast] button:has-text("See it")');
-  check((await seeIt.count()) === 1, "leaving Describe: a See it toast when it's ready");
+  await seeIt.waitFor({ timeout: 40000 }).catch(() => {});
+  check((await seeIt.count()) === 1, "left while it's being made: said when it's in");
+  await page.waitForTimeout(700);
   await seeIt.click().catch(() => {});
-  await page.locator("[data-gallery-describe=result]").waitFor({ timeout: 15000 }).catch(() => {});
-  check((await page.locator("[data-gallery-describe=result]").count()) === 1, "...See it opens the result");
+  await page.locator(Start.ONE).last().waitFor().catch(() => {});
+  check((await page.locator(Start.ONE).count()) === 1, "...and See it opens its page");
   bot.delayMs = 0;
 
-  // The errors: our AI away, no game in the words, today's asks.
-  await tap("[data-gallery-describe-words-again]");
+  // Nobody to read them, no game in them, and today's used: each says so, with the words kept.
+  const page2 = () => page.locator("[data-start-frame=words]").innerText().catch(() => "");
   bot.down = true;
-  await page.locator("[data-gallery-describe-words]").fill("Something new, please");
-  await tap("[data-gallery-describe-build]");
-  await page.locator("[data-gallery-describe=away]").waitFor({ timeout: 20000 }).catch(() => {});
-  check((await page.locator("[data-gallery-describe=away]").count()) === 1 && (await page.locator("[data-gallery-describe-words]").inputValue()) === "Something new, please", "our AI away: said, the words kept, the closest games by tapping");
-  await shot("09-away");
+  await words("Something new, please");
+  await page.locator("[data-words-page=error]").waitFor({ timeout: 30000 }).catch(() => {});
+  check(/away/i.test(await page2()) && (await page.locator("[data-words]").inputValue()) === "Something new, please", "our AI away: said, the words kept", await page2());
+  await shot("06-away");
   bot.down = false;
-  await tap("[data-gallery-describe-build]");
-  await page.locator("[data-gallery-describe=none]").waitFor({ timeout: 20000 }).catch(() => {});
-  check((await page.locator("[data-gallery-describe=none]").count()) === 1, "no game in the words: said");
+  await page.locator("[data-words-go]").click();
+  await page.locator("[data-words-page=done]").waitFor({ timeout: 30000 }).catch(() => {});
+  check(/another way/i.test(await page2()), "no game in the words: said", await page2());
+  await shot("07-no-game");
   await pool.query("INSERT INTO game_word_asks (user_id, season_id, words) SELECT $1, $2, 'filler' FROM generate_series(1, 10)", [fx.users.jordan, sid]);
-  await page.locator("[data-gallery-describe-words]").fill("Draft 3 each, most points wins");
-  await tap("[data-gallery-describe-build]");
-  await page.locator("[data-gallery-describe=used]").waitFor({ timeout: 20000 }).catch(() => {});
-  check((await page.locator("[data-gallery-describe=used]").count()) === 1, "today's asks used: said");
+  await page.locator("[data-words]").fill("Draft 3 each, most points wins");
+  await page.locator("[data-words-go]").click();
+  await page.waitForFunction(() => /tomorrow/.test(document.querySelector("[data-start-frame=words]")?.textContent || ""), null, { timeout: 30000 }).catch(() => {});
+  check(/tomorrow/i.test(await page2()) && (await page.locator("[data-words-near] [data-kind]").count()) > 0, "today's used: said, with the nearest there are", await page2());
+  await shot("08-used");
   await pool.query("DELETE FROM game_word_asks WHERE user_id = $1 AND words = 'filler'", [fx.users.jordan]);
 
-  // Make it a game, chained: a ready show's page hands off to Start a game. (A tab of its own: closing the page is a step back in a tab with a past,
-  // onto the page before it, where the app itself always comes to it from the show.)
+  // Your own question: nothing to start till it's asked and it's about something our AI looks for.
+  await wall();
+  await page.locator('[data-kinds] [data-kind="own"]').click();
+  await page.locator("[data-own-words]").waitFor();
+  check(!!(await Start.off(page)), "your own question can't start till it's asked");
+  await page.locator("[data-own-words]").fill("Does somebody win a reward challenge?");
+  await tap('[data-lever="own.about"] [data-pick]');
+  check(!(await Start.off(page)) && (await page.locator('[data-one-page] [data-cell="asks"]').count()) === 1, "...asked, it's a game like any other, its block under it", await Start.off(page));
+  await shot("09-own");
+
+  // Make it a game, chained: a ready show's page hands off to Start a game. (A tab of its own: closing the page is a step back in a tab with a past, onto the page before it, where the app
+  // itself always comes to it from the show.)
   const fresh = await page.context().newPage();
   await fresh.goto(`${BASE}/show/${sid}/games?page=make&then=start&couch=${fx.couchId}`);
-  await fresh.locator("[data-gallery]").first().waitFor({ timeout: 30000 }).catch(() => {});
-  const level = await fresh.evaluate(() => document.querySelector("[data-gallery]")?.getAttribute("data-gallery") ?? null);
-  check(!!level, `Make it a game, chained: once the show's a game, Start a game opens on it (at ${level})`);
+  await fresh.locator("[data-wall]").first().waitFor({ timeout: 30000 }).catch(() => {});
+  check((await fresh.locator("[data-wall]").count()) === 1, "Make it a game, chained: once the show's a game, Start a game opens on it");
   await fresh.close();
 
   check(errors.length === 0, "no page errors", errors.slice(0, 3).join(" | "));

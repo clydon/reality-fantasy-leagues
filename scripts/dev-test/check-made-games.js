@@ -79,23 +79,21 @@ async function screens(outDir) {
       await wide("Setup");
 
       await page.goto(`${BASE}/show/${fx.seasonId}/games`);
-      // Start a game (docs/PLAN-start-a-game-redo.md B1): the made-for games are the gallery's ready game and its Community and saved
-      // games (Made for the season), each opening its own screen with its hook.
+      // Start a game: the made-for games are covers like the rest, under a name of their own.
       await require("./show-tab").start(page);
-      await page.locator("[data-gallery=gallery]").waitFor({ timeout: 60000 });
-      const toggle = page.locator("[data-gallery-community-toggle]");
-      if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
-      const made = page.locator("[data-gallery-made] [data-gallery-community-row]");
+      await require("./start-page").up(page);
+      const made = page.locator('[data-shelf="made"] [data-kind]');
       const n = await made.count();
-      check(n > 0 || (await page.locator("[data-gallery-ready-start]").count()) === 1, `the gallery has the made-for games: ${n} in Made for the season, a ready game ${(await page.locator("[data-gallery-ready-start]").count()) ? "too" : "not"}`);
+      check(n > 0, `the wall has the made-for games: ${n} in Made for it`);
       await page.screenshot({ path: `${outDir}/made-gallery-${WIDTH}.png` });
       if (n) {
+        const name = (await made.first().locator("b").first().innerText()).trim();
         await made.first().click();
-        await page.locator("[data-gallery-cgame]").waitFor({ timeout: 10000 });
-        const hook = await page.locator("[data-gallery-cgame] blockquote").innerText().catch(() => "");
-        check(!!hook, `a made game opens its screen with its hook: ${hook}`);
+        await page.locator("[data-one-page]").waitFor({ timeout: 10000 });
+        const said = await page.locator("[data-one]").innerText();
+        check(said.toLowerCase().includes(name.toLowerCase()), `a made game opens its page, by its name: ${name}`, said);
         await page.screenshot({ path: `${outDir}/made-picked-${WIDTH}.png` });
-        await wide("a made game's screen");
+        await wide("a made game's page");
       }
     } finally {
       await close();

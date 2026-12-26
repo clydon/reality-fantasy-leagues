@@ -146,61 +146,6 @@ export function lockWords(airAt: string | null): string | null {
 
 /** A stage's start name in a chip: "the merge", else its name. */
 export const startOf = (st: Stage) => st.start;
-
-// ---------- how long ----------
-
-export interface Length {
-  id: string;
-  label: string;
-  span: Span;
-  ok: boolean;
-  why: string | null;
-  /** The engine's whole reason, said when the dashed chip is tapped. */
-  full: string | null;
-}
-
-/** The lengths a base can take from here, from the show's own stages (the user, 2026-11-17): just the next episode, until each
- *  stage still to come, from it, a middle stage alone, the rest of the season. Each checked by our engine with the base. */
-export function lengthsOf(spec: Spec | null, input: Input, gm: G): Length[] {
-  const { from, stages } = input;
-  const later = stages.filter((s, i) => i > 0 && !(s.at != null && s.at <= from));
-  const out: { id: string; label: string; span: Span }[] = [{ id: "next", label: `Just ${epOf(input, from)}`, span: { from, to: from } }];
-  if (later.length === 1) {
-    out.push({ id: `until:${later[0].id}`, label: `Till ${startOf(later[0])}`, span: { from, to: { phase: later[0].id } } });
-    out.push({ id: `from:${later[0].id}`, label: `From ${startOf(later[0])}`, span: { from: { phase: later[0].id }, to: null } });
-  } else if (later.length > 1) {
-    out.push({ id: `until:${later[0].id}`, label: `Till ${startOf(later[0])}`, span: { from, to: { phase: later[0].id } } });
-    for (let i = 0; i < later.length; i++) {
-      const s = later[i];
-      const next = later[i + 1];
-      out.push(next ? { id: `just:${s.id}`, label: `Just ${startOf(s)}`, span: { from: { phase: s.id }, to: { phase: next.id } } } : { id: `from:${s.id}`, label: `From ${startOf(s)}`, span: { from: { phase: s.id }, to: null } });
-    }
-  }
-  // Most wanted first (the user's U0 rule): the next episode, the season, then the stages.
-  // Step 2.7: a sport's season that goes on into its playoffs, its regular season (the default) and through its final, in place of the
-  // rest of the season; started in the playoffs, through the final alone.
-  const reg = regularTo(input, spec);
-  if (input.playoffs) out.splice(1, 0, ...(reg !== null ? [{ id: "regular", label: "Regular season", span: { from, to: reg } }] : []), { id: "final", label: `Through ${input.playoffs.final}`, span: { from, to: null } });
-  else {
-    out.splice(1, 0, { id: "rest", label: !input.sport && input.total === from ? "The finale" : input.ownPace ? "The whole season" : "The rest of the season", span: { from, to: null } });
-    // The gallery pass (G2): the first view's Next 3, kept on the game's own screen while it differs from the rest.
-    const left = typeof input.total === "number" ? input.total - from + 1 : null;
-    if (!input.sport && (left === null || left > 4)) out.splice(1, 0, { id: "few", label: "The next 3", span: { from, to: from + 2 } });
-  }
-  return out.map((l) => {
-    if (!spec) return { ...l, ok: true, why: null, full: null };
-    // A game in stages runs over its stages (withSpan moves only its first stage's start): any other length would look chosen and
-    // change nothing (the review, B1).
-    if (Array.isArray(spec.stages) && l.id !== "rest") {
-      const full = "A game in stages runs over its own stages";
-      return { ...l, ok: false, why: shortWhy(full), full };
-    }
-    const s = withSpan(spec, l.span);
-    const v = gm.check(s, input.pg);
-    const full = v.ok ? null : v.problems[0] || v.waits[0] || "";
-    return { ...l, ok: v.ok, why: full ? shortWhy(full) : null, full };
-  });
-}
 /** A spec on a span (a game in stages keeps its own; its first stage starts at the span's start). */
 export function withSpan(spec: Spec, span: Span): Spec {
   if (Array.isArray(spec.stages)) {
@@ -226,22 +171,10 @@ export function askedRun(o: { door: "next" | "season" | null; howLong: HowLong["
   if (input.sport) return o.door === "next" ? { from: input.from, to: input.from } : null;
   return o.span || !o.howLong ? null : (howLongOf(input).options.find((x) => x.id === o.howLong)?.span ?? null);
 }
-/** A tile's run on the chosen How long: a game the finale settles (who wins, the final few) runs to it with no end of its own (our
- *  check's rule), so in finale week, when the chosen run is the finale alone, it takes that run open-ended. */
-export function tileRun(spec: Spec | null, run: Span, input: Pick<Input, "from" | "total">): Span {
-  const asks = (spec as { ask?: { settle?: { by?: string; take?: string } }[] } | null)?.ask;
-  const finale = Array.isArray(asks) && asks.some((q) => q.settle?.by === "results" && (q.settle.take === "winner" || q.settle.take === "top"));
-  return finale && run.from === input.total && run.to === input.total ? { from: run.from, to: null } : run;
-}
 /** The length a game is saved with: one episode, a few (Next 3, or until a stage), or the season. */
 export function savedLength(span: Span | undefined, input: Input): "one" | "few" | "season" {
   const id = lengthId(span, input);
   return id === "next" ? "one" : id === "few" || id.startsWith("until:") ? "few" : "season";
-}
-/** The engine's reason, shortened for a chip: its first clause. */
-export function shortWhy(why: string): string {
-  const s = why.replace(/\s*\(.*?\)\s*/g, " ").split(/[:;.]/)[0].trim();
-  return s.length > 44 ? `${s.slice(0, 42).trim()}…` : s;
 }
 /**
  * Step 2.7: where a game's regular season ends on a sport's season that goes on into its playoffs: its last regular episode (the
@@ -275,71 +208,6 @@ export function lengthId(span: Span | undefined, input: Input): string {
   return "custom";
 }
 
-/** The strip: the aired run folded into one cell, the listed episodes with their dates, the rest, the finale; each cell marked when
- *  it's in the game's stretch, the stages over their runs. */
-export interface Cell {
-  key: string;
-  top: string;
-  under: string;
-  aired?: boolean;
-  in: boolean;
-  stage: string | null;
-  gap?: boolean;
-}
-export function stripOf(input: Input, span: Span): { cells: Cell[]; stages: { id: string; label: string; under: string; cells: number }[] } {
-  const { from, aired, listed, stages, total } = input;
-  const at = (id: string) => stages.find((s) => s.id === id)?.at ?? null;
-  const fromN = typeof span.from === "number" ? span.from : at(span.from.phase);
-  const toN = span.to === null ? Infinity : typeof span.to === "number" ? span.to : (() => {
-    const a = at(span.to.phase);
-    return a != null ? a - 1 : -1;
-  })();
-  const waits = typeof span.from === "object" && fromN == null;
-  const inRange = (n: number) => !waits && fromN != null && n >= fromN && n <= toN;
-  const stageOfN = (n: number) => {
-    let s: string | null = stages[0]?.id ?? null;
-    for (const st of stages) if (st.at != null && st.at <= n) s = st.id;
-    return s;
-  };
-  const cells: Cell[] = [];
-  // At your own pace on a season that's aired, the game is those episodes: one cell, in the stretch from where it starts.
-  if (input.ownPace && total != null && aired >= total) {
-    const f = typeof span.from === "number" ? span.from : 1;
-    const t = typeof span.to === "number" ? span.to : total;
-    if (f > 1) cells.push({ key: "before", top: f > 2 ? `1–${f - 1}` : "1", under: "seen", aired: true, in: false, stage: stageOfN(1) });
-    cells.push({ key: "out", top: f === t ? String(f) : `${f}–${t}`, under: "all out", in: true, stage: stageOfN(f) });
-    if (t < total) cells.push({ key: "after", top: t + 1 === total ? String(total) : `${t + 1}–${total}`, under: "not in it", in: false, stage: stageOfN(total) });
-    return { cells, stages: [] };
-  }
-  // Starting on the one begun (Include it's episode on now, a slate's week under way: BACKLOG 383): it's its own cell, in the game.
-  const begun = !input.ownPace && aired > 0 && aired === from;
-  const before = begun ? from - 1 : aired;
-  if (before > 0) cells.push({ key: "aired", top: before > 1 ? `1–${before}` : "1", under: "aired", aired: true, in: false, stage: stageOfN(before) });
-  if (begun) cells.push({ key: `e${from}`, top: epOf(input, from, "col"), under: input.sport ? "under way" : "on now", in: inRange(from), stage: stageOfN(from) });
-  const shown = listed.filter((e) => e.number > (begun ? from : from - 1)).slice(0, begun ? 1 : 2);
-  for (const e of shown) cells.push({ key: `e${e.number}`, top: epOf(input, e.number, "col"), under: shortDate(e.airAt) ?? "date not out", in: inRange(e.number), stage: stageOfN(e.number) });
-  const lastShown = shown.length ? shown[shown.length - 1].number : from - 1;
-  const undated = stages.find((s, i) => i > 0 && s.at == null);
-  const restIn = !waits && (toN === Infinity || toN > lastShown + 1);
-  if (total == null || total - lastShown > 1) {
-    const restStage = undated ? undated.id : stageOfN(lastShown + 1);
-    const laterStart = typeof span.from === "object" && waits;
-    cells.push({ key: "rest", top: "…", under: laterStart ? "waits for it" : "the rest", gap: true, in: restIn || laterStart, stage: restStage });
-  }
-  cells.push({ key: "finale", top: "Finale", under: total ? epOf(input, total, "tag") : "no date", in: toN === Infinity && !waits ? true : waits ? span.to === null : false, stage: stages.length ? stages[stages.length - 1].id : null });
-  const runs: { id: string; label: string; under: string; cells: number }[] = [];
-  for (const c of cells) {
-    const last = runs[runs.length - 1];
-    if (last && last.id === c.stage) last.cells++;
-    else {
-      const st = stages.find((s) => s.id === c.stage);
-      const first = stages[0]?.id === c.stage;
-      runs.push({ id: c.stage ?? "", label: st ? (first ? st.name : `From ${st.start}`) : "", under: st ? (st.now ? "now" : st.at == null ? "no date yet" : epOf(input, st.at, "tag")) : "", cells: 1 });
-    }
-  }
-  return { cells, stages: stages.length > 1 ? runs : [] };
-}
-
 /** How long, up front (the gallery pass, gallery-pass-shape.md G2): the first view's runs, from where the season is. */
 export interface HowLong {
   id: "next" | "few" | "rest";
@@ -367,29 +235,6 @@ export function howLongOf(input: Pick<Input, "from" | "total" | "ep" | "eps" | "
   const rest = left !== null && left <= 4 ? `Last ${left}` : from <= 1 ? "Whole season" : "To the finale";
   options.push({ id: "rest", label: rest, span: { from, to: null }, line: `${epOf(input, from)} to the finale${left ? ` · ${eps(left)}` : ""}` });
   return { options, preset: "rest" };
-}
-
-/** Start's line: the stretch and the first lock ("Episode 9 to the finale · picks by Wed 8 PM"). */
-export function stretchLine(span: Span, input: Input): string {
-  const st = (id: string) => input.stages.find((s) => s.id === id);
-  const f = span.from;
-  const t = span.to;
-  // Round e3x: a sport's season of one game (a game's own) is that game, never "Game 1 to the last game".
-  if (input.sport && input.total === 1 && f === 1) return "One game";
-  const fromWords = typeof f === "number" ? epOf(input, f) : `From ${st(f.phase) ? startOf(st(f.phase)!) : f.phase}`;
-  if (typeof f === "number" && t === f) return `Just ${epOf(input, f)}`;
-  // Finale week: a game the finale settles has no end of its own (tileRun), and it's still the finale alone.
-  if (!input.sport && t === null && f === input.total) return "Just the finale";
-  const toWords = t === null ? "the finale" : typeof t === "number" ? epOf(input, t) : `${st(t.phase) ? startOf(st(t.phase)!) : t.phase}`;
-  return typeof f === "number" ? `${fromWords} to ${toWords}` : `${fromWords} to ${toWords}`;
-}
-
-// ---------- when moves lock ----------
-
-/** What a lock costs someone behind, in one wording for the closed line and the opened choice. */
-export function costWords(m: Pace, b: { name: string; behind: number }, input: Input): string {
-  if (m === "strict") return `${b.name} is ${b.behind} ${b.behind === 1 ? input.ep : input.eps} behind and would choose before seeing ${b.behind === 1 ? "it" : "them"}.`;
-  return `${b.name} is ${b.behind} ${input.eps} behind: they'd have to catch up before ${epOf(input, input.from + 1)} airs, or miss moves.`;
 }
 
 export interface LockState {
@@ -481,7 +326,7 @@ export function baseFor(spec: Spec, bases: Base[], gm: G): Base | null {
     if (rank.race) return by("race");
     if (Array.isArray(rank.cut)) return by("guillotine");
     if (score.by === "place") return by(get.order === "draw" ? "hat" : "outlast");
-    if (count.best) return by(count.best === get.each && get.order === "snake" ? "draft" : "bestball");
+    if (count.best) return by(count.best !== get.each ? "bestball" : get.order === "snake" ? "draft" : "few");
     return by("fantasy");
   }
   if (k === "pick") {

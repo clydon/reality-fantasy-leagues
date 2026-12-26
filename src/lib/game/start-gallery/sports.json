@@ -54,13 +54,13 @@
     },
     {
       "id": "sp-cats", "sports": ["basketball", "baseball", "hockey"], "cat": "fantasy", "on": ["slate"],
-      "name": "Head-to-head categories", "aka": ["H2H categories", "9-cat", "5x5"], "plain": "Win more stat columns than a friend",
+      "name": "Categories", "aka": ["head-to-head categories", "H2H categories", "9-cat", "5x5"], "plain": "Win more stat columns than a friend",
       "about": "Draft a full roster and set your lineup. Each week you face one of the couch across the standard categories, and every category you win counts as a win.",
       "effort": "Set your lineup each day", "len": "Season",
       "spec": { "standard": "categories" },
       "by": {
-        "basketball": { "name": "9-cat head to head", "about": "Draft a full roster and set your lineup. Each week you face one of the couch across nine categories (points, rebounds, assists, steals, blocks, threes, both shooting percentages and turnovers), and every category you win counts as a win." },
-        "baseball": { "name": "5x5 head to head", "about": "Draft a full roster and set your lineup. Each week you face one of the couch across the 5x5: runs, homers, RBI, steals and average for your hitters; wins, saves, strikeouts, ERA and WHIP for your pitchers. Every category you win counts as a win." },
+        "basketball": { "about": "Draft a full roster and set your lineup. Each week you face one of the couch across nine categories (points, rebounds, assists, steals, blocks, threes, both shooting percentages and turnovers), and every category you win counts as a win." },
+        "baseball": { "about": "Draft a full roster and set your lineup. Each week you face one of the couch across the 5x5: runs, homers, RBI, steals and average for your hitters; wins, saves, strikeouts, ERA and WHIP for your pitchers. Every category you win counts as a win." },
         "hockey": { "about": "Draft a full roster and set your lineup. Each week you face one of the couch across ten categories, six for skaters and four for goalies, and every category you win counts as a win." }
       }
     },
@@ -69,12 +69,11 @@
       "name": "Roto", "aka": ["rotisserie", "roto 5x5"], "plain": "Ranked in every stat, all season",
       "about": "Draft a full roster and set your lineup. Every category ranks the whole couch over the season, and your places add up: the most points from them wins.",
       "effort": "Set your lineup each day", "len": "Season",
-      "spec": { "standard": "roto" },
-      "by": { "baseball": { "name": "Roto 5x5" } }
+      "spec": { "standard": "roto" }
     },
     {
       "id": "sp-guillotine", "sports": ["football", "basketball", "baseball", "hockey", "soccer"], "cat": "fantasy", "on": ["slate"],
-      "name": "Guillotine league", "aka": ["chopping block", "elimination league"], "plain": "Lowest score each week is out",
+      "name": "Guillotine", "aka": ["guillotine league", "chopping block", "elimination league"], "plain": "Lowest score each week is out",
       "about": "Draft a team and set your lineup. Each week the lowest score is cut and their players go back up for grabs; the last team standing wins.",
       "effort": "Set your lineup each day", "len": "Season",
       "spec": { "standard": "season", "with": { "rank": { "by": "standing", "cut": [{ "at": { "every": 1 }, "out": 1 }] } } },
@@ -135,8 +134,7 @@
       "name": "Playoff fantasy", "plain": "Draft 8 for the whole playoffs",
       "about": "Before the playoffs start, everyone drafts eight players, and every one of them scores in every playoff game they play. Players on teams that go deep score the most.",
       "effort": "Draft once, then just watch", "len": "Playoffs",
-      "spec": { "standard": "short", "with": { "get": { "each": 8 } } },
-      "by": { "football": { "name": "Playoff challenge" } }
+      "spec": { "standard": "short", "with": { "get": { "each": 8 } } }
     },
     {
       "id": "sp-pickem", "sports": ["football", "basketball", "baseball", "hockey", "soccer"], "cat": "pools", "on": ["slate", "playoffs"],
@@ -148,7 +146,7 @@
     },
     {
       "id": "sp-pickem-team", "sports": ["football", "basketball", "baseball", "hockey", "soccer"], "cat": "pools", "on": ["game"],
-      "name": "Pick'em", "aka": ["pick'em", "who wins"], "plain": "Who wins each of their games",
+      "name": "Who wins", "aka": ["pick'em", "who wins"], "plain": "Who wins each of their games",
       "about": "Before each of their games, pick who wins. A point for every one right (a tie counts for nobody), and the most points wins.",
       "effort": "1 pick a game", "len": "Their games",
       "spec": { "standard": "pickem" },
@@ -164,7 +162,7 @@
     },
     {
       "id": "sp-h2h-pickem", "sports": ["football", "soccer"], "cat": "versus", "on": ["slate"],
-      "name": "Head-to-head pick'em", "plain": "Your picks against a friend's each week",
+      "name": "Pick'em duel", "aka": ["head-to-head pick'em"], "plain": "Your picks against a friend's each week",
       "about": "Pick the winner of every game each week, and face one of the couch: whoever gets more right wins the week. The most wins takes the season.",
       "effort": "A pick for every game", "len": "Season",
       "spec": { "spec": 1, "pool": { "of": "cast", "where": null }, "get": { "by": "none" }, "count": null, "score": { "by": "answers" }, "rank": { "by": "matchups" }, "closes": "start", "ask": [{ "id": "winner", "ask": "Who wins?", "answer": "side", "each": "game", "asked": "each", "points": 1, "settle": { "by": "final", "take": "winner" }, "closes": "start" }] },
@@ -197,15 +195,15 @@
     },
     {
       "id": "sp-scorer-pool", "sports": ["football", "baseball", "hockey", "soccer"], "cat": "pools", "on": ["game"],
-      "name": "Scorer pool", "plain": "Pick 3; a point for every score",
+      "name": "Who'll score", "aka": ["scorer pool"], "plain": "Pick 3; a point for every score",
       "about": "Everyone picks three players in private, and two of you can pick the same one. A point for every time one of yours scores, and the most points wins.",
       "effort": "3 picks, then just watch", "len": "1 game",
       "spec": { "spec": 1, "pool": { "of": "cast", "where": null }, "get": { "by": "draft", "each": 3, "order": "blind", "own": "shared" }, "count": { "all": true }, "score": { "by": "stats", "points": { "G": 1 } }, "rank": { "by": "total" }, "closes": "start" },
       "by": {
-        "football": { "name": "Touchdown pool", "plain": "Pick 3; a point for every touchdown", "about": "Everyone picks three players in private, and two of you can pick the same one. A point for every rushing or receiving touchdown they score, and the most points wins.", "spec": { "spec": 1, "pool": { "of": "cast", "where": null }, "get": { "by": "draft", "each": 3, "order": "blind", "own": "shared" }, "count": { "all": true }, "score": { "by": "stats", "points": { "RTD": 1, "RECTD": 1 } }, "rank": { "by": "total" }, "closes": "start" } },
-        "baseball": { "name": "Homer pick", "plain": "Pick 3 hitters; a point for every homer", "about": "Everyone picks three hitters in private, and two of you can pick the same one. A point for every home run they hit, and the most points wins.", "spec": { "spec": 1, "pool": { "of": "cast", "where": { "positions": ["batters"] } }, "get": { "by": "draft", "each": 3, "order": "blind", "own": "shared" }, "count": { "all": true }, "score": { "by": "stats", "points": { "HR": 1 } }, "rank": { "by": "total" }, "closes": "start" } },
-        "hockey": { "name": "Goal pool", "plain": "Pick 3; a point for every goal" },
-        "soccer": { "name": "Goalscorer pool", "plain": "Pick 3; a point for every goal" }
+        "football": { "name": "Touchdowns", "aka": ["touchdown pool"], "plain": "Pick 3; a point for every touchdown", "about": "Everyone picks three players in private, and two of you can pick the same one. A point for every rushing or receiving touchdown they score, and the most points wins.", "spec": { "spec": 1, "pool": { "of": "cast", "where": null }, "get": { "by": "draft", "each": 3, "order": "blind", "own": "shared" }, "count": { "all": true }, "score": { "by": "stats", "points": { "RTD": 1, "RECTD": 1 } }, "rank": { "by": "total" }, "closes": "start" } },
+        "baseball": { "name": "Home runs", "aka": ["homer pick"], "plain": "Pick 3 hitters; a point for every homer", "about": "Everyone picks three hitters in private, and two of you can pick the same one. A point for every home run they hit, and the most points wins.", "spec": { "spec": 1, "pool": { "of": "cast", "where": { "positions": ["batters"] } }, "get": { "by": "draft", "each": 3, "order": "blind", "own": "shared" }, "count": { "all": true }, "score": { "by": "stats", "points": { "HR": 1 } }, "rank": { "by": "total" }, "closes": "start" } },
+        "hockey": { "name": "Goals", "aka": ["goal pool"], "plain": "Pick 3; a point for every goal" },
+        "soccer": { "name": "Goals", "aka": ["goalscorer pool"], "plain": "Pick 3; a point for every goal" }
       }
     },
     {
@@ -225,7 +223,7 @@
     },
     {
       "id": "sp-props", "sports": ["football", "basketball", "baseball", "hockey", "soccer"], "cat": "predict", "on": ["game"],
-      "name": "Prop sheet", "aka": ["prop bets", "props"], "plain": "Winner, top player, the total",
+      "name": "Three picks", "aka": ["prop sheet", "prop bets", "props"], "plain": "Winner, top player, the total",
       "about": "Three calls before each of their games: who wins, who leads the game in the big stat, and is the total over or under the line. A point for each right.",
       "effort": "3 calls a game", "len": "Their games",
       "spec": { "spec": 1, "pool": { "of": "cast", "where": null }, "get": { "by": "none" }, "count": null, "score": { "by": "answers" }, "rank": { "by": "total" }, "closes": "start", "ask": [
@@ -259,21 +257,21 @@
     },
     {
       "id": "sp-ou", "sports": ["football", "basketball", "baseball", "hockey", "soccer"], "cat": "predict", "on": ["game"],
-      "name": "Over / under", "aka": ["totals", "over under"], "plain": "Over or under the line?",
+      "name": "Over or under", "aka": ["over / under", "totals", "over under"], "plain": "Over or under the line?",
       "about": "Before each of their games, call the total over or under the sportsbook's line, kept from when the pick opens. A point for each right.",
       "effort": "1 call a game", "len": "Their games",
       "spec": { "spec": 1, "pool": { "of": "cast", "where": null }, "get": { "by": "none" }, "count": null, "score": { "by": "answers" }, "rank": { "by": "total" }, "closes": "start", "ask": [{ "id": "total", "ask": "The total: over or under?", "answer": "overUnder", "line": "game", "points": 1, "settle": { "by": "final", "take": "total" }, "asked": "each", "closes": "start" }] }
     },
     {
       "id": "sp-totals", "sports": ["football", "basketball", "baseball", "hockey", "soccer"], "cat": "predict", "on": ["slate", "playoffs"],
-      "name": "Over/under pick'em", "plain": "Over or under, every game",
+      "name": "Every total", "aka": ["over/under pick'em"], "plain": "Over or under, every game",
       "about": "Each week, call every game's total over or under its own line, each kept from when its pick opens. A point for every one right.",
       "effort": "A call for every game", "len": "Season", "lens": { "playoffs": "Playoffs" },
       "spec": { "spec": 1, "pool": { "of": "cast", "where": null }, "get": { "by": "none" }, "count": null, "score": { "by": "answers" }, "rank": { "by": "total" }, "closes": "start", "ask": [{ "id": "total", "ask": "The total: over or under?", "answer": "overUnder", "line": "game", "each": "game", "asked": "each", "points": 1, "settle": { "by": "final", "take": "total" }, "closes": "start" }] }
     },
     {
       "id": "sp-margin", "sports": ["football", "basketball", "baseball", "hockey", "soccer"], "cat": "predict", "on": ["game"],
-      "name": "Winner and margin", "plain": "Who wins, and by how much?",
+      "name": "By how much", "aka": ["winner and margin"], "plain": "Who wins, and by how much?",
       "about": "Before each of their games, pick the winner and guess the margin. A point for the winner, and a point for whoever's closest on the margin.",
       "effort": "2 calls a game", "len": "Their games",
       "spec": { "spec": 1, "pool": { "of": "cast", "where": null }, "get": { "by": "none" }, "count": null, "score": { "by": "answers" }, "rank": { "by": "total" }, "closes": "start", "ask": [
@@ -305,7 +303,7 @@
       "effort": "Take squares once", "len": "1 game",
       "spec": { "standard": "squares" },
       "by": {
-        "football": { "name": "Football squares", "plain": "The Super Bowl party grid" },
+        "football": { "plain": "The Super Bowl party grid" },
         "basketball/mens-college-basketball": { "about": "Take squares on a 10-by-10 grid; the digits are drawn once everyone has theirs. At halftime and at the final, the square matching the two scores' last digits wins." },
         "hockey": { "about": "Take squares on a 10-by-10 grid; the digits are drawn once everyone has theirs. When the 1st and 2nd periods end, and at the final, the square matching the two scores' last digits wins." }
       }
@@ -350,7 +348,7 @@
     },
     {
       "id": "sp-parlay", "sports": ["football", "basketball", "baseball", "hockey", "soccer"], "cat": "bets", "on": ["game"],
-      "name": "Same-game parlay", "aka": ["same-game parlay", "SGP"], "plain": "Both calls right: triple",
+      "name": "Parlay", "aka": ["same-game parlay", "SGP"], "plain": "Both calls right: triple",
       "about": "Before each of their games, call the total over or under the line and who leads the game in the big stat. Get both right and your points triple.",
       "effort": "2 calls a game", "len": "Their games",
       "spec": { "spec": 1, "pool": { "of": "cast", "where": null }, "get": { "by": "none" }, "count": null, "score": { "by": "answers", "parlays": [{ "of": ["total", "top"], "times": 3 }] }, "rank": { "by": "total" }, "closes": "start", "ask": [

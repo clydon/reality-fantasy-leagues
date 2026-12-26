@@ -5,7 +5,7 @@
 //   const Show = require("./show-tab");
 //   await Show.canStart(page)             once Start a game is there to tap
 //   await Show.start(page)                the app's own Start a game, up
-//   await Show.start(page, { kind: "pool", long: "rest" })     by how long (next, few, rest), then a kind (start-gallery's id)
+//   await Show.start(page, { kind: "pool", long: "rest" })     by how long (next, few, rest), then a kind (start-gallery's id): its page (start-page.js has the rest)
 //   await Show.extras(page)               what each episode comes with (bingo, trivia, calls, polls): its page, up
 //   Show.game(page, leagueId)             a game's own line, whichever list it's on: a tap is its page
 //   Show.due(page)                        the button of what's due
@@ -15,13 +15,11 @@ const START = '[data-start-row="start"], [data-start-row="pace"], [data-play-sta
 const canStart = (page, { timeout = 60000 } = {}) => page.locator(START).first().waitFor({ timeout });
 async function start(page, { kind = "every", long = null, timeout = 60000 } = {}) {
   await canStart(page, { timeout });
-  const anew = (await page.locator(START).first().getAttribute("data-start-a-game")) !== null;
   await page.locator(START).first().click({ timeout });
-  if (!anew) return;
-  if (kind === "every") return page.locator("[data-start-every]").first().click({ timeout });
-  await page.locator("[data-start-by-length]").waitFor({ timeout });
-  if (long && (await page.locator(`[data-length="${long}"]`).count())) await page.locator(`[data-length="${long}"]`).click();
-  await page.locator(`[data-start-kind="${kind}"]`).click({ timeout });
+  if (kind === "every") return;
+  const Page = require("./start-page");
+  await Page.up(page, { timeout });
+  await Page.pick(page, kind, { long, timeout });
 }
 
 /** What an episode comes with, whoever plays: a page of its own. (A read-only show's tab, and a sport's, have it in a fold.) */

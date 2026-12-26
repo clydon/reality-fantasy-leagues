@@ -141,12 +141,12 @@ module.exports = (t) => {
     }
     await page.setViewportSize(SHORT);
     await page.click("[data-games-start]");
-    await page.waitForSelector("[data-start-by-length]", { timeout: 30000 }).catch(() => {});
+    await page.waitForSelector("[data-wall]", { timeout: 60000 }).catch(() => {});
     await settled(page);
     await say(page, "16. Games, Start a game");
     await shot(page, "stranger-16-start");
-    ok(/Tonight[^]*Texans at Eagles/.test(await words(page, "[data-start-by-length]")), "Start a game there opens on the game it stands under", await words(page, "[data-start-by-length]"));
-    await page.locator("[data-start-by-length] [data-start-kind]").first().click().catch(() => {});
+    ok(/Texans at Eagles/.test(await words(page, "[data-which-game]")), "Start a game there opens on the game it stands under", await words(page, "[data-which-game]"));
+    await page.locator("[data-kinds] [data-kind]").first().click().catch(() => {});
     await settled(page, 2500);
     await say(page, "16. and the first kind there");
     await shot(page, "stranger-16-start-kind");
