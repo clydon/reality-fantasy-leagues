@@ -3,13 +3,14 @@
 // (scripts/dev-test/board-taps.js), one at a time:
 //   the server takes it; the page it answers with is the block the phone drew; it's one line in Recent changes, in plain words; and its Undo puts the stored game back exactly.
 // Then somebody moves in one of them (their team's in), and it's what it is: nothing but what a game that's on can change is offered, and a tap from before is refused. A player who doesn't run it,
-// and somebody watching, are refused throughout. A game with bots in it: what they'd done is done again by the game as it is now.
+// and somebody watching, are refused throughout. A game with bots in it: what they'd answered is answered again by the game as it is now.
 //   --world: a sport's instead, on sports-cats-world.js's made-up seasons with nothing played yet (up --completed=0 --games=season,night): its kinds (--kinds=sp-league,...), and in one between two
 //   teams whose players there are to pick from.
 //   --look: the page of one of them in a browser at --width x --height: How you win tapped, an extra put in, Advanced opened, a list control, "Saved" and its Undo; pictures in --out.
 //
-//   BASE=http://localhost:3045 node scripts/dev-test/check-fresh-game.js [--kinds=fantasy,outlast] [--each=1] [--world=<world.json>] [--look] [--only=look] [--width=412 --height=844] [--out=<dir>] [--keep]
+//   BASE=http://localhost:3045 node scripts/dev-test/check-fresh-game.js [--kinds=fantasy,outlast] [--each=1] [--world=<world.json>] [--look] [--only=look] [--width=412 --height=844] [--out=<dir>] [--keep] [--here]
 //
+//   --here: no server, the routes in this process (in-process.js): all of it but --look, in a few hundred MB, from a checkout inside another too.
 // Brings new-fixture.js up and takes it down with whatever was started; zt- rows only; refuses a database that isn't local. Never beside another check on that couch. A browser goes through
 // .session-loop/turn.sh.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
@@ -19,8 +20,8 @@ const path = require("path");
 const crypto = require("crypto");
 const { Pool } = require("pg");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src") } });
-const { api, open } = require("./browser");
-const { settings } = require("./board-api");
+const { open } = require("./browser");
+const { callAs, closeHere, settings } = require("./board-api");
 const { tapsOf } = require("./board-taps");
 const { faults } = require("./look-faults");
 const S = require("./board-page");
@@ -124,7 +125,7 @@ async function looks(w, id, name) {
 /** A sport's: each of its kinds started on a season of its league with nothing played, and tapped through. */
 async function sports(pool, world) {
   for (const [name, w] of Object.entries(world.games)) {
-    const call = (await api({ user: Object.values(w.users)[0], pass: fixture.PASSWORD, keep: true })).call;
+    const call = await callAs(Object.values(w.users)[0], fixture.PASSWORD);
     const runs = settings(call, { seasonId: w.seasonId, couchId: w.couchId });
     // (A made-up game has nobody playing in it: this one's given two teams.)
     if (name === "night") await pool.query("UPDATE sports_events f SET teams = $2::jsonb FROM season_events e WHERE e.season_id = $1 AND f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id AND f.provider = 'zt-gb'", [w.seasonId, JSON.stringify([{ id: "16", name: "Minnesota Vikings", abbreviation: "MIN", home: false }, { id: "8", name: "Detroit Lions", abbreviation: "DET", home: true }])]);
@@ -163,7 +164,7 @@ async function sports(pool, world) {
 async function main() {
   const pool = new Pool({ connectionString: DB });
   if (WORLD) {
-    try { await sports(pool, JSON.parse(fs.readFileSync(WORLD, "utf8"))); } finally { await pool.end(); }
+    try { await sports(pool, JSON.parse(fs.readFileSync(WORLD, "utf8"))); } finally { await Promise.all([pool.end(), closeHere()]); }
     console.log(failed ? `\n${failed} FAILED, ${passed} passed` : `\nALL PASS (${passed})`);
     process.exitCode = failed ? 1 : 0;
     return;
@@ -172,7 +173,7 @@ async function main() {
   try {
     const fx = await fixture.up(pool);
     const [sid, couch] = [fx.seasonId, fx.couchId];
-    const as = async (who) => (await api({ user: fixture.username(who), pass: fixture.PASSWORD, keep: true })).call;
+    const as = (who) => callAs(fixture.username(who), fixture.PASSWORD);
     const [alex, riley, casey] = [await as("alex"), await as("riley"), await as("casey")];
     const runs = settings(alex, { seasonId: sid, couchId: couch });
     const o = (await alex("GET", `/api/seasons/${sid}/start?couch=${couch}&wizard=1`)).body;
@@ -200,16 +201,17 @@ async function main() {
       }
 
     if (arg("only", "") !== "look") {
-      // With bots in it: their teams are in at once, and in again by the size the game is now.
-      const id = await begin("fantasy", { bots: 2, level: "normal" });
-      const picks = async () => (await pool.query("SELECT jsonb_array_length(castaway_ids) AS n FROM blind_draft_picks WHERE league_id = $1 ORDER BY 1", [id])).rows.map((r) => r.n);
-      const before = await picks();
-      const g = (await runs.read(id)).body;
-      check(before.length === 2 && g.open["*"] === true, "a bot's team being in is nobody's move", JSON.stringify([before, g.open["*"]]));
-      const each = g.spec.get.each - 1;
-      const r = await runs.tap(id, [{ set: ["size", "each", each] }]);
-      const after = await picks();
-      check(r.status === 200 && after.length === 2 && after.every((n) => n === each), "and it's picked again by the size a team is now", JSON.stringify([r.status, r.body?.error, before, after]));
+      // With bots in it: what they've answered is nobody's move, and they answer again by the game as it is now.
+      const asks = await begin("sheet", { bots: 2, level: "normal" });
+      const answered = async () => [...new Set((await pool.query("SELECT question FROM game_answers WHERE league_id = $1", [asks])).rows.map((r) => r.question))].sort();
+      const [before, first] = [await answered(), (await runs.read(asks)).body];
+      check(before.length > 1 && first.open["*"] === true, "a bot having answered is nobody's move", JSON.stringify([before, first.open["*"]]));
+      const r = await runs.tap(asks, [{ drop: first.spec.ask.findIndex((q) => q.id === before[0]) }]);
+      const after = await answered();
+      check(r.status === 200 && after.length > 0 && !after.includes(before[0]), "and it answers again, what's asked now", JSON.stringify([r.status, r.body?.error, before, after]));
+      await pool.query("DELETE FROM leagues WHERE id = $1", [asks]);
+      const id = await begin("fantasy");
+      const each = (await runs.read(id)).body.spec.get.each;
       // Somebody's team goes in: from here it's a game that's begun.
       const state = await stored(pool, id);
       const me = state.players.find((p) => !p.automated);
@@ -259,7 +261,7 @@ async function main() {
   } finally {
     await b?.close?.();
     if (!args.includes("--keep")) await fixture.down(pool);
-    await pool.end();
+    await Promise.all([pool.end(), closeHere()]);
   }
   console.log(failed ? `\n${failed} FAILED, ${passed} passed` : `\nALL PASS (${passed})`);
   process.exitCode = failed ? 1 : 0;
