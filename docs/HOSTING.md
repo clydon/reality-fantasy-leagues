@@ -1234,12 +1234,17 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **December 26 4:10 PM ET, on the user's yes ("Sports schedule can go live", 4:00 PM) (`77c4658a7`, branch `schedule-two`, no migration): release 5.29, a league's Schedule two across** ([schedule-two-shape.md](design-round/schedule-two-shape.md)). 20 files.
+  Up in 3 seconds, five quiet minutes before, twenty before a kickoff. Types, and the 57 tests that name its files (56 passed, 1 skipped); the whole set had run on the branch.
+  - **Asked of the server:** your team's section reads that one matchup as its own page does (a read each for a team you follow, when the page opens). Nothing new is polled.
+  - **The first package didn't build:** 5.28 had taken out a piece this uses. The check now stops at a type error (it had said so and gone on).
+  - **The way back:** rollback.sh to 5.28.
 - **December 26 3:46 PM ET, under the standing word (`88a4ba996`, branches `games-one` and `found`, migration 0534): release 5.28, one show picker on the Games page, and both pages open to Google** ([PLAN-play.md](PLAN-play.md); [DEPLOY.md](DEPLOY.md)).
   Up in 3 seconds, nobody on for twenty minutes. Looks and words, so types and the tests that name its files: 138, all passed.
   - **A season played back outlives a release:** `what_ifs.shape` says which shape a run is kept in, and one in the shape this release draws is shown whichever release made it. They're still made again after a release, while nobody's here; the card no longer waits for that.
   - **The Caddyfile changed** (`bash scripts/server/caddy.sh --go`, 3:47 PM): `/play` is `party.html`, which may be found; a room's four letters are `rooms.html`, which says it mustn't be, in the page and in a header. In the app, `/join/<code>`, `/signin` and `/start/<n>` say so too: `/join` didn't before.
     `node scripts/dev-test/check-search.js` asks the live site as Googlebot does: all as it should be. Run it after any release that touches these pages, and after caddy.sh.
-  - **The user's own, not done yet:** Google Search Console for the domain (a TXT record at Cloudflare, the sitemap, both pages asked for). Nothing waits on it.
+  - **Google Search Console** (the domain's been verified since October): the sitemap handed in again and both pages asked for, 4:00 PM. The front page was listed already; `/play` was unknown to it.
   - **The way back:** rollback.sh to 5.27 (with the new Caddyfile it hands out `rooms.html` for `/play`, as before, and isn't found).
 - **December 26 3:02 PM ET, under the standing word (`45e22d7bd`, branch `tv-guide`, migration 0533): release 5.27, Home's TV guide shows what's worth watching** ([home-below.md](design-round/home-below.md)). 24 files. 5,705 tests, 5,700 passed and 5 skipped.
   Up in 2 seconds, six quiet minutes before. No game's rules or scores are touched, so the real games weren't compared again.
