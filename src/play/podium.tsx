@@ -1,6 +1,6 @@
 "use client";
 
-// Who won, and the three of them on their steps (docs/design-round/guests-shape.md, the podium): the last page of a game, and of a night kept from one
+// Who won, and whoever came near on their steps (docs/design-round/guests-shape.md, the podium): the last page of a game, and of a night kept from one
 // (src/new/party). Whose each face is, is whoever's drawing it to say (pet.tsx's contexts).
 import type { ReactNode } from "react";
 import type { NightRow } from "../lib/sports/call-points";
@@ -10,12 +10,7 @@ import type { Me } from "./keep";
 import { calledOf } from "./me";
 import { Fit, ordinal } from "./parts";
 import { Pet } from "./pet";
-
-const STAND = [
-  { at: 1, h: 46, face: 78, delay: 350 },
-  { at: 0, h: 104, face: 124, delay: 900 },
-  { at: 2, h: 22, face: 66, delay: 0 },
-];
+import { standsOf } from "./stands";
 
 export function Podium({ rows: table, me, colour, what, game, played, room, note, left = false }: {
   /** Everybody, as the table has them. */
@@ -35,8 +30,7 @@ export function Podium({ rows: table, me, colour, what, game, played, room, note
   left?: boolean;
 }) {
   const you = table.find((r) => r.you)!;
-  const won = table[0];
-  const level = won.place == null;
+  const { stands, more } = standsOf(table);
   const ranked = table.filter((r) => r.place != null).length;
   const field = ((c) => (c === "#cfc8bb" ? "#7c86a3" : c))(colour ?? "#39435a");
   const name = (r: NightRow) => (r.you ? calledOf(me) : r.name);
@@ -58,26 +52,27 @@ export function Podium({ rows: table, me, colour, what, game, played, room, note
           {note}
         </p>
       )}
-      <div className="mx-auto mt-auto flex w-full items-end gap-1.5 pt-6" aria-hidden>
-        {STAND.map((s) => {
-          const r = table[s.at];
-          if (!r || (!level && r.place == null)) return null;
-          // Level with somebody is on the same step as them.
-          const h = STAND.find((x) => x.at === (s.at && table[1]?.place === r.place ? 1 : s.at))!.h;
-          return (
-            <div key={s.at} className="flex min-w-0 flex-1 flex-col items-center overflow-hidden pt-1.5" style={s.at ? undefined : { flex: 1.35 }}>
-              <span className="gl-rise flex w-full flex-col items-center" style={{ animationDelay: `${s.delay}ms` }}>
-                <span className={`play-face block rounded-[3px] ${r.you ? "outline-[3px] outline-offset-2 outline-white" : ""}`}>
-                  <Pet id={r.who} size={s.face} />
-                </span>
-                {s.at > 0 && <b className="mt-2.5 max-w-full truncate text-body font-bold">{name(r)}</b>}
-                <span className={`mt-2 flex w-full flex-col items-center bg-[rgba(6,8,12,.5)] pt-2.5 ${s.at ? "" : "mt-3 shadow-[inset_0_3px_0_#fff]"}`} style={{ height: h + 44 }}>
-                  <b className={s.at ? "type-num gl-30" : "type-score gl-44"}>{r.bank}</b>
-                </span>
+      <div data-stands={stands.length} className="mx-auto mt-auto flex w-full items-end gap-1.5 pt-6" aria-hidden>
+        {stands.map((s) => (
+          <div key={s.row.who} data-stand={s.first ? 1 : (s.row.place ?? "")} className="flex min-w-0 flex-col items-center overflow-hidden pt-1.5" style={{ flex: `${s.wide} 1 0%` }}>
+            <span className="gl-rise flex w-full flex-col items-center" style={{ animationDelay: `${s.delay}ms` }}>
+              <span data-stand-face className={`play-face block rounded-[3px] ${s.row.you ? "outline-[3px] outline-offset-2 outline-white" : ""}`}>
+                <Pet id={s.row.who} size={s.face} />
               </span>
-            </div>
-          );
-        })}
+              {/* One winner's name is the headline over all of it. */}
+              {!s.alone && <b className="mt-2.5 max-w-full truncate text-body font-bold">{name(s.row)}</b>}
+              <span data-stand-step className={`flex w-full flex-col items-center bg-[rgba(6,8,12,.5)] pt-2.5 ${s.alone ? "mt-3" : "mt-2"} ${s.first ? "shadow-[inset_0_3px_0_#fff]" : ""}`} style={{ height: s.h + 44 }}>
+                <b className={s.alone ? "type-score gl-44" : s.first && stands.length < 4 ? "type-score gl-34" : stands.length < 4 ? "type-num gl-30" : "type-num gl-22"}>{s.row.bank}</b>
+              </span>
+            </span>
+          </div>
+        ))}
+        {more > 0 && (
+          <div data-stand-more={more} className="flex min-w-0 flex-1 flex-col items-center pb-3 text-center">
+            <b className="type-num gl-30">+{more}</b>
+            <span className="text-body-small font-semibold">more</span>
+          </div>
+        )}
       </div>
       <p className="mt-3 flex min-h-[58px] items-center gap-3 border-t-[3px] border-white bg-[rgba(6,8,12,.55)] px-3" data-came-in={you.place ?? ""}>
         <Pet id={YOU} size={34} />

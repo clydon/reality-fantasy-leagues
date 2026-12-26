@@ -8,7 +8,11 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronRight, EyeOff, Sofa } from "lucide-react";
 import { readPartyGames, writeHere, type PartyGame } from "../../lib/party";
 import { useHere } from "../here";
+import { Face as Photo } from "../../new/show/parts";
+import { headshotOf } from "../../new/sports/midgame/parts";
 import { Sheet } from "../parts";
+import { Face } from "../pet";
+import { LEAGUE } from "../sports";
 
 const EVERY_MS = 60_000;
 
@@ -104,8 +108,9 @@ function Game({ g, late, head }: { g: PartyGame; late: boolean; head: boolean })
       {g.people.length > 0 && (
         <ul data-couch-people={g.people.length} className="mb-3">
           {g.people.map((p, i) => (
-            <li key={i} className="flex min-h-11 items-center justify-between gap-3 border-b border-border last:border-0">
-              <span className={`type-row min-w-0 truncate font-semibold ${p.bench ? "text-muted-foreground" : ""}`}>
+            <li key={i} className="flex min-h-13 items-center gap-3 border-b border-border last:border-0">
+              <Photo src={p.athlete && headshotOf(LEAGUE, p.athlete)} name={p.name} alt="" aria-hidden className="size-9 flex-none rounded-full" />
+              <span className={`type-row min-w-0 flex-1 truncate font-semibold ${p.bench ? "text-muted-foreground" : ""}`}>
                 {p.name}
                 {p.bench && <span className="type-small ml-2 font-normal">bench</span>}
               </span>
@@ -119,6 +124,7 @@ function Game({ g, late, head }: { g: PartyGame; late: boolean; head: boolean })
           {g.table.map((r, i) => (
             <li key={i} className={`flex min-h-11 items-center gap-3 px-4 ${r.you ? "chosen" : ""}`}>
               <span className="type-num w-5 flex-none text-num-row text-muted-foreground">{r.place}</span>
+              <Face animal={r.face} colour={r.colour} size={28} name={r.name} />
               <b className={`type-row min-w-0 flex-1 truncate ${r.you ? "font-extrabold" : "font-semibold"}`}>{r.you ? "You" : r.name}</b>
               {r.points && <b className="type-num text-num-row flex-none">{r.points}</b>}
             </li>

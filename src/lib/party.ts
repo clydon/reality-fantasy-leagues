@@ -212,10 +212,10 @@ export interface PartyGame {
   place: string | null;
   points: string | null;
   /** Yours who are playing in it, and what each has. */
-  people: { name: string; points: string | null; bench?: true }[];
+  people: { name: string; points: string | null; bench?: true; /** ESPN's id for them, which their picture's found by; null for anybody it hasn't got. */ athlete: string | null }[];
   /** Who you said would win. */
   pick: string | null;
-  table: { place: number; name: string; points: string | null; you?: true }[];
+  table: { place: number; name: string; points: string | null; you?: true; /** What their face is drawn from (lib/faces.ts faceSeed); null: their initial. */ face: string | null; colour: string }[];
   /** Its own page, in the app. */
   href: string;
 }

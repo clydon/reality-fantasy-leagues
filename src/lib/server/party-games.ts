@@ -1,6 +1,8 @@
 import StateLogic from "@/lib/game/state-logic.js";
 import type { GameView } from "@/lib/game/game-view";
+import { BOT_FACE, faceSeed } from "@/lib/faces";
 import { num, ord } from "@/lib/game/glance";
+import { colourOf } from "@/lib/people";
 import type { LeagueState } from "@/lib/game/types";
 import type { PartyGame } from "@/lib/party";
 import { holdingsOf } from "@/lib/sports/holdings";
@@ -9,6 +11,8 @@ import { paths } from "@/new/routes";
 import { gameQuestions } from "./answers";
 import type { SessionUser } from "./auth-helpers";
 import { pool } from "./db";
+import { facesNear } from "./own-face";
+import { providerIdsOf } from "./sports/asks";
 import { LEAGUE_SEASON_JOIN } from "./league-season";
 import { leagueStates } from "./league-states";
 import { gamesHere, viewWithCalls } from "./season-games";
@@ -48,7 +52,7 @@ export async function partyGames(user: SessionUser, league: string, event: strin
     return (from == null || r.episode >= from) && (to == null || r.episode <= to);
   });
   const out = await Promise.all(
-    on.slice(0, MOST).map(async (r): Promise<PartyGame | null> => {
+    on.slice(0, MOST).map(async (r): Promise<Read | null> => {
       try {
         const only = new Set([r.league_id]);
         const teams = (r.teams ?? []).flatMap((t) => (typeof t?.id === "string" && typeof t.name === "string" ? [{ id: t.id, name: t.name }] : []));
@@ -69,7 +73,8 @@ export async function partyGames(user: SessionUser, league: string, event: strin
           const people = holdingsOf(then ?? v, r.episode)
             .filter((p) => p.team && here.has(p.team))
             .sort((a, b) => Number(!!a.bench) - Number(!!b.bench) || (then ? (b.points ?? 0) - (a.points ?? 0) : 0));
-          return { ...base, ...standing(then), people: people.map((p) => ({ name: p.name, points: then && p.points != null ? num(p.points) : null, ...(p.bench && { bench: true as const }) })), pick: null };
+          const ids = await providerIdsOf(states.get(r.league_id) as LeagueState, r.season_id, people.map((p) => p.id)).catch(() => new Map<string, string>());
+          return { ...base, ...standing(then), people: people.map((p) => ({ athlete: /^espn:(\d+)$/.exec(ids.get(p.id) ?? "")?.[1] ?? null, name: p.name, points: then && p.points != null ? num(p.points) : null, ...(p.bench && { bench: true as const }) })), pick: null };
         }
         const q = await gameQuestions(user, r.season_id, r.league_id, r.episode).catch(() => null);
         const side = q ? sideQuestion(q.questions, event) : null;
@@ -84,20 +89,41 @@ export async function partyGames(user: SessionUser, league: string, event: strin
     })
   );
   // What says the most first: a place, then who's playing for you, then a pick.
-  const says = (g: PartyGame) => (g.place ? 2 : 0) + (g.people.length ? 1 : 0);
-  return out.filter((g) => g !== null).sort((a, b) => says(b) - says(a));
+  const says = (g: Read) => (g.place ? 2 : 0) + (g.people.length ? 1 : 0);
+  return faced(user.id, out.filter((g) => g !== null).sort((a, b) => says(b) - says(a)));
+}
+
+/** A game before its people have their faces. */
+type Read = Omit<PartyGame, "table"> & { table: (Omit<PartyGame["table"][number], "face" | "colour"> & { seat: string; userId: string | null; bot: boolean })[] };
+/** Everybody in the tables as the app draws them for this reader: a face each across their couches, on the colour they chose. */
+async function faced(me: string, games: Read[]): Promise<PartyGame[]> {
+  const ids = [...new Set(games.flatMap((g) => g.table.flatMap((r) => r.userId ?? [])))];
+  const [near, { rows }] = await Promise.all([
+    ids.length ? facesNear(me) : null,
+    ids.length ? pool.query<{ user_id: string; face: string | null; colour: string | null }>("SELECT user_id, face, colour FROM user_settings WHERE user_id = ANY($1)", [ids]) : { rows: [] },
+  ]);
+  const own = new Map(rows.map((r) => [r.user_id, r]));
+  return games.map((g) => ({
+    ...g,
+    table: g.table.map(({ seat, userId, bot, ...r }) => ({
+      ...r,
+      face: bot ? BOT_FACE : userId ? faceSeed(userId, near?.drawn.get(userId) ?? own.get(userId)?.face ?? null) : null,
+      // A computer's on a quiet tile, as the app has it.
+      colour: bot ? "var(--secondary)" : colourOf(userId ?? seat, userId ? own.get(userId)?.colour : null),
+    })),
+  }));
 }
 
 /** "A draft · Cardinals at 49ers, Week 12" is a draft: which game it's on is the page it's said on. */
 const plainName = (name: string) => name.replace(/ · [^·]+ at [^·]+$/, "");
 
 /** Where you are in it, with how much, and the table; nothing before anybody has anything. */
-function standing(v: GameView | null): Pick<PartyGame, "place" | "points" | "table"> {
+function standing(v: GameView | null): Pick<Read, "place" | "points" | "table"> {
   const counted = v?.table.some((r) => r.total || (r.record && r.record.wins + r.record.losses + r.record.ties > 0));
   if (!v || !counted) return { place: null, points: null, table: [] };
   // Points are what's said where points are what it goes by.
   const by = !v.categories && !v.weeksWon && !v.table.some((r) => r.record);
-  const said = (r: GameView["table"][number]) => ({ place: r.place, name: r.name, points: by ? num(r.total) : null, ...(r.you && { you: true as const }) });
+  const said = (r: GameView["table"][number]) => ({ seat: r.playerId, userId: r.userId, bot: r.bot, place: r.place, name: r.name, points: by ? num(r.total) : null, ...(r.you && { you: true as const }) });
   const you = v.table.find((r) => r.you) ?? null;
   const top = v.table.slice(0, ROWS);
   return {

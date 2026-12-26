@@ -2,16 +2,18 @@
 // Dev-only: a night kept, walked on phones (docs/PLAN-guests.md, "A night kept" and "The couch line"): the built party page, this PC's own rooms
 // (room-stage.js) and the app beside it at one address, as they are live. The routes by themselves are check-nights.js's.
 //
-//   node scripts/dev-test/check-nights-pages.js [parts: night,account,close,tabs,old,out,line] [--size=412x915] [--shots=<dir>] [--app=http://localhost:3141]
+//   node scripts/dev-test/check-nights-pages.js [parts: night,account,close,tabs,old,out,ties,line] [--tie] [--size=412x915] [--shots=<dir>] [--app=http://localhost:3141]
 //
 //   night    Sam, signed in from the app, hosts; Dana, with no account, comes in by the letters. A game played back to its end: the party has Sam's name and
 //            animal by itself; Dana's phone never asks our server for anything; both last pages; Sam's is kept with no tap; Dana keeps it, and has an account;
 //            Your parties, one opened, one taken out; a room is never told an account
+//            (--tie: Dana and Mo finish level)
 //   account  "I have an account": signed in, and back on the same page with it kept; and from that page, signed in, nothing else of the app's answers
 //   close    the page closed as Keep this night's tapped, and with no signal at the end: opened again, it's one account and one night
 //   tabs     Keep this night in two tabs at once; and two rooms the same evening are two nights
 //   old      the page as it was before this, open while the new one goes up: it plays to its end, and the new one finds the night to keep
 //   out      signed out in the app: the party has forgotten them, and nobody's night is the next person's
+//   ties     Your parties with nights that ended level every way they can: the same place is the same step and size, with a name each
 //   line     the couch line on a live game: two games, one, opened; behind the television; never in a room's messages, and none for somebody with no account
 //
 // Needs: node_modules of this checkout's own (it runs next dev), `npm install` in rooms/ once, .env.local's local database, migrated, and the page built twice:
@@ -30,7 +32,7 @@ const { Pool } = require("pg");
 const HERE = path.join(__dirname, "..", "..");
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
-const PARTS = new Set((args.find((a) => !a.startsWith("--")) ?? "night,account,close,tabs,old,out,line").split(","));
+const PARTS = new Set((args.find((a) => !a.startsWith("--")) ?? "night,account,close,tabs,old,out,ties,line").split(","));
 const [W, H] = arg("size", "412x915").split("x").map(Number);
 const SHOTS = path.resolve(arg("shots", path.join(HERE, ".ui-atlas", "nights")));
 const FRONT = 3373;
@@ -252,7 +254,7 @@ const BEGAN = new Date();
         if (await s.p.locator("[data-end]").count()) break;
         await answer(s.p, k % 3 ? 0 : 1);
         await answer(d.p, k % 2);
-        for (const [i, x] of [mo, bea].entries()) ((c) => c && x.send({ k: "a", q: c.id, a: Object.keys(c.body.odds)[(k + i) % 2], b: [20, 10][i] }))(x.s.calls.at(-1));
+        for (const [i, x] of [mo, bea].entries()) ((c) => c && x.send({ k: "a", q: c.id, a: Object.keys(c.body.odds)[args.includes("--tie") ? (k + i) % 2 : i ? (k + 1) % 2 : Number(k % 3 === 0)], b: [20, 10][i] }))(x.s.calls.at(-1));
         await wait(5_000);
         await s.p.locator("[data-hurry]:not([disabled])").first().evaluate((e) => e.click(), null, { timeout: 25_000 }).catch(() => {});
         if (k === 0) await shot(s.p, "1-playing-signed-in");
@@ -477,6 +479,38 @@ const BEGAN = new Date();
       await s.close();
     });
 
+    await part("ties", async () => {
+      const s = await phone();
+      const who = ["Sam", "Mo", "Bea", "Dana", "Priya", "Gran", "Theo", "BigTuna", "Al"];
+      const [animals, colours] = [["fox", "bear", "penguin", "owl", "tiger", "cat", "wolf", "frog", "bee"], ["#f2804b", "#8db85e", "#5089c9", "#a76bb0", "#e86f9a", "#cfc8bb"]];
+      const nights = { "one-winner": [1, 2, 3, 4], "two-first": [1, 1, 3, 4], "three-first": [1, 1, 1, 4], "two-second": [1, 2, 2, 4], "two-first-two-third": [1, 1, 3, 3], "two-level": [null, null], "four-level": [null, null, null, null], "nine-level": Array(9).fill(null) };
+      let hour = 0;
+      const ids = {};
+      for (const [name, places] of Object.entries(nights)) {
+        const people = places.map((place, i) => ({ name: who[i], animal: animals[i], colour: colours[i % 6], points: place ? 280 - place * 20 : 200, place, ...(i === 0 && { you: true }) }));
+        const night = { letters: "ZZTT", started: Date.now() - ++hour * 3_600_000, at: Date.now(), event, mode: "live", starts: T.back.starts, teams: T.back.teams, score: [31, 30], end: "final", played: true, right: 3, of: 7, best: null, people };
+        ids[name] = (await q("INSERT INTO kept_nights (user_id, letters, started, night, over) VALUES ($1, $2, to_timestamp($3 / 1000.0), $4, true) RETURNING id", [SAM, night.letters, night.started, JSON.stringify(night)]))[0].id;
+      }
+      await signIn(s, "zt_nd_sam");
+      for (const [name, places] of Object.entries(nights)) {
+        await s.p.goto(`${SITE}/parties?page=night&night=${ids[name]}`);
+        await s.p.waitForSelector("[data-stand]", { timeout: 90_000 });
+        await wait(2_200);
+        const at = await s.p.evaluate(() =>
+          [...document.querySelectorAll("[data-stand]")].map((e) => {
+            const [f, b] = [e.querySelector("[data-stand-face]").getBoundingClientRect(), e.querySelector("[data-stand-step]").getBoundingClientRect()];
+            const n = e.querySelector("[data-stand-face] + b");
+            return { place: e.dataset.stand, size: Math.round(f.width), top: Math.round(f.top), step: Math.round(b.top), wide: Math.round(b.width), name: n?.textContent ?? null, cut: f.left < e.getBoundingClientRect().left - 1 || f.right > e.getBoundingClientRect().right + 1 || (n ? n.scrollWidth > n.clientWidth : false) };
+          })
+        );
+        const groups = Object.values(Object.groupBy(at, (x) => x.place));
+        ok(groups.every((g) => new Set(g.map((x) => JSON.stringify([x.size, x.top, x.step, x.wide]))).size === 1), `${name}: the same place is the same height and size`, at);
+        ok(groups.every((g) => g.length === 1 || g.every((x) => x.name)) && !at.some((x) => x.cut), `${name}: a name under each who shares one, and nothing's cut`, at);
+        ok(places.length > 5 || at.length === places.filter((x) => (x ?? 1) <= 3).length, `${name}: everybody who's on it is there`, at.length);
+        await shot(s.p, `30-tie-${name}`);
+      }
+    });
+
     await part("line", async () => {
       const { api } = require("./browser");
       line = await require("./check-couch-line").up(pool, { signedIn: api, into: 50 });
@@ -512,6 +546,8 @@ const BEGAN = new Date();
       await wait(900);
       await shot(s.p, "21-line-two-open");
       ok((await s.p.locator("[data-couch-game]").count()) === 2 && (await s.p.locator("[data-couch-people] li").count()) >= 3 && (await s.p.locator("[data-watch-along]").count()) === 1, "opened in place: both games, Alex's players and the table");
+      const pics = await s.p.evaluate(() => [...document.querySelectorAll("[data-couch-people] img, [data-couch-table] img")].map((i) => [i.src.replace(/^.*\/(?=[^/]+\/[^/]+$)/, "").slice(0, 60), i.complete && i.naturalWidth > 0]));
+      ok(pics.length >= 7 && pics.every(([, here]) => here), "every player has their picture and everybody their face", pics);
       await s.close();
       // One of them only.
       await q("UPDATE leagues SET deleted_at = now() WHERE id = $1", [line.leagueId]);

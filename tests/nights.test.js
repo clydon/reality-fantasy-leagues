@@ -211,6 +211,31 @@ test("only one of our own pages, in a browser, can send one", () => {
   for (const h of [{}, { origin: "null" }, { origin: "https://evil.com" }, { origin: "https://room.gameyourshow.com", "sec-fetch-site": "same-site" }, { origin: "https://www.gameyourshow.com", "sec-fetch-site": "cross-site" }, { origin: "https://www.gameyourshow.com", "content-type": "text/plain" }]) assert.ok(!ownPage(req(h)), JSON.stringify(h));
 });
 
+// ---- the podium ----
+
+test("the same place is the same step and the same size, with a name each, however many have it", () => {
+  const { standsOf } = jiti("../src/play/stands.ts");
+  const of = (...places) => standsOf(places.map((place, i) => ({ who: `p${i}`, name: `P${i}`, you: i === 0, bank: 300 - i, place, right: 0, of: 0 })));
+  const seen = ({ stands }) => stands.map((s) => s.row.who);
+  const same = ({ stands }, ...who) => new Set(stands.filter((s) => who.includes(s.row.who)).map((s) => JSON.stringify([s.h, s.face, s.wide, s.first, s.alone, s.delay]))).size === 1;
+  const plain = of(1, 2, 3, 4);
+  assert.deepEqual([seen(plain), plain.stands.map((s) => s.face), plain.stands.map((s) => s.h)], [["p1", "p0", "p2"], [78, 124, 66], [46, 104, 22]], "nobody level: as it always was");
+  assert.ok(plain.stands[1].alone && !plain.stands[0].alone);
+  const two = of(1, 1, 3);
+  assert.deepEqual(seen(two), ["p0", "p1", "p2"]);
+  assert.ok(same(two, "p0", "p1") && two.stands.every((s) => !s.alone) && two.stands[2].h < two.stands[0].h);
+  const three = of(1, 1, 1, 4);
+  assert.ok(seen(three).length === 3 && same(three, "p0", "p1", "p2") && three.stands[0].face < two.stands[0].face, "three: the same, smaller");
+  const second = of(1, 2, 2, 4);
+  assert.deepEqual(seen(second), ["p1", "p0", "p2"]);
+  assert.ok(same(second, "p1", "p2") && second.stands[1].alone);
+  assert.ok(same(of(1, 2, 3, 3), "p2", "p3"), "and for third, both of them there");
+  for (const n of [2, 3, 5]) assert.ok(same(of(...Array(n).fill(null)), "p0", "p1", "p2", "p3", "p4") && of(...Array(n).fill(null)).stands.length === n, `${n}, all level`);
+  const crowd = of(...Array(9).fill(1), 10);
+  assert.ok(crowd.stands.length === 4 && crowd.more === 5 && same(crowd, "p0", "p1", "p2", "p3") && seen(crowd).includes("p0"), "more than there's room for: how many, and you among them");
+  assert.deepEqual(seen(of(1, 2, null, null)), ["p1", "p0"], "whoever only watched isn't on it");
+});
+
 // ---- what it can reach, and who reads it ----
 
 const files = (dir) => fs.readdirSync(path.join(ROOT, dir), { recursive: true }).map((f) => path.join(dir, String(f)).replace(/\\/g, "/")).filter((f) => /\.(ts|tsx|js)$/.test(f));

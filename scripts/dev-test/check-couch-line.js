@@ -125,6 +125,11 @@ if (require.main === module)
         const hers = draftOf(await ask("jordan", 200));
         check(hers && !hers.people.some((p) => draftOf(mine).people.some((x) => x.name === p.name)), "Jordan's players are Jordan's", hers);
         check(pickOf(early).pick === w.home.name, "the pick says who", pickOf(early));
+        const d = draftOf(mine);
+        check(d.people.every((p) => /^\d+$/.test(p.athlete ?? "")), "each player's found by ESPN's id, for their picture", d.people);
+        const bots = d.table.filter((r) => r.face === "robot").length;
+        check(d.table.every((r) => r.face && r.colour) && bots === 2 && new Set(d.table.filter((r) => r.face !== "robot").map((r) => r.face)).size === 2, "everybody in the table has their face and their colour, and a computer's is a robot's", d.table);
+        check(!/userId|"seat"|zt_nd_\w+@/.test(JSON.stringify(mine)) && !Object.values(ids).some((id) => JSON.stringify(mine).includes(id)), "and nobody's account is in it", mine);
       } else {
         const done = await ask("alex", end, true);
         check(sum(draftOf(early)) < sum(draftOf(done)), "over live, a phone still in the 1st half has what there was then", [draftOf(early), draftOf(done)]);
