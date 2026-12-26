@@ -1234,6 +1234,23 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **December 26 2:12 PM ET, under the standing word (`a8c2d4699`, branch `story-games`, migration 0530): release 5.26, "Will we see it?", the first game for a scripted show** ([PLAN-story-games.md](PLAN-story-games.md)). 110 files, about 4,400 lines in and 260 out. 5,695 tests, 5,689 passed and 5 skipped; one failed only when all run at once, and passed alone ten times of ten.
+  45 real games on a copy, 2,644 reads, every one the same as before the release.
+  - **Five questions an episode**, yes or no, answered before it. The answers come from ChatGPT in one go, or one at a time, or from the couch. A game of one night waits for them before anybody's won, and nobody goes home from a story.
+  - **The migration** adds four tables (`story_questions`, `story_sets`, `story_says`, `story_asks`) and `shows.from_book`, and changes nothing that's there. The backup keeps all but `story_sets`, which is only what the bot's doing just now.
+  - **What it asks of others:** the live bot, at most 15 of these a day over the whole site, out of the same month's allowance as its research (December 26, 9:40 AM, below). An episode's shared questions and answers are asked for once, for everybody on it. Past 15 it's a list that fits any story, somebody's own ChatGPT, or the couch.
+    `STORY_BOT=off` in the server's settings switches the bot's part off. TMDB is asked for a show's keywords, to know whether it's from a book.
+  - To go back: `rollback.sh` to 5.25. The new tables stay, and nothing before it reads them.
+- **December 26 12:37 PM ET, under the standing word (`5773f10cf`, branch `sip`, migration 0531): release 5.25, Take a sip, a game for any show or a live game on television** ([PLAN-show-calls.md](PLAN-show-calls.md), "Take a sip"). 46 files, about 3,400 lines in and 40 out.
+  - **Everybody's dealt something that always happens**; whoever sees it taps it, and somebody drinks. No points, nobody wins, and it's on the night, in no Games tab.
+  - **The migration** adds two tables, `sip_games` and `sip_taps`, and changes nothing that's there. The backup leaves both out on purpose: they're over by the morning.
+  - **What it costs:** an open watch along makes no request of its own for it: the table comes with a show's calls, or with a game's talk. Nothing's looked up and no AI's asked.
+  - To go back: `rollback.sh` to 5.24.2. The two tables stay.
+- **December 26 11:58 AM ET, under the standing word (`4e8a95311`, branch `tiles-5242`, migration 0532): release 5.24.2, a scripted show's episode on Tonight is its name and a picture from it** (the user, of "Harry, Met creature": "That def did not happen"). 13 files of the app, about 130 lines in and 20 out; the rest of it is the drawings of a story's games, and notes.
+  - **The migration** adds `season_episodes.still_url` and `show_seasons.stills_checked_at`. It went out before 0530 and 0531, which add tables of their own, so the order doesn't matter.
+  - **What it asks of others:** TMDB, for a season's episode pictures; where it has none, the TV listing's own small one. Only addresses are kept.
+  - **With it:** a short name keeps its little word ("Met a creature"), a title's nobody's first name, and an hour that's a week off or more is on the line under the title.
+  - To go back: `rollback.sh` to 5.24.1. The columns stay.
 - **December 26 9:37 AM ET, under the standing word (`90d6c9d0c`, branch `costume-safe`, no migration): release 5.24.1, a character's picture never says how the show ends** ([PLAN-getting-it-ready.md](PLAN-getting-it-ready.md), "In costume"). A drama's own wiki pages have its people as
   they are in its finale, so somebody adding its first season would have seen who's there at the end. Only Harry Potter was scripted on the site, and its 13 pictures are the season's own: on a copy, not one changed. 5,655 of 5,656 tests pass (the last is `goes-by`, which trips over other tests' seasons
   when all run at once, and passes alone). Up in 2 seconds, nobody on before. Way back: 5.24.
