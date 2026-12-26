@@ -199,6 +199,8 @@ function spelled(x: string): string[] {
   }
   return out;
 }
+/** One with stars in it, spelled out: "H * * * * r" is one word. */
+const stars = (x: string) => x.replace(/(?<![^\s])[^\s._-](?:[ ._-]+[^\s._-](?![^\s._-]))+/g, (m) => (m.includes("*") || m.includes("#") ? m.replace(/[ ._-]+/g, "") : m));
 /** Bits of a word with spaces put in it: "Hi tl er". */
 function bits(parts: string[]): boolean {
   let run = "";
@@ -228,8 +230,8 @@ const foul = (typed: string, name = false): boolean => {
     words.some((w) => bad(w, name)) ||
     SAYING.test(said) ||
     bits(spoken(x).split(" ").filter(Boolean)) ||
-    starred([...x.toLowerCase()].map((c) => (/[!1|*#_]/.test(c) ? c : (LIKE[c] ?? c))).join(""), name) ||
-    spelled(x).some((w) => bad(w, name) || TIGHT.test(once(w)) || SPELLED.test(w) || hate.some((h) => h.length > 3 && !EITHER.has(h) && (w.endsWith(h) || w.startsWith(h)))) ||
+    [x, stars(x), x.replace(/(\p{L})\1{2,}/gu, "$1")].some((y) => starred([...y.toLowerCase()].map((c) => (/[!1|*#_]/.test(c) ? c : (LIKE[c] ?? c))).join(""), name)) ||
+    spelled(x).some((w) => bad(w, name) || TIGHT.test(once(w)) || TIGHT.test(w) || SPELLED.test(w) || hate.some((h) => h.length > 3 && !EITHER.has(h) && (w.endsWith(h) || w.startsWith(h)))) ||
     // Bits joined by marks ("H.i.t.l.e.r", "Hit-ler") are one word; a name is one, all of it.
     x.split(/\s+/).some((w) => /[a-z][._*#~-]+[a-z]/i.test(w) && bad(plain(w).replace(/ /g, ""), name)) ||
     (name && bad(plain(x).replace(/ /g, ""), true))
