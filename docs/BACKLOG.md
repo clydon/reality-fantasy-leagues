@@ -5168,6 +5168,7 @@ till then. To think about first:
 - **How it would be going, on a sport.** Only a show's season is played back for everybody, so a league's wall says what each kind is and never "Rose'd be 9 and 6", which the drawing has. The engine plays a real week of box scores already
   (`what-if.cjs`, by categories); it needs a season's results handed to it, the kinds a sport's would be, and somewhere to keep them. [M · engine, then the wall]
 - **Start a game itself could say it too:** its wall is the same one, told by its page (`start/on-page.ts`). Left off, since nobody asked for it there. [XS · the user's to say]
+- **Opened straight onto it by somebody here only for a sport,** "Play something new" moves down once their league's next games are in (0.1 to 0.5 of the screen, once; nobody else's page moves). [S]
 - **Several of your games on one matchup are one card,** with what they are in place of the faces: no one of them has the matchup's place. A line each is there if it's wanted. [S]
 
 **1025. A simulated game for somebody watching alone, at their own pace** *(the user, 2026-12-25: "it could be good if you're watching solo on your own pace you can join a simulated game, probably minus their chat")*

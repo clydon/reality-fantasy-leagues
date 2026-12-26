@@ -15,7 +15,8 @@ import { YourGames } from "./your-games";
 // own wall. Finished games are Who's won's.
 
 /** What's on next for somebody here for a sport and no show (sport-first.tsx): not sent with this page, and fetched only for them. */
-const SportFirst = dynamic(() => import("./sport-first").then((m) => m.SportFirst), { loading: () => <div aria-busy className="mx-4 mb-7 h-[180px] animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" /> });
+const SportWaiting = () => <div aria-busy className="mx-4 mb-7 h-[180px] animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" />;
+const SportFirst = dynamic(() => import("./sport-first").then((m) => m.SportFirst), { loading: SportWaiting });
 /** A sport is theirs and no show is, watched or played on. */
 const sportAlone = (home: Home) => home.sports === true && !home.shows.some((s) => s.show.kind !== "sport");
 
@@ -65,7 +66,7 @@ export function GamesPage() {
 
 function TheirSport({ home, couch }: { home: Home; couch: ReturnType<typeof useCurrentCouch> }) {
   const follows = useYourTeams().data;
-  if (!follows) return null;
+  if (!follows) return <SportWaiting />;
   const leagues = [...new Set([...home.shows.flatMap((s) => (s.sportsLeague ? [s.sportsLeague] : [])), ...follows.leagues, ...follows.teams.map((t) => t.league)])];
   return <SportFirst leagues={leagues} couch={couch} />;
 }
