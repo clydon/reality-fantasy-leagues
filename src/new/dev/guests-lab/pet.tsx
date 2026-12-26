@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import { faceUri } from "../../ui/face-art";
+import { animalSrc } from "@/lib/animals";
 import { lookOf } from "./night";
 
 const PHOTO: Record<string, string> = { "g:lena": "/test-art/guests/priya.jpg" };
@@ -22,7 +22,7 @@ export function Pet({ id, size = 34, photo = false, crown = false }: { id: strin
     <span className="relative block flex-none" style={{ width: size, height: size }} data-pet={l.animal} aria-hidden>
       <span className="absolute inset-0 block overflow-hidden rounded-[3px]" style={{ background: l.colour }}>
         {/* eslint-disable-next-line @next/next/no-img-element -- a drawing the app ships, or the lab's stand-in photo */}
-        <img src={(photo && PHOTO[id]) || faceUri(l.animal)} alt="" draggable={false} className="absolute inset-0 size-full object-cover" />
+        <img src={(photo && PHOTO[id]) || animalSrc(l.animal)} alt="" draggable={false} className="absolute inset-0 size-full object-cover" />
       </span>
       {crowned && <Crown size={size} land={crown} />}
     </span>

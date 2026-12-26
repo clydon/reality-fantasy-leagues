@@ -119,6 +119,7 @@ export function InviteWayIn({ code, inv, way, welcome, game }: { code: string; i
               back={{ to: here, error: `${link}${and}error=google` }}
               verified={here}
               signIn={paths.signin(link)}
+              photo={way.signups === "open"}
               onCheck={setCheck}
               onIn={() => {
                 setSignedIn(true);
@@ -172,7 +173,7 @@ export function InviteWayIn({ code, inv, way, welcome, game }: { code: string; i
 
       {/* Back from Google, with no name of theirs yet. */}
       <Sheet open={!named && !!way.me} onOpenChange={() => {}} title="Who are you?" subtitle={sees}>
-        <WhoForm way={way} back={{ to: here, error: here }} verified={here} signIn={paths.signin(link)} onCheck={setCheck} onIn={() => setNamed(true)} />
+        <WhoForm way={way} back={{ to: here, error: here }} verified={here} signIn={paths.signin(link)} photo={way.signups === "open"} onCheck={setCheck} onIn={() => setNamed(true)} />
       </Sheet>
     </div>
   );

@@ -2128,10 +2128,10 @@ export function useFaces(): Map<string, HomeFace> {
   const early = useMemo(() => (me && mine ? new Map<string, HomeFace>([[me.id, mine]]) : NO_FACES), [me, mine]);
   return data ?? early;
 }
-/** `face`: as drawn (an animal or "initial", resolved across your couches: facesOf). */
+/** `face`: as drawn ("own:<code>" or "initial", resolved across your couches: facesOf). */
 type HomeFace = { colour: string | null; picture: number | null; face: string | null };
 const NO_FACES = new Map<string, HomeFace>();
-// Each one's face as drawn (release 1.3: one animal each across everyone near you, lib/faces.ts resolveFaces; the server's
+// Each one's face as drawn (lib/faces.ts resolveFaces, across everyone near you; the server's
 // own-face and profile reads resolve the same people the same way), kept per home read.
 const DRAWN = new WeakMap<Home, Map<string, HomeFace>>();
 function facesOf(h: Home): Map<string, HomeFace> {
@@ -2181,10 +2181,6 @@ export const profileApi = {
     const out = await res.json().catch(() => ({}));
     if (!res.ok) throw Object.assign(new Error(out.error || `Couldn't save (${res.status})`), { status: res.status });
     return out;
-  },
-  removePicture: async (): Promise<void> => {
-    const res = await fetch("/api/me/picture", { method: "DELETE" });
-    if (!res.ok) throw new Error("Couldn't remove it. Try again.");
   },
 };
 
@@ -2252,7 +2248,7 @@ export function useCatalog(enabled = true) {
 export const saveFirstRun = (follows: FirstRunFollow[], teams: { league: string; team?: string }[] = []) => post<{ saved: number }>("/api/me/first-run", { follows, teams });
 export type FirstRunFollow = ({ seasonId: string } | { listing: number } | { name: string }) & { seenThrough: number };
 
-/** The animal and colour a new account was made with, waiting to be let in or not. */
+/** The face and colour a new account was made with, waiting to be let in or not. */
 export const saveWho = (me: { face: string; colour: string }) => post<{ saved: number }>("/api/me/first-run", { follows: [], teams: [], ...me });
 
 /** Early access's two questions (src/lib/server/early-access.ts): their answers (null until said) and the shows they follow. */

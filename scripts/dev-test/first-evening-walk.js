@@ -185,11 +185,11 @@ const WALKS = {
   },
   async play() {
     await signups("open");
-    const x = await phone("play", { kept: { "gys-play:me": JSON.stringify({ animal: "owl", colour: "#5089c9", name: "Theo" }) } });
+    const x = await phone("play", { kept: { "gys-play:me": JSON.stringify({ face: "frog.party.open.tongue", colour: "#5089c9", name: "Theo" }) } });
     await shows(x, [["Survivor", "none"]]);
     await x.at(/start\/2/);
-    await x.see('[data-you="owl"]');
-    ok((await x.p.locator("#you-name").inputValue()) === "Theo", "their name and animal are the ones they played with");
+    await x.see('[data-you="frog.party.open.tongue"]');
+    ok((await x.p.locator("#you-name").inputValue()) === "Theo", "their name and face are the ones they played with");
     const name = tag();
     await who(x, name);
     await x.at(/start\/3/);
@@ -214,7 +214,7 @@ const WALKS = {
     await x.shot("home", { wait: 2500 });
     ok(/with/i.test(await x.p.locator("[data-next-thing] h2").innerText()), "the next thing is a game with them");
     const u = await user(name);
-    ok(u.face === "animal:owl" && u.colour === "#5089c9", "the owl's theirs here too", u);
+    ok(u.face === "own:frog.party.open.tongue" && u.colour === "#5089c9", "the face is theirs here too", u);
     await x.end();
   },
   async game() {

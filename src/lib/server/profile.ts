@@ -3,7 +3,7 @@ import StateLogic from "@/lib/game/state-logic.js";
 import { auth } from "@/lib/auth";
 import { realEmail } from "@/lib/no-email";
 import { isPaletteColour, paletteColour } from "@/lib/people";
-import { choiceOf, isFaceChoice, resolveNear } from "@/lib/faces";
+import { choiceOf, isFaceChoice } from "@/lib/faces";
 import { sharingFrom, SHARE_SWITCHES, type ShareSwitch, type Sharing } from "@/lib/sharing";
 import type { OwnSwitches } from "@/lib/sports/hide";
 import { USERNAME_RULE } from "@/lib/usernames";
@@ -38,15 +38,13 @@ export interface Profile {
   colour: string | null;
   /** Your picture's version (when it was saved, ms), else null. */
   picture: number | null;
-  /** Your face (src/lib/faces.ts, BACKLOG 600): null for your default animal, "initial", or one of the animals (a choice from
-   *  before release 1.3 reads as null: choiceOf). */
+  /** Your face (src/lib/faces.ts): the one you made, null for the one you're dealt (and for an animal from before), or "initial". */
   face: string | null;
-  /** Your face as your couches see it (release 1.3): your default resolved to an animal, one each across your couches. */
+  /** Your face as your couches see it: yours, or the one you're dealt. */
   drawn: string;
-  /** The animal your default would be (the picker's Original): your id's, or the next free one near you. */
-  original: string;
-  /** The animals someone else on one of your couches wears (picked or by default), with whose (the picker shows them taken). */
-  taken: { face: string; userId: string; name: string }[];
+  /** For a page from when everybody was an animal, still open (its picker reads both). Gone when the animals' files go: docs/DEAD-CODE.md. */
+  original: "initial";
+  taken: [];
   /** Results wait for you to reveal them (user_settings.show_results_immediately turned round). */
   hideScores: boolean;
   /** Sports scores too (user_settings.hide_sports_scores, U1's sports slice): a sports game that's begun says only when it started
@@ -98,10 +96,6 @@ export async function readProfile(user: SessionUser): Promise<Profile> {
     readNotify(user.id, isSuperAdminUser(user)),
     facesNear(user.id),
   ]);
-  // Every animal someone else on your couches wears, picked or by default (one each: lib/faces.ts resolveNear; anybody only passing gives way to you).
-  const taken = [...near.drawn].filter(([id, f]) => id !== user.id && f !== "initial" && !near.passing.has(id)).map(([id, face]) => ({ face, userId: id, name: near.names.get(id) ?? "" }));
-  // As you'd be drawn if you'd never picked.
-  const unpicked = (passing: boolean) => [...near.raw].filter(([id]) => near.passing.has(id) === passing).map(([id, face]) => ({ id, face: id === user.id ? null : face }));
   const r = rows[0];
   if (!r) throw new HttpError(404, "No such account");
   const name = (r.name as string | null)?.trim() || (r.username as string);
@@ -111,8 +105,8 @@ export async function readProfile(user: SessionUser): Promise<Profile> {
     picture: r.picture == null ? null : Number(r.picture),
     face: choiceOf(r.face),
     drawn: near.drawn.get(user.id) ?? "initial",
-    original: resolveNear(unpicked(false), unpicked(true)).get(user.id) ?? "initial",
-    taken,
+    original: "initial",
+    taken: [],
     hideScores: !r.immediate,
     hideSportsScores: !!r.sports_hidden,
     ownScores: ownOf(r.own_scores),
@@ -217,17 +211,10 @@ export async function saveSettings(
     sets.push(`colour = $${args.length}`);
   }
   if ("face" in body) {
-    if (!isFaceChoice(body.face)) throw new HttpError(400, "Pick one of the faces, or your initial");
-    // One animal each on a couch (BACKLOG 600; release 1.3): one someone else on one of your couches wears, picked or by default, is
-    // theirs.
-    if (typeof body.face === "string" && body.face !== "initial") {
-      const near = await facesNear(session.user.id);
-      const theirs = [...near.drawn].find(([id, f]) => id !== session.user.id && f === body.face && !near.passing.has(id));
-      if (theirs) throw new HttpError(409, `${near.names.get(theirs[0]) ?? "Someone"} wears that face on your couch. Pick another.`);
-    }
+    if (!isFaceChoice(body.face)) throw new HttpError(400, "That isn't a face we can draw. Make one in Settings.");
     args.push(body.face);
     sets.push(`face = $${args.length}`);
-    // Your face is the one you picked: a picture you'd uploaded goes (the picker says so before you save).
+    // Your face is the one you made: a picture you'd uploaded goes (the page shows you the face in its place before you save).
     await pool.query("DELETE FROM user_pictures WHERE user_id = $1", [session.user.id]);
   }
   if ("hideScores" in body) {

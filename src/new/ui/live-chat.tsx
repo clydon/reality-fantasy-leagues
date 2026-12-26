@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, ChevronUp, X } from "lucide-react";
+import { colourAsText } from "@/lib/people";
 import { pieces, type NameCover } from "./name-cover";
 import { Avatar, usePersonColour } from "./bars";
 
@@ -243,7 +244,7 @@ export function CouchPlate({ userId, name, when, fresh, children }: { userId: st
     <li data-chat-couch className={`${GRID} ${rise(fresh)}`}>
       <Stamp when={when} />
       <span className="min-w-0 rounded-[4px] bg-card px-2.5 py-1.5">
-        <span className="flex items-center gap-1.5 text-[12.5px] font-bold" style={{ color: colour }}>
+        <span className="flex items-center gap-1.5 text-[12.5px] font-bold" style={{ color: colourAsText(colour) }}>
           <Avatar id={userId} name={name} size={20} />
           {name}
         </span>

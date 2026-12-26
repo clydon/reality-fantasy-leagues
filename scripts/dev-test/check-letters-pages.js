@@ -356,7 +356,7 @@ const flat = (t) => t.replace(/\s+/g, " ").trim();
       const ids = Object.fromEntries((await q(`SELECT id, replace(username, 'zt_nd_', '') AS who FROM "user" WHERE username LIKE 'zt\\_nd\\_%'`)).map((r) => [r.who, r.id]));
       const came = [];
       for (const [i, name] of ["Ann", "Ben", "Christopher"].entries()) {
-        const r = await s.app.ask("POST", `/api/letters/${letters}`, { name, animal: ["fox", "cat", "bear"][i] }, { "x-forwarded-for": `10.3.0.${i + 1}` });
+        const r = await s.app.ask("POST", `/api/letters/${letters}`, { name, face: require("./face-of").codeOf(name) }, { "x-forwarded-for": `10.3.0.${i + 1}` });
         const [u] = await q(`SELECT id FROM "user" WHERE name = $1 ORDER BY "createdAt" DESC LIMIT 1`, [name]);
         made.add(u.id);
         came.push({ id: u.id, name, pass: r.json.pass, cookie: r.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ") });

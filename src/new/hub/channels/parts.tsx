@@ -3,7 +3,9 @@
 // Channels' small parts (docs/design-round/hub-channels.md): a small round face, a line of type set to its width, and what's changed since
 // you were last here, which plays once.
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { groundOf } from "@/lib/face/draw";
 import type { Hub, Person } from "@/lib/hub/channels";
+import { inkOn } from "@/lib/people";
 import { useLook } from "../../show/people-look";
 import { columnOf } from "../../ui/column";
 import { faceUri } from "../../ui/face-art";
@@ -27,14 +29,15 @@ export function Face({ p, size = 32, ring, live, className = "" }: { p: Person; 
   const seed = known ? look.face(p.id) : null;
   const edge = ring ?? (p.you ? "you" : "ground");
   return (
-    <span className={`relative inline-block flex-none ${className}`} style={{ width: size, height: size }} data-face-of={p.id} aria-hidden>
+    <span className={`relative inline-block flex-none ${className}`} style={{ width: size, height: size }} data-face-of={p.id} data-seed={seed && !picture ? seed : undefined} aria-hidden>
       {live && <i className="ch-breathe absolute -inset-[5px] rounded-full bg-live/70" />}
       <span
-        className="type-num relative grid size-full place-items-center overflow-hidden rounded-full text-[#121018]"
+        className="type-num relative grid size-full place-items-center overflow-hidden rounded-full"
         style={{
           fontSize: Math.round(size * 0.44),
           // Not known yet: a quiet disc, never a face that guesses (release 1.3).
-          background: known ? look.colour(p.id) : "#2a3140",
+          background: !known ? "#2a3140" : seed && !picture ? groundOf(look.colour(p.id)) : look.colour(p.id),
+          color: inkOn(look.colour(p.id)),
           boxShadow: live ? "0 0 0 2.5px var(--live), 0 3px 10px rgba(0,0,0,.4)" : edge === "you" ? "0 0 0 2.5px #fff, 0 3px 10px rgba(0,0,0,.45)" : edge === "ground" ? "0 0 0 2px rgba(8,10,16,.9), 0 3px 10px rgba(0,0,0,.35)" : undefined,
         }}
       >
@@ -42,8 +45,8 @@ export function Face({ p, size = 32, ring, live, className = "" }: { p: Person; 
           // eslint-disable-next-line @next/next/no-img-element -- their own small picture, kept by the browser for good (?v=)
           <img src={picture} alt="" draggable={false} onError={() => setBroken(picture)} className="size-full object-cover" />
         ) : seed ? (
-          // eslint-disable-next-line @next/next/no-img-element -- a drawing the app ships (a data URL)
-          <img src={faceUri(seed)} alt="" draggable={false} className="absolute inset-[7%] size-[86%]" />
+          // eslint-disable-next-line @next/next/no-img-element -- drawn here (a data URL), nothing fetched
+          <img src={faceUri(seed, look.colour(p.id), size, true)} alt="" draggable={false} className="absolute inset-0 size-full" />
         ) : known ? (
           look.initial(p.id, p.name)
         ) : null}

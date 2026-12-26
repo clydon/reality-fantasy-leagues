@@ -164,7 +164,7 @@ const later = (ms) => void (shift += ms);
     const look = (letters, h = from()) => app.ask("GET", `/api/letters/${letters}`, undefined, h);
     /** Somebody with no account, in by the letters: their own way of asking, and their pass. */
     const comeBy = async (letters, body, h = from()) => {
-      const r = await app.ask("POST", `/api/letters/${letters}`, { pick: "9308", animal: "owl", colour: "#5089c9", ...body }, h);
+      const r = await app.ask("POST", `/api/letters/${letters}`, { pick: "9308", face: "frog.party.open.tongue", colour: "#5089c9", ...body }, h);
       const cookie = r.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
       const id = cookie ? (await q(`SELECT id, username, name FROM "user" WHERE name = $1 ORDER BY "createdAt" DESC LIMIT 1`, [body.name.trim()]))[0] : null;
       if (id) made.push(id.id);
