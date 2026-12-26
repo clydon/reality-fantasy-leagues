@@ -214,7 +214,8 @@ export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?:
   );
 }
 
-/** The graphic a question's on, from behind the field (sports/midgame/midgame.tsx Plate: its own move and shape). */
+/** The graphic a question's on, from behind the field (sports/midgame/midgame.tsx Plate: its own move and shape). As wide as what it's over: stopped short, what was under it showed beside
+ *  it (the user, 2026-12-26: "This gap feels off"). */
 function Plate({ onTall, children }: { onTall: (px: number) => void; children: ReactNode }) {
   const ref = useCallback(
     (el: HTMLDivElement | null) => {
@@ -226,7 +227,7 @@ function Plate({ onTall, children }: { onTall: (px: number) => void; children: R
     [onTall]
   );
   return (
-    <div ref={ref} className="pointer-events-auto relative motion-safe:animate-[mid-in_.42s_cubic-bezier(.16,1,.3,1)_both]" style={{ width: "min(350px, calc(100% - 12px))", filter: "drop-shadow(0 10px 18px rgba(0,0,0,.5))" }}>
+    <div ref={ref} className="pointer-events-auto relative motion-safe:animate-[mid-in_.42s_cubic-bezier(.16,1,.3,1)_both]" style={{ width: "min(560px, calc(100% - 12px))", filter: "drop-shadow(0 10px 18px rgba(0,0,0,.5))" }}>
       <div className="relative bg-plate text-plate-foreground" style={{ clipPath: SLANT }}>
         {children}
       </div>

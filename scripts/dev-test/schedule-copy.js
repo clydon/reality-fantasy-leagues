@@ -3,6 +3,7 @@
 // up. The one thing changed there is whose teams you follow, put back after. For holding a new page beside the old one, run it once on each build.
 //
 //   node scripts/dev-test/schedule-copy.js --db=<local copy> --out=<dir> [--who=1] [--only=before,during] [--width=412] [--height=760]
+//        [--tap='[data-lobby-row]']      a third picture: what a tap on the first of these opens (here, who to watch along with)
 //
 // The situations are SITUATIONS below: the league, the hour it is on the phone, the teams followed, scores held or not, and what else is on the page (a lobby,
 // somebody watching, talk, a game to join). Two pictures each, the first view and the whole page; a line each says how tall the page and its games are, and
@@ -255,6 +256,14 @@ const faults = () => {
           was = is;
         }
         await p.screenshot({ path: path.join(OUT, `${name}.png`) });
+        const tap = arg("tap", "").replace(/^['"]|['"]$/g, "");
+        if (tap && (await p.locator(tap).count())) {
+          await p.locator(tap).first().click();
+          await p.waitForTimeout(1200);
+          await p.screenshot({ path: path.join(OUT, `${name}-tap.png`) });
+          await p.keyboard.press("Escape");
+          await p.waitForTimeout(600);
+        }
         const tall = await p.evaluate(() => document.documentElement.scrollHeight);
         const list = await p.evaluate(() => Math.round(document.querySelector("[data-scores-list]")?.getBoundingClientRect().height ?? 0));
         await p.setViewportSize({ width, height: Math.min(tall, 6000) });
