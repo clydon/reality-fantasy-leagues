@@ -1,7 +1,7 @@
 # Games for a story: the build
 
 The user's yes, 2026-12-26 ("I think agree with your picks. Essentially we can community settle, ask gpt again (or for the first time if it's after the episode), or tap into a question and ask for that one question."). What it looks
-like and why: [design-round/scripted-games-shape.md](design-round/scripted-games-shape.md); the drawings, `src/new/dev/scripted-lab/`. Branch `story-games`. BACKLOG 1085; Take a sip is 1086, built beside it on `sip`.
+like and why: [design-round/scripted-games-shape.md](design-round/scripted-games-shape.md); the drawings, `src/new/dev/scripted-lab/`. Live since 5.26, December 26. BACKLOG 1085; Take a sip is 1086, live since 5.25.
 
 **Settled:** the five are answered a card at a time, then listed; what's ticked is what suits the show; a tie goes to everybody else who's seen that episode. No screen says what ChatGPT can't find.
 
@@ -26,17 +26,22 @@ hands them to the scorer as a fact, and an answer is `{ [question id]: 'yes' | '
 
 What differs from trivia: it's about **this** episode, not the one before; its key arrives after, a question at a time, and can change (a wrong one put right); and it doesn't wait for the episode's results, only for you to have seen it.
 
-**A scripted episode is always one where nobody goes home.** So once it's aired the season's shared `noexit` is recorded by itself (no research, no ask), and the game goes on to the next. Nothing else about a scripted show changes.
+**A scripted episode is always one where nobody goes home,** so no results are ever waited for. Every read of a game that asks these puts on its copy which of the season's episodes have been (`ep.been`, by the clock; `src/lib/server/story-been.ts`), and that
+counts as results having come: the game, whoever's mark it is and the reveal all go on to the next. Never saved.
+
+**It isn't over while its last episode has something open** (`state.storyWaits`, put on the same way): nobody's won till it's known what happened. All of them in ends it; so do two days after the first came in, whatever's still open then, and two weeks where nobody ever asked.
 
 ## What's kept (migration 0530)
 
 | Table | What |
 |---|---|
 | `story_questions` | an episode's five, one set for everybody on that season: the words, whose picture, small or not, out of the book or not, who wrote them; and the answer everybody shares (yes / no, a few words of why, how it was settled) |
+| `story_sets` | our bot's work on an episode's five: being written or answered, till when, and when each was last done. Five out of the book are a set of their own |
 | `story_says` | what somebody who's seen it says they saw: yes, no, not sure. One each |
-| `story_couch` | a couch asking itself about one (who asked, when), and its own word once it's settled: yes, no, or nobody's |
+| `story_asks` | a game's own word on one: its people asked (who asked, when) and what they made of it, or what somebody's own ChatGPT said |
+| `shows.from_book` | whether the show's from a book, as TMDB's keywords have it (the daily listings job); only then can a game ask out of it |
 
-A couch's word wins in its own games; else the shared answer; else it's open. A shared answer is ChatGPT's (ours or somebody's own), or everybody's once five people who saw it have said and two thirds agree.
+A game's own word wins in that game; else the shared answer; else it's open. What comes home by somebody's own link is that game's word, and everybody's once two people's agree. A shared answer is ChatGPT's (ours or somebody's own), or everybody's once five people who saw it have said and two thirds agree.
 
 ## The two ways, and one
 
@@ -45,6 +50,18 @@ A couch's word wins in its own games; else the shared answer; else it's open. A 
 - **Ask the couch**, for everything still open, a card each; or for one. It reaches everybody else who's seen it on Tonight.
 - **The five themselves:** our bot writes them where it may be asked, else somebody's own ChatGPT does, else a list that fits any story, so there are always five and nobody waits.
 
+## Where it's told
+
+| Where | What |
+|---|---|
+| Before you watch | a card a question, then the five listed, yours to change; the same in the game's own page, listed from the start |
+| The reveal | **With some in:** a slide like any game of questions', "3 of 5 right", each one ticked or put right, then the table. **With none in:** it's the last slide, "Did we see it?" and what you said, and the yellow is Get the answers, which opens the page and asks at once. A move that's due waits on Tonight |
+| Tonight | a row under Watch Episode 2, "Get Episode 1's answers", while nobody's asked; gone as soon as any are in. "Rose is asking" over everything, while somebody is |
+| The game's page, the Games tab, Home | nobody's anywhere till something's in: "Answers to come", never "Tied 1st"; an episode with nothing in has a dash, never 0 |
+| One episode's game | the same, and it isn't over till its answers are in; then who won, in the reveal, under Ended with Ep 1, and on Home |
+
+**The book.** "Book spoilers" stands on the game's own page, its page of questions, its line on the Games tab and in Settings; and wherever somebody could come into it (Join, its link, an invite) it says what that means: "Its questions can give away what's ahead in the book."
+
 ## Order
 
 1. The engine: the answer kind, its verdict, points, words, computer players. Unit tests.
@@ -52,7 +69,7 @@ A couch's word wins in its own games; else the shared answer; else it's open. A 
 3. The screens: the cards, the page, the question, the sheet, "Rose is asking". At 412, against the drawings.
 4. Start a game: "What'll happen?" on a scripted show, first; Surprise me.
 5. The book: the choice, the label, the door.
-6. A season played through by three people at their own pace; then out.
+6. A season played through by three people at their own pace; then out. **Live since 5.26, December 26.**
 
 Then, one at a time and each its own release: Every time (with what's counted, above), I think…, The awards, Season calls, Theories.
 
