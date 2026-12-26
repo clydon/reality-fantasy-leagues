@@ -54,6 +54,18 @@ test("a seen box always has something of its night: who left, the standout, who 
   assert.deepEqual([stripBox(6, null, "", null, first).title, stripBox(6, null, "", null, first, { title: "TBA" }).title], ["Episode 6", "Episode 6"]);
 });
 
+test("a story's episode is said by its name, then its write-up's words, never by whoever did most in it", () => {
+  // The user, 2026-12-26, of Harry Potter's first ("Harry, Met creature"): "That def did not happen".
+  const most = { name: "Hal Potts", moment: "Met a creature", momentLong: "Encountered a magical creature" };
+  const about = { name: "Hal Potts", words: { before: "", said: "Hal", after: " gets his letter" } };
+  const t = stripBox(1, [], "", most, first, { about, title: "The Boy Who Lived", story: true });
+  assert.deepEqual([t.kind, t.title, t.label], ["title", "The Boy Who Lived", "Episode 1: “The Boy Who Lived”"]);
+  assert.equal(stripBox(1, [], "", most, first, { about, title: "TBA", story: true }).kind, "about");
+  assert.equal(stripBox(1, [], "", most, first, { story: true }).kind, "standout", "nothing else to say of it");
+  assert.equal(stripBox(1, [out("Hal Potts", 3)], "", most, first, { about, title: "The Boy Who Lived", story: true }).kind, "out", "somebody's gone: that's its news");
+  assert.equal(stripBox(1, [], "", most, first, { about, title: "The Boy Who Lived" }).kind, "standout", "anything else as before");
+});
+
 test("an episode with a write-up and no results stands on the write-up; once its results come, on them", () => {
   const night = { about: { name: "Matthew Finch-Barr", words: { before: "", said: "Matt", after: " got a pass" } }, title: "Shape Up" };
   // No results: nothing says whether anyone left, so nothing does.
@@ -227,6 +239,11 @@ test("the answer: next episode and when, behind, on now, own pace, a drop, the s
   assert.equal(answerOf({ mark: 8, total: 13, complete: false, next: { n: 9, at: tonight, live: true } }, now).big, "Ep 9 · on now");
   assert.deepEqual(answerOf({ mark: 3, total: 8, complete: false, next: null, allOut: true }, now), { big: "5 to watch", door: "Watched Ep 3", after: null });
   assert.equal(answerOf({ mark: 0, total: 8, complete: false, next: null, dropAt: wed }, now).big, "Drops Wed 8 PM");
+  // A week off or more, its day has a date and fills the title: the hour's under it, never its "PM" on a line of its own (the user's phone, 2026-12-26).
+  const far = new Date(2027, 0, 3, 20).getTime();
+  const then = new Date(2026, 11, 26, 11).getTime();
+  assert.deepEqual(answerOf({ mark: 2, total: 8, complete: false, next: { n: 3, at: far, live: false } }, then), { big: "Ep 3 · Sun Jan 3", door: "Watched Ep 2", after: "8 PM · in 8 days" });
+  assert.deepEqual(answerOf({ mark: 0, total: 8, complete: false, next: null, dropAt: far }, then), { big: "Drops Sun Jan 3", door: "You haven't started", after: "8 PM · in 8 days · all 8 at once" });
   assert.deepEqual(answerOf({ mark: 13, total: 13, complete: true, next: null }, now), { big: "Season over", door: "Watched all 13", after: null });
   assert.equal(answerOf({ mark: 0, total: 13, complete: false, next: { n: 1, at: wed, live: false } }, now).big, "Premiere · Wed 8 PM");
   // The finale's been on, nothing left to air, and you've some to go: never "date to come".

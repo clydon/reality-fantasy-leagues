@@ -255,6 +255,8 @@ export interface ListedEpisode {
   airAt: string | null;
   runtimeMin: number | null;
   title: string | null;
+  /** A small picture from it, once it's out. */
+  still: string | null;
 }
 
 /** A season's regular episodes in order (specials carry no number, so they're left out), each with when it airs. */
@@ -269,6 +271,7 @@ export function episodesOf(episodes: TvEpisode[]): ListedEpisode[] {
       airAt: at && !Number.isNaN(at.getTime()) ? at.toISOString() : null,
       runtimeMin: Number.isInteger(e.runtime) && (e.runtime as number) >= 1 && (e.runtime as number) <= 600 ? (e.runtime as number) : null,
       title: e.name?.trim() ? e.name.trim().slice(0, 200) : null,
+      still: /^https:\/\//.test(e.image?.medium ?? "") ? e.image!.medium! : null,
     });
   }
   return [...out.values()].sort((a, b) => a.number - b.number);

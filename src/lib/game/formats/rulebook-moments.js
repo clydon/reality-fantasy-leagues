@@ -370,9 +370,31 @@ function firstWords(s) {
   return t ? t.charAt(0).toUpperCase() + t.slice(1) : '';
 }
 
+// Research's own short name for a moment drops the little words ("Met creature", of "Encountered a magical creature": on Harry Potter's Tonight it read as somebody's name; the user,
+// 2026-12-26). The one its whole name has goes back: "Met a creature", "Found a secret", "Lost her temper". Only before a thing the whole name ends a phrase on, never before a word
+// that describes the next ("Guest complaint", of "Got a guest complaint").
+const LITTLE = /^(a|an|the|his|her|their|its)$/i;
+const plainWord = (w) => w.toLowerCase().replace(/[^\p{L}\p{N}'’-]/gu, '');
+function withLittleWord(short, label) {
+  const w = short.split(/\s+/);
+  const whole = String(label || '').trim().split(/\s+/);
+  if (w.length < 2 || w.some((x) => SMALL.has(x.toLowerCase()) || LITTLE.test(x))) return short;
+  const last = w[w.length - 1];
+  const at = whole.findIndex((x, k) => k > 0 && plainWord(x).startsWith(plainWord(last)));
+  if (plainWord(last).length < 3 || at < 1) return short;
+  const j = [at - 1, at - 2].find((k) => k > 0 && LITTLE.test(whole[k]));
+  const next = whole[at + 1] && plainWord(whole[at + 1]);
+  // What stands between the little word and the thing is what the short one has before it: the phrase starts there. Or it runs on past the thing ("a cold dish"). Or what's before it is no
+  // deed: the whole name has it further on ("Runway reveal", of "Did a costume reveal on the runway").
+  const before = plainWord(w[w.length - 2]);
+  if (j === undefined || (j === at - 2 && plainWord(whole[at - 1]) === before) || (next && !SMALL.has(next) && !/[,;:.]$/.test(whole[at])) || whole.some((x, k) => k > at && plainWord(x) === before)) return short;
+  const said = [...w.slice(0, -1), /^an?$/i.test(whole[j]) ? (/^[aeiou]/i.test(last) ? 'an' : 'a') : whole[j].toLowerCase(), last].join(' ');
+  return said.length <= 24 ? said : short;
+}
+
 function shortOf(m, blocks) {
   const from = m.from || {};
-  if (from.custom) return typeof m.short === 'string' && m.short.trim() ? m.short.trim() : firstWords(m.label);
+  if (from.custom) return typeof m.short === 'string' && m.short.trim() ? withLittleWord(m.short.trim(), m.label) : firstWords(m.label);
   if (from.segment) {
     const suffix = m.id.slice(String(from.segment).length);
     if (suffix === 'GroupWon') {
@@ -448,4 +470,4 @@ function momentsFor(blocks, { includeOff = false, places = includeOff } = {}) {
     });
 }
 
-module.exports = { momentsFor, questionFor, the, WAY_POINTS };
+module.exports = { momentsFor, questionFor, the, WAY_POINTS, withLittleWord };

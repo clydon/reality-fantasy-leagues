@@ -31,8 +31,21 @@ function plainName(name) {
 
 /** Two who play as one ("Erin & Javi": The Amazing Race's teams): never half of them. */
 const PAIR = /^\S.* & \S/;
-/** What a name says by itself: the nickname in quotes in it, else its first word; a team of two's, both. */
-const fromName = (name) => quotedName(name) ?? (PAIR.test(String(name ?? "").trim()) ? String(name).trim() : firstWord(name));
+// A title is nobody's first name ("Dr. Perry Cox" was "Dr." on a card: 2026-12-26): it's said with the surname ("Dr. Cox"), but a relative's, a knight's or a queen's with the first
+// ("Aunt Petunia", "Queen Alicent"). And "The" is half of what somebody's called ("The Janitor").
+const WITH_LAST = /^(?:dr|doctor|prof|professor|mr|mrs|ms|miss|mx|capt|captain|chief|det|detective|agent|officer|sgt|sergeant|lt|lieutenant|col|colonel|gen|general|cmdr|commander|sheriff|deputy|judge|rev|reverend|president|senator|mayor|coach)\.?$/i;
+const WITH_FIRST = /^(?:aunt|auntie|uncle|sir|ser|lady|lord|dame|king|queen|prince|princess|father|sister|brother|nurse)\.?$/i;
+const SUFFIX = /^(?:jr|sr|ii|iii|iv)\.?$/i;
+/** A name with a title in front, as it's said short; null where there's none. */
+function titled(name) {
+  const w = String(name ?? "").trim().split(/\s+/);
+  if (w.length < 2) return null;
+  if (/^the$/i.test(w[0])) return w.join(" ");
+  if (WITH_FIRST.test(w[0])) return `${w[0]} ${w[1]}`;
+  return WITH_LAST.test(w[0]) ? `${w[0]} ${w.slice(1).filter((x) => !SUFFIX.test(x)).pop() ?? w[1]}` : null;
+}
+/** What a name says by itself: the nickname in quotes in it, else its first word (with its title, where it has one); a team of two's, both. */
+const fromName = (name) => quotedName(name) ?? (PAIR.test(String(name ?? "").trim()) ? String(name).trim() : (titled(name) ?? firstWord(name)));
 
 // On a phone a name often arrives alone (a poll's answer, a call, a result's people), so what each season's read says of its people is
 // noted as it arrives, by full name (SeasonHeader.called), as a game's colour is (games.ts markGames). Never on a server, where one

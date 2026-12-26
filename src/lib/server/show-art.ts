@@ -256,6 +256,22 @@ export async function fillSeasonArt(seasonId: string, listingsBase?: string): Pr
   return true;
 }
 
+/** A picture from each episode that's out, from TMDB (780 wide: a tile is 250 of a phone's own pixels, a card 900), over the listing's own small one. How many. */
+export async function fillStills(seasonId: string, listingsBase?: string): Promise<number> {
+  const s = await linkedSeason(seasonId, listingsBase);
+  if (!s || s.kind === "sport" || !tmdbOn()) return 0;
+  const r = s.art_off || !s.tmdb_id ? null : await tmdb<{ episodes?: { episode_number?: number | null; still_path?: string | null }[] | null }>(`/tv/${s.tmdb_id}/season/${tmdbSeason(s)}`);
+  const found = (r?.episodes ?? []).flatMap((e) => (Number.isInteger(e.episode_number) && e.still_path ? [{ n: e.episode_number as number, url: tmdbImage(e.still_path, "w780")! }] : []));
+  if (found.length)
+    await pool.query(
+      `UPDATE season_episodes se SET still_url = x.url FROM jsonb_to_recordset($2::jsonb) AS x(n int, url text)
+        WHERE se.season_id = $1 AND se.number = x.n AND se.still_url IS DISTINCT FROM x.url`,
+      [seasonId, JSON.stringify(found)]
+    );
+  await pool.query("UPDATE show_seasons SET stills_checked_at = now() WHERE id = $1", [seasonId]);
+  return found.length;
+}
+
 // ---------- cast photos ----------
 
 /** TMDB's cast of a season (hosts and guests left out). */
@@ -588,6 +604,8 @@ export interface ArtSweep {
   shows: number;
   seasons: number;
   photos: number;
+  /** Episodes with a picture from them. */
+  stills?: number;
 }
 
 /**
@@ -632,6 +650,14 @@ export async function sweepArt(listingsBase?: string): Promise<ArtSweep> {
     [RECHECK_DAYS]
   );
   for (const c of casts) out.photos += (await fillCastPhotos(c.id, listingsBase)).found;
+  // A picture from each episode: the seasons somebody follows first, one on now again every day (its newest has one by the morning after).
+  const { rows: stills } = await pool.query(
+    `SELECT ss.id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id
+      WHERE s.archived = false AND NOT s.art_off AND s.kind NOT IN ('sport', 'talk') AND ss.premiere_date <= current_date
+        AND (ss.stills_checked_at IS NULL OR (ss.status <> 'completed' AND ss.stills_checked_at < now() - interval '20 hours'))
+      ORDER BY EXISTS (SELECT 1 FROM show_follows f WHERE f.season_id = ss.id AND f.following) DESC, ss.stills_checked_at NULLS FIRST, ss.premiere_date DESC LIMIT 12`
+  );
+  if (tmdbOn()) for (const x of stills) out.stills = (out.stills ?? 0) + (await fillStills(x.id, listingsBase).catch(() => 0));
   return out;
 }
 

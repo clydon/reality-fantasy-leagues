@@ -66,6 +66,10 @@ export interface Lab {
   about: Record<number, { name: string; photo: string | null; words: BoxWords }>;
   /** People usually leave this show, by what you've seen of it: a night nobody did is worth saying. */
   leaves: boolean;
+  /** A story (its people are characters somebody plays): its episodes are said by their names and a picture from them, never by whoever did most. */
+  story: boolean;
+  /** Each seen episode's own picture, where its listing has one. */
+  stills: Record<number, string>;
 }
 
 const castOf = (play: GameView[] | null, stats: CastStat[] | null, tribes: Map<string, string | null>): LabCast[] => {
@@ -160,6 +164,8 @@ export function labOf(show: ShowData, now = Date.now(), forced?: Stage | null, e
     standouts: standoutsOf(extra.book ?? null, n ?? 0),
     about: aboutsOf(seen, extra.book?.cast ?? extra.stats ?? cast),
     leaves: usuallyLeave(seen),
+    story: (extra.book?.cast ?? extra.stats ?? []).some((c) => !!c.bio?.playedBy),
+    stills: Object.fromEntries(seen.flatMap((e) => (e.still ? [[e.number, e.still] as const] : []))),
   };
 }
 

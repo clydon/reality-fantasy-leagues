@@ -10,5 +10,5 @@ export function calledOf(c: { name: string; goesBy?: string | null } | null | un
 export function quotedName(name: string | null | undefined): string | null;
 /** A name without the nickname in it ("Chris Tamburello"). */
 export function plainName(name: string | null | undefined): string;
-/** What a name says by itself, whatever anyone has said they go by: the nickname in quotes in it, else its first word. */
+/** What a name says by itself, whatever anyone has said they go by: the nickname in quotes in it, else its first word, with its title where it has one ("Dr. Cox"). */
 export function fromName(name: string | null | undefined): string;

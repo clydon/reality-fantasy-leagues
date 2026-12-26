@@ -62,6 +62,8 @@ export interface EpisodeRow extends Partial<Omit<EpisodeSeen, "number" | "stage"
   watched?: boolean;
   /** Its title from the listings, once you've seen it (a title can give an episode away). */
   title?: string | null;
+  /** A picture from it (0532), once you've seen it. */
+  still?: string | null;
   /** What happened (Fill in what happened: episode-recaps.ts, 0143), once you've seen it. */
   summary?: string | null;
   /** Its headline, one line over the write-up in Tonight's Last time (0456), once you've seen it. The reveal never shows it. */
@@ -249,15 +251,17 @@ async function episodesFrom(user: SessionUser, seasonId: string, couchId: string
     seasonSchedules([seasonId]),
     pool.query("SELECT early_seen FROM show_follows WHERE user_id = $1 AND season_id = $2", [user.id, seasonId]),
     pool.query(
-      `SELECT se.number, se.summary, se.headline, s.kind FROM season_episodes se JOIN show_seasons ss ON ss.id = se.season_id JOIN shows s ON s.id = ss.show_id
-        WHERE se.season_id = $1 AND se.summary IS NOT NULL`,
+      `SELECT se.number, se.summary, se.headline, se.still_url, s.kind FROM season_episodes se JOIN show_seasons ss ON ss.id = se.season_id JOIN shows s ON s.id = ss.show_id
+        WHERE se.season_id = $1 AND (se.summary IS NOT NULL OR se.still_url IS NOT NULL)`,
       [seasonId]
     ),
   ]);
+  const stillOf = new Map(recapRows.rows.map((r) => [r.number as number, (r.still_url as string | null) ?? null]));
   // As people read them: a show's without its vote tallies (unchecked AI counts), a sport's with its score (recap-text.ts asShown).
-  const recaps = new Map(recapRows.rows.map((r) => [r.number as number, asShown(plainRecap(r.summary as string), r.kind)]));
+  const written = recapRows.rows.filter((r) => r.summary);
+  const recaps = new Map(written.map((r) => [r.number as number, asShown(plainRecap(r.summary as string), r.kind)]));
   const headlines = new Map(
-    recapRows.rows.map((r) => {
+    written.map((r) => {
       const h = plainHeadline(r.headline);
       return [r.number as number, h ? plainHeadline(asShown(h, r.kind)) : null];
     })
@@ -310,13 +314,13 @@ async function episodesFrom(user: SessionUser, seasonId: string, couchId: string
 
   // An episode you've seen carries its write-up too (Tonight's Last time, the episode's page: docs/design-round/tonight-writeup-spec.md),
   // not only a show's with no results: a competition's says how the vote went, which its Out plate can't.
-  const rows: EpisodeRow[] = [...seenRows.values()].map((ep) => ({ ...ep, airAt: airAt(ep.number), finalAt: finalAt(ep.number), status: "seen" as const, title: titleOf(ep.number), summary: recaps.get(ep.number) ?? null, headline: headlines.get(ep.number) ?? null }));
+  const rows: EpisodeRow[] = [...seenRows.values()].map((ep) => ({ ...ep, airAt: airAt(ep.number), finalAt: finalAt(ep.number), status: "seen" as const, title: titleOf(ep.number), still: stillOf.get(ep.number) ?? null, summary: recaps.get(ep.number) ?? null, headline: headlines.get(ep.number) ?? null }));
   // A show you only watch (step 10): every episode that's aired is listed, with results or not, seen by you or not yet.
   if (!here.length) {
     for (const e of schedule?.episodes ?? []) {
       if (finished(e.number) && !seenRows.has(e.number)) {
         const watched = e.number <= mark;
-        rows.push({ number: e.number, airAt: e.airAt, status: "aired", stage: null, watched, title: watched ? e.title : null, summary: watched ? (recaps.get(e.number) ?? null) : null, headline: watched ? (headlines.get(e.number) ?? null) : null });
+        rows.push({ number: e.number, airAt: e.airAt, status: "aired", stage: null, watched, title: watched ? e.title : null, still: watched ? (stillOf.get(e.number) ?? null) : null, summary: watched ? (recaps.get(e.number) ?? null) : null, headline: watched ? (headlines.get(e.number) ?? null) : null });
       }
     }
   }

@@ -200,12 +200,18 @@ function Card({ e, lab, open, arrive, ask, recap }: { e: EpisodeRow; lab: Lab; o
   const ends = endsOf(e.out ?? []);
   const outs = (e.out ?? []).filter((c) => kind(c) !== "end").sort((a, b) => (a.place ?? 99) - (b.place ?? 99));
   const highs = (e.happened ?? []).filter((h) => h.winners.length);
-  const moments = lab.moments[e.number] ?? [];
+  // (Never on a story: who did what small thing in it isn't something a recap says, so a list of it is always part of one. The user, 2026-12-26: "So many small nuances aren't covered in recaps".)
+  const moments = lab.story ? [] : (lab.moments[e.number] ?? []);
   const caps = capsHeadline(e, lab);
   // The sentence under the caps: the episode's own headline, where it agrees with the write-up; without one, nothing (the write-up follows).
   const { sentence, summary } = writeUpOf(e, outs.map((c) => c.name), caps, outs.map((c) => short(c.name)));
   return (
     <article className="w-[calc(100%-40px)] flex-none snap-start rounded-[4px] bg-card px-4 pb-3 pt-3.5 outline-1 -outline-offset-1 outline-border" data-card={e.number}>
+      {/* A story's opens on a picture from it. */}
+      {lab.story && lab.stills[e.number] && (
+        // eslint-disable-next-line @next/next/no-img-element -- its listing's own picture
+        <img src={lab.stills[e.number]} alt="" loading="lazy" className="-mx-4 -mt-3.5 mb-3 h-[172px] w-[calc(100%+32px)] max-w-none rounded-t-[4px] object-cover object-[50%_30%]" />
+      )}
       <h3 className="type-caption text-num-lead leading-[1.02] [text-wrap:balance]">{caps}</h3>
       {sentence && <p className="mt-1.5 type-row leading-snug">{sentence}</p>}
       <p className="mt-1 type-small text-muted-foreground">{[`Ep ${e.number}`, title && caps !== title ? `“${title}”` : null, aired(e.airAt)?.replace(",", ""), e.stage === "early" ? "Early results" : null].filter(Boolean).join(" · ")}</p>

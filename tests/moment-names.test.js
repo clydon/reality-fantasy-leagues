@@ -62,6 +62,19 @@ test("a lineup's lines leave out what another says already, unless it scored", (
   assert.deepEqual(nightItems(night, says, item).map((i) => [i.label, i.points]), [["place", 1], ["said first", 2]], "a line that scored always stands, so its lines add up");
 });
 
+test("a short name keeps the little word its whole one has, and only that", () => {
+  const { withLittleWord } = require("../src/lib/game/formats/rulebook-moments.js");
+  // "Met creature" on Harry Potter's Tonight read as somebody's name (the user, 2026-12-26).
+  const said = {
+    "Encountered a magical creature": ["Met creature", "Met a creature"], "Discovered a secret": ["Found secret", "Found a secret"], "Began a friendship": ["Made friend", "Made a friend"], "Found an idol": ["Got idol", "Got an idol"],
+    "Lost their temper with another crew member": ["Lost temper", "Lost their temper"], "Quit the job": ["Quit job", "Quit the job"],
+    // A phrase that starts sooner, runs on, or isn't there: as it was.
+    "Got a guest complaint": ["Guest complaint", "Guest complaint"], "Served a cold dish": ["Served cold", "Served cold"], "Won the team challenge": ["Won team", "Won team"], "Did a costume reveal on the runway": ["Runway reveal", "Runway reveal"],
+    "Contributed to money earned in a mission": ["Earned mission money", "Earned mission money"], "Was in danger and survived": ["Survived danger", "Survived danger"], "Got in a fight": ["Got in a fight", "Got in a fight"], "Used magic": ["Used magic", "Used magic"],
+  };
+  for (const [label, [short, to]] of Object.entries(said)) assert.equal(withLittleWord(short, label), to, label);
+});
+
 test("a season's one ending is something somebody did, in a game's words and in its points; a place is never worth any", () => {
   const { pointGroups } = require("../src/lib/game/formats/rulebook-describe.js");
   const blocks = {

@@ -31,7 +31,12 @@ import { useShowColour } from "../../tune-in";
 /** The show's own colour (sampled from its art) as a field white type holds on: under a box with no picture to fill it. */
 const useField = (show: ShowData) => colourField(useShowColour(show.header?.seasonId ?? "", show.header?.show.backdropUrl || show.header?.show.artUrl || null), "rest");
 /** What a seen episode's box has besides who left and its standout. */
-const nightOf = (n: number, lab: Lab) => ({ about: lab.about[n] ?? null, title: lab.titles[n] ?? null, leaves: lab.leaves });
+const nightOf = (n: number, lab: Lab) => ({ about: lab.about[n] ?? null, title: lab.titles[n] ?? null, leaves: lab.leaves, story: lab.story });
+/** The picture behind a box nobody left in: a picture from the episode where it's said by its name or is a story's, else whoever it's about. */
+const behind = (n: number, lab: Lab, kind: "standout" | "about" | "title") => {
+  const who = kind === "standout" ? lab.standouts[n]?.photo : kind === "about" ? lab.about[n]?.photo : lab.story ? (lab.about[n]?.photo ?? lab.standouts[n]?.photo) : null;
+  return (lab.story || kind === "title" ? lab.stills[n] : null) ?? who ?? null;
+};
 
 /** A box's width and the gap after it: one step along the rail. */
 const BOX = 96;
@@ -146,7 +151,7 @@ function SlimBox({ n, e, lab, field, on, waits, onOpen }: { n: number; e: Episod
   const box = stripBox(n, e.out ?? null, epWords(e), lab.standouts[n] ?? null, name, nightOf(n, lab));
   const outs = box.kind === "out" ? (box.outs as NonNullable<EpisodeRow["out"]>) : [];
   const won = box.kind === "winner" ? (box.winners as NonNullable<EpisodeRow["out"]>) : [];
-  const photos = won.length ? won.slice(0, 2).map((o) => o.photo) : outs.length ? outs.slice(0, 2).map((o) => o.photo) : [box.kind === "standout" ? lab.standouts[n].photo : box.kind === "about" ? lab.about[n].photo : null];
+  const photos = won.length ? won.slice(0, 2).map((o) => o.photo) : outs.length ? outs.slice(0, 2).map((o) => o.photo) : [box.kind === "standout" || box.kind === "about" || box.kind === "title" ? behind(n, lab, box.kind) : null];
   return (
     <button type="button" data-strip-ep={n} data-box={box.kind} aria-current={on ? "true" : undefined} aria-label={box.label} onClick={onOpen} className={`nd-press bg-secondary ${base}`} style={photos[0] ? undefined : { background: field }}>
       <span className="absolute inset-0 flex">
@@ -363,8 +368,8 @@ function Box({ n, kind, e, lab, field, focused, news, newsAt, next, onOpen }: { 
   } else {
     // Nobody left (Below Deck, a quiet week): the episode's standout, in colour, with their moment in short (the user: never a blank
     // box; fix 3: two lines at most, the name and the moment's short form), else who its write-up is about, in its own words, else its
-    // title, large on the show's colour.
-    const photo = box.kind === "standout" ? lab.standouts[n].photo : box.kind === "about" ? lab.about[n].photo : null;
+    // title, large on the show's colour, or over a picture from it. A story's is always its title and a picture from it.
+    const photo = behind(n, lab, box.kind);
     body = (
       <>
         {photo && (
@@ -377,7 +382,7 @@ function Box({ n, kind, e, lab, field, focused, news, newsAt, next, onOpen }: { 
         ) : box.kind === "about" ? (
           <Plate words={box.words} />
         ) : (
-          <b className="type-caption absolute inset-x-1.5 bottom-2.5 text-white [overflow-wrap:anywhere]" style={{ fontSize: titlePx(box.title) }}>
+          <b className={`type-caption absolute inset-x-0 bottom-0 px-1.5 pb-2.5 text-white [overflow-wrap:anywhere] ${photo ? "bg-[linear-gradient(180deg,transparent,rgba(8,10,16,.9)_46%)] pt-9" : ""}`} style={{ fontSize: titlePx(box.title, 84, photo ? 56 : 78) }}>
             {box.title}
           </b>
         )}

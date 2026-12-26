@@ -165,6 +165,12 @@ async function writeEpisodes(db: Db, seasonId: string, episodes: ReturnType<type
        WHERE season_episodes.source = 'listing' AND season_episodes.reported_in IS NULL`,
       [seasonId, e.number, e.airAt, e.runtimeMin, e.title]
     );
+    // Whoever dated it (research, an admin), its name is the listing's where nobody's said one, and so is a picture from it till TMDB's (show-art.ts fillStills).
+    await db.query(
+      `UPDATE season_episodes SET title = CASE WHEN title IS NULL OR title ~* '^(tba|tbd|to be announced)$' THEN COALESCE($3, title) ELSE title END, still_url = COALESCE(still_url, $4)
+        WHERE season_id = $1 AND number = $2 AND ((still_url IS NULL AND $4::text IS NOT NULL) OR ((title IS NULL OR title ~* '^(tba|tbd|to be announced)$') AND title IS DISTINCT FROM COALESCE($3, title)))`,
+      [seasonId, e.number, e.title, e.still]
+    );
   }
 }
 

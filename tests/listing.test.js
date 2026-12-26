@@ -81,12 +81,13 @@ test("a season named after its show is said by the part that's its own", () => {
 
 test("a season's episodes: regular ones in order, each with when it airs; specials left out", () => {
   const eps = L.episodesOf([
-    { season: 1, number: 2, type: "regular", name: "Two", airstamp: "2026-10-20T01:00:00+00:00", runtime: 60 },
-    { season: 1, number: 1, type: "regular", name: "  One  ", airstamp: "2026-10-13T01:00:00+00:00", runtime: 0 },
+    { season: 1, number: 2, type: "regular", name: "Two", airstamp: "2026-10-20T01:00:00+00:00", runtime: 60, image: null },
+    { season: 1, number: 1, type: "regular", name: "  One  ", image: { medium: "https://static.tvmaze.com/uploads/images/medium_landscape/1/2.jpg", original: "https://static.tvmaze.com/uploads/images/original_untouched/1/2.jpg" }, airstamp: "2026-10-13T01:00:00+00:00", runtime: 0 },
     { season: 1, number: null, type: "significant_special", name: "Reunion", airstamp: "2026-12-01T01:00:00+00:00", runtime: 60 },
     { season: 1, number: 3, type: "regular", name: "", airstamp: "2026-10-27T01:00:00+00:00", runtime: 90 },
   ]);
   assert.deepEqual(eps.map((e) => [e.number, e.title, e.runtimeMin]), [[1, "One", null], [2, "Two", 60], [3, null, 90]]);
+  assert.deepEqual(eps.map((e) => e.still), ["https://static.tvmaze.com/uploads/images/medium_landscape/1/2.jpg", null, null], "a small picture from it, once it's out: never the whole upload");
   assert.equal(eps[0].airAt, "2026-10-13T01:00:00.000Z");
   assert.equal(L.airedOf(eps, NOW), 2);
   assert.equal(L.airedOf([], NOW), 0);

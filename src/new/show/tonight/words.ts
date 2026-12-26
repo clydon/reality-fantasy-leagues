@@ -91,8 +91,10 @@ export function answerOf(a: AnswerIn, now: number): { big: string; door: string;
   const { total, mark } = a;
   if (a.complete) return { big: "Season over", door: `Watched all ${total}`, after: null };
   const door = mark ? `Watched Ep ${mark}` : "You haven't started";
+  // A week off or more its day has a date, which fills the title ("Ep 3 · Sun Jan 3 8" / "PM": the user's phone, 2026-12-26): the hour's on the line under it, as tonight's is.
+  const at = (t: number): [day: string, then: string] => ((t - now) / 86_400_000 < 6.5 || dayOnly(t) ? [when(t, now), until(t, now)] : [when(t, now).slice(0, -clock(t).length).trim(), `${clock(t)} · ${until(t, now)}`]);
   // A streaming season before its drop: when it drops (the old DropPlate's line), every episode at once.
-  if (a.dropAt != null && a.dropAt > now) return { big: `Drops ${when(a.dropAt, now)}`, door, after: `${until(a.dropAt, now)} · all ${total || "of it"} at once` };
+  if (a.dropAt != null && a.dropAt > now) return { big: `Drops ${at(a.dropAt)[0]}`, door, after: `${at(a.dropAt)[1]} · all ${total || "of it"} at once` };
   const n = a.next;
   // What's out before the next to air (one on now is the night's, never one of these).
   const out = n ? n.n - 1 : a.allOut ? total : (a.aired ?? 0);
@@ -113,7 +115,7 @@ export function answerOf(a: AnswerIn, now: number): { big: string; door: string;
   // Tonight: the episode and "tonight" carry the title; the hour and how long until go on the line under it.
   if (dayOnly(n.at) && until(n.at, now) === "today") return { big: `${name} today`, door, after: null };
   if (new Date(n.at).toDateString() === new Date(now).toDateString()) return { big: `${name} tonight`, door, after: `${clock(n.at)} · ${until(n.at, now)}` };
-  return { big: `${name} · ${when(n.at, now)}`, door, after: until(n.at, now) };
+  return { big: `${name} · ${at(n.at)[0]}`, door, after: at(n.at)[1] };
 }
 
 /** Where you are, on a show's bar on every tab (PLAN-tonight-a2 part 4: one fact, one phrase), as the answer's door says it: "Watched Ep
@@ -299,12 +301,12 @@ export type StripBox = { label: string; quiet?: boolean } & (
   | { kind: "title"; title: string }
 );
 /** What else a seen episode has for its box: who its write-up is about, its title, and whether people usually leave this show. */
-export type BoxNight = { about?: { name: string; words: BoxWords } | null; title?: string | null; leaves?: boolean };
+export type BoxNight = { about?: { name: string; words: BoxWords } | null; title?: string | null; leaves?: boolean; /** A story: said by its name first. */ story?: boolean };
 
 /**
  * What a seen episode's box says (spec.md, the season strip), the first of these there is, so it always has something of that night (the
  * user, 2026-12-22: "some weird timeline tiles", two grey ones): who won the finale, everybody who shares it; who left (one face, two side by side, three or more
- * as a count over their faces), in the episode's own order; the episode's standout and their moment; who its write-up is about, in its
+ * as a count over their faces), in the episode's own order; a story's, its title; the episode's standout and their moment; who its write-up is about, in its
  * words; its title. `called` is the name the season uses for someone ("Kilby"). That nobody left is said with it, small, only where the
  * results say so and people usually do leave (`left` null: no results say who left).
  */
@@ -320,14 +322,18 @@ export function stripBox(n: number, left: BoxPerson[] | null, words: string, sta
   // (Somebody there when a season nobody wins ended is in the results, and nobody left.)
   const quiet = !!left && !out.length && !!night.leaves;
   const said = `Episode ${n}: ${quiet ? "nobody left; " : ""}`;
+  const title = boxTitle(night.title);
   const moment = standout?.moment ? boxMoment(standout.moment) : null;
+  // A story's episode is its name, else what its write-up says happened; never whoever did most in it (the user, 2026-12-26, of Harry Potter's
+  // first, "Harry, Met creature": "That def did not happen").
+  if (night.story && title) return { kind: "title", title, quiet, label: `${said}“${title}”` };
+  if (night.story && night.about) standout = null;
   // (A standout whose moment a box can't say is only a name: the write-up's own person, in its words, says more of the night.)
   if (standout && (moment || !night.about)) {
     const long = standout.momentLong ?? standout.moment;
     return { kind: "standout", name: called(standout.name), moment, quiet, label: `${said}${standout.name} stood out${long ? `, ${long}` : ""}` };
   }
   if (night.about) return { kind: "about", ...night.about, quiet, label: `${said}${night.about.words.before}${night.about.words.said}${night.about.words.after}` };
-  const title = boxTitle(night.title);
   return { kind: "title", title: title ?? `Episode ${n}`, quiet, label: title ? `${said}“${title}”` : `Episode ${n}${quiet ? ": nobody left" : ", watched"}` };
 }
 

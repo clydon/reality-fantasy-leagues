@@ -47,6 +47,17 @@ test("a nickname in quotes in someone's own name is what they go by, with nothin
   assert.equal(fromName(null), "");
 });
 
+test("a title is nobody's first name", () => {
+  // Scripted shows bill people by them (Scrubs, Harry Potter, The Pitt), and a season's people had "Dr." for a name.
+  const said = {
+    "Dr. Perry Cox": "Dr. Cox", "Dr. Bob Kelso": "Dr. Kelso", "Professor Severus Snape": "Professor Snape", "Mr. Filch": "Mr. Filch", "Mrs. Norris": "Mrs. Norris", "Chief Jim Hopper": "Chief Hopper",
+    "Dr. Martin Brenner Jr.": "Dr. Brenner", "Aunt Petunia Dursley": "Aunt Petunia", "Sir Nicholas de Mimsy": "Sir Nicholas", "Queen Alicent Hightower": "Queen Alicent", "The Janitor": "The Janitor", "The Fat Lady": "The Fat Lady",
+    'Dr. John "J.D." Dorian': "J.D.", "Dr.": "Dr.", "Eleven": "Eleven", "Drew Barrymore": "Drew", "Missy Cooper": "Missy", "Theo Huxtable": "Theo", "Agentha Vane": "Agentha",
+  };
+  for (const [name, by] of Object.entries(said)) assert.equal(calledOf({ name }), by, name);
+  assert.equal(calledOf({ name: "Professor Severus Snape", goesBy: "Snape" }), "Snape", "what the season says comes first");
+});
+
 test("an apostrophe is never a nickname's quote", () => {
   // Real names, straight and curly: a sport's rosters are full of them.
   for (const name of ["Conan O'Brien", "Conan O’Brien", "D'Andre Swift", "D’Andre Swift", "Manti Te'o", "Manti Te’o", "Tre' Harris", "Andre' Sam", "Lil'Jordan Humphrey", "Henry To'oTo'o", "Ja'Marr O'Neal", "Ja’Marr O’Neal", "'Dre O'Neal", "Ka'imi D'Angelo O'Shea"]) {
