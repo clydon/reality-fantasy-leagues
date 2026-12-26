@@ -83,7 +83,7 @@ async function sheet(rows, gap = 6) {
       const y = (v) => 215 - (v / top) * 180, ends = at.map((x) => [x[2], y(x[1].at(-1))]).sort((a, b) => a[1] - b[1]);
       ends.forEach((e, i) => i && (e[1] = Math.max(e[1], ends[i - 1][1] + 19)));
       const spot = Object.fromEntries(ends);
-      return `<g transform="translate(${(k % 2) * W} ${Math.floor(k / 2) * H})"><text x="14" y="20" font-family="Segoe UI, sans-serif" font-weight="700" font-size="13" fill="#f3f6fb">${name}</text>${at.map(([c, vs, i]) => `<polyline fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${vs.map((v, e) => `${14 + e * 28},${y(v).toFixed(1)}`).join(" ")}"/><svg x="${W - 52}" y="${(spot[i] - 9).toFixed(1)}" width="18" height="18" viewBox="11 5 78 78">${D.faceSvg(F.specOf(F.dealtFace(`line-${i}`), c))}</svg>`).join("")}</g>`;
+      return `<g transform="translate(${(k % 2) * W} ${Math.floor(k / 2) * H})"><text x="14" y="20" font-family="Segoe UI, sans-serif" font-weight="700" font-size="13" fill="#f3f6fb">${name}</text>${at.map(([c, vs, i]) => `<polyline fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${vs.map((v, e) => `${14 + e * 28},${y(v).toFixed(1)}`).join(" ")}"/><svg x="${W - 52}" y="${(spot[i] - 9).toFixed(1)}" width="18" height="18" viewBox="${D.boxOf(F.specOf(F.dealtFace(`line-${i}`), c), 18)}">${D.faceSvg(F.specOf(F.dealtFace(`line-${i}`), c))}</svg>`).join("")}</g>`;
     };
     fs.mkdirSync(path.dirname(OUT), { recursive: true });
     await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W * 2}" height="${H * 2}"><rect width="100%" height="100%" fill="#141822"/>${sets.map(one).join("")}</svg>`), { density: 144 }).png().toFile(OUT);
