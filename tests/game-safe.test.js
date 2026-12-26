@@ -1,0 +1,122 @@
+// What can change in a game that's on, of the catalogue's own, and what never moves (src/lib/server/game-safe.ts; docs/design-round/game-board-shape.md, "While it's on"): only what's still to come
+// is open, a tap on anything that's been is refused, and whatever's changed, everybody's points and place in what's been played are what they were, or it isn't made. Run with `npm test`.
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, as node --test runs it */
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const path = require("path");
+const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src"), "@db": path.join(__dirname, "..", "db") } });
+const S = require("../src/lib/game/state-logic.js");
+const Spec = require("../src/lib/game/game-spec/index.js");
+const C = require("../src/lib/game/start-gallery/index.js");
+const { playedOf, putSafe, quiet, safeKey, safeOpen, SAFE, changesOn, unmoved } = jiti("../src/lib/server/game-safe.ts");
+const { isOpen } = jiti("../src/lib/game/game-taps.ts");
+const { pageCtx } = jiti("../src/lib/game/capability-rows.ts");
+
+const PEOPLE = ["ann", "bo", "cy", "di"];
+const WEEK = 7 * 864e5;
+/** A game of a kind, thirteen episodes, five of them played: a team of five each, whoever of theirs is first scoring. */
+function on(id, { played = 5, change } = {}) {
+  const page = { ctx: { ...pageCtx({ show: "Survivor", season: 51, rulebook: "survivor" }), couch: PEOPLE.length, pool: 20 }, pack: { episodes: { total: 13, aired: played, next: { number: played + 1 } } } };
+  const pg = C.pageFacts(page, { show: "Survivor", line: { next: played + 1, total: 13, rest: 0 } });
+  let spec = C.baseSpec(C.baseById(id), { from: 1, to: null }, pg);
+  if (change) spec = change(spec, pg);
+  const each = spec.get?.each ?? 0;
+  const s = S.migrateLeagueState({
+    settings: { ...Spec.withSpec({}, spec), showFormat: "survivor" },
+    players: PEOPLE.map((p) => ({ id: p, name: p, color: "#111" })),
+    castaways: Array.from({ length: 20 }, (_, i) => ({ id: `c${i}`, name: `Cast ${i}`, ownerIds: PEOPLE.filter((_, k) => i >= k * 5 && i < k * 5 + each), status: "active" })),
+    draftLog: PEOPLE.flatMap((p, k) => Array.from({ length: each }, (_, i) => ({ n: k * each + i + 1, playerId: p, castawayId: `c${k * 5 + i}` }))),
+    episodes: Array.from({ length: played + 1 }, (_, i) => ({ id: `ep${i + 1}`, number: i + 1, events: [], lineups: Object.fromEntries(PEOPLE.map((p, k) => [p, [0, 1, 2].map((x) => `c${k * 5 + x}`)])), scoringEvents: [], airsAt: new Date(Date.now() + (i - played + 0.5) * WEEK).toISOString() })),
+  });
+  s.draftPicksMade = PEOPLE.length * each;
+  s.draftForceStarted = true;
+  for (let n = 1; n <= played; n++) {
+    S.addElimination(s, `ep${n}`, `c${20 - n}`, "Voted Out");
+    const ep = s.episodes[n - 1];
+    ep.scoringEvents.push({ id: `e${n}`, type: "individualImmunity", castawayId: `c${(n * 5) % 20}` }, { id: `f${n}`, type: "rewardWin", castawayId: `c${(n * 5 + 6) % 20}` });
+    ep.resultsStage = "final";
+  }
+  return { s, pg, ctx: page.ctx, now: () => ({ s, spec: S.gameOf(s), pg, gone: played, bets: { one: 0, night: 0 } }) };
+}
+const tap = (g, t) => putSafe(g.s, t, safeOpen(g.now()), g.pg, g.ctx);
+const refused = (g, t, why = /can’t be put to that now/) => assert.throws(() => tap(g, t), (e) => e.status === 409 && why.test(e.message), JSON.stringify(t));
+
+test("everybody's points and places, episode by episode", async () => {
+  const g = on("fantasy");
+  const was = await playedOf("L", g.s);
+  assert.equal(was.length, 5);
+  const [, rows] = JSON.parse(was.at(-1));
+  assert.equal(rows.length, 4);
+  assert.ok(rows.some((r) => r[2] > 0), "somebody has scored");
+});
+
+test("a captain can be put in till one's been named in what's been played; from then on it's what they scored by", async () => {
+  const g = on("fantasy");
+  const stood = { played: await playedOf("L", g.s) };
+  assert.equal(safeOpen(g.now()).captain, true);
+  assert.ok(tap(g, { put: "captain" }));
+  await unmoved("L", g.s, stood);
+  assert.ok(tap(g, { set: ["captain", "times", 3] }));
+  await unmoved("L", g.s, stood);
+  // It's played with, once.
+  g.s.episodes[4].captains = { bo: "c5" };
+  const then = { played: await playedOf("L", g.s) };
+  assert.equal(isOpen(safeOpen(g.now()), "captain.times"), false);
+  // And put in anyway, the guard has it: a captain's points from an episode that's been would move.
+  S.setGame(g.s, { ...S.gameOf(g.s), score: { ...S.gameOf(g.s).score, captain: { times: 2 } } }, { ctx: g.ctx });
+  await assert.rejects(unmoved("L", g.s, then), (e) => e.status === 409 && /already played for/.test(e.message));
+});
+
+test("only an episode still to come can count double, on or off; and by how much, only while all of it is", async () => {
+  const g = on("fantasy");
+  const stood = { played: await playedOf("L", g.s) };
+  const parts = safeOpen(g.now())["times.on"].parts;
+  assert.deepEqual(parts.filter((x) => typeof x !== "object"), [6, 7, 8, 9, 10, 11, 12, "finale"]);
+  assert.ok(tap(g, { set: ["times", "on", [8, "finale"]] }));
+  await unmoved("L", g.s, stood);
+  assert.equal(safeOpen(g.now())["times.x"], true);
+  refused(g, { set: ["times", "on", [3, 8, "finale"]] });
+  // One that's been: made anyway, the guard bites.
+  S.setGame(g.s, { ...S.gameOf(g.s), score: { ...S.gameOf(g.s).score, times: [{ times: 2, episode: 3 }] } }, { ctx: g.ctx });
+  await assert.rejects(unmoved("L", g.s, stood), (e) => e.status === 409 && /already played for/.test(e.message));
+  assert.equal(safeOpen(g.now())["times.x"], undefined, "one of them has been");
+  refused(g, { set: ["times", "on", []] });
+});
+
+test("a final's size and when it begins, while it hasn't", async () => {
+  const g = on("h2h");
+  const stood = { played: await playedOf("L", g.s) };
+  const open = safeOpen(g.now());
+  assert.deepEqual(open["matchups.playoffs"], { only: [0, 2] }, "four of them: the top two, or none");
+  assert.ok(open["matchups.from"].only.every((n) => n > 6));
+  assert.ok(tap(g, { set: ["matchups", "from", 11] }));
+  assert.equal(S.endEpisode(g.s), 11, "it's over once they are");
+  await unmoved("L", g.s, stood);
+  assert.ok(tap(g, { set: ["matchups", "playoffs", 0] }));
+  await unmoved("L", g.s, stood);
+  const late = on("h2h", { played: 12 });
+  assert.equal(safeOpen(late.now())["matchups.playoffs"], undefined, "it's the final next");
+});
+
+test("the most a bet can be, never under one that's been made; and one more question, from the next episode", async () => {
+  const bank = on("bank");
+  const o = bank.now();
+  assert.deepEqual(safeOpen({ ...o, bets: { one: 60, night: 150 } })["bank.most"], { min: 150 });
+  const sheet = on("sheet");
+  assert.equal(safeOpen(sheet.now()).another, true);
+  const n = S.gameOf(sheet.s).ask.length;
+  assert.ok(tap(sheet, { another: "count" }));
+  assert.equal(S.gameOf(sheet.s).ask.length, n + 1);
+  assert.equal(safeOpen(on("lives").now()).another, undefined);
+});
+
+test("whose it is, and when: only whoever runs it, only while it's on, never one everybody's at their own episode of", () => {
+  const { s } = on("fantasy");
+  const at = { you: "runs", stage: false, started: true, over: false };
+  assert.deepEqual([changesOn(s, at), changesOn(s, { ...at, you: "helps" }), changesOn(s, { ...at, started: false }), changesOn(s, { ...at, over: true }), changesOn(s, { ...at, stage: true })], [true, false, false, false, false]);
+  s.settings.lockedDown = true;
+  assert.equal(changesOn(s, at), false);
+  assert.ok(quiet({ run: ["lock", "locked"] }) && quiet({ set: ["join", "join", "ask"] }) && !quiet({ set: ["size", "n", 2] }));
+  assert.deepEqual([safeKey({ put: "captain" }), safeKey({ take: ["captain"] }), safeKey({ another: "count" }), safeKey({ drop: 0 })], [["captain", true], ["captain", false], ["another", true], null]);
+  assert.ok(Object.keys(SAFE).length > 7);
+});

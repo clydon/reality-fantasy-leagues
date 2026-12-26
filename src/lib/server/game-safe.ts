@@ -68,6 +68,27 @@ export const SAFE: Record<string, (o: OnNow) => Can> = {
   another: (o) => !!StateLogic.piecesOf(o.s).hasQuestions && !o.spec.score?.lives && !o.spec.rank?.cut && !o.spec.card && (o.spec.ask ?? []).length < 12,
 };
 
+/** Whether this game takes any of it now: it's on, whoever's asking runs it, and it's one everybody plays together. (At everybody's own pace there's nobody's "next".) */
+export const changesOn = (s: LeagueState, o: { you: string | null; stage: boolean; started: boolean; over: boolean }): boolean =>
+  o.you === "runs" && o.started && !o.over && !o.stage && !StateLogic.StageLogic.on(s) && !StateLogic.GhostLogic.lockedDown(s) && !StateLogic.GhostLogic.ownPace(s);
+/** The most anybody has bet in what's been played: on one answer, and in one episode. */
+export async function betsIn(leagueId: string, s: LeagueState, gone: number, client?: PoolClient): Promise<OnNow["bets"]> {
+  const spec = StateLogic.gameOf(s) as unknown as Spec;
+  if (!spec.score?.bank && !(spec.ask ?? []).some((q: Spec) => typeof q.wager === "number")) return { one: 0, night: 0 };
+  const night = new Map<string, number>();
+  let one = 0;
+  for (const r of await storedAnswers(leagueId, client)) {
+    const stake = Number((r.answer as { stake?: unknown } | null)?.stake) || 0;
+    if (!stake || r.episode > gone) continue;
+    one = Math.max(one, stake);
+    const at = `${r.playerId}:${r.episode}`;
+    night.set(at, (night.get(at) ?? 0) + stake);
+  }
+  return { one, night: Math.max(0, ...night.values()) };
+}
+/** One that says nothing of what it is: who comes in, how it's run. Nobody's points go by it. */
+export const quiet = (t: Tap): boolean => "run" in t || ("set" in t && Array.isArray(t.set) && t.set[0] === "join");
+
 /** What of it's open on this game as it stands. */
 export function safeOpen(o: OnNow): Open {
   const out: Record<string, boolean | Held> = {};
