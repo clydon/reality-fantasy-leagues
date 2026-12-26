@@ -1234,6 +1234,11 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **December 26 9:37 AM ET, under the standing word (`90d6c9d0c`, branch `costume-safe`, no migration): release 5.24.1, a character's picture never says how the show ends** ([PLAN-getting-it-ready.md](PLAN-getting-it-ready.md), "In costume"). A drama's own wiki pages have its people as
+  they are in its finale, so somebody adding its first season would have seen who's there at the end. Only Harry Potter was scripted on the site, and its 13 pictures are the season's own: on a copy, not one changed. 5,655 of 5,656 tests pass (the last is `goes-by`, which trips over other tests' seasons
+  when all run at once, and passes alone). Up in 2 seconds, nobody on before. Way back: 5.24.
+- **ChatGPT's month, looked at December 26, 9:40 AM ET.** The live bot has been shut out of ChatGPT's site since December 15 and asks Codex every time: 24 to 65 asks a day, 2 to 13% of the free plan's one allowance a month. It stood at 85% (5 of it a trial of mine), and starts again December 31, 8:02 PM ET.
+  At its usual 3 to 4% a day it just lasts. When it's gone, research waits, and "Ask ChatGPT" by hand still works. A trial goes through the site on this PC, never through Codex (`scripts/dev-test/ask-chatgpt.js`).
 - **December 26 8:51 AM ET, under the standing word (`565c256d4`, branch `ten-parties`, no migration): release 5.24, a new show never stops for one word, and a scripted show looks like itself** ([PLAN-getting-it-ready.md](PLAN-getting-it-ready.md), the last section). 5,654 tests pass; 45 real games on a copy, 2,644 reads, every one the same as 5.23. Up in 3 seconds, nobody on for ten minutes before.
   - **Harry Potter finished setting itself up on the live site** as the clock was next called (8:52 to 8:59): its characters in costume, what scores, and both episodes that are out, 8 and 16 moments. It had waited since the day before for somebody to look at one missing word.
   - **What it asks of others:** a scripted show's own wiki at Fandom, about ten small reads as it's added and once a week while it's on. Nothing's kept but addresses; the pictures load from Fandom, 13 KB each.

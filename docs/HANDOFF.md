@@ -17,11 +17,12 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = release 5.24, 565c256d4, December 26, 2026, 8:51 AM ET)
+## Live (production = release 5.24.1, 90d6c9d0c, December 26, 2026, 9:37 AM ET)
 
 Newest first. The plan or archive section named holds the detail.
 - **A new show never stops for one word, and a scripted show looks like itself: live since 5.24, December 26** ([PLAN-getting-it-ready.md](PLAN-getting-it-ready.md), the last section; BACKLOG 1081 to 1085). No migration. An answer of ChatGPT's that leaves a word out is filled in, one that can't be used is asked for again, and
   one that was waiting for a look is finished by the next release. A scripted show has its characters the moment it's added, in costume from its own wiki, with who plays them.
+  Since 5.24.1 (9:37 AM) no picture says how a show ends: an older season takes only pictures marked as its own, and otherwise keeps its actors' faces.
   - *The next thing here is the user's to say (December 26):* what games a scripted show should have. Every one of the 28 Harry Potter offers is a competition's (a draft, an auction, "Who's still in?"); BACKLOG 1085 has the direction.
 - **What anybody types is read for slurs and hate, somebody's card in a party, Surprise me kept on the Games page, and Back from Compare: live since 5.23, December 26** (branch `clean-words`; [PLAN-guests.md](PLAN-guests.md),
   "Talk, and trouble"; BACKLOG 1072, 1078, 1079). No migration.
