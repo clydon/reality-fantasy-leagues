@@ -271,40 +271,56 @@ test("asking whether the draft's done writes nothing: whoever joined before it i
   assert.deepEqual(s.draftOrder, ["ann", "bot"]);
 });
 
-test("sync point 2: a waiver moment opens a week on the cast as it stood then, only once everyone's there, and settles", async () => {
+/** Ann with C3 (who goes home in Episode 4) and somebody who lasts, and the computer player's two; both of them on Episode 4. */
+function lostOneIn4() {
   const s = exclusiveOutlast({ waivers: true });
   s.draftOrder = ["ann", "bot"];
   s.draftForceStarted = true;
-  // ann takes C3 (goes home in Episode 4) and someone still free who lasts (C8 on: past the episodes played here); the bot its two.
   S.draftToCurrentTurn(s, s.castaways[3].id);
   Bots.run(s);
   S.draftToCurrentTurn(s, s.castaways.slice(8).find((c) => !(c.ownerIds || []).length).id);
   Bots.run(s);
   assert.equal(GhostLogic.draftDone(s), true);
+  return s;
+}
+const on4 = (s) => ((GhostLogic.lateJoinOf(s, "ann").seenThrough = 4), Bots.catchUpTo(s, 4));
+
+test("one-of-a-kind teams: nobody waits for anybody; a place is theirs to fill as they get to the episode that emptied it, on the cast as it stood then", async () => {
+  const A = S.AsYouGoLogic, s = lostOneIn4();
   const client = { query: async () => ({ rows: [] }) };
-  // Nobody's past Episode 2 yet: nothing to open.
   assert.deepEqual(await Waivers.syncWaivers(client, "L", s, Date.now()), []);
-  // ann reveals 3 and 4 (C3 goes home in 4): ann's there, so the week opens at 4 (the bot keeps pace).
-  GhostLogic.lateJoinOf(s, "ann").seenThrough = 4;
-  Bots.catchUpTo(s, 4);
-  const ev = await Waivers.syncWaivers(client, "L", s, Date.now());
-  assert.deepEqual(ev.map((e) => [e.type, e.episode]), [["opened", 4]]);
-  const week = S.WaiverLogic.current(s);
-  assert.equal(week.episode, 4, "the week is Episode 4's, not the season's end");
-  assert.equal(S.WaiverLogic.replacementsOwed(Waivers.pacedCopy(s), "ann", week).count, 1, "ann owes one, on the cast at 4");
-  // Its time runs out (no claim): it settles.
-  const later = Date.now() + 48 * 3600 * 1000;
-  const ev2 = await Waivers.syncWaivers(client, "L", s, later);
-  assert.ok(ev2.some((e) => e.type === "processed" && e.episode === 4), JSON.stringify(ev2));
-  // Everyone moves on past it: the week closes, ann's empty spot filled from who was still in.
-  GhostLogic.lateJoinOf(s, "ann").seenThrough = 5;
-  Bots.catchUpTo(s, 5);
-  const ev3 = await Waivers.syncWaivers(client, "L", s, later + 60 * 1000);
-  assert.ok(ev3.some((e) => e.type === "closed" && e.episode === 4), JSON.stringify(ev3));
-  const mine = ownedBy(s, "ann");
+  on4(s);
+  assert.deepEqual(await Waivers.syncWaivers(client, "L", s, Date.now()), [], "no week, whatever the season has played");
+  assert.equal(S.WaiverLogic.current(s), null);
+  assert.deepEqual(A.open(s, "ann", 4).lossIds, [s.castaways[3].id]);
+  // Moving on without picking: filled from who was still in then.
+  assert.equal(A.moveOn(s, "ann", 4, 5).length, 1);
+  const mine = ownedBy(s, "ann"), goneBy4 = s.castaways.slice(0, 4).map((c) => c.id);
   assert.equal(mine.length, 2, "two again");
-  const goneBy5 = s.castaways.slice(0, 5).map((c) => c.id);
-  assert.ok(mine.every((id) => !goneBy5.includes(id)), "the replacement was still in");
+  assert.ok(mine.every((id) => !goneBy4.includes(id)), "somebody who was still in, as far as she'd seen");
+});
+
+test("a week that was open as it went over to that: what somebody had claimed in it is their pick now, theirs to change, and it's the last", async () => {
+  const A = S.AsYouGoLogic, kind = A.kind, s = lostOneIn4();
+  on4(s);
+  // As its weeks used to run: one opens at the episode they've both reached, and Ann claims somebody.
+  let claims = [];
+  const client = { query: async (sql) => ({ rows: /^SELECT \*/.test(sql) ? claims : [] }) };
+  A.kind = () => false;
+  try {
+    assert.deepEqual((await Waivers.syncWaivers(client, "L", s, Date.now())).map((e) => [e.type, e.episode]), [["opened", 4]]);
+  } finally {
+    A.kind = kind;
+  }
+  const free = s.castaways.slice(8).find((c) => !(c.ownerIds || []).length).id;
+  claims = [{ player_id: "ann", pairs: [{ addId: free, dropId: s.castaways[3].id }] }];
+  await Waivers.syncWaivers(client, "L", s, Date.now());
+  assert.ok(ownedBy(s, "ann").includes(free), "who she'd claimed");
+  assert.deepEqual(A.made(s, "ann", 4).map((tx) => [tx.addedCastawayId, tx.via, tx.waited]), [[free, "pick", true]]);
+  assert.equal(S.WaiverLogic.current(s), null);
+  claims = [];
+  assert.deepEqual(await Waivers.syncWaivers(client, "L", s, Date.now()), [], "and no more of them");
+  assert.equal(S.WaiverLogic.periods(s).length, 0, "nothing of it is left but her pick");
 });
 
 // ---- One person at their own pace on a live game (the user, 2026-11-09): Backstage's "Plays at their own pace" ----

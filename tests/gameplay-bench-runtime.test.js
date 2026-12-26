@@ -5,6 +5,7 @@ const fs = require('fs'), os = require('os'), path = require('path');
 const R = require('../tools/gameplay-bench/explorer/runtime.cjs');
 const proof = require('./fixtures/gameplay-explorer/runtime-proof.cjs');
 const legacy = require('./fixtures/gameplay-explorer/legacy-lineup-v1.json');
+const { withWeeks } = require('./helpers/keeps-weeks'); // a waiver week is a sport's now
 const base = { schemaVersion: 1, context: { username: 'zt_bench', userId: 'fixture-user', seasonId: 'season', couchId: 'couch', gameId: 'old-game' }, responses: { '/api/me/home': { status: 200, body: { user: { id: 'fixture-user' }, shows: [], couches: [{ id: 'couch', members: [] }] } }, '/api/seasons/season/space?couch=couch': { status: 200, body: { show: { name: 'Survivor' }, schedule: {}, you: {} } }, '/api/seasons/season/games?couch=couch': { status: 200, body: { games: [] } } } };
 
 async function withBench(fn) {
@@ -1165,7 +1166,7 @@ test("an auction: seeded sealed bids settled at setup as the server settles them
   }
 });
 
-test("mid-season waivers: a week opens with an episode's results, a claim waits for its reveal, the week processes at its time (a claim won, a loss auto-filled), a replacement scores half (paired; exact replay)", () => {
+test("somebody new as you go, one-of-a-kind teams, replacements anybody can have: no weeks; a pick waits for its reveal, then it's theirs there and then; a place forgotten is filled as the next one starts; a replacement scores half (paired; exact replay)", () => {
   const D = require('../tools/gameplay-bench/explorer/document.cjs'), Q = require('./fixtures/gameplay-explorer/questions-input.json');
   const waivers = { feel: 'balanced', replace: 'always', short: null, windows: { schedule: 'manual', every: 3, swaps: 0 }, order: 'rolling', hours: 24, freeAgency: true, autoFill: true, own: { replace: 'shared' } };
   const def = half => D.create({ seed: 5, world: { contexts: [{ id: 'show', kind: 'show', format: { id: 'survivor' }, engine: { ...Q.context, couch: 2, pool: 10 } }], people: [{ id: 'p1', name: 'Ann' }, { id: 'p2', name: 'Bo' }] },
@@ -1177,28 +1178,21 @@ test("mid-season waivers: a week opens with an episode's results, a claim waits 
     const night = (n, gone) => { const ev = s.snapshot().contexts.show.events[n - 1]; ok({ type: 'clock', at: new Date(Date.parse(ev.airAt) + 3600000).toISOString() }); ok({ type: 'results', contextId: 'show', eventId: ev.id, source: 'provider-fixture', resultStatus: 'final', data: { events: [{ castawayId: gone, method: 'Voted Out' }], scoringEvents: [] } }); };
     const lost = team('p1')[0].id;
     night(1, lost);
-    const week = () => st().midSeason.waivers.periods.at(-1);
-    assert.deepEqual([week().episode, week().phase], [1, 'open'], 'the results opened a week');
+    assert.equal((st().midSeason.waivers?.periods ?? []).length, 0, 'the results open no week');
     const free = st().castaways.find(c => !c.ownerIds.length && c.status === 'active').id;
-    const early = s.apply({ type: 'claim', gameId: 'g', personId: 'p1', pairs: [{ addId: free, dropId: lost }] });
-    assert.equal(early.status, 'rejected'); assert.match(early.message, /Reveal episode 1 first/);
+    const early = s.apply({ type: 'replace', gameId: 'g', personId: 'p1', dropId: lost, addId: free });
+    assert.equal(early.status, 'rejected'); assert.match(early.message, /Nothing of theirs is open/, 'not before she has seen it');
     for (const p of ['p1', 'p2']) ok({ type: 'reveal', contextId: 'show', personId: p });
-    ok({ type: 'claim', gameId: 'g', personId: 'p1', pairs: [{ addId: free, dropId: lost }] });
-    assert.deepEqual(week().claimsIn, ['p1'], 'who has claims in is public; the claim itself is not in the state');
-    assert.ok(!JSON.stringify(st()).includes('"pairs"'), 'no claim in the league state');
-    ok({ type: 'clock', at: new Date(Date.parse(week().processAt) + 1000).toISOString() });
-    assert.equal(week().phase, 'processed');
-    assert.ok(team('p1').some(c => c.id === free && c.acquiredVia === 'replenish'), 'Ann won her claim');
-    // Episode 2: Bo loses one and never claims. The week processes with nothing for him; once free agency ends (the next episode
-    // airs) the week closes and fills his loss.
+    ok({ type: 'replace', gameId: 'g', personId: 'p1', dropId: lost, addId: free });
+    assert.ok(team('p1').some(c => c.id === free && c.acquiredVia === 'replenish'), 'hers there and then');
+    // Episode 2: Bo loses one and never picks. It's his to fill till Episode 3 starts, then the best one free comes in.
     const bos = team('p2')[0].id; night(2, bos);
     for (const p of ['p1', 'p2']) ok({ type: 'reveal', contextId: 'show', personId: p });
-    ok({ type: 'clock', at: new Date(Date.parse(week().processAt) + 1000).toISOString() });
-    assert.deepEqual([week().phase, week().run.results.find(x => x.playerId === 'p2')?.outcome], ['processed', 'noClaim']);
-    assert.ok(!team('p2').some(c => c.acquiredVia === 'replenish'), 'not filled at processing');
-    ok({ type: 'clock', at: new Date(Date.parse(week().closesAt) + 1000).toISOString() });
-    assert.equal(st().midSeason.waivers.periods.find(p => p.episode === 2).phase, 'closed');
-    assert.ok(team('p2').some(c => c.acquiredVia === 'replenish'), 'Bo auto-filled at the close');
+    const airs = Date.parse(s.snapshot().contexts.show.events[2].airAt);
+    ok({ type: 'clock', at: new Date(airs - 1000).toISOString() });
+    assert.ok(!team('p2').some(c => c.acquiredVia === 'replenish'), 'not a moment early');
+    ok({ type: 'clock', at: new Date(airs + 1000).toISOString() });
+    assert.equal(st().midSeason.log.find(x => x.playerId === 'p2')?.via, 'auto', 'filled in for him');
     night(3, st().castaways.find(c => !c.ownerIds.length && c.status === 'active').id);
     for (const p of ['p1', 'p2']) ok({ type: 'reveal', contextId: 'show', personId: p });
     return Object.fromEntries(s.project('g', 'p1').game.table.map(r => [r.playerId, r.total]));
@@ -1212,7 +1206,7 @@ test("mid-season waivers: a week opens with an episode's results, a claim waits 
   } finally { a.dispose(); b.dispose(); }
 });
 
-test("the commissioner's waiver actions: a manual window opens only when they open it; Process now runs the claims that are in; Undo puts everyone back and holds the week; a changed window trims claims; a game with no waivers can have a window; only whoever runs the game (exact replay)", () => {
+test("the commissioner's waiver actions: a manual window opens only when they open it; Process now runs the claims that are in; Undo puts everyone back and holds the week; a changed window trims claims; a game with no waivers can have a window; only whoever runs the game (exact replay)", () => withWeeks(() => {
   const D = require('../tools/gameplay-bench/explorer/document.cjs'), Q = require('./fixtures/gameplay-explorer/questions-input.json'), W = require('../src/lib/game/state-logic').WaiverLogic;
   // Replacements wait for a window, and windows are opened by hand: no week ever opens by itself.
   const waivers = { feel: 'balanced', replace: 'windows', short: null, windows: { schedule: 'manual', every: 3, swaps: 1 }, order: 'rolling', hours: 24, freeAgency: true, autoFill: true };
@@ -1291,9 +1285,9 @@ test("the commissioner's waiver actions: a manual window opens only when they op
     assert.deepEqual([week('plain').id, week('plain').phase, week('plain').turnedOff ?? false, week('plain').swaps, W.enabled(st('plain'))], ['wv-plain-1-1', 'open', false, 1, true]);
     const exported = s.export(), replay = R.resume(exported); try { assert.equal(replay.hash(), exported.stateHash); } finally { replay.dispose(); }
   } finally { s.dispose(); }
-});
+}));
 
-test("a free-agency move waits for the week's reveal, as a claim does", () => {
+test("one of a kind, live: whoever goes first never waits, the other's pick waits for them, kept out of the state, and settles as they pick (exact replay)", () => {
   const D = require('../tools/gameplay-bench/explorer/document.cjs'), Q = require('./fixtures/gameplay-explorer/questions-input.json');
   const waivers = { feel: 'balanced', replace: 'always', short: null, windows: { schedule: 'manual', every: 3, swaps: 0 }, order: 'rolling', hours: 24, freeAgency: true, autoFill: false };
   const s = R.open(D.create({ seed: 5, world: { contexts: [{ id: 'show', kind: 'show', format: { id: 'survivor' }, engine: { ...Q.context, couch: 2, pool: 10 } }], people: [{ id: 'p1', name: 'Ann' }, { id: 'p2', name: 'Bo' }] },
@@ -1301,17 +1295,25 @@ test("a free-agency move waits for the week's reveal, as a claim does", () => {
     situation: { clock: '2099-01-10T12:00:00.000Z', marks: [] }, content: { completedEvents: 0, eventCount: 4 } }));
   try {
     const ok = a => { const r = s.apply(a); assert.equal(r.status, 'accepted', JSON.stringify(a) + ' ' + r.message); return r; };
-    const st = () => s.snapshot().games.g.state, week = () => st().midSeason.waivers.periods.at(-1), ev = s.snapshot().contexts.show.events[0];
-    const lost = st().castaways.find(c => c.ownerIds.includes('p1')).id, free = st().castaways.find(c => !c.ownerIds.length).id;
+    const st = () => s.snapshot().games.g.state, q = () => st().midSeason.queue, team = p => st().castaways.filter(c => c.ownerIds.includes(p)).map(c => c.id), ev = s.snapshot().contexts.show.events[0];
+    const kept = () => s.snapshot().stores.waivers.g.weeks['go:1'], free = st().castaways.filter(c => !c.ownerIds.length).map(c => c.id), lost = Object.fromEntries(['p1', 'p2'].map(p => [p, team(p)[0]]));
     ok({ type: 'clock', at: new Date(Date.parse(ev.airAt) + 3600000).toISOString() });
-    ok({ type: 'results', contextId: 'show', eventId: ev.id, source: 'provider-fixture', resultStatus: 'final', data: { events: [{ castawayId: lost, method: 'Voted Out' }], scoringEvents: [] } });
-    ok({ type: 'waiverRun', gameId: 'g', personId: 'p1' });
-    assert.equal(week().phase, 'processed');
-    const early = s.apply({ type: 'freeAgency', gameId: 'g', personId: 'p1', addId: free, dropId: lost });
-    assert.equal(early.status, 'rejected'); assert.match(early.message, /Reveal episode 1 first/);
-    ok({ type: 'reveal', contextId: 'show', personId: 'p1' });
-    ok({ type: 'freeAgency', gameId: 'g', personId: 'p1', addId: free, dropId: lost });
-    assert.ok(st().castaways.find(c => c.id === free).ownerIds.includes('p1'));
+    ok({ type: 'results', contextId: 'show', eventId: ev.id, source: 'provider-fixture', resultStatus: 'final', data: { events: ['p1', 'p2'].map(p => ({ castawayId: lost[p], method: 'Voted Out' })), scoringEvents: [] } });
+    for (const p of ['p1', 'p2']) ok({ type: 'reveal', contextId: 'show', personId: p });
+    // They take turns, whoever drafted last first: Bo. Ann picks somebody Bo wants too, with somebody she'd have instead.
+    assert.deepEqual([q().after, q().order], [1, ['p2', 'p1']]);
+    ok({ type: 'replace', gameId: 'g', personId: 'p1', dropId: lost.p1, addId: free[0], ifNotId: free[1] });
+    assert.deepEqual([q().in, team('p1').includes(free[0])], [{ p1: { out: [lost.p1], swaps: 0 } }, false], 'that she has picked is said; it is not hers yet');
+    assert.deepEqual(kept().p1.claim.pairs, [{ dropId: lost.p1, addId: free[0] }, { dropId: lost.p1, addId: free[1] }], 'who is kept apart from the state');
+    ok({ type: 'replace', gameId: 'g', personId: 'p2', dropId: lost.p2, addId: free[0] });
+    assert.deepEqual([team('p2').includes(free[0]), team('p1').includes(free[1])], [true, true], 'his at once, and hers the moment he has');
+    assert.deepEqual([kept(), q().in, st().midSeason.log.find(x => x.playerId === 'p1').passed], [undefined, {}, [{ castawayId: free[0], byPlayerId: 'p2' }]]);
+    // Changed at once now, to anybody still free; never to somebody who's his.
+    const no = s.apply({ type: 'replace', gameId: 'g', personId: 'p1', dropId: lost.p1, addId: free[0] });
+    assert.equal(no.status, 'rejected'); assert.match(no.message, /just picked/);
+    ok({ type: 'replace', gameId: 'g', personId: 'p1', dropId: lost.p1, addId: free[2] });
+    assert.ok(team('p1').includes(free[2]) && !team('p1').includes(free[1]));
+    const exported = s.export(), replay = R.resume(exported); try { assert.equal(replay.hash(), exported.stateHash); } finally { replay.dispose(); }
   } finally { s.dispose(); }
 });
 

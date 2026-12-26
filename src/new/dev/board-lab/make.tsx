@@ -29,6 +29,7 @@ export function boardOf(world: World, sport: boolean): StartBoard {
     runs: { choices: ["own", "live", "strict"], recommended: sport ? "live" : "own", exclusive: "live", alone: sport ? "own" : null },
     worth: sport ? [] : world.top.map((t) => ({ id: t.id, says: t.label, show: t.points, of: t.id })),
     saved: sport ? [] : [{ id: "couch", name: "Couch rules", base: "show", points: {} }],
+    hints: sport ? null : ["Someone cries", "A blindside", "Someone quits"],
     usual: {},
     airsAt: null,
   };
@@ -43,7 +44,7 @@ export function MakeOne({ world, sport = false, k, len, starts, made }: { world:
   return (
     <Lab world={world} sport={sport}>
       <main className="px-4 pb-6 pt-4">
-        <h1 className="type-title mb-3 text-[42px] leading-[.86]">{k.name}</h1>
+        <h1 className="type-title mb-3 text-headline leading-[.86]">{k.name}</h1>
         <Steps of={stepsOf(g.spec, { part: on.season.part, sport: on.facts.sport })} />
         <MakeBoard on={on} page={sport ? PAGES.sport : PAGES.show} g={g} came={came} onChange={setG} without={one ? ["season"] : undefined} onInvite={() => {}} starts={starts} />
       </main>
@@ -60,6 +61,11 @@ export const MADE: Record<string, { k: string; sport?: "season" | "game" | "week
   playoffs: { k: "h2h", starts: { row: "matchups.from" } },
   day: { k: "h2h", starts: { row: "room.at" } },
   out: { k: "traitors", starts: { row: "traitors.reveal" } },
+  "out-short": { k: "fantasy", starts: { row: "replacements.short" }, made: (s, pg) => C.setControl(C.applyChange(s, "replacements", pg), "replacements", "replace", "whenShort", pg) },
+  "out-swaps": { k: "fantasy", starts: { part: "out" }, made: (s, pg) => C.setControl(C.applyChange(s, "waivers", pg), "waivers", "swaps", 2, pg) },
+  "out-between": { k: "outlast", starts: { row: "waivers.every" }, made: (s, pg) => C.applyChange(s, "waivers", pg) },
+  "out-waivers": { k: "sp-league", sport: "season", starts: { part: "out" } },
+  "out-after": { k: "sp-league", sport: "season", starts: { row: "waivers.after" } },
   back: { k: "lives", starts: { row: "standing.before" } },
   rides: { k: "sheet", starts: { row: "standing.on" }, made: (s, pg) => C.applyChange(s, "standing", pg) },
   twists: { k: "fantasy", starts: { row: "toptwist.of" }, made: (s, pg) => C.applyChange(s, "toptwist", pg) },
@@ -70,5 +76,14 @@ export const MADE: Record<string, { k: string; sport?: "season" | "game" | "week
   hurt: { k: "sp-league", sport: "season", starts: { row: "ir.takes" } },
   weeks: { k: "sp-league", sport: "season", starts: { row: "matchups.from" } },
   positions: { k: "sp-game-draft", sport: "game", starts: { row: "pool.needs" } },
+  points: { k: "h2h", starts: { part: "points" } },
+  stats: { k: "sp-league", sport: "season", starts: { part: "points" } },
+  some: { k: "fantasy", starts: { part: "points" }, made: (s, pg) => C.applyChange(s, "only", pg) },
+  chosen: { k: "objectives", starts: { part: "pick" } },
+  asks: { k: "sheet", starts: { part: "asks" } },
+  ask: { k: "sheet", starts: { part: "asks", ask: 1 } },
+  another: { k: "sheet", starts: { part: "asks", ask: "add" } },
+  own: { k: "sheet", starts: { part: "asks", ask: 3 }, made: (s, pg) => C.addOwnQuestion(s, "Does anybody find an idol", { answer: "yesNo", by: "research", moment: "idolFound" }, pg).spec },
+  bet: { k: "bank", starts: { part: "asks", ask: 0 } },
   squares: { k: "sp-squares", sport: "game", starts: { part: "squares" } },
 };

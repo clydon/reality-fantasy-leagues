@@ -84,14 +84,14 @@ const COUCH_SAYS = /the couch (answers|settles|says|confirms)|two (of you )?agre
     // ---- Start a game › Scoring ----
     await p.goto(`${page.BASE}/show/${sid}/games`);
     await require("./show-tab").start(p, { kind: "fantasy" });
-    await tap('[data-tail="own"]');
-    const own = p.locator("[data-own-input]");
+    await tap('[data-one-page] [data-cell="points"]');
+    const own = p.locator("[data-own-add] input, input[data-own-add]").first();
     for (const w of ["Cries on camera", "Somebody falls in the water"]) {
       await own.fill(w);
       await own.press("Enter");
       await p.waitForTimeout(250);
     }
-    await shot("1-scoring", "[data-own-moments]");
+    await shot("1-scoring", "[data-board-sheet=points]");
     await p.keyboard.press("Escape");
 
     // ---- the show's rules ----

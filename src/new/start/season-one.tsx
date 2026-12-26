@@ -26,7 +26,7 @@ export interface SeasonAsk {
   door: Door;
   pickFrom?: string | null;
 }
-type Passed = Pick<OneProps, "open" | "onBack" | "starting" | "people" | "marks" | "flavor" | "onInvite" | "over">;
+type Passed = Pick<OneProps, "open" | "onBack" | "starting" | "people" | "marks" | "onInvite" | "over">;
 
 export function SeasonOne({ ask, couchId, savedKeys, onSave, ...p }: Passed & { ask: SeasonAsk; couchId: string | null; savedKeys: Set<string>; onSave: (x: Setting) => void }) {
   const [seasonId, setSeasonId] = useState<string | null>(null);

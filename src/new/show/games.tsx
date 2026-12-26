@@ -7,7 +7,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { Archive, BookOpen, ChevronRight, Plus, RotateCcw } from "lucide-react";
 import { airTime, lockTime } from "../clock";
-import { backstage, gamesApi, useAfterReveal, useCouchOthers, useHowItWorks, useSeasonDraft, useSeasonPolls, useSeasonWaivers, useStartOptions, type DraftGame, type GameView, type TableRow, type WaiverWeek } from "../data";
+import { backstage, gamesApi, useAfterReveal, useCouchOthers, useHowItWorks, useSeasonDraft, useSeasonPolls, useSeasonWaivers, useStartOptions, type DraftGame, type GameView, type TableRow } from "../data";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
 import { openStartGame } from "../couch/start-game";
@@ -17,14 +17,15 @@ import { gameColour, GAME_STYLE, isGameName, ordinal, ownName } from "../games";
 import type { ShowData } from "../screens/show-space";
 import { Avatar } from "../ui/bars";
 import { usePushedPage } from "../ui/page";
-import { Chip, Row } from "../ui/parts";
+import { Row } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { castName, faceIn, first, openMoves } from "./moves";
+import { openPick } from "./replace/open";
 import { matchSlots } from "@/lib/lineup-slots";
 import { movesOf, type YourMove } from "./your-move";
 import { placeOf, sheetAsks } from "./tonight";
 import { Block, Face } from "./parts";
-import { playsWaivers, WaiversHowBody } from "./waivers";
+import { playsWaivers } from "./waivers";
 import { SoloGames } from "./solo";
 import { useOpenMake } from "./make-game";
 import { CallRow } from "./calls";
@@ -101,7 +102,7 @@ function ReadOnlyGames({ show }: { show: ShowData }) {
         {g.through ? `Through ${epName(show.words, g.through, "long")}, where you are.` : "Nothing counted yet, as far as you've watched."} {seats}.
       </p>
       {people.sheets}
-      <RulesSheet game={rules} play={[g]} onGame={setRules} waivers={[]} />
+      <RulesSheet game={rules} onGame={setRules} />
     </>
   );
 }
@@ -109,7 +110,6 @@ function ReadOnlyGames({ show }: { show: ShowData }) {
 function YourGamesHere({ show }: { show: ShowData }) {
   const playing = show.games.some((g) => g.yourRole);
   const people = useGameDrill(show);
-  const [rules, setRules] = useState<GameView | null>(null);
   // From a game's line on Tonight or an episode page (?game=<id>&ep=N): once the tab has slid in, glide to that game's table.
   const params = useSearchParams();
   const asked = params.get("game");
@@ -151,10 +151,9 @@ function YourGamesHere({ show }: { show: ShowData }) {
       window.removeEventListener("wheel", stop);
     };
   }, [asked, askedEp, ready]);
-  // How waivers work, under the rules of a game that has them (step 6a); and each game's mid-season draft for its card.
+  // Who's yours to change in each game, for its card.
   const wv = useSeasonWaivers(show.header?.seasonId ?? "", show.couch?.id ?? null, !!show.header && playsWaivers(show));
-  // The drafts, while a game with a team to draft hasn't started counting or you've no team yet (after that, the mid-season
-  // draft is waivers').
+  // The drafts, while a game with a team to draft hasn't started counting or you've no team yet.
   const drafting =
     !!show.play?.some((g) => (g.gameType === "classic-draft" || g.gameType === "active-roster") && !!g.you && (g.you.team.length === 0 || g.from === null || g.through < g.from)) ||
     show.moves.some((m) => m.kind === "draftTurn" || m.kind === "blindDraft");
@@ -223,7 +222,6 @@ function YourGamesHere({ show }: { show: ShowData }) {
       {show.solo && <SoloGames show={show} />}
       {show.ready && <HowRow show={show} name={(show.header?.show.name ?? "this show").replace(/\s*\([^)]*\)\s*$/, "")} quiet={!sport && launcher} />}
       {people.sheets}
-      <RulesSheet game={rules} play={show.play ?? []} onGame={setRules} waivers={wv.data?.games ?? []} />
     </LookProvider>
   );
 }
@@ -333,7 +331,7 @@ function LongRow({ show, g, name, move, draft }: { show: ShowData; g: GameView; 
 // Who you've got for the next episode, in each game's own shape (strip-night.ts; the user, 2026-11-18: "different game types
 // should have different at a glance views"), drawn as the row's small faces.
 type GlanceFace = { id: string; sub: string; out?: boolean; tick?: boolean; slot?: string | null };
-type GlanceShape = { kind: "lineup" | "pick" | "claim" | "team"; faces: GlanceFace[]; gaps: string[]; note: { title: string; body: string } | null };
+type GlanceShape = { kind: "lineup" | "pick" | "team"; faces: GlanceFace[]; gaps: string[]; note: { title: string; body: string } | null };
 
 /** The row's places: three, so a row of nine is the same height as a row of one. */
 const CELLS = 3;
@@ -374,14 +372,6 @@ function glanceShape(g: GameView, m: YourMove | null, words: ShowData["words"]):
         : { title: "To pick from", body: `${p.available.length} you haven't used${p.streak ? ` · streak ${p.streak} on the line` : ""}` },
     };
   }
-  if (m?.kind === "waivers" && m.faces.length === 2 && m.out.length === 1) {
-    return {
-      kind: "claim",
-      faces: m.faces.map((id) => ({ id, out: m.out.includes(id), sub: m.out.includes(id) ? "Leaves" : "Comes in" })),
-      gaps: [],
-      note: null,
-    };
-  }
   // A game with a team and nothing weekly to set (or a swap to make with it): your team, still in first.
   const team = g.you?.team ?? [];
   if ((!m || m.kind === "swaps") && team.length && g.gameType !== "active-roster") {
@@ -400,11 +390,11 @@ function glanceShape(g: GameView, m: YourMove | null, words: ShowData["words"]):
 }
 
 /** The row's words: who you've got when it's set (the names are the glance: "Cristian, Danny and Devin", "Thien"), the move's own
- *  words when something's missing, or it's a claim or swaps on your team (the move is the news there); a lineup too big to name is
+ *  words when something's missing, or it's swaps on your team (the move is the news there); a lineup too big to name is
  *  counted ("9 starting"). */
 function glanceWords(g: GameView, m: YourMove | null, s: GlanceShape): string {
   if (!m) return "Your team";
-  if (m.due || s.kind === "claim" || s.kind === "team" || !s.faces.length) return m.kind === "pick" ? m.title.replace(/:\s.*$/, "") : m.title;
+  if (m.due || s.kind === "team" || !s.faces.length) return m.kind === "pick" ? m.title.replace(/:\s.*$/, "") : m.title;
   if (s.faces.length > CELLS) return `${s.faces.length} starting`;
   return listed(s.faces.map((f) => castName(faceIn(g, f.id), g)));
 }
@@ -548,7 +538,7 @@ function Standings({
 
 /** Your move in a game (your-move.ts), under its name: the faces of what you've set (dashed places for what's still to fill, faded
  *  for who's out), what it is and when it locks, and its button: yellow only when it's due. It opens Your moves on this game, or the
- *  game's own page (the draft room, Waivers). */
+ *  game's own page (the draft room, a sport's Waivers). */
 function YourMoveCard({ g, m }: { g: GameView; m: YourMove }) {
   const nav = useNav();
   return (
@@ -556,7 +546,7 @@ function YourMoveCard({ g, m }: { g: GameView; m: YourMove }) {
       type="button"
       data-your-move={m.kind}
       data-due={m.due}
-      onClick={() => ("tab" in m.go ? openMoves(m.go.tab, g.leagueId) : nav.push(m.go.href))}
+      onClick={() => ("tab" in m.go ? openMoves(m.go.tab, g.leagueId) : "pick" in m.go ? openPick({ leagueId: g.leagueId }) : nav.push(m.go.href))}
       className="nd-press mb-1.5 flex min-h-[62px] w-full items-center gap-3 rounded-[4px] bg-background py-2 pl-2.5 pr-2 text-left"
     >
       {(m.faces.length > 0 || m.empty > 0) && (
@@ -668,11 +658,10 @@ function LineupTable({ g, words, onPlayer }: { g: GameView; words: ShowData["wor
   );
 }
 
-function RulesSheet({ game, play, onGame, waivers }: { game: GameView | null; play: GameView[]; onGame: (g: GameView | null) => void; waivers: WaiverWeek[] }) {
+function RulesSheet({ game, onGame }: { game: GameView | null; onGame: (g: GameView | null) => void }) {
   const [last, setLast] = useState(game);
   if (game && game !== last) setLast(game);
   const shown = game ?? last;
-  const wv = shown ? waivers.find((w) => w.leagueId === shown.leagueId) : undefined;
   return (
     <Sheet open={!!game} onOpenChange={(o) => !o && onGame(null)} title={shown?.gameName ?? ""} subtitle={shown ? (shown.gameName === shown.name ? lineOf(shown) : shown.name) : undefined}>
       {shown && (
@@ -682,21 +671,6 @@ function RulesSheet({ game, play, onGame, waivers }: { game: GameView | null; pl
               <li key={r}>{r}</li>
             ))}
           </ol>
-          {wv && (
-            <div className="mt-5">
-              <p className="type-caption mb-2 text-row tracking-[0.04em]">Waivers here</p>
-              <WaiversHowBody how={wv.how} />
-            </div>
-          )}
-          {play.length > 1 && (
-            <div className="mt-4 flex flex-wrap gap-2">
-              {play.map((g) => (
-                <Chip key={g.leagueId} on={g.leagueId === shown.leagueId} onClick={() => onGame(g)}>
-                  {ownName(g)}
-                </Chip>
-              ))}
-            </div>
-          )}
         </div>
       )}
     </Sheet>

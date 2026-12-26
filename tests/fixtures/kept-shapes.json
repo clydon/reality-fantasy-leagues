@@ -5,15 +5,15 @@
   },
   "games": {
     "n": 3,
-    "shape": "5198a075081b"
+    "shape": "9bd8e7784d84"
   },
   "game": {
     "n": 3,
-    "shape": "3ef994d9ddd1"
+    "shape": "55034f753970"
   },
   "games-others": {
     "n": 3,
-    "shape": "c5116352d31f"
+    "shape": "1a7ed6c665cf"
   },
   "episodes": {
     "n": 1,
@@ -28,8 +28,8 @@
     "shape": "5d1648a08aa4"
   },
   "waivers": {
-    "n": 1,
-    "shape": "080592a5d3a0"
+    "n": 3,
+    "shape": "f48ea716701a"
   },
   "likes": {
     "n": 1,
@@ -109,7 +109,7 @@
   },
   "backstage": {
     "n": 1,
-    "shape": "9d6179700393"
+    "shape": "4c417f5be372"
   },
   "recaps": {
     "n": 1,
@@ -145,7 +145,7 @@
   },
   "home": {
     "n": 4,
-    "shape": "77a802c2420f"
+    "shape": "0046dc8a5b7f"
   },
   "couch-hub": {
     "n": 4,

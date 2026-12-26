@@ -75,9 +75,7 @@ export async function revealAcrossGroup(userId: string, fromLeagueId: string, pr
     // As markRevealed: the seat follows the lowest mark on it (a team two people share), forward only.
     const seat = (await seatMark(pool, id, playerId, (late.startEpisode as number) - 1)) ?? to;
     await withLeagueLock(id, async (s, client) => {
-      StateLogic.GhostLogic.markCaughtUp(s, playerId, seat);
-      const lj = StateLogic.GhostLogic.lateJoinOf(s, playerId);
-      if (lj && !((lj.seenThrough ?? -1) >= seat)) lj.seenThrough = seat;
+      StateLogic.GhostLogic.moveTo(s, playerId, seat);
       // Its computer players keep pace with whoever reveals first, here as in its own reveal (found 2026-11-13: a game at its
       // own pace linked to the couch's others was only ever reached this way, so its computer players never moved).
       if (StateLogic.GhostLogic.ownPace(s)) await catchUpBots(client, id, s, to);

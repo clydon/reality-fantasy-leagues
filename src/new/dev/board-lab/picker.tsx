@@ -1,4 +1,5 @@
 "use client";
+/* eslint-disable design-system/no-hand-typed-size -- the wall as it was drawn, for the lab alone: the app's own covers and wall have the app's own type */
 
 // What we're playing, picked: the game picker held to one night (docs/design-round/game-board-shape.md). Three ways, each on tonight's own game:
 //   dial    Start a game's own front: the kinds in a row, the one that's up under them

@@ -10,7 +10,9 @@ const LineupDue = require("../sports/lineup-due.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
 const { calledOf } = require("./cast-name.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
-const { askedToReplace, seatDone } = require("./seat-done.js");
+const { askedToPick, seatDone } = require("./seat-done.js");
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
+const { replaceWords } = require("./replace-words.js");
 
 // Everything in one league that's waiting on this player right now, as a pure function of league
 // state. Most urgent first: turns (others are waiting on you) before weekly choices (a deadline, but
@@ -212,13 +214,13 @@ function playerItems(state, playerId, seenThrough, now) {
   if (G.isCatchingUp(state, playerId)) {
     if (!Number.isInteger(seenThrough)) return sport ?? [];
     const view = G.viewFor(state, playerId, seenThrough);
-    return withSport(liveItems(view, playerId).filter((it) => it.kind === "lineup" || it.kind === "pick"));
+    return [...newItems(state, playerId, seenThrough, now), ...withSport(liveItems(view, playerId).filter((it) => it.kind === "lineup" || it.kind === "pick"))];
   }
   // A game that's over asks nothing either: one that ends before its season (a race's finish reached, the last seat standing) still has an
   // episode to come, and Tonight's strip asked the winner's couch for a lineup in it. Read at your mark: a move stays asked until your
   // reveal says it ended, as a seat's going does (seat-done.js).
   if (StateLogic.gameOver(state) && (!Number.isInteger(seenThrough) || StateLogic.gameOver(G.viewFor(state, playerId, seenThrough)))) return [];
-  return [...withSport(liveItems(state, playerId, seenThrough)), ...waiverItems(state, playerId, seenThrough)];
+  return [...newItems(state, playerId, seenThrough, now), ...withSport(liveItems(state, playerId, seenThrough))];
 }
 
 // What a sport's season lineup needs of this player on its open week (lineup-due.js), as one move: `needs` for the words
@@ -243,40 +245,21 @@ function sportLineupItems(state, playerId, seenThrough, now) {
   ];
 }
 
-// Waivers (docs/PLAN-midseason-waivers.md, PLAN-waivers-v2.md): only someone you can replace, the one
-// claim that isn't optional -- while claims are open and you've no claim in, then in free agency while
-// it's still unfilled. Swaps never make an item. It says one of yours left, so nothing until you've revealed the week's
-// episode (`seenThrough` null: you see results as they come). `by` is the deadline, for the strip to
-// put in the viewer's own time ("Replace Jelly by Tue 8 PM"); `detail` follows the league's name.
-function waiverItems(state, playerId, seenThrough) {
-  const W = StateLogic.WaiverLogic;
-  const p = W.enabled(state) ? W.current(state) : null;
-  if (!p || (Number.isInteger(seenThrough) && seenThrough < p.episode)) return [];
-  const owed = askedToReplace(state, playerId, p, seenThrough);
-  if (!owed.count) return [];
-  const names = owed.lossIds.map((id) => calledOf(StateLogic.getCastaway(state, id))).filter(Boolean);
-  // Only when short (round e3m), the move is spots to fill: the engine pairs a claim with the oldest exits, so their names read as
-  // news ("Replace Ana", out in Ep 2) while someone else had just gone.
-  const text = W.fillsSpots(state, p)
-    ? `Fill ${owed.count === 1 ? "a spot" : `${owed.count} spots`}`
-    : names.length > 1 ? `Replace ${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : `Replace ${names[0] ?? "your castaway"}`;
-  if (p.phase === "open") {
-    if (p.claimsIn.includes(playerId)) return [];
-    const shared = state.settings.ownershipMode === "shared";
-    return [
-      {
-        kind: "pickup",
-        text,
-        drop: owed.lossIds[0],
-        by: p.hold ? p.closesAt : p.processAt,
-        deadline: p.hold ? p.closesAt : p.processAt,
-        detail: shared ? "pick who you want" : "first choice, then backups",
-        episode: p.episode,
-      },
-    ];
-  }
-  if (!W.freeAgencyOn(state)) return [];
-  return [{ kind: "pickup", text, drop: owed.lossIds[0], by: p.closesAt, deadline: p.closesAt, detail: "free agency · first come", episode: p.episode }];
+// Somebody of yours is out, in a show's game (StateLogic.AsYouGoLogic; docs/design-round/replacements-spec.md): "Replace Brady", from when
+// they've seen it till their next one starts, at whichever pace; first of all, since the lineup after it may want whoever comes in. Due by the next one's
+// airtime, or (`watch`, no deadline) as they watch it. Nothing once they've picked, whether or not it's settled yet (AsYouGoLogic.askedBy: a friend goes
+// first), and never a swap; nor once the next one has started with nobody having looked since, when the first look fills it for them
+// (AsYouGoLogic.unfilled): Tonight asked for somebody its own game page had just been given.
+function newItems(state, playerId, seenThrough, now) {
+  const A = StateLogic.AsYouGoLogic;
+  const w = A.window(state, playerId, Number.isInteger(seenThrough) ? seenThrough : null, now);
+  if (!w || (w.watch && A.unfilled(state, now).some((x) => x.playerId === playerId))) return [];
+  const view = StateLogic.GhostLogic.viewFor(state, playerId, w.after);
+  const asked = A.askedBy(state, playerId, w.after).out;
+  const lossIds = askedToPick(view, playerId, w.after).lossIds.filter((id) => !asked.includes(id));
+  if (!lossIds.length) return [];
+  const names = lossIds.map((id) => calledOf(StateLogic.getCastaway(view, id))).filter(Boolean);
+  return [{ kind: "pickup", text: replaceWords(names), drop: lossIds[0], drops: lossIds, by: w.until, deadline: w.until, detail: "pick someone new", episode: w.after + 1, watch: w.watch }];
 }
 
 // The checks themselves, on whichever copy of the league the player is playing in. A seat that can't score any more owes no lineup and

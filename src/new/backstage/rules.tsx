@@ -5,7 +5,6 @@ import { Bell, BookOpen, Check, Eye, ListChecks, Plus, Search, ShieldCheck, Trop
 import { backstage, ourRules, ourScores, useAfterResults, useOurScores, useScoringRules, type GameRules, type OurRules, type OurScores, type PreviewLine } from "../data";
 import { AskAiPasteSheet } from "./ask-ai";
 import { FreezeRow } from "./freeze";
-import { COUNTED } from "../start/own-moments";
 import { gameColour } from "../games";
 import type { ShowData } from "../screens/show-space";
 import { HowItWorksPage } from "../show/how-it-works";
@@ -25,6 +24,9 @@ import { Stepper } from "./waivers";
 // first; every change has its Undo on the toast and in Recent changes.
 
 type Ours = OurRules;
+/** How often one scores. */
+const COUNTED = [["yesNo", "Once an episode"], ["eachTime", "Every time it happens"]] as const;
+
 const pts = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n)}`;
 
 export function RulesPage({ seasonId, show }: { seasonId: string; show: ShowData }) {

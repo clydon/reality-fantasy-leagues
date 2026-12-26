@@ -88,7 +88,7 @@ export const WHY: Record<string, string | Record<string, string>> = {
     always: "Somebody on your team goes home, and you pick somebody new.",
     whenShort: "You pick somebody new only once you’ve fewer left than play.",
     windows: "You pick somebody new at set times, not as soon as somebody goes home.",
-    refill: "Nobody’s replaced till then. After that, every empty place on your team is filled.",
+    refill: "Nobody’s replaced till then. Once it’s here you fill every empty place on your team, and can swap one more.",
     none: "Whoever goes home isn’t replaced. Your team gets smaller.",
   },
   "replacements.own": { exclusive: "Whoever comes in has to be somebody nobody else has.", shared: "Anybody still in can come in, whoever else has them." },
@@ -96,6 +96,23 @@ export const WHY: Record<string, string | Record<string, string>> = {
   "joined.per": { team: "The first one your team brings in counts for that much, whichever place it’s for.", slot: "Each place on your team is counted by itself." },
   "joined.then": { repeat: "Every one after that counts for the same.", ratio: "Each one after that counts for half of the one before." },
   "joined.joined": { replacement: "Whoever comes in for somebody who’s gone counts for more or less than usual.", pickup: "Whoever you add after the draft counts for more or less than usual.", swap: "Whoever you swap in counts for more or less than usual.", draft: "Whoever you drafted counts for more or less than usual." },
+  "replacements.short": { 0: "Somebody new comes in once nobody on your team is still in.", "*": "Somebody new comes in once you’ve only this many still in." },
+  "replacements.first": {
+    leastPoints: "If two of you want the same person, whoever’s behind gets them.",
+    mostPoints: "If two of you want the same person, whoever’s ahead gets them.",
+    rolling: "If two of you want the same person, you take turns going first.",
+  },
+  "refill.first": {
+    leastPoints: "If two of you want the same person, whoever’s behind gets them.",
+    mostPoints: "If two of you want the same person, whoever’s ahead gets them.",
+    rolling: "If two of you want the same person, you take turns going first.",
+  },
+  "waivers.swaps": { 0: "Nobody still in can be swapped for somebody else.", "*": "How many of yours you can swap for somebody else, each time." },
+  "waivers.often": { everyEpisode: "You can swap after every {part}.", every: "You can swap once every {n} {parts}.", manual: "Nobody can swap till whoever runs it opens it up." },
+  "waivers.every": "How many {parts} there are from one time you can swap to the next.",
+  "waivers.swap": { exclusive: "Whoever you bring in has to be somebody nobody else has.", shared: "You can bring in anybody, whoever else has them." },
+  "waivers.daily": { false: "Everybody that’s been asked for is handed out together, once before the {part}’s games.", true: "Everybody that’s been asked for is handed out in the morning, every day there’s a game." },
+  "waivers.after": { true: "Once they’ve been handed out, whoever’s left goes to whoever asks first.", false: "Once they’ve been handed out, nobody else can come in till the next time." },
   "waivers.order": {
     rolling: "You take turns. Whoever gets somebody goes to the back of the line.",
     leastPoints: "If two of you want the same player, whoever’s lower in the table gets them.",
@@ -110,6 +127,7 @@ export const WHY: Record<string, string | Record<string, string>> = {
     own: "Numbers of this game’s own.",
   },
   "what.by": { moments: "Your people score for what they do in each {part}.", place: "Whoever you have scores a point, and one more each time somebody goes home before them.", reverse: "The sooner whoever you have goes home, the more they score." },
+  "columns.of": "Each of these is a contest of its own. Lead more of them than whoever you’re up against.",
   "stats.preset": {
     standard: "A catch by itself is worth nothing. Yards and touchdowns are what count.",
     half: "Half a point for every catch, on top of the yards.",
@@ -137,6 +155,8 @@ export const WHY: Record<string, string | Record<string, string>> = {
   // ---- the questions ----
   "card.from": { moments: "What it asks comes from what can happen on this show, a few at a time, in turn.", bot: "Our bot chooses what to ask before each {part}, from what could happen in it." },
   "card.each": "How many of these there are each {part}.",
+  "card.of": "They’re only ever chosen from these.",
+  "only.of": "Only the ones that are ticked score anything.",
   "card.fallback": { spec: "If our bot hasn’t chosen in time, the next few on its list are asked.", void: "If our bot hasn’t chosen in time, nothing’s asked for that {part}." },
   "host.closes": "Whoever’s asking has to have them ready this many hours before it airs.",
   "host.hostAnswers": { true: "Whoever asks them answers them too.", false: "Whoever asks them sits them out." },
@@ -247,7 +267,7 @@ export function whyOf(key: string, v: unknown, w: LeverWords, s: Spec = {}): str
   // (The first out scores most: lasting's the other way about. Nobody's ever gone home from a sport.)
   const at = key === "what.by" && v === "place" && s.score?.reverse ? "reverse" : key === "pool.where" && v === "stillIn" && w.start ? "any" : String(v);
   const text = typeof said === "string" ? said : (said?.[at] ?? said?.["*"] ?? null);
-  return text && say(text, w);
+  return text && say(text.replace("{n}", String(s.extras?.waivers?.windows?.every ?? 3)), w);
 }
 /** What a part that's more than its controls is, as it stands: its choices that are pictures, or its page's. Its controls each say theirs under them; null: they say it all. */
 export function whyPart(id: CellId | "people", o: { spec: Spec; run: BoardRun; facts: BoardFacts; words: LeverWords }): string | null {

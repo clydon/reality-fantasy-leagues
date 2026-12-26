@@ -376,9 +376,9 @@ async function main() {
     const ep1 = ls2.episodes.find((x) => x.number === 1);
     check(((ep1.lineups || {})[lbot.id] || []).length === lg.lineup.slots, "the computer player set its Episode 1 lineup as jordan revealed it", ep1.lineups);
 
-    // Exclusive teams: two sync points. sam starts an Outlast at their own pace from Episode 1 with a computer player; jordan
-    // joins before the draft; they draft together; waivers on; sam reveals ahead to a waiver moment (the wait, in words), then
-    // jordan gets there and the waiver week is on.
+    // Exclusive teams: one sync point, the draft. sam starts an Outlast at their own pace from Episode 1 with a computer player; jordan
+    // joins before the draft; they draft together; replacements on; sam reveals ahead till one of sam's goes home and picks somebody
+    // new there and then, with jordan still at the start; jordan's told nothing of it, and gets the same one later.
     const sam = await api({ user: fixture.username("sam"), pass: PASSWORD, headers: { "x-gys-bot": fb.url } });
     r = await sam.call("GET", `/api/seasons/${season}/start?couch=${couch}&start=1`);
     check(r.status === 200 && (r.body.games || []).some((g) => g.key === "outlast" && g.fits), "Outlast plays at your own pace", r.body.games && r.body.games.map((g) => [g.key, g.fits]));
@@ -429,60 +429,37 @@ async function main() {
     os = await stateOfO();
     check(S2.GhostLogic.draftDone(os), "the draft's done (the computer picked its own turns)");
     check(os.players.every((p) => os.castaways.some((c) => (c.ownerIds || []).includes(p.id))), "everyone has a team");
-    // Waivers on (the runner's Backstage setting; set here on the zt league's state).
+    // Replacements on (the runner's setting; set here on the zt league's state).
     S2.setGame(os, { ...S2.gameOf(os), extras: { ...S2.gameOf(os).extras, waivers: { ...require("../../src/lib/game/game-spec/index.js").NO_WAIVERS, replace: "always" } } });
     await pool.query("UPDATE leagues SET state = $2 WHERE id = $1", [outlastId, JSON.stringify(os)]);
-    // sam reveals ahead until one of anyone's people goes home: a waiver moment, with jordan still at the start.
-    let gather = null;
-    for (let k = 0; k < 14 && !gather; k++) {
+    // sam reveals ahead until one of sam's goes home, with jordan still at the start.
+    const gameOf = async (who) => ((await who.call("GET", `/api/seasons/${season}/waivers?couch=${couch}`)).body.games || []).find((x) => x.leagueId === outlastId);
+    let turn = null;
+    for (let k = 0; k < 14 && !turn; k++) {
       r = await sam.call("POST", `/api/seasons/${season}/catchup`, { leagueId: outlastId, couch });
       if (r.status !== 200) break;
-      const g = ((await sam.call("GET", `/api/seasons/${season}/games?couch=${couch}`)).body.games || []).find((x) => x.leagueId === outlastId);
-      gather = g && g.pace && g.pace.gather;
+      const t = (await gameOf(sam))?.turn;
+      turn = t && t.places.length ? t : null;
     }
-    check(!!gather && gather.waiting.includes(fixture.username("jordan")) && !gather.open, "sam reached a waiver moment ahead of jordan: wait, in words", gather);
-    if (gather && shots) {
+    check(!!turn && turn.open && turn.watch && turn.places.every((p) => !p.now && !p.first.length), "somebody of sam's is out: sam's to replace before the next one, with nobody to wait for", turn && turn.places);
+    if (turn && shots) {
       const t = await open({ user: fixture.username("sam"), pass: PASSWORD, width: 390, height: 844 });
       t.page.setDefaultTimeout(15000);
       try {
-        await t.page.goto(`${t.BASE}/show/${season}/tonight`);
-        await t.page.locator("[data-progress-pace]").waitFor();
-        check((await t.page.locator("[data-progress-pace]").count()) === 1, "going on still works from the control: words only");
         await t.page.goto(`${t.BASE}/show/${season}/games`);
-        await t.page.locator(`[data-pace-gather='${outlastId}']`).waitFor();
-        await shotAs(t.page, "outlast-gather-wait");
+        await t.page.locator('[data-strip="due"]').filter({ hasText: /Replace|Fill your team up/ }).first().waitFor();
+        await shotAs(t.page, "outlast-replace");
       } finally {
         await t.close();
       }
     }
-    if (gather) {
-      // jordan reveals up to it: everyone's there, the waiver week opens on the cast as it stood then.
-      for (let k = 0; k < gather.episode; k++) {
-        r = await jordan.call("POST", `/api/seasons/${season}/catchup`, { leagueId: outlastId, couch });
-        if (r.status !== 200 || r.body.episode >= gather.episode) break;
-      }
-      const g = ((await sam.call("GET", `/api/seasons/${season}/games?couch=${couch}`)).body.games || []).find((x) => x.leagueId === outlastId);
-      check(g && g.pace.gather && g.pace.gather.open && g.pace.gather.episode === gather.episode, "jordan's there: the waiver week is on", g && g.pace.gather);
+    if (turn) {
+      const out = turn.places[0].out, add = turn.free[0];
+      r = await sam.call("POST", `/api/leagues/${outlastId}/replace`, { drop: out.id, add: add.id });
+      check(r.status === 200, "sam picks somebody new, there and then", r.body);
       os = await stateOfO();
-      const week = S2.WaiverLogic.current(os);
-      check(week && week.episode === gather.episode && week.phase === "open", "the week is that episode's, not the season's end", week && { episode: week.episode, phase: week.phase });
-      if (shots) {
-        const t = await open({ user: fixture.username("sam"), pass: PASSWORD, width: 390, height: 844 });
-        t.page.setDefaultTimeout(15000);
-        try {
-          await t.page.goto(`${t.BASE}/show/${season}/tonight`);
-          // The strip says it, and lands on the game's card on the Games tab (Tonight A 2.0's part 3).
-          const strip = t.page.locator('[data-strip="due"]').filter({ hasText: /choose who comes in/ });
-          if (!(await strip.first().waitFor({ timeout: 15000 }).then(() => true, () => false))) {
-            check(false, "the strip says everyone's here, and to choose who comes in", await t.page.evaluate(() => document.querySelector("[data-strip]")?.textContent ?? "no strip"));
-            await t.page.goto(`${t.BASE}/show/${season}/games`);
-          } else await strip.locator("button").first().click();
-          await t.page.locator(`[data-pace-waivers='${outlastId}']`).waitFor();
-          await shotAs(t.page, "outlast-waivers-on");
-        } finally {
-          await t.close();
-        }
-      }
+      check(!S2.WaiverLogic.current(os) && (os.castaways.find((c) => c.id === add.id).ownerIds || []).includes(samSeat), "on sam's team, and no week was opened for it", { owners: os.castaways.find((c) => c.id === add.id).ownerIds });
+      check(!(await gameOf(jordan))?.turn, "jordan, at the start, is asked for nothing");
     }
   } finally {
     await fb.close();

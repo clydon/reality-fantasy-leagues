@@ -32,6 +32,7 @@ import type { BotLevel, PoolInfo, SoloSeason } from "@/lib/server/solo";
 import type { ChangeLine } from "@/lib/server/league-changes";
 import type { PreviewLine } from "@/lib/game/results-changes";
 import type { WaiverWeek } from "@/lib/game/waiver-view";
+import type { Replacements } from "@/lib/server/replace";
 import type { GameSettings, ScoringRules, WaiverAdminGame, WaiverAction } from "@/lib/server/backstage-games";
 import type { GameBoard } from "@/lib/server/game-board";
 import type { Tap } from "@/lib/game/game-taps";
@@ -109,6 +110,8 @@ export type { Correction } from "@/lib/server/rulings";
 export type { ChangeLine } from "@/lib/server/league-changes";
 export type { PreviewLine } from "@/lib/game/results-changes";
 export type { WaiverFace, WaiverMove, WaiverRunView, WaiverWeek } from "@/lib/game/waiver-view";
+export type { PickFace, PickPlace, PickTurn, ReplacedRow } from "@/lib/game/pick-view";
+export type { PickToMake, Replacements } from "@/lib/server/replace";
 export type { GameRules, GameSettings, NewMoments, ScoringRules, WaiverAdminGame } from "@/lib/server/backstage-games";
 export type { GameBoard } from "@/lib/server/game-board";
 export type { OurRules } from "@/lib/server/ours";
@@ -264,8 +267,11 @@ export interface UpNext {
 export interface Move {
   kind: string;
   text: string;
-  /** "pickup": who left, whose place it is to fill (a castaway's id). */
+  /** "pickup" (somebody of yours is out: a tap and somebody new's in): who left, whose place it is to fill (a castaway's id); `drops`: all of them. `watch`: it
+   *  closes as you start watching `episode`, whatever `deadline` says. */
   drop?: string;
+  drops?: string[];
+  watch?: boolean;
   /** Its own page, for a move that has one of its own (Weekly Calls, a sheet of questions); any other goes where its card does (show/moves.ts). */
   href?: string;
   leagueId: string;
@@ -1528,10 +1534,10 @@ export const suggestRulebookFix = (seasonId: string, couchId: string | null, bod
 /** "Looks right to us" (step 10 part 3): someone on another couch checks a rulebook someone made with Make it a game. */
 export const checkRulebook = (seasonId: string, couchId: string) => post<{ ok: true }>(seasonUrl(seasonId, "/rulebook/check", { couch: couchId }), {});
 
-// ---- Waivers (step 6a): your week in each game here, saved a spot at a time through the league routes; and Backstage
-// II's pages for whoever runs a game. Read when a page opens and after each write; nothing polls. ----
+// ---- Who's yours to change (GET /api/seasons/[id]/waivers): on a show, who you could pick for somebody who's out (replace, below); in a sport, your
+// waiver week, saved a spot at a time through the league routes (step 6a). Read when a page opens and after each write; nothing polls. ----
 
-/** Your waiver week in each game here (GET /api/seasons/[id]/waivers), as far as you've seen. */
+/** Your turn, or your waiver week, in each game here, as far as you've seen. */
 export function useSeasonWaivers(seasonId: string, couchId: string | null, enabled = true) {
   const query = couchId ? `?couch=${encodeURIComponent(couchId)}` : "";
   return useQuery({
@@ -1545,13 +1551,43 @@ export function useSeasonWaivers(seasonId: string, couchId: string | null, enabl
 export const waivers = {
   /** You've watched a game's run: its plate goes on every phone of yours (step 15 part 2). */
   seen: (seasonId: string, leagueId: string, periodId: string) => post<{ ok: true }>(`/api/seasons/${seasonId}/waivers`, { seen: { leagueId, periodId } }),
-  /** An optional swap window put away in these games ("If you like"), on every phone of yours, or brought back. */
+  /** A game's swap put away ("If you like"), on every phone of yours, or brought back. */
   away: (seasonId: string, games: { leagueId: string; periodId: string }[], on: boolean) => post<{ ok: true }>(`/api/seasons/${seasonId}/waivers`, { away: { games, on } }),
   /** One spot's picks, first choice first (empty clears it): the rest of your claim stays. */
   pick: (leagueId: string, dropId: string, addIds: string[]) => send(`/api/leagues/${leagueId}/waivers/claims`, "PUT", { spot: { dropId, addIds } }),
   /** Free agency: instant, first come, first served. */
   freeAgency: (leagueId: string, addId: string, dropId: string) => send(`/api/leagues/${leagueId}/waivers/free-agency`, "POST", { addId, dropId }),
 };
+
+// ---- Somebody's out, pick someone new (src/lib/server/replace.ts): a game that replaces as you go. Your own turn comes with the waivers above. ----
+
+/** Everybody a game has replaced, as far as you've watched; with `player`, that friend's turn too, for whoever runs it to pick for them. */
+export function useReplacements(seasonId: string, couchId: string | null, leagueId: string | null, player: string | null = null, enabled = true) {
+  return useQuery({
+    queryKey: ["new-design", "replacements", seasonId, couchId, leagueId, player],
+    queryFn: () => get<Replacements>(seasonUrl(seasonId, "/replacements", { league: leagueId!, ...couchQuery(couchId), ...(player ? { player } : {}) })),
+    staleTime: 30_000,
+    enabled: enabled && !!leagueId,
+  });
+}
+
+export const replace = {
+  /** `add` in for `drop`, there and then (or kept, while somebody who goes first hasn't picked); null takes whoever it was back. `player`: a friend's, for whoever
+   *  runs the game. `ifNot`: who they'd have instead where somebody takes theirs first; null, the best one left. */
+  pick: (leagueId: string, drop: string, add: string | null, player: string | null = null, ifNot?: string | null) =>
+    send(`/api/leagues/${leagueId}/replace`, "POST", { drop, add, ...(ifNot !== undefined ? { ifNot } : {}), ...(player ? { playerId: player } : {}) }),
+  /** One move put back, by whoever runs the game. */
+  undo: (leagueId: string, id: string) => send(`/api/leagues/${leagueId}/replace`, "POST", { undo: id }),
+};
+
+/** After somebody's replaced: your turn, the game (whoever came in plays where the other one did), Home's moves and the list read again. */
+export function useAfterReplace() {
+  const client = useQueryClient();
+  return useCallback(
+    () => Promise.all([["new-design", "waivers"], HOME_KEY, ["new-design", "games"], ["new-design", "game"], ["new-design", "replacements"], ["new-design", "bs2"], ["new-design", "board"]].map((queryKey) => client.invalidateQueries({ queryKey }))),
+    [client]
+  );
+}
 
 /** "If you like" on a show (GET /api/seasons/[id]/likes): this week's trivia and the next episode's calls, where there's one of yours to do. */
 export function useLikes(seasonId: string, couchId: string | null, enabled = true) {

@@ -5,7 +5,7 @@
 //     one "Saved" once the sheet's shut, its Undo; put back where it was, no "Saved". A tap twice is one save. Didn't save: the number goes back and the sheet says so, and it's kept once
 //     it can be. When it's due, how long, who's out, who can come in: each opened, set and undone. Fewer play and back: nobody's lineup has moved. A named scoring tried, saved at Done and
 //     undone. The question mark: what the choice it's on does, and it changes with it. Advanced: shut, opened, a switch that saves by itself. The links that used to open one of the old
-//     page's lines open its part. The name, by the pencil beside it; frozen and not, from This season's rules; somebody's role, and the ways out; the week of replacements. riley, who helps: the lock and nothing else. jordan, who plays: no arrows, no jobs, her way out. (Somebody
+//     page's lines open its part. The name, by the pencil beside it; frozen and not, from This season's rules; somebody's role, and the ways out; who's replaced, its swaps, and somebody new picked for a friend. riley, who helps: the lock and nothing else. jordan, who plays: no arrows, no jobs, her way out. (Somebody
 //     who only watches is game-board-shots.js's, on a couch with one: --who=casey.)
 //   short-games-fixture.js's busy season: the finished games folded on the list, put away in one tap, and the toast's Undo bringing them all back.
 //   Nothing wider than the screen; no page errors.
@@ -244,20 +244,23 @@ async function page(pool) {
     }
   });
 
-  // A week of replacements, on the draft where a castaway is one team's. What's due in it is Tonight's and the game's own page's to say, never this one's.
+  // Who's replaced, on the draft where a castaway is one team's. What's due in it is Tonight's and the game's own page's to say, never this one's.
   await as("alex", "somebody's out", async (p, BASE) => {
     await S.open(p, { BASE, seasonId, leagueId: L.outlast });
     check((await p.locator("[data-game-settings] [data-job]").count()) === 0 && !/to replace/.test(await words(p.locator("[data-game-settings]"))), "nothing over the block says what's due");
+    const swaps = async () => (await setting(L.outlast, "waiverWindows"))?.swaps ?? 0;
+    const was = await swaps();
     await S.part(p, "out");
-    await p.locator('[data-board-sheet="out"] [data-row="week"]').click();
-    await p.locator("[data-waiver-week]").waitFor({ timeout: 20000 });
-    check((await p.locator("[data-waiver-week] [data-claim]").count()) >= 2 && (await p.locator("[data-waiver-week] [data-bs-run]").count()) === 1, "the week: who's chosen, and Run now");
-    check(!(await wide(p)), "it fits the screen");
-    await p.locator("[data-sheet-done]").last().click();
+    check((await p.locator('[data-board-sheet="out"] [data-row="week"]').count()) === 0, "there's no week to run: everybody picks as they go");
+    await S.step(p, "waivers.swaps", 1);
+    check((await S.done(p)) === "Saved" && (await swaps()) === was + 1, "one more swap: saved once the sheet's shut", `${was}, then ${await swaps()}`);
+    await S.undo(p);
+    check((await swaps()) === was, "and its Undo", `${await swaps()}`);
+    // Somebody who hasn't picked: from their face, for whoever runs it.
     const sam = await S.person(p, "sam");
-    await sam.locator('[data-row="claim-for"]').click();
-    await p.locator("[data-claim-for]").waitFor({ timeout: 20000 });
-    check(true, "and somebody's own, chosen for them from their face");
+    await sam.locator('[data-row="pick-for"]').click();
+    await p.locator("[data-pick-someone]").waitFor({ timeout: 20000 });
+    check((await p.locator("[data-pick-someone] [data-free] [data-pick]").count()) > 0 && !(await wide(p)), "and somebody new for a friend who hasn't picked, from their face");
   });
 
   await as("riley", "who helps", async (p, BASE) => {

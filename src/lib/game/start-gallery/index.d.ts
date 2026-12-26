@@ -52,6 +52,8 @@ export interface PageFacts {
   ctx: SpecContext;
   /** Computer players seated beside the couch's people (the sheet's), counted as players by check and the couch's limits. */
   bots?: number;
+  /** It's to be played at everybody's own pace: nobody waits for anybody, so nobody goes first, and the rules say so. */
+  ownPace?: boolean;
   from: number;
   left: number | null;
   later: { id: string; name: string }[];
@@ -72,10 +74,15 @@ export interface PageFacts {
   lastSeason?: string;
   /** Who's still in as the starter has seen them (the page's pack): a question about one of them (B0). */
   cast: { id: string; name: string }[];
-  /** What whoever draws the page knows of the season that the page doesn't say: the next part of it, the last there is, and how many before that a league's own final is (game-board.ts lineOf).
+  /** What whoever draws the page knows of the season that the page doesn't say: the next part of it, the last there is, a sport's regular season's last and how many before that a league's own final is (game-board.ts lineOf).
    *  And the positions a sport's draft can ask for (lib/sports your-way.ts needPositions). */
-  line?: { next: number; total: number | null; rest: number };
+  line?: { next: number; total: number | null; regular?: number | null; rest: number };
   needs?: { value: string; label: string; takes?: string[] }[];
+  /** Why this one's sport can't have a game that works anywhere else (a screen it hasn't got: block-facts.ts), or null. */
+  holds?: (spec: Spec) => string | null;
+  /** A sport's league ("football/nfl"), and what its own two taps make of a game (whose players, what counts: block-facts.ts). */
+  league?: string;
+  sportWay?: (spec: Spec, tap: { from: readonly string[] | null } | { counts: { by: string; too: boolean; captain: number } }) => Spec;
 }
 
 export interface Verdict {
@@ -117,6 +124,8 @@ export interface Control {
   limit?: Limit;
   /** It's there while its change is off, and setting it puts the change in (what counts double: nothing, till an episode's tapped). */
   asleep?: boolean;
+  /** Of a long list, any of them is as good as another to the game. */
+  alike?: boolean;
   /** A part of the season that can be none of them; and whether the last of its episodes is the show's finale. */
   none?: boolean;
   finale?: boolean;
@@ -179,6 +188,8 @@ export function baseSpec(base: Base, span: { from: number | { phase: string }; t
 export function galleryFor(page: PageFacts, span?: { from: number; to: null }): { id: string; state: "plays" | "off" | "coming" | "needs" | "small"; why: string | null; short?: Verdict["short"]; need?: number; bots?: number; fitted?: { each: number; to: number | "shared"; pool: number; people: number } | null }[];
 export function playRow(spec: Spec): { name: string; headline: boolean };
 export function changeStates(spec: Spec, row: string, pg: PageFacts): ChangeState[];
+/** Whether a change could be put in: this game hasn't got it, and with it, it's a game that works. */
+export function canPut(spec: Spec, id: string, pg: PageFacts): boolean;
 export function changeById(id: string): (typeof CHANGES)[number] | null;
 export function applyChange(spec: Spec, id: string, pg: PageFacts): Spec;
 export function dropChange(spec: Spec, id: string, pg: PageFacts): Spec;
@@ -256,6 +267,8 @@ export interface OwnQuestion {
 }
 /** Your own question in a season game, or why not (in words). */
 export function ownQuestion(words: string, o: OwnQuestion, pg: PageFacts): { question: Record<string, unknown> | null; why: string | null };
+/** Which of the season's moments a question in somebody's own words sounds like, by its id; null where none does. */
+export function momentFor(words: string, pg: PageFacts): string | null;
 /** Your own question added (as addQuestion: never a silent duplicate). */
 export function addOwnQuestion(spec: Spec, words: string, o: OwnQuestion, pg: PageFacts): { spec: Spec; question: Record<string, unknown> | null; index: number; added: boolean; why: string | null };
 export function homesOf(): { key: string; value: string; row: string; change: string | null; control: string | null }[];

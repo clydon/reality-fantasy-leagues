@@ -74,11 +74,8 @@ export function useStart({ again, door, onGone }: { again: string | null; door: 
         ...(o.another ? { another: true } : {}),
         ...(o.late ? { late: true } : {}),
         ...(input.ownPace ? {} : { pace }),
-        // A season that goes on into its playoffs, played to the end of them.
-        ...(input.playoffs && spanOf(spec).to === null ? { timing: "final" } : {}),
         // (A change since may have made it one they don't play yet.)
         ...(bots && !on.gm.botsFit(spec as Spec) ? { bots } : {}),
-        ...(x.own.length ? { own: x.own.map((m) => ({ label: m.label, counted: m.counted, points: m.points })) } : {}),
         made: { how: x.from, base: x.base.id, ...(about ? { about, unchanged: !changed } : {}), ...(again ? { again } : {}), ...(door ? { door } : {}) },
         ...(first ? { first: first.first } : {}),
       });

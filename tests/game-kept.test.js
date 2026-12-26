@@ -1,5 +1,5 @@
-// What a change of a game's settings takes from people with it, and that all of it comes back (src/lib/server/game-kept.ts, waivers.js weekOf and settleWeek): fewer play, and a lineup loses its
-// last ones; nobody's replaced, and the week that's on shuts on what's been asked for in it. Undone, or tapped back in the same sheet, it's as it was; whatever somebody did since is theirs. And a
+// What a change of a game's settings takes from people with it, and that all of it comes back (src/lib/server/game-kept.ts): fewer play, and a lineup loses its last ones. Undone, or tapped back
+// in the same sheet, it's as it was; whatever somebody did since is theirs. Nobody's replaced any more takes nothing: who's come in is on the team, and a pick waiting its turn goes on waiting. And a
 // sport's waivers are never put to a time that's gone by, which would run them there and then (game-set.ts hoursNow). Run with `npm test`.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, as node --test runs it */
 const test = require("node:test");
@@ -10,12 +10,12 @@ const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, ".
 const { stands, settle, settingsBack } = jiti("../src/lib/server/game-kept.ts");
 const { settingsDiff } = jiti("../src/lib/server/change-log.ts");
 const { applySettings, applyOut, hoursNow } = jiti("../src/lib/server/game-set.ts");
-const { syncWaivers } = require("../src/lib/server/waivers.js");
+const { syncWaivers, writeAsks } = require("../src/lib/server/waivers.js");
 const W = S.WaiverLogic;
 
 const DAY = 864e5;
 const teams = { ann: ["a", "b", "c", "d", "e"], bo: ["f", "g", "h", "i", "j"], max: ["a", "f", "k", "l", "m"] };
-/** A lineup game with a computer player in it, three of five play, Episode 3's results in and its own person gone: a week's on, to replace them before Episode 4. */
+/** A lineup game with a computer player in it, three of five play, Episode 3's results in and one of ann's gone: to replace before Episode 4. */
 function league(more = {}) {
   const s = S.migrateLeagueState({
     settings: { leagueTypeId: "active-roster", activeSlots: 3, benchSlots: 2, showFormat: "survivor", startEpisode: 1, ownershipMode: "shared", replaceRule: "always", waiverWindows: { schedule: "manual", every: 3, swaps: 0 }, ...more },
@@ -33,38 +33,35 @@ function league(more = {}) {
   W.mirrorLegacy(s);
   return s;
 }
-/** The claims' own table, and only what waivers.js asks of it. */
-function table(rows = []) {
+/** The table a pick waits its turn in, and only what waivers.js asks of it. */
+function table() {
+  const rows = [];
+  const drop = (gone) => { for (let i = rows.length; i--; ) if (gone(rows[i])) rows.splice(i, 1); return { rows: [] }; };
   return {
     rows,
-    query: async (sql, [league, period, third, ...rest]) => {
-      const at = (r) => r.league_id === league && r.period_id === period;
+    query: async (sql, [league, period, player, pairs]) => {
+      const at = (r) => r.league_id === league && r.period_id === period && (!player || r.player_id === player);
       if (/^\s*SELECT/.test(sql)) return { rows: rows.filter(at).map((r) => ({ ...r })) };
-      if (/^\s*DELETE/.test(sql)) {
-        const gone = /LIKE/.test(sql) ? (r) => r.league_id === league && r.period_id.endsWith(period) : at;
-        for (let i = rows.length; i--; ) if (gone(rows[i])) rows.splice(i, 1);
-        return { rows: [] };
-      }
-      if (/^\s*UPDATE/.test(sql)) return rows.filter(at).forEach((r) => (r.period_id = third)), { rows: [] };
-      if (/INSERT[\s\S]*SELECT/.test(sql)) return rows.push(...rows.filter(at).map((r) => ({ ...r, period_id: third }))), { rows: [] };
-      throw new Error(`not asked before: ${sql} ${rest}`);
+      if (/^\s*DELETE[\s\S]*LIKE 'go:%' AND period_id<>/.test(sql)) return drop((r) => r.league_id === league && r.period_id.startsWith("go:") && r.period_id !== period);
+      if (/^\s*DELETE/.test(sql)) return drop(at);
+      if (/^\s*INSERT[\s\S]*VALUES/.test(sql)) return drop(at), rows.push({ league_id: league, period_id: period, player_id: player, pairs: JSON.parse(pairs) }), { rows: [] };
+      throw new Error(`not asked before: ${sql}`);
     },
   };
 }
-const claim = (period, player) => ({ league_id: "L", period_id: period, player_id: player, pairs: [{ addId: "p", dropId: "e" }], pickup_ids: ["p"], drop_id: null, add_ids: [], updated_by: "u", updated_at: 1 });
 const setWith = { seasonId: "S", schedule: undefined, phases: [] };
 const copy = (x) => JSON.parse(JSON.stringify(x));
 /** One send of a sheet: what its `last` one did is taken back, some change is made, and then what the server does after every write (withLeagueLock). What puts it back; null: it's as it was. */
 async function send(s, db, last, change) {
-  if (last) await settingsBack(db, "L", s, last);
+  if (last) settingsBack(s, last);
   const [stood, before] = [stands(s), copy(s.settings)];
   await change();
-  const kept = await settle(db, "L", s, stood);
+  const kept = settle(s, stood);
   await syncWaivers(db, "L", s);
   const d = settingsDiff(before, s.settings);
   return d && { ...d, kept };
 }
-const undo = async (s, db, change) => (await settingsBack(db, "L", s, change), await syncWaivers(db, "L", s));
+const undo = async (s, db, change) => (settingsBack(s, change), await syncWaivers(db, "L", s));
 const play = (s, n) => applySettings(s, { activeSlots: n }, setWith);
 const next = (s) => s.episodes.find((e) => e.id === "ep4").lineups;
 
@@ -103,43 +100,62 @@ test("more play, and some have set that many: an Undo leaves nobody playing more
   assert.deepEqual(next(s).ann, ["a", "b", "c"]);
 });
 
-test("nobody's replaced: the week shuts, and put back it's all there, with what everybody had asked for", async () => {
-  const s = league();
-  const db = table();
-  await syncWaivers(db, "L", s);
-  const week = W.current(s);
-  assert.equal(week.phase, "open");
-  week.claimsIn = ["ann"];
-  db.rows.push(claim(week.id, "ann"));
-  const [was, before, rows] = [copy(s.settings), copy(s.midSeason.waivers.periods), copy(db.rows)];
-  const off = () => applyOut(s, "none", null, [], undefined);
-  const it = await send(s, db, null, off);
-  assert.equal(W.current(s), null, "it's shut");
-  assert.deepEqual(db.rows.map((r) => r.period_id), [`${week.id}~kept`], "kept where only waivers.js reads it");
-  assert.ok(it.kept.week && !JSON.stringify(it).includes("addId"), "and nothing of what anybody asked for is in the change");
-
-  // Tapped back in the same sheet.
-  assert.equal(await send(s, db, it, () => {}), null);
-  assert.deepEqual([copy(s.midSeason.waivers.periods), copy(db.rows)], [before, rows]);
-  // Or undone, later.
-  await undo(s, db, await send(s, db, null, off));
-  assert.deepEqual([copy(s.midSeason.waivers.periods), copy(db.rows), copy(s.settings)], [before, rows, was]);
+test("it starts later, and it's put back: the one it was to start at has nobody's lineup from that day waiting in it", async () => {
+  const season = { release: "weekly", dropAt: null, airTz: "America/New_York", episodeCount: 13, episodes: Array.from({ length: 13 }, (_, i) => ({ number: i + 1, title: null, airAt: new Date(Date.now() + (i - 2.5) * 7 * DAY).toISOString(), runtimeMinutes: 60 })) };
+  const from = (s, n) => applySettings(s, { startEpisode: n }, { ...setWith, schedule: season });
+  const later = (s) => s.episodes.filter((e) => e.number > 4).map((e) => e.lineups);
+  for (const back of ["undone", "tapped back in the same sheet", "moved back another day"]) {
+    const s = league({ startEpisode: 4 });
+    const was = copy(next(s));
+    const it = await send(s, table(), null, () => from(s, 6));
+    assert.deepEqual(later(s).map((l) => l.ann), [was.ann, was.ann], "carried into the ones made on the way there");
+    // Bo sets his for the one it's to start at.
+    s.episodes.find((e) => e.number === 6).lineups.bo = ["g", "h", "i"];
+    if (back === "undone") await undo(s, table(), it);
+    else if (back.startsWith("tapped")) await send(s, table(), it, () => from(s, 4));
+    else await send(s, table(), null, () => from(s, 4));
+    assert.equal(S.startEpisode(s), 4);
+    assert.deepEqual(next(s), was, `${back}: Episode 4's are as they were`);
+    assert.deepEqual(later(s), [{ bo: ["g", "h", "i"] }], `${back}: his is his, and nobody else has one`);
+    // So whoever changes theirs now finds it in the next.
+    next(s).ann = ["c", "d", "b"];
+    assert.deepEqual(S.ActiveRosterLogic.lineupFor(s, s.episodes.at(-1).id, "ann"), ["c", "d", "b"], back);
+  }
 });
 
-test("a week that only opened with the change never was, once the change is taken back", async () => {
-  const s = league({ replaceRule: "never" });
-  const db = table();
-  await syncWaivers(db, "L", s);
-  assert.equal(W.current(s), null);
-  const on = () => applyOut(s, "always", null, [], undefined);
-  const it = await send(s, db, null, on);
-  assert.equal(W.current(s).phase, "open", "whoever's owed somebody can choose there and then");
-  db.rows.push(claim(W.current(s).id, "ann"));
-  await undo(s, db, it);
-  assert.deepEqual([W.periods(s), db.rows], [[], []]);
-  // So it opens again if they think again: a shut one would have stood in its way till the next episode.
-  await send(s, db, null, on);
-  assert.equal(W.current(s)?.phase, "open");
+test("nobody's replaced any more, and it's put back: whoever's come in is still on the team, and a pick that's waiting its turn is still waiting", async () => {
+  const A = S.AsYouGoLogic;
+  const off = (s) => () => applyOut(s, "none", null, [], undefined);
+  /** Off and tapped back in one sheet, then off and undone later: `says` is what mustn't move. */
+  const there = async (s, db, says) => {
+    const [was, before] = [copy(s.settings), copy(says(s))];
+    const it = await send(s, db, null, off(s));
+    assert.equal(A.on(s), false);
+    assert.equal(await send(s, db, it, () => {}), null, "tapped back: nothing to say");
+    assert.deepEqual(copy(says(s)), before);
+    await undo(s, db, await send(s, db, null, off(s)));
+    assert.deepEqual([copy(says(s)), copy(s.settings)], [before, was]);
+  };
+  // Teams anybody can share: a pick is theirs the moment it's made.
+  const shared = league();
+  const one = table();
+  await syncWaivers(one, "L", shared);
+  assert.equal(A.pick(shared, "ann", 3, "e", "p", {}, {}).error, undefined);
+  assert.ok(S.getCastaway(shared, "p").ownerIds.includes("ann"));
+  await there(shared, one, (s) => [s.midSeason.log, S.getCastaway(s, "p").ownerIds]);
+
+  // One of a kind, and live: whoever goes first hasn't picked, so the other's is kept for them.
+  const own = league({ ownershipMode: "exclusive" });
+  const two = table();
+  own.players = own.players.filter((p) => p.id !== "max");
+  for (const c of own.castaways) c.ownerIds = c.ownerIds.filter((x) => x !== "max");
+  S.addElimination(own, "ep3", "j", "Voted Out");
+  await syncWaivers(two, "L", own);
+  const next = A.queueOf(own, 3).order[1], asks = {};
+  assert.equal(A.pick(own, next, 3, A.open(own, next, 3).lossIds[0], "p", asks, { ifNot: null }).error, undefined);
+  await writeAsks(two, "L", own, 3, asks, next, "u");
+  assert.deepEqual(A.askedBy(own, next, 3).out.length, 1, "it's waiting");
+  await there(own, two, (s) => [s.midSeason.log ?? [], A.queueOf(s, 3).in, two.rows.map(({ period_id, player_id, pairs }) => [period_id, player_id, pairs])]);
 });
 
 test("a sport's waivers close no earlier than there's time for, while a week of them is open", () => {

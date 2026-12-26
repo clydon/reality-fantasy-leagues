@@ -11,11 +11,12 @@
 // The store, per game: { seq, weeks: { [periodId]: { [playerId]: { claim, seq } } } }.
 const S = require('../../../src/lib/game/state-logic');
 const Bots = require('../../../src/lib/game/bot-logic.js');
-const W = S.WaiverLogic, G = S.GhostLogic;
+const W = S.WaiverLogic, G = S.GhostLogic, A = S.AsYouGoLogic;
 
 // ---- A game at your own pace with exclusive teams (waivers.js, ported as is) ----
 function pacedMark(state) {
-  if (!G.draftsTogether(state)) return null;
+  // (A show's that replaces as you go waits for nobody: MidSeasonLogic.bothGet.)
+  if (!G.draftsTogether(state) || A.kind(state)) return null;
   const people = state.players.filter(p => !p.automated && !p.disabled && p.lateJoin);
   if (!people.length) return null;
   return Math.min(...people.map(p => (Number.isInteger(p.lateJoin.seenThrough) ? p.lateJoin.seenThrough : (p.lateJoin.startEpisode || 1) - 1)));
@@ -54,27 +55,62 @@ function processPeriod(state, store, now, by) {
   return W.process(state, claims, { now, by });
 }
 
-/** Runs `fn` with the engine's ids seeded (Core.uid is random: a processed claim's transaction, a free-agency move): <prefix>_zt-<game>-<the
- *  league log's length>-<a counter>, so a replay writes the same ids. */
+/** Runs `fn` with the engine's ids seeded (Core.uid is random: a processed claim's transaction, a free-agency move, a pick as you go): <prefix>_zt-<game>-<the
+ *  league log's length, or one past the last id's where moves have been taken back since>-<a counter>, so a replay writes the same ids and no two are alike. */
 function seeded(state, gameId, fn) {
-  const uid = S.Core.uid, base = (state.midSeason && state.midSeason.log ? state.midSeason.log.length : 0);
+  const uid = S.Core.uid, log = (state.midSeason && state.midSeason.log) || [];
+  const base = Math.max(log.length, ...log.map(tx => { const m = /_zt-.*-(\d+)-\d+$/.exec(tx.id || ''); return m ? Number(m[1]) + 1 : 0; }));
   let n = 0;
   S.Core.uid = prefix => (prefix || 'id') + '_zt-' + gameId + '-' + base + '-' + n++;
   try { return fn(); } finally { S.Core.uid = uid; }
 }
 
+// ---- One-of-a-kind teams, live: picks waiting their turn (waivers.js readAsks, writeAsks, settleAsks), kept as a week's claims are, under the turn's own id ----
+const turnId = after => 'go:' + after;
+const asksIn = (store, after) => Object.fromEntries(Object.entries((store && store.weeks[turnId(after)]) || {}).map(([pid, x]) => [pid, A.asksOf(x.claim.pairs)]));
+/** One seat's waiting picks as they are now (none: they go), and the league's word that there are some. */
+function keepAsks(state, store, after, asks, playerId, now) {
+  const pairs = A.pairsOf(asks[playerId]), w = week(store, turnId(after));
+  if (!pairs.length) delete w[playerId]; else w[playerId] = { claim: { pairs, pickupIds: [], dropId: null, addIds: [] }, seq: ++store.seq };
+  if (!Object.keys(w).length) dropClaims(store, turnId(after));
+  A.setAsks(state, after, asks, now);
+}
+/** One tap (replace.ts replaceSomebody): theirs there and then, or kept waiting; `addId` null, taken back. A reason on refusal, else null. */
+function pick(state, store, playerId, after, { dropId, addId, ifNotId }, o) {
+  const asks = A.inTurn(state) && A.queueOf(state, after) ? asksIn(store, after) : {}, had = asks[playerId];
+  if (o.by && had && had.some(a => a.dropId === dropId && !a.by)) return 'They’ve picked already';
+  const r = addId ? A.pick(state, playerId, after, dropId, addId, asks, { ifNot: ifNotId, by: o.by, now: o.now, at: o.at }) : A.unpick(state, playerId, after, dropId, asks);
+  if (r.error) return r.error;
+  if (asks[playerId] !== undefined && asks[playerId] !== had) keepAsks(state, store, after, asks, playerId, o.now);
+  return null;
+}
+
 /** syncWaivers: every step due at `now`, in order. The events, oldest first. */
 function sync(state, store, now, gameId) { return seeded(state, gameId, () => syncIn(state, store, now, gameId)); }
 function syncIn(state, store, now, gameId) {
-  if (G.draftsTogether(state)) return syncPaced(state, store, now, gameId);
+  if (G.draftsTogether(state) && !A.kind(state)) return syncPaced(state, store, now, gameId);
   const events = [];
+  A.takeBackAhead(state);
+  A.keepSince(state, now);
   W.refit(state);
   W.refresh(state);
+  if (A.inTurn(state) && A.queueOf(state, A.turnNow(state))) A.lineUp(state, now);
   for (let i = 0; i < 8; i++) {
     const step = W.due(state, now);
     if (!step) break;
     const period = W.current(state);
-    if (step === 'open') { const p = openWeek(state, now, gameId); events.push({ type: 'opened', periodId: p.id, episode: p.episode }); }
+    if (step === 'fill') { if (!A.fill(state, now).length) break; }
+    else if (step === 'line') {
+      const { after } = A.lineUp(state, now);
+      for (const id of Object.keys(store.weeks)) if (id.startsWith('go:') && id !== turnId(after)) dropClaims(store, id);
+      events.push({ type: 'lined', periodId: turnId(after), episode: after });
+    } else if (step === 'settle') {
+      const after = A.turnNow(state), asks = asksIn(store, after), had = { ...asks };
+      A.settle(state, after, asks, { now, choose: Bots.placeChoice });
+      for (const id of Object.keys(had)) if (JSON.stringify(asks[id]) !== JSON.stringify(had[id])) keepAsks(state, store, after, asks, id, now);
+      events.push({ type: 'settled', periodId: turnId(after), episode: after });
+    }
+    else if (step === 'open') { const p = openWeek(state, now, gameId); events.push({ type: 'opened', periodId: p.id, episode: p.episode }); }
     else if (step === 'cancel') { W.cancel(state); dropClaims(store, period.id); events.push({ type: 'cancelled', periodId: period.id, episode: period.episode }); }
     else if (step === 'process') { processPeriod(state, store, now, 'schedule'); events.push({ type: 'processed', periodId: period.id, episode: period.episode }); }
     else { W.close(state, now); dropClaims(store, period.id); events.push({ type: 'closed', periodId: period.id, episode: period.episode }); }
@@ -129,7 +165,7 @@ function saveClaim(state, store, playerId, input, now, gameId) {
 // exclusive teams, on the copy at everyone's episode, folded back (`none`: such a game with nobody on an episode yet). The waiver
 // clock then syncs after the action, as the lock syncs it after every write.
 function handOn(state) {
-  if (!G.draftsTogether(state)) return { on: state, copy: null, none: false };
+  if (!G.draftsTogether(state) || A.kind(state)) return { on: state, copy: null, none: false };
   const copy = pacedCopy(state);
   return { on: copy || state, copy, none: !copy };
 }
@@ -183,4 +219,4 @@ function openWindow(state, store, swaps, now, opts, gameId) {
   return { period, trimmed };
 }
 
-module.exports = { sync, saveClaim, pacedCopy, seeded, processNow, openWindow, undoRun, currentWeek };
+module.exports = { sync, pick, asksIn, saveClaim, pacedCopy, seeded, processNow, openWindow, undoRun, currentWeek };

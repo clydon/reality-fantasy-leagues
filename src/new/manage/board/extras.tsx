@@ -3,11 +3,11 @@
 // What else this game could have (docs/design-round/game-board-shape.md): only what this game, this couch and this season can take (`ids`: game-levers.ts extrasOf, or what the server says),
 // each drawn; a tap puts it in.
 import type { ReactNode } from "react";
-import { Plus } from "lucide-react";
+import { Plus, Trophy } from "lucide-react";
 import { EXTRAS, inWords } from "@/lib/game/game-levers";
 import { BusyBits, useAction } from "../../ui/busy";
-import { Theirs } from "./block";
-import { Cast, Chips, Heart, Num, Person, someOf, useBoard, type Board } from "./kit";
+import { OutArt, Theirs } from "./block";
+import { Cast, Chips, Heart, Num, Person, someOf, Tick, useBoard, type Board } from "./kit";
 
 const BOT = { id: "bot", userId: null, name: "Bot", bot: true as const };
 const Bars = ({ hs, lit = -1 }: { hs: number[]; lit?: number }) => <span className="flex items-end gap-1">{hs.map((h, i) => <i key={i} className={`w-3 rounded-[2px] ${i === lit ? "bg-foreground/70" : lit < 0 ? "bg-foreground/40" : "bg-foreground/25"}`} style={{ height: h }} />)}</span>;
@@ -34,9 +34,14 @@ const PICS: Record<string, (b: Board) => ReactNode> = {
   early: () => <Bars hs={[34, 26, 18, 10]} />,
   cap: () => <Num size={32}>$100</Num>,
   spread: (b) => <span className="flex gap-1">{[0, 3, 6].map((i) => <Cast key={i} face={someOf(b, i)} w={24} h={32} />)}</span>,
+  parlay: () => <span className="flex items-center gap-1.5"><Tick size={20} /><Tick size={20} /><Num size={28}>×3</Num></span>,
+  ticket: () => <span className="flex items-center gap-1.5"><Tick size={18} /><Num size={18} className="text-muted-foreground">+</Num><Tick size={18} /><Num size={18} className="text-muted-foreground">+</Num><Tick size={18} /></span>,
+  bootcall: () => <span className="flex items-center gap-1.5"><Cast face={null} w={28} h={34} out /><Num size={28}>?</Num></span>,
+  finalepicks: () => <span className="flex items-center gap-1.5"><Cast face={null} w={28} h={34} /><Trophy className="size-7" aria-hidden /></span>,
   toptwist: () => <span className="flex items-center gap-1.5"><Person who={null} size={30} /><Num size={26}>×2</Num></span>,
   slots: () => <span className="flex gap-0.5"><Cast face={null} w={24} h={32} /><Cast face={null} w={24} h={32} /></span>,
   joined: () => <span className="flex items-center gap-1.5"><Cast face={null} w={26} h={32} /><Num size={26}>×½</Num></span>,
+  waivers: () => <OutArt to="swap" small />,
 };
 const NAMES = Object.fromEntries(EXTRAS);
 

@@ -83,7 +83,7 @@ One closed line at the foot (`advanced.tsx`): every other thing the engine can c
 - **The questions:** each with what it's worth; a tap opens it one page down (Back beside its name), with its own controls and Take it out. Another question: a picture for each kind this season can settle.
 - **The chips:** the amounts first, then the questions.
 - **How you win:** every way this game could be won, each drawn, the settings of the one it's on under them.
-- **Somebody's out** (a show's): Pick new, When short, At the merge, Out is out: only what this game takes. A sport's is its waivers.
+- **Somebody's out** (a show's): Pick new, When short, At the merge, Out is out: only what this game takes. Its swaps are under them, a count and how often. Who chooses first, where a person is one team's and it's played together, is in Advanced. A sport's is its waivers.
 - **How long:** the usual ends drawn on the season's own line, and the last episode by one.
 - **Who's in:** how somebody new comes in, teams, a head start.
 - **Take it out:** whatever was put in (a captain, traitors, bounties, a price), last and quiet.
@@ -96,8 +96,9 @@ One closed line at the foot (`advanced.tsx`): every other thing the engine can c
 - **One read** (`GET backstage/game`), as far as whoever's reading has watched: the game, who's in the pictures, and `open`: what of it can change now, and to what. The page draws an arrow on exactly that, and the server refuses anything else. What the catalogue knows comes only once a page is open.
 - **A picture that says something of somebody is so, or it's a blank:** nobody's struck out who hasn't been seen to go, no friend is drawn knocked out, on a side or drafting first unless they are.
 - **A tap is sent as what it was** ("how many play, to 2"), never as a game: the server makes the change itself. One sheet is one line in Recent changes and one Undo, however many times it's sent.
-- **Nobody loses anything by the way there, or by an Undo.** Fewer play, and everybody's lineup loses its last ones; "Out is out" shuts the week that's on, on whatever's been asked for in it. Both are kept with the change and come back with it (`game-kept.ts`), and a sheet that's sent again starts from the game as it was when it was
-  opened. What people have asked for never leaves its own private table.
+- **Nobody loses anything by the way there, or by an Undo.** Fewer play, and everybody's lineup loses its last ones: they're kept with the change and come back with it (`game-kept.ts`), and a sheet that's sent again starts from the game as it was when it was opened. "Out is out" takes nothing: whoever's come in is on
+  the team, and a pick that's waiting its turn waits on.
+- **On a show there's no week to run.** Everybody picks as they go (`replacements-build.md`), so the sheet has no "This episode". A friend who hasn't picked is on their own face, for whoever runs it or helps ("Pick for them, 1 to replace"), as far as both have watched.
 - **A sport's waivers can't be put to a time that's gone by** while a week of them is open: it would run them there and then, for good. It isn't offered.
 - **Fantasy points** are the Scoring page's: a named scoring is tried in the sheet and saved once, at Done, by that page's own save, so every episode is counted again and everybody's told. Where the others say "From Episode 8" it says "Counts every episode again", and with its Undo.
 - **Over the block, only what's about the game itself:** that it's frozen, and whoever's asking to come in. What's due in it is said by Tonight, its own page and Games you run (looked at, 2026-12-25).
@@ -105,9 +106,31 @@ One closed line at the foot (`advanced.tsx`): every other thing the engine can c
 - **The question mark** has something behind it on every part of every kind of game (2,493 sheets), written from the engine's own rule sentences (`game-spec/describe.js`), not from what a control is called. A control anybody can reach with nothing written of it fails a test.
 - **Checks:** `check-board-saves.js` (every change on every game, over HTTP: what's drawn is what's answered, nobody's points move, Undo and tapping back put everything back), `check-game-settings.js` (the page, in a browser), `game-board-shots.js` and `game-board-states.js` (pictures), `control-limits.js`.
 
-### Everything the engine takes that nothing sets yet (for piece B)
+## As built: a game nobody's made yet, and one nobody's moved in (piece B, branch `game-new`)
 
-Read off the schema's own list of keys (`KEYS`, 253 of them) against what every control of the catalogue writes when it's put to each of its values, on every kind of game. These are what's left; each is a row of Advanced, or of the part it's in. The test that fails when the engine gains a key nobody can reach should read the same two lists.
+- **One block, before and after.** `MakeBoard` (`src/new/start/board.tsx`) is the settings page's own block on a game that's only on this phone (`lib/game/start-board.ts` `Making`); the server says what a season and a couch are with Start a game's own read (`server/start-board.ts`, `wizard.board`), and gets the spec
+  when it's started (`startWith`). The wall round it is `start-wall`'s.
+- **Started, and nobody's moved in it** (nobody's drafted, picked or answered, and none of it has aired): it can still be made into any other. The page opens everything, by the same taps, and the server makes each on the game as it's stored (`server/game-fresh.ts`: the catalogue's own `tapped`, then `StateLogic.setGame`),
+  never the game a phone made. What a bot had done isn't a move: it does it again by the game as it is now. The first move anybody makes ends it, and the page is what a running game's is. A game in stages, and each of its stages, stays as it was picked.
+- **Everything the engine takes can be set, or it's said why not.** `tests/game-reach.test.js` opens every kind on the wall, taps everything its block offers (2,400 taps, each a game that works), and holds what they wrote against the schema's own list (`KEYS`). What nothing sets is in the test with its reason:
+  no screen for its next move yet, one value, made with the kind. A key the engine gains fails it.
+- **Six more kinds of value** (`board/lists.tsx`), each written whole: some of many with how many of each, a number for each, some ticked, which episodes, a day and a time on the phone's own picker, a name each. The catalogue says what each can go to (`reachOf`: `rows`, `only`, `stuck`).
+- **What scores, each with − and +:** a show's in the order it's told, ticked where only some count, and something of their own for whoever has the person it happens to; a sport's by the parts of its box score (`lib/sports/stat-lines.ts`), with what it pays by place, by position and by how long a match was. "1 per 25" goes to "1 per 20".
+  What pays nothing waits under it all.
+- **A question's own page** has its main few, and the rarer ones as rows under them. One in their own words is settled by the show's moment it sounds like; where none does, they say which.
+- **A sport's season says where it really ends:** the regular season's last week, or the week before for a game won by players' stats, which is what the server always did with it. Its playoffs are its last weeks, so where they start is where it ends: moving one moves the other.
+- **A sport's lineup and bench** can each be three bigger than its standard one: football's sat at its most from the start, so nobody could add a second quarterback without losing somebody.
+- **What Advanced says has been changed** goes by the kind it came as: what was picked on the wall, or for one that's started the nearest kind there is (`usualFor`).
+- **What a sport has no screen for is never offered, and never taken** (`lib/game/block-facts.ts`: everything that asks the catalogue goes through `factsFor`): bids only where `canBid` says they can be placed, football, basketball, baseball and hockey, with a lineup. One made by
+  bids already goes on so.
+- **A value of another shape than its control's changes nothing** (`setControl`, `SHAPES`): a list where a word is wanted, a word where a list is. It comes from a phone, a bot's answer, or a check that puts every option on every control. `tests/block-facts.test.js` hands every control there is a few.
+- **A sport's own two** aren't the catalogue's: whose players it's picked from, where it's between two teams, and what counts (touchdowns, yards, a captain). They're `start-wall`'s panels (`start/pick-from.tsx`, `what-counts.tsx`), at the foot of a part on the wall and here (`manage/sport-ways.tsx`). What's sent is a tap of its
+  own (`from`, `counts`), and the server makes the change (`block-facts.ts` `sportWay`). Which positions there are to pick goes with what scores, as it does when a game's started (`sports/scope.ts` `scoreAgain`): no kicker once only touchdowns count.
+- **Checks:** `check-fresh-game.js` (nine kinds started for real, and with `--world` a sport's, everything tapped, made, said and undone, over HTTP; `--look` in a browser), `board-taps.js` (what can be tapped, for it and the tests), `board-lab.js shots --only=row-...` (each new kind of row).
+
+### Everything the engine takes that nothing set (the list for piece B)
+
+Read off the schema's own list of keys (`KEYS`, 253 of them) against what every control of the catalogue writes when it's put to each of its values, on every kind of game. These were what was left; each is a row of Advanced, or of the part it's in. All of it's built. "If you forget" (`waivers.autoFill`) came off the list with the replacements as you go: whoever forgets is always filled in for, and in a sport nobody's owed anybody.
 
 | Part | Row | Its control | In the spec |
 |---|---|---|---|
@@ -115,7 +138,7 @@ Read off the schema's own list of keys (`KEYS`, 253 of them) against what every 
 | | Lineup (a sport's) | places by position | `count.slots` |
 | | Injured list · Who goes on it | a count · ticks | `get.ir.n`, `get.ir.takes` |
 | | Healthy again (a sport's) | has to come back · can stay | `get.ir.healthy` |
-| | Cheapest · Dearest (a cap, a market) | two amounts | `get.budget.floor`, `.ceiling` |
+| | Cheapest · Most expensive (a cap, a market) | two amounts | `get.budget.floor`, `.ceiling` |
 | | Change your pair | on or off | `get.groups.swap` |
 | Your squares | How many · How you get them | 100 or 25 · pick or dealt | `get.grid`, `get.take` |
 | Your pick | A right one's worth | an amount | `score.points` |
@@ -130,11 +153,12 @@ Read off the schema's own list of keys (`KEYS`, 253 of them) against what every 
 | Last one standing | Buy back till | an episode, or a stage | `score.buyback.before` |
 | | Lives ride on (a game of questions) | which questions | `score.livesOn` |
 | The stages | Points a place | an amount each | `overall.places` |
-| Somebody's out | Swaps each episode · How often | a count · every one, every few, when you open one | `waivers.windows.swaps`, `.schedule`, `.every` |
-| | How short | a count | `waivers.short` |
-| | If you forget | best one left · nobody | `waivers.autoFill` |
-| | After that, anybody left | first to ask · nobody | `waivers.freeAgency` |
-| | Swap for · Every day (a sport's) | who's free or anybody · on or off | `waivers.own.swap`, `waivers.daily` |
+| Somebody's out | Swaps · How often (in its own sheet) | a count · every one, every few, and in a sport when you say | `waivers.windows.swaps`, `.schedule` |
+| | Episodes between | a count | `waivers.windows.every` |
+| | Short means | a count, "2 left" | `waivers.short` |
+| | Who chooses first (one of a kind, played together) | behind · ahead · take turns | `waivers.order` |
+| | Swap for | who's free · anybody | `waivers.own.swap` |
+| | After that · They run (a sport's) | first to ask or nobody · once a week or every game day | `waivers.freeAgency`, `waivers.daily` |
 | A question | Opens | with the season, or its last few | `ask[].opens` |
 | | Nobody right · Shared · Earlier's worth more · It pays | on this one, where the changes on the wall put it on the first | `rollover`, `share`, `shrink`, `odds` |
 

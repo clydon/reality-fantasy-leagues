@@ -25,6 +25,7 @@ import { cardPicture, StepPicture } from "./card-picture";
 import { cardMoves, finishFact, nightCell, nightWords, paceMove, teamFaces, totalAndGap, type CardMove } from "./card-words";
 import type { Door } from "./game-sheets";
 import { castName, openMoves } from "./moves";
+import { openPick } from "./replace/open";
 import { openEditor } from "./moves-list";
 import { runSteps, startRun } from "./moves-run-store";
 import { useOnce } from "./night-once";
@@ -217,6 +218,7 @@ function MoveRow({ show, g, gl, m }: { show: ShowData; g: GameView; gl: GlanceM;
     if ("sheet" in m.go) return setTeam(true);
     if ("editor" in m.go) return openEditor(show, g, gl, nav.push);
     if ("tab" in m.go) return openMoves(m.go.tab, g.leagueId);
+    if ("pick" in m.go) return openPick({ leagueId: g.leagueId });
     if ("href" in m.go) return nav.push(m.go.href);
     void run(async () => {
       await draftAct(seasonId, g.leagueId, { action: "start" });
@@ -226,7 +228,7 @@ function MoveRow({ show, g, gl, m }: { show: ShowData; g: GameView; gl: GlanceM;
   };
   const busy = state !== "idle";
   return (
-    <div data-card-move-row={m.kind} data-pace-draft-plate={m.kind === "pace-draft" ? g.leagueId : undefined} data-pace-team-plate={m.kind === "pace-team" ? g.leagueId : undefined} data-pace-waivers={m.kind === "pace-waivers" && m.due ? g.leagueId : undefined} data-pace-gather={m.kind === "pace-waivers" && !m.due ? g.leagueId : undefined} className="flex min-h-[52px] items-center gap-2.5 border-t border-border py-1.5">
+    <div data-card-move-row={m.kind} data-pace-draft-plate={m.kind === "pace-draft" ? g.leagueId : undefined} data-pace-team-plate={m.kind === "pace-team" ? g.leagueId : undefined} className="flex min-h-[52px] items-center gap-2.5 border-t border-border py-1.5">
       {m.faces.length > 0 && (
         <span aria-hidden className="flex flex-none gap-1">
           {m.faces.slice(0, 2).map((id) => {
@@ -372,7 +374,7 @@ export function GameCard({ show, g, name, moves = [], draft = null, watcher = fa
   // Nor of a seat that can't score any more (seat-done.js): nothing it could set would count, and its line says how its season went.
   const mine = !watcher && !over && !now.done;
   const epWhole = (k: number) => epName({ ...show.words, ep: show.words.episode }, k, "short");
-  const pace = mine ? paceMove(g, epWhole, { draftHref: paths.showPage(seasonId, "draft"), waiversHref: `${paths.showPage(seasonId, "waivers")}?game=${g.leagueId}` }) : null;
+  const pace = mine ? paceMove(g, epWhole, { draftHref: paths.showPage(seasonId, "draft") }) : null;
   const at = nowGl.now.locks ? lockTime(Date.parse(nowGl.now.locks)) : null;
   const until = now.ownPace || now.sheet?.late ? "Until you start watching" : at ? `${nowGl.now.state === "due" ? "By" : "Change until"} ${at}` : null;
   const rows = mine ? cardMoves(moves, nowGl.now, { name: (id) => castName(now.cast.find((c) => c.id === id), now), until, pace, own: !!now.ownPace, said: now.sheet?.of === 1 ? (now.sheet.called ?? null) : null, people: show.words.people.toLowerCase(), liked, asked }) : [];

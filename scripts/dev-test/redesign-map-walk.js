@@ -941,7 +941,7 @@ const ROUTES = {
     ],
   },
   c: {
-    title: "The census's other screens: Players, a cast member's sheet, who's seen what, each game type's page, the bell, search, the show gallery, the story show, the watch along, a game's menu and rules, the draft, waivers, the couch",
+    title: "The census's other screens: Players, a cast member's sheet, who's seen what, each game type's page, the bell, search, the show gallery, the story show, the watch along, a game's menu and rules, the draft, the couch",
     steps: [
       { id: "cast", say: "Survivor, then Players", do: async (c) => { await showGames(c); await c.goto(`/show/${SHOW_GAMES.seasonId}/cast`); } },
       { id: "cast-sheet", say: "Tap the first castaway", do: (c) => c.tap(c.p.locator("main button:has(img)").first()) },
@@ -952,7 +952,6 @@ const ROUTES = {
       { id: "game-menu", say: "Tap ⋯ (About this game)", do: (c) => c.tap(c.p.locator("[data-game-menu-open]:visible").first()) },
       { id: "rules", say: "Back to the page, then How to play", do: async (c) => { await c.goto(`/show/${SHOW_GAMES.seasonId}/game/${SHOW_GAMES.lineup.leagueId}`); await c.tap(c.p.getByRole("button", { name: /^How to play$/ }).first()); } },
       { id: "draft", say: "The draft board", do: (c) => c.goto(`/show/${SHOW_GAMES.seasonId}/draft`) },
-      { id: "waivers", say: "Waivers", do: (c) => c.goto(`/show/${SHOW_GAMES.seasonId}/waivers`) },
       { id: "watch", say: "Tonight, then Watch along", do: async (c) => { await c.goto(`/show/${SHOW_GAMES.seasonId}/tonight`); await c.p.waitForTimeout(3000); await c.tap(c.p.getByRole("button", { name: /Watch along/ }).first()); await c.p.waitForTimeout(2500); } },
       { id: "story-show", say: "Home, then Below Deck (a story show, no game)", do: async (c) => { await c.home(); await toShow(c, /Below Deck/); await c.p.waitForTimeout(5000); } },
       { id: "bell", say: "Home, then the bell", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-bell]").first()); } },

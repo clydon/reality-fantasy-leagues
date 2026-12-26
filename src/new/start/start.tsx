@@ -52,7 +52,7 @@ const hearing = new Set<() => void>();
 const keep = (k: Kept) => ((kept = k), hearing.forEach((l) => l()));
 const useKept = (): Kept => useSyncExternalStore((l) => (hearing.add(l), () => hearing.delete(l)), () => kept, () => null);
 /** Anything of it that took somebody's time: a change to it, a name of its own, the words it was made from. */
-const theirs = (x: Setting): boolean => x.from === "describe" || x.own.length > 0 || JSON.stringify(x.g.spec) !== JSON.stringify(x.came) || x.name !== (Menu.wayName(x.base.id) ?? x.base.name);
+const theirs = (x: Setting): boolean => x.from === "describe" || x.g.own.length > 0 || JSON.stringify(x.g.spec) !== JSON.stringify(x.came) || x.name !== (Menu.wayName(x.base.id) ?? x.base.name);
 
 /** Where this start came from, and what of it can change. */
 export interface StartCtx {
@@ -299,9 +299,8 @@ function Started({ open, onOpenChange, on, start, waiting }: { open: boolean; on
   const homeSide = game ? (game.sides.find((s) => s.home) ?? game.sides[1] ?? null) : null;
 
   // ---------- drawn ----------
-  const flavor = sport ? `sport ${sport.league}` : `${here?.show.kind ?? "competition"} ${input.label}`;
   const invite = input.couch.id ? () => openCouchSheet({ kind: "invite", couchId: input.couch.id! }) : undefined;
-  const shared: Pick<OneProps, "starting" | "people" | "marks" | "flavor" | "onInvite"> = { starting, people, marks, flavor, onInvite: invite };
+  const shared: Pick<OneProps, "starting" | "people" | "marks" | "onInvite"> = { starting, people, marks, onInvite: invite };
   const onStarts: OneProps["onStarts"] = (to) => (start.setCatchUp(to.catchUp), start.setLate(to.late));
   const pageOf = (page: Page, i: number, over: ReactNode): ReactNode => {
     const isOpen = open && stack.length > i;

@@ -8,7 +8,7 @@ import { ChevronLeft, ChevronRight, Heart, Pencil, Play } from "lucide-react";
 import { stepsOf } from "@/lib/game/game-steps";
 import { KIND_LINES } from "@/lib/game/start-gallery/menu.js";
 import { NIGHT, oftenOf, SPORT_LINES } from "@/lib/game/start-gallery/wall.js";
-import { fantasyPoints } from "@/lib/sports/game-ways";
+import { fantasyOf } from "@/lib/game/block-facts";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import { useQuery } from "@tanstack/react-query";
 import { useWhatIfs } from "../data";
@@ -31,7 +31,6 @@ import { toast } from "../ui/toast";
 import { FirstTap, type TapAnswer } from "./first-tap";
 import { StartIt } from "./foot";
 import { StartFrame } from "./frame";
-import { OwnMoments } from "./own-moments";
 import { PickFrom, type PickTeam } from "./pick-from";
 import { behindOf, boardOf, hears, isOne, nameSaid, offOf, shortOf, spanOf, startsOf, whenSaid, type On, type Setting } from "./setting";
 import type { FirstTapped, Starting } from "./use-start";
@@ -114,10 +113,9 @@ function usePreview(on: On, x: Setting) {
   return { try: allowed?.open ? { go, left: allowanceLine(allowed) } : null, played };
 }
 
-const Row = ({ data, name, value, icon, onClick, pressed }: { data: string; name: string; value?: ReactNode; icon?: ReactNode; onClick: () => void; pressed?: boolean }) => (
+const Row = ({ data, name, icon, onClick, pressed }: { data: string; name: string; icon?: ReactNode; onClick: () => void; pressed?: boolean }) => (
   <button type="button" data-tail={data} aria-pressed={pressed} onClick={onClick} className="nd-press flex min-h-[54px] w-full items-center gap-3 border-t border-border px-3.5 py-1.5 text-left first:border-t-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground">
     <b className="min-w-0 flex-1 text-row font-bold">{name}</b>
-    {value && <span className="flex-none text-row font-semibold text-muted-foreground">{value}</span>}
     {icon ?? <ChevronRight className="-mr-1 size-[18px] flex-none text-muted-foreground" aria-hidden />}
   </button>
 );
@@ -144,8 +142,6 @@ export interface OneProps {
   saved: boolean;
   onSave: () => void;
   onInvite?: () => void;
-  /** What kind of show it is, for what tends to happen on one. */
-  flavor: string;
   over?: ReactNode;
 }
 
@@ -165,7 +161,7 @@ function oftenSaid(on: On, x: Setting): string | null {
 export function One(p: OneProps) {
   const { on, x, starting } = p;
   const { gm, o, input, sport } = on;
-  const [sheet, setSheet] = useState<"name" | "preview" | "own" | "rules" | null>(null);
+  const [sheet, setSheet] = useState<"name" | "preview" | "rules" | null>(null);
   const close = () => setSheet(null);
   // A sport's players are the covers' own, tonight's or the league's best known: the server sends none with it.
   const { people: players } = useCovers();
@@ -204,11 +200,9 @@ export function One(p: OneProps) {
   const also = (id: string): ReactNode =>
     !league ? null
     : (id === "team" || id === "pick") && whose ? <PickFrom spec={spec} teams={teams} held={whose.limit} onSpec={put} />
-    : id === "points" ? <WhatCounts spec={spec} league={league} points={came.by === "stats" && came.points ? came.points : fantasyPoints(gm, spec, input.pg)} onSpec={put} />
+    : id === "points" ? <WhatCounts spec={spec} league={league} points={came.by === "stats" && came.points ? came.points : fantasyOf(league)} onSpec={put} />
     : null;
 
-  // What scores on a show can have a thing of the couch's own in it.
-  const ownPoints = !sport && !!input.couch.id && (gm.expand(spec).score as { by?: string } | undefined)?.by === "moments" && !Array.isArray(spec.stages);
   const rules = sheet === "rules" ? gm.check(spec, { ...input.pg, bots: bots?.n ?? 0 }) : null;
 
   return (
@@ -221,7 +215,6 @@ export function One(p: OneProps) {
         <>
           {p.over}
           {sheet === "name" && <NameIt name={name} onName={(to) => p.onChange({ ...x, name: to })} onClose={close} />}
-          {sheet === "own" && <OwnMoments flavor={p.flavor} of={x.own} onChange={(own) => p.onChange({ ...x, own })} onClose={close} />}
           <Sheet open={sheet === "preview"} onOpenChange={(v) => !v && close()} title="Preview">
             <div data-one-preview className="flex flex-col gap-4 pb-2">
               {preview.played && input.couch.id && <Replay seasonId={input.seasonId} couchId={input.couch.id} kind={x.base.id} />}
@@ -298,7 +291,6 @@ export function One(p: OneProps) {
             }
           >
             <div className="mt-6 overflow-hidden rounded-[4px] bg-card">
-              {ownPoints && <Row data="own" name="Your own points" value={x.own.length || undefined} onClick={() => setSheet("own")} />}
               <Row data="rules" name="Every rule" onClick={() => setSheet("rules")} />
               <Row data="save" name={p.saved ? "Saved" : "Save it for later"} pressed={p.saved} icon={<Heart className={`-mr-0.5 size-5 flex-none ${p.saved ? "fill-current" : ""}`} strokeWidth={2.25} aria-hidden />} onClick={p.onSave} />
             </div>

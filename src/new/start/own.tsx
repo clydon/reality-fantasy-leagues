@@ -3,7 +3,7 @@
 // Your own question, first on its page: the words, how it's answered, and which of the show's moments it's about, since our AI settles it from what happened (a question nothing can settle
 // is never asked). The rest of the game, what it's worth and how often it's asked included, is the block's under it.
 import { useState } from "react";
-import type { Spec } from "@/lib/game/start-gallery/index.js";
+import { momentFor, type Spec } from "@/lib/game/start-gallery/index.js";
 import type { Input } from "../couch/gallery-bold/model";
 import { Frame, Label, Levers, Picks } from "../manage/board/controls";
 import type { On, Setting } from "./setting";
@@ -21,15 +21,6 @@ export const NO_ASK: OwnAsk = { words: "", answer: "yesNo", moment: null, picked
 const answered = (input: Input) => (input.sport ? [] : input.pg.moments.filter((m) => m.label && m.answeredBy !== "couch"));
 /** Whether anybody can ask their own here: something has to settle it. */
 export const canAsk = (input: Input): boolean => answered(input).length > 0;
-/** The moment the words sound like: shared words, whatever their endings. */
-function soundsLike(words: string, input: Input): string | null {
-  const stem = (w: string) => w.replace(/(ies|es|s|ed|ing)$/, "");
-  const cut = (t: string) => t.toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 3).map(stem);
-  const ws = new Set(cut(words));
-  const by = answered(input).map((m) => [m.id, cut(String(m.label)).filter((w) => ws.has(w)).length] as const).sort((a, b) => b[1] - a[1]);
-  return by[0]?.[1] ? by[0][0] : null;
-}
-
 /** The game it is with this question in it, or why there's none to ask yet. */
 export function withAsk(on: On, x: Setting, a: OwnAsk): { x: Setting; why: string | null } {
   const words = a.words.trim().replace(/\s+/g, " ");
@@ -48,7 +39,7 @@ const SHOWN = 6;
 export function AskIt({ input, ask, onAsk }: { input: Input; ask: OwnAsk; onAsk: (a: OwnAsk) => void }) {
   const [all, setAll] = useState(false);
   const moments = answered(input);
-  const set = (y: Partial<OwnAsk>) => onAsk({ ...ask, ...y, ...(y.words !== undefined && !ask.picked ? { moment: soundsLike(y.words, input) } : {}) });
+  const set = (y: Partial<OwnAsk>) => onAsk({ ...ask, ...y, ...(y.words !== undefined && !ask.picked ? { moment: momentFor(y.words, { ...input.pg, moments }) } : {}) });
   // The one it sounds like first, so it's in sight; one they chose stays where they found it.
   const listed = ask.moment && !ask.picked ? [...moments].sort((a, b) => Number(b.id === ask.moment) - Number(a.id === ask.moment)) : moments;
   const shown = all || listed.findIndex((m) => m.id === ask.moment) >= SHOWN ? listed : listed.slice(0, SHOWN);

@@ -119,7 +119,7 @@ syncronous, others can be played asyncronouly, some can be a hybrid of both and 
       episode settles once everyone has revealed it ("Settles when Joanna reaches Episode 3"). Words only, as decided: nothing
       blocks anyone.
   - **Together**: watching at the same time is the watch along's planned night. The separate together mode stays dropped.
-- **The wizard says it on the game**: "At your own pace", or "At your own pace · syncs at the draft and at waivers".
+- **The wizard says it on the game**: "At your own pace", or "At your own pace · syncs at the draft". (And at waivers, till 2026-12-25: a show's game waits for nobody now, and two of you can have the same new person. docs/design-round/replacements-build.md, slice 4.)
 - **Order.** Engine first: the catch-up loop for every kind of spec game, `paceOf(spec)` naming its sync points, the census,
   and part 4's Prediction Sheet folded in. Then U1: the wizard on aired seasons and Run it back.
 

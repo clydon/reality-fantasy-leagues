@@ -135,7 +135,7 @@ function report() {
 /**
  * E3's runs (e2e-play.js: .ui-atlas/e2e/play/<run>/run.json), packed for the three reviewers (PLAN-e2e-games.md, "Three reviewers,
  * not five"): the first move with mid-season (marks-first-mid), the finale's eve with the end (marks-eve-end), and the playing seat's
- * moves (the draft, the lineup sheet, waivers, the watch along). Each marks group holds, by mark,
+ * moves (the draft, the lineup sheet, somebody new, the watch along). Each marks group holds, by mark,
  * for every run (a base, a case, a pace), the seats' shots at that mark with what each shot is, and the mark's objective checks beside
  * them (pass/fail by script, from the run: never this stage's). Couch runs keep every seat (the archetypes); solo and bots their playing
  * seat (and bots' standings show the computer player).
@@ -197,9 +197,9 @@ function packPlay() {
       if (seats.length) groups[groupOf[mark]].push({ mark, clock, run: name, case: r.case, pace: r.pace, base: r.base, at: r.marks && r.marks[mark] && r.marks[mark].at, ...(lk ? { look: { checkpoint: lk.checkpoint, when: lk.when } } : {}), seats });
     }
     // The moves sampled: the making and the draft whole; the weeks the walks differ (Episodes 1 to 3: the strip, the game page, Back, a
-    // mis-tap), the first waiver week and the finale's.
-    const firstWaiver = fs.existsSync(path.join(root, name, "moves")) ? fs.readdirSync(path.join(root, name, "moves")).map((f) => /^ep(\d+)-waivers/.exec(f)).filter(Boolean).map((m) => Number(m[1])).sort((a, b) => a - b)[0] : null;
-    const sampled = (d, f) => d !== "moves" || new RegExp(`^ep(1|2|3|${firstWaiver || 0}|${r.season ? r.season.episodeCount : 13})-`).test(f);
+    // mis-tap), the first somebody was replaced and the finale's.
+    const firstNew = fs.existsSync(path.join(root, name, "moves")) ? fs.readdirSync(path.join(root, name, "moves")).map((f) => /^ep(\d+)-replace/.exec(f)).filter(Boolean).map((m) => Number(m[1])).sort((a, b) => a - b)[0] : null;
+    const sampled = (d, f) => d !== "moves" || new RegExp(`^ep(1|2|3|${firstNew || 0}|${r.season ? r.season.episodeCount : 13})-`).test(f);
     // The watch along while an episode airs (e2e-play.js watch/: the first episode, mid-season, the finale's eve).
     const mv = ["0-made", "0-draft", "moves", "watch"].flatMap((d) => (fs.existsSync(path.join(root, name, d)) ? fs.readdirSync(path.join(root, name, d)).filter((f) => f.endsWith(".jpg") && sampled(d, f)).map((f) => ({ file: path.join(root, name, d, f), screen: `${d.replace(/^0-/, "")}: ${f.replace(/\.jpg$/, "")}` })) : []));
     // --looks: a look's watch along (look --watch: look-<checkpoint>/watch/) in place of the pass's, the newest of each episode's frame.

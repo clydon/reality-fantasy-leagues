@@ -7,7 +7,6 @@ import type { WizardOptions } from "../data";
 import { sharedDraft } from "../couch/ready/ready";
 import { askedRun, earlyFits, epOf, howLongOf, lockOf, lockWords, regularTo, say, withSpan, type Input, type Pace, type Span } from "../couch/gallery-bold/model";
 import type { SportView } from "../couch/gallery-bold/sport";
-import type { OwnMoment } from "./own-moments";
 import { scoped, tooSmall, whoseOf, whosePossessive } from "../couch/gallery-bold/whose";
 
 // A game being set up at Start a game (start/one.tsx): the kind that was picked, what it is now, and what's said of it that the block doesn't say. How a kind opens on a season for a length
@@ -35,8 +34,6 @@ export interface Setting {
   from: "base" | "community" | "describe" | "saved" | "again";
   /** The moment it's about, where a kind leaves that open. */
   moment: string | null;
-  /** What nobody records, for our AI to look for after each episode (server/own-moments.ts). */
-  own: OwnMoment[];
   /** The words of theirs it was made from. */
   said?: string | null;
   /** Of what they said: what can't be played yet, and why. */
@@ -81,7 +78,7 @@ export function settingOf(on: On, base: Base, x: { spec?: Spec | null; span?: Sp
   const fit = earlyFits(withSpan(spec, span), span, input.total);
   const open = kind ? openToAll(on, fit, base) : null;
   const came = open ?? fit;
-  return { base, came, g: making(came, boardOf(o), open ? null : (x.bots ?? null)), name: x.name ?? wayName(base.id) ?? base.name, from: x.from ?? "base", moment: x.moment ?? null, own: [] };
+  return { base, came, g: making(came, boardOf(o), open ? null : (x.bots ?? null)), name: x.name ?? wayName(base.id) ?? base.name, from: x.from ?? "base", moment: x.moment ?? null };
 }
 /** The same game from another start (the one that's on now counted in; where you are, or the next to air): `was`, where it started. */
 export function movedTo(x: Setting, input: Input, was: number): Setting {

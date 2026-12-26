@@ -10,7 +10,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, Undo2 } from "lucide-react";
 import * as C from "@/lib/game/start-gallery/index.js";
 import type { PageFacts } from "@/lib/game/start-gallery/index.js";
-import { cellsOf, lineOf, type BoardFacts, type BoardSeason } from "@/lib/game/game-board";
+import { cellsOf, type BoardFacts, type BoardSeason } from "@/lib/game/game-board";
 import { advancedOf, type AdvancedRow } from "@/lib/game/game-levers";
 import { heldTo, tapped, type BoardState, type Edge, type Open, type Tap } from "@/lib/game/game-taps";
 import { whyOf } from "@/lib/game/game-why";
@@ -20,6 +20,7 @@ import { AdvancedLine } from "./advanced-line";
 import { Parts, Picks } from "./controls";
 import { useBoard } from "./kit";
 import { Lever } from "./levers";
+import { useFacts } from "./use-facts";
 import { Ask, Said } from "./why";
 
 export interface AdvancedProps {
@@ -47,7 +48,7 @@ export function Advanced({ b, se, facts, page, open, usual = {}, onTap, start = 
   // The mark's open for the row that is: the next one opened starts without it.
   const [why, setWhy] = useState(asked);
   const go = (key: string | null) => (setAt(key), setWhy(false));
-  const pg = useMemo(() => C.pageFacts(page, { line: lineOf(se) }), [page, se]);
+  const pg = useFacts(page, se, b, facts.sport);
   const groups = useMemo(() => advancedOf(C, { spec: b.spec, run: b.run, open, pg, cells: cellsOf(b.spec, se, facts), words, usual }), [b.spec, b.run, open, pg, se, facts, words, usual]);
   const rows = groups.flatMap((g) => g.rows);
   if (!rows.length) return null;
@@ -72,14 +73,15 @@ export function Advanced({ b, se, facts, page, open, usual = {}, onTap, start = 
   );
 }
 
-function Row({ r, up, onUp, why, onWhy, b, pg, se, facts, open, put }: { r: AdvancedRow; up: boolean; onUp: () => void; why: boolean; onWhy: () => void; b: BoardState; pg: PageFacts; se: BoardSeason; facts: BoardFacts; open: Open; put: (t: Tap) => void }) {
+/** `ask`: it's one of a question's own, by the question's place (sheets.tsx). */
+export function Row({ r, up, onUp, why, onWhy, b, pg, se, facts, open, put, ask = null }: { r: AdvancedRow; up: boolean; onUp: () => void; why: boolean; onWhy: () => void; b: BoardState; pg: PageFacts; se?: BoardSeason; facts?: BoardFacts; open: Open; put: (t: Tap) => void; ask?: number | null }) {
   const { words } = useBoard();
   const row = "flex min-h-11 w-full items-center gap-3 px-3.5 py-1.5 text-left";
   const name = <b className="min-w-0 flex-1 text-row font-semibold leading-tight">{r.name}</b>;
   const said = `max-w-[54%] text-right text-row leading-tight ${r.changed ? "font-bold" : "font-semibold text-muted-foreground"}`;
   // Settled: how it is, and nothing to open.
   if (!r.can) return <div data-advanced-row={r.key} data-settled className={`${row} text-muted-foreground`}>{name}<span className={said}>{r.value}</span></div>;
-  const change = r.lever ? (v: unknown): Tap => ({ set: [r.lever!.change, r.lever!.c.id, v] }) : null;
+  const change = r.lever ? (v: unknown): Tap => (ask !== null ? { ask: [ask, r.lever!.c.id, v] } : { set: [r.lever!.change, r.lever!.c.id, v] }) : null;
   const says = whyOf(r.key, r.lever ? (r.lever.c.value ?? r.lever.c.def) : null, words);
   const lit = up ? "bg-foreground/[.06] shadow-[inset_0_2px_0_#fff]" : "";
   // On or off has nothing to open but what it means: its name says that, its switch does it.
@@ -116,7 +118,7 @@ function Row({ r, up, onUp, why, onWhy, b, pg, se, facts, open, put }: { r: Adva
       {up && (
         <div data-advanced-control className="board-in px-3.5 pb-3.5 pt-1">
           {why && says && <Said className="pb-3">{says}</Said>}
-          {r.lever ? <Lever bare s={b.spec} pg={pg} change={r.lever.change} c={r.lever.c} held={heldTo(open, r.key)} onSet={(v) => put(change!(v))} /> : <Starts b={b} se={se} facts={facts} open={open} part={words.part} put={put} />}
+          {r.lever ? <Lever bare s={b.spec} pg={pg} change={r.lever.change} c={r.lever.c} held={heldTo(open, r.key)} question={ask} onSet={(v) => put(change!(v))} /> : se && facts ? <Starts b={b} se={se} facts={facts} open={open} part={words.part} put={put} /> : null}
         </div>
       )}
     </div>

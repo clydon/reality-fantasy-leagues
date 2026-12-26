@@ -6,6 +6,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const StateLogic = require("../src/lib/game/state-logic.js");
+const { withWeeks } = require("./helpers/keeps-weeks.js");
 
 /** Ann holds a, b, c, d (drafted d before c); two start; she set [a, b] for Episode 1; b went home in Episode 1. */
 function makeState(benchFill) {
@@ -83,7 +84,7 @@ test("always full: the waiver fallback refills the team, then the bench fill put
   const EP4 = Date.parse("2026-10-21T00:00:00Z"); // Episode 4 airs: its lineups lock, and the week closes
   const teams = { p1: ["a", "b", "c"], p2: ["e", "f", "g"] };
   const free = ["r1", "r2"];
-  const league = (autoFill) => {
+  const league = (autoFill, week = true) => {
     const s = StateLogic.migrateLeagueState({
       settings: { leagueTypeId: "active-roster", activeSlots: 2, benchSlots: 1, showFormat: "survivor", startEpisode: 1, replenishEnabled: true, replenishOrderBy: "rolling", benchFill: 1, autoFill },
       players: Object.keys(teams).map((id) => ({ id, name: id, color: "#000", active: true })),
@@ -95,9 +96,13 @@ test("always full: the waiver fallback refills the team, then the bench fill put
     // Episode 3: a starter and the bench go home, so p1 is short of a lineup and owed a replacement.
     StateLogic.addElimination(s, "ep3", "b", "Voted Out");
     StateLogic.addElimination(s, "ep3", "c", "Voted Out");
-    W.open(s, T0);
-    W.process(s, {}, { now: EP4 - 24 * HOUR }); // nobody claimed
-    W.close(s, EP4); // airtime: the fallback, before Episode 4 is scored
+    if (week)
+      withWeeks(() => {
+        W.open(s, T0);
+        W.process(s, {}, { now: EP4 - 24 * HOUR }); // nobody claimed
+        W.close(s, EP4); // airtime: the fallback, before Episode 4 is scored
+      });
+    else StateLogic.AsYouGoLogic.fill(s, EP4 + 1); // a show's game: nobody picked by the time it airs
     return s;
   };
   const s = league(true);
@@ -105,4 +110,7 @@ test("always full: the waiver fallback refills the team, then the bench fill put
   assert.equal(came.length, 1, "No claim? the best free one comes in");
   assert.deepEqual(lineup(s, "ep4"), ["a", came[0]], "and the empty slot plays them");
   assert.deepEqual(lineup(league(false), "ep4"), ["a"], "with the fallback off and nobody on the bench, the slot stays empty");
+  const show = league(true, false);
+  assert.equal(show.midSeason.log.length, 1, "a show's, by the same rule: only when short");
+  assert.deepEqual(lineup(show, "ep4"), ["a", show.midSeason.log[0].addedCastawayId], "and they start, there being nobody else to");
 });

@@ -103,17 +103,19 @@ const freeIn = (s, gameId) => s.snapshot().games[gameId].state.castaways.filter(
 const teamOf = (s, gameId, personId) => s.snapshot().games[gameId].state.castaways.filter(c => c.ownerIds.includes(personId));
 /** One spot of a waiver claim, as the app sends it: drop `dropId` (a loss, or someone still in for a swap), add the first of `addIds` you get. */
 const claimSpot = (gameId, personId, dropId, addIds) => ({ type: 'claim', gameId, personId, spot: { dropId, addIds } });
-/** The open waiver week's process time (the week after the latest results), as the engine set it. */
-const processAt = (s, gameId) => Date.parse((s.snapshot().games[gameId].state.midSeason?.waivers?.periods || []).find(p => p.phase === 'open').processAt);
-/** The show pilot with an exclusive draft and waivers, Episode 4 in and everyone caught up: a waiver week open, and Bo's swap in
- *  (his last castaway for the first free agent). */
-const waiversOpen = () => [...everyoneSets('h2h', ALL, played('show', 4, ALL)),
-  s => { const mine = teamOf(s, 'h2h', 'bo').filter(c => c.status === 'active'); return claimSpot('h2h', 'bo', mine[mine.length - 1].id, freeIn(s, 'h2h').slice(0, 1)); }];
-/** And Ann's claim: her loss replaced by the first two free agents, ranked (the first is the one Bo wants too). The week waits for
- *  its time, live or at its own pace: at its own pace it runs early only once nobody could still use a swap (BACKLOG 83, decided
- *  2026-11-14: WaiverLogic.runsEarly), and Cy and Di could. */
-const claimsIn = () => [...waiversOpen(),
-  s => { const lost = teamOf(s, 'h2h', 'ann').find(c => c.status !== 'active'); return claimSpot('h2h', 'ann', lost.id, freeIn(s, 'h2h').slice(0, 2)); }];
+/** The show pilot with an exclusive draft, at everybody's own pace, Episode 4 in and everyone caught up: one of Ann's is out and she hasn't picked, and Bo has
+ *  swapped his last one for the first of those nobody drafted (there and then: StateLogic.MidSeasonLogic.bothGet). */
+const placeOpen = () => [...everyoneSets('h2h', ALL, played('show', 4, ALL)),
+  s => { const mine = teamOf(s, 'h2h', 'bo').filter(c => c.status === 'active'); return { type: 'replace', gameId: 'h2h', personId: 'bo', dropId: mine[mine.length - 1].id, addId: freeIn(s, 'h2h')[0] }; }];
+/** And Ann picks the same one: they both have them. */
+const bothHave = () => [...placeOpen(),
+  s => { const lost = teamOf(s, 'h2h', 'ann').find(c => c.status !== 'active'), his = s.snapshot().games.h2h.state.midSeason.log.findLast(x => x.playerId === 'bo').addedCastawayId; return { type: 'replace', gameId: 'h2h', personId: 'ann', dropId: lost.id, addId: his }; }];
+/** The same live, where it replaces as you go (StateLogic.AsYouGoLogic): two gone the same night, one of Ann's and one of Bo's, so two places to fill; they take
+ *  turns, whoever drafted last first, so Bo goes before Ann, and he hasn't picked. Ann's pick waits, with who she'd have instead. */
+const pickWaits = () => [...everyoneSets('h2h', ALL), s => clockTo(Math.max(Date.parse(s.snapshot().clock), airOf(s, 'show', 4) + HOUR)),
+  s => { const a = publish(s, 'show', 4), gone = a.data.events.map(e => e.castawayId), his = teamOf(s, 'h2h', 'bo').find(c => c.status === 'active' && !gone.includes(c.id)); return { ...a, data: { ...a.data, events: [...a.data.events, { castawayId: his.id, method: 'Voted Out' }] } }; },
+  ...ALL.map(p => reveal('show', p)),
+  s => { const lost = teamOf(s, 'h2h', 'ann').find(c => c.status !== 'active'), free = freeIn(s, 'h2h'); return { type: 'replace', gameId: 'h2h', personId: 'ann', dropId: lost.id, addId: free[0], ifNotId: free[1] }; }];
 /** Side bets (the design round's step 2: posting, calling, settling). Bo posts one on Episode 4 before it airs and three call it;
  *  Episode 4 is played and everyone's watched, its calls waiting for whoever runs the game (Ann, the first seat) to settle them;
  *  then Di posts one on Episode 5 that Bo and Di have called and Ann hasn't. The engine's ids are random, so each is the action's
@@ -193,12 +195,12 @@ const LIST = [
   { id: 'show-solo', page: 'show', label: 'Solo · one person, a points lineup', shows: "Playing alone: personal progress and the season's points, no \"1st of 1\" and no opponent.",
     build: () => { const input = showDefinition({ people: ['Ann'], spec: { ...H2H, rank: { by: 'total' } }, name: 'Weekly Lineup (solo)' }); return { input, steps: play(input, queue(everyoneSets('h2h', ['ann']))) }; } },
   // ---- the pilot with an exclusive draft and waivers (2026-11-14) ----
-  { id: 'xw-waivers-open', page: 'show', label: 'Exclusive draft and waivers · a loss to replace, the week open', shows: "A waiver week open after the episode: who you lost and that you're owed a replacement, your one swap, the free agents, that someone else has a claim in (not what it is), when claims run and that anything unclaimed is filled when the week closes; this week's opponent beside it.",
-    build: () => { const input = showDefinition({ spec: H2H_X }); return { input, steps: play(input, queue(waiversOpen())) }; } },
-  { id: 'xw-claims-in', page: 'show', label: 'Exclusive draft and waivers (live) · claims in, waiting for them to run', shows: "Your claim in (ranked: the first you get), that someone else has one in too, when the week runs (the night before the episode) and what happens after.",
-    build: () => { const input = showDefinition({ spec: H2H_X, timing: 'live-only' }); return { input, steps: play(input, queue(claimsIn())) }; } },
-  { id: 'xw-waivers-run', page: 'show', label: 'Exclusive draft and waivers · the week ran at its time (own pace)', shows: "What the week gave you (the claim you won or lost, and to whom), your team now, free agency open until the next episode, and the lineup due with this week's opponent. At its own pace a week with swaps waits for its time (nobody loses a swap to someone else's timing), so say when it ran.",
-    build: () => { const input = showDefinition({ spec: H2H_X }); return { input, steps: play(input, queue([...claimsIn(), s => ({ type: 'clock', at: new Date(processAt(s, 'h2h') + 60000).toISOString() })])) }; } },
+  { id: 'xw-place-open', page: 'show', label: 'Exclusive draft (own pace) · one of yours is out, to replace', shows: "Who's out and that it's yours to pick somebody new before you watch on; everybody nobody drafted, with Bo's face on the one he's picked at an episode you've seen; who you get if you don't; this week's opponent beside it.",
+    build: () => { const input = showDefinition({ spec: H2H_X }); return { input, steps: play(input, queue(placeOpen())) }; } },
+  { id: 'xw-pick-waits', page: 'show', label: 'Exclusive draft (live) · your pick, waiting on a friend who goes first', shows: "One of yours is out and you've picked: who, who you'd have instead, whose face goes first, and by when you'll know. Nothing's due, and Bo isn't told Ann is waiting.",
+    build: () => { const input = showDefinition({ spec: H2H_X, timing: 'live-only' }); return { input, steps: play(input, queue(pickWaits())) }; } },
+  { id: 'xw-both-have', page: 'show', label: 'Exclusive draft (own pace) · you and Bo have the same new person', shows: "Who came in for whom, that Bo picked them too and you each get all their points, till when it can change, and the lineup due with this week's opponent.",
+    build: () => { const input = showDefinition({ spec: H2H_X }); return { input, steps: play(input, queue(bothHave())) }; } },
   // ---- the sports twin: the NFL's own season game ----
   { id: 'nfl-due', page: 'sport', label: 'NFL · your lineup is due', shows: "This week's opponent, the lineup by position with each player's game and kickoff, the lock (the week's first game), your record.",
     build: () => { const input = nflDefinition({ ann: 2, bo: 2, cy: 2 }); return { input, steps: [] }; } },

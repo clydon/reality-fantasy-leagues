@@ -705,6 +705,8 @@ export interface SpecContext {
   show?: string;
   /** Settings Round 4 (BACKLOG 243): a running game's rules kept in its settings, for How it plays (game-rules.ts runningOf). */
   running?: { benchFill?: number; newMoments?: "start" | "next" | "vote" };
+  /** Everybody plays it at their own pace: nobody waits for anybody, so a rule or two is said otherwise. */
+  ownPace?: boolean;
   /** What the show calls one of its people, lower case ("castaway"), and many ("castaways"). */
   castaway?: string;
   castaways?: string;
@@ -826,6 +828,8 @@ export type SpecFields = Partial<Record<keyof LeagueSettings | "joinMode" | "rep
 
 export const SPEC_VERSION: 1;
 export const VOCAB: Record<string, Record<string, Builder>>;
+/** Every key a game can have, by the part of it they're in (tests/game-reach.test.js holds a game's settings to them: whatever the engine takes, somebody can set). */
+export const KEYS: Record<string, readonly string[] | Record<string, readonly string[]>>;
 export const PRESETS: Record<PresetId, GameSpec>;
 export const PRESET_TYPES: Record<PresetId, LeagueTypeId>;
 export const TYPE_PRESETS: Partial<Record<LeagueTypeId, PresetId>>;
@@ -833,6 +837,10 @@ export const PRESET_LABELS: Record<PresetId, string>;
 export const NO_WAIVERS: SpecWaivers;
 /** Waivers fit a draft whose castaways can come free (not a shared Outlast). */
 export function waiversFit(spec: Partial<GameSpec>): boolean;
+/** Whether a game's leavers are replaced as you go: a show's (a sport's game keeps its waivers). */
+export function asYouGo(spec: Partial<GameSpec>): boolean;
+/** Its swaps: how many each, every how many episodes; null with none. */
+export function swapsAsYouGo(spec: Partial<GameSpec>): { of: number; every: number; once?: boolean } | null;
 /** Side bets go with a draft: nothing else scores them (A4). */
 export function betsFit(spec: Partial<GameSpec>): boolean;
 /** The ask presets (A4): Weekly Calls' question (the show's calls), and a draft's finale predictions as two questions. */

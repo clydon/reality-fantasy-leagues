@@ -236,7 +236,7 @@ async function whose(g, { as, stored, lines, world }) {
   for (const who of ["zt_nd_sam", "zt_nd_jordan", "zt_nd_casey"]) {
     const them = await as(who, g);
     const seen = await them.read(id);
-    check(seen.status === 200 && !Object.keys(seen.body.open).length && !seen.body.jobs.length && !seen.body.due && !seen.body.moments, `${who} reads it, with nothing in it theirs to change`, JSON.stringify(seen.body.open));
+    check(seen.status === 200 && !Object.keys(seen.body.open).length && !seen.body.asking.length && !seen.body.due && !seen.body.moments, `${who} reads it, with nothing in it theirs to change`, JSON.stringify(seen.body.open));
     check((await them.save(id, { activeSlots: 2 })).status === 403, `${who} can't change it`);
   }
   check(same(await settingsNow(), was.settings), "nothing any of them did is kept");

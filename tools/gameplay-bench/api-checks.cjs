@@ -106,10 +106,10 @@ async function checkCase({ app = 'http://localhost:3000', ids, snap, document, p
         if (game.spec.get?.groups) { const slots = x => [x.twists?.slots ?? null, x.twists?.offered ?? null]; if (JSON.stringify(slots(r)) !== JSON.stringify(slots(m))) add('slots-disagree', person.id, { game: game.id, server: slots(r), runtime: slots(m) }); }
         // An auction (get.order 'auction'): each seat's team as it settled (the server never settles a materialized one again).
         if (game.spec.get?.order === 'auction' || game.spec.extras?.waivers || snap.stores.waivers?.[game.id]) { const teams = x => x.table.map(t => [t.playerId, [...(t.team || [])].sort()]).sort((a, b) => a[0] < b[0] ? -1 : 1); if (JSON.stringify(teams(r)) !== JSON.stringify(teams(m))) add(game.spec.get?.order === 'auction' ? 'auction-teams-disagree' : 'waiver-teams-disagree', person.id, { game: game.id, server: teams(r), runtime: teams(m) }); }
-        // The week as each person's waivers screen reads it (GET /api/seasons/{S}/waivers): the production view (waiver-view.ts waiverWeek)
-        // of the runtime's state at their mark against the real route. Its stage, the week's window and swaps (a window opened by
-        // hand shows on a game with no waivers of its own), who they may replace, their swaps left, their own spots, the picking
-        // order, and every run they may see, who got whom ('waiver-week-disagree').
+        // A sport's week as each person's waivers screen reads it (GET /api/seasons/{S}/waivers): the production view (waiver-view.ts
+        // waiverWeek) of the runtime's state at their mark against the real route. Its stage, the week's window and swaps (a window opened
+        // by hand shows on a game with no waivers of its own), their swaps left, their own spots, the picking order, and every run they
+        // may see, who got whom ('waiver-week-disagree'). (A show's has none: how many it's replaced, by the same name.)
         // And Backstage › Waivers (GET .../backstage/waivers) for whoever runs the game: the week and whether it was opened by hand,
         // who has picks in (never what they are), the last run and whether it can still be undone ('waiver-admin-disagree'); a game
         // someone doesn't run isn't theirs to see there ('waiver-admin-open').
@@ -117,8 +117,8 @@ async function checkCase({ app = 'http://localhost:3000', ids, snap, document, p
           const S = require('../../src/lib/game/state-logic'), W = S.WaiverLogic, st = snap.games[game.id].state;
           if (W.supported(st) && st.players.some(p => p.id === person.id)) {
             const league = ids.leagues[game.id], current = W.current(st), claim = current && current.phase === 'open' && mark >= current.episode ? snap.stores.waivers?.[game.id]?.weeks?.[current.id]?.[person.id]?.claim : null;
-            const week = x => x && { stage: x.stage, revealFirst: x.revealFirst, period: x.period && [x.period.id, x.period.episode, x.period.window, x.period.swaps], replace: x.replace, outIds: x.outIds, nobodyFree: x.nobodyFree, swapsAllowed: x.swapsAllowed, swapsLeft: x.swapsLeft, team: x.team.map(c => c.id), free: x.free.map(c => c.id).sort(), spots: x.spots, order: x.order.map(o => o.playerId),
-              runs: x.runs.map(r => [r.periodId, r.episode, r.moves.map(m => [m.playerId, m.kind, m.outcome, m.add?.id ?? null, m.drop?.id ?? null, m.choice ?? null]), r.freeAgency.map(m => [m.playerId, m.kind, m.add?.id ?? null, m.drop?.id ?? null])]) };
+            const week = x => x && { stage: x.stage, revealFirst: x.revealFirst, period: x.period && [x.period.id, x.period.episode, x.period.window, x.period.swaps], asYouGo: x.asYouGo, replaced: x.replaced, swapsAllowed: x.swapsAllowed, swapsLeft: x.swapsLeft, team: x.team.map(c => c.id), free: x.free.map(c => c.id).sort(), spots: x.spots, order: x.order.map(o => o.playerId),
+              runs: x.runs.map(r => [r.periodId, r.episode, r.moves.map(m => [m.playerId, m.add?.id ?? null, m.drop?.id ?? null, m.choice ?? null]), r.freeAgency.map(m => [m.playerId, m.add?.id ?? null, m.drop?.id ?? null])]) };
             waiverWeeks ??= JSON.parse((await get('/api/seasons/' + season.id + '/waivers' + q)).text || '{}').games || [];
             const want = week(weekView()({ leagueId: league, name: game.name || game.id, gameType: st.settings.leagueTypeId, gameName: game.name || game.id, yourRole: 'member' }, st, person.id, mark, () => null, claim?.pairs ?? null, null)), have = week(waiverWeeks.find(x => x.leagueId === league) ?? null);
             if (JSON.stringify(have) !== JSON.stringify(want)) add('waiver-week-disagree', person.id, { game: game.id, server: have, runtime: want });

@@ -1,5 +1,4 @@
 import type { Spec } from "@/lib/game/start-gallery/index.js";
-import type * as Catalogue from "@/lib/game/start-gallery/index.js";
 import { sportOf } from "./index";
 import { needCounts, needPositions, needsOf, statGameOf, statGames, type StatGame } from "./your-way";
 
@@ -43,15 +42,13 @@ export function countsAs(s: Spec, league: string, by: CountsBy, points: Record<s
   const to = by === "fantasy" ? points : (statGames(sportOf(league)).find((g) => g.id === by)?.points ?? points);
   return fitPlaces({ ...s, score: { ...obj(s.score), points: { ...to } } } as Spec, league);
 }
-/** A sport's fantasy points as a new game has them, for one that wasn't on any to go back to. */
-export const fantasyPoints = (C: typeof Catalogue, s: Spec, pg: Catalogue.PageFacts): Record<string, number> => pointsOf(C.setControl(s, "stats", "preset", "half", pg));
 
 // ---------- a captain ----------
 
-/** What a captain's points are times, 0 for none; null: this game has no use for one. */
+/** What a captain's points are times, 0 for none; null: this game has no use for one, or can't have one (it's named for the whole of it, and this one's lineup locks a game at a time). */
 export function captainTimes(s: Spec): number | null {
   const count = obj(s.count);
-  if (obj(s.get).by !== "draft" || obj(s.score).by !== "stats" || !(count.all === true || typeof count.start === "number")) return null;
+  if (s.closes === "game" || obj(s.get).by !== "draft" || obj(s.score).by !== "stats" || !(count.all === true || typeof count.start === "number")) return null;
   return Number(obj(obj(s.score).captain).times) || 0;
 }
 export function withCaptain(s: Spec, times: number): Spec {

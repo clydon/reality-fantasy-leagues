@@ -20,10 +20,17 @@ puts its build notes in its plan, not here.
 ## Live (production = origin/master: the clock's episode write-ups fixed, pushed 2026-12-06 night)
 
 Newest first. The plan or archive section named holds the detail.
-- **A game's settings, on the block: built, not released** (2026-12-25, branch `game-settings`, from release-521 with `game-board` joined; [game-board-shape.md](design-round/game-board-shape.md), "As built"). No migration. Piece A of three: the page on a
-  game that's running, on one read. Next are B (everything, before a game starts, with the list of what nothing sets yet in the same doc) and C (what's safe while it's on, with one guard for all of it). To reuse:
-  `check-board-saves.js` (every change on every game, over HTTP), `check-game-settings.js`, `game-board-shots.js`, `game-board-states.js`. With the join to the newest release (two small conflicts, `ui/sheet.tsx` and
-  `check-new-couches.js`): types over the last two commits, `npm run lint:styles-prune`, and a run of `check-game-settings.js --only=busy`, `control-limits.js` and the older checks that were moved to the new page.
+- **A game's settings, on the block: built, not released** (2026-12-25, branch `game-settings`, with release-521 to e658893f4, `fantasy-words` and `levers-3` joined in;
+  [game-board-shape.md](design-round/game-board-shape.md), "As built"). No migration. Piece A of three, for a release by itself. Next is B, on branch `game-new`: the same block for a
+  game nobody's made yet (it goes live with the new Start a game, `start-wall`) and for one that's been started and nobody's moved in; then C, what's safe while it's on, with one guard for all of it.
+  - *For the user:* "A game's settings are a page you can see now: your team, how it's won, when it's due, how long it runs, what scores, each drawn, and you tap the one you want to change. The rarer things are one line at the
+    foot, Advanced. Whatever you change has an Undo, and nobody loses a lineup by it."
+  - *Look at once it's live:* each of the couch's three leagues' settings, as somebody who runs it and as somebody who only plays (what's on it is right, nothing past what they've watched, no arrow on what they can't change).
+    How many play, tapped down and up again before the sheet's shut: no "Saved", nothing in Recent changes. Down one and shut: one "Saved", its Undo puts everybody's lineup back. Totals before and after (`compare-totals.js`).
+    `backstage/game` in the logs: its reads' time, and any PATCH that's refused. An app that was open over the release says to reload when Games you run is opened: its list has a new address.
+  - *The way back:* the release before it, as any other; nothing it stores is new to the older code. One thing to know: an Undo pressed on the older release puts a setting back but not the lineups the change had cut, so press any that
+    matter first.
+  - *To reuse:* `check-board-saves.js` (every change on every game, over HTTP), `check-game-settings.js`, `game-board-shots.js`, `game-board-states.js`.
 - **One Home: built, not released** (2026-12-25, branch `old-home-out`, with release-521 to b750a20d4 joined in; [PLAN-hub.md](PLAN-hub.md), "One Home"). No migration. The older Home, its switch in Settings, the TV guide's page and
   the hub's lab are out; somebody with nothing on Home yet has a page of its own (`channels/first-page.tsx`). To reuse: `home-ways.js` (Home as a hand uses it, for any check), `check-first-page.js`
   (nineteen kinds of person, on a built release too). Later: the two columns nobody reads (BACKLOG 985). In the same branch, found by its checks: "Not yet" to "Watched all of Episode 4?", asked from Home or a
