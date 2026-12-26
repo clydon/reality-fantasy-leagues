@@ -157,7 +157,7 @@ function Deal({ open, onClose, place, name, when, on, at = NOWHERE, onWatch, ove
             Back
           </button>
         </div>
-        <div className="mt-auto px-4 pt-14 [@media(max-height:700px)]:pt-2">
+        <div className={`mt-auto px-4 [@media(max-height:700px)]:pt-2 ${own.length > 3 ? "pt-3" : "pt-14"}`}>
           <p className="type-kicker text-detail">
             {name} · {when}
           </p>
@@ -200,7 +200,7 @@ function Deal({ open, onClose, place, name, when, on, at = NOWHERE, onWatch, ove
               Write one
             </Btn>
           </div>
-          <Go ready={!!cards} held={going} onClick={go} label={sip?.out ? "Deal me in" : "Watch along"} />
+          <Go ready={!!cards} held={going} onClick={go} label={sip?.out || sip?.quiet ? "Deal me in" : "Watch along"} />
           {playing && at !== NOWHERE ? (
             <Btn
               wide
@@ -237,7 +237,7 @@ function CardFace({ c, i, of, people, me }: { c: Laid; i: number; of: number; pe
   const who = c.who as string[];
   const span = of === 1 ? "col-span-6" : of === 2 || of === 4 || (of === 5 && i > 2) ? "col-span-3" : "col-span-2";
   const narrow = span === "col-span-2";
-  const tall = of === 1 ? "min-h-[128px]" : of <= 3 ? "min-h-[196px] [@media(max-height:700px)]:min-h-[150px]" : "min-h-[116px]";
+  const tall = of === 1 ? "min-h-[128px]" : of <= 3 ? "min-h-[196px] [@media(max-height:700px)]:min-h-[150px]" : "min-h-[100px]";
   const nameOf = (id: string) => (id === me ? "You" : (people.find((p) => p.id === id)?.name ?? ""));
   return (
     <div data-sip-card={who.join()} className={`flex flex-col rounded-[6px] p-3 text-white duration-300 animate-in fade-in zoom-in-95 motion-reduce:animate-none max-[359px]:p-2.5 ${span} ${tall}`} style={{ background: tintOf(look, c, me) }}>
@@ -245,8 +245,8 @@ function CardFace({ c, i, of, people, me }: { c: Laid; i: number; of: number; pe
         {who.length > 1 ? <Whose who={who} people={people} size={narrow ? 30 : 36} most={narrow ? 2 : 3} /> : <span className={narrow ? "max-[359px]:[zoom:.75]" : ""}><Avatar id={who[0]} name={nameOf(who[0])} size={narrow ? 36 : 40} /></span>}
         {who.length < 3 && !(narrow && who.length > 1) && <span className="min-w-0 truncate text-body-small font-semibold text-white/85 max-[359px]:text-detail">{who.map(nameOf).join(", ")}</span>}
       </span>
-      <b className={`mt-3 flex-1 hyphens-auto font-bold leading-[1.16] [overflow-wrap:break-word] [text-wrap:pretty] ${of === 1 ? "text-num" : narrow && /\S{10,}/.test(c.words) ? "text-row" : "type-head"} ${narrow ? "max-[359px]:text-body-small" : "max-[359px]:text-row"}`}>{c.words}</b>
-      <span className="mt-2 text-body-small text-white/75 max-[359px]:text-detail"><Often n={c.n} short={narrow} /></span>
+      <b className={`${of > 3 ? "mt-2" : "mt-3"} flex-1 hyphens-auto font-bold leading-[1.16] [overflow-wrap:break-word] [text-wrap:pretty] ${of === 1 ? "text-num" : narrow && /\S{10,}/.test(c.words) ? "text-row" : "type-head"} ${narrow ? "max-[359px]:text-body-small" : "max-[359px]:text-row"}`}>{c.words}</b>
+      <span className="mt-1.5 text-body-small text-white/75 max-[359px]:text-detail"><Often n={c.n} short={narrow} /></span>
     </div>
   );
 }

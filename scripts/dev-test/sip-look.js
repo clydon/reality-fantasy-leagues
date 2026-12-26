@@ -311,7 +311,7 @@ async function around(pool, live, sport, size) {
       await page.screenshot({ path: path.join(OUT, `${tag}-end-after.png`) });
     });
   } finally {
-    await live.down(pool, w);
+    await live.down(pool, { ...w, appPool: null }); // (one of the process’s, for the next game)
   }
 }
 
@@ -365,7 +365,7 @@ async function start(page, phone, world, shot) {
           const who = WHO.slice(0, count).map(([x]) => x);
           for (const x of who) await pool.query("INSERT INTO couch_members (couch_id, user_id, role) VALUES ($1, $2, 'member')", [w.couchId, users[x]]);
           await look({ kind: "sport", key: sport, league: w.league, event: w.event, headers: w.headers }, users, who, w.couchId, size);
-          await live.down(pool, w);
+          await live.down(pool, { ...w, appPool: null }); // (one of the process’s, for the next game)
           await down(pool);
           if (count === 3 && (want("end") || want("start"))) await around(pool, live, sport, size);
           await down(pool);

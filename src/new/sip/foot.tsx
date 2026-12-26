@@ -48,7 +48,7 @@ export function Whose({ who, people, size, most = 3 }: { who: string[]; people: 
   );
 }
 
-function Tile({ c, n, people, look, me, onTap }: { c: Card; n: number; people: SipRead["people"]; look: Look; me: string; onTap: () => void }) {
+function Tile({ c, n, low, people, look, me, onTap }: { c: Card; n: number; /** One of so many that the talk needs the room. */ low: boolean; people: SipRead["people"]; look: Look; me: string; onTap: () => void }) {
   const whose = c.who === "all" ? "Everybody’s" : c.who.map((id) => (id === me ? "Yours" : `${people.find((p) => p.id === id)?.name ?? "Somebody"}’s`)).join(", ");
   return (
     <button
@@ -56,7 +56,7 @@ function Tile({ c, n, people, look, me, onTap }: { c: Card; n: number; people: S
       data-sip-tile={c.id}
       onClick={onTap}
       aria-label={`${c.words}. ${whose}. ${n} so far`}
-      className="nd-press flex min-h-[74px] min-w-0 items-center gap-2.5 overflow-hidden rounded-[4px] px-2.5 text-left text-white transition-transform duration-100 active:scale-[0.97] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground motion-reduce:transition-none max-[359px]:gap-1.5 max-[359px]:px-2 max-[359px]:py-1 [@media(max-height:700px)]:min-h-[62px]"
+      className={`nd-press flex min-w-0 items-center gap-2.5 overflow-hidden rounded-[4px] px-2.5 text-left text-white transition-transform duration-100 active:scale-[0.97] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground motion-reduce:transition-none max-[359px]:gap-1.5 max-[359px]:px-2 max-[359px]:py-1 ${low ? "min-h-[58px] py-1" : "min-h-[74px] [@media(max-height:700px)]:min-h-[62px]"}`}
       style={{ background: tintOf(look, c, me) }}
     >
       {c.who === "all" ? <GlassWater className="size-[26px] flex-none max-[359px]:size-5" aria-hidden /> : <span className="flex-none max-[359px]:[zoom:.8]"><Whose who={c.who} people={people} size={c.who.length > 1 ? 24 : 28} most={2} /></span>}
@@ -114,7 +114,11 @@ function Strip({ said, look, me, people }: { said: Said; look: Look; me: string;
       className="pointer-events-none absolute inset-x-4 bottom-full z-10 mb-3 flex items-center gap-3.5 rounded-[6px] p-3.5 text-white shadow-[0_12px_30px_rgba(0,0,0,.5)] duration-300 animate-in fade-in slide-in-from-bottom-6 motion-reduce:animate-none max-[359px]:gap-2.5 max-[359px]:p-2.5"
       style={{ background: tintOf(look, said.card, me, 62) }}
     >
-      {!all && <Whose who={said.card.who as string[]} people={people} size={(said.card.who as string[]).length > 1 ? 44 : 56} most={2} />}
+      {!all && (
+        <span className={`flex-none ${(said.card.who as string[]).length > 1 ? "max-[359px]:[zoom:.7]" : ""}`}>
+          <Whose who={said.card.who as string[]} people={people} size={(said.card.who as string[]).length > 1 ? 44 : 56} most={2} />
+        </span>
+      )}
       <span className="min-w-0 flex-1">
         <b className="type-caption block text-headline-card">
           <FitLine two sizes={[30, 28, 26, 24, 22]} leading={0.98}>
@@ -123,7 +127,7 @@ function Strip({ said, look, me, people }: { said: Said; look: Look; me: string;
         </b>
         <span className="mt-1 block text-body-small font-semibold leading-tight text-white/85">{sawIt(said.card.words, said.by)}</span>
       </span>
-      <GlassWater className={`flex-none ${all ? "size-11" : "size-9"} max-[359px]:size-7`} strokeWidth={2} aria-hidden />
+      <GlassWater className={`flex-none ${all ? "size-11" : "size-9"} ${!all && (said.card.who as string[]).length > 1 ? "max-[359px]:hidden" : "max-[359px]:size-7"}`} strokeWidth={2} aria-hidden />
     </div>
   );
 }
@@ -184,12 +188,14 @@ export function SipFoot({ place, at, hidden = false, onUp }: { place: SipPlace; 
           Undo
         </button>
       </div>
-      <div className="grid grid-cols-2 gap-2 max-[359px]:gap-1.5">
+      {/* (On the shortest phones two rows at a time: what you say stays in reach under them.) */}
+      <div className="grid grid-cols-2 gap-2 overflow-y-auto overscroll-contain [scrollbar-width:none] max-[359px]:gap-1.5 [@media(max-height:620px)]:max-h-[152px]">
         {cards.map((c, i) => (
           <div key={c.id} className={`grid min-w-0 ${c.who === "all" && i % 2 === 0 ? "col-span-2" : ""}`}>
             <Tile
               c={c}
               n={sip.counts[c.id] ?? 0}
+              low={cards.length > 4}
               people={sip.people}
               look={look}
               me={me}
