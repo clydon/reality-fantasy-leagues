@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { useQuery } from "@tanstack/react-query";
 import { teamKeyOf } from "@/lib/sports/team-badge";
+import { seasonTail } from "@/lib/game/season-name.js";
 import type { Would } from "@/lib/game/what-if-words";
 import type { LeagueNow } from "@/lib/sports/league-now";
 import { leagueName } from "@/lib/sports/matchup";
@@ -62,7 +63,7 @@ export function useOns(home: Home | undefined): On[] | null {
     const ofLeagues = leagues.flatMap((league, i): On[] => ((n) => (n && (n.on || n.pre) ? [{ id: league, name: n.leagueName ?? leagueName(league), art: null, seasonId: null, league, lnow: n }] : []))(nows[i].data));
     // Two seasons of one show say which.
     const twice = new Set(ofShows.map((o) => o.name).filter((n, i, all) => all.indexOf(n) !== i));
-    const named = ofShows.map((o, i) => (twice.has(o.name) && shows[i].seasonNumber ? { ...o, name: `${o.name} ${shows[i].seasonNumber}` } : o));
+    const named = ofShows.map((o, i) => (twice.has(o.name) ? { ...o, name: `${o.name}${seasonTail(shows[i])}` } : o));
     // A league stands after the show that's on now: the two things somebody most likely came for.
     const airing = shows.findIndex((s) => s.status !== "airing" || s.ready === false);
     const cut = Math.min(1, airing < 0 ? shows.length : airing);

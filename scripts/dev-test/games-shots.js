@@ -16,7 +16,7 @@ const NFL = "[data-on='football/nfl']";
 /** [name, the lab's address, taps, whole] */
 const SHOTS = [
   ["open", "s=all"], ["whole", "s=all", "", 1], ["down", "s=all", "scroll:900"], ["one", "s=one"], ["none", "s=none"], ["twelve", "s=twelve"], ["twelve-mid", "s=twelve", "row:1250"], ["twelve-end", "s=twelve", "row:9999"], ["crowd", "s=crowd"], ["nfl", "s=all", NFL], ["nfl-down", "s=all", `${NFL}|scroll:560`],
-  ["saved", "s=saved", "row:310"], ["behind", "s=behind"], ["watch", "s=watch"], ["alone", "s=alone"], ["noshows", "s=noshows"], ["sport", "s=sport"], ["plain", "s=none&plain=1"], ["kind", "s=all", "[data-kind=outlast]"], ["find", "s=all", "type:draft"], ["one-episode", "s=none", "[data-length=next]"],
+  ["saved", `s=saved&profile=${encodeURIComponent('{"hideSportsScores":true}')}`, "row:310"], ["behind", "s=behind"], ["watch", "s=watch"], ["alone", "s=alone"], ["noshows", "s=noshows"], ["sport", "s=sport"], ["plain", "s=none&plain=1"], ["kind", "s=all", "[data-kind=outlast]"], ["find", "s=all", "type:draft"], ["one-episode", "s=none", "[data-length=next]"],
 ];
 
 const faults = () => {

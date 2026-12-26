@@ -6,7 +6,7 @@ import type { CastStats } from "@/lib/game/cast-stats";
 import { gameKind } from "@/lib/game/game-kind";
 import type { RaceSeat } from "@/lib/game/game-race";
 import { epName, showWords } from "@/lib/game/show-words";
-import { seasonWord } from "@/lib/game/season-name.js";
+import { seasonTail } from "@/lib/game/season-name.js";
 import { gapOf, standOf } from "@/lib/game/your-words";
 import { yourGames, type RowGame, type ShowRow, type YourItem } from "@/lib/game/your-row";
 import { NOW_KINDS } from "@/lib/hub/words";
@@ -51,7 +51,7 @@ function bySoon(m: Move, now: number): string {
 const dayWord = (t: number, now: number) => ((d) => (d === 0 ? (new Date(t).getHours() >= 17 ? "tonight" : "today") : d === 1 ? "tomorrow" : d > 1 && d < 7 ? new Date(t).toLocaleDateString("en-US", { weekday: "long" }) : new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" })))(dayDiff(t, now));
 
 /** A show's name on a card's corner: "Survivor 51". */
-const onOf = (s: HomeShow) => `${s.show.name.replace(/\s*\([^)]*\)\s*$/, "").replace(/^The /, "")}${s.seasonNumber ? ` ${s.seasonNumber}` : ` · ${seasonWord(s)}`}`;
+const onOf = (s: HomeShow) => `${s.show.name.replace(/\s*\([^)]*\)\s*$/, "").replace(/^The /, "")}${seasonTail(s)}`;
 const wordsOf = (s: HomeShow | undefined) => showWords(s?.show.terms ?? null, s?.gameNames);
 const behindOn = (s: HomeShow) => s.seenThrough !== null && s.seenThrough < s.latestAired;
 /** What's next for it, where nothing's asked: the one you haven't watched, else the next to air. */

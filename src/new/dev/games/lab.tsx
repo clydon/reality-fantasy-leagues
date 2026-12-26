@@ -3,6 +3,7 @@
 // The Games page with no server up (scripts/dev-test/games-shots.js): the app's own page, on what its routes answered for real seasons (.ui-atlas/games/worlds, wall-world.js's) with a made-up couch and its games over
 // them. Nothing's kept or sent.
 //   ?s=all|one|none|twelve|crowd|saved|behind|watch|alone|noshows|sport    who's looking at it
+//   &profile=<json>   what their own settings answer: a score they're saving
 //   &plain=1       no season's been played back yet: every kind says its own line
 //   &slow=<ms>     how it would be going lands that much later than the rest
 import { useEffect, useState } from "react";
@@ -111,7 +112,7 @@ function answer(url: URL, q: Record<string, string>, w: Record<string, World>, x
     return null;
   }
   const all: Answers = {
-    "/api/me/home": x.home, "/api/couches/couch/hub": x.hub, "/api/me/profile": { hideSportsScores: q.s === "saved" }, "/api/me/saved-games": { games: [] }, "/api/catalog": { seasons: x.catalog },
+    "/api/me/home": x.home, "/api/couches/couch/hub": x.hub, "/api/me/profile": JSON.parse(q.profile ?? "{}"), "/api/me/saved-games": { games: [] }, "/api/catalog": { seasons: x.catalog },
     "/api/sports/mine": { games: [], seasons: [], times: x.pickem ? [{ leagueId: "pickem", league: NFL, live: [], next: x.games[1].at, ended: false, event: null, last: Date.parse(x.games[0].at) < Date.now() ? x.games[0].at : null }] : [] },
     "/api/sports/results": { results: x.pickem ? [x.pickem] : [], games: x.games }, "/api/sports/held": { windows: {}, shown: [] }, "/api/sports/recordings": { recordings: [] },
     "/api/sports/follow": { leagues: [NFL], teams: [] }, "/api/sports/couch": { teams: [], leagues: [] }, "/api/sports/league/now": x.lnow, "/api/sports/week": { days: [{ day: x.games[0].day, games: [x.games[0]] }, { day: x.games[1].day, games: x.games.slice(1) }], down: [] },
