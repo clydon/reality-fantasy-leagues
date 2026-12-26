@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronRight } from "lucide-react";
 import { Hearts } from "../ui/hearts";
-import { epName } from "@/lib/game/show-words";
+import { epName, yourTeam } from "@/lib/game/show-words";
 import { glanceOf, num, plural, rec, recordWords, type GlanceM, type GPerson } from "@/lib/game/glance";
 import type { GameView } from "@/lib/game/game-view";
 import { amountOf, cardWords, finaleTimesOf, glanceEnd, glanceLead, glanceLife, isSeasonWinner, leadOf, matchOf, placeWords, togetherWords, type LeadIn } from "@/lib/game/modules";
@@ -258,7 +258,7 @@ function MoveRow({ show, g, gl, m }: { show: ShowData; g: GameView; gl: GlanceM;
           {busy ? "Starting…" : m.action}
         </button>
       )}
-      {"sheet" in m.go && g.pace?.team && <TeamSheet seasonId={show.header?.seasonId ?? null} g={g} open={team} onOpenChange={setTeam} names={show.words.names} />}
+      {"sheet" in m.go && g.pace?.team && <TeamSheet seasonId={show.header?.seasonId ?? null} g={g} open={team} onOpenChange={setTeam} words={show.words} />}
     </div>
   );
 }
@@ -374,7 +374,7 @@ export function GameCard({ show, g, name, moves = [], draft = null, watcher = fa
   // Nor of a seat that can't score any more (seat-done.js): nothing it could set would count, and its line says how its season went.
   const mine = !watcher && !over && !now.done;
   const epWhole = (k: number) => epName({ ...show.words, ep: show.words.episode }, k, "short");
-  const pace = mine ? paceMove(g, epWhole, { draftHref: paths.showPage(seasonId, "draft") }) : null;
+  const pace = mine ? paceMove(g, epWhole, { draftHref: paths.showPage(seasonId, "draft"), own: yourTeam(show.words) }) : null;
   const at = nowGl.now.locks ? lockTime(Date.parse(nowGl.now.locks)) : null;
   const until = now.ownPace || now.sheet?.late ? "Until you start watching" : at ? `${nowGl.now.state === "due" ? "By" : "Change until"} ${at}` : null;
   const rows = mine ? cardMoves(moves, nowGl.now, { name: (id) => castName(now.cast.find((c) => c.id === id), now), until, pace, own: !!now.ownPace, said: now.sheet?.of === 1 ? (now.sheet.called ?? null) : null, people: show.words.people.toLowerCase(), liked, asked }) : [];

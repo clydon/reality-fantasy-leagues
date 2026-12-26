@@ -39,7 +39,7 @@ const NEXT = {
     if (!history.state?.__NA) replace({ ...history.state, __NA: true }, "", location.href);
     history.pushState = (s, t, u) => { if (s?.__NA) return push(s, t, u); push({ ...s, __NA: true }, t, u); tell(); };
     history.replaceState = (s, t, u) => { if (s?.__NA) return replace(s, t, u); replace({ ...s, __NA: true }, t, u); tell(); };
-    addEventListener("popstate", tell);
+    export const hearBack = () => (addEventListener("popstate", tell), () => removeEventListener("popstate", tell));
     const go = (how) => (href, o) => { const u = new URL(href, location.href); if (u.origin !== location.origin) return location.assign(u); how({ __NA: true }, "", u); const was = at.split("?")[0]; tell(); if (o?.scroll !== false && was !== u.pathname) requestAnimationFrame(() => scrollTo(0, 0)); };
     const router = { push: go(push), replace: go(replace), back: () => history.back(), forward: () => history.forward(), refresh: () => {}, prefetch: () => {} };
     const use = (pick) => useSyncExternalStore((f) => (heard.add(f), () => heard.delete(f)), pick, pick);
@@ -78,7 +78,7 @@ const ENTRY = `
   ${INSTALLED ? 'import { PhoneBack } from "@/new/app/phone-back"; import { RememberPage } from "@/new/last-page";' : ""}
   import { createRoot } from "react-dom/client";
   import { Suspense, useEffect, useState } from "react";
-  import { usePathname, useSearchParams } from "next/navigation";
+  import { hearBack, usePathname, useSearchParams } from "next/navigation";
   import { QueryProvider } from "@/new/app/query-provider";
   ${args.includes("--kept") ? 'import { KeptReads } from "@/new/kept-reads";' : "const KeptReads = ({ children }) => children;"}
   import { MotionProvider } from "@/new/ui/motion";
@@ -138,7 +138,7 @@ const ENTRY = `
   const way = globalThis.__WAY;
   const OUTSIDE = [
     [/^\\/signin$/, () => <SignInScreen way={way} next={null} error={null} forgot={false} />],
-    [/^\\/start\\/(\\d)$/, (m) => <StartScreen key={m[1]} step={Number(m[1])} way={way} asked={false} error={null} />],
+    [/^\\/start\\/(\\d)$/, (m, q) => <StartScreen key={m[1]} step={Number(m[1])} way={way} asked={m[1] === "1" && q.has("asked") && !!way?.me?.approved} error={null} />],
     [/^\\/join\\/([A-Za-z0-9]+)$/, (m, q) => <Join key={m[1]} code={m[1]} q={q} />],
     [/^\\/about$/, () => <About />],
     [/^\\/terms$/, () => <Terms />],
@@ -177,8 +177,13 @@ const ENTRY = `
     useEffect(() => void (ask && fetch("/__me").then((r) => r.json()).then((x) => x && setMe(x))), [ask]);
     return out ? <Suspense fallback={null}>{out[1](out[0], q)}</Suspense> : me ? children(me) : null;
   }
+  /** Next's router is round the page, so it hears Back after everything in it: the sheets hear their own step back first (ui/sheet-history.ts hearSteps). */
+  function Router({ children }) {
+    useEffect(hearBack, []);
+    return children;
+  }
   createRoot(document.getElementById("root")).render(
-    <QueryProvider><MotionProvider>${INSTALLED ? "<PhoneBack signedIn={!!globalThis.__ME} />" : ""}<NewShell><App>{(me) => (
+    <Router><QueryProvider><MotionProvider>${INSTALLED ? "<PhoneBack signedIn={!!globalThis.__ME} />" : ""}<NewShell><App>{(me) => (
       <SessionProvider me={me}><KeptReads who={me.id} hidden={me.face?.hidden ?? null}>
         ${OUTBOX ? "<OutboxHost who={me.id} />" : ""}
         ${INSTALLED ? "<Suspense fallback={null}><RememberPage /></Suspense>" : ""}
@@ -188,7 +193,7 @@ const ENTRY = `
         ${LETTERS ? "<Suspense fallback={null}><PassReturn /></Suspense>" : ""}
         <StartGameSheets /><QuestionSheets /><PlanSheets /><BingoSheets /><CallSheets /><PollSheets /><EpisodeGifSheets /><TriviaSheets />
       </KeptReads></SessionProvider>
-    )}</App></NewShell></MotionProvider></QueryProvider>
+    )}</App></NewShell></MotionProvider></QueryProvider></Router>
   );`;
 
 /** The page's script and styles, from the source as it stands. */

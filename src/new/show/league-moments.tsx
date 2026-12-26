@@ -192,7 +192,7 @@ export function OneEpLine({ show, wg }: { show: ShowData; wg: GameView }) {
   const ep = epName(show.words, wg.from ?? wg.through + 1, "short");
   return (
     <div data-your-line data-oneep-line className="relative mx-4 mt-2 flex min-h-[52px] items-center rounded-none bg-card pr-5 shadow-[inset_0_3px_0_var(--foreground)] [clip-path:polygon(0_0,100%_0,calc(100%-14px)_100%,0_100%)] px-3.5 py-2.5 text-[14.5px] leading-[1.3] text-muted-foreground">
-      <span className="min-w-0">
+      <span className="min-w-0 text-pretty">
         <b className="text-row text-foreground">One episode · {ep}</b> · it&apos;s over when {ep} is
       </span>
     </div>
@@ -908,11 +908,12 @@ function useDraftWrite(seasonId: string) {
 /** The header's line while drafting: "Drafting · round 2 of 3 · pick 8 of 18"; a blind draft's privacy; a draft waiting to start. */
 export function DraftLine({ d }: { d: DraftGame }) {
   const total = d.seats.length * d.size;
-  const bold = d.phase === "waiting" ? "The draft hasn't started" : d.kind === "auction" ? "Bidding in secret" : d.kind === "blind" ? "Drafting" : `Drafting · round ${d.clock?.round ?? 1} of ${d.size}`;
-  const rest = d.phase === "waiting" ? (d.runBy ? `${firstName(d.runBy)} starts it` : d.waits ?? "") : d.kind === "auction" ? `${d.locked.length} of ${d.seats.length} in` : d.kind === "blind" ? "nobody's team shows until everyone's in" : d.clock ? `pick ${d.clock.n} of ${total}` : "";
+  const bids = d.kind === "auction";
+  const bold = d.phase === "waiting" ? (bids ? "The bidding isn't open yet" : "The draft hasn't started") : d.kind === "auction" ? "Bidding in secret" : d.kind === "blind" ? "Drafting" : `Drafting · round ${d.clock?.round ?? 1} of ${d.size}`;
+  const rest = d.phase === "waiting" ? (d.runs ? (d.waits ?? `you ${bids ? "open" : "start"} it`) : d.runBy ? `${firstName(d.runBy)} ${bids ? "opens" : "starts"} it` : d.waits ?? "") : d.kind === "auction" ? `${d.locked.length} of ${d.seats.length} in` : d.kind === "blind" ? "nobody's team shows until everyone's in" : d.clock ? `pick ${d.clock.n} of ${total}` : "";
   return (
     <div data-your-line data-draft-line className="relative mx-4 mt-2 flex min-h-[52px] items-center rounded-none bg-card pr-5 shadow-[inset_0_3px_0_var(--foreground)] [clip-path:polygon(0_0,100%_0,calc(100%-14px)_100%,0_100%)] px-3.5 py-2.5 text-[14.5px] leading-[1.3] text-muted-foreground">
-      <span className="min-w-0">
+      <span className="min-w-0 text-pretty">
         <b className="text-row text-foreground">{bold}</b>
         {rest ? ` · ${rest}` : ""}
       </span>
@@ -983,7 +984,7 @@ export function SnakeDraftTab({ show, wg, d }: { show: ShowData; wg: GameView; d
     if (await write(d.leagueId, { action: "pick", castawayId: pick, n: clock.n }, `You drafted ${firstName(face(pick)?.name)}`)) setChosen(null);
     setBusy(false);
   };
-  if (d.phase === "waiting") return <DraftWaiting show={show} d={d} />;
+  if (d.phase === "waiting") return <DraftWaiting show={show} d={d} paced={!!wg.pace?.draft} />;
   const ownerName = (id: string) => (d.owners[id] ?? []).map((pid) => (pid === me ? "You" : firstName(seat(pid)?.name))).join(", ");
   return (
     <div data-draft-tab="snake">
@@ -1071,18 +1072,20 @@ export function SnakeDraftTab({ show, wg, d }: { show: ShowData; wg: GameView; d
 
 /** A draft that hasn't started: who starts it (today's "Waiting for Riley to start the draft"), and for whoever runs it the way to start
  *  it (the draft room, as today); then the castaways, nothing to choose yet. */
-function DraftWaiting({ show, d }: { show: ShowData; d: DraftGame }) {
+function DraftWaiting({ show, d, paced = false }: { show: ShowData; d: DraftGame; /** At your own pace: it's the first thing anybody does here, whenever they like, and it closes the door on anybody else. */ paced?: boolean }) {
   const href = `${paths.showPage(show.header?.seasonId ?? "", d.kind === "blind" ? "blind" : "draft")}?game=${d.leagueId}`;
   // It can't start without a second player (draft-soon's needs): said where its button is, with the way in (round e2r, R5).
   const settings = useGameSettingsPage();
   const needsPlayer = d.runs && d.startNeeds === "players";
   // Started before anybody was announced (docs/design-round/coming-season.md): there's nobody to draft, whoever runs it.
   const nobody = !d.cast.length;
+  const due = d.startDue || (paced && d.runs && !d.waits && !nobody);
+  const bids = d.kind === "auction";
   return (
     <div data-draft-tab="waiting">
-      <section data-mine-panel="draft-waiting" data-due={d.startDue ? "yes" : "no"} className={`rounded-[4px] bg-card p-3.5 ${d.startDue ? "shadow-[inset_0_0_0_2px_var(--chyron-line)]" : "shadow-[inset_0_0_0_1.5px_var(--edge)]"}`}>
-        <b className="block text-[19px]">{nobody ? `Waiting for the ${show.words.people.toLowerCase()}` : d.runs ? "The draft is yours to start" : `Waiting for ${d.runBy ? firstName(d.runBy) : "whoever runs it"} to start the draft`}</b>
-        <p className="mt-1 text-detail text-muted-foreground">{nobody ? "You draft once the show says who's in it. They join this game the same day." : needsPlayer ? "It needs a second player: someone on the couch joins it, or add a bot." : d.waits ?? (d.kind === "blind" ? `Everyone picks ${d.size} in private once it starts.` : `${d.seats.length === 1 ? "1 person" : `${d.seats.length} people`}, ${d.size} ${d.size === 1 ? "round" : "rounds"}, in turn.`)}</p>
+      <section data-mine-panel="draft-waiting" data-due={due ? "yes" : "no"} className={`rounded-[4px] bg-card p-3.5 ${due ? "shadow-[inset_0_0_0_2px_var(--chyron-line)]" : "shadow-[inset_0_0_0_1.5px_var(--edge)]"}`}>
+        <b className="block text-[19px]">{nobody ? `Waiting for the ${show.words.people.toLowerCase()}` : d.runs ? (bids ? "The bidding is yours to open" : "The draft is yours to start") : `Waiting for ${d.runBy ? firstName(d.runBy) : "whoever runs it"} to ${bids ? "open the bidding" : "start the draft"}`}</b>
+        <p className="mt-1 text-detail text-muted-foreground">{nobody ? "You draft once the show says who's in it. They join this game the same day." : needsPlayer ? "It needs a second player: someone on the couch joins it, or add a bot." : d.waits ?? (d.kind === "blind" ? `Everyone picks ${d.size} in private once it starts.` : bids ? `Everyone has $${d.auction?.total ?? 100} to bid in secret for a team of ${d.size}, and the highest bid wins.${paced ? " Nobody new can join once it's open." : ""}` : `${d.seats.length === 1 ? "1 person" : `${d.seats.length} people`}, ${d.size} ${d.size === 1 ? "round" : "rounds"}, in turn.${paced ? " Nobody new can join once it starts." : ""}`)}</p>
         <div className="mt-3 flex gap-2">
           {d.seats.map((x) => (
             <PersonTile key={x.playerId} id={x.userId ?? x.playerId} name={x.name} size={34} you={x.you} bot={x.bot} />
@@ -1095,8 +1098,8 @@ function DraftWaiting({ show, d }: { show: ShowData; d: DraftGame }) {
           </button>
         )}
         {d.runs && !nobody && (
-          <NavLink href={href} data-draft-start className={`nd-press mt-3 flex h-[50px] w-full items-center justify-center rounded-[10px] text-body font-extrabold ${d.startDue ? "bg-chyron text-chyron-foreground" : "bg-secondary"}`}>
-            {d.startDue ? "Start the draft" : "Set up the draft"}
+          <NavLink href={href} data-draft-start className={`nd-press mt-3 flex h-[50px] w-full items-center justify-center rounded-[10px] text-body font-extrabold ${due ? "bg-chyron text-chyron-foreground" : "bg-secondary"}`}>
+            {due ? (bids ? "Open the bidding" : "Start the draft") : "Set up the draft"}
           </NavLink>
         )}
       </section>
@@ -1191,6 +1194,8 @@ export function DraftBoardTab({ d, onCast }: { d: DraftGame; onCast: (name: stri
 export function AuctionDraftTab({ show, d }: { show: ShowData; d: DraftGame }) {
   const locked = !!d.you && d.locked.includes(d.you);
   const href = `${paths.showPage(show.header?.seasonId ?? "", "draft")}?game=${d.leagueId}`;
+  // Not open yet: whoever runs it opens it first (it asked for bids nobody could place).
+  if (d.phase === "waiting") return <DraftWaiting show={show} d={d} paced={!!show.play?.find((g) => g.leagueId === d.leagueId)?.pace?.draft} />;
   return (
     <section data-auction-tab className="rounded-[4px] bg-card px-3.5 py-3.5">
       <h2 className="type-head">{locked ? "Your bids are in" : "Place your bids"}</h2>

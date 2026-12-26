@@ -270,12 +270,13 @@ async function up(pool, { art = false, episodes = 13, through = 5, seen = null, 
 
   // The episode after the results (Episode 6 by default) airs three days from today at 8 PM Eastern, weekly from the premiere. A real
   // season with no premiere of its own (the snapshot) keeps its day: the next episode airs on the coming Wednesday (today's, before
-  // 8 PM), so the finale of a finished one aired last Wednesday.
+  // 8 PM), so the finale of a finished one aired last Wednesday. (Today as it is there: the database's own is UTC's, a day on from 7 PM.)
+  const TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
   const ahead = REAL && !REAL.premiere ? (3 - new Date().getDay() + 7) % 7 : 3;
   const show = (await one(`INSERT INTO shows (slug, name, created_by) VALUES ($1, 'ZT Survivor', $2) RETURNING id`, [SHOW, users.alex])).id;
   const season = (await one(
     `INSERT INTO show_seasons (show_id, season_number, name, status, premiere_date, air_time, air_tz, episode_minutes, episode_count)
-     VALUES ($1, 51, 'ZT Survivor 51', 'airing', current_date + $4::int - $3::int, '20:00', 'America/New_York', 90, $2) RETURNING id`,
+     VALUES ($1, 51, 'ZT Survivor 51', 'airing', ${TODAY} + $4::int - $3::int, '20:00', 'America/New_York', 90, $2) RETURNING id`,
     [show, EPISODES, 7 * CURSOR, ahead]
   )).id;
   // The real season (`real`): its own premiere and hour, and its episodes' titles and write-ups (shown once someone's seen one; the
@@ -291,7 +292,7 @@ async function up(pool, { art = false, episodes = 13, through = 5, seen = null, 
   }
   const traitorsShow = (await one(`INSERT INTO shows (slug, name, format, created_by) VALUES ($1, 'ZT Traitors', 'traitors', $2) RETURNING id`, [TRAITORS, users.alex])).id;
   const traitorsSeason = (await one(
-    `INSERT INTO show_seasons (show_id, season_number, status, premiere_date, air_time) VALUES ($1, 5, 'airing', current_date - 20, '21:00') RETURNING id`,
+    `INSERT INTO show_seasons (show_id, season_number, status, premiere_date, air_time) VALUES ($1, 5, 'airing', ${TODAY} - 20, '21:00') RETURNING id`,
     [traitorsShow]
   )).id;
 
