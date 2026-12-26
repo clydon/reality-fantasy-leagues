@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { apiRoute } from "@/lib/server/api-route";
 import { requireAuth } from "@/lib/server/auth-helpers";
 import { answerQuestions, gameQuestions } from "@/lib/server/answers";
+import { tapOn } from "@/lib/server/late-pick";
 import { sportsFor } from "@/lib/server/sports";
 import { alsoElsewhere } from "@/lib/server/sports/week-picks";
 
@@ -28,5 +29,5 @@ export const POST = apiRoute(async (req, { params }: Params) => {
   // Who wins a sport's game, said once: your other games on that couch that ask the same have it too (week-picks.ts). One that won't take it stays as it was.
   const elsewhere = (given: { answer: string; settle?: { by?: string } }[]) =>
     given.some((q) => q.answer === "side" && q.settle?.by === "final") ? alsoElsewhere(user, league!, body.answers as Record<string, unknown>).catch((e) => console.error("[picks] not carried over:", (e as Error).message)) : undefined;
-  return NextResponse.json(await answerQuestions(user, seasonId, league, body, new Date(), sportsFor(req), elsewhere));
+  return NextResponse.json(await answerQuestions(user, seasonId, league, tapOn(req, body), new Date(), sportsFor(req), elsewhere));
 });

@@ -36,6 +36,7 @@ Vercel paused the team for its free CPU limit on 2026-12-17 (every page 402 `DEP
   `c2d78bb6ee535927.vercel-dns-017.com` (bare) and `cname.vercel-dns.com` (www), the way back to Vercel. **Before the proxy's ever turned on,** Caddy has to take
   the caller's address from Cloudflare (`trusted_proxies`): a friend's four letters count wrong tries and new accounts by it (`src/lib/server/letters-gate.ts`, once
   `one-room-2` is live), and behind the proxy everybody would be one address, all of them waiting after anybody's five wrong ones.
+- **The party's page and our server** (branch `kept-nights`, not live): /play may ask us two things, `/api/party/nights` as a night ends or is kept, and `/api/party/games`, somebody signed in's own games on that match-up, at most once a minute each while they're in a live party. Somebody with no account asks neither till they tap Keep this night.
 - **Logs:** `journalctl -u gys-app` (the app) and `journalctl -u caddy` (every request, one JSON line), kept 30 days.
 - **The bot, 2026-12-17:** the new `CRON_SECRET` went from the app server to the bot's `/opt/llm-browser-api/.env`, and its
   `API_KEY` to the app server's `LLM_BROWSER_API_KEY`, machine to machine, never shown (backups `*.bak-2026-12-18`, root only).

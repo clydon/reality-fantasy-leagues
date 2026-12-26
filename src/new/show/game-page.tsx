@@ -3,11 +3,12 @@
 import { SendGame } from "../couch/ready/send-it";
 import { calledOf } from "@/lib/game/cast-name.js";
 import { useNow } from "../sports/scores";
-import { goToMove, madeLabel, movedIn, moveLabel, moveWordOf, PaceAsk, paceRevealOf, usePaceReveal } from "./pace-plate";
+import { draftRoom, goToMove, madeLabel, movedIn, moveLabel, moveWordOf, PaceAsk, paceRevealOf, usePaceReveal } from "./pace-plate";
 import { playsNextLine, RevealAsk } from "./reveal-ask";
 import { useRevealAsk } from "./reveal";
 import { epName, inShowWords } from "@/lib/game/show-words";
-import { num, plural } from "@/lib/game/glance";
+import { firstName, num, plural } from "@/lib/game/glance";
+import { missedMove } from "@/lib/game/due-words.js";
 /** "Ep 5's", "Bills at Chiefs'": a name ending in s takes the apostrophe alone (lane 6 part 26: "Chiefs's"). */
 const possessive = (name: string) => (/s$/.test(name) ? `${name}'` : `${name}'s`);
 import { useGameArt } from "./game-art";
@@ -477,6 +478,9 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
   // reveal is primary again with the move's line beside it.
   const moveWord = paced ? moveWordOf(wg) : null;
   const moveDue = !!moveWord && !movedIn(wg);
+  // A team to pick, or the teams to draw, is due whether you've started the episode or not; any other move closed as you started it.
+  const first = moveWord === "team" || moveWord === "draft";
+  const started = paced && wg.watching === wg.catchUp!.week;
   // Every Reveal asks first (the user, 2026-12-18): with your move undone, have you started it (PaceAsk); with it in, watched all of
   // it (RevealAsk, as Tonight's control asks).
   const [asking, setAsking] = useState<"move" | "watched" | null>(null);
@@ -485,7 +489,9 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
   // A show's, at your own pace: the reveal itself, as Tonight's I've seen it plays it (a note said "revealed" and the page changed under it).
   const pacedReveal = usePaceReveal(show, paced && !sportLeague ? paceRevealOf(show, wg) : null);
   const epShort = revealEp !== null ? epName(show.words, revealEp, "short") : "";
-  const toMove = () => goToMove(wg, seasonId);
+  const toMove = () => (moveWord === "team" ? pacedReveal.pickTeam() : moveWord === "draft" ? nav.push(draftRoom(seasonId, wg)) : goToMove(wg, show));
+  // Somebody else's to draw: who, and that it comes first.
+  const theirs = moveWord === "draft" && wg.pace?.draft === "waiting" && wg.yourRole !== "commissioner" && wg.yourRole !== "admin";
   const inFlight = useRef(false);
   const revealHere = async () => {
     if (inFlight.current) return;
@@ -542,14 +548,25 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
   // A show's game, one-episode games included (slice 5: no Standings, Final with Play again); a sport's keeps today's page.
   const league = show.header?.show.kind !== "sport" && !sportLeague;
   const look = usePeopleLook(g.table.map((r) => ({ id: r.userId ?? r.playerId, name: r.name })));
+  // Your move where it isn't the yellow: in (and yours to change till you start), somebody else's to do first, or closed with nothing in as you started.
+  const moveLine = !moveWord
+    ? null
+    : !moveDue
+      ? { label: madeLabel(moveWord, epShort), go: started ? null : toMove }
+      : theirs
+        ? { label: `${wg.draftSoon?.runBy ? firstName(wg.draftSoon.runBy) : "Whoever started it"} ${wg.pace?.by === "hat" ? "draws the teams" : "starts the draft"} first`, go: null }
+        : started && !first
+          ? { label: missedMove({ kind: moveWord, ep: epShort }).title, go: null }
+          : null;
   const leagueReveal =
     week && (week.tone === "behind" || week.tone === "early") && revealEp !== null
       ? {
           early: week.tone === "early",
           busy: pacedReveal.busy,
           go: () => (paced ? pacedReveal.start() : airAsk.ask(revealEp)),
-          move: moveDue && moveWord ? { label: moveLabel(moveWord, epShort), go: toMove } : null,
-          made: !moveDue && moveWord ? { label: madeLabel(moveWord, epShort), go: toMove } : null,
+          // (Calls say when they close, on their own rows right under it.)
+          move: moveDue && moveWord && !theirs && (first || !started) ? { label: moveLabel(wg, epShort, show.words), go: toMove, line: first || moveWord === "calls" ? null : "Open until you start watching" } : null,
+          made: moveLine,
         }
       : null;
   // The title card's kicker and name, and the bar that stays once it's scrolled away says the same (lane 6 part 26: the bar said a

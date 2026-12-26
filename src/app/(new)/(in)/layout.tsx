@@ -20,6 +20,8 @@ import { PassReturn } from "@/new/sports/pass-return";
 import { RememberPage } from "@/new/last-page";
 import { KeptReads } from "@/new/kept-reads";
 import { OutboxHost } from "@/new/outbox";
+import { PicksSending } from "@/new/ui/sending";
+import { PartyWord } from "@/new/party/left-word";
 import { Suspense } from "react";
 import { paths, START_STEPS } from "@/new/routes";
 import { viewAsFor } from "@/lib/server/view-as";
@@ -68,6 +70,9 @@ export default async function SignedInLayout({ children }: { children: React.Rea
       <ReadOnlyLayer />
       {/* What was tapped with no signal, kept on this phone and sent as it can be (new/outbox.ts). */}
       <OutboxHost who={me.id} />
+      <PicksSending />
+      {/* Who you are, left on this phone for the party at /play, and any night of yours that's still on it. */}
+      <PartyWord />
       {/* Home's and a show's reads kept on this phone between visits, put back as it opens (new/kept-reads.tsx); the sheets inside, so
           one that can't draw something kept draws again too. An admin's hour as someone keeps and shows nothing. */}
       <KeptReads who={me.impersonating ? null : viewingAs ? `${me.id}>${JSON.stringify(viewingAs).slice(0, 200)}` : me.id} hidden={face?.hidden ?? null}>

@@ -91,11 +91,17 @@ export async function triviaKeyFor(state: LeagueState): Promise<Map<number, Triv
 /**
  * Whether a season's research writes trivia (the data-can-settle rule's ctx.trivia): its schedule (its own, else our usual) has a
  * trivia run switched on. Whether research runs for the season at all is the desk's to switch on, so it isn't asked here; a round
- * whose key never comes is void either way.
+ * whose key never comes is void either way. A season that's over has only what was written while it aired (a round's written the day before the
+ * next episode): with none, a game of it at your own pace would ask nothing, all season.
  */
 export async function triviaWritten(seasonId: string): Promise<boolean> {
-  const { rows } = await pool.query("SELECT bot_research_schedule FROM show_seasons WHERE id = $1", [seasonId]);
+  const { rows } = await pool.query(
+    `SELECT ss.bot_research_schedule, ss.status = 'completed' AND NOT EXISTS (SELECT 1 FROM trivia_questions t WHERE t.season_id = ss.id AND t.status = 'live') AS never
+       FROM show_seasons ss WHERE ss.id = $1`,
+    [seasonId]
+  );
   if (!rows[0]) return true;
+  if (rows[0].never) return false;
   // The schedule alone (db/bot-schedule.js): bot-research.js would bring research into every route that reads this (the hub's, 2026-12-13).
   const BotResearch = await import("@db/bot-schedule.js");
   const own = rows[0].bot_research_schedule;

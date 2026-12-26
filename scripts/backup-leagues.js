@@ -250,6 +250,7 @@ const GROUP_SLICES = {
   sports_places: `user_id IN ${PEOPLE}`,
   sports_suggestion_dismissals: `user_id IN ${PEOPLE}`,
   early_access_answers: `user_id IN ${PEOPLE}`,
+  kept_nights: `user_id IN ${PEOPLE}`,
 };
 // The leagues' chat, their couches' about the group's seasons (0110), and their couches' rooms for a sport's league (0314: no season).
 function CHAT_IN(chatCols) {

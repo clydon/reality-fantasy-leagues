@@ -4,7 +4,7 @@
 // field, a question with its two answers and the chips, the play log, and round them your points, what you've got riding, and what's next.
 import { createContext, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronRight, X } from "lucide-react";
-import { winOf, type NightRow } from "../lib/sports/call-points";
+import { winOf } from "../lib/sports/call-points";
 import { resultOf, viewOf, type CallView } from "../lib/sports/call-view";
 import { byWords, StartWord } from "../lib/sports/make-game";
 import { ordinal, Sheet, Fields, Fit } from "./parts";
@@ -19,10 +19,10 @@ import { netOf, YOU, type Alone, type Asked } from "./alone";
 import type { Card } from "./board";
 import { COMPUTERS } from "./computers";
 import type { Me } from "./keep";
-import { calledOf } from "./me";
 import { Pet } from "./pet";
 import { recordOf, saidBy, type Tally } from "./record";
 import { LEAGUE } from "./sports";
+import { Table } from "./table";
 import type { Trouble } from "./use-game";
 
 /** What a game of it begins with, where the clock would be. */
@@ -69,6 +69,8 @@ export function Landing({ card, gone, late }: { card: Pick<Card, "teams">; gone:
 
 /** What a room has round the same game (room/night.tsx): its letters, everybody in place of the plays alone, what you say, and what's said to all. */
 export interface RoomParts {
+  /** Over all of it, and none of it the room's: a game of your own (room/couch-line.tsx). */
+  top?: ReactNode;
   /** Beside the clock. */
   code: ReactNode;
   /** How far behind your television is, in place of Live. */
@@ -115,7 +117,8 @@ export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?:
   const between = last && /^end/.test(last.kind);
   return (
     <div data-watch-along data-play={up?.phase ?? "watch"} data-mode={g.mode} data-question={asked} data-reached={plays.length} className="dark absolute inset-0 flex flex-col overflow-hidden bg-[#0b0a10] text-foreground">
-      <header className="grid grid-cols-[44px_1fr_auto] items-center gap-2 px-4 pt-[calc(10px+env(safe-area-inset-top,0px))]">
+      {room?.top && <div className="peer flex-none empty:hidden">{room.top}</div>}
+      <header className="grid grid-cols-[44px_1fr_auto] items-center gap-2 px-4 pt-[calc(10px+env(safe-area-inset-top,0px))] peer-[:not(:empty)]:pt-2">
         <button type="button" data-leave aria-label="Leave the game" onClick={onLeave} className="nd-press grid size-11 place-items-center rounded-full bg-card focus-visible:outline-2 focus-visible:outline-foreground">
           <X className="size-5" aria-hidden />
         </button>
@@ -472,59 +475,6 @@ function Foot({ g, asked, trouble }: { g: Alone; asked: number; trouble: Trouble
   );
 }
 
-/** Everyone's points: you by the name you gave, the computers by theirs with a robot at their corner. `moved`: places since the last one settled;
- *  `who`: a tap on somebody has what they've said. */
-export function Table({ rows, me, room = false, notes, moved, who }: { rows: NightRow[]; me: Me | null; /** People, not computers. */ room?: boolean; /** Said beside a name: gone, left, or only watching. */ notes?: ReadonlyMap<string, string>; moved?: ReadonlyMap<string, number>; who?: (id: string) => ReactNode }) {
-  const [open, setOpen] = useState<string | null>(null);
-  const at = rows.findIndex((r) => r.you);
-  const over = rows.slice(0, Math.max(0, at)).reverse().find((r) => r.place != null && rows[at].place != null && r.bank! > rows[at].bank!);
-  return (
-    <ol className="-mx-4" data-table={rows.length}>
-      {rows.map((r) => {
-        const by = moved?.get(r.who) ?? 0;
-        const tap = !!who && r.of > 0;
-        const line = (
-          <>
-            <span className="type-num w-5 flex-none text-num-row text-muted-foreground">{r.place ?? ""}</span>
-            <span className={notes?.has(r.who) ? "opacity-45 grayscale" : ""}>
-              <Pet id={r.who} size={26} />
-            </span>
-            <b className={`type-row min-w-0 flex-1 truncate ${r.you ? "font-extrabold" : ""}`}>
-              {r.you ? calledOf(me) : r.name}
-              <span className="type-small ml-2 font-normal text-muted-foreground max-[359px]:hidden">{r.you ? "you" : room ? notes?.get(r.who) : "bot"}</span>
-              {by !== 0 && (
-                <span data-moved={by} className="type-small ml-2 whitespace-nowrap font-semibold text-muted-foreground" aria-label={`${by > 0 ? "up" : "down"} ${Math.abs(by)}`}>
-                  {by > 0 ? "↑" : "↓"}
-                  {Math.abs(by)}
-                </span>
-              )}
-            </b>
-            <small className="type-small flex-none tabular-nums text-muted-foreground">{r.of ? `${r.right} of ${r.of} right` : ""}</small>
-            <b className={`type-num gl-22 w-11 flex-none text-right leading-none ${r.place === 1 || r.you ? "" : "text-muted-foreground"}`}>{notes?.get(r.who) === "removed" ? "" : r.bank}</b>
-          </>
-        );
-        const row = "flex min-h-11 w-full items-center gap-3 px-4 text-left";
-        return (
-          <li key={r.who} data-row={r.name} className={r.you ? "chosen" : ""}>
-            {tap ? (
-              <button type="button" aria-expanded={open === r.who} onClick={() => setOpen(open === r.who ? null : r.who)} className={`nd-press focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${row}`}>
-                {line}
-              </button>
-            ) : (
-              <span className={row}>{line}</span>
-            )}
-            {r.you && over && (
-              <span data-gap={over.bank! - r.bank!} className="type-small block pb-2.5 pl-[73px] pr-4 text-muted-foreground">
-                {over.bank! - r.bank!} behind {over.name}
-              </span>
-            )}
-            {open === r.who && who && <div className="pb-2.5 pl-[73px] pr-4">{who(r.who)}</div>}
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
 /** What one of them's said tonight, once it's settled: which, what they said, and what it did. */
 export function SaidBy({ g, id, now }: { g: Alone; id: string; now: number }) {
   return (

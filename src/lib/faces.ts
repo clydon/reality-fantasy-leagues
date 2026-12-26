@@ -93,6 +93,11 @@ export function faceSeed(userId: string, face: FaceChoice | undefined): string |
 /** What tells two faces apart across a room, whatever their eyes are: who, and what's on top. */
 export const shape = (code: string) => code.slice(0, code.indexOf(".", code.indexOf(".") + 1));
 
+/** The face of somebody a phone, a room or a kept night wrote down: theirs, or the one they're dealt where it's from when everybody was an animal (or isn't one). */
+export function faceFrom(x: { face?: unknown; id?: unknown; animal?: unknown; name?: unknown }): string {
+  return partsOf(x.face) ? (x.face as string) : dealtFace(typeof x.id === "string" ? x.id : `${x.animal ?? ""}${x.name ?? ""}`);
+}
+
 /** The first face dealt to them that nobody in `worn` (shapes) has. (There are hundreds: a couch never runs out.) */
 export function dealtBeside(id: string, worn: ReadonlySet<string>): string {
   let code = dealtFace(id);

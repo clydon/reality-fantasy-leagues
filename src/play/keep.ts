@@ -2,7 +2,8 @@
 // never needed: with nothing kept (a private window), a game lasts as long as the page does.
 import type { GameOn } from "../../rooms/src/protocol";
 import { faceUri } from "../new/ui/face-art";
-import { dealtFace, partsOf } from "../lib/faces";
+import { faceFrom } from "../lib/faces";
+import { readHere, readTonight, writeTonight } from "../lib/party";
 import { isPaletteColour } from "../lib/people";
 import type { Saved } from "./alone";
 import type { Mine } from "./room/together";
@@ -33,14 +34,22 @@ function write(key: string, v: unknown) {
   }
 }
 
-/** Whoever this phone's was: one from when they were animals keeps their name and their color, and is dealt a face. */
+/** Who you are here: signed in, yourself as the app has you (src/lib/party.ts), or as you've changed it for tonight; else whoever this phone's was. One from when they
+ *  were animals keeps their name and their color, and is dealt a face. */
 export function readMe(): Me | null {
-  const m = read<Me & { animal?: string }>("me");
+  const here = readHere();
+  if (here) return readTonight(here) ?? { name: here.name, face: here.face, colour: here.colour };
+  const m = read<Partial<Me> & { animal?: string }>("me");
   if (!m || typeof m !== "object") return null;
-  return { face: partsOf(m.face) ? m.face : dealtFace(`${m.animal}${m.name}`), colour: isPaletteColour(m.colour) ? m.colour : "#5089c9", name: typeof m.name === "string" ? m.name.slice(0, 15) : "" };
+  return { face: faceFrom(m), colour: isPaletteColour(m.colour) ? m.colour : "#5089c9", name: typeof m.name === "string" ? m.name.slice(0, 15) : "" };
 }
-/** `drawn`: the face as a picture, for the front page's line (src/front2/yours/line.js), which hasn't the drawing. `animal`: for a page from before, still open or come back to. */
-export const writeMe = (me: Me) => write("me", { ...me, drawn: faceUri(me.face, me.colour, 60), animal: "owl" });
+/** Signed in, it's for tonight, and never the next person's on this phone. `drawn`: the face as a picture, for the front page's line (src/front2/yours/line.js), which hasn't
+ *  the drawing. `animal`: for a page from before, still open or come back to. */
+export function writeMe(me: Me) {
+  const here = readHere();
+  if (here) writeTonight(here, me);
+  else write("me", { ...me, drawn: faceUri(me.face, me.colour, 60), animal: "owl" });
+}
 
 export const keyOf = (event: string, mode: Saved["mode"]) => `game:${event}:${mode}`;
 export function readGame(event: string, mode: Saved["mode"]): Saved | null {
@@ -111,6 +120,8 @@ export const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(18)
 const held = new Map<string, KeptRoom>();
 /** Whether this phone's been in it. */
 export const wasIn = (code: string) => !!(held.get(code) ?? read<KeptRoom>(`room:${code}`))?.was;
+/** Whether it was in it tonight, though the room's shut since: its letters find nobody, and this phone's still got its place, or what came of it. */
+export const wasInTonight = (code: string, now: number) => ((k) => !!k?.was && now - k.at < 12 * 3_600_000)(held.get(code) ?? read<KeptRoom>(`room:${code}`));
 /** The room this phone was in tonight: whoever closes the page and opens /play again has no letters to hand. */
 export function lastRoom(now: number): string {
   const code = (read<string[]>("rooms") ?? [])[0] ?? "";

@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, type CSSProperties } from "react";
+import { inkOn } from "../lib/people";
 import { faceUri } from "../new/ui/face-art";
 import { COMPUTERS } from "./computers";
 import type { Me } from "./keep";
@@ -21,10 +22,15 @@ export const PaperCrown = ({ width, className = "", style, ...rest }: { width: n
 );
 /** Sat on a head at any size. */
 const Crown = ({ size }: { size: number }) => <PaperCrown data-crown width={size * 0.66} className="gl-crown absolute left-1/2 z-10" style={{ top: -size * 0.3, marginLeft: -size * 0.33 }} />;
-/** Somebody's face, whoever's it is. */
-export const Face = ({ face, colour, size }: { face: string; colour: string; size: number }) => (
-  // eslint-disable-next-line @next/next/no-img-element -- drawn here (a data URL), nothing fetched
-  <img src={faceUri(face, colour, size)} alt="" draggable={false} width={size} height={size} className="block flex-none rounded-[3px]" />
+/** Somebody's face, whoever's it is, or their initial where that's what they have. */
+export const Face = ({ face, colour, size, name = "" }: { face: string | null; colour: string; size: number; name?: string }) =>
+  face ? (
+    // eslint-disable-next-line @next/next/no-img-element -- drawn here (a data URL), nothing fetched
+    <img data-face-of={name || undefined} data-seed={face} src={faceUri(face, colour, size)} alt="" draggable={false} width={size} height={size} className="block flex-none rounded-[3px]" />
+  ) : (
+    <span data-face-of={name || undefined} className="type-num grid flex-none place-items-center overflow-hidden rounded-[3px]" style={{ width: size, height: size, background: colour, color: inkOn(colour), fontSize: Math.round(size * 0.46) }} aria-hidden>
+      {[...name.trim()][0]?.toUpperCase()}
+    </span>
 );
 
 /** Someone's face. A computer's is a robot, each its own, which nobody else can be. */

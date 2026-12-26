@@ -8,7 +8,8 @@ import { useNav } from "../nav";
 import { paths } from "../routes";
 import { draftRoomPage, draftSoonWords, draftWhen, startWords } from "./draft-words";
 import type { ShowData } from "../screens/show-space";
-import { epName, unbroken } from "@/lib/game/show-words";
+import { epName, unbroken, yourTeam } from "@/lib/game/show-words";
+import { sheetAsk } from "@/lib/game/glance";
 import { dueTitle, missedMove } from "@/lib/game/due-words.js";
 import { pickAsk } from "@/lib/game/move-words.js";
 import { ownName } from "../games";
@@ -218,7 +219,7 @@ function paceSay(show: ShowData, g: GameView): { verb: string; game: string } {
   const m = show.moves.find((x) => x.leagueId === g.leagueId && isRequired(x) && x.kind !== "pickup");
   if (m) return restOf(show, [m])[0];
   const w = moveWordOf(g);
-  return { verb: w === "bets" ? "Place your bets" : w === "answers" ? "Answer your questions" : g.lineup && !g.pick ? "Set your lineup" : "Pick who stays", game: ownName(g) };
+  return { verb: w === "bets" ? "Place your bets" : w === "answers" ? (sheetAsk(g.sheet, g.sheet?.of ?? 0, g.sheet?.answered ?? 0) ?? "Answer your questions") : w === "calls" ? "Make your calls" : g.lineup && !g.pick ? "Set your lineup" : "Pick who stays", game: ownName(g) };
 }
 
 /** A night closed to you with nothing of yours in: what happened, which game, and what's next. No blame, and nothing to tap that can't be done. */
@@ -268,7 +269,7 @@ export function stripState(show: ShowData): StripState | null {
   const paceDue = isSport(show)
     ? []
     : (show.play ?? []).flatMap((g) => {
-        const m = g.yourRole ? paceMove(g, (k) => epName({ ...show.words, ep: show.words.episode }, k, "short"), { draftHref: page(g), waiversHref: page(g) }) : null;
+        const m = g.yourRole ? paceMove(g, (k) => epName({ ...show.words, ep: show.words.episode }, k, "short"), { draftHref: page(g), waiversHref: page(g), own: yourTeam(show.words) }) : null;
         return m?.due ? [{ g, m }] : [];
       });
   // Behind in a game played together, your week locked and a later lineup still open (E3, BACKLOG 448): its deadline, to the game page
@@ -327,7 +328,7 @@ export function stripState(show: ShowData): StripState | null {
     const more = mine.length + open.length + paceDue.length - 1;
     // A game of questions' move (round e3b, the reveal: its bets or answers, seen since movedIn reads its sheet), in its own words: its
     // sheet over the screen you're on, in a moves run (never the game page beside its Reveal: the user, 2026-12-19).
-    const sheetMove = ["bets", "answers"].includes(moveWordOf(g) ?? "");
+    const sheetMove = ["bets", "answers", "calls"].includes(moveWordOf(g) ?? "");
     const say = paceSay(show, g);
     return {
       tone: "due",

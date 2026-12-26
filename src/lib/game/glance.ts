@@ -575,6 +575,11 @@ export function bestWords(best: number | null | undefined, week: { episode: numb
 /** Someone who can't score any more is asked for nothing (GameView.done, seat-done.js): a move that would be due is only open. */
 const calm = (now: NowM, g: GameView): NowM => (g.done && now.state === "due" ? { ...now, state: "none", title: "Nothing to set", sub: "" } : now);
 
+/** What a sheet asks where it's more than some questions, in the words every view of it says: "Rank who goes home", "Play the trivia", "Make your 2
+ *  season calls". Null for plain ones. */
+export const sheetAsk = (s: Pick<NonNullable<GameView["sheet"]>, "rank" | "once" | "trivia"> | null | undefined, of: number, answered: number): string | null =>
+  s?.rank ? "Rank who goes home" : s?.trivia ? "Play the trivia" : s?.once ? (answered ? `Make ${of - answered} more` : of === 1 ? "Make your season call" : `Make your ${of} season calls`) : null;
+
 /** This episode: your state and your move (the editor it opens). */
 function nowOf(g: GameView, design: GlanceDesign, you: GPerson | null, watcher: boolean, ctx: GlanceCtx): NowM {
   const castName = (id: string) => calledOf(g.cast.find((c) => c.id === id));
@@ -594,6 +599,13 @@ function nowOf(g: GameView, design: GlanceDesign, you: GPerson | null, watcher: 
     now.state = "out";
     now.title = g.twists?.cut || g.page.facts.cut ? `Cut${g.twists?.outAfter ? ` after Ep ${g.twists.outAfter}` : ""}` : you.lives === 0 ? "Out of lives" : "Out";
     now.sub = design.value === "streak" ? "Your streak stands" : "Watching the rest";
+    return now;
+  }
+  // At your own pace, with no team picked or the draft still to come: that's before anything an episode asks (a lineup out of nobody read "Lineup set").
+  if (g.pace?.team || g.pace?.draft) {
+    now.state = g.pace.team ? "due" : "none";
+    now.title = g.pace.team ? "Pick your team" : "";
+    now.short = g.pace.team ? "team" : "";
     return now;
   }
   const L = g.lineup;
@@ -671,7 +683,7 @@ function nowOf(g: GameView, design: GlanceDesign, you: GPerson | null, watcher: 
     if (answered < of) {
       now.state = "due";
       // Lane 5 (C37): the verb and the count, as the strip and the moves say ("Answer 4 questions", "Answer 1 more").
-      now.title = S?.rank ? "Rank who goes home" : S?.trivia ? "Play the trivia" : S?.once ? (answered ? `Make ${of - answered} more` : of === 1 ? "Make your season call" : `Make your ${of} season calls`) : of === 1 && ask ? ask : answered ? `Answer ${of - answered} more` : `Answer ${of} ${of === 1 ? "question" : "questions"}`;
+      now.title = sheetAsk(S, of, answered) ?? (of === 1 && ask ? ask : answered ? `Answer ${of - answered} more` : `Answer ${of} ${of === 1 ? "question" : "questions"}`);
       now.sub = design.measure === "hearts" && g.coop?.lives === 1 ? "The couch's last life rides on it" : answered ? `${answered} of ${of} ${S?.once ? "made" : "answered"}` : "";
     } else {
       now.state = "set";
@@ -686,8 +698,8 @@ function nowOf(g: GameView, design: GlanceDesign, you: GPerson | null, watcher: 
     now.locks = g.bingo.airsAt;
     // Ticking is for while you watch, never something owed (Home and the strip never said it was: the due check, 2026-12-23).
     now.state = "none";
-    now.title = g.bingo.open ? "Tick your card" : "Your card";
-    now.sub = g.bingo.open ? "Tick a square when it happens" : "";
+    now.title = g.bingo.open && !g.bingo.none ? "Tick your card" : "Your card";
+    now.sub = g.bingo.none ? "Its squares aren't written yet" : g.bingo.open ? "Tick a square when it happens" : "";
     return now;
   }
   if (g.page.facts.best) {
@@ -713,7 +725,7 @@ function nowOf(g: GameView, design: GlanceDesign, you: GPerson | null, watcher: 
 /** The main blocks whose first tab is your team (a page's block, never a game type: tests/pieces.test.js). */
 const TEAM_MAINS: string[] = ["team", "race", "worth", "stages"];
 
-export function tabsOf(gl: Pick<GlanceM, "main" | "design" | "watcher">, g: Pick<GameView, "lineup"> & { table?: unknown[]; page?: Pick<GameView["page"], "facts"> & Partial<Pick<GameView["page"], "questions">> }): TabM[] {
+export function tabsOf(gl: Pick<GlanceM, "main" | "design" | "watcher">, g: Pick<GameView, "lineup"> & { table?: unknown[]; page?: Pick<GameView["page"], "facts"> & Partial<Pick<GameView["page"], "questions" | "get">> }): TabM[] {
   const k = gl.design.compare;
   // Round e3b: a bank's answers are bets (a bank of nothing with bonus bets too: its start is 0, never null).
   const bank = g.page?.facts.bank != null;
@@ -722,7 +734,7 @@ export function tabsOf(gl: Pick<GlanceM, "main" | "design" | "watcher">, g: Pick
   const qs = g.page?.questions ?? [];
   const said = bank ? "bets" : qs.length && (qs.every((q) => q.section === "once") || qs.some((q) => q.control === "calls")) ? "calls" : qs.length === 1 && (qs[0].control === "confidence" || qs[0].riders.some((r) => r.kind === "rank")) ? "ranking" : "answers";
   const Said = said === "ranking" ? "Rankings" : `${said.charAt(0).toUpperCase()}${said.slice(1)}`;
-  const mine = gl.main === "card" ? "My card" : k === "pair" ? "My team" : k === "picked" ? "My pick" : k === "said" ? `My ${said}` : k === "called" ? "My answer" : g.lineup || TEAM_MAINS.includes(gl.main) ? "My team" : "My picks";
+  const mine = gl.main === "card" ? "My card" : k === "pair" ? (g.page?.get === "pick" ? "My pick" : "My team") : k === "picked" ? "My pick" : k === "said" ? `My ${said}` : k === "called" ? "My answer" : g.lineup || TEAM_MAINS.includes(gl.main) ? "My team" : "My picks";
   // Alone, your nights stand where the standings would (lane 7 part 19).
   const table = !gl.watcher && g.table?.length === 1 ? "My season" : "Standings";
   const tabs: TabM[] = [{ key: "mine", label: gl.watcher ? "Join" : mine }];

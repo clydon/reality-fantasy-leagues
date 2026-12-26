@@ -6,13 +6,12 @@
 import { ChevronRight } from "lucide-react";
 import { Wordmark } from "../new/ui/bars";
 import SMALL from "../lib/small-print.json";
-import { colourField } from "../new/sports/team-field";
 import { SITE } from "./base";
 import type { Card } from "./board";
 import { CodeBox } from "./code";
 import { wasIn, type Me } from "./keep";
 import { MeRow } from "./me";
-import { Bar, Fields, Fit } from "./parts";
+import { Bar, Fields, Fit, Halves } from "./parts";
 import type { Look } from "./room/link";
 
 export interface Offer {
@@ -24,24 +23,18 @@ export interface Offer {
   next: Card[];
 }
 
+/** To the app: in, for whoever's got an account and isn't; home, for whoever is. */
+const Way = ({ here }: { here: boolean }) => (
+  <a data-way={here ? "home" : "in"} href={here ? "/home" : `${SITE}/signin`} className="nd-press flex h-11 items-center text-row font-bold focus-visible:outline-2 focus-visible:outline-white">
+    {here ? "Home" : "Sign in"}
+  </a>
+);
 const nameOf = (c: Pick<Card, "teams">) => c.teams.map((t) => t.name).join(" at ");
 /** One that's about to start: "Starts at 8:15 PM". */
 const soonWords = (c: Card) => c.when.replace(/^Today, /, "Starts at ");
-const css = (c: string | null) => (c ? `#${c.replace("#", "")}` : "#4a4558");
 const Dot = () => <i aria-hidden className="size-2 flex-none rounded-full bg-live" />;
 
-/** A game's picture: its two teams' colours on the slant. */
-export function Halves({ teams }: { teams: Card["teams"] }) {
-  return (
-    <span aria-hidden className="absolute inset-0 -z-10 block">
-      {teams.map((t, i) => (
-        <span key={i} className={`absolute inset-y-0 block ${i ? "left-[calc(50%-9px)] right-0 [clip-path:polygon(18px_0,100%_0,100%_100%,0_100%)]" : "left-0 right-[calc(50%-9px)]"}`} style={{ background: `linear-gradient(${i ? 250 : 110}deg, ${colourField(css(t.color), "lit", !i)}, ${colourField(css(t.color), "rest", !i)} 90%)` }} />
-      ))}
-    </span>
-  );
-}
-
-export function Door({ me, onMe, offer, onPlay }: { me: Me | null; onMe: (me: Me) => void; /** Null while ESPN's being asked. */ offer: Offer | null; onPlay: (c: Card) => void }) {
+export function Door({ me, here = false, onMe, offer, onPlay }: { me: Me | null; /** Signed in. */ here?: boolean; onMe: (me: Me) => void; /** Null while ESPN's being asked. */ offer: Offer | null; onPlay: (c: Card) => void }) {
   const lead = offer?.lead ?? null;
   const live = lead?.mode === "live";
   return (
@@ -50,9 +43,7 @@ export function Door({ me, onMe, offer, onPlay }: { me: Me | null; onMe: (me: Me
         <span className="block origin-left scale-[.86]">
           <Wordmark />
         </span>
-        <a href={`${SITE}/signin`} className="nd-press flex h-11 items-center text-row font-bold focus-visible:outline-2 focus-visible:outline-white">
-          Sign in
-        </a>
+        <Way here={here} />
       </header>
       <form
         className="px-4 pt-4"
@@ -126,7 +117,7 @@ export function Door({ me, onMe, offer, onPlay }: { me: Me | null; onMe: (me: Me
 
 /** The door once there are rooms (docs/design-round/guests-shape.md, "The door"): the code, your name, Play, in the order they're said to you. No
  *  code: what there is to play now, a room of your own, and the rest as it was. */
-export function CodeDoor({ me, onMe, offer, onPlay, code, onCode, look, onJoin, onStart }: { me: Me | null; onMe: (me: Me) => void; offer: Offer | null; onPlay: (c: Card) => void; code: string; onCode: (x: string) => void; look: Look | null; onJoin: () => void; onStart: () => void }) {
+export function CodeDoor({ me, here = false, last = null, onMe, offer, onPlay, code, onCode, look, onJoin, onStart }: { me: Me | null; /** Signed in. */ here?: boolean; /** A night that's over, and nobody's kept: back to its last page. */ last?: { teams: string; open: () => void } | null; onMe: (me: Me) => void; offer: Offer | null; onPlay: (c: Card) => void; code: string; onCode: (x: string) => void; look: Look | null; onJoin: () => void; onStart: () => void }) {
   const found = look && "found" in look ? look.found : null;
   const lead = offer?.lead ?? null;
   const live = lead?.mode === "live";
@@ -144,9 +135,7 @@ export function CodeDoor({ me, onMe, offer, onPlay, code, onCode, look, onJoin, 
         <span className="block origin-left scale-[.86]">
           <Wordmark />
         </span>
-        <a href={`${SITE}/signin`} className="nd-press flex h-11 items-center text-row font-bold focus-visible:outline-2 focus-visible:outline-white">
-          Sign in
-        </a>
+        <Way here={here} />
       </header>
       <form
         className="px-4 pt-4"
@@ -161,13 +150,22 @@ export function CodeDoor({ me, onMe, offer, onPlay, code, onCode, look, onJoin, 
           {found && shut ? (
             <Bar disabled title="Not just now" line="Ask them to open it, or play below" tone="glass" data="join" />
           ) : found ? (
-            <Bar type="submit" title="Play" data="join" line={wasIn(found.code) ? "Back to your place" : found.full ? "It’s full, so on your own: the same questions" : found.door === "ask" ? `Asks ${found.host.name} first` : "Nothing to sign up for"} end={<ChevronRight className="size-7" strokeWidth={2.75} aria-hidden />} />
+            <Bar type="submit" title="Play" data="join" line={wasIn(found.code) ? "Back to your place" : found.full ? "It’s full, so on your own: the same questions" : found.door === "ask" ? `Asks ${found.host.name} first` : here ? "The night’s kept for you" : "Nothing to sign up for"} end={<ChevronRight className="size-7" strokeWidth={2.75} aria-hidden />} />
           ) : (
             <Bar type="submit" disabled title="Play" line="Type the code first" tone="glass" data="join" />
           )}
         </div>
       </form>
       <section data-no-code className="px-4 pb-[calc(20px+env(safe-area-inset-bottom,0px))] pt-7">
+        {last && (
+          <button type="button" data-last-night onClick={last.open} className="nd-press -mt-1 mb-6 flex min-h-[58px] w-full items-center justify-between rounded-[3px] bg-white/[.14] px-3.5 py-2 text-left focus-visible:outline-2 focus-visible:outline-white">
+            <span className="min-w-0">
+              <b className="block text-body font-bold">Your last party</b>
+              <span className="block truncate text-body-small text-white/85">{last.teams}</span>
+            </span>
+            <ChevronRight className="size-5 flex-none" aria-hidden />
+          </button>
+        )}
         <h2 className="gl-22 mb-2.5 font-bold">No code?</h2>
         <button type="button" data-lead={lead?.event ?? ""} data-bar="play" disabled={!lead} onClick={() => lead && onPlay(lead)} className="nd-press relative isolate flex min-h-[112px] w-full items-end justify-between overflow-hidden rounded-[3px] bg-[#1d2331] px-3.5 py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
           {lead && (

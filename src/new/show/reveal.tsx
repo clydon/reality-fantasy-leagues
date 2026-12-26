@@ -24,6 +24,7 @@ import { Face } from "./parts";
 import { lacksResults, openEpisodeAsk } from "./episode-ask";
 import { dropKeptReveal, inTurn, keepInTurn, keptReveal, readInTurn, turnOver } from "./reveal-prefetch";
 import { WatchedSheet } from "./reveal-ask";
+import { SeenTeamsFirst, teamsFirst } from "./pace-plate";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { epName } from "@/lib/game/show-words";
@@ -242,6 +243,8 @@ export function RevealScreen({ show, seasonId }: { show: ShowData; seasonId: str
   const unasked = fromLink && (!whereKnown || linked > (show.seenThrough ?? 0));
   // Until it's answered the reveal isn't up: Tonight under it, then the ask over Tonight.
   const up = page.open && !unasked;
+  // At your own pace with no team yet, nothing can be shown: that's asked for first, and this goes on once there is one.
+  const held = unasked && whereKnown && linked != null ? teamsFirst(show, linked) : null;
   // Nothing to play: back to the show under it, never a black screen with no way out.
   const lost = page.open && n == null;
   useEffect(() => {
@@ -263,7 +266,8 @@ export function RevealScreen({ show, seasonId }: { show: ShowData; seasonId: str
     >
       {up && n != null && <Broadcast key={`${n}${replay ? "-again" : ""}`} show={show} seasonId={seasonId} n={n} replay={replay} run={run} atEnd={run != null && !!tapped?.end} onClose={page.close} />}
       {/* Its Yes plays it (the address says so before the ask closes); Not yet, or Back, closes the reveal with nothing written. */}
-      {unasked && whereKnown && linked != null && (
+      {held && <SeenTeamsFirst show={show} g={held} onClose={page.close} />}
+      {unasked && whereKnown && linked != null && !held && (
         <WatchedSheet
           open
           onOpenChange={(o) => !o && !yes(asked) && page.close()}

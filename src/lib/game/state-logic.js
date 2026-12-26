@@ -3733,9 +3733,11 @@ class DrawLogic {
     KeeperLogic.settle(state);
     if(!DrawLogic.ready(state)) return false;
     const s = seed || Core.uid('draw');
+    // Who's in the hat, and what they cost: as the game's start has them (GhostLogic.draftCast).
+    const on = GhostLogic.draftCast(state);
     // A10 part 3c: under a salary cap each one's price goes in the log, as a snake pick's does (a stock market's cash reads it).
-    const prices = BudgetLogic.cap(state) === null ? null : PriceLogic.prices(state);
-    const out = DrawLogic.outcome(state, s, prices);
+    const prices = BudgetLogic.cap(state) === null ? null : PriceLogic.prices(on);
+    const out = DrawLogic.outcome(on, s, prices);
     const shared = gameOf(state).get.own === 'shared';
     const at = new Date().toISOString();
     if(!Array.isArray(state.draftLog)) state.draftLog = [];
@@ -3761,13 +3763,13 @@ class DrawLogic {
   static ready(state){
     // A12 part 1: never before a draft that opens at its game's start has opened (DraftLogic.waits).
     return DrawLogic.on(state) && !DrawLogic.drawn(state) && !state.draftPicksMade && !DraftLogic.waits(state)
-      && (state.castaways || []).some(c => c.status === 'active') && (state.players || []).some(inLeagueRotation)
-      && !KeeperLogic.draftedAny(state);
+      && (state.players || []).some(inLeagueRotation) && !KeeperLogic.draftedAny(state)
+      && (GhostLogic.draftCast(state).castaways || []).some(c => c.status === 'active');
   }
   // A draw that's started, by its scheduled time or the Commissioner's Start (one that couldn't deal then: nobody in the
   // rotation yet), and can deal now.
   static due(state){
-    return DrawLogic.ready(state) && (!!state.draftForceStarted || draftTimeCame(state));
+    return (!!state.draftForceStarted || draftTimeCame(state)) && DrawLogic.ready(state);
   }
   // Every write to a league (withLeagueLock) and every read that finds it due (readyLeague) draws it: nobody has to start it.
   static settle(state){ return DrawLogic.due(state) ? DrawLogic.draw(state) : false; }
@@ -4347,8 +4349,10 @@ class AuctionLogic {
     const max = AuctionLogic.maxBid(state, playerId);
     const seen = new Set();
     const inPool = PoolLogic.test(state);
+    // Who's still in as the game's start has them (GhostLogic.draftCast): "already out" of somebody who leaves later gave them away.
+    const on = GhostLogic.draftCast(state);
     for(const x of bids){
-      const c = x && typeof x === 'object' ? Core.getCastaway(state, x.castawayId) : null;
+      const c = x && typeof x === 'object' ? Core.getCastaway(on, x.castawayId) : null;
       if(!c) return 'Unknown castaway in your bids';
       if(seen.has(c.id)) return `${c.name} is in your bids twice`;
       seen.add(c.id);
@@ -4472,7 +4476,7 @@ class AuctionLogic {
     KeeperLogic.settle(state);
     if(!AuctionLogic.ready(state)) return false;
     const s = seed || Core.uid('auction');
-    const out = AuctionLogic.outcome(state, bidsByPlayer || {}, s);
+    const out = AuctionLogic.outcome(GhostLogic.draftCast(state), bidsByPlayer || {}, s);
     const at = new Date().toISOString();
     if(!Array.isArray(state.draftLog)) state.draftLog = [];
     out.won.forEach((x, i) => {
@@ -4495,8 +4499,10 @@ class AuctionLogic {
     return true;
   }
   // The bidding's close with bids still out: once the game's first episode has started (its lock), an auction still open
-  // settles with the bids it has (the server reads them: auction.ts), so no game waits for someone.
+  // settles with the bids it has (the server reads them: auction.ts), so no game waits for someone. At your own pace from an episode that had aired, no
+  // airtime closes it: it waits for everyone's bids, as the game waits for people.
   static due(state, now){
+    if(GhostLogic.ownPace(state) && !(state.settings && state.settings.startedTogether)) return false;
     if(!AuctionLogic.ready(state) || !DraftLogic.isStarted(state) || !(state.castaways || []).some(c => c.status === 'active')) return false;
     const first = startEpisode(state);
     const ep = first === null ? null : (state.episodes || []).find(e => e.number === first);
@@ -5452,13 +5458,13 @@ class ActiveRosterLogic {
   }
   // Null when naming `castawayId` captain for the episode is fine (null: no captain), else why not -- as validateLineup says
   // it (the episode, its lock, the game's span, the player), against `lineup` (the one being set with it) or the one they have.
-  static validateCaptain(state, epId, playerId, castawayId, lineup){
+  static validateCaptain(state, epId, playerId, castawayId, lineup, now){
     if(!ActiveRosterLogic.captainTimes(state)) return 'This game has no captain';
     // BACKLOG 471 (13): a whole team's captain, anyone on it, named until the episode locks (its game's start), as a lineup is.
     if(StatsLogic.wholeTeam(state)){
       const ep = state.episodes.find(e => e.id === epId);
       if(!ep) return 'No such episode';
-      if(ActiveRosterLogic.isLineupLocked(state, epId)) return 'This game has started -- your captain is locked';
+      if(ActiveRosterLogic.isLineupLocked(state, epId, now)) return 'This game has started -- your captain is locked';
       if(!inPlay(state, ep.number)) return 'This game doesn\'t play that episode';
       if(!Core.getPlayer(state, playerId)) return 'No such player';
       const over = KnockoutLogic.moveProblem(state, playerId, ep.number);
@@ -5467,14 +5473,14 @@ class ActiveRosterLogic {
       return ActiveRosterLogic.teamFor(state, ep, playerId).includes(castawayId) ? null : 'Your captain is one of your team';
     }
     const ids = Array.isArray(lineup) ? lineup : ActiveRosterLogic.lineupFor(state, epId, playerId);
-    const problem = ActiveRosterLogic.validateLineup(state, epId, playerId, ids);
+    const problem = ActiveRosterLogic.validateLineup(state, epId, playerId, ids, now);
     if(problem) return problem;
     if(castawayId === null || castawayId === undefined) return null;
     if(!ids.includes(castawayId)) return 'Your captain is one of your starters';
     return null;
   }
-  static setCaptain(state, epId, playerId, castawayId){
-    if(ActiveRosterLogic.validateCaptain(state, epId, playerId, castawayId)) return false;
+  static setCaptain(state, epId, playerId, castawayId, now){
+    if(ActiveRosterLogic.validateCaptain(state, epId, playerId, castawayId, undefined, now)) return false;
     const ep = state.episodes.find(e => e.id === epId);
     if(!ep.captains) ep.captains = {};
     ep.captains[playerId] = castawayId || null;
@@ -11776,6 +11782,14 @@ class GhostLogic {
   // an episode before the draft's done.
   static draftsTogether(state){
     return GhostLogic.ownPace(state) && !GhostLogic.sharedJoin(state) && GhostLogic.teamSize(state) > 0;
+  }
+  // The game as a draft of its reads the cast: as it stands, or at your own pace as it stood before the game's start, where everybody in it is. The season's
+  // later statuses never say who can be had (on a finished one only the winner's still in), nor who goes home. BACKLOG 482: a hat dealt nobody and an auction
+  // closed as it opened, on a season that had aired. (A turn-based draft's the same: bot-logic.js draftCopy, draft.ts.)
+  static draftCast(state){
+    if(!GhostLogic.ownPace(state)) return state;
+    const start = startEpisode(state);
+    return SpoilerLogic.viewThrough(state, Math.max(0, (start === null ? 1 : start) - 1));
   }
   static draftDone(state){
     // On a copy: whoever joined since the order was kept is put in it as it's asked (syncOrder), and this is a look, at a state many looks share.

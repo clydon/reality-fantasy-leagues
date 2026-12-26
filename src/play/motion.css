@@ -42,6 +42,8 @@
 .gl-count { animation: gl-count 1s cubic-bezier(0.16, 1, 0.3, 1) both; }
 @keyframes gl-rise { from { transform: translateY(100%); } }
 .gl-rise { animation: gl-rise 0.62s cubic-bezier(0.16, 1, 0.3, 1) both; }
+/* The podium's faces, on a phone with little height. */
+@media (max-height: 720px) { .play-face { zoom: 0.7; } }
 @keyframes gl-in { from { opacity: 0; transform: translateY(14px); } }
 .gl-in { animation: gl-in 0.42s cubic-bezier(0.16, 1, 0.3, 1) both; }
 @keyframes gl-slide { from { opacity: 0; transform: translateX(var(--gl-dx, 26px)); } }

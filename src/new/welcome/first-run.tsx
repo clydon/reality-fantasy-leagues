@@ -19,7 +19,7 @@ import { Avatar } from "../ui/bars";
 import { useAction } from "../ui/busy";
 import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
-import { onShelves, startsLine } from "@/lib/shelf";
+import { couchsShows, onShelves, startsLine, wallOf } from "@/lib/shelf";
 import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { followsOf, listingKey, nameKeyOf, writeFirstRun, type ExtraPick, type FirstRunPicks } from "../way-in";
@@ -51,13 +51,13 @@ export function StartScreen({ step, way, error, asked = false }: { step: number;
   const all = useCatalog().data?.seasons ?? null;
   // What's theirs already isn't asked about again: picked here, it would put them back to the start of it.
   const home = useHome(asked).data;
-  const catalog = useMemo(() => {
-    if (!asked || !all) return all;
-    const mine = new Set(home?.shows.map((s) => s.seasonId));
-    // What their couch watches is on the wall too, whatever else is on.
-    const ours = new Set(home?.couchShows.map((s) => s.seasonId));
-    return home ? all.filter((s) => !mine.has(s.seasonId)).map((s) => (ours.has(s.seasonId) ? { ...s, wall: true } : s)).sort((a, b) => Number(ours.has(b.seasonId)) - Number(ours.has(a.seasonId))) : null;
-  }, [asked, all, home]);
+  const mine = useMemo(() => new Set(home?.shows.map((s) => s.seasonId)), [home]);
+  const catalog = useMemo(() => (!asked || !all ? all : home ? all.filter((s) => !mine.has(s.seasonId)) : null), [asked, all, home, mine]);
+  // What their couch watches leads the wall, whatever else is on.
+  const ours = useMemo(
+    () => new Set(asked && home ? couchsShows(home.couchShows, mine, (id) => home.couches.flatMap((c) => c.members).filter((m) => m.userId !== home.user.id && m.watching.includes(id))).map((s) => s.seasonId) : []),
+    [asked, home, mine]
+  );
   const picks = useFirstRun();
   const loaded = useHydrated();
   // A change keeps the picks from the TV listings and by name (step 10) unless it says otherwise.
@@ -104,7 +104,7 @@ export function StartScreen({ step, way, error, asked = false }: { step: number;
         </div>
         <span className="w-8" />
       </header>
-      {step === 1 && <PickShows list={!way.me && way.signups !== "open"} catalog={catalog} picks={picks} update={update} openSearch={loaded && new URLSearchParams(window.location.search).has("search")} onNext={goOn} asked={asked} />}
+      {step === 1 && <PickShows list={!way.me && way.signups !== "open"} catalog={catalog} ours={ours} picks={picks} update={update} openSearch={loaded && new URLSearchParams(window.location.search).has("search")} onNext={goOn} asked={asked} />}
       {step === 2 && <WhoAreYou way={way} chosen={chosen} byId={byId} picks={picks} error={error} />}
       {step === START_STEPS && way.me && <WhoWith way={way} picks={picks} byId={byId} loaded={loaded} catalogReady={!!catalog} />}
       {step === START_GAME && way.me && <FirstGame me={way.me} Heading={Heading} Foot={Foot} />}
@@ -126,6 +126,7 @@ function Foot({ children }: { children: React.ReactNode }) {
 function PickShows({
   list,
   catalog,
+  ours,
   picks,
   update,
   openSearch,
@@ -135,6 +136,8 @@ function PickShows({
   /** There's a list to get in: said first, before anything's asked. */
   list: boolean;
   catalog: CatalogSeason[] | null;
+  /** What their couch watches, for somebody a friend asked. */
+  ours: ReadonlySet<string>;
   picks: FirstRunPicks;
   update: (p: Omit<FirstRunPicks, "at">) => void;
   openSearch: boolean;
@@ -191,9 +194,9 @@ function PickShows({
       update({ picked: picks.picked, where: picks.where, teams: next });
     },
   };
-  // What's on now, starting soon and just over, a shelf each; then what was found by searching that isn't on one.
-  const shelves = catalog ? onShelves(catalog) : null;
-  const found = (catalog ?? []).filter((s) => !s.shelf && on.has(s.seasonId));
+  // What's on now, starting soon and just over, a shelf each (after what their couch watches, if it asked); then what was found by searching that isn't on one.
+  const shelves = catalog ? wallOf(catalog, ours) : null;
+  const found = (catalog ?? []).filter((s) => !s.shelf && !ours.has(s.seasonId) && on.has(s.seasonId));
   const extras = picks.picked.filter((id) => picks.extra?.[id]);
   const poster = (s: CatalogSeason) => (
     <button key={s.seasonId} type="button" data-pick={s.label} data-season={s.seasonId} aria-pressed={on.has(s.seasonId)} onClick={() => toggle(s.seasonId)} className="flex scroll-mt-4 flex-col text-left">
