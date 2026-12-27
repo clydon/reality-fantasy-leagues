@@ -170,7 +170,7 @@ export class RoomLink {
     addEventListener("online", this.now);
   }
   stop(leave = false) {
-    if (leave) this.send({ k: "leave" });
+    const said = leave && this.send({ k: "leave" });
     this.stopped = true;
     this.onChange = null;
     removeEventListener("online", this.now);
@@ -180,7 +180,7 @@ export class RoomLink {
     const ws = this.ws;
     this.ws = null;
     // Said goodbye: the room shuts it, once that's reached it.
-    if (!leave) ws?.close();
+    if (!said) ws?.close();
   }
   hearAll(on: boolean) {
     this.all = on;

@@ -6,9 +6,11 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { CROWD, type No, type Who } from "../../../rooms/src/protocol";
 import { reachedAt } from "../../lib/sports/moment-read";
+import { forgetWith } from "../../lib/sports/lobbies";
 import { subredditOf } from "../../lib/sports/subreddits";
 import { gameDay } from "../board";
 import { YOU } from "../alone";
+import { backToApp } from "../came-from";
 import { End } from "../end";
 import { Game, SaidBy } from "../game";
 import { readChart, readFans, readRoom, writeChart, writeFans, writeMe, writeRoom, type Me } from "../keep";
@@ -19,7 +21,7 @@ import { CrownContext, FacesContext, MeContext, Pet } from "../pet";
 import { onAll, wantOf, type Fans } from "./fans";
 import { FromFans, Words, type Sub } from "./foot";
 import { faceOf } from "./link";
-import { About, Btn, Code, CodeSheet, Note, Over, Say } from "./kit";
+import { About, Btn, Code, CodeSheet, Leaving, Note, Over, Say } from "./kit";
 import { gameLine, Lobby, WHY_TV } from "./lobby";
 import { NoSeat } from "./join-in";
 import { OpenLobby } from "./open-lobby";
@@ -111,6 +113,8 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
   const [since] = useState(() => Date.now());
   const [covered, setCovered] = useState(false);
   const [letters, setLetters] = useState(false);
+  /** Its host's going, with others in it: asked what's to become of them. */
+  const [going, setGoing] = useState(false);
   const [matched, setMatched] = useState(() => !!readRoom(code).matched);
 
   // Whatever a person did waits for this television: their name on the list too.
@@ -138,10 +142,18 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
   const reached = g?.plays[g.plays.length - 1];
   const yours = usePartyGames(g && m ? { league: m.game.league, event: m.game.event, at: reachedAt(g.plays, Infinity, null) ?? m.game.starts - 1_000, sig: `${reached?.period}:${Object.values(reached?.score ?? {}).join("-")}`, over: g.finished && !g.stopped } : null);
   const couchLine = (foot = false) => <CouchLine of={yours} sides={g?.facts.sides ?? []} foot={foot} still={!!g?.up} late={!!g && (g.mode === "back" || g.behind > 0) && !(g.finished && !g.stopped)} />;
-  const leave = () => {
+  /** Out, and it's theirs to say so: nobody's screen has them in it, nothing brings them back as it starts, and Watch along asks who with again. */
+  const out = () => {
     if (!g?.finished && !m?.public) leaving(g, seenAs, names);
+    if (m) forgetWith(m.game.event);
     link.stop(true);
-    onDoor(code);
+    if (!backToApp()) onDoor(code);
+  };
+  const others = who.filter((w) => w.id !== s.me && isIn(seenOf(w, at)));
+  const leave = () => (link.host && !open && others.length && !g?.finished && !m?.ended ? setGoing(true) : out());
+  const end = () => {
+    if (m) forgetWith(m.game.event);
+    link.send({ k: "end" });
   };
   /** The other ways to watch it: a public room's, and for whoever started a private one. A replay's nowhere else. */
   const elsewhere = m?.game.mode === "live" && (open || link.host) ? (
@@ -404,7 +416,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
         {!g && m.started != null && !r.ready && <Waiting away={r.away} teams={m.game.teams} onDoor={leave} />}
         {(!g || (m.started != null && at < m.started + 900)) && !g?.finished && (!m.started || at < m.started + 900) && (
           <div className={g ? "pointer-events-none absolute inset-0 z-40" : "absolute inset-0"}>
-            {open ? <OpenLobby r={r} who={[...inIt.filter((w) => w.id === s.me), ...inIt.filter((w) => w.id !== s.me)]} hidden={hidden} saying={saying} card={card} along={before && <AlongRow p={playable} />} onPeople={() => setLobbyList("people")} onOne={(w) => w.id !== s.me && setOne({ id: w.id })} onTalk={() => setLobbyList("talk")} onLeave={leave} /> : <Lobby elsewhere={elsewhere} along={before && <AlongLine p={playable} className="mb-2.5" />} r={r} who={[...inIt.filter((w) => w.id === s.me), ...inIt.filter((w) => w.id !== s.me)]} hidden={hidden} saying={saying} card={card} onPeople={() => setLobbyList("people")} onOne={(w) => w.id !== s.me && setOne({ id: w.id })} onTalk={() => setLobbyList("talk")} onLeave={leave} onTv={m.game.mode === "live" && !asked ? (late) => (answered(), late && (writeRoom(code, { mine: { ...readRoom(code).mine, behind: LATE_S } }), link.send({ k: "behind", s: LATE_S }))) : null} />}
+            {open ? <OpenLobby r={r} who={[...inIt.filter((w) => w.id === s.me), ...inIt.filter((w) => w.id !== s.me)]} hidden={hidden} saying={saying} card={card} along={before && <AlongRow p={playable} />} onPeople={() => setLobbyList("people")} onOne={(w) => w.id !== s.me && setOne({ id: w.id })} onTalk={() => setLobbyList("talk")} onLeave={leave} /> : <Lobby elsewhere={elsewhere} along={before && <AlongLine p={playable} className="mb-2.5" />} r={r} who={[...inIt.filter((w) => w.id === s.me), ...inIt.filter((w) => w.id !== s.me)]} hidden={hidden} saying={saying} card={card} onPeople={() => setLobbyList("people")} onOne={(w) => w.id !== s.me && setOne({ id: w.id })} onTalk={() => setLobbyList("talk")} onLeave={leave} onEnd={end} onTv={m.game.mode === "live" && !asked ? (late) => (answered(), late && (writeRoom(code, { mine: { ...readRoom(code).mine, behind: LATE_S } }), link.send({ k: "behind", s: LATE_S }))) : null} />}
           </div>
         )}
         {link.way === "lost" && !g && (
@@ -414,7 +426,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
         )}
         {g && (
           <>
-            <NightSheet elsewhere={elsewhere} along={along} open={tab != null} tab={tab ?? "points"} onTab={setTab} onClose={() => setTab(null)} g={g} now={now} me={seenAs} room={room} host={host} fresh={open ? [] : fresh} onOne={pick} onId={pickId} onOutAll={() => (link.send({ k: "out", who: fresh.map((w) => w.id) }), setTab(null))} onEnd={() => (link.send({ k: "end" }), setTab(null))} onWatching={m.game.mode === "live" ? () => (setTab(null), setBehind(true)) : undefined} />
+            <NightSheet elsewhere={elsewhere} along={along} open={tab != null} tab={tab ?? "points"} onTab={setTab} onClose={() => setTab(null)} g={g} now={now} me={seenAs} room={room} host={host} fresh={open ? [] : fresh} onOne={pick} onId={pickId} onOutAll={() => (link.send({ k: "out", who: fresh.map((w) => w.id) }), setTab(null))} onEnd={() => (end(), setTab(null))} onWatching={m.game.mode === "live" ? () => (setTab(null), setBehind(true)) : undefined} />
             <PlayerSheet id={sheet2 && typeof sheet2 === "object" ? sheet2.man : null} n={numbers} g={g} onClose={() => setSheet2(null)} />
             <TeamsSheet open={sheet2 === "teams"} n={numbers} g={g} box={r.box} behind={g.behind > 0} onClose={() => setSheet2(null)} />
             <YourNight open={sheet2 === "night"} g={g} now={now} colour={mine?.colour ?? "#f2804b"} onClose={() => setSheet2(null)} />
@@ -430,6 +442,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
         <Sheet open={lobbyList === "talk"} onClose={() => setLobbyList(null)} title="The talk" line={lines.length ? "It carries on into the game" : undefined}>
           <Talk lines={lines} names={names} me={s.me} at={at} onOne={pick} />
         </Sheet>
+        <Leaving open={going} onClose={() => setGoing(false)} next={others.filter((w) => w.line === "here").sort((a, b) => a.came - b.came)[0]?.name ?? null} n={others.length} on={m.started != null} onLeave={out} onEnd={end} />
         {sheet}
       </div>
       </AskingContext>

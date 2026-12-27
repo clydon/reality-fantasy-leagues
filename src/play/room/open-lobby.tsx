@@ -3,7 +3,7 @@
 // A public lobby before its game (docs/PLAN-guests.md, "The public lobby"; drawn: src/new/dev/board-lab/public-lobby.tsx): the game, how long there is,
 // everybody who's come with a computer in each place nobody has, the trivia and the talk. Nobody's room: there's nothing to send, set or start.
 import { useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { ChevronDown, MessageSquare, X } from "lucide-react";
+import { ChevronDown, MessageSquare } from "lucide-react";
 import { QUIZ, type Who } from "../../../rooms/src/protocol";
 import { startWord } from "../../lib/sports/make-game";
 import { hourOf } from "../board";
@@ -118,8 +118,9 @@ export function OpenLobby({ r, who, hidden, saying, card, along, onPeople, onOne
               )}
             </button>
           </span>
-          <button type="button" data-leave onClick={onLeave} aria-label="Leave" className="nd-press grid size-11 flex-none place-items-center rounded-full bg-[#06080c]/55 focus-visible:outline-2 focus-visible:outline-white">
-            <X className="size-5" aria-hidden />
+          {/* The word, as in a private one's: an X over a room of people didn't say whose it would shut. */}
+          <button type="button" data-leave onClick={onLeave} className="nd-press h-11 flex-none rounded-full bg-[#06080c]/55 px-3.5 text-row font-bold focus-visible:outline-2 focus-visible:outline-white max-[359px]:px-3">
+            Leave
           </button>
         </header>
         <div className={`px-4 ${short && quiz ? "mt-1" : "mt-4"} ${quiet}`}>

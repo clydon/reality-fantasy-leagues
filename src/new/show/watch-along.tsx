@@ -116,6 +116,7 @@ import { winBack } from "@/lib/late-words";
 import { secondTap } from "../ui/busy";
 import { useWakeLock } from "../ui/keep-awake";
 import { useUncover, useWatching } from "../last-page";
+import { useWentBack } from "../ui/page";
 import { useHand, useInHand, useLookInHand } from "../in-hand";
 import { LiveStack } from "./live-cards";
 import { fullLines } from "@/lib/game/bingo";
@@ -640,6 +641,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
 
   // Remember where you are, so closing and coming back carries on there: the clock itself (running, it runs on while you're away),
   // and, for the app's return bar (watch-return.tsx), that this one's going.
+  const letGo = useRef(false);
   const artUrl = header.show.artUrl;
   const showName = header.show.name;
   const tag = epName(show.words, n, "tag");
@@ -647,7 +649,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     if (phase !== "on") return;
     // Once it's ended there's nothing to pick up: End takes it away.
     const keep = () => {
-      if (phaseRef.current !== "on") return;
+      if (phaseRef.current !== "on" || letGo.current) return;
       const c = clockRef.current;
       const t = Date.now();
       writeSaved(seasonId, n, { at: clockAt(c, t), mode, clock: c, ad: adRef.current, runtimeMs: runtimeRef.current, savedAt: t, lagMs: lagAt(lagRef.current, t) });
@@ -1066,7 +1068,17 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     if (wasIn) void joins.current("join").finally(() => setRejoining(null));
   }, [asked, wasIn]);
 
-  const close = () => onClose();
+  // Waiting for it to air, and gone: it's let go of, clock and all, so nothing starts without you and there's no way back in but Watch along's own. (Once it's on, the clock's kept, and the
+  // bar over the tabs is the way back to it: watch-return.tsx.)
+  const wentOut = () => {
+    const c = clockRef.current;
+    if (together || phaseRef.current !== "on" || c.since === null || c.since - wallClock() <= COUNTDOWN_MS) return;
+    letGo.current = true;
+    writeSaved(seasonId, n, null);
+    endWatching(seasonId, n);
+  };
+  useWentBack(wentOut);
+  const close = () => (wentOut(), onClose());
 
   /** One of yours, in: where it was drawn as it went, now as the server has it. */
   const hear = (r: Reaction) => {

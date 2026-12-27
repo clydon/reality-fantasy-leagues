@@ -72,6 +72,23 @@ export function usePushedPage(key: string, owns: string[] = []) {
   };
 }
 
+/** `done` as the pushed page this is in is gone back out of, by the phone's Back or its own close: never as something's opened from it, which Back returns from, and never as the app's
+ *  closed. (Its close can only drop it from the address where there's nothing behind it, and that says nothing: whoever closes it says so too.) */
+export function useWentBack(done: () => void) {
+  const fn = useRef(done);
+  useEffect(() => {
+    fn.current = done;
+  });
+  useEffect(() => {
+    const page = () => new URL(window.location.href).searchParams.get("page");
+    const here = page();
+    if (!here) return;
+    const on = () => page() !== here && fn.current();
+    window.addEventListener("popstate", on);
+    return () => window.removeEventListener("popstate", on);
+  }, []);
+}
+
 const noop = () => () => {};
 
 /** `back`: where back returns you, as its label ("Home"). */

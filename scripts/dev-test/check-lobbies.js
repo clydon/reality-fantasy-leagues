@@ -619,7 +619,7 @@ RUN.own = async (T) => {
   await tap(p, "[data-tools]");
   await tap(p, "[data-close-room]");
   await wait(200);
-  await tap(p, "[data-close-room]");
+  await tap(p, '[data-btn="close-yes"]');
   await wait(1_200);
   await p.goto(link);
   await p.reload();

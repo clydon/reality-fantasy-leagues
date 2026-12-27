@@ -4,14 +4,14 @@
 // before it starts. Whoever runs it has the letters as large as the phone is wide; whoever's come in is told they're in, and who starts it. Then
 // everybody standing on the two teams' ground, trivia, the night's own talk from the first of them in, and Start it.
 import { useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { ChevronDown, ChevronRight, ChevronsUpDown, DoorClosed, Layers2, MessageSquare, Settings2, X } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronsUpDown, DoorClosed, Layers2, MessageSquare, Settings2 } from "lucide-react";
 import { tallest } from "../../../rooms/src/piles";
 import { QUIZ, type Who } from "../../../rooms/src/protocol";
 import { Bar, Fields, Sheet, textScale } from "../parts";
 import { moreOf } from "./trivia";
 import { CrownContext, Pet } from "../pet";
 import { Crowd } from "./crowd";
-import { Letters, Say, useSend } from "./kit";
+import { CloseIt, Letters, Say, useSend } from "./kit";
 import { DOOR, seenOf, Switch, TriviaSwitch } from "./people";
 import { Trivia, useQuiz } from "./quiz";
 import type { InRoom } from "./use-room";
@@ -35,13 +35,16 @@ export interface Saying {
   why: { text: string; shut?: boolean } | null;
   onType: () => void;
 }
-export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave, onTv, card, along, elsewhere }: { /** The other ways to watch it. */ elsewhere?: ReactNode; /** What there is to play along with. */ along?: ReactNode; /** Live, and not asked yet: how they're watching. */ onTv: ((late: boolean) => void) | null; r: InRoom; /** Everyone who's in it, you first. */ who: Who[]; /** Whose words you've hidden. */ hidden: ReadonlySet<string>; saying: Saying; onPeople: () => void; onOne: (w: Who) => void; onTalk: () => void; onLeave: () => void; /** Something said to all. */ card: ReactNode }) {
+export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave, onEnd, onTv, card, along, elsewhere }: { /** The other ways to watch it. */ elsewhere?: ReactNode; /** What there is to play along with. */ along?: ReactNode; /** Live, and not asked yet: how they're watching. */ onTv: ((late: boolean) => void) | null; r: InRoom; /** Everyone who's in it, you first. */ who: Who[]; /** Whose words you've hidden. */ hidden: ReadonlySet<string>; saying: Saying; onPeople: () => void; onOne: (w: Who) => void; onTalk: () => void; onLeave: () => void; /** Its host shuts it on everybody. */ onEnd: () => void; /** Something said to all. */ card: ReactNode }) {
   const { link, now } = r;
   const m = link.s.meta!;
   const at = link.time(now);
   const host = link.host;
   const mine = m.keys === link.s.me;
-  const name = link.s.who.find((w) => w.id === m.host)?.name ?? "";
+  const owner = link.s.who.find((w) => w.id === m.host);
+  const name = owner?.name ?? "";
+  /** Whoever can start it while its host's away. */
+  const keeper = m.keys && !mine ? (link.s.who.find((w) => w.id === m.keys)?.name ?? null) : null;
   const [open, setOpen] = useState(false);
   const [how, setHow] = useState(false);
   const [near, setNear] = useState<string | null>(null);
@@ -125,7 +128,7 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
                 // No room for it under here: the two things somebody who's just come in has to know.
                 <span data-in className="min-w-0 leading-tight">
                   <h1 className="truncate text-body font-bold">You&rsquo;re in</h1>
-                  <span className="line-clamp-2 text-body-small font-semibold text-white/90">{mine ? "You can start it" : `${name} starts it`}</span>
+                  <span className="line-clamp-2 text-body-small font-semibold text-white/90">{mine ? "You can start it" : `${keeper ?? name} ${keeper ? "can start" : "starts"} it`}</span>
                 </span>
               )}
             </span>
@@ -133,7 +136,7 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
           {small && (
             <button type="button" data-letters-small={m.code} onClick={() => setBig(true)} aria-label={`The letters are ${m.code.split("").join(" ")}. Tap to make them big`} className={`nd-press flex h-11 min-w-0 flex-col justify-center focus-visible:outline-2 focus-visible:outline-white ${tight && host ? "flex-1 items-start" : "flex-none items-end"}`}>
               <b className="type-score gl-26 leading-none tracking-[.02em]">{m.code}</b>
-              <span className={`mt-0.5 text-detail font-semibold leading-tight text-white/85 ${host ? "" : "max-[359px]:hidden"}`}>gameyourshow.com/play</span>
+              <span className={`mt-0.5 text-detail font-semibold leading-tight text-white/85 ${host ? "" : "max-[379px]:hidden"}`}>gameyourshow.com/play</span>
             </button>
           )}
           {host && (
@@ -141,8 +144,8 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
               <Settings2 className="size-5" aria-hidden />
             </button>
           )}
-          <button type="button" data-leave onClick={onLeave} aria-label="Leave" className="nd-press grid size-11 flex-none place-items-center rounded-full bg-[#06080c]/55 focus-visible:outline-2 focus-visible:outline-white">
-            <X className="size-5" aria-hidden />
+          <button type="button" data-leave onClick={onLeave} className="nd-press h-11 flex-none rounded-full bg-[#06080c]/55 px-3.5 text-row font-bold focus-visible:outline-2 focus-visible:outline-white max-[359px]:px-3">
+            Leave
           </button>
         </div>
         {!small && (
@@ -168,7 +171,7 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
             {small && roomy && (
               <div data-in className={`px-4 pt-3 ${quiet}`}>
                 <h1 className="type-title gl-44 leading-none">You&rsquo;re in</h1>
-                <p className="gl-20 mt-1.5 font-semibold leading-snug">{mine ? "You can start it" : `${name} starts it when everyone’s here`}</p>
+                <p className="gl-20 mt-1.5 font-semibold leading-snug">{mine ? "You can start it" : keeper ? `${name}’s ${owner?.line === "left" ? "left" : "lost connection"}. ${keeper} can start it` : `${name} starts it when everyone’s here`}</p>
               </div>
             )}
             <button type="button" data-how onClick={() => setHow(true)} className={`nd-press mx-4 ${low && quiz ? "mt-1" : "mt-2.5"} flex min-h-11 items-center justify-between gap-3 border-y border-white/25 py-1.5 text-left focus-visible:outline-2 focus-visible:outline-white ${quiet}`}>
@@ -253,7 +256,7 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
         <div className={`relative flex-none px-4 pb-[calc(12px+env(safe-area-inset-bottom,0px))] pt-3 ${quiet}`}>
           {mine && !host && (
             <p role="status" data-keys className="mb-2.5 text-center text-body font-bold">
-              {name}&rsquo;s lost connection, so you can start it
+              {name}&rsquo;s {owner?.line === "left" ? "left" : "lost connection"}, so you can start it
             </p>
           )}
           {(host || mine) && (
@@ -288,7 +291,7 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
       <Sheet open={how} onClose={() => setHow(false)} title="How it works">
         <How back={m.game.mode === "back"} />
       </Sheet>
-      <Tools open={open} onClose={() => setOpen(false)} r={r} onPeople={onPeople} elsewhere={elsewhere} />
+      <Tools open={open} onClose={() => setOpen(false)} r={r} n={who.length - 1} onPeople={onPeople} onEnd={onEnd} elsewhere={elsewhere} />
     </main>
   );
   // As it's won, not a question later.
@@ -351,7 +354,7 @@ export function How({ back }: { back: boolean }) {
 }
 
 /** What else is the host's. */
-function Tools({ open, onClose, r, onPeople, elsewhere }: { elsewhere?: ReactNode; open: boolean; onClose: () => void; r: InRoom; onPeople: () => void }) {
+function Tools({ open, onClose, r, n, onPeople, onEnd, elsewhere }: { /** Everybody in it but them. */ n: number; onEnd: () => void; elsewhere?: ReactNode; open: boolean; onClose: () => void; r: InRoom; onPeople: () => void }) {
   const [sure, setSure] = useState(false);
   const m = r.link.s.meta!;
   const row = "nd-press flex min-h-[60px] w-full items-center gap-3.5 border-t border-border py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground";
@@ -377,13 +380,19 @@ function Tools({ open, onClose, r, onPeople, elsewhere }: { elsewhere?: ReactNod
             <span className="block text-body-small text-muted-foreground">Tap someone to remove them</span>
           </span>
         </button>
-        <button type="button" data-close-room onClick={() => (sure ? r.link.send({ k: "end" }) : setSure(true))} className={row}>
-          <DoorClosed className="size-6 flex-none text-live" aria-hidden />
-          <span className="min-w-0 flex-1">
-            <b className="block text-body font-bold text-live">{sure ? "Yes, close it for everyone" : "Close it"}</b>
-            <span className="block text-body-small text-muted-foreground">{sure ? "The letters stop working" : "For everyone"}</span>
-          </span>
-        </button>
+        {sure ? (
+          <div className="border-t border-border py-3.5">
+            <CloseIt title={n < 1 ? "The letters stop working" : n === 1 ? "The one other person in it is out too" : `All ${n} of the others are out too`} line="The game hasn’t started, so nobody loses anything." yes="Close it" onYes={onEnd} onNo={() => setSure(false)} />
+          </div>
+        ) : (
+          <button type="button" data-close-room onClick={() => setSure(true)} className={row}>
+            <DoorClosed className="size-6 flex-none text-live" aria-hidden />
+            <span className="min-w-0 flex-1">
+              <b className="block text-body font-bold text-live">Close it</b>
+              <span className="block text-body-small text-muted-foreground">For everyone</span>
+            </span>
+          </button>
+        )}
         {elsewhere}
       </div>
     </Sheet>

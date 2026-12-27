@@ -10,10 +10,10 @@ import { morningAfter } from "@/lib/sports/morning-after";
 export interface PlaceRow {
   game: string;
   league: string;
-  /** `seen`: how far live had told them before they put their clock behind (place.ts; seenTo). `just`: the last word on the couch's switch on it,
+  /** `out`: they've closed it (watching.ts: nobody's told they're on it). `seen`: how far live had told them before they put their clock behind (place.ts; seenTo). `just`: the last word on the couch's switch on it,
    *  from whichever of their screens (src/new/just-me.ts): when they chose Just me, and since then nobody's told of it (watching.ts JUST_ME); less than nothing, when
    *  they turned the couch on again. */
-  place: { wall: number; moment: number | null; words: string | null; mode: "live" | "synced"; running: boolean; seen?: number; just?: number };
+  place: { wall: number; moment: number | null; words: string | null; mode: "live" | "synced"; running: boolean; seen?: number; just?: number; out?: true };
   clock: Record<string, unknown> | null;
 }
 
@@ -35,7 +35,7 @@ export function placeOf(x: unknown): PlaceRow["place"] | null {
   const p = x as Record<string, unknown>;
   if (!num(p.wall) || (p.moment !== null && !num(p.moment)) || (p.mode !== "live" && p.mode !== "synced") || typeof p.running !== "boolean") return null;
   const words = typeof p.words === "string" ? p.words.slice(0, 40) : null;
-  return { wall: p.wall as number, moment: (p.moment as number | null) ?? null, words, mode: p.mode, running: p.running, ...(num(p.seen) ? { seen: p.seen as number } : {}), ...(num(p.just) && p.just ? { just: p.just as number } : {}) };
+  return { wall: p.wall as number, moment: (p.moment as number | null) ?? null, words, mode: p.mode, running: p.running, ...(num(p.seen) ? { seen: p.seen as number } : {}), ...(num(p.just) && p.just ? { just: p.just as number } : {}), ...(p.out === true ? { out: true as const } : {}) };
 }
 
 /** A game clock (clock.ts GameClock), or null. */

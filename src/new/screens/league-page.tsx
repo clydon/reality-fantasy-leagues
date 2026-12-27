@@ -303,9 +303,10 @@ export function useGameCards(league: string): (g: WeekGame, o?: GameLook) => Rea
   const week = useWeekPicks(league);
   const openLive = useOpenSportLive();
   const setWatching = useSetWatching(couchId, league);
-  // As the game's sheet does it (sports/team.tsx watchAlong): opening it tells the couch you're watching, then the live view.
+  // As the game's own page does it (sports/matchup/ways.tsx useWayIn): opened while it's on, the couch hears you're watching. (Before it starts, it had you down as in for the night,
+  // which is for you to say: sports/us/nights.tsx.)
   const watchAlong = (g: WeekGame) => {
-    if (couchId && !(g.state === "post" || g.final)) void setWatching(g.id, true, g.at).catch(() => {});
+    if (couchId && g.state === "in") void setWatching(g.id, true).catch(() => {});
     openLive(league, g.id);
   };
   const callOf = (g: WeekGame): CardCall | null => {

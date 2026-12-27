@@ -4298,6 +4298,19 @@ export function useSetWatching(couchId: string | null, league: string) {
     [client, couchId, league]
   );
 }
+/** Closed by your own hand: the couch isn't told you're on it any more. Only said, never waited for. */
+export function useLeftWatching(couchId: string | null, league: string) {
+  const client = useQueryClient();
+  return useCallback(
+    (game: string) => {
+      if (!couchId) return;
+      void fetch(`/api/sports/watching?couch=${couchId}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ league, game, on: false, left: true }), keepalive: true })
+        .then(async (r) => r.ok && client.setQueryData(["new-design", "watching", couchId, league], (await r.json()) as WhosWatching))
+        .catch(() => {});
+    },
+    [client, couchId, league]
+  );
+}
 /** The couch's switch on a game (just-me.ts), from its door and from inside it. Off, whoever's told you're on it stops being: your place goes on being kept, as
  *  yours, and your marks on it are taken back, on every couch of yours, as many tries as it takes. On, they're told again, once it's `begun`. */
 export function useCouchSwitch(couchId: string | null, league: string, game: string) {

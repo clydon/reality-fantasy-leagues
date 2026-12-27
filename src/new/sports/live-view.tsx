@@ -9,7 +9,7 @@ import { BEHIND_EVERY_MS, EVERY_MS, LiveGame } from "@/lib/sports/live";
 import { liveNflClock, nflSeconds } from "@/lib/sports/nfl-clock";
 import { estimateNbaClock, nbaSeconds } from "@/lib/sports/nba-clock";
 import { type GameState, type Play, type Stats } from "@/lib/sports/sport";
-import { useOnGame, useYourTeams, readReddit, useCouchGames, useGameQuestions, useGamesQuestions, redditWindow, useCouchSwitch, useCurrentCouch, useHome, useLeagueRoom, roomUnsent, useMySportsGames, useRedditGame, useRedditAdded, useRoomActions, useGamesAt, useSeasonsGames, useSetRecording, useSportsRecordings, outOf } from "../data";
+import { useOnGame, useYourTeams, readReddit, useCouchGames, useGameQuestions, useGamesQuestions, redditWindow, useCouchSwitch, useCurrentCouch, useHome, useLeagueRoom, roomUnsent, useMySportsGames, useRedditGame, useRedditAdded, useRoomActions, useGamesAt, useSeasonsGames, useSetRecording, useSportsRecordings, useLeftWatching, outOf } from "../data";
 import { byPass, dropPass, usePass, type Pass } from "../pass";
 import type { RedditComment } from "@/lib/server/reddit";
 import type { MatchupCouchGame, RedditPlace, RoomChat, ThreadInUse } from "../data";
@@ -45,7 +45,9 @@ import { Face } from "../show/parts";
 import { SpotStrip, type FieldState, type Side } from "./live-strip";
 import { clockSecs, countsDown, elapsedClock, fmt, gameTimeAt, mmss, periodSeconds, scoringOf, tvSeconds, whenOf } from "./play-words";
 import { FootballLog } from "./play-log";
-import { readLeft, useLeftPlaces, writeLeft, type Left } from "./place";
+import { comeIn, leaveGame, readLeft, useLeftPlaces, writeLeft, type Left } from "./place";
+import { forgetWith } from "@/lib/sports/lobbies";
+import { useWentBack } from "../ui/page";
 import { AWAY_MS, Recap, WatchFrom, WelcomeBack } from "./watch-from";
 import { startMoment, viewAtMoment } from "@/lib/sports/moment-read";
 import { redditDelay } from "@/lib/sports/reddit-delay";
@@ -210,7 +212,7 @@ export function SportLive(p: Parameters<typeof LiveGameView>[0]) {
   );
 }
 
-function LiveGameView({ league, event, goLive: openLive = false, onClose }: { league: string; event: string; goLive?: boolean; onClose: () => void }) {
+function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }: { league: string; event: string; goLive?: boolean; onClose: () => void }) {
   useHand();
   const game = useLiveGame(league, event, true);
   // A week's finals you've seen (its tally at your moment: momentShare).
@@ -229,6 +231,17 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
   const ours = pass || ended ? null : couch;
   const just = off && !pass && !ended;
   const couchId = just ? null : (ours?.id ?? null);
+  // Closed, by its X or the phone's Back: out of it. The couch's pages stop having you there, nothing brings you back in as it starts, and Watch along asks who with again. (Something
+  // opened from it isn't that, nor is the app closed: those come back to it.)
+  const leftWatching = useLeftWatching(ours?.id ?? null, league);
+  const wentOut = () => {
+    leaveGame(event);
+    forgetWith(event);
+    leftWatching(event);
+  };
+  useWentBack(wentOut);
+  useEffect(() => comeIn(event), [event]);
+  const onClose = () => (wentOut(), shut());
   /** What the talk is asked by. */
   const roomId = pass ? byPass(pass) : couchId;
   const alone = useAloneRoom(event, self);

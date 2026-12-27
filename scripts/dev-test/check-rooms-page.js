@@ -559,12 +559,29 @@ RUN.seat = async (T) => {
   const id = mo.s.meta.host;
   await p.reload();
   ok(await there(p, "[data-lobby][data-host]"), "a reload in the lobby is still the host's");
-  // The X by mistake: the letters are still in the door.
+  // Leave, with somebody else in it: what becomes of them, first; and the way to shut it on them asks again, off the thumb.
   await tap(p, "[data-leave]");
+  ok(await there(p, "[data-leaving]") && /Mo can start it/.test(await text(p, "[data-leaving]")), "the host leaving is told who has it", await text(p, "[data-leaving]"));
+  await shot(p, "leaving");
+  const at = await p.locator("[data-leave-close]").boundingBox();
+  await p.mouse.dblclick(at.x + at.width / 2, at.y + at.height / 2);
+  await wait(500);
+  ok(mo.s.meta.ended == null && (await p.locator("[data-closing]").count()) === 1, "a double tap on Close it closes nothing");
+  await shot(p, "closing");
+  await tap(p, '[data-btn="close-no"]');
+  await tap(p, "[data-leave-room]");
+  ok(await mo.until((x) => x.who.find((w) => w.id === id)?.line === "left" && x.meta.keys != null && x.meta.ended == null), "gone from everybody's, and it's still open, with somebody to start it");
+  // By mistake: the letters are still in the door.
   ok(await there(p, `[data-found="${code}"]`), "out by mistake, the door has the room's letters in it");
   ok(/Back to your place/.test(await text(p, '[data-bar="join"]')), "and one tap is back in");
   await tap(p, '[data-bar="join"]');
   ok(await there(p, "[data-lobby][data-host]"), "as whoever they were");
+  ok(await mo.until((x) => x.meta.keys == null && x.meta.host === id), "and it's theirs again");
+  await p.goBack();
+  ok(await mo.until((x) => x.who.find((w) => w.id === id)?.line === "left"), "Back is leaving too");
+  await there(p, '[data-bar="join"]');
+  await tap(p, '[data-bar="join"]');
+  await there(p, "[data-lobby][data-host]");
   await tap(p, '[data-bar="start"]');
   await there(p, '[data-play="ask"]', 15_000);
   await tap(p, "[data-mid-answer]");
