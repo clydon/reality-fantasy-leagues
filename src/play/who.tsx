@@ -106,7 +106,7 @@ function Which({ into, teams, finding }: { finding: boolean; into: Into; teams?:
   const bots = host || here == null ? 0 : Math.max(0, TABLE - here);
   return (
     <div data-into={teams?.map((t) => t[0]).join(" at ") ?? ""} className="-mt-8">
-      <h1 className="grid grid-cols-2 gap-5 text-center" aria-label={teams?.map((t) => t[0]).join(" at ")}>
+      <h1 className="grid grid-cols-2 gap-5 text-center max-[359px]:gap-3 max-[359px]:pr-6" aria-label={teams?.map((t) => t[0]).join(" at ")}>
         {[0, 1].map((i) => {
           const t = card?.teams[i];
           return (

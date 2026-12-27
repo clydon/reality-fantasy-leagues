@@ -142,7 +142,7 @@ export function CallPlate({ meId, calls, sc, at, quiet, unsent, onAnswer, onCard
               ask={v.question}
               mark={<Avatar id={v.maker.userId} name={v.maker.name} size={42} />}
               league=""
-              answers={v.options.map((a) => ({ value: a, label: v.answers === "people" || v.answers === "two" ? called(a) : a, pc: null, photo: v.answers === "people" || v.answers === "two" ? (sc?.cast.find((c) => c.name === a)?.photo ?? null) : null }))}
+              answers={v.options.map((a) => ({ value: a, label: v.answers === "people" || v.answers === "two" ? called(a) : a, pc: null, tint: v.answers === "groups" ? (sc?.groups.find((g) => g.name === a)?.color ?? null) : null, photo: v.answers === "people" || v.answers === "two" ? (sc?.cast.find((c) => c.name === a)?.photo ?? null) : null }))}
               phase={mine ? "mine" : "ask"}
               bet={null}
               on={mine ? [{ who: meId, name: "You", you: true, answer: mine, bet: null }] : []}

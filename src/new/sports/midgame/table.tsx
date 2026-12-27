@@ -26,6 +26,8 @@ export interface TableAnswer {
   /** How likely, in whole percent; null where nobody's said. */
   pc: number | null;
   team?: { id: string; abbr?: string | null; color?: string | null } | null;
+  /** Its side's own colour, where it isn't a team's: a tribe's. */
+  tint?: string | null;
   /** A player's picture. */
   photo?: string | null;
   /** Told, his number. */
@@ -127,9 +129,10 @@ const Theirs = ({ x, s, bet = null }: { x: Person; s: number; bet?: number | nul
 };
 
 /** Where the k-th of `of` stands on a side: up to four large; more, smaller and in two rows; never past its end. `four`: beside the answer, from the far end. */
-function placed(k: number, of: number, four: boolean, tight: boolean): { s: number; style: CSSProperties } {
+function placed(k: number, of: number, four: boolean, tight: boolean, bare: boolean): { s: number; style: CSSProperties } {
   const put = (s: number, k: number, of: number, step: number, bottom: number): { s: number; style: CSSProperties } => ({ s, style: { width: s, height: s, bottom, [four ? "right" : "left"]: of < 2 ? 0 : `min(${k * step}px, calc((100% - ${s}px) * ${(k / (of - 1)).toFixed(4)}))` } });
-  if (four) return put(tight ? 28 : 32, k, of, 25, 4 + (k % 2) * 4);
+  // (With no numbers there's only the name over it, and a long one has its whole line.)
+  if (four) return bare ? put(28, k, of, 23, 0) : put(tight ? 28 : 32, k, of, 25, 4 + (k % 2) * 4);
   if (of <= 4) return put(tight ? 36 : 44, k, of, tight ? 33 : 40, 4 + (k % 2 ? 0 : 3));
   const per = Math.ceil(of / 2);
   const row = k < per ? 0 : 1;
@@ -285,6 +288,8 @@ function Side({ a, i, p, four, tight, crowd, here, mine, open, win }: { a: Table
   const good = !!t && a.value === right;
   const wrong = !!t && right != null && !good;
   const flip = i % 2 === 1;
+  /** The last of an odd number has the row to itself. */
+  const alone = four && !flip && i === p.answers.length - 1;
   const bet = p.bet ?? 0;
   const wins = a.pc != null && bet ? winOf(bet, a.pc) : null;
   const names = here.map((x) => (x.you ? "You" : `${x.name}${x.bet ? ` ${x.bet}` : ""}`)).join(", ");
@@ -301,12 +306,12 @@ function Side({ a, i, p, four, tight, crowd, here, mine, open, win }: { a: Table
       disabled={!open || !p.onAnswer}
       onClick={() => p.onAnswer?.(a.value)}
       aria-label={`${a.label}${a.pc != null ? `, ${a.pc}% likely` : ""}${wins ? `, ${bet} wins ${wins}` : ""}${here.length ? `. ${crowd ? `${here.length} of you` : names}` : ""}${good ? ". Right" : ""}`}
-      className={`nd-press group/answer relative min-w-0 text-left focus-visible:outline-none ${flip ? "-ml-1" : "-mr-1"} ${four ? (tight ? "h-[66px]" : "h-[76px]") : tight ? "h-[94px]" : "h-[116px]"}`}
+      className={`nd-press group/answer relative min-w-0 text-left focus-visible:outline-none ${alone ? "col-span-2" : flip ? "-ml-1" : "-mr-1"} ${four ? (p.bet == null ? "h-[58px]" : tight ? "h-[66px]" : "h-[76px]") : tight ? "h-[94px]" : "h-[116px]"}`}
     >
       {/* Its ground, cut on the slant; what's on it isn't cut. */}
-      <span aria-hidden className="absolute inset-0 block overflow-hidden" style={{ clipPath: CUT[i % 2], background: a.team ? ground(a.team.color) : "var(--card)" }}>
+      <span aria-hidden className="absolute inset-0 block overflow-hidden" style={{ clipPath: alone ? undefined : CUT[i % 2], background: a.team ? ground(a.team.color) : a.tint ? ground(a.tint.replace("#", "")) : "var(--card)" }}>
         {mine && <i className={`absolute inset-0 bg-foreground/10 ${t ? "tb-out" : ""}`} style={t ? delay(TOLD.tag) : undefined} />}
-        {good && <i className={`tb-lit absolute inset-0 ${a.team ? "bg-foreground/15" : "bg-good/20"}`} style={delay(TOLD.tag + 160)} />}
+        {good && <i className={`tb-lit absolute inset-0 ${a.team || a.tint ? "bg-foreground/15" : "bg-good/20"}`} style={delay(TOLD.tag + 160)} />}
         {(mine || good) && <i className={`tb-rule absolute inset-x-0 top-0 h-[3px] ${flip ? "origin-right" : "origin-left"} ${good ? "bg-good" : "bg-foreground"}`} style={good ? delay(TOLD.tag + 160) : undefined} />}
         {/* eslint-disable-next-line @next/next/no-img-element -- ESPN's own picture of a player; one it hasn't got leaves his name */}
         {a.photo && <img src={a.photo} alt="" onError={(e) => (e.currentTarget.style.visibility = "hidden")} className={`absolute bottom-0 block max-w-none object-cover ${tight ? "size-[52px]" : "size-[68px]"} ${flip ? "right-0" : "right-2"}`} />}
@@ -345,7 +350,7 @@ function Side({ a, i, p, four, tight, crowd, here, mine, open, win }: { a: Table
           {a.n}
         </b>
       )}
-      {p.bet == null && !open && !crowd && !(t && a.n != null) && (
+      {p.bet == null && !open && !four && !crowd && !(t && a.n != null) && (
         <b aria-hidden data-side-count={here.length} className={`type-num tb-in absolute top-2 text-num-lead leading-none ${flip ? "right-3" : "right-5"}`}>
           {here.length}
         </b>
@@ -355,7 +360,7 @@ function Side({ a, i, p, four, tight, crowd, here, mine, open, win }: { a: Table
           <Piles here={here} tight={tight || four} told={!!t} />
         ) : (
           here.map((x, k) => {
-            const at = placed(k, here.length, four, tight);
+            const at = placed(k, here.length, four, tight, p.bet == null);
             return (
               <span key={`${x.who}${x.you ? x.bet : ""}`} data-chip-of={x.who} data-chip-you={x.you || undefined} data-chip-on={x.you && x.bet ? x.bet : undefined} data-bet-of={x.name} data-bet={x.bet ?? 0} data-to={a.value} className="absolute block" style={{ ...at.style, zIndex: x.you ? 20 : k + 1 }}>
                 <i className="absolute block rounded-[50%] bg-black/45" style={{ inset: "66% 0 -14% 0" }} />

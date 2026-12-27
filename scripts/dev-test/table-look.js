@@ -56,6 +56,8 @@ const COLOURS = ["#e86f9a", "#f2804b", "#8db85e", "#a78bea", "#42b7a4", "#d8a24a
     cdp.on("Page.screencastFrame", (f) => (frames.push({ t: f.metadata.timestamp, b: Buffer.from(f.data, "base64") }), void cdp.send("Page.screencastFrameAck", { sessionId: f.sessionId }).catch(() => {})));
     await cdp.send("Page.startScreencast", { format: "jpeg", quality: 90 });
   }
+  /** The parts of the night worth a clip: from when, till when. */
+  const parts = [];
   let n = 0;
   const shot = async (name) => page.screenshot({ path: path.join(out, `${String(++n).padStart(2, "0")}-${name}.png`) });
   all[0].send({ k: "start", ...listOf(kept.facts, kept.averages) });
@@ -63,6 +65,7 @@ const COLOURS = ["#e86f9a", "#f2804b", "#8db85e", "#a78bea", "#42b7a4", "#d8a24a
   for (let k = 0; k < rounds; k++) {
     await page.waitForSelector('[data-ask][data-phase="ask"]', { timeout: 120_000 });
     const from = Date.now();
+    parts.push([Date.now() / 1000 - 0.6, Infinity]);
     if (slow > 1) await page.evaluate(() => { window.__n = []; window.__on = true; let l = performance.now(); const f = (t) => { window.__n.push(t - l); l = t; if (window.__on) requestAnimationFrame(f); }; requestAnimationFrame(f); });
     const id = await page.locator("[data-ask]").getAttribute("data-ask");
     const values = Object.keys(all[0].s.calls.find((c) => c.id === id).body.odds);
@@ -81,6 +84,7 @@ const COLOURS = ["#e86f9a", "#f2804b", "#8db85e", "#a78bea", "#42b7a4", "#d8a24a
     await wait(500);
     if (slow <= 1) await shot(`shut-${k}`);
     await page.waitForSelector('[data-phase="closed"]', { state: "detached", timeout: 10_000 });
+    parts.at(-1)[1] = Date.now() / 1000 + 0.6;
     await wait(1_500);
     if (slow <= 1) await shot(`riding-${k}`);
     // Hurried on, as whoever runs it can: what came of it is told on the way.
@@ -88,6 +92,7 @@ const COLOURS = ["#e86f9a", "#f2804b", "#8db85e", "#a78bea", "#42b7a4", "#d8a24a
     all[0].send({ k: "skip" });
     if (await page.waitForSelector(`[data-came-of]`, { timeout: 60_000 }).then(() => true, () => false)) {
       const at = Date.now();
+      parts.push([at / 1000 - 0.7, at / 1000 + 5.6]);
       for (const [ms, name] of [[250, "back"], [700, "tag"], [1_150, "swept"], [1_900, "paid"], [2_350, "home"], [3_400, "row"], [4_900, "talk"]]) {
         await wait(Math.max(0, at + ms - Date.now()));
         if (slow <= 1) await shot(`${name}-${k}`);
@@ -104,7 +109,10 @@ const COLOURS = ["#e86f9a", "#f2804b", "#8db85e", "#a78bea", "#42b7a4", "#d8a24a
     const ffmpeg = path.join(dir, at, fs.readdirSync(path.join(dir, at)).find((x) => /^ffmpeg-/.test(x)));
     // At thirty a second: each moment has the last picture there was by then.
     const [a, z] = [frames[0].t, frames.at(-1).t], list = [];
-    for (let t = a, i = 0; t < z; t += 1 / 30) { while (i + 1 < frames.length && frames[i + 1].t <= t) i++; list.push(frames[i].b); }
+    // (A question's coming, and its being paid; not the plays between.)
+    for (let t = a, i = 0; t < z; t += 1 / 30) {
+      if (!parts.slice(-3).some(([x, y]) => t >= x && t <= y)) continue;
+      while (i + 1 < frames.length && frames[i + 1].t <= t) i++; list.push(frames[i].b); }
     const x = spawnSync(ffmpeg, ["-loglevel", "error", "-f", "image2pipe", "-c:v", "mjpeg", "-r", "30", "-i", "pipe:0", "-y", "-an", "-c:v", "libvpx", "-b:v", "1600k", "-crf", "12", path.join(out, "film.webm")], { input: Buffer.concat(list), maxBuffer: 1 << 29 });
     console.log(x.status === 0 ? `film: ${(z - a).toFixed(0)} s, ${frames.length} frames` : String(x.stderr));
   }

@@ -135,7 +135,9 @@ export function OpenLobby({ r, who, hidden, saying, card, along, onPeople, onOne
           <div className={`mx-4 mt-2.5 flex h-11 overflow-hidden rounded-[3px] bg-[#06080c]/55 ${quiet}`}>
             <button type="button" data-letters-small={letters} onClick={onLetters} aria-label={`This room’s letters are ${letters.split("").join(" ")}. Show them large`} className="nd-press flex min-w-0 flex-1 items-center gap-2.5 pl-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white">
               <b className="type-score gl-26 leading-none tracking-[.02em]">{letters}</b>
-              <span className="min-w-0 text-detail font-semibold leading-tight text-white/85">gameyourshow.com/play</span>
+              {/* (Where it goes in, on a phone with room for that: on a narrower one it ran under Send. The letters, tapped, say it.) */}
+              <span className="min-w-0 text-detail font-semibold leading-tight text-white/85 max-[409px]:hidden">gameyourshow.com/play</span>
+              <span className="min-w-0 text-detail font-semibold leading-tight text-white/85 min-[410px]:hidden">Room code</span>
             </button>
             <button type="button" data-send-lobby onClick={send} className="nd-press flex flex-none items-center gap-2 bg-white/[.16] px-3.5 text-row font-bold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white">
               {sent ? "Copied" : "Send"}

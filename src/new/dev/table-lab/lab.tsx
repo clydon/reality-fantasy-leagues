@@ -2,7 +2,7 @@
 
 // The table (../../sports/midgame/table.tsx) with every kind of question on it and everything that can come of one, for looking at: development only. scripts/dev-test/table-kinds.js draws them.
 //   ?i=win|lose|off|teams|players|four|trivia|friend|crowd|out   &p=ask|mine|closed|told
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Avatar } from "../../ui/bars";
 import { YouRow } from "../../../play/you-row";
@@ -26,6 +26,7 @@ const CASES: Record<string, Case> = {
   four: { lead: "Raiders’ ball, 3:41 to halftime", ask: "How does this drive end?", answers: FOUR, on: chips("a", ["c", "c", "a", "b"], [20, 20, 40, 10, 20]), told: { right: "a", fact: "Jeanty, 0:29", points: 63 }, note: "Touchdown. Mo had it too" },
   trivia: { lead: "Trivia 3 of 10", ask: "Who has more touchdown catches this season?", bet: null, answers: [{ value: "0", label: "Bowers", pc: null, n: "7" }, { value: "1", label: "Waddle", pc: null, n: "4" }], on: chips("1", ["0", "1", "0", "0"], [null]), told: { right: "0", fact: "", points: 0 }, note: "You said Waddle. 3 of you had it" },
   friend: { lead: "Rose’s call", ask: "Do they go for two if they score?", bet: null, answers: [{ value: "yes", label: "Yes", pc: null }, { value: "no", label: "No", pc: null }], on: chips("no", ["yes", "no", "no"], [null]), told: { right: "no", fact: "", points: 0 }, note: "Dev and Mo called it too" },
+  three: { lead: "Riley’s call", ask: "Who cries first tonight?", bet: null, answers: [{ value: "a", label: "Maximiliano Featherstone", pc: null }, { value: "b", label: "Jo", pc: null }, { value: "c", label: "Nobody at all", pc: null }], on: chips("a", ["a", "c", "b"], [null]), told: { right: "c", fact: "", points: 0 }, note: "Dev called it" },
   crowd: { lead: A, ask: Q, answers: YES, on: chips("yes", ["yes", "no", "yes", "yes", "no"], [40, 20, 20, 10, 20, 40], 59), told: { right: "yes", fact: "Touchdown, 0:29", points: 53 }, note: "There was a touchdown before halftime. 35 others had it too" },
   out: { lead: A, ask: Q, answers: YES, bet: 0, left: 0, words: "Out of points. This still counts", on: chips("yes", ["yes", "no"], [0, 20, 20]), told: { right: "yes", fact: "Touchdown, 0:29", points: 0 }, note: "There was a touchdown before halftime. Rose had it too" },
 };
@@ -41,7 +42,8 @@ export function Lab(p: { q: Record<string, string | undefined> }) {
 }
 function Drawn({ q }: { q: Record<string, string | undefined> }) {
   const c = CASES[q.i ?? "win"] ?? CASES.win;
-  const phase = (q.p ?? "ask") as TableProps["phase"];
+  const [phase, setPhase] = useState((q.p ?? "ask") as TableProps["phase"]);
+  useEffect(() => void ((window as { __tell?: () => void }).__tell = () => setPhase("told")), []);
   const you = c.on.find((x) => x.you);
   return (
     <div data-watch-along className="relative h-[620px] w-full overflow-hidden bg-background text-foreground">
