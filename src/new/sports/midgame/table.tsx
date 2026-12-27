@@ -26,6 +26,8 @@ export interface TableAnswer {
   /** How likely, in whole percent; null where nobody's said. */
   pc: number | null;
   team?: { id: string; abbr?: string | null; color?: string | null } | null;
+  /** Its side's own colour, where it isn't a team's: a tribe's. */
+  tint?: string | null;
   /** A player's picture. */
   photo?: string | null;
   /** Told, his number. */
@@ -285,6 +287,8 @@ function Side({ a, i, p, four, tight, crowd, here, mine, open, win }: { a: Table
   const good = !!t && a.value === right;
   const wrong = !!t && right != null && !good;
   const flip = i % 2 === 1;
+  /** The last of an odd number has the row to itself. */
+  const alone = four && !flip && i === p.answers.length - 1;
   const bet = p.bet ?? 0;
   const wins = a.pc != null && bet ? winOf(bet, a.pc) : null;
   const names = here.map((x) => (x.you ? "You" : `${x.name}${x.bet ? ` ${x.bet}` : ""}`)).join(", ");
@@ -301,12 +305,12 @@ function Side({ a, i, p, four, tight, crowd, here, mine, open, win }: { a: Table
       disabled={!open || !p.onAnswer}
       onClick={() => p.onAnswer?.(a.value)}
       aria-label={`${a.label}${a.pc != null ? `, ${a.pc}% likely` : ""}${wins ? `, ${bet} wins ${wins}` : ""}${here.length ? `. ${crowd ? `${here.length} of you` : names}` : ""}${good ? ". Right" : ""}`}
-      className={`nd-press group/answer relative min-w-0 text-left focus-visible:outline-none ${flip ? "-ml-1" : "-mr-1"} ${four ? (tight ? "h-[66px]" : "h-[76px]") : tight ? "h-[94px]" : "h-[116px]"}`}
+      className={`nd-press group/answer relative min-w-0 text-left focus-visible:outline-none ${alone ? "col-span-2" : flip ? "-ml-1" : "-mr-1"} ${four ? (p.bet == null ? "h-[58px]" : tight ? "h-[66px]" : "h-[76px]") : tight ? "h-[94px]" : "h-[116px]"}`}
     >
       {/* Its ground, cut on the slant; what's on it isn't cut. */}
-      <span aria-hidden className="absolute inset-0 block overflow-hidden" style={{ clipPath: CUT[i % 2], background: a.team ? ground(a.team.color) : "var(--card)" }}>
+      <span aria-hidden className="absolute inset-0 block overflow-hidden" style={{ clipPath: alone ? undefined : CUT[i % 2], background: a.team ? ground(a.team.color) : a.tint ? ground(a.tint.replace("#", "")) : "var(--card)" }}>
         {mine && <i className={`absolute inset-0 bg-foreground/10 ${t ? "tb-out" : ""}`} style={t ? delay(TOLD.tag) : undefined} />}
-        {good && <i className={`tb-lit absolute inset-0 ${a.team ? "bg-foreground/15" : "bg-good/20"}`} style={delay(TOLD.tag + 160)} />}
+        {good && <i className={`tb-lit absolute inset-0 ${a.team || a.tint ? "bg-foreground/15" : "bg-good/20"}`} style={delay(TOLD.tag + 160)} />}
         {(mine || good) && <i className={`tb-rule absolute inset-x-0 top-0 h-[3px] ${flip ? "origin-right" : "origin-left"} ${good ? "bg-good" : "bg-foreground"}`} style={good ? delay(TOLD.tag + 160) : undefined} />}
         {/* eslint-disable-next-line @next/next/no-img-element -- ESPN's own picture of a player; one it hasn't got leaves his name */}
         {a.photo && <img src={a.photo} alt="" onError={(e) => (e.currentTarget.style.visibility = "hidden")} className={`absolute bottom-0 block max-w-none object-cover ${tight ? "size-[52px]" : "size-[68px]"} ${flip ? "right-0" : "right-2"}`} />}
