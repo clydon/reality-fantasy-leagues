@@ -229,11 +229,12 @@ function WhoWith({ x, couch, open, onOpenChange, onChoose, onBack }: { onBack: R
     },
   ];
   const press = "nd-press relative flex min-w-0 overflow-hidden rounded-[4px] bg-background/45 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground";
+  // (Your couch and Public are drawn for a tile: across the width, by themselves, their pictures come down to its smaller one.)
   const button = (w: (typeof ways)[number], wide = false) => (
     <button key={w.id} type="button" data-with={w.id} onClick={() => onChoose(w.id)} className={`${press} ${wide ? "col-span-2 min-h-[84px] items-center" : "flex-col"}`}>
       <span aria-hidden className={`relative flex flex-none overflow-hidden ${w.id === "all" ? "" : "bg-secondary"} ${wide ? "w-[132px] self-stretch max-[359px]:w-[112px]" : "h-[128px] w-full pb-3"}`}>
         {w.id === "all" && <Halves g={x.game} />}
-        <span className={`relative flex w-full justify-center ${wide ? "items-center gap-1" : "items-end gap-1.5"} max-[359px]:[zoom:.84]`}>{w.picture}</span>
+        <span className={`relative flex w-full justify-center ${wide ? "items-center gap-1" : "items-end gap-1.5"} ${wide && w.id !== "room" ? "[zoom:.76] max-[359px]:[zoom:.64]" : "max-[359px]:[zoom:.84]"}`}>{w.picture}</span>
       </span>
       <span className={wide ? "min-w-0 flex-1 px-3.5 py-3" : "px-3 pb-3.5 pt-3"}>
         <b className="type-section block">{w.name}</b>

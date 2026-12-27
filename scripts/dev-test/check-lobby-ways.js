@@ -311,7 +311,7 @@ const outTo = (page) => page.waitForURL(/\/play#(join|start)-/, { timeout: 15000
       /** What /play leaves on the phone (src/play/keep.ts): a public lobby, and a friend's room. */
       const been = (rooms) => q.evaluate(([list, starts]) => {
         for (const k of Object.keys(localStorage)) if (/^gys-play:room|^gys\.with$/.test(k)) localStorage.removeItem(k);
-        for (const r of list) localStorage.setItem(`gys-play:room:${r.id}`, JSON.stringify({ key: "k", at: Date.now() - (r.ago ?? 10) * 60_000, mine: { answers: {}, told: [], behind: 0 }, was: true, ...r.is, game: { event: r.event, league: "football/nfl", mode: "live", teams: r.teams ?? [["Patriots", "002a5c"], ["Jets", "115740"]], starts } }));
+        for (const r of list) localStorage.setItem(`gys-play:room:${r.id}`, JSON.stringify({ key: "k", at: Date.now() - (r.ago ?? 10) * 60_000, mine: { answers: {}, told: [], behind: 0 }, was: true, ...r.is, game: { event: r.event, league: "football/nfl", mode: "live", teams: r.teams ?? [["Jets", "115740"], ["Patriots", "002a5c"]], starts } }));
         localStorage.setItem("gys-play:rooms", JSON.stringify(list.map((r) => r.id)));
       }, [rooms, Date.parse(JSON.parse(fs.readFileSync(CLOCK, "utf8")).at) - 3_600_000]);
       const lobby = { id: "lobbyone", event: pats, is: { open: true } };
@@ -361,6 +361,8 @@ const outTo = (page) => page.waitForURL(/\/play#(join|start)-/, { timeout: 15000
       check(/^rejoin the lobby/i.test(one[0][0] ?? "") && one[1] === "couch,room", "the sheet: going back is first, and Public isn't there twice", one);
       await been([lobby, { id: "KQRM", event: pats, ago: 40, is: { host: "Sam" } }]);
       const two = await sheet("back-sheet-two");
+      const cut = await q.locator('[data-with="couch"] > span:first-child').evaluate((e) => ((b) => [...e.querySelectorAll("img,svg")].filter((x) => ((r) => r.width && (r.left < b.left - 1 || r.right > b.right + 1))(x.getBoundingClientRect())).length)(e.getBoundingClientRect()));
+      check(cut === 0, "nobody's face cut on what's left", cut);
       check(/lobby/i.test(two[0][0] ?? "") && /Sam/i.test(two[0][1] ?? "") && two[1] === "couch", "two at once: the newest first, and what's left under them", two);
       await q.locator('[role=dialog] [data-rejoin-id="KQRM"]').click();
       await q.waitForURL(/\/play#/, { timeout: 15000 }).catch(() => {});

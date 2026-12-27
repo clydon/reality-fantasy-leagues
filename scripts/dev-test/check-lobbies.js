@@ -249,11 +249,11 @@ RUN.back = async (T) => {
   const t = tonight(-14);
   const mo = await guest(T, 1).lobby(t.game);
   const s = await page(T, t);
-  const door = async () => (await s.p.goto(`${T.site}/play`), await s.p.goto("about:blank"), await s.p.goto(`${T.site}/play`), await there(s.p, "[data-lobby]", 12_000), await wait(1_200));
+  const door = async () => (await s.p.goto(`${T.site}/play`), await s.p.goto(`${T.site}/play/away`), await s.p.goto(`${T.site}/play`), await there(s.p, "[data-lobby]", 12_000), await wait(1_200));
   await door();
   ok((await s.p.locator("[data-rejoin]").count()) === 0, "never been in one, and the pitch is there");
   await shot(s, "door-without");
-  await s.p.goto("about:blank");
+  await s.p.goto(`${T.site}/play/away`);
   await s.p.goto(`${T.site}/play#join-${t.event}`);
   if (await s.p.locator("[data-name]").count()) await s.p.locator("form button[type=submit], [data-bar]").first().click();
   ok(await there(s.p, "[data-open-lobby]", 12_000), "in the lobby");
@@ -275,6 +275,20 @@ RUN.back = async (T) => {
   ok(await there(s.p, `[data-lobby="${t.event}"]`, 12_000) && (await s.p.locator("[data-rejoin]").count()) === 0, "Leave, and it isn't pushed at them");
   await door();
   ok((await s.p.locator("[data-rejoin]").count()) === 0, "nor when the page is opened again");
+  // A room of friends, by the address the app's Rejoin has: straight in, and at the door on a phone that's never been in it.
+  await s.p.evaluate((e) => localStorage.setItem("gys.start", JSON.stringify([e, Date.now()])), t.event);
+  await s.p.goto(`${T.site}/play/away`);
+  await s.p.goto(`${T.site}/play#start-${t.event}`);
+  ok(await there(s.p, "[data-lobby][data-host]", 15_000), "a room of their own");
+  const code = new URL(s.p.url()).pathname.slice(1);
+  await door();
+  ok(/Your room\. Your place is kept/.test(await text(s.p, "[data-rejoin]")) && !(await s.p.locator("[data-found]:not([data-found=''])").count()), "its own words on the door, and its letters not there as well", await text(s.p, "[data-rejoin]"));
+  await shot(s, "door-back-room");
+  for (const [who, sel] of [[s, "[data-lobby][data-host]"], [await page(T, t, { name: "Kim" }), "[data-door]"]]) {
+    await who.p.goto(`${T.site}/play/away`);
+    await who.p.goto(`${T.site}/play#back-${code}`);
+    ok(await there(who.p, sel, 12_000), who === s ? "straight back into it" : "anybody else is at the door", who.p.url());
+  }
 };
 RUN.crowd = async (T) => {
   const t = tonight(-14);
