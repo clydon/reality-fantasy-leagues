@@ -6,6 +6,7 @@ import { useCallback, useContext, useEffect, useMemo, useState, type ReactNode }
 import { ChevronDown, MessageSquare, X } from "lucide-react";
 import { QUIZ, type Who } from "../../../rooms/src/protocol";
 import { hourOf } from "../board";
+import { useHere } from "../here";
 import { TABLE } from "../computers";
 import { Fields, Fit, Sheet, textScale } from "../parts";
 import { moreOf } from "./trivia";
@@ -52,6 +53,8 @@ export function OpenLobby({ r, who, hidden, saying, card, along, onPeople, onOne
   // ESPN's word on this phone, once it's here; till then, whoever was first in it.
   const teams: [string, string][] = r.facts?.sides.length === 2 ? r.facts.sides.map((s) => [s.short, s.color ?? ""]) : m.game.teams;
   const starts = r.facts?.starts ?? m.game.starts;
+  /** Signed in, there are the other ways to watch it under who's here, alone in it or not. */
+  const here = !!useHere();
   const [how, setHow] = useState(false);
   const [read, setRead] = useState(0);
   const [hops, setHops] = useState(0);
@@ -94,14 +97,17 @@ export function OpenLobby({ r, who, hidden, saying, card, along, onPeople, onOne
         <header className={`flex items-start justify-between gap-3 px-4 pt-[calc(12px+env(safe-area-inset-top,0px))] ${quiet}`}>
           <span className="min-w-0 flex-1">
             <h1 className="type-caption gl-22 truncate leading-none">{gameLine(teams)}</h1>
-            <button type="button" data-people-open onClick={onPeople} disabled={who.length < 2} className="nd-press relative mt-1.5 flex items-baseline gap-1 text-row font-semibold after:absolute after:-inset-x-2 after:-inset-y-2.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-white">
+            <button type="button" data-people-open onClick={onPeople} disabled={who.length < 2 && !here} className="nd-press relative mt-1.5 flex items-baseline gap-1 text-row font-semibold after:absolute after:-inset-x-2 after:-inset-y-2.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-white">
               {who.length > 1 ? (
                 <>
                   <b className="type-num gl-20 leading-none">{who.length}</b> here, open to everybody
                   <ChevronDown className="size-4 self-center" strokeWidth={2.75} aria-hidden />
                 </>
               ) : (
-                "Open to everybody"
+                <>
+                  Open to everybody
+                  {here && <ChevronDown className="size-4 self-center" strokeWidth={2.75} aria-hidden />}
+                </>
               )}
             </button>
           </span>

@@ -63,8 +63,8 @@ export const gameLine = (name: string, clock: string | null) => {
   return at ? `${name}, ${/^\d\w\w$/.test(at) ? `${at} quarter` : at.charAt(0).toLowerCase() + at.slice(1)}` : name;
 };
 
-/** Which of the two you chose for a game, so coming back goes straight in (`all`: everybody). */
-export type With = "couch" | "all";
+/** Which of the three you chose for a game, so coming back goes straight in (`room`: a private room of your own; `all`: everybody). */
+export type With = "couch" | "room" | "all";
 const KEY = "gys.with";
 const KEEP_MS = 36 * 3600_000;
 type Kept = Record<string, [With, number]>;
@@ -78,7 +78,7 @@ const store = () => {
 const read = (now: number): Kept => {
   try {
     const all = JSON.parse(store()?.getItem(KEY) ?? "{}") as Kept;
-    return Object.fromEntries(Object.entries(all).filter(([, v]) => Array.isArray(v) && (v[0] === "couch" || v[0] === "all") && now - v[1] < KEEP_MS));
+    return Object.fromEntries(Object.entries(all).filter(([, v]) => Array.isArray(v) && (v[0] === "couch" || v[0] === "room" || v[0] === "all") && now - v[1] < KEEP_MS));
   } catch {
     return {};
   }
@@ -89,6 +89,56 @@ export function chooseWith(event: string, who: With, now = Date.now()): void {
     store()?.setItem(KEY, JSON.stringify({ ...read(now), [event]: [who, now] }));
   } catch {
     // Not kept: it asks again.
+  }
+}
+
+// ---- a private room for a game (gameyourshow.com/play#start-<event>: src/play/room/start-this.tsx) ----
+
+/** Where your own room for a game is: the one this phone has open for it, or a new one. */
+export const roomHref = (event: string) => `/play#start-${event}`;
+/** That a room for this game was asked for here, by a tap of the person's own. The address alone opens nothing: on somebody else's page it would open rooms in a visitor's name, and one home
+ *  has so many a day. This is on our own address's storage, where no other site can write, and it's good for one room, on that game, for as long as a slow phone takes to get there. */
+const ASKED = "gys.start";
+const ASKED_MS = 90_000;
+export function askRoom(event: string, now = Date.now()): void {
+  try {
+    store()?.setItem(ASKED, JSON.stringify([event, now]));
+  } catch {
+    // Not kept: the page asks for the tap itself.
+  }
+}
+export function askedRoom(event: string, now = Date.now()): boolean {
+  try {
+    const x = JSON.parse(store()?.getItem(ASKED) ?? "null") as unknown;
+    return Array.isArray(x) && x[0] === event && typeof x[1] === "number" && now >= x[1] && now - x[1] < ASKED_MS;
+  } catch {
+    return false;
+  }
+}
+/** Used: a reload, or a second page, opens nothing by itself. */
+export function usedRoom(): void {
+  try {
+    store()?.removeItem(ASKED);
+  } catch {
+    // Nothing was kept.
+  }
+}
+
+/** Whether there's anybody on a couch with them, for the rooms' own page, which asks our server nothing: with nobody there's no couch to offer. */
+const COUCH = "gys.couch";
+export const keptCouch = (): boolean => {
+  try {
+    return store()?.getItem(COUCH) === "1";
+  } catch {
+    return false;
+  }
+};
+export function keepCouch(is: boolean): void {
+  try {
+    if (is) store()?.setItem(COUCH, "1");
+    else store()?.removeItem(COUCH);
+  } catch {
+    // Not kept.
   }
 }
 

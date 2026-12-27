@@ -23,7 +23,8 @@ import { panelThreads, useAmount, useSilenced } from "../ui/reddit-panel";
 import { useRedditPacer, useRedditTalk } from "../ui/reddit-pacer";
 import { Talk, type TalkLine } from "../ui/talk";
 import { Here, lastHeard, type CouchDoor, type InIt } from "../ui/here";
-import { lobbyTime, useEverybody } from "./lobbies";
+import { teamKeyOf } from "@/lib/sports/team-badge";
+import { lobbyTime, useElsewhere } from "./lobbies";
 import { couchDoor } from "../ui/couch-door";
 import { sayAlone, unsayAlone, useAloneRoom } from "./alone";
 import { EndedPlate, useGameLetters, useRoomLook } from "./letters";
@@ -2078,7 +2079,14 @@ function LiveChat(p: {
   useOnGame(p.league, p.room, p.event, () => ({ clock: p.live || !Number.isFinite(p.moment) ? null : p.moment, running: p.running, told: p.live && p.asOf != null && Date.now() - p.asOf < TOLD_MS }));
   // As of the poll's last answer, every 5 s.
   const wall = roomRead.dataUpdatedAt;
-  const everybody = useEverybody(p.league, p.event, !p.over && lobbyTime(p.eventAt, nowT));
+  // (The clock isn't said on it: the score here may be held.)
+  const elsewhere = useElsewhere(
+    !p.over && lobbyTime(p.eventAt, nowT) && p.sides.length === 2 ? { id: p.event, league: p.league, at: Date.parse(p.eventAt!), moment: "on", clock: null, away: sideOf(p.sides.find((s) => !s.home) ?? p.sides[0]), home: sideOf(p.sides.find((s) => s.home) ?? p.sides[1]) } : null,
+    (room?.here ?? []).filter((h) => !h.guest && h.agoMs < PRESENT_MS).map((h) => ({ userId: h.userId, name: h.name }))
+  );
+  function sideOf(s: Side) {
+    return { id: s.id, name: s.short, abbr: (s.abbr ?? s.short).slice(0, 4), color: s.color, key: teamKeyOf(p.league, s.id) };
+  }
   const inHere = (room?.here ?? []).map((h): InIt => ({ ...placeOf(h), guest: h.guest && letters.row(h.userId) }));
   function placeOf(h: NonNullable<RoomChat["here"]>[number]): InIt {
     if (h.agoMs >= PRESENT_MS) return { id: h.userId, name: h.name, ...(h.live || h.running ? { state: "lost", where: lastHeard(h.agoMs) } : { state: "paused", where: "paused" }) };
@@ -2211,6 +2219,7 @@ function LiveChat(p: {
 
   return (
     <>
+      {elsewhere?.sheet}
       <Seam
         split={typeof sp.stop === "number" ? sp.stop : 0.3}
         onKeep={(v, px) => {
@@ -2250,7 +2259,7 @@ function LiveChat(p: {
           mine: yourTeam ? subredditOf(p.league, yourTeam.abbreviation) : null,
         }}
         onPanel={p.mid.setPanel}
-        left={<Here on="game" missed={p.mid.missed} here={[...inHere, ...letters.away(inHere.map((h) => h.id))]} door={p.door} known={p.just || !p.room || !!room || !!p.ended} letters={letters.on} onLeave={p.onLeave} everybody={p.onLeave || p.ended ? null : everybody} />}
+        left={<Here on="game" missed={p.mid.missed} here={[...inHere, ...letters.away(inHere.map((h) => h.id))]} door={p.door} known={p.just || !p.room || !!room || !!p.ended} letters={letters.on} onLeave={p.onLeave} elsewhere={p.onLeave || p.ended ? null : elsewhere} />}
         // (A guest puts nothing in front of the couch, and there's nothing left to add to once they're out.)
         finder={
           p.onLeave || p.ended

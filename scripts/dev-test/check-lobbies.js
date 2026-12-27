@@ -6,6 +6,8 @@
 //
 //   off      with the switch off the door's as it is without, to the letter
 //   door     every game on tonight, the nearest large, who's in it, and no score; the letters still first and still work
+//   own      a private room by its game's own link (/play#start-<event>): the address opens none; a tap of ours opens one, and one only, by a reload, Back and Forward or asking again; somebody on
+//            another phone by what's sent; out to everybody and back into it; closed; and no rooms left, no signal, no such game
 //   alone    the first in: four bots, trivia, and the second takes a bot's place; close it and open it, the same seat
 //   along    the five to play along with: each opened, picked, seen in the row; nobody else's till it begins
 //   crowd    sixty-four of them before it starts, on a phone of each size
@@ -28,7 +30,7 @@ const { subredditOf } = jiti("../../src/lib/sports/subreddits.ts");
 
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
-const PARTS = (args.find((a) => !a.startsWith("--")) ?? "off,door,alone,along,crowd,live,talk,foot,numbers,seats,end").split(",");
+const PARTS = (args.find((a) => !a.startsWith("--")) ?? "off,door,own,alone,along,crowd,live,talk,foot,numbers,seats,end").split(",");
 const SHOTS = arg("shots", null) && path.resolve(arg("shots"));
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 const [W, H] = arg("size", "412x760").split("x").map(Number);
@@ -43,7 +45,7 @@ const NAMES = "Priya BigTuna Marcus Jo Nell Ines Kofi Lena Omar Tess Andre Mina 
 const ANIMALS = "dog cat fox bear panda koala tiger lion cow pig frog monkey rabbit mouse wolf owl penguin raccoon horse dragon hedgehog sloth otter octopus zebra moose bison beaver parrot shark whale dolphin turtle bee crab".split(" ");
 const COLOURS = ["#e8b33f", "#8db85e", "#f2804b", "#5089c9", "#a76bb0", "#e86f9a", "#cfc8bb"];
 const guest = (T, i, more) => new Phone(T.r, { ip: `10.${50 + (i >> 8)}.${i & 255}.9`, name: `${NAMES[i % NAMES.length]}${i >= NAMES.length ? " " + (Math.floor(i / NAMES.length) + 1) : ""}`, animal: ANIMALS[(i * 3) % ANIMALS.length], colour: COLOURS[(i * 3) % COLOURS.length], ...more });
-const thrown = (s) => s.errors.filter((e) => !/ERR_FAILED|nowhere|status of [45]\d\d/.test(e)).join(" / ");
+const thrown = (s) => s.errors.filter((e) => !/ERR_FAILED|ERR_INTERNET_DISCONNECTED|nowhere|\/api\/party\/|status of [45]\d\d/.test(e)).join(" / ");
 
 /** ESPN's numbers for the season, asked from here once: it turns away a browser that says it's automatic. */
 const kept = new Map();
@@ -536,6 +538,114 @@ RUN.numbers = async (T) => {
   await s.p.keyboard.press("Escape");
   await tap(s.p, "[data-your-night]");
   await sheetShot(s, "[data-night]", "num-night");
+};
+RUN.own = async (T) => {
+  const t = tonight(20);
+  const s = await page(T, t);
+  const p = s.p;
+  let opens = 0;
+  p.on("request", (r) => r.method() === "POST" && /\/open(\?|$)/.test(r.url()) && opens++);
+  /** Letters asked about that found nobody: five in ten minutes and a home's shut out of its own rooms for one. */
+  const wrong = [];
+  p.on("response", (r) => /\/look\//.test(r.url()) && !r.ok() && wrong.push(`${r.status()} ${r.url()}`));
+  p.on("websocket", (w) => w.on("socketerror", (e) => wrong.push(`${w.url()} ${e}`)));
+  const link = `${T.site}/play#start-${t.event}`;
+  const code = () => p.locator("[data-lobby][data-host]").count().then((n) => (n ? /\/([A-Z]{4})$/.exec(p.url())?.[1] : null));
+  /** As the app's sheet leaves it (src/lib/sports/lobbies.ts, src/lib/party.ts). */
+  const asked = (event) => p.evaluate((e) => localStorage.setItem("gys.start", JSON.stringify([e, Date.now()])), event);
+  // The address and nothing else, as somebody else's page would have it.
+  await p.goto(link);
+  await p.reload();
+  ok(await there(p, '[data-bar="start-this"]', 12_000), "the address by itself asks for a tap");
+  await wait(1_500);
+  ok(opens === 0, "and opens nothing", opens);
+  await looked(s, "Start it");
+  await shot(s, "own-link");
+  // From our own sheet, signed in.
+  await p.evaluate(() => (localStorage.setItem("gys-play:who", JSON.stringify({ id: "zt-sam", name: "Sam", face: "", colour: "#f2804b" })), localStorage.setItem("gys.couch", "1"), localStorage.setItem("gys.lobbies", String(Date.now()))));
+  await asked(t.event);
+  await p.reload();
+  ok(await there(p, "[data-lobby][data-host]", 15_000), "a tap on our sheet: straight into a room of their own");
+  const mine = await code();
+  ok(!!mine && opens === 1, "with its letters in the address", `${p.url()} ${opens}`);
+  ok((await p.evaluate(() => localStorage.getItem("gys.start"))) === null, "the tap's used");
+  ok((await p.locator('[data-bar="send"]').isVisible()) && (await p.locator("[data-letters]").getAttribute("data-letters")) === mine, "the letters, and Send code");
+  await looked(s, "the room");
+  await shot(s, "own-room");
+  await p.reload();
+  ok(await there(p, "[data-lobby][data-host]", 15_000), "a reload");
+  ok((await code()) === mine && opens === 1, "the same room", `${await code()} ${opens}`);
+  await p.goBack();
+  await wait(800);
+  await p.goForward();
+  ok(await there(p, "[data-lobby][data-host]", 15_000), "Back, and Forward");
+  ok((await code()) === mine && opens === 1, "the same room", `${await code()} ${opens}`);
+  for (const how of ["with the tap", "without"]) {
+    if (how === "with the tap") await asked(t.event);
+    await p.goto(link);
+    ok(await there(p, "[data-lobby][data-host]", 15_000), `Watch along again, ${how}`);
+    ok((await code()) === mine && opens === 1, "the same room", `${await code()} ${opens}`);
+  }
+  // Whoever they send it to.
+  const dad = await page(T, t, { name: null });
+  await dad.p.goto(`${T.site}/${mine}`);
+  await dad.p.waitForSelector('[data-door="found"] [data-bar="join"]:not([disabled])', { timeout: 15_000 });
+  await dad.p.locator("[data-name]").first().fill("Dev");
+  await shot(dad, "own-sent");
+  await tap(dad.p, '[data-bar="join"]');
+  ok(await there(dad.p, '[data-lobby="2"]', 12_000), "a stranger by what's sent: in");
+  await shot(dad, "own-invited");
+  await tap(dad.p, "[data-people-open]");
+  await wait(400);
+  ok((await dad.p.locator("[data-elsewhere]").count()) === 0, "with nothing about anywhere else");
+  // Out to everybody, and back.
+  await tap(p, "[data-tools]");
+  ok(await there(p, "[data-tools-sheet] [data-elsewhere]"), "the room's own menu has the other two");
+  ok((await p.locator("[data-elsewhere-to]").evaluateAll((els) => els.map((e) => e.dataset.elsewhereTo).join())) === "couch,all", "your couch, and everybody");
+  await p.locator("[data-elsewhere]").evaluate((e) => e.scrollIntoView({ block: "end" }));
+  await looked(s, "its menu");
+  await shot(s, "own-menu");
+  await tap(p, '[data-elsewhere-to="all"]');
+  ok(await there(p, "[data-open-lobby]", 15_000), "Everybody: the public one", p.url());
+  await tap(p, "[data-people-open]");
+  ok(await there(p, '[data-elsewhere-to="room"]'), "which has the way back to theirs");
+  await shot(s, "own-public-menu");
+  await tap(p, '[data-elsewhere-to="room"]');
+  ok(await there(p, "[data-lobby][data-host]", 15_000), "back into their own");
+  ok((await code()) === mine && opens === 1, "the same one", `${await code()} ${opens}`);
+  // Closed by its host: another's a tap, and never by itself.
+  await tap(p, "[data-tools]");
+  await tap(p, "[data-close-room]");
+  await wait(200);
+  await tap(p, "[data-close-room]");
+  await wait(1_200);
+  await p.goto(link);
+  await p.reload();
+  ok(await there(p, '[data-bar="start-this"]', 12_000), "closed: it asks");
+  ok(/closed/i.test(await text(p, "[data-page]")) && opens === 1, "and says so", await text(p, "[data-page]"));
+  await shot(s, "own-closed");
+  // The day's rooms gone, no signal, and no such game.
+  await p.route(/\/open(\?|$)/, (r) => r.fulfill({ status: 429, headers: { "access-control-allow-origin": "*" }, json: { why: "lots" } }));
+  await tap(p, '[data-bar="start-this"]');
+  ok(await there(p, "[data-page='Not just now'] [data-bar='audience']"), "no more today: said, with the bots to play");
+  await looked(s, "no more rooms");
+  await shot(s, "own-lots");
+  await p.unroute(/\/open(\?|$)/);
+  await p.goto(`${T.site}/play#start-999999999`);
+  await p.reload();
+  ok(await there(p, "[data-page='That one isn\u2019t on'] [data-bar='act']", 12_000), "a game that's over, or never was: said, with another to pick");
+  await shot(s, "own-gone");
+  await p.goto(link);
+  await p.reload();
+  await there(p, '[data-bar="start-this"]', 12_000);
+  await p.context().setOffline(true);
+  await tap(p, '[data-bar="start-this"]');
+  ok(await there(p, "[data-page='No signal'] [data-bar='act']", 12_000), "no signal: said, and tried again by a tap");
+  await shot(s, "own-dark");
+  await p.context().setOffline(false);
+  await tap(p, "[data-bar='act']");
+  ok(await there(p, "[data-lobby][data-host]", 15_000), "and then it opens", wrong.join("; "));
+  ok(wrong.length <= 1, "one wrong guess at the most in all of that", wrong.join("; "));
 };
 RUN.seats = async (T) => {
   const t = tonight(-14);

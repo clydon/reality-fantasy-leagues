@@ -472,7 +472,7 @@ export function HostBar({ here, lost, asks, g, onPeople }: { here: number; lost:
 }
 
 export type Tab = "points" | "here";
-export function NightSheet({ open, tab, onTab, onClose, g, now, me, room, host, fresh, onOne, onId, onOutAll, onEnd, onWatching, along }: { /** Somebody on the table, you and the computers too. */ onId: (id: string) => void; /** What you're playing along with, and how it's going. */ along?: ReactNode; open: boolean; tab: Tab; onTab: (t: Tab) => void; onClose: () => void; g: Together; now: number; me: Me | null; room: Room; host: boolean; fresh: Who[]; onOne: (w: Who) => void; onOutAll: () => void; onEnd: () => void; /** Live: how far behind your television is. */ onWatching?: () => void }) {
+export function NightSheet({ open, tab, onTab, onClose, g, now, me, room, host, fresh, onOne, onId, onOutAll, onEnd, onWatching, along, elsewhere }: { /** The other ways to watch it. */ elsewhere?: ReactNode; /** Somebody on the table, you and the computers too. */ onId: (id: string) => void; /** What you're playing along with, and how it's going. */ along?: ReactNode; open: boolean; tab: Tab; onTab: (t: Tab) => void; onClose: () => void; g: Together; now: number; me: Me | null; room: Room; host: boolean; fresh: Who[]; onOne: (w: Who) => void; onOutAll: () => void; onEnd: () => void; /** Live: how far behind your television is. */ onWatching?: () => void }) {
   const [ending, setEnding] = useState(false);
   const m = g.link.s.meta!;
   const seen = new Map(room.who.map((w) => [w.id, seenOf(w, room.at)]));
@@ -520,6 +520,7 @@ export function NightSheet({ open, tab, onTab, onClose, g, now, me, room, host, 
             </div>
           )}
           <Everyone room={room} fresh={fresh} onOne={onOne} onOutAll={host ? onOutAll : undefined} />
+          {elsewhere}
           {host &&
             !g.ended &&
             (ending ? (

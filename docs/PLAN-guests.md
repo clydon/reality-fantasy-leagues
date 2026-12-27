@@ -431,6 +431,16 @@ Each tried (`tests/lobbies.test.js`, `lobbies-talk.test.js`, `rooms-night.test.j
 - **One ask a page, never one a game.** The edge keeps it ten seconds, and this machine asks Cloudflare at most once in ten seconds while anybody's looking, once a minute while there are none, and never when nobody is.
 - **On a development PC** it says none, unless `ROOMS_URL` is a local Worker's address and `ROOMS_ON_FILE` a file that's there.
 
+**Three ways, the nearest first** (the user, 2026-12-26: "Shouldn't there be a third option to create a private room?"): your couch, a private room, everybody (`src/new/sports/lobbies.tsx`). With
+nobody on a couch with you it's the last two.
+
+- **`/play#start-<event>`** (`src/play/room/start-this.tsx`) is a private room for that game: the one this phone has open for it (`keep.ts` `ownRoom`), else a new one, with nothing asked.
+- **The address by itself opens nothing.** It has to be a tap of the person's own: on our sheet, which leaves word in our own address's storage (`askRoom`: that game, one room, 90 seconds), or
+  Start it on the page. So somebody else's page, a preview or a reload can't use up a home's rooms for the day.
+- **Remembered** (`gys.with`) it goes back in without that word, so once their room's closed it asks before it opens another.
+- **From inside:** "Watch with somebody else" is under who's here in the couch's watch along (the same sheet), in a private room's own menu (for whoever started it, signed in) and under who's here
+  in a public one (`src/play/room/elsewhere.tsx`). Whoever comes by the letters sees none of it.
+
 ### What it takes of the free day
 
 Counted on the real code with `scripts/dev-test/lobby-cost.js`: a hundred people from half an hour before a game to its end, two in three answering, one in five talking, phones locked and
