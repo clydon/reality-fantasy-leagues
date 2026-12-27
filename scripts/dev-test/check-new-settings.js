@@ -606,7 +606,6 @@ function check(ok, what, detail = "") {
       check(/Forgot it\? (Ask for a new one|Email me a link)/.test(await pg.locator("[data-password-forgot]").innerText()), "Forgot it?: no dead end while signed in", await pg.locator("[data-password-forgot]").innerText());
       await pg.locator("#pw-current").fill("not-my-password");
       await pg.locator("#pw-next").fill("zt-pass-67890");
-      await pg.locator("#pw-again").fill("zt-pass-67890");
       await a.sheet.getByRole("button", { name: /^Change password$/ }).click();
       await a.sheet.getByRole("alert").waitFor();
       check(/isn't your password/.test(await a.sheet.getByRole("alert").innerText()), "a wrong password now: refused in plain words");
@@ -620,7 +619,6 @@ function check(ok, what, detail = "") {
       await row("password").click();
       await pg.locator("#pw-current").fill("zt-pass-67890");
       await pg.locator("#pw-next").fill(PASSWORD);
-      await pg.locator("#pw-again").fill(PASSWORD);
       await a.sheet.getByRole("button", { name: /^Change password$/ }).click();
       await a.sheet.waitFor({ state: "hidden" }).catch(() => {});
       const back = await fetch(BASE + "/api/auth/sign-in/username", { method: "POST", headers: { "content-type": "application/json", origin: BASE }, body: JSON.stringify({ username: "zt_nd_alexz", password: PASSWORD }) });

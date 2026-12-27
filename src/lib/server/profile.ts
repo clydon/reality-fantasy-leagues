@@ -70,6 +70,8 @@ export interface Profile {
     username: string | null;
     /** Your real email (never a username-only account's stand-in). */
     email: string | null;
+    /** They've opened the letter sent to it. */
+    emailConfirmed: boolean;
     /** You sign in with a password (so Change password makes sense). */
     password: boolean;
     /** Google sign-in: whether it's set up here, and whether your account is linked to a Google one. */
@@ -81,7 +83,7 @@ export interface Profile {
 export async function readProfile(user: SessionUser): Promise<Profile> {
   const [{ rows }, { rows: first }, notify, near] = await Promise.all([
     pool.query(
-      `SELECT u.username, u.name, u.email, s.colour, s.face, COALESCE(s.show_results_immediately, false) AS immediate, COALESCE(s.hide_sports_scores, true) AS sports_hidden, ${ownSwitches("u.id")} AS own_scores, COALESCE(s.reddit_swearing, false) AS reddit_swearing, COALESCE(s.reddit_names_hidden, false) AS reddit_names_hidden,
+      `SELECT u.username, u.name, u.email, u."emailVerified" AS confirmed, s.colour, s.face, COALESCE(s.show_results_immediately, false) AS immediate, COALESCE(s.hide_sports_scores, true) AS sports_hidden, ${ownSwitches("u.id")} AS own_scores, COALESCE(s.reddit_swearing, false) AS reddit_swearing, COALESCE(s.reddit_names_hidden, false) AS reddit_names_hidden,
               (EXTRACT(EPOCH FROM p.updated_at) * 1000)::bigint AS picture,
               EXISTS (SELECT 1 FROM account a WHERE a."userId" = u.id AND a."providerId" = 'credential') AS password,
               EXISTS (SELECT 1 FROM account a WHERE a."userId" = u.id AND a."providerId" = 'google') AS google
@@ -121,6 +123,7 @@ export async function readProfile(user: SessionUser): Promise<Profile> {
     account: {
       username: (r.username as string | null) ?? null,
       email: realEmail(r.email as string) ?? null,
+      emailConfirmed: !!r.confirmed,
       password: !!r.password,
       google: { available: googleOn(), linked: !!r.google },
     },

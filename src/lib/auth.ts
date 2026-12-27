@@ -1,10 +1,11 @@
 import { letter } from "@/lib/server/letter";
 import { betterAuth } from "better-auth";
-import { APIError } from "better-auth/api";
+import { APIError, getOAuthState } from "better-auth/api";
 import { username, admin } from "better-auth/plugins";
 import { previewSession } from "./preview-session";
 import { isPlaceholderEmail } from "@/lib/no-email";
 import { signupModeOf } from "@/lib/signups";
+import { googleTakesOver } from "@/lib/server/google-join";
 import { pool as authPool } from "@/lib/server/pool";
 import { NAME_WONT, nameWontDo } from "@/lib/server/typed";
 
@@ -67,6 +68,14 @@ export const auth = betterAuth({
   // the limit protects nothing there; everywhere else it stays as it is.
   ...(process.env.PREVIEW_SERVICE === "1" ? { rateLimit: { customRules: { "/sign-in/username": false as const } } } : {}),
   user: {
+    // Asked just before a Google sign-in is joined to an account here that has its address (and it refuses if this throws, so nothing's joined that wasn't put right first). Settings' own Link Google
+    // comes by here too: that's somebody signed in, adding a way in to their own account, and nothing of theirs goes.
+    async validateUserInfo({ user, source }) {
+      if (source.action !== "link-account" || source.oauth?.providerId !== "google") return;
+      if ((await getOAuthState())?.link) return;
+      if (!user.id || !user.email || user.emailVerified !== true) return { error: "account_not_linked" };
+      await googleTakesOver(user.id, user.email);
+    },
     additionalFields: {
       // Early access gate (db/migrations/0058_user_approval.sql): `input: false` keeps a signup
       // request from setting this itself -- only an admin's Let in (raw SQL, see
@@ -114,14 +123,15 @@ export const auth = betterAuth({
   // allowDifferentEmails: Settings' Link Google (docs/PLAN-new-design.md step 15 part 1) links a Google sign-in to the
   // account you're signed in to even when its email isn't the account's: a username-only account has no real email to
   // match. It only applies to that signed-in link; signing in with Google still finds an account by its own Google link.
-  account: { encryptOAuthTokens: true, accountLinking: { allowDifferentEmails: true } },
+  // requireLocalEmailVerified: off, since an account whose address was never confirmed is put right as it's joined (validateUserInfo above), where Better Auth would only turn its owner away.
+  account: { encryptOAuthTokens: true, accountLinking: { allowDifferentEmails: true, requireLocalEmailVerified: false } },
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 8,
     // An email's optional here (for a password that's forgotten), so one that isn't confirmed yet keeps nobody out: while this was on, giving one
     // shut the door on you till its letter came, and leaving it blank let you straight in (somebody was stuck at it, 2026-12-27). What an address
-    // on its own may do still waits until it's confirmed: claim an invite that was sent to it (server/invites.ts). Before Google sign-in goes on:
-    // it joins a Google account to one here with the same email, so one that was never confirmed has to be put right first (docs/BACKLOG.md).
+    // on its own may do still waits until it's confirmed: claim an invite that was sent to it (server/invites.ts). Google
+    // joins one here with the same email, which is put right first where it was never confirmed (server/google-join.ts).
     requireEmailVerification: false,
     // Set from an email: every phone that was signed in is out, since it may be somebody getting another person out of their account. This one signs
     // in after (server/new-password.ts). Changed in Settings, knowing the old one, the others stay.
@@ -151,16 +161,7 @@ export const auth = betterAuth({
       // Pre-verified by the databaseHooks above -- this shouldn't fire for one, but matches
       // sendResetPassword's own guard rather than assuming that always holds.
       if (isPlaceholderEmail(user.email)) return;
-      await sendAuthEmail({
-        to: user.email,
-        subject: "Confirm your email",
-        ...letter({
-          lines: [`Hi ${user.name},`, "You’re in already. This tells us the address is yours, for the day you forget your password."],
-          button: "Confirm my email",
-          url,
-          small: ["Didn’t make an account at Game Your Show? Leave this, and nothing happens."],
-        }),
-      });
+      await sendConfirmLetter(user, url);
     },
   },
   plugins: [
@@ -178,6 +179,20 @@ export const auth = betterAuth({
     ...(process.env.NODE_ENV !== "production" || process.env.PREVIEW_SERVICE === "1" ? [previewSession()] : []),
   ],
 });
+
+/** The letter that asks whether an address is theirs: as an account's made, and from Settings (server/my-email.ts). */
+export async function sendConfirmLetter(user: { name: string; email: string }, url: string) {
+  await sendAuthEmail({
+    to: user.email,
+    subject: "Confirm your email",
+    ...letter({
+      lines: [`Hi ${user.name},`, "You’re in already. This tells us the address is yours, for the day you forget your password."],
+      button: "Confirm my email",
+      url,
+      small: ["Didn’t make an account at Game Your Show? Leave this, and nothing happens."],
+    }),
+  });
+}
 
 // Dev-mode fallback: without a real RESEND_API_KEY, reset links are logged to the server
 // console instead of emailed -- lets the whole flow be exercised locally with zero external

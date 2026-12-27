@@ -92,6 +92,22 @@ test("a username somebody has already: the same name with their color beside it,
   assert.equal(new Set(W.usernamesFor("x".repeat(40), "Orchid")).size, 6);
 });
 
+test("a username is what's typed, put right: capitals kept, and what can't be in one gone", () => {
+  const U = jiti("../src/lib/usernames.ts");
+  const put = { Theo: "Theo", "Theo B": "TheoB", "Theo ": "Theo", "José": "Jose", "Mary-Kate": "MaryKate", "J.R._1": "J.R._1", "@theo": "theo", "rose@example.com": "rose", "Søren": "Soren", "李": "", "🦉 Jo": "Jo", "!!!": "", Mo: "Mo" };
+  for (const [typed, is] of Object.entries(put)) assert.equal(U.usernameFrom(typed), is, typed);
+  assert.equal(U.usernameFrom("Maximilian Alexander"), "MaximilianAlexa", "as long as friends see it, and no longer");
+  assert.equal(U.usernameFrom("x".repeat(40), 30).length, 30, "one from before there was a most still signs in");
+  // Put right twice is the same: what's in the box is what's sent.
+  for (const is of Object.values(put)) assert.equal(U.usernameFrom(is), is);
+});
+
+test("somebody's already: another that's near it, that could be one, and that fits", () => {
+  const U = jiti("../src/lib/usernames.ts");
+  assert.deepEqual(U.othersLike("Theo").slice(0, 2), ["Theo2", "Theo3"]);
+  for (const n of ["Theo", "Mo", "J", "MaximilianAlexa", "J.R._1"]) for (const o of U.othersLike(n)) assert.match(o, /^[A-Za-z0-9_.]{3,15}$/, `${n}: ${o}`);
+});
+
 test("a face with nothing drawn on it: the name's first letter, an emoji whole", () => {
   const { initialOf } = jiti("../src/lib/people.ts");
   assert.deepEqual(["mo", " Sam", "é", "🦉 Jo", "李", ""].map(initialOf), ["M", "S", "É", "🦉", "李", ""]);
