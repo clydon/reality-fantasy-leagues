@@ -80,14 +80,23 @@ export function useWentBack(done: () => void) {
     fn.current = done;
   });
   useEffect(() => {
-    const page = () => new URL(window.location.href).searchParams.get("page");
-    const here = page();
+    const here = pageIn();
     if (!here) return;
-    const on = () => page() !== here && fn.current();
-    // (Ahead of Next's own: it takes the page down inside the popstate, and this with it, before its turn.)
-    window.addEventListener("popstate", on, true);
-    return () => window.removeEventListener("popstate", on, true);
+    hearLeaving();
+    const on = () => pageIn() !== here && fn.current();
+    leavings.add(on);
+    return () => void leavings.delete(on);
   }, []);
+}
+const pageIn = () => new URL(window.location.href).searchParams.get("page");
+const leavings = new Set<() => void>();
+let hears = false;
+/** Its ear for a pop: put on once, with the app's own first effects (nav.tsx NavMotion), and so ahead of Next's router, which takes the page down inside the popstate. A listener of the page's
+ *  own came after that one, and was gone before its turn (ui/sheet-history.ts hearSteps: Chrome calls a window's in the order they were added). */
+export function hearLeaving() {
+  if (hears) return;
+  hears = true;
+  window.addEventListener("popstate", () => [...leavings].forEach((on) => on()), true);
 }
 
 const noop = () => () => {};

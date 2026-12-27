@@ -217,9 +217,12 @@ const outTo = (page) => page.waitForURL(/\/play#(join|start)-/, { timeout: 15000
       for (const [way, leave] of [["its X", () => p.locator('[data-sport-live-top] button[aria-label="Close"]').click()], ["Back", () => p.goBack()]]) {
         await p.locator("[data-sport-live-top]").waitFor({ timeout: 30000 });
         await p.waitForTimeout(1500);
+        const trail = () => p.evaluate(() => navigation.entries().map((e) => `${e.index === navigation.currentEntry.index ? ">" : ""}${new URL(e.url).search.slice(0, 12) || new URL(e.url).pathname}`).join(" "));
+        const before = await trail();
         await leave();
         await p.waitForFunction(() => !/page=live/.test(location.href), null, { timeout: 10000 }).catch(() => {});
         await p.waitForTimeout(1200);
+        console.log(`  ${way}: ${before}  then  ${await trail()}`);
         const on = await p.evaluate(async () => {
           const c = (await (await fetch("/api/me/home")).json()).couches[0].id;
           return (await (await fetch(`/api/sports/watching?couch=${c}&league=football/nfl`)).json()).watching.map((w) => w.name.toLowerCase());
