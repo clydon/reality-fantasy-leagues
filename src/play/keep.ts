@@ -129,6 +129,8 @@ export interface KeptRoom {
   matched?: boolean;
   /** A public lobby. */
   open?: boolean;
+  /** This phone started it: what its game's own link comes back to (`ownRoom`). */
+  own?: boolean;
 }
 const ROOMS = 6;
 export const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(18)), (x) => x.toString(36).padStart(2, "0")).join("").slice(0, 32);
@@ -148,6 +150,11 @@ export function lastRoom(now: number): string {
 export function lobbyFor(event: string, now: number): string {
   const all = [...new Set([...held.keys(), ...(read<string[]>("rooms") ?? [])])];
   return all.find((id) => ((k) => !!k?.open && !!k.was && k.game?.event === event && now - k.at < 8 * 3_600_000)(held.get(id) ?? read<KeptRoom>(`room:${id}`))) ?? "";
+}
+/** The room of its own this phone has for a game that's on, so far as it knows: whether it's still open is the room's to say (room/start-this.tsx). */
+export function ownRoom(event: string, now: number): string {
+  const all = [...new Set([...(read<string[]>("rooms") ?? []), ...held.keys()])];
+  return all.find((c) => c.length === 4 && ((k) => !!k?.own && k.game?.event === event && k.game.mode === "live" && now - k.at < 8 * 3_600_000)(held.get(c) ?? read<KeptRoom>(`room:${c}`))) ?? "";
 }
 /** That one's over. */
 export function dropRoom(code: string) {

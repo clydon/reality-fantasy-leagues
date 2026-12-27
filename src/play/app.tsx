@@ -38,6 +38,7 @@ const own = <T,>(get: () => Promise<T>) =>
   });
 const RoomPage = lazy(() => own(() => import("./room/room")).then((m) => ({ default: m.RoomPage })));
 const JoinIn = lazy(() => own(() => import("./room/join-in")).then((m) => ({ default: m.JoinIn })));
+const StartThis = lazy(() => own(() => import("./room/start-this")).then((m) => ({ default: m.StartThis })));
 const StartRoom = lazy(() => own(() => import("./room/start")).then((m) => ({ default: m.StartRoom })));
 
 /** ESPN has this long before the door offers the game that came with the page; a list that comes later still goes on it, under that. */
@@ -53,6 +54,8 @@ export interface List {
   next: Card[];
   /** With nothing on, the one about to start. */
   soon: Card | null;
+  /** ESPN hasn't answered yet: that a game isn't here says nothing about it. */
+  yet?: true;
 }
 
 /** The door's own address, wherever this was opened. */
@@ -85,26 +88,28 @@ async function readList(now: number): Promise<List> {
   return { ...list, soon: list.live.length ? null : soonOf(list.next, now) };
 }
 
-function useList(on: boolean): List | null {
+function useList(on: boolean, /** Asked for again, by a tap. */ again: number): List | null {
   const [list, setList] = useState<List | null>(null);
   useEffect(() => {
     if (!on) return;
     let live = true;
     const read = () => document.visibilityState === "visible" && void readList(Date.now()).then((l) => live && setList(l), () => {});
-    const slow = window.setTimeout(() => live && setList((l) => l ?? { live: [], back: [], next: [], soon: null }), PATIENCE_MS);
+    const slow = window.setTimeout(() => live && setList((l) => l ?? { live: [], back: [], next: [], soon: null, yet: true }), PATIENCE_MS);
     read();
-    const again = window.setInterval(read, AGAIN_MS);
+    const every = window.setInterval(read, AGAIN_MS);
     document.addEventListener("visibilitychange", read);
+    addEventListener("online", read);
     // The page's own game, while there's nothing better to do with the connection.
     const ahead = window.setTimeout(() => void kept().catch(() => {}), PATIENCE_MS);
     return () => {
       live = false;
       window.clearTimeout(slow);
       window.clearTimeout(ahead);
-      window.clearInterval(again);
+      window.clearInterval(every);
       document.removeEventListener("visibilitychange", read);
+      removeEventListener("online", read);
     };
-  }, [on]);
+  }, [on, again]);
   return list;
 }
 
@@ -126,10 +131,12 @@ const lettersIn = () => /^\/([b-df-hj-np-rtwxz]{4})$/i.exec(location.pathname)?.
  *  With the rooms shut there's nothing to start, and #start is the door. */
 const wayIn = () => /^#(bots|start)$/.exec(location.hash)?.[1] ?? null;
 /** Where somebody is with rooms: at the door, starting one, or in one. */
-type Where = { at: "door"; /** The room just left. */ left?: string } | { at: "start" } | { at: "room"; code: string } | { at: "lobby"; event: string };
-const whereIn = (): Where => ((s) => (s?.room ? { at: "room", code: s.room } : s?.start ? { at: "start" } : lobbyIn() ? { at: "lobby", event: lobbyIn()! } : { at: "door" }))(history.state as { room?: string; start?: boolean } | null);
+type Where = { at: "door"; /** The room just left. */ left?: string } | { at: "start" } | { at: "room"; code: string } | { at: "lobby"; event: string } | { /** A room of their own for one game. */ at: "this"; event: string };
+const whereIn = (): Where => ((s) => (s?.room ? { at: "room", code: s.room } : s?.start ? { at: "start" } : lobbyIn() ? { at: "lobby", event: lobbyIn()! } : thisIn() ? { at: "this", event: thisIn()! } : { at: "door" }))(history.state as { room?: string; start?: boolean } | null);
 /** A game's public lobby, in the address: /play#join-401873137 is straight into it, and a reload's the same seat. */
 const lobbyIn = () => /^#join-(\d{6,12})$/.exec(location.hash)?.[1] ?? null;
+/** A private room for one game, in the address: /play#start-401873137 is back in the one this phone has open for it, or a new one (room/start-this.tsx). */
+const thisIn = () => /^#start-(\d{6,12})$/.exec(location.hash)?.[1] ?? null;
 
 export function App({ rooms }: { /** Where the rooms are, once they're open: scripts/play/build.js. */ rooms: string | null }) {
   const [me, setMe] = useState<Me | null>(null);
@@ -176,7 +183,9 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
   useEffect(() => {
     if (mine) void sendWaiting(mine);
   }, [mine]);
-  const list = useList(ready && !event && where.at !== "room" && !(where.at === "lobby" && card?.event === where.event));
+  const [asks, setAsks] = useState(0);
+  const askAgain = useCallback(() => setAsks((n) => n + 1), []);
+  const list = useList(ready && !event && where.at !== "room" && !(where.at === "lobby" && card?.event === where.event), asks);
   const lobbies = useLobbies(rooms, ready && !event && where.at === "door");
   const onMe = (m: Me) => {
     setMe(m);
@@ -272,12 +281,15 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
             {where.at === "room" ? (
               <RoomPage key={where.code} base={rooms} code={where.code} me={me} onMe={onMe} onDoor={toDoor} onAlone={(e, mode) => (toDoor(), play({ event: e, mode, teams: [], starts: 0, when: "" }))} />
             ) : where.at === "lobby" ? (
-              <JoinIn key={where.event} base={rooms} event={where.event} game={cardGame(card, list, where.event)} none={!!list && !cardGame(card, list, where.event)} me={me} onMe={onMe} onDoor={toDoor} onParty={() => toStart(true)} onAlone={(e, mode) => (toDoor(), play({ event: e, mode, teams: [], starts: 0, when: "" }))} />
+              <JoinIn key={where.event} base={rooms} event={where.event} game={cardGame(card, list, where.event)} none={!!list && !list.yet && !cardGame(card, list, where.event)} me={me} onMe={onMe} onDoor={toDoor} onParty={() => toStart(true)} onAlone={(e, mode) => (toDoor(), play({ event: e, mode, teams: [], starts: 0, when: "" }))} />
+            ) : where.at === "this" ? (
+              <StartThis key={where.event} base={rooms} event={where.event} game={cardGame(card, list, where.event)} none={!!list && !list.yet && !cardGame(card, list, where.event)} me={me} here={!!here} onMe={onMe} onAgain={askAgain} onRoom={(code) => enter(code, true)} onDoor={toDoor} onAnother={() => toStart(true)} onAlone={(e) => (toDoor(), play({ event: e, mode: "live", teams: [], starts: 0, when: "" }))} />
             ) : where.at === "start" ? (
               <Starting base={rooms} me={me} list={list} onBack={() => history.back()} onRoom={(code) => enter(code, true)} />
             ) : (
               <Coded
                 base={rooms}
+                ready={ready}
                 here={here?.id ?? null}
                 left={where.left}
                 me={me}
@@ -308,9 +320,11 @@ function cardGame(card: Card | null, list: List | null, event: string) {
 }
 
 /** The door with the code first. */
-function Coded({ base, here, left, me, onMe, offer, lobbies, tonight, onLobby, onPlay, onJoin, onStart }: { /** Null while they're being asked about. */ lobbies: Lobbies | null; /** The games there's a lobby to be had for. */ tonight: Card[] | null; onLobby: (c: Card) => void; base: string; /** Whoever's signed in. */ here: string | null; /** The room they've just come out of. */ left?: string; me: Me | null; onMe: (m: Me) => void; offer: Offer | null; onPlay: (c: Card) => void; /** `instead`: in the door's own place, so Back isn't the door again. */ onJoin: (code: string, instead?: boolean) => void; onStart: () => void }) {
+function Coded({ base, ready, here, left, me, onMe, offer, lobbies, tonight, onLobby, onPlay, onJoin, onStart }: { /** Null while they're being asked about. */ lobbies: Lobbies | null; /** The games there's a lobby to be had for. */ tonight: Card[] | null; onLobby: (c: Card) => void; base: string; /** It's the door they're at: it's drawn first wherever they're going. */ ready: boolean; /** Whoever's signed in. */ here: string | null; /** The room they've just come out of. */ left?: string; me: Me | null; onMe: (m: Me) => void; offer: Offer | null; onPlay: (c: Card) => void; /** `instead`: in the door's own place, so Back isn't the door again. */ onJoin: (code: string, instead?: boolean) => void; onStart: () => void }) {
   const { code, setCode, back, look } = useCode(base);
   useEffect(() => {
+    // (On its way past the door to a room or a lobby, the last room's letters were asked about too; closed since, that's a wrong guess each time, and five shut a home out of all of them for a minute.)
+    if (!ready) return;
     const at = left ?? lettersIn();
     // Over, as far as this phone saw: its letters aren't asked about, which counts as a wrong guess, and by its own address it's straight to its last page.
     const over = (c: string) => wasInTonight(c, Date.now()) && ((x) => !!x && isOver(x.night))(readNight(c));
@@ -319,7 +333,7 @@ function Coded({ base, here, left, me, onMe, offer, lobbies, tonight, onLobby, o
     if (!was) setCode(at);
     else if (!over(was)) back(was);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the address's own letters, once: after that they're whoever's typing
-  }, []);
+  }, [ready]);
   // Its letters find nobody once it's over, and whoever was in it still has its last page. (Not as they come back out of it: they'd never be out.)
   useEffect(() => {
     if (!left && look && "why" in look && look.why === "none" && wasInTonight(tidy(code), Date.now())) onJoin(tidy(code), !!lettersIn());
@@ -366,7 +380,7 @@ function Starting({ base, me, list, onBack, onRoom }: { base: string; me: Me | n
     const [{ gameOf }, key] = [await import("./room/start"), newKey()];
     const r = await openRoom(base, gameOf(c), key);
     if ("code" in r) {
-      writeRoom(r.code, { key, game: gameOf(c) });
+      writeRoom(r.code, { key, game: gameOf(c), own: true });
       return onRoom(r.code);
     }
     setBusy(null);

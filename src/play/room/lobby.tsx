@@ -35,7 +35,7 @@ export interface Saying {
   why: { text: string; shut?: boolean } | null;
   onType: () => void;
 }
-export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave, onTv, card, along }: { /** What there is to play along with. */ along?: ReactNode; /** Live, and not asked yet: how they're watching. */ onTv: ((late: boolean) => void) | null; r: InRoom; /** Everyone who's in it, you first. */ who: Who[]; /** Whose words you've hidden. */ hidden: ReadonlySet<string>; saying: Saying; onPeople: () => void; onOne: (w: Who) => void; onTalk: () => void; onLeave: () => void; /** Something said to all. */ card: ReactNode }) {
+export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave, onTv, card, along, elsewhere }: { /** The other ways to watch it. */ elsewhere?: ReactNode; /** What there is to play along with. */ along?: ReactNode; /** Live, and not asked yet: how they're watching. */ onTv: ((late: boolean) => void) | null; r: InRoom; /** Everyone who's in it, you first. */ who: Who[]; /** Whose words you've hidden. */ hidden: ReadonlySet<string>; saying: Saying; onPeople: () => void; onOne: (w: Who) => void; onTalk: () => void; onLeave: () => void; /** Something said to all. */ card: ReactNode }) {
   const { link, now } = r;
   const m = link.s.meta!;
   const at = link.time(now);
@@ -288,7 +288,7 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
       <Sheet open={how} onClose={() => setHow(false)} title="How it works">
         <How back={m.game.mode === "back"} />
       </Sheet>
-      <Tools open={open} onClose={() => setOpen(false)} r={r} onPeople={onPeople} />
+      <Tools open={open} onClose={() => setOpen(false)} r={r} onPeople={onPeople} elsewhere={elsewhere} />
     </main>
   );
   // As it's won, not a question later.
@@ -351,7 +351,7 @@ export function How({ back }: { back: boolean }) {
 }
 
 /** What else is the host's. */
-function Tools({ open, onClose, r, onPeople }: { open: boolean; onClose: () => void; r: InRoom; onPeople: () => void }) {
+function Tools({ open, onClose, r, onPeople, elsewhere }: { elsewhere?: ReactNode; open: boolean; onClose: () => void; r: InRoom; onPeople: () => void }) {
   const [sure, setSure] = useState(false);
   const m = r.link.s.meta!;
   const row = "nd-press flex min-h-[60px] w-full items-center gap-3.5 border-t border-border py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground";
@@ -384,6 +384,7 @@ function Tools({ open, onClose, r, onPeople }: { open: boolean; onClose: () => v
             <span className="block text-body-small text-muted-foreground">{sure ? "The letters stop working" : "For everyone"}</span>
           </span>
         </button>
+        {elsewhere}
       </div>
     </Sheet>
   );

@@ -79,9 +79,60 @@ test("chosen once a game, for that game's night", () => {
     assert.equal(L.keptOpen(1000 + 9 * 24 * 3600_000), false);
     L.keepOpen(false);
     assert.equal(L.keptOpen(2000), false);
+    L.chooseWith("3", "room", 1000);
+    assert.equal(L.chosenWith("3", 2000), "room");
     kept.set("gys.with", "not json");
     assert.equal(L.chosenWith("1", 2000), null);
   } finally {
     delete global.window;
+  }
+});
+
+test("a private room's opened by a tap on our own sheet: for that game, once, and not for long", () => {
+  const kept = new Map();
+  global.window = { localStorage: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) } };
+  try {
+    assert.equal(L.roomHref("401873137"), "/play#start-401873137");
+    assert.equal(L.askedRoom("1", 1000), false, "the address by itself asks for nothing");
+    L.askRoom("1", 1000);
+    assert.equal(L.askedRoom("2", 2000), false, "another game");
+    assert.equal(L.askedRoom("1", 2000), true);
+    assert.equal(L.askedRoom("1", 2000), true, "looked at is not used");
+    assert.equal(L.askedRoom("1", 1000 + 5 * 60_000), false, "too long ago");
+    assert.equal(L.askedRoom("1", 500), false, "a clock that went back");
+    L.usedRoom();
+    assert.equal(L.askedRoom("1", 2000), false, "once");
+    for (const bad of ["not json", "null", "{}", '["1"]', '["1","x"]']) {
+      kept.set("gys.start", bad);
+      assert.equal(L.askedRoom("1", 2000), false, bad);
+    }
+    L.keepCouch(true);
+    assert.equal(L.keptCouch(), true);
+    L.keepCouch(false);
+    assert.equal(L.keptCouch(), false);
+  } finally {
+    delete global.window;
+  }
+});
+
+test("the room this phone has open for a game is its own, live, and tonight's", () => {
+  const kept = new Map();
+  global.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) };
+  try {
+    const K = jiti("../src/play/keep.ts");
+    const game = { event: "401873137", league: NFL, mode: "live", starts: 1, teams: [["Broncos", ""], ["Raiders", ""]] };
+    const now = Date.now();
+    K.writeRoom("BCDF", { key: "k", game });
+    assert.equal(K.ownRoom(game.event, now), "", "a friend's, come into by its letters");
+    K.writeRoom("GHJK", { key: "k", game: { ...game, mode: "back" }, own: true });
+    assert.equal(K.ownRoom(game.event, now), "", "a replay of it");
+    K.writeRoom("LMNP", { key: "k", game, own: true });
+    assert.equal(K.ownRoom(game.event, now), "LMNP");
+    assert.equal(K.ownRoom("401873138", now), "", "another game");
+    assert.equal(K.ownRoom(game.event, now + 9 * 3600_000), "", "last night's");
+    K.writeRoom("LMNP", { own: false });
+    assert.equal(K.ownRoom(game.event, now), "", "closed");
+  } finally {
+    delete global.localStorage;
   }
 });
