@@ -9,6 +9,8 @@ import { needsOf, type Asker, type Vote, type Who } from "../../../rooms/src/pro
 import { TimeLeft } from "../../new/sports/midgame/parts";
 import { Sheet } from "../parts";
 import { FacesContext, Pet } from "../pet";
+import { Words } from "./foot";
+import { inWords } from "./gif";
 import { About, Btn, Note } from "./kit";
 
 /** A phone that's said nothing first: this long, or it was only a tunnel. */
@@ -218,7 +220,7 @@ export function Person({ open: isOpen = false, w, bot = false, night, onClose, l
                 {said.slice(-3).map((x, i) => (
                   <li key={i} className="flex items-baseline gap-2.5 text-body leading-snug">
                     <small className="w-[68px] flex-none whitespace-nowrap text-detail text-muted-foreground">{x.when}</small>
-                    <span className="min-w-0 [overflow-wrap:anywhere]">{x.text}</span>
+                    <span className="min-w-0 [overflow-wrap:anywhere]"><Words>{x.text}</Words></span>
                   </li>
                 ))}
               </ul>
@@ -265,7 +267,7 @@ export function VoteCard({ v, w, by, host, hostName, left, onSay }: { v: Vote; w
   return (
     <Note data="vote" urgent label={`Remove ${w.name}?`}>
       <About id={w.id} t={`Remove ${w.name}?`} s={host ? `${by} asked everyone. You’re the host: what you say settles it` : mine != null ? `You said ${mine ? "remove" : "keep"}. You can still change it` : `${by} asked. It takes ${v.needs} votes, or ${hostName}`} />
-      {v.about && <p className="mt-2.5 border-t border-border pt-2.5 text-body leading-snug [overflow-wrap:anywhere]">&ldquo;{v.about}&rdquo;</p>}
+      {v.about && <p className="mt-2.5 border-t border-border pt-2.5 text-body leading-snug [overflow-wrap:anywhere]">&ldquo;{inWords(v.about)}&rdquo;</p>}
       <div className="mt-3 flex gap-2">
         {btn(false, "Keep")}
         {btn(true, "Remove")}

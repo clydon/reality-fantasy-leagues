@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other dev checks */
-// Dev-only: a game's Watch along as the game begins, for people already waiting in it (BACKLOG 952): somebody who shows scores just goes on, live;
-// somebody who hides them is asked where to watch from, since going live shows the score; and somebody who comes in once it's on is asked, as ever.
+// Dev-only: a game's Watch along as the game begins, for people already waiting in it (BACKLOG 952): somebody who shows scores just goes on, live,
+// and so does somebody who hides them (the user, 2026-12-27), its score with it; and somebody who comes in once it's on is asked, as ever, with nothing of it said, though they'd been in it a good
+// while before it began.
 //
 //   BASE=http://127.0.0.1:3152 node scripts/dev-test/check-room-at-kickoff.js --event=401873140 [--league=football/nfl] [--shows=zt_nd_casey] [--hides=zt_nd_jordan] [--later=zt_nd_sam] [--out=<dir>]
 // Needs a server (page-here.js, a package) where those three share a couch, and a game that's on, live or replayed. Before its "kickoff" each phone is told it
@@ -39,7 +40,7 @@ function before(body) {
 (async () => {
   let begun = false;
   const phones = [];
-  const into = async (user, hides) => {
+  const into = async (user, hides, was = null) => {
     const b = await open({ user, pass: PASS, width: 412, height: 760, worker: false });
     phones.push(b);
     const set = await b.page.context().request.put(`${BASE}/api/me/profile`, { data: { hideSportsScores: hides }, headers: { origin: BASE } });
@@ -52,11 +53,12 @@ function before(body) {
       const body = await got.json().catch(() => null);
       return body ? r.fulfill({ response: got, json: before(body) }) : r.fulfill({ response: got });
     });
-    await b.page.context().addInitScript((k) => {
+    await b.page.context().addInitScript(([k, had]) => {
       if (sessionStorage.getItem("zt-first")) return;
       sessionStorage.setItem("zt-first", "1");
       localStorage.removeItem(k);
-    }, `gys-sport-clock:${LEAGUE}:${EVENT}`);
+      if (had) localStorage.setItem("gys-in-before", had);
+    }, [`gys-sport-clock:${LEAGUE}:${EVENT}`, was && JSON.stringify([EVENT, was])]);
     await b.page.goto(`${BASE}/league/${LEAGUE}/week?page=live&league=${encodeURIComponent(LEAGUE)}&event=${EVENT}`, { waitUntil: "domcontentloaded" });
     return b;
   };
@@ -87,13 +89,20 @@ function before(body) {
     await shows.page.waitForTimeout(4000);
     const again = await there(shows.page);
     ok(!again.asks && again.clock === "live", "...and still live when the page is opened again", JSON.stringify(again));
-    await hides.page.waitForSelector("[data-watch-from]", { timeout: 90000 }).catch(() => {});
+    await hides.page.waitForFunction(() => /^live$/i.test(document.querySelector("[data-sport-clock]")?.innerText.trim() ?? "") || document.querySelector("[data-watch-from]"), null, { timeout: 90000 }).catch(() => {});
+    await hides.page.waitForTimeout(1500);
     const held = await there(hides.page);
-    ok(held.asks && !/\d/.test(held.where), "whoever hides scores is asked where to watch from, with nothing of it said", JSON.stringify(held));
-    await shot(hides.page, "3-hides-asked");
-    const later = await into(arg("later", "zt_nd_sam"), false);
+    ok(!held.asks && held.clock === "live" && !/not started/i.test(held.state), "and so does whoever hides them", JSON.stringify(held));
+    await shot(hides.page, "3-hides-went-on");
+    await hides.page.reload({ waitUntil: "domcontentloaded" });
+    await hides.page.waitForSelector("[data-sport-clock]", { timeout: 60000 });
+    await hides.page.waitForTimeout(4000);
+    ok(!(await there(hides.page)).asks, "...and still, opened again", JSON.stringify(await there(hides.page)));
+    const later = await into(arg("later", "zt_nd_sam"), true, Date.now() - 40 * 60_000);
     await later.page.waitForSelector("[data-watch-from]", { timeout: 60000 }).catch(() => {});
     ok((await there(later.page)).asks, "somebody who comes in once it's on is asked, as ever", JSON.stringify(await there(later.page)));
+    ok(!/\d/.test((await there(later.page)).where), "with nothing of it said");
+    await shot(later.page, "4-later-asked");
     for (const [b, who] of [[shows, "shows"], [hides, "hides"], [later, "later"]]) ok(!b.errors?.length, `${who}: no page error`, b.errors?.join(" | "));
   } finally {
     for (const b of phones) await b.close();

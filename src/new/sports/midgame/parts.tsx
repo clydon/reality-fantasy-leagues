@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Check, X } from "lucide-react";
 import { cameLate } from "@/lib/late-words";
 import { sizesOf, TAP, topOf, winOf, type NightRow } from "@/lib/sports/call-points";
@@ -311,10 +311,34 @@ export function Climb({ v, s, league, mine = null, tall = false }: { v: CallView
   );
 }
 
+const SLANT = "polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%)";
+/** One move, down and in; back the way it came. With less motion asked for, it fades. */
+export function Plate({ up, label, wide, children }: { up: boolean; label: string; wide: number; children: ReactNode }) {
+  return (
+    <section aria-label={label} data-mid-plate className="contents">
+      <div
+        className={`relative ${up ? "pointer-events-auto motion-safe:animate-[mid-in_.42s_cubic-bezier(.16,1,.3,1)_both] motion-reduce:animate-[mid-fade_.12s_linear_both]" : "transition-[transform,opacity] duration-[420ms] motion-safe:-translate-y-[calc(100%+24px)] motion-reduce:opacity-0 motion-reduce:duration-[120ms]"}`}
+        style={{ width: `min(${wide}px, calc(100% - 16px))`, transitionTimingFunction: "cubic-bezier(.4,0,1,1)", filter: "drop-shadow(0 10px 18px rgba(0,0,0,.5))" }}
+      >
+        {/* Its own ground, the phone's width: past its slant and at its two sides there's nothing of the line it's over to be seen. */}
+        <i aria-hidden className="absolute -left-4 bottom-0 top-0 w-screen bg-background" />
+        <div className="relative bg-plate text-plate-foreground" style={{ clipPath: SLANT }}>
+          {children}
+        </div>
+        {/* The line it's over fades out from under it, never cut through. */}
+        <i aria-hidden className="absolute -left-4 top-full h-6 w-screen bg-gradient-to-b from-background to-transparent" />
+      </div>
+    </section>
+  );
+}
+
 /** The time left: a foot line shortening, felt and never counted (no digits, no colour change); held while a finger or focus is on it. */
 export function TimeLeft({ ms, held }: { ms: number; held: boolean }) {
   return <i aria-hidden data-mid-left className="absolute inset-x-0 bottom-0 h-0.5 origin-left animate-[fold-drain_linear_forwards] bg-edge motion-reduce:hidden" style={{ animationDuration: `${ms}ms`, animationPlayState: held ? "paused" : "running" }} />;
 }
+
+/** Yours, for three seconds more. */
+export const toChange = (answers: number) => (answers > 2 ? "Tap another to change it" : "Tap the other one to change it");
 
 /** Put away: the 44 px corner. */
 export function Away({ onClick }: { onClick: () => void }) {

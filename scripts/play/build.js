@@ -34,7 +34,7 @@ const BASE = arg("base", "/play/");
 const REPORT = process.argv.includes("--report");
 /** The party's rooms (rooms/). */
 const ROOMS = arg("rooms", "https://room.gameyourshow.com").replace(/\/$/, "");
-/** All the party's page may ask of our server (src/app/api/party): a night kept, your own games on the match-up, and your couch's pictures of its teams. By its whole address, as the server's rule
+/** All the party's page may ask of our server (src/app/api/party): a night kept, your own games on the match-up, your couch's pictures of its teams, and a GIF you're looking for. By its whole address, as the server's rule
  *  has it (scripts/server/Caddyfile), so it's that folder and nothing beside it. */
 const OURS = `${arg("site", "https://www.gameyourshow.com").replace(/\/$/, "")}/api/party/`;
 /** Whether a release has the front page (src/front2, "Yours": scripts/front/live.js; docs/RELEASE-FRONT-PAGE.md). The one switch: false, and the page from
@@ -165,7 +165,7 @@ const PAGES = [
     title: PARTY.title,
     line: PARTY.alone,
     head: [...found(PARTY.alone), ESPN_FIRST],
-    img: "'self' data: https://a.espncdn.com",
+    img: "'self' data: https://a.espncdn.com https://static.klipy.com",
     connect: `https://site.api.espn.com https://site.web.api.espn.com ${OURS}`,
     without: "This page needs JavaScript to play.",
     css: [path.join(PLAY, "landing", "landing.css")],

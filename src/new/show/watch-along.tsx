@@ -116,6 +116,8 @@ import { winBack } from "@/lib/late-words";
 import { secondTap } from "../ui/busy";
 import { useWakeLock } from "../ui/keep-awake";
 import { useUncover, useWatching } from "../last-page";
+import { useWentBack } from "../ui/page";
+import { EmojiButton } from "../ui/emoji-button";
 import { useHand, useInHand, useLookInHand } from "../in-hand";
 import { LiveStack } from "./live-cards";
 import { fullLines } from "@/lib/game/bingo";
@@ -135,6 +137,7 @@ import type { Landing } from "@/lib/game/score-stages";
 import type { ReadBody } from "@/lib/game/score-read";
 import { ChatHeld, CoveredDivider } from "./covered";
 import { heldFrom, nextStage, stagesOf } from "@/lib/game/score-stages";
+import { CallPlate } from "./call-plate";
 import { CallsWaiting, GameButton, MakeCallSheet, ShowCallCard, scoreFor, waitingOf, type CardActs, type MakeCallBody } from "./show-calls";
 import { CallTally } from "../sports/call-card";
 import { openStartGame } from "../couch/start-game";
@@ -364,6 +367,10 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const sipPlace = useMemo<SipPlace>(() => ({ seasonId, n, couchId }), [seasonId, n, couchId]);
   useEffect(() => heardSip(sipPlace, callsRead?.sip), [sipPlace, callsRead]);
   const [typing, setTyping] = useState(false);
+  /** Reddit's panel is open over the talk. */
+  const [talkPanel, setTalkPanel] = useState(false);
+  const sayBox = useRef<HTMLInputElement>(null);
+  const [emojiUp, setEmojiUp] = useState(false);
   const [undone, setUndone] = useState(0);
   const [callBusy, setCallBusy] = useState(false);
   // Opened from a Make a game door (Tonight, the Games tab): the sheet opens once you're watching (the Start sheet first if you
@@ -640,6 +647,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
 
   // Remember where you are, so closing and coming back carries on there: the clock itself (running, it runs on while you're away),
   // and, for the app's return bar (watch-return.tsx), that this one's going.
+  const letGo = useRef(false);
   const artUrl = header.show.artUrl;
   const showName = header.show.name;
   const tag = epName(show.words, n, "tag");
@@ -647,7 +655,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     if (phase !== "on") return;
     // Once it's ended there's nothing to pick up: End takes it away.
     const keep = () => {
-      if (phaseRef.current !== "on") return;
+      if (phaseRef.current !== "on" || letGo.current) return;
       const c = clockRef.current;
       const t = Date.now();
       writeSaved(seasonId, n, { at: clockAt(c, t), mode, clock: c, ad: adRef.current, runtimeMs: runtimeRef.current, savedAt: t, lagMs: lagAt(lagRef.current, t) });
@@ -1066,7 +1074,17 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     if (wasIn) void joins.current("join").finally(() => setRejoining(null));
   }, [asked, wasIn]);
 
-  const close = () => onClose();
+  // Waiting for it to air, and gone: it's let go of, clock and all, so nothing starts without you and there's no way back in but Watch along's own. (Once it's on, the clock's kept, and the
+  // bar over the tabs is the way back to it: watch-return.tsx.)
+  const wentOut = () => {
+    const c = clockRef.current;
+    if (together || phaseRef.current !== "on" || c.since === null || c.since - wallClock() <= COUNTDOWN_MS) return;
+    letGo.current = true;
+    writeSaved(seasonId, n, null);
+    endWatching(seasonId, n);
+  };
+  useWentBack(wentOut);
+  const close = () => (wentOut(), onClose());
 
   /** One of yours, in: where it was drawn as it went, now as the server has it. */
   const hear = (r: Reaction) => {
@@ -2119,6 +2137,19 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
             here={pos}
             still={paused && !(ad && redditLive)}
             attrs={{ "data-watch-chat": true }}
+            onPanel={setTalkPanel}
+            over={
+              <CallPlate
+                // (Never one the talk's holding behind something covered.)
+                calls={talk.flatMap((t) => ("call" in t ? [t.call] : []))}
+                sc={sc}
+                at={pos}
+                quiet={talkPanel || emojiUp || makeOpen || stagesOpen || !!stageOpen || !!scoreOpen || !!sheet || !!landed || sp.looking}
+                unsent={(id) => unsent.some((e) => e.slot === `call:${id}`)}
+                onAnswer={(v, a) => cardActs.answer(v, a)}
+                onCard={showCallCard}
+              />
+            }
             lines={talk.map(asLine)}
             reddit={{
               said: reached.said,
@@ -2211,8 +2242,8 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         </div>
       )}
 
-      {/* The bar (W1): Score it at the thumb (the screen's one yellow), the chat's input with its GIF chip that turns into send as
-          you type, and the game button. A show with nothing to score has the chat's filter at its left, as on sports. The start and
+      {/* The bar (W1): Score it at the thumb (the screen's one yellow), the chat's input with its emoji and GIFs, which give way to
+          Send as you type, and the game button. A show with nothing to score has the chat's filter at its left, as on sports. The start and
           the end are panels of their own. */}
       {phase === "on" && !preAir && <SipFoot place={sipPlace} at={pos} hidden={typing || stagesOpen} onUp={() => !sp.looking && shelf.open && closeShelf()} />}
       {/* One you're past, said to friends who may not be: the same warning its page gives. (That nobody hears you is said on the talk's edge.) */}
@@ -2244,8 +2275,9 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         ) : !scAsked ? (
           <i aria-hidden data-wa-waiting="score" className="h-11 w-[98px] flex-none rounded-[4px] bg-card" />
         ) : null}
-        <span className="flex h-11 min-w-0 flex-1 items-center gap-1 rounded-full bg-card pl-4 pr-1.5 max-[359px]:pl-3 focus-within:outline-1 focus-within:outline-foreground">
+        <span className="flex h-11 min-w-0 flex-1 items-center gap-1 rounded-full bg-card pl-4 pr-1.5 max-[359px]:pl-3 has-[input:focus]:outline-1 has-[input:focus]:outline-foreground">
           <input
+            ref={sayBox}
             data-watch-say
             value={text}
             maxLength={TEXT_MAX}
@@ -2258,12 +2290,11 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
             enterKeyHint="send"
             className="h-full min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted-foreground max-[359px]:placeholder:text-detail disabled:opacity-60"
           />
-          {info?.gifs && !text.trim() ? (
-            <button type="button" data-gif-button aria-label="Send a GIF" disabled={phase !== "on"} onClick={() => setSheet("gif")} className="nd-press relative grid h-8 flex-none place-items-center rounded-full bg-secondary px-2.5 text-[12.5px] font-extrabold before:absolute before:-inset-1.5 before:content-[''] disabled:opacity-40">
-              GIF
-            </button>
+          {/* The emoji and the GIFs behind one button, till there's something typed to send: as in a room and on a game. */}
+          {!text.trim() ? (
+            <EmojiButton input={sayBox} disabled={phase !== "on"} onSay={(x) => say("text", { text: x })} onGif={info?.gifs ? () => setSheet("gif") : undefined} onOpen={setEmojiUp} />
           ) : (
-            <button type="submit" data-watch-send aria-label="Send" disabled={!text.trim() || phase !== "on"} className="nd-press relative grid max-[359px]:disabled:hidden size-8 flex-none place-items-center rounded-full bg-plate text-plate-foreground before:absolute before:-inset-1.5 before:content-[''] disabled:bg-transparent disabled:text-muted-foreground">
+            <button type="submit" data-watch-send aria-label="Send" disabled={phase !== "on"} className="nd-press relative grid size-8 flex-none place-items-center rounded-full bg-plate text-plate-foreground before:absolute before:-inset-1.5 before:content-[''] disabled:bg-transparent disabled:text-muted-foreground">
               <Send className="size-4" aria-hidden />
             </button>
           )}

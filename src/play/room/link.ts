@@ -4,6 +4,7 @@
 import { CLOSED, isLobby, SAY_EVERY_MS, STREAM, TEXT_MAX, type Asker, type Body, type Call, type Fan, type Found, type GameOn, type In, type Line, type Lobbies, type Meta, type No, type Out, type Picks, type Quiz, type Reddit, type Vote, type Who } from "../../../rooms/src/protocol";
 import { faceFrom } from "../../lib/faces";
 import { asSaid, HELD_MOST } from "./emoji";
+import { gifOf } from "./gif";
 
 export type { Asker, Body, Call, Found, GameOn, Line, Lobbies, Meta, No, Picks, Quiz, Vote, Who };
 
@@ -170,7 +171,7 @@ export class RoomLink {
     addEventListener("online", this.now);
   }
   stop(leave = false) {
-    if (leave) this.send({ k: "leave" });
+    const said = leave && this.send({ k: "leave" });
     this.stopped = true;
     this.onChange = null;
     removeEventListener("online", this.now);
@@ -180,7 +181,7 @@ export class RoomLink {
     const ws = this.ws;
     this.ws = null;
     // Said goodbye: the room shuts it, once that's reached it.
-    if (!leave) ws?.close();
+    if (!said) ws?.close();
   }
   hearAll(on: boolean) {
     this.all = on;
@@ -317,7 +318,8 @@ export class RoomLink {
   /** Something to say: now, or when there's a signal. */
   say(x: string): boolean {
     // What was tapped and hasn't gone goes in front of it: apart, one of the two would be too soon after the other.
-    const all = this.held.length && [...x].length + this.held.length * 2 < TEXT_MAX ? `${this.held.join("")} ${x}` : x;
+    // (A GIF's a line of its own.)
+    const all = this.held.length && !gifOf(x) && [...x].length + this.held.length * 2 < TEXT_MAX ? `${this.held.join("")} ${x}` : x;
     if (this.send({ k: "say", x: all })) {
       this.went = steady();
       this.tapped = null;

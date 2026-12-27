@@ -5,7 +5,7 @@ import { easternDay } from "@/lib/game/tv-listings";
 import { keptPrefix, sportsProviders } from "./sports";
 import { keptDay } from "./sports/cache";
 import { SportsUnavailable, type SportsProvider } from "./sports/types";
-import { JUST_ME, ONLY_IN } from "./sports/watching";
+import { JUST_ME, ONLY_IN, OUT } from "./sports/watching";
 import { couchOnNow } from "./watch-along";
 import { seasonTail } from "@/lib/game/season-name.js";
 
@@ -48,7 +48,7 @@ export async function watchingNow(user: SessionUser, couchId: string, providers:
             WHERE w.couch_id = $1 AND w.created_at > now() - interval '5 hours' AND NOT ${ONLY_IN}
            UNION ALL
            SELECT p.user_id, p.league, p.game_id, COALESCE(p.place->>'mode', 'live') = 'live' AS live, p.updated_at AS at FROM sports_places p
-            WHERE p.updated_at > now() - interval '20 minutes'
+            WHERE p.updated_at > now() - interval '20 minutes' AND NOT ${OUT}
          ) x
          JOIN "user" u ON u.id = x.user_id
          LEFT JOIN LATERAL (SELECT se.teams, se.name FROM season_events se WHERE se.league = x.league AND se.event_id = x.game_id LIMIT 1) e ON true
