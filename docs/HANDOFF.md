@@ -17,9 +17,15 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = release 5.43, 97a686372, December 27, 2026, 2:06 PM ET)
+## Live (production = release 5.44, 63776ab5d, December 27, 2026, 2:58 PM ET)
 
 Newest first. The plan or archive section named holds the detail.
+- **A minute to answer, a call the game spoils called off, and the count to the next: live in rooms and alone since 5.44, December 27** (branch `calls-minute`; a couch's own follows). The user: "we need some extra time to answer. A minute is probably fine. If something in the game causes the call to be invalid it should be closed, refunded and a new one created"; "if there was an in game countdown for the next lobby prediction that could be nice".
+  - *To know:* an answer tapped after the snap that changes it comes back, by the snap's own time and how far behind that person's TV is. Over 2025's 272 games 90% of calls had their whole minute. The count is to the earliest it can come (ten minutes after one, about twelve a game, the user's), then "At a break".
+- **Public lobbies have letters, and who came in is said: live since 5.44, December 27** (branch `lobby-codes`). The user: "public lobbies should have codes too"; "We will allow the lobby capacity to grow up to double only if they join by code"; "a line in the chat should ... just say 'userxyz joined'". gameyourshow.com/LETTERS is straight into that lobby.
+- **A link says what it's to before anybody taps Join: live since 5.44, December 27** (`src/play/who.tsx`). The user: "there's very little context what someone's joining."
+- **Rejoin: live since 5.44, December 27** (branch `rejoin`; `src/lib/rejoin.ts`). The user: "It should be clear wherever appropriate that I can rejoin the lobby I was just in." Watch along, Home, Games, /play, the league's page and the game's own; from what the phone keeps, asking nobody.
+- **A couch's calls are on the table too: live since 5.44, December 27** (branch `table-card-couch`). Friends' chips land about three seconds after yours is set; points checked through a whole game.
 - **An email never keeps anybody out: live since 5.43, December 27** (branch `release-546`; `src/lib/auth.ts`, `tests/sign-up.test.js`). Somebody new gave an email at sign-up, which is optional, and was locked out till its letter came; leaving it blank let you straight in. Both do now.
   - *To know:* an address opens nothing till it's confirmed (an invite sent to it). Before Google sign-in goes on, see BACKLOG 1101.
 - **The clock when you come back to a live game: live since 5.43, December 27** (branch `clock-now`; `live.ts` `again` and `isOld`, `new/sports/catching-up.tsx`). The user, back after two minutes: "the game clock looked very behind". It never shows an old clock as if it were now ("Catching up"), and is right about 3 s after you're back; with a TV set thirty seconds behind it had taken 71.

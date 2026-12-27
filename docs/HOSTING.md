@@ -1234,6 +1234,11 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **December 27 2:58 PM ET, under the same word ("there's no need to gate the features"; `63776ab5d`, branch `release-547`, no migration): release 5.44, a couch's calls on the table, a minute to answer in a room, letters for public lobbies, Rejoin, and a link that says what it's to.** 644 of 645 tests naming what changed pass, 1 skipped; the join of the five pieces looked at in a browser, 150 right, 0 wrong.
+  - **The room Worker went first:** 2:56 PM, version `f7c9351d`. A page from before keeps its twenty-five seconds and loses no answer; while the two share a room, their tables can differ by an answer given after a snap. A lobby already open then has no letters; the next one made has.
+  - **A public lobby holds 100 from the page and up to 200 by its letters** (`LOBBY.letters`, rooms/src/protocol.ts: 1 is a hundred for everybody). A seat by letters goes through the same front desk and the same daily share as any other.
+  - **Nothing new is asked of our server.**
+  - **The way back:** rollback.sh, one step to 5.43; the Worker can stay.
 - **December 27 2:06 PM ET, on the user's words ("Once the timing discrepancy issue is figured out, push that right away"; `97a686372`, branch `release-546`, no migration): release 5.43, an email never keeps anybody out, the clock when you come back, and the lobby at an easier pace.** 613 of 614 tests naming what changed pass, 1 skipped.
   - **The room Worker went first:** 2:04 PM, version `8b69cacf` (trivia's times, Next, a face changed in the lobby). The Worker before it, `b1f7ff5b`, 1:12 PM.
   - **An account made with an email is signed in at once** (`requireEmailVerification: false`): giving one, which is optional, had shut the door till its letter came. An invite sent to an address still needs the address confirmed (`invites.ts`). A letter Resend refuses is in the log now ("[email] ... wasn't sent"), without whose it was.
