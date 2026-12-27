@@ -16,6 +16,7 @@ import { catchUpsNextAt, runDueCatchUp } from "@/lib/server/catch-up";
 import { fixesNextAt, runDueFix } from "@/lib/server/result-fixes";
 import { askedBeforeRecaps, recapsNextAt, runDueRecaps } from "@/lib/server/episode-recaps";
 import { blindThrough } from "@/lib/server/blind";
+import { mailNewAccounts } from "@/lib/server/new-accounts";
 import { heldNow } from "@/lib/server/newcomers";
 import { fillAllDaily } from "@/lib/server/came-in";
 import { funCountsNextAt, runDueFunCounts } from "@/lib/server/fun-counts";
@@ -140,6 +141,8 @@ export const POST = apiRoute(async (req) => {
   // Shows set to move along by themselves (keep-up.ts): marks moved for everyone, so a couch sees each other where they are.
   after(() => advanceAllAuto().catch((e) => console.error("[keep-up] auto:", e)));
   after(() => fillAllDaily());
+  // New accounts whose email to the admins was still to go when this server was last started over (new-accounts.ts).
+  after(() => mailNewAccounts().catch((e) => console.error("[new-accounts]", e)));
   // The wall's replays for what's being watched here (what-ifs.ts), where they're made ahead: results in since, a mark moved on.
   if (madeAhead()) after(() => warmWalls().catch((e) => console.error("[what-ifs] making them ahead:", e)));
   return NextResponse.json({ ...out, ...lookUp, next, fix, fill, catchup, recaps, names, own, hour, fun, listings });

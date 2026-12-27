@@ -108,9 +108,14 @@ export const auth = betterAuth({
             },
           };
         },
-        after: async (_user, ctx) => {
+        after: async (user, ctx) => {
           const door = doorOf(ctx?.headers);
           if (door) countMade(door);
+          // The admins are told, with the invite they came by: the page they made it on, or the one Google brings them back to. (One our own server makes says so itself.)
+          if (!ctx?.headers) return;
+          const google = /callback|social/.test(ctx.path ?? "");
+          const page = google ? (await getOAuthState().catch(() => null))?.callbackURL : ctx.headers.get("referer");
+          await (await import("@/lib/server/new-accounts")).accountMade(user.id, google ? "google" : "password", typeof page === "string" ? page : null);
         },
       },
       update: {

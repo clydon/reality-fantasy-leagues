@@ -544,7 +544,7 @@ function FindTab() {
 const SIGNUPS = [
   ["approve", "You let each one in", "Every new account waits until a site admin lets it in, invited or not. Early access as it was."],
   ["invites", "Invites let people in", "Someone who joins a couch with its code gets in straight away. Anyone else waits for you."],
-  ["open", "Anyone gets in", "Every new account plays straight away."],
+  ["open", "Anyone gets in", "Every new account plays straight away. You hear of each one, by email and on your phone."],
 ] as const;
 
 type SheetKey = "signups" | "previews" | "confirm" | "tiebreak" | "couches" | "autopilot" | "ai" | "rulebooks" | "history";

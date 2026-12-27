@@ -1,4 +1,5 @@
 import { deviceName } from "@/lib/device-name";
+import { cameSaid, type Came } from "@/lib/new-account";
 import { ALONE_HEADER } from "@/lib/alone-header";
 import { arrivalWords, AWAY_MS, deviceKind, isDoor, placeOf, type Arrived } from "@/lib/visits";
 import { pool } from "./pool";
@@ -8,7 +9,7 @@ import { personName } from "./person-name";
 // Somebody's here (docs/RELEASE-ARRIVALS.md; the user, 2026-12-23: "an admin only push alert, when someone logs in ... I can then tap on it to
 // see there timeline of what they've been doing"). Two things, both noticed where a visit already was (auth-helpers.ts touchLastSeen), from
 // what every request says of itself, and both done after the answer:
-//   - an arrival (came): back after an hour away, a new account, or signed in on something new. A push to site admins, never kept in the bell.
+//   - an arrival (came): back after an hour away, a new account (as it's made: new-accounts.ts), or signed in on something new. A push to site admins, never kept in the bell.
 //   - where they are (step): the page a request came from (its Referer), a row in user_steps (0505) as they go somewhere different. While they watch
 //     something by themselves (src/new/just-me.ts: "Nobody can see you"), their phone says that much in its place, and no more is kept: "A game".
 //
@@ -212,7 +213,7 @@ export function came(who: Visitor, last: number | null, fresh: boolean): void {
 }
 
 /** A check's account (zt-), which nobody's told about; a check of this names the ones that count. */
-function madeUp(id: string, username: string | null): boolean {
+export function madeUp(id: string, username: string | null): boolean {
   const counts = process.env.NODE_ENV !== "production" ? process.env.ARRIVALS_COUNT : undefined;
   if (counts && username?.startsWith(counts)) return false;
   return /^zt[-_]/i.test(id) || /^zt[-_]/i.test(username ?? "");
@@ -221,6 +222,7 @@ function madeUp(id: string, username: string | null): boolean {
 async function arrived(who: Visitor, at: number, last: number | null, away: boolean, fresh: boolean) {
   const { rows } = await pool.query(
     `SELECT u.name, u.username, u."createdAt" AS made, u.approved, u.role,
+            EXISTS (SELECT 1 FROM new_accounts n WHERE n.user_id = u.id) AS told,
             (SELECT s."userAgent" FROM session s WHERE s.id = $2) AS here,
             ARRAY(SELECT s."userAgent" FROM session s WHERE s."userId" = u.id AND s.id <> $2 AND s."impersonatedBy" IS NULL AND s."userAgent" IS NOT NULL
                   UNION SELECT p.user_agent FROM push_subscriptions p WHERE p.user_id = u.id AND p.user_agent IS NOT NULL) AS agents,
@@ -229,12 +231,18 @@ async function arrived(who: Visitor, at: number, last: number | null, away: bool
     [who.userId, who.sessionId, new Date(Math.min(at, who.signedInAt)).toISOString()]
   );
   const u = rows[0];
-  if (!u || madeUp(who.userId, u.username)) return;
+  // Their account was told of as it was made (new-accounts.ts): its first visit's the same news.
+  if (!u || madeUp(who.userId, u.username) || (u.told && last === null)) return;
   const device = deviceKind(deviceName(u.here));
   const known = new Set([...(u.agents as string[]).map(deviceName), ...(u.devices as string[])].map(deviceKind));
   const how: Arrived["how"] = last === null && at - new Date(u.made).getTime() < NEW_ACCOUNT_MS ? "new" : fresh && known.size && !known.has(device) ? "device" : "back";
   if (how === "back" && !away) return;
   gather({ userId: who.userId, name: personName(u), at, last, how, device, waiting: u.approved === false && u.role !== "admin" });
+}
+
+/** An account that's just been made (new-accounts.ts), however soon they're here with it. */
+export function newHere(a: { userId: string; name: string; at: number; waiting: boolean } & Came): void {
+  if (on()) gather({ userId: a.userId, name: a.name, at: a.at, last: null, how: "new", came: cameSaid(a), waiting: a.waiting });
 }
 
 /** The first to come is told of at once. Whoever comes in the quarter of an hour after joins that alert, which grows on the phone without buzzing
@@ -250,8 +258,8 @@ function gather(a: Arrived) {
   g.timer.unref();
 }
 
-/** What a tap opens: what they've been doing; for somebody waiting, their page, where Let in is; for several, who's here. */
-const opens = (who: Arrived[]) => (who.length > 1 ? "/desk/people" : `/desk/person/${who[0].userId}${who[0].waiting ? "" : "/visits"}`);
+/** What a tap opens: what they've been doing; for somebody new, or waiting, their page, where Let in is; for several, who's here. */
+const opens = (who: Arrived[]) => (who.length > 1 ? "/desk/people" : `/desk/person/${who[0].userId}${who[0].waiting || who[0].how === "new" ? "" : "/visits"}`);
 
 async function tell(g: Gathering) {
   g.timer = null;

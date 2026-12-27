@@ -7,6 +7,7 @@ import { invitesLetIn } from "@/lib/signups";
 import { usernamesFor } from "@/new/way-in";
 import { isApprovedUser, isSuperAdminUser, type SessionUser } from "./auth-helpers";
 import { HttpError, pool } from "./db";
+import { accountMade } from "./new-accounts";
 import { countMade, mayMakeOne } from "./sign-ups";
 import { signupMode } from "./way-in";
 
@@ -26,7 +27,7 @@ export async function letIn(user: SessionUser): Promise<void> {
   await pool.query(`UPDATE "user" SET approved = true WHERE id = $1`, [user.id]);
 }
 
-export async function makeGuest(who: { name: string; /** Its code; anything that isn't one (an animal, from a page left open) is left to be dealt. */ face: unknown; colour: unknown }, from: string, headers: Headers): Promise<{ userId: string; cookies: string[] }> {
+export async function makeGuest(who: { name: string; /** Its code; anything that isn't one (an animal, from a page left open) is left to be dealt. */ face: unknown; colour: unknown }, from: string, headers: Headers, way: "letters" | "party" = "letters"): Promise<{ userId: string; cookies: string[] }> {
   if (!invitesLetIn(await signupMode())) throw new HttpError(403, "New people can't come in just now. Sign in if you've been here before.", { why: "signups" });
   const face = partsOf(who.face) ? ownFace(who.face as string) : null;
   const colour = isPaletteColour(who.colour) ? who.colour : PALETTE[randomBytes(1)[0] % PALETTE.length].hex;
@@ -46,6 +47,7 @@ export async function makeGuest(who: { name: string; /** Its code; anything that
   }
   if (!userId) throw new HttpError(409, "Taken. Add a letter.", { field: "name" });
   countMade(from);
+  await accountMade(userId, way);
   await pool.query(`UPDATE "user" SET approved = true WHERE id = $1`, [userId]);
   await pool.query("INSERT INTO user_settings (user_id, face, colour) VALUES ($1, $2, $3) ON CONFLICT (user_id) DO UPDATE SET face = EXCLUDED.face, colour = EXCLUDED.colour", [userId, face, colour]);
   const res = await auth.api.signInUsername({ body: { username, password }, headers, asResponse: true });
