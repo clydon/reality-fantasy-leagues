@@ -145,7 +145,8 @@ function matchupOf(game, g) {
 
 function changes(sit, me, others) {
   let now = Date.parse(sit.at);
-  const games = new Map();
+  // (Home's first games come with its own read, so its week's known before the page asks.)
+  const games = new Map((sit.week ?? []).map((g) => [g.id, played(g, now)]));
   const one = (at, body) => {
     if (at.startsWith("/api/sports/week") && !body.days) {
       const known = [...games.values()].filter((g) => new URL(at, BASE).searchParams.get("events")?.split(",").includes(g.id));
@@ -238,7 +239,8 @@ const faults = () => {
       const like = teams.rows[0];
       if (sit.follow === "on") {
         const r = await fetch(`${BASE}/api/sports/week?part=schedule&from=${sit.at.slice(0, 10)}&also=${encodeURIComponent(sit.league)}`, { headers: { cookie: `better-auth.session_token=${value}` } }).then((x) => x.json());
-        const g = r.days.flatMap((d) => d.games).find((x) => x.league === sit.league && played(x, Date.parse(sit.at)).state === "in");
+        sit.week = r.days.flatMap((d) => d.games);
+        const g = sit.week.find((x) => x.league === sit.league && played(x, Date.parse(sit.at)).state === "in");
         sit.follow = g ? [{ ...g.sides[1], league: g.league, name: g.sides[1].name ?? g.sides[1].short }] : null;
       }
       await follow(me.id, sit.follow && like ? [...teams.rows.filter((t) => t.league !== sit.league), ...sit.follow.map((t, i) => ({ ...like, league: t.league, team_id: t.id, name: t.name, short: t.short, abbreviation: t.abbreviation, color: t.color, logo: null, my_team: i === 0 }))] : teams.rows);
