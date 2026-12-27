@@ -289,10 +289,24 @@ async function show() {
     if (offers[0]) {
       const made = await riley.call("POST", `${S}/calls?couch=${w.couchId}`, { offer: offers[0].id, at: Math.max(0, now - 5000), span: 2 });
       if (made.status !== 200) console.log("  call:", made.status, JSON.stringify(made.body).slice(0, 200));
-      await wait(17000);
+      // Out from under the top, as on a game; not while somebody's typing, though.
+      await p.locator("[data-watch-say]").pressSequentially("He has no", { delay: 60 });
+      await wait(14000);
+      const over = await p.locator("[data-show-ask]").count();
+      await step("7-call-typing");
+      await p.locator("[data-watch-say]").fill("");
+      await p.locator("[data-watch-say]").blur();
+      const came = await p.locator("[data-show-ask]").waitFor({ timeout: 15000 }).then(() => true, () => false);
+      await wait(700);
+      const pane = await p.evaluate(() => {
+        const [a, b] = ["[data-call-place] [data-show-ask]", "[data-watch-chat]"].map((s) => document.querySelector(s)?.getBoundingClientRect());
+        return a && b ? { plate: Math.round(a.height), talk: Math.round(b.height), wide: document.documentElement.scrollWidth - innerWidth } : null;
+      });
+      console.log(`  a friend's call: over somebody typing ${over}, then ${came ? "it came" : "NEVER CAME"}`, JSON.stringify(pane));
       await step("7-call");
-      await step("8-call-answered", () => tap("[data-call-answer]"));
-      await wait(4000);
+      await step("8-call-answered", () => tap("[data-show-answer]"));
+      await wait(4500);
+      console.log(`  answered, it's gone: ${(await p.locator("[data-show-ask]").count()) === 0}`);
       await step("9-call-after");
     }
     await step("10-make", () => tap("[data-call-game], [data-live-calls]"));

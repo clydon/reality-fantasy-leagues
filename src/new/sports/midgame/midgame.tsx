@@ -10,7 +10,7 @@ import { Avatar } from "../../ui/bars";
 import { Chip, useChipMoves } from "../../ui/chip";
 import type { Side } from "../live-strip";
 import { TeamMark } from "../parts";
-import { Away, Big, Climb, Mark, NightTable, Pair, TimeLeft, Tray, Wins, kindOf, names } from "./parts";
+import { Away, Big, Climb, Mark, NightTable, Pair, Plate, TimeLeft, toChange, Tray, Wins, kindOf, names } from "./parts";
 import { nightOf, pointOf, type MidItem, type MidStand, type Midgame } from "./use-midgame";
 
 // A mid-game call on the watch along (docs/design-round/midgame-calls.md; the user, 2026-12-21: "Mid game calls, I'll take your recs"):
@@ -23,7 +23,6 @@ import { nightOf, pointOf, type MidItem, type MidStand, type Midgame } from "./u
 // yours onto the answer. In the row, the chips are over it in the Calls chip's place. A win's go up into your bank, the Calls chip's.
 
 const UP_MS = 25_000;
-const SLANT = "polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%)";
 
 type Shown = { mid: Midgame; sides: Side[]; league: string };
 
@@ -72,26 +71,6 @@ export function MidPlate({ mid, sides, league, onCalls }: Shown & { onCalls: () 
   );
 }
 
-/** One move, down and in; back the way it came. With less motion asked for, it fades. */
-function Plate({ up, label, wide, children }: { up: boolean; label: string; wide: number; children: ReactNode }) {
-  return (
-    <section aria-label={label} data-mid-plate className="contents">
-      <div
-        className={`relative ${up ? "pointer-events-auto motion-safe:animate-[mid-in_.42s_cubic-bezier(.16,1,.3,1)_both] motion-reduce:animate-[mid-fade_.12s_linear_both]" : "transition-[transform,opacity] duration-[420ms] motion-safe:-translate-y-[calc(100%+24px)] motion-reduce:opacity-0 motion-reduce:duration-[120ms]"}`}
-        style={{ width: `min(${wide}px, calc(100% - 16px))`, transitionTimingFunction: "cubic-bezier(.4,0,1,1)", filter: "drop-shadow(0 10px 18px rgba(0,0,0,.5))" }}
-      >
-        {/* Its own ground, the phone's width: past its slant and at its two sides there's nothing of the line it's over to be seen. */}
-        <i aria-hidden className="absolute -left-4 bottom-0 top-0 w-screen bg-background" />
-        <div className="relative bg-plate text-plate-foreground" style={{ clipPath: SLANT }}>
-          {children}
-        </div>
-        {/* The line it's over fades out from under it, never cut through. */}
-        <i aria-hidden className="absolute -left-4 top-full h-6 w-screen bg-gradient-to-b from-background to-transparent" />
-      </div>
-    </section>
-  );
-}
-
 type Asking = { mid: Midgame; item: MidItem; sides: Side[]; league: string; face: React.Ref<HTMLSpanElement> };
 
 /** What's true now, the question, its two answers. */
@@ -123,9 +102,6 @@ function Asks({ mid, item, sides, league, face }: Asking) {
 }
 /** Your own answer, before everyone's is shown. */
 const yours = (mid: Midgame) => (mid.up?.mine ? [{ who: mid.meId, name: "You", userId: mid.meId, you: true, bot: false, answer: mid.up.mine, bet: mid.bet }] : []);
-
-/** Yours, for three seconds more. */
-export const toChange = (answers: number) => (answers > 2 ? "Tap another to change it" : "Tap the other one to change it");
 
 /** Tapped with no signal, on its plate; in Calls it's "Waiting to send" till it's in. */
 const KEPT = "No signal. It\u2019ll count";

@@ -136,6 +136,7 @@ import type { Landing } from "@/lib/game/score-stages";
 import type { ReadBody } from "@/lib/game/score-read";
 import { ChatHeld, CoveredDivider } from "./covered";
 import { heldFrom, nextStage, stagesOf } from "@/lib/game/score-stages";
+import { CallPlate } from "./call-plate";
 import { CallsWaiting, GameButton, MakeCallSheet, ShowCallCard, scoreFor, waitingOf, type CardActs, type MakeCallBody } from "./show-calls";
 import { CallTally } from "../sports/call-card";
 import { openStartGame } from "../couch/start-game";
@@ -365,6 +366,8 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const sipPlace = useMemo<SipPlace>(() => ({ seasonId, n, couchId }), [seasonId, n, couchId]);
   useEffect(() => heardSip(sipPlace, callsRead?.sip), [sipPlace, callsRead]);
   const [typing, setTyping] = useState(false);
+  /** Reddit's panel is open over the talk. */
+  const [talkPanel, setTalkPanel] = useState(false);
   const [undone, setUndone] = useState(0);
   const [callBusy, setCallBusy] = useState(false);
   // Opened from a Make a game door (Tonight, the Games tab): the sheet opens once you're watching (the Start sheet first if you
@@ -2131,6 +2134,19 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
             here={pos}
             still={paused && !(ad && redditLive)}
             attrs={{ "data-watch-chat": true }}
+            onPanel={setTalkPanel}
+            over={
+              <CallPlate
+                // (Never one the talk's holding behind something covered.)
+                calls={talk.flatMap((t) => ("call" in t ? [t.call] : []))}
+                sc={sc}
+                at={pos}
+                quiet={talkPanel || makeOpen || stagesOpen || !!stageOpen || !!scoreOpen || !!sheet || !!landed || sp.looking}
+                unsent={(id) => unsent.some((e) => e.slot === `call:${id}`)}
+                onAnswer={(v, a) => cardActs.answer(v, a)}
+                onCard={showCallCard}
+              />
+            }
             lines={talk.map(asLine)}
             reddit={{
               said: reached.said,
