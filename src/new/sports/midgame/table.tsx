@@ -17,7 +17,6 @@ import { sizesOf, winOf } from "@/lib/sports/call-points";
 import { Avatar } from "../../ui/bars";
 import { Chip, type ChipKind } from "../../ui/chip";
 import { TeamMark } from "../parts";
-import { teamField } from "../team-field";
 import { flyHome, sweep, tossed, type Was } from "./moves";
 import { TOLD } from "./told";
 
@@ -90,6 +89,8 @@ const CUT = ["polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%)", "polygon(12px 
 const FOOT = "polygon(0 0,100% 0,100% calc(100% - 12px),0 100%)";
 const COLOUR = ["var(--chart-4)", "var(--chart-3)", "var(--chart-1)"];
 const kindOf = (bet: number): ChipKind => (bet < 20 ? 0 : bet < 40 ? 1 : 2);
+/** A team's side: its colour, deep enough for white on it and a chip to stand out from; a black one, a grey. */
+const ground = (c: string | null | undefined) => `color-mix(in oklab, ${c && c !== "000000" ? `#${c}` : "#3d4452"} 58%, #0a0d14)`;
 const delay = (ms: number): CSSProperties => ({ animationDelay: `${ms}ms` });
 
 /** A chip you could pick up: the app's own (ui/chip.tsx) with the edge it stands on. `face`: whose it is, in place of its number; with no `kind`, a face to put down and nothing on it. */
@@ -190,6 +191,14 @@ export function Table(p: TableProps) {
           {answers.map((a, i) => (
             <Side key={a.value} a={a} i={i} p={p} four={four} tight={tight} crowd={crowd} here={on.filter((x) => x.answer === a.value).sort((x, y) => Number(y.you) - Number(x.you))} mine={you?.answer === a.value} open={open} win={win} />
           ))}
+          {/* It counts for nobody: said across the two of them. */}
+          {told && right == null && told.fact && (
+            <span className="tb-tag pointer-events-none absolute left-1/2 top-[50px] z-10 block" style={delay(TOLD.tag)}>
+              <b data-table-fact className="type-caption block -translate-x-1/2 whitespace-nowrap bg-white px-3 pb-1 pt-1.5 text-body text-[#0b0e15]">
+                {told.fact}
+              </b>
+            </span>
+          )}
           {!four && right != null && <i aria-hidden data-rake className="pointer-events-none absolute bottom-0 left-0 top-0 z-[4] block w-[7px] bg-white opacity-0" />}
         </div>
         {!open && p.note && (
@@ -228,7 +237,7 @@ export function Table(p: TableProps) {
                     ))}
               </span>
               {phase === "ask" && p.onSkip && (
-                <button type="button" data-skip-ask onClick={p.onSkip} className="nd-press h-11 flex-none rounded-[3px] px-3 text-row font-bold text-plate-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground">
+                <button type="button" data-skip-ask data-mid-away onClick={p.onSkip} className="nd-press h-11 flex-none rounded-[3px] px-3 text-row font-bold text-plate-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground">
                   Skip
                 </button>
               )}
@@ -295,7 +304,7 @@ function Side({ a, i, p, four, tight, crowd, here, mine, open, win }: { a: Table
       className={`nd-press group/answer relative min-w-0 text-left focus-visible:outline-none ${flip ? "-ml-1" : "-mr-1"} ${four ? (tight ? "h-[66px]" : "h-[76px]") : tight ? "h-[94px]" : "h-[116px]"}`}
     >
       {/* Its ground, cut on the slant; what's on it isn't cut. */}
-      <span aria-hidden className="absolute inset-0 block overflow-hidden" style={{ clipPath: CUT[i % 2], background: a.team ? teamField(a.team.color, a.team.color === "000000" ? "rest" : "lit") : "var(--card)" }}>
+      <span aria-hidden className="absolute inset-0 block overflow-hidden" style={{ clipPath: CUT[i % 2], background: a.team ? ground(a.team.color) : "var(--card)" }}>
         {mine && <i className={`absolute inset-0 bg-foreground/10 ${t ? "tb-out" : ""}`} style={t ? delay(TOLD.tag) : undefined} />}
         {good && <i className={`tb-lit absolute inset-0 ${a.team ? "bg-foreground/15" : "bg-good/20"}`} style={delay(TOLD.tag + 160)} />}
         {(mine || good) && <i className={`tb-rule absolute inset-x-0 top-0 h-[3px] ${flip ? "origin-right" : "origin-left"} ${good ? "bg-good" : "bg-foreground"}`} style={good ? delay(TOLD.tag + 160) : undefined} />}
@@ -324,18 +333,19 @@ function Side({ a, i, p, four, tight, crowd, here, mine, open, win }: { a: Table
             )}
           </span>
         )}
-        {t && a.n != null && (
-          <b className="type-num tb-in mt-1 block text-num leading-none" style={delay(TOLD.tag + 160)}>
-            {a.n}
-          </b>
-        )}
       </span>
       {a.team && !here.length && !four && !t && (
         <span aria-hidden className={`absolute bottom-2.5 ${flip ? "right-3" : "right-6"}`}>
           <TeamMark abbr={a.team.abbr} color={a.team.color} size="xs" team={`team:${p.league}:${a.team.id}`} />
         </span>
       )}
-      {p.bet == null && !open && !crowd && (
+      {/* His number, once it's told, in place of how many said him. */}
+      {t && a.n != null && (
+        <b className={`type-num tb-in absolute top-2 text-num-lead leading-none ${good ? "" : "text-foreground/60"} ${flip ? "right-3" : "right-5"}`} style={delay(TOLD.tag + 160)}>
+          {a.n}
+        </b>
+      )}
+      {p.bet == null && !open && !crowd && !(t && a.n != null) && (
         <b aria-hidden data-side-count={here.length} className={`type-num tb-in absolute top-2 text-num-lead leading-none ${flip ? "right-3" : "right-5"}`}>
           {here.length}
         </b>
@@ -419,7 +429,7 @@ function Piles({ here, tight, told }: { here: OnTable[]; tight: boolean; told: b
               return (
                 <span key={k} className="relative block h-full flex-none" style={{ width: s }}>
                   {n > 0 && (
-                    <span className="tb-move absolute left-0 block" style={{ width: s, height: s, bottom: -room + 4, transform: `translateY(${-Math.round((n / most) * room)}px)` }}>
+                    <span className="tb-move absolute left-0 block" style={{ width: s, height: s, bottom: 4, transform: `translateY(${-Math.round((n / most) * room)}px)` }}>
                       <i className="absolute left-0 block" style={{ width: s, top: s / 2, height: s / 2 + room, background: `repeating-linear-gradient(180deg, color-mix(in oklab, ${COLOUR[k]} 58%, black) 0 2.4px, color-mix(in oklab, ${COLOUR[k]} 88%, white) 2.4px 3.4px)` }} />
                       <span className={`relative block ${told ? "tb-jump" : ""}`} style={told ? delay(TOLD.tag + 190) : undefined} {...(own ? { "data-chip-you": true, "data-chip-on": you!.bet! } : {})}>
                         {own ? <Theirs x={you!} s={s} bet={you!.bet} /> : <Disc size={s} kind={k as ChipKind} n={[10, 20, 40][k]} />}

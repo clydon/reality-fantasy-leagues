@@ -35,7 +35,7 @@ export function useLobbies(base: string | null, on: boolean): Lobbies | null {
 
 const MIN = 60_000;
 /** "Starts in 14 minutes", "8:15 PM", "3rd quarter on CBS". */
-function whenOf(c: Card, now: number, large: boolean): string {
+export function whenOf(c: Card, now: number, large: boolean): string {
   if (c.mode === "live") return large ? c.when : c.when.replace(/ on .*$/, "");
   const left = Math.ceil((c.starts - now) / MIN);
   if (left <= 0) return large ? "Starting any minute" : "Any minute";

@@ -8,6 +8,7 @@
 import { lazy, Suspense, useSyncExternalStore } from "react";
 import { ChevronRight } from "lucide-react";
 import { PlaySplit } from "../../new/ui/play-live";
+import { RejoinGame } from "../../new/ui/rejoin";
 import { Foot, Top } from "../door";
 import { liveSaid } from "../live-said";
 import { useNowish } from "../open-door";
@@ -137,7 +138,11 @@ function Shows({ here }: { here: boolean }) {
 }
 
 /** The whole of it. The phones are a phone's own shape, cut off straight two thirds down by what's under them; the first game runs under the fold before the letters or a private room do. */
-export function DoorPage(p: DoorProps) {
+export function DoorPage(all: DoorProps) {
+  // A game they're going back to leads the page, so it isn't the first of today's as well: the next one is.
+  const back = all.backs ?? [];
+  const others = all.tonight?.filter((c) => !back.some((b) => b.open && b.event === c.event));
+  const p = others?.length ? { ...all, tonight: others } : all;
   const now = useNowish();
   const box = useBox();
   const gone = taken(p);
@@ -146,13 +151,23 @@ export function DoorPage(p: DoorProps) {
   const here = !!p.here;
   const shows = useShows();
   return (
-    <main data-door={p.look && "found" in p.look ? "found" : "code"} data-offer={openTo(p) ? "lobbies" : p.offer ? (p.offer.lead?.mode ?? "back") : "looking"} className="relative isolate min-h-[100svh] overflow-x-clip text-white">
+    <main data-door={p.look && taken(p) ? "found" : "code"} data-offer={openTo(p) ? "lobbies" : p.offer ? (p.offer.lead?.mode ?? "back") : "looking"} className="relative isolate min-h-[100svh] overflow-x-clip text-white">
       <div className="relative isolate overflow-hidden">
         <Ground league={on.league} />
         <div className="relative z-30">
           <Head p={p} now={now} />
         </div>
-        <Says friends={p.rooms} known={here} />
+        {/* In the pitch's own place: they know what it is, they've just been in one. */}
+        {back.length > 0 ? (
+          <div className="relative z-30 grid gap-1.5 px-4">
+            <h1 className="sr-only">Play live</h1>
+            {back.map((b, i) => (
+              <RejoinGame key={b.id} b={b} quiet={i > 0 || calls(p)} onClick={() => p.onBack?.(b)} />
+            ))}
+          </div>
+        ) : (
+          <Says friends={p.rooms} known={here} />
+        )}
         <div ref={box} className="pl-room relative mt-2.5 px-2">
           <TwoPhones now={on} />
         </div>
@@ -161,7 +176,7 @@ export function DoorPage(p: DoorProps) {
       <div data-no-code className="relative z-10 bg-[#06080c] px-4 pt-2">
         {p.rooms && <Letters p={p} tall={46} />}
         <StartRoom p={p} className="mb-2 mt-2" />
-        <Lead p={p} now={now} quiet={calls(p)} />
+        <Lead p={p} now={now} quiet={calls(p) || back.length > 0} />
       </div>
       <div className="relative bg-[#06080c] pb-[calc(20px+env(safe-area-inset-bottom,0px))]">
         <RestOfIt p={p} now={now} shows={shows} />

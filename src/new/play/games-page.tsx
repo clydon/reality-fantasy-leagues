@@ -10,7 +10,7 @@ import { LookProvider, usePeopleLook } from "../show/people-look";
 import { anyWon } from "../won/door";
 import { NewGame, useOns } from "./new-game";
 import { useYourItems, WhosWon, YourGames } from "./your-games";
-import { LiveDoor } from "./live-door";
+import { LiveDoor, RejoinHere } from "./live-door";
 
 // Games, behind the button on Home's bar (docs/PLAN-play.md, "One picker"; the user, 2026-12-25, on the page before it: "leaves me at a page I just feel... meh"). Two things, in this order: how your
 // games stand, under a bar that's half the way to gameyourshow.com/play (live-door.tsx), with everybody's faces on them (your-games.tsx); then something new to play (new-game.tsx), on the show or
@@ -52,6 +52,7 @@ export function GamesPage() {
           <h1 className="type-title leading-none" style={{ fontSize: 34 }}>Games</h1>
           <WhosWon hub={hub} />
         </header>
+        <RejoinHere />
         {home ? (
           <>
             <Yours home={home} hub={hub} couch={couch} />

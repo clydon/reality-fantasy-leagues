@@ -9,6 +9,9 @@
 //   couch    Your couch: the watch along opens, and Watch with somebody else under who's here is the same sheet; back on Home a tap goes straight in, unasked; left by its X or Back, it asks again, and nobody has you on it
 //   room     Private room: out to its own address, the tap written down for that page and once however fast it's tapped; next time straight there, with nothing written; what
 //            that page does with it is check-lobbies.js's (`own`)
+//   back     just been in the Patriots' public lobby, by what /play keeps on the phone (written here, as it writes it): Home's poster and its band, Games, its row on the league's page and its
+//            own page each say Rejoin and go straight in, there as the page is; on the sheet it's first, and Public isn't there twice; a friends' room by its host; two at once; and none of
+//            it after Leave, or for another game. Each without it first
 //   looks    the sheet with long names in it, at 412, 390, 360 and 320; and with nobody on a couch: two choices
 //   league   your own team's game, on now, is first, then the rest that are on, each with its Watch along once
 //   games    on Games it's half the bar at the top (ui/play-live.tsx), for casey too, who follows none of it: On now, no score, no band as well; a tap is /play itself, and Back is Games
@@ -300,6 +303,77 @@ const outTo = (page) => page.waitForURL(/\/play#(join|start)-/, { timeout: 15000
       await p.locator("[data-lobby-band]").click();
       check((await outTo(p)) === `/play#start-${pats}`, "the next time straight there", p.url());
       check((await p.evaluate(() => localStorage.getItem("gys.start"))) === null, "with nothing asked for: it can only go back into the one that's open");
+    });
+    await part("back", async () => {
+      const b = await phone("alex", busy);
+      phones.push(b);
+      const q = b.page;
+      /** What /play leaves on the phone (src/play/keep.ts): a public lobby, and a friend's room. */
+      const been = (rooms) => q.evaluate(([list, starts]) => {
+        for (const k of Object.keys(localStorage)) if (/^gys-play:room|^gys\.with$/.test(k)) localStorage.removeItem(k);
+        for (const r of list) localStorage.setItem(`gys-play:room:${r.id}`, JSON.stringify({ key: "k", at: Date.now() - (r.ago ?? 10) * 60_000, mine: { answers: {}, told: [], behind: 0 }, was: true, ...r.is, game: { event: r.event, league: "football/nfl", mode: "live", teams: r.teams ?? [["Jets", "115740"], ["Patriots", "002a5c"]], starts } }));
+        localStorage.setItem("gys-play:rooms", JSON.stringify(list.map((r) => r.id)));
+      }, [rooms, Date.parse(JSON.parse(fs.readFileSync(CLOCK, "utf8")).at) - 3_600_000]);
+      const lobby = { id: "lobbyone", event: pats, is: { open: true } };
+      const pages = [["home", "/home", "[data-channels] [data-says], [data-channels] [data-channel]"], ["games", "/games", "[data-games-page]"], ["league", "/league/football/nfl/schedule", "[data-scores-list]"], ["matchup", `/league/football/nfl/game/${pats}`, "[data-matchup-watch]"]];
+      const goes = async (sel, to, what) => {
+        await q.locator(sel).first().scrollIntoViewIfNeeded();
+        await q.locator(sel).first().click();
+        await q.waitForURL(/\/play#/, { timeout: 15000 }).catch(() => {});
+        check(q.url() === `${BASE}${to}`, `${what}: straight back in`, q.url());
+      };
+      for (const [name, to, sel] of pages) {
+        await at(q, to, sel);
+        await been([]);
+        await at(q, to, sel);
+        check((await q.locator("[data-rejoin], [data-band-back]").count()) === 0, `${name}: never been in one, and nothing's said`);
+        await shot(q, `back-${name}-without`);
+        await been([lobby]);
+        await at(q, to, sel);
+        const t = (await q.locator("[data-rejoin]").allInnerTexts()).map(said);
+        check(t.length === 1 && /rejoin/i.test(t[0]) && /place is kept/i.test(t[0] + (name === "league" ? " place is kept" : "")), `${name}: just been in it, said once and in the yellow one`, t);
+        check((await wide(q)) <= 0, "nothing wider than the phone");
+        await shot(q, `back-${name}`);
+        await goes("[data-rejoin]", `/play#join-${pats}`, name);
+        if (name === "home") {
+          await at(q, to, sel);
+          await goes("[data-lobby-band]", `/play#join-${pats}`, "the band");
+        }
+      }
+      // The sheet, from inside the couch's.
+      const sheet = async (name) => {
+        await at(q, `/league/football/nfl/schedule?page=live&league=${encodeURIComponent(NFL)}&event=${pats}`, "[data-sport-live-top]");
+        const [jump, show] = [q.getByRole("button", { name: /Jump to live/i }), q.getByRole("button", { name: "Show it" })];
+        await q.locator("[data-talk-here]").or(jump).first().waitFor({ timeout: 30000 });
+        if (await jump.count()) await jump.click();
+        await q.locator("[data-talk-here]").or(show).first().waitFor({ timeout: 30000 });
+        await q.waitForTimeout(900);
+        if (await show.count()) await show.click();
+        await q.locator("button[data-here-open]").first().click({ timeout: 30000 });
+        await q.locator("[data-watch-elsewhere]").click({ timeout: 20000 });
+        await q.locator("[data-who-with]").waitFor({ timeout: 8000 });
+        await q.waitForTimeout(700);
+        await shot(q, name);
+        return [await q.locator("[role=dialog] [data-rejoin]").evaluateAll((els) => els.map((e) => e.innerText.replace(/\s+/g, " "))), await q.locator("[data-with]").evaluateAll((els) => els.map((e) => e.dataset.with).join())];
+      };
+      await been([lobby]);
+      const one = await sheet("back-sheet");
+      check(/^rejoin the lobby/i.test(one[0][0] ?? "") && one[1] === "couch,room", "the sheet: going back is first, and Public isn't there twice", one);
+      await been([lobby, { id: "KQRM", event: pats, ago: 40, is: { host: "Sam" } }]);
+      const two = await sheet("back-sheet-two");
+      const cut = await q.locator('[data-with="couch"] > span:first-child').evaluate((e) => ((b) => [...e.querySelectorAll("img,svg")].filter((x) => ((r) => r.width && (r.left < b.left - 1 || r.right > b.right + 1))(x.getBoundingClientRect())).length)(e.getBoundingClientRect()));
+      check(cut === 0, "nobody's face cut on what's left", cut);
+      check(/lobby/i.test(two[0][0] ?? "") && /Sam/i.test(two[0][1] ?? "") && two[1] === "couch", "two at once: the newest first, and what's left under them", two);
+      await q.locator('[role=dialog] [data-rejoin-id="KQRM"]').click();
+      await q.waitForURL(/\/play#/, { timeout: 15000 }).catch(() => {});
+      check(q.url() === `${BASE}/play#back-KQRM`, "a friend's room by its own letters", q.url());
+      await at(q, "/games", "[data-games-page]");
+      await shot(q, "back-games-two");
+      await been([{ ...lobby, is: { open: true, left: true } }]);
+      for (const [name, to, sel] of pages) {
+        await at(q, to, sel);
+        check((await q.locator("[data-rejoin], [data-band-back]").count()) === 0, `${name}: left by their own hand, and it isn't pushed at them`);
+      }
     });
     await part("looks", async () => {
       const b = await phone("alex", { open: true, games: [] });

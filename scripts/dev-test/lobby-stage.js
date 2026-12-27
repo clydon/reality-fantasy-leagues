@@ -5,6 +5,7 @@
 //   const { stage } = require("./lobby-stage");
 //   const c = stage({ LOBBIES: "yes", HOLDS: "100" });     what wrangler.jsonc would have; put the real clock back with c.close()
 //   const p = await c.phone({ name: "Priya", ip: "10.0.0.2" }).join("401873137");      asks for a seat and takes it; p.id is its lobby
+//   await c.phone().letters("KQRM")      by a lobby's own letters (p.s.meta.letters)
 //   p.s (what it's been told, put together by the page's own link.ts)   p.send({ k: "say", x: "Hi" })   p.drop()   await p.back()   p.leave()
 //   await c.on(60_000)          a minute goes by, with everything that comes due in it
 //   await c.door()              what /play's told            await c.ask("/seat", { ip, body })     anything else of the Worker's
@@ -143,8 +144,9 @@ function stage(vars = {}, { now = Date.parse("2027-01-10T18:00:00Z"), code = own
     const n = ++c.n;
     const p = { name: "Priya", ip: `10.${(n >> 16) & 255}.${(n >> 8) & 255}.${n & 255}`, key: `key${n}`.padEnd(24, "x"), animal: "owl", colour: "#5089c9", s: NOTHING, got: [], no: null, closed: null, id: null, sent: 0, ...o };
     p.seat = (event, starts) => c.ask("/seat", { ip: p.ip, body: { game: c.game(event, starts), key: p.key } });
-    p.join = async (event, starts) => {
-      const r = await p.seat(event, starts);
+    p.letters = (code) => p.join(null, null, c.ask("/seat", { ip: p.ip, body: { letters: code, key: p.key } }));
+    p.join = async (event, starts, asked = null) => {
+      const r = await (asked ?? p.seat(event, starts));
       p.why = r.why ?? null;
       if (!r.id) return p;
       p.id = r.id;
