@@ -138,7 +138,7 @@ async function keep(name, { shots: all, stills, states, size }) {
     if (n.s?.color === "rgba(0, 0, 0, 0)" && !n.s["-webkit-text-stroke-width"]) Object.assign(n.s, { "-webkit-text-stroke-width": "1.3px", "-webkit-text-stroke-color": "rgb(243, 246, 251)" });
     if (n.k === "text") n.t = n.t.replace(/^[B-DF-HJ-NP-RTWXZ]{4}$/, "KQRM").replace(/\bAlex\b/g, "You").replace(/\bZT /gi, "");
     // (A clock or a score is one line, however near its box came out to its words.)
-    if (door && n.k === "box" && ((t) => t && t.length <= 18)(said(n))) n.s["white-space"] = "nowrap";
+    if (door && n.k === "box" && ((t) => /\d/.test(t) && t.length <= 18)(said(n))) n.s["white-space"] = "nowrap";
     (n.c ?? []).forEach(settle);
   };
   Object.values(shots).flat().forEach(settle);
