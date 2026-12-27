@@ -339,7 +339,7 @@ async function show() {
       });
       console.log(`  a friend's call: over somebody typing ${over}, then ${came ? "it came" : "NEVER CAME"}`, JSON.stringify(pane));
       await step("7-call");
-      await step("8-call-answered", () => tap("[data-show-answer]"));
+      await step("8-call-answered", () => tap("[data-show-answer], [data-show-ask] [data-mid-answer]"));
       await wait(4500);
       console.log(`  answered, it's gone: ${(await p.locator("[data-show-ask]").count()) === 0}`);
       await step("9-call-after");
