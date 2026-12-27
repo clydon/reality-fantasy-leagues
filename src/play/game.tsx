@@ -8,6 +8,7 @@ import { resultOf, viewOf, type CallView } from "../lib/sports/call-view";
 import { byWords, StartWord } from "../lib/sports/make-game";
 import { surname as surnameOf } from "../lib/sports/matchup-game";
 import { ordinal, Sheet, Fields, Fit, textScale } from "./parts";
+import { CatchingUp, OLD, STEP } from "../new/sports/catching-up";
 import { SpotStrip, type FieldState, type Side } from "../new/sports/live-strip";
 import { Climb, headshotOf, Mark } from "../new/sports/midgame/parts";
 import { factOf, whyWords } from "../new/sports/midgame/fact";
@@ -120,6 +121,10 @@ export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?:
   const asked = g.saved.asked.filter((x) => x.seen).length;
   const where = !last ? START : last.period > 4 ? (last.period > 5 ? `OT ${last.period - 4}` : "OT") : `Q${last.period}`;
   const between = last && /^end/.test(last.kind);
+  // What's here is too old to be read as now: the clock says so, and the rest that's as old steps back, till something comes. The day's scores can have the clock before the plays are in.
+  const old = g.old(now);
+  const ahead = g.ahead(now);
+  const aheadQ = ahead && (ahead.period > 4 ? "OT" : `Q${ahead.period}`);
   return (
     <div data-watch-along data-play={up?.phase ?? "watch"} data-mode={g.mode} data-question={asked} data-reached={plays.length} className="dark absolute inset-0 flex flex-col overflow-hidden bg-[#0b0a10] text-foreground">
       {room?.top && <div className="peer flex-none empty:hidden">{room.top}</div>}
@@ -127,17 +132,18 @@ export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?:
         <button type="button" data-leave aria-label="Leave the game" onClick={onLeave} className="nd-press grid size-11 place-items-center rounded-full bg-card focus-visible:outline-2 focus-visible:outline-foreground">
           <X className="size-5" aria-hidden />
         </button>
-        <button type="button" disabled={!room?.onScore} onClick={room?.onScore} className="nd-press flex min-h-11 items-center gap-1.5 justify-self-start focus-visible:outline-2 focus-visible:outline-foreground" aria-label={`${away.short} ${a}, ${home.short} ${h}${room?.onScore ? ". The two teams side by side" : ""}`} data-score={`${a}-${h}`}>
+        <button type="button" disabled={!room?.onScore} onClick={room?.onScore} className={`nd-press flex min-h-11 items-center gap-1.5 justify-self-start ${STEP} ${old ? OLD : ""} focus-visible:outline-2 focus-visible:outline-foreground`} aria-label={`${away.short} ${a}, ${home.short} ${h}${room?.onScore ? ". The two teams side by side" : ""}`} data-score={`${a}-${h}`}>
           <Team side={away} size="sm" />
           <b className={`type-num gl-30 w-8 text-center leading-none ${a >= h ? "" : "text-muted-foreground"}`}>{a}</b>
           <b className={`type-num gl-30 w-8 text-center leading-none ${h >= a ? "" : "text-muted-foreground"}`}>{h}</b>
           <Team side={home} size="sm" />
         </button>
         <span className="text-right">
-          <b className="type-caption gl-17 block leading-tight tabular-nums">{g.ended ? "Final" : last?.kind === "end-of-half" && last.period === 2 ? "Halftime" : between ? `End of ${where}` : last ? `${where} ${last.clock ?? ""}` : where}</b>
+          <b className="type-caption gl-17 block leading-tight tabular-nums">{ahead ? (ahead.between === "half" ? "Halftime" : ahead.between ? `End of ${aheadQ}` : `${aheadQ} ${ahead.clock}`) : old ? <CatchingUp signal={trouble === "signal"} /> : g.ended ? "Final" : last?.kind === "end-of-half" && last.period === 2 ? "Halftime" : between ? `End of ${where}` : last ? `${where} ${last.clock ?? ""}` : where}</b>
           <small className="flex items-center justify-end gap-1.5 text-detail text-muted-foreground" data-signal={live || (room && trouble) ? (trouble ?? "live") : "back"}>
-            {live && !g.ended && <i aria-hidden className={`size-2 rounded-full ${trouble ? "bg-edge" : "bg-live"}`} />}
-            {trouble === "signal" && (live || room) && !g.ended ? "No signal" : !live ? "Replay" : g.ended ? "" : trouble ? "Waiting for plays" : (room?.behind ?? "Live")}
+            {live && !g.ended && !old && <i aria-hidden className={`size-2 rounded-full ${trouble ? "bg-edge" : "bg-live"}`} />}
+            {/* Old, it isn't live, and the clock's place has said what's up. How far behind your television is stays: it's yours to change. */}
+            {old ? (room && g.behind ? room.behind : "\u00a0") : trouble === "signal" && (live || room) && !g.ended ? "No signal" : !live ? "Replay" : g.ended ? "" : trouble ? "Waiting for plays" : (room?.behind ?? "Live")}
             {room?.code}
           </small>
         </span>
@@ -153,7 +159,7 @@ export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?:
 
       {/* Read out in its turn: the question, then its answers (the pair's own labels), then the chips. */}
       <div className="flex min-h-0 flex-1 flex-col">
-        <div className="mt-1.5 flex-none [&>section]:mt-0">
+        <div data-old={old || undefined} className={`mt-1.5 flex-none [&>section]:mt-0 ${STEP} ${old ? OLD : ""}`}>
           <SpotStrip league={LEAGUE} sides={sides} plays={plays} lines={{}} people={g.facts.people} onField={setField} rest={{ sport: "football", words: START }} />
         </div>
         <div className="relative mt-1 flex min-h-0 flex-1 flex-col border-t border-border">

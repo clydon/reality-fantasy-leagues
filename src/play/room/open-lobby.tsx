@@ -18,7 +18,7 @@ import { Say } from "./kit";
 import { gameLine, How, type Saying } from "./lobby";
 import { seenOf } from "./people";
 import { Trivia, useQuiz } from "./quiz";
-import { askOf, justSaid, TalkButton } from "./talk-button";
+import { justSaid, TalkButton } from "./talk-button";
 import type { InRoom } from "./use-room";
 
 const MIN = 60_000;
@@ -68,12 +68,15 @@ export function OpenLobby({ r, who, hidden, saying, card, along, onPeople, onOne
   const tick = left == null ? null : Math.ceil(left / 1000);
   const quiet = tick != null ? "invisible" : "";
   const lines = link.s.lines.filter((l) => who.some((w) => w.id === l.who) && !hidden.has(l.who));
+  /** The box has less room beside what's just been said, and it's that you'd be answering. */
+  const reply = link.s.lines.some((l) => l.id > read && l.who !== link.s.me && !hidden.has(l.who) && who.some((w) => w.id === l.who)) ? "Reply" : undefined;
   const speaking = justSaid(lines, at).join();
   const said = useMemo(() => speaking.split(",").filter(Boolean), [speaking]);
   const bots = useMemo(() => Array.from({ length: Math.max(0, TABLE - who.length) }, (_, i) => `seat:${i}`), [who.length]);
+  const self = link.s.me;
   const people = useMemo(
-    () => [...who.map((w) => ({ id: w.id, name: w.name, you: w.id === link.s.me, gone: seenOf(w, at, { lobby: true }).line === "lost" })), ...bots.map((id) => ({ id, name: "Bot" }))],
-    [who, link, at, bots]
+    () => [...who.map((w) => ({ id: w.id, name: w.name, you: w.id === self, gone: seenOf(w, at, { lobby: true }).line === "lost" })), ...bots.map((id) => ({ id, name: "Bot" }))],
+    [who, self, at, bots]
   );
   const [mineQ, setMineQ] = useState<{ n: number; a: 0 | 1 } | null>(null);
   const clock = useCallback(() => link.time(), [link]);
@@ -167,7 +170,7 @@ export function OpenLobby({ r, who, hidden, saying, card, along, onPeople, onOne
         <div className={`flex-none ${quiet}`}>{along}</div>
         {tick != null && <p className="absolute inset-x-0 bottom-10 text-center text-body font-bold">Everyone starts with 200 points</p>}
         <div className={`relative flex-none px-4 pb-[calc(12px+env(safe-area-inset-bottom,0px))] pt-2.5 ${quiet}`}>
-          <Say dark {...saying} ask={askOf(lines, link.s.me, read)}>
+          <Say dark {...saying} ask={reply}>
             <TalkButton lines={lines} me={link.s.me!} read={read} names={(id) => who.find((w) => w.id === id)?.name ?? ""} onOpen={onTalk} />
           </Say>
           {/* For whoever's never seen one; there's no host here to ask. */}

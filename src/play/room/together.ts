@@ -13,6 +13,7 @@ import { ASK_WAS_MS, BEHIND_MAX, HALF, LATE_MS, LOBBY, type Call, type Line, typ
 import { changesAt } from "../../lib/sports/call-fair";
 import { offOf, opened, promptNow, promptsOf, SAME_BREAK_MS, type CallPrompt } from "../../lib/sports/call-prompt";
 import { ledgerOf, TAP, type NightRow, type PointAnswer, type PointCall } from "../../lib/sports/call-points";
+import { OLD_MS } from "../../lib/sports/live";
 import type { ProjectedPlayer } from "../../lib/sports/projections";
 import type { Play } from "../../lib/sports/sport";
 import { COMPUTERS, isBot, TABLE, type Computer } from "../computers";
@@ -34,6 +35,7 @@ const THEIRS_MS = 2_500;
 const DRAWN_MS = 5_000;
 /** ESPN has a play about this long after it happened: how old one is that was there before you were. */
 const FEED_MS = 15_000;
+const FEED_MAX_MS = 60_000;
 /** A size changed again within this is one change. */
 const SIZE_MS = 600;
 /** A phone waits its turn to name a break, so one or two do and the rest needn't. */
@@ -60,6 +62,8 @@ export class Together extends Alone {
   private costsOf = "";
   private reached = 1;
   private readonly seenAt = new Map<string, number>();
+  /** How long a play takes to get here from when it happened, at its longest. */
+  private feed = FEED_MS;
   private named = new Map<string, number>();
   private noneTill = 0;
   private saying: ReturnType<typeof setTimeout> | null = null;
@@ -232,7 +236,16 @@ export class Together extends Alone {
     return plays.filter((p) => !(timeOf(p) > until));
   }
   take(facts: Facts, o: { over: boolean; off: boolean; now: number }) {
-    for (const p of facts.plays) if (!this.seenAt.has(p.id)) this.seenAt.set(p.id, o.now);
+    // One that's only new because nothing had come for a while (you were away, or there was no signal) got to everybody else's phone back then, and a television that's behind has had its seconds
+    // since: counted from now, the clock stood where it was for all of them again. How long a play takes to get here is the longest it's taken lately, so none is up early.
+    const [was, is] = [this.facts.freshAt, facts.freshAt];
+    const gap = was != null && is != null && is - was > OLD_MS;
+    for (const p of facts.plays) {
+      if (this.seenAt.has(p.id)) continue;
+      const age = this.at(o.now) - timeOf(p);
+      this.seenAt.set(p.id, gap && age > this.feed ? o.now - (age - this.feed) : o.now);
+      if (!gap && age > this.feed) this.feed = Math.min(age, FEED_MAX_MS);
+    }
     super.take(facts, o);
   }
 

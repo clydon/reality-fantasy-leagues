@@ -85,7 +85,9 @@ export function Crowd({ people: all, grey, run, fate, falls, on, hops = {}, onTa
   }, []);
   const wants = all.length <= NAMED;
   const n = roomFor(all.length);
-  const over = !!run && tight && all.every((p) => run.gone.has(p.id)) ? 0 : 1;
+  const ran = !!run && tight && all.every((p) => run.gone.has(p.id));
+  // The fuller side of the two, once they're all on theirs; before that, half of them and a row over.
+  const [deep, over] = ran ? [Math.max(...[0, 1].map((a) => all.filter((p) => run.side.get(p.id) === a).length)), 0] : [n / 2, 1];
   // Names while there's room to read them: on a short phone faces matter more, and a tap says who anybody is.
   const [s, named, few] = useMemo((): [number, boolean, number] => {
     if (!size) return [0, wants, Infinity];
@@ -95,16 +97,16 @@ export function Crowd({ people: all, grey, run, fate, falls, on, hops = {}, onTa
       if (grey && n <= NAMED) {
         // The biggest that stands two deep and a row over: a table of five is the picture before the game.
         let s = Math.min(w, n <= FEW ? 84 : 999);
-        while (s > 14 && (Math.ceil(n / 2 / perRow(size[0] / 2 - 12, s)) + over) * (s + GAP + (named ? LABEL : 0)) + 8 > size[1]) s--;
+        while (s > 14 && (Math.ceil(deep / perRow(size[0] / 2 - 12, s)) + over) * (s + GAP + (named ? LABEL : 0)) + 8 > size[1]) s--;
         return s;
       }
-      return grey ? Math.min(w, Math.floor((size[1] - 8) / (Math.ceil(n / 2 / perRow(size[0] / 2 - 12, w)) + over)) - GAP - (named ? LABEL : 0)) : w;
+      return grey ? Math.min(w, Math.floor((size[1] - 8) / (Math.ceil(deep / perRow(size[0] / 2 - 12, w)) + over)) - GAP - (named ? LABEL : 0)) : w;
     };
     const w = most(wants, n);
     if (wants) return w < 34 ? [Math.max(14, most(false, n)), false, Infinity] : [w, wants, Infinity];
     for (const k of [...STEPS].reverse()) if (k <= n && k >= NAMED && most(false, k) >= LEAST) return [most(false, k), false, k < n ? k : Infinity];
     return [Math.max(14, w), false, Infinity];
-  }, [size, n, wants, grey, over]);
+  }, [size, n, wants, grey, deep, over]);
   // Whoever's just said something is one of the few.
   const people = useMemo(() => {
     if (all.length <= few) return all;

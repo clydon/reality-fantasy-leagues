@@ -77,9 +77,9 @@ function phone(port) {
       await c.query(`UPDATE "user" SET approved = true WHERE username = 'zt_auth'`);
       const mail = phone(port);
       const up2 = await mail.post("/api/auth/sign-up/email", { name: "zt_auth_mail", username: "zt_auth_mail", email: "zt-auth@example.invalid", password: "zt-pass-12345" });
-      step("a sign-up by email has no session until it's verified", up2.status === 200 && (await mail.get("/api/auth/get-session")).body === null, up2.status);
-      const early = await mail.post("/api/auth/sign-in/email", { email: "zt-auth@example.invalid", password: "zt-pass-12345" });
-      step("nor a sign-in", early.status === 403, early.status);
+      step("a sign-up by email is in at once, its address still to confirm", up2.status === 200 && (await mail.get("/api/auth/get-session")).body?.user?.emailVerified === false, up2.status);
+      const early = await phone(port).post("/api/auth/sign-in/email", { email: "zt-auth@example.invalid", password: "zt-pass-12345" });
+      step("and signs in again before its letter's opened", early.status === 200, early.status);
       await c.query(`UPDATE "user" SET "emailVerified" = true, approved = true WHERE username = 'zt_auth_mail'`);
       const wrong = await phone(port).post("/api/auth/sign-in/username", { username: "zt_auth", password: "nope-nope-nope" });
       step("a wrong password", wrong.status === 401, wrong.status);

@@ -9,7 +9,6 @@ import { paths } from "../routes";
 import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
-import { CheckEmail } from "./account";
 import { WhoForm } from "./you";
 import { FarChoices } from "./how-far";
 import { seasonTail } from "@/lib/game/season-name.js";
@@ -18,7 +17,7 @@ import { asksFar, placesOf } from "./places";
 // An invite for someone new (docs/PLAN-new-design.md step 9 part 2; the mock's landing.js joinRoute, joinAccount and
 // joinWhereSheet): the couch is on the page first (JoinScreen), then joining asks for an account (a sheet: Google when
 // it's set up, else the account form), then where you are in the couch's shows (so nothing on it spoils them; nothing
-// seen until you say), then you're on the couch and its games are yours to join. An emailed link or Google comes back
+// seen until you say), then you're on the couch and its games are yours to join. Google comes back
 // with ?welcome=1, which carries on from where you are. An account early access hasn't let in joins when the desk's
 // Who gets in lets invites in (the join lets it in), and otherwise is told it's on the list.
 
@@ -30,7 +29,6 @@ export function InviteWayIn({ code, inv, way, welcome, game }: { code: string; i
   const [signedIn, setSignedIn] = useState(!!way.me);
   const [named, setNamed] = useState(!way.me || !!way.me.username);
   const [phase, setPhase] = useState<Phase>("idle");
-  const [check, setCheck] = useState<string | null>(null);
   const [where, setWhere] = useState<Record<string, number>>({});
   /** Which of the couch's shows they've answered for; one that hasn't begun has nothing to ask. */
   const [said, setSaid] = useState<string[]>([]);
@@ -70,7 +68,7 @@ export function InviteWayIn({ code, inv, way, welcome, game }: { code: string; i
   /** Signed in: where they are in its shows, or, with nothing to ask (a sport, nothing out yet), straight in. */
   const next = () => (asks.length ? setPhase("where") : void join());
 
-  // Back from Google or an emailed link: on to where you are.
+  // Back from Google: on to where you are.
   const carried = useRef(false);
   useEffect(() => {
     if (welcome && way.me && named && !carried.current) {
@@ -111,25 +109,19 @@ export function InviteWayIn({ code, inv, way, welcome, game }: { code: string; i
 
       <Sheet open={phase === "account"} onOpenChange={(o) => !o && setPhase("idle")} title="Who are you?" subtitle={sees}>
         <div className="flex flex-col gap-2.5" data-invite-account>
-          {check ? (
-            <CheckEmail email={check} line={`Open it on this phone to finish joining ${name}.`} />
-          ) : (
-            <WhoForm
-              way={way}
-              back={{ to: here, error: `${link}${and}error=google` }}
-              verified={here}
-              signIn={paths.signin(link)}
-              photo={way.signups === "open"}
-              onCheck={setCheck}
-              onIn={() => {
-                setSignedIn(true);
-                setNamed(true);
-                setPhase("idle");
-                // One sheet down, the next up.
-                setTimeout(next, 300);
-              }}
-            />
-          )}
+          <WhoForm
+            way={way}
+            back={{ to: here, error: `${link}${and}error=google` }}
+            signIn={paths.signin(link)}
+            photo={way.signups === "open"}
+            onIn={() => {
+              setSignedIn(true);
+              setNamed(true);
+              setPhase("idle");
+              // One sheet down, the next up.
+              setTimeout(next, 300);
+            }}
+          />
         </div>
       </Sheet>
 
@@ -173,7 +165,7 @@ export function InviteWayIn({ code, inv, way, welcome, game }: { code: string; i
 
       {/* Back from Google, with no name of theirs yet. */}
       <Sheet open={!named && !!way.me} onOpenChange={() => {}} title="Who are you?" subtitle={sees}>
-        <WhoForm way={way} back={{ to: here, error: here }} verified={here} signIn={paths.signin(link)} photo={way.signups === "open"} onCheck={setCheck} onIn={() => setNamed(true)} />
+        <WhoForm way={way} back={{ to: here, error: here }} signIn={paths.signin(link)} photo={way.signups === "open"} onIn={() => setNamed(true)} />
       </Sheet>
     </div>
   );
