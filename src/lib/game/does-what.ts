@@ -58,7 +58,7 @@ export function doesWhat(label: string): string | null {
 /** Small print of an episode: true of half of them any week, and nothing anybody would wonder about beforehand. */
 export const isSmallPrint = (does: string): boolean => /^(?:sit out|get no votes|learn of|vote (?:with|against)|share|have the lowest|(?:come|finish) (?:third|3rd|second|2nd))\b/i.test(does);
 
-/** What happened to them, in a sentence, for a person to read: "Leo, Brad and Keanu were put at risk at the Secret Vote", "Kit won the duel", "Kit was first in the Technical Challenge". */
+/** What happened to them, in a sentence, for a person to read: "Rose, Dev and Mo were put at risk at the Secret Vote", "Kit won the duel", "Kit was first in the Technical Challenge". */
 export function didWhat(names: string, many: boolean, label: string): string {
   const l = label.split(/, /)[0].replace(/^received votes at (.+) and survived$/i, "got votes at $1 and stayed");
   const be = many ? "were" : "was";
