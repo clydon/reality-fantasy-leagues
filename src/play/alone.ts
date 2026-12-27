@@ -217,11 +217,20 @@ export class Alone {
     return inputOf(this.facts, plays, this.averages, this.saved.first ? [this.saved.first] : []);
   }
   protected prompts(): CallPrompt[] {
-    const p = this.plays;
-    const last = p[p.length - 1];
-    const sig = `${p.length}:${last?.id}:${last?.text.length}:${Object.values(last?.score ?? {})}:${this.averages.length}:${this.saved.first?.at}`;
+    const sig = `${this.plays.length}:${this.asRead}:${this.averages.length}:${this.saved.first?.at}`;
     if (this.asks?.sig !== sig) this.asks = { sig, all: promptsOf(this.input()) };
     return this.asks.all;
+  }
+
+  /** The game as it's been read, in a word: another as soon as any play of it says something else, wherever it is. (By the last one alone, a touchdown that was
+   *  taken back went on being one till the next snap.) */
+  private readOf: { from: Facts; word: string } | null = null;
+  protected get asRead(): string {
+    if (this.readOf?.from !== this.facts) {
+      const p = this.facts.plays;
+      this.readOf = { from: this.facts, word: `${p.length}:${p[p.length - 1]?.id}:${p.reduce((n, x) => n + x.text.length, 0)}:${p.reduce((n, x, i) => n + (i + 1) * Object.values(x.score).reduce((a, b) => a + b, 0), 0)}` };
+    }
+    return this.readOf.word;
   }
 
   // ---- the plays coming in ----
@@ -364,12 +373,11 @@ export class Alone {
 
   // ---- what's fair (call-fair.ts) ----
 
-  /** The snap that settled one or changed it, as far as this screen's got, and why it's off, if it is: worked out again as a play comes. */
+  /** The snap that settled one or changed it, as far as this screen's got, and why it's off, if it is: worked out again as the game's read: any play of it can be put right, not only the last. */
   private fairs: { sig: string; of: Map<string, { changes: number | null; off: ReturnType<typeof offOf> }> } | null = null;
   private fairOf(a: Asked) {
     const plays = this.plays;
-    const last = plays[plays.length - 1];
-    const sig = `${plays.length}:${last?.id}:${last?.text.length}:${last?.at}:${Object.values(last?.score ?? {})}:${plays[plays.length - 2]?.text.length}`;
+    const sig = `${plays.length}:${this.asRead}`;
     if (this.fairs?.sig !== sig) this.fairs = { sig, of: new Map() };
     let f = this.fairs.of.get(a.q.id);
     if (!f) this.fairs.of.set(a.q.id, (f = this.mode === "back" ? { changes: null, off: null } : { changes: changesAt({ ...a.q, opened: this.askedOf(a) }, plays), off: offOf({ sides: this.facts.sides, people: Object.values(this.facts.people) }, a.q, plays) }));
@@ -645,7 +653,7 @@ export class Alone {
     if (dead) return { answer: "off", at: dead.at, now: null, both: null, why: dead.why, ...(dead.who && { who: dead.who }) };
     const over = this.ended && !this.off && plays.length === this.plays.length;
     const last = plays[plays.length - 1];
-    const sig = `${plays.length}:${last?.id}:${last?.text.length}:${Object.values(last?.score ?? {})}:${over}:${this.off}`;
+    const sig = `${plays.length}:${this.asRead}:${over}:${this.off}`;
     if (sig !== this.standsOf) {
       this.stands.clear();
       this.standsOf = sig;

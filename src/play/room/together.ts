@@ -74,9 +74,9 @@ export class Together extends Alone {
   private gone: number | null = null;
   /** When each play came up here, and what came of each question was said (the room's time): the column's order. */
   private readonly ups = new Map<string, number>();
-  private readonly told = new Map<string, number>();
+  private readonly toldWhen = new Map<string, number>();
   upAt = (id: string) => this.ups.get(id) ?? 0;
-  toldAt = (id: string) => this.told.get(id) ?? 0;
+  toldAt = (id: string) => this.toldWhen.get(id) ?? 0;
   /** When a line reached this screen. */
   lineAt = (l: Line) => (l.who === this.link.s.me ? l.t : this.quiet(l.t, l.b) ? Math.max(l.t, this.upAt(this.halfAll!.id)) : l.t + Math.max(0, this.behind - (l.b ?? 0)) * 1_000);
   /** What a fan's said on Reddit: from when it's on this screen, and where it goes in the column. Never before the play it was said after is up here, whatever the feed made of either; and
@@ -378,20 +378,19 @@ export class Together extends Alone {
   }
   /** Those that make no sense any more by this phone's plays, said to the room, television or no television: it shuts one as a second phone says so, and can then be
    *  asked the next break's. Only what's just been asked: what's long gone holds nothing up. */
-  private readonly offSaid = new Map<string, string>();
+  private readonly offSaid = new Set<string>();
+  private offFrom: Facts | null = null;
   private sayOff(now: number) {
-    if (this.mode !== "live" || this.link.way !== "in" || this.over) return;
+    if (this.mode !== "live" || this.link.way !== "in" || this.over || this.offFrom === this.facts) return;
+    this.offFrom = this.facts;
     const plays = this.facts.plays;
-    const last = plays[plays.length - 1];
     for (const c of this.link.s.calls.slice(-2)) {
-      const sig = `${plays.length}:${last?.id}:${last?.text.length}`;
-      if (c.off || this.offSaid.get(c.id) === "said" || this.offSaid.get(c.id) === sig || this.at(now) - c.t > 2 * SAME_BREAK_MS || !this.fine.get(c.id)) continue;
+      if (c.off || this.offSaid.has(c.id) || this.at(now) - c.t > 2 * SAME_BREAK_MS || !this.fine.get(c.id)) continue;
       const q = promptOf(c.body);
       const off = offOf({ sides: this.facts.sides, people: Object.values(this.facts.people) }, q, plays);
       const changes = off ? null : changesAt({ ...q, opened: c.t }, plays);
       const why = off?.why ?? (changes != null && changes <= c.t ? "late" : null);
-      this.offSaid.set(c.id, why ? "said" : sig);
-      if (why) this.link.send({ k: "off", q: c.id, why });
+      if (why) this.offSaid.add(c.id), this.link.send({ k: "off", q: c.id, why });
     }
   }
   protected firstAt() {
@@ -430,9 +429,7 @@ export class Together extends Alone {
     this.link.send({ k: "q", body: bodyOf(q), ...(first && { first }) });
   }
   private asksOf(input: Parameters<typeof promptsOf>[0]): CallPrompt[] {
-    const p = input.plays;
-    const l = p[p.length - 1];
-    const sig = `${p.length}:${l?.id}:${l?.text.length}:${this.averages.length}:${this.first?.at}`;
+    const sig = `${input.plays.length}:${this.asRead}:${this.averages.length}:${this.first?.at}`;
     if (this.asks?.sig !== sig) this.asks = { sig, all: promptsOf(input) };
     return this.asks.all;
   }
@@ -622,7 +619,7 @@ export class Together extends Alone {
   }
   protected tell(a: Asked) {
     a.told = true;
-    this.told.set(a.q.id, this.at(this.lookNow));
+    this.toldWhen.set(a.q.id, this.at(this.lookNow));
     if (!this.mine.told.includes(a.q.id)) this.mine.told.push(a.q.id);
     this.kept?.();
   }

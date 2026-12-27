@@ -25,7 +25,7 @@ import { recordOf, saidBy, type Tally } from "./record";
 import { LEAGUE } from "./sports";
 import { Table as Standings } from "./table";
 import { Team } from "./team";
-import { YouRow } from "./you-row";
+import { YouRow, type Clock } from "./you-row";
 import type { Trouble } from "./use-game";
 
 /** What a game of it begins with, where the clock would be. */
@@ -154,7 +154,7 @@ export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?:
       <div className="relative mx-4 mt-2 flex-none">
       {/* Your own points, in a room, are how your night's gone; the rest of the row's everybody's. */}
       {room?.onNight && <button type="button" data-your-night aria-label={`${you.bank} points. Your night`} onClick={room.onNight} className="absolute inset-y-0 left-0 z-10 w-[118px] rounded-l-[4px] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground" />}
-      <YouRow rows={table} words={room && room.of > 1 ? `points, ${room.of} playing` : "points"} onOpen={() => (room ? room.onTable() : setOpen(true))} />
+      <YouRow clock={clockFor(g, now)} rows={table} words={room && room.of > 1 ? `points, ${room.of} playing` : "points"} onOpen={() => (room ? room.onTable() : setOpen(true))} />
       </div>
 
       {/* Read out in its turn: the question, then its answers (the pair's own labels), then the chips. */}
@@ -198,6 +198,18 @@ export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?:
       </Sheet>
     </div>
   );
+}
+
+const minutes = (ms: number) => ((s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`)(Math.max(0, Math.ceil(ms / 1_000)));
+/** When to look back (you-row.tsx): how long the one that's up has, else when the next comes. Nothing of it played back, where it waits for you, nor in the dark. */
+function clockFor(g: Alone, now: number): Clock | null {
+  const up = g.up;
+  if (g.mode === "back" || g.ended) return null;
+  if (up && (up.phase === "ask" || up.phase === "mine") && !g.held) return { words: "To answer", big: minutes(up.since + up.ms - now), runs: true };
+  const n = g.next(now);
+  if (!n) return null;
+  if (n.k === "at") return { words: "Next question", big: minutes(n.at - now), runs: true };
+  return { words: n.k === "none" ? "Questions" : "Next question", big: n.k === "none" ? "That’s all" : n.k === "half" ? "At the half" : n.k === "second" ? "In the 3rd" : "At a break", runs: false };
 }
 
 /** The graphic a question's on, from behind the field (sports/midgame/midgame.tsx Plate: its own move and shape). As wide as what it's over: stopped short, what was under it showed beside
