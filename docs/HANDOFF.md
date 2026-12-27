@@ -17,7 +17,7 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = release 5.38, 6eaa9cd23, December 27, 2026, 1:41 AM ET)
+## Live (production = release 5.39, 1498fc662, December 27, 2026, 12:28 PM ET)
 
 Newest first. The plan or archive section named holds the detail.
 - **"What happens next?" on every show: live since 5.37, December 27** (branch `predictions`; [PLAN-story-games.md](PLAN-story-games.md), "On every show"). It was "Will we see it?"; games made before keep their name. The user: "it would make us feel like this was a leading question. It makes us suspicious of questions being a red hearing or a spoiler."
@@ -28,8 +28,12 @@ Newest first. The plan or archive section named holds the detail.
   - *To know:* nothing opens from the link alone (`/play#start-<event>`): only a tap on our own sheet, or Start it.
 - **Fun things to count: live since 5.37, December 27** (branches `fun-counts`, `five-counts`; [PLAN-story-games.md](PLAN-story-games.md)). The user: "used magic is fun, discovered a secret is not"; "5 is probably a decent number". `src/lib/game/formats/fun-counts.js` has the question and what it cost to learn (never the words "drinking games").
 - **An episode whose listing gives no hour: right since 5.37, December 27** (branch `air-hour`; BACKLOG 1097). It's a day till the hour's found, out from 9 PM Eastern, and "I've seen it" works from midnight. One place: `src/lib/game/day-only.js`.
+- **The watch along, one thing in all five kinds: live since 5.39, December 27** (branches `along-polish`, `along-three`; [PLAN-guests.md](PLAN-guests.md)). The user: "Polish the watch along, public, private, couch. Sport and shows"; "yes to all, but if your in a lobby you should be able to quit".
+  - *For the user:* "Leave is a button in every lobby, and it takes you out. In before kickoff, it goes live by itself. A friend's call on an episode slides out like one on a game. One smile button has emoji and GIFs; a public room has emoji alone."
+  - *To know:* a score waits for the ball (a pick six said 24 to 10 for a moment when it was 17 all). Green means right and nothing else. GIFs in public rooms wait for a safe way (PLAN-guests.md).
+- **Who outlasts whom has everybody still in, in pairs; a bingo square names nobody: live since 5.39, December 27** (branch `nobody-singled`).
+- *Being built, December 27, in this order (the user: "Let's get the question card implemented and the new game landing page out first"):* /play's landing page, look A (`play-door`, rfl-hotfix) with the Games page's split (`games-split`, in `release-543`); the question card as a table with chips (`table-card`, rfl-r3); then a live show's polls ([PLAN-show-nights.md](PLAN-show-nights.md) on `along-split`; the user agreed to its three answers).
 - **No guess on a show can go by what's still to come: live since 5.38, December 27** (branch `no-peeking`; [PLAN-story-games.md](PLAN-story-games.md), "What the other guesses go by"). The two questions left that singled somebody out ("Who outlasts whom", an episode's bingo squares) are put right on `nobody-singled`, December 27.
-- *Being worked on overnight, December 27:* the watch along polished, all five kinds (`along-polish`, rfl-hotfix; the user: "Polish the watch along, public, private, couch. Sport and shows"), shown to them before it's live.
 - **An emoji picker and Reddit's own menu in a party: live since 5.35, December 26** (branch `party-foot`; [PLAN-guests.md](PLAN-guests.md)). The user, in a public room: "I don't like these reactions. I feel like we should have a emoji picker then a reddit toggle"; "I rather best ones, every play, all".
   - *For the user:* "The smiley in the box says one with a tap. Reddit's button has a switch for each team's fans, and how much of them you want."
   - *To know:* what's liked is 5 upvotes, live too (measured: 40% of r/bengals' comments had 5 by 75 seconds, 14% of r/Colts'). Since 5.36 somebody who only watches gets them too. A private party's Reddit isn't fed (BACKLOG 1092).

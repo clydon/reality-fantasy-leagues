@@ -1234,6 +1234,10 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **December 27 12:28 PM ET, on the user's word ("I agree with your recs ... pushed live as soon as we can"; `1498fc662`, branch `release-542`, no migration): release 5.39, the watch along's five kinds polished into one thing, a way out of every lobby, live by itself at the start, one message box, and Who outlasts whom with everybody in it** ([PLAN-guests.md](PLAN-guests.md)). 5,833 of 5,838 tests pass, 5 skipped; the rooms' set clean; nobody was on. Up in 3 seconds. No Worker change.
+  - **The Caddyfile changed** (`caddy.sh --go`, 12:29 PM): /play may show KLIPY's pictures (`static.klipy.com`), for a GIF in a private room.
+  - **Our server's asked a little more:** a GIF looked for in a private room, by somebody signed in (`/api/party/gifs`), goes to KLIPY from here like the app's own.
+  - **The way back:** rollback.sh to 5.38; the Caddyfile can stay.
 - **December 27 1:41 AM ET, under the same word (`6eaa9cd23`, branch `release-539`, migration 0539): release 5.38, no guess on a show can go by something that's still to come** ([PLAN-story-games.md](PLAN-story-games.md), "What the other guesses go by"; BACKLOG 1094 to 1096). 5,820 of 5,825 tests pass, 5 skipped; 45 real games, 2,644 reads, every one the same. Nobody was on. Up in 2 seconds.
   - Somebody who only comes in partway through a season isn't named to anybody who hasn't got there; the show's calls ask only about what's come up already, and each episode's is written down (`season_calls`); season bingo squares, late trivia and made-for games are written from our own record with every name changed and no searching.
   - **One read over every season once a day** (`came-in.ts`, a few seconds), as the bot's clock first comes round.
