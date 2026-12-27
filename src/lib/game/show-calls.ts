@@ -571,6 +571,9 @@ export const mayHear = (call: Pick<ShowCall, "madeAtMs"> & { ask: Pick<CallAsk, 
 /** When it closes on everyone's clock, ms into the episode. */
 export const closesAtMs = (call: Pick<ShowCall, "madeAtMs" | "spanMs">) => call.madeAtMs + call.spanMs;
 
+/** From when somebody may say what happened, on their own clock: once it's closed there. Ended by its maker it's closed for everybody, so from where it was made. */
+export const sayFromMs = (call: Pick<ShowCall, "madeAtMs" | "spanMs" | "ended">) => (call.ended ? call.madeAtMs : closesAtMs(call));
+
 /* ---- How it's decided ---- */
 
 /** A community result as a call reads it: `callId` when it was scored from the call's shortcut or card. */

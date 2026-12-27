@@ -80,6 +80,14 @@ test("open on each person's own clock: not yet, open for its span, closed; befor
 // A community result as live-results.ts reads it, with one tap at `at` confirmed at `conf`.
 const result = (id, o) => ({ id, entry: "x", kind: "event", moment: "", method: null, people: [], segment: null, slot: null, taps: [{ userId: "u", at: o.at, mode: "stream", confirmedAt: o.conf ?? o.at }], ...o });
 
+test("what happened can be said once it's closed; ended early, from where it was made, and nobody answers it after", () => {
+  const call = { madeAtMs: 22 * MIN, spanMs: 2 * MIN };
+  assert.equal(C.sayFromMs(call), 24 * MIN);
+  const ended = { ...call, ended: true };
+  assert.equal(C.sayFromMs(ended), 22 * MIN);
+  for (const atMs of [null, 21 * MIN, 22 * MIN, 23 * MIN, 30 * MIN]) for (const started of [true, false]) assert.equal(C.openFor(ended, { atMs, started }), "closed");
+});
+
 test("decided the moment it's scored; an earlier occurrence never settles it; research corrects it", () => {
   const scored = [{ segment: null, kind: "elimination", moment: "", method: "murdered" }];
   const ask = offers(TRAITORS, { scored }).find((o) => o.id === "leaves:murder");
