@@ -283,7 +283,7 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
             <Landing card={{ teams: [{ name: "", color: null }, { name: "", color: null }] }} gone={false} late />
           </div>
         ) : !rooms ? (
-          <Shut me={me} here={!!here} onMe={onMe} offer={offer} onPlay={play} />
+          <Shut me={me} here={!!here} onMe={onMe} list={list} offer={offer} onPlay={play} />
         ) : asking && (where.at === "lobby" || where.at === "start") ? (
           <WhoGoes me={me} onMe={onMe} teams={where.at === "lobby" ? cardGame(card, list, where.event)?.teams : undefined} title={where.at === "lobby" ? "Join" : "Start a private room"} onGo={() => setAsking(false)} onBack={() => (history.state?.lobby || history.state?.start ? history.back() : toDoor())} />
         ) : (
@@ -304,6 +304,7 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
                 left={where.left}
                 me={me}
                 onMe={onMe}
+                list={list}
                 offer={offer}
                 lobbies={lobbies}
                 tonight={list && tonightOf(list, held)}
@@ -331,12 +332,12 @@ function cardGame(card: Card | null, list: List | null, event: string) {
 
 const never = () => {};
 /** The door with the rooms shut: playing alone, and not a word about a friend. */
-function Shut(p: { me: Me | null; here: boolean; onMe: (m: Me) => void; offer: Offer | null; onPlay: (c: Card) => void }) {
+function Shut(p: { me: Me | null; here: boolean; onMe: (m: Me) => void; list: List | null; offer: Offer | null; onPlay: (c: Card) => void }) {
   return <DoorPage {...p} rooms={false} lobbies={null} tonight={null} onLobby={never} code="" onCode={never} look={null} onJoin={never} onStart={never} />;
 }
 
 /** The door with the code first. */
-function Coded({ base, ready, here, left, me, onMe, offer, lobbies, tonight, onLobby, onPlay, onJoin, onStart }: { /** Null while they're being asked about. */ lobbies: Lobbies | null; /** The games there's a lobby to be had for. */ tonight: Card[] | null; onLobby: (c: Card) => void; base: string; /** It's the door they're at: it's drawn first wherever they're going. */ ready: boolean; /** Whoever's signed in. */ here: string | null; /** The room they've just come out of. */ left?: string; me: Me | null; onMe: (m: Me) => void; offer: Offer | null; onPlay: (c: Card) => void; /** `instead`: in the door's own place, so Back isn't the door again. */ onJoin: (code: string, instead?: boolean) => void; onStart: () => void }) {
+function Coded({ base, ready, here, left, me, onMe, list, offer, lobbies, tonight, onLobby, onPlay, onJoin, onStart }: { /** Null while they're being asked about. */ lobbies: Lobbies | null; /** The games there's a lobby to be had for. */ tonight: Card[] | null; onLobby: (c: Card) => void; base: string; /** It's the door they're at: it's drawn first wherever they're going. */ ready: boolean; /** Whoever's signed in. */ here: string | null; /** The room they've just come out of. */ left?: string; me: Me | null; onMe: (m: Me) => void; list: List | null; offer: Offer | null; onPlay: (c: Card) => void; /** `instead`: in the door's own place, so Back isn't the door again. */ onJoin: (code: string, instead?: boolean) => void; onStart: () => void }) {
   const { code, setCode, back, look } = useCode(base);
   useEffect(() => {
     // (On its way past the door to a room or a lobby, the last room's letters were asked about too; closed since, that's a wrong guess each time, and five shut a home out of all of them for a minute.)
@@ -363,6 +364,7 @@ function Coded({ base, ready, here, left, me, onMe, offer, lobbies, tonight, onL
       here={!!here}
       last={last && { teams: last.teams.map((t) => t[0]).join(" at "), open: () => onJoin(last.letters) }}
       onMe={onMe}
+      list={list}
       offer={offer}
       onPlay={(c) => (lobbies?.on && c.mode !== "back" && lobbyFor(c.event, Date.now()) ? onLobby(c) : onPlay(c))}
       lobbies={lobbies}

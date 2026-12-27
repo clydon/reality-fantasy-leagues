@@ -7,7 +7,9 @@
 // sport says what the app has for it, with your couch, and goes there.
 import { useSyncExternalStore } from "react";
 import { ChevronRight } from "lucide-react";
+import { PlaySplit } from "../../new/ui/play-live";
 import { Foot, Top } from "../door";
+import { liveSaid } from "../live-said";
 import { useNowish } from "../open-door";
 import { Fit } from "../parts";
 import { inSeason, ORDER, SHOWS, SPORTS, type League } from "./acts";
@@ -25,13 +27,12 @@ const useOrder = () => useSyncExternalStore(none, orderNow, () => ORDER.join()).
 
 const toTop = () => scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 
-/** Signed in, a stand-in for the bar that's coming to the app's Games page and to here (Your games | Play live, another lane's: src/new/ui/play-live.tsx): its height, and nothing else of it. */
-const Head = ({ here }: { here: boolean }) =>
-  here ? (
-    <nav data-split-stand-in className="grid h-[88px] grid-cols-2 gap-1 bg-[#06080c] px-4 py-2">
-      <a href="/games" className="grid place-items-center rounded-[3px] bg-white/[.08] text-row font-bold">Your games</a>
-      <span aria-current="page" className="grid place-items-center rounded-[3px] bg-white/[.24] text-row font-bold shadow-[inset_0_2px_0_#fff]">Play live</span>
-    </nav>
+/** The top: signed in, the bar the app's Games page has too, this half of it chosen (new/ui/play-live.tsx); else whose site it is, and the way in. */
+const Head = ({ p, now }: { p: DoorProps; now: number }) =>
+  p.here ? (
+    <div className="px-4 pb-2 pt-[calc(8px+env(safe-area-inset-top,0px))]">
+      <PlaySplit at="live" games={{ href: "/games" }} live={{ ...liveSaid(p.list, now), href: "/play" }} />
+    </div>
   ) : (
     <Top here={false} />
   );
@@ -40,13 +41,13 @@ const Title = ({ children }: { children: string }) => (
     <Fit max={44}>{children}</Fit>
   </h2>
 );
-const Says = ({ friends }: { friends: boolean }) => (
+const Says = ({ friends, known }: { friends: boolean; /** Signed in: they know what it is, and the bar over it has the room. */ known: boolean }) => (
   <div className="relative px-4">
     <h1 className="type-title leading-none">
       <Fit max={44}>Play along with the TV</Fit>
     </h1>
     {/* (On a short phone what's playing has its place.) */}
-    <p className="mt-0.5 text-body font-semibold leading-tight text-white/95 max-[374px]:text-body-small short:hidden">{friends ? "Call what happens next with friends. Free." : "Call what happens next. Free."}</p>
+    {!known && <p className="mt-0.5 text-body font-semibold leading-tight text-white/95 max-[374px]:text-body-small short:hidden">{friends ? "Call what happens next with friends. Free." : "Call what happens next. Free."}</p>}
   </div>
 );
 
@@ -143,14 +144,14 @@ export function DoorPage(p: DoorProps) {
     <main data-door={p.look && "found" in p.look ? "found" : "code"} data-offer={openTo(p) ? "lobbies" : p.offer ? (p.offer.lead?.mode ?? "back") : "looking"} className="relative isolate min-h-[100svh] overflow-x-clip text-white">
       <div className="relative isolate overflow-hidden">
         <Ground league={on.league} />
-        <div className="relative">
-          <Head here={here} />
+        <div className="relative z-30">
+          <Head p={p} now={now} />
         </div>
-        <Says friends={p.rooms} />
+        <Says friends={p.rooms} known={here} />
         <div ref={box} className="pl-room relative mt-2.5 px-2">
           <TwoPhones now={on} />
         </div>
-        {gone && <Theirs p={p} className={here ? "top-[88px]!" : "top-[56px]!"} />}
+        {gone && <Theirs p={p} />}
       </div>
       <div data-no-code className="relative z-10 bg-[#06080c] px-4 pt-2">
         {p.rooms && <Letters p={p} tall={46} />}

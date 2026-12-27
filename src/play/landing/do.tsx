@@ -7,6 +7,7 @@ import { ChevronRight, X } from "lucide-react";
 import { hourOf, type Card } from "../board";
 import { Cells, LastNight, type Offer } from "../door";
 import { lobbyFor, wasIn, type Me } from "../keep";
+import type { liveSaid } from "../live-said";
 import { MeRow } from "../me";
 import { RestGames } from "../open-door";
 import { Bar, Fields, Fit, Halves } from "../parts";
@@ -21,7 +22,9 @@ export interface DoorProps {
   here?: boolean;
   last?: { teams: string; open: () => void } | null;
   onMe: (me: Me) => void;
-  /** Null while ESPN's being asked. */
+  /** What ESPN has on and coming: null while it's being asked. */
+  list: Parameters<typeof liveSaid>[0];
+  /** What of it leads: null while it's being asked. */
   offer: Offer | null;
   onPlay: (c: Card) => void;
   /** Whether there are any rooms: with them shut there's playing alone, and nothing about a friend. */
@@ -106,12 +109,12 @@ export function Letters({ p, tall = 54 }: { p: DoorProps; tall?: number }) {
   );
 }
 /** Whose letters they are, in the place of the phones: them, what's on, you, and Play. */
-export function Theirs({ p, className = "" }: { p: DoorProps; className?: string }) {
+export function Theirs({ p }: { p: DoorProps }) {
   const { look, me, here } = p;
   const found = roomOf(look);
   const shut = shutOf(look);
   return (
-    <div className={`absolute inset-0 z-20 flex flex-col justify-end overflow-hidden bg-[#06080c] px-4 pb-4 ${className}`} data-found={found?.code} role="status">
+    <div className="absolute inset-0 z-20 flex flex-col justify-end overflow-hidden bg-[#06080c] px-4 pb-4" data-found={found?.code} role="status">
       {found ? (
         <>
           <span aria-hidden className="gl-fade absolute inset-0 block">
@@ -166,7 +169,7 @@ export const openTo = (p: DoorProps) => p.rooms && !!p.lobbies?.on && !p.lobbies
 /** One game, in two lines and a button. */
 function Ticket({ teams, live = false, when, under, act, quiet, here, onClick, ...attrs }: { teams: Card["teams"]; live?: boolean; when: string; under: ReactNode; act: string; /** A friend's Play is the yellow one. */ quiet: boolean; here: boolean; onClick: () => void; [k: `data-${string}`]: string | number }) {
   return (
-    <button type="button" {...attrs} onClick={onClick} className="nd-press relative isolate block min-h-[112px] short:min-h-0 w-full overflow-hidden rounded-[4px] px-3.5 pb-3 pt-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+    <button type="button" {...attrs} onClick={onClick} className="nd-press relative isolate block min-h-[122px] short:min-h-[105px] w-full overflow-hidden rounded-[4px] px-3.5 pb-3 pt-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
       <Halves teams={teams} />
       <b className="type-title block leading-none [text-shadow:0_2px_10px_rgba(0,0,0,.35)]">
         <Fit max={34}>{teams.map((t) => t.name).join(" at ")}</Fit>
@@ -225,7 +228,7 @@ export function Lead({ p, now, quiet }: { p: DoorProps; now: number; quiet: bool
   const going = p.offer?.going ?? null;
   if (!lead)
     return (
-      <div data-lead="" className="grid h-[112px] short:h-[92px] content-end rounded-[4px] bg-[#1d2331] px-3.5 pb-3.5">
+      <div data-lead="" className="grid h-[122px] short:h-[105px] content-end rounded-[4px] bg-[#1d2331] px-3.5 pb-3.5">
         <span role="status" className="text-row font-bold">Finding a game</span>
       </div>
     );

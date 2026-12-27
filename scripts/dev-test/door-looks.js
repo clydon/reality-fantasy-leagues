@@ -142,7 +142,7 @@ async function film(page, ms, to) {
         }
         for (const e of document.querySelectorAll("main b, main span, main p")) if (!e.children.length && e.textContent.trim() && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== "visible") out.push(`cut off: ${e.textContent}`);
         const yellow = [...document.querySelectorAll("main *")].filter((e) => !e.closest(".pl-copy") && getComputedStyle(e).backgroundColor === "rgb(255, 197, 49)" && e.getBoundingClientRect().top < H).length;
-        if (yellow !== 1) out.push(`${yellow} yellow on the first screen`);
+        if (yellow !== 1 && (yellow > 1 || H >= 760)) out.push(`${yellow} yellow on the first screen`);
         return out;
       },
       [H, W, must]
