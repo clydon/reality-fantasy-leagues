@@ -430,3 +430,103 @@ on("a friends' room that was open as this was put up, a row a part, is the room 
   assert.deepEqual(o.obj.room.s, s);
   assert.equal(o.obj.salt, salt);
 });
+
+// ---- its letters (rooms/src/worker.ts `sign`; the user, 2026-12-27) ----
+
+const look = (c, code, o) => c.ask(`/look/${code}?open=1`, o);
+
+on("letters: every lobby has four of its own, a different four each; they go into that very one, and typed or tapped they say what it is and nobody's name", { HOLDS: "3" }, async (c) => {
+  const all = await people(c, 7);
+  const by = new Map(all.map((p) => [p.id, p.s.meta.letters]));
+  assert.equal(by.size, 3);
+  assert.equal(new Set(by.values()).size, 3);
+  assert.ok([...by.values()].every((x) => /^[BCDFGHJKLMNPQRTWXZ]{4}$/.test(x)));
+  const full = all[0];
+  assert.equal(all.filter((p) => p.id === full.id).length, 3, "full, as far as the page goes");
+  const friend = await c.phone({ name: "Rose" }).letters(full.s.meta.letters);
+  assert.ok(friend.me && friend.id === full.id, "in the very one");
+  const found = await look(c, full.s.meta.letters);
+  assert.deepEqual([found.public, found.here, found.full, found.started, found.game.event], [true, 4, false, false, String(G)]);
+  assert.ok(!/Zed|Rose/.test(JSON.stringify(found)) && !JSON.stringify(found).includes(full.id), "nobody's name, and not what the lobby's called");
+  assert.equal((await c.phone().join(G)).id === full.id, false, "and the page still puts nobody else in it");
+});
+
+on("letters: a hundred from the page, and by its letters two hundred in all and not one more, however many come at once", {}, async (c) => {
+  const all = await Promise.all(Array.from({ length: 100 }, (_, i) => c.phone({ name: `Zed ${i}` }).join(G)));
+  const code = all[0].s.meta.letters;
+  assert.equal(new Set(all.map((p) => p.id)).size, 1);
+  const more = await Promise.all(Array.from({ length: 130 }, (_, i) => c.phone({ name: `Kit ${i}` }).letters(code)));
+  assert.equal(more.filter((p) => p.me && p.id === all[0].id).length, 100);
+  assert.ok(more.filter((p) => !p.me).every((p) => p.why === "full"), "the rest are told it's full");
+  await c.on(20_000);
+  assert.equal((await look(c, code)).full, true);
+  const next = await c.phone().join(G);
+  assert.ok(next.me && next.id !== all[0].id, "and there's another lobby of it, by the page");
+});
+
+on("letters: over, and a link that's tapped after says so, for weeks; then they're anybody's again", {}, async (c) => {
+  const [a] = await people(c, 1);
+  const code = a.s.meta.letters;
+  await c.on(20 * 3_600_000);
+  const found = await look(c, code);
+  assert.deepEqual([found.status, found.over, found.here, found.game.event], [200, true, 0, String(G)]);
+  assert.equal((await c.phone().letters(code)).why, "over");
+  await c.on(31 * 86_400_000);
+  assert.equal((await look(c, code)).why, "none");
+});
+
+on("letters: a friends' room's never say there's one there by the public way in, and trying them out is a wait as it was", {}, async (c) => {
+  const { code } = await c.ask("/open", { body: { game: c.game(G), key: "k".repeat(24) } });
+  const ip = "10.77.0.1";
+  const tries = [];
+  for (const x of [code, "BBCD", code, "BBCF", "BBCG"]) tries.push((await c.phone({ ip }).letters(x)).why);
+  assert.deepEqual(tries, ["none", "none", "none", "none", "wait"], "the same for theirs as for nobody's, and the fifth's a minute");
+  const open = (await people(c, 1))[0].s.meta.letters;
+  assert.equal((await look(c, open, { ip })).status, 429, "whatever's tried next");
+  assert.equal((await c.phone({ ip }).letters(open)).why, "wait");
+});
+
+on("letters: one Wi-Fi's eight are eight by them too, silenced is silenced, and there's no way in past the front desk", { DESK_KEY: "a-key-for-the-desk-0123456789" }, async (c) => {
+  const all = await people(c, 3);
+  const code = all[0].s.meta.letters;
+  let inIt = 0;
+  for (let i = 0; i < 14; i++) {
+    const p = await c.phone({ name: `One ${i}`, ip: "10.88.0.1" }).letters(code);
+    if (p.me) inIt++;
+    else assert.ok(["house", "wait"].includes(p.why));
+    await c.on(5_000);
+  }
+  assert.equal(inIt, LOBBY.house);
+  // Silenced in one game's lobby, and into another's by its letters: nobody hears them there either.
+  const bad = await c.phone({ name: "Vic", ip: "10.88.0.2" }).join(401873138);
+  for (const x of ["a2lsbCBhbGwgamV3cw==", "Z28gYmFjayB0byBhZnJpY2E=", "a3lz"]) bad.send({ k: "say", x: Buffer.from(x, "base64").toString() }), await c.on(6_000);
+  const again = await c.phone({ name: "Victor", ip: "10.88.0.2" }).letters(code);
+  again.send({ k: "say", x: "good evening" });
+  await c.on(6_000);
+  assert.ok(again.me && !all[0].s.lines.length && again.s.lines.length === 1);
+  // Knowing what the lobby's called isn't a seat: that's how they'd have got round it.
+  const sly = c.phone({ name: "Sly", ip: "10.88.0.3" });
+  sly.id = all[0].id;
+  await sly.back();
+  assert.ok(!sly.me && sly.no.why === "full");
+});
+
+on("letters: with the day's share gone, or public rooms off, they're no way round it", {}, async (c) => {
+  const [a] = await people(c, 1);
+  const hall = c.env.HALL.all.get("hall").obj;
+  hall.day.spent = { ...SHARE };
+  assert.equal((await c.phone().letters(a.s.meta.letters)).why, "full-day");
+  hall.on = false;
+  assert.equal((await c.phone().letters(a.s.meta.letters)).why, "off");
+});
+
+on("a seat that ran out while they thought of a name is still theirs, silenced or not, and one that's been asleep has it too", {}, async (c) => {
+  const [a] = await people(c, 2);
+  const slow = c.phone({ name: "Rose" });
+  slow.id = (await slow.seat(G)).id;
+  await c.on(3_000);
+  c.sleep();
+  await c.on(4 * MIN);
+  await slow.back();
+  assert.ok(slow.me && a.s.who.some((w) => w.name === "Rose"));
+});

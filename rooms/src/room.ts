@@ -12,7 +12,7 @@ import { dealtBeside, dealtFace, partsOf, shape } from "../../src/lib/faces";
 import { colourName, colourOf, isPaletteColour, SPREAD } from "../../src/lib/people";
 import {
   ASK_MS, BEHIND_MAX, CLOSED, COUNT_MS, CROWD, enoughOf, FULL, HALF, JUST_MS, LATE_MS, LOBBY, needsOf, QUIZ, reportsOf, RUN, SEATS, STREAM, TALKING, TROUBLE, SAME_BREAK_MS, SAY_EVERY_MS, SETTLED_MS, UNDO_MS, runOf,
-  ALONG, FANS, type Along, type Asker, type Body, type Call, type Door, type Fan, type Found, type GameOn, type In, type Line, type Meta, type No, type Note, type Out, type Picked, type Picks, type Quiz, type Reddit, type Round, type Vote, type Want, type Who,
+  ALONG, FANS, type Along, type Asker, type Body, type Call, type Door, type Fan, type Found, type FoundOpen, type GameOn, type In, type Line, type Meta, type No, type Note, type Out, type Picked, type Picks, type Quiz, type Reddit, type Round, type Vote, type Want, type Who,
 } from "./protocol";
 
 /** An answer on its way as a question shuts still counts; phones stop asking for one at `closes` itself. */
@@ -29,6 +29,8 @@ const VOTE_EVERY_MS = 10 * 60_000;
 const BEEN_IN_MS = 5 * 60_000;
 const CLIMB_EVERY_MS = 2_000;
 const REST_MS = 30_000;
+/** How long whose a place was is known after it's run out. */
+const PLACE_MS = 15 * 60_000;
 /** What one person can send in a night, of all of it and of typing. */
 export const MOST = { all: 400, typed: 120, named: 40, late: 8, halves: 6, worn: 40, renamed: 8 };
 /** Another round's the same half-time's, this long after the last was called: nobody's television has to get there first. */
@@ -118,7 +120,7 @@ export interface RoomState {
   /** Whose phones say it's half-time, and what each would ask (undefined in a room from before there was any). */
   half?: { who: string; ids: string[]; t: number }[] | null;
   n: number;
-  /** A public lobby's: seats kept for phones on their way in; whose plays say the game's begun; and what each phone would ask, where that isn't what's
+  /** A public lobby's: seats kept for phones on their way in, and for a while after, whose they were; whose plays say the game's begun; and what each phone would ask, where that isn't what's
    *  being asked. */
   places?: Place[];
   begun?: { who: string; t: number }[];
@@ -151,6 +153,8 @@ interface Place {
   key: string;
   ip: string;
   net?: string;
+  /** Came by its letters: it holds more of them. */
+  by?: true;
   until: number;
 }
 export interface Conn {
@@ -195,9 +199,9 @@ export class Room {
   constructor(private readonly port: Ports) {}
 
   /** A public lobby: nobody's room. Whatever a host decides in a friends' one is settled here. */
-  static lobby(o: { id: string; game: GameOn; now: number; holds?: number }): RoomState {
+  static lobby(o: { id: string; game: GameOn; now: number; holds?: number; letters?: string | null }): RoomState {
     const s = Room.fresh({ code: o.id, game: o.game, key: "", now: o.now, holds: o.holds ?? LOBBY.holds });
-    return { ...s, meta: { ...s.meta, climb: false, public: true }, places: [], begun: [], deals: [] };
+    return { ...s, meta: { ...s.meta, climb: false, public: true, ...(o.letters && { letters: o.letters }) }, places: [], begun: [], deals: [] };
   }
   static fresh(o: { code: string; game: GameOn; key: string; now: number; holds?: number }): RoomState {
     return {
@@ -274,12 +278,14 @@ export class Room {
   private counts = (now: number) => this.near(now).filter((p) => !this.missed(p, LOBBY.idle));
   private near = (now: number) => this.inIt().filter((p) => p.line !== "lost" || now - p.since < LOBBY.gone);
   private kept = (now: number) => (this.s.places ?? []).filter((x) => x.until > now);
-  private noRoom(now: number): boolean {
+  /** Whether there's no place for another: from the page, or by its letters, which it holds twice as many of. */
+  private noRoom(now: number, by = false): boolean {
     const kept = this.kept(now).length;
-    return this.counts(now).length + kept >= (this.s.meta.holds ?? LOBBY.holds) || this.near(now).length + kept >= Math.max(LOBBY.most, this.s.meta.holds ?? 0) || this.s.people.length >= LOBBY.ever;
+    const times = by ? LOBBY.letters : 1;
+    return this.counts(now).length + kept >= (this.s.meta.holds ?? LOBBY.holds) * times || this.near(now).length + kept >= Math.max(LOBBY.most, this.s.meta.holds ?? 0) * times || this.s.people.length >= LOBBY.ever * times;
   }
   /** A seat for a phone that's asked for one, kept while it's on its way: two people at the same second can't both have the last. */
-  hold(key: string, from: { ip: string; net?: string; mark?: string; quiet?: boolean }, now: number): "yours" | "yes" | "full" | "house" | "wait" {
+  hold(key: string, from: { ip: string; net?: string; mark?: string; quiet?: boolean }, now: number, by = false): "yours" | "yes" | "full" | "house" | "wait" {
     if (this.s.people.some((p) => p.key === key)) return "yours";
     const kept = this.kept(now);
     const had = kept.find((x) => x.key === key);
@@ -288,21 +294,31 @@ export class Room {
       const by = (k: "ip" | "net") => (from[k] ? all.filter((x) => x[k] === from[k]).length : 0);
       // One connection's three, and not three and three again as they leave.
       if (by("ip") >= LOBBY.house || by("net") >= LOBBY.net || this.s.people.filter((p) => p.ip === from.ip).length >= LOBBY.house * 3) return "house";
-      if (this.noRoom(now)) return "full";
+      if (this.noRoom(now, by)) return "full";
       // A couch of six are all in within the time it takes to sit down; a script with a hundred names is at it for a while.
       if (by("ip") >= LOBBY.quick && [...kept, ...this.s.people.map((p) => ({ ip: p.ip, t: p.came }))].some((x) => x.ip === from.ip && now - x.t < LOBBY.pace)) return "wait";
     }
-    this.s.places = [...kept.filter((x) => x !== had), { t: now, ...had, key, ip: from.ip, ...(from.net && { net: from.net }), ...(from.mark && { mark: from.mark }), ...(from.quiet && { quiet: true }), until: now + LOBBY.hold }];
-    this.loose.add("places");
+    this.s.places = [...(this.s.places ?? []).filter((x) => x.key !== key && now - x.until < PLACE_MS).slice(-LOBBY.ever), { t: now, ...had, key, ip: from.ip, ...(from.net && { net: from.net }), ...(from.mark && { mark: from.mark }), ...(from.quiet && { quiet: true }), ...(by && { by: true as const }), until: now + LOBBY.hold }];
+    // Written down (worker.ts `hold`): one that's lost with a sleep is somebody sent back to ask again, and whether they're silenced is on it.
+    this.dirty.add("places");
     return "yes";
   }
-  /** What the door says of it: how many, a few of their faces, and nobody's name. `near`: with whoever's only watching, who's still there to be told what Reddit makes of a play. */
+  /** What its letters find; and what the door says of it: how many, a few of their faces, and nobody's name. `near`: with whoever's only watching, who's still there to be told what Reddit makes of a play. */
+  look(now: number): Omit<FoundOpen, "code" | "public"> {
+    const { game, started, closes, ended } = this.s.meta;
+    const { n, faces } = this.shown(now);
+    return { game, here: n, faces, full: this.noRoom(now, true), started: started != null, ...((closes || ended) && { over: true as const }) };
+  }
   shown(now: number): { n: number; near: number; faces: [string, string][]; full: boolean } {
     const here = this.counts(now);
     return { n: here.length, near: this.near(now).length, faces: here.slice(-6).map((p) => [faceOf(p), p.colour]), full: this.noRoom(now) };
   }
   private enter(c: Conn, m: Extract<In, { k: "join" }>, now: number, look: { name: string; face: string; animal: string; colour: string }, same: (x: string) => boolean) {
-    const may = this.hold(m.key, c, now);
+    // Only whoever the front desk's given a seat: it knows who's silenced tonight, and how much of the day there is. (Said as full, which any page takes as being to ask for another.) A place
+    // that ran out while they thought of a name is still theirs, if there's room.
+    const was = this.s.places?.find((x) => x.key === m.key);
+    if (!was) return this.no(c, "join", "full", now);
+    const may = this.hold(m.key, { ...c, mark: was.mark, quiet: was.quiet }, now, was.by);
     if (may !== "yes") return this.no(c, "join", may === "house" || may === "wait" ? may : "full", now, may === "wait" ? LOBBY.pace : undefined);
     const place = this.s.places!.find((x) => x.key === m.key)!;
     this.s.places = this.s.places!.filter((x) => x !== place);

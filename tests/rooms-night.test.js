@@ -42,7 +42,8 @@ function night({ mode, starts = 0, now: from, lobby = false }) {
       shut: () => ((p.way = "lost"), n.room.gone(p.id, n.now)),
       send: (m) => p.way === "in" && (n.room.message(p.id, JSON.stringify(m), n.now), true),
       now: () => {},
-      join: () => (n.room.connect({ id: p.id, ip, who: null }), ends.set(p.id, p), n.room.message(p.id, JSON.stringify({ k: "join", key: name.toLowerCase().padEnd(24, "x"), name, animal: "owl", colour: "#5089c9" }), n.now)),
+      // (A lobby's seat is given at the front desk first.)
+      join: () => (lobby && n.room.hold(name.toLowerCase().padEnd(24, "x"), { ip }, n.now), n.room.connect({ id: p.id, ip, who: null }), ends.set(p.id, p), n.room.message(p.id, JSON.stringify({ k: "join", key: name.toLowerCase().padEnd(24, "x"), name, animal: "owl", colour: "#5089c9" }), n.now)),
     });
     Object.defineProperty(p, "host", { get: () => p.s.me && p.s.me === p.s.meta?.host });
     Object.defineProperty(p, "open", { get: () => !!p.s.meta?.public });
