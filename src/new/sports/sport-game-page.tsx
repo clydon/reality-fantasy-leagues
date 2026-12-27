@@ -141,7 +141,7 @@ export function GameCardOf({ league, event, startsAt, onShown, quiet = false, ch
   const score = (id: string) => scoreOf(game)[id] ?? 0;
   const lead = over ? [...sides].sort((a, b) => score(b.id) - score(a.id))[0]?.id : null;
   const where = behindSaid(sc.place);
-  const top = held ? "Score hidden" : over ? "Final" : game.status === "in" ? `Live${game.detail ? ` · ${liveClock(game, league)}` : ""}` : at ? `${dayOf(at)} ${clockOf(at)}` : "Not set yet";
+  const top = held ? "Score hidden" : over ? "Final" : game.isOld() ? "Catching up" : game.status === "in" ? `Live${game.detail ? ` · ${liveClock(game, league)}` : ""}` : at ? `${dayOf(at)} ${clockOf(at)}` : "Not set yet";
   return (
     <div data-sport-game-card={event} className="relative mx-4 mt-4 overflow-hidden rounded-[10px] bg-card">
       <div className="flex items-center justify-between px-3.5 pt-2.5 text-[13.5px]">

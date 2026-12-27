@@ -78,7 +78,7 @@ async function stage({ games = [], now = Date.parse("2026-12-22T20:00:00Z"), wid
     return {
       id: g.event,
       date: new Date(g.starts ?? start(g)).toISOString(),
-      competitions: [{ status: { period: last?.period ?? 0, clock: m * 60 + sec, type: { name: state === "post" ? (c.status.type.completed === false ? "STATUS_POSTPONED" : "STATUS_FINAL") : last?.kind === "end-of-half" ? "STATUS_HALFTIME" : state === "in" ? "STATUS_IN_PROGRESS" : "STATUS_SCHEDULED", state, completed: state === "post" && c.status.type.completed !== false } }, broadcasts: [{ names: [g.channel ?? "CBS"] }], situation: last && state === "in" ? { lastPlay: { id: last.id } } : undefined, competitors: c.competitors.map((x) => ({ homeAway: x.homeAway, score: String(last?.score[String(x.team.id)] ?? 0), linescores: by(String(x.team.id)), team: { id: x.team.id, name: x.team.name ?? x.team.displayName.split(" ").pop(), color: x.team.color } })) }],
+      competitions: [{ status: { period: last?.period ?? 0, clock: m * 60 + sec, displayClock: last?.clock ?? "15:00", type: { name: state === "post" ? (c.status.type.completed === false ? "STATUS_POSTPONED" : "STATUS_FINAL") : last?.kind === "end-of-half" ? "STATUS_HALFTIME" : state === "in" ? "STATUS_IN_PROGRESS" : "STATUS_SCHEDULED", state, completed: state === "post" && c.status.type.completed !== false } }, broadcasts: [{ names: [g.channel ?? "CBS"] }], situation: last && state === "in" ? { lastPlay: { id: last.id } } : undefined, competitors: c.competitors.map((x) => ({ homeAway: x.homeAway, score: String(last?.score[String(x.team.id)] ?? 0), linescores: by(String(x.team.id)), team: { id: x.team.id, name: x.team.name ?? x.team.displayName.split(" ").pop(), color: x.team.color } })) }],
     };
   };
 

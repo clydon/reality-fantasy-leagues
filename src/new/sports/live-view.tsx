@@ -6,6 +6,7 @@ import { Check, ChevronRight, Clock3, Gamepad2, Send, X } from "lucide-react";
 import { behind, clockAtMoment, live, momentAtClock, momentAtHalf, momentOf, pause, playMoment, resume, setTo, startAt, type GameClock } from "@/lib/sports/clock";
 import { fullLines } from "@/lib/sports/full-lines";
 import { BEHIND_EVERY_MS, EVERY_MS, LiveGame } from "@/lib/sports/live";
+import { CatchingUp, OLD, STEP } from "./catching-up";
 import { liveNflClock, nflSeconds } from "@/lib/sports/nfl-clock";
 import { estimateNbaClock, nbaSeconds } from "@/lib/sports/nba-clock";
 import { type GameState, type Play, type Stats } from "@/lib/sports/sport";
@@ -621,6 +622,8 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
     behindMs,
   });
   const { where, state: stateWord } = unsure ? { where: "", state: "" } : words;
+  // What's on the screen is too old to be read as now (back after a while, or no signal): the clock's place says so, and the score and the field step back.
+  const old = !unsure && !!clock && !away && started && !atEnd && game.isOld(m);
   const reg = game.sport.periods.regulation;
   const sportId = league.split("/")[0];
   const baseball = sportId === "baseball";
@@ -890,7 +893,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
         <button type="button" aria-label="Close" onClick={onClose} className="grid size-11 place-items-center rounded-full bg-card">
           <X className="size-5" aria-hidden />
         </button>
-        <div className="flex min-w-0 items-center gap-1.5" aria-label={sides.length === 2 && scoresOpen ? `${sides[0].short} ${score[sides[0].id] ?? 0}, ${sides[1].short} ${score[sides[1].id] ?? 0}` : name}>
+        <div className={`flex min-w-0 items-center gap-1.5 ${STEP} ${old ? OLD : ""}`} aria-label={sides.length === 2 && scoresOpen ? `${sides[0].short} ${score[sides[0].id] ?? 0}, ${sides[1].short} ${score[sides[1].id] ?? 0}` : name}>
           {sides.map((s, i) => {
             // While a scoring play is drawn, the score it brings comes with the ball (the field holds the one before it till then).
             const mine = field?.hold?.[s.id] ?? score[s.id] ?? 0;
@@ -948,12 +951,12 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
         </div>
         <div className="min-w-0 max-w-[100px] text-right">
           {/* A long start ("PUCK DROP 2:00 PM", "FIRST PITCH 7:05 PM") breaks before its time rather than run under the home team's mark (the NHL live test). */}
-          <b data-sport-where className="type-caption block text-balance text-[17px] leading-tight max-[359px]:text-row">{where}</b>
+          <b data-sport-where className="type-caption block text-balance text-[17px] leading-tight max-[359px]:text-row">{old ? <CatchingUp signal={lost} /> : where}</b>
           <small data-sport-clock={clock?.mode ?? "none"} className="flex items-center justify-end gap-1.5 whitespace-nowrap text-detail text-muted-foreground">
-            {clock?.mode === "live" && !atEnd && started && !lost && <RefreshDot dot="bg-live" ring="text-live" askedAt={game.askedAt} nextAt={game.nextAt} />}
+            {clock?.mode === "live" && !atEnd && started && !lost && !old && <RefreshDot dot="bg-live" ring="text-live" askedAt={game.askedAt} nextAt={game.nextAt} />}
             {clock?.mode === "synced" && !atEnd && <RefreshDot dot={clock.running ? "bg-good" : "bg-muted-foreground"} ring={clock.running ? "text-good" : "text-muted-foreground"} askedAt={game.askedAt} nextAt={game.nextAt} />}
             {/* With no signal it isn't live: the time of the last play stays, and nothing's said twice (the talk's edge has it). */}
-            {lost && clock?.mode === "live" && !atEnd && started ? "\u00a0" : stateWord}
+            {(lost || old) && clock?.mode === "live" && !atEnd && started ? "\u00a0" : stateWord}
           </small>
         </div>
         <button type="button" data-sport-sync aria-label="Where you are in the game" onClick={() => setSync(true)} disabled={!started} className="grid size-11 place-items-center rounded-full outline-1 -outline-offset-1 outline-border disabled:opacity-40">
@@ -1046,7 +1049,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
               {/* Its ground reaches up over the pane's top padding, as the show's does (lane 6 part 62: the recap showed through above the chips). */}
               {/* Where the game stands at your moment: the field, the diamond, the court or the rink (live-strip.tsx); before the
                   first play, the matchup and when it starts or how it stands. */}
-              <div className="[&>section]:mt-0">
+              <div data-old={old || undefined} className={`[&>section]:mt-0 ${STEP} ${old ? OLD : ""}`}>
                 {/* Over at your moment: how it ended, never the last down still drawn (end-strip.tsx). */}
                 <Stage
                   over={atEnd && sides.length === 2}

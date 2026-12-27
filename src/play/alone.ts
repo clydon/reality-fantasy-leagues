@@ -8,10 +8,12 @@
 import { bestCalls, opened, promptNow, promptsOf, SAME_BREAK_MS, SETTLE_MS, type CallPrompt, type PromptIn } from "../lib/sports/call-prompt";
 import { countOf, standingOf, type Standing } from "../lib/sports/call-view";
 import { fits, ledgerOf, START, TAP, tableOf, type Bet, type NightRow, type PointAnswer, type PointCall } from "../lib/sports/call-points";
+import { OLD_MS } from "../lib/sports/live";
 import type { ProjectedPlayer } from "../lib/sports/projections";
 import type { Play } from "../lib/sports/sport";
 import { HOME_MS } from "../new/sports/midgame/told";
 import { answerOf, COMPUTERS, type Computer } from "./computers";
+import type { DayClock } from "./espn";
 import { inputOf, type Facts } from "./facts";
 
 export const YOU = "you";
@@ -209,6 +211,30 @@ export class Alone {
     if (this.awayFrom != null) this.caughtUp(this.awayFrom, o.now);
     this.tick(o.now);
     this.touch();
+  }
+  /** The clock by the day's scores, the last time they had it. */
+  private day: DayClock | null = null;
+  hear(c: DayClock) {
+    this.day = c;
+    this.touch();
+  }
+  /** How many seconds your television's behind: nobody's, alone. */
+  get behind(): number {
+    return 0;
+  }
+  /** Live, and the plays here are too old to be read as now: back after a while with nothing fresh yet, or in a dead zone. By how old they are, however you came to it. */
+  old(now: number): boolean {
+    const at = this.facts.freshAt;
+    return this.mode === "live" && !this.over && !this.off && this.plays.length > 0 && at != null && now - this.behind * 1_000 - at > OLD_MS;
+  }
+  /** The day's scores' clock, when it's further on than the plays'. Never for a television that's behind: its seconds were set by when the plays get here, and this gets here before them. */
+  ahead(now: number): DayClock | null {
+    const [d, last] = [this.day, this.plays[this.plays.length - 1]];
+    if (!d || !last || this.behind || this.mode !== "live" || this.over || this.off) return null;
+    // Too old itself only once the plays are too: dropped any sooner, the clock would go back to theirs.
+    if (now - d.at > OLD_MS && this.old(now)) return null;
+    const gone = (period: number, clock: string | null, ended: boolean) => period * 900 - (ended ? 0 : ((m) => (m ? Number(m[1]) * 60 + Number(m[2]) : 900))(/^(\d+):(\d\d)/.exec(clock ?? "")));
+    return gone(d.period, d.clock, !!d.between) > gone(last.period, last.clock, /^end/.test(last.kind)) ? d : null;
   }
   learn(averages: ProjectedPlayer[]) {
     this.averages = averages;
