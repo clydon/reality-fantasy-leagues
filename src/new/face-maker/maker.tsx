@@ -57,7 +57,7 @@ const Drawn = ({ code, colour, size }: { code: string; colour: string; size: num
   return <svg aria-hidden viewBox={boxOf(f, size)} className="block size-full" dangerouslySetInnerHTML={{ __html: faceSvg(f) }} />;
 };
 
-export function FaceMaker({ start, onDone, onClose, photoOf, busy = false, problem = null }: { start: Worn; onDone: (w: Worn) => void; onClose: () => void; /** A picture made small enough to keep: given, there's a camera. */ photoOf?: (file: File) => Promise<Blob>; /** It's being kept. */ busy?: boolean; problem?: ReactNode }) {
+export function FaceMaker({ start, onDone, onClose, photoOf, busy = false, problem = null, head }: { /** Along its top, beside the way out. */ head?: ReactNode; start: Worn; onDone: (w: Worn) => void; onClose: () => void; /** A picture made small enough to keep: given, there's a camera. */ photoOf?: (file: File) => Promise<Blob>; /** It's being kept. */ busy?: boolean; problem?: ReactNode }) {
   const [w, setW] = useState<Worn>(start);
   // (Everything you've been, so nothing's lost to one tap too many.)
   const [was, setWas] = useState<Worn[]>([]);
@@ -128,8 +128,9 @@ export function FaceMaker({ start, onDone, onClose, photoOf, busy = false, probl
   return (
     <div data-face-maker={w.code} data-face-with={w.photo ? "photo" : "drawn"} className="flex h-full flex-col px-4 pb-[env(safe-area-inset-bottom,0px)] pt-[env(safe-area-inset-top,0px)] text-foreground">
       <style>{CSS}</style>
-      <div className="flex flex-none justify-end pt-3">
-        <button type="button" data-face-close aria-label="Close" onClick={onClose} className={`nd-press grid size-11 place-items-center rounded-full bg-card ${FOCUS}`}>
+      <div className="flex flex-none items-center justify-end gap-2.5 pt-3">
+        {head}
+        <button type="button" data-face-close aria-label="Close" onClick={onClose} className={`nd-press grid size-11 flex-none place-items-center rounded-full bg-card ${FOCUS}`}>
           <X className="size-5" aria-hidden />
         </button>
       </div>

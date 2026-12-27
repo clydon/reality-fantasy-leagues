@@ -11,7 +11,7 @@ import { climb, off, topOf } from "./piles";
 import { dealtBeside, dealtFace, partsOf, shape } from "../../src/lib/faces";
 import { colourName, colourOf, isPaletteColour, SPREAD } from "../../src/lib/people";
 import {
-  ASK_MS, BEHIND_MAX, CLOSED, COUNT_MS, CROWD, enoughOf, FULL, HALF, JUST_MS, LATE_MS, LOBBY, needsOf, QUIZ, reportsOf, STREAM, TALKING, TROUBLE, SAME_BREAK_MS, SAY_EVERY_MS, SETTLED_MS, UNDO_MS, runOf,
+  ASK_MS, BEHIND_MAX, CLOSED, COUNT_MS, CROWD, enoughOf, FULL, HALF, JUST_MS, LATE_MS, LOBBY, needsOf, QUIZ, reportsOf, RUN, SEATS, STREAM, TALKING, TROUBLE, SAME_BREAK_MS, SAY_EVERY_MS, SETTLED_MS, UNDO_MS, runOf,
   ALONG, FANS, type Along, type Asker, type Body, type Call, type Door, type Fan, type Found, type GameOn, type In, type Line, type Meta, type No, type Note, type Out, type Picked, type Picks, type Quiz, type Reddit, type Round, type Vote, type Want, type Who,
 } from "./protocol";
 
@@ -30,7 +30,7 @@ const BEEN_IN_MS = 5 * 60_000;
 const CLIMB_EVERY_MS = 2_000;
 const REST_MS = 30_000;
 /** What one person can send in a night, of all of it and of typing. */
-export const MOST = { all: 400, typed: 120, named: 40, late: 8, halves: 6 };
+export const MOST = { all: 400, typed: 120, named: 40, late: 8, halves: 6, worn: 40, renamed: 8 };
 /** Another round's the same half-time's, this long after the last was called: nobody's television has to get there first. */
 const SAME_HALF_MS = 20 * 60_000;
 /** From one connection, before the host's asked about the rest. */
@@ -65,6 +65,9 @@ interface Person extends Who {
   fans?: Want["level"];
   /** How often they've said it's half-time, or asked for another round. */
   halves?: number;
+  /** How often they've changed their face in the lobby, and their name. */
+  worn?: number;
+  renamed?: number;
   saidAt?: number;
   climbedAt?: number;
   gotDownAt?: number;
@@ -397,6 +400,7 @@ export class Room {
     const { k, t, closes, shut, rest, rounds, at } = q;
     return {
       ...(ids && { ids: q.ids }), k, t, closes, shut, rest: !!rest, in: q.in, said: all ? q.said : shut ? { [k]: q.said[k] } : {},
+      ...(this.s.meta.started == null && { until: shut ? q.next : null, go: q.go ?? [] }),
       ...(rounds && { rounds, at: all ? at : at?.[k] ? { [k]: at[k] } : {}, want: !this.round && this.s.half?.length ? { who: this.halves().map((x) => x.who), needs: this.halfNeeds() } : null }),
     };
   }
@@ -632,17 +636,50 @@ export class Room {
     }
   }
 
+  /** Another face in the lobby, and another name if they've typed one: looked at as it was on the way in. */
+  private wear(c: Conn, p: Person, m: Extract<In, { k: "me" }>, now: number, badName: boolean) {
+    if (this.s.meta.started != null || this.s.meta.ended) return this.no(c, "me", "not-now", now);
+    if ((p.worn ?? 0) >= MOST.worn) return this.no(c, "me", "lots", now);
+    const others = this.s.people.filter((x) => x !== p);
+    const read = (x: string) => alike(x) + x.replace(/\D/g, "");
+    const same = (x: string) => [...others, ...this.s.asks].some((y) => read(y.name) === read(x));
+    const face = partsOf(m.face) ? m.face : faceOf(p);
+    const asked = isPaletteColour(m.colour) ? m.colour : p.colour;
+    let name = p.name;
+    if (m.auto === true) {
+      const own = `Quick ${colourName(asked)}`;
+      name = own;
+      for (let i = 2; same(name) && i < 200; i++) name = `${own} ${i}`;
+    } else if (m.name !== p.name && this.filter) {
+      // Whoever isn't heard doesn't get to say it as a name instead, and isn't told why.
+      const typed = badName || p.quiet || p.hush ? null : nameOf(m.name);
+      if (!typed) return this.no(c, "me", "name-word", now);
+      if ((p.renamed ?? 0) >= MOST.renamed) return this.no(c, "me", "lots", now);
+      if (!this.public && p.id !== this.s.meta.host && this.host && alike(typed) === alike(this.host.name)) return this.no(c, "me", "name-host", now);
+      if (!this.public && same(typed)) return this.no(c, "me", "name-taken", now);
+      name = typed;
+      for (let i = 2; same(name) && i < 200; i++) name = `${typed} ${i}`;
+      if (name !== p.name) p.renamed = (p.renamed ?? 0) + 1;
+    }
+    // No two alike, as they come in.
+    const taken = (x: string) => others.some((y) => faceOf(y) === face && y.colour === x);
+    Object.assign(p, { name, face, colour: taken(asked) ? (SPREAD.find((x) => !taken(x)) ?? asked) : asked, worn: (p.worn ?? 0) + 1 });
+    this.news.now = true;
+    this.tell(p);
+  }
+
   private outPage(c: Conn, p: Person, now: number) {
     this.say(c.id, { you: { at: "out", by: p.outBy, asked: !!p.asked, no: !!p.no, host: this.host?.name } }, now);
   }
 
   // ---- what they send ----
 
-  /** What somebody new here says they're called, if that's what this is: it's looked at before they're let in (worker.ts). */
+  /** What somebody new here says they're called, or somebody in it wants to be called instead, if that's what this is: it's looked at before anybody sees it (worker.ts). */
   newName(raw: string): string | null {
-    if (raw.length > 4_000 || !/^\{"k":"join"/.test(raw)) return null;
+    if (raw.length > 4_000 || !/^\{"k":"(join|me)"/.test(raw)) return null;
     try {
-      const m = JSON.parse(raw) as Extract<In, { k: "join" }>;
+      const m = JSON.parse(raw) as Extract<In, { k: "join" | "me" }>;
+      if (m.k === "me") return typeof m.name === "string" && m.auto !== true && this.s.meta.started == null && !this.s.people.some((p) => p.name === m.name) ? m.name.slice(0, 200) : null;
       return typeof m.name === "string" && m.auto !== true && !this.s.people.some((p) => p.key === m.key) ? m.name.slice(0, 200) : null;
     } catch {
       return null;
@@ -696,6 +733,14 @@ export class Room {
       }
       case "fans": return this.public ? undefined : this.asking(p, m.on);
       case "t": return this.tapped(p, m, now);
+      case "next": {
+        const q = this.s.quiz;
+        if (!q?.shut || q.k < 0 || m.n !== q.k || this.s.meta.started != null || q.go?.includes(p.id)) return;
+        q.go = [...(q.go ?? []), p.id];
+        this.quizOn(now);
+        return this.tellQuiz();
+      }
+      case "me": return this.wear(c, p, m, now, badName);
       case "final": return this.final(p, now);
       case "pick": return this.pick(p, m, now);
       case "cheer": return this.cheer(p, m, now);
@@ -712,7 +757,7 @@ export class Room {
         }
         this.s.quiz.rest = false;
         this.s.quiz.idle = 0;
-        this.s.quiz.next = now + 600;
+        this.s.quiz.next = now + QUIZ.fold;
         return this.tellQuiz();
       }
       // Strangers don't vote on each other.
@@ -1027,6 +1072,8 @@ export class Room {
   private settleEarly(now: number) {
     const [q, r] = [this.s.quiz, this.round];
     if (q && r && q.k >= r.k && !q.shut) this.quizEarly(now), this.tellQuiz();
+    // The one everybody was waiting on to tap Next has gone.
+    if (q?.go?.length && q.shut && this.s.meta.started == null) this.quizOn(now), this.tellQuiz();
     for (const c of this.s.calls) {
       if (c.shut) continue;
       const here = this.present().filter((p) => c.ans[p.id] || !this.watching(p));
@@ -1318,10 +1365,25 @@ export class Room {
       // Nobody's playing, or that was the last there was: it waits for somebody to want more. (An hour before a game it ran dry in nine minutes, and the last
       // one stood there for whoever came: 2026-12-25.)
       if (q.idle >= 3 || q.k + 1 >= q.ids.length) q.rest = true;
-      q.next = now + QUIZ.settle + runOf(took).whole + QUIZ.over;
+      q.next = this.quizUp(q) + Math.max(QUIZ.least, Math.min(QUIZ.longest, (now - q.t) * QUIZ.stay));
     }
     this.news.now = true;
     this.tellQuiz();
+  }
+  /** When everybody's run to theirs and the answer's up. */
+  private quizUp(q: NonNullable<RoomState["quiz"]>) {
+    const bots = this.public && this.inIt().length < SEATS;
+    return q.shut! + QUIZ.settle + (bots ? RUN.most : runOf((q.said[q.k] ?? []).map((x) => x[2]).sort((a, b) => a - b)).whole);
+  }
+  /** Everybody who's playing has tapped Next: on it goes, once what's up has folded away. With nobody playing, it's whoever's there. */
+  private quizOn(now: number) {
+    const q = this.s.quiz!;
+    const here = this.present();
+    const plays = here.filter((p) => [0, 1, 2].some((i) => q.said[q.k - i]?.some((x) => x[0] === p.id)));
+    const of = plays.length ? plays : here;
+    if (!of.length || q.next == null || !of.every((p) => q.go?.includes(p.id))) return;
+    q.next = Math.min(q.next, Math.max(now, this.quizUp(q)) + QUIZ.fold);
+    this.news.now = true;
   }
   private quizNext(now: number) {
     const q = this.s.quiz!;
@@ -1333,6 +1395,7 @@ export class Room {
     Object.assign(q, { k: q.k + 1, t: now, closes: now + (r ? HALF.ask : QUIZ.ask), in: [], ans: {}, next: null });
     if (r) q.at = { ...q.at, [q.k]: now };
     delete q.shut;
+    delete q.go;
   }
 
   /** The round that's on. */

@@ -419,10 +419,10 @@ test("trivia: nobody sees what anybody said till it's up, it waits for nobody, a
   assert.deepEqual(mo.s.quiz.said[0].sort(), [[r.host.me, 1, 2_100], [mo.me, 0, 3_100]].sort());
   mo.send({ k: "t", n: 0, a: 1 });
   assert.equal(mo.s.quiz.said[0].find((x) => x[0] === mo.me)[1], 0);
-  r.on(8_000);
+  r.on(13_000);
   assert.equal(mo.s.quiz.k, 1);
   // Nobody taps for three: it stops, and costs nothing till somebody asks.
-  r.on(5 * MIN);
+  r.on(6 * MIN);
   assert.equal(mo.s.quiz.rest, true);
   const k = mo.s.quiz.k;
   assert.ok(k <= 4, `${k}`);
@@ -455,6 +455,85 @@ test("trivia: nobody sees what anybody said till it's up, it waits for nobody, a
   mo.send({ k: "t", n: now, a: 0 });
   r.on(60_000);
   assert.equal(r.room.s.quiz.k, now);
+});
+
+test("trivia: how the two compare is up for one and a half times what the question was, eight seconds to thirty-six, and Next goes on once everybody playing has tapped it", () => {
+  const r = room();
+  const [mo, dee] = [r.phone("Mo"), r.phone("Dee")];
+  r.host.send({ k: "quiz", ids: Array.from({ length: 30 }, (_, i) => `receptions:${i + 1}:${i + 101}`) });
+  r.on(3_600);
+  const q = () => mo.s.quiz;
+  const shutAfter = (ms, taps) => {
+    const k = q().k;
+    r.on(ms - 700);
+    for (const p of taps) p.send({ k: "t", n: k, a: 0 });
+    for (let i = 0; i < 400 && !q().shut; i++) r.on(100);
+    assert.equal(q().k, k);
+    return q().until - q().shut - 350;
+  };
+  // Everybody in at three seconds, then at twelve: the run to the answers comes on top.
+  const quick = shutAfter(3_000, [r.host, mo, dee]);
+  assert.ok(quick >= 8_000 && quick <= 8_000 + 3_500, `${quick}`);
+  mo.send({ k: "next", n: 5 });
+  mo.send({ k: "next", n: 0 });
+  assert.deepEqual(r.host.s.quiz.go, [mo.me], "who's done is said");
+  r.host.send({ k: "next", n: 0 });
+  r.on(500);
+  assert.equal(q().k, 0, "one of them's still looking");
+  dee.send({ k: "next", n: 0 });
+  r.on(4_100);
+  assert.equal(q().k, 1, "then on it goes, once it's run and folded away");
+  assert.deepEqual([q().go, q().until], [[], null]);
+  const slow = shutAfter(12_000, [r.host, mo, dee]);
+  const was = (q().shut - q().t) * 1.5;
+  assert.ok(was > 17_000 && slow >= was && slow <= was + 3_500, `${slow} after ${was}`);
+  // Whoever it was waiting on has gone: nobody else sits through it.
+  for (const p of [r.host, mo]) p.send({ k: "next", n: 1 });
+  dee.send({ k: "leave" });
+  r.on(4_100);
+  assert.equal(q().k, 2);
+  // Nobody in: twenty-four seconds to answer, and never more than thirty-six of it after.
+  const left = q().closes - q().t;
+  assert.equal(left, 24_000);
+  const none = shutAfter(24_000, []);
+  assert.ok(none >= 35_000 && none <= 36_000, `${none}`);
+});
+
+test("your face and your name, in the lobby: everybody has it at once, a name's looked at as it was on the way in, and not once it's on", () => {
+  const r = room();
+  const mo = r.phone("Mo");
+  const seen = () => r.host.s.who.find((w) => w.id === mo.me);
+  const wear = (p, more) => p.send({ k: "me", name: p.name, face: seen().face, colour: "#5089c9", ...more });
+  const face = seen().face;
+  const other = r.host.s.who.find((w) => w.id === r.host.me).face;
+  wear(mo, { name: "Moe", face: other === face ? face : other, colour: "#5089c9" });
+  assert.deepEqual([seen().name, seen().face], ["Moe", other]);
+  assert.equal(mo.no, null);
+  for (const [name, why] of [["Hitler", "name-word"], ["S a m", "name-host"], ["", "name-word"]]) {
+    mo.no = null;
+    wear(mo, { name });
+    assert.equal(mo.no?.why, why, name);
+    assert.equal(seen().name, "Moe");
+  }
+  r.phone("Dee");
+  mo.no = null;
+  wear(mo, { name: "DEE" });
+  assert.equal(mo.no?.why, "name-taken");
+  // A face and a color that aren't ones are nobody's.
+  wear(mo, { name: "Moe", face: "<svg>", colour: "red" });
+  assert.deepEqual([seen().face, /^#[0-9a-f]{6}$/.test(seen().colour)], [other, true]);
+  wear(mo, { auto: true, name: "" });
+  assert.match(seen().name, /^Quick /);
+  // Stopped from typing, it isn't said as a name instead; and nobody changes in the middle of a game.
+  r.host.send({ k: "hush", who: mo.me, on: true });
+  mo.no = null;
+  wear(mo, { name: "Sam cheats" });
+  assert.equal(mo.no?.why, "name-word");
+  r.start();
+  const was = seen().name;
+  mo.no = null;
+  wear(mo, { name: "Moses" });
+  assert.deepEqual([mo.no?.why, seen().name], ["not-now", was]);
 });
 
 // ---- trivia at half-time ----
@@ -534,7 +613,7 @@ test("half-list: ids and nothing else, never one the lobby's asked; what most of
   r.on(3_600);
   // Two questions in the lobby, the second still up as it starts.
   for (const p of [r.host, mo, dee, kit]) p.send({ k: "t", n: 0, a: 0 });
-  r.on(9_000);
+  r.on(14_000);
   assert.equal(mo.s.quiz.k, 1);
   r.start();
   const theirs = [...DEALT.slice(0, 4), ...NEXT.slice(0, 7)];

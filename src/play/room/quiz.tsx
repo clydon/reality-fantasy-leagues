@@ -3,24 +3,33 @@
 // The lobby's trivia, drawn (docs/design-round/guests-shape.md, "Trivia, picked"; in the lab: trivia-parts.tsx, lobby.tsx): the question sitting on
 // its two answers, one block under the thumb, and what the pile over it does about them. Everybody's grey till they've tapped; when the time's up they
 // run, each as long after as they took to tap, and the last goes alone: nobody has to be told who that was (the user, 2026-12-23: "We don't need to
-// label the time"). Then the wrong half drops open.
-import { useEffect, useMemo, useState } from "react";
+// label the time"). Then the wrong half drops open, and the two open into how they compare (compare.tsx), till everybody's tapped Next or the room's gone on.
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Check, Users } from "lucide-react";
-import { QUIZ, type Who } from "../../../rooms/src/protocol";
+import { QUIZ, RUN, type Who } from "../../../rooms/src/protocol";
 import { Face } from "../../new/show/parts";
 import { headshotOf } from "../../new/sports/midgame/parts";
+import { Compare, fitOf, heightOfCompare, type NextUp } from "./compare";
 import type { Told } from "./link";
 import { Fit, textScale } from "../parts";
 import { LEAGUE } from "../sports";
-import { crownsOf, runsOf, tableOf, written, type Answer, type Pool, type Question, type Scored, type Went } from "./trivia";
+import { botsSay, comparedOf, crownsOf, inBy, runsOf, tableOf, written, type Answer, type Compared, type Pool, type Question, type Scored, type Went } from "./trivia";
 
 /** How long nobody's seen of whoever was wrong. */
 const BACK_MS = 1_900;
+/** The answer by itself, before the two of them open. */
+const OPENS_MS = 650;
+const NOBODY: string[] = [];
 export interface Quizzing {
   /** The one that's up; null where this phone's numbers can't write it. */
   q: Question | null;
   /** "ask" while it can be answered, "run" as they go, "over" with the answer up. */
   phase: "ask" | "run" | "over";
+  /** How the two compare: open, or folding away for the next one. */
+  more: "open" | "fold" | null;
+  compared: Compared[];
+  /** Next: whether you're one it's waiting for, and how many have tapped. */
+  next: Omit<NextUp, "onNext" | "done"> & { done: boolean };
   /** What's left of its time, 0 to 1. */
   left: number;
   mine: 0 | 1 | null;
@@ -50,12 +59,13 @@ export function scoredOf(quiz: Told["quiz"], pool: Pool | null, upTo = Infinity)
 }
 
 /** Where it's got to, by the room's clock: worked out twenty times a second while they run, and once a second otherwise. */
-export function useQuiz(o: { told: Told; pool: Pool | null; at: () => number; who: Who[]; mine: { n: number; a: 0 | 1 } | null; on: boolean }): Quizzing | null {
-  const { told, pool, at, who, mine, on } = o;
+export function useQuiz(o: { told: Told; pool: Pool | null; at: () => number; who: Who[]; mine: { n: number; a: 0 | 1 } | null; on: boolean; /** A public lobby's computers, by their places. */ bots?: string[] }): Quizzing | null {
+  const { told, pool, at, who, mine, on, bots = NOBODY } = o;
   const quiz = told.quiz;
   const [now, setNow] = useState(at);
   const live = on && !!quiz && quiz.k >= 0 && !!pool;
-  const running = live && !!quiz.shut;
+  // (Read down to the instant while they run, and no oftener than anything else is once they've stopped: how they compare is up for half a minute.)
+  const running = live && !!quiz.shut && now < quiz.shut + QUIZ.settle + RUN.most + BACK_MS;
   useEffect(() => {
     if (!live) return;
     const id = window.setInterval(() => setNow(at()), running ? 50 : 200);
@@ -64,13 +74,17 @@ export function useQuiz(o: { told: Told; pool: Pool | null; at: () => number; wh
   const before = useMemo(() => (quiz && pool ? scoredOf(quiz, pool, quiz.k) : null), [quiz, pool]);
   const after = useMemo(() => (quiz && pool ? scoredOf(quiz, pool) : null), [quiz, pool]);
   const q = useMemo(() => (live ? written(quiz.ids[quiz.k] ?? "", pool) : null), [live, quiz, pool]);
-  const went: Went[] | null = live && quiz.shut ? (quiz.said[quiz.k] ?? null) : null;
+  const compared = useMemo(() => (q && pool ? comparedOf(q.id, pool) : []), [q, pool]);
+  const seats = bots.join();
+  const robots = useMemo(() => (q && seats ? botsSay(q.id, seats.split(","), q.right) : []), [q, seats]);
+  const went = useMemo<Went[] | null>(() => (live && quiz.shut ? [...(quiz.said[quiz.k] ?? []), ...inBy(robots, quiz.shut - quiz.t)] : null), [live, quiz, robots]);
   const runs = useMemo(() => (went ? runsOf(went) : null), [went]);
   const falls = useMemo(() => {
     const n: Record<string, number> = {};
     if (quiz && after) for (const [k, xs] of Object.entries(quiz.said)) if (Number(k) < quiz.k) for (const [id, a] of xs) if (after.rights[Number(k)] != null && a !== after.rights[Number(k)]) n[id] = (n[id] ?? 0) + 1;
+    if (quiz && after && seats) for (let k = 0; k < quiz.k; k++) if (after.rights[k] != null) for (const [id, a] of botsSay(quiz.ids[k], seats.split(","), after.rights[k]!)) if (a !== after.rights[k]) n[id] = (n[id] ?? 0) + 1;
     return n;
-  }, [quiz, after]);
+  }, [quiz, after, seats]);
   const again = useMemo(() => {
     const n = { ...falls };
     const right = quiz && after?.rights[quiz.k];
@@ -87,6 +101,12 @@ export function useQuiz(o: { told: Told; pool: Pool | null; at: () => number; wh
   const gone = new Set(runs ? [...runs.at].filter(([, ms]) => into >= ms).map(([id]) => id) : []);
   const inIt = new Set(quiz.in);
   if (mine?.n === quiz.k && told.me) inIt.add(told.me);
+  const until = quiz.until ?? 0;
+  const folds = t >= until - QUIZ.fold;
+  // As the room has it (room.ts quizOn): whoever's said something to this one or the two before it.
+  const here = who.filter((w) => w.line === "here");
+  const plays = here.filter((w) => [0, 1, 2].some((i) => quiz.said[quiz.k - i]?.some((x) => x[0] === w.id)));
+  const of = plays.length ? plays : here;
   const side = new Map((went ?? []).map(([id, a]) => [id, a]));
   const names = order.map((id) => (id === told.me ? "you" : (who.find((w) => w.id === id)?.name ?? ""))).filter(Boolean);
   // Whoever went through the floor is back in from the top before the next one, not after it.
@@ -96,9 +116,12 @@ export function useQuiz(o: { told: Told; pool: Pool | null; at: () => number; wh
   return {
     q,
     phase,
+    more: over && into >= whole + OPENS_MS && t < until + 1_500 ? (folds ? "fold" : "open") : null,
+    compared,
+    next: { may: of.some((w) => w.id === told.me), done: !!quiz.go?.includes(told.me ?? ""), in: of.filter((w) => quiz.go?.includes(w.id)).length, of: of.length },
     left: quiz.shut ? 0 : Math.max(0, Math.min(1, (quiz.closes - t) / QUIZ.ask)),
     mine: own ? own[1] : mine?.n === quiz.k ? mine.a : null,
-    grey: new Set(who.filter((w) => !inIt.has(w.id)).map((w) => w.id)),
+    grey: new Set([...who.filter((w) => !inIt.has(w.id)).map((w) => w.id), ...(quiz.shut ? [] : robots.filter((x) => t - quiz.t < x[2]).map((x) => x[0]))]),
     run: runs ? { order, gone, side } : null,
     fate: over && q ? new Map([...side].flatMap(([id, a]): [string, "up" | "down"][] => (a === q.right ? [[id, "up"]] : back ? [] : [[id, "down"]]))) : null,
     falls: back ? again : falls,
@@ -106,7 +129,7 @@ export function useQuiz(o: { told: Told; pool: Pool | null; at: () => number; wh
     counts: [0, 1].map((a) => [...side.values()].filter((x) => x === a).length) as [number, number],
     table: scored.table,
     crowns: scored.crowns,
-    rest: !!quiz.rest && over && into >= whole + QUIZ.over,
+    rest: !!quiz.rest && over && t >= until,
     k: quiz.k,
   };
 }
@@ -117,11 +140,33 @@ const Tick = ({ className }: { className: string }) => (
     <Check className="size-3.5" strokeWidth={4} aria-hidden />
   </i>
 );
+/** What's left for the people over it to stand on, and the most lines there are. */
+const STAND = 50;
+const LINES = 5;
 /** The question on its answers, its time along its own top edge. Nothing in it moves till the time's up. */
-export function Trivia({ z, small, onPick }: { z: Quizzing; small: boolean; onPick: (a: 0 | 1) => void }) {
+export function Trivia({ z, small, colours, bots = false, onPick, onNext }: { z: Quizzing; small: boolean; /** The two teams'. */ colours: (string | null | undefined)[]; /** Not everybody who runs is one of you. */ bots?: boolean; onPick: (a: 0 | 1) => void; onNext: () => void }) {
   const q = z.q;
-  if (!q) return null;
+  // How many lines there's room for: what the people over it can give up, and the question with it where they can't give up enough (what was asked is the first line).
+  const box = useRef<HTMLElement>(null);
+  const [fit, setFit] = useState<{ rows: number; ask: boolean }>({ rows: 1, ask: false });
   const over = z.phase === "over";
+  const lines = z.compared.length;
+  const height = innerHeight;
+  useLayoutEffect(() => {
+    const el = box.current;
+    const crowd = el?.closest("[data-quiz-room]")?.querySelector<HTMLElement>("[data-crowd]");
+    if (!over || !el || !crowd) return;
+    const [had, ask] = [el.querySelector<HTMLElement>("[data-compare]")?.offsetHeight ?? 0, el.querySelector<HTMLElement>("[data-ask]")];
+    // (The question's own height comes back into it if it's already gone.)
+    const space = crowd.clientHeight + had - (ask?.dataset.ask === "off" ? ask.offsetHeight : 0) - STAND;
+    const want = Math.min(LINES, lines);
+    const rows = Math.min(want, fitOf(space));
+    const wide = Math.min(want, fitOf(space + (ask?.offsetHeight ?? 0)));
+    setFit(rows >= want ? { rows, ask: true } : { rows: wide, ask: false });
+  }, [over, lines, height, q?.id]);
+  if (!q) return null;
+  const rows = z.more ? z.compared.slice(0, fit.rows) : [];
+  const gone = rows.length > 0 && !fit.ask;
   const face = (a: Answer, i: number, right: boolean) => (
     <>
       <span className="relative block flex-none">
@@ -135,10 +180,9 @@ export function Trivia({ z, small, onPick }: { z: Quizzing; small: boolean; onPi
         </b>
         {over && (
           <span className={`gl-roll mt-1.5 flex items-baseline gap-2 whitespace-nowrap leading-none ${i ? "justify-end" : ""}`}>
-            <b className="type-num gl-22 leading-none">{a.n}</b>
             <span className="text-detail font-semibold text-white/85">
-              <Users className="mr-1 hidden size-3 align-[-1px] max-[374px]:inline" strokeWidth={3} aria-hidden />
-              {z.counts[i]} <span className="max-[374px]:sr-only">of you</span>
+              <Users className={`mr-1 size-3 align-[-1px] ${bots ? "inline" : "hidden max-[374px]:inline"}`} strokeWidth={3} aria-hidden />
+              {z.counts[i]} {!bots && <span className="max-[374px]:sr-only">of you</span>}
             </span>
           </span>
         )}
@@ -146,8 +190,10 @@ export function Trivia({ z, small, onPick }: { z: Quizzing; small: boolean; onPi
     </>
   );
   return (
-    <section aria-label="Trivia" data-trivia={z.phase} data-asked={q.id} className="flex-none">
-      <div className="relative bg-[#0b1018]/95">
+    <section ref={box} aria-label="Trivia" data-trivia={z.phase} data-asked={q.id} data-more={z.more ?? undefined} className="flex-none">
+      {/* The two slide up off what's under them, and back down over it: its foot never moves, so nothing below does. */}
+      <div className={`relative ${rows.length ? (z.more === "fold" ? "gl-drop" : "gl-lift") : ""}`} style={rows.length ? ({ "--h": `${heightOfCompare(rows.length)}px` } as CSSProperties) : undefined}>
+      <div data-ask={gone ? "off" : "on"} className={`bg-[#0b1018]/95 ${gone ? "absolute inset-x-0 bottom-full opacity-0 transition-opacity duration-200" : "relative"}`} aria-hidden={gone || undefined}>
         <span aria-hidden className={`absolute inset-x-0 top-0 block h-1 overflow-hidden bg-white/20 ${z.phase === "ask" ? "" : "invisible"}`}>
           <i className="block h-full origin-left bg-white transition-transform duration-200 ease-linear" style={{ transform: `scaleX(${z.left})` }} />
         </span>
@@ -189,6 +235,12 @@ export function Trivia({ z, small, onPick }: { z: Quizzing; small: boolean; onPi
           );
         })}
       </div>
+      </div>
+      {rows.length > 0 && (
+        <div className={z.more === "fold" ? "gl-shut" : "gl-open"}>
+          <Compare rows={rows} colours={colours} next={{ ...z.next, onNext }} />
+        </div>
+      )}
     </section>
   );
 }

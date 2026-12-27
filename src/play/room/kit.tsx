@@ -199,7 +199,7 @@ export function Say({ onSay, onTap, onGif, why, onType, dark = false, roomy = fa
         setLast(text);
         setText("");
       }}
-      className={`relative flex items-center gap-1.5 ${open && roomy ? (onGif ? "[@media(min-height:680px)]:mt-[238px]" : "[@media(min-height:680px)]:mt-[190px]") : ""}`}
+      className={`group/say relative flex items-center gap-1.5 ${open && roomy ? (onGif ? "[@media(min-height:680px)]:mt-[238px]" : "[@media(min-height:680px)]:mt-[190px]") : ""}`}
     >
       {why && !shut && (
         <p role="alert" data-why className="gl-in pointer-events-none absolute bottom-[calc(100%+8px)] left-0 z-40 rounded-[3px] bg-white px-2.5 py-1.5 text-body-small font-bold leading-tight text-[#06080c]">

@@ -338,9 +338,10 @@ RUN.host = async (T) => {
   ok(await there(p, '[data-lobby="3"]'), "they walk in");
   ok((await p.locator('[data-bar="start"] .bg-chyron').count()) === 1 && (await p.locator('[data-bar="send"] .bg-chyron').count()) === 0, "then Start it is");
   tuna.send({ k: "say", x: "yo whose room is this" });
-  ok(await there(p, '[data-bubble="yo whose room is this"]'), "lobby-talk: what's said is over the pile");
+  ok((await there(p, '[data-talk-says="yo whose room is this"]')) && (await there(p, '[data-just-said="BigTuna"]')), "lobby-talk: what's said is in the chat's own button, and whoever said it has a mark");
   await shot(p, "lobby-3");
-  await tap(p, '[data-bubble="yo whose room is this"] button');
+  await tap(p, "[data-talk-open]");
+  await tap(p, "[data-talk] button");
   ok(/yo whose room is this/.test(await text(p, "[data-person-sheet]")), "a tap on it is who said it, with what they've said");
   await shot(p, "person-host");
   await tap(p, '[data-act="remove"]');
@@ -463,7 +464,11 @@ RUN.who = async (T) => {
   await join(s, code);
   await there(p, '[data-lobby="6"]');
   nell.send({ k: "say", x: "who's got snacks" });
-  await tap(p, '[data-bubble="who\'s got snacks"] button');
+  ok((await there(p, '[data-talk-says="who\'s got snacks"]')) && (await p.locator("[data-bubble]").count()) === 0 && (await there(p, '[data-just-said="Nell"]')), "what's said is in the chat's button, and not over anybody's head");
+  await tap(p, "[data-talk-open]");
+  await wait(400);
+  ok((await p.locator("[data-talk-open]").getAttribute("data-unread")) === "0", "opened, it's been read");
+  await tap(p, "[data-talk] button");
   ok((await there(p, '[data-person-sheet="Nell"]')) && (await p.locator("[data-their-night]").count()) === 0, "before the game it's who they are, and no points yet");
   await shot(p, "who-lobby");
   await p.keyboard.press("Escape");
@@ -744,13 +749,31 @@ RUN.trivia = async (T) => {
     }
     await wait(3_300);
     mo.send({ k: "t", n: k, a: 0 });
-    ok(await there(p, '[data-trivia="over"]', 12_000), "then it's up");
+    ok(await there(p, '[data-trivia="over"]', 26_000), "then it's up");
     if (!k) {
       ok(/Mo$/.test((await p.locator("[data-order]").getAttribute("data-order").catch(() => "")) ?? "") && !/second/.test(await text(p, "[data-lobby]")), "whoever was slow went last, and nobody's told how long they took", await p.locator("[data-order]").getAttribute("data-order").catch(() => ""));
       ok((await p.locator('[data-answer="1"][data-right]').count()) === 1 && /2 of you/.test(await text(p, '[data-answer="1"]')), "which was right, and how many said it");
+      const foot = () => p.locator('[data-bar="start"]').boundingBox().then((b) => Math.round(b.y));
+      const was = await foot();
       ok((await p.locator(".gl-fall").count()) === 1, "and whoever was wrong goes through the floor");
+      ok(await there(p, "[data-compare]"), "and the two of them open");
+      await wait(900);
+      const rows = await p.evaluate(() => [...document.querySelectorAll("[data-stat]")].map((e) => [e.dataset.stat, ...[...e.querySelectorAll("dd")].map((x) => x.textContent)]));
+      ok(rows.length >= 3 && (await text(p, "[data-asked] [data-ask] b")).includes(rows[0][0]) && rows.every((x) => x.length === 3 && x.slice(1).every((n) => /\d/.test(n))), "what was asked first, then what goes with it", JSON.stringify(rows));
+      ok((await foot()) === was, "and nothing under it has moved", `${was}, then ${await foot()}`);
       await shot(p, "trivia-over");
+      for (const [width, height] of [[412, 760], [360, 670]]) {
+        await p.setViewportSize({ width, height });
+        await wait(700);
+        ok((await p.locator("[data-stat]").count()) >= 2 && (await sideways(p)) <= 0, `it fits at ${width} x ${height}`, String(await p.locator("[data-stat]").count()));
+        await shot(p, `trivia-over-${width}`);
+      }
+      await p.setViewportSize({ width: 390, height: 844 });
     }
+    ok(await there(p, "[data-next]:not([disabled])"), "with a Next by it");
+    await tap(p, "[data-next]");
+    if (!k) ok(/1 of 3 ready/.test((await wait(400), await text(p, "[data-next]"))), "which says who's ready", await text(p, "[data-next]"));
+    for (const x of [mo, dee]) x.send({ k: "next", n: k });
   }
   ok(await there(p, "[data-front]"), "whoever's in front is named");
   ok((await p.locator("[data-crowd] [data-crown]").count()) === 1, "with one crown on", String(await p.locator("[data-crowd] [data-crown]").count()));
@@ -911,7 +934,7 @@ RUN.sizes = async (T) => {
     await join(s, code);
     await there(p, '[data-lobby="11"]');
     more[1].send({ k: "say", x: "Is anyone getting food or is it only me" });
-    await there(p, "[data-bubble]");
+    await there(p, "[data-talk-says]");
     ok((await sideways(p)) <= 0, `${at}: the lobby fits`);
     const box = await p.locator("[data-crowd]").boundingBox();
     ok(box.height > 90, `${at}: there's ground to stand on`, String(box.height));
