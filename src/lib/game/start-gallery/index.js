@@ -2105,6 +2105,15 @@ function noSideBets(s) {
   return s;
 }
 
+/** Who outlasts whom has everybody in it (the user, 2026-12-26: a question never picks a person out): a game being made pairs up whoever's
+ *  in, however it was typed or kept, in it and each of its stages. Only for a game being made: one that's there keeps the pairs it has. */
+function everybodyPaired(s) {
+  if (!isObj(s)) return s;
+  if (Array.isArray(s.stages)) for (const st of s.stages) if (isObj(st)) everybodyPaired(st.game);
+  if (Array.isArray(s.ask)) for (const q of s.ask) if (isObj(q) && q.answer === 'pairs') q.pairs = 'all';
+  return s;
+}
+
 // ---------- a question's own settings (The questions › a question) ----------
 
 /** The kinds of question Add a question offers, each with how it's asked and settled (the engine's TAKES), plain words first. */
@@ -2125,7 +2134,7 @@ const QUESTION_KINDS = [
   // B0 (PLAN-create-a-game.md; round 24's Conor: "the next one voted out gets more than 5.5 votes against them").
   { id: 'votes', name: 'Votes against the next one out', answer: 'overUnder', settle: { by: 'results', take: 'votes', about: 'votedOut' }, asked: 'each', points: 2, needs: 'votes', line: 5.5 },
   { id: 'split', name: 'The final vote split', answer: 'split', settle: { by: 'results', take: 'split' }, asked: 'once', points: 5, needs: 'votes' },
-  { id: 'pairs', name: 'Who outlasts whom', answer: 'pairs', settle: { by: 'results', take: 'outlast' }, asked: 'once', points: 1, pairs: 5, needs: 'results' },
+  { id: 'pairs', name: 'Who outlasts whom', answer: 'pairs', settle: { by: 'results', take: 'outlast' }, asked: 'once', points: 1, pairs: 'all', needs: 'results' },
   { id: 'role', name: 'Who has a secret role', answer: 'person', settle: { by: 'role', take: 'end' }, asked: 'once', points: 3, needs: 'roles' },
   { id: 'phase', name: 'When a stage starts', answer: 'number', settle: { by: 'phase', take: 'starts' }, asked: 'once', points: 3, needs: 'later' },
   { id: 'leader', name: 'Who leads the points', answer: 'person', settle: { by: 'points', take: 'most' }, asked: 'once', points: 3 },
@@ -2895,7 +2904,7 @@ function searchKnown(q, bases) {
 
 module.exports = {
   KIND, CATS, BASES, SPORT, ROWS, CHANGES, QUESTION_KINDS, QUESTION_CONTROLS,
-  kindOf, expand, pageFacts, check, baseById, baseSpec, leftOut, galleryFor, aboutLeaving, playRow, changeStates, changeById, applyChange, dropChange, setControl, rowLine, homesOf, betOn, offBets, noSideBets,
+  kindOf, expand, pageFacts, check, baseById, baseSpec, leftOut, galleryFor, aboutLeaving, playRow, changeStates, changeById, applyChange, dropChange, setControl, rowLine, homesOf, betOn, offBets, noSideBets, everybodyPaired,
   searchKnown, botsFit, couchOf, questionKindsFor, addQuestion, questionControls, setQuestion, askWords,
   limitsFor, fitToLimits, controlsFor, reachOf, reachOfQuestion, MAX_BOTS, MOMENT_POINTS, canPut, ownQuestion, momentFor, addOwnQuestion, OWN_ANSWERS, bankExample,
 };

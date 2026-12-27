@@ -341,6 +341,8 @@ export interface SheetMove {
   /** A question about each game of the episode: its games still to pick from (not started, not called off) and how many of them
    *  have your pick. The sheet is done when every one has (one pick of seven isn't the week picked: the user, 2026-12-06). */
   picks?: { of: number; picked: number } | null;
+  /** It asks one thing, who outlasts whom: how many pairs, and how many have your pick. Done when every one has. */
+  pairs?: { of: number; picked: number };
   /** One of them picked and no more, or only Christmas's, of a week of more than four; or a night's in a league with games most nights: never a move on Home
    *  or the bell (answers.ts sheetMoves). */
   one?: true;

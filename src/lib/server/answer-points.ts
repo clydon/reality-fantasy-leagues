@@ -4,6 +4,7 @@ import * as Seq from "@/lib/game/sequence/index.js";
 import type { SheetNights } from "@/lib/game/episode-view";
 import { gameView, type BotLine, type GameCalls } from "@/lib/game/game-view";
 import { episodesOfEarned } from "@/lib/game/game-plays";
+import { pairNights } from "@/lib/game/outlast";
 import { askedNights } from "@/lib/game/asked-nights";
 import { pointsPerLine } from "@/lib/game/bingo";
 import type { AnswerFacts, FormatGroups, Question, Verdict } from "@/lib/game/game-spec/index.js";
@@ -431,7 +432,27 @@ export async function leagueAnswers(o: { leagueId: string; state: LeagueState; p
   // table reads who's out from the walk (gameView puts it on its copy of the league).
   // Graded once, for the table (unless its walk has the points), the bot's line and (U1 step 2b) the season grid's squares.
   const graded = StateLogic.AnswerLogic.grade(w.view, w.rows, w.facts);
-  return { right: pointsOf(w, w.walk && !w.facts.bot ? null : graded), move: null, walk: w.walk, bot: botLine(w, graded), episodes: episodesOfEarned(graded.earned), ...storyOpen(w), next: answersIn(w), asked: askedNights(w.view, w.rows, graded, w.facts) };
+  return { right: pointsOf(w, w.walk && !w.facts.bot ? null : graded), move: null, walk: w.walk, bot: botLine(w, graded), episodes: withPairs(episodesOfEarned(graded.earned), w, graded.verdicts), ...storyOpen(w), next: answersIn(w), asked: askedNights(w.view, w.rows, graded, w.facts) };
+}
+
+/** Who outlasts whom is asked once and settled a pair at a time: each pair's points are the episode's that settled it, as its reveal says them (a season's other
+ *  calls are no episode's, and stay in the total). */
+function withPairs(episodes: Map<string, Map<number, number>>, w: Walked, verdicts: Map<string, Verdict>): Map<string, Map<number, number>> {
+  const asked = StateLogic.AnswerLogic.questions(w.view).filter((q) => q.answer === "pairs");
+  if (!asked.length) return episodes;
+  const at = new Map(w.view.episodes.map((e) => [e.id, e.number]));
+  const outAt = new Map(w.view.castaways.flatMap((c) => (c.status !== "active" && c.exitEpisodeId && at.has(c.exitEpisodeId) ? [[c.id, at.get(c.exitEpisodeId)!] as const] : [])));
+  const last = StateLogic.SpoilerLogic.latestWithResults(w.view);
+  for (const q of asked) {
+    const pairs = Spec.pairsFrom(q, w.facts.startIn ?? []).map((ids) => ({ key: Spec.pairKey(ids), faces: ids.map((id) => ({ id })) }));
+    for (const r of w.rows.filter((x) => x.question === q.id))
+      for (const p of pairNights(pairs, r.answer, verdicts.get(`${q.id}|0`), outAt, last)) {
+        if (p.mine !== p.won) continue;
+        const mine = episodes.get(r.playerId) ?? new Map<number, number>();
+        episodes.set(r.playerId, mine.set(p.night, (mine.get(p.night) ?? 0) + q.points));
+      }
+  }
+  return episodes;
 }
 
 /** docs/PLAN-story-games.md: on a game that asks an episode's questions and nothing else, the episodes nobody's said yet what happened in; and the last one you've seen, where it's one of

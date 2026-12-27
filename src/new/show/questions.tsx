@@ -2,6 +2,7 @@
 
 import { firstOut, type Away } from "@/lib/game/away";
 import { called as first } from "@/lib/game/cast-name.js";
+import { countPairs } from "@/lib/game/outlast";
 import { momentMark, payWords } from "@/lib/game/watch-line";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Check, ChevronRight, ListChecks, X } from "lucide-react";
@@ -16,7 +17,8 @@ import { surname } from "@/lib/sports/matchup-game";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { Face, IconBox } from "./parts";
-import { Answer, ANSWERED_HERE } from "./answer-controls";
+import { Answer, ANSWERED_HERE, shortNames } from "./answer-controls";
+import { PairsWent } from "./pairs";
 import { BetFlow } from "./bet-flow";
 import { RunBar, runClosed, runSaved } from "./moves-run-store";
 import { isStory, openStory } from "./story/open";
@@ -142,6 +144,7 @@ export const savesOnTap = (q: QuestionView) => q.each === "game" && q.status ===
 export function answerComplete(q: QuestionView): boolean {
   const v = q.mine;
   if (v === null || v === undefined || v === "") return false;
+  if (q.pairs?.length) return countPairs(q.pairs, v).picked >= q.pairs.length;
   if (q.each !== "game" || !q.games || typeof v !== "object" || Array.isArray(v)) return true;
   const mine = v as Record<string, unknown>;
   return q.games.filter((g) => !g.started && !g.called).every((g) => hasPick(mine[g.id]));
@@ -164,10 +167,15 @@ export function answerWords(q: QuestionView, v: unknown, cast: Map<string, Quest
   }
   if ((q.answer === "order" || q.answer === "confidence") && Array.isArray(v)) return (v as string[]).map((id) => first(cast.get(id)?.name ?? "someone")).join(" › ");
   if (q.answer === "split" && Array.isArray(v)) return (v as number[]).join("-");
-  if ((q.answer === "chips" || q.answer === "pairs") && v && typeof v === "object") {
+  if (q.answer === "chips" && v && typeof v === "object") {
     return Object.entries(v as Record<string, unknown>)
-      .map(([k, x]) => (q.answer === "chips" ? `${first(cast.get(k)?.name ?? "someone")} ${String(x)}` : first(cast.get(String(x))?.name ?? "someone")))
+      .map(([k, x]) => `${first(cast.get(k)?.name ?? "someone")} ${String(x)}`)
       .join(", ");
+  }
+  // Pairs by how many (up to a dozen: ten names in a row said nothing): picked while it's open, then how they've come out.
+  if (q.answer === "pairs") {
+    const c = countPairs(q.pairs, v, q.verdict);
+    return c.right + c.wrong + c.off ? [`${c.right} right`, c.wrong ? `${c.wrong} wrong` : null].filter(Boolean).join(", ") : `${c.picked} of ${c.of} pairs picked`;
   }
   // A question about each game (a week's Pick'em): how many picked and the teams, "3 of 7 picked: Eagles, Bills, Ravens" (the
   // games' ids aren't the cast's: it read "someone: ZT Eagles" a game).
@@ -229,7 +237,11 @@ export function verdictWords(q: QuestionView, d: GameQuestions, cast: Map<string
   }
   // A8's: the split as said, an order's names in order, pairs one by one.
   if (q.answer === "split") return v.right[0] ?? "";
-  if (q.answer === "pairs") return "Settled pair by pair";
+  if (q.answer === "pairs") {
+    const each = Object.values(v.each ?? {});
+    const left = each.filter((x) => x.state === "waiting").length;
+    return left ? `${each.length - left} of ${each.length} pairs settled` : "Every pair settled";
+  }
   if (q.answer === "order") return v.right.map((id) => first(cast.get(id)?.name ?? "Someone")).join(" › ");
   if (q.each) return "Settled for each one";
   if (q.answer === "group") return (v.groups ?? []).map((id) => cast.get(id)?.name ?? "A group").join(", ");
@@ -460,6 +472,10 @@ function QuestionsForm({ target, d, onDone, place = "sheet", onPlayer, titled = 
   const callQ = open.length === 1 && open[0].answer === "person" && (open[0].pick ?? 1) === 1 ? open[0] : null;
   const callName = callQ && typeof picked[callQ.id] === "string" ? (d.cast.find((c) => c.id === picked[callQ.id])?.name ?? null) : null;
 
+  // Pairs and nothing else: Save says how many are in while some aren't.
+  const pairsIn = open.length === 1 && open[0].pairs?.length ? countPairs(open[0].pairs, picked[open[0].id]) : null;
+  const savePairs = !pairsIn?.picked ? null : pairsIn.picked < pairsIn.of ? `Save ${pairsIn.picked} of ${pairsIn.of}` : "Save my picks";
+
   const save = async () => {
     if (!changed.length) return onDone();
     setSaving(true);
@@ -544,12 +560,12 @@ function QuestionsForm({ target, d, onDone, place = "sheet", onPlayer, titled = 
                 onClick={save}
                 className="nd-press type-caption mt-3 grid min-h-[52px] w-full place-items-center rounded-[3px] bg-plate text-[20px] tracking-[0.02em] text-plate-foreground shadow-plate disabled:bg-secondary disabled:text-muted-foreground disabled:shadow-none"
               >
-                {saving ? "Saving…" : d.bank ? (changed.length ? "Place my bets" : open.some((q) => isIn(q.mine)) ? "Bets placed" : "Pick a bet to place it") : changed.length ? `Save ${changed.length === 1 ? "my answer" : `${changed.length} answers`}` : open.some((q) => isIn(q.mine)) ? "Saved" : "Answer to save"}
+                {saving ? "Saving…" : d.bank ? (changed.length ? "Place my bets" : open.some((q) => isIn(q.mine)) ? "Bets placed" : "Pick a bet to place it") : changed.length ? savePairs ?? `Save ${changed.length === 1 ? "my answer" : `${changed.length} answers`}` : open.some((q) => isIn(q.mine)) ? "Saved" : "Answer to save"}
               </button>
             )
           ) : (
             <Btn tone={changed.length ? "must" : "optional"} wide className="mt-3" disabled={saving} onClick={save} data-sheet-save>
-              {saving ? "Saving…" : changed.length ? (callName ? `Call ${first(callName)}` : d.bank ? "Place my bets" : "Save my answers") : "Done"}
+              {saving ? "Saving…" : changed.length ? (callName ? `Call ${first(callName)}` : d.bank ? "Place my bets" : savePairs ?? "Save my answers") : "Done"}
             </Btn>
           )}
         </>
@@ -653,6 +669,7 @@ function HowItWent({ q, d, cast }: { q: QuestionView; d: GameQuestions; cast: Ma
   const others = q.people.filter((p) => !p.you);
   const people = q.answer === "person" && v?.state === "known" ? v.right.map((id) => cast.get(id)).filter((c): c is QuestionFace => !!c) : [];
   const out = how(q) === "results:out";
+  if (q.answer === "pairs") return <PairsWent q={q} mine={me?.answer} people={others} called={shortNames((q.pairs ?? []).flatMap((p) => p.faces))} />;
   return (
     <div data-question-result={v?.state ?? "waiting"}>
       {people.length > 0 && (
@@ -841,6 +858,11 @@ export function stillIn<P extends { playerId: string; you: boolean }>(d: GameQue
       const k = callKindOf(q);
       if (k === "order") return n + ids.filter((id, i) => (i < boots.length ? boots[i].id === id : alive(id) && !boots.some((b) => b.id === id))).length * q.points;
       if (k === "winner" || k === "top") return n + ids.filter(alive).length * q.points;
+      // (Pairs: what they've right, and what's still to settle.)
+      if (q.answer === "pairs") {
+        const c = countPairs(q.pairs, q.people.find((p) => p.playerId === pid)?.answer, q.verdict);
+        return n + (c.right + c.left) * q.points;
+      }
       return n + (ids.length || q.people.some((p) => p.playerId === pid) ? q.points : 0);
     }, 0);
   const won = qs.find((q) => callKindOf(q) === "winner") ?? null;
@@ -920,8 +942,9 @@ export function SeasonCalls({ d, cast }: { d: GameQuestions; cast: CallCast[] })
           const k = callKindOf(q);
           return (
             <li key={q.id} data-call={k} className="border-t border-border py-2.5 first:border-t-0">
-              <b className="type-label block text-muted-foreground">{callTitle(q)}</b>
-              <div className="mt-1.5 flex items-center gap-3">
+              {!(q.answer === "pairs" && qs.length === 1) && <b className="type-label block text-muted-foreground">{callTitle(q)}</b>}
+              {q.answer === "pairs" && q.pairs && <PairsWent q={q} mine={mineOf(q)} people={q.people.filter((p) => !p.you)} called={shortNames(q.pairs.flatMap((p) => p.faces))} />}
+              <div className={q.answer === "pairs" ? "hidden" : "mt-1.5 flex items-center gap-3"}>
                 {k === "order" ? (
                   <BootSlots mine={ids} cast={cast} />
                 ) : k === "winner" || k === "top" ? (
@@ -939,7 +962,7 @@ export function SeasonCalls({ d, cast }: { d: GameQuestions; cast: CallCast[] })
           );
         })}
       </ul>
-      <p className="type-small mt-1 text-muted-foreground">Called before Ep 1 · pays at the finale</p>
+      <p className="type-small mt-1 text-muted-foreground">{qs.some((q) => q.answer === "pairs") ? "Called before it started" : "Called before Ep 1 · pays at the finale"}</p>
     </div>
   );
 }

@@ -201,6 +201,7 @@ export function betOn(spec: Spec): boolean;
 export function offBets(spec: Spec): Spec;
 /** No side bets (BACKLOG 607): a game being made, and each of its stages, with extras.bets off; changes it in place and returns it. */
 export function noSideBets<T>(spec: T): T;
+export function everybodyPaired<T>(spec: T): T;
 /** Bases matching what was typed, best first, by their own words and what fans call them; `aka` the fan's name that matched. */
 export function searchKnown<B extends { id: string; name: string; plain: string; about: string; aka?: string[] }>(q: string, bases: B[]): { base: B; score: number; aka: string | null }[];
 /** Why computer players can't play this game yet, or null (E1a). */

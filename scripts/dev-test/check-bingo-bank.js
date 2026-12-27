@@ -207,7 +207,7 @@ function bingoBot({ extra = [], fail = {}, short = false } = {}) {
       JSON.stringify({ status: r.status, text: r.body.text, check: page.bank?.check, strip: page.strip })
     );
     check(
-      notes.includes("a question, not something you see") && notes.includes("one of the show's scoring moments") && notes.includes("names someone (the season's squares name nobody)"),
+      notes.includes("a question, not something you see") && notes.includes("one of the show's scoring moments") && notes.includes("names someone (a square names nobody)"),
       "each dropped with why: a question, a scoring moment, a name",
       notes.join(" | ")
     );
@@ -229,8 +229,8 @@ function bingoBot({ extra = [], fail = {}, short = false } = {}) {
     r = await paste(6, bingo.answer(episodeAnswer));
     page = await bankPage(6);
     const dropped6 = (page.bank?.squares ?? []).filter((s) => s.state === "dropped");
-    check(r.status === 200 && r.body.text === "Saved · 33 squares for Episode 6" && dropped6.length === 1 && dealsFrom(page, 6) === 33, "Episode 6's own bank: 33 filed, the 4th square naming someone dropped", JSON.stringify({ text: r.body.text, dropped: dropped6.length, strip: page.strip }));
-    check(dropped6[0]?.note === "more than 3 squares name someone", "dropped: more than 3 squares name someone");
+    check(r.status === 200 && r.body.text === "Saved · 30 squares for Episode 6" && dropped6.length === 4 && dealsFrom(page, 6) === 30, "Episode 6's own bank: 30 filed, the four squares naming someone dropped", JSON.stringify({ text: r.body.text, dropped: dropped6.length, strip: page.strip }));
+    check(dropped6.every((s) => s.note === "names someone (a square names nobody)"), "dropped: a square names nobody");
     let ep6 = await liveOf(6);
     const first6 = (await card("alex", 6)).body;
     check(within(first6, ep6) && mixOf(first6, ep6) === MIX, "alex's card now comes from Episode 6's bank, the same mix", mixOf(first6, ep6));
@@ -792,7 +792,7 @@ function bingoBot({ extra = [], fail = {}, short = false } = {}) {
         JSON.stringify({ job: run.job, message: run.message })
       );
       check(/for any regular episode of the TV show ZT Survivor/.test(B2.asked[0]) && /for any episode of it/.test(B2.asked[1]) && B2.asked.every((p) => /Don't search the web|don't search the web/.test(p) && !/season 51/.test(p)) && rows.filter((x) => x.status === "live").length === 30, "its prompts are the season's, and don't say which; 30 filed");
-      check(rows.some((x) => x.note === "names someone (the season's squares name nobody)"), "the square naming someone dropped");
+      check(rows.some((x) => x.note === "names someone (a square names nobody)"), "the square naming someone dropped");
       plan = await Bot.planRuns(pool, { now: dayBefore(6, 5), seasonId: sid });
       check(plan.due.length === 0 && plan.next?.getTime() === dayBefore(7, 0).getTime(), "done: nothing more until a day before Episode 7", JSON.stringify(plan));
       check(within((await card("alex", 6)).body, await liveOf(6)), "alex's Episode 6 card (not ticked) is dealt from the bot's squares");

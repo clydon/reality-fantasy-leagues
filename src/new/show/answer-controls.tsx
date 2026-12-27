@@ -18,6 +18,7 @@ import { clockOf, dayOf, useNow, useSumsWait } from "../sports/scores";
 import { MatchupPanel } from "../sports/matchup-panel";
 import { favoriteOf, pickersIn, useListedGames, type Picker } from "../sports/week-picks";
 import { useCouchTeams, useCurrentCouch, useHome, type WeekGame } from "../data";
+import { Pairs } from "./pairs";
 import { Plates } from "./people-look";
 
 // The sixteen ways a question is answered (docs/PLAN-start-a-game-gpt.md U1; U0's Round 2 "every kind of question in its four
@@ -42,7 +43,7 @@ import type { StatsTable, TableChip, TableCol, TableRow } from "@/lib/stats/tabl
 /** Short names for the people in one control: first names, unless two share one (a cast can: two Mikes); then the first name and
  *  last initial, and if even that's shared, the whole name. So no two choices ever read the same (the gameplay bench's
  *  indistinct-choices check, 2026-11-12). */
-function shortNames(faces: { name: string }[]): (name: string) => string {
+export function shortNames(faces: { name: string }[]): (name: string) => string {
   const initialed = (n: string) => {
     const w = n.trim().split(/\s+/);
     return w.length > 1 ? `${w[0]} ${w[w.length - 1][0]}.` : n;
@@ -86,7 +87,7 @@ function Control({ q, value, onValue, others = [], onPlayer, plain = false }: Pr
     case "split":
       return <Split value={value} onValue={onValue} />;
     case "pairs":
-      return <Pairs q={q} value={value} onValue={onValue} />;
+      return <Pairs q={q} value={value} onValue={onValue} called={shortNames((q.pairs ?? []).flatMap((p) => p.faces))} />;
     case "side":
       return <Sides faces={q.faces ?? []} value={typeof value === "string" ? value : null} onValue={onValue} label={q.ask} />;
     case "bracket":
@@ -485,41 +486,6 @@ function Split({ value, onValue }: Omit<Props, "q">) {
           </button>
         )}
       </div>
-    </div>
-  );
-}
-
-/** Who outlasts whom, pair by pair: tap one of each pair. */
-function Pairs({ q, value, onValue }: Props) {
-  const v = isObj(value) ? (value as Record<string, string>) : {};
-  const set = (key: string, id: string) => {
-    const next = { ...v };
-    if (next[key] === id) delete next[key];
-    else next[key] = id;
-    onValue(Object.keys(next).length ? next : null);
-  };
-  const shortPairs = shortNames((q.pairs ?? []).flatMap((p) => p.faces));
-  return (
-    <div data-answer-pairs>
-      {(q.pairs ?? []).map((p) => (
-        <div key={p.key} className="flex min-h-[60px] items-center gap-2 border-b border-border last:border-b-0">
-          {p.faces.map((f, i) => (
-            <span key={f.id} className="contents">
-              {i === 1 && <span className="flex-none px-1 text-detail text-muted-foreground">or</span>}
-              <div className="relative min-w-0 flex-1">
-                <button type="button" aria-pressed={v[p.key] === f.id} data-answer-pair={`${p.key}:${f.id}`} onClick={() => set(p.key, f.id)} className={`nd-press flex min-h-11 w-full min-w-0 items-center gap-2 rounded-[3px] px-1.5 ${v[p.key] === f.id ? "bg-foreground text-background" : "bg-secondary"}`}>
-                  <Face src={f.photo} name={f.name} className="size-8 flex-none rounded-[2px] text-xs" />
-                  <b className="type-caption min-w-0 flex-1 text-left text-body">
-                    <FitName px={16}>{shortPairs(f.name)}</FitName>
-                  </b>
-                </button>
-                <Peek at="left-1.5 size-8" seasonId={q.seasonId} who={f} called={shortPairs(f.name)} choose={{ label: v[p.key] === f.id ? "Take it back" : `Answer ${shortPairs(f.name)}`, quiet: v[p.key] === f.id, onChoose: () => set(p.key, f.id) }} />
-              </div>
-            </span>
-          ))}
-        </div>
-      ))}
-      <p className="mt-2 text-detail text-muted-foreground">Who lasts longer in each pair</p>
     </div>
   );
 }

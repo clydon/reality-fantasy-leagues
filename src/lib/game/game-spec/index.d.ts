@@ -296,8 +296,8 @@ export interface SpecQuestion {
   within?: number;
   /** A8: a chips answer's chips to spread. */
   chips?: number;
-  /** A8: a pairs answer's pairs, drawn from who's in at the game's start. */
-  pairs?: number;
+  /** A8: a pairs answer's pairs, drawn from who's in at the game's start: everybody ("all"), or in a game from before, this many. */
+  pairs?: "all" | number;
   /** A8: the most points you can stake on your answer: right, its points and the stake; wrong, the stake lost. A9: "total", any
    *  of your points as they stand when you answer. */
   wager?: number | "total";
@@ -1084,9 +1084,9 @@ export function bankOf(spec: GameSpec | SpecInput | null | undefined): Bank | nu
  *  bank): what answers.ts holds it to. */
 export function drawsOnBank(q: Question, bank: { start: number } | null): boolean;
 /** A8: a pairs question's pairs, drawn from who was in at the game's start (the same every time). */
-export function pairsFrom(q: Question, ids: string[]): [string, string][];
+export function pairsFrom(q: Question, ids: string[]): string[][];
 /** A8: a pair's key for its answers ({ "a|b": who }): its two ids, sorted. */
-export function pairKey(pair: [string, string] | string[]): string;
+export function pairKey(pair: string[]): string;
 export const RANKS: readonly string[];
 export const MAX_ORDER: number;
 /** The one set of size limits (an Outlast team; a lineup's starters and bench; a lineup's whole team). */

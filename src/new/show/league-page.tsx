@@ -2370,7 +2370,7 @@ function SaidBody({ show, wg, gl, drill, ep }: PlaysProps) {
                   )}
                   <span className="min-w-0">
                     <b className={`block text-row ${many ? "leading-snug" : "truncate"}`}>{said1(grp.said)}</b>
-                    {grp.right !== null && <small className={`text-detail font-bold ${grp.right ? "text-good" : "text-muted-foreground"}`}>{grp.right ? (many ? "Right ✓" : "The answer ✓") : home ? "Stayed" : "Not it"}</small>}
+                    {grp.right !== null && x.answer !== "pairs" && <small className={`text-detail font-bold ${grp.right ? "text-good" : "text-muted-foreground"}`}>{grp.right ? (many ? "Right ✓" : "The answer ✓") : home ? "Stayed" : "Not it"}</small>}
                   </span>
                   {people}
                 </div>

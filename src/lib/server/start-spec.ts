@@ -23,7 +23,7 @@ import { followLeagueProgress } from "./follows";
 import { fantasySeasonEnd, moveMoment, partOpens, regularEnd } from "./air-times";
 import type { PlayWindow } from "@/lib/sports/window";
 import { scopePool, scopeTeams, scorePool } from "./sports/scope";
-import { noSideBets } from "@/lib/game/start-gallery/index.js";
+import { everybodyPaired, noSideBets } from "@/lib/game/start-gallery/index.js";
 import { asksToday, packFor } from "./game-words";
 import { refused } from "./game-writes";
 import { makeLeague, readSeason } from "./new-game";
@@ -222,6 +222,7 @@ async function startOn(user: SessionUser, seasonId: string, couchId: string | nu
   // Side bets went (BACKLOG 607; the user, 2026-12-20): no game starts with them, typed, made again or from the gallery, whatever its
   // preset carries (an Outlast's and a Weekly Lineup's did), in the game and each of its stages.
   noSideBets(spec);
+  everybodyPaired(spec);
   // B0 (E8): your own moments, each onto the couch's copy worth 0 and its points here, for our AI to look for (own-moments.ts), once the game is made.
   const own = ownMomentsOf(body.own, spec, couch);
   // BACKLOG 345: a game whose picks lock game by game (a slate's Pick'em) keeps each game's own lock when it includes the week on

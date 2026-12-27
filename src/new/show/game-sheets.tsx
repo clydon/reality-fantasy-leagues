@@ -927,7 +927,7 @@ function AnswersBlock({ g, seasonId, r, n }: BlockProps) {
                 <b className="block text-row">{words || (closed ? "No answer" : r.you || x.shown ? "Not answered yet" : "Hidden until it locks")}</b>
                 <small className="mt-0.5 block text-detail text-muted-foreground">{closed ? verdictWords(x, d, cast) : "Still open"}</small>
               </span>
-              {closed && me && me.right !== null && <Tick ok={me.right} quiet className="size-5 flex-none" />}
+              {closed && me && me.right !== null && x.answer !== "pairs" && <Tick ok={me.right} quiet className="size-5 flex-none" />}
               <b className={`type-num flex-none text-num ${closed && me && me.earned ? "" : "text-muted-foreground"}`}>{closed && me ? (me.right === null ? "–" : signed(me.earned)) : "–"}</b>
             </div>
             {closed && x.bot?.called && x.bot.answer != null && (() => {

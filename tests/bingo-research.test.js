@@ -39,7 +39,8 @@ test("the episode's prompt: fitted to it, who's still in, the scoring moments le
   assert.match(p, /Write 30 bingo squares for people watching episode 6 together/);
   assert.match(p, /A regular episode: lean on the show's staples/);
   assert.match(p, /"Tribes" phase/);
-  assert.match(p, /at most 3 squares may name someone, and only someone from this list of the castaways still in, written as listed:\n  Kyle Fraser, Jelinsky, Sue Smey, Castaway 1,/);
+  assert.match(p, /About nobody in particular: none of the castaways by name or nickname/);
+  assert.ok(!/Kyle|Jelinsky|Sue Smey/.test(p), "nobody's listed for it to pick from");
   assert.ok(p.includes("Won the Immunity challenge") && p.includes("Sat out a challenge"), "the scoring moments are named, to leave out");
   assert.match(p, /\{"squares": \[\{"square": "It rains", "likelihood": "maybe"\}\]\}/);
   assert.match(p, /The network's own description of the episode is fine\./, "an episode may lean on the network's description");
@@ -47,7 +48,7 @@ test("the episode's prompt: fitted to it, who's still in, the scoring moments le
   assert.match(finale, /It's the finale\./);
   assert.match(finale, /is the next to air\. It hasn't aired yet\./, "no air time: the next to air");
   assert.match(B.buildBingoPrompt({ ...base, episode: 1, stillIn: [] }), /It's the premiere\./);
-  assert.ok(!/name someone/.test(B.buildBingoPrompt({ ...base, episode: 3, stillIn: [] })), "a show without a cast: nothing about names");
+  assert.ok(!/nobody in particular/.test(B.buildBingoPrompt({ ...base, episode: 3, stillIn: [] })), "a show without a cast: nothing about names");
 });
 
 /** What whoever writes a season's own is told, who isn't told which season it is (blind.ts). */
@@ -98,22 +99,14 @@ test("the parse: every square kept, live or dropped with why", () => {
   assert.throws(() => B.parseBingoAnswer("Sorry, I can't search right now."));
 });
 
-test("names: an episode's bank names someone in at most three squares; the season's names nobody", () => {
-  const names = ["Kyle Fraser", "Sue Smey", "Jelinsky", "Al"];
-  const answer = json([
-    { square: "Kyle talks about his kids", likelihood: "maybe" },
-    { square: "Sue laughs at camp", likelihood: "maybe" },
-    { square: "Jelinsky makes a joke", likelihood: "likely" },
-    { square: "Kyle Fraser fishes", likelihood: "maybe" },
-    { square: "Totally normal square", likelihood: "maybe" },
-    { square: "Albatross flies over", likelihood: "longshot" },
-  ]);
-  const ep = B.parseBingoAnswer(answer, { names }).squares;
-  assert.deepEqual(ep.map((s) => s.status), ["live", "live", "live", "dropped", "live", "live"], "a first name under three letters isn't matched inside a word");
-  assert.equal(ep[3].note, "more than 3 squares name someone");
-  const season = B.parseBingoAnswer(answer, { names, anyone: false }).squares;
-  assert.deepEqual(season.map((s) => s.status), ["dropped", "dropped", "dropped", "dropped", "live", "live"]);
-  assert.equal(season[0].note, "names someone (the season's squares name nobody)");
+test("names: no square names anybody who's in it, an episode's or the season's", () => {
+  const names = ["Kyle Fraser", "Sue Rice", "Jelinsky", "Al Moss", "Dr. Ann Dell", "The Porter", "Will Hope"];
+  const called = { "Kyle Fraser": "Special K" };
+  const dropped = ["Kyle talks about his kids", "Kyle Fraser fishes", "Kyle's hat falls off", "Everybody laughs at Kyle’s joke", "Special K dances", "Fraser wins a race", "Rice looks worried", "Jelinsky makes a joke", "Al cries", "KYLE CRIES", "The porter sees everything", "Dell walks out"];
+  const live = ["Somebody cries", "Albatross flies over", "The rice burns", "A sued-shoe joke", "It's raining", "The host raises an eyebrow", "Someone says they will quit", "Dr. on call runs in", "The sun sets"];
+  const read = (list) => B.parseBingoAnswer(json(list.map((square) => ({ square, likelihood: "maybe" }))), { names, called }).squares;
+  for (const s of read(dropped)) assert.deepEqual([s.label, s.status, s.note], [s.label, "dropped", "names someone (a square names nobody)"]);
+  for (const s of read(live)) assert.deepEqual([s.label, s.status], [s.label, "live"]);
 });
 
 // ---------- the bot's check (step 2) ----------

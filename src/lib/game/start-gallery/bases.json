@@ -1172,8 +1172,8 @@
     "who lasts longer"
    ],
    "plain": "Pairs: who lasts longer?",
-   "line": "Ten pairs: say who lasts longer. Most right wins.",
-   "about": "Ten pairs of castaways, the same for everyone: guess who lasts longer in each. A point for each one you get.",
+   "line": "Everybody in pairs: who lasts longer? Most right wins.",
+   "about": "Everybody still in, paired up by luck, the same pairs for everyone. Guess who lasts longer in each. A point for each one you get.",
    "effort": "Once, then just watch",
    "len": "Season",
    "ref": "s46",
@@ -1193,7 +1193,7 @@
       "ask": "Who outlasts whom?",
       "answer": "pairs",
       "points": 1,
-      "pairs": 10,
+      "pairs": "all",
       "settle": {
        "by": "results",
        "take": "outlast"

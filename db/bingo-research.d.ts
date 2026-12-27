@@ -7,7 +7,6 @@ import type { BlindSeason } from "@/lib/server/blind";
 export const ASKED: number;
 export const MIN_BANK: number;
 export const MAX_LABEL: number;
-export const NAMED: number;
 
 export type EpisodeKind = "premiere" | "regular" | "finale" | "reunion";
 export function episodeKind(o: { n: number; count?: number | null; title?: string | null; note?: string | null }): EpisodeKind;
@@ -51,7 +50,7 @@ export interface ParsedSquare {
   status: "live" | "dropped";
   note: string | null;
 }
-export function parseBingoAnswer(text: string, opts?: { avoid?: string[]; names?: string[]; called?: Record<string, string>; anyone?: boolean }): { squares: ParsedSquare[]; skipped: number };
+export function parseBingoAnswer(text: string, opts?: { avoid?: string[]; names?: string[]; called?: Record<string, string> }): { squares: ParsedSquare[]; skipped: number };
 
 export const BOT_MIN: number;
 export interface CheckVerdict {

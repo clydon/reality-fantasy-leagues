@@ -302,7 +302,7 @@ const FIELDS = {
   'ask.line': "an over/under's line; on a sport's game, \"game\": ESPN's line on its total, kept when the question opens (never a number they didn't say)",
   'ask.within': 'an order: how many places off still scores',
   'ask.chips': 'chips to spread over people',
-  'ask.pairs': 'how many pairs (who outlasts whom), drawn at the start',
+  'ask.pairs': 'always "all" (who outlasts whom): everybody still in, paired up by luck at the start',
   'ask.every': "asked 'every': its run of episodes (2 to 10)",
   'ask.each': "'person': one question about each person still in, answered for each",
   'ask.rollover': 'true: a window nobody gets carries its points into the next',

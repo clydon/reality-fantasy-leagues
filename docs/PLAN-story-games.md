@@ -244,6 +244,14 @@ A season's list has them from the start, so a call, a draft, Start a game, a wat
 **Proved** by `scripts/dev-test/check-guesses-past.js`: 50 kinds of game started on a made-up season by somebody who's seen four episodes, beside a friend who's seen it all and has the newcomer on their team; then every read the app answers, 2,441 of them, asked as that somebody. None
 says a word of who comes in at Episode 5, the team that forms in Episode 6, or anything else ahead. With nobody having said when they come in (`--unsaid`), it finds them at once.
 
+## The last two that picked somebody out
+
+The user, 2026-12-26: a question never picks a person out; everybody it could be is a choice, or it asks whether anybody does. Built 2026-12-27 on `nobody-singled`:
+
+- **Who outlasts whom** has everybody still in it, each in one pair, drawn by luck (`pairs: "all"`; `pairsFrom` in `game-spec/answers.js`). An odd one out makes one pair a three. There are never more than twelve to call: past 25 people, more of them
+  are threes. A game that's there keeps the number it has, and its pairs. A game being made has everybody however it was typed (`everybodyPaired`). On its page they come one at a time (`show/pairs.tsx`); a reveal says the pairs that night settled.
+- **An episode's bingo squares** name nobody who's in it: the ask no longer lists them, and `parseBingoAnswer` leaves out any square with a name in it. Somebody who isn't one of them (the host) can be. Cards and banks already there stay as they are.
+
 ## Order
 
 1. The engine: the answer kind, its verdict, points, words, computer players. Unit tests.
