@@ -161,6 +161,8 @@ async function main() {
       const [plate, top, chat, field] = [await box(p, "[data-mid-plate] > div"), await box(p, "[data-sport-top]"), await box(p, "[data-sport-chat]"), await box(p, "[data-wa-overview]")];
       ok(plate.y >= top.y + top.height - 1 && plate.y >= field.y + field.height - 1, "it hangs from the field's edge, clear of the field and the score", `${Math.round(plate.y)} under ${Math.round(top.y + top.height)}`);
       ok(plate.height <= 270 && plate.y + plate.height < chat.y + chat.height * 0.7, "...over the chat's oldest lines, and the last ones clear of it", `${Math.round(plate.height)} px`);
+      const over = () => p.locator("[data-calls-next]").innerText({ timeout: 2000 }).catch(() => "");
+      ok(/^0:[45]\d left$/i.test(await over()), "how long there is, over the Calls chip", await over());
       const odds = await p.locator(`${PLATE} [data-mid-odds]`).evaluateAll((els) => els.map((e) => Number(e.dataset.midOdds)));
       ok(odds.length === 2 && odds[0] + odds[1] === 100, "each answer says how likely it is", odds.join(" and "));
       ok(await p.locator(`${PLATE} [data-mid-answer]`).evaluateAll((els) => els.length === 2 && els.every((e) => e.getBoundingClientRect().height >= 48 && [...e.querySelectorAll("b")].every((b) => b.scrollWidth <= b.clientWidth))), "two answers, 48 px and whole");
@@ -190,6 +192,7 @@ async function main() {
       await shot(p, "3b-flies");
       ok(await goes(p, PLATE, 8000), "the plate goes");
       ok(await there(p, "[data-mid-chip]", 4000), "...whose it is in the Calls chip");
+      ok(/^Next(:? | )(\d:\d\d|break|half)/i.test(await over()), "...and when the next one comes over it", await over());
       const mine = Object.entries(r[0].said).find(([k]) => !k.startsWith("bot:"))[1];
       // (The shelf's door: open already, a tap would close it.)
       if ((await p.locator('[data-wa-chip="calls"]').getAttribute("aria-selected")) !== "true") await p.locator('[data-wa-chip="calls"]').click();
@@ -237,6 +240,7 @@ async function main() {
       ok(await there(p, PLATE), "asked again at a later break", await words(p));
       await p.waitForTimeout(700);
       await shot(p, "7-another");
+      ok(!(await goes(p, PLATE, 40000)), "forty seconds on it's still there: there's a minute to answer");
       ok(await goes(p, PLATE, 30000), "left alone, it goes by itself");
       ok(await there(p, "[data-mid-open]", 3000), "...and waits in the Calls row, unmarked", await said(p, "[data-mid-row]"));
       ok(!/miss|answer/i.test(await said(p, "[data-mid-row]")), "...with nothing asking twice");

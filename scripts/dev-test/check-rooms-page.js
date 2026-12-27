@@ -981,9 +981,11 @@ RUN.minute = async (T) => {
     const table = (name, k) => ({ name, leaders: Object.values(people).filter((x) => x.team === side && made(x.id, k) > 0).map((x) => ({ value: made(x.id, k) * 12, athlete: { id: x.id, displayName: x.name, position: { abbreviation: k === "PYDS" ? "QB" : k === "RYDS" ? "RB" : "WR" } }, statistics: [{ name: "general", stats: [{ name: "gamesPlayed", value: 12 }] }] })) });
     return side ? { results: [table("passing", "PYDS"), table("rushing", "RYDS"), table("receiving", "RECYDS")] } : { results: [] };
   };
+  // Somebody who isn't in the game: there's nobody to ask about, so it's the two teams' points.
+  const nobody = { results: [{ name: "rushing", leaders: [{ value: 900, athlete: { id: "999999", displayName: "Not Here", position: { abbreviation: "RB" } }, statistics: [{ name: "general", stats: [{ name: "gamesPlayed", value: 12 }] }] }] }] };
   for (const scene of ["points", "hurt"]) {
     let live;
-    live = liveGame(Number(arg("into", "16")) * 60_000, { teams: (u) => (scene === "hurt" ? season(live)(u) : { results: [] }) });
+    live = liveGame(Number(arg("into", "16")) * 60_000, { teams: (u) => (scene === "hurt" ? season(live)(u) : nobody) });
     let said = null;
     const espn = (u) => {
       const a = live.answer(u);
