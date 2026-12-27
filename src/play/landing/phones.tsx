@@ -112,13 +112,13 @@ export function usePlaying(leagues: League[], box: RefObject<HTMLElement | null>
 }
 const art = (key: string, what: "near" | "far") => `${BASE}a/tv/${key}-${what}.webp`;
 /** A show's picture: who fronts it, cut out over what's behind them, its name across the foot. */
-export function ShowPicture({ show, height, name = 30, ready = true }: { show: ShowAct; height: number; name?: number; /** Till then its place and its name. */ ready?: boolean }) {
+export function ShowPicture({ show, height, name = 30 }: { show: ShowAct; height: number; name?: number }) {
   return (
     <span className="relative block overflow-hidden bg-[#1a2030]" style={{ height }}>
       {/* eslint-disable-next-line @next/next/no-img-element -- one of the page's own files */}
-      {ready && <img src={art(show.key, "far")} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />}
+      <img src={art(show.key, "far")} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
       {/* eslint-disable-next-line @next/next/no-img-element -- one of the page's own files */}
-      {ready && <img src={art(show.key, "near")} alt="" loading="lazy" className="absolute left-1/2 top-[6px] max-w-none" style={{ height: height * show.tall, transform: `translateX(calc(-50% + ${show.over}px))` }} />}
+      <img src={art(show.key, "near")} alt="" loading="lazy" className="absolute left-1/2 top-[6px] max-w-none" style={{ height: height * show.tall, transform: `translateX(calc(-50% + ${show.over}px))` }} />
       <span className="absolute inset-x-0 bottom-0 block h-[62%] bg-[linear-gradient(180deg,transparent,rgba(6,8,12,.86))]" />
       <b className="type-caption absolute inset-x-2.5 bottom-2 leading-[.92] max-[374px]:text-[25px]! [text-shadow:0_2px_10px_rgba(0,0,0,.6)]" style={{ fontSize: name }}>
         {show.name}

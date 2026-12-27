@@ -13,7 +13,10 @@ import { Bar, Fields } from "./parts";
 export const nobodyYet = () => !readHere() && !readMe()?.name.trim() && !readNamed();
 
 export function WhoGoes({ me, onMe, teams, title, onGo, onBack }: { me: Me | null; onMe: (m: Me) => void; /** The game they tapped, if it's one: its colours behind them. */ teams?: [string, string][]; title: string; onGo: () => void; onBack: () => void }) {
-  useEffect(() => scrollTo(0, 0), []);
+  // (In braces: a browser may hand back a promise for it, and an effect hands back only what undoes it.)
+  useEffect(() => {
+    scrollTo(0, 0);
+  }, []);
   const go = () => {
     writeNamed();
     if (me) onMe(me);

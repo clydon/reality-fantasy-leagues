@@ -18,7 +18,7 @@ import { inApp } from "./in-app";
 import { Ground, ShowPicture, TwoPhones, useBox, usePlaying, useQuiet } from "./phones";
 import { useShows } from "./shows-next";
 
-/** What's drawn on the sports' tiles: once the page is up, with the phones. Till then a tile is its colour and its words. */
+/** What's drawn on the sports' tiles: a tile is its colour and its words till it's here. */
 const SurfaceLines = lazy(() => import("./surface").then((m) => ({ default: m.SurfaceLines })));
 const City = lazy(() => import("./surface").then((m) => ({ default: m.City })));
 
@@ -58,7 +58,7 @@ const Says = ({ friends, known }: { friends: boolean; /** Signed in: they know w
 
 const PAIRS: Partial<Record<string, [League, string, string]>> = { nfl: ["nfl", "KC", "PHI"], nba: ["nba", "BOS", "OKC"], mlb: ["mlb", "TOR", "SD"], nhl: ["nhl", "EDM", "MTL"] };
 /** Every sport there is: the NFL large, and on this page; the rest by what the app has for them, and there. */
-function Sports({ here, ready }: { here: boolean; ready: boolean }) {
+function Sports({ here }: { here: boolean }) {
   return (
     <section data-sports className="px-4 pt-10">
       <Title>Whatever you watch</Title>
@@ -68,9 +68,9 @@ function Sports({ here, ready }: { here: boolean; ready: boolean }) {
           const inside = (
             <>
               <span aria-hidden className="absolute inset-0 -z-10 block" style={{ background: `linear-gradient(105deg, color-mix(in oklab, ${s.colour} 86%, #06080c), color-mix(in oklab, ${s.colour} 48%, #06080c))` }}>
-                {ready && <Suspense><SurfaceLines of={s.surface} strength={big ? 0.3 : 0.24} className="gl-fade" /></Suspense>}
+                <Suspense><SurfaceLines of={s.surface} strength={big ? 0.3 : 0.24} className="gl-fade" /></Suspense>
               </span>
-              {ready && pair && (
+              {pair && (
                 <span aria-hidden className={`absolute flex ${big ? "right-2 top-3 gap-1 max-[349px]:origin-top-right max-[349px]:scale-[.72]" : "right-1.5 top-2"}`}>
                   <Suspense>
                     <City league={pair[0]} city={pair[1]} width={big ? 104 : 56} />
@@ -109,7 +109,7 @@ function Sports({ here, ready }: { here: boolean; ready: boolean }) {
   );
 }
 /** The shows: the app's, with your couch. They run off the side of the screen, so there's plainly more of them. */
-function Shows({ here, ready }: { here: boolean; ready: boolean }) {
+function Shows({ here }: { here: boolean }) {
   const to = here ? "/home" : "/";
   return (
     <section data-shows className="pt-10">
@@ -120,7 +120,7 @@ function Shows({ here, ready }: { here: boolean; ready: boolean }) {
         {SHOWS.map((s) => (
           <li key={s.key} className="w-[172px] flex-none">
             <a href={to} data-show={s.key} className="nd-press block overflow-hidden rounded-[4px] focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white">
-              <ShowPicture show={{ ...s, tall: s.tall * 0.86 }} height={224} ready={ready} />
+              <ShowPicture show={{ ...s, tall: s.tall * 0.86 }} height={224} />
             </a>
           </li>
         ))}
@@ -165,8 +165,15 @@ export function DoorPage(p: DoorProps) {
       </div>
       <div className="relative bg-[#06080c] pb-[calc(20px+env(safe-area-inset-bottom,0px))]">
         <RestOfIt p={p} now={now} shows={shows} />
-        <Sports here={here} ready={quiet} />
-        <Shows here={here} ready={quiet} />
+        {/* (Two screens further down: drawn with the phones, and till then the page is as long as it will be.) */}
+        {quiet ? (
+          <>
+            <Sports here={here} />
+            <Shows here={here} />
+          </>
+        ) : (
+          <div aria-hidden className="h-[1780px]" />
+        )}
         <section className="px-4 pt-4">
           <Foot />
           <p className="mt-2 type-small text-white/70">Play live is our free party game for football on TV, with nothing to sign up for. The friends in the phones are made up, and so is what they say.</p>
