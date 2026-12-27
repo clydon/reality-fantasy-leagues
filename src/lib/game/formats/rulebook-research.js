@@ -14,6 +14,7 @@
 //
 // Plain CommonJS, browser-safe, like everything in formats/.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, see index.js */
+const { FUN_IN_SETUP } = require('./fun-counts.js');
 const { tidyStory } = require('./story-moments.js');
 const { OPT, KINDS, SCHEMA_VERSION, TWIST_FIELDS, camelId, groupKinds, dropMisfitRefinements, forbiddenPropertyKind, RESERVED_PROPERTY_KEYS, NOT_STATED } = require('./rulebook-schema.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
@@ -45,10 +46,13 @@ function shown(template) {
   return rest;
 }
 
-/** A story's, with only what one keeps now: a season written before would have the next one repeat what it's not asked any more. */
+/** A story's, with only what one keeps now: a season written before would have the next one repeat what it's not asked any more. Never its things to count: another show's would be copied, and its own
+ *  from before nobody asked for fun ones would stay. */
 function storyShown(template) {
   const out = JSON.parse(JSON.stringify(template));
   tidyStory(out);
+  delete out.watchFor;
+  delete out.watchSpares;
   return out;
 }
 
@@ -195,7 +199,7 @@ function buildRulebookPrompt({ show, season, airing = false, through = null, tem
     '    "exceptWinners": true when it happens during a segment someone wins and its winners can\'t have it (chosen to join a reward they didn\'t win)',
     '    "who": only for a talk, variety or awards show, when the moment can be about one of the cast (which cast member broke character): ' + choices('who'),
     '  } ],',
-    '  "watchFor": only for a scripted series, up to three things its characters are known for doing that anybody watching could tap each time they see one, each something ONE character does on screen, more than once in a season: [{ "id", "label": two or three plain words in the past, 24 letters at most ("Used magic", "Told a lie", "Broke the rules"), never a judgement ("Was funny") and never how the story turns out } ],',
+    ...FUN_IN_SETUP.map((l, i) => (i === FUN_IN_SETUP.length - 1 ? `${l},` : l)),
     '  "leftOut": ["anything that didn\'t fit the choices above, one sentence each, no names or results"],',
     '  "phaseStarts": only for a season already under way: { "<phase id>": the episode it started in }, for the phases it has reached',
     '}'
@@ -447,7 +451,7 @@ function reviewRulebook(answer, { castNames = [], keep = [] } = {}) {
     warnings.push({ at: 'research', message: 'Left out how research asks: that comes from the rulebook' });
   }
   // A story keeps only what every recap says of its people (story-moments.js), whatever was answered.
-  const small = tidyStory(blocks, { keep });
+  const small = tidyStory(blocks, { keep, names: castNames });
   if (small.length) warnings.push({ at: 'customMoments', message: `Left out, too small for a recap to be sure of: ${small.join(', ')}` });
   // A refinement that doesn't go with its item (a finishing place for a segment that doesn't decide the top three) is
   // left out, never the item: it only adds to what the item already says.

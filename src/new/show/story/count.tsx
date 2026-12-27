@@ -124,7 +124,8 @@ function Step({ id, label, n, set }: { id: string; label: string; n: number; set
 /** What it's come to, on Characters: each thing anybody's counted, whoever did it most first. It says whose count it is; with nothing counted, it isn't there. */
 export function CountedByYou({ seasonId, couchId, alone, people, onOpen }: { seasonId: string; couchId: string | null; /** Nobody else on the couch. */ alone: boolean; people: Counted[]; onOpen: (name: string) => void }) {
   const { data } = useStoryCounts(seasonId, couchId);
-  const things = (data?.watch ?? []).flatMap((w) => {
+  // (What was counted here before the things that are now, too: it's still theirs.)
+  const things = [...(data?.watch ?? []), ...(data?.was ?? [])].flatMap((w) => {
     const by = new Map<string, number>();
     for (const [, what, who, n] of data!.couch) if (what === w.id) by.set(who, (by.get(who) ?? 0) + n);
     const rows = people.flatMap((p) => (by.get(p.name) ? [{ p, n: by.get(p.name)! }] : [])).sort((a, b) => b.n - a.n);

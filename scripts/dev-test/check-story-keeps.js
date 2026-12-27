@@ -120,7 +120,7 @@ const LINEUP = { spec: 1, span: { from: 1, to: null }, ...require("../../src/lib
       await C("mo", 3);
       check((await read("ada")).couch.find((c) => c[2] === "Ellie Rudd")?.[3] === 3, "three people's: the middle one, so nobody runs it up", (await read("ada")).couch);
       await C("mo", 0);
-      check((await read("ada")).couch.find((c) => c[2] === "Ellie Rudd")?.[3] === 2, "taken back, it's as if Mo never counted: the middle of two is the lower");
+      check((await read("ada")).couch.find((c) => c[2] === "Ellie Rudd")?.[3] === 9, "taken back, it's as if Mo never counted: of two, the higher");
       check((await C("ada", 1, { what: "argument" })).status === 400 && (await C("ada", 100)).status === 400 && (await C("ada", 1, { who: "Nobody" })).status === 404 && (await C("ada", 1, { episode: 7 })).status === 409, "nothing that isn't counted here, no silly number, nobody else, and no episode that isn't out");
       check((await as.lee.call("GET", `${S}/counts?couch=${fx.couchId}`)).status === 403 || (await as.lee.call("GET", `${S}/counts?couch=${fx.couchId}`)).status === 404, "somebody off the couch can't read it");
       await mark("rose", 4);

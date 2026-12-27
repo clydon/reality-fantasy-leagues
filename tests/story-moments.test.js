@@ -52,15 +52,20 @@ test("rules compiled before read as they'd be compiled now; a game that keeps th
   assert.ok(!told.told[0].data.events.some((e) => e.id === "magicUsed"), "what they were before a change, too");
 });
 
-test("what our AI's asked, and what's kept of its answer: the two of a couple, and up to three things to count by eye", () => {
+test("what our AI's asked, and what's kept of its answer: the two of a couple, and three things to count by eye, of the eight it gave", () => {
   const ask = buildRulebookPrompt({ show: "Some Drama", template: old() });
   assert.match(ask, /"watchFor": only for a scripted series/);
   assert.doesNotMatch(ask, /Used magic", *\n *"counted|"magicUsed"/, "a season written before doesn't teach the next one its moments");
-  const answer = { ...old(), watchFor: [{ id: "castASpell", label: "Cast a spell" }, { label: "Told a lie" }, { id: "x", label: "Something far too long to be a button" }, { id: "castASpell", label: "Cast a spell" }, { label: "Lost points" }, { label: "One too many" }] };
+  const line = (kind, label) => ({ kind, label });
+  const answer = { ...old(), watchFor: [line("signature", "Cast a spell"), line("habit", "Discovered a secret"), line("habit", "Ate a snack"), line("line", "Said, 'no way'"), line("habit", "Something far too long to be a button"), line("signature", "Cast a spell"), line("habit", "Rode a bike"), line("line", "Got married")] };
   const r = reviewRulebook(answer);
   assert.deepEqual(r.problems, []);
   assert.deepEqual(r.blocks.customMoments.map((m) => m.id), ["gotTogether", "brokeUp"]);
-  assert.deepEqual(r.blocks.watchFor, [{ id: "castASpell", label: "Cast a spell" }, { id: "toldALie", label: "Told a lie" }, { id: "lostPoints", label: "Lost points" }]);
+  assert.deepEqual(r.blocks.watchFor, [{ id: "castASpell", label: "Cast a spell", kind: "signature" }, { id: "ateASnack", label: "Ate a snack", kind: "habit" }, { id: "saidNoWay", label: "Said “no way”", kind: "line" }]);
+  assert.deepEqual(r.blocks.watchSpares, [{ label: "Rode a bike", kind: "habit" }]);
+  assert.deepEqual(reviewRulebook(r.blocks).blocks.watchFor, r.blocks.watchFor, "read again, it's the same three");
+  assert.deepEqual(reviewRulebook(r.blocks).blocks.watchSpares, r.blocks.watchSpares);
+  assert.doesNotMatch(buildRulebookPrompt({ show: "Some Drama", template: r.blocks }), /Cast a spell|Rode a bike/, "and never copied from one show to the next");
   assert.ok(r.warnings.some((w) => /Used magic/.test(w.message)));
   assert.ok(!momentsFor(r.blocks).some((m) => m.id === "castASpell"), "never a moment: nobody's asked it");
   const kept = reviewRulebook(old(), { keep: old().customMoments.map((m) => m.label) }).blocks.customMoments.map((m) => m.id);

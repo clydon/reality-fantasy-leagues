@@ -184,8 +184,10 @@ export interface RulebookBlocks {
   waysOut: RulebookWayOut[];
   twists?: RulebookTwist[];
   customMoments?: RulebookCustomMoment[];
-  /** A story's: up to three things it's known for that whoever's watching can count by eye ("Used magic"). Never researched, never a moment (story-moments.js). */
-  watchFor?: { id: string; label: string }[];
+  /** A story's: up to three things it's known for that whoever's watching can count by eye ("Used magic"). Never researched, never a moment (story-moments.js; fun-counts.js picks them). */
+  watchFor?: { id: string; label: string; kind?: "signature" | "habit" | "line" }[];
+  /** The others that answer gave that would do as well. */
+  watchSpares?: { label: string; kind?: "signature" | "habit" | "line" }[];
   points?: Record<string, Points>;
   /** off: a couch's own copy doesn't count it (Make it ours). */
   momentNotes?: Record<string, { reliability?: "reliable" | "usually" | "patchy"; answeredBy?: "research" | "league"; off?: boolean; tags?: MomentTag[]; short?: string }>;
