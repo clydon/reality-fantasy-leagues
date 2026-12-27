@@ -5,7 +5,7 @@
 import { epName, type GameLabel } from "@/lib/game/show-words";
 
 /** First run's picks: the seasons, and where you are in each. Kept on the device through making an account (a
- *  Google sign-in and an emailed link both leave the page), then saved (POST /api/me/first-run) and cleared. A pick is a
+ *  Google sign-in leaves the page), then saved (POST /api/me/first-run) and cleared. A pick is a
  *  season's id, or (step 10) a show from the TV listings (`tv:<TVmaze id>`) or one added by name (`name:<name>`), with
  *  what to show for it in `extra` until the account makes it. */
 export interface FirstRunPicks {

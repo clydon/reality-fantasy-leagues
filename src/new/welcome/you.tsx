@@ -92,10 +92,10 @@ export function YouRow({ me, onMe, hint, invalid, placeholder = "What your frien
 /**
  * Your name and face, then the account that keeps them (first run's second step; an invite's sheet). The name is the one thing typed that
  * friends see, as short as you like; what you sign in with is made from it (way-in.ts usernamesFor: theob from "Theo B", mo1 from "Mo", and your color's
- * beside it where somebody has that already) and said before you agree to it. Signed in already (back from Google), it's the name and the face alone. `back`: where Google comes back to; `verified`: where an
- * emailed link does. `foot`: where its button goes.
+ * beside it where somebody has that already) and said before you agree to it. Signed in already (back from Google), it's the name and the face alone. `back`: where Google comes back to. `foot`: where its
+ * button goes.
  */
-export function WhoForm({ way, back, verified, signIn, problem: first = null, cta = "That’s me", emailHint = "if you’d like, in case you forget it", photo = false, onIn, onCheck, foot }: { way: WayIn; back: { to: string; error: string }; verified: string; signIn: string; problem?: string | null; cta?: string; /** Why they'd give it, beside the field. */ emailHint?: string; /** Whoever makes an account here is in at once, so there's somewhere to keep a photo. */ photo?: boolean; onIn: () => unknown; onCheck: (email: string) => void; foot?: (button: ReactNode) => ReactNode }) {
+export function WhoForm({ way, back, signIn, problem: first = null, cta = "That’s me", emailHint = "if you’d like, in case you forget it", photo = false, onIn, foot }: { way: WayIn; back: { to: string; error: string }; signIn: string; problem?: string | null; cta?: string; /** Why they'd give it, beside the field. */ emailHint?: string; /** Whoever makes an account here is in at once, so there's somewhere to keep a photo. */ photo?: boolean; onIn: () => unknown; foot?: (button: ReactNode) => ReactNode }) {
   const [me, setMe] = useState<Someone | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -123,7 +123,7 @@ export function WhoForm({ way, back, verified, signIn, problem: first = null, ct
     for (const [i, username] of tries.entries()) {
       const r = way.me
         ? await updateUser({ name, username } as Parameters<typeof updateUser>[0])
-        : await signUp.email({ name, username, email: em || placeholderEmail(username), password, callbackURL: verified });
+        : await signUp.email({ name, username, email: em || placeholderEmail(username), password, callbackURL: "/" });
       if (r.error) {
         if ((r.error as { code?: string }).code !== "USERNAME_IS_ALREADY_TAKEN" || !tries[i + 1]) return setProblem(authError(r.error, "Couldn’t save that. Try again."));
         // With Google or an email there's another way in, so the name is only a name. Without, it's said and agreed to first.
@@ -132,10 +132,9 @@ export function WhoForm({ way, back, verified, signIn, problem: first = null, ct
         return setProblem(`There’s a ${username} here already, so your username would be ${tries[i + 1]}. Tap again if that’s fine.`);
       }
       if (!way.me) {
-        // An email has to be verified before the account signs in (auth.ts requireEmailVerification).
-        if (!(r.data as { user: { emailVerified: boolean } }).user.emailVerified) return onCheck(em);
-        const signedIn = await signInWithIdentifier(username, password);
-        if (signedIn.error) return setProblem(authError(signedIn.error, "Made your account, but couldn’t sign you in. Try signing in."));
+        // Signed in as it's made, an email's letter come or not (auth.ts); by hand where it wasn't.
+        const signedIn = (r.data as { token?: string | null }).token ? null : await signInWithIdentifier(username, password);
+        if (signedIn?.error) return setProblem(authError(signedIn.error, "Made your account, but couldn’t sign you in. Try signing in."));
       }
       await saveWho(faceOf(me)).catch(() => null);
       if (me.photo?.blob) await profileApi.picture(me.photo.blob).catch(() => null);

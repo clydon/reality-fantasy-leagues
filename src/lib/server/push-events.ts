@@ -1059,7 +1059,7 @@ export function notifyInvite(leagueIds: string | string[], identifier: string, i
   const ids = Array.isArray(leagueIds) ? leagueIds : [leagueIds];
   if (!ids.length) return;
   notifyAfter("invite", async () => {
-    const { rows } = await pool.query(`SELECT id FROM "user" WHERE lower(username)=lower($1) OR lower(email)=lower($1)`, [identifier]);
+    const { rows } = await pool.query(`SELECT id FROM "user" WHERE lower(username)=lower($1) OR ("emailVerified" AND lower(email)=lower($1))`, [identifier]);
     if (!rows.length) return null;
     const names = await Promise.all(ids.map((id) => leagueName(id)));
     return {
