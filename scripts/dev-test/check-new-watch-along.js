@@ -726,7 +726,9 @@ const MIN = 60_000;
       await started(pg, pg.locator('[data-start="stream"]'));
       await pg.locator("[data-wake-lock]").waitFor({ timeout: 5000 }).catch(() => {});
       check((await pg.evaluate(() => window.__wake)).includes("screen") && (await pg.locator("[data-wake-lock]").count()) === 1, "Streaming: the clock starts and the screen stays on");
-      check(await pg.locator("[data-watch-bar] [data-gif-button]").waitFor({ timeout: 10_000 }).then(() => true, () => false), "GIFs set up: the GIF chip in the chat bar");
+      await pg.locator("[data-watch-bar] [data-emoji-open]").click();
+      check(await pg.locator("[data-emoji-panel] [data-gif-button]").waitFor({ timeout: 10_000 }).then(() => true, () => false), "GIFs set up: one button in the box for the emoji, with the way to a GIF under them");
+      await pg.locator("[data-watch-bar] [data-emoji-open]").click();
       // Set the time: 1:40, where riley's 1:00 is 40 s behind.
       // (Once the episode's length is in: its ads question comes with it, and the sheet grows as a tap's on its way.)
       await pg.waitForTimeout(2500);
@@ -741,9 +743,9 @@ const MIN = 60_000;
       await S.shot("stream");
       // The quick reactions went with the split (W1): nothing to tap.
       check((await pg.locator("[data-react], [data-quick], [data-watch-floats], [data-room]").count()) === 0, "no quick reactions, no room button: the chat is on the screen");
-      // Typing turns the GIF chip into send.
+      // Typing, it gives its place to send.
       await pg.locator("[data-watch-say]").fill("zt: watching along");
-      check((await pg.locator("[data-watch-bar] [data-gif-button]").count()) === 0 && (await pg.locator("[data-watch-send]").isEnabled()), "typing: the GIF chip becomes send");
+      check((await pg.locator("[data-watch-bar] [data-emoji-open]").count()) === 0 && (await pg.locator("[data-watch-send]").isEnabled()), "typing: it's send");
       await pg.locator("[data-watch-say]").press("Enter");
       await pg.locator('[data-watch-chat] [data-chat-mine]:has-text("zt: watching along")').waitFor({ timeout: 10_000 });
       // (In the stream at once, and on its way to the couch behind it: outbox.)
@@ -756,6 +758,7 @@ const MIN = 60_000;
       };
       check(await kept((all) => all.some((x) => x.said_in === "watch" && x.at_ms > 0 && x.text === "zt: watching along" && x.couch_id === A)), "saying something: in the stream as you, kept on the couch");
       // A GIF from the stand-in.
+      await pg.locator("[data-emoji-open]").click();
       await pg.locator("[data-gif-button]").click();
       await S.sheet().locator("[data-gif-grid] [data-gif]").first().waitFor({ timeout: 10_000 });
       check((await S.sheet().locator("[data-gif]").count()) === fakeGifs.GIFS.length && /Powered by KLIPY/.test(await S.sheet().innerText()), "the GIF sheet: what's featured, Powered by KLIPY");
@@ -838,7 +841,9 @@ const MIN = 60_000;
       }
       await started(rp, rp.locator('[data-start="stream"]'));
       await rp.waitForTimeout(600);
-      check((await rp.locator("[data-gif-button]").count()) === 0 && (await rp.locator("[data-watch-send]").count()) === 1, "no GIFs set up: no GIF chip, send only");
+      await rp.locator("[data-emoji-open]").click();
+      check((await rp.locator("[data-emoji]").count()) > 0 && (await rp.locator("[data-gif-button]").count()) === 0, "no GIFs set up: the emoji alone");
+      await rp.locator("[data-emoji-open]").click();
       await rp.locator('[data-watch-nudge="time"]').first().click();
       // (At a person's pace: a tap on what has only just moved in under it isn't its own, kept-reads.tsx.)
       await rp.waitForTimeout(800);

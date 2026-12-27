@@ -9,6 +9,7 @@ import { inkOf } from "../games";
 import { inHand } from "../in-hand";
 import { Avatar, usePersonColour } from "./bars";
 import { RedditBody } from "./live-chat";
+import { onlyEmoji } from "@/play/room/emoji";
 import { pieces, type NameCover } from "./name-cover";
 import type { Finder } from "./reddit-find";
 import { AMOUNTS, RedditPanel, useAmount, useSilenced, type PanelThread } from "./reddit-panel";
@@ -69,6 +70,8 @@ const flat = (t: string) =>
   plain(t.replace(/!\[[^\]]*\]\([^)]*\)/g, "GIF"))
     .replace(/\s+/g, " ")
     .trim();
+/** Nothing but an emoji or a few is as large as people know it from their messages, as it is in a room (play/room/foot.tsx Words). */
+const said = (body: React.ReactNode) => ((n) => (n ? <span data-only-emoji={n} className={`inline-block align-middle leading-[1.15] ${n > 3 ? "text-num" : "text-headline-card"}`}>{body}</span> : body))(typeof body === "string" ? onlyEmoji(body) : 0);
 type Words = { text: (t: string) => string; cover: NameCover | null };
 /** ...and what's covered (a spoiler tag, a hidden name) still covered: a row can't be the way round a cover. */
 function OneLine({ body, text, cover }: { body: string } & Words) {
@@ -101,7 +104,7 @@ function PersonLine({ k, p, when, fresh, tight }: { k: string; p: NonNullable<Ta
               <X className="size-3.5" aria-hidden />
             </button>
           )}
-          <span className="chosen min-w-0 rounded-[4px] px-2.5 py-1.5 text-row leading-[1.35] [overflow-wrap:anywhere]">{p.body}</span>
+          <span className="chosen min-w-0 rounded-[4px] px-2.5 py-1.5 text-row leading-[1.35] [overflow-wrap:anywhere]">{said(p.body)}</span>
         </span>
         <small className="type-num text-detail text-muted-foreground">{when}</small>
       </li>
@@ -114,7 +117,7 @@ function PersonLine({ k, p, when, fresh, tight }: { k: string; p: NonNullable<Ta
           <b className="mr-1.5 text-detail font-bold" style={{ color: inkOf(colour) }}>
             {p.name}
           </b>
-          {p.body}
+          {said(p.body)}
         </span>
       </li>
     );
@@ -126,7 +129,7 @@ function PersonLine({ k, p, when, fresh, tight }: { k: string; p: NonNullable<Ta
           {p.name}
           <span className="type-num text-detail text-muted-foreground">{when}</span>
         </span>
-        <span className="mt-1 block text-row leading-[1.3] [overflow-wrap:anywhere]">{p.body}</span>
+        <span className="mt-1 block text-row leading-[1.3] [overflow-wrap:anywhere]">{said(p.body)}</span>
       </span>
     </li>
   );

@@ -19,7 +19,8 @@ import { Elsewhere } from "./elsewhere";
 import { AskingContext, Bar, Fields, Fit, ordinal, Sheet } from "../parts";
 import { CrownContext, FacesContext, MeContext, Pet } from "../pet";
 import { onAll, wantOf, type Fans } from "./fans";
-import { FromFans, Words, type Sub } from "./foot";
+import { FromFans, GifsContext, Words, type Sub } from "./foot";
+import { GifSheet } from "./gif-sheet";
 import { faceOf } from "./link";
 import { About, Btn, Code, CodeSheet, Leaving, Note, Over, Say } from "./kit";
 import { gameLine, Lobby, WHY_TV } from "./lobby";
@@ -31,7 +32,7 @@ import { numbersFor, type Numbers } from "./numbers";
 import { BehindRows, ChartButton, PlayerSheet, TeamsSheet, YourNight } from "./numbers-parts";
 import { KeepLine } from "./keep-line";
 import { Past } from "./past";
-import { useNight } from "../here";
+import { useHere, useNight } from "../here";
 import { isOver } from "../../lib/party";
 import { leaving, useKeeping } from "./kept-night";
 import { CouchLine, usePartyGames } from "./couch-line";
@@ -113,6 +114,9 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
   const [since] = useState(() => Date.now());
   const [covered, setCovered] = useState(false);
   const [letters, setLetters] = useState(false);
+  /** Whoever's signed in may find a GIF, in a private room. */
+  const here = useHere();
+  const [gifs, setGifs] = useState(false);
   /** Its host's going, with others in it: asked what's to become of them. */
   const [going, setGoing] = useState(false);
   const [matched, setMatched] = useState(() => !!readRoom(code).matched);
@@ -222,6 +226,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
   const saying = {
     onSay: (x: string) => link.say(x),
     onTap: (e: string) => link.tap(e),
+    onGif: here && !open ? () => setGifs(true) : undefined,
     why: shut ? { text: shut, shut: true } : no ? { text: no === "soon" && (link.no?.wait ?? 0) > 6_000 ? `Your next in ${Math.ceil(link.no!.wait! / 1000)} seconds: there are a lot of you` : (WONT[no] ?? "That didn’t go") } : null,
     onType: () => link.seenNo(),
   };
@@ -373,6 +378,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
       <MeContext value={seenAs}>
       <CrownContext value={crowns}>
       <AskingContext value={g?.up?.phase === "ask"}>
+      <GifsContext value={!open}>
       <div data-room={code} data-way={link.way} data-behind={g?.behind ?? 0} className="relative h-[100dvh] min-h-[520px] overflow-hidden">
         {g && !g.finished && (
           <Game
@@ -444,7 +450,9 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
         </Sheet>
         <Leaving open={going} onClose={() => setGoing(false)} next={others.filter((w) => w.line === "here").sort((a, b) => a.came - b.came)[0]?.name ?? null} n={others.length} on={m.started != null} onLeave={out} onEnd={end} />
         {sheet}
+        {here && !open && <GifSheet open={gifs} me={here} onClose={() => setGifs(false)} onSend={(x) => link.say(x)} />}
       </div>
+      </GifsContext>
       </AskingContext>
       </CrownContext>
       </MeContext>

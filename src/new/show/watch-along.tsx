@@ -117,6 +117,7 @@ import { secondTap } from "../ui/busy";
 import { useWakeLock } from "../ui/keep-awake";
 import { useUncover, useWatching } from "../last-page";
 import { useWentBack } from "../ui/page";
+import { EmojiButton } from "../ui/emoji-button";
 import { useHand, useInHand, useLookInHand } from "../in-hand";
 import { LiveStack } from "./live-cards";
 import { fullLines } from "@/lib/game/bingo";
@@ -368,6 +369,8 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const [typing, setTyping] = useState(false);
   /** Reddit's panel is open over the talk. */
   const [talkPanel, setTalkPanel] = useState(false);
+  const sayBox = useRef<HTMLInputElement>(null);
+  const [emojiUp, setEmojiUp] = useState(false);
   const [undone, setUndone] = useState(0);
   const [callBusy, setCallBusy] = useState(false);
   // Opened from a Make a game door (Tonight, the Games tab): the sheet opens once you're watching (the Start sheet first if you
@@ -2141,7 +2144,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
                 calls={talk.flatMap((t) => ("call" in t ? [t.call] : []))}
                 sc={sc}
                 at={pos}
-                quiet={talkPanel || makeOpen || stagesOpen || !!stageOpen || !!scoreOpen || !!sheet || !!landed || sp.looking}
+                quiet={talkPanel || emojiUp || makeOpen || stagesOpen || !!stageOpen || !!scoreOpen || !!sheet || !!landed || sp.looking}
                 unsent={(id) => unsent.some((e) => e.slot === `call:${id}`)}
                 onAnswer={(v, a) => cardActs.answer(v, a)}
                 onCard={showCallCard}
@@ -2239,8 +2242,8 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         </div>
       )}
 
-      {/* The bar (W1): Score it at the thumb (the screen's one yellow), the chat's input with its GIF chip that turns into send as
-          you type, and the game button. A show with nothing to score has the chat's filter at its left, as on sports. The start and
+      {/* The bar (W1): Score it at the thumb (the screen's one yellow), the chat's input with its emoji and GIFs, which give way to
+          Send as you type, and the game button. A show with nothing to score has the chat's filter at its left, as on sports. The start and
           the end are panels of their own. */}
       {phase === "on" && !preAir && <SipFoot place={sipPlace} at={pos} hidden={typing || stagesOpen} onUp={() => !sp.looking && shelf.open && closeShelf()} />}
       {/* One you're past, said to friends who may not be: the same warning its page gives. (That nobody hears you is said on the talk's edge.) */}
@@ -2274,6 +2277,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         ) : null}
         <span className="flex h-11 min-w-0 flex-1 items-center gap-1 rounded-full bg-card pl-4 pr-1.5 max-[359px]:pl-3 focus-within:outline-1 focus-within:outline-foreground">
           <input
+            ref={sayBox}
             data-watch-say
             value={text}
             maxLength={TEXT_MAX}
@@ -2286,12 +2290,11 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
             enterKeyHint="send"
             className="h-full min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted-foreground max-[359px]:placeholder:text-detail disabled:opacity-60"
           />
-          {info?.gifs && !text.trim() ? (
-            <button type="button" data-gif-button aria-label="Send a GIF" disabled={phase !== "on"} onClick={() => setSheet("gif")} className="nd-press relative grid h-8 flex-none place-items-center rounded-full bg-secondary px-2.5 text-[12.5px] font-extrabold before:absolute before:-inset-1.5 before:content-[''] disabled:opacity-40">
-              GIF
-            </button>
+          {/* The emoji and the GIFs behind one button, till there's something typed to send: as in a room and on a game. */}
+          {!text.trim() ? (
+            <EmojiButton input={sayBox} disabled={phase !== "on"} onSay={(x) => say("text", { text: x })} onGif={info?.gifs ? () => setSheet("gif") : undefined} onOpen={setEmojiUp} />
           ) : (
-            <button type="submit" data-watch-send aria-label="Send" disabled={!text.trim() || phase !== "on"} className="nd-press relative grid max-[359px]:disabled:hidden size-8 flex-none place-items-center rounded-full bg-plate text-plate-foreground before:absolute before:-inset-1.5 before:content-[''] disabled:bg-transparent disabled:text-muted-foreground">
+            <button type="submit" data-watch-send aria-label="Send" disabled={phase !== "on"} className="nd-press relative grid size-8 flex-none place-items-center rounded-full bg-plate text-plate-foreground before:absolute before:-inset-1.5 before:content-[''] disabled:bg-transparent disabled:text-muted-foreground">
               <Send className="size-4" aria-hidden />
             </button>
           )}

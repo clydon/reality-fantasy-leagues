@@ -3,13 +3,14 @@
 // The foot of a party, past the box you type in (docs/PLAN-guests.md, "The foot"): the emoji that open over it, one tap each, and Reddit's own button with whose fans you hear and how
 // often. The user, 2026-12-26, of the three reactions there were: "I feel like we should have a emoji picker then a reddit toggle (which has an minimal expanded menu of toggling a team's
 // subreddit, and the frequency)."
-import { type RefObject, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { Check } from "lucide-react";
+import { createContext, type RefObject, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { Check, Search } from "lucide-react";
 import { teamField } from "../../new/sports/team-field";
 import { readLately, writeLately } from "../keep";
 import { AskingContext } from "../parts";
 import { latelyAnd, onlyEmoji, withLately } from "./emoji";
 import { hearsSub, OFTEN, turn, type Fans } from "./fans";
+import { gifOf, inWords } from "./gif";
 
 /** Something opened out of the foot: a tap anywhere else, Escape, or a question coming up puts it away. As a question does it, whatever was about to be tapped is held off for a moment, or
  *  the thumb lands on what was under it. */
@@ -48,10 +49,11 @@ export function usePop(box: RefObject<HTMLElement | null>): { open: boolean; set
 }
 
 /** The emoji. In its own order for as long as it's open: one that jumped to the front as it was tapped would have another under the thumb. */
-export function Emojis({ onTap }: { onTap: (e: string) => void }) {
+export function Emojis({ onTap, onGif }: { onTap: (e: string) => void; /** GIFs, by the same button: a row under them, where there are any to be had. */ onGif?: () => void }) {
   const [all] = useState(() => withLately(readLately()));
   const [hop, setHop] = useState<{ e: string; n: number }>({ e: "", n: 0 });
   return (
+    <>
     <div data-emojis={all.length} role="group" aria-label="Emoji. One tap says it" className="grid grid-cols-7">
       {all.map(([e, name]) => (
         <button
@@ -72,10 +74,26 @@ export function Emojis({ onTap }: { onTap: (e: string) => void }) {
         </button>
       ))}
     </div>
+    {onGif && (
+      <button type="button" data-gif-button onClick={onGif} className="nd-press mt-1 flex h-11 w-full items-center justify-center gap-2 rounded-[4px] bg-foreground/[.09] text-row font-bold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground">
+        <Search className="size-[18px] text-muted-foreground" aria-hidden />
+        Find a GIF
+      </button>
+    )}
+    </>
   );
 }
+/** Whether a GIF's drawn here: in a private room. Anywhere else it's the words. */
+export const GifsContext = createContext(false);
 /** What somebody said: words as words; nothing but an emoji or a few is as large as people know it from their messages. */
-export const Words = ({ children: text }: { children: string }) => ((n) => (n ? <span data-only-emoji={n} className={`gl-emoji block leading-[1.15] ${n > 3 ? "gl-26" : "gl-34"}`}>{text}</span> : <>{text}</>))(onlyEmoji(text));
+export function Words({ children: text }: { children: string }) {
+  const drawn = useContext(GifsContext);
+  const gif = drawn ? gifOf(text) : null;
+  // eslint-disable-next-line @next/next/no-img-element -- KLIPY's own picture; its place is held by its size
+  if (gif) return <img data-said-gif src={gif.url} alt="GIF" width={gif.w} height={gif.h} loading="lazy" className="mt-1 block max-h-[130px] w-[160px] max-w-full rounded-[4px] bg-secondary object-cover" style={{ aspectRatio: `${gif.w} / ${gif.h}`, height: "auto" }} />;
+  const n = onlyEmoji(text);
+  return n ? <span data-only-emoji={n} className={`gl-emoji block leading-[1.15] ${n > 3 ? "gl-26" : "gl-34"}`}>{text}</span> : <>{inWords(text)}</>;
+}
 
 /** Reddit's own mark, as it's drawn in the front page's file (src/front2/kit/reddit.html; tests/party-foot.test.js holds the two together), on a ground of its own or a team's color. */
 export const REDDIT = "M12 0C5.373 0 0 5.373 0 12c0 3.314 1.343 6.314 3.515 8.485l-2.286 2.286C.775 23.225 1.097 24 1.738 24H12c6.627 0 12-5.373 12-12S18.627 0 12 0Zm4.388 3.199c1.104 0 1.999.895 1.999 1.999 0 1.105-.895 2-1.999 2-.946 0-1.739-.657-1.947-1.539v.002c-1.147.162-2.032 1.15-2.032 2.341v.007c1.776.067 3.4.567 4.686 1.363.473-.363 1.064-.58 1.707-.58 1.547 0 2.802 1.254 2.802 2.802 0 1.117-.655 2.081-1.601 2.531-.088 3.256-3.637 5.876-7.997 5.876-4.361 0-7.905-2.617-7.998-5.87-.954-.447-1.614-1.415-1.614-2.538 0-1.548 1.255-2.802 2.803-2.802.645 0 1.239.218 1.712.585 1.275-.79 2.881-1.291 4.64-1.365v-.01c0-1.663 1.263-3.034 2.88-3.207.188-.911.993-1.595 1.959-1.595Zm-8.085 8.376c-.784 0-1.459.78-1.506 1.797-.047 1.016.64 1.429 1.426 1.429.786 0 1.371-.369 1.418-1.385.047-1.017-.553-1.841-1.338-1.841Zm7.406 0c-.786 0-1.385.824-1.338 1.841.047 1.017.634 1.385 1.418 1.385.785 0 1.473-.413 1.426-1.429-.046-1.017-.721-1.797-1.506-1.797Zm-3.703 4.013c-.974 0-1.907.048-2.77.135-.147.015-.241.168-.183.305.483 1.154 1.622 1.964 2.953 1.964 1.33 0 2.47-.81 2.953-1.964.057-.137-.037-.29-.184-.305-.863-.087-1.795-.135-2.769-.135Z";

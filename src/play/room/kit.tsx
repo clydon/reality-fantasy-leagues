@@ -169,7 +169,7 @@ export const About = ({ id, t, s, off = false, end }: { id: string; t: string; s
 
 /** What you say: the same box in the same place, before it starts and all night. What wouldn't go stays in it, and says why over it. The emoji are in its own end,
  *  where every messaging app has them, till there's something typed to send. */
-export function Say({ onSay, onTap, why, onType, dark = false, roomy = false, ask = "Say something", children }: { /** An emoji, said by itself. */ onTap?: (e: string) => void; /** There's a talk over it that gives way, so the last things said stay in sight over the emoji; anywhere else, or on a phone too short for both, they're on a card over whatever's there. */ roomy?: boolean; /** What the box says, empty. */ ask?: string; /** True once it's gone. */ onSay: (text: string) => boolean; /** Why the last one didn't go, or why nobody can. */ why: { text: string; shut?: boolean } | null; onType?: () => void; /** On the two teams' ground. */ dark?: boolean; children?: ReactNode }) {
+export function Say({ onSay, onTap, onGif, why, onType, dark = false, roomy = false, ask = "Say something", children }: { /** An emoji, said by itself. */ onTap?: (e: string) => void; /** Finding a GIF. */ onGif?: () => void; /** There's a talk over it that gives way, so the last things said stay in sight over the emoji; anywhere else, or on a phone too short for both, they're on a card over whatever's there. */ roomy?: boolean; /** What the box says, empty. */ ask?: string; /** True once it's gone. */ onSay: (text: string) => boolean; /** Why the last one didn't go, or why nobody can. */ why: { text: string; shut?: boolean } | null; onType?: () => void; /** On the two teams' ground. */ dark?: boolean; children?: ReactNode }) {
   const [text, setText] = useState("");
   /** The last thing sent: back in the box if it wouldn't go. */
   const [last, setLast] = useState("");
@@ -191,7 +191,7 @@ export function Say({ onSay, onTap, why, onType, dark = false, roomy = false, as
         setLast(text);
         setText("");
       }}
-      className={`relative flex items-center gap-1.5 ${open && roomy ? "[@media(min-height:680px)]:mt-[190px]" : ""}`}
+      className={`relative flex items-center gap-1.5 ${open && roomy ? (onGif ? "[@media(min-height:680px)]:mt-[238px]" : "[@media(min-height:680px)]:mt-[190px]") : ""}`}
     >
       {why && !shut && (
         <p role="alert" data-why className="gl-in pointer-events-none absolute bottom-[calc(100%+8px)] left-0 z-40 rounded-[3px] bg-white px-2.5 py-1.5 text-body-small font-bold leading-tight text-[#06080c]">
@@ -229,7 +229,7 @@ export function Say({ onSay, onTap, why, onType, dark = false, roomy = false, as
                 type="button"
                 data-emoji-open
                 aria-expanded={open}
-                aria-label={open ? "Close the emoji" : "Emoji"}
+                aria-label={open ? "Close the emoji" : onGif ? "Emoji and GIFs" : "Emoji"}
                 onClick={(e) => {
                   // In a label, a tap would be the box's, and the keyboard would come up over them.
                   e.preventDefault();
@@ -252,6 +252,14 @@ export function Say({ onSay, onTap, why, onType, dark = false, roomy = false, as
                 setLast("");
                 onTap(e);
               }}
+              onGif={
+                onGif &&
+                (() => {
+                  setLast("");
+                  pop.set(false);
+                  onGif();
+                })
+              }
             />
           </div>
         )}

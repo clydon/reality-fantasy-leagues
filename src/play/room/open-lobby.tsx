@@ -14,6 +14,7 @@ import { LEAGUE } from "../sports";
 import { moreOf } from "./trivia";
 import { CrownContext } from "../pet";
 import { Crowd } from "./crowd";
+import { inWords } from "./gif";
 import { Say } from "./kit";
 import { gameLine, How, type Saying } from "./lobby";
 import { seenOf } from "./people";
@@ -127,7 +128,7 @@ export function OpenLobby({ r, who, hidden, saying, card, along, onPeople, onOne
           <Until starts={starts} now={at} begun={r.begun} />
         </div>
         <div className={`flex min-h-0 flex-1 flex-col ${quiz ? "[clip-path:inset(-300px_-16px_0)]" : ""}`}>
-          <Crowd people={people} grey={quiz ? z!.grey : undefined} run={quiz ? z!.run : null} fate={quiz ? z!.fate : null} falls={z?.falls} on={{}} hops={{ [link.s.me!]: hops }} onTap={(id) => (id === link.s.me ? setHops((n) => n + 1) : ((w) => w && onOne(w))(who.find((w) => w.id === id)))} tapWords="Who’s that?" bubbles={up.map((l) => ({ id: l.id, who: l.who, text: l.text }))} onBubble={(id) => ((w) => w && onOne(w))(who.find((w) => w.id === id))} className="mx-4 mt-1 min-h-0 flex-1" />
+          <Crowd people={people} grey={quiz ? z!.grey : undefined} run={quiz ? z!.run : null} fate={quiz ? z!.fate : null} falls={z?.falls} on={{}} hops={{ [link.s.me!]: hops }} onTap={(id) => (id === link.s.me ? setHops((n) => n + 1) : ((w) => w && onOne(w))(who.find((w) => w.id === id)))} tapWords="Who’s that?" bubbles={up.map((l) => ({ id: l.id, who: l.who, text: inWords(l.text) }))} onBubble={(id) => ((w) => w && onOne(w))(who.find((w) => w.id === id))} className="mx-4 mt-1 min-h-0 flex-1" />
           {card && (
             <div className="relative z-40">
               <div className="absolute inset-x-0 bottom-0">{card}</div>

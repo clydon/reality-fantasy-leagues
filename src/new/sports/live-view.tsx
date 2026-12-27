@@ -12,7 +12,7 @@ import { type GameState, type Play, type Stats } from "@/lib/sports/sport";
 import { useOnGame, useYourTeams, readReddit, useCouchGames, useGameQuestions, useGamesQuestions, redditWindow, useCouchSwitch, useCurrentCouch, useHome, useLeagueRoom, roomUnsent, useMySportsGames, useRedditGame, useRedditAdded, useRoomActions, useGamesAt, useSeasonsGames, useSetRecording, useSportsRecordings, useLeftWatching, outOf } from "../data";
 import { byPass, dropPass, usePass, type Pass } from "../pass";
 import type { RedditComment } from "@/lib/server/reddit";
-import type { MatchupCouchGame, RedditPlace, RoomChat, ThreadInUse } from "../data";
+import type { GifHit, MatchupCouchGame, RedditPlace, RoomChat, ThreadInUse } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { Layer } from "../ui/live-layer";
@@ -49,6 +49,8 @@ import { FootballLog } from "./play-log";
 import { comeIn, leaveGame, readLeft, useLeftPlaces, writeLeft, type Left } from "./place";
 import { forgetWith } from "@/lib/sports/lobbies";
 import { useWentBack } from "../ui/page";
+import { EmojiButton } from "../ui/emoji-button";
+import { GifSheet } from "../ui/gif-sheet";
 import { AWAY_MS, Recap, WatchFrom, WelcomeBack } from "./watch-from";
 import { startMoment, viewAtMoment } from "@/lib/sports/moment-read";
 import { redditDelay } from "@/lib/sports/reddit-delay";
@@ -2018,6 +2020,12 @@ const ordinalOf = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : 
 /** Where in the game you were when you said something (your own clock's moment), kept for the visit: yours show at it. */
 const saidAtMoment = new Map<string, number>();
 
+/** A GIF in the talk, as a show's has one (show/watch-along.tsx). */
+const SaidGif = ({ g }: { g: Pick<GifHit, "url" | "w" | "h" | "title"> }) => (
+  // eslint-disable-next-line @next/next/no-img-element -- a GIF from its own hosts
+  <img data-said-gif src={g.url} alt={g.title || "GIF"} className="mt-0.5 block max-h-[120px] w-[150px] max-w-full rounded-[4px] object-cover" style={{ aspectRatio: `${g.w} / ${g.h}` }} />
+);
+
 /** Clocks this close are together. */
 const SAME_MS = 15_000;
 /** How far back a game's Reddit starts as you open it: its last few minutes, so the talk isn't empty until the next. */
@@ -2211,7 +2219,7 @@ function LiveChat(p: {
               </li>
             ),
           }
-        : { ...line, person: { id: m.userId ?? m.id, name: m.name, mine, body: m.text, onTakeBack: mine ? () => (p.just ? unsayAlone(p.event, m.id) : takeBack(m.id)) : undefined } }
+        : { ...line, person: { id: m.userId ?? m.id, name: m.name, mine, body: m.gif ? <SaidGif g={m.gif} /> : m.text, onTakeBack: mine ? () => (p.just ? unsayAlone(p.event, m.id) : takeBack(m.id)) : undefined } }
     );
   }
   // What you said by yourself, once the couch is on again: yours still, and it says nobody else has it.
@@ -2222,10 +2230,10 @@ function LiveChat(p: {
   }
   // Yours still on their way: there as you send them, and "Waiting to send" with no signal.
   for (const e of roomUnsent(unsent, p.league, p.room, p.event)) {
-    const said = e.body as { text: string; moment?: number };
+    const said = e.body as { text?: string; gif?: GifHit; moment?: number };
     const at = said.moment ?? e.tapped;
-    if (lines.some((l) => l.person?.mine && l.person.body === said.text && l.place >= at - 2000)) continue;
-    lines.push({ key: `say:${e.key}`, place: at, when: waiting.some((w) => w.key === e.key) ? "Waiting to send" : (p.stamp(at) ?? "Pre"), fresh: true, person: { id: you.id, name: you.name, mine: true, body: said.text, onTakeBack: () => void outbox.takeOut(e.key) } });
+    if (lines.some((l) => l.person?.mine && (said.gif ? typeof l.person.body !== "string" : l.person.body === said.text) && l.place >= at - 2000)) continue;
+    lines.push({ key: `say:${e.key}`, place: at, when: waiting.some((w) => w.key === e.key) ? "Waiting to send" : (p.stamp(at) ?? "Pre"), fresh: true, person: { id: you.id, name: you.name, mine: true, body: said.gif ? <SaidGif g={said.gif} /> : said.text, onTakeBack: () => void outbox.takeOut(e.key) } });
   }
   lines.sort((a, b) => a.place - b.place);
   // Whose thread a comment's from: its team's colour, and your own team's a little ahead.
@@ -2243,26 +2251,33 @@ function LiveChat(p: {
 
   /** There's somebody to say it to, or it's yours to keep. */
   const says = p.just || (!!p.room && !p.ended);
-  const send = () => {
-    const t = draft.trim();
-    if (!t || !says) return;
+  const sayBox = useRef<HTMLInputElement>(null);
+  const [gifs, setGifs] = useState(false);
+  const say = (t: string, gif?: GifHit) => {
+    if (!says) return;
     const moment = !p.live && Number.isFinite(p.moment) ? Math.round(p.moment) : null;
-    setDraft("");
     if (p.just) return sayAlone(p.event, t, moment);
-    act.say(t, { event: p.event, eventAt: p.eventAt, eventName: p.name, moment }).then(
+    act.say(t, { event: p.event, eventAt: p.eventAt, eventName: p.name, moment }, gif).then(
       (line) => void (line && moment != null && saidAtMoment.set(line.id, moment)),
       (e: Error) => {
         if (takenOut(e)) return;
         // Back in the box to send again, and said (it failed without a word: round 19).
-        setDraft((d) => d || t);
+        if (!gif) setDraft((d) => d || t);
         toast.quiet(e.message || "Didn't send. Try again.");
       }
     );
+  };
+  const send = () => {
+    const t = draft.trim();
+    if (!t || !says) return;
+    setDraft("");
+    say(t);
   };
 
   return (
     <>
       {elsewhere?.sheet}
+      <GifSheet open={gifs} subtitle={p.name} onOpenChange={setGifs} onPick={(g) => (setGifs(false), say("GIF", g))} />
       <Seam
         split={typeof sp.stop === "number" ? sp.stop : 0.3}
         onKeep={(v, px) => {
@@ -2339,7 +2354,7 @@ function LiveChat(p: {
 
       {sips && <SipFoot place={sipPlace} at={sipAt} hidden={typing || p.paused || p.over} onUp={() => p.overview.onShelf(false)} />}
       {sips && <SipEnd place={sipPlace} over={p.over} name={p.name} on={{ league: p.league }} game />}
-      {/* What you say, the door to making a game, send. Nothing once you aren't in it. */}
+      {/* What you say (its emoji and GIFs in the box's end, till there's something to send), the door to making a game. Nothing once you aren't in it. */}
       <form
         hidden={!!p.ended}
         data-toast-floor
@@ -2352,6 +2367,7 @@ function LiveChat(p: {
         {/* Send is in the box, as it is on a show and in a room, so the game button stays where it is as you type. */}
         <span className="flex h-11 min-w-0 flex-1 items-center gap-1 rounded-full bg-card pl-4 pr-1.5 focus-within:outline-1 focus-within:outline-foreground">
         <input
+          ref={sayBox}
           data-sport-chat-input
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
@@ -2363,9 +2379,13 @@ function LiveChat(p: {
           aria-label="Chat"
           className="h-full min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted-foreground disabled:opacity-60"
         />
-        <button type="submit" data-sport-chat-send aria-label="Send" disabled={!draft.trim() || !says} className="nd-press relative grid size-8 flex-none place-items-center rounded-full bg-plate text-plate-foreground before:absolute before:-inset-1.5 before:content-[''] disabled:bg-transparent disabled:text-muted-foreground">
-          <Send className="size-4" aria-hidden />
-        </button>
+        {draft.trim() ? (
+          <button type="submit" data-sport-chat-send aria-label="Send" disabled={!says} className="nd-press relative grid size-8 flex-none place-items-center rounded-full bg-plate text-plate-foreground before:absolute before:-inset-1.5 before:content-[''] disabled:bg-transparent disabled:text-muted-foreground">
+            <Send className="size-4" aria-hidden />
+          </button>
+        ) : (
+          <EmojiButton input={sayBox} disabled={!says} onSay={(x) => say(x)} onGif={!p.just && !p.onLeave && room?.gifs ? () => setGifs(true) : undefined} onOpen={p.mid.setPanel} />
+        )}
         </span>
         {/* Make a game at your moment (docs/PLAN-make-a-game.md step 4: the live view's door; its calls come with step 5). It's the couch's, who hear of
             it: by yourself there's only a sip to take, and on somebody else's there's none. */}
