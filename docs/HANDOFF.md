@@ -17,9 +17,12 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = release 5.48, 9880295d3, December 27, 2026, 5:45 PM ET)
+## Live (production = release 5.49, be53cb613, December 27, 2026, 6:21 PM ET)
 
 Newest first. The plan or archive section named holds the detail.
+- **Anybody can make an account, and the owner hears of each: live since 5.49, December 27** (branch `who-came`; `src/lib/server/newcomers.ts`, `visits.ts`; [RELEASE-ARRIVALS.md](RELEASE-ARRIVALS.md)). A notification as it's made and an email two minutes later: who, how they came, when.
+  - *To know:* an account made after 7 PM ET on December 27, on no couch with anybody from before, is "new": it can't write results on a season others are on (one pasted answer used to reach every couch's games), our bot does 6 things a day for it and 12 for all of them, 10 invites a day; sign-ups and letters have limits by connection. Somebody brought onto an existing couch isn't limited.
+- **Somebody's in the party game: live since 5.49, December 27.** A public lobby says who and a tap goes in; a friends' room says only that it's open, for which game, how many. Never the owner's own phone, once they've opened the app on it since.
 - **A link to a room says which game it is: live since 5.48, December 27** (branch `lobby-codes`; `rooms/src/card.ts`, `scripts/play/link-cards.js`; [RELEASE-ROOMS.md](RELEASE-ROOMS.md)). The user: "Want to make sure the preview looks good too ... And the link preview will be relevant". Two teams by name, letters and colour, never a score or a name; /play's own shows the new question card.
 - **The landing pages' phones play the new card: live since 5.48, December 27** (branch `phones-2`). The user: "Make sure we update the landing page graphics with our updated controls."
 - **Making an account, for somebody in their seventies on their own: live since 5.45, December 27** (branch `username`; `src/new/welcome/you.tsx`, `username-field.tsx`, `email-field.tsx`). The user: "I feel like name confuses people on signup, it should be username"; "password creation confirmation and reveal". One name, what friends see and what you sign in with. The password shows as it's made; hidden, it's asked for twice. A slip in an email is asked about ("gmail.com?"). A sign-in that's refused leads to a new password, sent to the email they typed. Settings and the desk say when an email isn't confirmed, and it can be put right.
