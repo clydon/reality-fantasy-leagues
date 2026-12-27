@@ -24,8 +24,11 @@ const GAMES = { 401873137: ["Broncos", "Raiders"], 401873138: ["Vikings", "Lions
 /** cloudflare:workers, as much of it as there is to a class that's handed its two. */
 const stub = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "gys-lobby-")), "workers.js");
 fs.writeFileSync(stub, "exports.DurableObject = class { constructor(ctx, env) { this.ctx = ctx; this.env = env; } };");
-const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "cloudflare:workers": stub }, moduleCache: true });
 const own = path.join(__dirname, "..", "..", "rooms", "src");
+/** The pictures' pieces (rooms/src/card.ts), as Cloudflare hands a file of them over. */
+const bits = path.join(path.dirname(stub), "cards.js");
+fs.writeFileSync(bits, `const b = require("fs").readFileSync(${JSON.stringify(path.join(own, "cards.bin"))}); module.exports = b.buffer.slice(b.byteOffset, b.byteOffset + b.length);`);
+const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "cloudflare:workers": stub, "./cards.bin": bits }, moduleCache: true });
 const worker = jiti(path.join(own, "worker.ts"));
 const { told } = jiti("../../src/play/room/link.ts");
 const NOTHING = { me: null, you: null, who: [], calls: [], lines: [], meta: null, on: {}, vote: null, quiz: null, asks: [], undo: null };

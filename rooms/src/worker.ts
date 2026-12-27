@@ -9,12 +9,16 @@
 // A public lobby has four letters as well, of the same kind: the object that would have been those letters' room keeps a note of which lobby they are (`sign`), so no two of anything ever
 // have the same ones, and nobody trying letters can tell more by them than whose they are not. The note outlives the lobby: whoever taps an old link is told it's over.
 //
+//   GET  /link/Bills-Patriots.png          a game's picture, for a link to one of its rooms (card.ts): anybody's
+//   GET  /tags/KQRM    what a chat's told a link is, to be put in the page as our own server hands it out (scripts/server/Caddyfile): that server's alone, which says who's asking
+//
 // A room sleeps between messages and isn't charged for it, so nothing here uses a timer for longer than a few seconds: what's due later is an alarm.
 // What it holds is written before anybody's told it, so a room that's woken is the room it was. It's written whole, as one row: the free plan's day is
 // 100,000 rows written, and past it no room can so much as open (developers.cloudflare.com/durable-objects/platform/pricing, read 2026-12-25). An alarm's
 // a row too. So a public lobby, with a hundred people's doings, trades time awake for rows: it writes at most once in WRITE_MS and stays awake till it has,
 // and waits for what's due within SOON_MS by itself. A friends' room doesn't: there it's the time that would run out first (scripts/dev-test/party-cost.js). If it falls in between, its phones come back and say it again.
 import { DurableObject } from "cloudflare:workers";
+import { pictureOf, TEAMS, tagsOf } from "./card";
 import { codeFrom, codeOk } from "./filter";
 import { meaningOf } from "./meaning";
 import type { Lobbies as Hall } from "./lobbies";
@@ -35,6 +39,8 @@ export interface Env {
   HOLDS?: string;
   /** "yes" and there are public lobbies, till the switch on the desk has said (lobbies.ts). */
   LOBBIES?: string;
+  /** Where our own server asks from, by comma: whose word is taken for who's asking it (`tags`). Nobody can come from there but it. */
+  SITE_IP?: string;
   /** What our own server says to be let at the desk (POST /desk): `wrangler secret put DESK_KEY`. Not there, there's no desk. */
   DESK_KEY?: string;
   /** OpenAI's, for what a line means (meaning.ts): `wrangler secret put OPENAI_KEY`. Not there, the filter's the only one that reads them. */
@@ -262,6 +268,12 @@ export class RoomObject extends DurableObject<Env> {
   look() {
     return this.room && !this.room.s.meta.ended ? this.room.found() : null;
   }
+  /** What game these letters are for, and whether it's strangers': all a link to them says (card.ts). */
+  about(): { game: GameOn; open: boolean } | null {
+    const sign = this.signed();
+    const m = this.room?.s.meta;
+    return sign ? { game: sign.game, open: true } : m && !m.ended ? { game: m.game, open: false } : null;
+  }
   /** A public lobby, to whoever has its letters. */
   lookOpen() {
     if (!this.room?.public) return null;
@@ -474,9 +486,8 @@ const OPENS = 10;
 const HALL_S = (x: Door) => (!x.on || !Object.values(x.games).some((g) => g.n < 6) ? 60 : 20);
 /** And what a public lobby's letters find. */
 const LOOK_S = 15;
-/** Every team there is, by the name a game has it by. A lobby's teams are strangers' to read, and the first of them in says what they're called. */
-const TEAMS = "49ers Bears Bengals Bills Broncos Browns Buccaneers Cardinals Chargers Chiefs Colts Commanders Cowboys Dolphins Eagles Falcons Giants Jaguars Jets Lions Packers Panthers Patriots Raiders Rams Ravens Saints Seahawks Steelers Texans Titans Vikings".split(" ");
 const HOUR = 3_600_000;
+/** (A lobby's teams are strangers' to read, and the first of them in says what they're called: only ever by a name there is.) */
 const LOBBY_GAME = (g: GameOn | null, now: number): GameOn | null => (g && g.mode === "live" && g.starts > now - 6 * HOUR && g.starts < now + 16 * HOUR && g.teams.every(([t]) => TEAMS.includes(t)) ? g : null);
 
 /** The site's desk (src/lib/server/lobbies-desk.ts), and what Reddit's saying (lobby-reddit.ts): our own server with the key, and nobody's page. */
@@ -495,12 +506,42 @@ async function ourServer(req: Request, env: Env, said: boolean): Promise<Respons
   return Response.json(is, { headers: { "cache-control": "no-store" } });
 }
 
+/** What a chat's told a link is. Nothing at all where that isn't known, and the page keeps the words it came with: letters nobody has, too many tried by whoever's asking, or a game with a made-up
+ *  name. A friends' room is found here exactly as it is by typing its letters, no sooner and no oftener: whoever tries a lot of them waits, by their own connection and not our server's. */
+async function tags(req: Request, env: Env, code: string): Promise<Response> {
+  const say = (text: string) => new Response(text, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+  const from = req.headers.get("cf-connecting-ip") ?? "";
+  if (!env.TEST && !(from && (env.SITE_IP ?? "").split(",").includes(from))) return new Response(null, { status: 404 });
+  const gate = env.GATES.get(env.GATES.idFromName(await mark(req.headers.get("x-for") || "?", "gate")));
+  if (await gate.wait()) return say("");
+  const room = codeOk(code) ? env.ROOMS.get(env.ROOMS.idFromName(code)) : null;
+  const is = room && (await room.about());
+  if (!is) return void (await gate.wrong()), say("");
+  return say(tagsOf(code, is.game as GameOn, is.open));
+}
+/** The same bytes for everybody, for good: a new drawing has a new address. */
+async function picture(url: URL): Promise<Response> {
+  const cache = (caches as unknown as { default: Cache }).default;
+  const kept = new Request(url.origin + url.pathname + url.search);
+  const had = await cache.match(kept);
+  if (had) return had;
+  const [, a, b] = /^\/link\/([A-Za-z0-9]+)-([A-Za-z0-9]+)\.png$/.exec(url.pathname) ?? [];
+  const png = a && b ? pictureOf(a, b) : null;
+  if (!png) return new Response(null, { status: 404 });
+  const r = new Response(png, { headers: { "content-type": "image/png", "content-length": String(png.length), "cache-control": "public, max-age=31536000, immutable", "cross-origin-resource-policy": "cross-origin", "x-content-type-options": "nosniff" } });
+  await cache.put(kept, r.clone());
+  return r;
+}
+
 export { Lobbies } from "./lobbies";
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     const from = req.headers.get("origin") ?? "";
     if ((url.pathname === "/desk" || url.pathname === "/said") && req.method === "POST") return ourServer(req, env, url.pathname === "/said");
+    if (url.pathname.startsWith("/link/") && (req.method === "GET" || req.method === "HEAD")) return picture(url);
+    const asked = /^\/tags\/([A-Za-z]{4})$/.exec(url.pathname)?.[1];
+    if (asked) return tags(req, env, asked.toUpperCase());
     const ours = env.SITES.split(",").includes(from);
     const cors = { ...(ours && { "access-control-allow-origin": from }), vary: "origin", "cache-control": "no-store" };
     const say = (body: unknown, status = 200) => Response.json(body, { status, headers: cors });
