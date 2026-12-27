@@ -15,6 +15,14 @@ require("dotenv").config({ path: path.join(ROOT, ".env.local"), quiet: true });
 const copy = process.argv.find((a) => a.startsWith("--copy="))?.slice(7);
 if (copy) process.env.AUTH_DATABASE_URL = Object.assign(new URL(process.env.AUTH_DATABASE_URL), { hostname: "localhost", port: "5442", pathname: `/${copy}` }).toString();
 for (const k of ["LLM_BROWSER_API_URL", "LLM_BROWSER_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY", "OPENAI_KEY", "XAI_API_KEY"]) process.env[k] = "";
+// (Each look loads the app afresh, with a pool of its own that would hold its connections for minutes: a few dozen of them, and there's none left for anybody on this PC.)
+const pg = require("pg");
+const Kept = pg.Pool;
+pg.Pool = class extends Kept {
+  constructor(o) {
+    super({ ...o, idleTimeoutMillis: 300 });
+  }
+};
 const fixture = require("./story-fixture");
 const Bingo = require("../../db/bingo-research.js");
 const Trivia = require("../../db/trivia-research.js");
