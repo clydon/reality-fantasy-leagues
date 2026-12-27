@@ -59,8 +59,8 @@ test("the desk: our key and what it may ask, how much of the day's gone, and wha
   const { openNow } = jiti("../src/lib/server/lobbies.ts");
   process.env.ROOMS_ON_FILE = __filename;
   const one = (event, n, more) => ({ id: "x", event, teams: [], starts: 0, n, full: false, opened: 0, ...more });
-  answer = [200, { on: true, set: true, trouble: [], used: 10, lobbies: [one("401873137", 3), one("401873138", 9), one("401873137", 8), one("401873139", 0), one("401873140", 4, { closes: 1 }), one("<b>", 4)] }];
-  assert.deepEqual(await openNow(process.env.ROOMS_URL, "the-key"), [{ event: "401873137", here: 11 }, { event: "401873138", here: 9 }]);
+  answer = [200, { on: true, set: true, trouble: [], used: 10, lobbies: [one("401873137", 3), one("401873138", 9), one("401873137", 8), one("401873139", 0), one("401873140", 4, { closes: 1 }), one("401873141", 0, { near: 1 }), one("<b>", 4)] }];
+  assert.deepEqual(await openNow(process.env.ROOMS_URL, "the-key"), [{ event: "401873137", here: 11 }, { event: "401873138", here: 9 }, { event: "401873141", here: 1 }]);
   answer[1].on = false;
   assert.deepEqual(await openNow(process.env.ROOMS_URL, "the-key"), []);
   answer = [403, {}];

@@ -263,10 +263,10 @@ export class Room {
     this.loose.add("places");
     return "yes";
   }
-  /** What the door says of it: how many, a few of their faces, and nobody's name. */
-  shown(now: number): { n: number; faces: [string, string][]; full: boolean } {
+  /** What the door says of it: how many, a few of their faces, and nobody's name. `near`: with whoever's only watching, who's still there to be told what Reddit makes of a play. */
+  shown(now: number): { n: number; near: number; faces: [string, string][]; full: boolean } {
     const here = this.counts(now);
-    return { n: here.length, faces: here.slice(-6).map((p) => [faceOf(p), p.colour]), full: this.noRoom(now) };
+    return { n: here.length, near: this.near(now).length, faces: here.slice(-6).map((p) => [faceOf(p), p.colour]), full: this.noRoom(now) };
   }
   private enter(c: Conn, m: Extract<In, { k: "join" }>, now: number, look: { name: string; face: string; animal: string; colour: string }, same: (x: string) => boolean) {
     const may = this.hold(m.key, c, now);

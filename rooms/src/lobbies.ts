@@ -11,6 +11,8 @@ interface Kept {
   starts: number;
   event: string;
   n: number;
+  /** With whoever's only watching (room.ts `shown`); absent from one that hasn't said. */
+  near?: number;
   faces: [string, string][];
   full: boolean;
   /** When it was last heard from, and when it's over. */
@@ -188,10 +190,10 @@ export class Lobbies extends DurableObject<Env> {
   }
   private room = (id: string) => this.env.ROOMS.get(this.env.ROOMS.idFromName(`lobby:${id}`));
 
-  /** From our own server, to every lobby of a game with somebody in it: how many that was. */
+  /** From our own server, to every lobby of a game with somebody in it, playing or only watching: how many that was. */
   async said(event: string, items: unknown[], stream?: unknown): Promise<number> {
     this.tidy(Date.now());
-    const to = this.open ? this.all.filter((x) => x.event === event && x.n > 0 && !x.closes) : [];
+    const to = this.open ? this.all.filter((x) => x.event === event && (x.near ?? x.n) > 0 && !x.closes) : [];
     await Promise.all(to.map((x) => this.room(x.id).said(items as Parameters<RoomObject["said"]>[0], stream).catch(() => {})));
     return to.length;
   }
@@ -246,7 +248,7 @@ export class Lobbies extends DurableObject<Env> {
     return {
       on: this.open,
       set: this.on != null,
-      lobbies: [...this.all].sort((a, b) => b.n - a.n).map(({ id, event, teams, starts, n, full, opened, closes }) => ({ id, event, teams, starts, n, full, opened, ...(closes && { closes }) })),
+      lobbies: [...this.all].sort((a, b) => b.n - a.n).map(({ id, event, teams, starts, n, near = n, full, opened, closes }) => ({ id, event, teams, starts, n, near, full, opened, ...(closes && { closes }) })),
       // Never a connection's mark: it's nothing to anybody but here.
       trouble: [...this.trouble].reverse().map((x) => (({ mark: _, quieted: __, ...rest }) => (void _, void __, { ...rest, ...(this.silenced(x, now) && { silenced: true }) }))(x)),
       used: usedOf(this.day.spent, this.all, this.day.asked),
@@ -261,12 +263,12 @@ export class Lobbies extends DurableObject<Env> {
   }
 
   /** What a lobby says of itself (worker.ts tellHall). */
-  told(event: string, id: string, x: { closes?: number; n: number; faces: [string, string][]; full: boolean; spent: Spent; over: boolean }) {
+  told(event: string, id: string, x: { closes?: number; n: number; near?: number; faces: [string, string][]; full: boolean; spent: Spent; over: boolean }) {
     const now = Date.now();
     this.tidy(now);
     const had = this.all.find((y) => y.id === id && y.event === event);
     if (!had) return;
-    Object.assign(had, { n: x.n, faces: x.faces, full: x.full, spent: x.spent, at: now, ...(x.closes && { closes: x.closes }) });
+    Object.assign(had, { n: x.n, near: x.near ?? x.n, faces: x.faces, full: x.full, spent: x.spent, at: now, ...(x.closes && { closes: x.closes }) });
     if (x.over) this.drop(had);
     this.keep(now, x.over);
   }

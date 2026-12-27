@@ -389,7 +389,8 @@ export interface Desk {
   on: boolean;
   /** Whether the switch has been touched, or it's only what the settings say. */
   set: boolean;
-  lobbies: { id: string; event: string; teams: string[]; starts: number; n: number; full: boolean; opened: number; closes?: number }[];
+  /** `n`: playing; `near`: with whoever's only watching. (Not said by the rooms from before it.) */
+  lobbies: { id: string; event: string; teams: string[]; starts: number; n: number; near?: number; full: boolean; opened: number; closes?: number }[];
   /** Newest first. */
   trouble: Trouble[];
   /** How much of what lobbies may have of the day is gone or spoken for, in hundredths. */

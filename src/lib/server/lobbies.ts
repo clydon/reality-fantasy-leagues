@@ -42,7 +42,7 @@ function noted(n: number | undefined) {
   // Once at 70 and once at 90: the log has when.
   for (const at of [70, 90, 100]) if (was < at && used.most >= at) console.warn(`[lobbies] ${at}% of today's share used`);
 }
-/** The games with somebody in their lobby this moment, the fullest first, for lobby-reddit.ts: by our key, since what the doors are told is up to a minute old while
+/** The games with somebody in their lobby this moment, playing or only watching (somebody who let three questions go by was nobody, and the comments stopped for them: 2026-12-26), the fullest first, for lobby-reddit.ts: by our key, since what the doors are told is up to a minute old while
  *  they're quiet, and somebody who's just walked into the first is who it's for. None with the rooms off, or not answering. */
 export async function openNow(base: string, key: string): Promise<{ event: string; here: number }[]> {
   if (!(await roomsOn())) return [];
@@ -51,7 +51,7 @@ export async function openNow(base: string, key: string): Promise<{ event: strin
   const x = (await r.json()) as Desk;
   noted(x.used);
   const here = new Map<string, number>();
-  for (const l of x.on ? x.lobbies : []) if (/^\d{6,12}$/.test(l.event) && l.n > 0 && !l.closes) here.set(l.event, (here.get(l.event) ?? 0) + l.n);
+  for (const l of x.on ? x.lobbies : []) if (/^\d{6,12}$/.test(l.event) && (l.near ?? l.n) > 0 && !l.closes) here.set(l.event, (here.get(l.event) ?? 0) + (l.near ?? l.n));
   return [...here].map(([event, n]) => ({ event, here: n })).sort((a, b) => b.here - a.here);
 }
 

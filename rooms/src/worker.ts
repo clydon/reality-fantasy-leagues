@@ -193,12 +193,12 @@ export class RoomObject extends DurableObject<Env> {
     const r = this.room!;
     if (!r.public) return;
     const x = r.shown(now);
-    const was = this.told ? (JSON.parse(this.told) as typeof x) : { n: 0, faces: [], full: false };
+    const was = this.told ? (JSON.parse(this.told) as typeof x) : { n: 0, near: 0, faces: [], full: false };
     const closing = !!r.s.meta.closes && !this.closing;
     this.closing ||= closing;
     const said = JSON.stringify(x);
     const lots = Math.abs(x.n - was.n) >= Math.max(1, was.n / 4);
-    const soon = !x.n !== !was.n || x.full !== was.full ? 0 : lots ? WRITE_MS - 500 : TELL_MS;
+    const soon = !x.n !== !was.n || !x.near !== !was.near || x.full !== was.full ? 0 : lots ? WRITE_MS - 500 : TELL_MS;
     if (!over && !closing && (said === this.told || now - this.toldAt < soon)) {
       // A crowd that came all at once and went quiet: the last of them are told too, with nothing else to say so.
       if (lots) this.telling ??= setTimeout(() => ((this.telling = null), this.room && this.tellHall(Date.now())), soon - (now - this.toldAt));

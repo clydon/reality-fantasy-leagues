@@ -156,6 +156,7 @@ on("fake-crowd: a seat that lets three questions by gives up its place, and has 
   c.rooms().find((r) => r.s.meta.code !== a.id).s.people.forEach((p) => (p.line = "left"));
   const room = c.rooms().find((r) => r.s.meta.code === a.id);
   assert.equal(room.shown(c.now).n, 2);
+  assert.equal(room.shown(c.now).near, 10, "still there to be told things, playing or not");
   assert.equal(room.shown(c.now).full, false);
   assert.ok(idle.every((p) => p.closed == null && p.me));
   await ask(c, all, "fc4");
