@@ -1174,7 +1174,7 @@ async function bingoJob(pool, job, { ask, dry, runId, started, finish, blind }) 
   const ctx = await Bingo.bingoContext(pool, season.id, forSeason ? null : episode, { airAt: airedAt ? Air.formatInTz(airedAt, season.air_tz) : null, blind });
   const look = forSeason ? { search: false } : {};
   const { answer } = await ask(Bingo.buildBingoPrompt(ctx), { budgetMs: BINGO_WRITE_MS, ...look });
-  const parsed = Bingo.parseBingoAnswer(Bingo.readAnswer(answer, ctx.blind), { avoid: ctx.avoid, names: ctx.cast, called: ctx.called, anyone: !forSeason });
+  const parsed = Bingo.parseBingoAnswer(Bingo.readAnswer(answer, ctx.blind), { avoid: ctx.avoid, names: ctx.cast, called: ctx.called });
   const kept = parsed.squares.filter((s) => s.status === "live");
   if (kept.length < Bingo.BOT_MIN) {
     return finish(false, `${which}: only ${kept.length} of ${parsed.squares.length} passed the parse (a bank needs ${Bingo.BOT_MIN})`, { forSeason, squares: parsed.squares });

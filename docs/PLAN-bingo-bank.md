@@ -52,8 +52,8 @@ it.
    emotional moment" no.
 6. **Varied**: a mix across the show's staples and catchphrases, setting and weather, daily life,
    strategy talk, emotions, and production (a host line, a slow-motion shot, a recap montage).
-7. **Names, sparingly**: a square may name someone still in the game ("Kyle talks about his kids"), at
-   most a few per bank.
+7. **Nobody named** (the user, 2026-12-26; up to three a bank before that): "Somebody cries", never "Kim cries". One picked out reads
+   as a hint, whoever picked them. The prompt says so, and the parse leaves out any that does.
 8. Each square carries a **likelihood**: `likely` (most episodes), `maybe` (every other), `longshot`
    (now and then, still not rare).
 

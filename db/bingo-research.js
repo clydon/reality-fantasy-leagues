@@ -5,7 +5,8 @@
 // half-watching would see.
 //
 // One prompt per episode, fitted to it: a premiere leans to first impressions, a finale to finale moments, a reunion to reunion
-// ones; the phase the season's in (Survivor's merge) and who's still in, by name, for a few squares about someone. A season's own
+// ones; the phase the season's in (Survivor's merge) and how many are still in. No square names anybody who's in it (the
+// user, 2026-12-26: "Somebody cries", never "Kim cries"; one picked out reads as a hint, whoever picked them). A season's own
 // bank (no episode) is the same prompt for "a regular episode", with no names: any episode without a bank of its own deals from it.
 // The show's scoring moments are a do-not-use list (they're the game's, settled by results, and Call it asks them already).
 //
@@ -27,7 +28,7 @@ const { askedSeason } = require("../src/lib/game/season-name.js");
 const { momentsFor } = require("../src/lib/game/formats/rulebook-moments.js");
 const { kindOf, partWord } = require("../src/lib/game/formats/rulebook-schema.js");
 const { rulebookFor } = require("../src/lib/game/formats/blocks/index.js");
-const { calledIn, listed, listedNote, rosterOf } = require("../src/lib/game/formats/cast-listed.js");
+const { calledIn, rosterOf } = require("../src/lib/game/formats/cast-listed.js");
 const Research = require("./episode-research.js");
 const { seasonRulebook } = require("./rulebooks.js");
 const { resolveFormat } = require("./show-formats.js");
@@ -42,8 +43,6 @@ const BOT_MIN = 16;
 const MAX_LABEL = 48;
 /** What bingo_squares.label holds: a dropped square's label is cut to it. */
 const STORED_LABEL = 60;
-/** At most this many squares may name someone. */
-const NAMED = 3;
 const LIKELIHOODS = ["likely", "maybe", "longshot"];
 
 /** What kind of episode `n` is, from where it falls and what its listing calls it. Pure. */
@@ -80,11 +79,11 @@ function phaseLines(phases, n, stillIn) {
 }
 
 /**
- * The prompt. `episode` null writes the season's own bank (any regular episode, no names). `stillIn`: who's still in when it airs
- * (names as to write them), [] for a show without a cast; `called`: what the show calls them; `avoid`: the show's scoring moments'
- * labels.
+ * The prompt. `episode` null writes the season's own bank (any regular episode). `stillIn`: who's still in when it airs, counted and
+ * never told (a square names nobody), [] for a show without a cast; `term`: what the show calls them; `avoid`: the show's scoring
+ * moments' labels.
  */
-function buildBingoPrompt({ showName, season, blind = null, kind = "competition", part = { singular: "episode", plural: "episodes" }, premise = null, episode = null, count = null, airAt = null, title = null, note = null, phases = [], stillIn = [], called = {}, term = "people", avoid = [] }) {
+function buildBingoPrompt({ showName, season, blind = null, kind = "competition", part = { singular: "episode", plural: "episodes" }, premise = null, episode = null, count = null, airAt = null, title = null, note = null, phases = [], stillIn = [], term = "people", avoid = [] }) {
   const ep = part.singular;
   const forSeason = episode == null;
   if (forSeason && !blind) throw new Error("A season's own squares are written by somebody who isn't told which season it is: this needs what they're told (src/lib/server/blind.ts)");
@@ -105,7 +104,6 @@ function buildBingoPrompt({ showName, season, blind = null, kind = "competition"
         LEAN[which],
         ...phaseLines(phases, episode, stillIn.length ? stillIn.length : null),
       ];
-  const named = !forSeason && stillIn.length > 0;
   return [
     ...about,
     premise ? `About the show: ${premise}` : null,
@@ -123,9 +121,11 @@ function buildBingoPrompt({ showName, season, blind = null, kind = "competition"
     "- Short and clear: at most 40 characters, one obvious tap. Written as what happens, in the present tense (\"It rains\", \"Someone",
     "  goes fishing\", \"A chat at the water well\"), never as a question, never \"someone does something\".",
     "- Different from each other: no two squares that the same moment would tick.",
-    named ? `- About anyone in particular: at most ${NAMED} squares may name someone, and only someone from this list of the ${term} still in, written as listed:` : null,
-    named ? `  ${listed(stillIn, called).join(", ")}` : forSeason ? "- About nobody in particular: no names, since anyone could be gone by the time a square is dealt." : null,
-    named && listedNote(stillIn, called) ? `  ${listedNote(stillIn, called)}` : null,
+    forSeason
+      ? "- About nobody in particular: no names, since anyone could be gone by the time a square is dealt."
+      : stillIn.length
+        ? `- About nobody in particular: none of the ${term} by name or nickname, or described so it could only be one of them. "Somebody cries", never who.`
+        : null,
     "",
     "Give each square a likelihood:",
     `- likely: it comes up in most ${part.plural}`,
@@ -154,31 +154,37 @@ function tidy(label) {
   return t ? cap(t) : "";
 }
 
-/** Whether a square names one of `names` (a whole name, a first name of three letters or more, or what the show calls them). */
+/** In a name and nobody's own: a square with one of these in it hasn't named them ("The Porter", "Dr. Cobb", "Big Tom"). */
+const NOT_NAMES = new Set("the and of dr mr mrs ms miss sir lady lord king queen prince princess big little old young uncle aunt father mother sister brother st jr sr coach chef captain professor nurse agent detective officer".split(" "));
+/**
+ * Whether a square names one of `names`: their whole name or what the show calls them, or any one name of theirs with its capital ("Kim", "Kim's",
+ * "Dale"), as a name is written: "someone will quit" hasn't named Will.
+ */
 function namesSomeone(label, names, called = {}) {
-  const words = ` ${fold(label)} `;
-  return names.some((n) => {
-    const full = fold(n);
-    const first = full.split(" ")[0];
-    const by = called[n] ? fold(called[n]) : "";
-    return (full && words.includes(` ${full} `)) || (first.length >= 3 && words.includes(` ${first} `)) || (!!by && words.includes(` ${by} `));
-  });
+  const bare = (s) => String(s || "").replace(/['’]s\b/gi, "").replace(/[^\p{L}\p{N} ]+/gu, " ").replace(/\s+/g, " ").trim();
+  const as = ` ${bare(label)} `;
+  const low = as.toLowerCase();
+  return names.some((n) =>
+    [n, called[n]].map(bare).some((whole) => {
+      const words = whole.split(" ");
+      if (words.length > 1 && low.includes(` ${whole.toLowerCase()} `)) return true;
+      return words.some((w) => w.length > 1 && /^\p{Lu}/u.test(w) && !NOT_NAMES.has(w.toLowerCase()) && (as.includes(` ${w} `) || as.includes(` ${w.toUpperCase()} `)));
+    })
+  );
 }
 
 /**
  * The answer: { squares: [{ label, likelihood, status, note }], skipped }. Every square with words is kept, live or dropped with
- * why; `skipped` counts entries with none. `avoid`: the show's scoring moments' labels; `names`: the season's cast, so a bank
- * names someone in at most NAMED squares (`anyone` false: the season's own bank, which names nobody). Throws only when there's no
- * JSON at all.
+ * why; `skipped` counts entries with none. `avoid`: the show's scoring moments' labels; `names`: the season's cast, whom no square may
+ * name (`called`: what the show calls them). Throws only when there's no JSON at all.
  */
-function parseBingoAnswer(text, { avoid = [], names = [], called = {}, anyone = true } = {}) {
+function parseBingoAnswer(text, { avoid = [], names = [], called = {} } = {}) {
   const raw = JSON.parse(Research.extractJsonObject(String(text || "")));
   const list = Array.isArray(raw.squares) ? raw.squares : Array.isArray(raw) ? raw : [];
   const scored = new Set(avoid.map(fold));
   const seen = new Set();
   const squares = [];
   let skipped = 0;
-  let named = 0;
   for (const item of list.slice(0, ASKED + 10)) {
     const label = tidy(typeof item === "string" ? item : item && (item.square ?? item.label ?? item.text));
     if (!label) {
@@ -198,10 +204,8 @@ function parseBingoAnswer(text, { avoid = [], names = [], called = {}, anyone = 
               ? "written twice"
               : scored.has(fold(label))
                 ? "one of the show's scoring moments"
-                : namesSomeone(label, names, called) && (!anyone || ++named > NAMED)
-                  ? anyone
-                    ? `more than ${NAMED} squares name someone`
-                    : "names someone (the season's squares name nobody)"
+                : namesSomeone(label, names, called)
+                  ? "names someone (a square names nobody)"
                   : null;
     seen.add(fold(label));
     squares.push({
@@ -415,7 +419,6 @@ module.exports = {
   MIN_BANK,
   BOT_MIN,
   MAX_LABEL,
-  NAMED,
   episodeKind,
   phaseLines,
   buildBingoPrompt,
