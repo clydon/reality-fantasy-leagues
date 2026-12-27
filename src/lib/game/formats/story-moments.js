@@ -20,6 +20,8 @@ const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 /** Things a story's known for that whoever's watching can count by eye ("Used magic"): how many it has at most, and how long each may be. Our AI names them (fun-counts.js: which are any fun) and
  *  never counts one. */
 const WATCH_MOST = FUN_MOST;
+/** On rules from before anybody asked for fun ones: no more of those than there ever were. */
+const WATCH_BEFORE = 3;
 const WATCH_LETTERS = FUN_LETTERS;
 
 /** Whether a rulebook is a story's: a scripted series. */
@@ -41,8 +43,8 @@ const OVER = /\b(?:end(?:s|ed)?|broke|breaks?|split|divorced)\b/i;
 const ofACouple = (label) => COUPLE.test(label) && TURN.test(label);
 
 /**
- * A story's rulebook as our AI is to have it, in place, whatever it answered: the two moments of a couple and no other of its own, and three things to count by eye (`watchFor`, picked from the
- * eight it gave: fun-counts.js). `keep`: labels a rulebook being checked has already, which stay in it as they are (one that doesn't hold is only not
+ * A story's rulebook as our AI is to have it, in place, whatever it answered: the two moments of a couple and no other of its own, and up to five things to count by eye (`watchFor`, picked from the
+ * ten it gave: fun-counts.js). `keep`: labels a rulebook being checked has already, which stay in it as they are (one that doesn't hold is only not
  * read). `names`: everybody in it, so nobody's name is one of the things. -> what was left out, by name.
  */
 function tidyStory(blocks, { keep = [], names = [] } = {}) {
@@ -79,8 +81,8 @@ function holdsOnStory(m, blocks) {
 }
 
 /**
- * What a story's rules have for whoever's watching to count by eye, up to three: what setup asked for (`watchFor`); on a rulebook from before it asked, what our AI had thought of counting each time
- * it happened, only never something to be sure of from a recap. [] for any other show. A season's own three, once it has them, stand before these (src/lib/server/fun-counts.ts watchOn).
+ * What a story's rules have for whoever's watching to count by eye, up to five: what setup asked for (`watchFor`); on a rulebook from before it asked, the first three our AI had thought of counting each time
+ * it happened, only never something to be sure of from a recap. [] for any other show. A season's own, once it has them, stand before these (src/lib/server/fun-counts.ts watchOn).
  */
 function watchOf(blocks) {
   if (!isStory(blocks)) return [];
@@ -94,7 +96,7 @@ function watchOf(blocks) {
     .sort((a, b) => counted.get(a.id) - counted.get(b.id))
     .map((m) => ({ id: m.id, label: m.label.length <= WATCH_LETTERS ? m.label : m.short }))
     .filter((w) => lettersIn(w.label) <= WATCH_LETTERS)
-    .slice(0, WATCH_MOST);
+    .slice(0, WATCH_BEFORE);
 }
 
 /** What several people's counts come to: the middle number, so nobody runs it up by themselves; between two in the middle the higher, since a tap's forgotten far oftener than it's made by

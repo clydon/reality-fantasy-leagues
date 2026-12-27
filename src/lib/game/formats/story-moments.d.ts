@@ -14,7 +14,7 @@ export function tidyStory(blocks: RulebookBlocks, opts?: { keep?: string[]; name
 export function byHand(m: Moment): boolean;
 /** Whether a moment a story's rulebook builds is one our AI is believed on, or a person's own. */
 export function holdsOnStory(m: Moment, blocks: RulebookBlocks): boolean;
-/** What a story's rules have for whoever's watching to count by eye, up to three. */
+/** What a story's rules have for whoever's watching to count by eye, up to five. */
 export function watchOf(blocks: unknown): FunCount[];
 /** The middle number of what several people counted; the higher of two in the middle. */
 export function middleOf(counts: number[]): number;

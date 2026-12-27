@@ -27,7 +27,7 @@ broke up hold, and anything a person added; the rest are switched off as they're
 
 | Where | What a story has |
 |---|---|
-| Setup's question | "Got together" and "Broke up", and `watchFor`: up to three things to count by eye, a few words each, never researched (part B's) |
+| Setup's question | "Got together" and "Broke up", and `watchFor`: up to five things to count by eye, a few words each, never researched (part B's) |
 | Characters (`src/new/show/story/characters.tsx`) | Who's who, large, with who plays them. Whoever a write-up names stands with the last sentence that names them, those in one sentence together, newest episode first; then who's gone, then everybody else. No Faces and Stats |
 | A character's card | What happened to them, plainly, and every sentence that names them, by episode with its picture; nothing told yet: their picture, large. No bars, stats or Compare |
 | An episode's page | Its write-up, anything big that happened, then who's in it. Never "who did what" on its way |
@@ -39,7 +39,7 @@ broke up hold, and anything a person added; the rest are switched off as they're
 **Built, part B (counted by whoever watches), December 26, on the branch: waiting on the user's look.** `src/new/show/story/count.tsx`, `src/lib/server/story-counts.ts`, migration 0535 (`story_counts`: one person's own tally of one
 character doing one thing in one episode).
 
-- **What's counted:** three things that are fun to count (below), and until a show from before has been asked about, the first three our AI had thought of counting each time they happened (`watchOf`).
+- **What's counted:** up to five things that are fun to count (below), and until a show from before has been asked about, the first three our AI had thought of counting each time they happened (`watchOf`).
 - **While you watch:** the characters' door in the watch along is a wall of faces. What's being counted is lit over it; a tap is one more; Undo is on the line under it.
 - **After:** the same wall on the episode's page ("What did you see?"), and − and + on a character's card.
 - **What it comes to:** on Characters, "What your couch counted", the middle of what those who counted came to (between two, the lower). Nobody counted: it isn't there, and never a 0. Nobody's numbers but your own from an episode you haven't seen.
@@ -47,14 +47,15 @@ character doing one thing in one episode).
 
 The sentences are found in the write-ups by name (`src/lib/game/story-told.ts`), and only in episodes the reader's seen. `scripts/dev-test/check-story-keeps.js` holds all of it, on ZT Clinic with its rules written the old way.
 
-**Which three (the user, 2026-12-26: "used magic is fun, discovered a secret is not. We need to make sure our prompt get us fun stat ideas").** Nobody had ever asked for fun ones. Now it's asked for as a running joke, the thing
+**Which ones (the user, 2026-12-26: "used magic is fun, discovered a secret is not. We need to make sure our prompt get us fun stat ideas").** Nobody had ever asked for fun ones. Now it's asked for as a running joke, the thing
 that makes somebody on the sofa shout "there it is again!", in one place: `src/lib/game/formats/fun-counts.js` has the question, the same rules in a few lines for setup's own question, and what's made of either's answer.
 
-- **Eight are asked for, three are used:** the first signature ("Used magic"), the first habit ("Ate a sweet") and the first line (Said “Muggle”), never two for the one moment; a kind with none that'd do is filled from the rest, and a line the answer itself says comes round less than three times an episode stands behind one that does. The others
+- **Ten are asked for, five are used** (the user, the same night: "the scripted can have more suggested moments, 5 is probably a decent number"): the first signature ("Used magic"), the first habit ("Ate a sweet") and the first line
+  (Said “Muggle”), then the next best, never two for the one moment. Four or three will do; under three it's asked again. And a line the answer itself says comes round less than three times an episode stands behind one that does. The others
   are kept as spares. Code throws out what's too long, a name, the story's own turns, anything that judges how it was done, and what fits any show.
-- **A new show** has three from its first minute, out of the question that writes its rules. Those are duller than the question gives on its own (tried on Harry Potter: "Cast a spell, Read a book, Wore school robes" to "Used magic, Ate a
+- **A new show** has some from its first minute, out of the question that writes its rules. Those are duller than the question gives on its own (tried on Harry Potter: "Cast a spell, Read a book, Wore school robes" to "Used magic, Ate a
   sweet, Said Muggle"), so **every story somebody follows or plays is asked about once by itself**, new or here before, on the bot's clock, as what people go by is (`src/lib/server/fun-counts.ts`; `STORY_BOT=off` stops it). A few hours clear of
-  anybody's last tap, so nothing changes in front of somebody watching.
+  anybody's last tap, so nothing changes in front of somebody watching; and where somebody's counted one of setup's already, those all stay and the question's only fill the room after them.
 - **They're the season's own from then on, and from anybody's first tap before it** (`story_watch`, migration 0537), never its rules': a later check of those changes nothing people are counting, and no game's rules or points move for it.
 - **What's been counted is somebody's:** one kept in the same words goes on. One that goes leaves the wall and the cards, and its numbers stay on Characters under its name.
 - To try the wording: `node scripts/fun-counts-question.js --show="..." --season="season 1"` prints it, and `--read=<answer's file>` says what would be counted, what's spare and what's thrown out, with why.

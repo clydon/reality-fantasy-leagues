@@ -5,7 +5,7 @@ import { HttpError, pool } from "./db";
 import { seenThrough } from "./guard";
 import { holdWatch, watchOn } from "./fun-counts";
 
-// What a story's watchers count by eye (docs/PLAN-story-games.md, "What a story keeps of its people"; migration 0535): up to three things that are fun to count on it ("Used magic"; which: fun-counts.ts), blank until
+// What a story's watchers count by eye (docs/PLAN-story-games.md, "What a story keeps of its people"; migration 0535): up to five things that are fun to count on it ("Used magic"; which: fun-counts.ts), blank until
 // somebody taps one. Each person keeps their own tally; a couch's number for somebody in an episode is the middle of what its people who counted that thing there came to, so nobody runs it up.
 // Nobody counted: nothing, never a 0. Our AI never fills one in, and a game never scores by one.
 //

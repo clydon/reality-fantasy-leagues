@@ -11,8 +11,9 @@ import { clampSplit, type Stop } from "./live-chat";
 
 /** A panel's most: half of an 844 phone, and about 40% of a 667 one, is still the talk's. */
 const PANEL_MOST = "max-h-[166px] [@media(max-height:700px)]:max-h-[154px]";
-/** One you tap in as you watch (a story's faces, story/count.tsx) has room for two rows of them and the top of the next. */
-const PANEL_TALL = "max-h-[264px] [@media(max-height:700px)]:max-h-[214px]";
+/** One you tap in as you watch (a story's faces, story/count.tsx) has room for what there is to count, on two lines, then two rows of
+ *  them and the top of the next (one, on a short phone). */
+const PANEL_TALL = "max-h-[314px] [@media(max-height:700px)]:max-h-[250px]";
 
 const read = (key: string | null) => {
   try {
