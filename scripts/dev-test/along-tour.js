@@ -343,6 +343,25 @@ async function show() {
       await wait(4500);
       console.log(`  answered, it's gone: ${(await p.locator("[data-show-ask]").count()) === 0}`);
       await step("9-call-after");
+      // One in riley's own words, with a long name and three answers; then two people say different things happened, and what its card makes of that.
+      const own = await riley.call("POST", `${S}/calls?couch=${w.couchId}`, { offer: "own", at: Math.max(0, (await clock()) - 5000), question: "Who cries first tonight?", choices: ["Maximiliano Featherstone", "Jo", "Nobody at all"], answer: "Jo" });
+      const id = own.body?.call?.id ?? own.body?.id ?? own.body?.calls?.find((c) => c.question?.startsWith("Who cries"))?.id;
+      if (own.status !== 200 || !id) console.log("  her own call:", own.status, JSON.stringify(own.body).slice(0, 300));
+      await wait(11000);
+      console.log(`  her own: ${(await p.locator("[data-show-ask]").waitFor({ timeout: 20000 }).then(() => true, () => false)) ? "it came" : "NEVER CAME"}, cut off: ${await p.evaluate(() => [...document.querySelectorAll("[data-show-ask] [data-answer-label]")].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent).join(", ") || "nothing")}`);
+      await wait(700);
+      await step("9a-own-call");
+      await step("9b-own-answered", () => tap("[data-show-ask] [data-mid-answer]"));
+      if (id) {
+        const on = `${S}/calls/${id}?couch=${w.couchId}`;
+        const alex = await api({ user: "zt_nd_alex", pass: PASS, headers });
+        const said = [await riley.call("POST", on, { end: true }), (await wait(14000), await riley.call("POST", on, { said: "Jo", at: await clock() })), await alex.call("POST", on, { said: "Nobody at all", at: await clock() })];
+        console.log("  ended, then two answers:", said.map((x) => `${x.status}${x.status === 200 ? "" : ` ${JSON.stringify(x.body).slice(0, 120)}`}`).join(", "));
+        await wait(9000);
+        await step("9c-two-answers", () => p.locator("[data-talk]").getByText("Who cries first tonight?").last().click({ timeout: 6000 }));
+        console.log(`  what its card says: ${(await p.locator(`[data-show-call="${id}"]`).innerText({ timeout: 4000 }).catch(() => "not on the page")).replace(/\s+/g, " ")}`);
+        await esc();
+      }
     }
     await step("10-make", () => tap("[data-call-game], [data-live-calls]"));
     await esc();

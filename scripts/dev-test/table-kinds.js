@@ -1,5 +1,6 @@
 // Dev-only: the table (src/new/sports/midgame/table.tsx) with every kind of question on it, side by side: no server, no database, no room (lab-static.js bundles src/new/dev/table-lab).
 //   node scripts/dev-test/table-kinds.js [--only=win,off,four] [--width=412] [--tight] [--out=.ui-atlas/table-lab/kinds.png]
+//   --slow=6: no pictures; the processor slowed that much, and what a frame took while each was being told
 // A row a kind: asked, answered, shut, then told at 0.7, 1.15, 1.95, 2.3 and 4 seconds. Says what's cut off or on top of what.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
 const path = require("path");
@@ -15,8 +16,30 @@ const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.
   const width = Number(arg("width", "412")), tight = args.includes("--tight") ? "&tight=1" : "";
   const page = await (await browser.newContext({ viewport: { width, height: 620 }, deviceScaleFactor: 1.5 })).newPage();
   page.on("pageerror", (e) => console.log(String(e.message).slice(0, 300)));
+  const only = arg("only", "win,lose,off,teams,players,four,trivia,friend,crowd,out").split(",");
+  const slow = Number(arg("slow", "0"));
+  if (slow) {
+    const cdp = await page.context().newCDPSession(page);
+    for (const i of only) {
+      await page.goto(`${s.url}?i=${i}&p=closed${tight}`, { waitUntil: "networkidle" });
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: slow });
+      // Told where it stands, as the page does it: the same table, drawn once more.
+      const x = await page.evaluate(() => new Promise((ok) => {
+        const all = [];
+        let l = performance.now();
+        const from = l;
+        window.__long = [];
+        window.__tell();
+        const f = (t) => (all.push(t - l), t - l > 50 && window.__long.push(`${Math.round(t - l)} at ${Math.round(l - from)}`), (l = t), t - from < 4_500 ? requestAnimationFrame(f) : ok(all.slice(1).sort((a, b) => a - b)));
+        requestAnimationFrame(f);
+      }));
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+      console.log(`${i}, being told, slowed ${slow} times: ${x.length} frames; 95 in 100 under ${x[Math.floor(x.length * 0.95)].toFixed(1)} ms, 99 under ${x[Math.floor(x.length * 0.99)].toFixed(1)}, longest ${x.at(-1).toFixed(0)} (ms, and when: ${(await page.evaluate(() => window.__long)).join(", ")})`);
+    }
+    process.exit(0);
+  }
   const rows = [];
-  for (const i of arg("only", "win,lose,off,teams,players,four,trivia,friend,crowd,out").split(",")) {
+  for (const i of only) {
     const row = [];
     for (const p of ["ask", "mine", "closed"]) {
       await page.goto(`${s.url}?i=${i}&p=${p}${tight}`, { waitUntil: "networkidle" });
