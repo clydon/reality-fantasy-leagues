@@ -82,7 +82,7 @@ export function YouRow({ rows, words, clock = null, onOpen }: { rows: NightRow[]
   const ups = useRises(you.bank ?? 0);
   const [wide] = useState(() => (typeof window === "undefined" ? 412 : window.innerWidth));
   // (The clock has the room of two of the nearest, and on a narrow phone of all of them: the whole table's a tap away.)
-  const most = clock ? (wide < 390 ? 0 : 3) : wide < 375 ? 3 : 5;
+  const most = clock ? (wide < 380 ? 0 : wide < 400 ? 2 : 3) : wide < 375 ? 3 : 5;
   const place = you.place ? `${ordinal(you.place)} of ${ranked.length}` : clock && wide < 390 ? words.replace(/,.*/, "") : words;
   const line = you.place != null && ranked.length > 1 && most > 0;
   return (
