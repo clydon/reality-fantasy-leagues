@@ -109,7 +109,7 @@ export function YouRow({ rows, words, clock = null, onOpen }: { rows: NightRow[]
       {clock && (
         <span data-clock={clock.runs ? "runs" : "waits"} aria-hidden className={`flex h-8 w-[88px] flex-none flex-col items-end justify-center border-l border-border pl-1 text-right leading-none ${line ? "ml-1" : "ml-auto"}`}>
           <small className="whitespace-nowrap text-badge font-semibold text-muted-foreground">{clock.words}</small>
-          <b className={`mt-1 whitespace-nowrap ${clock.runs ? "type-num text-num-row tabular-nums" : "text-body-small font-bold"}`}>{clock.big}</b>
+          <b className={`mt-1 whitespace-nowrap ${clock.runs ? "type-num text-num tabular-nums" : "text-body-small font-bold"}`}>{clock.big}</b>
         </span>
       )}
       <ChevronRight className={`size-4 flex-none text-muted-foreground ${clock || line ? "" : "ml-auto"}`} aria-hidden />

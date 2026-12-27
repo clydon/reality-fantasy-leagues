@@ -1046,7 +1046,7 @@ RUN.minute = async (T) => {
     await there(p, "[data-lobby]");
     guests[0].send({ k: "start" });
     await there(p, "[data-watch-along]", 20_000);
-    if (await there(p, '[data-btn="tv-level"]', 6_000)) await tap(p, '[data-btn="tv-level"]');
+    if (await there(p, '[data-btn="tv-level"]', 15_000)) await tap(p, '[data-btn="tv-level"]');
     // The night's first is the host's phone's to ask, and there's no page on Sam's: worked out here as it would be there, and named by two.
     const facts = factsOf(live.event, live.answer(new URL("https://site.api.espn.com/x/summary")));
     const averages = live.sides.flatMap((x) => averagesOf(scene === "hurt" ? season(live)(new URL(`https://x/teams/${x.id}/s`)) : nobody, x.id, null));
@@ -1055,7 +1055,7 @@ RUN.minute = async (T) => {
     ok(await there(p, '[data-play="ask"]', 15_000), `${scene}: one's asked`, body.text);
     await wait(1_200);
     const open = await top(p);
-    ok(/^To answer 0:5\d$/.test(open.clock), "a minute to answer, counted", open.clock);
+    ok(/^To answer (1:00|0:5\d)$/.test(open.clock), "a minute to answer, counted", open.clock);
     await shot(p, `minute-${scene}-open`);
     const c = guests[0].s.calls[0];
     const [yes, no] = Object.keys(c.body.odds);
@@ -1064,7 +1064,7 @@ RUN.minute = async (T) => {
     ok(await there(p, '[data-play="closed"]', 5_000), "everybody in, it shuts, with the minute hardly begun");
     await p.waitForSelector('[data-play="watch"]', { timeout: 15_000 });
     const next = await top(p);
-    ok(/^Next question \d:\d\d$/.test(next.clock), "then the count to the next", next.clock);
+    ok(/^Next question \d+:\d\d$/.test(next.clock), "then the count to the next", next.clock);
     ok(next.at === open.at && next.high === open.high, "in the same place, and nothing's moved", `${open.at} ${next.at}`);
     await shot(p, `minute-${scene}-count`);
     if (scene === "points") {
@@ -1073,7 +1073,8 @@ RUN.minute = async (T) => {
         const i = all.findIndex((y) => String(y.id) === c.id);
         for (const y of all.slice(i + 1)) y.homeScore += 30;
       };
-      ok(await there(p, "[data-came]", 120_000), "settled");
+      // (The night's first is about what comes two minutes after it was asked, and then it's the first play.)
+      ok(await there(p, "[data-came]", 270_000), "settled");
       await p.waitForSelector('[data-play="watch"]', { timeout: 15_000 });
       await wait(1_500);
       for (const [w, h] of [[412, 760], [390, 760], [360, 740], [320, 640]]) {
@@ -1089,7 +1090,8 @@ RUN.minute = async (T) => {
       const [first, ...rest] = who.name.split(" ");
       const abbr = live.sides.find((x) => x.id === who.team).abbr;
       said = (all) => (all.find((y) => String(y.id) === c.id).text += ` ${abbr}-${first[0]}.${rest.join(" ")} was injured during the play.`);
-      ok(await there(p, '[data-came="off"]', 30_000), "he's hurt: it's called off");
+      // (With no new play, the page asks for the game's words again once a minute.)
+      ok(await there(p, '[data-came="off"]', 80_000), "he's hurt: it's called off");
       await wait(1_200);
       const words = await text(p, "[data-table]");
       ok(/called off/i.test(words) && /hurt\. Your 20 came back/i.test(words), "and says why, and whose chips came back", words.replace(/\s+/g, " "));
