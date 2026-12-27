@@ -193,7 +193,7 @@ export function Table(p: TableProps) {
           ))}
           {/* It counts for nobody: said across the two of them. */}
           {told && right == null && told.fact && (
-            <span className="tb-tag pointer-events-none absolute left-1/2 top-9 z-10 block" style={delay(TOLD.tag)}>
+            <span className="tb-tag pointer-events-none absolute left-1/2 top-[50px] z-10 block" style={delay(TOLD.tag)}>
               <b data-table-fact className="type-caption block -translate-x-1/2 whitespace-nowrap bg-white px-3 pb-1 pt-1.5 text-body text-[#0b0e15]">
                 {told.fact}
               </b>

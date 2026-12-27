@@ -374,9 +374,10 @@ const betsIn = async (w) =>
 function sumOf(bets, plan, settles, who, moment) {
   let bank = 200;
   for (const c of bets) {
-    const x = plan.find((y) => y.id === c.play);
     const a = c.said?.[who];
-    const end = settles(x);
+    // By the question that was asked: the phone's own (its season's numbers are its own), and not always the one this file would have at that break (2026-12-27: Purdy to 200, and McBride or
+    // McCaffrey, both at the end of the 1st).
+    const end = settles({ id: c.play, make: c.make });
     if (!a?.bet || end.at > moment || end.answer === "off") continue;
     const pc = c.make.odds[a.answer];
     bank += a.answer === end.answer ? Math.round((a.bet * (100 - pc)) / pc) : -a.bet;
