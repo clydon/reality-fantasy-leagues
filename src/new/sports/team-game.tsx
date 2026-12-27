@@ -4,6 +4,7 @@ import { ChevronRight, Play } from "lucide-react";
 import { goingIn, underWay, type TeamRead, type TeamUnder } from "@/lib/sports/team-game";
 import { useMatchup, useMatchupGame } from "../data";
 import { FitFirst, FitLine } from "../ui/fit-line";
+import { OLD, STEP } from "./catching-up";
 import { PickFaces, Score, SideGround, useCard, When, type CardProps } from "./game-card";
 import { useHideSports } from "./scores";
 import { HeldCover } from "./shield";
@@ -49,7 +50,7 @@ export function TeamGame(p: CardProps & { /** Your teams' ids in it. */ yours: s
             </span>
             {!c.hidden && (
               <span className={`${PANE} gap-[3px] leading-tight`}>
-                <b data-team-head className="block min-w-0 text-row font-bold">
+                <b data-team-head className={`block min-w-0 text-row font-bold ${STEP} ${c.old ? OLD : ""}`}>
                   {read ? <FitFirst>{read.head ?? ["Going in"]}</FitFirst> : waiting ? <Wait className="h-[15px] w-4/5" /> : null}
                 </b>
                 <span aria-hidden className="grid h-[16px] items-end gap-x-1.5 font-semibold text-muted-foreground" style={cols}>
@@ -84,10 +85,10 @@ export function TeamGame(p: CardProps & { /** Your teams' ids in it. */ yours: s
                       </span>
                     )}
                   </span>
-                  <Score side={side} className="text-num-lead" />
+                  <Score side={side} old={c.old} className="text-num-lead" />
                 </span>
                 {!c.hidden && (
-                  <span data-team-stats={side.x.id} className={`${PANE} h-full justify-center gap-[3px]`}>
+                  <span data-team-stats={side.x.id} className={`${PANE} h-full justify-center gap-[3px] ${STEP} ${c.old ? OLD : ""}`}>
                     {waiting ? (
                       <>
                         <Wait className="h-[18px] w-full" />
@@ -117,7 +118,7 @@ export function TeamGame(p: CardProps & { /** Your teams' ids in it. */ yours: s
           </span>
           {/* What they did to each other last, and the way to the rest. The same height whatever there is to say. */}
           <span className="flex h-10 items-center gap-2 pl-3 pr-2 text-detail">
-            <span data-team-foot className="min-w-0 flex-1 font-semibold">
+            <span data-team-foot className={`min-w-0 flex-1 font-semibold ${STEP} ${c.old ? OLD : ""}`}>
               {read?.foot ? <FitFirst>{read.foot}</FitFirst> : null}
             </span>
             <span className="flex flex-none items-center gap-0.5 font-semibold text-muted-foreground">

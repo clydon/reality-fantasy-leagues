@@ -9,6 +9,7 @@ import { teamBg, teamInk } from "@/lib/sports/team-badge";
 import { NavLink } from "../../nav";
 import { paths } from "../../routes";
 import { useTeamPicture } from "../../ui/team-pictures";
+import { OLD, STEP } from "../../sports/catching-up";
 import { colourField } from "../../sports/team-field";
 import { phoneSize } from "./parts";
 import { bandName, bandsIn, marksIn, underDoor } from "./shares";
@@ -80,7 +81,7 @@ function bandsOf(c: LeagueChannel) {
 }
 /** One team on a band: the couch's picture of it, and its letters. With none (nobody's put one up, or whoever's looking is on no couch) the mark would be those
  *  same letters, so it's the team's name instead, once. Its score under that, where there's the height. */
-function BandSide({ t, h, home, yours }: { t: Match["home"]; h: number; home?: boolean; /** The side I've said, on a week's picks: it's lit, and the other stands back. */ yours?: string | null }) {
+function BandSide({ t, h, home, yours, old = false }: { /** Its score's too old to be read as now. */ old?: boolean; t: Match["home"]; h: number; home?: boolean; /** The side I've said, on a week's picks: it's lit, and the other stands back. */ yours?: string | null }) {
   const low = h < 72;
   const picture = useTeamPicture(t.key);
   const end = home ? "flex-row-reverse" : "";
@@ -95,7 +96,7 @@ function BandSide({ t, h, home, yours }: { t: Match["home"]; h: number; home?: b
             {t.name}
           </b>
         )}
-        {t.score != null && <span className={`type-score ${low ? "text-row" : "text-num"}`}>{t.score}</span>}
+        {t.score != null && <span className={`type-score ${STEP} ${old ? OLD : ""} ${low ? "text-row" : "text-num"}`}>{t.score}</span>}
       </span>
     </span>
   );
@@ -113,9 +114,9 @@ export function Bands({ c }: { c: LeagueChannel }) {
         <span key={m.id} className="absolute inset-x-0 flex items-center gap-2 overflow-hidden px-4" style={at(k)}>
           <Half m={m} />
           {m.yours && <span className={`absolute top-0 h-[3px] w-1/2 bg-white ${m.yours === m.away.id ? "left-0" : "right-0"}`} />}
-          <BandSide t={m.away} h={h} yours={m.yours} />
+          <BandSide t={m.away} h={h} yours={m.yours} old={m.old} />
           <b className="relative flex-none rounded-[3px] bg-[rgba(6,8,12,.62)] px-2 py-1 text-body-small font-bold text-white">{shortState(m)}</b>
-          <BandSide t={m.home} h={h} yours={m.yours} home />
+          <BandSide t={m.home} h={h} yours={m.yours} old={m.old} home />
         </span>
       ))}
     </span>

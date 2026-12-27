@@ -4,6 +4,8 @@
 //
 //   node scripts/dev-test/schedule-copy.js --db=<local copy> --out=<dir> [--who=1] [--only=before,during] [--width=412] [--height=760]
 //        [--tap='[data-lobby-row]']      a third picture: what a tap on the first of these opens (here, who to watch along with)
+//        [--away]                        each once more, back after two minutes in another app (BACKLOG 1104): <name>-back as the phone's line is still coming up, and
+//                                        <name>-now once it's answered. The old clock is never on the page in between, nothing moves, and a held score never shows
 //
 // The situations are SITUATIONS below: the league, the hour it is on the phone, the teams followed, scores held or not, and what else is on the page (a lobby,
 // somebody watching, talk, a game to join). Two pictures each, the first view and the whole page; a line each says how tall the page and its games are, and
@@ -57,6 +59,10 @@ const SITUATIONS = {
   nhl: { league: NHL, at: "2026-12-26T17:00:00-05:00", follow: [VGK] },
   soccer: { league: EPL, at: "2026-12-26T11:20:00-05:00", follow: [] },
   "before-360": { league: NFL, at: WED, width: 360 },
+  // (Not a Schedule: the same games where they stand on Home, on the channel of a team that's playing, and on the league's own page with the couch watching.)
+  home: { league: NFL, at: EARLY, page: "/home", follow: "on" },
+  "home-held": { league: NFL, at: EARLY, page: "/home", follow: "on", held: true },
+  us: { league: NFL, at: EARLY, page: "/league/football/nfl/games", busy: true },
   "during-360": { league: NFL, at: EARLY, width: 360 },
   "nba-360": { league: NBA, at: "2026-12-26T19:20:00-05:00", follow: [POR], width: 360 },
   "nhl-360": { league: NHL, at: "2026-12-26T17:00:00-05:00", follow: [VGK], width: 360 },
@@ -138,9 +144,14 @@ function matchupOf(game, g) {
 // ---------- the reads, changed on their way in ----------
 
 function changes(sit, me, others) {
-  const now = Date.parse(sit.at);
-  const games = new Map();
+  let now = Date.parse(sit.at);
+  // (Home's first games come with its own read, so its week's known before the page asks.)
+  const games = new Map((sit.week ?? []).map((g) => [g.id, played(g, now)]));
   const one = (at, body) => {
+    if (at.startsWith("/api/sports/week") && !body.days) {
+      const known = [...games.values()].filter((g) => new URL(at, BASE).searchParams.get("events")?.split(",").includes(g.id));
+      return { ...body, games: known.map((g) => ({ ...body.games.find((x) => x.id === g.id), id: g.id, state: g.state, final: g.final, called: null, line: null, clock: g.clock, sides: g.sides })) };
+    }
     if (at.startsWith("/api/sports/week")) return { ...body, days: body.days.map((d) => ({ ...d, games: d.games.map((g) => (games.set(g.id, played(g, now)), games.get(g.id))) })) };
     if (at.startsWith("/api/me/profile")) return sit.held === undefined ? { ...body, hideSportsScores: false, ownScores: undefined } : { ...body, hideSportsScores: sit.held, ownScores: undefined };
     if (at.startsWith("/api/sports/held")) return { ...body, shown: [] };
@@ -149,11 +160,13 @@ function changes(sit, me, others) {
     if (at.startsWith("/api/sports/places")) return { places: [] };
     if (at.startsWith("/api/sports/now")) {
       const g = games.get(new URL(at, BASE).searchParams.get("event"));
-      return g?.state === "in" ? { status: "in", final: false, ...g.clock, clock: g.clock.display, scores: Object.fromEntries(g.sides.map((s) => [s.id, Number(s.score)])), possession: null, down: null, asOf: new Date(now).toISOString() } : body;
+      // (Asked before the week was in: no answer yet, never the real game's.)
+      if (!g || g.state === "pre") return null;
+      return { status: g.state, final: g.final, period: null, detail: null, half: false, ...g.clock, clock: g.clock?.display ?? null, scores: Object.fromEntries(g.sides.map((s) => [s.id, Number(s.score)])), possession: null, down: null, asOf: new Date(now).toISOString() };
     }
     if (at.startsWith("/api/sports/matchup/game")) {
       const g = games.get(new URL(at, BASE).searchParams.get("event"));
-      return g && body.game ? { ...body, game: matchupOf(body.game, g) } : body;
+      return g && body.game ? { ...body, game: matchupOf(body.game, g) } : null;
     }
     if (sit.busy) {
       const on = [...games.values()].filter((g) => g.state === "in");
@@ -169,7 +182,13 @@ function changes(sit, me, others) {
     }
     return body;
   };
-  return (at, body) => (at.startsWith("/api/screen") ? { ...body, parts: body.parts.map(([p, s, b]) => [p, s, s === 200 ? one(p, b) : b]) } : one(at, body));
+  const all = (at, body) => (at.startsWith("/api/screen") ? { ...body, parts: body.parts.map(([p, s, b]) => [p, s, s === 200 ? one(p, b) : b]) } : one(at, body));
+  /** Two minutes on, and every game with it. */
+  all.later = (ms) => {
+    now += ms;
+    for (const [id, g] of games) games.set(id, played({ ...g, final: false, state: "in" }, now));
+  };
+  return all;
 }
 
 /** What a machine can see is wrong on the page. */
@@ -218,6 +237,12 @@ const faults = () => {
       if (only.length && !only.includes(name)) continue;
       const width = sit.width ?? W0;
       const like = teams.rows[0];
+      if (sit.follow === "on") {
+        const r = await fetch(`${BASE}/api/sports/week?part=schedule&from=${sit.at.slice(0, 10)}&also=${encodeURIComponent(sit.league)}`, { headers: { cookie: `better-auth.session_token=${value}` } }).then((x) => x.json());
+        sit.week = r.days.flatMap((d) => d.games);
+        const g = sit.week.find((x) => x.league === sit.league && played(x, Date.parse(sit.at)).state === "in");
+        sit.follow = g ? [{ ...g.sides[1], league: g.league, name: g.sides[1].name ?? g.sides[1].short }] : null;
+      }
       await follow(me.id, sit.follow && like ? [...teams.rows.filter((t) => t.league !== sit.league), ...sit.follow.map((t, i) => ({ ...like, league: t.league, team_id: t.id, name: t.name, short: t.short, abbreviation: t.abbreviation, color: t.color, logo: null, my_team: i === 0 }))] : teams.rows);
       const b = await open({ width, height: H, motion: "reduce", worker: false });
       const p = b.page;
@@ -230,25 +255,33 @@ const faults = () => {
           const off = at - Real.now();
           class Then extends Real {
             constructor(...a) {
-              super(...(a.length ? a : [Real.now() + off]));
+              super(...(a.length ? a : [Then.now()]));
             }
             static now() {
-              return Real.now() + off;
+              return Real.now() + off + (window.__gone ?? 0);
             }
           }
           window.Date = Then;
         }, Date.parse(sit.at));
+        let hung = null;
         const change = changes(sit, { id: me.id, name: me.name.split(" ")[0] }, people.filter((x) => x.id !== me.id).map((x) => ({ id: x.id, name: x.name.split(" ")[0] })));
         await p.route("**/api/**", async (r) => {
           const at = r.request().url().replace(BASE, "");
+          // The phone's line, not up yet: nothing asked is answered.
+          if (hung) return void hung.push(r);
           if (r.request().method() !== "GET" || !/^\/api\/(screen|sports|me\/profile|couches\/[^/]+\/games)/.test(at)) return r.continue();
           const a = await r.fetch().catch(() => null);
           if (!a) return r.abort();
           const body = a.ok() || /lobbies/.test(at) ? await a.json().catch(() => null) : null;
-          return body || /lobbies/.test(at) ? r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(change(at, body ?? { open: false, games: [] })) }) : r.fulfill({ response: a });
+          if (!body && !/lobbies/.test(at)) return r.fulfill({ response: a });
+          const made = change(at, body ?? { open: false, games: [] });
+          return made ? r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(made) }) : r.abort();
         });
-        await p.goto(`${BASE}/league/${sit.league}/schedule`, { waitUntil: "load" });
-        await p.locator("[data-game-card]").first().waitFor({ timeout: 60000 });
+        await p.goto(`${BASE}${sit.page ?? `/league/${sit.league}/schedule`}`, { waitUntil: "load" });
+        const LIVE = sit.page === "/home" ? "[data-channels]" : sit.page ? "[data-fields]" : "[data-game-card]";
+        await p.locator(LIVE).first().waitFor({ timeout: 60000 });
+        // (The one it's on already is a way into the matchup.)
+        if (sit.page === "/home" && !(await p.locator("[data-channel]").first().getAttribute("data-channel"))?.startsWith("team:")) await p.locator('[data-tile^="team:"]').first().click({ timeout: 20000 }).catch(() => console.log("     no team on Home"));
         let was = "";
         for (let still = 0, end = Date.now() + 25_000; Date.now() < end && still < 3; await p.waitForTimeout(400)) {
           const is = await p.evaluate(() => `${document.querySelectorAll('[aria-busy="true"], [data-league-scores] .animate-pulse:not([class*=rounded-full])').length}|${[...document.images].filter((i) => !i.complete).length}|${document.body.innerText}`);
@@ -256,6 +289,35 @@ const faults = () => {
           was = is;
         }
         await p.screenshot({ path: path.join(OUT, `${name}.png`) });
+        if (args.includes("--away")) {
+          /** What says how a game stands, and where each is, for whether anything moved. */
+          const seen = () => p.evaluate((sel) => ({ text: [...document.querySelectorAll(sel)].map((e) => e.innerText).join("\n"), says: document.querySelectorAll("[data-catching-up]").length, at: [...document.querySelectorAll(`${sel}, [data-card-side], [data-league], [data-big], [data-between]`)].map((e) => ((r) => [r.x, r.y, r.width, r.height].map(Math.round).join())(e.getBoundingClientRect())).join(" ") }), LIVE);
+          const clocks = (t) => t.match(/\b\d{1,2}:\d\d\b(?! ?[AP]M)/g) ?? [];
+          await p.waitForTimeout(1500);
+          const before = await seen();
+          hung = [];
+          const turn = (state, gone) => p.evaluate(([s, ms]) => { window.__gone = ms; Object.defineProperty(document, "visibilityState", { configurable: true, get: () => s }); Object.defineProperty(document, "hidden", { configurable: true, get: () => s === "hidden" }); document.dispatchEvent(new Event("visibilitychange", { bubbles: true })); }, [state, gone]);
+          await turn("hidden", 0);
+          await p.waitForTimeout(500);
+          await turn("visible", 130_000);
+          await p.waitForTimeout(450);
+          const back = await seen();
+          await p.screenshot({ path: path.join(OUT, `${name}-back.png`) });
+          change.later(130_000);
+          const asked = hung.length;
+          const waiting = hung;
+          hung = null;
+          for (const r of waiting) void (async () => { const a = await r.fetch().catch(() => null); const b_ = a?.ok() ? await a.json().catch(() => null) : null; const made = b_ && change(r.request().url().replace(BASE, ""), b_); await (made ? r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(made) }) : r.abort()).catch(() => {}); })();
+          await p.waitForFunction(() => !document.querySelector("[data-catching-up]"), null, { timeout: 20000 }).catch(() => {});
+          await p.waitForTimeout(700);
+          const now = await seen();
+          await p.screenshot({ path: path.join(OUT, `${name}-now.png`) });
+          const [c0, c1, c2] = [before, back, now].map((x) => clocks(x.text));
+          const told = !sit.held;
+          const off = [told && !c0.length && "no clock before", told && !back.says && "it didn't say it's catching up", c1.length && `old clocks on the page: ${c1.slice(0, 4)}`, told && !c2.length && "no clock after", told && c2.join() === c0.join() && "the clock never moved on", now.says && "still catching up", back.at !== before.at && "something moved going", now.at !== before.at && "something moved coming", !told && (back.says || c0.length || c2.length) && "a held game says something"].filter(Boolean);
+          bad += off.length;
+          console.log(`${off.length ? "LOOK" : "ok  "} ${name}, back after two minutes: ${c0.slice(0, 3).join(" ")} -> ${back.says} catching up, ${asked} asked at once -> ${c2.slice(0, 3).join(" ")}${off.length ? ` | ${off.join(" | ")}` : ""}`);
+        }
         const tap = arg("tap", "").replace(/^['"]|['"]$/g, "");
         if (tap && (await p.locator(tap).count())) {
           await p.locator(tap).first().click();

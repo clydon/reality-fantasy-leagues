@@ -6,6 +6,7 @@ import {
   callOffers,
   carries,
   closesAtMs,
+  sayFromMs,
   countSoFar,
   decisionOf,
   DEFAULT_SPAN_MIN,
@@ -605,7 +606,7 @@ export async function actOnCall(user: SessionUser, seasonId: string, couchId: st
     const said = words(body.said, 80);
     if (!(row.ask.answers === "people" ? (await castAt(seasonId, n)).people : row.ask.options).includes(said)) throw new HttpError(400, "That isn't one of its answers");
     const at = Math.min(msParam(body.at, "at"), aired);
-    if (at < closesAtMs(call)) throw new HttpError(409, "It's still open: say what happened once it's closed");
+    if (at < sayFromMs(call)) throw new HttpError(409, call.ended ? "It hasn't come up where you are yet" : "It's still open: say what happened once it's closed");
     // The latest said counts (decisionOf): from when the thumb came down, so one that waited for a signal isn't the last word over what's been
     // said since.
     await pool.query(
@@ -660,6 +661,10 @@ export async function actOnCall(user: SessionUser, seasonId: string, couchId: st
     await db.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`late:${user.id}:${seasonId}:${n}`]);
     const { rows: lates } = await db.query("SELECT count(*)::int AS n FROM show_call_answers a JOIN show_calls c ON c.id = a.call_id WHERE a.user_id = $1 AND c.season_id = $2 AND c.episode = $3 AND a.late_at IS NOT NULL AND a.call_id <> $4", [user.id, seasonId, n, callId]);
     const late = came(lates[0].n) === "late";
+    // Ended while this was on its way in: what happened can be said from that moment, so nothing's answered after it. (Held till this is in: an end waits its turn.)
+    const { rows: still } = await db.query<{ ended_at: string | null }>("SELECT ended_at FROM show_calls WHERE id = $1 FOR SHARE", [callId]);
+    if (!still.length) throw new HttpError(404, "Call not found");
+    if (still[0].ended_at) throw new HttpError(409, before ? "It's closed" : "It's closed at your point");
     // (Looked at again: the other phone's may have come in since.)
     if (newer(await mineOn(db))) return;
     // When it was given, so the newer of two from two phones is known.
