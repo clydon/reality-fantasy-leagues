@@ -9,7 +9,7 @@
 //     History;
 //   - first run's save for a waiting account (its follows, where it is, never past what's aired; the new design's
 //     cookie), and everything else refused while it waits (a couch, a join in approve mode);
-//   - an email sign-up: no session until it's verified, then signed in.
+//   - an email sign-up: in at once, its address still to confirm.
 //   In a real browser at --width (390 by default), signed out: the landing (its sections, Sign in, a show tile starting
 //   first run with that show picked, Join with a code to the invite), first run (the wall, search, the step-10 Preview
 //   for a show that isn't there, where you are with steppers, Save your shows with a username: no Google button without
@@ -149,13 +149,13 @@ const toastText = (page) => page.getByRole("status").last().innerText().catch(()
     // ---------- who gets in, and a waiting account ----------
     const ann = wi("ann");
     const made = await signUp(ann, `${ann}@example.invalid`);
-    check(made.status === 200 && made.body.user?.emailVerified === false && !made.body.token, "an email sign-up makes the account with no session until it's verified", JSON.stringify(made.body).slice(0, 160));
-    check((await signIn(ann)).status === 403, "it can't sign in before the link (EMAIL_NOT_VERIFIED)");
+    check(made.status === 200 && made.body.user?.emailVerified === false && !!made.body.token, "an email sign-up makes the account and signs it in, its address still to confirm", Object.keys(made.body).join());
+    check((await signIn(ann)).status === 200, "and it signs in again before its letter's opened");
     await pool.query(`UPDATE "user" SET "emailVerified" = true WHERE username = $1`, [ann]);
     check((await userOf(ann)).approved === false, "approve: it waits to get in");
     const A = await api({ user: ann, pass: PASSWORD });
     const meA = (await A.call("GET", "/api/me")).body;
-    check(meA.user?.approved === false, "once verified it signs in, waiting (GET /api/me approved: false)");
+    check(meA.user?.approved === false, "it signs in, waiting (GET /api/me approved: false)");
     const fr = await A.call("POST", "/api/me/first-run", { follows: [{ seasonId: on, seenThrough: 3 }, { seasonId: soon, seenThrough: 2 }, { seasonId: "nope" }], ui: "new" });
     check(fr.status === 200 && fr.body.saved === 2, "a waiting account saves first run's shows", JSON.stringify(fr));
     const follows = (await pool.query(`SELECT season_id, seen_through, following, private FROM show_follows WHERE user_id = $1`, [(await userOf(ann)).id])).rows;

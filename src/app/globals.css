@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "../new/sports/midgame/table.css";
 
 /* The type scale (DESIGN.md typography; the design-system proof, 2026-12-07): named steps for text, so a size changes in one place
    for everything that uses it (`text-detail`, not `text-[13px]`). `row` (15px: a row's title, a button's label) isn't in DESIGN.md

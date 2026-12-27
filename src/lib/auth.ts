@@ -76,8 +76,8 @@ export const auth = betterAuth({
       approved: { type: "boolean", defaultValue: false, input: false },
     },
   },
-  // A username-only account (no real email -- see no-email.ts) has nothing to verify and could
-  // never satisfy requireEmailVerification below, so it's created pre-verified. Applies to every
+  // A username-only account (no real email -- see no-email.ts) has nothing to confirm and never
+  // could, so it's created confirmed. Applies to every
   // creation path (signup, admin-created users) since this runs at the adapter level. An account
   // made with Google keeps Google's word on its email. With sign-ups open (the desk's Who gets in),
   // it's approved as it's made.
@@ -118,10 +118,11 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 8,
-    // Real transactional email is wired up now (Resend) -- see sendVerificationEmail below and
-    // db/migrations/0059_backfill_email_verified.sql, which grandfathers in every account that
-    // existed before this was turned on.
-    requireEmailVerification: true,
+    // An email's optional here (for a password that's forgotten), so one that isn't confirmed yet keeps nobody out: while this was on, giving one
+    // shut the door on you till its letter came, and leaving it blank let you straight in (somebody was stuck at it, 2026-12-27). What an address
+    // on its own may do still waits until it's confirmed: claim an invite that was sent to it (server/invites.ts). Before Google sign-in goes on:
+    // it joins a Google account to one here with the same email, so one that was never confirmed has to be put right first (docs/BACKLOG.md).
+    requireEmailVerification: false,
     // Set from an email: every phone that was signed in is out, since it may be somebody getting another person out of their account. This one signs
     // in after (server/new-password.ts). Changed in Settings, knowing the old one, the others stay.
     revokeSessionsOnPasswordReset: true,
@@ -143,8 +144,8 @@ export const auth = betterAuth({
   },
   emailVerification: {
     sendOnSignUp: true,
-    // Defaults to off: without it, clicking the emailed link verifies the account but leaves them
-    // right back at the sign-in form with no session, which reads as the link having done nothing.
+    // Defaults to off: without it, the emailed link opened on another phone confirms the address but leaves them
+    // at the sign-in form with no session, which reads as the link having done nothing.
     autoSignInAfterVerification: true,
     async sendVerificationEmail({ user, url }) {
       // Pre-verified by the databaseHooks above -- this shouldn't fire for one, but matches
@@ -154,7 +155,7 @@ export const auth = betterAuth({
         to: user.email,
         subject: "Confirm your email",
         ...letter({
-          lines: [`Hi ${user.name},`, "One tap and you’re in."],
+          lines: [`Hi ${user.name},`, "You’re in already. This tells us the address is yours, for the day you forget your password."],
           button: "Confirm my email",
           url,
           small: ["Didn’t make an account at Game Your Show? Leave this, and nothing happens."],
@@ -189,11 +190,18 @@ export async function sendAuthEmail({ to, subject, text, html }: { to: string; s
   }
   const { Resend } = await import("resend");
   const resend = new Resend(process.env.RESEND_API_KEY);
-  await resend.emails.send({
+  const { error } = await resend.emails.send({
     from: process.env.AUTH_EMAIL_FROM || "onboarding@resend.dev",
     to,
     subject,
     text,
     ...(html ? { html } : {}),
   });
+  // It answers with what went wrong and throws nothing. Unread, a letter that never left was nobody's to know of; now it's in the log (without the address), and
+  // whoever sent it knows.
+  if (error) {
+    const why = `${error.name}: ${String(error.message).replace(/[^\s@<("']+@[^\s>)"',]+/g, "an address")}`;
+    console.error(`[email] "${subject}" wasn't sent (${why})`);
+    throw new Error(why);
+  }
 }

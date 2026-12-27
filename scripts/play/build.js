@@ -106,7 +106,8 @@ async function styles(files, js, own) {
   const tailwind = require("@tailwindcss/postcss");
   const from = path.join(ROOT, "src", "app", "globals.css");
   const read = (f) => fs.readFileSync(f, "utf8");
-  const app = read(from).replace(/^@import .*$/gm, "");
+  // (The table's own, which globals.css brings in for the app.)
+  const app = `${read(from).replace(/^@import .*$/gm, "")}\n${read(path.join(ROOT, "src", "new", "sports", "midgame", "table.css"))}`;
   const sources = files.map((f) => `@source "${f.replace(/\\/g, "/")}";`).join("\n");
   const css = `@import "tailwindcss" source(none);\n${sources}\n${app}\n${read(path.join(PLAY, "motion.css"))}\n${[path.join(PLAY, "play.css"), ...own].map(read).join("\n")}`;
   const out = await postcss([tailwind({ base: ROOT, optimize: { minify: true } })]).process(css, { from });

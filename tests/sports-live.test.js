@@ -354,6 +354,56 @@ test("asking: once at the start, then not until the game's start; every 15 s (±
   assert.ok(fetch.asked.every((t, i) => i === 0 || t > fetch.asked[i - 1]), "one ask at a time");
 });
 
+test("back after a while: what was in the air is dropped, the page is told it's old, and it's asked again after 1, 2 and 3 seconds", async () => {
+  const s = load("nba-");
+  const sport = sportFor(s);
+  const b = bounds(s);
+  const vt = virtual(b.first + 36 * MIN);
+  const replay = replayFetch(s, vt, sport);
+  let [visible, hang, begun] = [true, null, 0];
+  const fetch = (url) => (hang ? new Promise((r) => hang.push(() => r(replay(url)))) : replay(url));
+  const told = [];
+  const g = new LiveGame({ sport, league: "basketball/nba", event: "1", every: 10_000, fetch, now: vt.now, setTimer: vt.setTimer, clearTimer: vt.clearTimer, visible: () => visible, random: () => 0.5, again: () => begun++, onChange: (x) => told.push(x.isOld()) });
+  g.start();
+  await vt.settle();
+  assert.deepEqual([g.status, g.isOld(), g.freshAt], ["in", false, vt.now()]);
+  // An ask out as the phone's put down, for two minutes.
+  hang = [];
+  await vt.advance();
+  const had = g.plays;
+  visible = false;
+  g.visibilityChanged();
+  vt.set(vt.now() + 2 * MIN);
+  visible = true;
+  const late = hang;
+  hang = null;
+  replay.down = true;
+  g.visibilityChanged();
+  assert.deepEqual([begun, told.at(-1), g.isOld(), g.isOld(g.freshAt + 5_000)], [1, true, true, false], "old, but not for a clock that far behind");
+  await vt.settle();
+  late.forEach((f) => f());
+  await vt.settle();
+  assert.equal(g.plays, had, "what was in the air brings nothing");
+  const waits = [vt.timers[0].ms];
+  for (let i = 0; i < 2; i++) await vt.advance(), waits.push(vt.timers[0].ms);
+  assert.deepEqual([waits, vt.timers.length, g.failing], [[1000, 2000, 3000], 1, false]);
+  replay.down = false;
+  await vt.advance();
+  assert.deepEqual([g.isOld(), g.catching, g.failures, vt.timers[0].ms], [false, false, 0, 10_000]);
+  assert.ok(g.plays.length > had.length);
+  // A few seconds away: as it was.
+  visible = false;
+  g.visibilityChanged();
+  vt.set(vt.now() + 4_000);
+  visible = true;
+  g.visibilityChanged();
+  assert.deepEqual([begun, vt.timers[0].ms, g.isOld()], [1, 6_000, false]);
+  // Nothing coming while it's looked at: old by the same rule.
+  replay.down = true;
+  for (let i = 0; i < 2; i++) await vt.advance();
+  assert.equal(g.isOld(), true);
+});
+
 test("an answer behind what's had changes nothing: older plays, or 'in' after 'post'", () => {
   const s = load("nhl-401892582");
   const sport = sportFor(s);

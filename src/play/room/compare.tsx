@@ -12,6 +12,13 @@ export const heightOfCompare = (rows: number) => LEAD + ROW * (rows - 1) + FOOT;
 /** How many of them there's room for, the one that was asked always. */
 export const fitOf = (space: number) => Math.max(1, 1 + Math.floor((space - LEAD - FOOT) / ROW));
 
+/** A team's color as a bar; one that's black or grey (the Raiders) is near white, or his would look like the other's. */
+const barOf = (c: string | null | undefined) => {
+  const hex = c?.replace("#", "") ?? "";
+  const rgb = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return Math.max(...rgb) - Math.min(...rgb) >= 24 ? teamField(hex, "lit") : "#dfe4ee";
+};
+
 export interface NextUp {
   /** You're one of those it's waiting for, and whether you've tapped. */
   may: boolean;
@@ -34,7 +41,7 @@ export function Compare({ rows, colours, next }: { rows: Compared[]; /** The two
                 <span aria-hidden className={`flex gap-[3px] ${i ? "mt-[5px]" : "mt-2"}`}>
                   {r.v.map((v, k) => (
                     <span key={k} className={`flex min-w-0 flex-1 bg-white/10 ${k ? "" : "justify-end"} ${i ? "h-[5px]" : "h-2.5"}`}>
-                      <i className="gl-grow block h-full" style={{ width: `${(v / most) * 100}%`, background: r.better === k || r.better == null ? teamField(colours[k]?.replace("#", ""), "lit") : "rgba(255,255,255,.34)", transformOrigin: k ? "0 0" : "100% 0", animationDelay: `${220 + i * 90}ms` }} />
+                      <i className="gl-grow block h-full" style={{ width: `${(v / most) * 100}%`, background: r.better === k || r.better == null ? barOf(colours[k]) : "rgba(255,255,255,.34)", transformOrigin: k ? "0 0" : "100% 0", animationDelay: `${220 + i * 90}ms` }} />
                     </span>
                   ))}
                 </span>

@@ -8,9 +8,12 @@
 import { bestCalls, opened, promptNow, promptsOf, SAME_BREAK_MS, SETTLE_MS, type CallPrompt, type PromptIn } from "../lib/sports/call-prompt";
 import { countOf, standingOf, type Standing } from "../lib/sports/call-view";
 import { fits, ledgerOf, START, TAP, tableOf, type Bet, type NightRow, type PointAnswer, type PointCall } from "../lib/sports/call-points";
+import { OLD_MS } from "../lib/sports/live";
 import type { ProjectedPlayer } from "../lib/sports/projections";
 import type { Play } from "../lib/sports/sport";
+import { HOME_MS } from "../new/sports/midgame/told";
 import { answerOf, COMPUTERS, type Computer } from "./computers";
+import type { DayClock } from "./espn";
 import { inputOf, type Facts } from "./facts";
 
 export const YOU = "you";
@@ -56,7 +59,8 @@ export interface Up {
 
 /** How long each is up. Played back nothing's hurrying anyone, so a question has longer. */
 const ASK_MS = { live: 25_000, back: 40_000 };
-/** Yours to change, then everyone's. */
+/** Yours to change, then everyone's. The computers' come down this far apart. */
+const BOT_MS = 480;
 const MINE_MS = 3_000;
 const CLOSED_MS = 3_400;
 const RESULT_MS = 4_600;
@@ -97,6 +101,10 @@ export class Alone {
   skipping = false;
   /** A finger or the focus is on the question, since then: its time waits. */
   protected heldAt: number | null = null;
+  /** When yours went on the one that's up: the computers' come down after it. */
+  protected placedAt: { key: string; at: number } | null = null;
+  /** How many of theirs were down, and whether what it did is in everybody's points yet, as the screen was last drawn. */
+  private drawnAs = "";
   /** What the next tap puts on it. */
   bet = TAP;
   /** The game's over, live: its last play is in. */
@@ -204,6 +212,30 @@ export class Alone {
     this.tick(o.now);
     this.touch();
   }
+  /** The clock by the day's scores, the last time they had it. */
+  private day: DayClock | null = null;
+  hear(c: DayClock) {
+    this.day = c;
+    this.touch();
+  }
+  /** How many seconds your television's behind: nobody's, alone. */
+  get behind(): number {
+    return 0;
+  }
+  /** Live, and the plays here are too old to be read as now: back after a while with nothing fresh yet, or in a dead zone. By how old they are, however you came to it. */
+  old(now: number): boolean {
+    const at = this.facts.freshAt;
+    return this.mode === "live" && !this.over && !this.off && this.plays.length > 0 && at != null && now - this.behind * 1_000 - at > OLD_MS;
+  }
+  /** The day's scores' clock, when it's further on than the plays'. Never for a television that's behind: its seconds were set by when the plays get here, and this gets here before them. */
+  ahead(now: number): DayClock | null {
+    const [d, last] = [this.day, this.plays[this.plays.length - 1]];
+    if (!d || !last || this.behind || this.mode !== "live" || this.over || this.off) return null;
+    // Too old itself only once the plays are too: dropped any sooner, the clock would go back to theirs.
+    if (now - d.at > OLD_MS && this.old(now)) return null;
+    const gone = (period: number, clock: string | null, ended: boolean) => period * 900 - (ended ? 0 : ((m) => (m ? Number(m[1]) * 60 + Number(m[2]) : 900))(/^(\d+):(\d\d)/.exec(clock ?? "")));
+    return gone(d.period, d.clock, !!d.between) > gone(last.period, last.clock, /^end/.test(last.kind)) ? d : null;
+  }
   learn(averages: ProjectedPlayer[]) {
     this.averages = averages;
   }
@@ -271,8 +303,32 @@ export class Alone {
     if (this.hiddenAt != null || this.awayFrom != null || this.finished) return false;
     const was = this.version;
     this.step(now);
+    this.moved(now);
     this.saved.seenAt = now;
     return this.version !== was;
+  }
+  /** The screen's drawn again as a chip comes down or goes home, not at the next second. */
+  protected moved(now: number) {
+    const sig = this.up ? `${this.up.key}:${this.up.phase === "result" ? this.telling(this.up.key, now) : this.landed(now).map((x) => `${x.who}${x.answer}${x.bet}`).join()}:${this.inAlready(now).length}` : "";
+    if (sig !== this.drawnAs) (this.drawnAs = sig), this.touch();
+  }
+  /** Being told, with its chips still on the table: what it did is in nobody's points till they've gone home (table.tsx plays it; told.ts has its times). */
+  protected telling(id: string, now: number): boolean {
+    const up = this.up;
+    return up?.phase === "result" && (up.key === id || !!up.also?.includes(id)) && now - up.since < (up.also?.length ? HOME_MS / 2 : this.skipping ? HOME_MS * 0.5 : HOME_MS);
+  }
+  /** What the computers say to the one that's up, worked out once: it's looked for ten times a second. */
+  private saidOnce: { key: string; all: PointAnswer[] } | null = null;
+  protected botsOn(a: Asked, bots: () => Computer[], now: number): PointAnswer[] {
+    if (this.saidOnce?.key !== a.q.id) this.saidOnce = { key: a.q.id, all: this.botsSay(bots(), a, this.calls(now)) };
+    return this.saidOnce.all;
+  }
+  /** What the others have on the one that's up, as far as this screen's got: nobody's till yours is, or its time's gone. */
+  landed(now: number): PointAnswer[] {
+    const [a, up] = [this.current, this.up];
+    if (!a || !up || up.phase === "ask") return [];
+    const all = this.botsOn(a, () => COMPUTERS, now);
+    return up.phase === "mine" ? all.slice(0, Math.floor((now - (this.placedAt?.key === up.key ? this.placedAt.at : up.since)) / BOT_MS)) : all;
   }
 
   protected step(now: number) {
@@ -430,6 +486,7 @@ export class Alone {
     const [a, up] = [this.current, this.up];
     if (!a || !up || (up.phase !== "ask" && up.phase !== "mine") || !this.answerable(a, now)) return;
     a.mine = { answer, bet: this.stake(now), t: Math.max(a.q.at, Math.round(this.moment(now))) };
+    if (this.placedAt?.key !== up.key) this.placedAt = { key: up.key, at: now };
     this.raise("mine", up.key, now, MINE_MS);
     this.tapped?.();
   }
@@ -494,12 +551,13 @@ export class Alone {
     for (const a of this.saved.asked) if (!a.mine && !a.told && a.gone && this.standing(a, now).answer) a.told = true;
   }
 
-  /** Every question so far with everyone's answers, as the points have it. One of yours whose result you haven't been told is still open. */
-  calls(now: number): PointCall[] {
+  /** Every question so far with everyone's answers, as the points have it. One of yours whose result you haven't been told is still open, and one
+   *  that's being told is till its chips are home. `all`: that one too (what it's about to say it did). */
+  calls(now: number, all = false): PointCall[] {
     const out: PointCall[] = [];
     for (const a of this.saved.asked) {
       const st = this.standing(a, now);
-      const known = st.answer && (a.told || !a.mine);
+      const known = st.answer && (a.told || !a.mine) && (all || !this.telling(a.q.id, now));
       const answers = this.botsSay(COMPUTERS, a, out);
       if (a.mine) answers.push({ who: YOU, name: "You", you: true, ...a.mine });
       out.push({ at: a.q.at, odds: a.q.odds, right: known ? [st.answer!] : null, off: !!known && st.answer === "off", settled: known ? (st.at ?? a.q.at) : null, answers });
@@ -529,13 +587,13 @@ export class Alone {
 
   /** What's kept, as it stands. */
   save(now: number): Saved {
-    this.saved.bank = ledgerOf(this.calls(now), YOU).bank;
+    this.saved.bank = ledgerOf(this.calls(now, true), YOU).bank;
     return this.saved;
   }
 
   /** Your bet on one, as it counts. */
   betOn(a: Asked, now: number): Bet | null {
-    return ledgerOf(this.calls(now), YOU).bets.get(this.saved.asked.indexOf(a)) ?? null;
+    return ledgerOf(this.calls(now, true), YOU).bets.get(this.saved.asked.indexOf(a)) ?? null;
   }
 
   /** Whoever else is playing. */
@@ -549,6 +607,11 @@ export class Alone {
   /** In a room, and nobody can hear this phone. */
   get dark() {
     return false;
+  }
+  /** Who's answered the one that's up, while it isn't said what: yours isn't on it yet. */
+  inAlready(now: number): { who: string; name: string; bot?: boolean }[] {
+    const up = this.up;
+    return up?.phase === "ask" ? COMPUTERS.slice(0, Math.floor((now - up.since) / 900)).map((c) => ({ who: c.id, name: c.name, bot: true })) : [];
   }
   /** In a room, who's still to answer. */
   thinking(now: number): { name: string }[] {

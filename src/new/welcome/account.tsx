@@ -1,12 +1,11 @@
 "use client";
 
 import { useState, type ComponentProps, type ReactNode } from "react";
-import { MailCheck } from "lucide-react";
 import { signIn } from "@/lib/auth-client";
 import { Btn } from "../ui/parts";
 
 // The parts of making an account and signing in (the form itself: you.tsx, sign-in.tsx): Continue with Google when its OAuth app is set up (no
-// keys, no button: way-in.ts googleOn), a field, Better Auth's words in ours, and the wait for an emailed link. Apple needs a paid developer
+// keys, no button: way-in.ts googleOn), a field, and Better Auth's words in ours. Apple needs a paid developer
 // account, so it isn't offered.
 
 const GOOGLE = (
@@ -85,21 +84,11 @@ export function authError(e: { code?: string; message?: string } | null | undefi
     case "INVALID_USERNAME_OR_PASSWORD":
     case "INVALID_EMAIL_OR_PASSWORD":
       return "That username or password isn't right.";
-    case "EMAIL_NOT_VERIFIED":
-      return "Verify your email first: the link is in your inbox.";
+    case "USER_ALREADY_EXISTS":
+    case "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL":
+      return "There's an account with that email already. Sign in, or ask for a new password.";
     default:
       return e?.message || fallback;
   }
 }
 
-/** The emailed link's wait: where it went, and that it comes back here signed in. */
-export function CheckEmail({ email, line }: { email: string; line: string }) {
-  return (
-    <div className="flex items-start gap-3 rounded-[4px] bg-card p-3.5" data-check-email role="status">
-      <MailCheck className="mt-0.5 size-6 flex-none text-good" aria-hidden />
-      <p className="type-body ">
-        Check <b className="break-all">{email}</b> for a link to confirm it. {line}
-      </p>
-    </div>
-  );
-}

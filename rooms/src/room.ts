@@ -89,7 +89,7 @@ interface Asking extends Asker {
   fans?: Want["level"];
 }
 interface Kept extends Call {
-  /** Everyone's answer, kept from the rest till it shuts. */
+  /** Everyone's answer: told as each comes (Call.yet), and all together as it shuts. */
   ans: Record<string, { a: string; b: number; t: number; late?: number }>;
   /** When it shuts whoever's in. */
   latest: number;
@@ -182,7 +182,7 @@ export class Room {
   toRead: { id: number; text: string }[] = [];
   /** There's a server of ours that reads Reddit (worker.ts: it has the key). */
   fans = false;
-  private nothing = () => ({ who: new Set<string>(), calls: new Set<string>(), lines: [] as Line[], unheard: [] as Line[], late: new Set<number>(), gone: [] as Line[], cheers: new Set<string>(), reddit: new Set<string>(), fans: [] as Reddit[], picks: null as Set<string> | null, meta: false, on: false, vote: false, asks: false, undo: false, quiz: false, ids: false, any: false, now: false });
+  private nothing = () => ({ who: new Set<string>(), calls: new Set<string>(), yet: new Map<string, Set<string>>(), lines: [] as Line[], unheard: [] as Line[], late: new Set<number>(), gone: [] as Line[], cheers: new Set<string>(), reddit: new Set<string>(), fans: [] as Reddit[], picks: null as Set<string> | null, meta: false, on: false, vote: false, asks: false, undo: false, quiz: false, ids: false, any: false, now: false });
   private news = this.nothing();
   /** Changed, and not worth writing down by itself: a public lobby's counts, and who's put their phone away. It's kept with whatever's next, and one that's
    *  lost with a sleep costs nobody anything (worker.ts says what a write costs). */
@@ -383,7 +383,9 @@ export class Room {
     this.news.any = true;
     this.loose.add("people");
   }
-  private tellCall(c: Kept) {
+  /** `by`: whose answer it's about. */
+  private tellCall(c: Kept, by?: string) {
+    if (by) this.news.yet.set(c.id, (this.news.yet.get(c.id) ?? new Set()).add(by));
     this.news.calls.add(c.id);
     this.touch("calls");
   }
@@ -394,7 +396,11 @@ export class Room {
   private pub = ({ id, name, face, animal, colour, came, late, line, since, behind, out, hush }: Person): Who => ({ id, name, face: faceOf({ id, face }), animal, colour, came, ...(late && { late }), line, since, ...(behind && { behind }), ...(out && { out }), ...(hush && { hush }) });
   /** As everybody else has them: whoever isn't heard isn't said to have come, either. */
   private pubTo = (p: Person, to: string | null): Who => ({ ...this.pub(p), ...(p.quiet && p.id !== to && { still: true as const }) });
-  private pubCall = ({ id, body, t, closes, shut, first, in: who, ans }: Kept): Call => ({ id, body, t, closes, ...(shut && { shut }), ...(first && { first }), in: who, ...(shut && { said: Object.entries(ans).map(([w, x]) => ({ who: w, answer: x.a, bet: x.b, t: x.t, ...(x.late && { late: x.late }) })) }) });
+  /** `only`: whose answers are news, of one that's still open. A hundred in, all of them each time one came would be half a megabyte a question on every phone. */
+  private pubCall = ({ id, body, t, closes, shut, first, in: who, ans }: Kept, only?: Set<string>): Call => {
+    const said = Object.entries(ans).filter(([w]) => shut || !only || only.has(w)).map(([w, x]) => ({ who: w, answer: x.a, bet: x.b, t: x.t, ...(x.late && { late: x.late }) }));
+    return { id, body, t, closes, ...(shut && { shut }), ...(first && { first }), in: who, ...(shut ? { said } : said.length > 0 && { yet: said }) };
+  };
   /** The one that's up, and what everyone said to the last; all of it for somebody who's just come in. `ids`: which they are, too. */
   private pubQuiz(all: boolean, ids = all): Partial<Quiz> | undefined {
     const q = this.s.quiz;
@@ -438,7 +444,7 @@ export class Room {
         me: p.id,
         you: { at: "in" },
         who: this.s.people.map((x) => this.pubTo(x, p.id)),
-        calls: this.s.calls.map(this.pubCall),
+        calls: this.s.calls.map((c) => this.pubCall(c)),
         lines: [...this.s.lines.filter((l) => !this.person(l.who)?.out), ...(this.s.unheard ?? []).filter((l) => l.who === p.id)].sort((a, b) => a.id - b.id),
         ...(this.s.picks && { picks: this.pubPicks(p.id, true) }),
         ...(this.s.reddit && { reddit: this.s.reddit }),
@@ -463,7 +469,7 @@ export class Room {
     if (n.who.size) o.who = this.s.people.filter((p) => n.who.has(p.id)).map((p) => this.pubTo(p, null));
     if (n.calls.size) {
       // Whole the first time, then only what's changed about it.
-      o.calls = this.s.calls.filter((c) => n.calls.has(c.id)).map((c) => (this.given.has(c.id) ? ({ ...this.pubCall(c), body: undefined } as unknown as Call) : this.pubCall(c)));
+      o.calls = this.s.calls.filter((c) => n.calls.has(c.id)).map((c) => ((x) => (this.given.has(c.id) ? ({ ...x, body: undefined } as unknown as Call) : x))(this.pubCall(c, n.yet.get(c.id) ?? new Set())));
       for (const id of n.calls) this.given.add(id);
     }
     if (n.lines.length) o.lines = n.lines;
@@ -1043,7 +1049,7 @@ export class Room {
     if (now > this.until(c, p) + GRACE_MS) return this.held(p, c, m, now, was);
     c.ans[p.id] = { a: m.a, b: m.b, t: now };
     if (!c.in.includes(p.id)) c.in.push(p.id);
-    this.tellCall(c);
+    this.tellCall(c, p.id);
     this.settleEarly(now);
   }
   /** Tapped in time, and held up by no signal. It counts for five minutes after, where that phone's connection was down as the question shut on it,

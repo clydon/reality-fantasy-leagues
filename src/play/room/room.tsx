@@ -408,7 +408,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
               // Live there's nothing to hurry on: who's here is a tap under the points, as it is for everybody.
               bar: host && m.game.mode === "back" ? <HostBar here={inIt.length} lost={who.filter((w) => seenOf(w, at).line === "lost").length} asks={s.asks.length} g={g} onPeople={() => setTab("here")} /> : undefined,
               // One that couldn't wait has the place to itself, on a phone without the height for both.
-              tile: half?.card && !(card && roomFor() < 710) ? { key: half.card.key, body: <HalfTile key={half.card.key} z={half.card} g={g} now={now} names={names} /> } : null,
+              tile: half?.card && !(card && roomFor() < 710) ? { key: half.card.key, wide: half.card.phase !== "title" && half.card.phase !== "crown", body: <HalfTile key={half.card.key} z={half.card} g={g} now={now} names={names} /> } : null,
               row: half?.row && <HalfRowLine key={s.quiz?.rounds?.length} row={half.row} names={names} me={s.me} onAnother={() => g.another()} />,
               column: <Column g={g} now={now} names={names} lines={lines} joined={joined} unsaid={link.unsaid} taps={link.held} crowned={half?.line ?? null} fans={reddit ? fans : null} onMan={(man) => setSheet2({ man })} onOne={(id, line) => id !== s.me && setOne({ id, line })} />,
               foot: (
