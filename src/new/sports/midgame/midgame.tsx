@@ -9,11 +9,12 @@ import { countOf, resultOf } from "@/lib/sports/call-view";
 import { Avatar } from "../../ui/bars";
 import { Chip, useChipMoves } from "../../ui/chip";
 import type { Side } from "../live-strip";
-import { factOf } from "./fact";
+import { factOf, whyWords } from "./fact";
+import { surname } from "@/lib/sports/matchup-game";
 import { Climb, headshotOf, Mark, NightTable, Plate, TimeLeft, toChange, Wins, kindOf } from "./parts";
 import { Table, type OnTable } from "./table";
 import { HOME_MS } from "./told";
-import { netOf, nightOf, pointOf, type MidItem, type MidStand, type Midgame, type Phase } from "./use-midgame";
+import { netOf, nightOf, pointOf, UP_MS, type MidItem, type MidStand, type Midgame, type Phase } from "./use-midgame";
 
 // A mid-game call on the watch along (docs/design-round/midgame-calls.md; the user, 2026-12-21: "Mid game calls, I'll take your recs"):
 // a graphic that slides out from under the field to ask, over the chat's oldest lines, and your games' row to watch it, a bar that
@@ -23,8 +24,6 @@ import { netOf, nightOf, pointOf, type MidItem, type MidStand, type Midgame, typ
 //
 // Its points (docs/design-round/calls-points.md): what each answer wins beside how likely it is, and under them three chips; a tap slides
 // yours onto the answer. In the row, the chips are over it in the Calls chip's place. A win's go up into your bank, the Calls chip's.
-
-const UP_MS = 25_000;
 
 type Shown = { mid: Midgame; sides: Side[]; league: string };
 
@@ -95,7 +94,9 @@ function OnTheTable({ mid, item, mine, sides, league, face }: { mid: Midgame; it
   }, [told, land]);
   const others = mid.said.filter((x) => !x.you);
   const on: OnTable[] = [...(mine ? [{ who: mid.meId, name: "You", you: true, answer: mine, bet: told ? (mid.paid?.bet ?? null) : bet }] : []), ...others.map((x) => ({ who: x.userId ?? x.who, name: x.name, you: false, bot: x.bot, answer: x.answer, bet: x.bet ?? null }))];
-  const r = told && item.make ? resultOf(v, item.make, s, sides, mine) : null;
+  const was = told && item.make ? resultOf(v, item.make, s, sides, mine) : null;
+  const why = whyWords(s.why, { who: s.who ? surname(mid.nameOf(s.who) ?? "") || null : null, team: sides.find((x) => x.id === v.team)?.short });
+  const r = was && why ? { ...was, what: why } : was;
   const had = told ? others.filter((x) => x.answer === s.answer) : [];
   const off = told && s.answer === "off";
   const label = v.answers.find((a) => a.value === mine)?.label;
@@ -122,7 +123,7 @@ function OnTheTable({ mid, item, mine, sides, league, face }: { mid: Midgame; it
         left={mid.left}
         on={on}
         me={{ who: mid.meId, name: "You" }}
-        told={told ? { right: off ? null : s.answer, fact: item.make ? factOf(mid.plays, v, s, off) : "", points: netOf(mid.paid) } : null}
+        told={told ? { right: off ? null : s.answer, fact: item.make ? factOf(mid.plays, v, s, off, !!s.why) : "", points: netOf(mid.paid) } : null}
         note={
           told && r
             ? [r.what, off ? (mid.paid?.bet ? `Your ${mid.paid.bet} came back` : r.how) : had.length ? `${someNamed(had.map((x) => x.name))} called it${r.right ? " too" : ""}` : mid.paid?.bet ? "" : r.how, cameLate(had)].filter(Boolean).join(". ")
@@ -265,8 +266,18 @@ const yourSide = (w: MidStand) => {
   return a?.person || a?.team ? { ...w.item.view, person: a.person ?? null, team: a.team ?? null } : w.item.view;
 };
 
+const minutes = (ms: number) => ((s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`)(Math.max(0, Math.ceil(ms / 1_000)));
+/** When to look back, over the Calls chip: how long the one that's up has, the soonest the next can come, and then only that it's at a break. In words for whoever's read to. */
+export function nextWords(mid: Midgame): { chip: string; said: string } | null {
+  const n = mid.next;
+  if (!n) return null;
+  if (n.k === "open") return n.ms == null ? { chip: "Open", said: "One's open" } : { chip: `${minutes(n.ms)} left`, said: `${minutes(n.ms)} to answer` };
+  if (n.k === "at") return { chip: `Next ${minutes(n.ms)}`, said: `The next in ${minutes(n.ms)} at the soonest` };
+  return n.k === "none" ? { chip: "", said: "No more tonight" } : n.k === "half" ? { chip: "Next: half", said: "The next at the half" } : n.k === "second" ? { chip: "Next: 3rd", said: "The next in the 3rd quarter" } : { chip: "Next: break", said: "The next at a break" };
+}
+
 /** The Calls chip while one of yours is on: who to watch, and how far along its foot. With points, your bank, always. */
-export function MidChip({ w, sides, league, bank }: { w: MidStand | null; sides: Side[]; league: string; bank: number | null }) {
+export function MidChip({ w, sides, league, bank, place = null }: { w: MidStand | null; sides: Side[]; league: string; bank: number | null; /** Your place, where what's over it is when the next one comes. */ place?: string | null }) {
   const t = w?.item.view.track;
   const share = t ? Math.max(0, Math.min(1, (w.s.now ?? t.from) / t.to)) : 0;
   return (
@@ -284,6 +295,7 @@ export function MidChip({ w, sides, league, bank }: { w: MidStand | null; sides:
             {bank}
           </b>
         )}
+        {bank != null && place && <small className="type-small self-end pb-px leading-none text-muted-foreground">{place}</small>}
       </span>
       {t && (
         <i className="absolute inset-x-0 bottom-0 h-[3px] bg-secondary">

@@ -3,7 +3,9 @@ import Spec from "@/lib/game/game-spec";
 import { sportOf, specContextOf, windowOpenedAt, type PlayWindow, type WindowPlay } from "@/lib/sports";
 import { botAnswer, botBet, botId, BOTS } from "@/lib/sports/call-bots";
 import { ledgerOf, SIZES, type PointCall } from "@/lib/sports/call-points";
-import { SAME_BREAK_MS } from "@/lib/sports/call-prompt";
+import { changesAt, onTheWall, tooLate, type FairCall } from "@/lib/sports/call-fair";
+import { offOf, SAME_BREAK_MS } from "@/lib/sports/call-prompt";
+import { wholeOf, type Whole } from "@/lib/sports/final";
 import { callKindOf, callOptions, makeSpec, makeWords, type MakeAsk } from "@/lib/sports/make-game";
 import { cameIn, LATE_MOST, lateWords, older, tapOf, toldFirst } from "@/lib/sports/late";
 import { windowCall, windowDecidedAt } from "@/lib/sports/window";
@@ -28,6 +30,10 @@ import { hadAt } from "./reaches";
 // a clock of their own kept on the game (places.ts): anybody else is watching live, whatever their page says. Tapped live with
 // no signal, it counts up to five minutes after the call closed, eight times a night, if nothing of yours was heard from as it did
 // (docs/PLAN-lost-signal.md). What was right is kept once a read finds it known, and put right with the game's plays.
+//
+// What shuts one is the play that settles it or plainly changes it, and one that makes no sense any more is called off (call-fair.ts, the same rule a party's
+// room has). A play gets here half a minute and more after it's run, so an answer that's taken can turn out to have come after the snap: it's kept, with when it was tapped (`moment`,
+// watching live: by the clock on the wall), and every count leaves it out, here and on each phone, once the play says so.
 //
 // Points (docs/design-round/calls-points.md): an answer carries what was put on it, held here to what they have left at their moment. No
 // bank is kept: call-points.ts works everyone's out from the answers, here and on each phone.
@@ -70,12 +76,12 @@ const gameOf = (g: { league?: unknown; event?: unknown }) => {
   return { league: g.league, event: g.event };
 };
 
-type Game = { plays: WindowPlay[]; final: boolean } | null;
+type Game = { plays: WindowPlay[]; final: boolean; whole: Whole | null } | null;
 /** The game's plays so far, as the live view's poller has them (kept 10 s); null while ESPN doesn't say. */
 async function playsOf(league: string, event: string): Promise<Game> {
   const live = await liveLines([{ provider: "espn", league, event_id: event, starts_at: null, state: "in", final: null, lines: null }]).catch(() => null);
   const g = live ? [...live.games.values()][0] : null;
-  return g?.plays?.length ? { plays: g.plays, final: g.final } : null;
+  return g?.plays?.length ? { plays: g.plays, final: g.final, whole: wholeOf(g) } : null;
 }
 
 /** The same for the read every phone asks: the plays half a minute old at most. Reading a game's plays is most of what an ask costs (about
@@ -108,6 +114,12 @@ interface Row {
   came_at: Date | null;
 }
 
+/** A call as what's fair on it is worked out from: every one of these came at a break. */
+const fairOf = (r: Pick<Row, "play" | "at" | "make">): FairCall => ({ id: r.play, at: r.at.getTime(), make: r.make, until: r.at.getTime() + 1 });
+/** The snap that settles it or changes it (ms), or null; without the plays whole, the play its window opens with. */
+const shutsAt = (r: Pick<Row, "play" | "at" | "make">, game: Game): number | null => (!game || !r.make.part ? null : game.whole ? changesAt(fairOf(r), game.whole.plays) : windowOpenedAt(game.plays, r.make.part));
+const offIn = (r: Pick<Row, "play" | "at" | "make">, game: Game) => (game?.whole && r.make.part ? offOf({ sides: game.whole.teams.map((t) => ({ ...t, short: "" })), people: game.whole.people }, fairOf(r), game.whole.plays) : null);
+
 async function callsOf(user: SessionUser, rows: Row[], league: string, game: Game, moment: number): Promise<MidCall[]> {
   if (!rows.length) return [];
   const { rows: said } = await pool.query(
@@ -121,7 +133,7 @@ async function callsOf(user: SessionUser, rows: Row[], league: string, game: Gam
       .map((a) => ({ who: a.who as string, name: (a.name as string | null) ?? String(a.who).replace(/^bot:/, ""), userId: (a.user_id as string | null) ?? null, you: a.user_id === user.id, bot: !a.user_id, answer: a.answer as string, bet: (a.bet as number | null) ?? null, t: (a.moment as Date | null)?.getTime() ?? null, ...(a.late_at ? { late: true as const } : {}) }));
     const mine = all.find((a) => a.you)?.answer ?? null;
     const known = r.came_at != null && r.came_at.getTime() <= moment;
-    const opens = game && r.make.part ? windowOpenedAt(game.plays, r.make.part) : null;
+    const opens = shutsAt(r, game);
     const shut = known || (opens != null && opens <= moment);
     const who = all.map((a) => ({ who: a.who, name: a.name, userId: a.userId, you: a.you, bot: a.bot }));
     return { id: r.id, play: r.play, at: r.at.getTime(), make: r.make, text: makeWords(league, r.make).sentence, mine, who, answers: mine != null || shut ? all : null, came: known ? r.came : null, cameAt: known ? r.came_at!.getTime() : null };
@@ -131,6 +143,8 @@ async function callsOf(user: SessionUser, rows: Row[], league: string, game: Gam
 /** What came of a call by these plays, and when; null while it's open. */
 function cameOf(r: Row, game: NonNullable<Game>): { came: string; at: number } | null {
   const part = r.make.part;
+  const off = offIn(r, game);
+  if (off) return { came: "off", at: off.at };
   const at = part ? windowDecidedAt(game.plays, part, game.final) : null;
   if (!part || at == null) return null;
   const said = windowCall(game.plays, part, game.final);
@@ -160,6 +174,9 @@ export async function midgameCalls(user: SessionUser, couchId: string, o: { leag
   await settle(rows, game);
   return callsOf(user, rows, league, game, moveMoment(o.at));
 }
+
+/** An answer can be changed for this long: the few seconds a page gives you, and what a slow send takes. */
+const CHANGE_MS = 20_000;
 
 /** What a phone says it asks, held to what a call can be: only its own fields, and our own check takes the game it would make. */
 function makeOf(league: string, raw: unknown): { make: MakeAsk; answers: string[] | null } {
@@ -192,7 +209,8 @@ function leftOf(who: string, rows: Told[], but: string, moment: number, game: Ga
     .map((r): PointCall => {
       const came = (game && cameOf(r, game)) ?? (r.came != null && r.came_at ? { came: r.came, at: r.came_at.getTime() } : null);
       const known = came && came.at <= moment ? came : null;
-      return { at: r.at.getTime(), odds: r.make.odds ?? null, settled: known?.at ?? null, off: known?.came === "off", right: known && known.came !== "off" ? [known.came] : null, answers: (r.said ?? []).map((a) => ({ ...a, name: "", you: false })) };
+      const shuts = shutsAt(r, game);
+      return { at: r.at.getTime(), odds: r.make.odds ?? null, settled: known?.at ?? null, off: known?.came === "off", right: known && known.came !== "off" ? [known.came] : null, answers: (r.said ?? []).filter((a) => a.t == null || !tooLate(a.t, 0, shuts)).map((a) => ({ ...a, name: "", you: false })) };
     });
   return ledgerOf(calls, who).left;
 }
@@ -228,18 +246,24 @@ export async function answerMidgame(user: SessionUser, couchId: string, body: Re
       [couchId, league, event, [user.id, ...BOTS.map(botId)]]
     );
     const away = (r: Row) => (r.play === play ? 0 : Math.abs(r.at.getTime() - at));
-    const was = rows.filter((r) => away(r) < SAME_BREAK_MS).sort((x, y) => away(x) - away(y))[0] ?? null;
+    // (One that's been called off is out of the way: the next break's its own.)
+    const was = rows.filter((r) => r.play === play || (away(r) < SAME_BREAK_MS && !offIn(r, game))).sort((x, y) => away(x) - away(y))[0] ?? null;
     const make = was ? was.make : asked.make;
     const answers = (was ? answersOf(league, was.make) : asked.answers) ?? teams;
     if (!answers.includes(said)) throw new HttpError(was ? 409 : 400, was ? "Your couch was asked it a little differently" : "That isn't one of its answers");
-    const opens = game && make.part ? windowOpenedAt(game.plays, make.part) : null;
-    /** Where in the game they were: live, never past the play that shut it, since nobody had that one yet. */
-    const moment = opens != null && live ? Math.min(at0, opens - 1) : at0;
+    const asking = { play: was?.play ?? play, at: was?.at ?? new Date(at), make };
+    if (offIn(asking, game)) throw new HttpError(409, "Called off: it can\u2019t be answered now");
+    const opens = shutsAt(asking, game);
+    /** Where in the game they were: live, it's the wall's clock, as the snap that shuts it is told by. */
+    const reckoned = opens != null ? Math.min(at0, opens - 1) : at0;
+    const moment = live ? Math.round(onTheWall(game?.plays ?? [], tapped ?? Date.now(), reckoned)) : at0;
     // Said again, its first answer lost on the way (docs/PLAN-lost-signal.md): it's in, and that's the answer.
     const had = was?.said?.find((a) => a.who === user.id);
     if (was && had?.answer === said && had.t != null && (tapped != null || had.bet === bet) && [at0, moment].some((t) => Math.abs(had.t! - t) < 2)) return was;
     // A newer one of theirs is in, from another phone.
     if (was && had && older(tapped, had.given)) return was;
+    // Once it's in it's in: changed after the snap, it would only ever be to have it back.
+    if (was && had && had.answer !== said && (tapped ?? Date.now()) - had.given > CHANGE_MS) throw new HttpError(409, "Your answer\u2019s in already");
     const came = await (async () => {
       if (opens == null) return "open" as const;
       const [had, heard, now] = [hadAt(event, opens), toldTill(user.id, event), Date.now()];
