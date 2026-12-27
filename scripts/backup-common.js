@@ -115,6 +115,7 @@ const NOT_KEPT = {
     sent_lines: "a phone's own key for a line it sent, two days at most, so one sent again is said once; the line itself is chat_messages, kept (0508)",
     user_steps: "which pages people opened, thirty days at most: a log, and not one to keep copies of (0505)",
     preview_week_shares: "the week's allowance",
+    letters_sent: "how many emails went out in a day, for that day's limit (0540)",
     watch_sessions: "a watch along's clock, true for a minute (decided: docs/PLAN-new-design.md step 13; what was said in it is chat_messages, kept)",
     watch_session_people: "its heartbeats",
     sports_watching: "who has a game on right now: read for a day",

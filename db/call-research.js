@@ -207,7 +207,7 @@ const BEAT_SQL = `l.deleted_at IS NULL AND l.settings->>'archivedAt' IS NULL
 /** The games with a question played against the bot (or one season's: its show's slug and number), oldest first: [{ id, state }]. */
 async function callGames(pool, season = null) {
   const { rows } = await pool.query(
-    `SELECT l.id, l.state FROM leagues l
+    `SELECT l.id, l.couch_id, l.state FROM leagues l
       WHERE ${BEAT_SQL}
         AND ($1::text IS NULL OR (l.settings->>'showId' = $1 AND l.settings->>'wikiSeason' = $2))
       ORDER BY l.created_at, l.id`,

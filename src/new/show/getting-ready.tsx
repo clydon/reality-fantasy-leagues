@@ -203,7 +203,8 @@ export function CallSheet({ f, onPaste, pasteData = { "data-fill-paste": "" }, m
   const going = f.status === "going";
   const p = useFillProgress(f);
   const results = resultsPhase(f);
-  const line = f.phase === "photos" ? "Finding their photos" : fillLine({ step: f.step, status: f.status, tiles, full: litOf(f), away: f.away }, f.words);
+  // (On hold because our bot's done all it can today for somebody new, it's said: newcomers.ts.)
+  const line = f.phase === "photos" ? "Finding their photos" : f.away && f.message ? f.message : fillLine({ step: f.step, status: f.status, tiles, full: litOf(f), away: f.away }, f.words);
   // What's being got now can be pasted instead (free, always): while our bot's away it's the way on, so it leads. Not the photos,
   // nor the results one at a time (those are our bot's).
   const pasteable = going && !!f.step && !f.phase && f.steps.some((s) => s.key === f.step && s.state === "working") && !(f.step === "episodes" && !f.episodes.some((e) => e.state === "waiting"));
@@ -235,7 +236,7 @@ export function CallSheet({ f, onPaste, pasteData = { "data-fill-paste": "" }, m
           index={i}
           title={TITLE[s.key](f.words)}
           // (With no number of its own, whose doing it was: a tick alone read as something you'd done.)
-          count={s.key === "cast" && f.cast.count ? String(f.cast.count) : s.key === "episodes" && s.state !== "next" && f.episodes.length ? `${litOf(f)}/${f.episodes.length}` : f.needsLook && s.state === "stuck" ? "To check" : s.state === "done" ? "Found" : s.state === "working" ? "Looking" : null}
+          count={s.key === "cast" && f.cast.count ? String(f.cast.count) : s.key === "episodes" && s.state !== "next" && f.episodes.length ? `${litOf(f)}/${f.episodes.length}` : f.needsLook && s.state === "stuck" ? "To check" : s.state === "done" ? "Found" : s.state === "working" ? (f.away ? "On hold" : "Looking") : null}
           progress={s.state === "working" && s.key === f.step ? p.step : null}
         >
           {s.key === "cast" && s.state !== "next" ? (
@@ -378,9 +379,9 @@ export function RetryButton({ seasonId }: { seasonId: string }) {
 export function ReadyChip({ f }: { f: FillState }) {
   return (
     <button type="button" data-ready-chip={f.status} onClick={() => openGettingReady(f.seasonId)} className="nd-press -mx-[9px] -my-1.5 flex min-h-11 items-center gap-1.5 px-[9px]">
-      {f.status !== "stuck" && <i className={`size-2 rounded-full bg-live ${f.status === "going" ? "nd-tally" : ""}`} aria-hidden />}
+      {f.status !== "stuck" && <i className={`size-2 rounded-full bg-live ${f.status === "going" && !f.away ? "nd-tally" : ""}`} aria-hidden />}
       <span className="text-balance text-center leading-tight">
-        {f.status === "stuck" ? "Try looking it up again" : f.step === "episodes" && f.episodes.length ? `Looking up ${f.words.episodes.toLowerCase()}, ${litOf(f)} of ${f.episodes.length} in` : f.step === "rules" ? "Looking up how it’s played" : f.step === "scores" ? "Working out what counts" : f.step ? `Looking up the ${f.words.people.toLowerCase()}` : "Almost there"}
+        {f.status === "stuck" ? "Try looking it up again" : f.away ? "On hold for now" : f.step === "episodes" && f.episodes.length ? `Looking up ${f.words.episodes.toLowerCase()}, ${litOf(f)} of ${f.episodes.length} in` : f.step === "rules" ? "Looking up how it’s played" : f.step === "scores" ? "Working out what counts" : f.step ? `Looking up the ${f.words.people.toLowerCase()}` : "Almost there"}
       </span>
     </button>
   );

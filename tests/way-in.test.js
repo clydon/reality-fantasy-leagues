@@ -140,9 +140,9 @@ test("the landing and sign-in are the new design's; classic keeps /sign-in", () 
   assert.equal(R.depthOf("/signin"), 1);
 });
 
-test("who gets in: unset means invites let people in; a bad value waits for an admin; invites and open let invites in", () => {
-  assert.equal(S.signupModeOf(undefined), "invites");
-  assert.equal(S.signupModeOf(null), "invites");
+test("who gets in: unset means anybody (the user, 2026-12-27); a bad value waits for an admin; invites and open let invites in", () => {
+  assert.equal(S.signupModeOf(undefined), "open");
+  assert.equal(S.signupModeOf(null), "open");
   assert.equal(S.signupModeOf("approve"), "approve");
   assert.equal(S.signupModeOf("everyone"), "approve");
   assert.equal(S.signupModeOf("invites"), "invites");

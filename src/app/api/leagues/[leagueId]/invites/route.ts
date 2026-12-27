@@ -6,6 +6,7 @@ import { notifyInvite } from "@/lib/server/push-events";
 import { groupLeagueIds } from "@/lib/server/league-groups";
 import { seatRoom, shareCheck } from "@/lib/server/shared-seats";
 import { notAGuest } from "@/lib/server/couches";
+import { mayInvite } from "@/lib/server/newcomers";
 
 // Pending invites plus anything answered in the last 30 days -- older accepted/declined rows are
 // just history nobody needs in League Settings.
@@ -45,6 +46,7 @@ export const POST = apiRoute(async (req, { params }: { params: Promise<{ leagueI
   };
   const trimmed = (identifier || "").trim();
   if (!trimmed) throw new HttpError(400, "Username or email required");
+  await mayInvite(user.id);
   if (playerId) {
     const seat = await pool.query(
       `SELECT state, EXISTS (SELECT 1 FROM jsonb_array_elements(state->'players') p

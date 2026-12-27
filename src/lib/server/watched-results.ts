@@ -8,6 +8,7 @@ import { askBot } from "./ask-bot";
 import { botSend, factsOfRun } from "./bot-results";
 import { settleNow } from "./community-results";
 import { pool } from "./db";
+import { heldNow } from "./newcomers";
 import { SEASON_NAME } from "./desk";
 import { seenThrough } from "./guard";
 import { LEAGUE_SEASON_JOIN } from "./league-season";
@@ -272,7 +273,7 @@ interface Loaded {
 }
 
 async function load(now: Date): Promise<Loaded> {
-  const [{ rows: seasons }, { rows: mine }] = await Promise.all([
+  const [{ rows: every }, { rows: mine }, held] = await Promise.all([
     pool.query<{ id: string; bot: boolean; played: boolean; marks: number[]; day: string }>(
       `WITH seen AS (SELECT user_id, max(day) AS day FROM user_days WHERE day >= ($1::timestamptz AT TIME ZONE '${ZONE}')::date - ${SEEN_DAYS} GROUP BY user_id),
             people AS (
@@ -291,7 +292,9 @@ async function load(now: Date): Promise<Loaded> {
       [now]
     ),
     pool.query<{ at: Date; going: boolean }>("SELECT started_at AS at, finished_at IS NULL AS going FROM bot_research_runs WHERE slot = $1 AND started_at > $2", [WATCHED_SLOT, new Date(now.getTime() - DAY)]),
+    heldNow(),
   ]);
+  const seasons = every.filter((s) => !held.seasons.has(s.id));
   const going = mine.filter((r) => r.going && r.at.getTime() + RUNNING_STALE_MS > now.getTime()).map((r) => r.at.getTime());
   const own = { started: mine.map((r) => r.at.getTime()), going: going.length ? Math.max(...going) : null };
   const blank: Loaded["blank"] = new Map();

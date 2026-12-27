@@ -542,7 +542,7 @@ function WhoWith({ way, picks, byId, loaded, catalogReady }: { way: WayIn; picks
       ) : waiting ? (
         <div data-waiting>
           <Heading>You&rsquo;re on the list, {me.name}</Heading>
-          <p className="mt-2.5 type-body text-muted-foreground">We&rsquo;re letting people in a few at a time. {me.email ? <>We&rsquo;ll email {me.email} when it&rsquo;s your turn.</> : <>Sign in here now and then to see whether it&rsquo;s your turn.</>} Your shows are saved.</p>
+          <p className="mt-2.5 type-body text-muted-foreground">{way.signups === "open" ? <>There&rsquo;s a short wait just now.</> : <>We&rsquo;re letting people in a few at a time.</>} {me.email ? <>We&rsquo;ll email {me.email} when it&rsquo;s your turn.</> : <>Sign in here now and then to see whether it&rsquo;s your turn.</>} Your shows are saved.</p>
           {answers && (
             <p data-asked className="mt-4 rounded-[4px] bg-card px-3.5 py-3 text-row leading-[1.45]">
               <span className="text-muted-foreground">You&rsquo;d make a game of </span>

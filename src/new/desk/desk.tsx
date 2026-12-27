@@ -772,7 +772,7 @@ function SettingsTab() {
           onClick={() => setSheet("signups")}
           lead={<IconLead icon={User} />}
           title="Who gets in"
-          dot={s.signups.mode !== "invites"}
+          dot={s.signups.mode !== "open"}
           line={
             <>
               {mode?.[1]}
@@ -836,11 +836,11 @@ function SettingsTab() {
       <Sheet open={sheet === "signups"} onOpenChange={(o) => !o && close()} title="Who gets in" subtitle="When someone makes an account">
         <div className="flex flex-col gap-2">
           {SIGNUPS.map(([v, t, d]) => (
-            <ChoiceCard key={v} attrs={{ "data-signups": v }} on={s.signups.mode === v} title={t} line={d} recommended={v === "invites"} onClick={() => v !== s.signups.mode && put({ signups: v }, `Who gets in: ${t.toLowerCase()}`)} />
+            <ChoiceCard key={v} attrs={{ "data-signups": v }} on={s.signups.mode === v} title={t} line={d} recommended={v === "open"} onClick={() => v !== s.signups.mode && put({ signups: v }, `Who gets in: ${t.toLowerCase()}`)} />
           ))}
         </div>
-        {s.signups.mode !== "invites" && <ResetLink onClick={() => put({ signups: "invites" }, "Who gets in: invites let people in")} />}
-        <p className="mt-3 text-detail leading-snug text-muted-foreground">Changing this never lets in anyone already waiting.</p>
+        {s.signups.mode !== "open" && <ResetLink onClick={() => put({ signups: "open" }, "Who gets in: anyone gets in")} />}
+        <p className="mt-3 text-detail leading-snug text-muted-foreground">Anyone already waiting stays there till you let them in.</p>
         <WaitingList open={sheet === "signups"} onClose={close} />
         <AskedTally open={sheet === "signups"} />
       </Sheet>

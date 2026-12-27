@@ -4,13 +4,14 @@ import { isEmail } from "@/lib/email-slip";
 import { isPlaceholderEmail, realEmail } from "@/lib/no-email";
 import { isImpersonating, type Session } from "./auth-helpers";
 import { HttpError, pool } from "./db";
-import { Made } from "./letters-gate";
+import { Made, whence } from "./letters-gate";
 
 // Your own email (Settings, Account): put right, given for the first time, or its letter sent again. A changed one is what a forgotten password goes to from there on, so it's unconfirmed till its own
 // letter's opened, and nothing sent to the one before opens anything any more.
 
-/** Letters somebody can ask for in an hour, and passwords they can try: nobody's inbox is filled from here, and no password's found by asking. */
-const letters = ((globalThis as { gysEmailLetters?: Made }).gysEmailLetters ??= new Made(6));
+/** Letters somebody can ask for in a day, and passwords they can try in an hour: nobody's inbox is filled from here (nor from any number of accounts: sign-ups.ts), and no
+ *  password's found by asking. */
+const letters = ((globalThis as { gysEmailLetters?: Made }).gysEmailLetters ??= new Made(6, 86_400_000));
 const tries = ((globalThis as { gysEmailTries?: Made }).gysEmailTries ??= new Made(10));
 
 interface Mine {
@@ -28,18 +29,18 @@ async function mine(id: string): Promise<Mine> {
   return rows[0];
 }
 
-/** Its letter, by hand rather than Better Auth's own route: that one keeps a letter that didn't go to itself, and whoever asked is waiting for it. */
-async function send(user: { id: string; name: string }, email: string): Promise<boolean> {
+/** Its letter, by hand rather than Better Auth's own route: that one keeps a letter that didn't go to itself, and whoever asked is waiting for it. Why it didn't, or null. */
+async function send(req: Request, user: { id: string; name: string }, email: string): Promise<HttpError | null> {
   const { secret, baseURL } = await auth.$context;
   const token = await createEmailVerificationToken(secret, email);
-  return sendConfirmLetter({ name: user.name, email }, `${baseURL}/verify-email?token=${token}&callbackURL=${encodeURIComponent("/settings?page=account")}`).then(
-    () => true,
-    () => false
+  return sendConfirmLetter({ name: user.name, email }, `${baseURL}/verify-email?token=${token}&callbackURL=${encodeURIComponent("/settings?page=account")}`, whence(req.headers)).then(
+    () => null,
+    (e) => (e instanceof HttpError ? e : new HttpError(502, "Couldn’t send it. Try again in a minute."))
   );
 }
 
 /** The one that's there, its letter again. */
-export async function sendAgain(session: Session): Promise<{ email: string }> {
+export async function sendAgain(req: Request, session: Session): Promise<{ email: string }> {
   if (isImpersonating(session)) throw new HttpError(403, "Acting as them: their email is theirs to confirm");
   const { id, name } = session.user;
   const is = await mine(id);
@@ -47,12 +48,13 @@ export async function sendAgain(session: Session): Promise<{ email: string }> {
   if (!email) throw new HttpError(409, "There’s no email on your account yet.");
   if (is.confirmed) throw new HttpError(409, "It’s confirmed already.");
   mayWrite(id);
-  if (!(await send({ id, name }, email))) throw new HttpError(502, "Couldn’t send it. Try again in a minute.");
+  const no = await send(req, { id, name }, email);
+  if (no) throw no;
   return { email };
 }
 
 function mayWrite(id: string) {
-  if (!letters.may(id)) throw new HttpError(429, "That’s a few emails in a row. Try again in an hour.");
+  if (!letters.may(id)) throw new HttpError(429, "That’s a few emails in a row. Try again tomorrow.");
   letters.one(id);
 }
 
@@ -63,7 +65,7 @@ export async function changeEmail(req: Request, session: Session, raw: unknown, 
   const email = typeof raw === "string" ? raw.trim().toLowerCase() : "";
   if (!isEmail(email) || email.length > 254 || isPlaceholderEmail(email)) throw new HttpError(400, "That email doesn’t look right.");
   const is = await mine(id);
-  if (email === is.email.toLowerCase()) return is.confirmed ? { email, sent: false } : { ...(await sendAgain(session)), sent: true };
+  if (email === is.email.toLowerCase()) return is.confirmed ? { email, sent: false } : { ...(await sendAgain(req, session)), sent: true };
   if (is.confirmed && realEmail(is.email) && is.password) {
     if (typeof password !== "string" || !password) throw new HttpError(403, "Your password first.", { why: "password" });
     if (!tries.may(id)) throw new HttpError(429, "That’s a few tries. Try again in an hour.");
@@ -81,5 +83,5 @@ export async function changeEmail(req: Request, session: Session, raw: unknown, 
   });
   // A link to a new password that went to the one before: that may be somebody else's inbox.
   await pool.query(`DELETE FROM verification WHERE identifier LIKE 'reset-password:%' AND value = $1`, [id]);
-  return { email, sent: await send({ id, name }, email) };
+  return { email, sent: !(await send(req, { id, name }, email)) };
 }

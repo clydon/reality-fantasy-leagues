@@ -336,13 +336,14 @@ async function tiebreakFrom(pool) {
 }
 
 /** The tie-breaks due now and when the next comes due, while the desk's switch is on: { due: [job], next }. */
-async function planTiebreaks(pool, now) {
+async function planTiebreaks(pool, now, held = null) {
   if (!(await tiebreakOn(pool))) return { due: [], next: null };
   const t = now.getTime();
   const due = [];
   let next = null;
   const seasons = new Map();
   for (const q of await tiebreakQuestions(pool)) {
+    if (held?.seasons.has(q.seasonId)) continue;
     const at = tiebreakNext(q);
     if (!at) continue;
     const when = Math.max(at.next.getTime(), t);
@@ -384,10 +385,10 @@ function cardNext({ airTimes, episodeMinutes = 0, history, chosen, now }) {
 
 /** The card runs due now, across every season with a game whose card the bot chooses (or one season), and when the next comes
  *  due: { due: [job], next }. */
-async function planCards(pool, now, seasonId = null) {
+async function planCards(pool, now, seasonId = null, held = null) {
   const due = [];
   let next = null;
-  const ids = (await CardResearch.cardSeasons(pool)).filter((id) => !seasonId || id === seasonId);
+  const ids = (await CardResearch.cardSeasons(pool)).filter((id) => (!seasonId || id === seasonId) && !held?.seasons.has(id));
   for (const id of ids) {
     const season = await loadSeasonForJob(pool, id);
     if (!season) continue;
@@ -453,13 +454,14 @@ async function cardJob(pool, job, { ask, dry, runId, finish }) {
  * there that it hasn't called (BotCalls.windowsAt, as of `now`): its run's time and next try (CallResearch.callNext on its tries, slot
  * 'call:<league id>'). A lock already past by the broadcast's clock (a game at its own pace on an aired season) is never planned.
  */
-async function planCalls(pool, now, seasonId = null) {
+async function planCalls(pool, now, seasonId = null, held = null) {
   const due = [];
   let next = null;
   const only = seasonId ? await loadSeasonForJob(pool, seasonId) : null;
   if (seasonId && !only) return { due, next };
   const seasons = new Map();
   for (const g of await CallResearch.callGames(pool, only)) {
+    if (held?.couches.has(g.couch_id)) continue;
     const s = g.state.settings || {};
     const key = `${s.showId}|${s.wikiSeason}`;
     if (!seasons.has(key)) {
@@ -599,7 +601,7 @@ async function openAsks(pool, seasonId = null) {
 }
 
 /** The asked runs due now (a season's one at a time: seasonAskNext) and when the next comes due: { due: [job], next }. */
-async function planAsks(pool, now, seasonId = null) {
+async function planAsks(pool, now, seasonId = null, held = null) {
   const t = now.getTime();
   const seasons = new Map();
   for (const a of await openAsks(pool, seasonId)) {
@@ -609,6 +611,7 @@ async function planAsks(pool, now, seasonId = null) {
   const due = [];
   let next = null;
   for (const [id, asks] of seasons) {
+    if (held?.seasons.has(id)) continue;
     const plan = seasonAskNext(asks, now);
     if (!plan) continue;
     const at = plan.hold ?? plan.at;
@@ -880,10 +883,10 @@ const episodeMinutesOf = (season) => season.episode_minutes || DEFAULT_EPISODE_M
  * next run comes due (`now` if one already is; null when no season has one left). One read of each
  * season's history serves both.
  */
-async function planRuns(pool, { now = new Date(), seasonId } = {}) {
+async function planRuns(pool, { now = new Date(), seasonId, held = null } = {}) {
   const due = [];
   let next = null;
-  const seasons = (await loadBotSeasons(pool, seasonId)).filter((s) => s.status === "airing");
+  const seasons = (await loadBotSeasons(pool, seasonId)).filter((s) => s.status === "airing" && !held?.seasons.has(s.id));
   // Our usual, for the seasons that follow it (no schedule of their own).
   const usual = seasons.some((s) => s.bot_research_schedule == null) ? await usualSchedule(pool) : DEFAULT_SCHEDULE;
   for (const season of seasons) {
@@ -910,19 +913,19 @@ async function planRuns(pool, { now = new Date(), seasonId } = {}) {
     if (when && SeasonClock.isSeasonLive(season, when) && (next === null || when < next)) next = when;
   }
   // The tie-breaks (the desk's switch, across every season). One season asked about needs only its own.
-  const ties = await planTiebreaks(pool, now);
+  const ties = await planTiebreaks(pool, now, held);
   for (const job of ties.due) if (!seasonId || job.season.id === seasonId) due.push(job);
   if (!seasonId && ties.next && (next === null || ties.next < next)) next = ties.next;
   // C7 part 2: a card the bot chooses (any season with such a game, whatever its schedule).
-  const cards = await planCards(pool, now, seasonId);
+  const cards = await planCards(pool, now, seasonId, held);
   due.push(...cards.due);
   if (cards.next && (next === null || cards.next < next)) next = cards.next;
   // A14 part 2b: the bot's own call before each lock (any game with a question against it, whatever its season's schedule).
-  const calls = await planCalls(pool, now, seasonId);
+  const calls = await planCalls(pool, now, seasonId, held);
   due.push(...calls.due);
   if (calls.next && (next === null || calls.next < next)) next = calls.next;
   // Results someone asked for (any season, whatever its schedule).
-  const asks = await planAsks(pool, now, seasonId);
+  const asks = await planAsks(pool, now, seasonId, held);
   due.push(...asks.due);
   if (asks.next && (next === null || asks.next < next)) next = asks.next;
   return { due: due.sort((a, b) => a.at - b.at), next };
@@ -1242,9 +1245,9 @@ async function recordNothingAsked(record, use) {
 }
 
 /** What the VM's timer calls: runs the earliest due job, if any. */
-async function runNext(pool, { ask, send = null, now = new Date(), dry = false, seasonId, record = null, blind = null } = {}) {
+async function runNext(pool, { ask, send = null, now = new Date(), dry = false, seasonId, record = null, blind = null, held = null } = {}) {
   const startedAt = Date.now();
-  const plan = await planRuns(pool, { now, seasonId });
+  const plan = await planRuns(pool, { now, seasonId, held });
   const [job] = plan.due;
   if (!job) return { job: null, next: plan.next };
   const label = `${job.season.slug} season ${job.season.season_number} episode ${job.episode} ${job.slot}`;
@@ -1253,7 +1256,7 @@ async function runNext(pool, { ask, send = null, now = new Date(), dry = false, 
   console.log(`[bot-research] ${label}: ${outcome.ok ? "ok" : "failed"} in ${outcome.seconds}s: ${outcome.message}`);
   // Planned again: this try changed the history (a retry's time, or the next slot). `now` moves on by
   // however long the run took, so a test clock stays a test clock.
-  const after = await planRuns(pool, { now: new Date(now.getTime() + Date.now() - startedAt), seasonId });
+  const after = await planRuns(pool, { now: new Date(now.getTime() + Date.now() - startedAt), seasonId, held });
   return {
     job: { season: job.season.slug, seasonNumber: job.season.season_number, seasonId: job.season.id, episode: job.episode, slot: job.slot, kind: job.kind },
     ...outcome,

@@ -7,6 +7,7 @@ import { askBotStatus, tellBotClock } from "./ask-bot";
 import { SHOWN } from "./came-in";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { pool, HttpError } from "./db";
+import { askedOut, CARRIES_ON, heldNow, sharedIsnt } from "./newcomers";
 import { gamesOn } from "./desk-cast";
 import { castByItself, castPastedByItself, castQuestion } from "./desk-cast-page";
 import { mayFill, pasteRecaps, recapPromptFor, recapsByItself, recapsMissing } from "./episode-recaps";
@@ -43,6 +44,8 @@ const TRIES = 3;
 const RETRY_MS = 3 * 60_000;
 /** The bot was away: look again after this. */
 const AWAY_MS = 2 * 60_000;
+/** Whoever added it is new, and there's no more for new people today (newcomers.ts): looked at again after this. */
+const TOMORROW_MS = 60 * 60_000;
 /** A run that stopped between steps (out of time, or waiting on someone's ask): carried on after this. */
 const CARRY_MS = 30_000;
 
@@ -81,7 +84,7 @@ const askingNow = (r: FillRow, now = Date.now()) => !!r.asking_at && now - r.ask
 function dueAt(r: FillRow): Date | null {
   if (r.done_at || r.stuck_at || askingNow(r)) return null;
   if (!r.tried_at) return r.created_at;
-  const wait = r.message === AWAY ? AWAY_MS : r.tries > 0 ? RETRY_MS : CARRY_MS;
+  const wait = r.message === AWAY ? AWAY_MS : r.message === CARRIES_ON ? TOMORROW_MS : r.tries > 0 ? RETRY_MS : CARRY_MS;
   return new Date(r.tried_at.getTime() + wait);
 }
 
@@ -244,7 +247,8 @@ async function run(seasonId: string, o: RunOpts): Promise<void> {
       const f = await factsOf(seasonId, row);
       const action = stepAction(step, f);
       // Our bot's away (or there's no time left for an ask): what's been pasted still goes in, and the rest waits, saying so.
-      const ask = action !== "bot" || (left() >= STEP_NEEDS_MS && (await botUp(o.bot, o.base)));
+      const enough = action === "bot" && (await askedOut(row.started_by));
+      const ask = action !== "bot" || (!enough && left() >= STEP_NEEDS_MS && (await botUp(o.bot, o.base)));
       if (action !== "skip") {
         let outcome: "next" | "stop" | "needs";
         try {
@@ -259,7 +263,7 @@ async function run(seasonId: string, o: RunOpts): Promise<void> {
           await set(`tries = tries + 1, message = $2, stuck_at = CASE WHEN tries + 1 >= $3 THEN now() END`, [message, TRIES]);
           return;
         }
-        if (outcome === "stop") return void (await set("message = $2", [ask || left() < STEP_NEEDS_MS ? null : AWAY]));
+        if (outcome === "stop") return void (await set("message = $2", [ask ? null : enough ? CARRIES_ON : left() < STEP_NEEDS_MS ? null : AWAY]));
         if (outcome === "needs") return void (await set("message = $2, stuck_at = now()", [NEEDS_LOOK]));
       }
       const next = FILL_STEPS[FILL_STEPS.indexOf(step) + 1] ?? null;
@@ -292,7 +296,7 @@ export interface FillState {
   asking: boolean;
   /** The page that's open should carry it on (POST go): it's due, and nothing's running it. */
   due: boolean;
-  /** Our bot isn't answering: it carries on when it's back. */
+  /** Our bot isn't answering: it carries on when it's back. Or it's done all it can today for somebody new, and `message` says so. */
   away: boolean;
   /** The step it's on (a brand-new show's cast, while Make it a game asks for it, counts as the cast's). */
   step: FillStep | null;
@@ -369,7 +373,7 @@ export async function fillState(seasonId: string): Promise<FillState> {
     return { key, state };
   });
   const asking = askingNow(row);
-  const away = status === "going" && !asking && row.message === AWAY;
+  const away = status === "going" && !asking && (row.message === AWAY || row.message === CARRIES_ON);
   const due = dueAt(row);
   // When the step shown began: a brand-new show's cast (Make it a game's second ask) from when its first answer came in, the
   // photos from when the cast did, else the step's own start.
@@ -394,7 +398,7 @@ export async function fillState(seasonId: string): Promise<FillState> {
     steps,
     cast: { count: cast.length, faces: cast.map((c) => ({ name: c.name, photo: publicMediaSrc(c.photo_url) })) },
     episodes: tiles,
-    message: row.stuck_at ? row.message : null,
+    message: row.stuck_at || row.message === CARRIES_ON ? row.message : null,
     needsLook: !!row.stuck_at && row.message === NEEDS_LOOK,
     since: step && since ? new Date(since).toISOString() : null,
     expectMs: step ? (phase ? 20_000 : step === "rules" && f.setUp ? 5_000 : EXPECT_MS[step]) : null,
@@ -491,6 +495,7 @@ export async function fillPrompt(user: SessionUser, seasonId: string): Promise<{
  */
 export async function fillPaste(user: SessionUser, seasonId: string, answer: unknown, o: RunOpts): Promise<FillState> {
   await mayFill(user.id, seasonId);
+  await sharedIsnt(user.id, seasonId);
   const { step, made } = await pasteStep(seasonId);
   if (made) await pasteMake(user, seasonId, null, { part: step, answer }, o.base);
   else if (step === "scores") {
@@ -511,6 +516,9 @@ export async function fillPaste(user: SessionUser, seasonId: string, answer: unk
 // ---------- the bot's clock ----------
 
 const openRows = async (): Promise<FillRow[]> => (await pool.query<FillRow>("SELECT * FROM season_fills WHERE done_at IS NULL AND stuck_at IS NULL ORDER BY created_at")).rows;
+
+/** But for new people's while there's no more for them today (newcomers.ts). */
+const askableRows = async (): Promise<FillRow[]> => ((held) => openRows().then((rows) => rows.filter((r) => !held.seasons.has(r.season_id))))(await heldNow());
 
 /**
  * Seasons that are coming and have nobody in them, to ask about again or for the first time (docs/PLAN-show-library.md): one whose people weren't
@@ -544,7 +552,7 @@ async function lookAgain(): Promise<number> {
 export async function fillsNextAt(): Promise<Date | null> {
   await lookAgain();
   let next: number | null = await whoAgainAt();
-  for (const r of await openRows()) {
+  for (const r of await askableRows()) {
     const at = dueAt(r);
     if (at && (next === null || at.getTime() < next)) next = at.getTime();
   }
@@ -556,7 +564,7 @@ export async function runDueFill(o: RunOpts): Promise<string | null> {
   const now = Date.now();
   await lookAgain();
   await askWhoAgain();
-  const due = (await openRows()).find((r) => {
+  const due = (await askableRows()).find((r) => {
     const at = dueAt(r);
     return !!at && at.getTime() <= now;
   });

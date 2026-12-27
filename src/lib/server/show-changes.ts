@@ -8,6 +8,7 @@ import { askBot } from "./ask-bot";
 import { isSuperAdminUser, isUuid, type SessionUser } from "./auth-helpers";
 import { confirmAt, restageSeason } from "./community-results";
 import { pool, HttpError } from "./db";
+import { sharedIsnt } from "./newcomers";
 import { logDesk } from "./desk";
 import { pushRulebook } from "./desk-rulebooks";
 import { seenThrough } from "./guard";
@@ -189,6 +190,7 @@ export async function answerShowChange(user: SessionUser, seasonId: string, couc
   const s = await scope(user, seasonId, couchId, episode);
   if (!s.rules) throw new HttpError(403, "The rulebook is a Commissioner's call");
   if (!s.seen) throw new HttpError(403, `Reveal Episode ${episode} first`);
+  await sharedIsnt(user.id, seasonId);
   const notes = await notesFor(seasonId, episode);
   if (!notes.length) throw new HttpError(404, "Nothing new was reported for this episode");
   await pool.query("INSERT INTO rulebook_notices (season_id, episode_number, note) VALUES ($1, $2, $3) ON CONFLICT (season_id, episode_number) DO NOTHING", [seasonId, episode, notes[0].note]);

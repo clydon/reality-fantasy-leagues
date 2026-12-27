@@ -4,6 +4,7 @@ import { askedAs } from "@/lib/game/show-asked.js";
 import { askedSeason } from "@/lib/game/season-name.js";
 import { askBot } from "./ask-bot";
 import { pool, tx } from "./db";
+import { heldNow } from "./newcomers";
 import { logDesk } from "./desk";
 import { toGames } from "./desk-cast-page";
 
@@ -65,7 +66,9 @@ async function plans(): Promise<Due[]> {
       ORDER BY o.premiere_date DESC NULLS LAST, o.id`,
     [TRIES]
   );
+  const held = await heldNow();
   return rows
+    .filter((r) => !held.seasons.has(r.season))
     .map((r) => ({
       seasonId: r.season,
       stage: r.stage,
