@@ -9,7 +9,7 @@ import { countOf, resultOf } from "@/lib/sports/call-view";
 import { Avatar } from "../../ui/bars";
 import { Chip, useChipMoves } from "../../ui/chip";
 import type { Side } from "../live-strip";
-import { factOf, whyWords } from "./fact";
+import { backWords, factOf, whyWords } from "./fact";
 import { surname } from "@/lib/sports/matchup-game";
 import { Climb, headshotOf, Mark, NightTable, Plate, TimeLeft, toChange, Wins, kindOf } from "./parts";
 import { Table, type OnTable } from "./table";
@@ -126,7 +126,7 @@ function OnTheTable({ mid, item, mine, sides, league, face }: { mid: Midgame; it
         told={told ? { right: off ? null : s.answer, fact: item.make ? factOf(mid.plays, v, s, off, !!s.why) : "", points: netOf(mid.paid) } : null}
         note={
           told && r
-            ? [r.what, off ? (mid.paid?.bet ? `Your ${mid.paid.bet} came back` : r.how) : had.length ? `${someNamed(had.map((x) => x.name))} called it${r.right ? " too" : ""}` : mid.paid?.bet ? "" : r.how, cameLate(had)].filter(Boolean).join(". ")
+            ? why ? <b className="font-semibold text-plate-foreground">{`${why}. ${mid.points ? backWords(mid.paid?.bet) : "It counts for nobody"}`}</b> : [r.what, off ? (mid.paid?.bet ? `Your ${mid.paid.bet} came back` : r.how) : had.length ? `${someNamed(had.map((x) => x.name))} called it${r.right ? " too" : ""}` : mid.paid?.bet ? "" : r.how, cameLate(had)].filter(Boolean).join(". ")
             : phase === "kept" ? KEPT : bet ? `${bet} on ${label}, wins ${winOf(bet, item.odds?.[mine!] ?? 50)}` : bet === 0 ? "It counts for your right calls" : null
         }
         words={words}

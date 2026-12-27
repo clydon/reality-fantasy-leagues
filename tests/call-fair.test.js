@@ -8,7 +8,7 @@ const fs = require("fs");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src"), "@db": path.join(__dirname, "..", "db") } });
 const { changer, changesAt, snapOf, tooLate } = jiti("../src/lib/sports/call-fair.ts");
-const { offOf, promptsOf, PROMPT_GAP_MS } = jiti("../src/lib/sports/call-prompt.ts");
+const { AFTER_CALL_MS, nextCall, offOf, promptsOf, PROMPT_GAP_MS } = jiti("../src/lib/sports/call-prompt.ts");
 const { factsOf, inputOf } = jiti("../src/play/facts.ts");
 
 const EVENT = "401872958";
@@ -135,4 +135,31 @@ test("once one's called off the next break has one, with no waiting out the five
   const next = promptsOf(read(then(` ${facts.sides.find((s) => s.id === who.team).abbr}-${first[0]}.${rest.join(" ")} was injured during the play.`))).at(-1);
   assert.equal(next.id, `${q.id}2`);
   assert.ok(!next.people.includes(who.id), "and not about him");
+});
+
+test("when the next one comes: never sooner than it says, and nothing said that isn't known", () => {
+  const T = (p) => Date.parse(p.at);
+  const next = (i, o = {}) => nextCall({ plays: facts.plays.slice(0, i + 1), asked: all.filter((q) => at(q) <= i).map((q) => ({ at: q.at })), quiet: null, over: false, ...o });
+  // The count's never past where the next one did come, whatever play you're on; and once there are no more, there weren't any.
+  for (let i = 0; i < facts.plays.length; i++) {
+    const to = all.find((q) => at(q) > i);
+    const n = next(i);
+    if (to && n.at != null) assert.ok(n.at <= to.at + 8_000 + 21_000, `play ${i}: ${(n.at - to.at) / 1_000} s after its break, and ESPN has it at 21 s at the soonest`);
+    if (n.k === "none") assert.equal(to, undefined);
+    if (n.k === "half") assert.ok(!to || /^end-of-half/.test(facts.plays[at(to)].kind) || to.at > T(facts.plays.find((p) => p.kind === "end-of-half")));
+  }
+  const q = all[2];
+  const was = next(at(q));
+  assert.equal(was.at - q.at, PROMPT_GAP_MS + 8_000 + 15_000);
+  // Called off, it keeps nobody waiting: only what was before it does.
+  const off1 = nextCall({ plays: facts.plays.slice(0, at(q) + 1), asked: [{ at: all[1].at }, { at: q.at, off: true }], quiet: null, over: false });
+  assert.equal(off1.at, all[1].at + PROMPT_GAP_MS + 23_000);
+  // Ten minutes after one a person made.
+  assert.equal(next(at(q), { quiet: q.at }).at, q.at + AFTER_CALL_MS + 23_000);
+  // At the half: at a break till its own's come up, then it's the 2nd half, called off or not.
+  const half = facts.plays.findIndex((p) => p.kind === "end-of-half");
+  assert.equal(next(half - 1, { asked: [] }).k, "half");
+  assert.equal(next(half, { asked: [] }).k, "break");
+  assert.equal(next(half, { asked: [{ at: T(facts.plays[half]), off: true }] }).k, "second");
+  assert.equal(next(facts.plays.length - 1).k, "none");
 });

@@ -310,6 +310,8 @@ export function useMidgame(o: {
 
   /** Asked on this phone already, by its break's time: only then is it one let go by. */
   const [asked, setAsked] = useState<number[]>(() => readSeen(seenKey(league, event)).map((x) => x.at));
+  /** Those of them that were called off while they were up. */
+  const [offs, setOffs] = useState<ReadonlySet<number>>(() => new Set(readSeen(seenKey(league, event)).flatMap((x) => (x.off ? [x.at] : []))));
   const [begun, setBegun] = useState(false);
   if (on && !over && !begun) setBegun(true);
   const newsKey = news?.item.key ?? null;
@@ -427,6 +429,7 @@ export function useMidgame(o: {
       // Out of the way of the next break's, and said, whether you'd answered or not: nothing of it's sent.
       const key = seenKey(league, event);
       writeSeen(key, readSeen(key).map((x) => (x.id === up.item!.play ? { ...x, off: true as const } : x)));
+      setOffs((x) => new Set([...x, up.item!.at]));
       tapped.current = null;
       tell(up.item!.key);
       return raise({ item: up.item, phase: "result", mine: null });
@@ -517,7 +520,7 @@ export function useMidgame(o: {
   const watched = (up?.phase === "result" ? stands.find((x) => x.item.key === up.item?.key) : null) ?? running[running.length - 1] ?? null;
   const shown = up?.item ? (stands.find((x) => x.item.key === up.item!.key) ?? null) : null;
   /** How long the one that's up has, or when the next comes, for the Calls chip: a count only of what's known. By where you are in the game, so the same live and behind. */
-  const soonest = on && asks && !over && plays.length ? nextCall({ plays, asked: [...asked.filter((t) => !stands.some((x) => x.s.why && x.item.at === t)), ...stands.flatMap((x) => (x.item.play && !x.s.why ? [x.item.at] : []))], quiet: made.calls.reduce<number | null>((n, g) => Math.max(n ?? -Infinity, g.call!.at), null), over }) : null;
+  const soonest = on && asks && !over && plays.length ? nextCall({ plays, asked: [...asked.map((at) => ({ at, off: offs.has(at) || stands.some((x) => x.s.why && x.item.at === at) })), ...stands.flatMap((x) => (x.item.play ? [{ at: x.item.at, off: !!x.s.why }] : []))], quiet: made.calls.reduce<number | null>((n, g) => Math.max(n ?? -Infinity, g.call!.at), null), over }) : null;
   const wait = soonest?.at == null ? 0 : soonest.at - (live ? tick : moment);
   const next = !soonest ? null : up && !up.leaving && (up.phase === "ask" || up.phase === "mine") ? { k: "open" as const, ms: up.phase === "ask" && !up.stays && !held ? UP_MS - Math.max(0, tick - up.since) : null } : wait > 0 ? { k: "at" as const, ms: wait } : { k: soonest.k };
   return {

@@ -499,17 +499,17 @@ export interface NextCall {
 /**
  * When the next call comes, for whoever's looking away till then: only what's known. The soonest it can is `PROMPT_GAP_MS` after the last one's break, and what a play takes to get here; after
  * that it's at a break in the game, and nobody knows when that'll be (in the middle, six and a half minutes later: scripts/dev-test/calls-minute.js), so nothing here says. `asked`: the breaks that
- * have had one, less those called off; `quiet`: a call a person made, or the one a night began with.
+ * have had one, and whether it was called off (it keeps nothing waiting, but its break's been had); `quiet`: a call a person made, or the one a night began with.
  */
-export function nextCall(o: { plays: Play[]; asked: number[]; quiet: number | null; over: boolean }): NextCall {
+export function nextCall(o: { plays: Play[]; asked: { at: number; off?: boolean }[]; quiet: number | null; over: boolean }): NextCall {
   const last = o.plays.filter((p) => !p.final).at(-1);
   if (!last) return { k: "break" };
   const left = clockS(last.clock) ?? QUARTER_S;
   const between = /^end/.test(last.kind);
   // As breakOf has it: none in the game's last two and a half minutes, nor in the half's last one and a quarter but the half's own.
   if (o.over || last.period > 4 || (last.period === 4 && (between || left < 150))) return { k: "none" };
-  const newest = Math.max(-Infinity, ...o.asked);
-  if (last.kind === "end-of-half") return newest >= timeOf(last) - 1_000 ? { k: "second" } : { k: "break" };
+  const newest = Math.max(-Infinity, ...o.asked.flatMap((a) => (a.off ? [] : [a.at])));
+  if (last.kind === "end-of-half") return o.asked.some((a) => a.at >= timeOf(last) - 1_000) ? { k: "second" } : { k: "break" };
   const at = Math.max(newest + PROMPT_GAP_MS, (o.quiet ?? -Infinity) + AFTER_CALL_MS) + SETTLE_MS + FEED_LEAST_MS;
   return { k: last.period === 2 && left < 75 ? "half" : "break", ...(Number.isFinite(at) && { at }) };
 }

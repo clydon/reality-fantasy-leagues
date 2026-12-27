@@ -164,11 +164,11 @@ async function main() {
         }
         const play = raw.filter((y) => String(y.id) === x.id);
         const was = play.map((y) => y.text);
-        for (const y of play) y.text += ` ${[w.away, w.home].find((t) => t.id === who.team).abbreviation}-${first[0]}.${rest.join(" ")} was injured during the play.`;
+        for (const y of play) y.text += ` ${[w.away, w.home].find((t) => t.id === who.team).abbreviation}-${first.slice(0, 2)}.${rest.join(" ")} was injured during the play.`;
         ok(await there(p, '[data-mid-result="off"]', 45000), "he's hurt: it's called off");
         await p.waitForTimeout(1200);
         const said_ = await words(p);
-        ok(/called off/i.test(said_) && /hurt/i.test(said_) && (i ? !/came back/i.test(said_) : /Your 20 came back/i.test(said_)), "...it says why, and that his 20 came back", said_);
+        ok(/called off/i.test(said_) && /hurt/i.test(said_) && /Everybody’s chips go back/.test(said_) && /your 20 too/.test(said_) === !i, "...it says why, and that his 20 came back", said_);
         await shot(p, `c${i + 1}-called-off`);
         await goes(p, PLATE, 9000);
         await p.waitForTimeout(1500);

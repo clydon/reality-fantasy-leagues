@@ -43,7 +43,8 @@ function nearest(rows: NightRow[], most: number) {
   const few = rows.slice(from, from + most).reverse();
   const lo = few[0]?.bank ?? 0;
   const span = Math.max(1, (few[few.length - 1]?.bank ?? 0) - lo);
-  const least = Math.min(0.2, 0.86 / Math.max(1, few.length - 1));
+  // (Three on a short line are further apart along it: two who are level had their numbers in one another.)
+  const least = Math.min(most > 3 ? 0.2 : 0.42, 0.86 / Math.max(1, few.length - 1));
   const at = few.map((r) => ((r.bank ?? 0) - lo) / span);
   for (let i = 1; i < at.length; i++) at[i] = Math.max(at[i], at[i - 1] + least);
   for (let i = at.length - 1; i >= 0; i--) at[i] = Math.min(at[i], 1 - (at.length - 1 - i) * least);

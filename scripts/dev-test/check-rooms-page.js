@@ -1096,9 +1096,12 @@ RUN.minute = async (T) => {
       ok(await there(p, '[data-came="off"]', 80_000), "he's hurt: it's called off");
       await wait(1_200);
       const words = await text(p, "[data-table]");
-      ok(/called off/i.test(words) && /hurt\. Your 20 came back/i.test(words), "and says why, and whose chips came back", words.replace(/\s+/g, " "));
+      ok(/called off/i.test(words) && /hurt\. Everybody’s chips go back, your 20 too/i.test(words), "and says why, and whose chips came back", words.replace(/\s+/g, " "));
       await shot(p, "minute-off");
+      // The room's to say too, as a second phone says so: only then would it open another.
+      guests[0].send({ k: "off", q: c.id, why: "hurt" });
       await p.waitForSelector('[data-play="watch"]', { timeout: 15_000 });
+      await wait(1_200);
       const after = await top(p);
       ok(/^Next question At a break$/.test(after.clock), "the next one's at the next break, with nothing to wait out", after.clock);
       ok(/200/.test(await p.getAttribute("[data-you-bar]", "aria-label")), "and everybody has what they had");
