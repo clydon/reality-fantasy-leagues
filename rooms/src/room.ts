@@ -285,7 +285,7 @@ export class Room {
     return this.counts(now).length + kept >= (this.s.meta.holds ?? LOBBY.holds) * times || this.near(now).length + kept >= Math.max(LOBBY.most, this.s.meta.holds ?? 0) * times || this.s.people.length >= LOBBY.ever * times;
   }
   /** A seat for a phone that's asked for one, kept while it's on its way: two people at the same second can't both have the last. */
-  hold(key: string, from: { ip: string; net?: string; mark?: string; quiet?: boolean }, now: number, by = false): "yours" | "yes" | "full" | "house" | "wait" {
+  hold(key: string, from: { ip: string; net?: string; mark?: string; quiet?: boolean }, now: number, letters = false): "yours" | "yes" | "full" | "house" | "wait" {
     if (this.s.people.some((p) => p.key === key)) return "yours";
     const kept = this.kept(now);
     const had = kept.find((x) => x.key === key);
@@ -294,11 +294,11 @@ export class Room {
       const by = (k: "ip" | "net") => (from[k] ? all.filter((x) => x[k] === from[k]).length : 0);
       // One connection's three, and not three and three again as they leave.
       if (by("ip") >= LOBBY.house || by("net") >= LOBBY.net || this.s.people.filter((p) => p.ip === from.ip).length >= LOBBY.house * 3) return "house";
-      if (this.noRoom(now, by)) return "full";
+      if (this.noRoom(now, letters)) return "full";
       // A couch of six are all in within the time it takes to sit down; a script with a hundred names is at it for a while.
       if (by("ip") >= LOBBY.quick && [...kept, ...this.s.people.map((p) => ({ ip: p.ip, t: p.came }))].some((x) => x.ip === from.ip && now - x.t < LOBBY.pace)) return "wait";
     }
-    this.s.places = [...(this.s.places ?? []).filter((x) => x.key !== key && now - x.until < PLACE_MS).slice(-LOBBY.ever), { t: now, ...had, key, ip: from.ip, ...(from.net && { net: from.net }), ...(from.mark && { mark: from.mark }), ...(from.quiet && { quiet: true }), ...(by && { by: true as const }), until: now + LOBBY.hold }];
+    this.s.places = [...(this.s.places ?? []).filter((x) => x.key !== key && now - x.until < PLACE_MS).slice(-LOBBY.ever), { t: now, ...had, key, ip: from.ip, ...(from.net && { net: from.net }), ...(from.mark && { mark: from.mark }), ...(from.quiet && { quiet: true }), ...(letters && { by: true as const }), until: now + LOBBY.hold }];
     // Written down (worker.ts `hold`): one that's lost with a sleep is somebody sent back to ask again, and whether they're silenced is on it.
     this.dirty.add("places");
     return "yes";

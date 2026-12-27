@@ -464,6 +464,18 @@ on("letters: a hundred from the page, and by its letters two hundred in all and 
   assert.ok(next.me && next.id !== all[0].id, "and there's another lobby of it, by the page");
 });
 
+on("letters: the page's hundred is the room's own to hold to, whatever the front desk last heard of it", { HOLDS: "4" }, async (c) => {
+  const all = await people(c, 4);
+  const hall = c.env.HALL.all.get("hall").obj;
+  // It thinks there's a place still.
+  hall.all[0].full = false;
+  hall.all[0].n = 1;
+  const next = await c.phone().join(G);
+  assert.ok(next.me && next.id !== all[0].id);
+  hall.all[0].full = false;
+  assert.equal((await c.phone().letters(all[0].s.meta.letters)).id, all[0].id);
+});
+
 on("letters: over, and a link that's tapped after says so, for weeks; then they're anybody's again", {}, async (c) => {
   const [a] = await people(c, 1);
   const code = a.s.meta.letters;

@@ -533,7 +533,7 @@ export default {
     const signOf = async (code: string): Promise<{ sign: Sign; no?: undefined } | { sign?: undefined; no: Response }> => {
       const wait = await gate.wait();
       if (wait) return { no: say({ why: "wait", wait }, 429) };
-      const sign = codeOk(code) ? await env.ROOMS.get(env.ROOMS.idFromName(code)).signed() : null;
+      const sign = codeOk(code) ? ((await env.ROOMS.get(env.ROOMS.idFromName(code)).signed()) as Sign | null) : null;
       return sign ? { sign } : { no: await none() };
     };
     if (url.pathname === "/lobbies") {
@@ -593,7 +593,7 @@ export default {
       const sign = open && (await room.signed());
       if (!sign) return none();
       const is = await env.ROOMS.get(env.ROOMS.idFromName(`lobby:${sign.id}`)).lookOpen();
-      const x: FoundOpen = { code, public: true, ...(is ?? { game: sign.game, here: 0, faces: [], full: false, started: true, over: true as const }) };
+      const x: FoundOpen = { code, public: true, ...(is ?? { game: sign.game, here: 0, faces: [], full: false, started: true, over: true as const }) } as FoundOpen;
       await cache.put(kept, Response.json(x, { headers: { "cache-control": `max-age=${x.over ? 60 : LOOK_S}` } }));
       return say(x);
     }
