@@ -13,11 +13,12 @@ import { everyNamed } from "./story-told";
 //   sort   one of two kinds: a woman or a man, a rookie or a veteran                       where that splits everybody still in near enough even
 //   who    somebody of everybody still in                                                  a wall of faces, pick one
 //   few    somebody of the few the last episode left hanging, said so in its write-up       those faces, and no more: the one place what's been written chooses
+//   many   how many leave, or how many get votes: nobody, one, two or more              three choices, where it isn't nearly always the same
 //   any    whether it happens at all                                                       yes or no, near even by how often it has here
 //
 // No AI writes any of it. Pure; tests/story-shapes.test.js.
 
-export type Shape = "team" | "sort" | "who" | "few" | "any";
+export type Shape = "team" | "sort" | "who" | "few" | "many" | "any";
 export interface Option {
   key: string;
   label: string;
@@ -26,11 +27,12 @@ export interface Option {
   team?: string;
   /** One person's own: their row in the season's cast, so a name put right since is still theirs. */
   cast?: string;
+  /** How many of them it is, from and to; no end: that many or more. */
+  n?: [number, number | null];
 }
-/** What settles it: a moment of our results ("out": they went home), and at least how many people it takes. */
+/** What settles it: a moment of our results ("out": they went home). */
 export interface About {
   m: string;
-  n?: number;
 }
 export interface Asked {
   shape: Shape;
@@ -75,14 +77,14 @@ const FADE = 0.75;
 const known = (p: Past) => [...p.nights].filter((x) => x.whole || x.did.length).sort((x, y) => y.n - x.n);
 const inOf = (p: Past) => p.people.filter((x) => !x.gone);
 
-/** How often it's happened to at least `n` people, the latest episodes counting most. */
-export function rateOf(p: Past, id: string, n = 1): number {
+/** How often it's happened to anybody, the latest episodes counting most. */
+export function rateOf(p: Past, id: string): number {
   const start = id === "out" ? (p.goes ? 0.95 : 0.6) : 0.45;
   let [got, all] = [start * 0.8, 0.8];
   known(p).forEach((x, i) => {
     const w = FADE ** i;
     all += w;
-    if ((x.did.find((d) => d.id === id)?.who.length ?? 0) >= n) got += w;
+    if (x.did.some((d) => d.id === id && d.who.length)) got += w;
   });
   return got / all;
 }
@@ -101,6 +103,22 @@ const lately = (p: Past, id: string, back = 3) => known(p).slice(0, back).some((
 export function pointsFor(choices: number, right: number): number {
   const even = 0.5 * (choices / Math.max(right, 0.5));
   return even < 1.4 ? 1 : even < 2.5 ? 2 : even < 4 ? 3 : even < 6.5 ? 5 : 8;
+}
+
+/** Nobody, one, two or more, around how many it usually is here: "How many go home?" Null where it's nearly always the same, which is no question. */
+const MANY_OF: Record<number, Option[]> = {
+  1: [{ key: "n0", label: "Nobody", n: [0, 0] }, { key: "n1", label: "One", n: [1, 1] }, { key: "n2", label: "Two or more", n: [2, null] }],
+  2: [{ key: "n0", label: "One", n: [1, 1] }, { key: "n1", label: "Two", n: [2, 2] }, { key: "n2", label: "Three or more", n: [3, null] }],
+  3: [{ key: "n0", label: "One or two", n: [1, 2] }, { key: "n1", label: "Three", n: [3, 3] }, { key: "n2", label: "Four or more", n: [4, null] }],
+};
+const holds = (o: Option, k: number) => !!o.n && k >= o.n[0] && (o.n[1] === null || k <= o.n[1]);
+function howMany(p: Past, t: Target): Asked | null {
+  const nights = known(p).slice(0, 6).map((x) => x.did.find((d) => d.id === t.id)?.who.length ?? 0);
+  if (nights.length < 2) return null;
+  const usual = nights.reduce((n, k) => n + k, 0) / nights.length;
+  const options = MANY_OF[Math.min(3, Math.max(1, Math.round(usual)))];
+  if (options.some((o) => nights.filter((k) => holds(o, k)).length > 0.67 * nights.length)) return null;
+  return { shape: "many", question: `How many ${t.does}?`, options, about: { m: t.id }, points: 2 };
 }
 
 /** The teams as they stand, while they're what wins: each with who's on it still. */
@@ -122,10 +140,10 @@ function teamsWin(p: Past, id: string, teams: { who: string[] }[]): number {
   const last = known(p).map((x) => x.did.find((d) => d.id === id)).find((d) => d && d.who.length > 2);
   return Math.max(1, last ? teams.filter((t) => t.who.filter((n) => last.who.includes(n)).length >= 0.6 * t.who.length).length : 1);
 }
-/** "The Blue team", "Hunahpu", "The Villains". */
+/** After "Which team": "Blue", "Hunahpu", "The Villains". */
 export const teamName = (team: string): string => {
   const kind = /^(?:the )?(.+) (team|tribe|side|squad|crew|house)$/i.exec(team.trim());
-  return kind ? `The ${kind[1]} ${kind[2].toLowerCase()}` : /[^s]s$/.test(team) ? `The ${team.replace(/^the /i, "")}` : team;
+  return kind ? kind[1] : /[^s]s$/.test(team) ? `The ${team.replace(/^the /i, "")}` : team;
 };
 
 /** A sort that splits everybody still in near enough even: nobody left out of it, and neither side more than three in five. */
@@ -138,7 +156,6 @@ function evenSort(p: Past, turn: number): { values: { value: string; noun: strin
   return fits.length ? fits[turn % fits.length] : null;
 }
 const MIDDLE = 0.57;
-const WORDS = ["", "", "two", "three", "four"];
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const a = (noun: string) => `${/^[aeiou]/i.test(noun) ? "an" : "a"} ${noun}`;
 const faces = (who: Past["people"]): Option[] => who.map((x) => ({ key: x.id, label: x.called, who: [x.name], cast: x.id }));
@@ -165,19 +182,31 @@ const OVER =
 
 // ---------- which five ----------
 
-/** What anybody could wonder of any show, for people to say: where there isn't enough the results would settle. */
+// What anybody would nudge somebody about: seen in a second, honestly in doubt, and never the plot. (The user, 2026-12-26, of what a story counts: "used magic is fun, discovered a secret is not.") Nothing
+// that's certain any week, that you'd have to argue about, or that couldn't be asked of a small child's show and of a dark one. Each list's long enough that nothing in it comes round again within four
+// episodes, however many of it an episode takes: tests/story-shapes.test.js.
+
+/** Any show's, where there isn't enough the results would settle: up to five an episode. */
 const ANY = [
-  "Does somebody cry?", "Do two people fall out?", "Does somebody get caught in a lie?", "Does somebody get hurt?", "Do two people make up?", "Does somebody storm off?", "Does somebody say sorry?", "Does somebody break a rule?", "Do two people kiss?",
+  "Does somebody cry?", "Do two people fall out?", "Does somebody get bleeped?", "Do two people hug?", "Does somebody storm off?", "Does somebody fall over?", "Does an animal turn up?", "Does somebody sing?", "Do two people kiss?",
+  "Does somebody break something?", "Does somebody get the giggles?", "Does somebody get hurt?", "Does somebody make a toast?", "Does it rain?", "Does somebody dance?", "Does somebody slam a door?", "Does somebody play a prank?",
+  "Do two people make up?", "Does somebody drop something?", "Does somebody scream?", "Does somebody fall asleep?", "Does somebody throw something?", "Does somebody do an impression?", "Does somebody get soaked?", "Is it somebody's birthday?",
+  "Does something catch fire?",
 ];
-/** A story's, big enough for a recap to say. */
+/** A story's: two an episode of what a recap would say. */
 const STORY = [
-  "Does somebody get hurt?", "Does somebody tell a lie?", "Do two people kiss?", "Does somebody new turn up?", "Does somebody get into a fight?", "Does somebody find something hidden?", "Does somebody say sorry?", "Does somebody cry?",
-  "Does somebody go somewhere they shouldn't?", "Does it end on a cliffhanger?", "Does somebody find out a secret?", "Does somebody run away?",
+  "Do two people kiss?", "Does somebody new turn up?", "Does somebody get into a fight?", "Does it end on a cliffhanger?", "Does somebody run away?", "Does somebody cry?", "Does somebody get hurt?", "Do two people hug?", "Does something catch fire?",
+  "Does somebody sneak out?", "Do two people make up?", "Does somebody get locked in?",
 ];
-/** And the small things you only catch by watching. */
-const STORY_SMALL = ["Does somebody eat something?", "Does somebody drop something?", "Does somebody slam a door?", "Does somebody write something down?", "Does it rain?", "Does somebody laugh out loud?", "Does somebody knock on a door?", "Does somebody drink something?"];
-/** One that a recap would name somebody for. */
-const STORY_WHO = ["Who gets hurt?", "Who finds out a secret?", "Who saves somebody?"];
+/** Two of what you only catch by watching. */
+const STORY_SMALL = [
+  "Does it rain?", "Does somebody slam a door?", "Does somebody sing?", "Does somebody fall over?", "Does somebody drop something?", "Does somebody hide?", "Does somebody dance?", "Does somebody break something?", "Does somebody get woken up?",
+  "Does somebody throw something?", "Does somebody get soaked?", "Does somebody get the giggles?",
+];
+/** And one of who it is: never beside the same thing asked for a yes or no. */
+const STORY_WHO = ["Who gets hurt?", "Who saves somebody?", "Who gets in trouble?", "Who cries?", "Who falls over?", "Who gets shouted at?"];
+/** In its place, where there's nobody we've met to choose from yet. */
+const STORY_SPARE = ["Does somebody get in trouble?", "Does somebody save somebody?", "Does somebody get lost?", "Does somebody get shouted at?", "Does somebody play a prank?"];
 /** `n` of a list from where this episode comes in it, round and round. */
 const turnOf = <T,>(xs: T[], from: number, n: number): T[] => Array.from({ length: Math.min(n, xs.length) }, (_, i) => xs[(((from + i) % xs.length) + xs.length) % xs.length]);
 const yesNo = (question: string, about: About | null, small = false): Asked => ({ shape: "any", question, options: null, about, points: 1, ...(small ? { small } : {}) });
@@ -218,8 +247,8 @@ export function fiveOf(p: Past, n: number, most = 5, skip = 0): Asked[] {
     const who = p.people.filter((x) => !x.gone);
     turnOf(STORY, at * 2, 2).forEach((q) => put(yesNo(q, null)));
     if (who.length >= 3) put({ shape: "who", question: turnOf(STORY_WHO, at, 1)[0], options: faces(who.slice(0, 24)), about: null, points: pointsFor(Math.min(who.length, 24), 2) });
+    else put(yesNo(turnOf(STORY_SPARE, at, 1)[0], null));
     turnOf(STORY_SMALL, at * 2, 2).forEach((q) => put(yesNo(q, null, true)));
-    turnOf(STORY, at * 2 + 2, 3).forEach((q) => put(yesNo(q, null)));
     return out;
   }
   const leaves = p.targets.find((t) => t.kind === "out") ?? null;
@@ -231,22 +260,25 @@ export function fiveOf(p: Past, n: number, most = 5, skip = 0): Asked[] {
   // (Two walls of faces an episode at the most.)
   const had = () => new Set<string>(out.filter((x) => x.shape === "who").length > 1 ? ["who"] : []);
   turnOf(won, at * 2, won.length).forEach((t, i) => out.length < 3 && put(askedAs(p, t, at + i, had())));
-  // Whether it happens, or to how many: only what has here, at the number that makes it anybody's guess. What's asked about already comes last.
+  // How many, of the two anybody'd ask it of: who leaves, and who gets votes. And whether it happens: only what has here, near enough even that it's anybody's guess.
   const may: Asked[] = p.targets.flatMap((t) => {
-    if ((t.kind === "contest" && t.every) || (t.kind !== "out" && !lately(p, t.id, 6))) return [];
+    if (t.kind === "out" || /^get votes\b/.test(t.does)) {
+      const many = howMany(p, t);
+      if (many || t.kind !== "out") return many ? [many] : [];
+    }
+    if ((t.kind === "contest" && t.every) || (t.every && t.kind === "in") || (t.kind !== "out" && !lately(p, t.id, 6))) return [];
     // (Held against what happened, a thing comes round a little less than it has: MIDDLE is what comes out even.)
-    const near = [1, 2, 3, 4].map((k) => ({ k, off: Math.abs(rateOf(p, t.id, k) - MIDDLE) })).sort((x, y) => x.off - y.off)[0];
-    if (near.off > 0.16 || (near.k === 1 && t.every && t.kind !== "out") || (t.kind === "contest" && near.k > 1)) return [];
+    // (One that takes a line to say is a scorer's, not anybody's on a couch: "be named among the top looks without winning".)
+    if (Math.abs(rateOf(p, t.id) - MIDDLE) > 0.16 || t.does.length > 38) return [];
     // (Something it only does now and then is "a" one: "Does somebody win a Reward challenge?")
-    const does = t.kind === "contest" ? t.does.replace(/ the /, " a ") : t.does;
-    return [yesNo(near.k === 1 ? `Does somebody ${does}?` : `Do ${WORDS[near.k]} or more people ${does}?`, { m: t.id, ...(near.k > 1 ? { n: near.k } : {}) })];
+    return [yesNo(`Does somebody ${t.kind === "contest" ? t.does.replace(/ the /, " a ") : t.does}?`, { m: t.id })];
   });
   const fresh = may.filter((x) => !out.some((y) => y.about?.m === x.about!.m));
   turnOf(fresh, at * 2, fresh.length).forEach((x) => out.length < 5 && put(x));
   turnOf(won, at * 2, won.length).forEach((t, i) => put(askedAs(p, t, at + i + 1, had())));
-  // (How many, beside who: "Who goes home?" and "Do two or more people go home?". Never whether anybody does, beside who it is.)
-  for (const x of turnOf(may, at, may.length)) if (out.length < most && !out.some((y) => y.question === x.question || (y.about?.m === x.about?.m && !x.about?.n))) out.push(x);
-  turnOf(ANY, at * 2, ANY.length).forEach((q) => put(yesNo(q, null)));
+  // (How many, beside who: "Who goes home?" and "How many go home?". Never whether anybody does, beside who it is.)
+  for (const x of turnOf(may, at, may.length)) if (out.length < most && !out.some((y) => y.question === x.question || (y.about?.m === x.about?.m && x.shape === "any"))) out.push(x);
+  turnOf(ANY, at * 5, ANY.length).forEach((q) => put(yesNo(q, null)));
   return out;
 }
 
@@ -270,8 +302,9 @@ export function rightOf(q: Pick<Asked, "options" | "about">, x: Night): { right:
   if (!q.about) return null;
   const who = q.about.m === "out" ? x.out : x.did ? (x.did.get(q.about.m) ?? []) : null;
   if (!who || (!who.length && x.patchy.has(q.about.m))) return null;
-  if (!q.options) return { right: [who.length >= (q.about.n ?? 1) ? "yes" : "no"], who };
+  if (!q.options) return { right: [who.length ? "yes" : "no"], who };
   const has = (o: Option) => {
+    if (o.n) return holds(o, who.length);
     if (o.team !== undefined) {
       const on = [...x.teams].filter(([, t]) => t === o.team).map(([n]) => n);
       return on.length > 0 && on.filter((n) => who.includes(n)).length >= 0.6 * on.length;

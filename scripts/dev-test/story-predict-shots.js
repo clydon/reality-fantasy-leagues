@@ -147,6 +147,27 @@ const ANIMALS = ["bear", "beaver", "bison", "boar", "cat", "chick", "chicken", "
     await p.locator("[data-story-one]").first().click();
     await p.waitForTimeout(900);
     await shot("10-one-tapped");
+    if (HANG) {
+      // It was wrong, says whoever saw it: who it was, two of them; then somebody else on Tonight.
+      await p.locator("[data-story-couch-one]").click();
+      await there("[data-story-card] [data-say]");
+      await p.waitForTimeout(900);
+      await shot("14-say-who");
+      for (const i of [1, 2]) await p.locator("[data-story-card] [data-say]").nth(i).click();
+      await p.waitForTimeout(500);
+      await shot("15-say-who-two");
+      await p.locator('[data-story-card] [data-say="these"]').click();
+      await there("[data-story-outcome]");
+      await p.waitForTimeout(1200);
+      await shot("16-asked");
+      await p.context().addCookies([{ name: "better-auth.session_token", value: seats[1], url: BASE }]);
+      await go(`/show/${SHOW}`, 2500);
+      await shot("17-somebody-is-asking");
+      await p.locator('[data-story-asked] [data-say="open"]').click();
+      await there("[data-story-card] [data-say]");
+      await p.waitForTimeout(1200);
+      await shot("18-their-turn");
+    }
     if (!HANG) {
       await go(tab, 2500);
       await shot("11-games-tab-playing");

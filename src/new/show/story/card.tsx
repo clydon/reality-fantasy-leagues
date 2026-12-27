@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import type { StoryPageItem, StoryPerson } from "../../data";
 import { Avatar } from "../../ui/bars";
@@ -28,8 +29,9 @@ const Steps = ({ at, n }: { at: number; n: number }) => (
 export function Card({ item, art, at, n, title, ep, onClose, children }: { item: StoryPageItem; art: string | null; at: number; n: number; title: string; ep: number; onClose: () => void; children: ReactNode }) {
   const top = useRef<HTMLDivElement>(null);
   useEffect(() => top.current?.focus({ preventScroll: true }), [item.id]);
+  // (On the page's body: inside the page it's opened from, it would sit wherever that's been scrolled to.)
   const picture = "absolute inset-x-0 top-0 h-[68%] w-full";
-  return (
+  return createPortal(
     <div role="dialog" aria-modal="true" aria-label={title} data-story-card={item.id} className="nd-fixed-x fixed inset-y-0 z-[72] isolate flex flex-col overflow-hidden bg-background">
       <div key={item.id} className="stp-behind" aria-hidden>
         {item.photo ? (
@@ -54,7 +56,8 @@ export function Card({ item, art, at, n, title, ep, onClose, children }: { item:
       <div key={`${item.id}-w`} className="stp-in mt-auto min-h-0 overflow-y-auto px-4 pb-[max(20px,env(safe-area-inset-bottom))] [scrollbar-width:none]">
         {children}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 export const Ask = ({ children }: { children: ReactNode }) => <h2 className="text-headline-card font-bold leading-[1.06] tracking-[-.015em] [text-wrap:balance]">{children}</h2>;

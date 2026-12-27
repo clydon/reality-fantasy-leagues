@@ -15,7 +15,7 @@ export function CouchCards({ d, seasonId, ids, onClose }: { d: StoryPage; season
   /** What came of the one on screen, once you've said. */
   const [told, setTold] = useState<StoryPageItem | null>(null);
   /** The button tapped, while it's sent. */
-  const [sending, setSending] = useState<string | null>(null);
+  const [tapped, setTapped] = useState<string | null>(null);
   /** Whoever you've tapped so far, where it isn't yes or no. */
   const [saw, setSaw] = useState<string[]>([]);
   const sent = useAction();
@@ -23,14 +23,14 @@ export function CouchCards({ d, seasonId, ids, onClose }: { d: StoryPage; season
   const item = told ?? d.items.find((t) => t.id === ids[at]) ?? null;
   if (!item) return null;
   const say = (as: string, v: string | string[]) => {
-    setSending(as);
+    setTapped(as);
     void sent
       .run(async () => {
         const page = await storyApi.say(seasonId, d.leagueId, d.episode, { [item.id]: v });
         after(seasonId, d.leagueId, page);
         setTold(page.items.find((t) => t.id === item.id) ?? null);
       })
-      .then(() => setSending(null));
+      .then(() => setTapped(null));
   };
   const next = () => {
     if (at + 1 >= ids.length) return onClose();
@@ -40,7 +40,7 @@ export function CouchCards({ d, seasonId, ids, onClose }: { d: StoryPage; season
   };
   const others = d.saw.map((id) => d.accounts[id]).filter(Boolean);
   const button = (as: string, words: string, v: string | string[], small = true) => (
-    <Say data-say={as} small={small} held={sending === as ? sent : undefined} onClick={() => say(as, v)}>
+    <Say data-say={as} small={small} held={tapped === as ? sent : undefined} onClick={() => say(as, v)}>
       {words}
     </Say>
   );
@@ -60,7 +60,7 @@ export function CouchCards({ d, seasonId, ids, onClose }: { d: StoryPage; season
           ) : (
             <>
               <div className="mt-4">
-                <Choices big item={{ ...item, question: item.past }} on={saw} me={null} onPick={(k) => setSaw(saw.includes(k) ? saw.filter((x) => x !== k) : [...saw, k])} />
+                <Choices big seasonId={seasonId} item={{ ...item, question: item.past }} on={saw} me={null} onPick={(k) => setSaw(saw.includes(k) ? saw.filter((x) => x !== k) : [...saw, k])} />
               </div>
               {/* (Always there, whatever a wall of faces has scrolled to.) */}
               <div className="sticky bottom-0 mt-3 grid grid-cols-2 gap-2 bg-background pt-1">

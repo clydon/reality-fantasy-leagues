@@ -44,7 +44,7 @@ const pc = (a, b) => `${Math.round((100 * a) / (b || 1))}%`;
         const says = rightOf(q, night);
         const keys = (q.options ?? [{ key: "yes" }, { key: "no" }]).map((o) => o.key);
         if (!says) open++;
-        else all.push({ show: r.slug, season: r.id, shape: q.shape, first: says.right.includes(keys[0]), second: says.right.includes(keys[1]), of: keys.length, hit: says.right.length / keys.length, none: !says.right.length, points: q.points });
+        else all.push({ show: r.slug, season: r.id, shape: q.shape, first: says.right.includes(keys[0]), second: says.right.includes(keys[1]), of: keys.length, hit: says.right.length / keys.length, none: !says.right.length, points: q.points, at: keys.indexOf(says.right[0]) });
       }
       if (opt("read")) read.push({ show: r.slug, five });
     }
@@ -53,7 +53,7 @@ const pc = (a, b) => `${Math.round((100 * a) / (b || 1))}%`;
   const side = (xs, k) => pc(xs.filter((x) => x[k]).length, xs.length);
   const blind = (xs) => (xs.reduce((n, x) => n + x.hit * x.points, 0) / (xs.length || 1)).toFixed(2);
   console.log("\nshape    questions  choices  points           always the first / the second (two-way)   nobody right   a blind guess gets");
-  for (const s of ["team", "sort", "who", "few", "any"]) {
+  for (const s of ["team", "sort", "who", "few", "many", "any"]) {
     const xs = all.filter((x) => x.shape === s);
     if (!xs.length) continue;
     const p = new Map();
@@ -63,10 +63,12 @@ const pc = (a, b) => `${Math.round((100 * a) / (b || 1))}%`;
   }
   const t = two(all);
   console.log(`every two-way one: always the first ${side(t, "first")}, always the second ${side(t, "second")}, of ${t.length}`);
+  const many = all.filter((x) => x.shape === "many");
+  if (many.length) console.log(`how many: always the first of its three ${pc(many.filter((x) => x.at === 0).length, many.length)}, the second ${pc(many.filter((x) => x.at === 1).length, many.length)}, the third ${pc(many.filter((x) => x.at === 2).length, many.length)}`);
   console.log("\nby show (two-way ones: the first / the second; a blind guess, all shapes)");
   for (const s of [...new Set(all.map((x) => x.show))]) {
     const xs = all.filter((x) => x.show === s), y = two(xs);
-    console.log(` ${s.padEnd(38)} ${String(y.length).padStart(5)}  ${side(y, "first").padStart(4)} / ${side(y, "second").padStart(4)}   ${blind(xs)}   shapes ${["team", "sort", "who", "few", "any"].map((k) => `${k} ${pc(xs.filter((x) => x.shape === k).length, xs.length)}`).join(", ")}`);
+    console.log(` ${s.padEnd(38)} ${String(y.length).padStart(5)}  ${side(y, "first").padStart(4)} / ${side(y, "second").padStart(4)}   ${blind(xs)}   shapes ${["team", "sort", "who", "few", "many", "any"].map((k) => `${k} ${pc(xs.filter((x) => x.shape === k).length, xs.length)}`).join(", ")}`);
   }
   if (opt("read")) {
     const shows = [...new Set(read.map((x) => x.show))];

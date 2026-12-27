@@ -184,7 +184,7 @@ function Before({ d, seasonId, onClose = () => {}, inline = false }: { d: StoryP
               <span className="flex-none text-body-small text-muted-foreground">{worth(t.points * d.points)}</span>
             </span>
             <div className="mt-2.5">
-              <Choices item={t} on={mine[t.id] ? [mine[t.id]] : []} me={me} onPick={(k) => say(t.id, k)} />
+              <Choices seasonId={seasonId} item={t} on={mine[t.id] ? [mine[t.id]] : []} me={me} onPick={(k) => say(t.id, k)} />
             </div>
           </li>
         ))}
@@ -211,7 +211,7 @@ function Before({ d, seasonId, onClose = () => {}, inline = false }: { d: StoryP
           <Ask>{card.question}</Ask>
           <p className="mt-1.5 text-row font-semibold text-white/80">{worth(card.points * d.points)}</p>
           <div className={isWall(card) ? "mt-4" : "mt-5"}>
-            <Choices big item={card} on={mine[card.id] ? [mine[card.id]] : []} me={me} onPick={(k) => say(card.id, k, true)} />
+            <Choices big seasonId={seasonId} item={card} on={mine[card.id] ? [mine[card.id]] : []} me={me} onPick={(k) => say(card.id, k, true)} />
           </div>
           <div className="mt-2 flex h-11 items-center justify-between text-row font-semibold">
             {done.length ? <InAlready done={done} /> : <span />}

@@ -107,7 +107,7 @@ export function PlayHere({ show, also, under }: { show: ShowData; also?: StartAl
       {q ? (
         <Lead show={show} name={SEE_NAME} aside={epName(show.words, q.episode, "long")} title={q.question} under={worth(q.points)}>
           <div className="mt-4" data-lead-choices={q.options.length}>
-            <Choices big item={{ id: "ahead", question: q.question, shape: null, choices: q.options }} on={[]} me={null} onPick={start} />
+            <Choices big seasonId={seasonId} item={{ id: "ahead", question: q.question, shape: null, choices: q.options }} on={[]} me={null} onPick={start} />
           </div>
           <MustPlate title="Play it" data-play-start end={<With show={show} />} className="mt-1.5" onClick={() => start()} />
         </Lead>

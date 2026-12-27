@@ -50,6 +50,8 @@ const NOT_OURS = {
   "src/new/show/questions.tsx#SheetRows": FILLED,
   "src/new/show/waivers.tsx#OpenWeek": FILLED,
   "src/new/show/replace/faces.tsx#TeamLine": FILLED,
+  "src/new/show/story/choices.tsx#WallRow": FILLED,
+  "src/new/show/story/result.tsx#Result": ROW,
   "src/new/show/dock.tsx#SlotRow": PAIR,
   "src/new/show/dock.tsx#GroupRows": PAIR,
   "src/new/show/league-moments.tsx#PairSlotPanel": PAIR,

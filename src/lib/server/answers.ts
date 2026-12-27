@@ -653,8 +653,8 @@ async function readFrom(h: GameHere, seasonId: string, now: Date, rows?: AnswerR
 }
 
 /** An episode's yes or no as a page shows it, with whose picture it wears. */
-const seeItem = (t: Spec.SeeKeyItem, cast: { name: string; goesBy?: string | null; photoUrl?: string | null; seasonCastId?: string | null }[]): SeeItem => ({
-  id: t.id, question: t.question ?? "", shape: t.shape ?? null, choices: choicesOf(t, cast.map((c) => ({ id: c.seasonCastId, name: c.name, goesBy: c.goesBy, photo: c.photoUrl }))), points: t.points ?? 1,
+const seeItem = (t: Spec.SeeKeyItem, cast: { name: string; goesBy?: string | null; photoUrl?: string | null; seasonCastId?: string | null }[], teams: { name: string; color?: string | null }[]): SeeItem => ({
+  id: t.id, question: t.question ?? "", shape: t.shape ?? null, choices: choicesOf(t, cast.map((c) => ({ id: c.seasonCastId, name: c.name, goesBy: c.goesBy, photo: c.photoUrl })), teams), points: t.points ?? 1,
   who: t.who ?? null, photo: (t.who && publicMediaSrc(cast.find((c) => c.name === t.who)?.photoUrl ?? null)) || null,
   book: !!t.book, right: t.right, why: t.why ?? null, by: t.by ?? null, ...(t.none ? { none: true as const } : {}),
 });
@@ -944,7 +944,7 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
         return { id: t.id, episode: t.episode, kind: t.kind, question: t.question, options: t.options, ...((who) => (who ? { photos: Object.fromEntries([...who].map(([o, id]) => [o, publicMediaSrc(view.castaways.find((c) => c.id === id)?.photoUrl) ?? null])) } : {}))(peopleNamed(t.options, view.castaways)), played: played.has(t.id), answer: right ? t.answer : null, why: right ? t.why : null, source: right ? t.source : null };
       });
     }
-    const five = Spec.isSee(q) && !behind ? (facts.see?.get(ep) ?? []).map((t) => seeItem(t, view.castaways)) : null;
+    const five = Spec.isSee(q) && !behind ? (facts.see?.get(ep) ?? []).map((t) => seeItem(t, view.castaways, view.tribes ?? [])) : null;
     const triviaOff = five && !five.length ? "No questions for this one yet" : round && !round.length ? (v?.state === "off" ? v.why : "No trivia questions for this round yet") : null;
     // Step C7: a line of the card says its moment this window, its words the line's own ("This week's sheet: Found an idol").
     // Step A14 part 6: a host who sits their own card out: its lines aren't theirs to answer (not a move, refused if sent).

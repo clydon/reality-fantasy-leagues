@@ -4,13 +4,13 @@
 --
 -- Additive: four columns on story_questions, and the checks on an answer let go of yes and no alone. One asked before this has no shape, and plays out as it was asked.
 --
---   shape        team, sort (one of two kinds), who (of everybody still in), few (of those left hanging), any (yes or no)
---   options      what there is to pick from: [{"key", "label", "who": [names in the cast], "team", "cast": their row}]; null: yes and no
---   about        what our own results settle it by: {"m": a moment's id in them, or "out"; "n": at least how many people, where it takes more than one}. Null: for people or ChatGPT to say
+--   shape        team, sort (one of two kinds), who (of everybody still in), few (of those left hanging), many (how many leave, or get votes), any (yes or no)
+--   options      what there is to pick from: [{"key", "label", "who": [names in the cast], "team", "cast": their row, "n": [from, to]}]; null: yes and no
+--   about        what our own results settle it by: {"m": a moment's id in them, or "out"}. Null: for people or ChatGPT to say
 --   points       what a right one's worth: the more there is to pick from, the more
 --   answer       (as ever yes or no; and now) the keys of the choices that were right with a + between, or 0: nobody. story_says.says and story_asks.answer are kept the same way
 --   settled_by   results: our results answered it, and it changes with them
-ALTER TABLE story_questions ADD COLUMN IF NOT EXISTS shape TEXT CHECK (shape IN ('team', 'sort', 'who', 'few', 'any'));
+ALTER TABLE story_questions ADD COLUMN IF NOT EXISTS shape TEXT CHECK (shape IN ('team', 'sort', 'who', 'few', 'many', 'any'));
 ALTER TABLE story_questions ADD COLUMN IF NOT EXISTS options JSONB;
 ALTER TABLE story_questions ADD COLUMN IF NOT EXISTS about JSONB;
 ALTER TABLE story_questions ADD COLUMN IF NOT EXISTS points INTEGER NOT NULL DEFAULT 1 CHECK (points BETWEEN 1 AND 20);

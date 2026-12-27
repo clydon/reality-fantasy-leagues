@@ -1,6 +1,6 @@
 // "What happens next?" (docs/PLAN-story-games.md): how the people who watched settle one of its questions, and how it's asked once it's been. Pure; tests/story-rules.test.js. Read by server/story.ts and the page.
 
-import { didThen } from "./does-what";
+import { didThen, doesNow } from "./does-what";
 
 /** What somebody saw: yes or no, or the keys of the choices it was, as they're kept (story-shapes.ts packed). Not sure is for no side. */
 export type Says = string;
@@ -35,8 +35,10 @@ export function settleOne(o: { says: string[]; unsure: number; left: number; oth
   return all ? { answer: all, how: "everyone" } : { answer: "none", how: "couch" };
 }
 
-/** "Does somebody get hurt?" once it's been: "Did somebody get hurt?"; "Who goes home?", "Who went home?". */
+/** "Does somebody get hurt?" once it's been: "Did somebody get hurt?"; "Who goes home?", "Who went home?"; "How many go home?", "How many went home?". */
 export const pastOf = (q: string): string =>
-  /^(?:Who|Which \p{L}+) /u.test(q)
+  /^How many /.test(q)
+    ? q.replace(/^How many (.+)\?$/, (_, does: string) => `How many ${didThen(doesNow(does))}?`)
+    : /^(?:Who|Which \p{L}+) /u.test(q)
     ? q.replace(/^(Who|Which \p{L}+) (.+?)(, an? .+)?\?$/u, (_, who: string, now: string, or?: string) => `${who} ${didThen(now)}${or ?? ""}?`)
     : q.replace(/^(does|do|is|are)\b/i, (w) => (/^do/i.test(w) ? "Did" : /^is$/i.test(w) ? "Was" : "Were"));

@@ -111,10 +111,15 @@ show's rules and the episode's number (`src/lib/game/story-shapes.ts` fiveOf), n
 | One of two kinds | "Who goes home, a woman or a man?" A rookie or a veteran | Two, only where that splits everybody still in no worse than three to two, and one person at a time does it |
 | Who | "Who goes home?" "Who ends up in the Gulag?" | A wall of faces of everybody still in |
 | The few left hanging | The same, first, where the last episode's write-up ends on a few people up for something | Those two to six, and it says so: "Left hanging at the end of Episode 4" |
-| Does it happen | "Do three or more people get votes?" at the number that's nearest even here. Where the results have too little: "Does somebody cry?" | Yes and no |
+| How many | "How many go home?" "How many get votes at Tribal Council?" Those two and no others, where it isn't nearly always the same | Three: nobody, one, two or more, around how many it usually is |
+| Does it happen | What comes up near half the time here, "Does somebody get a shield?" Where the results have too little: "Does somebody get the giggles?" | Yes and no |
 
-An episode's five: who leaves, two of what's won or who ends up where, then what may or may not happen; each list taken up where the last episode's left off. A story's: four yes or no's from a list that fits any story and one "who", of
-everybody who's been met. Never a character by name.
+An episode's five: who leaves, two of what's won or who ends up where, then what may or may not happen; each list taken up where the last episode's left off. A story's: four yes or no's and one "who", of everybody who's been met. Never
+a character by name.
+
+**The lists for any story and any show** are what you'd nudge somebody about: seen in a second, honestly in doubt, and never the plot ("used magic is fun, discovered a secret is not": the user, 2026-12-26). Nothing that's certain any week, nothing you'd argue
+over (did they lie?), nothing you couldn't ask of a small child's show or a dark one. Rain, a slammed door, the giggles, somebody falling over, something catching fire; who gets in trouble, who cries. Nothing comes round again within four
+episodes. And never "do two or more people": nobody argues about that on a couch.
 
 - **A choice can be more than one:** two went home, either's right. Or nobody. Somebody whose name's put right since is still who they were: a choice is kept by their row in the cast.
 - **They keep up while nobody's answered.** Whoever went home last time comes off the wall as soon as that's in. From the first answer on they stay as they are.
@@ -138,14 +143,15 @@ Measured on every season that's over in the database, 132 of them, 9,215 questio
 
 | Shape | Questions | Choices, on average | Worth | Always the first side / always the second | Came out nobody's | A blind guess gets |
 |---|---|---|---|---|---|---|
-| Team | 795 | 2.3 | 1 (90%), 2 (10%) | 40% / 42% of 609 with two | 19% | 0.45 |
-| One of two kinds | 888 | 2 | 1 | 50% / 48% | 15% | 0.49 |
-| Who | 2,922 | 14.6 | 1 (2%), 2 (16%), 3 (32%), 5 (30%), 8 (19%) | | 14% | 0.45 |
+| Team | 796 | 2.3 | 1 (89%), 2 (10%), 3 (1%) | 40% / 42% of 609 with two | 19% | 0.45 |
+| One of two kinds | 889 | 2 | 1 | 50% / 48% | 15% | 0.49 |
+| Who | 2,932 | 14.6 | 1 (2%), 2 (16%), 3 (33%), 5 (30%), 8 (19%) | | 14% | 0.45 |
 | The few left hanging | 3 | 2 | 1 | too few to say | 0% | 0.67 |
-| Does it happen | 1,921 | 2 | 1 | 42% yes / 58% no | | 0.50 |
+| How many | 994 | 3 | 2 | 31% / 38% / 24% for its three | 7% | 0.62 |
+| Does it happen | 1,027 | 2 | 1 | 47% yes / 53% no | | 0.50 |
 
-Over every two-way one, always tapping the first side is right 44% of the time and always the second 53%. On a few shows it's further off, where the results record little: Big Brother and America's Got Talent come out no four times in
-five, over 34 and 26 questions. 29% of all of them are for people to settle, "Does somebody cry?" and its like, and how those come out isn't known.
+Over every two-way one, always tapping the first side is right 46% of the time and always the second 49%. On a few shows it's further off, where the results record little: America's Got Talent comes out no 11 times in 13, and
+Big Brother 9 in 10. 28% of all of them are for people to settle, "Does somebody cry?" and its like, and how those come out isn't known.
 
 ### A guess never looks like a result
 
@@ -160,7 +166,7 @@ sooner, from the couch. Its last episode, like a story's, isn't over while somet
 
 ### Settled by what we already know
 
-**The results, by code** (`src/lib/server/story-record.ts`): a question about something they record (`about`: a moment, and how many it takes) is answered as they come in, and follows them if they're put right. What's left is **ChatGPT's or the
+**The results, by code** (`src/lib/server/story-record.ts`): a question about something they record (`about`: a moment) is answered as they come in, and follows them if they're put right. What's left is **ChatGPT's or the
 couch's**, as ever, and a person can put any of them right. That's the only asking of our bot there is: most of a story's, and a question or two of a competition's.
 
 ### Does it leak?
