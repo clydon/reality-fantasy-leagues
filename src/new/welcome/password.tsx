@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { requestPasswordReset } from "@/lib/auth-client";
+import { emailSlip, isEmail } from "@/lib/email-slip";
 import type { ResetLink } from "@/lib/server/new-password";
 import type { WayIn } from "@/lib/server/way-in";
 import { NavLink } from "../nav";
@@ -11,7 +12,8 @@ import { thisEndpoint } from "../settings/api";
 import { Wordmark } from "../ui/bars";
 import { useAction } from "../ui/busy";
 import { Btn, BtnLink } from "../ui/parts";
-import { Field } from "./account";
+import { EmailField, useEmail } from "./email-field";
+import { NewPasswordField, useNewPassword } from "./password-field";
 
 // Setting a new password (docs/design-round/new-password.md): an emailed link opened on a phone. One thing typed, what's wrong said beside it, then
 // Home, signed in. A link that's been used or is too old says so before anything's typed, and sends another in one tap where this phone's the one
@@ -29,15 +31,14 @@ const kept = (email?: string | null) => {
 };
 
 export function NewPassword({ token, link, reset }: { token: string | null; link: ResetLink | null; reset: WayIn["reset"] }) {
-  const [password, setPassword] = useState("");
-  const [shown, setShown] = useState(false);
+  const made = useNewPassword("new-password");
+  const password = made.value;
   const [problem, setProblem] = useState<string | null>(null);
   /** The link went while this page was open. */
   const [gone, setGone] = useState(false);
   const { state, run } = useAction();
   const save = async () => {
     setProblem(null);
-    if (password.length < 8) return setProblem("Make it 8 characters or more.");
     const res = await fetch("/api/password", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token, password, here: await thisEndpoint() }) });
     if (res.status === 410) return setGone(true);
     const out = (await res.json().catch(() => ({}))) as { error?: string; in?: boolean };
@@ -68,40 +69,13 @@ export function NewPassword({ token, link, reset }: { token: string | null; link
             className="mt-7 flex flex-col gap-4"
             onSubmit={(e) => {
               e.preventDefault();
-              void run(save, { quiet: true }).then((ok) => !ok && setProblem((p) => p ?? "Couldn’t reach us. Try again."));
+              if (!made.stop()) void run(save, { quiet: true }).then((ok) => !ok && setProblem((p) => p ?? "Couldn’t reach us. Try again."));
             }}
           >
             {/* What a password manager keeps beside the password. */}
             <input type="text" name="username" autoComplete="username" value={link.signIn} readOnly tabIndex={-1} aria-hidden className="sr-only" />
             <div>
-              <Field
-                id="new-password"
-                label="New password"
-                hint="8 characters or more"
-                type={shown ? "text" : "password"}
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value);
-                  setProblem(null);
-                }}
-                autoComplete="new-password"
-                autoCapitalize="none"
-                spellCheck={false}
-                enterKeyHint="go"
-                autoFocus
-                aria-invalid={!!problem || undefined}
-                aria-describedby={problem ? "new-password-problem" : undefined}
-                aside={
-                  <button type="button" onClick={() => setShown((s) => !s)} aria-pressed={shown} className="-my-3 flex min-h-11 items-center text-body-small font-semibold text-muted-foreground">
-                    {shown ? "Hide it" : "Show it"}
-                  </button>
-                }
-              />
-              {problem && (
-                <p id="new-password-problem" role="alert" data-problem className="mt-2 text-body-small font-semibold text-live">
-                  {problem}
-                </p>
-              )}
+              <NewPasswordField of={made} label="New password" hint="8 characters or more" busy={state !== "idle"} autoFocus says={problem} />
               <p className="mt-2 text-body-small text-muted-foreground">Your other phones will need the new one too.</p>
             </div>
             <Btn type="submit" tone="must" wide className="h-14 text-body" data-save disabled={!password || state !== "idle"} aria-busy={state === "busy" || undefined}>
@@ -123,16 +97,17 @@ export function NewPassword({ token, link, reset }: { token: string | null; link
   );
 }
 
-/** A link to set a new password, sent to an email. `again`: another one, in one tap where this phone asked for the last. */
-export function AskForLink({ reset, again = false }: { reset: WayIn["reset"]; again?: boolean }) {
-  const [email, setEmail] = useState("");
-  const [known, setKnown] = useState<string | null>(null);
+/** A link to set a new password, sent to an email. `again`: another one, in one tap where this phone asked for the last. `typed`: the email they've just been refused with, a tap away too. */
+export function AskForLink({ reset, again = false, typed = null }: { reset: WayIn["reset"]; again?: boolean; typed?: string | null }) {
+  // (One with a slip in it is asked about, so it's in the box and not said as if it were right.)
+  const [known, setKnown] = useState<string | null>(typed && isEmail(typed) && !emailSlip(typed) ? typed : null);
+  const email = useEmail(typed && !known ? typed : "");
   const [sent, setSent] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const { state, run } = useAction();
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the phone's own: the address it asked for last
-    if (again) setKnown(kept());
+    if (again) setKnown((k) => k ?? kept());
   }, [again]);
   if (reset === "off")
     return (
@@ -147,7 +122,7 @@ export function AskForLink({ reset, again = false }: { reset: WayIn["reset"]; ag
         {reset === "console" && <span className="mt-2 block text-detail text-muted-foreground">Local dev, with no email set up: the link is in the server’s console.</span>}
       </p>
     );
-  const to = known ?? email.trim();
+  const to = known ?? email.email;
   const send = async () => {
     setProblem(null);
     // The same answer whether or not the email has an account (Better Auth says nothing either way).
@@ -159,19 +134,20 @@ export function AskForLink({ reset, again = false }: { reset: WayIn["reset"]; ag
   return (
     <form
       className="flex flex-col gap-3"
+      noValidate
       onSubmit={(e) => {
         e.preventDefault();
-        if (to) void run(send, { quiet: true }).then((ok) => !ok && setProblem((p) => p ?? "Couldn’t reach us. Try again."));
+        if (to && (known || !email.stop("reset-email"))) void run(send, { quiet: true }).then((ok) => !ok && setProblem((p) => p ?? "Couldn’t reach us. Try again."));
       }}
     >
-      {!known && <Field id="reset-email" label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="you@example.com" required aria-invalid={!!problem || undefined} />}
+      {!known && <EmailField of={email} id="reset-email" label="Email" />}
       {problem && (
         <p role="alert" className="text-body-small font-semibold text-live">
           {problem}
         </p>
       )}
       <Btn type="submit" tone="must" wide data-send-link className="h-auto min-h-14 break-all py-2 text-body" disabled={!to || state !== "idle"} aria-busy={state === "busy" || undefined}>
-        {state !== "idle" ? "Sending" : known ? `Send another to ${known}` : again ? "Send another" : "Send the link"}
+        {state !== "idle" ? "Sending" : known ? (again ? `Send another to ${known}` : `Send it to ${known}`) : again ? "Send another" : "Send the link"}
       </Btn>
       {known && (
         <button type="button" onClick={() => setKnown(null)} className="min-h-11 text-body-small font-semibold text-muted-foreground">

@@ -4,6 +4,7 @@ import { createAuthClient } from "better-auth/react";
 import { usernameClient, adminClient } from "better-auth/client/plugins";
 import { writeHere } from "@/lib/party";
 import { forgetResumePage } from "@/lib/resume-page";
+import { usernameFrom } from "@/lib/usernames";
 
 // This app's own, and now only, session (see src/lib/auth.ts for why "now only"). No baseURL: it
 // defaults to the same-origin "/api/auth" (better-auth/dist/client/config.mjs), which is correct
@@ -20,9 +21,11 @@ export const { useSession, signIn, signUp, signOut, requestPasswordReset, resetP
 // signIn.username({username, password}) and signIn.email({email, password}) are two different
 // endpoints (the username plugin doesn't also do email lookup) -- this picks the right one based
 // on whether the input looks like an email, so the login form can offer one "username or email"
-// field instead of asking the user which kind of thing they typed.
+// field instead of asking the user which kind of thing they typed. A username's put right as making one puts it right (a space
+// goes, José's Jose), since what they typed then is what they'll type now. (One made before new ones were 15 at most can be 30.)
+export const isEmailTyped = (identifier: string) => /[^@\s].*@/.test(identifier);
 export function signInWithIdentifier(identifier: string, password: string) {
-  return identifier.includes("@") ? signIn.email({ email: identifier, password }) : signIn.username({ username: identifier, password });
+  return isEmailTyped(identifier) ? signIn.email({ email: identifier.trim(), password }) : signIn.username({ username: usernameFrom(identifier, 30) || identifier, password });
 }
 
 // The one way out. It's a full page load, so every piece of client state (cached queries, the stores) is gone rather than reset by hand,
