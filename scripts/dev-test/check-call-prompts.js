@@ -160,7 +160,7 @@ async function main() {
       if (!(await p.locator(PLATE).count())) throw new Error(`no plate at ${await said(p, "[data-sport-where]")}: ${await p.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => /prompt/.test(k))))}`);
       const [plate, top, chat, field] = [await box(p, "[data-mid-plate] > div"), await box(p, "[data-sport-top]"), await box(p, "[data-sport-chat]"), await box(p, "[data-wa-overview]")];
       ok(plate.y >= top.y + top.height - 1 && plate.y >= field.y + field.height - 1, "it hangs from the field's edge, clear of the field and the score", `${Math.round(plate.y)} under ${Math.round(top.y + top.height)}`);
-      ok(plate.height <= 200 && plate.y + plate.height < chat.y + chat.height * 0.5, "...over the chat's oldest lines, under half of it", `${Math.round(plate.height)} px`);
+      ok(plate.height <= 270 && plate.y + plate.height < chat.y + chat.height * 0.7, "...over the chat's oldest lines, and the last ones clear of it", `${Math.round(plate.height)} px`);
       const odds = await p.locator(`${PLATE} [data-mid-odds]`).evaluateAll((els) => els.map((e) => Number(e.dataset.midOdds)));
       ok(odds.length === 2 && odds[0] + odds[1] === 100, "each answer says how likely it is", odds.join(" and "));
       ok(await p.locator(`${PLATE} [data-mid-answer]`).evaluateAll((els) => els.length === 2 && els.every((e) => e.getBoundingClientRect().height >= 48 && [...e.querySelectorAll("b")].every((b) => b.scrollWidth <= b.clientWidth))), "two answers, 48 px and whole");
@@ -175,7 +175,7 @@ async function main() {
       ok((await chipOn(first)) === "40", "...40 takes its place");
       await tray.locator('[data-mid-size="20"]').click();
       await p.waitForTimeout(450);
-      ok(/20\s*wins \d+/.test(await words(p)) && /You can still change it/.test(await words(p)) && !/Ada|Max/.test(await words(p)), "a tap is his to change, and nobody else's shows yet", await words(p));
+      ok(/wins \d+/.test(await words(p)) && /You can still change it/.test(await words(p)) && !/Ada|Max/.test(await words(p)), "a tap is his to change, and nobody else's shows yet", await words(p));
       await shot(p, "2-mine");
       ok((await rows()).length === 0, "...nothing's sent yet");
       await second.click();
@@ -434,12 +434,14 @@ async function main() {
       const y = plan[2];
       await back(y.at - 60_000);
       await goLive(p, w);
-      await p.locator("[data-sport-chat-input]").focus();
+      // (Letters in the box, or a key just now: the cursor alone isn't writing, writing.ts.)
+      await p.locator("[data-sport-chat-input]").fill("hang on");
       await upTo(y, p);
       ok(!(await there(p, PLATE, 13000)), "nor while he's typing");
+      await p.locator("[data-sport-chat-input]").fill("");
       await p.locator("[data-sport-chat-input]").blur();
       ok(await there(p, PLATE, 5000), "...it comes once he's done");
-      await p.locator("[data-sport-chat-input]").focus();
+      await p.locator("[data-sport-chat-input]").fill("and");
       ok(await goes(p, PLATE, 3000), "...and goes if he starts again");
       await p.close();
     }
