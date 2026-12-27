@@ -213,6 +213,13 @@ export class RoomLink {
     this.join();
     this.changed();
   }
+  /** Another face or name, in the lobby. False with no signal: nothing's gone, and nothing's changed. */
+  wear(who: Omit<Joining, "key">): boolean {
+    this.no = null;
+    if (!this.send({ k: "me", name: who.name, face: who.face, colour: who.colour, ...(who.auto && { auto: true }) })) return false;
+    this.who = { ...this.who, ...who };
+    return true;
+  }
   /** Straight away: the signal's back, or the phone's been picked up. */
   now = () => {
     if (this.stopped || ["elsewhere", "over", "lots", "none"].includes(this.way)) return;

@@ -81,17 +81,21 @@ export const needsOf = (of: number) => (of < CROWD.from ? Math.max(3, Math.floor
 export const UNDO_MS = 10_000;
 export const TALL = 5;
 
-/** The lobby's trivia: a question's time, everyone's run to their answers, and how long the answer's up. */
-export const QUIZ = { ask: 12_000, settle: 350, over: 4_300, first: 3_500, most: 40, ever: 120 };
+/** The lobby's trivia: a question's time, and everyone's run to their answers. Then how the two compare is up (src/play/room/compare.tsx) for `stay` times what the question
+ *  was, never under `least` nor over `longest`, or till everybody playing has tapped Next: then it folds away (`fold`) and the next one's up. (The user, 2026-12-27: "The
+ *  questions move too fast.") */
+export const QUIZ = { ask: 24_000, settle: 350, stay: 1.5, least: 8_000, longest: 36_000, fold: 450, first: 3_500, most: 40, ever: 120 };
 /** Trivia waits for whoever's only just come to tap one, this long. */
-export const JUST_MS = 3 * QUIZ.ask;
+export const JUST_MS = 36_000;
+/** With fewer than this in a public lobby, a computer's in each place nobody has, and they run to an answer too: every phone draws them, and the room only leaves them the time. */
+export const SEATS = 5;
 /** Trivia at half-time, on the game's own card (docs/design-round/halftime-trivia.md): how many in a round, how many more a phone names in case some can't
  *  be asked, and the fewest there's a round of; how long one can be answered, everyone's answers, which it was, and then nothing but the talk, with never
  *  two inside `every`; the card that starts a round, and the one its crown's handed over on. The room holds a round back: `wait` from when enough phones
  *  have said it's half-time, for the half's own question to have come up, and `after` that one's shut on everybody's. */
 export const HALF = { round: 10, spare: 4, least: 3, ask: 15_000, closed: 1_800, told: 4_700, gap: 6_000, every: 20_000, title: 6_000, crown: 7_000, wait: 12_000, after: 8_000 };
 /** Trivia's run to the two answers: over in this long whoever took how long over it, a hop across, and the stage to themselves for whoever's last. */
-const RUN = { most: 3_500, hop: 460, alone: 520, first: 600 };
+export const RUN = { most: 3_500, hop: 460, alone: 520, first: 600 };
 /** When each sets off (ms after it's up), from how long they took to tap, soonest first. As far apart as they really were: at full speed where the
  *  slowest took three seconds or less, squeezed to fit where they took longer. Nobody watches a still pile for long, so the first is off within
  *  RUN.first; and the last goes with nobody else moving. */
@@ -250,6 +254,9 @@ export interface Quiz {
   in: string[];
   /** What everyone said to each that's shut, and how long into it. */
   said: Record<number, [who: string, a: 0 | 1, ms: number][]>;
+  /** The lobby's: when the next one's up, once this one's shut (the answer folds away just before), and who's tapped Next. No room from before 2026-12-27 says either. */
+  until?: number | null;
+  go?: string[];
   /** Nobody's tapped for three of them: it waits to be asked for. */
   rest?: boolean;
   rounds?: Round[];
@@ -296,6 +303,10 @@ export type In =
   | { k: "set"; door?: Door; type?: boolean; climb?: boolean; quiz?: boolean }
   | { k: "quiz"; ids: string[] }
   | { k: "t"; n: number; a: 0 | 1 }
+  /** Done with the answer: on to the next, once everybody playing is. */
+  | { k: "next"; n: number }
+  /** Another face, and another name with it, before it starts. `auto`: no name, so the room's own for them. It's answered with who they are now, or why not. */
+  | { k: "me"; name: string; face: string; colour: string; auto?: boolean }
   | { k: "more"; /** What to ask, where all there was has been asked (questions by what each is about, as the first ones were). */ ids?: string[] }
   /** This phone's own plays have got to half-time, or somebody's tapped Another round: what it would ask. `n`: how many rounds there've been, so that
    *  what's said about one isn't taken for the next. */

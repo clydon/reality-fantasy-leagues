@@ -4,7 +4,7 @@
 // people.tsx): the list in words, one person's sheet, the room's vote, and the cards that go over the talk. What each can do is the room's to
 // allow (rooms/src/room.ts); this only shows what it would.
 import { useState, type ReactNode } from "react";
-import { Check, ChevronDown, ChevronRight, Flag, MessageSquare, MessageSquareOff, UserMinus, Users, Volume2, VolumeX, WifiOff, type LucideIcon } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Flag, MessageSquare, MessageSquareOff, Pencil, UserMinus, Users, Volume2, VolumeX, WifiOff, type LucideIcon } from "lucide-react";
 import { needsOf, type Asker, type Vote, type Who } from "../../../rooms/src/protocol";
 import { TimeLeft } from "../../new/sports/midgame/parts";
 import { Sheet } from "../parts";
@@ -68,7 +68,7 @@ export interface Room {
 /** Everybody: whoever's lost their connection first, since that's what anyone opens this to see; then the host, you and the rest as they came; then
  *  whoever's left. A crowd is two across, and in one whoever's typing the most is on top: they're who a host comes here for, and in the talk itself
  *  their lines go by faster than a thumb (2026-12-24, a hundred in). */
-export function Everyone({ room: r, fresh, onOne, onOutAll }: { room: Room; /** Just come in, a lot of them at once. */ fresh: Who[]; onOne: (w: Who) => void; onOutAll?: () => void }) {
+export function Everyone({ room: r, fresh, onOne, onYou, onOutAll }: { /** Your own row: your face and your name, while they can be changed. */ onYou?: () => void; room: Room; /** Just come in, a lot of them at once. */ fresh: Who[]; onOne: (w: Who) => void; onOutAll?: () => void }) {
   const seen = new Map(r.who.map((w) => [w.id, seenOf(w, r.at, { missed: r.missed(w.id), lobby: r.lobby })]));
   const of = (w: Who) => seen.get(w.id)!;
   const first = (w: Who) => (w.id === r.host ? 2 : w.id === r.me ? 1 : 0);
@@ -106,13 +106,14 @@ export function Everyone({ room: r, fresh, onOne, onOutAll }: { room: Room; /** 
                 const words = r.muted?.(w.id) ? "Muted" : name === "Typing the most" ? `${r.typed(w.id)} lines in 4 minutes` : name === "Lost connection" ? s.words.replace("Lost connection, ", "").replace(/^./, (c) => c.toUpperCase()) : s.words;
                 return (
                   <li key={w.id} className="min-w-0 border-t border-border first:border-t-0">
-                    <button type="button" data-person={w.name} data-line={s.line} disabled={you} onClick={() => onOne(w)} className={`nd-press flex w-full items-center gap-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${crowd ? "h-[50px]" : "min-h-[52px] py-1.5"}`}>
+                    <button type="button" data-person={w.name} data-line={s.line} disabled={you && !onYou} data-own-row={you || undefined} aria-label={you && onYou ? "You. Change your face or your name" : undefined} onClick={() => (you ? onYou?.() : onOne(w))} className={`nd-press flex w-full items-center gap-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${crowd ? "h-[50px]" : "min-h-[52px] py-1.5"}`}>
                       <Here w={w} seen={s} you={you} size={crowd ? 28 : 32} />
                       <span className="min-w-0 flex-1">
                         <b className="type-row block truncate">{you ? "You" : w.name}</b>
                         {words && <small className="type-small block truncate text-muted-foreground">{words}</small>}
                       </span>
                       {w.id === r.host && <span className="type-caption flex-none rounded-[2px] bg-accent px-1.5 py-0.5 text-detail leading-none">Host</span>}
+                      {you && onYou && <Pencil className="size-4 flex-none text-muted-foreground" aria-hidden />}
                       {!you && !crowd && <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />}
                     </button>
                   </li>
