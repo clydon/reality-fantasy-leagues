@@ -6,7 +6,7 @@ const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { interopDefault: true, alias: { "@": path.join(__dirname, "..", "src") } });
 const { hubOf, gamesOf, nightOf, stopsOf, lineOf, lifeOf, canAsk, canWrite, questionsFor, steady, placeSentence, outWords } = jiti("../src/lib/hub/channels.ts");
-const { matchOf, clockWords, scoredWords, runsFor } = jiti("../src/lib/hub/sports.ts");
+const { matchOf, shortState, clockWords, scoredWords, runsFor } = jiti("../src/lib/hub/sports.ts");
 const { agoOf, byWords, when, startsIn, cutAt } = jiti("../src/lib/hub/words.ts");
 const { isReadyQuestion, readyQuestions } = jiti("../src/lib/hub/questions.ts");
 
@@ -458,6 +458,15 @@ test("a team's channel before its game: the day, the city, who shows it; a recor
   assert.equal(the(make({ sports: sportsOf({ matches: [say(raw("g", "NE", "DET", at(0, 20, 15)))] }) }), NEID).tag, "Tonight 8:15");
   const tbd = the(make({ sports: sportsOf({ matches: [say(raw("g", "NE", "DET", at(5, 13), { tbd: true }))] }) }), NEID);
   assert.deepEqual([tbd.head, tbd.tag], ["Sunday, time still to be set", "Sunday"]);
+});
+
+test("back after a while: a game that's on and told says it's catching up, never the old clock; one that's held says nothing of it", () => {
+  const g = raw("g", "NYJ", "NE", at(0, 18), { score: [3, 10], clock: { period: 2, display: "0:24", detail: "0:24 - 2nd", half: false } });
+  const old = say(g, { old: true });
+  assert.equal(shortState(old), "Catching up");
+  assert.equal(the(make({ sports: sportsOf({ matches: [old] }) }), NEID).head, "Catching up");
+  assert.deepEqual(say(g, { open: false, old: true }), say(g, { open: false }));
+  assert.equal(say({ ...g, state: "post", final: true }, { old: true }).old, false);
 });
 
 test("held, a game says it's on by the clock alone: a blowout, overtime and a final all read the same, on the hub, its poster and the league's line", () => {

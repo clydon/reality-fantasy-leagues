@@ -7,8 +7,10 @@ import { Play } from "lucide-react";
 import type { CallPick } from "@/lib/sports/fan-call";
 import { finalWords } from "@/lib/sports/schedule-day";
 import { useLiveNow, type WeekGame } from "../data";
+import { useOutbox } from "../outbox";
 import { Avatar } from "../ui/bars";
 import { FitLine } from "../ui/fit-line";
+import { CatchingUp, OLD, STEP } from "./catching-up";
 import { periodOf } from "./scorebug";
 import { clockOf, dayOf, noteSeen, useGameScore, useHideSportsKnown } from "./scores";
 import type { Picker } from "./week-picks";
@@ -56,7 +58,8 @@ export function useCard({ g, now, meId, call, sheet = null, pickers = null }: Pi
   const final = begun && (g.state === "post" || g.final);
   const live = begun && !final;
   const hidden = begun && !(s.open && !s.recording);
-  const on = useLiveNow(g.league, g.id, live && !hidden).data;
+  const { data: on, old } = useLiveNow(g.league, g.id, live && !hidden);
+  const { lost } = useOutbox();
   // Its live score on screen is seeing it: its final shows when it ends, this visit and the next (the hub's strip does the same).
   const known = useHideSportsKnown();
   useEffect(() => {
@@ -98,13 +101,16 @@ export function useCard({ g, now, meId, call, sheet = null, pickers = null }: Pi
     final,
     live,
     hidden,
+    /** What's here is too old to be read as now: its clock isn't said, and its score steps back. */
+    old,
+    lost,
     mine,
     sides,
     state: hidden ? "hidden" : off ? "off" : live ? "live" : final ? "final" : "pre",
     /** Where it is ("Q3 4:12"), how it ended, when it started; before it, its time, its day with it where nothing around it has said the day. */
     when,
     /** All of it, for somebody who can't see it. */
-    said: [`${a.x.short} at ${h.x.short}`, when(true), hidden ? "its score hidden" : a.score !== null ? `${a.score} to ${h.score}` : null, mine ? `your pick: ${sides.find((x) => x.yours)?.x.short ?? "a draw"}` : null].filter(Boolean).join(", "),
+    said: [`${a.x.short} at ${h.x.short}`, old ? "catching up" : when(true), hidden ? "its score hidden" : a.score !== null ? `${a.score} to ${h.score}` : null, mine ? `your pick: ${sides.find((x) => x.yours)?.x.short ?? "a draw"}` : null].filter(Boolean).join(", "),
   };
 }
 export type Card = ReturnType<typeof useCard>;
@@ -114,8 +120,14 @@ export type CardSide = Card["sides"][number];
 export function When({ c, g, day = false, className = "" }: { c: Card; g: WeekGame; day?: boolean; className?: string }) {
   return (
     <b data-card-when={g.tbd ? "tbd" : undefined} data-card-held={c.hidden ? (c.s.place ? "place" : "started") : undefined} className={`inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap font-bold text-foreground ${className}`}>
-      {c.state === "live" && <i className="size-2 flex-none animate-pulse rounded-full bg-live motion-reduce:animate-none" aria-label="On now" />}
-      {c.when(day)}
+      {c.old ? (
+        <CatchingUp signal={c.lost} />
+      ) : (
+        <>
+          {c.state === "live" && <i className="size-2 flex-none animate-pulse rounded-full bg-live motion-reduce:animate-none" aria-label="On now" />}
+          {c.when(day)}
+        </>
+      )}
     </b>
   );
 }
@@ -154,10 +166,10 @@ export function SideGround({ league, side, size, reach }: { league: string; side
 }
 
 /** A side's score; at a final the winner's stands in full white over a faded one. */
-export function Score({ side, className = "" }: { side: CardSide; className?: string }) {
+export function Score({ side, old = false, className = "" }: { side: CardSide; old?: boolean; className?: string }) {
   if (side.score === null) return null;
   return (
-    <span className="flex-none pl-1.5">
+    <span className={`flex-none pl-1.5 ${STEP} ${old ? OLD : ""}`}>
       {side.won && <span className="sr-only">Won </span>}
       <span data-card-score={side.x.id} className={`type-num text-right leading-none tabular-nums ${side.lost ? "text-white/45" : "text-white"} ${className}`}>
         {side.score}
@@ -204,7 +216,7 @@ export function GameCard(p: CardProps & { wide?: boolean }) {
                     </span>
                   )}
                 </span>
-                <Score side={side} className="text-num" />
+                <Score side={side} old={c.old} className="text-num" />
                 {/* Room for the cover over the score's place: the last side's where they stand side by side, both where they stack. */}
                 {c.hidden && <span aria-hidden className={`w-[48px] flex-none ${i ? "" : wide ? "hidden" : "max-[339px]:hidden"}`} />}
               </span>

@@ -6,7 +6,9 @@
 // you yours. A held score says it's hidden and nothing more; once it's over and may be told, whoever lost fades.
 
 import { Seat } from "../../couch/us/seat";
-import type { WeekGame } from "../../data";
+import { useLiveNow, type WeekGame } from "../../data";
+import { useOutbox } from "../../outbox";
+import { CatchingUp, OLD, STEP } from "../catching-up";
 import { teamsClose } from "../matchup/split-bar";
 import { periodOf } from "../scorebug";
 import { clockOf, dayOf, useGameScore, useNow } from "../scores";
@@ -39,6 +41,12 @@ export function Fields({ g, size, fans = [[], []], under = null }: { g: WeekGame
   const [away, home] = g.sides;
   const over = s.started && s.open && (g.final || g.state === "post");
   const lost = (x: typeof away) => over && x.winner === false;
+  // Its own light read while it's on and may be told: the week's can be minutes behind it.
+  const { data: on, old } = useLiveNow(g.league, g.id, s.started && s.open && !s.recording && !over && !g.called);
+  const { lost: signal } = useOutbox();
+  const it = on?.status === "in" ? on : null;
+  const clock = it ? { period: it.period, display: it.clock, detail: it.detail, half: it.half } : g.clock;
+  const told = (x: typeof away) => String(it?.scores[x.id] ?? x.score ?? "0");
   const between: Between =
     g.called && g.called !== "suspended"
       ? { score: null, hour: "Off", under: g.called === "canceled" ? "Canceled" : "Postponed" }
@@ -46,7 +54,7 @@ export function Fields({ g, size, fans = [[], []], under = null }: { g: WeekGame
         ? { score: null, hour: g.tbd || !g.at ? "Time to be set" : clockOf(g.at), under: under ?? (g.at && dayOf(g.at, now) !== "Today" ? dayOf(g.at, now) : (g.network ?? "Today")) }
         : !s.open || s.recording
           ? { score: null, hour: "Started", under: "Score hidden" }
-          : { score: [away.score ?? "0", home.score ?? "0"], hour: "", under: over ? "Final" : ((p) => `${g.clock?.display && !g.clock.half ? `${g.clock.display} left · ` : ""}${p.words}`)(periodOf(g.league, g.clock?.period ?? null, !!g.clock?.half, g.clock?.detail ?? null)) };
+          : { score: [told(away), told(home)], hour: "", under: over ? "Final" : ((p) => `${clock?.display && !clock.half ? `${clock.display} left · ` : ""}${p.words}`)(periodOf(g.league, clock?.period ?? null, !!clock?.half, clock?.detail ?? null)) };
   const half = (x: typeof away, i: 0 | 1) => (
     <span className={`relative flex min-w-0 flex-1 items-end overflow-hidden ${i ? "justify-end" : "justify-start"}`}>
       <HalfLogo league={g.league} id={x.id} abbr={x.abbreviation} edge={i ? "right" : "left"} size={z.logo} faded={lost(x)} rest />
@@ -65,14 +73,14 @@ export function Fields({ g, size, fans = [[], []], under = null }: { g: WeekGame
       {half(home, 1)}
       <span data-between className={`absolute left-1/2 -translate-x-1/2 bg-background text-center shadow-[0_8px_20px_rgba(0,0,0,.45)] [clip-path:polygon(9px_0,100%_0,calc(100%_-_9px)_100%,0_100%)] ${z.bug}`}>
         {between.score ? (
-          <span className={`type-score flex items-center justify-center gap-3 ${z.hour}`}>
+          <span className={`type-score flex items-center justify-center gap-3 ${STEP} ${old ? OLD : ""} ${z.hour}`}>
             <span className={lost(away) ? "opacity-55" : ""}>{between.score[0]}</span>
             <span className={lost(home) ? "opacity-55" : ""}>{between.score[1]}</span>
           </span>
         ) : (
           <span className={`type-num block whitespace-nowrap ${z.hour}`}>{between.hour}</span>
         )}
-        {size !== "strip" && <span className="mt-1 block whitespace-nowrap text-badge text-muted-foreground">{between.under}</span>}
+        {size !== "strip" && <span className="mt-1 block whitespace-nowrap text-badge text-muted-foreground">{old ? <CatchingUp signal={signal} /> : between.under}</span>}
       </span>
     </span>
   );

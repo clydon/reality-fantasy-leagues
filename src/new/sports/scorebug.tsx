@@ -12,6 +12,8 @@ import { teamWash } from "./team-field";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { EyeOff, Gamepad2, Tv } from "lucide-react";
 import { useLiveNow, type WeekGame } from "../data";
+import { useOutbox } from "../outbox";
+import { CatchingUp, OLD, STEP } from "./catching-up";
 import { Avatar } from "../ui/bars";
 import { teamBg } from "./parts";
 import { clockOf, dayOf, noteSeen, useGameScore, useHideSports, useHideSportsKnown, useScoreWaits, useShownScores } from "./scores";
@@ -124,7 +126,8 @@ export function Scorebug({
   const known = useHideSportsKnown();
   const live = bucket === "live";
   const [ref, onScreen] = useOnScreen<HTMLElement>(!!pollOnScreen && live);
-  const on = useLiveNow(g.league, g.id, known && live && s.open && !s.recording && (!pollOnScreen || onScreen)).data;
+  const { data: on, old } = useLiveNow(g.league, g.id, known && live && s.open && !s.recording && (!pollOnScreen || onScreen));
+  const { lost } = useOutbox();
   // Watching it live here is seeing it: its final shows straight away this visit, and a later visit is done with it. Only once
   // Hide sports scores is known: before it, a hidden game looks open for a moment, and marking it seen would let it out for good.
   useEffect(() => {
@@ -157,7 +160,10 @@ export function Scorebug({
   // The status column, by state.
   let status: ReactNode;
   let said: string;
-  if (live && scored) {
+  if (live && scored && old) {
+    status = <CatchingUp signal={lost} stacked className="text-detail font-bold leading-tight text-muted-foreground" />;
+    said = "catching up";
+  } else if (live && scored) {
     status = (
       <>
         <b className="type-caption flex items-center gap-1 text-[17px] leading-none">
@@ -270,9 +276,9 @@ export function Scorebug({
           ))}
         </span>
         <span className="min-w-0 flex-1" />
-        {possession === x.id && <i data-bug-ball aria-hidden className="size-0 flex-none border-y-4 border-l-[6px] border-y-transparent border-l-foreground" />}
+        {possession === x.id && !old && <i data-bug-ball aria-hidden className="size-0 flex-none border-y-4 border-l-[6px] border-y-transparent border-l-foreground" />}
         {nums ? (
-          <b className={`type-num min-w-6 flex-none text-right text-num-lead leading-none ${down_ ? "text-muted-foreground" : ""}`}>{nums[i]}</b>
+          <b className={`type-num min-w-6 flex-none text-right text-num-lead leading-none ${STEP} ${old ? OLD : ""} ${down_ ? "text-muted-foreground" : ""}`}>{nums[i]}</b>
         ) : records && x.record ? (
           <span className="type-num flex-none text-detail font-semibold text-muted-foreground">{x.record}</span>
         ) : null}
