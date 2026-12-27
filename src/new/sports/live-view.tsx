@@ -574,7 +574,8 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
     over,
     atEnd,
     startsAt: game.startsAt ? new Date(game.startsAt).toISOString() : null,
-    half: !!sit?.half,
+    // (Or by its last play: ESPN's own word for it comes a while after, and "Q2 0:00" stood over a field that said Halftime.)
+    half: !!sit?.half || (clock?.mode === "live" && last?.kind === "end-of-half"),
     here,
     behindMs,
   });
@@ -906,7 +907,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
         </div>
         <div className="min-w-0 max-w-[100px] text-right">
           {/* A long start ("PUCK DROP 2:00 PM", "FIRST PITCH 7:05 PM") breaks before its time rather than run under the home team's mark (the NHL live test). */}
-          <b data-sport-where className="type-caption block text-balance text-[17px] leading-tight">{where}</b>
+          <b data-sport-where className="type-caption block text-balance text-[17px] leading-tight max-[359px]:text-row">{where}</b>
           <small data-sport-clock={clock?.mode ?? "none"} className="flex items-center justify-end gap-1.5 whitespace-nowrap text-detail text-muted-foreground">
             {clock?.mode === "live" && !atEnd && started && !lost && <RefreshDot dot="bg-live" ring="text-live" askedAt={game.askedAt} nextAt={game.nextAt} />}
             {clock?.mode === "synced" && !atEnd && <RefreshDot dot={clock.running ? "bg-good" : "bg-muted-foreground"} ring={clock.running ? "text-good" : "text-muted-foreground"} askedAt={game.askedAt} nextAt={game.nextAt} />}
@@ -929,8 +930,8 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
           {Array.from({ length: reg - 1 }, (_, i) => (
             <span key={i} className="absolute top-[5px] h-[7px] w-px bg-white/25" style={{ left: `${((i + 1) / reg) * 100}%` }} />
           ))}
-          {/* A pin a score, where scores are few (not basketball's, a basket a minute). */}
-          {sportId !== "basketball" && !away && scores.map(({ play, by }) => (
+          {/* A pin a score, where scores are few (not basketball's, a basket a minute); the newest once the field has it in. */}
+          {sportId !== "basketball" && !away && scores.filter((x) => !(field?.hold && x.play.id === last?.id)).map(({ play, by }) => (
             <span
               key={play.id}
               data-pin={side(by)?.abbr ?? ""}
@@ -1072,7 +1073,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
                   setWaitHalf(null);
                   setClock(startAt(at, Date.now()));
                 }}
-                className="nd-press mx-3 mb-2 flex h-14 flex-none flex-col items-center justify-center rounded-[4px] bg-chyron text-chyron-foreground"
+                className="nd-press mx-4 mb-2 flex h-14 flex-none flex-col items-center justify-center rounded-[4px] bg-chyron text-chyron-foreground"
               >
                 <span className="text-[17px] font-bold leading-none">Tap at its first pitch</span>
                 <small className="text-detail font-semibold opacity-80">{halfName(pitch.inning, pitch.half)}</small>
@@ -1103,6 +1104,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
       )}
       <SyncSheet
         open={sync}
+        at={last?.period ?? null}
         onOpenChange={setSync}
         league={league}
         game={game}
@@ -1201,6 +1203,8 @@ function SyncSheet(p: {
   clock: GameClock | null;
   baseball: boolean;
   hidden: boolean;
+  /** The period you're in: the one it opens on. (It opened on the newest: somebody in the 1st quarter was asked for a time in the 4th.) */
+  at: number | null;
   onLive: () => void;
   onStart: (() => void) | null;
   onAt: (at: number) => void;
@@ -1217,7 +1221,7 @@ function SyncSheet(p: {
   // three buttons sit side by side, so Pause → Skip is an easy slip.
   const [skipAsk, setSkipAsk] = useState(false);
   const behindNow = p.clock?.mode === "synced";
-  const shownPeriod = period ?? periods[periods.length - 1] ?? 1;
+  const shownPeriod = period ?? p.at ?? periods[periods.length - 1] ?? 1;
   const halves: { inning: number; half: "top" | "bottom" }[] = [];
   for (const x of plays) if (x.half && !halves.some((h) => h.inning === x.period && h.half === x.half)) halves.push({ inning: x.period, half: x.half });
   const set = () => {
@@ -1552,9 +1556,9 @@ function YourGames({ stoodOf, onIt, calls: yourCalls, night, byPoints, focus, le
     return (
       <FoldCard key={card.key} id={card.key} folds={folds} line={line} attrs={{ "data-sport-line": g.leagueId }}>
         {(f) => (
-          <article data-sport-card={g.leagueId} className="relative rounded-[12px] bg-card p-4">
+          <article data-sport-card={g.leagueId} className="relative rounded-[4px] bg-card p-4">
             {seasonOf(g.leagueId) && (
-              <button type="button" data-sport-card-open aria-label={`Open ${g.name}`} onClick={() => nav.push(paths.gameOn(seasonOf(g.leagueId)!, g.leagueId, event))} className="absolute inset-0 rounded-[12px] focus-visible:outline-2 focus-visible:outline-foreground" />
+              <button type="button" data-sport-card-open aria-label={`Open ${g.name}`} onClick={() => nav.push(paths.gameOn(seasonOf(g.leagueId)!, g.leagueId, event))} className="absolute inset-0 rounded-[4px] focus-visible:outline-2 focus-visible:outline-foreground" />
             )}
             <div className="pointer-events-none relative flex items-center gap-2">
               <b className="type-head min-w-0 truncate">{title}</b>
@@ -1648,8 +1652,8 @@ function YourGames({ stoodOf, onIt, calls: yourCalls, night, byPoints, focus, le
       <FoldCard id={PLAYERS} folds={folds} line={playersLine(cast)} attrs={{ "data-players-fold": "" }}>
         {(f) => <PlayersCard league={league} game={players.game} sides={sides} now={cast} lines={players.lines} here={players.here} onFold={f.fold} just={f.just} />}
       </FoldCard>
-      {yourCalls.length > 0 ? <CallsHere answers={yourCalls} folds={folds} league={league} rows={night} byPoints={byPoints} switches={switches} /> : switches && <div className="rounded-[12px] bg-card px-4">{switches}</div>}
-      {loading && <div aria-busy className="h-14 animate-pulse rounded-[12px] bg-card" />}
+      {yourCalls.length > 0 ? <CallsHere answers={yourCalls} folds={folds} league={league} rows={night} byPoints={byPoints} switches={switches} /> : switches && <div className="rounded-[4px] bg-card px-4">{switches}</div>}
+      {loading && <div aria-busy className="h-14 animate-pulse rounded-[4px] bg-card" />}
       {stack}
     </section>
   );
@@ -1881,7 +1885,7 @@ function CallsHere({ answers, folds, league, rows = [], byPoints = false, switch
   return (
     <FoldCard id={YOUR_CALLS} folds={folds} line={{ mark: <FoldMark color={color}>{letters}</FoldMark>, name: "Your calls", fact }} attrs={{ "data-sport-yours-calls": "" }}>
       {(f) => (
-        <article data-sport-calls-card className="relative rounded-[12px] bg-card p-4">
+        <article data-sport-calls-card className="relative rounded-[4px] bg-card p-4">
           <div className="flex items-center gap-2">
             <b className="type-head min-w-0 truncate">Your calls</b>
             {f.just && <JustNow />}
@@ -2275,7 +2279,7 @@ function LiveChat(p: {
         }
         over={p.mid.here ? <MidPlate mid={p.mid} sides={p.sides} league={p.league} onCalls={p.onCalls} /> : null}
         empty={
-          <li data-sport-chat-empty className="px-1 pb-1 text-detail leading-snug text-muted-foreground">
+          <li data-sport-chat-empty className="pb-1 text-detail leading-snug text-muted-foreground">
             {p.just
               ? "What you say here stays yours."
               : p.onLeave
@@ -2304,8 +2308,10 @@ function LiveChat(p: {
           e.preventDefault();
           void send();
         }}
-        className={`relative z-20 flex-none grid-cols-[1fr_44px] items-center gap-2 border-t border-border bg-background px-3 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-2 [[data-sip-foot]+&]:border-t-0 ${p.ended ? "hidden" : "grid"}`}
+        className={`relative z-20 flex-none items-center gap-2 border-t border-border bg-background px-4 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-2 [[data-sip-foot]+&]:border-t-0 ${p.ended ? "hidden" : "flex"}`}
       >
+        {/* Send is in the box, as it is on a show and in a room, so the game button stays where it is as you type. */}
+        <span className="flex h-11 min-w-0 flex-1 items-center gap-1 rounded-full bg-card pl-4 pr-1.5 focus-within:outline-1 focus-within:outline-foreground">
         <input
           data-sport-chat-input
           value={draft}
@@ -2316,15 +2322,16 @@ function LiveChat(p: {
           placeholder={p.just || p.onLeave ? "Say something…" : !p.couchId ? "Chat's for a couch's games" : "Tell your friends…"}
           maxLength={p.onLeave ? 140 : 500}
           aria-label="Chat"
-          className={`h-11 min-w-0 rounded-full bg-card px-4 text-body outline-none placeholder:text-muted-foreground focus:outline-1 focus:outline-foreground disabled:opacity-60 ${p.onLeave && !draft.trim() ? "col-span-2" : ""}`}
+          className="h-full min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted-foreground disabled:opacity-60"
         />
+        <button type="submit" data-sport-chat-send aria-label="Send" disabled={!draft.trim() || !says} className="nd-press relative grid size-8 flex-none place-items-center rounded-full bg-plate text-plate-foreground before:absolute before:-inset-1.5 before:content-[''] disabled:bg-transparent disabled:text-muted-foreground">
+          <Send className="size-4" aria-hidden />
+        </button>
+        </span>
         {/* Make a game at your moment (docs/PLAN-make-a-game.md step 4: the live view's door; its calls come with step 5). It's the couch's, who hear of
             it: by yourself there's only a sip to take, and on somebody else's there's none. */}
-        <button type="button" hidden={!!draft.trim() || !!p.onLeave} data-live-calls data-make-door={p.event} aria-label="Make a game on this" onClick={() => (p.just || !p.couchId ? openDeal() : openMakeGame({ league: p.league, event: p.event, sip: openDeal }))} className="nd-press grid size-11 place-items-center rounded-full bg-card text-foreground">
+        <button type="button" hidden={!!p.onLeave} data-live-calls data-make-door={p.event} aria-label="Make a game on this" onClick={() => (p.just || !p.couchId ? openDeal() : openMakeGame({ league: p.league, event: p.event, sip: openDeal }))} className="nd-press grid size-11 flex-none place-items-center rounded-full bg-card text-foreground">
           <Gamepad2 className="size-[22px]" aria-hidden />
-        </button>
-        <button type="submit" hidden={!draft.trim()} data-sport-chat-send aria-label="Send" disabled={!draft.trim() || !says} className="grid size-11 place-items-center rounded-full bg-plate text-plate-foreground disabled:bg-card disabled:text-muted-foreground">
-          <Send className="size-5" aria-hidden />
         </button>
       </form>
     </>

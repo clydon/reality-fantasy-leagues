@@ -137,7 +137,7 @@ export function Door({ me, here = false, onMe, offer, onPlay }: { me: Me | null;
 export const LastNight = ({ teams, open }: { teams: string; open: () => void }) => (
   <button type="button" data-last-night onClick={open} className="nd-press -mt-1 mb-6 flex min-h-[58px] w-full items-center justify-between rounded-[3px] bg-white/[.14] px-3.5 py-2 text-left focus-visible:outline-2 focus-visible:outline-white">
     <span className="min-w-0">
-      <b className="block text-body font-bold">Your last party</b>
+      <b className="block text-body font-bold">Last time</b>
       <span className="block truncate text-body-small text-white/85">{teams}</span>
     </span>
     <ChevronRight className="size-5 flex-none" aria-hidden />
@@ -185,7 +185,7 @@ export function CodeDoor({ full, me, here = false, last = null, onMe, offer, onP
         <h2 className="gl-22 mb-2.5 font-bold">No code?</h2>
         {full && (
           <p role="status" data-lobbies-full className="mb-2.5 text-body leading-snug text-white/90">
-            Public lobbies are full for today, and open again at {full}. Your friends’ watch alongs are still open.
+            Public rooms are full for today, and open again at {full}. Your friends’ private rooms are still open.
           </p>
         )}
         <button type="button" data-lead={lead?.event ?? ""} data-bar="play" disabled={!lead} onClick={() => lead && onPlay(lead)} className="nd-press relative isolate flex min-h-[112px] w-full items-end justify-between overflow-hidden rounded-[3px] bg-[#1d2331] px-3.5 py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
@@ -213,7 +213,7 @@ export function CodeDoor({ full, me, here = false, last = null, onMe, offer, onP
           <ChevronRight className="mb-1 size-7 flex-none" strokeWidth={2.75} aria-hidden />
         </button>
         <button type="button" data-bar="start-one" onClick={onStart} className="nd-press mt-1.5 flex h-[58px] w-full items-center justify-between rounded-[3px] bg-white/[.14] px-3.5 text-left focus-visible:outline-2 focus-visible:outline-white">
-          <b className="text-body font-bold">Start a party with friends</b>
+          <b className="text-body font-bold">Start a private room</b>
           <ChevronRight className="size-5" aria-hidden />
         </button>
         {!!offer?.live.length && <Cells title={live ? "Also on now" : "On now"} cards={offer.live} onPlay={onPlay} here={here} />}

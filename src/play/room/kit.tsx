@@ -86,7 +86,7 @@ export function Btn({ children, onClick, red = false, data, disabled = false }: 
 /** Something said to everyone, over the talk: clear of the field and of what you type. */
 export function Note({ children, data, urgent = false, label }: { children: ReactNode; data: string; urgent?: boolean; /** What it asks, for whoever can't see it. */ label?: string }) {
   return (
-    <div role={urgent ? "alertdialog" : "status"} aria-label={label} data-card={data} className="gl-in absolute inset-x-3 bottom-3 z-20 overflow-hidden rounded-[3px] bg-plate p-3.5 text-plate-foreground shadow-[var(--plate-shadow)]">
+    <div role={urgent ? "alertdialog" : "status"} aria-label={label} data-card={data} className="gl-in absolute inset-x-4 bottom-3 z-20 overflow-hidden rounded-[3px] bg-plate p-3.5 text-plate-foreground shadow-[var(--plate-shadow)]">
       {children}
     </div>
   );

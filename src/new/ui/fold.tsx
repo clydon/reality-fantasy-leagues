@@ -206,14 +206,14 @@ export function FoldCard({ id, folds, line, folded, outline = false, children, a
       {...attrs}
       data-fold={id}
       data-fold-open={open ? "1" : "0"}
-      className={`relative grid rounded-[12px] transition-[grid-template-rows] duration-[340ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none ${outline && open ? "after:pointer-events-none after:absolute after:inset-0 after:rounded-[12px] after:shadow-[inset_0_0_0_1.5px_var(--color-chyron-line)] after:content-['']" : ""} ${just ? "motion-safe:animate-[fold-glow_1.4s_ease-out]" : ""}`}
+      className={`relative grid rounded-[4px] transition-[grid-template-rows] duration-[340ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none ${outline && open ? "after:pointer-events-none after:absolute after:inset-0 after:rounded-[4px] after:shadow-[inset_0_0_0_1.5px_var(--color-chyron-line)] after:content-['']" : ""} ${just ? "motion-safe:animate-[fold-glow_1.4s_ease-out]" : ""}`}
       style={{ gridTemplateRows: open ? "0fr 1fr" : "1fr 0fr" }}
     >
       {/* The two cross as the rows spring: the line fades as the card fades in, so it reads as one card growing. */}
       <div className={`min-h-0 overflow-hidden transition-opacity duration-200 ease-out motion-reduce:transition-none ${open ? "opacity-0" : "opacity-100"}`} inert={open} aria-hidden={open || undefined}>
         {folded ? folded(toggle) : line ? <FoldLine {...line} said={said} onOpen={toggle} /> : null}
       </div>
-      <div className={`min-h-0 overflow-hidden rounded-[12px] bg-card transition-opacity duration-200 ease-out motion-reduce:transition-none ${open ? "opacity-100" : "opacity-0"}`} inert={!open} aria-hidden={!open || undefined}>
+      <div className={`min-h-0 overflow-hidden rounded-[4px] bg-card transition-opacity duration-200 ease-out motion-reduce:transition-none ${open ? "opacity-100" : "opacity-0"}`} inert={!open} aria-hidden={!open || undefined}>
         {drawn && (
           // A touch inside a card that opened itself makes it yours: it stays open (it never folds under your finger).
           <div className="relative" onPointerDownCapture={just ? () => folds.open(id) : undefined}>
@@ -280,7 +280,7 @@ function FoldLine({ mark, name, fact, place, right, said, open = false, onOpen }
       data-fold-line
       aria-expanded={open}
       onClick={onOpen}
-      className="nd-press relative flex min-h-[52px] w-full items-center gap-2.5 overflow-hidden rounded-[12px] bg-card py-1.5 pl-2.5 pr-1.5 text-left"
+      className="nd-press relative flex min-h-[52px] w-full items-center gap-2.5 overflow-hidden rounded-[4px] bg-card py-1.5 pl-2.5 pr-1.5 text-left"
     >
       {/* The change's light sweeps the line once. */}
       {moving && <i key={`s${said.n}`} aria-hidden className="pointer-events-none absolute inset-0 animate-[fold-sweep_.9s_cubic-bezier(.3,.1,.2,1)_forwards] bg-[linear-gradient(100deg,transparent_0_35%,rgba(255,197,49,.38)_50%,transparent_65%_100%)]" />}

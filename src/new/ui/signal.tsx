@@ -45,9 +45,9 @@ export function Signal({ line, on }: { line: string; on: "show" | "game" }) {
         aria-expanded={open}
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
-        className="nd-press relative z-[6] flex h-10 min-w-0 items-center pr-2 text-detail font-semibold text-muted-foreground before:absolute before:-inset-y-0.5 before:inset-x-0 before:content-['']"
+        className="nd-press relative z-[6] flex h-10 min-w-0 items-center pr-2 text-body-small font-semibold text-foreground before:absolute before:-inset-y-0.5 before:inset-x-0 before:content-['']"
       >
-        <span className="min-w-0 truncate">{line}</span>
+        <span className="line-clamp-2 min-w-0 text-left leading-[1.2]">{line}</span>
       </button>
       {open && <SignalList on={on} onClose={() => setOpen(false)} />}
     </>
@@ -71,7 +71,8 @@ function SignalList({ on, onClose }: { on: "show" | "game"; onClose: () => void 
         role="dialog"
         aria-label="No signal"
         data-signal-list
-        className="absolute inset-x-3 top-11 z-20 grid max-h-[calc(100%-3rem)] gap-2 overflow-y-auto overscroll-contain rounded-[6px] bg-card px-3 py-3 text-body-small leading-snug shadow-[0_18px_40px_rgba(0,0,0,.55)] outline-1 -outline-offset-1 outline-border motion-safe:animate-[chat-in_.2s_cubic-bezier(.2,.8,.3,1)_both]"
+        onKeyDown={(e) => e.key === "Escape" && onClose()}
+        className="absolute inset-x-4 top-11 z-20 grid max-h-[calc(100%-3rem)] gap-2 overflow-y-auto overscroll-contain rounded-[6px] bg-card px-3 py-3 text-body-small leading-snug shadow-[0_18px_40px_rgba(0,0,0,.55)] outline-1 -outline-offset-1 outline-border motion-safe:animate-[chat-in_.2s_cubic-bezier(.2,.8,.3,1)_both]"
       >
         <b className="text-row font-semibold">No signal</b>
         <p>{COUNTS}</p>

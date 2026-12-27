@@ -158,7 +158,9 @@ const UNITS: [Unit, string][] = [
 ];
 
 /** Two things to ask, from this episode (c-menu's Try): a number about the next segment still to come, and a who. */
-const triesOf = (offers: Offer[]) => {
+const triesOf = (offers: Offer[], story: boolean) => {
+  // (Nobody's timed on a story.)
+  if (story) return ["Does somebody cry?", "Who says sorry first?"];
   const seg = offers.find((o) => o.segmentName && o.form === "wins")?.segmentName ?? offers.find((o) => o.segmentName)?.segmentName ?? null;
   return [seg ? `The ${seg.toLowerCase()} lasts 45 min` : "The next challenge lasts 45 min", "Who cries first?"];
 };
@@ -353,12 +355,12 @@ export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, o
       ) : !o ? (
         <div data-call-menu={at0} className="flex flex-col">
           {top && <div className="mb-3">{top}</div>}
-          {own && <SayIt value={typed} onChange={setTyped} onGo={sayGo} tries={triesOf(calls)} fieldRef={field} placeholder="Ask the couch something" label="Ask the couch something: it becomes your own question" />}
+          {own && <SayIt value={typed} onChange={setTyped} onGo={sayGo} tries={triesOf(calls, !!sc?.story)} fieldRef={field} placeholder="Ask the couch something" label="Ask the couch something: it becomes your own question" />}
           <MenuChips chips={chips.map((c) => ({ id: c.id, name: c.name, n: null }))} value={at0} onPick={(id) => setChip(id as Chip)} />
           {!read ? (
             <div className="mt-3.5 grid grid-cols-2 gap-2.5">
               {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="h-[164px] animate-pulse rounded-[16px] bg-secondary" />
+                <div key={i} className="h-[164px] animate-pulse rounded-[4px] bg-secondary" />
               ))}
             </div>
           ) : (
@@ -372,7 +374,7 @@ export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, o
             </div>
           )}
           {read && at0 !== "now" && list.length > shown.length && (
-            <button type="button" data-call-all-open={at0} onClick={() => setListing(true)} className={`nd-press mt-2.5 flex min-h-[52px] w-full items-center gap-3 rounded-[14px] bg-secondary px-3.5 text-left ${FOCUS}`}>
+            <button type="button" data-call-all-open={at0} onClick={() => setListing(true)} className={`nd-press mt-2.5 flex min-h-[52px] w-full items-center gap-3 rounded-[4px] bg-secondary px-3.5 text-left ${FOCUS}`}>
               <span className="type-caption text-[24px] leading-none tabular-nums">{list.length}</span>
               <span className="flex-1 text-row font-bold">{ALL_WORDS[at0]}</span>
               <ChevronRight className="size-5 text-muted-foreground" aria-hidden />

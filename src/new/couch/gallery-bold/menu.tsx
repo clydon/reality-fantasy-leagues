@@ -24,7 +24,7 @@ export function SayIt({ value, onChange, onGo, tries, placeholder, label, fieldR
   const on = !!value.trim();
   return (
     <div data-gallery-say-it>
-      <label className={`flex h-[52px] items-center gap-2.5 rounded-[12px] pl-3.5 pr-2 outline-[1.5px] -outline-offset-[1.5px] transition-[outline-color] ${on ? "outline-foreground" : "outline-edge/70 focus-within:outline-foreground"}`}>
+      <label className={`flex h-[52px] items-center gap-2.5 rounded-[4px] pl-3.5 pr-2 outline-[1.5px] -outline-offset-[1.5px] transition-[outline-color] ${on ? "outline-foreground" : "outline-edge/70 focus-within:outline-foreground"}`}>
         <Sparkles className="size-5 flex-none text-muted-foreground" aria-hidden />
         <input
           ref={fieldRef}
@@ -57,7 +57,7 @@ export function SayIt({ value, onChange, onGo, tries, placeholder, label, fieldR
         <div className="-mx-4 mt-2 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none]" data-gallery-tries>
           <span className="flex-none self-center pr-0.5 text-detail text-muted-foreground">Try</span>
           {tries.map((t) => (
-            <button key={t} type="button" data-gallery-try onClick={() => onChange(t)} className={`nd-press flex h-[34px] flex-none items-center whitespace-nowrap rounded-full bg-secondary px-3 text-body-small font-semibold text-foreground/85 ${FOCUS}`}>
+            <button key={t} type="button" data-gallery-try onClick={() => onChange(t)} className={`nd-press flex h-[34px] flex-none items-center whitespace-nowrap rounded-[3px] bg-secondary px-3 text-body-small font-semibold text-foreground/85 ${FOCUS}`}>
               {t}
             </button>
           ))}
@@ -70,6 +70,8 @@ export function SayIt({ value, onChange, onGo, tries, placeholder, label, fieldR
 // ---------- chips ----------
 
 export function MenuChips({ chips, value, onPick }: { chips: { id: string; name: string; n: number | null }[]; value: string; onPick: (id: string) => void }) {
+  // One kind is no choice.
+  if (chips.length < 2) return null;
   return (
     <div role="tablist" aria-label="Kinds of game" className="-mx-4 mt-[18px] flex gap-2 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none]">
       {chips.map((c) => {
@@ -82,7 +84,7 @@ export function MenuChips({ chips, value, onPick }: { chips: { id: string; name:
             aria-selected={on}
             data-gallery-chip={c.id}
             onClick={() => onPick(c.id)}
-            className={`nd-press flex h-[42px] flex-none items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-row font-bold ${FOCUS} ${on ? PICKED : "outline-[1.5px] -outline-offset-[1.5px] outline-edge/70"}`}
+            className={`nd-press flex h-11 flex-none items-center gap-1.5 whitespace-nowrap rounded-[3px] px-4 text-row font-semibold ${FOCUS} ${on ? "chosen" : "outline-1 -outline-offset-1 outline-edge"}`}
           >
             {c.name}
             {c.n != null && <small className="text-[13.5px] font-semibold text-muted-foreground">{c.n}</small>}
@@ -304,7 +306,7 @@ export function MenuSquare({ id, name, d, onOpen, onHow, lead = false, off = nul
         {...hold}
         {...(off ? { "data-off": off } : {})}
         aria-label={off ? `${name}: ${off}` : d.line ? `${name}: ${d.line}` : name}
-        className={`nd-press flex h-full min-h-[164px] w-full min-w-0 flex-col rounded-[16px] p-3.5 text-left transition-transform [-webkit-touch-callout:none] active:scale-[0.98] ${FOCUS} ${off ? "outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-edge/70" : "bg-secondary"}`}
+        className={`nd-press flex h-full min-h-[164px] w-full min-w-0 flex-col rounded-[4px] p-3.5 text-left transition-transform [-webkit-touch-callout:none] active:scale-[0.98] ${FOCUS} ${off ? "outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-edge/70" : "bg-secondary"}`}
       >
         {/* The drawing leaves the mark its corner (PFD's caveat: one fixed place on every square). */}
         <span className={`flex h-[60px] min-w-0 items-center gap-1.5 ${onHow ? "pr-9" : ""} ${off ? "opacity-50" : ""}`} aria-hidden>
@@ -329,11 +331,11 @@ export function OwnSquare({ line, onOpen, name = "Your own", art }: { line: stri
       data-gallery-own
       onClick={onOpen}
       aria-label={`${name}: ${line}`}
-      className={`nd-press flex h-full min-h-[164px] min-w-0 flex-col rounded-[16px] p-3.5 text-left outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-edge/70 transition-transform active:scale-[0.98] ${FOCUS}`}
+      className={`nd-press flex h-full min-h-[164px] min-w-0 flex-col rounded-[4px] bg-secondary p-3.5 text-left transition-transform active:scale-[0.98] ${FOCUS}`}
     >
       <span className="flex h-[60px] items-center gap-2" aria-hidden>
         {art ?? (
-          <span className="grid size-12 place-items-center rounded-[12px] bg-secondary">
+          <span className="grid size-12 place-items-center rounded-[4px] bg-foreground/[.08]">
             <Plus className="size-6" aria-hidden />
           </span>
         )}

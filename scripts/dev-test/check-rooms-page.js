@@ -278,7 +278,7 @@ RUN.door = async (T) => {
       await tap(p, '[data-bar="start-one"]');
       await there(p, "[data-watching]");
       await tap(p, "[data-watching]");
-      ok(/full for today/.test(await text(p, '[role="alert"]')), "Start a party with friends says the same");
+      ok(/full for today/.test(await text(p, '[role="alert"]')), "Start a private room says the same");
       await tap(p, "[data-back]");
       await there(p, "[data-door]");
     }

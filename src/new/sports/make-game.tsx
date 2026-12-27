@@ -280,7 +280,7 @@ function Menu({
       {loading ? (
         <div className="mt-3 grid grid-cols-2 gap-2.5">
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="h-[152px] animate-pulse rounded-[12px] bg-secondary" />
+            <div key={i} className="h-[152px] animate-pulse rounded-[4px] bg-secondary" />
           ))}
         </div>
       ) : (
@@ -308,9 +308,9 @@ function Menu({
               </span>
             ) : null;
             return (
-              <li key={s.id} data-make-square={s.id} className={`relative flex min-h-[152px] flex-col rounded-[12px] bg-secondary p-3 ${s.id === "again" ? "outline-2 -outline-offset-2 outline-foreground/80" : ""}`}>
+              <li key={s.id} data-make-square={s.id} className={`relative flex min-h-[152px] flex-col rounded-[4px] bg-secondary p-3 ${s.id === "again" ? "outline-2 -outline-offset-2 outline-foreground/80" : ""}`}>
                 {/* The square is the button; its slots sit above it, each opening the setup with that choice. */}
-                <button type="button" aria-label={`${s.title}: set it up`} onClick={() => onOpen(s)} className="absolute inset-0 rounded-[12px] focus-visible:outline-2 focus-visible:outline-foreground" />
+                <button type="button" aria-label={`${s.title}: set it up`} onClick={() => onOpen(s)} className="absolute inset-0 rounded-[4px] focus-visible:outline-2 focus-visible:outline-foreground" />
                 <div className="flex min-h-[60px] items-center gap-2">{s.artLast ? [...tiles.map(slotBtn), art] : [art, ...tiles.map(slotBtn)]}</div>
                 <b className="pointer-events-none mt-2.5 text-[17px] font-bold leading-tight">{s.title}</b>
                 {s.sub && <span className="pointer-events-none mt-1 text-detail leading-snug text-muted-foreground">{s.sub}</span>}

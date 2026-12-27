@@ -296,7 +296,7 @@ export type CallLineStatus = { text: string; mark: "ask" | "mine" | "won" | null
  *  view (348 e: one card to answer). */
 export function ChatCallLine({ by, ask, status, onClick, attrs }: { by: { userId: string | null; name: string; mine: boolean }; ask: string; status: CallLineStatus; onClick: () => void; attrs?: Record<string, string | undefined> }) {
   return (
-    <button type="button" {...attrs} onClick={onClick} className="nd-press flex w-full min-w-0 items-center gap-2 rounded-[8px] bg-secondary/60 px-2.5 py-2 text-left">
+    <button type="button" {...attrs} onClick={onClick} className="nd-press flex w-full min-w-0 items-center gap-2 rounded-[4px] bg-secondary/60 px-2.5 py-2 text-left">
       <Avatar id={by.userId ?? by.name} name={by.name} size={20} />
       <span className="min-w-0 flex-1">
         <b className="line-clamp-2 block text-[14.5px] font-semibold leading-snug">{ask}</b>

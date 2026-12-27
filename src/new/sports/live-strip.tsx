@@ -152,6 +152,8 @@ function Field({ league, sides, plays, people, onField, rest = null }: { league?
         next: { start: end },
         awayScore: away ? (play.score[away.id] ?? 0) : 0,
         homeScore: home ? (play.score[home.id] ?? 0) : 0,
+        // What it was before it: whose points this play's are.
+        before: before?.score ?? null,
         statYardage: said ? Number(said[1]) : null,
         yardsAfterCatch: null,
       },

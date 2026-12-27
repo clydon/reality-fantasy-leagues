@@ -385,7 +385,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
               row: half?.row && <HalfRowLine key={s.quiz?.rounds?.length} row={half.row} names={names} me={s.me} onAnother={() => g.another()} />,
               column: <Column g={g} now={now} names={names} lines={lines} unsaid={link.unsaid} taps={link.held} crowned={half?.line ?? null} fans={reddit ? fans : null} onMan={(man) => setSheet2({ man })} onOne={(id, line) => id !== s.me && setOne({ id, line })} />,
               foot: (
-                <div data-foot className="relative z-20 flex-none border-t border-border bg-background px-3 pb-[calc(env(safe-area-inset-bottom,0px)+10px)] pt-2">
+                <div data-foot className="relative z-20 flex-none border-t border-border bg-background px-4 pb-[calc(env(safe-area-inset-bottom,0px)+10px)] pt-2">
                   <Say {...saying} roomy>
                     {subs.length > 0 && <FromFans subs={subs} fans={fans} onFans={hear} />}
                   </Say>
@@ -424,7 +424,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
         )}
         <Sheet open={lobbyList === "people"} onClose={() => setLobbyList(null)} title={`${inIt.length} here`} line={host ? "Tap someone for what they’ve said, or to remove them" : undefined}>
           <Everyone room={room} fresh={open ? [] : fresh} onOne={pick} onOutAll={host ? () => link.send({ k: "out", who: fresh.map((w) => w.id) }) : undefined} />
-          {/* (A private one's are with the rest of what's its host's: Your watch along.) */}
+          {/* (A private one's are with the rest of what's its host's: Your private room.) */}
           {open && elsewhere}
         </Sheet>
         <Sheet open={lobbyList === "talk"} onClose={() => setLobbyList(null)} title="The talk" line={lines.length ? "It carries on into the game" : undefined}>
@@ -506,7 +506,7 @@ export function Page({ title, line, act, onAct, onDoor, teams, more }: { title: 
       {act && <Bar data="act" title={act} onClick={onAct} end={<ChevronRight className="size-7" strokeWidth={2.75} aria-hidden />} />}
       {more}
       <Quiet data="door" onClick={() => onDoor()}>
-        See what else there is
+        See other games
       </Quiet>
     </Shell>
   );

@@ -37,11 +37,16 @@ function Until({ starts, now, begun }: { starts: number; now: number; begun: boo
       </b>
     );
   return (
-    <p data-until={left} className="flex items-baseline justify-center gap-2">
+    // (To what, too: a number of minutes by itself was a riddle to whoever had just walked in.)
+    <p data-until={left} className="flex items-center justify-center gap-3">
       <b className="type-score leading-none" style={{ fontSize: "4.5rem" }}>
         {left}
       </b>
-      <b className="type-caption gl-26 leading-none">{left === 1 ? "minute" : "minutes"}</b>
+      <b className="type-caption gl-26 leading-none">
+        {left === 1 ? "minute" : "minutes"}
+        <br />
+        to kickoff
+      </b>
     </p>
   );
 }
@@ -100,12 +105,12 @@ export function OpenLobby({ r, who, hidden, saying, card, along, onPeople, onOne
             <button type="button" data-people-open onClick={onPeople} disabled={who.length < 2 && !here} className="nd-press relative mt-1.5 flex items-baseline gap-1 text-row font-semibold after:absolute after:-inset-x-2 after:-inset-y-2.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-white">
               {who.length > 1 ? (
                 <>
-                  <b className="type-num gl-20 leading-none">{who.length}</b> here, open to everybody
+                  Public, <b className="type-num gl-20 leading-none">{who.length}</b> here
                   <ChevronDown className="size-4 self-center" strokeWidth={2.75} aria-hidden />
                 </>
               ) : (
                 <>
-                  Open to everybody
+                  Public
                   {here && <ChevronDown className="size-4 self-center" strokeWidth={2.75} aria-hidden />}
                 </>
               )}
@@ -122,7 +127,7 @@ export function OpenLobby({ r, who, hidden, saying, card, along, onPeople, onOne
           <Crowd people={people} grey={quiz ? z!.grey : undefined} run={quiz ? z!.run : null} fate={quiz ? z!.fate : null} falls={z?.falls} on={{}} hops={{ [link.s.me!]: hops }} onTap={(id) => (id === link.s.me ? setHops((n) => n + 1) : ((w) => w && onOne(w))(who.find((w) => w.id === id)))} tapWords="Who’s that?" bubbles={up.map((l) => ({ id: l.id, who: l.who, text: l.text }))} onBubble={(id) => ((w) => w && onOne(w))(who.find((w) => w.id === id))} className="mx-4 mt-1 min-h-0 flex-1" />
           {card && (
             <div className="relative z-40">
-              <div className="absolute inset-x-1 bottom-0">{card}</div>
+              <div className="absolute inset-x-0 bottom-0">{card}</div>
             </div>
           )}
           {said && (

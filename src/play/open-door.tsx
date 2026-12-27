@@ -87,7 +87,7 @@ export function OpenDoor({ me, here = false, last = null, onMe, offer, onPlay, l
             <Bar type="submit" title="Play" data="join" line={wasIn(found.code) ? "Back to your place" : found.full ? "It’s full, so on your own: the same questions" : found.door === "ask" ? `Asks ${found.host.name} first` : here ? "The night’s kept for you" : "Nothing to sign up for"} end={<ChevronRight className="size-7" strokeWidth={2.75} aria-hidden />} />
           ) : (
             <button type="button" data-bar="start-one" onClick={onStart} className="nd-press flex h-[58px] w-full items-center justify-between rounded-[3px] bg-white/[.14] px-3.5 text-left focus-visible:outline-2 focus-visible:outline-white">
-              <b className="text-body font-bold">Start a party with friends</b>
+              <b className="text-body font-bold">Start a private room</b>
               <ChevronRight className="size-5" aria-hidden />
             </button>
           )}

@@ -164,7 +164,7 @@ function Card({ game, sc, results, onFace, fold, own: part = null }: { game: Gam
 
   const picks = pic?.kind === "picks" ? pic.picks : null;
   return (
-    <section data-game-card={game.leagueId} className="rounded-[12px] bg-card p-4">
+    <section data-game-card={game.leagueId} className="rounded-[4px] bg-card p-4">
       <header className="flex items-center gap-2">
         <b className="min-w-0 truncate text-row">{game.name}</b>
         {fold.just && <JustNow />}

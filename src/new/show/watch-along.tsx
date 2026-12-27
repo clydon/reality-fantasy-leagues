@@ -120,7 +120,7 @@ import { useHand, useInHand, useLookInHand } from "../in-hand";
 import { LiveStack } from "./live-cards";
 import { fullLines } from "@/lib/game/bingo";
 import { openBingo } from "./bingo";
-import { DoorCount, GameChips, MomentCard, TonightPanel, useChipChanges, YoursPanel, YoursRow, type ShelfDoor, type YourCall } from "./watch-overview";
+import { DoorCount, DoorFaces, GameChips, MomentCard, TonightPanel, useChipChanges, YoursPanel, YoursRow, type ShelfDoor, type YourCall } from "./watch-overview";
 import { castCount, CastPanel, momentsOf } from "./live-cast-card";
 import { callLine, FoldMark, gameMark } from "../ui/fold";
 import { carriedOn, carryingOn, endWatching, reopened, writeWatching } from "./watch-return";
@@ -1919,7 +1919,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         waiting: !!waiting,
       });
     doors.push(
-      { id: "cast", label: sc.story ? show.words.people : "Cast", width: sc.story ? 72 : 52, value: <DoorCount {...cast} />, aria: `The ${sc.words.people}, ${cast.n}${cast.unit ? " still in" : ""}`, news: String(cast.n) }
+      { id: "cast", label: sc.story ? show.words.people : "Cast", width: sc.story ? 72 : 52, value: <DoorCount {...cast} />, aria: `The ${sc.words.people}, ${cast.n}${cast.unit ? " still in" : ""}`, news: String(cast.n), alone: <DoorFaces people={sc.cast} /> }
     );
     panels.tonight = (
       <TonightPanel
@@ -1967,7 +1967,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         style={{ background: `linear-gradient(90deg, ${colourField(showColour, "rest")} 0%, color-mix(in oklab, ${colourField(showColour, "rest")} 45%, transparent) 38%, transparent 72%)` }}
         className="grid grid-cols-[44px_1fr_auto_44px] items-center gap-2.5 px-4 pb-2 pt-2.5"
       >
-        <button type="button" aria-label="Close" onClick={close} className="grid size-11 place-items-center rounded-[3px] bg-card">
+        <button type="button" aria-label="Close" onClick={close} className="grid size-11 place-items-center rounded-full bg-card">
           <X className="size-5" aria-hidden />
         </button>
         <div className="min-w-0">
@@ -1994,7 +1994,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         {/* One button to hold the clock: an ad break on live TV, pause on your own clock (the other's in the clock's sheet), and the way back
             from either. */}
         {mode === "live" && !together && !paused ? (
-          <button type="button" data-watch-ad onClick={adBreak} disabled={counting} className="type-caption grid size-11 place-items-center rounded-[3px] text-center text-detail leading-[13px] outline-1 -outline-offset-1 outline-border disabled:opacity-50">
+          <button type="button" data-watch-ad onClick={adBreak} disabled={counting} className="type-caption grid size-11 place-items-center rounded-full text-center text-badge leading-[12px] outline-1 -outline-offset-1 outline-border disabled:opacity-50">
             <span>
               Ad
               <br />
@@ -2002,7 +2002,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
             </span>
           </button>
         ) : (
-          <button type="button" data-watch-pause onClick={ad && redditLive ? adBreak : pause} disabled={counting} aria-label={paused || ad ? `Resume${together ? " for everyone" : ""}` : `Pause${together ? " for everyone" : ""}`} className="grid size-11 place-items-center rounded-[3px] outline-1 -outline-offset-1 outline-border disabled:opacity-50">
+          <button type="button" data-watch-pause onClick={ad && redditLive ? adBreak : pause} disabled={counting} aria-label={paused || ad ? `Resume${together ? " for everyone" : ""}` : `Pause${together ? " for everyone" : ""}`} className="grid size-11 place-items-center rounded-full outline-1 -outline-offset-1 outline-border disabled:opacity-50">
             {paused || ad ? <Play className="size-5" aria-hidden /> : <Pause className="size-5" aria-hidden />}
           </button>
         )}
@@ -2056,7 +2056,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
           </div>
         )}
         {preAir && (
-          <div data-watch-early className="mx-4 mt-3 flex flex-col items-center gap-2 rounded-[12px] bg-card px-4 py-7">
+          <div data-watch-early className="mx-4 mt-3 flex flex-col items-center gap-2 rounded-[4px] bg-card px-4 py-7">
             <span className="type-num text-[88px] leading-[.9]">{runtimeText(clock.since! - now)}</span>
             <span className="text-row text-muted-foreground">until Episode {n} airs</span>
             {watchers.list.length > 0 && (
@@ -2160,14 +2160,14 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
             }
             before={
               histFilling && (
-                <li data-reddit-filling className="px-1 pb-1 text-detail text-muted-foreground">
+                <li data-reddit-filling className="pb-1 text-detail text-muted-foreground">
                   Earlier comments coming in
                 </li>
               )
             }
             empty={
               !histFilling && (
-                <li data-watch-chat-empty className="px-1 pb-1 text-detail leading-snug text-muted-foreground">
+                <li data-watch-chat-empty className="pb-1 text-detail leading-snug text-muted-foreground">
                   {toYourself && theirs ? "What you say here stays yours." : couchId ? "What your friends say shows here as the episode reaches you." : "Say something: it's kept at its moment in the episode."}
                 </li>
               )
@@ -2178,7 +2178,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
 
       {/* Your result, just scored (Round 2g): what landed and Undo, at the thumb for a few seconds. */}
       {sc && landed && shown.find((r) => r.id === landed)?.result && (
-        <div data-landed data-toast-floor className="mx-3 mb-2 flex flex-none items-center gap-2.5 rounded-[12px] bg-plate py-3 pl-4 pr-2.5 text-plate-foreground shadow-[0_10px_28px_rgba(0,0,0,.45)]">
+        <div data-landed data-toast-floor className="mx-4 mb-2 flex flex-none items-center gap-2.5 rounded-[4px] bg-plate py-3 pl-4 pr-2.5 text-plate-foreground shadow-[0_10px_28px_rgba(0,0,0,.45)]">
           <span className="min-w-0 flex-1">
             <b className="block text-row leading-snug">
               {(() => {
@@ -2203,7 +2203,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
                 await confirmed(back, was?.at ?? clockAt(clockRef.current, wallClock())).catch(() => null);
               });
             }}
-            className="flex h-11 flex-none items-center gap-1.5 rounded-full bg-[#121018] px-3.5 text-[14.5px] font-bold text-white"
+            className="flex h-11 flex-none items-center gap-1.5 rounded-[3px] px-3.5 text-row font-bold outline-1 -outline-offset-1 outline-edge"
           >
             <Undo2 className="size-4" aria-hidden />
             {landing?.restore ? "Put it back" : "Undo"}
@@ -2225,7 +2225,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
           e.preventDefault();
           void send();
         }}
-        className="relative z-20 flex flex-none items-center gap-2 border-t border-border bg-background px-3 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-2 [[data-behind]+&]:border-t-0 [[data-sip-foot]+&]:border-t-0"
+        className="relative z-20 flex flex-none items-center gap-2 border-t border-border bg-background px-4 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-2 [[data-behind]+&]:border-t-0 [[data-sip-foot]+&]:border-t-0"
       >
         {sc && !counted ? null : sc || preAir ? (
           <ScorePill
@@ -2242,9 +2242,9 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
             waiting={calls ? waitingOf(calls.calls).length : 0}
           />
         ) : !scAsked ? (
-          <i aria-hidden data-wa-waiting="score" className="h-[43px] w-[95px] flex-none rounded-[10px] bg-card" />
+          <i aria-hidden data-wa-waiting="score" className="h-11 w-[98px] flex-none rounded-[4px] bg-card" />
         ) : null}
-        <span className="flex h-11 min-w-0 flex-1 items-center gap-1 rounded-full bg-card pl-4 pr-1.5 focus-within:outline-1 focus-within:outline-foreground">
+        <span className="flex h-11 min-w-0 flex-1 items-center gap-1 rounded-full bg-card pl-4 pr-1.5 max-[359px]:pl-3 focus-within:outline-1 focus-within:outline-foreground">
           <input
             data-watch-say
             value={text}
@@ -2256,14 +2256,14 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
             placeholder={toYourself ? "Say something…" : "Tell your friends…"}
             aria-label="Chat at this moment"
             enterKeyHint="send"
-            className="h-full min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted-foreground disabled:opacity-60"
+            className="h-full min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted-foreground max-[359px]:placeholder:text-detail disabled:opacity-60"
           />
           {info?.gifs && !text.trim() ? (
             <button type="button" data-gif-button aria-label="Send a GIF" disabled={phase !== "on"} onClick={() => setSheet("gif")} className="nd-press relative grid h-8 flex-none place-items-center rounded-full bg-secondary px-2.5 text-[12.5px] font-extrabold before:absolute before:-inset-1.5 before:content-[''] disabled:opacity-40">
               GIF
             </button>
           ) : (
-            <button type="submit" data-watch-send aria-label="Send" disabled={!text.trim() || phase !== "on"} className="nd-press relative grid size-8 flex-none place-items-center rounded-full bg-plate text-plate-foreground before:absolute before:-inset-1.5 before:content-[''] disabled:bg-transparent disabled:text-muted-foreground">
+            <button type="submit" data-watch-send aria-label="Send" disabled={!text.trim() || phase !== "on"} className="nd-press relative grid max-[359px]:disabled:hidden size-8 flex-none place-items-center rounded-full bg-plate text-plate-foreground before:absolute before:-inset-1.5 before:content-[''] disabled:bg-transparent disabled:text-muted-foreground">
               <Send className="size-4" aria-hidden />
             </button>
           )}
@@ -2448,7 +2448,7 @@ function StartFrame({ show, n, tag, live = false, onClose, foot, children, ...re
       <div data-start-over className="flex min-h-[220px] flex-1 flex-col overflow-y-auto overscroll-contain">
       <div className={`relative flex min-h-[220px] flex-col justify-end ${children ? "flex-[0_0_36dvh]" : "flex-1"}`}>
         <Backdrop art={art} colour={colour} />
-        <button type="button" aria-label="Close" onClick={onClose} className="absolute right-3 z-[1] grid size-11 place-items-center rounded-[3px] bg-background/70" style={{ top: "calc(12px + env(safe-area-inset-top, 0px))" }}>
+        <button type="button" aria-label="Close" onClick={onClose} className="absolute right-4 z-[1] grid size-11 place-items-center rounded-full bg-background/70" style={{ top: "calc(12px + env(safe-area-inset-top, 0px))" }}>
           <X className="size-5" aria-hidden />
         </button>
         <hgroup className="relative px-4">
@@ -2488,7 +2488,7 @@ function OnItLine({ people, live }: { people: { userId: string; name: string; at
           </span>
         ))}
       </span>
-      <span className="ml-1.5 min-w-0 truncate">
+      <span className="ml-1.5 line-clamp-2 min-w-0 leading-snug">
         <b className="font-semibold">{namesLine(people.map((w) => w.name))}</b>{" "}
         <span className="text-muted-foreground">{people.length === 1 ? "is" : "are"} {live ? "on the live airing" : "watching it"}</span>
       </span>
@@ -2620,7 +2620,8 @@ function StartPanel({ show, episode: n, saved, runtimeMs, onStart, onCarry, onSe
             </>
           ) : (
             <>
-              {ahead && !soon && (
+              {/* (Where the live airing is, is where joining it takes you: said once.) */}
+              {ahead && !soon && !(live && Math.abs(ahead.at - live.at) < 90_000) && (
                 <Btn tone="optional" wide data-start="join" onClick={() => onStart("stream", ahead.at)} className="mb-2.5 gap-2.5">
                   <Avatar id={ahead.userId} name={ahead.name} size={24} />
                   Join {ahead.name} · {minIn(ahead.at)}
@@ -3018,7 +3019,7 @@ function EndPanel({ show, episode: n, info, games, onBack, onKeepWatching }: { s
         )}
       </div>
       {/* Held at the foot: ten games' lines pushed the reveal off the phone. */}
-      <div className="sticky mt-auto grid grid-cols-[1fr_auto] gap-2.5 bg-background px-4 pt-4" style={{ bottom: "calc(-16px - env(safe-area-inset-bottom, 0px))", paddingBottom: "calc(16px + env(safe-area-inset-bottom, 0px))" }}>
+      <div className={`sticky mt-auto grid gap-2.5 bg-background px-4 pt-4 ${!waiting && !toReveal ? "grid-cols-[1fr_auto]" : ""}`} style={{ bottom: "calc(-16px - env(safe-area-inset-bottom, 0px))", paddingBottom: "calc(16px + env(safe-area-inset-bottom, 0px))" }}>
         {paced ? (
           <Btn tone="must" wide data-watch-reveal-pace disabled={paceRun.busy} onClick={paceRun.start}>
             Reveal Episode {n}
@@ -3035,7 +3036,7 @@ function EndPanel({ show, episode: n, info, games, onBack, onKeepWatching }: { s
         {/* Reveal first, where results wait (BACKLOG 489): the reveal asks for your GIF on its own slide, so one ask, not two. */}
         {!waiting && !toReveal && (
           <Btn tone="optional" data-watch-gif disabled={busy} onClick={react} className="px-4">
-            How was it?
+            Pick a GIF
           </Btn>
         )}
       </div>
@@ -3163,25 +3164,23 @@ function SetTimeSheet({ open, at, mode, together, paused, ads, onOpenChange, onS
         </Btn>
       </form>
       <p className="mt-2 text-detail text-muted-foreground">Minutes and seconds, like 23:10. Moving the clock back is fine: what you&rsquo;ve passed shows again.</p>
-      <div className="mt-3 grid grid-cols-3 gap-2">
+      <div className={`mt-3 grid gap-2 ${mode === "live" && !together ? "grid-cols-3" : "grid-cols-2"}`}>
         <button type="button" data-watch-back onClick={() => onNudge(-10_000)} className="nd-press h-12 rounded-[4px] bg-secondary text-sm font-bold">
           −10s
         </button>
         <button type="button" data-watch-nudge="fwd" onClick={() => onNudge(10_000)} className="nd-press h-12 rounded-[4px] bg-secondary text-sm font-bold">
           +10s
         </button>
-        {mode === "live" && !together ? (
+        {mode === "live" && !together && (
           <button type="button" data-watch-pause onClick={onPause} className="nd-press h-12 rounded-[4px] bg-secondary text-sm font-bold">
             {paused ? "Resume" : "Pause"}
           </button>
-        ) : (
-          <span />
         )}
       </div>
       {!together && (
-        <div className="mt-3 grid grid-cols-2 rounded-[8px] bg-background p-0.5" role="radiogroup" aria-label="How you're watching">
+        <div className="mt-3 grid grid-cols-2 overflow-hidden rounded-[4px] bg-background" role="radiogroup" aria-label="How you're watching">
           {(["stream", "live"] as const).map((m) => (
-            <button key={m} type="button" role="radio" aria-checked={mode === m} data-mode={m} onClick={() => onMode(m)} className={`nd-press h-11 rounded-[6px] text-[14.5px] font-bold transition-colors ${mode === m ? "bg-edge text-foreground" : "text-muted-foreground"}`}>
+            <button key={m} type="button" role="radio" aria-checked={mode === m} data-mode={m} onClick={() => onMode(m)} className={`nd-press h-12 text-row font-bold ${mode === m ? "chosen" : "text-muted-foreground"}`}>
               {m === "stream" ? "Streaming" : "Live TV"}
             </button>
           ))}
