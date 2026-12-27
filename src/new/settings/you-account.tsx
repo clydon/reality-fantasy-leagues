@@ -60,18 +60,18 @@ export function AccountPage({ page, p, onEdit }: { page: Page; p: Profile | unde
     <YouPage page={page} title="Account">
       <Rows data="sign-in">
         {p?.account.username && <ValueRow data="name" icon={User} title="You sign in as" value={asTyped(p.account.username, p.name)} onClick={onEdit} />}
-        {/* Where a new password's sent, so one that was never confirmed says so: it may have a slip in it. */}
+        {/* Where a new password's sent, so one that was never confirmed says so: it may have a slip in it. (What a phone kept from before this was known says neither, and nor does the row.) */}
         {p && (
           <ValueRow
             data="email"
             icon={Mail}
             title={p.account.email ? "Your email" : "Add your email"}
             line={p.account.email ? <span className="[overflow-wrap:anywhere]">{p.account.email}</span> : "So you can get a new password"}
-            value={p.account.email && !p.account.emailConfirmed ? "Not confirmed" : null}
+            value={p.account.email && p.account.emailConfirmed === false ? "Not confirmed" : null}
             onClick={() => setSheet("email")}
           />
         )}
-        {p?.account.email && !p.account.emailConfirmed && <ActionRow data="email-again" icon={Send} title="Send the email again" action={sendAgain} />}
+        {p?.account.email && p.account.emailConfirmed === false && <ActionRow data="email-again" icon={Send} title="Send the email again" action={sendAgain} />}
         {p?.account.password && <ValueRow data="password" icon={KeyRound} title="Change password" onClick={() => setSheet("password")} />}
         {p && !p.account.password && <ValueRow data="first-password" icon={KeyRound} title="Choose a password" onClick={() => setSheet("first")} />}
         {google?.linked && <FactRow data="google" icon={AtSign} title="Google" value="Linked" />}
@@ -116,7 +116,7 @@ export function AccountPage({ page, p, onEdit }: { page: Page; p: Profile | unde
 
       <PasswordSheet open={sheet === "password"} onOpenChange={(o) => !o && setSheet(null)} />
       <FirstPasswordSheet open={sheet === "first"} onOpenChange={(o) => !o && setSheet(null)} username={p?.account.username ? asTyped(p.account.username, p.name) : null} onSaved={() => void qc.invalidateQueries({ queryKey: PROFILE })} />
-      <EmailSheet open={sheet === "email"} onOpenChange={(o) => !o && setSheet(null)} email={p?.account.email ?? null} confirmed={!!p?.account.emailConfirmed} onSaved={() => void qc.invalidateQueries({ queryKey: PROFILE })} />
+      <EmailSheet open={sheet === "email"} onOpenChange={(o) => !o && setSheet(null)} email={p?.account.email ?? null} confirmed={p?.account.emailConfirmed !== false} onSaved={() => void qc.invalidateQueries({ queryKey: PROFILE })} />
       <InstallSheet open={sheet === "install"} onOpenChange={(o) => !o && setSheet(null)} />
     </YouPage>
   );
