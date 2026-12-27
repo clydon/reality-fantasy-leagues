@@ -1012,6 +1012,9 @@ RUN.clock = async (T) => {
 };
 
 RUN.minute = async (T) => {
+  const { bodyOf, firstOf } = jiti("../../src/play/room/questions.ts");
+  const { factsOf } = jiti("../../src/play/facts.ts");
+  const { averagesOf } = jiti("../../src/play/espn.ts");
   const top = (p) => p.evaluate(() => ({ clock: document.querySelector("[data-clock]")?.innerText.replace(/\s+/g, " ").trim() ?? "", at: ((b) => b && [Math.round(b.x), Math.round(b.y), Math.round(b.width)].join())(document.querySelector("[data-clock]")?.getBoundingClientRect()), high: document.querySelector("[data-you-bar]").offsetHeight }));
   /** What each of a team's players made in the game, as ESPN's page of its season would have it. */
   const season = (live) => (u) => {
@@ -1043,8 +1046,14 @@ RUN.minute = async (T) => {
     await join(s, code);
     await there(p, "[data-lobby]");
     guests[0].send({ k: "start" });
-    ok(await there(p, '[data-play="ask"]', 40_000), `${scene}: one's asked`);
-    await tap(p, '[data-btn="tv-level"]').catch(() => {});
+    await there(p, "[data-watch-along]", 20_000);
+    if (await there(p, '[data-btn="tv-level"]', 6_000)) await tap(p, '[data-btn="tv-level"]');
+    // The night's first is the host's phone's to ask, and there's no page on Sam's: worked out here as it would be there, and named by two.
+    const facts = factsOf(live.event, live.answer(new URL("https://site.api.espn.com/x/summary")));
+    const averages = live.sides.flatMap((x) => averagesOf(scene === "hurt" ? season(live)(new URL(`https://x/teams/${x.id}/s`)) : nobody, x.id, null));
+    const body = bodyOf(firstOf(facts, averages, facts.plays, Date.now()));
+    for (const g of guests.slice(0, 2)) g.send({ k: "q", body, first: true });
+    ok(await there(p, '[data-play="ask"]', 15_000), `${scene}: one's asked`, body.text);
     await wait(1_200);
     const open = await top(p);
     ok(/^To answer 0:5\d$/.test(open.clock), "a minute to answer, counted", open.clock);

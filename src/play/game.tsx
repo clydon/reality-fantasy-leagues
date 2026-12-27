@@ -471,14 +471,14 @@ function Note({ g, asked, day, trouble }: { g: Alone; asked: number; day: string
   );
 }
 
-/** What's next, and played back, the way to it. */
+/** What's next, and played back, the way to it. (Live, when it comes is by your points: clockFor.) */
 function Foot({ g, asked, trouble }: { g: Alone; asked: number; trouble: Trouble }) {
   const back = g.mode === "back";
   const phase = g.up?.phase;
   const last = g.plays[g.plays.length - 1];
   // As call-prompt.ts has it: nothing's asked in the last two and a half minutes, or in overtime.
   const none = g.ended || (!!last && (last.period > 4 || (last.period === 4 && (clockSecs(last.clock) ?? 0) < 150)));
-  const text = phase === "ask" ? "Missing one costs nothing" : phase ? `Question ${asked}` : trouble && !g.ended ? (trouble === "signal" ? "Waiting for a signal" : "Waiting for the plays") : g.ended ? "That’s the game" : none ? "No more questions. The last ones settle at the end" : g.skipping ? "On to the next question" : "Next question at a break";
+  const text = phase === "ask" ? "Missing one costs nothing" : phase ? `Question ${asked}` : trouble && !g.ended ? (trouble === "signal" ? "Waiting for a signal" : "Waiting for the plays") : g.ended ? "That’s the game" : none ? "No more questions. The last ones settle at the end" : g.skipping ? "On to the next question" : back ? "Next question at a break" : "Missing one costs nothing";
   const act = phase === "ask" ? "Skip this one" : back && !phase && !g.ended && !g.skipping ? (none ? "Skip to the end" : "Skip to the next one") : null;
   return (
     <div data-foot className="relative z-20 flex min-h-[calc(56px+env(safe-area-inset-bottom,0px))] flex-none items-center justify-between gap-3 border-t border-border bg-background pb-[env(safe-area-inset-bottom,0px)] pl-4 pr-3">
