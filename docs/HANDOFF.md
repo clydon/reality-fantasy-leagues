@@ -17,7 +17,7 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = release 5.37, 3d0fdc53b, December 27, 2026, 12:36 AM ET)
+## Live (production = release 5.38, 6eaa9cd23, December 27, 2026, 1:41 AM ET)
 
 Newest first. The plan or archive section named holds the detail.
 - **"What happens next?" on every show: live since 5.37, December 27** (branch `predictions`; [PLAN-story-games.md](PLAN-story-games.md), "On every show"). It was "Will we see it?"; games made before keep their name. The user: "it would make us feel like this was a leading question. It makes us suspicious of questions being a red hearing or a spoiler."
@@ -28,7 +28,8 @@ Newest first. The plan or archive section named holds the detail.
   - *To know:* nothing opens from the link alone (`/play#start-<event>`): only a tap on our own sheet, or Start it.
 - **Fun things to count: live since 5.37, December 27** (branches `fun-counts`, `five-counts`; [PLAN-story-games.md](PLAN-story-games.md)). The user: "used magic is fun, discovered a secret is not"; "5 is probably a decent number". `src/lib/game/formats/fun-counts.js` has the question and what it cost to learn (never the words "drinking games").
 - **An episode whose listing gives no hour: right since 5.37, December 27** (branch `air-hour`; BACKLOG 1097). It's a day till the hour's found, out from 9 PM Eastern, and "I've seen it" works from midnight. One place: `src/lib/game/day-only.js`.
-- *Being worked on overnight, December 27:* the watch along polished, all five kinds (`along-polish`, rfl-hotfix; the user: "Polish the watch along, public, private, couch. Sport and shows"), shown to them before it's live; and the last places a guess could peek ahead (`no-peeking`, rfl-ways; BACKLOG 1094 to 1096).
+- **No guess on a show can go by what's still to come: live since 5.38, December 27** (branch `no-peeking`; [PLAN-story-games.md](PLAN-story-games.md), "What the other guesses go by"). *For the user to say:* two questions still single somebody out: "Who outlasts whom" draws five pairs, so some are left out (make enough for everybody), and an episode's bingo squares may name up to three people (name nobody).
+- *Being worked on overnight, December 27:* the watch along polished, all five kinds (`along-polish`, rfl-hotfix; the user: "Polish the watch along, public, private, couch. Sport and shows"), shown to them before it's live.
 - **An emoji picker and Reddit's own menu in a party: live since 5.35, December 26** (branch `party-foot`; [PLAN-guests.md](PLAN-guests.md)). The user, in a public room: "I don't like these reactions. I feel like we should have a emoji picker then a reddit toggle"; "I rather best ones, every play, all".
   - *For the user:* "The smiley in the box says one with a tap. Reddit's button has a switch for each team's fans, and how much of them you want."
   - *To know:* what's liked is 5 upvotes, live too (measured: 40% of r/bengals' comments had 5 by 75 seconds, 14% of r/Colts'). Since 5.36 somebody who only watches gets them too. A private party's Reddit isn't fed (BACKLOG 1092).

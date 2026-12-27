@@ -1234,6 +1234,10 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **December 27 1:41 AM ET, under the same word (`6eaa9cd23`, branch `release-539`, migration 0539): release 5.38, no guess on a show can go by something that's still to come** ([PLAN-story-games.md](PLAN-story-games.md), "What the other guesses go by"; BACKLOG 1094 to 1096). 5,820 of 5,825 tests pass, 5 skipped; 45 real games, 2,644 reads, every one the same. Nobody was on. Up in 2 seconds.
+  - Somebody who only comes in partway through a season isn't named to anybody who hasn't got there; the show's calls ask only about what's come up already, and each episode's is written down (`season_calls`); season bingo squares, late trivia and made-for games are written from our own record with every name changed and no searching.
+  - **One read over every season once a day** (`came-in.ts`, a few seconds), as the bot's clock first comes round.
+  - **The way back:** rollback.sh to 5.37; the database is fine with it.
 - **December 27 12:36 AM ET, on the user's word ("Do what you can overnight", asked whether it could all go live; `3d0fdc53b`, branch `release-538b`, migrations 0536, 0537 and 0538): release 5.37, "What happens next?" on every show, a private room on Watch along, fun things to count, and an episode whose hour nobody gives** ([PLAN-story-games.md](PLAN-story-games.md), "On every show"; [PLAN-guests.md](PLAN-guests.md)).
   5,804 of 5,809 tests pass, 5 skipped; 45 real games on a copy, 2,644 reads, every one the same. Nobody was on. Up in 4 seconds. **The rooms' Worker went first,** 12:34 AM, every room empty (`3968223e`; the one before it, `affb0c93`, is 5.36's).
   - **Our bot is asked less and more:** nobody writes an episode's five questions any more; how one came out is still asked where our results don't say (at least one of a competition's five, all of a story's). Two small asks of its own, once a season each: what's fun to count on a scripted show (`fun-counts.ts`), and what time an episode comes out where its listing gives none (`air-hour-ask.ts`). `STORY_BOT=off` stops the first; both are last in the clock's turn.
