@@ -6,7 +6,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { doesWhat, doesThat, baseOf, stemsOf } = jiti("../src/lib/game/does-what.ts");
+const { doesWhat, doesThat, didWhat, baseOf, stemsOf } = jiti("../src/lib/game/does-what.ts");
 const { notesOf, kept, named } = jiti("../src/lib/game/story-notes.ts");
 const { fillFrom } = jiti("../src/lib/game/story-fill.ts");
 const { askable, recordSays } = jiti("../src/lib/game/story-rules.ts");
@@ -35,6 +35,10 @@ test("a moment as something to ask", () => {
   );
   for (const no of ["Team won the Daily Challenge", "Zz", "Argued with a judge and stormed off", "As a Traitor, voted out a Faithful", "Each point at the Judges' Total"]) assert.equal(doesWhat(no), null, no);
   assert.deepEqual(["voted", "carried", "dropped", "danced", "questioned", "survived", "called", "need"].map(baseOf), ["vote", "carry", "drop", "dance", "question", "survive", "call", null]);
+  assert.deepEqual(
+    [["Kit", false, "Won the duel"], ["Kit and Lou", true, "Put at risk at the Secret Vote"], ["Kit", false, "Received votes at Tribal Council and survived"], ["Kit and Lou", true, "Was in danger of going home but stayed"], ["Kit", false, "Last in the Technical"]].map((x) => didWhat(...x)),
+    ["Kit won the duel", "Kit and Lou were put at risk at the Secret Vote", "Kit got votes at Tribal Council and stayed", "Kit and Lou were in danger of going home but stayed", "Kit was last in the Technical"]
+  );
   assert.equal(doesThat("The host breaks character"), "the host break character");
   assert.equal(doesThat("A romantic development between crew members is shown"), null);
   assert.deepEqual(stemsOf("Rose wins, won and is winning the vote; voting"), stemsOf("rose win win win vote vote"));
@@ -50,6 +54,10 @@ test("nothing in the notes says whose they are: no name of a person, a place, a 
   assert.deepEqual(notes().lines, n.lines, "the same each time");
   assert.equal(n.gone.length, 1);
   assert.ok(n.still.includes(given(n, "Danny K. Orr")), "a name with a full stop of its own");
+});
+test("a question asked before is told in the same names, and still reads as one", () => {
+  const n = notes();
+  assert.equal(n.change("Does Rose beat Dev?"), `Does ${given(n, "Rose Quill")} beat ${given(n, "Dev Marsh")}?`);
 });
 test("a line that names one of two people with the same name isn't told at all", () => {
   const two = notesOf({ ...PAST, people: [...PAST.people, person("Rose Vane")].map((p) => ({ ...p, goesBy: null })) }, seeded());

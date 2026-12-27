@@ -20,8 +20,8 @@ export async function storyKeyFor(state: LeagueState, leagueId: string, mark: nu
   if (!asksStory(state)) return undefined;
   const s = state.settings ?? {};
   if (!s.showId || s.wikiSeason == null) return undefined;
-  const { rows } = await pool.query<{ id: string; n: number; own: boolean; question: string; who: string | null; book: boolean; answer: "yes" | "no" | null; why: string | null; settled_by: "results" | "record" | "gpt" | "people" | "hand" | null; grew_from: string | null; word: "yes" | "no" | "none" | null; how: "couch" | "everyone" | "gpt" | null; said_why: string | null }>(
-    `SELECT q.id, q.episode_number AS n, q.league_id IS NOT NULL AS own, q.question, q.who, q.book, q.answer, q.why, q.settled_by, q.grew_from, a.answer AS word, a.how, a.why AS said_why
+  const { rows } = await pool.query<{ id: string; n: number; own: boolean; question: string; who: string | null; book: boolean; answer: "yes" | "no" | null; why: string | null; about: { who?: string | string[] } | null; settled_by: "results" | "record" | "gpt" | "people" | "hand" | null; grew_from: string | null; grew_in: number | null; word: "yes" | "no" | "none" | null; how: "couch" | "everyone" | "gpt" | null; said_why: string | null }>(
+    `SELECT q.id, q.episode_number AS n, q.league_id IS NOT NULL AS own, q.question, q.who, q.book, q.answer, q.why, q.settled_by, q.grew_from, q.grew_in, q.about, a.answer AS word, a.how, a.why AS said_why
        FROM story_questions q JOIN show_seasons ss ON ss.id = q.season_id JOIN shows sh ON sh.id = ss.show_id
        LEFT JOIN story_asks a ON a.question_id = q.id AND a.league_id = $3
       WHERE sh.slug = $1 AND ss.season_number::text = $2::text AND q.dropped_at IS NULL AND (q.league_id IS NULL OR q.league_id = $3) AND q.book = $4
@@ -37,7 +37,7 @@ export async function storyKeyFor(state: LeagueState, leagueId: string, mark: nu
     const word = seen ? r.word : null;
     const answer = !seen ? null : word ? (word === "none" ? null : word) : r.answer;
     const item: SeeKeyItem = {
-      id: r.id, answer, question: r.question, who: r.who, book: r.book, from: r.grew_from,
+      id: r.id, answer, question: r.question, who: r.who, book: r.book, from: r.grew_from && r.grew_in ? { episode: r.grew_in, words: r.grew_from } : null, or: Array.isArray(r.about?.who) ? (r.about.who[1] ?? null) : null,
       // (A game that said otherwise has only its own why.)
       why: !answer ? null : word ? (r.said_why ?? (answer === r.answer ? r.why : null)) : r.why,
       by: !answer ? null : word ? (r.how === "everyone" ? "people" : r.how) : r.settled_by,

@@ -1,5 +1,5 @@
 import { hateful } from "../../../rooms/src/filter";
-import { isSmallPrint, stemsOf } from "./does-what";
+import { didWhat, isSmallPrint, stemsOf } from "./does-what";
 import { fold } from "./formats/cast-listed.js";
 import { firstNamed, namesIn, sentencesOf, type Named } from "./recap-text";
 import { askable, type About } from "./story-rules";
@@ -36,6 +36,8 @@ interface Line {
   text: string;
   /** As it was: the line a question grew from, for whoever's asked it. Null for one we worked out (how many somebody's won). */
   was: string | null;
+  /** The episode it's from. */
+  n: number | null;
   who: string[];
 }
 export interface Notes {
@@ -71,7 +73,7 @@ const GAME_HAPPENS = [...ANY_HAPPENS, "quit"];
 
 /** Words a sentence can open on that are nobody's name. Any other word with a capital is taken for one: a word too many changed does no harm, and a name left in does. */
 const OPENS = new Set(
-  "a an the after although and another as at back because before both but by despite during each early even everybody everyone finally first for from he her his however if in instead it its just last later meanwhile most nearly neither nobody none nothing now of on once one only other others she since so some somebody someone soon still that the their then there these they this those though three to together two under until up what when where which while who with within without yet you your i no not after four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen several many half next all any every more much few there everything something viewers strangers players guests bakers judges couples teams people friends voting votes"
+  "a an the after although and another as at back because before both but by despite during each early even everybody everyone finally first for from he her his however if in instead it its just last later meanwhile most nearly neither nobody none nothing now of on once one only other others she since so some somebody someone soon still that the their then there these they this those though three to together two under until up what when where which while who with within without yet you your i no not after four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen several many half next all any every more much few there everything something viewers strangers players guests bakers judges couples teams people friends voting votes do does did is are was were will has have had can"
     .split(" ")
 );
 /** Before somebody's name, and nobody's by itself. */
@@ -97,9 +99,13 @@ function changer(p: Past, rand: () => number) {
   const back: Notes["back"] = [];
   const person = new Map(p.people.map((c, i) => [c.name, names[i] ?? `Player ${String.fromCharCode(65 + (i % 26))}${i}`]));
   for (const c of p.people) back.push({ to: person.get(c.name)!, real: c.called.replace(/^The /, "the "), name: c.name });
-  const group = new Map(p.groups.map((g, i) => [g, teams[i] ?? `Team ${i + 1}`]));
-  // ("The Villains" are more than one, and Hunahpu's a name.)
-  for (const [g, to] of group) back.push({ to, real: /[^s]s$/.test(g) ? `the ${g.replace(/^the /i, "")}` : g });
+  // ("Blue Team" is Blue as often as not.)
+  const bare = (g: string) => g.replace(/^the /i, "").replace(/ (?:team|tribe|side|squad|crew|house)$/i, "");
+  const group = new Map(p.groups.map((g, i) => [bare(g), teams[i] ?? `Team ${i + 1}`]));
+  // ("The Villains" are more than one, Hunahpu's a name, and Blue is "the Blue team" to whoever writes about it.)
+  const said = p.nights.map((x) => x.words ?? "").join(" ");
+  const kind = (g: string) => new RegExp(`(?<![\\p{L}\\p{N}])${esc(g)} (team|tribe|side|squad|crew|house|camp)\\b`, "u").exec(said)?.[1] ?? (p.groups.some((x) => x !== g && bare(x) === g) ? "team" : null);
+  for (const [g, to] of group) back.push({ to, real: kind(g) ? `the ${g} ${kind(g)}` : /[^s]s$/.test(g) ? `the ${g.replace(/^the /i, "")}` : g });
   const dotted = new Set(p.people.flatMap((c) => [c.name, c.called]).filter((n) => n.endsWith(".")));
   const known = namesIn(p.nights.flatMap((x) => (x.words ? [x.words] : [])));
   // A part by what it is ("the vote"), numbered where there are two of a kind.
@@ -141,7 +147,7 @@ function changer(p: Past, rand: () => number) {
     t = t.replace(/\b(?:January|February|March|April|May|June|July|August|September|October|November|December)(?= \d)\s+\d+(?:st|nd|rd|th)?\b/g, "then").replace(/\b(?:19|20)\d\d\b/g, "then").replace(/\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten) (?:years|seasons|series)\b/gi, "years").replace(/\b\d+(?:\s*[–-]\s*\d+)+\b/g, "close").replace(/(?:\s*\b(?:in|on|by|of|during)\s+then\b)+/gi, "");
     // The parts first: they're the longest, and may have somebody's name in them.
     for (const [name, to] of [...parts].sort((a, b) => b[0].length - a[0].length)) t = t.replace(new RegExp(`(\\b[Tt]he )?(?<![\\p{L}\\p{N}])${esc(name)}(?![\\p{L}\\p{N}])`, plain(name) ? "giu" : "gu"), (_, the?: string) => (plain(name) ? `${the ?? ""}${to}` : `the ${to}`));
-    for (const [g, to] of [...group].sort((a, b) => b[0].length - a[0].length)) t = t.replace(new RegExp(`(?:\\b[Tt]he )?(?<![\\p{L}\\p{N}])${esc(g)}(?![\\p{L}\\p{N}])`, "gu"), to);
+    for (const [g, to] of [...group].sort((a, b) => b[0].length - a[0].length)) t = t.replace(new RegExp(`(?:\\b[Tt]he )?(?<![\\p{L}\\p{N}])${esc(g)}(?: (?:[Tt]eam|[Tt]ribe|[Ss]ide|[Ss]quad|[Cc]rew))?(?![\\p{L}\\p{N}])`, "gu"), to);
     let out = "";
     for (let hit; (hit = firstNamed(t, p.people, known)); ) {
       if (hit === "unsure") return null;
@@ -191,10 +197,10 @@ export function notesOf(p: Past, rand: () => number): Notes & { change: (line: s
   const lines: Line[] = [];
   const still = p.people.filter((c) => !c.gone);
   const by = (names: string[]) => p.people.filter((c) => names.includes(c.name));
-  const add = (text: string | null, was: string | null, who: string[]) => text && lines.push({ text, was, who });
+  const add = (text: string | null, was: string | null, who: string[], n: number | null) => text && lines.push({ text, was, who, n });
   const when = ["Last time", "The time before", "Before that"];
   nights.slice(0, BACK).forEach((x, i) => {
-    for (const s of sentencesOf(x.words ?? "")) add(change(s), s, []);
+    for (const s of sentencesOf(x.words ?? "")) add(change(s), s, [], x.n);
     // Every line says when it was: told after its own sentences are changed, so the word isn't taken for a name.
     for (let j = lines.length - 1; j >= 0 && !WHEN.test(lines[j].text); j--) lines[j].text = `${when[i]}: ${lines[j].text}`;
     if (p.story || i > 1) return;
@@ -204,7 +210,7 @@ export function notesOf(p: Past, rand: () => number): Notes & { change: (line: s
       const names = shuffled(who.map((c) => c.called), rand);
       const said = `${and(names)}: ${lower(d.label)}`;
       const as = change(said);
-      if (as) add(`${when[i]}: ${as}`, said, who.map((c) => c.name));
+      if (as) add(`${when[i]}: ${as}`, didWhat(and(names), names.length > 1, d.label), who.map((c) => c.name), x.n);
     }
   });
   // What somebody's done more than once, of those still in it.
@@ -214,7 +220,7 @@ export function notesOf(p: Past, rand: () => number): Notes & { change: (line: s
     const most = [...times].filter(([k, n]) => n > 1 && still.some((c) => c.name === k.slice(k.indexOf("|") + 1))).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 8);
     for (const [k, n] of most) {
       const [label, name] = [k.slice(0, k.indexOf("|")), k.slice(k.indexOf("|") + 1)];
-      add(change(`${p.people.find((c) => c.name === name)!.called}: ${lower(label)}, ${n} times so far`), null, [name]);
+      add(change(`${p.people.find((c) => c.name === name)!.called}: ${lower(label)}, ${n} times so far`), null, [name], null);
     }
   }
   const seen = new Map<string, { label: string; does: string; nights: number }>();
@@ -250,8 +256,9 @@ export interface Kept {
   /** Whose picture it wears: their name in the cast. */
   who: string | null;
   about: About | null;
-  /** The line of our own record it grew from, as it's written there. */
+  /** The line of our own record it grew from, as it's written there, and the episode that's from. */
   line: string | null;
+  from: number | null;
 }
 /** Why one was left out, for whoever's trying the writer. */
 export type Dropped = { question: string; why: "unreadable" | "not one we'd ask" | "no such line" | "a name that isn't in the notes" | "somebody who's gone" | "a happening that isn't in the notes" | "too small for a write-up" | "certain" | "about the whole season" | "asked already" };
@@ -320,6 +327,7 @@ export function kept(raw: string[], notes: Notes, o: { had?: string[]; most?: nu
     // (Every capital past the first word is a name, and has to be one that was given.)
     else if ([...q.slice(q.indexOf(" ")).matchAll(/(?<![\p{L}\p{N}'’])\p{Lu}[\p{L}\p{N}-]*/gu)].some((w) => !names.some((b) => b.to.split(" ").includes(w[0]) && word(b.to).test(text)))) no("a name that isn't in the notes");
     else if (names.some((b) => notes.gone.includes(b.to))) no("somebody who's gone");
+    else if (!names.length && /^do(?:es)? (?:the |all |any )?(?:teams|players|contestants|competitors|couples|bakers|tribes|castaways|cast)\b/i.test(q)) no("certain");
     else if (LATER.test(q)) no("about the whole season");
     else if (SMALL.test(q)) no("too small for a write-up");
     else {
@@ -333,7 +341,7 @@ export function kept(raw: string[], notes: Notes, o: { had?: string[]; most?: nu
           const all = new Set(stemsOf(q));
           const key = about ? `${about.m}|${about.who ?? ""}` : "";
           if (good.some((g) => (key && g.key === key) || near(g.stems, all)) || before.some((b) => near(b, all))) no("asked already");
-          else good.push({ question: named(q, notes), who: names.find((b) => b.name)?.name ?? null, about, line: line.was, stems: all, key });
+          else good.push({ question: named(q, notes), who: names.find((b) => b.name)?.name ?? null, about, line: line.was, from: line.was ? line.n : null, stems: all, key });
         }
       }
     }
@@ -342,7 +350,7 @@ export function kept(raw: string[], notes: Notes, o: { had?: string[]; most?: nu
   const out: typeof good = [];
   const count = (f: (g: (typeof good)[number]) => unknown, g: (typeof good)[number]) => (f(g) ? out.filter((x) => f(x) === f(g)).length : 0);
   for (const at of [1, 2]) for (const g of good) if (out.length < most && !out.includes(g) && count((x) => x.who, g) < at && count((x) => x.about?.m, g) < at) out.push(g);
-  return { kept: out.map(({ question, who, about, line }) => ({ question, who, about, line })), dropped };
+  return { kept: out.map(({ question, who, about, line, from }) => ({ question, who, about, line, from })), dropped };
 }
 /** What our own results would say of it: only where its words are the moment's own and nothing more, about one person or nobody in particular. */
 function aboutOf(q: string, stems: string[], names: Notes["back"], notes: Notes): About | null {
@@ -352,15 +360,15 @@ function aboutOf(q: string, stems: string[], names: Notes["back"], notes: Notes)
   const who = people[0] ? { who: people[0].name! } : {};
   // ("Does Team Oak vote Kit out" is whether Kit goes, whoever's vote it is.)
   if (notes.told.some((t) => t.id === "out") && (/\b(?:go(?:es)?|sent) home\b|\bwritten out\b|\bvoted? out\b|\bvoted? \S+(?: \S+)? out\b|\bget eliminated\b/i.test(q)) && stems.every((x) => GOES.has(x)) && (people.length || !teams.length)) return { m: "out", ...who };
-  if (teams.length) return null;
   // ("Does Kit get no votes", "Does Kit avoid the vote": the same words, the other way up.)
   const turned = (x: string) => /\b(?:no|not|never|without|avoid\w*|surviv\w*|escape\w*|safe)\b/i.test(x);
   // Nothing in it the moment doesn't say, and most of what it does; and only one moment that's so.
   const told = notes.told.filter((t) => {
     if (t.id === "out") return false;
-    const words = stemsOf(t.words);
+    const words = stemsOf(teams.reduce((w, b) => w.replace(word(b.to), " "), t.words));
     const said = words.filter((x) => stems.includes(x));
-    return turned(q) === turned(t.words) && stems.every((x) => words.includes(x) || AGAIN.has(x)) && said.length >= 0.6 * words.length && said.some((x) => !AGAIN.has(x) && !LOOSE.has(x));
+    // (A place or a prize it names has to be the moment's own: "get nominated for the Arena".)
+    return teams.every((b) => word(b.to).test(t.words)) && turned(q) === turned(t.words) && stems.every((x) => words.includes(x) || AGAIN.has(x)) && said.length >= 0.6 * words.length && said.some((x) => !AGAIN.has(x) && !LOOSE.has(x));
   });
   return told.length === 1 ? { m: told[0].id, ...who } : null;
 }

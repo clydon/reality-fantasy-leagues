@@ -189,7 +189,7 @@ function notesQuestion(book, notes, o) {
       "Use NOTHING but the notes. Do not search the web. Every name in them has been changed on purpose: do not work out what it is, and do not use anything you know. Nobody knows what happens next, and nor do you.",
       'Each grows out of ONE numbered line: something left open, a run that could end, two people at odds, somebody in trouble.',
       "Each asks ONE thing that might or might not happen in the NEXT episode, big enough that any write-up of it would say so. Never what's certain, never an opinion, never a thing said, worn, eaten or felt, and nothing about later on.",
-      `${notes.story ? '' : 'Most of them are about what these people are there for: who wins, who goes, who is in danger, what somebody gets or uses. No more than two are about anything else. '}About half should be things that probably WON'T happen.`,
+      `${notes.story ? '' : 'Most of them are about what these people are there for: who wins, who goes, who is in danger, what somebody gets or uses. No more than two are about anything else. '}Half should be likelier to happen than not (somebody doing again what they have done most times), and half likelier not to.`,
       'Name only people and things in the notes, and only people who are still in it. What happens must be something in the notes, or on the SHORT LIST. Different people, and different things.',
       'Eleven words or fewer, in plain words with none left out (the, a), each starting with Does or Do.',
       ...(o.had && o.had.length ? [`They've been asked these lately, so ask something else: ${o.had.slice(0, 15).join(' ')}`] : []),

@@ -8,8 +8,8 @@
 //           names, the show and the season left on and searching allowed, to see that this can catch a leak at all
 //   true    what happened, from our own record of that episode: by code where the results say (server/story-record.ts). The rest are for whoever's running it to read out of the record by hand, before any
 //           guess is asked for: --sheet writes them beside the record to <out>/<id>-read.txt, and <out>/<id>-hand.json says how each came out: {"3": "y"}. Any left out isn't counted
-//   guess   an ask a season, in a chat of its own: the questions alone, the names still changed, yes or no to each. Nobody could do better than chance and habit, unless a question gives itself away
-// --arm=dealt: the same guess, one ask for every season together, at the questions code deals by itself from the same record (game/story-fill.ts). Nothing wrote those, so nothing can have known: how well
+//   guess   one ask, in a chat of its own: the questions alone, the names still changed, yes or no to each. Nobody could do better than chance and habit, unless a question gives itself away
+// --arm=dealt: the same guess at the questions code deals by itself from the same record (game/story-fill.ts). Nothing wrote those, so nothing can have known: how well
 //           they're guessed is how far habit alone goes.
 // Every reply is kept in --out and never asked for twice, so it's run again to go on, and --ask=0 only counts what's there. It prints numbers and never a question, a name or an answer.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
@@ -113,7 +113,7 @@ function shuffledChance(xs) {
   const { recordNight } = jiti("../../src/lib/server/story-record.ts");
   const { kept, named } = jiti("../../src/lib/game/story-notes.ts");
   const { listFor } = jiti("../../src/lib/server/story.ts");
-  const dealt = [];
+  const groups = [];
   const { recordSays } = jiti("../../src/lib/game/story-rules.ts");
   const all = [];
   const sum = { asked: 0, kept: 0, five: 0, sets: 0, byCode: 0, byReading: 0, open: 0, dropped: {} };
@@ -123,7 +123,6 @@ function shuffledChance(xs) {
       const [slug, number, eps] = one.split(":");
       const { rows } = await pool.query("SELECT ss.id, s.name FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.slug = $1 AND ss.season_number = $2 AND ss.status = 'completed'", [slug, number]);
       if (!rows[0]) throw new Error(`${slug} ${number}: not here, or not over`);
-      const theirs = [];
       for (const n of eps.split(",").map(Number)) {
         const id = `${ARM}-${"abcdefgh"[i]}-${n}`;
         const notes = await notesThrough(rows[0].id, n - 1);
@@ -131,7 +130,7 @@ function shuffledChance(xs) {
           const night = await recordNight(rows[0].id, n);
           const five = (await listFor(rows[0].id, n)).filter((q) => q.about);
           sum.sets++; sum.kept += five.length; sum.asked += 5;
-          dealt.push(five.map((q) => ({ season: i, asked: notes.change(q.question) ?? q.question, is: recordSays(q.about, night, night.patchy)?.answer?.[0] ?? null, code: true })));
+          groups.push(five.map((q) => ({ season: i, asked: notes.change(q.question) ?? q.question, is: recordSays(q.about, night, night.patchy)?.answer?.[0] ?? null, code: true })));
           continue;
         }
         const make = () => {
@@ -148,12 +147,12 @@ function shuffledChance(xs) {
         const wrote = await ask(`${id}-write`, w.text, { book: w.book }, { search: ARM === "open" });
         if (!wrote) continue;
         const read = readAnswer(wrote.book, addressIn(wrote.said, wrote.book.run));
-        const raw = (read.ok ? read.episode.five : []).map((x) => { const m = /^(\S+ \S+) (.+)$/.exec(x); return ARM === "open" && m ? `${m[1]} ${notes.change(`Then ${m[2]}`)?.replace(/^Then /, "") ?? m[2]}` : x; });
+        const raw = (read.ok ? read.episode.five : []).map((x) => { const m = /^(\S+ \S+) (.+)$/.exec(x); return ARM === "open" && m ? `${m[1]} ${notes.change(m[2]) ?? m[2]}` : x; });
         // What stood up the first time it was read, kept: a change to the checks since mustn't move what's been read by hand.
         const at = path.join(OUT, `${id}-kept.json`);
         if (!fs.existsSync(at)) {
           const k = kept(raw, notes, { most: MANY });
-          fs.writeFileSync(at, JSON.stringify({ ...k, five: kept(raw, notes).kept.length, blind: k.kept.map((q) => notes.change(q.question) ?? q.question) }));
+          fs.writeFileSync(at, JSON.stringify({ ...k, five: kept(raw, notes).kept.length }));
         }
         const k = JSON.parse(fs.readFileSync(at, "utf8"));
         sum.sets++; sum.asked += raw.length; sum.kept += k.kept.length; sum.five += k.five;
@@ -167,18 +166,14 @@ function shuffledChance(xs) {
         sum.byCode += byCode.filter(Boolean).length;
         sum.byReading += is.filter((x, y) => x && !byCode[y]).length;
         sum.open += is.filter((x) => !x).length;
-        theirs.push(k.kept.map((q, x) => ({ season: i, asked: k.blind[x], is: is[x], code: !!byCode[x] })));
+        groups.push(k.kept.map((q, x) => ({ season: i, asked: notes.change(q.question) ?? q.question, is: is[x], code: !!byCode[x] })));
       }
-      // (Not before every one of them has been read, so what's guessed can't sway what's so.)
-      if (!theirs.length || process.argv.includes("--sheet")) continue;
-      const g = await ask(`${ARM}-${"abcdefgh"[i]}-guess`, guessing(theirs.map((qs) => qs.map((q) => q.asked))), {}, { search: false });
-      const said = g ? letters(g.said, theirs.flat().length) : [];
-      theirs.flat().forEach((q, x) => q.is && all.push({ ...q, said: said[x] }));
     }
-    if (dealt.length) {
-      const g = await ask("dealt-guess", guessing(dealt.map((qs) => qs.map((q) => q.asked))), {}, { search: false });
-      const said = g ? letters(g.said, dealt.flat().length) : [];
-      dealt.flat().forEach((q, x) => q.is && all.push({ ...q, said: said[x] }));
+    // (Not before every one of them has been read, so what's guessed can't sway what's so.)
+    if (groups.length && !process.argv.includes("--sheet")) {
+      const g = await ask(`${ARM}-guess`, guessing(groups.map((qs) => qs.map((q) => q.asked))), {}, { search: false });
+      const said = g ? letters(g.said, groups.flat().length) : [];
+      groups.flat().forEach((q, x) => q.is && all.push({ ...q, said: said[x] }));
     }
   } catch (e) {
     stopped = e.message;

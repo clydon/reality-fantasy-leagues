@@ -116,7 +116,7 @@ const laterOut = (s: Season, n: number) => s.over || s.aired > n;
 // ---------- an episode's five ----------
 
 /** `about`: what our results would settle it by; `line`: what in our record it grew from. */
-type Written = { question: string; who: string | null; small: boolean; about?: About | null; line?: string | null };
+type Written = { question: string; who: string | null; small: boolean; about?: About | null; line?: string | null; from?: number | null };
 /** A question as ChatGPT sent it home, with the full stops its address couldn't carry put back in the names ("JD" is J.D., "Dr Cox" is Dr. Cox). */
 function named(q: string, cast: Season["cast"]): string {
   const all = cast.flatMap((c) => [c.called, c.name, ...(/["“]([^"”]+)["”]/.exec(c.name)?.slice(1) ?? [])]);
@@ -157,8 +157,8 @@ async function keepFive(s: Season, n: number, five: Written[], source: "bot" | "
     if (rows.some((r) => r.said) || (rows.length && source === "list")) return false;
     await client.query("UPDATE story_questions SET dropped_at = now() WHERE id = ANY($1::uuid[])", [rows.map((r) => r.id)]);
     for (const [i, q] of five.entries())
-      await client.query("INSERT INTO story_questions (season_id, episode_number, league_id, position, question, who, small, source, made_by, book, about, grew_from) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)", [
-        s.id, n, o.leagueId ?? null, i + 1, q.question, q.who, q.small, source, o.by ?? null, o.book, q.about ? JSON.stringify(q.about) : null, q.line?.slice(0, 600) ?? null,
+      await client.query("INSERT INTO story_questions (season_id, episode_number, league_id, position, question, who, small, source, made_by, book, about, grew_from, grew_in) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)", [
+        s.id, n, o.leagueId ?? null, i + 1, q.question, q.who, q.small, source, o.by ?? null, o.book, q.about ? JSON.stringify(q.about) : null, q.line?.slice(0, 600) ?? null, q.from ?? null,
       ]);
     return true;
   // (On a season that's been, its results may be in already: answered now, for whoever comes to have seen it.)
@@ -190,7 +190,7 @@ async function fiveFrom(s: Season, n: number, raw: unknown, told: { notes: Notes
   if (dropped.length) console.log(`[story] ${s.id} ${n}: ${kept.length} of ${raw.length} stood up; left out: ${dropped.map((d) => d.why).join(", ")}`);
   if (!kept.length) return null;
   const five: Written[] = kept.map((k) => ({ ...k, small: false }));
-  for (const x of kept.length < 5 ? await fromList(s, n) : []) if (five.length < 5 && !five.some((y) => y.question === x.question || (x.about && y.about?.m === x.about.m && y.about?.who === x.about.who))) five.push(x);
+  for (const x of kept.length < 5 ? await fromList(s, n) : []) if (five.length < 5 && !five.some((y) => y.question === x.question || (x.about && y.about?.m === x.about.m && x.about.m !== "out"))) five.push(x);
   return five;
 }
 /** The other way, for a game that takes what's in the book the show's from, and says so: there's no knowing that without knowing the book. */
@@ -252,6 +252,8 @@ export interface StoryAhead {
   /** Whose picture it wears, by their name in the cast. */
   who: string | null;
   photo: string | null;
+  /** The other one's, where it's about either of two. */
+  other: string | null;
 }
 /**
  * What could be asked about the episode somebody's up to: one of that episode's five where they've been written, else of the list's, the same ones a game started now would have. Null for a
@@ -263,14 +265,15 @@ export async function storyAhead(user: SessionUser, seasonId: string): Promise<S
   const n = (Number.isFinite(mark) ? mark : s.aired) + 1;
   if (s.sport || (s.episodes !== null ? n > s.episodes : s.over && n > s.aired)) return null;
   const [{ rows }, { rows: cast }] = await Promise.all([
-    pool.query<Written>("SELECT question, who, small FROM story_questions WHERE season_id = $1 AND episode_number = $2 AND league_id IS NULL AND NOT book AND dropped_at IS NULL ORDER BY position, created_at, id", [seasonId, n]),
+    pool.query<Written>("SELECT question, who, small, about FROM story_questions WHERE season_id = $1 AND episode_number = $2 AND league_id IS NULL AND NOT book AND dropped_at IS NULL ORDER BY position, created_at, id", [seasonId, n]),
     pool.query<{ name: string; photo: string | null }>("SELECT name, photo_url AS photo FROM season_cast WHERE season_id = $1", [seasonId]),
   ]);
-  const five = (rows.length ? rows : await fromList(s, n)).map((q) => ({ ...q, photo: publicMediaSrc(cast.find((c) => c.name === q.who)?.photo ?? null) || null }));
+  const face = (name: string | null | undefined) => publicMediaSrc(cast.find((c) => c.name === name)?.photo ?? null) || null;
+  const five = (rows.length ? rows : await fromList(s, n)).map((q) => ({ ...q, photo: face(q.who), other: Array.isArray(q.about?.who) ? face(q.about.who[1]) : null }));
   // One of the big ones, about somebody where one is: whether a door gets slammed is no way to be asked in.
   const big = five.filter((x) => !x.small);
   const q = big.find((x) => x.photo) ?? big[0] ?? five[0];
-  return q ? { episode: n, question: q.question, who: q.who, photo: q.photo } : null;
+  return q ? { episode: n, question: q.question, who: q.who, photo: q.photo, other: q.photo ? q.other : null } : null;
 }
 /**
  * What somebody said to one of those, as an answer in the game they've just started: by its words, since it may not have been kept yet. Where nobody's written that episode's five, the list's go in
@@ -308,8 +311,8 @@ export async function swapOne(user: SessionUser, seasonId: string, leagueId: unk
     // This game's own, copied from everybody's the first time.
     if (!q.own)
       await client.query(
-        `INSERT INTO story_questions (season_id, episode_number, league_id, position, question, who, small, source, made_by, book, about, grew_from)
-         SELECT season_id, episode_number, $3, position, question, who, small, source, $4, book, about, grew_from FROM story_questions WHERE season_id = $1 AND episode_number = $2 AND league_id IS NULL AND dropped_at IS NULL AND book = $5`,
+        `INSERT INTO story_questions (season_id, episode_number, league_id, position, question, who, small, source, made_by, book, about, grew_from, grew_in)
+         SELECT season_id, episode_number, $3, position, question, who, small, source, $4, book, about, grew_from, grew_in FROM story_questions WHERE season_id = $1 AND episode_number = $2 AND league_id IS NULL AND dropped_at IS NULL AND book = $5`,
         [seasonId, q.n, h.game.leagueId, user.id, withBook]
       );
     const { rows: used } = await client.query<{ question: string }>("SELECT question FROM story_questions WHERE season_id = $1 AND episode_number = $2 AND (league_id IS NULL OR league_id = $3)", [seasonId, q.n, h.game.leagueId]);

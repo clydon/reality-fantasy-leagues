@@ -34,11 +34,17 @@ const Who = ({ p, size, dim }: { p: StoryPerson; size: number; dim?: boolean }) 
     <span className="sr-only">{p.name}</span>
   </span>
 );
-const Picture = ({ item, art, className = "", zoom = 1 }: { item: Pick<StoryPageItem, "photo" | "id">; art: string | null; className?: string; zoom?: number }) =>
+/** Whoever it's about, or either of two, side by side; nobody in particular, the show's own. */
+const Picture = ({ item, art, className = "", zoom = 1 }: { item: Pick<StoryPageItem, "photo" | "other" | "id">; art: string | null; className?: string; zoom?: number }) =>
   item.photo ? (
-    <span className={`block overflow-hidden bg-secondary ${className}`}>
-      {/* eslint-disable-next-line @next/next/no-img-element -- the cast's own photo */}
-      <img src={item.photo} alt="" className="size-full object-cover object-[50%_18%]" style={zoom === 1 ? undefined : { transform: `scale(${zoom})`, transformOrigin: "50% 20%" }} />
+    <span className={`flex gap-px overflow-hidden bg-secondary ${className}`}>
+      {[item.photo, item.other].map(
+        (src, i) =>
+          src && (
+            // eslint-disable-next-line @next/next/no-img-element -- the cast's own photo
+            <img key={i} src={src} alt="" className="h-full min-w-0 flex-1 object-cover object-[50%_18%]" style={zoom === 1 ? undefined : { transform: `scale(${zoom})`, transformOrigin: "50% 20%" }} />
+          )
+      )}
     </span>
   ) : (
     <ShowArt seasonId={`story-${item.id}`} artUrl={art} name="" bare className={className} position="42% 30%" />
@@ -268,7 +274,7 @@ function Before({ d, seasonId, onClose = () => {}, inline = false }: { d: StoryP
       {card && (
         <Card item={card} art={d.art} at={step!} n={d.items.length} title="Will we see it?" ep={d.episode} onClose={() => (Object.keys(mine).length ? setStep(null) : onClose())}>
           {d.book && <BookTag />}
-          {card.from && <Since line={card.from} />}
+          {card.from && <Since {...card.from} />}
           <div className={d.book ? "mt-3" : ""}>
             <Ask>{card.question}</Ask>
           </div>
@@ -302,11 +308,12 @@ function Before({ d, seasonId, onClose = () => {}, inline = false }: { d: StoryP
     </>
   );
 }
-/** What it's asked because of, as our own write-up of an episode you've seen has it: a reminder for whoever's forgotten. Over the question, small; left out where it'd take more than two lines. */
-const Since = ({ line }: { line: string }) =>
-  line.length > 120 ? null : (
+/** What it's asked because of, as our own write-up of an episode you've seen has it: a reminder for whoever's forgotten. Over the question, small, and always with its episode: "Anna won the duel" by
+ *  itself, over "Does Anna win the duel?", reads as the answer. Left out where it'd take more than two lines. */
+const Since = ({ episode, words }: { episode: number; words: string }) =>
+  words.length > 92 ? null : (
     <p data-story-since className="mb-2.5 text-row leading-snug text-white/80 [text-wrap:pretty]">
-      {line}
+      <b className="font-bold text-foreground">Ep {episode}</b> {words}
     </p>
   );
 /** "Rose and Mo’s are in": who's answered theirs, never what. */

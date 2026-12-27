@@ -76,7 +76,7 @@ export async function recordNight(seasonId: string, n: number): Promise<RecordNi
 
 /** Why, where the results say it better than yes or no: who it was. */
 function whyOf(a: About, says: { answer: "yes" | "no"; who: string[] }, called: Map<string, string>): string | null {
-  if (says.answer === "yes" && a.who) return null;
+  if (says.answer === "yes" && typeof a.who === "string") return null;
   const names = says.who.map((x) => called.get(x) ?? x);
   if (!names.length) return a.m === "out" ? "Nobody went home" : "Nobody did";
   if (names.length > 3) return null;

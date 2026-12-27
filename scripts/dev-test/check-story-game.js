@@ -8,6 +8,9 @@
 //   - one that's wrong: said so, asked, and put right;
 //   - the next episode opens with no results from anywhere, and the table adds up;
 //   - a game out of the book has five of its own, says so to whoever could come in, and gives none of them to a game that isn't;
+//   - on a competition (--only=contest runs that alone), with a stand-in for our bot: the first episode's five are the list's; the next one's are written from what's been, by somebody who's told no name
+//     and searches nothing, each with the line it grew from; nobody's shown one before they've seen what it grew from; what the results say is answered with nobody asking, follows the results when
+//     they're put right, and only what neither they nor our write-up say is looked up; five off the list, with nobody's answer in, are written over once the episode before is settled;
 //   - a game of one episode: waiting on its answers once it's been watched, nobody anywhere in it, not over; with them in, over, its reveal "3 of 5 right" and nothing of who went home, and
 //     Home, the Games tab and the finished games all have who won.
 //
@@ -27,9 +30,136 @@ const check = (ok, what, detail = "") => {
 };
 const SPEC = { spec: 1, span: { from: 1, to: null }, get: { by: "none" }, score: { by: "answers" }, rank: { by: "total" }, ask: [{ id: "see", ask: "Will we see it?", answer: "see", settle: { by: "see" }, asked: "each", closes: "start", points: 1 }] };
 
+/** The same game on a competition. */
+async function contest(pool, q) {
+  const bot = await require("./fake-bot").start({ answer: () => "" });
+  // (Theirs alone: a game started may have the season's own research asked for too.)
+  const asks = () => bot.asked.filter((x) => /THE NOTES|THE LINES|What to settle:/.test(x.prompt));
+  const fx = await fixture.up(pool, { contest: true, aired: 4 });
+  const S = `/api/seasons/${fx.seasonId}`;
+  const REAL = ["Orr", "Rose", "Quill", "Kim", "Dev", "Marsh", "Ana", "Mo", "Finch", "Lou", "Tran", "Jo", "Vic", "Bea", "Orla", "Tarn", "Zeal", "Isle", "ZT", "AHEAD"];
+  try {
+    const headers = { "x-gys-bot": bot.url };
+    const as = Object.fromEntries(await Promise.all(["ada", "rose", "mo"].map(async (who) => [who, await api({ user: fixture.username(who), pass: fixture.PASSWORD, headers })])));
+    const seen = async (who, n) => {
+      const r = await as[who].call("POST", `${S}/reveal`, { episode: n, couch: fx.couchId });
+      check(r.status === 200, `a competition: ${who} has seen Episode ${n}`, r);
+      return r.body;
+    };
+    const ahead = await as.ada.call("GET", `${S}/story?ahead=1`);
+    check(ahead.body.ahead?.episode === 1 && /^Do(es)? /.test(ahead.body.ahead.question), "a competition nobody plays yet leads with a question of its own", ahead);
+    const made = await as.ada.call("POST", `${S}/start?couch=${fx.couchId}`, { spec: SPEC, name: "Will we see it?", tell: false });
+    const L = made.body.leagueId;
+    check(made.status === 200 && L, "a competition: Ada starts it", made);
+    if (!L) return;
+    for (const who of ["rose", "mo"]) await as[who].call("POST", `/api/couches/${fx.couchId}/games/${L}`, { action: "join", start: 1 });
+    const jiti = require("jiti")(__filename, { alias: { "@": require("path").join(__dirname, "..", "..", "src"), "@db": require("path").join(__dirname, "..", "..", "db"), "next/server": require("path").join(__dirname, "next-after-stub.js") } });
+    // Its results into the game, as they'd come in: the season's own way (season-decisions.ts).
+    const { syncSeasonLeagues } = jiti("../../src/lib/server/season-decisions.ts");
+    await syncSeasonLeagues(fx.seasonId, null, { quiet: true });
+    const page = async (who, n) => (await as[who].call("GET", `${S}/story?league=${L}&episode=${n}`)).body;
+    const answer = (who, n, items, v = "yes") => as[who].call("POST", `${S}/answers?league=${L}`, { episode: n, answers: { see: Object.fromEntries((items ?? []).map((x) => [x.id, v])) } });
+
+    const one = await page("ada", 1);
+    check(one.items?.length === 5 && !one.writing && !asks().length, "a competition's first episode: five there at once, and our bot isn't asked, since there's nothing to ask it from", one);
+    for (const who of ["ada", "rose"]) await answer(who, 1, one.items, who === "ada" ? "yes" : "no");
+    await seen("ada", 1);
+    const after = await page("ada", 1);
+    const known = await q("SELECT id, answer, settled_by FROM story_questions WHERE season_id = $1 AND episode_number = 1 AND about IS NOT NULL", [fx.seasonId]);
+    check(known.length >= 1 && known.every((x) => x.answer && x.settled_by === "results"), "what its results say is answered by them, with nobody asking", known);
+    check(after.items.filter((x) => x.answer).length === known.length, "and there for whoever's seen it", after.items);
+    check((await page("mo", 1)).items.every((x) => !x.answer && !x.why), "never for whoever hasn't");
+
+    await seen("rose", 1);
+
+    // ---------- the next one's, written ----------
+    /** As ChatGPT writes them: each on a line that's there, by the names it was given. */
+    bot.answer = (prompt) => {
+      if (!/THE NOTES|THE LINES|What to settle:/.test(prompt)) return "";
+      const at = /1\. Copy this exactly: (\S+)/.exec(prompt)[1];
+      if (/THE LINES/.test(prompt)) {
+        const codes = [...prompt.split("WHAT TO SETTLE")[1].matchAll(/^([A-Z]{2}) = /gm)].map((m) => m[1]);
+        return `Settled.\n\`${at}&a=${codes.map((c, i) => `${c}${i ? "u" : "n"}`).join(",")}&w=${codes[0]}_1\``;
+      }
+      if (!/THE NOTES/.test(prompt)) {
+        const codes = [...prompt.split("What to settle:")[1].matchAll(/^([A-Z]{2}) = /gm)].map((m) => m[1]);
+        return `Checked.\n\`${at}&a=${codes.map((c) => `${c}y`).join(",")}\``;
+      }
+      const lines = [...prompt.split("THE NOTES")[1].matchAll(/^(\d+)\. (.+)$/gm)].map((m) => [m[1], m[2]]);
+      const still = /Still in it: (.+)\./.exec(prompt)[1].split(", ");
+      const about = still.flatMap((w) => ((l) => (l ? [[w, l[0]]] : []))(lines.find((l) => l[1].includes(w))));
+      return `Questions for the next one.\n\`${at}&q=${[...about.map(([w, l]) => `${l}_XX_Does_${w}_go_home`), ...about.map(([w, l]) => `${l}_XX_Does_${w}_get_into_an_argument`), "1_XX_Does_Boston_Bob_win_it_all"].join(".")}\``;
+    };
+    let two = await page("ada", 2);
+    check(two.writing, "the next one's are being written", two);
+    for (let i = 0; i < 40 && !two.items?.length; i++) {
+      await new Promise((ok) => setTimeout(ok, 500));
+      two = await page("ada", 2);
+    }
+    const asked = asks().at(-1);
+    check(asks().length === 1 && two.items.length === 5, "five of them, for one ask", { asked: asks().length, items: two.items });
+    const prompt = asked?.prompt ?? "";
+    const names = REAL.filter((w) => new RegExp(`\\b${w}\\b`).test(prompt));
+    check(prompt && !names.length && !/\bseason\b|\bepisode \d/i.test(prompt), "whoever wrote them was told no name, no show and not how far on it is", names.join() || prompt.slice(0, 600));
+    check(asked?.search === false, "and searched nothing", asked && { search: asked.search });
+    check(two.items.some((x) => x.from) && two.items.every((x) => !/Boston/.test(x.question)), "each on the line it grew from, and nothing in one that isn't in our notes", two.items);
+    check(two.items.some((x) => x.photo !== undefined && x.who), "each with whoever it's about", two.items);
+    const early = await page("mo", 2);
+    check(early.moment === "behind" && !early.items.length, "nobody's shown one before they've seen what it grew from", early);
+
+    // ---------- answered, by what we have first ----------
+    await answer("ada", 2, two.items);
+    await answer("rose", 2, two.items, "no");
+    await seen("ada", 2);
+    const before = await page("ada", 2);
+    const left = before.items.filter((x) => !x.answer).length;
+    check(before.items.filter((x) => /go home/.test(x.question)).every((x) => x.answer && x.by === "results"), "who went home is known with nobody asking", before.items);
+    await as.ada.call("POST", `${S}/story`, { league: L, episode: 2, do: "get", way: "bot" });
+    let got = await page("ada", 2);
+    for (let i = 0; i < 60 && got.getting; i++) {
+      await new Promise((ok) => setTimeout(ok, 500));
+      got = await page("ada", 2);
+    }
+    const later = asks().slice(1);
+    check(left === 0 || (/THE LINES/.test(later[0]?.prompt ?? "") && later[0].search === false), "then our own write-up and results are read, with nothing looked up", later.map((x) => x.prompt.slice(0, 90)));
+    check(left < 2 || (later.length === 2 && (later[1].prompt.split("What to settle:")[1].match(/^[A-Z]{2} = /gm) ?? []).length === left - 1 && later[1].search !== false), "and only what they don't say is looked up", later.map((x) => x.prompt.slice(-300)));
+    check(got.items.every((x) => x.answer), "all five are in", got.items);
+
+    // ---------- the results put right ----------
+    const home = before.items.find((x) => /go home/.test(x.question) && x.answer === "no");
+    if (home) {
+      await q("UPDATE season_decisions SET castaway_name = $2 WHERE season_id = $1 AND episode_number = 2 AND kind = 'elimination'", [fx.seasonId, home.who]);
+      check((await page("ada", 2)).items.find((x) => x.id === home.id).answer === "yes", "results put right put right what they answered");
+      await q("UPDATE season_decisions SET castaway_name = 'Vic Hale' WHERE season_id = $1 AND episode_number = 2 AND kind = 'elimination'", [fx.seasonId]);
+    }
+
+    // ---------- the clock ----------
+    const { runDueStory } = jiti("../../src/lib/server/story.ts");
+    await q("DELETE FROM story_questions WHERE season_id = $1 AND episode_number = 3", [fx.seasonId]);
+    await q("INSERT INTO story_questions (season_id, episode_number, position, question, source) SELECT $1, 3, n, 'Does somebody cry number ' || n || '?', 'list' FROM generate_series(1, 5) n", [fx.seasonId]);
+    const n = asks().length;
+    const ran = await runDueStory({ bot: bot.url });
+    for (let i = 0; i < 40 && (await q("SELECT 1 FROM story_questions WHERE season_id = $1 AND episode_number = 3 AND source = 'bot' AND dropped_at IS NULL", [fx.seasonId])).length < 1; i++) await new Promise((ok) => setTimeout(ok, 500));
+    const three = await q("SELECT question, source FROM story_questions WHERE season_id = $1 AND episode_number = 3 AND dropped_at IS NULL", [fx.seasonId]);
+    check(ran?.episode === 3 && asks().length === n + 1 && three.length === 5 && !three.some((x) => /cry number/.test(x.question)), "the clock writes over the list's, once the one before is settled and nobody's answered", { ran, three });
+    const table = ((await as.ada.call("GET", `${S}/games?couch=${fx.couchId}`)).body.games ?? []).find((x) => x.leagueId === L)?.table;
+    const sum = async (v) => (await q("SELECT count(*)::int AS n FROM story_questions WHERE season_id = $1 AND episode_number < 3 AND dropped_at IS NULL AND answer = $2", [fx.seasonId, v]))[0].n;
+    check(table?.find((x) => x.name === "Ada")?.total === (await sum("yes")) && table?.find((x) => x.name === "Rose")?.total === (await sum("no")), "a competition: and the table adds up", { table, yes: await sum("yes"), no: await sum("no") });
+  } finally {
+    await bot.close();
+    if (!process.argv.includes("--keep")) await fixture.down(pool).catch((e) => console.error("down:", e.message));
+  }
+}
+
 (async () => {
   const pool = new Pool({ connectionString: process.env.AUTH_DATABASE_URL });
   const q = async (sql, p) => (await pool.query(sql, p)).rows;
+  if (process.argv.includes("--only=contest")) {
+    await contest(pool, q).catch((e) => (console.error(e), failures++));
+    console.log(failures ? `\n${failures} FAILED` : "\nall held");
+    await pool.end();
+    process.exit(failures ? 1 : 0);
+  }
   const fx = await fixture.up(pool);
   const S = `/api/seasons/${fx.seasonId}`;
   try {
@@ -226,9 +356,12 @@ const SPEC = { spec: 1, span: { from: 1, to: null }, get: { by: "none" }, score:
     const ended = (done.body.games ?? []).find((x) => x.leagueId === N);
     check((!over || over.over) && ended && ended.ended === 2, "and it's over, with the finished games", { over: over?.over, games: done.body.games?.map((x) => [x.name, x.ended]) });
     check(/You won by 2 points/.test(await hubSays()), "Home says she won it, and by how much");
-    console.log(failures ? `\n${failures} FAILED` : "\nall held");
   } finally {
-    if (!process.argv.includes("--keep")) await fixture.down(pool).catch((e) => console.error("down:", e.message));
+    if (!process.argv.includes("--keep")) {
+      await fixture.down(pool).catch((e) => console.error("down:", e.message));
+      await contest(pool, q).catch((e) => (console.error(e), failures++));
+    }
+    console.log(failures ? `\n${failures} FAILED` : "\nall held");
     await pool.end();
   }
   process.exitCode = failures ? 1 : 0;

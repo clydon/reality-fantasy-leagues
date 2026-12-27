@@ -14,7 +14,8 @@ const copy = process.argv.find((a) => a.startsWith("--copy="))?.slice(7);
 if (copy) process.env.AUTH_DATABASE_URL = Object.assign(new URL(process.env.AUTH_DATABASE_URL), { hostname: "localhost", port: "5442", pathname: `/${copy}` }).toString();
 for (const k of ["LLM_BROWSER_API_URL", "LLM_BROWSER_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY", "OPENAI_KEY", "XAI_API_KEY"]) process.env[k] = "";
 const fixture = require("./story-fixture");
-const jiti = require("jiti")(__filename, { alias: { "@": path.join(ROOT, "src"), "@db": path.join(ROOT, "db"), "next/server": path.join(__dirname, "next-after-stub.js") } });
+const SAME = { alias: { "@": path.join(ROOT, "src"), "@db": path.join(ROOT, "db"), "next/server": path.join(__dirname, "next-after-stub.js") } };
+const jiti = require("jiti")(__filename, SAME);
 const { makeFive, notesQuestion } = require("../../src/lib/game/formats/story-codes.js");
 
 const seeded = (n = 11) => () => ((n = (n * 16807) % 2147483647), n / 2147483647);
@@ -47,7 +48,7 @@ const check = (ok, what, detail = "") => {
       await q("DELETE FROM story_questions WHERE season_id = $1");
       await q("DELETE FROM season_decisions WHERE season_id = $1 AND episode_number > 3");
       await q("DELETE FROM season_cast WHERE season_id = $1 AND name = 'Zed Later'");
-      await q("UPDATE season_episodes SET title = NULL, headline = NULL, summary = NULL, summary_at = NULL WHERE season_id = $1 AND number > 3");
+      await q("UPDATE season_episodes SET title = CASE WHEN number = 4 THEN title END, headline = NULL, summary = NULL, summary_at = NULL WHERE season_id = $1 AND number > 3");
       const cut = await all();
       check(whole.sent === cut.sent, `${what}: the writer of Episode 4's is told the same, to the letter, with everything after Episode 3 there and with it gone`, `${whole.sent}\n=======\n${cut.sent}`);
       check(JSON.stringify(whole.notes) === JSON.stringify(cut.notes), `${what}: and what it says is read back the same way`, whole.notes);
@@ -69,5 +70,5 @@ const check = (ok, what, detail = "") => {
     await fixture.down(pool).catch((e) => console.error("down:", e.message));
     await pool.end();
   }
-  process.exitCode = failures ? 1 : 0;
+  process.exit(failures ? 1 : 0);
 })().catch((e) => { console.error(e); process.exitCode = 1; });

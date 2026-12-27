@@ -1,5 +1,7 @@
 # Games for a story: the build
 
+**"Will we see it?" is every show's since the `predictions` branch (December 26, waiting on the user's look):** see "On every show", at the end. What's above that is how it began, on scripted shows alone, and still how it works there.
+
 The user's yes, 2026-12-26 ("I think agree with your picks. Essentially we can community settle, ask gpt again (or for the first time if it's after the episode), or tap into a question and ask for that one question."). What it looks
 like and why: [design-round/scripted-games-shape.md](design-round/scripted-games-shape.md); the drawings, `src/new/dev/scripted-lab/`. Live since 5.26, December 26. BACKLOG 1085; Take a sip is 1086, live since 5.25.
 
@@ -87,6 +89,65 @@ A game's own word wins in that game; else the shared answer; else it's open. Wha
 | One episode's game | the same, and it isn't over till its answers are in; then who won, in the reveal, under Ended with Ep 1, and on Home |
 
 **The book.** "Book spoilers" stands on the game's own page, its page of questions, its line on the Games tab and in Settings; and wherever somebody could come into it (Join, its link, an invite) it says what that means: "Its questions can give away what's ahead in the book."
+
+## On every show
+
+The user, 2026-12-26: "A game could be 'curated predictions' from research", and then: "the writer makes a prediction for episode 4 without any knowledge of what actually happened in episode four only what someone could reasonably
+ask about episode 4 ... and the decision has no influence on episodes later than 3." BACKLOG 1093, migration 0536.
+
+Offered wherever a season has episodes, by its rules and never its name; never on a sport. It leads a show's Games tab with nothing going, on any show; a kind played out follows it, then the wall. On a story's wall it's first; on any
+other it stands after what those shows are watched for (fantasy, who stays, who lasts).
+
+### A writer that can't know
+
+| | |
+|---|---|
+| What it reads | Our own record of the season as far as the episode before: the write-ups, who won what, who went, who's been met. One function hands it over, `pastThrough(season, episode)` in `src/lib/server/story-notes.ts`, and every read in it stops at that episode |
+| What it's told | The last three episodes' write-ups and the last two's results, a numbered line each; what somebody's done again and again; who's in and who's gone; the parts of an episode that have been seen. Never the show, the season, how far on it is, a date or a sum |
+| Names | Every person, team, place and part of the show gets a made-up one, by code (`src/lib/game/story-notes.ts`), and the real ones go back after. Whatever else has a capital is taken for a name. A line that names one of two people who share a name isn't told |
+| Searching | Off. Somebody's own ChatGPT is given the same notes |
+| What's kept | Ten are asked for, each with the line it grew from and what happens in it. Code leaves out one that names anything not in the notes or anybody who's gone; a happening that isn't in them or on a short list; one that isn't a plain yes or no about the next episode; one a write-up wouldn't settle; one that's certain; one that's asked already. At most two about one person or one thing. Five go in |
+| Filled up | With what's been happening here, dealt by code (`src/lib/game/story-fill.ts`): the questions nearest even so far, some about either of two people. A moment the rules have and nobody's done yet is never asked about: it'd say it's coming. A story's are still the list that fits any story |
+| When | A season's first episode, and one whose last isn't settled: the code's five, at once. As soon as the last is settled the clock has the writer's put over them, if nobody's answered. On a season that's over, when the first person here gets that far |
+| Who sees them | Only whoever's seen everything they were written from |
+| The answers | Another job, later. Nothing it finds is read by the writer, or by anything that picks, orders or counts the questions |
+| Out of the book | A game that takes the book, and says so, is still written the old way: there's no knowing what's in it without knowing what it is |
+
+**Proved** by `scripts/dev-test/check-story-notes.js`: with everything after Episode 3 in the database and with it taken out, what the writer's told for Episode 4 is the same to the letter, and so are the code's five, whom they're about
+and their order, and the one the Games tab leads with.
+
+### What it waits for
+
+A story's episode has been once it's aired. Any other show's waits for its results, as every other game on it does: nothing's stamped (`story-been.ts`), so the reveal, the table and the next five go on when they're in. Its answers can come
+sooner, from the couch. Its last episode, like a story's, isn't over while something it asked is open: two days from the first answer, or two weeks.
+
+### Settled by what we already know
+
+`src/lib/server/story-record.ts`, in this order, and a person can put any of them right as before:
+
+1. **The results, by code.** A question about something they record (`about`: a moment, and whose) is answered as they come in, and follows them if they're put right. On finished seasons 51 of 72 the writer wrote, and 56 of the 60 code dealt.
+2. **Our write-up and results, read.** What's left is asked over them and nothing else, with nothing looked up; each answer has to point at the line it's in. Once an episode, and not on a story, whose write-up is a line or two.
+3. **ChatGPT or the couch,** as ever, for what's still open.
+
+**What it asks of our bot:** one to write an episode's five, and at most one more to read its answers and one to look up the rest; the same for everybody on that season, so a season of 14 episodes is 13 to write and up to 26 more, inside the
+15 a day the whole site has. With none to ask, the code's five and the results alone still play the game.
+
+### Does it leak?
+
+`scripts/dev-test/story-leak-trial.js`, on ChatGPT's own site, December 26. Four finished seasons of different shows, three episodes each; numbers only, since the questions and answers are results.
+
+| | Questions settled | Came out yes | Guessed right, knowing only the question | Always saying the commoner | As good by dealing the same guesses at random |
+|---|---|---|---|---|---|
+| Written with no names and nothing to search | 63 | 13 (21%) | 31 (49%) | 50 (79%) | 30 times in 100 |
+| Dealt by code, which can't know | 56 | 7 (13%) | 28 (50%) | 49 (88%) | 54 in 100 |
+| Written with the names on and searching allowed | 18 | 4 (22%) | 9 (50%) | 14 (78%) | 71 in 100 |
+
+No sign of a leak. **But the third row was there to show this test can catch one, and it didn't:** either that writer kept what it had read to itself, or 18 is too few to tell. So the test says little by itself, and what the rule rests on is
+the check above, that nothing later is ever in the words handed over. What's left open is a writer that knows the season from its story alone, names or no.
+
+(A first go at the guesses had the word "Does" changed to a made-up name in every question, by a fault since fixed: 36 of 63 right, and 2 times in 100 by chance. It was asked again clean, which is the first row.)
+
+Most of them come out no. The code's were made nearer even after this (from 17% to 26% yes over 14 seasons), and the writer's asked for the same; how that one does isn't measured.
 
 ## Order
 

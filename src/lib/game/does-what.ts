@@ -58,6 +58,16 @@ export function doesWhat(label: string): string | null {
 /** Small print of an episode: true of half of them any week, and nothing anybody would wonder about beforehand. */
 export const isSmallPrint = (does: string): boolean => /^(?:sit out|get no votes|learn of|vote (?:with|against)|share|have the lowest|(?:come|finish) (?:third|3rd|second|2nd))\b/i.test(does);
 
+/** What happened to them, in a sentence, for a person to read: "Leo, Brad and Keanu were put at risk at the Secret Vote", "Kit won the duel", "Kit was first in the Technical Challenge". */
+export function didWhat(names: string, many: boolean, label: string): string {
+  const l = label.split(/, /)[0].replace(/^received votes at (.+) and survived$/i, "got votes at $1 and stayed");
+  const be = many ? "were" : "was";
+  const rest = lower(l);
+  if (/^(?:was|were) /i.test(l)) return `${names} ${rest.replace(/^(?:was|were)/, be)}`;
+  if (DONE_TO.test(l) || /^(?:first|last|second|third|fourth|1st|2nd|3rd|4th|at risk|in) /i.test(l)) return `${names} ${be} ${rest}`;
+  return baseOf(l.split(" ")[0]) ? `${names} ${rest}` : `${names}: ${rest}`;
+}
+
 /** The same of a moment that says who does it itself, as a talk show's do: "The host breaks character" is "the host break character", after "Does". Null where it isn't plainly somebody doing something. */
 export function doesThat(label: string): string | null {
   const l = label.replace(/\s+/g, " ").replace(/[.\s]+$/, "").trim();
@@ -86,6 +96,6 @@ export function stem(w: string): string {
 const stem1 = (w: string) => (w.length > 3 && w.endsWith("e") ? w.slice(0, -1) : w);
 /** Words that say nothing of what happens. */
 const LITTLE = new Set(
-  "a an the of to in on at by for from with without into onto up down out off over under as and or but if so than then that this these those it its he she they him her them his hers their theirs who whom whose what which when where why how is are was were be been being do does did done has have had having not no any some all both each every other another one two three somebody someone anybody anyone nobody everybody everyone again next time first more most less least get gets got go goes come comes end ends still ever just also only own very about after before during between against back there here will would can could"
+  "a an the of to in on at by for from with without into onto up down out off over under as and or but if so than then that this these those it its he she they him her them his hers their theirs who whom whose what which when where why how is are was were be been being do does did done has have had having not no any some all both each every other another one two three somebody someone anybody anyone nobody everybody everyone again next time more most less least get gets got go goes come comes end ends still ever just also only own very about after before during between against back there here will would can could"
     .split(" ")
 );

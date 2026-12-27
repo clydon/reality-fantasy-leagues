@@ -46,7 +46,7 @@ function With({ show, size = 26 }: { show: ShowData; size?: number }) {
 }
 
 /** The show's picture, what's asked on it, and what to do about it. */
-function Lead({ show, name, aside, face, title, children }: { show: ShowData; /** Which game it is. */ name?: string; aside?: string; face?: string | null; title: string; children: ReactNode }) {
+function Lead({ show, name, aside, face, other, title, children }: { show: ShowData; /** Which game it is. */ name?: string; aside?: string; face?: string | null; /** The other one's, where it's about either of two. */ other?: string | null; title: string; children: ReactNode }) {
   return (
     <section data-play-lead={name ? SEE : "couch"} aria-label={name ?? title} className="relative isolate flex flex-col overflow-hidden px-4" style={{ minHeight: LEAD_H }}>
       <LeadGround show={show} />
@@ -57,9 +57,14 @@ function Lead({ show, name, aside, face, title, children }: { show: ShowData; /*
       )}
       <div className="mt-auto flex items-end gap-3 pt-24">
         {face && (
-          <span className="block h-[104px] w-[80px] flex-none overflow-hidden rounded-[4px] bg-secondary shadow-[0_8px_20px_rgba(0,0,0,.45)]">
-            {/* eslint-disable-next-line @next/next/no-img-element -- the cast's own photo */}
-            <img src={face} alt="" className="size-full object-cover object-[50%_18%]" />
+          <span className={`flex h-[104px] flex-none gap-px overflow-hidden rounded-[4px] bg-secondary shadow-[0_8px_20px_rgba(0,0,0,.45)] ${other ? "w-[128px]" : "w-[80px]"}`}>
+            {[face, other].map(
+              (src, i) =>
+                src && (
+                  // eslint-disable-next-line @next/next/no-img-element -- the cast's own photo
+                  <img key={i} src={src} alt="" className="h-full min-w-0 flex-1 object-cover object-[50%_18%]" />
+                )
+            )}
           </span>
         )}
         <h2 className="min-w-0 flex-1 text-headline-card font-bold leading-[1.06] tracking-[-.015em] text-balance [text-shadow:0_2px_16px_rgba(0,0,0,.7)] max-[359px]:text-num-lead">{title}</h2>
@@ -99,7 +104,7 @@ export function PlayHere({ show, also, under }: { show: ShowData; also?: StartAl
   if (!couchId)
     return (
       <div data-play-here="no-couch">
-        <Lead show={show} name={q ? SEE_NAME : undefined} aside={q ? epName(show.words, q.episode, "long") : undefined} face={q?.photo} title={q?.question ?? "Play it with your friends"}>
+        <Lead show={show} name={q ? SEE_NAME : undefined} aside={q ? epName(show.words, q.episode, "long") : undefined} face={q?.photo} other={q?.other} title={q?.question ?? "Play it with your friends"}>
           <MustPlate title="Start a couch" line={q ? "To play it with your friends" : undefined} data-play-start className="mt-4" onClick={() => openCouchSheet({ kind: "new" })} />
           <Btn wide className="mt-1.5" data-play-join onClick={() => openCouchSheet({ kind: "join" })}>
             I’ve got a code
@@ -111,7 +116,7 @@ export function PlayHere({ show, also, under }: { show: ShowData; also?: StartAl
   return (
     <div data-play-here={q ? "question" : "wall"}>
       {q ? (
-        <Lead show={show} name={SEE_NAME} aside={epName(show.words, q.episode, "long")} face={q.photo} title={q.question}>
+        <Lead show={show} name={SEE_NAME} aside={epName(show.words, q.episode, "long")} face={q.photo} other={q.other} title={q.question}>
           <div className="mt-4 grid grid-cols-2 gap-1.5">
             {(["yes", "no"] as const).map((v) => (
               <button key={v} type="button" data-lead-say={v} onClick={() => start(v)} className={ANSWER}>

@@ -30,7 +30,7 @@ test("the groups' numbers add up to All's, and each group's is what it shows", (
     for (const g of w.groups) assert.equal(w.kinds.filter((k) => k.group === g.id).length, g.n);
   }
 });
-test("a story leads with what might happen in it, for the season or one night, and nothing else has it", () => {
+test("a story leads with what might happen in it, for the season or one night; any other show has it further on; a sport never", () => {
   // The user, 2026-12-26: what a character does isn't in a recap; what might happen is anybody's guess.
   const story = (o = {}) => {
     const pg = page(5);
@@ -41,10 +41,12 @@ test("a story leads with what might happen in it, for the season or one night, a
   for (const one of [false, true]) {
     const k = story({ one }).kinds[0];
     assert.deepEqual([k.id, k.name, k.line], ["see", "Will we see it?", "Five yes or no’s"]);
-    assert.ok(!ids(wall({ one })).includes("see"), "never on a competition");
+    const there = ids(wall({ one })).indexOf("see");
+    assert.ok(there > 0 && there < 5, `on a competition it's there, among the first few and never the first: ${there}`);
   }
   assert.notEqual(story({ playing: ["see"] }).kinds[0].id, "see", "one the couch has going already isn't the widest");
-  assert.equal(C.galleryFor({ ...page(5), ctx: { ...page(5).ctx, story: undefined } }).find((v) => v.id === "see").state, "off", "a show nobody's said is a story");
+  assert.equal(C.galleryFor({ ...page(5), ctx: { ...page(5).ctx, story: undefined } }).find((v) => v.id === "see").state, "plays", "a show nobody's said what it is");
+  assert.equal(C.galleryFor({ ...page(5), sport: true }).find((v) => v.id === "see")?.state ?? "off", "off");
 });
 /** A season like Survivor 51's where nobody's voted out: a story, or a series that's none. */
 const nobodyGoes = (story) => ((pg) => ({ ...pg, results: false, winner: false, votes: false, ctx: { ...pg.ctx, results: false, winner: false, story } }))(page(5));

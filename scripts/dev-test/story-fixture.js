@@ -116,6 +116,8 @@ async function up(pool, { aired = 4, episodes = 8, season = null, old = false, t
     const did = contest ? isle.filter(([n]) => n <= aired) : [...(told ? STORY : []).flatMap(([, , , ...of], i) => of.map(([kind, name, what]) => [i + 1, kind, name, what, null])), ...(old ? OLD_RESULTS.map(([n, name, what, times]) => [n, "event", name, what, times]) : [])].filter(([n]) => n <= aired);
     for (const [n, kind, name, what, times] of did)
       await pool.query("INSERT INTO season_decisions (season_id, episode_number, kind, castaway_name, method, event_type, units, confidence, from_research, status, fact_status, decided_at) VALUES ($1, $2, $3, $4, $5, $6, $7, 'high', true, 'accepted', 'canonical', now())", [seasonId, n, kind, name, kind === "elimination" ? what : "", kind === "event" ? what : "", times]);
+    // (Settled, so they go into a game as any season's do.)
+    if (contest) await pool.query("UPDATE season_decisions SET locked_at = now(), fact_status = NULL WHERE season_id = $1", [seasonId]);
     const book = await createRulebook(pool, { name: `${NAME} 1`, kind: contest ? "competition" : "series", ownerKind: "season", seasonId, isTemplate: false, status: "in_force", parentKind: "none", reader: "research", blocks, compiled: data, compiledSource: "blocks", base: null, reviewStatus: "reviewed", createdBy: users.ada });
     await pool.query("UPDATE show_seasons SET rulebook_id = $2, rulebook_live = true WHERE id = $1", [seasonId, book.id]);
     for (const [i, [name, tribe]] of (contest ? ISLE_CAST : []).entries()) await pool.query("INSERT INTO season_cast (season_id, name, tribe_name, sort_order) VALUES ($1, $2, $3, $4)", [seasonId, name, tribe, i]);
