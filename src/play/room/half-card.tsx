@@ -6,10 +6,9 @@
 // crown and asks who'd have more; in the talk itself, one line of all of it and never one a question.
 import { useEffect, useState, type ReactNode } from "react";
 import { JUST_MS, type Who } from "../../../rooms/src/protocol";
-import type { CallView } from "../../lib/sports/call-view";
-import { headshotOf, Pair, TimeLeft } from "../../new/sports/midgame/parts";
+import { headshotOf } from "../../new/sports/midgame/parts";
+import { Table } from "../../new/sports/midgame/table";
 import { YOU } from "../alone";
-import { FEW, Split } from "../game";
 import { ordinal, textScale } from "../parts";
 import { PaperCrown, Pet } from "../pet";
 import { LEAGUE } from "../sports";
@@ -73,38 +72,44 @@ function Title({ z, n }: { z: Extract<HalfCard, { phase: "title" }>; n: Names })
 
 function Asked({ z, g, now, n }: { z: Extract<HalfCard, { phase: "ask" | "closed" | "told" }>; g: Together; now: number; n: Names }) {
   const { q, said } = z;
-  const v: CallView = { lead: `Trivia, ${z.n} of ${z.of}`, ask: q.ask, short: q.ask, title: q.ask, answers: q.answers.map((a, i) => ({ value: String(i), label: a.label, person: a.who })), team: null, person: null, track: null };
   // Once it's shut, only what the room had in time.
   const mine = z.phase === "ask" ? z.mine : (said.find((x) => x[0] === n.me)?.[1] ?? null);
   const [ms] = useState(z.left);
   const people = said.map(([id, a]) => ({ who: id, name: n.of(id), userId: face(n, id), you: id === n.me, bot: false, answer: String(a) }));
-  const shown = z.phase === "closed" ? people : z.phase === "ask" && mine != null ? [{ who: YOU, name: "You", userId: YOU, you: true, bot: false, answer: String(mine) }] : [];
   const [tight] = useState(() => roomFor() < 700);
-  const told = z.phase === "told" ? { right: String(q.right), n: Object.fromEntries(q.answers.map((a, i) => [String(i), a.n])) } : null;
+  // Everybody's lands as its time's up (nobody's told what anybody said to one with a right answer till then: room.ts), and which it was is told as a question with points on it is.
+  const phase = z.phase === "ask" ? (mine == null ? "ask" : "mine") : z.phase;
+  const of = here(g, now).length;
   return (
-    <div data-half={z.phase} data-half-of={q.id} className={`pl-3 pr-5 ${tight ? "pb-2.5 pt-2" : "pb-3 pt-2.5"}`}>
-      <div className={`flex items-start gap-2.5 ${tight ? "mb-2" : "mb-2.5"}`}>
-        {!tight && (
-          <span className="grid size-10 flex-none place-items-center">
-            <PaperCrown width={36} />
-          </span>
-        )}
-        <span className="min-w-0 flex-1" aria-live="polite">
-          <span className="type-small flex items-center gap-1.5 font-semibold text-plate-muted">
+    <div data-half={z.phase} data-half-of={q.id}>
+      <Table
+        id={q.id}
+        lead={
+          <span className="flex items-center gap-1.5">
             {tight && <PaperCrown width={20} className="flex-none" />}
             <span className="type-caption rounded-[2px] bg-accent px-1.5 py-[3px] text-detail leading-none text-plate-foreground">Trivia</span>
             {z.n} of {z.of}
           </span>
-          <b className="type-head mt-1 block text-balance font-bold">{v.ask}</b>
-        </span>
-      </div>
-      {z.phase === "closed" && said.length > FEW ? (
-        <Split v={v} answers={people} mine={mine == null ? null : String(mine)} />
-      ) : (
-        <Pair v={v} odds={null} sides={g.facts.sides} league={LEAGUE} mine={mine == null ? null : String(mine)} said={shown} trivia told={told} onAnswer={z.shut ? undefined : (x) => g.pick(z.k, Number(x) as 0 | 1)} />
-      )}
-      <div className={`flex min-h-6 items-center gap-2 ${tight ? "mt-1.5" : "mt-2"}`}>{z.phase === "told" ? <Had z={z} n={n} /> : <small className="type-small min-w-0 text-muted-foreground">{z.phase === "closed" ? ((of) => (said.length < of ? `Time’s up. ${said.length} of ${of} answered` : said.length > 1 ? "Everybody’s in" : `Only ${said[0][0] === n.me ? "you" : n.of(said[0][0])} answered`))(here(g, now).length) : <Foot z={z} g={g} now={now} n={n} tapped={mine != null} />}</small>}</div>
-      {z.phase === "ask" && <TimeLeft key={z.key} ms={ms} held={false} />}
+        }
+        ask={q.ask}
+        mark={
+          <span className="grid size-10 place-items-center">
+            <PaperCrown width={36} />
+          </span>
+        }
+        league={LEAGUE}
+        answers={q.answers.map((a, i) => ({ value: String(i), label: a.label, pc: null, photo: headshotOf(LEAGUE, a.who), n: z.phase === "told" ? a.n : undefined }))}
+        phase={z.shut && phase !== "told" ? "closed" : phase}
+        bet={null}
+        on={(z.phase === "ask" ? [] : people.filter((x) => !x.you)).concat(mine == null ? [] : [{ who: YOU, name: "You", userId: YOU, you: true, bot: false, answer: String(mine) }]).map((x) => ({ who: x.who, name: x.name, you: x.you, answer: x.answer, bet: null }))}
+        waiting={z.phase === "ask" && mine == null ? g.people(now).filter((w) => w.id !== n.me && z.in.includes(w.id)).map((w) => ({ who: w.id, name: w.name })) : []}
+        told={z.phase === "told" ? { right: String(q.right), fact: "", points: 0 } : null}
+        words={<Foot z={z} g={g} now={now} n={n} tapped={mine != null} />}
+        note={z.phase === "told" ? <Had z={z} n={n} /> : z.phase === "closed" ? (said.length < of ? `Time’s up. ${said.length} of ${of} answered` : said.length > 1 ? "Everybody’s in" : `Only ${said[0][0] === n.me ? "you" : n.of(said[0][0])} answered`) : "Time’s up"}
+        ms={ms}
+        onAnswer={z.shut ? undefined : (x) => g.pick(z.k, Number(x) as 0 | 1)}
+        tight={tight}
+      />
     </div>
   );
 }

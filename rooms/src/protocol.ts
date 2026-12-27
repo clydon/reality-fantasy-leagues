@@ -169,9 +169,12 @@ export interface Call {
   shut?: boolean;
   /** The one asked as it started. */
   first?: boolean;
-  /** Who's answered so far (never what), then what everyone said. */
+  /** Who's answered so far, then what everyone said. */
   in: string[];
   said?: Said[];
+  /** While it's open, what's been said since a phone was last told (all of it, to somebody who's just come in): their chips land as they put them down (the user, 2026-12-27). Under a name of its
+   *  own: a page from before it has everybody's answers from `said`, as it shuts, and takes one with `said` for over. A room from before it never sends any, and they all land as it shuts. */
+  yet?: Said[];
 }
 export interface Line {
   id: number;

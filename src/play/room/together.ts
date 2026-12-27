@@ -472,7 +472,7 @@ export class Together extends Alone {
     if (this.finished) return false;
     const was = this.version;
     this.sync(now);
-    if (this.hiddenAt == null) this.step(now), this.halftime(now);
+    if (this.hiddenAt == null) this.step(now), this.moved(now), this.halftime(now);
     this.saved.seenAt = now;
     return this.version !== was;
   }
@@ -700,18 +700,42 @@ export class Together extends Alone {
 
   // ---- what it came to ----
 
-  calls(now: number): PointCall[] {
-    if (this.places(now) <= 0) return this.points(now, []);
-    const all = this.points(now, COMPUTERS);
+  inAlready(now: number): { who: string; name: string; bot?: boolean }[] {
+    const c = this.up?.phase === "ask" && this.current ? this.callOf(this.current) : null;
+    if (!c) return [];
+    const at = new Map((c.said ?? c.yet ?? []).map((x) => [x.who, x.t]));
+    return this.people(now).filter((w) => w.id !== this.link.s.me && !w.out && c.in.includes(w.id) && this.shown(at.get(w.id) ?? c.t, now, w.behind)).map((w) => ({ who: w.id, name: w.name }));
+  }
+  /** Everybody else's on the one that's up, as each has reached this screen: nobody's till yours is on it or its time's gone, never sooner than the
+   *  question was up on this television, and none from after what it asks about was known here. One of a computer's comes down a moment after the last. */
+  landed(now: number): PointAnswer[] {
+    const [a, up] = [this.current, this.up];
+    const c = a && this.callOf(a);
+    if (!a || !c || !up || up.phase === "ask") return [];
+    const [me, at] = [this.link.s.me, this.mode === "live" ? this.standing(a, now).at : null];
+    const who = new Map(this.people(now).filter((w) => !w.out).map((w) => [w.id, w]));
+    // Once it's shut here it's everybody's at once.
+    const all = up.phase !== "mine";
+    const said = (c.said ?? c.yet ?? []).flatMap((x): PointAnswer[] => {
+      const w = who.get(x.who);
+      return !w || x.who === me || (at != null && x.t >= at) || !(all || this.shown(x.t, now, w.behind)) ? [] : [{ who: x.who, name: w.name, you: false, answer: x.answer, bet: x.bet, t: this.stamp(a, x.t) }];
+    });
+    if (this.places(now) <= 0) return said;
+    const down = this.botsOn(a, () => this.bots(now), now);
+    return [...said, ...(all ? down : down.slice(0, Math.max(0, Math.floor((this.at(now) - c.t - this.behind * 1_000) / 1_800))))];
+  }
+  calls(now: number, whole = false): PointCall[] {
+    if (this.places(now) <= 0) return this.points(now, [], whole);
+    const all = this.points(now, COMPUTERS, whole);
     const here = new Set(this.bots(now, all).map((b) => b.id));
     return all.map((c) => ({ ...c, answers: c.answers.filter((a) => !isBot(a.who) || here.has(a.who)) }));
   }
-  private points(now: number, bots: Computer[]): PointCall[] {
+  private points(now: number, bots: Computer[], whole = false): PointCall[] {
     const [me, names] = [this.link.s.me, new Map(this.link.s.who.map((w) => [w.id, w.name]))];
     const out: PointCall[] = [];
     for (const a of this.saved.asked) {
       const st = this.standing(a, now);
-      const known = st.answer && (a.told || !a.mine);
+      const known = st.answer && (a.told || !a.mine) && (whole || !this.telling(a.q.id, now));
       const c = this.callOf(a);
       const open = this.owed(a, now) && (this.up?.key === a.q.id || !a.seen);
       // Nobody else's till yours is in or its time's gone; and none that came after it was known.

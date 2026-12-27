@@ -1,0 +1,38 @@
+/* The table (table.tsx): a question's card, its chips and what comes of them. Transforms and opacity only, so a cheap phone's screen does it without its processor. Imported by globals.css, for
+   the app and /play alike. */
+@keyframes tb-tag { from { transform: translateY(-64px) scale(1.25); opacity: 0; } 55% { transform: translateY(2px) scale(0.98); opacity: 1; } to { transform: none; opacity: 1; } }
+@keyframes tb-thud { 0%, 100% { transform: none; } 35% { transform: translateY(4px); } 70% { transform: translateY(-1px); } }
+@keyframes tb-jump { 0%, 62%, 100% { transform: none; } 30% { transform: translateY(-11px); } 80% { transform: translateY(-3px); } }
+@keyframes tb-lit { from { opacity: 0; } }
+@keyframes tb-out { to { opacity: 0; } }
+@keyframes tb-dim { to { opacity: 0.4; } }
+@keyframes tb-rule { from { transform: scaleX(0); } }
+@keyframes tb-drop { from { transform: translateY(-96px); opacity: 0; } 20% { opacity: 1; } to { transform: none; opacity: 1; } }
+@keyframes tb-won { from { transform: scale(0.35); opacity: 0; } 60% { transform: scale(1.12); opacity: 1; } to { transform: none; opacity: 1; } }
+@keyframes tb-in { from { transform: translateY(10px); opacity: 0; } }
+@keyframes tb-thump { 0%, 100% { transform: none; } 30% { transform: translateY(3px) scale(1.12); } }
+@keyframes tb-hop { 0%, 100% { transform: none; } 40% { transform: translateY(-15px); } }
+.tb-tag { animation: tb-tag 0.26s cubic-bezier(0.3, 0, 0.5, 1) both; }
+.tb-thud { animation: tb-thud 0.3s ease-out both; }
+.tb-jump { animation: tb-jump 0.46s cubic-bezier(0.3, 0, 0.6, 1) both; }
+.tb-lit { animation: tb-lit 0.14s linear both; }
+.tb-out { animation: tb-out 0.12s linear both; }
+.tb-dim { animation: tb-dim 0.2s linear both; }
+.tb-rule { animation: tb-rule 0.24s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.tb-drop { animation: tb-drop 0.22s cubic-bezier(0.5, 0, 0.9, 0.6) both; }
+.tb-won { animation: tb-won 0.3s cubic-bezier(0.3, 0, 0.3, 1) both; }
+.tb-in { animation: tb-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.tb-thump { animation: tb-thump 0.3s ease-out; }
+.tb-hop { animation: tb-hop 0.5s cubic-bezier(0.3, 0, 0.6, 1); }
+/* The tray, back under the table as it shuts; the card itself, back behind the field. */
+.tb-tray { transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+@keyframes tb-gone { to { transform: translateY(calc(-100% - 24px)); } }
+.tb-gone { animation: tb-gone 0.26s cubic-bezier(0.5, 0, 0.9, 0.4) both; }
+.tb-move { transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1); }
+.tb-reel { transition: transform 0.7s cubic-bezier(0.2, 0.9, 0.3, 1); }
+@media (prefers-reduced-motion: reduce) {
+  .tb-tag, .tb-won, .tb-in, .tb-drop { animation: tb-lit 0.12s linear both; }
+  .tb-thud, .tb-jump, .tb-thump, .tb-hop { animation: none; }
+  .tb-gone { animation: tb-out 0.12s linear both; }
+  .tb-tray, .tb-move, .tb-reel { transition: none; }
+}

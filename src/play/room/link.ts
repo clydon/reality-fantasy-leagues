@@ -48,7 +48,11 @@ export function told(s: Told, o: Out): Told {
     for (const x of o.who) m.set(x.id, x);
     n.who = [...m.values()].sort((a, b) => a.came - b.came);
   }
-  if (o.calls) n.calls = put(n.calls, o.calls);
+  if (o.calls) {
+    // What's been said to one that's open comes a person at a time (Call.yet): kept with what they'd said, the last word of each.
+    const had = new Map(n.calls.map((c) => [c.id, c.yet]));
+    n.calls = put(n.calls, o.calls.map((c) => (c.yet && had.get(c.id) ? { ...c, yet: [...had.get(c.id)!.filter((x) => !c.yet!.some((y) => y.who === x.who)), ...c.yet] } : c)));
+  }
   if (o.lines) n.lines = put(n.lines, o.lines);
   if (o.meta) n.meta = { ...n.meta, ...o.meta, ...(o.meta.run && { run: { skip: undefined, ...n.meta?.run, ...("skip" in o.meta.run ? {} : { skip: undefined }), ...o.meta.run } }) } as Meta;
   if (o.on) n.on = o.on;
