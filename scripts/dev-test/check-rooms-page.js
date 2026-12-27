@@ -46,6 +46,7 @@ const ok = (cond, what, more = "") => {
 const tap = (p, sel, n = 0) => p.locator(sel).nth(n).evaluate((e) => e.click());
 const there = (p, sel, ms = 8_000) => p.waitForSelector(sel, { timeout: ms }).then(() => true, () => false);
 const text = (p, sel) => p.locator(sel).first().innerText({ timeout: 5_000 }).catch(() => "");
+const sideways = (p) => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 const shot = async (p, name) => SHOTS && (await wait(500), await p.screenshot({ path: path.join(SHOTS, `${name}.png`) }));
 
 /** The page on a phone of its own, with an ESPN that answers what it's told to. */
@@ -471,6 +472,10 @@ RUN.who = async (T) => {
   await tap(p, "[data-talk] button");
   ok((await there(p, '[data-person-sheet="Nell"]')) && (await p.locator("[data-their-night]").count()) === 0, "before the game it's who they are, and no points yet");
   await shot(p, "who-lobby");
+  // Shut, it's back to the talk they were found in; and that's shut too.
+  await p.keyboard.press("Escape");
+  await there(p, "[data-talk]");
+  await wait(500);
   await p.keyboard.press("Escape");
   sam.send({ k: "start", ...listOf(kept.facts, kept.averages) });
   // Six questions, everybody in on each: the page as often as it's quick enough.
@@ -917,7 +922,6 @@ RUN.away = async (T) => {
 };
 
 RUN.sizes = async (T) => {
-  const sideways = (p) => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   const { listOf } = jiti("../../src/play/room/questions.ts");
   const kept = JSON.parse(fs.readFileSync(path.join(ROOT, "src/play/kept-game.json"), "utf8"));
   for (const [width, height] of [[390, 667], [320, 667], [412, 915]]) {

@@ -11,13 +11,8 @@ import type { Line } from "./link";
 const SAID_MS = 6_000;
 export const justSaid = (lines: Line[], at: number): string[] => [...new Set(lines.filter((l) => at - l.t < SAID_MS).map((l) => l.who))];
 
-/** What you haven't read of anybody else's. */
-export const unreadOf = (lines: Line[], me: string | null, read: number) => lines.filter((l) => l.id > read && l.who !== me);
-/** What the box you type in says beside it, where there's less of the box. */
-export const askOf = (lines: Line[], me: string | null, read: number) => (unreadOf(lines, me, read).length ? "Reply" : undefined);
-
 export function TalkButton({ lines, me, read, names, onOpen }: { lines: Line[]; me: string; /** The last one you've seen, by its number. */ read: number; names: (id: string) => string; onOpen: () => void }) {
-  const fresh = unreadOf(lines, me, read);
+  const fresh = lines.filter((l) => l.id > read && l.who !== me);
   const last = fresh.at(-1);
   const away = "group-has-[input:focus]/say:hidden group-has-[[data-emoji-open][aria-expanded=true]]/say:hidden";
   return (

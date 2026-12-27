@@ -141,7 +141,7 @@ const Tick = ({ className }: { className: string }) => (
   </i>
 );
 /** What's left for the people over it to stand on, and the most lines there are. */
-const STAND = 50;
+const STAND = 44;
 const LINES = 5;
 /** The question on its answers, its time along its own top edge. Nothing in it moves till the time's up. */
 export function Trivia({ z, small, colours, bots = false, onPick, onNext }: { z: Quizzing; small: boolean; /** The two teams'. */ colours: (string | null | undefined)[]; /** Not everybody who runs is one of you. */ bots?: boolean; onPick: (a: 0 | 1) => void; onNext: () => void }) {
