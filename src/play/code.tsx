@@ -1,7 +1,7 @@
 "use client";
 
 // The door's four letters (docs/design-round/guests-shape.md, "The door"; the user, 2026-12-22: "think of it like a jackbox.tv invite"): what they've found. Capitals by themselves, a pasted
-// address down to its last four, an O is a Q. The fourth letter finds the room, before anything's tapped. They're drawn by landing/do.tsx.
+// address down to its last four, an O is a Q. The fourth letter finds the room, a friend's or a public one, before anything's tapped. They're drawn by landing/do.tsx.
 import { useEffect, useState } from "react";
 import { isOurs } from "../lib/letters";
 import { look, tidy, type Look } from "./room/link";

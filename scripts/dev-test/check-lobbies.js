@@ -20,6 +20,8 @@
 //   foot     the emoji: open, one tap each, a few in a row, somebody else's, somebody muted, a question coming up; Reddit's menu: a team off, how often, kept over a reload; and all of it, for a minute
 //            and a half, with somebody's words among it: a drip, and their words still up
 //   end      the last two minutes: it's over by itself, who won, and the talk after
+//   letters  a lobby's own four letters: a friend's link straight in where they are, its address and Send, typed at the door, a second one of the same game and back, full by them, over; and
+//            somebody new asked who they are first
 //   seats    eight from one Wi-Fi, the day's share gone, a lobby that's over: what each says, and what there is to do
 //   numbers  the chart on a question and in Pick a few, a player, the score, your night; and what was picked, how it's going
 // Trivia's numbers and the players' pictures are ESPN's own, today's. Reads and writes nothing of the app's.
@@ -27,7 +29,7 @@ const fs = require("fs");
 const path = require("path");
 const { execFileSync } = require("child_process");
 const { stage, phone, liveGame, tap, there, text, wait } = require("./check-rooms-page");
-const { Phone } = require("./room-stage");
+const { Phone, open: openRoom } = require("./room-stage");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src") } });
 const { bigOf } = jiti("../../src/lib/server/lobby-reddit.ts");
 const { gifLine } = jiti("../../src/play/room/gif.ts");
@@ -35,7 +37,7 @@ const { subredditOf } = jiti("../../src/lib/sports/subreddits.ts");
 
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
-const PARTS = (args.find((a) => !a.startsWith("--")) ?? "off,door,who,own,private,alone,back,along,crowd,live,talk,foot,numbers,seats,end").split(",");
+const PARTS = (args.find((a) => !a.startsWith("--")) ?? "off,door,who,own,private,alone,back,along,crowd,live,talk,foot,numbers,letters,seats,end").split(",");
 const SHOTS = arg("shots", null) && path.resolve(arg("shots"));
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 const [W, H] = arg("size", "412x760").split("x").map(Number);
@@ -93,7 +95,7 @@ function tonight(mins) {
 }
 const opened = [];
 async function page(T, t, o = {}) {
-  const s = await phone(T, { width: W, height: H, espn: t.answer, pics: true, name: "Sam", ip: `10.9.${opened.length}.1`, ...o, at: "/play" });
+  const s = await phone(T, { width: W, height: H, espn: t.answer, pics: true, name: "Sam", ip: `10.9.${opened.length}.1`, at: "/play", ...o });
   await numbers(s.p);
   opened.push(s);
   return s;
@@ -163,7 +165,7 @@ RUN.alone = async (T) => {
   ok(await there(s.p, '[data-open-lobby="1"]'), "in, the first of them");
   ok((await s.p.locator('[data-guest="Bot"]').count()) === 4, "with four bots");
   ok(await there(s.p, "[data-trivia]", 15_000), "and trivia, though nobody's come");
-  ok(/#join-/.test(s.p.url()), "its own address", s.p.url());
+  ok(/\/[B-Z]{4}$/.test(s.p.url()), "its address is its letters", s.p.url());
   await shot(s, "first");
   // Answered, the two of them open; and alone with the bots, Next is at once.
   const place = () => s.p.locator("[data-say]").boundingBox().then((b) => Math.round(b.y));
@@ -185,6 +187,10 @@ RUN.alone = async (T) => {
   await shot(s, "asked");
   const mo = await guest(T, 1).lobby(t.game);
   ok(await there(s.p, '[data-open-lobby="2"]'), "somebody comes");
+  ok(await there(s.p, "[data-talk-open] [data-came-in]"), "and the chat's button says so");
+  ok(/BigTuna joined/.test(await text(s.p, "[data-talk-open]")), "by name", await text(s.p, "[data-talk-open]"));
+  await wait(400);
+  await shot(s, "joined");
   ok((await s.p.locator('[data-guest="Bot"]').count()) === 3, "and has a bot's place");
   await guest(T, 2).lobby(t.game);
   await there(s.p, '[data-open-lobby="3"]');
@@ -232,6 +238,8 @@ RUN.alone = async (T) => {
   await s.p.waitForTimeout(2_000);
   await tap(s.p, "[data-talk-open]");
   const talked = await text(s.p, "[data-talk]");
+  await shot(s, "talked");
+  ok((await s.p.locator("[data-talk] [data-came-in]").count()) === 1 && /BigTuna and Marcus joined/.test(talked), "who came in is a line of it, the two of them together", talked);
   ok(/Sent a GIF/.test(talked) && !/[\u2800-\u28ff]/.test(talked) && (await s.p.locator("[data-said-gif]").count()) === 0, "one sent by hand is three words, and no picture", talked);
   await s.p.keyboard.press("Escape");
   await s.p.reload();
@@ -368,6 +376,9 @@ RUN.talk = async (T) => {
   all[4].send({ k: "say", x: "I had him in Pick a few, thank you very much" });
   ok(await there(s.p, "[data-reddit]", 6_000), "and is under its play");
   ok(await there(s.p, '[data-line-of="Nell"]'), "with what somebody here says");
+  ok((await s.p.locator("[data-column] [data-came-in]").count()) === 0, "and nobody's said to have come who was here first");
+  for (const i of [20, 21, 22, 23]) await guest(T, i).lobby(t.game);
+  ok(await there(s.p, '[data-column] [data-came-in="4"]', 6_000), "four who walk in are a line of it");
   await looked(s, "the talk");
   await shot(s, "talk");
   await tap(s.p, '[data-line-of="Nell"] button');
@@ -382,7 +393,7 @@ RUN.talk = async (T) => {
   ok((await s.p.locator("[data-table] [data-row]").count()) <= 8 && (await s.p.locator("[data-table] .chosen").count()) === 1, "a crowd's table is the front of it, and you");
   await shot(s, "crowd-table");
   await tap(s.p, "[data-whole-table]");
-  ok((await s.p.locator("[data-table] [data-row]").count()) === 16, "and all of it's a tap away", String(await s.p.locator("[data-table] [data-row]").count()));
+  ok((await s.p.locator("[data-table] [data-row]").count()) === 20, "and all of it's a tap away", String(await s.p.locator("[data-table] [data-row]").count()));
 };
 // What's at the foot: the emoji, and Reddit's button (docs/PLAN-guests.md, "The foot").
 RUN.foot = async (T) => {
@@ -660,7 +671,13 @@ RUN.who = async (T) => {
   ok((await p.locator("[data-me]").getAttribute("data-me")).length > 2, "with the face they'd have");
   await wait(600);
   ok(seats === 0, "and nobody has a seat till they've said", String(seats));
+  // What it is they'd be going into, before they're asked a thing.
+  const said = await text(p, "[data-into]");
+  ok(/Bears[^]*Falcons/i.test(said) && /Starts in \d+ minutes/.test(said), "which game, and when", said);
+  ok(/Call what happens next/.test(said) && /Bots till somebody comes/.test(said) && !/\d+ (to|-) \d+/.test(said), "what there is to do, who's there, and no score", said);
+  ok(await p.evaluate(() => document.querySelector('[data-bar="who-go"]').getBoundingClientRect().bottom <= innerHeight && document.querySelector("[data-how-it-goes]").getBoundingClientRect().bottom <= Math.max(innerHeight, 760) + 40), "Join's in the first view, and how it goes under it");
   await looked(s, "who's playing");
+  await wait(3_000);
   await shot(s, "who");
   await tap(p, "[data-back]");
   ok(await there(p, "[data-door]"), "Back is the door");
@@ -677,6 +694,9 @@ RUN.who = async (T) => {
   await b.p.goto(`${T.site}/play#join-${t.event}`);
   await b.p.reload();
   ok(await there(b.p, '[data-page="who"]', 12_000), "the game's own link asks too");
+  await there(b.p, '[data-into="Bears at Falcons"]');
+  await wait(7_500);
+  await shot(b, "who-told");
   const quick = /As (Quick \w+)/.exec(await text(b.p, '[data-bar="who-go"]'))?.[1];
   await tap(b.p, '[data-bar="who-go"]');
   ok(await there(b.p, "[data-open-lobby]", 12_000), "no name's fine");
@@ -690,6 +710,21 @@ RUN.who = async (T) => {
   ok(await there(c.p, '[data-page="who"]'), "somebody new starting a room is asked");
   await tap(c.p, '[data-bar="who-go"]');
   ok(await there(c.p, "[data-start-room]"), "then which game");
+  // One that isn't on any more.
+  const d = await page(T, t, { name: null });
+  await d.p.goto(`${T.site}/play#join-401879999`);
+  await d.p.reload();
+  ok(await there(d.p, '[data-bar="over"]', 12_000), "over: it says so, with what's on");
+  await shot(d, "who-over");
+  await tap(d.p, '[data-bar="over"]');
+  ok(await there(d.p, "[data-door]"), "a tap away");
+  // A friends' room, by its own address.
+  const { phone: host, code } = await openRoom(T.r, { mode: "live", game: { ...t.game, starts: Date.now() - 60_000 } });
+  const e = await page(T, t, { name: null, at: `/${code}` });
+  ok((await there(e.p, '[data-page="who"] [data-who-is-in="1"]', 12_000)) && new RegExp(`${host.name}’s room, 1 here`).test(await text(e.p, "[data-into]")), "a friends' room's link says whose it is", await text(e.p, "main"));
+  await shot(e, "who-friends");
+  await tap(e.p, '[data-bar="join"]');
+  ok(await there(e.p, "[data-lobby]:not([data-door])", 15_000), "and in");
 };
 RUN.own = async (T) => {
   const t = tonight(20);
@@ -867,7 +902,84 @@ RUN.seats = async (T) => {
   ok(await there(s.p, "[data-start-room]"), "and the party's a tap away");
 };
 
-(async () => {
+/** Small enough to be filled. */
+const VARS = { letters: { HOLDS: "6" } };
+RUN.letters = async (T) => {
+  const t = tonight(-14);
+  const desk = (m) => fetch(`${T.r.url}/desk`, { method: "POST", headers: { authorization: `Bearer ${KEY}` }, body: JSON.stringify(m) }).then((r) => r.json());
+  const all = [];
+  for (let i = 0; i < 3; i++) all.push(await guest(T, i).lobby(t.game));
+  const A = all[0].s.meta.letters;
+  const at = (s) => new URL(s.p.url()).pathname.slice(1);
+  const s = await page(T, t, { at: `/${A}` });
+  ok(await there(s.p, '[data-open-lobby="4"]', 15_000), "a friend's link is straight in where they are");
+  ok(at(s) === A && (await s.p.locator("[data-letters-small]").getAttribute("data-letters-small")) === A, "which says its letters", s.p.url());
+  await there(s.p, "[data-trivia]", 15_000);
+  await shot(s, "letters-in");
+  await looked(s, "in by its letters");
+  await s.p.evaluate(() => (navigator.share = async (x) => void (window.__sent = x)));
+  await tap(s.p, "[data-send-lobby]");
+  const sent = await s.p.evaluate(() => window.__sent);
+  ok(sent?.url === `https://gameyourshow.com/${A}` && sent.text.includes(A), "Send is this very one", JSON.stringify(sent));
+  await tap(s.p, "[data-letters-small]");
+  ok(await there(s.p, `[data-code-large="${A}"]`), "and large, at a tap");
+  await shot(s, "letters-large");
+  await s.p.keyboard.press("Escape");
+  await s.p.reload();
+  ok(await there(s.p, '[data-open-lobby="4"]', 15_000), "a reload's the same seat");
+  for (let i = 3; i < 6; i++) all.push(await guest(T, i).lobby(t.game));
+  const other = all.find((p) => p.id !== all[0].id);
+  const B = other.s.meta.letters;
+  ok(!!B && B !== A, "six in, and the page puts the next in another", B);
+  // Typed at the door: what they are, then in.
+  const u = await page(T, t, { name: "Kim" });
+  await u.p.locator("[data-code-box]").fill(B.toLowerCase());
+  ok(await there(u.p, `[data-found="${B}"] [data-bar="join"]`), "typed at the door, there's what they are");
+  ok(/Public, 1 here/.test(await text(u.p, `[data-found="${B}"]`)) && !(await u.p.content()).includes(other.name), "how many, and nobody's name");
+  await shot(u, "letters-typed");
+  await looked(u, "typed");
+  await tap(u.p, '[data-bar="join"]');
+  ok(await there(u.p, '[data-open-lobby="2"]', 15_000), "and in with them");
+  ok(at(u) === B, "at its own address");
+  await tap(u.p, "[data-leave]");
+  ok(await there(u.p, "[data-door]", 12_000), "out, to the door");
+  // In one, and a friend sends another's.
+  await s.p.goto(`${T.site}/${B}`);
+  ok(await there(s.p, '[data-card="moved"]', 15_000), "in one, and another's letters: it's said");
+  ok((await text(s.p, '[data-card="moved"]')).includes(A) && at(s) === B, "which one it is, and which it was", await text(s.p, '[data-card="moved"]'));
+  await wait(500);
+  await shot(s, "letters-moved");
+  await tap(s.p, '[data-btn="moved-back"]');
+  ok((await there(s.p, `[data-letters-small="${A}"]`, 15_000)) && at(s) === A, "and back in the first at a tap", s.p.url());
+  // Twelve by its letters, and no more.
+  for (let i = 10; i < 19; i++) await guest(T, i).letters(A);
+  const v = await page(T, t, { name: "Dev", at: `/${A}` });
+  ok(await there(v.p, "[data-page='It’s full']", 15_000), "full by its letters says so");
+  await shot(v, "letters-full");
+  await tap(v.p, '[data-bar="act"]');
+  ok(await there(v.p, "[data-open-lobby]", 15_000), "and another of the same game's a tap away");
+  ok(at(v) !== A && /^[B-Z]{4}$/.test(at(v)), "with its own letters", v.p.url());
+  const w = await page(T, t, { name: null, at: `/${B}` });
+  ok(await there(w.p, '[data-page="who"] [data-who-is-in]:not([data-who-is-in=""]):not([data-who-is-in="0"])', 15_000), "somebody new's asked who they are, and told who's in it", await text(w.p, "[data-into]"));
+  ok(/(1 person|\d people) and (a bot|\d bots) in it/.test(await text(w.p, "[data-into]")) && !(await text(w.p, "[data-into]")).includes(other.name), "how many, and nobody's name", await text(w.p, "[data-into]"));
+  await shot(w, "letters-who");
+  await looked(w, "somebody new");
+  await tap(w.p, '[data-bar="who-go"]');
+  ok(await there(w.p, `[data-letters-small="${B}"]`, 15_000), "and in");
+  await desk({ do: "shut", id: all[0].id });
+  // (What letters find is a quarter of a minute old at most.)
+  await wait(16_000);
+  const x = await page(T, t, { name: "Mo", at: `/${A}` });
+  ok(await there(x.p, "[data-page='That one’s over']", 15_000), "over says so");
+  await there(x.p, '[data-bar="act"]');
+  await shot(x, "letters-over");
+  await looked(x, "over");
+  await tap(x.p, '[data-bar="act"]');
+  ok(await there(x.p, "[data-open-lobby]", 15_000), "with what's on a tap away");
+};
+
+module.exports = { tonight, guest };
+if (require.main === module) (async () => {
   // The numbers for the recorded game, as they were before it.
   const { event } = tonight(0);
   const own = path.resolve(arg("dir", ".play"), "_");
@@ -877,7 +989,7 @@ RUN.seats = async (T) => {
     if (!parts.length) continue;
     // Each on rooms of its own: a lobby's a game's, and these are all of one game.
     for (const part of parts) {
-      const { T, r, page: p } = await stage([], vars);
+      const { T, r, page: p } = await stage([], { ...vars, ...VARS[part] });
       try {
         console.log(part);
         await RUN[part](T).catch((e) => ok(false, `${part} ran to its end`, String(e.stack ?? e).split("\n").slice(0, 4).join(" ") + (T.last ? ` ${T.last.errors.slice(-4).join(" / ")} at ${T.last.p.url()}` : "")));

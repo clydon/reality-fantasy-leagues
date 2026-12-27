@@ -10,6 +10,7 @@
 //   const p = await new Phone(r, { ip: "10.0.0.2", name: "Priya" }).join(code);
 //   p.send({ k: "say", x: "Hi" });  p.s (what it's been told, put together);  p.got (every message, as text);  await p.until((s) => s.meta.started)
 //   await new Phone(r).lobby(game)                         into a game's public lobby: rooms({ vars: { LOBBIES: "yes" } })
+//   await new Phone(r).letters("KQRM")                     into a public lobby by its letters (p.s.meta.letters)
 //   p.drop() (the connection's gone);  await p.join(code) (the same phone again)
 //
 // Needs `npm install` in rooms/ once, or WRANGLER=<another checkout's rooms/node_modules/wrangler/bin/wrangler.js>. Reads and writes nothing of the app's.
@@ -119,6 +120,13 @@ class Phone {
   /** Into a game's public lobby (the rooms with LOBBIES on): a seat, and in. `why` is said where there's none. */
   async lobby(game, more = {}) {
     const { id, why } = await (await this.r.ask("/seat", { ip: this.ip, method: "POST", body: JSON.stringify({ game, key: this.key }) })).json();
+    this.id = id;
+    this.why = why;
+    return id ? this.join(id, more) : this;
+  }
+  /** The same by its letters. */
+  async letters(letters, more = {}) {
+    const { id, why } = await (await this.r.ask("/seat", { ip: this.ip, method: "POST", body: JSON.stringify({ letters, key: this.key }) })).json();
     this.id = id;
     this.why = why;
     return id ? this.join(id, more) : this;

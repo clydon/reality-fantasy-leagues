@@ -57,7 +57,7 @@ export function StartThis({ base, event, game, none, me, here, onMe, onAgain, on
       usedRoom();
       return onRoom(code);
     }
-    if (is && is.why !== "none") return setWhy(is.why);
+    if (is && "why" in is && is.why !== "none") return setWhy(is.why);
     if (code) {
       writeRoom(code, { own: false });
       setClosed(true);
