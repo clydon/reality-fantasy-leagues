@@ -15,7 +15,7 @@ import { DurableObject } from "cloudflare:workers";
 import { codeFrom, codeOk } from "./filter";
 import { meaningOf } from "./meaning";
 import type { Lobbies as Hall } from "./lobbies";
-import { CLOSED, FULL, isLobby, type GameOn, type Lobbies as Door, type Spent } from "./protocol";
+import { CLOSED, FANS, FULL, isLobby, type GameOn, type Lobbies as Door, type Spent, type Want } from "./protocol";
 import { Room, type Conn, type RoomState } from "./room";
 
 export interface Env {
@@ -123,6 +123,7 @@ export class RoomObject extends DurableObject<Env> {
       random: Math.random,
     });
     r.reads = !!this.env.OPENAI_KEY;
+    r.fans = !!this.env.DESK_KEY;
     return r;
   }
 
@@ -166,13 +167,34 @@ export class RoomObject extends DurableObject<Env> {
     this.write(Date.now());
     return true;
   }
-  /** What Reddit made of the last few plays (POST /said). */
-  async said(items: Parameters<Room["said"]>[0], stream?: unknown): Promise<void> {
-    if (!this.room?.public) return;
+  /** What Reddit made of the last few plays (POST /said). A private room says what it wants of the next, so nobody has to ask it; null, and it's done with. */
+  async said(items: Parameters<Room["said"]>[0], stream?: unknown): Promise<Want | null> {
+    const r = this.room;
+    if (!r) return null;
     const now = Date.now();
     this.busy(now);
-    this.room.said(items, now, stream);
+    const want = r.wants(now);
+    if (r.public || want) r.said(items, now, stream);
+    if (!r.public) r.s.hall = want ?? undefined;
     await this.after(true);
+    return want;
+  }
+  /** What a private room wants of Reddit, to the front desk: as the first of them wants any, or more; as the last one stops; and once in a while, or it's taken to have gone. By this object's own
+   *  id, which nobody can join by, or read its letters from. */
+  private tellWants(now: number, over = false) {
+    const r = this.room!;
+    if (r.public || !r.fans) return;
+    const want = over ? null : r.wants(now);
+    const had = r.s.hall && r.s.hall.till > now ? r.s.hall : null;
+    if (want ? had && want.level <= had.level && (had.till - now > FANS.renew || want.till - had.till < FANS.renew / 3) : !had) return;
+    r.s.hall = want ?? undefined;
+    r.dirty.add("hall");
+    this.ctx.waitUntil(
+      this.env.HALL.get(this.env.HALL.idFromName("hall"))
+        .asks(r.s.meta.game.event, this.ctx.id.toString(), want)
+        // Not told: it's said again with the next thing anybody here does.
+        .catch(() => void (this.room === r && (r.s.hall = want ? undefined : { level: 1, till: now + FANS.stays })))
+    );
   }
   async shut(): Promise<void> {
     if (this.room?.public) await this.over();
@@ -279,6 +301,7 @@ export class RoomObject extends DurableObject<Env> {
   private async over() {
     const used = this.room!.used && !this.room!.public;
     this.tellHall(Date.now(), true);
+    this.tellWants(Date.now(), true);
     for (const ws of this.ctx.getWebSockets()) ws.close(4002, "");
     this.room = null;
     if (this.wait) clearTimeout(this.wait.id);
@@ -297,6 +320,7 @@ export class RoomObject extends DurableObject<Env> {
       if (now && (now.who !== had.who || now.ask !== had.ask)) ws.serializeAttachment(now);
     }
     const now = Date.now();
+    this.tellWants(now);
     if (at || r.urgent || now - this.flushedAt >= GATHER_MS) this.send(now);
     else if (!this.timer && (r.waiting || r.dirty.size)) {
       this.timer = true;

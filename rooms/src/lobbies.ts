@@ -2,7 +2,7 @@
 // says how many are in each. A lobby itself is a room like any other (room.ts, `public`), made as the first person joins its game: nothing's here for a
 // game nobody's joined. It also holds the day: strangers may have a share of what Cloudflare gives for nothing, and friends' parties always have the rest.
 import { DurableObject } from "cloudflare:workers";
-import { LOBBY, type Desk, type GameOn, type Lobbies as Door, type Note, type Spent, type Trouble } from "./protocol";
+import { FANS, LOBBY, type Desk, type GameOn, type Lobbies as Door, type Note, type Reddit, type Spent, type Trouble, type Want } from "./protocol";
 import { mark, type Env, type RoomObject } from "./worker";
 
 interface Kept {
@@ -36,6 +36,23 @@ interface Day {
   /** Lobbies made as each connection came in. */
   by: Record<string, number>;
 }
+/** A private room somebody wants Reddit in (worker.ts `tellWants`): its object's own id, and never its letters. In no list anybody's shown: our server's told the games, and no page is told a thing. */
+interface Asks extends Want {
+  id: string;
+  event: string;
+  /** The last of `recent` it's been given. */
+  n: number;
+  /** Its `till` as it was written down. */
+  wrote: number;
+}
+interface Item {
+  p: string;
+  big?: boolean;
+  all: Reddit[];
+}
+/** A game's newest comments, kept here for a private room that's just begun to ask, and so that one's woken only for what somebody in it would see. */
+const RECENT = { most: 12, for: 10 * 60_000 };
+const ASKS_MOST = 1_000;
 /** Kept this long, and this many of them at most. Whoever's silenced is for the night. */
 const REPORTS_KEPT = 14 * 86_400_000;
 const REPORTS_MOST = 200;
@@ -87,6 +104,9 @@ export class Lobbies extends DurableObject<Env> {
   private trouble: Told[];
   /** Whoever's silenced tonight, by their connection. */
   private quiet: Record<string, number>;
+  private asked: Asks[];
+  private readonly recent = new Map<string, { n: number; t: number; x: Item }[]>();
+  private n = 0;
   /** One at a time for a game: two people at the same second are in the same lobby. */
   private readonly line = new Map<string, Promise<unknown>>();
 
@@ -98,6 +118,9 @@ export class Lobbies extends DurableObject<Env> {
     this.day = kv.get<Day>("day") ?? this.fresh(Date.now());
     this.trouble = kv.get<Told[]>("trouble") ?? [];
     this.quiet = kv.get<Record<string, number>>("quiet") ?? {};
+    this.asked = kv.get<Asks[]>("asks") ?? [];
+    // Higher than any it gave before it was last put away.
+    this.n = Date.now() * 1_000;
     this.salt = kv.get<string>("salt") ?? "";
     if (!this.salt) kv.put("salt", (this.salt = crypto.randomUUID()));
   }
@@ -194,8 +217,45 @@ export class Lobbies extends DurableObject<Env> {
   async said(event: string, items: unknown[], stream?: unknown): Promise<number> {
     this.tidy(Date.now());
     const to = this.open ? this.all.filter((x) => x.event === event && (x.near ?? x.n) > 0 && !x.closes) : [];
-    await Promise.all(to.map((x) => this.room(x.id).said(items as Parameters<RoomObject["said"]>[0], stream).catch(() => {})));
+    await Promise.all([...to.map((x) => this.room(x.id).said(items as Parameters<RoomObject["said"]>[0], stream).catch(() => {})), this.saidAsked(event, items, stream)]);
+    // (The public ones. That there are any others isn't said to anybody, our own server among them.)
     return to.length;
+  }
+
+  // ---- private rooms that want Reddit ----
+
+  /** One does, or more of it, or for longer; or none any more. Not counted against what public lobbies may have: `used` is anybody's to read. */
+  asks(event: string, id: string, want: Want | null) {
+    const had = this.asked.find((x) => x.id === id);
+    this.asked = this.asked.filter((x) => x !== had && x.till > Date.now()).slice(-ASKS_MOST);
+    if (want) this.asked.push({ id, event, ...want, n: had?.n ?? 0, wrote: want.till });
+    if (had || want) this.ctx.storage.kv.put("asks", this.asked);
+  }
+  /** What's new to each of them, if there's something in it that somebody there would see: it's asleep, and every wake is one of the day's requests and a row. */
+  private async saidAsked(event: string, items: unknown[], stream: unknown) {
+    const now = Date.now();
+    const had = (this.recent.get(event) ?? []).filter((r) => now - r.t < RECENT.for);
+    for (const x of items as Item[]) if (typeof x?.p === "string" && Array.isArray(x.all) && !had.some((r) => r.x.p === x.p)) had.push({ n: ++this.n, t: now, x });
+    this.recent.set(event, had.slice(-RECENT.most));
+    for (const [k, all] of this.recent) if (!all.some((r) => now - r.t < RECENT.for)) this.recent.delete(k);
+    let write = false;
+    await Promise.all(
+      this.asked.filter((x) => x.event === event && x.till > now).map(async (x) => {
+        const news = (this.recent.get(event) ?? []).filter((r) => r.n > x.n);
+        const said = x.level === 3 && Array.isArray(stream) && stream.length > 0;
+        if (!said && !news.some((r) => x.level > 1 || r.x.all.some((c) => c && !c.unliked))) return;
+        x.n = news.at(-1)?.n ?? x.n;
+        const want = await this.env.ROOMS.get(this.env.ROOMS.idFromString(x.id)).said(news.map((r) => r.x), said ? stream : undefined).catch(() => undefined);
+        // Not answering: it's tried with the next, till its time's up.
+        if (want === undefined) return;
+        if (!want) this.asked = this.asked.filter((y) => y !== x);
+        write ||= !want || want.level !== x.level || want.till - x.wrote > FANS.renew;
+        if (want) Object.assign(x, want);
+      })
+    );
+    if (!write) return;
+    for (const x of this.asked) x.wrote = x.till;
+    this.ctx.storage.kv.put("asks", this.asked);
   }
 
   /** Trouble in one: kept for the desk, and whoever's silenced is in the next one too. */
@@ -253,6 +313,8 @@ export class Lobbies extends DurableObject<Env> {
       trouble: [...this.trouble].reverse().map((x) => (({ mark: _, quieted: __, ...rest }) => (void _, void __, { ...rest, ...(this.silenced(x, now) && { silenced: true }) }))(x)),
       used: usedOf(this.day.spent, this.all, this.day.asked),
       reads: !!this.env.OPENAI_KEY,
+      // Whether public lobbies are on or off, or used up for the day.
+      ...(m.do === "games" && { asks: [...new Set(this.asked.filter((x) => x.till > now).map((x) => x.event))].sort() }),
     };
   }
   /** Whether nobody hears whoever it's about: by their connection, which is them in the next lobby too; or by what was last done about it. */

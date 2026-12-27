@@ -7,14 +7,16 @@ import type { EspnSummary, Play, TeamSport } from "@/lib/sports/sport";
 import { openNow, roomsAddress } from "./lobbies";
 import type { RedditComment } from "./reddit";
 
-// What Reddit made of a play, in a public lobby with few in it (the user, 2026-12-25: one comment a play at the most, hung under the play it's about, from
+// What Reddit made of a play, in a public lobby with few in it, and in a private room where somebody wants it (the user, 2026-12-25: one comment a play at the most, hung under the play it's about, from
 // either team's subreddit; on a score one from each side, and since 2026-12-26 on a turnover or a missed kick too). **What's been upvoted comes first** (the
 // user, 2026-12-26: "Definitely prioritize upvoted comments (I know when live it might be comments with 2+)"), and each phone keeps to as much of it as it
 // was asked to (src/play/room/fans.ts): so one that too few have is said to be that. Beside what's hung on a play goes the fans' own stream, for whoever asks for all of it (the same day). A phone can't read Reddit, so this machine does, once a game whoever's in its lobby: the two
 // teams' game threads, by the couches' own reader (reddit.ts, which keeps one read a thread for everybody), and the plays by the live route's own poller.
 // It picks, and the rooms pass on what it picked (rooms/src/room.ts `said`), so every phone has the same one, each at its own television's time.
 //
-// Only for a game whose lobby has somebody in it, GAMES_MOST at most, every EVERY_MS: two asks of Reddit and one of ESPN a game each time, none of them
+// A private room's is the same read of the same game: this machine's told which games, by our key, and never that it's a private room, how many there are or who's in one (lobbies.ts openNow).
+//
+// Only for a game whose lobby has somebody in it, or that's asked for in a private room, GAMES_MOST at most and the public ones first, every EVERY_MS: two asks of Reddit and one of ESPN a game each time, none of them
 // more than a couch watching it already costs. With Reddit away there are just none, and nothing says so.
 
 const EVERY_MS = 30_000;

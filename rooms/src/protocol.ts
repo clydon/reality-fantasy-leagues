@@ -217,6 +217,8 @@ export interface Meta {
   holds?: number;
   /** Open to anybody: no host, no letters, and it starts itself. */
   public?: true;
+  /** A private room on a live game that can be told what Reddit makes of it. Not said by one from before it could: the page has no button for it there. */
+  fans?: true;
   /** Its game's over, and this is when it closes. */
   closes?: number;
   /** When it starts, on every phone (a moment still to come while it counts down). */
@@ -263,9 +265,20 @@ export interface Asker {
   why: "new" | "many" | "back";
 }
 
+/** How much of Reddit a phone in a private room is asking for: none; what enough of its fans have upvoted; one a play; and their own stream too (src/play/room/fans.ts). */
+export type Fan = 0 | 1 | 2 | 3;
+/** What a private room asks for of it is good for `stays`, and asked again with this much of that left (`renew`), so one that fell over is forgotten; somebody whose phone's been put away counts
+ *  for `away`, in case they're only getting a drink. */
+export const FANS = { stays: 45 * 60_000, renew: 15 * 60_000, away: 10 * 60_000 };
+/** What the front desk's told of it: how much, and till when. */
+export interface Want {
+  level: Exclude<Fan, 0>;
+  till: number;
+}
+
 /** Phone to room. */
 export type In =
-  | { k: "join"; key: string; name: string; /** A page from before faces sends an animal in its place. */ face?: string; animal?: string; colour: string; auto?: boolean }
+  | { k: "join"; key: string; name: string; /** A page from before faces sends an animal in its place. */ face?: string; animal?: string; colour: string; auto?: boolean; /** A private room's: what this phone's asking for of Reddit. */ fans?: Fan }
   /** The host's; in a public lobby, anybody's: their plays say the game's begun. */
   | { k: "start"; list?: { body: Body; after: number; quick: number }[]; tail?: number }
   | { k: "q"; body: Body; first?: boolean }
@@ -275,6 +288,8 @@ export type In =
   | { k: "down" }
   | { k: "away"; on: boolean }
   | { k: "behind"; s: number }
+  /** That, changed. */
+  | { k: "fans"; on: Fan }
   | { k: "set"; door?: Door; type?: boolean; climb?: boolean; quiz?: boolean }
   | { k: "quiz"; ids: string[] }
   | { k: "t"; n: number; a: 0 | 1 }
@@ -397,6 +412,9 @@ export interface Desk {
   used: number;
   /** OpenAI's read of a line is asked for as well as the filter's (meaning.ts). Not said by the rooms from before it. */
   reads?: boolean;
+  /** Only where our server asks which games to read for (`do: "games"`), and never on the desk's own page: those somebody in a private room wants Reddit for. The games and no more: not how many
+   *  rooms, nor which, nor who. */
+  asks?: string[];
 }
 
 /** Why a socket was closed for good (the rest are tried again). */

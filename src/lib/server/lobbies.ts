@@ -43,16 +43,18 @@ function noted(n: number | undefined) {
   for (const at of [70, 90, 100]) if (was < at && used.most >= at) console.warn(`[lobbies] ${at}% of today's share used`);
 }
 /** The games with somebody in their lobby this moment, playing or only watching (somebody who let three questions go by was nobody, and the comments stopped for them: 2026-12-26), the fullest first, for lobby-reddit.ts: by our key, since what the doors are told is up to a minute old while
- *  they're quiet, and somebody who's just walked into the first is who it's for. None with the rooms off, or not answering. */
+ *  they're quiet, and somebody who's just walked into the first is who it's for. After them the games somebody in a private room wants it for, which is all this machine's ever told of those:
+ *  `here` is 0. (Rooms from before there were any take `games` for a look, and say nothing of them.) None with the rooms off, or not answering. */
 export async function openNow(base: string, key: string): Promise<{ event: string; here: number }[]> {
   if (!(await roomsOn())) return [];
-  const r = await fetch(`${base}/desk`, { method: "POST", headers: { authorization: `Bearer ${key}` }, body: JSON.stringify({ do: "look" }), cache: "no-store", signal: AbortSignal.timeout(8_000) });
+  const r = await fetch(`${base}/desk`, { method: "POST", headers: { authorization: `Bearer ${key}` }, body: JSON.stringify({ do: "games" }), cache: "no-store", signal: AbortSignal.timeout(8_000) });
   if (!r.ok) throw new Error(`the rooms said ${r.status}`);
   const x = (await r.json()) as Desk;
   noted(x.used);
   const here = new Map<string, number>();
   for (const l of x.on ? x.lobbies : []) if (/^\d{6,12}$/.test(l.event) && (l.near ?? l.n) > 0 && !l.closes) here.set(l.event, (here.get(l.event) ?? 0) + (l.near ?? l.n));
-  return [...here].map(([event, n]) => ({ event, here: n })).sort((a, b) => b.here - a.here);
+  const more = (Array.isArray(x.asks) ? x.asks : []).filter((event) => /^\d{6,12}$/.test(event) && !here.has(event));
+  return [...[...here].map(([event, n]) => ({ event, here: n })).sort((a, b) => b.here - a.here), ...more.map((event) => ({ event, here: 0 }))];
 }
 
 let kept: { is: LobbiesNow; till: number } | null = null;

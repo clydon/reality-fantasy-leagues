@@ -377,7 +377,31 @@ Asking whether anybody's in one: 720 times a day with no football on, as before,
 
 `LOBBY_REDDIT=off` in the site's settings stops it. With Reddit away there are none, and nothing says so.
 
-**A private party has none, and no button.** What it would take is in "Reddit in a party", below.
+#### Reddit in a private room
+
+> The user, 2026-12-26: "easier to understand if we keep it extremely consistent". So it's on to start with, Best ones, and the same button, as in a public room and the couch's own watch along.
+
+On a live game only. A room's told while somebody in it would show it, and never otherwise.
+
+- **A phone says what it wants** as it joins (`fans`: 1 best, 2 every play, 3 all; `wantOf` in `src/play/room/fans.ts`), and again as it's changed. Whose it is goes to nobody else in the room.
+- **The room tells the hall** as the first of them wants any, and as the last one stops (`rooms/src/worker.ts` `tellWants`): its game, how much and till when, by its object's own id. Never its letters, a name or a
+  connection. It's good for 45 minutes and told again with 15 left, so one that fell over is forgotten; phones all put away count for ten minutes.
+- **Our server's told the games and nothing else:** `POST /desk` with `do: "games"`, by our key, adds `asks: ["401873137"]`. Two such rooms on a game are the same as one, the desk's own page never has it, and
+  `POST /said` still answers how many public rooms there were. Public games come first of the eight.
+- **The hall wakes a room only for what somebody there would see** (`rooms/src/lobbies.ts` `saidAsked`). On Best ones that's a comment enough have upvoted; what it passed over goes along with the next. It keeps a game's last twelve for ten minutes, so a room that's
+  just started has some.
+- **It isn't tied to the public switch,** nor to what public rooms may have of the day: it's the friends' share. `LOBBY_REDDIT=off` stops both.
+
+What it takes, by `party-cost.js --reddit`: an hour of six friends with a comment every minute, two in three of them liked (a real game has about a hundred in three and a half hours).
+
+| Everybody's on | Requests, an hour | Times woken | Ten such rooms, a game each of 3½ hours | Of that, Reddit's |
+|---|---|---|---|---|
+| Off | 421 | 0 | 14,700 | 0 |
+| **Best ones** | 456 | 34 | **16,000** | 1,200 |
+| Every play | 483 | 51 | 16,900 | 2,200 |
+| All | 533 | 101 | 18,700 | 3,900 |
+
+Rows go from 16,200 to 17,600 on Best ones and 20,100 on All. Friends always have 40,000 requests and 55,000 rows of the 100,000 of each.
 
 ### Numbers, for whoever wants them
 
@@ -923,14 +947,7 @@ type in a public room, and never that they're signed in or have games. *Cloudfla
 
 ### Reddit in a party
 
-The couch's own control, on the talk's edge: Off, A few, All, a switch for each thread, Add a thread. **It starts off:** twelve friends fill a talk that four don't. **Only somebody signed in has it.** Reddit refuses a page that isn't its own (asked from a phone's browser on 2026-12-22: 403, and
-no leave for other pages), so a guest's phone can't read it, and ours reading it for them is our server working for people with no account. Nothing on a guest's phone says there's something they haven't got. A thread the host adds is for everyone in the room with an
-account, a thread anybody else adds is for their own phone, and both wait for your TV.
-
-**How it could be fed (found 2026-12-26, not built).** The public rooms' way has three things a private one lacks: our server knows which games have a room (`lobbies.ts` keeps the list; a private room's is known to nobody, on
-purpose), the list hands it to each of them, and the room takes it only when it's public (`room.ts` `said`). So: a private room of a live NFL game would say so to the same list as it starts and ends, by its game and never its letters;
-our server's one read a game would go to those as well; and the room would take it. It asks nothing more of Reddit for a game that has a public room too. It costs a wake of each room for each comment, about 100 a game, against the 1,500 to 2,500
-messages a full one is already. It'd start off, as above, and the first line above (only somebody signed in has it) is the user's to change: the public rooms have since given it to guests.
+Built 2026-12-26 for a live NFL game: "Reddit in a private room", above. What was drawn here before it (off to start with, only for somebody signed in, a thread of your own added) gave way to its being one thing everywhere.
 
 ## What it costs
 

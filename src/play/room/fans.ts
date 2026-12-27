@@ -1,7 +1,7 @@
 // What this phone hears of Reddit (docs/PLAN-guests.md, "Reddit, a play at a time"): whose fans, and how often. The room has the same comments for everybody, one a play at the most and one
 // from each side on a big one, and beside them the fans' own stream (src/lib/server/lobby-reddit.ts picks them all); this is only what's shown of it here, so a change is on the page at once and
 // nobody else's.
-import type { Reddit } from "../../../rooms/src/protocol";
+import type { Fan, Reddit } from "../../../rooms/src/protocol";
 
 /** What enough of them have upvoted; one for every play; and everything they're saying, each at its own moment (the user, 2026-12-26: "I rather best ones, every play, all"). */
 export type Often = "best" | "every" | "all";
@@ -25,6 +25,8 @@ export function turn(f: Fans, subs: readonly string[], sub: string, on: boolean)
   const ons = subs.filter((s) => (s === sub ? on : hearsSub(f, s)));
   return { off: [...f.off.filter((s) => !subs.includes(s)), ...subs.filter((s) => !ons.includes(s))], ...(!ons.length && { none: true }), often: f.often };
 }
+/** What a private room's told this phone would show: it's asked for there, since nobody's woken for what nobody wants. `subs`: this game's two, once they're known. */
+export const wantOf = (f: Fans, subs: readonly string[]): Fan => (f.none || (subs.length > 0 && !subs.some((s) => hearsSub(f, s))) ? 0 : f.often === "all" ? 3 : f.often === "every" ? 2 : 1);
 /** Whether this one's shown under its play. A room that doesn't say which were liked is taken to mean they were. */
 export const hears = (f: Fans, x: Reddit) => hearsSub(f, x.sub) && (f.often !== "best" || !x.unliked);
 /** Whether this phone's on the fans' own stream. */

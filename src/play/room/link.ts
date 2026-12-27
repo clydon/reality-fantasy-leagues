@@ -1,7 +1,7 @@
 // The phone's line to its room (docs/PLAN-guests.md, "How it runs"; the room itself: rooms/src/room.ts): joined, dropped and joined again, what's
 // been told put together, and the room's clock. It decides nothing, and it's the only thing on this page that speaks to the room: about twenty
 // messages (rooms/src/protocol.ts In), with nowhere to put anything else.
-import { CLOSED, isLobby, SAY_EVERY_MS, STREAM, TEXT_MAX, type Asker, type Body, type Call, type Found, type GameOn, type In, type Line, type Lobbies, type Meta, type No, type Out, type Picks, type Quiz, type Reddit, type Vote, type Who } from "../../../rooms/src/protocol";
+import { CLOSED, isLobby, SAY_EVERY_MS, STREAM, TEXT_MAX, type Asker, type Body, type Call, type Fan, type Found, type GameOn, type In, type Line, type Lobbies, type Meta, type No, type Out, type Picks, type Quiz, type Reddit, type Vote, type Who } from "../../../rooms/src/protocol";
 import { faceFrom } from "../../lib/faces";
 import { asSaid, HELD_MOST } from "./emoji";
 
@@ -123,6 +123,8 @@ export class RoomLink {
   held: string[] = [];
   /** The fans' own stream is on this phone's page (fans.ts onAll). Till it is, what comes of it is put by and nothing's drawn for it. */
   private all = false;
+  private fans: Fan = 0;
+  private askedFans: Fan = 0;
   /** When a line of yours last went (this phone's steady clock), and the emoji in it if that's what it was, till the room's word on it is in. */
   private went = -Infinity;
   private tapped: string[] | null = null;
@@ -183,6 +185,16 @@ export class RoomLink {
   hearAll(on: boolean) {
     this.all = on;
   }
+  /** What this phone would show of Reddit, for a private room, which is only told of any while somebody in it would. It goes with each joining, and by itself as it's changed. */
+  wantFans(x: Fan) {
+    this.fans = x;
+    this.askFans();
+  }
+  private askFans() {
+    // (A room from before there was any for it doesn't say `fans`, and isn't asked.)
+    if (this.fans === this.askedFans || this.way !== "in" || !this.s.meta?.fans) return;
+    if (this.send({ k: "fans", on: this.fans })) this.askedFans = this.fans;
+  }
   /** Typing again: what was wrong with the last one has been read. */
   seenNo() {
     if (this.no?.k !== "say") return;
@@ -209,7 +221,9 @@ export class RoomLink {
     this.onChange?.();
   }
   private join() {
-    if (this.ws?.readyState === 1) this.ws.send(JSON.stringify({ k: "join", ...this.who } satisfies In));
+    if (this.ws?.readyState !== 1) return;
+    this.askedFans = this.fans;
+    this.ws.send(JSON.stringify({ k: "join", ...this.who, ...(this.fans && { fans: this.fans }) } satisfies In));
   }
   private connect() {
     if (this.timer) clearTimeout(this.timer);
@@ -284,6 +298,7 @@ export class RoomLink {
       this.no = null;
       if (this.away) this.send(this.away);
       this.away = null;
+      this.askFans();
       this.catchUp();
     }
     if (!this.all && Object.keys(o).every((k) => k === "now" || k === "fans")) return;

@@ -8,6 +8,8 @@
 //   door     every game on tonight, the nearest large, who's in it, and no score; the letters still first and still work
 //   own      a private room by its game's own link (/play#start-<event>): the address opens none; a tap of ours opens one, and one only, by a reload, Back and Forward or asking again; somebody on
 //            another phone by what's sent; out to everybody and back into it; closed; and no rooms left, no signal, no such game
+//   private  Reddit in a private room: its button there from the start, lit; a comment under its play, on both phones; off on both, the rooms are told and nothing more comes; and a room
+//            that can't be told has no button
 //   alone    the first in: four bots, trivia, and the second takes a bot's place; close it and open it, the same seat
 //   along    the five to play along with: each opened, picked, seen in the row; nobody else's till it begins
 //   crowd    sixty-four of them before it starts, on a phone of each size
@@ -30,7 +32,7 @@ const { subredditOf } = jiti("../../src/lib/sports/subreddits.ts");
 
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
-const PARTS = (args.find((a) => !a.startsWith("--")) ?? "off,door,own,alone,along,crowd,live,talk,foot,numbers,seats,end").split(",");
+const PARTS = (args.find((a) => !a.startsWith("--")) ?? "off,door,own,private,alone,along,crowd,live,talk,foot,numbers,seats,end").split(",");
 const SHOTS = arg("shots", null) && path.resolve(arg("shots"));
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 const [W, H] = arg("size", "412x760").split("x").map(Number);
@@ -646,6 +648,57 @@ RUN.own = async (T) => {
   await tap(p, "[data-bar='act']");
   ok(await there(p, "[data-lobby][data-host]", 15_000), "and then it opens", wrong.join("; "));
   ok(wrong.length <= 1, "one wrong guess at the most in all of that", wrong.join("; "));
+};
+RUN.private = async (T) => {
+  const t = tonight(24);
+  const s = await page(T, t);
+  await s.p.evaluate((e) => localStorage.setItem("gys.start", JSON.stringify([e, Date.now()])), t.event);
+  await s.p.goto(`${T.site}/play#start-${t.event}`);
+  ok(await there(s.p, "[data-lobby][data-host]", 15_000), "a private room");
+  const code = await s.p.locator("[data-letters], [data-letters-small]").first().evaluate((e) => e.dataset.letters ?? e.dataset.lettersSmall);
+  const mo = await page(T, t, { name: "Mo" });
+  await mo.p.goto(`${T.site}/${code}`);
+  await mo.p.waitForSelector('[data-door="found"] [data-bar="join"]:not([disabled])', { timeout: 15_000 });
+  await mo.p.locator("[data-name]").first().fill("Mo");
+  await tap(mo.p, '[data-bar="join"]');
+  await there(mo.p, "[data-lobby]", 12_000);
+  await s.p.waitForSelector('[data-bar="start"]:not([disabled])', { timeout: 25_000 });
+  await tap(s.p, '[data-bar="start"]');
+  for (const x of [s, mo]) {
+    ok(await there(x.p, "[data-watch-along]", 25_000), "it's on");
+    if (await there(x.p, 'button:has-text("Cable")', 12_000)) await tap(x.p, 'button:has-text("Cable")');
+    ok(await there(x.p, '[data-fans="on"]', 5_000), "with Reddit's button, lit");
+  }
+  const ours = (at, body) => fetch(`${T.r.url}${at}`, { method: "POST", headers: { authorization: `Bearer ${KEY}` }, body: JSON.stringify(body) }).then((r) => r.json());
+  const asks = async () => (await ours("/desk", { do: "games" })).asks.join();
+  ok((await asks()) === t.event, "our server's told the game", await asks());
+  // Past the first question, where there's most of the night.
+  await s.p.waitForSelector("[data-ask]", { timeout: 30_000 }).catch(() => {});
+  await s.p.waitForSelector("[data-ask]", { state: "detached", timeout: 60_000 }).catch(() => {});
+  await mo.p.locator("[data-foot] input, [data-foot] textarea").first().fill("How are they letting him walk in like that").catch(() => {});
+  await mo.p.keyboard.press("Enter");
+  const subs = Object.fromEntries(t.sides.map((x) => [x.id, subredditOf("football/nfl", x.abbr)]));
+  const words = ["How is he that open again", "This offense is fun again", "Somebody cover the middle, please", "Just hand it to him again"];
+  const items = (n) => t.plays.filter((p) => Date.parse(p.at) < Date.now() - 12_000 && p.team && !/timeout|penalty/.test(p.kind)).slice(-n).map((p, i) => ({ p: p.id, all: [t.sides[i % 2]].map((x) => ({ team: x.id, sub: subs[x.id], text: words[i % words.length], at: Date.now() - 9_000 })) }));
+  const said = await ours("/said", { event: t.event, items: items(4) });
+  ok(said.lobbies === 0, "and that nobody was told", JSON.stringify(said));
+  for (const x of [s, mo]) ok(await there(x.p, "[data-reddit]", 8_000), "a comment under its play");
+  await looked(s, "a private room with Reddit");
+  await s.p.evaluate(() => document.activeElement?.blur?.());
+  await shot(s, "private-reddit");
+  await tap(s.p, "[data-fans]");
+  await there(s.p, "[data-fans-menu]");
+  await shot(s, "private-reddit-menu");
+  await s.p.keyboard.press("Escape");
+  // Off on both, and it's off for the room.
+  for (const x of [s, mo]) {
+    if (!(await x.p.locator("[data-fans-menu]").count())) await tap(x.p, "[data-fans]");
+    await there(x.p, "[data-fans-menu]");
+    for (const k of [0, 1]) await tap(x.p, "[data-fans-of]", k), await wait(150);
+    ok((await x.p.locator('[data-fans="off"]').count()) === 1 && (await x.p.locator("[data-reddit]").count()) === 0, "off, and they're gone from the page");
+  }
+  await wait(700);
+  ok((await asks()) === "", "off on both: the game isn't asked for", await asks());
 };
 RUN.seats = async (T) => {
   const t = tonight(-14);
