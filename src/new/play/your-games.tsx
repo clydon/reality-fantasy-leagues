@@ -178,7 +178,17 @@ const SKELETON = (
   </div>
 );
 
-export function YourGames({ home, hub, couch }: { home: Home; hub: CouchHub | undefined; couch: Couch | null }) {
+/** The way to who's won, once anybody has. */
+export const WhosWon = ({ hub, className }: { hub: CouchHub | undefined; className: string }) =>
+  anyWon(hub) ? (
+    <NavLink href={`${paths.home}?page=won`} data-games-won className={`nd-press flex h-11 items-center gap-0.5 text-body-small font-bold text-muted-foreground ${FOCUS} ${className}`}>
+      Who’s won
+      <ChevronRight className="size-4" strokeWidth={2.5} aria-hidden />
+    </NavLink>
+  ) : null;
+
+/** `named`: the half over it says whose these are (ui/play-live.tsx), so nothing here does. */
+export function YourGames({ home, hub, couch, named = false }: { home: Home; hub: CouchHub | undefined; couch: Couch | null; named?: boolean }) {
   const now = useNow();
   // (Somebody who follows no sport and tapped a winner or two has nothing of it on Home, api/me/home: here is their way back to it.)
   const sporty = (home.sports !== false || !!hub?.games.some((g) => g.picks && !g.archived));
@@ -206,22 +216,19 @@ export function YourGames({ home, hub, couch }: { home: Home; hub: CouchHub | un
   // Nothing's guessed and then moved: it waits for your sports games too, where you have any.
   // (Nobody with none waits to be told so: Home's own read has every game somebody's in.)
   const none = !home.shows.some((s) => s.games.some((g) => !g.archived)) && !hub?.games.length;
-  if (!none && ((couch && !hub) || (sporty && mine.isLoading))) return <section aria-label="Your games" className="pb-7"><div className="mb-2.5 flex min-h-7 items-center px-4"><h2 className="type-section">Your games</h2></div>{SKELETON}</section>;
+  if (!none && ((couch && !hub) || (sporty && mine.isLoading))) return <section aria-label="Your games" className="pb-7">{!named && <div className="mb-2.5 flex min-h-7 items-center px-4"><h2 className="type-section">Your games</h2></div>}{SKELETON}</section>;
   if (none || !items.length) return null;
   const one = items.length === 1;
   const showOf = (id: string) => home.shows.find((s) => s.seasonId === id);
   const shared = { couchId: couch?.id ?? null, seats, one, me: home.user.id, now, moves: home.moves };
   return (
     <section aria-label="Your games" data-your-games={items.length} className="pb-7">
-      <div className="mb-2.5 flex min-h-7 items-center justify-between px-4">
-        <h2 className="type-section">Your games</h2>
-        {anyWon(hub) && (
-          <NavLink href={`${paths.home}?page=won`} data-games-won className={`nd-press -my-2 flex h-11 items-center gap-0.5 text-body-small font-bold text-muted-foreground ${FOCUS}`}>
-            Who’s won
-            <ChevronRight className="size-4" strokeWidth={2.5} aria-hidden />
-          </NavLink>
-        )}
-      </div>
+      {!named && (
+        <div className="mb-2.5 flex min-h-7 items-center justify-between px-4">
+          <h2 className="type-section">Your games</h2>
+          <WhosWon hub={hub} className="-my-2" />
+        </div>
+      )}
       <div onScroll={moved ? undefined : () => setMoved(true)} className={one ? "px-4" : "flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 [scrollbar-width:none]"}>
         {items.map((x, i) => {
           const near = moved || i < 3;

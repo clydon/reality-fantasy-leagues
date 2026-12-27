@@ -8,8 +8,9 @@ import { useNav } from "../nav";
 import { paths } from "../routes";
 import { LookProvider, usePeopleLook } from "../show/people-look";
 import { NewGame, useOns } from "./new-game";
-import { YourGames } from "./your-games";
+import { WhosWon, YourGames } from "./your-games";
 import { OnNow } from "./on-now";
+import { LiveDoor, useTop } from "./live-door";
 
 // Games, behind the button on Home's bar (docs/PLAN-play.md, "One picker"; the user, 2026-12-25, on the page before it: "leaves me at a page I just feel... meh"). Two things, in this order: how your
 // games stand, with everybody's faces on them (your-games.tsx); then something new to play (new-game.tsx), on the show or the sport you pick there: one kind already played out on it, and every kind
@@ -31,6 +32,7 @@ export function GamesPage() {
   const look = usePeopleLook((couch?.members ?? []).map((x) => ({ id: x.userId, name: x.name })));
   const ons = useOns(home);
   const nav = useNav();
+  const top = useTop();
   const page = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = page.current;
@@ -49,11 +51,12 @@ export function GamesPage() {
             <ChevronLeft className="size-6" strokeWidth={2.5} aria-hidden />
           </button>
           <h1 className="type-title leading-none" style={{ fontSize: 34 }}>Games</h1>
+          {top === "a" && <WhosWon hub={hub} className="ml-auto mr-2" />}
         </header>
         {home ? (
           <>
-            <OnNow home={home} couch={couch} hub={hub} />
-            <YourGames home={home} hub={hub} couch={couch} />
+            {top ? <LiveDoor way={top} home={home} couch={couch} hub={hub} /> : <OnNow home={home} couch={couch} hub={hub} />}
+            <YourGames home={home} hub={hub} couch={couch} named={top === "a"} />
             {sportAlone(home) && <TheirSport couch={couch} home={home} />}
             <NewGame key={couch?.id ?? "alone"} home={home} hub={hub ?? (noHub ? { games: [] } : null)} couch={couch} ons={ons} />
           </>

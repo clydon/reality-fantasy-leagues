@@ -625,6 +625,19 @@ html[data-reopening]::after {
 }
 @keyframes bet-more { from { transform: translateX(-65%) rotate(-60deg); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes bet-slip { from { transform: none; opacity: 1; } to { transform: translateY(16px) rotate(24deg); opacity: 0; } }
+/* The faces on Play live (ui/play-live.tsx): each up on its toes and down again, in turn, and a rest between. */
+@keyframes live-hop {
+  0%, 16%, 100% { transform: none; }
+  5% { transform: translateY(-6px) rotate(-5deg); }
+  9% { transform: none; }
+  12% { transform: translateY(-3px) rotate(4deg); }
+}
+.live-hop {
+  animation: live-hop 4.2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-hop { animation: none; }
+}
 @keyframes chip-land {
   0% { transform: scale(0.86); opacity: 0.5; }
   100% { transform: scale(1); opacity: 1; }

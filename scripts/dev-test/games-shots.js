@@ -17,6 +17,7 @@ const NFL = "[data-on='football/nfl']";
 const SHOTS = [
   ["open", "s=all"], ["whole", "s=all", "", 1], ["down", "s=all", "scroll:900"], ["one", "s=one"], ["none", "s=none"], ["twelve", "s=twelve"], ["twelve-mid", "s=twelve", "row:1250"], ["twelve-end", "s=twelve", "row:9999"], ["crowd", "s=crowd"], ["nfl", "s=all", NFL], ["nfl-down", "s=all", `${NFL}|scroll:560`],
   ["saved", `s=saved&profile=${encodeURIComponent('{"hideSportsScores":true}')}`, "row:310"], ["behind", "s=behind"], ["watch", "s=watch"], ["alone", "s=alone"], ["noshows", "s=noshows"], ["sport", "s=sport"], ["kind", "s=all", "[data-kind=outlast]"], ["find", "s=all", "type:draft"], ["one-episode", "s=none", "[data-length=next]"],
+  ...["a", "b"].flatMap((t) => [[`top-${t}`, `s=all&top=${t}`], [`top-${t}-off`, `s=off&top=${t}`], [`top-${t}-on`, `s=all&on=3&top=${t}`], [`top-${t}-closed`, `s=saved&closed=1&top=${t}&profile=${encodeURIComponent('{"hideSportsScores":true}')}`]]), ["top-b-ask", "s=all&on=1&top=b", "[data-play-tile]"],
 ];
 
 const faults = () => {
