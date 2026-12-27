@@ -10,6 +10,8 @@ export interface FunCount {
 export type FunSpare = Omit<FunCount, "id">;
 
 export const FUN_MOST: number;
+/** The fewest worth settling for: under it, it's asked again. */
+export const FUN_LEAST: number;
 export const FUN_LETTERS: number;
 /** Their place in the shape setup's own question asks for, and what it says of them at its end. */
 export const FUN_SHAPE: string;
@@ -22,7 +24,7 @@ export function readFunCounts(answer: string): { kind: string | null; label: str
 /** What a season counts, of what an answer said; the rest that would do; and what won't, with why. */
 export function pickCounts(
   said: unknown,
-  o?: { show?: string; names?: string[]; today?: { id: string; label: string }[]; taken?: Iterable<string>; refuse?: ((label: string) => boolean) | null }
+  o?: { show?: string; names?: string[]; today?: { id: string; label: string }[]; stay?: FunCount[]; taken?: Iterable<string>; refuse?: ((label: string) => boolean) | null }
 ): { picks: FunCount[]; spares: FunSpare[]; out: { label: string; why: string }[] };
 /** Whether two would be tapped for the one moment. */
 export function sameMoment(a: string, b: string): boolean;

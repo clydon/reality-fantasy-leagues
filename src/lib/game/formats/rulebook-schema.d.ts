@@ -184,7 +184,7 @@ export interface RulebookBlocks {
   waysOut: RulebookWayOut[];
   twists?: RulebookTwist[];
   customMoments?: RulebookCustomMoment[];
-  /** A story's: up to three things it's known for that whoever's watching can count by eye ("Used magic"). Never researched, never a moment (story-moments.js; fun-counts.js picks them). */
+  /** A story's: up to five things it's known for that whoever's watching can count by eye ("Used magic"). Never researched, never a moment (story-moments.js; fun-counts.js picks them). */
   watchFor?: { id: string; label: string; kind?: "signature" | "habit" | "line" }[];
   points?: Record<string, Points>;
   /** off: a couch's own copy doesn't count it (Make it ours). */

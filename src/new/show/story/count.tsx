@@ -1,6 +1,6 @@
 "use client";
 
-// Counting by eye on a story (docs/PLAN-story-games.md, "What a story keeps of its people"; the user, 2026-12-26: "used magic is a great thing that people might want to do"): up to three things
+// Counting by eye on a story (docs/PLAN-story-games.md, "What a story keeps of its people"; the user, 2026-12-26: "used magic is a great thing that people might want to do"): up to five things
 // the show's known for, blank till somebody taps. One wall of faces does it while you watch and on the episode's page after: what's being counted is lit over it, a tap on whoever did it is one
 // more, and the last one's taken back from the same line. A card has the same for that one person, by the number. What it came to is on Characters, and says whose count it is.
 import { useState } from "react";
@@ -19,6 +19,14 @@ export interface Counted {
 
 const times = (n: number) => (n === 1 ? "once" : n === 2 ? "twice" : `${n} times`);
 
+/** What there is to count, every one in sight at once: up to three in a line, more in two, the longer words where there's room for them. */
+function linesOf<T extends { label: string }>(watch: T[]): T[][] {
+  if (watch.length <= 3) return [watch];
+  const letters = (xs: T[]) => xs.reduce((n, w) => n + w.label.length + 4, 0);
+  const at = watch.length === 4 ? 2 : letters(watch.slice(0, 3)) <= letters(watch.slice(2)) ? 3 : 2;
+  return [watch.slice(0, at), watch.slice(at)];
+}
+
 /** The wall: tap whoever just did it. Nothing at all on a show with nothing to count. */
 export function CountWall({ seasonId, couchId, ep, people, now = false, className = "" }: { seasonId: string; couchId: string | null; ep: number; people: Counted[]; /** It's on: as they do it, not from memory. */ now?: boolean; className?: string }) {
   const { data } = useStoryCounts(seasonId, couchId);
@@ -35,11 +43,15 @@ export function CountWall({ seasonId, couchId, ep, people, now = false, classNam
   const n = last ? of(last.what, last.who.name) : 0;
   return (
     <div data-count-wall={ep} className={className}>
-      <div role="radiogroup" aria-label="What to count" className="flex gap-1.5">
-        {data.watch.map((w) => (
-          <button key={w.id} type="button" role="radio" aria-checked={w.id === what.id} data-count-what={w.id} onClick={() => setChosen(w.id)} className={`nd-press type-small min-h-11 min-w-0 flex-auto text-balance rounded-[3px] px-2 text-center font-semibold leading-tight ${w.id === what.id ? "chosen" : "bg-secondary text-muted-foreground"}`}>
-            {w.label}
-          </button>
+      <div role="radiogroup" aria-label="What to count" className="space-y-1.5">
+        {linesOf(data.watch).map((line) => (
+          <div key={line[0].id} role="presentation" className="flex gap-1.5">
+            {line.map((w) => (
+              <button key={w.id} type="button" role="radio" aria-checked={w.id === what.id} data-count-what={w.id} onClick={() => setChosen(w.id)} className={`nd-press type-small min-h-11 min-w-min flex-auto text-balance rounded-[3px] px-1.5 text-center font-semibold leading-tight max-[345px]:px-1 max-[345px]:text-badge max-[345px]:leading-tight ${w.id === what.id ? "chosen" : "bg-secondary text-muted-foreground"}`}>
+                {w.label}
+              </button>
+            ))}
+          </div>
         ))}
       </div>
       <p aria-live="polite" data-count-said className="type-small flex h-9 items-center justify-between gap-3 text-muted-foreground">

@@ -52,7 +52,7 @@ test("rules compiled before read as they'd be compiled now; a game that keeps th
   assert.ok(!told.told[0].data.events.some((e) => e.id === "magicUsed"), "what they were before a change, too");
 });
 
-test("what our AI's asked, and what's kept of its answer: the two of a couple, and three things to count by eye, of the eight it gave", () => {
+test("what our AI's asked, and what's kept of its answer: the two of a couple, and up to five things to count by eye, of what it gave", () => {
   const ask = buildRulebookPrompt({ show: "Some Drama", template: old() });
   assert.match(ask, /"watchFor": only for a scripted series/);
   assert.doesNotMatch(ask, /Used magic", *\n *"counted|"magicUsed"/, "a season written before doesn't teach the next one its moments");
@@ -61,8 +61,8 @@ test("what our AI's asked, and what's kept of its answer: the two of a couple, a
   const r = reviewRulebook(answer);
   assert.deepEqual(r.problems, []);
   assert.deepEqual(r.blocks.customMoments.map((m) => m.id), ["gotTogether", "brokeUp"]);
-  assert.deepEqual(r.blocks.watchFor, [{ id: "castASpell", label: "Cast a spell", kind: "signature" }, { id: "ateASnack", label: "Ate a snack", kind: "habit" }, { id: "saidNoWay", label: "Said “no way”", kind: "line" }]);
-  assert.deepEqual(reviewRulebook(r.blocks).blocks.watchFor, r.blocks.watchFor, "read again, it's the same three");
+  assert.deepEqual(r.blocks.watchFor, [{ id: "castASpell", label: "Cast a spell", kind: "signature" }, { id: "ateASnack", label: "Ate a snack", kind: "habit" }, { id: "saidNoWay", label: "Said “no way”", kind: "line" }, { id: "rodeABike", label: "Rode a bike", kind: "habit" }]);
+  assert.deepEqual(reviewRulebook(r.blocks).blocks.watchFor, r.blocks.watchFor, "read again, they're the same");
   assert.doesNotMatch(buildRulebookPrompt({ show: "Some Drama", template: r.blocks }), /Cast a spell|Rode a bike/, "and never copied from one show to the next");
   assert.ok(r.warnings.some((w) => /Used magic/.test(w.message)));
   assert.ok(!momentsFor(r.blocks).some((m) => m.id === "castASpell"), "never a moment: nobody's asked it");
