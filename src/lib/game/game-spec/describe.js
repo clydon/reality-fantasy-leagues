@@ -910,7 +910,7 @@ function questionRule(q, w, each, ask, bank, s) {
     if (q.answer === 'confidence') earn = ` Rank ${say(q.pick)}, the one you're surest of first: each one right scores ${pointsWord(pts)} times its rank from the bottom (${q.pick} for the first).`;
     if (q.answer === 'chips') earn = ` Spread ${say(q.chips)} chips: ${pointsWord(pts)} for each chip on someone right.`;
     if (q.answer === 'split') earn = ` ${cap(pointsWord(pts))} for the split exactly.`;
-    if (q.answer === 'pairs') earn = ` ${cap(say(q.pairs))} ${q.pairs === 1 ? 'pair' : 'pairs'}, the same for everyone: ${pointsWord(pts)} for each one you call.`;
+    if (q.answer === 'pairs') earn = ` ${q.pairs === 'all' ? "Everybody still in, paired up by luck" : `${cap(say(q.pairs))} ${q.pairs === 1 ? 'pair' : 'pairs'}`}, the same for everyone: ${pointsWord(pts)} for each one you call.`;
     // A13: the round of trivia before each one, about the one before it.
     if (q.answer === 'trivia') earn = ` A few questions about the ${w.part} before it and the season so far, the same for everyone: ${pointsWord(pts)} for each one right.`;
     // docs/PLAN-story-games.md: an episode's questions.

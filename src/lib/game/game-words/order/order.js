@@ -71,7 +71,7 @@ function questionOf(kindId, pg, opt = {}) {
   for (const [k, v] of Object.entries(opt.controls || {})) {
     const ctl = C.QUESTION_CONTROLS.find((x) => x.id === k);
     if (ctl) q = ctl.write(q, v);
-    else if (["line", "chips", "pairs", "within"].includes(k)) q[k] = v; // the kind's own numbers (no control holds them)
+    else if (["line", "chips", "within"].includes(k)) q[k] = v; // the kind's own numbers (no control holds them; pairs are everybody's)
   }
   return q;
 }
@@ -134,7 +134,8 @@ function step(s, ch, pg, problems) {
         const ctl = C.QUESTION_CONTROLS.find((y) => y.id === k);
         const entry = M.controlOf("q", k);
         if (ctl && M.valueFits(entry, v)) x = ctl.write(x, v);
-        else if (["line", "chips", "pairs", "within"].includes(k)) x[k] = v;
+        else if (["line", "chips", "within"].includes(k)) x[k] = v;
+        else if (k === "pairs") continue; // everybody's in one, however many was said
         else problems.push(`a question's ${k}: ${v} doesn't fit`);
       }
       return x;

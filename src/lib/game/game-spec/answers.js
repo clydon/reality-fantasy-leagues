@@ -91,7 +91,7 @@
 //   lostStakes(q, v, answers), bonusCover(lost, bank), bonusCovered(earned, me)  round e3b's bonus bets: a window's losing stakes,
 //                                 what an episode's bonus bets cover of them (the grade's line), and what they've covered so far
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, see ./schema.js */
-const { YES_NO, NAMES, NUMBERS, optionRange, isBeat, ODDS, ticketOf, isCardLine, cardMoment, cardWaiting, outsideKey, LINE_GAME, drawsOnBank, fullSpec, isCalls, isTrivia, isSee, BONUS_LINE, splitBet } = require('./schema.js');
+const { YES_NO, NAMES, NUMBERS, optionRange, isBeat, ODDS, ticketOf, isCardLine, cardMoment, cardWaiting, outsideKey, LINE_GAME, drawsOnBank, fullSpec, isCalls, isTrivia, isSee, BONUS_LINE, splitBet, MAX_PAIRS } = require('./schema.js');
 // C2 part 3 (docs/PLAN-start-a-game-gpt.md track C): a window's points are the scoring sequence's lines and combines; the grading
 // (which answers are right, and how many right ones each has) is here.
 const Seq = require('../sequence/index.js');
@@ -197,7 +197,11 @@ function windowOf(q, start, facts) {
 
 /**
  * A pairs question's pairs (A8): drawn from who was in at the game's start, the same every time (a shuffle seeded by the
- * question and who's in, never stored), `q.pairs` of them: [[a, b], ...].
+ * question and who's in, never stored, and never by how anybody's done): [[a, b], ...].
+ *
+ * `pairs: "all"` (the user, 2026-12-26: a question never picks a person out): everybody who's in is in one, and only one. An odd one out
+ * makes one of them three to choose from. Past MAX_PAIRS pairs' worth of people there are still only that many to call, more of them of
+ * three. A number is a game from before: that many pairs, the ones it has always had, to its end.
  */
 function pairsFrom(q, ids) {
   const list = [...new Set(ids)].sort();
@@ -213,11 +217,14 @@ function pairsFrom(q, ids) {
     const j = Math.floor(rand() * (i + 1));
     [list[i], list[j]] = [list[j], list[i]];
   }
+  const all = q.pairs === 'all';
+  const most = all ? MAX_PAIRS : q.pairs || 0;
   const out = [];
-  for (let i = 0; i + 1 < list.length && out.length < (q.pairs || 0); i += 2) out.push([list[i], list[i + 1]]);
+  for (let i = 0; i + 1 < list.length && out.length < most; i += 2) out.push([list[i], list[i + 1]]);
+  if (all && out.length) list.slice(out.length * 2).forEach((id, i) => out[i % out.length].push(id));
   return out;
 }
-/** A pair's key, for its answers ({ "a|b": who }): its two ids, sorted. Keyed by who's in it, so a pair drawn again after a
+/** A pair's key, for its answers ({ "a|b": who }): its ids (two, or three), sorted. Keyed by who's in it, so a pair drawn again after a
  *  cast correction is never graded against someone's answer for another. */
 const pairKey = (pair) => [...pair].sort().join('|');
 
@@ -910,8 +917,8 @@ function voided(q, v, a) {
 }
 
 /**
- * Who outlasted whom (A8), for each of a pairs question's pairs: decided once one of them goes home (the other outlasted them),
- * both by who went later (at the season's end, by where they finished); off when both made it to the game's end. Known once any
+ * Who outlasted whom (A8), for each of a pairs question's pairs: decided once only one of them is left (they outlasted the other; of
+ * three, both others), all gone by who went last (at the season's end, by where they finished); off when more than one made it to the game's end. Known once any
  * pair is decided; each pair's own verdict, by its index. Somebody who's come back is still in it: a pair their going had decided is
  * open again, and goes by where the two of them end (docs/PLAN-returns.md).
  */
@@ -929,22 +936,20 @@ function pairsVerdict(q, facts) {
   // Who went later; the same night, a tie (off), unless the season's finish order says (a game that runs to its end: its
   // finale's places); in a game with an end of its own, both still in at it is off too.
   const toEnd = facts.to === null && !!facts.order;
-  const verdict = (a, b) => {
-    const la = left.get(a);
-    const lb = left.get(b);
-    if (la && lb && la !== lb) return known([la > lb ? a : b]);
-    if (la && !lb) return known([b]);
-    if (lb && !la) return known([a]);
+  const verdict = (pair) => {
+    const still = pair.filter((id) => !left.has(id));
+    const latest = Math.max(...pair.map((id) => left.get(id) || 0));
+    const last = still.length ? still : pair.filter((id) => left.get(id) === latest);
+    if (last.length === 1) return known([last[0]]);
     if (toEnd) {
-      const ia = facts.order.indexOf(a);
-      const ib = facts.order.indexOf(b);
-      if (ia >= 0 && ib >= 0 && ia !== ib) return known([ia < ib ? a : b]);
+      const at = last.map((id) => facts.order.indexOf(id));
+      if (at.every((i) => i >= 0)) return known([last[at.indexOf(Math.min(...at))]]);
     }
-    if (la && lb) return off('They went home the same night');
-    return facts.over ? off('Both made it to the end') : WAITING;
+    if (!still.length) return off('They went home the same night');
+    return facts.over ? off(still.length > 2 ? 'All three made it to the end' : 'Both made it to the end') : WAITING;
   };
   const each = {};
-  for (const pair of pairs) each[pairKey(pair)] = verdict(pair[0], pair[1]);
+  for (const pair of pairs) each[pairKey(pair)] = verdict(pair);
   return Object.values(each).some((v) => v.state !== 'waiting') ? { state: 'known', right: [], each } : WAITING;
 }
 /**
@@ -1679,7 +1684,7 @@ function answerProblem(q, value, faces, o) {
       return total >= 1 && total <= 100 ? null : 'A split adds up to 1 to 100 votes';
     }
     case 'pairs': {
-      // { "a|b": who outlasts } (the pair's two ids, sorted), `faces` each pair's "a|b:id" for each one in it.
+      // { "a|b": who outlasts } (the pair's ids, sorted), `faces` each pair's "a|b:id" for each one in it.
       if (!isObj(value) || !Object.keys(value).length) return 'Who outlasts whom: { pair: who }';
       if (faces && Object.entries(value).some(([k, id]) => !faces.has(`${k}:${id}`))) return 'Name one of the pair';
       return null;

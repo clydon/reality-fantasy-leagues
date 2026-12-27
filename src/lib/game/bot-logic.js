@@ -919,7 +919,7 @@ function answerFor(state, playerId, q0, faces, ep, answered, ctx) {
     const inNow = new Set(ids);
     rate = rate || ratings(state, level);
     const lasts = (id) => (inNow.has(id) ? 1000 : 0) + (rate[id] ? rate[id].safety : 0) + taste(playerId, `${q.id}|${id}`, level) * 2;
-    return Object.fromEntries(pairs.map((p) => [Spec.pairKey(p), lasts(p[0]) >= lasts(p[1]) ? p[0] : p[1]]));
+    return Object.fromEntries(pairs.map((p) => [Spec.pairKey(p), p.reduce((a, b) => (lasts(b) > lasts(a) ? b : a))]));
   }
   // A ticket: its fewest legs, picked by its taste from the questions it's built of that it has answered that week (`answered`: a
   // ticket's legs are your own answers, as answers.ts holds a person's; too few yet, say a card not out, and it waits).

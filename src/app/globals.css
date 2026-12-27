@@ -612,6 +612,8 @@ html[data-reopening]::after {
   transform-origin: bottom;
   animation: seg-lit 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
+/* Who outlasts whom (show/pairs.tsx): the next pair coming to you, from the side you're heading. */
+@keyframes pair-in { from { transform: translateX(var(--pair-from, 32px)); opacity: 0; } to { transform: none; opacity: 1; } }
 /* A mid-game call's graphic (midgame.tsx) slides out from behind the field's edge; with less motion asked for, it fades in. */
 @keyframes mid-in { from { transform: translateY(calc(-100% - 24px)); } to { transform: none; } }
 @keyframes mid-fade { from { opacity: 0; } to { opacity: 1; } }

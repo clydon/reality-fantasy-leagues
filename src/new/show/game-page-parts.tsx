@@ -29,6 +29,7 @@ import { openMoves } from "./moves";
 import { openPick } from "./replace/open";
 import { Face } from "./parts";
 import { useLookOrNull } from "./people-look";
+import { PickedPairs } from "./pairs";
 import { answerComplete, answerWords, bodyKey, openSheet, QuestionsBody, savesOnTap } from "./questions";
 import { PickedTeams } from "./answer-controls";
 import { NightBadge, PersonBody, totalWords, type DrillState } from "./game-sheets";
@@ -298,6 +299,7 @@ export function InPlaceQuestions({ seasonId, g, onPlayer, inPanel = false, start
           .map((q) => (
             <PickedTeams key={q.id} q={q} label={answerWords(q, q.mine, cast)} />
           ))}
+        {open.filter((q) => q.answer === "pairs").map((q) => <PickedPairs key={q.id} q={q} />)}
         {open.some((q) => q.each !== "game") && (
           <p className="text-row font-semibold leading-snug">
             {open

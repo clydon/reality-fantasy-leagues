@@ -426,8 +426,9 @@ const SPORT_WAITS = { 'get.order': { auction: 'now' } };
 //                         `pick`, the last 1: "you score your confidence on whoever goes")
 //             chips       `chips` spread over people, { castawayId: chips }: each chip on a right one scores its points
 //             split       a vote split, numbers ("5-2-1"): right when it's the split exactly
-//             pairs       `pairs` pairs drawn from who's in at the game's start (the same every time), { "a|b" (the pair's
-//                         ids, sorted): castawayId }: who outlasts whom, its points for each pair right
+//             pairs       everybody who's in at the game's start in pairs drawn by luck (the same every time; an odd one out makes
+//                         one of three), { "a|b" (the pair's ids, sorted): castawayId }: who outlasts whom, its points for each pair
+//                         right. `pairs: 'all'`; a number is a game from before 2026-12-27, that many of them
 //           A13:
 //             trivia      the round before each episode, from the episode's trivia key (the bot's trivia research, db/trivia-
 //                         research.js: a few questions about the episode before it and the season so far, written a day before
@@ -3238,7 +3239,7 @@ function questionProblems(q, at, s, ids, league) {
     if (!(isInt(q.chips, 2) && q.chips <= MAX_CHIPS)) add('chips', `Spread 2 to ${MAX_CHIPS} chips`);
   } else if (q.chips !== undefined) add('chips', 'Only a chips answer spreads chips');
   if (q.answer === 'pairs') {
-    if (!(isInt(q.pairs, 1) && q.pairs <= MAX_PAIRS)) add('pairs', `1 to ${MAX_PAIRS} pairs`);
+    if (q.pairs !== 'all' && !(isInt(q.pairs, 1) && q.pairs <= MAX_PAIRS)) add('pairs', `Everybody in pairs ("all"), or 1 to ${MAX_PAIRS} pairs`);
     if (q.asked !== 'once') add('asked', 'Who outlasts whom is over the game: ask it once');
   } else if (q.pairs !== undefined) add('pairs', 'Only a pairs answer has pairs');
   if (q.wager !== undefined) {

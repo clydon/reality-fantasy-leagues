@@ -65,6 +65,7 @@ import { providersFor, sportsProviders } from "./sports/index";
 import { momentsOn, seenTo } from "./sports/places";
 import { toldTill } from "./sports/here";
 import { hadAt } from "./sports/reaches";
+import { countPairs, pairsOfNight } from "@/lib/game/outlast";
 import { cameIn, LATE_MS, lateWords, tapOf, toldFirst } from "@/lib/sports/late";
 import { lateMoment, tooLate, type Tap } from "./late-pick";
 import { showWords, type GameLabel } from "@/lib/game/show-words";
@@ -184,7 +185,7 @@ export interface QuestionView {
   line: number | null;
   options: string[] | null;
   /** A8: an order's places off that still score; chips to spread; a wager's most stake; who outlasts whom, the pairs (each its
-   *  key and two faces, answered { key: castawayId }). */
+   *  key and its faces, two or three, answered { key: castawayId }). */
   within: number | null;
   chips: number | null;
   /** A9: "total", any of your points (`stakeMost` is how many that is for you now; step C6, beside a bank, any stake's most). */
@@ -207,7 +208,7 @@ export interface QuestionView {
    *  moment it's about this window, in the league's rules' words; null for any other question. */
   /** Step C7 part 2: `waiting`, a card the bot chooses that isn't out yet (its moment and label null till then). */
   card: { from: string; moment: string | null; label: string | null; waiting?: true; sitOut?: true } | null;
-  pairs: { key: string; faces: [QuestionFace, QuestionFace] }[] | null;
+  pairs: { key: string; faces: QuestionFace[] }[] | null;
   /** A9: how its points combine. share: split (a pot split between everyone right) or only (only the only right one scores);
    *  rollover: a window nobody earns anything on carries its points into the next (`jackpot`: what's carried into this one, once
    *  the windows before it are settled as far as you've seen); shrink: a call whose points shrink with each episode that's
@@ -502,7 +503,7 @@ function keepStarted(r: Read, q: Question, ep: number, value: unknown): unknown 
 
 /** A pairs question's pairs (step A8): drawn from who was in at the game's start (AnswerLogic.startIn, as the grader draws them),
  *  the same every time, each with its key (its answers' { "a|b": who }). */
-function pairsOf(state: LeagueState, q: Question): { key: string; ids: [string, string] }[] {
+function pairsOf(state: LeagueState, q: Question): { key: string; ids: string[] }[] {
   return Spec.pairsFrom(q, StateLogic.AnswerLogic.startIn(state)).map((ids) => ({ key: Spec.pairKey(ids), ids }));
 }
 
@@ -979,7 +980,7 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
       // Step C6: beside a bank, a stake of up to the wager is held to what's left of it too.
       stakeMost: Spec.drawsOnBank(q, bank) ? Math.min(stakeMost(points, held, `${q.id}|${ep}`, undefined, bank, covered), typeof q.wager === "number" ? q.wager : Infinity) : null,
       stakeRoom: Spec.drawsOnBank(q, bank) ? stakeMost(points, held, `${q.id}|${ep}`, undefined, bank, covered) : null,
-      pairs: q.answer === "pairs" && !behind ? pairsOf(h.state, q).map((p) => ({ key: p.key, faces: [castFace(view, p.ids[0]), castFace(view, p.ids[1])] })) : null,
+      pairs: q.answer === "pairs" && !behind ? pairsOf(h.state, q).map((p) => ({ key: p.key, faces: p.ids.map((id) => castFace(view, id)) })) : null,
       each: q.each ?? null,
       confidence: q.confidence === true,
       shown: q.shown === "picked",
@@ -1602,7 +1603,7 @@ export function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> =
   if (picks && !picks.of && open.every((q) => q.each === "game") && open.some((q) => q.games?.some((x) => x.waits)) && !open.some((q) => answered(q.mine) && Object.keys(q.mine as object).length)) return null;
   // An episode's questions: how many of them, and how many you've said (docs/PLAN-story-games.md).
   const said = (q: QuestionView) => (q.see ?? []).filter((t) => (q.mine as Record<string, unknown> | null)?.[t.id]).length;
-  const done = (q: QuestionView) => (q.each === "game" && q.games ? gamePicks(q).picked >= gamePicks(q).of : q.see ? said(q) >= q.see.length : answered(q.mine));
+  const done = (q: QuestionView) => (q.each === "game" && q.games ? gamePicks(q).picked >= gamePicks(q).of : q.see ? said(q) >= q.see.length : q.pairs?.length ? countPairs(q.pairs, q.mine).picked >= q.pairs.length : answered(q.mine));
   const behind = questions.find((q) => q.status === "behind")?.catchUp ?? null;
   if (!open.length && behind === null) return null;
   const locks = open.map((q) => (q.closesAt ? Date.parse(q.closesAt) : Infinity));
@@ -1627,6 +1628,7 @@ export function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> =
     ...(open.length === 1 && open[0].answer === "confidence" ? { rank: true } : {}),
     ...(open.length === 1 && open[0].answer === "trivia" ? { trivia: true, round: open[0].trivia?.length ?? 0 } : {}),
     ...(open.length === 1 && open[0].see ? { see: { of: open[0].see.length, said: said(open[0]) } } : {}),
+    ...(open.length === 1 && open[0].pairs?.length ? { pairs: { of: open[0].pairs.length, picked: countPairs(open[0].pairs, open[0].mine).picked } } : {}),
     ...(open.length && open.every((q) => q.asked === "once") && !finale ? { once: true } : {}),
     ...(starts.length ? { games: { first: new Date(Math.min(...starts)).toISOString(), last: new Date(Math.max(...starts)).toISOString(), next: toCome.length ? new Date(Math.min(...toCome)).toISOString() : null, due: unpicked.length ? new Date(Math.min(...unpicked)).toISOString() : null } } : {}),
     ...(picks ? { picks } : {}),
@@ -1830,6 +1832,27 @@ export async function revealAnswers(h: GameHere, seasonId: string, n: number): P
   for (const q of d.questions.filter((x) => x.asked === "once" && x.answer !== "person" && x.verdict?.state === "known")) {
     const me = q.people.find((p) => p.you);
     if (!me || me.answer == null) continue;
+    // Who outlasts whom settles a pair at a time all season: tonight's, never the season's so far again each night.
+    if (q.answer === "pairs") {
+      const night = pairsOfNight(q.pairs ?? [], me.answer, q.verdict, outAt, n);
+      if (!night.length) continue;
+      const so = countPairs(q.pairs, me.answer, q.verdict);
+      const rightOnes = night.filter((p) => p.mine === p.won);
+      const after = so.left ? `${so.left} still to go` : `${so.right} of ${so.right + so.wrong} right in all`;
+      const only = night.length === 1 ? night[0] : null;
+      const paidTonight = paid(rightOnes.length * q.points);
+      out.push({
+        ask: q.ask,
+        ...(only ? {} : { icon: "list" as const }),
+        said: only ? firstOf(only.mine) : `${rightOnes.length} of ${night.length} right`,
+        photo: only ? photo(only.mine) : null,
+        mark: rightOnes.length ? "right" : "wrong",
+        payoff: paidTonight ?? "No points",
+        amount: paidTonight,
+        rule: [only ? (only.mine === only.won ? `Outlasted ${and(only.faces.filter((f) => f.id !== only.won).map((f) => firstOf(f.id)))}` : `${firstOf(only.won)} lasted longer`) : null, after].filter(Boolean).join(" · "),
+      });
+      continue;
+    }
     const order = q.answer === "order" ? ids(me.answer) : null;
     const right = (q.verdict as { right: string[] }).right;
     // What paid: each one in its spot, or within the spots the game allows.
@@ -1928,6 +1951,7 @@ export function sheetMoveText(m: SheetMove): string {
   if (m.rank && !m.answered) return "Rank who goes home";
   if (m.trivia && !m.answered) return "Play the trivia";
   if (m.see && !m.answered) return m.see.said ? `Answer ${m.see.of - m.see.said} more (${m.see.said} of ${m.see.of} answered)` : `Answer ${m.see.of} questions`;
+  if (m.pairs && !m.answered) return m.pairs.picked ? `Finish your pairs (${m.pairs.of - m.pairs.picked} to go)` : `Say who outlasts whom (${m.pairs.of} ${m.pairs.of === 1 ? "pair" : "pairs"})`;
   if (m.once) return m.answered ? `Make ${m.of - m.answered} more (${m.answered} of ${m.of} made)` : `Make your ${m.of} season ${m.of === 1 ? "call" : "calls"}`;
   if (m.of === 1 && m.ask && !m.answered) return m.points != null ? `${m.ask} · +${m.points}` : m.ask;
   return m.answered ? `Answer ${m.of - m.answered} more (${m.answered} of ${m.of} answered)` : `Answer ${m.of} ${m.of === 1 ? "question" : "questions"}`;

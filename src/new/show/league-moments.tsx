@@ -706,7 +706,9 @@ export function YourSeasonPicks({ show, wg }: { show: ShowData; wg: GameView }) 
         const me = (x.people ?? []).find((p) => p.you);
         const pts = me?.earned ?? 0;
         let words: string;
-        if (ids.length && x.answer !== "person" && x.answer !== "group") {
+        if (x.answer === "pairs" && me) {
+          words = `${answerWords(x, me.answer, new Map())}${pts ? ` · ${signed(pts)}` : ""}`;
+        } else if (ids.length && x.answer !== "person" && x.answer !== "group") {
           // An over or under, a yes or no: your answer and what it came to ("You said over 6.5 · right, it was 11: over · +2").
           const faces = new Map((q.data?.cast ?? []).map((c) => [c.id, c]));
           const came = verdictWords(x, q.data!, faces);

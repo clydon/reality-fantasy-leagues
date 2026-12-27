@@ -8,6 +8,7 @@
 // recaps can be trusted with (PLAN-story-games.md, "What a story keeps of its people"): eight small moments more, compiled in, and results that have them.
 // `--contest`: ZT Isle in its place, a made-up competition with a vote every episode (Survivor's own rules as our blocks have them), ten people on two teams, eight episodes; every one that's out is
 // written up and has its results.
+// `people` (the module's own, with contest): how many are in it, 4 to 26; `photo`: each one's picture, from their name.
 // `comers` (the module's own, with contest): somebody who's in the season's list from the start and only comes in at Episode 5, Zed Later, whom everybody calls Zeebo; and a team nobody's on till Episode 6,
 // Quorn. Both are in its results from then on, and in what our research said of those two episodes. COMERS is what to look for.
 //
@@ -50,6 +51,9 @@ const ISLE = [
   ["One Fire", "ZT AHEAD FIVE", "ZT AHEAD FIVE Dev won immunity and Sam was voted out.", "Sam Orr", ["Dev Marsh", "immunityChallengeWon"]], ["Six", "ZT AHEAD SIX", "ZT AHEAD SIX Dev won immunity again and Lou was voted out.", "Lou Tran", ["Dev Marsh", "immunityChallengeWon"]],
   ["Seven", "ZT AHEAD SEVEN", "ZT AHEAD SEVEN Rose won immunity and Kim was voted out.", "Kim Dale", ["Rose Quill", "immunityChallengeWon"]], ["Eight", "ZT AHEAD EIGHT", "ZT AHEAD EIGHT Mo beat Rose and Dev.", null],
 ];
+/** More for a bigger cast (`people`), as made up as the rest; the four who leave first are in however few there are. */
+const MORE_CAST = ["Ivy Stone", "Gus Pike", "Nia Frost", "Otto Lane", "Pia Holt", "Ned Birch", "Tess Moor", "Hugo Vale", "Cleo Marsh", "Finn Ash", "Wren Cole", "Abe Lark", "Dot Reed", "Max Thorn", "June Fell", "Ravi Dunn"];
+const isleCast = (n) => (n ? [...["Jo Beck", "Vic Hale", "Ana Pell", "Bea Lund"].map((x) => ISLE_CAST.find((c) => c[0] === x)), ...ISLE_CAST.filter(([x]) => !["Jo Beck", "Vic Hale", "Ana Pell", "Bea Lund"].includes(x)), ...MORE_CAST.map((x, i) => [x, i % 2 ? "Orla" : "Tarn"])].slice(0, n) : ISLE_CAST);
 /** Who and what isn't there till later (`comers`): no word of these is anybody's at Episode 4. */
 const COMERS = /Zed Later|Zeebo|Quorn|ZT AHEAD/i;
 const COMES = [
@@ -91,7 +95,8 @@ async function down(pool) {
   await pool.query('DELETE FROM "user" WHERE id = ANY($1::text[])', [ids]);
 }
 
-async function up(pool, { aired = 4, episodes = 8, season = null, old = false, told = old, contest = false, comers = false } = {}) {
+async function up(pool, { aired = 4, episodes = 8, season = null, old = false, told = old, contest = false, comers = false, people = null, photo = null } = {}) {
+  const isle0 = isleCast(people);
   local();
   await down(pool);
   const { hashPassword } = await import("better-auth/crypto");
@@ -122,7 +127,7 @@ async function up(pool, { aired = 4, episodes = 8, season = null, old = false, t
       await one(
         `INSERT INTO show_seasons (show_id, season_number, status, premiere_date, air_time, air_tz, episode_minutes, episode_count, cast_size, cast_approved_at, cast_locked_at, bot_research_on)
          VALUES ($1, 1, $2, $3, '20:00', 'America/New_York', 30, $4, $5, now(), now(), false) RETURNING id`,
-        [show.id, aired >= episodes ? "completed" : "airing", at(1).toISOString().slice(0, 10), episodes, contest ? ISLE_CAST.length : CAST.length]
+        [show.id, aired >= episodes ? "completed" : "airing", at(1).toISOString().slice(0, 10), episodes, contest ? isle0.length : CAST.length]
       )
     ).id;
     for (let n = 1; n <= episodes; n++) {
@@ -131,14 +136,14 @@ async function up(pool, { aired = 4, episodes = 8, season = null, old = false, t
       await pool.query("INSERT INTO season_episodes (season_id, number, air_at, title, headline, summary, summary_at) VALUES ($1, $2, $3, $4, $5, $6, CASE WHEN $6::text IS NULL THEN NULL ELSE now() END)", [seasonId, n, at(n).toISOString(), title ?? null, out ? headline : null, out ? summary : null]);
     }
     const isle = ISLE.flatMap(([, , , out, ...of], i) => [...(out ? [[i + 1, "elimination", out, "Voted out", null]] : []), ...of.map(([name, what]) => [i + 1, "event", name, what, null])]);
-    const did = contest ? isle.filter(([n]) => n <= aired) : [...(told ? STORY : []).flatMap(([, , , ...of], i) => of.map(([kind, name, what]) => [i + 1, kind, name, what, null])), ...(old ? OLD_RESULTS.map(([n, name, what, times]) => [n, "event", name, what, times]) : [])].filter(([n]) => n <= aired);
+    const did = contest ? isle.filter(([n, , who]) => n <= aired && isle0.some(([x]) => x === who)) : [...(told ? STORY : []).flatMap(([, , , ...of], i) => of.map(([kind, name, what]) => [i + 1, kind, name, what, null])), ...(old ? OLD_RESULTS.map(([n, name, what, times]) => [n, "event", name, what, times]) : [])].filter(([n]) => n <= aired);
     for (const [n, kind, name, what, times] of did)
       await pool.query("INSERT INTO season_decisions (season_id, episode_number, kind, castaway_name, method, event_type, units, confidence, from_research, status, fact_status, decided_at) VALUES ($1, $2, $3, $4, $5, $6, $7, 'high', true, 'accepted', 'canonical', now())", [seasonId, n, kind, name, kind === "elimination" ? what : "", kind === "event" ? what : "", times]);
     // (Settled, so they go into a game as any season's do.)
     if (contest) await pool.query("UPDATE season_decisions SET locked_at = now(), fact_status = NULL WHERE season_id = $1", [seasonId]);
     const book = await createRulebook(pool, { name: `${NAME} 1`, kind: contest ? "competition" : "series", ownerKind: "season", seasonId, isTemplate: false, status: "in_force", parentKind: "none", reader: "research", blocks, compiled: data, compiledSource: "blocks", base: null, reviewStatus: "reviewed", createdBy: users.ada });
     await pool.query("UPDATE show_seasons SET rulebook_id = $2, rulebook_live = true WHERE id = $1", [seasonId, book.id]);
-    for (const [i, [name, tribe]] of (contest ? ISLE_CAST : []).entries()) await pool.query("INSERT INTO season_cast (season_id, name, tribe_name, sort_order) VALUES ($1, $2, $3, $4)", [seasonId, name, tribe, i]);
+    for (const [i, [name, tribe]] of (contest ? isle0 : []).entries()) await pool.query("INSERT INTO season_cast (season_id, name, tribe_name, sort_order, photo_url) VALUES ($1, $2, $3, $4, $5)", [seasonId, name, tribe, i, photo ? photo(name) : null]);
     if (contest && comers) await comersIn(pool, seasonId);
     for (const [i, [name, goesBy]] of (contest ? [] : CAST).entries()) await pool.query("INSERT INTO season_cast (season_id, name, goes_by, sort_order, bio) VALUES ($1, $2, $3, $4, $5)", [seasonId, name, goesBy, i, JSON.stringify({ playedBy: PLAYED_BY[i] })]);
   }

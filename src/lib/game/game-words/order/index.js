@@ -136,7 +136,7 @@ function questionLines(m, only = null) {
     m.questions.filter((q) => !only || only.has(q.id)).map((q) => `${q.id} "${q.name}"${q.moment ? " @moment" : ""}`).join("; "),
     "QUESTION CONTROLS for ? and =:",
     ...m.questionControls.map((k) => `  ${controlText(k)}`),
-    "  within=<number> (a boot order's spots it can be off by), pairs=<number> (how many pairs), line=<number> (an over/under's line), chips=<number>",
+    "  within=<number> (a boot order's spots it can be off by), line=<number> (an over/under's line), chips=<number>",
   ];
 }
 const exampleLines = (list) => list.map((x) => `Request: ${x.words}\n${x.answer.trim()}\nend`);
