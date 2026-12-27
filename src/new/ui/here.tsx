@@ -280,7 +280,7 @@ function HereList({ here, door, letters, onCatchUp, onLeave, elsewhere, onAsk, o
             </span>
             <span className="min-w-0 flex-1">
               <b className="block text-row font-semibold">Watch with somebody else</b>
-              <small className="block text-detail leading-snug text-muted-foreground">A private room, or everybody</small>
+              <small className="block text-detail leading-snug text-muted-foreground">A private room, or a public one</small>
             </span>
             <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
           </button>

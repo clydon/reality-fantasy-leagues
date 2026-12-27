@@ -9,10 +9,10 @@
 //   couch    Your couch: the watch along opens, and Watch with somebody else under who's here is the same sheet; back on Home a tap goes straight in, unasked
 //   room     Private room: out to its own address, the tap written down for that page and once however fast it's tapped; next time straight there, with nothing written; what
 //            that page does with it is check-lobbies.js's (`own`)
-//   looks    the sheet both ways it's drawn, with long names in it, at 412, 390, 360 and 320; and with nobody on a couch: two choices
+//   looks    the sheet with long names in it, at 412, 390, 360 and 320; and with nobody on a couch: two choices
 //   league   your own team's game, on now, is first, then the rest that are on, each with its Watch along once
 //   games    first on Games, for casey too, who follows none of it
-//   all      Everybody goes out to the lobby, and next time straight there; somebody with nobody on a couch is asked too, between the other two
+//   all      Public goes out to the lobby, and next time straight there; somebody with nobody on a couch is asked too, between the other two
 //   closed   the lobbies closed: nothing of it on any of the three, nor its room; nor with no such address, nor with no football on (the day before: unasked)
 //
 //   node scripts/dev-test/check-lobby-ways.js <pictures folder> [--w=412 --h=760] [--only=home,first]
@@ -224,7 +224,7 @@ const outTo = (page) => page.waitForURL(/\/play#(join|start)-/, { timeout: 15000
       await p.waitForTimeout(600);
       await shot(p, "who-told");
       await p.locator('[data-with="all"]').click();
-      check((await outTo(p)) === `/play#join-${pats}`, "Everybody: out to that game's lobby", p.url());
+      check((await outTo(p)) === `/play#join-${pats}`, "Public: out to that game's lobby", p.url());
       await p.goBack();
       await p.waitForTimeout(1500);
       check(p.url().endsWith("/home"), "Back is Home", p.url());
@@ -240,7 +240,7 @@ const outTo = (page) => page.waitForURL(/\/play#(join|start)-/, { timeout: 15000
       await solo.page.locator("[data-who-with]").waitFor({ timeout: 8000 });
       await solo.page.waitForTimeout(600);
       const two = await solo.page.locator("[data-with]").evaluateAll((els) => els.map((e) => e.dataset.with));
-      check(two.join() === "room,all", "with nobody on a couch with you: a private room, or everybody", two);
+      check(two.join() === "room,all", "with nobody on a couch with you: a private room, or a public one", two);
       await shot(solo.page, "who-alone");
     });
     await part("room", async () => {
@@ -285,21 +285,19 @@ const outTo = (page) => page.waitForURL(/\/play#(join|start)-/, { timeout: 15000
         if (Array.isArray(x?.watching)) x.watching.push(...["Bartholomew", "Maximiliana", "Persephone"].map((name, i) => ({ userId: `zt_hi_long${i}`, name, kind: "sport", league: NFL, game: pats })));
         await r.fulfill({ response: a, body: x ? JSON.stringify(x) : t });
       });
-      for (const [w, h] of [[412, 760], [390, 760], [360, 640], [320, 568]])
-        for (const look of ["rows", "tiles"]) {
-          await b.page.setViewportSize({ width: w, height: h });
-          await b.page.evaluate((x) => (localStorage.setItem("gys.ways-look", x), localStorage.removeItem("gys.with")), look).catch(() => {});
-          await home(b.page);
-          await b.page.evaluate((x) => localStorage.setItem("gys.ways-look", x), look);
-          await b.page.locator("[data-lobby-band]").scrollIntoViewIfNeeded();
-          await b.page.locator("[data-lobby-band]").click();
-          await b.page.locator("[data-who-with]").waitFor({ timeout: 8000 });
-          await b.page.waitForTimeout(700);
-          const bad = await b.page.locator("[data-with]").evaluateAll((els) => els.flatMap((e) => [e, ...e.querySelectorAll("b,span")]).filter((e) => !e.closest("[aria-hidden]") && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline").map((e) => e.textContent.slice(0, 40)));
-          check(!bad.length && (await wide(b.page)) <= 0, `${look} at ${w}: nothing cut`, bad);
-          fs.mkdirSync(OUT, { recursive: true });
-          await b.page.screenshot({ path: path.join(OUT, `ways-${look}-${w}.png`) });
-        }
+      for (const [w, h] of [[412, 760], [390, 760], [360, 640], [320, 568]]) {
+        await b.page.setViewportSize({ width: w, height: h });
+        await b.page.evaluate(() => localStorage.removeItem("gys.with")).catch(() => {});
+        await home(b.page);
+        await b.page.locator("[data-lobby-band]").scrollIntoViewIfNeeded();
+        await b.page.locator("[data-lobby-band]").click();
+        await b.page.locator("[data-who-with]").waitFor({ timeout: 8000 });
+        await b.page.waitForTimeout(700);
+        const bad = await b.page.locator("[data-with]").evaluateAll((els) => els.flatMap((e) => [e, ...e.querySelectorAll("b,span")]).filter((e) => !e.closest("[aria-hidden]") && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline").map((e) => e.textContent.slice(0, 40)));
+        check(!bad.length && (await wide(b.page)) <= 0, `at ${w}: nothing cut`, bad);
+        fs.mkdirSync(OUT, { recursive: true });
+        await b.page.screenshot({ path: path.join(OUT, `ways-${w}.png`) });
+      }
     });
     await part("closed", async () => {
       for (const [what, is] of [["closed", { open: false, games: [] }], ["no such address", null]]) {

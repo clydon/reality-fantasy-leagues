@@ -148,27 +148,22 @@ export function useLobbyDoor({ inside = false }: { inside?: boolean } = {}): { t
   return { tap, ask, sheet };
 }
 
-/** How the three are drawn, till the user's picked (docs/BACKLOG.md 1100): `rows`, one under another from the nearest to everybody; `tiles`, the two there were with the private room wide
- *  under them. On a PC of ours `gys.ways-look` in the phone's storage has the other. The one that isn't picked comes out. */
-const LOOK: "rows" | "tiles" = "rows";
-const lookNow = () => (typeof window !== "undefined" && /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname) && window.localStorage.getItem("gys.ways-look") === "tiles" ? "tiles" : LOOK);
-
-/** Who with: the one thing Watch along asks, on a game that's on. `couch`: null with nobody on one with you, and then it's the other two. */
+/** Who with: the one thing Watch along asks, on a game that's on. Your couch and Public side by side, a private room wide under them (the user's pick of two, and their word for the open one,
+ *  2026-12-26). `couch`: null with nobody on one with you, and then it's the other two. */
 function WhoWith({ x, couch, open, onOpenChange, onChoose }: { x: On; couch: Who[] | null; open: boolean; onOpenChange: (o: boolean) => void; onChoose: (who: With) => void }) {
   const me = useMe();
   const others = (couch ?? []).filter((m) => m.userId !== me.id);
   // You between two of them, whoever's in it first.
   const beside = [...others].sort((a, b) => Number(x.couch.some((w) => w.userId === b.userId)) - Number(x.couch.some((w) => w.userId === a.userId))).slice(0, 2);
-  const rows = lookNow() === "rows";
-  const wideRoom = rows || !!couch;
   const line = "text-body-small font-semibold leading-snug text-muted-foreground";
   const you = (size: number) => (
     <span className="mx-0.5 flex-none rounded-[3px] outline-2 outline-offset-1 outline-foreground">
       <Avatar id={me.id} name={me.name} size={size} />
     </span>
   );
-  /** The sizes of what's in a picture: yours, those beside you, a team's mark. */
-  const [big, small] = rows ? [44, 30] : [56, 42];
+  /** The sizes of the faces in a picture, yours and those beside you: a tile's, and a wide one's. */
+  const [big, small] = [56, 42];
+  const [seat, own] = couch ? [30, 44] : [small, big];
   const ways: { id: With; name: string; line: ReactNode; picture: ReactNode }[] = [
     ...(couch
       ? [
@@ -190,18 +185,17 @@ function WhoWith({ x, couch, open, onOpenChange, onChoose }: { x: On; couch: Who
       id: "room",
       name: "Private room",
       line: "Only who you invite",
-      // (Wide whichever way it's drawn, but with two of them side by side.)
       picture: (
         <>
-          <Seat size={wideRoom ? 30 : small} />
-          {you(wideRoom ? 44 : big)}
-          <Seat size={wideRoom ? 30 : small} />
+          <Seat size={seat} />
+          {you(own)}
+          <Seat size={seat} />
         </>
       ),
     },
     {
       id: "all",
-      name: "Everybody",
+      name: "Public",
       line: x.here ? (
         <>
           <Num n={x.here} /> {x.here === 1 ? "is" : "are"} in
@@ -211,24 +205,22 @@ function WhoWith({ x, couch, open, onOpenChange, onChoose }: { x: On; couch: Who
       ),
       // The two teams, each in its own half (your couch's picture of it, else its letters), and whoever's in along the foot: drawn over the colours, which stood on top of them.
       picture: (
-        <span className={`relative flex w-full flex-col self-stretch ${rows ? "justify-center gap-2" : "justify-between pt-3"}`}>
-          <span className={`flex justify-between ${rows ? "px-2.5" : "px-4 max-[359px]:px-2.5"}`}>
+        <span className="relative flex w-full flex-col justify-between self-stretch pt-3">
+          <span className="flex justify-between px-4 max-[359px]:px-2.5">
             {[x.game.away, x.game.home].map((t) => (
-              <TeamMarkAt key={t.id} t={t} size={rows ? 44 : 60} plain />
+              <TeamMarkAt key={t.id} t={t} size={60} plain />
             ))}
           </span>
-          {!rows && (
-            <span className="flex justify-center gap-[3px]">
-              {x.here ? <Crowd n={Math.min(x.here, 6)} size={26} /> : Array.from({ length: 4 }, (_, i) => <Pet key={i} size={26} bot />)}
-            </span>
-          )}
+          <span className="flex justify-center gap-[3px]">
+            {x.here ? <Crowd n={Math.min(x.here, 6)} size={26} /> : Array.from({ length: 4 }, (_, i) => <Pet key={i} size={26} bot />)}
+          </span>
         </span>
       ),
     },
   ];
   const press = "nd-press relative flex min-w-0 overflow-hidden rounded-[4px] bg-background/45 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground";
-  const button = (w: (typeof ways)[number], wide: boolean, className = "") => (
-    <button key={w.id} type="button" data-with={w.id} onClick={() => onChoose(w.id)} className={`${press} ${wide ? "w-full items-center" : "flex-col"} ${className}`}>
+  const button = (w: (typeof ways)[number], wide = false) => (
+    <button key={w.id} type="button" data-with={w.id} onClick={() => onChoose(w.id)} className={`${press} ${wide ? "col-span-2 min-h-[84px] items-center" : "flex-col"}`}>
       <span aria-hidden className={`relative flex flex-none overflow-hidden ${w.id === "all" ? "" : "bg-secondary"} ${wide ? "w-[132px] self-stretch max-[359px]:w-[112px]" : "h-[128px] w-full pb-3"}`}>
         {w.id === "all" && <Halves g={x.game} />}
         <span className={`relative flex w-full justify-center ${wide ? "items-center gap-1" : "items-end gap-1.5"} max-[359px]:[zoom:.84]`}>{w.picture}</span>
@@ -242,8 +234,8 @@ function WhoWith({ x, couch, open, onOpenChange, onChoose }: { x: On; couch: Who
   );
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title="Watch along" subtitle={gameLine(`${x.game.away.name} at ${x.game.home.name}`, x.game.clock)}>
-      <div data-who-with={x.game.id} className={`grid gap-1.5 pb-2 ${rows ? "" : "grid-cols-2"}`}>
-        {rows || ways.length < 3 ? ways.map((w) => button(w, rows, rows ? "min-h-[84px]" : "")) : [button(ways[0], false), button(ways[2], false), button(ways[1], true, "col-span-2 min-h-[84px]")]}
+      <div data-who-with={x.game.id} className="grid grid-cols-2 gap-1.5 pb-2">
+        {ways.length < 3 ? ways.map((w) => button(w)) : [button(ways[0]), button(ways[2]), button(ways[1], true)]}
       </div>
     </Sheet>
   );
