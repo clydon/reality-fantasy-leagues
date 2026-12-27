@@ -3,7 +3,8 @@
 // The ways into a public lobby from inside the app (docs/PLAN-guests.md; the user, 2026-12-25: "As a signed in user it should be easy to find these public
 // lobbies"): no page of its own. A football game that's on stands under Home's posters whichever show you're on, first on its league's page, and first on
 // Games; each says how many are in, and a tap asks who with, the nearest first: your couch, a private room for whoever you invite (the user, 2026-12-26), or
-// everybody. Chosen once a game: next time it goes straight in, and the way to the others is in the watch along itself (ui/here.tsx) and under who's here in
+// everybody. The lobby or room you were just in comes before any of it (./rejoin.ts): the band and the row say Rejoin and go straight in, and on the sheet it's the first thing and the yellow one.
+// Chosen once a game: next time it goes straight in, and the way to the others is in the watch along itself (ui/here.tsx) and under who's here in
 // a room (play/room/elsewhere.tsx). With the lobbies closed there's nothing of this anywhere, nor room for it.
 //
 // Which games, their order and what's said: lib/sports/lobbies.ts. How many are in: one small answer for every game, asked for only by a page that has a
@@ -22,7 +23,10 @@ import { useMe } from "../session";
 import { Avatar, Faces } from "../ui/bars";
 import { faceUri } from "../ui/face-art";
 import { Sheet } from "../ui/sheet";
+import { KEPT_PLACE } from "@/lib/rejoin";
+import { RejoinBar, useBacks } from "../ui/rejoin";
 import { useOpenSportLive } from "./live-open";
+import { backFor, backNow, useBack, useRejoin } from "./rejoin";
 import { teamField } from "./team-field";
 
 interface Side {
@@ -82,9 +86,11 @@ export function useLobbies(games: readonly { league: string; at: number; moment:
 export function useOnNow(games: readonly OnGame[], now: number, watching: readonly { userId: string; name: string; league?: string; game?: string }[], mine: ReadonlySet<string>, meId: string | undefined) {
   const { now: lobbies, room, closed } = useLobbies(games, now);
   const [up, setUp] = useState<string[]>([]);
+  const was = useBacks();
+  const back = useMemo(() => new Set(was.filter((b) => backFor(was, b.event)).map((b) => b.event)), [was]);
   const on = useMemo(
-    () => onNow<OnGame, Who>(games, { lobbies, mine, up, couchIn: (league, event) => watching.filter((w) => w.game === event && (!w.league || w.league === league) && w.userId !== meId).map((w) => ({ userId: w.userId, name: w.name })) }),
-    [games, lobbies, mine, watching, meId, up]
+    () => onNow<OnGame, Who>(games, { lobbies, mine, up, back, couchIn: (league, event) => watching.filter((w) => w.game === event && (!w.league || w.league === league) && w.userId !== meId).map((w) => ({ userId: w.userId, name: w.name })) }),
+    [games, lobbies, mine, watching, meId, up, back]
   );
   const ids = on.map((x) => x.game.id);
   if (ids.join() !== up.join()) setUp(ids);
@@ -94,7 +100,7 @@ export function useOnNow(games: readonly OnGame[], now: number, watching: readon
 
 // ---------- in, by whichever door ----------
 
-/** What a tap does: straight in by the door you chose for this game; else it asks. `ask`: asks, whatever you'd chosen. `inside`: you're in the couch's watch along already. */
+/** What a tap does: straight back into the one you were just in; else in by the door you chose for this game; else it asks. `ask`: asks, whatever you'd chosen. `inside`: you're in the couch's watch along already. */
 export function useLobbyDoor({ inside = false }: { inside?: boolean } = {}): { tap: (x: On) => void; ask: (x: On) => void; sheet: ReactNode } {
   const home = useHome().data;
   const couch = useCurrentCouch(home);
@@ -128,7 +134,10 @@ export function useLobbyDoor({ inside = false }: { inside?: boolean } = {}): { t
     setAsking(x);
     setOpen(true);
   };
+  const rejoin = useRejoin();
   const tap = (x: On) => {
+    const back = backNow(x.game.id);
+    if (back) return rejoin(back);
     const chosen = chosenWith(x.game.id);
     if (chosen && !(alone && chosen === "couch")) return go(x, chosen, false);
     ask(x);
@@ -144,14 +153,15 @@ export function useLobbyDoor({ inside = false }: { inside?: boolean } = {}): { t
     return () => window.removeEventListener("pageshow", back);
   }, []);
   // (Going out to the lobby it's left up: closing takes a step back of its own, which would call the leaving off.)
-  const sheet = asking && <WhoWith x={asking} couch={alone ? null : (couch?.members ?? []).map((m) => ({ userId: m.userId, name: m.name }))} open={open} onOpenChange={setOpen} onChoose={(who) => go(asking, who, true)} />;
+  const sheet = asking && <WhoWith x={asking} couch={alone ? null : (couch?.members ?? []).map((m) => ({ userId: m.userId, name: m.name }))} open={open} onOpenChange={setOpen} onChoose={(who) => go(asking, who, true)} onBack={rejoin} />;
   return { tap, ask, sheet };
 }
 
 /** Who with: the one thing Watch along asks, on a game that's on. Your couch and Public side by side, a private room wide under them (the user's pick of two, and their word for the open one,
- *  2026-12-26). `couch`: null with nobody on one with you, and then it's the other two. */
-function WhoWith({ x, couch, open, onOpenChange, onChoose }: { x: On; couch: Who[] | null; open: boolean; onOpenChange: (o: boolean) => void; onChoose: (who: With) => void }) {
+ *  2026-12-26). One you were just in stands over them, and its own tile isn't there twice. `couch`: null with nobody on one with you, and then it's the other two. */
+function WhoWith({ x, couch, open, onOpenChange, onChoose, onBack }: { onBack: ReturnType<typeof useRejoin>; x: On; couch: Who[] | null; open: boolean; onOpenChange: (o: boolean) => void; onChoose: (who: With) => void }) {
   const me = useMe();
+  const back = useBacks().filter((b) => b.event === x.game.id);
   const others = (couch ?? []).filter((m) => m.userId !== me.id);
   // You between two of them, whoever's in it first.
   const beside = [...others].sort((a, b) => Number(x.couch.some((w) => w.userId === b.userId)) - Number(x.couch.some((w) => w.userId === a.userId))).slice(0, 2);
@@ -232,10 +242,18 @@ function WhoWith({ x, couch, open, onOpenChange, onChoose }: { x: On; couch: Who
       {wide && <ChevronRight className="mr-2.5 size-5 flex-none text-muted-foreground max-[374px]:hidden" strokeWidth={2.5} aria-hidden />}
     </button>
   );
+  const rest = ways.filter((w) => !back.some((b) => (b.open ? "all" : "room") === w.id));
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title="Watch along" subtitle={gameLine(`${x.game.away.name} at ${x.game.home.name}`, x.game.clock)}>
+      {back.length > 0 && (
+        <div className="grid gap-1.5 pb-4">
+          {back.map((b, i) => (
+            <RejoinBar key={b.id} b={b} quiet={i > 0} line={b.open && x.here ? `${KEPT_PLACE}, and ${x.here} ${x.here === 1 ? "is" : "are"} in` : KEPT_PLACE} onClick={() => onBack(b)} />
+          ))}
+        </div>
+      )}
       <div data-who-with={x.game.id} className="grid grid-cols-2 gap-1.5 pb-2">
-        {ways.length < 3 ? ways.map((w) => button(w)) : [button(ways[0]), button(ways[2]), button(ways[1], true)]}
+        {rest.length === 1 ? button(rest[0], true) : rest.length === 2 ? rest.map((w) => button(w)) : [button(rest[0]), button(rest[2]), button(rest[1], true)]}
       </div>
     </Sheet>
   );
@@ -264,6 +282,7 @@ const Halves = ({ g }: { g: OnGame }) => <span aria-hidden className="absolute i
 export const BAND_ROOM = 84;
 /** A game that's on, in one band: no score on it, so nothing's given away to somebody who's saving it. `room`: its place, till there's an answer. */
 export function OnBand({ x, onClick }: { x: On | null; onClick?: (x: On) => void }) {
+  const back = useBack(x?.game.id);
   if (!x) return <div aria-hidden data-lobby-band="held" className="h-[68px]" />;
   const { away, home } = x.game;
   const n = (x.here ?? 0) + x.couch.length;
@@ -283,15 +302,16 @@ export function OnBand({ x, onClick }: { x: On | null; onClick?: (x: On) => void
         </b>
         <span className="mt-1.5 flex items-center gap-1.5 whitespace-nowrap text-detail font-semibold text-muted-foreground">
           <i aria-hidden className="size-2 flex-none rounded-full bg-live" />
-          <span className={n ? "max-[359px]:sr-only" : ""}>On now</span>
-          {n > 0 && (
+          {back ? <span data-band-back>{KEPT_PLACE}</span> : <span className={n ? "max-[359px]:sr-only" : ""}>On now</span>}
+          {n > 0 && !back && (
             <span className="ml-1 max-[359px]:ml-0">
               <Num n={n} /> watching
             </span>
           )}
         </span>
       </span>
-      {x.couch.length > 0 && (
+      {back && <b className="type-caption flex-none pl-2 text-num leading-none">Rejoin</b>}
+      {x.couch.length > 0 && !back && (
         <span className="flex-none pl-2">
           <span className="sr-only">{couchLine(x.couch.map((w) => w.name))}</span>
           <Faces marks={x.couch} ground="var(--card)" size={28} max={2} />
@@ -302,9 +322,19 @@ export function OnBand({ x, onClick }: { x: On | null; onClick?: (x: On) => void
   );
 }
 
-/** Under a game on its league's page, while it's on. `x`: null till they've answered. `tight`: on a tile half the phone's width, how many are in and no faces. */
-export function LobbyRow({ x, onClick, tight = false }: { x: On | null; onClick: (x: On) => void; tight?: boolean }) {
+/** Under a game on its league's page, while it's on. `x`: null till they've answered; one you were just in needs no answer, and is the page's yellow. `tight`: on a tile half the phone's width, how many are in and no faces. */
+export function LobbyRow({ x, event, onClick, tight = false }: { event: string; x: On | null; onClick: (x: On) => void; tight?: boolean }) {
   const n = x ? (x.here ?? 0) + x.couch.length : 0;
+  const back = useBack(event);
+  const rejoin = useRejoin();
+  if (back)
+    return (
+      <button type="button" data-lobby-row={event} data-rejoin={event} onClick={() => rejoin(back)} className={`nd-press flex w-full items-center bg-chyron text-left font-bold text-chyron-foreground ${tight ? "min-h-11 px-2.5 text-body-small" : "min-h-12 gap-2.5 px-3 text-row"} focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-chyron-foreground`}>
+        <span className="min-w-0 flex-1 leading-tight">{back.title}</span>
+        {!tight && <span className="flex-none text-body-small font-semibold opacity-80">{KEPT_PLACE}</span>}
+        <ChevronRight className="-mr-1 size-5 flex-none max-[374px]:hidden" aria-hidden />
+      </button>
+    );
   return (
     <button type="button" data-lobby-row={x?.game.id ?? "held"} data-here={n || undefined} disabled={!x} onClick={() => x && onClick(x)} className={`nd-press flex w-full items-center border-t border-border bg-card text-left font-bold ${tight ? "min-h-11 gap-1.5 px-2.5 text-body-small" : "min-h-12 gap-2.5 px-3 text-row"} focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground`}>
       <span className="flex-1 whitespace-nowrap">Watch along</span>

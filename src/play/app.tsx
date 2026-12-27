@@ -14,11 +14,13 @@ import { End } from "./end";
 import { scoreboard } from "./espn";
 import { Game, Landing } from "./game";
 import { KEPT, kept, keptCard } from "./kept";
-import { lastGame, lastRoom, lobbyFor, newKey, wasInTonight, played, readGame, readMe, writeMe, writeNamed, writeRoom, type Me } from "./keep";
+import { lastGame, lastRoom, lobbyFor, newKey, wasInTonight, wasIn, played, readGame, readMe, writeMe, writeNamed, writeRoom, type Me } from "./keep";
 import { anyone } from "./me";
 import { BASE } from "./base";
 import "./came-from";
 import { isOver, readNight, sendWaiting } from "../lib/party";
+import type { Back } from "../lib/rejoin";
+import { useBacks } from "../new/ui/rejoin";
 import { useHere, useLastNight } from "./here";
 import { nobodyYet, WhoGoes } from "./who";
 import { Bar } from "./parts";
@@ -140,6 +142,8 @@ const whereIn = (): Where => ((s) => (s?.room ? { at: "room", code: s.room } : s
 const lobbyIn = () => /^#join-(\d{6,12})$/.exec(location.hash)?.[1] ?? null;
 /** A private room for one game, in the address: /play#start-401873137 is back in the one this phone has open for it, or a new one (room/start-this.tsx). */
 const thisIn = () => /^#start-(\d{6,12})$/.exec(location.hash)?.[1] ?? null;
+/** Straight back into a room this phone's been in, in the address: /play#back-KQRM is the app's Rejoin (lib/rejoin.ts). Anybody else's phone is at the door. */
+const backIn = () => ((code) => (code && wasIn(code) ? code : null))(/^#back-([A-Z]{4})$/.exec(location.hash)?.[1]);
 
 export function App({ rooms }: { /** Where the rooms are, once they're open: scripts/play/build.js. */ rooms: string | null }) {
   const [me, setMe] = useState<Me | null>(null);
@@ -162,6 +166,8 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
     const go = () => {
       setEvent(eventIn());
       if (!rooms) return;
+      const back = backIn();
+      if (back) history.replaceState({ room: back }, "", `/${back}`);
       const to = whereIn();
       setAsking(((to.at === "lobby" && !lobbyFor(to.event, Date.now())) || to.at === "start") && nobodyYet());
       // Back, out of a room: its letters are still in the door, so one tap is back in.
@@ -224,6 +230,17 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
       scrollTo(0, 0);
     },
     [me]
+  );
+  /** Back into the one they were in, by its own address: the same seat, with nothing asked. */
+  const rejoin = useCallback(
+    (b: Back) => {
+      if (!b.open) return enter(b.id);
+      history.pushState({ lobby: true }, "", `${DOOR}#join-${b.event}`);
+      setAsking(false);
+      setWhere({ at: "lobby", event: b.event });
+      scrollTo(0, 0);
+    },
+    [enter]
   );
   const toStart = useCallback((instead = false) => {
     setAsking(nobodyYet());
@@ -311,6 +328,7 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
                 onLobby={join}
                 onPlay={play}
                 onJoin={enter}
+                onBack={rejoin}
                 onStart={() => {
                   if (me) writeMe(me);
                   toStart();
@@ -337,8 +355,9 @@ function Shut(p: { me: Me | null; here: boolean; onMe: (m: Me) => void; list: Li
 }
 
 /** The door with the code first. */
-function Coded({ base, ready, here, left, me, onMe, list, offer, lobbies, tonight, onLobby, onPlay, onJoin, onStart }: { /** Null while they're being asked about. */ lobbies: Lobbies | null; /** The games there's a lobby to be had for. */ tonight: Card[] | null; onLobby: (c: Card) => void; base: string; /** It's the door they're at: it's drawn first wherever they're going. */ ready: boolean; /** Whoever's signed in. */ here: string | null; /** The room they've just come out of. */ left?: string; me: Me | null; onMe: (m: Me) => void; list: List | null; offer: Offer | null; onPlay: (c: Card) => void; /** `instead`: in the door's own place, so Back isn't the door again. */ onJoin: (code: string, instead?: boolean) => void; onStart: () => void }) {
+function Coded({ base, ready, here, left, me, onMe, list, offer, lobbies, tonight, onLobby, onPlay, onJoin, onBack, onStart }: { onBack: (b: Back) => void; /** Null while they're being asked about. */ lobbies: Lobbies | null; /** The games there's a lobby to be had for. */ tonight: Card[] | null; onLobby: (c: Card) => void; base: string; /** It's the door they're at: it's drawn first wherever they're going. */ ready: boolean; /** Whoever's signed in. */ here: string | null; /** The room they've just come out of. */ left?: string; me: Me | null; onMe: (m: Me) => void; list: List | null; offer: Offer | null; onPlay: (c: Card) => void; /** `instead`: in the door's own place, so Back isn't the door again. */ onJoin: (code: string, instead?: boolean) => void; onStart: () => void }) {
   const { code, setCode, back, look } = useCode(base);
+  const backs = useBacks();
   useEffect(() => {
     // (On its way past the door to a room or a lobby, the last room's letters were asked about too; closed since, that's a wrong guess each time, and five shut a home out of all of them for a minute.)
     if (!ready) return;
@@ -347,6 +366,8 @@ function Coded({ base, ready, here, left, me, onMe, list, offer, lobbies, tonigh
     const over = (c: string) => wasInTonight(c, Date.now()) && ((x) => !!x && isOver(x.night))(readNight(c));
     if (at && over(at)) return left ? undefined : onJoin(at, true);
     const was = at ? "" : lastRoom(Date.now());
+    // One that's first on the page already (`backs`) needs no letters, nor asking about.
+    if (was && backs.some((b) => b.id === was)) return;
     if (!was) setCode(at);
     else if (!over(was)) back(was);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the address's own letters, once: after that they're whoever's typing
@@ -362,7 +383,9 @@ function Coded({ base, ready, here, left, me, onMe, list, offer, lobbies, tonigh
       rooms
       me={me}
       here={!!here}
-      last={last && { teams: last.teams.map((t) => t[0]).join(" at "), open: () => onJoin(last.letters) }}
+      backs={backs.filter((b) => b.id !== tidy(code))}
+      onBack={onBack}
+      last={last && !backs.some((b) => b.id === last.letters) && { teams: last.teams.map((t) => t[0]).join(" at "), open: () => onJoin(last.letters) }}
       onMe={onMe}
       list={list}
       offer={offer}
