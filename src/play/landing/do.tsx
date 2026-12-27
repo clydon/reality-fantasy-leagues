@@ -13,6 +13,7 @@ import { RestGames } from "../open-door";
 import { Bar, Fields, Fit, Halves } from "../parts";
 import { Face } from "../pet";
 import { TileTeams } from "../team";
+import type { Back } from "../../lib/rejoin";
 import type { NextShow } from "../../lib/game/on-next";
 import { ShowsNext } from "./shows-next";
 import { faceOf, type Lobbies, type Look } from "../room/link";
@@ -39,6 +40,9 @@ export interface DoorProps {
   look: Look | null;
   onJoin: () => void;
   onStart: () => void;
+  /** The lobby or room this phone was just in, and in the middle of (lib/rejoin.ts). None where they're being shown its letters already. */
+  backs?: Back[];
+  onBack?: (b: Back) => void;
 }
 const nameOf = (c: Card) => c.teams.map((t) => t.name).join(" at ");
 

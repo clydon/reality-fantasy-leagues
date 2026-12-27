@@ -1,7 +1,8 @@
-// Whether this page was opened from inside the app, by a game's own link (/play#start-<event>, /play#join-<event>: src/new/sports/lobbies.tsx). Then leaving is back to the page of the app they
+// Whether this page was opened from inside the app, by a game's own link (/play#start-<event>, /play#join-<event>: src/new/sports/lobbies.tsx) or back into a friends' room
+// (/play#back-KQRM: src/lib/rejoin.ts). Then leaving is back to the page of the app they
 // were on, where Watch along asks who with again, and not this page's own door, which they never came by. Read as the page loads: the address is the room's own a moment later.
 const from = (() => {
-  if (typeof document === "undefined" || !/^#(start|join)-\d/.test(location.hash)) return null;
+  if (typeof document === "undefined" || !/^#((start|join)-\d|back-[A-Z]{4}$)/.test(location.hash)) return null;
   try {
     const by = new URL(document.referrer);
     return by.origin === location.origin && !/^\/play(\/|$)/.test(by.pathname) ? { length: history.length } : null;

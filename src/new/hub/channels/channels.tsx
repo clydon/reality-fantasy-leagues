@@ -25,6 +25,8 @@ import { paths } from "../../routes";
 import { loadingHome, useMe } from "../../session";
 import { useOpenTogether } from "../../show/watch-open";
 import { useOpenSportLive } from "../../sports/live-open";
+import { useBack, useRejoin } from "../../sports/rejoin";
+import { KEPT_PLACE } from "@/lib/rejoin";
 import { startTuneIn } from "../../tune-in";
 import { useNow, Wordmark } from "../../ui/bars";
 import { BusyBits, failWords, useAction } from "../../ui/busy";
@@ -621,7 +623,10 @@ const Do = memo(function Do({ c, seen: onSeen, couchId, leave }: { c: Chan; seen
   const made = first ? done(c.id) : null;
   const [left, setLeft] = useState(false);
   const gone = left ? null : made;
-  const a = c.act;
+  // The lobby or room I was just in for this game (sports/rejoin.ts) is what its button is, straight back in.
+  const back = useBack(c.kind === "team" && c.act?.kind === "join" ? c.match?.id : undefined);
+  const rejoin = useRejoin();
+  const a: Act | null = back && c.act?.kind === "join" ? { ...c.act, due: true, title: back.title, line: KEPT_PLACE, faces: [] } : c.act;
   // A sport's own standing is on the fifth line: the bar here is its game's.
   if (!a)
     return c.standing && isShow(c) ? (
@@ -652,7 +657,7 @@ const Do = memo(function Do({ c, seen: onSeen, couchId, leave }: { c: Chan; seen
         <button type="button" data-act="note" aria-label={`${a.title}. ${a.line}`} onClick={() => leave({ p: a.to, w: c.w, n: c.w.who.find((x) => x.p.id === a.to.id)?.n ?? 0 })} className={bar}>
           <Bar a={a} seen={false} />
         </button>
-      ) : c.kind === "team" && c.match && a.kind === "join" ? <WatchGame m={c.match} live={c.live} a={a} couchId={couchId} className={bar} /> : (
+      ) : c.kind === "team" && c.match && a.kind === "join" ? <WatchGame m={c.match} live={c.live} a={a} couchId={couchId} className={bar} onBack={back && (() => rejoin(back))} /> : (
       <NavLink
         href={a.href}
         data-act={a.kind}
@@ -678,7 +683,7 @@ const Do = memo(function Do({ c, seen: onSeen, couchId, leave }: { c: Chan; seen
 });
 
 /** A team's game, watched along from here: its live view opens over Home, and the couch can see I'm in it (only while it's on). */
-function WatchGame({ m, live, a, couchId, className }: { m: Match; live: boolean; a: Act; couchId: string | null; className: string }) {
+function WatchGame({ m, live, a, couchId, className, onBack }: { m: Match; live: boolean; a: Act; couchId: string | null; className: string; /** Back into the one they were in; null: there's none. */ onBack: (() => void) | null }) {
   const open = useOpenSportLive();
   const setWatching = useSetWatching(couchId, m.league);
   const watch = () => {
@@ -686,13 +691,15 @@ function WatchGame({ m, live, a, couchId, className }: { m: Match; live: boolean
     open(m.league, m.id);
   };
   // Chosen for it already (just-me.ts), it's how you'd go in: never who's there, as if they'd see you.
-  const way: Act = useJustMe(m.id) && a.kind === "join" ? { ...a, faces: [], line: NOBODY } : a;
+  const just = useJustMe(m.id);
+  const way: Act = a.kind !== "join" || onBack || !just ? a : { ...a, faces: [], line: NOBODY };
   return (
     <button
       type="button"
       data-act="join"
       aria-label={`${way.title}. ${way.line}`}
-      onClick={watch}
+      data-rejoin={onBack ? m.id : undefined}
+      onClick={onBack ?? watch}
       className={className}
     >
       <Bar a={way} seen={false} />
