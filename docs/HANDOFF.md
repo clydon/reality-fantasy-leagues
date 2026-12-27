@@ -17,9 +17,18 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = release 5.36, 5fe4da51a, December 26, 2026, 7:32 PM ET)
+## Live (production = release 5.37, 3d0fdc53b, December 27, 2026, 12:36 AM ET)
 
 Newest first. The plan or archive section named holds the detail.
+- **"What happens next?" on every show: live since 5.37, December 27** (branch `predictions`; [PLAN-story-games.md](PLAN-story-games.md), "On every show"). It was "Will we see it?"; games made before keep their name. The user: "it would make us feel like this was a leading question. It makes us suspicious of questions being a red hearing or a spoiler."
+  - *For the user:* "Five guesses before each episode. Nobody's ever named: you pick a team, a face from everyone still in, or yes or no. The harder it is, the more it's worth."
+  - *To know:* no AI writes them. Which five goes by the show's rules and the episode's number; only a cliffhanger the last write-up names narrows one to a few. `check-story-past.js` proves nothing later has a part in it. The name is the user's to change; they were told so.
+- **A private room on Watch along: live since 5.37, December 27** (branches `private-room`, `private-reddit`, `public-b`; [PLAN-guests.md](PLAN-guests.md)). The user: "Shouldn't there be a third option to create a private room?"; "B for private room, also instead of 'EVERYBODY' call it PUBLIC".
+  - *For the user:* "Your couch and Public side by side, and Private room under them: one tap opens a room for that game and gives you the code to send. Reddit's comments are in it." Football only, like Public.
+  - *To know:* nothing opens from the link alone (`/play#start-<event>`): only a tap on our own sheet, or Start it.
+- **Fun things to count: live since 5.37, December 27** (branches `fun-counts`, `five-counts`; [PLAN-story-games.md](PLAN-story-games.md)). The user: "used magic is fun, discovered a secret is not"; "5 is probably a decent number". `src/lib/game/formats/fun-counts.js` has the question and what it cost to learn (never the words "drinking games").
+- **An episode whose listing gives no hour: right since 5.37, December 27** (branch `air-hour`; BACKLOG 1097). It's a day till the hour's found, out from 9 PM Eastern, and "I've seen it" works from midnight. One place: `src/lib/game/day-only.js`.
+- *Being worked on overnight, December 27:* the watch along polished, all five kinds (`along-polish`, rfl-hotfix; the user: "Polish the watch along, public, private, couch. Sport and shows"), shown to them before it's live; and the last places a guess could peek ahead (`no-peeking`, rfl-ways; BACKLOG 1094 to 1096).
 - **An emoji picker and Reddit's own menu in a party: live since 5.35, December 26** (branch `party-foot`; [PLAN-guests.md](PLAN-guests.md)). The user, in a public room: "I don't like these reactions. I feel like we should have a emoji picker then a reddit toggle"; "I rather best ones, every play, all".
   - *For the user:* "The smiley in the box says one with a tap. Reddit's button has a switch for each team's fans, and how much of them you want."
   - *To know:* what's liked is 5 upvotes, live too (measured: 40% of r/bengals' comments had 5 by 75 seconds, 14% of r/Colts'). Since 5.36 somebody who only watches gets them too. A private party's Reddit isn't fed (BACKLOG 1092).
@@ -27,7 +36,6 @@ Newest first. The plan or archive section named holds the detail.
   - *For the user:* "On a story it's a real question for the next episode: say Yes or No there, and it's kept when you start. On any other show it's a game already played out with your couch. Then every kind that suits it, then bingo and the rest."
   - *To know:* which kinds suit is one rule in the start gallery, by what the season's rules say: on a story nobody goes home and nobody's scored by what they do, so those are listed under "Not on this show" with the reason. A new person's first game goes by the same rule.
 - **What a story's known for, counted by whoever watches: live since 5.34, December 26** (branch `story-stats`; [PLAN-story-games.md](PLAN-story-games.md)). Migration 0535. Up to three things a show ("Used magic"), blank until somebody taps; the middle of what a couch counted, the higher of two; our AI names them and never fills one in.
-- *Being built (the user's yes, December 26, 6:33 PM):* predictions written from a season's own story, on every show, by a writer that can't know what's coming (BACKLOG 1093, branch `predictions`).
 - **Your couch's own pictures for the teams, in a party: live since 5.33, December 26** (branch `party-logos`; [PLAN-guests.md](PLAN-guests.md)). The user, in a public room: "if the person has logo the UI should use it". Theirs alone, on their own phone and signed in; everybody else sees the three letters. The front page never shows one.
 - **A scripted show keeps only what every recap says of its people: live since 5.32, December 26** (branch `story-stats`; [PLAN-story-games.md](PLAN-story-games.md); BACKLOG 1087). No migration. The user, of Harry Potter's Characters: "Did we tone down the stats on scripted shows? A lot is unreliable".
   - *For the user:* "Who's who, large, with who plays them, and what happened to each in the episodes you've seen, in words. Our AI only says who's gone, who got together and who broke up."
