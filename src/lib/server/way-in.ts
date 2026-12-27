@@ -2,6 +2,7 @@ import { dayPoint } from "@/lib/game/day-only";
 import { personName } from "./person-name";
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
+import { inAppBrowser } from "@/lib/in-app-browser";
 import { realEmail } from "@/lib/no-email";
 import { signupModeOf, type SignupMode } from "@/lib/signups";
 import { choiceOf } from "@/lib/faces";
@@ -72,8 +73,9 @@ export function wayInMe(user: SessionUser): WayInMe {
 
 /** For a way-in page's server render: who's here (if anyone), and how they can get in. */
 export async function wayIn(): Promise<WayIn> {
-  const session = await auth.api.getSession({ headers: await headers() }).catch(() => null);
-  return { me: session ? wayInMe(session.user) : null, google: googleOn(), reset: resetBy(), signups: await signupMode() };
+  const from = await headers();
+  const session = await auth.api.getSession({ headers: from }).catch(() => null);
+  return { me: session ? wayInMe(session.user) : null, google: googleOn() && !inAppBrowser(from.get("user-agent")), reset: resetBy(), signups: await signupMode() };
 }
 
 // ---------- the catalog ----------

@@ -32,7 +32,7 @@ export function useUsername(name: string) {
   return asked === name && name ? (data ?? null) : null;
 }
 
-export function UsernameField({ value, onValue, check, no, pressed }: { value: string; onValue: (v: string) => void; check: UsernameCheck | null; /** Why it was refused, beside what's in the box. */ no?: string | null; /** They've tried to go on. */ pressed: boolean }) {
+export function UsernameField({ value, onValue, check, no, pressed, about = "You sign in with it, too." }: { /** Said under it while there's nothing to put right. */ about?: string; value: string; onValue: (v: string) => void; check: UsernameCheck | null; /** Why it was refused, beside what's in the box. */ no?: string | null; /** They've tried to go on. */ pressed: boolean }) {
   /** What was just typed that can't be in one. */
   const [lost, setLost] = useState<"letters" | "email" | "long" | null>(null);
   const [left, setLeft] = useState(!!value);
@@ -70,7 +70,7 @@ export function UsernameField({ value, onValue, check, no, pressed }: { value: s
         aria-describedby="you-name-hint"
       />
       <div id="you-name-hint" aria-live="polite" data-you-hint={no ? "refused" : taken ? "taken" : wrong ? "short" : (lost ?? "")} className="mt-1.5 flex min-h-[24px] flex-wrap items-center gap-x-2.5 type-body text-muted-foreground">
-        {wrong ? <span className="font-semibold text-live">{no ?? (taken ? "Somebody has that." : `${USERNAME_SHORTEST} letters or more.`)}</span> : lost === "email" ? "A name here, not your email." : lost === "letters" ? "Letters A to Z, and numbers." : lost === "long" ? "That’s as long as it can be." : "You sign in with it, too."}
+        {wrong ? <span className="font-semibold text-live">{no ?? (taken ? "Somebody has that." : `${USERNAME_SHORTEST} letters or more.`)}</span> : lost === "email" ? "A name here, not your email." : lost === "letters" ? "Letters A to Z, and numbers." : lost === "long" ? "That’s as long as it can be." : about}
         {other && (
           <button
             type="button"

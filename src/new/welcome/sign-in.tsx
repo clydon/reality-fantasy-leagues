@@ -76,7 +76,7 @@ export function SignInScreen({ way, next, error, forgot: asking = false }: { way
           {way.google && (
             <>
               <GoogleButton callbackURL={to ?? "/"} newUserCallbackURL={forNew(to)} errorCallbackURL={`${paths.signin(next ?? undefined)}${next ? "&" : "?"}error=google`} />
-              <OrLine>or</OrLine>
+              <OrLine>or with your username</OrLine>
             </>
           )}
           <form
@@ -142,7 +142,7 @@ export function SignInScreen({ way, next, error, forgot: asking = false }: { way
                 Get a new password
               </Btn>
             )}
-            <Btn type="submit" tone={refused ? "optional" : "must"} wide className="type-caption mt-1 h-14 text-[20px]" disabled={busy}>
+            <Btn type="submit" tone={refused || (way.google && !(identifier && password)) ? "optional" : "must"} wide className="type-caption mt-1 h-14 text-[20px]" disabled={busy}>
               {busy ? "Signing in…" : refused ? "Try again" : "Sign in"}
             </Btn>
           </form>
