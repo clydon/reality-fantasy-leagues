@@ -271,9 +271,9 @@ const minutes = (ms: number) => ((s) => `${Math.floor(s / 60)}:${String(s % 60).
 export function nextWords(mid: Midgame): { chip: string; said: string } | null {
   const n = mid.next;
   if (!n) return null;
-  if (n.k === "open") return n.ms == null ? { chip: "Open", said: "One's open" } : { chip: `${minutes(n.ms)} left`, said: `${minutes(n.ms)} to answer` };
-  if (n.k === "at") return { chip: `Next ${minutes(n.ms)}`, said: `The next in ${minutes(n.ms)} at the soonest` };
-  return n.k === "none" ? { chip: "", said: "No more tonight" } : n.k === "half" ? { chip: "Next: half", said: "The next at the half" } : n.k === "second" ? { chip: "Next: 3rd", said: "The next in the 3rd quarter" } : { chip: "Next: break", said: "The next at a break" };
+  if (n.k === "open") return n.ms == null ? { chip: "Call open", said: "One's open" } : { chip: `${minutes(n.ms)} to call`, said: `${minutes(n.ms)} to answer` };
+  if (n.k === "at") return { chip: `Call in ${minutes(n.ms)}`, said: `The next in ${minutes(n.ms)} at the soonest` };
+  return n.k === "none" ? { chip: "", said: "No more tonight" } : n.k === "half" ? { chip: "Call at half", said: "The next at the half" } : n.k === "second" ? { chip: "Call in 3rd", said: "The next in the 3rd quarter" } : { chip: "Call at break", said: "The next at a break" };
 }
 
 /** The Calls chip while one of yours is on: who to watch, and how far along its foot. With points, your bank, always. */
