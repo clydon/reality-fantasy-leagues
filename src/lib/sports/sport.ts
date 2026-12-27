@@ -140,6 +140,8 @@ export interface Play {
    * time either.
    */
   at: string | null;
+  /** When it was run, where `at` has been moved on to when TV told what came of it (holdOutcomes: a flag, a review). */
+  ran?: string;
   /** The inning, quarter or period (1-based; past regulation is extra time). */
   period: number;
   /** Baseball's half of the inning; null for a sport without halves. */
@@ -628,7 +630,7 @@ export function holdOutcomes(plays: Play[], heldFor: (p: Play) => Hold | null, p
     // The play, and the pauses stamped between it and then, which come with it.
     for (let k = i; k < j; k++) {
       const tk = msOf(plays[k].at);
-      if (tk != null && tk < to) plays[k].at = isoOf(to);
+      if (tk != null && tk < to) (plays[k].ran ??= plays[k].at!), (plays[k].at = isoOf(to));
     }
   }
   return plays;

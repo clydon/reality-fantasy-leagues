@@ -17,9 +17,20 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = release 5.41, 1e43d0eaf, December 27, 2026, 12:42 PM ET)
+## Live (production = release 5.44, 63776ab5d, December 27, 2026, 2:58 PM ET)
 
 Newest first. The plan or archive section named holds the detail.
+- **A minute to answer, a call the game spoils called off, and the count to the next: live in rooms and alone since 5.44, December 27** (branch `calls-minute`; a couch's own follows). The user: "we need some extra time to answer. A minute is probably fine. If something in the game causes the call to be invalid it should be closed, refunded and a new one created"; "if there was an in game countdown for the next lobby prediction that could be nice".
+  - *To know:* an answer tapped after the snap that changes it comes back, by the snap's own time and how far behind that person's TV is. Over 2025's 272 games 90% of calls had their whole minute. The count is to the earliest it can come (ten minutes after one, about twelve a game, the user's), then "At a break".
+- **Public lobbies have letters, and who came in is said: live since 5.44, December 27** (branch `lobby-codes`). The user: "public lobbies should have codes too"; "We will allow the lobby capacity to grow up to double only if they join by code"; "a line in the chat should ... just say 'userxyz joined'". gameyourshow.com/LETTERS is straight into that lobby.
+- **A link says what it's to before anybody taps Join: live since 5.44, December 27** (`src/play/who.tsx`). The user: "there's very little context what someone's joining."
+- **Rejoin: live since 5.44, December 27** (branch `rejoin`; `src/lib/rejoin.ts`). The user: "It should be clear wherever appropriate that I can rejoin the lobby I was just in." Watch along, Home, Games, /play, the league's page and the game's own; from what the phone keeps, asking nobody.
+- **A couch's calls are on the table too: live since 5.44, December 27** (branch `table-card-couch`). Friends' chips land about three seconds after yours is set; points checked through a whole game.
+- **An email never keeps anybody out: live since 5.43, December 27** (branch `release-546`; `src/lib/auth.ts`, `tests/sign-up.test.js`). Somebody new gave an email at sign-up, which is optional, and was locked out till its letter came; leaving it blank let you straight in. Both do now.
+  - *To know:* an address opens nothing till it's confirmed (an invite sent to it). Before Google sign-in goes on, see BACKLOG 1101.
+- **The clock when you come back to a live game: live since 5.43, December 27** (branch `clock-now`; `live.ts` `again` and `isOld`, `new/sports/catching-up.tsx`). The user, back after two minutes: "the game clock looked very behind". It never shows an old clock as if it were now ("Catching up"), and is right about 3 s after you're back; with a TV set thirty seconds behind it had taken 71.
+- **The lobby at an easier pace: live since 5.43, December 27** (branch `lobby-ease`). The user: "The questions move too fast. Double the time ... expand some relevant stats"; "when chatting we don't need it above the head"; "I should be able to change my avatar in the lobby". 24 seconds, how the two compare after it, a Next once everybody's tapped it.
+- **A room's question is a table: live since 5.42, December 27** (branch `table-card`; `new/sports/midgame/table.tsx`). The user: "I also wanted fun animated refresh designs for common components like this". The couch's own follows.
 - **"What happens next?" on every show: live since 5.37, December 27** (branch `predictions`; [PLAN-story-games.md](PLAN-story-games.md), "On every show"). It was "Will we see it?"; games made before keep their name. The user: "it would make us feel like this was a leading question. It makes us suspicious of questions being a red hearing or a spoiler."
   - *For the user:* "Five guesses before each episode. Nobody's ever named: you pick a team, a face from everyone still in, or yes or no. The harder it is, the more it's worth."
   - *To know:* no AI writes them. Which five goes by the show's rules and the episode's number; only a cliffhanger the last write-up names narrows one to a few. `check-story-past.js` proves nothing later has a part in it. The name is the user's to change; they were told so.

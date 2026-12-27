@@ -374,7 +374,7 @@ function ScoresList({ league, lnow, step, next, onNext, byDay, today, now, filte
       watchUnder: up,
       foot: (pick) => (
         <>
-          {up && <LobbyRow x={lobbyOf.get(g.id) ?? null} onClick={watchWith} tight={tight} />}
+          {up && <LobbyRow event={g.id} x={lobbyOf.get(g.id) ?? null} onClick={watchWith} tight={tight} />}
           {lapOn === g.id && openLap && !tight && <LapRow lap={openLap} laps={lapsQ.data?.laps ?? []} meId={meId} onTake={setSheetLap} slim />}
           {under}
           {stake && <StakeHead m={stake} pick={pick} tight={tight} />}

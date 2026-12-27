@@ -1,12 +1,12 @@
 // The phone's line to its room (docs/PLAN-guests.md, "How it runs"; the room itself: rooms/src/room.ts): joined, dropped and joined again, what's
 // been told put together, and the room's clock. It decides nothing, and it's the only thing on this page that speaks to the room: about twenty
 // messages (rooms/src/protocol.ts In), with nowhere to put anything else.
-import { CLOSED, isLobby, SAY_EVERY_MS, STREAM, TEXT_MAX, type Asker, type Body, type Call, type Fan, type Found, type GameOn, type In, type Line, type Lobbies, type Meta, type No, type Out, type Picks, type Quiz, type Reddit, type Vote, type Who } from "../../../rooms/src/protocol";
+import { CLOSED, isLobby, SAY_EVERY_MS, STREAM, TEXT_MAX, type Asker, type Body, type Call, type Fan, type Found, type FoundOpen, type GameOn, type In, type Line, type Lobbies, type Meta, type No, type Out, type Picks, type Quiz, type Reddit, type Vote, type Who } from "../../../rooms/src/protocol";
 import { faceFrom } from "../../lib/faces";
 import { asSaid, HELD_MOST } from "./emoji";
 import { gifOf } from "./gif";
 
-export type { Asker, Body, Call, Found, GameOn, Line, Lobbies, Meta, No, Picks, Quiz, Vote, Who };
+export type { Asker, Body, Call, Found, FoundOpen, GameOn, Line, Lobbies, Meta, No, Picks, Quiz, Vote, Who };
 
 /** Where the rooms are, said by the page itself (scripts/play/build.js --rooms): nowhere, and this page has none. */
 export const roomsAt = (): string | null => (typeof document === "undefined" ? null : document.documentElement.dataset.rooms || null);
@@ -213,6 +213,13 @@ export class RoomLink {
     this.join();
     this.changed();
   }
+  /** Another face or name, in the lobby. False with no signal: nothing's gone, and nothing's changed. */
+  wear(who: Omit<Joining, "key">): boolean {
+    this.no = null;
+    if (!this.send({ k: "me", name: who.name, face: who.face, colour: who.colour, ...(who.auto && { auto: true }) })) return false;
+    this.who = { ...this.who, ...who };
+    return true;
+  }
   /** Straight away: the signal's back, or the phone's been picked up. */
   now = () => {
     if (this.stopped || ["elsewhere", "over", "lots", "none"].includes(this.way)) return;
@@ -381,13 +388,13 @@ export class RoomLink {
 
 // ---- the door ----
 
-export type Look = { found: Found } | { why: "none" | "wait" | "full-day" | "signal"; wait?: number };
-/** Whose room four letters are. A room that can't be had for any reason but its letters is the day's allowance gone, or Cloudflare away: it says
+export type Look = { found: Found } | { /** A public lobby's. */ open: FoundOpen } | { why: "none" | "wait" | "full-day" | "signal"; wait?: number };
+/** Whose room four letters are, or which public lobby. A room that can't be had for any reason but its letters is the day's allowance gone, or Cloudflare away: it says
  *  the same, since there's the same to do about it. */
 export async function look(base: string, code: string): Promise<Look> {
   try {
-    const r = await fetch(`${base}/look/${code}`, { credentials: "omit", signal: AbortSignal.timeout?.(8_000) });
-    if (r.ok) return { found: (await r.json()) as Found };
+    const r = await fetch(`${base}/look/${code}?open=1`, { credentials: "omit", signal: AbortSignal.timeout?.(8_000) });
+    if (r.ok) return ((x) => ("public" in x ? { open: x } : { found: x }))((await r.json()) as Found | FoundOpen);
     const m = (await r.json().catch(() => ({}))) as { why?: string; wait?: number };
     return m.why === "none" ? { why: "none" } : m.why === "wait" ? { why: "wait", wait: m.wait } : { why: "full-day" };
   } catch {
@@ -413,13 +420,14 @@ export async function lobbies(base: string): Promise<Lobbies> {
     return { on: false, games: {} };
   }
 }
-/** A seat in a game's lobby: which one it is, or why there isn't one. */
-export async function seat(base: string, game: GameOn, key: string): Promise<{ id: string } | { why: "house" | "lots" | "full-day" | "off" | "signal" } | { why: "wait"; wait: number }> {
+const NO_SEAT = ["house", "lots", "off", "full", "over", "none"] as const;
+/** A seat in a game's lobby, or in the one with some letters: which one it is, or why there isn't one. */
+export async function seat(base: string, to: { game: GameOn } | { letters: string }, key: string): Promise<{ id: string; game?: GameOn } | { why: (typeof NO_SEAT)[number] | "full-day" | "signal" } | { why: "wait"; wait: number }> {
   try {
-    const r = await fetch(`${base}/seat`, { method: "POST", credentials: "omit", body: JSON.stringify({ game, key }), signal: AbortSignal.timeout?.(10_000) });
-    const m = (await r.json().catch(() => ({}))) as { id?: string; why?: string; wait?: number };
+    const r = await fetch(`${base}/seat`, { method: "POST", credentials: "omit", body: JSON.stringify({ ...to, key }), signal: AbortSignal.timeout?.(10_000) });
+    const m = (await r.json().catch(() => ({}))) as { id?: string; game?: GameOn; why?: string; wait?: number };
     if (m.why === "wait") return { why: "wait", wait: m.wait ?? 4_000 };
-    return r.ok && m.id ? { id: m.id } : { why: m.why === "house" || m.why === "lots" || m.why === "off" ? m.why : "full-day" };
+    return r.ok && m.id ? { id: m.id, ...(m.game && { game: m.game }) } : { why: NO_SEAT.find((x) => x === m.why) ?? "full-day" };
   } catch {
     return { why: navigator.onLine === false ? "signal" : "full-day" };
   }

@@ -1,8 +1,10 @@
 "use client";
 
 // Everybody who's come, standing on the two teams' ground (docs/design-round/guests-shape.md, "The idea"; drawn in the lab:
-// src/new/dev/guests-lab/room.tsx). They land one by one, stand on each other, and what somebody's just said is over the pile, where nobody stands.
+// src/new/dev/guests-lab/room.tsx). They land one by one and stand on each other. Whoever's just said something has a small mark by their face; what it was is the talk's own button's to
+// say (talk-button.tsx; the user, 2026-12-27: "when chatting we don't need it above the head, maybe just an indicator that they sent a message").
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { MessageSquare, Pencil } from "lucide-react";
 import { heightOf, topOf, type Piles } from "../../../rooms/src/piles";
 import { Pet } from "../pet";
 
@@ -15,7 +17,7 @@ export interface Standing {
 }
 const GAP = 4;
 const LABEL = 20;
-/** Kept at the top of the ground for what's said. */
+/** Kept clear over a few who stand up by the letters. */
 const BAND = 46;
 /** Past this many, nobody has their name under them. */
 export const NAMED = 12;
@@ -41,7 +43,7 @@ function places(people: Standing[], s: number, w: number, h: number, named: bool
   const tall = step + (named ? LABEL : 0);
   const per = perRow(w, s);
   const at = new Map<string, { x: number; y: number }>();
-  // Room's left over them for one on another's head, and for what's said.
+  // Room's left over them for one on another's head.
   const lift = up && people.length <= FEW ? Math.max(0, h - tall - s - BAND) * 0.45 : 0;
   for (let r = 0; r * per < people.length; r++) {
     const row = people.slice(r * per, (r + 1) * per);
@@ -68,12 +70,8 @@ function running(people: Standing[], run: Run, s: number, w: number, h: number, 
 }
 type Run = { order: string[]; gone: ReadonlySet<string>; side: ReadonlyMap<string, 0 | 1> };
 
-export interface Bubble {
-  id: number;
-  who: string;
-  text: string;
-}
-export function Crowd({ people: all, grey, run, fate, falls, on, hops = {}, onTap, tapWords = "Stand on them", bubbles, onBubble, cheer = false, className = "" }: { /** Still thinking. */ grey?: ReadonlySet<string>; /** The run to the answers. */ run?: Run | null; /** It's over: who's right jumps, who's wrong goes through the floor. */ fate?: ReadonlyMap<string, "up" | "down"> | null; falls?: Record<string, number>; /** You first, then as they came. */ people: Standing[]; /** Who's on whom. */ on: Piles; hops?: Record<string, number>; onTap?: (id: string) => void; /** What a tap on somebody is, where it isn't getting on top of them. */ tapWords?: string; /** What's just been said, oldest first; given at all, there's room kept for it. */ bubbles?: Bubble[]; onBubble?: (who: string) => void; cheer?: boolean; className?: string }) {
+const QUIET: string[] = [];
+export function Crowd({ people: all, grey, run, fate, falls, on, hops = {}, onTap, tapWords = "Stand on them", said = QUIET, tight = false, cheer = false, className = "" }: { /** Still thinking. */ grey?: ReadonlySet<string>; /** The run to the answers. */ run?: Run | null; /** It's over: who's right jumps, who's wrong goes through the floor. */ fate?: ReadonlyMap<string, "up" | "down"> | null; falls?: Record<string, number>; /** You first, then as they came. */ people: Standing[]; /** Who's on whom. */ on: Piles; hops?: Record<string, number>; onTap?: (id: string) => void; /** What a tap on somebody is, where it isn't getting on top of them. */ tapWords?: string; /** Who's just said something. */ said?: string[]; /** What's under them has the room: once everybody's run, no row's kept for whoever hasn't. */ tight?: boolean; cheer?: boolean; className?: string }) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<[number, number] | null>(null);
   useLayoutEffect(() => {
@@ -87,36 +85,37 @@ export function Crowd({ people: all, grey, run, fate, falls, on, hops = {}, onTa
   }, []);
   const wants = all.length <= NAMED;
   const n = roomFor(all.length);
-  const band = bubbles ? BAND : 0;
+  const ran = !!run && tight && all.every((p) => run.gone.has(p.id));
+  // The fuller side of the two, once they're all on theirs; before that, half of them and a row over.
+  const [deep, over] = ran ? [Math.max(...[0, 1].map((a) => all.filter((p) => run.side.get(p.id) === a).length)), 0] : [n / 2, 1];
   // Names while there's room to read them: on a short phone faces matter more, and a tap says who anybody is.
   const [s, named, few] = useMemo((): [number, boolean, number] => {
     if (!size) return [0, wants, Infinity];
     // With trivia on, there's a row kept over the answers for whoever hasn't run.
     const most = (named: boolean, n: number) => {
-      const w = sizeFor(n, size[0], size[1] - band, named);
+      const w = sizeFor(n, size[0], size[1], named);
       if (grey && n <= NAMED) {
         // The biggest that stands two deep and a row over: a table of five is the picture before the game.
         let s = Math.min(w, n <= FEW ? 84 : 999);
-        while (s > 14 && (Math.ceil(n / 2 / perRow(size[0] / 2 - 12, s)) + 1) * (s + GAP + (named ? LABEL : 0)) + 8 > size[1]) s--;
+        while (s > 14 && (Math.ceil(deep / perRow(size[0] / 2 - 12, s)) + over) * (s + GAP + (named ? LABEL : 0)) + 8 > size[1]) s--;
         return s;
       }
-      return grey ? Math.min(w, Math.floor((size[1] - 8) / (Math.ceil(n / 2 / perRow(size[0] / 2 - 12, w)) + 1)) - GAP - (named ? LABEL : 0)) : w;
+      return grey ? Math.min(w, Math.floor((size[1] - 8) / (Math.ceil(deep / perRow(size[0] / 2 - 12, w)) + over)) - GAP - (named ? LABEL : 0)) : w;
     };
     const w = most(wants, n);
     if (wants) return w < 34 ? [Math.max(14, most(false, n)), false, Infinity] : [w, wants, Infinity];
     for (const k of [...STEPS].reverse()) if (k <= n && k >= NAMED && most(false, k) >= LEAST) return [most(false, k), false, k < n ? k : Infinity];
     return [Math.max(14, w), false, Infinity];
-  }, [size, n, wants, band, grey]);
+  }, [size, n, wants, grey, deep, over]);
   // Whoever's just said something is one of the few.
   const people = useMemo(() => {
     if (all.length <= few) return all;
     const shown = all.slice(0, few);
-    (bubbles ?? []).forEach((b, i) => ((p) => p && !shown.includes(p) && (shown[few - 1 - i] = p))(all.find((p) => p.id === b.who)));
+    said.slice(-3).forEach((id, i) => ((p) => p && !shown.includes(p) && (shown[few - 1 - i] = p))(all.find((p) => p.id === id)));
     return shown;
-  }, [all, few, bubbles]);
+  }, [all, few, said]);
   const quiz = !!grey;
   const at = useMemo(() => (size && s ? (run ? running(people, run, s, size[0], size[1], named) : places(people, s, size[0], size[1], named, !quiz)) : null), [size, s, people, named, run, quiz]);
-  const talking = bubbles?.at(-1)?.who ?? null;
   return (
     <div ref={box} data-crowd={all.length} className={`relative ${className}`}>
       {at &&
@@ -131,53 +130,32 @@ export function Crowd({ people: all, grey, run, fate, falls, on, hops = {}, onTa
           // In a pile only whoever's on top wears a name, over their head.
           const top = !Object.values(on).includes(g.id);
           return (
-            <span key={g.id} data-guest={g.name} data-high={high} className="gl-move absolute left-0 top-0 block" style={{ transform: `translate(${p.x}px, ${p.y}px)`, width: s, zIndex: talking === g.id ? 25 : high ? 10 + high : g.you ? 5 : 1 }}>
-              {onTap && <button type="button" data-tap={g.name} aria-label={g.you ? "You. Hop" : `${g.name}. ${tapWords}`} onClick={() => onTap(g.id)} className="absolute inset-0 z-10 block rounded-[3px] focus-visible:outline-2 focus-visible:outline-white" />}
+            <span key={g.id} data-guest={g.name} data-high={high} className="gl-move absolute left-0 top-0 block" style={{ transform: `translate(${p.x}px, ${p.y}px)`, width: s, zIndex: high ? 10 + high : g.you ? 5 : 1 }}>
+              {onTap && <button type="button" data-tap={g.name} aria-label={g.you ? "You. Change your face or your name" : `${g.name}. ${tapWords}`} onClick={() => onTap(g.id)} className="absolute inset-0 z-10 block rounded-[3px] focus-visible:outline-2 focus-visible:outline-white" />}
               <span key={falls?.[g.id] ?? 0} className={`block ${fate?.get(g.id) === "down" ? "gl-fall" : "gl-land"}`} style={fate?.get(g.id) === "down" ? ({ animationDelay: `${Math.round(p.x * 7 + p.y * 3) % 170}ms`, "--gl-spin": `${(Math.round(p.x) % 2 ? 1 : -1) * (30 + (Math.round(p.x + p.y) % 60))}deg` } as CSSProperties) : undefined}>
                 <span key={`${high}:${hops[g.id] ?? 0}`} className={`relative block ${cheer || fate?.get(g.id) === "up" ? "gl-cheer" : high || hops[g.id] ? "gl-hop" : ""}`} style={cheer ? { animationDelay: `${Math.round(p.x + p.y) % 260}ms` } : undefined}>
-                  <span className={`block rounded-[3px] transition-transform duration-200 ${g.gone ? "opacity-45 grayscale" : ""} ${g.you ? "outline-[2.5px] outline-offset-[1.5px] outline-white" : ""} ${talking === g.id ? `relative z-10 shadow-[0_6px_18px_rgba(0,0,0,.55)] ${people.length > FEW ? "scale-[1.22]" : ""}` : ""}`}>
+                  <span className={`block rounded-[3px] transition-transform duration-200 ${g.gone ? "opacity-45 grayscale" : ""} ${g.you ? "outline-[2.5px] outline-offset-[1.5px] outline-white" : ""}`}>
                     <span className="gl-think block" data-grey={grey?.has(g.id) || undefined}>
                       <Pet id={g.id} size={s} />
                     </span>
                   </span>
+                  {/* Yours is yours to change: the pencil it has on the way in (me.tsx). */}
+                  {g.you && onTap && s >= 40 && !run && (
+                    <span aria-hidden className="absolute grid size-[18px] place-items-center rounded-full bg-[#06080c] shadow-[inset_0_0_0_1.5px_rgba(255,255,255,.7)]" style={{ right: -6, top: s - 15 }}>
+                      <Pencil className="size-2.5" strokeWidth={2.75} />
+                    </span>
+                  )}
+                  {said.includes(g.id) && (
+                    <span data-just-said={g.name} aria-hidden className="gl-said absolute z-20 block" style={{ right: -2, top: -s * 0.16 - 2 }}>
+                      <MessageSquare className="block fill-white text-[#06080c]" strokeWidth={2} style={{ width: Math.max(14, Math.min(26, s * 0.42)), height: Math.max(14, Math.min(26, s * 0.42)) }} />
+                    </span>
+                  )}
                   {named && top && <span className={high ? "absolute bottom-full left-1/2 mb-1 -translate-x-1/2 whitespace-nowrap rounded-[2px] bg-[#06080c] px-1.5 py-0.5 text-detail font-bold leading-none" : "-mx-1 mt-1 block truncate text-center text-detail font-semibold leading-[1.2]"}>{g.you ? "You" : g.name}</span>}
                 </span>
               </span>
             </span>
           );
         })}
-      {at && size && bubbles && <Said bubbles={bubbles} names={named && new Set([...at.values()].map((p) => p.y)).size === 1 ? null : new Map(people.map((g) => [g.id, g.name]))} at={at} on={on} s={s} w={size[0]} onBubble={onBubble} />}
     </div>
   );
-}
-
-/** The newest two of them: the newest lowest, the one before it over it and going. Never on anybody's face. Past one row of people a tail points at
- *  whoever's behind them, so it says the name instead. */
-function Said({ bubbles, names, at, on, s, w, onBubble }: { bubbles: Bubble[]; names: Map<string, string> | null; at: Map<string, { x: number; y: number }>; on: Piles; s: number; w: number; onBubble?: (who: string) => void }) {
-  const high = Math.min(...[...at].filter(([id]) => !on[id]).map(([id, p]) => p.y - heightOf(on, topOf(on, id)) * s * 0.86));
-  const shown = bubbles.filter((b) => at.has(b.who)).slice(-2);
-  return shown.map((b, i) => {
-    const newest = i === shown.length - 1;
-    let foot = b.who;
-    for (let k = heightOf(on, b.who); k > 0; k--) foot = on[foot];
-    const p = at.get(foot)!;
-    const mid = p.x + s / 2;
-    const name = names?.get(b.who);
-    const wide = Math.min(w * 0.82, 54 + (b.text.length + (name ? name.length + 1 : 0)) * 7.3);
-    const left = Math.max(0, Math.min(w - wide, mid - wide / 2));
-    const base = Math.max(38, high - 8) - (newest ? 0 : 40);
-    if (base < 30) return null;
-    return (
-      <span key={b.id} data-bubble={b.text} className={`gl-said pointer-events-none absolute inset-0 block transition-opacity duration-300 ${newest ? "z-30" : "z-20 opacity-60"}`}>
-        {newest && !names && <i aria-hidden className="absolute block size-2.5 rotate-45 bg-[#2b3447]" style={{ left: Math.max(left + 8, Math.min(left + wide - 18, mid - 5)), top: base - 5 }} />}
-        <button type="button" onClick={() => onBubble?.(b.who)} className="pointer-events-auto absolute flex h-[36px] items-center gap-1.5 rounded-[4px] bg-[#2b3447] pl-1.5 pr-2.5 text-left shadow-[0_6px_16px_rgba(0,0,0,.4)]" style={{ left, top: base - 36, width: wide }}>
-          <Pet id={b.who} size={22} />
-          <span className="min-w-0 truncate text-body-small font-bold">
-            {name && <span className="mr-1.5 text-white/75">{name}</span>}
-            {b.text}
-          </span>
-        </button>
-      </span>
-    );
-  });
 }

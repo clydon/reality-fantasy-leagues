@@ -26,7 +26,7 @@ import { followsOf, listingKey, nameKeyOf, writeFirstRun, type ExtraPick, type F
 import { AddNewBlock, ListingsCredit, SearchNote, ShowGroups, useShowSearch } from "../watching/search";
 import { pickKey, SportsCard, SportsRows, useRankedSports, useTeamSearch, type Picking, type TeamPick } from "../sports/search";
 import { TeamMark, teamBg } from "../sports/parts";
-import { CheckEmail, Field } from "./account";
+import { Field } from "./account";
 import { FarChoices, farOf } from "./how-far";
 import { FirstGame, firstShow } from "./first-game";
 import { firstRunChanged, forgetFirstRun, useFirstRun, useHydrated } from "./hooks";
@@ -464,7 +464,6 @@ function SearchSheet({
 function WhoAreYou({ way, chosen, byId, picks, error }: { way: WayIn; chosen: string[]; byId: Map<string, CatalogSeason>; picks: FirstRunPicks; error: string | null }) {
   const router = useRouter();
   const next = paths.start(START_STEPS);
-  const [check, setCheck] = useState<string | null>(null);
   // Named already: there's nothing to ask here.
   const named = !!way.me?.username;
   useEffect(() => {
@@ -482,20 +481,11 @@ function WhoAreYou({ way, chosen, byId, picks, error }: { way: WayIn; chosen: st
     // A full load: the pages read who's signed in on the server.
     window.location.assign(next);
   };
-  if (check)
-    return (
-      <>
-        <Heading>One tap to go</Heading>
-        <div className="mt-5">
-          <CheckEmail email={check} line="Open it on this phone and everything you’ve picked comes with you." />
-        </div>
-      </>
-    );
   return (
     <>
       <Heading>Who are you?</Heading>
       <p className="mt-2.5 mb-5 type-body text-muted-foreground">What your friends will see.</p>
-      <WhoForm way={way} back={{ to: paths.start(2), error: `${paths.start(2)}?error=google` }} verified={next} signIn={paths.signin(next)} problem={error ? "Couldn’t sign in with Google. Try again, or pick a password below." : null} emailHint={way.signups === "open" ? undefined : "so we can tell you when you’re in"} photo={way.me ? way.me.approved : way.signups === "open"} onIn={keep} onCheck={setCheck} foot={(b) => <Foot>{b}</Foot>} />
+      <WhoForm way={way} back={{ to: paths.start(2), error: `${paths.start(2)}?error=google` }} signIn={paths.signin(next)} problem={error ? "Couldn’t sign in with Google. Try again, or pick a password below." : null} emailHint={way.signups === "open" ? undefined : "so we can tell you when you’re in"} photo={way.me ? way.me.approved : way.signups === "open"} onIn={keep} foot={(b) => <Foot>{b}</Foot>} />
     </>
   );
 }
@@ -509,7 +499,7 @@ function WhoWith({ way, picks, byId, loaded, catalogReady }: { way: WayIn; picks
   const nav = useNav();
   const me = way.me!;
   const [joining, setJoining] = useState(false);
-  // Back from Google or an emailed link: the shows still on this device are saved now.
+  // Back from Google: the shows still on this device are saved now.
   const saved = useRef(false);
   useEffect(() => {
     if (!loaded || !catalogReady || saved.current || (!picks.picked.length && !Object.keys(picks.teams ?? {}).length)) return;

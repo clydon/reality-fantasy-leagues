@@ -1,4 +1,5 @@
 import { DEEP, REAL, mostProjected } from "./ask-people";
+import { calledOff, type FairCall, type Off } from "./call-fair";
 import { standingOf } from "./call-view";
 import { againChance, ballAt, driveOdds, halfChance, moreChance, nextChance, percents, pointsChance, pointsToCome, reachChance, scoreChance, shareBy, touchdownChance, yardsToCome, type Ball, type Cell } from "./call-odds";
 import { keptPlays } from "./final";
@@ -416,16 +417,23 @@ const stillUp = (o: PromptIn, x: Made, stand: Stand, out: CallPrompt[]): boolean
   return out.some((u) => askKey(u.text) === key && standingOf(u.make, stand.plays, false).answer == null) || (ENDS_IT.has(x.kind) && o.calls.some((c) => c.at < stand.from && askKey(c.text) === key));
 };
 
-/** Every call of the game so far, in order. */
+/** Why a call's stopped making sense by these plays, or null (call-fair.ts). */
+export const offOf = (o: Pick<PromptIn, "sides" | "people">, c: FairCall, plays: Play[]): Off | null => calledOff(c, plays, { sides: o.sides, people: o.people, isBreak: (ps, i) => breakAt(ps, i, o.sides) != null });
+
+/** Every call of the game so far, in order. One that's called off (call-fair.ts) is as if it had never been asked, for when the next one is: at the next break,
+ *  with no wait. */
 export function promptsOf(o: PromptIn): CallPrompt[] {
   if (o.league.split("/")[0] !== "football" || o.sides.length !== 2) return [];
   const out: CallPrompt[] = [];
   const plays = o.plays.filter((p) => !p.final);
   const lines: Record<string, Stats> = {};
   let [gone0, at0] = [-Infinity, -Infinity];
+  let [goneWas, atWas] = [gone0, at0];
   for (let i = 0; i < plays.length; i++) {
     addLines(lines, plays[i]);
     const b = breakOf(plays, i, o.sides);
+    // (Looked at only where there's a break it could make room for.)
+    if (b && out.length && at0 !== atWas && offOf(o, out[out.length - 1], plays.slice(0, i + 1))) [gone0, at0] = [goneWas, atWas];
     if (!b || b.at - at0 < PROMPT_GAP_MS || (b.kind !== "half" && b.now.gone - gone0 < PROMPT_GAP_S)) continue;
     // A call someone made: 10 minutes to itself.
     if (o.calls.some((c) => c.at <= b.at && b.at - c.at < AFTER_CALL_MS)) continue;
@@ -434,6 +442,7 @@ export function promptsOf(o: PromptIn): CallPrompt[] {
     for (const k of kindsAt(b.kind, out)) if ((made = ofKind(o, k, stand, out).find((x) => fairOf(o, x) && !stillUp(o, x, stand, out)))) break;
     if (!made) continue;
     out.push(built(o, made, plays[i].id, b.at, b.at + LIFE_MS[b.kind]));
+    [goneWas, atWas] = [gone0, at0];
     [gone0, at0] = [b.now.gone, b.at];
   }
   return out;
@@ -477,6 +486,32 @@ export function promptNow(o: PromptIn, moment: number, open: CallPrompt | null =
   if (!open || moment < open.at + SETTLE_MS || moment >= open.until) return null;
   const i = o.plays.findIndex((x) => x.id === open.id);
   return o.plays.slice(i + 1).some((x) => !x.final && totalOf(x, o.sides) !== totalOf(o.plays[i], o.sides)) ? null : open;
+}
+
+/** ESPN's never had a play sooner than this after it was run (car-tb, 2026-11-30: 21 seconds at the least, 45 in the middle). */
+const FEED_LEAST_MS = 15_000;
+export interface NextCall {
+  /** At a break, whenever that is; at the half's own; in the 2nd half, with the half's asked already; or there are no more. */
+  k: "break" | "half" | "second" | "none";
+  /** The soonest it can be, on the game's timeline, where there's a wait first. */
+  at?: number;
+}
+/**
+ * When the next call comes, for whoever's looking away till then: only what's known. The soonest it can is `PROMPT_GAP_MS` after the last one's break, and what a play takes to get here; after
+ * that it's at a break in the game, and nobody knows when that'll be (in the middle, six and a half minutes later: scripts/dev-test/calls-minute.js), so nothing here says. `asked`: the breaks that
+ * have had one, less those called off; `quiet`: a call a person made, or the one a night began with.
+ */
+export function nextCall(o: { plays: Play[]; asked: number[]; quiet: number | null; over: boolean }): NextCall {
+  const last = o.plays.filter((p) => !p.final).at(-1);
+  if (!last) return { k: "break" };
+  const left = clockS(last.clock) ?? QUARTER_S;
+  const between = /^end/.test(last.kind);
+  // As breakOf has it: none in the game's last two and a half minutes, nor in the half's last one and a quarter but the half's own.
+  if (o.over || last.period > 4 || (last.period === 4 && (between || left < 150))) return { k: "none" };
+  const newest = Math.max(-Infinity, ...o.asked);
+  if (last.kind === "end-of-half") return newest >= timeOf(last) - 1_000 ? { k: "second" } : { k: "break" };
+  const at = Math.max(newest + PROMPT_GAP_MS, (o.quiet ?? -Infinity) + AFTER_CALL_MS) + SETTLE_MS + FEED_LEAST_MS;
+  return { k: last.period === 2 && left < 75 ? "half" : "break", ...(Number.isFinite(at) && { at }) };
 }
 
 /** What the couch has at a break already, whoever answered it first. */

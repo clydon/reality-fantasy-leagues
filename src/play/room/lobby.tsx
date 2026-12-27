@@ -4,23 +4,22 @@
 // before it starts. Whoever runs it has the letters as large as the phone is wide; whoever's come in is told they're in, and who starts it. Then
 // everybody standing on the two teams' ground, trivia, the night's own talk from the first of them in, and Start it.
 import { useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { ChevronDown, ChevronRight, ChevronsUpDown, DoorClosed, Layers2, MessageSquare, Settings2 } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronsUpDown, DoorClosed, Layers2, Settings2 } from "lucide-react";
 import { tallest } from "../../../rooms/src/piles";
 import { QUIZ, type Who } from "../../../rooms/src/protocol";
 import { Bar, Fields, Sheet, textScale } from "../parts";
 import { moreOf } from "./trivia";
 import { CrownContext, Pet } from "../pet";
 import { Crowd } from "./crowd";
-import { inWords } from "./gif";
 import { CloseIt, Letters, outToo, Say, useSend } from "./kit";
 import { DOOR, seenOf, Switch, TriviaSwitch } from "./people";
 import { Trivia, useQuiz } from "./quiz";
+import { joinedOf } from "./joined";
+import { cameNow, justSaid, TalkButton } from "./talk-button";
 import type { InRoom } from "./use-room";
 
 /** From this tall there's ground for a dozen people under the letters and over a question. */
 const TALL_PX = 780;
-/** What's said is over the pile this long. */
-const UP_MS = 5_000;
 export const gameLine = (teams: [string, string][]) => teams.map((t) => t[0]).join(" at ");
 /** Where the game is, without a score: what somebody who recorded it can be told. */
 export function whenLine(g: { mode: "live" | "back"; starts: number }, now: number): string {
@@ -38,7 +37,7 @@ export interface Saying {
   why: { text: string; shut?: boolean } | null;
   onType: () => void;
 }
-export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave, onEnd, onTv, card, along, elsewhere }: { /** The other ways to watch it. */ elsewhere?: ReactNode; /** What there is to play along with. */ along?: ReactNode; /** Live, and not asked yet: how they're watching. */ onTv: ((late: boolean) => void) | null; r: InRoom; /** Everyone who's in it, you first. */ who: Who[]; /** Whose words you've hidden. */ hidden: ReadonlySet<string>; saying: Saying; onPeople: () => void; onOne: (w: Who) => void; onTalk: () => void; onLeave: () => void; /** Its host shuts it on everybody. */ onEnd: () => void; /** Something said to all. */ card: ReactNode }) {
+export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave, onEnd, onTv, card, along, elsewhere, onMe, read }: { /** You, tapped: your face and your name. */ onMe: () => void; /** The last thing said that you've seen. */ read: number; /** The other ways to watch it. */ elsewhere?: ReactNode; /** What there is to play along with. */ along?: ReactNode; /** Live, and not asked yet: how they're watching. */ onTv: ((late: boolean) => void) | null; r: InRoom; /** Everyone who's in it, you first. */ who: Who[]; /** Whose words you've hidden. */ hidden: ReadonlySet<string>; saying: Saying; onPeople: () => void; onOne: (w: Who) => void; onTalk: () => void; onLeave: () => void; /** Its host shuts it on everybody. */ onEnd: () => void; /** Something said to all. */ card: ReactNode }) {
   const { link, now } = r;
   const m = link.s.meta!;
   const at = link.time(now);
@@ -58,7 +57,6 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
     return () => window.clearTimeout(id);
   }, [near]);
   const [hops, setHops] = useState<Record<string, number>>({});
-  const [read, setRead] = useState(0);
   /** Just said they're on an app: what that does, for a few seconds. */
   const [late, setLate] = useState(0);
   useEffect(() => {
@@ -70,19 +68,26 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
   const tick = left == null ? null : Math.ceil(left / 1000);
   const going = tick != null;
   const lines = link.s.lines.filter((l) => who.some((w) => w.id === l.who) && !hidden.has(l.who));
-  const up = lines.filter((l) => at - l.t < UP_MS).slice(-2);
-  const people = useMemo(() => who.map((w) => ({ id: w.id, name: w.name, you: w.id === link.s.me, gone: seenOf(w, at, { lobby: true }).line === "lost" })), [who, link, at]);
+  const joined = joinedOf(link.s.who, link.s.lines, link.s.me, hidden);
+  /** The box has less room beside what's just been said, and it's that you'd be answering. */
+  const reply = link.s.lines.some((l) => l.id > read && l.who !== link.s.me && !hidden.has(l.who) && who.some((w) => w.id === l.who)) ? "Reply" : cameNow(joined, at) ? "Say hi" : undefined;
+  const speaking = justSaid(lines, at).join();
+  const said = useMemo(() => speaking.split(",").filter(Boolean), [speaking]);
+  const self = link.s.me;
+  const people = useMemo(() => who.map((w) => ({ id: w.id, name: w.name, you: w.id === self, gone: seenOf(w, at, { lobby: true }).line === "lost" })), [who, self, at]);
   const high = tallest(link.s.on);
   const tap = (id: string) => {
-    const you = id === link.s.me;
-    if (you && (link.s.on[id] || Object.values(link.s.on).includes(id))) link.send({ k: "down" });
-    else if (you || !m.climb) setHops((x) => ({ ...x, [link.s.me!]: (x[link.s.me!] ?? 0) + 1 }));
+    const me = link.s.me!;
+    if (id === me) return onMe();
+    // Off whoever you're on, or out from under whoever's on you: a tap on them again.
+    if (link.s.on[me] === id || link.s.on[id] === me) link.send({ k: "down" });
+    else if (!m.climb) setHops((x) => ({ ...x, [link.s.me!]: (x[link.s.me!] ?? 0) + 1 }));
     else {
       // It does something under a thumb whatever the room makes of it.
       setHops((x) => ({ ...x, [id]: (x[id] ?? 0) + 1 }));
       link.send({ k: "up", who: id });
     }
-    setNear(you ? null : id);
+    setNear(id);
   };
   // Trivia while they wait: nobody starts it, and nobody has to play.
   const [mineQ, setMineQ] = useState<{ n: number; a: 0 | 1 } | null>(null);
@@ -226,8 +231,8 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
           )}
         </div>
         {/* The wrong floor opens and whoever's on it goes: nothing's seen of them below it. */}
-        <div className={`flex min-h-0 flex-1 flex-col ${quiz ? "[clip-path:inset(-300px_-16px_0)]" : ""}`}>
-        <Crowd people={people} grey={quiz ? z!.grey : undefined} run={quiz ? z!.run : null} fate={quiz ? z!.fate : null} falls={z?.falls} on={quiz && z!.run ? {} : link.s.on} hops={hops} onTap={tap} bubbles={up.map((l) => ({ id: l.id, who: l.who, text: inWords(l.text) }))} onBubble={(id) => ((w) => w && onOne(w))(who.find((w) => w.id === id))} className="mx-4 mt-1 min-h-0 flex-1" />
+        <div data-quiz-room className={`flex min-h-0 flex-1 flex-col ${quiz ? "[clip-path:inset(-300px_-16px_0)]" : ""}`}>
+        <Crowd people={people} grey={quiz ? z!.grey : undefined} run={quiz ? z!.run : null} fate={quiz ? z!.fate : null} falls={z?.falls} on={quiz && z!.run ? {} : link.s.on} hops={hops} onTap={tap} said={said} tight={!!z?.more} className="mx-4 mt-1 min-h-0 flex-1" />
         {/* Clear of a question and its answers: over the people, where nothing's being asked. */}
         {card && (
           <div className="relative z-40">
@@ -239,6 +244,8 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
             <Trivia
               z={z!}
               small={short || host}
+              colours={m.game.teams.map((t) => t[1])}
+              onNext={() => link.send({ k: "next", n: z!.k })}
               onPick={(a) => {
                 setMineQ({ n: z!.k, a });
                 setHops((x) => ({ ...x, [link.s.me!]: (x[link.s.me!] ?? 0) + 1 }));
@@ -274,20 +281,8 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
             </div>
           )}
           {along}
-          <Say dark {...saying}>
-            <button
-              type="button"
-              data-talk-open={lines.length}
-              onClick={() => {
-                setRead(lines.length);
-                onTalk();
-              }}
-              aria-label={`Everything said, ${lines.length}`}
-              className="nd-press relative grid size-12 flex-none place-items-center rounded-full bg-[#06080c]/65 focus-visible:outline-2 focus-visible:outline-white"
-            >
-              <MessageSquare className="size-5" aria-hidden />
-              {lines.length > read && <span className="type-num absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-white px-1 text-detail leading-none text-[#06080c]">{lines.length - read}</span>}
-            </button>
+          <Say dark {...saying} ask={reply}>
+            <TalkButton joined={joined} at={at} lines={lines} me={link.s.me!} read={read} names={(id) => who.find((w) => w.id === id)?.name ?? ""} onOpen={onTalk} />
           </Say>
         </div>
       </div>

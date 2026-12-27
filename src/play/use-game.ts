@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { LiveGame } from "../lib/sports/live";
 import { Alone, fresh } from "./alone";
-import { averages, linesOf, liveFetch, seasonOf, summary } from "./espn";
+import { averages, linesOf, liveFetch, seasonOf, summary, troubleOf } from "./espn";
 import { factsNow, factsOf, sidesOf, type Facts } from "./facts";
 import { kept, KEPT } from "./kept";
 import { keyOf, merge, onKept, readGame, writeGame } from "./keep";
@@ -77,6 +77,8 @@ export function useGame(event: string, wants: "live" | "back"): Playing {
       let sides: Side[] = [];
       let year: number | null = null;
       const saved = readGame(event, "live");
+      /** Which answer the game has: an ask that failed brings none, and the one before isn't news (it would have had you caught up, and asked something, on the game as you left it). */
+      let had: number | null = null;
       await new Promise<void>((done, fail) => {
         const g = (poller = new LiveGame({
           sport: football,
@@ -84,15 +86,17 @@ export function useGame(event: string, wants: "live" | "back"): Playing {
           event,
           every: EVERY_MS,
           visible: () => document.visibilityState === "visible",
-          fetch: liveFetch(event, (s) => {
+          ...liveFetch(event, (s) => {
             if (sides.length !== 2) sides = sidesOf(s);
             year ??= seasonOf(s);
-          }),
+          }, (c) => ref.current?.hear(c)),
           onChange: (x) => {
             if (!on) return;
             const at = Date.now();
-            setTrouble(x.failures < 2 ? null : navigator.onLine === false ? "signal" : "plays");
-            if (ref.current) return ref.current.take(factsNow(x, sides), { over: x.final, off: x.status === "post" && !x.final, now: at });
+            setTrouble((was) => troubleOf(x, was));
+            const news = x.asOf !== had;
+            had = x.asOf;
+            if (ref.current) return !news ? undefined : ref.current.take(factsNow(x, sides), { over: x.final, off: x.status === "post" && !x.final, now: at });
             if (x.asOf == null) return x.failures ? fail(new Error(x.lastError ?? "")) : undefined;
             if (x.status === "pre") return done(setFailed("early"));
             // Over before you ever came in: it's one to play back.
@@ -134,6 +138,8 @@ export function useGame(event: string, wants: "live" | "back"): Playing {
         // Another tab may have gone on with it.
         merge(g.saved, readGame(event, g.mode));
         g.show(Date.now());
+        // Drawn at once, by how old it is now.
+        setNow(Date.now());
       } else if (g) {
         g.hide(Date.now());
         keep();
@@ -142,7 +148,7 @@ export function useGame(event: string, wants: "live" | "back"): Playing {
     };
     const signal = () => {
       if (navigator.onLine === false) setTrouble("signal");
-      else void poller?.poll();
+      else poller?.again();
     };
     document.addEventListener("visibilitychange", seen);
     addEventListener("pagehide", keep);

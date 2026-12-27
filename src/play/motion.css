@@ -72,6 +72,18 @@
 /* The room's own: the floor's face swings down and is gone, over its own words, dim. */
 @keyframes gl-lid { 0% { transform: none; opacity: 1; } 55% { opacity: 1; } 100% { transform: rotateX(-88deg); opacity: 0; } }
 .gl-lid { animation: gl-lid 0.5s cubic-bezier(0.4, 0, 0.8, 0.4) both; }
+/* Answered, the two of them slide up off how they compare, and back down over it before the next one: --h is how tall that is. */
+@keyframes gl-lift { from { transform: translateY(var(--h)); } }
+@keyframes gl-drop { to { transform: translateY(var(--h)); } }
+@keyframes gl-open { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0); } }
+@keyframes gl-shut { from { clip-path: inset(0); } to { clip-path: inset(100% 0 0 0); } }
+.gl-lift { animation: gl-lift 0.46s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.gl-open { animation: gl-open 0.46s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.gl-drop { animation: gl-drop 0.36s cubic-bezier(0.4, 0, 0.6, 1) both; }
+.gl-shut { animation: gl-shut 0.36s cubic-bezier(0.4, 0, 0.6, 1) both; }
+/* Each one's bar, out from the middle. */
+@keyframes gl-grow { from { transform: scaleX(0); } }
+.gl-grow { animation: gl-grow 0.7s cubic-bezier(0.16, 1, 0.3, 1) both; }
 /* Somebody's still thinking: grey, till they tap. */
 .gl-think { transition: filter 0.28s ease; }
 .gl-think[data-grey] { filter: grayscale(1) brightness(0.62); }
@@ -86,5 +98,7 @@
   .gl-fall { animation: none; opacity: 0.22; filter: grayscale(1); }
   .gl-trap { animation: none; opacity: 0.5; }
   .gl-lid { display: none; }
+  .gl-lift, .gl-drop, .gl-shut, .gl-grow { animation: none; }
+  .gl-open { animation: gl-fade 0.2s ease both; }
   .gl-crown { animation: gl-fade 0.2s ease both; }
 }

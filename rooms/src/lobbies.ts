@@ -2,11 +2,14 @@
 // says how many are in each. A lobby itself is a room like any other (room.ts, `public`), made as the first person joins its game: nothing's here for a
 // game nobody's joined. It also holds the day: strangers may have a share of what Cloudflare gives for nothing, and friends' parties always have the rest.
 import { DurableObject } from "cloudflare:workers";
+import { codeFrom } from "./filter";
 import { FANS, LOBBY, type Desk, type GameOn, type Lobbies as Door, type Note, type Reddit, type Spent, type Trouble, type Want } from "./protocol";
 import { mark, type Env, type RoomObject } from "./worker";
 
 interface Kept {
   id: string;
+  /** Its four letters. None for one that was made before they had any. */
+  letters?: string;
   teams: string[];
   starts: number;
   event: string;
@@ -93,7 +96,7 @@ export function usedOf(over: Spent, open: { n: number; spent: Spent; before?: Sp
   return Math.min(100, Math.floor(Math.max(all.req / SHARE.req, all.rows / SHARE.rows, all.ms / SHARE.ms) * 100));
 }
 
-export type Seat = { id: string } | { why: "off" | "full-day" | "house" | "lots" } | { why: "wait"; wait: number };
+export type Seat = { id: string } | { why: "off" | "full-day" | "house" | "lots" } | { /** By its letters: that one has nobody else in it tonight, or is finished. */ why: "full" | "over" } | { why: "wait"; wait: number };
 
 export class Lobbies extends DurableObject<Env> {
   private readonly all: Kept[];
@@ -166,12 +169,12 @@ export class Lobbies extends DurableObject<Env> {
     return { on: true, ...(!this.spare() && { full: true }), ...(used >= 70 && { used }), games };
   }
 
-  /** A seat in this game's lobby, which is made now if there isn't one with room. */
-  async seat(game: GameOn, key: string, ip: string): Promise<Seat> {
+  /** A seat in this game's lobby, which is made now if there isn't one with room; or in `to` and no other, for whoever has its letters. */
+  async seat(game: GameOn, key: string, ip: string, to?: string): Promise<Seat> {
     const before = this.line.get(game.event);
     const mine = (async () => {
       await before?.catch(() => {});
-      return this.seated(game, key, ip);
+      return this.seated(game, key, ip, to);
     })();
     this.line.set(game.event, mine);
     try {
@@ -180,7 +183,7 @@ export class Lobbies extends DurableObject<Env> {
       if (this.line.get(game.event) === mine) this.line.delete(game.event);
     }
   }
-  private async seated(game: GameOn, key: string, ip: string): Promise<Seat> {
+  private async seated(game: GameOn, key: string, ip: string, to?: string): Promise<Seat> {
     const now = Date.now();
     this.tidy(now);
     if (!this.open) return { why: "off" };
@@ -188,6 +191,18 @@ export class Lobbies extends DurableObject<Env> {
     const who = await mark(ip, this.salt);
     const from = { mark: who, quiet: now - (this.quiet[who] ?? -Infinity) < NIGHT };
     const tried = new Set<string>();
+    if (to) {
+      // (Its letters were looked up on the way here.)
+      this.day.asked += 2;
+      const x = this.all.find((y) => y.id === to && !y.closes);
+      const r = x && (await this.room(to).hold(key, ip, from, true));
+      if (x && !r) this.drop(x);
+      if (!x || !r) return { why: "over" };
+      Object.assign(x, { n: r.n, faces: r.faces, full: r.full, at: now });
+      if (r.may === "house" || r.may === "full") return { why: r.may };
+      if (r.may === "wait") return { why: "wait", wait: LOBBY.pace };
+      return (this.keep(now), { id: to });
+    }
     for (;;) {
       const x = pick(this.all.filter((y) => y.event === game.event && !y.closes && !tried.has(y.id)));
       if (!x) break;
@@ -205,11 +220,21 @@ export class Lobbies extends DurableObject<Env> {
     if ((this.day.by[who] ?? 0) >= FIRSTS) return { why: "lots" };
     this.day.by[who] = (this.day.by[who] ?? 0) + 1;
     const id = Array.from(crypto.getRandomValues(new Uint8Array(14)), (n) => "abcdefghijklmnopqrstuvwxyz0123456789"[n % 36]).join("");
-    const dies = await this.room(id).lobby(id, game, Math.min(LOBBY.holds, Number(this.env.HOLDS) || LOBBY.holds));
+    const letters = await this.lettersFor(id, game);
+    const dies = await this.room(id).lobby(id, game, Math.min(LOBBY.holds, Number(this.env.HOLDS) || LOBBY.holds), letters);
     await this.room(id).hold(key, ip, from);
-    this.all.push({ id, event: game.event, teams: game.teams.map((t) => t[0]), starts: game.starts, n: 0, faces: [], full: false, at: now, dies, opened: now, spent: NONE });
+    this.all.push({ id, ...(letters && { letters }), event: game.event, teams: game.teams.map((t) => t[0]), starts: game.starts, n: 0, faces: [], full: false, at: now, dies, opened: now, spent: NONE });
     this.keep(now, true);
     return { id };
+  }
+  /** Four letters nobody has, friends or strangers. (None, and it's a lobby without.) */
+  private async lettersFor(id: string, game: GameOn): Promise<string | null> {
+    for (let i = 0; i < 8; i++) {
+      const code = codeFrom(Math.random);
+      this.day.asked += 3;
+      if (await this.env.ROOMS.get(this.env.ROOMS.idFromName(code)).sign(id, game)) return code;
+    }
+    return null;
   }
   private room = (id: string) => this.env.ROOMS.get(this.env.ROOMS.idFromName(`lobby:${id}`));
 
@@ -308,7 +333,7 @@ export class Lobbies extends DurableObject<Env> {
     return {
       on: this.open,
       set: this.on != null,
-      lobbies: [...this.all].sort((a, b) => b.n - a.n).map(({ id, event, teams, starts, n, near = n, full, opened, closes }) => ({ id, event, teams, starts, n, near, full, opened, ...(closes && { closes }) })),
+      lobbies: [...this.all].sort((a, b) => b.n - a.n).map(({ id, letters, event, teams, starts, n, near = n, full, opened, closes }) => ({ id, ...(letters && { letters }), event, teams, starts, n, near, full, opened, ...(closes && { closes }) })),
       // Never a connection's mark: it's nothing to anybody but here.
       trouble: [...this.trouble].reverse().map((x) => (({ mark: _, quieted: __, ...rest }) => (void _, void __, { ...rest, ...(this.silenced(x, now) && { silenced: true }) }))(x)),
       used: usedOf(this.day.spent, this.all, this.day.asked),

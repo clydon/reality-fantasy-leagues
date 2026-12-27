@@ -1234,6 +1234,17 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **December 27 2:58 PM ET, under the same word ("there's no need to gate the features"; `63776ab5d`, branch `release-547`, no migration): release 5.44, a couch's calls on the table, a minute to answer in a room, letters for public lobbies, Rejoin, and a link that says what it's to.** 644 of 645 tests naming what changed pass, 1 skipped; the join of the five pieces looked at in a browser, 150 right, 0 wrong.
+  - **The room Worker went first:** 2:56 PM, version `f7c9351d`. A page from before keeps its twenty-five seconds and loses no answer; while the two share a room, their tables can differ by an answer given after a snap. A lobby already open then has no letters; the next one made has.
+  - **A public lobby holds 100 from the page and up to 200 by its letters** (`LOBBY.letters`, rooms/src/protocol.ts: 1 is a hundred for everybody). A seat by letters goes through the same front desk and the same daily share as any other.
+  - **Nothing new is asked of our server.**
+  - **The way back:** rollback.sh, one step to 5.43; the Worker can stay.
+- **December 27 2:06 PM ET, on the user's words ("Once the timing discrepancy issue is figured out, push that right away"; `97a686372`, branch `release-546`, no migration): release 5.43, an email never keeps anybody out, the clock when you come back, and the lobby at an easier pace.** 613 of 614 tests naming what changed pass, 1 skipped.
+  - **The room Worker went first:** 2:04 PM, version `8b69cacf` (trivia's times, Next, a face changed in the lobby). The Worker before it, `b1f7ff5b`, 1:12 PM.
+  - **An account made with an email is signed in at once** (`requireEmailVerification: false`): giving one, which is optional, had shut the door till its letter came. An invite sent to an address still needs the address confirmed (`invites.ts`). A letter Resend refuses is in the log now ("[email] ... wasn't sent"), without whose it was.
+  - **ESPN's asked a little more as somebody comes back to a live game:** both its pages at once, then again after 1, 2 and 3 s if they don't come. From the phone, never from here.
+  - **The way back:** rollback.sh, one step to 5.42; the Worker can stay.
+- **December 27 1:36 PM ET, under the same word as 5.41 (`1f4975315`, branch `release-545`, no migration): release 5.42, a room's question is a table** ([PLAN-guests.md](PLAN-guests.md)): chips put down on an answer with your face on them, everybody's landing as they pick. 312 tests pass. Worker `b1f7ff5b` first; a page from before leaves out what it doesn't know.
 - **December 27 12:42 PM ET, on the user's words ("pushed live as soon as we can"; "We don't have any real users yet so there's no need to gate the features"; `1e43d0eaf`, branch `release-544`, no migration): release 5.41, /play is a landing page** ([RELEASE-FRONT-PAGE.md](RELEASE-FRONT-PAGE.md), "The door of /play"). 1,670 tests that name its files, all passed. Up in 3 seconds. **5.40 was seven minutes before** (12:35, `629f125c1`): the Games page's top in two halves, Your games and Play live.
   - **One new address,** `/api/party/shows`: what's coming up, the same for everybody, kept five minutes (2.4 s the first time on the live machine). The page's code is 216 KB compressed (209 before); the phones' recordings come after it's usable.
   - **The way back:** rollback.sh, one step to 5.40.

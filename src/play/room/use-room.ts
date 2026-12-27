@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LiveGame } from "../../lib/sports/live";
 import type { ProjectedPlayer } from "../../lib/sports/projections";
 import type { Side } from "../../new/sports/live-strip";
-import { averages, forgive, linesOf, liveFetch, seasonOf, summary, teamPages } from "../espn";
+import { averages, linesOf, liveFetch, seasonOf, summary, teamPages, troubleOf } from "../espn";
 import { factsNow, factsOf, sidesOf, type Facts } from "../facts";
 import { kept, KEPT } from "../kept";
 import { readRoom, writeRoom, type Me } from "../keep";
@@ -92,8 +92,11 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
     const seen = () => {
       const g = ref.current;
       const visible = document.visibilityState === "visible";
-      if (g) g[visible ? "show" : "hide"](Date.now());
-      else {
+      if (g) {
+        g[visible ? "show" : "hide"](Date.now());
+        // Drawn at once, by how old it is now.
+        if (visible) setNow(Date.now());
+      } else {
         if (visible) link.now();
         link.send({ k: "away", on: !visible });
       }
@@ -176,24 +179,28 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
       let sides: Side[] = [];
       let year: number | null = null;
       let asked = false;
+      let had: number | null = null;
       poller = new LiveGame({
         sport: football,
         league: LEAGUE,
         event,
         every: EVERY_MS,
         visible: () => document.visibilityState === "visible",
-        fetch: liveFetch(event, (s) => {
+        ...liveFetch(event, (s) => {
           if (sides.length !== 2) sides = sidesOf(s);
           year ??= seasonOf(s);
           boxed.current = (s.boxscore as { teams?: BoxTeam[] } | undefined)?.teams ?? null;
-        }),
+        }, (c) => ref.current?.hear(c)),
         onChange: (x) => {
           if (!live) return;
           // ESPN or the whole line? The room's the one to ask: no answer from it either, and it's no signal.
           if (x.failures) link.now();
-          setTrouble(x.failures < 2 ? null : navigator.onLine === false ? "signal" : "plays");
+          setTrouble((was) => troubleOf(x, was));
           if (x.asOf == null) return void (x.failures > 2 && setAway(true));
           setAway(false);
+          // An ask that failed brings nothing, and the answer before it isn't news.
+          if (x.asOf === had) return;
+          had = x.asOf;
           const facts = factsNow(x, sides);
           read.current.facts = facts;
           setFacts((had) => (had?.starts === facts.starts && had?.sides.length === facts.sides.length && had?.total === facts.total && had?.injuries.length === facts.injuries.length ? had : facts));
@@ -208,7 +215,7 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
       });
       poller.start();
       const p = poller;
-      again.current = () => (p.stop(), p.start());
+      again.current = () => p.again();
     };
     const go = () =>
       run().catch(() => {
@@ -233,7 +240,6 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
     if (lost) dark.current = true;
     else if (dark.current) {
       dark.current = false;
-      forgive();
       again.current?.();
     }
   }, [lost]);

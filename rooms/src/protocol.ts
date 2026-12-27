@@ -5,8 +5,11 @@
 export const LETTERS = "BCDFGHJKLMNPQRTWXZ";
 export const NAME_MAX = 15;
 export const TEXT_MAX = 140;
-/** How long a question's open, live and played back: played back nothing's hurrying anyone, and it shuts once everyone's in. */
-export const ASK_MS = { live: 25_000, back: 30_000 };
+/** How long a question's open, live and played back: played back nothing's hurrying anyone, and it shuts once everyone's in. Live it was 25 seconds till 2026-12-27 ("We need some extra time to
+ *  answer. A minute is probably fine"); a phone has it from the room (Call.whole), and from a room that doesn't say, it's what it was (ASK_WAS_MS). An answer that comes after the snap that settles
+ *  it is given back, by every phone for itself (src/lib/sports/call-fair.ts): the room can't tell. */
+export const ASK_MS = { live: 60_000, back: 30_000 };
+export const ASK_WAS_MS = 25_000;
 /** The last word stands this long once everyone's in, so it can still be changed. */
 export const SETTLED_MS = 1_800;
 /** From Start it to the first of it, on every phone at once. */
@@ -18,14 +21,14 @@ export const BEHIND_MAX = 60;
 export const LATE_MS = 5 * 60_000;
 /** Two questions this near each other are at the same break, as every phone has it (src/lib/sports/call-prompt.ts SAME_BREAK_MS). */
 export const SAME_BREAK_MS = 4 * 60_000;
-/** A public lobby (docs/PLAN-guests.md, "The public lobby"): one room of a game on tonight, made as the first person joins it, with no host and nobody's
- *  letters. How many it holds; how many come in from one connection (a family on one couch, a bar), past `quick` of them one every `pace`, and from one
+/** A public lobby (docs/PLAN-guests.md, "The public lobby"): one room of a game on tonight, made as the first person joins it, with no host. How many the page puts in it, and how many times
+ *  that it holds of whoever comes by its letters (the user, 2026-12-27: "allow the lobby capacity to grow up to double only if they join by code"); how many come in from one connection (a family on one couch, a bar), past `quick` of them one every `pace`, and from one
  *  provider's corner of the net (an IPv6 /48); how long after a question's shut an answer tapped before it still counts; how long a seat's kept
  *  for a phone that's been given it and is on its way; how many questions gone by without somebody give their place in the count up; how long
  *  somebody's lost before they've left; the most it ever keeps, whoever counts; how long the talk goes on after the final; and what no
  *  game's over inside of. */
-export const LOBBY = { holds: 100, house: 8, quick: 3, pace: 4_000, net: 40, late: 10_000, hold: 60_000, idle: 3, gone: 10 * 60_000, most: 160, ever: 400, lone: 45_000, after: 60 * 60_000, whole: 2 * 3_600_000 };
-/** What a lobby's called: never four letters, and nobody guesses one. */
+export const LOBBY = { holds: 100, letters: 2, house: 8, quick: 3, pace: 4_000, net: 40, late: 10_000, hold: 60_000, idle: 3, gone: 10 * 60_000, most: 160, ever: 400, lone: 45_000, after: 60 * 60_000, whole: 2 * 3_600_000 };
+/** What a lobby's called: never four letters, and nobody guesses one. Its letters (Meta.letters) are only a way to be given a seat in it. */
 export const isLobby = (id: string) => /^[a-z0-9]{14}$/.test(id);
 /** How many have to say something's so before a lobby does it, where one stranger's word is nobody's: itself alone, two, then one in ten. */
 export const enoughOf = (here: number) => (here < 2 ? 1 : Math.max(2, Math.ceil(here / 10)));
@@ -81,17 +84,21 @@ export const needsOf = (of: number) => (of < CROWD.from ? Math.max(3, Math.floor
 export const UNDO_MS = 10_000;
 export const TALL = 5;
 
-/** The lobby's trivia: a question's time, everyone's run to their answers, and how long the answer's up. */
-export const QUIZ = { ask: 12_000, settle: 350, over: 4_300, first: 3_500, most: 40, ever: 120 };
+/** The lobby's trivia: a question's time, and everyone's run to their answers. Then how the two compare is up (src/play/room/compare.tsx) for `stay` times what the question
+ *  was, never under `least` nor over `longest`, or till everybody playing has tapped Next: then it folds away (`fold`) and the next one's up. (The user, 2026-12-27: "The
+ *  questions move too fast.") */
+export const QUIZ = { ask: 24_000, settle: 350, stay: 1.5, least: 8_000, longest: 36_000, fold: 450, first: 3_500, most: 40, ever: 120 };
 /** Trivia waits for whoever's only just come to tap one, this long. */
-export const JUST_MS = 3 * QUIZ.ask;
+export const JUST_MS = 36_000;
+/** With fewer than this in a public lobby, a computer's in each place nobody has, and they run to an answer too: every phone draws them, and the room only leaves them the time. */
+export const SEATS = 5;
 /** Trivia at half-time, on the game's own card (docs/design-round/halftime-trivia.md): how many in a round, how many more a phone names in case some can't
  *  be asked, and the fewest there's a round of; how long one can be answered, everyone's answers, which it was, and then nothing but the talk, with never
  *  two inside `every`; the card that starts a round, and the one its crown's handed over on. The room holds a round back: `wait` from when enough phones
  *  have said it's half-time, for the half's own question to have come up, and `after` that one's shut on everybody's. */
 export const HALF = { round: 10, spare: 4, least: 3, ask: 15_000, closed: 1_800, told: 4_700, gap: 6_000, every: 20_000, title: 6_000, crown: 7_000, wait: 12_000, after: 8_000 };
 /** Trivia's run to the two answers: over in this long whoever took how long over it, a hop across, and the stage to themselves for whoever's last. */
-const RUN = { most: 3_500, hop: 460, alone: 520, first: 600 };
+export const RUN = { most: 3_500, hop: 460, alone: 520, first: 600 };
 /** When each sets off (ms after it's up), from how long they took to tap, soonest first. As far apart as they really were: at full speed where the
  *  slowest took three seconds or less, squeezed to fit where they took longer. Nobody watches a still pile for long, so the first is off within
  *  RUN.first; and the last goes with nobody else moving. */
@@ -146,6 +153,8 @@ export interface Who {
   out?: number;
   /** The host's turned their typing off. */
   hush?: boolean;
+  /** Nobody's to be told they came ("Riley joined", src/play/room/joined.ts). Said to everybody but them. */
+  still?: true;
 }
 
 /** A question as the phones name it: call-prompt.ts's own, whole. The room keeps it and never reads it. */
@@ -158,7 +167,13 @@ export interface Said {
   t: number;
   /** Held up by no signal: when it came. */
   late?: number;
+  /** How far behind their television was (seconds), as they'd said before it was asked: what they'd seen by `t`. */
+  b?: number;
+  /** What they'd said before they changed it, the first first: an answer changed once the ball's been snapped is the one it was changed from. */
+  was?: [answer: string, bet: number, t: number][];
 }
+/** Why a question's stopped making sense, as the phones make it out from their own plays (src/lib/sports/call-fair.ts). */
+export const OFF_WHY = ["hurt", "back", "none", "late"] as const;
 export interface Call {
   id: string;
   /** Left out of what's sent once it's been given. */
@@ -166,7 +181,11 @@ export interface Call {
   /** Opened, and when it shut for whoever isn't behind. */
   t: number;
   closes: number;
+  /** When it shuts whoever's in. A room from before the minute (2026-12-27) doesn't say. */
+  whole?: number;
   shut?: boolean;
+  /** Called off, by enough of the phones: it's shut, and the next break's can come at once. What that does to anybody's points each phone says for itself. */
+  off?: (typeof OFF_WHY)[number];
   /** The one asked as it started. */
   first?: boolean;
   /** Who's answered so far, then what everyone said. */
@@ -218,8 +237,10 @@ export interface Meta {
   quiz: boolean;
   /** How many it holds, where that isn't FULL. */
   holds?: number;
-  /** Open to anybody: no host, no letters, and it starts itself. */
+  /** Open to anybody: no host, and it starts itself. */
   public?: true;
+  /** A public one's four letters, for somebody to send. None from before there were any (2026-12-27). */
+  letters?: string;
   /** A private room on a live game that can be told what Reddit makes of it. Not said by one from before it could: the page has no button for it there. */
   fans?: true;
   /** Its game's over, and this is when it closes. */
@@ -250,6 +271,9 @@ export interface Quiz {
   in: string[];
   /** What everyone said to each that's shut, and how long into it. */
   said: Record<number, [who: string, a: 0 | 1, ms: number][]>;
+  /** The lobby's: when the next one's up, once this one's shut (the answer folds away just before), and who's tapped Next. No room from before 2026-12-27 says either. */
+  until?: number | null;
+  go?: string[];
   /** Nobody's tapped for three of them: it waits to be asked for. */
   rest?: boolean;
   rounds?: Round[];
@@ -286,6 +310,8 @@ export type In =
   | { k: "start"; list?: { body: Body; after: number; quick: number }[]; tail?: number }
   | { k: "q"; body: Body; first?: boolean }
   | { k: "a"; q: string; a: string; b: number; /** When it was tapped, by the room's clock: read only where the connection was down. */ at?: number }
+  /** This phone's plays say that one makes no sense any more. A room from before it takes no notice, and the next question waits its four minutes there. */
+  | { k: "off"; q: string; why: (typeof OFF_WHY)[number] }
   | { k: "say"; x: string }
   | { k: "up"; who: string }
   | { k: "down" }
@@ -296,6 +322,10 @@ export type In =
   | { k: "set"; door?: Door; type?: boolean; climb?: boolean; quiz?: boolean }
   | { k: "quiz"; ids: string[] }
   | { k: "t"; n: number; a: 0 | 1 }
+  /** Done with the answer: on to the next, once everybody playing is. */
+  | { k: "next"; n: number }
+  /** Another face, and another name with it, before it starts. `auto`: no name, so the room's own for them. It's answered with who they are now, or why not. */
+  | { k: "me"; name: string; face: string; colour: string; auto?: boolean }
   | { k: "more"; /** What to ask, where all there was has been asked (questions by what each is about, as the first ones were). */ ids?: string[] }
   /** This phone's own plays have got to half-time, or somebody's tapped Another round: what it would ask. `n`: how many rounds there've been, so that
    *  what's said about one isn't taken for the next. */
@@ -363,6 +393,21 @@ export interface Found {
   started: boolean;
 }
 
+/** What four letters find where they're a public lobby's: the game, how many, a few of their faces, and nobody's name. Said only to a page that asks for it (`?open=1`): one from before
+ *  there were any wouldn't know what it was. */
+export interface FoundOpen {
+  code: string;
+  public: true;
+  game: GameOn;
+  here: number;
+  faces: [face: string, colour: string][];
+  /** Even by its letters. */
+  full: boolean;
+  started: boolean;
+  /** It's finished, and nobody's let in: said for a while after, since a link's tapped days later. */
+  over?: true;
+}
+
 /** The public lobbies, as the door has them: whether there are any, whether tonight's are used up, and who's in the one you'd be put in, a game each. */
 export interface Lobbies {
   on: boolean;
@@ -408,7 +453,7 @@ export interface Desk {
   /** Whether the switch has been touched, or it's only what the settings say. */
   set: boolean;
   /** `n`: playing; `near`: with whoever's only watching. (Not said by the rooms from before it.) */
-  lobbies: { id: string; event: string; teams: string[]; starts: number; n: number; near?: number; full: boolean; opened: number; closes?: number }[];
+  lobbies: { id: string; letters?: string; event: string; teams: string[]; starts: number; n: number; near?: number; full: boolean; opened: number; closes?: number }[];
   /** Newest first. */
   trouble: Trouble[];
   /** How much of what lobbies may have of the day is gone or spoken for, in hundredths. */
