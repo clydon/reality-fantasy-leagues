@@ -53,6 +53,6 @@ test("one from before was never called off, and isn't now", () => {
 });
 
 test("it began after it was live and before that night's game", () => {
-  assert.equal(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short" }).format(COUCH_FAIR_FROM).replace(/\u202f/g, " "), "Dec 27, 2026, 5:15 PM");
+  assert.equal(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short" }).format(COUCH_FAIR_FROM).replace(/\u202f/g, " "), "Dec 27, 2026, 6:30 PM");
   assert.ok(!byNewRules(COUCH_FAIR_FROM - 1, LEAGUE) && byNewRules(COUCH_FAIR_FROM, LEAGUE));
 });
