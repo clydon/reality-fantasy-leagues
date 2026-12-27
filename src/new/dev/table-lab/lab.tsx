@@ -2,7 +2,7 @@
 
 // The table (../../sports/midgame/table.tsx) with every kind of question on it and everything that can come of one, for looking at: development only. scripts/dev-test/table-kinds.js draws them.
 //   ?i=win|lose|off|teams|players|four|trivia|friend|crowd|out   &p=ask|mine|closed|told
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Avatar } from "../../ui/bars";
 import { YouRow } from "../../../play/you-row";
@@ -41,7 +41,8 @@ export function Lab(p: { q: Record<string, string | undefined> }) {
 }
 function Drawn({ q }: { q: Record<string, string | undefined> }) {
   const c = CASES[q.i ?? "win"] ?? CASES.win;
-  const phase = (q.p ?? "ask") as TableProps["phase"];
+  const [phase, setPhase] = useState((q.p ?? "ask") as TableProps["phase"]);
+  useEffect(() => void ((window as { __tell?: () => void }).__tell = () => setPhase("told")), []);
   const you = c.on.find((x) => x.you);
   return (
     <div data-watch-along className="relative h-[620px] w-full overflow-hidden bg-background text-foreground">
