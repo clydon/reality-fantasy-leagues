@@ -71,7 +71,8 @@ on("the third and they're silenced for the night: they play on, nobody hears the
   for (const p of [a, b]) p.send({ k: "q", body: body("sil1") });
   await c.on(500);
   a.send({ k: "a", q: "sil1", a: "yes", b: 20 });
-  await c.on(30_000);
+  // Till it's shut (protocol.ts ASK_MS).
+  await c.on(MIN + 5_000);
   assert.deepEqual(b.s.calls[0].said.map((x) => x.who), [a.me], "and they play on");
 });
 

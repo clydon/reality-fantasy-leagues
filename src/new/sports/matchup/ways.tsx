@@ -6,14 +6,17 @@ import { useCouchSwitch, useCurrentCouch, useHome, useSetRecording, useSetWatchi
 import { Faces } from "../../ui/bars";
 import { JustMe, NOBODY } from "../../ui/just-me";
 import { Btn } from "../../ui/parts";
+import { KEPT_PLACE } from "@/lib/rejoin";
 import { useOpenSportLive } from "../live-open";
+import { useBack, useRejoin } from "../rejoin";
 import { showScore } from "../scores";
 
 // A matchup's ways on (docs/design-round/matchup-spec.md): Watch along, Just me, Show the score, a quiet row to somewhere else. Shared by the matchup's
 // screen (screen.tsx) and by the page of any game made on one matchup (../one-matchup.tsx), so both hold and show a score the one way.
 
 /** In, from a game's page: with the couch, who hear of it while it's `on`; or just you (just-me.ts), and nobody does. `just`: it's that already, whichever way
- *  you go in. `justMe`: null then, and where there's nobody to be told. */
+ *  you go in. `justMe`: null then, and where there's nobody to be told. `back`: into the lobby or
+ *  room you were just in for it, while it's on. */
 export function useWayIn(league: string, event: string, on: boolean) {
   const couch = useCurrentCouch(useHome().data);
   const open = useOpenSportLive();
@@ -27,7 +30,9 @@ export function useWayIn(league: string, event: string, on: boolean) {
     turn(false, on);
     open(league, event);
   };
-  return { watch, just, justMe: just || (couch?.members.length ?? 0) < 2 ? null : justMe };
+  const was = useBack(on ? event : undefined);
+  const rejoin = useRejoin();
+  return { watch, just, back: was && { title: was.title, go: () => rejoin(was) }, justMe: just || (couch?.members.length ?? 0) < 2 ? null : justMe };
 }
 
 /** What's in the live view: the couch's chat beside the plays, for somebody on one. Whoever's only in somebody's game has the plays (docs/PLAN-ways-in.md). */
@@ -42,6 +47,16 @@ export function WatchPlate({ watching, way, held, behind }: { watching: { userId
   const who = others.map((w) => w.name);
   // What it is before who's in it (the cold read: the play triangle said video; it's the plays as they happen and the couch's chat).
   const line = way.just ? NOBODY : held ? (behind ?? "At your own pace, score hidden") : who.length ? `Plays and chat · ${who.slice(0, 2).join(" and ")}${who.length > 2 ? ` +${who.length - 2}` : ""} ${who.length === 1 ? "is" : "are"} in` : playsAnd === "The plays" ? "Every play as it happens" : "Every play as it happens, and the couch's chat";
+  if (way.back)
+    return (
+      <button type="button" data-matchup-watch data-rejoin onClick={way.back.go} className="nd-press mx-4 mt-5 flex min-h-[52px] w-[calc(100%-32px)] items-center gap-3 bg-chyron py-2 pl-3.5 pr-6 text-left text-chyron-foreground [clip-path:polygon(0_0,100%_0,calc(100%-12px)_100%,0_100%)]">
+        <span className="min-w-0 flex-1">
+          <span className="type-bar-title block leading-tight">{way.back.title}</span>
+          <span className="block text-detail font-semibold opacity-80">{KEPT_PLACE}</span>
+        </span>
+        <ChevronRight className="size-6 flex-none" strokeWidth={2.75} aria-hidden />
+      </button>
+    );
   // One line high (the check: live, the yellow outweighed the score), who's watching beside the words; cut on the seam's slant.
   return (
     <button type="button" data-matchup-watch onClick={way.watch} className="nd-press mx-4 mt-5 flex min-h-[52px] w-[calc(100%-32px)] items-center gap-3 bg-chyron py-2 pl-3.5 pr-6 text-left text-chyron-foreground [clip-path:polygon(0_0,100%_0,calc(100%-12px)_100%,0_100%)]">
@@ -69,11 +84,17 @@ export function QuietRow({ title, line, onClick, data, icon: Icon = Play }: { ti
   );
 }
 
-/** Under the yellow, as quiet as each other: just me, and the score of a game held from you. */
+/** Under the yellow, as quiet as each other: Watch along, where the yellow's the way back into a lobby; just me, and the score of a game held from you. */
 export function OtherWays({ way, held, league, event }: { way: ReturnType<typeof useWayIn>; held: boolean; league: string; event: string }) {
-  if (!way.justMe && !held) return null;
+  if (!way.justMe && !held && !way.back) return null;
   return (
     <div className="mt-2 flex flex-wrap items-center gap-x-6 px-4">
+      {way.back && (
+        <button type="button" data-matchup-watch-too onClick={way.watch} className="nd-press inline-flex h-11 items-center gap-1.5 text-body-small font-semibold">
+          <Play className="size-4 fill-current" aria-hidden />
+          <span className="underline underline-offset-[3px]">Watch along</span>
+        </button>
+      )}
       {way.justMe && <JustMe data="matchup-just-me" onClick={way.justMe} />}
       {held && <ShowAsk league={league} event={event} />}
     </div>

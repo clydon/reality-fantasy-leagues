@@ -4,12 +4,14 @@
 // field, a question with its two answers and the chips, the play log, and round them your points, what you've got riding, and what's next.
 import { createContext, memo, useCallback, useMemo, useState, type ReactNode } from "react";
 import { ChevronRight, X } from "lucide-react";
-import { resultOf, viewOf, type CallView, type Standing } from "../lib/sports/call-view";
+import { resultOf, viewOf, type CallView } from "../lib/sports/call-view";
 import { byWords, StartWord } from "../lib/sports/make-game";
+import { surname as surnameOf } from "../lib/sports/matchup-game";
 import { ordinal, Sheet, Fields, Fit, textScale } from "./parts";
 import { CatchingUp, OLD, STEP } from "../new/sports/catching-up";
 import { SpotStrip, type FieldState, type Side } from "../new/sports/live-strip";
 import { Climb, headshotOf, Mark } from "../new/sports/midgame/parts";
+import { factOf, whyWords } from "../new/sports/midgame/fact";
 import { Table, type OnTable, type TableProps } from "../new/sports/midgame/table";
 import { FootballLog } from "../new/sports/play-log";
 import { clockSecs } from "../new/sports/play-words";
@@ -23,7 +25,7 @@ import { recordOf, saidBy, type Tally } from "./record";
 import { LEAGUE } from "./sports";
 import { Table as Standings } from "./table";
 import { Team } from "./team";
-import { YouRow } from "./you-row";
+import { YouRow, type Clock } from "./you-row";
 import type { Trouble } from "./use-game";
 
 /** What a game of it begins with, where the clock would be. */
@@ -115,7 +117,7 @@ export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?:
   const up = g.up;
   const card = up && g.current && !up.also?.length ? cardOf(g, g.current, now, room?.asks?.(g.current)) : null;
   const tile = up ? null : room?.tile;
-  const riding = g.saved.asked.filter((x) => x.mine && !x.told && x !== g.current);
+  const riding = g.saved.asked.filter((x) => x.mine && !x.late && !x.told && x !== g.current);
   const asked = g.saved.asked.filter((x) => x.seen).length;
   const where = !last ? START : last.period > 4 ? (last.period > 5 ? `OT ${last.period - 4}` : "OT") : `Q${last.period}`;
   const between = last && /^end/.test(last.kind);
@@ -152,7 +154,7 @@ export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?:
       <div className="relative mx-4 mt-2 flex-none">
       {/* Your own points, in a room, are how your night's gone; the rest of the row's everybody's. */}
       {room?.onNight && <button type="button" data-your-night aria-label={`${you.bank} points. Your night`} onClick={room.onNight} className="absolute inset-y-0 left-0 z-10 w-[118px] rounded-l-[4px] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground" />}
-      <YouRow rows={table} words={room && room.of > 1 ? `points, ${room.of} playing` : "points"} onOpen={() => (room ? room.onTable() : setOpen(true))} />
+      <YouRow clock={clockFor(g, now)} rows={table} words={room && room.of > 1 ? `points, ${room.of} playing` : "points"} onOpen={() => (room ? room.onTable() : setOpen(true))} />
       </div>
 
       {/* Read out in its turn: the question, then its answers (the pair's own labels), then the chips. */}
@@ -196,6 +198,18 @@ export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?:
       </Sheet>
     </div>
   );
+}
+
+const minutes = (ms: number) => ((s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`)(Math.max(0, Math.ceil(ms / 1_000)));
+/** When to look back (you-row.tsx): how long the one that's up has, else when the next comes. Nothing of it played back, where it waits for you, nor in the dark. */
+function clockFor(g: Alone, now: number): Clock | null {
+  const up = g.up;
+  if (g.mode === "back" || g.ended) return null;
+  if (up && (up.phase === "ask" || up.phase === "mine") && !g.held) return { words: "To answer", big: minutes(up.since + up.ms - now), runs: true };
+  const n = g.next(now);
+  if (!n) return null;
+  if (n.k === "at") return { words: "Next question", big: minutes(n.at - now), runs: true };
+  return { words: n.k === "none" ? "Questions" : "Next question", big: n.k === "none" ? "That’s all" : n.k === "half" ? "At the half" : n.k === "second" ? "In the 3rd" : "At a break", runs: false };
 }
 
 /** The graphic a question's on, from behind the field (sports/midgame/midgame.tsx Plate: its own move and shape). As wide as what it's over: stopped short, what was under it showed beside
@@ -244,9 +258,10 @@ function cardOf(g: Alone, a: Asked, now: number, numbers?: { button: ReactNode; 
   const up = g.up!;
   const phase = up.phase === "result" ? "told" : up.phase;
   const open = phase === "ask" || phase === "mine";
-  const mine = a.mine?.answer ?? null;
+  // (One of yours that came after the snap isn't on it.)
+  const mine = a.late ? null : (a.mine?.answer ?? null);
   const left = g.left(now);
-  const bet = a.mine ? a.mine.bet : g.stake(now);
+  const bet = a.mine && !a.late ? a.mine.bet : g.stake(now);
   const call = phase === "told" ? g.calls(now, true)[g.saved.asked.indexOf(a)] : null;
   const theirs = call ? call.answers.filter((x) => !x.you) : g.landed(now);
   const on: OnTable[] = [...(mine ? [{ who: YOU, name: "You", you: true, answer: mine, bet }] : []), ...theirs.map((x) => ({ who: x.who, name: x.name, you: false, bot: isBot(x.who), answer: x.answer, bet: x.bet ?? 0 }))];
@@ -277,8 +292,8 @@ function cardOf(g: Alone, a: Asked, now: number, numbers?: { button: ReactNode; 
     left,
     on,
     waiting: phase === "ask" ? g.inAlready(now) : [],
-    told: call ? { right: off ? null : (call.right?.[0] ?? null), fact: factOf(g, v, st!, off), points: netOf(paid) } : null,
-    note: call ? <Came g={g} a={a} v={v} now={now} /> : phase === "closed" ? (g.dark ? "No signal. " : "") + `We’ll know ${known(a)}` : null,
+    told: call ? { right: off ? null : (call.right?.[0] ?? null), fact: factOf(g.plays, v, st!, off, g.off || !!st!.why), points: netOf(paid) } : null,
+    note: call ? <Came g={g} a={a} v={v} now={now} /> : phase === "closed" ? (g.dark ? "No signal. " : "") + (a.late ? snapped(a) : `We’ll know ${known(a)}`) : null,
     words,
     ms: open ? up.ms : undefined,
     onSkip: g.room ? () => g.pass(Date.now()) : undefined,
@@ -288,17 +303,6 @@ function cardOf(g: Alone, a: Asked, now: number, numbers?: { button: ReactNode; 
   };
   return { key: `${a.q.id}:${phase === "told"}`, sig: JSON.stringify([phase, on, bet, left, waiting, words, up.ms, props.waiting, props.told, numbers?.body ? now : 0, g.plays.length]), id: a.q.id, phase: up.phase, came: call ? (off ? "off" : !mine ? "off" : call.right?.includes(mine) ? "won" : "lost") : null, props };
 }
-/** What happened, in the two or three words there's room for: the number it came to, or the score it was and when. */
-function factOf(g: Alone, v: CallView, st: Standing, off: boolean): string {
-  if (off) return g.off ? "Called off" : "Counts for nobody";
-  if (st.both) return [...st.both].sort((a, b) => b - a).join(" to ");
-  if (v.track && st.now != null) return `${st.now} ${st.now === 1 ? v.track.unit.replace(/s$/, "") : v.track.unit}`;
-  const p = g.plays.find((x) => x.at && Date.parse(x.at) === st.at);
-  if (!p) return "";
-  const what = /touchdown/i.test(`${p.kind} ${p.text}`) ? "Touchdown" : /field.?goal/i.test(p.kind) && /good/i.test(p.text) ? "Field goal" : /interception/i.test(p.kind) ? "Interception" : /^end/.test(p.kind) ? (p.period === 2 ? "Halftime" : `End of the ${ordinal(p.period)}`) : "";
-  return /^end/.test(p.kind) ? what : [what, p.clock].filter(Boolean).join(", ");
-}
-
 /** The one that's up, drawn again only as something about it changes (the page round it is every second); and as it's done with, back behind the field. */
 const Drawn = memo(Table);
 function Cards({ g, card, onTall }: { g: Alone; card: Shown | null; onTall: (px: number) => void }) {
@@ -333,11 +337,15 @@ export function cameOf(g: Alone, a: Asked, v: CallView, now: number): ReturnType
   const st = g.standing(a, now);
   const was = resultOf(v, a.q.make, st, g.facts.sides, a.mine?.answer ?? null);
   // What happened as a sentence, and what you said beside it: "A touchdown before halftime. Not this time. You said No" reads as if there wasn't one.
-  const r = { ...was, what: was.what.replace(/^A touchdown/, "There was a touchdown"), how: was.how.replace(/^Not this time\. /, "") };
+  const why = whyWords(st.why, { who: ((n) => (n ? surnameOf(n) : null))(g.facts.people[st.who ?? ""]?.name), team: g.facts.sides.find((s) => s.id === v.team)?.short });
+  const r = { ...was, what: why ?? (st.answer === "off" && g.off ? "The game was stopped" : was.what.replace(/^A touchdown/, "There was a touchdown")), how: was.how.replace(/^Not this time\. /, "") };
   const w = a.q.make.part;
   if (w?.asks?.kind !== "total" || w.asks.of || st.answer !== "no" || st.now !== 0) return r;
   return { ...r, what: w.to.kind !== "period" ? "Nobody scored" : w.to.period === 1 ? "No points in the 1st quarter" : w.to.period === 2 ? "No points by halftime" : `No points by the end of the ${ordinal(w.to.period)}` };
 }
+
+/** Yours was after the ball had been snapped on it, which nobody's phone could know till ESPN had the play. */
+export const snapped = (a: Asked) => `You answered after the snap${a.mine?.bet ? `, so your ${a.mine.bet} came back` : ""}`;
 
 /** When it'll be known, in words. */
 function known(a: Asked): string {
@@ -348,7 +356,7 @@ function known(a: Asked): string {
 /** What came of it in words, and which of them had it: under the table, which has shown the rest. */
 function Came({ g, a, v, now }: { g: Alone; a: Asked; v: CallView; now: number }) {
   const r = cameOf(g, a, v, now);
-  const won = r.right === true;
+  const won = r.right === true && !a.late;
   const bet = g.betOn(a, now);
   const call = g.calls(now, true)[g.saved.asked.indexOf(a)];
   const had = call.answers.filter((x) => !x.you && call.right?.includes(x.answer));
@@ -356,7 +364,7 @@ function Came({ g, a, v, now }: { g: Alone; a: Asked; v: CallView; now: number }
   const names = had.map((x) => x.name);
   const few = names.length > 2 ? `${names.length} ${a.mine ? "others" : g.room ? "of you" : "of the bots"}` : names.join(" and ");
   const line = off ? (bet?.bet ? `Your ${bet.bet} came back` : "") : had.length ? `${few} had it${won ? " too" : ""}` : !won ? "Nobody had it" : call.answers.length > 1 ? "Nobody else had it" : "";
-  const own = off || a.mine || !g.room ? "" : g.came2late(a, now) ? "Yours got here too late to count" : "You didn’t answer this one";
+  const own = off ? "" : a.late ? snapped(a) : a.mine || !g.room ? "" : g.came2late(a, now) ? "Yours got here too late to count" : "You didn’t answer this one";
   return <>{[r.what, line, own].filter(Boolean).join(". ")}</>;
 }
 
@@ -368,7 +376,7 @@ function CameAll({ g, ids, now }: { g: Alone; ids: string[]; now: number }) {
     const c = calls[g.saved.asked.indexOf(a)];
     const v = viewFor(g, a);
     const b = g.betOn(a, now);
-    return { a, v, said: a.mine ? label(v, a.mine.answer) : null, off: c.off, answer: label(v, c.right?.[0]), points: !b?.bet || c.off ? null : b.came === "won" ? b.win : -b.bet, yes: c.right && a.mine ? c.right.includes(a.mine.answer) : null };
+    return { a, v, said: a.mine && !a.late ? label(v, a.mine.answer) : null, off: c.off, answer: label(v, c.right?.[0]), points: !b?.bet || c.off ? null : b.came === "won" ? b.win : -b.bet, yes: c.right && a.mine && !a.late ? c.right.includes(a.mine.answer) : null };
   });
   const sum = rows.reduce((n, r) => n + (r.points ?? 0), 0);
   const mine = rows.some((r) => r.points != null);
@@ -382,7 +390,7 @@ function CameAll({ g, ids, now }: { g: Alone; ids: string[]; now: number }) {
         {rows.map((r) => (
           <li key={r.a.q.id} className="flex items-baseline justify-between gap-3 border-t border-[color-mix(in_oklab,var(--foreground)_14%,transparent)] py-1.5">
             <span className="type-small min-w-0">
-              {shortOf(r.a, r.v, g.facts.sides)} <b className="font-bold">{r.off ? "It counts for nobody" : r.answer}</b>
+              {shortOf(r.a, r.v, g.facts.sides)} <b className="font-bold">{r.off ? (g.standing(r.a, now).why ? "Called off" : "It counts for nobody") : r.answer}</b>
               {r.said && !r.off && <span className="block text-plate-muted">{r.yes ? "You called it" : `You said ${r.said}`}</span>}
             </span>
             {r.points != null && <b className={`type-num text-num-row flex-none ${r.points > 0 ? "text-good" : "text-muted-foreground"}`}>{r.points > 0 ? `+${r.points}` : `−${-r.points}`}</b>}
@@ -567,12 +575,12 @@ export function Yours({ g, now, bare = false }: { g: Alone; now: number; /** Und
               <span className="min-w-0 flex-1">
                 <b className="type-row block">{a.q.text}</b>
                 <span className="type-small block text-muted-foreground">
-                  You said {label(v, a.mine!.answer)}
+                  You said {label(v, a.mine!.answer)}{a.late ? ". " + snapped(a) : ""}
                   {bet?.bet && a.q.odds?.[a.mine!.answer] ? (r?.right === false ? `, a ${a.q.odds[a.mine!.answer]}% chance. It would have won ${bet.win}` : `, a ${a.q.odds[a.mine!.answer]}% chance${r ? "" : `, to win ${bet.win}`}`) : ""}
                   {r ? `. ${r.what}` : ""}
-                  {!r && !v.track && !st.both ? `. We’ll know ${known(a)}` : ""}
+                  {!r && !v.track && !st.both && !a.late ? `. We’ll know ${known(a)}` : ""}
                 </span>
-                {!r && (v.track || st.both) && (
+                {!r && !a.late && (v.track || st.both) && (
                   <span className="mt-1 block">
                     <Climb v={v} s={st} league={LEAGUE} mine={a.mine!.answer} />
                   </span>

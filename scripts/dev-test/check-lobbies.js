@@ -12,6 +12,7 @@
 //   private  Reddit in a private room: its button there from the start, lit; a comment under its play, on both phones; off on both, the rooms are told and nothing more comes; and a room
 //            that can't be told has no button
 //   alone    the first in: four bots, trivia, and the second takes a bot's place; close it and open it, the same seat
+//   back     out of one by closing it, and by Leave: the first is first on the door, with its place kept, and a tap's the same seat; the second isn't brought up
 //   along    the five to play along with: each opened, picked, seen in the row; nobody else's till it begins
 //   crowd    sixty-four of them before it starts, on a phone of each size
 //   live     it starts by itself on two phones, the same question on both, a pretend stranger's made-up one on neither
@@ -36,7 +37,7 @@ const { subredditOf } = jiti("../../src/lib/sports/subreddits.ts");
 
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
-const PARTS = (args.find((a) => !a.startsWith("--")) ?? "off,door,who,own,private,alone,along,crowd,live,talk,foot,numbers,letters,seats,end").split(",");
+const PARTS = (args.find((a) => !a.startsWith("--")) ?? "off,door,who,own,private,alone,back,along,crowd,live,talk,foot,numbers,letters,seats,end").split(",");
 const SHOTS = arg("shots", null) && path.resolve(arg("shots"));
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 const [W, H] = arg("size", "412x760").split("x").map(Number);
@@ -251,6 +252,51 @@ RUN.alone = async (T) => {
   await tap(s.p, `[data-lobby="${t.event}"]`);
   ok(await there(s.p, "[data-open-lobby]"), "and it is");
   ok((await mo.until((x) => x.who.find((w) => w.id === me)?.line === "here")) && mo.s.who.length === 3, "the same seat again");
+};
+RUN.back = async (T) => {
+  const t = tonight(-14);
+  const mo = await guest(T, 1).lobby(t.game);
+  const s = await page(T, t);
+  const door = async () => (await s.p.goto(`${T.site}/play`), await s.p.goto(`${T.site}/play/away`), await s.p.goto(`${T.site}/play`), await there(s.p, "[data-lobby]", 12_000), await wait(1_200));
+  await door();
+  ok((await s.p.locator("[data-rejoin]").count()) === 0, "never been in one, and the pitch is there");
+  await shot(s, "door-without");
+  await s.p.goto(`${T.site}/play/away`);
+  await s.p.goto(`${T.site}/play#join-${t.event}`);
+  if (await s.p.locator("[data-name]").count()) await s.p.locator("form button[type=submit], [data-bar]").first().click();
+  ok(await there(s.p, "[data-open-lobby]", 12_000), "in the lobby");
+  await mo.until((x) => x.who.length === 2);
+  await door();
+  ok(/Your place is kept/.test(await text(s.p, "[data-rejoin]")), "closed and opened again: it's first on the door", await text(s.p, "[data-rejoin]"));
+  ok((await s.p.locator(`[data-lobby="${t.event}"]`).count()) === 0, "and not there twice");
+  await looked(s, "back");
+  await shot(s, "door-back");
+  await tap(s.p, "[data-rejoin]");
+  ok(await there(s.p, "[data-open-lobby]", 12_000), "a tap, and they're in");
+  await wait(600);
+  ok(mo.s.who.length === 2, "in the same seat", String(mo.s.who.length));
+  await s.p.goBack();
+  ok(await there(s.p, "[data-rejoin]", 12_000), "Back isn't Leave: it's still offered");
+  await tap(s.p, "[data-rejoin]");
+  await there(s.p, "[data-open-lobby]", 12_000);
+  await tap(s.p, "[data-leave]");
+  ok(await there(s.p, `[data-lobby="${t.event}"]`, 12_000) && (await s.p.locator("[data-rejoin]").count()) === 0, "Leave, and it isn't pushed at them");
+  await door();
+  ok((await s.p.locator("[data-rejoin]").count()) === 0, "nor when the page is opened again");
+  // A room of friends, by the address the app's Rejoin has: straight in, and at the door on a phone that's never been in it.
+  await s.p.evaluate((e) => localStorage.setItem("gys.start", JSON.stringify([e, Date.now()])), t.event);
+  await s.p.goto(`${T.site}/play/away`);
+  await s.p.goto(`${T.site}/play#start-${t.event}`);
+  ok(await there(s.p, "[data-lobby][data-host]", 15_000), "a room of their own");
+  const code = new URL(s.p.url()).pathname.slice(1);
+  await door();
+  ok(/Your room\. Your place is kept/.test(await text(s.p, "[data-rejoin]")) && !(await s.p.locator("[data-found]:not([data-found=''])").count()), "its own words on the door, and its letters not there as well", await text(s.p, "[data-rejoin]"));
+  await shot(s, "door-back-room");
+  for (const [who, sel] of [[s, "[data-lobby][data-host]"], [await page(T, t, { name: "Kim" }), "[data-door]"]]) {
+    await who.p.goto(`${T.site}/play/away`);
+    await who.p.goto(`${T.site}/play#back-${code}`);
+    ok(await there(who.p, sel, 12_000), who === s ? "straight back into it" : "anybody else is at the door", who.p.url());
+  }
 };
 RUN.crowd = async (T) => {
   const t = tonight(-14);

@@ -12,6 +12,8 @@ import { onGame, type OnGame } from "../sports/lobbies";
 import { begun, isOn, useGameScores, useNow } from "../sports/scores";
 import { useWeekWithScores } from "../sports/week-scores";
 import { PlaySplit, type LiveSaid } from "../ui/play-live";
+import { RejoinGame, useBacks } from "../ui/rejoin";
+import { useRejoin } from "../sports/rejoin";
 
 const NFL = "football/nfl";
 const DAY = 86_400_000;
@@ -49,6 +51,19 @@ function useLive(home: Home, couch: Couch | null, hub: CouchHub | undefined): Li
   // None this week: what there is instead. (Not answered yet: its place alone. Couldn't be read: only what's always so.)
   if (none && !back?.isLoading) return { teams: null, line: replaysLine(back?.data?.back ? Date.parse(`${back.data.back}T12:00:00`) : null), live: false };
   return { teams: null, line: week.isError ? "Football" : null, live: false };
+}
+
+/** The one you were just in, before anything else on the page. */
+export function RejoinHere() {
+  const all = useBacks();
+  const rejoin = useRejoin();
+  return all.length ? (
+    <div className="mx-4 mb-2 mt-1 grid gap-1.5">
+      {all.map((b, i) => (
+        <RejoinGame key={b.id} b={b} quiet={i > 0} onClick={() => rejoin(b)} />
+      ))}
+    </div>
+  ) : null;
 }
 
 /** `mine`: how many of yours are going, in words; null till it's known. */

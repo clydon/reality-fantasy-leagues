@@ -13,7 +13,7 @@ import { YOU } from "../alone";
 import { backToApp } from "../came-from";
 import { End } from "../end";
 import { Game, SaidBy } from "../game";
-import { readChart, readFans, readRoom, writeChart, writeFans, writeMe, writeRoom, type Me } from "../keep";
+import { leftRoom, readChart, readFans, readRoom, writeChart, writeFans, writeMe, writeRoom, type Me } from "../keep";
 import { MeRow } from "../me";
 import { Elsewhere } from "./elsewhere";
 import { AskingContext, Bar, Fields, Fit, ordinal, Sheet } from "../parts";
@@ -159,6 +159,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
   const out = () => {
     if (!g?.finished && !m?.public) leaving(g, seenAs, names);
     if (m) forgetWith(m.game.event);
+    leftRoom(code);
     link.stop(true);
     if (!backToApp()) onDoor(code);
   };
@@ -180,13 +181,19 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
     />
   ) : null;
   const done = () => {
+    leftRoom(code);
     link.stop(true);
     onDoor();
   };
   const inside = !!s.me;
   useEffect(() => {
-    if (inside) writeRoom(code, { was: true });
+    if (inside) writeRoom(code, { was: true, left: false });
   }, [inside, code]);
+  // Closed, over, or they've been put out of it: there's no going back to it. (Said before another's found, which lets go of this one.)
+  const shutOut = !!m?.ended || link.way === "over" || link.way === "none" || s.you?.at === "out" || s.you?.at === "refused";
+  useEffect(() => {
+    if (shutOut) leftRoom(code);
+  }, [shutOut, code]);
   const its = open ? (m?.letters ?? null) : code;
   useEffect(() => {
     if (!inside || !open || !its) return;

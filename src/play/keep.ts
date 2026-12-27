@@ -125,6 +125,8 @@ export interface KeptRoom {
   host?: string;
   /** It's let this phone in: only then is there a place to go back to. */
   was?: boolean;
+  /** They pressed Leave, or it's closed, or they were put out: it isn't brought up again (lib/rejoin.ts). Going back in is still their seat, and takes this off. */
+  left?: boolean;
   /** Whoever's been muted here: a page that's opened again hasn't forgotten. */
   muted?: string[];
   /** Said whether its television's behind. */
@@ -150,7 +152,7 @@ export const wasInTonight = (code: string, now: number) => ((k) => !!k?.was && n
 export function lastRoom(now: number): string {
   const code = (read<string[]>("rooms") ?? []).find((c) => c.length === 4) ?? "";
   const k = code ? read<KeptRoom>(`room:${code}`) : null;
-  return k?.was && now - k.at < 5 * 3_600_000 ? code : "";
+  return k?.was && !k.left && now - k.at < 5 * 3_600_000 ? code : "";
 }
 /** The public lobbies this phone's been in tonight, the last one it was in first. */
 function lobbiesIn(now: number): [id: string, KeptRoom][] {
@@ -173,6 +175,8 @@ export function dropRoom(code: string) {
     localStorage.removeItem(`${PRE}room:${code}`);
   } catch {}
 }
+/** Out of it for good, so far as they've said (`left`). One this phone was never in, or has let go of, has nothing to say it on. */
+export const leftRoom = (code: string) => void (wasIn(code) && writeRoom(code, { left: true }));
 export function readRoom(code: string): KeptRoom {
   const had = held.get(code) ?? read<KeptRoom>(`room:${code}`);
   if (had?.key) return (held.set(code, had), had);

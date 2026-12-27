@@ -2139,7 +2139,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
             attrs={{ "data-watch-chat": true }}
             onPanel={setTalkPanel}
             over={
-              <CallPlate
+              <CallPlate meId={me ?? "you"}
                 // (Never one the talk's holding behind something covered.)
                 calls={talk.flatMap((t) => ("call" in t ? [t.call] : []))}
                 sc={sc}

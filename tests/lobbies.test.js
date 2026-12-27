@@ -5,9 +5,11 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { stage, body, jiti } = require("../scripts/dev-test/lobby-stage");
 const { pick, spare, SEAT, SHARE } = jiti("../../rooms/src/lobbies.ts");
-const { LOBBY } = jiti("../../rooms/src/protocol.ts");
+const { ASK_MS, LOBBY } = jiti("../../rooms/src/protocol.ts");
 
 const MIN = 60_000;
+/** How much longer a question's open than the twenty-five seconds it was when these were written. */
+const MORE = ASK_MS.live - 25_000;
 const G = 401873137;
 const ids = (n = 12, from = 100) => Array.from({ length: n }, (_, i) => `passingYards:${from + i}:${from + 100 + i}`);
 /** A test on a clock of its own, which is put back whatever happens. */
@@ -281,22 +283,22 @@ on("dead zone: tapped in time and held up, it counts ten seconds after and no mo
     await c.on(5 * MIN);
     return got && [got.t - t, !!got.late];
   };
-  // Open for 25 seconds; back at 33.
-  assert.deepEqual(await once("dz1", 32_000), [22_500, true], "and its moment's put back no further than ten seconds");
-  assert.equal(await once("dz2", 40_000), undefined);
-  assert.equal(await once("dz3", 32_000, { at: undefined }), undefined, "one that doesn't say when it was tapped");
+  // Open for a minute (`MORE`); back eight seconds after it shut, and fifteen.
+  assert.deepEqual(await once("dz1", MORE + 32_000), [MORE + 22_500, true], "and its moment's put back no further than ten seconds");
+  assert.equal(await once("dz2", MORE + 40_000), undefined);
+  assert.equal(await once("dz3", MORE + 32_000, { at: undefined }), undefined, "one that doesn't say when it was tapped");
   // The signal went and came back with the same line still up: the answer was waiting in it.
   await ask(c, [a, b], "dz4");
   const { t } = b.s.calls.find((x) => x.id === "dz4");
   b.send({ k: "a", q: "dz4", a: "no", b: 20 });
-  await c.on(30_000);
+  await c.on(MORE + 30_000);
   a.send({ k: "a", q: "dz4", a: "yes", b: 40, at: t + 5_000 });
   await c.on(1000);
   assert.deepEqual(b.s.calls.find((x) => x.id === "dz4").said.map((x) => x.who).sort(), [a.me, b.me].sort());
   await ask(c, [a, b], "dz5");
   const from = b.s.calls.find((x) => x.id === "dz5").t;
   b.send({ k: "a", q: "dz5", a: "no", b: 20 });
-  await c.on(36_000);
+  await c.on(MORE + 36_000);
   a.send({ k: "a", q: "dz5", a: "yes", b: 40, at: from + 5_000 });
   await c.on(1000);
   assert.deepEqual(b.s.calls.find((x) => x.id === "dz5").said.map((x) => x.who), [b.me]);

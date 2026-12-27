@@ -119,6 +119,16 @@ export type StoredFinal = StoredGame | StoredField | StoredCard;
  *  got into it (lane 6 part 63), or null with none of them). */
 export type StoredShape = Pick<StoredField, "kind" | "event" | "standings"> | Pick<StoredCard, "kind" | "card" | "byBout" | "results"> | { kind: "team"; shootout?: Record<string, number>; periods?: Record<string, number>[]; played?: string[] };
 
+/** All of a game that's being played, beside what's kept of it: every play whole and everyone's name, for what's read out of the words of one (call-fair.ts: hurt, taken back). By the game
+ *  itself, in memory: never a field of it, so it can't be stored or sent to a phone by somebody who hands the game on. */
+export interface Whole {
+  plays: Play[];
+  people: { id: string; name: string; team: string | null; position: string | null }[];
+  teams: { id: string; abbr: string | null }[];
+}
+const wholes = new WeakMap<StoredGame, Whole>();
+export const wholeOf = (g: StoredGame): Whole | null => wholes.get(g) ?? null;
+
 /** A team game's summary as it's kept: its counts at the end of its timeline, its people, its score; null without a box score.
  *  `plays`: its kept plays too (a part of the game's: live-lines.ts, in memory; never the sports cache's few-KB rows). */
 export function storedGame(sport: TeamSport, summary: EspnSummary, o: { plays?: boolean } = {}): StoredGame | null {
@@ -138,7 +148,9 @@ export function storedGame(sport: TeamSport, summary: EspnSummary, o: { plays?: 
   const periods = sport.periodScores(summary);
   const plays = o.plays ? keptPlays(timeline) : [];
   const played = box.final ? sport.playedIn(summary) : null;
-  return { final: box.final, sides, ...(periods.length ? { periods } : {}), lines: state.lines, people, ...(played ? { played } : {}), ...(plays.length ? { plays } : {}) };
+  const game: StoredGame = { final: box.final, sides, ...(periods.length ? { periods } : {}), lines: state.lines, people, ...(played ? { played } : {}), ...(plays.length ? { plays } : {}) };
+  if (plays.length) wholes.set(game, { plays: timeline.filter((p) => !p.final), people: Object.values(box.people).map((p) => ({ id: p.id, name: p.name, team: p.team || null, position: p.position })), teams: box.teams.map((t) => ({ id: t.id, abbr: t.abbreviation })) });
+  return game;
 }
 
 /**

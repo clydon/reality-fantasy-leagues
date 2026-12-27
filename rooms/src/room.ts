@@ -11,8 +11,8 @@ import { climb, off, topOf } from "./piles";
 import { dealtBeside, dealtFace, partsOf, shape } from "../../src/lib/faces";
 import { colourName, colourOf, isPaletteColour, SPREAD } from "../../src/lib/people";
 import {
-  ASK_MS, BEHIND_MAX, CLOSED, COUNT_MS, CROWD, enoughOf, FULL, HALF, JUST_MS, LATE_MS, LOBBY, needsOf, QUIZ, reportsOf, RUN, SEATS, STREAM, TALKING, TROUBLE, SAME_BREAK_MS, SAY_EVERY_MS, SETTLED_MS, UNDO_MS, runOf,
-  ALONG, FANS, type Along, type Asker, type Body, type Call, type Door, type Fan, type Found, type FoundOpen, type GameOn, type In, type Line, type Meta, type No, type Note, type Out, type Picked, type Picks, type Quiz, type Reddit, type Round, type Vote, type Want, type Who,
+  ASK_MS, BEHIND_MAX, CLOSED, COUNT_MS, CROWD, enoughOf, FULL, HALF, JUST_MS, LATE_MS, LOBBY, needsOf, OFF_WHY, QUIZ, reportsOf, RUN, SEATS, STREAM, TALKING, TROUBLE, SAME_BREAK_MS, SAY_EVERY_MS, SETTLED_MS, UNDO_MS, runOf,
+  ALONG, FANS, type Along, type Asker, type Body, type Call, type Door, type Fan, type Found, type GameOn, type In, type Line, type Meta, type No, type Note, type Out, type Picked, type Picks, type Quiz, type Reddit, type Round, type Vote, type Want, type Who, type FoundOpen,
 } from "./protocol";
 
 /** An answer on its way as a question shuts still counts; phones stop asking for one at `closes` itself. */
@@ -92,11 +92,13 @@ interface Asking extends Asker {
 }
 interface Kept extends Call {
   /** Everyone's answer: told as each comes (Call.yet), and all together as it shuts. */
-  ans: Record<string, { a: string; b: number; t: number; late?: number }>;
+  ans: Record<string, { a: string; b: number; t: number; late?: number; behind?: number; was?: [a: string, b: number, t: number][] }>;
   /** When it shuts whoever's in. */
   latest: number;
   /** Shut early: everyone was in, so nobody's owed any more time. */
   early?: boolean;
+  /** Whose phones say it makes no sense any more. */
+  offs?: string[];
 }
 type Run = NonNullable<Meta["run"]> & { tail: number };
 export interface RoomState {
@@ -225,7 +227,7 @@ export class Room {
   }
   /** The last so many of the questions they were here for, all gone by without them. In a public lobby one that only its maker answered isn't one. */
   private missed(p: Person, n: number): boolean {
-    const had = this.s.calls.filter((c) => c.shut && c.t >= p.came && (!this.public || this.lines(c.in) > 1)).slice(-n);
+    const had = this.s.calls.filter((c) => c.shut && !c.off && c.t >= p.came && (!this.public || this.lines(c.in) > 1)).slice(-n);
     return had.length === n && !this.s.calls.some((c) => c.t >= had[0].t && c.ans[p.id]);
   }
   private inIt = () => this.s.people.filter((p) => (p.line === "here" || p.line === "away" || p.line === "lost") && !p.out);
@@ -413,9 +415,9 @@ export class Room {
   /** As everybody else has them: whoever isn't heard isn't said to have come, either. */
   private pubTo = (p: Person, to: string | null): Who => ({ ...this.pub(p), ...(p.quiet && p.id !== to && { still: true as const }) });
   /** `only`: whose answers are news, of one that's still open. A hundred in, all of them each time one came would be half a megabyte a question on every phone. */
-  private pubCall = ({ id, body, t, closes, shut, first, in: who, ans }: Kept, only?: Set<string>): Call => {
-    const said = Object.entries(ans).filter(([w]) => shut || !only || only.has(w)).map(([w, x]) => ({ who: w, answer: x.a, bet: x.b, t: x.t, ...(x.late && { late: x.late }) }));
-    return { id, body, t, closes, ...(shut && { shut }), ...(first && { first }), in: who, ...(shut ? { said } : said.length > 0 && { yet: said }) };
+  private pubCall = ({ id, body, t, closes, latest, shut, off, first, in: who, ans }: Kept, only?: Set<string>): Call => {
+    const said = Object.entries(ans).filter(([w]) => shut || !only || only.has(w)).map(([w, x]) => ({ who: w, answer: x.a, bet: x.b, t: x.t, ...(x.late && { late: x.late }), ...(x.behind && { b: x.behind }), ...(x.was && { was: x.was }) }));
+    return { id, body, t, closes, whole: latest, ...(shut && { shut }), ...(off && { off }), ...(first && { first }), in: who, ...(shut ? { said } : said.length > 0 && { yet: said }) };
   };
   /** The one that's up, and what everyone said to the last; all of it for somebody who's just come in. `ids`: which they are, too. */
   private pubQuiz(all: boolean, ids = all): Partial<Quiz> | undefined {
@@ -740,6 +742,7 @@ export class Room {
       case "start": return this.public ? this.begun(p, now) : this.start(p, m, now);
       case "q": return this.name(p, m, now);
       case "a": return this.answer(p, m, now, was);
+      case "off": return this.offed(p, m, now);
       case "say": return this.type(c, p, m.x, now);
       case "up": return this.climb(p, m.who, now);
       case "down": return this.getOff(p, now);
@@ -751,8 +754,8 @@ export class Room {
       }
       case "behind": {
         if (!whole(m.s, 0, 600)) return;
-        // What it was, for a question already asked: nobody makes themselves more time once they've seen it.
-        p.behindWas = p.behind ?? 0;
+        // What it was, for a question already asked: nobody makes themselves more time once they've seen it, nor by saying it twice.
+        if (!this.s.calls.some((x) => !x.shut && (p.behindAt ?? 0) >= x.t)) p.behindWas = p.behind ?? 0;
         p.behindAt = now;
         p.behind = m.s;
         return this.tell(p);
@@ -1017,7 +1020,8 @@ export class Room {
     // (2026-12-24, a hundred in). Every phone shows one of them, and the other was one that everybody had missed.
     const h = JSON.stringify(m.body);
     // In a public lobby one that's made up can't stand in a real one's way: only one that enough of them are answering is the break's own.
-    if (this.s.calls.some((c) => c.id === m.body.id || (Math.abs(c.body.at - m.body.at) < SAME_BREAK_MS && (!this.public || this.agreed(c.in))))) return;
+    // (One that's been called off is out of the way: the next break's has its place.)
+    if (this.s.calls.some((c) => c.id === m.body.id || (!c.off && Math.abs(c.body.at - m.body.at) < SAME_BREAK_MS && (!this.public || this.agreed(c.in))))) return;
     p.named++;
     let n = this.s.named.find((x) => x.id === m.body.id);
     if (!n) this.s.named.push((n = { id: m.body.id, t: now, ...(m.first === true && { first: true }), bodies: [] }));
@@ -1063,16 +1067,47 @@ export class Room {
     const odds = c.body.odds as Record<string, unknown> | null;
     if (odds && !Object.hasOwn(odds, m.a)) return;
     if (now > this.until(c, p) + GRACE_MS) return this.held(p, c, m, now, was);
-    c.ans[p.id] = { a: m.a, b: m.b, t: now };
-    if (!c.in.includes(p.id)) c.in.push(p.id);
+    this.put(p, c, m, this.tappedAt(p, c, m, now));
     this.tellCall(c, p.id);
     this.settleEarly(now);
+  }
+  /** When it was tapped, for one that's here while it's still open: as it got here, or as the phone says where it was on its way a while. The ball may have been snapped since (every phone gives
+   *  back one that came after that), so a phone's word is good for the ten seconds anybody's is, and among friends for as long as its line was down. A second's no more than its clock being out. */
+  private tappedAt(p: Person, c: Kept, m: Extract<In, { k: "a" }>, now: number): number {
+    const at = m.at;
+    if (typeof at !== "number" || !(at < now - 1_000)) return now;
+    const down = !this.public && (p.downs ?? []).some(([from, to]) => from <= at + 1_000 && to >= at);
+    return Math.max(c.t, now - (down ? LATE_MS : LOBBY.late), at);
+  }
+  /** Down it goes. What they'd said before stays under it, for the phones to go back to; the same again is what's there already, and a dozen changes are all anybody has. */
+  private put(p: Person, c: Kept, m: { a: string; b: number }, t: number, late?: number) {
+    const had = c.ans[p.id];
+    if (had && ((had.a === m.a && had.b === m.b) || (had.was?.length ?? 0) >= 12)) return;
+    const behind = Math.round(this.more(c, p) / 1_000);
+    const was = had && [...(had.was ?? []), [had.a, had.b, had.t] as [string, number, number]];
+    c.ans[p.id] = { a: m.a, b: m.b, t, ...(late && { late }), ...(behind && { behind }), ...(was && { was }) };
+    if (!c.in.includes(p.id)) c.in.push(p.id);
+  }
+  /** Somebody's phone says one makes no sense any more, by its own plays. As with a question's opening it takes a second one to say so (one, where there's nobody else): it's shut there and then,
+   *  and the next can be asked. The room never says whose chips go back. */
+  private offed(p: Person, m: Extract<In, { k: "off" }>, now: number) {
+    const c = this.s.calls.find((x) => x.id === m.q);
+    if (!c || c.off || this.s.meta.game.mode !== "live" || !OFF_WHY.includes(m.why) || c.offs?.includes(p.id) || p.named >= MOST.named) return;
+    p.named++;
+    c.offs = [...(c.offs ?? []), p.id];
+    this.touch("calls");
+    if (this.public ? !this.agreed(c.offs) : c.offs.length < 2 && this.present().length > 1) return;
+    c.off = m.why;
+    this.news.now = true;
+    if (c.shut) return this.tellCall(c);
+    c.closes = Math.min(c.closes, now);
+    this.shut(c, now);
   }
   /** Tapped in time, and held up by no signal. It counts for five minutes after, where that phone's connection was down as the question shut on it,
    *  and ten seconds after for anybody. A changed page can lie about the moment while it's really off the line: it fools a
    *  table of friends for a few points, a few times a night. */
   private held(p: Person, c: Kept, m: Extract<In, { k: "a" }>, now: number, was?: number) {
-    // Among strangers it's ten seconds, which is before the next snap: whoever took their phone off the line to see what came of it first would win every
+    // Among strangers it's ten seconds, which is less than a play and a television's delay take: whoever took their phone off the line to see what came of it first would win every
     // night. And its moment's never put further back than that, for a television that's behind and has seen a play since.
     const late = this.public ? LOBBY.late : LATE_MS;
     // Everybody else being in shuts it early; a phone in a tunnel couldn't know, and has the whole of its time.
@@ -1089,8 +1124,7 @@ export class Room {
     const had = c.ans[p.id];
     if (had && had.t >= at) return;
     if (!had?.late) p.lates = (p.lates ?? 0) + 1;
-    c.ans[p.id] = { a: m.a, b: m.b, t: Math.max(c.t, Math.min(this.public ? Math.max(at, now - late) : at, until)), late: now };
-    if (!c.in.includes(p.id)) c.in.push(p.id);
+    this.put(p, c, m, Math.max(c.t, Math.min(this.public ? Math.max(at, now - late) : at, until)), now);
     this.touch("people");
     this.tellCall(c);
   }

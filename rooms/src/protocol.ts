@@ -5,8 +5,11 @@
 export const LETTERS = "BCDFGHJKLMNPQRTWXZ";
 export const NAME_MAX = 15;
 export const TEXT_MAX = 140;
-/** How long a question's open, live and played back: played back nothing's hurrying anyone, and it shuts once everyone's in. */
-export const ASK_MS = { live: 25_000, back: 30_000 };
+/** How long a question's open, live and played back: played back nothing's hurrying anyone, and it shuts once everyone's in. Live it was 25 seconds till 2026-12-27 ("We need some extra time to
+ *  answer. A minute is probably fine"); a phone has it from the room (Call.whole), and from a room that doesn't say, it's what it was (ASK_WAS_MS). An answer that comes after the snap that settles
+ *  it is given back, by every phone for itself (src/lib/sports/call-fair.ts): the room can't tell. */
+export const ASK_MS = { live: 60_000, back: 30_000 };
+export const ASK_WAS_MS = 25_000;
 /** The last word stands this long once everyone's in, so it can still be changed. */
 export const SETTLED_MS = 1_800;
 /** From Start it to the first of it, on every phone at once. */
@@ -164,7 +167,13 @@ export interface Said {
   t: number;
   /** Held up by no signal: when it came. */
   late?: number;
+  /** How far behind their television was (seconds), as they'd said before it was asked: what they'd seen by `t`. */
+  b?: number;
+  /** What they'd said before they changed it, the first first: an answer changed once the ball's been snapped is the one it was changed from. */
+  was?: [answer: string, bet: number, t: number][];
 }
+/** Why a question's stopped making sense, as the phones make it out from their own plays (src/lib/sports/call-fair.ts). */
+export const OFF_WHY = ["hurt", "back", "none", "late"] as const;
 export interface Call {
   id: string;
   /** Left out of what's sent once it's been given. */
@@ -172,7 +181,11 @@ export interface Call {
   /** Opened, and when it shut for whoever isn't behind. */
   t: number;
   closes: number;
+  /** When it shuts whoever's in. A room from before the minute (2026-12-27) doesn't say. */
+  whole?: number;
   shut?: boolean;
+  /** Called off, by enough of the phones: it's shut, and the next break's can come at once. What that does to anybody's points each phone says for itself. */
+  off?: (typeof OFF_WHY)[number];
   /** The one asked as it started. */
   first?: boolean;
   /** Who's answered so far, then what everyone said. */
@@ -297,6 +310,8 @@ export type In =
   | { k: "start"; list?: { body: Body; after: number; quick: number }[]; tail?: number }
   | { k: "q"; body: Body; first?: boolean }
   | { k: "a"; q: string; a: string; b: number; /** When it was tapped, by the room's clock: read only where the connection was down. */ at?: number }
+  /** This phone's plays say that one makes no sense any more. A room from before it takes no notice, and the next question waits its four minutes there. */
+  | { k: "off"; q: string; why: (typeof OFF_WHY)[number] }
   | { k: "say"; x: string }
   | { k: "up"; who: string }
   | { k: "down" }
