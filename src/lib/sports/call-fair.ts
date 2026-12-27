@@ -32,12 +32,12 @@ export type Side = { id: string; abbr?: string | null };
 export type Someone = { id: string; name: string; team: string | null; position?: string | null };
 
 /**
- * From when a couch's calls go by these rules: 5:15 PM in the East, December 27, 2026, after they were live and before that night's game. Nobody keeps a table: it's worked out from the answers every time it's read,
+ * From when a couch's calls go by these rules: 6:30 PM in the East, December 27, 2026, after they were live and before that night's game. Nobody keeps a table: it's worked out from the answers every time it's read,
  * so a rule that reached back would move somebody's points on a night they've seen the end of. An answer from before is kept with a moment that only had to be before the next play of any kind, which can be
  * after the snap these rules go by. So a call goes for ever by the rule it was asked under, told by its own break's time, on our server and on every phone alike (`byNewRules`). A room's have
  * been by these since the rooms did, and none outlives its night.
  */
-export const COUCH_FAIR_FROM = Date.parse("2026-12-27T22:15:00Z");
+export const COUCH_FAIR_FROM = Date.parse("2026-12-27T23:30:00Z");
 /** Whether a couch's call is one of those. (A check's stand-in league replays old games, by the rules there are now.) */
 export const byNewRules = (at: number, league: string): boolean => at >= COUCH_FAIR_FROM || /\/zt-/.test(league);
 
