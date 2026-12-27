@@ -112,11 +112,13 @@ export function triedAs(run: BotScheduleRun, list: BotScheduleRun[]): string[];
 /** The episodes' own runs as the column has them, cleaned up: { [n]: runs }. */
 export function normalizeEpisodes(input: unknown): Record<number, BotScheduleRun[]>;
 export function slotOf(run: { kind: BotKind; after: number }): string;
+/** What a writer that isn't told which season it is is told of it (src/lib/server/blind.ts blindThrough): a season's own bingo squares and trivia on an episode with later ones out ask for it. */
+type BlindFor = (seasonId: string, through: number) => Promise<import("@/lib/server/blind").BlindSeason>;
 /** The earliest due run across every season with bot research on, run; or { job: null }. Either way,
  *  `next`: when the next run comes due (now if one already is), or null when none is left. */
 export function runNext(
   pool: Pool,
-  opts: { ask: Ask; send?: BotSend; now?: Date; dry?: boolean; seasonId?: string; record?: RecordUse }
+  opts: { ask: Ask; send?: BotSend; now?: Date; dry?: boolean; seasonId?: string; record?: RecordUse; blind?: BlindFor }
 ): Promise<
   | { job: null; next: Date | null }
   | ({ job: { season: string; seasonNumber: number; seasonId: string; episode: number; slot: string; kind: RunKind }; next: Date | null } & BotRunOutcome)
@@ -135,7 +137,7 @@ export function ladderOf(questions: number, only: string[] | null): { questions:
 export function runJob(
   pool: Pool,
   job: { season: unknown; episode: number; kind: BotKind; slot?: string; forSeason?: boolean },
-  opts: { ask: Ask; send?: BotSend; dry?: boolean; record?: RecordUse }
+  opts: { ask: Ask; send?: BotSend; dry?: boolean; record?: RecordUse; blind?: BlindFor }
 ): Promise<BotRunOutcome>;
 /** A season row the way runJob wants it (schedule, air clock), or undefined. */
 export function loadSeasonForJob(pool: Pool, seasonId: string): Promise<unknown>;

@@ -942,7 +942,7 @@ async function listDue(pool, opts = {}) {
  * either as a source: a quick answer it can't trust yet waits for a commissioner and counts as a failed try, so it's asked again.
  * `dry` asks and parses but writes nothing. `record` (the app's recordAiUse) writes a run that asked nothing's row in ai_usage.
  */
-async function runJob(pool, job, { ask: askAny, send = null, dry = false, record = null } = {}) {
+async function runJob(pool, job, { ask: askAny, send = null, dry = false, record = null, blind = null } = {}) {
   const { season, episode, kind } = job;
   const slot = job.slot || "now";
   // Each ask's row in ai_usage (src/lib/server/ai-usage.ts, through askBot's `use`): this run's kind, season, episode and row, and who
@@ -1021,14 +1021,17 @@ async function runJob(pool, job, { ask: askAny, send = null, dry = false, record
     }
     if (kind === "trivia") {
       // Two asks in one call, sharing the route's budget: the questions, then the check, in a chat of its own.
-      const about = await Trivia.castFor(pool, season.id, episode);
+      // (With a later episode out, neither's told which season it is, nor searches: trivia-research.js.)
+      const after = episodeAirTimes(season).find((e) => e.episode === episode + 1);
+      const about = await Trivia.castFor(pool, season.id, episode, { blind, later: !!after && after.at.getTime() <= Date.now() });
       const names = about.cast.map((c) => c.name);
       const called = calledIn(about.cast);
-      const { answer } = await ask(Trivia.buildTriviaPrompt({ ...about, episode }), { budgetMs: TRIVIA_WRITE_MS });
-      const parsed = Trivia.parseTriviaAnswer(answer, episode, names, called);
+      const look = about.later ? { search: false } : {};
+      const { answer } = await ask(Trivia.buildTriviaPrompt({ ...about, episode }), { budgetMs: TRIVIA_WRITE_MS, ...look });
+      const parsed = Trivia.parseTriviaAnswer(Trivia.readAnswer(answer, about.blind), episode, names, called, about.later);
       if (!parsed.found) return finish(false, `No usable trivia about episode ${episode} yet`, { dropped: parsed.dropped });
       const { answer: checked } = await ask(Trivia.buildCheckPrompt({ ...about, episode, questions: parsed.questions }), {
-        budgetMs: TRIVIA_TOTAL_MS - (Date.now() - started),
+        budgetMs: TRIVIA_TOTAL_MS - (Date.now() - started), ...look,
       });
       const questions = Trivia.judged(parsed, Trivia.parseCheckAnswer(checked, parsed.questions.length));
       const live = questions.filter((q) => q.status === "live").length;
@@ -1037,12 +1040,11 @@ async function runJob(pool, job, { ask: askAny, send = null, dry = false, record
       if (dry) return finish(live > 0, `${line} (dry run: not filed)`, result);
       // A13: once the episode after it has aired, the batch is the key of a game's trivia round that has locked: added to, never
       // replaced, so that round keeps what it was graded on.
-      const next = episodeAirTimes(season).find((e) => e.episode === episode + 1);
-      await Trivia.storeTrivia(pool, season.id, episode, questions, runId, { keep: !!next && next.at.getTime() <= Date.now() });
+      await Trivia.storeTrivia(pool, season.id, episode, questions, runId, { keep: !!after && after.at.getTime() <= Date.now() });
       // None passing is a failed try, asked again (a new batch replaces this one).
       return finish(live > 0, line, result);
     }
-    if (kind === "bingo") return await bingoJob(pool, job, { ask, dry, runId, started, finish });
+    if (kind === "bingo") return await bingoJob(pool, job, { ask, dry, runId, started, finish, blind });
     if (kind === "facts") return await factsJob(pool, job, { ask, dry, runId, finish });
     if (kind === "card") return await cardJob(pool, job, { ask, dry, runId, finish });
     if (kind === "call") return await callJob(pool, job, { ask, dry, runId, finish });
@@ -1158,9 +1160,10 @@ async function runJob(pool, job, { ask: askAny, send = null, dry = false, record
  * A bingo run (runJob's): the squares for an episode coming up (or with `job.forSeason`, the season's own bank), written, then
  * checked in a chat of its own, filed as that bank when at least Bingo.BOT_MIN pass; fewer is a failed try (asked again), and
  * the bank there stays as it was. A scheduled run for an episode that has its squares already (written by hand, or by an
- * admin's run) leaves them be, without asking. Each run's result lists every square, live or dropped with why.
+ * admin's run) leaves them be, without asking. Each run's result lists every square, live or dropped with why. The season's own are written and checked by somebody who isn't told which season it is, and
+ * doesn't search (`blind`: bingo-research.js).
  */
-async function bingoJob(pool, job, { ask, dry, runId, started, finish }) {
+async function bingoJob(pool, job, { ask, dry, runId, started, finish, blind }) {
   const { season, episode } = job;
   const forSeason = !!job.forSeason;
   const which = forSeason ? "the season's own squares" : `Episode ${episode}'s squares`;
@@ -1168,14 +1171,15 @@ async function bingoJob(pool, job, { ask, dry, runId, started, finish }) {
     return finish(true, `${which}: written already, left as they are`, { forSeason, kept: true });
   }
   const airedAt = Air.episodeAirTime(season.schedule, episode, season.wikiAirDates);
-  const ctx = await Bingo.bingoContext(pool, season.id, forSeason ? null : episode, { airAt: airedAt ? Air.formatInTz(airedAt, season.air_tz) : null });
-  const { answer } = await ask(Bingo.buildBingoPrompt(ctx), { budgetMs: BINGO_WRITE_MS });
-  const parsed = Bingo.parseBingoAnswer(answer, { avoid: ctx.avoid, names: ctx.cast, called: ctx.called, anyone: !forSeason });
+  const ctx = await Bingo.bingoContext(pool, season.id, forSeason ? null : episode, { airAt: airedAt ? Air.formatInTz(airedAt, season.air_tz) : null, blind });
+  const look = forSeason ? { search: false } : {};
+  const { answer } = await ask(Bingo.buildBingoPrompt(ctx), { budgetMs: BINGO_WRITE_MS, ...look });
+  const parsed = Bingo.parseBingoAnswer(Bingo.readAnswer(answer, ctx.blind), { avoid: ctx.avoid, names: ctx.cast, called: ctx.called, anyone: !forSeason });
   const kept = parsed.squares.filter((s) => s.status === "live");
   if (kept.length < Bingo.BOT_MIN) {
     return finish(false, `${which}: only ${kept.length} of ${parsed.squares.length} passed the parse (a bank needs ${Bingo.BOT_MIN})`, { forSeason, squares: parsed.squares });
   }
-  const { answer: checked } = await ask(Bingo.buildCheckPrompt({ ...ctx, squares: kept }), { budgetMs: BINGO_TOTAL_MS - (Date.now() - started) });
+  const { answer: checked } = await ask(Bingo.buildCheckPrompt({ ...ctx, squares: kept }), { budgetMs: BINGO_TOTAL_MS - (Date.now() - started), ...look });
   const squares = Bingo.judged(parsed.squares, Bingo.parseCheckAnswer(checked, kept.length));
   const live = squares.filter((s) => s.status === "live").length;
   const result = { forSeason, live, squares };
@@ -1238,14 +1242,14 @@ async function recordNothingAsked(record, use) {
 }
 
 /** What the VM's timer calls: runs the earliest due job, if any. */
-async function runNext(pool, { ask, send = null, now = new Date(), dry = false, seasonId, record = null } = {}) {
+async function runNext(pool, { ask, send = null, now = new Date(), dry = false, seasonId, record = null, blind = null } = {}) {
   const startedAt = Date.now();
   const plan = await planRuns(pool, { now, seasonId });
   const [job] = plan.due;
   if (!job) return { job: null, next: plan.next };
   const label = `${job.season.slug} season ${job.season.season_number} episode ${job.episode} ${job.slot}`;
   console.log(`[bot-research] running ${label}`);
-  const outcome = await runJob(pool, job, { ask, send, dry, record });
+  const outcome = await runJob(pool, job, { ask, send, dry, record, blind });
   console.log(`[bot-research] ${label}: ${outcome.ok ? "ok" : "failed"} in ${outcome.seconds}s: ${outcome.message}`);
   // Planned again: this try changed the history (a retry's time, or the next slot). `now` moves on by
   // however long the run took, so a test clock stays a test clock.

@@ -7,6 +7,7 @@ import type { LeagueState } from "@/lib/game/types";
 import { sane, votesFromResults, type NightVotes } from "@/lib/stats/vote-names";
 import { toldLines } from "@/new/show/record/moments";
 import { isUuid, type SessionUser } from "./auth-helpers";
+import { SHOWN, upTo } from "./came-in";
 import { HttpError, pool } from "./db";
 import { ballotsIn } from "./every-stat";
 import { EVERYTHING, seenThrough } from "./guard";
@@ -139,7 +140,8 @@ export async function resultsRecord(user: SessionUser, seasonId: string, couchId
   };
   const [{ seen, rows, hands }, { rows: cast }, view, [h, rulings]] = await Promise.all([
     seenRows(),
-    pool.query<{ name: string; photo_url: string | null }>("SELECT name, photo_url FROM season_cast WHERE season_id = $1", [seasonId]),
+    // (Nobody they haven't got to: came-in.ts.)
+    seenThrough(user.id, seasonId).then((at) => pool.query<{ name: string; photo_url: string | null }>(`SELECT name, photo_url FROM season_cast c WHERE season_id = $1 AND ${SHOWN("c", "$2")}`, [seasonId, upTo(at)])),
     seasonFactsFor(user, seasonId, couchId),
     pointsGame(user, seasonId, couchId).then(async (id) => (id ? Promise.all([gamesHere(user, seasonId, couchId, null, id).then((g) => g.here[0] ?? null), rulingsIn(id)]) : ([null, []] as const))),
   ]);

@@ -22,6 +22,7 @@ import { asKnown } from "./known-rules";
 import { finalAtOf, seasonSchedules } from "./schedule";
 import { pool } from "./db";
 import { whoIsIn } from "@db/who-is-in.js";
+import { teamThere, toCome } from "./came-in";
 import { sharesSql } from "./guard";
 import { frozenForChecks } from "./request-once";
 
@@ -125,15 +126,17 @@ export function waysOf(book: ScoreBook): { id: string; name: string }[] {
  * began nobody had, and saying so would tell whoever is still watching.
  */
 export async function groupsAt(seasonId: string, n: number, through = n, told = through >= n): Promise<Map<string, string | null>> {
-  const [{ rows }, book, at] = await Promise.all([pool.query<{ name: string; grp: string | null }>(
-    `SELECT c.name, NULLIF(COALESCE((SELECT d.method FROM season_decisions d
+  const [{ rows }, book, at] = await Promise.all([pool.query<{ name: string; goesBy: string | null; from: number | null; grp: string | null }>(
+    `SELECT c.name, c.goes_by AS "goesBy", c.shown_from AS "from", NULLIF(COALESCE((SELECT d.method FROM season_decisions d
               WHERE d.season_id = c.season_id AND d.kind = 'group' AND d.status = 'accepted' AND d.castaway_name = c.name AND d.episode_number <= $2
               ORDER BY d.episode_number DESC LIMIT 1), c.tribe_name), '') AS grp
        FROM season_cast c WHERE c.season_id = $1`,
     [seasonId, through]
   ), scoreBook(seasonId, n), whoIsIn(pool, seasonId, { through: told ? n : n - 1 })]);
   const over = !!book && groupsEndAt(book.blocks as never, book.phaseStarts, n);
-  return new Map(rows.filter((r) => at.playedIn(r.name, n)).map((r) => [r.name, over ? null : r.grp]));
+  // (Nobody who hasn't come in: whoIsIn. Nor a team named after one.)
+  const later = toCome(rows, told ? n : n - 1);
+  return new Map(rows.filter((r) => at.playedIn(r.name, n)).map((r) => [r.name, over ? null : teamThere(r.grp, later)]));
 }
 
 /** When what the couch scored on an episode happened, for somebody who's seen it: the first tap on each that they may see (its page hangs what was

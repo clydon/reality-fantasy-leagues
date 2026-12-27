@@ -50,6 +50,8 @@ const fixture = require("./new-fixture");
 const bingo = require("./bingo-fixture");
 const fakeBot = require("./fake-bot");
 const Bot = require("../../db/bot-research.js");
+/** What a writer that isn't told which season it is is told of it (server/blind.ts), as the app hands it to a run. */
+const { blindThrough: blind } = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db"), "next/server": path.join(__dirname, "next-after-stub.js") } })("../../src/lib/server/blind.ts");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-bingo-bank runs against a local database only");
@@ -174,7 +176,7 @@ function bingoBot({ extra = [], fail = {}, short = false } = {}) {
     check(P.includes("Cristian Chavez") && !P.includes("Aaliyah Puglia"), "who's still in, by name, and not who's gone");
     check(P.includes("Sat out a challenge") && P.includes("2nd in the Immunity challenge") && /Write 30 squares/.test(P), "the scoring moments, to leave out; thirty squares");
     r = await question("season");
-    check(/any regular episode of it/.test(r.body.prompt) && !r.body.prompt.includes("Cristian Chavez") && /no names/.test(r.body.prompt), "the season's prompt: any regular episode, nobody named");
+    check(/any regular episode of the TV show ZT Survivor/.test(r.body.prompt) && !/season 51/.test(r.body.prompt) && !r.body.prompt.includes("Cristian Chavez") && /no names/.test(r.body.prompt), "the season's prompt: any regular episode, nobody named");
     r = await question(13);
     check(/It's the finale\./.test(r.body.prompt), "Episode 13's prompt leans to the finale");
     r = await question("middle");
@@ -782,14 +784,14 @@ function bingoBot({ extra = [], fail = {}, short = false } = {}) {
       );
       check(!!run.next && run.next.getTime() - dayBefore(6, 1).getTime() < 60_000, "and the season's own is due straight after", String(run.next));
       const B2 = bingoBot({ extra: [{ square: "Cristian builds a fire", likelihood: "maybe" }] });
-      run = await Bot.runNext(pool, { ask: B2.ask, now: dayBefore(6, 3), seasonId: sid });
+      run = await Bot.runNext(pool, { ask: B2.ask, now: dayBefore(6, 3), seasonId: sid, blind });
       rows = await rowsOf(null);
       check(
         run.job?.slot === "bingo@season" && run.ok && run.message === "the season's own squares: 30 of 33 passed their checks" && run.result?.forSeason === true,
         "the next call: the season's own squares",
         JSON.stringify({ job: run.job, message: run.message })
       );
-      check(/for any regular episode of it/.test(B2.asked[0]) && /for any episode of the season/.test(B2.asked[1]) && rows.filter((x) => x.status === "live").length === 30, "its prompts are the season's; 30 filed");
+      check(/for any regular episode of the TV show ZT Survivor/.test(B2.asked[0]) && /for any episode of it/.test(B2.asked[1]) && B2.asked.every((p) => /Don't search the web|don't search the web/.test(p) && !/season 51/.test(p)) && rows.filter((x) => x.status === "live").length === 30, "its prompts are the season's, and don't say which; 30 filed");
       check(rows.some((x) => x.note === "names someone (the season's squares name nobody)"), "the square naming someone dropped");
       plan = await Bot.planRuns(pool, { now: dayBefore(6, 5), seasonId: sid });
       check(plan.due.length === 0 && plan.next?.getTime() === dayBefore(7, 0).getTime(), "done: nothing more until a day before Episode 7", JSON.stringify(plan));

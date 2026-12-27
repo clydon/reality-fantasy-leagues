@@ -3857,7 +3857,9 @@ class PriceLogic {
     const standing = (n) => {
       if(standings.has(n)) return standings.get(n);
       const pts = PriceLogic.points(state, n);
-      const inThen = (state.castaways || []).filter(c => !stints.gone(c, n));
+      // (Nobody who hadn't come in by then, unless a team has them: they'd move everybody's place, in a copy that hasn't got to them.)
+      const later = ComeInLogic.later(state, n);
+      const inThen = (state.castaways || []).filter(c => !stints.gone(c, n) && !(later.has(c.id) && !ownerListOf(c).length));
       const sorted = [...inThen].sort((x, y) => pts.get(y.id) - pts.get(x.id) || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
       const k = sorted.length;
       const out = new Map();
@@ -4684,7 +4686,7 @@ class StatsLogic {
   // its groups: one-group.ts) is stamped with them.
   // Step 1.5 (docs/PLAN-sports-ready.md): a sport's player's injury (state.castInjuries, cast-props.ts) and each week's teams on a
   // bye (ep.byeTeams, air-times.ts), stamped per read too.
-  static stampedKeys(){ return [...STAMPED.episode, ...STAMPED.state, 'gameStarts', 'holdingGames', 'gameTeams', 'shownGames', 'castProps', 'castPropDefs', 'castInjuries', 'castEligible', 'castNumbers', 'castLast', 'groupsOver', 'byeTeams', 'playingTeams', 'paceFloor', 'paceBegun', 'paceHours', 'seasonLast', 'storyWaits', 'castValues', 'castProjections']; }
+  static stampedKeys(){ return [...STAMPED.episode, ...STAMPED.state, 'gameStarts', 'holdingGames', 'gameTeams', 'shownGames', 'castProps', 'castPropDefs', 'castThrough', 'castInjuries', 'castEligible', 'castNumbers', 'castLast', 'groupsOver', 'byeTeams', 'playingTeams', 'paceFloor', 'paceBegun', 'paceHours', 'seasonLast', 'storyWaits', 'castValues', 'castProjections']; }
   // A player's projected points for their next game at this game's table (BACKLOG 471, the user 2026-12-13: server/sports/projections.ts
   // stamps `castProjections`, a projected stat line each), else null (nobody projected them). Scored as a real line is (statLine).
   static projectedPoints(state, castawayId){
@@ -7287,6 +7289,66 @@ class StageLogic {
   }
 }
 
+// ---------- ComeInLogic: somebody who only comes in partway through a season (BACKLOG 1095) ----------
+// A season's list has them from the start, so a copy of a game as somebody at Episode 3 may see it had a person in it who turns up in Episode 5: nameable in a pick, a guess, a draft. The episode
+// they come in at is the season's (season_cast.shown_from, src/lib/server/came-in.ts), and each game has it on the person (`castaway.inFrom`, only where it isn't the first: syncSeasonCast), as it has
+// their name and picture. A viewer's copy leaves out whoever comes in after their mark, and any team that isn't there yet (SpoilerLogic.viewThrough); and nobody can be picked before they're in
+// (PoolLogic). One rule everywhere: they're there from when you've seen the episode they come in at.
+//
+// Somebody a team already has stays: a draft made when the season listed them is played as it was made.
+class ComeInLogic {
+  /** Whether anybody comes in after the season's start. */
+  static any(state){ return (state.castaways || []).some(c => c.inFrom > 1); }
+  /** Who hasn't come in by `through` (Infinity or none: everybody has), as a Set of castaway ids. */
+  static later(state, through){
+    const out = new Set();
+    if(!Number.isInteger(through)) return out;
+    const by = Math.max(1, through);
+    for(const c of state.castaways || []) if(c.inFrom > by) out.add(c.id);
+    return out;
+  }
+  // How far this copy of the game has got: a viewer's, to their mark (viewThrough says it: `castThrough`); the league's own, to its latest results, never short of the episode before it starts.
+  static reached(state){
+    if(!ComeInLogic.any(state)) return null;
+    if(Number.isInteger(state.castThrough)) return state.castThrough;
+    const start = startEpisode(state);
+    return Math.max(SpoilerLogic.latestWithResults(state), start === null ? 0 : start - 1, RevealLogic.revealedThrough(state) || 0);
+  }
+  // Whether a game's own moves, as far as this copy shows them, have this person in them: on a team or let go by one, drafted, or in a pick, a lineup or a guess up to the week being played.
+  static named(s, c, seen){
+    if((c.ownerIds || []).length || c.formerOwnerId) return true;
+    const id = JSON.stringify(c.id);
+    if(JSON.stringify([s.draftLog || [], s.finalePredictions || []]).includes(id)) return true;
+    return (s.episodes || []).some(ep => ep.number <= seen + 1 && JSON.stringify([ep.lineups || {}, ep.captains || {}, ep.picks || [], ep.bets || []]).includes(id));
+  }
+  // Whether a team's name is made of somebody's ("Lou & Zed"): it can't be there before they are.
+  static nameHas(teamName, c){
+    const words = String(teamName || '').split(/\s*(?:&|\+|,|\band\b)\s*/i).map(x => normalizeName(x)).filter(Boolean);
+    if(words.length < 2) return false;
+    const theirs = new Set([c.name, c.goesBy, String(c.name || '').trim().split(/\s+/)[0]].filter(Boolean).map(normalizeName));
+    return words.some(w => theirs.has(w));
+  }
+  // Takes whoever hasn't come in by `seen` out of a copy, and every team that isn't there yet: one only they're on, one named after them, one first moved into in an episode past the mark
+  // (`movedLater`: the ids of the teams those episodes' moves name). Changes `s`, a copy of the caller's.
+  static cut(s, seen, movedLater){
+    if(!Number.isInteger(seen)) return s;
+    const later = ComeInLogic.later(s, seen);
+    const gone = (s.castaways || []).filter(c => later.has(c.id) && !ComeInLogic.named(s, c, seen));
+    const ids = new Set(gone.map(c => c.id));
+    if(ids.size){
+      s.castaways = s.castaways.filter(c => !ids.has(c.id));
+      for(const k of ['castProps', 'castValues', 'castLast', 'castNumbers']) if(s[k] && typeof s[k] === 'object') s[k] = Object.fromEntries(Object.entries(s[k]).filter(([id]) => !ids.has(id)));
+    }
+    if(ComeInLogic.any(s)) s.castThrough = Number.isInteger(s.castThrough) ? Math.min(s.castThrough, seen) : seen;
+    const maybe = new Set([...(movedLater || []), ...gone.flatMap(c => [c.tribeId, c.startTribeId])].filter(Boolean));
+    const after = gone.length ? (s.tribes || []).filter(t => gone.some(c => ComeInLogic.nameHas(t.name, c))).map(t => t.id) : [];
+    if(after.length) s.castaways.forEach(c => { if(after.includes(c.tribeId)) c.tribeId = null; if(after.includes(c.startTribeId)) c.startTribeId = null; });
+    const out = [...maybe].filter(id => !s.castaways.some(c => c.tribeId === id || c.startTribeId === id) && !(s.episodes || []).some(ep => (ep.groups || []).some(g => g.tribeId === id)));
+    if(out.length || after.length) s.tribes = (s.tribes || []).filter(t => !out.includes(t.id) && !after.includes(t.id));
+    return s;
+  }
+}
+
 // ---------- PoolLogic: who can be picked (G3 part 3b: the spec's pool.where, a sport's teams and positions) ----------
 // "Draft 3 strikers each", "the Lakers' players": a game picks only from some teams' or positions' players (Spec.poolFilter).
 // Each one's team is the server's stamp (state.statTeams: castaway id to the ESPN id of the team they're listed on now, as the
@@ -7311,6 +7373,13 @@ class PoolLogic {
   // filter whose stamp is missing holds nothing (statTeams for its teams, statGroups for its positions).
   static test(state){
     const f = PoolLogic.filter(state);
+    const later = ComeInLogic.later(state, ComeInLogic.reached(state));
+    if(!later.size) return PoolLogic.filtered(state, f);
+    // And nobody who hasn't come in yet (ComeInLogic): a draft, a hat or a computer player naming them would say they're coming.
+    const inPool = PoolLogic.filtered(state, f);
+    return c => !later.has(typeof c === 'string' ? c : c && c.id) && inPool(c);
+  }
+  static filtered(state, f){
     if(!f) return () => true;
     const teams = f.teams && state.statTeams && typeof state.statTeams === 'object' ? state.statTeams : null;
     const groups = f.positions && state.statGroups && typeof state.statGroups === 'object' ? state.statGroups : null;
@@ -7508,6 +7577,7 @@ class RosterLogic {
       if(c.id) created.seasonCastId = c.id;
       if(c.photoUrl) created.photoUrl = c.photoUrl;
       if(c.goesBy) created.goesBy = c.goesBy;
+      if(c.shownFrom > 1) created.inFrom = c.shownFrom;
       if(c.tribeName){
         const t = tribeNamed.get(nameKey(c.tribeName));
         if(t) created.tribeId = t.id;
@@ -7668,6 +7738,9 @@ class RosterLogic {
       }
       if(row.goesBy) c.goesBy = row.goesBy;
       else if(row.goesBy === null) delete c.goesBy;
+      // The episode they come in at (ComeInLogic); left alone when the row doesn't say.
+      if(row.shownFrom > 1) c.inFrom = row.shownFrom;
+      else if(row.shownFrom !== undefined) delete c.inFrom;
       if(row.photoUrl && c.photoUrl !== row.photoUrl){ c.photoUrl = row.photoUrl; result.photos.push(c.name); }
       if(opts.withTribes && row.tribeName){
         const startId = c.startTribeId !== undefined ? c.startTribeId : c.tribeId;
@@ -7702,7 +7775,7 @@ class RosterLogic {
       if(tribes) rows.forEach(c => {
         if(c.tribeName && !list.some(t => t.name.toLowerCase() === c.tribeName.toLowerCase())) list.push({ name: c.tribeName });
       });
-      return { tribes: list, castaways: rows.map(c => ({ id: c.id, name: c.name, tribeName: tribes ? c.tribeName : null, photoUrl: c.photoUrl, goesBy: c.goesBy })) };
+      return { tribes: list, castaways: rows.map(c => ({ id: c.id, name: c.name, tribeName: tribes ? c.tribeName : null, photoUrl: c.photoUrl, goesBy: c.goesBy, shownFrom: c.shownFrom })) };
     };
     const linked = RosterLogic.applySeasonCastLinks(state, RosterLogic.planSeasonCastLinks(state, cast));
     const synced = RosterLogic.syncSeasonCast(state, cast, { withTribes });
@@ -10832,7 +10905,9 @@ class AnswerLogic {
     const first = startEpisode(state);
     if(first === null) return [];
     const stints = StintLogic.at(state);
-    return (state.castaways || []).filter(c => !stints.goneBefore(c, first)).map(c => c.id);
+    // (Nor somebody who only comes in later: the same pairs in every copy, however far it's got.)
+    const later = ComeInLogic.later(state, first - 1);
+    return (state.castaways || []).filter(c => !stints.goneBefore(c, first) && !later.has(c.id)).map(c => c.id);
   }
   // Who an answer can name at a lock (A14 part 2: shared by a seat's answers, answers.ts, and the bot's calls, db/bot-calls.js), as
   // `state` has them (a viewer's copy: as far as they've seen): a person answer, who's still in (from your own team, `o.playerId`'s); a
@@ -11735,7 +11810,9 @@ class SpoilerLogic {
     // they were, with nothing it keeps by the moments that change brings.
     const rules = st.rulebook && Number.isInteger(seenThrough) ? toldAt(st.rulebook.data, seenThrough) : null;
     const untold = !!rules && rules !== st.rulebook.data;
-    if(!hidden.length && !hidesChanges && !ahead && !untold) return state;
+    // Somebody who comes in after their mark (ComeInLogic), or a copy that doesn't say yet how far it goes, on a season somebody comes into.
+    const toCome = ComeInLogic.any(state) && Number.isInteger(seenThrough) && !(state.castThrough <= seenThrough);
+    if(!hidden.length && !hidesChanges && !ahead && !untold && !toCome) return state;
     const s = own ? state : copyJson(state);
     if(ahead) SpoilerLogic.unsettle(s, ahead);
     if(untold){
@@ -11756,6 +11833,8 @@ class SpoilerLogic {
       if(!s.settings[k].length) delete s.settings[k];
     });
     const ids = new Set(hidden.map(e => e.id));
+    // The teams those episodes' moves name, before the moves go: one nobody was on by their mark isn't there yet.
+    const movedLater = [...new Set(s.episodes.filter(ep => ids.has(ep.id)).flatMap(ep => (ep.groups || []).map(g => g.tribeId)))];
     // A14 part 5: a twist chosen after an episode this viewer hasn't seen says who scored most in it.
     s.episodes.forEach(ep => { if(ep.twist && Number.isInteger(seenThrough) && ep.number > seenThrough + 1) delete ep.twist; });
     // A merge badge on a hidden episode would say a merge happened: carry the last visible value.
@@ -11787,7 +11866,7 @@ class SpoilerLogic {
     WaiverLogic.redact(s, seenThrough);
     // The finale's real answers only exist once the winner is out; hidden, they'd spoil the finale.
     if(!seasonWinner(s)) s.finaleActual = { top3: [null, null, null], winner: null };
-    return s;
+    return ComeInLogic.cut(s, seenThrough, movedLater);
   }
 }
 
@@ -12384,7 +12463,8 @@ class GhostLogic {
     delete s.answerLines;
     if(others.size) GhostLogic.stripPlayers(s, others);
     if(catchingUp || !full) s = SpoilerLogic.viewThrough(s, full ? seenThrough + 1 : seenThrough, true);
-    if(catchingUp) GhostLogic.rewindTo(s, seenThrough);
+    // (And again once their later pickups are undone: somebody who came in past their mark is nobody's by then.)
+    if(catchingUp){ GhostLogic.rewindTo(s, seenThrough); ComeInLogic.cut(s, full ? seenThrough + 1 : seenThrough); }
     // A14 part 4: secret roles revealed after the episode they're about to reveal stay hidden with its results.
     if(catchingUp && s.secretRoles && !(s.secretRoles.at <= (full ? seenThrough + 1 : seenThrough))) delete s.secretRoles;
     // Someone who started after your week picked their team from who was still in then: their team would say who survives, so in
@@ -12925,7 +13005,7 @@ return {
   // EliminationOrderScoringStrategy/PickEmScoringStrategy are those pieces,
   // exported directly for code that wants to bypass the dispatch.
   Core, ScoringLogic, DraftLogic, RosterLogic, WaiverLogic, AsYouGoLogic, EpisodeLogic, BetLogic, FinaleLogic, AnswerLogic, PickEmLogic, BlindDraftLogic, ActiveRosterLogic, StatsLogic, RotoLogic, SquaresLogic, SquaresScoringStrategy, GroupSlotLogic, SetupLogic, RevealLogic, SpoilerLogic, GhostLogic, Migrations,
-  PoolLogic, SpreadLogic, CastPropLogic, CompositionLogic, SlotLogic, IrLogic, DrawLogic, PriceLogic, BudgetLogic, MarketLogic, AuctionLogic, KeeperLogic, KnockoutLogic, MatchupLogic, WeekLogic, TeamLogic, HandicapLogic, StageLogic, BountyLogic, SecretRoleLogic, TwistLogic, HostLogic, draftFits, draftFitsFor, rankKey,
+  ComeInLogic, PoolLogic, SpreadLogic, CastPropLogic, CompositionLogic, SlotLogic, IrLogic, DrawLogic, PriceLogic, BudgetLogic, MarketLogic, AuctionLogic, KeeperLogic, KnockoutLogic, MatchupLogic, WeekLogic, TeamLogic, HandicapLogic, StageLogic, BountyLogic, SecretRoleLogic, TwistLogic, HostLogic, draftFits, draftFitsFor, rankKey,
   SnakeDraftStrategy, StagesScoringStrategy, StintLogic, EliminationOrderScoringStrategy, NoDraftStrategy, PickEmScoringStrategy, BlindDraftStrategy, ActiveRosterEventScoringStrategy, DrawDraftStrategy, AuctionDraftStrategy
 };
 

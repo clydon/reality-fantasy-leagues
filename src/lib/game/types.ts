@@ -80,6 +80,8 @@ export interface Castaway {
   seasonCastId?: string | null;
   /** What they go by where it isn't their first name ("Kilby": season_cast.goes_by, brought here as their name is; cast-name.js). */
   goesBy?: string | null;
+  /** The episode they come in at, where it isn't the season's first (season_cast.shown_from, brought here the same way: StateLogic.ComeInLogic): nobody short of it is shown them. */
+  inFrom?: number;
 }
 
 export interface BetPrediction {

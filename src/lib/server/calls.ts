@@ -14,6 +14,8 @@ import { resolveFormat } from "@db/show-formats.js";
 import { asKnown } from "./known-rules";
 import { shared } from "./ask";
 import { isUuid, type SessionUser } from "./auth-helpers";
+import { toCome } from "./came-in";
+import { askedMoments } from "./asked-calls";
 import { requireCouch } from "./couches";
 import { HttpError, pool } from "./db";
 import { fnvUnit } from "@/lib/game/fnv.js";
@@ -113,11 +115,13 @@ interface SeasonCastRow {
   name: string;
   goesBy?: string;
   photo: string | null;
+  /** The episode they come in at (came-in.ts), null from the start. */
+  from: number | null;
 }
 
 async function castOf(seasonId: string): Promise<SeasonCastRow[]> {
-  const { rows } = await pool.query("SELECT id, name, goes_by, photo_url FROM season_cast WHERE season_id = $1 ORDER BY sort_order, name", [seasonId]);
-  return rows.map((r) => ({ id: r.id as string, name: r.name as string, ...(r.goes_by ? { goesBy: r.goes_by as string } : {}), photo: publicMediaSrc(r.photo_url) }));
+  const { rows } = await pool.query("SELECT id, name, goes_by, photo_url, shown_from FROM season_cast WHERE season_id = $1 ORDER BY sort_order, name", [seasonId]);
+  return rows.map((r) => ({ id: r.id as string, name: r.name as string, ...(r.goes_by ? { goesBy: r.goes_by as string } : {}), photo: publicMediaSrc(r.photo_url), from: r.shown_from as number | null }));
 }
 
 const norm = (s: string) => s.trim().toLowerCase();
@@ -173,10 +177,11 @@ export async function episodeFacts(seasonId: string, book: CallBook, through: nu
   return out;
 }
 
-/** Who's still in going into episode `n`: the season's cast, less who went home before it (and hasn't come back). */
+/** Who's still in going into episode `n`: the season's cast, less who went home before it (and hasn't come back) and whoever only comes in then or later (a call naming them would say so). */
 function stillInAt(cast: SeasonCastRow[], facts: Map<number, EpisodeFacts>, n: number): CallFace[] {
   const gone = goneBefore(facts, n);
-  return cast.filter((c) => !gone.has(c.id)).map((c) => ({ id: c.id, name: c.name, ...(c.goesBy ? { goesBy: c.goesBy } : {}), photo: c.photo }));
+  const later = new Set(toCome(cast, n - 1));
+  return cast.filter((c) => !gone.has(c.id) && !later.has(c)).map((c) => ({ id: c.id, name: c.name, ...(c.goesBy ? { goesBy: c.goesBy } : {}), photo: c.photo }));
 }
 
 /** The next episode to air (calls are open for it), from the schedule: the first with an air time still to come. */
@@ -346,7 +351,9 @@ async function readCalls(user: SessionUser, seasonId: string, n: number, ctx: Co
   const behind = (!aired || ctx.paced) && !talk && mark < n - 1;
   const showsOut = onIt || (aired ? mark >= n : !behind);
   const facts = showsOut && !talk ? await episodeFacts(seasonId, book, aired && !onIt ? n : n - 1, ctx.cast) : new Map<number, EpisodeFacts>();
-  const questions = showsOut ? callQuestions(book, n, talk || !ctx.cast.length ? null : stillInAt(ctx.cast, facts, n)) : [];
+  // (What it asks about is written down the first time anybody's shown it: asked-calls.ts.)
+  const asked = showsOut && !talk ? (await askedMoments(seasonId, [n]))?.get(n) : undefined;
+  const questions = showsOut ? callQuestions(book, n, talk || !ctx.cast.length ? null : stillInAt(ctx.cast, facts, n), asked) : [];
   const [{ rows: mine }, { rows: count }] = await Promise.all([
     pool.query("SELECT question, answer FROM episode_calls WHERE user_id = $1 AND season_id = $2 AND episode = $3", [user.id, seasonId, n]),
     pool.query(
@@ -557,13 +564,14 @@ const guessOf = (text: string): number => fnvUnit(text);
  */
 async function botCalls(seasonId: string, book: CallBook, bots: { playerId: string; level: string | undefined }[], from: number, to: number, facts: Map<number, EpisodeFacts> | null): Promise<MadeCall[]> {
   if (to < from) return [];
-  const cast = await castOf(seasonId);
+  const [cast, asked] = await Promise.all([castOf(seasonId), askedMoments(seasonId, Array.from({ length: to - from + 1 }, (_, i) => from + i))]);
   const out: MadeCall[] = [];
   for (let n = 1; n <= to; n++) {
     if (n >= from) {
-      const keys = callKeys(book, n, cast.length > 0);
+      const keys = callKeys(book, n, cast.length > 0, asked?.get(n));
       const gone = facts ? goneBefore(facts, n) : null;
-      const still = cast.filter((c) => !gone?.has(c.id));
+      const later = new Set(toCome(cast, n - 1));
+      const still = cast.filter((c) => !gone?.has(c.id) && !later.has(c));
       for (const b of bots) {
         const lean = b.level === "sharp" ? 0.3 : b.level === "casual" ? 0.5 : 0.4;
         for (const key of keys) {
@@ -593,7 +601,8 @@ export async function callsMade(userId: string, seasonId: string, now = new Date
   const open = late ? { number: on, airAt: null } : next;
   if (!open) return null;
   const cast = (await pool.query("SELECT 1 FROM season_cast WHERE season_id = $1 LIMIT 1", [seasonId])).rows.length > 0;
-  const keys = callKeys(book, open.number, kindOf(book.blocks) !== "talk" && cast);
+  const talk = kindOf(book.blocks) === "talk";
+  const keys = callKeys(book, open.number, !talk && cast, talk ? undefined : (await askedMoments(seasonId, [open.number]))?.get(open.number));
   const { rows } = await pool.query("SELECT question FROM episode_calls WHERE user_id = $1 AND season_id = $2 AND episode = $3", [userId, seasonId, open.number]);
   return { episode: open.number, airAt: open.airAt, made: rows.filter((r) => keys.includes(r.question)).length, of: keys.length, ...(late ? { late } : {}) };
 }

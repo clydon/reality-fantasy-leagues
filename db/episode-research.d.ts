@@ -117,7 +117,8 @@ export function leagueResearchStatus(
   pool: Pool,
   leagueId: string,
   episodeNumber: number,
-  opts?: { again?: boolean }
+  /** `without`: people whoever reads the question isn't to be told of: they only come in later (src/lib/server/came-in.ts). */
+  opts?: { again?: boolean; without?: string[] }
 ): Promise<{
   ctx: { showId: string; showSlug: string; showName: string; season: number; seasonId: string | null; castNames: string[] };
   coverage: ResearchCoverage;

@@ -21,6 +21,8 @@ const { Pool } = require("pg");
 const { open, api, BASE } = require("./browser");
 const fixture = require("./new-fixture");
 const Bot = require("../../db/bot-research.js");
+/** What a writer that isn't told which season it is is told of it (server/blind.ts), as the app hands it to a run. */
+const { blindThrough: blind } = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db"), "next/server": path.join(__dirname, "next-after-stub.js") } })("../../src/lib/server/blind.ts");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-new-researched-trivia runs against a local database only");
@@ -79,15 +81,16 @@ const openExtras = require("./show-tab").extras;
     const season = await Bot.loadSeasonForJob(pool, sid);
     for (const n of [3, 5]) {
       const sent = [];
-      const ran = await Bot.runJob(pool, { season, episode: n, kind: "trivia" }, { ask: standIn(n, cast, sent) });
+      const ran = await Bot.runJob(pool, { season, episode: n, kind: "trivia" }, { ask: standIn(n, cast, sent), blind });
       check(ran.ok && /^4 of 6 trivia question\(s\) passed their checks$/.test(ran.message), `Episode ${n}'s trivia run: 4 of 6 pass`, ran.message);
-      check(sent.length === 2 && /Episode \d+ is the latest to air/.test(sent[0]) && /\(left in episode \d\)/.test(sent[0]) && /1\. \[Episode/.test(sent[1]), "two asks: the questions (the cast with who left when), then the check listing them", sent.map((s) => s.slice(0, 80)).join(" / "));
+      // (Episode 3 has later ones out: whoever writes about it is told our own record of it and not which season it is.)
+      check(sent.length === 2 && (n === 5 ? /Episode \d+ is the latest to air/.test(sent[0]) && /\(left in episode \d\)/.test(sent[0]) : /Below is what happened on a TV show/.test(sent[0]) && !/Survivor|season 51/.test(sent.join())) && /1\. \[Episode/.test(sent[1]), "two asks: the questions (the cast with who left when), then the check listing them", sent.map((s) => s.slice(0, 80)).join(" / "));
       const stored = (await pool.query("SELECT status, note, episode FROM trivia_questions WHERE season_id = $1 AND made_after = $2 ORDER BY created_at, question", [sid, n])).rows;
       check(stored.length === 5 && stored.filter((s) => s.status === "live").length === 4 && stored.some((s) => s.status === "dropped" && /couldn't confirm the answer: It was burgers/.test(s.note)), "stored: 4 live, the one the check failed dropped with why (the parse's drop is on the run)", JSON.stringify(stored));
       check(ran.result.dropped.length === 1 && /episode must be/.test(ran.result.dropped[0].why), "the parse dropped the one about an episode that hasn't aired", JSON.stringify(ran.result.dropped));
     }
     // Again for Episode 5: the batch is replaced, not added to.
-    await Bot.runJob(pool, { season, episode: 5, kind: "trivia" }, { ask: standIn(5, cast, []) });
+    await Bot.runJob(pool, { season, episode: 5, kind: "trivia" }, { ask: standIn(5, cast, []), blind });
     const five = (await pool.query("SELECT count(*)::int AS n FROM trivia_questions WHERE season_id = $1 AND made_after = 5", [sid])).rows[0].n;
     check(five === 5, "a second run for Episode 5 replaces its batch", String(five));
     // Episode 3's batch was written over a week ago: it's not a round of its own any more.

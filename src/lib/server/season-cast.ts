@@ -33,6 +33,8 @@ export interface SeasonCastRow {
   photoUrl: string | null;
   /** What they go by, where it isn't their first name (goes_by, 0489: cast-name.js). */
   goesBy?: string | null;
+  /** The episode they come in at, where it isn't the first (shown_from: came-in.ts); a sport's never (its own reads go by it). */
+  shownFrom?: number | null;
 }
 
 export interface CastApplyResult {
@@ -118,7 +120,7 @@ export const NAMES_CAME = `INSERT INTO season_name_asks (season_id, stage, done_
 /** The season's staged/approved cast, in the order an admin arranged it. */
 export async function seasonCastRows(seasonId: string): Promise<SeasonCastRow[]> {
   const { rows } = await pool.query(
-    `SELECT id, name, tribe_name AS "tribeName", photo_url AS "photoUrl", goes_by AS "goesBy"
+    `SELECT id, name, tribe_name AS "tribeName", photo_url AS "photoUrl", goes_by AS "goesBy", CASE WHEN provider_ids IS NULL THEN shown_from END AS "shownFrom"
        FROM season_cast WHERE season_id=$1 ORDER BY sort_order ASC, name ASC`,
     [seasonId]
   );
@@ -184,7 +186,7 @@ export async function approvedCastFor(
 ): Promise<{ cast: SeasonCastRow[]; tribesFromEpisode: number | null } | null> {
   if (!showSlug || seasonNumber == null) return null;
   const { rows } = await client.query(
-    `SELECT sc.id, sc.name, sc.tribe_name AS "tribeName", sc.photo_url AS "photoUrl", sc.goes_by AS "goesBy",
+    `SELECT sc.id, sc.name, sc.tribe_name AS "tribeName", sc.photo_url AS "photoUrl", sc.goes_by AS "goesBy", CASE WHEN sc.provider_ids IS NULL THEN sc.shown_from END AS "shownFrom",
             ss.tribes_from_episode AS "tribesFromEpisode"
        FROM season_cast sc
        JOIN show_seasons ss ON ss.id = sc.season_id

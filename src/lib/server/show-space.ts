@@ -1,4 +1,5 @@
 import { cardArtSql, framedCard, framedHeader } from "./art-sql";
+import { SHOWN } from "./came-in";
 import { frozen, once } from "./request-once";
 import { pool } from "./db";
 import { gameName } from "./league-season";
@@ -61,7 +62,7 @@ export interface SeasonHeader {
     network: string | null;
   };
   /** Who in its cast goes by something else than their first name (season_cast.goes_by), by full name ({ "Danny Kilby": "Kilby" });
-   *  absent when nobody does. The phone notes it (cast-name.js), so a name that arrives alone reads as everywhere else. */
+   *  absent when nobody does. A header is anybody's, so somebody who only comes in partway isn't in it (came-in.ts); the show's own page adds those you've got to. The phone notes it (cast-name.js), so a name that arrives alone reads as everywhere else. */
   called?: Record<string, string>;
   /** A team's season: each game's name by episode ("Chiefs at Bills, Week 12": sports/game-names.ts); absent otherwise. */
   gameNames?: Record<number, GameLabel>;
@@ -113,7 +114,7 @@ async function readHeaders(ids: string[], providers?: SportsProvider[]): Promise
             s.id AS show_id, s.slug, s.name AS show_name, s.kind, ${cardArtSql()} AS art_url, s.art_url AS own_art, s.art_style,
             CASE WHEN s.art_off THEN NULL ELSE s.backdrop_url END AS backdrop_url, s.backdrop_style, s.cut, s.castaway_term, s.castaway_plural, s.tribe_term, s.episode_term, s.tvmaze_id, s.listing->>'network' AS network, s.listing->>'country' AS country, s.sports_league,
             (SELECT x.cadence FROM sports_slates x WHERE x.season_id = ss.id LIMIT 1) AS slate,
-            CASE WHEN s.kind <> 'sport' THEN (SELECT json_object_agg(c.name, c.goes_by) FROM season_cast c WHERE c.season_id = ss.id AND c.goes_by IS NOT NULL) END AS go_by
+            CASE WHEN s.kind <> 'sport' THEN (SELECT json_object_agg(c.name, c.goes_by) FROM season_cast c WHERE c.season_id = ss.id AND c.goes_by IS NOT NULL AND ${SHOWN("c", "1")}) END AS go_by
        FROM show_seasons ss JOIN shows s ON s.id = ss.show_id LEFT JOIN season_fills f ON f.season_id = ss.id
       WHERE ss.id = ANY($1::uuid[])`,
     [ids]

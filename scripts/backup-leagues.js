@@ -232,6 +232,7 @@ const GROUP_SLICES = {
   story_counts: "season_id = ANY($S::uuid[]) AND user_id IN (SELECT user_id FROM league_memberships WHERE league_id = ANY($L::uuid[]))",
   story_watch: "season_id = ANY($S::uuid[])",
   season_hours: "season_id = ANY($S::uuid[])",
+  season_calls: "season_id = ANY($S::uuid[])",
   season_outs: "season_id = ANY($S::uuid[]) AND user_id IN (SELECT user_id FROM league_memberships WHERE league_id = ANY($L::uuid[]))",
   research_asks: "season_id = ANY($S::uuid[])",
   season_catchups: "season_id = ANY($S::uuid[])",

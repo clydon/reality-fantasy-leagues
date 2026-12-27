@@ -32,6 +32,8 @@ export interface CastRow {
   tribeName: string | null;
   photoUrl: string | null;
   goesBy?: string | null;
+  /** The episode they come in at, where it isn't the first (season_cast.shown_from). */
+  shownFrom?: number | null;
 }
 
 /**
@@ -45,6 +47,8 @@ export function seasonFacts(opts: { settings: Partial<LeagueSettings>; cast: Cas
   Object.assign(state.settings, { eventPoints: {} }, opts.settings);
   StateLogic.migrateLeagueState(state);
   StateLogic.applySeasonCast(state, opts.cast, { withTribes: opts.withTribes });
+  // Somebody who only comes in past there isn't anybody yet, nor is a team that's named after them (state-logic.js ComeInLogic).
+  StateLogic.ComeInLogic.cut(state, opts.seen);
   const refs = opts.cast.map((c) => ({ id: c.id, name: c.name }));
   // Episode order, eliminations first in each (placements count up in the order they're applied).
   const order = inTurn(opts.decisions.filter((d) => d.episode_number >= 1 && d.episode_number <= opts.seen));

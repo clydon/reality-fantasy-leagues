@@ -13,11 +13,13 @@ export interface WhoIsIn {
   backIn(name: string, n: number): boolean;
   /** In the game for any of episode n: in going into it, or back in it. */
   playedIn(name: string, n: number): boolean;
+  /** Hasn't come in yet by the end of episode n (left out: as far as was read): somebody who only comes in partway through the season (season_cast.shown_from). */
+  toCome(name: string, n?: number): boolean;
   /** Whether they left in episode n, whatever came of them since. */
   leftIn(name: string, n: number): boolean;
   /** What can't be right: a second exit with no return between, a return with no exit before it (names in lower case). */
   doubts(): { name: string; episode: number; what: "exit" | "return" }[];
 }
-export function whoIsInOf(rows: { n: number; name: string; method?: string | null; back?: boolean }[]): WhoIsIn;
+export function whoIsInOf(rows: { n: number; name: string; method?: string | null; back?: boolean }[], later?: [string, number][], through?: number): WhoIsIn;
 /** `through`: nothing after this episode is read. `staged`: what's reported and not decided counts too. */
 export function whoIsIn(db: Pool | PoolClient, seasonId: string, opts?: { through?: number; staged?: boolean }): Promise<WhoIsIn>;

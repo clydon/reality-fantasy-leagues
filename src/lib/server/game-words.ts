@@ -6,6 +6,7 @@ import * as Capabilities from "@/lib/game/game-spec/capabilities.js";
 import type { SpecContext } from "@/lib/game/game-spec/index.js";
 import tracker from "../../../tests/fixtures/engine-capabilities.json";
 import { askBot, askBotStatus } from "./ask-bot";
+import { comersOf, SHOWN, teamThere, toCome } from "./came-in";
 import { isSuperAdminUser, isUuid, type SessionUser } from "./auth-helpers";
 import { couchMembers, requireCouch } from "./couches";
 import { HttpError, pool } from "./db";
@@ -172,14 +173,14 @@ async function sportPart(seasonId: string, label: string, terms: { castaway?: st
  * the couch plays by: its own copy, else the season's), and the couch (how many, its games here). And the ctx our check reads, sized
  * by the couch and who's still in as they've seen it.
  */
-export async function packFor(user: SessionUser, seasonId: string, couchId: string | null, now = new Date(), /** A game at your own pace: where it starts, so who's in is as it was then (a rewatch's cast is everybody, not who won). */ startsAt: number | null = null): Promise<{ pack: Pack; ctx: SpecContext; kind: "show" | "sport"; show: string; games: Words.SportGameSpec[] }> {
+export async function packFor(user: SessionUser, seasonId: string, couchId: string | null, now = new Date(), /** A game at your own pace: where it starts, so who's in is as it was then (a rewatch's cast is everybody, not who won). */ startsAt: number | null = null, /** Its rules as somebody this far is told them, whoever asks (made-games.ts); absent: as far as they have got. */ told?: number): Promise<{ pack: Pack; ctx: SpecContext; kind: "show" | "sport"; show: string; games: Words.SportGameSpec[] }> {
   // A show's rules beside the rest (a show not yet a game is a 404, thrown only for a show's page: a sport's needn't be one).
   const [headers, schedules, seen, showRules] = await Promise.all([
     seasonHeaders([seasonId]),
     seasonSchedules([seasonId], now),
     seenThrough(user.id, seasonId),
     seenThrough(user.id, seasonId)
-      .then((far) => stageContext(seasonId, couchId, far))
+      .then((far) => stageContext(seasonId, couchId, told ?? far))
       .catch((e: unknown) => e),
   ]);
   // Everything (results straight away; a sport's season, live) as the largest episode SQL's integer holds.
@@ -195,9 +196,9 @@ export async function packFor(user: SessionUser, seasonId: string, couchId: stri
   // (a matchup's is "Not a game yet" until someone plays one).
   if (!sport && showRules instanceof Error) throw showRules;
   const rules: SpecContext = sport ? sport.ctx : (showRules as SpecContext);
-  const [{ rows: cast }, at, members, here, now_] = await Promise.all([
-    // A sport's people are shown from the game whose box score brought them in (season_cast.shown_from): through their mark only.
-    pool.query("SELECT id, name, goes_by, tribe_name, role, shown_from, provider_ids IS NOT NULL AS linked FROM season_cast WHERE season_id = $1 AND (shown_from IS NULL OR shown_from <= $2) ORDER BY sort_order, name", [seasonId, mark]),
+  const [{ rows: cast }, at, members, here, now_, comers] = await Promise.all([
+    // A sport's people are shown from the game whose box score brought them in (season_cast.shown_from), a show's from the episode they come in at (came-in.ts): through their mark only.
+    pool.query(`SELECT id, name, goes_by, tribe_name, role, shown_from, provider_ids IS NOT NULL AS linked FROM season_cast c WHERE season_id = $1 AND ${sport ? "(shown_from IS NULL OR shown_from <= $2)" : SHOWN("c", "$2")} ORDER BY sort_order, name`, [seasonId, mark]),
     // Who's gone, and who's with whom: a show's (nobody goes home in a sport, and its groups are its teams).
     sport
       ? Promise.resolve(null)
@@ -206,6 +207,8 @@ export async function packFor(user: SessionUser, seasonId: string, couchId: stri
     couchId ? games(user.id, { couchIds: [couchId], seasonId }) : Promise.resolve([]),
     // G1 part 4: who is with whom now, as far as they've seen (F3's timeline from the season's research): the starting groups until then.
     sport ? Promise.resolve(null) : groupsGoingInto(pool, seasonId, mark + 1),
+    // Whoever comes in after that, for a starting team named after one.
+    sport ? Promise.resolve([]) : comersOf(seasonId).then((all) => toCome(all, mark)),
   ]);
   const eps = schedule?.episodes ?? [];
   const next = startFrom(schedule, now);
@@ -231,8 +234,9 @@ export async function packFor(user: SessionUser, seasonId: string, couchId: stri
       const exit = at?.exit(String(c.name));
       const gone = exit ? { episode: exit.episode, how: exit.method ?? undefined } : undefined;
       const key = String(c.name).toLowerCase();
-      const group = now_ && now_.has(key) ? now_.get(key)! : ((c.tribe_name as string | null) ?? null);
-      return { id: c.id as string, name: c.name as string, called: (c.goes_by as string | null) ?? null, in: !gone, out: gone ?? null, group: gone ? ((c.tribe_name as string | null) ?? null) : group };
+      const began = teamThere((c.tribe_name as string | null) ?? null, comers);
+      const group = now_ && now_.has(key) ? now_.get(key)! : began;
+      return { id: c.id as string, name: c.name as string, called: (c.goes_by as string | null) ?? null, in: !gone, out: gone ?? null, group: gone ? began : group };
     }),
     ...(sport && cast.length > SPORT_CAST ? { castMore: cast.length - SPORT_CAST } : {}),
     // The show's own word for its people (a baker, a queen): Start a game said "cast members" of every show but Survivor.

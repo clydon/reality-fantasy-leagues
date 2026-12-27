@@ -366,6 +366,7 @@ function appCode() {
     Formats: require("../../src/lib/game/formats/index.js"),
     RulebookResearch: require("../../src/lib/game/formats/rulebook-research.js"),
     addShow: ts("add-show"),
+    blind: ts("blind"),
     listings: ts("listings"),
     makeGame: ts("make-game"),
     deskRulebooks: ts("desk-rulebooks"),
@@ -705,7 +706,7 @@ async function askEpisode(job, rec) {
   const kind = job.kind === "bingo-season" ? "bingo" : job.kind;
   // The season's own bank is written "in the window of" an episode's run: the first one's.
   const episode = job.kind === "bingo-season" ? 1 : job.episode;
-  const outcome = await BotResearch.runJob(pool, { season, episode, kind, slot: "now", ...(job.kind === "bingo-season" ? { forSeason: true } : {}) }, { ask: rec.ask });
+  const outcome = await BotResearch.runJob(pool, { season, episode, kind, slot: "now", ...(job.kind === "bingo-season" ? { forSeason: true } : {}) }, { ask: rec.ask, blind: (id, n) => appCode().blind.blindThrough(id, n) });
   return { ok: outcome.ok, message: outcome.message, result: outcome.result, runId: outcome.runId };
 }
 

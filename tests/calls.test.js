@@ -118,3 +118,38 @@ test("tallies: right calls and settled ones, by person; only some questions for 
   assert.deepEqual(outs.get("ann"), { right: 1, settled: 1 });
   assert.deepEqual(outs.get("bo"), { right: 0, settled: 1 });
 });
+
+// ---- only what's fair to ask (BACKLOG 1094) ----
+const { fairMoments, drawnMoments, momentsWanted } = jiti("../src/lib/game/calls.ts");
+
+test("an episode's asked only about what's come up by then, or is in every one of them", () => {
+  const book = BUILT_IN_BLOCKS.survivor;
+  const none = { been: new Set(), asked: [] };
+  // What the rules say this season has and nobody's met yet isn't in it.
+  for (const m of fairMoments(book, 5, none)) assert.ok(!/^idol|^exile/i.test(m.id), m.id);
+  const idol = fairMoments(book, 1, { been: new Set(["idolPlayed"]), asked: [] });
+  assert.deepEqual(idol.map((m) => m.id), ["idolPlayed"]);
+  assert.ok(callMoments(book, 1).some((m) => m.id === "idolPlayed"), "and before, it was there from the start");
+});
+
+test("it goes to whatever's gone longest without being asked", () => {
+  const book = BUILT_IN_BLOCKS.survivor;
+  const all = callMoments(book, 3).map((m) => m.id).slice(0, 3);
+  const been = new Set(all);
+  const next = (asked) => fairMoments(book, 1, { been, asked })[0].id;
+  assert.equal(next([]), all[0]);
+  assert.equal(next([all[0]]), all[1]);
+  assert.equal(next([all[0], all[1]]), all[2]);
+  assert.equal(next([all[0], all[1], all[2]]), all[0]);
+});
+
+test("what's written down is what's asked, and nothing where there was nothing fair", () => {
+  const book = BUILT_IN_BLOCKS.survivor;
+  const asked = [{ id: "idolPlayed", label: "Played an idol or advantage." }];
+  assert.deepEqual(callKeys(book, 9, true, asked), ["out", "m:idolPlayed"]);
+  assert.equal(callQuestions(book, 9, faces, asked)[1].what, "Played an idol or advantage");
+  assert.deepEqual(callKeys(book, 9, true, []), ["out"]);
+  assert.equal(momentsWanted(book, true), 1);
+  assert.equal(momentsWanted(book, false), 2);
+  assert.deepEqual(drawnMoments(book, 2, true).map((m) => `m:${m.id}`), callKeys(book, 2, true).slice(1), "without it, as they were drawn before");
+});

@@ -4,6 +4,7 @@ import { publicMediaSrc } from "@/lib/game/selectors";
 import { showWords } from "@/lib/game/show-words";
 import { CAST_ASKED_FROM, EXPECT_MS, FILL_STEPS, stepAction, stepsShown, tileIn, tileState, type FillFacts, type FillStep, type StepState, type TileState } from "@/lib/season-fill";
 import { askBotStatus, tellBotClock } from "./ask-bot";
+import { SHOWN } from "./came-in";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { pool, HttpError } from "./db";
 import { gamesOn } from "./desk-cast";
@@ -333,7 +334,8 @@ export async function fillState(seasonId: string): Promise<FillState> {
   if (!row) return none;
   const [f, { rows: cast }, { rows: sums }, { rows: recapAsk }, results, lost] = await Promise.all([
     factsOf(seasonId, row),
-    pool.query("SELECT name, photo_url FROM season_cast WHERE season_id = $1 ORDER BY sort_order, name", [seasonId]),
+    // (Anybody may look, however far they are: nobody who only comes in partway.)
+    pool.query(`SELECT name, photo_url FROM season_cast c WHERE season_id = $1 AND ${SHOWN("c", "1")} ORDER BY sort_order, name`, [seasonId]),
     pool.query("SELECT number FROM season_episodes WHERE season_id = $1 AND summary IS NOT NULL", [seasonId]),
     pool.query("SELECT asking_at FROM episode_fills WHERE season_id = $1", [seasonId]),
     resultsResearch(seasonId),

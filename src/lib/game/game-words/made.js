@@ -9,7 +9,7 @@
 
 const LENGTHS = ['one', 'few', 'season'];
 
-const HEAD = `You suggest games for our app, Game Your Show: games a group of friends (a "couch") plays along with a TV show. Answer as JSON. Don't search the web: everything you need is below, and what you know about the show.`;
+const HEAD = `You suggest games for our app, Game Your Show: games a group of friends (a "couch") plays along with a TV show. Answer as JSON. Don't search the web: everything you need is below. It doesn't say which show it is, and its names have been changed on purpose: use them as they're written, and don't try to work out which it is.`;
 
 /** The menu as the prompt lists it: `menu` { kinds: [{ id, name, says }], wins: [{ id, label, says }], twists: [labels], bets: [labels] }. */
 function menuText(menu) {

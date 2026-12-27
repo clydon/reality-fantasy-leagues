@@ -24,6 +24,7 @@ const check = (ok, what, detail = "") => {
 (async () => {
   const { pool } = jiti("../../src/lib/server/db.ts");
   const { pastThrough } = jiti("../../src/lib/server/story-past.ts");
+  const { fillShownFrom } = jiti("../../src/lib/server/came-in.ts");
   const { listFor, storyAhead } = jiti("../../src/lib/server/story.ts");
   try {
     for (const contest of [true, false]) {
@@ -38,6 +39,7 @@ const check = (ok, what, detail = "") => {
       await q("INSERT INTO story_questions (season_id, episode_number, position, question, source, answer, settled_by, settled_at) VALUES ($1, 5, 1, 'Does Zed Later turn up?', 'list', 'yes', 'gpt', now())");
       // (Our research says so of whoever comes in: with the season's cast listed whole from the start, that's how they're known to be somebody who's still to come.)
       await q("INSERT INTO episode_research (show_id, season_number, episode_number, source, payload, provenance) SELECT show_id, season_number, 5, 'bot', '{\"formatState\":{\"newcomers\":[{\"name\":\"Zed Later\"}]}}'::jsonb, '{\"zt\":\"yes\"}'::jsonb FROM show_seasons WHERE id = $1");
+      await fillShownFrom(seasonId);
       const whole = await all();
       await q("DELETE FROM story_questions WHERE season_id = $1");
       await q("DELETE FROM episode_research r USING show_seasons ss WHERE ss.id = $1 AND r.show_id = ss.show_id AND r.provenance->>'zt' = 'yes'");

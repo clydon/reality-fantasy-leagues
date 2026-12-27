@@ -18,6 +18,7 @@ import { EVERYTHING, seenThrough } from "./guard";
 import { readStates } from "./league-states";
 import { checkState, type CheckState } from "./rulebook-checks";
 import { seasonCastRows } from "./season-cast";
+import { toCome } from "./came-in";
 import { games, seasonHeaders } from "./show-space";
 import { shared } from "./ask";
 import { copyState } from "@/lib/game/copy-state.js";
@@ -95,7 +96,10 @@ export async function seasonHowItWorks(user: SessionUser, seasonId: string, couc
     const { rows } = await pool.query("SELECT s.format FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [seasonId]);
     format = row?.compiled ? formatForRulebook(toldAt(row.compiled, seen), row.reader) : await resolveFormat(pool, rows[0]?.format ?? null);
     // The season's cast without groups: a season's tribes can be held back until an episode shows them.
-    cast = (await seasonCastRows(seasonId)).map((c) => ({ name: c.name, photo: publicMediaSrc(c.photoUrl), colour: null }));
+    // (Nor anybody they haven't got to: came-in.ts.)
+    const all = (await seasonCastRows(seasonId)).map((c) => ({ ...c, from: c.shownFrom }));
+    const later = new Set(toCome(all, seen));
+    cast = all.filter((c) => !later.has(c)).map((c) => ({ name: c.name, photo: publicMediaSrc(c.photoUrl), colour: null }));
     updates.push({ episode: 1, kind: "start", detail: `Plays by the ${format.name.replace(/^The /, "")} rulebook.` });
   }
 

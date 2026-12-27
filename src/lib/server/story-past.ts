@@ -11,6 +11,7 @@ import { isReturn } from "@/lib/game/stints.js";
 import type { Past, Target } from "@/lib/game/story-shapes";
 import { everyNamed } from "@/lib/game/story-told";
 import { seasonBook } from "./calls";
+import { comersOf, SHOWN, teamThere, toCome } from "./came-in";
 import { pool } from "./db";
 
 // What an episode's questions go by (docs/PLAN-story-games.md, "On every show"; the user, 2026-12-26: "the decision has no influence on episodes later than 3"): our own record of the season as far as the
@@ -92,10 +93,10 @@ function targetsOf(book: CallBook): Target[] {
 
 /** A season as our record has it through an episode, the last anybody the questions are for has seen. */
 export async function pastThrough(seasonId: string, through: number): Promise<Past> {
-  const [book, { rows: cast }, { rows: written }, { rows: results }, { rows: whole }, { rows: toCome }] = await Promise.all([
+  const [book, { rows: cast }, { rows: written }, { rows: results }, { rows: whole }, comers] = await Promise.all([
     seasonBook(seasonId, through),
     pool.query<{ id: string; name: string; goesBy: string | null; tribe: string | null; props: Record<string, unknown> | null }>(
-      `SELECT id, name, goes_by AS "goesBy", tribe_name AS tribe, props FROM season_cast WHERE season_id = $1 AND (shown_from IS NULL OR shown_from <= greatest($2, 1)) ORDER BY sort_order, lower(name)`,
+      `SELECT id, name, goes_by AS "goesBy", tribe_name AS tribe, props FROM season_cast c WHERE season_id = $1 AND ${SHOWN("c", "$2")} ORDER BY sort_order, lower(name)`,
       [seasonId, through]
     ),
     pool.query<{ n: number; summary: string | null }>("SELECT number AS n, summary FROM season_episodes WHERE season_id = $1 AND number <= $2 ORDER BY number", [seasonId, through]),
@@ -111,14 +112,9 @@ export async function pastThrough(seasonId: string, through: number): Promise<Pa
        UNION SELECT DISTINCT episode_number FROM season_decisions WHERE season_id = $1 AND episode_number <= $2 AND status = 'accepted' AND kind = 'noexit'`,
       [seasonId, through]
     ),
-    // THE ONE READ THAT LOOKS FURTHER, and only to leave somebody out: whoever our research says hadn't come in yet. A season's cast has them from the start, and a face on the wall nobody's met is a
+    // THE ONE READ THAT LOOKS FURTHER, and only to leave things out: whoever comes in later (came-in.ts), who isn't in `cast`, for a team that's named after one. A face on the wall nobody's met is a
     // spoiler. With them left out it's as it would be had nobody ever heard of them, which the check holds it to.
-    pool.query<{ name: string }>(
-      `SELECT DISTINCT lower(x->>'name') AS name FROM episode_research r JOIN show_seasons ss ON ss.show_id = r.show_id AND ss.season_number = r.season_number,
-              jsonb_array_elements(CASE WHEN jsonb_typeof(r.payload->'formatState'->'newcomers') = 'array' THEN r.payload->'formatState'->'newcomers' ELSE '[]' END) x
-        WHERE ss.id = $1 AND r.episode_number > greatest($2, 1) AND r.withdrawn_at IS NULL`,
-      [seasonId, through]
-    ),
+    comersOf(seasonId).then((all) => toCome(all, through)),
   ]);
   const story = isStory(book.blocks);
   const wins = new Set((book.blocks.waysOut ?? []).filter((w) => w.means === "winner").map((w) => book.aliases?.exits?.[w.id] ?? w.name));
@@ -151,8 +147,7 @@ export async function pastThrough(seasonId: string, through: number): Promise<Pa
   }
   // Everybody who's in it as of then. Where its rules have new people come in, or it's a story, only who's been met: anybody else is somebody who's still to come.
   const known = namesIn(written.flatMap((e) => (e.summary ? [e.summary] : [])));
-  const later = new Set(toCome.map((r) => r.name));
-  const met = new Set(!story && !hasArrivals(book.blocks) ? cast.map((c) => c.name).filter((n) => !later.has(n.toLowerCase())) : [...results.map((r) => r.name), ...[...nights.values()].flatMap((x) => (x.words ? everyNamed(x.words, cast, known).map((i) => cast[i].name) : []))]);
+  const met = new Set(!story && !hasArrivals(book.blocks) ? cast.map((c) => c.name) : [...results.map((r) => r.name), ...[...nights.values()].flatMap((x) => (x.words ? everyNamed(x.words, cast, known).map((i) => cast[i].name) : []))]);
   // The team each is on by then: where they were last moved, else where they began.
   const moved = new Map(results.filter((r) => r.kind === "group" && r.method).map((r) => [r.name, r.method]));
   const sorts = withGender(castProperties(book.blocks)).flatMap((p) => {
@@ -165,7 +160,7 @@ export async function pastThrough(seasonId: string, through: number): Promise<Pa
     people: cast
       .filter((c) => met.has(c.name))
       .map((c) => ({
-        id: c.id, name: c.name, goesBy: c.goesBy, called: calledOf({ name: c.name, goesBy: c.goesBy }), gone: gone.has(c.name), team: moved.get(c.name) ?? c.tribe,
+        id: c.id, name: c.name, goesBy: c.goesBy, called: calledOf({ name: c.name, goesBy: c.goesBy }), gone: gone.has(c.name), team: moved.get(c.name) ?? teamThere(c.tribe, comers),
         props: Object.fromEntries(Object.entries(c.props ?? {}).filter((x): x is [string, string] => typeof x[1] === "string")),
       })),
     nights: [...nights.values()].sort((a, b) => a.n - b.n),

@@ -5,13 +5,16 @@ import type { MadeIdea } from "@/lib/game/game-words/index.js";
 import type { SpecContext } from "@/lib/game/game-spec/index.js";
 import { askBot, askBotStatus } from "./ask-bot";
 import { isUuid, type SessionUser } from "./auth-helpers";
+import { blindThrough, type BlindSeason } from "./blind";
 import { HttpError, pool } from "./db";
 import { manualFor, packFor } from "./game-words";
 
 // G5: a season's made-for games (docs/PLAN-start-a-game-gpt.md G5; the prompt and reading are game-words/made.js). One ask a
 // season library, made from the desk (Setup › Made-for games: POST /api/desk/seasons/[id]/made, again to add more, `fresh` to
 // start over), shared by every couch on it: the page
-// as someone who's seen nothing would see it (no couch, nobody out), so no idea spoils an exit; each idea through our check, the
+// as someone who's seen nothing would see it (no couch, nobody out), so no idea spoils an exit, and with nothing in it that says
+// which show or season it is, every name changed and put back after (blind.ts; BACKLOG 1096), so nor does what the bot remembers of
+// one that's over; each idea through our check, the
 // ones that are a game kept (season_game_ideas, 0437). The wizard's rail offers them (start-spec.ts wizardOptions), each fitted
 // to the stretch picked there. Asked as the run kind 'made', so the desk's Settings can send it to an AI of its own (Codex).
 
@@ -85,11 +88,49 @@ function menu(page: { ctx: SpecContext; pack: Words.Pack }, next: number): Words
   };
 }
 
+const THIS_SHOW = "this show";
+/** The season's page with nothing in it that says which show or season it is: its label, dates and own names gone or changed, and each moment's words with them. Its ids stay, which our check reads. */
+function blindPage({ pack, ctx }: { pack: Words.Pack; ctx: SpecContext }, blind: BlindSeason): { pack: Words.Pack; ctx: SpecContext } {
+  const as = (x: string, or: string) => blind.change(x) ?? or;
+  const moments = pack.moments ?? [];
+  const label = (x: string, or: string) => blind.label(x) ?? or;
+  const labels = new Map(moments.map((m) => [m.id, label(m.says, m.id)]));
+  const { show: _show, season: _season, today: _today, status: _status, ...rest } = pack;
+  void [_show, _season, _today, _status];
+  const phases = pack.phases.map((p, i) => ({ ...p, name: as(p.name, `Stage ${i + 1}`) }));
+  return {
+    pack: {
+      ...rest, page: THIS_SHOW, phases,
+      episodes: { ...pack.episodes, next: pack.episodes.next ? { number: pack.episodes.next.number } : null } as Words.Pack["episodes"],
+      cast: pack.cast.map((c, i) => ({ id: c.id, name: as(c.name, `Player ${i + 1}`), in: c.in, ...(c.group ? { group: as(c.group, "a team") } : {}) })),
+      moments: moments.map((m) => ({ ...m, says: labels.get(m.id)! })),
+      ...(pack.couchWordOnly ? { couchWordOnly: pack.couchWordOnly.map((m) => ({ ...m, says: label(m.says, m.id) })) } : {}),
+    },
+    ctx: {
+      ...ctx, show: THIS_SHOW,
+      ...(ctx.phases ? { phases: ctx.phases.map((p) => ({ ...p, name: phases.find((x) => x.id === p.id)?.name ?? p.id })) } : {}),
+      ...(ctx.moments ? { moments: ctx.moments.map((m) => ({ ...m, ...(m.label ? { label: labels.get(m.id) ?? label(m.label, m.id) } : {}) })) } : {}),
+    },
+  };
+}
+
 /** The kinds of game and ways to win a library has none of yet, by name. */
 function missingFrom(games: MadeGame[]): string[] {
   const kinds = new Set(games.map((g) => Wizard.kindOfSpec(g.spec)));
   const wins = new Set(games.map((g) => Wizard.winOfSpec(g.spec)));
   return [...Wizard.KINDS.filter((k) => !kinds.has(k.id)).map((k) => k.name), ...Wizard.WINS.filter((w) => !wins.has(w.id)).map((w) => `${w.label} (a way to win)`)];
+}
+
+/** What the bot's asked for a season's made-for games, beside the library there is, and what puts the names back in what it says. */
+export async function madeQuestion(user: SessionUser, seasonId: string, had: MadeGame[]) {
+  // (As far as Episode 1's start, wherever whoever's asking has got to: every couch on the season is offered these.)
+  const [{ pack, ctx, kind, games }, blind] = await Promise.all([packFor(user, seasonId, null, new Date(), 1, 0), blindThrough(seasonId, 0)]);
+  if (kind === "sport") throw new HttpError(400, "Made-for games are a show's: a sport's games come from its schedule");
+  const next = pack.episodes.next?.number ?? pack.episodes.aired + 1;
+  const told = blindPage({ pack, ctx }, blind);
+  const have = had.map((g) => ({ name: blind.change(g.name) ?? "one of ours", kind: Wizard.kindOfSpec(g.spec), length: g.length }));
+  const prompt = Words.madePrompt({ pack: told.pack, manual: manualFor(told.ctx, kind, THIS_SHOW, games), menu: menu(told, next), have, missing: had.length ? missingFrom(had) : [] });
+  return { prompt, pack, ctx, kind, blind, next };
 }
 
 /**
@@ -98,13 +139,9 @@ function missingFrom(games: MadeGame[]): string[] {
  */
 export async function makeGames(user: SessionUser, seasonId: string, o: { bot?: string; fresh?: boolean } = {}): Promise<{ text: string; count: number }> {
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
-  const { pack, ctx, kind, show, games } = await packFor(user, seasonId, null);
-  if (kind === "sport") throw new HttpError(400, "Made-for games are a show's: a sport's games come from its schedule");
-  if (!(await askBotStatus({ bot: o.bot })).available) throw new HttpError(503, "Our bot isn't answering right now. Try again in a while.");
-  const next = pack.episodes.next?.number ?? pack.episodes.aired + 1;
   const had = o.fresh ? [] : await madeGames(seasonId);
-  const have = had.map((g) => ({ name: g.name, kind: Wizard.kindOfSpec(g.spec), length: g.length }));
-  const prompt = Words.madePrompt({ pack, manual: manualFor(ctx, kind, show, games), menu: menu({ ctx, pack }, next), have, missing: had.length ? missingFrom(had) : [] });
+  const { prompt, pack, ctx, kind, blind, next } = await madeQuestion(user, seasonId, had);
+  if (!(await askBotStatus({ bot: o.bot })).available) throw new HttpError(503, "Our bot isn't answering right now. Try again in a while.");
   let asked: { answer: string; seconds: number };
   try {
     asked = await askBot(prompt, { bot: o.bot, budgetMs: BUDGET_MS, search: false, kind: "made", use: { seasonId } });
@@ -114,7 +151,8 @@ export async function makeGames(user: SessionUser, seasonId: string, o: { bot?: 
   }
   let ideas: MadeIdea[];
   try {
-    ideas = Words.readIdeas(asked.answer);
+    // (Everybody's and everything's own name back in what it wrote.)
+    ideas = Words.readIdeas(asked.answer).map((i) => ({ ...i, name: blind.back(i.name).slice(0, 40), hook: blind.back(i.hook), fits: i.fits && blind.back(i.fits) }));
   } catch {
     await fail(seasonId, user, "The bot's answer had no games in it");
     throw new HttpError(502, "The bot's answer had no games in it. Try again.");

@@ -151,6 +151,8 @@ export interface SeasonCastRef {
   photoUrl?: string | null;
   /** What they go by (cast-name.js); null: their first name; absent: this reader doesn't say. */
   goesBy?: string | null;
+  /** The episode they come in at, where it isn't the first; null: from the start; absent: this reader doesn't say. */
+  shownFrom?: number | null;
 }
 
 export interface SeasonCastLinkPlan {
@@ -1020,7 +1022,7 @@ declare const StateLogic: {
     proposal: {
       tribes?: { name: string; color?: string }[];
       /** `id` is a season_cast row id: matched by castaway.seasonCastId first, and set on anyone created. */
-      castaways?: { id?: string; name: string; tribeName?: string | null; photoUrl?: string | null }[];
+      castaways?: { id?: string; name: string; tribeName?: string | null; photoUrl?: string | null; shownFrom?: number | null }[];
     }
   ): { tribes: string[]; castaways: string[]; skipped: string[] };
   /**
@@ -1220,6 +1222,14 @@ declare const StateLogic: {
   };
   /** G3 part 3b: who can be picked (the spec's pool.where: a sport's teams and positions), on the server's stamp (statTeams,
    *  statGroups); no stamp of one holds no filter on it. */
+  /** Somebody who only comes in partway through a season (BACKLOG 1095; `castaway.inFrom`): left out of a viewer's copy till their mark, and nobody's to pick till then. */
+  ComeInLogic: {
+    later(state: LeagueState, through: number | null | undefined): Set<string>;
+    reached(state: LeagueState): number | null;
+    /** Takes whoever hasn't come in by `seen`, and any team that isn't there yet, out of a copy that's the caller's own. */
+    cut(state: LeagueState, seen: number): LeagueState;
+    nameHas(teamName: string, person: { name: string; goesBy?: string | null }): boolean;
+  };
   PoolLogic: {
     filter(state: LeagueState): { teams?: string[]; positions?: string[] } | null;
     test(state: LeagueState): (castaway: Castaway | string) => boolean;

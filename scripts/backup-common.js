@@ -44,7 +44,7 @@ const SEASON_TABLES = [
   // An episode's questions: what was asked of each episode, how it came out, and what everybody who watched said (0530). A game of them is graded on these every time.
   "story_questions", "story_says", "story_asks", "story_counts", "story_watch",
   // What time a season's episodes come out, where its listing doesn't say, and the page that does; and who's said one was out before anybody could (0538).
-  "season_hours", "season_outs",
+  "season_hours", "season_outs", "season_calls",
   // A sport's season is its games, and every sports score is read from them each time. No job asks the provider again for one over
   // three days ago (sports/matchup.ts), so a game lost here is never scored again.
   "season_events", "sports_events", "sports_plays", "sports_matchups", "sports_slates", "sports_links", "game_lines",
@@ -198,6 +198,7 @@ const LATER_TABLES = {
   story_counts: { since: "0535", fill: null },
   story_watch: { since: "0537", fill: null },
   season_hours: { since: "0538", fill: null },
+  season_calls: { since: "0539", fill: null },
   season_outs: { since: "0538", fill: null },
   point_sets: { since: "0509", fill: null },
   couch_moment_checks: { since: "0506", fill: null },

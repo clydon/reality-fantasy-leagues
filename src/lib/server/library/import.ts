@@ -10,6 +10,7 @@ import { ensureSeasonRulebook, inForceEdits, saveChain } from "@db/rulebooks.js"
 import { seasonFormat } from "@db/season-rule-changes.js";
 import { listedSeason, makeShow, showForListing } from "../add-show";
 import type { SessionUser } from "../auth-helpers";
+import { fillShownFrom } from "../came-in";
 import { factsOfRun } from "../bot-results";
 import { fullCovers, submitIn, type SubmissionSource } from "../community-results";
 import { HttpError, pool, tx } from "../db";
@@ -108,7 +109,7 @@ export async function importSeason(raw: unknown, o: { go: boolean; now?: Date })
   const report: ImportReport = { label: bad.length ? "This file" : fileLabel(file), hash: hashOf(file), kept: false, importId: null, seasonId: null, adds: [], leaves: [], differs: [], problems: bad };
   if (bad.length) return report;
   try {
-    return await inOneTx(
+    const done = await inOneTx(
       async (db) => {
         // One import at a time: two of the same file at once would each find nothing here.
         await db.query("SELECT pg_advisory_xact_lock(hashtext('library_imports'))");
@@ -118,6 +119,9 @@ export async function importSeason(raw: unknown, o: { go: boolean; now?: Date })
       },
       (r) => r.kept
     );
+    // Whoever its answers say came in partway, before anybody opens it (came-in.ts).
+    if (done.kept && done.seasonId) await fillShownFrom(done.seasonId).catch((e) => console.error("[library] who comes in later:", e));
+    return done;
   } catch (e) {
     if (e instanceof Refused) return { ...report, adds: [], differs: [], problems: e.problems };
     // An answer the app's own readers refuse says why in words (HttpError, a parse).
