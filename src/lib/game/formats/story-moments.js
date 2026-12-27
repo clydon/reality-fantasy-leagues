@@ -11,15 +11,16 @@
 // Plain CommonJS, browser-safe, like everything in formats/.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, see index.js */
 const { isReturn } = require('../stints.js');
-const { camelId } = require('./rulebook-schema.js');
+const { FUN_LETTERS, FUN_MOST, lettersIn, pickCounts } = require('./fun-counts.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 const list = (v) => (Array.isArray(v) ? v : []);
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
-/** Things a story's known for that whoever's watching can count by eye ("Used magic"): how many it has at most, and how long each may be. Our AI names them and never counts one. */
-const WATCH_MOST = 3;
-const WATCH_LETTERS = 24;
+/** Things a story's known for that whoever's watching can count by eye ("Used magic"): how many it has at most, and how long each may be. Our AI names them (fun-counts.js: which are any fun) and
+ *  never counts one. */
+const WATCH_MOST = FUN_MOST;
+const WATCH_LETTERS = FUN_LETTERS;
 
 /** Whether a rulebook is a story's: a scripted series. */
 const isStory = (blocks) => isObj(blocks) && blocks.kind === 'series' && blocks.start === 'scripted';
@@ -40,10 +41,11 @@ const OVER = /\b(?:end(?:s|ed)?|broke|breaks?|split|divorced)\b/i;
 const ofACouple = (label) => COUPLE.test(label) && TURN.test(label);
 
 /**
- * A story's rulebook as our AI is to have it, in place, whatever it answered: the two moments of a couple and no other of its own, and up to three things to count by eye (`watchFor`). `keep`:
- * labels a rulebook being checked has already, which stay in it as they are (one that doesn't hold is only not read). -> what was left out, by name.
+ * A story's rulebook as our AI is to have it, in place, whatever it answered: the two moments of a couple and no other of its own, and three things to count by eye (`watchFor`, picked from the
+ * eight it gave: fun-counts.js). `keep`: labels a rulebook being checked has already, which stay in it as they are (one that doesn't hold is only not
+ * read). `names`: everybody in it, so nobody's name is one of the things. -> what was left out, by name.
  */
-function tidyStory(blocks, { keep = [] } = {}) {
+function tidyStory(blocks, { keep = [], names = [] } = {}) {
   if (!isStory(blocks)) {
     if (isObj(blocks)) delete blocks.watchFor;
     return [];
@@ -53,15 +55,13 @@ function tidyStory(blocks, { keep = [] } = {}) {
   const stay = all.filter((m) => had.has(m.label.trim().toLowerCase()));
   for (const t of TOGETHER) if (!stay.some((m) => ofACouple(m.label) && OVER.test(m.label) === OVER.test(t.label))) stay.push({ ...t });
   blocks.customMoments = stay;
-  const ids = new Set(stay.map((m) => m.id));
-  const seen = new Set();
-  const watch = list(blocks.watchFor)
-    .filter((w) => isObj(w) && typeof w.label === 'string' && w.label.trim())
-    .map((w) => ({ id: typeof w.id === 'string' && /^[a-z][A-Za-z0-9]{0,40}$/.test(w.id) ? w.id : camelId(w.label), label: w.label.trim().replace(/\s+/g, ' ') }))
-    .filter((w) => w.id && w.label.length <= WATCH_LETTERS && !ids.has(w.id) && !ofACouple(w.label) && !seen.has(w.id) && seen.add(w.id))
-    .slice(0, WATCH_MOST);
-  if (watch.length) blocks.watchFor = watch;
+  const fun = pickCounts(
+    list(blocks.watchFor).filter((w) => isObj(w) && !ofACouple(String(w.label))),
+    { show: blocks.show, names, taken: stay.map((m) => m.id) }
+  );
+  if (fun.picks.length) blocks.watchFor = fun.picks;
   else delete blocks.watchFor;
+  const ids = new Set(stay.map((m) => m.id));
   const points = isObj(blocks.points) ? blocks.points : {};
   const gone = all.filter((m) => !stay.includes(m));
   for (const m of gone) if (!ids.has(m.id)) delete points[m.id];
@@ -79,12 +79,12 @@ function holdsOnStory(m, blocks) {
 }
 
 /**
- * What whoever's watching a story can count by eye, up to three: what setup asked for (`watchFor`); on a rulebook from before it asked, what our AI had thought of counting each time it
- * happened, which was what the show's known for ("Used magic"), only never something to be sure of from a recap. [] for any other show.
+ * What a story's rules have for whoever's watching to count by eye, up to three: what setup asked for (`watchFor`); on a rulebook from before it asked, what our AI had thought of counting each time
+ * it happened, only never something to be sure of from a recap. [] for any other show. A season's own three, once it has them, stand before these (src/lib/server/fun-counts.ts watchOn).
  */
 function watchOf(blocks) {
   if (!isStory(blocks)) return [];
-  if (list(blocks.watchFor).length) return blocks.watchFor.slice(0, WATCH_MOST).map((w) => ({ id: w.id, label: w.label }));
+  if (list(blocks.watchFor).length) return blocks.watchFor.slice(0, WATCH_MOST).map((w) => ({ id: w.id, label: w.label, ...(w.kind ? { kind: w.kind } : {}) }));
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- the two read each other
   const { momentsFor } = require('./rulebook-moments.js');
   const counted = new Map(list(blocks.customMoments).flatMap((m, i) => (m && m.counted === 'eachTime' ? [[m.id, i]] : [])));
@@ -93,7 +93,7 @@ function watchOf(blocks) {
     // (In the order it thought of them: what the show's known for came first, what anybody does last.)
     .sort((a, b) => counted.get(a.id) - counted.get(b.id))
     .map((m) => ({ id: m.id, label: m.label.length <= WATCH_LETTERS ? m.label : m.short }))
-    .filter((w) => w.label.length <= WATCH_LETTERS)
+    .filter((w) => lettersIn(w.label) <= WATCH_LETTERS)
     .slice(0, WATCH_MOST);
 }
 

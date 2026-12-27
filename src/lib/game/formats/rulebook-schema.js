@@ -913,11 +913,11 @@ function blocksProblems(blocks) {
     }
   }
 
-  // What a story's watchers can count by eye (story-moments.js): a few words each, up to three.
+  // What a story's watchers can count by eye (story-moments.js): a few words each, up to three (the quotes a line's drawn in aren't letters).
   if (blocks.watchFor !== undefined) {
     const watch = blocks.watchFor;
     if (!Array.isArray(watch) || watch.length > 3) add('watchFor', 'What to count while watching should be a list of three at most');
-    else for (const [i, w] of watch.entries()) if (!isObj(w) || !ID.test(String(w.id)) || !(isText(w.label) && w.label.trim().length <= 24)) add(`watchFor[${i}]`, 'Something to count while watching needs an id and a few words (24 letters at most)');
+    else for (const [i, w] of watch.entries()) if (!isObj(w) || !ID.test(String(w.id)) || !(isText(w.label) && w.label.trim().replace(/[“”]/g, '').length <= 24)) add(`watchFor[${i}]`, 'Something to count while watching needs an id and a few words (24 letters at most)');
     if (!(blocks.kind === 'series' && blocks.start === 'scripted')) add('watchFor', 'Counting by eye only goes with a scripted series');
   }
 

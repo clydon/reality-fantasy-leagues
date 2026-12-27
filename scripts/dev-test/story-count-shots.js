@@ -27,6 +27,8 @@ const say = (ok, what) => (ok || bad++, console.log(`${ok ? "PASS" : "FAIL"} ${w
   const pool = new Pool({ connectionString: process.env.AUTH_DATABASE_URL });
   const q = async (sql, p) => (await pool.query(sql, p)).rows;
   const fx = await fixture.up(pool, { old: true, ...(opt("season") ? { season: opt("season") } : {}) });
+  // (Counting holds a season's three (story_watch): a season of this copy's that had none held is left that way.)
+  const held = (await q("SELECT 1 FROM story_watch WHERE season_id = $1", [fx.seasonId])).length > 0;
   const S = `/api/seasons/${fx.seasonId}`;
   const mark = (who, n) => q("UPDATE show_follows SET seen_through = $3 WHERE user_id = $1 AND season_id = $2", [fx.users[who], fx.seasonId, n]);
   let p;
@@ -87,6 +89,7 @@ const say = (ok, what) => (ok || bad++, console.log(`${ok ? "PASS" : "FAIL"} ${w
     say((await page.locator("[data-counted]").count()) === 0, "nobody's counted: Characters says nothing of it");
   } finally {
     await p?.close();
+    if (!held) await q("DELETE FROM story_watch WHERE season_id = $1", [fx.seasonId]);
     await fixture.down(pool);
     await pool.end();
   }
