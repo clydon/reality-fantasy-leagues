@@ -448,7 +448,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
         <Sheet open={lobbyList === "talk"} onClose={() => setLobbyList(null)} title="The talk" line={lines.length ? "It carries on into the game" : undefined}>
           <Talk lines={lines} names={names} me={s.me} at={at} onOne={pick} />
         </Sheet>
-        <Leaving open={going} onClose={() => setGoing(false)} next={others.filter((w) => w.line === "here").sort((a, b) => a.came - b.came)[0]?.name ?? null} n={others.length} on={m.started != null} onLeave={out} onEnd={end} />
+        <Leaving open={going} onClose={() => setGoing(false)} next={others.filter((w) => w.line === "here").sort((a, b) => a.came - b.came)[0]?.name ?? null} others={others.map((w) => w.name)} on={m.started != null} onLeave={out} onEnd={end} />
         {sheet}
         {here && !open && <GifSheet open={gifs} me={here} onClose={() => setGifs(false)} onSend={(x) => link.say(x)} />}
       </div>

@@ -626,7 +626,7 @@ RUN.seat = async (T) => {
   ok(await there(p, "[data-leaving]") && /Mo can start it/.test(await text(p, "[data-leaving]")), "the host leaving is told who has it", await text(p, "[data-leaving]"));
   await shot(p, "leaving");
   const at = await p.locator("[data-leave-close]").boundingBox();
-  await p.mouse.dblclick(at.x + at.width / 2, at.y + at.height / 2);
+  await p.mouse.dblclick(at.x + at.width * 0.7, at.y + at.height / 2);
   await wait(500);
   ok(mo.s.meta.ended == null && (await p.locator("[data-closing]").count()) === 1, "a double tap on Close it closes nothing");
   await shot(p, "closing");
@@ -926,7 +926,7 @@ RUN.sizes = async (T) => {
 async function stage(more = [], vars = {}) {
   const dir = path.resolve(arg("dir", path.join(ROOT, ".play")));
   if (!/data-rooms="http:\/\/localhost/.test(fs.readFileSync(path.join(dir, "rooms.html"), "utf8").slice(0, 300))) throw new Error("build it for this PC first: node scripts/play/build.js --rooms=http://localhost:8787");
-  const page = await serve({ port: 0, dir, rooms: true });
+  const page = await serve({ port: Number(arg("page", "0")), dir, rooms: true });
   const site = new URL(page.url).origin;
   const r = await rooms({ port: PORT, sites: [site, ...more], vars: { ...vars, ...(arg("holds", "") && { HOLDS: arg("holds", "") }) } });
   const T = { r, dir, site, back: { event: "401873137", league: "football/nfl", mode: "back", starts: Date.parse("2026-12-20T21:05Z"), teams: [["Broncos", "fb4f14"], ["Raiders", "101010"]] } };

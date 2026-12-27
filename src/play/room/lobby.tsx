@@ -12,7 +12,7 @@ import { moreOf } from "./trivia";
 import { CrownContext, Pet } from "../pet";
 import { Crowd } from "./crowd";
 import { inWords } from "./gif";
-import { CloseIt, Letters, Say, useSend } from "./kit";
+import { CloseIt, Letters, outToo, Say, useSend } from "./kit";
 import { DOOR, seenOf, Switch, TriviaSwitch } from "./people";
 import { Trivia, useQuiz } from "./quiz";
 import type { InRoom } from "./use-room";
@@ -294,7 +294,7 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
       <Sheet open={how} onClose={() => setHow(false)} title="How it works">
         <How back={m.game.mode === "back"} />
       </Sheet>
-      <Tools open={open} onClose={() => setOpen(false)} r={r} n={who.length - 1} onPeople={onPeople} onEnd={onEnd} elsewhere={elsewhere} />
+      <Tools open={open} onClose={() => setOpen(false)} r={r} others={who.filter((w) => w.id !== link.s.me).map((w) => w.name)} onPeople={onPeople} onEnd={onEnd} elsewhere={elsewhere} />
     </main>
   );
   // As it's won, not a question later.
@@ -357,7 +357,7 @@ export function How({ back }: { back: boolean }) {
 }
 
 /** What else is the host's. */
-function Tools({ open, onClose, r, n, onPeople, onEnd, elsewhere }: { /** Everybody in it but them. */ n: number; onEnd: () => void; elsewhere?: ReactNode; open: boolean; onClose: () => void; r: InRoom; onPeople: () => void }) {
+function Tools({ open, onClose, r, others, onPeople, onEnd, elsewhere }: { /** Everybody in it but them, by name. */ others: string[]; onEnd: () => void; elsewhere?: ReactNode; open: boolean; onClose: () => void; r: InRoom; onPeople: () => void }) {
   const [sure, setSure] = useState(false);
   const m = r.link.s.meta!;
   const row = "nd-press flex min-h-[60px] w-full items-center gap-3.5 border-t border-border py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground";
@@ -385,7 +385,7 @@ function Tools({ open, onClose, r, n, onPeople, onEnd, elsewhere }: { /** Everyb
         </button>
         {sure ? (
           <div className="border-t border-border py-3.5">
-            <CloseIt title={n < 1 ? "The letters stop working" : n === 1 ? "The one other person in it is out too" : `All ${n} of the others are out too`} line="The game hasn’t started, so nobody loses anything." yes="Close it" onYes={onEnd} onNo={() => setSure(false)} />
+            <CloseIt title={others.length ? outToo(others) : "Close it?"} line="The game hasn’t started, so nobody loses anything. The letters stop working." yes="Close it" onYes={onEnd} onNo={() => setSure(false)} />
           </div>
         ) : (
           <button type="button" data-close-room onClick={() => setSure(true)} className={row}>

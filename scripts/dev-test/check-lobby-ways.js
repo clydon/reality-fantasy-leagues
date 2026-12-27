@@ -202,7 +202,7 @@ const outTo = (page) => page.waitForURL(/\/play#(join|start)-/, { timeout: 15000
       await p.locator("[data-who-with]").waitFor({ timeout: 8000 });
       await p.waitForTimeout(600);
       const three = await p.locator("[data-with]").evaluateAll((els) => els.map((e) => e.dataset.with));
-      check(three.join() === "couch,room,all" && /64 are in/.test(await p.locator("[data-who-with]").innerText()), "and Watch with somebody else, under who's here, is the same three", three);
+      check(three.join() === "couch,all,room" && /64 are in/.test(await p.locator("[data-who-with]").innerText()), "and Watch with somebody else, under who's here, is the same three", three);
       await shot(p, "inside-who");
       const was = p.url();
       await p.locator('[data-with="couch"]').click();

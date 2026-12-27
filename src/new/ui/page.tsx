@@ -84,8 +84,9 @@ export function useWentBack(done: () => void) {
     const here = page();
     if (!here) return;
     const on = () => page() !== here && fn.current();
-    window.addEventListener("popstate", on);
-    return () => window.removeEventListener("popstate", on);
+    // (Ahead of Next's own: it takes the page down inside the popstate, and this with it, before its turn.)
+    window.addEventListener("popstate", on, true);
+    return () => window.removeEventListener("popstate", on, true);
   }, []);
 }
 

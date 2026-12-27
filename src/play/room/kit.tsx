@@ -83,8 +83,16 @@ export function Btn({ children, onClick, red = false, data, disabled = false }: 
   );
 }
 
-/** The host's way to shut it on everybody: what it does to them, then two of the same weight, and the one that leaves it be is where the first tap was, so a double tap closes nothing. */
+/** The host's way to shut it on everybody: what it does to them, then two of the same weight. The one that does it takes no tap for a moment, so a double tap on what brought this up closes nothing. */
+const SLIP_MS = 700;
+/** What closing it is, for the others: by name, where it's one of them. */
+export const outToo = (others: readonly string[]) => (others.length === 1 ? `${others[0]} is out of it too` : `All ${others.length} of the others are out of it too`);
 export function CloseIt({ title, line, yes, onYes, no = "Keep it open", onNo }: { title: string; line: string; yes: string; onYes: () => void; no?: string; onNo: () => void }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const t = window.setTimeout(() => setReady(true), SLIP_MS);
+    return () => window.clearTimeout(t);
+  }, []);
   return (
     <div data-closing>
       <b className="type-head block">{title}</b>
@@ -93,7 +101,7 @@ export function CloseIt({ title, line, yes, onYes, no = "Keep it open", onNo }: 
         <Btn data="close-no" onClick={onNo}>
           {no}
         </Btn>
-        <Btn data="close-yes" red onClick={onYes}>
+        <Btn data="close-yes" red onClick={() => ready && onYes()}>
           {yes}
         </Btn>
       </div>
@@ -101,14 +109,14 @@ export function CloseIt({ title, line, yes, onYes, no = "Keep it open", onNo }: 
   );
 }
 /** Whoever runs it, going, with others in it: what becomes of them, said before it's so. Going leaves it to them; closing it is another thing, and asks again. */
-export function Leaving({ open, onClose, next, n, on, onLeave, onEnd }: { open: boolean; onClose: () => void; /** Who has it once they're gone; null: nobody's looking at it just now. */ next: string | null; /** Everybody in it but them. */ n: number; /** It's started. */ on: boolean; onLeave: () => void; onEnd: () => void }) {
+export function Leaving({ open, onClose, next, others, on, onLeave, onEnd }: { open: boolean; onClose: () => void; /** Who has it once they're gone; null: nobody's looking at it just now. */ next: string | null; /** Everybody in it but them, by name. */ others: readonly string[]; /** It's started. */ on: boolean; onLeave: () => void; onEnd: () => void }) {
   const [sure, setSure] = useState(false);
   const shut = () => (setSure(false), onClose());
   const row = "nd-press flex min-h-[68px] w-full items-center gap-3.5 border-t border-border py-2 text-left first:border-t-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground";
   return (
     <Sheet open={open} onClose={shut} title={sure ? "Close it?" : "Leave your room?"}>
       {sure ? (
-        <CloseIt title={n === 1 ? "The one other person in it is out too" : `All ${n} of the others are out too`} line={on ? "Whoever has the most points now has won." : "The game hasn’t started, so nobody loses anything. The letters stop working."} yes="Close it" onYes={() => (shut(), onEnd())} onNo={() => setSure(false)} />
+        <CloseIt title={outToo(others)} line={on ? "Whoever has the most points now has won." : "The game hasn’t started, so nobody loses anything. The letters stop working."} yes="Close it" onYes={() => (shut(), onEnd())} onNo={() => setSure(false)} />
       ) : (
         <div data-leaving>
           <button type="button" data-leave-room onClick={() => (shut(), onLeave())} className={row}>
@@ -122,7 +130,7 @@ export function Leaving({ open, onClose, next, n, on, onLeave, onEnd }: { open: 
             <DoorClosed className="size-6 flex-none text-live" aria-hidden />
             <span className="min-w-0 flex-1">
               <b className="block text-body font-bold text-live">Close it for everyone</b>
-              <span className="block text-body-small text-muted-foreground">{n === 1 ? "The one other person in it is out too" : `All ${n} of the others are out too`}</span>
+              <span className="block text-body-small text-muted-foreground">{outToo(others)}</span>
             </span>
           </button>
         </div>

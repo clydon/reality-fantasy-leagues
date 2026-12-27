@@ -161,6 +161,20 @@ async function game(which) {
       await tap("[data-emoji-open]");
       await p.setViewportSize({ width: W, height: H });
       await step("9-out", async () => (await tap("[data-sport-live-top] [aria-label=Close]"), await wait(2500)));
+      const seen = (await as.riley.call("GET", `/api/sports/watching?couch=${world.couchId}&league=${encodeURIComponent(world.league)}`)).body;
+      console.log(`  closed, on the couch's pages as watching: ${JSON.stringify((seen?.watching ?? []).map((w) => w.name))}`);
+      // Whoever comes once it's on is asked, with nothing of it said: never there, and there a good while before it began.
+      for (const [who, was] of [["riley", null], ["jordan", 40]]) {
+        const a = await api({ user: `zt_nd_${who}`, pass: PASS, headers: world.headers });
+        await a.call("PUT", "/api/me/profile", { hideSportsScores: true });
+        const l = await phone({ user: `zt_nd_${who}`, headers: world.headers });
+        if (was) await l.page.addInitScript(([k, v]) => localStorage.setItem(k, v), ["gys-in-before", JSON.stringify([world.event, Date.now() - was * 60_000])]);
+        await l.page.goto(url(), { waitUntil: "load", timeout: 120000 });
+        const asked = await l.page.locator("[data-watch-from]").waitFor({ timeout: 25000 }).then(() => true, () => false);
+        console.log(`  ${who}, ${was ? `there ${was} minutes before` : "only now"}: ${asked ? "asked where from" : "NOT ASKED"}, the header says "${(await l.page.locator("[data-sport-where]").innerText()).trim()}"`);
+        await a.call("PUT", "/api/me/profile", { hideSportsScores: false });
+        await l.close();
+      }
     }
     if (which === "ask") {
       // The calls come by themselves, at a break: a picture as each part of one comes, answered once, for three minutes.
