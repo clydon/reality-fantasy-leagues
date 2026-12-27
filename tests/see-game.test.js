@@ -13,14 +13,15 @@ const facts = (see, more = {}) => ({ from: 1, to: null, over: false, episodes: n
 const EP3 = [{ id: "a", answer: "yes" }, { id: "b", answer: "no" }, { id: "c", answer: null }];
 const said = (playerId, answer) => ({ playerId, answer });
 
-test("a game of it is a game we can play, each episode, with nothing staked, on a story alone", () => {
+test("a game of it is a game we can play, each episode, with nothing staked, on any show and never a sport", () => {
   assert.deepEqual(Spec.specProblems(game()), []);
   assert.ok(Spec.specProblems(game([{ ...SEE, asked: "once" }])).length, "it's about an episode");
   assert.ok(Spec.specProblems(game([{ ...SEE, wager: 5 }])).length);
   assert.ok(Spec.specProblems(game([{ ...SEE, answer: "yesNo" }])).length, "only a see answer is settled by see");
   assert.ok(Spec.specProblems(game([{ ...SEE, settle: { by: "trivia" } }])).length);
   const on = (story) => Spec.specProblems(game(), { ...CTX, story }).map((p) => p.at);
-  assert.deepEqual([on(true), on(undefined), on(false)], [[], [], ["ask[0].settle"]]);
+  assert.deepEqual([on(true), on(undefined), on(false)], [[], [], []]);
+  assert.deepEqual(Spec.specProblems(game(), { ...CTX, stats: [{ id: "pts" }] }).map((p) => p.at).filter((at) => at === "ask[0].settle"), ["ask[0].settle"]);
 });
 test("a question at a time: one still open counts for nobody, and it waits for no results", () => {
   const v = A.verdictOf(SEE, 3, facts(new Map([[3, EP3]])));
