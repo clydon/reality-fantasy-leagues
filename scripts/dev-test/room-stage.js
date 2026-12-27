@@ -25,6 +25,8 @@ const PAGE = "http://phones.test";
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function rooms({ port = 8787, sites = [], opens = 500, vars = {}, log = false, keep: stays = false, from = null } = {}) {
+  // Somebody else's rooms on it answer as ours would, and turn every page of ours away.
+  if (await fetch(`http://localhost:${port}`, { signal: AbortSignal.timeout(2_000) }).then(() => true, () => false)) throw new Error(`port ${port} is somebody else's already: --port=<another>, and the page built for it`);
   const keep = from ?? fs.mkdtempSync(path.join(os.tmpdir(), "gys-rooms-"));
   const all = { SITES: [PAGE, ...sites].join(","), TEST: String(opens), ...vars };
   // A copy as it is now: wrangler starts itself again as a file it's reading changes, and everybody in it is dropped in the middle of a check.
