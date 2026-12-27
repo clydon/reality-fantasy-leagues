@@ -13,6 +13,12 @@ Generated study images are saved as versioned project assets so implementation r
 
 All four are 1024 × 1024 PNGs, generated through Nano Banana MCP using `gemini-2.5-flash-image` on 2026-11-10. They remain candidates until the user selects a direction; saving them does not approve every proposed layout. The first three images were copied byte for byte from the successful study generation, without another provider call or image transformation. The TV companion was generated separately for a distinct decorative role and saved directly into this library; it does not replace functional vector icons.
 
+## What a link shows in a text (December 27, 2026)
+
+Drawn by `node scripts/play/link-cards.js` from the app's own type, faces and chips: `src/play/link.jpg` (a link to /play) and `rooms/src/cards.bin` with `cards.json` (a link to a room: every team's band,
+packed so the rooms' Worker can set any two together; [PLAN-guests.md](PLAN-guests.md), "The link's picture"). `--look=<dir>` draws a few of them, and how they come in a text, and writes neither. Team
+names, letters and colours as ESPN has them (`scripts/play/teams.json`), never a league's logo; the faces are made up. Run it again after changing a chip, a face or the type, and put the Worker up.
+
 ## Everyone's faces: drawn in code (December 2026)
 
 A person's face is no picture at all: `src/lib/face` draws it as an SVG from four words and a color, on the phone. Our own drawing, nobody's licence. To see every

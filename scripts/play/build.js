@@ -139,7 +139,11 @@ const PARTY = {
   alone: "A free game to play while you watch NFL football. Call what happens next, against four bots. Nothing to sign up for.",
   line: "A free watch party game for NFL football. Call what happens next, against your friends or bots. Send four letters and they’re in, with nothing to sign up for.",
 };
-/** What makes a page one to be found: its own address, a link's words and picture (scripts/play/link-picture.js --party), and what it is in a search engine's words. */
+/** The same for a link to somebody's four letters, whose page is rooms.html. Our server puts what they are in its place, from the rooms (rooms/src/card.ts: which game, and its picture), for a chat
+ *  that's reading it for somebody it's been sent to; not for a tap (`Sec-Fetch-User`), which has the file as it is, so nobody waits on it to play. With nothing said, late, or a server from before
+ *  that rule (scripts/server/Caddyfile), it's these: written so that where they're not read they're only comments. */
+const letters = (words) => ['<!--{{with (httpInclude (printf "/play/tags%s" .OriginalReq.URL.Path))}}{{printf "\\x2d\\x2d>%s<!\\x2d\\x2d" .}}{{else}}-->', ...words, "<!--{{end}}-->"];
+/** What makes a page one to be found: its own address, a link's words and picture (scripts/play/link-cards.js), and what it is in a search engine's words. */
 const found = (line) => [
   `<link rel="canonical" href="${PARTY.url}">`,
   '<meta property="og:type" content="website">',
@@ -150,7 +154,7 @@ const found = (line) => [
   `<meta property="og:image" content="https://www.gameyourshow.com${BASE}a/${PICTURE}">`,
   '<meta property="og:image:width" content="1200">',
   '<meta property="og:image:height" content="630">',
-  '<meta property="og:image:alt" content="A touchdown before halftime? Five friends’ faces, three under Yes and two under No">',
+  '<meta property="og:image:alt" content="A touchdown on this drive? Seven people’s chips, four on Yes and three on No">',
   '<meta name="twitter:card" content="summary_large_image">',
   // (Data, not code: the page's rule for scripts has nothing to say about it.)
   `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "WebApplication", name: "Game Your Show: the party game for football on TV", url: PARTY.url, description: line, applicationCategory: "GameApplication", operatingSystem: "Any", browserRequirements: "Requires JavaScript", isAccessibleForFree: true, isPartOf: { "@type": "WebSite", name: "Game Your Show", url: "https://www.gameyourshow.com/" } })}</script>`,
@@ -183,7 +187,20 @@ const PAGES = [
     rooms: ROOMS,
     title: "Play · Game Your Show",
     line: "Watch the game with your friends: four letters and they're in. Call what happens next, or play on your own.",
-    head: ['<meta name="robots" content="noindex, nofollow">', ESPN_FIRST],
+    head: [
+      '<meta name="robots" content="noindex, nofollow">',
+      ...letters([
+        '<meta property="og:type" content="website">',
+        '<meta property="og:site_name" content="Game Your Show">',
+        '<meta property="og:title" content="Watch the game with me">',
+        '<meta property="og:description" content="Call what happens next, together. The same question on every phone, at the same moment. Free, no account.">',
+        `<meta property="og:image" content="https://www.gameyourshow.com${BASE}a/${PICTURE}">`,
+        '<meta property="og:image:width" content="1200">',
+        '<meta property="og:image:height" content="630">',
+        '<meta name="twitter:card" content="summary_large_image">',
+      ]),
+      ESPN_FIRST,
+    ],
   },
   {
     file: "front.html",

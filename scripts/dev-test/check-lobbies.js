@@ -911,6 +911,11 @@ RUN.letters = async (T) => {
   for (let i = 0; i < 3; i++) all.push(await guest(T, i).lobby(t.game));
   const A = all[0].s.meta.letters;
   const at = (s) => new URL(s.p.url()).pathname.slice(1);
+  // What a chat's told it is, and the picture it says (rooms/src/card.ts), off Cloudflare's own way of running it.
+  const words = await fetch(`${T.r.url}/tags/${A}`).then((r) => r.text());
+  const png = await fetch(`${T.r.url}${/room\.gameyourshow\.com(\/link\/[^"]+)"/.exec(words)?.[1]}`);
+  const size = Buffer.from(await png.arrayBuffer());
+  ok(/Bears at Falcons: call what happens next/.test(words) && png.headers.get("content-type") === "image/png" && size.readUInt32BE(16) === 1200 && size.readUInt32BE(20) === 630, "a link to it says which game, with its picture", `${words.slice(0, 200)} ${png.status}`);
   const s = await page(T, t, { at: `/${A}` });
   ok(await there(s.p, '[data-open-lobby="4"]', 15_000), "a friend's link is straight in where they are");
   ok(at(s) === A && (await s.p.locator("[data-letters-small]").getAttribute("data-letters-small")) === A, "which says its letters", s.p.url());
@@ -982,7 +987,7 @@ RUN.letters = async (T) => {
   ok(await there(x.p, "[data-open-lobby]", 15_000), "with what's on a tap away");
 };
 
-module.exports = { tonight, guest };
+module.exports = { tonight, guest, numbers };
 if (require.main === module) (async () => {
   // The numbers for the recorded game, as they were before it.
   const { event } = tonight(0);
