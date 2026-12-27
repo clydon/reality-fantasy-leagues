@@ -143,6 +143,8 @@ function read() {
     };
     const open = async () => {
       page = await ctx.newPage();
+      // (Somebody new's asked who they are on the way in: this is somebody who's been.)
+      await page.addInitScript((n) => localStorage.getItem("gys-play:me") ?? localStorage.setItem("gys-play:me", JSON.stringify({ face: "", colour: "#5089c9", name: n })), p.id);
       if (LOBBY) await weigh(page);
       page.on("pageerror", (e) => {
         const m = String(e.message).slice(0, 220);

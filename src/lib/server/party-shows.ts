@@ -1,10 +1,14 @@
-import { onNext, type NextShow } from "@/lib/game/on-next";
+import FRONT from "@/front2/shows.json";
+import IDS from "@/front2/tv-ids.json";
+import { comingUp, type NextKind, type NextShow, type Starting } from "@/lib/game/on-next";
+import { sameShow } from "@/lib/game/listing";
 import { pool } from "./db";
 import { listingsWeek } from "./tv-listings";
 
-// This week's competition and reality for the door of gameyourshow.com/play (src/app/api/party/shows): the same for everybody, and nothing of anybody's in it. What's on is Home's own list
-// (tv-listings.ts, read by the daily job); where a tap goes is the show's page here, for one that's set up. Its picture goes in the answer, small, so the party's page still shows no picture but
-// its own (scripts/server/Caddyfile).
+// What's coming up in competition and reality, for the door of gameyourshow.com/play (src/app/api/party/shows): the same for everybody, and nothing of anybody's in it. This week's episodes are
+// Home's own list (tv-listings.ts, read by the daily job). The seasons that start are ours, for a show that's set up, and the front page's list for the rest (docs/FRONT-SHOWS.md: dates that have
+// been said, and none that hasn't). How well known a show is goes by its place on that list. A picture is the front page's own, which the party's page has beside it; one it hasn't goes in the
+// answer, small, so that page still shows no picture but its own (scripts/server/Caddyfile).
 
 const FRESH_MS = 5 * 60_000;
 /** Drawn 62 by 88: two and a bit of that. */
@@ -35,19 +39,54 @@ async function artOf(url: string | null): Promise<string | null> {
   }
 }
 
+type Front = { key: string; name: string; kind: string; seasons?: { n: number; from: string }[]; art?: { poster?: string } };
+const KINDS: Record<string, NextKind> = { competition: "competition", baking: "competition", reality: "reality", dating: "reality" };
+/** The front page's shows of these two kinds, best known first. */
+const LIST = (FRONT.shows as unknown as Front[]).filter((s) => KINDS[s.kind]).map((s, i) => ({ ...s, i, id: (IDS as Record<string, number>)[s.key] ?? null }));
+/** A day with no hour: noon where the US networks are, which is that day anywhere here. */
+const noon = (day: string) => Date.parse(`${day}T17:00:00Z`);
+
 async function read(now: number): Promise<NextShow[]> {
-  const shows = onNext((await listingsWeek(new Date(now))).listings, now);
-  if (!shows.length) return [];
-  // The season that's on, of a show that's set up here: the listing's own, else its newest.
-  const { rows } = await pool.query<{ tvmaze: number; id: string; n: number | null }>(
-    `SELECT s.tvmaze_id AS tvmaze, ss.id, ss.season_number AS n FROM shows s JOIN show_seasons ss ON ss.show_id = s.id
-      WHERE s.tvmaze_id = ANY($1::int[]) AND s.set_up_at IS NOT NULL AND s.archived IS NOT TRUE ORDER BY ss.season_number DESC NULLS LAST`,
-    [shows.map((l) => l.tvmazeId)]
-  );
+  const [{ listings }, { rows }] = await Promise.all([
+    listingsWeek(new Date(now)),
+    // The season that's on or coming, of a show that's set up here; when it starts, by its own clock.
+    pool.query<{ tvmaze: number; name: string; kind: string; type: string | null; id: string; n: number | null; day: string | null; at: Date | null }>(
+      `SELECT s.tvmaze_id AS tvmaze, s.name, s.kind, s.listing->>'type' AS type, ss.id, ss.season_number AS n, ss.premiere_date::text AS day,
+              CASE WHEN ss.air_time IS NOT NULL THEN (ss.premiere_date + ss.air_time) AT TIME ZONE ss.air_tz END AS at
+         FROM shows s JOIN show_seasons ss ON ss.show_id = s.id
+        WHERE s.tvmaze_id IS NOT NULL AND s.set_up_at IS NOT NULL AND s.archived IS NOT TRUE AND s.sports_league IS NULL ORDER BY ss.season_number DESC NULLS LAST`
+    ),
+  ]);
+  const onList = (id: number, x: { name: string; country?: string | null }) => LIST.find((s) => (s.id ? s.id === id : sameShow(s.name, { name: x.name, country: x.country ?? null })));
+  const known = new Map<number, number>();
+  const keys = new Map<number, string>();
+  const note = (id: number, s: (typeof LIST)[number] | undefined) => {
+    if (!s) return;
+    known.set(id, s.i);
+    if (s.art?.poster) keys.set(id, s.key);
+  };
+  for (const l of listings) if (l.pick) note(l.tvmazeId, onList(l.tvmazeId, l));
+  const starting: Starting[] = [];
+  const ours = new Set<number>();
+  for (const r of rows) {
+    ours.add(r.tvmaze);
+    note(r.tvmaze, onList(r.tvmaze, r));
+    const kind: NextKind | null = r.kind === "competition" ? "competition" : /reality/i.test(r.type ?? "") ? "reality" : null;
+    if (kind && r.day) starting.push({ tvmazeId: r.tvmaze, name: r.name, kind, at: r.at?.getTime() ?? noon(r.day), any: !r.at });
+  }
+  for (const s of LIST) {
+    // (One we have goes by ours. One the listings have no number for goes by its place, and is nobody else.)
+    const id = s.id ?? listings.find((l) => l.pick && onList(l.tvmazeId, l) === s)?.tvmazeId ?? rows.find((r) => onList(r.tvmaze, r) === s)?.tvmaze ?? -1 - s.i;
+    if (ours.has(id)) continue;
+    note(id, s);
+    for (const x of s.seasons ?? []) starting.push({ tvmazeId: id, name: s.name, kind: KINDS[s.kind], at: noon(x.from), any: true });
+  }
+  const next = comingUp({ week: listings, starting, known, now });
   return Promise.all(
-    shows.map(async (l) => {
-      const ours = rows.filter((r) => r.tvmaze === l.tvmazeId);
-      return { name: l.name.replace(/\s*\([^)]*\)\s*$/, ""), kind: l.pick!.kind as NextShow["kind"], at: l.at, any: l.binge, network: l.network, season: (ours.find((r) => r.n === l.season) ?? ours[0])?.id ?? null, art: await artOf(l.art) };
+    next.map(async (c) => {
+      const mine = rows.filter((r) => r.tvmaze === c.tvmazeId);
+      const key = keys.get(c.tvmazeId) ?? null;
+      return { name: c.name, kind: c.kind, at: c.at, any: c.any, starts: c.starts, season: (mine.find((r) => r.n === c.n) ?? mine[0])?.id ?? null, key, art: key ? null : await artOf(c.art) };
     })
   );
 }

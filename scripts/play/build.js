@@ -309,6 +309,8 @@ async function showPictures() {
     await sharp(path.join(from, `${k}.near.s.webp`)).resize({ height: 520 }).webp({ quality: 74 }).toFile(path.join(to, `${k}-near.webp`));
     await sharp(path.join(from, `${k}.far.webp`)).resize({ height: 460 }).webp({ quality: 62 }).toFile(path.join(to, `${k}-far.webp`));
   }
+  // What's coming up, under the games: any of the front page's own list may be (src/lib/server/party-shows.ts), so each has its poster here. A phone asks for the six it's shown.
+  for (const { key, art } of require("../../src/front2/shows.json").shows) if (art?.poster) await sharp(path.join(from, "..", art.poster)).resize({ width: 170 }).webp({ quality: 66 }).toFile(path.join(to, `${key}-poster.webp`));
   // And what's in the phones there (scripts/front/screens.js door-<what>, then scripts/front/live.js pack-door), each held to its list.
   fs.mkdirSync(path.join(OUT, "a", "ph"), { recursive: true });
   for (const [f, buf] of require("../front/live").doorFiles()) fs.writeFileSync(path.join(OUT, f), buf);

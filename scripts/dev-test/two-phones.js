@@ -94,21 +94,27 @@ async function twoPhones({ width = 390, height = 844, port = 8787, dir = path.jo
 const FILMS = {
   trivia: async (t, still) => {
     const { a, b, c, tap, wait } = t;
-    const into = async (f, code) => {
-      await f.locator("[data-code-box]").fill(code);
-      await f.waitForSelector('[data-door="found"]');
-      await f.locator('[data-bar="join"]').evaluate((e) => e.click());
-      await f.waitForSelector("[data-lobby]");
-    };
-    // Side by side the pages have no storage of their own: they're dressed as a person would do it.
-    for (const [f, colour, name] of [[a, 3, "Sam"], [b, 8, "Mo"], [c, 12, "Bea"]]) {
+    const who = new Map([[a, [3, "Sam"]], [b, [8, "Mo"]], [c, [12, "Bea"]]]);
+    // Side by side the pages have no storage of their own: they're dressed as a person would do it, where the page asks who they are.
+    const dress = async (f) => {
+      const [colour, name] = who.get(f);
       await f.locator("[data-name]").fill(name);
       await f.locator("[data-me]").evaluate((e) => e.click());
       await f.locator('[data-turn="base1"]').evaluate((e) => e.click());
       await f.locator("[data-colour]").nth(colour).evaluate((e) => e.click());
       await f.locator("[data-face-done]").evaluate((e) => e.click());
-    }
+    };
+    const into = async (f, code) => {
+      await f.locator("[data-code-box]").fill(code);
+      await f.waitForSelector('[data-door="found"]');
+      await dress(f);
+      await f.locator('[data-bar="join"]').evaluate((e) => e.click());
+      await f.waitForSelector("[data-lobby]");
+    };
     await a.locator('[data-bar="start-one"]').evaluate((e) => e.click());
+    await a.waitForSelector('[data-page="who"]');
+    await dress(a);
+    await a.locator('[data-bar="who-go"]').evaluate((e) => e.click());
     await a.waitForSelector("[data-watching]");
     await tap(a, "[data-watching]");
     await a.waitForSelector("[data-lobby]");
@@ -151,11 +157,12 @@ const FILMS = {
   },
   drive: async (t, still) => {
     const { a, b, tap, type, wait } = t;
-    await a.locator("[data-name]").fill("Sam");
-    await b.locator("[data-name]").fill("Mo");
     await wait(700);
     await still("door", b);
     await tap(a, '[data-bar="start-one"]');
+    await a.waitForSelector('[data-page="who"]');
+    await a.locator("[data-name]").fill("Sam");
+    await tap(a, '[data-bar="who-go"]');
     await a.waitForSelector("[data-watching]");
     await wait(900);
     await still("start", a);
@@ -166,6 +173,7 @@ const FILMS = {
     await tap(b, "[data-code-box]");
     await type(b, "[data-code-box]", code.toLowerCase(), 260);
     await b.waitForSelector('[data-door="found"]');
+    await b.locator("[data-name]").fill("Mo");
     await wait(900);
     await still("found", b);
     await tap(b, '[data-bar="join"]');

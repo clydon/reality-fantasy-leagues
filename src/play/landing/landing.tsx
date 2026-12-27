@@ -40,13 +40,13 @@ const Title = ({ children }: { children: string }) => (
     <Fit max={44}>{children}</Fit>
   </h2>
 );
-const Says = () => (
+const Says = ({ friends }: { friends: boolean }) => (
   <div className="relative px-4">
     <h1 className="type-title leading-none">
       <Fit max={44}>Play along with the TV</Fit>
     </h1>
     {/* (On a short phone what's playing has its place.) */}
-    <p className="mt-0.5 text-body font-semibold leading-tight text-white/95 max-[374px]:text-body-small short:hidden">Call what happens next with friends. Free.</p>
+    <p className="mt-0.5 text-body font-semibold leading-tight text-white/95 max-[374px]:text-body-small short:hidden">{friends ? "Call what happens next with friends. Free." : "Call what happens next. Free."}</p>
   </div>
 );
 
@@ -67,7 +67,7 @@ function Sports({ here }: { here: boolean }) {
                 <SurfaceLines of={s.surface} strength={big ? 0.3 : 0.24} />
               </span>
               {pair && (
-                <span aria-hidden className={`absolute flex ${big ? "right-2 top-3 gap-1" : "right-1.5 top-2"}`}>
+                <span aria-hidden className={`absolute flex ${big ? "right-2 top-3 gap-1 max-[349px]:origin-top-right max-[349px]:scale-[.72]" : "right-1.5 top-2"}`}>
                   <City league={pair[0]} city={pair[1]} width={big ? 104 : 56} />
                   {big && <City league={pair[0]} city={pair[2]} width={104} />}
                 </span>
@@ -145,7 +145,7 @@ export function DoorPage(p: DoorProps) {
         <div className="relative">
           <Head here={here} />
         </div>
-        <Says />
+        <Says friends={p.rooms} />
         <div ref={box} className="pl-room relative mt-2.5 px-2">
           <TwoPhones now={on} />
         </div>
