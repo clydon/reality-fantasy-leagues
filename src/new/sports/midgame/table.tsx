@@ -26,7 +26,7 @@ export interface TableAnswer {
   label: string;
   /** How likely, in whole percent; null where nobody's said. */
   pc: number | null;
-  team?: { id: string; abbr: string; color: string } | null;
+  team?: { id: string; abbr?: string | null; color?: string | null } | null;
   /** A player's picture. */
   photo?: string | null;
   /** Told, his number. */
