@@ -385,7 +385,7 @@ function Coded({ base, ready, here, left, me, onMe, list, offer, lobbies, tonigh
       here={!!here}
       backs={backs.filter((b) => b.id !== tidy(code))}
       onBack={onBack}
-      last={last && !backs.some((b) => b.id === last.letters) && { teams: last.teams.map((t) => t[0]).join(" at "), open: () => onJoin(last.letters) }}
+      last={last && !backs.some((b) => b.id === last.letters) ? { teams: last.teams.map((t) => t[0]).join(" at "), open: () => onJoin(last.letters) } : null}
       onMe={onMe}
       list={list}
       offer={offer}
