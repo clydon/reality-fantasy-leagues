@@ -236,7 +236,8 @@ function HereList({ here, door, letters, onCatchUp, onLeave, elsewhere, onAsk, o
         role="dialog"
         aria-label="Who is here"
         data-talk-here-list
-        className="absolute inset-x-3 top-11 z-20 max-h-[calc(100%-3rem)] overflow-y-auto overscroll-contain rounded-[6px] bg-card px-3 pb-px pt-1 shadow-[0_18px_40px_rgba(0,0,0,.55)] outline-1 -outline-offset-1 outline-border motion-safe:animate-[chat-in_.2s_cubic-bezier(.2,.8,.3,1)_both]"
+        onKeyDown={(e) => e.key === "Escape" && onClose()}
+        className="absolute inset-x-4 top-11 z-20 max-h-[calc(100%-3rem)] overflow-y-auto overscroll-contain rounded-[6px] bg-card px-3 pb-px pt-1 shadow-[0_18px_40px_rgba(0,0,0,.55)] outline-1 -outline-offset-1 outline-border motion-safe:animate-[chat-in_.2s_cubic-bezier(.2,.8,.3,1)_both]"
       >
         <div data-talk-you className="flex min-h-12 items-center gap-3">
           <span className="mx-[3px] rounded-[3px] outline-2 outline-offset-1 outline-foreground">

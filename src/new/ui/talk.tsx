@@ -136,7 +136,7 @@ function PersonLine({ k, p, when, fresh, tight }: { k: string; p: NonNullable<Ta
  *  one of theirs). A tap opens it: whole, with the way to answer it on Reddit. */
 function Comment({ c, text, cover, fresh, two, open, onOpen }: { c: RedditComment; fresh?: boolean; two?: boolean; open: boolean; onOpen: () => void } & Words) {
   return (
-    <div data-reddit-id={c.id} data-reddit-sub={c.sub} data-reddit-at={c.at} onClick={onOpen} className={`flex flex-none gap-2 px-1 ${fresh ? "motion-safe:animate-[chat-in_.3s_cubic-bezier(.16,1,.3,1)_both]" : ""}`}>
+    <div data-reddit-id={c.id} data-reddit-sub={c.sub} data-reddit-at={c.at} onClick={onOpen} className={`flex flex-none gap-2 ${fresh ? "motion-safe:animate-[chat-in_.3s_cubic-bezier(.16,1,.3,1)_both]" : ""}`}>
       <Dot sub={c.sub} className="mt-1.5" />
       <span className="min-w-0 flex-1 text-body-small leading-[1.4] text-foreground/75 [overflow-wrap:anywhere]">
         <span className={two && !open ? "line-clamp-2" : ""}>
@@ -190,7 +190,7 @@ function StretchRow({ s, reddit, off, not, open, onToggle, ...words }: { s: Stre
           data-talk-stretch={count.n}
           aria-expanded={false}
           onClick={onToggle}
-          className="nd-press relative flex h-7 w-full items-center gap-2 px-1 text-left text-detail before:absolute before:-inset-y-2 before:inset-x-0 before:content-['']"
+          className="nd-press relative flex h-7 w-full items-center gap-2 text-left text-detail before:absolute before:-inset-y-2 before:inset-x-0 before:content-['']"
         >
           <Dot sub={one.sub} className="opacity-60" />
           {(count.n > 1 || count.more) && <span className="flex-none text-muted-foreground">{countWords(count)} from Reddit</span>}
@@ -230,12 +230,12 @@ function StretchRow({ s, reddit, off, not, open, onToggle, ...words }: { s: Stre
         {whole || known.length >= count.n ? `${countWords(done ? { n: known.length, more: false } : count)} from Reddit` : `${known.length} of ${countWords(count)} from Reddit`}
         <ChevronUp className="ml-auto size-4" aria-hidden />
       </button>
-      <div className="flex flex-col gap-2 px-1.5 pb-2.5">
+      <div className="flex flex-col gap-2 px-2.5 pb-2.5">
         {known.map((c) => (
           <Comment key={c.id} c={c} {...words} open={held === c.id} onOpen={() => setHeld((x) => (x === c.id ? null : c.id))} />
         ))}
         {more && (
-          <button type="button" data-talk-all disabled={state === "reading"} onClick={readOn} className="flex h-11 items-center gap-2 self-start px-1 text-detail font-bold">
+          <button type="button" data-talk-all disabled={state === "reading"} onClick={readOn} className="flex h-11 items-center gap-2 self-start text-detail font-bold">
             {state === "reading" && <Loader className="size-3.5 motion-safe:animate-spin" aria-hidden />}
             <span className="underline underline-offset-[3px]">{state === "failed" ? "Reddit didn't answer. Try again" : whole ? "See more" : `See all ${countWords(count)}`}</span>
           </button>
@@ -315,7 +315,8 @@ function AmountWord({ amount, none, open, onOpen }: { amount: (typeof AMOUNTS)[n
     >
       {/* (Its room is who's here's, on the narrowest phones: the word after it says the same.) */}
       <i aria-hidden className={`size-1.5 rounded-full max-[359px]:hidden ${amount === "off" || none ? "bg-edge" : "bg-[#ff4500]"}`} />
-      Reddit <span className="text-foreground">{none ? "none yet" : AMOUNTS.find((x) => x.k === amount)!.word.toLowerCase()}</span>
+      Reddit {/* (With none, the talk's foot says so, and has the way to add one.) */}
+      {!none && <span className="text-foreground">{AMOUNTS.find((x) => x.k === amount)!.word.toLowerCase()}</span>}
       <ChevronDown className="size-4" aria-hidden />
     </button>
   );
@@ -568,7 +569,7 @@ export function Talk({
       ) : (
         <li data-talk-now="tall" style={{ height: foot - (alone ? 8 : 0) }} className={`flex flex-none flex-col ${alone ? "" : "border-t border-border pt-1"}`}>
           {head && (
-            <p data-talk-count className="flex h-7 flex-none items-center px-1 text-detail text-muted-foreground">
+            <p data-talk-count className="flex h-7 flex-none items-center text-detail text-muted-foreground">
               {countWords((({ n, more }) => ({ n: Math.max(n, now.cs.length), more }))(reddit.count(now.from, reddit.end)))} from Reddit
             </p>
           )}
@@ -576,13 +577,13 @@ export function Talk({
         </li>
       )
     ) : amount !== "off" && reddit.failed ? (
-      <li data-talk-none="failed" className="flex h-11 flex-none items-center gap-2 px-1 text-body-small text-muted-foreground">
+      <li data-talk-none="failed" className="flex h-11 flex-none items-center gap-2 text-body-small text-muted-foreground">
         <Loader className="size-3.5" aria-hidden />
         Reddit isn&rsquo;t answering. Trying again.
       </li>
     ) : amount !== "off" && none && finder ? (
       <li data-talk-none="none" className="flex-none">
-        <button type="button" onClick={() => openPanel("find")} className="flex h-11 w-full items-center gap-2 px-1 text-left text-body-small text-muted-foreground">
+        <button type="button" onClick={() => openPanel("find")} className="flex h-11 w-full items-center gap-2 text-left text-body-small text-muted-foreground">
           <i aria-hidden className="size-1.5 flex-none rounded-full bg-edge" />
           No Reddit thread found
           <span className="font-bold text-foreground underline underline-offset-[3px]">Add one</span>
@@ -590,7 +591,7 @@ export function Talk({
       </li>
     ) : amount !== "off" && allOff ? (
       <li data-talk-none="off" className="flex-none">
-        <button type="button" onClick={() => openPanel("main")} className="flex h-11 w-full items-center gap-2 px-1 text-left text-body-small text-muted-foreground">
+        <button type="button" onClick={() => openPanel("main")} className="flex h-11 w-full items-center gap-2 text-left text-body-small text-muted-foreground">
           <i aria-hidden className="size-1.5 flex-none rounded-full bg-edge" />
           {reddit.threads.length > 1 ? (reddit.threads.length === 2 ? "Both threads are off" : "Every thread is off") : `r/${reddit.threads[0].sub} is off`}
           <span className="font-bold text-foreground underline underline-offset-[3px]">Turn on</span>
@@ -601,7 +602,7 @@ export function Talk({
   return (
     <Dots.Provider value={dots}>
       <div ref={pane} style={{ flex: "1 1 0" }} className="relative flex min-h-0 flex-col">
-        <div data-talk-head className="flex h-10 flex-none items-center gap-2 px-3">
+        <div data-talk-head className="flex h-10 flex-none items-center gap-2 px-4">
           {left}
           {(finder || !none) && <AmountWord amount={allOff ? "off" : amount} none={none && amount !== "off"} open={panel != null} onOpen={() => openPanel("main")} />}
         </div>
@@ -619,7 +620,7 @@ export function Talk({
             onTouchEnd={lift}
             onTouchCancel={lift}
             aria-label="Chat"
-            className="relative flex h-full flex-col gap-2.5 overflow-y-auto px-3 pb-2 [overflow-anchor:none] [&>:first-child]:mt-auto"
+            className="relative flex h-full flex-col gap-2.5 overflow-y-auto px-4 pb-2 [overflow-anchor:none] [&>:first-child]:mt-auto"
           >
             {before}
             {rows.map((r) =>

@@ -143,7 +143,7 @@ export function WatchFrom(p: {
       <section data-watch-from data-watch-held={p.held || undefined} className="mx-4 mt-4 flex flex-col">
         <h2 className="type-caption text-[28px] leading-none">Watch from</h2>
         <p className="mt-2 text-detail leading-snug text-muted-foreground">Nothing about the game shows until you start.</p>
-        <div className="mt-3 rounded-[8px] bg-card p-3.5">
+        <div className="mt-3 rounded-[4px] bg-card p-3.5">
           <div role="radiogroup" aria-label={baseball ? "Inning" : "Period"} className={`grid gap-2 ${baseball ? "grid-cols-5" : count > 4 ? "grid-cols-5" : count === 3 ? "grid-cols-3" : count === 2 ? "grid-cols-2" : "grid-cols-4"}`}>
             {Array.from({ length: count }, (_, i) => i + 1).map((n) => (
               <button
@@ -188,7 +188,7 @@ export function WatchFrom(p: {
                 aria-label={`The game clock on your screen, ${words.words}`}
                 // Its size inline: the phones' 16px rule for fields (globals.css, against iOS's zoom) sits outside Tailwind's layers.
                 style={{ fontSize: 40 }}
-                className="type-num h-16 w-[148px] flex-none rounded-[6px] bg-background text-center outline-[1.5px] -outline-offset-[1.5px] outline-edge placeholder:text-foreground focus:outline-foreground"
+                className="type-num h-16 w-[148px] flex-none rounded-[4px] bg-background text-center outline-[1.5px] -outline-offset-[1.5px] outline-edge placeholder:text-foreground focus:outline-foreground"
               />
               <span className="min-w-0">
                 <b className="block text-row">Game clock</b>
@@ -453,7 +453,7 @@ export function Recap(p: {
             const open = board && openGame === g.leagueId;
             const row = (
               <>
-                <span className="grid size-9 flex-none place-items-center rounded-[6px] bg-secondary">
+                <span className="grid size-9 flex-none place-items-center rounded-[4px] bg-secondary">
                   <Gamepad2 className="size-5" aria-hidden />
                 </span>
                 <span className="min-w-0 flex-1">
@@ -477,14 +477,14 @@ export function Recap(p: {
                   data-sport-card={g.leagueId}
                   disabled={!seasonId}
                   onClick={() => seasonId && nav.push(paths.gameOn(seasonId, g.leagueId, p.event))}
-                  className="nd-press mt-2 flex min-h-16 w-full items-center gap-3 rounded-[8px] bg-card px-3.5 py-2.5 text-left"
+                  className="nd-press mt-2 flex min-h-16 w-full items-center gap-3 rounded-[4px] bg-card px-3.5 py-2.5 text-left"
                 >
                   {row}
                   <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
                 </button>
               );
             return (
-              <div key={g.leagueId} data-recap-game={g.leagueId} data-sport-card={g.leagueId} className="mt-2 rounded-[8px] bg-card px-3.5 py-2.5">
+              <div key={g.leagueId} data-recap-game={g.leagueId} data-sport-card={g.leagueId} className="mt-2 rounded-[4px] bg-card px-3.5 py-2.5">
                 <button type="button" aria-expanded={open} onClick={() => setOpenGame(open ? null : g.leagueId)} className="flex min-h-11 w-full items-center gap-3 text-left">
                   {row}
                   <ChevronDown className={`size-5 flex-none text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
@@ -499,7 +499,7 @@ export function Recap(p: {
               type="button"
               data-recap-other={c.leagueId}
               onClick={() => c.seasonId && nav.push(paths.gameOn(c.seasonId, c.leagueId, p.event))}
-              className="nd-press mt-2 flex min-h-16 w-full items-center gap-3 rounded-[8px] bg-card px-3.5 py-2.5 text-left"
+              className="nd-press mt-2 flex min-h-16 w-full items-center gap-3 rounded-[4px] bg-card px-3.5 py-2.5 text-left"
             >
               <span className="flex flex-none -space-x-1.5">
                 {c.faces.slice(0, 3).map((f) => (
@@ -553,7 +553,7 @@ export function Recap(p: {
               >
                 <span className="type-num pt-1.5 text-[12.5px] text-muted-foreground">{when}</span>
                 {it.kind === "score" && it.play ? (
-                  <span className={`flex min-h-12 items-center gap-2.5 rounded-[8px] bg-secondary py-2 pl-2.5 pr-3 ${open ? "outline-[1.5px] outline-foreground" : ""}`}>
+                  <span className={`flex min-h-12 items-center gap-2.5 rounded-[4px] bg-secondary py-2 pl-2.5 pr-3 ${open ? "outline-[1.5px] outline-foreground" : ""}`}>
                     {sideOf(it.by) && <TeamMark abbr={sideOf(it.by)!.abbr} color={sideOf(it.by)!.color} size="sm" team={`team:${p.league}:${it.by}`} />}
                     <span className="line-clamp-2 min-w-0 flex-1 text-body-small leading-snug">{shortPlay(it.play.text ?? "")}</span>
                     <span className="type-num flex-none text-num tabular-nums">
@@ -561,7 +561,7 @@ export function Recap(p: {
                     </span>
                   </span>
                 ) : it.kind === "couch" && it.line ? (
-                  <span className={`min-w-0 rounded-[8px] bg-chyron/[.09] px-2.5 py-1.5 outline-1 -outline-offset-1 ${open ? "outline-[1.5px] outline-foreground" : "outline-chyron/30"}`}>
+                  <span className={`min-w-0 rounded-[4px] bg-chyron/[.09] px-2.5 py-1.5 outline-1 -outline-offset-1 ${open ? "outline-[1.5px] outline-foreground" : "outline-chyron/30"}`}>
                     <span className="flex items-center gap-1.5 text-[12.5px] font-bold">
                       <Avatar id={it.line.userId ?? it.line.id} name={it.line.name} size={20} />
                       {it.line.name}
@@ -569,7 +569,7 @@ export function Recap(p: {
                     <span className="mt-0.5 block text-[14.5px] leading-[1.35]">{it.line.text}</span>
                   </span>
                 ) : it.c ? (
-                  <span className={`min-w-0 text-[14.5px] leading-[1.35] ${open ? "rounded-[6px] outline-[1.5px] outline-offset-2 outline-foreground" : ""}`}>
+                  <span className={`min-w-0 text-[14.5px] leading-[1.35] ${open ? "rounded-[4px] outline-[1.5px] outline-offset-2 outline-foreground" : ""}`}>
                     <span className="mr-1.5 inline-block rounded-[3px] bg-[#ff4500] px-1.5 py-px align-[1px] text-[10.5px] font-extrabold text-white">r/{it.c.sub}</span>
                     <span className="mr-1.5 text-[12px] font-bold text-muted-foreground">+{it.c.score}</span>
                     {p.text(it.c.body)}

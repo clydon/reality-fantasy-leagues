@@ -16,7 +16,7 @@ import { useSheetHistory } from "./sheet-history";
 
 export const AMOUNTS: { k: RedditAmount; word: string }[] = [
   { k: "off", word: "Off" },
-  { k: "few", word: "A few" },
+  { k: "few", word: "Best ones" },
   { k: "all", word: "All" },
 ];
 
@@ -107,7 +107,8 @@ export function RedditPanel({ amount, setAmount, threads, dotOf, finder, start =
         role="dialog"
         aria-label="Reddit in your chat"
         data-reddit-panel={step}
-        className="absolute inset-x-3 top-1 z-20 flex max-h-[calc(100%-0.5rem)] flex-col overflow-hidden rounded-[6px] bg-card shadow-[0_18px_40px_rgba(0,0,0,.55)] outline-1 -outline-offset-1 outline-border motion-safe:animate-[chat-in_.2s_cubic-bezier(.2,.8,.3,1)_both]"
+        onKeyDown={(e) => e.key === "Escape" && onClose()}
+        className="absolute inset-x-4 top-1 z-20 flex max-h-[calc(100%-0.5rem)] flex-col overflow-hidden rounded-[6px] bg-card shadow-[0_18px_40px_rgba(0,0,0,.55)] outline-1 -outline-offset-1 outline-border motion-safe:animate-[chat-in_.2s_cubic-bezier(.2,.8,.3,1)_both]"
       >
         {step === "find" && finder ? (
           <FindThread

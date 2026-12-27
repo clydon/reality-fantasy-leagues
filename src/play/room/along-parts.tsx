@@ -21,8 +21,9 @@ import type { Numbers } from "./numbers";
 import { numbersOf, WHAT, type Came, type Man } from "./along";
 
 const lastOf = (name: string) => surname(name.replace(/\s+(jr\.?|sr\.?|ii|iii|iv|v)$/i, ""));
-const Tick = ({ size = 22 }: { size?: number }) => (
-  <i aria-hidden className="grid flex-none place-items-center rounded-full bg-good text-good-foreground" style={{ width: size, height: size }}>
+/** What you've picked is white, as whatever you've chosen is; green's kept for what came true (the trivia's right answer over these wears it too). */
+const Tick = ({ size = 22, right = false }: { size?: number; /** It came true. */ right?: boolean }) => (
+  <i aria-hidden className={`grid flex-none place-items-center rounded-full ${right ? "bg-good text-good-foreground" : "bg-white text-[#06080c] shadow-[0_1px_4px_rgba(0,0,0,.45)]"}`} style={{ width: size, height: size }}>
     <Check style={{ width: size * 0.68, height: size * 0.68 }} strokeWidth={4} />
   </i>
 );
@@ -372,7 +373,7 @@ export function AlongRows({ came, facts, men, seed, squares, me, names, title = 
                 </span>
                 <b className="min-w-0 flex-1 text-row font-bold leading-tight">{WHAT[c.g].name}</b>
                 {c.g === "winner" && c.done ? (
-                  <span className="flex flex-none items-center gap-1.5 text-row font-bold">{right ? <>Right <Tick size={20} /></> : "Not this time"}</span>
+                  <span className="flex flex-none items-center gap-1.5 text-row font-bold">{right ? <>Right <Tick size={20} right /></> : "Not this time"}</span>
                 ) : (
                   <span className="flex flex-none items-baseline gap-1.5 text-row font-bold">
                     {c.g !== "winner" && <b className="type-num gl-20 leading-none">{said(c)}</b>}
@@ -393,7 +394,7 @@ export function AlongRows({ came, facts, men, seed, squares, me, names, title = 
                         <li key={i} className="flex items-center gap-2 text-row">
                           <span className="min-w-0 flex-1 truncate font-semibold">{x.id === "over" || x.id === "under" ? `${x.id === "over" ? "Over" : "Under"} ${x.n}` : nameOf(x.id)}</span>
                           {x.n != null && x.id !== "over" && x.id !== "under" && <b className="type-num text-num-row">{x.n}</b>}
-                          {x.right === true ? <Tick size={18} /> : x.right === false ? <span className="text-detail text-muted-foreground">Not this time</span> : null}
+                          {x.right === true ? <Tick size={18} right /> : x.right === false ? <span className="text-detail text-muted-foreground">Not this time</span> : null}
                         </li>
                       ))}
                     </ul>

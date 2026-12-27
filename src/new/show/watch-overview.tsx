@@ -3,11 +3,12 @@
 import { called } from "@/lib/game/cast-name.js";
 import { chipWord } from "@/lib/game/chip-word";
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronRight, Plus, X } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Plus, X } from "lucide-react";
 import { fullLines } from "@/lib/game/bingo";
 import { useEpisodeBingo, useEpisodeCalls, useGameQuestions, type CallQuestion, type GameQuestions, type LiveGames, type LiveSeen, type QuestionView, type ScoreIt } from "../data";
 import { FoldMark, gameMark } from "../ui/fold";
 import { Avatar } from "../ui/bars";
+import { Face } from "./parts";
 import { Hearts } from "../ui/hearts";
 import { CaptainTag, CastFace, firstOf, whatOf } from "./live-view";
 import { signed } from "@/lib/game/glance";
@@ -326,13 +327,23 @@ export function GameChips({
   );
 }
 
-/** One of the shelf's other doors: its word over what it has to say (`value`), a dot while something there waits on you. `news` changes when
+/** One of the shelf's other doors: its word over what it has to say (`value`; `alone`, what goes between them where it's the only door there is and has the row to itself), a dot while something there waits on you. `news` changes when
  *  something in it does: the value rolls, and a door that isn't open keeps the quiet dot till it is. */
-export type ShelfDoor = { id: string; label: string; value: React.ReactNode; aria: string; news: string; waiting?: boolean; width?: number };
+export type ShelfDoor = { id: string; label: string; value: React.ReactNode; aria: string; news: string; waiting?: boolean; width?: number; alone?: React.ReactNode };
 const DOOR_W = 58;
 function DoorChip({ door, on, tab, fill, onChoose }: { door: ShelfDoor; on: boolean; tab: boolean; fill: boolean; onChoose: () => void }) {
   const [was, setWas] = useState({ news: door.news, on, dot: false, moved: false });
   if (was.news !== door.news || was.on !== on) setWas({ news: door.news, on, dot: !on && (was.dot || was.news !== door.news), moved: was.moved || was.news !== door.news });
+  if (fill && door.alone)
+    // By itself it's a row, not a column in the middle of a wide empty one: its word, who's behind it, how many, and which way it goes.
+    return (
+      <button type="button" role="tab" aria-selected={on} tabIndex={0} data-wa-chip={door.id} aria-label={door.aria} onClick={onChoose} className={`nd-press relative flex h-12 min-w-0 flex-1 items-center gap-2.5 px-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${on ? "chosen" : ""}`}>
+        <b className="min-w-0 flex-none truncate text-row font-semibold">{door.label}</b>
+        <span className="flex h-7 min-w-0 flex-1 items-center overflow-hidden">{!on && door.alone}</span>
+        <span className="flex flex-none items-baseline gap-1 leading-none">{door.value}</span>
+        <ChevronDown aria-hidden className={`size-4 flex-none text-muted-foreground transition-transform duration-200 motion-reduce:transition-none ${on ? "rotate-180" : ""}`} />
+      </button>
+    );
   return (
     <button
       type="button"
@@ -357,6 +368,14 @@ function DoorChip({ door, on, tab, fill, onChoose }: { door: ShelfDoor; on: bool
     </button>
   );
 }
+/** Who's behind a door that has the row to itself: the first few of them, as many as there's room for whole. */
+export const DoorFaces = ({ people }: { people: { name: string; photo: string | null }[] }) => (
+  <span aria-hidden className="flex h-7 min-w-0 flex-1 flex-wrap justify-end gap-1 overflow-hidden">
+    {people.slice(0, 6).map((p) => (
+      <Face key={p.name} src={p.photo} name={p.name} className="size-7 flex-none rounded-[3px] text-badge" />
+    ))}
+  </span>
+);
 /** A number with its word, as a door says it ("13 in"). */
 export const DoorCount = ({ n, unit }: { n: number; unit?: string }) => (
   <>

@@ -255,8 +255,8 @@ export function CallCard(p: {
         data-call-yours={open && !mine ? "" : undefined}
         className={
           p.strip
-            ? `flex h-full flex-col rounded-[12px] bg-card p-4 ${open && !mine && !fold ? "outline-[1.5px] -outline-offset-[1.5px] outline-chyron-line" : ""}`
-            : "rounded-[10px] bg-card p-3 outline-1 -outline-offset-1 outline-edge"
+            ? `flex h-full flex-col rounded-[4px] bg-card p-4 ${open && !mine && !fold ? "outline-[1.5px] -outline-offset-[1.5px] outline-chyron-line" : ""}`
+            : "rounded-[4px] bg-card p-3 outline-1 -outline-offset-1 outline-edge"
         }
       >
         {!p.bare && (
@@ -362,7 +362,7 @@ export function CallFace(p: {
   const live = !!p.onTap;
   const cols = p.options.length === 3 ? "grid-cols-3" : "grid-cols-2";
   return (
-    <div data-call-face={live ? "live" : "preview"} className="rounded-[12px] bg-secondary p-4">
+    <div data-call-face={live ? "live" : "preview"} className="rounded-[4px] bg-secondary p-4">
       <div className="mb-1.5 flex items-center gap-1.5 text-[12.5px] font-bold">
         <span className="min-w-0 truncate">{p.head}</span>
         <span className="ml-auto flex-none font-semibold text-muted-foreground">{p.when}</span>
@@ -402,7 +402,7 @@ export function CallTally({ rows, label = "Calls tonight:" }: { rows: { name: st
   // One line: past four, you, then whoever has the most, then how many more (lane 6 part 65: twelve ran off it without you).
   const shown = rows.length > 4 ? [...rows.filter((r) => r.you), ...rows.filter((r) => !r.you)].slice(0, 3) : rows;
   return (
-    <p data-call-tally className="mx-3 mb-2 truncate text-detail text-muted-foreground">
+    <p data-call-tally className="mx-4 mb-2 truncate text-detail text-muted-foreground">
       <b className="font-bold text-foreground">{label}</b> {shown.map((r) => `${r.you ? "You" : r.name} ${r.points}`).join(" · ")}
       {rows.length > shown.length ? ` · ${rows.length - shown.length} more` : ""}
     </p>

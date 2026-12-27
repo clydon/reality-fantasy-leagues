@@ -117,7 +117,7 @@ export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?:
   const tile = up ? null : room?.tile;
   const riding = g.saved.asked.filter((x) => x.mine && !x.told && x !== g.current);
   const asked = g.saved.asked.filter((x) => x.seen).length;
-  const where = !last ? START : last.period > 4 ? (last.period > 5 ? `OT ${last.period - 4}` : "OT") : ordinal(last.period);
+  const where = !last ? START : last.period > 4 ? (last.period > 5 ? `OT ${last.period - 4}` : "OT") : `Q${last.period}`;
   const between = last && /^end/.test(last.kind);
   return (
     <div data-watch-along data-play={up?.phase ?? "watch"} data-mode={g.mode} data-question={asked} data-reached={plays.length} className="dark absolute inset-0 flex flex-col overflow-hidden bg-[#0b0a10] text-foreground">
@@ -133,7 +133,7 @@ export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?:
           <Team side={home} size="sm" />
         </button>
         <span className="text-right">
-          <b className="type-caption gl-17 block leading-tight tabular-nums">{g.ended ? "Final" : last?.kind === "end-of-half" && last.period === 2 ? "Half" : between ? `End of ${where}` : last ? `${where} · ${last.clock ?? ""}` : where}</b>
+          <b className="type-caption gl-17 block leading-tight tabular-nums">{g.ended ? "Final" : last?.kind === "end-of-half" && last.period === 2 ? "Halftime" : between ? `End of ${where}` : last ? `${where} ${last.clock ?? ""}` : where}</b>
           <small className="flex items-center justify-end gap-1.5 text-detail text-muted-foreground" data-signal={live || (room && trouble) ? (trouble ?? "live") : "back"}>
             {live && !g.ended && <i aria-hidden className={`size-2 rounded-full ${trouble ? "bg-edge" : "bg-live"}`} />}
             {trouble === "signal" && (live || room) && !g.ended ? "No signal" : !live ? "Replay" : g.ended ? "" : trouble ? "Waiting for plays" : (room?.behind ?? "Live")}
@@ -178,7 +178,7 @@ export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?:
           <SpotStrip league={LEAGUE} sides={sides} plays={plays} lines={{}} people={g.facts.people} onField={setField} rest={{ sport: "football", words: START }} />
         </div>
         <div className="relative mt-1 flex min-h-0 flex-1 flex-col border-t border-border">
-          <div data-mid-place className="pointer-events-none absolute inset-x-0 top-px z-10 overflow-hidden pb-10 pl-3">
+          <div data-mid-place className="pointer-events-none absolute inset-x-0 top-px z-10 overflow-hidden pb-10 pl-4">
             {up && g.current ? (
               <Plate key={`${up.key}:${up.phase === "result"}`} onTall={setTall}>
                 {up.phase === "result" ? up.also?.length ? <CameAll g={g} ids={[up.key, ...up.also]} now={now} /> : <Came g={g} a={g.current} now={now} /> : <Question g={g} a={g.current} now={now} first={asked <= 2} numbers={room?.asks?.(g.current)} />}
@@ -227,7 +227,7 @@ function Plate({ onTall, children }: { onTall: (px: number) => void; children: R
     [onTall]
   );
   return (
-    <div ref={ref} className="pointer-events-auto relative motion-safe:animate-[mid-in_.42s_cubic-bezier(.16,1,.3,1)_both]" style={{ width: "min(560px, calc(100% - 12px))", filter: "drop-shadow(0 10px 18px rgba(0,0,0,.5))" }}>
+    <div ref={ref} className="pointer-events-auto relative motion-safe:animate-[mid-in_.42s_cubic-bezier(.16,1,.3,1)_both]" style={{ width: "min(560px, calc(100% - 16px))", filter: "drop-shadow(0 10px 18px rgba(0,0,0,.5))" }}>
       <div className="relative bg-plate text-plate-foreground" style={{ clipPath: SLANT }}>
         {children}
       </div>

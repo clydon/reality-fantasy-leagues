@@ -51,7 +51,7 @@ export function MidPlate({ mid, sides, league, onCalls }: Shown & { onCalls: () 
   const shown = up && !up.row ? up : null;
   const label = !shown ? "" : shown.phase === "result" ? "How your call went" : shown.phase === "tally" ? "Calls tonight" : item?.by ? `${item.by.name}'s call` : "A call, if you want it";
   return (
-    <div ref={place} data-mid-place className="pointer-events-none absolute inset-x-0 top-px z-10 overflow-hidden pb-10 pl-3">
+    <div ref={place} data-mid-place className="pointer-events-none absolute inset-x-0 top-px z-10 overflow-hidden pb-10 pl-4">
       {shown && (
         <Plate key={`${item?.key}:${shown.phase === "result" || shown.phase === "tally" ? shown.phase : shown.phase === "put" || shown.phase === "off" ? "put" : "ask"}`} up={!shown.leaving} label={label} wide={shown.phase === "put" || shown.phase === "off" ? 296 : 560}>
           {shown.phase === "tally" ? (
@@ -78,13 +78,15 @@ function Plate({ up, label, wide, children }: { up: boolean; label: string; wide
     <section aria-label={label} data-mid-plate className="contents">
       <div
         className={`relative ${up ? "pointer-events-auto motion-safe:animate-[mid-in_.42s_cubic-bezier(.16,1,.3,1)_both] motion-reduce:animate-[mid-fade_.12s_linear_both]" : "transition-[transform,opacity] duration-[420ms] motion-safe:-translate-y-[calc(100%+24px)] motion-reduce:opacity-0 motion-reduce:duration-[120ms]"}`}
-        style={{ width: `min(${wide}px, calc(100% - 12px))`, transitionTimingFunction: "cubic-bezier(.4,0,1,1)", filter: "drop-shadow(0 10px 18px rgba(0,0,0,.5))" }}
+        style={{ width: `min(${wide}px, calc(100% - 16px))`, transitionTimingFunction: "cubic-bezier(.4,0,1,1)", filter: "drop-shadow(0 10px 18px rgba(0,0,0,.5))" }}
       >
+        {/* Its own ground, the phone's width: past its slant and at its two sides there's nothing of the line it's over to be seen. */}
+        <i aria-hidden className="absolute -left-4 bottom-0 top-0 w-screen bg-background" />
         <div className="relative bg-plate text-plate-foreground" style={{ clipPath: SLANT }}>
           {children}
         </div>
         {/* The line it's over fades out from under it, never cut through. */}
-        <i aria-hidden className="absolute -left-3 top-full h-6 w-screen bg-gradient-to-b from-background to-transparent" />
+        <i aria-hidden className="absolute -left-4 top-full h-6 w-screen bg-gradient-to-b from-background to-transparent" />
       </div>
     </section>
   );

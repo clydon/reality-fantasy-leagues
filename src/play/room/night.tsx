@@ -123,7 +123,7 @@ function Drive({ f, onOpen }: { f: Fold; onOpen: () => void }) {
   const snaps = f.plays.filter((r) => !r.icon);
   const yards = snaps.reduce((n, r) => n + (r.yards ?? 0), 0);
   const end = f.plays[f.plays.length - 1];
-  const words = [snaps.length ? `${snaps.length} play${snaps.length > 1 ? "s" : ""}, ${yards < 0 ? `−${-yards}` : yards} yards` : "", end.icon ? end.type.toLowerCase() : ""].filter(Boolean).join(", ");
+  const words = [snaps.length ? `${snaps.length} play${snaps.length > 1 ? "s" : ""}, ${yards < 0 ? `−${-yards}` : yards} yard${Math.abs(yards) === 1 ? "" : "s"}` : "", end.icon ? end.type.toLowerCase() : ""].filter(Boolean).join(", ");
   return (
     <li className="flex-none">
       <button type="button" data-drive={f.plays.length} onClick={onOpen} aria-label={`${f.side?.abbr ?? ""} ${words}. Show each one`} className="nd-press relative flex w-full items-baseline gap-2 text-left text-body-small text-muted-foreground after:absolute after:inset-x-0 after:-inset-y-2.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-foreground">

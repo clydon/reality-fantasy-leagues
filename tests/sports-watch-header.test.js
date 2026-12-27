@@ -40,12 +40,12 @@ test("before the start: the start in the sport's word, and never Live", () => {
   for (const [league, word] of [["basketball/wnba", "Tip-off"], ["football/nfl", "Kickoff"], ["hockey/nhl", "Puck drop"], ["baseball/mlb", "First pitch"]]) {
     for (const clock of [{ mode: "live" }, { mode: "synced", running: true }, { mode: "synced", running: false }]) {
       const w = headerWords({ ...base, league, clock });
-      assert.equal(w.where, `${word} ${timeOf(startsAt)}`);
-      assert.equal(w.state, "Not started");
+      assert.equal(w.where, timeOf(startsAt));
+      assert.equal(w.state, word);
       assert.notEqual(w.state, "Live");
     }
   }
-  assert.deepEqual(headerWords({ ...base, startsAt: null }), { where: "Starts soon", state: "Not started" });
+  assert.deepEqual(headerWords({ ...base, startsAt: null }), { where: "Starts soon", state: "" });
 });
 
 test("once on: Live with the clock's place, then Final and Over", () => {

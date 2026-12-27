@@ -5,7 +5,7 @@
 // a new one, with nothing asked: they've said what they're watching. Its letters and Send code are the room's own first page (lobby.tsx).
 //
 // A room's opened by a tap of their own and by nothing else: one on our own sheet, which leaves word for this page where only our address can (lib/sports/
-// lobbies.ts `askRoom`, good for one room), or Start it, here. So the address on somebody else's page, a preview of it, or a reload opens none.
+// lobbies.ts `askRoom`, good for one room), or Open it, here (Start it is the lobby's, for the game). So the address on somebody else's page, a preview of it, or a reload opens none.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ChevronRight } from "lucide-react";
 import { askedRoom, usedRoom } from "../../lib/sports/lobbies";
@@ -119,9 +119,9 @@ export function StartThis({ base, event, game, none, me, here, onMe, onAgain, on
             <MeRow me={me} onMe={onMe} />
           </div>
         )}
-        <Bar data="start-this" title="Start it" line="You get four letters to send" onClick={start} end={end} />
+        <Bar data="start-this" title="Open it" line="You get four letters to send" onClick={start} end={end} />
         <Quiet data="door" onClick={onDoor}>
-          See what else there is
+          See other games
         </Quiet>
       </Shell>
     );
@@ -133,7 +133,7 @@ export function StartThis({ base, event, game, none, me, here, onMe, onAgain, on
       </p>
       {slow && (
         <Quiet data="door" onClick={onDoor}>
-          See what else there is
+          See other games
         </Quiet>
       )}
     </Shell>

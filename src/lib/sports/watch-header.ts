@@ -66,9 +66,11 @@ export const hereOnClock = (screen: string, last: { period: number; clock?: stri
 
 /** The header's two words: `where` (big) and `state` (small, beside its dot). */
 export function headerWords(h: HeaderIn): { where: string; state: string } {
-  // Before the start, both words are about the start: when it is, in the sport's word, and that it hasn't begun. Never "Live".
+  // Before the start, both words are about the start: when it is, and in small what it is, in the sport's word ("1:05 AM", "Kickoff"). Never "Live". (It was "KICKOFF 1:05 AM" over "Not
+  // started": three lines where the clock has two, so everything under it moved up as the game began.)
   const before = !h.started && !h.over;
-  const startLine = h.startsAt ? `${StartWord(h.league)} ${timeOf(h.startsAt)}` : "Starts soon";
+  const startLine = h.startsAt ? timeOf(h.startsAt) : "Starts soon";
+  const startWord = h.startsAt ? StartWord(h.league) : "";
   const where = !h.clock
     ? h.over
       ? "Final"
@@ -92,13 +94,13 @@ export function headerWords(h: HeaderIn): { where: string; state: string } {
       ? "Not watched"
       : h.started
         ? "Live"
-        : "Not started"
+        : startWord
     : h.awayMs != null
       ? `Away ${Math.round(h.awayMs / 60_000)} min`
       : before
-        ? // Said only once ESPN has answered: a game in its 1st quarter read "Not started" for the first moment of every visit.
+        ? // Said only once ESPN has answered: a game in its 1st quarter read as not begun for the first moment of every visit.
           h.asked
-          ? "Not started"
+          ? startWord
           : ""
         : // Seen to its end, nobody's behind on it, whatever clock got them there.
           h.atEnd

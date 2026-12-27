@@ -120,7 +120,7 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
             <span className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-body font-bold">
               {(host || roomy) && <Pet id={m.host} size={30} />}
               {host || roomy ? (
-                <span className="min-w-0 truncate">{host ? "Your watch along" : `With ${name}`}</span>
+                <span className="min-w-0 truncate">{host ? "Your private room" : `With ${name}`}</span>
               ) : (
                 // No room for it under here: the two things somebody who's just come in has to know.
                 <span data-in className="min-w-0 leading-tight">
@@ -137,7 +137,7 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
             </button>
           )}
           {host && (
-            <button type="button" data-tools onClick={() => setOpen(true)} aria-label="Your watch along" className="nd-press grid size-11 flex-none place-items-center rounded-full bg-[#06080c]/55 focus-visible:outline-2 focus-visible:outline-white">
+            <button type="button" data-tools onClick={() => setOpen(true)} aria-label="Your private room" className="nd-press grid size-11 flex-none place-items-center rounded-full bg-[#06080c]/55 focus-visible:outline-2 focus-visible:outline-white">
               <Settings2 className="size-5" aria-hidden />
             </button>
           )}
@@ -157,7 +157,7 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
         )}
         {host ? (
           <>
-            <h1 className="sr-only">Your watch along</h1>
+            <h1 className="sr-only">Your private room</h1>
             <div className={`mx-4 mt-2 flex gap-1.5 ${quiet}`}>
               <Turn id="door" label="New people" value={DOOR.find((x) => x[0] === m.door)![1]} onClick={() => link.send({ k: "set", door: m.door === "yes" ? "ask" : m.door === "ask" ? "no" : "yes" })} />
               <Turn id="type" label="New people" value={m.type ? "Can type" : "Can’t type"} onClick={() => link.send({ k: "set", type: !m.type })} />
@@ -225,11 +225,11 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
         {/* Clear of a question and its answers: over the people, where nothing's being asked. */}
         {card && (
           <div className="relative z-40">
-            <div className="absolute inset-x-1 bottom-0">{card}</div>
+            <div className="absolute inset-x-0 bottom-0">{card}</div>
           </div>
         )}
         {quiz && !z!.rest && (
-          <div className={`relative z-[31] flex-none px-3 ${quiet}`}>
+          <div className={`relative z-[31] flex-none px-4 ${quiet}`}>
             <Trivia
               z={z!}
               small={short || host}
@@ -362,7 +362,7 @@ function Tools({ open, onClose, r, onPeople, elsewhere }: { elsewhere?: ReactNod
         setSure(false);
         onClose();
       }}
-      title="Your watch along"
+      title="Your private room"
       line="Yours till the game’s over"
     >
       <div data-tools-sheet>

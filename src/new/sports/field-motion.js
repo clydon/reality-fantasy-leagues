@@ -132,7 +132,15 @@ export function compile(p, game) {
   const td = /TOUCHDOWN/.test(text) && !/NULLIFIED/.test(text);
   const into = (side) => (side.home ? 103.5 : -3.5); // a spot in the end zone a side attacks
   const startDD = ddOf(p.start);
+  // Scores: whose they are is what the play before it had (`p.before`), since a throw picked off, a fumble or a kick run back all the way is the other side's: taken off the side with the ball,
+  // a pick six had its seven up before it was caught, and seven gone from the side that threw it. Without that, by its words.
+  const was = p.before;
+  const more = was ? [away, home].find((s) => (s === away ? (p.awayScore ?? 0) : (p.homeScore ?? 0)) > (was[s.id] ?? 0)) : null;
+  const scorer = more ?? (/SAFETY/.test(text) || (td && /INTERCEPTED|kicks|punts/.test(text)) ? def : off);
+  const scored = td || /field goal is GOOD|SAFETY/.test(text);
   const nextState = (() => {
+    // After any score there's a kick, whatever down it was made on.
+    if (scored) return { team: scorer.id, dd: "Kickoff", at: "", yl: scorer.home ? 35 : 65, dist: null, down: null, kick: true };
     if (p.end && p.end.down >= 1 && p.end.down <= 4 && !td && !/SAFETY/.test(text)) return { team: p.end.team, ...ddOf(p.end), yl: p.end.yardLine, dist: p.end.distance, down: p.end.down };
     const n = p.next?.start;
     if (n && n.down >= 1) return { team: n.team, ...ddOf(n), yl: n.yardLine, dist: n.distance, down: n.down };
@@ -140,11 +148,10 @@ export function compile(p, game) {
   })();
   ctx.before = startDD ? { team: off.id, ...startDD, yl: los, dist: p.start?.distance, down: p.start?.down } : { team: off.id, dd: "Kickoff", at: "", yl: los, dist: null, down: null, kick: true };
   ctx.after = nextState;
-  // Scores: ESPN's after the play; the points this play scored come off for the score before it.
+  // ESPN's score is after the play; the points this play scored come off for the score before it.
   const pts = td ? 6 + (/extra point is GOOD/.test(text) ? 1 : 0) + (/ATTEMPT SUCCEEDS/.test(text) ? 2 : 0) : /field goal is GOOD/.test(text) ? 3 : /SAFETY/.test(text) ? 2 : 0;
-  const scorer = /SAFETY/.test(text) ? def : off;
   const scoreAfter = { [away.id]: p.awayScore ?? 0, [home.id]: p.homeScore ?? 0 };
-  const scoreBefore = { ...scoreAfter, [scorer.id]: scoreAfter[scorer.id] - pts };
+  const scoreBefore = more ? { [away.id]: was[away.id] ?? 0, [home.id]: was[home.id] ?? 0 } : { ...scoreAfter, [scorer.id]: scoreAfter[scorer.id] - pts };
   Object.assign(ctx, { scoreBefore, scoreAfter, scorer, pts });
 
   let kind = "other";
@@ -166,7 +173,8 @@ export function compile(p, game) {
   const GAP = { "left end": 0.22, "left tackle": 0.37, "left guard": 0.44, "up the middle": 0.5, "right guard": 0.56, "right tackle": 0.63, "right end": 0.78 };
   const SIDE = { left: 0.24, middle: 0.5, right: 0.76 };
   const oob = (side) => /pushed ob|ran ob|out of bounds/.test(text) ? (side < 0.5 ? 0.03 : 0.97) : null;
-  const R = (l1, l2, tag) => (ctx.result = { l1, l2, tag });
+  // (A name the words didn't give leaves nothing where it would have been.)
+  const R = (l1, l2, tag) => (ctx.result = { l1, l2: l2.replace(/^ · /, ""), tag });
   const snapAt = 220;
 
   // A run of the ball: handoff, the burst through its gap, on to where it ended.
@@ -256,12 +264,12 @@ export function compile(p, game) {
         land(Math.max(l.t1, crossT), atkGoal);
         c.e("flood", { t: ctx.land, team: off.id });
         c.e("caption", { t: ctx.land + 120, hold: 1700, text: "Touchdown", team: off.id });
-        R("Touchdown", `${shown(name)} → ${shown(target)} · ${yards} yds`);
+        R("Touchdown", `${shown(name)} → ${shown(target)} · ${yards} yd${yards === 1 ? "" : "s"}`);
       } else {
         land(r.t1, endAt);
-        c.e("yards", { t: r.t1, text: `+${yards}` });
+        c.e("yards", { t: r.t1, text: yards > 0 ? `+${yards}` : yards < 0 ? `−${-yards}` : "No gain" });
         if (yards >= 25) c.e("caption", { t: r.t1 + 160, hold: 1100, text: `${yards}-yard catch`, team: off.id, small: true });
-        R(`Pass +${yards}`, `${shown(name)} → ${shown(target)}`);
+        R(yards > 0 ? `Pass +${yards}` : yards < 0 ? `Pass −${-yards}` : "Pass · no gain", `${shown(name)} → ${shown(target)}`);
       }
     } else if (kind === "incomplete") {
       const tYl = los + fwd * (deep ? 24 : 8);
@@ -276,17 +284,24 @@ export function compile(p, game) {
     } else {
       const im = new RegExp(`INTERCEPTED by (${NM})(?: \\[[^\\]]*\\])?(?: \\([^)]*\\))? at (${SPOT})`).exec(text);
       const picker = im?.[1], pickYl = ylOf(game, im?.[2]) ?? los + fwd * 20;
-      const retEnd = endYl(p.end) ?? pickYl;
+      // Run back all the way: into the end zone they were attacking.
+      const retEnd = td ? into(def) : (endYl(p.end) ?? pickYl);
       const l = throwTo({ name, to: { yl: pickYl, f }, deep });
       c.actor("wr", off.id, last(target), { yl: pickYl + fwd * 2.5, f: f + (f > 0.5 ? -0.07 : 0.07) }, lerp(l.t0, l.t1, 0.5));
       c.actor("db", def.id, last(picker), { yl: pickYl, f }, lerp(l.t0, l.t1, 0.8));
       c.e("shake", { t: l.t1, ms: 200 }).e("ring", { t: l.t1, p: { yl: pickYl, f }, team: def.id }).e("flip", { t: l.t1 });
       c.wait(200);
-      const ret = Math.abs(retEnd - pickYl);
+      const ret = td ? Math.abs((def.home ? 100 : 0) - pickYl) : Math.abs(retEnd - pickYl);
       const r = c.leg(clamp(260 + ret * 40, 320, 1400), spline([{ yl: pickYl, f }, { yl: retEnd, f: lerp(f, 0.5, 0.3) }]), { ease: E.outQ, trail: { kind: "solid", team: def.id }, carrier: "db" });
       land(r.t1, retEnd);
-      c.e("caption", { t: l.t1 + 120, hold: 1500, text: "Intercepted", team: def.id });
-      R("Intercepted", `${shown(picker)} · ${ret ? `${ret}-yd return` : "no return"}`, def.id);
+      if (td) {
+        c.e("flood", { t: ctx.land, team: def.id });
+        c.e("caption", { t: ctx.land + 120, hold: 1700, text: "Touchdown", team: def.id });
+        R("Touchdown", `${shown(picker)} · ${ret}-yd interception`, def.id);
+      } else {
+        c.e("caption", { t: l.t1 + 120, hold: 1500, text: "Intercepted", team: def.id });
+        R("Intercepted", `${shown(picker)} · ${ret ? `${ret}-yd return` : "no return"}`, def.id);
+      }
     }
   }
 
@@ -369,7 +384,8 @@ export function compile(p, game) {
     const rm = new RegExp(`\\. (${NM}) (?:to|pushed ob at|ran ob at) (${SPOT}) for (-?\\d+) yards?`).exec(text);
     if (fair) returner = new RegExp(`fair catch by (${NM})`).exec(text)?.[1];
     if (rm) returner = rm[1];
-    retEnd = rm ? ylOf(game, rm[2]) : touchback ? (p.end?.yardLine ?? p.next?.start?.yardLine ?? null) : landAt;
+    if (td) returner = new RegExp(`(${NM}) for \\d+ yards?, TOUCHDOWN`).exec(text)?.[1] ?? returner;
+    retEnd = td ? into(recv) : rm ? ylOf(game, rm[2]) : touchback ? (p.end?.yardLine ?? p.next?.start?.yardLine ?? null) : landAt;
     const fLand = 0.5 + (kind === "punt" ? 0.06 : -0.05);
     if (kind === "punt") {
       c.at(snapAt).leg(260, line(at(0), { yl: kickFrom, f: 0.5 }), { ease: E.lin, h: arc(1.5) });
@@ -400,13 +416,14 @@ export function compile(p, game) {
     } else {
       c.actor("pr", recv.id, last(returner), { yl: landAt, f: fLand }, kick.t1 - 380);
       c.e("ring", { t: kick.t1, p: { yl: landAt, f: fLand }, soft: true });
-      const ret = Math.abs(retEnd - landAt);
+      const ret = td ? Math.abs((recv.home ? 100 : 0) - landAt) : Math.abs(retEnd - landAt);
       const r = c.leg(clamp(300 + ret * 34, 420, 1500), spline([{ yl: landAt, f: fLand }, { yl: lerp(landAt, retEnd, 0.5), f: fLand + 0.16 }, { yl: retEnd, f: 0.62 }]), { ease: E.outQ, trail: { kind: "solid", team: recv.id }, carrier: "pr" });
       land(r.t1, retEnd);
-      c.e("yards", { t: r.t1, text: `${ret}-yd return`, team: recv.id });
+      if (td) c.e("flood", { t: ctx.land, team: recv.id }).e("caption", { t: ctx.land + 120, hold: 1700, text: "Touchdown", team: recv.id });
+      else c.e("yards", { t: r.t1, text: `${ret}-yd return`, team: recv.id });
       line2 = `${shown(returner)} · ${ret}-yd return`;
     }
-    R(kind === "punt" ? `Punt ${yds} yds` : touchback ? "Kickoff" : `Kickoff ${yds} yds`, line2, touchback ? null : recv.id);
+    R(td ? "Touchdown" : kind === "punt" ? `Punt ${yds} yds` : touchback ? "Kickoff" : `Kickoff ${yds} yds`, line2, touchback ? null : recv.id);
   }
 
   if (kind === "fg") {
@@ -482,7 +499,8 @@ export function compile(p, game) {
     const team = m ? teamOfCode(game, m[2]) : null;
     c.e("dim", { t: 120, text: m ? "Timeout" : (p.say ?? p.type) });
     land(200, null);
-    ctx.after = ctx.before;
+    // (At the half the down it ended on is nobody's any more.)
+    ctx.after = p.say === "Halftime" ? { ...ctx.before, dd: "2nd half next", at: "", dist: null, down: null, none: true } : ctx.before;
     R(m ? "Timeout" : (p.say ?? p.type), m ? `${3 - +m[1]} left` : "", team?.id ?? null);
   }
 
@@ -685,11 +703,11 @@ export function createFieldPlayer(root, opts = {}) {
     const st = after ? ctx.after : ctx.before;
     const side = game.sides.find((s) => s.id === st.team) ?? ctx.off;
     const snap = $("[data-fp-snap]");
-    const key = `${side.id}|${st.dd}|${st.at}`;
+    const key = `${st.none ? "" : side.id}|${st.dd}|${st.at}`;
     if (snap.dataset.k !== key) {
       snap.dataset.k = key;
       const down = /^(1st|2nd|3rd|4th) & (\d+|Goal)$/.test(st.dd ?? "");
-      snap.innerHTML = `<span class="fp-mark" style="background:${look[side.id].fill};color:${look[side.id].ink}">${esc(side.abbr)}<i class="fp-pic" style="background-image:var(--fp-pic-${esc(side.id)},none)"></i></span><b class="fp-dd"${down ? " data-sport-down" : ""}>${esc(st.dd)}</b>${st.at ? `<span class="fp-at">at ${esc(st.at)}</span>` : ""}`;
+      snap.innerHTML = `${st.none ? "" : `<span class="fp-mark" style="background:${look[side.id].fill};color:${look[side.id].ink}">${esc(side.abbr)}<i class="fp-pic" style="background-image:var(--fp-pic-${esc(side.id)},none)"></i></span>`}<b class="fp-dd"${down ? " data-sport-down" : ""}>${esc(st.dd)}</b>${st.at ? `<span class="fp-at">at ${esc(st.at)}</span>` : ""}`;
     }
     const res = $("[data-fp-result]");
     const showRes = t >= ctx.tResult && !!ctx.result;

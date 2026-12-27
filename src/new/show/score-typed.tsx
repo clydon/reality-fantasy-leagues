@@ -117,7 +117,7 @@ export function ScoreTyped({
       data-toast-floor
       role="dialog"
       aria-label="Score it"
-      className="chat-in absolute inset-x-0 bottom-0 z-30 rounded-t-[14px] bg-card px-3 pt-3 shadow-sheet [--rise:10px]"
+      className="chat-in absolute inset-x-0 bottom-0 z-30 rounded-t-[14px] bg-card px-4 pt-3 shadow-sheet [--rise:10px]"
       style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 10px)" }}
     >
       {!text.trim() ? (
