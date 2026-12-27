@@ -8,7 +8,7 @@ import { asksFor, fiveByLink, getAnswers, pasteStory, sayIt, storyAhead, storyPa
 
 // "Will we see it?" (docs/PLAN-story-games.md; src/lib/server/story.ts): an episode's yes or no's in one game.
 //   GET ?league=&episode=   the page (no episode: the one you're up to)
-//   GET ?ahead=1            { ahead }: one of the next episode's, where nobody's playing yet; null on a show that isn't a story. Only read: nothing's written, our bot isn't asked
+//   GET ?ahead=1            { ahead }: one of the next episode's, where nobody's playing yet; null on a sport. Only read: nothing's written, our bot isn't asked
 //   GET ?asks=1             what you're being asked about this season ("Rose is asking"), for Tonight
 //   GET ?run=               where your own trip to ChatGPT's got to: { state: out | in | not-found | part }
 //   POST { league, episode, do }

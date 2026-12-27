@@ -26,6 +26,8 @@ export function answerLine(t: StoryPageItem, d: Pick<StoryPage, "accounts" | "go
       return sides.length ? `${namesOf(sides.map(name))} ${t.answer === "yes" ? "saw it" : "didn’t see it"}` : "The couch settled it";
     }
     if (t.by === "people") return t.asked?.others ? "Everybody else broke the tie" : "Everybody who’s seen it says so";
+    // (Its own results said so, and there's nothing to add: the tick's enough.)
+    if (t.by === "results" || t.by === "record") return null;
     return "From ChatGPT";
   }
   if (t.none) return t.asked?.sides && !t.asked.sides.yes.length && !t.asked.sides.no.length ? "Nobody was sure, so it counts for nobody" : "You didn’t agree, so it counts for nobody";

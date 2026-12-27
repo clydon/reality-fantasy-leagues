@@ -2,9 +2,8 @@
 
 // A show's Games tab while nobody's playing anything there (docs/PLAN-play.md, "A show nobody plays yet"; the user, 2026-12-26, of Harry Potter's: "still looks bleak"): what you could play, and with
 // whom, in place of saying nobody is. It opens on the best there is for the show, in this order:
-//   a story       "Will we see it?", with one of the next episode's own questions on the show's picture. Yes or no is an answer already: it goes with them into the game
-//   played out    one kind as it would have gone for you all so far (play/surprise.tsx), where there's one to show
-//   neither       nothing led with: straight to the wall
+//   a question    "Will we see it?", with one of the next episode's own questions on the show's picture. Yes or no is an answer already: it goes with them into the game
+//   played out    one kind as it would have gone for you all so far (play/surprise.tsx), where there's one to show: under it, or first where there's nothing left to ask
 // then Start a game's own wall, as on the Games page (play/new-game.tsx). Which of those it is, is asked of what the show is and what's been played back, never of its name. Nothing here writes
 // anything or asks our bot for anything, and nothing's from past your own mark.
 
@@ -23,7 +22,7 @@ import { Btn } from "../../ui/parts";
 import { couchPeople, type ShowData } from "../use-show";
 import { LeadGround, LEAD_H, PlayHereWaiting } from "./play-here-waiting";
 
-/** The kind a story's question is of, and what it's called everywhere. */
+/** The kind that question is of, and what it's called everywhere. */
 const SEE = "see";
 const SEE_NAME = wayName(SEE) ?? BASES.find((b) => b.id === SEE)?.name ?? "";
 
@@ -81,7 +80,7 @@ export function PlayHere({ show, also, under }: { show: ShowData; also?: StartAl
   const mine = hub.data?.games ?? (hub.isError ? [] : null);
   const here = show.home?.shows.find((s) => s.seasonId === seasonId) ?? null;
   // Another to deal, while there is one: the wall's Shuffle deals it and comes up to it, as on the Games page.
-  const top = useRef<HTMLDivElement>(null);
+  const played = useRef<HTMLDivElement>(null);
   const wall = useRef<HTMLElement>(null);
   const deal = useRef<(() => void) | null>(null);
   const [deals, setDeals] = useState(false);
@@ -92,7 +91,7 @@ export function PlayHere({ show, also, under }: { show: ShowData; also?: StartAl
   }, []);
   const shuffle = useCallback(() => {
     deal.current?.();
-    top.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    played.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
   }, []);
   if (ahead.isLoading || !show.home) return <PlayHereWaiting show={show} />;
   const q = ahead.data ?? null;
@@ -110,7 +109,7 @@ export function PlayHere({ show, also, under }: { show: ShowData; also?: StartAl
     );
   const start = (says?: "yes" | "no") => openStartGame({ seasonId, couchId, ready: SEE, ...(says && q ? { said: { episode: q.episode, question: q.question, says } } : {}) });
   return (
-    <div ref={top} data-play-here={q ? "story" : "wall"} className="scroll-mt-2">
+    <div data-play-here={q ? "question" : "wall"}>
       {q ? (
         <Lead show={show} name={SEE_NAME} aside={epName(show.words, q.episode, "long")} face={q.photo} title={q.question}>
           <div className="mt-4 grid grid-cols-2 gap-1.5">
@@ -122,10 +121,13 @@ export function PlayHere({ show, also, under }: { show: ShowData; also?: StartAl
           </div>
           <MustPlate title="Play it" data-play-start end={<With show={show} />} className="mt-1.5" onClick={() => start()} />
         </Lead>
-      ) : (
-        here && canDeal(here) && <Surprise show={here} couchId={couchId} couch={show.couch?.members.length ?? 1} mine={mine} hear={hear} door={null} tight />
-      )}
+      ) : null}
       {under}
+      {here && canDeal(here) && (
+        <div ref={played} className={`scroll-mt-2 ${q ? "pt-7" : ""}`}>
+          <Surprise show={here} couchId={couchId} couch={show.couch?.members.length ?? 1} mine={mine} hear={hear} door={null} tight />
+        </div>
+      )}
       {/* (Finding one brings the pictures up under it, clear of the keyboard.) */}
       <section ref={wall} aria-label={q ? "More games" : "Every game"} className="scroll-mt-2 px-4 pt-7" onFocusCapture={(e) => (e.target as Element).matches("[data-find]") && wall.current?.scrollIntoView({ block: "start" })}>
         <div className="mb-3 flex min-h-[26px] items-center justify-between gap-3">

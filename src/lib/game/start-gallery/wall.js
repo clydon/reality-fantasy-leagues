@@ -6,9 +6,8 @@
 const { KIND_GROUPS, KIND_LINES } = require('./menu.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
-/** What people reach for first; the rest follow by group. ("Will we see it?" plays on a story alone, and there it's first: what a character does isn't in a recap, and what might happen is
- *  anybody's guess. The user, 2026-12-26.) */
-const SEASON_ORDER = ['see', 'fantasy', 'outlast', 'draft', 'pool', 'sheet', 'few', 'bank', 'traitors', 'h2h', 'seasonpred', 'lives', 'bestball', 'coop', 'cap', 'guillotine', 'hat', 'auction', 'bounty', 'teams', 'race', 'confidence', 'majority'];
+/** What people reach for first; the rest follow by group. ("Will we see it?" is any show's, and a story's first: STORY_ORDER.) */
+const SEASON_ORDER = ['fantasy', 'outlast', 'draft', 'see', 'pool', 'sheet', 'few', 'bank', 'traitors', 'h2h', 'seasonpred', 'lives', 'bestball', 'coop', 'cap', 'guillotine', 'hat', 'auction', 'bounty', 'teams', 'race', 'confidence', 'majority'];
 
 /** One night's: by what you'd say you want to do in it, the quickest first. A kind that's only itself over a few episodes (two misses, a new team halfway, first to 50) isn't here; its own
  *  page still takes it down to one. [how long it takes you before it starts, a line of its own where the season's wouldn't be so] */
@@ -19,7 +18,7 @@ const NIGHT = {
   twist: { traitors: ['5 min', 'Two have a secret'], majority: ['1 min', 'Say what they’ll say'], coop: ['1 min', 'You vs the show'], host: ['3 min', 'You ask'], teams: ['5 min', 'Split into sides'], h2hpicks: ['10 sec', 'Pick vs pick'], bounty: ['5 min', 'Vote theirs out'] },
 };
 const NIGHT_GROUPS = [['quick', 'Quick'], ['team', 'Pick people'], ['bets', 'Bets'], ['twist', 'Twists']];
-const NIGHT_ORDER = ['see', 'out', 'draft', 'few', 'sheet', 'sip', 'bank', 'traitors', 'majority', 'own', 'coop', 'overunder', 'cap', 'host', 'parlay'];
+const NIGHT_ORDER = ['out', 'see', 'draft', 'few', 'sheet', 'sip', 'bank', 'traitors', 'majority', 'own', 'coop', 'overunder', 'cap', 'host', 'parlay'];
 /** Room for a word or two more than under a small picture (menu.js KIND_LINES). */
 const LINES = { traitors: 'Two have a secret', calls: 'Who goes, who’s safe', split: 'How the jury votes', majority: 'Say what they’ll say', bank: 'Bet on anything', few: 'Fantasy points', own: 'Ask anything' };
 /** A story's: what somebody can say of an episode nobody's written up yet, then whatever goes by the things somebody's added to count on it. (Trivia is on Tonight for every other show; here it's a game too, with so

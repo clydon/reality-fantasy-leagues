@@ -25,7 +25,7 @@ type Loose = {
 };
 
 /** The first move someone can make alone in this game, or null where it needs the others first (a draft in turns, an auction), is
- *  dealt, or asks more than a tap (a budget, a ranking). `left`: how many are still in, as far as they've seen. `ahead`: one of the next episode's of a story (server/story.ts storyAhead), the
+ *  dealt, or asks more than a tap (a budget, a ranking). `left`: how many are still in, as far as they've seen. `ahead`: one of the next episode's (server/story.ts storyAhead), the
  *  first of the five a game that asks those has; without it that game has none to show yet. */
 export function firstAsk(gm: GM, spec: Spec, left: number, ahead: string | null = null): FirstAsk | null {
   // In stages, or on a card somebody else fills in each episode: nothing to answer yet.
@@ -54,10 +54,13 @@ export function firstAsk(gm: GM, spec: Spec, left: number, ahead: string | null 
 /** What's sent for an answer to it. */
 export const answerOf = (a: Extract<FirstAsk, { kind: "question" }>, value: string): Record<string, unknown> => ({ [a.id]: a.see ? { [a.ask]: value } : value });
 
-/** The order the kinds come in: a story's own, where it's a story; else one face first, then a team, a guess at the end, and ways to play they may not know. Each asks something
+/** The order the kinds come in: a story's own, where it's a story (elsewhere it waits its turn: ELSEWHERE); else one face first, then a team, a guess at the end, and ways to play they may not know. Each asks something
  *  the ones before it don't (a pool with two lives is a pool's setting). A kind that can't play here is passed over, so a show where
  *  nobody goes home still opens on a question about its own people. */
 const ORDER = ["see", "pool", "outlast", "seasonpred", "fantasy", "coop", "hat", "most", "bank", "picks", "guillotine", "majority", "sheet", "traitors", "confidence", "host", "cap", "calls"];
+
+/** Any other show's: who stays and who lasts are what those are watched for, then what else might happen. */
+const ELSEWHERE = ["pool", "outlast", "see", ...ORDER.filter((id) => !["pool", "outlast", "see"].includes(id))];
 
 /** A draft anybody can join any time: everyone picks from the whole cast, so nobody waits for a turn. The catalog's own draft is each
  *  person's alone, which needs them all there; a game made by one person before anyone's heard of it opens on this. */
@@ -85,7 +88,8 @@ export interface Ready {
  *  own kinds here last. `leaves`: somebody's sent home on it; where nobody is, none that's about who goes or who lasts, by the catalogue's own word (aboutLeaving). */
 export function readyGames(gm: Pick<GM, "BASES" | "aboutLeaving">, verdicts: Map<string, { state: string; bots?: number }>, playing: Set<string>, pg: PageFacts, leaves: boolean, left: number | null): Ready[] {
   // Two episodes to go or fewer: the end is what's left to guess.
-  const order = left != null && left <= 2 ? [...ORDER].sort((a, b) => Number(b === "seasonpred") - Number(a === "seasonpred")) : ORDER;
+  const own = pg.ctx?.story === true ? ORDER : ELSEWHERE;
+  const order = left != null && left <= 2 ? [...own].sort((a, b) => Number(b === "seasonpred") - Number(a === "seasonpred")) : own;
   const byId = new Map(gm.BASES.map((b) => [b.id, b]));
   const out: Ready[] = [];
   for (const id of order) {

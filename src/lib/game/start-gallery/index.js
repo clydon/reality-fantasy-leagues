@@ -558,8 +558,8 @@ function galleryFor(page, span) {
     if (!b.spec) return { id: b.id, state: 'needs', why: b.needs ? `Needs ${b.needs}` : 'Needs its own setup' };
     // ("Who's going home" is that one question: where nobody's voted out it would ask another under that name. The sheet has those.)
     if (b.id === 'out' && !pg.results && !pg.sport) return { id: b.id, state: 'off', why: 'Nobody goes home each episode here' };
-    // (Offered only where the season's rules say it's a story: one that never said isn't asked about its characters.)
-    if (b.id === 'see' && !(pg.ctx && pg.ctx.story === true)) return { id: b.id, state: 'off', why: "This show isn't a story" };
+    // (On any show with episodes: what might happen in the next one. A sport's are games.)
+    if (b.id === 'see' && pg.sport) return { id: b.id, state: 'off', why: "A sport's games are asked about their own way" };
     const spec = baseSpec(b, b.len === '1 episode' ? next : season, pg);
     // (Nobody in a story is scored by what they did, nor asked about: the few things recaps are sure of make no game of it, and "Began a romance: over or under 6.5 times?" of a children's story is
     //  no question. Unless somebody's added their own to count.)
@@ -2131,7 +2131,7 @@ const QUESTION_KINDS = [
   { id: 'leader', name: 'Who leads the points', answer: 'person', settle: { by: 'points', take: 'most' }, asked: 'once', points: 3 },
   { id: 'quote', name: 'Who says the title', answer: 'person', settle: { by: 'fact', fact: 'titleQuote', take: 'who' }, asked: 'each', points: 1, needs: 'facts' },
   // A story's, and a game of its own: never one more question in another (`alone`: its page is where it's answered; docs/PLAN-story-games.md).
-  { id: 'see', name: 'Will we see it?', answer: 'see', settle: { by: 'see' }, asked: 'each', closes: 'start', points: 1, needs: 'story', alone: true },
+  { id: 'see', name: 'Will we see it?', answer: 'see', settle: { by: 'see' }, asked: 'each', closes: 'start', points: 1, needs: 'episodes', alone: true },
   { id: 'trivia', name: 'Trivia on the last episode', answer: 'trivia', settle: { by: 'trivia' }, asked: 'each', points: 1, needs: 'trivia' },
   { id: 'side', name: 'Who wins the game', answer: 'side', settle: { by: 'final', take: 'winner' }, asked: 'each', points: 1, sport: true },
   { id: 'stat', name: 'Who leads a stat', answer: 'person', settle: { by: 'stat', take: 'most' }, asked: 'each', points: 2, sport: true },
@@ -2326,7 +2326,7 @@ function kindFits(k, pg) {
   if (n === 'grouped') return !!pg.grouped;
   if (n === 'votes') return !!pg.votes;
   if (n === 'trivia') return !!pg.trivia;
-  if (n === 'story') return !!(pg.ctx && pg.ctx.story);
+  if (n === 'episodes') return !pg.sport;
   if (n === 'later') return Array.isArray(pg.later) && pg.later.length > 0;
   if (n === 'roles') return !!(pg.ctx && Array.isArray(pg.ctx.roles) && pg.ctx.roles.length);
   if (n === 'calls') return !!pg.calls;

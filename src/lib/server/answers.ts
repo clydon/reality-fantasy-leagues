@@ -140,7 +140,9 @@ export interface SeeItem {
   book: boolean;
   answer: "yes" | "no" | null;
   why: string | null;
-  by: "gpt" | "couch" | "people" | "hand" | null;
+  by: "results" | "record" | "gpt" | "couch" | "people" | "hand" | null;
+  /** What it grew from, in a line, from an episode before it; null for one that fits any week. */
+  from: string | null;
   /** This game couldn't settle it: it counts for nobody. */
   none?: true;
 }
@@ -647,7 +649,7 @@ async function readFrom(h: GameHere, seasonId: string, now: Date, rows?: AnswerR
 /** An episode's yes or no as a page shows it, with whose picture it wears. */
 const seeItem = (t: Spec.SeeKeyItem, cast: { name: string; photoUrl?: string | null }[]): SeeItem => ({
   id: t.id, question: t.question ?? "", who: t.who ?? null, photo: (t.who && publicMediaSrc(cast.find((c) => c.name === t.who)?.photoUrl ?? null)) || null,
-  book: !!t.book, answer: t.answer, why: t.why ?? null, by: t.by ?? null, ...(t.none ? { none: true as const } : {}),
+  book: !!t.book, answer: t.answer, why: t.why ?? null, by: t.by ?? null, from: t.from ?? null, ...(t.none ? { none: true as const } : {}),
 });
 
 /** A13: a trivia round's key at a window (facts.trivia: the batch written after the episode before it), [] when there's none. */

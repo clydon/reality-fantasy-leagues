@@ -2841,7 +2841,7 @@ export const withMine = (d: GameQuestions, answers: Record<string, unknown>): Ga
 import type { StoryAsk, StoryPage } from "@/lib/server/story";
 import type { StoryCounts } from "@/lib/server/story-counts";
 export type { StoryAsk, StoryPage, StoryPageItem, StoryPerson } from "@/lib/server/story";
-/** One of the next episode's, where nobody's playing on it yet (server/story.ts storyAhead); null on a show that isn't a story. */
+/** One of the next episode's, where nobody's playing on it yet (server/story.ts storyAhead); null on a sport, or with nothing left to ask about. */
 export function useStoryAhead(seasonId: string) {
   return useQuery({ queryKey: ["new-design", "story-ahead", seasonId], queryFn: async () => (await get<{ ahead: import("@/lib/server/story").StoryAhead | null }>(storyUrl(seasonId, { ahead: "1" }))).ahead, enabled: !!seasonId, staleTime: 60_000, retry: 1 });
 }

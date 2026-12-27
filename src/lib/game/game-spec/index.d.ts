@@ -506,8 +506,10 @@ export interface SeeKeyItem {
   book?: boolean;
   /** A few words of why, where there are any. */
   why?: string | null;
-  /** How it was settled: by ChatGPT, by this couch, by everybody who saw it, or by hand. */
-  by?: "gpt" | "couch" | "people" | "hand" | null;
+  /** How it was settled: by the episode's results, by what we've written down of it, by ChatGPT, by this couch, by everybody who saw it, or by hand. */
+  by?: "results" | "record" | "gpt" | "couch" | "people" | "hand" | null;
+  /** What it grew from, as our record has it: from an episode before this one's. */
+  from?: string | null;
   /** This game couldn't settle it (a tie nobody broke, nobody sure): it counts for nobody. */
   none?: true;
 }

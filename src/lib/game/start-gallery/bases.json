@@ -814,10 +814,10 @@
    ],
    "plain": "5 yes or no's before each episode",
    "line": "Yes or no to five things that might happen.",
-   "about": "Before each episode, yes or no to five things that might happen in it: somebody loses their temper, somebody drinks coffee. A point for each one you get right.",
+   "about": "Before each episode, yes or no to five things that might happen in it, going by how things stand: who wins, who goes, who falls out. A point for each one you get right.",
    "effort": "5 guesses an episode",
    "len": "Season",
-   "ref": "PLAN-story-games.md: a story's own, first on a scripted show",
+   "ref": "PLAN-story-games.md: any show's, first on a scripted one",
    "spec": {
     "get": {
      "by": "none"

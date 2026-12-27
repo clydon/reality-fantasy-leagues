@@ -268,6 +268,7 @@ function Before({ d, seasonId, onClose = () => {}, inline = false }: { d: StoryP
       {card && (
         <Card item={card} art={d.art} at={step!} n={d.items.length} title="Will we see it?" ep={d.episode} onClose={() => (Object.keys(mine).length ? setStep(null) : onClose())}>
           {d.book && <BookTag />}
+          {card.from && <Since line={card.from} />}
           <div className={d.book ? "mt-3" : ""}>
             <Ask>{card.question}</Ask>
           </div>
@@ -301,6 +302,13 @@ function Before({ d, seasonId, onClose = () => {}, inline = false }: { d: StoryP
     </>
   );
 }
+/** What it's asked because of, as our own write-up of an episode you've seen has it: a reminder for whoever's forgotten. Over the question, small; left out where it'd take more than two lines. */
+const Since = ({ line }: { line: string }) =>
+  line.length > 120 ? null : (
+    <p data-story-since className="mb-2.5 text-row leading-snug text-white/80 [text-wrap:pretty]">
+      {line}
+    </p>
+  );
 /** "Rose and Mo’s are in": who's answered theirs, never what. */
 const InAlready = ({ done, className = "" }: { done: StoryPerson[]; className?: string }) => (
   <span className={`flex items-center gap-2 text-body-small font-semibold text-white/80 ${className}`}>

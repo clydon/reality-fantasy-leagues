@@ -30,6 +30,24 @@ export function settleOne(o: { yes: number; no: number; unsure: number; left: nu
   return most ? { answer: most, how: "everyone" } : { answer: "none", how: "couch" };
 }
 
+/** What a question's about, where our own results can settle it: a moment (or "out": they left), and to whom; nobody named, anybody. */
+export interface About {
+  m: string;
+  who?: string;
+}
+/** What our results say of an episode: who left (null: not in yet), and who did what (null: not every result's in). */
+export interface NightFacts {
+  out: string[] | null;
+  did: Map<string, string[]> | null;
+}
+/** What our own results say happened, or null: not in yet, or nothing they'd say. `patchy`: moments a recap often leaves out, so nobody down for one doesn't mean nobody did. */
+export function recordSays(a: About, x: NightFacts, patchy: Set<string> = new Set()): { answer: "yes" | "no"; who: string[] } | null {
+  const who = a.m === "out" ? x.out : x.did ? (x.did.get(a.m) ?? []) : null;
+  if (!who) return null;
+  if (a.who ? who.includes(a.who) : who.length) return { answer: "yes", who };
+  return patchy.has(a.m) ? null : { answer: "no", who };
+}
+
 /** "Does Snape turn up?" once it's been: "Did Snape turn up?" */
 export const pastOf = (q: string): string => q.replace(/^(does|do|is|are)\b/i, (w) => (/^do/i.test(w) ? "Did" : /^is$/i.test(w) ? "Was" : "Were"));
 

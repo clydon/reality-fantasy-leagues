@@ -4907,8 +4907,8 @@ function settleProblems(s, ctx, opts) {
     // A13: the trivia key is the season's research's (its trivia run, on in our usual): a season whose research writes none
     // (ctx.trivia false: the desk switched its trivia run off) has nothing to settle it. Unsaid, it's written.
     if (st.by === 'trivia' && ctx.trivia === false) out.push([`ask[${i}].settle`, "This season's research writes no trivia, so nothing settles it"]);
-    // docs/PLAN-story-games.md: only a show that's a story (ctx.story false: a competition, a sport, a talk show). Unsaid, it's one.
-    if (st.by === 'see' && ctx.story === false) out.push([`ask[${i}].settle`, "This show isn't a story: ask about who goes home, or a moment"]);
+    // docs/PLAN-story-games.md: any show with episodes. A sport's are games, asked about their own way (ctx.stats: what its players are counted by).
+    if (st.by === 'see' && Array.isArray(ctx.stats) && ctx.stats.length) out.push([`ask[${i}].settle`, "A sport's games are asked about their own way: who wins, a stat, the total"]);
     if (q.book && ctx.book === false) out.push([`ask[${i}].book`, "This show isn't from a book"]);
     // A13 part 2: an episode fact only where research says it reliably on the show (ctx.facts: what it returned there, the season
     // tapes' measure and the show's stored episodes: episode-facts.js ratingOf); at the bar (BAR, reliable only until the user says

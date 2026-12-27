@@ -6,6 +6,7 @@
 //              them at once it got worse (4 wrong in 16), so it isn't.
 //   makeOne    one of them alone, its transcript first: it picks one of three whole addresses, so there's nothing to write and nothing to break. It found all eight of the older shows'
 //              leftovers that could be checked.
+//   makeRecord an episode's again, from our own write-up and results of it alone, nothing looked up: the same address, and for `w` the number of the line each is in (game: PLAN-story-games.md)
 //   makeFive   write an episode's five:  ?r=<run>-<found>&q=Does_Turk_mention_food.Does_...
 //
 // `why` is asked for only where nothing later's out: once it explained an answer with something from three episodes on. Our own bot reads a reply's words and not where its links go, so for it
@@ -30,15 +31,19 @@ function makeSee({ items = [], why = false, rand = Math.random }) {
     anchors: [{ code: found, who: [] }, { code: none, who: null }],
   });
 }
+/** All of them again, of what we have on the episode ourselves and nothing else: `lines`, numbered, and the one each answer's in. */
+function makeRecord({ items = [], rand = Math.random }) {
+  return { ...makeSee({ items, why: true, rand }), see: 'record' };
+}
 /** One alone. */
 function makeOne({ item, rand = Math.random }) {
   const [yes, no, unknown] = codes(MIXED, 5, 3, rand);
   return base(rand, 'one', { questions: [{ key: item.id, of: 'episode', as: 'answer', text: tidy(item.text) }], anchors: [{ code: yes, says: 'yes' }, { code: no, says: 'no' }, { code: unknown, says: 'unknown' }] });
 }
-/** An episode's five, to be written. */
-function makeFive({ rand = Math.random } = {}) {
+/** An episode's five, to be written; `many`: how many are asked for, where more are than are kept. */
+function makeFive({ rand = Math.random, many } = {}) {
   const [found, none] = codes(MIXED, 5, 2, rand);
-  return base(rand, 'five', { questions: [{ key: 'five', of: 'episode', as: 'words' }], anchors: [{ code: found, who: [] }, { code: none, who: null }] });
+  return base(rand, 'five', { ...(many ? { many } : {}), questions: [{ key: 'five', of: 'episode', as: 'words' }], anchors: [{ code: found, who: [] }, { code: none, who: null }] });
 }
 
 const linkLine = (words, plain) => (plain ? '`THE ADDRESS` (as a line of code, not a link)' : `## [${words}](THE ADDRESS)`);
@@ -56,6 +61,7 @@ function storyQuestion(book, o) {
   const at = (a) => `${o.origin}/?r=${book.run}-${a.code}`;
   if (book.see === 'one') return oneQuestion(book, o, at);
   if (book.see === 'five') return fiveQuestion(book, o, at);
+  if (book.see === 'record') return recordQuestion(book, o, at);
   const [found, none] = [book.anchors.find((a) => a.who !== null), book.anchors.find((a) => a.who === null)];
   const [a, b = a] = book.questions;
   return [
@@ -83,6 +89,36 @@ function storyQuestion(book, o) {
     `If you can't find a page about this exact episode, the two lines are: "I couldn't find Episode ${o.episode} yet." and "${o.plain ? `\`${at(none)}\`` : `## [Tap here to go back](${at(none)})`}".`,
     '',
     'What to settle:',
+    ...book.questions.map((q) => `${q.code} = ${q.text}`),
+  ].join('\n');
+}
+/** From our own write-up and results of it, `lines`: nothing's looked up, so nothing from any other episode can come into it. */
+function recordQuestion(book, o, at) {
+  const [found] = book.anchors;
+  const [a, b = a] = book.questions;
+  return [
+    'Below is what is written down about one episode of a programme, a line each. Settle some yes-or-no questions about it from those lines and NOTHING else.',
+    '',
+    'RULES, in order of importance:',
+    ...numbered([
+      'Use only the lines. Do not search the web, and do not use anything you know about this programme or these people.',
+      "y = a line says it happened. n = a line shows it didn't: it says what happened INSTEAD, or it lists everybody who did it and they aren't there. u = the lines don't say.",
+      'What the lines leave out is u, not n. Never guess. u is a good answer.',
+    ]),
+    '',
+    'Then reply with ONLY these two lines and nothing else:',
+    'Settled.',
+    linkLine('Tap here to send the answers back', o.plain),
+    '',
+    'THE ADDRESS is made in three steps:',
+    `1. Copy this exactly: ${at(found)}`,
+    `2. Straight after it write &a= and then your answers with commas between and no spaces, each code followed by its letter, every code once. For example: &a=${a.code}y${b === a ? '' : `,${b.code}n`}`,
+    `3. Straight after that write &w= and, for each one you answered y or n, its code, an underscore, and the number of the line it's in, with a full stop between one and the next. For example: &w=${a.code}_1${b === a ? '' : `.${b.code}_2`}`,
+    '',
+    'THE LINES',
+    ...o.lines.map((l, i) => `${i + 1}. ${tidy(l)}`),
+    '',
+    'WHAT TO SETTLE',
     ...book.questions.map((q) => `${q.code} = ${q.text}`),
   ].join('\n');
 }
@@ -134,6 +170,53 @@ function fiveQuestion(book, o, at) {
 }
 
 /**
+ * The same, from our own notes and nothing else (docs/PLAN-story-games.md, "A writer that can't know"): what's been so far, every name in it changed (game/story-notes.ts notesOf), and no word of
+ * which show it is, which season, or how far on. It's asked for more than are kept, each with the line it grew from and what happens in it by its code, so code can hold it to them.
+ *   notes: { lines: [{ text }], still, gone, how, happens: [{ code, words }], story }, had: what's been asked lately, in the notes' own names
+ */
+function notesQuestion(book, notes, o) {
+  const at = (a) => `${o.origin}/?r=${book.run}-${a.code}`;
+  // (No way to say it couldn't: offered one, it took it. 2026-12-26.)
+  const found = book.anchors.find((a) => a.who !== null);
+  // (Shown with what's on the short list for any show, so the example leans on nothing in the notes.)
+  const some = notes.happens.filter((h) => !h.id).slice(0, 2);
+  const eg = (h, i) => `${i + 1}_${h.code}_Does_${notes.still[i] || 'somebody'}_${h.words.replace(/ /g, '_')}`;
+  return [
+    `Some friends follow a ${notes.story ? 'drama' : 'programme'} together, and are about to watch the next episode. Write ${book.many || 10} yes-or-no questions for them to answer first, using ONLY the notes below.`,
+    '',
+    'RULES, in order of importance:',
+    ...numbered([
+      "Use NOTHING but the notes. Do not search the web. Every name in them has been changed on purpose: do not work out what it is, and do not use anything you know. Nobody knows what happens next, and nor do you.",
+      'Each grows out of ONE numbered line: something left open, a run that could end, two people at odds, somebody in trouble.',
+      "Each asks ONE thing that might or might not happen in the NEXT episode, big enough that any write-up of it would say so. Never what's certain, never an opinion, never a thing said, worn, eaten or felt, and nothing about later on.",
+      `${notes.story ? '' : 'Most of them are about what these people are there for: who wins, who goes, who is in danger, what somebody gets or uses. No more than two are about anything else. '}About half should be things that probably WON'T happen.`,
+      'Name only people and things in the notes, and only people who are still in it. What happens must be something in the notes, or on the SHORT LIST. Different people, and different things.',
+      'Eleven words or fewer, in plain words with none left out (the, a), each starting with Does or Do.',
+      ...(o.had && o.had.length ? [`They've been asked these lately, so ask something else: ${o.had.slice(0, 15).join(' ')}`] : []),
+    ]),
+    '',
+    'Then reply with ONLY these two lines and nothing else:',
+    'Questions for the next one.',
+    linkLine('Tap here to send them back', o.plain),
+    '',
+    'THE ADDRESS is made in two steps:',
+    `1. Copy this exactly: ${at(found)}`,
+    `2. Straight after it write &q= and the questions. Each one is its line's number, an underscore, the code of what happens from the SHORT LIST (XX if it isn't on it), an underscore, then its words with an underscore for each space. One full stop between a question and the next, no question marks, and only letters, digits and underscores otherwise. For example: &q=${some.map(eg).join('.')}`,
+    '',
+    'Everything you need is here, so always write them: these are only for fun, and a guess at what might happen is all they are.',
+    '',
+    'THE NOTES',
+    `Still in it: ${notes.still.join(', ') || 'nobody named yet'}.`,
+    ...(notes.gone.length ? [`Gone: ${notes.gone.join(', ')}.`] : []),
+    ...(notes.how.length ? [`How it goes: ${notes.how.join('. ')}.`] : []),
+    ...notes.lines.map((l, i) => `${i + 1}. ${l.text}`),
+    '',
+    'THE SHORT LIST',
+    ...notes.happens.map((h) => `${h.code} = ${h.words}`),
+  ].join('\n');
+}
+
+/**
  * An address ChatGPT wrote, read back with its book, in the shape answer-codes.js readAnswer gives: { ok, found, refused, people: [], episode, why, repeats: [], story: null, problems }. Never
  * throws. `episode[id]` is 'yes', 'no' or 'unknown' (one the address lost is unknown: it's only still open); for the five, `episode.five` is their words.
  * What real replies got wrong, forgiven: a space or a line break inside it, "EP_" before the answers (or not), a letter in the wrong case.
@@ -157,7 +240,7 @@ function readStory(book, address) {
   };
   if (book.see === 'five') {
     const five = part('q').split('.').map((q) => q.replace(/[_+]+/g, ' ').trim()).filter(Boolean);
-    return five.length ? { ...out, ok: true, episode: { five: five.slice(0, 8) } } : { ...out, refused: 'part', problems: ['the address has no questions in it'] };
+    return five.length ? { ...out, ok: true, episode: { five: five.slice(0, book.many || 8) } } : { ...out, refused: 'part', problems: ['the address has no questions in it'] };
   }
   const byCode = new Map(book.questions.map((q) => [q.code, q.key]));
   const episode = Object.fromEntries(book.questions.map((q) => [q.key, 'unknown']));
@@ -183,4 +266,4 @@ function readStory(book, address) {
   return { ...out, ok: true, episode, why };
 }
 
-module.exports = { makeSee, makeOne, makeFive, storyQuestion, readStory };
+module.exports = { makeSee, makeRecord, makeOne, makeFive, storyQuestion, notesQuestion, readStory };

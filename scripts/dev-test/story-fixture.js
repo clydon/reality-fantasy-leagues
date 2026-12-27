@@ -1,11 +1,13 @@
 // Dev-only: a story's season to play "Will we see it?" on (docs/PLAN-story-games.md): ZT Clinic, a made-up hospital comedy with a scripted show's rules (the library's Scrubs), eight people in
 // it, eight episodes a week apart with the first `aired` of them out; a couch of three (ada, who starts games, rose and mo), a fourth on another couch (lee), all following it from the start.
 //
-//   node scripts/dev-test/story-fixture.js up [--aired=4] [--season=<an existing season's id>] [--told] [--old]     create it (or put the people on that season), print the logins
+//   node scripts/dev-test/story-fixture.js up [--aired=4] [--season=<an existing season's id>] [--told] [--old] [--contest]     create it (or put the people on that season), print the logins
 //   node scripts/dev-test/story-fixture.js down                                                      remove every row it made
 //
 // `--told`: every episode that's out has a title and a write-up, and results; Ellie and Turner got together in Episode 2, and Nora was written out in Episode 3. `--old`: that, and its rules as our AI wrote them before a story kept only what
 // recaps can be trusted with (PLAN-story-games.md, "What a story keeps of its people"): eight small moments more, compiled in, and results that have them.
+// `--contest`: ZT Isle in its place, a made-up competition with a vote every episode (Survivor's own rules as our blocks have them), ten people on two teams, eight episodes; every one that's out is
+// written up and has its results.
 //
 // Also a module: `const { up, down, PASSWORD, username } = require("./story-fixture")`; up resolves { seasonId, couchId, otherCouch, users }. Keyed on zt-st- slugs and zt_st_ usernames, so
 // down can't touch real data. Refuses a database that isn't on this PC.
@@ -36,6 +38,16 @@ const STORY = [
   ["The Fire Drill", "J.B. tells the truth", "J.B. tells Dr. Cobb who really broke the scanner. Turner stops talking to him."],
   ["ZT AHEAD FIVE", "ZT AHEAD FIVE", "ZT AHEAD FIVE Ellie leaves Turner."], ["ZT AHEAD SIX", "ZT AHEAD SIX", "ZT AHEAD SIX The Porter was a doctor all along."],
 ];
+/** ZT Isle's: who's in it, by team, and its episodes: the write-up, who went, and (who, what) of the rest, by the moments' ids in its rules. Nobody in it is anybody. */
+const ISLE_CAST = [["Sam Orr", "Orla"], ["Rose Quill", "Orla"], ["Kim Dale", "Orla"], ["Dev Marsh", "Orla"], ["Ana Pell", "Orla"], ["Mo Finch", "Tarn"], ["Lou Tran", "Tarn"], ["Jo Beck", "Tarn"], ["Vic Hale", "Tarn"], ["Bea Lund", "Tarn"]];
+const ISLE = [
+  ["Ashore", "Jo is first to go", "Orla won the first challenge at Zeal Cove. Mo argued with Jo about the shelter, and Tarn voted Jo out.", "Jo Beck", ["Rose Quill", "advantagesGot"]],
+  ["The Long Swim", "Vic pays for a bad guess", "Tarn lost again. Vic told Lou he had an idol when he didn't, and Lou told everybody. Rose found another clue on the rocks.", "Vic Hale", ["Rose Quill", "exileWent"], ["Lou Tran", "advantagesGot"]],
+  ["Salt", "Kim sides against Dev", "Orla lost its first challenge, and Kim promised Sam she'd vote with him. Dev found out. Ana was voted out, and Dev stopped talking to Kim.", "Ana Pell", ["Mo Finch", "rewardChallengeWon"], ["Dev Marsh", "tribalCouncilSurvivedVotes"]],
+  ["Low Tide", "Lou plays an idol for nothing", "Tarn lost, and Lou played an idol nobody had voted against. Bea was voted out.", "Bea Lund", ["Lou Tran", "advantagesPlayed"], ["Kim Dale", "advantagesGot"]],
+  ["One Fire", "ZT AHEAD FIVE", "ZT AHEAD FIVE Dev won immunity and Sam was voted out.", "Sam Orr", ["Dev Marsh", "immunityChallengeWon"]], ["Six", "ZT AHEAD SIX", "ZT AHEAD SIX Dev won immunity again and Lou was voted out.", "Lou Tran", ["Dev Marsh", "immunityChallengeWon"]],
+  ["Seven", "ZT AHEAD SEVEN", "ZT AHEAD SEVEN Rose won immunity and Kim was voted out.", "Kim Dale", ["Rose Quill", "immunityChallengeWon"]], ["Eight", "ZT AHEAD EIGHT", "ZT AHEAD EIGHT Mo beat Rose and Dev.", null],
+];
 /** What our AI had a story count, and who it said did it. */
 const OLD_MOMENTS = [
   ["patientSaved", "Saved a patient", "eachTime"], ["medicalMistake", "Made a medical mistake", "eachTime"], ["characterInDangerSurvives", "Was in danger and survived", "yesNo"], ["secretDiscovered", "Discovered a secret", "eachTime"],
@@ -61,7 +73,7 @@ async function down(pool) {
   await pool.query('DELETE FROM "user" WHERE id = ANY($1::text[])', [ids]);
 }
 
-async function up(pool, { aired = 4, episodes = 8, season = null, old = false, told = old } = {}) {
+async function up(pool, { aired = 4, episodes = 8, season = null, old = false, told = old, contest = false } = {}) {
   local();
   await down(pool);
   const { hashPassword } = await import("better-auth/crypto");
@@ -77,34 +89,37 @@ async function up(pool, { aired = 4, episodes = 8, season = null, old = false, t
   await pool.query("INSERT INTO user_settings (user_id) SELECT unnest($1::text[]) ON CONFLICT DO NOTHING", [Object.values(users)]);
   let seasonId = season;
   if (!seasonId) {
-    const blocks = { ...templateBlocks({ from: "library", id: "scrubs" }), show: "ZT Clinic" };
-    if (blocks.start !== "scripted") throw new Error("the library's Scrubs isn't a story any more");
+    const NAME = contest ? "ZT Isle" : "ZT Clinic";
+    const blocks = { ...templateBlocks(contest ? { from: "builtin", id: "survivor" } : { from: "library", id: "scrubs" }), show: NAME };
+    if (!contest && blocks.start !== "scripted") throw new Error("the library's Scrubs isn't a story any more");
     if (old) Object.assign(blocks, { customMoments: [...OLD_MOMENTS, ...blocks.customMoments.map((m) => ({ ...m }))], points: undefined, watchFor: undefined });
     if (old) for (const k of ["points", "watchFor"]) delete blocks[k];
-    const { data, problems } = compileRulebook(old ? { ...blocks, everything: true } : blocks, { aliases: {}, reader: "research", base: null, phaseStarts: {}, id: "made-zt-st-clinic" });
+    const { data, problems } = compileRulebook(old ? { ...blocks, everything: true } : blocks, { aliases: {}, reader: "research", base: null, phaseStarts: {}, id: contest ? "made-zt-st-isle" : "made-zt-st-clinic" });
     if (problems.length) throw new Error(problems[0]);
-    await pool.query("INSERT INTO show_formats (id, name, status, proposal, data, created_by) VALUES ($1, 'ZT Clinic', 'approved', '{}'::jsonb, $2, $3) ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data", [data.id, JSON.stringify(data), users.ada]);
-    const show = await one("INSERT INTO shows (slug, name, kind, format, castaway_term, tribe_term, set_up_at, created_by) VALUES ($1, 'ZT Clinic', 'series', $2, 'Character', 'Group', now(), $3) RETURNING id", [SLUG, data.id, users.ada]);
+    await pool.query("INSERT INTO show_formats (id, name, status, proposal, data, created_by) VALUES ($1, $4, 'approved', '{}'::jsonb, $2, $3) ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data", [data.id, JSON.stringify(data), users.ada, NAME]);
+    const show = await one("INSERT INTO shows (slug, name, kind, format, castaway_term, tribe_term, set_up_at, created_by) VALUES ($1, $4, $5, $2, $6, $7, now(), $3) RETURNING id", [contest ? "zt-st-isle" : SLUG, data.id, users.ada, NAME, contest ? "competition" : "series", contest ? "Castaway" : "Character", contest ? "Tribe" : "Group"]);
     // Weekly at 8 PM Eastern, the last one out two days ago.
     const at = (n) => new Date(Date.now() - 2 * 86_400_000 + (n - aired) * 7 * 86_400_000);
     seasonId = (
       await one(
         `INSERT INTO show_seasons (show_id, season_number, status, premiere_date, air_time, air_tz, episode_minutes, episode_count, cast_size, cast_approved_at, cast_locked_at, bot_research_on)
          VALUES ($1, 1, $2, $3, '20:00', 'America/New_York', 30, $4, $5, now(), now(), false) RETURNING id`,
-        [show.id, aired >= episodes ? "completed" : "airing", at(1).toISOString().slice(0, 10), episodes, CAST.length]
+        [show.id, aired >= episodes ? "completed" : "airing", at(1).toISOString().slice(0, 10), episodes, contest ? ISLE_CAST.length : CAST.length]
       )
     ).id;
     for (let n = 1; n <= episodes; n++) {
-      const [title, headline, summary] = (told && STORY[n - 1]) || [];
+      const [title, headline, summary] = (contest ? ISLE[n - 1] : told && STORY[n - 1]) || [];
       const out = n <= aired && !!summary;
       await pool.query("INSERT INTO season_episodes (season_id, number, air_at, title, headline, summary, summary_at) VALUES ($1, $2, $3, $4, $5, $6, CASE WHEN $6::text IS NULL THEN NULL ELSE now() END)", [seasonId, n, at(n).toISOString(), title ?? null, out ? headline : null, out ? summary : null]);
     }
-    const did = [...(told ? STORY : []).flatMap(([, , , ...of], i) => of.map(([kind, name, what]) => [i + 1, kind, name, what, null])), ...(old ? OLD_RESULTS.map(([n, name, what, times]) => [n, "event", name, what, times]) : [])].filter(([n]) => n <= aired);
+    const isle = ISLE.flatMap(([, , , out, ...of], i) => [...(out ? [[i + 1, "elimination", out, "Voted out", null]] : []), ...of.map(([name, what]) => [i + 1, "event", name, what, null])]);
+    const did = contest ? isle.filter(([n]) => n <= aired) : [...(told ? STORY : []).flatMap(([, , , ...of], i) => of.map(([kind, name, what]) => [i + 1, kind, name, what, null])), ...(old ? OLD_RESULTS.map(([n, name, what, times]) => [n, "event", name, what, times]) : [])].filter(([n]) => n <= aired);
     for (const [n, kind, name, what, times] of did)
       await pool.query("INSERT INTO season_decisions (season_id, episode_number, kind, castaway_name, method, event_type, units, confidence, from_research, status, fact_status, decided_at) VALUES ($1, $2, $3, $4, $5, $6, $7, 'high', true, 'accepted', 'canonical', now())", [seasonId, n, kind, name, kind === "elimination" ? what : "", kind === "event" ? what : "", times]);
-    const book = await createRulebook(pool, { name: "ZT Clinic 1", kind: "series", ownerKind: "season", seasonId, isTemplate: false, status: "in_force", parentKind: "none", reader: "research", blocks, compiled: data, compiledSource: "blocks", base: null, reviewStatus: "reviewed", createdBy: users.ada });
+    const book = await createRulebook(pool, { name: `${NAME} 1`, kind: contest ? "competition" : "series", ownerKind: "season", seasonId, isTemplate: false, status: "in_force", parentKind: "none", reader: "research", blocks, compiled: data, compiledSource: "blocks", base: null, reviewStatus: "reviewed", createdBy: users.ada });
     await pool.query("UPDATE show_seasons SET rulebook_id = $2, rulebook_live = true WHERE id = $1", [seasonId, book.id]);
-    for (const [i, [name, goesBy]] of CAST.entries()) await pool.query("INSERT INTO season_cast (season_id, name, goes_by, sort_order, bio) VALUES ($1, $2, $3, $4, $5)", [seasonId, name, goesBy, i, JSON.stringify({ playedBy: PLAYED_BY[i] })]);
+    for (const [i, [name, tribe]] of (contest ? ISLE_CAST : []).entries()) await pool.query("INSERT INTO season_cast (season_id, name, tribe_name, sort_order) VALUES ($1, $2, $3, $4)", [seasonId, name, tribe, i]);
+    for (const [i, [name, goesBy]] of (contest ? [] : CAST).entries()) await pool.query("INSERT INTO season_cast (season_id, name, goes_by, sort_order, bio) VALUES ($1, $2, $3, $4, $5)", [seasonId, name, goesBy, i, JSON.stringify({ playedBy: PLAYED_BY[i] })]);
   }
   const couch = async (name, who) => {
     const c = await one("INSERT INTO couches (name, created_by) VALUES ($1, $2) RETURNING id", [name, users[who[0]]]);
@@ -123,7 +138,7 @@ if (require.main === module) {
   const [, , cmd, ...rest] = process.argv;
   const opt = (k) => rest.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
   const pool = new Pool({ connectionString: DB });
-  (cmd === "down" ? down(pool).then(() => console.log("down")) : up(pool, { ...(opt("aired") ? { aired: Number(opt("aired")) } : {}), ...(opt("season") ? { season: opt("season") } : {}), old: rest.includes("--old"), ...(rest.includes("--told") ? { told: true } : {}) }).then((x) => console.log(JSON.stringify({ ...x, password: PASSWORD, sign: PEOPLE.map(username) }, null, 1))))
+  (cmd === "down" ? down(pool).then(() => console.log("down")) : up(pool, { ...(opt("aired") ? { aired: Number(opt("aired")) } : {}), ...(opt("season") ? { season: opt("season") } : {}), old: rest.includes("--old"), contest: rest.includes("--contest"), ...(rest.includes("--told") ? { told: true } : {}) }).then((x) => console.log(JSON.stringify({ ...x, password: PASSWORD, sign: PEOPLE.map(username) }, null, 1))))
     .catch((e) => { console.error(e); process.exitCode = 1; })
     .finally(() => pool.end());
 }
