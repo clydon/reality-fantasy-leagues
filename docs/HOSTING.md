@@ -1236,6 +1236,12 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **December 27 5:46 PM ET, on the user's word ("Link previews: good to go live as shown? Yes"; `9880295d3`, branch `release-551`, no migration): release 5.48, a link to a room says which game it is, the landing pages' phones play the new card, and four loose ends.** 1,825 of 1,829 tests naming what changed pass, 4 skipped.
+  - **In this order:** the room Worker 5:27 PM (`8c2b645a`, 1.9 MB bigger: a game's picture and which game some letters are, told only to this server), the app 5:45 PM, the Caddyfile 5:46 PM (`caddy.sh --go`). Tried on the live site with a room opened for that night's game: a chat gets its title and picture, a tap gets the page as before, letters nobody has get /play's.
+  - **What it asks of this machine:** nothing for a tap; for a chat reading a link, one small ask of the Worker, a second and a half at most.
+  - **Home's and the league's live rows** ask again at once when somebody comes back after a while; a league's Games tab cards make their own 15-second read.
+  - **The pictures in /play's phones and the front page's changed** (`~/.gys/front-page`): a release from before `phones-2` won't build on this PC any more.
+  - **The way back:** rollback.sh, one step to 5.47; the Worker and the Caddyfile can stay.
 - **December 27, about 4:55 PM ET, under the same word (`8a0d0d2d2`, branch `release-550`, no migration, no Worker): release 5.47, a couch's own calls by the rooms' rules.** 303 of 304 tests naming what changed pass, 1 skipped; the whole set once before the last change, 5,921 of 5,927 (one failed and is put right, 5 skipped).
   - **Old nights can't move:** a couch's call from before 6:30 PM ET on December 27 goes for ever by the rule it was made under (`COUCH_FAIR_FROM`, src/lib/sports/call-fair.ts). Tried on 277 real games with made-up answers: nothing moved in any; without the start, 65 would have.
   - **The letter that confirms an email is good for three days,** not an hour. Google sign-in is whole and still hidden without its keys.

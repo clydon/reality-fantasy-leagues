@@ -17,9 +17,11 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = release 5.47, 8a0d0d2d2, December 27, 2026, about 4:55 PM ET)
+## Live (production = release 5.48, 9880295d3, December 27, 2026, 5:45 PM ET)
 
 Newest first. The plan or archive section named holds the detail.
+- **A link to a room says which game it is: live since 5.48, December 27** (branch `lobby-codes`; `rooms/src/card.ts`, `scripts/play/link-cards.js`; [RELEASE-ROOMS.md](RELEASE-ROOMS.md)). The user: "Want to make sure the preview looks good too ... And the link preview will be relevant". Two teams by name, letters and colour, never a score or a name; /play's own shows the new question card.
+- **The landing pages' phones play the new card: live since 5.48, December 27** (branch `phones-2`). The user: "Make sure we update the landing page graphics with our updated controls."
 - **Making an account, for somebody in their seventies on their own: live since 5.45, December 27** (branch `username`; `src/new/welcome/you.tsx`, `username-field.tsx`, `email-field.tsx`). The user: "I feel like name confuses people on signup, it should be username"; "password creation confirmation and reveal". One name, what friends see and what you sign in with. The password shows as it's made; hidden, it's asked for twice. A slip in an email is asked about ("gmail.com?"). A sign-in that's refused leads to a new password, sent to the email they typed. Settings and the desk say when an email isn't confirmed, and it can be put right.
   - *To know:* Google comes first on both pages the day its keys are in.
 - **A minute to answer, a call the game spoils called off, and the count to the next: live in rooms and alone since 5.44, on a couch since 5.47 (its calls from 6:30 PM ET on), December 27** (branch `calls-minute`). The user: "we need some extra time to answer. A minute is probably fine. If something in the game causes the call to be invalid it should be closed, refunded and a new one created"; "if there was an in game countdown for the next lobby prediction that could be nice".
