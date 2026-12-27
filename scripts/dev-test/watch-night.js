@@ -246,9 +246,12 @@ class Real {
     await this.there('[data-offer="live"]', 20_000);
     await wait(900);
     await this.frame("opened gameyourshow.com/play");
-    await this.type("[data-name]", this.p.name);
-    await this.frame("typed their name");
     await this.press('[data-bar="start-one"]');
+    if (await this.there('[data-page="who"]', 3_000)) {
+      await this.type("[data-name]", this.p.name);
+      await this.frame("typed their name");
+      await this.press('[data-bar="who-go"]');
+    }
     await this.there("[data-watching]");
     await wait(1_200);
     await this.frame("tapped Watch along with your friends");

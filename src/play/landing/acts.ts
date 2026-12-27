@@ -26,20 +26,30 @@ export interface Scene {
   /** The two teams' colours, away first. */
   colours: [string, string];
   moments: Moment[];
+  /** The one that's up for somebody who's asked for less motion. */
+  best: number;
   /** Everybody's answer to what's asked on it, if anything is: from which moment each has said, and from which it's come. */
   asked?: { says: Record<Who, 0 | 1>; answers: [string, string]; right: 0 | 1; from: Record<Who, number>; came: number };
 }
 export const SCENES: Record<League, Scene> = {
   nfl: {
-    screen: "nfl", league: "nfl", colours: ["fc4c02", "4b5160"],
+    screen: "nfl", league: "nfl", colours: ["fc4c02", "4b5160"], best: 4,
     moments: [{ state: 0, ms: 1400 }, { state: 0, ms: 420, tap: true }, { state: 1, ms: 800 }, { state: 2, ms: 1600 }, { state: 3, ms: 1700 }, { state: 4, ms: 900, say: ["sam", "CALLED IT"] }, { state: 5, ms: 900, say: ["maya", "nooo"] }, { state: 6, ms: 1100 }],
     asked: { says: { you: 0, dev: 0, sam: 0, maya: 1, riley: 1 }, answers: ["Yes", "No"], right: 0, from: { you: 2, dev: 2, maya: 2, sam: 3, riley: 3 }, came: 4 },
   },
-  nba: { screen: "nba", league: "nba", colours: ["860038", "1d428a"], moments: [{ state: 0, ms: 1900, say: ["dev", "foul. foul! FOUL"] }, { state: 1, ms: 1600 }, { state: 2, ms: 1500, say: ["sam", "from THERE?"] }, { state: 2, ms: 1500, say: ["maya", "I can’t look"] }] },
-  mlb: { screen: "mlb", league: "mlb", colours: ["bd3039", "003087"], moments: [{ state: 0, ms: 1900, say: ["maya", "two on. I feel sick"] }, { state: 1, ms: 1600 }, { state: 2, ms: 1500, say: ["dev", "BACK. BACK. GONE"] }, { state: 2, ms: 1500, say: ["maya", "I have to sit down"] }] },
-  nhl: { screen: "nhl", league: "nhl", colours: ["ce1126", "0f6a7a"], moments: [{ state: 0, ms: 1900, say: ["maya", "SHOOT IT"] }, { state: 1, ms: 1600 }, { state: 2, ms: 1500, say: ["maya", "HE SHOT IT"] }, { state: 2, ms: 1500, say: ["sam", "HOW did that go in"] }] },
+  nba: { screen: "nba", league: "nba", colours: ["860038", "1d428a"], best: 2, moments: [{ state: 0, ms: 1900, say: ["dev", "foul. foul! FOUL"] }, { state: 1, ms: 1600 }, { state: 2, ms: 1500, say: ["sam", "from THERE?"] }, { state: 2, ms: 1500, say: ["maya", "I can’t look"] }] },
+  mlb: { screen: "mlb", league: "mlb", colours: ["bd3039", "003087"], best: 2, moments: [{ state: 0, ms: 1900, say: ["maya", "two on. I feel sick"] }, { state: 1, ms: 1600 }, { state: 2, ms: 1500, say: ["dev", "BACK. BACK. GONE"] }, { state: 2, ms: 1500, say: ["maya", "I have to sit down"] }] },
+  nhl: { screen: "nhl", league: "nhl", colours: ["ce1126", "0f6a7a"], best: 2, moments: [{ state: 0, ms: 1900, say: ["maya", "SHOOT IT"] }, { state: 1, ms: 1600 }, { state: 2, ms: 1500, say: ["maya", "HE SHOT IT"] }, { state: 2, ms: 1500, say: ["sam", "HOW did that go in"] }] },
 };
 export const ORDER: League[] = ["nfl", "nba", "mlb", "nhl"];
+/** When each is played, by month and day (a season over New Year's ends before it starts). */
+const PLAYED: Record<League, [from: number, to: number]> = { nfl: [801, 215], nba: [1015, 620], mlb: [320, 1105], nhl: [1001, 625] };
+/** The four of them, those being played first: the NFL whenever it is. */
+export function inSeason(day: Date): League[] {
+  const at = (day.getMonth() + 1) * 100 + day.getDate();
+  const on = (l: League) => (([a, b]) => (a < b ? at >= a && at <= b : at >= a || at <= b))(PLAYED[l]);
+  return [...ORDER.filter(on), ...ORDER.filter((l) => !on(l))];
+}
 
 export interface ShowAct {
   key: string;

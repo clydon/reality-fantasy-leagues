@@ -121,7 +121,7 @@ const inPage = ({ hooks, size }) => {
     if (/^(INPUT|TEXTAREA)$/.test(e.tagName)) {
       const p = getComputedStyle(e, "::placeholder");
       node.s = { ...node.s, display: "flex", "align-items": "center" };
-      node.c = [{ k: "box", h: [], s: e.value ? {} : { color: p.color }, c: [{ k: "text", t: e.value || e.placeholder }] }];
+      node.c = [{ k: "box", h: [], s: e.value ? {} : { color: p.color, ...(p.fontSize !== s.fontSize && { "font-size": p.fontSize }) }, c: [{ k: "text", t: e.value || e.placeholder }] }];
       return node;
     }
     for (const k of e.childNodes) {
@@ -142,7 +142,13 @@ const inPage = ({ hooks, size }) => {
     delete node.after;
     // Scrolled: what's in it stands that much higher.
     const first = node.c.find((x) => x.k === "box" && !/absolute/.test(x.s.position ?? ""));
-    if (e.scrollTop > 0 && first && e !== document.body) first.s["margin-top"] = `${(parseFloat(first.s["margin-top"]) || 0) - e.scrollTop}px`;
+    if (e.scrollTop > 0 && first && e !== document.body) {
+      const own = parseFloat(first.s["margin-top"]) || 0;
+      first.s["margin-top"] = `${own - e.scrollTop}px`;
+      // (But for one that sticks to the top of it, which is where it's stuck.)
+      const stuck = [...e.children].find((x) => getComputedStyle(x).display !== "none");
+      if (stuck && getComputedStyle(stuck).position === "sticky") first.s.top = px(`${stuck.getBoundingClientRect().top - b.top - parseFloat(s.borderTopWidth) - parseFloat(s.paddingTop) - own + e.scrollTop}px`);
+    }
     if (e.scrollLeft > 0 && first) first.s["margin-left"] = `${(parseFloat(first.s["margin-left"]) || 0) - e.scrollLeft}px`;
     return node;
   }

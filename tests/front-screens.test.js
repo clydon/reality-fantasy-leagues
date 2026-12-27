@@ -6,11 +6,14 @@ const assert = require("node:assert");
 const fs = require("fs");
 const path = require("path");
 const DIR = path.join(__dirname, "..", "src", "front2", "kit", "screens");
+/** And the two phones on the door of /play (src/play/landing), which are kept to the same. */
+const DOOR = path.join(__dirname, "..", "src", "play", "landing");
+const door = fs.readdirSync(path.join(DOOR, "screens")).map((f) => [`door ${f}`, JSON.parse(fs.readFileSync(path.join(DOOR, "screens", f), "utf8"))]);
 const screens = fs.readdirSync(DIR).filter((f) => f.endsWith(".json")).map((f) => [f, JSON.parse(fs.readFileSync(path.join(DIR, f), "utf8"))]);
 /** (A phone's first state is whole, or what's different from the first of the one it's `base`d on.) */
 const htmlOf = (s) => [...s.drawings, ...Object.values(s.phones).flatMap((l) => l.flatMap((x) => (typeof x === "string" ? [x] : x.map(([, h]) => h))))];
 
-for (const [f, s] of screens) {
+for (const [f, s] of [...screens, ...door]) {
   const html = htmlOf(s).join("\n");
   const all = `${html}\n${s.css}`;
   test(`${f}: only boxes, pictures and drawings`, () => {
@@ -18,13 +21,13 @@ for (const [f, s] of screens) {
     for (const t of ["a", "script", "style", "iframe", "input", "button", "form", "link", "meta", "video", "object", "foreignObject", "use"]) assert.ok(!tags.has(t), `a <${t}>`);
     const names = new Set([...html.matchAll(/ ([a-zA-Z:-]+)="/g)].map((m) => m[1]));
     for (const n of names) assert.ok(!/^(on|data-|aria-)|^(href|xlink:href|name|title|role|tabindex|srcset)$/.test(n), `an attribute called ${n}`);
-    for (const m of html.matchAll(/ id="([^"]*)"/g)) assert.match(m[1], /^[a-z]_g\d+$/, "a drawing's own name, made here");
+    for (const m of html.matchAll(/ id="([^"]*)"/g)) assert.match(m[1], /^[a-z]\w*_g\d+$/, "a drawing's own name, made here");
   });
   test(`${f}: no address, key or account`, () => {
     assert.ok(!/https?:|localhost|127\.0\.0|javascript:|data:/i.test(all), "an address");
     assert.ok(!/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}/i.test(all), "an id");
     assert.ok(!/zt[_-]|@[\w.]+\.\w/i.test(all), "a name from the fixture, or an email");
-    for (const m of html.matchAll(/(?:src="|url\()([^")]+)/g)) assert.match(m[1], /^(a\/[\w./-]+\.(svg|webp)|#[a-z]_g\d+)$/, "a picture that isn't the front page's");
+    for (const m of html.matchAll(/(?:src="|url\()([^")]+)/g)) assert.match(m[1], /^(a\/[\w./-]+\.(svg|webp)|#[a-z]\w*_g\d+)$/, "a picture that isn't the front page's");
   });
   test(`${f}: nothing of a page that's under what's shown`, () => {
     // (The show's own tabs are on every page of it, and on nothing that's over one: with a watch along up, there are none.)
@@ -44,6 +47,19 @@ test("the party: no player's name; and whoever's reading is You on everybody's p
     assert.ok(!/\bAlex\b/.test(html), f);
     assert.equal(typeof s.phones[s.base][0], "string");
   }
+});
+test("the door's phones: no player's name, nobody but the page's own five, and every picture on its list", () => {
+  const { files } = JSON.parse(fs.readFileSync(path.join(DOOR, "pictures.json"), "utf8"));
+  for (const [f, s] of door) {
+    const html = htmlOf(s).join("\n");
+    assert.ok(!/\bAlex\b/.test(html), f);
+    if (/nfl|nba|mlb|nhl/.test(f)) assert.ok(!/>[^<]*\b[A-Z]\.\s?[A-Z][a-z]+/.test(html), f);
+    for (const [x] of `${html}${s.css}`.matchAll(/\ba\/ph\/[\w-]+\.\w+/g)) assert.ok(files[x], `${f} asks for ${x}`);
+  }
+});
+test("the four sports: football first from August to its final, and whoever's playing first after it", () => {
+  const { inSeason } = require("jiti")(__filename)("../src/play/landing/acts.ts");
+  for (const [day, first] of [["2026-12-27", "nfl,nba,nhl,mlb"], ["2027-02-10", "nfl,nba,nhl,mlb"], ["2027-03-01", "nba,nhl,nfl,mlb"], ["2027-07-10", "mlb,nfl,nba,nhl"], ["2027-09-10", "nfl,mlb,nba,nhl"], ["2026-10-20", "nfl,nba,mlb,nhl"]]) assert.equal(inSeason(new Date(`${day}T12:00:00`)).join(), first, day);
 });
 test("the first shows anybody sees are the kind the app's best at", async () => {
   const { lineup, scripted } = await import("../src/front2/yours/lead.js");

@@ -33,7 +33,7 @@ export const Way = ({ here }: { here: boolean }) => (
 /** The top of every door. Whose it is leads to the front page: somebody a search brought here has never seen it. */
 export const Top = ({ here }: { here: boolean }) => (
   <header className="flex items-center justify-between px-4 pt-[calc(12px+env(safe-area-inset-top,0px))]">
-    <a href="/" aria-label="Game Your Show" className="nd-press flex h-11 origin-left scale-[.86] items-center focus-visible:outline-2 focus-visible:outline-white">
+    <a href="/" aria-label="Game Your Show" className="nd-press -my-1 flex h-[52px] origin-left scale-[.86] items-center focus-visible:outline-2 focus-visible:outline-white">
       <Wordmark />
     </a>
     <Way here={here} />
@@ -53,7 +53,7 @@ export const Foot = () => (
     <p>{SMALL.apartPlay} Scores and photos from ESPN.</p>
     <p className="-my-2 flex flex-wrap gap-x-5">
       {[["/", "Make a game of any show"], ["/about", "About"]].map(([to, say]) => (
-        <a key={to} href={to} className="inline-flex min-h-11 items-center font-bold text-white underline underline-offset-[3px]">
+        <a key={to} href={to} className="inline-flex min-h-11 min-w-11 items-center font-bold text-white underline underline-offset-[3px]">
           {say}
         </a>
       ))}

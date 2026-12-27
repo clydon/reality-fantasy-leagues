@@ -6,6 +6,7 @@
 //
 //   node scripts/play/build.js [--out=.play] [--base=/play/] [--front]     (--base: where it'll be, a slash at both ends)
 //   --front: the front page too, while it's off (FRONT_PAGE, below): to look at, or for check-front.js
+//   --look=A, B or C: with that one of the door's three looks (src/play/landing), till one's picked
 //   --report: what's in the code, biggest first;  --plain: its names left as they are, to find what threw
 //   --rooms=<address>: where the rooms are, for a copy on this PC (http://localhost:8787); ROOMS below for the real ones
 //   --site=<address>: where the app is beside it, for a copy on this PC (http://localhost:3141)
@@ -67,7 +68,7 @@ const ours = {
       if (to.errors.length) return to;
       if (NOTHING.includes(to.path)) return { path: to.path, namespace: "nothing", sideEffects: false };
       const instead = INSTEAD.get(to.path);
-      return { ...to, path: instead && instead !== a.importer ? instead : to.path, sideEffects: path.basename(to.path) === "main.tsx" };
+      return { ...to, path: instead && instead !== a.importer ? instead : to.path, sideEffects: ["main.tsx", "came-from.ts"].includes(path.basename(to.path)) };
     });
     b.onLoad({ filter: /./, namespace: "nothing" }, () => ({ contents: "module.exports = {};" }));
     if (FAST !== 1)
@@ -88,7 +89,7 @@ const common = {
   absWorkingDir: ROOT,
   tsconfig: path.join(ROOT, "tsconfig.json"),
   jsx: "automatic",
-  define: { "process.env.NODE_ENV": '"production"', __BASE__: JSON.stringify(BASE) },
+  define: { "process.env.NODE_ENV": '"production"', __BASE__: JSON.stringify(BASE), __LOOK__: JSON.stringify(arg("look", "")) },
   plugins: [ours],
   logLevel: "warning",
   legalComments: "none",
@@ -309,11 +310,9 @@ async function showPictures() {
     await sharp(path.join(from, `${k}.near.s.webp`)).resize({ height: 520 }).webp({ quality: 74 }).toFile(path.join(to, `${k}-near.webp`));
     await sharp(path.join(from, `${k}.far.webp`)).resize({ height: 460 }).webp({ quality: 62 }).toFile(path.join(to, `${k}-far.webp`));
   }
-  // And what's in the phones there (src/play/landing/screens): from where they were just made (scripts/front/screens.js), else from beside the front page's.
-  const screens = path.join(PLAY, "landing", "screens");
-  const named = new Set(fs.readdirSync(screens).flatMap((f) => [...fs.readFileSync(path.join(screens, f), "utf8").matchAll(/\ba\/ph\/([\w-]+\.\w+)/g)].map((m) => m[1])));
+  // And what's in the phones there (scripts/front/screens.js door-<what>, then scripts/front/live.js pack-door), each held to its list.
   fs.mkdirSync(path.join(OUT, "a", "ph"), { recursive: true });
-  for (const f of named) fs.copyFileSync([path.join(ROOT, ".ui-atlas", "front2", "a", "ph", f), path.join(from, "ph", f)].find((x) => fs.existsSync(x)) ?? path.join(from, "ph", f), path.join(OUT, "a", "ph", f));
+  for (const [f, buf] of require("../front/live").doorFiles()) fs.writeFileSync(path.join(OUT, f), buf);
 }
 
 /** Nothing else of the app's is asked for from here, so nothing here may know how: no other route of ours by name, and no file of the server's or an account's. */

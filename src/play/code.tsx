@@ -26,6 +26,14 @@ export function useCode(base: string): { code: string; setCode: (x: string) => v
       on = false;
     };
   }, [base, code, tries]);
+  // No signal: looked for again once there is one, as it says.
+  const lost = found?.code === code && !!found.look && "why" in found.look && found.look.why === "signal";
+  useEffect(() => {
+    if (!lost) return;
+    const again = () => setTries((n) => n + 1);
+    addEventListener("online", again);
+    return () => removeEventListener("online", again);
+  }, [lost]);
   const back = (was: string) => void look(base, was).then((l) => "found" in l && setCode((c) => c || was));
   return { code, setCode: (x) => setCode(tidy(x)), back, look: found?.code === code ? found.look : null, again: () => (setFound(null), setTries((n) => n + 1)) };
 }

@@ -52,7 +52,7 @@ const drawn = (html: string, k: Kept, me: Me | null) =>
 const at = (box: Element, path: string) => path.split(".").reduce((e, k) => (k === "" ? e : e.children[Number(k)]), box.firstElementChild!);
 
 /** One screen in one state. What a state changes comes in softly in its own place, and nothing else moves. `tap`: a finger on the answer. */
-export function RealScreen({ of, state, width, high, tap = false }: { of: Screen; state: number; width: number; /** As much of it as there's room for, from the top. */ high: number; tap?: boolean }) {
+export function RealScreen({ of, state, width, tap = false }: { of: Screen; state: number; width: number; tap?: boolean }) {
   const me = useContext(MeContext);
   const box = useRef<HTMLDivElement>(null);
   const was = useRef<{ of: Screen; me: Me | null; state: number } | null>(null);
@@ -98,7 +98,7 @@ export function RealScreen({ of, state, width, high, tap = false }: { of: Screen
     setSpot([(b.left - a.left + Math.min(b.width / 2, 46 * by)) / by, (b.top - a.top + b.height / 2) / by]);
   }, [tap]);
   return (
-    <span className="pl-screen relative block overflow-hidden" style={{ height: high }} data-screen={of} data-state={state}>
+    <span className="pl-screen relative block overflow-hidden" style={{ maxHeight: k ? k.size[1] * scale : undefined }} data-screen={of} data-state={state}>
       <div ref={box} className="pl-copy absolute left-0 top-0" style={{ width: k?.size[0] ?? 320, height: k?.size[1] ?? 620, transform: `scale(${scale})` }} />
       {spot && <i className="pl-finger absolute block" style={{ left: spot[0], top: spot[1] }} />}
     </span>

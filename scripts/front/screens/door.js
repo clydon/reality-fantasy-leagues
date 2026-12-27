@@ -1,13 +1,15 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other scripts */
 // The small phone on the door of gameyourshow.com/play (src/play/landing; scripts/front/screens.js door): the app's own watch along of a show, live, on couch.js's couch, at a small
-// phone's size so its words can be read there. The way in, with who's on it; a friend's own question at a minute of the episode; your answer; what they all said; what came of it,
-// and the talk after. Everything's done through the app: what's made up is what the friends type, and the season they're watching (every-show-world.js; Survivor 51 is as it was, by
-// Episode 3).
+// phone's size so its words can be read there. The way in, with who's on it; then who's still in, and friends and Reddit talking as it goes. Everything's done through the app: what's made up is
+// what the friends type, and the season they're watching (every-show-world.js; Survivor 51 is as it was, by Episode 3).
+//
+// NOTHING ON IT'S GUESSED OR SCORED (the user, 2026-12-27: a show live has no scoring by itself, so what it promises there is "more passive involvement"). A poll of the couch's opinion
+// would lead it, but a watch along has none: the app's polls (src/new/show/polls.tsx) close as the episode starts, and are nowhere on it.
 //
 //   node scripts/front/screens/door.js up [--source=<a copy that has the shows>: Big Brother's rules may be in another than the rest] [--only=survivor,challenge,house,traitors]      a local database of this piece's own
 //   const { shows } = require("./screens/door"); await shows({ only, size, log })      { shots, stills }: STATES of each
 //
-// NEVER ON IT: how a season went. They're on Episode 3 of every one, what they ask is what always happens on it, and nobody who's in it is said to have done anything.
+// NEVER ON IT: how a season went. They're on Episode 3 of every one, nobody who's in it is said to have done anything, and nobody's shown to have gone.
 const { execFileSync } = require("child_process");
 const fs = require("fs");
 const path = require("path");
@@ -20,35 +22,35 @@ const { FILE, WHO } = require("./couch");
 const { sayOnNight, NIGHT } = require("../../dev-test/said-lines");
 const { copy } = require("./copy");
 const MIN = 60_000;
-const STATES = ["in", "call", "said", "came", "talk", "more"];
+const STATES = ["in", "here", "one", "two", "three", "four"];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);
 
-/** Each show's evening: how far into it they are, what's been said (minutes from now), what Reddit says of it, the question and who asks it, and what's said once it's come. By the couch's names. */
+/** Each show's evening: how far into it they are, what's been said (minutes from now), what Reddit says of it, and what's said while it's on the screen. By the couch's names. */
 const EVENINGS = {
   survivor: {
-    into: 37, sub: "survivor", ask: "Does Jeff say “dig deep”?", by: "maya", yes: ["maya", "sam", "dev"], came: "Yes",
+    into: 37, sub: "survivor",
     said: [[-6, "dev", "that shelter is not surviving the night"], [-2.4, "maya", "oh no. oh no no no"], [-0.8, "sam", "I would last one day out there"]],
     reddit: [[-4, "he’s looking for an idol in front of everybody", 812], [-1.6, "I have never been this stressed about rice", 1400]],
-    after: [["dev", "DIG DEEP. drink"], ["maya", "every. single. time"]],
+    after: [["dev", "can you imagine the smell"], ["maya", "😭😭😭"], ["sam", "Jeff is LOVING this"], ["riley", "Jeff has never been happier"]],
   },
   challenge: {
-    into: 41, sub: "MtvChallenge", ask: "Is it trucks again?", by: "dev", yes: ["dev", "maya"], came: "Yes",
+    into: 41, sub: "MtvChallenge",
     said: [[-5, "maya", "she has been waiting six seasons for this"], [-2, "riley", "I would simply let go"], [-0.7, "sam", "nobody look down"]],
     reddit: [[-3.4, "nobody asked you to look down", 640], [-1.3, "he said the name. HE SAID THE NAME", 2300]],
-    after: [["sam", "it’s trucks"], ["dev", "why is it ALWAYS trucks"]],
+    after: [["maya", "my hands are sweating. I’m on a couch"], ["riley", "😬😬😬"], ["dev", "TJ is enjoying this too much"], ["sam", "he really is"]],
   },
   house: {
-    into: 33, sub: "BigBrother", ask: "Does anybody whisper in the pantry?", by: "riley", yes: ["riley", "sam", "maya", "dev"], came: "Yes",
+    into: 33, sub: "BigBrother",
     said: [[-5, "dev", "that’s his third final two"], [-2.2, "maya", "she said that to HIS FACE"], [-0.9, "sam", "nobody in there has slept"]],
     reddit: [[-3.6, "the pantry has heard things", 1400], [-1.5, "nobody in this house has ever whispered quietly", 812]],
-    after: [["riley", "unbelievable television"], ["maya", "I need to live in that pantry"]],
+    after: [["riley", "unbelievable television"], ["maya", "I need to live in that pantry"], ["dev", "👀👀👀"], ["sam", "somebody open a window"]],
   },
   traitors: {
-    into: 28, sub: "TheTraitors", ask: "Does somebody say “I’m a Faithful”?", by: "sam", yes: ["sam", "riley", "maya"], came: "Yes",
+    into: 28, sub: "TheTraitors",
     said: [[-5, "dev", "count the chairs at breakfast"], [-2.1, "riley", "why would you say that out loud"], [-0.8, "maya", "he’s SO lying"]],
     reddit: [[-3.2, "that cape has its own agent", 990], [-1.4, "faithfuls doing the traitors’ job again", 1200]],
-    after: [["sam", "in FORTY seconds"], ["dev", "that’s what a traitor would say"]],
+    after: [["dev", "that cloak though"], ["maya", "I trust NOBODY"], ["sam", "👀👀👀"], ["riley", "breakfast is going to be so awkward"]],
   },
 };
 /** The world's own names for the front page's people. */
@@ -132,38 +134,17 @@ async function shows({ only = Object.keys(EVENINGS), size = { width: 320, height
       await b.quiet();
       // (Till the app's done saying you're locked in for it.)
       await wait(9000);
-      const S = `/api/seasons/${s.seasonId}/watch/${s.episode}/calls`;
-      const made = await as[e.by].call("POST", `${S}?couch=${w.couch}`, { offer: "own", question: e.ask, at: Math.round(now()) - 4000, span: 2, answer: e.yes.includes(e.by) ? "Yes" : "No", mode: "live" });
-      if (made.status !== 200) throw new Error(`the call: ${made.status} ${JSON.stringify(made.body).slice(0, 300)}`);
-      const id = made.body.id;
-      const t0 = Date.now();
-      await q("UPDATE show_calls SET created_at = now() - interval '15 seconds' WHERE id = $1", [id]);
-      // Its line in the talk, and a tap on that: the card's at the top, with room made for it.
-      await p.waitForFunction((ask) => [...document.querySelectorAll("button:not([data-fold-line])")].some((b) => b.textContent.includes(ask) && /Answer$/.test(b.textContent.trim())), e.ask, { timeout: 40_000 });
-      await p.evaluate((ask) => [...document.querySelectorAll("button:not([data-fold-line])")].filter((b) => b.textContent.includes(ask) && /Answer$/.test(b.textContent.trim())).pop().click(), e.ask);
-      await p.locator("[data-call-answer]").first().waitFor({ timeout: 10_000 });
-      log(`(it came in ${Math.round((Date.now() - t0) / 1000)} s)`);
+      // Who's still in, on the shelf over the talk.
+      await p.locator('[data-wa-chip="cast"]').click({ timeout: 8000 });
       await wait(900);
-      await take("call");
-      await p.locator("[data-call-answer]").first().click();
-      await wait(700);
-      await take("said");
-      for (const k of ["maya", "dev", "riley", "sam"]) if (k !== e.by) await as[k].call("POST", `${S}/${id}?couch=${w.couch}`, { answer: e.yes.includes(k) ? "Yes" : "No", at: Math.round(now()) });
-      // Closed now, and not in two minutes; then whoever asked says what happened.
-      await q("UPDATE show_calls SET made_at_ms = $2 - span_ms WHERE id = $1", [id, Math.round(now())]);
-      await wait(1500);
-      const said = await as[e.by].call("POST", `${S}/${id}?couch=${w.couch}`, { said: e.came, at: Math.round(now()) });
-      if (said.status !== 200) log(`what happened: ${said.status} ${JSON.stringify(said.body).slice(0, 200)}`);
-      await wait(16_000);
-      await take("came");
-      // (Its line again puts the card away, and the talk has its room back.)
-      await p.evaluate((ask) => [...document.querySelectorAll("button:not([data-fold-line])")].filter((b) => b.textContent.includes(ask)).pop()?.click(), e.ask);
+      await take("here");
       for (const [i, [k, text]] of e.after.entries()) {
         // (Friends' words reach a live clock half a minute after their moment.)
         const r = await as[k].call("POST", `/api/seasons/${s.seasonId}/watch/${s.episode}?couch=${w.couch}`, { at: Math.round(now()) - 32_000, kind: "text", text });
         if (r.status !== 200) log(`not said: ${r.status} ${JSON.stringify(r.body).slice(0, 160)}`);
-        await wait(9000);
-        await take(i ? "more" : "talk");
+        await p.waitForFunction((t) => document.body.innerText.includes(t), text, { timeout: 30_000 });
+        await wait(1200);
+        await take(STATES[i + 2]);
       }
     } catch (err) {
       if (process.env.DOOR_DUMP) fs.writeFileSync(process.env.DOOR_DUMP, await p.content());

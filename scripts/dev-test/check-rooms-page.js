@@ -93,6 +93,8 @@ async function phone(T, { width = 390, height = 844, at = "/play", site = T.site
       open.clear();
     };
   }, [ip, PORT]);
+  // Somebody who's been before, by that name: the door asks for one only under a friend's letters. (name: null is somebody brand new.)
+  if (name) await p.addInitScript((n) => localStorage.getItem("gys-play:me") ?? localStorage.setItem("gys-play:me", JSON.stringify({ face: "", colour: "#5089c9", name: n })), name);
   await p.goto(site + at);
   await p.waitForSelector("[data-door],[data-lobby],[data-play],[data-page]");
   // Once the page is listening: typed before that, a name's gone as it wakes.
@@ -242,9 +244,11 @@ RUN.door = async (T) => {
   const { p } = s;
   await p.waitForSelector('[data-offer="live"]');
   await shot(p, "door");
+  ok(await there(p, '[data-up="true"]', 12_000), "its two phones come up, once the page has what it needs");
   const last = live.plays.filter((x) => Date.parse(x.at) < Date.now()).at(-1).score;
   const html = (await p.content()).replace(/<style>[\s\S]*?<\/style>/g, "");
-  const said = await text(p, "main");
+  // (What the two phones play is another night's.)
+  const said = await p.evaluate(() => ((m) => (m.querySelectorAll("[data-up]").forEach((e) => e.remove()), document.body.append(m), (t) => (m.remove(), t))(m.innerText))(document.querySelector("main").cloneNode(true)));
   ok(!Object.values(last).some((n) => n > 4 && new RegExp(`(^|\\D)${n}(\\D|$)`).test(said)), "door-tells-nothing: no score of the game that's on", `${Object.values(last)} in "${said.replace(/\n/g, " / ").slice(0, 200)}"`);
   ok(!/wins|lead|ahead|behind|tied/i.test(said) && !/data-score/.test(html), "nor a word that hints at one");
   const sam = guest(T, "Sam", 1);
@@ -255,13 +259,15 @@ RUN.door = async (T) => {
   await p.locator("[data-code-box]").fill(`gameyourshow.com/${code.toLowerCase()}`);
   ok(await there(p, `[data-found="${code}"]`), "a pasted address is its last four letters");
   const box = await text(p, "[data-found]");
-  ok(/With Sam/.test(box) && /Cowboys at Rams, 2 here/.test(box) && !/Priya/.test(box), "stranger-sees: whose, what's on and how many, and nobody else's name", box);
+  ok(/With Sam/.test(box) && /Cowboys at Rams\s+2 here/.test(box) && !/Priya/.test(box), "stranger-sees: whose, what's on and how many, and nobody else's name", box);
   await shot(p, "door-found");
-  const y = await p.locator("[data-name]").evaluate((e) => e.getBoundingClientRect().top);
+  ok((await p.locator("[data-name]").count()) === 1, "with a name to go in by");
+  const y = () => p.locator('[data-bar="start-one"]').evaluate((e) => e.getBoundingClientRect().top);
+  const was = await y();
   await p.locator("[data-code-box]").fill("bbcd");
   ok(await there(p, '[data-found="none"]'), "wrong ones say so");
-  ok((await p.locator("[data-name]").evaluate((e) => e.getBoundingClientRect().top)) === y, "and nothing under them moves");
-  ok(await p.locator('[data-bar="join"]').isDisabled(), "Play waits for a room");
+  ok((await y()) === was, "and nothing under them moves");
+  ok((await p.locator('[data-bar="join"]').count()) === 0, "there's no Play without a room");
   await p.locator("[data-code-box]").fill("0o1i");
   ok((await p.locator("[data-code-box]").inputValue()) === "QQLL", "an O is a Q, an I is an L");
   // The address with the letters in it, in small ones.

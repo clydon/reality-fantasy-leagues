@@ -6,6 +6,7 @@
 //   node scripts/front/screens.js couch                  Home and a watch along (screens/pages.js), on screens/couch.js's couch, with the app at $BASE
 //   node scripts/front/screens.js door-<what>            the phones on the door of gameyourshow.com/play (src/play/landing), at a small phone's size: door-nfl the party again (--play=<dir>, as
 //                                                        above), door-survivor, -challenge, -house, -traitors a show's watch along (screens/door.js), door-nba, -mlb, -nhl a game's (screens/door-sports.js)
+//                                                        then `node scripts/front/live.js pack-door`, and commit both what it wrote and its list
 //       --keep=<dir>    what was copied, and the photo of each screen it was copied from, there (.ui-atlas/front2/screens)
 //       --pack          only packed again, from what's in there (--quick: and not held up to its photos)
 //

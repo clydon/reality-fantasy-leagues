@@ -1,13 +1,18 @@
 /* The door's two phones, and the friends who stand on it (src/play/landing). Transforms and opacity alone; it all rests for whoever's asked for less, and out of sight. */
-.pl-phone { border-radius: 30px; padding: 6px; background: #04060a; box-shadow: inset 0 0 0 1.5px #56617a, 0 22px 44px rgba(0, 0, 0, 0.5); }
+/* As wide as the phone they're on, and as tall as it has room for: the one in front never under 188 px, so what's on it can be made out. */
+.pl-two { container-type: size; }
+.pl-phone { border-radius: 30px; padding: 6px; background: #04060a; box-shadow: inset 0 0 0 1.5px #56617a, 0 22px 44px rgba(0, 0, 0, 0.5); transition: transform 0.5s cubic-bezier(0.3, 0, 0.1, 1), filter 0.4s ease, translate 0.6s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.35s ease; }
 .pl-glass { position: relative; overflow: hidden; border-radius: 24px; background: #0b0e15; }
-.pl-small { border-radius: 25px; padding: 5px; }
+.pl-big { width: max(62.7cqw, min(216px, 66cqw)); transform-origin: 0 0; }
+.pl-small { width: max(52.5cqw, min(188px, 62cqw)); transform-origin: 100% 0; border-radius: 25px; padding: 5px; }
 .pl-small .pl-glass { border-radius: 20px; }
-.pl-rest { transition: opacity 0.4s ease, filter 0.4s ease; }
-.pl-back { filter: brightness(0.6); }
-/* The show's phone, behind and smaller till its turn; then it steps forward. */
-.pl-step { transform-origin: 100% 0; transition: transform 0.5s cubic-bezier(0.3, 0, 0.1, 1), filter 0.4s ease; }
-.pl-away { transform: scale(0.74); filter: brightness(0.94); }
+.pl-screen { height: calc(100cqh + 24px); }
+/* Not their turn: beside the other, whole and smaller. */
+.pl-back { filter: brightness(0.8); }
+.pl-big.pl-back { transform: translateY(20px) scale(var(--pl-b)); }
+.pl-small.pl-back { transform: translateY(20px) scale(var(--pl-s)); }
+/* Till what's in them has come their place is kept, and then they're up. */
+.pl-two[data-up="false"] > * { translate: 0 60px; opacity: 0; }
 /* A screen of the app's, copied: its boxes are the sizes they came out at. */
 .pl-copy { transform-origin: 0 0; }
 .pl-copy div { flex: none; }
@@ -20,10 +25,13 @@
 /* Wrong: over they go, and up again by the next one. */
 .pl-tip { transition: transform 0.5s cubic-bezier(0.3, 0, 0.2, 1), filter 0.3s ease; transform-origin: 50% 100%; }
 .pl-over { transform: rotate(var(--pl-lean, 14deg)) scale(0.94); filter: brightness(0.62) saturate(0.6); }
+/* A short phone, or one with its browser's own bars up: a line or two less of everything else, so there's room to see what's playing (landing.tsx's `short:`). */
+@custom-variant short (@media (max-height: 699px));
+@media (max-height: 699px) { :root { --door-short: 34px; } }
 .pl-swipe { scrollbar-width: none; }
 .pl-swipe::-webkit-scrollbar { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .pl-pop { animation: gl-fade 0.2s ease both; }
   .pl-finger { display: none; }
-  .pl-tip, .pl-rest, .pl-step { transition: none; }
+  .pl-tip, .pl-phone { transition: none; }
 }
