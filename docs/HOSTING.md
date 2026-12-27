@@ -1234,6 +1234,12 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **December 26 7:32 PM ET, under the standing word (`5fe4da51a`, no migration): release 5.36, comments keep coming for somebody who only watches.** Seen live twenty minutes after 5.35: a phone that had let three questions go by wasn't counted as in the room, so with nobody else there our server stopped reading Reddit for it.
+  A room says how many are near as well as how many are playing (`near`), and our server goes by that. **The rooms' Worker went first,** 7:30 PM, both rooms empty (`affb0c93`; the one before it, `5f29edaa`, is 5.35's).
+- **December 26 7:08 PM ET, on the user's own words for it (`f042317c2`, branch `party-foot`, no migration): release 5.35, an emoji picker and Reddit's menu at the foot of a party** ([PLAN-guests.md](PLAN-guests.md)). 190 tests that name its files, all passed. The Worker first, 7:06 PM, with nobody in a room.
+  - **Reddit:** Best ones (5 upvotes or more within 90 seconds of the play, else the best with 3), Every play, All (their own stream, one every four seconds at most). The numbers are from that evening's two threads, measured; they're beside `LIKED` in `lobby-reddit.ts`.
+  - **Asked for more:** while a game's on and no room has anybody, the rooms are asked every 20 seconds (about 2,300 asks a day on a full Sunday, of Cloudflare's 100,000). Reddit isn't asked any more often.
+  - **The way back:** rollback.sh to 5.34; the Worker can stay (either side works with the other's old one).
 - **December 26 6:41 PM ET, on the user's yes (6:33 PM) for the counting, and under the standing word for the rest (`fcfe0b51d`, branches `games-empty` and `story-stats`, migration 0535): release 5.34, a show nobody plays yet opens on its best game, and what a story's known for is counted by whoever watches** ([PLAN-play.md](PLAN-play.md), "A show nobody plays yet"; [PLAN-story-games.md](PLAN-story-games.md)).
   437 tests that name its files, 436 passed, 1 skipped; the whole set had run on each branch. Up in 3 seconds.
   - **The migration** adds `story_counts` (a person's own tally: who, what, which episode, how many) and changes nothing. It's backed up.

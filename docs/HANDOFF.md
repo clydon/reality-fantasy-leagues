@@ -17,14 +17,17 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = release 5.34, fcfe0b51d, December 26, 2026, 6:41 PM ET)
+## Live (production = release 5.36, 5fe4da51a, December 26, 2026, 7:32 PM ET)
 
 Newest first. The plan or archive section named holds the detail.
+- **An emoji picker and Reddit's own menu in a party: live since 5.35, December 26** (branch `party-foot`; [PLAN-guests.md](PLAN-guests.md)). The user, in a public room: "I don't like these reactions. I feel like we should have a emoji picker then a reddit toggle"; "I rather best ones, every play, all".
+  - *For the user:* "The smiley in the box says one with a tap. Reddit's button has a switch for each team's fans, and how much of them you want."
+  - *To know:* what's liked is 5 upvotes, live too (measured: 40% of r/bengals' comments had 5 by 75 seconds, 14% of r/Colts'). Since 5.36 somebody who only watches gets them too. A private party's Reddit isn't fed (BACKLOG 1092).
 - **A show nobody plays yet opens on its best game: live since 5.34, December 26** (branch `games-empty`; [PLAN-play.md](PLAN-play.md)). The user, of Harry Potter's Games tab: "still looks bleak".
   - *For the user:* "On a story it's a real question for the next episode: say Yes or No there, and it's kept when you start. On any other show it's a game already played out with your couch. Then every kind that suits it, then bingo and the rest."
   - *To know:* which kinds suit is one rule in the start gallery, by what the season's rules say: on a story nobody goes home and nobody's scored by what they do, so those are listed under "Not on this show" with the reason. A new person's first game goes by the same rule.
 - **What a story's known for, counted by whoever watches: live since 5.34, December 26** (branch `story-stats`; [PLAN-story-games.md](PLAN-story-games.md)). Migration 0535. Up to three things a show ("Used magic"), blank until somebody taps; the middle of what a couch counted, the higher of two; our AI names them and never fills one in.
-- *Being built (the user's yes, December 26, 6:33 PM):* predictions written from a season's own story, on every show, by a writer that can't know what's coming (BACKLOG 1093, branch `predictions`); the party's foot (an emoji picker, Reddit's menu: Best ones, Every play, All; branch `party-foot`).
+- *Being built (the user's yes, December 26, 6:33 PM):* predictions written from a season's own story, on every show, by a writer that can't know what's coming (BACKLOG 1093, branch `predictions`).
 - **Your couch's own pictures for the teams, in a party: live since 5.33, December 26** (branch `party-logos`; [PLAN-guests.md](PLAN-guests.md)). The user, in a public room: "if the person has logo the UI should use it". Theirs alone, on their own phone and signed in; everybody else sees the three letters. The front page never shows one.
 - **A scripted show keeps only what every recap says of its people: live since 5.32, December 26** (branch `story-stats`; [PLAN-story-games.md](PLAN-story-games.md); BACKLOG 1087). No migration. The user, of Harry Potter's Characters: "Did we tone down the stats on scripted shows? A lot is unreliable".
   - *For the user:* "Who's who, large, with who plays them, and what happened to each in the episodes you've seen, in words. Our AI only says who's gone, who got together and who broke up."
