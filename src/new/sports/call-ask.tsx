@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as MG from "@/lib/sports/make-game";
+import { onTheWall } from "@/lib/sports/call-fair";
 import type { CallPrompt, PromptIn } from "@/lib/sports/call-prompt";
 import { viewOf } from "@/lib/sports/call-view";
 import type { LiveGame } from "@/lib/sports/live";
@@ -23,7 +24,7 @@ const BOTS = 2;
 
 // ---- what's been asked here (never twice), kept on this phone: the ones that came up, and the ones you've made ----
 
-type Seen = { id: string; at: number; /** Its question (none on one kept before the game button dealt calls). */ text?: string }[];
+type Seen = { id: string; at: number; /** Called off while it was up: the next break's isn't kept waiting by it. */ off?: true; /** Its question (none on one kept before the game button dealt calls). */ text?: string }[];
 export const seenKey = (league: string, event: string) => `gys-call-prompts-seen:${league}:${event}`;
 /** For the visit, where storage isn't there (a private window). */
 const visit = new Map<string, Seen>();
@@ -50,6 +51,8 @@ export function usePromptInput(o: { league: string; game: LiveGame | null; plays
   const { league, game, plays, sides, matchup, calls } = o;
   const last = plays[plays.length - 1];
   const made = calls.map((c) => `${c.leagueId}:${c.call!.at}`).join();
+  // Any play of it can be put right (a touchdown taken back, somebody hurt), not only the last.
+  const words = plays.reduce((n, p) => n + p.text.length, 0);
   return useMemo<PromptIn>(() => {
     const line = matchup?.line ?? null;
     const home = sides[1]?.id;
@@ -67,8 +70,13 @@ export function usePromptInput(o: { league: string; game: LiveGame | null; plays
       calls: calls.map((c) => ({ at: c.call!.at, text: c.call!.text })),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the game's a store: its plays, line and people move with its last play
-  }, [league, plays.length, last?.id, last?.text, sides.length, matchup, made]);
+  }, [league, plays.length, last?.id, words, sides.length, matchup, made]);
 }
+
+/** A moment, never later than now. */
+export const soFar = (t: number): number => Math.min(t, Date.now());
+/** When a thumb comes down, as the snap's told by: live, the clock on the wall; behind, where you are. */
+export const tapAt = (plays: { at: string | null }[], live: boolean, askAt: number): number => (live ? onTheWall(plays, Date.now(), askAt) : askAt);
 
 /** When a play reached this phone while it was watching (by the play's id): a break is as old as your phone has had it. */
 const cameIn = new Map<string, number>();

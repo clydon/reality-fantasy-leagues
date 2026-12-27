@@ -412,7 +412,7 @@ export class Alone {
   /** When the next one comes, for whoever's looked away (call-prompt.ts nextCall), its count as this phone's clock has it. Null while there's nothing to say: played back, or before it starts. */
   next(now: number): Next | null {
     if (this.mode === "back" || !this.plays.length || this.stopped) return null;
-    const n = nextCall({ plays: this.plays, asked: this.saved.asked.flatMap((a) => (this.offNow(a) ? [] : [a.q.at])), quiet: this.firstAt(), over: this.ended });
+    const n = nextCall({ plays: this.plays, asked: this.saved.asked.map((a) => ({ at: a.q.at, off: !!this.offNow(a) })), quiet: this.firstAt(), over: this.ended });
     const at = n.at == null ? null : this.here(n.at);
     return at != null && at > now ? { k: "at", at } : { k: n.k };
   }

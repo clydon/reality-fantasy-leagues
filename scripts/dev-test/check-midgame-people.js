@@ -481,7 +481,7 @@ async function points() {
         let has = await bankOn(b.page);
         for (let k = 0; k < 14 && has !== want; k++) has = (await b.page.waitForTimeout(1000), await bankOn(b.page));
         line.push(`${b.who} ${has}`);
-        if (has !== want) wrong.push(`${b.who} after ${n + 1}: ${has}, not ${want}`);
+        if (has !== want) wrong.push(`${b.who} after ${n + 1}: ${has}, not ${want}`), await shot(b.page, `points-${nn}-wrong-${b.who}`);
       }
       console.log(`  ${nn} ${x.text}  ${Object.values(x.odds).join("/")}\n       ${line.join(" · ")}`);
     }

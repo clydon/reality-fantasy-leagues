@@ -48,7 +48,7 @@ globalThis.__midgame = {
   "./live-lines": {
     liveLines: async () => {
       reaches.noteReach(world.event, Date.now(), Math.max(...world.plays.map((p) => (p.at ? Date.parse(p.at) : 0))));
-      return { games: new Map([["x", { plays: world.plays, final: world.final }]]), version: "" };
+      return { games: new Map([["x", { plays: world.plays, final: world.final, whole: world.whole ? { ...world.whole, plays: world.plays } : null }]]), version: "" };
     },
   },
   "./places": { seenTo: async () => world.seen, momentsOn: async (_user, events) => new Map(world.behind ? events.map((e) => [e, { moment: 0 }]) : []) },
@@ -57,6 +57,8 @@ const source = fs
   .readFileSync(path.join(ROOT, "src/lib/server/sports/midgame.ts"), "utf8")
   .replace(/^import type .*$/gm, "")
   .replace(/^import (\{.*?\}) from "(\.[^"]+)";/gm, (all, names, from) => (globalThis.__midgame[from] ? `const ${names} = globalThis.__midgame[${JSON.stringify(from)}];` : all))
+  // (The plays whole, with everyone's names, where a test says so: `world.whole`.)
+  .replace("wholeOf(g)", "(g.whole ?? null)")
   .replace(/from "\.\/reaches"/, `from ${JSON.stringify(path.join(ROOT, "src/lib/server/sports/reaches.ts"))}`);
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "midgame-"));
 process.on("exit", () => fs.rmSync(dir, { recursive: true, force: true }));
@@ -72,12 +74,14 @@ function game(ago) {
   const plays = all.map((p) => (p.at ? { ...p, at: new Date(Date.parse(p.at) + by).toISOString() } : p));
   const side = (h) => ((t) => ({ id: t.id, short: t.name ?? t.displayName, abbr: t.abbreviation }))(s.header.competitions[0].competitors.find((c) => c.homeAway === h).team);
   const calls = promptsOf({ league: "football/nfl", plays, sides: [side("away"), side("home")], total: s.pickcenter?.[0]?.overUnder ?? null, homeBy: null, projections: [], people: Object.values(sport.readBox(s).people), injuries: [], calls: [] });
-  Object.assign(world, { event: "401872958", plays, final: true, seen: 0, behind: false });
+  Object.assign(world, { event: "401872958", plays, final: true, seen: 0, behind: false, whole: null });
+  const box = sport.readBox(s);
+  const whole = { people: Object.values(box.people), teams: box.teams.map((t) => ({ id: t.id, abbr: t.abbreviation })) };
   db.calls.length = 0;
   db.answers = [];
   toldLive.clear();
   globalThis.gysReaches.clear();
-  return { plays, calls: calls.filter((c) => c.make.odds && windowOpenedAt(plays, c.make.part) != null) };
+  return { plays, whole, calls: calls.filter((c) => c.make.odds && windowOpenedAt(plays, c.make.part) != null) };
 }
 /** Every play as it came, `lag` ms after it happened, somebody's phone reading all along. */
 const readAllAlong = (plays, lag = 40_000) =>

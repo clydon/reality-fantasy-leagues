@@ -141,6 +141,7 @@ export function GameChips({
   callsTag = null,
   callsLabel = null,
   callsBet = null,
+  callsNext = null,
 }: {
   games: Game[];
   calls?: { right: number; decided: number } | null;
@@ -157,6 +158,8 @@ export function GameChips({
   callsWide?: boolean;
   callsTag?: string | null;
   callsLabel?: string | null;
+  /** Over it, in place of its name: how long the one that's up has, or when the next one comes (sports/midgame NextWords). The chip's wider for it all night, so nothing beside it moves. */
+  callsNext?: string | null;
   /** While one's asked in the row under it: how much is on it, in the chip's place. */
   callsBet?: React.ReactNode;
 }) {
@@ -184,7 +187,7 @@ export function GameChips({
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const turns = turnsOf(games, width - (calls ? (callsWide ? 76 : 56) : 0) - doors.reduce((t, d) => t + (d.width ?? DOOR_W), 0));
+  const turns = turnsOf(games, width - (calls ? (callsNext != null ? 100 : callsWide ? 76 : 56) : 0) - doors.reduce((t, d) => t + (d.width ?? DOOR_W), 0));
   const turnOf = (id: string | null) => Math.max(0, turns.findIndex((t) => t.some((g) => g.leagueId === id)));
   // The turn with the open one in it, till you ask for the rest; opening another takes you to its own.
   const [turn, setTurn] = useState<{ at: number; chosen: string | null }>(() => ({ at: turnOf(chosen), chosen }));
@@ -306,9 +309,9 @@ export function GameChips({
           data-wa-chip="calls"
           aria-label={`${callsLabel ?? `Tonight's calls, ${calls.right} right`}${waiting ? ", one waits for your answer" : ""}`}
           onClick={() => onChoose("calls")}
-          className={`nd-press relative flex h-12 ${callsFill && !games.length ? "flex-1" : `${callsWide ? "w-[76px]" : "w-14"} flex-none border-l`} flex-col items-center justify-center gap-[3px] border-border focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${callsOn ? "chosen" : ""}`}
+          className={`nd-press relative flex h-12 ${callsFill && !games.length ? "flex-1" : `${callsNext != null ? "w-[100px]" : callsWide ? "w-[76px]" : "w-14"} flex-none border-l`} flex-col items-center justify-center gap-[3px] border-border focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${callsOn ? "chosen" : ""}`}
         >
-          <small className="text-[10px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">Calls{callsTag && ` ${callsTag}`}</small>
+          <small className="text-[10px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground tabular-nums" data-calls-next={callsNext ?? undefined}>{callsNext || <>Calls{callsTag && ` ${callsTag}`}</>}</small>
           {callsMark ?? (calls.decided ? (
             <b className="type-num flex items-center gap-0.5 text-num leading-none">
               {calls.right > 0 && <Check className="size-3 text-good" strokeWidth={3} aria-hidden />}
