@@ -618,6 +618,12 @@ export async function syncSeasonLeagues(seasonId: string, actorUserId: string | 
       ORDER BY l.name`,
     [seasonId]
   );
+  // Whoever they say came in (came-in.ts), before anything lists the season's people for somebody who isn't that far.
+  try {
+    await (await import("./came-in")).fillShownFrom(seasonId);
+  } catch (e) {
+    console.error(`[sync] who comes into ${seasonId} later:`, e);
+  }
   // "What happens next?" (story-record.ts): what an episode's results answer by themselves, and what they've changed their mind about, before any game's told.
   try {
     await (await import("./story-record")).settleSeason(seasonId);

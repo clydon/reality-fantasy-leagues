@@ -7,6 +7,7 @@ import { calledIn, type Called } from "@/lib/game/formats/cast-listed.js";
 import { capRecap, plainHeadline, plainRecap } from "@/lib/game/recap-text";
 import { pagesFor } from "@/lib/game/sources/index.js";
 import { asksOn, createAsk, noteOnAsk, refuseAsk, serverRand, type Ask, type Book, bringHome } from "./ai-asks";
+import { comersOf, SHOWN, toCome, upTo } from "./came-in";
 import { saveBrief } from "./ai-briefs";
 import { isSuperAdminUser, isUuid, type SessionUser } from "./auth-helpers";
 import { couchFillsResults, fullCovers, sendResults, withdrawResults, withNobodyOut, type SubmittedFact } from "./community-results";
@@ -130,6 +131,8 @@ interface Scope {
   n: number;
   couchId: string | null;
   seen: boolean;
+  /** The last episode they've seen. */
+  mark: number;
   results: "none" | "early" | "final";
   hasRecap: boolean;
   /** What you may ask for, and whether over what's there. */
@@ -170,7 +173,7 @@ async function scopeOf(user: SessionUser, seasonId: string, couchId: string | nu
     if (!may && (await openToWatchers(seasonId))) may = tap = true;
     may ||= admin;
   }
-  return { season, n, couchId, seen: seen >= n, results, hasRecap: recap.length > 0, may: { results: may, over }, tap: tap && ended };
+  return { season, n, couchId, seen: seen >= n, mark: upTo(seen), results, hasRecap: recap.length > 0, may: { results: may, over }, tap: tap && ended };
 }
 
 /** What an ask would get: what's lacking; with nothing lacking, everything again, for someone who may. */
@@ -246,7 +249,12 @@ type Context = {
   showName: string;
   format: { exitMethods?: string[]; data?: { exitMethods?: string[]; research?: { checklist?: { key: string }[]; episodeFields?: { key: string }[] } } };
 };
-const contextOf = async (s: Season, n: number) => (await resolveSeasonResearchContext(pool, s.slug, s.number, n)) as unknown as Context;
+/** What an ask about an episode goes by. Whoever sends it reads it, so nobody they haven't got to is on its list (came-in.ts; `mark`: the last they've seen); the question asks who's new. */
+const contextOf = async (s: Season, n: number, mark = n): Promise<Context> => {
+  const [ctx, comers] = await Promise.all([resolveSeasonResearchContext(pool, s.slug, s.number, n) as unknown as Promise<Context>, comersOf(s.id)]);
+  const later = new Set(toCome(comers, Math.min(n, mark)).map((c) => c.name));
+  return later.size ? { ...ctx, castNames: ctx.castNames.filter((x) => !later.has(x)) } : ctx;
+};
 /** The checklist's questions a big cast's first link asks: who went home, and how. */
 const WHO_KEYS = new Set(["name", "leftTheGame", "exitMethod"]);
 
@@ -262,7 +270,7 @@ export async function askByLink(user: SessionUser, seasonId: string, couchId: st
   const open = roundOf(await asksOn(KIND, seasonId, s.n), whose);
   const going = open && !open.whole && open.about.kind !== "recap" && gets.results ? open : null;
 
-  const ctx = gets.results ? await contextOf(s.season, s.n) : null;
+  const ctx = gets.results ? await contextOf(s.season, s.n, s.mark) : null;
   const data = ctx?.format.data;
   const checklist = data?.research?.checklist ?? [];
   const results = gets.results && checklist.length > 0 && (ctx?.castNames.length ?? 0) > 0;
@@ -300,7 +308,7 @@ export async function askByLink(user: SessionUser, seasonId: string, couchId: st
       })
     : make({ story: true, rand: serverRand });
   const show = { name: s.season.name };
-  const who = book.questions.length ? [] : await castOf(seasonId);
+  const who = book.questions.length ? [] : await castOf(seasonId, Math.min(s.n, s.mark));
   const question = (buildQuestion as unknown as (book: Book, o: Record<string, unknown>) => string)(book, {
     show: s.season.askedAs,
     cast: book.questions.length ? [] : who.map((c) => c.name).slice(0, 40),
@@ -329,8 +337,8 @@ export async function askByBot(user: SessionUser, seasonId: string, couchId: str
 
 const isAdmin = async (userId: string) => (await pool.query(`SELECT 1 FROM "user" WHERE id = $1 AND role = 'admin'`, [userId])).rows.length > 0;
 
-/** Who's in the season, by name, and what the show calls them. */
-const castOf = async (seasonId: string): Promise<{ name: string; goesBy: string | null }[]> => (await pool.query('SELECT name, goes_by AS "goesBy" FROM season_cast WHERE season_id = $1 ORDER BY sort_order ASC, name ASC', [seasonId])).rows;
+/** Who's in the season, by name, and what the show calls them: everybody, or as of an episode for whoever reads the list. */
+const castOf = async (seasonId: string, n = 100_000): Promise<{ name: string; goesBy: string | null }[]> => (await pool.query(`SELECT name, goes_by AS "goesBy" FROM season_cast c WHERE season_id = $1 AND ${SHOWN("c", "$2")} ORDER BY sort_order ASC, name ASC`, [seasonId, n])).rows;
 
 const factsOf = (items: Awaited<ReturnType<typeof researchItems>>): SubmittedFact[] =>
   items.map((i) => ({ kind: i.kind, castawayName: i.name, method: i.method, eventType: i.eventType, units: i.units, juryVotes: i.juryVotes, postMerge: i.postMerge, confidence: i.confidence, sources: i.sources }) as SubmittedFact);

@@ -8,6 +8,8 @@
 // recaps can be trusted with (PLAN-story-games.md, "What a story keeps of its people"): eight small moments more, compiled in, and results that have them.
 // `--contest`: ZT Isle in its place, a made-up competition with a vote every episode (Survivor's own rules as our blocks have them), ten people on two teams, eight episodes; every one that's out is
 // written up and has its results.
+// `comers` (the module's own, with contest): somebody who's in the season's list from the start and only comes in at Episode 5, Zed Later, whom everybody calls Zeebo; and a team nobody's on till Episode 6,
+// Quorn. Both are in its results from then on, and in what our research said of those two episodes. COMERS is what to look for.
 //
 // Also a module: `const { up, down, PASSWORD, username } = require("./story-fixture")`; up resolves { seasonId, couchId, otherCouch, users }. Keyed on zt-st- slugs and zt_st_ usernames, so
 // down can't touch real data. Refuses a database that isn't on this PC.
@@ -48,6 +50,21 @@ const ISLE = [
   ["One Fire", "ZT AHEAD FIVE", "ZT AHEAD FIVE Dev won immunity and Sam was voted out.", "Sam Orr", ["Dev Marsh", "immunityChallengeWon"]], ["Six", "ZT AHEAD SIX", "ZT AHEAD SIX Dev won immunity again and Lou was voted out.", "Lou Tran", ["Dev Marsh", "immunityChallengeWon"]],
   ["Seven", "ZT AHEAD SEVEN", "ZT AHEAD SEVEN Rose won immunity and Kim was voted out.", "Kim Dale", ["Rose Quill", "immunityChallengeWon"]], ["Eight", "ZT AHEAD EIGHT", "ZT AHEAD EIGHT Mo beat Rose and Dev.", null],
 ];
+/** Who and what isn't there till later (`comers`): no word of these is anybody's at Episode 4. */
+const COMERS = /Zed Later|Zeebo|Quorn|ZT AHEAD/i;
+const COMES = [
+  [5, "event", "Zed Later", "advantagesGot"], [6, "event", "Zed Later", "rewardChallengeWon"], [7, "event", "Zed Later", "immunityChallengeWon"],
+  ...["Rose Quill", "Dev Marsh", "Zed Later"].map((who) => [6, "group", who, "Quorn"]),
+];
+const comersIn = async (pool, seasonId) => {
+  await pool.query("INSERT INTO season_cast (season_id, name, goes_by, tribe_name, sort_order) VALUES ($1, 'Zed Later', 'Zeebo', 'Tarn', 3)", [seasonId]);
+  for (const [n, kind, name, what] of COMES)
+    await pool.query("INSERT INTO season_decisions (season_id, episode_number, kind, castaway_name, method, event_type, confidence, from_research, status, locked_at, decided_at) VALUES ($1, $2, $3, $4, $5, $6, 'high', true, 'accepted', now(), now())", [seasonId, n, kind, name, kind === "group" ? what : "", kind === "event" ? what : ""]);
+  const said = { 5: { newcomers: [{ name: "Zed Later", replaces: null, group: "Tarn" }] }, 6: { playedAs: "teams", groups: [{ name: "Quorn", members: ["Rose Quill", "Dev Marsh", "Zed Later"] }, { name: "Orla", members: ["Kim Dale"] }, { name: "Tarn", members: ["Mo Finch", "Lou Tran"] }], alone: [], newcomers: [], wentHomeAs: "individuals", changes: [{ kind: "teams-formed", from: 6, when: "start", what: "Quorn formed", sure: "high" }] } };
+  for (const [n, formatState] of Object.entries(said))
+    for (const source of ["bot", "combined"])
+      await pool.query("INSERT INTO episode_research (show_id, season_number, episode_number, source, payload, provenance) SELECT show_id, season_number, $2, $3, $4::jsonb, '{\"zt\":\"yes\"}'::jsonb FROM show_seasons WHERE id = $1", [seasonId, Number(n), source, JSON.stringify({ castaways: [], formatState })]);
+};
 /** What our AI had a story count, and who it said did it. */
 const OLD_MOMENTS = [
   ["patientSaved", "Saved a patient", "eachTime"], ["medicalMistake", "Made a medical mistake", "eachTime"], ["characterInDangerSurvives", "Was in danger and survived", "yesNo"], ["secretDiscovered", "Discovered a secret", "eachTime"],
@@ -66,6 +83,7 @@ async function down(pool) {
   await pool.query("DELETE FROM leagues WHERE couch_id IN (SELECT id FROM couches WHERE created_by = ANY($1::text[])) OR created_by = ANY($1::text[])", [ids]);
   await pool.query("DELETE FROM couches WHERE created_by = ANY($1::text[])", [ids]);
   await pool.query("DELETE FROM story_questions WHERE season_id IN (SELECT ss.id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.slug LIKE 'zt-st-%')");
+  await pool.query("DELETE FROM episode_research WHERE show_id IN (SELECT id FROM shows WHERE slug LIKE 'zt-st-%')");
   await pool.query("DELETE FROM show_seasons WHERE show_id IN (SELECT id FROM shows WHERE slug LIKE 'zt-st-%')");
   await pool.query("DELETE FROM shows WHERE slug LIKE 'zt-st-%'");
   await pool.query("DELETE FROM rulebooks WHERE created_by = ANY($1::text[])", [ids]);
@@ -73,7 +91,7 @@ async function down(pool) {
   await pool.query('DELETE FROM "user" WHERE id = ANY($1::text[])', [ids]);
 }
 
-async function up(pool, { aired = 4, episodes = 8, season = null, old = false, told = old, contest = false } = {}) {
+async function up(pool, { aired = 4, episodes = 8, season = null, old = false, told = old, contest = false, comers = false } = {}) {
   local();
   await down(pool);
   const { hashPassword } = await import("better-auth/crypto");
@@ -121,6 +139,7 @@ async function up(pool, { aired = 4, episodes = 8, season = null, old = false, t
     const book = await createRulebook(pool, { name: `${NAME} 1`, kind: contest ? "competition" : "series", ownerKind: "season", seasonId, isTemplate: false, status: "in_force", parentKind: "none", reader: "research", blocks, compiled: data, compiledSource: "blocks", base: null, reviewStatus: "reviewed", createdBy: users.ada });
     await pool.query("UPDATE show_seasons SET rulebook_id = $2, rulebook_live = true WHERE id = $1", [seasonId, book.id]);
     for (const [i, [name, tribe]] of (contest ? ISLE_CAST : []).entries()) await pool.query("INSERT INTO season_cast (season_id, name, tribe_name, sort_order) VALUES ($1, $2, $3, $4)", [seasonId, name, tribe, i]);
+    if (contest && comers) await comersIn(pool, seasonId);
     for (const [i, [name, goesBy]] of (contest ? [] : CAST).entries()) await pool.query("INSERT INTO season_cast (season_id, name, goes_by, sort_order, bio) VALUES ($1, $2, $3, $4, $5)", [seasonId, name, goesBy, i, JSON.stringify({ playedBy: PLAYED_BY[i] })]);
   }
   const couch = async (name, who) => {
@@ -134,7 +153,7 @@ async function up(pool, { aired = 4, episodes = 8, season = null, old = false, t
   return { seasonId, couchId, otherCouch, users };
 }
 
-module.exports = { up, down, PASSWORD, PEOPLE, username };
+module.exports = { up, down, PASSWORD, PEOPLE, username, COMERS };
 
 if (require.main === module) {
   const [, , cmd, ...rest] = process.argv;

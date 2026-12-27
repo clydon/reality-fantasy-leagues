@@ -2798,7 +2798,8 @@ async function leagueResearchStatus(pool, leagueId, episodeNumber, opts = {}) {
   const ctx = await resolveResearchContext(pool, leagueId, episodeNumber);
   const coverage = researchCoverage(await storedResearchFor(pool, ctx), ctx.castNames, ctx);
   const again = !!opts.again && coverage.researched;
-  const asking = again ? ctx.castNames : coverage.needsAsking;
+  // (`opts.without`: people whoever reads the question isn't to be told of, since they only come in later: src/lib/server/came-in.ts.)
+  const asking = (again ? ctx.castNames : coverage.needsAsking).filter((x) => !(opts.without || []).includes(x));
   if (!asking.length) return { ctx, coverage, prompt: null, betCount: 0, again: false };
   const bets = await openBetsFor(pool, ctx.showSlug, ctx.season, episodeNumber);
   // The league path is JSON-only: a prose paste is structured by a model call on the site's own key,

@@ -4,6 +4,7 @@ import { requireAuth, isUuid } from "@/lib/server/auth-helpers";
 import { pool, HttpError } from "@/lib/server/db";
 import { couchMembers, healCouches, requireCouch } from "@/lib/server/couches";
 import { seenThrough } from "@/lib/server/guard";
+import { comersOf, toCome } from "@/lib/server/came-in";
 import { couchShown, followsOf, games, playersOf, seasonHeaders } from "@/lib/server/show-space";
 import { begunOf, latestAired, latestEnded, seasonSchedules, onNow, titledFor } from "@/lib/server/schedule";
 import { seasonFor } from "@/lib/server/said-out";
@@ -69,8 +70,13 @@ export const GET = apiRoute(async (req, { params }: { params: Promise<{ seasonId
   }
 
   const now = new Date();
+  // What people go by, with whoever's come in partway that you've got to (the header has only those there from the start: show-space.ts).
+  const comers = header.show.kind === "sport" ? [] : await comersOf(seasonId);
+  const later = new Set(toCome(comers, seen));
+  const came = comers.filter((c) => c.goesBy && !later.has(c)).map((c) => [c.name, c.goesBy as string]);
   return NextResponse.json({
     ...header,
+    ...(came.length ? { called: { ...header.called, ...Object.fromEntries(came) } } : {}),
     couchId,
     you: {
       following: follow[0]?.following ?? false,

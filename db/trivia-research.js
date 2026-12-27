@@ -212,7 +212,8 @@ async function castFor(pool, seasonId, n) {
     whoIsIn(pool, seasonId, { through: n, staged: true }),
   ]);
   if (!cast.length) throw new Error("No cast to write trivia about: pull the season's cast first");
-  const names = cast.map((c) => c.name);
+  // (Somebody who only comes in after it is nobody's wrong option: it would say they're coming.)
+  const names = cast.map((c) => c.name).filter((name) => !at.toCome(name));
   const called = calledIn(cast);
   const roster = rosterOf(names, called);
   const out = new Map();

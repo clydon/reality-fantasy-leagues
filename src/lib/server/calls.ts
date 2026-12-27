@@ -14,6 +14,7 @@ import { resolveFormat } from "@db/show-formats.js";
 import { asKnown } from "./known-rules";
 import { shared } from "./ask";
 import { isUuid, type SessionUser } from "./auth-helpers";
+import { toCome } from "./came-in";
 import { requireCouch } from "./couches";
 import { HttpError, pool } from "./db";
 import { fnvUnit } from "@/lib/game/fnv.js";
@@ -113,11 +114,13 @@ interface SeasonCastRow {
   name: string;
   goesBy?: string;
   photo: string | null;
+  /** The episode they come in at (came-in.ts), null from the start. */
+  from: number | null;
 }
 
 async function castOf(seasonId: string): Promise<SeasonCastRow[]> {
-  const { rows } = await pool.query("SELECT id, name, goes_by, photo_url FROM season_cast WHERE season_id = $1 ORDER BY sort_order, name", [seasonId]);
-  return rows.map((r) => ({ id: r.id as string, name: r.name as string, ...(r.goes_by ? { goesBy: r.goes_by as string } : {}), photo: publicMediaSrc(r.photo_url) }));
+  const { rows } = await pool.query("SELECT id, name, goes_by, photo_url, shown_from FROM season_cast WHERE season_id = $1 ORDER BY sort_order, name", [seasonId]);
+  return rows.map((r) => ({ id: r.id as string, name: r.name as string, ...(r.goes_by ? { goesBy: r.goes_by as string } : {}), photo: publicMediaSrc(r.photo_url), from: r.shown_from as number | null }));
 }
 
 const norm = (s: string) => s.trim().toLowerCase();
@@ -173,10 +176,11 @@ export async function episodeFacts(seasonId: string, book: CallBook, through: nu
   return out;
 }
 
-/** Who's still in going into episode `n`: the season's cast, less who went home before it (and hasn't come back). */
+/** Who's still in going into episode `n`: the season's cast, less who went home before it (and hasn't come back) and whoever only comes in then or later (a call naming them would say so). */
 function stillInAt(cast: SeasonCastRow[], facts: Map<number, EpisodeFacts>, n: number): CallFace[] {
   const gone = goneBefore(facts, n);
-  return cast.filter((c) => !gone.has(c.id)).map((c) => ({ id: c.id, name: c.name, ...(c.goesBy ? { goesBy: c.goesBy } : {}), photo: c.photo }));
+  const later = new Set(toCome(cast, n - 1));
+  return cast.filter((c) => !gone.has(c.id) && !later.has(c)).map((c) => ({ id: c.id, name: c.name, ...(c.goesBy ? { goesBy: c.goesBy } : {}), photo: c.photo }));
 }
 
 /** The next episode to air (calls are open for it), from the schedule: the first with an air time still to come. */
@@ -563,7 +567,8 @@ async function botCalls(seasonId: string, book: CallBook, bots: { playerId: stri
     if (n >= from) {
       const keys = callKeys(book, n, cast.length > 0);
       const gone = facts ? goneBefore(facts, n) : null;
-      const still = cast.filter((c) => !gone?.has(c.id));
+      const later = new Set(toCome(cast, n - 1));
+      const still = cast.filter((c) => !gone?.has(c.id) && !later.has(c));
       for (const b of bots) {
         const lean = b.level === "sharp" ? 0.3 : b.level === "casual" ? 0.5 : 0.4;
         for (const key of keys) {

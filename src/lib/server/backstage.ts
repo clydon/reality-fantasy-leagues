@@ -10,6 +10,7 @@ import type { LeagueState, StagedResearchDecision } from "@/lib/game/types";
 import { buildQuickPrompt, parseQuickAnswer, tiebreakNext, tiebreakOn, tiebreakQuestions, type QuickAnswer } from "@db/bot-research.js";
 import { isBlankAnswer, leagueResearchStatus, researchFromPasteForLeague, researchItems, resolveResearchContext } from "@db/episode-research.js";
 import { isUuid, type SessionUser } from "./auth-helpers";
+import { comersOf, toCome } from "./came-in";
 import { requestsFor } from "./couch-joins";
 import { couchFillsResults, couchFlags, factLabel, fillState, fullCovers, openQuestions, sendResults, withNobodyOut, type SubmittedFact } from "./community-results";
 import { pool, HttpError } from "./db";
@@ -278,14 +279,19 @@ function asRow(state: LeagueState, d: StagedResearchDecision, refs: CastRef): Re
   };
 }
 
-/** Who's still in going into episode n (and whoever left in it), for entering who went home by hand. */
-function castGoingInto(state: LeagueState, n: number): Face[] {
+/** Who's still in going into episode n (and whoever left in it), for entering who went home by hand. Whoever hasn't come in by then isn't there (ComeInLogic); `through`: as somebody who's only seen
+ *  that far is told it (toldBy), who mustn't read in the list that somebody's about to. */
+function castGoingInto(state: LeagueState, n: number, through = n): Face[] {
   const stints = StateLogic.StintLogic.at(state);
+  const later = StateLogic.ComeInLogic.later(state, through);
   return state.castaways
-    .filter((c) => stints.playedIn(c, n))
+    .filter((c) => stints.playedIn(c, n) && !later.has(c.id))
     .map((c) => ({ name: c.name, photo: publicMediaSrc(c.photoUrl) }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
+
+/** How far whoever's reading about an episode is told of its people: through it once they've seen it, else as far as they have. */
+const toldBy = async (scope: BackstageScope, n: number) => Math.min(n, await seenThrough(scope.user.id, scope.seasonId));
 
 /** A waiting quick check's names, matched to the cast for their faces, with how each left in the show's words. */
 function waitFaces(state: LeagueState, q: QuickAnswer): (Face & { method: string; matched: boolean })[] {
@@ -423,7 +429,7 @@ export async function backstageRead(scope: BackstageScope, opts: { episode?: num
       out: rowsIn(first.state, n).filter((r) => r.kind === "elimination").map((r) => ({ name: r.name, photo: r.photo, method: r.method })),
       applied: rowsIn(first.state, n),
       waiting: waiting.map((d) => asRow(first.state, d, refs)),
-      cast: castGoingInto(first.state, n),
+      cast: castGoingInto(first.state, n, await toldBy(scope, n)),
       methods: StateLogic.formatOf(first.state).exitMethods,
       wait: wait ? waitFaces(first.state, wait.answer) : null,
     };
@@ -506,14 +512,15 @@ export async function resultsPrompt(scope: BackstageScope, n: number, kind: "qui
       const ctx = await resolveResearchContext(pool, first.game.leagueId, n);
       const schedule = (await seasonSchedules([scope.seasonId])).get(scope.seasonId);
       const airAt = schedule?.episodes.find((e) => e.number === n)?.airAt;
-      const stillIn = castGoingInto(first.state, n).map((c) => c.name);
+      const stillIn = castGoingInto(first.state, n, await toldBy(scope, n)).map((c) => c.name);
       return {
         prompt: buildQuickPrompt({ ...ctx, castNames: stillIn, called: calledIn(first.state.castaways) }, airAt ? new Date(airAt) : null, schedule?.airTz ?? "America/New_York"),
         task: `finding out who went home in episode ${n}`,
       };
     }
     // Everyone still in, whatever's stored: each answer is a source of its own (see pasteResults).
-    const status = await leagueResearchStatus(pool, first.game.leagueId, n, { again: true });
+    const told = await toldBy(scope, n);
+    const status = await leagueResearchStatus(pool, first.game.leagueId, n, { again: true, without: toCome(await comersOf(scope.seasonId), told).map((c) => c.name) });
     return { prompt: status.prompt, task: `researching what happened in episode ${n}` };
   } catch (e) {
     if (e instanceof HttpError) throw e;

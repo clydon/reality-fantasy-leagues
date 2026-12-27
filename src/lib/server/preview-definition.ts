@@ -1,4 +1,5 @@
 import { MARKED } from "./air-hours";
+import { comersOf, SHOWN, teamThere, toCome } from "./came-in";
 import { createRequire } from "node:module";
 import path from "node:path";
 import type { SessionUser } from "./auth-helpers";
@@ -76,8 +77,8 @@ export async function previewSeason(user: SessionUser, seasonId: string, couchId
   // A game being made is shown from where it would start, so only what came before that. A season played back (`allSeen`) is all they've seen: once they've
   // seen it to its end a new game starts at Episode 1, and there'd be nothing before it.
   const mark = Math.max(0, Math.min(seen === EVERYTHING ? aired : seen, aired, o.allSeen ? aired : opts.from - 1));
-  const [cast, listed, real] = await Promise.all([
-    pool.query(`SELECT name, photo_url, tribe_name FROM season_cast WHERE season_id = $1 ORDER BY sort_order, name`, [seasonId]),
+  const [cast, listed, real, comers] = await Promise.all([
+    pool.query(`SELECT name, photo_url, tribe_name FROM season_cast c WHERE season_id = $1 AND ${SHOWN("c", "$2")} ORDER BY sort_order, name`, [seasonId, mark]),
     pool.query(`SELECT number, ${MARKED} AS air_at FROM season_episodes WHERE season_id = $1 ORDER BY number`, [seasonId]),
     pool.query(
       `SELECT episode_number AS n, kind, castaway_name AS name, method, event_type AS type FROM season_decisions
@@ -85,6 +86,7 @@ export async function previewSeason(user: SessionUser, seasonId: string, couchId
         ORDER BY episode_number, decided_at, castaway_name`,
       [seasonId, mark]
     ),
+    comersOf(seasonId).then((all) => toCome(all, mark)),
   ]);
   const at = whoIsInOf(real.rows.filter((x) => x.kind === "elimination" || isReturn(x.type)).map((x) => ({ n: x.n, name: x.name, method: x.method, back: x.kind !== "elimination" })));
   const last = Math.max(opts.wizard.last ?? 0, ...listed.rows.map((e) => e.number as number), opts.from + 4);
@@ -94,7 +96,7 @@ export async function previewSeason(user: SessionUser, seasonId: string, couchId
     show: { name: s.show, slug: s.slug },
     seasonName: s.name || `Season ${s.season_number}`,
     number: s.season_number,
-    cast: builder().mixTribes(cast.rows.map((c) => ({ name: c.name as string, photoUrl: (c.photo_url as string) || null, tribe: (c.tribe_name as string) || null }))),
+    cast: builder().mixTribes(cast.rows.map((c) => ({ name: c.name as string, photoUrl: (c.photo_url as string) || null, tribe: teamThere((c.tribe_name as string) || null, comers) }))),
     episodes: calendar(listed.rows.map((e) => ({ number: e.number, airAt: e.air_at ? new Date(e.air_at).toISOString() : null })), last, pack.episodes?.next ?? null),
     // Somebody leaves once until they're back: one murdered in the night is told of again at the next breakfast, and results can have them
     // leaving in both.

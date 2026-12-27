@@ -3,6 +3,7 @@ import { goneBefore } from "@/lib/game/calls";
 import { publicMediaSrc } from "@/lib/game/selectors";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { episodeFacts, seasonBook } from "./calls";
+import { SHOWN } from "./came-in";
 import { requireCouch } from "./couches";
 import { HttpError, pool } from "./db";
 import { EVERYTHING, seenThrough } from "./guard";
@@ -85,9 +86,9 @@ function openEpisode(schedule: SeasonSchedule | undefined, now: Date): { number:
 
 /** The cast still in going into episode `n`, as poll options (season_cast ids). */
 async function castOptions(seasonId: string, n: number): Promise<PollOption[]> {
-  const { rows } = await pool.query("SELECT id, name, photo_url FROM season_cast WHERE season_id = $1 ORDER BY sort_order, name", [seasonId]);
+  const { rows } = await pool.query(`SELECT c.id, c.name, c.photo_url FROM season_cast c WHERE c.season_id = $1 AND ${SHOWN("c", "$2")} ORDER BY c.sort_order, c.name`, [seasonId, n - 1]);
   if (!rows.length) return [];
-  const cast = rows.map((r) => ({ id: r.id as string, name: r.name as string, photo: publicMediaSrc(r.photo_url) }));
+  const cast = rows.map((r) => ({ id: r.id as string, name: r.name as string, photo: publicMediaSrc(r.photo_url), from: null }));
   const facts = await episodeFacts(seasonId, await seasonBook(seasonId, n - 1), n - 1, cast);
   const gone = goneBefore(facts, n);
   return cast.filter((c) => !gone.has(c.id)).map((c) => ({ key: c.id, label: c.name, photo: c.photo }));

@@ -360,7 +360,8 @@ async function bingoContext(pool, seasonId, episode, { airAt = null, title, note
     airAt,
     title: title !== undefined ? title : (ep[0] && ep[0].title) || null,
     note: note !== undefined ? note : (ep[0] && ep[0].note) || null,
-    stillIn: cast.map((c) => c.name).filter((name) => !gone.has(name)),
+    // (Nor somebody who only comes in with this one or later: a square naming them would say so.)
+    stillIn: cast.map((c) => c.name).filter((name) => !gone.has(name) && !at.toCome(name)),
   };
 }
 

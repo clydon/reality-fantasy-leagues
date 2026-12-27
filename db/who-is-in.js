@@ -7,12 +7,17 @@
 //
 // Asked by name, in any case: the season's own spelling (a result put right names who it's put right to). A season's row for each exit
 // and each return, one query. `through` is the caller's guard: hand it the viewer's mark, and nothing after it is read.
+//
+// And who's still to come (BACKLOG 1095): a season's list has somebody who only comes in partway from the start, with the episode they come in at once our research has said (season_cast.shown_from,
+// src/lib/server/came-in.ts). They aren't there till then: `toCome` says so, and nobody plays an episode before it.
 const { isReturn, stintsOf } = require("../src/lib/game/stints.js");
 
 const key = (name) => String(name || "").trim().toLowerCase();
 
-/** The reader over results in hand: rows of { n, name, method, back } in any order. */
-function whoIsInOf(rows) {
+/** The reader over results in hand: rows of { n, name, method, back } in any order. `later`: [name, the episode they come in at], for whoever isn't there from the start; `through`: how far the reader's got. */
+function whoIsInOf(rows, later = [], through = Infinity) {
+  const from = new Map(later.filter(([, n]) => n > 1).map(([name, n]) => [key(name), n]));
+  const toCome = (name, n = Infinity) => (from.get(key(name)) || 1) > Math.max(1, Math.min(n, through));
   const nights = new Map();
   for (const r of rows) {
     const theirs = nights.get(key(r.name)) || new Map();
@@ -42,7 +47,9 @@ function whoIsInOf(rows) {
     /** Came back in episode n. */
     backIn,
     /** In the game for any of episode n: in going into it, or back in it. */
-    playedIn: (name, n) => !gone(name, n - 1) || backIn(name, n),
+    playedIn: (name, n) => !toCome(name, n) && (!gone(name, n - 1) || backIn(name, n)),
+    /** Hasn't come in yet by the end of episode n (n left out: as far as was read). */
+    toCome,
     /** Whether they left in episode n, whatever came of them since. */
     leftIn: (name, n) => spells(name).some((s) => s.out === n),
     /** What can't be right: a second exit with no return between, a return with no exit before it. [{ name (lower case), episode, what }] */
@@ -61,10 +68,11 @@ async function whoIsIn(db, seasonId, { through = Infinity, staged = false } = {}
        FROM season_decisions
       WHERE season_id = $1 AND episode_number <= $2 AND (CASE WHEN $3 THEN status <> 'rejected' ELSE status = 'accepted' END)
         AND (kind = 'elimination' OR (kind = 'event' AND COALESCE(applied->>'eventType', event_type) LIKE '%CameBack'))
-      ORDER BY episode_number, created_at`,
+     UNION ALL SELECT shown_from, 'comes', name, NULL, NULL FROM season_cast WHERE season_id = $1 AND shown_from > 1 AND provider_ids IS NULL
+      ORDER BY 1`,
     [seasonId, Number.isFinite(through) ? through : 100000, staged]
   );
-  return whoIsInOf(rows.filter((r) => r.kind === "elimination" || isReturn(r.type)).map((r) => ({ n: r.n, name: r.name, method: r.method, back: r.kind !== "elimination" })));
+  return whoIsInOf(rows.filter((r) => r.kind === "elimination" || isReturn(r.type)).map((r) => ({ n: r.n, name: r.name, method: r.method, back: r.kind !== "elimination" })), rows.filter((r) => r.kind === "comes").map((r) => [r.name, r.n]), through);
 }
 
 module.exports = { whoIsIn, whoIsInOf };
