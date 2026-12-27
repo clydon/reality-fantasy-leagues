@@ -141,5 +141,7 @@ async function rule() {
     fs.writeFileSync(file, JSON.stringify(casts, null, 1));
   }
   fs.writeFileSync(FILE, JSON.stringify({ v: 1, made: today, shows }, null, 1) + "\n");
+  // Which show each is in the listings, for whoever has to know (the page doesn't: src/lib/server/party-shows.ts).
+  fs.writeFileSync(path.join(path.dirname(FILE), "tv-ids.json"), `${JSON.stringify(Object.fromEntries(shows.map((s) => [s.key, LIST[s.key][0]]))).replace(/,/g, ",\n")}\n`);
   console.log(`${shows.length} shows`);
 })();

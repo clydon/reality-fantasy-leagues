@@ -6,6 +6,7 @@
 //
 //   off      with the switch off the door's as it is without, to the letter
 //   door     every game on tonight, the nearest large, who's in it, and no score; the letters still first and still work
+//   who      somebody brand new: asked who they are before they're in, by a tap, by the address and for a private room, once; a name, or none and what they'd be called said
 //   own      a private room by its game's own link (/play#start-<event>): the address opens none; a tap of ours opens one, and one only, by a reload, Back and Forward or asking again; somebody on
 //            another phone by what's sent; out to everybody and back into it; closed; and no rooms left, no signal, no such game
 //   private  Reddit in a private room: its button there from the start, lit; a comment under its play, on both phones; off on both, the rooms are told and nothing more comes; and a room
@@ -33,7 +34,7 @@ const { subredditOf } = jiti("../../src/lib/sports/subreddits.ts");
 
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
-const PARTS = (args.find((a) => !a.startsWith("--")) ?? "off,door,own,private,alone,along,crowd,live,talk,foot,numbers,seats,end").split(",");
+const PARTS = (args.find((a) => !a.startsWith("--")) ?? "off,door,who,own,private,alone,along,crowd,live,talk,foot,numbers,seats,end").split(",");
 const SHOTS = arg("shots", null) && path.resolve(arg("shots"));
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 const [W, H] = arg("size", "412x760").split("x").map(Number);
@@ -126,7 +127,7 @@ RUN.off = async (T) => {
   ok(await there(s.p, "[data-lead]"), "the door comes up");
   await s.p.waitForSelector('[data-offer="next"],[data-offer="live"]', { timeout: 6_000 }).catch(() => {});
   ok((await s.p.locator("[data-lobby]").count()) === 0 && (await s.p.locator('[data-bar="start-one"]').count()) === 1, "no lobbies on it");
-  ok(/against four bots/.test(await text(s.p, "[data-no-code]")), "and the bots under the letters as before");
+  ok(/against four bots/.test(await text(s.p, "[data-no-code]")), "and the bots under them");
   await shot(s, "off");
 };
 RUN.door = async (T) => {
@@ -553,6 +554,50 @@ RUN.numbers = async (T) => {
   await s.p.keyboard.press("Escape");
   await tap(s.p, "[data-your-night]");
   await sheetShot(s, "[data-night]", "num-night");
+};
+RUN.who = async (T) => {
+  const t = tonight(-14);
+  const s = await page(T, t, { name: null });
+  const p = s.p;
+  let seats = 0;
+  p.on("request", (r) => r.method() === "POST" && r.url().includes("/lobby") && seats++);
+  await p.waitForSelector(`[data-lobby="${t.event}"]`);
+  await tap(p, `[data-lobby="${t.event}"]`);
+  ok(await there(p, '[data-page="who"]'), "a tap on Join asks who they are");
+  ok(/As Quick \w+/.test(await text(p, '[data-bar="who-go"]')), "and says what they'd be called with no name", await text(p, '[data-bar="who-go"]'));
+  ok((await p.locator("[data-me]").getAttribute("data-me")).length > 2, "with the face they'd have");
+  await wait(600);
+  ok(seats === 0, "and nobody has a seat till they've said", String(seats));
+  await looked(s, "who's playing");
+  await shot(s, "who");
+  await tap(p, "[data-back]");
+  ok(await there(p, "[data-door]"), "Back is the door");
+  await tap(p, `[data-lobby="${t.event}"]`);
+  await there(p, '[data-page="who"]');
+  await p.locator("[data-name]").fill("Rose");
+  ok(await there(p, '[data-page="who"]') && /As Rose/.test(await text(p, '[data-bar="who-go"]')), "typed, it's said");
+  await p.keyboard.press("Enter");
+  ok(await there(p, "[data-open-lobby]", 12_000), "and in");
+  const mo = await guest(T, 1).lobby(t.game);
+  ok(mo.who("Rose"), "as that, to everybody", mo.s.who.map((w) => w.name).join());
+  // The address by itself, and with no name typed.
+  const b = await page(T, t, { name: null });
+  await b.p.goto(`${T.site}/play#join-${t.event}`);
+  await b.p.reload();
+  ok(await there(b.p, '[data-page="who"]', 12_000), "the game's own link asks too");
+  const quick = /As (Quick \w+)/.exec(await text(b.p, '[data-bar="who-go"]'))?.[1];
+  await tap(b.p, '[data-bar="who-go"]');
+  ok(await there(b.p, "[data-open-lobby]", 12_000), "no name's fine");
+  ok(await mo.until((x) => x.who.some((w) => w.name === quick)), "and it's the one that was said", `${quick}: ${mo.s.who.map((w) => w.name).join()}`);
+  await tap(b.p, "[data-leave]");
+  ok(await there(b.p, "[data-door]", 12_000), "out");
+  await tap(b.p, '[data-bar="start-one"]');
+  ok(await there(b.p, "[data-start-room]"), "asked once is asked: a private room goes straight to its games");
+  const c = await page(T, t, { name: null });
+  await tap(c.p, '[data-bar="start-one"]');
+  ok(await there(c.p, '[data-page="who"]'), "somebody new starting a room is asked");
+  await tap(c.p, '[data-bar="who-go"]');
+  ok(await there(c.p, "[data-start-room]"), "then which game");
 };
 RUN.own = async (T) => {
   const t = tonight(20);

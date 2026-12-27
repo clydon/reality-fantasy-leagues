@@ -2,14 +2,27 @@
 // photo of it weighs a hundred, and can go from one state to the next. Nothing's drawn again by hand.
 //
 //   const tree = await copy(page, { hooks, size })      what's on that page's screen now, as a tree of plain boxes ({ k, s, c }): whatever may not be shown is taken off that
+//       cut: y          only as far down as that, where whatever it's on cuts it off: straight across, so a line of words or a face that would be cut through isn't there
 //       hooks: { name: selector }: what the front page has to find again in the copy, each a class h-<name>
 //   const kept = pack("p", [[tree, tree, ...], ...], picture)   several phones' states as one: { css, drawings, phones: [[html, [[path, html], ...], ...]] }
 //       a phone's first state whole, and of every one after it only what changed; `picture(src)` says what each picture is on the front page
 //
 // WHAT'S LEFT BEHIND, on purpose: every attribute (ids, data-, aria-, addresses, keys), every script and listener, whatever's hidden, off the screen, scrolled
 // out of sight, under something that fills the screen, or only for a screen reader. What's copied is boxes, words, drawings and the way they look, and nothing else: tests/front-screens.test.js holds what's kept to that.
-const inPage = ({ hooks, size }) => {
+const inPage = ({ hooks, size, cut }) => {
   const [W, H] = size;
+  /** What would be cut through: the row it's in keeps its place and its colour, and has nothing on it. */
+  const hushed = new Set();
+  if (cut) {
+    const across = (r) => r.width > 1 && r.height > 1 && r.height < 90 && r.top < cut - 1.5 && r.bottom > cut + 1;
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      const range = n.nodeType === 3 && n.data.trim() ? document.createRange() : null;
+      range?.selectNodeContents(n);
+      const e = range ? n.parentElement : n;
+      if (range ? [...range.getClientRects()].some(across) : /^(IMG|svg|CANVAS)$/.test(n.tagName) && across(n.getBoundingClientRect())) hushed.add(e.closest("li, button, p") ?? e.parentElement);
+    }
+  }
   // What's coming in has come in: a card's own way in is under a second, and it's the front page's to do again.
   for (const a of document.getAnimations()) if (a.playState === "running" && Number(a.effect?.getComputedTiming().endTime) < 1000) try { a.finish(); } catch { /* one that never ends */ }
   /** What a box may look like: each is left out where it's what any box has. The first list goes down to what's inside it, the second doesn't. */
@@ -66,7 +79,7 @@ const inPage = ({ hooks, size }) => {
   }
 
   /** One of it: a box, a picture, a drawing or words. `up`: what it has from whatever it's in; `clip`: what can be seen of it from there ([left, top, right, bottom]). */
-  function box(e, up, top = false, clip = [0, 0, W, H]) {
+  function box(e, up, top = false, clip = [0, 0, W, cut ?? H]) {
     const s = getComputedStyle(e);
     if (s.display === "none" || /^(SCRIPT|STYLE|TEMPLATE|LINK|NOSCRIPT|IFRAME|TITLE)$/.test(e.tagName)) return null;
     const b = e.getBoundingClientRect();
@@ -106,6 +119,7 @@ const inPage = ({ hooks, size }) => {
       const d = drawing(e, { ...Object.fromEntries(INK.map((p) => [p, usual[p]])), ...now });
       return { ...node, k: "svg", s: { ...look, ...d.style }, at: d.at, svg: d.kids };
     }
+    if (hushed.has(e)) return { ...node, c: [] };
     if (off || unseen) return { ...node, s: Object.fromEntries(Object.entries(look).filter(([p]) => !/background|shadow|border|outline/.test(p) || /width/.test(p))) };
     for (const [which, first] of [["::before", true], ["::after", false]]) {
       const x = getComputedStyle(e, which);
@@ -121,7 +135,7 @@ const inPage = ({ hooks, size }) => {
     if (/^(INPUT|TEXTAREA)$/.test(e.tagName)) {
       const p = getComputedStyle(e, "::placeholder");
       node.s = { ...node.s, display: "flex", "align-items": "center" };
-      node.c = [{ k: "box", h: [], s: e.value ? {} : { color: p.color }, c: [{ k: "text", t: e.value || e.placeholder }] }];
+      node.c = [{ k: "box", h: [], s: e.value ? {} : { color: p.color, ...(p.fontSize !== s.fontSize && { "font-size": p.fontSize }) }, c: [{ k: "text", t: e.value || e.placeholder }] }];
       return node;
     }
     for (const k of e.childNodes) {
@@ -142,14 +156,20 @@ const inPage = ({ hooks, size }) => {
     delete node.after;
     // Scrolled: what's in it stands that much higher.
     const first = node.c.find((x) => x.k === "box" && !/absolute/.test(x.s.position ?? ""));
-    if (e.scrollTop > 0 && first && e !== document.body) first.s["margin-top"] = `${(parseFloat(first.s["margin-top"]) || 0) - e.scrollTop}px`;
+    if (e.scrollTop > 0 && first && e !== document.body) {
+      const own = parseFloat(first.s["margin-top"]) || 0;
+      first.s["margin-top"] = `${own - e.scrollTop}px`;
+      // (But for one that sticks to the top of it, which is where it's stuck.)
+      const stuck = [...e.children].find((x) => getComputedStyle(x).display !== "none");
+      if (stuck && getComputedStyle(stuck).position === "sticky") first.s.top = px(`${stuck.getBoundingClientRect().top - b.top - parseFloat(s.borderTopWidth) - parseFloat(s.paddingTop) - own + e.scrollTop}px`);
+    }
     if (e.scrollLeft > 0 && first) first.s["margin-left"] = `${(parseFloat(first.s["margin-left"]) || 0) - e.scrollLeft}px`;
     return node;
   }
 
   const body = box(document.body, Object.fromEntries(DOWN.map((p) => [p, usual[p]])), true);
   Object.assign(body.s, { position: "absolute", top: `${-scrollY}px`, left: "0px" });
-  const whole = { k: "box", h: [], s: { position: "absolute", top: "0px", left: "0px", width: `${W}px`, height: `${H}px`, "overflow-x": "hidden", "overflow-y": "hidden", "background-color": [document.body, document.documentElement].map((e) => getComputedStyle(e).backgroundColor).find((c) => c !== "rgba(0, 0, 0, 0)") ?? "rgb(11, 14, 21)" }, c: [body] };
+  const whole = { k: "box", h: [], s: { position: "absolute", top: "0px", left: "0px", width: `${W}px`, height: `${cut ?? H}px`, "overflow-x": "hidden", "overflow-y": "hidden", "background-color": [document.body, document.documentElement].map((e) => getComputedStyle(e).backgroundColor).find((c) => c !== "rgba(0, 0, 0, 0)") ?? "rgb(11, 14, 21)" }, c: [body] };
   for (let i = 0; i < pinned.length; i++) {
     const x = box(pinned[i][0], Object.fromEntries(DOWN.map((p) => [p, usual[p]])), true);
     if (x) whole.c.push(x);
@@ -158,9 +178,9 @@ const inPage = ({ hooks, size }) => {
 };
 
 /** What's on that page's screen, as a tree: whoever asks has let what moves come to rest. The page itself isn't touched. */
-async function copy(page, { hooks = {}, size = null } = {}) {
+async function copy(page, { hooks = {}, size = null, cut = null } = {}) {
   const v = page.viewportSize();
-  return page.evaluate(inPage, { hooks, size: size ?? [v.width, v.height] });
+  return page.evaluate(inPage, { hooks, size: size ?? [v.width, v.height], cut });
 }
 
 /** Without what's under something that fills the screen: a page a sheet's over is nobody's to read, and there may be anything on it. */

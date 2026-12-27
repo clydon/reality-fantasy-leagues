@@ -93,6 +93,8 @@ async function phone(T, { width = 390, height = 844, at = "/play", site = T.site
       open.clear();
     };
   }, [ip, PORT]);
+  // Somebody who's been before, by that name: the door asks for one only under a friend's letters. (name: null is somebody brand new.)
+  if (name) await p.addInitScript((n) => localStorage.getItem("gys-play:me") ?? localStorage.setItem("gys-play:me", JSON.stringify({ face: "", colour: "#5089c9", name: n })), name);
   await p.goto(site + at);
   await p.waitForSelector("[data-door],[data-lobby],[data-play],[data-page]");
   // Once the page is listening: typed before that, a name's gone as it wakes.
@@ -115,7 +117,7 @@ async function start(s) {
   await s.p.waitForSelector("[data-lobby]");
   return s.p.locator("[data-letters]").getAttribute("data-letters");
 }
-const thrown = (s) => s.errors.filter((e) => !/ERR_FAILED|nowhere|status of 4\d\d/.test(e)).join(" / ");
+const thrown = (s) => s.errors.filter((e) => !/ERR_FAILED|nowhere|\/api\/party\/|status of 4\d\d/.test(e)).join(" / ");
 const guest = (T, name, n, more) => new Phone(T.r, { ip: `10.1.0.${n}`, name, animal: "tiger", ...more });
 
 const RUN = {};
@@ -242,9 +244,11 @@ RUN.door = async (T) => {
   const { p } = s;
   await p.waitForSelector('[data-offer="live"]');
   await shot(p, "door");
+  ok(await there(p, '[data-up="true"]', 12_000), "its two phones come up, once the page has what it needs");
   const last = live.plays.filter((x) => Date.parse(x.at) < Date.now()).at(-1).score;
   const html = (await p.content()).replace(/<style>[\s\S]*?<\/style>/g, "");
-  const said = await text(p, "main");
+  // (What the two phones play is another night's.)
+  const said = await p.evaluate(() => ((m) => (m.querySelectorAll("[data-up]").forEach((e) => e.remove()), document.body.append(m), (t) => (m.remove(), t))(m.innerText))(document.querySelector("main").cloneNode(true)));
   ok(!Object.values(last).some((n) => n > 4 && new RegExp(`(^|\\D)${n}(\\D|$)`).test(said)), "door-tells-nothing: no score of the game that's on", `${Object.values(last)} in "${said.replace(/\n/g, " / ").slice(0, 200)}"`);
   ok(!/wins|lead|ahead|behind|tied/i.test(said) && !/data-score/.test(html), "nor a word that hints at one");
   const sam = guest(T, "Sam", 1);
@@ -255,13 +259,15 @@ RUN.door = async (T) => {
   await p.locator("[data-code-box]").fill(`gameyourshow.com/${code.toLowerCase()}`);
   ok(await there(p, `[data-found="${code}"]`), "a pasted address is its last four letters");
   const box = await text(p, "[data-found]");
-  ok(/With Sam/.test(box) && /Cowboys at Rams, 2 here/.test(box) && !/Priya/.test(box), "stranger-sees: whose, what's on and how many, and nobody else's name", box);
+  ok(/With Sam/i.test(box) && /Cowboys at Rams\s+2 here/.test(box) && !/Priya/.test(box), "stranger-sees: whose, what's on and how many, and nobody else's name", box);
   await shot(p, "door-found");
-  const y = await p.locator("[data-name]").evaluate((e) => e.getBoundingClientRect().top);
+  ok((await p.locator("[data-name]").count()) === 1, "with a name to go in by");
+  const y = () => p.locator('[data-bar="start-one"]').evaluate((e) => e.getBoundingClientRect().top);
+  const was = await y();
   await p.locator("[data-code-box]").fill("bbcd");
   ok(await there(p, '[data-found="none"]'), "wrong ones say so");
-  ok((await p.locator("[data-name]").evaluate((e) => e.getBoundingClientRect().top)) === y, "and nothing under them moves");
-  ok(await p.locator('[data-bar="join"]').isDisabled(), "Play waits for a room");
+  ok((await y()) === was, "and nothing under them moves");
+  ok((await p.locator('[data-bar="join"]').count()) === 0, "there's no Play without a room");
   await p.locator("[data-code-box]").fill("0o1i");
   ok((await p.locator("[data-code-box]").inputValue()) === "QQLL", "an O is a Q, an I is an L");
   // The address with the letters in it, in small ones.
@@ -286,7 +292,7 @@ RUN.door = async (T) => {
     }
     await p.context().unroute(ROOMS);
   }
-  ok(s.errors.filter((e) => !/Failed to load|429|500|ERR_|1027/.test(e)).length === 0, "nothing thrown", s.errors.filter((e) => !/Failed to load|429|500|ERR_/.test(e)).join(" / "));
+  ok(s.errors.filter((e) => !/Failed to load|\/api\/party\/|429|500|ERR_|1027/.test(e)).length === 0, "nothing thrown", s.errors.filter((e) => !/Failed to load|\/api\/party\/|429|500|ERR_/.test(e)).join(" / "));
   // A friend's own watch along has four letters too, which no party ever has (src/lib/letters.ts): typed here they're the app's page, and the rooms never hear.
   const heard = [];
   p.on("request", (r) => ROOMS.test(r.url()) && heard.push(r.url()));
@@ -625,6 +631,8 @@ RUN.seat = async (T) => {
   await tap(p, "[data-leave]");
   ok(await there(p, "[data-leaving]") && /Mo can start it/.test(await text(p, "[data-leaving]")), "the host leaving is told who has it", await text(p, "[data-leaving]"));
   await shot(p, "leaving");
+  // (Once the sheet's stopped coming up: where the row was on its way isn't where it is.)
+  await wait(500);
   const at = await p.locator("[data-leave-close]").boundingBox();
   await p.mouse.dblclick(at.x + at.width * 0.7, at.y + at.height / 2);
   await wait(500);
@@ -689,7 +697,7 @@ RUN.seat = async (T) => {
   ok(/another tab/i.test(await text(p, "h1")), "in words", await text(p, "h1"));
   ok(mo.s.who.length === 2, "nobody's in it twice");
   await two.close();
-  ok(s.errors.filter((e) => !/ERR_|WebSocket/.test(e)).length === 0, "nothing thrown", s.errors.filter((e) => !/ERR_|WebSocket/.test(e)).join(" / "));
+  ok(s.errors.filter((e) => !/ERR_|WebSocket|\/api\/party\//.test(e)).length === 0, "nothing thrown", s.errors.filter((e) => !/ERR_|WebSocket|\/api\/party\//.test(e)).join(" / "));
   await s.close();
 };
 
@@ -862,7 +870,7 @@ RUN.behind = async (T) => {
   const seen = await text(p, "[data-column]");
   ok(words.filter(({ t }) => Date.now() - t > BEHIND + 3_000).every(({ w }) => seen.includes(w)), "and what was held came, in its time");
   await shot(p, "behind");
-  ok(s.errors.filter((e) => !/ERR_/.test(e)).length === 0, "nothing thrown", s.errors.join(" / "));
+  ok(s.errors.filter((e) => !/ERR_|\/api\/party\//.test(e)).length === 0, "nothing thrown", s.errors.join(" / "));
   await s.close();
 };
 

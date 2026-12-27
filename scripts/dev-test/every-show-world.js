@@ -6,6 +6,7 @@
 //
 //   AUTH_DATABASE_URL=.../restore_shows node scripts/dev-test/every-show-world.js up --source=restore_shows [--only=dance,race] [--stage=whole|on|draft]
 //   node scripts/dev-test/every-show-world.js down
+//   (--mid=2: `on` that many episodes in, whatever the show's own middle.)
 //   (--at=<folder> keeps another database's world beside it, for a before and an after: .ui-atlas/every-show is where it's kept without one)
 //
 //   whole   the season over. Alex has seen the finale, Riley the episode where the show changed, Jordan the middle, Sam Episode 1, Casey nothing
@@ -185,7 +186,7 @@ async function up(pool, app, { source, keys, stage }) {
   const { syncSeasonLeagues } = app.load("src/lib/server/season-decisions.ts");
   const { called } = require("../../src/lib/game/cast-name.js");
   for (const key of keys) {
-    const s = SHOWS[key];
+    const s = SHOWS[key] && { ...SHOWS[key], mid: Number(arg("mid", SHOWS[key].mid)) };
     if (!s) throw new Error(`no show ${key}: ${Object.keys(SHOWS).join(", ")}`);
     if (s.upcoming && stage === "on") continue;
     const slug = `zt-es-${key}${stage === "whole" ? "" : `-${stage}`}`;
