@@ -395,7 +395,9 @@ const Own = ({ text }: { text: string }) =>
       <Pet id="you" size={34} />
     </span>
   ) : (
-    <span className="chosen max-w-[82%] rounded-[4px] px-3 py-1.5 text-body leading-[1.3] [overflow-wrap:anywhere]">{text}</span>
+    <span className="chosen max-w-[82%] rounded-[4px] px-3 py-1.5 text-body leading-[1.3] [overflow-wrap:anywhere]">
+      <Words>{text}</Words>
+    </span>
   );
 /** What a friend's said: the brightest thing in the column. A tap is who they are, and so's holding it, which is what some do first. An emoji by itself is on their name's own line: a
  *  touchdown brings ten of them, and the plays are still to be seen. */
@@ -408,7 +410,7 @@ const Friend = ({ w, l, onOne }: { w: Who | undefined; l: Line; onOne: (id: stri
         <b className={`text-body-small font-bold leading-none ${emoji ? "min-w-0 flex-none" : "block"}`} style={{ color: `color-mix(in oklab, ${w?.colour ?? "#fff"} 78%, var(--foreground))` }}>
           {w?.name}
         </b>
-        {emoji ? <Words>{l.text}</Words> : <span className="mt-1 block text-body leading-[1.3] [overflow-wrap:anywhere]">{l.text}</span>}
+        {emoji ? <Words>{l.text}</Words> : <span className="mt-1 block text-body leading-[1.3] [overflow-wrap:anywhere]"><Words>{l.text}</Words></span>}
       </span>
     </button>
   );

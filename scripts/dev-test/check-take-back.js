@@ -71,6 +71,7 @@ const check = (ok, what, more = "") => {
     }
     if (only.includes("gifs")) {
       await say("zt: with a picture after");
+      await p.locator("[data-emoji-open]").click();
       await p.locator("[data-gif-button]").click();
       const sheet = p.locator("[role=dialog][data-open]");
       await sheet.locator("[data-gif]").first().click();

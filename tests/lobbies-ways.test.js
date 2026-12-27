@@ -81,6 +81,10 @@ test("chosen once a game, for that game's night", () => {
     assert.equal(L.keptOpen(2000), false);
     L.chooseWith("3", "room", 1000);
     assert.equal(L.chosenWith("3", 2000), "room");
+    L.chooseWith("4", "couch", 1000);
+    L.forgetWith("3", 2000);
+    assert.deepEqual([L.chosenWith("3", 2000), L.chosenWith("4", 2000)], [null, "couch"], "left: that one asks again, and no other");
+    L.forgetWith("none", 2000);
     kept.set("gys.with", "not json");
     assert.equal(L.chosenWith("1", 2000), null);
   } finally {

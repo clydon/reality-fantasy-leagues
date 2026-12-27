@@ -15,9 +15,12 @@ import { switchOn } from "../guard";
 // Just me (src/new/just-me.ts): somebody with the couch's switch off on a game isn't told of on it, here or on Home (watching-now.ts), not even to
 // themselves, so their own pages say what everybody's do. Turned off, their marks on it are taken back, on every couch of theirs (`everywhere`).
 //
+// Closed by their own hand (the user, 2026-12-27: "if your in a lobby you should be able to quit"), they aren't on it: the mark's taken back (`left`), and their place there says
+// so (OUT). I'm in stands: it's about tonight, not about being on it now.
+//
 //   GET  /api/sports/watching?couch=&league=   { watching: [{ game, userId, name }], in: [the same: who said so before it started] }
 // And with nobody else from the couch on it, its letters let nobody else in (letters.ts shutBehind).
-//   POST /api/sports/watching?couch=           { league, game, on, at?: when it starts, everywhere? }
+//   POST /api/sports/watching?couch=           { league, game, on, at?: when it starts, everywhere?, left? }
 
 export interface Watching {
   game: string;
@@ -30,6 +33,9 @@ const ID = /^[\w.-]{1,40}$/;
 
 /** Whether a mark (`w`) is only I'm in: made before the game started, and it not opened since. */
 export const ONLY_IN = "COALESCE(w.created_at < w.starts_at, false)";
+
+/** Whether a place (`p`) is one they've closed. */
+export const OUT = "COALESCE(p.place->>'out' = 'true', false)";
 
 /** SQL: `who` has the couch's switch off on `game`: the last word on it, kept with their place there (places.ts). */
 export const JUST_ME = (who: string, game: string) =>
@@ -49,7 +55,7 @@ export async function couchWatching(viewer: SessionUser, couchId: string, league
             WHERE w.couch_id = $1 AND w.league = $2 AND w.created_at > now() - interval '1 day'
            UNION ALL
            SELECT p.game_id, p.user_id, true, false FROM sports_places p
-            WHERE p.league = $2 AND p.updated_at > now() - interval '20 minutes'
+            WHERE p.league = $2 AND p.updated_at > now() - interval '20 minutes' AND NOT ${OUT}
          ) x
          JOIN "user" u ON u.id = x.user_id
          JOIN couch_members m ON m.couch_id = $1 AND m.user_id = x.user_id
@@ -70,7 +76,7 @@ export async function setWatching(user: SessionUser, couchId: string, body: Reco
   // (A start that's been and gone, or more than two days off, isn't a game tonight: the mark's the plain one.)
   const at = typeof body.at === "string" ? Date.parse(body.at) : NaN;
   const starts = at > now && at < now + 2 * 86_400_000 ? new Date(at) : null;
-  if (body.on === false) await pool.query("DELETE FROM sports_watching WHERE (couch_id = $1 OR $4) AND game_id = $2 AND user_id = $3", [couchId, game, user.id, body.everywhere === true]);
+  if (body.on === false) await pool.query(`DELETE FROM sports_watching w WHERE (couch_id = $1 OR $4) AND game_id = $2 AND user_id = $3 AND NOT ($5 AND ${ONLY_IN})`, [couchId, game, user.id, body.everywhere === true, body.left === true]);
   else
     await pool.query(
       `INSERT INTO sports_watching AS w (couch_id, game_id, user_id, league, created_at, starts_at) VALUES ($1, $2, $3, $4, $6, $5)

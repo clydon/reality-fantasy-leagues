@@ -3,7 +3,7 @@
 // Parts of a room that more than one of its screens has (docs/design-round/guests-shape.md, "Running a room"): the letters, large and small, a
 // button of two the same weight, a line you type in, and a card said to everyone. Drawn in the lab (src/new/dev/guests-lab).
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Eye, EyeOff, Send, Smile, X } from "lucide-react";
+import { DoorClosed, Eye, EyeOff, LogOut, Send, Smile, X } from "lucide-react";
 import { TEXT_MAX } from "../../../rooms/src/protocol";
 import { Fit, Sheet } from "../parts";
 import { Pet } from "../pet";
@@ -83,6 +83,62 @@ export function Btn({ children, onClick, red = false, data, disabled = false }: 
   );
 }
 
+/** The host's way to shut it on everybody: what it does to them, then two of the same weight. The one that does it takes no tap for a moment, so a double tap on what brought this up closes nothing. */
+const SLIP_MS = 700;
+/** What closing it is, for the others: by name, where it's one of them. */
+export const outToo = (others: readonly string[]) => (others.length === 1 ? `${others[0]} is out of it too` : `All ${others.length} of the others are out of it too`);
+export function CloseIt({ title, line, yes, onYes, no = "Keep it open", onNo }: { title: string; line: string; yes: string; onYes: () => void; no?: string; onNo: () => void }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const t = window.setTimeout(() => setReady(true), SLIP_MS);
+    return () => window.clearTimeout(t);
+  }, []);
+  return (
+    <div data-closing>
+      <b className="type-head block">{title}</b>
+      <span className="mt-0.5 block text-body text-muted-foreground">{line}</span>
+      <div className="mt-3 flex gap-2.5">
+        <Btn data="close-no" onClick={onNo}>
+          {no}
+        </Btn>
+        <Btn data="close-yes" red onClick={() => ready && onYes()}>
+          {yes}
+        </Btn>
+      </div>
+    </div>
+  );
+}
+/** Whoever runs it, going, with others in it: what becomes of them, said before it's so. Going leaves it to them; closing it is another thing, and asks again. */
+export function Leaving({ open, onClose, next, others, on, onLeave, onEnd }: { open: boolean; onClose: () => void; /** Who has it once they're gone; null: nobody's looking at it just now. */ next: string | null; /** Everybody in it but them, by name. */ others: readonly string[]; /** It's started. */ on: boolean; onLeave: () => void; onEnd: () => void }) {
+  const [sure, setSure] = useState(false);
+  const shut = () => (setSure(false), onClose());
+  const row = "nd-press flex min-h-[68px] w-full items-center gap-3.5 border-t border-border py-2 text-left first:border-t-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground";
+  return (
+    <Sheet open={open} onClose={shut} title={sure ? "Close it?" : "Leave your room?"}>
+      {sure ? (
+        <CloseIt title={outToo(others)} line={on ? "Whoever has the most points now has won." : "The game hasn’t started, so nobody loses anything. The letters stop working."} yes="Close it" onYes={() => (shut(), onEnd())} onNo={() => setSure(false)} />
+      ) : (
+        <div data-leaving>
+          <button type="button" data-leave-room onClick={() => (shut(), onLeave())} className={row}>
+            <LogOut className="size-6 flex-none text-muted-foreground" aria-hidden />
+            <span className="min-w-0 flex-1">
+              <b className="block text-body font-bold">Leave</b>
+              <span className="block text-body-small text-muted-foreground">{on ? "It goes on without you, and your points are kept" : next ? `${next} can start it. It’s yours again if you come back` : "The letters still work. It’s yours again if you come back"}</span>
+            </span>
+          </button>
+          <button type="button" data-leave-close onClick={() => setSure(true)} className={row}>
+            <DoorClosed className="size-6 flex-none text-live" aria-hidden />
+            <span className="min-w-0 flex-1">
+              <b className="block text-body font-bold text-live">Close it for everyone</b>
+              <span className="block text-body-small text-muted-foreground">{outToo(others)}</span>
+            </span>
+          </button>
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
 /** Something said to everyone, over the talk: clear of the field and of what you type. */
 export function Note({ children, data, urgent = false, label }: { children: ReactNode; data: string; urgent?: boolean; /** What it asks, for whoever can't see it. */ label?: string }) {
   return (
@@ -121,7 +177,7 @@ export const About = ({ id, t, s, off = false, end }: { id: string; t: string; s
 
 /** What you say: the same box in the same place, before it starts and all night. What wouldn't go stays in it, and says why over it. The emoji are in its own end,
  *  where every messaging app has them, till there's something typed to send. */
-export function Say({ onSay, onTap, why, onType, dark = false, roomy = false, ask = "Say something", children }: { /** An emoji, said by itself. */ onTap?: (e: string) => void; /** There's a talk over it that gives way, so the last things said stay in sight over the emoji; anywhere else, or on a phone too short for both, they're on a card over whatever's there. */ roomy?: boolean; /** What the box says, empty. */ ask?: string; /** True once it's gone. */ onSay: (text: string) => boolean; /** Why the last one didn't go, or why nobody can. */ why: { text: string; shut?: boolean } | null; onType?: () => void; /** On the two teams' ground. */ dark?: boolean; children?: ReactNode }) {
+export function Say({ onSay, onTap, onGif, why, onType, dark = false, roomy = false, ask = "Say something", children }: { /** An emoji, said by itself. */ onTap?: (e: string) => void; /** Finding a GIF. */ onGif?: () => void; /** There's a talk over it that gives way, so the last things said stay in sight over the emoji; anywhere else, or on a phone too short for both, they're on a card over whatever's there. */ roomy?: boolean; /** What the box says, empty. */ ask?: string; /** True once it's gone. */ onSay: (text: string) => boolean; /** Why the last one didn't go, or why nobody can. */ why: { text: string; shut?: boolean } | null; onType?: () => void; /** On the two teams' ground. */ dark?: boolean; children?: ReactNode }) {
   const [text, setText] = useState("");
   /** The last thing sent: back in the box if it wouldn't go. */
   const [last, setLast] = useState("");
@@ -143,7 +199,7 @@ export function Say({ onSay, onTap, why, onType, dark = false, roomy = false, as
         setLast(text);
         setText("");
       }}
-      className={`relative flex items-center gap-1.5 ${open && roomy ? "[@media(min-height:680px)]:mt-[190px]" : ""}`}
+      className={`relative flex items-center gap-1.5 ${open && roomy ? (onGif ? "[@media(min-height:680px)]:mt-[238px]" : "[@media(min-height:680px)]:mt-[190px]") : ""}`}
     >
       {why && !shut && (
         <p role="alert" data-why className="gl-in pointer-events-none absolute bottom-[calc(100%+8px)] left-0 z-40 rounded-[3px] bg-white px-2.5 py-1.5 text-body-small font-bold leading-tight text-[#06080c]">
@@ -181,7 +237,7 @@ export function Say({ onSay, onTap, why, onType, dark = false, roomy = false, as
                 type="button"
                 data-emoji-open
                 aria-expanded={open}
-                aria-label={open ? "Close the emoji" : "Emoji"}
+                aria-label={open ? "Close the emoji" : onGif ? "Emoji and GIFs" : "Emoji"}
                 onClick={(e) => {
                   // In a label, a tap would be the box's, and the keyboard would come up over them.
                   e.preventDefault();
@@ -204,6 +260,14 @@ export function Say({ onSay, onTap, why, onType, dark = false, roomy = false, as
                 setLast("");
                 onTap(e);
               }}
+              onGif={
+                onGif &&
+                (() => {
+                  setLast("");
+                  pop.set(false);
+                  onGif();
+                })
+              }
             />
           </div>
         )}

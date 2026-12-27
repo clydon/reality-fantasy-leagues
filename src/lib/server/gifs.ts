@@ -65,14 +65,14 @@ export interface GifHit extends Gif {
 type KlipyMedia = { url?: string; dims?: [number, number]; width?: number; height?: number };
 type KlipyResult = { id?: string | number; title?: string; content_description?: string; media_formats?: Record<string, KlipyMedia | undefined> };
 
-/** Featured (no words) or a search, rated PG-13 at most (KLIPY's `low` filter, Tenor's scale), up to 24. */
-export async function searchGifs(src: GifSource, q: string): Promise<GifHit[]> {
+/** Featured (no words) or a search, rated PG-13 at most (KLIPY's `low` filter, Tenor's scale), up to 24. `strict`: G, its `high`, for a room people come into by its letters. */
+export async function searchGifs(src: GifSource, q: string, { strict = false }: { strict?: boolean } = {}): Promise<GifHit[]> {
   const words = q.replace(/\s+/g, " ").trim().slice(0, 50);
   const params = new URLSearchParams({
     key: src.key,
     client_key: CLIENT_KEY,
     limit: String(LIMIT),
-    contentfilter: "low",
+    contentfilter: strict ? "high" : "low",
     media_filter: "mediumgif,gif,tinygif",
     locale: "en_US",
   });

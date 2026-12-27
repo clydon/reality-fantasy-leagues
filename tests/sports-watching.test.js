@@ -61,6 +61,16 @@ test("in for a game is only that till they open it once it's on, and everybody o
     const place = (who, more = {}) => setPlace(`zt_w_${who}`, { game: "zt-1", league: LEAGUE, place: { wall: Date.now(), moment: null, words: "Q1 9:40", mode: "live", running: true, ...more }, clock: { mode: "live" } });
     await place("riley");
     assert.deepEqual([await seen(), await hub()], [["riley", "sam"], "riley"], "a game's watch along open: watching it");
+    // Closed by his own hand: nobody has him on it, by his place there or by a mark; what he'd said of tonight stands; and open again, there he is.
+    await say("riley", true, { now: after });
+    await say("riley", false, { left: true });
+    await place("riley", { out: true });
+    assert.deepEqual([await seen(), await hub(), await seen("riley")], [["", "sam"], "", ["", "sam"]], "left it: not on it, on anybody's page");
+    await say("sam", true, { at: start, now });
+    await say("sam", false, { left: true });
+    assert.equal((await seen())[1], "sam", "I'm in, said before it, is for him to take back");
+    await place("riley");
+    assert.deepEqual([await seen(), await hub()], [["riley", "sam"], "riley"], "in again");
     const word = Date.now();
     await place("riley", { just: word });
     assert.deepEqual([await seen(), await hub(), await seen("riley")], [["", "sam"], "", ["", "sam"]], "with the couch's switch off, not a word of it");

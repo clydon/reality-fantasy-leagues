@@ -7,7 +7,7 @@ const path = require("path");
 globalThis.React = require("react");
 const jiti = require("jiti")(__filename, { interopDefault: true, jsx: true, alias: { "@": path.join(__dirname, "..", "src"), "@db": path.join(__dirname, "..", "db") } });
 const { writing, keyboardWatch, KEY_MS, KEYBOARD_PX } = jiti("../src/new/sports/midgame/writing.ts");
-const { toChange } = jiti("../src/new/sports/midgame/midgame.tsx");
+const { toChange } = jiti("../src/new/sports/midgame/parts.tsx");
 
 test("writing is letters in the box or a key a moment ago, never the cursor alone", () => {
   assert.equal(writing({ focused: true, text: "", sinceKey: Infinity }), false, "one word sent long ago, the cursor still there");

@@ -72,6 +72,33 @@ export function usePushedPage(key: string, owns: string[] = []) {
   };
 }
 
+/** `done` as the pushed page this is in is gone back out of, by the phone's Back or its own close: never as something's opened from it, which Back returns from, and never as the app's
+ *  closed. (Its close can only drop it from the address where there's nothing behind it, and that says nothing: whoever closes it says so too.) */
+export function useWentBack(done: () => void) {
+  const fn = useRef(done);
+  useEffect(() => {
+    fn.current = done;
+  });
+  useEffect(() => {
+    const here = pageIn();
+    if (!here) return;
+    hearLeaving();
+    const on = () => pageIn() !== here && fn.current();
+    leavings.add(on);
+    return () => void leavings.delete(on);
+  }, []);
+}
+const pageIn = () => new URL(window.location.href).searchParams.get("page");
+const leavings = new Set<() => void>();
+let hears = false;
+/** Its ear for a pop: put on once, with the app's own first effects (nav.tsx NavMotion), and so ahead of Next's router, which takes the page down inside the popstate. A listener of the page's
+ *  own came after that one, and was gone before its turn (ui/sheet-history.ts hearSteps: Chrome calls a window's in the order they were added). */
+export function hearLeaving() {
+  if (hears) return;
+  hears = true;
+  window.addEventListener("popstate", () => [...leavings].forEach((on) => on()), true);
+}
+
 const noop = () => () => {};
 
 /** `back`: where back returns you, as its label ("Home"). */
