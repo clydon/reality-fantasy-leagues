@@ -13,7 +13,7 @@ export function Elsewhere({ event, at, onGo }: { event: string; /** Which this o
   const ways: [With, LucideIcon, string, string, string, boolean][] = [
     ["couch", Sofa, "Your couch", "Your watch along together", `/league/${LEAGUE}/schedule?page=live&league=${encodeURIComponent(LEAGUE)}&event=${event}`, keptCouch()],
     ["room", KeyRound, "Private room", "Only who you invite", roomHref(event), at !== "room"],
-    ["all", Users, "Everybody", "Anybody can come in", `/play#join-${event}`, at !== "all" && keptOpen()],
+    ["all", Users, "Public", "Anybody can come in", `/play#join-${event}`, at !== "all" && keptOpen()],
   ];
   const go = (who: With, href: string) => {
     chooseWith(event, who);
