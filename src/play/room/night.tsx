@@ -12,7 +12,7 @@ import { ledgerOf } from "../../lib/sports/call-points";
 import { viewOf } from "../../lib/sports/call-view";
 import type { Side } from "../../new/sports/live-strip";
 import { Team, TeamCode } from "../team";
-import { label, LandingContext, shortOf, Yours } from "../game";
+import { cameOf, label, LandingContext, shortOf, snapped, Yours } from "../game";
 import { movedOf } from "../record";
 import type { Me } from "../keep";
 import { Sheet } from "../parts";
@@ -154,7 +154,7 @@ function CameLine({ g, id, now }: { g: Together; id: string; now: number }) {
           {had.slice(0, 5).map((x) => (
             <Pet key={x.who} id={x.you ? "you" : x.who} size={18} />
           ))}
-          <span className={`min-w-0 truncate ${had.length ? "ml-1" : ""}`}>{c.off ? "It counts for nobody" : !had.length ? "Nobody had it" : had.length > 2 ? `${had.length} of ${c.answers.length} had it` : `${names.join(" and ")} had it`}</span>
+          <span className={`min-w-0 truncate ${had.length ? "ml-1" : ""}`}>{c.off ? (g.standing(a, now).why ? `Called off. ${cameOf(g, a, v, now).what}` : "It counts for nobody") : !had.length ? "Nobody had it" : had.length > 2 ? `${had.length} of ${c.answers.length} had it` : `${names.join(" and ")} had it`}</span>
         </span>
       </span>
       {!!mine?.bet && !c.off && <b className={`type-num gl-22 flex-none ${mine.came === "won" ? "text-good" : "text-muted-foreground"}`}>{mine.came === "won" ? `+${mine.win}` : `−${mine.bet}`}</b>}
@@ -175,7 +175,7 @@ function LateLine({ g, id, who, name, now }: { g: Together; id: string; who: str
   );
 }
 
-type Item = { t: number; key: string } & ({ k: "play"; r: LogPlay } | { k: "drive"; f: Fold } | { k: "part"; words: string } | { k: "line"; l: Line } | { k: "came"; id: string } | { k: "late"; id: string; who: string } | { k: "toolate"; id: string } | { k: "crown"; x: CrownLine });
+type Item = { t: number; key: string } & ({ k: "play"; r: LogPlay } | { k: "drive"; f: Fold } | { k: "part"; words: string } | { k: "line"; l: Line } | { k: "came"; id: string } | { k: "late"; id: string; who: string } | { k: "toolate"; id: string; snap: boolean } | { k: "crown"; x: CrownLine });
 /** How much of the night it keeps: enough to scroll back through a few drives and what was said over them. */
 const PLAYS = 60;
 /** Up the column and not touching it this long: they've read it, or a thumb slipped. */
@@ -225,7 +225,7 @@ export function Column({ g, now, names, lines, unsaid, taps, crowned, fans, onMa
   const told = g.saved.asked.filter((a) => a.told && g.callOf(a)?.said?.length && !(g.up?.phase === "result" && (g.up.key === a.q.id || g.up.also?.includes(a.q.id)))).map((a) => a.q.id).join();
   const lates = g.lates(now);
   const late = lates.map((x) => `${x.id}/${x.who}/${x.at}`).join();
-  const missed = g.tooLate(now).map((x) => `${x.id}/${x.at}`).join();
+  const missed = g.tooLate(now).map((x) => `${x.id}/${x.at}/${x.snapped ? "snap" : ""}`).join();
   const crown = JSON.stringify(crowned);
   const reddit = g.link.s.reddit;
   const saying = g.link.s.fans;
@@ -245,7 +245,7 @@ export function Column({ g, now, names, lines, unsaid, taps, crowned, fans, onMa
       ...lines.map((l): Item => ({ k: "line", l, t: g.lineAt(l), key: `l${l.id}` })),
       ...(told ? told.split(",") : []).map((id): Item => ({ k: "came", id, t: g.toldAt(id), key: `c${id}` })).filter((x) => x.t > 0),
       ...(late ? late.split(",") : []).map((x): Item => (([id, who, t]) => ({ k: "late", id, who, t: Number(t), key: `w${id}${who}` }))(x.split("/"))),
-      ...(missed ? missed.split(",") : []).map((x): Item => (([id, t]) => ({ k: "toolate", id, t: Number(t), key: `m${id}` }))(x.split("/"))),
+      ...(missed ? missed.split(",") : []).map((x): Item => (([id, t, snap]) => ({ k: "toolate", id, t: Number(t), snap: !!snap, key: `m${id}` }))(x.split("/"))),
       ...[JSON.parse(crown) as CrownLine | null].flatMap((x): Item[] => (x ? [{ k: "crown", x, t: x.t, key: x.key }] : [])),
     ];
     out.sort((a, b) => a.t - b.t);
@@ -340,7 +340,7 @@ export function Column({ g, now, names, lines, unsaid, taps, crowned, fans, onMa
               return (
                 <li key={x.key} data-too-late={x.id} className="flex flex-none items-center gap-2.5 text-body-small font-semibold">
                   <Pet id="you" size={22} />
-                  Your answer got here too late to count
+                  {x.snap ? snapped(g.saved.asked.find((a) => a.q.id === x.id)!) : "Your answer got here too late to count"}
                 </li>
               );
             if (x.k === "came") return <CameLine key={x.key} g={g} id={x.id} now={now} />;

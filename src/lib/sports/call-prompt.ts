@@ -1,4 +1,5 @@
 import { DEEP, REAL, mostProjected } from "./ask-people";
+import { calledOff, type FairCall, type Off } from "./call-fair";
 import { standingOf } from "./call-view";
 import { againChance, ballAt, driveOdds, halfChance, moreChance, nextChance, percents, pointsChance, pointsToCome, reachChance, scoreChance, shareBy, touchdownChance, yardsToCome, type Ball, type Cell } from "./call-odds";
 import { keptPlays } from "./final";
@@ -416,16 +417,23 @@ const stillUp = (o: PromptIn, x: Made, stand: Stand, out: CallPrompt[]): boolean
   return out.some((u) => askKey(u.text) === key && standingOf(u.make, stand.plays, false).answer == null) || (ENDS_IT.has(x.kind) && o.calls.some((c) => c.at < stand.from && askKey(c.text) === key));
 };
 
-/** Every call of the game so far, in order. */
+/** Why a call's stopped making sense by these plays, or null (call-fair.ts). */
+export const offOf = (o: Pick<PromptIn, "sides" | "people">, c: FairCall, plays: Play[]): Off | null => calledOff(c, plays, { sides: o.sides, people: o.people, isBreak: (ps, i) => breakAt(ps, i, o.sides) != null });
+
+/** Every call of the game so far, in order. One that's called off (call-fair.ts) is as if it had never been asked, for when the next one is: at the next break,
+ *  with no wait. */
 export function promptsOf(o: PromptIn): CallPrompt[] {
   if (o.league.split("/")[0] !== "football" || o.sides.length !== 2) return [];
   const out: CallPrompt[] = [];
   const plays = o.plays.filter((p) => !p.final);
   const lines: Record<string, Stats> = {};
   let [gone0, at0] = [-Infinity, -Infinity];
+  let [goneWas, atWas] = [gone0, at0];
   for (let i = 0; i < plays.length; i++) {
     addLines(lines, plays[i]);
     const b = breakOf(plays, i, o.sides);
+    // (Looked at only where there's a break it could make room for.)
+    if (b && out.length && at0 !== atWas && offOf(o, out[out.length - 1], plays.slice(0, i + 1))) [gone0, at0] = [goneWas, atWas];
     if (!b || b.at - at0 < PROMPT_GAP_MS || (b.kind !== "half" && b.now.gone - gone0 < PROMPT_GAP_S)) continue;
     // A call someone made: 10 minutes to itself.
     if (o.calls.some((c) => c.at <= b.at && b.at - c.at < AFTER_CALL_MS)) continue;
@@ -434,6 +442,7 @@ export function promptsOf(o: PromptIn): CallPrompt[] {
     for (const k of kindsAt(b.kind, out)) if ((made = ofKind(o, k, stand, out).find((x) => fairOf(o, x) && !stillUp(o, x, stand, out)))) break;
     if (!made) continue;
     out.push(built(o, made, plays[i].id, b.at, b.at + LIFE_MS[b.kind]));
+    [goneWas, atWas] = [gone0, at0];
     [gone0, at0] = [b.now.gone, b.at];
   }
   return out;

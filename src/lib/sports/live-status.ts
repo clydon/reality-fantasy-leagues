@@ -102,6 +102,12 @@ function noted(words: string): { kind: StatusKind | "back"; chip: string } | nul
   return null;
 }
 
+/** Whoever a play's own words have hurt, or ruled out, by their ids. */
+export function hurtIn(p: Pick<Play, "text">, people: { id: string; name: string; team: string | null }[], teams: { id: string; abbreviation: string | null }[]): string[] {
+  if (!p.text || !/injur|questionable|doubtful|ruled out|return/i.test(p.text)) return [];
+  return notesOf(p.text).flatMap((n) => ((said) => (said && said.kind !== "back" ? (whoIs(n.tag, n.team, people, teams) ?? []) : []))(noted(n.words)));
+}
+
 const plain = (x: string) => x.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /**
