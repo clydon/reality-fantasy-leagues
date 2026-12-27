@@ -5,7 +5,7 @@
 //   node scripts/play/build.js --out=.play-try --rooms=http://localhost:8797        (for --in, --site=http://localhost:3299 too, and --port=3299 below)
 //   node scripts/dev-test/door-looks.js --dir=.play-try --out=<folder> [--looks=A,B,C (now: the door as it is)] [--w=412] [--h=760] [--film] [--found] [--in=<file>] [--motion=reduce]
 //
-//   <look>-first.png as it's first seen, <look>-later.png a few seconds on (--at=<ms>), <look>-whole.png all of it; <look>.webm with --film (--film-ms=8000)
+//   <look>-first.png as it's first seen, <look>-later.png a few seconds on (--at=<ms>), <look>-whole.png all of it; <look>.webm with --film (--film-ms=16500: a game's turn and a show's)
 //   --found   its letters typed: a friend's room.        --tab=nba   look B with another sport picked
 //   --in      signed in: { here: {id,name,face,colour}, pictures: {<team key>: <data address>} }, a file of this PC's own (pictures in it are somebody's: neither it nor what it makes is committed)
 // Says what's not on the first screen that has to be, what's cut off, anything under 44 px to tap, sideways scrolling, and what threw. Exit 1 on any.
@@ -45,7 +45,7 @@ async function film(page, ms, to) {
   const exe = path.join(root, dir, fs.readdirSync(path.join(root, dir)).find((f) => /^ffmpeg/.test(f)));
   const [FPS, t0] = [25, frames[0][0]];
   const all = Array.from({ length: Math.round((ms / 1000) * FPS) }, (_, i) => (frames.filter((f) => f[0] - t0 <= i / FPS).pop() ?? frames[0])[1]);
-  const r = spawnSync(exe, ["-y", "-loglevel", "error", "-f", "image2pipe", "-avioflags", "direct", "-c:v", "mjpeg", "-r", String(FPS), "-i", "pipe:0", "-an", "-vf", `scale=${W * 1.5}:-2`, "-c:v", "libvpx-vp9", "-b:v", "1800k", "-deadline", "good", "-cpu-used", "4", "-row-mt", "1", "-pix_fmt", "yuv420p", to], { input: Buffer.concat(all), maxBuffer: 1 << 28 });
+  const r = spawnSync(exe, ["-y", "-loglevel", "error", "-f", "image2pipe", "-avioflags", "direct", "-c:v", "mjpeg", "-r", String(FPS), "-i", "pipe:0", "-an", "-vf", `scale=${W * 1.5}:-2`, "-c:v", "libvpx-vp9", "-b:v", `${Math.min(1800, Math.round(21_000_000 / ms))}k`, "-deadline", "good", "-cpu-used", "4", "-row-mt", "1", "-pix_fmt", "yuv420p", to], { input: Buffer.concat(all), maxBuffer: 1 << 28 });
   if (r.status) return console.log(`  no film: ${r.stderr}`);
   console.log(`  film: ${frames.length} drawn in ${ms} ms, ${(fs.statSync(to).size / 1048576).toFixed(2)} MB`);
 }
@@ -82,7 +82,7 @@ async function film(page, ms, to) {
     if (which === "B" && arg("tab", "")) await page.locator('[aria-label="Sports"] button', { hasText: new RegExp(`^${arg("tab", "")}$`, "i") }).click();
     const name = `${which}${arg("tab", "") && which === "B" ? `-${arg("tab", "")}` : ""}${has("found") ? "-found" : ""}${IN ? "-in" : ""}${W === 412 ? "" : `-${W}`}`;
     if (has("found")) await page.locator("[data-code-box]").fill("KQRM");
-    if (has("film")) await film(page, Number(arg("film-ms", "8600")), path.join(OUT, `${name}.webm`)), await page.reload(), await page.waitForSelector("[data-look]");
+    if (has("film")) await film(page, Number(arg("film-ms", "16500")), path.join(OUT, `${name}.webm`)), await page.reload(), await page.waitForSelector("[data-look]");
     await wait(550);
     await page.screenshot({ path: path.join(OUT, `${name}-first.png`) });
     if (!has("found")) {
@@ -102,7 +102,7 @@ async function film(page, ms, to) {
           if (r.width && (r.height < 43.5 || r.width < 43.5)) out.push(`small to tap: ${b.textContent.slice(0, 30) || b.ariaLabel} ${Math.round(r.width)}x${Math.round(r.height)}`);
         }
         for (const e of document.querySelectorAll("main b, main span, main p")) if (!e.children.length && e.textContent.trim() && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== "visible") out.push(`cut off: ${e.textContent}`);
-        const yellow = [...document.querySelectorAll("main *")].filter((e) => getComputedStyle(e).backgroundColor === "rgb(255, 197, 49)" && e.getBoundingClientRect().top < H).length;
+        const yellow = [...document.querySelectorAll("main *")].filter((e) => !e.closest(".pl-copy") && getComputedStyle(e).backgroundColor === "rgb(255, 197, 49)" && e.getBoundingClientRect().top < H).length;
         if (yellow !== 1) out.push(`${yellow} yellow on the first screen`);
         return out;
       },

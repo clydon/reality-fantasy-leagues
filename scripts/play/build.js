@@ -309,6 +309,11 @@ async function showPictures() {
     await sharp(path.join(from, `${k}.near.s.webp`)).resize({ height: 520 }).webp({ quality: 74 }).toFile(path.join(to, `${k}-near.webp`));
     await sharp(path.join(from, `${k}.far.webp`)).resize({ height: 460 }).webp({ quality: 62 }).toFile(path.join(to, `${k}-far.webp`));
   }
+  // And what's in the phones there (src/play/landing/screens): from where they were just made (scripts/front/screens.js), else from beside the front page's.
+  const screens = path.join(PLAY, "landing", "screens");
+  const named = new Set(fs.readdirSync(screens).flatMap((f) => [...fs.readFileSync(path.join(screens, f), "utf8").matchAll(/\ba\/ph\/([\w-]+\.\w+)/g)].map((m) => m[1])));
+  fs.mkdirSync(path.join(OUT, "a", "ph"), { recursive: true });
+  for (const f of named) fs.copyFileSync([path.join(ROOT, ".ui-atlas", "front2", "a", "ph", f), path.join(from, "ph", f)].find((x) => fs.existsSync(x)) ?? path.join(from, "ph", f), path.join(OUT, "a", "ph", f));
 }
 
 /** Nothing else of the app's is asked for from here, so nothing here may know how: no other route of ours by name, and no file of the server's or an account's. */

@@ -1,6 +1,7 @@
-// What the two phones on the door play: in the big one a question on a game, a sport at a time and the NFL first; in the small one a call on a show. The friends are the front
-// page's, made up, and so is everything that happens: city letters for the sides (never a team's name or logo), no score, nobody named off a team or a cast, and nothing about
-// how any season went.
+// What the door's two phones play. They're the app itself (real.tsx): in the big one a game, the NFL's party first, in the small one a show's watch along. Here is only which
+// moment is up for how long, and, for the look where people stand outside the phones, who said what on them. The friends are the front page's, made up, and so is what they say.
+import type { Screen } from "./real";
+
 export type Who = "you" | "maya" | "dev" | "sam" | "riley";
 /** The front page's own people (src/front2/kit/faces.json); you're whoever's on this phone. */
 export const FRIENDS: Record<Exclude<Who, "you">, { name: string; face: string; colour: string }> = {
@@ -12,54 +13,52 @@ export const FRIENDS: Record<Exclude<Who, "you">, { name: string; face: string; 
 
 export type League = "nfl" | "nba" | "mlb" | "nhl";
 export type Surface = "football" | "basketball" | "baseball" | "hockey" | "soccer" | "golf" | "racing" | "mma" | "tennis";
-export interface Act {
-  league: League;
-  /** Two cities' letters, by the front page's marks. */
-  pair: [string, string];
-  when: string;
-  ask: string;
-  answers: [string, string];
-  /** What came of it, and which answer that made right. */
-  came: string;
-  right: 0 | 1;
-  /** Who said which. */
-  says: Record<Who, 0 | 1>;
-  /** What's said of it, in turn; "r" is Reddit. */
-  talk: [Who | "r", string][];
+/** One moment: which state of its screen, for how long (ms), whether a finger's on the answer, and what somebody says as it comes. */
+export interface Moment {
+  state: number;
+  ms: number;
+  tap?: true;
+  say?: [Who, string];
 }
-const NFL: Act[] = [
-  { league: "nfl", pair: ["BUF", "DEN"], when: "2 minutes to halftime", ask: "A touchdown before halftime?", answers: ["Yes", "No"], came: "Touchdown!", right: 0, says: { dev: 0, maya: 1, you: 0, sam: 0, riley: 1 }, talk: [["dev", "CALLED IT"], ["maya", "nooooo"], ["r", "that was a catch in every other century"]] },
-  { league: "nfl", pair: ["KC", "SF"], when: "3rd quarter", ask: "Points on this drive?", answers: ["Yes", "No"], came: "Intercepted!", right: 1, says: { maya: 1, dev: 0, riley: 1, you: 1, sam: 0 }, talk: [["maya", "thank you for throwing"], ["sam", "I had pizza riding on that"], ["r", "why is he throwing"]] },
-];
-const OTHERS: Act[] = [
-  { league: "nba", pair: ["BOS", "PHX"], when: "Tips off in 5", ask: "Who wins tonight?", answers: ["Boston", "Phoenix"], came: "At the buzzer!", right: 1, says: { riley: 1, you: 1, dev: 0, sam: 1, maya: 0 }, talk: [["sam", "from THERE?"], ["dev", "foul. foul! FOUL"], ["r", "off the glass. off the GLASS"]] },
-  { league: "mlb", pair: ["SEA", "ATL"], when: "Top of the 1st", ask: "More than 8 runs?", answers: ["Yes", "No"], came: "Gone!", right: 0, says: { dev: 0, you: 0, maya: 1, riley: 0, sam: 1 }, talk: [["dev", "BACK. BACK. GONE"], ["maya", "I feel sick"], ["r", "that ball has left the state"]] },
-  { league: "nhl", pair: ["MTL", "BOS"], when: "Puck drops in 10", ask: "Who wins the 1st period?", answers: ["Montreal", "Boston"], came: "Off the post, in!", right: 0, says: { maya: 0, sam: 1, you: 0, riley: 1, dev: 0 }, talk: [["maya", "SHOOT IT"], ["sam", "HOW did that go in"], ["r", "the goalie is still looking for it"]] },
-];
-/** The NFL, then the rest; or one league's alone. */
-export const ACTS: Act[] = [NFL[0], ...OTHERS];
-export const actsOf = (l: League): Act[] => (l === "nfl" ? NFL : OTHERS.filter((a) => a.league === l));
+export interface Scene {
+  screen: Screen;
+  league: League;
+  /** The two teams' colours, away first. */
+  colours: [string, string];
+  moments: Moment[];
+  /** Everybody's answer to what's asked on it, if anything is: from which moment each has said, and from which it's come. */
+  asked?: { says: Record<Who, 0 | 1>; answers: [string, string]; right: 0 | 1; from: Record<Who, number>; came: number };
+}
+export const SCENES: Record<League, Scene> = {
+  nfl: {
+    screen: "nfl", league: "nfl", colours: ["fc4c02", "4b5160"],
+    moments: [{ state: 0, ms: 1400 }, { state: 0, ms: 420, tap: true }, { state: 1, ms: 800 }, { state: 2, ms: 1600 }, { state: 3, ms: 1700 }, { state: 4, ms: 900, say: ["sam", "CALLED IT"] }, { state: 5, ms: 900, say: ["maya", "nooo"] }, { state: 6, ms: 1100 }],
+    asked: { says: { you: 0, dev: 0, sam: 0, maya: 1, riley: 1 }, answers: ["Yes", "No"], right: 0, from: { you: 2, dev: 2, maya: 2, sam: 3, riley: 3 }, came: 4 },
+  },
+  nba: { screen: "nba", league: "nba", colours: ["860038", "1d428a"], moments: [{ state: 0, ms: 1900, say: ["dev", "foul. foul! FOUL"] }, { state: 1, ms: 1600 }, { state: 2, ms: 1500, say: ["sam", "from THERE?"] }, { state: 2, ms: 1500, say: ["maya", "I can’t look"] }] },
+  mlb: { screen: "mlb", league: "mlb", colours: ["bd3039", "003087"], moments: [{ state: 0, ms: 1900, say: ["maya", "two on. I feel sick"] }, { state: 1, ms: 1600 }, { state: 2, ms: 1500, say: ["dev", "BACK. BACK. GONE"] }, { state: 2, ms: 1500, say: ["maya", "I have to sit down"] }] },
+  nhl: { screen: "nhl", league: "nhl", colours: ["ce1126", "0f6a7a"], moments: [{ state: 0, ms: 1900, say: ["maya", "SHOOT IT"] }, { state: 1, ms: 1600 }, { state: 2, ms: 1500, say: ["maya", "HE SHOT IT"] }, { state: 2, ms: 1500, say: ["sam", "HOW did that go in"] }] },
+};
+export const ORDER: League[] = ["nfl", "nba", "mlb", "nhl"];
 
 export interface ShowAct {
   key: string;
   name: string;
-  /** How its picture sits in the phone: how tall the person is, of the picture's height, and moved over by. */
+  /** Its watch along. */
+  screen: Screen;
+  /** How its picture sits on its tile further down: how tall the person is, of the picture's height, and moved over by. */
   tall: number;
   over: number;
-  ask: string;
-  answers: [string, string];
-  came: string;
-  right: 0 | 1;
-  says: Partial<Record<Who, 0 | 1>>;
-  talk: [Who, string];
 }
-/** Competition and reality, never a drama (the user, 2026-12-27). What's asked is what always happens on it, so it tells nobody anything. */
+/** Competition and reality, never a drama (the user, 2026-12-27). */
 export const SHOWS: ShowAct[] = [
-  { key: "survivor", name: "Survivor", tall: 1.5, over: 0, ask: "An idol tonight?", answers: ["Yes", "No"], came: "Found one!", right: 0, says: { sam: 0, maya: 0, dev: 1 }, talk: ["maya", "DIG DEEP. drink"] },
-  { key: "challenge", name: "The Challenge", tall: 0.98, over: 4, ask: "Is it trucks again?", answers: ["Yes", "No"], came: "It’s trucks", right: 0, says: { dev: 0, riley: 0, sam: 1 }, talk: ["dev", "always trucks"] },
-  { key: "bigbrother", name: "Big Brother", tall: 1.35, over: 0, ask: "Is the veto used?", answers: ["Yes", "No"], came: "Not used!", right: 1, says: { maya: 0, riley: 1, dev: 1 }, talk: ["maya", "USE THE VETO"] },
-  { key: "traitors", name: "The Traitors", tall: 1.02, over: 0, ask: "“I’m a Faithful” by breakfast?", answers: ["Yes", "No"], came: "In 40 seconds", right: 0, says: { riley: 0, maya: 0, sam: 1 }, talk: ["riley", "he’s SO lying"] },
+  { key: "survivor", name: "Survivor", screen: "survivor", tall: 1.5, over: 0 },
+  { key: "challenge", name: "The Challenge", screen: "challenge", tall: 0.98, over: 4 },
+  { key: "bigbrother", name: "Big Brother", screen: "house", tall: 1.35, over: 0 },
+  { key: "traitors", name: "The Traitors", screen: "traitors", tall: 1.02, over: 0 },
 ];
+/** A show's turn: from its way in (which it rests on) to a friend's question, your answer, what came of it and what's said. */
+export const SHOW_MOMENTS: Moment[] = [{ state: 1, ms: 1700 }, { state: 1, ms: 420, tap: true }, { state: 2, ms: 1100 }, { state: 3, ms: 1700 }, { state: 4, ms: 1200 }, { state: 5, ms: 1700 }];
 
 /** Every sport there is, in the order people here care: what there is to do with it, said plainly, and where. The NFL's is on this page; the rest is the app's, with your couch.
  *  Only what Start a game has for it today (src/lib/game/start-gallery/sports.json, nothing marked coming). */

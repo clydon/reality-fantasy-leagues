@@ -18,8 +18,8 @@ import { Bar, Fields, Fit, Halves } from "../parts";
 import { Face } from "../pet";
 import { TileTeams } from "../team";
 import { faceOf, type Lobbies, type Look } from "../room/link";
-import { ACTS, actsOf, FANS, SHOWS, SPORTS, type Act, type League, type Who } from "./acts";
-import { ActGround, bigAt, City, Friend, ShowPicture, TwoPhones, useBox, usePlaying, type Beat } from "./phones";
+import { FANS, ORDER, SCENES, SHOWS, SPORTS, type League, type Who } from "./acts";
+import { City, Friend, Ground, ShowPicture, TwoPhones, useBox, usePlaying, type Now } from "./phones";
 import { SurfaceLines } from "./surface";
 
 export type DoorLook = "A" | "B" | "C";
@@ -208,7 +208,7 @@ function Sports({ here, onNfl, rows = false, fans = false }: { here: boolean; on
   return (
     <section data-sports className="px-4 pt-10">
       <Title>Whatever you watch</Title>
-      <ul className={rows ? "grid gap-1.5" : "grid grid-cols-2 gap-1.5"}>
+      <ul className={rows ? "grid grid-cols-[minmax(0,1fr)] gap-1.5" : "grid grid-cols-2 gap-1.5"}>
         {SPORTS.map((s, i) => {
           const [big, pair] = [s.key === "nfl", fans ? null : PAIRS[s.key]];
           const [who, line] = FANS[s.key];
@@ -224,7 +224,7 @@ function Sports({ here, onNfl, rows = false, fans = false }: { here: boolean; on
                 </span>
               )}
               {fans && (
-                <span aria-hidden className={`mb-2.5 flex items-center gap-2 ${i % 3 === 1 ? "flex-row-reverse" : ""}`}>
+                <span aria-hidden className={`flex items-center gap-2 ${rows && !big ? "order-last ml-3 w-[150px] flex-none flex-row-reverse" : `mb-2.5 ${i % 3 === 1 ? "flex-row-reverse" : ""}`}`}>
                   <span className={`block flex-none ${i % 2 ? "rotate-6" : "-rotate-6"}`}>
                     <Friend who={who} size={big ? 84 : 50} />
                   </span>
@@ -317,18 +317,17 @@ function LookA(p: DoorProps) {
   const now = useNowish();
   const box = useBox();
   const gone = taken(p);
-  const [beat] = usePlaying(box, gone);
-  const act = ACTS[beat.turn % ACTS.length];
+  const [on] = usePlaying(ORDER, box, gone);
   return (
     <>
       <div ref={box} className="relative isolate h-[470px] overflow-hidden">
-        <ActGround act={act} />
+        <Ground league={on.league} />
         <div className="relative">
           <Head here={!!p.here} />
         </div>
         <Says className="relative px-4 pt-1" />
-        <div className="relative mt-3">
-          <TwoPhones act={act} beat={beat} big={234} small={160} drop={26} />
+        <div className="relative mt-3 h-[330px]">
+          <TwoPhones now={on} high={330} />
         </div>
         {gone && <Theirs look={p.look} me={p.me} here={!!p.here} onMe={p.onMe} onJoin={p.onJoin} className="top-[56px]!" />}
       </div>
@@ -353,9 +352,7 @@ function LookB(p: DoorProps) {
   const box = useBox();
   const gone = taken(p);
   const [on, setOn] = useState<League>("nfl");
-  const [beat, again] = usePlaying(box, gone);
-  const acts = actsOf(on);
-  const act = acts[beat.turn % acts.length];
+  const [playing, again] = usePlaying([on], box, gone);
   const sport = SPORTS.find((s) => s.key === on)!;
   return (
     <>
@@ -378,8 +375,8 @@ function LookB(p: DoorProps) {
           </button>
         </div>
         <Says className="px-4 pt-3" short />
-        <div ref={box} className="mt-3 h-[322px] overflow-hidden">
-          <TwoPhones act={act} beat={beat} big={226} small={160} drop={22} high={122} />
+        <div ref={box} className="mt-3 h-[322px] overflow-hidden px-2">
+          <TwoPhones now={playing} high={322} drop={20} />
         </div>
         {gone && <Theirs look={p.look} me={p.me} here={!!p.here} onMe={p.onMe} onJoin={p.onJoin} />}
       </div>
@@ -400,7 +397,7 @@ function LookB(p: DoorProps) {
         )}
       </div>
       <Rest p={p} now={now}>
-        <Sports here={!!p.here} onNfl={() => (setOn("nfl"), toTop())} rows />
+        <Sports here={!!p.here} onNfl={() => (setOn("nfl"), toTop())} rows fans />
         <Shows here={!!p.here} wall />
       </Rest>
     </>
@@ -408,29 +405,28 @@ function LookB(p: DoorProps) {
 }
 
 const SEATS: Who[] = ["dev", "you", "maya", "sam"];
-/** Somebody on a box: what they said to it, how it came out, and a hop as its letter goes in. */
-function Seated({ who, beat, letter, act, size }: { who: Who; beat: Beat; letter: string | undefined; act: Act; size: number }) {
-  const { said, came, talk } = bigAt(beat);
+/** Somebody on a box: what they said to it, how it came out, what they say of it, and a hop as its letter goes in. */
+function Seated({ who, now, letter, size }: { who: Who; now: Now; letter: string | undefined; size: number }) {
   const n = SEATS.indexOf(who);
-  const has = said > n;
-  const right = came && act.says[who] === act.right;
-  const line = talk >= 0 ? act.talk[Math.min(talk, 2)] : null;
+  const q = SCENES[now.league].asked;
+  const has = !!q && now.at >= q.from[who];
+  const came = !!q && now.at >= q.came;
+  const right = came && q.says[who] === q.right;
+  const line = !now.showing && now.big.say?.[0] === who ? now.big.say[1] : null;
   return (
     <span className="relative flex flex-col items-center justify-end" data-seat={who}>
-      {line?.[0] === who && (
-        <span key={line[1]} className={`absolute bottom-[calc(100%-30px)] z-20 w-max max-w-[210px] ${n < 2 ? "left-0" : "right-0"}`}>
-          <span className="pl-pop block rounded-[5px] bg-white px-3 py-2 text-[17px] font-bold leading-[1.15] text-[#0b0e15] shadow-[0_10px_24px_rgba(0,0,0,.5)]">{line[1]}</span>
+      {line && (
+        <span key={line} className={`absolute bottom-[calc(100%-30px)] z-20 w-max max-w-[210px] ${n < 2 ? "left-0" : "right-0"}`}>
+          <span className="pl-pop block rounded-[5px] bg-white px-3 py-2 text-[17px] font-bold leading-[1.15] text-[#0b0e15] shadow-[0_10px_24px_rgba(0,0,0,.5)]">{line}</span>
         </span>
       )}
       <span className="mb-1.5 block h-7">
         {has && (
-          <b key={act.ask} className={`pl-pop type-caption block whitespace-nowrap rounded-[3px] px-2 py-1 text-[20px] leading-none ${right ? "bg-white text-[#0b0e15]" : came ? "bg-black/60 text-white/75" : "bg-black/70 text-white"}`}>
-            {act.answers[act.says[who]]}
-          </b>
+          <b className={`pl-pop type-caption block whitespace-nowrap rounded-[3px] px-2 py-1 text-[20px] leading-none ${right ? "bg-white text-[#0b0e15]" : came ? "bg-black/60 text-white/75" : "bg-black/70 text-white"}`}>{q.answers[q.says[who]]}</b>
         )}
       </span>
       <span className={`pl-tip block ${came && !right ? "pl-over" : ""}`} style={{ ["--pl-lean" as string]: `${n % 2 ? -13 : 13}deg` }}>
-        <span key={`${letter ?? ""}${has}${right}`} className={`block ${right ? "gl-cheer" : letter || has ? "gl-hop" : ""}`} style={{ animationDelay: right ? `${n * 70}ms` : undefined }}>
+        <span key={`${letter ?? ""}${has}${right}${line ?? ""}`} className={`block ${right && !line ? "gl-cheer" : letter || has || line ? "gl-hop" : ""}`} style={{ animationDelay: right && !line ? `${n * 70}ms` : undefined }}>
           <Friend who={who} size={size} />
         </span>
       </span>
@@ -442,24 +438,23 @@ function LookC(p: DoorProps) {
   const now = useNowish();
   const box = useBox();
   const gone = taken(p);
-  const [beat] = usePlaying(box, gone);
-  const act = ACTS[beat.turn % ACTS.length];
+  const [on] = usePlaying(ORDER, box, gone);
   return (
     <>
       <div className="relative isolate overflow-hidden pb-3">
-        <ActGround act={act} />
+        <Ground league={on.league} />
         <div className="relative">
           <Head here={!!p.here} />
         </div>
-        <div ref={box} className="relative h-[402px]">
-          <Says className="px-4 pt-1" />
-          {/* (Smaller than on the others: it's what they're watching.) */}
-          <div className="mt-3" style={{ zoom: 0.84 }}>
-            <TwoPhones act={act} beat={beat} big={250} small={166} drop={12} high={92} bare />
+        <div ref={box} className="relative h-[406px]">
+          <Says className="px-4" short />
+          {/* (A shade smaller than on the others: it's what they're watching.) */}
+          <div className="mt-2.5 h-[446px] overflow-hidden px-2" style={{ zoom: 0.8 }}>
+            <TwoPhones now={on} high={450} drop={16} />
           </div>
           <div aria-hidden className="absolute inset-x-4 bottom-0 z-20 grid grid-cols-4 gap-1.5">
             {SEATS.map((w, i) => (
-              <Seated key={w} who={w} beat={beat} letter={p.code[i]} act={act} size={88} />
+              <Seated key={w} who={w} now={on} letter={p.code[i]} size={80} />
             ))}
           </div>
           {gone && <Theirs look={p.look} me={p.me} here={!!p.here} onMe={p.onMe} onJoin={p.onJoin} className="z-30!" />}

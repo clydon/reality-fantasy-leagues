@@ -5,6 +5,7 @@
 // say yes and she says no, and there's a touchdown.
 //
 //   const p = await party({ dir, port })      dir: the built page (scripts/play/build.js --out=<dir> --rooms=http://localhost:<port>)
+//       size: { width: 320, height: 600 }     another phone's;  slow: true     what's said of it is a state each (the door of /play: screens.js door)
 //       says: 1                             the same evening with you saying no, for whoever taps it; only: "you"
 //   p.shots                                   { you: [tree, ...], maya, dev }: STATES of each, as copy.js has them; p.stills: { you: [png, ...] }
 //
@@ -79,7 +80,7 @@ async function lettersOnly(page) {
   if (got.who || got.pictures) throw new Error(`a team's own picture, or somebody signed in, on a screen for the front page: ${JSON.stringify(got)}`);
 }
 
-async function party({ dir, port = 8797, says = null, only = null, log = () => {} }) {
+async function party({ dir, port = 8797, says = null, only = null, size = SIZE, slow = false, log = () => {} }) {
   const site = await serve({ port: 0, dir: path.resolve(dir), rooms: true });
   const base = new URL(site.url).port;
   const at = { maya: `http://127.0.0.1:${base}`, you: `http://localhost:${base}`, dev: `http://three.localhost:${base}` };
@@ -90,7 +91,7 @@ async function party({ dir, port = 8797, says = null, only = null, log = () => {
   const shots = { you: [], maya: [], dev: [] };
   const stills = { you: [], maya: [], dev: [] };
   try {
-    const context = await browser.newContext({ viewport: SIZE, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+    const context = await browser.newContext({ viewport: size, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
     await context.route(/espn/, (route) => route.abort());
     for (const k of Object.keys(at)) {
       const page = (phones[k] = await context.newPage());
@@ -173,9 +174,12 @@ async function party({ dir, port = 8797, says = null, only = null, log = () => {
       }
       await wait(900);
       await all("came");
-      await talk(TALK.after);
-      await wait(400);
-      await all("after");
+      // (`slow`: what's said of it is a state each.)
+      for (const l of slow ? TALK.after.map((x) => [x]) : [TALK.after]) {
+        await talk(l);
+        await wait(400);
+        await all("after");
+      }
       return { shots, stills, code };
     }
   } finally {

@@ -4,25 +4,26 @@
 .pl-small { border-radius: 25px; padding: 5px; }
 .pl-small .pl-glass { border-radius: 20px; }
 .pl-rest { transition: opacity 0.4s ease, filter 0.4s ease; }
-/* Somebody goes to their answer: across, with a hop on the way. */
-.pl-go { transition: transform 0.44s cubic-bezier(0.3, 0, 0.2, 1), opacity 0.3s ease, filter 0.3s ease; }
-@keyframes pl-slam { 0% { transform: scale(1.9) rotate(-9deg); opacity: 0; } 55% { transform: scale(0.96) rotate(-3deg); opacity: 1; } 100% { transform: rotate(-3deg); } }
-.pl-slam { transform: rotate(-3deg); animation: pl-slam 0.42s cubic-bezier(0.16, 1, 0.3, 1) both; }
-@keyframes pl-flash { from { opacity: 0.75; } to { opacity: 0; } }
-.pl-flash { animation: pl-flash 0.6s ease-out both; }
+.pl-back { filter: brightness(0.6); }
+/* The show's phone, behind and smaller till its turn; then it steps forward. */
+.pl-step { transform-origin: 100% 0; transition: transform 0.5s cubic-bezier(0.3, 0, 0.1, 1), filter 0.4s ease; }
+.pl-away { transform: scale(0.74); filter: brightness(0.94); }
+/* A screen of the app's, copied: its boxes are the sizes they came out at. */
+.pl-copy { transform-origin: 0 0; }
+.pl-copy div { flex: none; }
+.pl-copy img { max-width: none; }
+/* A finger on it. */
+@keyframes pl-press { 0% { transform: scale(1.7); opacity: 0; } 45% { transform: none; opacity: 1; } 100% { transform: scale(0.8); opacity: 0.9; } }
+.pl-finger { width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%; background: rgba(255, 255, 255, 0.32); box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.75), 0 3px 12px rgba(0, 0, 0, 0.4); animation: pl-press 0.42s cubic-bezier(0.16, 1, 0.3, 1) both; }
 @keyframes pl-pop { 0% { transform: translateY(12px) scale(0.6); opacity: 0; } 60% { transform: translateY(-3px) scale(1.05); opacity: 1; } 100% { transform: none; } }
 .pl-pop { animation: pl-pop 0.34s cubic-bezier(0.16, 1, 0.3, 1) both; }
 /* Wrong: over they go, and up again by the next one. */
 .pl-tip { transition: transform 0.5s cubic-bezier(0.3, 0, 0.2, 1), filter 0.3s ease; transform-origin: 50% 100%; }
 .pl-over { transform: rotate(var(--pl-lean, 14deg)) scale(0.94); filter: brightness(0.62) saturate(0.6); }
-.pl-ball { transition: transform 0.8s cubic-bezier(0.3, 0.1, 0.3, 1); }
-@keyframes pl-throw { 0% { transform: none; } 50% { transform: translateY(-20px) scale(1.25); } 100% { transform: none; } }
-.pl-throw { animation: pl-throw 0.8s cubic-bezier(0.4, 0, 0.6, 1) both; }
 .pl-swipe { scrollbar-width: none; }
 .pl-swipe::-webkit-scrollbar { display: none; }
 @media (prefers-reduced-motion: reduce) {
-  .pl-slam, .pl-pop { animation: gl-fade 0.2s ease both; }
-  .pl-slam { transform: rotate(-3deg); }
-  .pl-flash, .pl-throw { animation: none; opacity: 0; }
-  .pl-go, .pl-tip, .pl-ball { transition: none; }
+  .pl-pop { animation: gl-fade 0.2s ease both; }
+  .pl-finger { display: none; }
+  .pl-tip, .pl-rest, .pl-step { transition: none; }
 }
