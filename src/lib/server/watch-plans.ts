@@ -1,4 +1,4 @@
-import { dayOnly } from "@/lib/game/day-only";
+import { dayOnly, dayPoint, seenFrom } from "@/lib/game/day-only";
 import { personName } from "./person-name";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { couchMembers, requireCouch, type CouchMember } from "./couches";
@@ -285,7 +285,7 @@ export async function planOptions(user: SessionUser, seasonId: string, couchIdIn
 
 /** "Wed 8:00 PM EDT", in the show's own zone (a refusal's words; a push says the reader's: push-events.ts readerWhen); "Sun, Jan 3" with no hour said. */
 function clock(t: number, tz: string): string {
-  if (dayOnly(t)) return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" }).format(new Date(t));
+  if (dayOnly(t)) return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" }).format(new Date(dayPoint(t)));
   return new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short", hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(new Date(t)).replace(", ", " ");
 }
 
@@ -338,7 +338,8 @@ export async function planNight(
     if (!Number.isFinite(at)) throw new HttpError(400, "startsAt: when it starts");
     if (at < now.getTime() - 60_000) throw new HttpError(409, "Pick a time still to come");
     if (at > now.getTime() + MAX_AHEAD_MS) throw new HttpError(409, "Plan it within two months");
-    if (at < out) throw new HttpError(409, `Episode ${episode} isn't out until ${clock(out, schedule?.airTz ?? "America/New_York")}`);
+    // (Any time on its day, where nobody has said its hour: whoever's asking may know it.)
+    if (at < seenFrom(out)) throw new HttpError(409, `Episode ${episode} isn't out until ${clock(out, schedule?.airTz ?? "America/New_York")}`);
   }
 
   let id: string;

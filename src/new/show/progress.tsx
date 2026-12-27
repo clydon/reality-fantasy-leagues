@@ -20,7 +20,7 @@ import { useOpenWatch } from "./watch-open";
 import { paceReveal, usePaceReveal } from "./pace-plate";
 import { useStartWatch } from "./start-watch";
 import { stripState } from "./strip";
-import { useWatchCard } from "../data";
+import { useAfterWatching, useWatchCard, watching as watched } from "../data";
 import { upNextCardFor, type StartSit } from "./start-card";
 import { useArrival } from "./chapters";
 import { usePeopleLook } from "./people-look";
@@ -29,7 +29,8 @@ import { WaitBar } from "./wait-bar";
 import { chipWidth, dayWord, keptRoom, placeChips } from "./ruler-chips";
 import { WatchRow } from "./tonight/parts";
 import { clock, markWords, until, when } from "./tonight/words";
-import { SeenPair, WatchButton, watchingIt } from "./next-watch";
+import { OutAlready, SeenPair, WatchButton, watchingIt } from "./next-watch";
+import { toast } from "../ui/toast";
 
 // The progress control (the design round's step 3: docs/design-round/step3-tonight-spec.md, "Two parts every show tab shares";
 // Phase 0's decision 3): the show's one statement of where you are. Your mark and what's next in one line, the couch on one
@@ -203,6 +204,19 @@ export function ProgressControl({
   const asking = behind && !later;
   // The guard (Yes, or after Not yet the line's Seen Ep N): the next episode named, Up to… for more.
   const [guard, setGuard] = useState<boolean | "pick">(false);
+  // One you're up to whose day it is, with no hour anybody has said, and nothing here for it yet.
+  const early = !action && ready && !show.readOnly && show.header?.show.kind !== "sport" && (show.following || show.plays) && show.begun != null && seen === show.begun - 1 ? show.begun : null;
+  const afterWatching = useAfterWatching();
+  const sayOut = async (n: number) => {
+    await watched.out(seasonId, n, true);
+    await afterWatching();
+    toast(`${epName(show.words, n)} is out`, {
+      undo: async () => {
+        await watched.out(seasonId, n, false);
+        await afterWatching();
+      },
+    });
+  };
   // Somebody with an episode to watch, on a show: Watch Episode 8 is the way on, everywhere this control stands (partway-spec.md: the yellow
   // is never the one that gives it away), and I've seen it opens the same asks Reveal did. A sport's week isn't watched whole: its own words.
   const sport = show.header?.show.kind === "sport";
@@ -368,6 +382,16 @@ export function ProgressControl({
         )}
         {reveal}
         {watchN != null && !behind && ready && <WatchRow n={watchN} sub={sub} onClick={() => startWatch(watchN)} />}
+        {early != null && watchN === early && (
+          <>
+            {/* Its day, and nobody has said its hour (lib/game/day-only.js): nothing says it's out, and whoever's found it there can. Watching only, that's having
+                seen it; with a game on it, it's out, and the way to watch it and to say so come as for any other. */}
+            <OutAlready n={early} {...(show.plays ? { action: () => sayOut(early) } : { onClick: () => setConfirm(true) })}>
+              {show.plays ? "It’s out already" : "I’ve seen it"}
+            </OutAlready>
+            {!show.plays && <WatchedSheet open={confirm} onOpenChange={setConfirm} show={show} seasonId={seasonId} n={early} play={false} onReveal={() => openReveal(early)} />}
+          </>
+        )}
         {behind && seasonId && (
           <StepGuard open={!!guard} onOpenChange={setGuard} show={show} seasonId={seasonId} seen={seen!} latest={latest} play={action!.kind === "reveal"} onReveal={(n, through) => openReveal(n, { through })} />
         )}

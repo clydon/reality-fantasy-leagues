@@ -1,6 +1,6 @@
 "use client";
 
-import { dayOnly } from "@/lib/game/day-only";
+import { dayOnly, dayPoint } from "@/lib/game/day-only";
 import { useState, type ReactNode } from "react";
 import { BookOpen, Bot, Check, CheckCheck, ChevronRight, DoorOpen, Download, Flag, LayoutGrid, Play, RotateCcw, Search, Sparkles, Trophy, Tv, User, Users, Zap } from "lucide-react";
 import { colourOf } from "@/lib/people";
@@ -222,7 +222,7 @@ const TIME = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digi
 
 /** "Tonight", "Today", else "Thu"; "8:05" and "PM": an airing in the phone's own time. */
 function whenOf(iso: string, now = new Date()) {
-  const d = new Date(iso);
+  const d = new Date(dayPoint(Date.parse(iso)));
   const today = d.toDateString() === now.toDateString();
   if (dayOnly(d.getTime())) return { day: today ? "Today" : d.toLocaleDateString("en-US", { weekday: "short" }), hm: "Any", ap: "time", today };
   // The parts, not a split on a space: some engines put a narrow no-break space before PM.

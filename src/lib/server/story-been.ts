@@ -1,6 +1,7 @@
 import type { Pool, PoolClient } from "pg";
 import type { LeagueState } from "@/lib/game/types";
 import StateLogic from "@/lib/game/state-logic.js";
+import { dayOnly, seenFrom } from "@/lib/game/day-only";
 import * as Air from "@/lib/game/air-schedule.js";
 import * as Spec from "@/lib/game/game-spec";
 import { ask } from "./ask";
@@ -27,6 +28,13 @@ export const airRows = (db: Pool | PoolClient, showId: string, wikiSeason: numbe
     [showId, wikiSeason]
   );
 
+/** Whether anybody in the game has said it's out (said-out.ts), on the day it is, before anybody could say so: then it's been. Asked only on that day. */
+async function saidOut(db: Pool | PoolClient, seasonId: string, leagueId: string | undefined, n: number, at: number): Promise<boolean> {
+  if (!leagueId || seenFrom(at) === at || seenFrom(at) > Date.now()) return false;
+  const { rows } = await db.query("SELECT 1 FROM season_outs o JOIN league_memberships m ON m.user_id = o.user_id AND m.league_id = $3::uuid WHERE o.season_id = $1 AND o.episode = $2 LIMIT 1", [seasonId, n, leagueId]);
+  return rows.length > 0;
+}
+
 /**
  * docs/PLAN-story-games.md: each episode of a story that's aired, on a game that asks about each ("What happens next?"), as one that's been (`ep.been`): nobody goes home in a story,
  * so no results come and none are waited for (any other show's do, and are). By the broadcast's clock whatever the game's pace (whoever hasn't seen it has it taken out of their copy: the spoiler view), a season
@@ -52,7 +60,7 @@ export async function stampBeen(db: Pool | PoolClient, state: LeagueState, leagu
   for (let n = 1; n <= to; n++) {
     const at = Air.episodeAirTime(season, n, dates);
     const long = r.release === "binge" ? 0 : Number.isInteger(runtimes[n]) ? runtimes[n] : ((r.episode_minutes as number | null) ?? RUNS_MIN);
-    if (!(at ? at.getTime() + long * 60_000 <= Date.now() : r.over)) continue;
+    if (!(at ? at.getTime() + (dayOnly(at.getTime()) ? 0 : long * 60_000) <= Date.now() || (await saidOut(db, r.season_id, leagueId, n, at.getTime())) : r.over)) continue;
     let ep = state.episodes.find((e) => e.number === n);
     if (!ep) (ep = StateLogic.ensureEpisodeNumber(state, n, false)).id = `been-${n}`;
     ep.been = true;

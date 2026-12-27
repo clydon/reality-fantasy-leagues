@@ -1,3 +1,4 @@
+import { dayOnly } from "@/lib/game/day-only";
 import { saysNobodyLeft } from "@/lib/game/formats/answer-says.js";
 import { calledIn, whoIs } from "@/lib/game/formats/cast-listed.js";
 import { calledOf } from "@/lib/game/cast-name.js";
@@ -147,7 +148,7 @@ export interface DeskEpisode {
   n: number;
   aired: boolean;
   /** The lower third: its tag, and its line under the title. */
-  tag: "Early" | "Final" | "Waiting" | "Tonight" | "Coming up";
+  tag: "Early" | "Final" | "Waiting" | "Tonight" | "Today" | "Coming up";
   date: string;
   /** "Thien An voted out", or null (none yet, or nobody named). */
   wentHome: string | null;
@@ -549,13 +550,13 @@ export async function deskEpisode(user: SessionUser, id: string, nIn: unknown, n
   const nobody = live.find((f) => f.kind === "noexit");
   const wentHome = outs.length ? `${outs.map((f) => calledOf({ name: f.name, goesBy: called[f.name] })).join(" and ")} ${outs[0].label.toLowerCase()}` : nobody ? "Nobody went home" : null;
   const today = airAt && mdIn(airAt, tz, now) === mdIn(now, tz, now);
-  const endsAt = airAt && !aired ? timeIn(new Date(airAt.getTime() + (ep?.runtimeMin ?? DEFAULT_RUNTIME_MIN) * 60_000), tz) : null;
+  const endsAt = airAt && !aired && !dayOnly(airAt.getTime()) ? timeIn(new Date(airAt.getTime() + (ep?.runtimeMin ?? DEFAULT_RUNTIME_MIN) * 60_000), tz) : null;
   return {
     season: { id, name: s.name, show: { id: s.show_id, name: s.show_name } },
     sources: (feedsFor({ name: s.show_name }) as { name: string }[]).map((x) => x.name),
     n,
     aired,
-    tag: !aired ? (today ? "Tonight" : "Coming up") : !subs.length ? "Waiting" : subs.some((x) => x.source !== "quick") ? "Final" : "Early",
+    tag: !aired ? (today ? (dayOnly(airAt.getTime()) ? "Today" : "Tonight") : "Coming up") : !subs.length ? "Waiting" : subs.some((x) => x.source !== "quick") ? "Final" : "Early",
     date: airAt ? (aired ? mdIn(airAt, tz, now) : cap(whenAt(airAt, tz, now))) : "No date yet",
     wentHome,
     meta: subs.length

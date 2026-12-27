@@ -5,7 +5,8 @@ import { pool, HttpError } from "@/lib/server/db";
 import { couchMembers, healCouches, requireCouch } from "@/lib/server/couches";
 import { seenThrough } from "@/lib/server/guard";
 import { couchShown, followsOf, games, playersOf, seasonHeaders } from "@/lib/server/show-space";
-import { latestAired, latestEnded, seasonSchedules, onNow, titledFor } from "@/lib/server/schedule";
+import { begunOf, latestAired, latestEnded, seasonSchedules, onNow, titledFor } from "@/lib/server/schedule";
+import { seasonFor } from "@/lib/server/said-out";
 import { seenItAsk } from "@/lib/server/keep-up";
 import { LEAGUE_SEASON_JOIN } from "@/lib/server/league-season";
 import { readOnlyFor } from "@/lib/server/read-only";
@@ -49,7 +50,8 @@ export const GET = apiRoute(async (req, { params }: { params: Promise<{ seasonId
       [user.id, seasonId]
     ),
   ]);
-  const schedule = schedules.get(seasonId);
+  // (One you've said is out on its day, before anybody could say so, is out for you: said-out.ts.)
+  const schedule = await seasonFor(user.id, seasonId, schedules.get(seasonId), seen);
 
   let people = null;
   if (couchId) {
@@ -97,6 +99,8 @@ export const GET = apiRoute(async (req, { params }: { params: Promise<{ seasonId
           airTz: schedule.airTz,
           upNext: ((u) => (u ? titledFor(u, seen) : null))(onNow(schedule, now)),
           latestAired: latestAired(schedule, now),
+          // How far you may say you've watched, where that's further: its day has begun, and nobody has said its hour.
+          ...begunOf(schedule, now),
           // Titles only for what you've seen (step 10: a listing's title can give an episode away).
           episodes: schedule.episodes.map((e) => titledFor(e, seen)),
         }

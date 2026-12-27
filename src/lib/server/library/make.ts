@@ -1,6 +1,6 @@
 import type { PoolClient } from "pg";
 import { buildCastPrompt } from "@/lib/game/formats/cast-prompt.js";
-import { episodesOf, pickSeason, seasonSpan, seasonStatus, type TvEpisode, type TvSeason, type TvShow } from "@/lib/game/listing";
+import { episodesOf, kindOf, pickSeason, seasonSpan, seasonStatus, type TvEpisode, type TvSeason, type TvShow } from "@/lib/game/listing";
 import { FILE_VERSION, fileLabel, heldTogether, openAnswer, READERS, saidKey, type Compact, type Full, type Reader, type Said, type SeasonFile } from "@/lib/game/season-file";
 import { askedAs } from "@/lib/game/show-asked.js";
 import { askedSeason } from "@/lib/game/season-name.js";
@@ -76,7 +76,7 @@ async function bare(db: PoolClient, file: SeasonFile): Promise<{ showId: string;
 }
 
 /** The regular episodes that have aired, by the day the file was made. */
-export const airedIn = (file: SeasonFile) => episodesOf(file.season.episodes).filter((e) => e.airAt && Date.parse(e.airAt) + 6 * 3600_000 < Date.now()).map((e) => e.number);
+export const airedIn = (file: SeasonFile) => episodesOf(file.season.episodes, kindOf(file.show.tv.type, file.show.tv.genres) === "sport").filter((e) => e.airAt && Date.parse(e.airAt) + 6 * 3600_000 < Date.now()).map((e) => e.number);
 
 export interface Question {
   name: "rules" | "scores" | "cast" | "episodes" | "recaps";

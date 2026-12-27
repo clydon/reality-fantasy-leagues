@@ -135,7 +135,7 @@ export async function listingSeason(id: number, base = TVMAZE, now = new Date(),
   if (number != null && !season) return null;
   if (!season) return { hit: hitOf(found.show), season: null, wide: wideOf(pictures), seasons, episodes: [] };
   const raw = await seasonListing(season.id, base);
-  const episodes = episodesOf(raw);
+  const episodes = episodesOf(raw, hitOf(found.show).kind === "sport");
   const span = seasonSpan(season, raw);
   const status = seasonStatus(span, now);
   const hit = hitOf(found.show);

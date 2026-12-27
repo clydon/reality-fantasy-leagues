@@ -3,7 +3,8 @@ import type { PoolClient } from "pg";
 import { seasonStatus, type TvSeason } from "@/lib/game/listing";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { confirmAt } from "./community-results";
-import { dayGap, dayIn, fmt, mdIn, plural, timeIn, yearOf, ymd, zoneOf, ZONES } from "./desk-dates";
+import { clockIn, dayGap, dayIn, fmt, mdIn, plural, timeIn, whenAt, yearOf, ymd, zoneOf, ZONES } from "./desk-dates";
+import { MARKED } from "./air-hours";
 import { pool, tx, HttpError } from "./db";
 import { SEASON_NAME, logDesk } from "./desk";
 import { nudgeBotClock } from "./desk-bot";
@@ -250,7 +251,7 @@ export async function deskSetup(id: string, now = new Date()): Promise<DeskSetup
     confirmAt(),
     seasonLines(id),
     s.results_by === "admin" ? onlyYoursCount(pool, id, s.results_admin_since) : 0,
-    pool.query("SELECT number, air_at FROM season_episodes WHERE season_id = $1 AND source = 'listing' AND air_at IS NOT NULL ORDER BY number", [id]),
+    pool.query(`SELECT number, ${MARKED} AS air_at FROM season_episodes WHERE season_id = $1 AND source = 'listing' AND air_at IS NOT NULL ORDER BY number`, [id]),
     // Who set its times by hand, for the Schedule's aside: the latest When it airs still standing.
     pool.query(
       `SELECT left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS who FROM admin_changes c LEFT JOIN "user" u ON u.id = c.user_id
@@ -275,11 +276,11 @@ export async function deskSetup(id: string, now = new Date()): Promise<DeskSetup
   else if (status === "completed") next = count && lastEp ? `${plural(count, "episode")} · ended ${mdIn(new Date(lastEp.airAt!), tz, now)}` : "Ended";
   else if (sch.release === "binge" && sch.dropAt) {
     const drop = new Date(sch.dropAt);
-    next = drop.getTime() > now.getTime() ? `All ${count ? `${count} ` : ""}drop ${dayIn(drop, tz, now)}, ${timeIn(drop, tz)}` : `All ${count ? `${count} ` : ""}out since ${mdIn(drop, tz, now)}`;
+    next = drop.getTime() > now.getTime() ? `All ${count ? `${count} ` : ""}drop ${whenAt(drop, tz, now)}` : `All ${count ? `${count} ` : ""}out since ${mdIn(drop, tz, now)}`;
   } else {
     const up = upNext(sch, now);
     next = up?.airAt
-      ? `${up.number === 1 ? "Premieres" : `Episode ${up.number}`} · ${up.live ? "on now" : `${dayIn(new Date(up.airAt), tz, now)}, ${timeIn(new Date(up.airAt), tz)}`}`
+      ? `${up.number === 1 ? "Premieres" : `Episode ${up.number}`} · ${up.live ? "on now" : whenAt(new Date(up.airAt), tz, now)}`
       : count
         ? `${plural(count, "episode")} · all aired`
         : `${plural(aired, "episode")} aired · the next isn't dated`;
@@ -288,10 +289,12 @@ export async function deskSetup(id: string, now = new Date()): Promise<DeskSetup
   let when = "Not set";
   if (scheduled && sch.release === "binge" && sch.dropAt) {
     const drop = new Date(sch.dropAt);
-    when = `All at once · ${fmt(drop, tz, { weekday: "short", month: "short", day: "numeric" })}${yearOf(drop, tz, now)}, ${timeIn(drop, tz)} ${zoneOf(tz)}`;
+    when = `All at once · ${fmt(drop, tz, { weekday: "short", month: "short", day: "numeric" })}${yearOf(drop, tz, now)}${clockIn(drop, tz, ", ")}`;
   } else if (first) {
+    // (Its first one's hour nobody said: the next to come says it, and with none to give there either, the days alone.)
+    const ref = dayOnly(first.getTime()) && status !== "completed" ? new Date(upNext(sch, now)?.airAt ?? first) : first;
     const span = status === "completed" && lastEp ? `${mdIn(first, tz, now)} to ${mdIn(new Date(lastEp.airAt!), tz, now)}` : `from ${mdIn(first, tz, now)}`;
-    when = `${sch.release === "nightly" ? "Nightly," : `${fmt(first, tz, { weekday: "long" })}s`} ${timeIn(first, tz)} ${zoneOf(tz)} · ${span}`;
+    when = `${sch.release === "nightly" ? "Nightly" : `${fmt(ref, tz, { weekday: "long" })}s`}${clockIn(ref, tz, sch.release === "nightly" ? ", " : " ")} · ${span}`;
   }
 
   const listingName = s.listing?.name ?? s.show_name;

@@ -946,7 +946,7 @@ export function BingoRow({ target, icon, need = "any", title }: { target: BingoT
         <IconBox icon={Grid3x3} />
         <span className="min-w-0 text-detail leading-snug text-muted-foreground">
           <b className="block text-row text-foreground">Ep {b.episode} bingo card</b>
-          {b.airAt && dayDiff(Date.parse(b.airAt), now) === 0 ? "Comes before it airs tonight" : b.airAt ? `Comes before it airs, ${new Date(Date.parse(b.airAt)).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}` : "Comes before it airs"}
+          {b.airAt && dayDiff(Date.parse(b.airAt), now) === 0 ? (dayOnly(Date.parse(b.airAt)) ? "Comes before it’s out today" : "Comes before it airs tonight") : b.airAt ? `Comes before it airs, ${new Date(Date.parse(b.airAt)).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}` : "Comes before it airs"}
         </span>
       </div>
     );

@@ -5,6 +5,7 @@
 //
 // TVmaze's data is CC BY-SA: wherever it's shown, it's credited with a link back (Add a show's foot).
 
+import { dayNoon, dayStart, seenFrom } from "./day-only";
 import { countryWord } from "./show-asked.js";
 import { seasonWord } from "./season-name.js";
 
@@ -251,24 +252,34 @@ export function seasonChoiceLine(c: SeasonChoice): string {
 
 export interface ListedEpisode {
   number: number;
-  /** UTC ISO start. */
+  /** UTC ISO start; one the listing gives a day and no hour is that day's, marked (day-only.js). */
   airAt: string | null;
+  /** That day ("2027-01-03"), where the listing gives no hour; null where it does. */
+  day: string | null;
   runtimeMin: number | null;
   title: string | null;
   /** A small picture from it, once it's out. */
   still: string | null;
 }
 
+/** The day an episode's out on, where that's all its listing says: no air time, and the noon UTC it stamps in place of one (day-only.js). A sport's games say
+ *  their own hours, so it's never asked of one (`sport`). */
+const dayAlone = (e: TvEpisode): string | null => (!e.airtime && /T12:00(:00(\.0+)?)?(Z|\+00:?00)$/.test(e.airstamp ?? "") ? e.airstamp!.slice(0, 10) : null);
+
 /** A season's regular episodes in order (specials carry no number, so they're left out), each with when it airs. */
-export function episodesOf(episodes: TvEpisode[]): ListedEpisode[] {
+export function episodesOf(episodes: TvEpisode[], sport = false): ListedEpisode[] {
   const out = new Map<number, ListedEpisode>();
+  // A whole season out on one day is out that morning; one at a time, in the evening till somebody says when.
+  const whole = releaseOf(episodes).release === "binge";
   for (const e of episodes) {
     if (!Number.isInteger(e.number) || (e.number as number) < 1) continue;
     if (e.type && e.type !== "regular") continue;
-    const at = e.airstamp ? new Date(e.airstamp) : null;
+    const day = sport ? null : dayAlone(e);
+    const at = day ? (whole ? dayNoon(day) : dayStart(day)) : e.airstamp ? new Date(e.airstamp) : null;
     out.set(e.number as number, {
       number: e.number as number,
       airAt: at && !Number.isNaN(at.getTime()) ? at.toISOString() : null,
+      day: at && !Number.isNaN(at.getTime()) ? day : null,
       runtimeMin: Number.isInteger(e.runtime) && (e.runtime as number) >= 1 && (e.runtime as number) <= 600 ? (e.runtime as number) : null,
       title: e.name?.trim() ? e.name.trim().slice(0, 200) : null,
       still: /^https:\/\//.test(e.image?.medium ?? "") ? e.image!.medium! : null,
@@ -288,10 +299,10 @@ export function releaseOf(episodes: TvEpisode[]): { release: "weekly" | "binge";
   return { release: "weekly", dropAt: null };
 }
 
-/** How many of these have started by `now`: what "where you are" can go up to. */
-export function airedOf(episodes: ListedEpisode[], now = new Date()): number {
+/** How many of these have started by `now`, or may have (nobody having said its hour, from the start of its day): what "where you are" can go up to. */
+export function airedOf(episodes: Pick<ListedEpisode, "number" | "airAt">[], now = new Date()): number {
   let n = 0;
-  for (const e of episodes) if (e.airAt && Date.parse(e.airAt) <= now.getTime()) n = Math.max(n, e.number);
+  for (const e of episodes) if (e.airAt && seenFrom(Date.parse(e.airAt)) <= now.getTime()) n = Math.max(n, e.number);
   return n;
 }
 

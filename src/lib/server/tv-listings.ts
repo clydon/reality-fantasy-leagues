@@ -3,6 +3,7 @@ import { hitOf, kindOf, pickSeason, sameShow, seasonStatus, type TvSeason } from
 import { easternDay, listingDays, scheduleRows, talkOf, weekListings, type AboutShow, type ListingRow, type ScheduleShow, type TrendingShow, type WeekListing } from "@/lib/game/tv-listings";
 import type { Fame } from "@/lib/game/tv-picks";
 import { listedSeason, termsOf } from "./add-show";
+import { keepHours } from "./air-hours";
 import { remindLibrary } from "./library/fresh";
 import { sweepArt, type ArtSweep } from "./show-art";
 import { pruneSportsCache } from "./sports/cache";
@@ -40,8 +41,8 @@ const GAP_MS = 700;
 
 /** What a run writes. A run by an older one is due again, even on its day: 2 = rows say whether they're a competition
  *  (migration 0147), so the week's rows written before it are rewritten at the clock's next call, not the next day; 3 = the
- *  week's shows are weighed (tv_fame, 0533). */
-const RUN_V = 3;
+ *  week's shows are weighed (tv_fame, 0533); 4 = an episode with a day and no hour is kept as that (0538). */
+const RUN_V = 4;
 
 export interface ListingsRun {
   /** The Eastern day it ran for. */
@@ -339,6 +340,13 @@ export async function refreshListings(base: string, opts: { now?: Date; force?: 
     await keepSeasons(base, now, pace, run);
   } catch (e) {
     note("listing seasons", e);
+  }
+  try {
+    // A day with no hour kept as that, and the hour put on it wherever it's known (air-hours.ts).
+    const put = await keepHours(now);
+    if (put) console.log(`[listings] ${put} episodes to come given their day's evening, or their hour`);
+  } catch (e) {
+    note("hours", e);
   }
   try {
     // What hasn't started plays by its show's rules as they are now, what the engine has learned since included (db/rulebooks.js).

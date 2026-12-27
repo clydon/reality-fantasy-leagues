@@ -1,3 +1,4 @@
+import { dayPoint } from "@/lib/game/day-only";
 import { personName } from "./person-name";
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
@@ -167,7 +168,7 @@ export async function catalog(now = new Date()): Promise<CatalogSeason[]> {
       next: coming ? { number: coming.number, airAt: coming.airAt } : null,
       lastAt: schedule?.episodes.find((e) => e.number === aired)?.airAt ?? null,
       wideUrl: framedHeader(r.backdrop_url, r.backdrop_style),
-      airsOn: next?.airAt && schedule ? new Date(next.airAt).toLocaleDateString("en-US", { weekday: "short", timeZone: schedule.airTz }) : null,
+      airsOn: next?.airAt && schedule ? new Date(dayPoint(Date.parse(next.airAt))).toLocaleDateString("en-US", { weekday: "short", timeZone: schedule.airTz }) : null,
       shelf: (r.curated || r.tvmaze_id != null) && r.ready && r.kind !== "sport" ? shelfOf({ status: r.status, premiere: r.premiere, ended: endedAt(schedule) ?? r.finale }, now.getTime()) : null,
       ready: r.ready,
       curated: r.curated,

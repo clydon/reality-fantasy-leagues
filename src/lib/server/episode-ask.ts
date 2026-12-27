@@ -16,7 +16,7 @@ import { seenThrough } from "./guard";
 import { couchGames } from "./league-changes";
 import { askEpisode, episodeAsked, openToWatchers } from "./research-asks";
 import { tapPlan } from "./results-ways";
-import { latestEnded, seasonSchedules } from "./schedule";
+import { latestBegun, latestEnded, seasonSchedules } from "./schedule";
 import { BEFORE_FIXES } from "./season-decisions";
 
 // One episode looked up from the show's own page (the user, 2026-12-15: "i want the episode research to be available on the
@@ -149,7 +149,9 @@ async function scopeOf(user: SessionUser, seasonId: string, couchId: string | nu
     resultsOf(season, n),
     pool.query("SELECT 1 FROM season_episodes WHERE season_id = $1 AND number = $2 AND summary IS NOT NULL", [seasonId, n]),
   ]);
-  if (n > latestEnded(schedules.get(seasonId))) throw new HttpError(409, `Episode ${n} hasn't aired yet`);
+  // Whoever's seen it says so before we could: on its day, where nobody has said its hour. Our bot isn't sent looking till it's out.
+  const ended = n <= latestEnded(schedules.get(seasonId));
+  if (!ended && !(seen >= n && n <= latestBegun(schedules.get(seasonId)))) throw new HttpError(409, `Episode ${n} hasn't aired yet`);
   const admin = isSuperAdminUser(user);
   let may = false;
   let over = admin;
@@ -168,7 +170,7 @@ async function scopeOf(user: SessionUser, seasonId: string, couchId: string | nu
     if (!may && (await openToWatchers(seasonId))) may = tap = true;
     may ||= admin;
   }
-  return { season, n, couchId, seen: seen >= n, results, hasRecap: recap.length > 0, may: { results: may, over }, tap };
+  return { season, n, couchId, seen: seen >= n, results, hasRecap: recap.length > 0, may: { results: may, over }, tap: tap && ended };
 }
 
 /** What an ask would get: what's lacking; with nothing lacking, everything again, for someone who may. */

@@ -1,5 +1,5 @@
 import * as Air from "@/lib/game/air-schedule.js";
-import { dayOnly, dayStart, saysNoHour } from "@/lib/game/day-only";
+import { dayBegun, dayNoon, dayOf, dayOnly, dayStart, dropNoHour, saysNoHour, seenFrom } from "@/lib/game/day-only";
 import { once } from "./request-once";
 import { finalResultsAt } from "@/lib/game/final-results.js";
 import { pool } from "./db";
@@ -80,13 +80,15 @@ async function readSchedules(seasonIds: string[], now: Date): Promise<Map<string
     const extra = (r.extra || {}) as Record<string, { title: string | null; note: string | null }>;
     const wikiTitles = (r.wiki_titles || {}) as Record<string, string>;
     const dropAt = r.drop_at ? new Date(r.drop_at).toISOString() : null;
-    // A listing with a day and no hour: every start of its is a day alone, the ones worked out from it too. (A sport's games say their own hours.)
-    const noHour = r.kind !== "sport" && saysNoHour(r.air_time, [...Object.values(dates), ...(Object.keys(dates).length ? [] : [dropAt])]);
+    // A listing with a day and no hour: its own starts come marked as that (day-only.js), and the ones worked out from them are as well, by the day they
+    // fall on where it airs. (A sport's games say their own hours.)
+    const noHour = r.kind !== "sport" && saysNoHour(r.air_time, Object.values(dates));
+    const bareDrop = r.kind !== "sport" && r.release === "binge" && dropNoHour(r.air_time, dropAt);
     const airAt = (n: number) => {
       const at = Air.episodeAirTime(season, n, dates);
-      if (!at || !noHour) return at;
-      // Its own date as the listing has it; one worked out from another's, by the day it falls on where it airs.
-      return dayStart(dates[n] != null ? at.toISOString() : Air.localDate(at, r.air_tz || "America/New_York"));
+      if (!at || dates[n] != null || dayOnly(at.getTime())) return at;
+      if (r.release === "binge") return bareDrop ? dayNoon(at.toISOString()) : at;
+      return noHour ? dayStart(Air.localDate(at, r.air_tz || "America/New_York")) : at;
     };
 
     let last = r.episode_count as number | null;
@@ -107,7 +109,7 @@ async function readSchedules(seasonIds: string[], now: Date): Promise<Map<string
     for (let n = 1; n <= Math.min(last, MAX_EPISODES); n++) {
       const at = airAt(n);
       // (One the listing hasn't dated yet closes at the start it's worked out to have, till it's dated.)
-      const locks = noHour && at ? (Air.dayLock(season, n, dates) ?? Air.episodeAirTime(season, n, dates)) : null;
+      const locks = at && dayOnly(at.getTime()) ? (Air.dayLock(season, n, dates) ?? Air.episodeAirTime(season, n, dates)) : null;
       episodes.push({
         number: n,
         airAt: at ? at.toISOString() : null,
@@ -120,7 +122,7 @@ async function readSchedules(seasonIds: string[], now: Date): Promise<Map<string
     }
     out.set(r.id, {
       release: r.release,
-      dropAt: dropAt && noHour ? dayStart(dropAt).toISOString() : dropAt,
+      dropAt: dropAt && bareDrop ? dayNoon(dropAt).toISOString() : dropAt,
       airTz: r.air_tz,
       episodeCount: r.episode_count ?? null,
       episodes,
@@ -205,6 +207,37 @@ export function latestAired(schedule: SeasonSchedule | undefined, now = new Date
   let n = 0;
   for (const ep of schedule?.episodes ?? []) if (ep.airAt && new Date(ep.airAt).getTime() <= now.getTime()) n = ep.number;
   return n;
+}
+
+/**
+ * How far somebody may say they've watched: the latest that's out, or whose day has begun where nobody has said its hour. A streamer's can come out at three in
+ * the morning, and whoever's seen it knows that better than we do. Nothing's said to be out by this, and nobody's offered it.
+ */
+export function latestBegun(schedule: SeasonSchedule | undefined, now = new Date()): number {
+  let n = 0;
+  for (const ep of schedule?.episodes ?? []) if (ep.airAt && seenFrom(Date.parse(ep.airAt)) <= now.getTime()) n = ep.number;
+  return n;
+}
+
+/** That, for a show's own page and Home (`begun`): only while there is one, past the latest that's out. */
+export function begunOf(schedule: SeasonSchedule | undefined, now = new Date()): { begun?: number } {
+  const n = latestBegun(schedule, now);
+  return n > latestAired(schedule, now) ? { begun: n } : {};
+}
+
+/**
+ * A season as it stands for somebody who's watched through `seen`, or said that far is out (said-out.ts seasonFor): one on its day, before the evening we'd call
+ * it out by, is out for them from as that day began (what's next is the one after). Anybody else's is as it was, and so is theirs on every other day: the same
+ * schedule, not a copy.
+ */
+export function outFor(schedule: SeasonSchedule | undefined, seen: number, now = new Date()): SeasonSchedule | undefined {
+  const early = (e: ScheduledEpisode) => {
+    if (!e.airAt || !Number.isFinite(seen) || e.number > seen) return false;
+    const at = Date.parse(e.airAt);
+    return at > now.getTime() && seenFrom(at) <= now.getTime();
+  };
+  if (!schedule?.episodes.some(early)) return schedule;
+  return { ...schedule, episodes: schedule.episodes.map((e) => (early(e) ? { ...e, airAt: dayBegun(dayOf(Date.parse(e.airAt!))).toISOString() } : e)) };
 }
 
 /** The latest episode that has finished (started and run its length; a streaming season's are out as they drop), or 0: what

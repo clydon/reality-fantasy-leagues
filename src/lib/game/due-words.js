@@ -3,7 +3,7 @@
 // Plain CommonJS so the hourly job (db/reminders.js) can require it under bare node, as move-words.js is; types in due-words.d.ts.
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
-const { dayOnly } = require("./day-only.js");
+const { dayOnly, dayPoint } = require("./day-only.js");
 
 /** What's asked, as what you do about it: "Who wins? · +3" is "Pick who wins" (what it's worth is the question's own page's), "It's your turn to draft"
  *  "Make your draft pick". Anything else as it is. */
@@ -48,7 +48,7 @@ const dayNumber = (p) => Date.parse(`${part(p, "month")} ${part(p, "day")}, ${pa
 function sayTime(t, now, tz) {
   // Nobody has said its hour (day-only.js): its day alone, the same one everywhere.
   if (dayOnly(t)) {
-    const q = partsIn(t, "UTC");
+    const q = partsIn(dayPoint(t), "UTC");
     const off = Math.round(dayNumber(q) - dayNumber(partsIn(now, tz)));
     return off === 0 ? "today" : off < 7 ? part(q, "weekday") : `${part(q, "weekday")}, ${part(q, "month")} ${part(q, "day")}`;
   }

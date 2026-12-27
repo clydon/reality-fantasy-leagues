@@ -9,7 +9,8 @@ import { stillAsking } from "@/lib/server/still-asking";
 import { dueMoves } from "@/lib/server/due-moves";
 import { seenThrough } from "@/lib/server/guard";
 import { couchShown, followsOf, games, seasonHeaders, type Game } from "@/lib/server/show-space";
-import { finalAtOf, latestAired, latestEnded, seasonSchedules, onNow, titledFor } from "@/lib/server/schedule";
+import { begunOf, finalAtOf, latestAired, latestEnded, seasonSchedules, onNow, titledFor } from "@/lib/server/schedule";
+import { seasonsFor } from "@/lib/server/said-out";
 import { seenItAsk, type KeepUp } from "@/lib/server/keep-up";
 import { hiddenFor, weekOf } from "@/lib/server/guide";
 import { plansFor } from "@/lib/server/watch-plans";
@@ -285,11 +286,12 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
   const now = new Date();
   const seenOn = new Map(await seenOnRead);
   /** When a season's latest aired episode came out. */
-  const airedAt = (id: string) => {
-    const schedule = schedules.get(id);
+  const airedAt = (id: string, schedule = schedules.get(id)) => {
     const n = latestAired(schedule, now);
     return (n && schedule?.episodes.find((e) => e.number === n)?.airAt) || null;
   };
+  // (One you've said is out on its day, before anybody could say so, is out for you: said-out.ts.)
+  const mineOut = await seasonsFor(user.id, new Map(seasonIds.flatMap((id) => ((s) => (s ? [[id, s] as const] : []))(schedules.get(id)))), (id) => seenOn.get(id) ?? 0, now);
   const shows = [];
   for (const id of seasonIds) {
     const header = headers.get(id);
@@ -302,7 +304,7 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
     const seen = seenOn.get(id)!;
     // Off on a season you play: where you are moves with your games' reveals.
     const keeps = myGames.some((g) => g.seasonId === id) ? KEEP_OFF : (keepUp.get(id) ?? KEEP_OFF);
-    const schedule = schedules.get(id);
+    const schedule = mineOut.get(id);
     shows.push({
       ...header,
       following: follow?.following ?? false,
@@ -316,7 +318,8 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
       seenIt: Number.isFinite(seen) ? seenItAsk({ ...keeps, seen }, latestEnded(schedule, now)) : null,
       upNext: ((u) => (u ? titledFor(u, seen) : null))(onNow(schedule, now)),
       latestAired: latestAired(schedule, now),
-      latestAt: airedAt(id),
+      latestAt: airedAt(id, schedule),
+      ...begunOf(schedule, now),
       // When you took it up, last moved on in it, and finished it (Channels: the row's order, "You left off Sunday", "In September").
       ...(follow ? { startedAt: follow.startedAt.toISOString(), movedAt: follow.movedAt?.toISOString() ?? null, finishedAt: follow.finishedAt?.toISOString() ?? null } : {}),
       // Its episodes for Home's week (step 11): when each airs around this week, no titles.

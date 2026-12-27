@@ -18,10 +18,11 @@ import {
   type TvShow,
 } from "@/lib/game/listing";
 import { episodeWordFromTitles } from "@/lib/game/show-words";
+import { writeListed } from "./air-hours";
 import { pool, HttpError } from "./db";
 import { setFollow } from "./follows";
 import { findArtLater } from "./show-art";
-import { latestAired, seasonSchedules } from "./schedule";
+import { latestBegun, seasonSchedules } from "./schedule";
 import { isTvmaze, ListingsUnavailable, seasonListing, showListing } from "./listings";
 import { linkLater } from "./sports/season";
 import { seasonTail } from "@/lib/game/season-name.js";
@@ -155,16 +156,10 @@ function seasonRow(show: TvShow, listed: TvSeason, episodes: ReturnType<typeof e
   };
 }
 
-/** Write a listing season's episodes (only its own rows research hasn't reported on: research and an admin win). */
-async function writeEpisodes(db: Db, seasonId: string, episodes: ReturnType<typeof episodesOf>) {
+/** Write a listing season's episodes: when each is out (air-hours.ts), then its name and a picture from it. */
+async function writeEpisodes(db: Db, seasonId: string, episodes: ReturnType<typeof episodesOf>, now: Date) {
+  await writeListed(db, seasonId, episodes, now);
   for (const e of episodes) {
-    await db.query(
-      `INSERT INTO season_episodes (season_id, number, air_at, runtime_min, title, source, updated_at)
-       VALUES ($1, $2, $3, $4, $5, 'listing', now())
-       ON CONFLICT (season_id, number) DO UPDATE SET air_at = EXCLUDED.air_at, runtime_min = EXCLUDED.runtime_min, title = EXCLUDED.title, updated_at = now()
-       WHERE season_episodes.source = 'listing' AND season_episodes.reported_in IS NULL`,
-      [seasonId, e.number, e.airAt, e.runtimeMin, e.title]
-    );
     // Whoever dated it (research, an admin), its name is the listing's where nobody's said one, and so is a picture from it till TMDB's (show-art.ts fillStills).
     await db.query(
       `UPDATE season_episodes SET title = CASE WHEN title IS NULL OR title ~* '^(tba|tbd|to be announced)$' THEN COALESCE($3, title) ELSE title END, still_url = COALESCE(still_url, $4)
@@ -178,7 +173,7 @@ async function writeEpisodes(db: Db, seasonId: string, episodes: ReturnType<type
  *  `given`: its episodes, when they're in hand (an import's file: library/import.ts). */
 export async function listedSeason(showId: string, show: TvShow, season: TvSeason, base: string, now: Date, existing: string | null, given?: TvEpisode[]): Promise<string> {
   const raw = given ?? (await seasonListing(season.id, base));
-  const episodes = episodesOf(raw);
+  const episodes = episodesOf(raw, hitOf(show).kind === "sport");
   const row = seasonRow(show, season, episodes, raw, now);
   const c = await pool.connect();
   try {
@@ -205,7 +200,7 @@ export async function listedSeason(showId: string, show: TvShow, season: TvSeaso
         [id, row.status, row.premiere, row.finale, row.count, row.release, row.dropAt, row.airTime, row.art]
       );
     }
-    await writeEpisodes(c, id!, episodes);
+    await writeEpisodes(c, id!, episodes, now);
     // A sport's word for an episode, from its titles ("Game 4: Brewers at Rays" -> Game), until research or the desk says otherwise.
     const word = episodeWordFromTitles(episodes.map((e) => e.title));
     if (word) await c.query("UPDATE shows SET episode_term = $2 WHERE id = $1 AND kind = 'sport' AND episode_term = 'Event'", [showId, word]);
@@ -242,7 +237,8 @@ async function followAt(userId: string, seasonId: string, seen: number | undefin
       [seasonId]
     ),
   ]);
-  const aired = latestAired(schedules.get(seasonId), now);
+  // (Somebody may have seen one on its day before anybody can say it's out: day-only.js.)
+  const aired = latestBegun(schedules.get(seasonId), now);
   const want = Number.isInteger(seen) && (seen as number) > 0 ? Math.min(seen as number, aired) : 0;
   let mark = want;
   if (follow) try {

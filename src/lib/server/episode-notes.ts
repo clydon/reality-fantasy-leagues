@@ -3,7 +3,7 @@ import { isUuid, type SessionUser } from "./auth-helpers";
 import { requireCouch } from "./couches";
 import { HttpError, pool } from "./db";
 import { seenThrough, sharesSql } from "./guard";
-import { latestAired, seasonSchedules } from "./schedule";
+import { latestBegun, seasonSchedules } from "./schedule";
 
 // Notes left for a friend at an episode (docs/PLAN-hub.md, slice 5; db/migrations/0501, which says why they have a table of their own; who may
 // know what: lib/game/episode-notes.ts). The only reader and writer of episode_notes. They come with the couch's own read, to the two people a
@@ -51,7 +51,7 @@ export async function leaveNote(user: SessionUser, couchId: string, body: { to?:
   if (!r?.on_couch || !r.show) throw new HttpError(404, "They aren’t on this show with you");
   const episode = Number(body.episode);
   const [mine, theirs, schedules] = await Promise.all([seenThrough(user.id, seasonId), seenThrough(to, seasonId), seasonSchedules([seasonId])]);
-  const why = mayLeave({ episode, mine, theirs, iShare: r.i_share, theyShare: r.they_share, out: latestAired(schedules.get(seasonId)) });
+  const why = mayLeave({ episode, mine, theirs, iShare: r.i_share, theyShare: r.they_share, out: latestBegun(schedules.get(seasonId)) });
   if (why) throw new HttpError(409, why);
   if (r.waiting >= WAITING_MOST) throw new HttpError(409, "They have plenty of yours to find already");
   const { rows: made } = await pool.query(

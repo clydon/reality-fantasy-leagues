@@ -2,7 +2,6 @@ import type { Pool, PoolClient } from "pg";
 import type { LeagueState } from "@/lib/game/types";
 import StateLogic from "@/lib/game/state-logic.js";
 import * as Air from "@/lib/game/air-schedule.js";
-import { markedStart } from "@/lib/game/day-only";
 import * as Spec from "@/lib/game/game-spec";
 import { byesOf, gameLocksOf, locksOf, type Closes } from "@/lib/sports/locks";
 import { paceBegun, paceBy, paceFloor, paceHours, playoffsEndBefore, windowOpenedAt, type PlayWindow, type WindowPlay } from "@/lib/sports";
@@ -97,8 +96,8 @@ async function stampAirs(db: Pool | PoolClient, state: LeagueState): Promise<voi
     rows[0].release === "binge" ? 0 : Number.isInteger(runtimes[n]) ? runtimes[n] : ((rows[0].episode_minutes as number | null) ?? DEFAULT_RUNTIME_MIN);
   const live = !StateLogic.GhostLogic.ownPace(state);
   for (const ep of state.episodes) {
-    // (Marked where its listing gave a day and no hour, so nothing here says one: lib/game/day-only.js.)
-    const at = markedStart(Air.episodeAirTime(season, ep.number, wikiAirDates), season, wikiAirDates);
+    // (Marked where its listing gave a day and no hour, so nothing here says one, and out that evening: lib/game/day-only.js.)
+    const at = Air.episodeAirTime(season, ep.number, wikiAirDates);
     if (at) {
       // Played live, that one closes at midnight as its day begins (air-schedule.js dayLock), and is over when it would have been.
       ep.airsAt = ((live && Air.dayLock(season, ep.number, wikiAirDates)) || at).toISOString();

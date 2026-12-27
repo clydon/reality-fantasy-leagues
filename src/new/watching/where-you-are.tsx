@@ -82,7 +82,7 @@ function useWhere(t: WhereTarget | null, o: Doors): { title: string; hero: { art
     return on ? { ...p, line: `Watching ${epName({ episode: t!.episodeWord ?? "Episode", names: t!.names }, on.episode)} now`, now: true } : p;
   });
   const yours = !!t && (t.following || t.plays);
-  const start = t ? Math.min(t.seen, whereCap(t.aired)) : 0;
+  const start = t ? Math.min(t.seen, whereCap(t.begun ?? t.aired)) : 0;
   // Where you'd be, asked anew of each season, and once it's saved.
   const key = t ? `${t.seasonId}:${start}` : "";
   const [draft, setDraft] = useState({ key: "", seen: 0 });
@@ -92,14 +92,16 @@ function useWhere(t: WhereTarget | null, o: Doors): { title: string; hero: { art
   const seen = draft.key === key ? draft.seen : start;
   const go = (n: number) => setDraft({ key, seen: n });
   const aired = t.aired ?? 0;
+  // One whose day has begun and nobody has said the hour of can be said to be seen (day-only.js); nobody's behind on it.
+  const far = t.plays ? aired : (t.begun ?? aired);
   const word = { episode: t.episodeWord ?? "Episode", ep: t.epWord ?? "Ep", names: t.names };
   const one = (n: number) => epName(word, n, "long");
   const words = { one, many: `${word.episode}s`, named: !!t.names, plays: t.plays };
   // As far as a tap may go: on a season you play, from where you are to the last episode whose results are in.
-  const last = t.plays ? (t.reveal != null ? (t.revealTo ?? t.reveal) : start) : whereCap(t.aired);
+  const last = t.plays ? (t.reveal != null ? (t.revealTo ?? t.reveal) : start) : whereCap(far);
   const [from, to] = !yours ? [1, 0] : t.plays ? (last > start ? [Math.max(1, start), last] : [1, 0]) : [1, last];
   const moved = yours && seen !== start;
-  const numbers = numbersOf(aired, t.total, { least: 1, rows: TALL_ROWS });
+  const numbers = numbersOf(far, t.total, { least: 1, rows: TALL_ROWS });
 
   // What the one you're on was: its day, and who left (else its title) only as far as you've seen: one can give an episode away.
   const e = (t.episodes ?? read.data?.episodes)?.find((x) => x.number === seen);
@@ -121,7 +123,7 @@ function useWhere(t: WhereTarget | null, o: Doors): { title: string; hero: { art
             <SeasonGrid
               {...numbers}
               tall
-              aired={aired}
+              aired={far}
               seen={yours ? seen : 0}
               word={word.episode}
               names={t.names ? Object.fromEntries(Object.keys(t.names).map((n) => [n, one(Number(n))])) : undefined}

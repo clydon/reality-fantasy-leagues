@@ -1,6 +1,6 @@
 "use client";
 
-import { dayOnly } from "@/lib/game/day-only";
+import { dayOnly, dayPoint } from "@/lib/game/day-only";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { BellRing, X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -130,11 +130,11 @@ function lockScreen(show: ShowData, kinds: string[]) {
   const last = episodesOf(show);
   const next = !last || up.number < last;
   // A week on by the calendar, not by the hour (a week can cross a clock change), then two hours before.
-  const at = new Date(up.airAt);
+  const at = new Date(dayPoint(Date.parse(up.airAt)));
   if (next) at.setDate(at.getDate() + 7);
   const airs = at.getTime();
   // (Out that day, at an hour nobody has said: the one reminder comes the evening before.)
-  const eve = dayOnly(airs);
+  const eve = dayOnly(Date.parse(up.airAt));
   // (A live game closes at that midnight; the reminder says so.)
   const locks = new Date(up.locksAt ?? up.airAt);
   if (next) locks.setDate(locks.getDate() + 7);

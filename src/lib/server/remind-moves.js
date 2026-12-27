@@ -9,7 +9,7 @@
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
 const { dueTitle, dueNote, sayTime } = require("../game/due-words.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- the same
-const { dayOnly } = require("../game/day-only.js");
+const { dayOnly, dayOf } = require("../game/day-only.js");
 
 const HOUR = 60 * 60 * 1000;
 
@@ -36,7 +36,7 @@ const TAB = { lineup: "lineup", pick: "pool", questions: "ask", calls: "ask", pi
 /** How many days off one with no hour is, by the reader's own calendar. */
 function dayAlone(airAt, now, tz) {
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
-  return Math.round((Date.parse(airAt.toISOString().slice(0, 10)) - Date.parse(today)) / 864e5);
+  return Math.round((Date.parse(dayOf(airAt.getTime())) - Date.parse(today)) / 864e5);
 }
 
 /**

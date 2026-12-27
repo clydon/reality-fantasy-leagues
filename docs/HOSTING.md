@@ -1458,6 +1458,9 @@ never handles it: the user does the reset and the pasting.
   Home: `/api/listings/week` is now asked on their first Home of each hour, not only when the guide opened: one query (150 to 900 rows), kept five
   minutes in the server's memory. The daily listings job asks Reddit one thing more a day (last night's most commented episode threads) and keeps five
   show ids with counts in app_settings `tv_talk`. No new polling, schedule or service.
+- **2026-12-26 (branch `air-hour`, not released; migration 0538: two columns on `season_episodes`, two small tables, the `season_air_dates` view made again): an episode whose listing gives no hour.** The bot's clock has one small question more, before what's fun to count: a season
+  somebody follows or plays whose next episode is within a month and has no hour is asked about once (up to four tries; `air-hour` in the desk's AI use), our bot only, never a paid key. The daily listings job runs again the day it's released (`RUN_V` 4), for this. No new poll or read: Home and a
+  show's page ask one more small thing only on such an episode's own day.
 - **2026-12-26 (branch `tv-guide`, live with 5.27; migration 0533, a table of its own, `tv_fame`): the guide puts first what's worth it.** The daily listings job
   also asks TMDB how well known each of the week's shows is and what's trending: about 130 small asks a day, five at a time, with the key the site has
   already, and up to 12 more of TVmaze's for trending shows it hasn't met. About 100 to 200 small rows, not backed up (made again daily). With TMDB down

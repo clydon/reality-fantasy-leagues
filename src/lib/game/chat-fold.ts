@@ -14,6 +14,7 @@
 //
 // Pure (no database): tests/chat-fold.test.js.
 
+import { seenFrom } from "./day-only";
 import { ownPace } from "./streaming";
 
 export interface AirTime {
@@ -33,7 +34,9 @@ export interface Fold {
   mark: number;
 }
 
-const aired = (e: AirTime, now: number) => !!e.airAt && Date.parse(e.airAt) <= now;
+/** When somebody could first have seen one, and so could be talking about it: as it starts, or as its day begins where nobody has said its hour. */
+export const talkedFrom = (e: AirTime): number | null => (e.airAt ? seenFrom(Date.parse(e.airAt)) : null);
+const aired = (e: AirTime, now: number) => ((at) => at !== null && at <= now)(talkedFrom(e));
 
 /**
  * The fold for someone who has seen through episode `seen` (Infinity: spoiler protection off), at `now`. Null when there's nothing they
@@ -44,7 +47,7 @@ export function foldFor(episodes: AirTime[], seen: number, now = Date.now()): Fo
   const on = episodes.filter((e) => aired(e, now)).sort((a, b) => a.number - b.number);
   const first = on.find((e) => e.number > seen);
   if (!first) return null;
-  return { episode: first.number, latest: on[on.length - 1].number, from: first.airAt, mark: seen };
+  return { episode: first.number, latest: on[on.length - 1].number, from: new Date(talkedFrom(first)!).toISOString(), mark: seen };
 }
 
 export interface FoldableMessage {

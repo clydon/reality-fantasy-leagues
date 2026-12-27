@@ -107,6 +107,8 @@ export function useShow(seasonId: string) {
     ready: (space.data ?? cached)?.ready !== false,
     upNext: space.data?.schedule?.upNext ?? cached?.upNext ?? null,
     latestAired: space.data?.schedule?.latestAired ?? cached?.latestAired ?? 0,
+    /** One you may say you've seen though nobody can say it's out: its day has begun, and nobody has said its hour (lib/game/day-only.js); else null. */
+    begun: (space.data?.schedule ? space.data.schedule.begun : cached?.begun) ?? null,
     /** A season that drops every episode at once (step 14): never on the air, watched at your own pace. */
     streaming: header?.release === "binge",
     /** Its drop, while it's still to come (ms), else null. */
@@ -169,6 +171,7 @@ export function whereTarget(show: ShowData, me: string | null = null): WhereTarg
     artPosition: "center",
     wideUrl: h.show.backdropUrl ?? null,
     aired: show.latestAired,
+    begun: show.begun,
     status: h.status === "upcoming" || h.status === "completed" ? h.status : "airing",
     premiere: h.premiereDate,
     seen: show.seenThrough ?? show.latestAired,

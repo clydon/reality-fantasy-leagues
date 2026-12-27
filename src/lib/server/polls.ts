@@ -67,14 +67,19 @@ const OPTION_MAX = 40;
 const labelOf = (h: SeasonHeader) => `${h.show.name.replace(/^The /, "").replace(/\s*\([^)]*\)\s*$/, "")}${seasonTail(h)}`;
 const tidy = (s: unknown, max: number) => (typeof s === "string" ? s.replace(/\s+/g, " ").trim().slice(0, max + 1) : "");
 
+/** When one closes for an episode, as guesses do: as it starts, or at midnight as its day begins where nobody has said its hour (somebody may have seen it by then). */
+const closesAt = (ep: { airAt: string | null; locksAt?: string } | undefined) => ep?.locksAt ?? ep?.airAt ?? null;
 /** When a poll closes: its episode's air time as the schedule has it now (it follows a moved airing), else when it was started. */
 function closingOf(r: { season_id: string; episode: number; closes_at: Date }, schedules: Map<string, SeasonSchedule>): number {
-  const at = schedules.get(r.season_id)?.episodes.find((e) => e.number === r.episode)?.airAt;
+  const at = closesAt(schedules.get(r.season_id)?.episodes.find((e) => e.number === r.episode));
   return at ? Date.parse(at) : new Date(r.closes_at).getTime();
 }
 
 function openEpisode(schedule: SeasonSchedule | undefined, now: Date): { number: number; airAt: string } | null {
-  for (const ep of schedule?.episodes ?? []) if (ep.airAt && Date.parse(ep.airAt) > now.getTime()) return { number: ep.number, airAt: ep.airAt };
+  for (const ep of schedule?.episodes ?? []) {
+    const at = closesAt(ep);
+    if (at && Date.parse(at) > now.getTime()) return { number: ep.number, airAt: at };
+  }
   return null;
 }
 

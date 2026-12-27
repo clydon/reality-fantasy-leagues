@@ -11,7 +11,7 @@
 // us each zone's offset at a given instant, which is all the conversion needs.
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose: the bare-node jobs load it
-const { dayOnly, markedStart } = require("./day-only.js");
+const { dayOnly, dayOf, dayPoint } = require("./day-only.js");
 
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -138,7 +138,8 @@ function exactInZone(text, tz) {
  * episode at once, at dropAt. Every caller that leaves `release` out gets weekly, as every season is today.
  *
  * season: { premiereDate, airTime, airTz, release?, dropAt? }
- * wikiAirDates: { [episodeNumber]: "March 1, 2023" | "2026-11-06T01:00:00Z" } (the season_air_dates view)
+ * wikiAirDates: { [episodeNumber]: "March 1, 2023" | "2026-11-06T01:00:00Z" } (the season_air_dates view; a day with no hour comes marked as one there,
+ * and so from here: day-only.js)
  */
 function episodeAirTime(season, n, wikiAirDates) {
   const tz = season.airTz || "America/New_York";
@@ -159,7 +160,7 @@ function episodeAirTime(season, n, wikiAirDates) {
   let anchorDate = season.premiereDate ? String(season.premiereDate).slice(0, 10) : null;
   for (const [k, v] of Object.entries(wikiAirDates || {})) {
     const x = exactAirTime(v);
-    const d = x ? localDate(x, tz) : parseAirDate(v);
+    const d = x ? (dayOnly(x.getTime()) ? dayOf(x.getTime()) : localDate(x, tz)) : parseAirDate(v);
     if (d && Number(k) < n && (anchorN === null || Number(k) >= anchorN)) {
       anchorN = Number(k);
       anchorDate = d;
@@ -171,16 +172,17 @@ function episodeAirTime(season, n, wikiAirDates) {
 
 /**
  * When a game played live closes for episode `n` of a season whose listing gives its days and no hour (day-only.js): midnight as that day begins, in
- * the season's zone (the user's, 2026-12-25: nobody can have watched it by then, and it's the one hour that's ours to say). Null for any other
- * season, which closes as it airs, and for an episode the listing hasn't dated yet: that keeps the start it's worked out to have till it's dated.
+ * the season's zone (the user's, 2026-12-25: nobody can have watched it by then, and it's the one hour that's ours to say). Null for an episode whose
+ * hour is known, which closes as it airs, and for one the listing hasn't dated yet: that keeps the start it's worked out to have till it's dated.
  */
 function dayLock(season, n, dates) {
-  const at = markedStart(episodeAirTime(season, n, dates), season, dates);
-  return at && dayOnly(at.getTime()) ? zonedToUtc(at.toISOString().slice(0, 10), "00:00", season.airTz || "America/New_York") : null;
+  const at = episodeAirTime(season, n, dates);
+  return at && dayOnly(at.getTime()) ? zonedToUtc(dayOf(at.getTime()), "00:00", season.airTz || "America/New_York") : null;
 }
 
-/** "Thu, Oct 2, 12:00 PM EDT" in the season's zone. */
+/** "Thu, Oct 2, 12:00 PM EDT" in the season's zone; "Sun, Jan 3" where nobody has said the hour. */
 function formatInTz(instant, tz) {
+  if (dayOnly(instant.getTime())) return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" }).format(dayPoint(instant.getTime()));
   return new Intl.DateTimeFormat("en-US", {
     timeZone: tz || "America/New_York",
     weekday: "short",

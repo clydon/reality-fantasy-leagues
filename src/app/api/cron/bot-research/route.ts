@@ -6,6 +6,7 @@ import { recordAiUse } from "@/lib/server/ai-usage";
 import { botSend } from "@/lib/server/bot-results";
 import { requireCron } from "@/lib/server/cron";
 import { listingsFor } from "@/lib/server/listings";
+import { airHoursNextAt, runDueAirHour } from "@/lib/server/air-hour-ask";
 import { listingsDue, refreshListings } from "@/lib/server/tv-listings";
 import { advanceAllAuto } from "@/lib/server/keep-up";
 import { notifyResearched } from "@/lib/server/push-events";
@@ -62,6 +63,8 @@ import { warmWalls } from "@/lib/server/what-ifs";
 // season that's due, twice in a season's life (`names`: the season, which of the two, and how many it filled); `next` counts it.
 // And after that, a couch's own moments no research run brings (own-looks.ts runDueOwnLook; `own`: its season, episode and line); `next`
 // counts it.
+// Then what time a season's next episode comes out, where its listing gives a day and no hour (air-hour-ask.ts runDueAirHour, migration
+// 0538; `hour`: its season and how many episodes have it for that): once a season, unless its days move. `next` counts it.
 // Last of all, what's fun to count on a story (fun-counts.ts runDueFunCounts, migration 0537;
 // `fun`: its season and what it's to count): once in a season's life. `next` counts it.
 //
@@ -89,7 +92,7 @@ export const GET = apiRoute(async (req) => {
   const now = nowFrom(req);
   const { due, next: research } = await planRuns(pool, { now });
   const lookUps = await lookUpsPlan(now);
-  const next = nextOf(now, research, await fixesNextAt(), await fillsNextAt(), await catchUpsNextAt(), await recapsNextAt(now), lookUps.next, await goesByNextAt(), await ownLooksNextAt(now), await funCountsNextAt());
+  const next = nextOf(now, research, await fixesNextAt(), await fillsNextAt(), await catchUpsNextAt(), await recapsNextAt(now), lookUps.next, await goesByNextAt(), await ownLooksNextAt(now), await funCountsNextAt(), await airHoursNextAt(now));
   return NextResponse.json({
     due: due.map((d) => ({ season: d.season.slug, seasonNumber: d.season.season_number, episode: d.episode, slot: d.slot, at: d.at })),
     // The clock's own (watched-results.ts), in the order it would ask: after everything in `due`.
@@ -117,16 +120,18 @@ export const POST = apiRoute(async (req) => {
   const lookUp = fix || askedBeforeRecaps({ job: out.job, fill, catchup }) || recaps ? null : await runDueLookUp({ bot, budgetMs: 280_000 - (Date.now() - t0), now: nowFrom(req) });
   const names = fix || askedBeforeRecaps({ job: out.job, fill, catchup }) || recaps || lookUp ? null : await runDueGoesBy({ bot, budgetMs: 280_000 - (Date.now() - t0) });
   const own = fix || askedBeforeRecaps({ job: out.job, fill, catchup }) || recaps || lookUp || names ? null : await runDueOwnLook({ bot, budgetMs: 280_000 - (Date.now() - t0) });
-  const fun = fix || askedBeforeRecaps({ job: out.job, fill, catchup }) || recaps || lookUp || names || own ? null : await runDueFunCounts({ bot, budgetMs: 280_000 - (Date.now() - t0) });
+  // (Before what's fun to count: an episode's day comes round.)
+  const hour = fix || askedBeforeRecaps({ job: out.job, fill, catchup }) || recaps || lookUp || names || own ? null : await runDueAirHour({ bot, budgetMs: 280_000 - (Date.now() - t0), now: nowFrom(req) });
+  const fun = hour || fix || askedBeforeRecaps({ job: out.job, fill, catchup }) || recaps || lookUp || names || own ? null : await runDueFunCounts({ bot, budgetMs: 280_000 - (Date.now() - t0) });
   const now = nowFrom(req);
   // A look-up can bring a run with it (its answer split a result: the tie-break is an hour on), so what's scheduled is planned again after one.
   const research = lookUp ? (await planRuns(pool, { now })).next : out.next;
-  const next = nextOf(now, research, await fixesNextAt(), await fillsNextAt(), await catchUpsNextAt(), await recapsNextAt(now), (await lookUpsPlan(now)).next, await goesByNextAt(), await ownLooksNextAt(now), await funCountsNextAt());
+  const next = nextOf(now, research, await fixesNextAt(), await fillsNextAt(), await catchUpsNextAt(), await recapsNextAt(now), (await lookUpsPlan(now)).next, await goesByNextAt(), await ownLooksNextAt(now), await funCountsNextAt(), await airHoursNextAt(now));
   const listings = !out.job && !lookUp && (await listingsDue());
   if (listings) after(() => refreshListings(base, { how: "clock" }).catch((e) => console.error("[listings] the daily run:", e)));
   // Shows set to move along by themselves (keep-up.ts): marks moved for everyone, so a couch sees each other where they are.
   after(() => advanceAllAuto().catch((e) => console.error("[keep-up] auto:", e)));
   // The wall's replays for what's being watched here (what-ifs.ts), where they're made ahead: results in since, a mark moved on.
   if (madeAhead()) after(() => warmWalls().catch((e) => console.error("[what-ifs] making them ahead:", e)));
-  return NextResponse.json({ ...out, ...lookUp, next, fix, fill, catchup, recaps, names, own, fun, listings });
+  return NextResponse.json({ ...out, ...lookUp, next, fix, fill, catchup, recaps, names, own, hour, fun, listings });
 });

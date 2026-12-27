@@ -49,6 +49,16 @@ export function SeenPair({ show, n, round = "rounded-[4px]", one, upTo, busy = f
   );
 }
 
+/** On its day, one nobody has said the hour of (lib/game/day-only.js): nothing says it's out, and whoever's found it there can, as plainly as they'd say
+ *  they've seen it. `onClick` asks first; `action` is said there and then. */
+export function OutAlready({ n, onClick, action, children }: { n: number; onClick?: () => void; action?: () => unknown; children: ReactNode }) {
+  return (
+    <Btn wide data-out-already={n} onClick={onClick} action={action} className="mt-2 bg-card">
+      {children}
+    </Btn>
+  );
+}
+
 /** The same two in one row, for a page that's about something else (a game's, an episode's, Your moves, Waivers): Watch Episode 8, and
  *  I've seen it beside it. It opens the watch along over the show, from wherever this is. */
 export function WatchOrSeen({ show, n, yellow, onSeen, seen, busy = false, className = "", before }: { show: ShowData; n: number; yellow: boolean; onSeen: () => void; /** The seen button's marks. */ seen?: Record<`data-${string}`, string | number | boolean>; busy?: boolean; className?: string; /** Runs before it leaves (a sheet closing). */ before?: () => void }) {

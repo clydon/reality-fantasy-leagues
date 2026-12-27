@@ -1,3 +1,4 @@
+import { seenFrom } from "@/lib/game/day-only";
 import StateLogic from "@/lib/game/state-logic.js";
 import * as Seq from "@/lib/game/sequence/index.js";
 import { countedSquares, countLines, dealCard, firstLineAt, fullLines, pointsPerLine, seedOf, truthOf, FREE_KEY, LINES, MIN_MOMENTS, SQUARES, type BankSquare, type BingoSquare, type CalledLine, type Likelihood, type LineCount, type Truth } from "@/lib/game/bingo";
@@ -153,7 +154,8 @@ async function context(user: SessionUser, seasonId: string, couchId: string | nu
     scopeOf(user, couchId),
   ]);
   const airAt = schedule?.episodes.find((e) => e.number === n)?.airAt ?? null;
-  const aired = !!airAt && Date.parse(airAt) <= now.getTime();
+  // (Ticked from the moment anybody could be watching it: a day with no hour, from as it begins.)
+  const aired = !!airAt && seenFrom(Date.parse(airAt)) <= now.getTime();
   const open = openEpisode(schedule, now);
   if (!aired && (!open || open.number !== n)) throw new HttpError(409, open ? `Episode ${open.number}'s card is the next one` : `Episode ${n} has no air time yet`);
   const alone = !couch || (await othersSharing(couch, seasonId, user.id)) === 0;

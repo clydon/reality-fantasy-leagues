@@ -9,6 +9,7 @@
 // A check's stand-in (scripts/dev-test/fake-reddit.js) answers both hosts at one origin, under `next dev` only, named by the
 // request's x-gys-reddit header (redditFor).
 
+import { seenFrom } from "@/lib/game/day-only";
 import { gameThread, liveThreads, threadQueries, type ThreadGame } from "@/lib/sports/game-threads";
 import type { PoolClient } from "pg";
 import { isUsable } from "../reddit-added";
@@ -669,7 +670,10 @@ export async function findEpisodeThread(sub: string, asked: EpisodeAsk | number,
       .map((p) => ({ p, at: p.created_utc! * 1000, fit: episodeFit(p.title!, a) }))
       .filter((x) => x.fit > 0);
     const tight = all.filter((x) => x.at >= airAt - 3 * 3_600_000 && x.at <= airAt + 3_600_000);
-    const fits = tight.length ? tight : all.filter((x) => Math.abs(x.at - airAt) <= 12 * 3_600_000 && sure(x.p.title!, a));
+    // (Its day alone known: from just before that day begins to the end of its evening.)
+    const day = seenFrom(airAt);
+    const near = (t: number) => (day === airAt ? Math.abs(t - airAt) <= 12 * 3_600_000 : t >= day - 3 * 3_600_000 && t <= airAt + 3 * 3_600_000);
+    const fits = tight.length ? tight : all.filter((x) => near(x.at) && sure(x.p.title!, a));
     return fits.sort(
       (x, y) =>
         Number(official(y.p)) - Number(official(x.p)) ||

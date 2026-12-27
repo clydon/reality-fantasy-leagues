@@ -1,5 +1,5 @@
 // Channels' words for when (docs/design-round/hub-channels.md), said as people say them. Pure, in the viewer's own time zone.
-import { dayOnly } from "@/lib/game/day-only";
+import { dayOnly, dayPoint } from "@/lib/game/day-only";
 import { airTime, dayDiff, dayOf, hourOf } from "@/new/clock";
 import type { Move } from "@/new/data";
 
@@ -11,7 +11,7 @@ export const SOON = 90 * MIN;
 
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const long = (t: number) => dayOf(t, true);
-const dated = (t: number, now: number) => new Date(t).toLocaleDateString("en-US", { month: "long", day: "numeric", ...(new Date(t).getFullYear() !== new Date(now).getFullYear() && t < now ? { year: "numeric" as const } : {}) });
+const dated = (t: number, now: number) => new Date(dayPoint(t)).toLocaleDateString("en-US", { month: "long", day: "numeric", ...(new Date(t).getFullYear() !== new Date(now).getFullYear() && t < now ? { year: "numeric" as const } : {}) });
 const evening = (t: number) => !dayOnly(t) && new Date(t).getHours() >= 17;
 
 export const names = (ps: { name: string }[]) =>
@@ -41,7 +41,7 @@ export function startsIn(t: number, now: number): [string, string | null] {
   if (d < 7) return [`Starts ${when(t, now)}`, null];
   const w = Math.round(d / 7);
   if (w > 8) return [`Starts ${dated(t, now)}`, null];
-  return [`Starts in ${COUNT[w]} week${w > 1 ? "s" : ""}`, `${new Date(t).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}${dayOnly(t) ? "" : ` at ${hourOf(t)}`}`];
+  return [`Starts in ${COUNT[w]} week${w > 1 ? "s" : ""}`, `${new Date(dayPoint(t)).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}${dayOnly(t) ? "" : ` at ${hourOf(t)}`}`];
 }
 
 /** Within this long, it's just happened: nobody needs the minutes. */
@@ -95,7 +95,7 @@ export function byWords(m: Pick<Move, "kind" | "deadline" | "late">, now: number
 }
 
 /** The shortest a time is said: "Wed 8 PM", "Jan 14". */
-export const shortDay = (t: number, now: number) => (dayDiff(t, now) < 7 ? airTime(t) : new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" }));
+export const shortDay = (t: number, now: number) => (dayDiff(t, now) < 7 ? airTime(t) : new Date(dayPoint(t)).toLocaleDateString("en-US", { month: "short", day: "numeric" }));
 
 /** When you finished one: "this week", "in September", "in September 2025". */
 export const finishedWords = (t: number, now: number) =>
