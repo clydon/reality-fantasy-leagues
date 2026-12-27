@@ -32,17 +32,30 @@ const REST: Moment = { state: 0, ms: 0 };
 const LESS = "(prefers-reduced-motion: reduce)";
 const hearLess = (fn: () => void) => ((m) => (m.addEventListener("change", fn), () => m.removeEventListener("change", fn)))(matchMedia(LESS));
 const useLess = () => useSyncExternalStore(hearLess, () => matchMedia(LESS).matches, () => false);
-/** Once the page has all it needs and nothing's being done: what the phones have in them is never in its way. */
-let quiet: Promise<void> | null = null;
-const whenQuiet = () =>
-  (quiet ??= new Promise((ok) => {
-    const idle = () => ("requestIdleCallback" in window ? window.requestIdleCallback(() => ok(), { timeout: 1500 }) : setTimeout(ok, 300));
-    if (document.readyState === "complete") idle();
-    else addEventListener("load", idle, { once: true });
-  }));
+/** Whether the page has all it's used with, `known` being the last of it (what's on), and nothing's being done: only then is anything asked for that's only to be looked at. */
+export function useQuiet(known: boolean): boolean {
+  const [is, setIs] = useState(false);
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    // (With no word of what's on, not for ever.)
+    const t = window.setTimeout(() => setLate(true), 4_000);
+    return () => window.clearTimeout(t);
+  }, []);
+  useEffect(() => {
+    if (is || !(known || late)) return;
+    const go = () => setIs(true);
+    if (!("requestIdleCallback" in window)) {
+      const t = setTimeout(go, 200);
+      return () => clearTimeout(t);
+    }
+    const id = window.requestIdleCallback(go, { timeout: 1_000 });
+    return () => window.cancelIdleCallback(id);
+  }, [is, known, late]);
+  return is;
+}
 
 /** The one clock over the leagues it's given. It stops out of sight, and for somebody who's asked for less motion it's one still picture, of its best moment. */
-export function usePlaying(leagues: League[], box: RefObject<HTMLElement | null>, off = false): [Now] {
+export function usePlaying(leagues: League[], box: RefObject<HTMLElement | null>, off = false, /** Whether what's in them may be asked for (useQuiet). */ ready = true): [Now] {
   const [at, setAt] = useState<Beat>({ turn: 0, step: 0 });
   const [seen, setSeen] = useState(true);
   const less = useLess();
@@ -70,11 +83,11 @@ export function usePlaying(leagues: League[], box: RefObject<HTMLElement | null>
   useEffect(() => {
     let on = true;
     let later = 0;
+    if (!ready) return;
     const get = () =>
-      void whenQuiet()
-        .then(() => (on ? Promise.all([screenOf(SCENES[league].screen), screenOf(show.screen)]) : null))
-        .then((x) => {
-          if (!on || !x) return;
+      void Promise.all([screenOf(SCENES[league].screen), screenOf(show.screen)])
+        .then(() => {
+          if (!on) return;
           setUp(true);
           later = window.setTimeout(() => {
             void screenOf(SCENES[leagues[(at.turn + 1) % leagues.length]].screen).catch(() => {});
@@ -89,7 +102,7 @@ export function usePlaying(leagues: League[], box: RefObject<HTMLElement | null>
       removeEventListener("online", get);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once a turn
-  }, [at.turn, league]);
+  }, [at.turn, league, ready]);
   useEffect(() => {
     if (!seen || off || !up || less) return;
     const id = window.setTimeout(() => setAt(last ? { turn: at.turn + 1, step: 0 } : { ...at, step: at.step + 1 }), ms);
@@ -105,13 +118,13 @@ export const City = ({ league, city, width }: { league: string; city: string; wi
 
 const art = (key: string, what: "near" | "far") => `${BASE}a/tv/${key}-${what}.webp`;
 /** A show's picture: who fronts it, cut out over what's behind them, its name across the foot. */
-export function ShowPicture({ show, height, name = 30 }: { show: ShowAct; height: number; name?: number }) {
+export function ShowPicture({ show, height, name = 30, ready = true }: { show: ShowAct; height: number; name?: number; /** Till then its place and its name. */ ready?: boolean }) {
   return (
     <span className="relative block overflow-hidden bg-[#1a2030]" style={{ height }}>
       {/* eslint-disable-next-line @next/next/no-img-element -- one of the page's own files */}
-      <img src={art(show.key, "far")} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
+      {ready && <img src={art(show.key, "far")} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />}
       {/* eslint-disable-next-line @next/next/no-img-element -- one of the page's own files */}
-      <img src={art(show.key, "near")} alt="" loading="lazy" className="absolute left-1/2 top-[6px] max-w-none" style={{ height: height * show.tall, transform: `translateX(calc(-50% + ${show.over}px))` }} />
+      {ready && <img src={art(show.key, "near")} alt="" loading="lazy" className="absolute left-1/2 top-[6px] max-w-none" style={{ height: height * show.tall, transform: `translateX(calc(-50% + ${show.over}px))` }} />}
       <span className="absolute inset-x-0 bottom-0 block h-[62%] bg-[linear-gradient(180deg,transparent,rgba(6,8,12,.86))]" />
       <b className="type-caption absolute inset-x-2.5 bottom-2 leading-[.92] max-[374px]:text-[25px]! [text-shadow:0_2px_10px_rgba(0,0,0,.6)]" style={{ fontSize: name }}>
         {show.name}

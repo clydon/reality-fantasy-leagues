@@ -31,7 +31,7 @@ export interface Scene {
 export const SCENES: Record<League, Scene> = {
   nfl: {
     screen: "nfl", league: "nfl", colours: ["fc4c02", "4b5160"], best: 4,
-    moments: [{ state: 0, ms: 1400 }, { state: 0, ms: 420, tap: true }, { state: 1, ms: 800 }, { state: 2, ms: 1600 }, { state: 3, ms: 1700 }, { state: 4, ms: 900 }, { state: 5, ms: 900 }, { state: 6, ms: 1100 }],
+    moments: [{ state: 0, ms: 1400 }, { state: 0, ms: 420, tap: true }, { state: 1, ms: 800 }, { state: 2, ms: 1600 }, { state: 3, ms: 2600 }, { state: 6, ms: 2200 }],
   },
   nba: { screen: "nba", league: "nba", colours: ["860038", "1d428a"], best: 2, moments: [{ state: 0, ms: 1900 }, { state: 1, ms: 1600 }, { state: 2, ms: 3000 }] },
   mlb: { screen: "mlb", league: "mlb", colours: ["bd3039", "003087"], best: 2, moments: [{ state: 0, ms: 1900 }, { state: 1, ms: 1600 }, { state: 2, ms: 3000 }] },

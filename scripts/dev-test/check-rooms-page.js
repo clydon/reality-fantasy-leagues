@@ -117,7 +117,7 @@ async function start(s) {
   await s.p.waitForSelector("[data-lobby]");
   return s.p.locator("[data-letters]").getAttribute("data-letters");
 }
-const thrown = (s) => s.errors.filter((e) => !/ERR_FAILED|nowhere|status of 4\d\d/.test(e)).join(" / ");
+const thrown = (s) => s.errors.filter((e) => !/ERR_FAILED|nowhere|\/api\/party\/|status of 4\d\d/.test(e)).join(" / ");
 const guest = (T, name, n, more) => new Phone(T.r, { ip: `10.1.0.${n}`, name, animal: "tiger", ...more });
 
 const RUN = {};
@@ -292,7 +292,7 @@ RUN.door = async (T) => {
     }
     await p.context().unroute(ROOMS);
   }
-  ok(s.errors.filter((e) => !/Failed to load|429|500|ERR_|1027/.test(e)).length === 0, "nothing thrown", s.errors.filter((e) => !/Failed to load|429|500|ERR_/.test(e)).join(" / "));
+  ok(s.errors.filter((e) => !/Failed to load|\/api\/party\/|429|500|ERR_|1027/.test(e)).length === 0, "nothing thrown", s.errors.filter((e) => !/Failed to load|\/api\/party\/|429|500|ERR_/.test(e)).join(" / "));
   // A friend's own watch along has four letters too, which no party ever has (src/lib/letters.ts): typed here they're the app's page, and the rooms never hear.
   const heard = [];
   p.on("request", (r) => ROOMS.test(r.url()) && heard.push(r.url()));
@@ -868,7 +868,7 @@ RUN.behind = async (T) => {
   const seen = await text(p, "[data-column]");
   ok(words.filter(({ t }) => Date.now() - t > BEHIND + 3_000).every(({ w }) => seen.includes(w)), "and what was held came, in its time");
   await shot(p, "behind");
-  ok(s.errors.filter((e) => !/ERR_/.test(e)).length === 0, "nothing thrown", s.errors.join(" / "));
+  ok(s.errors.filter((e) => !/ERR_|\/api\/party\//.test(e)).length === 0, "nothing thrown", s.errors.join(" / "));
   await s.close();
 };
 

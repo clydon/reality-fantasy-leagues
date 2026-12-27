@@ -13,7 +13,7 @@ import { Fit } from "../parts";
 import { inSeason, ORDER, SHOWS, SPORTS, type League } from "./acts";
 import { calls, Lead, Letters, openTo, RestOfIt, StartRoom, taken, Theirs, type DoorProps } from "./do";
 import { inApp } from "./in-app";
-import { City, Ground, ShowPicture, TwoPhones, useBox, usePlaying } from "./phones";
+import { City, Ground, ShowPicture, TwoPhones, useBox, usePlaying, useQuiet } from "./phones";
 import { useShows } from "./shows-next";
 import { SurfaceLines } from "./surface";
 
@@ -103,7 +103,7 @@ function Sports({ here }: { here: boolean }) {
   );
 }
 /** The shows: the app's, with your couch. They run off the side of the screen, so there's plainly more of them. */
-function Shows({ here }: { here: boolean }) {
+function Shows({ here, ready }: { here: boolean; ready: boolean }) {
   const to = here ? "/home" : "/";
   return (
     <section data-shows className="pt-10">
@@ -114,7 +114,7 @@ function Shows({ here }: { here: boolean }) {
         {SHOWS.map((s) => (
           <li key={s.key} className="w-[172px] flex-none">
             <a href={to} data-show={s.key} className="nd-press block overflow-hidden rounded-[4px] focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white">
-              <ShowPicture show={{ ...s, tall: s.tall * 0.86 }} height={224} />
+              <ShowPicture show={{ ...s, tall: s.tall * 0.86 }} height={224} ready={ready} />
             </a>
           </li>
         ))}
@@ -135,7 +135,8 @@ export function DoorPage(p: DoorProps) {
   const now = useNowish();
   const box = useBox();
   const gone = taken(p);
-  const [on] = usePlaying(useOrder(), box, gone);
+  const quiet = useQuiet(!!p.offer);
+  const [on] = usePlaying(useOrder(), box, gone, quiet);
   const here = !!p.here;
   const shows = useShows();
   return (
@@ -159,7 +160,7 @@ export function DoorPage(p: DoorProps) {
       <div className="relative bg-[#06080c] pb-[calc(20px+env(safe-area-inset-bottom,0px))]">
         <RestOfIt p={p} now={now} shows={shows} />
         <Sports here={here} />
-        <Shows here={here} />
+        <Shows here={here} ready={quiet} />
         <section className="px-4 pt-4">
           <Foot />
           <p className="mt-2 type-small text-white/70">Play live is our free party game for football on TV, with nothing to sign up for. The friends in the phones are made up, and so is what they say.</p>
