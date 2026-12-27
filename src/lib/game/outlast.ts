@@ -35,15 +35,20 @@ export function countPairs(pairs: readonly { key: string }[] | null | undefined,
   return out;
 }
 
-/** The pairs settled by episode `n` itself, of those you picked in: the last of the others in it went then (`outAt`: when each went; at the end, by where they
- *  finished, whoever has no exit counts as `n`'s). */
-export function pairsOfNight<P extends { key: string; faces: readonly { id: string }[] }>(pairs: readonly P[], answer: unknown, verdict: Verdict | null | undefined, outAt: ReadonlyMap<string, number>, n: number): (P & { mine: string; won: string })[] {
+interface PairIn {
+  key: string;
+  faces: readonly { id: string }[];
+}
+
+/** Each settled pair you picked in, with the episode that settled it: when the last of the others in it went (`outAt`: when each went; at the end it's by where they
+ *  finished, so whoever has no exit counts as `last`'s). */
+export function pairNights<P extends PairIn>(pairs: readonly P[], answer: unknown, verdict: Verdict | null | undefined, outAt: ReadonlyMap<string, number>, last: number): (P & { mine: string; won: string; night: number })[] {
   if (verdict?.state !== "known") return [];
   return pairs.flatMap((p) => {
     const v = verdict.each?.[p.key];
     const mine = obj(answer)[p.key];
     if (v?.state !== "known" || typeof mine !== "string") return [];
     const won = v.right[0];
-    return Math.max(...p.faces.filter((f) => f.id !== won).map((f) => outAt.get(f.id) ?? n)) === n ? [{ ...p, mine, won }] : [];
+    return [{ ...p, mine, won, night: Math.max(...p.faces.filter((f) => f.id !== won).map((f) => outAt.get(f.id) ?? last)) }];
   });
 }

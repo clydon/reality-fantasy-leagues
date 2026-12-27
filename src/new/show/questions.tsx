@@ -858,6 +858,11 @@ export function stillIn<P extends { playerId: string; you: boolean }>(d: GameQue
       const k = callKindOf(q);
       if (k === "order") return n + ids.filter((id, i) => (i < boots.length ? boots[i].id === id : alive(id) && !boots.some((b) => b.id === id))).length * q.points;
       if (k === "winner" || k === "top") return n + ids.filter(alive).length * q.points;
+      // (Pairs: what they've right, and what's still to settle.)
+      if (q.answer === "pairs") {
+        const c = countPairs(q.pairs, q.people.find((p) => p.playerId === pid)?.answer, q.verdict);
+        return n + (c.right + c.left) * q.points;
+      }
       return n + (ids.length || q.people.some((p) => p.playerId === pid) ? q.points : 0);
     }, 0);
   const won = qs.find((q) => callKindOf(q) === "winner") ?? null;
@@ -937,8 +942,9 @@ export function SeasonCalls({ d, cast }: { d: GameQuestions; cast: CallCast[] })
           const k = callKindOf(q);
           return (
             <li key={q.id} data-call={k} className="border-t border-border py-2.5 first:border-t-0">
-              <b className="type-label block text-muted-foreground">{callTitle(q)}</b>
-              <div className="mt-1.5 flex items-center gap-3">
+              {!(q.answer === "pairs" && qs.length === 1) && <b className="type-label block text-muted-foreground">{callTitle(q)}</b>}
+              {q.answer === "pairs" && q.pairs && <PairsWent q={q} mine={mineOf(q)} people={q.people.filter((p) => !p.you)} called={shortNames(q.pairs.flatMap((p) => p.faces))} />}
+              <div className={q.answer === "pairs" ? "hidden" : "mt-1.5 flex items-center gap-3"}>
                 {k === "order" ? (
                   <BootSlots mine={ids} cast={cast} />
                 ) : k === "winner" || k === "top" ? (
@@ -956,7 +962,7 @@ export function SeasonCalls({ d, cast }: { d: GameQuestions; cast: CallCast[] })
           );
         })}
       </ul>
-      <p className="type-small mt-1 text-muted-foreground">Called before Ep 1 · pays at the finale</p>
+      <p className="type-small mt-1 text-muted-foreground">{qs.some((q) => q.answer === "pairs") ? "Called before it started" : "Called before Ep 1 · pays at the finale"}</p>
     </div>
   );
 }

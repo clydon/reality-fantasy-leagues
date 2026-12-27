@@ -44,7 +44,7 @@ async function round(pool, n) {
   const as = {};
   for (const who of ["ada", "rose"]) as[who] = await api({ user: fixture.username(who), pass: fixture.PASSWORD });
   const base = G.baseById("pairs");
-  const start = (spec, name, bots) => as.ada.call("POST", `${S}/start?couch=${fx.couchId}`, { spec, name, tell: false, bots, another: true, pace: "own" });
+  const start = (spec, name, bots) => as.ada.call("POST", `${S}/start?couch=${fx.couchId}`, { spec: { ...spec, span: { from: 1, to: null } }, name, tell: false, bots, another: true });
   const typed = structuredClone(base.spec);
   typed.ask[0].pairs = 3;
   const [made, said] = [await start(structuredClone(base.spec), "Who outlasts whom", 2), await start(typed, "Three pairs", 0)];
@@ -53,6 +53,7 @@ async function round(pool, n) {
   const L = made.body.leagueId;
   const read = async (who, league = L) => (await as[who].call("GET", `${S}/answers?league=${league}`)).body.questions?.find((q) => q.answer === "pairs");
   const q = await read("ada");
+  if (!q?.pairs) return check(false, "her pairs are there", q);
   const want = Math.min(12, Math.floor(n / 2));
   const whole = (x) => x.pairs.length === want && new Set(x.pairs.flatMap((p) => p.faces.map((f) => f.id))).size === n && x.pairs.reduce((k, p) => k + p.faces.length, 0) === n;
   check(whole(q), `${want} pairs, everybody in one and only one (${q.pairs.map((p) => p.faces.length).join(" ")})`, q.pairs);
@@ -81,7 +82,7 @@ async function round(pool, n) {
   await shot("first");
   const face = (p, i) => page.locator(`[data-answer-pair="${p.key}:${p.faces[i].id}"]`);
   const picks = {};
-  if (want > 3) {
+  if (want > 2) {
     const tall = () => box.evaluate((el) => Math.round(el.getBoundingClientRect().height));
     const was = await tall();
     check((await box.getAttribute("data-pairs-at")) === "1", "it opens on the first");
@@ -159,6 +160,13 @@ async function round(pool, n) {
   await shot("watched", true);
   const how = page.locator("[data-pairs-went]").first();
   console.log(`      its page has each pair: ${await how.count() ? (await how.locator("[data-question-mine]").innerText()).replace(/\n/g, " ") : "not on the page itself"}`);
+  for (const tab of ["CALLS", "STANDINGS"]) {
+    const t = page.getByRole("tab", { name: new RegExp(`^${tab}$`, "i") }).or(page.getByRole("button", { name: new RegExp(`^${tab}$`, "i") })).first();
+    if (!(await t.count())) continue;
+    await t.click();
+    await page.waitForTimeout(1200);
+    await shot(tab.toLowerCase(), true);
+  }
   await page.goto(`${BASE}/show/${fx.seasonId}/games`, { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(4000);
   await shot("card");

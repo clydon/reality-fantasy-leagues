@@ -6,7 +6,7 @@ const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src"), "@db": path.join(__dirname, "..", "db") } });
 const G = require("../src/lib/game/game-spec/index.js");
 const C = require("../src/lib/game/start-gallery/index.js");
-const { countPairs, pairStands, pairsOfNight } = jiti("../src/lib/game/outlast.ts");
+const { countPairs, pairStands, pairNights } = jiti("../src/lib/game/outlast.ts");
 
 const Q = (pairs, id = "pairs") => G.fullQuestion({ id, ask: "Who outlasts whom?", answer: "pairs", points: 1, pairs, settle: { by: "results", take: "outlast" } });
 const cast = (n) => Array.from({ length: n }, (_, i) => `p${String(i).padStart(2, "0")}`);
@@ -57,7 +57,7 @@ test("how an answer stands, and a night's own pairs", () => {
   assert.deepEqual(countPairs(pairs, null), { of: 5, picked: 0, right: 0, wrong: 0, left: 0, off: 0 });
   assert.equal(pairStands(verdict, "j|k", { "j|k": "j" }), "off");
   const outAt = new Map([["b", 1], ["c", 2], ["e", 1], ["f", 2], ["a", 3], ["j", 2], ["k", 2]]);
-  const night = (n) => pairsOfNight(pairs, mine, verdict, outAt, n).map((p) => p.key);
+  const night = (n) => pairNights(pairs, mine, verdict, outAt, 3).filter((p) => p.night === n).map((p) => p.key);
   assert.deepEqual([night(1), night(2), night(3)], [["a|b"], ["c|d", "e|f|g"], []], "a three's is the night its second went; a winner's own going settles nothing again");
 });
 

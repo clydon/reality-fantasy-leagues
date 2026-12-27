@@ -65,7 +65,7 @@ import { providersFor, sportsProviders } from "./sports/index";
 import { momentsOn, seenTo } from "./sports/places";
 import { toldTill } from "./sports/here";
 import { hadAt } from "./sports/reaches";
-import { countPairs, pairsOfNight } from "@/lib/game/outlast";
+import { countPairs, pairNights } from "@/lib/game/outlast";
 import { cameIn, LATE_MS, lateWords, tapOf, toldFirst } from "@/lib/sports/late";
 import { lateMoment, tooLate, type Tap } from "./late-pick";
 import { showWords, type GameLabel } from "@/lib/game/show-words";
@@ -1834,7 +1834,7 @@ export async function revealAnswers(h: GameHere, seasonId: string, n: number): P
     if (!me || me.answer == null) continue;
     // Who outlasts whom settles a pair at a time all season: tonight's, never the season's so far again each night.
     if (q.answer === "pairs") {
-      const night = pairsOfNight(q.pairs ?? [], me.answer, q.verdict, outAt, n);
+      const night = pairNights(q.pairs ?? [], me.answer, q.verdict, outAt, n).filter((p) => p.night === n);
       if (!night.length) continue;
       const so = countPairs(q.pairs, me.answer, q.verdict);
       const rightOnes = night.filter((p) => p.mine === p.won);

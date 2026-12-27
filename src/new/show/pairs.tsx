@@ -4,13 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { Peek } from "@/new/face/peek";
 import { countPairs, pairStands } from "@/lib/game/outlast";
-import type { QuestionFace, QuestionPerson, QuestionView } from "../data";
+import type { QuestionPerson, QuestionView } from "../data";
 import { Avatar } from "../ui/bars";
 import { FitName } from "../ui/fit-line";
 import { Face } from "./parts";
 
 // Who outlasts whom (docs/PLAN-story-games.md, "The last two that picked somebody out"): everybody still in is in a pair, so there can be a dozen of them. They come to you one at a time,
-// two faces to a tap (three, for an odd one out), the next sliding in as you pick; then all of yours at once, each a tap from being changed. Three pairs or fewer are simply there.
+// two faces to a tap (three, for an odd one out), the next sliding in as you pick; then all of yours at once, each a tap from being changed. One or two are simply there.
 // Chosen is the lighter lift, never a tick: a tick means right, and it's only here once it is (PairsWent).
 
 type Pair = NonNullable<QuestionView["pairs"]>[number];
@@ -31,9 +31,10 @@ export function Pairs({ q, value, onValue, called }: { q: QuestionView; value: u
   const [at, setAt] = useState(firstLeft < 0 ? pairs.length : firstLeft);
   const [back, setBack] = useState(false);
   const going = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const came = useRef(0);
-  useEffect(() => () => void (going.current && clearTimeout(going.current)), []);
-  const few = pairs.length <= 3;
+  /** The next has only just come: a tap now was the last one's. */
+  const fresh = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => [going, fresh].forEach((t) => t.current && clearTimeout(t.current)), []);
+  const few = pairs.length <= 2;
 
   const write = (key: string, id: string | null) => {
     const next = { ...mine };
@@ -45,13 +46,14 @@ export function Pairs({ q, value, onValue, called }: { q: QuestionView; value: u
   const go = (to: number) => {
     if (going.current) clearTimeout(going.current);
     going.current = null;
-    came.current = performance.now();
+    if (fresh.current) clearTimeout(fresh.current);
+    fresh.current = setTimeout(() => (fresh.current = null), FRESH_MS);
     setBack(to < at);
     setAt(to);
   };
   const tap = (p: Pair, id: string) => {
     if (few) return void write(p.key, mine[p.key] === id ? null : id);
-    if (performance.now() - came.current < FRESH_MS) return;
+    if (fresh.current) return;
     // The same face again as the next is on its way is the same tap; the other one is a change of mind.
     if (going.current && mine[p.key] === id) return;
     if (!going.current && mine[p.key] === id) return void write(p.key, null);
@@ -75,14 +77,13 @@ export function Pairs({ q, value, onValue, called }: { q: QuestionView; value: u
   return (
     // Both are here all along, the one you're not on unseen, so nothing under them moves when the last pick turns the one into the other.
     <div data-answer-pairs={pairs.length} data-pairs-at={done ? "all" : at + 1} className="grid [&>*]:col-start-1 [&>*]:row-start-1 [&>*]:min-w-0">
-      <div className={done ? "invisible" : ""} inert={done}>
+      <div className={`flex flex-col ${done ? "invisible" : ""}`} inert={done}>
         <div className="flex items-center justify-between">
           <button type="button" aria-label="The one before" data-pairs-back disabled={at === 0} onClick={() => go(at - 1)} className="nd-press -ml-2.5 grid size-11 place-items-center disabled:opacity-25">
             <ChevronLeft className="size-6" aria-hidden />
           </button>
           <span className="text-center" aria-live="polite">
-            <b className="block text-row font-semibold">Who lasts longer?</b>
-            <small className="block text-detail tabular-nums text-muted-foreground">{`${Math.min(at + 1, pairs.length)} of ${pairs.length}`}</small>
+            <b className="text-row font-semibold tabular-nums">{`${Math.min(at + 1, pairs.length)} of ${pairs.length}`}</b>
           </span>
           <button type="button" aria-label={at === pairs.length - 1 ? "All your picks" : "The next one"} data-pairs-next onClick={() => go(at + 1)} className="nd-press -mr-2.5 grid size-11 place-items-center">
             <ChevronRight className="size-6" aria-hidden />
@@ -93,7 +94,7 @@ export function Pairs({ q, value, onValue, called }: { q: QuestionView; value: u
             <i key={x.key} className={`h-1 flex-1 rounded-full ${mine[x.key] ? "bg-foreground" : i === at ? "bg-foreground/45" : "bg-secondary"}`} />
           ))}
         </div>
-        <div key={p.key} className={`${back ? "[--pair-from:-32px]" : "[--pair-from:32px]"} motion-safe:animate-[pair-in_.22s_cubic-bezier(.16,1,.3,1)_both]`}>
+        <div key={p.key} className={`grid flex-1 ${back ? "[--pair-from:-32px]" : "[--pair-from:32px]"} motion-safe:animate-[pair-in_.22s_cubic-bezier(.16,1,.3,1)_both]`}>
           <Two p={p} mine={mine[p.key]} seasonId={done ? undefined : q.seasonId} called={called} onTap={(id) => tap(p, id)} />
         </div>
       </div>
@@ -122,9 +123,9 @@ function Two({ p, mine, seasonId, called, onTap }: { p: Pair; mine: string | und
         const on = mine === f.id;
         return (
           <div key={f.id} className="relative min-w-0">
-            <button type="button" aria-pressed={on} data-answer-pair={`${p.key}:${f.id}`} onClick={() => onTap(f.id)} className={`nd-press block w-full min-w-0 overflow-hidden rounded-[3px] transition-opacity ${on ? "chosen" : "bg-secondary"} ${mine && !on ? "opacity-55" : ""}`}>
-              <Face src={f.photo} name={f.name} className="h-[168px] w-full text-[56px]" />
-              <b className="type-caption grid min-h-11 place-items-center px-1.5 py-1 text-center text-[20px] leading-none">
+            <button type="button" aria-pressed={on} data-answer-pair={`${p.key}:${f.id}`} onClick={() => onTap(f.id)} className={`nd-press flex h-full w-full min-w-0 flex-col overflow-hidden rounded-[3px] transition-opacity ${on ? "chosen" : "bg-secondary"} ${mine && !on ? "opacity-55" : ""}`}>
+              <Face src={f.photo} name={f.name} className="min-h-[168px] w-full flex-1 basis-0 text-headline" />
+              <b className="type-caption grid min-h-11 w-full flex-none place-items-center px-1.5 py-1 text-center text-num leading-none">
                 <FitName px={p.faces.length > 2 ? 17 : 20}>{called(f.name)}</FitName>
               </b>
             </button>
