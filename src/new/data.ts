@@ -1,7 +1,7 @@
 "use client";
 
 import { noteCalled } from "@/lib/game/cast-name.js";
-import { keepPreviousData, queryOptions, useInfiniteQuery, useQueries, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { hashKey, keepPreviousData, queryOptions, useInfiniteQuery, useQueries, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { phoneTimeZone } from "@/lib/api";
 import { MAX_SCREEN_PARTS, screenPartOf } from "@/lib/screen-parts";
@@ -906,7 +906,11 @@ export const outOf = (e: unknown): { why: string; words: string } | null => {
 export function useRoomPeople(league: string, room: string | null): RoomPerson[] {
   // (Looked at where it's kept, never as a query of its own: a refetch would take that for the room's, and ask without saying you're on it.)
   const client = useQueryClient();
-  const subscribe = useCallback((tell: () => void) => client.getQueryCache().subscribe(tell), [client]);
+  // (Only its own answers: the rest of the cache's news can come while something else is being drawn.)
+  const subscribe = useCallback((tell: () => void) => {
+    const mine = hashKey(["new-design", "room", league, room, null]);
+    return client.getQueryCache().subscribe((e) => void (e.type === "updated" && e.query.queryHash === mine && tell()));
+  }, [client, league, room]);
   // The list itself, which an unchanged answer keeps, so this draws again only when somebody comes or goes.
   const kept = useSyncExternalStore(subscribe, () => peopleIn(client.getQueryData<RoomChat>(["new-design", "room", league, room, null])), () => NOBODY_NEW);
   return useMemo(() => kept.map(({ userId, name, face, colour }) => ({ userId, name, face, colour })), [kept]);

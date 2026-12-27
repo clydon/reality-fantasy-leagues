@@ -159,11 +159,13 @@ function changes(sit, me, others) {
     if (at.startsWith("/api/sports/places")) return { places: [] };
     if (at.startsWith("/api/sports/now")) {
       const g = games.get(new URL(at, BASE).searchParams.get("event"));
-      return g?.state === "in" ? { status: "in", final: false, ...g.clock, clock: g.clock.display, scores: Object.fromEntries(g.sides.map((s) => [s.id, Number(s.score)])), possession: null, down: null, asOf: new Date(now).toISOString() } : body;
+      // (Asked before the week was in: no answer yet, never the real game's.)
+      if (!g || g.state === "pre") return null;
+      return { status: g.state, final: g.final, period: null, detail: null, half: false, ...g.clock, clock: g.clock?.display ?? null, scores: Object.fromEntries(g.sides.map((s) => [s.id, Number(s.score)])), possession: null, down: null, asOf: new Date(now).toISOString() };
     }
     if (at.startsWith("/api/sports/matchup/game")) {
       const g = games.get(new URL(at, BASE).searchParams.get("event"));
-      return g && body.game ? { ...body, game: matchupOf(body.game, g) } : body;
+      return g && body.game ? { ...body, game: matchupOf(body.game, g) } : null;
     }
     if (sit.busy) {
       const on = [...games.values()].filter((g) => g.state === "in");
@@ -269,7 +271,9 @@ const faults = () => {
           const a = await r.fetch().catch(() => null);
           if (!a) return r.abort();
           const body = a.ok() || /lobbies/.test(at) ? await a.json().catch(() => null) : null;
-          return body || /lobbies/.test(at) ? r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(change(at, body ?? { open: false, games: [] })) }) : r.fulfill({ response: a });
+          if (!body && !/lobbies/.test(at)) return r.fulfill({ response: a });
+          const made = change(at, body ?? { open: false, games: [] });
+          return made ? r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(made) }) : r.abort();
         });
         await p.goto(`${BASE}${sit.page ?? `/league/${sit.league}/schedule`}`, { waitUntil: "load" });
         const LIVE = sit.page === "/home" ? "[data-channels]" : sit.page ? "[data-fields]" : "[data-game-card]";
@@ -285,7 +289,7 @@ const faults = () => {
         await p.screenshot({ path: path.join(OUT, `${name}.png`) });
         if (args.includes("--away")) {
           /** What says how a game stands, and where each is, for whether anything moved. */
-          const seen = () => p.evaluate((sel) => ({ text: [...document.querySelectorAll(sel)].map((e) => e.innerText).join("\n"), says: document.querySelectorAll("[data-catching-up]").length, at: [...document.querySelectorAll(`${sel}, [data-card-side], [data-league], [data-big]`)].map((e) => ((r) => [r.x, r.y, r.width, r.height].map(Math.round).join())(e.getBoundingClientRect())).join(" ") }), LIVE);
+          const seen = () => p.evaluate((sel) => ({ text: [...document.querySelectorAll(sel)].map((e) => e.innerText).join("\n"), says: document.querySelectorAll("[data-catching-up]").length, at: [...document.querySelectorAll(`${sel}, [data-card-side], [data-league], [data-big], [data-between]`)].map((e) => ((r) => [r.x, r.y, r.width, r.height].map(Math.round).join())(e.getBoundingClientRect())).join(" ") }), LIVE);
           const clocks = (t) => t.match(/\b\d{1,2}:\d\d\b(?! ?[AP]M)/g) ?? [];
           await p.waitForTimeout(1500);
           const before = await seen();
@@ -301,7 +305,7 @@ const faults = () => {
           const asked = hung.length;
           const waiting = hung;
           hung = null;
-          for (const r of waiting) void (async () => { const a = await r.fetch().catch(() => null); const b_ = a?.ok() ? await a.json().catch(() => null) : null; await (b_ ? r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(change(r.request().url().replace(BASE, ""), b_)) }) : r.abort()).catch(() => {}); })();
+          for (const r of waiting) void (async () => { const a = await r.fetch().catch(() => null); const b_ = a?.ok() ? await a.json().catch(() => null) : null; const made = b_ && change(r.request().url().replace(BASE, ""), b_); await (made ? r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(made) }) : r.abort()).catch(() => {}); })();
           await p.waitForFunction(() => !document.querySelector("[data-catching-up]"), null, { timeout: 20000 }).catch(() => {});
           await p.waitForTimeout(700);
           const now = await seen();

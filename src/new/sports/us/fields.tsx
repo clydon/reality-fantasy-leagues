@@ -80,7 +80,17 @@ export function Fields({ g, size, fans = [[], []], under = null }: { g: WeekGame
         ) : (
           <span className={`type-num block whitespace-nowrap ${z.hour}`}>{between.hour}</span>
         )}
-        {size !== "strip" && <span className="mt-1 block whitespace-nowrap text-badge text-muted-foreground">{old ? <CatchingUp signal={signal} /> : between.under}</span>}
+        {size !== "strip" && <span className="mt-1 block whitespace-nowrap text-badge text-muted-foreground">
+            {old ? (
+              // (In the clock's own room, held under it, so the bug doesn't change its width and back.)
+              <span className="grid justify-items-center">
+                <span className="invisible [grid-area:1/1]">{between.under}</span>
+                <span className="[grid-area:1/1]"><CatchingUp signal={signal} /></span>
+              </span>
+            ) : (
+              between.under
+            )}
+          </span>}
       </span>
     </span>
   );

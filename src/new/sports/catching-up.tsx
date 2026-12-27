@@ -7,7 +7,7 @@ export const OLD = "opacity-40";
 
 export function CatchingUp({ signal = false, stacked = false, className = "text-muted-foreground" }: { /** There's no signal to catch up by. */ signal?: boolean; /** Its dot over it, in a narrow column. */ stacked?: boolean; className?: string }) {
   return (
-    <span data-catching-up={signal ? "signal" : ""} role="status" className={`inline-flex items-center whitespace-nowrap ${stacked ? "flex-col gap-1" : "gap-1.5"} ${className}`}>
+    <span data-catching-up={signal ? "signal" : ""} role="status" className={`inline-flex items-center whitespace-nowrap align-top ${stacked ? "flex-col gap-1" : "gap-1.5"} ${className}`}>
       <i aria-hidden className="size-2 flex-none rounded-full bg-current motion-safe:animate-pulse" />
       {signal ? "No signal" : "Catching up"}
     </span>
