@@ -2244,7 +2244,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         ) : !scAsked ? (
           <i aria-hidden data-wa-waiting="score" className="h-11 w-[98px] flex-none rounded-[4px] bg-card" />
         ) : null}
-        <span className="flex h-11 min-w-0 flex-1 items-center gap-1 rounded-full bg-card pl-4 pr-1.5 focus-within:outline-1 focus-within:outline-foreground">
+        <span className="flex h-11 min-w-0 flex-1 items-center gap-1 rounded-full bg-card pl-4 pr-1.5 max-[359px]:pl-3 focus-within:outline-1 focus-within:outline-foreground">
           <input
             data-watch-say
             value={text}
@@ -2256,14 +2256,14 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
             placeholder={toYourself ? "Say something…" : "Tell your friends…"}
             aria-label="Chat at this moment"
             enterKeyHint="send"
-            className="h-full min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted-foreground disabled:opacity-60"
+            className="h-full min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted-foreground max-[359px]:placeholder:text-detail disabled:opacity-60"
           />
           {info?.gifs && !text.trim() ? (
             <button type="button" data-gif-button aria-label="Send a GIF" disabled={phase !== "on"} onClick={() => setSheet("gif")} className="nd-press relative grid h-8 flex-none place-items-center rounded-full bg-secondary px-2.5 text-[12.5px] font-extrabold before:absolute before:-inset-1.5 before:content-[''] disabled:opacity-40">
               GIF
             </button>
           ) : (
-            <button type="submit" data-watch-send aria-label="Send" disabled={!text.trim() || phase !== "on"} className="nd-press relative grid size-8 flex-none place-items-center rounded-full bg-plate text-plate-foreground before:absolute before:-inset-1.5 before:content-[''] disabled:bg-transparent disabled:text-muted-foreground">
+            <button type="submit" data-watch-send aria-label="Send" disabled={!text.trim() || phase !== "on"} className="nd-press relative grid max-[359px]:disabled:hidden size-8 flex-none place-items-center rounded-full bg-plate text-plate-foreground before:absolute before:-inset-1.5 before:content-[''] disabled:bg-transparent disabled:text-muted-foreground">
               <Send className="size-4" aria-hidden />
             </button>
           )}
@@ -2488,7 +2488,7 @@ function OnItLine({ people, live }: { people: { userId: string; name: string; at
           </span>
         ))}
       </span>
-      <span className="ml-1.5 min-w-0 truncate">
+      <span className="ml-1.5 line-clamp-2 min-w-0 leading-snug">
         <b className="font-semibold">{namesLine(people.map((w) => w.name))}</b>{" "}
         <span className="text-muted-foreground">{people.length === 1 ? "is" : "are"} {live ? "on the live airing" : "watching it"}</span>
       </span>

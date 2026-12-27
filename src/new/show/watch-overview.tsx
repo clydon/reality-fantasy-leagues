@@ -242,9 +242,9 @@ export function GameChips({
           data-wa-chip={g.leagueId}
           aria-label={label}
           onClick={() => onChoose(g.leagueId)}
-          className={`nd-press relative flex h-12 min-w-0 flex-1 items-center gap-2.5 px-3 text-left ${pinned && on ? "chosen" : ""}`}
+          className={`nd-press relative flex h-12 min-w-0 flex-1 items-center gap-2.5 px-3 text-left max-[359px]:gap-1.5 max-[359px]:px-2 ${pinned && on ? "chosen" : ""}`}
         >
-          <i aria-hidden className="size-[9px] flex-none rounded-[1px]" style={{ background: gameMark(g.leagueId, g.name).color }} />
+          <i aria-hidden className="size-[9px] flex-none rounded-[1px] max-[359px]:hidden" style={{ background: gameMark(g.leagueId, g.name).color }} />
           <b className="min-w-0 flex-1 truncate text-row font-semibold">{chipName(g.name)}</b>
           <span className="flex flex-none items-baseline gap-1">{numeral}</span>
           {rise}

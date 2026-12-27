@@ -47,7 +47,7 @@ export function Signal({ line, on }: { line: string; on: "show" | "game" }) {
         onClick={() => setOpen(true)}
         className="nd-press relative z-[6] flex h-10 min-w-0 items-center pr-2 text-body-small font-semibold text-foreground before:absolute before:-inset-y-0.5 before:inset-x-0 before:content-['']"
       >
-        <span className="min-w-0 truncate">{line}</span>
+        <span className="line-clamp-2 min-w-0 text-left leading-[1.2]">{line}</span>
       </button>
       {open && <SignalList on={on} onClose={() => setOpen(false)} />}
     </>
