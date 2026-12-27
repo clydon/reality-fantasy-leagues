@@ -69,6 +69,16 @@ says there's no signal,** which is the one thing wrong with that order, so step 
 
 **Back:** a release rolled back leaves the table and the rule where they are, and neither does anything. Nights waiting on phones go with the next release that knows them.
 
+## Reddit in a private room (after December 26, 2026)
+
+**Put the rooms up first** (`cd rooms && npx wrangler deploy`), then the release. Nothing new to set: it goes by the key they both have.
+
+- **The new rooms with the site as it was:** nothing's different. A page from before asks for none, and the site's server isn't told of any.
+- **The new page with the rooms as they were:** a private room has no Reddit button, as before. The room says whether it can have any.
+- **Rooms that are open as it's done** go on, and have it from when their phones have the new page: a room drops everybody for a second as it's put up, and each says what it wants as it's back.
+- **To take it down:** `LOBBY_REDDIT=off` on the site stops all of it, public rooms' too. The rooms from before can be put back under it.
+- Checked by `node scripts/dev-test/rooms-across.js --was=<the last release's rooms/src>`, both ways.
+
 ## When the faces go up (branch `faces`)
 
 People at a party are the faces they've made, not animals, and the room checks what a phone sends against the lists. **Put the rooms up first** (`cd rooms && npx wrangler deploy`), then the release: a room from before throws a new

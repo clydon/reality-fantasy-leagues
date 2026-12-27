@@ -9,6 +9,7 @@
 //   await c.on(60_000)          a minute goes by, with everything that comes due in it
 //   await c.door()              what /play's told            await c.ask("/seat", { ip, body })     anything else of the Worker's
 //   c.sleep()                   every object that could be put away is: it's made again from what it wrote and nothing else
+//   c.env.ROOMS.all.get("KQRM").asked      how often each of an object's own ways in has been used ({ fetch, said, ... }): what woke it, but for its own phones
 //   c.took()                    { req, rows, ms }: requests, rows written and time awake, all objects together
 //   stage(vars, { code: "<folder>" })      another version's rooms/src, to hold beside this one (party-cost.js)
 //
@@ -34,7 +35,7 @@ const settle = async () => {
 
 function stage(vars = {}, { now = Date.parse("2027-01-10T18:00:00Z"), code = own } = {}) {
   const worker = jiti(path.join(code, "worker.ts"));
-  const c = { now, due: [], n: 0, cost: { req: 0, rows: 0, ms: 0 }, till: 0 };
+  const c = { worker, now, due: [], n: 0, cost: { req: 0, rows: 0, ms: 0 }, till: 0 };
   /** Awake till then: an object with a timer to come isn't asleep, and is charged for the wait. (All of them as one: for a night with one room.) */
   const awake = (till) => ((c.cost.ms += Math.max(0, till - Math.max(c.now, c.till))), (c.till = Math.max(c.till, till)));
   Date.now = () => c.now;
@@ -76,12 +77,15 @@ function stage(vars = {}, { now = Date.parse("2027-01-10T18:00:00Z"), code = own
 
   const env = { SITES: PAGE, OPEN: "yes", TEST: "500", HOLDS: "100", ...vars };
   const spaces = [];
+  /** An object's own id, as Cloudflare makes one of its name: nothing to be read in it. */
+  const hex = (name, id) => require("crypto").createHash("sha256").update(`${name}/${id}`).digest("hex");
   const space = (name, make) => {
     const all = new Map();
     const get = (id) => {
-      const o = all.get(id) ?? { name: `${name}:${id}`, store: new Map(), socks: [], alarm: null, obj: null, busy: 0 };
+      const o = all.get(id) ?? { name: `${name}:${id}`, store: new Map(), socks: [], alarm: null, obj: null, busy: 0, asked: {} };
       all.set(id, o);
       const ctx = {
+        id: { toString: () => hex(name, id) },
         storage: {
           kv: { get: (k) => structuredClone(o.store.get(k)), put: (k, v) => (c.cost.rows++, void o.store.set(k, structuredClone(v))) },
           getAlarm: async () => o.alarm?.at ?? null,
@@ -102,10 +106,10 @@ function stage(vars = {}, { now = Date.parse("2027-01-10T18:00:00Z"), code = own
         },
       };
       const live = () => (awake(c.now + 20), (o.obj ??= new (make())(ctx, env)));
-      return new Proxy({}, { get: (_, f) => (f === "then" ? undefined : (...a) => (c.cost.req++, Promise.resolve().then(() => live()[f](...a.map((x) => (x instanceof Request ? x : structuredClone(x)))))) ) });
+      return new Proxy({}, { get: (_, f) => (f === "then" ? undefined : (...a) => (c.cost.req++, (o.asked[f] = (o.asked[f] ?? 0) + 1), Promise.resolve().then(() => live()[f](...a.map((x) => (x instanceof Request ? x : structuredClone(x)))))) ) });
     };
     spaces.push(all);
-    return { idFromName: (x) => x, get, all };
+    return { idFromName: (x) => x, idFromString: (x) => ((id) => { if (id == null) throw new Error("no such object"); return id; })([...all.keys()].find((id) => hex(name, id) === x)), get, all };
   };
   env.ROOMS = space("room", () => worker.RoomObject);
   env.GATES = space("gate", () => worker.Gate);

@@ -12,7 +12,7 @@ import { dealtBeside, dealtFace, partsOf, shape } from "../../src/lib/faces";
 import { colourName, colourOf, isPaletteColour, SPREAD } from "../../src/lib/people";
 import {
   ASK_MS, BEHIND_MAX, CLOSED, COUNT_MS, CROWD, enoughOf, FULL, HALF, JUST_MS, LATE_MS, LOBBY, needsOf, QUIZ, reportsOf, STREAM, TALKING, TROUBLE, SAME_BREAK_MS, SAY_EVERY_MS, SETTLED_MS, UNDO_MS, runOf,
-  ALONG, type Along, type Asker, type Body, type Call, type Door, type Found, type GameOn, type In, type Line, type Meta, type No, type Note, type Out, type Picked, type Picks, type Quiz, type Reddit, type Round, type Vote, type Who,
+  ALONG, FANS, type Along, type Asker, type Body, type Call, type Door, type Fan, type Found, type GameOn, type In, type Line, type Meta, type No, type Note, type Out, type Picked, type Picks, type Quiz, type Reddit, type Round, type Vote, type Want, type Who,
 } from "./protocol";
 
 /** An answer on its way as a question shuts still counts; phones stop asking for one at `closes` itself. */
@@ -61,6 +61,8 @@ interface Person extends Who {
   sent: number;
   typed: number;
   named: number;
+  /** What they're asking for of Reddit, in a private room; absent, none. Nobody else is told. */
+  fans?: Want["level"];
   /** How often they've said it's half-time, or asked for another round. */
   halves?: number;
   saidAt?: number;
@@ -81,6 +83,7 @@ interface Asking extends Asker {
   key: string;
   ip: string;
   auto?: boolean;
+  fans?: Want["level"];
 }
 interface Kept extends Call {
   /** Everyone's answer, kept from the rest till it shuts. */
@@ -132,6 +135,8 @@ export interface RoomState {
   reddit?: Record<string, Reddit[]>;
   /** And the fans' own stream. */
   fans?: Reddit[];
+  /** A private room's: what the front desk was last told it wants of that. Kept, or a room that's slept would say it again with everything it's sent. */
+  hall?: Want;
   /** Reactions, a play each, the newest plays'. */
   cheers?: Record<string, [string, 0 | 1 | 2][]>;
 }
@@ -172,6 +177,8 @@ export class Room {
   /** There's somebody to ask what a line means (meaning.ts), and the lines it hasn't been asked about yet. */
   reads = false;
   toRead: { id: number; text: string }[] = [];
+  /** There's a server of ours that reads Reddit (worker.ts: it has the key). */
+  fans = false;
   private nothing = () => ({ who: new Set<string>(), calls: new Set<string>(), lines: [] as Line[], unheard: [] as Line[], late: new Set<number>(), gone: [] as Line[], cheers: new Set<string>(), reddit: new Set<string>(), fans: [] as Reddit[], picks: null as Set<string> | null, meta: false, on: false, vote: false, asks: false, undo: false, quiz: false, ids: false, any: false, now: false });
   private news = this.nothing();
   /** Changed, and not worth writing down by itself: a public lobby's counts, and who's put their phone away. It's kept with whatever's next, and one that's
@@ -221,6 +228,29 @@ export class Room {
   }
   get full() {
     return this.inIt().length >= (this.s.meta.holds ?? FULL);
+  }
+
+  // ---- Reddit, in a private room ----
+
+  /** What Reddit makes of a play is for a game that's on: everybody's in a public lobby, and in a private room whoever asks. */
+  private get hears() {
+    return this.public || this.s.meta.game.mode === "live";
+  }
+  private asking(p: Person, x: unknown) {
+    if (x === 1 || x === 2 || x === 3) p.fans = x;
+    else delete p.fans;
+  }
+  /** What this room wants of Reddit, by whoever in it wants the most, and how long that's good for; null with nobody in it who does, or no game going. */
+  wants(now: number): Want | null {
+    const { meta, people } = this.s;
+    if (this.public || !this.hears || meta.started == null || meta.ended) return null;
+    let [level, until]: [Fan, number] = [0, 0];
+    for (const p of people) {
+      if (!p.fans || p.out || p.line === "left") continue;
+      const till = p.line === "here" ? now + FANS.stays : p.since + FANS.away;
+      if (till > now) [level, until] = [Math.max(level, p.fans) as Fan, Math.max(until, till)];
+    }
+    return level ? { level, till: until } : null;
   }
 
   // ---- a public lobby ----
@@ -375,7 +405,7 @@ export class Room {
     void opened, void hostKey;
     const { tail, list: all, ...at } = run ?? ({} as Run);
     void tail;
-    return { ...m, ...(this.filter ? {} : { mute: true }), ...(run && { run: (list ? { ...at, list: all } : at) as Meta["run"] }) };
+    return { ...m, ...(this.filter ? {} : { mute: true }), ...(this.fans && !this.public && this.hears && { fans: true as const }), ...(run && { run: (list ? { ...at, list: all } : at) as Meta["run"] }) };
   }
   /** What a vote looks like to one person: nothing at all to the one it's about, till it's them that's out. */
   private pubVote(to: string): Vote | null {
@@ -530,6 +560,7 @@ export class Room {
       had.since = now;
       // The host's own connection is wherever the host is.
       had.ip = c.ip;
+      if (!this.public) this.asking(had, m.fans);
       this.tell(had);
       if (had.id === meta.host && meta.keys) (meta.keys = null), this.tellMeta();
       return this.whole(c, now);
@@ -556,6 +587,7 @@ export class Room {
     const read = (x: string) => alike(x) + x.replace(/\D/g, "");
     const same = (x: string) => [...this.s.people, ...this.s.asks].some((p) => read(p.name) === read(x));
     if (this.public) return this.enter(c, m, now, { name, face, animal, colour }, same);
+    const fans = m.fans === 1 || m.fans === 2 || m.fans === 3 ? { fans: m.fans } : {};
     if (!isHost && !auto && this.host && alike(name) === alike(this.host.name)) return this.no(c, "join", "name-host", now);
     if (auto) for (let i = 2; same(name) && i < 99; i++) name = `${own} ${i}`;
     else if (same(name)) return this.no(c, "join", "name-taken", now);
@@ -568,7 +600,7 @@ export class Room {
       if (meta.door === "no" && !barred) return this.no(c, "join", "shut", now);
       if (meta.door === "ask" || barred || many) {
         if (this.s.asks.length >= 40) return this.no(c, "join", "shut", now);
-        const a: Asking = { id: `a${this.next()}`, key: m.key, ip: c.ip, name, face, animal, colour, why: barred ? "back" : many ? "many" : "new" };
+        const a: Asking = { id: `a${this.next()}`, key: m.key, ip: c.ip, name, face, animal, colour, why: barred ? "back" : many ? "many" : "new", ...fans };
         this.s.asks.push(a);
         this.news.asks = true;
         this.touch("asks");
@@ -576,10 +608,10 @@ export class Room {
         return this.say(c.id, { you: { at: "asking", host: this.host.name } }, now);
       }
     }
-    this.admit(c, { key: m.key, ip: c.ip, name, face, animal, colour }, now, isHost);
+    this.admit(c, { key: m.key, ip: c.ip, name, face, animal, colour, ...fans }, now, isHost);
   }
 
-  private admit(c: Conn | null, m: Pick<Person, "key" | "ip" | "net" | "mark" | "quiet" | "name" | "face" | "colour"> & { animal?: string }, now: number, isHost = false) {
+  private admit(c: Conn | null, m: Pick<Person, "key" | "ip" | "net" | "mark" | "quiet" | "fans" | "name" | "face" | "colour"> & { animal?: string }, now: number, isHost = false) {
     const { meta } = this.s;
     // No two alike: the same face is in the next color nobody with it has.
     const taken = (x: string) => this.s.people.some((p) => faceOf(p) === m.face && p.colour === x);
@@ -662,6 +694,7 @@ export class Room {
         p.behind = m.s;
         return this.tell(p);
       }
+      case "fans": return this.public ? undefined : this.asking(p, m.on);
       case "t": return this.tapped(p, m, now);
       case "final": return this.final(p, now);
       case "pick": return this.pick(p, m, now);
@@ -1186,7 +1219,7 @@ export class Room {
       return "text" in t && t.text === x.text && /^\d{1,6}$/.test(x.team) && /^\w{2,24}$/.test(x.sub) && Number.isFinite(x.at) && x.at < now + 60_000 ? [{ team: x.team, sub: x.sub, text: t.text, at: x.at, ...(x.unliked === true && { unliked: true as const }) }] : [];
     };
     for (const { p, big, all } of items) {
-      if (!this.public || this.s.meta.started == null || !/^\d{6,24}$/.test(p ?? "") || had[p] || !Array.isArray(all)) continue;
+      if (!this.hears || this.s.meta.started == null || !/^\d{6,24}$/.test(p ?? "") || had[p] || !Array.isArray(all)) continue;
       const fine = all.slice(0, big ? 2 : 1).flatMap(fan);
       if (!fine.length || (!big && this.s.lines.filter((l) => l.t > fine[0].at - 60_000).length >= TALKING)) continue;
       had[p] = fine;
@@ -1195,10 +1228,10 @@ export class Room {
     }
     newest(had);
     for (const k of this.news.reddit) if (!had[k]) this.news.reddit.delete(k);
-    if (this.public && this.s.meta.started != null) this.stream(stream, fan);
+    if (this.hears && this.s.meta.started != null) this.stream(stream, fan);
   }
   /** The fans' own stream. However much the room's talking: whoever has it on the page asked for all of it. It isn't worth a row by itself, twice a minute all night: a room that sleeps on
-   *  it has the next half minute's soon enough. */
+   *  it has the next half minute's soon enough. (A private room's asleep between any two messages, and is told far less: it's written.) */
   private stream(all: unknown, fan: (x: Reddit) => Reddit[]) {
     if (!Array.isArray(all)) return;
     const key = (x: Reddit) => `${x.sub}/${x.at}/${x.text}`;
@@ -1208,7 +1241,7 @@ export class Room {
     this.s.fans = [...(this.s.fans ?? []), ...more].slice(-STREAM);
     this.news.fans.push(...more);
     this.news.any = true;
-    this.loose.add("fans");
+    (this.public ? this.loose : this.dirty).add("fans");
   }
 
   // ---- playing along ----

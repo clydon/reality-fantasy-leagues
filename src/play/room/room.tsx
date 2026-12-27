@@ -16,7 +16,7 @@ import { MeRow } from "../me";
 import { Elsewhere } from "./elsewhere";
 import { AskingContext, Bar, Fields, Fit, ordinal, Sheet } from "../parts";
 import { CrownContext, FacesContext, MeContext, Pet } from "../pet";
-import { onAll, type Fans } from "./fans";
+import { onAll, wantOf, type Fans } from "./fans";
 import { FromFans, Words, type Sub } from "./foot";
 import { faceOf } from "./link";
 import { About, Btn, Code, CodeSheet, Note, Over, Say } from "./kit";
@@ -84,6 +84,12 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
   const [fans, setFans] = useState(readFans);
   const hear = (x: Fans) => (setFans(x), writeFans(x));
   useEffect(() => link.hearAll(onAll(fans)), [link, fans]);
+  /** Reddit's in every room on a live game: the public ones, and a private one that says it can be told (one open since before it could has no button for it). */
+  const reddit = !!m?.public || !!m?.fans;
+  const [league, sides] = [m?.game.league, g?.facts.sides];
+  const subs = useMemo(() => (reddit && league && sides ? sides.flatMap((x): Sub[] => ((sub) => (sub ? [{ team: x.id, sub, color: x.color }] : []))(subredditOf(league, x.abbr))) : []), [reddit, league, sides]);
+  const wanted = wantOf(fans, subs.map((x) => x.sub));
+  useEffect(() => link.wantFans(wanted), [link, wanted]);
   // Numbers, for whoever wants them: the game's own file, and what's been tapped.
   const [chart, setChart] = useState(() => readChart(Date.now()));
   const [sheet2, setSheet2] = useState<"teams" | "night" | { man: string } | null>(null);
@@ -207,9 +213,6 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
     why: shut ? { text: shut, shut: true } : no ? { text: no === "soon" && (link.no?.wait ?? 0) > 6_000 ? `Your next in ${Math.ceil(link.no!.wait! / 1000)} seconds: there are a lot of you` : (WONT[no] ?? "That didn’t go") } : null,
     onType: () => link.seenNo(),
   };
-
-  // Reddit's in the public rooms alone: a private party has no button for it, and nothing says there's something it hasn't got.
-  const subs = open && g ? g.facts.sides.flatMap((x): Sub[] => ((sub) => (sub ? [{ team: x.id, sub, color: x.color }] : []))(subredditOf(m.game.league, x.abbr))) : [];
 
   // ---- said to everyone, one at a time and in this order, and never over a question ----
   const v = s.vote;
@@ -380,7 +383,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
               // One that couldn't wait has the place to itself, on a phone without the height for both.
               tile: half?.card && !(card && roomFor() < 710) ? { key: half.card.key, body: <HalfTile key={half.card.key} z={half.card} g={g} now={now} names={names} /> } : null,
               row: half?.row && <HalfRowLine key={s.quiz?.rounds?.length} row={half.row} names={names} me={s.me} onAnother={() => g.another()} />,
-              column: <Column g={g} now={now} names={names} lines={lines} unsaid={link.unsaid} taps={link.held} crowned={half?.line ?? null} fans={open ? fans : null} onMan={(man) => setSheet2({ man })} onOne={(id, line) => id !== s.me && setOne({ id, line })} />,
+              column: <Column g={g} now={now} names={names} lines={lines} unsaid={link.unsaid} taps={link.held} crowned={half?.line ?? null} fans={reddit ? fans : null} onMan={(man) => setSheet2({ man })} onOne={(id, line) => id !== s.me && setOne({ id, line })} />,
               foot: (
                 <div data-foot className="relative z-20 flex-none border-t border-border bg-background px-3 pb-[calc(env(safe-area-inset-bottom,0px)+10px)] pt-2">
                   <Say {...saying} roomy>

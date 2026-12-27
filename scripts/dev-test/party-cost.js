@@ -5,11 +5,14 @@
 //
 //   mkdir <dir> && git archive <release> rooms/src | tar -x -C <dir>
 //   node scripts/dev-test/party-cost.js --was=<dir>/rooms/src [--n=6,25]
+//   node scripts/dev-test/party-cost.js --reddit [--n=6]      the same hour on this folder's with Reddit off on every phone, on Best ones, Every play and All (rooms/src/lobbies.ts `asks`): a comment
+//                  for every other look of our server's (more than the hundred or so a game there are), two in three of them liked. And what ten such rooms take of a Sunday
 //
 // Reads and writes nothing of the app's.
 const fs = require("fs");
 const path = require("path");
-const { stage, jiti } = require("./lobby-stage");
+const { stage, jiti, worker } = require("./lobby-stage");
+const KEY = "party-cost-its-own-key-for-the-desk";
 const { Together } = jiti("../../src/play/room/together.ts");
 const { factsOf } = jiti("../../src/play/facts.ts");
 const { football } = jiti("../../src/play/sports.ts");
@@ -30,16 +33,18 @@ const at = (t) => {
   return feed.get(k);
 };
 
-async function hour(code, n) {
+async function hour(code, n, fans = null) {
   let seed = 7;
   const dice = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
-  const c = stage({ HOLDS: "100" }, { now: KICK - 10 * MIN, ...(code && { code }) });
+  const c = stage({ HOLDS: "100", ...(fans != null && { DESK_KEY: KEY }) }, { now: KICK - 10 * MIN, ...(code && { code }) });
   const key = "k".repeat(24);
   const { code: letters } = await c.ask("/open", { ip: "8.8.8.8", body: { game: { ...c.game(EVENT, KICK) }, key } });
   const all = [];
   for (let i = 0; i < n; i++) {
     const p = c.phone({ name: `Zed ${i}`, ...(i ? {} : { key, ip: "8.8.8.8" }) });
     p.id = letters;
+    const send = p.send;
+    if (fans) p.send = (m) => send(m.k === "join" ? { ...m, fans } : m);
     let version = 0;
     // What together.ts reads of link.ts.
     const link = (p.link = { get s() { return p.s; }, get version() { return version; }, get way() { return p.ws && p.ws.shut == null && p.s.me ? "in" : "lost"; }, get host() { return p.s.me === p.s.meta?.host; }, open: false, heard: 0, time: (t = c.now) => t, now() {}, leads: () => link.host, send: (m) => link.way === "in" && (p.send(m), true) });
@@ -65,6 +70,18 @@ async function hour(code, n) {
     if (dice() < 0.4) later(12 * MIN, () => p.game?.setBehind(40, c.now));
   }
   const tapped = new Set();
+  let looks = 0;
+  const looking = () => later(30_000, async () => {
+    const k = ++looks;
+    const from = (text, more) => ({ team: "8", sub: "detroitlions", text, at: c.now - 60_000, ...more });
+    // (Not charged here: it's the one word to the front desk a game, whoever's in how many rooms.)
+    const was = c.took().req;
+    await worker.default.fetch(new Request("http://rooms.test/said", { method: "POST", headers: { authorization: `Bearer ${KEY}` }, body: JSON.stringify({ event: EVENT, items: k % 2 ? [{ p: `40100000${1000 + k}`, all: [from(`comment number ${k}`, k % 3 === 0 && { unliked: true })] }] : [], stream: Array.from({ length: 7 }, (_, i) => from(`stream ${k} ${i}`)) }) }), c.env);
+    told += c.took().req - was > 0 ? 1 : 0;
+    looking();
+  });
+  let told = 0;
+  if (fans != null) looking();
   for (const end = KICK + 50 * MIN; c.now < end; ) {
     await c.on(500);
     if (c.now >= KICK && !all[0].s.meta.started && all[0].s.meta.started !== 0) all[0].send({ k: "start" });
@@ -86,12 +103,25 @@ async function hour(code, n) {
     c.phones = false;
   }
   await c.on(3_000);
-  const took = { ...c.took(), sent: all.reduce((k, p) => k + p.sent, 0), calls: all[0].s.calls.length };
+  const room = c.env.ROOMS.all.get(letters);
+  const took = { ...c.took(), told, woken: room.asked.said ?? 0, asks: c.env.HALL.all.get("hall")?.asked.asks ?? 0, sent: all.reduce((k, p) => k + p.sent, 0), calls: all[0].s.calls.length };
   c.close();
   return took;
 }
 (async () => {
-  for (const n of arg("n", "6,25").split(",").map(Number)) {
+  if (process.argv.includes("--reddit"))
+    for (const n of arg("n", "6").split(",").map(Number)) {
+      console.log(`\nAn hour, ${n} of them, by what every phone's on`);
+      let off = null;
+      for (const [k, name] of ["Off", "Best ones", "Every play", "All"].entries()) {
+        const x = await hour(null, n, k);
+        // The word to the front desk is every room's, and there with public lobbies too.
+        const [req, rows] = [x.req - x.told, x.rows];
+        off ??= { req, rows };
+        console.log(`  ${name.padEnd(11)} ${String(req).padStart(5)} requests ${String(rows).padStart(5)} rows ${(x.ms / MIN).toFixed(1).padStart(5)} minutes awake   woken ${x.woken}, said it wanted it ${x.asks}   ten rooms, 3.5 hours: ${Math.round(req * 35).toLocaleString("en-US")} requests (${Math.round((req - off.req) * 35).toLocaleString("en-US")} of them Reddit's), ${Math.round(rows * 35).toLocaleString("en-US")} rows`);
+      }
+    }
+  else for (const n of arg("n", "6,25").split(",").map(Number)) {
     const [was, is] = [arg("was", "") ? await hour(path.resolve(arg("was")), n) : null, await hour(null, n)];
     const row = (name, x) => console.log(`  ${name.padEnd(10)} ${String(x.req).padStart(6)} requests ${String(x.rows).padStart(7)} rows ${(x.ms / MIN).toFixed(1).padStart(6)} minutes awake   (${x.sent} messages, ${x.calls} questions)`);
     console.log(`\nAn hour, ${n} of them`);
