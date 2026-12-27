@@ -922,6 +922,10 @@ RUN.letters = async (T) => {
   await there(s.p, "[data-trivia]", 15_000);
   await shot(s, "letters-in");
   await looked(s, "in by its letters");
+  ok(await s.p.evaluate(() => {
+    const [a, b] = [document.querySelector("[data-letters-small]"), document.querySelector("[data-send-lobby]")];
+    return [...a.children].every((x) => !x.offsetWidth || x.getBoundingClientRect().right <= b.getBoundingClientRect().left + 1);
+  }), `nothing runs under Send at ${W}`);
   await s.p.evaluate(() => (navigator.share = async (x) => void (window.__sent = x)));
   await tap(s.p, "[data-send-lobby]");
   const sent = await s.p.evaluate(() => window.__sent);
