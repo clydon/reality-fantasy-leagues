@@ -1172,7 +1172,7 @@
     "who lasts longer"
    ],
    "plain": "Pairs: who lasts longer?",
-   "line": "Everybody in pairs: say who lasts longer. Most right wins.",
+   "line": "Everybody in pairs: who lasts longer? Most right wins.",
    "about": "Everybody still in, paired up by luck, the same pairs for everyone. Guess who lasts longer in each. A point for each one you get.",
    "effort": "Once, then just watch",
    "len": "Season",

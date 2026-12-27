@@ -49,7 +49,7 @@ test("whose name an answer says: the one on the list, or the one the show calls 
   assert.equal(whoIs("Ace", ["Al Dunn", "Bo Dunn"], { "Al Dunn": "Ace", "Bo Dunn": "Ace" }), null, "two called the same");
 });
 
-// Each question about the cast, with nobody's name known and with two: every line the same but the list's (and its note).
+// Each question about the cast, with nobody's name known and with two: every line the same but the list's (and its note). (Bingo's lists nobody: a square names nobody.)
 const format = Formats.formatFor("survivor");
 const terms = { castaway: "castaway", castaways: "castaways", tribe: "tribe" };
 const cast = (called) => NAMES.map((name) => ({ name, ...(called[name] ? { goesBy: called[name] } : {}), out: name === "Rob Mariano" ? 2 : null }));
@@ -68,7 +68,6 @@ const QUESTIONS = {
   "the added moments": (called) => Moments.buildMomentsPrompt({ showName: "Survivor", season: 51, episode: 4, cast: NAMES, called, moments: [{ id: "cried", label: "Cried" }] }),
   "the couch's calls": (called) => Calls.buildCallsPrompt({ showName: "Survivor", season: 51, episode: 4, cast: NAMES, called, calls: [{ key: "k", ask: { form: "anyone", question: "Anyone cry?" } }] }),
   "trivia": (called) => Trivia.buildTriviaPrompt({ showName: "Survivor", season: 51, episode: 4, cast: cast(called) }),
-  "bingo": (called) => Bingo.buildBingoPrompt({ showName: "Survivor", season: 51, episode: 4, stillIn: NAMES, called }),
   "the bot's own calls": (called) => BotCall.buildCallPrompt({ showName: "Survivor", season: 51, episode: 4, asked: [], cast: cast(called).map((c, i) => ({ id: `c${i}`, ...c })), state: { settings: {}, episodes: [], castaways: [] } }),
   "the write-ups": (called) => jiti("../src/lib/server/episode-recaps.ts").recapPrompt({ show: "Survivor", seasonLabel: "season 51", kind: "competition", words: { episode: "Episode", episodes: "Episodes" }, cast: NAMES, called, missing: [{ number: 4, airAt: null, title: null }] }),
 };
@@ -119,7 +118,7 @@ test("the quick check, the moments, the calls, trivia, the bot's calls and the t
   assert.equal(EpisodeFacts.personIn(faces, "CT"), "ct");
   assert.equal(EpisodeFacts.personIn(faces, "Jeff"), null, "a first name alone can be the host's");
   // A square naming him by it counts as naming someone.
-  const named = Bingo.parseBingoAnswer(JSON.stringify({ squares: [{ square: "Boston Rob laughs", likelihood: "maybe" }] }), { names: NAMES, called: CALLED, anyone: false });
+  const named = Bingo.parseBingoAnswer(JSON.stringify({ squares: [{ square: "Boston Rob laughs", likelihood: "maybe" }] }), { names: NAMES, called: CALLED });
   assert.equal(named.squares[0].status, "dropped");
 });
 
