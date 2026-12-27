@@ -168,7 +168,7 @@ const PAGES = [
     img: "'self' data: https://a.espncdn.com",
     connect: `https://site.api.espn.com https://site.web.api.espn.com ${OURS}`,
     without: "This page needs JavaScript to play.",
-    css: [],
+    css: [path.join(PLAY, "landing", "landing.css")],
     ahead: [],
   },
   {
@@ -298,6 +298,19 @@ async function pictures() {
   for (const [from, to] of [["island-night-v1", "night-island"], ["football-night-v1", "night-football"]]) await sharp(path.join(ROOT, "public", "art", "generated", `${from}.png`)).webp({ quality: 74 }).toFile(path.join(OUT, "a", `${to}.webp`));
 }
 
+/** The door's shows (src/play/landing/acts.ts): the front page's own pictures of them, no larger than they're drawn, from where those are kept (scripts/front/live.js: the shows'
+ *  own, so they aren't in the repo). */
+async function showPictures() {
+  const sharp = require("sharp");
+  const from = path.join(process.env.FRONT_PICTURES || path.join(require("os").homedir(), ".gys", "front-page"), "a");
+  const to = path.join(OUT, "a", "tv");
+  fs.mkdirSync(to, { recursive: true });
+  for (const k of ["survivor", "challenge", "bigbrother", "traitors"]) {
+    await sharp(path.join(from, `${k}.near.s.webp`)).resize({ height: 520 }).webp({ quality: 74 }).toFile(path.join(to, `${k}-near.webp`));
+    await sharp(path.join(from, `${k}.far.webp`)).resize({ height: 460 }).webp({ quality: 62 }).toFile(path.join(to, `${k}-far.webp`));
+  }
+}
+
 /** Nothing else of the app's is asked for from here, so nothing here may know how: no other route of ours by name, and no file of the server's or an account's. */
 function locked(meta, out) {
   const wrong = [];
@@ -328,6 +341,7 @@ function locked(meta, out) {
     await pictures();
     if (fs.existsSync(at("app/opengraph-image.jpg"))) fs.copyFileSync(at("app/opengraph-image.jpg"), path.join(OUT, "a", "link.jpg"));
   }
+  await showPictures();
   fs.copyFileSync(LINK, path.join(OUT, "a", PICTURE));
   fs.copyFileSync(at("app/icon1.png"), path.join(OUT, "a", "icon.png"));
   fs.copyFileSync(at("app/apple-icon.png"), path.join(OUT, "a", "apple-icon.png"));

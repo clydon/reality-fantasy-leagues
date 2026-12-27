@@ -8,6 +8,7 @@ import { startWord } from "../lib/sports/make-game";
 import { gameDay, gameOf, hourOf, nextOn, onNow, playedBack, soonOf, tonightOf, weeksOf, type Board, type Card } from "./board";
 import { useCode } from "./code";
 import { CodeDoor, Door, type Offer } from "./door";
+import { DoorLooks, useDoorLook } from "./landing/landing";
 import { OpenDoor, useLobbies } from "./open-door";
 import { End } from "./end";
 import { scoreboard } from "./espn";
@@ -341,9 +342,13 @@ function Coded({ base, ready, here, left, me, onMe, offer, lobbies, tonight, onL
   }, [look]);
   const last = useLastNight(here);
   // With a game on tonight it's everybody's; with none, or none left today, the door's as it was.
-  const Which = lobbies?.on && !lobbies.full && tonight?.length ? OpenDoor : CodeDoor;
+  const open = !!lobbies?.on && !lobbies.full && !!tonight?.length;
+  // Three looks for it, to choose from, on a PC of ours (landing/landing.tsx).
+  const as = useDoorLook();
+  const Which = open && as ? DoorLooks : open ? OpenDoor : CodeDoor;
   return (
     <Which
+      which={as ?? "A"}
       me={me}
       here={!!here}
       last={last && { teams: last.teams.map((t) => t[0]).join(" at "), open: () => onJoin(last.letters) }}

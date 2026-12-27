@@ -1,0 +1,28 @@
+/* The door's two phones, and the friends who stand on it (src/play/landing). Transforms and opacity alone; it all rests for whoever's asked for less, and out of sight. */
+.pl-phone { border-radius: 30px; padding: 6px; background: #04060a; box-shadow: inset 0 0 0 1.5px #56617a, 0 22px 44px rgba(0, 0, 0, 0.5); }
+.pl-glass { position: relative; overflow: hidden; border-radius: 24px; background: #0b0e15; }
+.pl-small { border-radius: 25px; padding: 5px; }
+.pl-small .pl-glass { border-radius: 20px; }
+.pl-rest { transition: opacity 0.4s ease, filter 0.4s ease; }
+/* Somebody goes to their answer: across, with a hop on the way. */
+.pl-go { transition: transform 0.44s cubic-bezier(0.3, 0, 0.2, 1), opacity 0.3s ease, filter 0.3s ease; }
+@keyframes pl-slam { 0% { transform: scale(1.9) rotate(-9deg); opacity: 0; } 55% { transform: scale(0.96) rotate(-3deg); opacity: 1; } 100% { transform: rotate(-3deg); } }
+.pl-slam { transform: rotate(-3deg); animation: pl-slam 0.42s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes pl-flash { from { opacity: 0.75; } to { opacity: 0; } }
+.pl-flash { animation: pl-flash 0.6s ease-out both; }
+@keyframes pl-pop { 0% { transform: translateY(12px) scale(0.6); opacity: 0; } 60% { transform: translateY(-3px) scale(1.05); opacity: 1; } 100% { transform: none; } }
+.pl-pop { animation: pl-pop 0.34s cubic-bezier(0.16, 1, 0.3, 1) both; }
+/* Wrong: over they go, and up again by the next one. */
+.pl-tip { transition: transform 0.5s cubic-bezier(0.3, 0, 0.2, 1), filter 0.3s ease; transform-origin: 50% 100%; }
+.pl-over { transform: rotate(var(--pl-lean, 14deg)) scale(0.94); filter: brightness(0.62) saturate(0.6); }
+.pl-ball { transition: transform 0.8s cubic-bezier(0.3, 0.1, 0.3, 1); }
+@keyframes pl-throw { 0% { transform: none; } 50% { transform: translateY(-20px) scale(1.25); } 100% { transform: none; } }
+.pl-throw { animation: pl-throw 0.8s cubic-bezier(0.4, 0, 0.6, 1) both; }
+.pl-swipe { scrollbar-width: none; }
+.pl-swipe::-webkit-scrollbar { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .pl-slam, .pl-pop { animation: gl-fade 0.2s ease both; }
+  .pl-slam { transform: rotate(-3deg); }
+  .pl-flash, .pl-throw { animation: none; opacity: 0; }
+  .pl-go, .pl-tip, .pl-ball { transition: none; }
+}
