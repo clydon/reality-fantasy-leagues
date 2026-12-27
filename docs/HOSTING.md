@@ -1234,6 +1234,7 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **December 27 4:02 PM ET, under the same word (`c7d5b24ec`, branch `release-549`, no migration, no Worker): release 5.46, a friend's call on an episode is asked on the table, and a lobby's letters on a narrow phone.** On a phone under about 410 wide, where the letters go in ran under Send. 36 tests naming what changed pass. Way back: rollback.sh, one step to 5.45.
 - **December 27 3:16 PM ET, under the same word (`19fbe7a55`, branch `release-548`, no migration): release 5.45, making an account asks for a username, and a password can be seen.** 213 of 214 tests naming what changed pass, 1 skipped.
   - **Google sign-in is in it and stays hidden** till its two keys are on the server (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`; the user's window `.session-loop/google-keys.ps1`).
   - **The way back:** rollback.sh, one step to 5.44.
