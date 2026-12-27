@@ -15,14 +15,15 @@
 //     watcher   follows shows, wants no game: what's asked goes away and stays away; and back on another phone, /start goes on from what isn't answered
 //     account   making one, with everything that goes wrong: a name somebody has, a password seen and hid, a slip in the email, from first run and from a friend's link; then signing in
 //               refused and right, Settings' email put right, and the desk saying it isn't confirmed (needs no world; --couch="" is any couch with a link)
-//     google    the same three doors with Continue with Google on them, and coming back from it to say what friends call them: needs a server started with stand-in keys
-//               (GOOGLE_CLIENT_ID=not-a-client GOOGLE_CLIENT_SECRET=not-a-secret), and never goes to Google. Not in a run of everything.
+//     google    the same three doors with Continue with Google on them, and coming back from it to say what friends call them: needs the server
+//               google-stand-in.js says how to start, and never goes to Google. Somebody new by the invite; somebody whose account here was never confirmed. Not in a run of everything.
 // People it makes are zt_fd_*; `down` (or the end of a run) takes them and their couches out. Sets Who gets in for each and puts it back.
 // Env: BASE; AUTH_DATABASE_URL (local only); GYS_CLOCK_FILE, the file the server's clock reads (the browser's is set to it).
 const fs = require("fs");
 const path = require("path");
 const { Pool } = require("pg");
 const { open, BASE } = require("./browser");
+const { asGoogle } = require("./google-stand-in");
 const arg = (k, d) => (process.argv.slice(2).find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(process.env.AUTH_DATABASE_URL || "")) throw new Error("a local database only");
 const pool = new Pool({ connectionString: process.env.AUTH_DATABASE_URL });
@@ -495,19 +496,42 @@ WALKS.google = async () => {
   await x.p.goto(`${BASE}/signin`, { waitUntil: "load" });
   await x.see("[data-google]");
   await x.shot("signin", { wait: 1200 });
-  // Back from it: an account with their name on it and no username yet, as Google leaves one.
-  const email = `${TAG}g@example.invalid`;
-  const r = await x.p.evaluate((b) => fetch("/api/auth/sign-up/email", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((z) => z.status), { name: "Fay Example", email, password: PASS });
-  ok(r === 200, "an account with no username yet", r);
+  // Somebody new, by the invite: one tap, and back to say what friends call them.
   made.push("fay", "fay2");
-  await x.p.goto(`${BASE}/join/${c.code}?welcome=1`, { waitUntil: "load" });
+  await asGoogle(x.p, { sub: "zt-fd-1", email: `${TAG}g@example.invalid`, email_verified: true, name: "Fay Example" });
+  await x.p.goto(`${BASE}/join/${c.code}`, { waitUntil: "load" });
+  await x.see("[data-join-couch]");
+  await x.p.waitForTimeout(1500);
+  await x.p.locator("[data-join-couch]").click();
+  await x.p.locator("[data-invite-account] [data-google]").click();
+  await x.at(/welcome=1/);
   await x.see("[data-who] #you-name");
   ok((await box(x.p, "#you-name")).value === "Fay" && !(await x.p.locator("#you-password").count()), "back from Google: what friends call them, filled in, and nothing else to type");
   await x.shot("back", { wait: 1200 });
   await x.p.locator("[data-who-go]").click();
-  await x.p.locator("[data-who]").waitFor({ state: "hidden" });
-  ok(!!(await user("Fay")), "one tap, and named");
+  await x.see("[data-invite-where], [data-on-couch]");
+  await x.shot("next", { wait: 1200 });
+  ok(!!(await user("Fay")), "one tap, and on with the invite");
   await x.end();
+  // Somebody whose account here has the address and never confirmed it: straight in on it, and its old password's gone.
+  const old = tag();
+  await fetch(`${BASE}/api/auth/sign-up/email`, { method: "POST", headers: { "content-type": "application/json", origin: BASE }, body: JSON.stringify({ name: old, username: old, email: `${TAG}old@example.invalid`, password: PASS }) });
+  await pool.query('UPDATE "user" SET approved = true WHERE username = $1', [old.toLowerCase()]);
+  const y = await phone("google-old");
+  await asGoogle(y.p, { sub: "zt-fd-2", email: `${TAG}old@example.invalid`, email_verified: true, name: "Rose Example" });
+  await y.p.goto(`${BASE}/signin`, { waitUntil: "load" });
+  await y.p.waitForTimeout(1500);
+  await y.p.locator("[data-google]").click();
+  await y.at((u) => u.origin === new URL(BASE).origin && !/signin|api/.test(u.pathname));
+  await y.p.waitForTimeout(3000);
+  await y.shot("in");
+  ok(!/error/.test(y.p.url()), "no error: in", y.p.url());
+  await y.p.goto(`${BASE}/settings?page=account`, { waitUntil: "load" });
+  await y.see('[data-row="email"]');
+  const says = await y.p.locator('[data-rows="sign-in"]').innerText();
+  ok(says.toLowerCase().includes(old.toLowerCase()) && !/Not confirmed/.test(says) && /Choose a password/.test(says) && /Linked/.test(says), "the account they had, confirmed, with Google on it and the old password gone", says);
+  await y.shot("settings", { wait: 1200 });
+  await y.end();
 };
 
 async function down() {

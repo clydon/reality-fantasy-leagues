@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { emailSlip, isEmail } from "@/lib/email-slip";
+import { LIT } from "../start/lit";
 import { Btn } from "../ui/parts";
 import { Field } from "./account";
 
@@ -53,7 +54,7 @@ export function EmailField({ of, id, label, hint, autoFocus }: { of: ReturnType<
             Did you mean <b className="font-bold">{of.ask}</b>?
           </p>
           <div className="mt-2.5 flex gap-2">
-            <Btn tone="ink" className="flex-1" data-slip-yes onClick={() => of.set(of.ask!)}>
+            <Btn className={`flex-1 !outline-0 ${LIT}`} data-slip-yes onClick={() => of.set(of.ask!)}>
               Yes
             </Btn>
             <Btn className="flex-1" data-slip-no onClick={of.keep}>

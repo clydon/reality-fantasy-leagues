@@ -206,7 +206,7 @@ export function WhoForm({ way, back, signIn, problem: first = null, cta = "Thatâ
       {!way.me && way.google && (
         <div className="mb-4 flex flex-col gap-3" data-google-first>
           <GoogleButton callbackURL={back.to} errorCallbackURL={back.error} />
-          <OrLine>or</OrLine>
+          <OrLine>or make up a username</OrLine>
         </div>
       )}
       <YouRow
@@ -224,6 +224,7 @@ export function WhoForm({ way, back, signIn, problem: first = null, cta = "Thatâ
             check={check}
             no={no?.name === name ? no.says : null}
             pressed={pressed}
+            about={way.me ? "What your friends will see." : way.google ? "Friends see it, and you sign in with it." : undefined}
           />
         }
       />

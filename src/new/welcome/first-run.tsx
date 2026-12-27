@@ -484,7 +484,8 @@ function WhoAreYou({ way, chosen, byId, picks, error }: { way: WayIn; chosen: st
   return (
     <>
       <Heading>Who are you?</Heading>
-      <p className="mt-2.5 mb-5 type-body text-muted-foreground">What your friends will see.</p>
+      {/* (With Google's button first, it's said under the name in place of here: the button isn't what friends see.) */}
+      {way.google || way.me ? <div className="h-5" /> : <p className="mt-2.5 mb-5 type-body text-muted-foreground">What your friends will see.</p>}
       <WhoForm way={way} back={{ to: paths.start(2), error: `${paths.start(2)}?error=google` }} signIn={paths.signin(next)} problem={error ? "Couldn’t sign in with Google. Try again, or pick a password below." : null} emailHint={way.signups === "open" ? undefined : "so we can tell you when you’re in"} photo={way.me ? way.me.approved : way.signups === "open"} onIn={keep} foot={(b) => <Foot>{b}</Foot>} />
     </>
   );
