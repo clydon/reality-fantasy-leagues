@@ -23,7 +23,7 @@ export function GoogleButton({ callbackURL, newUserCallbackURL, errorCallbackURL
   return (
     <Btn
       wide
-      className="h-16 text-body"
+      className="!h-auto min-h-16 !bg-[color-mix(in_oklab,var(--color-foreground)_12%,var(--color-card))]"
       data-google
       disabled={busy}
       onClick={async () => {
