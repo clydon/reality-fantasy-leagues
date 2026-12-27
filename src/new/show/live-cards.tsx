@@ -900,11 +900,15 @@ export function gameLine(g: Game, sc: ScoreIt | null, n: number): FoldLineProps 
         : `${g.rows.length} playing`;
   const { letters, color } = gameMark(g.leagueId, g.name);
   const streak = g.measure === "in a row";
+  // A lineup game's rows are tonight's alone (its season's are `season`, whose place the overview over this says): said, or a 1st here and a 4th there read as a mistake. Nobody's
+  // ahead till somebody's scored.
+  const tonight = g.season.length > 0;
+  const level = tonight && g.rows.every((r) => !r.total);
   return {
     mark: <FoldMark color={color}>{letters}</FoldMark>,
     name: g.name,
     fact,
-    place: me ? (streak ? { big: String(Math.round(me.total)), small: "in a row" } : { big: `${me.place}${ord(me.place)}`, small: fmt(me.total), fmt: (x) => fmt(Math.round(x * 10) / 10) }) : null,
+    place: me ? (streak ? { big: String(Math.round(me.total)), small: "in a row" } : level ? { big: "0", small: "tonight" } : { big: `${me.place}${ord(me.place)}`, small: `${fmt(me.total)}${tonight ? " tonight" : ""}`, fmt: (x) => `${fmt(Math.round(x * 10) / 10)}${tonight ? " tonight" : ""}` }) : null,
   };
 }
 
@@ -915,8 +919,9 @@ function changeOf(was: Game, now: Game, sc: ScoreIt | null): FoldChange | null {
   const b = now.rows.find((r) => r.you);
   if (!a || !b) return null;
   const delta = Math.round((b.total - a.total) * 10) / 10;
-  const chip = b.place < a.place ? `Now ${b.place}${ord(b.place)}` : null;
-  const down = b.place > a.place ? `Down to ${b.place}${ord(b.place)}` : null;
+  const when = now.season.length ? " tonight" : "";
+  const chip = b.place < a.place ? (when ? `${b.place}${ord(b.place)}${when}` : `Now ${b.place}${ord(b.place)}`) : null;
+  const down = b.place > a.place ? `Down to ${b.place}${ord(b.place)}${when}` : null;
   const pa = was.picture;
   const pb = now.picture;
   let line: string | null = null;
