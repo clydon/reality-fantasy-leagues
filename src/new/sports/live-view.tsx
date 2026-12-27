@@ -29,6 +29,7 @@ import { couchDoor } from "../ui/couch-door";
 import { sayAlone, unsayAlone, useAloneRoom } from "./alone";
 import { EndedPlate, useGameLetters, useRoomLook } from "./letters";
 import { leavePass } from "./pass-return";
+import { noteWaiting, stopWaiting, waitedTill } from "./in-before";
 import { offsetText, PRESENT_MS } from "@/lib/game/watch-along";
 import { heldNames } from "@/lib/game/said";
 import { LookProvider } from "../show/people-look";
@@ -237,6 +238,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
   const wentOut = () => {
     leaveGame(event);
     forgetWith(event);
+    stopWaiting(event);
     leftWatching(event);
   };
   useWentBack(wentOut);
@@ -261,7 +263,8 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
   const [field, setField] = useState<FieldState | null>(null);
   // Watching it later (decisions.md 2026-11-28): a game whose score is hidden from you (watching it as if live, or Sports scores
   // hidden) runs on your own clock, chosen first; anyone else is live, and can set their clock if their stream is behind.
-  const recordings = useSportsRecordings().data?.recordings;
+  const taped = useSportsRecordings();
+  const recordings = taped.data?.recordings;
   const recording = !!recordings?.some((r) => r.game === event);
   const setRecording = useSetRecording();
   const waits = useScoreWaits()({ id: event, league });
@@ -346,13 +349,36 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
   // A game that hasn't begun has nothing to hold.
   // Until ESPN's first answer a game reads as one to come, whatever it is: with its score held, nothing of it's drawn till then. Taken as to come,
   // its whole chat stood there, to the last word, until the answer came and Watch from took its place (2026-12-23).
-  const unsure = !!game && !kept && ((hidden && game.asOf == null) || (openLive && !heldKnown));
-  // In the room before it begins, with nothing held from you, you're there live: as it begins you just go on. The room gave way to "Watch from" at the very
-  // kickoff somebody was waiting for (December 24, 2026). Held, it still asks: going live shows the score.
+  // In the room before it begins, you're there live: as it begins you just go on, whether or not its score's held from you. The room gave way to "Watch from" at the very kickoff somebody was
+  // waiting for (December 24, 2026; and with scores hidden, till the 27th). It's for whoever was there: back a while after (as long as Welcome back is for), coming later, saving it to watch
+  // later, or behind, it asks or stays as it is.
+  const [seenPre, setSeenPre] = useState<number | null>(() => waitedTill(event));
   const [waiting, setWaiting] = useState(false);
-  if (game?.status === "pre" && game.asOf != null && !waiting) setWaiting(true);
-  if (waiting && !kept && !hidden && game?.status === "in") setKept(live());
-  const wentOn = waiting && kept?.mode === "live";
+  if (game?.status === "pre" && game.asOf != null && seenPre !== game.asOf) {
+    setSeenPre(game.asOf);
+    if (!waiting) setWaiting(true);
+  }
+  const pre = game?.status === "pre";
+  useEffect(() => {
+    if (pre && seenPre !== null) noteWaiting(event, seenPre);
+  }, [pre, seenPre, event]);
+  const inTime = !kept && game?.status === "in" && game.asOf != null && seenPre !== null && game.asOf - seenPre < AWAY_MS;
+  const knowsHow = heldKnown && taped.isFetched;
+  if ((waiting || inTime) && !kept && !hidden && game?.status === "in" && (knowsHow || !inTime)) setKept(live());
+  /** They'd rather not, once told that a game of theirs at their own pace would count it as watched (show-ask.tsx): the one thing that's still asked. */
+  const [saidNo, setSaidNo] = useState(false);
+  const goesLive = inTime && knowsHow && hidden && !recording && !saidNo;
+  useEffect(() => {
+    if (!goesLive) return;
+    let on = true;
+    // (Shown, it isn't held from them any more, and they go on by the line above.)
+    void showScore(event, league).then((shown) => on && !shown && setSaidNo(true));
+    return () => {
+      on = false;
+    };
+  }, [goesLive, event, league]);
+  const unsure = !!game && !kept && ((hidden && game.asOf == null) || (openLive && !heldKnown) || goesLive || (inTime && !knowsHow));
+  const wentOn = (waiting || seenPre !== null) && kept?.mode === "live";
   useEffect(() => {
     if (wentOn) writeClock(key, live());
   }, [wentOn, key]);
