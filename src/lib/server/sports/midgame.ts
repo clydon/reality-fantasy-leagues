@@ -262,8 +262,6 @@ export async function answerMidgame(user: SessionUser, couchId: string, body: Re
     if (was && had?.answer === said && had.t != null && (tapped != null || had.bet === bet) && [at0, moment].some((t) => Math.abs(had.t! - t) < 2)) return was;
     // A newer one of theirs is in, from another phone.
     if (was && had && older(tapped, had.given)) return was;
-    // Once it's in it's in: changed after the snap, it would only ever be to have it back.
-    if (was && had && had.answer !== said && (tapped ?? Date.now()) - had.given > CHANGE_MS) throw new HttpError(409, "Your answer\u2019s in already");
     const came = await (async () => {
       if (opens == null) return "open" as const;
       const [had, heard, now] = [hadAt(event, opens), toldTill(user.id, event), Date.now()];
@@ -277,6 +275,8 @@ export async function answerMidgame(user: SessionUser, couchId: string, body: Re
       return cameIn({ closed: had, stopped, tapped, heard, now, lates: late[0]?.n ?? LATE_MOST });
     })();
     if (came !== "open" && came !== "late") throw new HttpError(409, came !== "closed" ? lateWords(came) : "Too late: it's under way");
+    // Watching live, once it's in it's in: changed after the snap, before the play's here to say so, it would only ever be to have it back.
+    if (live && was && had && had.answer !== said && (tapped ?? Date.now()) - had.given > CHANGE_MS) throw new HttpError(409, "Your answer\u2019s in already");
     const row =
       was ??
       (
