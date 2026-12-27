@@ -7,7 +7,6 @@
 //
 // The page is there to be used before any of this is asked for: what's in the phones comes once everything else has, and they rise into the place that's kept for them.
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
-import { side } from "../../front2/kit/marks.js";
 import { BASE } from "../base";
 import { Fields } from "../parts";
 import { SCENES, SHOW_MOMENTS, SHOWS, type League, type Moment, type ShowAct } from "./acts";
@@ -111,11 +110,6 @@ export function usePlaying(leagues: League[], box: RefObject<HTMLElement | null>
   const n = less ? SCENES[league].best : Math.min(at.step, big.length - 1);
   return [{ league, turn: at.turn, big: big[n], showing: showing && !less, small: showing && !less ? SHOW_MOMENTS[at.step - big.length] : REST, show, up }];
 }
-/** A side by its city's letters, as the front page draws it. */
-export const City = ({ league, city, width }: { league: string; city: string; width: number }) => (
-  <span aria-hidden className="block flex-none [&>svg]:block [&>svg]:h-auto [&>svg]:w-full" style={{ width }} dangerouslySetInnerHTML={{ __html: (side as (l: string, k: string) => string)(league, city) }} />
-);
-
 const art = (key: string, what: "near" | "far") => `${BASE}a/tv/${key}-${what}.webp`;
 /** A show's picture: who fronts it, cut out over what's behind them, its name across the foot. */
 export function ShowPicture({ show, height, name = 30, ready = true }: { show: ShowAct; height: number; name?: number; /** Till then its place and its name. */ ready?: boolean }) {

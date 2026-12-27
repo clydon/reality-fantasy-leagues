@@ -259,11 +259,13 @@ test("the same place is the same step and the same size, with a name each, howev
 // ---- what it can reach, and who reads it ----
 
 const files = (dir) => fs.readdirSync(path.join(ROOT, dir), { recursive: true }).map((f) => path.join(dir, String(f)).replace(/\\/g, "/")).filter((f) => /\.(ts|tsx|js)$/.test(f));
-test("the party's page may reach one folder of ours, by the server's own rule, and there are four things in it", () => {
+test("the party's page may reach one folder of ours, by the server's own rule, and there are five things in it", () => {
   const rule = /Content-Security-Policy "([^"]+)"/.exec(fs.readFileSync(path.join(ROOT, "scripts/server/Caddyfile"), "utf8"))[1];
   const connect = /connect-src ([^;]+)/.exec(rule)[1].split(" ");
   assert.deepEqual(connect.filter((x) => /www\.gameyourshow|^\/|self|\*/.test(x)), ["https://www.gameyourshow.com/api/party/"]);
-  assert.deepEqual(files("src/app/api/party").sort(), ["src/app/api/party/games/route.ts", "src/app/api/party/gifs/route.ts", "src/app/api/party/nights/route.ts", "src/app/api/party/pictures/route.ts"]);
+  assert.deepEqual(files("src/app/api/party").sort(), ["src/app/api/party/games/route.ts", "src/app/api/party/gifs/route.ts", "src/app/api/party/nights/route.ts", "src/app/api/party/pictures/route.ts", "src/app/api/party/shows/route.ts"]);
+  // (The one of them that anybody may ask knows nobody: it reads no session, and it isn't told who's asking.)
+  assert.doesNotMatch(fs.readFileSync(path.join(ROOT, "src/app/api/party/shows/route.ts"), "utf8"), /[sS]ession\(|auth-helpers|req\b/);
 });
 test("nothing the party's made of asks our server for anything else", () => {
   for (const f of [...files("src/play"), "src/lib/party.ts"]) for (const m of fs.readFileSync(path.join(ROOT, f), "utf8").matchAll(/\/api\/([\w-]+)/g)) assert.ok(m[1] === "party" && f === "src/lib/party.ts", `${f} names /api/${m[1]}`);

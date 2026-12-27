@@ -3,6 +3,7 @@
 // Where each sport's played, from above: lines alone, on the sport's own colour. It's how one's told from another here with no league's logo and no team's: a field's yards, a
 // key and its arc, a diamond, a rink's circles. All of them drawn the one way, on the house's slant.
 import type { ReactNode } from "react";
+import { side } from "../../front2/kit/marks.js";
 import type { Surface as Kind } from "./acts";
 
 const n = (k: number, f: (i: number) => ReactNode) => Array.from({ length: k }, (_, i) => f(i));
@@ -83,3 +84,7 @@ export function SurfaceLines({ of, strength = 0.26, className = "" }: { of: Kind
     </svg>
   );
 }
+/** A side by its city's letters, as the front page draws it. */
+export const City = ({ league, city, width }: { league: string; city: string; width: number }) => (
+  <span aria-hidden className="block flex-none [&>svg]:block [&>svg]:h-auto [&>svg]:w-full" style={{ width }} dangerouslySetInnerHTML={{ __html: (side as (l: string, k: string) => string)(league, city) }} />
+);

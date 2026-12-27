@@ -1,10 +1,11 @@
 "use client";
 
 // What's coming up on TV, under today's games (the user, 2026-12-27: "the games below can also show upcoming shows. Let's prioritize competition shows and reality"): this week's, and the seasons
-// about to start, the best known first (src/lib/game/on-next.ts). They come from our own server, one small answer that's the same for everybody (src/app/api/party/shows). They aren't rooms anybody
+// about to start, the best known first (src/lib/game/on-next.ts). They come from our own server, one small answer that's the same for everybody. They aren't rooms anybody
 // can walk into, and the group says what they are, once: yours to watch along with your couch, in the app. With none, or no signal, the group isn't there.
 import { useEffect, useState } from "react";
 import { whenOn, type NextShow } from "../../lib/game/on-next";
+import { readPartyShows } from "../../lib/party";
 import { BASE } from "../base";
 import { inApp } from "./in-app";
 
@@ -13,9 +14,7 @@ export function useShows(): NextShow[] {
   const [is, setIs] = useState<NextShow[]>([]);
   useEffect(() => {
     let live = true;
-    fetch("/api/party/shows")
-      .then((r) => (r.ok ? (r.json() as Promise<{ shows?: NextShow[] }>) : null))
-      .then((x) => live && scrollY < 80 && Array.isArray(x?.shows) && setIs(x.shows), () => {});
+    void readPartyShows().then((x) => live && scrollY < 80 && setIs(x));
     return () => {
       live = false;
     };

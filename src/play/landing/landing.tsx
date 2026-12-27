@@ -5,7 +5,7 @@
 // beside it. Under them what there is to do (do.tsx, which says what's so just now: public rooms or none, a game or none, no signal): a friend's four letters, a private room, the first game.
 // A link with the letters in it is straight to that friend, whose room takes the place of the phones, so nothing under the letters moves. Rooms and the letters are football's: every other
 // sport says what the app has for it, with your couch, and goes there.
-import { useSyncExternalStore } from "react";
+import { lazy, Suspense, useSyncExternalStore } from "react";
 import { ChevronRight } from "lucide-react";
 import { PlaySplit } from "../../new/ui/play-live";
 import { Foot, Top } from "../door";
@@ -15,9 +15,12 @@ import { Fit } from "../parts";
 import { inSeason, ORDER, SHOWS, SPORTS, type League } from "./acts";
 import { calls, Lead, Letters, openTo, RestOfIt, StartRoom, taken, Theirs, type DoorProps } from "./do";
 import { inApp } from "./in-app";
-import { City, Ground, ShowPicture, TwoPhones, useBox, usePlaying, useQuiet } from "./phones";
+import { Ground, ShowPicture, TwoPhones, useBox, usePlaying, useQuiet } from "./phones";
 import { useShows } from "./shows-next";
-import { SurfaceLines } from "./surface";
+
+/** What's drawn on the sports' tiles: once the page is up, with the phones. Till then a tile is its colour and its words. */
+const SurfaceLines = lazy(() => import("./surface").then((m) => ({ default: m.SurfaceLines })));
+const City = lazy(() => import("./surface").then((m) => ({ default: m.City })));
 
 const none = () => () => {};
 /** The sports, whichever's being played first: football from August to its final, and then the rest have the phones till it's back. */
@@ -55,7 +58,7 @@ const Says = ({ friends, known }: { friends: boolean; /** Signed in: they know w
 
 const PAIRS: Partial<Record<string, [League, string, string]>> = { nfl: ["nfl", "KC", "PHI"], nba: ["nba", "BOS", "OKC"], mlb: ["mlb", "TOR", "SD"], nhl: ["nhl", "EDM", "MTL"] };
 /** Every sport there is: the NFL large, and on this page; the rest by what the app has for them, and there. */
-function Sports({ here }: { here: boolean }) {
+function Sports({ here, ready }: { here: boolean; ready: boolean }) {
   return (
     <section data-sports className="px-4 pt-10">
       <Title>Whatever you watch</Title>
@@ -65,12 +68,14 @@ function Sports({ here }: { here: boolean }) {
           const inside = (
             <>
               <span aria-hidden className="absolute inset-0 -z-10 block" style={{ background: `linear-gradient(105deg, color-mix(in oklab, ${s.colour} 86%, #06080c), color-mix(in oklab, ${s.colour} 48%, #06080c))` }}>
-                <SurfaceLines of={s.surface} strength={big ? 0.3 : 0.24} />
+                {ready && <Suspense><SurfaceLines of={s.surface} strength={big ? 0.3 : 0.24} className="gl-fade" /></Suspense>}
               </span>
-              {pair && (
+              {ready && pair && (
                 <span aria-hidden className={`absolute flex ${big ? "right-2 top-3 gap-1 max-[349px]:origin-top-right max-[349px]:scale-[.72]" : "right-1.5 top-2"}`}>
-                  <City league={pair[0]} city={pair[1]} width={big ? 104 : 56} />
-                  {big && <City league={pair[0]} city={pair[2]} width={104} />}
+                  <Suspense>
+                    <City league={pair[0]} city={pair[1]} width={big ? 104 : 56} />
+                    {big && <City league={pair[0]} city={pair[2]} width={104} />}
+                  </Suspense>
                 </span>
               )}
               <span className="mt-auto block w-full">
@@ -160,7 +165,7 @@ export function DoorPage(p: DoorProps) {
       </div>
       <div className="relative bg-[#06080c] pb-[calc(20px+env(safe-area-inset-bottom,0px))]">
         <RestOfIt p={p} now={now} shows={shows} />
-        <Sports here={here} />
+        <Sports here={here} ready={quiet} />
         <Shows here={here} ready={quiet} />
         <section className="px-4 pt-4">
           <Foot />
