@@ -26,7 +26,7 @@ export const GET = counted(async (req: Request) => {
       // Not signed in here: the plain page.
     }
   }
-  // "Will we see it?" (story.ts): its answers, or the questions themselves, for the game whoever asked is in; they go back to its page.
+  // "What happens next?" (story.ts): its answers, or the questions themselves, for the game whoever asked is in; they go back to its page.
   if (out.ask && isStoryAsk(out.ask)) {
     if (out.state === "in")
       await landStory(out.ask).catch(async (e) => {

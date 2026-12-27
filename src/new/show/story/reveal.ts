@@ -1,6 +1,6 @@
 import type { RevealSlide } from "@/lib/game/episode-view";
 
-// "Will we see it?" in the episode's own reveal (docs/PLAN-story-games.md; reveal.tsx). With some of the answers in, its slide is any game of questions' ("3 of 5 right"). With none in yet
+// "What happens next?" in the episode's own reveal (docs/PLAN-story-games.md; reveal.tsx). With some of the answers in, its slide is any game of questions' ("3 of 5 right"). With none in yet
 // there's nothing to tell but what you said, so it comes last, and the end of it is where the answers are got.
 
 /** What you said on it, with how each went. */

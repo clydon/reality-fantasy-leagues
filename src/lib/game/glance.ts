@@ -166,7 +166,7 @@ export function askLine(page: Pick<GamePage, "main" | "rank" | "get" | "facts" |
   const each = qs.filter((q) => q.section !== "once");
   if (each.length === 1 && (each[0].control === "confidence" || each[0].riders.some((r) => r.kind === "rank"))) return "Rank who goes home, surest first";
   if (each.length === 1 && each[0].control === "trivia") return "Trivia on each episode";
-  // (An episode's yes or no's are one question of its spec, and five to whoever answers them: docs/PLAN-story-games.md.)
+  // (An episode's questions are one question of its spec, and five to whoever answers them: docs/PLAN-story-games.md.)
   return `${plural(each.reduce((n, q) => n + (q.control === "see" ? 5 : 1), 0), "question")} an episode`;
 }
 

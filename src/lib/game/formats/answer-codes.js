@@ -36,7 +36,7 @@
 const { listedAs, listed } = require('./cast-listed.js');
 
 const { LETTERS, MIXED, pick, codes } = require('./codes.js');
-// "Will we see it?"'s questions (docs/PLAN-story-games.md), read the same way: a book of theirs is handed on.
+// "What happens next?"'s questions (docs/PLAN-story-games.md), read the same way: a book of theirs is handed on.
 const { storyQuestion: seeQuestion, readStory } = require('./story-codes.js');
 
 /** The fields every checklist has that are about the answer, not the episode: never asked in codes. */

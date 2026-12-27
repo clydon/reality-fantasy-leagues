@@ -362,7 +362,7 @@ function Broadcast({ show, seasonId, n, replay, run, atEnd, onClose }: { show: S
   const leave = () => (sportGame ? nav.back(paths.gamePage(seasonId, sportGame)) : sportsLeague && r ? nav.back(paths.league(sportsLeague, "games")) : onClose());
   // (A sport's games of one week have one beat between them, who won each, and no slide of their own; a show's of one episode have theirs.)
   const play = useRevealPlay(show, seasonId, (r?.slides ?? []).map((x) => x.leagueId).filter((id) => !sportsLeague || !r?.nights?.some((g) => g.leagueId === id)));
-  // "Will we see it?" (docs/PLAN-story-games.md): the games of it with nothing in yet. The last thing you said something in ends the reveal, and its answers are what's next: any move that's
+  // "What happens next?" (docs/PLAN-story-games.md): the games of it with nothing in yet. The last thing you said something in ends the reveal, and its answers are what's next: any move that's
   // due is on Tonight.
   const asksIt = new Set(play.filter(onlyStory).map((g) => g.leagueId));
   const open = (r?.slides ?? []).filter((s) => asksIt.has(s.leagueId) && stillToCome(s));
@@ -668,7 +668,7 @@ function Beats({
   league?: string | null;
   /** The games here won on a bingo card: their slide is your card (bingo.tsx CardReveal), read as the reveal opens so it's there at its slide. */
   cards?: { seasonId: string; couchId: string | null; leagues: Set<string> } | null;
-  /** The games of "Will we see it?" (story/reveal.ts): each has its own slide, a game of one episode too, since what it asked is the news. The `open` ones have nothing in yet: last, what you
+  /** The games of "What happens next?" (story/reveal.ts): each has its own slide, a game of one episode too, since what it asked is the news. The `open` ones have nothing in yet: last, what you
    *  said in each; one you said nothing in has no slide. */
   stories?: { all: string[]; open: string[] } | null;
   /** Whoever it emptied a place of yours of is replaced on its last slides (replace/pick-beat.tsx). */

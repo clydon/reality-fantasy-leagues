@@ -2835,13 +2835,13 @@ export const withMine = (d: GameQuestions, answers: Record<string, unknown>): Ga
   questions: d.questions.map((q) => (q.id in answers ? { ...q, mine: answers[q.id] as typeof q.mine, people: q.people.map((p) => (p.you ? { ...p, answer: answers[q.id] as typeof p.answer } : p)) } : q)),
 });
 
-// ---- "Will we see it?" (docs/PLAN-story-games.md; server/story.ts): an episode's yes or no's in a game. Its page asks again every 3 s while something's out (our bot writing them, or getting
-// the answers), and while the couch has been asked, every 15. ----
+// ---- "What happens next?" (docs/PLAN-story-games.md; server/story.ts): an episode's questions in a game. Its page asks again every 3 s while our bot's getting their answers, and every 15 while
+// somebody's being waited for.
 
 import type { StoryAsk, StoryPage } from "@/lib/server/story";
 import type { StoryCounts } from "@/lib/server/story-counts";
 export type { StoryAsk, StoryPage, StoryPageItem, StoryPerson } from "@/lib/server/story";
-/** One of the next episode's, where nobody's playing on it yet (server/story.ts storyAhead); null on a show that isn't a story. */
+/** One of the next episode's, where nobody's playing on it yet (server/story.ts storyAhead); null on a sport, or with nothing left to ask about. */
 export function useStoryAhead(seasonId: string) {
   return useQuery({ queryKey: ["new-design", "story-ahead", seasonId], queryFn: async () => (await get<{ ahead: import("@/lib/server/story").StoryAhead | null }>(storyUrl(seasonId, { ahead: "1" }))).ahead, enabled: !!seasonId, staleTime: 60_000, retry: 1 });
 }
@@ -2883,8 +2883,8 @@ export function useStory(seasonId: string, leagueId: string, episode: number | n
     refetchInterval: (q) => {
       const d = q.state.data;
       if (!d) return false;
-      if (d.writing || d.getting || d.items.some((t) => t.asking)) return 3_000;
-      return d.items.some((t) => t.asked && !t.answer && !t.none) ? 15_000 : false;
+      if (d.getting || d.items.some((t) => t.asking)) return 3_000;
+      return d.items.some((t) => t.asked && !t.right && !t.none) ? 15_000 : false;
     },
   });
 }
@@ -2910,7 +2910,7 @@ export function useStoryAsks(seasonId: string | null, enabled = true) {
 }
 const storyDo = <T = StoryPage>(seasonId: string, league: string, episode: number, what: Record<string, unknown>) => post<T>(storyUrl(seasonId), { league, episode, ...what });
 export const storyApi = {
-  say: (seasonId: string, league: string, episode: number, says: Record<string, "yes" | "no" | "unsure">) => storyDo(seasonId, league, episode, { do: "say", says }),
+  say: (seasonId: string, league: string, episode: number, says: Record<string, string | string[]>) => storyDo(seasonId, league, episode, { do: "say", says }),
   /** Our bot's to get, for everything open or for one. */
   get: (seasonId: string, league: string, episode: number, o: { one?: string }) => storyDo<object>(seasonId, league, episode, { do: "get", way: "bot", ...o }),
   /** Yours to carry. */

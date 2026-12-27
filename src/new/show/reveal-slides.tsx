@@ -98,7 +98,7 @@ export function GameSlide({
   open = false,
 }: {
   s: RevealSlide;
-  /** "Will we see it?" with nothing in yet (story/reveal.ts): what you said, and nothing else to tell. */
+  /** "What happens next?" with nothing in yet (story/reveal.ts): what you said, and nothing else to tell. */
   open?: boolean;
   /** A game of bingo: whose card, on which episode (its slide is the card). */
   card?: { seasonId: string; couchId: string | null } | null;
@@ -165,7 +165,7 @@ export function GameSlide({
     return (
       <div data-reveal-slide={s.leagueId} data-reveal-open>
         <Kicker id={s.leagueId} name={name} tail={tail} />
-        <Big>Did we see it?</Big>
+        <Big>Your guesses</Big>
         <Answers list={saidOn(s).map((a) => ({ ...a, payoff: "", rule: null, also: undefined }))} />
       </div>
     );

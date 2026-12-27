@@ -11,12 +11,13 @@ const os = require("os");
 const path = require("path");
 
 /** The bot reads a reply's words and not where its links go, so the address is asked for as a line of code: the same string. */
-async function site(prompt) {
+async function site(prompt, { search = true } = {}) {
   const asked = prompt.replace(/^## \[Tap here to send [^\]]*\]\(THE ADDRESS\)$/m, "`THE ADDRESS` (as a line of code, not a link)");
-  const r = await fetch("http://127.0.0.1:8765/ask", { method: "POST", headers: { "Content-Type": "application/json", "X-API-Key": process.env.LLM_BROWSER_API_KEY ?? "" }, body: JSON.stringify({ provider: "chatgpt", prompt: asked, search: true, keepalive: true }) });
+  const r = await fetch("http://127.0.0.1:8765/ask", { method: "POST", headers: { "Content-Type": "application/json", "X-API-Key": process.env.LLM_BROWSER_API_KEY ?? "" }, body: JSON.stringify({ provider: "chatgpt", prompt: asked, search, keepalive: true }) });
   const j = JSON.parse((await r.text()).trim());
   // (Shut out of the site, the bot asks codex in its place: the allowance again.)
   if (j.provider && j.provider !== "chatgpt") console.log(`   (answered by ${j.provider}, not the site: stop here and look at the allowance)`);
+  site.by = j.provider ?? null;
   return j.response ?? `NO ANSWER ${JSON.stringify(j.detail ?? j).slice(0, 200)}`;
 }
 const codex = (prompt) =>

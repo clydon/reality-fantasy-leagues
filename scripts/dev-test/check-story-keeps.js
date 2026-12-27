@@ -170,7 +170,7 @@ const LINEUP = { spec: 1, span: { from: 1, to: null }, ...require("../../src/lib
         }
       };
       await look(null, fx.seasonId, "clinic", ["Turner Case", "Nora Vane", "The Porter"], 3);
-      // The watch along of Episode 4: with no game of it, only the characters' door; with "Will we see it?", its own beside it.
+      // The watch along of Episode 4: with no game of it, only the characters' door; with "What happens next?", its own beside it.
       const along = async (o, to, name, doors) => {
         const p = await open({ width: 412, height: 760, dark: true, ...o });
         try {
@@ -194,9 +194,9 @@ const LINEUP = { spec: 1, span: { from: 1, to: null }, ...require("../../src/lib
       };
       const rose = { user: fixture.username("rose"), pass: fixture.PASSWORD };
       await along(rose, `/show/${fx.seasonId}/tonight?page=watch&ep=4`, "clinic-watch", true);
-      const SEE = { spec: 1, span: { from: 4, to: null }, get: { by: "none" }, score: { by: "answers" }, rank: { by: "total" }, ask: [{ id: "see", ask: "Will we see it?", answer: "see", settle: { by: "see" }, asked: "each", closes: "start", points: 1 }] };
+      const SEE = { spec: 1, span: { from: 4, to: null }, get: { by: "none" }, score: { by: "answers" }, rank: { by: "total" }, ask: [{ id: "see", ask: "What happens next?", answer: "see", settle: { by: "see" }, asked: "each", closes: "start", points: 1 }] };
       const game = await as.rose.call("POST", `${S}/start?couch=${fx.couchId}`, { spec: SEE, name: "What’ll happen?", tell: false });
-      check(game.status === 200, "Rose starts Will we see it? from Episode 4", game);
+      check(game.status === 200, "Rose starts What happens next? from Episode 4", game);
       const five = (await as.rose.call("GET", `${S}/story?league=${game.body.leagueId}&episode=4`)).body.items ?? [];
       await as.rose.call("POST", `${S}/answers?league=${game.body.leagueId}`, { episode: 4, answers: { see: Object.fromEntries(five.map((x, i) => [x.id, i % 2 ? "no" : "yes"])) } });
       await along(rose, `/show/${fx.seasonId}/tonight?page=watch&ep=4`, "clinic-watch-game", true);

@@ -307,7 +307,7 @@ export interface BingoMove {
 export interface SheetMove {
   /** It asks one thing, a trivia round: played, not answered (lane 7 part 17). */
   trivia?: boolean;
-  /** docs/PLAN-story-games.md: it asks an episode's few yes or no's: how many, and how many you've said. */
+  /** docs/PLAN-story-games.md: it asks an episode's five questions: how many, and how many you've said. */
   see?: { of: number; said: number };
   /** How many that round asks. */
   round?: number;
@@ -529,7 +529,7 @@ export interface GameView extends GameRefIn {
   winners?: { id: string; name: string; n: number }[] | null;
   /** Round 3's night row: the seats that have answered the sheet's episode (season-games.ts), never what they answered. */
   sheetIn?: string[] | null;
-  /** docs/PLAN-story-games.md: "Will we see it?": the last episode you've seen, while nobody's said yet what happened in it, and how many it asked. Its answers are what's next to get. */
+  /** docs/PLAN-story-games.md: "What happens next?": the last episode you've seen, while nobody's said yet what happened in it, and how many it asked. Its answers are what's next to get. */
   toGet?: { episode: number; of: number };
   progress: WeekProgress | null;
   /** Results you haven't revealed stand in the way of this week's lineup or pick: the first of them. */

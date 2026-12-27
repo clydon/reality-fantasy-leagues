@@ -9,7 +9,7 @@ import type { WayIn } from "@/lib/server/way-in";
 import { earlyFits, epOf, inputOf, lockWords, say, withSpan, type Span } from "../couch/gallery-bold/model";
 import { Made, type MadeGame } from "../couch/ready/made";
 import { ReadyCard, type Moved, type Person } from "../couch/ready/ready-card";
-import { askWords, byEpisode, firstAsk, madeSaid, readyGames, sharedDraft, whyWords, type Ready } from "../couch/ready/ready";
+import { askWords, byEpisode, firstAsk, madeSaid, readyGames, sharedDraft, whyWords, type Ready, type Ahead } from "../couch/ready/ready";
 import { useAfterReveal, useCurrentCouch, useHome, useSeasonStats, useStoryAhead, useWizardOptions, wizardApi, type HomeShow } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
@@ -73,7 +73,7 @@ function Card({ me, seasonId, couchId, others, onMade, onDone, Heading, Foot }: 
   // A story opens on one of the next episode's own questions; anything else has none, and is told so before it's dealt.
   const story = useStoryAhead(seasonId);
   const asking = story.isLoading;
-  const ahead = story.data && story.data.episode === input?.from ? story.data.question : null;
+  const ahead = story.data && story.data.episode === input?.from ? story.data : null;
   const games = useMemo<Ready[]>(() => {
     if (!gm || !input || asking) return [];
     const verdicts = new Map(gm.galleryFor(input.pg, { from: input.from, to: null }).map((v) => [v.id, v as { state: string; bots?: number }]));
@@ -187,7 +187,7 @@ const soon = (ms: number) => Date.now() + ms;
 
 /** A kind's game from the next episode they watch to the season's end, shared where that lets one person start it, when somebody can make its
  *  first move alone; else null. */
-function specOf(gm: GM, r: Ready, input: NonNullable<ReturnType<typeof inputOf>>, cast: number, ahead: string | null): { spec: Spec; span: Span } | null {
+function specOf(gm: GM, r: Ready, input: NonNullable<ReturnType<typeof inputOf>>, cast: number, ahead: Ahead | null): { spec: Spec; span: Span } | null {
   const span: Span = r.base.len === "1 episode" ? { from: input.from, to: input.from } : { from: input.from, to: null };
   const s = gm.baseSpec(r.base, span, input.pg);
   if (!s) return null;

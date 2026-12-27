@@ -148,7 +148,7 @@ export function useLobbyDoor({ inside = false }: { inside?: boolean } = {}): { t
   return { tap, ask, sheet };
 }
 
-/** How the three are drawn, till the user's picked (docs/BACKLOG.md 1094): `rows`, one under another from the nearest to everybody; `tiles`, the two there were with the private room wide
+/** How the three are drawn, till the user's picked (docs/BACKLOG.md 1100): `rows`, one under another from the nearest to everybody; `tiles`, the two there were with the private room wide
  *  under them. On a PC of ours `gys.ways-look` in the phone's storage has the other. The one that isn't picked comes out. */
 const LOOK: "rows" | "tiles" = "rows";
 const lookNow = () => (typeof window !== "undefined" && /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname) && window.localStorage.getItem("gys.ways-look") === "tiles" ? "tiles" : LOOK);

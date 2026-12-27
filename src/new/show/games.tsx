@@ -113,7 +113,8 @@ function YourGamesHere({ show }: { show: ShowData }) {
   const people = useGameDrill(show);
   // From a game's line on Tonight or an episode page (?game=<id>&ep=N): once the tab has slid in, glide to that game's table.
   const params = useSearchParams();
-  const asked = params.get("game");
+  // (A page over the tab names its own: an episode's questions, opened from a card here.)
+  const asked = params.get("page") ? null : params.get("game");
   const askedEp = Number(params.get("ep")) || null;
   const ready = !!show.play;
   useEffect(() => {

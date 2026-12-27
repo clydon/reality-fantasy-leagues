@@ -38,6 +38,8 @@ import { PLAYOFFS } from "@/lib/sports/playoffs";
 import { picked as hasPick, picksRight } from "@/lib/sports/week-pick";
 import { askCast } from "@/lib/sports/game-asks";
 import { pickStats, type PickStats } from "./pick-stats";
+import { choicesOf, keysOf, type ChoiceView } from "./story-key";
+import type { Asked } from "@/lib/game/story-shapes";
 import { leadContext, questionLead } from "./pick-lead";
 import type { LeadContext } from "@/lib/stats/lead";
 import type { TableCol } from "@/lib/stats/table";
@@ -129,18 +131,24 @@ export interface TriviaRoundItem {
   source: string | null;
 }
 
-/** docs/PLAN-story-games.md: one of an episode's yes or no's, as the sheet and the page after it show it: its answer only for an episode you've seen. */
+/** docs/PLAN-story-games.md: one of an episode's questions, as the sheet and the page after it show it: its answer only for an episode you've seen. */
 export interface SeeItem {
   id: string;
-  /** "Does Dr. Cox call J.D. a girl's name?" (story-rules.ts pastOf, once it's been). */
+  /** "Who goes home?" (story-rules.ts pastOf, once it's been). */
   question: string;
-  /** Who's in its picture (their name), and that picture; null: the show's own art. */
+  shape: Asked["shape"] | null;
+  /** What there is to pick from. */
+  choices: ChoiceView[];
+  /** What a right one's worth. */
+  points: number;
+  /** Who's in its picture (their name), and that picture, on one from before questions named nobody; null: the show's own art. */
   who: string | null;
   photo: string | null;
   book: boolean;
-  answer: "yes" | "no" | null;
+  /** The choices that were right, by key; none: nobody did. Null: still open. */
+  right: string[] | null;
   why: string | null;
-  by: "gpt" | "couch" | "people" | "hand" | null;
+  by: "results" | "gpt" | "couch" | "people" | "hand" | null;
   /** This game couldn't settle it: it counts for nobody. */
   none?: true;
 }
@@ -273,7 +281,7 @@ export interface QuestionView {
   /** A13: a trivia question's round, answered { [id]: option } for any of them; null for any other question, or while you're behind
    *  (see the episode before it first: the round is about it). */
   trivia: TriviaRoundItem[] | null;
-  /** docs/PLAN-story-games.md: an episode's yes or no's, answered { [id]: "yes" | "no" } for any of them ([]: nobody's written them yet); absent for any
+  /** docs/PLAN-story-games.md: an episode's questions, answered { [id]: "yes" | "no" } for any of them ([]: nobody's written them yet); absent for any
    *  other question, or while you haven't seen the episode before. */
   see?: SeeItem[];
   mine: unknown;
@@ -448,7 +456,7 @@ export const fromFacts = (q: Question) => Spec.fromFacts(q);
 export async function factFaces(state: LeagueState, q: Question, ep: number, facts: AnswerFacts): Promise<Set<string> | Map<string, Set<string>> | BracketField | null> {
   if (q.each === "game") return gameFaces(facts, ep);
   if (Spec.isTrivia(q)) return new Set((facts.trivia?.get(ep) ?? []).flatMap((t) => t.options.map((o) => `${t.id}:${o}`)));
-  if (Spec.isSee(q)) return new Set((facts.see?.get(ep) ?? []).flatMap((t) => [`${t.id}:yes`, `${t.id}:no`]));
+  if (Spec.isSee(q)) return new Set((facts.see?.get(ep) ?? []).flatMap((t) => keysOf(t).map((k) => `${t.id}:${k}`)));
   const at = ep || (StateLogic.startEpisode(state) ?? 1);
   if (q.answer === "side") return sidesFor(state, at, facts.games);
   if (q.answer === "bracket") return drawNow(state, at, (q.settle as { of?: string }).of ?? "", { games: facts.games, playoffs: facts.playoffs ?? null });
@@ -645,9 +653,10 @@ async function readFrom(h: GameHere, seasonId: string, now: Date, rows?: AnswerR
 }
 
 /** An episode's yes or no as a page shows it, with whose picture it wears. */
-const seeItem = (t: Spec.SeeKeyItem, cast: { name: string; photoUrl?: string | null }[]): SeeItem => ({
-  id: t.id, question: t.question ?? "", who: t.who ?? null, photo: (t.who && publicMediaSrc(cast.find((c) => c.name === t.who)?.photoUrl ?? null)) || null,
-  book: !!t.book, answer: t.answer, why: t.why ?? null, by: t.by ?? null, ...(t.none ? { none: true as const } : {}),
+const seeItem = (t: Spec.SeeKeyItem, cast: { name: string; goesBy?: string | null; photoUrl?: string | null; seasonCastId?: string | null }[], teams: { name: string; color?: string | null }[]): SeeItem => ({
+  id: t.id, question: t.question ?? "", shape: t.shape ?? null, choices: choicesOf(t, cast.map((c) => ({ id: c.seasonCastId, name: c.name, goesBy: c.goesBy, photo: c.photoUrl })), teams), points: t.points ?? 1,
+  who: t.who ?? null, photo: (t.who && publicMediaSrc(cast.find((c) => c.name === t.who)?.photoUrl ?? null)) || null,
+  book: !!t.book, right: t.right, why: t.why ?? null, by: t.by ?? null, ...(t.none ? { none: true as const } : {}),
 });
 
 /** A13: a trivia round's key at a window (facts.trivia: the batch written after the episode before it), [] when there's none. */
@@ -760,22 +769,27 @@ export function roundQuestions(q: QuestionView, v: Extract<Verdict, { state: "kn
 }
 
 /**
- * docs/PLAN-story-games.md: an episode's yes or no's once it's closed, a question of its own each as a graded trivia round's are, those still open among them: what it asked, what
+ * docs/PLAN-story-games.md: an episode's questions once it's closed, a question of its own each as a graded trivia round's are, those still open among them: what it asked, what
  * everybody said, right or not, and what it paid. For whatever tells a night ("3 of 5 right"); the game's own page has them as one.
  */
 export function apart<T extends { questions: QuestionView[] }>(d: T): T {
   if (!d.questions.some((q) => q.see && q.status === "closed")) return d;
   const said = (answer: unknown, id: string) => ((answer && typeof answer === "object" ? (answer as Record<string, unknown>)[id] : null) ?? null) as string | null;
   const each = (q: QuestionView): QuestionView[] =>
-    q.see!.map((t) => ({
-      ...q, id: `${q.id}:${t.id}`, round: q.id, ask: pastOf(t.question), answer: "yesNo", options: null, see: undefined, mine: said(q.mine, t.id),
-      verdict: t.answer ? { state: "known", right: [t.answer] } : { state: "waiting" },
-      people: q.people.map((p) => {
-        const a = said(p.answer, t.id);
-        const right = a === null || !t.answer ? null : a === t.answer;
-        return { ...p, answer: a, right, earned: right ? q.points : 0 };
-      }),
-    }));
+    q.see!.map((t) => {
+      // (Said in its choices' own words from here on: whatever tells a night knows a choice by what it says.)
+      const say = (key: string | null) => (key === null ? null : t.shape === null || t.shape === "any" ? key : (t.choices.find((c) => c.key === key)?.label ?? null));
+      const yesNo = t.shape === null || t.shape === "any";
+      return {
+        ...q, id: `${q.id}:${t.id}`, round: q.id, ask: pastOf(t.question), answer: yesNo ? ("yesNo" as const) : ("choice" as const), options: yesNo ? null : t.choices.map((c) => c.label), see: undefined, points: q.points * t.points, mine: say(said(q.mine, t.id)),
+        verdict: t.right ? { state: "known" as const, right: t.right.map(say).filter((x): x is string => x !== null) } : { state: "waiting" as const },
+        people: q.people.map((p) => {
+          const a = said(p.answer, t.id);
+          const right = a === null || !t.right ? null : t.right.includes(a);
+          return { ...p, answer: say(a), right, earned: right ? q.points * t.points : 0 };
+        }),
+      };
+    });
   return { ...d, questions: d.questions.flatMap((q) => (q.see?.length && q.status === "closed" ? each(q) : [q])) };
 }
 
@@ -930,7 +944,7 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
         return { id: t.id, episode: t.episode, kind: t.kind, question: t.question, options: t.options, ...((who) => (who ? { photos: Object.fromEntries([...who].map(([o, id]) => [o, publicMediaSrc(view.castaways.find((c) => c.id === id)?.photoUrl) ?? null])) } : {}))(peopleNamed(t.options, view.castaways)), played: played.has(t.id), answer: right ? t.answer : null, why: right ? t.why : null, source: right ? t.source : null };
       });
     }
-    const five = Spec.isSee(q) && !behind ? (facts.see?.get(ep) ?? []).map((t) => seeItem(t, view.castaways)) : null;
+    const five = Spec.isSee(q) && !behind ? (facts.see?.get(ep) ?? []).map((t) => seeItem(t, view.castaways, view.tribes ?? [])) : null;
     const triviaOff = five && !five.length ? "No questions for this one yet" : round && !round.length ? (v?.state === "off" ? v.why : "No trivia questions for this round yet") : null;
     // Step C7: a line of the card says its moment this window, its words the line's own ("This week's sheet: Found an idol").
     // Step A14 part 6: a host who sits their own card out: its lines aren't theirs to answer (not a move, refused if sent).
@@ -1586,7 +1600,7 @@ export function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> =
   // Every game left waiting on its line, and nothing picked: nothing to do, and nothing done (an NBA week's over/under asked for 26 picks when
   // the lines were out for three of them: due-check-sports.js, 2026-12-23).
   if (picks && !picks.of && open.every((q) => q.each === "game") && open.some((q) => q.games?.some((x) => x.waits)) && !open.some((q) => answered(q.mine) && Object.keys(q.mine as object).length)) return null;
-  // An episode's yes or no's: how many of them, and how many you've said (docs/PLAN-story-games.md).
+  // An episode's questions: how many of them, and how many you've said (docs/PLAN-story-games.md).
   const said = (q: QuestionView) => (q.see ?? []).filter((t) => (q.mine as Record<string, unknown> | null)?.[t.id]).length;
   const done = (q: QuestionView) => (q.each === "game" && q.games ? gamePicks(q).picked >= gamePicks(q).of : q.see ? said(q) >= q.see.length : answered(q.mine));
   const behind = questions.find((q) => q.status === "behind")?.catchUp ?? null;

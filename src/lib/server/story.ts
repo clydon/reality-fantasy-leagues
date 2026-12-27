@@ -1,14 +1,13 @@
 import { after } from "next/server";
 import { calledOf } from "@/lib/game/cast-name.js";
 import { readAnswer } from "@/lib/game/formats/answer-codes.js";
-import { makeFive, makeOne, makeSee, storyQuestion } from "@/lib/game/formats/story-codes.js";
-import { isStory } from "@/lib/game/formats/story-moments.js";
+import { makeOne, makeSee, storyQuestion } from "@/lib/game/formats/story-codes.js";
 import * as Spec from "@/lib/game/game-spec/index.js";
-import { randomFrom } from "@/lib/game/seeded";
 import { publicMediaSrc } from "@/lib/game/selectors";
 import { askedAs } from "@/lib/game/show-asked.js";
 import StateLogic from "@/lib/game/state-logic.js";
-import { anyFive, askable, crowdSays, pastOf, settleOne, WAIT_MS, whoIn, type Says } from "@/lib/game/story-rules";
+import { crowdSays, pastOf, settleOne, UNSURE, WAIT_MS, type Says } from "@/lib/game/story-rules";
+import { fiveOf, packed, type Asked } from "@/lib/game/story-shapes";
 import type { LeagueState } from "@/lib/game/types";
 import { hateful } from "../../../rooms/src/filter";
 import { askByRun, bringHome, createAsk, serverRand, type Ask, type Book } from "./ai-asks";
@@ -21,27 +20,29 @@ import { HttpError, pool, tx } from "./db";
 import { botAvailable } from "./episode-recaps";
 import { seenThrough } from "./guard";
 import { notifyStoryAsk } from "./push-events";
-import { LEAGUE_SEASON_JOIN } from "./league-season";
-import { seasonBlocks } from "./phase-starts";
 import { latestAired, seasonSchedules } from "./schedule";
 import { seasonHeaders } from "./show-space";
-import { storyKeyFor, takesBook } from "./story-key";
+import { choicesOf, keysOf, storyKeyFor, takesBook, type ChoiceView } from "./story-key";
+import { pastThrough } from "./story-past";
+import { settleByResults } from "./story-record";
 
-// "Will we see it?" (docs/PLAN-story-games.md; docs/design-round/scripted-games-shape.md; migration 0530): the few yes or no's a game on a story asks about each episode. What's asked, how
-// it's answered, and how the people who watched settle one. Answering before you watch is the engine's (answers.ts); a game's own copy of them for its grade is story-key.ts's.
+// "What happens next?" (docs/PLAN-story-games.md; migrations 0530 and 0536): the five questions a game asks about each episode, on any show. What's asked, how it's answered, and how the people who
+// watched settle one. Answering before you watch is the engine's (answers.ts); a game's own copy of them for its grade is story-key.ts's.
 //
-//   ensureFive     an episode's questions, before anybody's up to it: our bot's where it can be asked, else the list that fits any story. Never none
-//   storyAhead     one of the next episode's, for a show nobody's playing on yet: only read, nothing's written and our bot isn't asked. Answered there, it's in the game that starts (saidAhead)
-//   storyPage      the page: before it, yours to answer; once you've seen it, what everybody said and how it came out
-//   getAnswers     Ask ChatGPT, for everything still open or for one alone: our bot, or a link somebody carries themselves (landStory reads it home)
+// SPOILERS. No AI writes them. They come round by the show's rules and the episode's number (game/story-shapes.ts), from our own record as far as the episode before (story-past.ts), and none is about
+// somebody we chose: so nothing can be read into what's asked, or why now. One's never shown to anybody who hasn't seen that far.
+//
+//   ensureFive     an episode's questions, before anybody's up to it. At once, and never none
+//   storyAhead     one of the next episode's, for a show nobody's playing on yet: only read. Answered there, it's in the game that starts (saidAhead)
+//   storyPage      the page: before it, yours to answer; once you've seen it, what happened and who said so
+//   getAnswers     Ask ChatGPT, for everything still open or for one alone: our bot, or a link somebody carries themselves (landStory reads it home). What our own results say never gets that far: it's
+//                  answered as they come in (story-record.ts), so it's mostly a story's that are asked for
 //   sayIt          Ask the couch: what you saw, and the rest of the game's asked. settleAsk is the rule at work
 //   asksFor        "Rose is asking": what somebody's being asked, for Tonight
-//   runDueStory    the clock's: the next episode's five, written ahead
 //
 // Nothing here ever says what ChatGPT can or can't find: one it couldn't tell is simply still open.
 
 const LINK = "story";
-const LINK_FIVE = "story-five";
 /** How long our bot may take over an episode's, and over one alone. */
 const ALL_MS = 200_000;
 const ONE_MS = 110_000;
@@ -51,8 +52,8 @@ const MANY = 40;
 const OURS = "https://www.gameyourshow.com/r";
 
 /**
- * Whether our bot can be asked for these: it's there, and they haven't had their share of it today. Its allowance is one for the whole site, by the month (docs/HOSTING.md), and an episode's five
- * and its answers are the same for everybody on it, so this is a night's worth of different episodes. Past it: the list, and your own ChatGPT. STORY_BOT=off: never.
+ * Whether our bot can be asked for these: it's there, and they haven't had their share of it today. Its allowance is one for the whole site, by the month (docs/HOSTING.md), and an episode's
+ * answers are the same for everybody on it, so this is a night's worth of different episodes. Past it: your own ChatGPT. STORY_BOT=off: never.
  */
 const BOT_A_DAY = 15;
 async function botMay(bot?: string): Promise<boolean> {
@@ -75,12 +76,14 @@ interface Season {
   /** The last episode that's aired. */
   aired: number;
   episodes: number | null;
+  /** A sport's: its games are asked about their own way. */
+  sport: boolean;
 }
 async function seasonOf(seasonId: string): Promise<Season> {
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
   const [{ rows }, cast, schedules] = await Promise.all([
-    pool.query<{ name: string; listing: unknown; number: number; done: boolean; later: boolean; count: number | null }>(
-      `SELECT s.name, s.listing, ss.season_number AS number, ss.status = 'completed' AS done, ss.episode_count AS count,
+    pool.query<{ name: string; listing: unknown; number: number; done: boolean; later: boolean; count: number | null; sport: boolean }>(
+      `SELECT s.name, s.listing, s.kind = 'sport' AS sport, ss.season_number AS number, ss.status = 'completed' AS done, ss.episode_count AS count,
               EXISTS (SELECT 1 FROM show_seasons b WHERE b.show_id = ss.show_id AND b.season_number > ss.season_number AND b.premiere_date < now()) AS later
          FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1`,
       [seasonId]
@@ -92,7 +95,7 @@ async function seasonOf(seasonId: string): Promise<Season> {
   if (!s) throw new HttpError(404, "Season not found");
   const aired = latestAired(schedules.get(seasonId));
   return {
-    id: seasonId, show: askedAs(s), number: s.number, over: s.done || s.later, episodes: s.count,
+    id: seasonId, show: askedAs(s), number: s.number, over: s.done || s.later, episodes: s.count, sport: s.sport,
     cast: cast.rows.map((c) => ({ name: c.name, called: calledOf({ name: c.name, goesBy: c.goesBy }), said: !!c.goesBy })),
     aired: s.done ? Math.max(aired, s.count ?? 0) : aired,
   };
@@ -102,158 +105,99 @@ const laterOut = (s: Season, n: number) => s.over || s.aired > n;
 
 // ---------- an episode's five ----------
 
-type Written = { question: string; who: string | null; small: boolean };
-/** A question as ChatGPT sent it home, with the full stops its address couldn't carry put back in the names ("JD" is J.D., "Dr Cox" is Dr. Cox). */
-function named(q: string, cast: Season["cast"]): string {
-  const all = cast.flatMap((c) => [c.called, c.name, ...(/["“]([^"”]+)["”]/.exec(c.name)?.slice(1) ?? [])]);
-  const dotted = [...new Set(all.flatMap((n) => [n, ...n.replace(/["“”]/g, "").split(" ")]))].filter((n) => n.includes(".") && n.length > 2).sort((a, b) => b.length - a.length);
-  return dotted.reduce((t, n) => t.replace(new RegExp(`\\b${n.replace(/\./g, "").replace(/[^\w ]/g, "\\$&")}\\b(?!\\.)`, "g"), n), q);
-}
-/** Whose picture a question wears, by their name in the cast: by what they go by first. */
-function whoOf(q: string, s: Season): string | null {
-  const by = whoIn(q, s.cast.map((c) => c.called));
-  return by ? (s.cast.find((c) => c.called === by)?.name ?? null) : whoIn(q, s.cast.map((c) => c.name));
-}
-/** What came home as questions, kept to what we'd ask, each with whose picture it wears; the last two are the small ones. Null when fewer than three are any good. */
-function asFive(raw: unknown, s: Season): Written[] | null {
-  if (!Array.isArray(raw)) return null;
-  const good = raw.flatMap((x, i) => {
-    const q = typeof x === "string" ? askable(named(x, s.cast)) : null;
-    return q && !hateful(q) ? [{ question: q, who: whoOf(q, s), small: i >= raw.length - 2 }] : [];
-  });
-  const once = good.filter((x, i) => good.findIndex((y) => y.question.toLowerCase() === x.question.toLowerCase()) === i);
-  return once.length >= 3 ? once.slice(0, 5) : null;
-}
-/** The list that fits any story, dealt for this episode: the same every time. */
-const fromList = (s: Season, n: number, seed = "story"): Written[] =>
-  anyFive(s.cast.map((c) => c.called), randomFrom(`${seed}|${s.id}|${n}`)).map((x) => ({ ...x, who: s.cast.find((c) => c.called === x.who)?.name ?? null }));
+/** An episode's questions, as the show's rules and its number have them (game/story-shapes.ts): the same every time, and the same whatever's come after. `skip`: others, for somebody who asked. `book`:
+ *  a game that takes the book too. */
+const fiveFor = async (seasonId: string, n: number, o: { skip?: number; book?: boolean } = {}): Promise<Asked[]> => fiveOf(await pastThrough(seasonId, n - 1), n, o);
+/** Those, for a check of what they go by (scripts/dev-test/check-story-past.js) and of whether either answer's a habit (story-even.js). */
+export const listFor = fiveFor;
 
-async function keepFive(s: Season, n: number, five: Written[], source: "bot" | "link" | "list", o: { book: boolean; leagueId?: string; by?: string }): Promise<boolean> {
-  return tx(async (client) => {
-    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`story:${s.id}:${n}:${o.leagueId ?? ""}:${o.book}`]);
-    // Somebody's already said yes or no to what's there: it stays.
-    const { rows } = await client.query<{ id: string; said: boolean }>(
-      `SELECT q.id, EXISTS (SELECT 1 FROM game_answers a WHERE a.episode = $2 AND a.answer ? q.id::text) AS said FROM story_questions q
-        WHERE q.season_id = $1 AND q.episode_number = $2 AND q.dropped_at IS NULL AND q.league_id IS NOT DISTINCT FROM $3::uuid AND q.book = $4`,
-      [s.id, n, o.leagueId ?? null, o.book]
+const ADD = `INSERT INTO story_questions (season_id, episode_number, league_id, position, question, small, source, made_by, book, shape, options, about, points) VALUES ($1, $2, $3, $4, $5, $6, 'list', $7, $8, $9, $10, $11, $12)`;
+const added = (seasonId: string, n: number, position: number, q: Asked, o: { book: boolean; leagueId?: string; by?: string }) => [
+  seasonId, n, o.leagueId ?? null, position, q.question, !!q.small, o.by ?? null, o.book, q.shape, q.options && JSON.stringify(q.options), q.about && JSON.stringify(q.about), q.points,
+];
+/**
+ * An episode's questions, if it has none: worked out from what's been, at once. One set for everybody on that season. While nobody's answered any they keep up with the record: whoever went home last time
+ * comes off the wall of faces as soon as that's in, and somebody left hanging is asked about once it's been written.
+ */
+export async function ensureFive(seasonId: string, n: number, o: { book: boolean }): Promise<void> {
+  const s = await seasonOf(seasonId);
+  if (s.sport || (s.episodes !== null && n > s.episodes)) return;
+  /** What's there, and whether it's done with: somebody's answered one, or it was asked the way they used to be. */
+  const there = async (db: Pick<typeof pool, "query">) => {
+    const { rows } = await db.query<{ id: string; question: string; keys: string | null; fixed: boolean }>(
+      `SELECT q.id, q.question, (SELECT string_agg(x->>'key', '+' ORDER BY i) FROM jsonb_array_elements(q.options) WITH ORDINALITY y(x, i)) AS keys,
+              q.shape IS NULL OR EXISTS (SELECT 1 FROM game_answers a WHERE a.episode = $2 AND a.answer ? q.id::text) AS fixed
+         FROM story_questions q WHERE q.season_id = $1 AND q.episode_number = $2 AND q.book = $3 AND q.dropped_at IS NULL AND q.league_id IS NULL ORDER BY q.position`,
+      [seasonId, n, o.book]
     );
-    if (rows.some((r) => r.said) || (rows.length && source === "list")) return false;
-    await client.query("UPDATE story_questions SET dropped_at = now() WHERE id = ANY($1::uuid[])", [rows.map((r) => r.id)]);
-    for (const [i, q] of five.entries())
-      await client.query("INSERT INTO story_questions (season_id, episode_number, league_id, position, question, who, small, source, made_by, book) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)", [
-        s.id, n, o.leagueId ?? null, i + 1, q.question, q.who, q.small, source, o.by ?? null, o.book,
-      ]);
+    return rows;
+  };
+  const now = await there(pool);
+  if (now.some((x) => x.fixed)) return;
+  const five = await fiveFor(seasonId, n, { book: o.book });
+  const same = (rows: typeof now) => rows.length === five.length && rows.every((x, i) => x.question === five[i].question && (x.keys ?? "") === (five[i].options ?? []).map((k) => k.key).join("+"));
+  if (same(now)) return;
+  const put = await tx(async (client) => {
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`story:${seasonId}:${n}:${o.book}`]);
+    const rows = await there(client as never);
+    if (rows.some((x) => x.fixed) || same(rows)) return false;
+    await client.query("UPDATE story_questions SET dropped_at = now() WHERE id = ANY($1::uuid[])", [rows.map((x) => x.id)]);
+    for (const [i, q] of five.entries()) await client.query(ADD, added(seasonId, n, i + 1, q, o));
     return true;
   });
-}
-/** What this season's been asked in its last few episodes. */
-async function hadLately(seasonId: string, n: number): Promise<string[]> {
-  const { rows } = await pool.query<{ question: string }>("SELECT DISTINCT question FROM story_questions WHERE season_id = $1 AND episode_number BETWEEN $2 AND $3 AND dropped_at IS NULL", [seasonId, n - 3, n - 1]);
-  return rows.map((r) => r.question);
-}
-const fiveAsk = async (s: Season, n: number, withBook: boolean, origin: string, plain: boolean) => {
-  const book = makeFive({ rand: serverRand }) as Book;
-  const text = storyQuestion(book, { show: s.show, season: s.number, episode: n, aired: s.aired >= n, who: s.cast.slice(0, 12).map((c) => (c.said ? c.called : c.name)), book: withBook, had: await hadLately(s.id, n), origin, plain });
-  return { book, text };
-};
-
-/**
- * An episode's questions, if it has none: our bot writes them where it can be asked (`writing`: it is, now), else the list that fits any story. Never waits for the bot: it's asked once the
- * request has answered, and if it comes to nothing the list's go in. One at a time an episode, whoever wants them.
- */
-export async function ensureFive(seasonId: string, n: number, o: { book: boolean; bot?: string }): Promise<{ writing: boolean }> {
-  const { rows } = await pool.query<{ have: boolean; writing: boolean }>(
-    `SELECT EXISTS (SELECT 1 FROM story_questions WHERE season_id = $1 AND episode_number = $2 AND book = $3 AND dropped_at IS NULL AND league_id IS NULL) AS have,
-            COALESCE((SELECT writing_until > now() FROM story_sets WHERE season_id = $1 AND episode_number = $2 AND book = $3), false) AS writing`,
-    [seasonId, n, o.book]
-  );
-  if (rows[0].have || rows[0].writing) return { writing: rows[0].writing && !rows[0].have };
-  const s = await seasonOf(seasonId);
-  if (s.episodes !== null && n > s.episodes) return { writing: false };
-  if (!(await botMay(o.bot))) {
-    await keepFive(s, n, fromList(s, n), "list", { book: o.book });
-    return { writing: false };
-  }
-  const got = await pool.query(
-    `INSERT INTO story_sets (season_id, episode_number, book, writing_until) VALUES ($1, $2, $4, now() + $3 * interval '1 millisecond')
-     ON CONFLICT (season_id, episode_number, book) DO UPDATE SET writing_until = EXCLUDED.writing_until WHERE story_sets.writing_until IS NULL OR story_sets.writing_until < now() RETURNING 1`,
-    [seasonId, n, ONE_MS + 10_000, o.book]
-  );
-  if (got.rowCount) after(() => writeFive(s, n, o.book, o.bot));
-  return { writing: true };
-}
-async function writeFive(s: Season, n: number, withBook: boolean, bot?: string): Promise<void> {
-  let kept: Written[] | null = null;
-  try {
-    const { book, text } = await fiveAsk(s, n, withBook, OURS, true);
-    const { answer } = await askBot(text, { bot, budgetMs: ONE_MS, priority: "now", use: { feature: "story-five", seasonId: s.id, episode: n } });
-    const read = readAnswer(book, addressIn(answer, book.run)) as Read;
-    kept = read.ok ? asFive(read.episode.five, s) : null;
-    if (!kept) console.error(`[story] ${s.show} ${s.number}x${n}: its five weren't usable:`, answer.slice(0, 300));
-  } catch (e) {
-    console.error(`[story] ${s.show} ${s.number}x${n}: our bot couldn't write its five:`, e instanceof Error ? e.message : e);
-  }
-  await keepFive(s, n, kept ?? fromList(s, n), kept ? "bot" : "list", { book: withBook }).catch((e) => console.error("[story] keeping them:", e));
-  await pool.query("UPDATE story_sets SET writing_until = NULL, written_at = now() WHERE season_id = $1 AND episode_number = $2 AND book = $3", [s.id, n, withBook]).catch(() => undefined);
+  // (On a season that's been, its results may be in already: answered now, for whoever comes to have seen it.)
+  if (put) await settleByResults(seasonId, n);
 }
 /** The address in a reply, as our bot reads one: from the "?r=" of this ask on. */
 const addressIn = (said: string, run: string) => (said.includes(`?r=${run}`) ? said.slice(said.indexOf(`?r=${run}`)) : "");
 type Read = { ok: boolean; found: boolean; refused: string | null; episode: Record<string, unknown>; why?: Record<string, string> };
 
-/** One of the next episode's yes or no's, before there's a game to ask it in (a show's Games tab: src/new/show/us/play-here.tsx). */
+/** The first of the next episode's questions with a side to take in one tap, before there's a game to ask it in (a show's Games tab: src/new/show/us/play-here.tsx). */
 export interface StoryAhead {
   episode: number;
   question: string;
-  /** Whose picture it wears, by their name in the cast. */
-  who: string | null;
-  photo: string | null;
+  points: number;
+  options: ChoiceView[];
 }
 /**
- * What a story could be asked about the episode somebody's up to: one of that episode's five where they've been written, else of the list's, the same ones a game started now would have. Null for a
- * show that isn't a story, and once there's nothing left of the season to ask about. A read and no more: opening a tab writes nothing down and asks nobody.
+ * What could be asked about the episode somebody's up to: one of that episode's five where they've been kept, else of the same five a game started now would have. Null for a sport, and once there's
+ * nothing left of the season to ask about. A read and no more: opening a tab writes nothing down and asks nobody.
  */
 export async function storyAhead(user: SessionUser, seasonId: string): Promise<StoryAhead | null> {
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
-  if (!isStory((await seasonBlocks(seasonId, 1)).blocks)) return null;
   const [s, mark] = await Promise.all([seasonOf(seasonId), seenThrough(user.id, seasonId)]);
   const n = (Number.isFinite(mark) ? mark : s.aired) + 1;
-  if (s.episodes !== null && n > s.episodes) return null;
+  if (s.sport || (s.episodes !== null ? n > s.episodes : s.over && n > s.aired)) return null;
   const [{ rows }, { rows: cast }] = await Promise.all([
-    pool.query<Written>("SELECT question, who, small FROM story_questions WHERE season_id = $1 AND episode_number = $2 AND league_id IS NULL AND NOT book AND dropped_at IS NULL ORDER BY position, created_at, id", [seasonId, n]),
-    pool.query<{ name: string; photo: string | null }>("SELECT name, photo_url AS photo FROM season_cast WHERE season_id = $1", [seasonId]),
+    pool.query<Asked>("SELECT question, shape, options, points, small FROM story_questions WHERE season_id = $1 AND episode_number = $2 AND league_id IS NULL AND NOT book AND shape IS NOT NULL AND dropped_at IS NULL ORDER BY position, created_at, id", [seasonId, n]),
+    pool.query<{ id: string; name: string; goesBy: string | null; photo: string | null }>('SELECT id, name, goes_by AS "goesBy", photo_url AS photo FROM season_cast WHERE season_id = $1', [seasonId]),
   ]);
-  const five = (rows.length ? rows : fromList(s, n)).map((q) => ({ ...q, photo: publicMediaSrc(cast.find((c) => c.name === q.who)?.photo ?? null) || null }));
-  // One of the big ones, about somebody where one is: whether a door gets slammed is no way to be asked in.
-  const big = five.filter((x) => !x.small);
-  const q = big.find((x) => x.photo) ?? big[0] ?? five[0];
-  return q ? { episode: n, question: q.question, who: q.who, photo: q.photo } : null;
+  // (A wall of faces, or something as small as whether it rains, is no way to be asked in.)
+  const five = (rows.length ? rows : await fiveFor(seasonId, n)).filter((q) => !q.small && (q.options?.length ?? 2) <= 6);
+  const q = five.find((x) => x.shape === "few") ?? five.find((x) => x.shape === "team") ?? five.find((x) => x.shape === "sort") ?? five[0];
+  return q ? { episode: n, question: q.question, points: q.points ?? 1, options: choicesOf(q, cast) } : null;
 }
 /**
- * What somebody said to one of those, as an answer in the game they've just started: by its words, since it may not have been kept yet. Where nobody's written that episode's five, the list's go in
- * as this game's own, the ones they were shown, so what they answered is what it asks. {}: it asks others by now, and theirs isn't one of them.
+ * What somebody said to one of those, as an answer in the game they've just started: by its words, since it may not have been kept till now. {}: it asks others by now, and theirs isn't one of them.
  */
-export async function saidAhead(seasonId: string, leagueId: string, state: LeagueState, said: unknown): Promise<Record<string, "yes" | "no">> {
-  const given = new Map(Object.entries(said && typeof said === "object" ? said : {}).filter((x): x is [string, "yes" | "no"] => x[1] === "yes" || x[1] === "no"));
+export async function saidAhead(seasonId: string, leagueId: string, state: LeagueState, said: unknown): Promise<Record<string, string>> {
+  const given = new Map(Object.entries(said && typeof said === "object" ? said : {}).filter((x): x is [string, string] => typeof x[1] === "string"));
   const n = StateLogic.startEpisode(state) ?? 1;
-  const five = async () => (await storyKeyFor(state, leagueId, n - 1))?.get(n) ?? [];
-  let has = await five();
-  if (!has.length) {
-    const s = await seasonOf(seasonId);
-    await keepFive(s, n, fromList(s, n), "list", { book: takesBook(state), leagueId });
-    has = await five();
-  }
-  return Object.fromEntries(has.flatMap((q) => ((v) => (v ? [[q.id, v]] : []))(given.get(q.question ?? ""))));
+  await ensureFive(seasonId, n, { book: takesBook(state) });
+  const has = (await storyKeyFor(state, leagueId, n - 1))?.get(n) ?? [];
+  return Object.fromEntries(has.flatMap((q) => ((v) => (v && keysOf(q).includes(v) ? [[q.id, v]] : []))(given.get(q.question ?? ""))));
 }
 
-/** One of them somebody doesn't like, for another from the list, while nobody in the game's answered any. The rest of the season keeps the ones it has: these are this game's own from here. */
+/** One of them somebody doesn't like, for the next in the show's own turn, while nobody in the game's answered any. The rest of the season keeps the ones it has: these are this game's own from here. */
 export async function swapOne(user: SessionUser, seasonId: string, leagueId: unknown, id: unknown): Promise<void> {
   const { h, q: qn } = await storyGame(user, seasonId, leagueId);
   if (typeof id !== "string" || !isUuid(id)) throw new HttpError(400, "Which one?");
-  const [s, withBook] = [await seasonOf(seasonId), takesBook(h.state)];
+  const withBook = takesBook(h.state);
+  let swapped = 0;
   await tx(async (client) => {
     await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`story-swap:${h.game.leagueId}`]);
-    const { rows } = await client.query<{ n: number; small: boolean; own: boolean; question: string }>(
-      "SELECT episode_number AS n, small, league_id IS NOT NULL AS own, question FROM story_questions WHERE id = $1 AND season_id = $2 AND (league_id IS NULL OR league_id = $3) AND dropped_at IS NULL AND book = $4",
+    const { rows } = await client.query<{ n: number; own: boolean; question: string }>(
+      "SELECT episode_number AS n, league_id IS NOT NULL AS own, question FROM story_questions WHERE id = $1 AND season_id = $2 AND (league_id IS NULL OR league_id = $3) AND dropped_at IS NULL AND book = $4",
       [id, seasonId, h.game.leagueId, withBook]
     );
     const q = rows[0];
@@ -263,22 +207,20 @@ export async function swapOne(user: SessionUser, seasonId: string, leagueId: unk
     // This game's own, copied from everybody's the first time.
     if (!q.own)
       await client.query(
-        `INSERT INTO story_questions (season_id, episode_number, league_id, position, question, who, small, source, made_by, book)
-         SELECT season_id, episode_number, $3, position, question, who, small, source, $4, book FROM story_questions WHERE season_id = $1 AND episode_number = $2 AND league_id IS NULL AND dropped_at IS NULL AND book = $5`,
+        `INSERT INTO story_questions (season_id, episode_number, league_id, position, question, who, small, source, made_by, book, shape, options, about, points)
+         SELECT season_id, episode_number, $3, position, question, who, small, source, $4, book, shape, options, about, points FROM story_questions WHERE season_id = $1 AND episode_number = $2 AND league_id IS NULL AND dropped_at IS NULL AND book = $5`,
         [seasonId, q.n, h.game.leagueId, user.id, withBook]
       );
     const { rows: used } = await client.query<{ question: string }>("SELECT question FROM story_questions WHERE season_id = $1 AND episode_number = $2 AND (league_id IS NULL OR league_id = $3)", [seasonId, q.n, h.game.leagueId]);
     const had = new Set(used.map((u) => u.question));
-    // As many deals of the list as it takes to find one it hasn't had.
-    let next: Written | undefined;
-    for (let i = 0; i < 40 && !next; i++) next = fromList(s, q.n, `swap${i}|${id}`).find((x) => x.small === q.small && !had.has(x.question));
+    let next: Asked | undefined;
+    for (let i = 1; i < 12 && !next; i++) next = (await fiveFor(seasonId, q.n, { skip: i, book: withBook })).find((x) => !had.has(x.question));
     if (!next) throw new HttpError(409, "There isn't another to swap it for");
-    await client.query(
-      `WITH gone AS (UPDATE story_questions SET dropped_at = now() WHERE season_id = $1 AND episode_number = $2 AND league_id = $3 AND question = $4 AND dropped_at IS NULL RETURNING position)
-       INSERT INTO story_questions (season_id, episode_number, league_id, position, question, who, small, source, made_by, book) SELECT $1, $2, $3, position, $5, $6, $7, 'list', $8, $9 FROM gone`,
-      [seasonId, q.n, h.game.leagueId, q.question, next.question, next.who, next.small, user.id, withBook]
-    );
+    const { rows: gone } = await client.query<{ position: number }>("UPDATE story_questions SET dropped_at = now() WHERE season_id = $1 AND episode_number = $2 AND league_id = $3 AND question = $4 AND dropped_at IS NULL RETURNING position", [seasonId, q.n, h.game.leagueId, q.question]);
+    await client.query(ADD, added(seasonId, q.n, gone[0].position, next, { book: withBook, leagueId: h.game.leagueId, by: user.id }));
+    swapped = q.n;
   });
+  await settleByResults(seasonId, swapped);
 }
 
 // ---------- the page ----------
@@ -290,15 +232,15 @@ export interface StoryPerson {
   you: boolean;
 }
 export interface StoryPageItem extends SeeItem {
-  /** It, once it's been: "Did Dr. Cox call J.D. a girl's name?" */
+  /** It, once it's been: "Who went home?" */
   past: string;
-  /** Who said which, by player; only once you've seen it. */
-  yes: string[];
-  no: string[];
-  /** Your own, while it's yours to answer. */
-  mine: "yes" | "no" | null;
-  /** This game's people being asked, or asked, what they saw: `said` and `left` by account; what each said only once you have, or it's settled. `others`: everybody else's, where they broke a tie. */
-  asked: null | { by: string | null; you: Says | null; said: string[]; left: string[]; sides: Record<Says, string[]> | null; others: { yes: number; no: number } | null };
+  /** Who picked which, by the choice's key: players; only once you've seen it. */
+  picks: Record<string, string[]>;
+  /** Your own guess, the choice's key. */
+  mine: string | null;
+  /** This game's people being asked, or asked, what they saw: `said` and `left` by account; what each said only once you have, or it's settled (`sides`: an answer as it's kept, "unsure", each with who
+   *  said it). `others`: how many of everybody else said each, where they broke a tie. */
+  asked: null | { by: string | null; you: Says | null; said: string[]; left: string[]; sides: Record<Says, string[]> | null; others: Record<Says, number> | null };
   /** Our bot's being asked for this one alone. */
   asking: boolean;
 }
@@ -329,11 +271,12 @@ export interface StoryPage {
   saw: string[];
   /** Our bot can be asked: no sheet, they just come. */
   bot: boolean;
-  /** Our bot's writing them, or finding their answers, now. */
-  writing: boolean;
+  /** Our bot's finding their answers, now. */
   getting: boolean;
-  /** They've been asked for before: it's "again". */
+  /** Some of them are in, or they've been asked for: what's left is looked for one way or another. */
   got: boolean;
+  /** ChatGPT's been asked for them before: it's "again". */
+  asked: boolean;
   /** The episodes there's a page of these for, as far as you may look. */
   episodes: number[];
 }
@@ -382,9 +325,9 @@ export async function storyPage(user: SessionUser, seasonId: string, leagueId: u
   const upTo = Math.min(last, Math.max(start, (Number.isFinite(mark) ? mark : start - 1) + 1));
   const n = episodeIn === undefined || episodeIn === null || episodeIn === "" ? upTo : episodeOf(episodeIn);
   const seen = mark >= n;
-  // Up to it, and nobody's written them: they're written now (or the list's go in).
-  const making = n >= start && n <= last && mark >= n - 1 ? await ensureFive(seasonId, n, { book: withBook, bot: o.bot }) : { writing: false };
-  if (seen) await settleLate(id, seasonId, n);
+  // Up to it: they're there now.
+  if (n >= start && n <= last && mark >= n - 1) await ensureFive(seasonId, n, { book: withBook });
+  if (seen) await Promise.all([settleLate(id, seasonId, n), settleByResults(seasonId, n)]);
   const [g, accounts, set, asks, bot, eps, headers, schedules, given, own] = await Promise.all([
     gameQuestions(user, seasonId, id, n),
     accountsOf(id),
@@ -407,18 +350,26 @@ export async function storyPage(user: SessionUser, seasonId: string, leagueId: u
   const ep = schedules.get(seasonId)?.episodes.find((e) => e.number === n);
   const view = g.questions.find((x) => x.id === q.id && x.episode === n);
   const saw = seen ? await whoSaw(accounts.filter((a) => a.id !== user.id).map((a) => a.id), seasonId, n) : [];
-  const mine = (view?.mine && typeof view.mine === "object" ? view.mine : {}) as Record<string, "yes" | "no">;
-  const side = (qid: string, v: "yes" | "no") => (seen ? (view?.people ?? []).filter((p) => (p.answer as Record<string, string> | null)?.[qid] === v).map((p) => p.playerId) : []);
+  const mine = (view?.mine && typeof view.mine === "object" ? view.mine : {}) as Record<string, string>;
+  const picks = (qid: string) => {
+    const out: Record<string, string[]> = {};
+    for (const p of seen ? (view?.people ?? []) : []) {
+      const key = (p.answer as Record<string, string> | null)?.[qid];
+      if (key) (out[key] ??= []).push(p.playerId);
+    }
+    return out;
+  };
   const items: StoryPageItem[] = (view?.see ?? []).map((t) => {
     const a = asks.get(t.id);
     const says = a?.says ?? [];
     const you = says.find((x) => x.userId === user.id)?.says ?? null;
-    const of = (v: Says) => says.filter((x) => x.says === v).map((x) => x.userId);
+    const sides: Record<Says, string[]> = {};
+    for (const x of says) (sides[x.says] ??= []).push(x.userId);
     return {
-      ...t, past: pastOf(t.question), mine: mine[t.id] ?? null, yes: side(t.id, "yes"), no: side(t.id, "no"), asking: !!a?.asking,
+      ...t, past: pastOf(t.question), mine: mine[t.id] ?? null, picks: picks(t.id), asking: !!a?.asking,
       asked: !a?.asked
         ? null
-        : { by: a.by, you, said: says.map((x) => x.userId), left: a.answer ? [] : saw.filter((x) => !says.some((y) => y.userId === x)), sides: you || a.answer ? { yes: of("yes"), no: of("no"), unsure: of("unsure") } : null, others: a.how === "everyone" ? a.others : null },
+        : { by: a.by, you, said: says.map((x) => x.userId), left: a.answer ? [] : saw.filter((x) => !says.some((y) => y.userId === x)), sides: you || a.answer ? sides : null, others: a.how === "everyone" ? tally(a.others) : null },
     };
   });
   const all = view?.see ?? [];
@@ -428,7 +379,7 @@ export async function storyPage(user: SessionUser, seasonId: string, leagueId: u
     book: withBook, you: !h.readOnly, episode: n, moment: seen ? "after" : mark < n - 1 ? "behind" : "before", points: q.points, items,
     people: (view?.people.length ? view.people : seatsOf(h)).map((p) => ({ playerId: p.playerId, userId: p.userId, name: p.name, you: p.you })),
     accounts: Object.fromEntries(accounts.map((a) => [a.id, a.name])),
-    bot, writing: making.writing && !items.length, getting: !!set.rows[0]?.getting, got: !!set.rows[0]?.got || items.some((t) => !!t.answer),
+    bot, getting: !!set.rows[0]?.getting, got: !!set.rows[0]?.got || items.some((t) => !!t.right), asked: !!set.rows[0]?.got,
     episodes: eps.rows.map((r) => r.n).filter((x) => x >= start && x <= last && x <= upTo),
   };
 }
@@ -440,12 +391,14 @@ interface AskRow {
   asked: boolean;
   by: string | null;
   at: Date | null;
-  answer: "yes" | "no" | "none" | null;
+  answer: string | null;
   how: "couch" | "everyone" | "gpt" | null;
   asking: boolean;
   says: { userId: string; says: Says }[];
-  others: { yes: number; no: number };
+  /** What everybody else who was sure said. */
+  others: Says[];
 }
+const tally = (says: Says[]) => says.reduce<Record<Says, number>>((m, x) => ((m[x] = (m[x] ?? 0) + 1), m), {});
 /** What this game's people have been asked about an episode, and what each has said. */
 async function asksOn(leagueId: string, seasonId: string, n: number): Promise<Map<string, AskRow>> {
   const { rows } = await pool.query<{ id: string; row: boolean; asked_by: string | null; asked_at: Date | null; answer: AskRow["answer"]; how: AskRow["how"]; asking: boolean; says: { userId: string; says: Says; here: boolean }[] | null }>(
@@ -459,9 +412,8 @@ async function asksOn(leagueId: string, seasonId: string, n: number): Promise<Ma
   return new Map(
     rows.map((r) => {
       const all = r.says ?? [];
-      const others = all.filter((x) => !x.here);
-      const count = (v: Says) => others.filter((x) => x.says === v).length;
-      return [r.id, { asked: r.row && r.how !== "gpt", by: r.asked_by, at: r.asked_at, answer: r.answer, how: r.how, asking: r.asking, says: all.filter((x) => x.here), others: { yes: count("yes"), no: count("no") } }];
+      const others = all.filter((x) => !x.here && x.says !== UNSURE).map((x) => x.says);
+      return [r.id, { asked: r.row && r.how !== "gpt", by: r.asked_by, at: r.asked_at, answer: r.answer, how: r.how, asking: r.asking, says: all.filter((x) => x.here), others }];
     })
   );
 }
@@ -470,16 +422,16 @@ async function asksOn(leagueId: string, seasonId: string, n: number): Promise<Ma
 async function settleAsk(leagueId: string, seasonId: string, n: number, questionId: string): Promise<void> {
   const row = (await asksOn(leagueId, seasonId, n)).get(questionId);
   if (!row?.asked) return;
-  const count = (v: Says) => row.says.filter((x) => x.says === v).length;
+  const sure = row.says.filter((x) => x.says !== UNSURE).map((x) => x.says);
   const accounts = (await accountsOf(leagueId)).map((a) => a.id);
   let to: ReturnType<typeof settleOne>;
   if (accounts.length > MANY) {
-    const most = crowdSays(count("yes"), count("no"));
+    const most = crowdSays(sure);
     to = most ? { answer: most, how: "couch" } : null;
   } else {
     const waited = !!row.at && Date.now() - new Date(row.at).getTime() > WAIT_MS;
     const left = waited ? 0 : (await whoSaw(accounts, seasonId, n)).filter((id) => !row.says.some((x) => x.userId === id)).length;
-    to = settleOne({ yes: count("yes"), no: count("no"), unsure: count("unsure"), left, others: row.others });
+    to = settleOne({ says: sure, unsure: row.says.length - sure.length, left, others: row.others });
   }
   await pool.query(
     `UPDATE story_asks SET answer = $3, how = $4, why = NULL, settled_at = CASE WHEN $3::text IS NULL THEN NULL ELSE now() END
@@ -497,19 +449,28 @@ async function settleLate(leagueId: string, seasonId: string, n: number): Promis
   for (const r of rows) await settleAsk(leagueId, seasonId, n, r.id);
 }
 
-/** What somebody who's seen it saw, for one or for several at once ({ [id]: yes | no | unsure }): kept as theirs, the rest of the game's people asked, and settled where that settles it. */
+/** What somebody who's seen it saw, for one or for several at once ({ [id]: "unsure", or the choices it was, by key: more than one where two did it, none where nobody did }): kept as theirs, the rest of the game's people asked, and settled where that settles it. */
 export async function sayIt(user: SessionUser, seasonId: string, leagueId: unknown, episodeIn: unknown, raw: unknown): Promise<void> {
   const { h } = await storyGame(user, seasonId, leagueId);
   const n = episodeOf(episodeIn);
   await mustHaveSeen(user, h, seasonId, n);
-  const says = Object.entries((raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>).filter((x): x is [string, Says] => isUuid(x[0]) && (x[1] === "yes" || x[1] === "no" || x[1] === "unsure"));
-  if (!says.length || says.length > 20) throw new HttpError(400, "Yes, no, or not sure");
-  const { rows } = await pool.query<{ id: string }>("SELECT id FROM story_questions WHERE id = ANY($1::uuid[]) AND season_id = $2 AND episode_number = $3 AND dropped_at IS NULL AND (league_id IS NULL OR league_id = $4)", [
-    says.map(([id]) => id), seasonId, n, h.game.leagueId,
+  const given = Object.entries((raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>).filter(([id]) => isUuid(id));
+  if (!given.length || given.length > 20) throw new HttpError(400, "What did you see?");
+  const { rows } = await pool.query<{ id: string; options: Asked["options"] }>("SELECT id, options FROM story_questions WHERE id = ANY($1::uuid[]) AND season_id = $2 AND episode_number = $3 AND dropped_at IS NULL AND (league_id IS NULL OR league_id = $4)", [
+    given.map(([id]) => id), seasonId, n, h.game.leagueId,
   ]);
-  const here = new Set(rows.map((r) => r.id));
-  const mine = says.filter(([id]) => here.has(id));
-  if (!mine.length) throw new HttpError(404, "That one's gone");
+  const here = new Map(rows.map((r) => [r.id, r]));
+  if (!given.some(([id]) => here.has(id))) throw new HttpError(404, "That one's gone");
+  const mine = given.flatMap(([id, v]): [string, Says][] => {
+    const q = here.get(id);
+    if (!q) return [];
+    if (v === UNSURE) return [[id, UNSURE]];
+    // In the choices' own order, so two people who saw the same two things said the same. Yes or no is one of them.
+    const all = keysOf(q);
+    const picked = Array.isArray(v) ? all.filter((k) => v.includes(k)) : typeof v === "string" && all.includes(v) ? [v] : null;
+    if (!picked || (Array.isArray(v) && picked.length !== new Set(v).size) || (!q.options && picked.length !== 1)) throw new HttpError(400, "One of its own choices, or not sure");
+    return [[id, packed(picked)]];
+  });
   /** The ones this asks the rest of the game about: nobody had. */
   const asked: string[] = [];
   await tx(async (client) => {
@@ -546,12 +507,11 @@ async function settleEverywhere(seasonId: string, n: number, id: string, userId:
     [id, userId]
   );
   for (const r of rows) await settleAsk(r.league_id, seasonId, n, id);
-  const { rows: all } = await pool.query<{ yes: number; no: number }>(
-    `SELECT count(*) FILTER (WHERE s.says = 'yes')::int AS yes, count(*) FILTER (WHERE s.says = 'no')::int AS no
-       FROM story_says s JOIN story_questions q ON q.id = s.question_id AND q.league_id IS NULL WHERE s.question_id = $1`,
+  const { rows: all } = await pool.query<{ says: Says }>(
+    `SELECT s.says FROM story_says s JOIN story_questions q ON q.id = s.question_id AND q.league_id IS NULL WHERE s.question_id = $1 AND s.says <> 'unsure'`,
     [id]
   );
-  const most = crowdSays(all[0]?.yes ?? 0, all[0]?.no ?? 0);
+  const most = crowdSays(all.map((x) => x.says));
   if (most)
     await pool.query("UPDATE story_questions SET answer = $2, why = CASE WHEN answer = $2 THEN why END, settled_by = 'people', settled_at = now() WHERE id = $1 AND answer IS DISTINCT FROM $2", [id, most]);
 }
@@ -564,14 +524,18 @@ export interface StoryAsk {
   /** "Did Turk ask for food?" */
   past: string;
   photo: string | null;
+  /** The choices there are. */
+  choices: ChoiceView[];
+  /** More than one of them can be so: two went home. */
+  many: boolean;
   /** Who's asking. */
   by: { id: string; name: string } | null;
 }
 /** What somebody's being asked about a season, as far as they've seen: "Rose is asking". The oldest first, a few at most. */
 export async function asksFor(user: SessionUser, seasonId: string): Promise<StoryAsk[]> {
   if (!isUuid(seasonId)) return [];
-  const { rows } = await pool.query<{ league_id: string; game: string; n: number; id: string; question: string; photo: string | null; by_id: string | null; by_name: string | null }>(
-    `SELECT a.league_id, l.name AS game, q.episode_number AS n, q.id, q.question, c.photo_url AS photo, u.id AS by_id, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS by_name
+  const { rows } = await pool.query<{ league_id: string; game: string; n: number; id: string; question: string; options: Asked["options"]; photo: string | null; by_id: string | null; by_name: string | null }>(
+    `SELECT a.league_id, l.name AS game, q.episode_number AS n, q.id, q.question, q.options, c.photo_url AS photo, u.id AS by_id, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS by_name
        FROM story_asks a JOIN story_questions q ON q.id = a.question_id JOIN leagues l ON l.id = a.league_id AND l.deleted_at IS NULL
        JOIN league_memberships m ON m.league_id = a.league_id AND m.user_id = $1
        LEFT JOIN "user" u ON u.id = a.asked_by LEFT JOIN season_cast c ON c.season_id = q.season_id AND c.name = q.who
@@ -580,30 +544,33 @@ export async function asksFor(user: SessionUser, seasonId: string): Promise<Stor
     [user.id, seasonId]
   );
   if (!rows.length) return [];
-  const mark = await seenThrough(user.id, seasonId);
+  const [mark, { rows: cast }] = await Promise.all([
+    seenThrough(user.id, seasonId),
+    pool.query<{ id: string; name: string; goesBy: string | null; photo: string | null }>('SELECT id, name, goes_by AS "goesBy", photo_url AS photo FROM season_cast WHERE season_id = $1', [seasonId]),
+  ]);
   return rows
     .filter((r) => r.n <= mark)
     .slice(0, 5)
-    .map((r) => ({ leagueId: r.league_id, game: r.game, episode: r.n, id: r.id, past: pastOf(r.question), photo: publicMediaSrc(r.photo) || null, by: r.by_id ? { id: r.by_id, name: r.by_name ?? "Someone" } : null }));
+    .map((r) => ({ leagueId: r.league_id, game: r.game, episode: r.n, id: r.id, past: pastOf(r.question), photo: publicMediaSrc(r.photo) || null, choices: choicesOf(r, cast), many: !!r.options, by: r.by_id ? { id: r.by_id, name: r.by_name ?? "Someone" } : null }));
 }
 
 // ---------- ask ChatGPT ----------
 
-type ToAsk = { id: string; text: string; shared: boolean };
+type ToAsk = { id: string; text: string; shared: boolean; /** By name, where it's one of several. */ options: { key: string; label: string }[] | null };
 /** What's still open of an episode in a game, or the one tapped into (open or not). */
 async function toAsk(leagueId: string, seasonId: string, n: number, withBook: boolean, one: string | null): Promise<ToAsk[]> {
-  const { rows } = await pool.query<{ id: string; question: string; own: boolean; answer: string | null; word: string | null }>(
-    `SELECT q.id, q.question, q.league_id IS NOT NULL AS own, q.answer, a.answer AS word
+  const { rows } = await pool.query<{ id: string; question: string; options: Asked["options"]; own: boolean; answer: string | null; word: string | null }>(
+    `SELECT q.id, q.question, q.options, q.league_id IS NOT NULL AS own, q.answer, a.answer AS word
        FROM story_questions q LEFT JOIN story_asks a ON a.question_id = q.id AND a.league_id = $1
       WHERE q.season_id = $2 AND q.episode_number = $3 AND q.dropped_at IS NULL AND (q.league_id IS NULL OR q.league_id = $1) AND q.book = $4 ORDER BY q.position`,
     [leagueId, seasonId, n, withBook]
   );
   const own = rows.some((r) => r.own);
   const open = (r: (typeof rows)[number]) => (r.word ? r.word === "none" : !r.answer);
-  return rows.filter((r) => r.own === own && (one ? r.id === one : open(r))).map((r) => ({ id: r.id, text: r.question, shared: !r.own }));
+  return rows.filter((r) => r.own === own && (one ? r.id === one : open(r))).map((r) => ({ id: r.id, text: r.question, shared: !r.own, options: r.options?.map((x) => ({ key: x.key, label: x.who?.length === 1 ? x.who[0] : x.label })) ?? null }));
 }
 const bookFor = (s: Season, n: number, items: ToAsk[], one: string | null) =>
-  (one ? makeOne({ item: items[0], rand: serverRand }) : (makeSee as unknown as (o: { items: ToAsk[]; why: boolean; rand: () => number }) => unknown)({ items, why: !laterOut(s, n), rand: serverRand })) as Book;
+  (one && !items[0].options ? makeOne({ item: items[0], rand: serverRand }) : (makeSee as unknown as (o: { items: ToAsk[]; why: boolean; rand: () => number }) => unknown)({ items, why: !one && !laterOut(s, n), rand: serverRand })) as Book;
 
 /**
  * Ask ChatGPT, for everything still open or for one alone. `way` "bot": ours, asked once this has answered (the page watches for them); else a link of its own for whoever asked to carry
@@ -613,6 +580,7 @@ export async function getAnswers(user: SessionUser, seasonId: string, leagueId: 
   const { h } = await storyGame(user, seasonId, leagueId);
   const n = episodeOf(episodeIn);
   await mustHaveSeen(user, h, seasonId, n);
+  await settleByResults(seasonId, n);
   const one = typeof o.one === "string" && isUuid(o.one) ? o.one : null;
   const withBook = takesBook(h.state);
   const [s, items] = await Promise.all([seasonOf(seasonId), toAsk(h.game.leagueId, seasonId, n, withBook, one)]);
@@ -664,8 +632,14 @@ async function botAnswers(s: Season, n: number, withBook: boolean, leagueId: str
     ).catch(() => undefined);
   }
 }
-type Answered = { id: string; answer: "yes" | "no"; why: string | null };
-const answersOf = (read: Pick<Read, "episode" | "why">): Answered[] => Object.entries(read.episode).flatMap(([id, v]) => (v === "yes" || v === "no" ? [{ id, answer: v, why: read.why?.[id] ?? null }] : []));
+type Answered = { id: string; answer: string; why: string | null };
+const answersOf = (read: Pick<Read, "episode" | "why">): Answered[] => Object.entries(read.episode).flatMap(([id, v]) => (typeof v === "string" && v !== "unknown" ? [{ id, answer: v, why: read.why?.[id] ?? null }] : []));
+/** A question or a why with the full stops its address couldn't carry put back in the names ("JD" is J.D., "Dr Cox" is Dr. Cox). */
+function named(q: string, cast: Season["cast"]): string {
+  const all = cast.flatMap((c) => [c.called, c.name, ...(/["“]([^"”]+)["”]/.exec(c.name)?.slice(1) ?? [])]);
+  const dotted = [...new Set(all.flatMap((n) => [n, ...n.replace(/["“”]/g, "").split(" ")]))].filter((n) => n.includes(".") && n.length > 2).sort((a, b) => b.length - a.length);
+  return dotted.reduce((t, n) => t.replace(new RegExp(`\\b${n.replace(/\./g, "").replace(/[^\w ]/g, "\\$&")}\\b(?!\\.)`, "g"), n), q);
+}
 /** A few words of why as we show them: the names' full stops back, a capital first; nothing at all where they're not fit to show. */
 function clip(why: string | null, s: Season): string | null {
   const w = why ? named(why, s.cast).replace(/\s+/g, " ").trim().slice(0, 110) : "";
@@ -698,26 +672,19 @@ export async function pasteStory(user: SessionUser, run: unknown, text: unknown)
   if (out.ask && out.state === "in") await landStory(out.ask);
 }
 
-export const isStoryAsk = (ask: Pick<Ask, "kind">) => ask.kind === LINK || ask.kind === LINK_FIVE;
+export const isStoryAsk = (ask: Pick<Ask, "kind">) => ask.kind === LINK;
 /** Where whoever asked goes back to. */
 export const storyAt = (ask: Ask) => {
   const game = (ask.about as { league?: string } | null)?.league ?? "";
   return `/show/${ask.seasonId}/game/${game}?page=story&season=${ask.seasonId}&game=${game}&ep=${ask.episode}`;
 };
 /**
- * An address ChatGPT wrote for somebody, home (src/app/r/route.ts): this game's word on each it answered, and everybody's once a second person's agrees and nobody's says otherwise. The
- * questions it wrote: this game's own.
+ * An address ChatGPT wrote for somebody, home (src/app/r/route.ts): this game's word on each it answered, and everybody's once a second person's agrees and nobody's says otherwise.
  */
 export async function landStory(ask: Ask): Promise<void> {
-  const about = ask.about as { league?: string; book?: boolean } | null;
+  const about = ask.about as { league?: string } | null;
   if (!about?.league || !ask.answer) return;
   const s = await seasonOf(ask.seasonId);
-  if (ask.kind === LINK_FIVE) {
-    const mine = asFive((ask.answer.episode as { five?: unknown }).five, s);
-    if (!mine) throw new HttpError(422, "Those weren't questions we could ask");
-    await keepFive(s, ask.episode, mine, "link", { book: about.book === true, leagueId: about.league, by: ask.userId ?? undefined });
-    return;
-  }
   for (const x of answersOf({ episode: ask.answer.episode, why: (ask.answer as { why?: Record<string, string> }).why })) {
     await linkWord(about.league, x, ask.userId, s);
     await pool.query(
@@ -728,56 +695,4 @@ export async function landStory(ask: Ask): Promise<void> {
       [x.id, x.answer, clip(x.why, s)]
     );
   }
-}
-
-/** ChatGPT's own five, by somebody's link: this game's in place of everybody's, while nobody in it has answered. */
-export async function fiveByLink(user: SessionUser, seasonId: string, leagueId: unknown, episodeIn: unknown, origin: string): Promise<{ run: string; code: string }> {
-  const { h } = await storyGame(user, seasonId, leagueId);
-  const n = episodeOf(episodeIn);
-  const { book, text } = await fiveAsk(await seasonOf(seasonId), n, takesBook(h.state), `${origin}/r`, false);
-  const code = await saveBrief(text, user.id);
-  await createAsk({ kind: LINK_FIVE, seasonId, episode: n, userId: user.id, book: { ...book, ask: { league: h.game.leagueId, book: takesBook(h.state) } }, keys: ["five"], briefCode: code, promptChars: text.length, use: { feature: "story-five", leagueId: h.game.leagueId } });
-  return { run: book.run, code };
-}
-
-// ---------- the clock's ----------
-
-/** The games that ask these and are still going, by season: where they start and end, and how far each of their people is. */
-async function seasonsOn(): Promise<{ seasonId: string; book: boolean; from: number; to: number | null; marks: number[] }[]> {
-  const { rows } = await pool.query<{ season_id: string; state: LeagueState; users: string[] }>(
-    `SELECT ss.id AS season_id, l.state, ARRAY(SELECT m.user_id FROM league_memberships m WHERE m.league_id = l.id) AS users
-       FROM leagues l ${LEAGUE_SEASON_JOIN}
-      WHERE l.deleted_at IS NULL AND (l.settings->'questions' @> '[{"answer":"see"}]'::jsonb OR l.settings->'game'->'ask' @> '[{"answer":"see"}]'::jsonb) LIMIT 300`
-  );
-  // (Those with the book and those without are asked apart.)
-  const by = new Map<string, { from: number; to: number | null; users: Set<string> }>();
-  for (const r of rows) {
-    const from = StateLogic.startEpisode(r.state) ?? 1;
-    const to = StateLogic.endEpisode(r.state);
-    const key = `${r.season_id}|${takesBook(r.state)}`;
-    const g = by.get(key) ?? { from, to, users: new Set<string>() };
-    g.from = Math.min(g.from, from);
-    g.to = g.to === null || to === null ? null : Math.max(g.to, to);
-    r.users.slice(0, MANY).forEach((u) => g.users.add(u));
-    by.set(key, g);
-  }
-  return Promise.all(
-    [...by].map(async ([key, g]) => {
-      const [seasonId, book] = key.split("|");
-      return { seasonId, book: book === "true", from: g.from, to: g.to, marks: await Promise.all([...g.users].map((u) => seenThrough(u, seasonId))) };
-    })
-  );
-}
-/** The next episode somebody's up to with nothing asked about it yet, for our bot's clock (cron/bot-research): written now. */
-export async function runDueStory(o: { bot?: string } = {}): Promise<{ seasonId: string; episode: number } | null> {
-  for (const g of await seasonsOn()) {
-    const next = [...new Set(g.marks.map((m) => Math.max(g.from, (Number.isFinite(m) ? m : g.from - 1) + 1)))].filter((n) => g.to === null || n <= g.to).sort((a, b) => a - b);
-    for (const n of next.slice(0, 6)) {
-      const { rows } = await pool.query("SELECT 1 FROM story_questions WHERE season_id = $1 AND episode_number = $2 AND book = $3 AND dropped_at IS NULL AND league_id IS NULL LIMIT 1", [g.seasonId, n, g.book]);
-      if (rows.length) continue;
-      await ensureFive(g.seasonId, n, { book: g.book, bot: o.bot });
-      return { seasonId: g.seasonId, episode: n };
-    }
-  }
-  return null;
 }

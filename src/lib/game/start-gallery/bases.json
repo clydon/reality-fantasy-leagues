@@ -803,8 +803,9 @@
   {
    "id": "see",
    "cat": "predict",
-   "name": "Will we see it?",
+   "name": "What happens next?",
    "aka": [
+    "will we see it",
     "what will happen",
     "whatll happen",
     "will it happen",
@@ -812,12 +813,12 @@
     "story predictions",
     "guess what happens"
    ],
-   "plain": "5 yes or no's before each episode",
-   "line": "Yes or no to five things that might happen.",
-   "about": "Before each episode, yes or no to five things that might happen in it: somebody loses their temper, somebody drinks coffee. A point for each one you get right.",
+   "plain": "5 questions before each episode",
+   "line": "Five guesses at what happens.",
+   "about": "Before each episode, five questions about it: which team wins, who goes home, whether anybody falls out. Everybody it could be is a choice, and the harder one is to guess, the more it’s worth.",
    "effort": "5 guesses an episode",
    "len": "Season",
-   "ref": "PLAN-story-games.md: a story's own, first on a scripted show",
+   "ref": "PLAN-story-games.md: any show's, first on a scripted one",
    "spec": {
     "get": {
      "by": "none"
@@ -831,7 +832,7 @@
     "ask": [
      {
       "id": "see",
-      "ask": "Will we see it?",
+      "ask": "What happens next?",
       "answer": "see",
       "points": 1,
       "asked": "each",

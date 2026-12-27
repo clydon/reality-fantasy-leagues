@@ -19,7 +19,6 @@ import { lookUpsPlan, runDueLookUp } from "@/lib/server/watched-results";
 import { ownLooksNextAt, runDueOwnLook } from "@/lib/server/own-looks";
 import { madeAhead } from "@/lib/server/cards-warm-start";
 import { warmWalls } from "@/lib/server/what-ifs";
-import { runDueStory } from "@/lib/server/story";
 
 // The bot research clock (db/bot-research.js): the ask-AI bot's VM calls this, and each call runs at most
 // one due run. Vercel's own cron can't run minutes after an episode airs on this plan, and the VM is up
@@ -119,13 +118,11 @@ export const POST = apiRoute(async (req) => {
   // A look-up can bring a run with it (its answer split a result: the tie-break is an hour on), so what's scheduled is planned again after one.
   const research = lookUp ? (await planRuns(pool, { now })).next : out.next;
   const next = nextOf(now, research, await fixesNextAt(), await fillsNextAt(), await catchUpsNextAt(), await recapsNextAt(now), (await lookUpsPlan(now)).next, await goesByNextAt(), await ownLooksNextAt(now));
-  // "Will we see it?" (story.ts): the next episode's five, for whoever's up to one with none, written after this answer's sent. A few seconds' ask, and it never comes before research.
-  const story = await runDueStory({ bot }).catch((e) => (console.error("[story] the clock:", e), null));
   const listings = !out.job && !lookUp && (await listingsDue());
   if (listings) after(() => refreshListings(base, { how: "clock" }).catch((e) => console.error("[listings] the daily run:", e)));
   // Shows set to move along by themselves (keep-up.ts): marks moved for everyone, so a couch sees each other where they are.
   after(() => advanceAllAuto().catch((e) => console.error("[keep-up] auto:", e)));
   // The wall's replays for what's being watched here (what-ifs.ts), where they're made ahead: results in since, a mark moved on.
   if (madeAhead()) after(() => warmWalls().catch((e) => console.error("[what-ifs] making them ahead:", e)));
-  return NextResponse.json({ ...out, ...lookUp, next, fix, fill, catchup, recaps, names, own, listings, story });
+  return NextResponse.json({ ...out, ...lookUp, next, fix, fill, catchup, recaps, names, own, listings });
 });

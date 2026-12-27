@@ -26,7 +26,9 @@ export interface StoryCounts {
 const MOST = 99;
 
 async function readCounts(user: SessionUser, seasonId: string, couchId: string | null): Promise<StoryCounts> {
-  const [seen, book] = await Promise.all([seenThrough(user.id, seasonId), seasonBook(seasonId, Infinity)]);
+  // (What there is to count is told as far as they've seen, like the rest of the rules: something the show springs later is no news of theirs yet.)
+  const seen = await seenThrough(user.id, seasonId);
+  const book = await seasonBook(seasonId, seen);
   const watch = watchOf(book.blocks);
   if (!watch.length) return { watch, mine: [], couch: [], people: 0 };
   const { rows } = await pool.query<{ ep: number; what: string; who: string; user_id: string; n: number }>(

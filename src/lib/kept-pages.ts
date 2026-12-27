@@ -20,7 +20,8 @@ export const PAGE_READS: Readonly<Record<string, number>> = {
   episodes: 1,
   // 2: who's won each of a season's games, by the one rule (whos-won.ts), in place of your record and the kinds.
   archive: 2,
-  answers: 2,
+  // 3: an episode's questions have choices of their own, and more than one of them can be right (story-shapes.ts).
+  answers: 3,
   // 2: a game that replaces as you go has no week, and somebody's turn to pick in its place (pick-view.ts). 3: and who goes first there.
   waivers: 3,
   // "If you like" over the games (likes.ts).

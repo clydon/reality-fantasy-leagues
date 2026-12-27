@@ -18,7 +18,7 @@ import { saidAhead } from "./story";
 //
 //   { people: ["Fraser"] }                 a pick for the first episode; or a whole team anybody can share, whose first ones start
 //   { answers: { winner: "Fraser" } }      a game of questions: what's answered of its first ones
-//   { answers: { see: { "Does Snape lie?": "yes" } } }   a story's yes or no's, by their words: they've no ids till the game's made
+//   { answers: { see: { "Does Snape lie?": "yes" } } }   an episode's questions, by their words: they've no ids till the game's made
 //
 // The people are named as the season names them (season_cast.name): the league's own ids don't exist until it's made.
 

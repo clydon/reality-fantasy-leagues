@@ -745,7 +745,7 @@
         },
         {
           "id": "what.see",
-          "what": "What might happen in an episode of a story: a few yes or no's",
+          "what": "What happens in an episode: five questions",
           "spec": {
             "get": {
               "by": "none"
@@ -759,7 +759,7 @@
             "ask": [
               {
                 "id": "see",
-                "ask": "Will we see it?",
+                "ask": "What happens next?",
                 "answer": "see",
                 "points": 1,
                 "asked": "each",
@@ -1267,7 +1267,7 @@
         },
         {
           "id": "settle.see",
-          "what": "Each of a story's yes or no's by its own answer (ChatGPT's, or whoever watched)",
+          "what": "Each of an episode's questions by its own answer (our results', ChatGPT's, or whoever watched)",
           "spec": {
             "get": {
               "by": "none"
@@ -1281,7 +1281,7 @@
             "ask": [
               {
                 "id": "see",
-                "ask": "Will we see it?",
+                "ask": "What happens next?",
                 "answer": "see",
                 "points": 1,
                 "asked": "each",
@@ -2395,7 +2395,7 @@
         "ask": [
           {
             "id": "see",
-            "ask": "Will we see it?",
+            "ask": "What happens next?",
             "answer": "see",
             "points": 1,
             "asked": "each",
@@ -2433,7 +2433,7 @@
         "ask": [
           {
             "id": "see",
-            "ask": "Will we see it?",
+            "ask": "What happens next?",
             "answer": "see",
             "points": 1,
             "asked": "each",

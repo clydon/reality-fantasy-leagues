@@ -5,7 +5,7 @@ import { epName } from "@/lib/game/show-words";
 import type { ShowData } from "../../screens/show-space";
 import { openStory } from "./open";
 
-// "Did we see it?" on Tonight (docs/PLAN-story-games.md): the episode's been watched and nobody's asked yet what happened in it. The reveal's own end offers the answers; this is for whoever
+// "What happened in Episode 4" on Tonight (docs/PLAN-story-games.md): the episode's been watched and nobody's asked yet what happened in it. The reveal's own end offers the answers; this is for whoever
 // went by it, a row beside what else there is to do, one a game, and gone as soon as any of them are in.
 
 export function StoryGet({ show }: { show: ShowData }) {
@@ -26,7 +26,7 @@ export function StoryGet({ show }: { show: ShowData }) {
           </span>
           <span className="min-w-0 flex-1">
             <b className="block text-pretty text-row font-bold">Get {epName(show.words, g.toGet!.episode, "long")}’s answers</b>
-            <small className="block text-pretty text-detail text-muted-foreground">{games.length > 1 ? g.name : "Did we see it?"}</small>
+            <small className="block text-pretty text-detail text-muted-foreground">{games.length > 1 ? g.name : "What happened, and who guessed it"}</small>
           </span>
         </button>
       ))}

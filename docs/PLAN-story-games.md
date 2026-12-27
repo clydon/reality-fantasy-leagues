@@ -1,5 +1,7 @@
 # Games for a story: the build
 
+**"Will we see it?" is every show's, as "What happens next?", since the `predictions` branch (December 26, waiting on the user's look):** see "On every show", at the end. What's above that is how it began, on scripted shows alone, and still how it works there.
+
 The user's yes, 2026-12-26 ("I think agree with your picks. Essentially we can community settle, ask gpt again (or for the first time if it's after the episode), or tap into a question and ask for that one question."). What it looks
 like and why: [design-round/scripted-games-shape.md](design-round/scripted-games-shape.md); the drawings, `src/new/dev/scripted-lab/`. Live since 5.26, December 26. BACKLOG 1085; Take a sip is 1086, live since 5.25.
 
@@ -48,7 +50,7 @@ The sentences are found in the write-ups by name (`src/lib/game/story-told.ts`),
 ## The game
 
 A league like any other: its spec asks one question each episode, `{ id: 'see', answer: 'seen', settle: { by: 'seen' }, asked: 'each', points: 1 }`, the way trivia is asked (A13): the episode's five live outside the game's state, the server
-hands them to the scorer as a fact, and an answer is `{ [question id]: 'yes' | 'no' }`. So the lock (before you watch), your own pace, spoilers, points, the table, computer players, reminders and the game's card are the engine's.
+hands them to the scorer as a fact, and an answer is `{ [question id]: a choice's key }`. So the lock (before you watch), your own pace, spoilers, points, the table, computer players, reminders and the game's card are the engine's.
 
 What differs from trivia: it's about **this** episode, not the one before; its key arrives after, a question at a time, and can change (a wrong one put right); and it doesn't wait for the episode's results, only for you to have seen it.
 
@@ -57,15 +59,15 @@ counts as results having come: the game, whoever's mark it is and the reveal all
 
 **It isn't over while its last episode has something open** (`state.storyWaits`, put on the same way): nobody's won till it's known what happened. All of them in ends it; so do two days after the first came in, whatever's still open then, and two weeks where nobody ever asked.
 
-## What's kept (migration 0530)
+## What's kept (migrations 0530 and 0536)
 
 | Table | What |
 |---|---|
-| `story_questions` | an episode's five, one set for everybody on that season: the words, whose picture, small or not, out of the book or not, who wrote them; and the answer everybody shares (yes / no, a few words of why, how it was settled) |
-| `story_sets` | our bot's work on an episode's five: being written or answered, till when, and when each was last done. Five out of the book are a set of their own |
-| `story_says` | what somebody who's seen it says they saw: yes, no, not sure. One each |
+| `story_questions` | an episode's five, one set for everybody on that season: the words, its shape, its choices, what settles it and what it's worth; and the answer everybody shares: yes, no, or the keys of the choices it was (0: nobody), a few words of why, how it was settled |
+| `story_sets` | our bot's getting an episode's answers: till when, and when it was last done |
+| `story_says` | what somebody who's seen it says they saw: the choice or choices it was, nobody, or not sure. One each |
 | `story_asks` | a game's own word on one: its people asked (who asked, when) and what they made of it, or what somebody's own ChatGPT said |
-| `shows.from_book` | whether the show's from a book, as TMDB's keywords have it (the daily listings job); only then can a game ask out of it |
+| `shows.from_book` | whether the show's from a book, as TMDB's keywords have it (the daily listings job); only then can a game take the book too |
 
 A game's own word wins in that game; else the shared answer; else it's open. What comes home by somebody's own link is that game's word, and everybody's once two people's agree. A shared answer is ChatGPT's (ours or somebody's own), or everybody's once five people who saw it have said and two thirds agree.
 
@@ -74,19 +76,142 @@ A game's own word wins in that game; else the shared answer; else it's open. Wha
 - **Ask ChatGPT**, for everything still open: our bot where it may be asked, else the regular sheet and its link (`/r`, `ai-asks.ts` kind `story`). `answer-codes.js` makeClaims with the trial's own words (`storyClaims`), a few words of why only where nothing
   later's out. Tapped into a question: the same for that one, looking for a transcript, and it picks one of three addresses whole.
 - **Ask the couch**, for everything still open, a card each; or for one. It reaches everybody else who's seen it on Tonight.
-- **The five themselves:** our bot writes them where it may be asked, else somebody's own ChatGPT does, else a list that fits any story, so there are always five and nobody waits.
+- **The five themselves** come round by the show's rules and the episode's number, at once ("On every show"). Nobody's asked for them.
 
 ## Where it's told
 
 | Where | What |
 |---|---|
 | Before you watch | a card a question, then the five listed, yours to change; the same in the game's own page, listed from the start |
-| The reveal | **With some in:** a slide like any game of questions', "3 of 5 right", each one ticked or put right, then the table. **With none in:** it's the last slide, "Did we see it?" and what you said, and the yellow is Get the answers, which opens the page and asks at once. A move that's due waits on Tonight |
+| The reveal | **With some in:** a slide like any game of questions', "3 of 5 right", each one ticked or put right, then the table. **With none in:** it's the last slide, "Your guesses" and what you said, and the yellow is Get the answers, which opens the page and asks at once. A move that's due waits on Tonight |
 | Tonight | a row under Watch Episode 2, "Get Episode 1's answers", while nobody's asked; gone as soon as any are in. "Rose is asking" over everything, while somebody is |
 | The game's page, the Games tab, Home | nobody's anywhere till something's in: "Answers to come", never "Tied 1st"; an episode with nothing in has a dash, never 0 |
 | One episode's game | the same, and it isn't over till its answers are in; then who won, in the reveal, under Ended with Ep 1, and on Home |
 
 **The book.** "Book spoilers" stands on the game's own page, its page of questions, its line on the Games tab and in Settings; and wherever somebody could come into it (Join, its link, an invite) it says what that means: "Its questions can give away what's ahead in the book."
+
+## On every show
+
+The user, 2026-12-26: "A game could be 'curated predictions' from research", then "the writer makes a prediction for episode 4 without any knowledge of what actually happened in episode four", and then, of a question about one
+person who'd been in the elimination the week before: "it would make us feel like this was a leading question. It makes us suspicious of questions being a red herring or a spoiler." BACKLOG 1093, migration 0536.
+
+Offered wherever a season has episodes, by its rules and never its name; never on a sport. It leads a show's Games tab with nothing going, on any show; a kind played out follows it, then the wall. On a story's wall it's first; on any
+other it stands after what those shows are watched for (fantasy, who stays, who lasts).
+
+**The name:** "Will we see it?" fitted a yes or no. "What happens next?" is what's proposed for both kinds of show, and what's drawn; the user's to decide. A game somebody's named already keeps its name.
+
+### Being asked tells you nothing
+
+**The rule: no question, on any show, live or finished, scripted or not, is about somebody we chose.** Everybody it could be is a choice in it. And the kinds come round the same whatever's ahead: which five an episode asks goes by the
+show's rules and the episode's number (`src/lib/game/story-shapes.ts` fiveOf), never by what's in our notes, but for one case, a cliffhanger.
+
+| Shape | What it asks | The choices |
+|---|---|---|
+| Team | Which team wins what every team's in, while whole teams win | One each |
+| One of two kinds | "Who goes home, a woman or a man?" A rookie or a veteran | Two, only where that splits everybody still in no worse than three to two, and one person at a time does it |
+| Who | "Who goes home?" "Who ends up in the Gulag?" | A wall of faces of everybody still in |
+| The few left hanging | The same, first, where the last episode's write-up ends on a few people up for something | Those two to six, and it says so: "Left hanging at the end of Episode 4" |
+| How many | "How many go home?" "How many get votes at Tribal Council?" Those two and no others, where it isn't nearly always the same | Three: nobody, one, two or more, around how many it usually is |
+| Does it happen | What comes up near half the time here, "Does somebody get a shield?" Where the results have too little: "Does somebody get the giggles?" | Yes and no |
+
+An episode's five: who leaves; two of what's won or who ends up where; one that may or may not happen, by the results; and always one to nudge somebody about. Each list's taken up where the last episode's left off. The one from the
+results is, of those near enough even, one the show's own points make the most of (a small moment only where there's no big one), and never being named, chosen, made or put up for something. There's never a second: where there's none, it's
+how many, or one more of what's won, and then the list again. A story's: four yes or no's and one "who", of everybody who's been met. Never
+a character by name.
+
+**The lists for any story and any show** are what you'd nudge somebody about: seen in a second, honestly in doubt, and never the plot ("used magic is fun, discovered a secret is not": the user, 2026-12-26). Nothing that's certain any week, nothing you'd argue
+over (did they lie?), nothing you couldn't ask of a small child's show or a dark one. Rain, a slammed door, the giggles, somebody falling over, something catching fire; who gets in trouble, who cries. Nothing comes round again within four
+episodes. And never "do two or more people": nobody argues about that on a couch.
+
+- **A choice can be more than one:** two went home, either's right. Or nobody. Somebody whose name's put right since is still who they were: a choice is kept by their row in the cast.
+- **They keep up while nobody's answered.** Whoever went home last time comes off the wall as soon as that's in. From the first answer on they stay as they are.
+- **What was asked the old way plays out as it was asked** (`shape` null): yes or no, a point each.
+- **The book too,** for a game that asks for it, on a show that's from one: two of a story's five are about the book as a whole ("Does something happen that isn't in the book?", "Does it end where a chapter ends?"), one of anything else's. Nobody's
+  singled out in them and none gives away what's in it. The label and the warning at the door are as they were. The ask that settles them may set the episode beside the book, and only for those.
+
+**No AI writes any of it.** The cliffhanger's found in our own write-up by code. Of nearly 2,000 write-ups three said how the episode ended, all of them real; so since December 26 our recap question asks for it: where an episode ended before
+showing which of a few named people was going home, one last sentence says so, "It ended with A, B and C up for murder.", and where it didn't, nothing's said. Nothing already written is asked again. It's told as the rest of a write-up is, to
+whoever's seen that episode. Where one of the few is down as gone in that same episode, it's not asked: the ones left would say who. (Somebody's own ChatGPT writing one into a link isn't asked for that sentence yet: `answer-codes.js` STORY.)
+
+### What it goes by
+
+Our own record of the season as far as the episode before, handed over by one function, `pastThrough(season, episode)` in `src/lib/server/story-past.ts`; every read in it stops at that episode, but one that only leaves people out: whoever our
+research says comes in later isn't on a wall of faces yet. **Proved** by `scripts/dev-test/check-story-past.js`: with everything after Episode 3 in the database and with it taken out, Episode 4's five are the same, with their shapes, every
+choice in its order and what each is worth, and so is the one the Games tab leads with.
+
+### Points, and no habit
+
+A right one is worth 1, 2, 3, 5 or 8: by how many there are to choose from and how many are likely to be right, so a guess made blind is worth about the same whichever question it's on. It's said on each question. The table's the points.
+
+Measured on every season that's over in the database, 132 of them, 9,215 questions (`scripts/dev-test/story-even.js`; numbers only):
+
+| Shape | Questions | Choices, on average | Worth | Always the first side / always the second | Came out nobody's | A blind guess gets |
+|---|---|---|---|---|---|---|
+| Team | 744 | 2.3 | 1 (89%), 2 (10%), 3 (1%) | 41% / 43% of 562 with two | 18% | 0.46 |
+| One of two kinds | 832 | 2 | 1 | 51% / 48% | 14% | 0.50 |
+| Who | 2,864 | 14.5 | 1 (2%), 2 (16%), 3 (33%), 5 (30%), 8 (19%) | | 14% | 0.45 |
+| The few left hanging | 3 | 2 | 1 | too few to say | 0% | 0.67 |
+| How many | 827 | 3 | 2 | 33% / 36% / 24% for its three | 7% | 0.62 |
+| Does it happen, by the results | 679 | 2 | 1 | 45% yes / 55% no | | 0.50 |
+| Does it happen, off the list for any show | 3,266 | 2 | 1 | not known | | not known |
+
+Over every two-way one our results settle, always tapping the first side is right 46% of the time and always the second 49%. On a few shows it's further off, where they record little: America's Got Talent comes out no nine times in 11, and
+Big Brother seven in 8. The list for any show is in every episode, and is 35% of all the questions: nothing we keep says how those come out, so whether they're even is only known once people have settled some. Worth measuring after a month.
+
+### A guess never looks like a result
+
+The user, 2026-12-26, of a "No" lit white: "Are these spoilers for the next episode??" So: before, the head is "Your guesses for Episode 5", a question's the big words with its choices under it, your own face is on what you picked, and what you
+didn't is as plain to read as before. After, the head is "What happened in Episode 4", what happened is the big words, with a face where it's somebody's, and who guessed it is under that, ticked, with what it paid. Either head stays in the bar as
+it's scrolled. The same inside the game's own page, and in the reveal.
+
+### What it waits for
+
+A story's episode has been once it's aired. Any other show's waits for its results, as every other game on it does: nothing's stamped (`story-been.ts`), so the reveal, the table and the next five go on when they're in. Its answers can come
+sooner, from the couch. Its last episode, like a story's, isn't over while something it asked is open: two days from the first answer, or two weeks.
+
+### Settled by what we already know
+
+**The results, by code** (`src/lib/server/story-record.ts`): a question about something they record (`about`: a moment) is answered as they come in, and follows them if they're put right. What's left is **ChatGPT's or the
+couch's**, as ever, and a person can put any of them right. That's the only asking of our bot there is: most of a story's, and a question or two of a competition's.
+
+### Does it leak?
+
+Nothing about a later episode is read, by code or by anybody, so nothing written from one can show. One thing stands, as it does for the calls: a show's rules may have been written by somebody who'd read the whole season (A, below). An earlier version, whose questions were written by ChatGPT from notes with every name changed, was tried on ChatGPT's own site on December 26 (63 questions; 21% came out
+yes; a guesser that knew only the question did no better than chance). It showed no leak, and wasn't kept: whatever it wrote was about somebody it had chosen.
+
+## What the other guesses go by
+
+The user's rule holds for every guess, 2026-12-26: "for over unders or any kind of guess it should be reasonable to what someone knows up to episode 3 and the decision has no influence on episodes later than 3." Looked at one by one, for
+somebody at Episode 3 of a season that's over. **Checked** is by `scripts/dev-test/check-guesses-past.js`, with everything after Episode 3 there and with it gone; **read** is by reading the code.
+
+| The guess | What it goes by | Could Episode 4 or later have a part in it? |
+|---|---|---|
+| What happens next? | The show's rules, the episode's number, and our record through the episode before | No (checked: check-story-past.js); A below |
+| The show's calls (`calls.ts`) | Who's in as of the episode before; the rules as told by then, a moment in turn | No result does (checked). The moment asked about comes from the season's rules, A below. Somebody who comes in later, B below |
+| Over/unders in the watch along: the line, and "usual" (`show-calls.ts` usualAt) | The average of the episodes before this one, then what's scored so far tonight | No (checked) |
+| The watch along's other calls | The rules and who's in as the episode begins | No (checked); A and B below |
+| Over or under in Start a game ("6.5 times") | A number of the catalogue's, 6.5 for a season and 1.5 for a night, or your own | No (read): it's the same on every season and knows nothing of this one's |
+| Betting pool, parlays | Even money, your own odds, or a share of what everybody staked | No (read) |
+| Season-long guesses (who wins, the final three, how many times) | Whoever's still in as far as whoever starts it has seen | No (read); B below |
+| Prices (a team on a budget, the stock market) | Points as far as you've seen | No (read) |
+| What a moment's worth | Fixed when the show's rules are scored, by an ask that says how rare it is on the show, and may have read this season whole; a moment new this season is held till it's been seen | A little, on a season added once it was over: half a point more or less for how rare something is. Never a count of this season's (read) |
+| Trivia | About episodes you've seen, each dated | No (checked for what's handed out). Its writer searches by name, C below |
+| Bingo squares | An episode's are written a day before it airs. A season's own are written searching the whole season, told to name nobody and predict nothing, and checked by a second ask | Its notes, no (checked). The writer, C below |
+| The bot you play against | Its call before an episode airs; on a season that's over it's never asked, and plays its fallback | No (read) |
+| Computer players | Each one's own copy of the game, as far as it's got | No (read) |
+| The played-out cards | Made as far as the furthest person here has got, a week at a time, each choice from the weeks before it, then cut at yours | No (read). In Guillotine, how many computer players and the week it starts at go by that furthest person: somebody further behind may have no card, and never a wrong one |
+| Made-for games (the desk's Setup) | Written by an ask that names the show and season and may search | It could: C below. None is made unless it's asked for from the desk |
+| What to count on a story | The rules as told by where you are | It was told the whole season's; put right |
+
+**Three things are bigger than a small fix, and are the user's to want** (BACKLOG 1094 to 1096):
+
+- **A. A season's rules are written by whoever's looked at the whole of it.** A twist said to have been sprung partway is held back till you've seen it; a moment nobody marked so ("Beat a Mercenary") can be asked about before it's ever
+  come up. For the calls: ask only about what's come up already, or is part of every episode. It changes which question an episode has, so games already played have to keep theirs: each episode's question written down as it's asked.
+- **B. Somebody who only comes in later is in the season's list from the start,** so they can be named in a call, a draft or a season guess before they've turned up, and so can a team that doesn't exist yet. Our research says who came in and when
+  (about a dozen of the seasons here have somebody); `season_cast.shown_from` is there to keep it and only sports fill it. Fill it from the research, once for the seasons we have, and have the cast, the calls, the drafts and Start a game
+  go by it.
+- **C. What's written by an ask that searches by name:** a season's bingo squares, trivia written after the season's over, and made-for games. The way round: give them our own record as far as the episode before (`story-past.ts` pastThrough), in place of the name. Bingo first; its
+  squares are moments, which that has.
 
 ## Order
 

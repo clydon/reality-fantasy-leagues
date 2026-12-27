@@ -434,7 +434,7 @@ export async function leagueAnswers(o: { leagueId: string; state: LeagueState; p
   return { right: pointsOf(w, w.walk && !w.facts.bot ? null : graded), move: null, walk: w.walk, bot: botLine(w, graded), episodes: episodesOfEarned(graded.earned), ...storyOpen(w), next: answersIn(w), asked: askedNights(w.view, w.rows, graded, w.facts) };
 }
 
-/** docs/PLAN-story-games.md: on a game that asks an episode's yes or no's and nothing else, the episodes nobody's said yet what happened in; and the last one you've seen, where it's one of
+/** docs/PLAN-story-games.md: on a game that asks an episode's questions and nothing else, the episodes nobody's said yet what happened in; and the last one you've seen, where it's one of
  *  them: its answers are what's next to get. */
 function storyOpen(w: Walked): Pick<GameCalls, "open" | "toGet"> {
   const qs = StateLogic.AnswerLogic.questions(w.view);
@@ -559,7 +559,7 @@ export async function sheetNights(o: { leagueId: string; state: LeagueState; pla
       const n = out.get(ep) ?? { answered: 0, settled: 0, off: 0, right: 0, earned: 0 };
       // As the grade has it (A14 part 1: a question the players settle, on the window's answers).
       const v = verdicts.get(`${q.id}|${ep}`) ?? Spec.verdictOf(q, ep, facts);
-      // docs/PLAN-story-games.md: an episode's yes or no's, counted one by one ("3 of 5 right").
+      // docs/PLAN-story-games.md: an episode's questions, counted one by one ("3 of 5 right").
       if (Spec.isSee(q)) {
         const said = Object.entries((mine.answer ?? {}) as Record<string, string>);
         const each = v.state === "known" ? (v.each ?? {}) : {};

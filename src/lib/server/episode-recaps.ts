@@ -166,6 +166,8 @@ export function recapPrompt(plan: Plan): string {
     sport
       ? `Each summary is two or three plain sentences in the past tense: the final score and who won first, then what decided it and who stood out.`
       : `Each summary is two or three plain sentences in the past tense: the main things that happened in that ${word}, and who left or won anything, if anyone did. Say who was voted out and how, but leave out vote counts and tallies (no "6–5").`,
+    // A cliffhanger, in the words game/story-shapes.ts leftHanging reads: the next episode's question is then of those few, and of everybody where nothing's said.
+    ...(sport ? [] : [`If the ${word} ended before showing which of a few named people was going home, end its summary with one more sentence that says so plainly, naming all of them: "It ended with A, B and C up for murder." (or banishment, elimination, eviction or the vote, whichever it was). If it didn't end that way, say nothing about it.`]),
     sport
       ? `Each headline is one line of ${HEADLINE_MAX} characters or fewer: the final score with who won, the way a scoreboard puts it.`
       : `Each headline is one line of ${HEADLINE_MAX} characters or fewer, in the past tense, the way a TV recap would title it: who left and how (a vote, a blindside, a quit, a twist), or the ${word}'s biggest moment if nobody left. Name everyone who left. No vote counts. No semicolons: join two facts with a comma.`,

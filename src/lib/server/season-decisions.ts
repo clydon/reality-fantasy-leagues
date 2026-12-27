@@ -618,6 +618,12 @@ export async function syncSeasonLeagues(seasonId: string, actorUserId: string | 
       ORDER BY l.name`,
     [seasonId]
   );
+  // "What happens next?" (story-record.ts): what an episode's results answer by themselves, and what they've changed their mind about, before any game's told.
+  try {
+    await (await import("./story-record")).settleSeason(seasonId);
+  } catch (e) {
+    console.error(`[sync] what ${seasonId}'s results answer:`, e);
+  }
   const sync = { ...opts, correctionBatch: opts.correctionBatch ?? crypto.randomUUID() };
   const results: (LeagueDecisionSync & { couchId: string | null; episodes: number[] })[] = [];
   const bingoAfter = new Set<number>();

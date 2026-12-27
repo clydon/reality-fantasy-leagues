@@ -65,7 +65,7 @@ export const YES_NO: CallOption[] = [
 ];
 
 /** A moment that gives a secret role away: one of a secret role's own, or one whose name says a role ("As a Traitor, ..."). */
-function secretOf(blocks: RulebookBlocks): (m: Moment) => boolean {
+export function secretOf(blocks: RulebookBlocks): (m: Moment) => boolean {
   const secret = (blocks.twists ?? []).filter((t) => t.type === "secretRole");
   const ids = new Set(secret.map((t) => t.id));
   const names = secret.flatMap((t) => (t.type === "secretRole" ? t.roles : [])).map((r) => r.replace(/[^\w ]/g, "")).filter(Boolean);

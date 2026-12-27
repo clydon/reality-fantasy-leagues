@@ -41,7 +41,7 @@ const SEASON_TABLES = [
   // bingo card and an outside number are read here every time, never kept with the game.
   "show_calls", "show_call_answers", "show_call_said", "card_choices", "outside_numbers", "trivia_questions", "trivia_flags",
   "bingo_squares", "bingo_square_flags",
-  // A story's yes or no's: what was asked of each episode, how it came out, and what everybody who watched said (0530). A game of them is graded on these every time.
+  // An episode's questions: what was asked of each episode, how it came out, and what everybody who watched said (0530). A game of them is graded on these every time.
   "story_questions", "story_says", "story_asks", "story_counts",
   // A sport's season is its games, and every sports score is read from them each time. No job asks the provider again for one over
   // three days ago (sports/matchup.ts), so a game lost here is never scored again.

@@ -818,7 +818,7 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
         />
       </Panel>
     ) : onlyStory(wg) && !p.watcher ? (
-      // "Will we see it?" (story/page.tsx): the five you're up to, answered where they are.
+      // "What happens next?" (story/page.tsx): the five you're up to, answered where they are.
       <StoryInline key={gl.through} seasonId={seasonId} leagueId={wg.leagueId} />
     ) : n.editor === "answers" && m.inPlace === "questions" ? (
       <Panel due={n.state === "due"} data="answers">
@@ -1776,7 +1776,7 @@ function ResultsTab(p: LeagueProps & { gl: GlanceM; kind: "scores" | "picks" | "
         <EpHead show={show} ep={ep} eps={eps} onStep={setEp} lock={ep === ahead ? lockWords(p) || "Not locked yet" : null} title={ep === ahead ? epName(show.words, ep, "short") : p.kind === "picks" ? `${epName(show.words, ep, "short")}: who picked whom` : p.kind === "answers" ? `${epName(show.words, ep, "short")}: ${wg.page.facts.bank != null ? "answers and stakes" : byCalls ? "who called what" : "who said what"}` : undefined} chip={chip} merge={wg.merge === ep} times={!chip && wg.plays.times?.[ep] ? timesWords(wg.plays.times[ep]) : null} />
         {byCalls ? <CallsSaid key={ep} target={{ seasonId: show.header!.seasonId, couchId: show.couch?.id ?? null, episode: ep, label: show.header!.show.name, solo: !show.couch }} /> : ep === ahead ? <NextPicks {...p} ep={ep} onMine={p.onMine} said={p.kind === "answers"} /> : p.kind === "picks" ? <PickedBody {...p} ep={ep} /> : p.kind === "answers" ? (onlyStory(wg) ? null : <SaidBody {...p} ep={ep} />) : outlastOf(wg) ? <OutlastNight show={show} wg={wg} gl={gl} ep={ep} drill={p.drill} /> : gl.main === "card" && show.header ? <BingoNight key={ep} target={{ seasonId: show.header.seasonId, couchId: show.couch?.id ?? null, episode: ep, label: wg.name, solo: !show.couch }} nameOf={(uid, n) => { const r = wg.table.find((x) => x.userId === uid); return r ? r.name.split(" ")[0] : n; }} cards /> : wg.season?.worth ? <MarketNight wg={wg} gl={gl} ep={ep} drill={p.drill} /> : <BoxBody {...p} ep={ep} />}
       </section>
-      {/* "Did we see it?": who said what and how each came out, with the ways to settle what's open (story/page.tsx). */}
+      {/* "What happened in Episode 4": who said what and how each came out, with the ways to settle what's open (story/page.tsx). */}
       {p.kind === "answers" && onlyStory(wg) && ep !== ahead && <StoryInline key={ep} seasonId={show.header!.seasonId} leagueId={wg.leagueId} episode={ep} />}
       {/* A pool's every pick, the face grid that was Standings' (lane 4, l4-shape.md A7). */}
       {p.kind === "picks" && wg.page.main === "ladder" && gl.field.length > 1 && (
