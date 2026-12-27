@@ -488,6 +488,32 @@ export function promptNow(o: PromptIn, moment: number, open: CallPrompt | null =
   return o.plays.slice(i + 1).some((x) => !x.final && totalOf(x, o.sides) !== totalOf(o.plays[i], o.sides)) ? null : open;
 }
 
+/** ESPN's never had a play sooner than this after it was run (car-tb, 2026-11-30: 21 seconds at the least, 45 in the middle). */
+const FEED_LEAST_MS = 15_000;
+export interface NextCall {
+  /** At a break, whenever that is; at the half's own; in the 2nd half, with the half's asked already; or there are no more. */
+  k: "break" | "half" | "second" | "none";
+  /** The soonest it can be, on the game's timeline, where there's a wait first. */
+  at?: number;
+}
+/**
+ * When the next call comes, for whoever's looking away till then: only what's known. The soonest it can is `PROMPT_GAP_MS` after the last one's break, and what a play takes to get here; after
+ * that it's at a break in the game, and nobody knows when that'll be (in the middle, six and a half minutes later: scripts/dev-test/calls-minute.js), so nothing here says. `asked`: the breaks that
+ * have had one, less those called off; `quiet`: a call a person made, or the one a night began with.
+ */
+export function nextCall(o: { plays: Play[]; asked: number[]; quiet: number | null; over: boolean }): NextCall {
+  const last = o.plays.filter((p) => !p.final).at(-1);
+  if (!last) return { k: "break" };
+  const left = clockS(last.clock) ?? QUARTER_S;
+  const between = /^end/.test(last.kind);
+  // As breakOf has it: none in the game's last two and a half minutes, nor in the half's last one and a quarter but the half's own.
+  if (o.over || last.period > 4 || (last.period === 4 && (between || left < 150))) return { k: "none" };
+  const newest = Math.max(-Infinity, ...o.asked);
+  if (last.kind === "end-of-half") return newest >= timeOf(last) - 1_000 ? { k: "second" } : { k: "break" };
+  const at = Math.max(newest + PROMPT_GAP_MS, (o.quiet ?? -Infinity) + AFTER_CALL_MS) + SETTLE_MS + FEED_LEAST_MS;
+  return { k: last.period === 2 && left < 75 ? "half" : "break", ...(Number.isFinite(at) && { at }) };
+}
+
 /** What the couch has at a break already, whoever answered it first. */
 export const callAtBreak = <C extends { at: number }>(p: Pick<CallPrompt, "at">, calls: C[]): C | null => calls.find((c) => Math.abs(c.at - p.at) < SAME_BREAK_MS) ?? null;
 

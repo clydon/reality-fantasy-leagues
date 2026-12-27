@@ -7,7 +7,7 @@
 // plainly changes it (call-fair.ts). ESPN has a play half a minute and more after it's run: an answer tapped after the snap and before that comes back.
 // Played back, the plays are
 // given out one at a time (the whole game in about 20 minutes), and they wait: for a question, for its result, and for you when you look away.
-import { AFTER_CALL_MS, bestCalls, offOf, opened, PROMPT_GAP_MS, promptNow, promptsOf, SAME_BREAK_MS, SETTLE_MS, type CallPrompt, type PromptIn } from "../lib/sports/call-prompt";
+import { bestCalls, nextCall, offOf, opened, promptNow, promptsOf, SAME_BREAK_MS, SETTLE_MS, type CallPrompt, type NextCall, type PromptIn } from "../lib/sports/call-prompt";
 import { changesAt, snapOf, tooLate, type OffWhy } from "../lib/sports/call-fair";
 import { countOf, standingOf, type Standing } from "../lib/sports/call-view";
 import { fits, ledgerOf, START, TAP, tableOf, type Bet, type NightRow, type PointAnswer, type PointCall } from "../lib/sports/call-points";
@@ -32,8 +32,8 @@ export interface Given {
 }
 /** How one stands, and why, where it's been called off. */
 export type Stood = Standing & { why?: OffWhy; who?: string };
-/** When the next question comes: at `at` at the soonest (this phone's clock); then at a break; at half-time, or once it's over; or no more of them. */
-export type Next = { k: "at"; at: number } | { k: "break" | "half" | "second" | "none" };
+/** When the next question comes: at `at` at the soonest (this phone's clock), or as nextCall has it. */
+export type Next = { k: "at"; at: number } | { k: NextCall["k"] };
 
 /** A question that's come up, or gone by while you were away. Kept as it was asked: a play put right later doesn't change the question. */
 export interface Asked {
@@ -80,8 +80,6 @@ export interface Up {
 
 /** How long each is up. Played back nothing's hurrying anyone, so a question has longer. */
 const ASK_MS = { live: 60_000, back: 40_000 };
-/** ESPN's never had a play sooner than this after it was run. */
-const FEED_LEAST_MS = 15_000;
 /** Of a few plays, one's here within this: where none is, or one's here before it was run, it's the phone's own clock that's out, and nothing's held to it. */
 const FEED_MOST_MS = 75_000;
 /** Yours to change, then everyone's. The computers' come down this far apart. */
@@ -411,24 +409,12 @@ export class Alone {
     }
   }
 
-  /** When the next one comes, for whoever's looked away: the soonest it can (call-prompt.ts's own wait, from the last one that wasn't called off, and what
-   *  ESPN takes), and then at a break, whenever that is. Null while there's nothing to say: played back, before it starts, one up. */
+  /** When the next one comes, for whoever's looked away (call-prompt.ts nextCall), its count as this phone's clock has it. Null while there's nothing to say: played back, or before it starts. */
   next(now: number): Next | null {
-    const last = this.plays[this.plays.length - 1];
-    if (this.mode === "back" || !last || this.stopped) return null;
-    const m = /^(\d+):(\d+)/.exec(last.clock ?? "");
-    const left = m ? Number(m[1]) * 60 + Number(m[2]) : 900;
-    const between = /^end/.test(last.kind);
-    // As call-prompt.ts breakOf has it: none in the last two and a half minutes, nor in the half's last one and a quarter but the half's own.
-    if (this.ended || last.period > 4 || (last.period === 4 && (between || left < 150))) return { k: "none" };
-    const asked = this.saved.asked.filter((a) => !this.offNow(a));
-    const newest = asked[asked.length - 1];
-    if (last.kind === "end-of-half") return newest && newest.q.at >= timeOf(last) - 1_000 ? { k: "second" } : { k: "break" };
-    const first = this.firstAt();
-    const from = Math.max(newest ? newest.q.at + PROMPT_GAP_MS : -Infinity, first != null ? first + AFTER_CALL_MS : -Infinity) + SETTLE_MS + FEED_LEAST_MS;
-    const at = this.here(from);
-    if (at > now) return { k: "at", at };
-    return last.period === 2 && left < 75 ? { k: "half" } : { k: "break" };
+    if (this.mode === "back" || !this.plays.length || this.stopped) return null;
+    const n = nextCall({ plays: this.plays, asked: this.saved.asked.flatMap((a) => (this.offNow(a) ? [] : [a.q.at])), quiet: this.firstAt(), over: this.ended });
+    const at = n.at == null ? null : this.here(n.at);
+    return at != null && at > now ? { k: "at", at } : { k: n.k };
   }
   /** The one you walked in on: it quiets the rest for longer. */
   protected firstAt(): number | null {

@@ -1,5 +1,5 @@
 // What's fair on a mid-game call (the user, 2026-12-27: "A minute is probably fine. If something in the game causes the call to be invalid it should be
-// closed, refunded and a new one created"; docs/design-round/calls-minute.md). Two things, both read from the plays and from nothing else, so that every
+// closed, refunded and a new one created"). Two things, both read from the plays and from nothing else, so that every
 // phone, the room's list and our server say the same of the same call whenever they look:
 //
 // - `changesAt`: the snap that settles it, or plainly changes how likely it is. An answer given before somebody could have seen that snap counts, whatever
@@ -112,6 +112,13 @@ export const changesAt = (c: FairCall, plays: Play[]): number | null => ((p) => 
 /** Whether an answer came after whoever gave it could have seen what changed it. `t`: when it was tapped; `behind`: how far behind the game their
  *  television is (seconds), as they'd said before it was asked. A television's never ahead of the snap. */
 export const tooLate = (t: number, behind: number | undefined, changes: number | null) => changes != null && t - (behind ?? 0) * 1_000 >= changes;
+
+/** The clock on the wall as a moment of the game: when somebody watching live tapped, to be held to a snap by. A recording's plays weren't run today, and nor is one asked about twenty minutes after
+ *  the last of them: then it's `else_`, whatever the phone reckons. */
+export function onTheWall(plays: { at: string | null }[], wall: number, else_: number): number {
+  const last = plays.findLast((p) => p.at)?.at;
+  return last && Math.abs(wall - Date.parse(last)) < 20 * 60_000 ? wall : else_;
+}
 
 /** Hurt this soon after a call was asked (its break's time), he wasn't there to be asked about. Later, he'd been playing, and it stands as it's played. */
 const HURT_MS = 4 * 60_000;

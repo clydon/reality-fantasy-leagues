@@ -19,7 +19,7 @@
 //   clock    put away for two minutes of a live game with an ask in the air, back with no line for three seconds (--gone=120, --dark=3): never the old clock as if it were now, and how long
 //            till it's right; then the same thirty seconds behind (docs: the user, 2026-12-27, "the game clock read 7:32 even tho the TV clock was 5:12")
 //   minute   a live question's minute, counted where the next one's then counted to; everybody in and it shuts; the points settled, and the count beside them, at 412, 360 and 320; then one
-//            called off with somebody hurt (docs/design-round/calls-minute.md). ESPN's game is made to say so: thirty more points on a play, a line on another
+//            called off with somebody hurt (src/lib/sports/call-fair.ts). ESPN's game is made to say so: thirty more points on a play, a line on another
 // Reads and writes nothing of the app's. Prints what it checked, and fails with what was wrong.
 const fs = require("fs");
 const http = require("http");
