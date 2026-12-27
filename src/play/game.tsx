@@ -4,12 +4,13 @@
 // field, a question with its two answers and the chips, the play log, and round them your points, what you've got riding, and what's next.
 import { createContext, memo, useCallback, useMemo, useState, type ReactNode } from "react";
 import { ChevronRight, X } from "lucide-react";
-import { resultOf, viewOf, type CallView, type Standing } from "../lib/sports/call-view";
+import { resultOf, viewOf, type CallView } from "../lib/sports/call-view";
 import { byWords, StartWord } from "../lib/sports/make-game";
 import { ordinal, Sheet, Fields, Fit, textScale } from "./parts";
 import { CatchingUp, OLD, STEP } from "../new/sports/catching-up";
 import { SpotStrip, type FieldState, type Side } from "../new/sports/live-strip";
 import { Climb, headshotOf, Mark } from "../new/sports/midgame/parts";
+import { factOf } from "../new/sports/midgame/fact";
 import { Table, type OnTable, type TableProps } from "../new/sports/midgame/table";
 import { FootballLog } from "../new/sports/play-log";
 import { clockSecs } from "../new/sports/play-words";
@@ -277,7 +278,7 @@ function cardOf(g: Alone, a: Asked, now: number, numbers?: { button: ReactNode; 
     left,
     on,
     waiting: phase === "ask" ? g.inAlready(now) : [],
-    told: call ? { right: off ? null : (call.right?.[0] ?? null), fact: factOf(g, v, st!, off), points: netOf(paid) } : null,
+    told: call ? { right: off ? null : (call.right?.[0] ?? null), fact: factOf(g.plays, v, st!, off, g.off), points: netOf(paid) } : null,
     note: call ? <Came g={g} a={a} v={v} now={now} /> : phase === "closed" ? (g.dark ? "No signal. " : "") + `We’ll know ${known(a)}` : null,
     words,
     ms: open ? up.ms : undefined,
@@ -288,17 +289,6 @@ function cardOf(g: Alone, a: Asked, now: number, numbers?: { button: ReactNode; 
   };
   return { key: `${a.q.id}:${phase === "told"}`, sig: JSON.stringify([phase, on, bet, left, waiting, words, up.ms, props.waiting, props.told, numbers?.body ? now : 0, g.plays.length]), id: a.q.id, phase: up.phase, came: call ? (off ? "off" : !mine ? "off" : call.right?.includes(mine) ? "won" : "lost") : null, props };
 }
-/** What happened, in the two or three words there's room for: the number it came to, or the score it was and when. */
-function factOf(g: Alone, v: CallView, st: Standing, off: boolean): string {
-  if (off) return g.off ? "Called off" : "Counts for nobody";
-  if (st.both) return [...st.both].sort((a, b) => b - a).join(" to ");
-  if (v.track && st.now != null) return `${st.now} ${st.now === 1 ? v.track.unit.replace(/s$/, "") : v.track.unit}`;
-  const p = g.plays.find((x) => x.at && Date.parse(x.at) === st.at);
-  if (!p) return "";
-  const what = /touchdown/i.test(`${p.kind} ${p.text}`) ? "Touchdown" : /field.?goal/i.test(p.kind) && /good/i.test(p.text) ? "Field goal" : /interception/i.test(p.kind) ? "Interception" : /^end/.test(p.kind) ? (p.period === 2 ? "Halftime" : `End of the ${ordinal(p.period)}`) : "";
-  return /^end/.test(p.kind) ? what : [what, p.clock].filter(Boolean).join(", ");
-}
-
 /** The one that's up, drawn again only as something about it changes (the page round it is every second); and as it's done with, back behind the field. */
 const Drawn = memo(Table);
 function Cards({ g, card, onTall }: { g: Alone; card: Shown | null; onTall: (px: number) => void }) {

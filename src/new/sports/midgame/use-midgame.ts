@@ -43,8 +43,9 @@ import { useWriting } from "./writing";
 const UP_MS = 25_000;
 /** Yours, still to change: the others' answers wait till it's set, so nobody switches after seeing them. */
 const MINE_MS = 3_000;
-const SAID_MS = 1_900;
-const RESULT_MS = 4_000;
+/** The others' come down on it, and any that come in while it's up. */
+const SAID_MS = 4_200;
+const RESULT_MS = 4_600;
 const PUT_MS = 4_000;
 const TALLY_MS = 10_000;
 /** The plate going back, before what's next. */
@@ -155,7 +156,7 @@ export function useMidgame(o: {
     atRef.current = live || !Number.isFinite(moment) ? null : moment;
   });
   const asking = up?.phase === "ask";
-  const read = useMidCalls(couchId, league, event, { at: () => atRef.current, every: over ? false : asking ? 5_000 : 25_000, on });
+  const read = useMidCalls(couchId, league, event, { at: () => atRef.current, every: over ? false : up?.phase === "said" ? 2_000 : asking ? 5_000 : 25_000, on });
   const { waiting: unsent } = useOutbox();
   const alones = useAloneCalls(league, event, meId ?? "you");
   const mids = useMemo((): (MidCall & { unsent?: boolean })[] | undefined => (just ? alones : withUnsent(read.data?.calls, midWaiting(unsent, couchId, event), league, meId)), [just, alones, read.data, unsent, couchId, event, league, meId]);
@@ -302,8 +303,8 @@ export function useMidgame(o: {
     if (!up) {
       if (news) {
         tell(news.item.key);
-        if (points && news.bet?.came === "won") {
-          setLanding(news.bet.win);
+        if (points && netOf(news.bet)) {
+          setLanding(netOf(news.bet));
           window.clearTimeout(lands.current);
           lands.current = window.setTimeout(() => setLanding(0), LAND_MS);
         }
@@ -445,15 +446,17 @@ export function useMidgame(o: {
   // ---- what a tap does ----
   const changes = !!up && !up.leaving && (up.phase === "ask" || up.phase === "mine");
   /** What's on the one that's up, or what a tap would put there: never more than you have; null where it carries no points. */
-  const bet = up?.phase !== "ask" ? upBet : points && item?.play && item.odds ? fits(put, ledger.left) : null;
-  const choose = (value: string) => {
+  const onIt = up?.phase !== "ask" ? upBet : points && item?.play && item.odds ? fits(put, ledger.left) : null;
+  /** `n`: thrown there from the tray, and that's how much. */
+  const choose = (value: string, n?: number) => {
     if (!item || !up || !changes) return;
+    const bet = n != null && onIt ? n : onIt;
     tapped.current = { item, value, moment: tapped.current?.moment ?? Math.round(Math.min(askAt, Date.now())), bet, at: steady() };
     setUp({ ...up, item, phase: "mine", mine: value, bet });
   };
   /** Half, a tap's or double on it, before you answer or while it's still yours to change. */
   const size = (n: number) => {
-    if (!up || !changes || !bet) return;
+    if (!up || !changes || !onIt) return;
     setPut(n);
     if (up.phase !== "mine" || !tapped.current) return;
     tapped.current.bet = n;
@@ -495,8 +498,8 @@ export function useMidgame(o: {
     bank,
     left: ledger.left,
     riding: ledger.held,
-    bet,
-    size: changes && bet ? size : null,
+    bet: onIt,
+    size: changes && onIt ? size : null,
     /** One of a game's first two on a phone that's never answered one: what this is gets said. */
     fresh: !known() && asked.length < 3,
     meId: meId ?? "you",
@@ -506,7 +509,10 @@ export function useMidgame(o: {
     hold,
     setPanel,
     setChat,
+    chat,
     short,
+    /** Up to your moment. */
+    plays,
     choose,
     putAway,
     turnOff,
@@ -516,7 +522,7 @@ export function useMidgame(o: {
     missed: (from: number, to: number) => (live ? list.filter((x) => !x.mine && x.shut && x.item.at > from && x.item.at < to).length : 0),
     /** Everyone's answers on the one that's up, yours alone till it's set; who's in before you are. */
     said: up?.phase === "said" || up?.phase === "result" ? (shown?.said ?? []) : [],
-    ahead: up?.phase === "ask" ? (ahead(up.item!, mids, shown, !!bet, meId) ?? (up.item?.play && !bet && !known() && asked.length < 3 ? "Just for fun. Tap one, or let it go by" : null)) : null,
+    ahead: up?.phase === "ask" ? (ahead(up.item!, mids, shown, !!onIt, meId) ?? (up.item?.play && !onIt && !known() && asked.length < 3 ? "Just for fun. Tap one, or let it go by" : null)) : null,
     standing: shown?.s ?? NONE,
     paid: shown?.bet ?? null,
     land,

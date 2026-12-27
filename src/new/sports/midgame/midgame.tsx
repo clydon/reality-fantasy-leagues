@@ -9,9 +9,11 @@ import { countOf, resultOf } from "@/lib/sports/call-view";
 import { Avatar } from "../../ui/bars";
 import { Chip, useChipMoves } from "../../ui/chip";
 import type { Side } from "../live-strip";
-import { TeamMark } from "../parts";
-import { Away, Big, Climb, Mark, NightTable, Pair, Plate, TimeLeft, toChange, Tray, Wins, kindOf, names } from "./parts";
-import { nightOf, pointOf, type MidItem, type MidStand, type Midgame } from "./use-midgame";
+import { factOf } from "./fact";
+import { Climb, headshotOf, Mark, NightTable, Plate, TimeLeft, toChange, Wins, kindOf } from "./parts";
+import { Table, type OnTable } from "./table";
+import { HOME_MS } from "./told";
+import { netOf, nightOf, pointOf, type MidItem, type MidStand, type Midgame, type Phase } from "./use-midgame";
 
 // A mid-game call on the watch along (docs/design-round/midgame-calls.md; the user, 2026-12-21: "Mid game calls, I'll take your recs"):
 // a graphic that slides out from under the field to ask, over the chat's oldest lines, and your games' row to watch it, a bar that
@@ -51,181 +53,88 @@ export function MidPlate({ mid, sides, league, onCalls }: Shown & { onCalls: () 
   const label = !shown ? "" : shown.phase === "result" ? "How your call went" : shown.phase === "tally" ? "Calls tonight" : item?.by ? `${item.by.name}'s call` : "A call, if you want it";
   return (
     <div ref={place} data-mid-place className="pointer-events-none absolute inset-x-0 top-px z-10 overflow-hidden pb-10 pl-4">
-      {shown && (
-        <Plate key={`${item?.key}:${shown.phase === "result" || shown.phase === "tally" ? shown.phase : shown.phase === "put" || shown.phase === "off" ? "put" : "ask"}`} up={!shown.leaving} label={label} wide={shown.phase === "put" || shown.phase === "off" ? 296 : 560}>
+      {shown && item && asked(shown.phase) && (
+        <section key={`${item.key}:${shown.phase === "result"}`} aria-label={label} data-mid-plate className="contents">
+          <div className={`pointer-events-auto relative -ml-4 max-w-[560px] ${shown.leaving ? "tb-gone" : "motion-safe:animate-[mid-in_.42s_cubic-bezier(.16,1,.3,1)_both]"}`} onPointerEnter={() => mid.hold(true)} onPointerLeave={() => mid.hold(false)} onFocus={(e) => e.target.matches(":focus-visible") && mid.hold(true)} onBlur={() => mid.hold(false)}>
+            <OnTheTable mid={mid} item={item} mine={shown.mine} sides={sides} league={league} face={face} />
+          </div>
+        </section>
+      )}
+      {shown && !asked(shown.phase) && (
+        <Plate key={`${item?.key}:${shown.phase === "tally" ? "tally" : "put"}`} up={!shown.leaving} label={label} wide={shown.phase === "tally" ? 560 : 296}>
           {shown.phase === "tally" ? (
             <Tally mid={mid} onOpen={() => (mid.leave(), onCalls())} />
           ) : shown.phase === "put" || shown.phase === "off" ? (
             <PutAway off={shown.phase === "off"} waits={mid.list.length > 0 || !!document.querySelector('[data-wa-chip="calls"]')} onOff={mid.turnOff} />
-          ) : !item ? null : shown.phase === "result" ? (
-            <Result item={item} mine={shown.mine} mid={mid} sides={sides} league={league} />
-          ) : (
-            <div onPointerEnter={() => mid.hold(true)} onPointerLeave={() => mid.hold(false)} onFocus={(e) => e.target.matches(":focus-visible") && mid.hold(true)} onBlur={() => mid.hold(false)}>
-              {item.by ? <Persons mid={mid} item={item} sides={sides} league={league} face={face} /> : <Asks mid={mid} item={item} sides={sides} league={league} face={face} />}
-              {shown.phase === "ask" && !shown.leaving && <TimeLeft ms={UP_MS} held={mid.held} />}
-            </div>
-          )}
+          ) : null}
         </Plate>
       )}
     </div>
   );
 }
 
-type Asking = { mid: Midgame; item: MidItem; sides: Side[]; league: string; face: React.Ref<HTMLSpanElement> };
-
-/** What's true now, the question, its two answers. */
-function Asks({ mid, item, sides, league, face }: Asking) {
-  const { view: v } = item;
-  const { phase, mine } = mid.up!;
-  const can = phase === "ask" || phase === "mine";
-  useChipMoves(mine, mid.bet);
-  return (
-    <div data-mid-ask={item.key} data-mid-phase={phase} className="pb-3 pl-3 pr-5 pt-2.5">
-      <div className="mb-2.5 flex items-start gap-2.5">
-        <span ref={face} className="flex-none">
-          <Mark v={v} sides={sides} league={league} />
-        </span>
-        <span aria-live="polite" className="min-w-0 flex-1">
-          <span className="type-small block text-muted-foreground">{v.lead}</span>
-          <b className="type-head mt-0.5 block text-balance font-bold">
-            <Big text={v.ask} n={v.track?.to} />
-          </b>
-        </span>
-        <span className={phase === "ask" ? "" : "invisible"}>
-          <Away onClick={mid.putAway} />
-        </span>
-      </div>
-      <Pair v={v} odds={item.odds} bet={mid.bet} sides={sides} league={league} mine={mine} said={mid.said.length ? mid.said : yours(mid)} onAnswer={can ? mid.choose : undefined} />
-      <Under mid={mid} />
-    </div>
-  );
-}
-/** Your own answer, before everyone's is shown. */
-const yours = (mid: Midgame) => (mid.up?.mine ? [{ who: mid.meId, name: "You", userId: mid.meId, you: true, bot: false, answer: mid.up.mine, bet: mid.bet }] : []);
+/** Drawn as a table (table.tsx): the rest of what comes there are the tally and the switch. */
+const asked = (p: Phase) => p !== "tally" && p !== "put" && p !== "off";
 
 /** Tapped with no signal, on its plate; in Calls it's "Waiting to send" till it's in. */
 const KEPT = "No signal. It\u2019ll count";
 
-/** One line under the answers. With points: the chips, and who's in before you, or what a miss costs the first time. Without: only when
- *  there's something to say. */
-function Under({ mid }: { mid: Midgame }) {
-  const phase = mid.up?.phase;
-  const { item, bet, up } = mid;
-  if (bet != null && item) {
-    const label = item.view.answers.find((a) => a.value === up?.mine)?.label;
-    const said =
-      phase === "kept"
-        ? KEPT
-        : phase === "mine"
-        ? bet
-          ? "You can still change it"
-          : "Tap the other to change it"
-        : phase !== "ask"
-          ? bet
-            ? `${bet} on ${label} · wins ${winOf(bet, item.odds?.[up!.mine!] ?? 50)}`
-            : "It counts for your right calls"
-          : !bet
-            ? mid.riding
-              ? "All your points are on calls. This still counts"
-              : "Out of points. Your call still counts"
-            : mid.fresh
-              ? "Gone if it’s wrong"
-              : (mid.ahead ?? (mid.left < TAP * 2 ? `${mid.left} left to bet` : null));
-    return (
-      <div className="-mb-2 mt-1 flex h-11 items-center gap-2.5">
-        {mid.size && <Tray bet={bet} left={mid.left} onSize={mid.size} placed={phase === "mine"} />}
-        {said && <small className="type-small min-w-0 truncate text-muted-foreground">{said}</small>}
-      </div>
-    );
-  }
-  const said = phase === "kept" ? KEPT : phase === "mine" ? toChange(item?.view.answers.length ?? 2) : phase === "ask" ? mid.ahead : null;
-  return said ? <small className="type-small mt-2 block text-muted-foreground">{said}</small> : null;
-}
-
-/** A person's call: a size up from the app's, their face and name first, the answers they chose. */
-function Persons({ mid, item, sides, league, face }: Asking) {
+/** One of the app's or a person's, the same table as a party's room has. Yours is on it from the tap; the others' come down once it's set and sent (the server doesn't say what they are till
+ *  then), and go on landing while it's up. A person's has no points on it, and only faces. */
+function OnTheTable({ mid, item, mine, sides, league, face }: { mid: Midgame; item: MidItem; mine: string | null; sides: Side[]; league: string; face: React.Ref<HTMLSpanElement> }) {
   const { view: v, by } = item;
-  const { phase, mine } = mid.up!;
-  const can = phase === "ask" || phase === "mine";
-  const said = mid.said.length ? mid.said : yours(mid);
-  return (
-    <div data-mid-ask={item.key} data-mid-phase={phase} data-mid-person className="pb-3.5 pl-3.5 pr-5 pt-3">
-      <span aria-hidden className="absolute inset-x-0 top-0 h-[3px] bg-chyron" />
-      <div className="mb-3 flex items-start gap-3">
-        <span ref={face} className="flex-none">
-          <Avatar id={by!.id} name={by!.name} size={48} />
-        </span>
-        <span aria-live="polite" className="min-w-0 flex-1">
-          <b className="type-row block truncate font-bold">{by!.name}&rsquo;s call</b>
-          <b className="type-head mt-0.5 block text-balance">{item.text}</b>
-        </span>
-        <span className={phase === "ask" ? "" : "invisible"}>
-          <Away onClick={mid.putAway} />
-        </span>
-      </div>
-      {v.answers.length === 2 ? (
-        <Pair v={v} odds={null} sides={sides} league={league} mine={mine} said={said} onAnswer={can ? mid.choose : undefined} />
-      ) : (
-        <div role="group" aria-label={item.text} className={`grid gap-[3px] ${v.answers.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
-          {v.answers.map((a) => {
-            const on = mine === a.value;
-            const here = said.filter((x) => x.answer === a.value);
-            const side = sides.find((s) => s.id === a.team) ?? null;
-            return (
-              <button key={a.value} type="button" data-mid-answer={a.value} aria-pressed={on} disabled={!can} onClick={() => mid.choose(a.value)} className={`nd-press type-row flex min-h-12 items-center gap-2 px-3 text-left font-bold outline-1 -outline-offset-1 outline-edge focus-visible:outline-[3px] focus-visible:-outline-offset-[3px] focus-visible:outline-foreground ${on ? "chosen" : mine && !here.length ? "opacity-55" : ""}`}>
-                {side && <TeamMark abbr={side.abbr} color={side.color} size="xs" team={`team:${league}:${side.id}`} />}
-                <span className="min-w-0 flex-1 truncate">{a.label}</span>
-                {here.length > 0 && (
-                  <span className="flex flex-none gap-0.5" aria-label={names(here)}>
-                    {here.slice(0, 3).map((w) => (
-                      <Avatar key={w.who} id={w.userId ?? w.who} name={w.name} size={18} bot={w.bot} />
-                    ))}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      )}
-      <Under mid={mid} />
-    </div>
-  );
-}
-
-/** How it went: what happened, the climb as it ended, who had it. Wrong is a miss, said by how close, never red. */
-function Result({ item, mine, mid, sides, league }: { item: MidItem; mine: string | null; mid: Midgame; sides: Side[]; league: string }) {
+  const { phase } = mid.up!;
+  const { land, bet } = mid;
+  const told = phase === "result";
   const s = mid.standing;
-  const r = resultOf(item.view, item.make!, s, sides, mine);
-  // The others who had it (yours is said above).
-  const had = mid.said.filter((x) => x.answer === s.answer && !x.you);
+  // Your bank has what it did once its chips are home, or gone (use-midgame.ts bank).
+  useEffect(() => {
+    if (!told) return;
+    const t = window.setTimeout(land, HOME_MS);
+    return () => window.clearTimeout(t);
+  }, [told, land]);
+  const others = mid.said.filter((x) => !x.you);
+  const on: OnTable[] = [...(mine ? [{ who: mid.meId, name: "You", you: true, answer: mine, bet: told ? (mid.paid?.bet ?? null) : bet }] : []), ...others.map((x) => ({ who: x.userId ?? x.who, name: x.name, you: false, bot: x.bot, answer: x.answer, bet: x.bet ?? null }))];
+  const r = told && item.make ? resultOf(v, item.make, s, sides, mine) : null;
+  const had = told ? others.filter((x) => x.answer === s.answer) : [];
+  const off = told && s.answer === "off";
+  const label = v.answers.find((a) => a.value === mine)?.label;
+  const words =
+    phase === "mine"
+      ? bet == null ? toChange(v.answers.length) : bet ? "You can still change it" : "Tap the other to change it"
+      : phase !== "ask"
+        ? null
+        : bet === 0
+          ? mid.riding ? "All your points are on calls. This still counts" : "Out of points. This still counts"
+          : bet != null && mid.fresh ? "Gone if it\u2019s wrong" : (mid.ahead ?? (bet != null && mid.left < TAP * 2 ? `${mid.left} left to bet` : null));
   return (
-    <div className="pb-3 pl-3 pr-5 pt-2.5" role="status" data-mid-result={r.right == null ? "off" : r.right ? "right" : "wrong"}>
-      <div className="flex items-start gap-2.5">
-        <Mark v={item.view} sides={sides} league={league} />
-        <span className="min-w-0 flex-1">
-          <b className="type-head block text-balance">{r.what}</b>
-          <span className={`type-small mt-0.5 block ${r.right ? "font-bold text-good" : "text-muted-foreground"}`}>{r.how}</span>
-        </span>
-        {mid.paid?.bet ? <Won mid={mid} /> : r.right && !mid.points && <b className="type-num flex-none pt-0.5 text-num-lead text-good motion-safe:animate-[chat-in_.42s_cubic-bezier(.16,1,.3,1)_both] [--rise:14px]">+1</b>}
-      </div>
-      {(item.view.track || s.both) && (
-        <div className="mt-2.5">
-          <Climb v={item.view} s={s} league={league} mine={mine} tall />
-        </div>
-      )}
-      {had.length > 0 && (
-        <span className="mt-2.5 flex items-center gap-1.5">
-          <span className="flex flex-none gap-0.5">
-            {had.slice(0, 4).map((x) => (
-              <Avatar key={x.who} id={x.userId ?? x.who} name={x.name} size={20} bot={x.bot} />
-            ))}
-          </span>
-          <small className="type-small truncate text-muted-foreground">
-            {someNamed(had.map((x) => x.name))} called it{r.right ? " too" : ""}
-            {cameLate(had) && ` · ${cameLate(had)}`}
-          </small>
-        </span>
-      )}
+    <div {...(told ? { "data-mid-result": r?.right == null ? "off" : r.right ? "right" : "wrong" } : { "data-mid-ask": item.key, "data-mid-phase": phase, ...(by && { "data-mid-person": true }) })}>
+      <Table
+        id={item.key}
+        lead={by ? `${by.name}\u2019s call` : v.lead}
+        ask={by ? item.text : v.ask}
+        mark={<span ref={face} className="block">{by ? <Avatar id={by.id} name={by.name} size={40} /> : <Mark v={v} sides={sides} league={league} />}</span>}
+        middle={told && (v.track || s.both) ? <Climb v={v} s={s} league={league} mine={mine} tall /> : undefined}
+        league={league}
+        answers={v.answers.map((a) => ({ value: a.value, label: a.label, pc: item.odds?.[a.value] ?? null, team: a.team ? (sides.find((x) => x.id === a.team) ?? null) : null, photo: a.person ? headshotOf(league, a.person) : null }))}
+        phase={told ? "told" : phase === "ask" || phase === "mine" ? phase : "closed"}
+        bet={told ? (mid.points && item.play ? (mid.paid?.bet ?? 0) : null) : bet}
+        left={mid.left}
+        on={on}
+        me={{ who: mid.meId, name: "You" }}
+        told={told ? { right: off ? null : s.answer, fact: item.make ? factOf(mid.plays, v, s, off) : "", points: netOf(mid.paid) } : null}
+        note={
+          told && r
+            ? [r.what, off ? (mid.paid?.bet ? `Your ${mid.paid.bet} came back` : r.how) : had.length ? `${someNamed(had.map((x) => x.name))} called it${r.right ? " too" : ""}` : mid.paid?.bet ? "" : r.how, cameLate(had)].filter(Boolean).join(". ")
+            : phase === "kept" ? KEPT : bet ? `${bet} on ${label}, wins ${winOf(bet, item.odds?.[mine!] ?? 50)}` : bet === 0 ? "It counts for your right calls" : null
+        }
+        words={words}
+        ms={phase === "ask" && !mid.up!.stays ? UP_MS : undefined}
+        onAnswer={phase === "ask" || phase === "mine" ? (x, n) => (n != null && mid.size?.(n), mid.choose(x, n)) : undefined}
+        onSize={(n) => mid.size?.(n)}
+        onSkip={mid.putAway}
+        tight={mid.chat < 380}
+      />
     </div>
   );
 }

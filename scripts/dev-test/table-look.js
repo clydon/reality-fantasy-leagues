@@ -4,6 +4,7 @@
 //   node scripts/dev-test/table-look.js [--friends=4] [--width=412] [--height=760] [--rounds=3] [--film] [--still] [--slow=1] [--port=8787] [--dir=.play] [--out=.ui-atlas/table]
 //   --slow=6 with --film left off: the processor slowed that much, and what a frame took between a question's coming and its being paid
 // Reads and writes nothing of the app's. Prints console errors.
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
