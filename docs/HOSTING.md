@@ -1234,6 +1234,9 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **December 27 12:42 PM ET, on the user's words ("pushed live as soon as we can"; "We don't have any real users yet so there's no need to gate the features"; `1e43d0eaf`, branch `release-544`, no migration): release 5.41, /play is a landing page** ([RELEASE-FRONT-PAGE.md](RELEASE-FRONT-PAGE.md), "The door of /play"). 1,670 tests that name its files, all passed. Up in 3 seconds. **5.40 was seven minutes before** (12:35, `629f125c1`): the Games page's top in two halves, Your games and Play live.
+  - **One new address,** `/api/party/shows`: what's coming up, the same for everybody, kept five minutes (2.4 s the first time on the live machine). The page's code is 216 KB compressed (209 before); the phones' recordings come after it's usable.
+  - **The way back:** rollback.sh, one step to 5.40.
 - **December 27 12:28 PM ET, on the user's word ("I agree with your recs ... pushed live as soon as we can"; `1498fc662`, branch `release-542`, no migration): release 5.39, the watch along's five kinds polished into one thing, a way out of every lobby, live by itself at the start, one message box, and Who outlasts whom with everybody in it** ([PLAN-guests.md](PLAN-guests.md)). 5,833 of 5,838 tests pass, 5 skipped; the rooms' set clean; nobody was on. Up in 3 seconds. No Worker change.
   - **The Caddyfile changed** (`caddy.sh --go`, 12:29 PM): /play may show KLIPY's pictures (`static.klipy.com`), for a GIF in a private room.
   - **Our server's asked a little more:** a GIF looked for in a private room, by somebody signed in (`/api/party/gifs`), goes to KLIPY from here like the app's own.
