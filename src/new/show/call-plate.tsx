@@ -183,7 +183,7 @@ function Choices({ v, sc, disabled, onPick }: { v: CallView; sc: ScoreIt | null;
       </div>
     );
   return (
-    <div role="group" aria-label={v.question} className="grid grid-cols-2 gap-[3px]">
+    <div role="group" aria-label={v.question} className={`grid gap-[3px] ${v.options.length === 3 && !faces && v.options.every((a) => a.length <= 7) ? "grid-cols-3" : "grid-cols-2"}`}>
       {v.options.map((a) => (
         <button key={a} type="button" data-show-answer={a} aria-pressed={v.yours === a} disabled={disabled} onClick={() => onPick(a)} className={`nd-press type-row flex min-h-12 items-center gap-2 px-3 py-1 text-left font-bold ${ring} ${tone(a)}`}>
           {faces && <CastFace name={a} sc={sc!} size={36} />}

@@ -2275,7 +2275,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         ) : !scAsked ? (
           <i aria-hidden data-wa-waiting="score" className="h-11 w-[98px] flex-none rounded-[4px] bg-card" />
         ) : null}
-        <span className="flex h-11 min-w-0 flex-1 items-center gap-1 rounded-full bg-card pl-4 pr-1.5 max-[359px]:pl-3 focus-within:outline-1 focus-within:outline-foreground">
+        <span className="flex h-11 min-w-0 flex-1 items-center gap-1 rounded-full bg-card pl-4 pr-1.5 max-[359px]:pl-3 has-[input:focus]:outline-1 has-[input:focus]:outline-foreground">
           <input
             ref={sayBox}
             data-watch-say

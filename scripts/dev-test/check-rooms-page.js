@@ -1,7 +1,8 @@
 // Dev-only: a room in the browser, on the built page (scripts/play/build.js --rooms=http://localhost:8787), this PC's own rooms (room-stage.js) and a
 // real clock; the other people are pretend phones. docs/PLAN-guests.md, "At the door, and in a room", for the checks' names.
 //
-//   node scripts/dev-test/check-rooms-page.js [parts: lock,door,name,host,room,who,taken,seat,trivia,tunnel,behind,away,sizes] [--shots=<dir>] [--port=8787]
+//   node scripts/dev-test/check-rooms-page.js [parts: lock,door,name,host,room,gif,who,taken,seat,trivia,tunnel,behind,away,sizes] [--shots=<dir>] [--port=8787]
+//     --page=3372, with the page built with --site=http://localhost:3372 too: for `gif`, which asks our server for one, as the page's own rule says where
 //     --port=3371 --dir=.play-mine   beside somebody else's: with the page built for it (--rooms=http://localhost:3371 --out=.play-mine)
 //
 //   lock     play-cannot-ask, play-cannot-act: from the page's own console, signed in to the app beside it, every one of our routes by every way a
@@ -9,6 +10,7 @@
 //   door     the letters: found, wrong, a pasted address, the address with them in it, a friend's own; no score of a game that's on; day-gone and no signal, said
 //   name     one that won't do, and the next one that does     host   both switches, who's here, Remove and Undo, asked in, asked back
 //   room     the questions, the talk, what won't go, hidden words, a vote on somebody    taken  taken out: the page, asking, let back
+//   gif      a GIF in a private room: found by whoever's signed in, sent as a line, drawn on everybody's phone before it starts and after, by the page's own rule on pictures; no way to one signed out
 //   who      somebody's card, from the talk, the points and who's here: their night, every answer, Mute with its Undo and kept over a reload, the vote
 //   trivia   the lobby's: written from this phone's own numbers, grey till tapped, the run, who was last, the crown, and gone as it starts
 //   tunnel   dead-zone: no signal before a tap, what's said, back; what's typed; a question that was missed; the last page with a phone out
@@ -29,7 +31,7 @@ const jiti = require("jiti")(__filename, { alias: { "@": path.join(ROOT, "src") 
 const { football } = jiti("../../src/play/sports.ts");
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
-const PARTS = (args.find((a) => !a.startsWith("--")) ?? "lock,door,name,host,room,who,taken,seat,trivia,tunnel,behind,away,sizes").split(",");
+const PARTS = (args.find((a) => !a.startsWith("--")) ?? "lock,door,name,host,room,gif,who,taken,seat,trivia,tunnel,behind,away,sizes").split(",");
 const PORT = Number(arg("port", "8787"));
 /** Anything asked of the rooms. */
 const ROOMS = new RegExp(`:${PORT}`);
@@ -551,6 +553,66 @@ RUN.taken = async (T) => {
   await s.close();
 };
 
+/** KLIPY as our server would have answered (src/app/api/party/gifs), and its pictures: two of ours. */
+const gifsOn = async (p, asked) => {
+  const art = ["public/art/generated/league/football-night-v1-wide.webp", "public/art/generated/league/event-night-v1-wide.webp"].map((f) => path.join(ROOT, f)).filter((f) => fs.existsSync(f));
+  await p.context().route(/\/api\/party\/gifs/, (r) => {
+    asked.push(new URL(r.request().url()).searchParams.get("q"));
+    const of = (n) => ({ id: `zt${n}`, url: `https://static.klipy.com/ii/4493325008d34b7bf8cd6813cd5c161${n}/2a/0${n}/rJIGwNoK1RxCPq7X.gif`, w: 498, h: 280, title: `zt ${n}`, preview: `https://static.klipy.com/ii/4493325008d34b7bf8cd6813cd5c161${n}/2a/0${n}/tiny.gif` });
+    return r.fulfill({ json: { gifs: [1, 2, 3, 4, 5, 6].map(of) } });
+  });
+  await p.context().route(/static\.klipy\.com/, (r) => (art.length ? r.fulfill({ path: art[/161[135]/.test(r.request().url()) ? 0 : art.length - 1] }) : r.fulfill({ contentType: "image/gif", body: Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64") })));
+};
+RUN.gif = async (T) => {
+  const s = await phone(T, { name: null, ip: "10.6.0.1", width: 412, height: 760 });
+  const { p } = s;
+  const asked = [];
+  await gifsOn(p, asked);
+  await p.evaluate(() => (localStorage.setItem("gys-play:who", JSON.stringify({ id: "zt-sam", name: "Sam", face: "", colour: "#f2804b" })), dispatchEvent(new Event("gys-party"))));
+  await p.reload();
+  const code = await start(s);
+  const mo = await guest(T, "Mo", 61).join(code);
+  const t = await phone(T, { name: "Rose", ip: "10.6.0.2", width: 360, height: 640 });
+  await gifsOn(t.p, []);
+  await join(t, code);
+  await there(t.p, "[data-lobby]");
+  await tap(p, "[data-emoji-open]");
+  await shot(p, "gif-box-lobby");
+  await tap(p, "[data-gif-button]");
+  ok(await there(p, "[data-gif-grid] [data-gif]"), "signed in, the emoji have a way to a GIF");
+  await p.locator("[data-gif-search]").fill("touchdown");
+  await p.waitForTimeout(900);
+  ok(asked.at(-1) === "touchdown", "it's our server that's asked, by its one folder", JSON.stringify(asked));
+  await shot(p, "gif-find");
+  await p.locator("[data-gif]").first().click();
+  ok(await mo.until((x) => x.lines.some((l) => /^Sent a GIF /.test(l.text))), "it goes to the room as a line, that a page from before this has in words");
+  await tap(t.p, "[data-talk-open]");
+  const drawn = (q) => q.waitForFunction(() => [...document.querySelectorAll("[data-said-gif]")].some((i) => i.complete && i.naturalWidth > 0), null, { timeout: 8_000 }).then(() => true, () => false);
+  ok(await drawn(t.p), "drawn on somebody else's phone, before it starts");
+  await shot(t.p, "gif-lobby-talk");
+  await t.p.keyboard.press("Escape");
+  await tap(t.p, "[data-emoji-open]");
+  ok((await t.p.locator("[data-emoji]").count()) > 20 && (await t.p.locator("[data-gif-button]").count()) === 0, "not signed in, the emoji alone");
+  await tap(t.p, "[data-emoji-open]");
+  await tap(p, '[data-bar="start"]');
+  await there(p, "[data-watch-along]", 15_000);
+  await there(t.p, "[data-watch-along]", 15_000);
+  await wait(5_500);
+  await tap(p, "[data-emoji-open]");
+  await shot(p, "gif-box-night");
+  await tap(p, "[data-gif-button]");
+  await there(p, "[data-gif-grid] [data-gif]");
+  await p.locator("[data-gif]").nth(1).click();
+  ok((await drawn(p)) && (await drawn(t.p)), "and in the night's own talk, on both");
+  await wait(900);
+  await shot(t.p, "gif-night");
+  await tap(t.p, "[data-emoji-open]").catch(() => {});
+  await shot(t.p, "gif-box-360");
+  ok(thrown(s) === "" && thrown(t) === "", "nothing thrown", thrown(s) + thrown(t));
+  await s.close();
+  await t.close();
+};
+
 RUN.seat = async (T) => {
   const s = await phone(T, { name: "Sam", ip: "10.5.0.1" });
   const { p } = s;
@@ -579,9 +641,9 @@ RUN.seat = async (T) => {
   ok(await mo.until((x) => x.meta.keys == null && x.meta.host === id), "and it's theirs again");
   await p.goBack();
   ok(await mo.until((x) => x.who.find((w) => w.id === id)?.line === "left"), "Back is leaving too");
-  await there(p, '[data-bar="join"]');
+  await p.waitForSelector('[data-door="found"] [data-bar="join"]:not([disabled])');
   await tap(p, '[data-bar="join"]');
-  await there(p, "[data-lobby][data-host]");
+  ok(await there(p, "[data-lobby][data-host]"), "and as easily back");
   await tap(p, '[data-bar="start"]');
   await there(p, '[data-play="ask"]', 15_000);
   await tap(p, "[data-mid-answer]");

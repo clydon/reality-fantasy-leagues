@@ -119,7 +119,11 @@ async function game(which) {
   await beat();
   const beats = setInterval(beat, 5000);
   console.log(`game, ${which}: its moment in ${Math.round((at - Date.now()) / 1000)} s`);
-  const b = await phone({ headers: world.headers });
+  // Before kickoff it's somebody who hides scores, waiting for it: it goes live by itself (sports/in-before.ts). And there are GIFs to send.
+  const gifs = which === "pre" ? await require("./fake-gifs").start() : null;
+  const hides = (on) => api({ user: "zt_nd_alex", pass: PASS, headers: world.headers }).then((a) => a.call("PUT", "/api/me/profile", { hideSportsScores: on }));
+  if (gifs) await hides(true);
+  const b = await phone({ headers: { ...world.headers, ...(gifs ? { "x-gys-gifs": gifs.url } : {}) } });
   const { p, step, tap, esc } = walker(b, `game-${which}`);
   const till = (s) => wait(at + s * 1000 - Date.now());
   const goLive = async () => {
@@ -134,14 +138,29 @@ async function game(which) {
     await wait(2500);
     await step("0-way-in");
     if (which === "first" || which === "big") await step("0-way-in-asks", () => tap("[data-watch-other]"));
-    await goLive();
+    if (which !== "pre") await goLive();
+    else await p.locator("[data-talk]").first().waitFor({ timeout: 40000 }).catch(() => {});
     await wait(2500);
     await step("1-live");
     if (which === "pre") {
       await till(25);
+      const on = await p.evaluate(() => ({ asks: !!document.querySelector("[data-watch-from]"), clock: document.querySelector("[data-sport-clock]")?.dataset.sportClock, word: document.querySelector("[data-sport-clock]")?.innerText.trim() }));
+      console.log(`  scores hidden, there before kickoff: ${JSON.stringify(on)}`);
       await step("2-kicked-off");
       await step("3-who", () => tap("[data-here-open], [data-talk-here]"));
       await esc();
+      await step("4-box", () => tap("[data-emoji-open]"));
+      await step("5-fire", async () => (await tap("[data-emoji] >> nth=3"), await tap("[data-emoji] >> nth=3"), await tap("[data-emoji-open]"), await wait(2500)));
+      await step("6-gifs", async () => (await tap("[data-emoji-open]"), await tap("[data-gif-button]"), await p.locator("[data-gif]").first().waitFor({ timeout: 8000 })));
+      await step("7-gif", async () => (await tap("[data-gif]"), await wait(2500)));
+      console.log(`  said: ${await p.locator("[data-only-emoji]").count()} of emoji, ${await p.locator("[data-said-gif]").count()} GIF`);
+      await p.setViewportSize({ width: 360, height: 640 });
+      await wait(800);
+      await step("8-box-360", () => tap("[data-emoji-open]"));
+      console.log(`  at 360: ${await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)} past its edge`);
+      await tap("[data-emoji-open]");
+      await p.setViewportSize({ width: W, height: H });
+      await step("9-out", async () => (await tap("[data-sport-live-top] [aria-label=Close]"), await wait(2500)));
     }
     if (which === "ask") {
       // The calls come by themselves, at a break: a picture as each part of one comes, answered once, for three minutes.
@@ -232,6 +251,7 @@ async function game(which) {
   } finally {
     timers.forEach(clearTimeout);
     clearInterval(beats);
+    if (gifs) await hides(false).catch(() => {}), await gifs.close();
     await live.down(pool, world).catch((e) => console.log("down:", e.message));
     await pool.end();
   }
@@ -257,7 +277,8 @@ async function show() {
       setTimeout(() => no(new Error("the show's world never came")), 90_000);
     });
     const w = JSON.parse(fs.readFileSync(path.join(".ui-atlas", "watch-along-2", "show.json"), "utf8"));
-    const headers = { "x-gys-reddit": w.url };
+    const gifs = await require("./fake-gifs").start();
+    const headers = { "x-gys-reddit": w.url, "x-gys-gifs": gifs.url };
     const riley = await api({ user: "zt_nd_riley", pass: PASS, headers });
     const S = `/api/seasons/${w.seasonId}/watch/${w.episode}`;
     const b = await phone({ headers });
@@ -313,6 +334,15 @@ async function show() {
     await esc();
     await step("11-score", () => tap("[data-watch-bar] button >> nth=0"));
     await esc();
+    await step("11-box", () => tap("[data-emoji-open]"));
+    await tap("[data-emoji-open]");
+    await p.setViewportSize({ width: 360, height: 640 });
+    await wait(800);
+    await step("11-bar-360");
+    await step("11-box-360", () => tap("[data-emoji-open]"));
+    console.log(`  at 360: ${await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)} past its edge`);
+    await tap("[data-emoji-open]");
+    await p.setViewportSize({ width: W, height: H });
     await step("12-typing", () => p.locator("[data-watch-say]").fill("He has no idea"));
     await p.locator("[data-watch-say]").fill("");
     await step("13-clock", () => tap("[data-watch-nudge=time]"));
@@ -336,6 +366,7 @@ async function show() {
     await wait(1500);
     await v.step("0-back");
     await c.close();
+    await gifs.close();
   } finally {
     reddit.kill();
     run("watch-along-world.js", "down");
