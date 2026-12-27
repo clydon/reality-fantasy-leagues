@@ -149,6 +149,40 @@ the check above, that nothing later is ever in the words handed over. What's lef
 
 Most of them come out no. The code's were made nearer even after this (from 17% to 26% yes over 14 seasons), and the writer's asked for the same; how that one does isn't measured.
 
+## What the other guesses go by
+
+The user's rule holds for every guess, 2026-12-26: "for over unders or any kind of guess it should be reasonable to what someone knows up to episode 3 and the decision has no influence on episodes later than 3." Looked at one by one, for
+somebody at Episode 3 of a season that's over. **Checked** is by `scripts/dev-test/check-guesses-past.js`, with everything after Episode 3 there and with it gone; **read** is by reading the code.
+
+| The guess | What it goes by | Could Episode 4 or later have a part in it? |
+|---|---|---|
+| Will we see it? | Our record through the episode before | No (checked: check-story-notes.js) |
+| The show's calls (`calls.ts`) | Who's in as of the episode before; the rules as told by then, a moment in turn | No result does (checked). The moment asked about comes from the season's rules, A below. Somebody who comes in later, B below |
+| Over/unders in the watch along: the line, and "usual" (`show-calls.ts` usualAt) | The average of the episodes before this one, then what's scored so far tonight | No (checked) |
+| The watch along's other calls | The rules and who's in as the episode begins | No (checked); A and B below |
+| Over or under in Start a game ("6.5 times") | A number of the catalogue's, 6.5 for a season and 1.5 for a night, or your own | No (read): it's the same on every season and knows nothing of this one's |
+| Betting pool, parlays | Even money, your own odds, or a share of what everybody staked | No (read) |
+| Season-long guesses (who wins, the final three, how many times) | Whoever's still in as far as whoever starts it has seen | No (read); B below |
+| Prices (a team on a budget, the stock market) | Points as far as you've seen | No (read) |
+| What a moment's worth | Fixed from the show's other seasons when its rules are scored; a moment new this season is held till it's been seen | No (read) |
+| Trivia | About episodes you've seen, each dated | No (checked for what's handed out). Its writer searches by name, C below |
+| Bingo squares | An episode's are written a day before it airs. A season's own are written searching the whole season, told to name nobody and predict nothing, and checked by a second ask | Its notes, no (checked). The writer, C below |
+| The bot you play against | Its call before an episode airs; on a season that's over it's never asked, and plays its fallback | No (read) |
+| Computer players | Each one's own copy of the game, as far as it's got | No (read) |
+| The played-out cards | Made as far as the furthest person here has got, a week at a time, each choice from the weeks before it, then cut at yours | No (read). In Guillotine, how many computer players and the week it starts at go by that furthest person: somebody further behind may have no card, and never a wrong one |
+| Made-for games (the desk's Setup) | Written by an ask that names the show and season and may search | It could: C below. None is made unless it's asked for from the desk |
+| What to count on a story | The rules as told by where you are | It was told the whole season's; put right |
+
+**Three things are bigger than a small fix, and are the user's to want** (BACKLOG 1094 to 1096):
+
+- **A. A season's rules are written by whoever's looked at the whole of it.** A twist said to have been sprung partway is held back till you've seen it; a moment nobody marked so ("Beat a Mercenary") can be asked about before it's ever
+  come up. For the calls: ask only about what's come up already, or is part of every episode. It changes which question an episode has, so games already played have to keep theirs: each episode's question written down as it's asked.
+- **B. Somebody who only comes in later is in the season's list from the start,** so they can be named in a call, a draft or a season guess before they've turned up, and so can a team that doesn't exist yet. Our research says who came in and when
+  (about a dozen of the seasons here have somebody); `season_cast.shown_from` is there to keep it and only sports fill it. Fill it from the research, once for the seasons we have, and have the cast, the calls, the drafts and Start a game
+  go by it.
+- **C. What's written by an ask that searches by name:** a season's bingo squares, trivia written after the season's over, and made-for games. The way round is this page's: give them `notesThrough` in place of the name. Bingo first; its
+  squares are moments, which the notes have.
+
 ## Order
 
 1. The engine: the answer kind, its verdict, points, words, computer players. Unit tests.

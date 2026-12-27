@@ -5595,6 +5595,11 @@ One line each: the number, done or dropped, and the commit or the reason.
 - **1091** A release nobody notices: the new one started beside the old, warmed by its own first looks, then swapped in (Caddy's address changed, the old one stopped once it's empty). Today it's a restart: whoever opens the app in that second waits (18 seconds on December 26, 4:10 PM, the user), so
   every release waits for a quiet spell first. Room for two at once is tight (1 GB; each about 290 MB), and whatever runs on a clock would run twice for a minute. Offered to the user December 26, 4:20 PM; not answered yet. [M · hosting]
 - **1092** Reddit's comments in a room on a game: none for a private party, whose room our server doesn't look in on (only the public ones). [S · parties]
+- **1094** The show's calls can ask about something that hasn't come up yet on this season ("Beat a Mercenary"), since its rules are written from the whole of it. Ask only of what's come up or is part of every episode, and write each
+  episode's question down as it's asked, so games already played keep theirs. [PLAN-story-games.md](PLAN-story-games.md), "What the other guesses go by", A. [S · spoilers]
+- **1095** Somebody who only comes in partway through a season is in its list from the start: nameable in a call, a draft or a season guess before they've turned up, and so is a team that isn't there yet. Fill `season_cast.shown_from` from
+  what our research says of newcomers, and have everything that lists the cast go by it. The same page, B. [M · spoilers]
+- **1096** A season's own bingo squares, trivia written once a season's over, and made-for games are written by an ask that names the season and may search. Give them the unnamed notes "Will we see it?" has. The same page, C. [M · spoilers]
 - **1093** Curated predictions: "Will we see it?" on every show, its questions written from that season's own story as far as the episode before (the user, December 26: "A game could be 'curated predictions' from research"; "the
   decision has no influence on episodes later than 3"). **Built on the branch `predictions`, waiting on the user's look:** [PLAN-story-games.md](PLAN-story-games.md), "On every show". Still to come: the two suggestions after an episode
   (something to count next time, a guess for the season), drawn only. [M · the user's look]
