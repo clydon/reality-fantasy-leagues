@@ -95,7 +95,7 @@ export function evening(el, ground, told) {
     to,
     /** From just under the words, which are a line shorter here than what's said of the lobby: `top`, where the scene begins. */
     measure(top) {
-      el.style.top = wide ? "" : `${(shortScreen() ? 142 : 164) - top}px`;
+      el.style.top = wide ? "" : `${(shortScreen() ? 148 : 164) - top}px`;
     },
   };
 }
