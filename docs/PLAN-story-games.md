@@ -164,7 +164,7 @@ somebody at Episode 3 of a season that's over. **Checked** is by `scripts/dev-te
 | Betting pool, parlays | Even money, your own odds, or a share of what everybody staked | No (read) |
 | Season-long guesses (who wins, the final three, how many times) | Whoever's still in as far as whoever starts it has seen | No (read); B below |
 | Prices (a team on a budget, the stock market) | Points as far as you've seen | No (read) |
-| What a moment's worth | Fixed from the show's other seasons when its rules are scored; a moment new this season is held till it's been seen | No (read) |
+| What a moment's worth | Fixed when the show's rules are scored, by an ask that says how rare it is on the show, and may have read this season whole; a moment new this season is held till it's been seen | A little, on a season added once it was over: half a point more or less for how rare something is. Never a count of this season's (read) |
 | Trivia | About episodes you've seen, each dated | No (checked for what's handed out). Its writer searches by name, C below |
 | Bingo squares | An episode's are written a day before it airs. A season's own are written searching the whole season, told to name nobody and predict nothing, and checked by a second ask | Its notes, no (checked). The writer, C below |
 | The bot you play against | Its call before an episode airs; on a season that's over it's never asked, and plays its fallback | No (read) |
