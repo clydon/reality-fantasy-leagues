@@ -427,3 +427,50 @@ on("a slur sent a piece at a time: the piece that makes it goes no further", {},
   await say(c, a, w.slice(2));
   assert.ok(heard(b, w.slice(0, 2)) && heard(a, w.slice(2)) && !heard(b, w.slice(2)) && !a.no);
 });
+
+// ---- "Riley joined" (src/play/room/joined.ts) ----
+
+const { joinedOf, namesOf } = require("jiti")(__filename)("../src/play/room/joined.ts");
+const says = (p, muted) => joinedOf(p.s.who.map((w) => ({ ...w })), p.s.lines, p.me, muted).map((j) => namesOf(j.who));
+
+on("somebody who comes in is said to have: once, whatever becomes of their connection, and not to themselves nor of who was here first", {}, async (c) => {
+  const a = await c.phone({ name: "Rose" }).join(G);
+  await c.on(20 * MIN);
+  const b = await c.phone({ name: "Dev" }).join(G);
+  await c.on(1_000);
+  assert.deepEqual([says(a), says(b)], [["Dev"], []]);
+  b.drop();
+  await c.on(3 * MIN);
+  await b.back();
+  await c.on(1_000);
+  assert.deepEqual([says(a), says(b)], [["Dev"], []], "a dead zone's the same person");
+  await say(c, a, "evening all");
+  await c.on(3 * MIN);
+  const more = [];
+  for (const name of ["Mo", "Kim", "Sam"]) more.push(await c.phone({ name }).join(G));
+  await c.on(1_000);
+  assert.deepEqual(says(a), ["Dev", "Mo, Kim and Sam"], "three at once are one line, and what was said is between");
+  await say(c, a, "come on in");
+  await c.phone({ name: "Lou" }).join(G);
+  await c.phone({ name: "Ivy" }).join(G);
+  await c.on(1_000);
+  assert.deepEqual(says(a), ["Dev", "Mo, Kim and 3 others"], "a rush is the one line, whatever's said during it");
+  assert.deepEqual(says(a, new Set([b.me])), ["Mo, Kim and 3 others"], "whoever's muted isn't named");
+});
+
+on("nobody silenced is said to have come in, here or back by another name; and nothing tells them so", {}, async (c) => {
+  const a = await c.phone({ name: "Rose" }).join(G);
+  const b = await c.phone({ name: "Dev" }).join(G);
+  await c.on(1_000);
+  assert.deepEqual(says(a), ["Dev"]);
+  for (const x of BAD.slice(0, 3)) await say(c, b, x);
+  assert.deepEqual(says(a), [], "gone, as what they said is");
+  assert.ok(!/"still"/.test(b.got.join("")), "and not on theirs");
+  const again = await c.phone({ name: "Kim", ip: b.ip }).join(G);
+  await c.on(1_000);
+  assert.deepEqual(says(a), []);
+  assert.ok(a.s.who.some((w) => w.id === again.me), "they're here, as anybody is");
+  assert.ok(!again.s.who.find((w) => w.id === again.me).still && !/"still":true/.test(JSON.stringify(again.s.who.filter((w) => w.id === again.me))));
+  await again.back();
+  assert.ok(!again.s.who.find((w) => w.id === again.me).still, "nor as they come back");
+});

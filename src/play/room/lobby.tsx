@@ -14,6 +14,7 @@ import { Crowd } from "./crowd";
 import { CloseIt, Letters, outToo, Say, useSend } from "./kit";
 import { DOOR, seenOf, Switch, TriviaSwitch } from "./people";
 import { Trivia, useQuiz } from "./quiz";
+import { joinedOf } from "./joined";
 import { askOf, justSaid, TalkButton } from "./talk-button";
 import type { InRoom } from "./use-room";
 
@@ -67,6 +68,7 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
   const tick = left == null ? null : Math.ceil(left / 1000);
   const going = tick != null;
   const lines = link.s.lines.filter((l) => who.some((w) => w.id === l.who) && !hidden.has(l.who));
+  const joined = joinedOf(link.s.who, lines, link.s.me, hidden);
   const speaking = justSaid(lines, at).join();
   const said = useMemo(() => speaking.split(",").filter(Boolean), [speaking]);
   const people = useMemo(() => who.map((w) => ({ id: w.id, name: w.name, you: w.id === link.s.me, gone: seenOf(w, at, { lobby: true }).line === "lost" })), [who, link, at]);
@@ -277,7 +279,7 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
           )}
           {along}
           <Say dark {...saying} ask={askOf(lines, link.s.me, read)}>
-            <TalkButton lines={lines} me={link.s.me!} read={read} names={(id) => who.find((w) => w.id === id)?.name ?? ""} onOpen={onTalk} />
+            <TalkButton joined={joined} at={at} lines={lines} me={link.s.me!} read={read} names={(id) => who.find((w) => w.id === id)?.name ?? ""} onOpen={onTalk} />
           </Say>
         </div>
       </div>

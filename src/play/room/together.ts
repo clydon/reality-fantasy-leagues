@@ -71,7 +71,9 @@ export class Together extends Alone {
   upAt = (id: string) => this.ups.get(id) ?? 0;
   toldAt = (id: string) => this.told.get(id) ?? 0;
   /** When a line reached this screen. */
-  lineAt = (l: Line) => (l.who === this.link.s.me ? l.t : this.quiet(l.t, l.b) ? Math.max(l.t, this.upAt(this.halfAll!.id)) : l.t + Math.max(0, this.behind - (l.b ?? 0)) * 1_000);
+  lineAt = (l: Line) => (l.who === this.link.s.me ? l.t : this.reachedAt(l.t, l.b));
+  /** The same for anything else somebody did at `t`: `theirs` is how far behind they were. */
+  reachedAt = (t: number, theirs = 0) => (this.quiet(t, theirs) ? Math.max(t, this.upAt(this.halfAll!.id)) : t + Math.max(0, this.behind - theirs) * 1_000);
   /** What a fan's said on Reddit: from when it's on this screen, and where it goes in the column. Never before the play it was said after is up here, whatever the feed made of either; and
    *  after that play, though the comment was typed before the play had got to anybody's phone. */
   fan(c: { at: number }): { from: number; t: number } {

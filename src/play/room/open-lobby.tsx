@@ -18,6 +18,7 @@ import { Say } from "./kit";
 import { gameLine, How, type Saying } from "./lobby";
 import { seenOf } from "./people";
 import { Trivia, useQuiz } from "./quiz";
+import { joinedOf } from "./joined";
 import { askOf, justSaid, TalkButton } from "./talk-button";
 import type { InRoom } from "./use-room";
 
@@ -68,6 +69,7 @@ export function OpenLobby({ r, who, hidden, saying, card, along, onPeople, onOne
   const tick = left == null ? null : Math.ceil(left / 1000);
   const quiet = tick != null ? "invisible" : "";
   const lines = link.s.lines.filter((l) => who.some((w) => w.id === l.who) && !hidden.has(l.who));
+  const joined = joinedOf(link.s.who, lines, link.s.me, hidden);
   const speaking = justSaid(lines, at).join();
   const said = useMemo(() => speaking.split(",").filter(Boolean), [speaking]);
   const bots = useMemo(() => Array.from({ length: Math.max(0, TABLE - who.length) }, (_, i) => `seat:${i}`), [who.length]);
@@ -168,7 +170,7 @@ export function OpenLobby({ r, who, hidden, saying, card, along, onPeople, onOne
         {tick != null && <p className="absolute inset-x-0 bottom-10 text-center text-body font-bold">Everyone starts with 200 points</p>}
         <div className={`relative flex-none px-4 pb-[calc(12px+env(safe-area-inset-bottom,0px))] pt-2.5 ${quiet}`}>
           <Say dark {...saying} ask={askOf(lines, link.s.me, read)}>
-            <TalkButton lines={lines} me={link.s.me!} read={read} names={(id) => who.find((w) => w.id === id)?.name ?? ""} onOpen={onTalk} />
+            <TalkButton joined={joined} at={at} lines={lines} me={link.s.me!} read={read} names={(id) => who.find((w) => w.id === id)?.name ?? ""} onOpen={onTalk} />
           </Say>
           {/* For whoever's never seen one; there's no host here to ask. */}
           <button type="button" data-how onClick={() => setHow(true)} className="nd-press relative mx-auto mt-2.5 block text-body-small font-bold underline underline-offset-4 after:absolute after:-inset-x-4 after:-inset-y-2.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-white">

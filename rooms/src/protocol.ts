@@ -150,6 +150,8 @@ export interface Who {
   out?: number;
   /** The host's turned their typing off. */
   hush?: boolean;
+  /** Nobody's to be told they came ("Riley joined", src/play/room/joined.ts). Said to everybody but them. */
+  still?: true;
 }
 
 /** A question as the phones name it: call-prompt.ts's own, whole. The room keeps it and never reads it. */

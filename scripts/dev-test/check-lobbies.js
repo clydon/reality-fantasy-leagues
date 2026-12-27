@@ -184,6 +184,10 @@ RUN.alone = async (T) => {
   await shot(s, "asked");
   const mo = await guest(T, 1).lobby(t.game);
   ok(await there(s.p, '[data-open-lobby="2"]'), "somebody comes");
+  ok(await there(s.p, "[data-talk-open] [data-came-in]"), "and the chat's button says so");
+  ok(/BigTuna joined/.test(await text(s.p, "[data-talk-open]")), "by name", await text(s.p, "[data-talk-open]"));
+  await wait(400);
+  await shot(s, "joined");
   ok((await s.p.locator('[data-guest="Bot"]').count()) === 3, "and has a bot's place");
   await guest(T, 2).lobby(t.game);
   await there(s.p, '[data-open-lobby="3"]');
@@ -231,6 +235,8 @@ RUN.alone = async (T) => {
   await s.p.waitForTimeout(2_000);
   await tap(s.p, "[data-talk-open]");
   const talked = await text(s.p, "[data-talk]");
+  await shot(s, "talked");
+  ok((await s.p.locator("[data-talk] [data-came-in]").count()) === 1 && /BigTuna and Marcus joined/.test(talked), "who came in is a line of it, the two of them together", talked);
   ok(/Sent a GIF/.test(talked) && !/[\u2800-\u28ff]/.test(talked) && (await s.p.locator("[data-said-gif]").count()) === 0, "one sent by hand is three words, and no picture", talked);
   await s.p.keyboard.press("Escape");
   await s.p.reload();
@@ -322,6 +328,9 @@ RUN.talk = async (T) => {
   all[4].send({ k: "say", x: "I had him in Pick a few, thank you very much" });
   ok(await there(s.p, "[data-reddit]", 6_000), "and is under its play");
   ok(await there(s.p, '[data-line-of="Nell"]'), "with what somebody here says");
+  ok((await s.p.locator("[data-column] [data-came-in]").count()) === 0, "and nobody's said to have come who was here first");
+  for (const i of [20, 21, 22, 23]) await guest(T, i).lobby(t.game);
+  ok(await there(s.p, '[data-column] [data-came-in="4"]', 6_000), "four who walk in are a line of it");
   await looked(s, "the talk");
   await shot(s, "talk");
   await tap(s.p, '[data-line-of="Nell"] button');
@@ -336,7 +345,7 @@ RUN.talk = async (T) => {
   ok((await s.p.locator("[data-table] [data-row]").count()) <= 8 && (await s.p.locator("[data-table] .chosen").count()) === 1, "a crowd's table is the front of it, and you");
   await shot(s, "crowd-table");
   await tap(s.p, "[data-whole-table]");
-  ok((await s.p.locator("[data-table] [data-row]").count()) === 16, "and all of it's a tap away", String(await s.p.locator("[data-table] [data-row]").count()));
+  ok((await s.p.locator("[data-table] [data-row]").count()) === 20, "and all of it's a tap away", String(await s.p.locator("[data-table] [data-row]").count()));
 };
 // What's at the foot: the emoji, and Reddit's button (docs/PLAN-guests.md, "The foot").
 RUN.foot = async (T) => {

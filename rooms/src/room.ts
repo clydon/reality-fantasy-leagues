@@ -392,6 +392,8 @@ export class Room {
     this.touch("meta");
   }
   private pub = ({ id, name, face, animal, colour, came, late, line, since, behind, out, hush }: Person): Who => ({ id, name, face: faceOf({ id, face }), animal, colour, came, ...(late && { late }), line, since, ...(behind && { behind }), ...(out && { out }), ...(hush && { hush }) });
+  /** As everybody else has them: whoever isn't heard isn't said to have come, either. */
+  private pubTo = (p: Person, to: string | null): Who => ({ ...this.pub(p), ...(p.quiet && p.id !== to && { still: true as const }) });
   private pubCall = ({ id, body, t, closes, shut, first, in: who, ans }: Kept): Call => ({ id, body, t, closes, ...(shut && { shut }), ...(first && { first }), in: who, ...(shut && { said: Object.entries(ans).map(([w, x]) => ({ who: w, answer: x.a, bet: x.b, t: x.t, ...(x.late && { late: x.late }) })) }) });
   /** The one that's up, and what everyone said to the last; all of it for somebody who's just come in. `ids`: which they are, too. */
   private pubQuiz(all: boolean, ids = all): Partial<Quiz> | undefined {
@@ -435,7 +437,7 @@ export class Room {
         all: true,
         me: p.id,
         you: { at: "in" },
-        who: this.s.people.map(this.pub),
+        who: this.s.people.map((x) => this.pubTo(x, p.id)),
         calls: this.s.calls.map(this.pubCall),
         lines: [...this.s.lines.filter((l) => !this.person(l.who)?.out), ...(this.s.unheard ?? []).filter((l) => l.who === p.id)].sort((a, b) => a.id - b.id),
         ...(this.s.picks && { picks: this.pubPicks(p.id, true) }),
@@ -458,7 +460,7 @@ export class Room {
     const n = this.news;
     if (!n.any) return;
     const o: Out = { now };
-    if (n.who.size) o.who = this.s.people.filter((p) => n.who.has(p.id)).map(this.pub);
+    if (n.who.size) o.who = this.s.people.filter((p) => n.who.has(p.id)).map((p) => this.pubTo(p, null));
     if (n.calls.size) {
       // Whole the first time, then only what's changed about it.
       o.calls = this.s.calls.filter((c) => n.calls.has(c.id)).map((c) => (this.given.has(c.id) ? ({ ...this.pubCall(c), body: undefined } as unknown as Call) : this.pubCall(c)));
@@ -494,8 +496,10 @@ export class Room {
     const picked = !!n.picks?.has(p.id);
     // A line of theirs that's been read is on their phone already, and they're not sent it again: somebody nobody hears never would be.
     const had = n.lines.some((l) => l.who === p.id && n.late.has(l.id));
-    if (!own.length && !gone && !cheers && !picked && !had) return null;
+    const self = p.quiet && n.who.has(p.id);
+    if (!own.length && !gone && !cheers && !picked && !had && !self) return null;
     const mine: Out = { ...o };
+    if (self) mine.who = this.s.people.filter((x) => n.who.has(x.id)).map((x) => this.pubTo(x, p.id));
     if (own.length || had) ((ls) => (ls.length ? (mine.lines = ls) : delete mine.lines))([...n.lines.filter((l) => l.who !== p.id || !n.late.has(l.id)), ...own].sort((a, b) => a.id - b.id));
     if (gone) ((ids) => (ids.length ? (mine.gone = ids) : delete mine.gone))(n.gone.filter((l) => l.who !== p.id).map((l) => l.id));
     if (cheers) mine.cheers = this.pubCheers([...n.cheers], p.id);
@@ -1194,6 +1198,7 @@ export class Room {
   }
   private quieten(p: Person, why: "words" | "reports" | "desk", now: number) {
     p.quiet = { t: now, why };
+    this.tell(p);
     if (!this.s.hushed?.includes(p.ip)) this.s.hushed = [...(this.s.hushed ?? []), p.ip];
     this.touch("people", "hushed");
   }
@@ -1210,6 +1215,7 @@ export class Room {
     if (!p?.quiet) return false;
     delete p.quiet;
     delete p.strikes;
+    this.tell(p);
     this.s.hushed = (this.s.hushed ?? []).filter((x) => x !== p.ip);
     this.s.reports = (this.s.reports ?? []).filter((x) => x.who !== id);
     this.touch("people", "hushed", "reports");

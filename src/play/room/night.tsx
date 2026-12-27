@@ -23,6 +23,7 @@ import { hears, hearsSub, keyOf, onAll, woven, type Fans, type Woven } from "./f
 import { RedditMark, Words } from "./foot";
 import type { CrownLine } from "./half";
 import { CrownItem } from "./half-card";
+import { namesOf, type Joined } from "./joined";
 import { Btn, Say } from "./kit";
 import type { Saying } from "./lobby";
 import { Everyone, isIn, Rules, seenOf, TriviaSwitch, type Room } from "./people";
@@ -175,7 +176,19 @@ function LateLine({ g, id, who, name, now }: { g: Together; id: string; who: str
   );
 }
 
-type Item = { t: number; key: string } & ({ k: "play"; r: LogPlay } | { k: "drive"; f: Fold } | { k: "part"; words: string } | { k: "line"; l: Line } | { k: "came"; id: string } | { k: "late"; id: string; who: string } | { k: "toolate"; id: string } | { k: "crown"; x: CrownLine });
+/** Somebody came in, or a few of them did: as quiet as the talk's other small lines. */
+export const CameIn = ({ j, className = "" }: { j: Joined; className?: string }) => (
+  <li data-came-in={j.who.length} className={`flex flex-none items-center gap-2.5 text-body-small font-semibold text-muted-foreground ${className}`}>
+    <span className="flex flex-none gap-1">
+      {j.who.slice(0, 2).map((w) => (
+        <Pet key={w.id} id={w.id} size={22} />
+      ))}
+    </span>
+    <span className="min-w-0 leading-snug [overflow-wrap:anywhere]">{namesOf(j.who)} joined</span>
+  </li>
+);
+
+type Item = { t: number; key: string } & ({ k: "joined"; j: Joined } | { k: "play"; r: LogPlay } | { k: "drive"; f: Fold } | { k: "part"; words: string } | { k: "line"; l: Line } | { k: "came"; id: string } | { k: "late"; id: string; who: string } | { k: "toolate"; id: string } | { k: "crown"; x: CrownLine });
 /** How much of the night it keeps: enough to scroll back through a few drives and what was said over them. */
 const PLAYS = 60;
 /** Up the column and not touching it this long: they've read it, or a thumb slipped. */
@@ -208,7 +221,7 @@ function folded(items: (Item | Woven)[], heard: (r: LogPlay) => boolean, sideOf:
   }
   return out;
 }
-export function Column({ g, now, names, lines, unsaid, taps, crowned, fans, onMan, onOne }: { /** Somebody in a play, tapped. */ onMan?: (id: string) => void; /** What this phone hears of Reddit; null where there's none of it. */ fans: Fans | null; /** Emoji you've tapped that go in a moment. */ taps: string[]; /** Who won half-time's trivia, once it's been. */ crowned: CrownLine | null; /** Typed with no signal: yours, waiting. */ unsaid: string[]; g: Together; now: number; names: ReadonlyMap<string, Who>; lines: Line[]; onOne: (id: string, line: number) => void }) {
+export function Column({ g, now, names, lines, joined, unsaid, taps, crowned, fans, onMan, onOne }: { /** Somebody in a play, tapped. */ onMan?: (id: string) => void; /** What this phone hears of Reddit; null where there's none of it. */ fans: Fans | null; /** Emoji you've tapped that go in a moment. */ taps: string[]; /** Who won half-time's trivia, once it's been. */ crowned: CrownLine | null; /** Typed with no signal: yours, waiting. */ unsaid: string[]; g: Together; now: number; names: ReadonlyMap<string, Who>; lines: Line[]; /** Who's come in since you did. */ joined: Joined[]; onOne: (id: string, line: number) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const stuck = useRef(true);
   /** When a hand was last on it: only that takes it off what's newest. A question coming up over it moves it too. */
@@ -243,13 +256,15 @@ export function Column({ g, now, names, lines, unsaid, taps, crowned, fans, onMa
         .slice(-PLAYS)
         .flatMap((r): Item[] => (r.kind === "play" ? (r.play.id === landing ? [] : [{ k: "play", r, t: g.upAt(r.play.id), key: r.play.id }]) : /^(End of|Halftime)/.test(r.words) ? [{ k: "part", words: r.words, t: g.upAt(r.play.id), key: `p${r.play.id}` }] : [])),
       ...lines.map((l): Item => ({ k: "line", l, t: g.lineAt(l), key: `l${l.id}` })),
+      ...joined.map((j): Item => ({ k: "joined", j, t: g.reachedAt(j.t, j.who[0].behind), key: j.key })),
       ...(told ? told.split(",") : []).map((id): Item => ({ k: "came", id, t: g.toldAt(id), key: `c${id}` })).filter((x) => x.t > 0),
       ...(late ? late.split(",") : []).map((x): Item => (([id, who, t]) => ({ k: "late", id, who, t: Number(t), key: `w${id}${who}` }))(x.split("/"))),
       ...(missed ? missed.split(",") : []).map((x): Item => (([id, t]) => ({ k: "toolate", id, t: Number(t), key: `m${id}` }))(x.split("/"))),
       ...[JSON.parse(crown) as CrownLine | null].flatMap((x): Item[] => (x ? [{ k: "crown", x, t: x.t, key: x.key }] : [])),
     ];
     out.sort((a, b) => a.t - b.t);
-    if (lines[0]?.lobby) out.unshift({ k: "part", words: "Before the game", t: 0, key: "before" });
+    const start = g.link.s.meta?.started ?? 0;
+    if (lines[0]?.lobby || (joined[0]?.t ?? Infinity) < start) out.unshift({ k: "part", words: "Before the game", t: 0, key: "before" });
     const team = new Map(log.map((d) => [d.unit, d.team]));
     // A play Reddit's said something about doesn't fold away with the rest.
     const up = new Set(dripped ? dripped.split("\n") : []);
@@ -258,7 +273,7 @@ export function Column({ g, now, names, lines, unsaid, taps, crowned, fans, onMa
     const bigs = said.length ? new Set(out.flatMap((x) => (x.k === "play" && !quiet(x.r) ? (reddit?.[x.r.play.id] ?? []).map(keyOf) : []))) : null;
     const withFans = said.length ? woven(out, said, { keep: (c) => bigs!.has(keyOf(c)), open }) : out;
     return folded(withFans, (r) => heardOf(r).length > 0, (unit) => g.facts.sides.find((s) => s.id === team.get(unit ?? "")) ?? null, open);
-  }, [plays, landing, lines, told, late, missed, crown, heardOf, stream, dripped, reddit, g, open]);
+  }, [plays, landing, lines, joined, told, late, missed, crown, heardOf, stream, dripped, reddit, g, open]);
   useEffect(() => {
     const el = box.current;
     if (el && stuck.current && !finger.current) el.scrollTop = el.scrollHeight;
@@ -344,6 +359,7 @@ export function Column({ g, now, names, lines, unsaid, taps, crowned, fans, onMa
                 </li>
               );
             if (x.k === "came") return <CameLine key={x.key} g={g} id={x.id} now={now} />;
+            if (x.k === "joined") return <CameIn key={x.key} j={x.j} />;
             if (x.k === "crown") return <CrownItem key={x.key} x={x.x} names={names} me={g.link.s.me} />;
             const w = names.get(x.l.who);
             const fresh = at - x.t < 1_000;
