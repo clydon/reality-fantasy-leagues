@@ -18,7 +18,7 @@ import { toast } from "../ui/toast";
 import { isName, NO_NAME, usernamesFor } from "../way-in";
 import { Field } from "../welcome/account";
 import { EmailField, useEmail } from "../welcome/email-field";
-import { PasswordField } from "../welcome/password-field";
+import { NewPasswordField, PasswordField, useNewPassword } from "../welcome/password-field";
 import { Segmented } from "./controls";
 
 // Settings' sheets (docs/PLAN-new-design.md step 15 part 1; the mock's settings.js and its profile's Edit): your profile (your
@@ -160,23 +160,23 @@ export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChan
 export function PasswordSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { data: p } = useProfile(open);
   const [current, setCurrent] = useState("");
-  const [next, setNext] = useState("");
+  const made = useNewPassword("pw-next");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const close = (o: boolean) => {
     if (!o) {
       setCurrent("");
-      setNext("");
+      made.clear();
       setError(null);
     }
     onOpenChange(o);
   };
   const save = async () => {
     setError(null);
-    if (next.length < 8) return setError("Make the new password at least 8 characters.");
+    if (made.stop()) return;
     setBusy(true);
     try {
-      const r = await changePassword({ currentPassword: current, newPassword: next });
+      const r = await changePassword({ currentPassword: current, newPassword: made.value });
       if (r.error) setError(r.error.code === "INVALID_PASSWORD" ? "That isn't your password now." : r.error.message || "Couldn't change it. Try again.");
       else {
         close(false);
@@ -229,7 +229,7 @@ export function PasswordSheet({ open, onOpenChange }: { open: boolean; onOpenCha
             {p?.account.email ? "Forgot it? Email me a link" : "Forgot it? Ask for a new one"}
           </button>
         </div>
-        <PasswordField id="pw-next" label="New password" making busy={busy} autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />
+        <NewPasswordField of={made} label="New password" busy={busy} />
         {error && (
           <p role="alert" className="text-detail font-semibold text-destructive">
             {error}
@@ -297,14 +297,15 @@ function EmailForm({ now, confirmed, onSaved }: { now: string | null; confirmed:
 
 /** A first password, for an account that has none (a friend's letters, or Google): how they'd sign in on another phone. */
 export function FirstPasswordSheet({ open, onOpenChange, username, onSaved }: { open: boolean; onOpenChange: (open: boolean) => void; username: string | null; onSaved: () => void }) {
-  const [password, setPassword] = useState("");
+  const made = useNewPassword("pw-first");
+  const password = made.value;
   const [error, setError] = useState<string | null>(null);
   const { state, run } = useAction();
   const save = async () => {
     setError(null);
     const res = await fetch("/api/me/password", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password }) }).catch(() => null);
     if (!res?.ok) return setError(((await res?.json().catch(() => null)) as { error?: string } | null)?.error ?? "Couldn't reach the server. Try again.");
-    setPassword("");
+    made.clear();
     onSaved();
     onOpenChange(false);
     toast("Password saved");
@@ -316,7 +317,7 @@ export function FirstPasswordSheet({ open, onOpenChange, username, onSaved }: { 
         className="flex flex-col gap-3 pb-1"
         onSubmit={(e) => {
           e.preventDefault();
-          if (password) void run(save, { quiet: true });
+          if (!made.stop()) void run(save, { quiet: true });
         }}
       >
         {username && (
@@ -325,7 +326,7 @@ export function FirstPasswordSheet({ open, onOpenChange, username, onSaved }: { 
           </p>
         )}
         <input type="text" name="username" autoComplete="username" value={username ?? ""} readOnly tabIndex={-1} aria-hidden className="sr-only" />
-        <PasswordField id="pw-first" label="A password" making busy={state !== "idle"} autoComplete="new-password" placeholder="8 characters or more" value={password} onChange={(e) => setPassword(e.target.value)} />
+        <NewPasswordField of={made} label="A password" busy={state !== "idle"} />
         <p role="alert" className="min-h-5 text-detail font-semibold text-live">
           {error}
         </p>

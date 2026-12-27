@@ -15,6 +15,8 @@
 //     watcher   follows shows, wants no game: what's asked goes away and stays away; and back on another phone, /start goes on from what isn't answered
 //     account   making one, with everything that goes wrong: a name somebody has, a password seen and hid, a slip in the email, from first run and from a friend's link; then signing in
 //               refused and right, Settings' email put right, and the desk saying it isn't confirmed (needs no world; --couch="" is any couch with a link)
+//     google    the same three doors with Continue with Google on them, and coming back from it to say what friends call them: needs a server started with stand-in keys
+//               (GOOGLE_CLIENT_ID=not-a-client GOOGLE_CLIENT_SECRET=not-a-secret), and never goes to Google. Not in a run of everything.
 // People it makes are zt_fd_*; `down` (or the end of a run) takes them and their couches out. Sets Who gets in for each and puts it back.
 // Env: BASE; AUTH_DATABASE_URL (local only); GYS_CLOCK_FILE, the file the server's clock reads (the browser's is set to it).
 const fs = require("fs");
@@ -350,9 +352,13 @@ WALKS.account = async () => {
   ok((await box(p, "#you-password")).type === "text", "the password shows as it's typed");
   await p.locator("[data-see-password]").click();
   ok((await box(p, "#you-password")).type === "password", "Hide hides it");
+  await x.see("#you-password-again");
+  await p.locator("#you-password-again").pressSequentially("zt-pasx", { delay: 20 });
+  ok(/Not the same/.test(await p.locator('[data-field-says="you-password-again"]').innerText()), "hidden, it's asked for again, and one that isn't the same is said there and then");
   await x.shot("hidden");
   await p.locator("[data-see-password]").click();
   ok((await box(p, "#you-password")).type === "text", "and Show shows it");
+  ok(!(await p.locator("#you-password-again").count()), "shown, once is enough");
   await p.evaluate(() => {
     Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
     document.dispatchEvent(new Event("visibilitychange"));
@@ -472,8 +478,39 @@ WALKS.account = async () => {
   await d.close();
 };
 
+WALKS.google = async () => {
+  await signups("open");
+  const { rows: [c] } = await pool.query("SELECT code FROM couch_invites i JOIN couches c ON c.id = i.couch_id WHERE $1 = '' OR c.name = $1 LIMIT 1", [arg("couch", "")]);
+  const x = await phone("google");
+  await shows(x, [["Survivor", "none"]]);
+  await x.see("[data-who] [data-google-first]");
+  await x.shot("first-run", { wait: 1200 });
+  await x.p.goto(`${BASE}/join/${c.code}`, { waitUntil: "load" });
+  await x.see("[data-join-couch]");
+  await x.p.waitForTimeout(1500);
+  await x.p.locator("[data-join-couch]").click();
+  await x.see("[data-invite-account] [data-google]");
+  await x.shot("invite", { wait: 1200 });
+  await x.p.goto(`${BASE}/signin`, { waitUntil: "load" });
+  await x.see("[data-google]");
+  await x.shot("signin", { wait: 1200 });
+  // Back from it: an account with their name on it and no username yet, as Google leaves one.
+  const email = `${TAG}g@example.invalid`;
+  const r = await x.p.evaluate((b) => fetch("/api/auth/sign-up/email", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((z) => z.status), { name: "Fay Example", email, password: PASS });
+  ok(r === 200, "an account with no username yet", r);
+  made.push("fay", "fay2");
+  await x.p.goto(`${BASE}/join/${c.code}?welcome=1`, { waitUntil: "load" });
+  await x.see("[data-who] #you-name");
+  ok((await box(x.p, "#you-name")).value === "Fay" && !(await x.p.locator("#you-password").count()), "back from Google: what friends call them, filled in, and nothing else to type");
+  await x.shot("back", { wait: 1200 });
+  await x.p.locator("[data-who-go]").click();
+  await x.p.locator("[data-who]").waitFor({ state: "hidden" });
+  ok(!!(await user("Fay")), "one tap, and named");
+  await x.end();
+};
+
 async function down() {
-  const { rows } = await pool.query('SELECT id FROM "user" WHERE username LIKE $1 OR username = ANY($2)', [`${TAG}%`, made]);
+  const { rows } = await pool.query('SELECT id FROM "user" WHERE username LIKE $1 OR username = ANY($2) OR email LIKE $1', [`${TAG}%`, made]);
   const ids = rows.map((r) => r.id);
   if (!ids.length) return;
   const couches = (await pool.query("SELECT id FROM couches WHERE owner_id = ANY($1) OR created_by = ANY($1)", [ids]).catch(() => pool.query("SELECT DISTINCT couch_id AS id FROM couch_members WHERE user_id = ANY($1) AND role = 'owner'", [ids]))).rows.map((r) => r.id);
@@ -488,7 +525,7 @@ async function down() {
   const { rows: [was] } = await pool.query("SELECT value FROM app_settings WHERE key = 'signups'");
   try {
     for (const [name, walk] of Object.entries(WALKS)) {
-      if (ONLY && !ONLY.includes(name)) continue;
+      if (ONLY ? !ONLY.includes(name) : name === "google") continue;
       console.log(name);
       await walk().catch((e) => ok(false, "it got to its end", e.message.split("\n").slice(0, 6).join(" ")));
     }

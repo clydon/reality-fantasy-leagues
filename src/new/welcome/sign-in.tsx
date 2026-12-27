@@ -19,6 +19,9 @@ import { PasswordField } from "./password-field";
 // when it's set up, else a username or email and a password (Better Auth; auth-client.ts picks the endpoint), Forgot
 // password (Better Auth's reset email when the server can send one, resetBy()), and Start free. Then on to `next`, or Home.
 
+/** Where somebody Google's new to goes: on with the invite they came by, where they'll say what friends call them; else first run. */
+const forNew = (to: string | null) => (to && /^\/join\//.test(to) ? `${to}${to.includes("?") ? "&" : "?"}welcome=1` : paths.start(1));
+
 export function SignInScreen({ way, next, error, forgot: asking = false }: { way: WayIn; next: string | null; error: string | null; forgot?: boolean }) {
   const nav = useNav();
   const [identifier, setIdentifier] = useState("");
@@ -72,7 +75,7 @@ export function SignInScreen({ way, next, error, forgot: asking = false }: { way
         <div className="mt-6 flex flex-col gap-2.5">
           {way.google && (
             <>
-              <GoogleButton callbackURL={to ?? "/"} newUserCallbackURL={paths.start(1)} errorCallbackURL={`${paths.signin(next ?? undefined)}${next ? "&" : "?"}error=google`} />
+              <GoogleButton callbackURL={to ?? "/"} newUserCallbackURL={forNew(to)} errorCallbackURL={`${paths.signin(next ?? undefined)}${next ? "&" : "?"}error=google`} />
               <OrLine>or</OrLine>
             </>
           )}

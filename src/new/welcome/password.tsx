@@ -13,7 +13,7 @@ import { Wordmark } from "../ui/bars";
 import { useAction } from "../ui/busy";
 import { Btn, BtnLink } from "../ui/parts";
 import { EmailField, useEmail } from "./email-field";
-import { PasswordField } from "./password-field";
+import { NewPasswordField, useNewPassword } from "./password-field";
 
 // Setting a new password (docs/design-round/new-password.md): an emailed link opened on a phone. One thing typed, what's wrong said beside it, then
 // Home, signed in. A link that's been used or is too old says so before anything's typed, and sends another in one tap where this phone's the one
@@ -31,14 +31,14 @@ const kept = (email?: string | null) => {
 };
 
 export function NewPassword({ token, link, reset }: { token: string | null; link: ResetLink | null; reset: WayIn["reset"] }) {
-  const [password, setPassword] = useState("");
+  const made = useNewPassword("new-password");
+  const password = made.value;
   const [problem, setProblem] = useState<string | null>(null);
   /** The link went while this page was open. */
   const [gone, setGone] = useState(false);
   const { state, run } = useAction();
   const save = async () => {
     setProblem(null);
-    if (password.length < 8) return setProblem("Make it 8 characters or more.");
     const res = await fetch("/api/password", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token, password, here: await thisEndpoint() }) });
     if (res.status === 410) return setGone(true);
     const out = (await res.json().catch(() => ({}))) as { error?: string; in?: boolean };
@@ -69,34 +69,13 @@ export function NewPassword({ token, link, reset }: { token: string | null; link
             className="mt-7 flex flex-col gap-4"
             onSubmit={(e) => {
               e.preventDefault();
-              void run(save, { quiet: true }).then((ok) => !ok && setProblem((p) => p ?? "Couldn’t reach us. Try again."));
+              if (!made.stop()) void run(save, { quiet: true }).then((ok) => !ok && setProblem((p) => p ?? "Couldn’t reach us. Try again."));
             }}
           >
             {/* What a password manager keeps beside the password. */}
             <input type="text" name="username" autoComplete="username" value={link.signIn} readOnly tabIndex={-1} aria-hidden className="sr-only" />
             <div>
-              <PasswordField
-                id="new-password"
-                label="New password"
-                hint="8 characters or more"
-                making
-                busy={state !== "idle"}
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value);
-                  setProblem(null);
-                }}
-                autoComplete="new-password"
-                enterKeyHint="go"
-                autoFocus
-                aria-invalid={!!problem || undefined}
-                aria-describedby={problem ? "new-password-problem" : undefined}
-              />
-              {problem && (
-                <p id="new-password-problem" role="alert" data-problem className="mt-2 text-body-small font-semibold text-live">
-                  {problem}
-                </p>
-              )}
+              <NewPasswordField of={made} label="New password" hint="8 characters or more" busy={state !== "idle"} autoFocus says={problem} />
               <p className="mt-2 text-body-small text-muted-foreground">Your other phones will need the new one too.</p>
             </div>
             <Btn type="submit" tone="must" wide className="h-14 text-body" data-save disabled={!password || state !== "idle"} aria-busy={state === "busy" || undefined}>

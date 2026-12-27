@@ -16,7 +16,7 @@ import { faceUri } from "../ui/face-art";
 import { Btn } from "../ui/parts";
 import { authError, Field, GoogleButton, OrLine } from "./account";
 import { EmailField, useEmail } from "./email-field";
-import { PasswordField } from "./password-field";
+import { NewPasswordField, useNewPassword } from "./password-field";
 import { useUsername, UsernameField } from "./username-field";
 
 // You, in first run (docs/design-round/front-door-spec.md, "A new person's first evening"): your name and your face, as your friends see
@@ -104,8 +104,8 @@ export function YouRow({ me, onMe, field, hint, invalid, placeholder = "What you
 export function WhoForm({ way, back, signIn, problem: first = null, cta = "Thatâ€™s me", emailHint = "if youâ€™d like, in case you forget it", photo = false, onIn, foot }: { way: WayIn; back: { to: string; error: string }; signIn: string; problem?: string | null; cta?: string; /** Why they'd give it, beside the field. */ emailHint?: string; /** Whoever makes an account here is in at once, so there's somewhere to keep a photo. */ photo?: boolean; onIn: () => unknown; foot?: (button: ReactNode) => ReactNode }) {
   const [me, setMe] = useState<Someone | null>(null);
   const email = useEmail();
-  const [password, setPassword] = useState("");
-  const [weak, setWeak] = useState(false);
+  const made = useNewPassword("you-password");
+  const password = made.value;
   const [problem, setProblem] = useState<string | null>(first);
   /** Why the username was refused, and which it was. */
   const [no, setNo] = useState<{ name: string; says: string } | null>(null);
@@ -132,8 +132,7 @@ export function WhoForm({ way, back, signIn, problem: first = null, cta = "Thatâ
     setPressed(true);
     if (name.length < USERNAME_SHORTEST || (check && !check.free && asked.current !== name)) return see("you-name"), false;
     if (way.me) return true;
-    if (password.length < 8) return setWeak(true), see("you-password"), false;
-    return !email.stop("you-email");
+    return !made.stop() && !email.stop("you-email");
   };
   const make = async () => {
     if (way.me) {
@@ -203,6 +202,13 @@ export function WhoForm({ way, back, signIn, problem: first = null, cta = "Thatâ
         go();
       }}
     >
+      {/* One tap and nothing to type, so it's first where it's there; whoever comes back from it says only what friends call them. */}
+      {!way.me && way.google && (
+        <div className="mb-4 flex flex-col gap-3" data-google-first>
+          <GoogleButton callbackURL={back.to} errorCallbackURL={back.error} />
+          <OrLine>or</OrLine>
+        </div>
+      )}
       <YouRow
         me={me}
         onMe={setMe}
@@ -224,26 +230,7 @@ export function WhoForm({ way, back, signIn, problem: first = null, cta = "Thatâ
       {!way.me && (
         <div className="mt-5 flex flex-col gap-4">
           <h2 className="type-head">So you can get back in, on any phone</h2>
-          {way.google && (
-            <>
-              <GoogleButton callbackURL={back.to} errorCallbackURL={back.error} />
-              <OrLine>or</OrLine>
-            </>
-          )}
-          <PasswordField
-            id="you-password"
-            label="Make up a password"
-            making
-            busy={state !== "idle"}
-            value={password}
-            onChange={(e) => {
-              setPassword(e.target.value);
-              setWeak(false);
-            }}
-            says={weak && "8 letters or numbers at least."}
-            autoComplete="new-password"
-            placeholder="8 characters or more"
-          />
+          <NewPasswordField of={made} label="Make up a password" busy={state !== "idle"} />
           <EmailField of={email} id="you-email" label="Your email" hint={emailHint} />
         </div>
       )}

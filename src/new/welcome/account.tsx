@@ -23,6 +23,7 @@ export function GoogleButton({ callbackURL, newUserCallbackURL, errorCallbackURL
   return (
     <Btn
       wide
+      className="h-14 text-body"
       data-google
       disabled={busy}
       onClick={async () => {
