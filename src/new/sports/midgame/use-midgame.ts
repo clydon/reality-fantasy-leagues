@@ -58,6 +58,8 @@ const DRAWN_MS = 5_000;
 const LAND_MS = 3_000;
 /** Under this much chat (a small phone, the split drawn down) the plate would be most of it: the shelf's open row asks instead. */
 const SHORT_PX = 280;
+/** A question with two answers is less of it: its card comes up over any chat it fits in. */
+const TWO_PX = 240;
 
 /** A call as the plate, the row and the chip have it: the app's (`play`, its break) or a person's (`game`, its own). */
 export interface MidItem {
@@ -283,6 +285,7 @@ export function useMidgame(o: {
   const bank = ledger.bank - landing - untold.reduce((n, x) => n + netOf(x.bet), 0);
   const raise = (x: Omit<Up, "leaving" | "stays" | "row" | "bet"> & { row?: boolean; stays?: boolean }) => {
     window.clearTimeout(gone.current);
+    const short = chat < (x.phase === "ask" && x.item?.view.answers.length === 2 ? TWO_PX : SHORT_PX);
     hold(false);
     setPut(TAP);
     setUp({ bet: null, row: short && !!document.querySelector("[data-shelf-panel][data-open] [data-wa-row]"), stays: false, leaving: false, ...x });

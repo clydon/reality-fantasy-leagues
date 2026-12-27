@@ -92,7 +92,7 @@ const FOOT = "polygon(0 0,100% 0,100% calc(100% - 12px),0 100%)";
 const COLOUR = ["var(--chart-4)", "var(--chart-3)", "var(--chart-1)"];
 const kindOf = (bet: number): ChipKind => (bet < 20 ? 0 : bet < 40 ? 1 : 2);
 /** A team's side: its colour, deep enough for white on it and a chip to stand out from; a black one, a grey. */
-const ground = (c: string | null | undefined) => `color-mix(in oklab, ${c && c !== "000000" ? `#${c}` : "#3d4452"} 58%, #0a0d14)`;
+export const ground = (c: string | null | undefined) => `color-mix(in oklab, ${c && c !== "000000" ? `#${c}` : "#3d4452"} 58%, #0a0d14)`;
 const delay = (ms: number): CSSProperties => ({ animationDelay: `${ms}ms` });
 
 /** A chip you could pick up: the app's own (ui/chip.tsx) with the edge it stands on. `face`: whose it is, in place of its number; with no `kind`, a face to put down and nothing on it. */
@@ -123,7 +123,7 @@ export function Disc({ size, kind, n, face }: { size: number; kind: ChipKind | n
 }
 type Person = { who: string; name: string; bot?: boolean };
 /** Somebody's, face up. */
-const Theirs = ({ x, s, bet = null }: { x: Person; s: number; bet?: number | null }) => {
+export const Theirs = ({ x, s, bet = null }: { x: Person; s: number; bet?: number | null }) => {
   const kind = bet ? kindOf(bet) : null;
   return <Disc size={s} kind={kind} face={<Avatar id={x.who} name={x.name} size={Math.ceil(s * (kind == null ? 0.86 : 0.69))} bot={x.bot} />} />;
 };
