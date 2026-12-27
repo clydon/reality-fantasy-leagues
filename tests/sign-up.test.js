@@ -109,13 +109,13 @@ test("a username's asked about as it's typed, and an email's put right after", {
     assert.match(log, /To: zt_su_bea@example\.invalid[\s\S]*verify-email\?token=/, "and it gets its own letter");
     assert.equal((await db.query(`SELECT 1 FROM verification WHERE id = 'zt-su-v'`)).rowCount, 0, "the link that went to the wrong one is no use to anybody");
     assert.equal((await row()).ok, false);
-    assert.match(await said(async () => sendAgain(await me())), /Confirm your email/);
+    assert.match(await said(async () => sendAgain(req, await me())), /Confirm your email/);
 
     // The letter's opened: it's hers.
     const token = /token=([^&\s]+)/.exec(log)[1];
     await auth.api.verifyEmail({ query: { token } });
     assert.equal((await row()).ok, true, "opened, it's confirmed");
-    await assert.rejects(async () => sendAgain(await me()), (e) => e.status === 409);
+    await assert.rejects(async () => sendAgain(req, await me()), (e) => e.status === 409);
     await assert.rejects(async () => changeEmail(req, await me(), "zt_su_other@example.invalid", undefined), (e) => e.status === 403 && /password/i.test(e.message), "a confirmed one is what gets her back in: her password first");
     await assert.rejects(async () => changeEmail(req, await me(), "zt_su_other@example.invalid", "not-it"), (e) => e.status === 403);
     assert.equal((await row()).email, "zt_su_bea@example.invalid");
