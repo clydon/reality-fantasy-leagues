@@ -978,7 +978,7 @@ RUN.letters = async (T) => {
   ok(await there(x.p, "[data-open-lobby]", 15_000), "with what's on a tap away");
 };
 
-module.exports = { tonight, guest };
+module.exports = { tonight, guest, numbers };
 if (require.main === module) (async () => {
   // The numbers for the recorded game, as they were before it.
   const { event } = tonight(0);
