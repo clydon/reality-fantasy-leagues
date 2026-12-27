@@ -94,6 +94,25 @@ Only boxes, words, drawings and how they look are kept, and `tests/front-screens
 marks change (`data-mid-answer`, `data-you-bar`, "Join Sam"), the script says what it was waiting for: `screens/party.js` and `screens/pages.js` have them.
 `a/ph/party.json` and `couch.json` (28 KB) are asked for once the first screen's up, and `friends.json` only on a computer; the page itself is 80 KB, as it was.
 
+## The door of /play
+
+Its two phones have the app's screens in them too (`src/play/landing/screens/*.json`), each by itself, at a phone's own shape and cut two thirds down. Their pictures are in the same folder on
+the PC that builds releases, on a list of their own (`src/play/landing/pictures.json`); `live.js check` and every build hold them to it. **After a release that changes a watch along or the party's
+screen:**
+
+```
+node scripts/play/build.js --out=.play-screens --rooms=http://localhost:8797
+node scripts/front/screens.js door-nfl --play=.play-screens                      the party (five minutes)
+BASE=http://localhost:<port> node scripts/front/screens.js door-survivor         and -challenge, -house, -traitors, -nba, -mlb, -nhl: the app at BASE on a copy that's only for this
+                                                                                 (scripts/front/screens/couch.js up, then door.js up)
+node scripts/front/live.js pack-door                                             then commit what it wrote and the list
+node scripts/dev-test/door-looks.js --dir=<a build> --state=all --out=<folder>   every state it can be in; --w=412,390x664,360x640,320x568 for the sizes
+node scripts/dev-test/door-weigh.js <a build> <the last release's play folder>   what it costs a slow phone, beside the one before
+```
+
+**Coming up**, under today's games, is `/api/party/shows` (`src/lib/server/party-shows.ts`): this week's competition and reality off the daily listings, and the seasons that start within six weeks,
+ours or on `src/front2/shows.json`, the best known first by its place on that list. Its posters go in every build as `/play/a/tv/<key>-poster.webp`. A list that isn't kept up has fewer of them.
+
 ## Checks
 
 On what's packed in `src/front2/pictures.json`, 2026-12-23:

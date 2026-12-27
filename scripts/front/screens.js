@@ -4,6 +4,9 @@
 //
 //   node scripts/front/screens.js party --play=<dir>     gameyourshow.com/play's (screens/party.js); <dir> is scripts/play/build.js --out=<dir> --rooms=http://localhost:8797
 //   node scripts/front/screens.js couch                  Home and a watch along (screens/pages.js), on screens/couch.js's couch, with the app at $BASE
+//   node scripts/front/screens.js door-<what>            the phones on the door of gameyourshow.com/play (src/play/landing), at a small phone's size: door-nfl the party again (--play=<dir>, as
+//                                                        above), door-survivor, -challenge, -house, -traitors a show's watch along (screens/door.js), door-nba, -mlb, -nhl a game's (screens/door-sports.js)
+//                                                        then `node scripts/front/live.js pack-door`, and commit both what it wrote and its list
 //       --keep=<dir>    what was copied, and the photo of each screen it was copied from, there (.ui-atlas/front2/screens)
 //       --pack          only packed again, from what's in there (--quick: and not held up to its photos)
 //
@@ -23,6 +26,8 @@ const has = (k) => process.argv.includes(`--${k}`);
 const KEEP = path.resolve(arg("keep", path.join(ROOT, ".ui-atlas", "front2", "screens")));
 const MADE = path.join(ROOT, ".ui-atlas", "front2", "a", "ph");
 const OUT = path.join(ROOT, "src", "front2", "kit", "screens");
+/** The door's own are with the page they're on, each by what it's of. */
+const DOOR = path.join(ROOT, "src", "play", "landing", "screens");
 
 /** A drawing as its own marks, whatever size it's said to be. */
 const bare = (svg) => svg.replace(/'/g, '"').replace(/<svg[^>]*>/, "").replace(/\s+/g, " ").replace(/id="[^"]*"|url\(#[^)]*\)/g, "").trim();
@@ -125,27 +130,59 @@ async function evenings(o) {
 async function keep(name, { shots: all, stills, states, size }) {
   const shots = Object.fromEntries(Object.entries(all).map(([k, l]) => [k, l.map(uncovered)]));
   const whose = Object.keys(shots);
+  const door = name.startsWith("door-");
   // What's put right in a copy: a card caught on its way in, on a busy PC, is where it was going; words that are only their outline, copied before the copier knew of one; a room's
   // letters are the ones the page says beside it; and who's reading is You on everybody's phone, never the name the couch has for them.
+  const said = (n) => (n.k === "text" ? n.t : (n.c ?? []).map(said).join("")).trim();
   const settle = (n) => {
     if (n.h?.includes("card")) for (const k of ["transform", "transform-origin", "opacity"]) delete n.s[k];
     if (n.s?.color === "rgba(0, 0, 0, 0)" && !n.s["-webkit-text-stroke-width"]) Object.assign(n.s, { "-webkit-text-stroke-width": "1.3px", "-webkit-text-stroke-color": "rgb(243, 246, 251)" });
-    if (n.k === "text") n.t = n.t.replace(/^[B-DF-HJ-NP-RTWXZ]{4}$/, "KQRM").replace(/\bAlex\b/g, "You");
+    if (n.k === "text") n.t = n.t.replace(/^[B-DF-HJ-NP-RTWXZ]{4}$/, "KQRM").replace(/\bAlex\b/g, "You").replace(/\bZT /gi, "");
+    // (A line that's broken where it's written, "Ad / break": the copier has no word for that.)
+    if (door && n.k === "box" && /^ad ?break$/i.test(said(n)) && !(n.c ?? []).some((x) => /^ad ?break$/i.test(said(x)))) Object.assign(n, { c: [{ k: "text", t: "Ad\nbreak" }], s: { ...n.s, "white-space": "pre" } });
+    // (A clock or a score is one line, however near its box came out to its words.)
+    if (door && n.k === "box" && ((t) => /\d/.test(t) && t.length <= 18)(said(n))) n.s["white-space"] = "nowrap";
     (n.c ?? []).forEach(settle);
   };
   Object.values(shots).flat().forEach(settle);
   const picture = await picturesOf(Object.values(shots).flat());
-  const { css, drawings, phones } = pack(`${name[0]}_`, whose.map((k) => shots[k]), picture);
+  const { css, drawings, phones } = pack(door ? `d${name.slice(5, 8)}_` : `${name[0]}_`, whose.map((k) => shots[k]), picture);
   const kept = { size, states, base: whose[0], css, drawings, phones: Object.fromEntries(whose.map((k, i) => [k, phones[i]])) };
-  fs.mkdirSync(OUT, { recursive: true });
-  const file = path.join(OUT, `${name}.json`);
+  const file = door ? path.join(DOOR, `${name.slice(5)}.json`) : path.join(OUT, `${name}.json`);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, `${JSON.stringify(kept, null, 1)}\n`);
   console.log(`${path.relative(ROOT, file)}: ${(fs.statSync(file).size / 1024).toFixed(0)} KB, ${(require("zlib").gzipSync(JSON.stringify(kept)).length / 1024).toFixed(1)} KB compressed`);
   if (!has("quick")) await sheet(name, kept, whose, stills);
 }
 
+const CUT = { nfl: 477, nba: 477, mlb: 477, nhl: 477 };
+/** One of the door's: what's on it, kept as the others are, by the one phone it's on. */
+async function door(name) {
+  const [of, tape] = [name.slice(5), path.join(KEEP, `${name}.json`)];
+  if (!has("pack")) {
+    const log = (x) => console.log(`  ${x}`);
+    const { NIGHTS } = of === "nfl" ? {} : require("./screens/door-sports");
+    // A phone's own shape, 9 by 19.5, and as much of it as is in sight there (src/play/landing/landing.css): the games' as far as 477 down, the shows' 525.
+    const size = { width: 320, height: 694 };
+    const cut = CUT[of] ?? 525;
+    const got = of === "nfl" ? await require("./screens/party").party({ dir: arg("play", path.join(ROOT, ".play")), only: "you", slow: true, size, cut, log }) : NIGHTS[of] ? await require("./screens/door-sports").sports({ only: [of], size, cut, log }) : await require("./screens/door").shows({ only: [of], size, cut, log });
+    const k = of === "nfl" ? "you" : of;
+    fs.writeFileSync(tape, JSON.stringify({ size: [size.width, cut], shots: got.shots[k], stills: got.stills[k].map((b) => b.toString("base64")) }));
+  }
+  const t = JSON.parse(fs.readFileSync(tape, "utf8"));
+  // No player's named on a page for strangers: the Players door keeps its own word, and what's beside it goes; who's pitching and who's up go whole.
+  const words = (n) => (n.k === "text" ? n.t : (n.c ?? []).map(words).join(" "));
+  const blank = (n, at) => (n.c ?? []).forEach((x) => (x.k === "text" ? at.n++ && (x.t = " ") : blank(x, at)));
+  const unnamed = (n) => (n.k === "box" && /^\s*players\b.{1,40}$/i.test(words(n)) ? blank(n, { n: 0 }) : n.k === "box" && /^\s*(pitching|at bat)\b.{1,30}$/i.test(words(n)) && !/at bat/i.test(words(n).slice(8)) ? blank(n, { n: 1 }) : (n.c ?? []).forEach(unnamed));
+  t.shots.forEach(unnamed);
+  // (Its photo as far as that too.)
+  const tops = await Promise.all(t.stills.map(async (x) => ((b, m) => sharp(b).extract({ left: 0, top: 0, width: m.width, height: Math.round((m.width * t.size[1]) / t.size[0]) }).png().toBuffer())(Buffer.from(x, "base64"), await sharp(Buffer.from(x, "base64")).metadata())));
+  await keep(name, { size: t.size, states: t.shots.map((_, i) => i), shots: { you: t.shots }, stills: { you: tops } });
+}
+
 (async () => {
   const name = process.argv[2];
+  if (name?.startsWith("door-")) return fs.mkdirSync(KEEP, { recursive: true }), door(name);
   const tape = path.join(KEEP, `${name}.json`);
   fs.mkdirSync(KEEP, { recursive: true });
   if (!has("pack")) {

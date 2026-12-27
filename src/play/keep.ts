@@ -63,6 +63,10 @@ export function writeMe(me: Me) {
   else write("me", { ...me, drawn: faceUri(me.face, me.colour, 60), animal: "owl" });
 }
 
+/** Whether they've been asked what they're called, and went in: with no name, that's how they'd have it (who.tsx). */
+export const readNamed = () => !!read<number>("named");
+export const writeNamed = () => write("named", 1);
+
 export const keyOf = (event: string, mode: Saved["mode"]) => `game:${event}:${mode}`;
 export function readGame(event: string, mode: Saved["mode"]): Saved | null {
   const s = read<Saved>(keyOf(event, mode));

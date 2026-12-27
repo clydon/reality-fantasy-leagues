@@ -34,7 +34,7 @@ const BASE = arg("base", "/play/");
 const REPORT = process.argv.includes("--report");
 /** The party's rooms (rooms/). */
 const ROOMS = arg("rooms", "https://room.gameyourshow.com").replace(/\/$/, "");
-/** All the party's page may ask of our server (src/app/api/party): a night kept, your own games on the match-up, your couch's pictures of its teams, and a GIF you're looking for. By its whole address, as the server's rule
+/** All the party's page may ask of our server (src/app/api/party): a night kept, your own games on the match-up, your couch's pictures of its teams, a GIF you're looking for, and this week's shows for the door. By its whole address, as the server's rule
  *  has it (scripts/server/Caddyfile), so it's that folder and nothing beside it. */
 const OURS = `${arg("site", "https://www.gameyourshow.com").replace(/\/$/, "")}/api/party/`;
 /** Whether a release has the front page (src/front2, "Yours": scripts/front/live.js; docs/RELEASE-FRONT-PAGE.md). The one switch: false, and the page from
@@ -67,7 +67,7 @@ const ours = {
       if (to.errors.length) return to;
       if (NOTHING.includes(to.path)) return { path: to.path, namespace: "nothing", sideEffects: false };
       const instead = INSTEAD.get(to.path);
-      return { ...to, path: instead && instead !== a.importer ? instead : to.path, sideEffects: path.basename(to.path) === "main.tsx" };
+      return { ...to, path: instead && instead !== a.importer ? instead : to.path, sideEffects: ["main.tsx", "came-from.ts"].includes(path.basename(to.path)) };
     });
     b.onLoad({ filter: /./, namespace: "nothing" }, () => ({ contents: "module.exports = {};" }));
     if (FAST !== 1)
@@ -168,7 +168,7 @@ const PAGES = [
     img: "'self' data: https://a.espncdn.com https://static.klipy.com",
     connect: `https://site.api.espn.com https://site.web.api.espn.com ${OURS}`,
     without: "This page needs JavaScript to play.",
-    css: [],
+    css: [path.join(PLAY, "landing", "landing.css")],
     ahead: [],
   },
   {
@@ -298,6 +298,24 @@ async function pictures() {
   for (const [from, to] of [["island-night-v1", "night-island"], ["football-night-v1", "night-football"]]) await sharp(path.join(ROOT, "public", "art", "generated", `${from}.png`)).webp({ quality: 74 }).toFile(path.join(OUT, "a", `${to}.webp`));
 }
 
+/** The door's shows (src/play/landing/acts.ts): the front page's own pictures of them, no larger than they're drawn, from where those are kept (scripts/front/live.js: the shows'
+ *  own, so they aren't in the repo). */
+async function showPictures() {
+  const sharp = require("sharp");
+  const from = path.join(process.env.FRONT_PICTURES || path.join(require("os").homedir(), ".gys", "front-page"), "a");
+  const to = path.join(OUT, "a", "tv");
+  fs.mkdirSync(to, { recursive: true });
+  for (const k of ["survivor", "challenge", "bigbrother", "traitors"]) {
+    await sharp(path.join(from, `${k}.near.s.webp`)).resize({ height: 520 }).webp({ quality: 74 }).toFile(path.join(to, `${k}-near.webp`));
+    await sharp(path.join(from, `${k}.far.webp`)).resize({ height: 460 }).webp({ quality: 62 }).toFile(path.join(to, `${k}-far.webp`));
+  }
+  // What's coming up, under the games: any of the front page's own list may be (src/lib/server/party-shows.ts), so each has its poster here. A phone asks for the six it's shown.
+  for (const { key, art } of require("../../src/front2/shows.json").shows) if (art?.poster) await sharp(path.join(from, "..", art.poster)).resize({ width: 170 }).webp({ quality: 66 }).toFile(path.join(to, `${key}-poster.webp`));
+  // And what's in the phones there (scripts/front/screens.js door-<what>, then scripts/front/live.js pack-door), each held to its list.
+  fs.mkdirSync(path.join(OUT, "a", "ph"), { recursive: true });
+  for (const [f, buf] of require("../front/live").doorFiles()) fs.writeFileSync(path.join(OUT, f), buf);
+}
+
 /** Nothing else of the app's is asked for from here, so nothing here may know how: no other route of ours by name, and no file of the server's or an account's. */
 function locked(meta, out) {
   const wrong = [];
@@ -328,6 +346,7 @@ function locked(meta, out) {
     await pictures();
     if (fs.existsSync(at("app/opengraph-image.jpg"))) fs.copyFileSync(at("app/opengraph-image.jpg"), path.join(OUT, "a", "link.jpg"));
   }
+  await showPictures();
   fs.copyFileSync(LINK, path.join(OUT, "a", PICTURE));
   fs.copyFileSync(at("app/icon1.png"), path.join(OUT, "a", "icon.png"));
   fs.copyFileSync(at("app/apple-icon.png"), path.join(OUT, "a", "apple-icon.png"));

@@ -1,10 +1,11 @@
 import { dealtFace, faceFrom, faceSeed, partsOf } from "./faces";
+import type { NextShow } from "./game/on-next";
 import { colourOf, isPaletteColour } from "./people";
 
 // What the party (gameyourshow.com/play: src/play) and the app leave each other on the phone (docs/PLAN-guests.md, "A night kept"). They're on one address,
 // so they share its storage, and that's how the party knows somebody who's signed in without asking us: the app writes down who, as it opens. Nothing here
 // asks for anything but `sendNight`, for somebody signed in or as they tap Keep this night, and `readPartyGames` and `readPartyPictures`, for somebody signed
-// in: the three things a party's page ever says to our server. A phone with storage off (a private window) has none of it, and the party's as it was.
+// in (a GIF being looked for besides); and `readPartyShows`, for anybody, which says nothing of them. That's all a party's page ever says to our server. A phone with storage off (a private window) has none of it, and the party's as it was.
 
 /** Who's signed in on this phone, as the app wrote it down. `id` stays on the phone and goes to our server: never to a room. */
 export interface Here {
@@ -260,5 +261,18 @@ export async function readPartyPictures(me: Here, league: string, teams: string[
     return r.ok ? ((await r.json()) as { pictures: Record<string, string> }).pictures : null;
   } catch {
     return null;
+  }
+}
+
+// ---- what's coming up ----
+
+/** What's coming up on TV, for the door (src/lib/server/party-shows.ts): the same for everybody, asked by anybody, with nothing said of who's asking. None if it can't be had. */
+export async function readPartyShows(): Promise<NextShow[]> {
+  try {
+    const r = await fetch("/api/party/shows", { credentials: "omit" });
+    const { shows } = r.ok ? ((await r.json()) as { shows?: NextShow[] }) : {};
+    return Array.isArray(shows) ? shows : [];
+  } catch {
+    return [];
   }
 }

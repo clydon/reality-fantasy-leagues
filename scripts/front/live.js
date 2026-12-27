@@ -7,7 +7,8 @@
 // changed stops, rather than go out with a hole. Each release carries its own, so a rollback has the ones it was made with.
 //
 //   node scripts/front/live.js pack        the page's pictures as they're made now (scripts/front/build.js yours, link.js) into that folder, and the list
-//   node scripts/front/live.js check       whether the folder has every one on the list
+//   node scripts/front/live.js pack-door   the same for what's in the phones on the door of /play (scripts/front/screens.js door-<what>): src/play/landing/pictures.json is its list
+//   node scripts/front/live.js check       whether the folder has every one on both lists
 const crypto = require("crypto");
 const { faceFile } = require("./faces");
 const fs = require("fs");
@@ -16,6 +17,8 @@ const path = require("path");
 
 const ROOT = path.join(__dirname, "..", "..");
 const LIST = path.join(ROOT, "src", "front2", "pictures.json");
+/** The door of /play's own (src/play/landing/screens names them): in the same folder, on a list of its own. */
+const DOOR = path.join(ROOT, "src", "play", "landing");
 const STORE = process.env.FRONT_PICTURES || path.join(os.homedir(), ".gys", "front-page");
 const sum = (buf) => crypto.createHash("sha256").update(buf).digest("hex").slice(0, 16);
 /** The app's own, in the repo: the lettering. */
@@ -42,6 +45,18 @@ function stored(list = JSON.parse(fs.readFileSync(LIST, "utf8")).files) {
   if (wrong.length) throw new Error(`The front page's pictures (${STORE}): ${wrong.slice(0, 5).join("; ")}${wrong.length > 5 ? `, and ${wrong.length - 5} more` : ""}. node scripts/front/live.js pack, on the PC that made them; or FRONT_PAGE off in scripts/play/build.js.`);
   return files;
 }
+
+/** What's in the phones on /play's door, by name: just made, if this folder's made them, else from the store. */
+function doorFiles() {
+  const list = JSON.parse(fs.readFileSync(path.join(DOOR, "pictures.json"), "utf8")).files;
+  const kept = Object.entries(list).map(([f, is]) => [f, is, path.join(STORE, f)]);
+  const wrong = kept.filter(([, is, at]) => !fs.existsSync(at) || sum(fs.readFileSync(at)) !== is);
+  if (wrong.length) throw new Error(`The pictures in /play's phones (${STORE}): ${wrong.slice(0, 5).map(([f]) => f).join(", ")} ${wrong.length > 1 ? "aren't" : "isn't"} there as on the list. node scripts/front/live.js pack-door, on the PC that made them.`);
+  const asked = doorAsks().filter((f) => !list[f]);
+  if (asked.length) throw new Error(`/play's phones ask for ${asked.slice(0, 5).join(", ")}, which nobody's packed: node scripts/front/live.js pack-door`);
+  return kept.map(([f, , at]) => [f, fs.readFileSync(at)]);
+}
+const doorAsks = () => [...new Set(fs.readdirSync(path.join(DOOR, "screens")).flatMap((f) => [...fs.readFileSync(path.join(DOOR, "screens", f), "utf8").matchAll(/\ba\/ph\/[\w-]+\.\w+/g)].map((m) => m[0])))].sort();
 
 /** Writes front.html into `out` and its files under `out`/_/, named by what's in them. */
 function build({ out, base }) {
@@ -108,7 +123,7 @@ ${main.slice(main.indexOf("</noscript>") + 11).trim().replace("/*shows*/", () =>
   fs.writeFileSync(path.join(out, "front.html"), html);
   return { html, files: all.length, bytes: all.reduce((n, [, b]) => n + b.length, 0), at };
 }
-module.exports = { build, stored, SAYS };
+module.exports = { build, stored, doorFiles, SAYS };
 
 if (require.main === module) {
   const what = process.argv[2];
@@ -127,6 +142,15 @@ if (require.main === module) {
     // What an older list had and this one hasn't stays in the folder: a release being made from an older commit still finds it, unless it's another picture now.
     fs.writeFileSync(LIST, `${JSON.stringify({ files: list }, null, 0).replace(/","/g, '",\n"')}\n`);
     console.log(`${Object.keys(list).length} pictures in ${STORE}`);
-  } else if (what === "check") console.log(`${stored().length} pictures, all there (${STORE})`);
-  else throw new Error("pack or check");
+  } else if (what === "pack-door") {
+    const list = {};
+    for (const f of doorAsks()) {
+      const [made, had] = [path.join(ROOT, ".ui-atlas", "front2", f), path.join(STORE, f)];
+      if (fs.existsSync(made)) fs.mkdirSync(path.dirname(had), { recursive: true }), fs.copyFileSync(made, had);
+      list[f] = sum(fs.readFileSync(had));
+    }
+    fs.writeFileSync(path.join(DOOR, "pictures.json"), `${JSON.stringify({ files: list }, null, 0).replace(/","/g, '",\n"')}\n`);
+    console.log(`${Object.keys(list).length} pictures of /play's phones in ${STORE}`);
+  } else if (what === "check") console.log(`${stored().length} pictures, and ${doorFiles().length} in /play's phones, all there (${STORE})`);
+  else throw new Error("pack, pack-door or check");
 }
