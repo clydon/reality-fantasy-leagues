@@ -4,11 +4,14 @@
 //
 // Everything waits for your television. How far behind it is, is yours to say (`behind`, seconds), and then nothing reaches this screen before
 // its time on it: a play, so what a play settled, the points, the table and who's in front; and whatever a person did, said or is called
-// (`shown`), unless they were as far behind themselves. A question comes with the break it's asked at, and you've as long to answer as anybody.
+// (`shown`), unless they were as far behind themselves. A question comes with the break it's asked at, and you've as long to answer as anybody:
+// a minute, or till a play that changes it is on your television. An answer given after its snap had been, whoever's it is, is nobody's (call-fair.ts):
+// every phone works that out from the same three things, when the ball was snapped, when they tapped, and how far behind they'd said they were.
 // Half-time is the one stretch of a game with nothing to give away: once it's half-time on your television too, trivia and what's said come to
 // everybody at once (half.ts).
-import { ASK_MS, BEHIND_MAX, HALF, LATE_MS, LOBBY, type Call, type Line, type Who } from "../../../rooms/src/protocol";
-import { opened, promptNow, promptsOf, SAME_BREAK_MS, type CallPrompt } from "../../lib/sports/call-prompt";
+import { ASK_WAS_MS, BEHIND_MAX, HALF, LATE_MS, LOBBY, type Call, type Line, type Said, type Who } from "../../../rooms/src/protocol";
+import { changesAt } from "../../lib/sports/call-fair";
+import { offOf, opened, promptNow, promptsOf, SAME_BREAK_MS, type CallPrompt } from "../../lib/sports/call-prompt";
 import { ledgerOf, TAP, type NightRow, type PointAnswer, type PointCall } from "../../lib/sports/call-points";
 import { OLD_MS } from "../../lib/sports/live";
 import type { ProjectedPlayer } from "../../lib/sports/projections";
@@ -41,7 +44,7 @@ const TURN_MS = 1_600;
 /** What's yours of a room's night, kept on the phone (keep.ts). */
 export interface Mine {
   /** `at`: when it was tapped, by the room's clock. */
-  answers: Record<string, { answer: string; bet: number; at?: number }>;
+  answers: Record<string, { answer: string; bet: number; at?: number; /** What it was before it was changed. */ was?: Said["was"] }>;
   /** Told what came of them. */
   told: string[];
   behind: number;
@@ -71,9 +74,9 @@ export class Together extends Alone {
   private gone: number | null = null;
   /** When each play came up here, and what came of each question was said (the room's time): the column's order. */
   private readonly ups = new Map<string, number>();
-  private readonly told = new Map<string, number>();
+  private readonly toldWhen = new Map<string, number>();
   upAt = (id: string) => this.ups.get(id) ?? 0;
-  toldAt = (id: string) => this.told.get(id) ?? 0;
+  toldAt = (id: string) => this.toldWhen.get(id) ?? 0;
   /** When a line reached this screen. */
   lineAt = (l: Line) => (l.who === this.link.s.me ? l.t : this.quiet(l.t, l.b) ? Math.max(l.t, this.upAt(this.halfAll!.id)) : l.t + Math.max(0, this.behind - (l.b ?? 0)) * 1_000);
   /** What a fan's said on Reddit: from when it's on this screen, and where it goes in the column. Never before the play it was said after is up here, whatever the feed made of either; and
@@ -195,10 +198,15 @@ export class Together extends Alone {
   }
   private readonly noted = new Map<string, number>();
   /** Yours that were tapped in time and got there too late to count, and when that was known: said on your own screen, never just nothing. */
-  tooLate(now: number): { id: string; at: number }[] {
+  tooLate(now: number): { id: string; at: number; snapped?: true }[] {
     if (this.link.way !== "in") return [];
     return this.saved.asked.flatMap((a) => {
       const c = this.callOf(a);
+      // After the snap: it's here, and it's no use. (One that everybody's was too late for has been called off, and that's been said.)
+      if (a.late && a.mine && !this.offNow(a)) {
+        if (!this.noted.has(a.q.id)) this.noted.set(a.q.id, this.at(now));
+        return [{ id: a.q.id, at: this.noted.get(a.q.id)!, snapped: true as const }];
+      }
       if (!this.mine.answers[a.q.id]?.at || !c?.shut || !c.said || this.owed(a, now) || this.waits(a, now) || c.said.some((x) => x.who === this.link.s.me)) return [];
       if (!this.noted.has(a.q.id)) this.noted.set(a.q.id, this.at(now));
       return [{ id: a.q.id, at: this.noted.get(a.q.id)! }];
@@ -246,7 +254,8 @@ export class Together extends Alone {
   callOf = (a: Asked): Call | undefined => this.link.s.calls.find((c) => c.id === a.q.id);
   private get first() {
     // In a public lobby anybody can call theirs the first: it's the one this phone could have asked.
-    const c = this.link.s.calls.find((x) => x.first && (!this.link.open || this.fine.get(x.id)));
+    // (Called off, it keeps nobody waiting: by the room's word, so that every phone would ask the same.)
+    const c = this.link.s.calls.find((x) => x.first && !x.off && (!this.link.open || this.fine.get(x.id)));
     return c ? { at: c.body.at, text: c.body.text } : null;
   }
   /** This phone's own plays could have asked it, or enough of the rest's did. */
@@ -291,7 +300,7 @@ export class Together extends Alone {
     for (const c of this.link.s.calls) {
       if (s.asked.some((a) => a.q.id === c.id) || !this.real(c)) continue;
       // A touchdown can come twice, under another id with its extra point: the one the room had first stands.
-      if (this.mode === "live" && s.asked.some((a) => Math.abs(a.q.at - c.body.at) < SAME_BREAK_MS)) continue;
+      if (this.mode === "live" && s.asked.some((a) => Math.abs(a.q.at - c.body.at) < SAME_BREAK_MS && !this.callOf(a)?.off)) continue;
       const i = this.facts.plays.findIndex((p) => p.id === c.id);
       if (i >= this.plays.length) continue;
       const a: Asked = { q: promptOf(c.body), seen: false, gone: false, mine: null, told: false };
@@ -306,7 +315,10 @@ export class Together extends Alone {
       const said = c.said?.find((x) => x.who === this.link.s.me);
       const own = this.mine.answers[a.q.id];
       // What the room has of yours is what counts; till it shuts, what you've tapped.
-      a.mine = said ? { answer: said.answer, bet: said.bet, t: this.stamp(a, said.t) } : c.shut && !this.owed(a, now) && !this.waits(a, now) ? null : own ? { ...own, t: this.stamp(a, this.at(now)) } : null;
+      const [mine, at, b, was] = said ? [said, said.t, said.b, said.was] : c.shut && !this.owed(a, now) && !this.waits(a, now) ? [null] : own ? [own, own.at, this.mode === "live" ? Math.min(BEHIND_MAX, this.behind) : 0, own.was] : [null];
+      const held = mine && this.stood(a, { answer: mine.answer, bet: mine.bet }, at, b, was);
+      a.late = !!mine && !held;
+      a.mine = mine && { ...(held ?? { answer: mine.answer, bet: mine.bet }), t: this.stamp(a, said ? said.t : this.at(now)) };
       a.gone = !!c.shut && !this.owed(a, now);
     }
     const sig = JSON.stringify([this.link.version, s.asked.length]);
@@ -318,7 +330,8 @@ export class Together extends Alone {
    *  `until`); once yours is in, it's over when theirs are. */
   private till(c: Call): number {
     const late = this.mode === "live" ? Math.min(BEHIND_MAX, this.behind) * 1_000 : 0;
-    const whole = c.t + ASK_MS.live;
+    if (c.off) return c.closes;
+    const whole = c.whole ?? c.t + ASK_WAS_MS;
     return !late || (c.closes < whole && c.in.includes(this.link.s.me ?? "")) ? c.closes : whole + late;
   }
   /** Tapped, and on its way still: nothing's lost while the room would take it. */
@@ -355,6 +368,39 @@ export class Together extends Alone {
     this.touch();
   }
 
+  // ---- what's fair ----
+
+  protected askedOf(a: Asked): number | null {
+    return this.callOf(a)?.t ?? null;
+  }
+  protected judge() {
+    // It's done as the list is (`sync`).
+  }
+  /** Those that make no sense any more by this phone's plays, said to the room, television or no television: it shuts one as a second phone says so, and can then be
+   *  asked the next break's. Only what's just been asked: what's long gone holds nothing up. */
+  private readonly offSaid = new Set<string>();
+  private offFrom: Facts | null = null;
+  private sayOff(now: number) {
+    if (this.mode !== "live" || this.link.way !== "in" || this.over || this.offFrom === this.facts) return;
+    this.offFrom = this.facts;
+    const plays = this.facts.plays;
+    for (const c of this.link.s.calls.slice(-2)) {
+      if (c.off || this.offSaid.has(c.id) || this.at(now) - c.t > 2 * SAME_BREAK_MS || !this.fine.get(c.id)) continue;
+      const q = promptOf(c.body);
+      const off = offOf({ sides: this.facts.sides, people: Object.values(this.facts.people) }, q, plays);
+      const changes = off ? null : changesAt({ ...q, opened: c.t }, plays);
+      const why = off?.why ?? (changes != null && changes <= c.t ? "late" : null);
+      if (why) this.offSaid.add(c.id), this.link.send({ k: "off", q: c.id, why });
+    }
+  }
+  protected firstAt() {
+    return this.first?.at ?? null;
+  }
+  protected here(t: number) {
+    const now = this.lookNow;
+    return t + this.behind * 1_000 - this.at(now) + now;
+  }
+
   /** A break this phone sees and the room hasn't: named to it. The room opens it as a second phone does. */
   private name(now: number) {
     const last = this.facts.plays[this.facts.plays.length - 1];
@@ -375,7 +421,7 @@ export class Together extends Alone {
       // Nothing near even just now: looked for again in a moment, not ten times a second.
       if (!q) this.noneTill = now + 2_000;
     }
-    if (!q || calls.some((c) => c.id === q!.id || Math.abs(c.body.at - q!.at) < SAME_BREAK_MS)) return;
+    if (!q || calls.some((c) => c.id === q!.id || (!c.off && Math.abs(c.body.at - q!.at) < SAME_BREAK_MS))) return;
     const since = this.named.get(q.id);
     if (since == null) return void this.named.set(q.id, now + (this.link.host ? 0 : this.turn));
     if (since < 0 || now < since) return;
@@ -383,9 +429,7 @@ export class Together extends Alone {
     this.link.send({ k: "q", body: bodyOf(q), ...(first && { first }) });
   }
   private asksOf(input: Parameters<typeof promptsOf>[0]): CallPrompt[] {
-    const p = input.plays;
-    const l = p[p.length - 1];
-    const sig = `${p.length}:${l?.id}:${l?.text.length}:${this.averages.length}:${this.first?.at}`;
+    const sig = `${input.plays.length}:${this.asRead}:${this.averages.length}:${this.first?.at}`;
     if (this.asks?.sig !== sig) this.asks = { sig, all: promptsOf(input) };
     return this.asks.all;
   }
@@ -493,13 +537,15 @@ export class Together extends Alone {
   protected step(now: number) {
     this.resend();
     if (this.stopped) return void ((this.up = null), this.finish());
+    this.sayOff(now);
     this.name(now);
     if (this.gone != null) this.back2(now);
+    if (this.dead(now)) return;
     const up = this.up;
     const a = this.current;
     const c = a && this.callOf(a);
     if (up?.phase === "ask" || up?.phase === "mine") {
-      const over = !a || !c || this.at(now) >= this.till(c) || (this.mode === "live" && opened(this.plays, a.q.make.part));
+      const over = !a || !c || this.at(now) >= this.till(c) || (this.mode === "live" && !this.answerable(a, now));
       if (!over) {
         // It shuts sooner once everybody's in.
         const ms = this.till(c) - this.at(now) + (now - up.since);
@@ -508,7 +554,8 @@ export class Together extends Alone {
       }
       if (a) a.seen = true;
       this.flush();
-      return this.raise("closed", up.key, now, THEIRS_MS + CLOSED_MS);
+      // Shut by a play, before the room's own clock has: there's no waiting for the rest of them, and whoever was in is on the table.
+      return this.raise("closed", up.key, now, c && this.at(now) < c.closes ? CLOSED_MS : THEIRS_MS + CLOSED_MS);
     }
     if (up?.phase === "closed") {
       // From when everyone's answers are here, and not before.
@@ -548,7 +595,7 @@ export class Together extends Alone {
   private open(a: Asked, now: number): boolean {
     const c = this.callOf(a);
     if (!c || c.shut === true && !this.owed(a, now)) return false;
-    if (this.mode === "live" && opened(this.plays, a.q.make.part)) return false;
+    if (this.mode === "live" && !this.answerable(a, now)) return false;
     return this.shown(c.t, now) && this.at(now) < this.till(c) - 800;
   }
   private over_(now: number): boolean {
@@ -561,17 +608,18 @@ export class Together extends Alone {
     const all = this.saved.asked.filter((a) => {
       if (a.told) return false;
       const c = this.callOf(a);
-      return !!c?.shut && !this.owed(a, now) && (!!c.said?.length || !!a.mine) && !!this.standing(a, now).answer;
+      const st = this.standing(a, now);
+      return !!c?.shut && !this.owed(a, now) && (!!c.said?.length || !!a.mine) && !!st.answer;
     });
     const first = all.sort((a, b) => (this.standing(a, now).at ?? 0) - (this.standing(b, now).at ?? 0))[0] ?? null;
     if (!first) return null;
     const at = this.standing(first, now).at;
-    if (this.mode === "live" && at != null && this.moment(now) - at > 90_000 && !this.ended) return this.tell(first), null;
+    if (this.mode === "live" && at != null && this.moment(now) - at > 90_000 && !this.ended && !this.standing(first, now).why) return this.tell(first), null;
     return first;
   }
-  private tell(a: Asked) {
+  protected tell(a: Asked) {
     a.told = true;
-    this.told.set(a.q.id, this.at(this.lookNow));
+    this.toldWhen.set(a.q.id, this.at(this.lookNow));
     if (!this.mine.told.includes(a.q.id)) this.mine.told.push(a.q.id);
     this.kept?.();
   }
@@ -608,7 +656,7 @@ export class Together extends Alone {
     this.sent.clear();
     this.gone = null;
     const s = this.saved;
-    const missed = s.asked.filter((a) => ((c) => !!c && this.till(c) > from && !a.mine && !this.owed(a, now) && !this.passed.has(c.id))(this.callOf(a)));
+    const missed = s.asked.filter((a) => ((c) => !!c && this.till(c) > from && !a.mine && !this.owed(a, now) && !this.passed.has(c.id) && !this.offNow(a))(this.callOf(a)));
     const settled = s.asked.filter((a) => a.mine && !a.told && this.standing(a, now).answer);
     for (const a of [...missed, ...settled]) {
       a.seen = true;
@@ -649,7 +697,10 @@ export class Together extends Alone {
     this.tapped?.();
   }
   private answer(a: Asked, x: { answer: string; bet: number }, up: Up, now: number) {
-    this.mine.answers[a.q.id] = { ...x, at: Math.round(this.at(now)) };
+    const had = this.mine.answers[a.q.id];
+    const at = Math.round(this.at(now));
+    // The same again, or changed and changed back within the moment it takes to be sent, is one answer.
+    this.mine.answers[a.q.id] = { ...x, at, ...(had?.at != null && { was: [...(had.was ?? []), [had.answer, had.bet, had.at] as [string, number, number]].slice(-12) }) };
     a.mine = { ...x, t: this.stamp(a, this.at(now)) };
     // The same few seconds, not a new lot of them.
     this.up = { ...up, phase: "mine" };
@@ -725,13 +776,14 @@ export class Together extends Alone {
     const [a, up] = [this.current, this.up];
     const c = a && this.callOf(a);
     if (!a || !c || !up || up.phase === "ask") return [];
-    const [me, at] = [this.link.s.me, this.mode === "live" ? this.standing(a, now).at : null];
+    const me = this.link.s.me;
     const who = new Map(this.people(now).filter((w) => !w.out).map((w) => [w.id, w]));
     // Once it's shut here it's everybody's at once.
     const all = up.phase !== "mine";
     const said = (c.said ?? c.yet ?? []).flatMap((x): PointAnswer[] => {
       const w = who.get(x.who);
-      return !w || x.who === me || (at != null && x.t >= at) || !(all || this.shown(x.t, now, w.behind)) ? [] : [{ who: x.who, name: w.name, you: false, answer: x.answer, bet: x.bet, t: this.stamp(a, x.t) }];
+      const held = !w || x.who === me || !(all || this.shown(x.t, now, w.behind)) ? null : this.stood(a, { answer: x.answer, bet: x.bet }, x.t, x.b ?? this.behindOf(x.who), x.was);
+      return held ? [{ who: x.who, name: w!.name, you: false, ...held, t: this.stamp(a, x.t) }] : [];
     });
     if (this.places(now) <= 0) return said;
     const down = this.botsOn(a, () => this.bots(now), now);
@@ -755,12 +807,17 @@ export class Together extends Alone {
       const answers: PointAnswer[] = open || !bots.length ? [] : this.botsSay(bots, a, out);
       if (!open)
         for (const x of c?.said ?? [])
-          if (x.who !== me && !(this.mode === "live" && st.at != null && x.t >= st.at)) answers.push({ who: x.who, name: names.get(x.who) ?? "", you: false, answer: x.answer, bet: x.bet, t: this.stamp(a, x.t) });
-      if (a.mine && !(this.mode === "live" && st.at != null && a.mine.t >= st.at)) answers.push({ who: YOU, name: "You", you: true, ...a.mine });
+          if (x.who !== me) {
+            const held = this.stood(a, { answer: x.answer, bet: x.bet }, x.t, x.b ?? this.behindOf(x.who), x.was);
+            if (held) answers.push({ who: x.who, name: names.get(x.who) ?? "", you: false, ...held, t: this.stamp(a, x.t) });
+          }
+      if (a.mine && !a.late) answers.push({ who: YOU, name: "You", you: true, answer: a.mine.answer, bet: a.mine.bet, t: a.mine.t });
       out.push({ at: a.q.at, odds: a.q.odds, right: known ? [st.answer!] : null, off: !!known && st.answer === "off", settled: known ? (st.at ?? a.q.at) : null, answers });
     }
     return out;
   }
+  /** How far behind somebody is now, where the room didn't say what they were as they answered (one from before 2026-12-27). */
+  private behindOf = (id: string) => Math.min(BEHIND_MAX, this.link.s.who.find((w) => w.id === id)?.behind ?? 0);
   /** You've let every one go by: you're watching, on your own phone as on everybody else's. */
   private get watching(): boolean {
     return !this.saved.asked.some((a) => a.mine) && this.missedBy(this.link.s.me ?? "") >= 2;
@@ -805,7 +862,7 @@ export class Together extends Alone {
     const who = this.link.s.who.find((w) => w.id === id);
     let n = 0;
     for (const c of [...this.link.s.calls].reverse()) {
-      if (!c.shut || !this.saved.asked.some((a) => a.q.id === c.id)) continue;
+      if (!c.shut || c.off || !this.saved.asked.some((a) => a.q.id === c.id)) continue;
       if ((who && c.t < who.came) || c.in.includes(id)) break;
       n++;
     }

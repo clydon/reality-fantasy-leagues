@@ -20,7 +20,9 @@ const { ledgerOf, START } = jiti("../src/lib/sports/call-points.ts");
 const { makeWords } = jiti("../src/lib/sports/make-game.ts");
 const { dealt, written } = jiti("../src/play/room/trivia.ts");
 const { halfOf } = jiti("../src/play/room/half.ts");
-const { HALF } = jiti("../rooms/src/protocol.ts");
+const { ASK_MS, HALF } = jiti("../rooms/src/protocol.ts");
+const { changesAt } = jiti("../src/lib/sports/call-fair.ts");
+const { winOf } = jiti("../src/lib/sports/call-points.ts");
 const replay = require("../scripts/dev-test/espn-replay");
 
 const KEPT = JSON.parse(fs.readFileSync(path.join(__dirname, "../src/play/kept-game.json"), "utf8"));
@@ -238,6 +240,134 @@ test("live: the room's questions are the app's, opened as a second phone sees th
   assert.deepEqual(table(mo, n), table(sam, n));
   assert.deepEqual(table(bea, n), table(sam, n));
 });
+
+/** A night of calls with everything going wrong in it that can: a touchdown taken back once it's been asked about, somebody hurt just as he's asked about, a phone whose person waits to see
+ *  the snap, a television thirty seconds behind, a phone with no signal, and one that tries to take its answer back once it's seen what came of it. `lag`: how late ESPN has everything. */
+function hardNight(lobby, EVENT, LAG) {
+  const f = feedOf(EVENT);
+  const T = (p) => Date.parse(p.at);
+  const made = (id, k) => f.plays.reduce((s, p) => s + (p.deltas?.[id]?.[k] ?? 0), 0);
+  const averages = Object.values(f.whole.people).map((p) => ({ id: p.id, name: p.name, side: p.team, position: null, PYDS: made(p.id, "PYDS"), RYDS: made(p.id, "RYDS"), RECYDS: made(p.id, "RECYDS") }));
+  // The one that's taken back: an ordinary run, just before one of television's own stops and long enough after the last question, told as a touchdown till it's been looked at.
+  const asks = questionsOf(f.whole, averages).map((x) => x.q.at);
+  // (With a question of its own at that stop, where there's one like that.)
+  const calm = (i) => f.plays[i + 1]?.kind === "official-timeout" && T(f.plays[i]) - Math.max(...asks.filter((t) => t < T(f.plays[i]))) > 6 * 60_000 && ["rush", "catch"].includes(f.plays[i].kind) && f.plays[i].spot.ball === f.plays[i].team && [0, 1].every((k) => JSON.stringify(f.plays[i].score) === JSON.stringify(f.plays[i - 1 + 2 * k].score));
+  const could = f.plays.flatMap((p, i) => (p.period >= 2 && i > 20 && calm(i) ? [i] : []));
+  const next = could.find((i) => asks.includes(T(f.plays[i + 1])));
+  const fake = next ?? could[0];
+  const TOLD = T(f.plays[fake]) + LAG + 50_000;
+  let hurt = null;
+  const at = (t) => {
+    const plays = f.plays.filter((p) => T(p) <= t - LAG).map((p, i) => {
+      if (t < TOLD && i >= fake) return { ...p, score: { ...p.score, [f.plays[fake].team]: p.score[f.plays[fake].team] + 7 }, ...(i === fake && { text: `${p.text} TOUCHDOWN.` }) };
+      if (i === fake) return { ...p, text: `${p.text} The play was REVERSED.` };
+      return hurt && p.id === hurt.play ? { ...p, text: p.text + hurt.says } : p;
+    });
+    return { ...f.whole, plays, over: plays.length === f.plays.length };
+  };
+  const kick = T(f.plays[0]);
+  const n = night({ mode: "live", starts: kick, now: kick - 60_000, lobby });
+  const [sam, mo, bea, kit, jo] = ["Sam", "Mo", "Bea", "Kit", "Jo"].map((x) => n.phone(x));
+  const all = [sam, mo, bea, kit, jo];
+  for (const p of all) n.play(p, { ...f.whole, plays: [] }, averages);
+  bea.game.setBehind(30, n.now);
+  // (In a public lobby, their plays say it's begun.)
+  for (const p of lobby ? all : [sam]) p.send({ k: "start" });
+  const one = (q, k) => Object.keys(q.odds)[k];
+  const seen = { late: 0, undone: 0, dark: 0 };
+  let facts = null;
+  let asked = 0;
+  n.run(5 * 3_600_000, () => {
+    if (n.now - asked >= 5_000) {
+      asked = n.now;
+      facts = at(n.now);
+      for (const p of all) p.game.take(facts, { over: facts.over, off: false, now: n.now });
+    }
+    const c = sam.s.calls.at(-1);
+    if (c && !c.shut) {
+      const since = n.now - c.t;
+      const q = c.body;
+      // Somebody's hurt soon after he's asked about, on a play that isn't his: the first time there's one like that.
+      const i = f.plays.findIndex((p) => p.id === q.id);
+      if (!hurt && q.kind === "player" && T(f.plays[i + 1]) - q.at < 200_000 && !f.plays[i + 1].people.includes(q.people[0]) && since < 1_000) {
+        const who = f.whole.people[q.people[0]];
+        const [first, ...rest] = who.name.split(" ");
+        hurt = { play: f.plays[i + 1].id, who: who.id, says: ` ${f.whole.sides.find((s) => s.id === who.team).abbr}-${first[0]}.${rest.join(" ")} was injured during the play.`, call: c.id };
+      }
+      const snap = changesAt({ ...q, opened: c.t }, f.plays);
+      const can = (p) => (p.game.up?.phase === "ask" || p.game.up?.phase === "mine") && p.game.up.key === c.id;
+      const once = (p, k) => (p.done ??= new Set()).has(`${c.id}${k}`) || (p.done.add(`${c.id}${k}`), false);
+      if (since > 4_000 && can(sam) && !once(sam, 1)) sam.game.size(10, n.now), sam.game.choose(one(q, 0), n.now);
+      if (since > 4_000 && can(jo) && !once(jo, 1)) jo.game.size(10, n.now), jo.game.choose(one(q, 1), n.now);
+      const snapped = snap != null && snap > c.t && snap < c.t + ASK_MS.live - 5_000;
+      if (snapped && n.now > snap + 2_000) {
+        if (can(mo) && !once(mo, 1)) seen.late++, mo.game.size(10, n.now), mo.game.choose(one(q, 0), n.now);
+        if (can(jo) && !once(jo, 2)) seen.undone++, jo.game.choose(one(q, 0), n.now);
+      }
+      if (!snapped && since > 50_000 && can(mo) && !once(mo, 1)) mo.game.size(10, n.now), mo.game.choose(one(q, 0), n.now);
+      if (since > 3_000 && can(kit) && !once(kit, 0)) n.room.gone(kit.id, n.now), (kit.heard = n.now), (kit.way = "lost");
+      if (since > 6_000 && can(kit) && !once(kit, 1)) kit.game.size(10, n.now), kit.game.choose(one(q, 0), n.now);
+    }
+    // Hers comes up half a minute after theirs, and she's her own minute however quick they were.
+    const hers = bea.game.up?.phase === "ask" && bea.game.current;
+    if (hers && n.now - bea.game.up.since > 40_000) bea.game.size(10, n.now), bea.game.choose(one(hers.q, 0), n.now);
+    if (kit.way === "lost" && (!c || n.now - c.t > (lobby ? 14_000 : 55_000))) (seen.dark++, (kit.id = `k${n.now}`), n.rejoin(kit));
+    return !all.every((p) => p.game.finished);
+  }, 1_000);
+  return { n, f, at, all, sam, mo, bea, kit, jo, averages, seen, next: next != null, fake: f.plays[fake].id, hurt, snap: (c) => changesAt({ ...c.body, opened: c.t }, at(Infinity).plays) };
+}
+for (const [lobby, event, lag] of [[false, "401873031", 40_000], [true, "401872958", 90_000]])
+  test(`the minute, ${lobby ? "in a public lobby" : "among friends"}: a touchdown taken back, somebody hurt, one who waits to see, thirty seconds behind, no signal: every chip's where it should be on every phone`, () => {
+    const { n, f, all, sam, mo, bea, kit, jo, seen, next, fake, hurt, snap } = hardNight(lobby, event, lag);
+    const calls = sam.s.calls;
+    assert.ok(all.every((p) => p.game.finished) && calls.length >= 9, `${calls.length} questions, to the end`);
+    assert.ok(seen.late && seen.undone && seen.dark, JSON.stringify(seen));
+    // (SAY=1: the night as it went.)
+    if (process.env.SAY) for (const c of calls) console.log(new Date(c.body.at).toISOString().slice(11, 19), ((c.t - c.body.at) / 1000).toFixed(0), "open", ((c.closes - c.t) / 1000).toFixed(0), c.off ?? "", c.body.text, c.body.id === fake ? "FAKE" : "", snap(c) && ((snap(c) - c.t) / 1000).toFixed(0), JSON.stringify(c.said.map((x) => [n.phones.find((p) => p.s.me === x.who).name, x.answer, x.bet, Math.round((x.t - c.t) / 1000), x.b ?? 0, x.late ? "late" : "", (x.was ?? []).length])));
+    const why = (id) => calls.find((c) => c.id === id)?.off;
+    assert.deepEqual([why(fake), hurt && why(hurt.call)], ["back", "hurt"], "both called off, by the phones' own plays");
+    // The next one's asked with no four minutes' wait: at the break that was on as it was taken back.
+    const k = calls.findIndex((c) => c.id === fake);
+    assert.ok(calls[k].closes - calls[k].t < ASK_MS.live - 10_000, "shut there and then");
+    assert.equal(next, lobby);
+    if (next) assert.ok(calls[k + 1].body.at - calls[k].body.at < 4 * 60_000, `${(calls[k + 1].body.at - calls[k].body.at) / 1_000} s after it`);
+    // What each of them should have, worked out here from what they did and how the game went.
+    const ends = f.plays;
+    const should = (p, said) => {
+      let bank = START;
+      const what = { won: 0, lost: 0, back: 0 };
+      for (const c of calls) {
+        const a = said(c);
+        const came = c.off ? "off" : standingOf(c.body.make, ends, true).answer;
+        if (!a || came === "off") {
+          if (!c.off && c.said.some((x) => x.who === p.s.me)) what.back++;
+          continue;
+        }
+        const right = came === a[0];
+        what[right ? "won" : "lost"]++;
+        bank += right ? winOf(a[1], c.body.odds[a[0]]) : -a[1];
+      }
+      return { bank, ...what };
+    };
+    const one = (c, i) => Object.keys(c.body.odds)[i];
+    const did = (p, c) => c.said.some((x) => x.who === p.s.me);
+    const inTime = (c, p) => ((x) => x && (snap(c) == null || x.t - (p === bea ? 30_000 : 0) < snap(c)))(c.said.find((y) => y.who === p.s.me));
+    const want = new Map([
+      [sam, should(sam, (c) => did(sam, c) && [one(c, 0), 10])],
+      [mo, should(mo, (c) => inTime(c, mo) && [one(c, 0), 10])],
+      [bea, should(bea, (c) => inTime(c, bea) && [one(c, 0), 10])],
+      [kit, should(kit, (c) => inTime(c, kit) && [one(c, 0), 10])],
+      // Changed once it was too late, what she'd said first stands, win or lose.
+      [jo, should(jo, (c) => did(jo, c) && [one(c, 1), 10])],
+    ]);
+    for (const [p, w] of want) for (const q of all) assert.equal(q.game.table(n.now).find((r) => (q === p ? r.you : r.name === p.name)).bank, w.bank, `${p.name}'s points on ${q.name}'s phone: ${JSON.stringify(w)}`);
+    for (const p of all.slice(1)) assert.deepEqual(table(p, n), table(sam, n));
+    assert.ok(want.get(mo).back > want.get(sam).back, "whoever waited to see had his back");
+    assert.ok(calls.some((c) => c.said.some((x) => x.who === bea.s.me && x.t > snap(c)) && inTime(c, bea)), "thirty seconds behind, she'd answered one before it was snapped on hers");
+    assert.ok(calls.some((c) => c.said.some((x) => x.who === kit.s.me)), "and what was tapped in the dark counts");
+    // Somebody who comes back at the end has the same.
+    assert.equal(mo.game.tooLate(n.now).length > 0, true, "and it's said on his own screen");
+  });
 
 test("a public lobby: five at least; whoever comes takes the place of the bot that's doing worst, and every phone has the same table all night", () => {
   const f = feedOf(LIVE);

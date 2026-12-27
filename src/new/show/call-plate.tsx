@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { called } from "@/lib/game/cast-name.js";
 import type { CallView, ScoreIt } from "../data";
 import { Away, Plate, TimeLeft, toChange } from "../sports/midgame/parts";
+import { Table } from "../sports/midgame/table";
 import { useWriting } from "../sports/midgame/writing";
 import { Avatar } from "../ui/bars";
 import { FitName } from "../ui/fit-line";
@@ -30,6 +31,9 @@ const SHORT_PX = 300;
 /** More answers than this are a row of faces to go along. */
 const FEW = 4;
 
+/** A cast to go along, or more answers than the table has places. */
+const wide = (v: CallView) => v.options.length > FEW;
+
 const KEY = "gys-call-up";
 /** The ones that have been up on this phone: a page opened again doesn't ask twice. */
 function had(): string[] {
@@ -48,7 +52,7 @@ function have(ids: ReadonlySet<string>) {
   }
 }
 
-export function CallPlate({ calls, sc, at, quiet, unsent, onAnswer, onCard }: { calls: CallView[]; sc: ScoreIt | null; /** Your clock (ms). */ at: number; /** Something's open, or on the page's own card: it waits. */ quiet: boolean; /** Your answer to it is waiting for a signal. */ unsent: (id: string) => boolean; onAnswer: (v: CallView, a: string) => void; onCard: (id: string) => void }) {
+export function CallPlate({ meId, calls, sc, at, quiet, unsent, onAnswer, onCard }: { meId: string; calls: CallView[]; sc: ScoreIt | null; /** Your clock (ms). */ at: number; /** Something's open, or on the page's own card: it waits. */ quiet: boolean; /** Your answer to it is waiting for a signal. */ unsent: (id: string) => boolean; onAnswer: (v: CallView, a: string) => void; onCard: (id: string) => void }) {
   const place = useRef<HTMLDivElement>(null);
   const [tall, setTall] = useState(Infinity);
   const [done, setDone] = useState<ReadonlySet<string>>(() => new Set(had()));
@@ -125,7 +129,34 @@ export function CallPlate({ calls, sc, at, quiet, unsent, onAnswer, onCard }: { 
   const short = tall < SHORT_PX;
   return (
     <div ref={place} data-call-place className="pointer-events-none absolute inset-x-0 top-px z-10 overflow-hidden pb-10 pl-4">
-      {up && v && (
+      {/* A few answers: on the table, with a face to put down and no chips, as everywhere else a question's asked. */}
+      {up && v && !short && !wide(v) && (
+        <section key={up.id} aria-label={`${v.maker.name}'s call`} className="contents">
+          <div
+            data-show-ask={v.id} data-show-ask-phase={mine ? "mine" : "ask"} className={`pointer-events-auto relative -ml-4 max-w-[560px] ${up.leaving ? "tb-gone" : "motion-safe:animate-[mid-in_.42s_cubic-bezier(.16,1,.3,1)_both]"}`}
+            onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)} onFocus={(e) => e.target.matches(":focus-visible") && setHeld(true)} onBlur={() => setHeld(false)}
+          >
+            <Table
+              id={v.id}
+              lead={`${v.maker.name}\u2019s call`}
+              ask={v.question}
+              mark={<Avatar id={v.maker.userId} name={v.maker.name} size={42} />}
+              league=""
+              answers={v.options.map((a) => ({ value: a, label: v.answers === "people" || v.answers === "two" ? called(a) : a, pc: null, photo: v.answers === "people" || v.answers === "two" ? (sc?.cast.find((c) => c.name === a)?.photo ?? null) : null }))}
+              phase={mine ? "mine" : "ask"}
+              bet={null}
+              on={mine ? [{ who: meId, name: "You", you: true, answer: mine, bet: null }] : []}
+              me={{ who: meId, name: "You" }}
+              words={unsent(v.id) ? "No signal. It\u2019ll count" : mine ? toChange(v.options.length) : v.count > 1 ? `${v.count} in` : `${v.maker.name} is in`}
+              ms={mine ? undefined : up.ms}
+              onAnswer={up.leaving || !open(v) ? undefined : (a) => a !== mine && onAnswer(v, a)}
+              onSkip={() => leave(true)}
+              tight={tall < 380}
+            />
+          </div>
+        </section>
+      )}
+      {up && v && (short || wide(v)) && (
         <Plate key={up.id} up={!up.leaving} label={`${v.maker.name}'s call`} wide={560}>
           {short ? (
             <div data-show-ask={v.id} data-short className="flex min-h-14 items-center gap-2.5 py-1.5 pl-3 pr-4">

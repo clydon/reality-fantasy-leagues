@@ -9,10 +9,12 @@ const { Room } = jiti("../rooms/src/room.ts");
 const { heightOf } = jiti("../rooms/src/piles.ts");
 const { isPaletteColour } = jiti("../src/lib/people.ts");
 const { nameOf, textOf, codeOk, codeFrom, alike, works } = jiti("../rooms/src/filter.ts");
-const { HALF, LETTERS, runOf } = jiti("../rooms/src/protocol.ts");
+const { ASK_MS, HALF, LETTERS, runOf } = jiti("../rooms/src/protocol.ts");
 const { told } = jiti("../src/play/room/link.ts");
 
 const MIN = 60_000;
+/** How much longer a question's open than the twenty-five seconds it was when these were written. */
+const MORE = ASK_MS.live - 25_000;
 const NOTHING = { me: null, you: null, who: [], calls: [], lines: [], meta: null, on: {}, vote: null, quiz: null, asks: [], undo: null };
 // Each at a break of its own, five minutes after the last.
 const breaks = [];
@@ -210,10 +212,10 @@ test("early-call: one phone can't open a question by itself; it opens when a sec
   dee.send({ k: "q", body: body("p1") });
   const c = r.host.s.calls[0];
   assert.equal(c.t, r.now);
-  assert.equal(c.closes - c.t, 25_000);
+  assert.equal(c.closes - c.t, ASK_MS.live);
   assert.deepEqual(c.in, [], "an answer sent before it opened isn't one");
   // Nobody else has it (bad signal, or it's made up): it opens by itself in six seconds, and a phone that can't find it in the plays shows nothing.
-  r.on(26_000);
+  r.on(MORE + 26_000);
   mo.send({ k: "q", body: body("p2") });
   r.on(5_900);
   assert.equal(r.host.s.calls.length, 1);
@@ -225,7 +227,7 @@ test("early-call: one phone can't open a question by itself; it opens when a sec
   alone.host.send({ k: "q", body: body("p1") });
   assert.equal(alone.host.s.calls.length, 1);
   // What most of them have is what's asked.
-  r.on(40_000);
+  r.on(MORE + 40_000);
   const [kit, jo] = [r.phone("Kit"), r.phone("Jo")];
   mo.send({ k: "q", body: body("p3", { odds: { yes: 1, no: 99 } }) });
   dee.send({ k: "q", body: body("p3") });
@@ -255,12 +257,12 @@ test("closed-is-closed: the room's clock shuts it, and an answer a second late, 
   const kit = r.phone("Kit");
   assert.deepEqual(kit.s.calls[0].yet.map((x) => [x.who, x.answer, x.bet]).sort(), [[mo.me, "no", 40], [bea.me, "yes", 10]].sort(), "and all of it to somebody who's just come in");
   kit.send({ k: "leave" });
-  r.on(26_000);
+  r.on(MORE + 26_000);
   dee.send({ k: "a", q: "p1", a: "no", b: 20 });
   const said = () => r.host.s.calls[0].said.map((x) => x.who);
   assert.deepEqual(said(), [mo.me, bea.me]);
   assert.equal(r.host.s.calls[0].shut, true);
-  // Bea's television is forty seconds behind, and said so before it was asked: her own twenty-five start when she sees the break.
+  // Bea's television is forty seconds behind, and said so before it was asked: her own minute starts when she sees the break.
   r.on(30_000);
   bea.send({ k: "a", q: "p1", a: "no", b: 10 });
   assert.deepEqual(said(), [mo.me, bea.me]);
@@ -271,16 +273,93 @@ test("closed-is-closed: the room's clock shuts it, and an answer a second late, 
   r.on(5 * MIN);
   r.ask("p2", mo, bea);
   dee.send({ k: "behind", s: 60 });
-  r.on(26_000);
+  r.on(MORE + 26_000);
   dee.send({ k: "a", q: "p2", a: "yes", b: 40 });
   assert.ok(!r.host.s.calls[1].said.some((x) => x.who === dee.me));
   // Nor does saying ten minutes: a minute's the most anyone's waited for.
   dee.send({ k: "behind", s: 600 });
   r.on(5 * MIN);
   r.ask("p3", mo, bea);
-  r.on(86_000);
+  r.on(MORE + 86_000);
   dee.send({ k: "a", q: "p3", a: "yes", b: 40 });
   assert.ok(!r.host.s.calls[2].said.some((x) => x.who === dee.me));
+});
+
+test("an answer that's changed keeps what it was, with when, and how far behind they were: the phones go back to it where the ball had been snapped", () => {
+  const r = room();
+  const [mo, bea] = [r.phone("Mo"), r.phone("Bea")];
+  bea.send({ k: "behind", s: 30 });
+  r.start();
+  r.ask("p1", mo, bea);
+  const open = r.now;
+  r.on(10_000);
+  mo.send({ k: "a", q: "p1", a: "yes", b: 40, at: r.now });
+  // The same again, as a phone that's been off the line says it: it's what's there already, and was then.
+  r.on(20_000);
+  mo.send({ k: "a", q: "p1", a: "yes", b: 40, at: r.now });
+  r.on(5_000);
+  mo.send({ k: "a", q: "p1", a: "no", b: 10, at: r.now });
+  // Said twice, further behind is no more time and no more grace.
+  bea.send({ k: "behind", s: 45 });
+  bea.send({ k: "behind", s: 60 });
+  bea.send({ k: "a", q: "p1", a: "yes", b: 20, at: r.now });
+  const has = (p) => (r.host.s.calls[0].said ?? r.host.s.calls[0].yet).find((x) => x.who === p.me);
+  assert.deepEqual(has(mo), { who: mo.me, answer: "no", bet: 10, t: open + 35_000, was: [["yes", 40, open + 10_000]] });
+  assert.equal(has(bea).b, 30);
+  // One on its way a few seconds is as old as its phone says, up to ten; any more's a phone that would like it to be.
+  r.on(5_000);
+  r.host.send({ k: "a", q: "p1", a: "yes", b: 20, at: r.now - 4_000 });
+  assert.equal(has(r.host).t, r.now - 4_000);
+  r.host.send({ k: "a", q: "p1", a: "no", b: 20, at: open });
+  assert.equal(has(r.host).t, r.now - 10_000);
+  // But one whose line was down when they tapped it.
+  bea.send({ k: "behind", s: 0 });
+  r.on(6 * MIN);
+  r.ask("p2", mo, bea);
+  const t = r.now + 5_000;
+  r.on(2_000);
+  bea.drop();
+  r.on(38_000);
+  bea.join();
+  bea.send({ k: "a", q: "p2", a: "yes", b: 20, at: t });
+  assert.equal(r.host.s.calls[1].yet.find((x) => x.who === bea.me).t, t);
+  // A dozen changes and no more: nobody taps till what they'd said first is off the end.
+  for (let i = 0; i < 20; i++) (r.on(300), mo.send({ k: "a", q: "p2", a: i % 2 ? "yes" : "no", b: 10, at: r.now }));
+  assert.equal(r.room.s.calls[1].ans[mo.me].was.length, 12);
+});
+test("called off: two phones say so, or one where there's nobody else; it's shut there and then, it's nobody's missed one, and the next break's can come", () => {
+  const r = room();
+  const [mo, dee] = [r.phone("Mo"), r.phone("Dee")];
+  r.start();
+  r.ask("p1", mo, dee);
+  mo.send({ k: "a", q: "p1", a: "yes", b: 20 });
+  r.on(4_000);
+  for (const why of ["hurt", "hurt", "because", undefined]) mo.send({ k: "off", q: "p1", why });
+  assert.equal(r.host.s.calls[0].shut, undefined, "one phone's word, however often, is one phone's");
+  dee.send({ k: "off", q: "p1", why: "hurt" });
+  assert.deepEqual([r.host.s.calls[0].shut, r.host.s.calls[0].off], [true, "hurt"]);
+  assert.equal(r.host.s.calls[0].said.length, 1, "what everybody'd said is there: whose chips go back is each phone's to say");
+  // A minute later, inside the four that one break has to itself.
+  const soon = body("p1b", { at: body("p1").at + MIN });
+  for (const p of [mo, dee]) p.send({ k: "q", body: soon });
+  assert.equal(r.host.s.calls.length, 2);
+  // And the one after that waits its turn, as ever.
+  for (const p of [mo, dee]) p.send({ k: "q", body: body("p1c", { at: body("p1").at + 2 * MIN }) });
+  assert.equal(r.host.s.calls.length, 2);
+  const alone = room();
+  alone.start();
+  alone.ask("p1", alone.host, alone.host);
+  alone.host.send({ k: "off", q: "p1", why: "back" });
+  assert.equal(alone.host.s.calls[0].off, "back");
+  // Two called off and one let go by: she isn't somebody who only watches.
+  const s = room();
+  const [al, nan] = [s.phone("Al"), s.phone("Nan")];
+  s.start();
+  for (const id of ["p1", "p2"]) (s.ask(id, al, nan), [al, nan].forEach((p) => p.send({ k: "off", q: id, why: "none" })), s.on(5 * MIN));
+  s.ask("p3", al, nan);
+  for (const p of [al, s.host]) p.send({ k: "a", q: "p3", a: "yes", b: 10 });
+  s.on(3_000);
+  assert.ok(!s.host.s.calls[2].shut, "Nan might be about to");
 });
 
 test("dead-zone, down the old line: the answer that was waiting in it is believed for ten seconds; past that it's believed when it's said again on another", () => {
@@ -289,14 +368,14 @@ test("dead-zone, down the old line: the answer that was waiting in it is believe
   r.start();
   const said = (k, p) => r.host.s.calls[k].said?.find((x) => x.who === p.me);
   r.ask("b0", mo, kit);
-  const t = r.now + 20_000;
-  r.on(28_400);
+  const t = r.now + MORE + 20_000;
+  r.on(MORE + 28_400);
   dee.send({ k: "a", q: "b0", a: "yes", b: 20, at: t });
   assert.deepEqual([said(0, dee)?.answer, said(0, dee)?.t], ["yes", t], "three seconds after it shut, on a line that never seemed to go");
   r.on(5 * MIN);
   r.ask("b1", mo, kit);
   const t1 = r.now + 3_000;
-  r.on(45_000);
+  r.on(MORE + 45_000);
   dee.send({ k: "a", q: "b1", a: "yes", b: 20, at: t1 });
   assert.equal(said(1, dee), undefined);
   dee.id = null;
@@ -315,7 +394,7 @@ test("dead-zone: tapped in time and held up by no signal, it counts for five min
   r.ask("p0", dee, kit);
   mo.drop();
   const t = r.now + 8_000;
-  r.on(60_000);
+  r.on(MORE + 60_000);
   mo.join();
   mo.send({ k: "a", q: "p0", a: "yes", b: 20, at: t });
   assert.deepEqual([said(0, mo).answer, said(0, mo).t, said(0, mo).late], ["yes", t, r.now], "it counts, at the moment it was tapped, and says it was late");
@@ -326,7 +405,7 @@ test("dead-zone: tapped in time and held up by no signal, it counts for five min
   r.on(5 * MIN);
   r.ask("p1", dee, kit);
   const t1 = r.now + 3_000;
-  r.on(40_000);
+  r.on(MORE + 40_000);
   mo.id = null;
   mo.join();
   mo.send({ k: "a", q: "p1", a: "no", b: 40, at: t1 });
@@ -334,7 +413,7 @@ test("dead-zone: tapped in time and held up by no signal, it counts for five min
   // Down across two of them, and one it never saw.
   r.on(5 * MIN);
   mo.drop();
-  const two = ["p2", "p3"].map((id) => (r.ask(id, dee, kit), r.on(90_000), r.now - 80_000));
+  const two = ["p2", "p3"].map((id) => (r.ask(id, dee, kit), r.on(MORE + 90_000), r.now - MORE - 80_000));
   mo.join();
   two.forEach((at, i) => mo.send({ k: "a", q: `p${i + 2}`, a: "yes", b: 10, at }));
   assert.ok(said(2, mo) && said(3, mo));
@@ -343,16 +422,16 @@ test("dead-zone: tapped in time and held up by no signal, it counts for five min
   r.ask("p4", dee, kit);
   mo.drop();
   const open = r.now;
-  r.on(60_000);
+  r.on(MORE + 60_000);
   mo.join();
-  for (const at of [open - 5_000, open + 26_000, r.now, undefined, "soon", NaN]) mo.send({ k: "a", q: "p4", a: "yes", b: 40, at });
+  for (const at of [open - 5_000, open + MORE + 26_000, r.now, undefined, "soon", NaN]) mo.send({ k: "a", q: "p4", a: "yes", b: 40, at });
   assert.equal(said(4, mo), undefined);
   // Six minutes is too long.
   r.on(5 * MIN);
   r.ask("p5", dee, kit);
   mo.drop();
   const t5 = r.now + 2_000;
-  r.on(6 * MIN);
+  r.on(MORE + 6 * MIN);
   mo.join();
   mo.send({ k: "a", q: "p5", a: "yes", b: 40, at: t5 });
   assert.equal(said(5, mo), undefined);
@@ -362,7 +441,7 @@ test("dead-zone: tapped in time and held up by no signal, it counts for five min
   r.on(5_000);
   mo.join();
   const t6 = r.now;
-  r.on(31_500);
+  r.on(MORE + 31_500);
   mo.send({ k: "a", q: "p6", a: "yes", b: 40, at: t6 });
   assert.equal(said(6, mo), undefined);
   // Everybody else was in, so it shut early: a phone in a tunnel couldn't know, and has the whole of its time.
@@ -371,7 +450,7 @@ test("dead-zone: tapped in time and held up by no signal, it counts for five min
   mo.drop();
   for (const p of [r.host, dee, kit]) p.send({ k: "a", q: "p7", a: "no", b: 10 });
   const t7 = r.now + 15_000;
-  r.on(60_000);
+  r.on(MORE + 60_000);
   assert.ok(r.host.s.calls[7].closes < t7);
   mo.join();
   mo.send({ k: "a", q: "p7", a: "yes", b: 10, at: t7 });
@@ -394,7 +473,7 @@ test("dead-zone: tapped in time and held up by no signal, it counts for five min
     n.ask(`x${i}`, jo, bea);
     al.drop();
     const at = n.now + 1_000;
-    n.on(40_000);
+    n.on(MORE + 40_000);
     al.join();
     al.send({ k: "a", q: `x${i}`, a: "yes", b: 10, at });
   }
@@ -682,10 +761,10 @@ test("half-when: after the half's own question has shut on every phone, and ever
   const t = r.now;
   r.ask("p1", mo, dee);
   for (const p of [mo, r.host]) p.send({ k: "a", q: "p1", a: "yes", b: 20 });
-  r.on(74_000 + HALF.after);
-  assert.equal(rounds(r).length, 0, "Dee's has twenty-five seconds more after her fifty");
+  r.on(MORE + 74_000 + HALF.after);
+  assert.equal(rounds(r).length, 0, "Dee's has a minute more after her fifty");
   r.on(2_000);
-  assert.equal(rounds(r)[0].t, t + 75_000 + HALF.after);
+  assert.equal(rounds(r)[0].t, t + MORE + 75_000 + HALF.after);
   // Nobody behind, and everybody in: there's nothing to wait for.
   const s = room();
   const [al, jo] = [s.phone("Al"), s.phone("Jo")];
@@ -914,7 +993,7 @@ test("phone-lies: only a real answer at a real size, the last before it shuts, a
   mo.send({ k: "a", q: "p1", a: "yes", b: 40, who: dee.me });
   mo.send({ k: "a", q: "p1", a: "no", b: 10 });
   dee.send({ k: "a", q: "p1", a: "yes", b: 20 });
-  r.on(30_000);
+  r.on(MORE + 30_000);
   assert.deepEqual(r.host.s.calls[0].said.map((x) => [x.who, x.answer, x.bet]), [[mo.me, "no", 10], [dee.me, "yes", 20]]);
   // Nothing that's a score, a place or a result is anywhere in what the room holds or sends.
   assert.ok(!/"(bank|points|right|won|score|place)"/.test(JSON.stringify(r.room.s) + r.host.got.join("")));
@@ -952,7 +1031,7 @@ test("somebody who only watches isn't waited for after two, and is again once th
     for (const p of [r.host, mo]) p.send({ k: "a", q: id, a: "yes", b: 10 });
     r.on(3_000);
     const shut = !!r.host.s.calls.find((c) => c.id === id).shut;
-    r.on(40_000);
+    r.on(MORE + 40_000);
     return shut;
   };
   assert.equal(both("p1"), false, "Nan might be about to");
@@ -962,7 +1041,7 @@ test("somebody who only watches isn't waited for after two, and is again once th
   nan.send({ k: "a", q: "p4", a: "no", b: 10 });
   r.on(3_000);
   assert.ok(!r.host.s.calls.at(-1).shut, "Nan's tapping doesn't shut it on the others");
-  r.on(40_000);
+  r.on(MORE + 40_000);
   assert.equal(both("p5"), false, "and Nan's playing");
 });
 

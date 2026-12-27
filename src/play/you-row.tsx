@@ -64,15 +64,28 @@ function Runner({ r, at }: { r: NightRow; at: number }) {
   );
 }
 
+/** When to look back, at the row's end all night and always the same width: how long the question that's up has, or when the next one comes. A count only of what's known: the soonest it can
+ *  be; after that it's at a break in the game, whenever that is, and that's what it says. */
+export interface Clock {
+  words: string;
+  /** "3:12"; or the words for a time nobody knows. */
+  big: string;
+  /** It's counting. */
+  runs: boolean;
+}
+
 /** `words`: said for your place while nobody has one. */
-export function YouRow({ rows, words, onOpen }: { rows: NightRow[]; words: string; onOpen: () => void }) {
+export function YouRow({ rows, words, clock = null, onOpen }: { rows: NightRow[]; words: string; clock?: Clock | null; onOpen: () => void }) {
   const you = rows.find((r) => r.you)!;
   const ranked = rows.filter((r) => r.place != null);
   const ups = useRises(you.bank ?? 0);
-  const [most] = useState(() => (typeof window !== "undefined" && window.innerWidth < 375 ? 3 : 5));
-  const place = you.place ? `${ordinal(you.place)} of ${ranked.length}` : words;
+  const [wide] = useState(() => (typeof window === "undefined" ? 412 : window.innerWidth));
+  // (The clock has the room of two of the nearest, and on a narrow phone of all of them: the whole table's a tap away.)
+  const most = clock ? (wide < 390 ? 0 : 3) : wide < 375 ? 3 : 5;
+  const place = you.place ? `${ordinal(you.place)} of ${ranked.length}` : clock && wide < 390 ? words.replace(/,.*/, "") : words;
+  const line = you.place != null && ranked.length > 1 && most > 0;
   return (
-    <button type="button" data-you-bar onClick={onOpen} aria-label={`${you.bank} points${you.place ? `, ${place}` : ""}. Points and your questions`} className="nd-press relative flex h-[52px] w-full items-center gap-1.5 rounded-[4px] bg-card pl-2.5 pr-1.5 text-left focus-visible:outline-2 focus-visible:outline-foreground">
+    <button type="button" data-you-bar onClick={onOpen} aria-label={`${you.bank} points${you.place ? `, ${place}` : ""}.${clock ? ` ${clock.words} ${clock.big}.` : ""} Points and your questions`} className="nd-press relative flex h-[52px] w-full items-center gap-1.5 rounded-[4px] bg-card pl-2.5 pr-1.5 text-left focus-visible:outline-2 focus-visible:outline-foreground">
       <span key={ups} data-pile className={`relative block size-[27px] flex-none ${ups ? "tb-thump" : ""}`}>
         <span className="absolute left-0 top-[5px] block"><Disc size={26} kind={0} /></span>
         <span className="absolute left-0 top-[2px] block"><Disc size={26} kind={2} /></span>
@@ -85,7 +98,7 @@ export function YouRow({ rows, words, onOpen }: { rows: NightRow[]; words: strin
         <span key={place} className={`gl-roll block ${you.place === 1 ? "font-extrabold" : "font-semibold text-muted-foreground"}`}>{place}</span>
       </span>
       {/* (A place each, once anybody's ahead of anybody.) */}
-      {you.place != null && ranked.length > 1 && (
+      {line && (
         <span aria-hidden className="relative ml-2 block h-full min-w-0 max-w-[200px] flex-1 [container-type:inline-size] [margin-inline-start:auto]">
           <i className="absolute inset-x-0 top-[31px] block h-0.5 bg-secondary" />
           {nearest(ranked, most).map((x) => (
@@ -93,7 +106,13 @@ export function YouRow({ rows, words, onOpen }: { rows: NightRow[]; words: strin
           ))}
         </span>
       )}
-      <ChevronRight className={`size-4 flex-none text-muted-foreground ${you.place != null && ranked.length > 1 ? "" : "ml-auto"}`} aria-hidden />
+      {clock && (
+        <span data-clock={clock.runs ? "runs" : "waits"} aria-hidden className={`flex h-8 w-[88px] flex-none flex-col items-end justify-center border-l border-border pl-1 text-right leading-none ${line ? "ml-1" : "ml-auto"}`}>
+          <small className="whitespace-nowrap text-badge font-semibold text-muted-foreground">{clock.words}</small>
+          <b className={`mt-1 whitespace-nowrap ${clock.runs ? "type-num text-num-row tabular-nums" : "text-body-small font-bold"}`}>{clock.big}</b>
+        </span>
+      )}
+      <ChevronRight className={`size-4 flex-none text-muted-foreground ${clock || line ? "" : "ml-auto"}`} aria-hidden />
     </button>
   );
 }

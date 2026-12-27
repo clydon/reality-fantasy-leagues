@@ -1,7 +1,7 @@
 // Dev-only: a room in the browser, on the built page (scripts/play/build.js --rooms=http://localhost:8787), this PC's own rooms (room-stage.js) and a
 // real clock; the other people are pretend phones. docs/PLAN-guests.md, "At the door, and in a room", for the checks' names.
 //
-//   node scripts/dev-test/check-rooms-page.js [parts: lock,door,name,host,room,gif,who,taken,seat,trivia,tunnel,behind,clock,away,sizes] [--shots=<dir>] [--port=8787]
+//   node scripts/dev-test/check-rooms-page.js [parts: lock,door,name,host,room,gif,who,taken,seat,trivia,tunnel,behind,clock,minute,away,sizes] [--shots=<dir>] [--port=8787]
 //     --page=3372, with the page built with --site=http://localhost:3372 too: for `gif`, which asks our server for one, as the page's own rule says where
 //     --port=3371 --dir=.play-mine   beside somebody else's: with the page built for it (--rooms=http://localhost:3371 --out=.play-mine)
 //
@@ -18,6 +18,8 @@
 //            nothing on the screen from its own future, read twice a second     away  ESPN gone, the rooms gone     sizes  320 to 412, 667 and 844
 //   clock    put away for two minutes of a live game with an ask in the air, back with no line for three seconds (--gone=120, --dark=3): never the old clock as if it were now, and how long
 //            till it's right; then the same thirty seconds behind (docs: the user, 2026-12-27, "the game clock read 7:32 even tho the TV clock was 5:12")
+//   minute   a live question's minute, counted where the next one's then counted to; everybody in and it shuts; the points settled, and the count beside them, at 412, 360 and 320; then one
+//            called off with somebody hurt (src/lib/sports/call-fair.ts). ESPN's game is made to say so: thirty more points on a play, a line on another
 // Reads and writes nothing of the app's. Prints what it checked, and fails with what was wrong.
 const fs = require("fs");
 const http = require("http");
@@ -33,7 +35,7 @@ const jiti = require("jiti")(__filename, { alias: { "@": path.join(ROOT, "src") 
 const { football } = jiti("../../src/play/sports.ts");
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
-const PARTS = (args.find((a) => !a.startsWith("--")) ?? "lock,door,name,host,room,gif,who,taken,seat,trivia,tunnel,behind,clock,away,sizes").split(",");
+const PARTS = (args.find((a) => !a.startsWith("--")) ?? "lock,door,name,host,room,gif,who,taken,seat,trivia,tunnel,behind,clock,minute,away,sizes").split(",");
 const PORT = Number(arg("port", "8787"));
 /** Anything asked of the rooms. */
 const ROOMS = new RegExp(`:${PORT}`);
@@ -1007,6 +1009,91 @@ RUN.clock = async (T) => {
     await s.close();
     sam.drop();
   }));
+};
+
+RUN.minute = async (T) => {
+  const top = (p) => p.evaluate(() => ({ clock: document.querySelector("[data-clock]")?.innerText.replace(/\s+/g, " ").trim() ?? "", at: ((b) => b && [Math.round(b.x), Math.round(b.y), Math.round(b.width)].join())(document.querySelector("[data-clock]")?.getBoundingClientRect()), high: document.querySelector("[data-you-bar]").offsetHeight }));
+  /** What each of a team's players made in the game, as ESPN's page of its season would have it. */
+  const season = (live) => (u) => {
+    const side = /teams\/(\d+)\//.exec(u.pathname)?.[1];
+    const { people } = football.readBox(live.moved);
+    const made = (id, k) => live.plays.reduce((n, x) => n + (x.deltas?.[id]?.[k] ?? 0), 0);
+    const table = (name, k) => ({ name, leaders: Object.values(people).filter((x) => x.team === side && made(x.id, k) > 0).map((x) => ({ value: made(x.id, k) * 12, athlete: { id: x.id, displayName: x.name, position: { abbreviation: k === "PYDS" ? "QB" : k === "RYDS" ? "RB" : "WR" } }, statistics: [{ name: "general", stats: [{ name: "gamesPlayed", value: 12 }] }] })) });
+    return side ? { results: [table("passing", "PYDS"), table("rushing", "RYDS"), table("receiving", "RECYDS")] } : { results: [] };
+  };
+  for (const scene of ["points", "hurt"]) {
+    let live;
+    live = liveGame(Number(arg("into", "16")) * 60_000, { teams: (u) => (scene === "hurt" ? season(live)(u) : { results: [] }) });
+    let said = null;
+    const espn = (u) => {
+      const a = live.answer(u);
+      if (!said || !/\/summary$/.test(u.pathname)) return a;
+      const x = structuredClone(a);
+      const plays = [...(x.drives.previous ?? []), ...(x.drives.current ? [x.drives.current] : [])].flatMap((d) => d.plays ?? []);
+      said([...new Map(plays.map((y) => [String(y.id), y])).values()], plays);
+      return x;
+    };
+    const guests = ["Sam", "Mo", "Bea", "Jo"].map((n, i) => guest(T, n, 63 + i + (scene === "hurt" ? 10 : 0)));
+    const { code } = await (await T.r.ask("/open", { ip: guests[0].ip, method: "POST", body: JSON.stringify({ game: { event: live.event, league: "football/nfl", mode: "live", starts: Date.now() - 3_600_000, teams: [["Broncos", "0a2343"], ["Raiders", "3c4043"]] }, key: guests[0].key }) })).json();
+    for (const g of guests) await g.join(code);
+    const s = await phone(T, { width: 412, height: 760, name: "Kim", ip: `10.8.1.${scene.length}`, espn });
+    const { p } = s;
+    await join(s, code);
+    await there(p, "[data-lobby]");
+    guests[0].send({ k: "start" });
+    ok(await there(p, '[data-play="ask"]', 40_000), `${scene}: one's asked`);
+    await tap(p, '[data-btn="tv-level"]').catch(() => {});
+    await wait(1_200);
+    const open = await top(p);
+    ok(/^To answer 0:5\d$/.test(open.clock), "a minute to answer, counted", open.clock);
+    await shot(p, `minute-${scene}-open`);
+    const c = guests[0].s.calls[0];
+    const [yes, no] = Object.keys(c.body.odds);
+    await p.locator("[data-mid-answer]").first().click();
+    guests.forEach((g, i) => g.send({ k: "a", q: c.id, a: i % 2 ? yes : no, b: [40, 10, 20, 10][i], at: Date.now() }));
+    ok(await there(p, '[data-play="closed"]', 5_000), "everybody in, it shuts, with the minute hardly begun");
+    await p.waitForSelector('[data-play="watch"]', { timeout: 15_000 });
+    const next = await top(p);
+    ok(/^Next question \d:\d\d$/.test(next.clock), "then the count to the next", next.clock);
+    ok(next.at === open.at && next.high === open.high, "in the same place, and nothing's moved", `${open.at} ${next.at}`);
+    await shot(p, `minute-${scene}-count`);
+    if (scene === "points") {
+      // Thirty more on the next play there is.
+      said = (_, all) => {
+        const i = all.findIndex((y) => String(y.id) === c.id);
+        for (const y of all.slice(i + 1)) y.homeScore += 30;
+      };
+      ok(await there(p, "[data-came]", 120_000), "settled");
+      await p.waitForSelector('[data-play="watch"]', { timeout: 15_000 });
+      await wait(1_500);
+      for (const [w, h] of [[412, 760], [390, 760], [360, 740], [320, 640]]) {
+        await p.setViewportSize({ width: w, height: h });
+        await p.reload();
+        await there(p, "[data-clock]", 25_000);
+        await wait(1_500);
+        ok((await sideways(p)) <= 0 && (await p.evaluate(() => ((b) => b.scrollWidth <= b.clientWidth)(document.querySelector("[data-you-bar]")))), `${w}: it fits, places and all`);
+        await shot(p, `minute-places-${w}`);
+      }
+    } else {
+      const who = football.readBox(live.moved).people[c.body.people[0]];
+      const [first, ...rest] = who.name.split(" ");
+      const abbr = live.sides.find((x) => x.id === who.team).abbr;
+      said = (all) => (all.find((y) => String(y.id) === c.id).text += ` ${abbr}-${first[0]}.${rest.join(" ")} was injured during the play.`);
+      ok(await there(p, '[data-came="off"]', 30_000), "he's hurt: it's called off");
+      await wait(1_200);
+      const words = await text(p, "[data-table]");
+      ok(/called off/i.test(words) && /hurt\. Your 20 came back/i.test(words), "and says why, and whose chips came back", words.replace(/\s+/g, " "));
+      await shot(p, "minute-off");
+      await p.waitForSelector('[data-play="watch"]', { timeout: 15_000 });
+      const after = await top(p);
+      ok(/^Next question At a break$/.test(after.clock), "the next one's at the next break, with nothing to wait out", after.clock);
+      ok(/200/.test(await p.getAttribute("[data-you-bar]", "aria-label")), "and everybody has what they had");
+      await shot(p, "minute-break");
+    }
+    ok(thrown(s) === "", "nothing thrown", thrown(s));
+    await s.close();
+    for (const g of guests) g.drop();
+  }
 };
 
 RUN.away = async (T) => {

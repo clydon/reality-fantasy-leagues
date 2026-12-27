@@ -1,5 +1,6 @@
 // What happened, in the two or three words the table's tag has room for (table.tsx): the number it came to, or the score it was and when. The sentence is under it (call-view.ts resultOf).
 import type { CallView, Standing } from "@/lib/sports/call-view";
+import type { OffWhy } from "@/lib/sports/call-fair";
 import type { Play } from "@/lib/sports/sport";
 
 const ORDER = ["", "1st", "2nd", "3rd", "4th"];
@@ -18,3 +19,8 @@ export function factOf(plays: Play[], v: CallView, s: Standing, off: boolean, ca
   const what = /touchdown/i.test(`${p.kind} ${p.text}`) ? "Touchdown" : /field.?goal/i.test(p.kind) && /good/i.test(p.text) ? "Field goal" : /interception/i.test(p.kind) ? "Interception" : "";
   return [what, p.clock].filter(Boolean).join(", ");
 }
+
+/** Why one was called off, in a few words: what happened, and nothing about points (whoever draws it says whose came back). `who`: the surname of whoever's hurt; `team`: whose drive it was to
+ *  be. Null where it wasn't, and only counts for nobody. */
+export const whyWords = (why: OffWhy | undefined, o: { who?: string | null; team?: string | null }): string | null =>
+  why === "hurt" ? `${o.who ?? "He"}\u2019s hurt` : why === "back" ? "The play before it was taken back" : why === "none" ? `The ${o.team ?? "other side"} never got the ball` : why === "late" ? "The ball was snapped before anybody could answer" : null;

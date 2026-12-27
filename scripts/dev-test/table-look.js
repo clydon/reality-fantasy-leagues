@@ -1,7 +1,8 @@
 // Dev-only: a question's card (src/new/sports/midgame/table.tsx) in a real room on a phone, for looking at: the built page (scripts/play/build.js --rooms=http://localhost:<port>), this PC's own
 // rooms (room-stage.js), the game that comes with the page, and pretend friends who put theirs down one after another. Stills of each part of its life, and a film.
 //
-//   node scripts/dev-test/table-look.js [--friends=4] [--width=412] [--height=760] [--rounds=3] [--film] [--still] [--slow=1] [--port=8787] [--dir=.play] [--out=.ui-atlas/table]
+//   node scripts/dev-test/table-look.js [--friends=4] [--width=412] [--height=760] [--rounds=3] [--film] [--win] [--still] [--slow=1] [--port=8787] [--dir=.play] [--out=.ui-atlas/table]
+//   --win: yours is always the right one, by the game's own plays
 //   --slow=6 with --film left off: the processor slowed that much, and what a frame took between a question's coming and its being paid
 // Reads and writes nothing of the app's. Prints console errors.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
@@ -29,9 +30,11 @@ const COLOURS = ["#e86f9a", "#f2804b", "#8db85e", "#a78bea", "#42b7a4", "#d8a24a
   fs.mkdirSync(out, { recursive: true });
   const site = await serve({ port: 0, dir: path.resolve(ROOT, arg("dir", ".play")), rooms: true });
   const r = await rooms({ port, sites: [new URL(site.url).origin] });
-  const { listOf } = jiti("../../src/play/room/questions.ts");
+  const { listOf, questionsOf } = jiti("../../src/play/room/questions.ts");
+  const { standingOf } = jiti("../../src/lib/sports/call-view.ts");
   const kept = JSON.parse(fs.readFileSync(path.join(ROOT, "src/play/kept-game.json"), "utf8"));
   const { facts } = kept;
+  const right = (id) => { const x = questionsOf(kept.facts, kept.averages).find((y) => y.q.id === id); return x && standingOf(x.q.make, kept.facts.plays, true).answer; };
   const game = { event: facts.event, league: "football/nfl", mode: "back", starts: facts.starts, teams: facts.sides.map((s) => [s.short, s.color]) };
   const all = NAMES.slice(0, friends).map((name, i) => new Phone(r, { ip: `10.4.0.${i + 1}`, name, face: FACES[i % FACES.length], colour: COLOURS[i % COLOURS.length] }));
   const { code } = await (await r.ask("/open", { ip: all[0].ip, method: "POST", body: JSON.stringify({ game, key: all[0].key }) })).json();
@@ -67,7 +70,7 @@ const COLOURS = ["#e86f9a", "#f2804b", "#8db85e", "#a78bea", "#42b7a4", "#d8a24a
     all.slice(0, 2).forEach(say);
     await wait(900);
     if (slow <= 1) await shot(`ask-${k}`);
-    await page.locator("[data-mid-answer]").nth(k % 2).click();
+    await page.locator("[data-mid-answer]").nth(has("win") ? Math.max(0, values.indexOf(right(id))) : k % 2).click();
     if (slow <= 1) await wait(170), await shot(`tossed-${k}`);
     await wait(500);
     for (const [i, p] of all.entries()) if (i > 1) say(p, i), await wait(friends > 6 ? 120 : 450);
