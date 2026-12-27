@@ -147,8 +147,8 @@ whoever's seen that episode. Where one of the few is down as gone in that same e
 
 ### What it goes by
 
-Our own record of the season as far as the episode before, handed over by one function, `pastThrough(season, episode)` in `src/lib/server/story-past.ts`; every read in it stops at that episode, but one that only leaves people out: whoever our
-research says comes in later isn't on a wall of faces yet. **Proved** by `scripts/dev-test/check-story-past.js`: with everything after Episode 3 in the database and with it taken out, Episode 4's five are the same, with their shapes, every
+Our own record of the season as far as the episode before, handed over by one function, `pastThrough(season, episode)` in `src/lib/server/story-past.ts`; every read in it stops at that episode, but one that only leaves people out: whoever
+comes in later (below) isn't on a wall of faces yet. **Proved** by `scripts/dev-test/check-story-past.js`: with everything after Episode 3 in the database and with it taken out, Episode 4's five are the same, with their shapes, every
 choice in its order and what each is worth, and so is the one the Games tab leads with.
 
 ### Points, and no habit
@@ -188,7 +188,7 @@ couch's**, as ever, and a person can put any of them right. That's the only aski
 
 ### Does it leak?
 
-Nothing about a later episode is read, by code or by anybody, so nothing written from one can show. One thing stands, as it does for the calls: a show's rules may have been written by somebody who'd read the whole season (A, below). An earlier version, whose questions were written by ChatGPT from notes with every name changed, was tried on ChatGPT's own site on December 26 (63 questions; 21% came out
+Nothing about a later episode is read, by code or by anybody, so nothing written from one can show. One thing stands: a show's rules may have been written by somebody who'd read the whole season, so what a part of it is called can be known before it's come up. An earlier version, whose questions were written by ChatGPT from notes with every name changed, was tried on ChatGPT's own site on December 26 (63 questions; 21% came out
 yes; a guesser that knew only the question did no better than chance). It showed no leak, and wasn't kept: whatever it wrote was about somebody it had chosen.
 
 ## What the other guesses go by
@@ -199,31 +199,49 @@ somebody at Episode 3 of a season that's over. **Checked** is by `scripts/dev-te
 | The guess | What it goes by | Could Episode 4 or later have a part in it? |
 |---|---|---|
 | What happens next? | The show's rules, the episode's number, and our record through the episode before | No (checked: check-story-past.js); A below |
-| The show's calls (`calls.ts`) | Who's in as of the episode before; the rules as told by then, a moment in turn | No result does (checked). The moment asked about comes from the season's rules, A below. Somebody who comes in later, B below |
+| The show's calls (`calls.ts`) | Who's in as of the episode before; a moment that's come up by then, or is part of every episode by the rules | No (checked): A and B below |
 | Over/unders in the watch along: the line, and "usual" (`show-calls.ts` usualAt) | The average of the episodes before this one, then what's scored so far tonight | No (checked) |
-| The watch along's other calls | The rules and who's in as the episode begins | No (checked); A and B below |
+| The watch along's other calls | The rules and who's in as the episode begins; for somebody watching behind, only what's come up | No (checked): A and B below |
 | Over or under in Start a game ("6.5 times") | A number of the catalogue's, 6.5 for a season and 1.5 for a night, or your own | No (read): it's the same on every season and knows nothing of this one's |
 | Betting pool, parlays | Even money, your own odds, or a share of what everybody staked | No (read) |
-| Season-long guesses (who wins, the final three, how many times) | Whoever's still in as far as whoever starts it has seen | No (read); B below |
+| Season-long guesses (who wins, the final three, how many times) | Whoever's still in as far as whoever starts it has seen | No (checked): B below |
 | Prices (a team on a budget, the stock market) | Points as far as you've seen | No (read) |
 | What a moment's worth | Fixed when the show's rules are scored, by an ask that says how rare it is on the show, and may have read this season whole; a moment new this season is held till it's been seen | A little, on a season added once it was over: half a point more or less for how rare something is. Never a count of this season's (read) |
-| Trivia | About episodes you've seen, each dated | No (checked for what's handed out). Its writer searches by name, C below |
-| Bingo squares | An episode's are written a day before it airs. A season's own are written searching the whole season, told to name nobody and predict nothing, and checked by a second ask | Its notes, no (checked). The writer, C below |
+| Trivia | About episodes you've seen, each dated | No (checked): what's handed out, and what its writer's told, C below |
+| Bingo squares | An episode's are written a day before it airs, by an ask that may look. A season's own name nobody, by one that isn't told which season it is | No (checked): C below |
 | The bot you play against | Its call before an episode airs; on a season that's over it's never asked, and plays its fallback | No (read) |
 | Computer players | Each one's own copy of the game, as far as it's got | No (read) |
 | The played-out cards | Made as far as the furthest person here has got, a week at a time, each choice from the weeks before it, then cut at yours | No (read). In Guillotine, how many computer players and the week it starts at go by that furthest person: somebody further behind may have no card, and never a wrong one |
-| Made-for games (the desk's Setup) | Written by an ask that names the show and season and may search | It could: C below. None is made unless it's asked for from the desk |
+| Made-for games (the desk's Setup) | The season's page as somebody who's seen none of it has it, with nothing that says which it is | No (checked): C below. None is made unless it's asked for from the desk |
 | What to count on a story | The rules as told by where you are | It was told the whole season's; put right |
 
-**Three things are bigger than a small fix, and are the user's to want** (BACKLOG 1094 to 1096):
+**Three could still peek, and don't since the branch `no-peeking`, December 27** (BACKLOG 1094 to 1096):
 
-- **A. A season's rules are written by whoever's looked at the whole of it.** A twist said to have been sprung partway is held back till you've seen it; a moment nobody marked so ("Beat a Mercenary") can be asked about before it's ever
-  come up. For the calls: ask only about what's come up already, or is part of every episode. It changes which question an episode has, so games already played have to keep theirs: each episode's question written down as it's asked.
-- **B. Somebody who only comes in later is in the season's list from the start,** so they can be named in a call, a draft or a season guess before they've turned up, and so can a team that doesn't exist yet. Our research says who came in and when
-  (about a dozen of the seasons here have somebody); `season_cast.shown_from` is there to keep it and only sports fill it. Fill it from the research, once for the seasons we have, and have the cast, the calls, the drafts and Start a game
-  go by it.
-- **C. What's written by an ask that searches by name:** a season's bingo squares, trivia written after the season's over, and made-for games. The way round: give them our own record as far as the episode before (`story-past.ts` pastThrough), in place of the name. Bingo first; its
-  squares are moments, which that has.
+- **A. The show's calls, and what hasn't come up yet.** A season's rules are written by whoever's read the whole of it, so "Anyone this episode? Beat a Mercenary" could come round before anybody had met one. Now what's asked is something the season's results have
+  by the episode before, or something in every episode by the rules that isn't a sure thing, whichever's gone longest without being asked. With nothing fair to ask, only who goes home is. An episode's is written down the first time anybody's shown it
+  (`season_calls`, migration 0539; `asked-calls.ts`), so a result put right never changes a question. The first look at a season writes down everything asked before that as it was asked then: games played keep theirs, computer players' calls among them. The watch
+  along's calls go by the same for somebody watching behind; on the night, when nobody can know more than the rules do, nothing changes. A talk show's are as they were.
+- **B. Somebody who only comes in later, and a team that isn't there yet.** Below.
+- **C. What an AI writes about a season it could have read the whole of:** a season's own bingo squares, trivia on an episode with later ones out, and made-for games. Whoever writes them is told our own record as far as the episode it's for (none of it, for squares and games that fit
+  any episode), by `pastThrough`, with every name changed (`src/lib/game/blind.ts`, `src/lib/server/blind.ts`), and not which season it is; it's asked not to search, and so is the ask that checks it. The names go back in what comes home. Over all 119 finished seasons on a copy,
+  at Episode 0 and halfway, not one name of a person, a team or the show was left in what it's told. The show's own name is told only for squares, and only where it's had other seasons. What's left: a made-for game may be about anything the rules have a moment for, as Start a game's
+  own list is.
+
+### Somebody who only comes in later
+
+A season's list has them from the start, so a call, a draft, Start a game, a watch along's choices or the cast could name them before they'd turned up: the plainest spoiler of the three.
+
+- **When they come in** is `season_cast.shown_from`: null from the start, or where nobody's said. It's worked out from our research, which is asked each episode who's new, as results come in, as a season's file goes in, and over every season once a day (`src/lib/server/came-in.ts`). A
+  result that has them in it sooner says they aren't new, so somebody who left and came back isn't. On the copy, 33 people over 13 seasons.
+- **The rule, everywhere:** they're there from when you've seen the episode they come in at. One place each for the three ways a season's people are read: `SHOWN` for a read of the list, `db/who-is-in.js` (`toCome`) for who's in at an episode, and `ComeInLogic` in `state-logic.js` for a game, where each
+  has it beside their name (`inFrom`).
+- **In a game** a viewer's copy leaves them out, and any team that isn't there yet: one only they're on, one named after them ("Lou & Zed"), one first moved into past your mark. Nobody can pick them before they're in: a draft, a hat, a computer player. Whoever has them on a team keeps them,
+  and then they're there for everybody in that game.
+- **An ask somebody sends to their own ChatGPT** lists who they've got to, and the question asks who's new.
+- **Not hidden:** the desk, which has to be able to put a season right; and the names a phone's given so it can hide them in the fans' comments (Hide names), which say everybody the season has, in the alphabet's order, and are never shown.
+
+**Proved** by `scripts/dev-test/check-guesses-past.js`: 50 kinds of game started on a made-up season by somebody who's seen four episodes, beside a friend who's seen it all and has the newcomer on their team; then every read the app answers, 2,441 of them, asked as that somebody. None
+says a word of who comes in at Episode 5, the team that forms in Episode 6, or anything else ahead. With nobody having said when they come in (`--unsaid`), it finds them at once.
 
 ## Order
 

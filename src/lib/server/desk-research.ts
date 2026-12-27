@@ -8,6 +8,7 @@ import { castFor, buildTriviaPrompt } from "@db/trivia-research.js";
 import { factsFor, buildFactsPrompt } from "@db/facts-research.js";
 import { FACT_IDS, type FactId } from "@/lib/game/formats/episode-facts.js";
 import { adminBingoBank } from "./bingo-bank";
+import { blindThrough } from "./blind";
 import { KINDS, cap, dur, researchLine, sameRun, when, type Run, type RunKind } from "@/lib/desk-bot-words";
 import { finalResultsAt } from "@/lib/game/final-results.js";
 import { isUuid, type SessionUser } from "./auth-helpers";
@@ -778,6 +779,7 @@ export async function drainDeskRuns(origin: string): Promise<void> {
         ask: (prompt, opts) => askBot(prompt, { ...opts, bot, use: { ...opts?.use, userId: head.asked_by ?? null, trigger: head.for_season ? "person" : "admin" } }),
         send: botSend,
         record: recordAiUse,
+        blind: blindThrough,
       }
     );
     if (out.runId) await pool.query("UPDATE bot_research_runs SET asked_by = $2 WHERE id = $1", [out.runId, head.asked_by]);
@@ -811,7 +813,7 @@ export async function runQuestion(id: string, runId: string): Promise<{ question
       const { rows: show } = await pool.query("SELECT name, listing FROM shows WHERE id = $1", [season.show_id]);
       return { question: buildSchedulePrompt(show[0] ? askedAs(show[0]) : season.slug, askedSeason(season), n, airedAt, tz) };
     }
-    if (r.kind === "trivia") return { question: buildTriviaPrompt({ ...(await castFor(pool, id, n)), episode: n }) };
+    if (r.kind === "trivia") return { question: buildTriviaPrompt({ ...(await castFor(pool, id, n, { blind: blindThrough })), episode: n }) };
     if (r.kind === "facts") {
       const about = await factsFor(pool, id, n);
       if (!about.stored) throw new HttpError(409, `Episode ${n}'s research isn't in yet: its facts are asked once it is`);

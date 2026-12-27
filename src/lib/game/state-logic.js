@@ -7321,7 +7321,7 @@ class ComeInLogic {
     if(JSON.stringify([s.draftLog || [], s.finalePredictions || []]).includes(id)) return true;
     return (s.episodes || []).some(ep => ep.number <= seen + 1 && JSON.stringify([ep.lineups || {}, ep.captains || {}, ep.picks || [], ep.bets || []]).includes(id));
   }
-  // Whether a team's name is made of somebody's ("Bananas & Tony"): it can't be there before they are.
+  // Whether a team's name is made of somebody's ("Lou & Zed"): it can't be there before they are.
   static nameHas(teamName, c){
     const words = String(teamName || '').split(/\s*(?:&|\+|,|\band\b)\s*/i).map(x => normalizeName(x)).filter(Boolean);
     if(words.length < 2) return false;

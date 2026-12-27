@@ -9,6 +9,10 @@
 // bank (no episode) is the same prompt for "a regular episode", with no names: any episode without a bank of its own deals from it.
 // The show's scoring moments are a do-not-use list (they're the game's, settled by results, and Call it asks them already).
 //
+// A season's own bank is on somebody's card at any episode of it, so whoever writes it isn't told which season it is, and doesn't search (BACKLOG 1096): it's told what's in every episode, as somebody
+// who's seen none of it would know (`blind`: src/lib/server/blind.ts, handed in by the app), with every name in that changed, and `readAnswer` puts them back. An episode's own is written the day before it's
+// on, when nobody knows, so it's told what's been and may look.
+//
 // The strict parse below keeps every square it was given: live when it passes, dropped with why (too long, a question, twice, a
 // scoring moment, no likelihood), so the admin episode page can show both. Two ways in: the paste path (the admin episode page's
 // prompt, src/lib/server/bingo-bank.ts, step 1), and the bot's own 'bingo' run (db/bot-research.js, step 2), a day before each
@@ -80,16 +84,19 @@ function phaseLines(phases, n, stillIn) {
  * (names as to write them), [] for a show without a cast; `called`: what the show calls them; `avoid`: the show's scoring moments'
  * labels.
  */
-function buildBingoPrompt({ showName, season, kind = "competition", part = { singular: "episode", plural: "episodes" }, premise = null, episode = null, count = null, airAt = null, title = null, note = null, phases = [], stillIn = [], called = {}, term = "people", avoid = [] }) {
+function buildBingoPrompt({ showName, season, blind = null, kind = "competition", part = { singular: "episode", plural: "episodes" }, premise = null, episode = null, count = null, airAt = null, title = null, note = null, phases = [], stillIn = [], called = {}, term = "people", avoid = [] }) {
   const ep = part.singular;
   const forSeason = episode == null;
+  if (forSeason && !blind) throw new Error("A season's own squares are written by somebody who isn't told which season it is: this needs what they're told (src/lib/server/blind.ts)");
+  if (forSeason) [premise, avoid] = [blind.premise, blind.avoid];
   const which = forSeason ? null : episodeKind({ n: episode, count, title, note });
   const about = forSeason
     ? [
-        `Search the web for ${showName} season ${season}: read about the show, its last few seasons and this one so far.`,
-        `Write ${ASKED} bingo squares for any regular ${ep} of it: things people watching together can tick the moment they see them on screen.`,
-        `These are for every ${ep} without squares of its own, so each square has to fit any ${ep} of the season, not one in particular.`,
-      ]
+        `Write ${ASKED} bingo squares for any regular ${ep} of ${blind.show ? `the TV show ${blind.show}` : "a TV show"}: things people watching together can tick the moment they see them on screen.`,
+        `These are for every ${ep} without squares of its own, so each square has to fit any ${ep}, not one in particular, and nothing that belongs to one season of it.`,
+        "Don't search the web. Some names below have been changed on purpose: use them as they're written, and don't try to work out which season it is.",
+        blind.parts.length ? `What it has: ${blind.parts.join("; ")}.` : null,
+      ].filter((l) => l !== null)
     : [
         `Search the web for ${showName} season ${season}. ${cap(ep)} ${episode}${title ? `, "${title}",` : ""} ${airAt ? `airs ${airAt}` : "is the next to air"}${note ? ` (${note})` : ""}. It hasn't aired yet.`,
         "Read about the show, this season so far and what the network says about this episode before writing anything.",
@@ -137,6 +144,9 @@ function buildBingoPrompt({ showName, season, kind = "competition", part = { sin
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const str = (v) => (typeof v === "string" ? v.trim() : "");
 const fold = (s) => s.toLowerCase().replace(/[^a-z0-9 ]+/g, "").replace(/\s+/g, " ").trim();
+
+/** What came home for a season's own squares, with the names that were changed put back (`blind`): what every read of an answer starts with. */
+const readAnswer = (text, blind) => (blind ? blind.back(String(text || "")) : text);
 
 /** A square as written, tidied: no wrapping quotes, no full stop, no doubled spaces, a capital first. */
 function tidy(label) {
@@ -215,16 +225,23 @@ function parseBingoAnswer(text, { avoid = [], names = [], called = {}, anyone = 
  * A premiere, finale or reunion (episodeKind, from `count`, `title` and `note`) is judged against others of its kind: the writer
  * was told to lean on its moments, which against regular episodes would all look rare (Survivor 49's finale: 4 of 30 passed).
  */
-function buildCheckPrompt({ showName, season, part = { singular: "episode", plural: "episodes" }, episode = null, count = null, title = null, note = null, squares, avoid = [] }) {
+function buildCheckPrompt({ showName, season, blind = null, part = { singular: "episode", plural: "episodes" }, episode = null, count = null, title = null, note = null, squares, avoid = [] }) {
   const ep = part.singular;
   const which = episode == null ? "regular" : episodeKind({ n: episode, count, title, note });
   const one = which === "regular" ? ep : which;
+  const forSeason = episode == null;
+  if (forSeason && !blind) throw new Error("A season's own squares are checked by somebody who isn't told which season it is: this needs what they're told (src/lib/server/blind.ts)");
+  if (forSeason) avoid = blind.avoid;
   return [
-    `These are bingo squares for people watching ${showName} season ${season} together, ${episode == null ? `for any ${ep} of the season` : `for ${ep} ${episode}`}. Someone else wrote them; check every one.`,
-    `Use what you know about the show, and search the web about it if you need to.${episode == null ? "" : ` ${cap(ep)} ${episode} hasn't aired yet: never look for what happens in it.`}`,
+    forSeason
+      ? `These are bingo squares for people watching ${blind.show ? `the TV show ${blind.show}` : "a TV show"} together, for any ${ep} of it. Someone else wrote them; check every one.`
+      : `These are bingo squares for people watching ${showName} season ${season} together, for ${ep} ${episode}. Someone else wrote them; check every one.`,
+    forSeason
+      ? `Go by what a show like it is like, and don't search the web.${blind.parts.length ? ` What it has: ${blind.parts.join("; ")}.` : ""}`
+      : `Use what you know about the show, and search the web about it if you need to. ${cap(ep)} ${episode} hasn't aired yet: never look for what happens in it.`,
     which === "regular" ? null : `It's the season's ${which}, so judge each square against ${which}s of a show like this, not its regular ${part.plural}.`,
     "",
-    ...squares.map((s, i) => `${i + 1}. ${s.label} (${s.likelihood})`),
+    ...squares.map((s, i) => `${i + 1}. ${(forSeason && blind.change(s.label)) || s.label} (${s.likelihood})`),
     "",
     "For each square:",
     "- seen: true if anyone half-watching would see it on screen: it happens, is said or is shown in the episode itself. False if",
@@ -320,9 +337,9 @@ async function blocksOf(pool, seasonId) {
  * Everything the prompt says about an episode (`episode` null: the season's own bank): the show, the kind of episode, the phase,
  * who's still in (the season's cast less who's gone before it, by its results, accepted or not), and the moments that score.
  * `airAt`: when it airs, as to write it ("Wed, Oct 29, 8:00 PM EDT"), from the caller's schedule; `title` and `note` the schedule's
- * (with the wiki's title when the listings have none), else season_episodes' own.
+ * (with the wiki's title when the listings have none), else season_episodes' own. `blind`: what a writer who isn't told the season is told (blind.ts blindThrough), for the season's own bank.
  */
-async function bingoContext(pool, seasonId, episode, { airAt = null, title, note } = {}) {
+async function bingoContext(pool, seasonId, episode, { airAt = null, title, note, blind = null } = {}) {
   const { rows: head } = await pool.query(
     `SELECT s.name, s.listing, s.castaway_term, ss.season_number, ss.called, ss.episode_count FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1`,
     [seasonId]
@@ -347,7 +364,7 @@ async function bingoContext(pool, seasonId, episode, { airAt = null, title, note
     term: (blocks && blocks.cast && blocks.cast.plural) || (head[0].castaway_term ? `${head[0].castaway_term.toLowerCase()}s` : "people"),
     avoid,
   };
-  if (episode == null) return { ...base, episode: null };
+  if (episode == null) return { ...base, episode: null, blind: blind ? await blind(seasonId, 0) : null };
   const [{ rows: ep }, at] = await Promise.all([
     pool.query("SELECT title, note FROM season_episodes WHERE season_id = $1 AND number = $2", [seasonId, episode]),
     whoIsIn(pool, seasonId, { through: episode - 1, staged: true }),
@@ -402,6 +419,7 @@ module.exports = {
   episodeKind,
   phaseLines,
   buildBingoPrompt,
+  readAnswer,
   parseBingoAnswer,
   buildCheckPrompt,
   parseCheckAnswer,

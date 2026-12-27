@@ -173,14 +173,14 @@ async function sportPart(seasonId: string, label: string, terms: { castaway?: st
  * the couch plays by: its own copy, else the season's), and the couch (how many, its games here). And the ctx our check reads, sized
  * by the couch and who's still in as they've seen it.
  */
-export async function packFor(user: SessionUser, seasonId: string, couchId: string | null, now = new Date(), /** A game at your own pace: where it starts, so who's in is as it was then (a rewatch's cast is everybody, not who won). */ startsAt: number | null = null): Promise<{ pack: Pack; ctx: SpecContext; kind: "show" | "sport"; show: string; games: Words.SportGameSpec[] }> {
+export async function packFor(user: SessionUser, seasonId: string, couchId: string | null, now = new Date(), /** A game at your own pace: where it starts, so who's in is as it was then (a rewatch's cast is everybody, not who won). */ startsAt: number | null = null, /** Its rules as somebody this far is told them, whoever asks (made-games.ts); absent: as far as they have got. */ told?: number): Promise<{ pack: Pack; ctx: SpecContext; kind: "show" | "sport"; show: string; games: Words.SportGameSpec[] }> {
   // A show's rules beside the rest (a show not yet a game is a 404, thrown only for a show's page: a sport's needn't be one).
   const [headers, schedules, seen, showRules] = await Promise.all([
     seasonHeaders([seasonId]),
     seasonSchedules([seasonId], now),
     seenThrough(user.id, seasonId),
     seenThrough(user.id, seasonId)
-      .then((far) => stageContext(seasonId, couchId, far))
+      .then((far) => stageContext(seasonId, couchId, told ?? far))
       .catch((e: unknown) => e),
   ]);
   // Everything (results straight away; a sport's season, live) as the largest episode SQL's integer holds.

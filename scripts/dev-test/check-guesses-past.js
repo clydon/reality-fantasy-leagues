@@ -26,6 +26,15 @@ const check = (ok, what, detail = "") => {
   console.log(`${ok ? "PASS" : "FAIL"} ${what}${ok ? "" : `\n${String(detail).slice(0, 3000)}`}`);
   if (!ok) failures++;
 };
+/** What's asked of an AI about a season it could have read the whole of (BACKLOG 1096): each says neither which it is nor anybody's name, and is the same whatever came after. */
+const blind = (pool, me, seasonId, fresh) => {
+  const { blindThrough } = fresh("../../src/lib/server/blind.ts");
+  return {
+    "what the writer of a season's own squares is told": async () => Bingo.buildBingoPrompt(await Bingo.bingoContext(pool, seasonId, null, { blind: blindThrough })),
+    "what trivia's writer is told": async () => Trivia.buildTriviaPrompt({ ...(await Trivia.castFor(pool, seasonId, 3, { blind: blindThrough })), episode: 3 }),
+    "what the writer of made-for games is told": async () => (await fresh("../../src/lib/server/made-games.ts").madeQuestion(me, seasonId, [])).prompt,
+  };
+};
 /** What each hands somebody, less what's only a clock's. (Loaded afresh each time: some keep what they worked out for a minute, which would hide what a second look finds.) */
 async function guesses(pool, me, seasonId, couchId, now) {
   const fresh = require("jiti")(__filename, { ...SAME, moduleCache: false });
@@ -35,7 +44,7 @@ async function guesses(pool, me, seasonId, couchId, now) {
     "a round of trivia": () => fresh("../../src/lib/server/trivia.ts").seasonTrivia(me, seasonId, couchId, now),
     "a poll": () => fresh("../../src/lib/server/polls.ts").seasonPolls(me, seasonId, couchId, now),
     "what bingo's writer is told": async () => Bingo.buildBingoPrompt(await Bingo.bingoContext(pool, seasonId, 4, {})),
-    "what trivia's writer is told": async () => Trivia.buildTriviaPrompt({ ...(await Trivia.castFor(pool, seasonId, 3)), episode: 3 }),
+    ...blind(pool, me, seasonId, fresh),
   };
   const out = {};
   for (const [k, f] of Object.entries(asks)) out[k] = JSON.stringify(await f().catch((e) => `refused: ${e.message}`), (key, v) => (["at", "now", "asOf"].includes(key) ? undefined : v));
@@ -175,6 +184,10 @@ async function doors(pool) {
       await q("DELETE FROM season_calls WHERE season_id = $1");
       await q("DELETE FROM season_decisions WHERE season_id = $1 AND episode_number > 3");
       await q("UPDATE season_episodes SET title = CASE WHEN number = 4 THEN title END, headline = NULL, summary = NULL, summary_at = NULL WHERE season_id = $1 AND number > 3");
+      // Nobody's name, nor the show's, is in what those three are asked. (Said a word at a time: "The Porter" is anybody's word.)
+      const people = (await q("SELECT name, goes_by FROM season_cast WHERE season_id = $1")).rows.flatMap((c) => [...c.name.replace(/[".]/g, " ").split(/\s+/), c.goes_by ?? ""]).filter((x) => x.length > 2 && !/^(the|porter|dr)$/i.test(x));
+      const own = new RegExp(`(?<![\\p{L}\\p{N}])(?:${[...people, "ZT", "Isle", "Clinic", "Orla", "Tarn", "Zeal Cove"].join("|")})(?![\\p{L}\\p{N}])`, "u");
+      for (const k of Object.keys(whole).filter((x) => /squares|trivia's writer|made-for/.test(x))) check(!own.test(whole[k]) && !/season 1\b/i.test(whole[k]), `${what}: ${k}: no name, and not which season it is`, own.exec(whole[k])?.[0] ?? "season 1");
       const cut = await guesses(pool, me, seasonId, couchId, now);
       for (const k of Object.keys(whole)) {
         check(!/^"refused/.test(whole[k]), `${what}: ${k}: there to be looked at`, whole[k]);

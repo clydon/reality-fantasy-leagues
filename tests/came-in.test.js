@@ -88,7 +88,7 @@ test("the season's word reaches a game that has them, and is taken back", () => 
 
 test("a team's name is made of somebody's only as a pair's is", () => {
   const has = S.ComeInLogic.nameHas;
-  assert.ok(has("Bananas & Tony", { name: "Tony Vale" }));
+  assert.ok(has("Lou & Zed", { name: "Zed Vale" }));
   assert.ok(has("Kim and Zeebo", { name: "Zed Later", goesBy: "Zeebo" }));
   assert.ok(!has("Road Rules", { name: "Rules Moss" }));
   assert.ok(!has("Orla", { name: "Orla Finch" }));

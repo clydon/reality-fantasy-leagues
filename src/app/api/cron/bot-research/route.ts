@@ -15,6 +15,7 @@ import { runNext, planRuns } from "@db/bot-research.js";
 import { catchUpsNextAt, runDueCatchUp } from "@/lib/server/catch-up";
 import { fixesNextAt, runDueFix } from "@/lib/server/result-fixes";
 import { askedBeforeRecaps, recapsNextAt, runDueRecaps } from "@/lib/server/episode-recaps";
+import { blindThrough } from "@/lib/server/blind";
 import { fillAllDaily } from "@/lib/server/came-in";
 import { funCountsNextAt, runDueFunCounts } from "@/lib/server/fun-counts";
 import { goesByNextAt, runDueGoesBy } from "@/lib/server/goes-by";
@@ -109,7 +110,7 @@ export const POST = apiRoute(async (req) => {
   const t0 = Date.now();
   const bot = botFor(req);
   const base = listingsFor(req);
-  const out = await runNext(pool, { ask: (prompt, o) => askBot(prompt, { ...o, bot }), send: botSend, now: nowFrom(req), record: recordAiUse });
+  const out = await runNext(pool, { ask: (prompt, o) => askBot(prompt, { ...o, bot }), send: botSend, now: nowFrom(req), record: recordAiUse, blind: blindThrough });
   // Getting it ready's own asks are quiet: its one notification comes when everything's in (tellReady).
   if (out.job && out.asked?.userId && !out.asked.quiet) {
     notifyResearched({ userId: out.asked.userId, seasonId: out.job.seasonId, episode: out.job.episode, askedAt: new Date(out.asked.askedAt), ok: out.asked.ok, found: out.asked.found });

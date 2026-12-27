@@ -1,6 +1,6 @@
 import type { Likelihood } from "@/lib/game/bingo";
 import { cap } from "@/lib/desk-bot-words";
-import { buildBingoPrompt, parseBingoAnswer, storeBank, MIN_BANK } from "@db/bingo-research.js";
+import { buildBingoPrompt, parseBingoAnswer, readAnswer, storeBank, MIN_BANK } from "@db/bingo-research.js";
 import { SEASON_BINGO_SLOT } from "@db/bot-research.js";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { FLAGGED_OUT } from "./bingo";
@@ -377,7 +377,7 @@ export async function pasteSquares(user: SessionUser, id: string, body: { bank?:
   const { ctx } = await contextFor(id, b === "season" ? 1 : b, bankScope(b), now);
   let parsed: ReturnType<typeof parseBingoAnswer>;
   try {
-    parsed = parseBingoAnswer(answer, { avoid: ctx.avoid, names: ctx.cast, called: ctx.called, anyone: b !== "season" });
+    parsed = parseBingoAnswer(readAnswer(answer, ctx.blind), { avoid: ctx.avoid, names: ctx.cast, called: ctx.called, anyone: b !== "season" });
   } catch {
     throw new HttpError(400, "That answer has no JSON in it: paste the chat's whole reply");
   }

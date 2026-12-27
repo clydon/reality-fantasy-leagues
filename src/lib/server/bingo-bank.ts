@@ -1,6 +1,7 @@
 import * as Air from "@/lib/game/air-schedule.js";
 import { MIN_MOMENTS, type Likelihood } from "@/lib/game/bingo";
 import { bingoContext, buildBingoPrompt, MIN_BANK } from "@db/bingo-research.js";
+import { blindThrough } from "./blind";
 import { isUuid } from "./auth-helpers";
 import { FLAGGED_OUT } from "./bingo";
 import { HttpError, pool } from "./db";
@@ -59,7 +60,7 @@ export async function contextFor(seasonId: string, n: number, scope: Scope, now:
     pool,
     seasonId,
     scope === "episode" ? n : null,
-    scope === "episode" ? { airAt: airAt ? Air.formatInTz(new Date(airAt), schedule.airTz) : null, title: ep?.title ?? null, note: ep?.note ?? null } : {}
+    scope === "episode" ? { airAt: airAt ? Air.formatInTz(new Date(airAt), schedule.airTz) : null, title: ep?.title ?? null, note: ep?.note ?? null } : { blind: blindThrough }
   );
   return { ctx, airAt };
 }

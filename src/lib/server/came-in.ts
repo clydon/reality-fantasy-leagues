@@ -61,7 +61,7 @@ export async function fillAllDaily(now = Date.now()): Promise<void> {
 
 /** Whoever of these hasn't come in for somebody who's seen through `mark` (`from`: shown_from, null where they were there from the start). */
 export const toCome = <T extends { from?: number | null }>(people: readonly T[], mark: number): T[] => people.filter((c) => (c.from ?? 1) > Math.max(1, mark));
-/** A season's starting team as far as it can be there: none while it's named after somebody who hasn't come in ("Bananas & Tony", listed from the start with a Tony of Episode 2). */
+/** A season's starting team as far as it can be there: none while it's named after somebody who hasn't come in ("Lou & Zed", listed from the start with a Zed of Episode 5). */
 export const teamThere = (team: string | null, later: readonly { name: string; goesBy?: string | null }[]): string | null => (team && later.some((c) => StateLogic.ComeInLogic.nameHas(team, c)) ? null : team);
 
 /** A season's games given its people again, as any change to them is (season-cast.ts). */

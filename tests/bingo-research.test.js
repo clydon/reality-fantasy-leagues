@@ -50,10 +50,14 @@ test("the episode's prompt: fitted to it, who's still in, the scoring moments le
   assert.ok(!/name someone/.test(B.buildBingoPrompt({ ...base, episode: 3, stillIn: [] })), "a show without a cast: nothing about names");
 });
 
+/** What whoever writes a season's own is told, who isn't told which season it is (blind.ts). */
+const BLIND = { show: "Survivor", premise: null, avoid: ["Sat out a challenge"], parts: ["The reward challenge: every episode"], change: (x) => x, back: (x) => x };
 test("the season's own prompt: any regular episode, nobody named, no episode-only words", () => {
-  const p = B.buildBingoPrompt({ ...base, episode: null, stillIn: ["Kyle Fraser"] });
-  assert.match(p, /Write 30 bingo squares for any regular episode of it/);
-  assert.match(p, /each square has to fit any episode of the season/);
+  const p = B.buildBingoPrompt({ ...base, episode: null, stillIn: ["Kyle Fraser"], blind: BLIND });
+  assert.match(p, /Write 30 bingo squares for any regular episode of the TV show Survivor/);
+  assert.match(p, /each square has to fit any episode, not one in particular/);
+  // (Nor told which season it is, or sent to look: tests/blind.test.js has the rest of that.)
+  assert.ok(!/season 51|Search the web for/.test(p));
   assert.match(p, /About nobody in particular: no names/);
   assert.ok(!/Kyle/.test(p) && !/hasn't aired/.test(p) && !/phase/.test(p));
   const race = B.buildBingoPrompt({ ...base, kind: "sport", part: { singular: "race", plural: "races" }, episode: 4, stillIn: [] });
@@ -124,8 +128,8 @@ test("the check's prompt: every square numbered, each judgement asked, the scori
   for (const k of ["seen", "likely", "scoring", "spoiler", "sameAs", "likelihood", "note"]) assert.ok(p.includes(`- ${k}:`), k);
   assert.ok(p.includes("Sat out a challenge"), "the scoring moments, to judge against");
   assert.match(p, /\{"checks": \[\{"n": 1, "seen": true, "likely": true, "scoring": false, "spoiler": false, "sameAs": null, "likelihood": "maybe", "note": ""\}\]\}/);
-  const season = B.buildCheckPrompt({ ...base, episode: null, squares: [sq("It rains")] });
-  assert.match(season, /for any episode of the season/);
+  const season = B.buildCheckPrompt({ ...base, episode: null, squares: [sq("It rains")], blind: BLIND });
+  assert.match(season, /for any episode of it/);
   assert.ok(!/hasn't aired/.test(season));
   assert.ok(!/It's the season's/.test(p) && !/It's the season's/.test(season), "a regular episode and the season's own: as before");
 });
