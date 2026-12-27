@@ -219,6 +219,19 @@ else {
       assert.deepEqual(labels(await storyCounts(s.user, s.id, null)), ["Used magic", "Ate a sweet", "Said “Muggle”", "Raised a hand"]);
     }));
 
+  test("an answer that looked nothing up is asked for again, and taken at the last", (t) =>
+    onClock(t, async ({ c, bot, runDueFunCounts }) => {
+      const s = await story(c, "zt-fun-made-up");
+      const from = (f) => JSON.stringify({ counts: JSON.parse(GOOD).counts.map((x, i) => ({ ...x, from: i ? "mine" : f })) });
+      bot.answer = () => from("Mine");
+      assert.match((await runDueFunCounts(BUDGET)).error, /nothing up/);
+      await c.query("UPDATE story_watch SET tries = 3, tried_at = now() - interval '2 days' WHERE season_id = $1", [s.id]);
+      assert.equal((await runDueFunCounts(BUDGET)).counts[0], "Used magic");
+      const other = await story(c, "zt-fun-looked");
+      bot.answer = () => from("its fans' bingo card");
+      assert.deepEqual((await runDueFunCounts(BUDGET)).season, other.id, "one that found any is taken at once");
+    }));
+
   test("a bot that's away, or says too little, is tried four times and left; off, it's never asked", (t) =>
     onClock(t, async ({ c, bot, runDueFunCounts, funCountsNextAt, storyCounts }) => {
       const s = await story(c, "zt-fun-away");

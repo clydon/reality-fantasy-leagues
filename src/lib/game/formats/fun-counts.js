@@ -102,8 +102,8 @@ const JUDGED = /\b(?:grand|silly|funny|dramatic|weird|awkward|smug|sarcastic|sas
 const HOW = /\b(?!(?:early|family|only|belly|jelly|fly|reply|bully|ally|butterfly|assembly|supply|homily|lily|holly|curly)\b)[a-z]{3,}ly\b/i;
 /** What fits any show at all, by the whole of it. */
 const ANYBODYS = new Set(
-  ('read a letter|read a book|opened a book|drank something|ate something|had a drink|took a drink|took a sip|checked a phone|checked their phone|looked at a phone|shook their head|shrugged|rolled their eyes|laughed|smiled|cried|nodded|sighed|sat down|stood up|walked in|walked away|ran away|made a phone call|answered the phone|gave a hug|hugged someone|raised their voice|'
-    + 'said oh my god|said oh my gosh|said omg|said what|said what the hell|said yes|said no|said ok|said okay|said hello|said hey|said hi|said sorry|said im sorry|said thank you|said thanks|said please|said come on|said im fine|said lets go|said we gotta go|said shut up|said i love you|said wait|said you know what|said i mean|said you know|said excuse me|said okay okay okay|said thats crazy').split('|')
+  ('read a letter|read a book|opened a book|pulled out a book|drank something|ate something|had a drink|took a drink|took a sip|checked a phone|checked their phone|looked at a phone|shook their head|shrugged|rolled their eyes|laughed|smiled|cried|nodded|sighed|sat down|stood up|walked in|walked away|ran away|made a phone call|answered the phone|gave a hug|hugged someone|raised their voice|'
+    + 'said oh my god|said oh my gosh|said omg|said what|said what the hell|said yes|said no|said ok|said okay|said hello|said hey|said hi|said sorry|said im sorry|said thank you|said thanks|said please|said come on|said im fine|said lets go|said we gotta go|said shut up|said i love you|said wait|said you know what|said i mean|said you know|said excuse me|said okay okay okay|said are you okay|said are you ok|said thats crazy').split('|')
 );
 const TITLES = new Set(['the', 'and', 'mr', 'mrs', 'ms', 'miss', 'dr', 'doctor', 'prof', 'professor', 'sir', 'lady', 'lord', 'chef', 'nurse', 'captain', 'king', 'queen', 'aunt', 'uncle', 'jr', 'sr', 'von', 'van', 'de']);
 
@@ -211,14 +211,18 @@ function pickCounts(said, { show = '', names = [], today = [], stay = [], taken 
   return { picks: picks.map(({ id, label, kind }) => ({ id, label, ...(kind ? { kind } : {}) })), spares: good.filter((g) => !picked.some((p) => plain(p.label) === plain(g.label))).map(({ label, kind }) => ({ label, ...(kind ? { kind } : {}) })), out };
 }
 
-/** The question's own answer, read: [{ kind, label, often }]. Throws where there's no list in it, or an empty one. */
+/** Whether an answer looked nothing up: every one of them's its own idea. (Of thirty tried, one was: Scrubs as any hospital, "Carried a chart, Put on gloves", where the same question had found the
+ *  daydreams.) Worth asking again. */
+const looksMadeUp = (said) => said.length > 0 && said.every((x) => x.mine);
+
+/** The question's own answer, read: [{ kind, label, often, mine }]. Throws where there's no list in it, or an empty one. */
 function readFunCounts(answer) {
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- read.js reads the rulebook's own reader, which reads this
   const { objectIn } = require('../game-words/read.js');
   const said = objectIn(answer).value;
   const all = list(said.counts).filter((x) => isObj(x) && typeof x.label === 'string' && x.label.trim());
   if (!all.length) throw new Error('That answer has nothing to count in it.');
-  return all.map((x) => ({ kind: typeof x.kind === 'string' ? x.kind.trim().toLowerCase() : null, label: x.label, ...(typeof x.often === 'number' ? { often: x.often } : {}) }));
+  return all.map((x) => ({ kind: typeof x.kind === 'string' ? x.kind.trim().toLowerCase() : null, label: x.label, ...(typeof x.often === 'number' ? { often: x.often } : {}), ...(/^mine\b/i.test(String(x.from ?? '').trim()) ? { mine: true } : {}) }));
 }
 
-module.exports = { FUN_MOST, FUN_LEAST, FUN_LETTERS, FUN_SHAPE, FUN_IN_SETUP, lettersIn, funCountsPrompt, readFunCounts, pickCounts, sameMoment };
+module.exports = { FUN_MOST, FUN_LEAST, FUN_LETTERS, FUN_SHAPE, FUN_IN_SETUP, lettersIn, funCountsPrompt, readFunCounts, looksMadeUp, pickCounts, sameMoment };

@@ -1,4 +1,4 @@
-import { FUN_LEAST, FUN_MOST, funCountsPrompt, pickCounts, readFunCounts, type FunCount, type FunSpare } from "@/lib/game/formats/fun-counts.js";
+import { FUN_LEAST, FUN_MOST, funCountsPrompt, looksMadeUp, pickCounts, readFunCounts, type FunCount, type FunSpare } from "@/lib/game/formats/fun-counts.js";
 import { isStory, watchOf } from "@/lib/game/formats/story-moments.js";
 import { askedAs } from "@/lib/game/show-asked.js";
 import { askedSeason } from "@/lib/game/season-name.js";
@@ -174,6 +174,8 @@ export async function runDueFunCounts(o: { bot?: string; budgetMs: number; now?:
     const of = await asked(seasonId);
     const today = (await watchOn(seasonId, 1)).watch.map((w) => w.label.replace(/[“”]/g, ""));
     const { answer } = await askBot(funCountsPrompt({ show: of.show, season: of.season, today }), { bot: o.bot, budgetMs: o.budgetMs - (Date.now() - t0) - 5_000, use: { feature: "fun-counts", seasonId } });
+    // (One that never looked is asked again, till the last try, which is taken as it is: a show can have nobody joking about it.)
+    if (looksMadeUp(readFunCounts(answer)) && due.tries + 1 < TRIES) throw new Error("It looked nothing up");
     const counts = await settle(seasonId, answer, of);
     if (!counts) throw new Error(`Fewer than ${FUN_LEAST} of them would do`);
     return { season: seasonId, counts };

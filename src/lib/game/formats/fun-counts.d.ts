@@ -20,7 +20,9 @@ export const FUN_IN_SETUP: string[];
 export function lettersIn(label: string): number;
 export function funCountsPrompt(q: { show: string; season: string; today?: string[] }): string;
 /** An answer to the question; throws where there's nothing in it. */
-export function readFunCounts(answer: string): { kind: string | null; label: string; often?: number }[];
+export function readFunCounts(answer: string): { kind: string | null; label: string; often?: number; mine?: boolean }[];
+/** Whether every one of them's its own idea, nothing looked up. */
+export function looksMadeUp(said: { mine?: boolean }[]): boolean;
 /** What a season counts, of what an answer said; the rest that would do; and what won't, with why. */
 export function pickCounts(
   said: unknown,
