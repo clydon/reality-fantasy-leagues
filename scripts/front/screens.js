@@ -108,23 +108,11 @@ async function sheet(name, kept, whose, stills) {
 async function television(key = "bigbrother") {
   const { art } = JSON.parse(fs.readFileSync(path.join(ROOT, "src", "front2", "shows.json"), "utf8")).shows.find((s) => s.key === key);
   const [w, h] = [1920, Math.round((1920 * art.size[1]) / art.size[0])];
-  const at = (f) => path.join(ROOT, ".ui-atlas", "front2", f);
+  // (Where they were made, else from beside the rest of the front page's.)
+  const at = (f) => [path.join(ROOT, ".ui-atlas", "front2", f), path.join(process.env.FRONT_PICTURES || path.join(require("os").homedir(), ".gys", "front-page"), f)].find((x) => fs.existsSync(x));
   const near = await sharp(at(art.nearWide ?? art.near)).resize(Math.round(w * art.at[2]), Math.round(h * art.at[3]), { fit: "fill" }).toBuffer();
   const whole = await sharp(at(art.wide)).resize(w, h, { fit: "fill" }).composite([{ input: near, left: Math.round(w * art.at[0]), top: Math.round(h * art.at[1]) }]).png().toBuffer();
   await sharp(whole).resize({ width: 760 }).webp({ quality: 72 }).toFile(path.join(MADE, "tv.webp"));
-}
-
-/** The party's evening twice: as it goes, and with you saying no, which is what a tap on No comes to. */
-async function evenings(o) {
-  const { party } = require("./screens/party");
-  // (The first one's kept as it comes: --no takes the second alone, over again.)
-  const first = path.join(KEEP, "party-first.json");
-  const pack64 = (x) => ({ ...x, stills: Object.fromEntries(Object.entries(x.stills).map(([k, l]) => [k, l.map((b) => b.toString("base64"))])) });
-  const back = (x) => ({ ...x, stills: Object.fromEntries(Object.entries(x.stills).map(([k, l]) => [k, l.map((b) => Buffer.from(b, "base64"))])) });
-  const yes = has("no") ? back(JSON.parse(fs.readFileSync(first, "utf8"))) : await party(o);
-  if (!has("no")) fs.writeFileSync(first, JSON.stringify(pack64(yes)));
-  const no = await party({ ...o, says: 1, only: "you" });
-  return { shots: { ...yes.shots, no: no.shots.you }, stills: { ...yes.stills, no: no.stills.you } };
 }
 
 async function keep(name, { shots: all, stills, states, size }) {
@@ -137,7 +125,7 @@ async function keep(name, { shots: all, stills, states, size }) {
   const settle = (n) => {
     if (n.h?.includes("card")) for (const k of ["transform", "transform-origin", "opacity"]) delete n.s[k];
     if (n.s?.color === "rgba(0, 0, 0, 0)" && !n.s["-webkit-text-stroke-width"]) Object.assign(n.s, { "-webkit-text-stroke-width": "1.3px", "-webkit-text-stroke-color": "rgb(243, 246, 251)" });
-    if (n.k === "text") n.t = n.t.replace(/^[B-DF-HJ-NP-RTWXZ]{4}$/, "KQRM").replace(/\bAlex\b/g, "You").replace(/\bZT /gi, "");
+    if (n.k === "text") n.t = n.t.replace(/^[B-DF-HJ-NP-RTWXZ]{4}$/, "KQRM").replace(/(\band )Alex\b/g, "$1you").replace(/\bAlex\b/g, "You").replace(/\bZT /gi, "");
     // (A line that's broken where it's written, "Ad / break": the copier has no word for that.)
     if (door && n.k === "box" && /^ad ?break$/i.test(said(n)) && !(n.c ?? []).some((x) => /^ad ?break$/i.test(said(x)))) Object.assign(n, { c: [{ k: "text", t: "Ad\nbreak" }], s: { ...n.s, "white-space": "pre" } });
     // (A clock or a score is one line, however near its box came out to its words.)
@@ -145,6 +133,20 @@ async function keep(name, { shots: all, stills, states, size }) {
     (n.c ?? []).forEach(settle);
   };
   Object.values(shots).flat().forEach(settle);
+  // The count in the row of points (play/you-row.tsx) has a name, so a page can have it go on counting (kit/table-moves.js). As you tap an answer it's the three seconds there are to change your
+  // mind, which is right in your hand and on a page reads as a minute gone at once: there it goes on from what it was.
+  const counts = (n) => (n.k !== "box" ? [] : /^(To answer|Next question)\d+:\d\d$/.test(said(n)) ? [n.c.at(-1)] : (n.c ?? []).flatMap(counts));
+  for (const states of Object.values(shots)) {
+    let was = null;
+    for (const t of states) {
+      const [c] = counts(t);
+      if (!c) continue;
+      (c.h ??= []).push("count");
+      const [m, s] = said(c).split(":").map(Number);
+      if (was > 10 && m * 60 + s < 4) c.c = [{ k: "text", t: `0:${String(was - 2).padStart(2, "0")}` }];
+      was = ((x) => Number(x[0]) * 60 + Number(x[1]))(said(c).split(":"));
+    }
+  }
   const picture = await picturesOf(Object.values(shots).flat());
   const { css, drawings, phones } = pack(door ? `d${name.slice(5, 8)}_` : `${name[0]}_`, whose.map((k) => shots[k]), picture);
   const kept = { size, states, base: whose[0], css, drawings, phones: Object.fromEntries(whose.map((k, i) => [k, phones[i]])) };
@@ -165,7 +167,7 @@ async function door(name) {
     // A phone's own shape, 9 by 19.5, and as much of it as is in sight there (src/play/landing/landing.css): the games' as far as 477 down, the shows' 525.
     const size = { width: 320, height: 694 };
     const cut = CUT[of] ?? 525;
-    const got = of === "nfl" ? await require("./screens/party").party({ dir: arg("play", path.join(ROOT, ".play")), only: "you", slow: true, size, cut, log }) : NIGHTS[of] ? await require("./screens/door-sports").sports({ only: [of], size, cut, log }) : await require("./screens/door").shows({ only: [of], size, cut, log });
+    const got = of === "nfl" ? await require("./screens/party").party({ dir: arg("play", path.join(ROOT, ".play")), evening: "third", size, cut, log }) : NIGHTS[of] ? await require("./screens/door-sports").sports({ only: [of], size, cut, log }) : await require("./screens/door").shows({ only: [of], size, cut, log });
     const k = of === "nfl" ? "you" : of;
     fs.writeFileSync(tape, JSON.stringify({ size: [size.width, cut], shots: got.shots[k], stills: got.stills[k].map((b) => b.toString("base64")) }));
   }
@@ -187,7 +189,7 @@ async function door(name) {
   fs.mkdirSync(KEEP, { recursive: true });
   if (!has("pack")) {
     const log = (x) => console.log(`  ${x}`);
-    const got = name === "party" ? await evenings({ dir: arg("play", path.join(ROOT, ".play")), log }) : await require("./screens/pages").pages({ log, only: arg("only", "").split(",").filter(Boolean) });
+    const got = name === "party" ? await require("./screens/party").party({ both: true, dir: arg("play", path.join(ROOT, ".play")), log }) : await require("./screens/pages").pages({ log, only: arg("only", "").split(",").filter(Boolean) });
     // (--only=along,pace: the rest as they were.)
     if (arg("only", "") && fs.existsSync(tape)) {
       const was = JSON.parse(fs.readFileSync(tape, "utf8"));
@@ -198,8 +200,8 @@ async function door(name) {
   }
   const t = JSON.parse(fs.readFileSync(tape, "utf8"));
   const some = (from, whose, states) => Object.fromEntries(whose.map((k) => [k, from[k].slice(0, states).map((x) => (typeof x === "string" ? Buffer.from(x, "base64") : x))]));
-  // The party's is two files: yours, which every phone has, and your friends' beside it, which only a computer has room for. (Its last state's nobody's: the talk after.)
-  if (name === "party") for (const [file, whose] of [["party", ["you", "no"]], ["friends", ["maya", "dev"]]]) await keep(file, { size: t.size, states: t.states.slice(0, 4), shots: some(t.shots, whose, 4), stills: some(t.stills, whose, 4) });
+  // The party's is two files: yours, which every phone has, and your friends' beside it, which only a computer has room for.
+  if (name === "party") for (const [file, whose] of [["party", ["you", "no"]], ["friends", ["maya", "dev"]]]) await keep(file, { size: t.size, states: t.states, shots: some(t.shots, whose), stills: some(t.stills, whose) });
   else {
     await keep(name, { ...t, shots: some(t.shots, ["home", "along"]), stills: some(t.stills, ["home", "along"]) });
     await television();

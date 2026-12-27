@@ -26,6 +26,8 @@ export interface Now {
   show: ShowAct;
   /** What's in them is here. */
   up: boolean;
+  /** They're in sight, and going. */
+  on: boolean;
 }
 const REST: Moment = { state: 0, ms: 0 };
 const LESS = "(prefers-reduced-motion: reduce)";
@@ -108,7 +110,7 @@ export function usePlaying(leagues: League[], box: RefObject<HTMLElement | null>
     return () => window.clearTimeout(id);
   }, [at, seen, off, up, less, ms, last]);
   const n = less ? SCENES[league].best : Math.min(at.step, big.length - 1);
-  return [{ league, turn: at.turn, big: big[n], showing: showing && !less, small: showing && !less ? SHOW_MOMENTS[at.step - big.length] : REST, show, up }];
+  return [{ league, turn: at.turn, big: big[n], showing: showing && !less, small: showing && !less ? SHOW_MOMENTS[at.step - big.length] : REST, show, up, on: up && seen && !off }];
 }
 const art = (key: string, what: "near" | "far") => `${BASE}a/tv/${key}-${what}.webp`;
 /** A show's picture: who fronts it, cut out over what's behind them, its name across the foot. */
@@ -149,7 +151,7 @@ export function TwoPhones({ now }: { now: Now }) {
     <div ref={box} aria-hidden data-up={now.up} className="pl-two relative mx-auto max-w-[424px]" style={{ ["--pl-b" as string]: back(at.big, at.small), ["--pl-s" as string]: back(at.small, at.big) }}>
       <div className={`pl-phone pl-big ${showing ? "pl-back" : "z-10"}`}>
         <div className="pl-glass">
-          <RealScreen of={SCENES[now.league].screen} state={now.big.state} tap={!showing && !!now.big.tap} width={at.big - 12} />
+          <RealScreen of={SCENES[now.league].screen} state={now.big.state} tap={!showing && !!now.big.tap} on={now.on && !showing} width={at.big - 12} />
         </div>
       </div>
       <div className={`pl-phone pl-small ${showing ? "z-10" : "pl-back"}`}>

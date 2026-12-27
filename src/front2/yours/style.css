@@ -744,7 +744,10 @@ body:not(.up) .y-part > .pin { content-visibility: hidden; }
   .a-board span { grid-template-columns: 33px 1fr; column-gap: 5px; }
   .a-board .k-face { width: 33px !important; height: 33px !important; }
 }
+/* The party's stands a size back where there's less height: the chips on the two answers are what it's for, and they'd be under the button. */
+@media (max-height: 800px) and (max-width: 899px) { .p-phones .ph { --z: .78; } }
 @media (max-height: 739px) and (max-width: 899px) {
+  .p-phones .ph { --z: .72; }
   :is(.y-along, .y-watch) .y-say { top: 77px; }
   :is(.y-along, .y-watch) .y-say p, .y-party.on-phones .y-say > div + div p { font-size: 15.5px; }
   .y-along { --from: 212px; }

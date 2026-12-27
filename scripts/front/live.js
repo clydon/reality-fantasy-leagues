@@ -7,6 +7,7 @@
 // changed stops, rather than go out with a hole. Each release carries its own, so a rollback has the ones it was made with.
 //
 //   node scripts/front/live.js pack        the page's pictures as they're made now (scripts/front/build.js yours, link.js) into that folder, and the list
+//   node scripts/front/live.js pack-screens  only what's in its phones (scripts/front/screens.js party, couch), the rest of the list as it was: no build of the page needed
 //   node scripts/front/live.js pack-door   the same for what's in the phones on the door of /play (scripts/front/screens.js door-<what>): src/play/landing/pictures.json is its list
 //   node scripts/front/live.js check       whether the folder has every one on both lists
 const crypto = require("crypto");
@@ -142,6 +143,18 @@ if (require.main === module) {
     // What an older list had and this one hasn't stays in the folder: a release being made from an older commit still finds it, unless it's another picture now.
     fs.writeFileSync(LIST, `${JSON.stringify({ files: list }, null, 0).replace(/","/g, '",\n"')}\n`);
     console.log(`${Object.keys(list).length} pictures in ${STORE}`);
+  } else if (what === "pack-screens") {
+    const list = JSON.parse(fs.readFileSync(LIST, "utf8")).files;
+    const dir = path.join(ROOT, "src", "front2", "kit", "screens");
+    const asks = new Set(["a/ph/tv.webp", ...fs.readdirSync(dir).flatMap((f) => [...fs.readFileSync(path.join(dir, f), "utf8").matchAll(/\ba\/ph\/[\w-]+\.webp/g)].map((m) => m[0]))]);
+    for (const f of Object.keys(list)) if (/^a\/ph\//.test(f) && !asks.has(f)) delete list[f];
+    for (const f of asks) {
+      const [made, had] = [path.join(ROOT, ".ui-atlas", "front2", f), path.join(STORE, f)];
+      if (fs.existsSync(made)) fs.mkdirSync(path.dirname(had), { recursive: true }), fs.copyFileSync(made, had);
+      list[f] = sum(fs.readFileSync(had));
+    }
+    fs.writeFileSync(LIST, `${JSON.stringify({ files: Object.fromEntries(Object.entries(list).sort(([a], [b]) => (a < b ? -1 : 1))) }, null, 0).replace(/","/g, '",\n"')}\n`);
+    console.log(`${asks.size} pictures of its phones in ${STORE}, ${Object.keys(list).length} in all`);
   } else if (what === "pack-door") {
     const list = {};
     for (const f of doorAsks()) {
@@ -152,5 +165,5 @@ if (require.main === module) {
     fs.writeFileSync(path.join(DOOR, "pictures.json"), `${JSON.stringify({ files: list }, null, 0).replace(/","/g, '",\n"')}\n`);
     console.log(`${Object.keys(list).length} pictures of /play's phones in ${STORE}`);
   } else if (what === "check") console.log(`${stored().length} pictures, and ${doorFiles().length} in /play's phones, all there (${STORE})`);
-  else throw new Error("pack, pack-door or check");
+  else throw new Error("pack, pack-screens, pack-door or check");
 }

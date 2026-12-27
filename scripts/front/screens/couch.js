@@ -2,7 +2,7 @@
 // The couch in the front page's phones (scripts/front/screens.js): Maya, Dev, Riley, Sam and you, with their own faces, in the middle of several shows, on the real app. It
 // stands on every-show-world.js's shows (their own art and casts; WHAT HAPPENED IS MADE UP, so nothing here is how a real season went) and makes one couch of them.
 //
-//   node scripts/front/screens/couch.js up [--house=<database>] | severance | house (only that one again)      a local database only, one of this piece's own (it's written all over)
+//   node scripts/front/screens/couch.js up [--house=<database>] | severance | house (only that one again) | tonight (the same couch on another day)      a local database only, one of this piece's own (it's written all over)
 //
 //   race       The Amazing Race 39, its season over, everybody at their own pace in one game: you've seen 3 episodes, Dev 5, Maya 7
 //   dance      Dancing with the Stars 35, six in, a new one tonight, a close race
@@ -140,14 +140,7 @@ async function up() {
     for (const e of s.episodes) delete e.lineupsLocked;
     await q("UPDATE leagues SET state = $2 WHERE id = $1", [id, JSON.stringify(s)]);
   }
-  // Dancing's next one is tonight.
-  const evening = (d) => new Date(new Date().setHours(20, 0, 0, 0) + d * DAY).toISOString();
-  const airs = async (s, next, d) => {
-    for (let n = 1; n <= s.episodes; n++) await q("UPDATE season_episodes SET air_at = $3 WHERE season_id = $1 AND number = $2", [s.seasonId, n, evening(d + (n - next) * 7)]);
-    await q("UPDATE show_seasons SET premiere_date = ($2::timestamptz AT TIME ZONE air_tz)::date WHERE id = $1", [s.seasonId, evening(d + (1 - next) * 7)]);
-  };
-  await airs(w.dance.on, 7, 0);
-  await airs(w.bake.on, 6, 2);
+  await tonight(q, w);
   await q("DELETE FROM chat_messages WHERE couch_id = $1", [couch]);
   for (const [who, hours, text] of CHAT) await q("INSERT INTO chat_messages (couch_id, season_id, user_id, author_name, type, text, author_seen, created_at) VALUES ($1, $2, $3, $4, 'message', $5, 6, now() - make_interval(mins => $6))", [couch, w.dance.on.seasonId, uid[who], WHO[who][0], text, hours * 60]);
 
@@ -159,6 +152,16 @@ async function up() {
   await house(pool, w, SOURCE);
   await pool.end();
   console.log("the couch is up");
+}
+/** Dancing's next one is tonight, and Bake Off's in two days: by the day it's run. */
+async function tonight(q, w) {
+  const evening = (d) => new Date(new Date().setHours(20, 0, 0, 0) + d * DAY).toISOString();
+  const airs = async (s, next, d) => {
+    for (let n = 1; n <= s.episodes; n++) await q("UPDATE season_episodes SET air_at = $3 WHERE season_id = $1 AND number = $2", [s.seasonId, n, evening(d + (n - next) * 7)]);
+    await q("UPDATE show_seasons SET premiere_date = ($2::timestamptz AT TIME ZONE air_tz)::date WHERE id = $1", [s.seasonId, evening(d + (1 - next) * 7)]);
+  };
+  await airs(w.dance.on, 7, 0);
+  await airs(w.bake.on, 6, 2);
 }
 /** Big Brother 28, fifteen in: everybody's seen the fifteenth but you, and it's on your television now. `source`: a copy that has its rules (the newest backup's may not). */
 async function house(pool, w, source) {
@@ -207,6 +210,16 @@ async function again() {
   const w = JSON.parse(fs.readFileSync(FILE, "utf8"));
   const pool = new Pool({ connectionString: DB });
   if (process.argv[2] === "house") await house(pool, w, SOURCE);
+  // Another day: the dates moved up to it, and the door's own shows (door.js up), which would be on this couch's Home as well, off it.
+  else if (process.argv[2] === "tonight") {
+    const q = (...a) => pool.query(...a);
+    await tonight(q, w);
+    for (const [k, d] of Object.entries(w.door ?? {})) if (k !== "house") {
+      await q("DELETE FROM show_follows WHERE season_id = $1", [d.seasonId]);
+      await q("DELETE FROM watch_sessions WHERE season_id = $1", [d.seasonId]);
+      await q("DELETE FROM leagues WHERE id = $1", [d.league]);
+    }
+  }
   else {
     await severance(pool, w, w.users, w.couch);
     fs.writeFileSync(FILE, JSON.stringify(w, null, 1));
@@ -215,4 +228,4 @@ async function again() {
   console.log(`${process.argv[2]} is up again`);
 }
 module.exports = { FILE, WHO, watching };
-if (require.main === module) (["severance", "house"].includes(process.argv[2]) ? again() : up()).then(() => process.exit(0), (e) => (console.error(e), process.exit(1)));
+if (require.main === module) (["severance", "house", "tonight"].includes(process.argv[2]) ? again() : up()).then(() => process.exit(0), (e) => (console.error(e), process.exit(1)));

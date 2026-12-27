@@ -1,10 +1,10 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other scripts */
 // The small phone on the door of gameyourshow.com/play (src/play/landing; scripts/front/screens.js door): the app's own watch along of a show, live, on couch.js's couch, at a small
-// phone's size so its words can be read there. The way in, with who's on it; then who's still in, and friends and Reddit talking as it goes. Everything's done through the app: what's made up is
+// phone's size so its words can be read there. The way in, with who's on it; who's still in, and friends and Reddit talking as it goes; and a friend's own question on the table, with your face put down on it. Everything's done through the app: what's made up is
 // what the friends type, and the season they're watching (every-show-world.js; Survivor 51 is as it was, by Episode 3).
 //
-// NOTHING ON IT'S GUESSED OR SCORED (the user, 2026-12-27: a show live has no scoring by itself, so what it promises there is "more passive involvement"). A poll of the couch's opinion
-// would lead it, but a watch along has none: the app's polls (src/new/show/polls.tsx) close as the episode starts, and are nowhere on it.
+// NOTHING ON IT'S GUESSED OR SCORED (the user, 2026-12-27: a show live has no scoring by itself, so what it promises there is "more passive involvement"). What a friend asks is what the rest of
+// them think, about themselves and nobody on it, and it's never said to come out one way or the other.
 //
 //   node scripts/front/screens/door.js up [--source=<a copy that has the shows>: Big Brother's rules may be in another than the rest] [--only=survivor,challenge,house,traitors]      a local database of this piece's own
 //   const { shows } = require("./screens/door"); await shows({ only, size, log })      { shots, stills }: STATES of each
@@ -22,35 +22,39 @@ const { FILE, WHO } = require("./couch");
 const { sayOnNight, NIGHT } = require("../../dev-test/said-lines");
 const { copy } = require("./copy");
 const MIN = 60_000;
-const STATES = ["in", "here", "one", "two", "three", "four"];
+const STATES = ["in", "here", "one", "ask", "said", "two", "three"];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);
 
-/** Each show's evening: how far into it they are, what's been said (minutes from now), what Reddit says of it, and what's said while it's on the screen. By the couch's names. */
+/** Each show's evening: how far into it they are, what's been said (minutes from now), what Reddit says of it, what a friend asks and what you say (the first), and what's said while it's on the screen. By the couch's names. */
 const EVENINGS = {
   survivor: {
     into: 37, sub: "survivor",
     said: [[-6, "dev", "that shelter is not surviving the night"], [-2.4, "maya", "oh no. oh no no no"], [-0.8, "sam", "I would last one day out there"]],
     reddit: [[-4, "he’s looking for an idol in front of everybody", 812], [-1.6, "I have never been this stressed about rice", 1400]],
-    after: [["dev", "can you imagine the smell"], ["maya", "😭😭😭"], ["sam", "Jeff is LOVING this"], ["riley", "Jeff has never been happier"]],
+    by: "maya", ask: "How long would you last?", choices: ["All of it", "One night"],
+    after: [["dev", "can you imagine the smell"], ["sam", "Jeff is LOVING this"], ["maya", "😭😭😭"]],
   },
   challenge: {
     into: 41, sub: "MtvChallenge",
     said: [[-5, "maya", "she has been waiting six seasons for this"], [-2, "riley", "I would simply let go"], [-0.7, "sam", "nobody look down"]],
     reddit: [[-3.4, "nobody asked you to look down", 640], [-1.3, "he said the name. HE SAID THE NAME", 2300]],
-    after: [["maya", "my hands are sweating. I’m on a couch"], ["riley", "😬😬😬"], ["dev", "TJ is enjoying this too much"], ["sam", "he really is"]],
+    by: "sam", ask: "Would you jump?", choices: ["In a second", "Never"],
+    after: [["maya", "my hands are sweating. I’m on a couch"], ["riley", "😬😬😬"], ["dev", "TJ is enjoying this too much"]],
   },
   house: {
     into: 33, sub: "BigBrother",
     said: [[-5, "dev", "that’s his third final two"], [-2.2, "maya", "she said that to HIS FACE"], [-0.9, "sam", "nobody in there has slept"]],
     reddit: [[-3.6, "the pantry has heard things", 1400], [-1.5, "nobody in this house has ever whispered quietly", 812]],
-    after: [["riley", "unbelievable television"], ["maya", "I need to live in that pantry"], ["dev", "👀👀👀"], ["sam", "somebody open a window"]],
+    by: "riley", ask: "Could you live in that house?", choices: ["I’d win it", "One night"],
+    after: [["dev", "unbelievable television"], ["sam", "👀👀👀"], ["maya", "I need to live in that pantry"]],
   },
   traitors: {
     into: 28, sub: "TheTraitors",
     said: [[-5, "dev", "count the chairs at breakfast"], [-2.1, "riley", "why would you say that out loud"], [-0.8, "maya", "he’s SO lying"]],
     reddit: [[-3.2, "that cape has its own agent", 990], [-1.4, "faithfuls doing the traitors’ job again", 1200]],
-    after: [["dev", "that cloak though"], ["maya", "I trust NOBODY"], ["sam", "👀👀👀"], ["riley", "breakfast is going to be so awkward"]],
+    by: "sam", ask: "Could you keep a straight face?", choices: ["Easily", "I’d crack"],
+    after: [["dev", "that cloak though"], ["riley", "👀👀👀"], ["maya", "I trust NOBODY"]],
   },
 };
 /** The world's own names for the front page's people. */
@@ -120,7 +124,7 @@ async function shows({ only = Object.keys(EVENINGS), size = { width: 320, height
     const take = async (state) => {
       await p.evaluate(() => Promise.race([new Promise((r) => setTimeout(r, 4000)), Promise.all([...document.images].filter((x) => x.loading !== "lazy").map((x) => x.decode().catch(() => {})))]));
       stills[key].push(await p.screenshot());
-      shots[key].push(await copy(p, { cut }));
+      shots[key].push(await copy(p, { cut, hooks: HOOKS }));
       log(`${key}: ${state}`);
     };
     try {
@@ -138,14 +142,31 @@ async function shows({ only = Object.keys(EVENINGS), size = { width: 320, height
       await p.locator('[data-wa-chip="cast"]').click({ timeout: 8000 });
       await wait(900);
       await take("here");
-      for (const [i, [k, text]] of e.after.entries()) {
+      const talk = async (state, [k, text]) => {
         // (Friends' words reach a live clock half a minute after their moment.)
         const r = await as[k].call("POST", `/api/seasons/${s.seasonId}/watch/${s.episode}?couch=${w.couch}`, { at: Math.round(now()) - 32_000, kind: "text", text });
         if (r.status !== 200) log(`not said: ${r.status} ${JSON.stringify(r.body).slice(0, 160)}`);
         await p.waitForFunction((t) => document.body.innerText.includes(t), text, { timeout: 30_000 });
         await wait(1200);
-        await take(STATES[i + 2]);
-      }
+        await take(state);
+      };
+      await talk("one", e.after[0]);
+      // A friend's question, out from under the top over the talk. (With who's still in put away first: the talk has the room for it.)
+      await p.locator('[data-wa-chip="cast"]').click();
+      await wait(600);
+      const S = `/api/seasons/${s.seasonId}/watch/${s.episode}/calls`;
+      const made = await as[e.by].call("POST", `${S}?couch=${w.couch}`, { offer: "own", question: e.ask, choices: e.choices, at: Math.round(now()) - 4000, span: 2, answer: e.choices[1], mode: "live" });
+      if (made.status !== 200) throw new Error(`the call: ${made.status} ${JSON.stringify(made.body).slice(0, 300)}`);
+      await q("UPDATE show_calls SET created_at = now() - interval '15 seconds' WHERE id = $1", [made.body.id]);
+      await p.locator("[data-show-ask]").waitFor({ timeout: 60_000 });
+      await wait(1200);
+      await take("ask");
+      await p.locator("[data-show-ask] [data-mid-answer]").first().click();
+      await wait(1100);
+      await take("said");
+      await wait(4500);
+      await talk("two", e.after[1]);
+      await talk("three", e.after[2]);
     } catch (err) {
       if (process.env.DOOR_DUMP) fs.writeFileSync(process.env.DOOR_DUMP, await p.content());
       log(`${key} stopped: ${String(err.message).split("\n")[0]}`);
@@ -157,5 +178,7 @@ async function shows({ only = Object.keys(EVENINGS), size = { width: 320, height
   await pool.end();
   return { shots, stills };
 }
+/** What the page finds again (src/play/landing/real.tsx): the answers, and your face as it's put down on one. */
+const HOOKS = { answer: "[data-show-ask] [data-mid-answer]", chip: "[data-chip-of]", "chip-you": "[data-chip-you]" };
 module.exports = { shows, STATES };
 if (require.main === module) up().then(() => process.exit(0), (e) => (console.error(e), process.exit(1)));

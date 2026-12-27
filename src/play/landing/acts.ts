@@ -30,8 +30,8 @@ export interface Scene {
 }
 export const SCENES: Record<League, Scene> = {
   nfl: {
-    screen: "nfl", league: "nfl", colours: ["fc4c02", "4b5160"], best: 4,
-    moments: [{ state: 0, ms: 1400 }, { state: 0, ms: 420, tap: true }, { state: 1, ms: 800 }, { state: 2, ms: 1600 }, { state: 3, ms: 2600 }, { state: 6, ms: 2200 }],
+    screen: "nfl", league: "nfl", colours: ["4b92db", "fb4f14"], best: 5,
+    moments: [{ state: 0, ms: 1700 }, { state: 0, ms: 420, tap: true }, { state: 1, ms: 1100 }, { state: 2, ms: 1700 }, { state: 3, ms: 900 }, { state: 4, ms: 2300 }, { state: 5, ms: 2200 }],
   },
   nba: { screen: "nba", league: "nba", colours: ["860038", "1d428a"], best: 2, moments: [{ state: 0, ms: 1900 }, { state: 1, ms: 1600 }, { state: 2, ms: 3000 }] },
   mlb: { screen: "mlb", league: "mlb", colours: ["bd3039", "003087"], best: 2, moments: [{ state: 0, ms: 1900 }, { state: 1, ms: 1600 }, { state: 2, ms: 3000 }] },
@@ -63,8 +63,9 @@ export const SHOWS: ShowAct[] = [
   { key: "bigbrother", name: "Big Brother", screen: "house", tall: 1.35, over: 0 },
   { key: "traitors", name: "The Traitors", screen: "traitors", tall: 1.02, over: 0 },
 ];
-/** A show's turn: from its way in (which it rests on) to who's still in it, and then friends and Reddit as it goes. Nothing's guessed and nothing's scored: a show live has no scoring by itself. */
-export const SHOW_MOMENTS: Moment[] = [{ state: 0, ms: 900 }, { state: 1, ms: 1700 }, { state: 2, ms: 1300 }, { state: 3, ms: 1300 }, { state: 4, ms: 1400 }, { state: 5, ms: 1700 }];
+/** A show's turn: from its way in (which it rests on) to who's still in it, friends and Reddit as it goes, and a friend's own question with your face put down on it. Nothing on it's guessed and
+ *  nothing's scored: a show live has no scoring by itself. */
+export const SHOW_MOMENTS: Moment[] = [{ state: 0, ms: 900 }, { state: 1, ms: 1600 }, { state: 2, ms: 1200 }, { state: 3, ms: 1500 }, { state: 3, ms: 420, tap: true }, { state: 4, ms: 1500 }, { state: 5, ms: 1200 }, { state: 6, ms: 1500 }];
 
 /** Every sport there is, in the order people here care: what there is to do with it, said plainly, and where. The NFL's is on this page; the rest is the app's, with your couch.
  *  Only what Start a game has for it today (src/lib/game/start-gallery/sports.json, nothing marked coming). */

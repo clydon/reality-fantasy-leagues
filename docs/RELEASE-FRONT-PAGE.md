@@ -75,23 +75,26 @@ their pictures with the page's others as `a/ph/`), so **after a release that cha
 else needs it, and a page with older copies still works.
 
 ```
-# 1. The party. No app needed: this PC's own rooms (`npm install` in rooms/ once, or WRANGLER=<another checkout's>). About nine minutes: it plays the game twice.
+# 1. The party. No app needed: this PC's own rooms (`npm install` in rooms/ once, or WRANGLER=<another checkout's>). About ten minutes: a real game that's long over, as if it were on now
+#    (screens/party-game.js), at the app's own waits. Nothing else heavy beside it: a picture that takes long costs somebody their minute to answer.
 node scripts/play/build.js --out=.play-screens --rooms=http://localhost:8797
 node scripts/front/screens.js party --play=.play-screens
 
 # 2. Home and the watch along: the app itself, on a copy of the database that's only for this (it's written all over). A minute and a half.
-node scripts/front/screens/couch.js up            the made-up couch (AUTH_DATABASE_URL: the copy; --house=<a copy that has Big Brother's rules>)
+node scripts/front/screens/couch.js up            (or `tonight`, where it's up from another day) the made-up couch (AUTH_DATABASE_URL: the copy; --house=<a copy that has Big Brother's rules>)
 BASE=http://localhost:<port> node scripts/front/screens.js couch       with the app at BASE on that copy; --only=home or --only=along for one of them
 
 # 3. Look at the sheets it leaves (.ui-atlas/front2/screens/*.jpg: the photo, and the copy as the page draws it), then the page, then pack and commit.
 node scripts/front/build.js yours --serve=3035
-node scripts/front/live.js pack
+node scripts/front/live.js pack                   (only what's in the phones changed: pack-screens, and no build of the page)
 node --test tests/front-*.test.js
 ```
 
 It says how much of each copy differs from its photo: 2% or less is right. More on one of the party's means only that the photo was taken a moment after the copy: look.
 Only boxes, words, drawings and how they look are kept, and `tests/front-screens.test.js` holds them to that (no address, id, account or script). If a screen's own
 marks change (`data-mid-answer`, `data-you-bar`, "Join Sam"), the script says what it was waiting for: `screens/party.js` and `screens/pages.js` have them.
+What the app does between two moments of a question (a chip thrown and landing, the tag, the side that wasn't swept off, the count going on) is played again over the copies by
+`src/front2/kit/table-moves.js`, on both pages.
 `a/ph/party.json` and `couch.json` (28 KB) are asked for once the first screen's up, and `friends.json` only on a computer; the page itself is 80 KB, as it was.
 
 ## The door of /play
@@ -102,7 +105,7 @@ screen:**
 
 ```
 node scripts/play/build.js --out=.play-screens --rooms=http://localhost:8797
-node scripts/front/screens.js door-nfl --play=.play-screens                      the party (five minutes)
+node scripts/front/screens.js door-nfl --play=.play-screens                      the party (ten minutes)
 BASE=http://localhost:<port> node scripts/front/screens.js door-survivor         and -challenge, -house, -traitors, -nba, -mlb, -nhl: the app at BASE on a copy that's only for this
                                                                                  (scripts/front/screens/couch.js up, then door.js up)
 node scripts/front/live.js pack-door                                             then commit what it wrote and the list

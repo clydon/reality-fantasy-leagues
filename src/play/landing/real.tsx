@@ -4,6 +4,7 @@
 // door-<what>), a state at a time, as the front page's phones have it (src/front2/kit/phone.js). It's boxes and words rather than a photo, so it's as sharp as the app is and a
 // sixth of the weight; each is a file of its own, asked for once the page is up. You're on it as yourself: your own face where the copy has "you".
 import { useContext, useEffect, useRef, useState } from "react";
+import { count, goesOn, lands, onTable, pays, sweeps, ticks } from "../../front2/kit/table-moves.js";
 import { faceUri } from "../../new/ui/face-art";
 import { BASE } from "../base";
 import type { Me } from "../keep";
@@ -51,8 +52,9 @@ const drawn = (html: string, k: Kept, me: Me | null) =>
     .replace(/(src="|url\()(a\/)/g, (_, b, a) => `${b}${BASE}${a}`);
 const at = (box: Element, path: string) => path.split(".").reduce((e, k) => (k === "" ? e : e.children[Number(k)]), box.firstElementChild!);
 
-/** One screen in one state. What a state changes comes in softly in its own place, and nothing else moves. `tap`: a finger on the answer. */
-export function RealScreen({ of, state, width, tap = false }: { of: Screen; state: number; width: number; tap?: boolean }) {
+/** One screen in one state. What a state changes comes in softly in its own place, and nothing else moves but a question's card, which does what it does in the app (kit/table-moves.js). `tap`: a
+ *  finger on the answer. */
+export function RealScreen({ of, state, width, tap = false, on = false }: { of: Screen; state: number; width: number; tap?: boolean; /** It's the one that's playing, in sight: a count on it counts. */ on?: boolean }) {
   const me = useContext(MeContext);
   const box = useRef<HTMLDivElement>(null);
   const was = useRef<{ of: Screen; me: Me | null; state: number } | null>(null);
@@ -74,23 +76,42 @@ export function RealScreen({ of, state, width, tap = false }: { of: Screen; stat
     const to = Math.min(state, states.length - 1);
     const had = was.current?.of === of && was.current.me === me && was.current.state <= to ? was.current.state : -1;
     if (had === to) return;
-    const fresh: Element[] = [];
-    if (had < 0) {
-      el.innerHTML = drawn(states[0] as string, k, me);
-      fresh.push(el);
-    }
-    for (let i = Math.max(0, had) + 1; i <= to; i++)
-      for (const [path, html] of states[i] as [string, string][]) {
-        at(el, path).outerHTML = drawn(html, k, me);
-        if (had >= 0) fresh.push(at(el, path));
+    const less = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const go = () => {
+      const [on, tag, won] = [onTable(el), el.querySelector(".h-tag"), el.querySelector(".h-won")];
+      const left = had < 0 ? null : count(el);
+      const fresh: Element[] = [];
+      if (had < 0) {
+        el.innerHTML = drawn(states[0] as string, k, me);
+        fresh.push(el);
       }
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) for (const e of fresh) if (e.isConnected) e.animate([{ opacity: e === el ? 0 : 0.15 }, { opacity: 1 }], { duration: 320, easing: "cubic-bezier(.16,1,.3,1)" });
-    was.current = { of, me, state: to };
+      for (let i = Math.max(0, had) + 1; i <= to; i++)
+        for (const [path, html] of states[i] as [string, string][]) {
+          at(el, path).outerHTML = drawn(html, k, me);
+          if (had >= 0) fresh.push(at(el, path));
+        }
+      goesOn(el, left);
+      was.current = { of, me, state: to };
+      if (less) return;
+      for (const e of fresh) if (e.isConnected && (e === el || !e.querySelector(".h-chip"))) e.animate([{ opacity: e === el ? 0 : 0.15 }, { opacity: 1 }], { duration: 320, easing: "cubic-bezier(.16,1,.3,1)" });
+      if (had < 0) return;
+      lands(el, on, tag);
+      if (!won) pays(el);
+    };
+    const wait = less || had < 0 ? 0 : sweeps(el);
+    if (!wait) return go();
+    const t = window.setTimeout(go, wait);
+    return () => window.clearTimeout(t);
   }, [of, k, state, me]);
+  useEffect(() => {
+    if (!on || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const t = window.setInterval(() => box.current && ticks(box.current), 1_000);
+    return () => window.clearInterval(t);
+  }, [on]);
   useEffect(() => {
     const el = box.current;
     if (!tap || !el) return setSpot(null);
-    const yes = el.querySelector(".h-answer") ?? [...el.querySelectorAll("div")].filter((e) => e.textContent?.trim() === "Yes").pop();
+    const yes = el.querySelector(".h-answer") ?? null;
     if (!yes) return;
     const [a, b] = [el.parentElement!.getBoundingClientRect(), yes.getBoundingClientRect()];
     // (By the glass's own size: the phone may be drawn smaller or larger than it's laid out.)
