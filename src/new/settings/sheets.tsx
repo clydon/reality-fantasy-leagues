@@ -17,6 +17,8 @@ import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { isName, NO_NAME, usernamesFor } from "../way-in";
 import { Field } from "../welcome/account";
+import { EmailField, useEmail } from "../welcome/email-field";
+import { PasswordField } from "../welcome/password-field";
 import { Segmented } from "./controls";
 
 // Settings' sheets (docs/PLAN-new-design.md step 15 part 1; the mock's settings.js and its profile's Edit): your profile (your
@@ -154,19 +156,17 @@ export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChan
   );
 }
 
-/** Change password: the one you have, then the new one twice (Better Auth's changePassword; other phones stay signed in). */
+/** Change password: the one you have, then the new one, which shows as it's typed, so it's asked for once (Better Auth's changePassword; other phones stay signed in). */
 export function PasswordSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { data: p } = useProfile(open);
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
-  const [again, setAgain] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const close = (o: boolean) => {
     if (!o) {
       setCurrent("");
       setNext("");
-      setAgain("");
       setError(null);
     }
     onOpenChange(o);
@@ -174,7 +174,6 @@ export function PasswordSheet({ open, onOpenChange }: { open: boolean; onOpenCha
   const save = async () => {
     setError(null);
     if (next.length < 8) return setError("Make the new password at least 8 characters.");
-    if (next !== again) return setError("The two new passwords don't match.");
     setBusy(true);
     try {
       const r = await changePassword({ currentPassword: current, newPassword: next });
@@ -225,13 +224,12 @@ export function PasswordSheet({ open, onOpenChange }: { open: boolean; onOpenCha
         }}
       >
         <div>
-          <Field id="pw-current" label="Your password now" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
+          <PasswordField id="pw-current" label="Your password now" busy={busy} autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
           <button type="button" data-password-forgot disabled={busy || !p} onClick={() => void forgot()} className="-mb-1 mt-1 min-h-11 text-body-small font-semibold underline underline-offset-[3px] disabled:opacity-60">
             {p?.account.email ? "Forgot it? Email me a link" : "Forgot it? Ask for a new one"}
           </button>
         </div>
-        <Field id="pw-next" label="New password" type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />
-        <Field id="pw-again" label="New password again" type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />
+        <PasswordField id="pw-next" label="New password" making busy={busy} autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />
         {error && (
           <p role="alert" className="text-detail font-semibold text-destructive">
             {error}
@@ -242,6 +240,58 @@ export function PasswordSheet({ open, onOpenChange }: { open: boolean; onOpenCha
         </Btn>
       </form>
     </Sheet>
+  );
+}
+
+/**
+ * Your email: put right, or given for the first time. It gets its own letter, and isn't confirmed till that's opened. Changing one that's confirmed asks for your password first (server/my-email.ts):
+ * it's what gets you back in.
+ */
+export function EmailSheet({ open, onOpenChange, email: now, confirmed, onSaved }: { open: boolean; onOpenChange: (open: boolean) => void; email: string | null; confirmed: boolean; onSaved: () => void }) {
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange} title={now ? "Your email" : "Add your email"} subtitle="For the day you forget your password">
+      {open && <EmailForm now={now} confirmed={confirmed} onSaved={() => (onSaved(), onOpenChange(false))} />}
+    </Sheet>
+  );
+}
+function EmailForm({ now, confirmed, onSaved }: { now: string | null; confirmed: boolean; onSaved: () => void }) {
+  const email = useEmail(now ?? "");
+  const [password, setPassword] = useState("");
+  const [wants, setWants] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { state, run } = useAction();
+  const same = email.email.toLowerCase() === (now ?? "").toLowerCase();
+  const save = async () => {
+    setError(null);
+    const res = await fetch("/api/me/email", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: email.email, ...(wants && { password }) }) }).catch(() => null);
+    const out = ((await res?.json().catch(() => null)) ?? {}) as { error?: string; why?: string; sent?: boolean };
+    if (out.why === "password") {
+      setWants(true);
+      return setError(wants ? (out.error ?? null) : null);
+    }
+    if (!res?.ok) return res?.status === 409 || res?.status === 400 ? email.setSays(out.error) : setError(out.error ?? "Couldn’t save it. Try again.");
+    toast(out.sent ? "Saved · now open the email we’ve sent you" : "Saved, but we couldn’t email you. Try again in a minute");
+    onSaved();
+  };
+  return (
+    <form
+      data-email-sheet
+      noValidate
+      className="flex flex-col gap-3 pb-1"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (email.email && !same && !email.stop("my-email")) void run(save, { quiet: true });
+      }}
+    >
+      <EmailField of={email} id="my-email" label="Email" />
+      {wants && <PasswordField id="my-email-password" label="Your password" busy={state !== "idle"} value={password} onChange={(e) => (setPassword(e.target.value), setError(null))} autoComplete="current-password" says={error} />}
+      <p role={wants ? undefined : "alert"} className="min-h-5 type-sub text-muted-foreground">
+        {error && !wants ? <b className="font-semibold text-live">{error}</b> : now && confirmed && same ? "Confirmed: this one’s yours." : "We’ll email it a link, to check it’s yours."}
+      </p>
+      <Btn type="submit" tone="ink" wide data-email-save disabled={!email.email || same || (wants && !password) || state !== "idle"} aria-busy={state === "busy" || undefined}>
+        {state === "idle" ? "Save" : "Saving"}
+      </Btn>
+    </form>
   );
 }
 
@@ -275,7 +325,7 @@ export function FirstPasswordSheet({ open, onOpenChange, username, onSaved }: { 
           </p>
         )}
         <input type="text" name="username" autoComplete="username" value={username ?? ""} readOnly tabIndex={-1} aria-hidden className="sr-only" />
-        <Field id="pw-first" label="A password" type="password" autoComplete="new-password" placeholder="8 characters or more" value={password} onChange={(e) => setPassword(e.target.value)} />
+        <PasswordField id="pw-first" label="A password" making busy={state !== "idle"} autoComplete="new-password" placeholder="8 characters or more" value={password} onChange={(e) => setPassword(e.target.value)} />
         <p role="alert" className="min-h-5 text-detail font-semibold text-live">
           {error}
         </p>

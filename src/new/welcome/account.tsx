@@ -48,8 +48,8 @@ export function OrLine({ children = "or use email" }: { children?: ReactNode }) 
   );
 }
 
-/** A form field: its label (and something on its right), the input at 16px so a phone doesn't zoom. */
-export function Field({ label, aside, hint, id, ...input }: ComponentProps<"input"> & { label: string; aside?: ReactNode; hint?: ReactNode; id: string }) {
+/** A form field: its label (and something on its right), the input at 16px so a phone doesn't zoom. `end`: a button inside it, at its right. `says`: what's wrong with it, under it. */
+export function Field({ label, aside, hint, id, end, says, ...input }: ComponentProps<"input"> & { label: string; aside?: ReactNode; hint?: ReactNode; end?: ReactNode; says?: ReactNode; id: string }) {
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-baseline justify-between gap-3">
@@ -59,11 +59,21 @@ export function Field({ label, aside, hint, id, ...input }: ComponentProps<"inpu
         </label>
         {aside}
       </div>
-      <input
-        id={id}
-        {...input}
-        className="h-[52px] w-full rounded-[3px] bg-background px-3.5 text-body outline-1 -outline-offset-1 outline-input placeholder:text-muted-foreground/70 focus:outline-2 focus:outline-chyron-line aria-[invalid=true]:outline-live"
-      />
+      <div className="relative">
+        <input
+          id={id}
+          aria-invalid={says ? true : undefined}
+          aria-describedby={says ? `${id}-says` : undefined}
+          {...input}
+          className={`h-[52px] w-full rounded-[3px] bg-background pl-3.5 ${end ? "pr-[74px]" : "pr-3.5"} text-body outline-1 -outline-offset-1 outline-input placeholder:text-muted-foreground/70 focus:outline-2 focus:outline-chyron-line aria-[invalid=true]:outline-live`}
+        />
+        {end && <div className="absolute inset-y-0 right-0">{end}</div>}
+      </div>
+      {says && (
+        <p id={`${id}-says`} role="alert" data-field-says={id} className="type-sub font-semibold text-live">
+          {says}
+        </p>
+      )}
     </div>
   );
 }
@@ -72,7 +82,7 @@ export function Field({ label, aside, hint, id, ...input }: ComponentProps<"inpu
 export function authError(e: { code?: string; message?: string } | null | undefined, fallback: string): string {
   switch (e?.code) {
     case "USERNAME_IS_ALREADY_TAKEN":
-      return "That username's taken. Try another.";
+      return "Somebody has that. Try another.";
     case "USERNAME_TOO_SHORT":
     case "USERNAME_TOO_LONG":
     case "INVALID_USERNAME":

@@ -1,10 +1,10 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
-// Dev-only: a new person's first evening walked in a browser (docs/PLAN-front-door.md part 2), six ways, a picture a step, and what each has to
+// Dev-only: a new person's first evening walked in a browser (docs/PLAN-front-door.md part 2), seven ways, a picture a step, and what each has to
 // be true of. Against a dev server on a local database with the hub round's world up (hub-round-world.js, scene a) and its moment on the server's clock;
 // or on any local copy with Survivor and Below Deck in it, at the real time, with a couch to be asked to (new-fixture.js up, --couch="ZT Survivor 51")
 // and a show on now with seven or more episodes out (--partway="Below Deck"):
 //
-//   node --env-file=.env.local scripts/dev-test/first-evening-walk.js [--only=alone,invited,play,game,waiting,watcher] [--out=.ui-atlas/front-door/evening]
+//   node --env-file=.env.local scripts/dev-test/first-evening-walk.js [--only=alone,invited,play,game,waiting,watcher,account] [--out=.ui-atlas/front-door/evening]
 //        [--w=390] [--h=844] [--film] [--as=Theo,Mia] [--couch="The Sunday Couch"] [--partway="The Traitors"]
 //        [--invite-far=2]   the friend's link answered partway, in place of all caught up
 //     alone     nobody to play with: two shows, a name, Just me, then Home and its one next thing: a game, asked of them alone
@@ -13,6 +13,8 @@
 //     game      a link sent, then a first game: another one dealt, a face tapped, sent on, and Home says what's next (needs no world but a local copy's shows)
 //     waiting   not let in yet: the two questions, the list, and something to do meanwhile
 //     watcher   follows shows, wants no game: what's asked goes away and stays away; and back on another phone, /start goes on from what isn't answered
+//     account   making one, with everything that goes wrong: a name somebody has, a password seen and hid, a slip in the email, from first run and from a friend's link; then signing in
+//               refused and right, Settings' email put right, and the desk saying it isn't confirmed (needs no world; --couch="" is any couch with a link)
 // People it makes are zt_fd_*; `down` (or the end of a run) takes them and their couches out. Sets Who gets in for each and puts it back.
 // Env: BASE; AUTH_DATABASE_URL (local only); GYS_CLOCK_FILE, the file the server's clock reads (the browser's is set to it).
 const fs = require("fs");
@@ -311,6 +313,163 @@ const WALKS = {
     await y.shot("home");
     await y.end();
   },
+};
+
+/** What a box is, and what's in it. */
+const box = (p, id) => p.locator(id).evaluate((e) => ({ type: e.type, value: e.value }));
+WALKS.account = async () => {
+  await signups("open");
+  // Somebody has the name already.
+  const taken = "Theo";
+  if ((await pool.query("SELECT 1 FROM \"user\" WHERE username LIKE 'theo%' OR username = 'kim'")).rowCount) return ok(false, "nobody here is called Theo or Kim to begin with");
+  made.push("theo", "theo2", "theo3", "kim");
+  const r = await fetch(`${BASE}/api/auth/sign-up/email`, { method: "POST", headers: { "content-type": "application/json", origin: BASE }, body: JSON.stringify({ name: taken, username: taken, email: "theo.x@no-email.invalid", password: PASS }) });
+  ok(r.ok, "somebody has the name", r.status);
+
+  // ---- first run ----
+  const x = await phone("account");
+  const { p } = x;
+  await shows(x, [["Survivor", "none"]]);
+  await x.at(/start\/2/);
+  await x.see("[data-who]");
+  await x.shot("blank", { wait: 1200 });
+  await p.locator("#you-name").pressSequentially("Mo", { delay: 60 });
+  await p.locator("#you-password").focus();
+  await x.see('[data-you-hint="short"] [data-use-name]');
+  ok(/^3 letters or more/.test(await p.locator("[data-you-hint]").innerText()), "two letters: said once they've left it, with one that would do", await p.locator("[data-you-hint]").innerText());
+  await p.fill("#you-name", "");
+  await p.locator("#you-name").pressSequentially("The o B-é", { delay: 60 });
+  ok((await box(p, "#you-name")).value === "TheoBe", "a space and a sign go as they're typed, and an accent comes off", await box(p, "#you-name"));
+  await p.fill("#you-name", "");
+  await p.locator("#you-name").pressSequentially("Theo", { delay: 60 });
+  await x.see('[data-use-name="Theo2"]');
+  await x.shot("taken");
+  await p.locator("[data-use-name]").click();
+  ok((await box(p, "#you-name")).value === "Theo2", "one that's free is a tap away");
+  await p.locator("#you-password").pressSequentially(PASS, { delay: 30 });
+  ok((await box(p, "#you-password")).type === "text", "the password shows as it's typed");
+  await p.locator("[data-see-password]").click();
+  ok((await box(p, "#you-password")).type === "password", "Hide hides it");
+  await x.shot("hidden");
+  await p.locator("[data-see-password]").click();
+  ok((await box(p, "#you-password")).type === "text", "and Show shows it");
+  await p.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+    delete document.visibilityState;
+  });
+  ok((await box(p, "#you-password")).type === "password", "put down and picked up, it's hidden");
+  await p.locator("[data-see-password]").click();
+  const slip = `${TAG}t@gmial.com`;
+  await p.locator("#you-email").pressSequentially(slip, { delay: 10 });
+  await p.locator("[data-who-go]").click();
+  await x.see("[data-email-slip]");
+  await p.waitForTimeout(1500);
+  ok(/start\/2/.test(p.url()) && !(await user("Theo2")), "a slip in the email: asked before going on");
+  await x.shot("slip");
+  // It's ignored here, so there's one to put right.
+  await p.locator("[data-slip-no]").click();
+  await p.locator("[data-who-go]").click();
+  await x.at(/start\/3/);
+  const u = await user("Theo2");
+  ok(u?.name === "Theo2", "what they typed is what friends see", u);
+  await x.end();
+
+  // ---- a friend's link ----
+  await signups("invites");
+  const { rows: [c] } = await pool.query("SELECT code FROM couch_invites i JOIN couches c ON c.id = i.couch_id WHERE $1 = '' OR c.name = $1 LIMIT 1", [arg("couch", "")]);
+  if (!c) ok(false, "a couch with a link");
+  else {
+    const y = await phone("account-link", { kept: { "gys-play:me": JSON.stringify({ face: "frog.party.open.tongue", colour: "#5089c9", name: "Kim" }) } });
+    await y.p.goto(`${BASE}/join/${c.code}`, { waitUntil: "load", timeout: 120_000 });
+    await y.see("[data-join-couch]");
+    await y.p.waitForTimeout(1500);
+    await y.p.locator("[data-join-couch]").click();
+    await y.see("[data-invite-account] #you-name");
+    ok((await box(y.p, "#you-name")).value === "Kim", "the name they played with at /play is in it");
+    await y.shot("sheet", { wait: 1200 });
+    await y.p.fill("#you-password", "short");
+    await y.p.locator("[data-who-go]").click();
+    await y.see('[data-field-says="you-password"]');
+    ok(true, "too short is said beside the password");
+    await y.p.fill("#you-password", PASS);
+    await y.p.fill("#you-email", slip);
+    await y.p.locator("[data-who-go]").click();
+    await y.see("[data-email-slip]");
+    await y.p.locator("[data-slip-no]").click();
+    await y.p.locator("[data-who-go]").click();
+    await y.see('[data-field-says="you-email"]');
+    await y.shot("same-email");
+    await y.p.fill("#you-email", "");
+    await y.p.locator("[data-who-go]").click();
+    await y.see("[data-invite-where], [data-on-couch]");
+    ok((await user("Kim"))?.name === "Kim", "in, by the link");
+    await y.end();
+  }
+
+  // ---- signing in ----
+  const z = await phone("account-back");
+  await z.p.goto(`${BASE}/signin`, { waitUntil: "load", timeout: 120_000 });
+  await z.p.waitForTimeout(1500);
+  const right = `${TAG}t@example.invalid`;
+  await z.p.fill("#signin-identifier", slip.replace("gmial", "gmail"));
+  await z.p.fill("#signin-password", "not-the-one");
+  ok((await box(z.p, "#signin-password")).type === "password", "signing in, it's hidden");
+  await z.p.locator('button[type="submit"]').click();
+  await z.see("[data-refused]");
+  await z.shot("refused");
+  await z.p.locator("[data-new-one]").click();
+  await z.see("[data-forgot-sheet] [data-send-link]");
+  ok((await z.p.locator("[data-send-link]").innerText()).includes(slip.replace("gmial", "gmail")), "a new password's one more tap, with the email they typed");
+  await z.shot("new-one", { wait: 900 });
+  await z.p.goBack();
+  await z.p.waitForTimeout(800);
+  await z.p.fill("#signin-identifier", "theo 2");
+  await z.p.fill("#signin-password", PASS);
+  await z.p.locator("[data-see-password]").click();
+  await z.shot("show");
+  await z.p.locator('button[type="submit"]').click();
+  await z.at(/\/(home|start)/);
+  ok(true, "the right one, in small letters and with a space in it: in");
+
+  // ---- Settings ----
+  await z.p.goto(`${BASE}/settings?page=account`, { waitUntil: "load", timeout: 120_000 });
+  await z.see('[data-row="email-again"]');
+  ok(/Not confirmed/.test(await z.p.locator('[data-row="email"]').innerText()), "the email's row says it isn't confirmed");
+  await z.shot("settings", { wait: 1500 });
+  await z.p.locator('[data-row="email-again"]').click();
+  await z.p.getByText(/^Sent/).first().waitFor();
+  await z.p.locator('[data-row="email"]').click();
+  await z.see("[data-email-sheet]");
+  await z.p.waitForTimeout(1200);
+  await z.shot("settings-email");
+  await z.p.fill("#my-email", right);
+  await z.p.locator("[data-email-save]").click();
+  await z.p.locator("[data-email-sheet]").waitFor({ state: "hidden" });
+  const now = (await pool.query("SELECT email, \"emailVerified\" AS ok FROM \"user\" WHERE username = 'theo2'")).rows[0];
+  ok(now.email === right && !now.ok, "put right, and unconfirmed till its own is opened", now);
+  await z.see(`[data-row="email"]:has-text("${right}")`);
+  await z.shot("settings-after", { wait: 1200 });
+  await z.p.locator('[data-row="password"]').click();
+  await z.see("[data-password-sheet]");
+  await z.p.fill("#pw-next", "a-new-one-9");
+  await z.shot("settings-password", { wait: 1200 });
+  ok((await box(z.p, "#pw-next")).type === "text" && (await box(z.p, "#pw-current")).type === "password", "Change password: the new one shows, the one there is doesn't");
+
+  // ---- the desk ----
+  await pool.query("UPDATE \"user\" SET role = 'admin', approved = true WHERE username = 'theo'");
+  await z.end();
+  const d = await open({ user: "theo", pass: PASS, width: W, height: H, lean: true });
+  await d.page.goto(`${BASE}/desk/person/${u.id}`, { waitUntil: "load", timeout: 120_000 });
+  const line = d.page.locator('[data-desk-row="account"], [data-row="account"], button:has-text("Name and email")').first();
+  await line.waitFor({ timeout: 60_000 });
+  ok(/not confirmed/.test(await line.innerText()), "the desk says it isn't confirmed", await line.innerText());
+  await line.scrollIntoViewIfNeeded();
+  await line.click();
+  await d.page.waitForSelector("[data-account-sheet]");
+  await d.page.waitForTimeout(1200);
+  await d.page.screenshot({ path: path.join(OUT, `account-desk-${W}.png`) });
+  await d.close();
 };
 
 async function down() {

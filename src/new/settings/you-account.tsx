@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { AtSign, Download, KeyRound, LogOut, Monitor, Smartphone, User } from "lucide-react";
+import { AtSign, Download, KeyRound, LogOut, Mail, Monitor, Send, Smartphone, User } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { useInstallPrompt } from "@/lib/use-install-prompt";
 import type { Profile } from "../data";
@@ -14,18 +14,20 @@ import { InstallSheet, kindHere, when } from "./account";
 import { phonesApi, PHONES_KEY, usePhones } from "./api";
 import { Ask } from "./controls";
 import { ActionRow, FactRow, Rows, RowsHead, Under, ValueRow } from "./rows";
-import { FirstPasswordSheet, PasswordSheet } from "./sheets";
+import { EmailSheet, FirstPasswordSheet, PasswordSheet } from "./sheets";
 import { YouPage, type Page } from "./you-page";
 
 // Account, one row into your page (docs/design-round/settings-one-door.md): how you sign in, where you're signed in (on this page since
 // the round: it was a page under a page), and the app itself. Your notifications' phones are on Notifications.
+
+const PROFILE = ["new-design", "profile"];
 
 export function AccountPage({ page, p, onEdit }: { page: Page; p: Profile | undefined; onEdit: () => void }) {
   const qc = useQueryClient();
   const now = useNow(false);
   const { standalone } = useInstallPrompt();
   const phones = usePhones(page.open);
-  const [sheet, setSheet] = useState<"password" | "first" | "install" | null>(null);
+  const [sheet, setSheet] = useState<"password" | "first" | "email" | "install" | null>(null);
   const [asking, setAsking] = useState<"others" | null>(null);
   // A phone's words until the page has hydrated: the server can't tell a phone from a computer.
   const computer = useHydrated() && kindHere() === "computer";
@@ -37,18 +39,38 @@ export function AccountPage({ page, p, onEdit }: { page: Page; p: Profile | unde
     const r = await authClient.linkSocial({ provider: "google", callbackURL: `${paths.settings}?page=account` }).catch(() => null);
     if (!r || r.error) throw new Error("Couldn't open Google. Try again.");
   };
+  const sendAgain = async () => {
+    const res = await fetch("/api/me/email", { method: "POST" });
+    const out = (await res.json().catch(() => ({}))) as { error?: string };
+    // Confirmed on another phone since: the row says so.
+    if (res.status === 409) return void qc.invalidateQueries({ queryKey: PROFILE });
+    if (!res.ok) throw new Error(out.error ?? "Couldn’t send it. Try again.");
+    toast("Sent · open it, and tap Confirm my email");
+  };
   const signOutOthers = async () => {
     const { signedOut } = await phonesApi.signOutOthers();
     setAsking(null);
     toast(signedOut ? `Signed out of ${signedOut} ${signedOut === 1 ? "other place" : "other places"}` : "Nowhere else to sign out of");
     void qc.invalidateQueries({ queryKey: PHONES_KEY });
-    void qc.invalidateQueries({ queryKey: ["new-design", "profile"] });
+    void qc.invalidateQueries({ queryKey: PROFILE });
   };
 
   return (
     <YouPage page={page} title="Account">
       <Rows data="sign-in">
         {p?.account.username && <ValueRow data="name" icon={User} title="You sign in as" value={p.account.username} onClick={onEdit} />}
+        {/* Where a new password's sent, so one that was never confirmed says so: it may have a slip in it. */}
+        {p && (
+          <ValueRow
+            data="email"
+            icon={Mail}
+            title={p.account.email ? "Your email" : "Add your email"}
+            line={p.account.email ? <span className="[overflow-wrap:anywhere]">{p.account.email}</span> : "So you can get a new password"}
+            value={p.account.email && !p.account.emailConfirmed ? "Not confirmed" : null}
+            onClick={() => setSheet("email")}
+          />
+        )}
+        {p?.account.email && !p.account.emailConfirmed && <ActionRow data="email-again" icon={Send} title="Send the email again" action={sendAgain} />}
         {p?.account.password && <ValueRow data="password" icon={KeyRound} title="Change password" onClick={() => setSheet("password")} />}
         {p && !p.account.password && <ValueRow data="first-password" icon={KeyRound} title="Choose a password" onClick={() => setSheet("first")} />}
         {google?.linked && <FactRow data="google" icon={AtSign} title="Google" value="Linked" />}
@@ -92,7 +114,8 @@ export function AccountPage({ page, p, onEdit }: { page: Page; p: Profile | unde
       )}
 
       <PasswordSheet open={sheet === "password"} onOpenChange={(o) => !o && setSheet(null)} />
-      <FirstPasswordSheet open={sheet === "first"} onOpenChange={(o) => !o && setSheet(null)} username={p?.account.username ?? null} onSaved={() => void qc.invalidateQueries({ queryKey: ["new-design", "profile"] })} />
+      <FirstPasswordSheet open={sheet === "first"} onOpenChange={(o) => !o && setSheet(null)} username={p?.account.username ?? null} onSaved={() => void qc.invalidateQueries({ queryKey: PROFILE })} />
+      <EmailSheet open={sheet === "email"} onOpenChange={(o) => !o && setSheet(null)} email={p?.account.email ?? null} confirmed={!!p?.account.emailConfirmed} onSaved={() => void qc.invalidateQueries({ queryKey: PROFILE })} />
       <InstallSheet open={sheet === "install"} onOpenChange={(o) => !o && setSheet(null)} />
     </YouPage>
   );

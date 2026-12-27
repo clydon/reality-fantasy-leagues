@@ -27,6 +27,8 @@ export interface PersonRow {
   name: string;
   /** Their real email; null for a username-only account. */
   email: string | null;
+  /** They've opened the letter sent to it. */
+  confirmed: boolean;
   you: boolean;
   admin: boolean;
   /** Made an account and not let in yet (Who gets in). */
@@ -52,7 +54,7 @@ export interface PeopleList {
   counts?: Record<PeopleFilter, number>;
 }
 
-const PERSON = `u.id, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name, u.email, u.role = 'admin' AS admin,
+const PERSON = `u.id, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name, u.email, u."emailVerified" AS confirmed, u.role = 'admin' AS admin,
   (${WAITING}) AS waiting, u.banned IS TRUE AS stopped, u."createdAt" AS joined, ${LAST_ACTIVE} AS active,
   (SELECT count(*)::int FROM league_memberships m JOIN leagues l ON l.id = m.league_id WHERE m.user_id = u.id AND l.deleted_at IS NULL) AS games,
   st.colour,
@@ -79,6 +81,7 @@ const rowOf = (r: Record<string, unknown>, me: string): PersonRow => ({
   id: r.id as string,
   name: r.name as string,
   email: realEmail(r.email as string),
+  confirmed: !!r.confirmed,
   you: r.id === me,
   admin: !!r.admin,
   waiting: !!r.waiting,

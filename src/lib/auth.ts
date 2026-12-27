@@ -151,16 +151,7 @@ export const auth = betterAuth({
       // Pre-verified by the databaseHooks above -- this shouldn't fire for one, but matches
       // sendResetPassword's own guard rather than assuming that always holds.
       if (isPlaceholderEmail(user.email)) return;
-      await sendAuthEmail({
-        to: user.email,
-        subject: "Confirm your email",
-        ...letter({
-          lines: [`Hi ${user.name},`, "You’re in already. This tells us the address is yours, for the day you forget your password."],
-          button: "Confirm my email",
-          url,
-          small: ["Didn’t make an account at Game Your Show? Leave this, and nothing happens."],
-        }),
-      });
+      await sendConfirmLetter(user, url);
     },
   },
   plugins: [
@@ -178,6 +169,20 @@ export const auth = betterAuth({
     ...(process.env.NODE_ENV !== "production" || process.env.PREVIEW_SERVICE === "1" ? [previewSession()] : []),
   ],
 });
+
+/** The letter that asks whether an address is theirs: as an account's made, and from Settings (server/my-email.ts). */
+export async function sendConfirmLetter(user: { name: string; email: string }, url: string) {
+  await sendAuthEmail({
+    to: user.email,
+    subject: "Confirm your email",
+    ...letter({
+      lines: [`Hi ${user.name},`, "You’re in already. This tells us the address is yours, for the day you forget your password."],
+      button: "Confirm my email",
+      url,
+      small: ["Didn’t make an account at Game Your Show? Leave this, and nothing happens."],
+    }),
+  });
+}
 
 // Dev-mode fallback: without a real RESEND_API_KEY, reset links are logged to the server
 // console instead of emailed -- lets the whole flow be exercised locally with zero external

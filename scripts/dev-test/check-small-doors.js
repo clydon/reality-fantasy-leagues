@@ -108,8 +108,9 @@ async function password() {
       ok(/8 characters/.test(await page.locator("[data-problem]").innerText()), "too short is said beside it");
       await shot(page, `password-short-${h}`);
       if (h === 667) continue;
-      await page.getByText("Show it").click();
-      ok((await box.getAttribute("type")) === "text", "Show it shows it");
+      ok((await box.getAttribute("type")) === "text", "it shows as it's typed");
+      await page.locator("[data-see-password]").click();
+      ok((await box.getAttribute("type")) === "password", "Hide hides it");
       ok(/other phones will need the new one/.test(await page.locator("[data-new-password]").innerText()), "it says the other phones go");
       // Another phone of theirs, in with the old one and getting notifications.
       await pool.query(`UPDATE "user" SET "emailVerified" = true WHERE username = 'zt_door'`);

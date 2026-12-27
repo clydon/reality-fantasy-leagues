@@ -425,7 +425,7 @@ export function PersonPage({ id }: { id: string }) {
       </Section>
       <Section title="Account">
         <div className="border-b border-border">
-          <DeskRow data="account" onClick={() => setSheet("account")} lead={<IconLead icon={Mail} />} title="Name and email" line={`${p.username ?? p.name} · ${p.email ?? "no email"}`} />
+          <DeskRow data="account" onClick={() => setSheet("account")} lead={<IconLead icon={Mail} />} title="Name and email" line={`${p.username ?? p.name} · ${p.email ?? "no email"}${p.email && !p.confirmed ? " · not confirmed" : ""}`} />
           {p.you ? (
             <DeskRow data="password" href={`${paths.settings}?page=account`} lead={<IconLead icon={KeyRound} />} title="Password" line="Yours: Your settings › Change password" />
           ) : p.admin ? (
@@ -700,7 +700,7 @@ function AccountSheet({ open, onClose, p }: { open: boolean; onClose: () => void
           placeholder={p.email ? undefined : "None yet"}
           onChange={(ev) => setEmail(ev.target.value)}
           error={errors.email}
-          hint={p.email ? "Where Forgot password sends the link." : "They signed up with a username alone. An email here is where Forgot password sends the link."}
+          hint={p.email ? (p.confirmed ? "Confirmed. It’s where Forgot password sends the link." : "Not confirmed: they haven’t opened the letter sent to it, so it may have a slip in it. Forgot password still sends its link there.") : "They signed up with a username alone. An email here is where Forgot password sends the link."}
         />
         <Btn data-account-save type="submit" tone="must" wide className="mt-4" disabled={busy}>
           Save

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ChevronLeft } from "lucide-react";
 import { api } from "@/lib/api";
-import { logOutTo, signInWithIdentifier } from "@/lib/auth-client";
+import { isEmailTyped, logOutTo, signInWithIdentifier } from "@/lib/auth-client";
 import type { WayIn } from "@/lib/server/way-in";
 import { NavLink, useNav } from "../nav";
 import { paths, safeNext, START_STEPS } from "../routes";
@@ -13,6 +13,7 @@ import { Sheet } from "../ui/sheet";
 import { authError, Field, GoogleButton, OrLine } from "./account";
 import { NobodyHere } from "../party/left-word";
 import { AskForLink } from "./password";
+import { PasswordField } from "./password-field";
 
 // Signing in (/signin, docs/PLAN-new-design.md step 9 part 2; the mock's landing.js signinRoute): Continue with Google
 // when it's set up, else a username or email and a password (Better Auth; auth-client.ts picks the endpoint), Forgot
@@ -24,6 +25,8 @@ export function SignInScreen({ way, next, error, forgot: asking = false }: { way
   const [password, setPassword] = useState("");
   const [problem, setProblem] = useState<string | null>(error ? "Couldn't sign in with Google. Try again, or use your username." : null);
   const [busy, setBusy] = useState(false);
+  /** Refused with what's in the boxes now: trying the same again gets nobody in, so a new password's the thing to press till one of them changes. */
+  const [refused, setRefused] = useState(false);
   const [forgot, setForgot] = useState(asking && !way.me);
   const to = safeNext(next);
   const invalid = problem ? { "aria-invalid": true, "aria-describedby": "signin-error" } : {};
@@ -83,7 +86,10 @@ export function SignInScreen({ way, next, error, forgot: asking = false }: { way
               try {
                 const r = await signInWithIdentifier(identifier.trim(), password);
                 if (r.error) {
-                  setProblem(authError(r.error, "Couldn't sign in. Try again."));
+                  const no = /^INVALID_|USERNAME_TOO/.test((r.error as { code?: string }).code ?? "");
+                  // Never which of the two it was.
+                  setProblem(no ? `That ${isEmailTyped(identifier) ? "email" : "username"} or password isn’t right.` : r.error.status === 429 ? "That’s a few in a row. Try again in a minute." : authError(r.error, "Couldn't sign in. Try again."));
+                  setRefused(no);
                   setBusy(false);
                   return;
                 }
@@ -98,19 +104,19 @@ export function SignInScreen({ way, next, error, forgot: asking = false }: { way
               id="signin-identifier"
               label="Username or email"
               value={identifier}
-              onChange={(e) => setIdentifier(e.target.value)}
+              onChange={(e) => (setIdentifier(e.target.value), setRefused(false))}
               autoComplete="username"
               autoCapitalize="none"
               spellCheck={false}
               required
               {...invalid}
             />
-            <Field
+            <PasswordField
               id="signin-password"
               label="Password"
-              type="password"
+              busy={busy}
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => (setPassword(e.target.value), setRefused(false))}
               autoComplete="current-password"
               required
               {...invalid}
@@ -121,12 +127,20 @@ export function SignInScreen({ way, next, error, forgot: asking = false }: { way
               }
             />
             {problem && (
-              <p id="signin-error" role="alert" className="text-body-small font-semibold text-live">
-                {problem}
-              </p>
+              <div data-refused={refused || undefined}>
+                <p id="signin-error" role="alert" className="text-body-small font-semibold text-live">
+                  {problem}
+                </p>
+                {refused && <p className="mt-1 text-body-small text-muted-foreground">Tap Show to check what you typed.</p>}
+              </div>
             )}
-            <Btn type="submit" tone="must" wide className="type-caption mt-1 h-14 text-[20px]" disabled={busy}>
-              {busy ? "Signing in…" : "Sign in"}
+            {refused && (
+              <Btn tone="must" wide data-new-one className="h-14 text-body" onClick={() => setForgot(true)}>
+                Get a new password
+              </Btn>
+            )}
+            <Btn type="submit" tone={refused ? "optional" : "must"} wide className="type-caption mt-1 h-14 text-[20px]" disabled={busy}>
+              {busy ? "Signing in…" : refused ? "Try again" : "Sign in"}
             </Btn>
           </form>
           <p className="mt-1 text-center text-detail leading-normal text-muted-foreground">
@@ -137,17 +151,17 @@ export function SignInScreen({ way, next, error, forgot: asking = false }: { way
           </p>
         </div>
       )}
-      <ForgotSheet open={forgot} onOpenChange={setForgot} reset={way.reset} />
+      <ForgotSheet open={forgot} onOpenChange={setForgot} reset={way.reset} typed={isEmailTyped(identifier) ? identifier.trim() : null} />
     </div>
   );
 }
 
 /** Forgot password: an emailed link, when this server can send one (password.tsx AskForLink); otherwise, plainly, who can help. */
-function ForgotSheet({ open, onOpenChange, reset }: { open: boolean; onOpenChange: (o: boolean) => void; reset: WayIn["reset"] }) {
+function ForgotSheet({ open, onOpenChange, reset, typed }: { typed: string | null; open: boolean; onOpenChange: (o: boolean) => void; reset: WayIn["reset"] }) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title="Forgot your password?" subtitle={reset === "off" ? "By email, once it’s set up" : "We’ll email you a link to set a new one"}>
       <div className="flex flex-col gap-3" data-forgot-sheet={reset}>
-        <AskForLink reset={reset} />
+        <AskForLink key={typed ?? ""} reset={reset} typed={typed} />
         <p className="text-detail leading-snug text-muted-foreground">Made your account with only a username? There’s no email to send to: ask the site admin for a temporary password.</p>
       </div>
     </Sheet>
