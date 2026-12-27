@@ -7,9 +7,9 @@ import { ChevronRight } from "lucide-react";
 import { startWord } from "../lib/sports/make-game";
 import { gameDay, gameOf, hourOf, nextOn, onNow, playedBack, soonOf, tonightOf, weeksOf, type Board, type Card } from "./board";
 import { useCode } from "./code";
-import { CodeDoor, Door, type Offer } from "./door";
-import { DoorLooks, useDoorLook } from "./landing/landing";
-import { OpenDoor, useLobbies } from "./open-door";
+import type { Offer } from "./door";
+import { DoorPage } from "./landing/landing";
+import { useLobbies } from "./open-door";
 import { End } from "./end";
 import { scoreboard } from "./espn";
 import { Game, Landing } from "./game";
@@ -332,8 +332,7 @@ function cardGame(card: Card | null, list: List | null, event: string) {
 const never = () => {};
 /** The door with the rooms shut: playing alone, and not a word about a friend. */
 function Shut(p: { me: Me | null; here: boolean; onMe: (m: Me) => void; offer: Offer | null; onPlay: (c: Card) => void }) {
-  const as = useDoorLook();
-  return as ? <DoorLooks which={as} {...p} rooms={false} lobbies={null} tonight={null} onLobby={never} code="" onCode={never} look={null} onJoin={never} onStart={never} /> : <Door {...p} />;
+  return <DoorPage {...p} rooms={false} lobbies={null} tonight={null} onLobby={never} code="" onCode={never} look={null} onJoin={never} onStart={never} />;
 }
 
 /** The door with the code first. */
@@ -357,14 +356,8 @@ function Coded({ base, ready, here, left, me, onMe, offer, lobbies, tonight, onL
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as it's known
   }, [look]);
   const last = useLastNight(here);
-  // With a game on tonight it's everybody's; with none, or none left today, the door's as it was.
-  const open = !!lobbies?.on && !lobbies.full && !!tonight?.length;
-  // Three looks for it, to choose from, on a PC of ours (landing/landing.tsx), whatever there is to do at it. (The others have the name's field on them: nobody's asked again.)
-  const as = useDoorLook();
-  const Which = as ? DoorLooks : open ? OpenDoor : CodeDoor;
   return (
-    <Which
-      which={as ?? "A"}
+    <DoorPage
       rooms
       me={me}
       here={!!here}
@@ -374,12 +367,12 @@ function Coded({ base, ready, here, left, me, onMe, offer, lobbies, tonight, onL
       onPlay={(c) => (lobbies?.on && c.mode !== "back" && lobbyFor(c.event, Date.now()) ? onLobby(c) : onPlay(c))}
       lobbies={lobbies}
       tonight={tonight ?? []}
-      onLobby={(c) => (as || writeNamed(), onLobby(c))}
+      onLobby={onLobby}
       full={lobbies?.full && tonight?.length ? hourOf(new Date().setUTCHours(24, 0, 0, 0)) : undefined}
       code={code}
       onCode={setCode}
       look={look}
-      onStart={() => (as || writeNamed(), onStart())}
+      onStart={onStart}
       onJoin={() => {
         writeNamed();
         if (me) writeMe(me);

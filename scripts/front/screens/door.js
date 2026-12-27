@@ -85,7 +85,7 @@ async function up() {
   await pool.end();
 }
 
-async function shows({ only = Object.keys(EVENINGS), size = { width: 320, height: 620 }, log = () => {} }) {
+async function shows({ only = Object.keys(EVENINGS), size = { width: 320, height: 694 }, cut = null, log = () => {} }) {
   const { open, api } = require("../../dev-test/browser");
   const fakeReddit = require("../../dev-test/fake-reddit");
   const w = JSON.parse(fs.readFileSync(FILE, "utf8"));
@@ -120,7 +120,7 @@ async function shows({ only = Object.keys(EVENINGS), size = { width: 320, height
     const take = async (state) => {
       await p.evaluate(() => Promise.race([new Promise((r) => setTimeout(r, 4000)), Promise.all([...document.images].filter((x) => x.loading !== "lazy").map((x) => x.decode().catch(() => {})))]));
       stills[key].push(await p.screenshot());
-      shots[key].push(await copy(p));
+      shots[key].push(await copy(p, { cut }));
       log(`${key}: ${state}`);
     };
     try {

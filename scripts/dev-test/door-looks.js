@@ -1,17 +1,17 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
-// Dev-only: gameyourshow.com/play's door on a day of games, as pictures and a film of it moving, for a look at one or a choice between several (src/play/landing: gys.play-look).
+// Dev-only: gameyourshow.com/play's door on a day of games, as pictures and a film of it moving, in every state it can be in (src/play/landing).
 // Reads and writes nothing of the app's: ESPN's answered with today's own list, asked for once from here (or nine made-up times if it won't say), and the rooms by two answers.
 //
-//   node scripts/play/build.js --out=.play-try --rooms=http://localhost:8797        (for --in, --site=http://localhost:3299 too, and --port=3299 below)
-//   node scripts/dev-test/door-looks.js --dir=.play-try --out=<folder> [--looks=A,B,C (now: the door as it is)] [--w=412,390x844,320] [--h=760] [--film] [--state=today,live,...] [--in=<file>] [--motion=reduce]
+//   node scripts/play/build.js --out=.play-try --rooms=http://localhost:8797        (for --in and --shows, --site=http://localhost:3299 too, and --port=3299 below)
+//   node scripts/dev-test/door-looks.js --dir=.play-try --out=<folder> [--w=412,390x844,320] [--h=760] [--film] [--state=today,live,...] [--in=<file>] [--shows=<file>] [--motion=reduce]
 //
 //   --state (today, if it isn't said; all: every one)
 //     today    ESPN's own list            live  one on now, with people in it          off   no public rooms       full  they're full for today      shut  no rooms at all
 //     none     no football today: one that's over, and Thursday's                      summer  July: another sport's first, and football's to play back
 //     slow     ESPN never answers         dark  no signal at all                       found   a friend's letters typed                 link  opened by their address
 //     closed   a friend who's let nobody in                 gone    letters nobody has           wait  too many wrong ones      back  the night after, by the same phone
-//   <look>-first.png as it's first seen, <look>-later.png a few seconds on (--at=<ms>), <look>-whole.png all of it; <look>.webm with --film (--film-ms=16500: a game's turn and a show's)
-//   --tab=nba   look B with another sport picked
+//   door-<state>-first.png as it's first seen, -later.png a few seconds on (--at=<ms>), -whole.png all of it; .webm with --film (--film-ms=16500: a game's turn and a show's)
+//   --shows   this week's shows, as our server has them (/api/party/shows), from a file of this PC's own: their pictures aren't committed. None without it
 //   --in      signed in: { here: {id,name,face,colour}, pictures: {<team key>: <data address>} }, a file of this PC's own (pictures in it are somebody's: neither it nor what it makes is committed)
 // Says what's not on the first screen that has to be, what's cut off, anything under 44 px to tap, sideways scrolling, and what threw. Exit 1 on any.
 const fs = require("fs");
@@ -29,7 +29,7 @@ let [W, H] = SIZES[0];
 const EVERY = "today,live,off,full,shut,none,summer,slow,dark,found,link,closed,gone,wait,back".split(",");
 const STATES = arg("state", "today") === "all" ? EVERY : arg("state", "today").split(",");
 const OUT = path.resolve(arg("out", ".ui-atlas/door-looks"));
-const LOOKS = arg("looks", "A,B,C").split(",");
+const SHOWS = arg("shows", "") ? JSON.parse(fs.readFileSync(arg("shows", ""), "utf8")) : { shows: [] };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const IN = arg("in", "") ? JSON.parse(fs.readFileSync(arg("in", ""), "utf8")) : null;
 
@@ -85,11 +85,11 @@ async function film(page, ms, to) {
   const alone = await serve({ port: 0, dir: path.resolve(arg("dir", ".play-try")) });
   let bad = 0;
   const wrong = (s) => (bad++, console.log(`  WRONG  ${s}`));
-  for (const which of LOOKS) for (const state of STATES) for ([W, H] of SIZES) {
+  for (const state of STATES) for ([W, H] of SIZES) {
     const now = state === "summer" ? Date.parse("2027-07-10T19:00:00Z") : Date.now();
     const day = boardOf(state, board, now);
     const [found, away] = [["found", "link", "closed"].includes(state), ["dark"].includes(state)];
-    console.log(`${which} ${state} ${W}x${H}`);
+    console.log(`${state} ${W}x${H}`);
     const t = await open({ width: W, height: H, motion: arg("motion", "on") });
     const { page, errors } = t;
     const c = page.context();
@@ -103,23 +103,21 @@ async function film(page, ms, to) {
       if (/^\/look\//.test(at)) return send(r, { code: "KQRM", here: 1, door: state === "closed" ? "no" : "yes", host: { name: "Sam", face: "toast.egg.happy.grin", colour: "#8db85e" }, game: { event: board.events[0].id, league: "football/nfl", mode: "live", starts: Date.now(), teams: board.events[0].competitions[0].competitors.sort((a) => (a.homeAway === "away" ? -1 : 1)).map((x) => [x.team.name ?? x.team.shortDisplayName, x.team.color]) } });
       return r.abort();
     });
-    await c.route(/\/api\/party\//, (r) => (/picture/.test(r.request().url()) && IN ? send(r, { me: IN.here.id, pictures: IN.pictures }) : r.abort()));
-    await c.addInitScript(([look, here, night, dark]) => {
-      if (look !== "now") localStorage.setItem("gys.play-look", look);
+    await c.route(/\/api\/party\//, (r) => (/shows/.test(r.request().url()) && !away ? send(r, SHOWS) : /picture/.test(r.request().url()) && IN ? send(r, { me: IN.here.id, pictures: IN.pictures }) : r.abort()));
+    await c.addInitScript(([here, night, dark]) => {
       if (here) for (const k of [here.key]) localStorage.setItem(k, JSON.stringify(here.who));
       if (night) localStorage.setItem("gys-play:nights", JSON.stringify([night.letters])), localStorage.setItem(`gys-play:night:${night.letters}`, JSON.stringify({ night, for: here?.who.id ?? null }));
       if (dark) Object.defineProperty(navigator, "onLine", { get: () => false });
-    }, [which, IN ? { key: IN.key, who: IN.here } : null, state === "back" ? GONE : null, away]);
+    }, [IN ? { key: IN.key, who: IN.here } : null, state === "back" ? GONE : null, away]);
     if (state === "summer") await page.clock.install({ time: now });
     await page.goto(state === "link" ? `${site.front}KQRM` : state === "shut" ? `${alone.url}` : site.url);
-    await page.waitForSelector(which === "now" ? "[data-door]" : `[data-look="${which}"]`, { timeout: 15_000 }).catch(async () => {
+    await page.waitForSelector("[data-door]", { timeout: 15_000 }).catch(async () => {
       console.log(`  it never came: ${await page.evaluate(() => document.querySelector("main")?.outerHTML.slice(0, 160))}\n  ${errors.join("\n  ")}`);
       process.exit(1);
     });
-    if (which === "B" && arg("tab", "")) await page.locator('[aria-label="Sports"] button', { hasText: new RegExp(`^${arg("tab", "")}$`, "i") }).click();
-    const name = `${which}${arg("tab", "") && which === "B" ? `-${arg("tab", "")}` : ""}${state === "today" ? "" : `-${state}`}${IN ? "-in" : ""}${W === 412 ? "" : `-${W}`}${has("reduce") || arg("motion", "on") === "reduce" ? "-still" : ""}`;
-    if (["found", "closed", "gone", "wait"].includes(state) || (away && which !== "now")) await page.locator("[data-code-box]").fill("KQRM");
-    if (has("film")) await film(page, Number(arg("film-ms", "16500")), path.join(OUT, `${name}.webm`)), await page.reload(), await page.waitForSelector("[data-look]");
+    const name = `door${state === "today" ? "" : `-${state}`}${IN ? "-in" : ""}${W === 412 ? "" : `-${W}`}${has("reduce") || arg("motion", "on") === "reduce" ? "-still" : ""}`;
+    if (["found", "closed", "gone", "wait"].includes(state) || away) await page.locator("[data-code-box]").fill("KQRM");
+    if (has("film")) await film(page, Number(arg("film-ms", "16500")), path.join(OUT, `${name}.webm`)), await page.reload(), await page.waitForSelector("[data-up]");
     // (Its phones come once all else has.)
     if (!found && !away) await page.waitForSelector('[data-up="true"]', { timeout: 15_000 }).catch(() => {});
     await wait(900);
@@ -128,7 +126,8 @@ async function film(page, ms, to) {
       await wait(Number(arg("at", "4150")) - 550);
       await page.screenshot({ path: path.join(OUT, `${name}-later.png`) });
     }
-    const must = [...(state === "shut" ? [] : ["[data-code-box]", '[data-bar="start-one"]']), "[data-lobby],[data-lead],[data-app-sport]"];
+    // (The first game may run under the fold on a small phone; the letters and a private room never.)
+    const must = [...(state === "shut" ? [] : ["[data-code-box]", '[data-bar="start-one"]']), ...(H >= 760 ? ["[data-lobby],[data-lead]"] : [])];
     const seen = await page.evaluate(
       ([H, W, must]) => {
         const out = [];
@@ -148,7 +147,7 @@ async function film(page, ms, to) {
       },
       [H, W, must]
     );
-    if (which !== "now") seen.forEach(wrong);
+    seen.forEach(wrong);
     if (!found && !has("nowhole")) {
       await page.evaluate(() => document.querySelectorAll("img[loading=lazy]").forEach((i) => (i.loading = "eager")));
       await wait(700);

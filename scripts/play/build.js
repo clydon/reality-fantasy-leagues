@@ -6,7 +6,6 @@
 //
 //   node scripts/play/build.js [--out=.play] [--base=/play/] [--front]     (--base: where it'll be, a slash at both ends)
 //   --front: the front page too, while it's off (FRONT_PAGE, below): to look at, or for check-front.js
-//   --look=A, B or C: with that one of the door's three looks (src/play/landing), till one's picked
 //   --report: what's in the code, biggest first;  --plain: its names left as they are, to find what threw
 //   --rooms=<address>: where the rooms are, for a copy on this PC (http://localhost:8787); ROOMS below for the real ones
 //   --site=<address>: where the app is beside it, for a copy on this PC (http://localhost:3141)
@@ -35,7 +34,7 @@ const BASE = arg("base", "/play/");
 const REPORT = process.argv.includes("--report");
 /** The party's rooms (rooms/). */
 const ROOMS = arg("rooms", "https://room.gameyourshow.com").replace(/\/$/, "");
-/** All the party's page may ask of our server (src/app/api/party): a night kept, your own games on the match-up, your couch's pictures of its teams, and a GIF you're looking for. By its whole address, as the server's rule
+/** All the party's page may ask of our server (src/app/api/party): a night kept, your own games on the match-up, your couch's pictures of its teams, a GIF you're looking for, and this week's shows for the door. By its whole address, as the server's rule
  *  has it (scripts/server/Caddyfile), so it's that folder and nothing beside it. */
 const OURS = `${arg("site", "https://www.gameyourshow.com").replace(/\/$/, "")}/api/party/`;
 /** Whether a release has the front page (src/front2, "Yours": scripts/front/live.js; docs/RELEASE-FRONT-PAGE.md). The one switch: false, and the page from
@@ -89,7 +88,7 @@ const common = {
   absWorkingDir: ROOT,
   tsconfig: path.join(ROOT, "tsconfig.json"),
   jsx: "automatic",
-  define: { "process.env.NODE_ENV": '"production"', __BASE__: JSON.stringify(BASE), __LOOK__: JSON.stringify(arg("look", "")) },
+  define: { "process.env.NODE_ENV": '"production"', __BASE__: JSON.stringify(BASE) },
   plugins: [ours],
   logLevel: "warning",
   legalComments: "none",

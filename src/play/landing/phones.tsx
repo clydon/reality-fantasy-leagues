@@ -6,12 +6,11 @@
 // other's words. Decoration to a screen reader: the page's own words say what this is.
 //
 // The page is there to be used before any of this is asked for: what's in the phones comes once everything else has, and they rise into the place that's kept for them.
-import { useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { side } from "../../front2/kit/marks.js";
 import { BASE } from "../base";
 import { Fields } from "../parts";
-import { Face, MeContext } from "../pet";
-import { FRIENDS, SCENES, SHOW_MOMENTS, SHOWS, type League, type Moment, type ShowAct, type Who } from "./acts";
+import { SCENES, SHOW_MOMENTS, SHOWS, type League, type Moment, type ShowAct } from "./acts";
 import { RealScreen, screenOf } from "./real";
 
 export interface Beat {
@@ -23,8 +22,6 @@ export interface Now {
   league: League;
   turn: number;
   big: Moment;
-  /** Which of the big phone's moments. */
-  at: number;
   showing: boolean;
   small: Moment;
   show: ShowAct;
@@ -44,9 +41,9 @@ const whenQuiet = () =>
     else addEventListener("load", idle, { once: true });
   }));
 
-/** The one clock over the leagues it's given, from a turn of its own. It stops out of sight, and for somebody who's asked for less motion it's one still picture, of its best moment. */
-export function usePlaying(leagues: League[], box: RefObject<HTMLElement | null>, off = false, from = 0): [Now] {
-  const [at, setAt] = useState<Beat>({ turn: from, step: 0 });
+/** The one clock over the leagues it's given. It stops out of sight, and for somebody who's asked for less motion it's one still picture, of its best moment. */
+export function usePlaying(leagues: League[], box: RefObject<HTMLElement | null>, off = false): [Now] {
+  const [at, setAt] = useState<Beat>({ turn: 0, step: 0 });
   const [seen, setSeen] = useState(true);
   const less = useLess();
   const league = leagues[at.turn % leagues.length];
@@ -99,25 +96,8 @@ export function usePlaying(leagues: League[], box: RefObject<HTMLElement | null>
     return () => window.clearTimeout(id);
   }, [at, seen, off, up, less, ms, last]);
   const n = less ? SCENES[league].best : Math.min(at.step, big.length - 1);
-  return [{ league, turn: at.turn, big: big[n], at: n, showing: showing && !less, small: showing && !less ? SHOW_MOMENTS[at.step - big.length] : REST, show, up }];
+  return [{ league, turn: at.turn, big: big[n], showing: showing && !less, small: showing && !less ? SHOW_MOMENTS[at.step - big.length] : REST, show, up }];
 }
-/** The two of them with their own clock, so that what moves in them draws nothing else of the page again. */
-export function Playing({ leagues, from, off, className, style }: { leagues: League[]; from: number; off: boolean; className?: string; style?: CSSProperties }) {
-  const box = useBox();
-  const [now] = usePlaying(leagues, box, off, from);
-  return (
-    <div ref={box} className={className} style={style}>
-      <TwoPhones now={now} />
-    </div>
-  );
-}
-
-export function Friend({ who, size }: { who: Who; size: number }) {
-  const me = useContext(MeContext);
-  if (who !== "you") return <Face face={FRIENDS[who].face} colour={FRIENDS[who].colour} size={size} />;
-  return <span className="block rounded-[3px] outline-2 outline-white">{me ? <Face face={me.face} colour={me.colour} size={size} /> : <span className="block bg-white/20" style={{ width: size, height: size }} />}</span>;
-}
-
 /** A side by its city's letters, as the front page draws it. */
 export const City = ({ league, city, width }: { league: string; city: string; width: number }) => (
   <span aria-hidden className="block flex-none [&>svg]:block [&>svg]:h-auto [&>svg]:w-full" style={{ width }} dangerouslySetInnerHTML={{ __html: (side as (l: string, k: string) => string)(league, city) }} />
@@ -139,8 +119,8 @@ export function ShowPicture({ show, height, name = 30 }: { show: ShowAct; height
     </span>
   );
 }
-/** Both, in whatever width there is (landing.css): whoever's turn it is stands in front, the size it's read at, and the other beside it in what's left, whole. On a narrow phone the one in front
- *  gives up less than the one behind. They run off the foot of what holds them. */
+/** Both, in whatever width there is (landing.css): whoever's turn it is stands in front, the size it's read at, and the other beside it in what's left. On a narrow phone the one in front gives up
+ *  less than the one behind. */
 export function TwoPhones({ now }: { now: Now }) {
   const { showing } = now;
   const box = useRef<HTMLDivElement>(null);
@@ -159,13 +139,13 @@ export function TwoPhones({ now }: { now: Now }) {
   }, []);
   const back = (own: number, other: number) => ((at.all - other - 5) / own).toFixed(3);
   return (
-    <div ref={box} aria-hidden data-up={now.up} className="pl-two relative mx-auto h-full max-w-[424px]" style={{ ["--pl-b" as string]: back(at.big, at.small), ["--pl-s" as string]: back(at.small, at.big) }}>
-      <div className={`pl-phone pl-big absolute left-0 top-0 ${showing ? "pl-back" : "z-10"}`}>
+    <div ref={box} aria-hidden data-up={now.up} className="pl-two relative mx-auto max-w-[424px]" style={{ ["--pl-b" as string]: back(at.big, at.small), ["--pl-s" as string]: back(at.small, at.big) }}>
+      <div className={`pl-phone pl-big ${showing ? "pl-back" : "z-10"}`}>
         <div className="pl-glass">
           <RealScreen of={SCENES[now.league].screen} state={now.big.state} tap={!showing && !!now.big.tap} width={at.big - 12} />
         </div>
       </div>
-      <div className={`pl-phone pl-small absolute right-0 top-0 ${showing ? "z-10" : "pl-back"}`}>
+      <div className={`pl-phone pl-small ${showing ? "z-10" : "pl-back"}`}>
         <div className="pl-glass">
           <RealScreen of={now.show.screen} state={now.small.state} tap={!!now.small.tap} width={at.small - 10} />
         </div>

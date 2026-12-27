@@ -155,17 +155,19 @@ async function keep(name, { shots: all, stills, states, size }) {
   if (!has("quick")) await sheet(name, kept, whose, stills);
 }
 
+const CUT = { nfl: 477, nba: 477, mlb: 477, nhl: 477 };
 /** One of the door's: what's on it, kept as the others are, by the one phone it's on. */
 async function door(name) {
   const [of, tape] = [name.slice(5), path.join(KEEP, `${name}.json`)];
   if (!has("pack")) {
     const log = (x) => console.log(`  ${x}`);
     const { NIGHTS } = of === "nfl" ? {} : require("./screens/door-sports");
-    // As short as what's seen of it there and a little more, so what's said is where it's seen.
-    const size = { width: 320, height: of === "nfl" ? 480 : NIGHTS[of] ? 500 : 540 };
-    const got = of === "nfl" ? await require("./screens/party").party({ dir: arg("play", path.join(ROOT, ".play")), only: "you", slow: true, size, log }) : NIGHTS[of] ? await require("./screens/door-sports").sports({ only: [of], size, log }) : await require("./screens/door").shows({ only: [of], size, log });
+    // A phone's own shape, 9 by 19.5, and as much of it as is in sight there (src/play/landing/landing.css): the games' as far as 477 down, the shows' 525.
+    const size = { width: 320, height: 694 };
+    const cut = CUT[of] ?? 525;
+    const got = of === "nfl" ? await require("./screens/party").party({ dir: arg("play", path.join(ROOT, ".play")), only: "you", slow: true, size, cut, log }) : NIGHTS[of] ? await require("./screens/door-sports").sports({ only: [of], size, cut, log }) : await require("./screens/door").shows({ only: [of], size, cut, log });
     const k = of === "nfl" ? "you" : of;
-    fs.writeFileSync(tape, JSON.stringify({ size: [size.width, size.height], shots: got.shots[k], stills: got.stills[k].map((b) => b.toString("base64")) }));
+    fs.writeFileSync(tape, JSON.stringify({ size: [size.width, cut], shots: got.shots[k], stills: got.stills[k].map((b) => b.toString("base64")) }));
   }
   const t = JSON.parse(fs.readFileSync(tape, "utf8"));
   // No player's named on a page for strangers: the Players door keeps its own word, and what's beside it goes; who's pitching and who's up go whole.
@@ -173,7 +175,9 @@ async function door(name) {
   const blank = (n, at) => (n.c ?? []).forEach((x) => (x.k === "text" ? at.n++ && (x.t = " ") : blank(x, at)));
   const unnamed = (n) => (n.k === "box" && /^\s*players\b.{1,40}$/i.test(words(n)) ? blank(n, { n: 0 }) : n.k === "box" && /^\s*(pitching|at bat)\b.{1,30}$/i.test(words(n)) && !/at bat/i.test(words(n).slice(8)) ? blank(n, { n: 1 }) : (n.c ?? []).forEach(unnamed));
   t.shots.forEach(unnamed);
-  await keep(name, { size: t.size, states: t.shots.map((_, i) => i), shots: { you: t.shots }, stills: { you: t.stills.map((x) => Buffer.from(x, "base64")) } });
+  // (Its photo as far as that too.)
+  const tops = await Promise.all(t.stills.map(async (x) => ((b, m) => sharp(b).extract({ left: 0, top: 0, width: m.width, height: Math.round((m.width * t.size[1]) / t.size[0]) }).png().toBuffer())(Buffer.from(x, "base64"), await sharp(Buffer.from(x, "base64")).metadata())));
+  await keep(name, { size: t.size, states: t.shots.map((_, i) => i), shots: { you: t.shots }, stills: { you: tops } });
 }
 
 (async () => {

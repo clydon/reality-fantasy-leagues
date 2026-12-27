@@ -98,7 +98,7 @@ export function RealScreen({ of, state, width, tap = false }: { of: Screen; stat
     setSpot([(b.left - a.left + Math.min(b.width / 2, 46 * by)) / by, (b.top - a.top + b.height / 2) / by]);
   }, [tap]);
   return (
-    <span className="pl-screen relative block overflow-hidden" style={{ maxHeight: k ? k.size[1] * scale : undefined }} data-screen={of} data-state={state}>
+    <span className="pl-screen relative block overflow-hidden" data-screen={of} data-state={state}>
       <div ref={box} className="pl-copy absolute left-0 top-0" style={{ width: k?.size[0] ?? 320, height: k?.size[1] ?? 620, transform: `scale(${scale})` }} />
       {spot && <i className="pl-finger absolute block" style={{ left: spot[0], top: spot[1] }} />}
     </span>

@@ -1,6 +1,6 @@
 "use client";
 
-// What there is to do at the door, whichever look it has (landing.tsx): a friend's four letters and who they lead to, a private room, the nearest game, and the rest of what there is. All of it
+// What there is to do at the door (landing.tsx): a friend's four letters and who they lead to, a private room, the nearest game, and the rest of what there is. All of it
 // says what's so just now: public rooms to join, or full, or none; a game on, one to come, or only ones that are over; no signal.
 import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ChevronRight, X } from "lucide-react";
@@ -12,6 +12,8 @@ import { RestGames } from "../open-door";
 import { Bar, Fields, Fit, Halves } from "../parts";
 import { Face } from "../pet";
 import { TileTeams } from "../team";
+import type { NextShow } from "../../lib/game/on-next";
+import { ShowsNext } from "./shows-next";
 import { faceOf, type Lobbies, type Look } from "../room/link";
 
 export interface DoorProps {
@@ -50,7 +52,7 @@ const roomOf = (look: Look | null) => (look && "found" in look ? look.found : nu
 const shutOf = (look: Look | null) => ((f) => f?.door === "no" && !wasIn(f.code))(roomOf(look));
 
 /** Four letters: one field, drawn as four. What it found is said where the phones are (`Theirs`); what's wrong with it, here. */
-export function Letters({ p, tall = 54, label = true }: { p: DoorProps; tall?: number; label?: boolean }) {
+export function Letters({ p, tall = 54 }: { p: DoorProps; tall?: number }) {
   const { code, onCode, look } = p;
   const [on, setOn] = useState(false);
   const box = useRef<HTMLInputElement>(null);
@@ -58,18 +60,16 @@ export function Letters({ p, tall = 54, label = true }: { p: DoorProps; tall?: n
   const bad = !!look && "why" in look && look.why === "none";
   return (
     <div className="flex items-center gap-3">
-      {label && (
-        // (On a narrow phone the four letters, once they're in, have the whole line.)
-        <span role="status" data-found={look && "why" in look ? look.why : ""} className={`w-[118px] flex-none leading-[1.12] ${code.length === 4 && !why ? "max-[374px]:sr-only" : ""}`}>
-          <b className="block text-row font-bold">{why ? why[0] : "Got a code?"}</b>
-          <span className="text-body-small text-white/85">{why ? why[1] : "Four letters"}</span>
-        </span>
-      )}
+      {/* (On a narrow phone the four letters, once they're in, have the whole line.) */}
+      <span role="status" data-found={look && "why" in look ? look.why : ""} className={`w-[118px] flex-none leading-[1.12] ${code.length === 4 && !why ? "max-[374px]:sr-only" : ""}`}>
+        <b className="block text-row font-bold">{why ? why[0] : "Got a code?"}</b>
+        <span className="text-body-small text-white/85">{why ? why[1] : "Four letters"}</span>
+      </span>
       <label className="relative grid min-w-0 flex-1 grid-cols-4 gap-1.5">
         {[0, 1, 2, 3].map((i) => (
           <span key={i} aria-hidden className={`grid place-items-center rounded-[3px] bg-[rgba(18,23,34,.9)] ${bad ? "shadow-[inset_0_0_0_2.5px_var(--live)]" : on && i === Math.min(3, code.length) ? "shadow-[inset_0_0_0_2.5px_#fff]" : "shadow-[inset_0_0_0_1.5px_rgba(255,255,255,.5)]"}`} style={{ height: tall }}>
             {code[i] && (
-              <b key={code[i]} className={`type-score gl-34 gl-roll leading-none ${why && label ? "max-[374px]:text-[23px]!" : ""}`}>
+              <b key={code[i]} className={`type-score gl-34 gl-roll leading-none ${why ? "max-[374px]:text-[23px]!" : ""}`}>
                 {code[i]}
               </b>
             )}
@@ -150,15 +150,11 @@ export const calls = (p: DoorProps) => taken(p) && !shutOf(p.look);
 
 // ---------- what there is to do now ----------
 
-/** `football`: said beside it where the page is on another sport, since a room is football's alone. */
-export const StartRoom = ({ p, football = false, className = "" }: { p: DoorProps; football?: boolean; className?: string }) =>
+export const StartRoom = ({ p, className = "" }: { p: DoorProps; className?: string }) =>
   p.rooms ? (
-    <button type="button" data-bar="start-one" onClick={p.onStart} className={`nd-press flex h-[52px] w-full short:h-11 items-center justify-between gap-2 rounded-[3px] bg-[#2a3040] px-3.5 text-left focus-visible:outline-2 focus-visible:outline-white ${className}`}>
+    <button type="button" data-bar="start-one" onClick={p.onStart} className={`nd-press flex h-[52px] w-full items-center justify-between rounded-[3px] bg-[#2a3040] px-3.5 text-left focus-visible:outline-2 focus-visible:outline-white short:h-11 ${className}`}>
       <b className="text-row font-bold">Start a private room</b>
-      <span className="flex items-center gap-1.5 text-body-small font-semibold">
-        {football && "Football"}
-        <ChevronRight className="size-5" aria-hidden />
-      </span>
+      <ChevronRight className="size-5" aria-hidden />
     </button>
   ) : null;
 
@@ -249,16 +245,21 @@ export function Lead({ p, now, quiet }: { p: DoorProps; now: number; quiet: bool
   );
 }
 
-/** Everything else there is of football's, and the last night if there was one. `all`: the first of them too, under a heading that says whose it is, where the page is on another sport. */
-export function RestOfIt({ p, now, all = false }: { p: DoorProps; now: number; all?: boolean }) {
+/** Two rows of today's games beside the first, and the rest by a tap: a Sunday has nine, and there's more than football under them. */
+const FEW = 4;
+/** What else there is: today's other games, then this week's shows; with no game today the shows go first, over the ones to play back. And the last night, if there was one. */
+export function RestOfIt({ p, now, shows }: { p: DoorProps; now: number; shows: NextShow[] }) {
+  const [every, setEvery] = useState(false);
+  const rest = (p.tonight ?? []).slice(1);
+  const some = every || rest.length <= FEW + 1 ? rest : rest.slice(0, FEW);
+  const next = <ShowsNext shows={shows} now={now} here={!!p.here} />;
   const { offer } = p;
   const open = openTo(p);
   const dark = useDark();
   const why = offer && (p.full ? `Public rooms are full for today, and open again at ${p.full}. Your friends’ private rooms are still open.` : dark && !open ? "No signal. What’s on shows up once it’s back." : null);
   const lead = offer?.lead ?? null;
   const cells = (title: string, cards: Card[]) => cards.length > 0 && <Cells title={title} cards={cards} onPlay={p.onPlay} here={p.here} />;
-  const back = [...(lead?.mode === "back" && (open || all) ? [lead] : []), ...(offer?.back ?? [])];
-  const live = [...(lead?.mode === "live" && all && !open ? [lead] : []), ...(offer?.live ?? [])];
+  const back = [...(lead?.mode === "back" && open ? [lead] : []), ...(offer?.back ?? [])];
   return (
     <section className="px-4">
       {why && (
@@ -273,15 +274,21 @@ export function RestOfIt({ p, now, all = false }: { p: DoorProps; now: number; a
       )}
       {open && (
         <>
-          {all && <h2 className="mb-2 mt-6 text-row font-bold">Football today</h2>}
-          <RestGames rest={all ? p.tonight! : p.tonight!.slice(1)} is={p.lobbies} now={now} here={!!p.here} onLobby={p.onLobby} />
+          <RestGames rest={some} is={p.lobbies} now={now} here={!!p.here} onLobby={p.onLobby} />
+          {some.length < rest.length && (
+            <button type="button" data-more-games onClick={() => setEvery(true)} className="nd-press mt-1.5 h-11 w-full rounded-[3px] bg-white/[.1] text-body font-bold focus-visible:outline-2 focus-visible:outline-white">
+              {rest.length - some.length} more games today
+            </button>
+          )}
+          {next}
           {cells("Or play one back, on your own", back.slice(0, 2))}
         </>
       )}
       {!open && (
         <>
-          {cells(all ? "Football on now" : lead?.mode === "live" ? "Also on now" : "On now", live)}
-          {cells(all ? "Football, played back" : lead?.mode === "back" ? "Or another one" : "Or one that’s over", back)}
+          {next}
+          {cells(lead?.mode === "live" ? "Also on now" : "On now", offer?.live ?? [])}
+          {cells(lead?.mode === "back" ? "Or another one" : "Or one that’s over", back)}
           {!!offer?.next.length && (
             <div className="gl-fade mt-6" data-next>
               <h2 className="mb-1 text-row font-bold">Next live</h2>

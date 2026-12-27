@@ -24,7 +24,7 @@ const NIGHTS = {
   nhl: { named: { name: "NHL", short: "NHL" }, sub: "SeattleKraken", at: "2026-10-21T04:20:08Z", said: [[-60, "jordan", "pull the goalie, you cowards"], [-25, "riley", "SHOOT IT"], [7, "riley", "HE SHOT IT"], [13, "sam", "HOW did that go in"]], reddit: [[-40, "the post. the POST", 990], [5, "the goalie is still looking for it", 1800]] },
 };
 
-async function sports({ only = Object.keys(NIGHTS), size = { width: 320, height: 620 }, log = () => {} }) {
+async function sports({ only = Object.keys(NIGHTS), size = { width: 320, height: 694 }, cut = null, log = () => {} }) {
   const [shots, stills] = [{}, {}];
   for (const key of only) {
     const n = NIGHTS[key];
@@ -68,7 +68,7 @@ async function sports({ only = Object.keys(NIGHTS), size = { width: 320, height:
       const till = (s) => wait(moment + s * 1000 - world.replay.at());
       const take = async (state) => {
         stills[key].push(await p.screenshot());
-        shots[key].push(await copy(p));
+        shots[key].push(await copy(p, { cut }));
         log(`${key}: ${state}`);
       };
       // (Set back to its start now everything's up, so there's time for the page to come.)

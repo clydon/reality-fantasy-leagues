@@ -80,7 +80,7 @@ async function lettersOnly(page) {
   if (got.who || got.pictures) throw new Error(`a team's own picture, or somebody signed in, on a screen for the front page: ${JSON.stringify(got)}`);
 }
 
-async function party({ dir, port = 8797, says = null, only = null, size = SIZE, slow = false, log = () => {} }) {
+async function party({ cut = null, dir, port = 8797, says = null, only = null, size = SIZE, slow = false, log = () => {} }) {
   const site = await serve({ port: 0, dir: path.resolve(dir), rooms: true });
   const base = new URL(site.url).port;
   const at = { maya: `http://127.0.0.1:${base}`, you: `http://localhost:${base}`, dev: `http://three.localhost:${base}` };
@@ -149,7 +149,7 @@ async function party({ dir, port = 8797, says = null, only = null, size = SIZE, 
       const all = async (state) => {
         await Promise.all(Object.keys(shots).filter((k) => !only || k === only).map(async (k) => {
           await lettersOnly(phones[k]);
-          const tree = clean(await copy(phones[k], { hooks: HOOKS }));
+          const tree = clean(await copy(phones[k], { hooks: HOOKS, cut }));
           stills[k].push(await phones[k].screenshot());
           shots[k].push(tree);
         }));
