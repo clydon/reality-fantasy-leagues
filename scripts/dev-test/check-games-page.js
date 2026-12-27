@@ -194,7 +194,9 @@ const ok = (is, what, saw = "") => (is || bad++, console.log(`${is ? "  ok  " : 
       await page.goBack();
       await page.waitForTimeout(700);
     }
-    await to(ons.find((o) => o[0] !== opens && !o[0].includes("/"))[0]);
+    // (One with a wall of some length: a story has a few kinds and no more.)
+    console.log(`      kinds on each: ${each.map(([n, x]) => `${n} ${x.kinds}`).join(", ")}`);
+    await to(ons.find((o, i) => o[0] !== opens && !o[0].includes("/") && each[i][1].kinds > 5)[0]);
     await page.locator("[data-kind]").nth(5).scrollIntoViewIfNeeded();
     await page.evaluate(() => scrollBy(0, 200));
     await page.waitForTimeout(300);

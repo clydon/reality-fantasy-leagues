@@ -6,7 +6,7 @@
 //
 // Nothing stands grey for long: its place is held only while what there is to draw is on its way. With nothing to draw, or nothing that comes, there's no card and the wall is next. (The same
 // day, of a grey block left under a show nobody had played one on yet: "Then it suddenly stopped loading images.")
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronRight, RotateCcw } from "lucide-react";
 import { m, AnimatePresence } from "@/new/ui/motion";
 import * as Gallery from "@/lib/game/start-gallery/index.js";
@@ -81,7 +81,7 @@ function dealFrom(ids: string[], o: { last: string | null; dealt: string[]; play
 const WAIT_MS = 9000;
 
 /** `mine`: the couch's games, null till they're read. `hear`: told how to deal another while there's another to deal, for the buttons that do; what it gives back is called once there isn't. */
-export function Surprise({ show, couchId, couch, mine, hear, door = "games", tight = false }: { show: HomeShow; couchId: string; couch: number; mine: CouchHub["games"] | null; hear: (deal: () => void) => () => void; /** Where it stands, kept with a game it leads to. */ door?: string | null; /** Under a page's own head and over its tabs: its name smaller and its button straight under it, so both are in the first view. */ tight?: boolean }) {
+export function Surprise({ show, couchId, couch, mine, hear, onKnown, door = "games", tight = false }: { /** There's a card, or there's none to come: what stands under it can be drawn, where it'll stay. */ onKnown?: () => void; show: HomeShow; couchId: string; couch: number; mine: CouchHub["games"] | null; hear: (deal: () => void) => () => void; /** Where it stands, kept with a game it leads to. */ door?: string | null; /** Under a page's own head and over its tabs: its name smaller and its button straight under it, so both are in the first view. */ tight?: boolean }) {
   const seasonId = show.seasonId;
   const { data: list, isLoadingError: noList } = useWhatIfs(seasonId, couchId);
   const data = useShow(seasonId);
@@ -157,6 +157,10 @@ export function Surprise({ show, couchId, couch, mine, hear, door = "games", tig
     const t = setTimeout(() => setNone(true), nothing ? 0 : WAIT_MS);
     return () => clearTimeout(t);
   }, [card, none, nothing]);
+  const known = card || nothing || none;
+  useLayoutEffect(() => {
+    if (known) onKnown?.();
+  }, [known, onKnown]);
   if (nothing || none) return null;
   const art = (
     <>

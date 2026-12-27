@@ -17,7 +17,7 @@ const NFL = "[data-on='football/nfl']";
 const SHOTS = [
   ["open", "s=all"], ["whole", "s=all", "", 1], ["down", "s=all", "scroll:900"], ["one", "s=one"], ["none", "s=none"], ["twelve", "s=twelve"], ["twelve-mid", "s=twelve", "row:1250"], ["twelve-end", "s=twelve", "row:9999"], ["crowd", "s=crowd"], ["nfl", "s=all", NFL], ["nfl-down", "s=all", `${NFL}|scroll:560`],
   ["saved", `s=saved&profile=${encodeURIComponent('{"hideSportsScores":true}')}`, "row:310"], ["behind", "s=behind"], ["watch", "s=watch"], ["alone", "s=alone"], ["noshows", "s=noshows"], ["sport", "s=sport"], ["kind", "s=all", "[data-kind=outlast]"], ["find", "s=all", "type:draft"], ["one-episode", "s=none", "[data-length=next]"],
-  ...["a", "b"].flatMap((t) => [[`top-${t}`, `s=all&top=${t}`], [`top-${t}-off`, `s=off&top=${t}`], [`top-${t}-on`, `s=all&on=3&top=${t}`], [`top-${t}-closed`, `s=saved&closed=1&top=${t}&profile=${encodeURIComponent('{"hideSportsScores":true}')}`]]), ["top-b-ask", "s=all&on=1&top=b", "[data-play-tile]"],
+["off", "s=off"], ["on", "s=all&on=3"], ["new", "s=new"], ["bar", "bar=live"],
 ];
 
 const faults = () => {
@@ -61,7 +61,7 @@ const faults = () => {
   page.on("pageerror", (e) => console.log("  page:", String(e.stack ?? e).slice(0, 500)));
   await page.addInitScript(() => {
     window.__moved = [];
-    new PerformanceObserver((l) => l.getEntries().forEach((e) => e.hadRecentInput || window.__moved.push([Math.round(e.startTime), Math.round(e.value * 1000) / 1000, e.sources?.map((x) => x.node?.nodeName + "." + String(x.node?.className ?? "").slice(0, 30)).slice(0, 2).join()]))).observe({ type: "layout-shift", buffered: true });
+    new PerformanceObserver((l) => l.getEntries().forEach((e) => e.hadRecentInput || window.__moved.push([Math.round(e.startTime), Math.round(e.value * 1000) / 1000, e.sources?.map((x) => x.node?.nodeName + "." + String(x.node?.className ?? "").slice(0, 30) + ` ${["x", "y", "width", "height"].map((k) => `${Math.round(x.previousRect[k])}>${Math.round(x.currentRect[k])}`).join(" ")}`).slice(0, 4).join()]))).observe({ type: "layout-shift", buffered: true });
   });
   const out = path.resolve(arg("out", path.join(root, ".ui-atlas", "games", "shots")));
   fs.mkdirSync(out, { recursive: true });
@@ -72,7 +72,7 @@ const faults = () => {
     for (const [name, q, taps = "", whole] of list) {
       await page.setViewportSize({ width: w, height: h });
       await page.goto(`${s.url}?${q}`, { waitUntil: "load" });
-      await page.waitForSelector("[data-kind]", { timeout: 20000 }).catch(() => console.log(`${name}: no wall came up`));
+      await page.waitForSelector("[data-kind], [data-play-split=live]", { timeout: 20000 }).catch(() => console.log(`${name}: no wall came up`));
       await page.evaluate(() => document.fonts.ready);
       await page.waitForTimeout(900);
       for (const t of taps.split("|").filter(Boolean)) {

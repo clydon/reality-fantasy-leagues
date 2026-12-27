@@ -151,6 +151,10 @@ export function NewGame({ home, hub, couch, ons }: { home: Home; /** What the co
     top.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
   }, []);
   const wall = useRef<HTMLDivElement>(null);
+  // Whether there's a card on this show isn't known at once, and its place is as tall as the phone: with none after all, the wall under it came up all that way. It's read meanwhile, and drawn once it has its place.
+  const [known, setKnown] = useState<string | null>(null);
+  const onKnown = useCallback(() => setKnown(show?.seasonId ?? null), [show?.seasonId]);
+  const waits = !!show && !!couch && known !== show.seasonId;
   return (
     // (Finding one is from the foot, wherever the page is: what it finds is up on the wall.)
     <section ref={top} aria-label="Play something new" data-new-game={on?.id ?? "none"} className="scroll-mt-2" onFocusCapture={(e) => (e.target as Element).matches("[data-find]") && wall.current?.scrollIntoView({ block: "start" })}>
@@ -167,8 +171,8 @@ export function NewGame({ home, hub, couch, ons }: { home: Home; /** What the co
       {on && ons ? (
         <>
           <Posters ons={ons} at={on.id} onPick={pick} />
-          {show && couch && <Surprise key={show.seasonId} show={show} couchId={couch.id} couch={couch.members.length} mine={hub?.games ?? null} hear={hear} />}
-          <div ref={wall} className="mt-2 scroll-mt-3 px-4">{on.league ? <LeagueWall key={on.id} on={on} couch={couch} /> : <Wall key={on.id} seasonId={on.seasonId!} couchId={couchId} shuffle={deals ? shuffle : undefined} />}</div>
+          {show && couch && <Surprise key={show.seasonId} show={show} couchId={couch.id} couch={couch.members.length} mine={hub?.games ?? null} hear={hear} onKnown={onKnown} />}
+          <div ref={wall} className={`mt-2 scroll-mt-3 px-4 ${waits ? "hidden" : ""}`}>{on.league ? <LeagueWall key={on.id} on={on} couch={couch} /> : <Wall key={on.id} seasonId={on.seasonId!} couchId={couchId} shuffle={deals ? shuffle : undefined} />}</div>
         </>
       ) : (
         <Holding>

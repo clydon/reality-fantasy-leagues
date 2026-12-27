@@ -2,8 +2,9 @@
 
 // The Games page with no server up (scripts/dev-test/games-shots.js): the app's own page, on what its routes answered for real seasons (.ui-atlas/games/worlds, wall-world.js's) with a made-up couch and its games over
 // them. Nothing's kept or sent.
-//   ?s=all|one|none|twelve|crowd|saved|behind|watch|alone|noshows|sport|off    who's looking at it
-//   ?s=off   no football this week, nor for months      &on=1|8   that many games on now      &closed=1   no public rooms      &top=a|b   the two ways to Play live (play/live-door.tsx)
+//   ?s=all|one|none|twelve|crowd|saved|behind|watch|alone|noshows|sport|off|new    who's looking at it
+//   ?s=off   no football this week, nor for months      &s=new   somebody brand new: no couch, no show, no sport      &on=1|3   that many games on now
+//   &bar=live   the bar alone, as gameyourshow.com/play has it at its top (ui/play-live.tsx), on now, to come and none
 //   &profile=<json>   what their own settings answer: a score they're saving
 //   &slow=<ms>     what's been played back on a show is said that much later than the rest. Nothing has been here, so there's never a card: check-games-page.js looks at those
 import { useEffect, useState } from "react";
@@ -11,6 +12,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { RaceSeat } from "@/lib/game/game-race";
 import { StartGameSheets } from "../../couch/start-game";
 import type { CouchHub, Home, HomeShow } from "../../data";
+import { PlaySplit } from "../../ui/play-live";
 import { GamesPage } from "../../play/games-page";
 import { SessionProvider } from "../../session";
 import { ToastHost } from "../../ui/toast";
@@ -42,7 +44,7 @@ function world(s: string, w: Record<string, World>, now: number, on: number) {
   const up = (number: number, at: string) => ({ number, airAt: at, runtimeMin: 60, title: null, note: null, live: false });
   const [wed, thu, sun] = [next(3, 20, now), next(4, 21, now), next(0, 13, now)];
   const tonight = new Date(new Date(now).setHours(new Date(now).getHours() + 2, 0, 0, 0)).toISOString();
-  const shows = s === "noshows" || s === "sport" ? [] : [show("survivor", { upNext: up(7, tonight) as never }), show("traitors", { upNext: up(7, thu) as never }), show("challenge", { upNext: up(6, wed) as never, ...(s === "behind" ? { seenThrough: 3 } : { seenThrough: 4 }) }), show("race", { upNext: up(7, wed) as never }), show("crew", { upNext: up(7, thu) as never }), show("bake", {})];
+  const shows = s === "noshows" || s === "sport" || s === "new" ? [] : [show("survivor", { upNext: up(7, tonight) as never }), show("traitors", { upNext: up(7, thu) as never }), show("challenge", { upNext: up(6, wed) as never, ...(s === "behind" ? { seenThrough: 3 } : { seenThrough: 4 }) }), show("race", { upNext: up(7, wed) as never }), show("crew", { upNext: up(7, thu) as never }), show("bake", {})];
   const g = (n: string, key: string, name: string, kind: string, o: Record<string, unknown>) => ({ leagueId: n, seasonId: w[key].seasonId, name, gameName: name, gameType: "x", label: shows.find((x) => x.seasonId === w[key].seasonId)?.show.name ?? "", when: null, artUrl: null, kind, of, through: 6, ended: false, ownPace: false, life: "mid", ...o });
   const crowd = NAMES.map((n, i): [string, number] => [["Rose", "Dev", "James", "Alexandria", "Mo", "Sam", "Kim", "Jo", "Priya", "Theo", "Nell", "Bartholomew"][i], 104 - i * 6]);
   const four = [
@@ -60,8 +62,8 @@ function world(s: string, w: Record<string, World>, now: number, on: number) {
     g("pool", "traitors", "Survival pool", "pool", { chip: "Tied 1st", rank: "T1", fact: "6 episodes survived", race: race([["Sam", 6], ["Rose", 6], ["Dev", 6], ["Mo", 2], ["Kim", 1]]) }),
     g("majority", "survivor", "Read each other", "majority", { chip: "2nd", rank: "2", fact: "2 points behind Kim", race: race([["Kim", 11], ["Sam", 9], ["Rose", 9], ["Dev", 4], ["Mo", 3]]) }),
   ];
-  const sporty = !["alone", "noshows"].includes(s);
-  const list = ({ none: [], watch: [], noshows: [], sport: [], one: four.slice(0, 1), twelve: [...four, ...more] } as Record<string, typeof four>)[s] ?? four;
+  const sporty = !["alone", "noshows", "new"].includes(s);
+  const list = ({ none: [], watch: [], noshows: [], sport: [], new: [], one: four.slice(0, 1), twelve: [...four, ...more] } as Record<string, typeof four>)[s] ?? four;
   const picks = sporty && !["one", "none", "watch", "sport", "off"].includes(s);
   const nfl = { ...show("survivor", {}), seasonId: w.nfl2.seasonId, seasonNumber: null, sportsLeague: NFL, sportsSlate: true, gameNames: { 17: { long: "Week 17", short: "Week 17", tag: "17" } }, seenThrough: null, show: { ...w.survivor.home.shows[0].show, name: "NFL 2026", kind: "sport", terms: { castaway: null, tribe: null, episode: "Week" } }, following: false, games: picks ? [{ leagueId: "pickem", name: "Pick'em · Week 17", gameType: "questions", gameName: "Pick'em", on: { what: "Week 17", when: null }, couchId: "couch", seasonId: w.nfl2.seasonId, groupId: null, yourRole: "member" }] : [] } as unknown as HomeShow;
   const moves = [
@@ -70,7 +72,7 @@ function world(s: string, w: Record<string, World>, now: number, on: number) {
   ];
   const home = {
     ...w.survivor.home, user: { ...w.survivor.home.user, id: "me", name: "Sam", face: "animal:tv" }, moves, couchShows: [], unscheduled: [], plans: [], sports: sporty,
-    couches: [{ ...w.survivor.home.couches[0], id: "couch", name: "The couch", games: [], seasons: [], members: people.map((n, i) => ({ userId: id(n), name: n, role: "member", joinedAt: "2026-01-01", colour: null, picture: null, face: `animal:${FACES[i % FACES.length]}`, watching: [] })) }],
+    couches: s === "new" ? [] : [{ ...w.survivor.home.couches[0], id: "couch", name: "The couch", games: [], seasons: [], members: people.map((n, i) => ({ userId: id(n), name: n, role: "member", joinedAt: "2026-01-01", colour: null, picture: null, face: `animal:${FACES[i % FACES.length]}`, watching: [] })) }],
     shows: [...shows, ...(picks ? [nfl] : [])],
   };
   const done = list.length > 0;
@@ -110,7 +112,7 @@ function answer(url: URL, q: Record<string, string>, w: Record<string, World>, x
     "/api/me/home": x.home, "/api/couches/couch/hub": x.hub, "/api/me/profile": JSON.parse(q.profile ?? "{}"), "/api/me/saved-games": { games: [] }, "/api/catalog": { seasons: x.catalog },
     "/api/sports/mine": { games: [], seasons: [], times: x.pickem ? [{ leagueId: "pickem", league: NFL, live: [], next: x.games[1].at, ended: false, event: null, last: Date.parse(x.games[0].at) < Date.now() ? x.games[0].at : null }] : [] },
     "/api/sports/results": { results: x.pickem ? [x.pickem] : [], games: x.games }, "/api/sports/held": { windows: {}, shown: [] }, "/api/sports/recordings": { recordings: [] },
-    "/api/sports/follow": { leagues: [NFL], teams: [] }, "/api/sports/couch": { teams: [], leagues: [] }, "/api/sports/league/now": x.lnow, "/api/sports/lobbies": { open: !q.closed, games: [] },
+    "/api/sports/follow": { leagues: [NFL], teams: [] }, "/api/sports/couch": { teams: [], leagues: [] }, "/api/sports/league/now": x.lnow, 
     "/api/sports/week": url.searchParams.get("part") === "scores" ? { games: x.games.filter((g) => (url.searchParams.get("events") ?? "").split(",").includes(g.id)) } : x.off ? { days: [], down: [] } : { days: [{ day: x.games[0].day, games: [x.games[0]] }, { day: x.games[1].day, games: x.games.slice(1) }], down: [] },
     "/api/sports/add": { seasonId: w.nfl2.seasonId, name: "NFL 2026", episodes: 18 }, "/api/preview-live": null, "/api/me/pictures": { pictures: [] },
   };
@@ -139,6 +141,13 @@ export function Lab({ q }: { q: Record<string, string> }) {
     });
   }, [q]);
   if (!up) return null;
+  if (q.bar) return (
+    <div className="grid gap-4 p-4">
+      {([["On now", true, ["203731", "0085ca"]], ["Tonight, 8:15 PM", false, ["4f2683", "0076b6"]], ["Tomorrow, 8:15 PM", false, ["002a5c", "115740"]], ["Replays till Sep 9", false, null], [null, false, null]] as const).map(([line, live, c]) => (
+        <PlaySplit key={String(line)} at="live" games={{ href: "/games" }} live={{ line, live, teams: c && [{ color: c[0] }, { color: c[1] }], href: "/play" }} />
+      ))}
+    </div>
+  );
   return (
     <QueryClientProvider client={qc}>
       <SessionProvider me={{ id: "me", name: "Sam", isSuperAdmin: false, viewingAs: null, impersonating: false, impersonatingUntil: null, face: null, hub: null } as never}>
