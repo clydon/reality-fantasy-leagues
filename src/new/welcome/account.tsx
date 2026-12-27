@@ -71,7 +71,7 @@ export function Field({ label, aside, hint, id, end, says, ...input }: Component
         {end && <div className="absolute inset-y-0 right-0">{end}</div>}
       </div>
       {says && (
-        <p id={`${id}-says`} role="alert" data-field-says={id} className="type-sub font-semibold text-live">
+        <p id={`${id}-says`} role="alert" data-field-says={id} className="type-body font-semibold text-live">
           {says}
         </p>
       )}

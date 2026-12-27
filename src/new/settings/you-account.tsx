@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { AtSign, Download, KeyRound, LogOut, Mail, Monitor, Send, Smartphone, User } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
+import { asTyped } from "@/lib/usernames";
 import { useInstallPrompt } from "@/lib/use-install-prompt";
 import type { Profile } from "../data";
 import { paths } from "../routes";
@@ -58,7 +59,7 @@ export function AccountPage({ page, p, onEdit }: { page: Page; p: Profile | unde
   return (
     <YouPage page={page} title="Account">
       <Rows data="sign-in">
-        {p?.account.username && <ValueRow data="name" icon={User} title="You sign in as" value={p.account.username} onClick={onEdit} />}
+        {p?.account.username && <ValueRow data="name" icon={User} title="You sign in as" value={asTyped(p.account.username, p.name)} onClick={onEdit} />}
         {/* Where a new password's sent, so one that was never confirmed says so: it may have a slip in it. */}
         {p && (
           <ValueRow
@@ -114,7 +115,7 @@ export function AccountPage({ page, p, onEdit }: { page: Page; p: Profile | unde
       )}
 
       <PasswordSheet open={sheet === "password"} onOpenChange={(o) => !o && setSheet(null)} />
-      <FirstPasswordSheet open={sheet === "first"} onOpenChange={(o) => !o && setSheet(null)} username={p?.account.username ?? null} onSaved={() => void qc.invalidateQueries({ queryKey: PROFILE })} />
+      <FirstPasswordSheet open={sheet === "first"} onOpenChange={(o) => !o && setSheet(null)} username={p?.account.username ? asTyped(p.account.username, p.name) : null} onSaved={() => void qc.invalidateQueries({ queryKey: PROFILE })} />
       <EmailSheet open={sheet === "email"} onOpenChange={(o) => !o && setSheet(null)} email={p?.account.email ?? null} confirmed={!!p?.account.emailConfirmed} onSaved={() => void qc.invalidateQueries({ queryKey: PROFILE })} />
       <InstallSheet open={sheet === "install"} onOpenChange={(o) => !o && setSheet(null)} />
     </YouPage>

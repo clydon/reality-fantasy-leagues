@@ -6,6 +6,9 @@ export const USERNAME_RULE = "A name is 3 to 30 letters, numbers, underscores or
 /** A name, already trimmed and lower-cased, that sign-up would take (taken or not). */
 export const isUsername = (n: string) => /^[a-z0-9_.]{3,30}$/.test(n);
 
+/** A username as they typed it: it's kept in lower case, and one that comes back to somebody in small letters isn't quite the one they chose. */
+export const asTyped = (username: string, name: string | null | undefined): string => (name?.toLowerCase() === username.toLowerCase() ? name : username);
+
 /** The least and the most a new one can be. The most is a name's (server/person-name.ts MAX_NAME), since it's the name friends see, too. */
 export const USERNAME_SHORTEST = 3;
 export const USERNAME_LONGEST = 15;
@@ -21,7 +24,7 @@ export function usernameFrom(raw: string, most = USERNAME_LONGEST, lost = false)
   const plain = raw
     .trim()
     .replace(/^@+/, "")
-    .replace(/@.*$/s, "")
+    .replace(/@[^]*$/, "")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^\x00-\x7f]/g, (c) => PLAIN[c] ?? c);

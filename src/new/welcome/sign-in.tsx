@@ -107,7 +107,7 @@ export function SignInScreen({ way, next, error, forgot: asking = false }: { way
               id="signin-identifier"
               label="Username or email"
               value={identifier}
-              onChange={(e) => (setIdentifier(e.target.value), setRefused(false))}
+              onChange={(e) => (setIdentifier(e.target.value), setRefused(false), setProblem(null))}
               autoComplete="username"
               autoCapitalize="none"
               spellCheck={false}
@@ -119,7 +119,7 @@ export function SignInScreen({ way, next, error, forgot: asking = false }: { way
               label="Password"
               busy={busy}
               value={password}
-              onChange={(e) => (setPassword(e.target.value), setRefused(false))}
+              onChange={(e) => (setPassword(e.target.value), setRefused(false), setProblem(null))}
               autoComplete="current-password"
               required
               {...invalid}
@@ -131,10 +131,10 @@ export function SignInScreen({ way, next, error, forgot: asking = false }: { way
             />
             {problem && (
               <div data-refused={refused || undefined}>
-                <p id="signin-error" role="alert" className="text-body-small font-semibold text-live">
+                <p id="signin-error" role="alert" className="type-body font-semibold text-live">
                   {problem}
                 </p>
-                {refused && <p className="mt-1 text-body-small text-muted-foreground">Tap Show to check what you typed.</p>}
+                {refused && <p className="mt-1 type-body text-muted-foreground">Tap Show to check what you typed.</p>}
               </div>
             )}
             {refused && (

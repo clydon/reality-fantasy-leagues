@@ -69,7 +69,7 @@ export function UsernameField({ value, onValue, check, no, pressed }: { value: s
         aria-invalid={wrong || undefined}
         aria-describedby="you-name-hint"
       />
-      <div id="you-name-hint" aria-live="polite" data-you-hint={no ? "refused" : taken ? "taken" : wrong ? "short" : (lost ?? "")} className="mt-1.5 flex min-h-[22px] flex-wrap items-center gap-x-2.5 type-sub text-muted-foreground">
+      <div id="you-name-hint" aria-live="polite" data-you-hint={no ? "refused" : taken ? "taken" : wrong ? "short" : (lost ?? "")} className="mt-1.5 flex min-h-[24px] flex-wrap items-center gap-x-2.5 type-body text-muted-foreground">
         {wrong ? <span className="font-semibold text-live">{no ?? (taken ? "Somebody has that." : `${USERNAME_SHORTEST} letters or more.`)}</span> : lost === "email" ? "A name here, not your email." : lost === "letters" ? "Letters A to Z, and numbers." : lost === "long" ? "That’s as long as it can be." : "You sign in with it, too."}
         {other && (
           <button

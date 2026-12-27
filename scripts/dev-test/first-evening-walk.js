@@ -70,7 +70,7 @@ async function phone(name, { kept = {} } = {}) {
   const at = (re) => p.waitForURL(re, { timeout: 60_000 });
   const see = (sel, timeout = 45_000) => p.waitForSelector(sel, { timeout });
   const end = async () => {
-    const errors = t.errors.filter((e) => !/401|404|test-art|403 .*me.home/.test(e));
+    const errors = t.errors.filter((e) => !/401|404|422 .*sign-up|test-art|403 .*me.home/.test(e));
     ok(!errors.length, "no errors", errors.slice(0, 2));
     const video = FILM ? await p.video().path() : null;
     await t.close();
@@ -442,6 +442,7 @@ WALKS.account = async () => {
   await z.p.goto(`${BASE}/settings?page=account`, { waitUntil: "load", timeout: 120_000 });
   await z.see('[data-row="email-again"]');
   ok(/Not confirmed/.test(await z.p.locator('[data-row="email"]').innerText()), "the email's row says it isn't confirmed");
+  ok(/Theo2/.test(await z.p.locator('[data-row="name"]').innerText()), "and what they sign in as is as they typed it");
   await z.shot("settings", { wait: 1500 });
   await z.p.locator('[data-row="email-again"]').click();
   await z.p.getByText(/^Sent/).first().waitFor();

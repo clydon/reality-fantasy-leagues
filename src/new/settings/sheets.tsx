@@ -235,7 +235,7 @@ export function PasswordSheet({ open, onOpenChange }: { open: boolean; onOpenCha
             {error}
           </p>
         )}
-        <Btn type="submit" tone="ink" wide disabled={busy || !current || !next || !again}>
+        <Btn type="submit" tone="ink" wide disabled={busy || !current || !made.value}>
           {busy ? "Saving…" : "Change password"}
         </Btn>
       </form>

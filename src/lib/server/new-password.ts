@@ -1,5 +1,6 @@
 import { auth } from "@/lib/auth";
 import { realEmail } from "@/lib/no-email";
+import { asTyped } from "@/lib/usernames";
 import { HttpError, pool } from "./db";
 
 // Setting a new password from an emailed link (the page: welcome/password.tsx). Better Auth makes the link's token, keeps it an hour and takes it
@@ -25,7 +26,7 @@ export async function resetLink(token: string | null): Promise<ResetLink | null>
   const v = await verificationOf(token);
   const user = v && ((await v.adapter.findUserById(v.userId)) as { name: string; email: string; username?: string | null } | null);
   if (!user) return null;
-  return { name: user.name, signIn: user.username || realEmail(user.email) || user.name };
+  return { name: user.name, signIn: (user.username && asTyped(user.username, user.name)) || realEmail(user.email) || user.name };
 }
 
 export const GONE = "That link has been used, or it’s over an hour old.";
