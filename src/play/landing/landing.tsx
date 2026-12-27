@@ -151,7 +151,7 @@ export function DoorPage(all: DoorProps) {
   const here = !!p.here;
   const shows = useShows();
   return (
-    <main data-door={p.look && "found" in p.look ? "found" : "code"} data-offer={openTo(p) ? "lobbies" : p.offer ? (p.offer.lead?.mode ?? "back") : "looking"} className="relative isolate min-h-[100svh] overflow-x-clip text-white">
+    <main data-door={p.look && taken(p) ? "found" : "code"} data-offer={openTo(p) ? "lobbies" : p.offer ? (p.offer.lead?.mode ?? "back") : "looking"} className="relative isolate min-h-[100svh] overflow-x-clip text-white">
       <div className="relative isolate overflow-hidden">
         <Ground league={on.league} />
         <div className="relative z-30">

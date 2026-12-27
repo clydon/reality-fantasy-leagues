@@ -14,7 +14,7 @@ import { End } from "./end";
 import { scoreboard } from "./espn";
 import { Game, Landing } from "./game";
 import { KEPT, kept, keptCard } from "./kept";
-import { lastGame, lastRoom, lobbyFor, newKey, wasInTonight, wasIn, played, readGame, readMe, writeMe, writeNamed, writeRoom, type Me } from "./keep";
+import { lastGame, lastRoom, lobbyFor, lobbyWith, newKey, wasInTonight, wasIn, played, readGame, readMe, writeMe, writeNamed, writeRoom, type Me } from "./keep";
 import { anyone } from "./me";
 import { BASE } from "./base";
 import "./came-from";
@@ -22,11 +22,11 @@ import { isOver, readNight, sendWaiting } from "../lib/party";
 import type { Back } from "../lib/rejoin";
 import { useBacks } from "../new/ui/rejoin";
 import { useHere, useLastNight } from "./here";
-import { nobodyYet, WhoGoes } from "./who";
+import { nobodyYet, WhoGoes, type Into } from "./who";
 import { Bar } from "./parts";
 import { MeContext } from "./pet";
 import { LEAGUE } from "./sports";
-import { openRoom, tidy, type Lobbies } from "./room/link";
+import { faceOf, openRoom, tidy, type FoundOpen, type Lobbies } from "./room/link";
 import { useGame } from "./use-game";
 
 /** A room's own screens: fetched when there's one to be in. One that isn't there any more is a page from before a release: it's opened again, once. */
@@ -136,10 +136,12 @@ const lettersIn = () => /^\/([b-df-hj-np-rtwxz]{4})$/i.exec(location.pathname)?.
  *  With the rooms shut there's nothing to start, and #start is the door. */
 const wayIn = () => /^#(bots|start)$/.exec(location.hash)?.[1] ?? null;
 /** Where somebody is with rooms: at the door, starting one, or in one. */
-type Where = { at: "door"; /** The room just left. */ left?: string } | { at: "start" } | { at: "room"; code: string } | { at: "lobby"; event: string } | { /** A room of their own for one game. */ at: "this"; event: string };
-const whereIn = (): Where => ((s) => (s?.room ? { at: "room", code: s.room } : s?.start ? { at: "start" } : lobbyIn() ? { at: "lobby", event: lobbyIn()! } : thisIn() ? { at: "this", event: thisIn()! } : { at: "door" }))(history.state as { room?: string; start?: boolean } | null);
+type Where = { at: "door"; /** The room just left. */ left?: string } | { at: "start" } | { at: "room"; code: string } | { at: "lobby"; event: string; /** By its letters: that very one, and what they found. */ letters?: string; found?: FoundOpen } | { /** A room of their own for one game. */ at: "this"; event: string };
+const whereIn = (): Where => ((s) => (s?.room ? { at: "room", code: s.room } : s?.start ? { at: "start" } : s?.letters && s.event ? { at: "lobby", event: s.event, letters: s.letters } : lobbyIn() ? { at: "lobby", event: lobbyIn()! } : thisIn() ? { at: "this", event: thisIn()! } : { at: "door" }))(history.state as { room?: string; start?: boolean; letters?: string; event?: string } | null);
 /** A game's public lobby, in the address: /play#join-401873137 is straight into it, and a reload's the same seat. */
 const lobbyIn = () => /^#join-(\d{6,12})$/.exec(location.hash)?.[1] ?? null;
+/** Whether this phone has a place in the one they're on their way to. */
+const placeIn = (to: { event: string; letters?: string }) => !!(to.letters ? lobbyWith(to.letters, Date.now()) : lobbyFor(to.event, Date.now()));
 /** A private room for one game, in the address: /play#start-401873137 is back in the one this phone has open for it, or a new one (room/start-this.tsx). */
 const thisIn = () => /^#start-(\d{6,12})$/.exec(location.hash)?.[1] ?? null;
 /** Straight back into a room this phone's been in, in the address: /play#back-KQRM is the app's Rejoin (lib/rejoin.ts). Anybody else's phone is at the door. */
@@ -169,7 +171,7 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
       const back = backIn();
       if (back) history.replaceState({ room: back }, "", `/${back}`);
       const to = whereIn();
-      setAsking(((to.at === "lobby" && !lobbyFor(to.event, Date.now())) || to.at === "start") && nobodyYet());
+      setAsking(((to.at === "lobby" && !placeIn(to)) || to.at === "start") && nobodyYet());
       // Back, out of a room: its letters are still in the door, so one tap is back in.
       setWhere((from) => (from.at === "room" && to.at === "door" ? { at: "door", left: from.code } : to));
     };
@@ -198,7 +200,7 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
   const [asks, setAsks] = useState(0);
   const askAgain = useCallback(() => setAsks((n) => n + 1), []);
   const list = useList(ready && !event && where.at !== "room" && !(where.at === "lobby" && card?.event === where.event), asks);
-  const lobbies = useLobbies(rooms, ready && !event && where.at === "door");
+  const lobbies = useLobbies(rooms, ready && !event && (where.at === "door" || (where.at === "lobby" && asking)));
   const onMe = (m: Me) => {
     setMe(m);
     writeMe(m);
@@ -241,6 +243,18 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
       scrollTo(0, 0);
     },
     [enter]
+  );
+  /** The same by its letters: gameyourshow.com/KQRM is its address, as a private room's is. `instead`: it was opened there, so there's no door behind it. */
+  const joinOpen = useCallback(
+    (found: FoundOpen, instead = false) => {
+      if (me) writeMe(me);
+      const to = { event: found.game.event, letters: found.code };
+      setAsking(!found.over && !placeIn(to) && nobodyYet());
+      history[instead ? "replaceState" : "pushState"]({ ...(!instead && { lobby: true }), ...to }, "", `/${found.code}`);
+      setWhere({ at: "lobby", ...to, found });
+      scrollTo(0, 0);
+    },
+    [me]
   );
   const toStart = useCallback((instead = false) => {
     setAsking(nobodyYet());
@@ -302,13 +316,29 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
         ) : !rooms ? (
           <Shut me={me} here={!!here} onMe={onMe} list={list} offer={offer} onPlay={play} />
         ) : asking && (where.at === "lobby" || where.at === "start") ? (
-          <WhoGoes me={me} onMe={onMe} teams={where.at === "lobby" ? cardGame(card, list, where.event)?.teams : undefined} title={where.at === "lobby" ? "Join" : "Start a private room"} onGo={() => setAsking(false)} onBack={() => (history.state?.lobby || history.state?.start ? history.back() : toDoor())} />
+          <WhoGoes
+            me={me}
+            onMe={onMe}
+            title={where.at === "lobby" ? "Join" : "Start a private room"}
+            into={where.at === "lobby" ? intoLobby(where, card, list, lobbies) : null}
+            line={where.at === "lobby" && where.found?.full ? "That one’s full: another for the same game" : undefined}
+            onGo={() => {
+              // Full by its letters: into whichever the page puts them in, and not to a page that says it's full first.
+              if (where.at === "lobby" && where.found?.full) {
+                history.replaceState({ lobby: true }, "", `${DOOR}#join-${where.event}`);
+                setWhere({ at: "lobby", event: where.event, found: where.found });
+              }
+              setAsking(false);
+            }}
+            onOver={() => toDoor()}
+            onBack={() => (history.state?.lobby || history.state?.start ? history.back() : toDoor())}
+          />
         ) : (
           <Suspense fallback={<div className="min-h-[100svh]" />}>
             {where.at === "room" ? (
               <RoomPage key={where.code} base={rooms} code={where.code} me={me} onMe={onMe} onDoor={toDoor} onAlone={(e, mode) => (toDoor(), play({ event: e, mode, teams: [], starts: 0, when: "" }))} />
             ) : where.at === "lobby" ? (
-              <JoinIn key={where.event} base={rooms} event={where.event} game={cardGame(card, list, where.event)} none={!!list && !list.yet && !cardGame(card, list, where.event)} me={me} onMe={onMe} onDoor={toDoor} onParty={() => toStart(true)} onAlone={(e, mode) => (toDoor(), play({ event: e, mode, teams: [], starts: 0, when: "" }))} />
+              <JoinIn key={where.letters ?? where.event} letters={where.letters} found={where.found} base={rooms} event={where.event} game={cardGame(card, list, where.event)} none={!!list && !list.yet && !cardGame(card, list, where.event)} me={me} onMe={onMe} onDoor={toDoor} onParty={() => toStart(true)} onAlone={(e, mode) => (toDoor(), play({ event: e, mode, teams: [], starts: 0, when: "" }))} />
             ) : where.at === "this" ? (
               <StartThis key={where.event} base={rooms} event={where.event} game={cardGame(card, list, where.event)} none={!!list && !list.yet && !cardGame(card, list, where.event)} me={me} here={!!here} onMe={onMe} onAgain={askAgain} onRoom={(code) => enter(code, true)} onDoor={toDoor} onAnother={() => toStart(true)} onAlone={(e) => (toDoor(), play({ event: e, mode: "live", teams: [], starts: 0, when: "" }))} />
             ) : where.at === "start" ? (
@@ -329,6 +359,7 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
                 onPlay={play}
                 onJoin={enter}
                 onBack={rejoin}
+                onOpen={joinOpen}
                 onStart={() => {
                   if (me) writeMe(me);
                   toStart();
@@ -342,11 +373,19 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
   );
 }
 
+/** What somebody new's told of the public room they're on their way into: ESPN's word on the game, and the rooms' on who's there. */
+function intoLobby(to: { event: string; found?: FoundOpen }, card: Card | null, list: List | null, lobbies: Lobbies | null): Into {
+  const c = cardOf(card, list, to.event);
+  const over = !!list && !list.yet && !c;
+  const is = lobbies?.on ? (lobbies.games[to.event] ?? { n: 0, faces: [] }) : null;
+  return { card: c ?? (over ? (list.back.find((x) => x.event === to.event) ?? null) : null), game: to.found?.game, here: to.found?.here ?? is?.n, faces: to.found?.faces ?? is?.faces, over };
+}
 /** The game somebody's joining, from the card they tapped or, opened by its address, ESPN's list. */
 function cardGame(card: Card | null, list: List | null, event: string) {
-  const c = card?.event === event ? card : [...(list?.live ?? []), ...(list?.next ?? [])].find((x) => x.event === event);
+  const c = cardOf(card, list, event);
   return c ? gameOf(c) : null;
 }
+const cardOf = (card: Card | null, list: List | null, event: string) => (card?.event === event ? card : ([...(list?.live ?? []), ...(list?.next ?? [])].find((x) => x.event === event) ?? null));
 
 const never = () => {};
 /** The door with the rooms shut: playing alone, and not a word about a friend. */
@@ -355,7 +394,7 @@ function Shut(p: { me: Me | null; here: boolean; onMe: (m: Me) => void; list: Li
 }
 
 /** The door with the code first. */
-function Coded({ base, ready, here, left, me, onMe, list, offer, lobbies, tonight, onLobby, onPlay, onJoin, onBack, onStart }: { onBack: (b: Back) => void; /** Null while they're being asked about. */ lobbies: Lobbies | null; /** The games there's a lobby to be had for. */ tonight: Card[] | null; onLobby: (c: Card) => void; base: string; /** It's the door they're at: it's drawn first wherever they're going. */ ready: boolean; /** Whoever's signed in. */ here: string | null; /** The room they've just come out of. */ left?: string; me: Me | null; onMe: (m: Me) => void; list: List | null; offer: Offer | null; onPlay: (c: Card) => void; /** `instead`: in the door's own place, so Back isn't the door again. */ onJoin: (code: string, instead?: boolean) => void; onStart: () => void }) {
+function Coded({ base, ready, here, left, me, onMe, list, offer, lobbies, tonight, onLobby, onPlay, onJoin, onOpen, onBack, onStart }: { onBack: (b: Back) => void; /** The same for a public lobby, by its letters. */ onOpen: (found: FoundOpen, instead?: boolean) => void; /** Null while they're being asked about. */ lobbies: Lobbies | null; /** The games there's a lobby to be had for. */ tonight: Card[] | null; onLobby: (c: Card) => void; base: string; /** It's the door they're at: it's drawn first wherever they're going. */ ready: boolean; /** Whoever's signed in. */ here: string | null; /** The room they've just come out of. */ left?: string; me: Me | null; onMe: (m: Me) => void; list: List | null; offer: Offer | null; onPlay: (c: Card) => void; /** `instead`: in the door's own place, so Back isn't the door again. */ onJoin: (code: string, instead?: boolean) => void; onStart: () => void }) {
   const { code, setCode, back, look } = useCode(base);
   const backs = useBacks();
   useEffect(() => {
@@ -377,7 +416,46 @@ function Coded({ base, ready, here, left, me, onMe, list, offer, lobbies, tonigh
     if (!left && look && "why" in look && look.why === "none" && wasInTonight(tidy(code), Date.now())) onJoin(tidy(code), !!lettersIn());
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as it's known
   }, [look]);
+  // A public lobby's letters in the address are a friend's link to where they are: straight in. Typed, there's what they are, and a tap.
+  const open = look && "open" in look ? look.open : null;
+  useEffect(() => {
+    if (!left && open && open.code === lettersIn()) onOpen(open, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as it's known
+  }, [open]);
   const last = useLastNight(here);
+  // A friends' room opened by its own address: whose it is, which game and what there is to do, before anything else (who.tsx). Whoever's been in it has the door, with a tap back to their place; and
+  // letters that find nobody are the door's to say.
+  const [linked, setLinked] = useState(true);
+  const theirs = look && "found" in look ? look.found : null;
+  const join = () => {
+    writeNamed();
+    if (me) writeMe(me);
+    if (open) return onOpen(open);
+    // Which game it's on, for whoever finds it full.
+    if (theirs) writeRoom(code, { game: theirs.game, host: theirs.host.name });
+    onJoin(tidy(code), linked && !!lettersIn());
+  };
+  if (ready && linked && !left && lettersIn() && !wasIn(lettersIn()) && (!look || theirs || open)) {
+    const shut = theirs?.door === "no";
+    return (
+      <WhoGoes
+        me={me}
+        onMe={onMe}
+        title={shut ? "Not just now" : "Join"}
+        finding={!theirs}
+        letters={theirs?.code}
+        off={shut}
+        line={!theirs ? undefined : shut ? "They aren’t letting new people in. Give them a shout" : theirs.full ? "It’s full, so on your own: the same questions" : theirs.door === "ask" ? `Asks ${theirs.host.name} first` : undefined}
+        into={{ card: theirs && list ? cardOf(null, list, theirs.game.event) : null, game: theirs?.game, here: theirs?.here, ...(theirs && { host: { name: theirs.host.name, face: faceOf(theirs.host), colour: theirs.host.colour } }) }}
+        onGo={join}
+        onBack={() => {
+          history.replaceState(null, "", DOOR);
+          setLinked(false);
+          setCode("");
+        }}
+      />
+    );
+  }
   return (
     <DoorPage
       rooms
@@ -385,7 +463,7 @@ function Coded({ base, ready, here, left, me, onMe, list, offer, lobbies, tonigh
       here={!!here}
       backs={backs.filter((b) => b.id !== tidy(code))}
       onBack={onBack}
-      last={last && !backs.some((b) => b.id === last.letters) && { teams: last.teams.map((t) => t[0]).join(" at "), open: () => onJoin(last.letters) }}
+      last={last && !backs.some((b) => b.id === last.letters) ? { teams: last.teams.map((t) => t[0]).join(" at "), open: () => onJoin(last.letters) } : null}
       onMe={onMe}
       list={list}
       offer={offer}
@@ -398,13 +476,7 @@ function Coded({ base, ready, here, left, me, onMe, list, offer, lobbies, tonigh
       onCode={setCode}
       look={look}
       onStart={onStart}
-      onJoin={() => {
-        writeNamed();
-        if (me) writeMe(me);
-        // Which game it's on, for whoever finds it full.
-        if (look && "found" in look) writeRoom(code, { game: look.found.game, host: look.found.host.name });
-        onJoin(tidy(code));
-      }}
+      onJoin={join}
     />
   );
 }

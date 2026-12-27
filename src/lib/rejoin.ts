@@ -67,7 +67,9 @@ export function backs(now = Date.now()): Back[] {
     const room = `${whose} room`;
     return [{ id, event: g.event, open: !!k.open, teams: g.teams, title: k.open ? "Rejoin the lobby" : `Rejoin ${room}`, what: k.open ? "Public lobby" : room.charAt(0).toUpperCase() + room.slice(1), href: k.open ? `/play#join-${g.event}` : `/play#back-${id}`, at: k.at }];
   });
-  return all.sort((a, b) => b.at - a.at).slice(0, MOST);
+  // Two lobbies of one game (a friend's letters, from inside another) are one to go back to, the last they were in: that's where its address goes (keep.ts lobbyFor).
+  const seen = new Set<string>();
+  return all.sort((a, b) => b.at - a.at).filter((b) => !b.open || (!seen.has(b.event) && !!seen.add(b.event))).slice(0, MOST);
 }
 
 /** They may have changed: this page is come back to, as the browser kept it or from behind another app, or another tab's been in one. */
