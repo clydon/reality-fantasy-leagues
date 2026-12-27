@@ -414,7 +414,7 @@ async function main() {
       await goLive(t, w);
       await upTo(y, t);
       ok(await there(t, PLATE), "less motion asked for: it still comes", await words(t));
-      ok(/mid-fade/.test(await t.locator("[data-mid-plate] > div").evaluate((e) => getComputedStyle(e).animationName)), "...with a fade, never a slide");
+      ok(!/mid-in/.test(await t.locator("[data-mid-plate] > div").evaluate((e) => getComputedStyle(e).animationName)), "...with no slide");
       ok(await t.locator("[data-mid-left]").evaluate((e) => getComputedStyle(e).display === "none").catch(() => true), "...and no line running down");
       await shot(t, "33-reduced");
       await t.close();

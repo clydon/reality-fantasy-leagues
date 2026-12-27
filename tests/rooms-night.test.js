@@ -211,6 +211,7 @@ test("live: the room's questions are the app's, opened as a second phone sees th
   const asks = tapsOf(n, (p, q, since) => since > 5_000 && { answer: Object.keys(q.odds)[p === mo ? 1 : 0] });
   let last = null;
   let early = 0;
+  let landed = 0;
   const shownAt = new Map();
   n.run(5 * 3_600_000, () => {
     const facts = feed();
@@ -223,9 +224,12 @@ test("live: the room's questions are the app's, opened as a second phone sees th
     if (bea.game.plays.length && t && n.now - t < BEHIND * 1000 - 200) early++;
     const up = bea.game.current;
     if (up && !bea.game.plays.some((p) => p.id === up.q.id)) early++;
+    // Nor anybody's answer before that moment's been on her own television.
+    if (bea.game.up?.phase === "mine") for (const x of bea.game.landed(n.now)) (landed++, n.now < bea.s.calls.find((c) => c.id === up.q.id && [...(c.said ?? []), ...(c.yet ?? [])].some((y) => y.who === x.who)).t + BEHIND * 1000 && early++, x.t + BEHIND * 1000 > n.now && early++);
     return ![sam, mo, bea].every((p) => p.game.finished);
   }, 500);
   assert.equal(early, 0, "nothing's early on the one behind");
+  assert.ok(landed > 0, "and her friends' do land on hers");
   assert.ok([sam, mo, bea].every((p) => p.game.finished), "it ends");
   assert.ok(sam.s.calls.length >= 8, `${sam.s.calls.length} questions`);
   const answered = (p) => sam.s.calls.filter((c) => c.said.some((x) => x.who === p.s.me)).length;
@@ -759,6 +763,37 @@ test("dead-zone, on the phones: in the dark it shuts on time, counts when it's b
   back();
   n.run(20 * 60_000, () => !mo.game.finished);
   assert.deepEqual(table(mo, n), table(sam, n));
+});
+
+test("the table: a friend's chip lands as it's put down once yours is on it, goes across if it's changed, and what it did is in nobody's points till the chips are home", () => {
+  const n = night({ mode: "back", now: 1_800_000_000_000 });
+  const { facts, averages } = KEPT;
+  const [sam, mo, kit] = [n.phone("Sam"), n.phone("Mo"), n.phone("Kit")];
+  for (const p of [sam, mo, kit]) n.play(p, facts, averages);
+  sam.send({ k: "start", ...listOf(facts, averages) });
+  n.run(60_000, () => [sam, mo, kit].some((p) => p.game.up?.phase !== "ask"));
+  const [yes, no] = Object.keys(sam.game.current.q.odds);
+  const on = (p) => p.game.landed(n.now).map((x) => [x.name, x.answer, x.bet]);
+  mo.game.choose(yes, n.now);
+  n.run(800);
+  assert.deepEqual([on(sam), sam.game.inAlready(n.now).map((x) => x.name)], [[], ["Mo"]], "that he's in, and not where, till yours is");
+  sam.game.choose(no, n.now);
+  n.run(800);
+  assert.deepEqual([on(sam), on(mo)], [[["Mo", yes, 20]], [["Sam", no, 20]]]);
+  mo.game.size(40, n.now);
+  mo.game.choose(no, n.now);
+  n.run(800);
+  assert.deepEqual(on(sam), [["Mo", no, 40]], "changed, it's across");
+  assert.ok(!sam.s.calls[0].shut && sam.game.up.phase === "mine", "and it's all still open");
+  const bank = (p) => p.game.table(n.now).map((r) => r.bank);
+  const asks = tapsOf(n, (_, q) => ({ answer: Object.keys(q.odds)[0] }));
+  n.run(20 * 60_000, () => (asks(), sam.game.up?.phase !== "result"));
+  const was = bank(sam);
+  assert.ok(was.every((x) => x === START), "it's being told, and nobody's points have moved");
+  assert.ok(sam.game.betOn(sam.game.current, n.now).came, "though the card knows what it did");
+  const t = n.now;
+  n.run(6_000, () => bank(sam).every((x) => x === START));
+  assert.ok(n.now - t > 2_000 && n.now - t < 2_900, `they have ${n.now - t} ms later`);
 });
 
 test("what somebody types waits for your television, unless they're as far behind as you are", () => {

@@ -26,7 +26,7 @@ export interface TableAnswer {
   label: string;
   /** How likely, in whole percent; null where nobody's said. */
   pc: number | null;
-  team?: { id: string; abbr: string; color: string } | null;
+  team?: { id: string; abbr?: string | null; color?: string | null } | null;
   /** A player's picture. */
   photo?: string | null;
   /** Told, his number. */
@@ -228,7 +228,7 @@ export function Table(p: TableProps) {
                     ))}
               </span>
               {phase === "ask" && p.onSkip && (
-                <button type="button" data-skip-ask onClick={p.onSkip} className="nd-press h-11 flex-none rounded-[3px] px-3 text-row font-bold text-plate-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground">
+                <button type="button" data-skip-ask data-mid-away onClick={p.onSkip} className="nd-press h-11 flex-none rounded-[3px] px-3 text-row font-bold text-plate-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground">
                   Skip
                 </button>
               )}
