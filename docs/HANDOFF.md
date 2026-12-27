@@ -17,9 +17,11 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = release 5.44, 63776ab5d, December 27, 2026, 2:58 PM ET)
+## Live (production = release 5.45, 19fbe7a55, December 27, 2026, 3:16 PM ET)
 
 Newest first. The plan or archive section named holds the detail.
+- **Making an account, for somebody in their seventies on their own: live since 5.45, December 27** (branch `username`; `src/new/welcome/you.tsx`, `username-field.tsx`, `email-field.tsx`). The user: "I feel like name confuses people on signup, it should be username"; "password creation confirmation and reveal". One name, what friends see and what you sign in with. The password shows as it's made; hidden, it's asked for twice. A slip in an email is asked about ("gmail.com?"). A sign-in that's refused leads to a new password, sent to the email they typed. Settings and the desk say when an email isn't confirmed, and it can be put right.
+  - *To know:* Google comes first on both pages the day its keys are in.
 - **A minute to answer, a call the game spoils called off, and the count to the next: live in rooms and alone since 5.44, December 27** (branch `calls-minute`; a couch's own follows). The user: "we need some extra time to answer. A minute is probably fine. If something in the game causes the call to be invalid it should be closed, refunded and a new one created"; "if there was an in game countdown for the next lobby prediction that could be nice".
   - *To know:* an answer tapped after the snap that changes it comes back, by the snap's own time and how far behind that person's TV is. Over 2025's 272 games 90% of calls had their whole minute. The count is to the earliest it can come (ten minutes after one, about twelve a game, the user's), then "At a break".
 - **Public lobbies have letters, and who came in is said: live since 5.44, December 27** (branch `lobby-codes`). The user: "public lobbies should have codes too"; "We will allow the lobby capacity to grow up to double only if they join by code"; "a line in the chat should ... just say 'userxyz joined'". gameyourshow.com/LETTERS is straight into that lobby.
