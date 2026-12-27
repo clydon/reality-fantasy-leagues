@@ -618,7 +618,7 @@ export async function syncSeasonLeagues(seasonId: string, actorUserId: string | 
       ORDER BY l.name`,
     [seasonId]
   );
-  // "Will we see it?" (story-record.ts): what an episode's results answer by themselves, and what they've changed their mind about, before any game's told.
+  // "What happens next?" (story-record.ts): what an episode's results answer by themselves, and what they've changed their mind about, before any game's told.
   try {
     await (await import("./story-record")).settleSeason(seasonId);
   } catch (e) {

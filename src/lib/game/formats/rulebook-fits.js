@@ -101,7 +101,7 @@ function noFitLine(games, blocks, show) {
   const out = games.filter((g) => !g.fits).map((g) => g.key);
   if (!out.length) return null;
   const name = show || 'this show';
-  // (A story has games of its own: "Will we see it?" and the rest. What doesn't fit it isn't news.)
+  // (A story has games of its own: "What happens next?" and the rest. What doesn't fit it isn't news.)
   if (isStory(blocks)) return null;
   if (kind === 'talk') return `Drafts need a cast that scores week to week. ${name}'s games are one show at a time, all season.`;
   const knock = out.filter((k) => k === 'survivalPool' || k === 'outlast');

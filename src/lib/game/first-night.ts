@@ -18,7 +18,7 @@ export function asksWords(draft: LeagueState): string | null {
   if (each.some((q) => q.answer === "confidence")) return "rank who goes home";
   if (each.length === 1 && each[0].answer === "trivia") return "trivia on each episode";
   const sport = ofSport(draft);
-  // (An episode's yes or no's are five: docs/PLAN-story-games.md.)
+  // (An episode's questions are five: docs/PLAN-story-games.md.)
   const n = each.reduce((k, q) => k + (q.answer === "see" ? 5 : 1), 0);
   if (each.length) return `${n} ${n === 1 ? "question" : "questions"} ${sport ? "a week" : "an episode"}`;
   const pieces = StateLogic.piecesOf(draft);

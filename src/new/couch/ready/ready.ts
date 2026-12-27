@@ -1,5 +1,6 @@
 import type * as GalleryModule from "@/lib/game/start-gallery/index.js";
 import type { Base, PageFacts, Spec } from "@/lib/game/start-gallery/index.js";
+import type { StoryAhead } from "@/lib/server/story";
 
 // A game, ready (docs/design-round/first-card-shape.md): which kinds a show's Start a game offers already made, in what order, and the
 // first move one person can make in each by themselves. Pure: read from each game's own spec, never its name, so a game changed on the
@@ -14,7 +15,9 @@ export type FirstAsk =
    *  lasting is what scores). */
   | { kind: "team"; n: number; starts: number; scored: boolean }
   /** The first of its questions, whole, and how many more wait on the game's page. */
-  | { kind: "question"; id: string; ask: string; answer: "person" | "yesNo" | "overUnder"; line: number | null; more: number; /** Asked once, settled at the end of the season. */ once: boolean; /** One of a story's yes or no's: it's answered by its words, among the episode's others. */ see?: true };
+  | { kind: "question"; id: string; ask: string; answer: "person" | "yesNo" | "overUnder" | "choice"; line: number | null; more: number; /** Asked once, settled at the end of the season. */ once: boolean; /** One of an episode's five: its choices, and it's answered by its words, among the others. */ see?: Ahead };
+/** One of the next episode's, before there's a game to ask it in (server/story.ts storyAhead). */
+export type Ahead = Pick<StoryAhead, "question" | "options">;
 
 type Loose = {
   stages?: unknown;
@@ -27,7 +30,7 @@ type Loose = {
 /** The first move someone can make alone in this game, or null where it needs the others first (a draft in turns, an auction), is
  *  dealt, or asks more than a tap (a budget, a ranking). `left`: how many are still in, as far as they've seen. `ahead`: one of the next episode's (server/story.ts storyAhead), the
  *  first of the five a game that asks those has; without it that game has none to show yet. */
-export function firstAsk(gm: GM, spec: Spec, left: number, ahead: string | null = null): FirstAsk | null {
+export function firstAsk(gm: GM, spec: Spec, left: number, ahead: Ahead | null = null): FirstAsk | null {
   // In stages, or on a card somebody else fills in each episode: nothing to answer yet.
   if (Array.isArray(spec.stages) || (spec as { card?: unknown }).card) return null;
   const s = gm.expand(spec) as Loose;
@@ -43,7 +46,7 @@ export function firstAsk(gm: GM, spec: Spec, left: number, ahead: string | null 
   }
   const asks = Array.isArray(s.ask) ? s.ask : [];
   const q = asks[0];
-  if (q?.answer === "see") return q.id && ahead ? { kind: "question", id: q.id, ask: ahead, answer: "yesNo", line: null, more: 4, once: false, see: true } : null;
+  if (q?.answer === "see") return q.id && ahead ? { kind: "question", id: q.id, ask: ahead.question, answer: "choice", line: null, more: 4, once: false, see: ahead } : null;
   if (!q?.id || !q.ask || q.from || q.each || q.wager || (q.pick ?? 1) > 1) return null;
   if (q.answer !== "person" && q.answer !== "yesNo" && q.answer !== "overUnder") return null;
   const line = typeof q.line === "number" ? q.line : null;

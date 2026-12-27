@@ -1,6 +1,6 @@
 // A moment of a rulebook's as something to ask about: "Won the Daily Challenge" is "win the Daily Challenge", so "Does Kilby win the Daily Challenge?" (docs/PLAN-story-games.md, "On every show").
 // A rulebook says its moments as things that happened, each its own way, and a question that reads wrong is worse than one fewer to pick from: so whatever isn't plainly a verb, or one of the
-// few other ways they're written, is null and isn't asked. Pure; tests/story-notes.test.js.
+// few other ways they're written, is null and isn't asked. Pure; tests/story-shapes.test.js.
 
 /** The verbs that don't just take "ed" off, as moments use them. */
 const BASE: Record<string, string> = {
@@ -11,6 +11,7 @@ const BASE: Record<string, string> = {
 };
 /** Things done to somebody, where a moment opens on them: "Nominated for the Arena" is to get nominated. */
 const DONE_TO = /^(?:nominated|sent|chosen|picked|credited|blamed|targeted|accused|saved|promoted|criticized|criticised|recruited|disqualified|dismissed|warned|banned|named|crowned|medically|put|caught|swapped|exiled|banished|robbed|kicked|replaced)\b/i;
+const DID_TO = /^(?:(?:nominated|accused|blamed|targeted|saved|robbed|swapped|sent|banished|criticized|criticised|recruited) (?:an?|another|someone|somebody) |named an? .+ as )/i;
 /** Where somebody came or stood, with no verb of its own. */
 const PLACE: [RegExp, string][] = [
   [/^(first|last|second|third|fourth|1st|2nd|3rd|4th) (in|at) /i, "come $1 $2 "],
@@ -41,7 +42,7 @@ export function baseOf(word: string): string | null {
  */
 export function doesWhat(label: string): string | null {
   // (What it adds after a comma is for whoever scores it: "the highest judges' score of the night, alone or tied".)
-  const l = label.replace(/\s+/g, " ").split(/, /)[0].replace(/ of the night$/i, "").replace(/[.\s]+$/, "").trim();
+  const l = label.replace(/\s+/g, " ").split(/, /)[0].replace(/ (?:of the night|that week|this week|that episode)$/i, "").replace(/[.\s]+$/, "").trim();
   if (!l || l.length > 70) return null;
   for (const [is, to] of PLACE) if (is.test(l)) return l.replace(is, to).replace(/^come (\S+)/, (_, x: string) => `come ${x.toLowerCase()}`);
   if (/ (?:and|but) /.test(l)) return null;
@@ -49,24 +50,31 @@ export function doesWhat(label: string): string | null {
     const rest = l.replace(/^(?:was|were) /i, "");
     return /^[a-z]+(?:ed|en|told|sent|put|caught|made|given|left)\b/i.test(rest) ? `get ${lower(rest)}` : null;
   }
+  // (With somebody after it, it's them who did it: "Accused another player", "Named a player as their main suspicion".)
+  if (DID_TO.test(l)) return `${/^named/i.test(l) ? "name" : baseOf(l.split(" ")[0])} ${l.split(" ").slice(1).join(" ")}`;
   if (DONE_TO.test(l)) return `get ${lower(l)}`;
   const [first, ...rest] = l.split(" ");
   const verb = baseOf(first);
   return verb && (rest.length || verb === "quit") ? [verb, ...rest].join(" ") : null;
 }
 
-/** Small print of an episode: true of half of them any week, and nothing anybody would wonder about beforehand. */
-export const isSmallPrint = (does: string): boolean => /^(?:sit out|get no votes|learn of|vote (?:with|against)|share|have the lowest|(?:come|finish) (?:third|3rd|second|2nd))\b/i.test(does);
-
-/** What happened to them, in a sentence, for a person to read: "Rose, Dev and Mo were put at risk at the Secret Vote", "Kit won the duel", "Kit was first in the Technical Challenge". */
-export function didWhat(names: string, many: boolean, label: string): string {
-  const l = label.split(/, /)[0].replace(/^received votes at (.+) and survived$/i, "got votes at $1 and stayed");
-  const be = many ? "were" : "was";
-  const rest = lower(l);
-  if (/^(?:was|were) /i.test(l)) return `${names} ${rest.replace(/^(?:was|were)/, be)}`;
-  if (DONE_TO.test(l) || /^(?:first|last|second|third|fourth|1st|2nd|3rd|4th|at risk|in) /i.test(l)) return `${names} ${be} ${rest}`;
-  return baseOf(l.split(" ")[0]) ? `${names} ${rest}` : `${names}: ${rest}`;
+/** What somebody does, after "Who": "go home" is "goes home", "win the Immunity challenge" is "wins the Immunity challenge". */
+export function doesNow(does: string): string {
+  const [verb, ...rest] = does.split(" ");
+  const now = NOW[verb] ?? (/(?:ss|x|zz|ch|sh)$/.test(verb) ? `${verb}es` : /[^aeiou]y$/.test(verb) ? `${verb.slice(0, -1)}ies` : `${verb}s`);
+  return [now, ...rest].join(" ");
 }
+const NOW: Record<string, string> = { have: "has", do: "does", go: "goes" };
+/** And once it's been: "goes home" is "went home", "ends up in the Gulag" is "ended up in the Gulag". */
+export function didThen(now: string): string {
+  const [verb, ...rest] = now.split(" ");
+  const base = Object.keys(NOW).find((b) => NOW[b] === verb) ?? (/[^aeiou]ies$/.test(verb) ? `${verb.slice(0, -3)}y` : /(?:ss|x|zz|ch|sh)es$/.test(verb) ? verb.slice(0, -2) : verb.replace(/s$/, ""));
+  const past = Object.keys(BASE).find((w) => BASE[w] === base) ?? (base.endsWith("e") ? `${base}d` : /[^aeiou]y$/.test(base) ? `${base.slice(0, -1)}ied` : `${base}ed`);
+  return [past, ...rest].join(" ");
+}
+
+/** Small print of an episode: true of half of them any week, and nothing anybody would wonder about beforehand. */
+export const isSmallPrint = (does: string): boolean => /^(?:sit out|get given|get no votes|learn of|vote (?:with|against)|share|have the lowest|(?:come|finish) (?:third|3rd|second|2nd))\b/i.test(does);
 
 /** The same of a moment that says who does it itself, as a talk show's do: "The host breaks character" is "the host break character", after "Does". Null where it isn't plainly somebody doing something. */
 export function doesThat(label: string): string | null {
@@ -76,26 +84,3 @@ export function doesThat(label: string): string | null {
   const verb = /[^aeiou]ies$/.test(m[3]) ? `${m[3].slice(0, -3)}y` : /(?:ss|x|zz|ch|sh)es$/.test(m[3]) ? m[3].slice(0, -2) : m[3].slice(0, -1);
   return `${m[1].toLowerCase()} ${m[2]}${verb}${m[4] ?? ""}`;
 }
-
-/** The words of a line that mean something, each cut to what it shares with its other forms ("wins", "winning" and "won" are "win"), so two ways of saying a thing are found to be one. */
-export function stemsOf(text: string): string[] {
-  return (text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/['’]s\b/g, "").match(/[a-z]+/g) ?? []).filter((w) => w.length > 1 && !LITTLE.has(w)).map(stem);
-}
-export function stem(w: string): string {
-  const past = BASE[w] ?? (w.endsWith("ed") ? baseOf(w) : null);
-  if (past) return stem1(past);
-  if (/ing$/.test(w) && w.length > 5) {
-    const s = w.slice(0, -3);
-    return stem1(/([^aeiouls])\1$/.test(s) ? s.slice(0, -1) : s);
-  }
-  if (/[^aeiou]ies$/.test(w)) return stem1(`${w.slice(0, -3)}y`);
-  if (/(?:ss|x|zz|ch|sh)es$/.test(w)) return stem1(w.slice(0, -2));
-  return stem1(/[^su]s$/.test(w) && w.length > 3 ? w.slice(0, -1) : w);
-}
-// (Said without its last e, since "voting" has lost it already.)
-const stem1 = (w: string) => (w.length > 3 && w.endsWith("e") ? w.slice(0, -1) : w);
-/** Words that say nothing of what happens. */
-const LITTLE = new Set(
-  "a an the of to in on at by for from with without into onto up down out off over under as and or but if so than then that this these those it its he she they him her them his hers their theirs who whom whose what which when where why how is are was were be been being do does did done has have had having not no any some all both each every other another one two three somebody someone anybody anyone nobody everybody everyone again next time more most less least get gets got go goes come comes end ends still ever just also only own very about after before during between against back there here will would can could"
-    .split(" ")
-);

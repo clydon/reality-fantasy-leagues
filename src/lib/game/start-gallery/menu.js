@@ -113,7 +113,7 @@ const KIND_LINES = {
   onemoment: 'One thing scores',
   keeper: 'Keep your people',
   pool: 'Pick 1 who stays',
-  see: 'Five yes or no’s',
+  see: 'Five guesses',
   sheet: 'A few questions',
   out: 'Pick one',
   picks: 'Get their points',

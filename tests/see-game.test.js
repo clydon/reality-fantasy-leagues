@@ -1,4 +1,4 @@
-// "Will we see it?" (docs/PLAN-story-games.md): an episode's few yes or no's, each settled by its own answer, as the engine asks and grades them. Made-up people and questions.
+// "What happens next?" (docs/PLAN-story-games.md): an episode's five questions, each settled by its own answer, as the engine asks and grades them. Made-up people and questions.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the engine */
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -6,11 +6,11 @@ const S = require("../src/lib/game/state-logic.js");
 const Spec = require("../src/lib/game/game-spec/index.js");
 const A = Spec;
 
-const SEE = { id: "see", ask: "Will we see it?", answer: "see", settle: { by: "see" }, asked: "each", closes: "start", points: 1 };
+const SEE = { id: "see", ask: "What happens next?", answer: "see", settle: { by: "see" }, asked: "each", closes: "start", points: 1 };
 const game = (ask = [SEE]) => ({ spec: 1, span: { from: 1, to: null }, get: { by: "none" }, score: { by: "answers" }, rank: { by: "total" }, ask });
 const CTX = { moments: [], results: true, winner: false, roles: [], grouped: false, story: true };
 const facts = (see, more = {}) => ({ from: 1, to: null, over: false, episodes: new Map(), names: new Map(), groupNames: new Map(), ...(see ? { see } : {}), ...more });
-const EP3 = [{ id: "a", answer: "yes" }, { id: "b", answer: "no" }, { id: "c", answer: null }];
+const EP3 = [{ id: "a", right: ["yes"] }, { id: "b", right: ["no"] }, { id: "c", right: null }];
 const said = (playerId, answer) => ({ playerId, answer });
 
 test("a game of it is a game we can play, each episode, with nothing staked, on any show and never a sport", () => {
@@ -31,23 +31,31 @@ test("a question at a time: one still open counts for nobody, and it waits for n
   assert.deepEqual([...got], [["p1", 2], ["p2", 1]]);
 });
 test("put right, the points follow", () => {
-  const right = [{ id: "a", answer: "no" }, { id: "b", answer: "no" }, { id: "c", answer: "yes" }];
+  const right = [{ id: "a", right: ["no"] }, { id: "b", right: ["no"] }, { id: "c", right: ["yes"] }];
   const got = A.pointsFor(SEE, A.verdictOf(SEE, 3, facts(new Map([[3, right]]))), [said("p1", { a: "yes", b: "no", c: "yes" }), said("p2", { a: "no", b: "no" })], facts());
   assert.deepEqual([...got], [["p1", 2], ["p2", 2]]);
 });
 test("waiting till one's settled; nothing asked, or nobody ever saying, doesn't count either way", () => {
   assert.equal(A.verdictOf(SEE, 3, facts()).state, "waiting", "nobody handed them over");
   assert.equal(A.verdictOf(SEE, 3, facts(new Map())).state, "waiting");
-  assert.equal(A.verdictOf(SEE, 3, facts(new Map([[3, [{ id: "a", answer: null }]]]))).state, "waiting");
+  assert.equal(A.verdictOf(SEE, 3, facts(new Map([[3, [{ id: "a", right: null }]]]))).state, "waiting");
   assert.equal(A.verdictOf(SEE, 3, facts(new Map(), { episodes: new Map([[3, {}]]) })).state, "off");
-  assert.equal(A.verdictOf(SEE, 3, facts(new Map([[3, [{ id: "a", answer: null }]]]), { over: true })).state, "off");
+  assert.equal(A.verdictOf(SEE, 3, facts(new Map([[3, [{ id: "a", right: null }]]]), { over: true })).state, "off");
+});
+test("one with choices of its own: worth what it says, more than one right, or nobody", () => {
+  const key = [{ id: "a", right: ["c1", "c3"], points: 5 }, { id: "b", right: [], points: 3 }, { id: "c", right: ["t0"], points: 1 }];
+  const v = A.verdictOf(SEE, 3, facts(new Map([[3, key]])));
+  const got = A.pointsFor(SEE, v, [said("p1", { a: "c3", b: "c1", c: "t1" }), said("p2", { a: "c1", c: "t0" }), said("p3", { a: "c2", b: "c2" })], facts());
+  assert.deepEqual([...got], [["p1", 5], ["p2", 6]]);
+  assert.equal(A.answerProblem(SEE, { a: "c3" }, new Set(["a:c1", "a:c3"])), null);
+  assert.ok(A.answerProblem(SEE, { a: "c9" }, new Set(["a:c1", "a:c3"])));
 });
 test("right, wrong, and neither while all of yours are open", () => {
   const v = A.verdictOf(SEE, 3, facts(new Map([[3, EP3]])));
   const is = (answer) => A.isRight(SEE, v, said("p", answer), [], facts());
   assert.deepEqual([is({ a: "yes" }), is({ a: "no", b: "yes" }), is({ c: "yes" })], [true, false, null]);
 });
-test("an answer is a yes or a no to this episode's own questions", () => {
+test("an answer is one of the choices of this episode's own questions", () => {
   const faces = new Set(["a:yes", "a:no", "b:yes", "b:no"]);
   const why = (v, f = faces) => A.answerProblem(SEE, v, f);
   assert.equal(why({ a: "yes" }), null);
@@ -57,9 +65,9 @@ test("an answer is a yes or a no to this episode's own questions", () => {
 });
 test("how it plays, said; and computer players answer all of them, never by the answers", () => {
   const said_ = (g) => Spec.describeSpec(g, { show: "Scrubs" });
-  assert.equal(said_(game()).sentence, "A game for Scrubs: everyone says yes or no to five things that might happen in each episode, all season. A point for each right answer.");
-  assert.equal(said_({ ...game(), span: { from: 3, to: 3 } }).sentence, "A game for Scrubs: everyone says yes or no to five things that might happen in Episode 3. A point for each right answer.");
-  assert.equal(said_(game()).short.line, "All season · 5 yes or no's");
+  assert.equal(said_(game()).sentence, "A game for Scrubs: everyone answers five questions about what happens in each episode, all season. The harder one is to guess, the more it’s worth.");
+  assert.equal(said_({ ...game(), span: { from: 3, to: 3 } }).sentence, "A game for Scrubs: everyone answers five questions about what happens in Episode 3. The harder one is to guess, the more it’s worth.");
+  assert.equal(said_(game()).short.line, "All season · 5 questions");
   assert.ok(!said_(game()).rules.some((r) => /one question|book/i.test(r)), "never one question, nor the book where it isn't in it");
   assert.ok(said_(game([{ ...SEE, book: true }])).rules.includes("They can come out of the book, so they can give away what's ahead."));
   for (const g of [game(), game([{ ...SEE, book: true }]), { ...game(), span: { from: 3, to: 3 } }]) assert.equal(said_(g).rules.length, said_(g).ruleAt.length);
@@ -81,9 +89,9 @@ test("on a story's season: graded for an episode with no results at all, a table
     { playerId: "ann", question: "see", episode: 2, answer: { d: "yes" } },
   ];
   const points = (see) => Object.fromEntries([...L.grade(s, rows, { ...L.facts(s), see: new Map(see) }).earned].flatMap(([key, by]) => [...by].map(([p, n]) => [`${key} ${p}`, n])));
-  const one = [1, [{ id: "a", answer: "yes" }, { id: "b", answer: "no" }]];
-  assert.deepEqual(points([one, [2, [{ id: "d", answer: null }]]]), { "see|1 ann": 2, "see|1 bo": 1 });
-  assert.deepEqual(points([one, [2, [{ id: "d", answer: "yes" }]]]), { "see|1 ann": 2, "see|1 bo": 1, "see|2 ann": 1 });
+  const one = [1, [{ id: "a", right: ["yes"] }, { id: "b", right: ["no"] }]];
+  assert.deepEqual(points([one, [2, [{ id: "d", right: null }]]]), { "see|1 ann": 2, "see|1 bo": 1 });
+  assert.deepEqual(points([one, [2, [{ id: "d", right: ["yes"] }]]]), { "see|1 ann": 2, "see|1 bo": 1, "see|2 ann": 1 });
   assert.equal(L.opensAt(s, SEE, 3), true, "each episode it plays");
 });
 
@@ -129,24 +137,23 @@ test("nobody's anywhere in it till something's in: said so, never tied first", (
 test("a night of it, told: each its own question, in the past, the open ones among them", () => {
   const { apart } = jiti("../src/lib/server/answers.ts");
   const q = {
-    id: "see", ask: "Will we see it?", answer: "see", points: 1, status: "closed", mine: { a: "yes", b: "yes", c: "no" }, verdict: { state: "known", right: [], each: {} },
-    see: [{ id: "a", question: "Does Harry get a letter?", answer: "yes" }, { id: "b", question: "Does somebody get hurt?", answer: "no" }, { id: "c", question: "Does it end on a cliffhanger?", answer: null }],
-    people: [{ playerId: "p1", you: true, answer: { a: "yes", b: "yes", c: "no" }, right: true, earned: 1 }, { playerId: "p2", you: false, answer: { b: "no" }, right: true, earned: 1 }],
+    id: "see", ask: "What happens next?", answer: "see", points: 1, status: "closed", mine: { a: "c1", b: "yes", c: "no" }, verdict: { state: "known", right: [], each: {} },
+    see: [{ id: "a", question: "Who wins it?", shape: "who", points: 5, choices: [{ key: "c1", label: "Rose" }, { key: "c2", label: "Mo" }], right: ["c1"] }, { id: "b", question: "Does somebody get hurt?", shape: "any", points: 1, choices: [], right: ["no"] }, { id: "c", question: "Does it end on a cliffhanger?", shape: null, points: 1, choices: [], right: null }],
+    people: [{ playerId: "p1", you: true, answer: { a: "c1", b: "yes", c: "no" }, right: true, earned: 1 }, { playerId: "p2", you: false, answer: { b: "no" }, right: true, earned: 1 }],
   };
   const d = apart({ questions: [q, { id: "x", status: "open", see: null }] });
   assert.deepEqual(d.questions.map((x) => x.id), ["see:a", "see:b", "see:c", "x"]);
   assert.deepEqual(d.questions.slice(0, 3).map((x) => [x.ask, x.verdict.state, x.people.map((p) => p.right)]), [
-    ["Did Harry get a letter?", "known", [true, null]],
+    ["Who won it?", "known", [true, null]],
     ["Did somebody get hurt?", "known", [false, true]],
     ["Did it end on a cliffhanger?", "waiting", [null, null]],
   ]);
   assert.equal(apart({ questions: [{ ...q, status: "open" }] }).questions.length, 1, "before it's closed, they're one");
 });
-test("the book's among what it could have, on a show that's from one alone", () => {
+test("the book's not among what it could have, even on a show that's from one", () => {
   const C = require("../src/lib/game/start-gallery/index.js");
   const { extrasOf } = jiti("../src/lib/game/game-levers.ts");
   const pg = (book) => C.pageFacts({ ctx: { ...CTX, book, couch: 3 }, pack: { cast: [] } }, { show: "Scrubs" });
   const spec = C.baseSpec(C.BASES.find((b) => b.id === "see"), { from: 1, to: null }, pg(true));
-  assert.deepEqual([extrasOf(C, spec, pg(true)).includes("book"), extrasOf(C, spec, pg(false)).includes("book")], [true, false]);
-  assert.equal(C.applyChange(spec, "book", pg(true)).ask[0].book, true);
+  assert.deepEqual([extrasOf(C, spec, pg(true)).includes("book"), extrasOf(C, spec, pg(false)).includes("book")], [false, false]);
 });

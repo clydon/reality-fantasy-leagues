@@ -1,5 +1,6 @@
 "use client";
 
+import type { ChoiceView } from "@/lib/server/story-key";
 import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { useCouchGames, useCouchHub, useCurrentCouch, useHome, useJoinIn, useLeagueTeamList, useTeamSchedule, useWizardOptions, useYourTeams, type Couch, type FollowedTeam, type Home, type HomeShow, type JoinGame, type Move, type TeamSchedule } from "../data";
@@ -76,7 +77,9 @@ export interface StartSaid {
   /** The episode it's about: a game that starts anywhere else doesn't ask it. */
   episode: number;
   question: string;
-  says: "yes" | "no";
+  /** What there was to pick from, and the one they did, by its key. */
+  options: ChoiceView[];
+  says: string;
 }
 export interface StartAlso {
   id: string;

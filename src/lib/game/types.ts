@@ -190,7 +190,7 @@ export interface Episode {
   /** L3 part 2c: a game reading a sport's games (scored by their stats, or asking a question one settles), once this episode's game
    *  is final and kept: its results are in. Stamped as statLines are (StateLogic.StatsLogic.stamp), never stored. */
   gameFinal?: boolean;
-  /** docs/PLAN-story-games.md: a story's episode that's aired, on a game that asks about each ("Will we see it?"): it's been, with no results to
+  /** docs/PLAN-story-games.md: a story's episode that's aired, on a game that asks about each ("What happens next?"): it's been, with no results to
    *  wait for. Stamped by the server on the copy it reads (air-times.ts stampBeen), never stored; the spoiler view drops it past a viewer's mark. */
   been?: boolean;
   /** L3 part 2e: a squares game, its game's final score as the squares read it (its sides and each period's end), and its digits once
@@ -1134,7 +1134,7 @@ export interface LeagueState {
    *  season's team out), stamped for a game with no end of its own (through the final), never saved: it ends there
    *  (StateLogic.lastEpisode). */
   seasonLast?: number;
-  /** docs/PLAN-story-games.md: a game that asks about each episode of a story ("Will we see it?") whose last one's been and has something still open: it isn't over till that's in, or
+  /** docs/PLAN-story-games.md: a game that asks about each episode of a story ("What happens next?") whose last one's been and has something still open: it isn't over till that's in, or
    *  `until` (ms) at the latest. Stamped on every read (air-times.ts stampBeen), never saved. */
   storyWaits?: { until: number };
   /** Step 2.6 (docs/PLAN-sports-ready.md): a team sport's game at its own pace, the last episode its seats have watched by now at the

@@ -78,6 +78,8 @@ const noop = () => () => {};
 /** `end`: one control at the bar's right (the design round's step 7). */
 /** `head`: the page's own top, a picture with its title on it (Scoring): Back sits on it, and the bar comes in once it has scrolled off. */
 export function PushedPage({ open, onClose, title, back = "Back", end, head, children }: { open: boolean; onClose: () => void; title: ReactNode; back?: string; end?: ReactNode; head?: ReactNode; children: ReactNode }) {
+  // Only in the browser: the server has no <body> to portal into.
+  const mounted = useSyncExternalStore(noop, () => true, () => false);
   const [away, setAway] = useState(false);
   const top = useRef<HTMLDivElement>(null);
   const over = !!head && !away;
@@ -88,11 +90,10 @@ export function PushedPage({ open, onClose, title, back = "Back", end, head, chi
     const io = new IntersectionObserver(([e]) => setAway(!e.isIntersecting), { rootMargin: "-56px 0px 0px 0px" });
     io.observe(el);
     return () => io.disconnect();
-  }, [open]);
+    // (`mounted`: opened by its own address, there's nothing here to watch till the page is.)
+  }, [open, mounted]);
   const heading = useRef<HTMLHeadingElement>(null);
   const named = useId();
-  // Only in the browser: the server has no <body> to portal into.
-  const mounted = useSyncExternalStore(noop, () => true, () => false);
   useEffect(() => {
     if (!open) return;
     // Focus goes into the page on its heading (Tab reaches Back next), which shows no ring: on Back, a page opened from a link

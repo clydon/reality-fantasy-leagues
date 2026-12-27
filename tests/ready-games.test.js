@@ -50,15 +50,15 @@ test("the front deals what plays, the couch's own kinds last, and nothing about 
   assert.ok(ids({ leaves: false }).length >= 3);
 });
 
-test("a story's first game is its own: one of the next episode's yes or no's, answered by its words", () => {
+test("a story's first game is its own: one of the next episode's questions, answered by its words", () => {
   const pg0 = G.pageFacts(require("./fixtures/game-words/small-ask.json").pages.s51);
   const pg = { ...pg0, couch: 3, results: false, winner: false, votes: false, ctx: { ...pg0.ctx, couch: 3, results: false, winner: false, story: true } };
   const by = new Map(G.galleryFor(pg).map((v) => [v.id, v]));
   const first = R.readyGames(G, by, new Set(), pg, false, 6).map((r) => r.base.id);
   assert.equal(first[0], "see");
   assert.ok(!first.some((id) => ["most", "calls", "pool", "outlast", "fantasy"].includes(id)), first.join());
-  const ask = R.firstAsk(G, base("see").spec, 10, "Does somebody get hurt?");
-  assert.deepEqual([ask.ask, ask.answer, ask.more], ["Does somebody get hurt?", "yesNo", 4]);
+  const ask = R.firstAsk(G, base("see").spec, 10, { question: "Does somebody get hurt?", options: [{ key: "yes", label: "Yes" }, { key: "no", label: "No" }] });
+  assert.deepEqual([ask.ask, ask.answer, ask.more], ["Does somebody get hurt?", "choice", 4]);
   assert.deepEqual(R.answerOf(ask, "yes"), { see: { "Does somebody get hurt?": "yes" } });
   assert.deepEqual(R.answerOf({ kind: "question", id: "winner", ask: "Who wins?", answer: "person", line: null, more: 0, once: true }, "Sam"), { winner: "Sam" });
   assert.equal(R.firstAsk(G, base("see").spec, 10), null, "none written to show: another game");

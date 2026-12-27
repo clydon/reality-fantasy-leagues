@@ -6,6 +6,7 @@ import { BusyBits, useHeld } from "../../ui/busy";
 import { Btn } from "../../ui/parts";
 import { CrowdPick, isCrowd } from "../../show/crowd";
 import { Face } from "../../show/parts";
+import { Choices } from "../../show/story/choices";
 import { FitName } from "../../ui/fit-line";
 import { Pictogram } from "../gallery-bold/icons";
 import { FOCUS, PICKED } from "../gallery-bold/parts";
@@ -196,7 +197,12 @@ export function ReadyCard(p: ReadyCardProps) {
           })}
         </div>
       )}
-      {ask?.kind === "question" && ask.answer !== "person" && (
+      {ask?.kind === "question" && ask.see && (
+        <div className={`mt-4 ${p.off || p.busy ? "pointer-events-none" : ""}`} data-ready-choices={ask.see.options.length}>
+          <Choices big item={{ id: ask.id, question: ask.ask, shape: null, choices: ask.see.options }} on={tapped ? [tapped] : []} me={null} onPick={(k) => !p.off && say(k, ask.see!.options.find((o) => o.key === k)?.label ?? "")} />
+        </div>
+      )}
+      {ask?.kind === "question" && !ask.see && ask.answer !== "person" && (
         <div className="mt-4 grid grid-cols-2 gap-1.5">
           {(ask.answer === "yesNo"
             ? [

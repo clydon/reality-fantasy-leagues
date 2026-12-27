@@ -260,7 +260,7 @@ const VOCAB = {
     bracket: 'now',
     // A13: the episode's trivia, settled by its key (the bot's trivia research).
     trivia: 'now',
-    // docs/PLAN-story-games.md: "Will we see it?", an episode's few yes or no's, settled one by one by their own answers.
+    // docs/PLAN-story-games.md: "What happens next?", an episode's five questions, settled one by one by their own answers.
     see: 'now',
     // C6 part 2: a ticket a player builds from the game's other questions (its legs), settled by them.
     ticket: 'now',
@@ -441,7 +441,7 @@ const SPORT_WAITS = { 'get.order': { auction: 'now' } };
 //                         questions (the batch was written again after it was answered). The server reads the key
 //                         (answer-points.ts, facts.trivia), never the state
 //           docs/PLAN-story-games.md:
-//             see         "Will we see it?": the episode's few yes or no's (story_questions: one set a season and episode, the
+//             see         "What happens next?": the episode's five questions (story_questions: one set a season and episode, the
 //                         same for every game on it), asked before you watch it: answered { [question id]: 'yes' | 'no' }, its
 //                         points for each one right. Settled a question at a time, by its own answer (ChatGPT's, the couch's word,
 //                         or everybody's who saw it), never by the episode's results, and only for an episode you've seen; one
@@ -533,7 +533,7 @@ const SPORT_WAITS = { 'get.order': { auction: 'now' } };
 //               rulebook's points): who scored most, the leaderboard
 //             { by: 'calls' } (Call it's)
 //             { by: 'trivia' } (A13: the episode's trivia key; a trivia answer only)
-//             { by: 'see' } (docs/PLAN-story-games.md: each of the episode's yes or no's by its own answer; a see answer only)
+//             { by: 'see' } (docs/PLAN-story-games.md: each of the episode's questions by its own answer; a see answer only)
 //             { by: 'fact', fact: id, take: who } (A13 part 2) an episode fact research answers after each episode
 //               (formats/episode-facts.js FACTS: titleQuote, who says its title quote): who it names (a group answer: the
 //               group they were on); asked each episode, about that one. Void when research isn't sure, the title isn't a
@@ -1415,7 +1415,7 @@ function draftQuestions(s) {
 const isCalls = (q) => isObj(q) && q.answer === 'calls';
 /** A13: a question answered from the episode's trivia key. */
 const isTrivia = (q) => isObj(q) && q.answer === 'trivia';
-/** docs/PLAN-story-games.md: "Will we see it?", an episode's few yes or no's. */
+/** docs/PLAN-story-games.md: "What happens next?", an episode's five questions. */
 const isSee = (q) => isObj(q) && q.answer === 'see';
 /** C6 part 2: a ticket a player builds from the game's other questions, settled by its legs. */
 const isTicket = (q) => isObj(q) && q.answer === 'ticket';
@@ -1783,7 +1783,7 @@ const isBeat = (q) => isObj(q) && isObj(q.beat) && q.beat.by === 'bot';
 const BEAT = { none: 'plays' };
 /** A14 part 2: the answers the bot makes its call on (one call, right or wrong; a number the closest). */
 const BEATS = ['person', 'group', 'yesNo', 'number', 'overUnder', 'choice'];
-/** The settles that settle themselves, with no take: the show's calls, the episode's trivia key (A13), its yes or no's own answers. */
+/** The settles that settle themselves, with no take: the show's calls, the episode's trivia key (A13), an episode's questions their own answers. */
 const NO_TAKE = ['calls', 'trivia', 'see', 'legs', 'couch'];
 /** B0: what your own over/under or number counts in (show-calls.ts OWN_UNITS's, less none). */
 const OWN_UNITS = ['minutes', 'votes', 'times'];
@@ -3066,7 +3066,7 @@ function questionProblems(q, at, s, ids, league) {
   }
   if (q.answer !== 'calls' && st.by === 'calls') add('answer', "Only the show's calls are settled as calls");
   if (q.answer !== 'trivia' && st.by === 'trivia') add('answer', "Only trivia is settled by the episode's trivia key");
-  if (q.answer !== 'see' && st.by === 'see') add('answer', "Only the episode's yes or no's are settled by their own answers");
+  if (q.answer !== 'see' && st.by === 'see') add('answer', "Only the episode's questions are settled by their own answers");
   // C7: a question on the card is settled by its line's moment each episode.
   if (q.card !== undefined) cardQuestionProblems(q, s).forEach(([where, p]) => add(where, p));
   else if (st.by === 'moment' && (typeof st.moment !== 'string' || !st.moment)) add('settle.moment', 'Which moment settles it');
@@ -3349,12 +3349,12 @@ function questionProblems(q, at, s, ids, league) {
     if (q.asked !== 'each' || q.over !== undefined) add('asked', 'Trivia is a round before each episode, about the one before it: ask it each episode');
     if (q.wager !== undefined) add('wager', 'Trivia is a few questions: nothing to stake on one answer');
   }
-  // docs/PLAN-story-games.md: an episode's yes or no's are about that episode, answered before you watch it, a few of them at once.
+  // docs/PLAN-story-games.md: an episode's questions are about that episode, answered before you watch it, a few of them at once.
   if (q.answer === 'see') {
     if (q.asked !== 'each' || q.over !== undefined) add('asked', "They're about one episode, before you watch it: ask them each episode");
     if (q.wager !== undefined) add('wager', "They're a few questions: nothing to stake on one answer");
     if (q.book !== undefined && q.book !== true) add('book', 'book is true, or leave it out');
-  } else if (q.book !== undefined) add('book', "Only an episode's yes or no's can come out of the book");
+  } else if (q.book !== undefined) add('book', "Only an episode's questions can come out of the book");
   // The show's calls: Weekly Calls' one question.
   if (q.answer === 'calls') {
     if (!(isObj(s.get) && s.get.by === 'none' && isObj(s.score) && s.score.by === 'answers' && s.ask.length === 1)) add('', "The show's calls are a game of their own: nothing held, scored by them alone");

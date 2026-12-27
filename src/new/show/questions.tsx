@@ -52,7 +52,7 @@ const SERVER: Store = { target: null, n: 0 };
 
 /** Open a game's questions: this week's (to answer), or an episode's (how they went). */
 export function openSheet(target: SheetTarget) {
-  // "Will we see it?" has a page of its own (story/page.tsx).
+  // "What happens next?" has a page of its own (story/page.tsx).
   if (isStory(target.leagueId)) return openStory(target);
   store = { ...store, target: null };
   emit();

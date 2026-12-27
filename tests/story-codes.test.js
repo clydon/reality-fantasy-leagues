@@ -1,8 +1,8 @@
-// "Will we see it?"'s questions to ChatGPT and their answers home (src/lib/game/formats/story-codes.js; docs/PLAN-story-games.md). The replies read here are real ones (2026-12-26), their codes and all.
+// "What happens next?"'s questions to ChatGPT and their answers home (src/lib/game/formats/story-codes.js; docs/PLAN-story-games.md). The replies read here are real ones (2026-12-26), their codes and all.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the formats */
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { makeSee, makeOne, makeFive, storyQuestion } = require("../src/lib/game/formats/story-codes.js");
+const { makeSee, makeOne, storyQuestion } = require("../src/lib/game/formats/story-codes.js");
 const { readAnswer } = require("../src/lib/game/formats/answer-codes.js");
 
 const seeded = (n = 11) => () => ((n = (n * 16807) % 2147483647), n / 2147483647);
@@ -41,25 +41,24 @@ test("one alone: three whole addresses, one picked, nothing to write", () => {
   assert.deepEqual(addresses.map((a) => readAnswer(book, a).episode.q1), ["yes", "no", "unknown"]);
   assert.equal(new Set([...q.matchAll(/\[([^\]]+)\]\(/g)].map((m) => m[1])).size, 1, "the link reads the same whichever it is, so the reply gives nothing away");
 });
-test("the five, as they came, and a name's full stops are the page's to put back", () => {
-  const book = makeFive({ rand: seeded(5) });
-  const r = readAnswer(book, `[Tap](https://x/?r=${book.run}-${book.anchors[0].code}&q=Does_JD_have_a_daydream.Does_Dr_Cox_give_JD_a_nickname.Does_the_Janitor_play_a_prank_on_JD.Does_Turk_mention_food.Does_Dr_Kelso_eat_a_muffin)`);
-  assert.deepEqual(r.episode.five, ["Does JD have a daydream", "Does Dr Cox give JD a nickname", "Does the Janitor play a prank on JD", "Does Turk mention food", "Does Dr Kelso eat a muffin"]);
-  assert.equal(readAnswer(book, `?r=${book.run}-${book.anchors[0].code}`).refused, "part");
+test("one with choices of its own goes by their numbers: one, both, nobody; and what isn't one of them is still open", () => {
+  const options = [{ key: "c1", label: "Rose" }, { key: "c2", label: "Mo" }, { key: "c3", label: "Kim" }];
+  const items = ["a", "b", "c", "d", "e"].map((id) => ({ id, text: `Who ${id}?`, options }));
+  const book = makeSee({ items: [...items, { id: "f", text: "Does it rain?" }], rand: seeded() });
+  const q = storyQuestion(book, { show: "Zt", season: 1, episode: 4, origin: "https://x.test/r" });
+  assert.match(q, /Who a\? 1 Rose, 2 Mo, 3 Kim/);
+  assert.match(q, /0 = nobody/);
+  const c = book.questions.map((x) => x.code);
+  const r = readAnswer(book, `?r=${book.run}-${book.anchors[0].code}&a=${c[0]}2,${c[1]}3-1,${c[2]}0,${c[3]}u,${c[4]}9,${c[5]}n`);
+  assert.equal(readAnswer(book, `\`?r=${book.run}-${book.anchors[0].code}&a=${c[1]}3-1,${c[0]}2\``).episode.a, "c2", "as a line of code, its mark at the end");
+  assert.deepEqual(r.episode, { a: "c2", b: "c1+c3", c: "0", d: "unknown", e: "unknown", f: "no" });
 });
-test("what it's told: why only where it's asked for; nothing about a later episode; the book only where it's wanted", () => {
+test("what it's told: why only where it's asked for, and only this episode", () => {
   const o = { show: "Zt", season: 1, episode: 4, origin: "https://x.test/r" };
   const all = (why) => storyQuestion(makeSee({ items: [{ id: "a", text: "Does it rain?" }, { id: "b", text: "Does  Ann   run?" }], why, rand: seeded() }), o);
   assert.match(all(true), /&w=/);
   assert.doesNotMatch(all(false), /&w=|what happened in eight words/);
   assert.match(all(false), /ONLY episode 4/);
   assert.match(all(false), /= Does Ann run\?/);
-  const five = (more) => storyQuestion(makeFive({ rand: seeded() }), { ...o, who: ["Ann", "Bo"], ...more });
-  assert.match(five({ aired: true }), /Do NOT read about episode 4/);
-  assert.match(five({ aired: false }), /nobody knows/);
-  assert.match(five({ book: true }), /you may use what is in it/);
-  assert.match(five({ book: false }), /ask nothing you only know from the book/);
-  assert.doesNotMatch(five({ book: null }), /book/);
-  assert.match(five({ had: ["Does Ann run?"] }), /asked these lately.*Does Ann run\?/);
   assert.match(storyQuestion(makeSee({ items: [{ id: "a", text: "Does it rain?" }] , rand: seeded() }), { ...o, plain: true }), /as a line of code, not a link/);
 });

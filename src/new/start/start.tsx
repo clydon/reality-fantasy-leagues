@@ -148,7 +148,7 @@ function Started({ open, onOpenChange, on, start, waiting }: { open: boolean; on
   const [x, setX] = useState<Setting | null>(null);
   const [ask, setAsk] = useState<OwnAsk>(NO_ASK);
   const [untold, setUntold] = useState<Untold | null>(null);
-  // What they'd said before it opened, theirs to change till it's started. It's there only while the game as it stands would ask it: an episode's yes or no's, from that episode, not the book's.
+  // What they'd said before it opened, theirs to change till it's started. It's there only while the game as it stands would ask it: an episode's questions, from that episode, not the book's.
   const [said, setSaid] = useState(start.said ?? null);
   const askedOf = (y: Setting) => ((q) => (said && q && !q.book && spanOf(y.g.spec).from === said.episode ? { said, id: q.id } : null))(((y.g.spec.ask ?? []) as { id: string; answer?: string; book?: boolean }[]).find((q) => q.answer === "see"));
   const push = (page: Page) => setStack((s) => [...s, page]);

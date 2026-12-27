@@ -37,7 +37,7 @@
 //                   each), the questions the bot's trivia research wrote after the episode before and a second ask passed, less
 //                   any pulled (two flags, or an admin's); a round with none has no entry. The server's (answer-points.ts
 //                   triviaKeyFor), never the state's: without it, a trivia question waits
-//     see           (docs/PLAN-story-games.md) Map episode -> its yes or no's: [{ id, answer: 'yes' | 'no' | null }] (null: still open, or
+//     see           (docs/PLAN-story-games.md) Map episode -> its questions: [{ id, right: [choices] | null, points }] (null: still open, or
 //                   an episode the viewer hasn't seen), as the league has them (its couch's word first: story-key.ts storyKeyFor). The
 //                   server's, never the state's: without it, they wait
 //     episodeFacts  (A13 part 2) Map episode -> each episode fact research said about it (formats/episode-facts.js outcomeOf:
@@ -418,7 +418,7 @@ function triviaVerdict(episode, facts) {
 }
 
 /**
- * docs/PLAN-story-games.md, "Will we see it?": an episode's yes or no's, each by its own answer (facts.see), by id as a trivia round's
+ * docs/PLAN-story-games.md, "What happens next?": an episode's questions, each by its own answer (facts.see), by id as a trivia round's
  * are. It waits for no results, only for an answer: one still open isn't in it, so it counts for nobody yet, and one put right works
  * the points out again. None settled: waiting, till the game's over (then it doesn't count either way), or the episode's gone by with
  * nothing asked.
@@ -428,11 +428,12 @@ function seeVerdict(episode, facts) {
   const key = facts.see.get(episode) || [];
   if (!key.length) return facts.episodes.has(episode) ? off("There was nothing asked about it: it doesn't count either way") : WAITING;
   const each = {};
-  for (const t of key) if (YES_NO.includes(t.answer)) each[t.id] = known([t.answer]);
+  // (Each by its own choices, more than one of them right where two did it; and worth what it was dealt at: story-shapes.ts pointsFor.)
+  for (const t of key) if (Array.isArray(t.right)) each[t.id] = { ...known(t.right), worth: isNum(t.points) ? t.points : 1 };
   if (Object.keys(each).length) return { state: 'known', right: [], each };
   return facts.over ? off("Nobody settled them: they don't count either way") : WAITING;
 }
-/** A few questions at once, each graded by its own key: a trivia round, an episode's yes or no's. */
+/** A few questions at once, each graded by its own key: a trivia round, an episode's questions. */
 const isRound = (q) => isTrivia(q) || isSee(q);
 
 /**
@@ -900,7 +901,7 @@ function onTimeline(q, v, fg, facts) {
 
 /** Whether an answer is void (A6 on F3): a group answer whose every pick is a group that didn't play the episode as offered. A13:
  *  a trivia answer naming none of the key's questions (the batch was written again after it was answered, or every one it named
- *  was pulled). An episode's yes or no's, one naming none that are settled yet. */
+ *  was pulled). An episode's questions, one naming none that are settled yet. */
 function voided(q, v, a) {
   if (isRound(q)) return !!v && isObj(v.each) && !triviaNamed(v, a).length;
   if (q.answer !== 'group' || !v || !Array.isArray(v.held)) return false;
@@ -1045,10 +1046,12 @@ function eachVerdict(q, episode, facts) {
   return { state: 'known', right: [], each };
 }
 
-/** A13: the key's questions a trivia answer ({ id: option }) named, by id; an episode's yes or no's the same. */
+/** A13: the key's questions a trivia answer ({ id: option }) named, by id; an episode's questions the same. */
 const triviaNamed = (v, a) => (isObj(a) ? Object.keys(v.each).filter((id) => Object.prototype.hasOwnProperty.call(a, id)) : []);
-/** A13: how many of a trivia answer's questions are right (exactly one of its options, the key's). */
-const triviaRight = (v, a) => triviaNamed(v, a).filter((id) => a[id] === v.each[id].right[0]).length;
+/** A13: which of a trivia answer's questions are right (one of the key's options; an episode's question can have more than one), and what they come to. */
+const roundRight = (v, a) => triviaNamed(v, a).filter((id) => v.each[id].right.includes(a[id]));
+const triviaRight = (v, a) => roundRight(v, a).length;
+const roundWorth = (v, a) => roundRight(v, a).reduce((n, id) => n + (isNum(v.each[id].worth) ? v.each[id].worth : 1), 0);
 
 /** A number the verdict is about (a count), else null. */
 const valueOf = (v) => (v && v.state === 'known' && isNum(v.value) ? v.value : null);
@@ -1202,12 +1205,12 @@ function pointsFor(q, v, answers, facts) {
     }
     return out;
   }
-  // A13: trivia, its points for each of the key's questions answered right; an episode's yes or no's, for each settled so far.
+  // A13: trivia, its points for each of the key's questions answered right; an episode's questions, for each settled so far.
   if (isRound(q)) {
     if (!isObj(v.each)) return out;
     const pts = isNum(q.points) ? q.points : 0;
     for (const a of answers) {
-      const n = triviaRight(v, a.answer);
+      const n = roundWorth(v, a.answer);
       if (n) out.set(a.playerId, (out.get(a.playerId) || 0) + n * pts);
     }
     return out;
@@ -1692,9 +1695,9 @@ function answerProblem(q, value, faces, o) {
       return null;
     }
     case 'see': {
-      // { [question id]: 'yes' | 'no' }, `faces` each of the episode's "id:yes" and "id:no" (none: nobody's written them yet).
-      if (!isObj(value) || !Object.keys(value).length) return 'Say yes or no to one of them: { question: yes or no }';
-      if (Object.values(value).some((o) => !YES_NO.includes(o))) return 'Each one is yes or no';
+      // { [question id]: the choice's key }, `faces` each of the episode's "id:key" (none: they aren't there yet).
+      if (!isObj(value) || !Object.keys(value).length) return 'Answer one of them: { question: a choice }';
+      if (Object.values(value).some((o) => typeof o !== 'string' || !o)) return 'Each one is one of its choices';
       if (faces && !faces.size) return 'There are no questions for this episode yet';
       if (faces && Object.entries(value).some(([id, o]) => !faces.has(`${id}:${o}`))) return "Answer this episode's questions";
       return null;

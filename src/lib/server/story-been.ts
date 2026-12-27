@@ -28,7 +28,7 @@ export const airRows = (db: Pool | PoolClient, showId: string, wikiSeason: numbe
   );
 
 /**
- * docs/PLAN-story-games.md: each episode of a story that's aired, on a game that asks about each ("Will we see it?"), as one that's been (`ep.been`): nobody goes home in a story,
+ * docs/PLAN-story-games.md: each episode of a story that's aired, on a game that asks about each ("What happens next?"), as one that's been (`ep.been`): nobody goes home in a story,
  * so no results come and none are waited for (any other show's do, and are). By the broadcast's clock whatever the game's pace (whoever hasn't seen it has it taken out of their copy: the spoiler view), a season
  * that's over all of them. An episode the game has no row for yet gets one, the same each time it's read.
  *

@@ -1662,9 +1662,10 @@ const CHANGES = [
       segment('hits', 'Each moment counts', 'score.hits', [['every', 'Every time'], ['pick', 'Once for each of yours'], ['objective', 'Once for you']], 'every', { read: (s) => (s.score && s.score.hits) || 'every', write: (s, v) => pathSet(clone(s), 'score.hits', v === 'every' ? undefined : v) }, true)],
   },
   {
-    // docs/PLAN-story-games.md: only on a show that's from one, and only for an episode's yes or no's; the game says so wherever it's shown.
+    // docs/PLAN-story-games.md: not offered any more. An episode's questions come round by the show's rules and name nobody we chose, so there's nothing of the book's for them to have. A game that asked
+    // for it keeps the word, to be put away.
     id: 'book', row: 'play', kinds: ['questions'], name: 'The book too', line: 'Questions out of the book. It can give things away', icon: 'book',
-    fits: (s, pg) => fitsOr(asks(s).some((q) => q.answer === 'see') && !!(pg && pg.ctx && pg.ctx.book), 'This show isn\'t from a book'),
+    fits: (s) => fitsOr(asks(s).some((q) => q.answer === 'see' && q.book === true), 'Its questions are the same for everyone'),
     on: (s) => asks(s).some((q) => q.answer === 'see' && q.book === true),
     apply: (s) => ({ ...s, ask: asks(s).map((q) => (q.answer === 'see' ? { ...q, book: true } : q)) }),
     off: (s) => ({ ...s, ask: asks(s).map((q) => { const { book, ...x } = q; void book; return x; }) }),
@@ -2131,7 +2132,7 @@ const QUESTION_KINDS = [
   { id: 'leader', name: 'Who leads the points', answer: 'person', settle: { by: 'points', take: 'most' }, asked: 'once', points: 3 },
   { id: 'quote', name: 'Who says the title', answer: 'person', settle: { by: 'fact', fact: 'titleQuote', take: 'who' }, asked: 'each', points: 1, needs: 'facts' },
   // A story's, and a game of its own: never one more question in another (`alone`: its page is where it's answered; docs/PLAN-story-games.md).
-  { id: 'see', name: 'Will we see it?', answer: 'see', settle: { by: 'see' }, asked: 'each', closes: 'start', points: 1, needs: 'episodes', alone: true },
+  { id: 'see', name: 'What happens next?', answer: 'see', settle: { by: 'see' }, asked: 'each', closes: 'start', points: 1, needs: 'episodes', alone: true },
   { id: 'trivia', name: 'Trivia on the last episode', answer: 'trivia', settle: { by: 'trivia' }, asked: 'each', points: 1, needs: 'trivia' },
   { id: 'side', name: 'Who wins the game', answer: 'side', settle: { by: 'final', take: 'winner' }, asked: 'each', points: 1, sport: true },
   { id: 'stat', name: 'Who leads a stat', answer: 'person', settle: { by: 'stat', take: 'most' }, asked: 'each', points: 2, sport: true },

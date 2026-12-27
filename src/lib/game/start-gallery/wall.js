@@ -6,13 +6,13 @@
 const { KIND_GROUPS, KIND_LINES } = require('./menu.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
-/** What people reach for first; the rest follow by group. ("Will we see it?" is any show's, and a story's first: STORY_ORDER.) */
+/** What people reach for first; the rest follow by group. ("What happens next?" is any show's, and a story's first: STORY_ORDER.) */
 const SEASON_ORDER = ['fantasy', 'outlast', 'draft', 'see', 'pool', 'sheet', 'few', 'bank', 'traitors', 'h2h', 'seasonpred', 'lives', 'bestball', 'coop', 'cap', 'guillotine', 'hat', 'auction', 'bounty', 'teams', 'race', 'confidence', 'majority'];
 
 /** One night's: by what you'd say you want to do in it, the quickest first. A kind that's only itself over a few episodes (two misses, a new team halfway, first to 50) isn't here; its own
  *  page still takes it down to one. [how long it takes you before it starts, a line of its own where the season's wouldn't be so] */
 const NIGHT = {
-  quick: { see: ['1 min', 'Five yes or no’s'], out: ['10 sec', 'Pick one'], sheet: ['1 min', 'About tonight'], sip: ['10 sec', 'See it, sip'], own: ['1 min', 'Ask anything'], overunder: ['10 sec', 'Higher or lower?'], pool: ['10 sec', 'Pick 1 who stays'], most: ['10 sec', 'Name one person'], confidence: ['2 min', 'Rank who goes'], pot: ['10 sec', 'Right ones share'], calls: ['1 min', 'Who goes, who’s safe'], beatbot: ['10 sec', 'Outguess it'], solo: ['10 sec', 'Just you'], bingo: ['1 min', 'Tick what happens'] },
+  quick: { see: ['1 min', 'Five guesses'], out: ['10 sec', 'Pick one'], sheet: ['1 min', 'About tonight'], sip: ['10 sec', 'See it, sip'], own: ['1 min', 'Ask anything'], overunder: ['10 sec', 'Higher or lower?'], pool: ['10 sec', 'Pick 1 who stays'], most: ['10 sec', 'Name one person'], confidence: ['2 min', 'Rank who goes'], pot: ['10 sec', 'Right ones share'], calls: ['1 min', 'Who goes, who’s safe'], beatbot: ['10 sec', 'Outguess it'], solo: ['10 sec', 'Just you'], bingo: ['1 min', 'Tick what happens'] },
   team: { draft: ['5 min', '3 people each'], few: ['1 min', 'Fantasy points'], cap: ['3 min', '$100 for a team'], picks: ['10 sec', 'Get their points'], onemoment: ['1 min', 'One thing scores'], bestball: ['1 min', 'Your best 3 count'], objectives: ['1 min', 'Hit the goals'], reverse: ['1 min', 'First out scores'], auction: ['5 min', 'Bid for people'] },
   bets: { bank: ['2 min', 'Bet on guesses'], parlay: ['1 min', 'Both right: ×3'], props: ['2 min', 'A few bets'], double: ['10 sec', 'Risk your points'] },
   twist: { traitors: ['5 min', 'Two have a secret'], majority: ['1 min', 'Say what they’ll say'], coop: ['1 min', 'You vs the show'], host: ['3 min', 'You ask'], teams: ['5 min', 'Split into sides'], h2hpicks: ['10 sec', 'Pick vs pick'], bounty: ['5 min', 'Vote theirs out'] },

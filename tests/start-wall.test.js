@@ -40,7 +40,7 @@ test("a story leads with what might happen in it, for the season or one night; a
   };
   for (const one of [false, true]) {
     const k = story({ one }).kinds[0];
-    assert.deepEqual([k.id, k.name, k.line], ["see", "Will we see it?", "Five yes or no’s"]);
+    assert.deepEqual([k.id, k.name, k.line], ["see", "What happens next?", "Five guesses"]);
     const there = ids(wall({ one })).indexOf("see");
     assert.ok(there > 0 && there < 5, `on a competition it's there, among the first few and never the first: ${there}`);
   }

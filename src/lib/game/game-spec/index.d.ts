@@ -265,7 +265,7 @@ export type SpecSettle =
   | { by: "calls" }
   /** A13: the episode's trivia key (the bot's trivia research), a trivia answer's. */
   | { by: "trivia" }
-  /** docs/PLAN-story-games.md: each of the episode's yes or no's by its own answer, a see answer's. */
+  /** docs/PLAN-story-games.md: each of the episode's questions by its own answer, a see answer's. */
   | { by: "see" }
   /** A13 part 2: an episode fact research answers after each episode (formats/episode-facts.js FACTS): who it names. */
   | { by: "fact"; fact: string; take: "who" }
@@ -318,7 +318,7 @@ export interface SpecQuestion {
   share?: "split" | "only";
   /** A9 (asked each, every N or by phase): a window nobody earns anything on carries its points into the next. */
   rollover?: true;
-  /** docs/PLAN-story-games.md: an episode's yes or no's that can come out of the book the show's from. The game says so wherever it's shown. */
+  /** docs/PLAN-story-games.md: an episode's questions that can come out of the book the show's from. The game says so wherever it's shown. */
   book?: true;
   /** A9 (asked once, closing at the finale): its points shrink by `points` for each of the game's episodes that had started when
    *  the answer was made, or each change made once the game started; never below 0. */
@@ -455,7 +455,7 @@ export interface AnswerFacts {
   /** A13: the trivia key of the round before each episode (the batch written after the one before it), by episode: the server's
    *  (answer-points.ts triviaKeyFor). A round with none has no entry; no map at all, a trivia question waits. */
   trivia?: Map<number, TriviaKeyItem[]>;
-  /** docs/PLAN-story-games.md: each episode's yes or no's as this league has them (story-key.ts storyKeyFor): an answer only for an
+  /** docs/PLAN-story-games.md: each episode's questions as this league has them (story-key.ts storyKeyFor): an answer only for an
    *  episode the viewer has seen. No map at all, they wait. */
   see?: Map<number, SeeKeyItem[]>;
   /** C7 part 2: a card the bot chooses, each episode's choice as the league's stamp has it (AnswerLogic.cardChoices). */
@@ -494,24 +494,26 @@ export interface AnswerFacts {
    *  (outside-numbers.ts outsideNumbersFor). A key with none stored, or no map at all, an outside number waits. */
   outside?: Map<number, Record<string, OutsideOutcome>>;
 }
-/** docs/PLAN-story-games.md: one of an episode's yes or no's: what the grader reads (id, answer) and what the server shows of it. */
+/** docs/PLAN-story-games.md: one of an episode's questions: what the grader reads (id, answer) and what the server shows of it. */
 export interface SeeKeyItem {
   id: string;
-  answer: "yes" | "no" | null;
-  /** "Does Dr. Cox call J.D. a girl's name?" */
+  /** The choices that were right, by key: more than one where two did it, none where nobody did; null: still open. */
+  right: string[] | null;
+  /** "Who goes home?" */
   question?: string;
+  /** Its shape, and its choices where it isn't yes and no (story-shapes.ts); null: one from before it had any. */
+  shape?: import("../story-shapes").Shape | null;
+  options?: import("../story-shapes").Option[] | null;
+  /** What a right one's worth. */
+  points?: number;
   /** Whose picture it wears (their name in the cast), or null: the show's own. */
   who?: string | null;
   /** Out of the book. */
   book?: boolean;
   /** A few words of why, where there are any. */
   why?: string | null;
-  /** How it was settled: by the episode's results, by what we've written down of it, by ChatGPT, by this couch, by everybody who saw it, or by hand. */
-  by?: "results" | "record" | "gpt" | "couch" | "people" | "hand" | null;
-  /** The other one, where it's about either of two. */
-  or?: string | null;
-  /** What it grew from, as our record has it: from an episode before this one's. */
-  from?: { episode: number; words: string } | null;
+  /** How it was settled: by the episode's results, by ChatGPT, by this couch, by everybody who saw it, or by hand. */
+  by?: "results" | "gpt" | "couch" | "people" | "hand" | null;
   /** This game couldn't settle it (a tie nobody broke, nobody sure): it counts for nobody. */
   none?: true;
 }
@@ -794,12 +796,12 @@ export interface SpecContext {
   ways?: { id: string; word: string; exits: string[] }[];
   /** A13: false when the season's research writes no trivia (its trivia run off): no trivia question. Left out: it's written. */
   trivia?: boolean;
-  /** docs/PLAN-story-games.md: false when the show isn't a story (a competition, a sport, a talk show): no yes or no's about an episode.
+  /** docs/PLAN-story-games.md: false when the show isn't a story (a competition, a sport, a talk show): none of a story's own questions.
    *  Left out: it's one. */
   story?: boolean;
   /** A story whose people somebody's added something of their own to count by. */
   counts?: true;
-  /** docs/PLAN-story-games.md: whether the show's from a book, as its listing says (shows.from_book), for yes or no's out of it. Left out: not checked. */
+  /** docs/PLAN-story-games.md: whether the show's from a book, as its listing says (shows.from_book), for questions out of it. Left out: not checked. */
   book?: boolean;
   /** A14 part 7: whether the season is linked to its TVmaze listing (an outside number, an episode's rating, needs it). Left out:
    *  not checked. */
@@ -924,7 +926,7 @@ export const EACH_SETTLES_FOR: Partial<Record<SpecQuestion["answer"], string[]>>
 export function isCalls(q: unknown): boolean;
 /** A13: a question answered from the episode's trivia key. */
 export function isTrivia(q: unknown): boolean;
-/** docs/PLAN-story-games.md: "Will we see it?", an episode's few yes or no's. */
+/** docs/PLAN-story-games.md: "What happens next?", an episode's five questions. */
 export function isSee(q: unknown): boolean;
 /** A13 part 2: a question an episode fact settles. */
 export function isFact(q: unknown): boolean;

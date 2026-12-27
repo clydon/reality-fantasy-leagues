@@ -50,7 +50,7 @@ Every watch-along game is a setting on these dials (the plan's "Where the engine
 | ✅ | An order (the boot order, a leaderboard) | A game for Survivor 51: everyone answers one question before it starts: the first five to go home, in order, all season. 2 points for each right answer. |
 | ✅ | Which episode something happens in (the merge) | A game for Survivor 51: everyone answers one question before it starts: which episode does the merge happen in, all season. 3 points for each right answer. |
 | ✅ | A vote split (5-2-1) | A game for Survivor 51: everyone answers one question before it starts: the final jury vote split, all season. 5 points for each right answer. |
-| ✅ | What might happen in an episode of a story: a few yes or no's | A game for Pluribus 1: everyone says yes or no to five things that might happen in each episode, all season. A point for each right answer. |
+| ✅ | What happens in an episode: five questions | A game for Pluribus 1: everyone answers five questions about what happens in each episode, all season. The harder one is to guess, the more it’s worth. |
 | ✅ | Who says the episode's title quote | A game for Survivor 51: everyone answers one question before each episode: who says the title quote, all season. A point for each right answer. |
 
 ### How you answer
@@ -78,7 +78,7 @@ Every watch-along game is a setting on these dials (the plan's "Where the engine
 | ✅ | The results (who went home, who won) | A game for Survivor 51: everyone answers two questions before each episode: who goes home and who wins, all season. Points for each right answer. |
 | ✅ | A moment research answers | A game for Survivor 51: everyone answers one question before each episode: an idol played, all season. A point for each right answer. |
 | ✅ | The show's calls (Weekly Calls) | A Weekly Calls for Survivor 51: two calls before every episode, all season. Most right by the finale wins. |
-| ✅ | Each of a story's yes or no's by its own answer (ChatGPT's, or whoever watched) | A game for Pluribus 1: everyone says yes or no to five things that might happen in each episode, all season. A point for each right answer. |
+| ✅ | Each of an episode's questions by its own answer (our results', ChatGPT's, or whoever watched) | A game for Pluribus 1: everyone answers five questions about what happens in each episode, all season. The harder one is to guess, the more it’s worth. |
 | ✅ | The episode's trivia key (the bot's trivia research) | A game for Survivor 51: everyone answers one question before each episode: trivia about the episode before, all season. A point for each right answer. |
 | ✅ | A phase of the season (the merge happened) | A game for Survivor 51: everyone answers one question before each episode: will the merge happen within the next two, all season. A point for each right answer. |
 | ✅ | Episode facts (the title quote) | A game for Survivor 51: everyone answers one question before each episode: which tribe does the title quote come from, all season. A point for each right answer. |
@@ -168,8 +168,8 @@ The plan's worked examples, as people would type them on a show's page.
 
 | | Id | On the page of | They type | Dials | Plays as, or needs |
 |---|---|---|---|---|---|
-| ✅ | p-see | Pluribus 1 | before every episode ask us five yes or no questions about what might happen in it | what, settle | A game for Pluribus 1: everyone says yes or no to five things that might happen in each episode, all season. A point for each right answer. |
-| ✅ | p-see-book | Harry Potter 1 | five yes or no guesses an episode, and we've all read the books so use those too | what, settle | A game for Harry Potter 1: everyone says yes or no to five things that might happen in each episode, all season. A point for each right answer. |
+| ✅ | p-see | Pluribus 1 | before every episode ask us five yes or no questions about what might happen in it | what, settle | A game for Pluribus 1: everyone answers five questions about what happens in each episode, all season. The harder one is to guess, the more it’s worth. |
+| ✅ | p-see-book | Harry Potter 1 | five yes or no guesses an episode, and we've all read the books so use those too | what, settle | A game for Harry Potter 1: everyone answers five questions about what happens in each episode, all season. The harder one is to guess, the more it’s worth. |
 | ✅ | p1 | Survivor 51 | bingo cards and trivia every episode, bingo lines are worth 5 points, correct trivia questions earn one point | shape, score, what | A game in two stages for Survivor 51: Bingo, a Weekly Bingo: a new bingo card every episode, all season. 5 points a line; most points by the end of the stage wins; and beside it, Trivia, a game: everyone answers one question before each episode: trivia about the episode before, all season. A point for each right answer. Overall, each stage's points add up. |
 | ✅ | p2 | baseball: Red Sox–Yankees series | a homer draft: everyone picks 3 players they think gets a home run | settle | A game for baseball: Red Sox–Yankees series: everyone drafts 3, all season. Scored 1 a home run. |
 | ✅ | p3 | Survivor 51 | each week you must correctly predict the tribe winner and who goes home | what | A game for Survivor 51: everyone answers two questions before each episode: which tribe wins immunity and who goes home, all season. Points for each right answer. |

@@ -304,7 +304,7 @@ const ticketIn = (q, s) => ticketOf((s ? linesOf(s) : []).find((x) => x.id === q
 /** People named whose stats add up (Pick a few). */
 const isSum = (q) => isObj(q.settle) && q.settle.by === 'stat' && q.settle.take === 'sum';
 const namesSeveral = (q) => NAMES.includes(q.answer) && isInt(q.pick, 2) && q.each === undefined;
-/** docs/PLAN-story-games.md: how many yes or no's an episode has, and whether they're all a game asks. */
+/** docs/PLAN-story-games.md: how many questions an episode has, and whether they're all a game asks. */
 const SEES = 5;
 const isSee = (q) => isObj(q) && q.answer === 'see';
 const onlySee = (asks) => asks.length > 0 && asks.every(isSee);
@@ -620,8 +620,8 @@ function sentenceParts(s, w) {
     // C7: each line of the card a question.
     const card = cardOf(s);
     const n = asks.reduce((k, q) => k + questionLines(q, s), 0);
-    // docs/PLAN-story-games.md: an episode's yes or no's are what might happen in it, never "one question".
-    if (onlySee(asks)) put(`everyone says yes or no to ${say(SEES)} things that might happen in ${one ? `${w.Part} ${first}` : `each ${w.part}`}`, 'ask');
+    // docs/PLAN-story-games.md: an episode's questions are what might happen in it, never "one question".
+    if (onlySee(asks)) put(`everyone answers ${say(SEES)} questions about what happens in ${one ? `${w.Part} ${first}` : `each ${w.part}`}`, 'ask');
     else {
       put(`everyone answers ${say(n)} ${n === 1 ? 'question' : 'questions'} before ${one ? `${w.Part} ${first}` : askWhen(asks, w)}`, 'ask');
       if (n) put(`: ${listOf(asks.map((q) => (isCardQuestion(q) ? cardPhrase(q, card) : questionPhrase(q))))}`, 'ask');
@@ -845,7 +845,7 @@ function answersPhrases(given, parlays, put, bank, s, w) {
   // A9's ways of combining, as far as they're the whole game's.
   // G3 part 3: one question naming several (a podium's 3) scores each of them it gets.
   const several = (q) => namesSeveral(q) && q.share === undefined && q.wager === undefined && !isPlayers(q) && !isBeat(q);
-  let said = all((q) => isSum(q) && /\badds? up\b/.test(askOf(q))) ? '' : all(isSum) ? ' What they do adds up.' : all(several) ? ` ${each} for each of them you get.` : ` ${each} for each right answer.`;
+  let said = all((q) => isSum(q) && /\badds? up\b/.test(askOf(q))) ? '' : all(isSee) ? ' The harder one is to guess, the more it’s worth.' : all(isSum) ? ' What they do adds up.' : all(several) ? ` ${each} for each of them you get.` : ` ${each} for each right answer.`;
   // A14 part 1: the players' own answers settle every one, the same way.
   if (all((q) => isPlayers(q) && q.settle.take === ask[0].settle.take && q.share === undefined && q.wager === undefined)) said = ` ${each} when yours is the answer ${ask[0].settle.take === 'minority' ? 'fewest' : 'most'} of you give.`;
   // A14 part 2: every one played against the bot's own call.
@@ -913,8 +913,8 @@ function questionRule(q, w, each, ask, bank, s) {
     if (q.answer === 'pairs') earn = ` ${cap(say(q.pairs))} ${q.pairs === 1 ? 'pair' : 'pairs'}, the same for everyone: ${pointsWord(pts)} for each one you call.`;
     // A13: the round of trivia before each one, about the one before it.
     if (q.answer === 'trivia') earn = ` A few questions about the ${w.part} before it and the season so far, the same for everyone: ${pointsWord(pts)} for each one right.`;
-    // docs/PLAN-story-games.md: an episode's yes or no's.
-    if (q.answer === 'see') earn = ` A few yes or no's about it, the same for everyone: ${pointsWord(pts)} for each one right.${q.book ? " They can come out of the book the show's from." : ''}`;
+    // docs/PLAN-story-games.md: an episode's questions.
+    if (q.answer === 'see') earn = ' Five questions about it, the same for everyone, and everybody it could be is a choice.';
     // L4 part 2: a draw's bracket.
     if (q.answer === 'bracket') {
       // A draw by its label ("Men's singles"); one the words don't carry is "the draw", never its key ("the mS draw": lane 6 part 27).
@@ -2159,7 +2159,7 @@ function holdShort(s, w) {
   if (asks.length === 1 && asks[0].answer === 'bracket') return 'Pick every round';
   // A question naming a few people (Pick a few) is said as what you do too: "Pick 3".
   if (asks.length === 1 && NAMES.includes(asks[0].answer) && isInt(asks[0].pick, 2) && !asks[0].each) return `Pick ${asks[0].pick}`;
-  if (onlySee(asks)) return `${SEES} yes or no's`;
+  if (onlySee(asks)) return `${SEES} questions`;
   return !asks.length ? 'Questions' : asks.length === 1 ? '1 question' : `${asks.length} questions`;
 }
 

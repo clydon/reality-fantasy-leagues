@@ -435,7 +435,7 @@ Limits: up to 12 questions a game; an `id` is letters, digits, `.`, `_` or `-`, 
 | `split` | a vote split ("5-2-1") | |
 | `pairs` | for each pair, who outlasts whom | `pairs` 1 to 12, drawn from who's in at the start; asked once |
 | `trivia` | the round's trivia questions (the episode before) | asked each episode |
-| `see` | "Will we see it?": an episode's few yes or no's, `{ [question id]: "yes" or "no" }` | asked each episode, only on a story |
+| `see` | "What happens next?": an episode's five questions, `{ [question id]: one of its choices }` | asked each episode, on any show that isn't a sport |
 | `calls` | the show's two calls (Weekly Calls) | a game of its own |
 | `ticket` | a ticket (C6): the questions you put on it and a stake, `{ legs: [ids], stake }`, each leg your own answer to it | settled by its `legs` (below); `legs: { min, max }`, `pays`; a stake (`wager`) |
 | `side` | one of a team game's two sides (sports): its team's id, the faces the server's (`sidesFor`); `draw: true` takes a draw too (soccer's three ways) | settled `final` `winner` (L3 part 2c) |

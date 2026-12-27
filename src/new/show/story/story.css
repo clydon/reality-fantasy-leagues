@@ -1,4 +1,4 @@
-/* "Will we see it?" (story/page.tsx, brought in by app/(new)/new.css; docs/PLAN-story-games.md). The app's own tokens and type roles; what's here is this page's: the picture under its
+/* "What happens next?" (story/page.tsx, brought in by app/(new)/new.css; docs/PLAN-story-games.md). The app's own tokens and type roles; what's here is this page's: the picture under its
    title, the one behind a question asked full screen, and the light that crosses while something's being got. */
 .stp-top { position: relative; isolation: isolate; display: flex; min-height: 216px; flex-direction: column; justify-content: flex-end; overflow: hidden; padding: 72px 16px 6px; }
 .stp-art { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; }
