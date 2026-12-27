@@ -154,6 +154,8 @@ export const auth = betterAuth({
   },
   emailVerification: {
     sendOnSignUp: true,
+    // Its link's good for three days, not the hour that's Better Auth's own: somebody who opens it the next morning shouldn't find it dead.
+    expiresIn: 3 * 24 * 60 * 60,
     // Defaults to off: without it, the emailed link opened on another phone confirms the address but leaves them
     // at the sign-in form with no session, which reads as the link having done nothing.
     autoSignInAfterVerification: true,
