@@ -2,7 +2,9 @@
 
 // The Games page with no server up (scripts/dev-test/games-shots.js): the app's own page, on what its routes answered for real seasons (.ui-atlas/games/worlds, wall-world.js's) with a made-up couch and its games over
 // them. Nothing's kept or sent.
-//   ?s=all|one|none|twelve|crowd|saved|behind|watch|alone|noshows|sport    who's looking at it
+//   ?s=all|one|none|twelve|crowd|saved|behind|watch|alone|noshows|sport|off|new    who's looking at it
+//   ?s=off   no football this week, nor for months      &s=new   somebody brand new: no couch, no show, no sport      &on=1|3   that many games on now
+//   &bar=live   the bar alone, as gameyourshow.com/play has it at its top (ui/play-live.tsx), on now, to come and none
 //   &profile=<json>   what their own settings answer: a score they're saving
 //   &slow=<ms>     what's been played back on a show is said that much later than the rest. Nothing has been here, so there's never a card: check-games-page.js looks at those
 import { useEffect, useState } from "react";
@@ -10,6 +12,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { RaceSeat } from "@/lib/game/game-race";
 import { StartGameSheets } from "../../couch/start-game";
 import type { CouchHub, Home, HomeShow } from "../../data";
+import { PlaySplit } from "../../ui/play-live";
 import { GamesPage } from "../../play/games-page";
 import { SessionProvider } from "../../session";
 import { ToastHost } from "../../ui/toast";
@@ -31,7 +34,7 @@ const next = (day: number, hour: number, now: number) => {
 };
 const race = (rows: [string, number, boolean?][]): RaceSeat[] => rows.map(([name, n, out]) => ({ id: id(name), name, n, ...(name === "Sam" ? { you: true as const } : {}), ...(out ? { out: true as const } : {}) }));
 
-function world(s: string, w: Record<string, World>, now: number) {
+function world(s: string, w: Record<string, World>, now: number, on: number) {
   const of = s === "alone" ? 1 : s === "crowd" ? 12 : 5;
   const people = NAMES.slice(0, of);
   const show = (key: string, o: Partial<HomeShow>): HomeShow => {
@@ -41,7 +44,7 @@ function world(s: string, w: Record<string, World>, now: number) {
   const up = (number: number, at: string) => ({ number, airAt: at, runtimeMin: 60, title: null, note: null, live: false });
   const [wed, thu, sun] = [next(3, 20, now), next(4, 21, now), next(0, 13, now)];
   const tonight = new Date(new Date(now).setHours(new Date(now).getHours() + 2, 0, 0, 0)).toISOString();
-  const shows = s === "noshows" || s === "sport" ? [] : [show("survivor", { upNext: up(7, tonight) as never }), show("traitors", { upNext: up(7, thu) as never }), show("challenge", { upNext: up(6, wed) as never, ...(s === "behind" ? { seenThrough: 3 } : { seenThrough: 4 }) }), show("race", { upNext: up(7, wed) as never }), show("crew", { upNext: up(7, thu) as never }), show("bake", {})];
+  const shows = s === "noshows" || s === "sport" || s === "new" ? [] : [show("survivor", { upNext: up(7, tonight) as never }), show("traitors", { upNext: up(7, thu) as never }), show("challenge", { upNext: up(6, wed) as never, ...(s === "behind" ? { seenThrough: 3 } : { seenThrough: 4 }) }), show("race", { upNext: up(7, wed) as never }), show("crew", { upNext: up(7, thu) as never }), show("bake", {})];
   const g = (n: string, key: string, name: string, kind: string, o: Record<string, unknown>) => ({ leagueId: n, seasonId: w[key].seasonId, name, gameName: name, gameType: "x", label: shows.find((x) => x.seasonId === w[key].seasonId)?.show.name ?? "", when: null, artUrl: null, kind, of, through: 6, ended: false, ownPace: false, life: "mid", ...o });
   const crowd = NAMES.map((n, i): [string, number] => [["Rose", "Dev", "James", "Alexandria", "Mo", "Sam", "Kim", "Jo", "Priya", "Theo", "Nell", "Bartholomew"][i], 104 - i * 6]);
   const four = [
@@ -59,9 +62,9 @@ function world(s: string, w: Record<string, World>, now: number) {
     g("pool", "traitors", "Survival pool", "pool", { chip: "Tied 1st", rank: "T1", fact: "6 episodes survived", race: race([["Sam", 6], ["Rose", 6], ["Dev", 6], ["Mo", 2], ["Kim", 1]]) }),
     g("majority", "survivor", "Read each other", "majority", { chip: "2nd", rank: "2", fact: "2 points behind Kim", race: race([["Kim", 11], ["Sam", 9], ["Rose", 9], ["Dev", 4], ["Mo", 3]]) }),
   ];
-  const sporty = !["alone", "noshows"].includes(s);
-  const list = ({ none: [], watch: [], noshows: [], sport: [], one: four.slice(0, 1), twelve: [...four, ...more] } as Record<string, typeof four>)[s] ?? four;
-  const picks = sporty && !["one", "none", "watch", "sport"].includes(s);
+  const sporty = !["alone", "noshows", "new"].includes(s);
+  const list = ({ none: [], watch: [], noshows: [], sport: [], new: [], one: four.slice(0, 1), twelve: [...four, ...more] } as Record<string, typeof four>)[s] ?? four;
+  const picks = sporty && !["one", "none", "watch", "sport", "off"].includes(s);
   const nfl = { ...show("survivor", {}), seasonId: w.nfl2.seasonId, seasonNumber: null, sportsLeague: NFL, sportsSlate: true, gameNames: { 17: { long: "Week 17", short: "Week 17", tag: "17" } }, seenThrough: null, show: { ...w.survivor.home.shows[0].show, name: "NFL 2026", kind: "sport", terms: { castaway: null, tribe: null, episode: "Week" } }, following: false, games: picks ? [{ leagueId: "pickem", name: "Pick'em · Week 17", gameType: "questions", gameName: "Pick'em", on: { what: "Week 17", when: null }, couchId: "couch", seasonId: w.nfl2.seasonId, groupId: null, yourRole: "member" }] : [] } as unknown as HomeShow;
   const moves = [
     ...(list.some((x) => x.leagueId === "fantasy") && s !== "behind" ? [{ kind: "lineup", text: "Set your episode 7 lineup (2 empty slots)", leagueId: "fantasy", leagueName: "Fantasy league", episode: 7, deadline: tonight }] : []),
@@ -69,7 +72,7 @@ function world(s: string, w: Record<string, World>, now: number) {
   ];
   const home = {
     ...w.survivor.home, user: { ...w.survivor.home.user, id: "me", name: "Sam", face: "animal:tv" }, moves, couchShows: [], unscheduled: [], plans: [], sports: sporty,
-    couches: [{ ...w.survivor.home.couches[0], id: "couch", name: "The couch", games: [], seasons: [], members: people.map((n, i) => ({ userId: id(n), name: n, role: "member", joinedAt: "2026-01-01", colour: null, picture: null, face: `animal:${FACES[i % FACES.length]}`, watching: [] })) }],
+    couches: s === "new" ? [] : [{ ...w.survivor.home.couches[0], id: "couch", name: "The couch", games: [], seasons: [], members: people.map((n, i) => ({ userId: id(n), name: n, role: "member", joinedAt: "2026-01-01", colour: null, picture: null, face: `animal:${FACES[i % FACES.length]}`, watching: [] })) }],
     shows: [...shows, ...(picks ? [nfl] : [])],
   };
   const done = list.length > 0;
@@ -77,14 +80,14 @@ function world(s: string, w: Record<string, World>, now: number) {
   // This week: two games on now or just begun where a score's being saved, the rest on Sunday.
   const T = (abbreviation: string, short: string, color: string, tid: string) => ({ id: tid, abbreviation, short, name: short, color, logo: null });
   const [min, det, phi, dal, kc, buf] = [T("MIN", "Vikings", "4f2683", "16"), T("DET", "Lions", "0076b6", "8"), T("PHI", "Eagles", "06424d", "21"), T("DAL", "Cowboys", "002a5c", "6"), T("KC", "Chiefs", "e31837", "12"), T("BUF", "Bills", "00338d", "2")];
-  const begun = s === "saved" ? new Date(now - 1.5 * 3_600_000).toISOString() : null;
+  const begun = s === "saved" || on ? new Date(now - 1.5 * 3_600_000).toISOString() : null;
   const match = (eid: string, a: object, h: object, at: string) => ({ id: eid, day: new Date(at).toLocaleDateString("en-CA"), league: NFL, at, state: Date.parse(at) < now ? "in" : "pre", final: false, sides: [{ id: "", ...a, home: false, score: null }, { id: "", ...h, home: true, score: null }] });
-  const games = [match("g1", min, det, begun ?? sun), match("g2", phi, dal, sun), match("g3", kc, buf, sun)];
+  const games = [match("g1", min, det, begun ?? sun), match("g2", phi, dal, on > 1 ? begun! : sun), match("g3", kc, buf, on > 2 ? begun! : sun)];
   const pickem = { leagueId: "pickem", seasonId: w.nfl2.seasonId, name: "Pick'em · Week 17", events: games.map((x) => x.id), at: sun, over: false, players: of, you: { points: 11, place: 1, rank: "1" }, winners: [], level: false, asks: true, picks: games.map((x, i) => ({ q: "w", answer: "side", event: x.id, mine: String(x.sides[0].id), name: null, line: null, outcome: i ? "waiting" : "right", points: 1 })), seats: [{ name: "Sam", points: 11, place: 1, you: true }, { name: "Mo", points: 9, place: 2, you: false }, { name: "Rose", points: 8, place: 3, you: false }], race: race([["Sam", 11], ["Mo", 9], ["Rose", 8], ["Dev", 8], ["Kim", 6]]) };
   const day = (t: number) => new Date(t).toLocaleDateString("en-CA");
-  const lnow = { league: NFL, leagueName: "NFL", season: "2026", on: true, pre: false, stage: "regular", week: "Week 17", from: day(now - 2 * DAY), to: day(now + 4 * DAY), back: null, weeks: [{ label: "Week 17", from: day(now - 2 * DAY), to: day(now + 4 * DAY) }], days: [], regular: { from: "2026-09-10", to: "2027-01-10" } };
+  const lnow = { league: NFL, leagueName: "NFL", season: "2026", on: s !== "off", pre: false, stage: "regular", week: "Week 17", from: day(now - 2 * DAY), to: day(now + 4 * DAY), back: s === "off" ? "2027-09-09" : null, weeks: [{ label: "Week 17", from: day(now - 2 * DAY), to: day(now + 4 * DAY) }], days: [], regular: { from: "2026-09-10", to: "2027-01-10" } };
   const catalog = Object.values(w).filter((x) => !x.wizard.sport).map((x) => ((h) => ({ seasonId: x.seasonId, show: h?.show.name ?? "", label: "", season: "", seasonNumber: 1, seasonCalled: null, artUrl: h?.show.artUrl ?? null, artPosition: "50% 30%", status: "airing" }))(x.home.shows.find((y) => y.seasonId === x.seasonId)));
-  return { home, hub, games, pickem: picks ? pickem : null, lnow, catalog, people };
+  return { home, hub, games, pickem: picks ? pickem : null, lnow, catalog, people, off: s === "off" };
 }
 
 function answer(url: URL, q: Record<string, string>, w: Record<string, World>, x: ReturnType<typeof world>): unknown {
@@ -109,7 +112,8 @@ function answer(url: URL, q: Record<string, string>, w: Record<string, World>, x
     "/api/me/home": x.home, "/api/couches/couch/hub": x.hub, "/api/me/profile": JSON.parse(q.profile ?? "{}"), "/api/me/saved-games": { games: [] }, "/api/catalog": { seasons: x.catalog },
     "/api/sports/mine": { games: [], seasons: [], times: x.pickem ? [{ leagueId: "pickem", league: NFL, live: [], next: x.games[1].at, ended: false, event: null, last: Date.parse(x.games[0].at) < Date.now() ? x.games[0].at : null }] : [] },
     "/api/sports/results": { results: x.pickem ? [x.pickem] : [], games: x.games }, "/api/sports/held": { windows: {}, shown: [] }, "/api/sports/recordings": { recordings: [] },
-    "/api/sports/follow": { leagues: [NFL], teams: [] }, "/api/sports/couch": { teams: [], leagues: [] }, "/api/sports/league/now": x.lnow, "/api/sports/week": { days: [{ day: x.games[0].day, games: [x.games[0]] }, { day: x.games[1].day, games: x.games.slice(1) }], down: [] },
+    "/api/sports/follow": { leagues: [NFL], teams: [] }, "/api/sports/couch": { teams: [], leagues: [] }, "/api/sports/league/now": x.lnow, 
+    "/api/sports/week": url.searchParams.get("part") === "scores" ? { games: x.games.filter((g) => (url.searchParams.get("events") ?? "").split(",").includes(g.id)) } : x.off ? { days: [], down: [] } : { days: [{ day: x.games[0].day, games: [x.games[0]] }, { day: x.games[1].day, games: x.games.slice(1) }], down: [] },
     "/api/sports/add": { seasonId: w.nfl2.seasonId, name: "NFL 2026", episodes: 18 }, "/api/preview-live": null, "/api/me/pictures": { pictures: [] },
   };
   return p in all ? all[p] : null;
@@ -121,13 +125,15 @@ export function Lab({ q }: { q: Record<string, string> }) {
   const [qc] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } }));
   useEffect(() => {
     const real = window.fetch.bind(window);
-    void Promise.all(WORLDS.map((n) => real(`worlds/${n}.json`).then((r) => r.json() as Promise<World>))).then((all) => {
+    void Promise.all(WORLDS.map((n) => real(`worlds/${n}.json`).then((r) => r.json() as Promise<World>))).then(async (all) => {
       const w = Object.fromEntries(WORLDS.map((n, i) => [n, all[i]]));
-      const x = world(q.s ?? "all", w, Date.now());
+      const x = world(q.s ?? "all", w, Date.now(), Number(q.on ?? 0));
+      // The couch's own pictures of its teams, where this PC has some to show (worlds/team-pictures.json, never committed).
+      const pictures = await real("worlds/team-pictures.json").then((r) => (r.ok ? r.json() : null)).catch(() => null);
       window.fetch = (u, o) => {
         const url = new URL(String(u instanceof Request ? u.url : u), location.href);
         if (!url.pathname.startsWith("/api/")) return real(u, o);
-        const a = answer(url, q, w, x);
+        const a = url.pathname === "/api/me/team-pictures" ? pictures : answer(url, q, w, x);
         const wait = q.slow && url.pathname.endsWith("/what-ifs") ? Number(q.slow) : 0;
         return new Promise((ok) => setTimeout(() => ok(new Response(JSON.stringify(a ?? { error: "Nothing here answers that" }), { status: a ? 200 : 404, headers: { "content-type": "application/json" } })), wait));
       };
@@ -135,6 +141,13 @@ export function Lab({ q }: { q: Record<string, string> }) {
     });
   }, [q]);
   if (!up) return null;
+  if (q.bar) return (
+    <div className="grid gap-4 p-4">
+      {([["On now", true, ["203731", "0085ca"]], ["Tonight, 8:15 PM", false, ["4f2683", "0076b6"]], ["Tomorrow, 8:15 PM", false, ["002a5c", "115740"]], ["Replays till Sep 9", false, null], [null, false, null]] as const).map(([line, live, c]) => (
+        <PlaySplit key={String(line)} at="live" games={{ href: "/games" }} live={{ line, live, teams: c && [{ color: c[0] }, { color: c[1] }], href: "/play" }} />
+      ))}
+    </div>
+  );
   return (
     <QueryClientProvider client={qc}>
       <SessionProvider me={{ id: "me", name: "Sam", isSuperAdmin: false, viewingAs: null, impersonating: false, impersonatingUntil: null, face: null, hub: null } as never}>

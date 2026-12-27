@@ -3,17 +3,18 @@
 import { useLayoutEffect, useRef } from "react";
 import dynamic from "next/dynamic";
 import { ChevronLeft } from "lucide-react";
-import { useCouchHub, useCurrentCouch, useHome, useYourTeams, type Home } from "../data";
+import { useCouchHub, useCurrentCouch, useHome, useYourTeams, type CouchHub, type Home } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { LookProvider, usePeopleLook } from "../show/people-look";
+import { anyWon } from "../won/door";
 import { NewGame, useOns } from "./new-game";
-import { YourGames } from "./your-games";
-import { OnNow } from "./on-now";
+import { useYourItems, WhosWon, YourGames } from "./your-games";
+import { LiveDoor } from "./live-door";
 
 // Games, behind the button on Home's bar (docs/PLAN-play.md, "One picker"; the user, 2026-12-25, on the page before it: "leaves me at a page I just feel... meh"). Two things, in this order: how your
-// games stand, with everybody's faces on them (your-games.tsx); then something new to play (new-game.tsx), on the show or the sport you pick there: one kind already played out on it, and every kind
-// there is as a picture, which is Start a game's own wall. Finished games are Who's won's.
+// games stand, under a bar that's half the way to gameyourshow.com/play (live-door.tsx), with everybody's faces on them (your-games.tsx); then something new to play (new-game.tsx), on the show or
+// the sport you pick there: one kind already played out on it, and every kind there is as a picture, which is Start a game's own wall. Finished games are Who's won's.
 
 /** What's on next for somebody here for a sport and no show (sport-first.tsx): not sent with this page, and fetched only for them. */
 const SportWaiting = () => <div aria-busy className="mx-4 mb-7 h-[180px] animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" />;
@@ -49,11 +50,11 @@ export function GamesPage() {
             <ChevronLeft className="size-6" strokeWidth={2.5} aria-hidden />
           </button>
           <h1 className="type-title leading-none" style={{ fontSize: 34 }}>Games</h1>
+          <WhosWon hub={hub} />
         </header>
         {home ? (
           <>
-            <OnNow home={home} couch={couch} hub={hub} />
-            <YourGames home={home} hub={hub} couch={couch} />
+            <Yours home={home} hub={hub} couch={couch} />
             {sportAlone(home) && <TheirSport couch={couch} home={home} />}
             <NewGame key={couch?.id ?? "alone"} home={home} hub={hub ?? (noHub ? { games: [] } : null)} couch={couch} ons={ons} />
           </>
@@ -63,6 +64,17 @@ export function GamesPage() {
         )}
       </LookProvider>
     </div>
+  );
+}
+
+/** The bar, which says how many of yours are going, and then those: the half that's chosen is their heading. */
+function Yours({ home, hub, couch }: { home: Home; hub: CouchHub | undefined; couch: ReturnType<typeof useCurrentCouch> }) {
+  const items = useYourItems(home, hub, couch);
+  return (
+    <>
+      <LiveDoor mine={items && (items.length ? `${items.length} going` : anyWon(hub) ? "None going" : "None yet")} home={home} couch={couch} hub={hub} />
+      <YourGames items={items} home={home} hub={hub} couch={couch} />
+    </>
   );
 }
 
