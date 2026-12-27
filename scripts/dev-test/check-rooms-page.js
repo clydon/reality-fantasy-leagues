@@ -1,7 +1,7 @@
 // Dev-only: a room in the browser, on the built page (scripts/play/build.js --rooms=http://localhost:8787), this PC's own rooms (room-stage.js) and a
 // real clock; the other people are pretend phones. docs/PLAN-guests.md, "At the door, and in a room", for the checks' names.
 //
-//   node scripts/dev-test/check-rooms-page.js [parts: lock,door,name,host,room,gif,who,taken,seat,trivia,tunnel,behind,away,sizes] [--shots=<dir>] [--port=8787]
+//   node scripts/dev-test/check-rooms-page.js [parts: lock,door,name,host,room,gif,who,taken,seat,trivia,tunnel,behind,clock,away,sizes] [--shots=<dir>] [--port=8787]
 //     --page=3372, with the page built with --site=http://localhost:3372 too: for `gif`, which asks our server for one, as the page's own rule says where
 //     --port=3371 --dir=.play-mine   beside somebody else's: with the page built for it (--rooms=http://localhost:3371 --out=.play-mine)
 //
@@ -16,6 +16,8 @@
 //   tunnel   dead-zone: no signal before a tap, what's said, back; what's typed; a question that was missed; the last page with a phone out
 //   seat     a reload, a second tab, no signal and back, a phone put away: the same seat     behind  a live game with the television forty seconds late:
 //            nothing on the screen from its own future, read twice a second     away  ESPN gone, the rooms gone     sizes  320 to 412, 667 and 844
+//   clock    put away for two minutes of a live game with an ask in the air, back with no line for three seconds (--gone=120, --dark=3): never the old clock as if it were now, and how long
+//            till it's right; then the same thirty seconds behind (docs: the user, 2026-12-27, "the game clock read 7:32 even tho the TV clock was 5:12")
 // Reads and writes nothing of the app's. Prints what it checked, and fails with what was wrong.
 const fs = require("fs");
 const http = require("http");
@@ -31,7 +33,7 @@ const jiti = require("jiti")(__filename, { alias: { "@": path.join(ROOT, "src") 
 const { football } = jiti("../../src/play/sports.ts");
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
-const PARTS = (args.find((a) => !a.startsWith("--")) ?? "lock,door,name,host,room,gif,who,taken,seat,trivia,tunnel,behind,away,sizes").split(",");
+const PARTS = (args.find((a) => !a.startsWith("--")) ?? "lock,door,name,host,room,gif,who,taken,seat,trivia,tunnel,behind,clock,away,sizes").split(",");
 const PORT = Number(arg("port", "8787"));
 /** Anything asked of the rooms. */
 const ROOMS = new RegExp(`:${PORT}`);
@@ -65,8 +67,11 @@ async function phone(T, { width = 390, height = 844, at = "/play", site = T.site
       document.addEventListener("DOMContentLoaded", () => [...document.styleSheets].forEach((s) => walk(s.cssRules)));
     }, text);
   const e = { answer: espn, asked: 0 };
-  await p.context().route(/site(\.web)?\.api\.espn\.com/, (route) => {
+  await p.context().route(/site(\.web)?\.api\.espn\.com/, async (route) => {
     e.asked++;
+    // The line as it is for that long: "hang", nothing's said, or "dead", it fails.
+    if (e.line === "hang") return void setTimeout(() => route.abort().catch(() => {}), 60_000);
+    if (e.line === "dead") return route.abort();
     const a = e.answer?.(new URL(route.request().url()));
     return a ? route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "content-type": "application/json" }, body: JSON.stringify(a) }) : route.abort();
   });
@@ -231,7 +236,7 @@ function liveGame(from, { toHalf = null, half = null, s = recorded(), teams = ()
     if (/\/scoreboard$/.test(u.pathname)) {
       const n = football.timeline(now()).filter((p) => !p.final);
       const last = n[n.length - 1];
-      return { season: { year: 2026 }, leagues: [{ calendar: [] }], events: [{ id: event, date: c.date, competitions: [{ status: { period: last?.period ?? 1, clock: 600, type: { name: "STATUS_IN_PROGRESS", state: "in", completed: false } }, broadcasts: [{ names: ["CBS"] }], situation: { lastPlay: { id: last?.id } }, competitors: c.competitors.map((x) => ({ homeAway: x.homeAway, score: String(last?.score[String(x.team.id)] ?? 0), team: { id: x.team.id, name: x.team.name ?? x.team.displayName.split(" ").pop(), color: x.team.color } })) }] }] };
+      return { season: { year: 2026 }, leagues: [{ calendar: [] }], events: [{ id: event, date: c.date, competitions: [{ status: { period: last?.period ?? 1, clock: 600, displayClock: last?.clock ?? "10:00", type: { name: "STATUS_IN_PROGRESS", state: "in", completed: false } }, broadcasts: [{ names: ["CBS"] }], situation: { lastPlay: { id: last?.id } }, competitors: c.competitors.map((x) => ({ homeAway: x.homeAway, score: String(last?.score[String(x.team.id)] ?? 0), team: { id: x.team.id, name: x.team.name ?? x.team.displayName.split(" ").pop(), color: x.team.color } })) }] }] };
     }
     return teams(u);
   };
@@ -875,6 +880,65 @@ RUN.behind = async (T) => {
   await shot(p, "behind");
   ok(s.errors.filter((e) => !/ERR_|\/api\/party\//.test(e)).length === 0, "nothing thrown", s.errors.join(" / "));
   await s.close();
+};
+
+RUN.clock = async (T) => {
+  const [GONE, DARK] = [Number(arg("gone", "120")) * 1000, Number(arg("dark", "3")) * 1000];
+  for (const behind of [0, 30]) {
+    const live = liveGame(Number(arg("into", "16")) * 60_000);
+    const sam = guest(T, "Sam", 63 + behind);
+    const { code } = await (await T.r.ask("/open", { ip: sam.ip, method: "POST", body: JSON.stringify({ game: { event: live.event, league: "football/nfl", mode: "live", starts: Date.now() - 3_600_000, teams: [["Broncos", "0a2343"], ["Raiders", "3c4043"]] }, key: sam.key }) })).json();
+    await sam.join(code);
+    const s = await phone(T, { width: 412, height: 760, name: "Kim", ip: `10.8.0.${1 + behind}`, espn: live.answer });
+    const { p } = s;
+    await p.evaluate(() => {
+      let seen = "visible";
+      Object.defineProperty(document, "visibilityState", { get: () => seen, configurable: true });
+      window.__see = (on) => ((seen = on ? "visible" : "hidden"), document.dispatchEvent(new Event("visibilitychange")));
+    });
+    await join(s, code);
+    await there(p, "[data-lobby]");
+    sam.send({ k: "start" });
+    ok(await there(p, "[data-watch-along]", 20_000), "a live game, on");
+    if (behind && (await there(p, '[data-btn="tv-behind"]', 15_000))) await tap(p, '[data-btn="tv-behind"]'), await tap(p, `[data-far="${behind}"]`), await p.keyboard.press("Escape");
+    await wait(25_000);
+    const top = () => p.evaluate(() => ({ clock: document.querySelector("[data-signal]").previousElementSibling.innerText.trim(), field: !!document.querySelector("[data-old]"), high: document.querySelector("header").offsetHeight, ask: document.querySelector("[data-play]").dataset.play }));
+    // The clock of the newest play that's had time to get to this screen, and of the few around it: what it may say.
+    const may = (late) => live.plays.filter((q) => Date.parse(q.at) <= Date.now() - 8_000 - late).slice(-1).map((q) => q.clock)[0];
+    const was = await top();
+    s.espn.line = "hang";
+    await wait(11_000);
+    await p.evaluate(() => window.__see(false));
+    await wait(GONE);
+    s.espn.line = "dead";
+    const t0 = Date.now();
+    await p.evaluate(() => window.__see(true));
+    await wait(120);
+    const at = await top();
+    ok(/Catching up/i.test(at.clock) && at.field, `${behind} behind: back, the old clock isn't there`, `${was.clock}, then ${at.clock}`);
+    ok(at.high === was.high, "and nothing's moved", `${was.high} ${at.high}`);
+    ok(at.ask !== "ask" , "nor is anything asked on it", at.ask);
+    if (DARK > 900) await wait(400), await shot(p, `clock-between-${behind}`);
+    let lit = false;
+    let [asked, right, first] = [false, null, null];
+    while (Date.now() - t0 < 60_000 && right == null) {
+      if (!lit && Date.now() - t0 >= DARK) (lit = true), (s.espn.line = null);
+      const x = await top();
+      if (!lit && x.ask === "ask") asked = true;
+      if (first == null && !/Catching/i.test(x.clock)) first = `${x.clock} after ${((Date.now() - t0) / 1000).toFixed(1)} s`;
+      // Right: no more than a play behind what could be here (a play takes up to a turn to be asked for, and longer for a television that's behind).
+      const ok2 = live.plays.filter((q) => Date.parse(q.at) <= Date.now() - 8_000 - behind * 1000 && Date.parse(q.at) >= t0 - 8_000 - behind * 1000 - 75_000).map((q) => q.clock);
+      if (ok2.some((c) => c && x.clock.endsWith(c)) && !x.clock.endsWith(was.clock.split(" ").at(-1))) right = Date.now() - t0;
+      await wait(50);
+    }
+    console.log(`  ${behind} s behind: ${was.clock} as it was put away; on coming back "${at.clock}"; first a number: ${first}; right after ${right == null ? "more than 60" : (right / 1000).toFixed(1)} s (the line was back at ${DARK / 1000}); the newest play's ${may(behind * 1000)}`);
+    ok(!asked, "nothing's asked till the game's here");
+    ok(right != null && right < DARK + 6_000, `${behind} behind: right within six seconds of the line's being back`, String(right));
+    await shot(p, `clock-after-${behind}`);
+    ok(thrown(s) === "", "nothing thrown", thrown(s));
+    await s.close();
+    sam.drop();
+  }
 };
 
 RUN.away = async (T) => {

@@ -23,6 +23,8 @@ export interface Facts {
   /** The book's total before it began, and the home side's margin (3.5: favoured by it). */
   total: number | null;
   homeBy: number | null;
+  /** On now: when the answer it's from was asked for (live.ts Poller.freshAt). */
+  freshAt?: number | null;
 }
 
 type Header = { header?: { competitions?: { date?: string; competitors?: { homeAway?: string; team?: { id?: string | number; displayName?: string; name?: string; shortDisplayName?: string; abbreviation?: string; color?: string } }[] }[] } };
@@ -53,7 +55,7 @@ export function factsOf(event: string, summary: unknown): Facts | null {
 /** A game that's on, as its poller has it (live.ts). */
 export function factsNow(g: LiveGame, sides: Side[]): Facts {
   const book = g.lineAtStart ?? g.line;
-  return { event: g.event, starts: typeof g.startsAt === "number" ? g.startsAt : null, sides, plays: g.plays.filter((p) => !p.final), people: g.people as Record<string, Person>, injuries: g.injuries, total: book?.overUnder ?? null, homeBy: book?.spread != null ? -book.spread : null };
+  return { event: g.event, starts: typeof g.startsAt === "number" ? g.startsAt : null, sides, plays: g.plays.filter((p) => !p.final), people: g.people as Record<string, Person>, injuries: g.injuries, total: book?.overUnder ?? null, homeBy: book?.spread != null ? -book.spread : null, freshAt: g.freshAt };
 }
 
 /** What the picker reads, up to some of the plays. `calls`: the question you walked in on, which quiets the next ones as a person's does. */

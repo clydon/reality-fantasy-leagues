@@ -30,6 +30,12 @@ export const BEHIND_EVERY_MS = 30_000;
 export const MAX_BACKOFF_MS = 5 * 60_000;
 /** Before the start, wait for it, but ask again at least this often (a start moved earlier). */
 export const PRE_WAIT_MS = 10 * 60_000;
+/** A live game's last answer older than this isn't now any more (or than two turns, where they're slower): its clock's not shown as if it were (LiveGame.isOld). */
+export const OLD_MS = 20_000;
+/** Away at least this long, and the asking's begun afresh on coming back (Poller.again); less, and it goes on as it was. */
+export const GONE_MS = 10_000;
+/** Just back, a phone's line can take a few seconds to come up: the first asks that fail are made again after 1, 2 and 3 seconds, not a turn or more. */
+const QUICK = 3;
 
 export type LiveStatus = "pre" | "in" | "post";
 
@@ -51,6 +57,8 @@ export interface PollerOptions {
   visible?: () => boolean;
   /** For the jitter (±10%, so a couch's phones don't all ask at once). */
   random?: () => number;
+  /** The asking's begun afresh (`again`): for a `fetch` that remembers how the last ones went. */
+  again?: () => void;
 }
 
 export interface LiveOptions extends PollerOptions {
@@ -97,10 +105,28 @@ export abstract class Poller {
   private timer: unknown = null;
   private running = false;
   private asking: Promise<boolean> | null = null;
+  /** Which run of asks this is: whatever an earlier one still brings is dropped (`again`). */
+  private turn = 0;
+  private hiddenAt: number | null = null;
+  private readonly afresh?: () => void;
+  /** Begun afresh, and nothing's come yet. */
+  catching = false;
+  /** When the last answer that was taken was asked for: how old what's on the screen may be. (Not when it came: one asked for before the phone slept can land as it wakes.) */
+  freshAt: number | null = null;
 
   constructor(o: PollerOptions, every: number) {
     this.every = o.every ?? every;
-    this.fetcher = o.fetch ?? ((url) => fetch(url, typeof AbortSignal !== "undefined" && AbortSignal.timeout ? { signal: AbortSignal.timeout(10_000) } : {}));
+    const get = o.fetch ?? ((url) => fetch(url, typeof AbortSignal !== "undefined" && AbortSignal.timeout ? { signal: AbortSignal.timeout(10_000) } : {}));
+    this.fetcher = async (url) => {
+      const turn = this.turn;
+      const still = () => {
+        if (turn !== this.turn) throw new Error("asked again since");
+      };
+      const res = await get(url);
+      still();
+      return { ok: res.ok, status: res.status, json: async () => ((body) => (still(), body))(await res.json()) };
+    };
+    this.afresh = o.again;
     this.now = o.now ?? Date.now;
     this.setTimer = o.setTimer ?? ((run, ms) => setTimeout(run, ms));
     this.clearTimer = o.clearTimer ?? ((t) => clearTimeout(t as ReturnType<typeof setTimeout>));
@@ -117,9 +143,15 @@ export abstract class Poller {
   /** The page's callback, after every ask. */
   protected abstract notify(): void;
 
-  /** While ESPN fails, doubling from `every` to MAX_BACKOFF_MS; null when it isn't failing. */
+  /** While ESPN fails, doubling from `every` to MAX_BACKOFF_MS (just back, a few quick ones first: QUICK); null when it isn't failing. */
   protected backoff(): number | null {
-    return this.failures ? Math.min(this.every * 2 ** this.failures, MAX_BACKOFF_MS) : null;
+    if (!this.failures) return null;
+    if (this.catching && this.failures <= QUICK) return this.failures * 1000;
+    return Math.min(this.every * 2 ** (this.failures - (this.catching ? QUICK : 0)), MAX_BACKOFF_MS);
+  }
+  /** Failing for long enough to say so: once is nothing, and nor are the quick ones as you come back. */
+  get failing(): boolean {
+    return this.failures > (this.catching ? QUICK : 1);
   }
 
   /** `every` ±10%. */
@@ -141,32 +173,45 @@ export abstract class Poller {
    * nothing.
    */
   poll(): Promise<boolean> {
-    if (!this.asking) this.asking = this.ask().finally(() => (this.asking = null));
-    return this.asking;
+    if (this.asking) return this.asking;
+    const p: Promise<boolean> = this.ask().finally(() => {
+      if (this.asking === p) this.asking = null;
+    });
+    return (this.asking = p);
   }
 
   private async ask(): Promise<boolean> {
     this.asks++;
-    this.askedAt = this.now();
+    const turn = this.turn;
+    const [out, had] = [this.now(), this.asOf];
+    this.askedAt = out;
     let changed = false;
     try {
       changed = await this.fetchAndTake();
+      if (turn !== this.turn) return false;
+      if (this.asOf !== had) this.freshAt = out;
       this.failures = 0;
+      this.catching = false;
       this.lastError = null;
     } catch (e) {
+      if (turn !== this.turn) return false;
       this.failures++;
       this.lastError = (e as Error).message;
     }
     // When the next ask is, known before the page hears of this one (cycle keeps to it).
     const wait = this.nextDelay();
     this.nextAt = wait == null ? null : this.now() + wait;
-    // The page's callback: its error is the page's, and never stops the asking.
+    this.tell();
+    return changed;
+  }
+
+  /** The page's callback: its error is the page's, and never stops the asking. */
+  private tell(): void {
     try {
       this.notify();
     } catch (e) {
       console.error("[live] onChange:", e);
     }
-    return changed;
   }
 
   /** A new rhythm (the live view's: quicker live, slower behind live): the next ask moves to it at once. */
@@ -182,11 +227,23 @@ export abstract class Poller {
       this.cancel();
       this.cycle();
     } else this.schedule(wait);
-    try {
-      this.notify();
-    } catch (e) {
-      console.error("[live] onChange:", e);
-    }
+    this.tell();
+  }
+
+  /**
+   * Begun afresh: back after a while away, or the signal is. What's still in the air is dropped (it can hang for its whole ten seconds, or bring the game as it was before the phone slept), the
+   * page is told, so it can say what it has is old, and it's asked for now.
+   */
+  again(): void {
+    if (!this.running || !this.visible()) return;
+    this.turn++;
+    this.asking = null;
+    this.failures = 0;
+    this.catching = true;
+    this.cancel();
+    this.afresh?.();
+    this.tell();
+    this.cycle();
   }
 
   /** Start asking: now, then on its own while the screen is visible, until there's nothing more to ask. */
@@ -204,16 +261,23 @@ export abstract class Poller {
 
   /**
    * The phone calls this when the screen's visibility changes: hidden, no asks; visible again, the next ask when it's due (at
-   * once if it already is), by the same rhythm.
+   * once if it already is), by the same rhythm; after GONE_MS away, with one due, failing or still in the air, begun afresh.
    */
   visibilityChanged(): void {
     if (!this.running) return;
-    if (!this.visible()) return this.cancel();
+    if (!this.visible()) {
+      this.hiddenAt ??= this.now();
+      return this.cancel();
+    }
+    const gone = this.hiddenAt == null ? 0 : this.now() - this.hiddenAt;
+    this.hiddenAt = null;
+    if (gone >= GONE_MS && (this.asking || this.failures)) return this.again();
     if (this.timer || this.asking) return;
     if (this.askedAt == null) return this.cycle();
     const next = this.nextDelay();
     if (next == null) return;
     const wait = next - (this.now() - this.askedAt);
+    if (wait <= 0 && gone >= GONE_MS) return this.again();
     if (wait <= 0) this.cycle();
     else this.schedule(wait);
   }
@@ -234,9 +298,11 @@ export abstract class Poller {
 
   private cycle(): void {
     if (!this.running || !this.visible()) return;
+    const turn = this.turn;
     void this.poll()
       .catch(() => false)
       .then(() => {
+        if (turn !== this.turn) return;
         if (this.nextAt == null) this.running = false;
         else this.schedule(this.nextAt - this.now());
       });
@@ -339,7 +405,7 @@ export class LiveGame extends Poller {
   seed(summary: EspnSummary, at: number): void {
     if (this.asOf !== null) return;
     this.take(summary);
-    this.asOf = at;
+    this.asOf = this.freshAt = at;
     this.notify();
   }
 
@@ -357,6 +423,11 @@ export class LiveGame extends Poller {
   /** Nothing more to ask: final, or called off. */
   get done(): boolean {
     return this.status === "post";
+  }
+
+  /** Whether what's here is too old to be read as now: on, and nothing's come for longer than it should take. `till`: the moment that's on the screen, for a clock that's behind live. */
+  isOld(till = Infinity): boolean {
+    return this.status === "in" && this.freshAt != null && Math.min(this.now(), till) - this.freshAt > Math.max(OLD_MS, 2 * this.every);
   }
 
   /** The game as of a moment (Infinity or none: the end; a moment that isn't one: nothing yet), 0-0 before the first play. */
