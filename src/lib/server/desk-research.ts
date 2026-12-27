@@ -407,7 +407,8 @@ function railOf(season: SeasonJob, schedule: Run[], episodes: Record<number, Run
   const rows = items.map(({ t: when, row }) => {
     const w = dayWord(when, tz, now, true);
     const hmAp = timeIn(when, tz);
-    const [hm, ap] = hmAp.split(" ");
+    // (Its day alone known: said as the desk's schedule says one.)
+    const [hm, ap] = dayOnly(when.getTime()) ? ["Any", "time"] : hmAp.split(" ");
     const out = { ...row, day: w !== day ? w : "", hm, ap: ap ?? "" };
     if (row.type !== "now") day = w;
     return out;

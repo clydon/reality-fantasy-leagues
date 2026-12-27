@@ -20,7 +20,7 @@ import { fnvUnit } from "@/lib/game/fnv.js";
 import { isReturn } from "@/lib/game/stints.js";
 import { EVERYTHING, seenThrough } from "./guard";
 import { LEAGUE_SEASON_JOIN } from "./league-season";
-import { latestAired, seasonSchedules, type SeasonSchedule } from "./schedule";
+import { latestAired, latestBegun, seasonSchedules, type SeasonSchedule } from "./schedule";
 import { seasonHeaders, type SeasonHeader } from "./show-space";
 
 // Call it (docs/PLAN-new-design.md step 12 part 2; migration 0129 episode_calls, episode_call_says):
@@ -278,7 +278,8 @@ interface Context {
  */
 async function lateOn(userId: string, seasonId: string, n: number, mark: number, schedule: SeasonSchedule | undefined, now: Date): Promise<boolean> {
   if (mark !== n - 1) return false;
-  const at = (k: number) => schedule?.episodes.find((e) => e.number === k)?.airAt ?? null;
+  // (By when they shut for everybody else: midnight as its day begins, where nobody has said its hour.)
+  const at = (k: number) => ((e) => e?.locksAt ?? e?.airAt ?? null)(schedule?.episodes.find((e) => e.number === k));
   const aired = (k: number) => !!at(k) && Date.parse(at(k)!) <= now.getTime();
   if (!aired(n)) return false;
   const { rows } = await pool.query(
@@ -583,7 +584,7 @@ export async function callsMade(userId: string, seasonId: string, now = new Date
   // ask for the one before it to be seen (its `behind`), so they aren't due before then: Home said they were (the due check, 2026-12-23).
   const mark = seen === EVERYTHING ? Number.POSITIVE_INFINITY : seen;
   const book = await seasonBook(seasonId, mark);
-  const aired = latestAired(schedule, now);
+  const aired = latestBegun(schedule, now);
   // (Further back, only a game you're catching up in holds yours open: lateOn. A finished season's game at your own pace asked for none, all season.)
   const on = mark + 1;
   const late = on <= aired && (await lateOn(userId, seasonId, on, mark, schedule, now));

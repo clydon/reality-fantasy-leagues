@@ -314,6 +314,8 @@ export interface HomeShow extends SeasonHeader {
   seenIt: number | null;
   upNext: UpNext | null;
   latestAired: number;
+  /** The latest you may say you've seen, where that's past it: its day has begun, and nobody has said its hour (lib/game/day-only.js). */
+  begun?: number;
   /** When that one came out; when you took the show up, last moved on in it, and finished it (0497). */
   latestAt?: string | null;
   startedAt?: string;
@@ -399,7 +401,7 @@ export interface Home {
 export interface Space extends SeasonHeader {
   couchId: string | null;
   you: { following: boolean; private: boolean; seenThrough: number | null; plays?: boolean; keepUp?: KeepUp; seenIt?: number | null; notYet?: number | null; results?: "wait" | "now" | null; watchOnly?: boolean };
-  schedule: { release: string; dropAt: string | null; airTz: string; upNext: UpNext | null; latestAired: number } | null;
+  schedule: { release: string; dropAt: string | null; airTz: string; upNext: UpNext | null; latestAired: number; begun?: number } | null;
   games: GameRef[];
   /** `seen`: how far they are, where they share it (step 15 part 3's Where I am); never yours here (that's `you`). */
   people: { userId: string; name: string; role: "owner" | "member"; watching: boolean; seen?: number | null; playing: string[] }[] | null;
@@ -2312,6 +2314,8 @@ export const watching = {
    *  Kept alive past the page: Not yet and Seen it show at once and save behind (BACKLOG 111). */
   follow: (seasonId: string, change: { following?: boolean; private?: boolean; seenThrough?: number; nudgeOff?: boolean; keepUp?: KeepUp; notYet?: number; results?: "wait" | "now" | null; watchOnly?: boolean }) =>
     sendJson<{ seenThrough: number; following: boolean; private: boolean; keepUp: KeepUp; notYet: number | null; results: "wait" | "now" | null }>(`/api/me/follows/${seasonId}`, "PUT", change, { keepalive: true }),
+  /** It's out (said-out.ts): your word on an episode nobody has said the hour of, on its day; `out` false takes it back. */
+  out: (seasonId: string, episode: number, out: boolean) => post<{ episode: number; out: boolean }>(`/api/seasons/${seasonId}/out`, { episode, out }),
   /** Watch several seasons privately, or openly, in one write (a league's switch: every season of it you're on). */
   hide: (seasons: string[], priv: boolean) => sendJson<{ changed: number }>("/api/me/follows", "PUT", { seasons, private: priv }),
 };

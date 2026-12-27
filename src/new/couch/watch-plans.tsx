@@ -3,6 +3,7 @@
 import { useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { CalendarPlus, Check, Tv, UserPlus } from "lucide-react";
+import { dayOnly, seenFrom } from "@/lib/game/day-only";
 import { calm, comingTime, dayDiff, dayOf } from "../clock";
 import { plansApi, useHome, usePlanOptions, useSetPlans, type PlanEpisode, type PlanHow, type PlanOptions, type WatchPlan } from "../data";
 import { NoteLook } from "../hub/note-look";
@@ -215,7 +216,7 @@ const episodeWhen = (e: PlanEpisode, now: number, streaming = false) => {
   if (e.aired) return streaming ? "out" : "aired";
   const at = Date.parse(e.airAt!);
   const d = dayDiff(at, now);
-  return d === 0 ? "tonight" : d === 1 ? "tomorrow" : d < 7 ? dayOf(at) : dateOf(at);
+  return d === 0 ? (dayOnly(at) ? "today" : "tonight") : d === 1 ? "tomorrow" : d < 7 ? dayOf(at) : dateOf(at);
 };
 
 function NewPlanSheet({ target, onOpenChange }: { target: { seasonId: string; couchId: string; episode?: number } | null; onOpenChange: (o: boolean) => void }) {
@@ -269,7 +270,8 @@ function PlanForm({ o, episode: asked }: { o: PlanOptions; episode: number | nul
   const e = o.episodes.find((x) => x.number === episode) ?? o.episodes[0];
   const [pickedHow, setHow] = useState<PlanHow | null>(null);
   const how: PlanHow = e.live ? (pickedHow ?? "live") : "start";
-  const out = Date.parse(e.airAt!);
+  // (Nobody having said its hour, any time that day will do: whoever's asking may know it.)
+  const out = seenFrom(Date.parse(e.airAt!));
   const days = startDays(out, now);
   // Valid starts: still to come, and once it's out.
   const ok = (day: number, tm: [number, number]) => momentOf(day, tm) > Math.max(now, out - 1);

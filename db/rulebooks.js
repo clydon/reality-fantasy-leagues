@@ -1031,7 +1031,7 @@ async function recordAddedMoments(db, seasonId, settings, before) {
   if (!added.length) return [];
   const rule = ["start", "next", "vote"].includes(settings.newMoments) ? settings.newMoments : await defaultNewMoments(db, seasonId);
   if (rule === "start" || !seasonId) return [];
-  const next = await one(db, "SELECT number, air_at FROM season_episodes WHERE season_id = $1 AND air_at > now() ORDER BY number LIMIT 1", [seasonId]);
+  const next = await one(db, "SELECT number, air_at + CASE WHEN no_hour THEN interval '1 millisecond' ELSE interval '0' END AS air_at FROM season_episodes WHERE season_id = $1 AND air_at > now() ORDER BY number LIMIT 1", [seasonId]);
   // The season's over (nothing left to air): there's nothing it could count from but the start.
   if (!next) return [];
   const events = Formats.formatForRulebook(settings.rulebook.data, settings.rulebook.reader).events;

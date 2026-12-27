@@ -3,29 +3,43 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { dayOnly, dayStart, markedStart, saysNoHour } = jiti("../src/lib/game/day-only.js");
+const { dayBegun, dayNoon, dayOf, dayOnly, dayPoint, dayStart, dropNoHour, saysNoHour, seenFrom } = jiti("../src/lib/game/day-only.js");
 const C = jiti("../src/new/clock.ts");
 const W = jiti("../src/new/show/tonight/words.ts");
 const { startWords } = jiti("../src/lib/game/coming.ts");
 
-// Harry Potter's listing (2026-12-25): eight days and no hour, each given as noon UTC.
-const LISTED = ["2026-12-25T12:00:00Z", "2026-12-25T12:00:00Z", "2027-01-03T12:00:00Z", "2027-01-10T12:00:00Z"];
+// Harry Potter's listing (2026-12-25): eight days and no hour, each given as noon UTC and marked as the view marks them (0538): the two that were out already where they were, the rest that evening.
+const LISTED = ["2026-12-25T12:00:00.001Z", "2026-12-25T12:00:00.001Z", "2027-01-04T02:00:00.001Z", "2027-01-11T02:00:00.001Z"];
 
-test("a listing that knows only the days: every start noon UTC, and no hour said for the season", () => {
+test("a season nobody knows the hour of: none set for it, and a start of its marked as a day alone", () => {
   assert.equal(saysNoHour(null, LISTED), true);
   assert.equal(saysNoHour("21:00", LISTED), false, "somebody has said the hour");
-  assert.equal(saysNoHour(null, [...LISTED, "2027-01-18T01:00:00Z"]), false, "one with an hour of its own");
+  assert.equal(saysNoHour(null, [...LISTED, "2027-01-18T01:00:00Z"]), true, "one with an hour of its own says nothing for the ones not dated yet");
+  assert.equal(saysNoHour(null, ["2026-12-25T12:00:00Z"]), false, "a real noon, UTC, is one");
   assert.equal(saysNoHour(null, []), false);
   assert.equal(saysNoHour(null, [null, "not a date"]), false);
+  assert.equal(dropNoHour(null, "2027-01-08T12:00:00Z"), true, "a whole season's drop, kept as its listing gave it");
+  assert.equal(dropNoHour(null, "2027-01-08T08:00:00Z"), false);
+  assert.equal(dropNoHour("07:00", "2027-01-08T12:00:00Z"), false);
 });
 
-test("the mark: a day alone is told from a real noon, and compares as the noon it was", () => {
+test("the mark: out at 9 PM in New York that day, said as the day, and somebody may have seen it from midnight", () => {
   const day = dayStart("2027-01-03").getTime();
-  assert.equal(dayOnly(day), true);
-  assert.equal(dayOnly(Date.parse("2027-01-03T12:00:00Z")), false);
-  assert.equal(dayOnly(Date.parse("2027-01-03T12:00:01.001Z")), false);
-  assert.equal(day - Date.parse("2027-01-03T12:00:00Z"), 1);
+  assert.equal(new Date(day).toISOString(), "2027-01-04T02:00:00.001Z");
   assert.equal(dayStart("2027-01-03T12:00:00.000Z").getTime(), day);
+  assert.equal(new Date(dayStart("2027-06-06").getTime()).toISOString(), "2027-06-07T01:00:00.001Z", "summer time");
+  assert.equal(new Date(dayPoint(day)).toISOString(), "2027-01-03T12:00:00.001Z", "the same day from Honolulu to Tokyo");
+  assert.equal(dayOf(day), "2027-01-03");
+  assert.equal(new Date(seenFrom(day)).toISOString(), "2027-01-03T05:00:00.002Z");
+  for (const t of [day, dayNoon("2027-01-03").getTime(), dayBegun("2027-01-03").getTime(), dayBegun("2027-06-06").getTime()]) assert.ok(dayOnly(t) && dayOf(t) === dayOf(dayPoint(t)), new Date(t).toISOString());
+  // What it was before: out at its listing's noon, and seen from then.
+  assert.equal(seenFrom(dayNoon("2026-12-25").getTime()), dayNoon("2026-12-25").getTime());
+  // Never a real start, nor a time worked out from one of these: an hour after nine in the evening, summer or winter.
+  for (const t of ["2027-01-03T12:00:00Z", "2027-01-03T12:00:01.001Z", "2027-01-04T02:00:00Z", "2027-01-04T01:00:00.001Z", "2027-06-07T02:00:00.001Z", "2027-06-07T04:00:00.001Z"]) {
+    assert.equal(dayOnly(Date.parse(t)), false, t);
+    assert.equal(dayPoint(Date.parse(t)), Date.parse(t));
+    assert.equal(seenFrom(Date.parse(t)), Date.parse(t));
+  }
 });
 
 test("nothing says an hour nobody gave", () => {
@@ -53,15 +67,16 @@ const HOUR_SAID = /\d\s?[AP]M|:\d\d|\bminutes?\b|\bhours?\b|tonight at/;
 const FRI = new Date(2026, 11, 25, 15, 22).getTime();
 const day = (d) => dayStart(d).getTime();
 
-test("a game's own start is marked the same, and stays the moment it was", () => {
-  const dates = { 3: "2027-01-03T12:00:00Z", 4: "2027-01-10T12:00:00Z" };
-  const at = new Date("2027-01-03T12:00:00Z");
-  assert.equal(markedStart(at, { airTime: null }, dates).getTime() - at.getTime(), 1);
-  assert.equal(markedStart(at, { airTime: "07:00" }, dates), at, "somebody set its hour");
-  assert.equal(markedStart(at, { airTime: null, sport: true }, dates), at, "a noon kickoff is one");
-  const eight = new Date("2027-01-04T01:00:00Z");
-  assert.equal(markedStart(eight, { airTime: null }, dates), eight, "worked out from another's: it locks when it did");
-  assert.equal(markedStart(null, { airTime: null }, dates), null);
+test("a season's start comes marked from its dates, and only where they are", () => {
+  const dates = { 3: "2027-01-04T02:00:00.001Z", 4: "2027-01-12T01:00:00Z" };
+  const season = { premiereDate: "2026-12-25", airTime: null, airTz: "America/New_York" };
+  const at = (n, s = season) => require("../src/lib/game/air-schedule.js").episodeAirTime(s, n, dates).toISOString();
+  assert.equal(at(3), "2027-01-04T02:00:00.001Z");
+  assert.equal(at(4), "2027-01-12T01:00:00.000Z", "one with an hour, as it says");
+  assert.equal(at(3, { ...season, airTime: "20:00" }), "2027-01-04T02:00:00.001Z", "the season's own hour isn't this one's");
+  // One not dated yet goes by the day before it, wherever the season's clock is.
+  const far = { ...season, airTz: "Europe/London" };
+  assert.equal(require("../src/lib/game/air-schedule.js").episodeAirTime(far, 4, { 3: dates[3] }).toISOString(), "2027-01-10T20:00:00.000Z");
 });
 
 test("Home", () => {
@@ -87,10 +102,10 @@ test("Home", () => {
 
 test("Home's week: out that day, any time, and never on now", () => {
   const show = { seasonId: "s", name: "HP", artUrl: null, tie: "watches", faces: [], release: "weekly", week: [{ number: 3, airAt: dayStart("2026-12-25").toISOString(), runtimeMin: 60 }] };
-  const at = Date.parse("2026-12-25T12:20:00Z");
+  const at = Date.parse("2026-12-26T02:20:00Z");
   const card = guideWeek([show], at)[0].cards[0];
   assert.equal(card?.live, false);
-  assert.equal(guideWeek([{ ...show, week: [{ number: 3, airAt: "2026-12-25T12:00:00Z", runtimeMin: 60 }] }], at)[0].cards[0].live, true, "one with an hour is");
+  assert.equal(guideWeek([{ ...show, week: [{ number: 3, airAt: "2026-12-26T02:00:00Z", runtimeMin: 60 }] }], at)[0].cards[0].live, true, "one with an hour is");
 });
 
 test("a push's time is the screen's", () => {
@@ -111,7 +126,7 @@ test("the reminder: once, the evening before in the reader's own zone, and it sa
   assert.equal(at("2027-01-03T02:30:00Z", "America/Los_Angeles"), "24h");
   assert.equal(at("2027-01-02T23:00:00Z", "Europe/London"), null);
   // Nothing in the last two hours before a moment nobody knows, and nobody's zone we can't read is left out.
-  assert.equal(at("2027-01-03T11:45:00Z", "America/New_York"), null);
+  assert.equal(at("2027-01-04T01:45:00Z", "America/New_York"), null);
   assert.equal(at("2027-01-02T23:00:00Z", "Not/AZone"), "24h");
   assert.equal(windowFor(new Date("2027-01-03T01:00:00Z"), new Date("2027-01-02T23:30:00Z")).id, "2h", "one with an hour, as ever");
   const move = [{ leagueId: "L", leagueName: "Couch Cup", text: "Set your lineup", kind: "lineup", episode: 3 }];
@@ -127,7 +142,7 @@ test("the reminder: once, the evening before in the reader's own zone, and it sa
 const Air = require("../src/lib/game/air-schedule.js");
 const { shutBy } = C;
 const HP = { premiereDate: "2026-12-25", airTime: null, airTz: "America/New_York" };
-const HP_DATES = { 1: "2026-12-25T12:00:00Z", 2: "2026-12-25T12:00:00Z", 3: "2027-01-03T12:00:00Z" };
+const HP_DATES = { 1: "2026-12-25T12:00:00.001Z", 2: "2026-12-25T12:00:00.001Z", 3: "2027-01-04T02:00:00.001Z" };
 
 test("the lock: midnight in the show's zone as its day begins; one not dated yet, or with an hour, as before", () => {
   assert.equal(Air.dayLock(HP, 3, HP_DATES).toISOString(), "2027-01-03T05:00:00.000Z");
@@ -135,10 +150,11 @@ test("the lock: midnight in the show's zone as its day begins; one not dated yet
   assert.equal(Air.dayLock({ ...HP, airTz: null }, 3, HP_DATES).toISOString(), "2027-01-03T05:00:00.000Z");
   assert.equal(Air.dayLock(HP, 4, HP_DATES), null, "the listing hasn't dated it");
   assert.equal(Air.episodeAirTime(HP, 4, HP_DATES).toISOString(), "2027-01-11T01:00:00.000Z", "which keeps its 8 PM");
-  assert.equal(Air.dayLock({ ...HP, airTime: "21:00" }, 3, HP_DATES), null);
-  assert.equal(Air.dayLock({ ...HP, sport: true }, 3, HP_DATES), null);
+  assert.equal(Air.dayLock(HP, 1, HP_DATES).toISOString(), "2026-12-25T05:00:00.000Z", "one that was out before any of this: where it was");
+  assert.equal(Air.dayLock({ ...HP, airTime: "20:00" }, 1, HP_DATES).toISOString(), "2026-12-25T05:00:00.000Z", "and it stays there once the season's hour is known");
+  assert.equal(Air.dayLock(HP, 3, { 3: "2027-01-04T01:00:00Z" }), null, "its hour's known: it closes as it airs");
   // Across the clocks going forward (March 14, 2027) it's still midnight on the clock.
-  assert.equal(Air.dayLock(HP, 3, { 3: "2027-03-15T12:00:00Z" }).toISOString(), "2027-03-15T04:00:00.000Z");
+  assert.equal(Air.dayLock(HP, 3, { 3: "2027-03-16T01:00:00.001Z" }).toISOString(), "2027-03-15T04:00:00.000Z");
 });
 
 test("midnight is the night it ends, in every sentence", () => {

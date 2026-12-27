@@ -65,6 +65,7 @@ const ShowFormats = require("./show-formats.js");
 const SeasonRuleChanges = require("./season-rule-changes.js");
 const Rulebooks = require("./rulebooks.js");
 const Air = require("../src/lib/game/air-schedule.js");
+const { dayOf, dayOnly, dayStart } = require("../src/lib/game/day-only.js");
 // The format section (F2): how the game is organised at each episode's end, its vocabulary and our reading of it.
 const FormatStates = require("../src/lib/game/formats/format-state.js");
 // The episode's own facts (A13 part 2): who says its title quote, as data, each with how sure research is.
@@ -2134,17 +2135,21 @@ async function storeResearch(pool, ctx, payload, provenance, opts) {
  * The next episode's schedule from one episode's research, cleaned up, or null when it says nothing usable.
  * Pure. `airsAt` must name a real start later than `now` and within 60 days (research of an old episode
  * names a next one that has already aired, and the wiki has those): with a UTC offset as asked, or else read
- * in the season's zone, and a bare date takes the season's usual start time. `minutes` must be 10 to 300.
+ * in the season's zone, and a bare date takes the season's usual start time (`airTime`; none: the day alone, marked as day-only.js has it). `minutes`
+ * must be 10 to 300.
  */
-function nextEpisodeFrom(next, { tz = "America/New_York", airTime = Air.DEFAULT_AIR_TIME, now = new Date() } = {}) {
+function nextEpisodeFrom(next, { tz = "America/New_York", airTime = null, now = new Date() } = {}) {
   if (!next || typeof next !== "object") return null;
   const raw = typeof next.airsAt === "string" ? next.airsAt.trim() : "";
   // An offset from before the clocks change is read as the announced time in the season's zone (Air.exactInZone).
   let at = Air.exactInZone(raw, tz);
   if (!at) {
     const m = /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}))?/.exec(raw);
-    if (m) at = Air.zonedToUtc(m[1], m[2] || String(airTime).slice(0, 5), tz);
+    if (m) at = Air.zonedToUtc(m[1], m[2] || String(airTime || Air.DEFAULT_AIR_TIME).slice(0, 5), tz);
   }
+  // A day alone, on a season nobody knows the hour of: kept as that (day-only.js), never as our usual hour.
+  const bare = !airTime && !Air.exactInZone(raw, tz) && !/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(raw);
+  if (at && bare) at = dayStart(raw);
   const t = at && !Number.isNaN(at.getTime()) ? at.getTime() : null;
   const airAt = t !== null && t > now.getTime() && t < now.getTime() + 60 * 24 * 3600 * 1000 ? new Date(t) : null;
   const n = Number(next.minutes);
@@ -2153,6 +2158,9 @@ function nextEpisodeFrom(next, { tz = "America/New_York", airTime = Air.DEFAULT_
   if (!airAt && minutes === null) return null;
   return { airAt, minutes, note };
 }
+
+/** Its start stays as it is: the answer gave none, or only the day it's on already. */
+const KEEPS = "(EXCLUDED.air_at IS NULL OR (EXCLUDED.no_hour AND season_episodes.air_at IS NOT NULL AND (season_episodes.air_at AT TIME ZONE 'America/New_York')::date = EXCLUDED.listed_day))";
 
 /**
  * Files what one episode's research says about the next (episode + 1) in season_episodes (0067), where the
@@ -2171,17 +2179,21 @@ async function recordNextEpisode(pool, ctx, next) {
     if (!rows.length) return null;
     const clean = nextEpisodeFrom(next, { tz: rows[0].air_tz || undefined, airTime: rows[0].air_time || undefined });
     if (!clean) return null;
+    // (Its day and no hour: what's there for that same day stands, an hour it may have included.)
+    const day = clean.airAt && dayOnly(clean.airAt.getTime()) ? dayOf(clean.airAt.getTime()) : null;
     const written = await pool.query(
-      `INSERT INTO season_episodes (season_id, number, air_at, runtime_min, note, source, reported_in, updated_at)
-       VALUES ($1, $2, $3, $4, $5, 'research', $6, now())
+      `INSERT INTO season_episodes AS season_episodes (season_id, number, air_at, runtime_min, note, source, reported_in, updated_at, no_hour, listed_day)
+       VALUES ($1, $2, date_trunc('second', $3::timestamptz), $4, $5, 'research', $6, now(), $7::date IS NOT NULL, $7::date)
        ON CONFLICT (season_id, number) DO UPDATE SET
-         air_at = COALESCE(EXCLUDED.air_at, season_episodes.air_at),
+         air_at = CASE WHEN ${KEEPS} THEN season_episodes.air_at ELSE EXCLUDED.air_at END,
+         no_hour = CASE WHEN ${KEEPS} THEN season_episodes.no_hour ELSE EXCLUDED.no_hour END,
+         listed_day = CASE WHEN ${KEEPS} THEN season_episodes.listed_day ELSE EXCLUDED.listed_day END,
          runtime_min = COALESCE(EXCLUDED.runtime_min, season_episodes.runtime_min),
          note = COALESCE(EXCLUDED.note, season_episodes.note),
          reported_in = EXCLUDED.reported_in,
          updated_at = now()
        WHERE season_episodes.source <> 'admin'`,
-      [rows[0].id, ctx.episodeNumber + 1, clean.airAt, clean.minutes, clean.note, ctx.episodeNumber]
+      [rows[0].id, ctx.episodeNumber + 1, clean.airAt, clean.minutes, clean.note, ctx.episodeNumber, day]
     );
     if (!written.rowCount) {
       console.log(`[research] episode ${ctx.episodeNumber + 1}: kept the schedule an admin set`);
@@ -2857,7 +2869,7 @@ const sameDay = (a, b) => Math.abs(a - b) <= 1;
 /** A season's episodes with when each airs (season_episodes), as pasteEpisodeMismatch reads a league's: [{ number, airsAt }]. */
 async function scheduledEpisodes(pool, seasonId) {
   if (!seasonId) return [];
-  const { rows } = await pool.query("SELECT number, air_at FROM season_episodes WHERE season_id = $1 AND air_at IS NOT NULL", [seasonId]);
+  const { rows } = await pool.query("SELECT number, CASE WHEN no_hour THEN listed_day + time '12:00' ELSE air_at AT TIME ZONE 'UTC' END AT TIME ZONE 'UTC' AS air_at FROM season_episodes WHERE season_id = $1 AND air_at IS NOT NULL", [seasonId]);
   return rows.map((r) => ({ number: r.number, airsAt: new Date(r.air_at).toISOString() }));
 }
 

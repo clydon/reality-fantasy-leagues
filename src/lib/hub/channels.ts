@@ -4,7 +4,7 @@
 //
 // Spoilers: a mark is someone's who shares it (the home read leaves out the rest), and an episode past mine is a number and who, never what.
 // A sport's channels, and each league's line, are ./sports.ts's: hubOf puts them in the row beside the shows', by the same rules.
-import { dayOnly } from "@/lib/game/day-only";
+import { dayOnly, dayPoint } from "@/lib/game/day-only";
 import { frameWindow, splitFrame } from "@/lib/art-frame";
 import { SETTLED_MS } from "@/lib/game/chat-fold";
 import { allOutWords, epCount, showWords } from "@/lib/game/show-words";
@@ -714,7 +714,7 @@ function channelOf(w: Watch, x: Ctx, lit: boolean): Channel {
     // One word for each way a show of mine can stand, wherever it's said: so many to watch; up to date (with when the next one is, where that's
     // known: "Wed 8 PM"), while there's more to come; finished, once its last one's out and I've seen it (watchOf `over`).
     : w.left > 0 ? `${w.left} to watch`
-    : near != null ? (tonight ? (new Date(near).getHours() >= 17 ? "Tonight" : "Today") : shortDay(near, now))
+    : near != null ? (tonight ? (new Date(dayPoint(near)).getHours() >= 17 ? "Tonight" : "Today") : shortDay(near, now))
     : w.over ? (w.yours ? "Finished" : eps(w, w.total))
     : w.out ? "Up to date"
     : "Soon";

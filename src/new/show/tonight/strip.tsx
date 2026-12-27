@@ -23,7 +23,7 @@ import { first, type Lab } from "./data";
 import { ColourShift, Draw, EASE, STEP, T, useLook } from "./motion";
 import { mentionOrder as byMention, stripBox, titlePx, type BoxWords } from "./words";
 import { facesShown } from "@/lib/game/people-named";
-import { dayOnly } from "@/lib/game/day-only";
+import { dayOnly, dayPoint } from "@/lib/game/day-only";
 import { dayDiff, dayOf, hourOf } from "../../clock";
 import { colourField } from "../../sports/team-field";
 import { useShowColour } from "../../tune-in";
@@ -86,7 +86,7 @@ const nextWhen = (at: number | null, now: number) => {
   if (at == null) return { big: "Soon", small: "Date to come" };
   const days = dayDiff(at, now);
   if (days >= 7) return { big: String(days), small: "days to go" };
-  const day = days <= 0 ? (new Date(at).getHours() >= 17 ? "Tonight" : "Today") : dayOf(at);
+  const day = days <= 0 ? (new Date(dayPoint(at)).getHours() >= 17 ? "Tonight" : "Today") : dayOf(at);
   return { big: day, small: dayOnly(at) ? (days <= 0 ? "Any time" : days === 1 ? "Tomorrow" : `In ${days} days`) : hourOf(at) };
 };
 

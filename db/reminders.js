@@ -36,7 +36,7 @@
 require("dotenv").config({ path: ".env.local", quiet: true });
 const { Pool } = require("pg");
 const Air = require("../src/lib/game/air-schedule.js");
-const { dayOnly, markedStart } = require("../src/lib/game/day-only.js");
+const { dayOnly, dayOf } = require("../src/lib/game/day-only.js");
 const StateLogic = require("../src/lib/game/state-logic.js");
 const { actionItems } = require("../src/lib/game/action-items.js");
 const { sendPush } = require("../src/lib/server/push-core.js");
@@ -72,7 +72,7 @@ function windowFor(airAt, now, tz = null) {
   if (dayOnly(airAt.getTime())) {
     const zone = zoneOf(tz);
     const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: zone, hour: "numeric", hourCycle: "h23" }).format(now));
-    const eve = Air.localDate(now, zone) === Air.addDays(airAt.toISOString().slice(0, 10), -1);
+    const eve = Air.localDate(now, zone) === Air.addDays(dayOf(airAt.getTime()), -1);
     return eve && hour >= EVE[0] && hour < EVE[1] ? WINDOWS[1] : null;
   }
   return WINDOWS.find((w) => left <= w.within) || null;
@@ -89,7 +89,7 @@ function zoneOf(tz) {
 }
 /** An episode's start, marked where nobody has said its hour, and when a game's moves close for it (src/lib/server/air-times.ts, the same). */
 const closesOf = (season, n, state) => (StateLogic.GhostLogic.ownPace(state) ? null : Air.dayLock(season.schedule, n, season.wikiAirDates)) || startOf(season, n);
-const startOf = (season, n) => markedStart(Air.episodeAirTime(season.schedule, n, season.wikiAirDates), season.schedule, season.wikiAirDates);
+const startOf = (season, n) => Air.episodeAirTime(season.schedule, n, season.wikiAirDates);
 
 function whenText(airAt, now) {
   const hours = Math.max(1, Math.round((airAt.getTime() - now.getTime()) / HOUR));
@@ -442,6 +442,9 @@ async function remindLate(pool, league, seasons, now, opts, queue = null) {
     const mark = Number.isInteger(m.seen_through) ? m.seen_through : 0;
     const w = G.lateWindow(state, m.player_id, mark, now.getTime());
     if (!w || mark !== w.episode - 1) continue;
+    // (Its moves shut as its day begins, where nobody has said its hour: it isn't out till that evening, so nobody's told it is before.)
+    const airAt = startOf(season, w.episode);
+    if (airAt && airAt > now) continue;
     // Only something missing is due: a full lineup carried in from last week is set, as before airtime (the user, 2026-11-19; the
     // app's due move says the same). Locked in (the strip's Lock in) there's no window, so nothing to remind.
     const due = actionItems(G.lateCopy(state, w.episode), m.player_id, mark).filter((it) => (it.kind === "lineup" || it.kind === "pick") && it.episode === w.episode);
@@ -453,7 +456,6 @@ async function remindLate(pool, league, seasons, now, opts, queue = null) {
       );
       if (!rowCount) continue;
     }
-    const airAt = startOf(season, w.episode);
     const moves = due.map((it) => ({ leagueId: league.id, leagueName: league.name, text: it.text, kind: it.kind, episode: w.episode, ownPace: true }));
     if (queue) enqueue(queue, { userId: m.user_id, season, episode: w.episode, airAt, window: "late", moves });
     else await sendOne(pool, { userId: m.user_id, season, episode: w.episode, airAt, window: "late", moves }, now, opts);

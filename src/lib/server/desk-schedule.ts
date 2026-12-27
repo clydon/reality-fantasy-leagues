@@ -1,8 +1,9 @@
-import { markedStart, saysNoHour } from "@/lib/game/day-only";
+import { dayOnly, dropNoHour } from "@/lib/game/day-only";
 import type { PoolClient } from "pg";
 import * as Air from "@/lib/game/air-schedule.js";
 import { episodesOf, hitOf, releaseOf, type ListedEpisode, type TvShow } from "@/lib/game/listing";
 import { listedSeason } from "./add-show";
+import { askAgain } from "./air-hours";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { pool, tx, HttpError } from "./db";
 import { SEASON_NAME, logDesk } from "./desk";
@@ -85,7 +86,7 @@ async function datesByHand(db: Db, id: string): Promise<Record<string, string>> 
                         FROM wiki_extractions we, jsonb_array_elements(we.payload->'episodes') e
                        WHERE we.show_id = ss.show_id AND we.season_number = ss.season_number AND we.kind = 'episodes'
                          AND e->>'airDate' IS NOT NULL), '{}'::jsonb)
-            || COALESCE((SELECT jsonb_object_agg(se.number::text, to_char(se.air_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+            || COALESCE((SELECT jsonb_object_agg(se.number::text, to_char(se.air_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS') || CASE WHEN se.no_hour THEN '.001Z' ELSE 'Z' END)
                            FROM season_episodes se WHERE se.season_id = ss.id AND se.air_at IS NOT NULL AND se.source <> 'listing'), '{}'::jsonb) AS d
        FROM show_seasons ss WHERE ss.id = $1`,
     [id]
@@ -97,7 +98,7 @@ async function datesByHand(db: Db, id: string): Promise<Record<string, string>> 
 const clock =
   (f: Fields, dates: Record<string, string>) =>
   (n: number): Date | null =>
-    markedStart(Air.episodeAirTime({ premiereDate: f.premiere, airTime: f.airTime, airTz: f.airTz, release: f.release, dropAt: f.dropAt }, n, dates), f, dates);
+    Air.episodeAirTime({ premiereDate: f.premiere, airTime: f.airTime, airTz: f.airTz, release: f.release, dropAt: f.dropAt }, n, dates);
 
 /** The latest episode in a row from the first that has started. */
 function airedN(at: (n: number) => Date | null, max: number | null, now: Date): number {
@@ -118,7 +119,7 @@ function whenHead(f: Fields): string {
   if (!f.premiere) return "Not set";
   const first = f.release === "binge" && f.dropAt ? new Date(f.dropAt) : Air.zonedToUtc(f.premiere, f.airTime || Air.DEFAULT_AIR_TIME, f.airTz);
   const t = `${timeIn(first, f.airTz)} ${zoneOf(f.airTz)}`;
-  if (f.release === "binge") return `All at once, ${fmt(first, f.airTz, { weekday: "short", month: "short", day: "numeric" })}${saysNoHour(f.airTime, [f.dropAt]) ? "" : `, ${t}`}`;
+  if (f.release === "binge") return `All at once, ${fmt(first, f.airTz, { weekday: "short", month: "short", day: "numeric" })}${dropNoHour(f.airTime, f.dropAt) ? "" : `, ${t}`}`;
   return f.release === "nightly" ? `Nightly, ${t}` : `${fmt(first, f.airTz, { weekday: "long" })}s ${t}`;
 }
 
@@ -412,7 +413,7 @@ export function listingTimes(eps: { number: number; airAt: string | null }[], tz
   return {
     how,
     days: how === "binge" ? "All at once" : how === "nightly" ? "Nightly" : dated[0] ? `${fmt(dated[0].at, tz, { weekday: "long" })}s` : "Weekly",
-    time: ref ? timeIn(ref, tz) : null,
+    time: ref && !dayOnly(ref.getTime()) ? timeIn(ref, tz) : null,
     zone: zoneOf(tz),
     first: dated[0]?.at ?? null,
     last: dated[dated.length - 1]?.at ?? null,
@@ -473,7 +474,7 @@ export async function searchSeasonListings(id: string, q: string, base: string, 
           return out;
         }
         const raw = await seasonListing(theirs.id, base);
-        const eps = episodesOf(raw);
+        const eps = episodesOf(raw, hitOf(listing.show).kind === "sport");
         const t = listingTimes(eps, tz, now);
         if (releaseOf(raw).release === "binge") Object.assign(t, { how: "binge", days: "All at once" });
         const count = theirs.episodeOrder && theirs.episodeOrder > 0 ? theirs.episodeOrder : eps.length || null;
@@ -507,7 +508,8 @@ interface ListingSnapshot {
   count: number | null;
   timesHeldAt: string | null;
   countHeldAt: string | null;
-  rows: { number: number; air_at: string | null; runtime_min: number | null; title: string | null }[];
+  /** (One taken before 0538 says nothing of an hour nobody gave: its rows are put back as they were, and the morning's read of the listing sees to them.) */
+  rows: { number: number; air_at: string | null; runtime_min: number | null; title: string | null; no_hour?: boolean; listed_day?: string | null }[];
   /** The show's own listing before this one linked it (null: it had none, and goes back to none). */
   show?: { tvmazeId: number | null; listing: unknown } | null;
 }
@@ -516,7 +518,7 @@ const iso = (d: Date | null) => (d ? d.toISOString() : null);
 
 async function snapshot(db: Db, r: Row): Promise<ListingSnapshot> {
   const { rows } = await db.query(
-    `SELECT number, air_at, runtime_min, title FROM season_episodes WHERE season_id = $1 AND source = 'listing' AND reported_in IS NULL AND air_at IS NOT NULL ORDER BY number`,
+    `SELECT number, air_at, runtime_min, title, no_hour, to_char(listed_day, 'YYYY-MM-DD') AS listed_day FROM season_episodes WHERE season_id = $1 AND source = 'listing' AND reported_in IS NULL AND air_at IS NOT NULL ORDER BY number`,
     [r.id]
   );
   return {
@@ -528,13 +530,13 @@ async function snapshot(db: Db, r: Row): Promise<ListingSnapshot> {
     count: r.episode_count,
     timesHeldAt: iso(r.times_held_at),
     countHeldAt: iso(r.count_held_at),
-    rows: rows.map((x) => ({ number: x.number, air_at: x.air_at ? (x.air_at as Date).toISOString() : null, runtime_min: x.runtime_min, title: x.title })),
+    rows: rows.map((x) => ({ number: x.number, air_at: x.air_at ? (x.air_at as Date).toISOString() : null, runtime_min: x.runtime_min, title: x.title, no_hour: x.no_hour, listed_day: x.listed_day })),
   };
 }
 
 /** A listing's times come off its rows (its recaps, `summary`, stay on them: episode-recaps.ts): a listing read writes them again. */
 const clearListingTimes = (db: Db, id: string) =>
-  db.query("UPDATE season_episodes SET air_at = NULL, runtime_min = NULL, title = NULL, updated_at = now() WHERE season_id = $1 AND source = 'listing' AND reported_in IS NULL", [id]);
+  db.query("UPDATE season_episodes SET air_at = NULL, no_hour = false, listed_day = NULL, runtime_min = NULL, title = NULL, updated_at = now() WHERE season_id = $1 AND source = 'listing' AND reported_in IS NULL", [id]);
 
 /** Puts a season's listing, times and episodes' listing rows back as a snapshot had them, and its show's listing when this one
  *  linked it and no other season of the show is linked now. */
@@ -547,10 +549,10 @@ async function putBack(db: Db, id: string, s: ListingSnapshot) {
   await clearListingTimes(db, id);
   for (const e of s.rows)
     await db.query(
-      `INSERT INTO season_episodes (season_id, number, air_at, runtime_min, title, source, updated_at) VALUES ($1, $2, $3, $4, $5, 'listing', now())
-       ON CONFLICT (season_id, number) DO UPDATE SET air_at = EXCLUDED.air_at, runtime_min = EXCLUDED.runtime_min, title = EXCLUDED.title, updated_at = now()
+      `INSERT INTO season_episodes (season_id, number, air_at, runtime_min, title, no_hour, listed_day, source, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, 'listing', now())
+       ON CONFLICT (season_id, number) DO UPDATE SET air_at = EXCLUDED.air_at, no_hour = EXCLUDED.no_hour, listed_day = EXCLUDED.listed_day, runtime_min = EXCLUDED.runtime_min, title = EXCLUDED.title, updated_at = now()
        WHERE season_episodes.source = 'listing' AND season_episodes.reported_in IS NULL`,
-      [id, e.number, e.air_at, e.runtime_min, e.title]
+      [id, e.number, e.air_at, e.runtime_min, e.title, !!e.no_hour, e.listed_day ?? null]
     );
   if (s.show)
     await db.query(
@@ -575,7 +577,7 @@ export async function linkListing(user: SessionUser, id: string, body: { tvmazeI
     found = await showListing(tvmazeId as number, base);
     const theirs0 = found?.seasons.find((t) => t.id === listingId);
     if (!found || !theirs0) throw new HttpError(404, "That listing has no such season");
-    eps = episodesOf(await seasonListing(theirs0.id, base));
+    eps = episodesOf(await seasonListing(theirs0.id, base), hitOf(found.show).kind === "sport");
   } catch (e) {
     if (e instanceof ListingsUnavailable) throw new HttpError(503, "TV listings aren't answering. Try again in a minute.");
     throw e;
@@ -602,6 +604,7 @@ export async function linkListing(user: SessionUser, id: string, body: { tvmazeI
     await db.query("UPDATE show_seasons SET listing_id = $2, status_held_at = NULL, times_held_at = NULL, count_held_at = NULL, air_tz = $3, updated_at = now() WHERE id = $1", [id, theirs.id, tz]);
     // The old listing's times come off (research's rows and every recap stay): the new listing writes its own.
     await clearListingTimes(db, id);
+    await askAgain(db, id);
     const network = show.network?.name ?? show.webChannel?.name ?? "TVmaze";
     const changeId = await logDesk(db, {
       entity: "season",

@@ -1,3 +1,4 @@
+import { dayOnly } from "@/lib/game/day-only";
 import { calledOf } from "@/lib/game/cast-name.js";
 import StateLogic from "@/lib/game/state-logic.js";
 import { episodesSeen, revealAcross, revealIn, seasonEpisodesSeen, type BackFace, type EpisodeSeen, type Happened, type OutFace, type RevealGame, type RevealPart, type RevealSheet, type RevealSlide, type RevealTable } from "@/lib/game/episode-view";
@@ -20,6 +21,7 @@ import { markRevealed, paceRefusal, tellReveal } from "./reveal";
 import { revealNight, type RevealNight } from "./reveal-night";
 import { weekShown } from "./sport-pace";
 import { seasonGifs, type EpisodeGifLine } from "./episode-gifs";
+import { seasonFor } from "./said-out";
 import { DEFAULT_RUNTIME_MIN, finalAtOf, seasonSchedules } from "./schedule";
 import type { ReadOnly } from "./read-only";
 import { archivedOf, gamesHere, listedOnly, viewWithCalls, wantsHere, type ArchivedGame, type GameHere, type GamesVia } from "./season-games";
@@ -270,7 +272,7 @@ async function episodesFrom(user: SessionUser, seasonId: string, couchId: string
   // list as a show you only watch does, every one that's aired.
   // Step R1: each game's pieces (what its spec is made of), read once (todayItem).
   const here = all.filter((h) => !h.skip);
-  const schedule = schedules.get(seasonId);
+  const schedule = await seasonFor(user.id, seasonId, schedules.get(seasonId), seen);
   const airAt = (n: number) => schedule?.episodes.find((e) => e.number === n)?.airAt ?? null;
   const finalAt = finalAtOf(schedule);
   // Its title from the listings: only on an episode you've seen (a title can give one away), so Tonight's recap cards can say it.
@@ -278,7 +280,7 @@ async function episodesFrom(user: SessionUser, seasonId: string, couchId: string
   const now = Date.now();
   const finished = (n: number) => {
     const ep = schedule?.episodes.find((e) => e.number === n);
-    return !!ep?.airAt && Date.parse(ep.airAt) + (ep.runtimeMin ?? DEFAULT_RUNTIME_MIN) * 60_000 <= now;
+    return !!ep?.airAt && Date.parse(ep.airAt) + (dayOnly(Date.parse(ep.airAt)) ? 0 : (ep.runtimeMin ?? DEFAULT_RUNTIME_MIN) * 60_000) <= now;
   };
   const mark = seen === EVERYTHING ? Number.POSITIVE_INFINITY : seen;
   // A game you're catching up in (step 9) reveals one episode at a time from its own strip on Tonight (catchUpReveal),

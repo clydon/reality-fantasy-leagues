@@ -79,7 +79,9 @@ export async function countIt(user: SessionUser, seasonId: string, couchId: stri
   if (!what) throw new HttpError(400, "That isn't counted on this show");
   const { rows } = await pool.query<{ cast_id: string | null; out: boolean }>(
     `SELECT (SELECT id FROM season_cast WHERE season_id = $1 AND name = $3) AS cast_id,
-            EXISTS (SELECT 1 FROM season_episodes e WHERE e.season_id = $1 AND e.number = $2 AND e.air_at <= now()) AS out`,
+            -- (Counted as it's watched, and a day with no hour may be on from as it begins: day-only.js.)
+            EXISTS (SELECT 1 FROM season_episodes e WHERE e.season_id = $1 AND e.number = $2
+                       AND LEAST(e.air_at, CASE WHEN e.no_hour THEN e.listed_day::timestamp AT TIME ZONE 'America/New_York' END) <= now()) AS out`,
     [seasonId, ep, String(body.who ?? "")]
   );
   if (!rows[0].cast_id) throw new HttpError(404, "They aren't in this season");

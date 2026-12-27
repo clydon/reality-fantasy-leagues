@@ -4,7 +4,7 @@
 //
 // Whether something's past the reader is said.ts's answer (`held`), never a second one made here. Someone who hides
 // where they are is never put at an episode: their words come without one, their episode's GIF and anything waiting not at all.
-import { byAuthorMark, type AirTime, type FoldableMessage } from "./chat-fold";
+import { byAuthorMark, talkedFrom, type AirTime, type FoldableMessage } from "./chat-fold";
 import type { Gif } from "./watch-along";
 
 /** Something said (`text`) or sent (`gif`) that the reader may see. */
@@ -65,8 +65,8 @@ export interface TalkReader {
 const WORDS = 280;
 const cut = (s: string) => (s.length <= WORDS ? s : `${s.slice(0, WORDS).replace(/\s+\S*$/, "")}…`);
 
-/** The last one out when something was said. */
-const outAt = (airs: AirTime[], at: number) => airs.reduce((n, e) => (e.airAt && Date.parse(e.airAt) <= at ? Math.max(n, e.number) : n), 0);
+/** The last one anybody could have seen when something was said. */
+const outAt = (airs: AirTime[], at: number) => airs.reduce((n, e) => ((talkedFrom(e) ?? Infinity) <= at ? Math.max(n, e.number) : n), 0);
 
 /** `said`: the couch's newest messages on its shows, newest first, none from a chat closed to the reader. */
 export function talkOf(said: SaidRow[], gifs: GifRow[], r: TalkReader): CouchTalk {

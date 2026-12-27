@@ -59,6 +59,8 @@ export type WhereSeason = Pick<CatalogSeason, "seasonId" | "label" | "show" | "a
   total?: number | null;
   next?: { number: number; airAt: string | null } | null;
   lastAt?: string | null;
+  /** One you may say you've seen though nobody can say it's out yet: its day has begun, and nobody has said its hour. */
+  begun?: number | null;
   /** A season you play: the next episode of yours whose results are in, and the last. */
   reveal?: number | null;
   revealTo?: number | null;

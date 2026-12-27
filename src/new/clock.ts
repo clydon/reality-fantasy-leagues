@@ -2,7 +2,7 @@
 // days ("Wed 8:05 PM · in 5 days"); seconds tick only inside the last day. Pure, so tests/new-nav.test.js can
 // check it; times are shown in the viewer's own time zone.
 
-import { dayOnly } from "@/lib/game/day-only";
+import { dayOnly, dayPoint } from "@/lib/game/day-only";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -12,9 +12,9 @@ function startOfDay(t: number): number {
   return d.getTime();
 }
 
-/** Whole calendar days from now to t: 0 today, 1 tomorrow. */
+/** Whole calendar days from now to t: 0 today, 1 tomorrow. (Nobody having said its hour, by the day it is, wherever it's read: lib/game/day-only.js.) */
 export function dayDiff(t: number, now = Date.now()): number {
-  return Math.round((startOfDay(t) - startOfDay(now)) / DAY);
+  return Math.round((startOfDay(dayPoint(t)) - startOfDay(now)) / DAY);
 }
 
 /** Whether the season on screen is a sport's (useShow says so, as games.ts markGames does its games' colours): its times keep their
@@ -70,7 +70,7 @@ export const shutBy = (iso: string | null | undefined): string => (iso && midnig
 /** When something still to come is on: "Thu 9 PM" within the coming week, today's too; past it the day itself ("Thu, Jan 14, 9 PM"): a season that
  *  starts in January said "THU 9 PM" on Home in December. */
 export function comingTime(t: number, now = Date.now()): string {
-  const day = () => new Date(t).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+  const day = () => new Date(dayPoint(t)).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
   if (dayOnly(t)) return dayDiff(t, now) === 0 ? "today" : dayDiff(t, now) < 7 ? airTime(t) : day();
   if (dayDiff(t, now) < 7) return airTime(t);
   return `${day()}, ${hourOf(t)}`;
@@ -80,7 +80,7 @@ export function comingTime(t: number, now = Date.now()): string {
  *  year), since a weekday alone reads as this week's (the user, 2026-11-01: every episode of a finished season said "Aired Wed"). */
 export function airedAt(t: number, now = Date.now()): string {
   if (Math.abs(dayDiff(t, now)) < 7) return airTime(t);
-  const d = new Date(t);
+  const d = new Date(dayPoint(t));
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(d.getFullYear() !== new Date(now).getFullYear() ? { year: "numeric" as const } : {}) });
 }
 
@@ -91,7 +91,7 @@ export function timeOf(t: number): string {
 
 /** "Wed", "Wednesday". */
 export function dayOf(t: number, long = false): string {
-  return new Date(t).toLocaleDateString("en-US", { weekday: long ? "long" : "short" });
+  return new Date(dayPoint(t)).toLocaleDateString("en-US", { weekday: long ? "long" : "short" });
 }
 
 /** Whether a clock for t should tick by the second (inside the last day) rather than read in days. */

@@ -1,3 +1,4 @@
+import { seenFrom } from "@/lib/game/day-only";
 import {
   LATE_MS,
   liveClock,
@@ -27,7 +28,8 @@ import { lookAgain, type HeldBy } from "@/lib/game/said";
 import { firstAfter, roomVersion, signTicket, type NightNext, type NightStart } from "./night";
 import { inNight, nightHeld, nightLines, type NightRow } from "./said";
 import { sayOnce, takeBackSent } from "./said-once";
-import { DEFAULT_RUNTIME_MIN, latestAired, seasonSchedules, upNext, type SeasonSchedule } from "./schedule";
+import { sayOut, seasonFor } from "./said-out";
+import { DEFAULT_RUNTIME_MIN, latestAired, latestBegun, seasonSchedules, upNext, type SeasonSchedule } from "./schedule";
 import { seasonHeaders, type SeasonHeader } from "./show-space";
 import { planById, inPlan, type PlanHow, type WatchPlan } from "./watch-plans";
 import {
@@ -250,6 +252,8 @@ interface Context {
   schedule: SeasonSchedule;
   mark: number;
   latest: number;
+  /** The latest that may be watched along: that, or one whose day has begun where nobody has said its hour (whoever has it on knows it's out). */
+  open: number;
   next: number | null;
   live: number | null;
   /** The couch said to (validated), and whether its other people's reactions come (a couch of one: no). */
@@ -261,13 +265,15 @@ interface Context {
 
 async function context(user: SessionUser, seasonId: string, couchId: string | null, now: Date, fresh: boolean): Promise<Context> {
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
-  const [schedule, seen, couch] = await Promise.all([scheduleOf(seasonId, fresh), seenThrough(user.id, seasonId), couchOf(user, couchId)]);
+  const [listed, seen, couch] = await Promise.all([scheduleOf(seasonId, fresh), seenThrough(user.id, seasonId), couchOf(user, couchId)]);
+  const schedule = (await seasonFor(user.id, seasonId, listed, seen, now))!;
   const up = upNext(schedule, now);
   const next = schedule.episodes.find((e) => e.airAt && Date.parse(e.airAt) > now.getTime())?.number ?? null;
   return {
     schedule,
     mark: seen === EVERYTHING ? Number.POSITIVE_INFINITY : seen,
     latest: latestAired(schedule, now),
+    open: latestBegun(schedule, now),
     next,
     live: up?.live ? up.number : null,
     couch: couch.id,
@@ -296,7 +302,7 @@ export async function watchAccess(user: SessionUser, seasonId: string, couchId: 
 export async function nightAccess(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, now = new Date()): Promise<{ n: number; couch: string | null; aired: number | null }> {
   const n = episodeNumber(nIn);
   const ctx = await context(user, seasonId, couchId, now, true);
-  const may = mayWatch(n, { mark: ctx.mark, latestAired: ctx.latest, next: ctx.next, live: ctx.live });
+  const may = mayWatch(n, { mark: ctx.mark, latestAired: ctx.open, next: ctx.next, live: ctx.live });
   if (!may.ok) throw new HttpError(may.status, may.error);
   return { n, couch: ctx.couch, aired: may.status === "soon" ? null : airedFor(ctx.schedule, n, now) };
 }
@@ -314,11 +320,11 @@ async function nowOn(user: SessionUser, seasonId: string, ctx: Context, episode?
 const runtimeOf = (schedule: SeasonSchedule, n: number) => schedule.episodes.find((e) => e.number === n)?.runtimeMin ?? DEFAULT_RUNTIME_MIN;
 const airAtOf = (schedule: SeasonSchedule, n: number) => schedule.episodes.find((e) => e.number === n)?.airAt ?? null;
 
-/** How long ago episode n first aired, in ms (null before then). */
+/** How long ago episode n first aired, in ms (null before then); at the longest, where only its day is known: from as it began. */
 function airedFor(schedule: SeasonSchedule, n: number, now: Date): number | null {
   const at = airAtOf(schedule, n);
   if (!at) return null;
-  const ms = now.getTime() - Date.parse(at);
+  const ms = now.getTime() - seenFrom(Date.parse(at));
   return ms >= 0 ? ms : null;
 }
 
@@ -327,7 +333,9 @@ const NOBODY: HeldBy = { who: [], others: false, couch: false };
 /** Tonight's card: the episode you'd watch along, and what the couch left on it. */
 export async function watchCard(user: SessionUser, seasonId: string, couchId: string | null, now = new Date()): Promise<WatchCard> {
   const ctx = await context(user, seasonId, couchId, now, true);
-  const pick = watchEpisode({ mark: ctx.mark, latestAired: ctx.latest, next: ctx.next, live: ctx.live });
+  const first = watchEpisode({ mark: ctx.mark, latestAired: ctx.latest, next: ctx.next, live: ctx.live });
+  // (One nobody has said the hour of can be started from the beginning of its day: whoever's opening it has it on.)
+  const pick = first && first.status === "soon" && first.episode <= ctx.open ? { ...first, status: "aired" as const } : first;
   const [watching, left] = await Promise.all([
     nowOn(user, seasonId, ctx),
     !pick || pick.status === "soon" || !ctx.couch || !ctx.others ? NOBODY : nightHeld(user.id, seasonId, pick.episode, ctx.couch),
@@ -377,7 +385,7 @@ export async function watchRead(
   // The night's version, read before anything it covers (night.ts): whatever's written after it moves it past what the phone has.
   const version = isUuid(seasonId) ? roomVersion(seasonId, couchId && isUuid(couchId) ? couchId : null) : null;
   const ctx = await context(user, seasonId, couchId, now, !!q.open);
-  const may = mayWatch(n, { mark: ctx.mark, latestAired: ctx.latest, next: ctx.next, live: ctx.live });
+  const may = mayWatch(n, { mark: ctx.mark, latestAired: ctx.open, next: ctx.next, live: ctx.live });
   if (!may.ok) throw new HttpError(may.status, may.error);
   // Watching together: the session must be this episode's on this couch, with you in it; else the read is your own watch along's.
   const mate = q.together ? await sessionYoureIn(user, q.together, seasonId, n, ctx) : null;
@@ -484,7 +492,7 @@ export async function sayAt(
     throw new HttpError(400, "kind must be text, note or gif");
   }
   const ctx = await context(user, seasonId, couchId, now, true);
-  const may = mayWatch(n, { mark: ctx.mark, latestAired: ctx.latest, next: ctx.next, live: ctx.live });
+  const may = mayWatch(n, { mark: ctx.mark, latestAired: ctx.open, next: ctx.next, live: ctx.live });
   if (!may.ok) throw new HttpError(may.status, may.error);
   const aired = airedFor(ctx.schedule, n, now);
   if (may.status === "soon" || aired === null) throw new HttpError(409, `Episode ${n} hasn't aired yet`);
@@ -528,9 +536,14 @@ export async function sessionWrite(
   const at = body.at === undefined || body.at === null ? null : msParam(body.at, "at");
   // A beat (every 20 s while paused) may use the schedule kept for half a minute; a clock write reads it afresh, as saying something does.
   const ctx = await context(user, seasonId, couchId, now, body.beat !== true);
-  const may = mayWatch(n, { mark: ctx.mark, latestAired: ctx.latest, next: ctx.next, live: ctx.live });
+  const may = mayWatch(n, { mark: ctx.mark, latestAired: ctx.open, next: ctx.next, live: ctx.live });
   if (!may.ok) throw new HttpError(may.status, may.error);
   if (may.status === "soon" || airedFor(ctx.schedule, n, now) === null) throw new HttpError(409, `Episode ${n} hasn't aired yet`);
+  // Started before anybody could say it was out, it's out for them (said-out.ts), where it's a show of theirs.
+  if (n > ctx.latest && body.beat !== true && body.leave !== true)
+    await sayOut(user, seasonId, { episode: n, out: true }, now).catch((e) => {
+      if (!(e instanceof HttpError)) throw e;
+    });
   if (!ctx.couch) return { session: null, now: [] };
   if (body.leave === true) {
     await leaveOwnSession(user.id, seasonId, n, ctx.couch, at);
@@ -592,7 +605,7 @@ async function nightOf(user: SessionUser, seasonId: string, couchId: string | nu
   const { row, plan } = await planById(user, planId, now);
   if (row.couch_id !== ctx.couch || row.season_id !== seasonId || row.episode !== n) throw new HttpError(404, "Watch along not found");
   if (row.cancelled_at) throw new HttpError(409, "That watch along was called off");
-  const may = mayWatch(n, { mark: ctx.mark, latestAired: ctx.latest, next: ctx.next, live: ctx.live });
+  const may = mayWatch(n, { mark: ctx.mark, latestAired: ctx.open, next: ctx.next, live: ctx.live });
   if (!may.ok) throw new HttpError(may.status, may.error);
   return { ctx, plan, aired: airedFor(ctx.schedule, n, now) };
 }

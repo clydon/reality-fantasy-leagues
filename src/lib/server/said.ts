@@ -1,4 +1,4 @@
-import { foldFor, revealedBy, type AirTime } from "@/lib/game/chat-fold";
+import { foldFor, revealedBy, talkedFrom, type AirTime } from "@/lib/game/chat-fold";
 import { gameReach, gameReached, heardBy, heldBy, mayRead, nextHeard, type HeldBy, type SaidIn, type SaidLine, type SaidReader } from "@/lib/game/said";
 import type { Gif, ReactionKind } from "@/lib/game/watch-along";
 import { isReadyQuestion } from "@/lib/hub/questions";
@@ -138,9 +138,9 @@ export async function schedulesKept(seasonIds: string[]): Promise<Map<string, Se
 
 const airTimes = async (seasonId: string): Promise<AirTime[]> => (await schedulesKept([seasonId])).get(seasonId)?.episodes ?? [];
 
-/** The last of these episodes that's out, and when it was (ms); null with none. */
+/** The last of these episodes anybody could have seen, and from when (ms): what's said about the show is held to it. Null with none. */
 export const lastOutOf = (episodes: AirTime[], now = Date.now()): { number: number; at: number } | null =>
-  episodes.reduce<{ number: number; at: number } | null>((last, e) => (e.airAt && Date.parse(e.airAt) <= now && e.number > (last?.number ?? 0) ? { number: e.number, at: Date.parse(e.airAt) } : last), null);
+  episodes.reduce<{ number: number; at: number } | null>((last, e) => ((at) => (at !== null && at <= now && e.number > (last?.number ?? 0) ? { number: e.number, at } : last))(talkedFrom(e)), null);
 
 /** The last episode out on a season, or 0. */
 export const lastOut = async (seasonId: string, now = Date.now()): Promise<number> => lastOutOf(await airTimes(seasonId), now)?.number ?? 0;

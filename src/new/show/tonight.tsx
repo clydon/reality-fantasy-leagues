@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChevronRight, EyeOff, MessageCircle, Plus, Tv, Users } from "lucide-react";
 import { gifGoes } from "@/lib/game/told-night";
-import { airTime, calm, dayDiff, ticks } from "../clock";
+import { airTime, calm, dayDiff, dayOf, ticks } from "../clock";
 import { NoRecap, ResultsComing } from "./coming";
 import { AskAiSheet, checkFull } from "../backstage/ask-ai";
 import { backstage, useAfterResults, useSeasonPolls, type GameView, type PasteResult } from "../data";
@@ -774,9 +774,9 @@ function NextEpisode({ seasonId, show, sit, games = true }: { seasonId: string; 
 /** "Sat", or "tonight" / "tomorrow" when it's that close. */
 function airDay(t: number, now: number): string {
   const d = dayDiff(t, now);
-  if (d === 0) return "tonight";
+  if (d === 0) return dayOnly(t) ? "today" : "tonight";
   if (d === 1) return "tomorrow";
-  return new Date(t).toLocaleString("en-US", { weekday: "short" });
+  return dayOf(t);
 }
 
 const bingoTarget = (show: ShowData, episode: number): BingoTarget => ({

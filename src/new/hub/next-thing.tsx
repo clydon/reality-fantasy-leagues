@@ -2,6 +2,7 @@
 
 // The one next thing on a hub that's still filling up (src/lib/hub/next-thing.ts says which): what to watch, who with, a first
 // game, the next show. Gone as soon as it's done; somebody who watches alone can say so and isn't asked again on that phone.
+import { dayOnly, dayPoint } from "@/lib/game/day-only";
 import { useSyncExternalStore } from "react";
 import { Plus } from "lucide-react";
 import { nextThing } from "@/lib/hub/next-thing";
@@ -53,7 +54,8 @@ const withWho = (names: string[]) => (names.length < 3 ? names.join(" and ") : `
 function whenOf(s: HomeShow | undefined): string {
   const at = s?.upNext?.airAt ? new Date(s.upNext.airAt) : null;
   if (!at || !s?.upNext || +at < Date.now()) return "Guess who goes home, draft a team, and more. It can start with the next episode.";
-  const day = at.toDateString() === new Date().toDateString() ? "tonight" : `on ${at.toLocaleDateString("en-US", +at - Date.now() < 6 * 86_400_000 ? { weekday: "long" } : { month: "long", day: "numeric" })}`;
+  const by = new Date(dayPoint(+at));
+  const day = by.toDateString() === new Date().toDateString() ? (dayOnly(+at) ? "today" : "tonight") : `on ${by.toLocaleDateString("en-US", +at - Date.now() < 6 * 86_400_000 ? { weekday: "long" } : { month: "long", day: "numeric" })}`;
   return `Guess who goes home, draft a team, and more. Episode ${s.upNext.number} is ${day}.`;
 }
 

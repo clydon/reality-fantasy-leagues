@@ -1,3 +1,4 @@
+import { MARKED } from "./air-hours";
 import { createRequire } from "node:module";
 import path from "node:path";
 import type { SessionUser } from "./auth-helpers";
@@ -77,7 +78,7 @@ export async function previewSeason(user: SessionUser, seasonId: string, couchId
   const mark = Math.max(0, Math.min(seen === EVERYTHING ? aired : seen, aired, o.allSeen ? aired : opts.from - 1));
   const [cast, listed, real] = await Promise.all([
     pool.query(`SELECT name, photo_url, tribe_name FROM season_cast WHERE season_id = $1 ORDER BY sort_order, name`, [seasonId]),
-    pool.query(`SELECT number, air_at FROM season_episodes WHERE season_id = $1 ORDER BY number`, [seasonId]),
+    pool.query(`SELECT number, ${MARKED} AS air_at FROM season_episodes WHERE season_id = $1 ORDER BY number`, [seasonId]),
     pool.query(
       `SELECT episode_number AS n, kind, castaway_name AS name, method, event_type AS type FROM season_decisions
         WHERE season_id = $1 AND status = 'accepted' AND kind IN ('elimination', 'event') AND episode_number <= $2

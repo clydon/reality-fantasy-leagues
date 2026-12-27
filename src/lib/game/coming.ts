@@ -1,7 +1,7 @@
 // A season that hasn't started (docs/design-round/coming-season.md): whether one still hasn't, how long until it does, and what's left to be ready
 // for its first night. Pure: src/new/show/tonight/coming.tsx draws it. tests/coming.test.js.
 
-import { dayOnly } from "./day-only";
+import { dayOf as noHourDay, dayOnly } from "./day-only";
 
 const DAY = 86_400_000;
 const midnight = (t: number) => new Date(t).setHours(0, 0, 0, 0);
@@ -27,7 +27,7 @@ export function hasNotStarted(s: Start & { status: string | null; latestAired: n
 /** How long until it starts, the biggest thing on its page, and the day under it: "In 16 days" / "Fri, Jan 8, 8 PM on MTV". */
 export function startWords(start: Start & { network: string | null; drops?: number | null }, now: number): { big: string; line: string } {
   // (Its hour isn't known to anybody: said by its day.)
-  const s = start.at != null && dayOnly(start.at) ? { ...start, at: null, premiere: new Date(start.at).toISOString().slice(0, 10) } : start;
+  const s = start.at != null && dayOnly(start.at) ? { ...start, at: null, premiere: noHourDay(start.at) } : start;
   const day = startDay(s);
   const on = s.network ? ` on ${s.network}` : "";
   if (day == null) return { big: "Coming", line: `No date yet${on}` };

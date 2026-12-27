@@ -14,6 +14,7 @@ import { matchupWords } from "@/lib/sports/game-glance";
 import { leagueName } from "@/lib/sports/matchup";
 import { sportsGameName } from "@/lib/sports/play-name";
 import { teamKeyOf } from "@/lib/sports/team-badge";
+import { dayPoint } from "@/lib/game/day-only";
 import { airTime, dayDiff, hourOf } from "../clock";
 import type { CoverSeat, CoverTeam, CoverWorld } from "../covers/cast";
 import { Cover, COVER_H } from "../covers/cover";
@@ -48,7 +49,7 @@ function bySoon(m: Move, now: number): string {
   return d === 0 ? `by ${hourOf(t)}` : d < 7 ? `by ${airTime(t)}` : `by ${new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
 }
 /** "tonight", "Thursday", "Jan 14". */
-const dayWord = (t: number, now: number) => ((d) => (d === 0 ? (new Date(t).getHours() >= 17 ? "tonight" : "today") : d === 1 ? "tomorrow" : d > 1 && d < 7 ? new Date(t).toLocaleDateString("en-US", { weekday: "long" }) : new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" })))(dayDiff(t, now));
+const dayWord = (t: number, now: number) => ((d) => (d === 0 ? (new Date(dayPoint(t)).getHours() >= 17 ? "tonight" : "today") : d === 1 ? "tomorrow" : d > 1 && d < 7 ? new Date(t).toLocaleDateString("en-US", { weekday: "long" }) : new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" })))(dayDiff(t, now));
 
 /** A show's name on a card's corner: "Survivor 51". */
 const onOf = (s: HomeShow) => `${s.show.name.replace(/\s*\([^)]*\)\s*$/, "").replace(/^The /, "")}${seasonTail(s)}`;
