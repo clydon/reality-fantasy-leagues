@@ -1,4 +1,4 @@
-// Dev-only: "Will we see it?" looked at, every state of it, on a phone (docs/PLAN-story-games.md; src/new/show/story/page.tsx): the cards before you watch, the five listed, "Did we see it?" with
+// Dev-only: "What happens next?" looked at, every state of it, on a phone (docs/PLAN-story-games.md; src/new/show/story/page.tsx): the cards before you watch, the five listed, "Did we see it?" with
 // nothing in, ChatGPT's sheet before and while it's out, what came home with some still open, one tapped into, the couch asked, Rose being asked on Tonight, and all of them in.
 //
 //   BASE=http://localhost:3152 node scripts/dev-test/story-shots.js <out dir> [--part=page,book,doors] [--season=<an existing season's id, for real pictures>] [--only=card,list] [--width=412] [--keep]
@@ -22,7 +22,7 @@ const OUT = process.argv[2];
 const WIDTH = Number(opt("width", 412));
 const only = opt("only")?.split(",") ?? null;
 const PARTS = opt("part", "page").split(",");
-const SPEC = { spec: 1, span: { from: 1, to: null }, get: { by: "none" }, score: { by: "answers" }, rank: { by: "total" }, ask: [{ id: "see", ask: "Will we see it?", answer: "see", settle: { by: "see" }, asked: "each", closes: "start", points: 1 }] };
+const SPEC = { spec: 1, span: { from: 1, to: null }, get: { by: "none" }, score: { by: "answers" }, rank: { by: "total" }, ask: [{ id: "see", ask: "What happens next?", answer: "see", settle: { by: "see" }, asked: "each", closes: "start", points: 1 }] };
 // The page pushed over a game's own, which has the same episode in it: only what's on top is tapped.
 const TOP = ".nd-fixed-x[role=dialog]:not([aria-hidden=true]) ";
 // [asked, who it's about: a place in the cast, small]
@@ -101,7 +101,7 @@ async function night(h) {
   const { fx, q, as, page, shot, S, one } = h;
   const B = process.env.BASE;
   await q("DELETE FROM leagues WHERE id = $1", [h.L]);
-  const made = await as.ada.call("POST", `${S}/start?couch=${fx.couchId}`, { spec: { ...SPEC, span: { from: 1, to: 1 } }, name: "Will we see it?", tell: false });
+  const made = await as.ada.call("POST", `${S}/start?couch=${fx.couchId}`, { spec: { ...SPEC, span: { from: 1, to: 1 } }, name: "What happens next?", tell: false });
   const L = made.body.leagueId;
   if (!L) throw new Error(`no one-night game: ${JSON.stringify(made)}`);
   await as.rose.call("POST", `/api/couches/${fx.couchId}/games/${L}`, { action: "join", start: 1 });

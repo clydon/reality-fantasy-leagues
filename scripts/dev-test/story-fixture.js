@@ -1,4 +1,4 @@
-// Dev-only: a story's season to play "Will we see it?" on (docs/PLAN-story-games.md): ZT Clinic, a made-up hospital comedy with a scripted show's rules (the library's Scrubs), eight people in
+// Dev-only: a story's season to play "What happens next?" on (docs/PLAN-story-games.md): ZT Clinic, a made-up hospital comedy with a scripted show's rules (the library's Scrubs), eight people in
 // it, eight episodes a week apart with the first `aired` of them out; a couch of three (ada, who starts games, rose and mo), a fourth on another couch (lee), all following it from the start.
 //
 //   node scripts/dev-test/story-fixture.js up [--aired=4] [--season=<an existing season's id>] [--told] [--old] [--contest]     create it (or put the people on that season), print the logins

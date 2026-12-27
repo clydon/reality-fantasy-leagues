@@ -68,7 +68,7 @@ there (`src/new/show/us/play-here.tsx`), in this order:
 
 | | What | Which shows |
 |---|---|---|
-| 1. What it leads with | **"Will we see it?"**: one of the next episode's own questions, large, on the show's picture, Yes and No under it, and Play it with the faces of who else watches | a story, by its rules (`isStory`) |
+| 1. What it leads with | **"What happens next?"**: one of the next episode's own questions, large, on the show's picture, Yes and No under it, and Play it with the faces of who else watches | a story, by its rules (`isStory`) |
 | | **A game played out** with your couch in it (`surprise.tsx`, as on the Games page) | where there's one to show: two episodes seen, some left, something played back |
 | | nothing: straight to the pictures, with who there is to play with beside their heading | not begun, seen none or one of it, seen to its end, nothing played back yet |
 | 2. The night you watch together | "I'm in", on its day | a couch |

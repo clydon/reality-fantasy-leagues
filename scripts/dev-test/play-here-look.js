@@ -149,7 +149,7 @@ const only = arg("only", "story,played,soon,over,alone,nocouch,walk,walls,first"
       const posts = [];
       p.on("request", (r) => r.method() === "POST" && /\/story|\/start/.test(r.url()) && posts.push(r.url().replace(BASE, "").replace(/[0-9a-f-]{36}/g, "…")));
       try {
-        const tab = async () => (await p.goto(`${BASE}/show/${story.id}/games`, { waitUntil: "load" }), await p.locator("[data-lead-say]").first().waitFor({ timeout: 60000 }), await settle(p));
+        const tab = async () => (await p.goto(`${BASE}/show/${story.id}/games`, { waitUntil: "load" }), await p.locator("[data-lead-choices]").first().waitFor({ timeout: 60000 }), await settle(p));
         await tab();
         const asked = (await p.locator("[data-play-lead] h2").innerText()).trim();
         ok(/^Will we see it\? Episode \d+/.test((await p.locator("[data-play-lead=see]").innerText()).replace(/\s+/g, " ")), "it says which game that is, and which episode", await p.locator("[data-play-lead]").innerText());
@@ -164,7 +164,7 @@ const only = arg("only", "story,played,soon,over,alone,nocouch,walk,walls,first"
         ok((await p.locator("[data-found] [data-kind=see]").count()) === 1, "typing finds the one it led with too");
         await p.screenshot({ path: path.join(OUT, "walk-find.png") });
         await p.locator("[data-find-clear]").click();
-        await p.locator('[data-lead-say="no"]').click();
+        await p.locator('[data-lead-choices] [data-say="no"]').click();
         await p.locator("[data-said-first]").waitFor({ timeout: 30000 });
         await settle(p);
         ok((await p.locator("[data-said-first] h2").innerText()).trim() === asked && (await p.locator('[data-said-first] [data-say="no"]').getAttribute("aria-pressed")) === "true", "No to the question is on its page, with who's in under it");
@@ -204,7 +204,7 @@ const only = arg("only", "story,played,soon,over,alone,nocouch,walk,walls,first"
         await p.locator("[data-first-game]").waitFor({ timeout: 60000 }).catch(() => {});
         await settle(p);
         await p.screenshot({ path: path.join(OUT, "first.png") });
-        ok((await p.locator("[data-first-game=see]").count()) === 1, "first: a story's first game is Will we see it?", [p.url(), (await p.locator("body").innerText()).slice(0, 200)]);
+        ok((await p.locator("[data-first-game=see]").count()) === 1, "first: a story's first game is What happens next?", [p.url(), (await p.locator("body").innerText()).slice(0, 200)]);
         const asked = (await p.locator("[data-ready=see] h3").innerText()).trim();
         await p.locator('[data-ready-answer="yes"]').click();
         await p.locator("[data-first-game]").waitFor({ state: "detached", timeout: 60000 });
