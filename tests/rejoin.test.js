@@ -41,6 +41,22 @@ test("Leave takes it off, going back in is the same seat and puts it back", () =
   assert.equal(K.readRoom(id).key, key);
 });
 
+test("two lobbies of one game, by a friend's letters: one to go back to, the last they were in, and it's the one its address opens; leave that, and it's the other", async () => {
+  fresh();
+  const tick = () => new Promise((r) => setTimeout(r, 5));
+  const first = lobby("407");
+  await tick();
+  const second = lobby("407");
+  assert.deepEqual([ids(), K.lobbyFor("407", Date.now())], [[second], second]);
+  await tick();
+  K.leftRoom(second);
+  assert.deepEqual([ids(), K.lobbyFor("407", Date.now())], [[first], first]);
+  await tick();
+  K.leftRoom(first);
+  assert.deepEqual(ids(), []);
+  assert.equal(K.lobbyFor("407", Date.now()), first, "still a seat of theirs, to go in again by");
+});
+
 test("never one you didn't get into, or that's been let go of", () => {
   fresh();
   K.writeRoom("lobby-x", { game: game("403"), open: true });
