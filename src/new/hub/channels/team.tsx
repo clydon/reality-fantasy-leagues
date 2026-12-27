@@ -3,7 +3,7 @@
 // What a sport's channel says (docs/design-round/hub-channels.md; the rules: lib/hub/sports.ts). A team's: when it starts is the big number;
 // once it's on, the score takes its place, only if it's been asked for; after, the same, and the next one. A league's: its week, what's on.
 // The bar and the fifth line are every channel's (channels.tsx).
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState, type ReactNode } from "react";
 import { Eye } from "lucide-react";
 import { clockWords, scoredWords, theTeam, type Match, type SportChannel, type TeamChannel } from "@/lib/hub/sports";
 import { cap } from "@/lib/hub/words";
@@ -14,6 +14,8 @@ import { teamBg } from "@/lib/sports/team-badge";
 import { showScores, unshowScore } from "../../sports/scores";
 import { BusyBits, useAction } from "../../ui/busy";
 import { toast } from "../../ui/toast";
+import { useOutbox } from "../../outbox";
+import { CatchingUp, OLD, STEP } from "../../sports/catching-up";
 import { useOnScreen } from "./parts";
 import { TeamMarkAt } from "./team-picture";
 
@@ -25,6 +27,8 @@ interface Told {
   over: boolean;
   /** From its own light read: the week's can be minutes behind it, so one after the other isn't a score going up. */
   live: boolean;
+  /** Too old to be read as now. */
+  old: boolean;
 }
 
 /** A game I'm told, as it goes: its own light read, only while this is on screen. */
@@ -32,15 +36,16 @@ function useTold(m: Match): Told | null {
   // (Asked for as soon as it may be said: the week's own read can be minutes behind a kickoff.)
   const mine = m.told || m.waiting;
   const here = useOnScreen();
-  const on = useLiveNow(m.league, m.id, here && mine && m.moment !== "over").data;
+  const { data: on, old } = useLiveNow(m.league, m.id, here && mine && m.moment !== "over");
   if (!mine || (!m.told && (!on || on.status === "pre"))) return null;
-  if (!on || on.status === "pre") return { away: m.away.score, home: m.home.score, clock: m.clock, over: m.moment === "over", live: false };
+  if (!on || on.status === "pre") return { away: m.away.score, home: m.home.score, clock: m.clock, over: m.moment === "over", live: false, old: m.old };
   return {
     away: on.scores[m.away.id] ?? m.away.score,
     home: on.scores[m.home.id] ?? m.home.score,
     clock: clockWords(m.league, { period: on.period, display: on.clock, detail: on.detail, half: on.half }) ?? m.clock,
     over: on.status === "post",
     live: true,
+    old,
   };
 }
 
@@ -74,7 +79,7 @@ export const SportSays = memo(function SportSays({ c, hold }: { c: SportChannel;
 });
 
 /** How it stands, as a show's line has it. */
-function Head({ text, live, before }: { text: string; live?: boolean; /** Said first to a screen reader. */ before?: string }) {
+function Head({ text, live, before }: { text: ReactNode; live?: boolean; /** Said first to a screen reader. */ before?: string }) {
   return (
     <span className="-mb-2.5 -mt-2 flex min-h-11 items-center py-2.5">
       <b data-says className="ch-says tabular-nums">
@@ -102,12 +107,14 @@ const Coming = () => (
 function TeamSays({ c, m, hold }: { c: TeamChannel; m: Match; hold: () => void }) {
   const t = useTold(m);
   const { flash, gone } = useScored(m, t);
+  const { lost } = useOutbox();
   const shows = t && t.away != null && t.home != null;
   const [hour, half] = hourOf(m.at).split(" ");
   const own = m.home.id === c.team.id ? t?.home : t?.away;
   const other = m.home.id === c.team.id ? t?.away : t?.home;
   // It ended while I was looking: the light read says so before the week's does.
   const ended = t?.over && m.moment !== "over";
+  const old = !!t?.old && !ended;
   const head = ended ? (own === other ? "It ended in a tie" : `${cap(theTeam(m.league, c.name))} ${own! > other! ? "won" : "lost"}`) : (t?.clock ?? c.head);
   return (
     <>
@@ -124,7 +131,7 @@ function TeamSays({ c, m, hold }: { c: TeamChannel; m: Match; hold: () => void }
           <span className="sr-only">
             {m.away.name} {t.away}, {m.home.name} {t.home}
           </span>
-          <span aria-hidden data-big="score" className="mb-2 flex items-end justify-between">
+          <span aria-hidden data-big="score" className={`mb-2 flex items-end justify-between ${STEP} ${t.old ? OLD : ""}`}>
             <Roll n={t.away!} behind={t.away! < t.home!} />
             <Roll n={t.home!} behind={t.home! < t.away!} />
           </span>
@@ -132,7 +139,7 @@ function TeamSays({ c, m, hold }: { c: TeamChannel; m: Match; hold: () => void }
       )}
       <span className="flex min-h-11 items-center justify-between gap-3">
         <span className="min-w-0">
-          <Head text={head} live={m.moment === "on" && !ended} before={m.moment === "pre" && !m.tbd ? hourOf(m.at) : undefined} />
+          <Head text={old ? <CatchingUp signal={lost} className="text-white/70" /> : head} live={m.moment === "on" && !ended && !old} before={m.moment === "pre" && !m.tbd ? hourOf(m.at) : undefined} />
           {c.under && <span className="mt-0.5 block text-row text-white/85">{c.under}</span>}
         </span>
         {m.moment !== "pre" && !m.told && !m.waiting && <ShowScore ids={[m.id]} league={m.league} hold={hold} />}

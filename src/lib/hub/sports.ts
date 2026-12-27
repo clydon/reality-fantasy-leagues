@@ -47,6 +47,8 @@ export interface Match {
   waiting: boolean;
   /** Told, and on: "0:24 left · 2nd". */
   clock: string | null;
+  /** What's here of it is too old to be read as now: it's being asked for again. */
+  old: boolean;
   /** Behind on my own clock in it: "Q2 0:00". */
   behind: string | null;
 }
@@ -208,10 +210,12 @@ export const shortState = (m: Match): string =>
   m.moment === "pre" ? (m.tbd ? "To be set" : m.day ? airTime(m.at) : hourOf(m.at))
   : m.moment === "over" ? "Final"
   : m.moment === "since" ? `Since ${hourOf(m.at)}`
+  : m.old ? "Catching up"
   : (m.clock?.replace(" left", "").replace("End of the ", "End ").replace("overtime", "OT") ?? "On now");
 
-/** The game as I may be told it. `open`: its score may be (scores.tsx's rules); `waiting`: its result isn't here yet. */
-export function matchOf(g: RawGame, o: { open: boolean; waiting: boolean; place: string | null; now: number; key: (league: string, id: string) => string }): Match | null {
+/** The game as I may be told it. `open`: its score may be (scores.tsx's rules); `waiting`: its result isn't here yet; `old`: what's here of it is too old to be
+ *  read as now (back after a while in another app). */
+export function matchOf(g: RawGame, o: { open: boolean; waiting: boolean; place: string | null; old?: boolean; now: number; key: (league: string, id: string) => string }): Match | null {
   if (!g.at || g.sides.length !== 2 || (g.called && g.called !== "suspended")) return null;
   const at = Date.parse(g.at);
   const age = o.now - at;
@@ -231,7 +235,7 @@ export function matchOf(g: RawGame, o: { open: boolean; waiting: boolean; place:
   return {
     id: g.id, league: g.league, at, tbd: !!g.tbd, day: dayDiff(at, o.now) !== 0, network: g.network, place: g.place ?? null, odds: started ? null : g.line,
     away: side(a, false), home: side(h, true), moment, told, waiting: started && o.open && !told,
-    clock: told && moment === "on" ? clockWords(g.league, g.clock) : null, behind: o.place,
+    clock: told && moment === "on" ? clockWords(g.league, g.clock) : null, old: !!o.old && told && moment === "on", behind: o.place,
   };
 }
 
@@ -333,7 +337,7 @@ function teamChannel(t: Team, l: League | undefined, match: Match | null, next: 
   const hidden = m.behind ? `You’re at ${m.behind}` : "The score’s hidden till you ask";
   const head =
     m.moment === "pre" ? [longDay(m.at, now), m.place && `in ${m.place}`, m.network && !m.tbd && `on ${m.network}`, m.tbd && "time still to be set"].filter(Boolean).join(", ")
-    : on ? (m.clock ?? "On now")
+    : on ? (m.old ? "Catching up" : (m.clock ?? "On now"))
     : m.moment === "since" ? `Started at ${hourOf(m.at)}`
     : m.told ? (won ? `${cap(the(own.name))} ${won > 0 ? "won" : "lost"}` : "It ended in a tie")
     : "It’s over";

@@ -110,6 +110,8 @@ export function WhoForm({ way, back, signIn, problem: first = null, cta = "Thatâ
   /** Why the username was refused, and which it was. */
   const [no, setNo] = useState<{ name: string; says: string } | null>(null);
   const [pressed, setPressed] = useState(false);
+  /** Google's button is there, and they'd sooner not: then the username and the password. Till then it's the one thing on the page. */
+  const [byHand, setByHand] = useState(!!first);
   /** The account we've asked for and may have: an answer that was lost on the way back isn't somebody else having the name. */
   const asked = useRef<string | null>(null);
   const { state, run } = useAction();
@@ -192,6 +194,23 @@ export function WhoForm({ way, back, signIn, problem: first = null, cta = "Thatâ
       {state === "idle" ? cta : "Saving"}
     </Btn>
   );
+  // One tap and nothing to type, so where it's there it's the one thing asked; whoever comes back from it says only what friends call them.
+  if (!way.me && way.google && !byHand)
+    return (
+      <div data-google-first className="flex flex-col gap-3">
+        <GoogleButton callbackURL={back.to} errorCallbackURL={back.error} />
+        <OrLine>or</OrLine>
+        <Btn wide data-by-hand onClick={() => setByHand(true)}>
+          Make up a username
+        </Btn>
+        <p className="mb-2 mt-4 text-center type-body text-muted-foreground">
+          Been here before?{" "}
+          <a href={signIn} className="font-bold text-foreground underline underline-offset-[3px]">
+            Sign in
+          </a>
+        </p>
+      </div>
+    );
   return (
     <form
       data-who
@@ -202,7 +221,6 @@ export function WhoForm({ way, back, signIn, problem: first = null, cta = "Thatâ
         go();
       }}
     >
-      {/* One tap and nothing to type, so it's first where it's there; whoever comes back from it says only what friends call them. */}
       {!way.me && way.google && (
         <div className="mb-4 flex flex-col gap-3" data-google-first>
           <GoogleButton callbackURL={back.to} errorCallbackURL={back.error} />
@@ -224,6 +242,7 @@ export function WhoForm({ way, back, signIn, problem: first = null, cta = "Thatâ
             check={check}
             no={no?.name === name ? no.says : null}
             pressed={pressed}
+            about={way.me ? "What your friends will see." : way.google ? "Friends see it, and you sign in with it." : undefined}
           />
         }
       />

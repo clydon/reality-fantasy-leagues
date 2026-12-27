@@ -11,7 +11,7 @@ import { ordinal, Sheet, Fields, Fit, textScale } from "./parts";
 import { CatchingUp, OLD, STEP } from "../new/sports/catching-up";
 import { SpotStrip, type FieldState, type Side } from "../new/sports/live-strip";
 import { Climb, headshotOf, Mark } from "../new/sports/midgame/parts";
-import { factOf, whyWords } from "../new/sports/midgame/fact";
+import { backWords, factOf, whyWords } from "../new/sports/midgame/fact";
 import { Table, type OnTable, type TableProps } from "../new/sports/midgame/table";
 import { FootballLog } from "../new/sports/play-log";
 import { clockSecs } from "../new/sports/play-words";
@@ -363,9 +363,11 @@ function Came({ g, a, v, now }: { g: Alone; a: Asked; v: CallView; now: number }
   const off = call.off || !!call.right?.includes("off");
   const names = had.map((x) => x.name);
   const few = names.length > 2 ? `${names.length} ${a.mine ? "others" : g.room ? "of you" : "of the bots"}` : names.join(" and ");
-  const line = off ? (bet?.bet ? `Your ${bet.bet} came back` : "") : had.length ? `${few} had it${won ? " too" : ""}` : !won ? "Nobody had it" : call.answers.length > 1 ? "Nobody else had it" : "";
+  const why = off && !!g.standing(a, now).why;
+  const line = why ? backWords(bet?.bet) : off ? (bet?.bet ? `Your ${bet.bet} came back` : "") : had.length ? `${few} had it${won ? " too" : ""}` : !won ? "Nobody had it" : call.answers.length > 1 ? "Nobody else had it" : "";
   const own = off ? "" : a.late ? snapped(a) : a.mine || !g.room ? "" : g.came2late(a, now) ? "Yours got here too late to count" : "You didn’t answer this one";
-  return <>{[r.what, line, own].filter(Boolean).join(". ")}</>;
+  const words = [r.what, line, own].filter(Boolean).join(". ");
+  return why ? <b className="font-semibold text-plate-foreground">{words}</b> : <>{words}</>;
 }
 
 /** Several settled by the same play: one graphic, each on its line, and what they did for you together. */

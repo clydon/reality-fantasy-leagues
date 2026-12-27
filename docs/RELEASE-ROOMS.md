@@ -55,6 +55,28 @@ From this folder. Steps 1 to 4 change nothing anybody can see.
 - **Watching over it:** the same page. The ones open now with Shut; reports, with the line and the two before it, and Silence; who's silenced and why, with Undo. It asks Cloudflare three times a minute while it's open, and never otherwise.
 - **Rooms that are open as it's deployed** are read as they were written, and written the new way from then on.
 
+## What a link shows (branch `lobby-codes`, December 27, 2026)
+
+No migration, no key. Three things go up. **Any one of them works with the others missing,** so nothing breaks in between; in this order each has something to talk to:
+
+1. **The Worker** (`cd rooms && npx wrangler deploy`): `/link/Bills-Patriots.png`, a game's picture, and `/tags/KQRM`, which game some letters are, told only to `SITE_IP` (`rooms/wrangler.jsonc`: our server's own
+   address, 141.148.59.22. Check it's what the server asks from: `gys_ssh 'curl -s https://room.gameyourshow.com/cdn-cgi/trace'`, its `ip=` line; an IPv6 one there goes in as well, by comma). It's 1.9 MB bigger; the
+   free plan takes 3. *By itself:* nobody asks, and nothing's any different.
+2. **The page,** in a release. *Without the Caddyfile:* /play has its new picture, and a room's letters have it too, with "Watch the game with me" (they've had no picture and no words till now). *Without the Worker:* the same.
+3. **The Caddyfile** (`bash scripts/server/caddy.sh`, then `--go`): asks the Worker which game it is as it hands out a room's page, and puts it in. *With an older page:* nothing to put it in, and it's as it was. *With the
+   Worker old, away or slow:* the page's own words, after a second and a half at most, and only a chat waits.
+
+**What's new in the Caddyfile:** in `handle @rooms`, `request_header X-Gys-For {remote_host}`, `@chat` and `templates @chat`; then `@tags` and its `handle`; then `handle_errors`. Its own check, in Caddy itself with a stand-in
+for the rooms: `node scripts/dev-test/check-link-words.js`.
+
+**A hundred people opening one link in the same minute:** a tap has the file from the disk, as it does today, and asks nobody anything; the app's never reached. Only a chat that's reading the link has the
+page put together, with one ask of the Worker, which answers for all of them. In Caddy on a quarter of one of this PC's processors, a hundred at the same instant: /play
+1.9 to 2.2 seconds for all of them, a room's letters tapped 2.0 to 2.3, a hundred chats reading them 2.7 to 2.8. So a tap is what a tap on /play already is, and spread over a minute none of it's a queue. The pictures are
+Cloudflare's to hand out, and never come to our server.
+
+**After:** `curl -s https://www.gameyourshow.com/KQRM | grep og:title` with a lobby's real letters says its game. A chat that's shown a link before keeps what it had.
+**Back:** the Caddyfile by `/etc/caddy/Caddyfile.before`, the page by `rollback.sh`; the Worker can stay.
+
 ## A night kept (branch `kept-nights`)
 
 **Migration 0521** (it only adds: one table, `kept_nights`), **and a Caddyfile that has to go up by hand:** a release doesn't touch it.

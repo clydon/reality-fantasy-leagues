@@ -108,6 +108,13 @@ test("somebody's already: another that's near it, that could be one, and that fi
   for (const n of ["Theo", "Mo", "J", "MaximilianAlexa", "J.R._1"]) for (const o of U.othersLike(n)) assert.match(o, /^[A-Za-z0-9_.]{3,15}$/, `${n}: ${o}`);
 });
 
+test("Google's button isn't shown inside another app, where Google refuses everybody", () => {
+  const { inAppBrowser } = jiti("../src/lib/in-app-browser.ts");
+  const phone = "Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko)";
+  for (const inside of [`Mozilla/5.0 (Linux; Android 15; Pixel 8; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/140.0 Mobile Safari/537.36 [FB_IAB/Orca-Android;FBAV/500.0]`, "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 350.0"]) assert.equal(inAppBrowser(inside), true, inside);
+  for (const real of [`${phone} Chrome/140.0.0.0 Mobile Safari/537.36`, `${phone} SamsungBrowser/28.0 Chrome/130.0.0.0 Mobile Safari/537.36`, "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1", "", null]) assert.equal(inAppBrowser(real), false, String(real));
+});
+
 test("a face with nothing drawn on it: the name's first letter, an emoji whole", () => {
   const { initialOf } = jiti("../src/lib/people.ts");
   assert.deepEqual(["mo", " Sam", "é", "🦉 Jo", "李", ""].map(initialOf), ["M", "S", "É", "🦉", "李", ""]);

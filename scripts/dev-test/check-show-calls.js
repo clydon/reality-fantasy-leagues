@@ -10,7 +10,7 @@
 //   - research says Toka: early (before its final run, noon the day after) the couch's Savu stands; past it (Episode 6 moved three
 //     days back for the rest), research's Toka decides it, the tally with it, and nobody's told;
 //   - step 3: a result scored from a call (Score it's shortcut, the card) carries it and decides it; another segment's can't;
-//   - the couch's own question: refused said-before-it-closes, then riley says Yes and alex No: the most recent counts, a split;
+//   - the couch's own question: refused said-before-it-closes (ended early, it can be said at once), then riley says Yes and alex No: the most recent counts, a split;
 //   - only the maker ends a call; after its Undo, its maker (only) deletes it while it's open on their clock, answers and all, never
 //     once it's closed or ended;
 //   - the push: once alex's first call's Undo has passed, jordan (following, not watching along) has it in his bell; alex never;
@@ -115,6 +115,18 @@ const MIN = 60_000;
     await act("alex", ended, { end: true });
     r = await undo("alex", ended, 23 * MIN + 10_000);
     check(r.status === 409, "one he's ended can't be deleted", JSON.stringify(r.body));
+    // Ended is ended: what happened can be said from then, and nobody answers it after.
+    r = await act("riley", ended, { answer: "Yes", at: 23 * MIN + 12_000 });
+    check(r.status === 409, "ended: nobody can still answer it, though its two minutes are running", JSON.stringify(r.body));
+    r = await act("jordan", ended, { answer: "Yes", before: true });
+    check(r.status === 404 || r.status === 409, "nor before starting to watch", JSON.stringify(r.body));
+    r = await act("riley", ended, { said: "Yes", at: 22 * MIN });
+    check(r.status === 404 || r.status === 409, "nor is it settled from before it was made", JSON.stringify(r.body));
+    r = await act("riley", ended, { said: "Yes", at: 23 * MIN + 15_000 });
+    check(r.status === 200, "ended: what happened can be said straight away", JSON.stringify(r.body));
+    r = await read("alex", 23 * MIN + 20_000);
+    check(r.body.calls.find((c) => c.id === ended)?.decision?.answer === "Yes", "and it's decided", JSON.stringify(r.body.calls?.find((c) => c.id === ended)));
+    await pool.query("DELETE FROM show_calls WHERE id = $1", [ended]);
     r = await make("alex", { offer: "wins:nonsense", at: 22 * MIN });
     check(r.status === 409, "an offer that isn't on tonight is refused", JSON.stringify(r.body));
 

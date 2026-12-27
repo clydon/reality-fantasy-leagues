@@ -36,6 +36,8 @@ Vercel paused the team for its free CPU limit on 2026-12-17 (every page 402 `DEP
   `c2d78bb6ee535927.vercel-dns-017.com` (bare) and `cname.vercel-dns.com` (www), the way back to Vercel. **Before the proxy's ever turned on,** Caddy has to take
   the caller's address from Cloudflare (`trusted_proxies`): a friend's four letters count wrong tries and new accounts by it (`src/lib/server/letters-gate.ts`, once
   `one-room-2` is live), and behind the proxy everybody would be one address, all of them waiting after anybody's five wrong ones.
+- **What a link to a room shows in a text** (branch `lobby-codes`, 2026-12-27; [RELEASE-ROOMS.md](RELEASE-ROOMS.md)): Caddy asks the rooms' Worker which game it is as it hands a room's page to a chat, never for a tap; the
+  picture is the Worker's. The Worker knows our server by its address (`SITE_IP`, `rooms/wrangler.jsonc`): **a new server or address, and it has to be told,** or links show /play's picture.
 - **The party's page and our server** (branch `kept-nights`, not live): /play may ask us two things, `/api/party/nights` as a night ends or is kept, and `/api/party/games`, somebody signed in's own games on that match-up, at most once a minute each while they're in a live party. Since `party-logos`, a third for somebody signed in: `/api/party/pictures`, their couch's pictures for the teams on the screen, once a visit (two teams in a room, about 7 KB; every team on the first page, 3 KB each), made small by `sharp`, which Next ships, and kept in the server's memory (400 at most, 2 MB). With `along-three` (not live), a fourth: `/api/party/gifs`, somebody signed in looking for a GIF in a private room, one ask of KLIPY's a search (kept ten minutes on the phone), its pictures from KLIPY's own address (a new Caddyfile). A game with your couch now asks `/api/gifs` too, as a show does. Somebody with no account asks none of it till they tap Keep this night.
 - **Logs:** `journalctl -u gys-app` (the app) and `journalctl -u caddy` (every request, one JSON line), kept 30 days.
 - **The bot, 2026-12-17:** the new `CRON_SECRET` went from the app server to the bot's `/opt/llm-browser-api/.env`, and its
@@ -1234,6 +1236,10 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **December 27, about 4:55 PM ET, under the same word (`8a0d0d2d2`, branch `release-550`, no migration, no Worker): release 5.47, a couch's own calls by the rooms' rules.** 303 of 304 tests naming what changed pass, 1 skipped; the whole set once before the last change, 5,921 of 5,927 (one failed and is put right, 5 skipped).
+  - **Old nights can't move:** a couch's call from before 6:30 PM ET on December 27 goes for ever by the rule it was made under (`COUCH_FAIR_FROM`, src/lib/sports/call-fair.ts). Tried on 277 real games with made-up answers: nothing moved in any; without the start, 65 would have.
+  - **The letter that confirms an email is good for three days,** not an hour. Google sign-in is whole and still hidden without its keys.
+  - **The way back:** rollback.sh, one step to 5.46.
 - **December 27 4:02 PM ET, under the same word (`c7d5b24ec`, branch `release-549`, no migration, no Worker): release 5.46, a friend's call on an episode is asked on the table, and a lobby's letters on a narrow phone.** On a phone under about 410 wide, where the letters go in ran under Send. 36 tests naming what changed pass. Way back: rollback.sh, one step to 5.45.
 - **December 27 3:16 PM ET, under the same word (`19fbe7a55`, branch `release-548`, no migration): release 5.45, making an account asks for a username, and a password can be seen.** 213 of 214 tests naming what changed pass, 1 skipped.
   - **Google sign-in is in it and stays hidden** till its two keys are on the server (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`; the user's window `.session-loop/google-keys.ps1`).

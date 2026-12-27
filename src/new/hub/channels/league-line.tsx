@@ -8,6 +8,7 @@ import { shortState, type LeagueLine, type Team } from "@/lib/hub/sports";
 import { names } from "@/lib/hub/words";
 import { NavLink } from "../../nav";
 import { paths } from "../../routes";
+import { OLD, STEP } from "../../sports/catching-up";
 import { TeamMarkAt } from "./team-picture";
 import { ShowThem } from "./team";
 
@@ -39,7 +40,7 @@ export const LeagueLines = memo(function LeagueLines({ lines, waiting = false, t
                       <span key={x.id} aria-hidden className={`flex min-h-[22px] items-center gap-1.5 text-body-small leading-[1.45] ${(x.score ?? 0) < (other.score ?? 0) ? "text-muted-foreground" : "font-bold"}`}>
                         <TeamMarkAt t={x} size={16} plain />
                         <span className="flex-1">{x.abbr}</span>
-                        <span className="type-num text-num-row">{x.score}</span>
+                        <span className={`type-num text-num-row ${STEP} ${m.old ? OLD : ""}`}>{x.score}</span>
                       </span>
                     );
                   })}

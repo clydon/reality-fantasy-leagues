@@ -107,7 +107,7 @@ export function InviteWayIn({ code, inv, way, welcome, game }: { code: string; i
         </p>
       )}
 
-      <Sheet open={phase === "account"} onOpenChange={(o) => !o && setPhase("idle")} title="Who are you?" subtitle={sees}>
+      <Sheet open={phase === "account"} onOpenChange={(o) => !o && setPhase("idle")} title="Who are you?" subtitle={way.google ? undefined : sees}>
         <div className="flex flex-col gap-2.5" data-invite-account>
           <WhoForm
             way={way}
@@ -164,7 +164,7 @@ export function InviteWayIn({ code, inv, way, welcome, game }: { code: string; i
       </Sheet>
 
       {/* Back from Google, with no name of theirs yet. */}
-      <Sheet open={!named && !!way.me} onOpenChange={() => {}} title="Who are you?" subtitle={sees}>
+      <Sheet open={!named && !!way.me} onOpenChange={() => {}} title="Who are you?">
         <WhoForm way={way} back={{ to: here, error: here }} signIn={paths.signin(link)} photo={way.signups === "open"} onIn={() => setNamed(true)} />
       </Sheet>
     </div>

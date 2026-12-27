@@ -58,7 +58,7 @@ import { redditDelay } from "@/lib/sports/reddit-delay";
 import { CallCard, CallTally, useGameCalls } from "./call-card";
 import { tableOf, topOf, type NightRow } from "@/lib/sports/call-points";
 import { PlayersCard, playersLine, playersDoor, PlayersPanel, playersAt, usePlayersNow } from "./live-players";
-import { MidChip, MidPlate, MidRow, midRowOn } from "./midgame/midgame";
+import { MidChip, MidPlate, MidRow, midRowOn, nextWords } from "./midgame/midgame";
 import { NightTable, Tray } from "./midgame/parts";
 import { midAnswers, nightOf, pointOf, useMidgame, type Midgame } from "./midgame/use-midgame";
 import { rowsShown } from "@/lib/game/people-named";
@@ -765,6 +765,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
   const ranked = night.filter((r) => r.place != null).length;
   // Never ahead of your bank: a win still on its way up to it would say so by the place.
   const place = byPoints && ranked > 1 && you?.place && (you.bank == null || you.bank === mid.bank) ? ordinalOf(you.place) : null;
+  const callsNext = nextWords(mid);
   /** Asked in the row, where there's no line for it: what's on it is in the Calls chip's place over it. */
   const rowBet = mid.up?.row && mid.bet && mid.size ? <Tray bet={mid.bet} left={mid.left} onSize={mid.size} placed={mid.up.phase === "mine"} over /> : null;
   // The Calls chip's place is there from the start beside your games where calls come up, so an answer has somewhere to go; with no
@@ -863,7 +864,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
       <YoursLoading />
     ) : doorIds.length > 0 ? (
       <YoursPanel
-        chips={<GameChips games={chipGames} calls={hasCalls ? { right, decided } : null} doors={doors} chosen={midRow && shelfOpen ? "calls" : sp.looking && deep ? (deep.part === "stats" ? "players" : (deep.focus ?? null)) : shelfOpen} onChoose={(id) => (id === shelfOpen ? closeShelf() : openShelf(id))} fresh={NO_CHANGES} waiting={!!waitingCall && !mid.up} callsFill callsMark={mid.watched || mid.points ? <MidChip w={mid.watched} sides={sides} league={league} bank={mid.points ? mid.bank : null} /> : null} callsWide={mid.points} callsTag={place} callsLabel={mid.points ? `Tonight's calls. You have ${mid.bank} points${place ? `, ${place} of ${ranked}` : ""}` : null} callsBet={rowBet} />}
+        chips={<GameChips games={chipGames} calls={hasCalls ? { right, decided } : null} doors={doors} chosen={midRow && shelfOpen ? "calls" : sp.looking && deep ? (deep.part === "stats" ? "players" : (deep.focus ?? null)) : shelfOpen} onChoose={(id) => (id === shelfOpen ? closeShelf() : openShelf(id))} fresh={NO_CHANGES} waiting={!!waitingCall && !mid.up} callsFill callsMark={mid.watched || mid.points ? <MidChip w={mid.watched} sides={sides} league={league} bank={mid.points ? mid.bank : null} place={callsNext?.chip ? place : null} /> : null} callsNext={callsNext?.chip ?? null} callsWide={mid.points} callsTag={place} callsLabel={mid.points ? `Tonight's calls. You have ${mid.bank} points${place ? `, ${place} of ${ranked}` : ""}${callsNext ? `. ${callsNext.said}` : ""}` : null} callsBet={rowBet} />}
         row={<ShelfPanels open={shelfOpen} panels={Object.fromEntries(doorIds.map((id) => [id, panelOf(id)]))} moved={shelf.moved} boxRef={shelfRef} />}
         said={null}
       />

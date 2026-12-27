@@ -4,6 +4,7 @@
 // route as anyone's.
 //
 //   node scripts/dev-test/story-midgame.js --out=<dir> [--game=<a recording: an ESPN summary's json, from the repo's root>] [--only=ask,settled,...]
+//   --only=short: where the chat's too short for the card, at each of --heights (667 by default), --width wide: the row asks, or the card comes up over all of the chat
 //   --only=film: the chips in motion, with a thumb (put, change, win, miss: <out>/<name>.webm, film.js); --only=looks: the chips at 320 wide and with reduced motion
 // Default game: .ui-atlas/midgame/week15/401873136.json (Cowboys at Rams, 2026-12-20: call-prompts-replay.js --keep saves it).
 // Needs the dev server (BASE) running this checkout and the local database. Rows: the fixture's only; removed after.
@@ -303,19 +304,31 @@ async function main() {
     }
     if (wants("short")) {
       await pool.query("DELETE FROM midgame_calls WHERE couch_id = $1", [w.couchId]);
-      const b = await phone({ height: 667 });
-      for (const [k, name] of [["player", "short-ask"], ["pair", "short-pair"], ["half", "short-half"]]) {
-        const x = of(k);
-        await b.at(x.at - 4000);
-        await b.wait("[data-mid-row] [data-mid-answer]");
-        await b.shot(name);
-        if (k !== "player") continue;
-        await b.p.locator("[data-mid-row] [data-mid-answer]").first().click();
-        await b.p.waitForTimeout(2800);
-        await b.shot("short-said");
-        await b.at(settles(x).at - 6000, true);
-        await b.wait("[data-mid-row] [data-mid-result]");
-        await b.shot("short-settled");
+      for (const height of arg("heights", "667").split(",").map(Number)) {
+        await pool.query("DELETE FROM midgame_calls WHERE couch_id = $1", [w.couchId]);
+        const b = await phone({ width: Number(arg("width", "390")), height });
+        const tag = height === 667 ? "" : `-${height}`;
+        for (const [k, name] of [["player", "short-ask"], ["pair", "short-pair"], ["next", "short-next"], ["half", "short-half"]]) {
+          const x = of(k);
+          if (!x) continue;
+          await b.at(x.at - 4000);
+          await b.wait("[data-mid-ask] [data-mid-answer], [data-mid-ask] ~ * [data-mid-answer]");
+          await b.shot(`${name}${tag}`);
+          const how = await b.p.evaluate(() => { const r = (s) => ((e) => e && ((x) => [Math.round(x.top), Math.round(x.bottom)])(e.getBoundingClientRect()))(document.querySelector(s)); return { card: r("[data-mid-plate] [data-table]"), row: r("[data-mid-row]"), box: r("[data-sport-chat-input]"), talk: r("[data-sport-chat]"), cut: [...document.querySelectorAll("[data-mid-row] b")].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 4).map((e) => e.textContent) }; });
+          console.log(`     ${JSON.stringify(how)}`);
+          if (how.card && how.box && how.card[1] > how.box[0]) console.log("     LOOK: the card's over the box");
+          if (k === "half") continue;
+          await b.p.locator("[data-mid-answer]").first().click();
+          await b.shot(`${name}-mine${tag}`);
+          if (k !== "player") continue;
+          await b.p.waitForTimeout(2800);
+          await b.shot(`short-said${tag}`);
+          // (How it went, at the first of the heights only: by the next, this same person has been there.)
+          if (height !== Number(arg("heights", "667").split(",")[0])) continue;
+          await b.at(settles(x).at - 6000, true);
+          await b.wait("[data-mid-result]");
+          await b.shot(`short-settled${tag}`);
+        }
       }
     }
     if (wants("out")) {

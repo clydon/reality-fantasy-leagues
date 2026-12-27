@@ -265,7 +265,7 @@ routes in it. Every route was tried from its own console, every way a page has (
 
 | What a host settles | Here |
 |---|---|
-| Who comes in | Anybody; a hundred, then the next opens. Somebody's put where there's company first (under 12), then in the fullest with a seat |
+| Who comes in | Anybody; a hundred from the page, then the next opens (by its letters, two hundred in all: "Its letters", below). Somebody's put where there's company first (under 12), then in the fullest with a seat |
 | Starting it | It starts as the phones' plays do: two of them say so, or one in ten, on different connections. Alone, your own word; beside a phone that never says, 45 seconds after it was to begin |
 | The first question | Whoever's been there longest asks it, and the next along every four seconds if nothing comes |
 | Trivia | The first phone deals it. A phone that can't make sense of what was dealt says what it'd ask, and enough of those deal it again |
@@ -275,6 +275,19 @@ routes in it. Every route was tried from its own console, every way a page has (
 same on every phone). Playing alone has the same four.
 
 **The same seat.** Which lobby you were in is kept with your key on the phone: closed, reloaded, no signal or left, it's the same seat and points till it closes.
+
+**Its letters** (the user, 2026-12-27: "Public lobbies should have codes too, just so people can directly join. We will allow the lobby capacity to grow up to double only if they join by code"). Every
+lobby has four, out of the same ones as friends' rooms: the object that would have been those letters' room keeps a note of whose they are (`worker.ts` `sign`), so no two of anything have the
+same. They're only a way to be given a seat, at the same front desk (`POST /seat { letters }`): past a hundred the page puts people elsewhere, and by letters it goes on to two hundred
+(`LOBBY.letters`). gameyourshow.com/LETTERS is straight in; typed at the door they say which game and how many first. Its address is its letters however somebody came, so what's sent from the
+browser is that very one. Full, or over (said for 30 days), another room of the game is a tap away. In one and opening another's of the same game, it says which you're in and which you were in,
+with the way back. **Nobody's in without a seat from the desk:** knowing what a lobby's called was a way past being silenced and the day's share.
+
+**Who's joined** is a small line of the talk, before the game and during it, friends' rooms too (`src/play/room/joined.ts`; the user, the same day). It's read off who's in the room and when they
+came: a reload is nobody new, everybody inside two minutes of the first is one line, a bot never has one, and nor does anybody who's silenced or put out.
+
+**What somebody new's told first** (`src/play/who.tsx`; "there's very little context what someone's joining"): which game and whether it's on, what there is to do, how many are in it with a few of
+their faces and nobody's name, whose it is where it's a friend's, then a name and Join; and under it a question's card, playing itself.
 
 **A face they made, never a photo** (the user, 2026-12-25; animals till the faces came the same night): what strangers see of anybody in a lobby is that face, its colour and the name they go by there, signed in or not. The room is told nothing else, so
 it has nothing else to pass on.
@@ -444,6 +457,9 @@ Each tried (`tests/lobbies.test.js`, `lobbies-talk.test.js`, `rooms-night.test.j
 | They try | What happens | What's left |
 |---|---|---|
 | Fill one with made-up people | Eight from a connection, the fourth on one every four seconds; forty from one provider's corner of the net; twenty-four in all as they come and go. A seat that lets three questions by gives up its place in the count, and the next lobby opens | Somebody with thirteen connections can crowd one. Real people are put in the next |
+| Fill one by its letters, so a friend can't get in | The same eight and forty, whichever way they come; two hundred in all | Twenty-five connections can. Whoever's friend it was is offered another room, and can send that one's letters |
+| Come back silenced, by letters or by the lobby's own name | The seat's the desk's to give, and it knows the connection; there's no way in without one | A new connection is somebody new |
+| Try letters till one's a friends' room | On the public way in a friends' room's say what nobody's say, and each is a wrong try: five and it's a minute's wait. A link's own words are asked for by whoever's asking, with the same wait | As before: it's 104,000 to go through, five a minute |
 | Use up the day | Lobbies have a share of it, and a seat isn't given that the day can't see through. Six first-ins a connection | Some 1,600 seats' worth, from 200 connections, would shut lobbies for the day. Friends' parties go on |
 | Make up a question | It can't open on one connection's word, can't stand in a real one's way, and no phone shows one its own plays wouldn't ask | In a lobby of two, one of them can delay a question by six seconds |
 | Start or close it for everybody | Two connections, or a tenth, have to say it's begun; a third to say it's over, never inside two hours | Two people in a small one could start it early: it waits with nothing asked |
@@ -1033,6 +1049,20 @@ Messages, WhatsApp, Slack and mail scanners open links before the person does. S
   wait for you to press the button.
 - **Google can't sign anyone in from inside another app's browser** (its rule since 2021). Where we can tell, only the email is offered; if Google
   refuses anyway, its error comes back to the email, with the pick still there. Try Discord, Instagram and Messages on a real phone in slice 3.
+
+### The link's picture
+
+> The user, 2026-12-27, of what a friend got in a text: "Want to make sure the preview looks good too", and "that way the link can be gameyourshow.com/ROOMCODE even if it's a public lobby. And the link preview will be relevant".
+
+A link to somebody's letters says which game: the two teams, and CALL WHAT HAPPENS NEXT. Never a score, whether it's on or over (a chat keeps what it was shown for days), who's in it or anybody's
+name; no league's logo. A lobby's and a friends' room's have the same picture and a title each. /play's own is a question's card.
+
+- **The picture** (`rooms/src/card.ts`; drawn by `scripts/play/link-cards.js`): there are 992 games it could be, so none is kept. Each team's band is packed once, over and under, and the rooms'
+  Worker sets two and a foot one after another: copying, no drawing. Everything that has to be read is in the middle square, which is all some apps keep. Both names are the same size.
+- **The words** have to be in the page as our server hands it out. Its Caddyfile asks the Worker for them as it does (`/tags/KQRM`), for a chat that's reading; a tap says it's a tap
+  (`Sec-Fetch-User`) and is never kept waiting for them. No answer in a second and a half, or any but a good one, and the page has words of its own, with /play's picture. `check-link-words.js`.
+- **What somebody could learn by it:** what typing the letters tells them, no sooner. Only our own server's asked (`SITE_IP`), it says who's asking, and wrong tries are counted by that. A friends' room
+  whose phone gave its teams a made-up name has no words at all, so nobody writes on our name.
 
 ## The Google keys: what the user does, once
 

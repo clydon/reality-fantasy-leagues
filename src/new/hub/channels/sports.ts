@@ -76,9 +76,9 @@ export function useSports(home: Home, couch: Couch | null, now: number): { sport
   const raw = [...first.games, ...later.games];
   const said = raw.map((g) => {
     const s = score(g);
-    return { open: (s.open || arriving(g)) && !s.recording, waiting: first.waiting.has(g.id) || later.waiting.has(g.id), place: s.place?.words ?? null };
+    return { open: (s.open || arriving(g)) && !s.recording, waiting: first.waiting.has(g.id) || later.waiting.has(g.id), old: first.old, place: s.place?.words ?? null };
   });
-  const key = said.map((s) => `${Number(s.open)}${Number(s.waiting)}${s.place ?? ""}`).join();
+  const key = said.map((s) => `${Number(s.open)}${Number(s.waiting)}${Number(s.old)}${s.place ?? ""}`).join();
   const matches = useMemo<Match[]>(
     () => {
       const seen = new Set<string>();

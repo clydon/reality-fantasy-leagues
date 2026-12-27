@@ -6,6 +6,9 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { answerMidgame, game, readAllAlong, windowOpenedAt, windowCall, db, world, toldLive } = require("./fixtures/midgame-server");
+const path = require("path");
+const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
+const { changer, changesAt, COUCH_FAIR_FROM, tooLate } = jiti("../src/lib/sports/call-fair.ts");
 const [S, MIN] = [1000, 60_000];
 
 const me = { id: "alex", name: "Alex" };
@@ -108,3 +111,79 @@ test("10: an older answer of theirs, come after a newer from another phone, neve
   assert.equal(db.answers[0].bet, 10);
   assert.equal(db.answers[0].answer, yes);
 });
+
+/** As if it were that long after the evening the new rules began (call-fair.ts COUCH_FAIR_FROM), whatever day this is run. */
+const asIf = (after, run) => async () => {
+  const [real, by] = [Date.now, COUCH_FAIR_FROM + after - Date.now()];
+  Date.now = () => real() + by;
+  try {
+    await run();
+  } finally {
+    Date.now = real;
+  }
+};
+
+test("a minute to answer: taken after the snap, before ESPN has it, it's kept with when it was tapped, and counts for nothing; changed, it's what it was", asIf(24 * 60 * MIN, async () => {
+  const first = game(0);
+  const k = 3;
+  const last = Math.max(...first.plays.filter((p) => p.at).map((p) => Date.parse(p.at)));
+  const snapIn = (g) => changesAt({ id: g.calls[k].id, at: g.calls[k].at, make: g.calls[k].make }, g.plays);
+  // As if that call's snap was ten seconds ago.
+  const { plays, whole, calls } = game(snapIn(first) + 10 * S - last);
+  const c = calls[k];
+  const snap = snapIn({ plays, calls });
+  assert.ok(Math.abs(Date.now() - 10 * S - snap) < 2 * S);
+  const upTo = (t) => plays.filter((p) => !p.at || Date.parse(p.at) < t);
+  Object.assign(world, { plays: upTo(snap), whole, final: false });
+  const [a, b] = Object.keys(c.make.odds);
+  const at = () => db.answers[0].moment.getTime();
+  // In time: twelve seconds ago; and after it, two seconds ago.
+  assert.equal(await say(c, a, { live: true, moment: c.at + 8 * S, tapped: Date.now() - 12 * S }), "in");
+  assert.equal(tooLate(at(), 0, snap), false);
+  db.answers = [];
+  db.calls.length = 0;
+  assert.equal(await say(c, a, { live: true, moment: c.at + 8 * S, tapped: Date.now() - 2 * S }), "in", "nobody can know yet");
+  assert.equal(tooLate(at(), 0, snap), true, "and as the play comes everybody does");
+  // The other one instead, long after: it would only be to have it back.
+  db.answers[0].answered_at = new Date(Date.now() - 45 * S);
+  assert.match(await say(c, b, { live: true, moment: c.at + 50 * S, tapped: Date.now() }), /in already/);
+  assert.equal(db.answers[0].answer, a);
+  // With the play in, there's no answering it at all.
+  db.answers = [];
+  world.plays = upTo(snap + 1);
+  globalThis.gysReaches.set(world.event, [{ at: Date.now() - 40 * S, to: snap - 1 }, { at: Date.now() - 35 * S, to: snap }]);
+  assert.match(await say(c, a, { live: true, moment: Date.now(), tapped: Date.now() }), /under way/);
+}));
+
+test("called off, it can't be answered; and the next break's is its own, inside the four minutes", asIf(24 * 60 * MIN, async () => {
+  const { plays, whole, calls } = game(0);
+  const c = calls.find((x) => x.make.part.to.kind === "unit" && x.make.part.asks?.team);
+  const i = plays.findIndex((p) => p.id === changer({ id: c.id, at: c.at, make: c.make }, plays).id);
+  const other = whole.teams.find((t) => t.id !== c.make.part.asks.team).id;
+  // The kick was got back by the side that kicked it.
+  Object.assign(world, { plays: plays.slice(0, i + 1).map((p, k) => (k === i ? { ...p, team: other, spot: { ...p.spot, ball: other } } : p)), whole, final: false });
+  assert.match(await say(c, "yes", { live: true, moment: Date.now() }), /Called off/);
+  db.calls.push({ id: "c0", play: c.id, at: new Date(c.at), make: c.make, came: null, came_at: null });
+  const next = { ...calls.find((x) => x.make.part.to.kind !== "unit"), id: "4018729589999", at: c.at + 2 * MIN };
+  await say(next, Object.keys(next.make.odds)[0], { live: true, moment: Date.now() });
+  assert.equal(db.calls.length, 2, "a call of its own");
+}));
+
+test("a call from before the new rules, answered while they went up: kept, changed and never called off as it was then", asIf(-60 * MIN, async () => {
+  const first = game(0);
+  const k = 3;
+  const last = Math.max(...first.plays.filter((p) => p.at).map((p) => Date.parse(p.at)));
+  const opensIn = (g) => windowOpenedAt(g.plays, g.calls[k].make.part);
+  const { plays, whole, calls } = game(opensIn(first) + 10 * S - last);
+  const c = calls[k];
+  const opens = opensIn({ plays, calls });
+  Object.assign(world, { plays: plays.filter((p) => !p.at || Date.parse(p.at) < opens), whole, final: false });
+  const [a, b] = Object.keys(c.make.odds);
+  // By its reckoned moment, never the wall's; and there's no twenty seconds to change it in.
+  const moment = c.at + 8 * S;
+  assert.equal(await say(c, a, { live: true, moment, tapped: Date.now() - 2 * S }), "in");
+  assert.equal(db.answers[0].moment.getTime(), moment);
+  db.answers[0].answered_at = new Date(Date.now() - 45 * S);
+  assert.equal(await say(c, b, { live: true, moment: moment + 40 * S, tapped: Date.now() }), "in");
+  assert.equal(db.answers[0].answer, b);
+}));

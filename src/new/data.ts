@@ -1,7 +1,7 @@
 "use client";
 
 import { noteCalled } from "@/lib/game/cast-name.js";
-import { keepPreviousData, queryOptions, useInfiniteQuery, useQueries, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { hashKey, keepPreviousData, queryOptions, useInfiniteQuery, useQueries, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { phoneTimeZone } from "@/lib/api";
 import { MAX_SCREEN_PARTS, screenPartOf } from "@/lib/screen-parts";
@@ -904,12 +904,19 @@ export const outOf = (e: unknown): { why: string; words: string } | null => {
 /** Who's in a game's watch along and on no couch with you, with the faces they go by, as its room last said (it's never asked here): whoever came by its
  *  letters; to one of them, everybody. */
 export function useRoomPeople(league: string, room: string | null): RoomPerson[] {
-  // (No way of asking of its own: a refetch would take it for the room's, and ask without saying you're on it.)
-  const { data } = useQuery<RoomChat, Error, RoomPerson[]>({ queryKey: ["new-design", "room", league, room, null], enabled: false, select: peopleIn });
-  return data ?? NOBODY_NEW;
+  // (Looked at where it's kept, never as a query of its own: a refetch would take that for the room's, and ask without saying you're on it.)
+  const client = useQueryClient();
+  // (Only its own answers: the rest of the cache's news can come while something else is being drawn.)
+  const subscribe = useCallback((tell: () => void) => {
+    const mine = hashKey(["new-design", "room", league, room, null]);
+    return client.getQueryCache().subscribe((e) => void (e.type === "updated" && e.query.queryHash === mine && tell()));
+  }, [client, league, room]);
+  // The list itself, which an unchanged answer keeps, so this draws again only when somebody comes or goes.
+  const kept = useSyncExternalStore(subscribe, () => peopleIn(client.getQueryData<RoomChat>(["new-design", "room", league, room, null])), () => NOBODY_NEW);
+  return useMemo(() => kept.map(({ userId, name, face, colour }) => ({ userId, name, face, colour })), [kept]);
 }
 const NOBODY_NEW: RoomPerson[] = [];
-const peopleIn = (r: RoomChat): RoomPerson[] => r.people ?? r.night?.guests.map(({ userId, name, face, colour }) => ({ userId, name, face, colour })) ?? NOBODY_NEW;
+const peopleIn = (r: RoomChat | undefined): RoomPerson[] => r?.people ?? r?.night?.guests ?? NOBODY_NEW;
 
 export type LettersGame = { name: string; at: string | null; sides: { id: string; short: string; abbr: string | null; color: string | null }[] };
 /** The letters on your couch's watch along of a game (server/letters.ts): on or off, and somebody who came by them out, or back. The room's read has what each
@@ -3466,6 +3473,7 @@ function matchupGameRead(league: string | null, event: string | null) {
 }
 export type { MatchupGame, MatchupTeam, StatRow, LeaderRow, Leader } from "@/lib/sports/matchup-game";
 import { espn } from "@/lib/sports/direct";
+import { quickly, sinceAsked, useTooOld } from "./too-old";
 
 /** The couch on one game (GET /api/sports/matchup/couch: src/lib/server/sports/matchup-couch.ts): every couch game it counts in, your
  *  pick in each, and the picks you may see. */
@@ -3606,21 +3614,26 @@ export function useSportsSchedule(from: string | null, leagues: string[], enable
 /**
  * These games' results (/api/sports/week?part=scores), asked by their ids for the days they're on: only the games you may see
  * (shown, or with hiding off), and only once `enabled` (the page is up: scores come last). A change of the games keeps the results
- * already in until the new ones land.
+ * already in until the new ones land. `old`: one of `begun` is on, and what's here of it is too old to be read as now (too-old.ts).
  */
 export function useSportsScores(leagues: string[], from: string | null, to: string | null, events: string[], enabled = true, begun: string[] = []) {
   const extra = [...new Set(leagues)].sort().join(",");
   const ids = [...new Set(events)].sort().join(",");
-  return useQuery({
+  const key = `scores|${extra}|${from}|${to}|${ids}`;
+  const q = useQuery({
     queryKey: ["new-design", "sports-scores", extra, from, to, ids],
-    queryFn: () => get<{ games: GameResult[] }>(`/api/sports/week?part=scores&from=${from}&to=${to}&also=${encodeURIComponent(extra)}&events=${encodeURIComponent(ids)}`),
+    queryFn: () => sinceAsked(key, () => get<{ games: GameResult[] }>(`/api/sports/week?part=scores&from=${from}&to=${to}&also=${encodeURIComponent(extra)}&events=${encodeURIComponent(ids)}`)),
     enabled: enabled && !!extra && !!ids && !!from && !!to,
     staleTime: 60_000,
     // Each minute while one of `begun` isn't over.
     refetchInterval: (q) => (q.state.data && begun.some((id) => q.state.data!.games.find((g) => g.id === id)?.state !== "post") ? 60_000 : false),
     placeholderData: keepPreviousData,
-    retry: 1,
+    ...quickly,
   });
+  const { refetch } = q;
+  const on = enabled && begun.some((id) => q.data?.games.some((g) => g.id === id && g.state === "in"));
+  const old = useTooOld(key, { on, askedAt: q.data?.askedAt ?? null, every: 60_000, again: () => refetch({ cancelRefetch: true }) });
+  return { data: q.data, isFetching: q.isFetching, isFetched: q.isFetched, old };
 }
 export type { GameResult } from "@/lib/sports/week-parts";
 import type { GameResult } from "@/lib/sports/week-parts";
@@ -3802,18 +3815,21 @@ export function useLeagueTeams(league: string, teams: string[], enabled = true) 
 /**
  * Where a live game stands now (/api/sports/now: the score, the clock, football's ball and down), asked every 15 s while `on` and
  * the screen is visible (React Query pauses its interval in a hidden tab), until the game's over. Only for a game you may be shown
- * live: the strip never passes `on` for a hidden one.
+ * live: the strip never passes `on` for a hidden one. `old`: what it has is too old to be read as now (too-old.ts), and it's being asked again.
  */
 export function useLiveNow(league: string, event: string, on: boolean) {
-  return useQuery({
+  const key = `now|${league}|${event}`;
+  const { data, refetch } = useQuery({
     queryKey: ["new-design", "sports-now", league, event],
-    queryFn: () => get<Situation & { asOf: string }>(`/api/sports/now?league=${encodeURIComponent(league)}&event=${encodeURIComponent(event)}`),
+    queryFn: () => sinceAsked(key, () => get<Situation & { asOf: string }>(`/api/sports/now?league=${encodeURIComponent(league)}&event=${encodeURIComponent(event)}`)),
     enabled: on,
     refetchInterval: (q) => (q.state.data?.status === "post" ? false : 15_000),
     refetchIntervalInBackground: false,
     staleTime: 10_000,
-    retry: 1,
+    ...quickly,
   });
+  const old = useTooOld(key, { on: on && data?.status === "in", askedAt: data?.askedAt ?? null, every: 15_000, again: () => refetch({ cancelRefetch: true }) });
+  return { data, old };
 }
 
 /** Start (on) or stop (off: you've watched it) watching a game as if live, the list kept in the cache as the server answers it. */

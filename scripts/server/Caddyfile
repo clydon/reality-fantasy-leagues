@@ -34,7 +34,49 @@ www.gameyourshow.com {
 		rewrite @door /play/party.html
 		rewrite * /play/rooms.html
 		import party
+		# Which game it is, put in the page for a chat that's reading it (below); somebody who's tapped it says so, and has the file as it is. Who's asking is this server's to say, whatever they've
+		# said themselves.
+		request_header X-Gys-For {remote_host}
+		@chat {
+			path /play/rooms.html
+			not header Sec-Fetch-User ?1
+		}
+		templates @chat
 		file_server
+	}
+	# What a chat's told a link to a room's letters is: the page (rooms.html) asks this server for it as it's handed out, and this asks the rooms, which say which game it is and nothing else
+	# (rooms/src/card.ts). Only ever from in here: from outside there's no such address. The rooms are told who's asking, by their connection, so trying out letters for friends' rooms is no
+	# quicker this way than by typing them; and nothing of theirs is sent on, no cookie among it. A second and a half with no answer, or any but a good one, is no answer: the page has words
+	# of its own.
+	@tags {
+		path_regexp tags ^/play/tags/([B-DF-HJ-NP-RTWXZb-df-hj-np-rtwxz]{4})$
+		remote_ip 127.0.0.1
+	}
+	handle @tags {
+		rewrite * /tags/{re.tags.1}
+		reverse_proxy https://room.gameyourshow.com {
+			header_up Host room.gameyourshow.com
+			header_up X-For {header.X-Gys-For}
+			header_up -X-Gys-For
+			header_up -X-Forwarded-*
+			header_up -Cookie
+			header_up -Authorization
+			header_up -Referer
+			transport http {
+				dial_timeout 1s
+				response_header_timeout 1500ms
+			}
+			@no status 3xx 4xx 5xx
+			handle_response @no {
+				respond "" 200
+			}
+		}
+	}
+	handle_errors {
+		@untold path /play/tags/* /tags/*
+		handle @untold {
+			respond "" 200
+		}
 	}
 	# Playing alone (docs/PLAN-guests.md, slice 1): a folder of files in the release (scripts/play/build.js), handed out from here, so
 	# nobody playing ever reaches the app. A release without the folder has no such page, and the app says so as for any other.
