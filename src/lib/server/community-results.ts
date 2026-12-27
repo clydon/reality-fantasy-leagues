@@ -20,6 +20,7 @@ import { seenThrough } from "./guard";
 import { finalAtOf, seasonSchedules } from "./schedule";
 import { syncSeasonLeagues, type SyncOptions } from "./season-decisions";
 import { refuseTestPlayer } from "./test-players";
+import { sharedIsnt } from "./newcomers";
 
 // Results from everyone (docs/PLAN-new-design.md step 6b; db/migrations/0112). Facts are shared per season, one
 // answer per fact whichever couch asks; points stay each game's own. Every answer anyone sends (a couch's paste, who
@@ -117,6 +118,8 @@ async function seasonKey(client: PoolClient | typeof pool, seasonId: string): Pr
 /** Files one submission and its facts, then settles the episode again. In its own transaction. */
 export async function submit(input: SubmitInput): Promise<{ researchId: string; settled: Settled; facts: string[] }> {
   await refuseTestPlayer(input.userId, "fill in results");
+  // (What our own bot found is its word, whoever tapped for it.)
+  if (input.source === "paste" || input.source === "quick" || input.source === "hand") await sharedIsnt(input.userId, input.seasonId);
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -912,6 +915,7 @@ export type FlagReason = (typeof REASONS)[number];
 export async function flagResult(user: SessionUser, seasonId: string, couchId: string | null, body: { episode?: unknown; decisionId?: unknown; reason?: unknown; note?: unknown; link?: unknown }): Promise<{ others: number; status: FactStatus | null }> {
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
   await refuseTestPlayer(user.id, "flag results");
+  await sharedIsnt(user.id, seasonId);
   if (couchId) await requireCouch(user, couchId);
   const episode = Number(body.episode);
   if (!Number.isInteger(episode) || episode < 1) throw new HttpError(400, "episode required");

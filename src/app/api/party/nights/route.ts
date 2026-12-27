@@ -51,7 +51,7 @@ export const POST = apiRoute(async (req) => {
   if (!one) {
     mayMake(from);
     // A name with nothing in it that can be one is their color's, as in the room.
-    one = makeGuest({ name: nameOf(make.name) ?? night.people.find((p) => p.you)!.name, face: make.face, colour: make.colour }, from, req.headers);
+    one = makeGuest({ name: nameOf(make.name) ?? night.people.find((p) => p.you)!.name, face: make.face, colour: make.colour }, from, req.headers, "party");
     if (once) {
       const key = once;
       making.set(key, one);

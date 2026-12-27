@@ -48,15 +48,15 @@ export class Door {
   }
 }
 
-/** Accounts made at the door: so many an hour from one address. */
+/** Accounts made at the door: so many an hour from one address (or in `per` ms). */
 export class Made {
   private readonly at = new Map<string, number[]>();
-  constructor(private readonly most: number) {}
+  constructor(private readonly most: number, private readonly per = HOUR) {}
   may(who: string, now = Date.now()): boolean {
-    return (this.at.get(who) ?? []).filter((t) => now - t < HOUR).length < this.most;
+    return (this.at.get(who) ?? []).filter((t) => now - t < this.per).length < this.most;
   }
   one(who: string, now = Date.now()): void {
-    const x = [...(this.at.get(who) ?? []).filter((t) => now - t < HOUR), now];
+    const x = [...(this.at.get(who) ?? []).filter((t) => now - t < this.per), now];
     this.at.delete(who);
     this.at.set(who, x);
     if (this.at.size > MOST) this.at.delete(this.at.keys().next().value!);

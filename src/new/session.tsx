@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "@/lib/api";
+import { markOurPhone } from "@/lib/own-phone";
 
 // Who's signed in, for the new design's screens: read once on the server by the signed-in layout
 // (src/app/(new)/(in)/layout.tsx), which sends anyone without a session to sign in. Every read is still
@@ -29,6 +30,10 @@ export const loadingHome = (me: Me | null) => (me?.face?.couch === false ? "Load
 const MeContext = createContext<Me | null>(null);
 
 export function SessionProvider({ me, children }: { me: Me; children: ReactNode }) {
+  // (Acting as somebody, isSuperAdmin is theirs; it's the same phone, marked already.)
+  useEffect(() => {
+    if (me.isSuperAdmin) markOurPhone();
+  }, [me.isSuperAdmin]);
   return (
     <MeContext.Provider value={me}>
       {me.impersonating && <ViewingAs name={me.name} until={me.impersonatingUntil ?? null} />}

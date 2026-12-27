@@ -6,6 +6,7 @@ import { hateful } from "../../../rooms/src/filter";
 import { askBot } from "./ask-bot";
 import { seasonBook } from "./calls";
 import { pool, tx } from "./db";
+import { heldNow } from "./newcomers";
 import { logDesk } from "./desk";
 
 // What a story's season has to count by eye, and whose word it is (docs/PLAN-story-games.md, "What a story keeps of its people"; migration 0537, story_watch; which are any fun, and what's made of
@@ -87,7 +88,9 @@ async function plans(): Promise<Due[]> {
       ORDER BY ss.premiere_date DESC NULLS LAST, ss.id`,
     [TRIES, FUN_MOST]
   );
+  const held = await heldNow();
   return rows
+    .filter((r) => !held.seasons.has(r.season))
     .map((r) => ({
       seasonId: r.season,
       tries: r.tries,

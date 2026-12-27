@@ -76,6 +76,9 @@ export function aiRequestUser(userId: string, admin: boolean): void {
   if (r && !r.userId) Object.assign(r, { userId, admin });
 }
 
+/** Who's asking, where it's in somebody's request. (An answer's `after` is still in it.) */
+export const aiRequestNow = (): { userId?: string; admin?: boolean } | undefined => requestStore.getStore();
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** A route as a feature's name: its ids and numbers left out ("/api/leagues/:id/words"). */

@@ -1,6 +1,7 @@
 import { pool, HttpError } from "./db";
 import { isSuperAdminUser, type SessionUser } from "./auth-helpers";
 import { aiContext, recordAiUse, type AiUse } from "./ai-usage";
+import { mayAsk } from "./newcomers";
 import { BOT_PROVIDER_NAMES, deskProvider, providerFor, runProviders, type BotProvider, type BotRunKind, type RunProvider } from "../bot-runs";
 
 // The ask-AI bot: a separate service (C:\Users\conor\llm-browser-api, deployed per its deploy/README.md)
@@ -251,6 +252,8 @@ export async function askBotStatus(o: BotChoice = {}): Promise<{ available: bool
  */
 export async function askBot(prompt: string, o: BotChoice = {}): Promise<{ answer: string; seconds: number }> {
   if (!configured(o)) throw new HttpError(404, "The ask-AI bot isn't set up here.");
+  // Its allowance is everybody's: somebody new has so much of it a day (newcomers.ts).
+  await mayAsk();
   const provider = o.provider ?? (await askedProvider(o.kind));
   const use = aiContext(o.use, { kind: o.kind, standIn: !!o.bot && !URLS.includes(o.bot) });
   const row = { ...use, way: "bot" as const, promptChars: prompt.length, searched: o.search ?? true };

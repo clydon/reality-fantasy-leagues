@@ -10,4 +10,4 @@ export const PUT = apiRoute(async (req) => {
   return NextResponse.json(await changeEmail(req, await requireAuthSession(req), email, password));
 });
 
-export const POST = apiRoute(async (req) => NextResponse.json(await sendAgain(await requireAuthSession(req))));
+export const POST = apiRoute(async (req) => NextResponse.json(await sendAgain(req, await requireAuthSession(req))));

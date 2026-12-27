@@ -63,6 +63,8 @@ interface Person extends Who {
   sent: number;
   typed: number;
   named: number;
+  /** Whoever runs the site: their own phone (In.own). Nobody's told. */
+  own?: true;
   /** What they're asking for of Reddit, in a private room; absent, none. Nobody else is told. */
   fans?: Want["level"];
   /** How often they've said it's half-time, or asked for another round. */
@@ -88,6 +90,7 @@ interface Asking extends Asker {
   key: string;
   ip: string;
   auto?: boolean;
+  own?: true;
   fans?: Want["level"];
 }
 interface Kept extends Call {
@@ -183,6 +186,8 @@ export class Room {
   dirty = new Set<keyof RoomState>();
   /** Trouble the front desk hasn't been told of yet. */
   notes: Note[] = [];
+  /** People who've just come in, for the first time, that it hasn't been told of either: a phone that's back is who it was, and isn't one. */
+  came: { key: string; name: string | null }[] = [];
   /** There's somebody to ask what a line means (meaning.ts), and the lines it hasn't been asked about yet. */
   reads = false;
   toRead: { id: number; text: string }[] = [];
@@ -305,6 +310,13 @@ export class Room {
     this.dirty.add("places");
     return "yes";
   }
+  /** Whoever runs the site is in it, so needn't be told who else is; and how many are. */
+  get ours(): boolean {
+    return this.inIt().some((p) => p.own && p.line !== "lost");
+  }
+  get inHere(): number {
+    return this.inIt().length;
+  }
   /** What its letters find; and what the door says of it: how many, a few of their faces, and nobody's name. `near`: with whoever's only watching, who's still there to be told what Reddit makes of a play. */
   look(now: number): Omit<FoundOpen, "code" | "public"> {
     const { game, started, closes, ended } = this.s.meta;
@@ -330,7 +342,7 @@ export class Room {
     this.touch("places");
     // Silenced tonight, here or in another one: a new name on the same connection is the same person.
     const quiet = place.quiet || this.s.hushed?.includes(c.ip);
-    this.admit(c, { ...look, name, key: m.key, ip: c.ip, ...(c.net && { net: c.net }), ...(place.mark && { mark: place.mark }), ...(quiet && { quiet: { t: now, why: "before" as const } }) }, now);
+    this.admit(c, { ...look, name, key: m.key, ip: c.ip, ...(c.net && { net: c.net }), ...(m.own === true && { own: true as const }), ...(place.mark && { mark: place.mark }), ...(quiet && { quiet: { t: now, why: "before" as const } }) }, now);
   }
   /** This phone's plays say it's begun. */
   private begun(p: Person, now: number) {
@@ -619,7 +631,7 @@ export class Room {
     const read = (x: string) => alike(x) + x.replace(/\D/g, "");
     const same = (x: string) => [...this.s.people, ...this.s.asks].some((p) => read(p.name) === read(x));
     if (this.public) return this.enter(c, m, now, { name, face, animal, colour }, same);
-    const fans = m.fans === 1 || m.fans === 2 || m.fans === 3 ? { fans: m.fans } : {};
+    const fans = { ...(m.fans === 1 || m.fans === 2 || m.fans === 3 ? { fans: m.fans } : {}), ...(m.own === true && { own: true as const }) };
     if (!isHost && !auto && this.host && alike(name) === alike(this.host.name)) return this.no(c, "join", "name-host", now);
     if (auto) for (let i = 2; same(name) && i < 99; i++) name = `${own} ${i}`;
     else if (same(name)) return this.no(c, "join", "name-taken", now);
@@ -643,7 +655,7 @@ export class Room {
     this.admit(c, { key: m.key, ip: c.ip, name, face, animal, colour, ...fans }, now, isHost);
   }
 
-  private admit(c: Conn | null, m: Pick<Person, "key" | "ip" | "net" | "mark" | "quiet" | "fans" | "name" | "face" | "colour"> & { animal?: string }, now: number, isHost = false) {
+  private admit(c: Conn | null, m: Pick<Person, "key" | "ip" | "net" | "mark" | "quiet" | "fans" | "own" | "name" | "face" | "colour"> & { animal?: string }, now: number, isHost = false) {
     const { meta } = this.s;
     // No two alike: the same face is in the next color nobody with it has.
     const taken = (x: string) => this.s.people.some((p) => faceOf(p) === m.face && p.colour === x);
@@ -652,6 +664,8 @@ export class Room {
     if (meta.started != null && now > meta.started) p.late = true;
     if (!meta.type) p.mute = true;
     this.s.people.push(p);
+    // (Whoever's silenced has a name nobody else should be read out.)
+    if (!p.own) this.came.push({ key: p.key, name: p.quiet ? null : p.name });
     if (isHost) {
       meta.host = p.id;
       this.tellMeta();

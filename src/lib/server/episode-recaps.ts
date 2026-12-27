@@ -8,6 +8,7 @@ import { epName, showWords } from "@/lib/game/show-words";
 import { askBot, askBotStatus } from "./ask-bot";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { pool, HttpError } from "./db";
+import { heldNow, sharedIsnt } from "./newcomers";
 import { EVERYTHING, seenThrough } from "./guard";
 import { LEAGUE_SEASON_JOIN } from "./league-season";
 import { askResults, resultsResearch, type ResultsResearch } from "./research-asks";
@@ -388,6 +389,7 @@ export async function recapsByItself(seasonId: string, userId: string | null, bo
 /** Copy and paste: the answer to the prompt, read and saved now. */
 export async function pasteRecaps(user: SessionUser, seasonId: string, answer: unknown): Promise<RecapState & { filled: number }> {
   await mayFill(user.id, seasonId);
+  await sharedIsnt(user.id, seasonId);
   const text = typeof answer === "string" ? answer.trim() : "";
   if (!text) throw new HttpError(400, "Paste the AI's whole answer");
   if (text.length > 100_000) throw new HttpError(400, "That's too long to be the answer");
@@ -437,7 +439,8 @@ async function recapPlans(now: Date): Promise<{ seasonId: string; at: number }[]
     `SELECT ss.id::text AS id FROM leagues l ${LEAGUE_SEASON_JOIN}
      UNION SELECT season_id::text FROM show_follows WHERE following`
   );
-  const ids = seasons.map((r) => r.id as string);
+  const held = await heldNow();
+  const ids = seasons.map((r) => r.id as string).filter((id) => !held.seasons.has(id));
   if (!ids.length) return [];
   const [schedules, { rows: have }, { rows: asks }, marks, { rows: sports }] = await Promise.all([
     seasonSchedules(ids, now),

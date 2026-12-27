@@ -154,7 +154,8 @@ export interface Arrived {
   how: "back" | "new" | "device";
   /** device's: what it is ("iPhone"). */
   device?: string | null;
-  /** new's: not let in yet. */
+  /** new's: how they came (new-account.ts cameSaid), and whether they're still to be let in. */
+  came?: string;
   waiting?: boolean;
 }
 
@@ -183,15 +184,40 @@ export function arrivalWords(who: Arrived[], tz: string): { title: string; body:
   if (who.length === 1) {
     const [a] = who;
     const at = timeIn(a.at, tz);
-    if (a.how === "new") return { title: `${a.name} made an account`, body: a.waiting ? `${at}. Waiting for you to let them in` : at };
+    if (a.how === "new") return { title: `${a.name} made an account`, body: [at, a.came, a.waiting && "Waiting for you to let them in"].filter(Boolean).join(". ") };
     if (a.how === "device") return { title: `${a.name}'s here`, body: `${at}, signed in on a new ${deviceSaid(a.device)}` };
     return { title: `${a.name}'s here`, body: a.last === null ? at : `${at}. First time since ${sinceSaid(a.last, a.at, tz)}` };
   }
   const shown = who.length > 4 ? who.slice(0, 3) : who;
   const more = who.length - shown.length;
   const names = shown.map((a) => a.name);
+  const what = who.every((a) => a.how === "new") ? "made accounts" : "are here";
   return {
-    title: more ? `${names.join(", ")} and ${more} more are here` : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]} are here`,
+    title: `${more ? `${names.join(", ")} and ${more} more` : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`} ${what}`,
     body: shown.map((a) => `${a.name} ${timeIn(a.at, tz)}${a.how === "new" ? " (new)" : ""}`).join(", "),
+  };
+}
+
+// ---------- somebody in the party game ----------
+
+/** One game's public lobby, or one friends' room, as the alert has it (server/party-came.ts). */
+export interface PartyHere {
+  /** "Patriots at Jets". */
+  game: string;
+  /** Who's come into a public lobby, the first first; null, a name that isn't said. */
+  who?: { name: string | null; at: number }[];
+  /** A friends' room: when it was last heard of, and how many are in it. Nobody's name. */
+  room?: { at: number; n: number };
+}
+
+/** "Riley's in Patriots at Jets", and how many more as they come; a friends' room by how many are in it. Never how the game's going: whoever reads it may be saving it. */
+export function partyWords({ game, who = [], room }: PartyHere, tz: string): { title: string; body: string } {
+  if (room) return { title: `A friends' room is open for ${game}`, body: `${timeIn(room.at, tz)}. ${room.n === 1 ? "One person's in it" : `${room.n} are in it`}` };
+  const name = (w: { name: string | null }) => w.name ?? "Somebody";
+  if (who.length === 1) return { title: `${name(who[0])}'s in ${game}`, body: `${timeIn(who[0].at, tz)}, in the party game` };
+  const shown = who.slice(0, 4);
+  return {
+    title: `${name(who[0])} and ${who.length === 2 ? name(who[1]) : `${who.length - 1} more`} are in ${game}`,
+    body: `${shown.map((w) => `${name(w)} ${timeIn(w.at, tz)}`).join(", ")}${who.length > shown.length ? ` and ${who.length - shown.length} more` : ""}`,
   };
 }

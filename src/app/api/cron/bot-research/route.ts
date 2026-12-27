@@ -16,6 +16,8 @@ import { catchUpsNextAt, runDueCatchUp } from "@/lib/server/catch-up";
 import { fixesNextAt, runDueFix } from "@/lib/server/result-fixes";
 import { askedBeforeRecaps, recapsNextAt, runDueRecaps } from "@/lib/server/episode-recaps";
 import { blindThrough } from "@/lib/server/blind";
+import { mailNewAccounts } from "@/lib/server/new-accounts";
+import { heldNow } from "@/lib/server/newcomers";
 import { fillAllDaily } from "@/lib/server/came-in";
 import { funCountsNextAt, runDueFunCounts } from "@/lib/server/fun-counts";
 import { goesByNextAt, runDueGoesBy } from "@/lib/server/goes-by";
@@ -72,6 +74,9 @@ import { warmWalls } from "@/lib/server/what-ifs";
 //
 // And once a day, who comes into a season partway (came-in.ts fillAllDaily), after its answer: results that come in say so of their own season as they do.
 //
+// A show only new accounts are on waits its turn for tomorrow once they've had what new people may of our bot in a day (newcomers.ts heldNow): it's left out of
+// what's due, and of `next`, by every one of these.
+//
 // Authorization: Bearer <CRON_SECRET>, the same value in Vercel and the VM's .env.
 export const maxDuration = 300;
 
@@ -94,7 +99,7 @@ const nextOf = (now: Date, ...at: (Date | null)[]) => {
 export const GET = apiRoute(async (req) => {
   requireCron(req);
   const now = nowFrom(req);
-  const { due, next: research } = await planRuns(pool, { now });
+  const { due, next: research } = await planRuns(pool, { now, held: await heldNow() });
   const lookUps = await lookUpsPlan(now);
   const next = nextOf(now, research, await fixesNextAt(), await fillsNextAt(), await catchUpsNextAt(), await recapsNextAt(now), lookUps.next, await goesByNextAt(), await ownLooksNextAt(now), await funCountsNextAt(), await airHoursNextAt(now));
   return NextResponse.json({
@@ -110,7 +115,7 @@ export const POST = apiRoute(async (req) => {
   const t0 = Date.now();
   const bot = botFor(req);
   const base = listingsFor(req);
-  const out = await runNext(pool, { ask: (prompt, o) => askBot(prompt, { ...o, bot }), send: botSend, now: nowFrom(req), record: recordAiUse, blind: blindThrough });
+  const out = await runNext(pool, { ask: (prompt, o) => askBot(prompt, { ...o, bot }), send: botSend, now: nowFrom(req), record: recordAiUse, blind: blindThrough, held: await heldNow() });
   // Getting it ready's own asks are quiet: its one notification comes when everything's in (tellReady).
   if (out.job && out.asked?.userId && !out.asked.quiet) {
     notifyResearched({ userId: out.asked.userId, seasonId: out.job.seasonId, episode: out.job.episode, askedAt: new Date(out.asked.askedAt), ok: out.asked.ok, found: out.asked.found });
@@ -129,13 +134,15 @@ export const POST = apiRoute(async (req) => {
   const fun = hour || fix || askedBeforeRecaps({ job: out.job, fill, catchup }) || recaps || lookUp || names || own ? null : await runDueFunCounts({ bot, budgetMs: 280_000 - (Date.now() - t0) });
   const now = nowFrom(req);
   // A look-up can bring a run with it (its answer split a result: the tie-break is an hour on), so what's scheduled is planned again after one.
-  const research = lookUp ? (await planRuns(pool, { now })).next : out.next;
+  const research = lookUp ? (await planRuns(pool, { now, held: await heldNow() })).next : out.next;
   const next = nextOf(now, research, await fixesNextAt(), await fillsNextAt(), await catchUpsNextAt(), await recapsNextAt(now), (await lookUpsPlan(now)).next, await goesByNextAt(), await ownLooksNextAt(now), await funCountsNextAt(), await airHoursNextAt(now));
   const listings = !out.job && !lookUp && (await listingsDue());
   if (listings) after(() => refreshListings(base, { how: "clock" }).catch((e) => console.error("[listings] the daily run:", e)));
   // Shows set to move along by themselves (keep-up.ts): marks moved for everyone, so a couch sees each other where they are.
   after(() => advanceAllAuto().catch((e) => console.error("[keep-up] auto:", e)));
   after(() => fillAllDaily());
+  // New accounts whose email to the admins was still to go when this server was last started over (new-accounts.ts).
+  after(() => mailNewAccounts().catch((e) => console.error("[new-accounts]", e)));
   // The wall's replays for what's being watched here (what-ifs.ts), where they're made ahead: results in since, a mark moved on.
   if (madeAhead()) after(() => warmWalls().catch((e) => console.error("[what-ifs] making them ahead:", e)));
   return NextResponse.json({ ...out, ...lookUp, next, fix, fill, catchup, recaps, names, own, hour, fun, listings });

@@ -118,7 +118,7 @@ type BlindFor = (seasonId: string, through: number) => Promise<import("@/lib/ser
  *  `next`: when the next run comes due (now if one already is), or null when none is left. */
 export function runNext(
   pool: Pool,
-  opts: { ask: Ask; send?: BotSend; now?: Date; dry?: boolean; seasonId?: string; record?: RecordUse; blind?: BlindFor }
+  opts: { ask: Ask; send?: BotSend; now?: Date; dry?: boolean; seasonId?: string; record?: RecordUse; blind?: BlindFor; held?: Held | null }
 ): Promise<
   | { job: null; next: Date | null }
   | ({ job: { season: string; seasonNumber: number; seasonId: string; episode: number; slot: string; kind: RunKind }; next: Date | null } & BotRunOutcome)
@@ -130,7 +130,12 @@ export const SEASON_BINGO_SLOT: string;
 /** What's due now (each with its season row), earliest first. */
 export function listDue(pool: Pool, opts?: { now?: Date; seasonId?: string }): Promise<DueRun[]>;
 /** What's due now, and when the next run comes due (now if one already is; null when none is left). */
-export function planRuns(pool: Pool, opts?: { now?: Date; seasonId?: string }): Promise<{ due: DueRun[]; next: Date | null }>;
+/** The seasons and couches the clock leaves alone for now (src/lib/server/newcomers.ts heldNow). */
+export interface Held {
+  seasons: Set<string>;
+  couches: Set<string>;
+}
+export function planRuns(pool: Pool, opts?: { now?: Date; seasonId?: string; held?: Held | null }): Promise<{ due: DueRun[]; next: Date | null }>;
 /** A full run's ladder (docs/AI-USAGE.md): of `questions`, those asked (`only`; null: all) and those already answered. Pure. */
 export function ladderOf(questions: number, only: string[] | null): { questions: number; asked: number; reused: number; reusedBy: { stored: number } };
 /** One run, outside the schedule (an admin's "Run now"). */

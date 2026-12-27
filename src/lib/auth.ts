@@ -4,7 +4,9 @@ import { APIError, getOAuthState } from "better-auth/api";
 import { username, admin } from "better-auth/plugins";
 import { previewSession } from "./preview-session";
 import { isPlaceholderEmail } from "@/lib/no-email";
-import { signupModeOf } from "@/lib/signups";
+import { whence } from "@/lib/server/letters-gate";
+import { countMade, LETTERS_OUT, LETTERS_TO_THERE, mayMakeOne, mayWriteTo, oneMoreLetter, openNow, type LetterKind } from "@/lib/server/sign-ups";
+import { HttpError } from "@/lib/server/http-error";
 import { googleTakesOver } from "@/lib/server/google-join";
 import { pool as authPool } from "@/lib/server/pool";
 import { NAME_WONT, nameWontDo } from "@/lib/server/typed";
@@ -21,15 +23,8 @@ function socialProviders() {
   return clientId && clientSecret ? { google: { clientId, clientSecret, prompt: "select_account" as const } } : {};
 }
 
-// Who gets in (src/lib/signups.ts, the desk's Settings): with sign-ups open, a new account is let in as it's made.
-async function openSignups(): Promise<boolean> {
-  try {
-    const { rows } = await authPool.query("SELECT value FROM app_settings WHERE key = 'signups'");
-    return signupModeOf(rows[0]?.value) === "open";
-  } catch {
-    return false;
-  }
-}
+/** Where a request to Better Auth comes from; null for one our own server makes (somebody at the door by name: guest-account.ts), which counts its own. */
+const doorOf = (headers: Headers | null | undefined) => ((at) => (at && at !== "?" ? at : null))(headers && whence(headers));
 
 // This app's OWN, and now ONLY, account system -- the real identity behind everything in this
 // repo (leagues, players, admin), not a parallel system nobody's league memberships are attached
@@ -98,15 +93,29 @@ export const auth = betterAuth({
           const theirs = user as { name?: string; username?: string | null; displayUsername?: string | null };
           const no = await nameWontDo(theirs.name, theirs.username, theirs.displayUsername);
           if (no && !/callback|social/.test(ctx?.path ?? "")) throw new APIError("BAD_REQUEST", { message: NAME_WONT, code: "NAME_WONT_DO" });
+          // So many from one place (sign-ups.ts). One that comes by Google's its own to stop, and is only counted: they'd come back from it to nothing.
+          const door = doorOf(ctx?.headers);
+          const lots = door && !/callback|social/.test(ctx?.path ?? "") ? mayMakeOne(door) : null;
+          if (lots) throw new APIError("TOO_MANY_REQUESTS", { message: lots, code: "LOTS_FROM_HERE" });
           return {
             data: {
               ...user,
               // A display name is at most 15 characters (the user, 2026-12-08: an arbitrary limit, so long names aren't an edge case).
               name: no ? "Somebody" : String(user.name ?? "").trim().slice(0, 15),
               emailVerified: isPlaceholderEmail(user.email) || user.emailVerified === true,
-              ...((await openSignups()) ? { approved: true } : {}),
+              // With sign-ups open (the desk's Who gets in), let in as it's made.
+              ...((await openNow()) ? { approved: true } : {}),
             },
           };
+        },
+        after: async (user, ctx) => {
+          const door = doorOf(ctx?.headers);
+          if (door) countMade(door);
+          // The admins are told, with the invite they came by: the page they made it on, or the one Google brings them back to. (One our own server makes says so itself.)
+          if (!ctx?.headers) return;
+          const google = /callback|social/.test(ctx.path ?? "");
+          const page = google ? (await getOAuthState().catch(() => null))?.callbackURL : ctx.headers.get("referer");
+          await (await import("@/lib/server/new-accounts")).accountMade(user.id, google ? "google" : "password", typeof page === "string" ? page : null);
         },
       },
       update: {
@@ -136,12 +145,14 @@ export const auth = betterAuth({
     // Set from an email: every phone that was signed in is out, since it may be somebody getting another person out of their account. This one signs
     // in after (server/new-password.ts). Changed in Settings, knowing the old one, the others stay.
     revokeSessionsOnPasswordReset: true,
-    async sendResetPassword({ user, token }) {
+    async sendResetPassword({ user, token }, request) {
       // A username-only account has no real address to send to (see no-email.ts).
       if (isPlaceholderEmail(user.email)) return;
+      if (!mayWriteTo("password", user.email, doorOf(request?.headers))) return console.warn("[email] a new password's link wasn't sent: that's enough of them to one address, or from one place, today");
       await sendAuthEmail({
         to: user.email,
         subject: "Your new password",
+        kind: "password",
         // Straight to our own page, at the site's own address (the page: app/(new)/reset-password).
         ...letter({
           lines: [`Hi ${user.name},`, "Here’s your link to set a new password. It signs you in, too."],
@@ -159,11 +170,15 @@ export const auth = betterAuth({
     // Defaults to off: without it, the emailed link opened on another phone confirms the address but leaves them
     // at the sign-in form with no session, which reads as the link having done nothing.
     autoSignInAfterVerification: true,
-    async sendVerificationEmail({ user, url }) {
+    async sendVerificationEmail({ user, url }, request) {
       // Pre-verified by the databaseHooks above -- this shouldn't fire for one, but matches
       // sendResetPassword's own guard rather than assuming that always holds.
       if (isPlaceholderEmail(user.email)) return;
-      await sendConfirmLetter(user, url);
+      // One that may not go today keeps nobody out: they're in, and Settings sends it another day.
+      await sendConfirmLetter(user, url, doorOf(request?.headers)).catch((e) => {
+        if (!(e instanceof HttpError)) throw e;
+        console.warn(`[email] a letter asking about an address wasn't sent: ${e.message}`);
+      });
     },
   },
   plugins: [
@@ -182,10 +197,13 @@ export const auth = betterAuth({
   ],
 });
 
-/** The letter that asks whether an address is theirs: as an account's made, and from Settings (server/my-email.ts). */
-export async function sendConfirmLetter(user: { name: string; email: string }, url: string) {
+/** The letter that asks whether an address is theirs: as an account's made, and from Settings (server/my-email.ts). Refused (a 429, in words) past what one address, one connection
+ *  (`door`) or the day may have of them: anybody can type anybody's address. */
+export async function sendConfirmLetter(user: { name: string; email: string }, url: string, door: string | null) {
+  if (!mayWriteTo("confirm", user.email, door)) throw new HttpError(429, LETTERS_TO_THERE);
   await sendAuthEmail({
     to: user.email,
+    kind: "confirm",
     subject: "Confirm your email",
     ...letter({
       lines: [`Hi ${user.name},`, "You’re in already. This tells us the address is yours, for the day you forget your password."],
@@ -200,7 +218,9 @@ export async function sendConfirmLetter(user: { name: string; email: string }, u
 // console instead of emailed -- lets the whole flow be exercised locally with zero external
 // dependency, while staying a one-line swap away from actually sending mail. Also the desk's
 // Let in (desk-person-actions.ts: "You're in", to someone who was waiting).
-export async function sendAuthEmail({ to, subject, text, html }: { to: string; subject: string; text: string; html?: string }) {
+// `kind`: what it's for, each with its share of a day's emails (sign-ups.ts); past it, a 429 in words, and nothing's sent.
+export async function sendAuthEmail({ to, subject, text, html, kind }: { to: string; subject: string; text: string; html?: string; kind: LetterKind }) {
+  if (!(await oneMoreLetter(kind))) throw new HttpError(429, LETTERS_OUT);
   if (!process.env.RESEND_API_KEY) {
     console.log(`\n[auth email -- no RESEND_API_KEY set, logging instead of sending]\nTo: ${to}\nSubject: ${subject}\n${text}\n`);
     return;

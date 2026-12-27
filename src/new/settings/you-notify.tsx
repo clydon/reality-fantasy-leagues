@@ -38,7 +38,7 @@ const KINDS: { id: Exclude<MomentId, "chat" | "invites">; title: string; line?: 
   { id: "results", title: "Results are ready", icon: BarChart3 },
   { id: "couch", title: "New games and watch alongs", icon: Gamepad2, couch: true },
   // A site admin's alone (server/visits.ts).
-  { id: "arrivals", title: "Somebody's here", line: "Only site admins get this", icon: DoorOpen, admin: true },
+  { id: "arrivals", title: "Somebody's here", line: "On the site, new, or in the party game. Only site admins get this", icon: DoorOpen, admin: true },
 ];
 const CHAT_WORDS: Record<ChatMode, string> = { all: "Every one", quiet: "No spoilers", off: "Off" };
 

@@ -12,6 +12,10 @@ doing, doesn't have to be overly designed".
 - **Three friends in a few minutes are one alert,** which grows. Never one about you.
 - **Everybody's told, once:** on About, and by Who sees what I watch in Settings.
 
+**Since branch `who-came` (2026-12-27)** the same alert, by the same switch, says two things more. **A new account as it's made,** with whose invite they came by (`src/lib/server/new-accounts.ts`, a row each in `new_accounts`, 0541):
+its first visit says no more of it, and the same goes by email. **Somebody in the party game** (`src/lib/server/party-came.ts`): who's come into a public lobby, where a tap goes straight in by its letters, and that a friends' room is
+open for a game and how many are in it, never whose. A site admin's own phone (`src/lib/own-phone.ts`) is nobody's news, nor is anybody in a room with it. Checked by `scripts/dev-test/check-new-people.js`.
+
 ## To turn it off
 
 - **Your own alerts:** your picture, Notifications, Somebody's here.

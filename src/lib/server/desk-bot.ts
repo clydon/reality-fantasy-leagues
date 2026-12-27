@@ -5,6 +5,7 @@ import { autoLine, cap, changeLine, countWord, isUsual, KINDS, type Run, type Ru
 import type { SessionUser } from "./auth-helpers";
 import { tellBotClock } from "./ask-bot";
 import { pool, tx, HttpError } from "./db";
+import { heldNow } from "./newcomers";
 import { logDesk } from "./desk";
 import { SEASON_NAME_SQL } from "@/lib/game/season-name.js";
 
@@ -113,7 +114,7 @@ export function nudgeBotClock(): void {
   if (process.env.VERCEL_ENV !== "production") return;
   after(async () => {
     try {
-      await tellBotClock((await planRuns(pool)).next);
+      await tellBotClock((await planRuns(pool, { held: await heldNow() })).next);
     } catch (e) {
       console.error("[bot-research] couldn't tell the bot's clock:", e);
     }

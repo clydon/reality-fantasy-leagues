@@ -6,6 +6,7 @@ import { sameTitle } from "@db/facts-research.js";
 import { askBot, askBotStatus } from "./ask-bot";
 import type { SessionUser } from "./auth-helpers";
 import { pool, withLeagueLock } from "./db";
+import { heldNow } from "./newcomers";
 import { EVERYTHING, seenThrough } from "./guard";
 import { applyOwnMoments, LOOK_TRIES, LOOKING_MS, lookedCopies, type OwnCopy, type OwnOn } from "./own-settled";
 import { seasonSchedules } from "./schedule";
@@ -309,10 +310,13 @@ export async function lookSoon(couchId: string | null, seasonId: string, episode
   }
 }
 
+/** Every couch's that the clock may ask for: a new one's wait, once new people have had what they may today (newcomers.ts). */
+const askable = async () => ((held) => lookedCopies(pool).then((all) => all.filter((c) => !held.couches.has(c.couchId))))(await heldNow());
+
 /** The bot's clock's turn (cron/bot-research, after everything a person or a season waits on): one check that failed, else one look. */
 export async function runDueOwnLook(o: { bot?: string; budgetMs: number }): Promise<{ season: string; episode: number | null; line: string } | null> {
   if (o.budgetMs < 100_000) return null;
-  const copies = await lookedCopies(pool);
+  const copies = await askable();
   const now = Date.now();
   for (const c of copies) {
     if (!(await uncheckedOf(c, now)).due.length) continue;
@@ -327,7 +331,7 @@ export async function runDueOwnLook(o: { bot?: string; budgetMs: number }): Prom
 
 /** When the clock next has one to do: now when it does, null with none to come. */
 export async function ownLooksNextAt(now = new Date()): Promise<Date | null> {
-  const copies = await lookedCopies(pool);
+  const copies = await askable();
   if (!copies.length) return null;
   const at: number[] = [];
   for (const c of copies) {

@@ -3,9 +3,9 @@
 // has no imports of its own.
 //
 //   approve  every new account waits until a site admin lets it in (early access, db/migrations/0058)
-//   invites  a couch's invite code lets a waiting account straight in; anyone else waits. The default, and what an
-//            unset key means (the user's call, 2026-10-25: the branch ships with invites letting people in)
-//   open     every new account plays straight away
+//   invites  a couch's invite code lets a waiting account straight in; anyone else waits
+//   open     every new account plays straight away. The default, and what an unset key means (the user, 2026-12-27: "let anyone in?" "Yes,
+//            but admin needs emails and notifications when they create"). What one can set off has an end to it: server/sign-ups.ts, server/newcomers.ts
 //
 // A value that isn't one of the three (a bad write) is read as approve, the strictest.
 
@@ -13,7 +13,7 @@ export type SignupMode = "approve" | "invites" | "open";
 
 export const SIGNUP_MODES: readonly SignupMode[] = ["approve", "invites", "open"];
 
-export const DEFAULT_SIGNUPS: SignupMode = "invites";
+export const DEFAULT_SIGNUPS: SignupMode = "open";
 
 export function signupModeOf(value: unknown): SignupMode {
   if (value === undefined || value === null) return DEFAULT_SIGNUPS;

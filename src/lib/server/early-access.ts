@@ -83,7 +83,7 @@ async function tellAdmins(user: SessionUser, a: EarlyAccessAnswers, first: boole
     `Heard about us: ${heardLabel(a.heard, a.heardOther)}`,
     ...(home ? ["", `Let them in: ${home}/desk/person/${user.id}`] : []),
   ].join("\n");
-  for (const email of to) await sendAuthEmail({ to: email, subject: `${name} would make a game of ${a.shows[0]}${a.shows.length > 1 ? ` +${a.shows.length - 1}` : ""}`, text });
+  for (const email of to) await sendAuthEmail({ to: email, kind: "admins", subject: `${name} would make a game of ${a.shows[0]}${a.shows.length > 1 ? ` +${a.shows.length - 1}` : ""}`, text });
 }
 
 export interface EarlyAccessTally {

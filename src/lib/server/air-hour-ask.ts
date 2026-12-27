@@ -4,6 +4,7 @@ import { askedAs } from "@/lib/game/show-asked.js";
 import { BEGINS, place } from "./air-hours";
 import { askBot } from "./ask-bot";
 import { pool, tx } from "./db";
+import { heldNow } from "./newcomers";
 import { logDesk } from "./desk";
 
 // What time a season's episodes come out, where its listing gives a day and no hour (docs/BACKLOG.md 1097; migration 0538, season_hours; the question: formats/air-hour.js; what's done with it: air-hours.ts).
@@ -52,7 +53,9 @@ async function plans(now: Date): Promise<Due[]> {
       ORDER BY ss.id, e.listed_day, e.number`,
     [now, TRIES]
   );
+  const held = await heldNow();
   return rows
+    .filter((r) => !held.seasons.has(r.season))
     .map((r) => ({ seasonId: r.season, episode: r.episode, day: r.day, tries: r.tries, at: Math.max(r.begins.getTime() - AHEAD, r.ask_at ? r.ask_at.getTime() : 0) }))
     .sort((a, b) => a.at - b.at || a.day.localeCompare(b.day) || a.seasonId.localeCompare(b.seasonId));
 }

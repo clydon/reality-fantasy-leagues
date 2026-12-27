@@ -22,7 +22,7 @@ import { pictureOf, TEAMS, tagsOf } from "./card";
 import { codeFrom, codeOk } from "./filter";
 import { meaningOf } from "./meaning";
 import type { Lobbies as Hall } from "./lobbies";
-import { CLOSED, FANS, FULL, isLobby, LOBBY, type FoundOpen, type GameOn, type Lobbies as Door, type Spent, type Want } from "./protocol";
+import { CLOSED, FANS, FULL, isLobby, LOBBY, type CameTo, type FoundOpen, type GameOn, type Lobbies as Door, type Spent, type Want } from "./protocol";
 import { Room, type Conn, type RoomState } from "./room";
 
 export interface Env {
@@ -387,7 +387,17 @@ export class RoomObject extends DurableObject<Env> {
       const notes = r.notes.splice(0);
       this.ctx.waitUntil(this.env.HALL.get(this.env.HALL.idFromName("hall")).noted(r.s.meta.code, notes).catch(() => {}));
     }
+    if (r.came.length) this.tellCame(r.came.splice(0), now);
     await this.wake();
+  }
+  /** Somebody new's here: to the front desk, which knows who's been told of tonight. A friends' room is said by this object's own id, and nobody in it by name. */
+  private tellCame(who: Room["came"], now: number) {
+    const r = this.room!;
+    if (!this.env.DESK_KEY || r.ours) return;
+    const { game, letters } = r.s.meta;
+    const what = { event: game.event, teams: game.teams.map((t) => t[0]), at: now };
+    const x: CameTo = r.public ? { ...what, open: true, ...(letters && { letters }) } : { ...what, open: false, room: this.ctx.id.toString(), n: r.inHere };
+    this.ctx.waitUntil(this.env.HALL.get(this.env.HALL.idFromName("hall")).came(x, r.public ? who : who.map(({ key }) => ({ key, name: null }))).catch(() => {}));
   }
   /** The alarm, for whatever's next. One that's set for sooner is left: it goes off, finds nothing to do and is set again, which is the same one row. */
   private async wake() {

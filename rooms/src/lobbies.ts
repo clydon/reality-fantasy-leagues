@@ -3,7 +3,7 @@
 // game nobody's joined. It also holds the day: strangers may have a share of what Cloudflare gives for nothing, and friends' parties always have the rest.
 import { DurableObject } from "cloudflare:workers";
 import { codeFrom } from "./filter";
-import { FANS, LOBBY, type Desk, type GameOn, type Lobbies as Door, type Note, type Reddit, type Spent, type Trouble, type Want } from "./protocol";
+import { FANS, LOBBY, type Came, type CameTo, type Desk, type GameOn, type Lobbies as Door, type Note, type Reddit, type Spent, type Trouble, type Want } from "./protocol";
 import { mark, type Env, type RoomObject } from "./worker";
 
 interface Kept {
@@ -71,6 +71,9 @@ export const SEAT: Spent = { req: 110, rows: 41, ms: 62_000 };
 const FIRSTS = 6;
 /** Nobody's put in one with fewer than this while there's another with this many: company, before room. */
 const COMPANY = 12;
+/** How many people are kept as told of tonight, at the most; and how long our own server has to hear it. */
+const TOLD_MOST = 3_000;
+const HEAR_MS = 5_000;
 const WRITE_MS = 10_000;
 const NONE: Spent = { req: 0, rows: 0, ms: 0 };
 const add = (a: Spent, b: Spent, by = 1): Spent => ({ req: a.req + b.req * by, rows: a.rows + b.rows * by, ms: a.ms + b.ms * by });
@@ -108,6 +111,8 @@ export class Lobbies extends DurableObject<Env> {
   /** Whoever's silenced tonight, by their connection. */
   private quiet: Record<string, number>;
   private asked: Asks[];
+  /** Phones our own server's been told of tonight, by a mark of their own, and when. */
+  private toldOf: Record<string, number> | null = null;
   private readonly recent = new Map<string, { n: number; t: number; x: Item }[]>();
   private n = 0;
   /** One at a time for a game: two people at the same second are in the same lobby. */
@@ -281,6 +286,32 @@ export class Lobbies extends DurableObject<Env> {
     if (!write) return;
     for (const x of this.asked) x.wrote = x.till;
     this.ctx.storage.kv.put("asks", this.asked);
+  }
+
+  // ---- somebody's here ----
+
+  /** People new to a room, told to our own server for whoever runs the site: each once an evening, whichever rooms they're in and however often they're back. It's said and let go: nobody in a
+   *  room waits for it, and with that server away nobody hears of them. (A public lobby's is counted against what lobbies may have; a friends' room's isn't, since that's anybody's to read.) */
+  async came(x: CameTo, who: { key: string; name: string | null }[]): Promise<void> {
+    if (!this.env.DESK_KEY) return;
+    const now = Date.now();
+    const had = (this.toldOf ??= this.ctx.storage.kv.get<Record<string, number>>("told") ?? {});
+    const fresh: { mark: string; name: string | null }[] = [];
+    for (const p of who) {
+      const m = await mark(p.key, this.salt);
+      if (now - (had[m] ?? -Infinity) < NIGHT || fresh.some((f) => f.mark === m)) continue;
+      had[m] = now;
+      fresh.push({ mark: m, name: p.name });
+    }
+    if (!fresh.length) return;
+    this.toldOf = Object.fromEntries(Object.entries(had).filter(([, t]) => now - t < NIGHT).slice(-TOLD_MOST));
+    this.ctx.storage.kv.put("told", this.toldOf);
+    if (x.open) this.day.asked += 2;
+    const all: Came[] = x.open ? fresh.map(({ name }) => ({ ...x, name })) : [{ ...x, room: await mark(x.room, this.salt) }];
+    await fetch(`${this.env.SITES.split(",")[0]}/api/rooms/came`, { method: "POST", headers: { authorization: `Bearer ${this.env.DESK_KEY}`, "content-type": "application/json" }, body: JSON.stringify({ came: all }), redirect: "manual", signal: AbortSignal.timeout(HEAR_MS) }).then(
+      (r) => void r.body?.cancel(),
+      () => {}
+    );
   }
 
   /** Trouble in one: kept for the desk, and whoever's silenced is in the next one too. */

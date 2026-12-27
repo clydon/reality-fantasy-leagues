@@ -35,6 +35,7 @@ import { syncLeagueDecisions, syncSeasonLeagues } from "./season-decisions";
 import { games } from "./show-space";
 import { TELL_HOLD_MS } from "./start-spec";
 import { refuseTestPlayer } from "./test-players";
+import { sharedIsnt } from "./newcomers";
 
 // A fix to an episode's results, from a show's Episodes tab (docs/PLAN-episodes-tab.md part 2; the user, 2026-12-21: "ease of viewing data
 // and corrections (add, remove, modify, maybe even an ask for a second opinion to change something)"). Anyone who has seen the episode sends
@@ -336,6 +337,7 @@ async function askerOf(user: SessionUser, seasonId: string, couchId: string | nu
 /** Someone who has seen the episode, and may speak about it. */
 async function mustHaveSeen(user: SessionUser, seasonId: string, episode: number): Promise<void> {
   await refuseTestPlayer(user.id, "fix results");
+  await sharedIsnt(user.id, seasonId);
   if ((await seenThrough(user.id, seasonId)) < episode) throw new HttpError(403, `Reveal Episode ${episode} first`);
 }
 /** The same of a fix as it's sent, before it's read against the results (resolve): to someone behind, "That's how it is already" would say their

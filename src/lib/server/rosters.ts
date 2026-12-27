@@ -4,6 +4,7 @@ import { showWords } from "@/lib/game/show-words";
 import { askBot, askBotStatus } from "./ask-bot";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { pool, HttpError } from "./db";
+import { sharedIsnt } from "./newcomers";
 import { seenThrough } from "./guard";
 import { statsView, type StatItem } from "@/lib/game/sports-stats";
 import { LEAGUE_SEASON_JOIN } from "./league-season";
@@ -366,6 +367,7 @@ async function runAsk(seasonId: string, bot?: string): Promise<void> {
 /** Copy and paste: the answer to the prompt, read and saved now. */
 export async function pasteRoster(user: SessionUser, seasonId: string, answer: unknown, sports?: string | null): Promise<Roster & { filled: number }> {
   await fillableFor(user, seasonId);
+  await sharedIsnt(user.id, seasonId);
   const text = typeof answer === "string" ? answer.trim() : "";
   if (!text) throw new HttpError(400, "Paste the AI's whole answer");
   if (text.length > 200_000) throw new HttpError(400, "That's too long to be the answer");

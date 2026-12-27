@@ -98,6 +98,7 @@ export async function letIn(user: SessionUser, id: string): Promise<{ changeId: 
     await sendAuthEmail({
       to: email,
       subject: "You're in",
+      kind: "you",
       text: `You're in, ${nameOf(p)}: your account is ready, and you can play now.${home ? `\n\n${home}/` : ""}\n\nYou're getting this because you made an account and were waiting to get in.`,
     });
   } catch (e) {

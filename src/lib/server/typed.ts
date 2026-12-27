@@ -14,8 +14,8 @@ export const WONT_GO = "That won't go. Try other words";
 export const NAME_WONT = "That name won't do. Try another";
 
 /** Not read: the desk's and machines' own, a password, a picture, and what's written to the admins alone, who may be told what somebody was called. A party's night has its
- *  own look at each name in it, and puts another in its place (nights.ts). */
-const NOT = /^\/api\/(desk|library|cron|previews?|preview-live|password|reports|me\/(password|push-subscriptions|phones|picture|league-art|early-access)|party\/nights)(\/|$)/;
+ *  own look at each name in it, and puts another in its place (nights.ts); a name the rooms send has been read by them. */
+const NOT = /^\/api\/(desk|library|cron|previews?|preview-live|password|reports|me\/(password|push-subscriptions|phones|picture|league-art|early-access)|party\/nights|rooms\/came)(\/|$)/;
 /** Where an AI's whole answer's pasted in: only what's short enough to have been typed. */
 const PASTED = /^\/api\/seasons\/[^/]+\/(ask|catchup|fill|make|recaps|backstage\/(ask|apply|results|rules)|rulebook\/(check|suggest))(\/|$)/;
 const LONG = 4_000;
