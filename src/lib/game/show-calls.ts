@@ -207,6 +207,9 @@ export interface OffersCtx {
   aliases?: { events?: Record<string, string>; exits?: Record<string, string> } | null;
   /** The season's usual numbers an episode so far (research's results): by the season's moment id, and people leaving. */
   usual?: { moments?: Record<string, number>; out?: number | null } | null;
+  /** For somebody watching behind (BACKLOG 1094): what's come up on the season before this episode, moments and ways out by the season's ids. Its rules may have been written with the whole of it read, so
+   *  nothing that hasn't come up yet is offered, but for what's in every episode by them, or in every one of the stage it's in. Absent on the night: nobody knows more than the rules do. */
+  been?: { moments: ReadonlySet<string>; ways: ReadonlySet<string> } | null;
   /** How many are in the game as the episode began (a head to head on a count compares two of them). */
   people?: number | null;
   /** The show's research says who says each episode's title quote reliably (formats/episode-facts.js factProblem): Title quote is
@@ -356,6 +359,9 @@ export function callOffers(ctx: OffersCtx): CallAsk[] {
   // A moment a call can ask about (the review of BACKLOG 335): one someone can see happen (never one its rulebook says recaps report
   // patchily, rule 6) whose words read alone (its short name not flagged by the column check, BACKLOG 360, and its label not too long
   // for a question, rule 3).
+  const met = (m: string) => !ctx.been || ctx.been.moments.has(ev(m));
+  const known = (seg: Seg, e?: Entry) =>
+    !ctx.been || seg.often !== "someEpisodes" || (e ? e.moments.some(met) : false) || shapes.segments.some((s) => s.id === seg.id && s.entries.some((x: Entry) => x.moments.some(met) || (x.wayOut ?? []).some((w) => ctx.been!.ways.has(ex(w))))) || waysBy(blocks, seg.id).some((w) => ctx.been!.ways.has(ex(w.id)));
   const askable = (m: string): boolean => {
     const mo = momentOn.get(m) as (ReturnType<typeof momentsFor>[number] & { reliability?: string; short?: string }) | undefined;
     if (!mo || mo.off || mo.reliability === "patchy") return false;
@@ -395,7 +401,7 @@ export function callOffers(ctx: OffersCtx): CallAsk[] {
   let leaving = 0;
   for (const shape of shapes.segments) {
     const seg = segs.get(shape.id);
-    if (!seg || !inPhase(seg, ctx, ranges)) continue;
+    if (!seg || !inPhase(seg, ctx, ranges) || !known(seg)) continue;
     const ways = waysBy(blocks, seg.id).map((w) => ex(w.id));
     if (ways.length) leaving++;
     const scoredHere = timesScored(ctx.scored, seg.id, ways);
@@ -445,6 +451,8 @@ export function callOffers(ctx: OffersCtx): CallAsk[] {
       for (const m of named) {
         if (winIds.has(m) || /Votes$|Majority$/.test(m) || !askable(m)) continue;
         const mo = momentOn.get(m);
+        // (One somebody named by hand is this season's own: behind, only once it's come up.)
+        if (mo?.from.custom && !met(m)) continue;
         const p = phraseOf(mo?.label ?? e.label, mo?.ask?.question);
         if (!p) continue;
         const scoreable = e.type === "any" || e.type === "one";
@@ -498,7 +506,7 @@ export function callOffers(ctx: OffersCtx): CallAsk[] {
   // (a who-leaves question) or a moment of the season's end. Every one offered before BACKLOG 335 stays offered (the user,
   // 2026-12-05): they read fine as questions and sit under All calls, so the review's rules 3 and 6 are the new kinds' only.
   const anyone: CallAsk[] = shapes.anyTime
-    .filter((e: Entry) => (e.type === "any" || e.type === "one") && e.moments.length && e.moments.every((m) => twisty.has(m)))
+    .filter((e: Entry) => (e.type === "any" || e.type === "one") && e.moments.length && e.moments.every((m) => twisty.has(m)) && e.moments.some(met))
     .map((e: Entry) => ({
       id: `anyone:${e.moments[0]}`, form: "anyone" as const, question: `Anyone ${lowerFirst(e.label)}?`, answers: "yesNo" as const, options: ["Yes", "No"],
       segment: null, segmentName: null, entry: e.key, scoreMoment: e.moments[0], moments: e.moments.slice(0, 1).map(ev), ways: [], next: false, settler: settlerOf(blocks, e.moments.slice(0, 1)), usual: usualOf(e.moments[0]),

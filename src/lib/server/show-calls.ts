@@ -37,7 +37,7 @@ import { LATE_MS } from "@/lib/game/watch-along";
 import { couchResults, groupsAt, researchEarly, researchFinalAt, scoreBook } from "./live-results";
 import { firstAfter, type NightNext } from "./night";
 import { notifyShowCall } from "./push-events";
-import { DEFAULT_RUNTIME_MIN, seasonSchedules } from "./schedule";
+import { DEFAULT_RUNTIME_MIN, latestBegun, seasonSchedules } from "./schedule";
 import { heardBy, sipRead, type SipRead } from "./sip";
 import { watchAccess } from "./watch-along";
 import { factContextKept, quoteWord } from "./episode-facts";
@@ -104,21 +104,21 @@ const saysOf = (ask: CallAsk) => ask.form === "own" || (ask.form === "ou" && !as
 // The season's usual numbers an episode, from research's results on the episodes before this one (an over/under's starting line),
 // kept a minute a season and episode: the read asks every 8 s.
 const USUAL_KEPT_MS = 60_000;
-type Usual = { moments: Record<string, number>; out: number | null };
+type Usual = { moments: Record<string, number>; out: number | null; ways: string[] };
 const usualKept = new Map<string, { at: number; usual: Usual }>();
 async function usualAt(seasonId: string, n: number): Promise<Usual> {
   const key = `${seasonId}:${n}`;
   const kept = usualKept.get(key);
   if (kept && Date.now() - kept.at < USUAL_KEPT_MS) return kept.usual;
-  const { rows } = await pool.query<{ kind: string; event_type: string | null; n: number; episodes: number }>(
-    `SELECT kind, event_type, count(*)::int AS n,
+  const { rows } = await pool.query<{ kind: string; event_type: string | null; n: number; ways: (string | null)[] | null; episodes: number }>(
+    `SELECT kind, event_type, count(*)::int AS n, array_agg(DISTINCT COALESCE(applied->>'method', method)) FILTER (WHERE kind = 'elimination') AS ways,
             (SELECT count(DISTINCT episode_number)::int FROM season_decisions WHERE season_id = $1 AND episode_number < $2 AND status = 'accepted') AS episodes
        FROM season_decisions WHERE season_id = $1 AND episode_number < $2 AND status = 'accepted' AND kind IN ('event', 'elimination')
       GROUP BY kind, event_type`,
     [seasonId, n]
   );
   const episodes = rows[0]?.episodes ?? 0;
-  const usual: Usual = { moments: {}, out: null };
+  const usual: Usual = { moments: {}, out: null, ways: rows.flatMap((r) => (r.ways ?? []).filter((w): w is string => !!w)) };
   if (episodes > 0)
     for (const r of rows) {
       if (r.kind === "event" && r.event_type) usual.moments[r.event_type] = r.n / episodes;
@@ -188,7 +188,9 @@ async function offersAt(seasonId: string, n: number, results: CallResult[], at: 
   if (!book && strict) throw new HttpError(409, "This show has no rulebook to make a game on yet");
   if (!book) return { offers: [], people: cast.people };
   const last = schedules.get(seasonId)?.episodeCount ?? null;
-  const offers = callOffers({ blocks: book.blocks as never, episode: n, lastEpisode: last, phaseStarts: book.phaseStarts, groups: cast.groups, scored: scoredAt(results, at), aliases: book.aliases as never, usual, people: cast.people.length, quote: !Facts.factProblem("titleQuote", facts.titleQuote) });
+  // Somebody watching behind: a later episode's out already, so the rules may know more than they do.
+  const behind = latestBegun(schedules.get(seasonId)) > n;
+  const offers = callOffers({ been: behind ? { moments: new Set(Object.keys(usual.moments)), ways: new Set(usual.ways) } : null, blocks: book.blocks as never, episode: n, lastEpisode: last, phaseStarts: book.phaseStarts, groups: cast.groups, scored: scoredAt(results, at), aliases: book.aliases as never, usual, people: cast.people.length, quote: !Facts.factProblem("titleQuote", facts.titleQuote) });
   return { offers, people: cast.people };
 }
 

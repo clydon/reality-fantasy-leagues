@@ -43,6 +43,31 @@ async function guesses(pool, me, seasonId, couchId, now) {
 }
 const only = process.argv.find((a) => a.startsWith("--only="))?.slice(7);
 
+/** The show's calls (BACKLOG 1094): only what's come up by then or is part of every episode, kept as it was asked, and what a game had asked before they were kept left as it was. */
+async function fair(pool, me, seasonId, couchId, now, first) {
+  const q = async (sql, more = []) => (await pool.query(sql, [seasonId, ...more])).rows;
+  const been = new Set((await q("SELECT DISTINCT event_type AS e FROM season_decisions WHERE season_id = $1 AND episode_number <= 3 AND event_type <> ''")).map((r) => r.e));
+  const asks = (text) => JSON.parse(text).questions.filter((x) => x.kind === "yesno").map((x) => x.key.slice(2));
+  const [was] = await q("SELECT moments FROM season_calls WHERE season_id = $1 AND episode = 4");
+  check(asks(first).length > 0 && asks(first).every((m) => been.has(m)), "the show's calls: what Episode 4 is asked about has come up by Episode 3", first);
+  check(JSON.stringify(was?.moments.map((m) => m.id)) === JSON.stringify(asks(first)), "the show's calls: written down as it's asked", JSON.stringify(was));
+  // A result put right since would ask something else of it now: it's asked what it was.
+  await q("UPDATE season_decisions SET event_type = 'exileWent' WHERE season_id = $1 AND episode_number <= 3 AND event_type = ANY($2::text[])", [asks(first)]);
+  const again = await guesses(pool, me, seasonId, couchId, now);
+  check(JSON.stringify(asks(again["the show's calls"])) === JSON.stringify(asks(first)), "the show's calls: the same after an earlier result's put right", again["the show's calls"]);
+  await q("UPDATE season_decisions SET event_type = $2 WHERE season_id = $1 AND episode_number IN (1, 2) AND event_type = 'exileWent' AND castaway_name <> 'Rose Quill'", [asks(first)[0]]);
+  // Before they were kept: somebody called Episode 4 on what it asked then.
+  await q("DELETE FROM season_calls WHERE season_id = $1");
+  await q("INSERT INTO episode_calls (user_id, season_id, episode, question, answer) VALUES ($2, $1, 4, 'm:zt-as-it-was', 'yes')", [me.id]);
+  const old = asks((await guesses(pool, me, seasonId, couchId, now))["the show's calls"]);
+  const { drawnMoments } = jiti("../../src/lib/game/calls.ts");
+  const { seasonBook } = jiti("../../src/lib/server/calls.ts");
+  check(JSON.stringify(old) === JSON.stringify(drawnMoments(await seasonBook(seasonId, 3), 4, true).map((m) => m.id)), "the show's calls: an episode called before this keeps what it asked", old.join(", "));
+  const kept = await q("SELECT episode FROM season_calls WHERE season_id = $1 ORDER BY 1");
+  check(kept.map((r) => r.episode).join() === "0,1,2,3,4", "the show's calls: and so does every one before it, and none after", kept.map((r) => r.episode).join());
+  await q("DELETE FROM episode_calls WHERE season_id = $1");
+}
+
 /** Everything a phone can ask, as somebody who's seen Episode 4, with a game of every kind on the season; and as a friend who's seen it all. */
 async function doors(pool) {
   const app = require("./in-process").app({ whole: true });
@@ -146,6 +171,8 @@ async function doors(pool) {
       for (const [k, v] of Object.entries(whole)) check(!fixture.COMERS.test(v), `${what}: ${k}: nobody who comes in later, and no team that isn't there yet`, v);
       await q("DELETE FROM season_cast WHERE season_id = $1 AND name = 'Zed Later'");
       await q("DELETE FROM episode_research r USING show_seasons ss WHERE ss.id = $1 AND r.show_id = ss.show_id");
+      // (What an episode was asked is written down as it's asked: each look here is a season's first.)
+      await q("DELETE FROM season_calls WHERE season_id = $1");
       await q("DELETE FROM season_decisions WHERE season_id = $1 AND episode_number > 3");
       await q("UPDATE season_episodes SET title = CASE WHEN number = 4 THEN title END, headline = NULL, summary = NULL, summary_at = NULL WHERE season_id = $1 AND number > 3");
       const cut = await guesses(pool, me, seasonId, couchId, now);
@@ -153,6 +180,7 @@ async function doors(pool) {
         check(!/^"refused/.test(whole[k]), `${what}: ${k}: there to be looked at`, whole[k]);
         check(whole[k] === cut[k], `${what}: ${k}: the same for somebody at Episode 3, with what's after it and without`, `${whole[k].slice(0, 1400)}\n=======\n${cut[k].slice(0, 1400)}`);
       }
+      if (contest) await fair(pool, me, seasonId, couchId, now, cut["the show's calls"]);
       await fixture.down(pool);
     }
     console.log(failures ? `\n${failures} FAILED` : "\nall held");

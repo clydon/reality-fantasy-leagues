@@ -15,6 +15,7 @@ import { asKnown } from "./known-rules";
 import { shared } from "./ask";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { toCome } from "./came-in";
+import { askedMoments } from "./asked-calls";
 import { requireCouch } from "./couches";
 import { HttpError, pool } from "./db";
 import { fnvUnit } from "@/lib/game/fnv.js";
@@ -350,7 +351,9 @@ async function readCalls(user: SessionUser, seasonId: string, n: number, ctx: Co
   const behind = (!aired || ctx.paced) && !talk && mark < n - 1;
   const showsOut = onIt || (aired ? mark >= n : !behind);
   const facts = showsOut && !talk ? await episodeFacts(seasonId, book, aired && !onIt ? n : n - 1, ctx.cast) : new Map<number, EpisodeFacts>();
-  const questions = showsOut ? callQuestions(book, n, talk || !ctx.cast.length ? null : stillInAt(ctx.cast, facts, n)) : [];
+  // (What it asks about is written down the first time anybody's shown it: asked-calls.ts.)
+  const asked = showsOut && !talk ? (await askedMoments(seasonId, [n]))?.get(n) : undefined;
+  const questions = showsOut ? callQuestions(book, n, talk || !ctx.cast.length ? null : stillInAt(ctx.cast, facts, n), asked) : [];
   const [{ rows: mine }, { rows: count }] = await Promise.all([
     pool.query("SELECT question, answer FROM episode_calls WHERE user_id = $1 AND season_id = $2 AND episode = $3", [user.id, seasonId, n]),
     pool.query(
@@ -561,11 +564,11 @@ const guessOf = (text: string): number => fnvUnit(text);
  */
 async function botCalls(seasonId: string, book: CallBook, bots: { playerId: string; level: string | undefined }[], from: number, to: number, facts: Map<number, EpisodeFacts> | null): Promise<MadeCall[]> {
   if (to < from) return [];
-  const cast = await castOf(seasonId);
+  const [cast, asked] = await Promise.all([castOf(seasonId), askedMoments(seasonId, Array.from({ length: to - from + 1 }, (_, i) => from + i))]);
   const out: MadeCall[] = [];
   for (let n = 1; n <= to; n++) {
     if (n >= from) {
-      const keys = callKeys(book, n, cast.length > 0);
+      const keys = callKeys(book, n, cast.length > 0, asked?.get(n));
       const gone = facts ? goneBefore(facts, n) : null;
       const later = new Set(toCome(cast, n - 1));
       const still = cast.filter((c) => !gone?.has(c.id) && !later.has(c));
@@ -598,7 +601,8 @@ export async function callsMade(userId: string, seasonId: string, now = new Date
   const open = late ? { number: on, airAt: null } : next;
   if (!open) return null;
   const cast = (await pool.query("SELECT 1 FROM season_cast WHERE season_id = $1 LIMIT 1", [seasonId])).rows.length > 0;
-  const keys = callKeys(book, open.number, kindOf(book.blocks) !== "talk" && cast);
+  const talk = kindOf(book.blocks) === "talk";
+  const keys = callKeys(book, open.number, !talk && cast, talk ? undefined : (await askedMoments(seasonId, [open.number]))?.get(open.number));
   const { rows } = await pool.query("SELECT question FROM episode_calls WHERE user_id = $1 AND season_id = $2 AND episode = $3", [userId, seasonId, open.number]);
   return { episode: open.number, airAt: open.airAt, made: rows.filter((r) => keys.includes(r.question)).length, of: keys.length, ...(late ? { late } : {}) };
 }

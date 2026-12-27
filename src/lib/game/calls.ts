@@ -15,9 +15,12 @@ import type { RulebookAliases, RulebookBlocks } from "./formats/rulebook-schema"
 //                        with nobody going home, and on a talk show ("Tonight? A surprise cameo"), which has no results
 //
 // The moment changes from episode to episode, round the show's most callable ones (a twist's first: idols, shields, journeys;
-// else what the rulebook added for this show; else a segment that doesn't run every episode), drawn in turn as a game's new card
-// each week is (docs/PLAN-start-a-game-gpt.md step C7: game-spec drawInTurn, the one generator). Never a moment research can't
+// else what the rulebook added for this show; else a segment that doesn't run every episode). Never a moment research can't
 // answer (the couch's own), one that gives a secret role away, or a way out (Who goes home? is the way out).
+//
+// And only one that's fair to ask of somebody who's seen the episode before (BACKLOG 1094; the user, 2026-12-26: "it should be reasonable to what someone knows up to episode 3"): it's come up on this
+// season already, or it's part of every episode by the rules (fairMoments). The rules were written by whoever had read the whole season, so anything else could say it's coming. An episode's is drawn once and
+// written down (src/lib/server/asked-calls.ts); one asked before that was so keeps what it asked, drawn as it was then (callMoments, in turn: game-spec drawInTurn).
 //
 // Settled from the season's shared results (the same facts every game scores from): Who goes home? once who went home is in
 // (early results are enough; "nobody went home" calls it off), a moment once every result is in (final). A talk show's moments
@@ -79,8 +82,23 @@ export interface CallMoment {
   label: string;
 }
 
-/** The moments a show's calls go round, most callable first: the first group with `want` of them, else every group in turn. */
-export function callMoments(book: CallBook, want = 1): CallMoment[] {
+/** What tells an episode's own end apart from what may or may not happen in it: a challenge has a winner every time it's played. */
+const CERTAIN = /(?:Won|First|Second|Third|Last|Lost|Picked|Majority)$/;
+
+/** What there is to go by for an episode's call: what's come up on the season before it (its results' ids), and what each earlier episode was asked, newest last. */
+export interface CallPast {
+  been: ReadonlySet<string>;
+  asked: readonly string[];
+}
+
+/** What an episode's calls ask about: `want` of the moments that have come up already or are part of every episode, whichever the show's gone longest without being asked. Fewer, where there aren't that many. */
+export function fairMoments(book: CallBook, want: number, past: CallPast): CallMoment[] {
+  const last = (m: CallMoment) => past.asked.lastIndexOf(m.id);
+  return callMoments(book, want, past.been).map((m, i) => [m, i] as const).sort(([a, i], [b, j]) => last(a) - last(b) || i - j).slice(0, want).map(([m]) => m);
+}
+
+/** The moments a show's calls go round, most callable first: the first group with `want` of them, else every group in turn. `been`: only what's come up (its results' ids), or is part of every episode. */
+export function callMoments(book: CallBook, want = 1, been?: ReadonlySet<string>): CallMoment[] {
   const { blocks } = book;
   const talk = kindOf(blocks) === "talk";
   let all: Moment[];
@@ -93,8 +111,10 @@ export function callMoments(book: CallBook, want = 1): CallMoment[] {
   if (talk) return all.filter((m) => m.ask && !m.auto).map((m) => ({ id: event(m), label: m.label }));
   const secret = secretOf(blocks);
   const segments = new Map((blocks.segments ?? []).map((s) => [s.id, s]));
+  // (One the rules have in every episode, by its part of the show; never one somebody named by hand, which is this season's, or a sure thing.)
+  const always = (m: Moment) => !m.from.twist && !m.from.custom && !!m.from.segment && segments.get(m.from.segment)?.often === "everyEpisode" && !CERTAIN.test(m.id);
   const callable = all.filter(
-    (m) => !m.auto && !m.from.wayOut && !m.from.finale && m.ask && (m.ask.type === "answer" || m.ask.type === "integer") && m.answeredBy !== "league" && !secret(m)
+    (m) => (!been || been.has(event(m)) || always(m)) && !m.auto && !m.from.wayOut && !m.from.finale && m.ask && (m.ask.type === "answer" || m.ask.type === "integer") && m.answeredBy !== "league" && !secret(m)
   );
   const groups = [
     callable.filter((m) => m.from.twist),
@@ -115,9 +135,10 @@ const tidy = (label: string) => label.replace(/\.\s*$/, "");
 
 /**
  * An episode's calls. `stillIn`: who's still in going into it (the cast pick's faces), or null when it isn't known (no cast,
- * or someone behind, who isn't told). Every caller gets the same questions for the same episode.
+ * or someone behind, who isn't told). Every caller gets the same questions for the same episode. `asked`: what it was written down as asking about (asked-calls.ts); without it, as they were drawn
+ * before that was kept, which a talk show's still are (nothing's known of what's been on one).
  */
-export function callQuestions(book: CallBook, episode: number, stillIn: CallFace[] | null): CallQuestion[] {
+export function callQuestions(book: CallBook, episode: number, stillIn: CallFace[] | null, asked?: readonly CallMoment[]): CallQuestion[] {
   const { blocks } = book;
   const talk = kindOf(blocks) === "talk";
   const part = partWord(blocks).singular;
@@ -125,18 +146,25 @@ export function callQuestions(book: CallBook, episode: number, stillIn: CallFace
   if (!talk && goingHomeEachEpisode(blocks) && stillIn && stillIn.length >= 2) {
     out.push({ key: "out", kind: "cast", lead: "Who goes home?", what: null, options: stillIn.map((c) => ({ key: c.id, label: c.name, ...(c.goesBy ? { goesBy: c.goesBy } : {}), photo: c.photo })), by: "results" });
   }
-  const step = CALLS_PER_EPISODE - out.length;
-  // C7: the card's draw, the show's callable moments in turn.
-  for (const m of drawInTurn(callMoments(book, step), step, episode)) {
+  for (const m of asked ?? drawnMoments(book, episode, out.length > 0)) {
     out.push({ key: `m:${m.id}`, kind: "yesno", lead: talk ? "Tonight?" : `Anyone this ${part}?`, what: tidy(m.label), options: YES_NO, by: talk ? "couch" : "results" });
   }
   return out;
 }
 
+/** How many moments an episode's calls ask about, with who goes home asked beside them or not. */
+export const momentsWanted = (book: CallBook, cast: boolean) => CALLS_PER_EPISODE - (cast && kindOf(book.blocks) !== "talk" && goingHomeEachEpisode(book.blocks) ? 1 : 0);
+
+/** What an episode's calls asked about before each was written down: the show's callable moments in turn (C7: the card's draw). */
+export function drawnMoments(book: CallBook, episode: number, withOut: boolean): CallMoment[] {
+  const step = CALLS_PER_EPISODE - (withOut ? 1 : 0);
+  return drawInTurn(callMoments(book, step), step, episode);
+}
+
 /** The questions' keys alone (a tally doesn't need the faces): what callQuestions gives with a cast pick when `cast`. */
-export function callKeys(book: CallBook, episode: number, cast: boolean): string[] {
+export function callKeys(book: CallBook, episode: number, cast: boolean, asked?: readonly CallMoment[]): string[] {
   const faces: CallFace[] = cast ? [{ id: "a", name: "a", photo: null }, { id: "b", name: "b", photo: null }] : [];
-  return callQuestions(book, episode, cast ? faces : null).map((q) => q.key);
+  return callQuestions(book, episode, cast ? faces : null, asked).map((q) => q.key);
 }
 
 // ---------- settling ----------
