@@ -267,12 +267,13 @@ function judged(parsed, checks) {
 /**
  * Everyone in the season, with the episode each left in through `n` (what the season's results say, accepted or not: it only
  * guides the wrong options), and the show's name and word for its people. `later`: a later episode's out, so whoever writes about this one isn't told which season it is, only what `blind` (blind.ts
- * blindThrough) says of it.
+ * blindThrough) says of it. A caller with the season's clock in hand says so itself (one with no episodes listed has only that).
  */
-async function castFor(pool, seasonId, n, { blind = null } = {}) {
+async function castFor(pool, seasonId, n, { blind = null, later: told = false } = {}) {
   const { rows: head } = await pool.query(
     `SELECT s.name, s.listing, s.castaway_term, ss.season_number, ss.called,
-            ss.status = 'completed' AND COALESCE(ss.episode_count, 0) > $2 OR EXISTS (SELECT 1 FROM season_episodes e WHERE e.season_id = ss.id AND e.number > $2 AND e.air_at <= now()) AS later
+            ss.status = 'completed' AND COALESCE(ss.episode_count, 0) > $2 OR EXISTS (SELECT 1 FROM season_episodes e WHERE e.season_id = ss.id AND e.number > $2 AND e.air_at <= now())
+              OR EXISTS (SELECT 1 FROM season_decisions d WHERE d.season_id = ss.id AND d.episode_number > $2 AND d.status = 'accepted') AS later
        FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1`,
     [seasonId, n]
   );
@@ -292,7 +293,7 @@ async function castFor(pool, seasonId, n, { blind = null } = {}) {
     if (castaway && !out.has(castaway.name)) out.set(castaway.name, at.exit(name).episode);
   }
   const term = head[0].castaway_term ? `${head[0].castaway_term.toLowerCase()}s` : "cast members";
-  const later = head[0].later === true;
+  const later = told || head[0].later === true;
   return { later, ...(later ? { blind: blind ? await blind(seasonId, n) : null } : {}), showName: askedAs(head[0]), season: askedSeason(head[0]), term, cast: names.map((name) => ({ name, ...(called[name] ? { goesBy: called[name] } : {}), out: out.get(name) ?? null })) };
 }
 

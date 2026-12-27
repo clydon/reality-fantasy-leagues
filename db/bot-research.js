@@ -1022,7 +1022,8 @@ async function runJob(pool, job, { ask: askAny, send = null, dry = false, record
     if (kind === "trivia") {
       // Two asks in one call, sharing the route's budget: the questions, then the check, in a chat of its own.
       // (With a later episode out, neither's told which season it is, nor searches: trivia-research.js.)
-      const about = await Trivia.castFor(pool, season.id, episode, { blind });
+      const after = episodeAirTimes(season).find((e) => e.episode === episode + 1);
+      const about = await Trivia.castFor(pool, season.id, episode, { blind, later: !!after && after.at.getTime() <= Date.now() });
       const names = about.cast.map((c) => c.name);
       const called = calledIn(about.cast);
       const look = about.later ? { search: false } : {};
@@ -1039,8 +1040,7 @@ async function runJob(pool, job, { ask: askAny, send = null, dry = false, record
       if (dry) return finish(live > 0, `${line} (dry run: not filed)`, result);
       // A13: once the episode after it has aired, the batch is the key of a game's trivia round that has locked: added to, never
       // replaced, so that round keeps what it was graded on.
-      const next = episodeAirTimes(season).find((e) => e.episode === episode + 1);
-      await Trivia.storeTrivia(pool, season.id, episode, questions, runId, { keep: !!next && next.at.getTime() <= Date.now() });
+      await Trivia.storeTrivia(pool, season.id, episode, questions, runId, { keep: !!after && after.at.getTime() <= Date.now() });
       // None passing is a failed try, asked again (a new batch replaces this one).
       return finish(live > 0, line, result);
     }

@@ -176,7 +176,7 @@ function bingoBot({ extra = [], fail = {}, short = false } = {}) {
     check(P.includes("Cristian Chavez") && !P.includes("Aaliyah Puglia"), "who's still in, by name, and not who's gone");
     check(P.includes("Sat out a challenge") && P.includes("2nd in the Immunity challenge") && /Write 30 squares/.test(P), "the scoring moments, to leave out; thirty squares");
     r = await question("season");
-    check(/any regular episode of it/.test(r.body.prompt) && !r.body.prompt.includes("Cristian Chavez") && /no names/.test(r.body.prompt), "the season's prompt: any regular episode, nobody named");
+    check(/any regular episode of the TV show ZT Survivor/.test(r.body.prompt) && !/season 51/.test(r.body.prompt) && !r.body.prompt.includes("Cristian Chavez") && /no names/.test(r.body.prompt), "the season's prompt: any regular episode, nobody named");
     r = await question(13);
     check(/It's the finale\./.test(r.body.prompt), "Episode 13's prompt leans to the finale");
     r = await question("middle");
@@ -791,7 +791,7 @@ function bingoBot({ extra = [], fail = {}, short = false } = {}) {
         "the next call: the season's own squares",
         JSON.stringify({ job: run.job, message: run.message })
       );
-      check(/for any regular episode of a TV show/.test(B2.asked[0]) && /for any episode of it/.test(B2.asked[1]) && B2.asked.every((p) => /Don't search the web|don't search the web/.test(p) && !/Survivor|season 51/.test(p)) && rows.filter((x) => x.status === "live").length === 30, "its prompts are the season's, and don't say which; 30 filed");
+      check(/for any regular episode of the TV show ZT Survivor/.test(B2.asked[0]) && /for any episode of it/.test(B2.asked[1]) && B2.asked.every((p) => /Don't search the web|don't search the web/.test(p) && !/season 51/.test(p)) && rows.filter((x) => x.status === "live").length === 30, "its prompts are the season's, and don't say which; 30 filed");
       check(rows.some((x) => x.note === "names someone (the season's squares name nobody)"), "the square naming someone dropped");
       plan = await Bot.planRuns(pool, { now: dayBefore(6, 5), seasonId: sid });
       check(plan.due.length === 0 && plan.next?.getTime() === dayBefore(7, 0).getTime(), "done: nothing more until a day before Episode 7", JSON.stringify(plan));

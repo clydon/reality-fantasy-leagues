@@ -813,7 +813,7 @@ export async function runQuestion(id: string, runId: string): Promise<{ question
       const { rows: show } = await pool.query("SELECT name, listing FROM shows WHERE id = $1", [season.show_id]);
       return { question: buildSchedulePrompt(show[0] ? askedAs(show[0]) : season.slug, askedSeason(season), n, airedAt, tz) };
     }
-    if (r.kind === "trivia") return { question: buildTriviaPrompt({ ...(await castFor(pool, id, n, { blind: blindThrough })), episode: n }) };
+    if (r.kind === "trivia") return { question: buildTriviaPrompt({ ...(await castFor(pool, id, n, { blind: blindThrough, later: ((next) => !!next && next.at.getTime() <= Date.now())(episodeAirTimes(season).find((e) => e.episode === n + 1)) })), episode: n }) };
     if (r.kind === "facts") {
       const about = await factsFor(pool, id, n);
       if (!about.stored) throw new HttpError(409, `Episode ${n}'s research isn't in yet: its facts are asked once it is`);

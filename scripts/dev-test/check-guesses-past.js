@@ -84,7 +84,7 @@ async function doors(pool) {
   const G = app.load("src/lib/game/start-gallery/index.js");
   const { seasonId, users, couchId } = await fixture.up(pool, { aired: 8, contest: true, told: true, comers: true });
   if (!process.argv.includes("--unsaid")) await app.load("src/lib/server/came-in.ts").fillShownFrom(seasonId);
-  await pool.query("UPDATE show_follows SET seen_through = CASE WHEN user_id = $2 THEN 8 ELSE 4 END WHERE season_id = $1", [seasonId, users.mo]);
+  await pool.query("UPDATE show_follows SET seen_through = 4 WHERE season_id = $1", [seasonId]);
   const [ada, mo] = [await app.signIn(fixture.username("ada"), fixture.PASSWORD), await app.signIn(fixture.username("mo"), fixture.PASSWORD)];
   const at = `/api/seasons/${seasonId}/start?couch=${couchId}`;
   const { json: page } = await ada("GET", `${at}&wizard=1&start=5`);
@@ -117,12 +117,14 @@ async function doors(pool) {
   const [world, apart] = [[], []];
   let given = 0;
   for (const g of games) {
-    const joined = await mo("POST", `/api/couches/${couchId}/games/${g.id}`, { start: 5 }).catch((e) => ({ status: 599, text: e.message }));
+    // (He comes in where she does, and gets to the end below.)
+    const door = `/api/couches/${couchId}/games/${g.id}`;
+    const can = (await mo("GET", `${door}?start=5`).catch(() => null))?.json;
+    const joined = await mo("POST", door, { action: "join", start: can?.start ?? 5, team: (can?.pool ?? []).slice(0, can?.team ?? 0).map((c) => c.id) }).catch((e) => ({ status: 599, text: e.message }));
     if (joined.status !== 200) apart.push(`${g.base}: ${joined.status} ${joined.text.slice(0, 80)}`);
     await withLeagueLock(g.id, (s) => {
       const zed = s.castaways.find((c) => c.name === "Zed Later");
-      const bot = s.players.find((p) => p.automated);
-      const seat = s.players.find((p) => p.name === "Mo") ?? bot;
+      const seat = s.players.find((p) => /^mo$/i.test(p.name)) ?? s.players.find((p) => p.automated);
       if (!zed || !seat) return;
       if (seat.lateJoin) Object.assign(seat.lateJoin, { seenThrough: 8, catchingUp: false });
       const held = s.castaways.find((c) => (c.ownerIds ?? []).includes(seat.id));
@@ -138,7 +140,9 @@ async function doors(pool) {
     const { rows: [l] } = await pool.query("SELECT state->'episodes' AS eps, state->'players' AS players, state->'castaways' AS castaways FROM leagues WHERE id = $1", [g.id]);
     world.push({ id: g.id, base: g.base, epIds: (l.eps ?? []).slice(-2).map((e) => e.id), seats: (l.players ?? []).map((p) => p.id), has: JSON.stringify(l.castaways ?? []).includes("Zed Later") });
   }
-  console.log(`the friend who's ahead has them on a team in ${given} of those games${apart.length ? `; not joined: ${apart.length} (${apart[0]})` : ""}`);
+  console.log(`the friend who's ahead is in ${games.length - apart.length} of them, and they're on a team, his or a computer player's as far on, in ${given}${apart.length ? `; not joined: ${apart.length} (${apart[0]})` : ""}`);
+  await pool.query("UPDATE show_follows SET seen_through = 8 WHERE season_id = $1 AND user_id = $2", [seasonId, users.mo]);
+  await pool.query("UPDATE league_memberships SET results_seen_through = 8 WHERE user_id = $1", [users.mo]);
   const list = everyDoor({ seasons: [seasonId], couches: [couchId], games: world, people: [users.ada, users.mo], asks: [couchId, null] });
   const ask = async (as, all) => {
     const [found, broke] = [new Map(), new Map()];
