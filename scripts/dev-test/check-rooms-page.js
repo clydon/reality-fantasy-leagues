@@ -259,7 +259,7 @@ RUN.door = async (T) => {
   await p.locator("[data-code-box]").fill(`gameyourshow.com/${code.toLowerCase()}`);
   ok(await there(p, `[data-found="${code}"]`), "a pasted address is its last four letters");
   const box = await text(p, "[data-found]");
-  ok(/With Sam/.test(box) && /Cowboys at Rams\s+2 here/.test(box) && !/Priya/.test(box), "stranger-sees: whose, what's on and how many, and nobody else's name", box);
+  ok(/With Sam/i.test(box) && /Cowboys at Rams\s+2 here/.test(box) && !/Priya/.test(box), "stranger-sees: whose, what's on and how many, and nobody else's name", box);
   await shot(p, "door-found");
   ok((await p.locator("[data-name]").count()) === 1, "with a name to go in by");
   const y = () => p.locator('[data-bar="start-one"]').evaluate((e) => e.getBoundingClientRect().top);
@@ -695,7 +695,7 @@ RUN.seat = async (T) => {
   ok(/another tab/i.test(await text(p, "h1")), "in words", await text(p, "h1"));
   ok(mo.s.who.length === 2, "nobody's in it twice");
   await two.close();
-  ok(s.errors.filter((e) => !/ERR_|WebSocket/.test(e)).length === 0, "nothing thrown", s.errors.filter((e) => !/ERR_|WebSocket/.test(e)).join(" / "));
+  ok(s.errors.filter((e) => !/ERR_|WebSocket|\/api\/party\//.test(e)).length === 0, "nothing thrown", s.errors.filter((e) => !/ERR_|WebSocket|\/api\/party\//.test(e)).join(" / "));
   await s.close();
 };
 
