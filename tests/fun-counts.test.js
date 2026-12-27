@@ -26,10 +26,13 @@ test("the question never says what made it refuse, says what's counted today onl
 });
 
 test("of eight: the first of each kind, then the rest in order, and never two for the one moment", () => {
-  assert.deepEqual(picks("s: Used magic | h: Pulled out a wand | h: Ate a sweet | h: Read a book | l: Said Merlin's beard | l: Said bloody hell | s: Cast a spell"), ["Used magic", "Ate a sweet", "Said “Merlin’s beard”"]);
+  assert.deepEqual(picks("s: Used magic | h: Pulled out a wand | h: Ate a sweet | h: Raised a hand | l: Said Merlin's beard | l: Said bloody hell | s: Cast a spell"), ["Used magic", "Ate a sweet", "Said “Merlin’s beard”"]);
   assert.deepEqual(picks("s: Called behind | h: Wiped the station | l: Said yes chef | s: Called corner"), ["Called behind", "Wiped the station", "Said “yes chef”"], "both called, but not the same call");
   assert.deepEqual(picks("s: Used a walkie-talkie | h: Held a flashlight | l: Said what the hell | h: Shone a flashlight | h: Rode a bike | l: Said oh my God"), ["Used a walkie-talkie", "Held a flashlight", "Rode a bike"], "no line that's any good: another habit");
   assert.ok(F.sameMoment("Pulled out a wand", "Waved a wand") && F.sameMoment("Used magic", "Cast a spell") && !F.sameMoment("Rode a bike", "Rode the elevator"));
+  const o = (often, x) => ({ ...say(x)[0], often });
+  assert.deepEqual(F.pickCounts([o(12, "s: Used magic"), o(4, "h: Ate a sweet"), o(2, "l: Said Merlin's beard"), o(3, "l: Said Muggle")]).picks.map((p) => p.label), ["Used magic", "Ate a sweet", "Said “Muggle”"], "a line that hardly comes round stands behind one that does");
+  assert.equal(F.pickCounts([o(1, "l: Said Merlin's beard")]).picks.length, 1, "and is there where nothing else is");
   const { spares } = F.pickCounts(say("s: Used magic | h: Ate a sweet | l: Said Muggle | s: Cast a spell"));
   assert.deepEqual(spares, [{ label: "Cast a spell", kind: "signature" }]);
 });
@@ -43,6 +46,9 @@ test("what code won't have", () => {
   assert.equal(why("Said Harry Potter", o, "line"), "the show's own name");
   assert.equal(why("Played Dungeons and Dragons", o), "too long");
   assert.equal(why("Said oh my God", o, "line"), "fits any show");
+  assert.match(why("Wore school robes", o), /no moment/);
+  assert.equal(why("Said that's crazy", o, "line"), "fits any show");
+  assert.equal(why("Said Weasley's here", o, "line"), "somebody's name");
   assert.equal(why("Sat in a chair", { ...o, refuse: (l) => /chair/.test(l) }), "can't be said here");
   // And what only looks like one of those.
   for (const [l, k] of [["Said seriously", "line"], ["Said I will", "line"], ["Fired a gun"], ["Took a shot"], ["Fed the family"], ["Said the end is nigh", "line"]]) assert.equal(why(l, o, k), null, l);
@@ -54,6 +60,9 @@ test("a line's drawn with its words in quotes, and nothing else is", () => {
   assert.equal(drawn("Said 'guys, guys, guys'"), "Said “guys, guys, guys”", "24 letters: the quotes aren't any");
   assert.equal(drawn("said \"friends don't lie\""), "Said “friends don’t lie”");
   assert.equal(drawn("Called someone newbie"), "Called someone “newbie”");
+  assert.equal(drawn("So's your face"), "Said “so’s your face”", "a line that came as only its words");
+  assert.equal(drawn("I mean, come on"), "Said “I mean, come on”");
+  assert.equal(drawn("Yelled timber"), "Yelled “timber”");
   for (const l of ["Said a prayer", "Asked for coffee", "Yelled at the TV", "Called corner", "Called him a nickname"]) assert.equal(drawn(l, "habit"), l);
 });
 
@@ -62,7 +71,6 @@ test("one that's kept keeps its id, whatever its marks; a new one never takes an
   const { picks: p } = F.pickCounts(say("s: Used Magic. | h: Ate a sweet | l: Said Muggle"), { today });
   assert.deepEqual(p.map((x) => x.id), ["magicUsed", "ateASweet", "saidMuggle2"]);
   assert.deepEqual(F.pickCounts(p).picks, p);
-  assert.ok(F.fromTheRules(p) && !F.fromTheRules(p.slice(1)) && !F.fromTheRules(p.map(({ id, label }) => ({ id, label }))));
 });
 
 test("an answer with nothing in it isn't one", () => {
@@ -77,7 +85,7 @@ const DB = process.env.AUTH_DATABASE_URL || "";
 const LOCAL = /^postgres(ql)?:\/\/[^@]*@(localhost|127\.0\.0\.1)(:\d+)?\//.test(DB);
 const root = path.join(__dirname, "..");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(root, "src"), "@db": path.join(root, "db") } });
-const GOOD = JSON.stringify({ counts: say("s: Used magic | h: Ate a sweet | l: Said Muggle | h: Waved a wand | l: Said Vane | h: Read a book") });
+const GOOD = JSON.stringify({ counts: say("s: Used magic | h: Ate a sweet | l: Said Muggle | h: Waved a wand | l: Said Vane | h: Raised a hand") });
 
 /** `fn` with every query the app makes on one connection, in a transaction that's rolled back; every other story here is set aside first (tests/goes-by.test.js does the same). */
 async function onClock(t, fn) {
@@ -164,7 +172,7 @@ else {
       assert.deepEqual(now.watch.map((w) => w.id), ["old0", "ateASweet", "saidMuggle"]);
       assert.deepEqual(now.was, [{ id: "old2", label: "Discovered a secret" }], "only what somebody counted, never the creature");
       assert.deepEqual([...now.mine].sort(), [[1, "old0", "Nora Vane", 3], [1, "old2", "Dev Shaw", 2]]);
-      assert.deepEqual((await s.row()).spares.map((x) => x.label), ["Waved a wand", "Read a book"], "never “Vane”, who's in it");
+      assert.deepEqual((await s.row()).spares.map((x) => x.label), ["Waved a wand", "Raised a hand"], "never “Vane”, who's in it");
       // Their page was open: a tap on the one that went still counts, and what comes back has the new ones.
       assert.equal((await countIt(s.user, s.id, null, { episode: 1, what: "old2", who: "Dev Shaw", n: 3 })).mine.find((m) => m[1] === "old2")[3], 3);
       await assert.rejects(countIt(s.user, s.id, null, { episode: 1, what: "nothing", who: "Dev Shaw", n: 1 }), /isn't counted/);
@@ -175,22 +183,23 @@ else {
       assert.deepEqual(await s.version(), rules, "its rules are to the letter what they were");
     }));
 
-  test("a new show's came with its rules: nothing's asked, and a later check of them changes nothing", (t) =>
+  test("a new show has three from its rules till it's asked about by itself; held from the first tap, whatever a later check of the rules says", (t) =>
     onClock(t, async ({ c, bot, runDueFunCounts, storyCounts, countIt }) => {
       const three = F.pickCounts(say("s: Had a fantasy | h: Gave a high five | l: Said newbie")).picks;
-      const [s, tapped] = [await story(c, "zt-fun-new", three), await story(c, "zt-fun-tapped", three)];
-      await countIt(tapped.user, tapped.id, null, { episode: 1, what: three[0].id, who: "Nora Vane", n: 1 });
-      assert.ok((await tapped.row()).done_at, "settled by the first tap");
-      process.env.STORY_BOT = "off";
-      assert.deepEqual((await runDueFunCounts(BUDGET)).counts, three.map((x) => x.label), "or by the clock, bot or none");
-      delete process.env.STORY_BOT;
-      const other = F.pickCounts(say("s: Broke the fourth wall | h: Drank coffee | l: Said eagle")).picks;
-      for (const x of [s, tapped]) {
-        await c.query("UPDATE rulebooks SET blocks = jsonb_set(blocks, '{watchFor}', $2::jsonb) WHERE id = $1", [x.book, JSON.stringify(other)]);
-        assert.deepEqual(labels(await storyCounts(x.user, x.id, null)), three.map((y) => y.label));
-      }
+      const s = await story(c, "zt-fun-new", three);
+      assert.deepEqual(labels(await storyCounts(s.user, s.id, null)), three.map((x) => x.label));
+      await countIt(s.user, s.id, null, { episode: 1, what: three[0].id, who: "Nora Vane", n: 1 });
+      const check = (to) => c.query("UPDATE rulebooks SET blocks = jsonb_set(blocks, '{watchFor}', $2::jsonb) WHERE id = $1", [s.book, JSON.stringify(to)]);
+      await check(F.pickCounts(say("s: Broke the fourth wall | h: Drank coffee | l: Said eagle")).picks);
+      assert.deepEqual(labels(await storyCounts(s.user, s.id, null)), three.map((x) => x.label));
+      await s.rested();
+      await runDueFunCounts(BUDGET);
+      assert.match(bot.asked[0], /They count these today: "Had a fantasy", "Gave a high five", "Said newbie"/);
+      await check(three);
+      const now = await storyCounts(s.user, s.id, null);
+      assert.deepEqual([labels(now), now.was.map((w) => w.label)], [["Used magic", "Ate a sweet", "Said “Muggle”"], ["Had a fantasy"]]);
       assert.equal(await runDueFunCounts(BUDGET), null);
-      assert.equal(bot.asked.length, 0);
+      assert.equal(bot.asked.length, 1);
     }));
 
   test("a bot that's away, or says too little, is tried four times and left; off, it's never asked", (t) =>

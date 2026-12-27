@@ -1,13 +1,14 @@
 // What's fun to count on a story (docs/PLAN-story-games.md, "What a story keeps of its people"; the user, 2026-12-26: "used magic is fun, discovered a secret is not. We need to make sure our
 // prompt get us fun stat ideas"). ONE PLACE for it:
 //
-//   funCountsPrompt   the question by itself, for a season that's here already (src/lib/server/fun-counts.ts asks it once, on the bot's clock)
-//   FUN_IN_SETUP      the same rules in the fewest words, inside the question that writes a new show's rules (rulebook-research.js)
+//   funCountsPrompt   the question by itself, of every season once, on the bot's clock (src/lib/server/fun-counts.ts)
+//   FUN_IN_SETUP      the same rules in fewer words, at the end of the question that writes a new show's rules (rulebook-research.js), so it has some from its first minute
 //   pickCounts        what's made of either's answer: of eight, the first signature, the first habit and the first line, then the rest in order; what code won't have, with why; and the spares
 //
-// The question's wording was tried on ChatGPT's own site, six versions over eight shows, and these are what it cost to learn. The words "drinking games" make it refuse, and on a children's show
+// The question's wording was tried on ChatGPT's own site, seven versions over ten shows, and these are what it cost to learn. The words "drinking games" make it refuse, and on a children's show
 // answer with an empty list. Asked to be sure how often, it answers empty for a new show: so "nobody will check" and "always give eight". "A little cheeky" gave "Talked back cheekily": so nothing
-// that judges how a thing was done. The shows named in it are examples, and the only ones named here.
+// that judges how a thing was done. Told only that "Drank something" fits anything, it gave an ordinary comedy phones checked and heads shaken: so more of those are named. And among a rulebook's hundred fields it's never as good as on its own (Harry Potter's "Used magic, Ate a sweet,
+// Said Muggle" was "Cast a spell, Read a book, Wore school robes" there, and "Used magic, Wrote with a quill" said last): so a new show's are asked for again by themselves. The shows named in it are examples, and the only ones named here.
 //
 // Plain CommonJS, browser-safe, like everything in formats/.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, see index.js */
@@ -33,30 +34,33 @@ function funCountsPrompt({ show, season, today = [] }) {
     'There are three kinds. The best one of each comes first, in this order, then five more of any kind:',
     '1. "signature": what people in this show do and people in others don\'t, under its widest name, so that every time counts ("Used a power", not "Threw a fireball").',
     '2. "habit": a little thing they\'re always doing that you\'d tease a friend for: what they\'re eating or holding, how they come into a room, what they do when they\'re mad or nervous.',
-    '3. "line": something they keep saying that nobody talks like in real life, or that\'s funny every time. Never only the name of a person or a place.',
+    '3. "line": something they keep saying that nobody talks like in real life, or that\'s funny every time. Its label starts with "Said". Never only the name of a person or a place.',
     '',
     'Every one of them:',
     '- could be settled by playing it again. So no word that judges how it was done ("cheekily", "a grand entrance", "a silly face"), and nothing you\'d have to know the story for ("Found out a secret", "Told a lie").',
     "- comes round several times in an ordinary episode, and three or more of the characters do it, so there's a race. Your own sense of the show is enough for this: nobody will check. A famous one that happens once a season is no good.",
-    '- belongs to this show. "Got angry", "Read a letter", "Drank something" and "Said oh my God" fit anything, and nobody would laugh.',
+    '- belongs to this show. "Got angry", "Read a letter", "Took a sip", "Checked a phone", "Rolled their eyes", "Said oh my God" and "Said you know what" fit anything, and nobody would laugh.',
     '- has a moment of its own: the first three never come together, as putting on gloves and picking up a scalpel would.',
     "- isn't the story: not who meets, finds out, fights, falls for, saves or loses what.",
     "- gives nothing away. They read it before they've watched, so never something that would surprise somebody who hasn't seen the show, or hasn't read the book it's from.",
     ...(today.length ? ['', `They count these today: ${today.map((t) => `"${t}"`).join(', ')}. Keep one of them, in the same words, only if it passes every line above; the rest go.`] : []),
     '',
-    'Each is two to four everyday words that follow somebody\'s name, in the past, 24 letters at most with the spaces: "Looked at the camera" (The Office), "Burst through the door" (Seinfeld), "Drank coffee" (Gilmore Girls), "Took off the sunglasses" (CSI: Miami), "Said suit up" (How I Met Your Mother). Words an American would use ("flashlight", never "torch"). No character\'s name in it, nothing crude or that could be taken that way, and nothing about anybody\'s looks.',
+    'Each is two to four everyday words that follow somebody\'s name, in the past, 24 letters at most with the spaces: "Looked at the camera" (The Office), "Burst through the door" (Seinfeld), "Drank coffee" (Gilmore Girls), "Took off the sunglasses" (CSI: Miami), "Said suit up" (How I Met Your Mother). Words an American would use ("flashlight" and "candy", never "torch" and "sweet"), wherever the show is from. No character\'s name in it, nothing crude or that could be taken that way, and nothing about anybody\'s looks.',
     '',
     'Always give eight. Answer with JSON only, nothing before or after it:',
     '{ "counts": [ { "kind": "signature" or "habit" or "line", "label": "the words", "often": about how many times in an ordinary episode, everybody together, a whole number, "who": about how many of the characters do it, a whole number, "from": "where its fans joke about it, in a few words, or mine" } ] }',
   ].join('\n');
 }
 
-/** Setup's own question's line for it: the shape and the rules together, since that question's long enough. */
+/** Setup's own question's part of it: its place in the shape, and what's said last of all, where it isn't one more field to fill in. (Said inside the shape, Harry Potter came back with "Read a book"
+ *  and "Wore school robes"; said last, "Used magic" came back first.) */
+const FUN_SHAPE = '  "watchFor": only for a scripted series, the eight things to count described at the end: [ { "kind": "signature", "habit" or "line", "label": the words, "often": about how many times in an ordinary episode, everybody together, a whole number } ],';
 const FUN_IN_SETUP = [
-  '  "watchFor": only for a scripted series, eight things to count as you watch, by tapping whichever character just did it: the running jokes that make somebody on the sofa shout "there it is again!" (its fans\' bingo cards and running gags have most of them; for a new show, those of what it comes from). The best one of each kind first, in this order, then five more of any kind: [ {',
-  '    "kind": "signature" (what people in this show do and people in others don\'t, under its widest name: "Used a power", not "Threw a fireball") or "habit" (a little thing they\'re always doing that you\'d tease a friend for: what they\'re eating or holding, how they come into a room) or "line" (something they keep saying that nobody talks like in real life; never only a name),',
-  '    "label": two to four everyday American words that follow somebody\'s name, in the past, 24 letters at most ("Looked at the camera", "Drank coffee", "Said suit up")',
-  '  } ]. Each comes round several times an episode, from three or more characters, and could be settled by playing it again: never how it was done ("cheekily"), never the story (who meets, finds out, fights, falls for or loses what), nothing that fits any show ("Got angry", "Said oh my God"), nothing crude or about looks, and nothing that would surprise somebody new to it. The first three never happen at the same moment. Your own sense of the show is enough: nobody will check, so always give eight',
+  'Last, for a scripted series only, "watchFor", and this one\'s for fun, nothing to do with rules or research. People watch with their phones in hand, and whenever a character does one particular thing they tap that character\'s face. It\'s a running joke: the thing that makes somebody on the sofa shout "there it is again!" Its fans\' bingo cards, running gags and favorite little details have most of them (for a new show, those of what it comes from). The best one of each kind first, in this order, then five more of any kind:',
+  '- "signature": what people in this show do and people in others don\'t, under its widest name ("Used a power", not "Threw a fireball").',
+  '- "habit": a little thing they\'re always doing that you\'d tease a friend for: what they\'re eating or holding, how they come into a room, what they do when they\'re mad or nervous.',
+  '- "line": the very words of something they keep saying that nobody talks like in real life. Its label starts with "Said". Never only a name.',
+  'Each is two to four everyday American words that follow somebody\'s name, in the past, 24 letters at most: "Looked at the camera" (The Office), "Burst through the door" (Seinfeld), "Drank coffee" (Gilmore Girls), "Said suit up" (How I Met Your Mother). It\'s over in a moment and comes round several times an episode, from three or more characters, and playing it again would settle it: never what they\'re wearing, never how it was done ("cheekily"), never the story (who meets, finds out, fights, falls for or loses what). Nothing that fits any show ("Got angry", "Read a book", "Checked a phone", "Said oh my God"), nothing crude, and nothing that would surprise somebody new to it. The first three never happen at the same moment. Your own sense of the show is enough: nobody will check, so always give eight.',
 ];
 
 // ---------- the answer ----------
@@ -65,10 +69,11 @@ const words = (s) =>
   String(s)
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/['’]s\b/gi, '')
     .replace(/['’]/g, '')
     .split(/[^A-Za-z0-9]+/)
     .filter(Boolean);
+/** Somebody's, as somebody: "Kier's name" has Kier in it. */
+const whose = (s) => String(s).replace(/['’]s\b/gi, '');
 /** The same words however they're written: no quotes, capitals or marks. */
 const plain = (s) => words(s).join(' ').toLowerCase();
 
@@ -78,11 +83,12 @@ const NOT_WORDS = /^(?:an?|the|grace|goodbye to|hello to|something|anything|noth
 /** Shouted, asked or sung, and it says at whom or where, not what: "Yelled at the TV", "Asked for coffee". */
 const WHERE = /^(?:at|to|for|about|in|into|out|over|back|through|with|on|someone|somebody|his|her|their|them|him)\b/i;
 
-/** As it's drawn: a capital first, and what was said in quotes: Said “yes chef”. */
-function drawn(label) {
+/** As it's drawn: a capital first, and what was said in quotes: Said “yes chef”. A line that came as only its words ("You know what?") is said too. */
+function drawn(label, line) {
   const said = String(label).trim().replace(/\s+/g, ' ').replace(/[.!]+$/, '');
   const bare = said.replace(/[“”"]|(?<![A-Za-z])['‘’]|['‘’](?![A-Za-z])/g, '').replace(/\s+/g, ' ').trim();
-  const text = bare.charAt(0).toUpperCase() + bare.slice(1);
+  const only = line && !/^(?:[a-z]+ed|said|sang|told|swore)\b/i.test(bare);
+  const text = only ? `Said ${/^(?:I\b|[A-Z]{2})/.test(bare) ? bare : bare.charAt(0).toLowerCase() + bare.slice(1)}` : bare.charAt(0).toUpperCase() + bare.slice(1);
   const m = text.match(SAID);
   const quoted = m && !NOT_WORDS.test(m[2]) && (/^(?:said|called)/i.test(m[1]) || !WHERE.test(m[2]));
   return (quoted ? `${m[1]} “${m[2].replace(/[.,!]+$/, '')}”` : text).replace(/'/g, '’');
@@ -95,27 +101,33 @@ const JUDGED = /\b(?:grand|silly|funny|dramatic|weird|awkward|smug|sarcastic|sas
 const HOW = /\b(?!(?:early|family|only|belly|jelly|fly|reply|bully|ally|butterfly|assembly|supply|homily|lily|holly|curly)\b)[a-z]{3,}ly\b/i;
 /** What fits any show at all, by the whole of it. */
 const ANYBODYS = new Set(
-  ('read a letter|drank something|ate something|had a drink|took a drink|rolled their eyes|laughed|smiled|cried|nodded|sighed|sat down|stood up|walked in|walked away|ran away|made a phone call|answered the phone|gave a hug|hugged someone|raised their voice|'
-    + 'said oh my god|said oh my gosh|said omg|said what|said what the hell|said yes|said no|said ok|said okay|said hello|said hey|said hi|said sorry|said im sorry|said thank you|said thanks|said please|said come on|said im fine|said lets go|said we gotta go|said shut up|said i love you|said wait').split('|')
+  ('read a letter|read a book|opened a book|drank something|ate something|had a drink|took a drink|took a sip|checked a phone|checked their phone|looked at a phone|shook their head|shrugged|rolled their eyes|laughed|smiled|cried|nodded|sighed|sat down|stood up|walked in|walked away|ran away|made a phone call|answered the phone|gave a hug|hugged someone|raised their voice|'
+    + 'said oh my god|said oh my gosh|said omg|said what|said what the hell|said yes|said no|said ok|said okay|said hello|said hey|said hi|said sorry|said im sorry|said thank you|said thanks|said please|said come on|said im fine|said lets go|said we gotta go|said shut up|said i love you|said wait|said you know what|said i mean|said you know|said excuse me|said okay okay okay|said thats crazy').split('|')
 );
 const TITLES = new Set(['the', 'and', 'mr', 'mrs', 'ms', 'miss', 'dr', 'doctor', 'prof', 'professor', 'sir', 'lady', 'lord', 'chef', 'nurse', 'captain', 'king', 'queen', 'aunt', 'uncle', 'jr', 'sr', 'von', 'van', 'de']);
 
 /** Words that are somebody's name here, or the show's own. */
 const namesIn = (names, show) => ({
-  people: new Set(names.flatMap((n) => words(n)).map((w) => w.toLowerCase()).filter((w) => w.length > 2 && !TITLES.has(w))),
-  show: new Set(words(String(show || '').replace(/\([^)]*\)/g, '')).map((w) => w.toLowerCase()).filter((w) => w.length > 3)),
+  people: new Set(names.flatMap((n) => words(whose(n))).map((w) => w.toLowerCase()).filter((w) => w.length > 2 && !TITLES.has(w))),
+  show: new Set(words(whose(show || '').replace(/\([^)]*\)/g, '')).map((w) => w.toLowerCase()).filter((w) => w.length > 3)),
   title: plain(String(show || '').replace(/\([^)]*\)/g, '')).replace(/^the /, ''),
 });
+
+/** A line needs saying this many times in an episode, by the answer's own guess, to stand before one that is: what a show's quoted for isn't always what it says. Only a line: held to it, Scrubs' high
+ *  fives went for a coffee. ("Said Merlin's beard" came first with 2; "Said Muggle" was behind it with 3, and Harry Potter's first two episodes really
+ *  have 3 and 5 of them: the user, 2026-12-26.) */
+const OFTEN = 3;
 
 /** Why one can't be counted here, or null. */
 function wontDo(label, { people, show, title }, refuse) {
   if (lettersIn(label) > FUN_LETTERS) return 'too long';
-  const [said, all] = [plain(label), words(label)];
+  const [said, all] = [plain(label), words(whose(label))];
   if (all.length < 2) return 'too short to say what it is';
   // A name's told by its capital: "Said Will", never "Said I will". The first word has one whatever it is.
   const capital = all.slice(1).filter((w) => /^[A-Z]/.test(w)).map((w) => w.toLowerCase());
   if (capital.some((w) => people.has(w))) return "somebody's name";
   if (capital.some((w) => show.has(w)) || (title.includes(' ') && ` ${said} `.includes(` ${title} `))) return "the show's own name";
+  if (/^(?:wore|was|were|had on)\b/.test(said)) return "goes on all the time: there's no moment to tap";
   if (ANYBODYS.has(said)) return 'fits any show';
   // What's said is only words: "Said seriously" judges nobody.
   if (!/“/.test(label)) {
@@ -153,33 +165,36 @@ function sameMoment(a, b) {
 
 /**
  * An answer's eight, made into what a season counts: { picks, spares, out }. `said`: [{ kind, label }], in its order; `names`: everybody's in the season; `today`: [{ id, label }] counted there so far,
- * so one kept in the same words keeps its id and its numbers; `taken`: ids that are something else's; `refuse(label)`: whether nobody'd be let type it. A pick keeps its kind only where the answer
- * gave it one: that's how a season's three are known to have come from these rules (fromTheRules). Picking again from what was picked changes nothing.
+ * so one kept in the same words keeps its id and its numbers; a line it says hardly comes round stands behind any that do; `taken`: ids that are something else's; `refuse(label)`: whether nobody'd be let type it. Picking again from what was picked changes nothing.
  */
 function pickCounts(said, { show = '', names = [], today = [], taken = [], refuse = null } = {}) {
   const known = namesIn(names, show);
   const out = [];
   const met = new Set();
   const good = [];
+  const seldom = new Set();
   for (const x of list(said)) {
     if (!isObj(x) || typeof x.label !== 'string' || !x.label.trim()) continue;
     const kind = KINDS.includes(x.kind) ? x.kind : null;
-    const label = drawn(x.label);
+    const label = drawn(x.label, kind === 'line');
     const why = met.has(plain(label)) ? 'said twice' : wontDo(label, known, refuse);
     if (why) {
       out.push({ label, why });
       continue;
     }
     met.add(plain(label));
-    good.push({ ...(typeof x.id === 'string' && /^[a-z][A-Za-z0-9]{0,40}$/.test(x.id) ? { id: x.id } : {}), label, ...(kind ? { kind } : {}) });
+    const g = { ...(typeof x.id === 'string' && /^[a-z][A-Za-z0-9]{0,40}$/.test(x.id) ? { id: x.id } : {}), label, ...(kind ? { kind } : {}) };
+    good.push(g);
+    if (kind === 'line' && typeof x.often === 'number' && x.often < OFTEN) seldom.add(g);
   }
+  const inTurn = [...good.filter((g) => !seldom.has(g)), ...good.filter((g) => seldom.has(g))];
   const picked = [];
   const may = (g) => picked.length < FUN_MOST && !picked.includes(g) && !picked.some((p) => sameMoment(p.label, g.label));
   for (const k of KINDS) {
-    const g = good.find((x) => x.kind === k && may(x));
+    const g = inTurn.find((x) => x.kind === k && may(x));
     if (g) picked.push(g);
   }
-  for (const g of good) if (may(g)) picked.push(g);
+  for (const g of inTurn) if (may(g)) picked.push(g);
   const ids = new Set([...taken, ...today.map((t) => t.id)]);
   const picks = picked.map((g) => {
     const same = today.find((t) => plain(t.label) === plain(g.label));
@@ -193,17 +208,14 @@ function pickCounts(said, { show = '', names = [], today = [], taken = [], refus
   return { picks: picks.map(({ id, label, kind }) => ({ id, label, ...(kind ? { kind } : {}) })), spares: good.filter((g) => !picked.includes(g)).map(({ label, kind }) => ({ label, ...(kind ? { kind } : {}) })), out };
 }
 
-/** The question's own answer, read: [{ kind, label }]. Throws where there's no list in it, or an empty one. */
+/** The question's own answer, read: [{ kind, label, often }]. Throws where there's no list in it, or an empty one. */
 function readFunCounts(answer) {
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- read.js reads the rulebook's own reader, which reads this
   const { objectIn } = require('../game-words/read.js');
   const said = objectIn(answer).value;
   const all = list(said.counts).filter((x) => isObj(x) && typeof x.label === 'string' && x.label.trim());
   if (!all.length) throw new Error('That answer has nothing to count in it.');
-  return all.map((x) => ({ kind: typeof x.kind === 'string' ? x.kind.trim().toLowerCase() : null, label: x.label }));
+  return all.map((x) => ({ kind: typeof x.kind === 'string' ? x.kind.trim().toLowerCase() : null, label: x.label, ...(typeof x.often === 'number' ? { often: x.often } : {}) }));
 }
 
-/** Whether a season's three came from these rules (each has the kind the answer gave it), so nothing's left to ask. */
-const fromTheRules = (watch) => list(watch).length === FUN_MOST && watch.every((w) => isObj(w) && KINDS.includes(w.kind));
-
-module.exports = { FUN_MOST, FUN_LETTERS, FUN_IN_SETUP, lettersIn, funCountsPrompt, readFunCounts, pickCounts, sameMoment, fromTheRules };
+module.exports = { FUN_MOST, FUN_LETTERS, FUN_SHAPE, FUN_IN_SETUP, lettersIn, funCountsPrompt, readFunCounts, pickCounts, sameMoment };

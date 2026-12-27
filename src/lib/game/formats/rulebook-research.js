@@ -14,7 +14,7 @@
 //
 // Plain CommonJS, browser-safe, like everything in formats/.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, see index.js */
-const { FUN_IN_SETUP } = require('./fun-counts.js');
+const { FUN_IN_SETUP, FUN_SHAPE } = require('./fun-counts.js');
 const { tidyStory } = require('./story-moments.js');
 const { OPT, KINDS, SCHEMA_VERSION, TWIST_FIELDS, camelId, groupKinds, dropMisfitRefinements, forbiddenPropertyKind, RESERVED_PROPERTY_KEYS, NOT_STATED } = require('./rulebook-schema.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
@@ -52,7 +52,6 @@ function storyShown(template) {
   const out = JSON.parse(JSON.stringify(template));
   tidyStory(out);
   delete out.watchFor;
-  delete out.watchSpares;
   return out;
 }
 
@@ -199,7 +198,7 @@ function buildRulebookPrompt({ show, season, airing = false, through = null, tem
     '    "exceptWinners": true when it happens during a segment someone wins and its winners can\'t have it (chosen to join a reward they didn\'t win)',
     '    "who": only for a talk, variety or awards show, when the moment can be about one of the cast (which cast member broke character): ' + choices('who'),
     '  } ],',
-    ...FUN_IN_SETUP.map((l, i) => (i === FUN_IN_SETUP.length - 1 ? `${l},` : l)),
+    FUN_SHAPE,
     '  "leftOut": ["anything that didn\'t fit the choices above, one sentence each, no names or results"],',
     '  "phaseStarts": only for a season already under way: { "<phase id>": the episode it started in }, for the phases it has reached',
     '}'
@@ -220,6 +219,8 @@ function buildRulebookPrompt({ show, season, airing = false, through = null, tem
       JSON.stringify(storyShown(shown(template)), null, 1)
     );
   }
+  // (Not where the rulebook's to stay as it is but for one thing.)
+  if (!change) parts.push('', ...FUN_IN_SETUP);
   return parts.join('\n');
 }
 

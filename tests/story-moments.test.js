@@ -62,9 +62,7 @@ test("what our AI's asked, and what's kept of its answer: the two of a couple, a
   assert.deepEqual(r.problems, []);
   assert.deepEqual(r.blocks.customMoments.map((m) => m.id), ["gotTogether", "brokeUp"]);
   assert.deepEqual(r.blocks.watchFor, [{ id: "castASpell", label: "Cast a spell", kind: "signature" }, { id: "ateASnack", label: "Ate a snack", kind: "habit" }, { id: "saidNoWay", label: "Said “no way”", kind: "line" }]);
-  assert.deepEqual(r.blocks.watchSpares, [{ label: "Rode a bike", kind: "habit" }]);
   assert.deepEqual(reviewRulebook(r.blocks).blocks.watchFor, r.blocks.watchFor, "read again, it's the same three");
-  assert.deepEqual(reviewRulebook(r.blocks).blocks.watchSpares, r.blocks.watchSpares);
   assert.doesNotMatch(buildRulebookPrompt({ show: "Some Drama", template: r.blocks }), /Cast a spell|Rode a bike/, "and never copied from one show to the next");
   assert.ok(r.warnings.some((w) => /Used magic/.test(w.message)));
   assert.ok(!momentsFor(r.blocks).some((m) => m.id === "castASpell"), "never a moment: nobody's asked it");

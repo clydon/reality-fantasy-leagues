@@ -1,6 +1,5 @@
-import { fromTheRules, funCountsPrompt, pickCounts, readFunCounts, type FunCount, type FunSpare } from "@/lib/game/formats/fun-counts.js";
+import { funCountsPrompt, pickCounts, readFunCounts, type FunCount } from "@/lib/game/formats/fun-counts.js";
 import { isStory, watchOf } from "@/lib/game/formats/story-moments.js";
-import type { RulebookBlocks } from "@/lib/game/formats/rulebook-schema";
 import { askedAs } from "@/lib/game/show-asked.js";
 import { askedSeason } from "@/lib/game/season-name.js";
 import { hateful } from "../../../rooms/src/filter";
@@ -14,12 +13,12 @@ import { logDesk } from "./desk";
 //
 //   watchOn       its three: its own once it has them, else what its rules say (story-moments.js watchOf)
 //   holdWatch     somebody's counting: they're held as they are, whatever a later check of the rules says
-//   runDueFunCounts   the clock's: a season whose three nobody asked for fun ones is asked about, once and for all
+//   runDueFunCounts   the clock's: a season's asked about, once and for all
 //
-// A NEW SHOW needs none of the asking: setup's own question asks for them by the same rules (whoever's ChatGPT answers it), and its three are settled here the first time the clock looks or
-// anybody counts one. ONE THAT WAS HERE BEFORE is asked about by the bot's clock (cron/bot-research), its very last job: one season a call, a few tries, then it's left with what it has.
-// Our bot only, never the site's paid keys (docs/HOSTING.md); STORY_BOT=off switches the asking off, as it does the rest of what our bot does for a story. Nothing waits for anybody, no game's
-// rules or points move, and nobody's told: the wall has better things on it the next time it's opened.
+// A NEW SHOW has three from its first minute, out of the question that writes its rules (whoever's ChatGPT answers it). That one's long, and on its own the question gives better (fun-counts.js says
+// how much), so every story somebody follows or plays is asked about once more by itself, new or here before anybody asked for fun ones, on the bot's clock (cron/bot-research), its very last job:
+// one season a call, a few tries, then it's left with what it has. Our bot only, never the site's paid keys (docs/HOSTING.md); STORY_BOT=off switches it off, as it does the rest of what our bot
+// does for a story. Nothing waits for anybody, no game's rules or points move, and nobody's told: the wall has better things on it the next time it's opened.
 //
 // WHAT'S BEEN COUNTED IS SOMEBODY'S. One kept in the same words keeps its id, and its numbers go on. One that goes leaves the wall and the cards; its numbers stay on Characters under its name
 // (`was`). And never under somebody's thumbs: not within a few hours of anybody's last tap.
@@ -62,25 +61,22 @@ export async function watchOn(seasonId: string): Promise<WatchOn> {
   return { watch: two(watch), was: rows[0] ? two(rows[0].was) : [], hold: watch.length ? watch : null };
 }
 
-const HOLD = `INSERT INTO story_watch AS w (season_id, counts, spares, done_at) VALUES ($1, $2::jsonb, $3::jsonb, CASE WHEN $4 THEN now() END)
-  ON CONFLICT (season_id) DO UPDATE SET counts = EXCLUDED.counts, spares = EXCLUDED.spares, done_at = EXCLUDED.done_at WHERE w.counts IS NULL`;
-/** They're the season's from now on. Ones setup asked for by the rules are settled with it; ones from before are only held, till our bot's been asked. */
-export async function holdWatch(seasonId: string, counts: FunCount[], spares: FunSpare[] = []): Promise<void> {
-  await pool.query(HOLD, [seasonId, JSON.stringify(counts), JSON.stringify(spares), fromTheRules(counts)]);
+/** Somebody's counting: they're the season's from now on, till our bot's been asked. */
+export async function holdWatch(seasonId: string, counts: FunCount[]): Promise<void> {
+  await pool.query("INSERT INTO story_watch AS w (season_id, counts) VALUES ($1, $2::jsonb) ON CONFLICT (season_id) DO UPDATE SET counts = EXCLUDED.counts WHERE w.counts IS NULL", [seasonId, JSON.stringify(counts)]);
 }
 
 interface Due {
   seasonId: string;
   tries: number;
-  /** Its three came with its rules: there's nothing to ask. */
-  has: boolean;
   /** When it's asked (ms). */
   at: number;
 }
 /** Every story somebody follows or plays that isn't settled, soonest first, then the newest. Its people have to be in: they're who does it. */
 async function plans(): Promise<Due[]> {
-  const { rows } = await pool.query<{ season: string; watch: unknown; held: boolean; tries: number; tried_at: Date | null; tapped: Date | null }>(
-    `SELECT ss.id::text AS season, r.blocks->'watchFor' AS watch, w.counts IS NOT NULL AS held, COALESCE(w.tries, 0) AS tries, w.tried_at,
+  if (process.env.STORY_BOT === "off") return [];
+  const { rows } = await pool.query<{ season: string; tries: number; tried_at: Date | null; tapped: Date | null }>(
+    `SELECT ss.id::text AS season, COALESCE(w.tries, 0) AS tries, w.tried_at,
             (SELECT max(c.updated_at) FROM story_counts c WHERE c.season_id = ss.id) AS tapped
        FROM rulebooks r JOIN show_seasons ss ON ss.id = r.season_id JOIN shows s ON s.id = ss.show_id LEFT JOIN story_watch w ON w.season_id = ss.id
       WHERE r.owner_kind = 'season' AND r.status <> 'archived' AND r.blocks->>'kind' = 'series' AND r.blocks->>'start' = 'scripted'
@@ -92,11 +88,11 @@ async function plans(): Promise<Due[]> {
     [TRIES]
   );
   return rows
-    .map((r) => {
-      const has = !r.held && fromTheRules(r.watch);
-      return { seasonId: r.season, tries: r.tries, has, at: has ? 0 : Math.max(r.tapped ? r.tapped.getTime() + QUIET : 0, r.tried_at ? r.tried_at.getTime() + WAITS[Math.min(r.tries, WAITS.length) - 1] : 0) };
-    })
-    .filter((d) => d.has || process.env.STORY_BOT !== "off")
+    .map((r) => ({
+      seasonId: r.season,
+      tries: r.tries,
+      at: Math.max(r.tapped ? r.tapped.getTime() + QUIET : 0, r.tried_at ? r.tried_at.getTime() + WAITS[Math.min(r.tries, WAITS.length) - 1] : 0),
+    }))
     .sort((a, b) => a.at - b.at);
 }
 
@@ -143,22 +139,14 @@ async function settle(seasonId: string, answer: string, of: { name: string; name
 }
 
 /**
- * The clock's turn: whatever came with a season's own rules is settled, and one season that didn't is asked about. Null when there's nothing to do. Never throws: a bot that didn't answer, or an
+ * The clock's turn: one season asked about. Null when none's due. Never throws: a bot that didn't answer, or an
  * answer with too little in it, is tried again later. `counts` null: not done yet.
  */
 export async function runDueFunCounts(o: { bot?: string; budgetMs: number; now?: Date }): Promise<{ season: string; counts: string[] | null; error?: string } | null> {
   const t0 = Date.now();
-  const all = await plans();
-  let settled: { season: string; counts: string[] } | null = null;
-  for (const d of all.filter((x) => x.has)) {
-    const { blocks } = (await seasonBook(d.seasonId, Infinity)) as { blocks: RulebookBlocks };
-    const counts = sayable(watchOf(blocks));
-    // (One of them nobody'd be let type: held as they are, so it's asked about with the rest.)
-    await holdWatch(d.seasonId, counts, sayable(blocks.watchSpares ?? []));
-    settled = { season: d.seasonId, counts: counts.map((c) => c.label) };
-  }
-  const due = all.find((x) => !x.has && x.at <= (o.now ?? new Date()).getTime());
-  if (!due || o.budgetMs - (Date.now() - t0) < NEEDS_MS) return settled;
+  if (o.budgetMs < NEEDS_MS) return null;
+  const due = (await plans()).find((d) => d.at <= (o.now ?? new Date()).getTime());
+  if (!due) return null;
   const { seasonId } = due;
   // Started here and nowhere else: a second call at the same moment finds it counted.
   const { rowCount } = await pool.query(
@@ -166,7 +154,7 @@ export async function runDueFunCounts(o: { bot?: string; budgetMs: number; now?:
      ON CONFLICT (season_id) DO UPDATE SET tries = w.tries + 1, tried_at = now() WHERE w.done_at IS NULL AND w.tries = $2`,
     [seasonId, due.tries]
   );
-  if (!rowCount) return settled;
+  if (!rowCount) return null;
   try {
     const of = await asked(seasonId);
     const today = (await watchOn(seasonId)).watch.map((w) => w.label.replace(/[“”]/g, ""));

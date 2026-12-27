@@ -2,8 +2,7 @@
 -- us fun stat ideas"). A row a season, written by src/lib/server/fun-counts.ts: its three, from then on, whatever a later check of its rules says, since people are counting them. Never in the
 -- rules themselves: a game's rules, their version and its points have nothing to do with it.
 --
---   counts    [{ id, label, kind }], what story_counts.what names (0535). With done_at null they're the season's from before anybody asked for fun ones, held as they are since somebody's
---             counted one, and the bot is still to be asked
+--   counts    [{ id, label, kind }], what story_counts.what names (0535). With done_at null they're only held as they were, since somebody's counted one, and the bot is still to be asked
 --   spares    [{ label, kind }], the rest of the answer that would do as well
 --   was       [{ id, label }], what was counted here before and isn't now: what people had counted stays on Characters under its own name
 --   tries     how many times our bot's been asked, so one that's away is tried a few times and then left; message: why the last one didn't do

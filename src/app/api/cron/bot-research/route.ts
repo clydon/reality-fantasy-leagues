@@ -63,7 +63,7 @@ import { runDueStory } from "@/lib/server/story";
 // season that's due, twice in a season's life (`names`: the season, which of the two, and how many it filled); `next` counts it.
 // And after that, a couch's own moments no research run brings (own-looks.ts runDueOwnLook; `own`: its season, episode and line); `next`
 // counts it.
-// Last of all, what's fun to count on a story that was here before anybody asked for that (fun-counts.ts runDueFunCounts, migration 0537;
+// Last of all, what's fun to count on a story (fun-counts.ts runDueFunCounts, migration 0537;
 // `fun`: its season and what it's to count): once in a season's life. `next` counts it.
 //
 // Authorization: Bearer <CRON_SECRET>, the same value in Vercel and the VM's .env.

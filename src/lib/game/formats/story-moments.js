@@ -42,15 +42,12 @@ const ofACouple = (label) => COUPLE.test(label) && TURN.test(label);
 
 /**
  * A story's rulebook as our AI is to have it, in place, whatever it answered: the two moments of a couple and no other of its own, and three things to count by eye (`watchFor`, picked from the
- * eight it gave: fun-counts.js; the rest that would do are `watchSpares`). `keep`: labels a rulebook being checked has already, which stay in it as they are (one that doesn't hold is only not
+ * eight it gave: fun-counts.js). `keep`: labels a rulebook being checked has already, which stay in it as they are (one that doesn't hold is only not
  * read). `names`: everybody in it, so nobody's name is one of the things. -> what was left out, by name.
  */
 function tidyStory(blocks, { keep = [], names = [] } = {}) {
   if (!isStory(blocks)) {
-    if (isObj(blocks)) {
-      delete blocks.watchFor;
-      delete blocks.watchSpares;
-    }
+    if (isObj(blocks)) delete blocks.watchFor;
     return [];
   }
   const had = new Set(keep.map((l) => String(l).trim().toLowerCase()));
@@ -64,9 +61,6 @@ function tidyStory(blocks, { keep = [], names = [] } = {}) {
   );
   if (fun.picks.length) blocks.watchFor = fun.picks;
   else delete blocks.watchFor;
-  // (Picked already, and here again: what was spare then still is.)
-  if (fun.spares.length) blocks.watchSpares = fun.spares;
-  else if (!fun.picks.length || !list(blocks.watchSpares).length) delete blocks.watchSpares;
   const ids = new Set(stay.map((m) => m.id));
   const points = isObj(blocks.points) ? blocks.points : {};
   const gone = all.filter((m) => !stay.includes(m));
