@@ -1234,9 +1234,12 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **December 27 3:16 PM ET, under the same word (`19fbe7a55`, branch `release-548`, no migration): release 5.45, making an account asks for a username, and a password can be seen.** 213 of 214 tests naming what changed pass, 1 skipped.
+  - **Google sign-in is in it and stays hidden** till its two keys are on the server (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`; the user's window `.session-loop/google-keys.ps1`).
+  - **The way back:** rollback.sh, one step to 5.44.
 - **December 27 2:58 PM ET, under the same word ("there's no need to gate the features"; `63776ab5d`, branch `release-547`, no migration): release 5.44, a couch's calls on the table, a minute to answer in a room, letters for public lobbies, Rejoin, and a link that says what it's to.** 644 of 645 tests naming what changed pass, 1 skipped; the join of the five pieces looked at in a browser, 150 right, 0 wrong.
   - **The room Worker went first:** 2:56 PM, version `f7c9351d`. A page from before keeps its twenty-five seconds and loses no answer; while the two share a room, their tables can differ by an answer given after a snap. A lobby already open then has no letters; the next one made has.
-  - **A public lobby holds 100 from the page and up to 200 by its letters** (`LOBBY.letters`, rooms/src/protocol.ts: 1 is a hundred for everybody). A seat by letters goes through the same front desk and the same daily share as any other.
+  - **A public lobby holds 100 from the page and up to 200 by its letters** (`LOBBY.letters`, rooms/src/protocol.ts: 1 is a hundred for everybody). Tried at 200 on the local Worker the same afternoon: every answer kept, a line of talk on 19 phones in 20 within 0.4 s, 50 KB a minute to each phone, an old phone no busier than at 100. A seat by letters goes through the same front desk and the same daily share as any other.
   - **Nothing new is asked of our server.**
   - **The way back:** rollback.sh, one step to 5.43; the Worker can stay.
 - **December 27 2:06 PM ET, on the user's words ("Once the timing discrepancy issue is figured out, push that right away"; `97a686372`, branch `release-546`, no migration): release 5.43, an email never keeps anybody out, the clock when you come back, and the lobby at an easier pace.** 613 of 614 tests naming what changed pass, 1 skipped.
