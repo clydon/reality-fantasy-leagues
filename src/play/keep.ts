@@ -154,10 +154,10 @@ export function lastRoom(now: number): string {
   const k = code ? read<KeptRoom>(`room:${code}`) : null;
   return k?.was && !k.left && now - k.at < 5 * 3_600_000 ? code : "";
 }
-/** The public lobbies this phone's been in tonight, the last one it was in first. */
+/** The public lobbies this phone's been in tonight, the last one it was in first; any it's left, after those. */
 function lobbiesIn(now: number): [id: string, KeptRoom][] {
   const all = [...new Set([...held.keys(), ...(read<string[]>("rooms") ?? [])])].flatMap((id): [string, KeptRoom][] => ((k) => (k?.open && k.was && now - k.at < 8 * 3_600_000 ? [[id, k]] : []))(held.get(id) ?? read<KeptRoom>(`room:${id}`)));
-  return all.sort((a, b) => b[1].at - a[1].at);
+  return all.sort((a, b) => Number(!!a[1].left) - Number(!!b[1].left) || b[1].at - a[1].at);
 }
 /** The public lobby this phone's in for a game: closed and opened again, it's the same one, with the same points. With two of them (a friend's letters), whichever it was in last. */
 export const lobbyFor = (event: string, now: number): string => lobbiesIn(now).find(([, k]) => k.game?.event === event)?.[0] ?? "";

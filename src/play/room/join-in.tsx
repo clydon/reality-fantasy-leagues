@@ -60,7 +60,8 @@ export function JoinIn({ base, event, game: listed, letters, found, none, me, on
       const before = by && at ? lobbyFor(at.event, Date.now()) : "";
       writeRoom(r.id, { key, game: at, open: true, ...(by && { letters: by }) });
       if (at) setGiven(at);
-      setWas(before === r.id ? "" : before);
+      // (One they'd left isn't somewhere they'd be surprised not to be.)
+      setWas(before === r.id || (before && readRoom(before).left) ? "" : before);
       return setId(r.id);
     }
     if (r.why === "off") return onDoor();
