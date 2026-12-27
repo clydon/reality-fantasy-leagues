@@ -17,9 +17,14 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = release 5.41, 1e43d0eaf, December 27, 2026, 12:42 PM ET)
+## Live (production = release 5.43, 97a686372, December 27, 2026, 2:06 PM ET)
 
 Newest first. The plan or archive section named holds the detail.
+- **An email never keeps anybody out: live since 5.43, December 27** (branch `release-546`; `src/lib/auth.ts`, `tests/sign-up.test.js`). Somebody new gave an email at sign-up, which is optional, and was locked out till its letter came; leaving it blank let you straight in. Both do now.
+  - *To know:* an address opens nothing till it's confirmed (an invite sent to it). Before Google sign-in goes on, see BACKLOG 1101.
+- **The clock when you come back to a live game: live since 5.43, December 27** (branch `clock-now`; `live.ts` `again` and `isOld`, `new/sports/catching-up.tsx`). The user, back after two minutes: "the game clock looked very behind". It never shows an old clock as if it were now ("Catching up"), and is right about 3 s after you're back; with a TV set thirty seconds behind it had taken 71.
+- **The lobby at an easier pace: live since 5.43, December 27** (branch `lobby-ease`). The user: "The questions move too fast. Double the time ... expand some relevant stats"; "when chatting we don't need it above the head"; "I should be able to change my avatar in the lobby". 24 seconds, how the two compare after it, a Next once everybody's tapped it.
+- **A room's question is a table: live since 5.42, December 27** (branch `table-card`; `new/sports/midgame/table.tsx`). The user: "I also wanted fun animated refresh designs for common components like this". The couch's own follows.
 - **"What happens next?" on every show: live since 5.37, December 27** (branch `predictions`; [PLAN-story-games.md](PLAN-story-games.md), "On every show"). It was "Will we see it?"; games made before keep their name. The user: "it would make us feel like this was a leading question. It makes us suspicious of questions being a red hearing or a spoiler."
   - *For the user:* "Five guesses before each episode. Nobody's ever named: you pick a team, a face from everyone still in, or yes or no. The harder it is, the more it's worth."
   - *To know:* no AI writes them. Which five goes by the show's rules and the episode's number; only a cliffhanger the last write-up names narrows one to a few. `check-story-past.js` proves nothing later has a part in it. The name is the user's to change; they were told so.
