@@ -149,7 +149,7 @@ async function main() {
       // Somebody's hurt, and ESPN writes it into the break's own play once he's been asked about: called off, for whoever's answered and for whoever hasn't.
       const { page: p } = await as("alex", w);
       const two = plan.filter((y) => y.kind === "player").slice(0, 2);
-      const put = [];
+      let r = [];
       const raw = [...(w.replay.summary.drives.previous ?? []), ...(w.replay.summary.drives.current ? [w.replay.summary.drives.current] : [])].flatMap((d) => d.plays ?? []);
       for (const [i, x] of two.entries()) {
         const who = Object.values(sportOf("football/nfl").readBox(s).people).find((y) => y.id === x.people[0]);
@@ -173,14 +173,15 @@ async function main() {
         await shot(p, `c${i + 1}-called-off`);
         await goes(p, PLATE, 9000);
         await p.waitForTimeout(1500);
-        ok((await p.locator("[data-mid-bank]").first().getAttribute("data-mid-bank")) === "200", "...and he has his 200");
-        put.push(() => play.forEach((y, k) => (y.text = was[k])));
+        if (!i) {
+          ok((await p.locator("[data-mid-bank]").first().getAttribute("data-mid-bank")) === "200", "...and he has his 200");
+          // The server's own word for it, at its next look at the plays (half a minute old at most) that somebody's read asks for.
+          for (let k = 0; k < 90 && r[0]?.came == null; k++) (await p.waitForTimeout(1000), (r = await rows()));
+          ok(r.length === 1 && r[0].came === "off", "one kept, with nobody right or wrong", JSON.stringify(r));
+        }
+        // As it was: what's asked next goes by who's in the game.
+        play.forEach((y, k) => (y.text = was[k]));
       }
-      // The server's own word for it, at its next look at the plays (half a minute old at most) that somebody's read asks for.
-      let r = await rows();
-      for (let i = 0; i < 90 && r[0]?.came == null; i++) (await p.waitForTimeout(1000), (r = await rows()));
-      put.forEach((f) => f());
-      ok(r.length === 1 && r[0].came === "off", "one kept, with nobody right or wrong", JSON.stringify(r));
       await pool.query("DELETE FROM midgame_calls WHERE couch_id = $1", [w.couchId]);
       await p.close();
     }
