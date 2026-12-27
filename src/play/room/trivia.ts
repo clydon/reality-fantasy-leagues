@@ -26,6 +26,8 @@ interface Counted {
   name: string;
   side: 0 | 1;
   n: Record<string, number>;
+  /** All else their page has for them, as ESPN has it: what the two are compared by once it's answered. */
+  more?: Record<string, number>;
 }
 export type Pool = Counted[];
 
@@ -63,7 +65,51 @@ export function poolOf(pages: (TeamPage | null)[]): Pool {
         by.set(id, p);
       }
   });
+  pages.forEach((page, side) => {
+    for (const table of new Set(STATS.map((s) => s[0])))
+      for (const l of page?.results?.find((r) => r.name === table)?.leaders ?? []) {
+        const p = by.get(String(l.athlete?.id ?? ""));
+        if (!p || p.side !== side) continue;
+        const more = (p.more ??= {});
+        for (const s of l.statistics?.flatMap((x) => x.stats ?? []) ?? []) if (s.name && typeof s.value === "number" && Number.isFinite(s.value)) more[s.name] ??= s.value;
+      }
+  });
   return [...by.values()];
+}
+
+/** What goes with what was asked, by the table it's out of: ESPN's name for it and ours, more of it always the better (so the longer bar is). A rate's as ESPN works it out, or
+ *  over the games he's played (`a game`). */
+const BESIDE: Record<string, [stat: string, words: string, how?: "%" | "avg" | "a game"][]> = {
+  passing: [["passingYards", "passing yards"], ["passingTouchdowns", "touchdown passes"], ["completions", "completions"], ["yardsPerPassAttempt", "yards a throw", "avg"], ["completionPct", "completed", "%"], ["passingYards", "yards a game", "a game"]],
+  rushing: [["rushingYards", "rushing yards"], ["rushingAttempts", "carries"], ["rushingTouchdowns", "rushing touchdowns"], ["yardsPerRushAttempt", "yards a carry", "avg"], ["rushingYards", "yards a game", "a game"]],
+  receiving: [["receptions", "catches"], ["receivingYards", "receiving yards"], ["receivingTouchdowns", "touchdown catches"], ["receivingYardsAfterCatch", "yards after the catch"], ["receivingYards", "yards a game", "a game"], ["yardsPerReception", "yards a catch", "avg"]],
+  defensive: [["sacks", "sacks"], ["totalTackles", "tackles"], ["tacklesForLoss", "tackles for a loss"], ["passesDefended", "passes knocked down"], ["fumblesForced", "fumbles forced"], ["interceptions", "interceptions"]],
+  kicking: [["fieldGoalsMade", "field goals"], ["fieldGoalPct", "field goals made", "%"], ["longFieldGoalMade", "longest, in yards"], ["fieldGoalsMade50", "made from 50 or more"], ["totalKickingPoints", "points"]],
+};
+export interface Compared {
+  name: string;
+  /** As they're read, the visitors' first, and what the bars are drawn from. */
+  n: [string, string];
+  v: [number, number];
+  better: 0 | 1 | null;
+}
+/** The two of a question side by side: what was asked first, then what goes with it. What either of them has no number for is left out, and so is what neither has done. */
+export function comparedOf(id: string, pool: Pool): Compared[] {
+  const [stat, x, y] = id.split(":");
+  const of = STATS.find((s) => s[1] === stat);
+  const [a, b] = [pool.find((p) => p.id === x && p.side === 0), pool.find((p) => p.id === y && p.side === 1)];
+  if (!of || !a || !b) return [];
+  const list = BESIDE[of[0]];
+  const row = ([key, name, how]: (typeof list)[number]): Compared[] => {
+    const v = [a, b].map((p) => ((n) => (n == null ? null : how !== "a game" ? n : p.more?.gamesPlayed ? n / p.more.gamesPlayed : null))(p.more?.[key] ?? p.n[key]));
+    if (v[0] == null || v[1] == null || Math.min(v[0], v[1]) < 0 || Math.max(v[0], v[1]) === 0) return [];
+    const [l, r] = v.map((n) => (how === "%" ? Math.round(n!) : Math.round(n! * 10) / 10)) as [number, number];
+    // A rate's to one place on both sides ("8.0" beside "7.4"); a count's as it is.
+    const n = (z: number) => (how === "%" ? `${z}%` : how ? z.toFixed(1) : z.toLocaleString("en-US"));
+    return [{ name, n: [n(l), n(r)], v: [l, r], better: l === r ? null : l > r ? 0 : 1 }];
+  };
+  const asked = list.find((s) => s[0] === stat && !s[2]) ?? [stat, of[2]];
+  return [asked, ...list.filter((s) => s !== asked)].flatMap((s) => row(s as (typeof list)[number]));
 }
 
 /** Close enough to be a question, far enough apart to have an answer. */
@@ -87,7 +133,7 @@ export function written(id: string, pool: Pool, on = false): Question | null {
   const words = STATS.find((s) => s[1] === stat)?.[2];
   const [a, b] = [pool.find((p) => p.id === x && p.side === 0), pool.find((p) => p.id === y && p.side === 1)];
   if (!words || !a || !b || !fair(a.n[stat] ?? 0, b.n[stat] ?? 0)) return null;
-  const of = (p: Counted): Answer => ({ label: said(p, pool), who: p.id, n: p.n[stat].toLocaleString("en-US") });
+  const of = (p: Counted): Answer => ({ label: said(p, pool), who: p.id, n: ((n) => (n != null && Math.round(n) === p.n[stat] ? n : p.n[stat]))(p.more?.[stat]).toLocaleString("en-US") });
   const answers: [Answer, Answer] = [of(a), of(b)];
   return answers[0].label === answers[1].label ? null : { id, ask: on ? `Who had more ${words} this season, before today?` : `Who has more ${words} this season?`, answers, right: a.n[stat] > b.n[stat] ? 0 : 1 };
 }
@@ -147,6 +193,15 @@ export function dealt(pool: Pool, seed: string, many = 36, { not = [], told = []
 
 /** What one person said to one, and how long into it (ms): the room's own time. */
 export type Went = [who: string, a: 0 | 1, ms: number];
+
+/** What the computers in a public lobby's empty places say, and when: spread over the question as people are, the same on every phone, and right a little more often than not. */
+export function botsSay(id: string, seats: string[], right: 0 | 1): Went[] {
+  const next = dice(`bots:${id}`);
+  const slots = seats.map((_, i) => i).map((i) => ({ i, r: next() })).sort((a, b) => a.r - b.r).map((x) => x.i);
+  return seats.map((who, i) => [who, next() < 0.6 ? right : ((1 - right) as 0 | 1), Math.round(2_600 + ((slots[i] + next()) / seats.length) * 16_000)]);
+}
+/** As it shut after `took`: any still thinking said theirs in the last of it, one after another. */
+export const inBy = (said: Went[], took: number): Went[] => said.map(([who, a, ms]) => [who, a, ms < took - 700 ? ms : Math.max(0, took - 650 + [...said].sort((x, y) => x[2] - y[2]).findIndex((x) => x[0] === who) * 130)]);
 
 /** Everyone's run to their side, in the order they tapped and as far apart (protocol.ts runOf): by person, ms after it's up; and how long it all takes. */
 export function runsOf(went: Went[]): { at: Map<string, number>; whole: number } {

@@ -164,6 +164,24 @@ RUN.alone = async (T) => {
   ok(await there(s.p, "[data-trivia]", 15_000), "and trivia, though nobody's come");
   ok(/#join-/.test(s.p.url()), "its own address", s.p.url());
   await shot(s, "first");
+  // Answered, the two of them open; and alone with the bots, Next is at once.
+  const place = () => s.p.locator("[data-say]").boundingBox().then((b) => Math.round(b.y));
+  const stood = await place();
+  await tap(s.p, '[data-answer="0"]');
+  ok(await there(s.p, '[data-more="open"] [data-compare]', 12_000), "answered: how the two compare");
+  await wait(1_100);
+  const stats = await s.p.evaluate(() => [...document.querySelectorAll("[data-stat]")].map((e) => [e.dataset.stat, ...[...e.querySelectorAll("dd")].map((x) => x.textContent)].join(" ")));
+  ok(stats.length >= 2, "what was asked, and more with it", stats.join(" / "));
+  ok((await place()) === stood, "nothing under it moved", `${stood}, then ${await place()}`);
+  ok((await s.p.locator("[data-crowd]").boundingBox()).height > 40, "and there's still somewhere to stand", JSON.stringify(await s.p.locator("[data-crowd]").boundingBox()));
+  await shot(s, "compared");
+  await looked(s, "compared");
+  const was1 = await s.p.locator("[data-asked]").getAttribute("data-asked");
+  await tap(s.p, "[data-next]");
+  ok(await s.p.waitForFunction((x) => document.querySelector('[data-trivia="ask"]') && document.querySelector("[data-asked]").dataset.asked !== x, was1, { timeout: 3_000 }).then(() => true, () => false), "Next is the next one, at once");
+  ok((await s.p.locator("[data-compare]").count()) === 0, "with nothing left of the last");
+  await wait(600);
+  await shot(s, "asked");
   const mo = await guest(T, 1).lobby(t.game);
   ok(await there(s.p, '[data-open-lobby="2"]'), "somebody comes");
   ok((await s.p.locator('[data-guest="Bot"]').count()) === 3, "and has a bot's place");
@@ -175,12 +193,40 @@ RUN.alone = async (T) => {
   await s.p.locator("[data-send]").click();
   ok(await mo.until((x) => x.lines.some((l) => /Cards fan/.test(l.text))), "what's typed gets there");
   const me = mo.s.who.find((w) => w.name === "Sam").id;
+  mo.send({ k: "say", x: "my grandson has the Cards by ten" });
+  ok((await there(s.p, '[data-talk-says^="my grandson"]')) && (await there(s.p, "[data-just-said]")), "somebody says something: the chat's own button has it, and they've a mark");
+  await wait(500);
+  await shot(s, "said");
+  await looked(s, "said");
+  // You, tapped: your face and your name, and everybody has them.
+  const face = mo.s.who.find((w) => w.id === me).face;
+  await tap(s.p, '[data-tap="Sam"]');
+  ok(await there(s.p, "[data-face-page] [data-name]"), "yourself, tapped: your face, and your name with it");
+  await wait(500);
+  await shot(s, "your-face");
+  await tap(s.p, '[data-turn="hair1"]');
+  await s.p.locator("[data-face-page] [data-name]").fill("Hitler");
+  await tap(s.p, "[data-face-done]");
+  ok(await there(s.p, '[data-face-page] [role="alert"]:text("Try another name")'), "a name that won't do stays there to be changed");
+  await s.p.locator("[data-face-page] [data-name]").fill("Samuel");
+  await tap(s.p, "[data-face-done]");
+  ok(await mo.until((x) => ((w) => w.name === "Samuel" && w.face !== face)(x.who.find((w) => w.id === me))), "both are everybody's");
+  ok(await s.p.waitForSelector("[data-face-page]", { state: "detached", timeout: 4_000 }).then(() => true, () => false), "and it shuts");
+  await wait(400);
+  ok((await there(s.p, "[data-open-lobby]")) && (await s.p.evaluate(() => JSON.parse(localStorage.getItem("gys-play:me")).name)) === "Samuel", "back in the lobby, and kept for next time");
+  await tap(s.p, "[data-people-open]");
+  await tap(s.p, "[data-own-row]");
+  ok(await there(s.p, "[data-face-page]"), "your own row's the same");
+  await tap(s.p, "[data-face-close]");
+  await wait(500);
   // No GIFs among strangers: no way to one, signed in or not, and a line made by hand that says it's one is words.
   await s.p.evaluate(() => (localStorage.setItem("gys-play:who", JSON.stringify({ id: "zt-sam", name: "Sam", face: "", colour: "#f2804b" })), dispatchEvent(new Event("gys-party"))));
   await tap(s.p, "[data-emoji-open]");
   ok((await s.p.locator("[data-emoji]").count()) > 20 && (await s.p.locator("[data-gif-button]").count()) === 0, "the emoji alone, signed in too");
   await tap(s.p, "[data-emoji-open]");
   await s.p.evaluate(() => (localStorage.removeItem("gys-play:who"), dispatchEvent(new Event("gys-party"))));
+  // (A line every five seconds is all anybody gets.)
+  await wait(4_500);
   mo.send({ k: "say", x: gifLine({ url: "https://static.klipy.com/ii/4493325008d34b7bf8cd6813cd5c1619/2a/02/rJIGwNoK1RxCPq7X.gif", w: 498, h: 498 }) });
   await s.p.waitForTimeout(2_000);
   await tap(s.p, "[data-talk-open]");
