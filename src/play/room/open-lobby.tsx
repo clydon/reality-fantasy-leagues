@@ -5,10 +5,12 @@
 import { useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, MessageSquare, X } from "lucide-react";
 import { QUIZ, type Who } from "../../../rooms/src/protocol";
+import { startWord } from "../../lib/sports/make-game";
 import { hourOf } from "../board";
 import { useHere } from "../here";
 import { TABLE } from "../computers";
 import { Fields, Fit, Sheet, textScale } from "../parts";
+import { LEAGUE } from "../sports";
 import { moreOf } from "./trivia";
 import { CrownContext } from "../pet";
 import { Crowd } from "./crowd";
@@ -45,7 +47,7 @@ function Until({ starts, now, begun }: { starts: number; now: number; begun: boo
       <b className="type-caption gl-26 leading-none">
         {left === 1 ? "minute" : "minutes"}
         <br />
-        to kickoff
+        to {startWord(LEAGUE)}
       </b>
     </p>
   );
