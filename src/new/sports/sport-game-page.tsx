@@ -7,7 +7,9 @@ import { answersApi, useEpisodeGames, useMatchupCouch, type GameQuestions, type 
 import { Avatar } from "../ui/bars";
 import { toast } from "../ui/toast";
 import { useLiveGame, useSides } from "./live-game";
+import { KEPT_PLACE } from "@/lib/rejoin";
 import { useOpenSportLive } from "./live-open";
+import { useBack, useRejoin } from "./rejoin";
 import { liveClock } from "./matchup/hero";
 import { usePlaysAnd } from "./matchup/ways";
 import { namedAnswers, namedOf, type AtMoment } from "./watch-yours";
@@ -135,9 +137,13 @@ export function GameCardOf({ league, event, startsAt, onShown, quiet = false, ch
   const at = game?.startsAt != null ? new Date(game.startsAt).toISOString() : startsAt;
   const sc = useGameScore(game ? { id: event, league, at, state: game.status, final: game.status === "post" } : null);
   const openLive = useOpenSportLive();
+  const was = useBack(event);
+  const rejoin = useRejoin();
   if (!game || (sc.started && game.asOf === null && !game.failures)) return <div aria-busy data-sport-game-card="" className="relative mx-4 mt-4 h-[200px] animate-pulse rounded-[10px] bg-card" />;
   const held = sc.started && !sc.open;
   const over = game.status === "post";
+  // The lobby or room they were just in for it, while it's on: the plate, with Watch along quiet under it.
+  const back = sc.started && !over ? was : null;
   const score = (id: string) => scoreOf(game)[id] ?? 0;
   const lead = over ? [...sides].sort((a, b) => score(b.id) - score(a.id))[0]?.id : null;
   const where = behindSaid(sc.place);
@@ -181,8 +187,19 @@ export function GameCardOf({ league, event, startsAt, onShown, quiet = false, ch
       {/* Before the start a quiet way in, as the matchup screen's (it opens at the start): the page's one yellow stays on the move due, a
           pick or the draft (lane 6 part 21: the draft's plate and this were two yellows on one screen). */}
       {children}
+      {back && (quiet ? (
+        <button type="button" data-rejoin={event} onClick={() => rejoin(back)} className="nd-press flex min-h-14 w-full items-center gap-3 border-t border-border px-3.5 py-2 text-left">
+          <span className="min-w-0 flex-1">
+            <b className="block text-body font-semibold">{back.title}</b>
+            <span className="block text-body-small text-muted-foreground">{KEPT_PLACE}</span>
+          </span>
+          <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
+        </button>
+      ) : (
+        <PlayPlate data="rejoin" caps title={back.title} line={KEPT_PLACE} onClick={() => rejoin(back)} />
+      ))}
       {/* Over and seen, it's a look back, never the page's one yellow (lane 6 part 63's critique). */}
-      {(!sc.started && !over) || quiet || (over && !held) ? (
+      {(!sc.started && !over) || quiet || back || (over && !held) ? (
         <button type="button" data-sport-game-live={sc.started ? "quiet" : "pre"} onClick={() => openLive(league, event)} className="nd-press flex min-h-14 w-full items-center gap-3 border-t border-border px-3.5 py-2 text-left">
           <Play className="size-5 flex-none text-muted-foreground" aria-hidden />
           <span className="min-w-0 flex-1">

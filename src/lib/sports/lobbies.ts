@@ -32,13 +32,13 @@ export interface OnNow<G, P> {
 }
 
 /**
- * The football games on now, the first of them first: the one your couch is in, then your team's, then the fullest, then whichever began first; the ones already up
+ * The football games on now, the first of them first: the one you were just in the lobby of (`back`), then the one your couch is in, then your team's, then the fullest, then whichever began first; the ones already up
  * (`up`) keep their places among themselves, so one doesn't change under a thumb as the numbers do. Each is there
  * while the lobbies are open, somebody in it or not (the first one in makes it); closed, none are, nor is there any word of them.
  */
 export function onNow<G extends { id: string; league: string; at: number; moment: string; away: { id: string }; home: { id: string } }, P>(
   games: readonly G[],
-  o: { lobbies: LobbiesNow | null | undefined; couchIn: (league: string, event: string) => P[]; mine?: ReadonlySet<string>; up?: readonly string[] }
+  o: { lobbies: LobbiesNow | null | undefined; couchIn: (league: string, event: string) => P[]; mine?: ReadonlySet<string>; up?: readonly string[]; back?: ReadonlySet<string> }
 ): OnNow<G, P>[] {
   if (!o.lobbies?.open) return [];
   const listed = new Map(o.lobbies.games.map((g) => [`${g.league}|${g.event}`, g]));
@@ -50,7 +50,7 @@ export function onNow<G extends { id: string; league: string; at: number; moment
       const l = listed.get(`${game.league}|${game.id}`);
       return { game, couch: o.couchIn(game.league, game.id), here: l && l.here > 0 ? l.here : null, href: l?.href ?? `/play#join-${game.id}` };
     })
-    .sort((a, b) => Number(b.couch.length > 0) - Number(a.couch.length > 0) || Number(yours(b.game)) - Number(yours(a.game)) || place(a.game) - place(b.game) || (b.here ?? 0) - (a.here ?? 0) || a.game.at - b.game.at || a.game.id.localeCompare(b.game.id));
+    .sort((a, b) => Number(!!o.back?.has(b.game.id)) - Number(!!o.back?.has(a.game.id)) || Number(b.couch.length > 0) - Number(a.couch.length > 0) || Number(yours(b.game)) - Number(yours(a.game)) || place(a.game) - place(b.game) || (b.here ?? 0) - (a.here ?? 0) || a.game.at - b.game.at || a.game.id.localeCompare(b.game.id));
 }
 
 const listed = (names: string[], most = 2) => (names.length <= 1 ? (names[0] ?? "") : names.length <= most ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : `${names.slice(0, most - 1).join(", ")} and ${names.length - most + 1} more`);
@@ -84,6 +84,8 @@ const read = (now: number): Kept => {
   }
 };
 export const chosenWith = (event: string, now = Date.now()): With | null => read(now)[event]?.[0] ?? null;
+/** They've gone over to their couch's since `at`: then that's where they are, and not the lobby they were in before it (lib/rejoin.ts). */
+export const choseCouchSince = (event: string, at: number, now = Date.now()): boolean => ((x) => x?.[0] === "couch" && x[1] >= at)(read(now)[event]);
 export function chooseWith(event: string, who: With, now = Date.now()): void {
   try {
     store()?.setItem(KEY, JSON.stringify({ ...read(now), [event]: [who, now] }));
