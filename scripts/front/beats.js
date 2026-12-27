@@ -8,6 +8,7 @@
 //   node scripts/front/beats.js <name> [--size=412x826] [--quick] [--reduce] [--bots | --rooms] [--mine=Survivor] [--from=0] [--to=99] [--sheet=13] [--port=3035]
 //        --quick    each as it ends up, half a second apiece, and nothing listened for: for a row of sizes
 //        --reduce   for somebody who asks for less motion: every beat still there, and nothing on its way anywhere
+//        --at=/     the page as it's released: scripts/play/serve.js --dir=<a build> --rooms --port=3035
 //        --with     what the page is asked for in its address: --with=phones=all has the phones on (yours/main.js)
 //        --mine     somebody's own show, typed first
 //        --style    rules of your own over the page's, to try one, or to see this catch something
@@ -149,7 +150,7 @@ const look = () => {
   const wrong = [];
   const shot = (f) => page.screenshot({ path: path.join(dir, `${f}.png`) });
   try {
-    await page.goto(`http://localhost:${arg("port", 3035)}/yours/${arg("with", "") ? `?${arg("with", "")}` : ""}${has("bots") ? "#see-bots" : has("rooms") ? "#see-rooms" : ""}`);
+    await page.goto(`http://localhost:${arg("port", 3035)}${arg("at", "/yours/")}${arg("with", "") ? `?${arg("with", "")}` : ""}${has("bots") ? "#see-bots" : has("rooms") ? "#see-rooms" : ""}`);
     await page.waitForTimeout(quick ? 2200 : 3000);
     if (arg("style", "")) await page.addStyleTag({ content: arg("style", "") });
     if (arg("mine", "")) {

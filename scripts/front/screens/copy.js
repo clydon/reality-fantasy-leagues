@@ -94,9 +94,12 @@ const inPage = ({ hooks, size, cut }) => {
       return { k: "box", h: [], c: [], s: { width: px(s.width), height: px(s.height), "margin-top": s.marginTop, "margin-bottom": s.marginBottom } };
     }
     // Off the screen, or scrolled out of what it's in: its place is kept, and nothing of what it says.
-    const off = b.bottom < clip[1] - 1 || b.top > clip[3] + 1 || b.right < clip[0] - 1 || b.left > clip[2] + 1;
+    // (One that's only a wrapper has no place of its own: what's in it has.)
+    const through = s.display === "contents";
+    const off = !through && (b.bottom < clip[1] - 1 || b.top > clip[3] + 1 || b.right < clip[0] - 1 || b.left > clip[2] + 1);
     if (off && loose && !e.children.length) return null;
-    const inline = s.display === "inline" && e.tagName !== "IMG";
+    const drawn = e.tagName.toLowerCase() === "svg";
+    const inline = s.display === "inline" && e.tagName !== "IMG" && !drawn;
     const now = {};
     for (const p of DOWN) now[p] = px(s.getPropertyValue(p));
     const look = { ...Object.fromEntries(Object.entries(now).filter(([p, v]) => v !== up[p])), ...lines(s, OWN, (p) => usual[p]) };
@@ -107,7 +110,9 @@ const inPage = ({ hooks, size, cut }) => {
     if (top && e !== document.body) Object.assign(look, { position: "absolute", top: `${b.top}px`, left: `${b.left}px`, "margin-top": "0px", "margin-left": "0px" });
     else if (loose) Object.assign(look, { top: px(s.top), left: px(s.left) });
     if (s.position === "relative") for (const k of ["top", "left"]) if (s[k] !== "auto" && s[k] !== "0px") look[k] = px(s[k]);
-    if (!inline) Object.assign(look, { width: px(s.width), height: px(s.height) });
+    if (!inline && !through) Object.assign(look, { width: px(s.width), height: px(s.height) });
+    // (A drawing in a line of words is as large as it is there.)
+    if (drawn && s.display === "inline") look.display = "inline-block";
     // A button keeps what's in it in its middle by itself; a box is told to.
     if (e.tagName === "BUTTON" && /^(block|inline-block)$/.test(s.display)) Object.assign(look, { display: s.display === "block" ? "grid" : "inline-grid", "align-content": "center" });
     const node = { k: "box", s: look, c: [], h: named.filter(([x]) => x === e).map(([, n]) => n) };
@@ -199,7 +204,7 @@ function pack(name, phones, picture) {
   /** A big drawing (a football field) is on every phone and in every state: it's kept once, and put in its place (kit/phone-put.js). */
   const drawings = [];
   const drawn = (svg) => {
-    if (svg.length < 1200) return svg;
+    if (svg.length < 250) return svg;
     if (!drawings.includes(svg)) drawings.push(svg);
     return `{{${drawings.indexOf(svg)}}}`;
   };
@@ -229,6 +234,14 @@ function pack(name, phones, picture) {
     const [whole, less] = [html(t), p ? changes(phones[0][0], t) : null];
     return less && JSON.stringify(less).length < whole.length * 0.6 ? less : whole;
   }));
-  return { css: [...looks].map(([s, c]) => `.${c}{${s}}`).join("\n"), drawings, phones: all };
+  // (The same field dimmed, or with the ball further on, begins as the other does for most of its length: that much is kept once too, and put before what's left of each.)
+  const big = drawings.map((d, i) => i).filter((i) => drawings[i].length > 5000);
+  let alike = big.length > 1 ? drawings[big[0]] : "";
+  for (const i of big.slice(1)) { let n = 0; while (n < alike.length && alike[n] === drawings[i][n]) n++; alike = alike.slice(0, n); }
+  if (alike.length < 5000) return { css: [...looks].map(([s, c]) => `.${c}{${s}}`).join("\n"), drawings, phones: all };
+  for (const i of big) drawings[i] = drawings[i].slice(alike.length);
+  const first = drawings.push(alike) - 1;
+  const put = (h) => h.replace(/\{\{(\d+)\}\}/g, (m, n) => (big.includes(Number(n)) ? `{{${first}}}${m}` : m));
+  return { css: [...looks].map(([s, c]) => `.${c}{${s}}`).join("\n"), drawings, phones: all.map((states) => states.map((x) => (typeof x === "string" ? put(x) : x.map(([at, h]) => [at, put(h)])))) };
 }
 module.exports = { copy, pack, uncovered };

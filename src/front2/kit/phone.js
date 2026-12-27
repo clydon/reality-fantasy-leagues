@@ -8,6 +8,7 @@
 // like it does something does (`tap`): where it was is worked out from where the finger came down.
 import { $, make, reduce } from "./kit.js";
 import { put } from "./phone-put.js";
+import { count, goesOn, lands, onTable, pays, sweeps, ticks } from "./table-moves.js";
 
 /** (Each by its whole address: where the page is handed out they're in a folder named by what's in it, scripts/front/live.js.) */
 const FILES = { party: "a/ph/party.json", friends: "a/ph/friends.json", couch: "a/ph/couch.json" };
@@ -38,7 +39,17 @@ export function phone(screen, whose, states) {
   let kit = null;
   let who = whose;
   let want = 0;
-  const draw = () => kit && put(box, kit.phones[who], want, kit.drawings, kit.phones[kit.base]?.[0]);
+  const draw = () => {
+    if (!kit) return;
+    const [was, tag, won] = [onTable(box), box.querySelector(".h-tag"), box.querySelector(".h-won")];
+    const left = count(box);
+    put(box, kit.phones[who], want, kit.drawings, kit.phones[kit.base]?.[0]);
+    goesOn(box, left);
+    if (reduce) return;
+    lands(box, was, tag);
+    if (!won) pays(box);
+  };
+  let off = 0;
   screenOf(screen).then((s) => {
     kit = s;
     draw();
@@ -49,8 +60,16 @@ export function phone(screen, whose, states) {
     el,
     at,
     last: states - 1,
+    /** A second gone by, on a count that's on it. */
+    tick: () => ticks(box),
     /** Which state's up. */
-    show: (n) => ((want = n), draw()),
+    show(n) {
+      const wait = !reduce && kit && n > want ? sweeps(box) : 0;
+      want = n;
+      clearTimeout(off);
+      if (wait) off = setTimeout(draw, wait);
+      else draw();
+    },
     /** Somebody else's screen in the same phone: how it went for whoever said something different. */
     wear(other, n) {
       [who, want] = [other, n];

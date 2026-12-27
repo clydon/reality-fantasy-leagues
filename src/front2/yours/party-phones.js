@@ -6,7 +6,7 @@ import { phone } from "../kit/phone.js";
 
 const PLAY = "https://gameyourshow.com/play#bots";
 /** Its states, in the order they were copied (scripts/front/screens/party.js). */
-const [ASK, SAID, CLOSED, CAME] = [0, 1, 2, 3];
+const [ASK, SAID, CLOSED, TOLD, WON, HOME] = [0, 1, 2, 3, 4, 5];
 const OUT = "cubic-bezier(.16,1,.3,1)";
 
 /** `el`: where the phones stand; `ground`: what they go down behind; `told(yes)`: which way it went for you, since the words beside it say so. */
@@ -22,6 +22,7 @@ export function evening(el, ground, told) {
   /** What you said: yes, unless you've tapped No. */
   let yes = true;
   let waits = [];
+  let clock = 0;
   const later = (ms, f) => waits.push(setTimeout(f, reduce ? 0 : ms));
   /** The card comes out from under the field, as it does in the app: on all of them at once. */
   const lands = (p) => {
@@ -50,9 +51,10 @@ export function evening(el, ground, told) {
   }
   function came() {
     hide(false);
-    all.forEach((p) => p.show(CAME));
-    all.forEach(lands);
-    all.forEach(pop("points"));
+    // The tag's down on it; the other side goes, and yours is paid; and it's home in your points.
+    all.forEach((p) => p.show(TOLD));
+    later(850, () => all.forEach((p) => p.show(WON)));
+    later(3200, () => all.forEach((p) => (p.show(HOME), pop("points")(p))));
   }
   function to(s) {
     if (s === at) return;
@@ -66,6 +68,9 @@ export function evening(el, ground, told) {
       x.classList.toggle("up", s > 0);
     });
     ground.classList.toggle("up", s > 0);
+    // Its counts go on while it's up.
+    clearInterval(clock);
+    if (s && !reduce) clock = setInterval(() => document.visibilityState === "visible" && all.forEach((p) => p.tick()), 1000);
     if (s === 1 && was === 0) ask();
     else if (s === 1) all.forEach((p) => p.show(CLOSED));
     else if (s === 2) came();
