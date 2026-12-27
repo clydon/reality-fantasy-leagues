@@ -245,11 +245,20 @@ test("closed-is-closed: the room's clock shuts it, and an answer a second late, 
   r.start();
   r.ask("p1", mo, dee);
   mo.send({ k: "a", q: "p1", a: "yes", b: 20 });
-  assert.ok(!mo.got.some((t) => /"answer"/.test(t)) && !dee.got.some((t) => /"answer"/.test(t)), "nobody's told what anybody said till it shuts");
+  // Told as it comes (the user, 2026-12-27), a person at a time and never as `said`: a page from before that takes `said` for everybody's, and over.
+  assert.deepEqual([dee, bea, r.host].map((p) => p.s.calls[0].yet?.map((x) => [x.who, x.answer, x.bet])), Array(3).fill([[mo.me, "yes", 20]]));
+  assert.ok(![mo, dee, bea, r.host].some((p) => p.got.some((t) => /"said":\[/.test(t))), "and not as an answer that's final");
+  mo.send({ k: "a", q: "p1", a: "no", b: 40 });
+  bea.send({ k: "a", q: "p1", a: "yes", b: 10 });
+  const news = JSON.parse(dee.got.at(-1)).calls[0];
+  assert.deepEqual([news.yet.map((x) => x.who), news.in.length], [[bea.me], 2], "only whose is new, not everybody's again");
+  const kit = r.phone("Kit");
+  assert.deepEqual(kit.s.calls[0].yet.map((x) => [x.who, x.answer, x.bet]).sort(), [[mo.me, "no", 40], [bea.me, "yes", 10]].sort(), "and all of it to somebody who's just come in");
+  kit.send({ k: "leave" });
   r.on(26_000);
   dee.send({ k: "a", q: "p1", a: "no", b: 20 });
   const said = () => r.host.s.calls[0].said.map((x) => x.who);
-  assert.deepEqual(said(), [mo.me]);
+  assert.deepEqual(said(), [mo.me, bea.me]);
   assert.equal(r.host.s.calls[0].shut, true);
   // Bea's television is forty seconds behind, and said so before it was asked: her own twenty-five start when she sees the break.
   r.on(30_000);

@@ -179,7 +179,7 @@ export function Table(p: TableProps) {
           {!tight && <span className="mt-0.5 flex-none">{p.mark}</span>}
           <span className="min-w-0 flex-1" aria-live="polite">
             <span className="block text-body-small font-semibold leading-tight text-plate-muted">{p.lead}</span>
-            <b data-ask-text className={`type-title mt-1 block text-balance leading-[.96] ${tight ? "text-num" : "text-num-lead"}`}>
+            <b data-ask-text className={`type-title mt-1 block text-balance leading-[.96] ${tight || (typeof p.ask === "string" && p.ask.length > 44) ? "text-num" : "text-num-lead"}`}>
               {p.ask}
             </b>
           </span>

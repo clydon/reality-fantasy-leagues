@@ -429,9 +429,12 @@ RUN.room = async (T) => {
   ok(await sam.until((x) => x.calls[0].in.length === 1), "answered, and the room has it");
   await shot(p, "waiting");
   ok(/Waiting for Sam/.test(await text(p, "[data-ask]")), "it says who it's waiting for");
-  sam.send({ k: "a", q, a: Object.keys(sam.s.calls[0].body.odds)[1], b: 40 });
+  ok((await p.locator("[data-chip-of]").count()) === 1 && (await p.locator("[data-chip-you]").count()) === 1, "their own chip's on it, and nobody else's");
+  const other = Object.keys(sam.s.calls[0].body.odds)[1];
+  sam.send({ k: "a", q, a: other, b: 40 });
+  ok(await there(p, `[data-phase="mine"] [data-mid-answer="${other}"] [data-bet-of="Sam"]`, 1_600), "Sam's lands as she puts it down, and it's open still");
   ok(await there(p, '[data-phase="closed"]', 6_000), "everyone's in, so it shuts");
-  ok(await there(p, '[data-ask]:has-text("2 of 2 answered")', 3_000), "and says how many");
+  ok((await p.locator("[data-tray]").count()) === 0 && /We’ll know/.test(await text(p, "[data-table-note]")), "with nothing left to put down, and when it'll be known", await text(p, "[data-table-note]"));
   ok((await p.locator("[data-column] [data-line-of='you']").count()) === 1, "the lobby's talk is still there");
   await wait(4_000);
   sam.send({ k: "say", x: "Told you" });
