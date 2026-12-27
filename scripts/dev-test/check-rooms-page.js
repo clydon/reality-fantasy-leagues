@@ -631,6 +631,8 @@ RUN.seat = async (T) => {
   await tap(p, "[data-leave]");
   ok(await there(p, "[data-leaving]") && /Mo can start it/.test(await text(p, "[data-leaving]")), "the host leaving is told who has it", await text(p, "[data-leaving]"));
   await shot(p, "leaving");
+  // (Once the sheet's stopped coming up: where the row was on its way isn't where it is.)
+  await wait(500);
   const at = await p.locator("[data-leave-close]").boundingBox();
   await p.mouse.dblclick(at.x + at.width * 0.7, at.y + at.height / 2);
   await wait(500);
