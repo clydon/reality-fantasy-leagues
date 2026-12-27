@@ -150,6 +150,9 @@ spammers (`scripts/dev-test/live-party.js`, `full-room.js`).
 1,067 messages in for the night (the free plan has 100,000 a day). The room's own work a message at 25, 50 and 100 people: 0.16, 0.25 and 0.41 ms, 24 at the most. The rate limit is on the
 free plan. **It's up for real at room.gameyourshow.com since 10:38 PM**, and again on December 25 at 3:15 AM from `e90416137` with release 5.20; Caddy's file and the switch on at 3:16 AM.
 
+**With `along-three` (2026-12-27): a new Caddyfile, and the rooms as they are.** The page's rule on pictures has KLIPY's address in it (`https://static.klipy.com`), for a GIF in a private room: without the new file one's
+an empty box there, and nothing else is different. No migration, no `wrangler deploy`.
+
 ## Not checked
 
 - **A real iPhone or Android,** and a real television. Only Chromium.

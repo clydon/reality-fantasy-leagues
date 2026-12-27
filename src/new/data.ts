@@ -978,12 +978,12 @@ export function useRoomActions(league: string, couchId: string | null) {
   const at = (id: string, rest = "") => roomUrl(league, couchId as string, `/${encodeURIComponent(id)}${rest}`);
   return {
     /** Said on a game while you watch: kept till it's answered (src/new/outbox.ts), and in the room as it's in. */
-    say(text: string, thread: RoomThread) {
+    say(text: string, thread: RoomThread, gif?: GifHit) {
       const { done } = outbox.put({
         kind: "say",
         url: roomUrl(league, couchId as string),
         undo: roomUrl(league, couchId as string, "/:key", { sent: "1" }),
-        body: { text, event: thread.event, eventAt: thread.eventAt, eventName: thread.eventName, ...(thread.moment != null ? { moment: thread.moment } : {}) },
+        body: { ...(gif ? { gif: { id: gif.id, url: gif.url, w: gif.w, h: gif.h, title: gif.title } } : { text }), event: thread.event, eventAt: thread.eventAt, eventName: thread.eventName, ...(thread.moment != null ? { moment: thread.moment } : {}) },
         note: { place: `room:${league}|${couchId}|${thread.event}` },
       });
       return done.then((r) => {
@@ -4294,6 +4294,19 @@ export function useSetWatching(couchId: string | null, league: string) {
       const r = await post<WhosWatching>(`/api/sports/watching?couch=${couchId}`, { league, game, on, ...(at ? { at } : {}) });
       client.setQueryData(["new-design", "watching", couchId, league], r);
       return r.watching;
+    },
+    [client, couchId, league]
+  );
+}
+/** Closed by your own hand: the couch isn't told you're on it any more. Only said, never waited for. */
+export function useLeftWatching(couchId: string | null, league: string) {
+  const client = useQueryClient();
+  return useCallback(
+    (game: string) => {
+      if (!couchId) return;
+      void fetch(`/api/sports/watching?couch=${couchId}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ league, game, on: false, left: true }), keepalive: true })
+        .then(async (r) => r.ok && client.setQueryData(["new-design", "watching", couchId, league], (await r.json()) as WhosWatching))
+        .catch(() => {});
     },
     [client, couchId, league]
   );

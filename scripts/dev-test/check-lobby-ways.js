@@ -6,7 +6,7 @@
 //
 //   home     the band's under the posters, whole on the first screen, with who of the couch is in and how many in all; a tap asks who with
 //   first    nobody in the lobby yet: "Just bots so far", and no number
-//   couch    Your couch: the watch along opens, and Watch with somebody else under who's here is the same sheet; back on Home a tap goes straight in, unasked
+//   couch    Your couch: the watch along opens, and Watch with somebody else under who's here is the same sheet; back on Home a tap goes straight in, unasked; left by its X or Back, it asks again, and nobody has you on it
 //   room     Private room: out to its own address, the tap written down for that page and once however fast it's tapped; next time straight there, with nothing written; what
 //            that page does with it is check-lobbies.js's (`own`)
 //   looks    the sheet with long names in it, at 412, 390, 360 and 320; and with nobody on a couch: two choices
@@ -202,7 +202,7 @@ const outTo = (page) => page.waitForURL(/\/play#(join|start)-/, { timeout: 15000
       await p.locator("[data-who-with]").waitFor({ timeout: 8000 });
       await p.waitForTimeout(600);
       const three = await p.locator("[data-with]").evaluateAll((els) => els.map((e) => e.dataset.with));
-      check(three.join() === "couch,room,all" && /64 are in/.test(await p.locator("[data-who-with]").innerText()), "and Watch with somebody else, under who's here, is the same three", three);
+      check(three.join() === "couch,all,room" && /64 are in/.test(await p.locator("[data-who-with]").innerText()), "and Watch with somebody else, under who's here, is the same three", three);
       await shot(p, "inside-who");
       const was = p.url();
       await p.locator('[data-with="couch"]').click();
@@ -213,6 +213,28 @@ const outTo = (page) => page.waitForURL(/\/play#(join|start)-/, { timeout: 15000
       await p.locator("[data-lobby-band]").click();
       await p.waitForURL(/page=live/, { timeout: 15000 }).catch(() => {});
       check(/page=live/.test(p.url()) && !(await p.locator("[data-who-with]").count()), "chosen once: the next time it goes straight in", p.url());
+      // Out of it, by its X and by the phone's Back: it asks again, and the couch's pages don't have him on it.
+      for (const [way, leave] of [["its X", () => p.locator('[data-sport-live-top] button[aria-label="Close"]').click()], ["Back", () => p.goBack()]]) {
+        await p.locator("[data-sport-live-top]").waitFor({ timeout: 30000 });
+        await p.waitForTimeout(1500);
+        const trail = () => p.evaluate(() => navigation.entries().map((e) => `${e.index === navigation.currentEntry.index ? ">" : ""}${new URL(e.url).search.slice(0, 12) || new URL(e.url).pathname}`).join(" "));
+        const before = await trail();
+        await leave();
+        await p.waitForFunction(() => !/page=live/.test(location.href), null, { timeout: 10000 }).catch(() => {});
+        await p.waitForTimeout(1200);
+        console.log(`  ${way}: ${before}  then  ${await trail()}`);
+        const on = await p.evaluate(async () => {
+          const c = (await (await fetch("/api/me/home")).json()).couches[0].id;
+          return (await (await fetch(`/api/sports/watching?couch=${c}&league=football/nfl`)).json()).watching.map((w) => w.name.toLowerCase());
+        });
+        check(!on.includes("alex"), `left by ${way}: he's not on it, for the couch or himself`, on);
+        await p.locator("[data-lobby-band]").scrollIntoViewIfNeeded();
+        await p.locator("[data-lobby-band]").click();
+        check(await p.locator("[data-who-with]").waitFor({ timeout: 8000 }).then(() => true, () => false), "and Watch along asks who with again");
+        await p.waitForTimeout(600);
+        await p.locator('[data-with="couch"]').click();
+        await p.waitForURL(/page=live/, { timeout: 15000 }).catch(() => {});
+      }
     });
     await part("all", async () => {
       alex.lobbies = busy;

@@ -103,7 +103,9 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
     addEventListener("online", signal);
     addEventListener("offline", signal);
     return () => {
-      link.stop();
+      // The page has gone on to something else, by Back as by Leave, and that's leaving: only closed it, Back had them standing in the lobby for the rest ten minutes more. (A page that's
+      // closed or loaded again never gets here, and is the same seat when it's back.)
+      link.stop(true);
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", seen);
       removeEventListener("online", signal);

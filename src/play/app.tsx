@@ -16,6 +16,7 @@ import { KEPT, kept, keptCard } from "./kept";
 import { lastGame, lastRoom, lobbyFor, newKey, wasInTonight, played, readGame, readMe, writeMe, writeRoom, type Me } from "./keep";
 import { anyone } from "./me";
 import { BASE } from "./base";
+import "./came-from";
 import { isOver, readNight, sendWaiting } from "../lib/party";
 import { useHere, useLastNight } from "./here";
 import { Bar } from "./parts";

@@ -330,6 +330,22 @@ pick stamped after the first of them. The squares' numbers come from a seed the 
 - **A few in a row** are the first at once, then the rest of them together as the next line (five at the most), since the room takes one every five seconds. The same one again inside four minutes goes as two of it, then three: the room says nothing twice.
 - **Which 28:** each was asked what somebody out to spoil a room would do with it, alone and ten in a row. The reasons for what isn't there are over the list. Adding one means asking that again.
 - **The reactions are gone from the page.** The room still takes one quietly from a page that was open before.
+- **A GIF in a private room** (branch `along-three`, 2026-12-27; `gif.ts`, `gif-sheet.tsx`): a row under the emoji, for whoever's signed in. It's looked for through `/api/party/gifs`, with KLIPY's strictest filter
+  (`high`, G), and goes as a line like any other: "Sent a GIF", then where the picture is, in dots the filter reads nothing in. So **the room didn't change**, everything that holds a line holds it, and a page from before shows
+  the words and the dots. Drawn only from KLIPY's own address. Whoever isn't signed in sees them and has the emoji: letting them look for one is our server answering strangers, which is the owner's to say.
+- **None in a public room.** What our search found can be told from what somebody made up only by asking our server on every phone, or by the server signing each one; without that, a line made by hand could put any picture
+  KLIPY has, whatever it's rated, on a hundred strangers' phones. There it's the three words, however it was sent. *To have them:* `/api/party/gifs` signs each (a key pair, the public half in the page), and the line carries
+  that too: 101 of its 140 letters. Then report and mute hold them as they do any line.
+
+### Leaving
+
+> The user, 2026-12-27: "if your in a lobby you should be able to quit".
+
+- **Leave** is a word, in both lobbies. Out, you're "left" on everybody's screen, `gys.with` forgets that game, and somebody who came from the app is back on the page they came from; anybody else is at the door, with a private
+  room's letters still in it. Back, inside the page, is the same as Leave. A page that's closed, or gone from by Back to the app, can't say which it was: it's a lost connection, as ever, and the seat's kept.
+- **The host, with others in it,** is asked: Leave (whoever's been there longest can start it, and it's theirs again if they come back) or Close it for everyone, which asks again, with "Keep it open" where the first tap
+  was. By themselves they just go, and the letters go on working.
+- **Known:** with "Ask me first" on and the host gone, whoever's at the door waits till they're back. Only the room could change that.
 
 ### Reddit, a play at a time
 
@@ -522,8 +538,8 @@ rule on pictures is as it was. `src/play/team.tsx` is how this page draws a team
 
 ### What the party's page may ask of our server
 
-**It doesn't reach our server for somebody with no account, until they tap Keep this night.** Not *can't*: the browser's rule opens to one folder, `https://www.gameyourshow.com/api/party/`, with three things in it, and the page asks for none unless the phone says somebody's signed in, or they tap. A stranger who opened the console could ask all three: the games
-and the pictures answer 401, and the other makes an account, as `/start` would. The rule is in two places (`scripts/play/build.js` OURS, `scripts/server/Caddyfile`), the build refuses any other route of ours, and `tests/nights.test.js` holds the folder to those three.
+**It doesn't reach our server for somebody with no account, until they tap Keep this night.** Not *can't*: the browser's rule opens to one folder, `https://www.gameyourshow.com/api/party/`, with four things in it, and the page asks for none unless the phone says somebody's signed in, or they tap. A stranger who opened the console could ask all four: the games,
+the pictures and the GIFs answer 401, and the other makes an account, as `/start` would. The rule is in two places (`scripts/play/build.js` OURS, `scripts/server/Caddyfile`), the build refuses any other route of ours, and `tests/nights.test.js` holds the folder to those four.
 
 ### What somebody trying to spoil it can still do
 

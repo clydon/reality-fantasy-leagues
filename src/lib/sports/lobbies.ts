@@ -91,6 +91,17 @@ export function chooseWith(event: string, who: With, now = Date.now()): void {
     // Not kept: it asks again.
   }
 }
+/** Left, by their own hand: the next Watch along on it asks who with again (the user, 2026-12-27: "if your in a lobby you should be able to quit"; it went straight back in). */
+export function forgetWith(event: string, now = Date.now()): void {
+  try {
+    const all = read(now);
+    if (!all[event]) return;
+    delete all[event];
+    store()?.setItem(KEY, JSON.stringify(all));
+  } catch {
+    // Not kept, so there's nothing to forget.
+  }
+}
 
 // ---- a private room for a game (gameyourshow.com/play#start-<event>: src/play/room/start-this.tsx) ----
 

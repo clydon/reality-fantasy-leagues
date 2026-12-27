@@ -172,7 +172,7 @@ export interface Tap {
   make?: { name: string; face: string; colour: string };
 }
 export type Sent = { ok: true; made: boolean } | { ok: false; why: "signal" | "out" | "full" | "no"; say?: string };
-/** Our server's told of it. The only thing the party ever asks of it but your own games and your couch's pictures (below). */
+/** Our server's told of it. The only thing the party ever asks of it but your own games, your couch's pictures and a GIF you're looking for (below). */
 export async function sendNight(letters: string, tap?: Tap): Promise<Sent> {
   const x = readNight(letters);
   if (!x) return { ok: false, why: "no" };
@@ -231,6 +231,19 @@ export async function readPartyGames(me: Here, o: { league: string; event: strin
     const r = await fetch(`/api/party/games?${new URLSearchParams({ league: o.league, event: o.event, at: String(Math.floor(o.at)), ...(o.over && { over: "1" }) })}`, { headers: { "x-gys-as": me.id } });
     if (r.status === 401) return "out";
     return r.ok ? ((await r.json()) as { games: PartyGame[] }).games : null;
+  } catch {
+    return null;
+  }
+}
+
+// ---- a GIF, for a private room ----
+
+/** KLIPY's, by way of our server, whose key it is: its strictest search, by somebody signed in, as they look for one. "out": they aren't, after all. */
+export async function findGifs(me: Here, q: string): Promise<{ id: string; url: string; w: number; h: number; title: string; preview: string }[] | "out" | null> {
+  try {
+    const r = await fetch(`/api/party/gifs?${new URLSearchParams(q.trim() ? { q: q.trim() } : {})}`, { headers: { "x-gys-as": me.id } });
+    if (r.status === 401) return "out";
+    return r.ok ? ((await r.json()) as { gifs: { id: string; url: string; w: number; h: number; title: string; preview: string }[] }).gifs : null;
   } catch {
     return null;
   }

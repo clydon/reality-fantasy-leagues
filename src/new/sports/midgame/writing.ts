@@ -6,7 +6,8 @@ import { useSyncExternalStore } from "react";
 // button puts the keyboard away and leaves the cursor in the box, so whoever had said one word was never asked again that night (December 24, on a
 // real game). So it's letters in the box, or a key a moment ago; and when the keyboard goes, the box is let go of with it.
 
-const BOX = "[data-sport-chat-input]";
+/** A game's box, and an episode's. */
+const BOX = "[data-sport-chat-input], [data-watch-say]";
 /** A key this recently, and they're mid-word with the box still empty, or just sent and starting the next. */
 export const KEY_MS = 4_000;
 /** What a phone's keyboard takes at the least: a smaller change is the browser's own bars (ui/sheet.tsx useKeyboardLift). */

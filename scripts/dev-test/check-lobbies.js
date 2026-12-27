@@ -28,6 +28,7 @@ const { stage, phone, liveGame, tap, there, text, wait } = require("./check-room
 const { Phone } = require("./room-stage");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src") } });
 const { bigOf } = jiti("../../src/lib/server/lobby-reddit.ts");
+const { gifLine } = jiti("../../src/play/room/gif.ts");
 const { subredditOf } = jiti("../../src/lib/sports/subreddits.ts");
 
 const args = process.argv.slice(2);
@@ -173,6 +174,18 @@ RUN.alone = async (T) => {
   await s.p.locator("[data-send]").click();
   ok(await mo.until((x) => x.lines.some((l) => /Cards fan/.test(l.text))), "what's typed gets there");
   const me = mo.s.who.find((w) => w.name === "Sam").id;
+  // No GIFs among strangers: no way to one, signed in or not, and a line made by hand that says it's one is words.
+  await s.p.evaluate(() => (localStorage.setItem("gys-play:who", JSON.stringify({ id: "zt-sam", name: "Sam", face: "", colour: "#f2804b" })), dispatchEvent(new Event("gys-party"))));
+  await tap(s.p, "[data-emoji-open]");
+  ok((await s.p.locator("[data-emoji]").count()) > 20 && (await s.p.locator("[data-gif-button]").count()) === 0, "the emoji alone, signed in too");
+  await tap(s.p, "[data-emoji-open]");
+  await s.p.evaluate(() => (localStorage.removeItem("gys-play:who"), dispatchEvent(new Event("gys-party"))));
+  mo.send({ k: "say", x: gifLine({ url: "https://static.klipy.com/ii/4493325008d34b7bf8cd6813cd5c1619/2a/02/rJIGwNoK1RxCPq7X.gif", w: 498, h: 498 }) });
+  await s.p.waitForTimeout(2_000);
+  await tap(s.p, "[data-talk-open]");
+  const talked = await text(s.p, "[data-talk]");
+  ok(/Sent a GIF/.test(talked) && !/[\u2800-\u28ff]/.test(talked) && (await s.p.locator("[data-said-gif]").count()) === 0, "one sent by hand is three words, and no picture", talked);
+  await s.p.keyboard.press("Escape");
   await s.p.reload();
   ok(await there(s.p, "[data-open-lobby]", 12_000), "a reload's back in it");
   const was = (await mo.until((x) => x.who.length === 3), mo.s.who.length);
@@ -618,8 +631,8 @@ RUN.own = async (T) => {
   // Closed by its host: another's a tap, and never by itself.
   await tap(p, "[data-tools]");
   await tap(p, "[data-close-room]");
-  await wait(200);
-  await tap(p, "[data-close-room]");
+  await wait(900);
+  await tap(p, '[data-btn="close-yes"]');
   await wait(1_200);
   await p.goto(link);
   await p.reload();

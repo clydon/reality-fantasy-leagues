@@ -23,6 +23,8 @@ export type Left = {
   /** How far live had told you of it before you put your clock behind (the game's own time): what had begun by then stays closed to you
    *  (server/sports/places.ts seenTo). */
   seen?: number;
+  /** They closed it, by their own hand (`leaveGame`): their place is kept, and nobody's told they're on it. */
+  out?: true;
 };
 
 const PREFIX = "gys-sport-left:";
@@ -80,7 +82,12 @@ export function placeFirst(event: string): { url: string; body: Record<string, u
   return league && v ? [{ url: "/api/sports/places", body: { game: event, league, place: asSent(event, v), clock: clockOn(league, event) } }] : [];
 }
 /** As it goes to your account: with the last word on the couch's switch there, if it was ever turned. While that's off, nobody's told of it (server/sports/watching.ts). */
-const asSent = (event: string, v: Left | null) => ((just) => (v && just ? { ...v, just } : v))(lastWord(event));
+const asSent = (event: string, v: Left | null) => ((just) => v && { ...v, ...(just ? { just } : {}), ...(closed.has(event) ? { out: true } : {}) })(lastWord(event));
+/** The games closed by their own hand on this visit, till they're opened again: the last place sent for one says so, and your couch's pages stop having you on it (they had you there for
+ *  twenty minutes more, server/sports/watching.ts). */
+const closed = new Set<string>();
+export const leaveGame = (event: string) => void closed.add(event);
+export const comeIn = (event: string) => void closed.delete(event);
 /** Whether your account hasn't heard where you are: said, and it didn't get through, or nothing's come back for a while. */
 export const placeWaits = (event: string): boolean => Date.now() - (unsent.get(event)?.at ?? Infinity) > 3_000;
 const clockOn = (league: string, event: string): unknown => {
@@ -212,6 +219,7 @@ function bringPlaces() {
       for (const p of d?.places ?? []) {
         // (Just you on it there is just you here, and the couch back on there is on here, whichever of them has the newer place.)
         const { just, ...place } = p.place;
+        delete place.out;
         if (just) hearWord(p.game, just);
         const mine = all()[p.game];
         if (mine && mine.wall >= place.wall) continue;
