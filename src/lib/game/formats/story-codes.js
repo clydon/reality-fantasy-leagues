@@ -37,6 +37,9 @@ function makeOne({ item, rand = Math.random }) {
 const linkLine = (words, plain) => (plain ? '`THE ADDRESS` (as a line of code, not a link)' : `## [${words}](THE ADDRESS)`);
 const numbered = (rules) => rules.map((r, i) => `${i + 1}. ${r}`);
 
+/** One about the book the show's from: it's this episode set beside the book, which every other rule here keeps out. */
+const OF_BOOK = /\bthe book\b|\bchapter\b/i;
+const WITH_BOOK = 'The one thing you may use the book for: a question that says "the book" or "chapter" sets THIS episode beside it. Look for a page that compares the two. Say nothing about what comes later in the book.';
 /**
  * The question's whole text.
  *   show, season, episode   what to search for
@@ -49,6 +52,7 @@ function storyQuestion(book, o) {
   const [found, none] = [book.anchors.find((a) => a.who !== null), book.anchors.find((a) => a.who === null)];
   const [a, b = a] = book.questions;
   const byNumber = book.questions.some((q) => q.options);
+  const ofBook = book.questions.some((q) => OF_BOOK.test(q.text));
   const eg = (q, letter) => (q.options ? '1' : letter);
   return [
     `Search the web for ${o.show} season ${o.season}, episode ${o.episode}, and settle what some friends asked about it before they watched.`,
@@ -59,6 +63,7 @@ function storyQuestion(book, o) {
       "y = it happened, and a page says so. n = it didn't, and you can say what happened INSTEAD; or it's so big that every full recap would have it, and you read two that don't. u = you can't tell. A thing no page mentions is u, not n: recaps leave things out.",
       ...(byNumber ? ['A question that starts with Who is answered by number, from its own list: 3, or 3-7 where a page says it was both. 0 = nobody, and a page shows it. u = you can\'t tell.'] : []),
       `ONLY episode ${o.episode}. Pages often cover several episodes, or the book: something from any other one is not an answer, and telling the friends about it would spoil it for them.`,
+      ...(ofBook ? [WITH_BOOK] : []),
       'Never guess. u is a good answer.',
     ]),
     '',
@@ -89,6 +94,7 @@ function oneQuestion(book, o, at) {
     ...numbered([
       "SEARCH, and read whole pages. Look for this episode's transcript first, then its page on the show's own wiki, then full recaps. Do not answer from memory.",
       `ONLY episode ${o.episode}. A page can cover several episodes, or the book: something from any other one is not an answer.`,
+      ...(OF_BOOK.test(book.questions[0].text) ? [WITH_BOOK] : []),
       "YES when a page shows it happened. NO when it is something said out loud and the transcript leaves it out, or when a page says otherwise. A transcript can't show what is only seen (somebody eating, dropping or wearing something, who is in the background): unless a page describes it, you can't tell. Never guess.",
     ]),
     '',

@@ -7,7 +7,7 @@
 //   - one that's still open: Ada asks the couch, Rose is asked on Tonight, two agreeing settles it, the points follow; a tie waits on everybody else; nobody sure is nobody's;
 //   - one that's wrong: said so, asked, and put right;
 //   - the next episode opens with no results from anywhere, and the table adds up;
-//   - a game that asked for the book's too, from before, is asked what everybody is; and questions from before they'd choices of their own play out as they were asked;
+//   - a game that takes the book too has two of its five about the book as a whole, says so at the door, and nobody else is asked them; and questions from before they'd choices of their own play out as asked;
 //   - on a competition (--only=contest runs that alone): choices of its own, nobody named and a wall of faces everybody's on; what its results say is answered with nobody asking, follows them when they're
 //     put right, and whoever's name changed; what they don't say is the couch's (two at once, nobody at all) or ChatGPT's, by number; each worth what it says; a cliffhanger's few come first;
 //   - a game of one episode: waiting on its answers once it's been watched, nobody anywhere in it, not over; with them in, over, its reveal "3 of 5 right" and nothing of who went home, and
@@ -315,14 +315,19 @@ async function contest(pool, q) {
     // Ada said yes yes no yes no; it was yes yes no yes no: five. Rose yes no no no yes: two.
     check(g && row("Ada") === 5 && row("Rose") === 2, "the table: Ada 5, Rose 2", g ? { table: g.table?.map((x) => [x.name, x.total]) } : games);
 
-    // ---------- one that asked for the book's too, from before ----------
+    // ---------- the book too ----------
     const [was] = await q("SELECT s.id, s.from_book FROM shows s JOIN show_seasons ss ON ss.show_id = s.id WHERE ss.id = $1", [fx.seasonId]);
     const startIt = (who, spec, name) => as[who].call("POST", `${S}/start?couch=${fx.couchId}`, { spec, name, tell: false });
     await q("UPDATE shows SET from_book = true WHERE id = $1", [was.id]);
     const yes = await startIt("ada", { ...SPEC, ask: SPEC.ask.map((x) => ({ ...x, book: true })), span: { from: 2, to: null } }, "By the book");
     const L3 = yes.body.leagueId;
     const hersToo = (await page("ada", 2, L3)).body;
-    check(hersToo.items?.length === 5 && hersToo.book === false && hersToo.items.map((x) => x.question).join() === everybodys.join(), "it's asked what everybody is, and nothing says it's out of the book", hersToo);
+    const ofBook = (x) => /\bbook\b|\bchapter\b/.test(x.question);
+    check(hersToo.items?.length === 5 && hersToo.book === true && hersToo.items.filter(ofBook).length === 2 && !hersToo.items.some((x) => x.who), "two of its five are about the book as a whole, and it says it takes it", hersToo);
+    check(!(await page("ada", 2)).body.items.some(ofBook) && !(await page("lee", 2, L2)).body.items.some(ofBook), "and nobody else is asked about it");
+    const toJoin = await as.mo.call("GET", `/api/couches/${fx.couchId}/games`);
+    const list = (toJoin.body.games ?? (toJoin.body.seasons ?? []).flatMap((s) => s.games)) || [];
+    check(list.find((x) => x.leagueId === L3)?.book === true && !list.find((x) => x.leagueId === L)?.book, "whoever could come in is told so, and only there", list.map((x) => [x.name, x.book]));
     await q("UPDATE shows SET from_book = $2 WHERE id = $1", [was.id, was.from_book]);
 
     // ---------- one that was asked the old way: it plays out as it was asked ----------

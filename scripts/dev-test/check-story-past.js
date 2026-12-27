@@ -31,7 +31,7 @@ const check = (ok, what, detail = "") => {
       const { seasonId, users } = await fixture.up(pool, { aired: 8, contest, told: true });
       const q = (sql, more = []) => pool.query(sql, [seasonId, ...more]);
       await q("UPDATE show_follows SET seen_through = 3 WHERE season_id = $1");
-      const all = async () => ({ past: await pastThrough(seasonId, 3), five: await listFor(seasonId, 4), more: await listFor(seasonId, 4, 1), lead: await storyAhead({ id: users.ada }, seasonId) });
+      const all = async () => ({ past: await pastThrough(seasonId, 3), five: await listFor(seasonId, 4), more: await listFor(seasonId, 4, { skip: 1 }), book: await listFor(seasonId, 4, { book: true }), lead: await storyAhead({ id: users.ada }, seasonId) });
       // Everything there is to know: somebody new in Episode 5, and what the next two were asked and how that came out.
       await q("INSERT INTO season_cast (season_id, name, tribe_name, sort_order) VALUES ($1, 'Zed Later', 'Zeta', 0)");
       await q("INSERT INTO season_decisions (season_id, episode_number, kind, castaway_name, method, event_type, confidence, from_research, status, fact_status, decided_at) VALUES ($1, 5, 'event', 'Zed Later', '', 'advantagesGot', 'high', true, 'accepted', 'canonical', now())");
@@ -49,6 +49,7 @@ const check = (ok, what, detail = "") => {
       check(same(whole.past, cut.past), `${what}: what they go by is the same with everything after Episode 3 there and with it gone`, { whole: whole.past, cut: cut.past });
       check(whole.five.length === 5 && whole.five.every((x) => x.points > 0) && same(whole.five, cut.five), `${what}: the five, their shapes, every choice in its order and what each is worth: all the same`, { whole: whole.five, cut: cut.five });
       check(same(whole.more, cut.more), `${what}: and the ones somebody gets who asks for another`);
+      check(same(whole.book, cut.book) && whole.book.some((x) => /book|chapter/.test(x.question)), `${what}: and the ones a game with the book too gets`, whole.book);
       check(whole.lead?.question && same(whole.lead, cut.lead), `${what}: and the one its Games tab leads with`, { whole: whole.lead, cut: cut.lead });
       check(!/Zed|AHEAD/.test(JSON.stringify([whole.five, whole.more, whole.lead])), `${what}: nobody who hasn't been met yet is a choice in one, and nothing of what's ahead is in it`, whole.five);
       const people = whole.past.people.filter((x) => !x.gone);

@@ -32,6 +32,7 @@ const pc = (a, b) => `${Math.round((100 * a) / (b || 1))}%`;
   );
   const all = [], read = [], nights = [];
   let open = 0;
+  const yesNo = { results: 0, nudge: 0 };
   for (const r of rows)
     for (let n = 1; n < (r.last ?? 0); n++) {
       const past = await pastThrough(r.id, n - 1);
@@ -43,12 +44,15 @@ const pc = (a, b) => `${Math.round((100 * a) / (b || 1))}%`;
       for (const q of five) {
         const says = rightOf(q, night);
         const keys = (q.options ?? [{ key: "yes" }, { key: "no" }]).map((o) => o.key);
+        if (q.shape === "any") yesNo[q.about ? "results" : "nudge"]++;
         if (!says) open++;
         else all.push({ show: r.slug, season: r.id, shape: q.shape, first: says.right.includes(keys[0]), second: says.right.includes(keys[1]), of: keys.length, hit: says.right.length / keys.length, none: !says.right.length, points: q.points, at: keys.indexOf(says.right[0]) });
       }
       if (opt("read")) read.push({ show: r.slug, five });
     }
   console.log(`${rows.length} seasons, ${nights.length} episodes, ${nights.reduce((n, x) => n + x.five.length, 0)} questions; ${open} left for people to settle (${pc(open, all.length + open)})`);
+  const with_ = nights.filter((x) => x.five.some((q) => q.shape === "any" && !q.about)).length;
+  console.log(`yes or no: ${yesNo.results} from the results, never more than ${Math.max(0, ...nights.map((x) => x.five.filter((q) => q.shape === "any" && q.about).length))} an episode; ${yesNo.nudge} off the list for any show, in ${with_} of ${nights.length} episodes (nothing we keep says how those come out)`);
   const two = (xs) => xs.filter((x) => x.of === 2);
   const side = (xs, k) => pc(xs.filter((x) => x[k]).length, xs.length);
   const blind = (xs) => (xs.reduce((n, x) => n + x.hit * x.points, 0) / (xs.length || 1)).toFixed(2);

@@ -22,7 +22,6 @@ const { needPositions } = jiti("../src/lib/sports/your-way.ts");
 const NOT_SET = {
   // What the kind that's picked is, or what the server fills in.
   spec: "which version of the shape it's written in", preset: "the kind that was picked", part: "a part of one game: a watch along's own", "span.from.at": "filled in once data says when the stage starts", "span.to.at": "filled in once data says when the stage starts",
-  "ask[].book": "not offered any more: an episode's questions are the same for everyone, and none is out of a book",
   "get.by": "the kind that was picked", "score.roles.deal": "one value", "score.bounty.on": "one value",
   // A game in stages is picked as one; each stage has settings of its own.
   "stages[].id": "picked on the wall", "stages[].name": "picked on the wall", "stages[].game": "its own settings", "stages[].side": "picked on the wall", "stages[].alongside": "picked on the wall", "stages[].season": "picked on the wall",

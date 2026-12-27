@@ -150,10 +150,11 @@ test("a night of it, told: each its own question, in the past, the open ones amo
   ]);
   assert.equal(apart({ questions: [{ ...q, status: "open" }] }).questions.length, 1, "before it's closed, they're one");
 });
-test("the book's not among what it could have, even on a show that's from one", () => {
+test("the book's among what it could have, on a show that's from one alone", () => {
   const C = require("../src/lib/game/start-gallery/index.js");
   const { extrasOf } = jiti("../src/lib/game/game-levers.ts");
   const pg = (book) => C.pageFacts({ ctx: { ...CTX, book, couch: 3 }, pack: { cast: [] } }, { show: "Scrubs" });
   const spec = C.baseSpec(C.BASES.find((b) => b.id === "see"), { from: 1, to: null }, pg(true));
-  assert.deepEqual([extrasOf(C, spec, pg(true)).includes("book"), extrasOf(C, spec, pg(false)).includes("book")], [false, false]);
+  assert.deepEqual([extrasOf(C, spec, pg(true)).includes("book"), extrasOf(C, spec, pg(false)).includes("book")], [true, false]);
+  assert.equal(C.applyChange(spec, "book", pg(true)).ask[0].book, true);
 });

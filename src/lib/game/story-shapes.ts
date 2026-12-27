@@ -56,6 +56,8 @@ export interface Target {
   kind: "out" | "contest" | "in" | "event";
   /** It's on every episode, by the rules. */
   every: boolean;
+  /** What the show's own points make of it, the size of them: a big moment, or a small one. */
+  size?: number;
 }
 /** A season as our record has it through an episode: all any of this goes by. */
 export interface Past {
@@ -162,7 +164,9 @@ const faces = (who: Past["people"]): Option[] => who.map((x) => ({ key: x.id, la
 
 /**
  * The few the last episode left hanging, where its write-up says so in its last breath: "Luke and Josh were sent into a duel that ended on a cliffhanger". Two to six people, all still in, and only those
- * it's hanging over: whoever's still deciding, or accusing somebody, isn't one. Of nearly 2,000 write-ups it finds three, and nothing that wasn't.
+ * it's hanging over: whoever's still deciding, or accusing somebody, isn't one. Our recap question asks for that last sentence, in those
+ * words, where an episode ended so ("It ended with A, B and C up for murder.": server/episode-recaps.ts recapPrompt); of nearly 2,000 written before it did, three say it, and nothing that wasn't is found.
+ * With one of them down as gone already, it was settled in that episode after all: nobody's asked about, since the ones left would say who it was.
  */
 export function leftHanging(p: Past): Past["people"] {
   const last = [...p.nights].sort((x, y) => y.n - x.n)[0];
@@ -173,12 +177,13 @@ export function leftHanging(p: Past): Past["people"] {
   // Whoever it's said of: from where that part of the sentence starts, up to what's hanging over them; and whoever they're about to face.
   const before = end.slice(0, over.index).split(/, (?:and|but|while) |; |\bend(?:s|ed) (?:with|as|before) /).at(-1) ?? "";
   const after = /\b(?:face|take on)$/i.test(over[0]) ? end.slice(over.index + over[0].length) : "";
-  const few = everyNamed(`${before} ${after}`, p.people).map((i) => p.people[i]).filter((x) => !x.gone);
+  const few = everyNamed(`${before} ${after}`, p.people).map((i) => p.people[i]);
+  if (few.some((x) => x.gone)) return [];
   return few.length >= 2 && few.length <= 6 && few.length < inOf(p).length ? few : [];
 }
 const HANGS = /\bcliff-?hanger\b|\bto be continued\b|\bleft hanging\b|\b(?:episode|show|night|it) end(?:s|ed) (?:before|as|with)\b/i;
 const OVER =
-  /\b(?:(?:were|are|was|is) )?(?:(?:sent|put|placed|drawn|thrown) (?:in|into|up for|at risk)|up for (?:murder|banishment|elimination|eviction|the vote)|(?:at|on) (?:risk|the block|trial)|tied\b|left (?:waiting|hanging|facing)|facing (?:murder|banishment|elimination|eviction|each other)|still (?:battling|fighting|racing|waiting) (?:to (?:avoid|find out|learn|hear|stay)|for)|about to (?:find out|learn|hear|face|take on))/i;
+  /\b(?:(?:were|are|was|is) )?(?:(?:sent|put|placed|drawn|thrown) (?:in|into|up for|at risk)|up for (?:the )?(?:murder|banishment|elimination|eviction|vote|chop)\b|(?:at|on) (?:risk|the block|trial)|tied\b|left (?:waiting|hanging|facing)|facing (?:murder|banishment|elimination|eviction|each other)|still (?:battling|fighting|racing|waiting) (?:to (?:avoid|find out|learn|hear|stay)|for)|about to (?:find out|learn|hear|face|take on))/i;
 
 // ---------- which five ----------
 
@@ -186,11 +191,11 @@ const OVER =
 // that's certain any week, that you'd have to argue about, or that couldn't be asked of a small child's show and of a dark one. Each list's long enough that nothing in it comes round again within four
 // episodes, however many of it an episode takes: tests/story-shapes.test.js.
 
-/** Any show's, where there isn't enough the results would settle: up to five an episode. */
+/** Any show's: always one, and the rest where there isn't enough the results would settle, up to five an episode. */
 const ANY = [
   "Does somebody cry?", "Do two people fall out?", "Does somebody get bleeped?", "Do two people hug?", "Does somebody storm off?", "Does somebody fall over?", "Does an animal turn up?", "Does somebody sing?", "Do two people kiss?",
   "Does somebody break something?", "Does somebody get the giggles?", "Does somebody get hurt?", "Does somebody make a toast?", "Does it rain?", "Does somebody dance?", "Does somebody slam a door?", "Does somebody play a prank?",
-  "Do two people make up?", "Does somebody drop something?", "Does somebody scream?", "Does somebody fall asleep?", "Does somebody throw something?", "Does somebody do an impression?", "Does somebody get soaked?", "Is it somebody's birthday?",
+  "Do two people make up?", "Does somebody drop something?", "Does somebody scream?", "Does somebody fall asleep?", "Does somebody throw something?", "Does somebody do an impression?", "Does somebody get soaked?", "Does somebody talk with their mouth full?",
   "Does something catch fire?",
 ];
 /** A story's: two an episode of what a recap would say. */
@@ -207,6 +212,14 @@ const STORY_SMALL = [
 const STORY_WHO = ["Who gets hurt?", "Who saves somebody?", "Who gets in trouble?", "Who cries?", "Who falls over?", "Who gets shouted at?"];
 /** In its place, where there's nobody we've met to choose from yet. */
 const STORY_SPARE = ["Does somebody get in trouble?", "Does somebody save somebody?", "Does somebody get lost?", "Does somebody get shouted at?", "Does somebody play a prank?"];
+/**
+ * About the book as a whole, on a game that takes it too: two an episode of a story's, one of anything else's. Nobody's singled out in one, and none gives away what's in it. (The user asked for the book,
+ * 2026-12-26: it's their game's own choice, and it says so at the door.)
+ */
+const BOOK = [
+  "Does something happen that isn’t in the book?", "Does somebody say a line right out of the book?", "Does it leave out something from the book?", "Does it end where a chapter ends?", "Does somebody turn up who isn’t in the book?",
+  "Do things happen in another order than in the book?", "Does it skip a whole chapter?", "Does a whole scene come straight out of the book?", "Does it start where a chapter starts?", "Does it show something the book only mentions?",
+];
 /** `n` of a list from where this episode comes in it, round and round. */
 const turnOf = <T,>(xs: T[], from: number, n: number): T[] => Array.from({ length: Math.min(n, xs.length) }, (_, i) => xs[(((from + i) % xs.length) + xs.length) % xs.length]);
 const yesNo = (question: string, about: About | null, small = false): Asked => ({ shape: "any", question, options: null, about, points: 1, ...(small ? { small } : {}) });
@@ -233,11 +246,15 @@ function askedAs(p: Past, t: Target, turn: number, had: Set<string>): Asked | nu
   return ways.length ? ways[turn % ways.length]() : null;
 }
 
+/** Being named, chosen or put up for something: the show's paperwork, and nothing you'd nudge anybody about. */
+const PAPERWORK = /^(?:get (?:named|chosen|picked|selected|made|nominated|appointed)|be(?:come)?|name|receive multiple) /i;
 /**
- * An episode's five, for the episode after `past`. By the rules and its number: who leaves; two of what's won or who ends up where; two of what may or may not happen; each list taken up where the last
- * episode's left off. Somebody left hanging goes first, in place of who leaves. `skip`: how far on in the turn to start (somebody's asked for others).
+ * An episode's five, for the episode after `past`. By the rules and its number: who leaves; two of what's won or who ends up where; one that may or may not happen, out of the show's own results; and one to
+ * nudge somebody about, on every show. Each list's taken up where the last episode's left off. Somebody left hanging goes first, in place of who leaves. `skip`: how far on in the turn to start (somebody's
+ * asked for others). `book`: a game that takes the book too.
  */
-export function fiveOf(p: Past, n: number, most = 5, skip = 0): Asked[] {
+export function fiveOf(p: Past, n: number, { skip = 0, book = false }: { skip?: number; book?: boolean } = {}): Asked[] {
+  const most = 5;
   const at = n - 1 + skip * 3;
   const out: Asked[] = [];
   const put = (x: Asked | null) => {
@@ -245,10 +262,12 @@ export function fiveOf(p: Past, n: number, most = 5, skip = 0): Asked[] {
   };
   if (p.story) {
     const who = p.people.filter((x) => !x.gone);
-    turnOf(STORY, at * 2, 2).forEach((q) => put(yesNo(q, null)));
+    const each = book ? 1 : 2;
+    turnOf(STORY, at * 2, each).forEach((q) => put(yesNo(q, null)));
     if (who.length >= 3) put({ shape: "who", question: turnOf(STORY_WHO, at, 1)[0], options: faces(who.slice(0, 24)), about: null, points: pointsFor(Math.min(who.length, 24), 2) });
     else put(yesNo(turnOf(STORY_SPARE, at, 1)[0], null));
-    turnOf(STORY_SMALL, at * 2, 2).forEach((q) => put(yesNo(q, null, true)));
+    turnOf(STORY_SMALL, at * 2, each).forEach((q) => put(yesNo(q, null, true)));
+    if (book) turnOf(BOOK, at * 2, 2).forEach((q) => put(yesNo(q, null)));
     return out;
   }
   const leaves = p.targets.find((t) => t.kind === "out") ?? null;
@@ -260,24 +279,26 @@ export function fiveOf(p: Past, n: number, most = 5, skip = 0): Asked[] {
   // (Two walls of faces an episode at the most.)
   const had = () => new Set<string>(out.filter((x) => x.shape === "who").length > 1 ? ["who"] : []);
   turnOf(won, at * 2, won.length).forEach((t, i) => out.length < 3 && put(askedAs(p, t, at + i, had())));
-  // How many, of the two anybody'd ask it of: who leaves, and who gets votes. And whether it happens: only what has here, near enough even that it's anybody's guess.
-  const may: Asked[] = p.targets.flatMap((t) => {
-    if (t.kind === "out" || /^get votes\b/.test(t.does)) {
-      const many = howMany(p, t);
-      if (many || t.kind !== "out") return many ? [many] : [];
-    }
-    if ((t.kind === "contest" && t.every) || (t.every && t.kind === "in") || (t.kind !== "out" && !lately(p, t.id, 6))) return [];
-    // (Held against what happened, a thing comes round a little less than it has: MIDDLE is what comes out even.)
-    // (One that takes a line to say is a scorer's, not anybody's on a couch: "be named among the top looks without winning".)
-    if (Math.abs(rateOf(p, t.id) - MIDDLE) > 0.16 || t.does.length > 38) return [];
-    // (Something it only does now and then is "a" one: "Does somebody win a Reward challenge?")
-    return [yesNo(`Does somebody ${t.kind === "contest" ? t.does.replace(/ the /, " a ") : t.does}?`, { m: t.id })];
-  });
-  const fresh = may.filter((x) => !out.some((y) => y.about?.m === x.about!.m));
-  turnOf(fresh, at * 2, fresh.length).forEach((x) => out.length < 5 && put(x));
-  turnOf(won, at * 2, won.length).forEach((t, i) => put(askedAs(p, t, at + i + 1, had())));
-  // (How many, beside who: "Who goes home?" and "How many go home?". Never whether anybody does, beside who it is.)
-  for (const x of turnOf(may, at, may.length)) if (out.length < most && !out.some((y) => y.question === x.question || (y.about?.m === x.about?.m && x.shape === "any"))) out.push(x);
+  // The rest but one: whether something happens, by the results. Only what has here lately, near enough even that it's anybody's guess; and never two an episode, since they're what reads driest.
+  const last = most - (book ? 2 : 1);
+  const may = p.targets.filter(
+    (t) =>
+      // (Held against what happened, a thing comes round a little less than it has: MIDDLE is what comes out even. And one that takes a line to say is a scorer's, not anybody's on a couch.)
+      t.kind !== "out" && !(t.every && (t.kind === "contest" || t.kind === "in")) && lately(p, t.id, 6) && Math.abs(rateOf(p, t.id) - MIDDLE) <= 0.16 && t.does.length <= 38 && !PAPERWORK.test(t.does) && !/^get votes\b/.test(t.does) &&
+      !out.some((y) => y.about?.m === t.id)
+  );
+  // The ones the show's own points make the most of, in turn; a small one only where there's no big one.
+  const top = Math.max(0, ...may.map((t) => t.size ?? 0));
+  const big = may.filter((t) => (t.size ?? 0) >= top / 2);
+  // (Something it only does now and then is "a" one: "Does somebody win a Reward challenge?")
+  const [t] = turnOf(big, at, 1);
+  if (t && out.length < last) put(yesNo(`Does somebody ${t.kind === "contest" ? t.does.replace(/ the /, " a ") : t.does}?`, { m: t.id }));
+  // Else how many, of the two anybody'd ask it of: who gets votes, and who leaves (beside who it is, too). Else one more of what's won.
+  const many = p.targets.filter((x) => x.kind === "out" || /^get votes\b/.test(x.does)).flatMap((x) => howMany(p, x) ?? []);
+  for (const x of turnOf(many, at, many.length)) if (out.length < last) out.push(x);
+  turnOf(won, at * 2, won.length).forEach((x, i) => out.length < last && put(askedAs(p, x, at + i + 1, had())));
+  if (book) turnOf(BOOK, at, 1).forEach((q) => put(yesNo(q, null)));
+  // And always one to nudge somebody about: more of them where the results have too little to go on.
   turnOf(ANY, at * 5, ANY.length).forEach((q) => put(yesNo(q, null)));
   return out;
 }

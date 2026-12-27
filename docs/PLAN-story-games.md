@@ -67,7 +67,7 @@ counts as results having come: the game, whoever's mark it is and the reveal all
 | `story_sets` | our bot's getting an episode's answers: till when, and when it was last done |
 | `story_says` | what somebody who's seen it says they saw: the choice or choices it was, nobody, or not sure. One each |
 | `story_asks` | a game's own word on one: its people asked (who asked, when) and what they made of it, or what somebody's own ChatGPT said |
-| `shows.from_book` | whether the show's from a book, as TMDB's keywords have it (the daily listings job); nothing goes by it any more |
+| `shows.from_book` | whether the show's from a book, as TMDB's keywords have it (the daily listings job); only then can a game take the book too |
 
 A game's own word wins in that game; else the shared answer; else it's open. What comes home by somebody's own link is that game's word, and everybody's once two people's agree. A shared answer is ChatGPT's (ours or somebody's own), or everybody's once five people who saw it have said and two thirds agree.
 
@@ -88,7 +88,7 @@ A game's own word wins in that game; else the shared answer; else it's open. Wha
 | The game's page, the Games tab, Home | nobody's anywhere till something's in: "Answers to come", never "Tied 1st"; an episode with nothing in has a dash, never 0 |
 | One episode's game | the same, and it isn't over till its answers are in; then who won, in the reveal, under Ended with Ep 1, and on Home |
 
-**The book,** on a game that asked for it before (it isn't offered any more). "Book spoilers" stands on the game's own page, its page of questions, its line on the Games tab and in Settings; and wherever somebody could come into it (Join, its link, an invite) it says what that means: "Its questions can give away what's ahead in the book."
+**The book.** "Book spoilers" stands on the game's own page, its page of questions, its line on the Games tab and in Settings; and wherever somebody could come into it (Join, its link, an invite) it says what that means: "Its questions can give away what's ahead in the book."
 
 ## On every show
 
@@ -114,7 +114,9 @@ show's rules and the episode's number (`src/lib/game/story-shapes.ts` fiveOf), n
 | How many | "How many go home?" "How many get votes at Tribal Council?" Those two and no others, where it isn't nearly always the same | Three: nobody, one, two or more, around how many it usually is |
 | Does it happen | What comes up near half the time here, "Does somebody get a shield?" Where the results have too little: "Does somebody get the giggles?" | Yes and no |
 
-An episode's five: who leaves, two of what's won or who ends up where, then what may or may not happen; each list taken up where the last episode's left off. A story's: four yes or no's and one "who", of everybody who's been met. Never
+An episode's five: who leaves; two of what's won or who ends up where; one that may or may not happen, by the results; and always one to nudge somebody about. Each list's taken up where the last episode's left off. The one from the
+results is, of those near enough even, one the show's own points make the most of (a small moment only where there's no big one), and never being named, chosen, made or put up for something. There's never a second: where there's none, it's
+how many, or one more of what's won, and then the list again. A story's: four yes or no's and one "who", of everybody who's been met. Never
 a character by name.
 
 **The lists for any story and any show** are what you'd nudge somebody about: seen in a second, honestly in doubt, and never the plot ("used magic is fun, discovered a secret is not": the user, 2026-12-26). Nothing that's certain any week, nothing you'd argue
@@ -124,10 +126,12 @@ episodes. And never "do two or more people": nobody argues about that on a couch
 - **A choice can be more than one:** two went home, either's right. Or nobody. Somebody whose name's put right since is still who they were: a choice is kept by their row in the cast.
 - **They keep up while nobody's answered.** Whoever went home last time comes off the wall as soon as that's in. From the first answer on they stay as they are.
 - **What was asked the old way plays out as it was asked** (`shape` null): yes or no, a point each.
-- **The book:** not offered any more. There's nothing of a book's for these questions to have. A game that has it already is asked what everybody is.
+- **The book too,** for a game that asks for it, on a show that's from one: two of a story's five are about the book as a whole ("Does something happen that isn't in the book?", "Does it end where a chapter ends?"), one of anything else's. Nobody's
+  singled out in them and none gives away what's in it. The label and the warning at the door are as they were. The ask that settles them may set the episode beside the book, and only for those.
 
-**No AI writes any of it.** The cliffhanger's found in our own write-up by code: of nearly 2,000 write-ups it finds three, all of them real. Most write-ups don't say how an episode ended, so most cliffhangers will be missed, and the
-question's then of everybody. To find more, the ask that writes a recap could end with who's left hanging, if anybody is.
+**No AI writes any of it.** The cliffhanger's found in our own write-up by code. Of nearly 2,000 write-ups three said how the episode ended, all of them real; so since December 26 our recap question asks for it: where an episode ended before
+showing which of a few named people was going home, one last sentence says so, "It ended with A, B and C up for murder.", and where it didn't, nothing's said. Nothing already written is asked again. It's told as the rest of a write-up is, to
+whoever's seen that episode. Where one of the few is down as gone in that same episode, it's not asked: the ones left would say who. (Somebody's own ChatGPT writing one into a link isn't asked for that sentence yet: `answer-codes.js` STORY.)
 
 ### What it goes by
 
@@ -143,15 +147,16 @@ Measured on every season that's over in the database, 132 of them, 9,215 questio
 
 | Shape | Questions | Choices, on average | Worth | Always the first side / always the second | Came out nobody's | A blind guess gets |
 |---|---|---|---|---|---|---|
-| Team | 796 | 2.3 | 1 (89%), 2 (10%), 3 (1%) | 40% / 42% of 609 with two | 19% | 0.45 |
-| One of two kinds | 889 | 2 | 1 | 50% / 48% | 15% | 0.49 |
-| Who | 2,932 | 14.6 | 1 (2%), 2 (16%), 3 (33%), 5 (30%), 8 (19%) | | 14% | 0.45 |
+| Team | 744 | 2.3 | 1 (89%), 2 (10%), 3 (1%) | 41% / 43% of 562 with two | 18% | 0.46 |
+| One of two kinds | 832 | 2 | 1 | 51% / 48% | 14% | 0.50 |
+| Who | 2,864 | 14.5 | 1 (2%), 2 (16%), 3 (33%), 5 (30%), 8 (19%) | | 14% | 0.45 |
 | The few left hanging | 3 | 2 | 1 | too few to say | 0% | 0.67 |
-| How many | 994 | 3 | 2 | 31% / 38% / 24% for its three | 7% | 0.62 |
-| Does it happen | 1,027 | 2 | 1 | 47% yes / 53% no | | 0.50 |
+| How many | 827 | 3 | 2 | 33% / 36% / 24% for its three | 7% | 0.62 |
+| Does it happen, by the results | 679 | 2 | 1 | 45% yes / 55% no | | 0.50 |
+| Does it happen, off the list for any show | 3,266 | 2 | 1 | not known | | not known |
 
-Over every two-way one, always tapping the first side is right 46% of the time and always the second 49%. On a few shows it's further off, where the results record little: America's Got Talent comes out no 11 times in 13, and
-Big Brother 9 in 10. 28% of all of them are for people to settle, "Does somebody cry?" and its like, and how those come out isn't known.
+Over every two-way one our results settle, always tapping the first side is right 46% of the time and always the second 49%. On a few shows it's further off, where they record little: America's Got Talent comes out no nine times in 11, and
+Big Brother seven in 8. The list for any show is in every episode, and is 35% of all the questions: nothing we keep says how those come out, so whether they're even is only known once people have settled some. Worth measuring after a month.
 
 ### A guess never looks like a result
 

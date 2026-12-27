@@ -105,8 +105,9 @@ const laterOut = (s: Season, n: number) => s.over || s.aired > n;
 
 // ---------- an episode's five ----------
 
-/** An episode's questions, as the show's rules and its number have them (game/story-shapes.ts): the same every time, and the same whatever's come after. `skip`: others, for somebody who asked. */
-const fiveFor = async (seasonId: string, n: number, skip = 0): Promise<Asked[]> => fiveOf(await pastThrough(seasonId, n - 1), n, 5, skip);
+/** An episode's questions, as the show's rules and its number have them (game/story-shapes.ts): the same every time, and the same whatever's come after. `skip`: others, for somebody who asked. `book`:
+ *  a game that takes the book too. */
+const fiveFor = async (seasonId: string, n: number, o: { skip?: number; book?: boolean } = {}): Promise<Asked[]> => fiveOf(await pastThrough(seasonId, n - 1), n, o);
 /** Those, for a check of what they go by (scripts/dev-test/check-story-past.js) and of whether either answer's a habit (story-even.js). */
 export const listFor = fiveFor;
 
@@ -133,7 +134,7 @@ export async function ensureFive(seasonId: string, n: number, o: { book: boolean
   };
   const now = await there(pool);
   if (now.some((x) => x.fixed)) return;
-  const five = await fiveFor(seasonId, n);
+  const five = await fiveFor(seasonId, n, { book: o.book });
   const same = (rows: typeof now) => rows.length === five.length && rows.every((x, i) => x.question === five[i].question && (x.keys ?? "") === (five[i].options ?? []).map((k) => k.key).join("+"));
   if (same(now)) return;
   const put = await tx(async (client) => {
@@ -213,7 +214,7 @@ export async function swapOne(user: SessionUser, seasonId: string, leagueId: unk
     const { rows: used } = await client.query<{ question: string }>("SELECT question FROM story_questions WHERE season_id = $1 AND episode_number = $2 AND (league_id IS NULL OR league_id = $3)", [seasonId, q.n, h.game.leagueId]);
     const had = new Set(used.map((u) => u.question));
     let next: Asked | undefined;
-    for (let i = 1; i < 12 && !next; i++) next = (await fiveFor(seasonId, q.n, i)).find((x) => !had.has(x.question));
+    for (let i = 1; i < 12 && !next; i++) next = (await fiveFor(seasonId, q.n, { skip: i, book: withBook })).find((x) => !had.has(x.question));
     if (!next) throw new HttpError(409, "There isn't another to swap it for");
     const { rows: gone } = await client.query<{ position: number }>("UPDATE story_questions SET dropped_at = now() WHERE season_id = $1 AND episode_number = $2 AND league_id = $3 AND question = $4 AND dropped_at IS NULL RETURNING position", [seasonId, q.n, h.game.leagueId, q.question]);
     await client.query(ADD, added(seasonId, q.n, gone[0].position, next, { book: withBook, leagueId: h.game.leagueId, by: user.id }));
@@ -375,8 +376,7 @@ export async function storyPage(user: SessionUser, seasonId: string, leagueId: u
   return {
     leagueId: id, game: h.game.name, show: header?.name ?? "", art: header?.backdropUrl ?? header?.artUrl ?? null, title: seen ? (ep?.title ?? null) : null, still: seen ? (own.rows[0]?.still ?? null) : null, airAt: ep?.airAt ?? null,
     done: (given?.rows ?? []).filter((r) => all.length && all.every((t) => r.answer?.[t.id])).map((r) => r.player_id), saw,
-    // (Out of the book: only one from before the questions came round by the show's rules, which nobody writes any more.)
-    book: withBook && items.some((t) => t.shape === null), you: !h.readOnly, episode: n, moment: seen ? "after" : mark < n - 1 ? "behind" : "before", points: q.points, items,
+    book: withBook, you: !h.readOnly, episode: n, moment: seen ? "after" : mark < n - 1 ? "behind" : "before", points: q.points, items,
     people: (view?.people.length ? view.people : seatsOf(h)).map((p) => ({ playerId: p.playerId, userId: p.userId, name: p.name, you: p.you })),
     accounts: Object.fromEntries(accounts.map((a) => [a.id, a.name])),
     bot, getting: !!set.rows[0]?.getting, got: !!set.rows[0]?.got || items.some((t) => !!t.right), asked: !!set.rows[0]?.got,

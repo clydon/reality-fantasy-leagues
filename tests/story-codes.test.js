@@ -62,3 +62,11 @@ test("what it's told: why only where it's asked for, and only this episode", () 
   assert.match(all(false), /= Does Ann run\?/);
   assert.match(storyQuestion(makeSee({ items: [{ id: "a", text: "Does it rain?" }] , rand: seeded() }), { ...o, plain: true }), /as a line of code, not a link/);
 });
+test("one about the book may use the book, and only that one", () => {
+  const o = { show: "Zt", season: 1, episode: 4, origin: "https://x.test/r" };
+  const text = "Does it leave out something from the book?";
+  const all = (...items) => storyQuestion(makeSee({ items: items.map((t, i) => ({ id: `q${i}`, text: t })), rand: seeded() }), o);
+  assert.match(all("Does it rain?", text), /The one thing you may use the book for/);
+  assert.doesNotMatch(all("Does it rain?"), /The one thing you may use the book for/);
+  assert.match(storyQuestion(makeOne({ item: { id: "a", text }, rand: seeded() }), o), /The one thing you may use the book for/);
+});

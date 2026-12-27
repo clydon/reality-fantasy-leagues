@@ -2,6 +2,7 @@
 // then with that person's own guesses, the wall of faces, and the episode before's as it came out, on its page, on the Games tab and on Tonight.
 //
 //   BASE=http://localhost:<port> node scripts/dev-test/story-predict-shots.js --db=<a local copy> --who=<username> --show=<season id> --at=<the last episode they've seen> --out=<folder outside the repo> [--name=<what each picture starts with>] [--w=412 --h=760]
+//   ... --book                     the game takes the book too (the show counts as from one while it runs)
 //   ... --hang --out=<folder>      the same page on ZT Isle, a made-up show (story-fixture.js --contest, taken down after), whose Episode 4 ends with four people up for the vote
 //
 // The app on BASE reads the same copy. It holds real people's data, so the pictures stay out of the repo. The person's marks on the show and any game of theirs there are put aside while it runs and put
@@ -19,7 +20,8 @@ const arg = (k, d = "") => (process.argv.find((a) => a.startsWith(`--${k}=`)) ??
 const HANG = process.argv.includes("--hang");
 const OUT = path.resolve(arg("out", ".ui-atlas/stories/predictions"));
 const NAME = arg("name", HANG ? "hang" : "show");
-const SPEC = (from) => ({ spec: 1, span: { from, to: null }, get: { by: "none" }, score: { by: "answers" }, rank: { by: "total" }, ask: [{ id: "see", ask: "What happens next?", answer: "see", settle: { by: "see" }, asked: "each", closes: "start", points: 1 }] });
+const BOOK = process.argv.includes("--book");
+const SPEC = (from) => ({ spec: 1, span: { from, to: null }, get: { by: "none" }, score: { by: "answers" }, rank: { by: "total" }, ask: [{ id: "see", ask: "What happens next?", answer: "see", settle: { by: "see" }, asked: "each", closes: "start", points: 1, ...(BOOK ? { book: true } : {}) }] });
 const ANIMALS = ["bear", "beaver", "bison", "boar", "cat", "chick", "chicken", "cow", "dog", "fox"];
 
 (async () => {
@@ -40,6 +42,9 @@ const ANIMALS = ["bear", "beaver", "bison", "boar", "cat", "chick", "chicken", "
   const follows = await q("SELECT user_id, seen_through, keep_up, following FROM show_follows WHERE season_id = $1", [SHOW]);
   const aside = await q("UPDATE leagues l SET deleted_at = now() FROM shows s, show_seasons ss WHERE ss.id = $1 AND s.id = ss.show_id AND l.settings->>'showId' = s.slug AND l.settings->>'wikiSeason' = ss.season_number::text AND l.deleted_at IS NULL RETURNING l.id", [SHOW]);
   const kept = await q("UPDATE story_questions SET dropped_at = now() WHERE season_id = $1 AND dropped_at IS NULL RETURNING id", [SHOW]);
+  // (Whether the show's from a book is its listing's to say; here it is, for the run.)
+  const [was] = BOOK ? await q("SELECT s.id, s.from_book FROM shows s JOIN show_seasons ss ON ss.show_id = s.id WHERE ss.id = $1", [SHOW]) : [];
+  if (was) await q("UPDATE shows SET from_book = true WHERE id = $1", [was.id]);
   const tokens = [];
   const cookie = async (id) => {
     const token = crypto.randomBytes(24).toString("base64url");
@@ -178,6 +183,7 @@ const ANIMALS = ["bear", "beaver", "bison", "boar", "cat", "chick", "chicken", "
     }
   } finally {
     await b?.close?.().catch(() => {});
+    if (was) await q("UPDATE shows SET from_book = $2 WHERE id = $1", [was.id, was.from_book]);
     if (game) await q("DELETE FROM leagues WHERE id = $1", [game]);
     await q("DELETE FROM story_questions WHERE season_id = $1 AND dropped_at IS NULL", [SHOW]);
     await q("DELETE FROM story_sets WHERE season_id = $1", [SHOW]);

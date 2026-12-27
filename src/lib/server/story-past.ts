@@ -58,6 +58,7 @@ function targetsOf(book: CallBook): Target[] {
   const out: Target[] = [];
   if ((blocks.waysOut ?? []).some((w) => w.means === "out")) out.push({ id: "out", does: "go home", kind: "out", every: goingHomeEachEpisode(blocks) });
   const used = new Set<string>();
+  const size = (m: Moment) => Math.abs(Number(m.defaultPoints) || 0);
   const ins = insOf(book);
   for (const s of blocks.segments ?? []) {
     const every = s.often === "everyEpisode";
@@ -69,7 +70,7 @@ function targetsOf(book: CallBook): Target[] {
     if (won && does) {
       used.add(won.id);
       if (theirs) used.add(theirs.id);
-      out.push({ id: eventOf(book, won), ...(theirs ? { teamId: eventOf(book, theirs) } : {}), does, kind: "contest", every });
+      out.push({ id: eventOf(book, won), ...(theirs ? { teamId: eventOf(book, theirs) } : {}), does, kind: "contest", every, size: size(won) });
     }
     const being = ins.find((x) => x.segment === s.id);
     if (being) out.push({ id: being.id, does: being.does, kind: "in", every });
@@ -78,13 +79,13 @@ function targetsOf(book: CallBook): Target[] {
     const ends = risk && doesWhat(risk.label);
     if (risk && ends) {
       used.add(risk.id);
-      out.push({ id: eventOf(book, risk), does: ends, kind: "in", every });
+      out.push({ id: eventOf(book, risk), does: ends, kind: "in", every, size: size(risk) });
     }
   }
   for (const m of all) {
     const does = doesWhat(m.label);
     // ("Vote against the majority" is whether they all vote the same way, which anybody'd wonder. The rest of the small print's no question.)
-    if (does && !used.has(m.id) && !/^(?:win|come|end up)\b| and stay$/i.test(does) && (/^vote against the majority$/i.test(does) || !isSmallPrint(does)) && !(team && m.label.toLowerCase().startsWith(`${team} `))) out.push({ id: eventOf(book, m), does, kind: "event", every: false });
+    if (does && !used.has(m.id) && !/^(?:win|come|end up)\b| and stay$/i.test(does) && (/^vote against the majority$/i.test(does) || !isSmallPrint(does)) && !(team && m.label.toLowerCase().startsWith(`${team} `))) out.push({ id: eventOf(book, m), does, kind: "event", every: false, size: size(m) });
   }
   return out;
 }

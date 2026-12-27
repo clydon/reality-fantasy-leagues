@@ -80,6 +80,10 @@ test("the few left hanging, only where the last write-up ends on them; and then 
   assert.deepEqual([q.shape, q.question, q.options.map((o) => o.label), q.points], ["few", "Who goes home?", ["Dev", "Kim", "Lou", "Ivy"], 2]);
   assert.deepEqual(leftHanging(ends("Dev, Kim and Lou were up for banishment. Kim was voted out.")), [], "it was settled");
   assert.deepEqual(leftHanging(ends("The episode ended with Rose accusing Dev and Kim of lying.")), [], "nothing's hanging over them");
+  // In the words our recap question asks for (server/episode-recaps.ts), whatever they're up for; and nobody, once one of them's down as gone: the ones left would say who it was.
+  for (const what of ["murder", "banishment", "elimination", "eviction", "the vote"]) assert.equal(leftHanging(ends(`Kim won the reward. It ended with Dev, Lou and Ivy up for ${what}.`)).length, 3, what);
+  const said = "Kim won the reward. It ended with Dev, Lou and Ivy up for murder.";
+  assert.deepEqual(leftHanging(past({ people: NAMES.map((x, i) => person(x, i, i === 5 ? { gone: true } : {})), nights: [{ ...past().nights[0], words: said }] })), []);
   assert.deepEqual(leftHanging(past({ nights: [{ ...past().nights[0], words: four.nights[0].words }, { n: 2, words: "Dev went home.", whole: true, did: [] }] })), [], "only the last one's");
 });
 test("a story's: five, about nobody in particular, with one wall of faces", () => {
@@ -149,13 +153,38 @@ test("never who goes home and whether anybody does, in the same five", () => {
   }
 });
 test("how many: only of who leaves and who gets votes, with its choices, where it isn't nearly always the same; and never so many or more, yes or no", () => {
-  const nights = [[1, 1], [2, 0], [3, 1], [4, 2]].map(([n, k]) => ({ n, words: null, whole: true, did: [...(k ? [{ id: "out", who: Array.from({ length: k }, (_, i) => `Gone ${n}${i}`) }] : []), { id: "in:pit", who: ["Dev Marsh", "Kim Dale"].slice(0, 1 + (n % 2)) }] }));
+  const nights = [[1, 1], [2, 0], [3, 1], [4, 2]].map(([n, k]) => ({ n, words: null, whole: true, did: k ? [{ id: "out", who: Array.from({ length: k }, (_, i) => `Gone ${n}${i}`) }] : [] }));
   const all = Array.from({ length: 14 }, (_, i) => fiveOf(past({ nights, targets: TARGETS.slice(0, 1), sorts: [] }), i + 5)).flat();
   const many = all.filter((q) => q.shape === "many");
   assert.ok(many.length && many.every((q) => q.question === "How many go home?" && q.options.map((o) => o.label).join() === "Nobody,One,Two or more" && q.points === 2));
   assert.ok(!all.some((q) => /or more people/.test(q.question)));
   const always = fiveOf(past({ nights: [1, 2, 3, 4].map((n) => ({ n, words: null, whole: true, did: [{ id: "out", who: [`Gone ${n}`] }] })), targets: TARGETS.slice(0, 1) }), 5);
   assert.ok(!always.some((q) => q.shape === "many"), "one a week, every week");
+});
+/** Every other night each of these happened: near enough even. */
+const EVENTS = [["idol", "find an idol", 5], ["steal", "steal the flag", 4], ["cook", "burn the rice", 1], ["captain", "get named captain", 9], ["boss", "become the leader", 9], ["up", "get nominated for the Pit", 9], ["pick", "get chosen first", 9]];
+const evens = (events) => past({ targets: [...TARGETS.slice(0, 3), ...events.map(([id, does, size]) => ({ id, does, size, kind: "event", every: false }))], nights: [1, 2, 3, 4].map((n) => ({ n, words: null, whole: true, did: [{ id: "out", who: [`Gone ${n}`] }, { id: "won", who: ["Dev Marsh"] }, { id: "in:pit", who: ["Kim Dale"] }, ...(n % 2 ? [] : events.map(([id]) => ({ id, who: ["Ned Cole"] })))] })) });
+const yesNos = (five) => five.filter((q) => q.shape === "any");
+test("one yes or no from the results, by what the show's own points make the most of, and one to nudge somebody about, every episode", () => {
+  const seen = new Set();
+  for (let n = 5; n <= 16; n++) {
+    const two = yesNos(fiveOf(evens(EVENTS), n));
+    assert.deepEqual(two.map((q) => !!q.about), [true, false], two.map((q) => q.question).join(" / "));
+    seen.add(two[0].question);
+  }
+  assert.deepEqual([...seen].sort(), ["Does somebody find an idol?", "Does somebody steal the flag?"], "the big ones in turn; never the small one, nor being named, chosen, made or put up for something");
+  assert.equal(yesNos(fiveOf(evens(EVENTS.slice(2, 3)), 5))[0].question, "Does somebody burn the rice?", "a small one, where that's all there is");
+  assert.equal(yesNos(fiveOf(evens(EVENTS.slice(3)), 5)).filter((q) => q.about).length, 0);
+});
+test("the book too: about the book as a whole, one or two of the five, nobody singled out; and none without it", () => {
+  const story = past({ story: true, targets: [], sorts: [] });
+  const of = (p, n, book) => fiveOf(p, n, { book }).filter((q) => /\bbook\b|\bchapter\b/.test(q.question));
+  for (let n = 1; n <= 20; n++) {
+    assert.deepEqual([fiveOf(story, n, { book: true }).length, of(story, n, true).length, of(story, n, false).length], [5, 2, 0]);
+    assert.deepEqual([fiveOf(evens(EVENTS), n, { book: true }).length, of(evens(EVENTS), n, true).length, of(evens(EVENTS), n, false).length], [5, 1, 0]);
+    for (let k = 1; k <= 4; k++) for (const q of of(story, n + k, true)) assert.ok(!of(story, n, true).some((x) => x.question === q.question), "nor again within four episodes");
+    for (const q of of(story, n, true)) assert.ok(q.about === null && !story.people.some((x) => q.question.includes(x.called)));
+  }
 });
 test("nothing off the lists comes round again within four episodes", () => {
   for (const p of [past({ story: true, targets: [], sorts: [] }), past({ story: true, targets: [], sorts: [], people: [] }), past({ targets: [] })])

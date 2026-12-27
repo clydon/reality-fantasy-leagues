@@ -115,3 +115,17 @@ test("which episodes are asked for: around where people are, then the newest; a 
   // A sport stays its newest.
   assert.deepEqual(want({ marks: [1], sport: true }), [3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
 });
+
+test("a cliffhanger: asked for as one last sentence that names them all, and nothing where there wasn't one; the length and the headline's rules hold with it", () => {
+  const p = recapPrompt(plan("competition", "Episode"));
+  assert.match(p, /end its summary with one more sentence .*naming all of them: "It ended with A, B and C up for murder\."/);
+  assert.match(p, /If it didn't end that way, say nothing about it\./);
+  assert.ok(p.includes("Each summary is two or three plain sentences") && p.includes(`one line of ${HEADLINE_MAX} characters or fewer`));
+  assert.doesNotMatch(recapPrompt(plan("sport", "Game")), /It ended with/);
+  // The longest there's been is 534 characters, of 1,000: that one with six long names after it is kept whole.
+  const last = "It ended with Bartholomew Featherstonehaugh, Maximiliana Vandersluis, Christopher Montgomery-Smythe, Alexandria Papadopoulos, Wilhelmina Oberhausen and Theodore Kowalczyk up for banishment.";
+  const e = { number: 1, headline: "Patt blindsided, four left waiting", summary: `${"Somebody did something at length that evening. ".repeat(12).trim()} ${last}` };
+  assert.ok(e.summary.length > 700);
+  assert.ok(readRecaps(JSON.stringify({ episodes: [e] }), [1]).get(1).endsWith(last));
+  assert.equal(readHeadlines(JSON.stringify({ episodes: [e] }), [1]).get(1), e.headline);
+});

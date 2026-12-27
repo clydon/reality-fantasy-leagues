@@ -1662,10 +1662,9 @@ const CHANGES = [
       segment('hits', 'Each moment counts', 'score.hits', [['every', 'Every time'], ['pick', 'Once for each of yours'], ['objective', 'Once for you']], 'every', { read: (s) => (s.score && s.score.hits) || 'every', write: (s, v) => pathSet(clone(s), 'score.hits', v === 'every' ? undefined : v) }, true)],
   },
   {
-    // docs/PLAN-story-games.md: not offered any more. An episode's questions come round by the show's rules and name nobody we chose, so there's nothing of the book's for them to have. A game that asked
-    // for it keeps the word, to be put away.
+    // docs/PLAN-story-games.md: only on a show that's from one, and only for an episode's questions: one or two of the five are about the book as a whole. The game says so wherever it's shown.
     id: 'book', row: 'play', kinds: ['questions'], name: 'The book too', line: 'Questions out of the book. It can give things away', icon: 'book',
-    fits: (s) => fitsOr(asks(s).some((q) => q.answer === 'see' && q.book === true), 'Its questions are the same for everyone'),
+    fits: (s, pg) => fitsOr(asks(s).some((q) => q.answer === 'see') && !!(pg && pg.ctx && pg.ctx.book), 'This show isn\'t from a book'),
     on: (s) => asks(s).some((q) => q.answer === 'see' && q.book === true),
     apply: (s) => ({ ...s, ask: asks(s).map((q) => (q.answer === 'see' ? { ...q, book: true } : q)) }),
     off: (s) => ({ ...s, ask: asks(s).map((q) => { const { book, ...x } = q; void book; return x; }) }),
