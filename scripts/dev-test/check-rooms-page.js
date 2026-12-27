@@ -237,7 +237,7 @@ function liveGame(from, { toHalf = null, half = null, s = recorded(), teams = ()
     if (/\/scoreboard$/.test(u.pathname)) {
       const n = football.timeline(now()).filter((p) => !p.final);
       const last = n[n.length - 1];
-      return { season: { year: 2026 }, leagues: [{ calendar: [] }], events: [{ id: event, date: c.date, competitions: [{ status: { period: last?.period ?? 1, clock: 600, displayClock: last?.clock ?? "10:00", type: { name: "STATUS_IN_PROGRESS", state: "in", completed: false } }, broadcasts: [{ names: ["CBS"] }], situation: { lastPlay: { id: last?.id } }, competitors: c.competitors.map((x) => ({ homeAway: x.homeAway, score: String(last?.score[String(x.team.id)] ?? 0), team: { id: x.team.id, name: x.team.name ?? x.team.displayName.split(" ").pop(), color: x.team.color } })) }] }] };
+      return { season: { year: 2026 }, leagues: [{ calendar: [] }], events: [{ id: event, date: c.date, competitions: [{ status: { period: last?.period ?? 1, clock: 600, displayClock: last?.clock ?? "10:00", type: { name: "STATUS_IN_PROGRESS", state: "in", completed: false } }, broadcasts: [{ names: ["CBS"] }], situation: { lastPlay: { id: last?.id } }, competitors: c.competitors.map((x) => ({ homeAway: x.homeAway, score: String(last?.score[String(x.team.id)] ?? 0), team: { id: x.team.id, name: x.team.name ?? x.team.displayName.split(" ").pop(), color: x.team.color, abbreviation: x.team.abbreviation } })) }] }] };
     }
     return teams(u);
   };
@@ -278,7 +278,8 @@ RUN.door = async (T) => {
   ok((await p.locator("[data-code-box]").inputValue()) === "QQLL", "an O is a Q, an I is an L");
   // The address with the letters in it, in small ones.
   const g = await phone(T, { at: `/${code.toLowerCase()}`, ip: "10.2.0.2" });
-  ok(await there(g.p, `[data-found="${code}"]`), "gameyourshow.com/kqrm is the door with the letters in");
+  ok(await there(g.p, `[data-found="${code}"]`), "gameyourshow.com/kqrm is the way into that very room, whose it is and what's on");
+  ok(/Cowboys[^]*Rams[^]*Sam’s room, 2 here/i.test(await text(g.p, "[data-into]")) && !/Priya/.test(await text(g.p, "main")), "said before anything's asked", await text(g.p, "main"));
   await g.close();
   // The day's allowance gone, however Cloudflare says so; then no signal.
   for (const [how, go] of [["1027's page", (r) => r.fulfill({ status: 429, contentType: "text/html", body: "<h1>error code: 1027</h1>" })], ["an error of the room's", (r) => r.fulfill({ status: 500, body: "" })], ["nothing at all", (r) => r.abort()]]) {

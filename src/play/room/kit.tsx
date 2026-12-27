@@ -56,17 +56,19 @@ export function useSend(code: string, teams: string): { sent: boolean; send: () 
   };
   return { sent, send: () => void send() };
 }
-export function CodeSheet({ code, teams, open, onClose, hid, onHide }: { code: string; teams: string; open: boolean; onClose: () => void; hid: boolean; onHide: (x: boolean) => void }) {
+export function CodeSheet({ code, teams, open, onClose, hid, onHide }: { code: string; teams: string; open: boolean; onClose: () => void; hid: boolean; /** Covering them: a public one's are for anybody. */ onHide?: (x: boolean) => void }) {
   const { sent, send } = useSend(code, teams);
   return (
-    <Sheet open={open} onClose={onClose} title="Somebody late?" line="Go to gameyourshow.com/play and enter">
+    <Sheet open={open} onClose={onClose} title={onHide ? "Somebody late?" : "Bring somebody"} line="Go to gameyourshow.com/play and enter">
       <b data-code-large={hid ? "hidden" : code} className="type-score block tracking-[.02em]" style={{ lineHeight: 1 }}>
         <Fit max={104}>{hid ? "••••" : code}</Fit>
       </b>
       <div className="mt-3 flex gap-2.5">
-        <Btn data="cover" onClick={() => onHide(!hid)}>
-          {hid ? "Show the letters" : "Cover the letters"}
-        </Btn>
+        {onHide && (
+          <Btn data="cover" onClick={() => onHide(!hid)}>
+            {hid ? "Show the letters" : "Cover the letters"}
+          </Btn>
+        )}
         <Btn data="send-late" onClick={send}>
           {sent ? "Copied" : "Send them"}
         </Btn>

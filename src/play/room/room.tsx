@@ -66,7 +66,7 @@ const WONT: Partial<Record<No, string>> = {
 };
 const NAMES: Partial<Record<No, string>> = { "name-taken": "Somebody has that name", "name-host": "That’s too close to the host’s name", "name-word": "Try another name" };
 
-export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onParty }: { /** A public lobby that's over: another's found, and true if it is. */ onGone?: () => boolean; /** To a party of their own. */ onParty?: () => void; base: string; code: string; me: Me | null; onMe: (m: Me) => void; /** Back to the door. `left`: with these letters still in it, so a tap is back in. */ onDoor: (left?: string) => void; /** The room's game, played without it. */ onAlone: (event: string, mode: "live" | "back") => void }) {
+export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onParty, onLetters, was: prior }: { /** A public lobby's own letters, once it's said them. */ onLetters?: (letters: string) => void; /** The other room of this game they were in till they opened this one's letters: its letters, and the way back. */ was?: { letters?: string; go: () => void; stay: () => void } | null; /** A public lobby that's over: another's found, and true if it is. */ onGone?: () => boolean; /** To a party of their own. */ onParty?: () => void; base: string; code: string; me: Me | null; onMe: (m: Me) => void; /** Back to the door. `left`: with these letters still in it, so a tap is back in. */ onDoor: (left?: string) => void; /** The room's game, played without it. */ onAlone: (event: string, mode: "live" | "back") => void }) {
   const r = useRoom(base, code, me);
   const { link, game: g, now } = r;
   const s = link.s;
@@ -187,6 +187,12 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
   useEffect(() => {
     if (inside) writeRoom(code, { was: true });
   }, [inside, code]);
+  const its = open ? (m?.letters ?? null) : code;
+  useEffect(() => {
+    if (!inside || !open || !its) return;
+    writeRoom(code, { letters: its });
+    onLetters?.(its);
+  }, [inside, open, its, code, onLetters]);
   const teams = readRoom(code).game?.teams;
   // Over, or somebody's had the last place while this phone was on its way: there's another.
   const ended = !inside && (link.way === "over" || link.way === "none" || (link.no?.k === "join" && link.no.why === "full"));
@@ -268,6 +274,21 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
   else if (v?.came && about && at - (v.done ?? 0) < SHOWN_MS)
     card = <Note data={v.came === "out" ? "voted-out" : "voted-kept"}>{v.came === "out" ? <About id={v.who} off t={`${about.name}’s been removed`} s={v.yes ? `${v.yes} of ${v.of} said so. For the night` : "For the night"} /> : <About id={v.who} t={`${about.name} stays`} />}</Note>;
   else if (voteNo) card = <Note data="vote-no"><b className="type-head block">{voteNo === "vote-few" ? "There aren’t enough of you to ask" : voteNo === "vote-kept" ? "The vote was to keep them" : "There was one just now. Try again in a few minutes"}</b></Note>;
+  else if (prior)
+    card = (
+      <Note data="moved" urgent label="You’re in another room">
+        <b className="type-head block">You’re in {its ?? "another room"} now</b>
+        <span className="mt-0.5 block text-body-small text-muted-foreground">{prior.letters ? `You were in ${prior.letters}, another room for this game.` : "You were in another room for this game."}</span>
+        <div className="mt-3 flex gap-2.5">
+          <Btn data="moved-back" onClick={prior.go}>
+            {prior.letters ? `Back to ${prior.letters}` : "Go back to it"}
+          </Btn>
+          <Btn data="moved-stay" onClick={prior.stay}>
+            Stay here
+          </Btn>
+        </div>
+      </Note>
+    );
   // A round of trivia's on, or somebody's asked for another: what's below can wait, and two things aren't asked at once.
   else if (half?.on || half?.row?.want.length) card = null;
   else if (g && m.game.mode === "live" && !asked && !g.ended && at > (m.started ?? 0) + SETTLED_IN_MS)
@@ -399,7 +420,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
             onLeave={leave}
             room={{
               top: couchLine(),
-              code: open ? null : <Code code={code} hid={covered} onOpen={() => setLetters(true)} />,
+              code: its && <Code code={its} hid={covered} onOpen={() => setLetters(true)} />,
               behind: (
                 <button type="button" data-tv onClick={() => setBehind(true)} className="relative underline underline-offset-2 after:absolute after:-inset-x-2 after:-inset-y-3 after:content-['']">
                   {g.behind ? `${g.behind} s behind` : "Live"}
@@ -431,7 +452,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
         {!g && m.started != null && !r.ready && <Waiting away={r.away} teams={m.game.teams} onDoor={leave} />}
         {(!g || (m.started != null && at < m.started + 900)) && !g?.finished && (!m.started || at < m.started + 900) && (
           <div className={g ? "pointer-events-none absolute inset-0 z-40" : "absolute inset-0"}>
-            {open ? <OpenLobby onMe={() => setFacing(true)} read={read} r={r} who={[...inIt.filter((w) => w.id === s.me), ...inIt.filter((w) => w.id !== s.me)]} hidden={hidden} saying={saying} card={card} along={before && <AlongRow p={playable} />} onPeople={() => setLobbyList("people")} onOne={(w) => w.id !== s.me && setOne({ id: w.id })} onTalk={() => setLobbyList("talk")} onLeave={leave} /> : <Lobby onMe={() => setFacing(true)} read={read} elsewhere={elsewhere} along={before && <AlongLine p={playable} className="mb-2.5" />} r={r} who={[...inIt.filter((w) => w.id === s.me), ...inIt.filter((w) => w.id !== s.me)]} hidden={hidden} saying={saying} card={card} onPeople={() => setLobbyList("people")} onOne={(w) => w.id !== s.me && setOne({ id: w.id })} onTalk={() => setLobbyList("talk")} onLeave={leave} onEnd={end} onTv={m.game.mode === "live" && !asked ? (late) => (answered(), late && (writeRoom(code, { mine: { ...readRoom(code).mine, behind: LATE_S } }), link.send({ k: "behind", s: LATE_S }))) : null} />}
+            {open ? <OpenLobby letters={its} onLetters={() => setLetters(true)} onMe={() => setFacing(true)} read={read} r={r} who={[...inIt.filter((w) => w.id === s.me), ...inIt.filter((w) => w.id !== s.me)]} hidden={hidden} saying={saying} card={card} along={before && <AlongRow p={playable} />} onPeople={() => setLobbyList("people")} onOne={(w) => w.id !== s.me && setOne({ id: w.id })} onTalk={() => setLobbyList("talk")} onLeave={leave} /> : <Lobby onMe={() => setFacing(true)} read={read} elsewhere={elsewhere} along={before && <AlongLine p={playable} className="mb-2.5" />} r={r} who={[...inIt.filter((w) => w.id === s.me), ...inIt.filter((w) => w.id !== s.me)]} hidden={hidden} saying={saying} card={card} onPeople={() => setLobbyList("people")} onOne={(w) => w.id !== s.me && setOne({ id: w.id })} onTalk={() => setLobbyList("talk")} onLeave={leave} onEnd={end} onTv={m.game.mode === "live" && !asked ? (late) => (answered(), late && (writeRoom(code, { mine: { ...readRoom(code).mine, behind: LATE_S } }), link.send({ k: "behind", s: LATE_S }))) : null} />}
           </div>
         )}
         {link.way === "lost" && !g && (
@@ -446,9 +467,9 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone, onGone, onPart
             <TeamsSheet open={sheet2 === "teams"} n={numbers} g={g} box={r.box} behind={g.behind > 0} onClose={() => setSheet2(null)} />
             <YourNight open={sheet2 === "night"} g={g} now={now} colour={mine?.colour ?? "#f2804b"} onClose={() => setSheet2(null)} />
             <BehindSheet open={behind} onClose={() => setBehind(false)} g={g} />
-            {!open && <CodeSheet code={code} teams={gameLine(m.game.teams)} open={letters} onClose={() => setLetters(false)} hid={covered} onHide={setCovered} />}
           </>
         )}
+        {its && (g || open) && <CodeSheet code={its} teams={gameLine(m.game.teams)} open={letters} onClose={() => setLetters(false)} hid={covered} onHide={open ? undefined : setCovered} />}
         <Sheet open={lobbyList === "people"} onClose={() => setLobbyList(null)} title={`${inIt.length} here`} line={host ? "Tap someone for what they’ve said, or to remove them" : undefined}>
           <Everyone room={room} fresh={open ? [] : fresh} onOne={pick} onYou={m.started == null ? () => (setLobbyList(null), setFacing(true)) : undefined} onOutAll={host ? () => link.send({ k: "out", who: fresh.map((w) => w.id) }) : undefined} />
           {/* (A private one's are with the rest of what's its host's: Your private room.) */}

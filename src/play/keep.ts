@@ -133,6 +133,8 @@ export interface KeptRoom {
   matched?: boolean;
   /** A public lobby. */
   open?: boolean;
+  /** Its four letters, once it's said them: what its address is, and which one it is where a game has two. */
+  letters?: string;
   /** This phone started it: what its game's own link comes back to (`ownRoom`). */
   own?: boolean;
 }
@@ -150,11 +152,15 @@ export function lastRoom(now: number): string {
   const k = code ? read<KeptRoom>(`room:${code}`) : null;
   return k?.was && now - k.at < 5 * 3_600_000 ? code : "";
 }
-/** The public lobby this phone's in for a game: closed and opened again, it's the same one, with the same points. */
-export function lobbyFor(event: string, now: number): string {
-  const all = [...new Set([...held.keys(), ...(read<string[]>("rooms") ?? [])])];
-  return all.find((id) => ((k) => !!k?.open && !!k.was && k.game?.event === event && now - k.at < 8 * 3_600_000)(held.get(id) ?? read<KeptRoom>(`room:${id}`))) ?? "";
+/** The public lobbies this phone's been in tonight, the last one it was in first. */
+function lobbiesIn(now: number): [id: string, KeptRoom][] {
+  const all = [...new Set([...held.keys(), ...(read<string[]>("rooms") ?? [])])].flatMap((id): [string, KeptRoom][] => ((k) => (k?.open && k.was && now - k.at < 8 * 3_600_000 ? [[id, k]] : []))(held.get(id) ?? read<KeptRoom>(`room:${id}`)));
+  return all.sort((a, b) => b[1].at - a[1].at);
 }
+/** The public lobby this phone's in for a game: closed and opened again, it's the same one, with the same points. With two of them (a friend's letters), whichever it was in last. */
+export const lobbyFor = (event: string, now: number): string => lobbiesIn(now).find(([, k]) => k.game?.event === event)?.[0] ?? "";
+/** The one with these letters. */
+export const lobbyWith = (letters: string, now: number): string => lobbiesIn(now).find(([, k]) => k.letters === letters)?.[0] ?? "";
 /** The room of its own this phone has for a game that's on, so far as it knows: whether it's still open is the room's to say (room/start-this.tsx). */
 export function ownRoom(event: string, now: number): string {
   const all = [...new Set([...(read<string[]>("rooms") ?? []), ...held.keys()])];

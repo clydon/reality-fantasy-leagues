@@ -6,7 +6,7 @@ import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ChevronRight, X } from "lucide-react";
 import { hourOf, type Card } from "../board";
 import { Cells, LastNight, type Offer } from "../door";
-import { lobbyFor, wasIn, type Me } from "../keep";
+import { lobbyFor, lobbyWith, wasIn, type Me } from "../keep";
 import type { liveSaid } from "../live-said";
 import { MeRow } from "../me";
 import { RestGames } from "../open-door";
@@ -49,9 +49,14 @@ const WHY = {
   wait: ["Not so fast", "Try in a minute"],
   "full-day": ["Full for today", "Play alone below"],
   signal: ["No signal", "It looks again"],
+  over: ["That one’s over", "See what’s on"],
 } as const;
 /** The room these letters are, when there's one that lets this phone in. */
 const roomOf = (look: Look | null) => (look && "found" in look ? look.found : null);
+/** The public one they are. */
+const openOf = (look: Look | null) => (look && "open" in look && !look.open.over ? look.open : null);
+const wasInOpen = (letters: string) => !!lobbyWith(letters, Date.now());
+const whyOf = (look: Look | null) => (look && "why" in look ? look.why : look && "open" in look && look.open.over ? "over" : null);
 const shutOf = (look: Look | null) => ((f) => f?.door === "no" && !wasIn(f.code))(roomOf(look));
 
 /** Four letters: one field, drawn as four. What it found is said where the phones are (`Theirs`); what's wrong with it, here. */
@@ -59,12 +64,13 @@ export function Letters({ p, tall = 54 }: { p: DoorProps; tall?: number }) {
   const { code, onCode, look } = p;
   const [on, setOn] = useState(false);
   const box = useRef<HTMLInputElement>(null);
-  const why = look && "why" in look ? WHY[look.why] : null;
-  const bad = !!look && "why" in look && look.why === "none";
+  const is = whyOf(look);
+  const why = is ? WHY[is] : null;
+  const bad = is === "none";
   return (
     <div className="flex items-center gap-3">
       {/* (On a narrow phone the four letters, once they're in, have the whole line.) */}
-      <span role="status" data-found={look && "why" in look ? look.why : ""} className={`w-[118px] flex-none leading-[1.12] ${code.length === 4 && !why ? "max-[374px]:sr-only" : ""}`}>
+      <span role="status" data-found={is ?? ""} className={`w-[118px] flex-none leading-[1.12] ${code.length === 4 && !why ? "max-[374px]:sr-only" : ""}`}>
         <b className="block text-row font-bold">{why ? why[0] : "Got a code?"}</b>
         <span className="text-body-small text-white/85">{why ? why[1] : "Four letters"}</span>
       </span>
@@ -86,7 +92,7 @@ export function Letters({ p, tall = 54 }: { p: DoorProps; tall?: number }) {
           onKeyDown={(e) => {
             if (e.key !== "Enter") return;
             e.preventDefault();
-            if (roomOf(look) && !shutOf(look)) p.onJoin();
+            if (openOf(look) || (roomOf(look) && !shutOf(look))) p.onJoin();
           }}
           onFocus={() => setOn(true)}
           onBlur={() => setOn(false)}
@@ -112,10 +118,36 @@ export function Letters({ p, tall = 54 }: { p: DoorProps; tall?: number }) {
 export function Theirs({ p }: { p: DoorProps }) {
   const { look, me, here } = p;
   const found = roomOf(look);
+  const open = openOf(look);
   const shut = shutOf(look);
   return (
-    <div className="absolute inset-0 z-20 flex flex-col justify-end overflow-hidden bg-[#06080c] px-4 pb-4" data-found={found?.code} role="status">
-      {found ? (
+    <div className="absolute inset-0 z-20 flex flex-col justify-end overflow-hidden bg-[#06080c] px-4 pb-4" data-found={found?.code ?? open?.code} role="status">
+      {open ? (
+        <>
+          <span aria-hidden className="gl-fade absolute inset-0 block">
+            <Fields sides={open.game.teams.map((t) => ({ color: t[1] || null }))} lit="both" />
+          </span>
+          <div className="gl-in relative mb-4">
+            {open.faces.length > 0 && (
+              <span className="mb-2.5 flex gap-1">
+                {open.faces.slice(-5).map(([face, colour], i) => (
+                  <Face key={i} face={face} colour={colour} size={44} />
+                ))}
+              </span>
+            )}
+            <b className="type-title block leading-none">
+              <Fit max={46}>{open.game.teams.map((t) => t[0]).join(" at ")}</Fit>
+            </b>
+            <span className="mt-1.5 block text-row font-bold leading-tight">{open.here ? `Public, ${open.here} here` : "Public, nobody in it yet"}</span>
+          </div>
+          <div className="relative">
+            <MeRow me={me} onMe={p.onMe} />
+          </div>
+          <div className="relative mt-2">
+            <Bar onClick={p.onJoin} title="Join" data="join" line={wasInOpen(open.code) ? "Back to your place" : "Nothing to sign up for"} end={<ChevronRight className="size-7" strokeWidth={2.75} aria-hidden />} />
+          </div>
+        </>
+      ) : found ? (
         <>
           <span aria-hidden className="gl-fade absolute inset-0 block">
             <Fields sides={found.game.teams.map((t) => ({ color: t[1] || null }))} lit="both" />
@@ -146,7 +178,7 @@ export function Theirs({ p }: { p: DoorProps }) {
   );
 }
 /** Whether the letters have somebody, or are being asked about: the phones make way. */
-export const taken = (p: DoorProps) => p.code.length === 4 && !(p.look && "why" in p.look);
+export const taken = (p: DoorProps) => p.code.length === 4 && !whyOf(p.look);
 
 /** Whether it's a friend's Play that's the one thing to do: then nothing under it is as loud. */
 export const calls = (p: DoorProps) => taken(p) && !shutOf(p.look);
