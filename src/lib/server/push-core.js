@@ -44,7 +44,7 @@ const TYPE_IDS = new Set([
   "flagSettled", // How a result you flagged was settled.
   "resultsChanged", // When an episode's results change after its final results: what changed, and how your points moved.
   "researchDone", // As each episode's results come in, when you asked our bot to look them up.
-  "arrival", // Site admins alone (visits.ts): when somebody opens the site after an hour or more away. Never kept in the bell.
+  "arrival", // Site admins alone (visits.ts): when somebody opens the site after an hour or more away, makes an account (new-accounts.ts), or comes into the party game (party-came.ts). Never kept in the bell.
 ]);
 
 let configured = null; // null = not tried yet, true/false = result

@@ -46,7 +46,7 @@ const MOMENTS = [
     fixed: true,
   },
   // Site admins' alone (`admin`): its switch and its pushes reach nobody else (server/visits.ts).
-  { id: "arrivals", title: "Somebody's here", line: "When somebody opens the site after an hour or more away", types: ["arrival"], perShow: false, admin: true },
+  { id: "arrivals", title: "Somebody's here", line: "When somebody opens the site after an hour or more away, makes an account, or comes into the party game", types: ["arrival"], perShow: false, admin: true },
   { id: "chat", title: "Couch chat", line: "Every message, skip possible spoilers, or never", types: ["chat"], perShow: true },
 ];
 

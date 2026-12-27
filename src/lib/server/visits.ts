@@ -25,9 +25,9 @@ const on = () => process.env.ARRIVALS !== "off" && process.env.PREVIEW_SERVICE !
 const dev = (name: string, otherwise: number) => (process.env.NODE_ENV !== "production" && Number(process.env[name])) || otherwise;
 
 /** Arrivals this close to a first one are the one alert, grown. */
-const gatherFor = () => dev("ARRIVALS_GATHER_MS", 15 * 60_000);
+export const gatherFor = () => dev("ARRIVALS_GATHER_MS", 15 * 60_000);
 /** And it grows at most this often. */
-const growEvery = () => dev("ARRIVALS_GROW_MS", 60_000);
+export const growEvery = () => dev("ARRIVALS_GROW_MS", 60_000);
 /** After the answer, and the rest of the burst a page opens with. */
 const SETTLE_MS = 2000;
 /** A session made this lately is a sign-in, not somebody still signed in. */
@@ -264,20 +264,29 @@ const opens = (who: Arrived[]) => (who.length > 1 ? "/desk/people" : `/desk/pers
 async function tell(g: Gathering) {
   g.timer = null;
   g.sent = Date.now();
+  await tellAdmins(`here-${g.id}`, g.told, (reader, tz) => {
+    // Never about yourself.
+    const who = g.who.filter((a) => a.userId !== reader.userId);
+    return who.length ? { ...arrivalWords(who, tz), next: opens(who) } : null;
+  });
+}
+
+/** One alert to every site admin whose "Somebody's here" is on, grown quietly for whoever's had it (`told`). Never throws. The party game's come by here too (party-came.ts). */
+export async function tellAdmins(tag: string, told: Set<string>, words: (reader: PushReader, tz: string) => { title: string; body: string; next: string } | null): Promise<void> {
+  if (!on()) return;
   try {
     const { rows } = await pool.query(`SELECT id FROM "user" WHERE role = 'admin' AND banned IS NOT TRUE`);
     const ids = rows.map((r) => r.id as string);
-    const told = new Set(g.told);
+    const had = new Set(told);
     await sendPush(
       pool,
       ids,
       "arrival",
       (reader: PushReader) => {
-        // Never about yourself.
-        const who = g.who.filter((a) => a.userId !== reader.userId);
-        if (!who.length) return null;
-        g.told.add(reader.userId);
-        return { ...arrivalWords(who, reader.tz || "America/New_York"), next: opens(who), tag: `here-${g.id}`, quiet: told.has(reader.userId) };
+        const w = words(reader, reader.tz || "America/New_York");
+        if (!w) return null;
+        told.add(reader.userId);
+        return { ...w, tag, quiet: had.has(reader.userId) };
       },
       // Only a push: the timeline is what's kept.
       { bell: false }

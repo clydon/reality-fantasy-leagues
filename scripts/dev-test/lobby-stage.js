@@ -9,6 +9,7 @@
 //   p.s (what it's been told, put together by the page's own link.ts)   p.send({ k: "say", x: "Hi" })   p.drop()   await p.back()   p.leave()
 //   await c.on(60_000)          a minute goes by, with everything that comes due in it
 //   await c.door()              what /play's told            await c.ask("/seat", { ip, body })     anything else of the Worker's
+//   c.told                      what our own server's been told of who's come in: [{ came: [...], key, text }]; c.answer = async () => ... is how it answers
 //   c.sleep()                   every object that could be put away is: it's made again from what it wrote and nothing else
 //   c.env.ROOMS.all.get("KQRM").asked      how often each of an object's own ways in has been used ({ fetch, said, ... }): what woke it, but for its own phones
 //   c.took()                    { req, rows, ms }: requests, rows written and time awake, all objects together
@@ -32,7 +33,7 @@ const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, ".
 const worker = jiti(path.join(own, "worker.ts"));
 const { told } = jiti("../../src/play/room/link.ts");
 const NOTHING = { me: null, you: null, who: [], calls: [], lines: [], meta: null, on: {}, vote: null, quiz: null, asks: [], undo: null };
-const real = { now: Date.now, setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout, Response: globalThis.Response, digest: crypto.subtle.digest };
+const real = { now: Date.now, fetch: globalThis.fetch, setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout, Response: globalThis.Response, digest: crypto.subtle.digest };
 const settle = async () => {
   for (let i = 0; i < 6; i++) await new Promise((r) => setImmediate(r));
 };
@@ -185,9 +186,13 @@ function stage(vars = {}, { now = Date.parse("2027-01-10T18:00:00Z"), code = own
     Object.defineProperty(p, "here", { get: () => p.s.who.filter((w) => !w.out && w.line !== "left").length });
     return p;
   };
+  // Our own server, as the rooms tell it somebody's come in (lobbies.ts `came`): it hears, and answers as c.answer does. Nothing else a room asks for goes anywhere near a network.
+  c.told = [];
+  c.answer = async () => new real.Response("{}");
+  globalThis.fetch = async (url, o) => (String(url).startsWith(PAGE) ? (c.told.push({ url: String(url), key: o.headers.authorization, text: o.body, ...JSON.parse(o.body) }), c.answer()) : real.fetch(url, o));
   c.close = () => {
     Date.now = real.now;
-    Object.assign(globalThis, { setTimeout: real.setTimeout, clearTimeout: real.clearTimeout, Response: real.Response });
+    Object.assign(globalThis, { fetch: real.fetch, setTimeout: real.setTimeout, clearTimeout: real.clearTimeout, Response: real.Response });
     crypto.subtle.digest = real.digest;
   };
   return c;
