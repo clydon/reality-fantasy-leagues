@@ -67,14 +67,15 @@ const SAYS = ["here we go", "no way", "called it", "run the ball!!", "that was a
         asked.set(x, Date.now());
         p.send({ k: "say", x });
       }, 60_000 / (n * 0.2));
-      for (let i = 0; i < 120 && !done; i++) {
+      for (let i = 0; i < 330 && !done; i++) {
         await wait(1_000);
         if (!named || asked.has(named.body.id)) continue;
         asked.set(named.body.id, Date.now());
         for (const p of all.slice(0, Math.ceil(n / 5))) p.send(named);
         all.forEach((p, k) => setTimeout(() => p.send({ k: "a", q: named.body.id, a: Object.keys(named.body.odds)[k % 2], b: [10, 20, 40][k % 3] }), 1_500 + Math.random() * 14_000));
         await there(s.p, "[data-ask]", 10_000);
-        await wait(9_000);
+        await wait(24_000);
+        done = true;
         if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true }), await s.p.screenshot({ path: path.join(SHOTS, `size-${n}.png`) });
       }
       clearInterval(talk);
