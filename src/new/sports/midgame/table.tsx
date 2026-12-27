@@ -129,9 +129,10 @@ const Theirs = ({ x, s, bet = null }: { x: Person; s: number; bet?: number | nul
 };
 
 /** Where the k-th of `of` stands on a side: up to four large; more, smaller and in two rows; never past its end. `four`: beside the answer, from the far end. */
-function placed(k: number, of: number, four: boolean, tight: boolean): { s: number; style: CSSProperties } {
+function placed(k: number, of: number, four: boolean, tight: boolean, bare: boolean): { s: number; style: CSSProperties } {
   const put = (s: number, k: number, of: number, step: number, bottom: number): { s: number; style: CSSProperties } => ({ s, style: { width: s, height: s, bottom, [four ? "right" : "left"]: of < 2 ? 0 : `min(${k * step}px, calc((100% - ${s}px) * ${(k / (of - 1)).toFixed(4)}))` } });
-  if (four) return put(tight ? 28 : 32, k, of, 25, 4 + (k % 2) * 4);
+  // (With no numbers there's only the name over it, and a long one has its whole line.)
+  if (four) return bare ? put(28, k, of, 23, 0) : put(tight ? 28 : 32, k, of, 25, 4 + (k % 2) * 4);
   if (of <= 4) return put(tight ? 36 : 44, k, of, tight ? 33 : 40, 4 + (k % 2 ? 0 : 3));
   const per = Math.ceil(of / 2);
   const row = k < per ? 0 : 1;
@@ -349,7 +350,7 @@ function Side({ a, i, p, four, tight, crowd, here, mine, open, win }: { a: Table
           {a.n}
         </b>
       )}
-      {p.bet == null && !open && !crowd && !(t && a.n != null) && (
+      {p.bet == null && !open && !four && !crowd && !(t && a.n != null) && (
         <b aria-hidden data-side-count={here.length} className={`type-num tb-in absolute top-2 text-num-lead leading-none ${flip ? "right-3" : "right-5"}`}>
           {here.length}
         </b>
@@ -359,7 +360,7 @@ function Side({ a, i, p, four, tight, crowd, here, mine, open, win }: { a: Table
           <Piles here={here} tight={tight || four} told={!!t} />
         ) : (
           here.map((x, k) => {
-            const at = placed(k, here.length, four, tight);
+            const at = placed(k, here.length, four, tight, p.bet == null);
             return (
               <span key={`${x.who}${x.you ? x.bet : ""}`} data-chip-of={x.who} data-chip-you={x.you || undefined} data-chip-on={x.you && x.bet ? x.bet : undefined} data-bet-of={x.name} data-bet={x.bet ?? 0} data-to={a.value} className="absolute block" style={{ ...at.style, zIndex: x.you ? 20 : k + 1 }}>
                 <i className="absolute block rounded-[50%] bg-black/45" style={{ inset: "66% 0 -14% 0" }} />

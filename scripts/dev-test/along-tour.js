@@ -355,7 +355,7 @@ async function show() {
       if (id) {
         const on = `${S}/calls/${id}?couch=${w.couchId}`;
         const alex = await api({ user: "zt_nd_alex", pass: PASS, headers });
-        const said = [await riley.call("POST", on, { end: true }), (await wait(5000), await riley.call("POST", on, { said: "Jo", at: await clock() })), await alex.call("POST", on, { said: "Nobody at all", at: await clock() })];
+        const said = [await riley.call("POST", on, { end: true }), (await wait(14000), await riley.call("POST", on, { said: "Jo", at: await clock() })), await alex.call("POST", on, { said: "Nobody at all", at: await clock() })];
         console.log("  ended, then two answers:", said.map((x) => `${x.status}${x.status === 200 ? "" : ` ${JSON.stringify(x.body).slice(0, 120)}`}`).join(", "));
         await wait(9000);
         await step("9c-two-answers", () => p.locator("[data-talk]").getByText("Who cries first tonight?").last().click({ timeout: 6000 }));
