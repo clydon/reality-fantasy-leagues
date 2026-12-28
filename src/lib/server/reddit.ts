@@ -203,9 +203,10 @@ function trimmed(t: RedditThread, list: Listing<Comment> | undefined): RedditCom
 }
 
 /**
- * Kept for whoever watches later (migration 0461): the thread, and each comment read (its score as of this read). Now and then the
- * rows older than 3 days go (nobody watches a game or an episode much past 48 hours: the user). Never in the way of the read: a failure
- * here is only logged.
+ * Kept for whoever watches later (migration 0461): the thread, and each comment read (its score as of this read). The rows older than two
+ * days go, now and then as threads are read and every day with the listings job (tv-listings.ts), so none is here longer whoever's watching
+ * (nobody watches a game or an episode much past 48 hours: the user; and it's as long as we've told Reddit, December 28, 2026). Never in
+ * the way of the read: a failure here is only logged.
  */
 async function keep(t: RedditThread, list: RedditComment[]): Promise<void> {
   try {
@@ -217,7 +218,9 @@ async function keep(t: RedditThread, list: RedditComment[]): Promise<void> {
   }
 }
 
-const clearOld = async () => (Math.random() < 0.02 ? void (await pool.query("DELETE FROM reddit_threads WHERE created_at < now() - interval '3 days'")) : undefined);
+/** The daily job's, and one read in fifty's. */
+export const clearOldThreads = async (): Promise<void> => void (await pool.query("DELETE FROM reddit_threads WHERE created_at < now() - interval '2 days'"));
+const clearOld = async () => (Math.random() < 0.02 ? clearOldThreads() : undefined);
 
 async function keepComments(db: Pick<typeof pool, "query">, t: RedditThread, list: RedditComment[]): Promise<void> {
   if (!list.length) return;

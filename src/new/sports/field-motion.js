@@ -248,7 +248,33 @@ export function compile(p, game) {
     const m = new RegExp(`(${NM}) pass (?:incomplete )?(short|deep) (left|middle|right)(?: (?:to|intended for) (${NM}))?`).exec(text);
     const name = m?.[1], deep = m?.[2] === "deep", side = m?.[3] ?? "middle", target = m?.[4];
     const f = lane(SIDE[side]);
-    if (kind === "pass") {
+    // Caught, and thrown back to somebody else who ran on with it ("... to SF 20 for 2 yards. Lateral to D.Samuel for 80 yards, TOUCHDOWN."): each has his own yards in ESPN's words, and the play's are all
+    // of them. (It said 2 yards, and drew an 82-yard throw.)
+    const thrownOn = kind === "pass" ? [...text.matchAll(new RegExp(`Lateral to (${NM})[^.]*? for (-?\\d+) yards?`, "g"))] : [];
+    if (thrownOn.length) {
+      const own = p.statYardage ?? 0, yards = own + thrownOn.reduce((n, x) => n + Number(x[2]), 0), runner = thrownOn.at(-1)[1];
+      const endAt = td ? into(off) : endYl(p.end) ?? los + fwd * yards;
+      const caught = { yl: los + fwd * own, f }, back = { yl: caught.yl - fwd * 2, f: lerp(f, 0.5, 0.55) };
+      const l = throwTo({ name, to: caught, deep });
+      c.actor("wr", off.id, last(target), caught, lerp(l.t0, l.t1, 0.55));
+      c.e("ring", { t: l.t1, p: caught, soft: true }).wait(120);
+      const toss = c.leg(300, line(caught, back), { h: arc(5), trail: { kind: "dashed" } });
+      c.actor("lat", off.id, last(runner), back, lerp(toss.t0, toss.t1, 0.4));
+      const far = Math.abs(endAt - back.yl);
+      const r = c.leg(clamp(300 + far * 17, 400, 1700), spline([back, { yl: lerp(back.yl, endAt, 0.5), f: 0.32 }, { yl: endAt, f: 0.4 }]), { ease: E.lin, trail: { kind: "solid", team: off.id }, carrier: "lat" });
+      // (Three of them: by surname, so the line's whole on a narrow phone.)
+      const by = [name, target, runner].map((x) => last(x)).join(" \u2192 ");
+      if (td) {
+        land(lerp(r.t0, r.t1, clamp(Math.abs(atkGoal - back.yl) / (far || 1), 0, 1)), atkGoal);
+        c.e("flood", { t: ctx.land, team: off.id });
+        c.e("caption", { t: ctx.land + 120, hold: 1700, text: "Touchdown", team: off.id });
+        R("Touchdown", `${by} \u00b7 ${yards} yds`);
+      } else {
+        land(r.t1, endAt);
+        c.e("yards", { t: r.t1, text: yards > 0 ? `+${yards}` : yards < 0 ? `\u2212${-yards}` : "No gain" });
+        R(yards > 0 ? `Pass +${yards}` : yards < 0 ? `Pass \u2212${-yards}` : "Pass \u00b7 no gain", by);
+      }
+    } else if (kind === "pass") {
       const yards = p.statYardage ?? 0;
       const endAt = td ? into(off) : endYl(p.end) ?? los + fwd * yards;
       const yac = p.yardsAfterCatch ?? (deep ? 4 : 3);
