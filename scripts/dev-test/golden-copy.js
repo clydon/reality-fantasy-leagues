@@ -35,7 +35,7 @@ const opt = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || "").
     });
     const { rows } = await pool.query("SELECT id, state FROM leagues WHERE deleted_at IS NULL AND slug NOT LIKE 'zt%' ORDER BY id");
     /** --any-order: the lists of people below are the same in another order (a release that changes how they're listed, and has to have changed nothing else: a table's order, or a draft's, still counts). */
-    const LISTS = ["cast", "available", "held", "winners"];
+    const LISTS = ["cast", "available", "held", "winners", "left", "members"];
     const byId = (x) => (Array.isArray(x) ? x.map(byId) : x && typeof x === "object" ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, LISTS.includes(k) && Array.isArray(v) ? v.map(byId).sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1)) : byId(v)])) : x);
     let reads = 0;
     let games = 0;
