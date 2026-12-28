@@ -1,6 +1,6 @@
 // Dev-only: a show's public lobbies, walked into and played to the end by phones with no account, through the app's own routes with no server and no browser (docs/PLAN-lobbies.md; src/lib/server/show-lobbies.ts).
 //
-//   node scripts/dev-test/lobby-play.js [--play=survivor:48:3,the-challenge:40:6,the-traitors-2:3:5,hell-s-kitchen:25:3] [--only=play,private,seats,guest,others,share,friends,live,lines] [--show] [--keep]
+//   node scripts/dev-test/lobby-play.js [--play=survivor:48:3,the-challenge:40:6,the-traitors-2:3:5,hell-s-kitchen:25:3] [--only=play,private,seats,guest,others,share,keep,friends,live,lines] [--show] [--keep]
 //
 //   play      on each finished episode, every game on it: three phones join, pick, start and finish. What each got is held against THE SAME PICKS IN A REAL GAME made at Start a game and revealed (Pick 3 and
 //             the Elimination pool), or against who the results say it was (What happens next?). A kind isn't open until this passes on three shows
@@ -9,6 +9,7 @@
 //   guest     what somebody who's only walked in can't do; what's counted apart; the admin's one quiet alert; cleared after thirty days, and never with somebody who came back in it
 //   others    everybody who's here already: Home, a show's own page and their marks, the same before and after
 //   share     twenty people in, over three lobbies: how many of them each did better than, by another count
+//   keep      a guest's account made theirs: a username and a password on it, everything they'd played still there, and it signs in anywhere
 //   friends   a private one: made and walked into by four letters with no account, by the names they give; no bots, in none of the public counts; twenty-five and no more; somebody taken out, and the letters new
 //   live      an episode still to air: shut as it airs, and nothing said of how it went till it's in
 //
@@ -24,7 +25,7 @@ process.env.ARRIVALS_GROW_MS = "50";
 const crypto = require("crypto");
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);
 const has = (k) => process.argv.includes(`--${k}`);
-const only = arg("only", "play,private,seats,guest,others,share,friends,live,lines").split(",");
+const only = arg("only", "play,private,seats,guest,others,share,keep,friends,live,lines").split(",");
 const EPISODES = arg("play", "survivor:48:3,the-challenge:40:6,the-traitors-2:3:5,hell-s-kitchen:25:3").split(",").map((x) => ((p) => ({ slug: p[0], number: p[1], n: Number(p[2]) }))(x.split(":")));
 const log = console.log;
 console.log = (...a) => (/^\[/.test(String(a[0])) ? undefined : log(...a));
@@ -458,6 +459,35 @@ const cents = (n) => Math.round(n * 100) / 100;
       forgetBoards();
       const [right, wrong] = [(await pot[0].ask("GET", `/api/lobbies/${pot[0].lobby}`)).json.results, (await pot[19].ask("GET", `/api/lobbies/${pot[19].lobby}`)).json.results];
       say(right.better === 79 && wrong.better === 0, "five of twenty right in the pool: better than fifteen of the other nineteen", [right.better, wrong.better]);
+    }
+
+    // ---------- kept ----------
+    if (only.includes("keep")) {
+      const p = phone();
+      const j = await p.join(S1, first.n, "few");
+      const L = `/api/lobbies/${j.json.lobby}`;
+      const l = (await p.ask("GET", L)).json;
+      await p.ask("POST", L, { do: "pick", picks: { people: l.people.slice(0, 3).map((x) => x.id) } });
+      const was = (await p.ask("POST", L, { do: "done" })).json;
+      const id = await whoIs(p);
+      const [name, pass] = [`kept${crypto.randomInt(1e9)}`, "zt-a-good-one"];
+      const keep = (body) => p.ask("POST", "/api/lobbies/keep", body);
+      const short = await keep({ username: name, password: "short" });
+      const taken = await keep({ username: "zt_lob_sam", password: pass });
+      const rude = await keep({ username: "hitler", password: pass });
+      say(short.status === 400 && short.json.field === "password" && taken.status === 409 && taken.json.field === "username" && rude.status === 400 && rude.json.field === "username", "a short password, a name that's taken and one that won't do: each a no, and which box", [short.json, taken.json, rude.json]);
+      say((await p.ask("POST", "/api/me/shows", {})).json.why === "account", "and it's a guest's still");
+      const kept = await keep({ username: name, password: pass });
+      say(kept.status === 200 && kept.json.username === name && (await keep({ username: name, password: pass })).status === 200, "kept; the same tap again is no harm", kept.text);
+      const now = (await p.ask("GET", L)).json;
+      say(was.you.guest === true && now.you.guest === false && JSON.stringify(now.results) === JSON.stringify(was.results) && now.who.find((w) => w.you).name === was.who.find((w) => w.you).name, "still signed in, and its points, place and picks are as they were; strangers there still know them by the name we dealt");
+      const there = phone();
+      there.cookie = (await app.load("src/lib/auth.ts").auth.api.signInUsername({ body: { username: name, password: pass }, asResponse: true })).headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+      say((await there.ask("GET", "/api/lobbies?mine=1")).json.lobbies?.[0]?.points === was.results.points, "on another phone, with the password: the same score");
+      const row = (await q("SELECT way, (SELECT count(*)::int FROM session WHERE \"userId\" = $1) AS n FROM new_accounts WHERE user_id = $1", [id]))[0];
+      say(row.way === "password" && (await p.ask("POST", "/api/me/shows", {})).json?.why !== "account", "it's an account like any other, and told of as one", row);
+      say((await sam.ask("POST", "/api/lobbies/keep", { username: "zt_other", password: pass })).json.why === "account", "somebody with an account hasn't one to keep");
+      await q(`DELETE FROM "user" WHERE id = $1`, [id]);
     }
 
     // ---------- friends' own ----------

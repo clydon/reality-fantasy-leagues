@@ -608,7 +608,7 @@ export interface LobbyRead {
   seats: { people: number; bots: number; of: number };
   /** Friends' own: its letters (null: they've stopped working), and whether you made it. Null for a public one. */
   private: { letters: string | null; host: boolean } | null;
-  you: { seat: string; /** One or more of them can be there already, from another lobby on the episode (fillIn). */ picks: LobbyPicks | null; /** They can still change. */ open: boolean; started: boolean; done: boolean };
+  you: { seat: string; /** One or more of them can be there already, from another lobby on the episode (fillIn). */ picks: LobbyPicks | null; /** They can still change. */ open: boolean; started: boolean; done: boolean; /** On an account they never asked for: Keep my score is theirs to have (api/lobbies/keep). */ guest: boolean };
   /** What there is to pick: so many people, or (0) an answer to each question. */
   pick: number;
   people: BoardPerson[];
@@ -705,7 +705,7 @@ export async function lobbyOf(userId: string, lobbyId: string): Promise<LobbyRea
     closes: lobby.shut_at?.toISOString() ?? null,
     seats: { people: seats.length, bots: bots.length, of: lobby.seats ?? SEATS },
     private: lobby.private ? { letters: lobby.letters, host: lobby.host === userId } : null,
-    you: { seat: me.id, picks: me.picks, open: !settled(lobby, me, now), started: !!me.locked_at, done: finished },
+    you: { seat: me.id, picks: me.picks, open: !settled(lobby, me, now), started: !!me.locked_at, done: finished, guest: await isGuest(userId) },
     pick: picksOf(kind), people: board.people, asks: kind === "see" ? board.asks : [],
     who: [
       ...seats.map((s) => ({ ...whoOf(s.id, { name: s.name, colour: s.colour, face: s.face }, s.picks, settled(lobby, s, now)), ...(s.id === me.id ? { you: true as const } : {}), ...(lobby.private && s.user_id === lobby.host ? { host: true as const } : {}) })),

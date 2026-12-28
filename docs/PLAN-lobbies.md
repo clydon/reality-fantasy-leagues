@@ -277,7 +277,7 @@ makes two taps one account. Somebody in the same lobby may take that name in bet
 - `watch`, on the watch along alone: `{ here, before, comments, comment }`. `comments` is how many its night had and is nearly always null: we keep an episode's for two days. `comment` is null for now: nothing here can tell which give nothing away.
 
 **A lobby:** `{ id, kind, name, line, n, season, episode, closes, seats, you, pick, people, asks, who, results, waiting }`.
-- `you`: `{ seat, picks, open, started, done }`. `pick`: how many people to pick, or 0 for questions. `people`: `[{ id, name, photo, team }]`, everybody still in it. `asks`: `[{ id, question, choices: [{ key, label, photo, person }], points }]`.
+- `you`: `{ seat, picks, open, started, done, guest }`. `pick`: how many people to pick, or 0 for questions. `people`: `[{ id, name, photo, team }]`, everybody still in it. `asks`: `[{ id, question, choices: [{ key, label, photo, person }], points }]`.
 - `you.picks` can have something in it before they've picked: who goes home, said in one lobby, is filled in in the other. So draw what's there, and count What happens next? as picked by `who[you].picked`, not by there being picks.
 - `picks`: `{ people: [ids] }` (three, or the one who goes home), or `{ answers: { <question>: <key> } }`, all of them.
 - `who`: `[{ seat, name, colour, face, bot?, you?, picked, in }]`, and once they've finished `picks`, `points` and `place`, best first. Before that nobody's picks are in any answer, nor how many picked whom.
@@ -304,4 +304,7 @@ again with `anyway: true` lets them in), `account` (a guest tried something that
 **What's open where.** Pick 3 and the Elimination pool wherever the season has results and the show sends people home. **What happens next? isn't on Below Deck, or a story**: a lobby only asks what our results answer by themselves, and there they answer
 two questions at the most. On Survivor it's three on Episode 1 and up to five after. So Below Deck tonight has the watch along and Pick 3 (once last week's results are in), not the picture as drawn.
 
-**Not built yet:** Keep my score's one tap (Settings' "Choose a password" works on a guest's account today).
+**Keep my score:** `POST /api/lobbies/keep` `{ username, password }` → `{ username }`. It's the account they've been playing on, so nothing moves and they stay signed in. A no has `field: "username"` or `"password"`, for under that box. Offer it where a
+lobby's `you.guest` is true, and nowhere else.
+
+**Not built here:** the email, longer lobbies, emoji, real picks in the seats.
