@@ -2,6 +2,7 @@ import { after, NextResponse } from "next/server";
 import { apiRoute } from "@/lib/server/api-route";
 import { pool, HttpError } from "@/lib/server/db";
 import { askBot, botFor } from "@/lib/server/ask-bot";
+import { LATELY_MS, RUNS_WAIT, savingTill } from "@/lib/server/bot-month";
 import { recordAiUse } from "@/lib/server/ai-usage";
 import { botSend } from "@/lib/server/bot-results";
 import { requireCron } from "@/lib/server/cron";
@@ -77,6 +78,8 @@ import { warmWalls } from "@/lib/server/what-ifs";
 // A show only new accounts are on waits its turn for tomorrow once they've had what new people may of our bot in a day (newcomers.ts heldNow): it's left out of
 // what's due, and of `next`, by every one of these.
 //
+// And when its allowance is nearly gone (bot-month.ts savingTill), only what somebody's waiting for goes: `saving` in the answer says till when, and `next` is no later than that.
+//
 // Authorization: Bearer <CRON_SECRET>, the same value in Vercel and the VM's .env.
 export const maxDuration = 300;
 
@@ -96,17 +99,38 @@ const nextOf = (now: Date, ...at: (Date | null)[]) => {
   return next && next < now ? now : next;
 };
 
+/** What a call may ask: everything there is, or, with little of the allowance left, what somebody's waiting for (`since`: an episode or a show from after it). */
+async function mayAskNow(now: Date, bot?: string) {
+  const till = await savingTill(bot, now.getTime());
+  return { till, since: till && new Date(now.getTime() - LATELY_MS), held: { ...(await heldNow()), ...(till ? { runs: RUNS_WAIT } : {}) } };
+}
+type May = Awaited<ReturnType<typeof mayAskNow>>;
+/** When the bot next has something to be asked: `research` and `lookUp` as they're planned already. */
+const nextAsk = async (now: Date, may: May, research: Date | null, lookUp: Date | null) =>
+  nextOf(
+    now,
+    research,
+    await fixesNextAt(),
+    await fillsNextAt(may.since),
+    await recapsNextAt(now, may.since),
+    lookUp,
+    await ownLooksNextAt(now),
+    ...(may.till ? [may.till] : [await catchUpsNextAt(), await goesByNextAt(), await funCountsNextAt(), await airHoursNextAt(now)])
+  );
+
 export const GET = apiRoute(async (req) => {
   requireCron(req);
   const now = nowFrom(req);
-  const { due, next: research } = await planRuns(pool, { now, held: await heldNow() });
-  const lookUps = await lookUpsPlan(now);
-  const next = nextOf(now, research, await fixesNextAt(), await fillsNextAt(), await catchUpsNextAt(), await recapsNextAt(now), lookUps.next, await goesByNextAt(), await ownLooksNextAt(now), await funCountsNextAt(), await airHoursNextAt(now));
+  const may = await mayAskNow(now, botFor(req));
+  const { due, next: research } = await planRuns(pool, { now, held: may.held });
+  const lookUps = await lookUpsPlan(now, may.since);
+  const next = await nextAsk(now, may, research, lookUps.next);
   return NextResponse.json({
     due: due.map((d) => ({ season: d.season.slug, seasonNumber: d.season.season_number, episode: d.episode, slot: d.slot, at: d.at })),
     // The clock's own (watched-results.ts), in the order it would ask: after everything in `due`.
     lookUps: lookUps.due.map((l) => ({ seasonId: l.seasonId, episode: l.episode })),
     next,
+    saving: may.till,
   });
 });
 
@@ -115,7 +139,9 @@ export const POST = apiRoute(async (req) => {
   const t0 = Date.now();
   const bot = botFor(req);
   const base = listingsFor(req);
-  const out = await runNext(pool, { ask: (prompt, o) => askBot(prompt, { ...o, bot }), send: botSend, now: nowFrom(req), record: recordAiUse, blind: blindThrough, held: await heldNow() });
+  const may = await mayAskNow(nowFrom(req), bot);
+  const all = !may.till;
+  const out = await runNext(pool, { ask: (prompt, o) => askBot(prompt, { ...o, bot }), send: botSend, now: nowFrom(req), record: recordAiUse, blind: blindThrough, held: may.held });
   // Getting it ready's own asks are quiet: its one notification comes when everything's in (tellReady).
   if (out.job && out.asked?.userId && !out.asked.quiet) {
     notifyResearched({ userId: out.asked.userId, seasonId: out.job.seasonId, episode: out.job.episode, askedAt: new Date(out.asked.askedAt), ok: out.asked.ok, found: out.asked.found });
@@ -123,19 +149,19 @@ export const POST = apiRoute(async (req) => {
   // A job whose last episode just came in (or gave up) is all in: whoever added it hears so, once.
   await tellAllReady().catch((e) => console.error("[season-fill] tell:", e));
   const fix = out.job ? null : await runDueFix({ bot, budgetMs: 280_000 - (Date.now() - t0) });
-  const fill = out.job || fix ? null : await runDueFill({ base, bot, budgetMs: 280_000 - (Date.now() - t0) });
-  const catchup = out.job || fix || fill ? null : await runDueCatchUp({ bot, budgetMs: 280_000 - (Date.now() - t0) });
-  const recaps = fix || askedBeforeRecaps({ job: out.job, fill, catchup }) ? null : await runDueRecaps({ bot, budgetMs: 280_000 - (Date.now() - t0), now: nowFrom(req) });
-  const lookUp = fix || askedBeforeRecaps({ job: out.job, fill, catchup }) || recaps ? null : await runDueLookUp({ bot, budgetMs: 280_000 - (Date.now() - t0), now: nowFrom(req) });
-  const names = fix || askedBeforeRecaps({ job: out.job, fill, catchup }) || recaps || lookUp ? null : await runDueGoesBy({ bot, budgetMs: 280_000 - (Date.now() - t0) });
+  const fill = out.job || fix ? null : await runDueFill({ base, bot, budgetMs: 280_000 - (Date.now() - t0), added: may.since });
+  const catchup = !all || out.job || fix || fill ? null : await runDueCatchUp({ bot, budgetMs: 280_000 - (Date.now() - t0) });
+  const recaps = fix || askedBeforeRecaps({ job: out.job, fill, catchup }) ? null : await runDueRecaps({ bot, budgetMs: 280_000 - (Date.now() - t0), now: nowFrom(req), since: may.since });
+  const lookUp = fix || askedBeforeRecaps({ job: out.job, fill, catchup }) || recaps ? null : await runDueLookUp({ bot, budgetMs: 280_000 - (Date.now() - t0), now: nowFrom(req), since: may.since });
+  const names = !all || fix || askedBeforeRecaps({ job: out.job, fill, catchup }) || recaps || lookUp ? null : await runDueGoesBy({ bot, budgetMs: 280_000 - (Date.now() - t0) });
   const own = fix || askedBeforeRecaps({ job: out.job, fill, catchup }) || recaps || lookUp || names ? null : await runDueOwnLook({ bot, budgetMs: 280_000 - (Date.now() - t0) });
   // (Before what's fun to count: an episode's day comes round.)
-  const hour = fix || askedBeforeRecaps({ job: out.job, fill, catchup }) || recaps || lookUp || names || own ? null : await runDueAirHour({ bot, budgetMs: 280_000 - (Date.now() - t0), now: nowFrom(req) });
-  const fun = hour || fix || askedBeforeRecaps({ job: out.job, fill, catchup }) || recaps || lookUp || names || own ? null : await runDueFunCounts({ bot, budgetMs: 280_000 - (Date.now() - t0) });
+  const hour = !all || fix || askedBeforeRecaps({ job: out.job, fill, catchup }) || recaps || lookUp || names || own ? null : await runDueAirHour({ bot, budgetMs: 280_000 - (Date.now() - t0), now: nowFrom(req) });
+  const fun = !all || hour || fix || askedBeforeRecaps({ job: out.job, fill, catchup }) || recaps || lookUp || names || own ? null : await runDueFunCounts({ bot, budgetMs: 280_000 - (Date.now() - t0) });
   const now = nowFrom(req);
   // A look-up can bring a run with it (its answer split a result: the tie-break is an hour on), so what's scheduled is planned again after one.
-  const research = lookUp ? (await planRuns(pool, { now, held: await heldNow() })).next : out.next;
-  const next = nextOf(now, research, await fixesNextAt(), await fillsNextAt(), await catchUpsNextAt(), await recapsNextAt(now), (await lookUpsPlan(now)).next, await goesByNextAt(), await ownLooksNextAt(now), await funCountsNextAt(), await airHoursNextAt(now));
+  const research = lookUp ? (await planRuns(pool, { now, held: may.held })).next : out.next;
+  const next = await nextAsk(now, may, research, (await lookUpsPlan(now, may.since)).next);
   const listings = !out.job && !lookUp && (await listingsDue());
   if (listings) after(() => refreshListings(base, { how: "clock" }).catch((e) => console.error("[listings] the daily run:", e)));
   // Shows set to move along by themselves (keep-up.ts): marks moved for everyone, so a couch sees each other where they are.
@@ -145,5 +171,5 @@ export const POST = apiRoute(async (req) => {
   after(() => mailNewAccounts().catch((e) => console.error("[new-accounts]", e)));
   // The wall's replays for what's being watched here (what-ifs.ts), where they're made ahead: results in since, a mark moved on.
   if (madeAhead()) after(() => warmWalls().catch((e) => console.error("[what-ifs] making them ahead:", e)));
-  return NextResponse.json({ ...out, ...lookUp, next, fix, fill, catchup, recaps, names, own, hour, fun, listings });
+  return NextResponse.json({ ...out, ...lookUp, next, fix, fill, catchup, recaps, names, own, hour, fun, listings, saving: may.till });
 });

@@ -134,6 +134,8 @@ export function listDue(pool: Pool, opts?: { now?: Date; seasonId?: string }): P
 export interface Held {
   seasons: Set<string>;
   couches: Set<string>;
+  /** Kinds of a season's own runs that wait for the bot's allowance to start again (src/lib/server/bot-month.ts). */
+  runs?: ReadonlySet<string>;
 }
 export function planRuns(pool: Pool, opts?: { now?: Date; seasonId?: string; held?: Held | null }): Promise<{ due: DueRun[]; next: Date | null }>;
 /** A full run's ladder (docs/AI-USAGE.md): of `questions`, those asked (`only`; null: all) and those already answered. Pure. */

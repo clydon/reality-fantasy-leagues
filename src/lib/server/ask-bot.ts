@@ -213,11 +213,13 @@ const DOOR = /signed out|no prompt box|No reply after|launch_persistent_context|
 /** How long a door failure stands for, unanswered: the bot's hourly canary asks ChatGPT again well inside it. */
 const DOOR_STANDS_MS = 3 * 3600_000;
 
+/** One window of the bot's plan, as its /health says it (llm-browser-api codex_limits). "five_hour" is the plan's first window, however long it is: a month's, now. */
+type LimitWindow = { used_percent?: number | null; resets_at?: string | null };
 type Health = {
   busy?: string[];
   last?: Record<string, { ok_at?: string | null; error_at?: string | null; error?: string | null } | undefined>;
   parallel?: { codex?: unknown };
-  limits?: { codex?: { reached?: string | null } };
+  limits?: { codex?: { reached?: string | null; five_hour?: LimitWindow | null; week?: LimitWindow | null } };
 };
 
 /**
@@ -244,6 +246,36 @@ export async function askBotStatus(o: BotChoice = {}): Promise<{ available: bool
   const all = await Promise.all(urlsFor(o).map(health));
   const up = all.filter((h) => h !== null);
   return { available: up.length > 0, busy: up.length > 0 && up.every((h) => h.busy) };
+}
+
+/** How much of the bot's allowance is used, in a hundred, and when it starts again. */
+export interface Allowance {
+  used: number;
+  resetsAt: string | null;
+}
+/** The fullest window a bot's /health tells of that hasn't started again since. */
+export function allowanceOf(limits: Health["limits"], now = Date.now()): Allowance | null {
+  const c = limits?.codex;
+  const open = [c?.five_hour, c?.week].flatMap((w) => (w && typeof w.used_percent === "number" && !(w.resets_at && Date.parse(w.resets_at) <= now) ? [{ used: w.used_percent, resetsAt: w.resets_at ?? null }] : []));
+  return open.sort((a, b) => b.used - a.used)[0] ?? null;
+}
+let said: { at: number; is: Promise<Allowance | null> } | null = null;
+/** What the bot last said of it (every bot's on one account: the fullest). Null when none says. Kept a minute: the clock asks it many times a call, and it moves slowly. */
+export function botAllowance(o: BotChoice = {}): Promise<Allowance | null> {
+  if (!configured(o)) return Promise.resolve(null);
+  if (!o.bot && said && Date.now() - said.at < 60_000) return said.is;
+  const is = Promise.all(
+    urlsFor(o).map(async (url) => {
+      try {
+        const res = await fetch(`${url}/health`, { headers: UA, signal: AbortSignal.timeout(2500), cache: "no-store" });
+        return res.ok ? allowanceOf(((await res.json()) as Health).limits) : null;
+      } catch {
+        return null;
+      }
+    })
+  ).then((all) => all.filter((a) => a !== null).sort((a, b) => b.used - a.used)[0] ?? null);
+  if (!o.bot) said = { at: Date.now(), is };
+  return is;
 }
 
 /**

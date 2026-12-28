@@ -549,22 +549,25 @@ async function lookAgain(): Promise<number> {
 }
 
 /** When the next job comes due (null: none), for the clock's `next`. */
-export async function fillsNextAt(): Promise<Date | null> {
+export async function fillsNextAt(added: Date | null = null): Promise<Date | null> {
   await lookAgain();
-  let next: number | null = await whoAgainAt();
+  let next: number | null = added ? null : await whoAgainAt();
   for (const r of await askableRows()) {
+    if (added && r.created_at < added) continue;
     const at = dueAt(r);
     if (at && (next === null || at.getTime() < next)) next = at.getTime();
   }
   return next === null ? null : new Date(Math.max(next, Date.now()));
 }
 
-/** One run of the earliest job that's due, within `budgetMs` (a clock call that ran no research). The season it ran, or null. */
-export async function runDueFill(o: RunOpts): Promise<string | null> {
+/** One run of the earliest job that's due, within `budgetMs` (a clock call that ran no research). The season it ran, or null. `added`: only one somebody added since then
+ *  (bot-month.ts: the last of the bot's allowance is for people who are waiting). */
+export async function runDueFill(o: RunOpts & { added?: Date | null }): Promise<string | null> {
   const now = Date.now();
   await lookAgain();
-  await askWhoAgain();
+  if (!o.added) await askWhoAgain();
   const due = (await askableRows()).find((r) => {
+    if (o.added && r.created_at < o.added) return false;
     const at = dueAt(r);
     return !!at && at.getTime() <= now;
   });

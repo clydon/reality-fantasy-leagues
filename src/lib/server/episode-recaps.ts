@@ -433,8 +433,8 @@ export function recapsDueAt(missingEnds: number[], last: { at: number; filled: n
   return due;
 }
 
-/** Every season someone follows or plays, with when its write-ups are next due (the ones with something missing). */
-async function recapPlans(now: Date): Promise<{ seasonId: string; at: number }[]> {
+/** Every season someone follows or plays, with when its write-ups are next due (the ones with something missing). `since`: only for an episode that ended after it. */
+async function recapPlans(now: Date, since: Date | null = null): Promise<{ seasonId: string; at: number }[]> {
   const { rows: seasons } = await pool.query(
     `SELECT ss.id::text AS id FROM leagues l ${LEAGUE_SEASON_JOIN}
      UNION SELECT season_id::text FROM show_follows WHERE following`
@@ -462,7 +462,8 @@ async function recapPlans(now: Date): Promise<{ seasonId: string; at: number }[]
     const wanted = recapsWanted({ ended, episodes: schedule.episodes.map((e) => e.number), have: done.get(id) ?? new Set(), marks: marks.get(id) ?? [], sport: sport.has(id) });
     const ends = schedule.episodes
       .filter((e) => e.airAt && wanted.includes(e.number))
-      .map((e) => new Date(e.airAt!).getTime() + (binge ? 0 : (e.runtimeMin ?? DEFAULT_RUNTIME_MIN) * 60_000));
+      .map((e) => new Date(e.airAt!).getTime() + (binge ? 0 : (e.runtimeMin ?? DEFAULT_RUNTIME_MIN) * 60_000))
+      .filter((end) => !since || end > since.getTime());
     const a = askOf.get(id);
     const asking = a?.asking_at ? new Date(a.asking_at).getTime() : null;
     // An ask going now: due again only once it's gone stale (an ask that died), as recapsByItself takes it then.
@@ -478,8 +479,8 @@ async function recapPlans(now: Date): Promise<{ seasonId: string; at: number }[]
 }
 
 /** When the clock's next write-up ask comes due (null: none). */
-export async function recapsNextAt(now = new Date()): Promise<Date | null> {
-  const first = (await recapPlans(now))[0];
+export async function recapsNextAt(now = new Date(), since: Date | null = null): Promise<Date | null> {
+  const first = (await recapPlans(now, since))[0];
   return first ? new Date(first.at) : null;
 }
 
@@ -495,9 +496,9 @@ export function askedBeforeRecaps(o: { job: unknown; fill: string | null; catchu
 
 /** The clock's write-up ask: the earliest season that's due, asked now within `budgetMs`. Null when none is due; a failed ask
  *  is recorded on its season (episode_fills) and answered here, never thrown, so the clock goes on. */
-export async function runDueRecaps(o: { bot?: string; budgetMs: number; now?: Date }): Promise<{ season: string; filled: number | null; error?: string } | null> {
+export async function runDueRecaps(o: { bot?: string; budgetMs: number; now?: Date; since?: Date | null }): Promise<{ season: string; filled: number | null; error?: string } | null> {
   const now = o.now ?? new Date();
-  const due = (await recapPlans(now)).find((p) => p.at <= now.getTime());
+  const due = (await recapPlans(now, o.since)).find((p) => p.at <= now.getTime());
   if (!due) return null;
   try {
     return { season: due.seasonId, filled: await recapsByItself(due.seasonId, null, o.bot, o.budgetMs) };

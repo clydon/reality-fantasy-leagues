@@ -894,8 +894,10 @@ async function planRuns(pool, { now = new Date(), seasonId, held = null } = {}) 
       "SELECT episode_number, slot, started_at, ok FROM bot_research_runs WHERE season_id=$1",
       [season.id]
     );
-    const schedule = normalizeSchedule(season.bot_research_schedule, usual);
-    const episodes = normalizeEpisodes(season.bot_research_episodes);
+    // (A kind that's waiting for the bot's allowance is as good as off: neither due, nor what the clock calls again for.)
+    const now_ = (runs) => (held?.runs?.size ? runs.map((r) => (held.runs.has(r.kind) ? { ...r, on: false } : r)) : runs);
+    const schedule = now_(normalizeSchedule(season.bot_research_schedule, usual));
+    const episodes = Object.fromEntries(Object.entries(normalizeEpisodes(season.bot_research_episodes)).map(([n, runs]) => [n, now_(runs)]));
     const input = {
       schedule,
       episodes,
