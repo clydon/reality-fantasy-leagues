@@ -2,7 +2,7 @@
 // name and on the yellow, and how much of the season is numbers to tap. Checked by tests/adding.test.js; nothing here reads the network or the page.
 
 import { seasonWord } from "./season-name.js";
-import type { SeasonChoice } from "./listing";
+import { longOver, type SeasonChoice } from "./listing";
 
 // ---------- the picture ----------
 
@@ -88,7 +88,9 @@ export function kickerOf(s: AddingSeason, mine: boolean, now = new Date()): stri
   if (mine) return "On your list";
   if (s.aired === 0) return s.status === "completed" ? "Finished" : startsWords(s.premiere, now);
   if (s.lastAt && daysTo(new Date(s.lastAt), now) === 0) return "New today";
-  return s.status === "completed" ? "Finished" : "On now";
+  if (s.status !== "completed") return "On now";
+  const year = longOver({ status: s.status, lastAt: s.lastAt, premiere: s.premiere }, now);
+  return year ? `Finished in ${year}` : "Finished";
 }
 
 /** What the yellow says is next, once it's added at `seen`. `word`: what the show calls one ("Game"). */

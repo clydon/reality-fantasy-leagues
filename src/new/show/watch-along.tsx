@@ -324,7 +324,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   // The overview (docs/design-round/wa-overview-shape.md): the chosen chip, kept per season; the pinned overview and its people row,
   // measured for the split's stops; a door's look into the top (the part it opened, and a game's card to open there).
   // Bingo for everyone watching (the gallery pass, part 3): the episode's card, dealt when the watch along opens, no game to start.
-  const bingoQ = useEpisodeBingo(seasonId, couchId, n);
+  const bingoQ = useEpisodeBingo(seasonId, couchId, n, show.ready);
   const topRef = useRef<HTMLDivElement>(null);
   const overRef = useRef<HTMLDivElement>(null);
   const shelfRef = useRef<HTMLDivElement>(null);

@@ -2,7 +2,8 @@
 
 import { dayOnly, dayPoint } from "@/lib/game/day-only";
 import { useState, type ReactNode } from "react";
-import { BookOpen, Bot, Check, CheckCheck, ChevronRight, DoorOpen, Download, Flag, LayoutGrid, Play, RotateCcw, Search, Sparkles, Trophy, Tv, User, Users, Zap } from "lucide-react";
+import { SIGN_IN } from "@/lib/bot-door";
+import { BatteryMedium, BookOpen, Bot, Check, CheckCheck, ChevronRight, DoorOpen, Download, Flag, LayoutGrid, LogIn, LogOut, Play, RotateCcw, Search, Sparkles, Trophy, Tv, User, Users, Zap } from "lucide-react";
 import { colourOf } from "@/lib/people";
 import { heardLabel } from "@/lib/early-access";
 import type { EarlyAccessTally } from "@/lib/server/early-access";
@@ -600,6 +601,17 @@ const BOT_AIS = [
   ["chatgpt", "ChatGPT, signed in", "Our bot's own account on its computer. A full episode takes it about 2½ to 4 minutes."],
   ["claude", "Claude", "Through the Claude Code CLI on the bot's computer, on its plan."],
 ] as const;
+/** "Thu, Dec 31 at 8:02 PM". */
+const dayAndHour = (iso: string) => ((d) => `${d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} at ${d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`)(new Date(iso));
+/** What its backup's month is at, what the last of it is for (server/bot-month.ts), and when it starts again. */
+const leftLine = (b: NonNullable<DeskSettings["botLeft"]>) => {
+  const on = b.resetsAt ? dayAndHour(b.resetsAt) : null;
+  if (!b.backup) return `Not in use just now.${on ? ` It starts again ${on}.` : ""}`;
+  if (b.used >= 100) return `None’s left${on ? ` till ${on}` : ""}. What’s asked for waits till then.`;
+  return b.saving
+    ? `The rest is for people who are waiting: a tap, a show somebody’s just added, last night’s results. Everything else waits${on ? ` till ${on}` : ""}.`
+    : `${on ? `Starts again ${on}. ` : ""}At ${b.from}%, the rest is kept for people who are waiting.`;
+};
 const AI_LINE: Record<DeskSettings["botAi"], string> = { chatgpt: "ChatGPT, signed in · free to us", claude: "Claude, through its CLI · free to us" };
 
 /** A section of Settings: its question, then its rows (the mock's desk-pages.js dkSetSec). */
@@ -810,6 +822,16 @@ function SettingsTab() {
           line={s.autopilot.length ? `On for ${plural(s.autopilot.length, "season", "seasons")}: ${s.autopilot.map((a) => a.name).join(", ")}` : "Off for every season"}
         />
         <DeskRow data="bot-ai" onClick={() => setSheet("ai")} lead={<IconLead icon={Bot} />} title="Which AI our bot asks" dot={s.botAi !== "chatgpt"} line={AI_LINE[s.botAi]} />
+        {(s.botWay.out || s.botWay.since) && (
+          <DeskRow
+            data="bot-way"
+            lead={<IconLead icon={s.botWay.out ? LogOut : LogIn} />}
+            title={s.botWay.out ? "It’s been signed out of ChatGPT" : "It’s answering from ChatGPT"}
+            dot={s.botWay.out ? "need" : false}
+            line={s.botWay.out ? `On its backup since ${dayAndHour(s.botWay.since!)}. ${SIGN_IN}` : `Signed in since ${dayAndHour(s.botWay.since!)}`}
+          />
+        )}
+        {s.botLeft && <DeskRow data="bot-left" lead={<IconLead icon={BatteryMedium} />} title={`${Math.round(s.botLeft.used)}% of its backup’s month used`} dot={s.botLeft.saving} line={leftLine(s.botLeft)} />}
       </SetSection>
       <SetSection title="Rulebooks" line="Which rules each season's games play by.">
         <div data-rulebooks-status>

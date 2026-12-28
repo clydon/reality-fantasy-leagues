@@ -20,6 +20,29 @@ test("a listing as a suggestion: where it airs, its year, its art, its kind", ()
   assert.equal(L.zoneOf({ id: 1, name: "X", network: { name: "ITV2", country: { code: "GB", timezone: "Europe/London" } } }), "Europe/London");
 });
 
+test("when and where it was, so a name that's a film's too, or an old show's, is no surprise; the likeliest first", () => {
+  const h = (name, year, o = {}) => ({ name, network: "NBC", country: "US", year, running: false, ...o });
+  const said = (o) => L.whenAndWhere(o);
+  assert.equal(said(h("The Odyssey", 1997, { ended: 1997 })), "On NBC in 1997");
+  assert.equal(said(h("The Odyssey", 1992, { network: "CBC", country: "CA", ended: 1994 })), "On CBC in Canada, 1992 to 1994");
+  assert.equal(said(h("The Traitors", 2023, { network: "Peacock", running: true })), "On Peacock since 2023");
+  assert.equal(said(h("The Traitors", 2022, { network: "BBC One", country: "GB", running: true })), "On BBC One in the UK, since 2022");
+  assert.equal(said(h("Soon", 2027, { running: true, coming: true })), "Coming to NBC in 2027");
+  assert.equal(said(h("Soon", null, { running: true, coming: true })), "Coming to NBC soon");
+  assert.equal(said(h("X", null, { network: null, country: null })), "On TV, finished");
+  assert.equal(said(h("X", 2011, { network: null, country: null })), "On TV in 2011");
+  assert.equal(L.hitOf({ id: 1, name: "X", status: "Running", premiered: "2026-11-02" }, NOW).coming, true);
+  assert.equal(L.hitOf({ id: 1, name: "X", status: "Ended", premiered: "1997-05-18", ended: "1997-05-19" }, NOW).ended, 1997);
+  const list = [h("The Odyssey", 1992, { ended: 1994, id: 1 }), h("Ocean Odyssey", 2020, { ended: 2020, id: 2 }), h("The Odyssey", 1997, { ended: 1997, id: 3 }), h("Odyssey Live", 2026, { running: true, id: 4 }), h("The Odyssey", 2026, { running: true, id: 5 })];
+  assert.deepEqual(L.likeliest(list, "the odyssey").map((x) => x.id), [5, 3, 1, 4, 2]);
+});
+
+test("over long ago, by its last one", () => {
+  const over = (lastAt, status = "completed") => L.longOver({ status, lastAt }, NOW);
+  assert.deepEqual([over("1997-05-19T00:00:00Z"), over("2026-09-01T00:00:00Z"), over("1997-05-19T00:00:00Z", "airing"), over(null)], [1997, null, null, null]);
+  assert.equal(L.longOver({ status: "completed", premiere: "1997-05-18" }, NOW), 1997);
+});
+
 test("the kind of show from its listing's type (reality is taken as a competition until Make it a game asks)", () => {
   assert.equal(L.kindOf("Reality"), "competition");
   assert.equal(L.kindOf("Game Show"), "competition");

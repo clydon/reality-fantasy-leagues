@@ -24,6 +24,8 @@ const MOST = 1500;
 /** Heard from this lately is here now (an open page is stamped once a minute). */
 const HERE_MS = 5 * 60_000;
 
+/** They started the couch `c` themselves: on it as it was made. */
+const THEIR_COUCH = "(c.created_by IS NOT DISTINCT FROM $1 AND m.joined_at < c.created_at + interval '1 minute')";
 /** Everything kept with its time: what, when, the season or game it was in, an episode's number, and whether somebody else could have done it for
  *  them (`maybe`). $1: who; $2: since when. */
 const ACTS = `
@@ -57,7 +59,8 @@ const ACTS = `
   UNION ALL SELECT 'opinion', answered_at, season_id, NULL, NULL, false, NULL FROM result_opinions WHERE asked_of = $1
   UNION ALL SELECT 'score', shown_at, NULL, NULL, NULL, false, NULL FROM sports_shown WHERE user_id = $1
   UNION ALL SELECT 'report', created_at, NULL, NULL, NULL, false, NULL FROM issue_reports WHERE user_id = $1
-  UNION ALL SELECT 'couch', joined_at, NULL, NULL, NULL, true, NULL FROM couch_members WHERE user_id = $1
+  UNION ALL SELECT 'couch', m.joined_at, NULL, NULL, NULL, true, NULL FROM couch_members m JOIN couches c ON c.id = m.couch_id WHERE m.user_id = $1 AND NOT ${THEIR_COUCH}
+  UNION ALL SELECT 'ownCouch', m.joined_at, NULL, NULL, NULL, true, NULL FROM couch_members m JOIN couches c ON c.id = m.couch_id WHERE m.user_id = $1 AND ${THEIR_COUCH}
   UNION ALL SELECT 'signin', "createdAt", NULL, NULL, NULL, false, "userAgent" FROM session WHERE "userId" = $1 AND "impersonatedBy" IS NULL
   UNION ALL SELECT 'account', "createdAt", NULL, NULL, NULL, false, NULL FROM "user" WHERE id = $1`;
 
@@ -118,6 +121,8 @@ function actSaid(a: Act, names: Names): string {
       return "Looked at a score";
     case "report":
       return "Reported a problem";
+    case "ownCouch":
+      return "Started a couch";
     case "couch":
       return "Joined a couch";
     case "signin":

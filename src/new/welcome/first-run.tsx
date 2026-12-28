@@ -8,6 +8,7 @@ import { logOutTo } from "@/lib/auth-client";
 import { splitFrame } from "@/lib/art-frame";
 import { invitesLetIn } from "@/lib/signups";
 import type { WayIn } from "@/lib/server/way-in";
+import { longOver, whenAndWhere } from "@/lib/game/listing";
 import { couches, saveEarlyAccess, saveFirstRun, setCouch, useCatalog, useEarlyAccess, useHome, useListingSeason, type CatalogSeason } from "../data";
 import { HEARD, OTHER_MAX, SHOW_MAX, SHOWS_MAX, type EarlyAccessAnswers, type HeardKey } from "@/lib/early-access";
 import { GROUP, PICKED, ROW, Radio } from "../couch/gallery-bold/parts";
@@ -19,11 +20,11 @@ import { Avatar } from "../ui/bars";
 import { useAction } from "../ui/busy";
 import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
-import { couchsShows, onShelves, startsLine, wallOf } from "@/lib/shelf";
+import { couchsShows, onShelves, wallOf } from "@/lib/shelf";
 import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { followsOf, listingKey, nameKeyOf, writeFirstRun, type ExtraPick, type FirstRunPicks } from "../way-in";
-import { AddNewBlock, ListingsCredit, SearchNote, ShowGroups, useShowSearch } from "../watching/search";
+import { AddNewBlock, ListingsCredit, OnNowBeside, SearchNote, ShowGroups, useShowSearch, whenLine } from "../watching/search";
 import { pickKey, SportsCard, SportsRows, useRankedSports, useTeamSearch, type Picking, type TeamPick } from "../sports/search";
 import { TeamMark, teamBg } from "../sports/parts";
 import { Field } from "./account";
@@ -42,9 +43,7 @@ import { WhoForm } from "./you";
 // game of, where it heard about us: src/lib/server/early-access.ts), then is told it's on the list; an invite code lets it in when the
 // desk says invites do, questions or not.
 
-const DAYS: Record<string, string> = { Mon: "Mondays", Tue: "Tuesdays", Wed: "Wednesdays", Thu: "Thursdays", Fri: "Fridays", Sat: "Saturdays", Sun: "Sundays" };
-const status = (s: CatalogSeason) =>
-  s.status === "airing" ? (s.airsOn ? (DAYS[s.airsOn] ?? "On now") : "On now") : s.status === "upcoming" ? startsLine(s.premiere) : "Finished";
+const status = whenLine;
 
 export function StartScreen({ step, way, error, asked = false }: { step: number; way: WayIn; error: string | null; /** A friend asked what they watch: the posters alone, then Home. */ asked?: boolean }) {
   const nav = useNav();
@@ -308,7 +307,7 @@ function PickShows({
       {room && <span aria-hidden className="block h-[300px]" />}
       <Foot>
         {asking && on.has(asking) ? (
-          <HowFar key={asking} id={asking} s={catalog?.find((x) => x.seasonId === asking) ?? null} e={picks.extra?.[asking] ?? null} seen={picks.where[asking] ?? 0} said={!unsaid.includes(asking)} onSay={(k) => say(asking, k)} onDone={() => setAsking(null)} onDrop={() => drop(asking)} />
+          <HowFar key={asking} id={asking} s={catalog?.find((x) => x.seasonId === asking) ?? null} e={picks.extra?.[asking] ?? null} seen={picks.where[asking] ?? 0} said={!unsaid.includes(asking)} onSay={(k) => say(asking, k)} onDone={() => setAsking(null)} onDrop={() => drop(asking)} catalog={catalog ?? []} has={(id) => on.has(id)} onBeside={toggle} />
         ) : (
           <div className="flex gap-2">
             <Btn className="h-14 flex-none px-5" data-skip onClick={onNext}>
@@ -341,19 +340,22 @@ const Poster = ({ on, children }: { on: boolean; children: React.ReactNode }) =>
 );
 
 /** The one thing that keeps a show unspoiled, asked at the foot as it's picked: caught up, partway, or not started. */
-function HowFar({ id, s, e, seen, said, onSay, onDone, onDrop }: { id: string; s: CatalogSeason | null; e: ExtraPick | null; seen: number; said: boolean; onSay: (seen: number) => void; onDone: () => void; onDrop: () => void }) {
+function HowFar({ id, s, e, seen, said, onSay, onDone, onDrop, catalog, has, onBeside }: { catalog: CatalogSeason[]; has: (seasonId: string) => boolean; /** One that's on now, beside it. */ onBeside: (seasonId: string) => void;  id: string; s: CatalogSeason | null; e: ExtraPick | null; seen: number; said: boolean; onSay: (seen: number) => void; onDone: () => void; onDrop: () => void }) {
   const tv = !s && id.startsWith("tv:") ? Number(id.slice(3)) : null;
   const { data } = useListingSeason(tv);
   const aired = s ? s.aired : data ? (data.season?.aired ?? 0) : undefined;
   const label = s?.label ?? (data?.season ? `${e?.name} ${data.season.number}` : (e?.name ?? ""));
   // Nothing's aired: nothing to ask.
   const none = aired === 0;
+  // Over long ago: when and where it was, so nobody takes it for something new of the same name, and what's on now a tap away.
+  const old = s ? longOver(s) : data?.season ? longOver(data.season) : null;
+  const was = !old ? null : [s ? whenLine(s) + (s.network ? ` on ${s.network}` : "") : whenAndWhere(data!.hit), aired ? `${aired} ${aired === 1 ? "episode" : "episodes"}` : null].filter(Boolean).join(" · ");
   return (
     <div data-how-far={label} className="rounded-[4px] bg-card p-3.5 shadow-sheet outline-1 -outline-offset-1 outline-border motion-safe:animate-[chat-in_.24s_cubic-bezier(.16,1,.3,1)_both]">
       <div className="mb-2.5 flex items-start justify-between gap-3">
         <p className="type-head" role="status">
           {none ? `${label} hasn’t started yet` : `How far are you in ${label}?`}
-          {!none && <span className="mt-0.5 block type-small font-normal text-muted-foreground">So nothing here spoils it</span>}
+          {!none && <span data-far-was={old ?? undefined} className="mt-0.5 block type-small font-normal text-muted-foreground">{was ?? "So nothing here spoils it"}</span>}
         </p>
         <button type="button" data-drop onClick={onDrop} className="nd-press -my-2 -mr-1 flex h-11 flex-none items-center px-1 type-small underline underline-offset-4">
           Remove
@@ -367,6 +369,11 @@ function HowFar({ id, s, e, seen, said, onSay, onDone, onDrop }: { id: string; s
         </Btn>
       ) : (
         <FarChoices label={label} aired={aired} total={s ? s.total : data?.season?.episodeCount} finished={(s?.status ?? data?.season?.status) === "completed"} seen={seen} said={said} onSay={onSay} onDone={onDone} />
+      )}
+      {old && (
+        <div className="mt-3.5">
+          <OnNowBeside catalog={catalog} has={has} onPick={(x) => onBeside(x.seasonId)} />
+        </div>
       )}
     </div>
   );

@@ -19,7 +19,7 @@ import { chosenQuestions, questionChoices, type QuestionChoice } from "@/lib/gam
 import { contextOf, questionBook } from "./answers";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { recordChange } from "./change-log";
-import { couchMembers, requireCouch } from "./couches";
+import { couchMembers, ownCouch, requireCouch } from "./couches";
 import { pool, HttpError } from "./db";
 import { followLeagueProgress } from "./follows";
 import { refused } from "./game-writes";
@@ -363,7 +363,6 @@ async function factsOf(user: SessionUser, seasonId: string, couchId: string | nu
   ]);
   rest.catch(() => {}); // awaited below, once there's a season to say it of
   const { rows: leagueRows } = await sport;
-  if (!couchId && !leagueRows.length) throw new HttpError(400, "couch required");
   const h = (await headers).get(seasonId);
   if (!h) throw new HttpError(404, "Season not found");
   const [schedules, { rows: couchRows }, reg, people, here, season, copy, watching, { rows: events }, seen] = await rest;
@@ -387,8 +386,8 @@ export async function startOptions(
   start: number | "here" | null = null
 ): Promise<StartOptions> {
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
-  // C4 (docs/PLAN-sports-couch.md, solo): a sport's game can be your own, on no couch (leagues.solo 'own'); every other start is a
-  // couch's.
+  // C4 (docs/PLAN-sports-couch.md, solo): a sport's game can be your own, on no couch (leagues.solo 'own'). A show's is a couch's, and
+  // somebody on none has one of their own made as they start it (couch-joins.ts ownCouch), so what can start is asked for just them.
   if (couchId !== null && !isUuid(couchId)) throw new HttpError(400, "couch required");
   if (couchId) {
     const role = await requireCouch(user, couchId);
@@ -560,7 +559,7 @@ export async function startOptions(
     runs: ownPace
       ? { choices: ["own"], recommended: "own", exclusive: "own", alone: "own" }
       : { choices: ["own", "live", "strict"], recommended: sporting ? "live" : "own", exclusive: "live", alone: sporting ? "own" : null },
-    couch: { id: couchId, name: couchId ? (couchName ?? "Your couch") : "Just you", members: people.length },
+    couch: { id: couchId, name: couchId ? (couchName ?? "Your couch") : "Just you", members: couchId || sportLeague ? people.length : 1 },
     again,
   };
 }
@@ -738,9 +737,9 @@ export async function startGame(
   if (bots < 0 || bots > MAX_BOTS) throw new HttpError(400, `Up to ${MAX_BOTS} bots`);
   if (bots && !choice.bots) throw new HttpError(409, `Bots don't play ${choice.name}`);
   const level: BotLevel = body.level === "easy" || body.level === "sharp" ? body.level : "normal";
-  const couch = opts.couch.id;
-  // The season games' sheet is a couch's (your own sports games start from a spec: start-spec.ts).
-  if (!couch) throw new HttpError(400, "couch required");
+  // (Your own sports games start from a spec: start-spec.ts.)
+  if (!opts.couch.id && opts.sport) throw new HttpError(400, "couch required");
+  const couch = opts.couch.id ?? (await ownCouch(user));
   const here = await couchGamesOn(user, couch, seasonId);
   const part = opts.part.singular.replace(/^./, (c) => c.toUpperCase());
   const label = to !== null && to === opts.from ? ((await sportsGameNames([seasonId])).get(seasonId)?.[opts.from]?.long ?? null) : null;

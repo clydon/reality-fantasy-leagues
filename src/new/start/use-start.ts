@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import type { Base, Spec } from "@/lib/game/start-gallery/index.js";
 import { startWith } from "@/lib/game/start-board";
-import { useAfterReveal, wizardApi, type SpecStarted } from "../data";
+import { setCouch, useAfterReveal, wizardApi, type SpecStarted } from "../data";
 import { fitWords, say, sizeFit } from "../couch/gallery-bold/model";
 import { picksPlayers, sayWhose, whoseOf } from "../couch/gallery-bold/whose";
 import { nameAlone } from "@/lib/game/spans";
@@ -82,6 +82,8 @@ export function useStart({ again, door, onGone }: { again: string | null; door: 
         made: { how: x.from, base: x.base.id, ...(about ? { about, unchanged: !changed } : {}), ...(again ? { again } : {}), ...(door ? { door } : {}) },
         ...(first ? { first: first.first } : {}),
       });
+      // The first game of somebody on no couch: it's on one of their own now, and so are they.
+      if (r.couchId) setCouch(r.couchId);
       void refresh();
       if (r.already) {
         toast(`${r.name} is on your couch already`, { label: "Start another", undo: () => void start(on, x, first, { ...o, another: true, agreed: true }) });
@@ -89,7 +91,7 @@ export function useStart({ again, door, onGone }: { again: string | null; door: 
         nav.push(paths.gamePage(input.seasonId, r.leagueId));
         return;
       }
-      arrived(r, { seasonId: input.seasonId, couchId: input.couch.id, says: first?.says });
+      arrived(r, { seasonId: input.seasonId, couchId: input.couch.id ?? r.couchId ?? null, says: first?.says });
     } catch (e) {
       toast.quiet(failWords(e));
     } finally {

@@ -4,7 +4,6 @@
 // the wall, a kind already picked, the same game again, words that were made into one. What can be played and what a tap makes of a game are the catalogue's and the engine's, asked on the
 // phone; starting it sends the game, and the server checks it all again (server/start-spec.ts).
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Users } from "lucide-react";
 import type { Base, Spec } from "@/lib/game/start-gallery/index.js";
 import type { WallKind } from "@/lib/game/start-gallery/wall.js";
 import * as Menu from "@/lib/game/start-gallery/menu.js";
@@ -96,22 +95,20 @@ export function StartGame(p: StartProps) {
   const { open, onOpenChange, o, loading, error, couchId, start } = p;
   const on = useOn(o, couchId);
   const nav = useNav();
-  // On your own a sport's season starts a game of yours; any other is a couch's (the read refuses it).
-  const noCouch = !couchId && (o ? !o.sport : !!error);
-  if (!noCouch && !error && !o?.blocked && on) return <Started key={on.o.seasonId} open={open} onOpenChange={onOpenChange} on={on} start={start} waiting={loading} />;
+  // Not a game yet, and being made one by itself (Getting it ready).
+  const { data: home } = useHome();
+  const making = !!o?.blocked && home?.shows.some((s) => s.seasonId === p.seasonId && s.ready === false && (s.filling === "going" || s.filling === "missing"));
+  if (!error && !o?.blocked && on) return <Started key={on.o.seasonId} open={open} onOpenChange={onOpenChange} on={on} start={start} waiting={loading} />;
   return (
     <WallStop open={open} seasonId={p.seasonId} label={o?.label ?? null} onBack={() => (onOpenChange(false), start.back?.())}>
-      <div data-start-stop={noCouch ? "no-couch" : error ? "error" : o?.blocked ? "blocked" : "loading"} className="flex flex-col gap-3">
-        {noCouch ? (
-          <>
-            <p className="type-body">A game’s played with a couch. Start one, or join one with its code.</p>
-            <Btn tone="must" wide onClick={() => openCouchSheet({ kind: "new" })}>
-              <Users className="size-5" aria-hidden />
-              Start a couch
-            </Btn>
-          </>
-        ) : error ? (
+      <div data-start-stop={error ? "error" : o?.blocked ? "blocked" : "loading"} className="flex flex-col gap-3">
+        {error ? (
           <p className="type-body">{error.message}</p>
+        ) : o?.blocked && making ? (
+          <>
+            <p data-start-blocked="making" className="type-body">We’re getting {o.show} ready to play. You can start a game once it is.</p>
+            <Btn wide onClick={() => (onOpenChange(false), nav.push(paths.show(o.seasonId, "games")))}>See how it’s going</Btn>
+          </>
         ) : o?.blocked ? (
           <>
             <p data-start-blocked className="type-body">{o.blocked}.</p>

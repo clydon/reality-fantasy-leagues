@@ -15,7 +15,7 @@ import type { StartBoard } from "@/lib/game/start-board";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { recordChange } from "./change-log";
 import { firstMoveOf, makeFirstMove } from "./first-move";
-import { couchMembers } from "./couches";
+import { couchMembers, ownCouch } from "./couches";
 import { HttpError, pool, withLeagueLock } from "./db";
 import { deleteLeague } from "./end-game";
 import { makeStages } from "./engine-lab";
@@ -103,7 +103,7 @@ export async function wizardOptions(user: SessionUser, seasonId: string, couchId
   const opts = await startOptions(user, seasonId, couchId, again, now, late, start);
   // An aired season at your own pace takes the wizard too (the user, 2026-11-09): it starts where the season's starts say.
   if (opts.blocked) return { ...opts, wizard: null, againSpec: null };
-  const [{ pack, ctx }, asks, tells, made, teams, suggested] = await Promise.all([packFor(user, seasonId, opts.couch.id, now, opts.ownPace ? opts.from : null), asksToday(user), (opts.couch.id ? audience(user, opts.couch.id, seasonId) : Promise.resolve([])), madeGames(seasonId), teamScopeOf(seasonId), suggestedMoments(seasonId)]);
+  const [{ pack, ctx }, asks, tells, made, teams, suggested] = await Promise.all([packFor(user, seasonId, opts.couch.id, now, opts.ownPace ? opts.from : null).then((p) => justYou(opts, p)), asksToday(user), (opts.couch.id ? audience(user, opts.couch.id, seasonId) : Promise.resolve([])), madeGames(seasonId), teamScopeOf(seasonId), suggestedMoments(seasonId)]);
   const scope = pack.kind === "sport" ? { team: teams && teams.length === 1 ? teams[0] : null, filling: !(Array.isArray(ctx.poolOf) && ctx.poolOf.length) } : null;
   const listed = Math.max(0, ...opts.starts.map((e) => e.number));
   const last = pack.episodes.total ?? (listed >= opts.from ? listed : null);
@@ -111,6 +111,9 @@ export async function wizardOptions(user: SessionUser, seasonId: string, couchId
   const board = await startBoard(user, seasonId, { opts, page, told: tells });
   return { ...opts, wizard: { page, last, asksLeft: asks.left, tells: tells.length, made, scope, suggested, board }, againSpec: opts.again ? await againSpecOf(opts.again.leagueId, opts.again.questions, await seenThrough(user.id, seasonId)) : null };
 }
+
+/** Somebody on no couch, starting a show's game: checked as a couch of one is, which is what it'll be on (couches.ts ownCouch). */
+const justYou = <P extends { pack: Pack; ctx: SpecContext }>(opts: StartOptions, p: P): P => (opts.couch.id || opts.sport ? p : { ...p, pack: { ...p.pack, couch: { people: 1, games: [] } }, ctx: { ...p.ctx, couch: 1 } });
 
 /** Play it again's game as its rules: the league's spec (StateLogic.gameOf), its span left for the sheet to set on this season. */
 async function againSpecOf(leagueId: string, canAsk: string[] | null, seen: number): Promise<Record<string, unknown> | null> {
@@ -171,6 +174,8 @@ export interface SpecStarted {
   holdMs: number;
   /** BACKLOG 344: nothing was started: the couch has this game already (`leagueId`), opened instead; `another: true` starts a second. */
   already?: true;
+  /** The couch of their own it's on, for somebody who was on none as they started it. */
+  couchId?: string;
 }
 
 /** BACKLOG 344: the couch's game here (not archived) with the same rules over the same span as `spec`, or null. */
@@ -216,15 +221,16 @@ async function startOn(user: SessionUser, seasonId: string, couchId: string | nu
   const opts = await startOptions(user, seasonId, couchId, null, now, late, asked);
   if (opts.blocked) throw new HttpError(409, opts.blocked);
   if (late && !opts.late) throw new HttpError(409, `Nothing's on now to include: it starts with ${opts.part.singular} ${opts.from}`);
-  const couch = opts.couch.id;
-  const { ctx } = await packFor(user, seasonId, couch, now, opts.ownPace ? opts.from : null);
+  // On no couch, a show's goes on one of their own, found or made once the start's been checked (below): asked for, never explained.
+  let couch = opts.couch.id;
+  const { ctx } = justYou(opts, await packFor(user, seasonId, couch, now, opts.ownPace ? opts.from : null));
   const spec = structuredClone(body.spec) as Record<string, unknown>;
   // Side bets went (BACKLOG 607; the user, 2026-12-20): no game starts with them, typed, made again or from the gallery, whatever its
   // preset carries (an Outlast's and a Weekly Lineup's did), in the game and each of its stages.
   noSideBets(spec);
   everybodyPaired(spec);
   // B0 (E8): your own moments, each onto the couch's copy worth 0 and its points here, for our AI to look for (own-moments.ts), once the game is made.
-  const own = ownMomentsOf(body.own, spec, couch);
+  const own = ownMomentsOf(body.own, spec, couch ?? (opts.sport ? null : "theirs"));
   // BACKLOG 345: a game whose picks lock game by game (a slate's Pick'em) keeps each game's own lock when it includes the week on
   // now: its games still to come are open, the ones begun locked (they score nothing). Any other game includes a week only while
   // it's on now (ON_AIR_MS), opened past its start, as ever.
@@ -233,7 +239,7 @@ async function startOn(user: SessionUser, seasonId: string, couchId: string | nu
   // A game in stages (A12): its game and a league for each stage (engine-lab.ts makeStages, as the lab makes them), on this season.
   const staged = Array.isArray(spec.stages);
   if (staged && opts.ownPace) throw new HttpError(409, "A game in stages can't be played at your own pace yet");
-  if (staged && !opts.couch.id) throw new HttpError(409, "A game in stages is played on a couch");
+  if (staged && !couch && opts.sport) throw new HttpError(409, "A game in stages is played on a couch");
 
   // Where it starts: the next to air (or the one on now, with `late`), a later listed one, or a phase still to come; where it ends:
   // the season's end, a later episode, or a phase.
@@ -345,6 +351,9 @@ async function startOn(user: SessionUser, seasonId: string, couchId: string | nu
   const P = opts.part.singular.replace(/^./, (c) => c.toUpperCase());
   const when = fromPhase ? ` from when ${opts.phases.find((p) => p.id === fromPhase)?.name ?? fromPhase} starts` : spanWords ? ` for ${spanWords}` : ` from ${P} ${span.from}`;
   const made = isObj(body.made) ? body.made : null;
+
+  const alone = !couch && !opts.sport;
+  if (alone) couch = await ownCouch(user);
 
   let seat = "";
   let leagueMade: string | null = null;
@@ -488,7 +497,7 @@ async function startOn(user: SessionUser, seasonId: string, couchId: string | nu
     span: spanWords,
     hold: { ms: TELL_HOLD_MS, still: async () => (await pool.query("SELECT 1 FROM leagues WHERE id = $1 AND deleted_at IS NULL", [leagueId])).rows.length > 0 },
   });
-  return { leagueId, name, from: fromPhase ? settled : (span.from as number), to, linked, told: told.length, holdMs: TELL_HOLD_MS };
+  return { leagueId, name, from: fromPhase ? settled : (span.from as number), to, linked, told: told.length, holdMs: TELL_HOLD_MS, ...(alone && couch ? { couchId: couch } : {}) };
 }
 
 /** Where someone was on a season before a game at their own pace took their place back to its start (`to`), kept with the start. */

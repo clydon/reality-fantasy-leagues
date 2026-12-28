@@ -199,10 +199,11 @@ const MAX_FOLLOWS = 40;
 /** First run's teams and leagues at most (docs/PLAN-sports-couch.md B3: first run finds teams too, BACKLOG 43). */
 const MAX_TEAMS = 20;
 
-export async function saveFirstRun(user: SessionUser, body: { follows?: unknown; teams?: unknown; face?: unknown; colour?: unknown }, listings?: string, sports: { providers?: SportsProvider[] } = {}): Promise<{ saved: number }> {
+export async function saveFirstRun(user: SessionUser, body: { follows?: unknown; teams?: unknown; face?: unknown; colour?: unknown }, listings?: string, sports: { providers?: SportsProvider[] } = {}): Promise<{ saved: number; /** Seasons that aren't a game yet, to be got ready as Add a show's are. */ fresh: string[] }> {
   const follows = Array.isArray(body.follows) ? body.follows : [];
   if (follows.length > MAX_FOLLOWS) throw new HttpError(400, `At most ${MAX_FOLLOWS} shows at once`);
   let saved = 0;
+  const fresh: string[] = [];
   for (const f of follows as { seasonId?: unknown; listing?: unknown; name?: unknown; seenThrough?: unknown }[]) {
     const seen = Number.isInteger(f?.seenThrough) && (f.seenThrough as number) >= 0 ? (f.seenThrough as number) : 0;
     // A show first run found in the TV listings, or added by name (step 10): made if it has to be, then followed.
@@ -210,7 +211,8 @@ export async function saveFirstRun(user: SessionUser, body: { follows?: unknown;
     const byName = typeof f?.name === "string" && (isSuperAdminUser(user) || isApprovedUser(user));
     if (listings && (f?.listing !== undefined || byName)) {
       try {
-        await addShow(user.id, { listing: f.listing, name: f.listing === undefined ? f.name : undefined, seenThrough: seen }, listings);
+        const added = await addShow(user.id, { listing: f.listing, name: f.listing === undefined ? f.name : undefined, seenThrough: seen }, listings);
+        if (!added.ready) fresh.push(added.seasonId);
         saved++;
       } catch (e) {
         if (!(e instanceof HttpError)) throw e;
@@ -251,7 +253,7 @@ export async function saveFirstRun(user: SessionUser, body: { follows?: unknown;
     // On a couch by its link already: nobody there loses their face to them.
     await settleFaces(user.id);
   }
-  return { saved };
+  return { saved, fresh };
 }
 
 /** An account waiting to get in (early access): not let in, and not stopped from signing in. SQL over "user" aliased `u`. */
