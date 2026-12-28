@@ -390,7 +390,7 @@ measured; measure from Neon's usage a week after a change):
 
 | Poll | Every | Read from Neon |
 |---|---|---|
-| Whether phones keep the app for when there's no signal (`/api/kept-app`, branch `open-offline`; [RELEASE-OFFLINE.md](RELEASE-OFFLINE.md)) | once a page load a few seconds after it, and by a page with no signal until it's reached (2 s, then slower, to 30 s) | nothing: the build's name, 60 bytes. What it's for is sent once a release a phone: about 0.4 MB, and only the files that changed |
+| Whether phones keep the app for when there's no signal (`/api/kept-app`, live since 5.56; [RELEASE-OFFLINE.md](RELEASE-OFFLINE.md)) | once a page load a few seconds after it, and by a page with no signal until it's reached (2 s, then slower, to 30 s) | nothing: the build's name, 60 bytes. What it's for is sent once a release a phone: about 0.4 MB, and only the files that changed |
 | League state (`/state`) | 15 s | ~2 KB (a hash check; the full 20-40 KB state only when it changed; ~5-14 KB more per league with the rulebooks flag on, see Changelog) |
 | Unread chat (`/chat/unread`) | 15 s | under 1 KB (a count) |
 | Your moves (`/api/me/actions`) | 30 s | ~1-2 KB (hashes; full states only when changed) |
@@ -1237,6 +1237,11 @@ never handles it: the user does the reset and the pasting.
   now. Vercel's function logs have one `[listings]` line per run.
 
 ## Changelog
+
+- **December 28 10:07 AM ET, on the user's word ("Oh and I'd want offline capabilities", and yes to starting with it; `79072687c`, branch `release-559`, no migration, the Worker unchanged): release 5.56, the app opens with no signal** ([RELEASE-OFFLINE.md](RELEASE-OFFLINE.md)). 6,006 of 6,013 tests, five skipped; two failed because the test database had used up its day's emails, and pass with that cleared (the test clears it now). On the live site: the pages take what they took (60 to 170 ms to the first of them, with the service worker and without), and with the network off a phone nobody's signed in on says so, then opens the page by itself.
+  - **The switch:** copy `off`, then `set-setting.ps1 KEPT_APP`: every phone drops what it keeps at its next page. **If this release ever has to go back, throw the switch first and roll back a day later.**
+  - **Not tried on a real phone yet.** 8.8 MB a phone, about 0.35 MB of it extra to fetch, never on data saver.
+  - **With it:** a pass thrown back is drawn as it was on the football field (an 82-yard touchdown had said 2), and Reddit's comments are kept two days, cleared every day.
 
 - **December 28 12:03 AM ET, on the user's word ("Is the site down?"; `b088aa8ab`, branch `not-offline`, no migration, the Worker unchanged): release 5.55, "You're offline" only where the phone is.** The site was up: four openings in a row on the user's Android from 11:50 PM got the 307 from `/` and then never asked for `/home`, and `public/sw.js` showed the offline page for that one failed ask. In eleven days of Caddy's log it was 6 of 121 openings on a phone (two on December 19, 9:07 PM).
   - **HTTP/3 off, 11:55 PM (Caddyfile, `caddy.sh --go`):** Caddy offered it (`Alt-Svc: h3`) over UDP 443, which neither this machine's firewall nor Oracle's lets in; it never carried one request. The likeliest cause, not proved. `Alt-Svc: clear` goes with every answer so phones drop the offer they kept (thirty days): leave it there till February 2027.

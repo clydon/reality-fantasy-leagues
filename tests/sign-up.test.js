@@ -3,7 +3,7 @@
 // sent to it, waits until it's confirmed; and a letter that wasn't sent is said, without whose it was. The parts with accounts use zt- rows in the local database and take them out again
 // (skipped without one). Run with `npm test`.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like every test here */
-const { after, test } = require("node:test");
+const { after, before, test } = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 require("dotenv").config({ path: path.join(__dirname, "..", ".env.local"), quiet: true });
@@ -17,6 +17,8 @@ const DB = process.env.AUTH_DATABASE_URL || "";
 const LOCAL = /@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB);
 const jiti = require("jiti")(__filename, { interopDefault: true, alias: { "@": path.join(__dirname, "..", "src") } });
 
+// A day has only so many letters of a kind (LETTERS_A_DAY), and a busy day of running these uses them up.
+before(() => LOCAL && jiti("../src/lib/server/pool.ts").pool.query("DELETE FROM letters_sent").catch(() => null));
 after(() => LOCAL && jiti("../src/lib/server/pool.ts").pool.end().catch(() => null));
 
 /** What was said to the log while `run` ran. */

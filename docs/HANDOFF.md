@@ -17,9 +17,11 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = release 5.55, b088aa8ab, December 28, 2026, 12:03 AM ET)
+## Live (production = release 5.56, 79072687c, December 28, 2026, 10:07 AM ET)
 
 Newest first. The plan or archive section named holds the detail.
+- **The app opens with no signal: live since 5.56, December 28** (branch `open-offline`; `src/new/kept-app/`, `public/sw.js`; [RELEASE-OFFLINE.md](RELEASE-OFFLINE.md)). Home, Games, their last shows and games, the cast and its stats, from what the phone keeps, with "No signal. This is from 9:41 AM"; a pick is taken and goes when they're back. With a signal the network's always asked first.
+  - *To know:* the first of the groundwork for an Android app (BACKLOG 956). `KEPT_APP=off` turns it off on every phone. It keeps to the kept reads' own limits: Home three days, a show till its next airing or lock.
 - **"You're offline" only where the phone is: live since 5.55, December 28** (branch `not-offline`; `public/sw.js`, `public/offline.html`). A page that didn't come is asked for twice more, then "Still connecting…", and it opens by itself. The server no longer offers HTTP/3, which its firewall never let in (HOSTING.md, the changelog).
 - **A night of a show asks for opinions: live since 5.54, December 27** (branch `show-polls`; [PLAN-show-nights.md](PLAN-show-nights.md), step 1; `src/lib/game/askable.ts`, `night-polls.ts`, `src/new/show/night-polls.tsx`). The user: "it should be more passive involvement. Maybe community polls. ... we don't want these intricate watch along components if we don't have the data to auto score." Three an hour from the show's own rules, no points, a friend's answer only after yours. The app's own calls aren't offered on an episode with no results; what a friend types is.
   - *To know:* its first night is Below Deck 13, Monday December 28, 8 PM ET. `node scripts/dev-test/nights-ask.js` says what any show would ask. Next, in the plan: "Who won immunity?" asked after it happens.
