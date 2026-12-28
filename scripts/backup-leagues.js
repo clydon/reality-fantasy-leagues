@@ -201,6 +201,7 @@ const GROUP_SLICES = {
   lobbies: `season_id = ANY($S::uuid[]) AND id IN (SELECT lobby_id FROM lobby_seats WHERE user_id IN ${PEOPLE})`,
   lobby_seats: `season_id = ANY($S::uuid[]) AND user_id IN ${PEOPLE}`,
   lobby_asks: "season_id = ANY($S::uuid[])",
+  lobby_says: `season_id = ANY($S::uuid[]) AND user_id IN ${PEOPLE}`,
   lines_down: `season_id = ANY($S::uuid[]) AND by_user IN ${PEOPLE}`,
   // What a season's games are graded on: the cards the bot chose (0208), the outside numbers read once (0213), the trivia a round is
   // (0140: its key is read from the questions every time, less those an admin pulled) and bingo's bank (0146: a computer player's card

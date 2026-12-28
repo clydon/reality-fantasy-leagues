@@ -281,7 +281,7 @@ makes two taps one account. Somebody in the same lobby may take that name in bet
 - `you.picks` can have something in it before they've picked: who goes home, said in one lobby, is filled in in the other. So draw what's there, and count What happens next? as picked by `who[you].picked`, not by there being picks.
 - `picks`: `{ people: [ids] }` (three, or the one who goes home), or `{ answers: { <question>: <key> } }`, all of them.
 - `who`: `[{ seat, name, colour, face, bot?, you?, picked, in }]`, and once they've finished `picks`, `points` and `place`, best first. Before that nobody's picks are in any answer, nor how many picked whom.
-- `results`, only for somebody who's finished: `{ points, place, of, toCome, better, yours, out, right }`. `yours`: a row for each pick, `{ id, pick?, points, did: [{ what, points }] }`; `id` is the person's or the question's. `better`: the share they
+- `results`, only for somebody who's finished: `{ points, place, of, toCome, better, yours, out, right, by, say }`. `yours`: a row for each pick, `{ id, pick?, points, did: [{ what, points }] }`; `id` is the person's or the question's. `better`: the share they
   did better than, in a hundred (72: "Better than 7 in 10"), out of everybody real who's played that game on that episode, in any lobby; null till there are twenty. `waiting`: they've finished and the results aren't in.
 
 **A private one** (migration 0548): the same game with no bots, 25 seats, in none of the public counts, and somebody can be in one and a public one of the same game.
@@ -301,8 +301,14 @@ down for everybody, but those reads are shared at the edge, so somebody else can
 **A no** is `{ error, why }`, and `error` can be shown as it is. `why`: `aired` (picks have closed), `early` (they open once the last one's results are in), `none` (not on this episode), `closed` (they've started), `ahead` (they're further back on the show: `at`, the episode they're on; `may`, whether asking
 again with `anyway: true` lets them in), `account` (a guest tried something that wants an account).
 
-**What's open where.** Pick 3 and the Elimination pool wherever the season has results and the show sends people home. **What happens next? isn't on Below Deck, or a story**: a lobby only asks what our results answer by themselves, and there they answer
-two questions at the most. On Survivor it's three on Episode 1 and up to five after. So Below Deck tonight has the watch along and Pick 3 (once last week's results are in), not the picture as drawn.
+**What happened?** What happens next? is on every episode of every show, from before it airs. Where our results answer three or more of its questions, it asks those alone and nobody's asked anything. Anywhere else (a story, Below Deck, an
+episode whose results never came) it's the app's own five for the episode, and some come back open. So as somebody finishes, `results.say` is a list of the ones nobody has: `[{ id, question, choices, points, said }]`, in the past tense ("Did somebody
+cry?"). Draw it as a step before how they did, a tap for each, with "Not sure"; when it's empty there's no step. `POST /api/lobbies/<id>` `{ do: "say", says: { <id>: <key> | "unsure" } }`, all of them or one at a time, and it answers the lobby.
+- `results.by` says how each is known: `results`, `held` (the app had it), `people` (three who watched said the same), or `you`: **only they've said so, so it counts for them for now**. Mark those, and their points with them. One in neither
+  `right` nor `by` is open, and counts for nobody.
+- It's theirs to change (`said`) till it's settled.
+
+**What's open where.** Pick 3 and the Elimination pool wherever the season has results, and (the pool) the show sends people home. So Below Deck tonight has the watch along and What happens next?, till 8:00, and Pick 3 once last week's results are in.
 
 **Keep my score:** `POST /api/lobbies/keep` `{ username, password }` → `{ username }`. It's the account they've been playing on, so nothing moves and they stay signed in. A no has `field: "username"` or `"password"`, for under that box. Offer it where a
 lobby's `you.guest` is true, and nowhere else.

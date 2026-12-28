@@ -88,6 +88,21 @@ export function placesOf(kind: LobbyGame, seats: LobbySeat[], r: LobbyResults, a
   return rows.map((x) => ({ ...x, place: 1 + rows.filter((y) => y.points > x.points).length }));
 }
 
+/** Nobody, where a question's answer is somebody. */
+export const NOBODY = "0";
+/** This many people who saw it the same, and it's so for everybody. */
+export const AGREE = 3;
+/**
+ * What the people who watched make of a question: its right choices once enough of them say the same and more than say anything else; null till then. `each`: more than one of them can be right (who gets hurt),
+ * so it's everybody enough of them named. `says`: how many said each; not sure isn't among them.
+ */
+export function agreedOn(says: Record<string, number>, each: boolean): string[] | null {
+  const by = Object.entries(says).sort((a, b) => b[1] - a[1]);
+  if (!by.length || by[0][1] < AGREE || (by[1] && by[1][1] === by[0][1] && !(each && by[0][0] !== NOBODY && by[1][0] !== NOBODY))) return null;
+  if (by[0][0] === NOBODY) return [];
+  return each ? by.filter(([k, n]) => n >= AGREE && k !== NOBODY).map(([k]) => k) : [by[0][0]];
+}
+
 /** Fewer real people than this, and how somebody did against all of them isn't worth the saying. */
 export const CROWD_LEAST = 20;
 /** Everybody who's played a kind on an episode, over all its lobbies: what they picked, and how many picked just that. */

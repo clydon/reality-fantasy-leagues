@@ -1,6 +1,6 @@
 // Dev-only: a show's public lobbies, walked into and played to the end by phones with no account, through the app's own routes with no server and no browser (docs/PLAN-lobbies.md; src/lib/server/show-lobbies.ts).
 //
-//   node scripts/dev-test/lobby-play.js [--play=survivor:48:3,the-challenge:40:6,the-traitors-2:3:5,hell-s-kitchen:25:3] [--only=play,private,seats,guest,others,share,keep,friends,live,lines] [--show] [--keep]
+//   node scripts/dev-test/lobby-play.js [--play=survivor:48:3,the-challenge:40:6,the-traitors-2:3:5,hell-s-kitchen:25:3] [--only=play,private,seats,guest,others,story,share,keep,friends,live,lines] [--show] [--keep]
 //
 //   play      on each finished episode, every game on it: three phones join, pick, start and finish. What each got is held against THE SAME PICKS IN A REAL GAME made at Start a game and revealed (Pick 3 and
 //             the Elimination pool), or against who the results say it was (What happens next?). A kind isn't open until this passes on three shows
@@ -8,6 +8,7 @@
 //   seats     twelve at the same second fill one and open the next, bots step out one by one, a double tap is one seat, one comes back to their own, and somebody leaves
 //   guest     what somebody who's only walked in can't do; what's counted apart; the admin's one quiet alert; cleared after thirty days, and never with somebody who came back in it
 //   others    everybody who's here already: Home, a show's own page and their marks, the same before and after
+//   story     "What happens next?" on a story, on Below Deck, and on an episode whose results never came: the app's own five; "What happened?" as they finish; their own word for them, three the same for everybody
 //   share     twenty people in, over three lobbies: how many of them each did better than, by another count
 //   keep      a guest's account made theirs: a username and a password on it, everything they'd played still there, and it signs in anywhere
 //   friends   a private one: made and walked into by four letters with no account, by the names they give; no bots, in none of the public counts; twenty-five and no more; somebody taken out, and the letters new
@@ -25,7 +26,7 @@ process.env.ARRIVALS_GROW_MS = "50";
 const crypto = require("crypto");
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);
 const has = (k) => process.argv.includes(`--${k}`);
-const only = arg("only", "play,private,seats,guest,others,share,keep,friends,live,lines").split(",");
+const only = arg("only", "play,private,seats,guest,others,story,share,keep,friends,live,lines").split(",");
 const EPISODES = arg("play", "survivor:48:3,the-challenge:40:6,the-traitors-2:3:5,hell-s-kitchen:25:3").split(",").map((x) => ((p) => ({ slug: p[0], number: p[1], n: Number(p[2]) }))(x.split(":")));
 const log = console.log;
 console.log = (...a) => (/^\[/.test(String(a[0])) ? undefined : log(...a));
@@ -50,6 +51,7 @@ const cents = (n) => Math.round(n * 100) / 100;
     await q("DELETE FROM lobbies WHERE made_at >= $1", [t0]);
     await q("DELETE FROM lobby_asks WHERE made_at >= $1", [t0]);
     await q("DELETE FROM lines_down WHERE at >= $1", [t0]);
+    await q("DELETE FROM lobby_says WHERE said_at >= $1", [t0]);
     await q("DELETE FROM reddit_threads WHERE id = 'ztlines'");
     await q(`DELETE FROM "user" WHERE id LIKE 'zt\\_lob\\_%' OR id IN (SELECT user_id FROM new_accounts WHERE way = 'lobby' AND made_at >= $1)`, [t0]);
     await q("DELETE FROM push_subscriptions WHERE endpoint LIKE 'https://push.zt.invalid/%'");
@@ -83,6 +85,7 @@ const cents = (n) => Math.round(n * 100) / 100;
     p.id = id;
     return p;
   };
+  const botAsked = async () => (await q("SELECT count(*)::int AS n FROM ai_usage"))[0].n;
   const seasonOf = async (slug, number) => (await q("SELECT ss.id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.slug = $1 AND ss.season_number::text = $2", [slug, String(number)]))[0]?.id;
   /** Who the results say went home that night, by their row in the cast: not somebody they had going the week before too, unless they'd come back. */
   const wentHome = async (season, n) =>
@@ -180,10 +183,12 @@ const cents = (n) => Math.round(n * 100) / 100;
             say(home.length ? real.total === 10 : real.total === 0, `${at}, ${kind}: the same pick, alone in a real game, has all ten`, real);
           }
           if (kind === "see") {
-            say(end.asks.every((a) => Array.isArray(end.results.right[a.id])), `${at}, ${kind}: all ${end.asks.length} questions answered by the results, with nobody asked`, [end.asks.map((a) => a.id), end.results.right]);
-            const out = end.asks.filter((a) => a.question === "Who goes home?");
+            const open = end.results.say.length;
+            if (open) log(`      What happens next?: the app's own five here, ${open} of them for whoever watched (--only=story)`);
+            else say(end.asks.every((a) => Array.isArray(end.results.right[a.id]) && end.results.by[a.id] === "results"), `${at}, ${kind}: all ${end.asks.length} questions answered by the results, with nobody asked`, [end.asks.map((a) => a.id), end.results.right]);
+            const out = end.asks.filter((a) => a.question === "Who goes home?" && end.results.by[a.id]);
             say(out.every((a) => JSON.stringify([...end.results.right[a.id]].sort()) === JSON.stringify([...home].sort())), `${at}, ${kind}: who went home is who the results say`, end.results.right);
-            const own = three.map((p) => p.end.results.points === p.end.asks.reduce((s, a) => s + (p.end.results.right[a.id].includes(p.picks.answers[a.id]) ? a.points : 0), 0));
+            const own = three.map((p) => p.end.results.points === p.end.asks.reduce((s, a) => s + ((p.end.results.right[a.id] ?? []).includes(p.picks.answers[a.id]) ? a.points : 0), 0));
             say(own.every(Boolean), `${at}, ${kind}: each has what their right ones are worth`, three.map((p) => p.end.results.points));
           }
         }
@@ -430,6 +435,62 @@ const cents = (n) => Math.round(n * 100) / 100;
         }
       }
     }
+
+    // ---------- on any show ----------
+    if (only.includes("story"))
+      for (const [slug, number, n] of [["harry-potter", 1, 1], ["below-deck", 13, 4], ["the-challenge", 40, 19], ["the-amazing-race", 39, 3], ["below-deck", 13, null]]) {
+        const season = await seasonOf(slug, number);
+        const page = (await phone().ask("GET", `/api/lobbies?season=${season}${n ? `&episode=${n}` : ""}`)).json;
+        const at = `${slug} ${number}, Episode ${page.episode.n} (${page.episode.state})`;
+        const tile = page.lobbies[1];
+        if (!say(tile.kind === "see" && tile.open === true && tile.line === "Five guesses about it", `${at}: What happens next? is there, second to the watch along, with five`, tile)) continue;
+        const ps = Array.from({ length: 5 }, () => phone());
+        const bot = await botAsked();
+        for (const [i, p] of ps.entries()) {
+          const j = await p.join(season, page.episode.n, "see");
+          p.L = `/api/lobbies/${j.json.lobby}`;
+          p.l = (await p.ask("GET", p.L)).json;
+          p.picks = Object.fromEntries(p.l.asks.map((a) => [a.id, a.choices[i < 3 ? 0 : 1].key]));
+          await p.ask("POST", p.L, { do: "pick", picks: { answers: p.picks } });
+        }
+        if (page.episode.state === "next") {
+          say(ps[0].l.closes === page.episode.airAt && ps[0].l.asks.length === 5, `${at}: open till it airs`, ps[0].l.closes);
+          continue;
+        }
+        const early = await ps[0].ask("POST", ps[0].L, { do: "say", says: { q1: "yes" } });
+        say(early.status === 409, `${at}: what happened is for once they've watched it`, early.text);
+        for (const p of ps) p.end = (await p.ask("POST", p.L, { do: "done" })).json;
+        const r = ps[0].end.results;
+        say(!!r && r.say.length > 0 && r.say.every((q) => /^(Did|Was|Were|Who|Which|How)/.test(q.question) && q.said === null) && r.say.length + Object.keys(r.by).length === 5, `${at}: as they finish, "What happened?" for the ${r?.say.length} nobody has`, r);
+        const q1 = r.say[0].id;
+        const all = (key) => Object.fromEntries(r.say.map((q) => [q.id, key ?? "unsure"]));
+        const first = (await ps[0].ask("POST", ps[0].L, { do: "say", says: { ...all(), [q1]: ps[0].picks[q1] } })).json;
+        const worth = ps[0].l.asks.find((a) => a.id === q1).points;
+        say(first.results.by[q1] === "you" && first.results.points === r.points + worth && first.results.say.find((q) => q.id === q1).said === ps[0].picks[q1], `${at}: their own word is worth ${worth} to them at once, and marked as theirs`, first.results);
+        const other = (await ps[4].ask("GET", ps[4].L)).json;
+        say(!other.results.by[q1] && other.results.points === ps[4].end.results.points, `${at}: and nothing to anybody else, who isn't told`, other.results);
+        // (From the one connection as the first: theirs alone.)
+        ps[3].from = ps[0].from;
+        await ps[3].ask("POST", ps[3].L, { do: "say", says: { [q1]: ps[0].picks[q1] } });
+        await ps[1].ask("POST", ps[1].L, { do: "say", says: { [q1]: ps[0].picks[q1] } });
+        const two = (await ps[4].ask("GET", ps[4].L)).json;
+        say(!two.results.by[q1], `${at}: three say the same, but two of them from one place: not settled`, two.results.by);
+        const third = (await ps[2].ask("POST", ps[2].L, { do: "say", says: { [q1]: ps[0].picks[q1] } })).json;
+        const last = (await ps[4].ask("GET", ps[4].L)).json;
+        say(third.results.by[q1] === "people" && last.results.by[q1] === "people" && !last.results.say.some((q) => q.id === q1), `${at}: a third, and it's settled for everybody`, last.results);
+        // One a couch who watched it (or our bot) has answered already, in the app's own list of that episode's.
+        const yn = ps[0].l.asks.find((a) => a.id !== q1 && a.choices.length === 2 && a.choices[0].key === "yes" && last.results.say.some((q) => q.id === a.id));
+        if (yn) {
+          const held = (await q("INSERT INTO story_questions (season_id, episode_number, position, question, source, shape, points, answer, settled_by, settled_at) VALUES ($1, $2, 1, $3, 'list', 'any', 1, 'no', 'gpt', now()) RETURNING id", [season, page.episode.n, yn.question]))[0].id;
+          forgetBoards();
+          const has = (await ps[4].ask("GET", ps[4].L)).json.results;
+          await q("DELETE FROM story_questions WHERE id = $1", [held]);
+          say(has.by[yn.id] === "held" && has.right[yn.id].join() === "no" && !has.say.some((x) => x.id === yn.id), `${at}: one the app has the answer to already isn't asked`, has.by);
+        }
+        const bad = await ps[4].ask("POST", ps[4].L, { do: "say", says: { q5: "nonsense" } });
+        say(bad.status === 400, `${at}: only its own choices`, bad.text);
+        say((await botAsked()) === bot, `${at}: and our bot's asked for nothing`);
+      }
 
     // ---------- better than how many ----------
     if (only.includes("share")) {

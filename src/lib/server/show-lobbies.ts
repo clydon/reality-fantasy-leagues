@@ -2,7 +2,8 @@ import { randomInt, randomUUID } from "node:crypto";
 import { alike, nameOf } from "../../../rooms/src/filter";
 import { dealtFace, dice, faceSeed, partsOf } from "@/lib/faces";
 import { BOTS, botsWith, fits, isGame, isKind, lineOf, lobbiesOn, NAMES, PRIVATE_SEATS, SEATS, type LobbyGame, type LobbyKind, type LobbyOn } from "@/lib/game/lobby-kinds";
-import { betterThan, botPicks, picksOf, placesOf, readPicks, type CrowdPicks, type LobbyPicks, type LobbySeat } from "@/lib/game/lobby-score";
+import { betterThan, botPicks, NOBODY, picksOf, placesOf, readPicks, type CrowdPicks, type LobbyPicks, type LobbySeat } from "@/lib/game/lobby-score";
+import { pastOf, UNSURE } from "@/lib/game/story-rules";
 import { isLobbys, tidyLetters } from "@/lib/letters";
 import { colourName, colourOf, isPaletteColour, PALETTE } from "@/lib/people";
 import { isUuid } from "./auth-helpers";
@@ -10,7 +11,7 @@ import { HttpError, pool, tx } from "./db";
 import { seenHere } from "./follows";
 import { isGuest } from "./guests";
 import { Door, newLobbyLetters } from "./letters-gate";
-import { boardOf, keep, keepAsks, resultsOf, seasonNow, type Board, type BoardAsk, type BoardPerson, type Did, type LobbyEpisode, type SeasonNow } from "./lobby-board";
+import { asksCame, boardOf, forgetAsks, keep, keepAsks, resultsOf, seasonNow, type AskBy, type Board, type BoardAsk, type BoardPerson, type Did, type LobbyEpisode, type SeasonNow } from "./lobby-board";
 import { PERSON_NAME_SQL } from "./person-name";
 import { nameWontDo } from "./typed";
 
@@ -20,7 +21,7 @@ import { nameWontDo } from "./typed";
 //   frontLobbies  eight across everything there is, for the front page
 //   joinLobby     a seat: the open lobby of its kind, or the next. One a person, however often it's tapped
 //   lobbyOf       a lobby, for somebody with a seat in it
-//   act           pick, start (your picks are as they are), done (you've finished it), leave; and here, while its watch along's open
+//   act           pick, start (your picks are as they are), done (you've finished it), say (what happened, where nobody has it), leave; and here, while its watch along's open
 //   myLobbies     the ones you're in
 //   makePrivate   one for your friends: the same game with no bots, up to 25, by its letters. atLobby, its door; joinByLetters, in. Its host can take somebody out (act), and then the letters are new
 //
@@ -310,8 +311,10 @@ export async function wantOf(body: { season?: unknown; episode?: unknown; kind?:
   if (!isKind(body.kind)) throw new HttpError(400, "Which lobby?");
   const season = await seasonNow(body.season);
   const board = await boardOf(season.id, episodeAsked(season, body.episode));
-  if (isGame(body.kind) && (board.facts.state === "out" || shut(board.episode))) throw new HttpError(409, AIRED, { why: "aired" });
-  if (isGame(body.kind) && board.facts.state === "next" && !board.facts.ready) throw new HttpError(409, `Its picks open once Episode ${board.episode.n - 1}’s results are in`, { why: "early" });
+  // (Its questions for whoever's watched to answer wait for nothing, and are there for somebody who watches tomorrow: a new lobby, with everybody at their own pace.)
+  const waits = isGame(body.kind) && !(body.kind === "see" && board.facts.own);
+  if (isGame(body.kind) && ((waits && board.facts.state === "out") || shut(board.episode))) throw new HttpError(409, AIRED, { why: "aired" });
+  if (waits && board.facts.state === "next" && !board.facts.ready) throw new HttpError(409, `Its picks open once Episode ${board.episode.n - 1}’s results are in`, { why: "early" });
   if (!fits(body.kind, board.facts)) throw new HttpError(409, "That one isn’t on this episode", { why: "none" });
   return { board, kind: body.kind };
 }
@@ -590,8 +593,12 @@ export interface LobbyWent {
   yours: { id: string; pick?: string; points: number; did: Did[] }[];
   /** Who went home. */
   out: string[];
-  /** Each question's right choices. */
+  /** What happens next?: each question's right choices, and how that's known: our results, what the app had already, three people who watched it, or only them ("you": it counts for them till it's known). One
+   *  that isn't in either is still open, or they weren't sure. */
   right: Record<string, string[]>;
+  by: Record<string, AskBy | "you">;
+  /** "What happened?": the ones nobody's settled, to ask them, with what they've said already (a choice's key, "0" for nobody, "unsure"; null: nothing yet). */
+  say: (BoardAsk & { said: string | null })[];
 }
 export interface LobbyRead {
   id: string;
@@ -679,7 +686,17 @@ export async function lobbyOf(userId: string, lobbyId: string): Promise<LobbyRea
   const board = await boardOf(lobby.season_id, lobby.episode);
   const finished = !!me.done_at;
   // The one place anything of the episode is read, and it isn't for anybody who hasn't finished it.
-  const went = finished ? await resultsOf(lobby.season_id, lobby.episode) : null;
+  const [night, came] = finished ? await Promise.all([resultsOf(lobby.season_id, lobby.episode), kind === "see" ? asksCame(board) : null]) : [null, null];
+  // What they say they saw is so for them, over the whole table, till it's known: never what anybody else has said.
+  const theirs = came ? await saidBy(userId, board) : new Map<string, string>();
+  const open = came ? board.asks.filter((q) => !came.by[q.id]) : [];
+  const word = (id: string) => ((x) => (x && x !== UNSURE ? (x === NOBODY ? [] : [x]) : null))(theirs.get(id));
+  const went =
+    kind === "see"
+      ? came && (night || board.facts.own)
+        ? { points: {}, did: {}, out: [], right: { ...came.right, ...Object.fromEntries(open.flatMap((q) => ((x) => (x ? [[q.id, x]] : []))(word(q.id)))) } }
+        : null
+      : night && { ...night, right: {} };
   const now = Date.now();
   const bots = lobby.bots.slice(0, botsWith(seats.length)).map((b, i) => ({ ...b, id: `bot-${i + 1}` }));
   const playing: LobbySeat[] = [...seats.filter((s) => settled(lobby, s, now)).map((s) => ({ id: s.id, picks: s.picks })), ...bots.map((b) => ({ id: b.id, picks: b.picks }))];
@@ -714,15 +731,52 @@ export async function lobbyOf(userId: string, lobbyId: string): Promise<LobbyRea
     results: went
       ? {
           points: mine?.points ?? 0, place: mine?.place ?? null, of: places.length, toCome: seats.length + bots.length - places.length, better, yours: yours(went),
-          out: went.out, right: kind === "see" ? went.right : {},
+          out: went.out, right: went.right, by: { ...came?.by, ...Object.fromEntries(open.filter((q) => word(q.id)).map((q) => [q.id, "you" as const])) },
+          say: open.map((q) => ({ ...q, question: pastOf(q.question), choices: withNobody(board, q), said: theirs.get(q.id) ?? null })),
         }
       : null,
     waiting: finished && !went,
   };
 }
 
+/** What somebody's said they saw of an episode, by its question. */
+const saidBy = async (userId: string, board: Board): Promise<Map<string, string>> =>
+  new Map((await pool.query<{ question: string; says: string }>("SELECT question, says FROM lobby_says WHERE user_id = $1 AND season_id = $2 AND episode = $3", [userId, board.season.id, board.episode.n])).rows.map((r) => [r.question, r.says]));
+/** A question's choices once it's been: where it's somebody, it can have been nobody. */
+function withNobody(board: Board, q: BoardAsk): BoardAsk["choices"] {
+  const shape = board.asked[board.asks.findIndex((x) => x.id === q.id)]?.shape;
+  return shape === "who" || shape === "few" || shape === "sort" ? [...q.choices, { key: NOBODY, label: "Nobody", photo: null, person: false }] : q.choices;
+}
+/** The first person each connection had saying what they saw on an episode: the one whose word counts for everybody. In this process and nowhere else, as letters-gate.ts has it. */
+const saying = ((globalThis as { gysLobbySays?: Map<string, string> }).gysLobbySays ??= new Map());
+/** "What happened?", as they finish. Theirs to change till it's settled. */
+async function sayIt(userId: string, board: Board, says: unknown, from: string | null): Promise<void> {
+  const given = says && typeof says === "object" && !Array.isArray(says) ? Object.entries(says) : [];
+  const { by } = await asksCame(board);
+  const rows = given.map(([id, x]) => {
+    const q = board.asks.find((a) => a.id === id);
+    if (!q || typeof x !== "string" || !(x === UNSURE || withNobody(board, q).some((c) => c.key === x))) throw new HttpError(400, "One of its own choices, or not sure");
+    return { id, x };
+  });
+  if (!rows.length) throw new HttpError(400, "What happened?");
+  const key = `${from}|${board.season.id}|${board.episode.n}`;
+  if (from && !saying.has(key)) {
+    if (saying.size > 20_000) saying.delete(saying.keys().next().value!);
+    saying.set(key, userId);
+  }
+  const counts = !from || saying.get(key) === userId;
+  // (One that's been settled since they opened it stands as it is.)
+  for (const r of rows.filter((x) => !by[x.id]))
+    await pool.query(
+      `INSERT INTO lobby_says (user_id, season_id, episode, question, says, counts) VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (user_id, season_id, episode, question) DO UPDATE SET says = EXCLUDED.says, said_at = now()`,
+      [userId, board.season.id, board.episode.n, r.id, r.x, counts]
+    );
+  forgetAsks(board.season.id, board.episode.n);
+}
+
 /** What somebody does in theirs. */
-export async function act(userId: string, lobbyId: string, body: { do?: unknown; picks?: unknown; seat?: unknown }): Promise<LobbyRead | { left: true } | { done: true } | { here: number }> {
+export async function act(userId: string, lobbyId: string, body: { do?: unknown; picks?: unknown; seat?: unknown; says?: unknown }, from: string | null = null): Promise<LobbyRead | { left: true } | { done: true } | { here: number }> {
   const { lobby, me } = await seatsOf(lobbyId, userId);
   if (body.do === "here") {
     await pool.query("UPDATE lobby_seats SET here_at = now() WHERE lobby_id = $1 AND user_id = $2", [lobby.id, userId]);
@@ -749,12 +803,19 @@ export async function act(userId: string, lobbyId: string, body: { do?: unknown;
     return isGame(lobby.kind) ? lobbyOf(userId, lobby.id) : { done: true };
   }
   if (!isGame(lobby.kind)) throw new HttpError(400, "There’s nothing to pick in a watch along");
+  if (body.do === "say") {
+    await endedElsewhere(lobby, me);
+    if (!me.done_at) throw new HttpError(409, "Once you’ve watched it", { why: "watch" });
+    if (lobby.kind !== "see") throw new HttpError(400, "There’s nothing to say in this one");
+    await sayIt(userId, await boardOf(lobby.season_id, lobby.episode), body.says, from);
+    return lobbyOf(userId, lobby.id);
+  }
   await endedElsewhere(lobby, me);
   if (body.do === "start") {
     await pool.query("UPDATE lobby_seats SET locked_at = COALESCE(locked_at, now()) WHERE lobby_id = $1 AND user_id = $2", [lobby.id, userId]);
     return lobbyOf(userId, lobby.id);
   }
-  if (body.do !== "pick") throw new HttpError(400, "do: pick, start, done, leave or out");
+  if (body.do !== "pick") throw new HttpError(400, "do: pick, start, done, say, leave or out");
   const board = await boardOf(lobby.season_id, lobby.episode);
   const picks = readPicks(lobby.kind, body.picks, board);
   if ("problem" in picks) throw new HttpError(400, picks.problem);

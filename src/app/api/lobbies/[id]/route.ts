@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { apiRoute } from "@/lib/server/api-route";
 import { isImpersonating, requireAuth, requireAuthSession } from "@/lib/server/auth-helpers";
 import { HttpError } from "@/lib/server/db";
+import { whence } from "@/lib/server/letters-gate";
 import { act, lobbyOf } from "@/lib/server/show-lobbies";
 
 // A lobby you've a seat in (docs/PLAN-lobbies.md; src/lib/server/show-lobbies.ts); 404 for anybody else.
@@ -10,6 +11,7 @@ import { act, lobbyOf } from "@/lib/server/show-lobbies";
 //        { do: "pick", picks: { answers: { id: choice } } }  every question answered
 //        { do: "start" }                         you're about to watch: your picks are as they are
 //        { do: "done" }                          you've finished it
+//        { do: "say", says: { id: choice } }     "What happened?", once they've finished: for each of `results.say`, one of its choices, "0" for nobody, or "unsure"
 //        { do: "leave" }                         before you've finished: { left: true }
 //        { do: "here" }                          a watch along is open, every half a minute while it is: { here }, how many are
 //        { do: "out", seat }                     a private one's host takes somebody out, by their seat: at once, and its letters are new ones
@@ -24,5 +26,5 @@ export const GET = apiRoute(async (req, { params }: Params) => {
 export const POST = apiRoute(async (req, { params }: Params) => {
   const session = await requireAuthSession(req);
   if (isImpersonating(session)) throw new HttpError(403, "Acting as them: their picks are theirs");
-  return NextResponse.json(await act(session.user.id, (await params).id, (await req.json().catch(() => ({}))) as { do?: unknown; picks?: unknown; seat?: unknown }));
+  return NextResponse.json(await act(session.user.id, (await params).id, (await req.json().catch(() => ({}))) as { do?: unknown; picks?: unknown; seat?: unknown; says?: unknown }, whence(req.headers)));
 });

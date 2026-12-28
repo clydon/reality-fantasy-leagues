@@ -14,7 +14,7 @@ const { hateful } = jiti("../rooms/src/filter.ts");
 const { PALETTE } = jiti("../src/lib/people.ts");
 const { fiveOf } = jiti("../src/lib/game/story-shapes.ts");
 
-const EPISODE = { state: "played", ready: true, goes: true, points: true, people: 18, asks: 5, last: false };
+const EPISODE = { state: "played", ready: true, goes: true, points: true, people: 18, asks: 5, own: false, last: false };
 const open = (f) => K.lobbiesOn({ ...EPISODE, ...f }).filter((l) => l.open === true).map((l) => l.kind);
 
 test("an episode that's out with its results in: the watch along, its three games, and your own rules, everything open before what's to come", () => {
@@ -34,6 +34,21 @@ test("one still to air can be picked for; one that's out with nothing in yet, or
   assert.deepEqual(open({ state: "next" }), open({}));
   assert.deepEqual(open({ state: "out" }), ["watch", "own"]);
   assert.deepEqual(open({ state: "next", ready: false }), ["watch", "own"]);
+});
+test("What happens next? with questions for whoever watched is on every episode there is: out, still to air, a story, a show nobody's results are kept of", () => {
+  for (const f of [{ state: "out" }, { state: "next", ready: false }, { state: "next" }, { points: false, goes: false, people: 0 }]) assert.equal(open({ own: true, ...f })[1], "see", JSON.stringify(f));
+});
+test("what the people who watched say: three the same and more than say anything else; everybody enough of them named, where it can be more than one; nobody", () => {
+  const A = S.agreedOn;
+  assert.equal(A({}, false), null);
+  assert.equal(A({ yes: 2 }, false), null);
+  assert.deepEqual(A({ yes: 3 }, false), ["yes"]);
+  assert.deepEqual(A({ yes: 4, no: 3 }, false), ["yes"]);
+  assert.equal(A({ yes: 3, no: 3 }, false), null, "level");
+  assert.deepEqual(A({ rose: 4, mo: 3, kim: 1 }, true), ["rose", "mo"]);
+  assert.deepEqual(A({ rose: 3, mo: 3 }, true), ["rose", "mo"], "two of them did");
+  assert.deepEqual(A({ 0: 3, rose: 1 }, true), []);
+  assert.equal(A({ 0: 3, rose: 3 }, true), null);
 });
 test("no name or line says bots, or players", () => {
   for (const l of K.lobbiesOn(EPISODE)) assert.doesNotMatch(`${l.name} ${l.line}`, /\bbots?\b|\bplayers?\b/i);
