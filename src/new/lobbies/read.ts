@@ -31,8 +31,10 @@ const never = () => () => {};
 /** The same, null while the server draws. */
 export const useOnce = () => useSyncExternalStore(never, once, () => null);
 
+/** Who this phone is, on everything asked here: in a header and never an address, since addresses are written down on their way and whoever has it could be them (docs/PLAN-lobbies.md). */
+const mine = () => ({ "x-gys-once": once() });
 async function ask<T>(url: string): Promise<T> {
-  const r = await fetch(url);
+  const r = await fetch(url, { headers: mine() });
   const is = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(is.error ?? `It didn’t answer (${r.status})`), { status: r.status, why: is.why });
   return is as T;
@@ -45,7 +47,7 @@ export function useLobbies(seasonId: string, episode: number, first: LobbyPage) 
   const me = useOnce();
   return useQuery({
     queryKey: ["lobbies", seasonId, episode, me],
-    queryFn: () => ask<LobbyPage>(`${AT}?season=${seasonId}&episode=${episode}${me ? `&once=${me}` : ""}`),
+    queryFn: () => ask<LobbyPage>(`${AT}?season=${seasonId}&episode=${episode}`),
     enabled: !!me,
     // What's on the screen stays till the next is in: its own where it's this episode, else the last one's, with nothing said of how many (show.tsx).
     placeholderData: (was) => (first.episode.n === episode ? first : was),
@@ -58,7 +60,7 @@ export function useLobbies(seasonId: string, episode: number, first: LobbyPage) 
 /** A no, in words that can be shown as they are, and why. */
 export type No = Error & { why?: string; field?: string; may?: boolean };
 async function send<T>(url: string, body: object): Promise<T> {
-  const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...body, once: once() }) });
+  const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json", ...mine() }, body: JSON.stringify(body) });
   const is = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(is.error ?? "That didn’t go through. Try again"), { why: is.why, field: is.field, may: is.may }) as No;
   return is as T;
@@ -69,7 +71,7 @@ export const join = (season: string, episode: number, kind: string, anyway = fal
 export const intoOwn = (ask: Record<string, unknown>) => send<{ go: string }>(`${AT}/private`, ask);
 /** Who this phone would be in a private one, till they give a name. */
 export function useYou(letters: string, me: string | null): LobbyFace | null {
-  const q = useQuery({ queryKey: ["lobbies", "you", letters, me], queryFn: () => ask<{ you: LobbyFace | null }>(`${AT}/private?letters=${letters}&once=${me}`), enabled: !!me, staleTime: Infinity, retry: 1 });
+  const q = useQuery({ queryKey: ["lobbies", "you", letters, me], queryFn: () => ask<{ you: LobbyFace | null }>(`${AT}/private?letters=${letters}`), enabled: !!me, staleTime: Infinity, retry: 1 });
   return q.data?.you ?? null;
 }
 

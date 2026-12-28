@@ -1,5 +1,4 @@
 import { castStats } from "@/lib/game/cast-stats";
-import StateLogic from "@/lib/game/state-logic.js";
 import { momentsFor } from "@/lib/game/formats/rulebook-moments.js";
 import type { LobbyGame } from "@/lib/game/lobby-kinds";
 import type { LobbyForm, LobbyScoring, ScoredMoment } from "@/lib/lobbies";
@@ -70,7 +69,7 @@ export function formOf(seasonId: string, n: number, kind: LobbyGame): Promise<Lo
       pool.query<{ id: string; name: string }>("SELECT id, name FROM season_cast WHERE season_id = $1", [seasonId]),
       pool.query<{ slug: string; n: number }>("SELECT s.slug, ss.season_number AS n FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [seasonId]),
     ]);
-    const from = (f.facts.episodes ?? []).filter((e) => e.number >= 1 && e.number <= through && StateLogic.EpisodeLogic.hasResults(e)).length;
+    const from = (f.facts.episodes ?? []).filter((e) => e.number >= 1 && e.number <= through && (e.noExit || (e.events ?? []).length > 0 || (e.scoringEvents ?? []).length > 0)).length;
     const board = await boardOf(seasonId, n);
     const inIt = new Set(board.people.map((p) => p.id));
     const idOf = new Map(cast.map((c) => [c.name.toLowerCase(), c.id]));
