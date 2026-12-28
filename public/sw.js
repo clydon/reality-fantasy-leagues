@@ -76,9 +76,11 @@ async function page(req, event) {
   const again = req.method === "GET" ? [400, 1500] : [];
   const at = new URL(req.url);
   const ours = req.method === "GET" && APP_PAGES.test(at.pathname) && !(at.pathname === "/" && at.search);
+  const wait = Date.now() - reachedAt < 60_000 ? REACHED_MS : SLOW_MS;
+  reachedAt = 0;
   for (let i = 0; ; i++) {
     try {
-      const res = await (ours ? inTime(fetch(req)) : fetch(req));
+      const res = await (ours ? inTime(fetch(req), wait) : fetch(req));
       heard(event, at, ours, res);
       return res;
     } catch {
@@ -119,9 +121,12 @@ const MOST_PICTURES = 250;
 const PICTURE_MOST = 700_000;
 /** A page the network's said nothing of for this long has no signal to speak of. (The live server answers in well under a second.) */
 const SLOW_MS = 6_000;
+const REACHED_MS = 12_000;
 /** The windows the kept app was handed to since this worker started. */
 const apps = new Set();
 let lostAt = 0;
+/** The kept app has just had an answer from the server: the next page is waited for longer, or on a slow line it would only ever come back to itself. */
+let reachedAt = 0;
 let askedAt = 0;
 let keeping = null;
 let forgets = 0;
@@ -135,8 +140,8 @@ const note = async () => {
 };
 const write = async (n) => (await caches.open(NOTE)).put("/note", new Response(JSON.stringify(n)));
 
-/** The network's answer; past SLOW_MS, no answer, but only where there's an app to open instead. */
-function inTime(asked) {
+/** The network's answer; past `ms`, no answer, but only where there's an app to open instead. */
+function inTime(asked, ms) {
   let t;
   const slow = new Promise((_, no) => {
     t = setTimeout(async () => {
@@ -144,7 +149,7 @@ function inTime(asked) {
         lostAt = Date.now();
         no(new Error("slow"));
       }
-    }, SLOW_MS);
+    }, ms);
   });
   return Promise.race([asked, slow]).finally(() => clearTimeout(t));
 }
@@ -311,6 +316,7 @@ async function tidy(name) {
 
 self.addEventListener("message", (event) => {
   const type = event.data && event.data.type;
+  if (type === "reached") reachedAt = Date.now();
   if (type === "keep") event.waitUntil((keeping ??= keep().finally(() => (keeping = null))));
   if (type === "pictures") event.waitUntil(keepPictures(event.data.urls));
   if (type === "forget") event.waitUntil(letGo());

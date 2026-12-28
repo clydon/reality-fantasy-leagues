@@ -390,6 +390,7 @@ measured; measure from Neon's usage a week after a change):
 
 | Poll | Every | Read from Neon |
 |---|---|---|
+| Whether phones keep the app for when there's no signal (`/api/kept-app`, branch `open-offline`; [RELEASE-OFFLINE.md](RELEASE-OFFLINE.md)) | once a page load a few seconds after it, and by a page with no signal until it's reached (2 s, then slower, to 30 s) | nothing: the build's name, 60 bytes. What it's for is sent once a release a phone: about 0.4 MB, and only the files that changed |
 | League state (`/state`) | 15 s | ~2 KB (a hash check; the full 20-40 KB state only when it changed; ~5-14 KB more per league with the rulebooks flag on, see Changelog) |
 | Unread chat (`/chat/unread`) | 15 s | under 1 KB (a count) |
 | Your moves (`/api/me/actions`) | 30 s | ~1-2 KB (hashes; full states only when changed) |

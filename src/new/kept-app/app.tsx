@@ -98,12 +98,12 @@ function Screen({ path }: { path: string }) {
   const { lost } = useAway();
   const home = useHome().data;
   if (place.page === "home") return home || !lost ? <HomeScreen /> : <NothingKept />;
-  if (place.page === "chat") return <Here has={() => !!home}>{<CouchChat />}</Here>;
+  if (place.page === "chat") return <Here key="chat" has={() => !!home}>{<CouchChat />}</Here>;
   // How your games stand is Home's own reads; what's new to play there needs a signal, and says so.
-  if (place.page === "games") return <Here has={() => !!home}>{<GamesPage />}</Here>;
+  if (place.page === "games") return <Here key="games" has={() => !!home}>{<GamesPage />}</Here>;
   if (place.page === "tab")
     return (
-      <Here show={place.seasonId} home={home} reads={["space", "games", "episodes"]}>
+      <Here key={place.seasonId} show={place.seasonId} home={home} reads={["space", "games", "episodes"]}>
         <SpaceFrame seasonId={place.seasonId}>
           <TabScreen seasonId={place.seasonId} tab={place.tab as ShowTab} />
         </SpaceFrame>
@@ -111,11 +111,11 @@ function Screen({ path }: { path: string }) {
     );
   if (place.page === "game")
     return (
-      <Here show={place.seasonId} home={home} reads={["space", "games"]}>
+      <Here key={place.leagueId} show={place.seasonId} home={home} reads={["space", "games"]}>
         <GamePageScreen seasonId={place.seasonId} leagueId={place.leagueId} />
       </Here>
     );
-  return <Here has={() => false}>{null}</Here>;
+  return <Here key={path} has={() => false}>{null}</Here>;
 }
 
 /** A page the phone has what it's drawn from; else what's said in its place, and the page itself as soon as there's a signal. */

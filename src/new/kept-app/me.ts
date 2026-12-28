@@ -33,7 +33,7 @@ export function forgetMe() {
 }
 
 /** A word to the service worker (public/sw.js). */
-export function tellWorker(type: "keep" | "started" | "forget" | "pictures", more: { urls?: string[] } = {}) {
+export function tellWorker(type: "keep" | "started" | "reached" | "forget" | "pictures", more: { urls?: string[] } = {}) {
   const w = navigator.serviceWorker?.controller;
   if (w) return w.postMessage({ type, ...more });
   void navigator.serviceWorker?.ready.then((r) => r.active?.postMessage({ type, ...more })).catch(() => {});

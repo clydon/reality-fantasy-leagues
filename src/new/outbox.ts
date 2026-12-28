@@ -7,7 +7,7 @@ import { ClockWatch } from "@/lib/late-clock";
 import { steady } from "@/lib/steady";
 import { winBack } from "@/lib/late-words";
 import { toast } from "./ui/toast";
-import { away } from "./kept-app/away";
+import { away as awayNow } from "./kept-app/away";
 
 // The page's side of what's been tapped and not answered yet (docs/PLAN-lost-signal.md; the rules: src/lib/outbox.ts): kept in localStorage
 // under the account's id, sent by fetch, one tab at a time. Started once, by the signed-in layout (OutboxHost), so what was tapped before the
@@ -119,6 +119,8 @@ function start(who: string) {
     box = null;
   };
   looks.forEach((f) => f());
+  // The kept app (kept-app/away.ts) is there for want of a signal, whatever the phone says of itself.
+  if (awayNow().lost) b.noSignal();
   b.now();
 }
 
@@ -144,8 +146,6 @@ export const outbox = {
   lost: () => box?.state().lost ?? false,
   /** The page is going with one just put in. */
   leaving: () => box?.leaving(),
-  /** The kept app (kept-app/away.ts) is there for want of a signal, whatever the phone says of itself. */
-  lose: () => box?.noSignal(),
   /** Our server's been reached again: what's waiting goes now. Done once it all has, or can't, or in `ms`. */
   reached: async (date: number | null, ms: number): Promise<void> => {
     const b = box;
@@ -177,7 +177,7 @@ export async function ask(url: string, init?: RequestInit): Promise<Response> {
   } catch (e) {
     heard?.((e as Error).name === "AbortError" ? null : { ok: false });
     // With no signal it's said as that, wherever what went wrong is said in the error's own words ("Failed to fetch").
-    if (e instanceof TypeError && away().lost) throw new Error(NO_SIGNAL);
+    if (e instanceof TypeError && awayNow().lost) throw new Error(NO_SIGNAL);
     throw e;
   }
 }

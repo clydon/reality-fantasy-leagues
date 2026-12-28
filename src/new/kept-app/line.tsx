@@ -16,7 +16,7 @@ const SURE_MS = 1_500;
 
 /** What each kind of page is really about, so the time said is that one's and not some small part's that hasn't been read in a week. */
 const MAIN: [RegExp, string[]][] = [
-  [/^\/home/, ["home"]],
+  [/^\/(home|games)/, ["home"]],
   [/^\/chat|\/chat$/, ["one-chat"]],
   [/\/game\//, ["games", "game"]],
   [/\/episodes$/, ["record", "episodes"]],

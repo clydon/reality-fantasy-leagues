@@ -472,7 +472,8 @@ class KeptBoundary extends Component<{ drop: () => boolean; children: ReactNode 
   componentDidCatch(error: unknown) {
     if (!this.props.drop()) return this.setState({ own: true });
     console.warn("[kept] dropped what this phone kept: a page couldn't draw it", error);
-    forgetKeptReads();
+    // (The kept app can be a release behind the page that kept them: what it can't draw, the next real page may.)
+    if (!away().app) forgetKeptReads();
     this.setState({ error: null });
   }
   render() {

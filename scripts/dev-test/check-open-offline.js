@@ -8,18 +8,23 @@
 //   signal    with a signal nothing's any different: not one page, script or read came from what's kept, however slow the server is
 //   cold      no signal: the icon opens Home, a show and a game's page open where they are, from what the phone has, with the one line and since when; nothing asked for ever, nothing grey, no error
 //   move      from Home into the show, its tabs, a game, somebody's page and back again, with no page loaded; what isn't kept says so, and Back works
+//   taps      every control on eight pages, tapped with no signal: each does something, none throws, and nothing it opens waits for ever (five minutes)
+//   back      the installed app: opened where it was left, and the phone's own Back goes up a page at a time to Home, then out
 //   play      a pick made with no signal: it's theirs, on every page and after the app's closed and opened again; it goes once when the signal's back, and the page freshens where it is
 //   dead      the phone says it has a signal and nothing answers (a train's wifi): the app all the same, in a few seconds; and one page hung up on just comes
 //   release   a new release: got whole behind the page, the last one used till then; one that can't be got whole leaves the last one as it was
 //   out       signed out, asked to sign in again, somebody else signed in, an admin's hour: nothing's kept of the one before
 //   switch    KEPT_APP=off on the server: gone at the next page, and as it was before
 //   heal      a kept app broken on purpose (files spoilt, files gone, its page empty): the offline page in its place, and that release never kept again
+//   copy      (not by itself: --only=copy, on a restore of a backup) two real people's Home, Games, Chat, three shows and six games, with a signal and then without: the same words. It prints nobody's name,
+//             and its pictures have real faces in them: they stay on this machine
 //   month     what's kept is a month old: it opens, and shows none of it
 //
 // new-fixture's couch (made-up people, zt- rows), up and down by itself. Exit 1 on a failure.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
 "use strict";
 require("dotenv").config({ path: ".env.local", quiet: true });
+const crypto = require("crypto");
 const fs = require("fs");
 const http = require("http");
 const path = require("path");
@@ -37,7 +42,7 @@ process.env.AUTH_DATABASE_URL = url.href;
 const { open } = require("./browser");
 const fixture = require("./new-fixture");
 const SHOTS = arg("shots");
-const ONLY = arg("only", "keep,signal,cold,move,play,dead,release,out,switch,heal,month").split(",");
+const ONLY = arg("only", "keep,signal,cold,move,taps,back,play,dead,release,out,switch,heal,month").split(",");
 const [W, H] = [Number(arg("width", "412")), Number(arg("height", "760"))];
 const rest = (ms) => new Promise((ok) => setTimeout(ok, ms));
 let bad = 0;
@@ -103,7 +108,8 @@ async function phone(who, o = {}) {
     return me;
   };
   me.offline = (on) => c.setOffline(on);
-  me.words = () => me.page.evaluate(() => document.body?.innerText.replace(/\s+/g, " ") ?? "").catch(() => "");
+  const soon = (x) => Promise.race([x, rest(8000).then(() => "(the page never came)")]);
+  me.words = () => soon(me.page.evaluate(() => document.body?.innerText.replace(/\s+/g, " ") ?? "").catch(() => ""));
   me.sees = (re, ms = 8000) => me.page.waitForFunction((s) => new RegExp(s, "i").test(document.body?.innerText.replace(/\s+/g, " ") ?? ""), re.source, { timeout: ms }).then(() => true, () => false);
   me.app = () => me.page.evaluate(() => !!window.__gysApp).catch(() => false);
   me.kept = () =>
@@ -161,7 +167,66 @@ const grey = (p) =>
   });
 const reals = (p, ms) => p.page.waitForFunction(() => !window.__gysApp && document.querySelector("[data-hub]"), null, { timeout: ms }).then(() => true, () => false);
 
+/** The two people on the copy's biggest couch who've been on it longest, signed in by a session of this script's own (gone at the end). For --only=copy, on a restore of a backup. */
+const tokens = [];
+async function theirs() {
+  const q = async (sql, v) => (await db.query(sql, v)).rows;
+  const couch = (await q("SELECT couch_id AS id FROM leagues WHERE deleted_at IS NULL AND couch_id IS NOT NULL AND couch_id <> ALL($1::uuid[]) GROUP BY 1 ORDER BY count(*) DESC LIMIT 1", [[world.couchId, world.extraCouchId]]))[0].id;
+  const people = await q(`SELECT u.id FROM couch_members m JOIN "user" u ON u.id = m.user_id WHERE m.couch_id = $1 ORDER BY u."createdAt" LIMIT 2`, [couch]);
+  return Promise.all(
+    people.map(async (u) => {
+      const token = crypto.randomBytes(24).toString("base64url");
+      await q(`INSERT INTO session (id, token, "userId", "expiresAt", "createdAt", "updatedAt") VALUES ($1, $2, $3, now() + interval '3 hours', now(), now())`, [crypto.randomUUID(), token, u.id]);
+      tokens.push(token);
+      return { id: u.id, cookie: encodeURIComponent(`${token}.${crypto.createHmac("sha256", process.env.BETTER_AUTH_SECRET).update(token).digest("base64")}`) };
+    })
+  );
+}
+const linesOf = (s) => new Set(s.split("\n").map((x) => x.replace(/\s+/g, " ").trim()).filter((x) => x.length > 3 && !/\bago\b|No signal|^\d+[mhd]?$/.test(x)));
+
 const PARTS = {
+  async copy() {
+    for (const [i, who] of (await theirs()).entries()) {
+      const p = await phone(null);
+      await p.c.addCookies([{ name: "better-auth.session_token", value: who.cookie, url: BASE }]);
+      await p.go("/home");
+      await rest(6000);
+      const pages = await p.page.evaluate(async (n) => {
+        const h = await (await fetch("/api/me/home")).json();
+        const shows = h.shows.filter((s) => s.show.kind !== "sport").slice(0, n);
+        const games = h.shows.flatMap((s) => (s.games ?? []).filter((g) => g.yourRole).slice(0, 2).map((g) => `/show/${s.seasonId}/game/${g.leagueId}`)).slice(0, 6);
+        return ["/home", "/games", "/chat", ...shows.flatMap((s) => ["tonight", "games", "episodes", "cast"].map((t) => `/show/${s.seasonId}/${t}`)), ...games];
+      }, 3);
+      const was = {};
+      for (const at of pages) {
+        await p.reopen(at);
+        await rest(4000);
+        await settled(p.page);
+        await rest(3500);
+        was[at] = { words: await p.page.evaluate(() => document.body.innerText), url: p.page.url() };
+      }
+      say(!!(await p.keeps(null)), `person ${i + 1}: ${pages.length} pages opened, and the app kept`);
+      await p.offline(true);
+      for (const [n, at] of pages.entries()) {
+        p.errors.length = 0;
+        // (A sport's game goes on to its matchup, which needs a signal.)
+        if (!was[at].url.endsWith(at)) { console.log(`     ${at.split("/").at(-2)}: goes on to another page with a signal; left out`); continue; }
+        await p.reopen(at);
+        await p.sees(line, 6000);
+        await rest(1500);
+        const said = await p.page.evaluate(() => document.body.innerText);
+        const parts = await p.page.evaluate(() => [...document.querySelectorAll("[aria-busy]")].filter((x) => /signal/.test(getComputedStyle(x, "::after").content) && x.getBoundingClientRect().height > 0).length);
+        const [a, b] = [linesOf(was[at].words), linesOf(said)];
+        const lost = [...a].filter((x) => !b.has(x));
+        const what = /game\//.test(at) ? `game ${n}` : at.split("/").filter((x) => !/-/.test(x)).join(" ");
+        const g = await grey(p);
+        say(!p.errors.length && !g.length && !/needs a signal/i.test(said) && lost.length <= a.size / 4, `person ${i + 1}, ${what}: ${a.size} lines with a signal, ${lost.length} of them not here${parts ? `, ${parts} parts that need one` : ""}`, `${p.errors.join(" | ")} ${g.join(" | ")} ${lost.slice(0, 8).join(" / ")}`);
+        await p.shot(`copy-${i + 1}-${n}`);
+      }
+      await p.close();
+    }
+  },
+
   async keep(p) {
     const from = net.sent.length;
     await p.go("/home");
@@ -192,9 +257,23 @@ const PARTS = {
     await rest(5500);
     say(!(await p.app()), "a server 3.5 s slow: the page is the server's, waited for as ever");
     net.slow = 0;
+    // Everything kept is spoilt on purpose: a page that takes any of it would break, or say so.
+    await p.page.evaluate(async () => {
+      for (const name of (await caches.keys()).filter((k) => k.startsWith("gys-app-") && k !== "gys-app-note")) {
+        const c = await caches.open(name);
+        for (const k of await c.keys()) await c.put(k, new Response("}{ SPOILT", { headers: { "content-type": (await c.match(k)).headers.get("content-type") ?? "text/plain" } }));
+      }
+    });
+    p.errors.length = 0;
+    for (const at of ["/home", `${S()}/games`, `${S()}/game/${world.leagues.lineup}`]) {
+      await p.reopen(at);
+      await rest(2500);
+      await settled(p.page);
+      const torn = await p.page.evaluate(() => [...document.images].filter((i) => i.complete && !i.naturalWidth && i.src).map((i) => i.src));
+      say(!(await p.app()) && !p.errors.length && !torn.length && /Lineup|Survivor/i.test(await p.words()) && !(await p.words()).includes("SPOILT"), `every kept file spoilt on purpose: ${at === "/home" ? "Home" : at.split("/")[3]} is as it ever was`, `${p.errors.join(" | ")} ${torn.join(" ")} ${await p.words()}`);
+    }
     const served = net.asked.filter((x) => x.nav).length;
-    const scripts = await p.page.evaluate(() => performance.getEntriesByType("resource").filter((r) => /_next\/static/.test(r.name) && r.workerStart > 0 && r.fetchStart - r.workerStart > 0 && r.transferSize === 0 && r.decodedBodySize === 0).length);
-    say(served >= 1 && scripts === 0, "every page asked of the server, and no file of its code answered by the service worker", `${served} pages, ${scripts} files`);
+    say(served >= 4, "every page was asked of the server", `${served}`);
     say(!(await p.words()).includes("No signal"), "and nothing says there's no signal");
   },
 
@@ -228,7 +307,8 @@ const PARTS = {
       const said = await p.words();
       const parts = await p.page.evaluate(() => [...document.querySelectorAll("[aria-busy]")].filter((x) => /signal/.test(getComputedStyle(x, "::after").content) && x.getBoundingClientRect().height > 0).map((x) => String(x.className).slice(0, 50)));
       say(there && !/needs a signal/i.test(said) && !g.length && p.page.url().endsWith(at), `${name}: opens where it is`, `${g.join(" | ")} ${said}`);
-      say(!parts.length, `${name}: and all of it is there`, parts.join(" | "));
+      // (Something new to play is the server's: that half of Games says so.)
+      say(name === "all-games" ? parts.length === 1 : !parts.length, name === "all-games" ? "all-games: how theirs stand is there, and what's new to play says it needs a signal" : `${name}: and all of it is there`, parts.join(" | "));
       await p.shot(name);
     }
     say(!p.errors.length, "no page error on any of them", p.errors.join(" | "));
@@ -273,6 +353,79 @@ const PARTS = {
     say(await p.sees(/This needs a signal/), "their own page needs one", await p.words());
     await p.page.locator("[data-not-kept-back]").click();
     say(await p.page.waitForURL(/\/home$/, { timeout: 5000 }).then(() => true, () => false), "and its Back works", p.page.url());
+    await p.offline(false);
+  },
+
+  async taps(p) {
+    if (!(await ready(p))) return;
+    await p.offline(true);
+    const list = () => p.page.evaluate(() => {
+      const seen = new Set();
+      return [...document.querySelectorAll("button, a[href], [role=button]")].flatMap((el, i) => {
+        el.dataset.zt = i;
+        const r = el.getBoundingClientRect();
+        const name = (el.getAttribute("aria-label") || el.innerText || "").replace(/\s+/g, " ").trim().slice(0, 60);
+        const key = name.replace(/\d+/g, "#");
+        if (r.width < 8 || r.height < 8 || el.disabled || el.closest("[inert], [aria-hidden=true]") || getComputedStyle(el).visibility === "hidden" || seen.has(key)) return [];
+        seen.add(key);
+        return [{ i, name }];
+      });
+    });
+    const state = () => p.page.evaluate(() => location.href + document.body.innerText + document.querySelectorAll("[aria-pressed=true], [aria-selected=true], [aria-current], [aria-expanded=true]").length + scrollY + [...document.querySelectorAll("[aria-pressed], [aria-selected]")].map((x) => x.getAttribute("aria-pressed") ?? x.getAttribute("aria-selected")).join("")).catch(() => "gone");
+    for (const at of ["/home", "/games", `${S()}/tonight`, `${S()}/games`, `${S()}/episodes`, `${S()}/cast`, `${S()}/game/${world.leagues.lineup}`, `${S()}/game/${world.leagues.pool}`]) {
+      await p.reopen(at);
+      await p.sees(/No signal/);
+      await rest(1200);
+      const all = (await list()).slice(0, 26);
+      const dead = [];
+      const broke = [];
+      const spun = [];
+      for (const { name } of all) {
+        if (!/^\/|kept/.test(new URL(p.page.url()).pathname) || (await p.page.evaluate((x) => location.pathname !== x || !!document.querySelector("[role=dialog]") || !!location.search, at))) {
+          await p.reopen(at);
+          await p.sees(/No signal/);
+          await rest(900);
+        }
+        const now = (await list()).find((x) => x.name === name);
+        if (!now) continue;
+        p.errors.length = 0;
+        const was = await state();
+        await p.page.locator(`[data-zt="${now.i}"]`).click({ timeout: 2500 }).catch(() => {});
+        await rest(1300);
+        let is = await state();
+        if (is === was) await rest(1500), (is = await state());
+        if (p.errors.length) broke.push(`${name}: ${p.errors[0]}`);
+        else if (is === was) dead.push(name);
+        const g = await grey(p);
+        if (g.length) spun.push(`${name}: ${g[0]}`);
+      }
+      const where = at.replace(/[0-9a-f-]{36}/g, "…");
+      say(!broke.length, `${where}: ${all.length} controls tapped with no signal, none throws`, broke.join(" | "));
+      say(!spun.length, `${where}: nothing they open waits for ever`, spun.join(" | "));
+      say(!dead.length, `${where}: and every one does something`, dead.join(" | "));
+    }
+    await p.offline(false);
+  },
+
+  async back(p) {
+    if (!(await ready(p))) return;
+    await p.c.addInitScript(() => Object.defineProperty(navigator, "standalone", { get: () => true }));
+    const game = `${S()}/game/${world.leagues.pool}`;
+    await p.reopen(game);
+    await rest(3000);
+    await p.offline(true);
+    await p.reopen("/");
+    say(await p.page.waitForURL((u) => u.pathname === game, { timeout: 12000 }).then(() => p.sees(line), () => false), "installed: the icon opens the page they left a moment ago", p.page.url());
+    await rest(1500);
+    // Android's back before any tap is a close request, which on a computer is Escape (check-phone-back.js).
+    for (const [to, what] of [[`${S()}/games`, "the phone's back goes up to its games"], ["/home", "and up to Home"]]) {
+      await p.page.keyboard.press("Escape");
+      say(await p.page.waitForURL((u) => u.pathname === to, { timeout: 6000 }).then(() => true, () => false), what, p.page.url());
+      await rest(1500);
+    }
+    say(!(await grey(p)).length && (await p.sees(line)), "which is all there");
+    await p.page.keyboard.press("Escape");
+    say(await p.sees(/Press back again to exit/, 3000), "and there it says one more leaves", await p.words());
     await p.offline(false);
   },
 
@@ -347,6 +500,12 @@ const PARTS = {
     await p.reopen("/home");
     await rest(2000);
     await settled(p.page);
+    // A line so slow that every page takes seven seconds to begin: one that isn't kept still opens.
+    net.slow = 7500;
+    await p.reopen(`/show/${world.traitorsSeasonId}/tonight`);
+    const opened = await p.page.waitForFunction(() => !window.__gysApp && document.querySelector("[data-under-control]"), null, { timeout: 45000 }).then(() => true, () => false);
+    say(opened, "every page seven seconds coming: one that isn't kept opens all the same", await p.words());
+    net.slow = 0;
     net.hangUps = 1;
     await p.reopen("/home");
     await rest(3000);
@@ -538,6 +697,7 @@ const PARTS = {
   .catch((e) => (console.error(e), bad++))
   .finally(async () => {
     await fixture.down(db).catch((e) => console.log("down:", e.message));
+    if (tokens.length) await db.query("DELETE FROM session WHERE token = ANY($1)", [tokens]).catch(() => {});
     await db.end().catch(() => {});
     servers.forEach((s) => s.stop());
     console.log(bad ? `\nFAILED: ${bad}` : "\nall of it");

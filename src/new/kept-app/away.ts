@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import { onlineManager } from "@tanstack/react-query";
 import { KEPT_APP_SAYS } from "@/lib/kept-app";
 import { outbox } from "../outbox";
+import { tellWorker } from "./me";
 
 // Whether there's a signal, as the whole app has it (docs/RELEASE-OFFLINE.md): what the line at the foot says (line.tsx), what a part of a page that isn't here says of itself (globals.css,
 // html[data-away]), and whether the kept app (app.tsx) moves between its pages by itself. An ordinary page takes the phone's own word for it, as it always has. The kept app is only ever there because
@@ -80,7 +81,6 @@ export function startAway() {
   // React Query takes the phone's word for it; here it's ours to say.
   onlineManager.setEventListener(() => undefined);
   onlineManager.setOnline(false);
-  outbox.lose();
   document.documentElement.dataset.keptApp = "";
   set({ lost: true, app: true });
 }
@@ -101,6 +101,7 @@ export function watchAway(off: () => void): () => void {
     if (!said) return void (timer = setTimeout(look, AGAIN_MS[Math.min(n++, AGAIN_MS.length - 1)]));
     n = 0;
     if (!said.on) return off();
+    tellWorker("reached");
     await outbox.reached(said.date, FIRST_MS);
     if (ended) return;
     set({ lost: false });
