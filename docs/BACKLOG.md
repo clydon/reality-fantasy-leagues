@@ -5200,6 +5200,7 @@ Kept here so their numbers still lead somewhere.
 - **Say it plainly** in the small print (how you answer, never who you are or what you say, teaches the bots), for private parties too, before any of it is kept.
 - The cheap first step is the keeping: the sooner a night leaves its nameless record, the sooner there's something to learn from. Till there's enough, today's bots stay.
 - Where: `rooms/src/room.ts` (a night's answers are in its memory till it closes), `src/play/computers.ts` (today's bots).
+- **For the public lobbies too** (the user, 2026-12-28): seats filled with real picks out of private lobbies and couch games, nameless. PLAN-lobbies.md, "Later: seats with real picks in them", has the rules.
 
 **1030. The Games page, drawn again: what it left** (2026-12-25, branch `games-home`; docs/PLAN-play.md, "Games, drawn again"):
 - **Opened straight onto it by somebody here only for a sport,** "Play something new" moves down once their league's next games are in (0.1 to 0.5 of the screen, once; nobody else's page moves). [S]
