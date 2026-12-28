@@ -167,8 +167,9 @@ const seen = (page) =>
     };
     await part("walk", async () => {
       // As somebody of seventy-five would: a show's picture, a game on it, Join, three faces, Start; the episode with everybody's comments; and how they did. And Back, on the way, to where they came from.
-      await page.evaluate(() => sessionStorage.clear());
       await page.goto(`${BASE}/front`, { waitUntil: "load" });
+      await page.evaluate(() => sessionStorage.clear());
+      await page.reload({ waitUntil: "load" });
       await page.locator(`.l-poster[href*="${over}"]`).first().click();
       await page.waitForSelector("[data-lobbies]");
       await page.locator('[data-ep="3"]').click();
@@ -201,8 +202,8 @@ const seen = (page) =>
       await shot("picks-stats");
       // Who's this? The i on a face in it: their card, as it was before the episode, with the way to pick them.
       await page.locator("[data-by-numbers] [data-who]").first().click();
-      await page.waitForSelector("[data-card-body], [data-face-card], [role=dialog]");
-      await page.waitForTimeout(1500);
+      await page.waitForFunction(() => ([...document.querySelectorAll("[role=dialog]")].pop()?.innerText.length ?? 0) > 120, null, { timeout: 30_000 }).catch(() => {});
+      await page.waitForTimeout(700);
       await shot("picks-card");
       const card = await page.locator("[role=dialog]").last().innerText();
       ok(/Ep(isode)?\s*2/i.test(card) && !/Ep(isode)?\s*(3|4|5|6|7|8|9|1\d)\b/i.test(card), `${at} walk: somebody's card from there, and nothing on it of Episode 3 or after`, card.slice(0, 500));

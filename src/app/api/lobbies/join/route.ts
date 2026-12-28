@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { apiRoute } from "@/lib/server/api-route";
+import { notShut } from "@/lib/server/lobbies-shut";
 import { whoComes } from "@/lib/server/lobby-guest";
 import { bodyOf, onceOf } from "@/lib/server/lobby-once";
 import { joinLobby, wantOf } from "@/lib/server/show-lobbies";
@@ -12,6 +13,7 @@ import { joinLobby, wantOf } from "@/lib/server/show-lobbies";
 // 409 with `why`: "started" (they've started this episode in another lobby, and its other games have closed to them), "aired" (its picks have closed), "early" (they open once the last one's results are in), "none" (not on this episode), "ahead" (you're further back on the show: `at`, the episode you're
 // on; `may`, whether { anyway: true } would let you in).
 export const POST = apiRoute(async (req) => {
+  await notShut();
   const body = await bodyOf<{ season: unknown; episode: unknown; kind: unknown; once: unknown; anyway: unknown }>(req);
   // What they want first: nobody's given an account to be told no with.
   const want = await wantOf(body);

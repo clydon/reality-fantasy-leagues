@@ -38,14 +38,14 @@ async function mode(): Promise<SignupMode> {
 const ROOMS_ON = process.env.ROOMS_ON_FILE || "/opt/gys/rooms-on";
 export const roomsOn = () => stat(/* turbopackIgnore: true */ ROOMS_ON).then(() => true, () => false);
 
-/** Whether there's a front page to hand out. Taken away (docs/RELEASE-FRONT-DOOR.md, "To take it down"), the page before it is back. */
-export const hasFrontPage = async () => !!(await built("front.html"));
+/** Whether there's a front page to hand out. Both taken away (docs/RELEASE-FRONT-DOOR.md, "To take it down"), the page from before them is back. */
+export const hasFrontPage = async () => !!((await built("lobbies.html")) ?? (await built("front.html")));
 
-/** The front page, or null where there isn't one. Read each time: it's 60 KB, and taking the file away takes the page down at once. */
+/** The front page from before the lobbies, or null where there isn't one: what gameyourshow.com is again wherever lobbies.html is taken away. Read each time: it's 60 KB, and taking the file away takes the page down at once. */
 export async function frontPage(): Promise<Response | null> {
   return handed((await built("front.html"))?.body.toString("utf8"));
 }
-/** The one that opens onto the lobbies (docs/PLAN-lobbies.md; src/front2/first), with what's on now written into it: at /front, signed in or not, till it takes the other's place. */
+/** The one that opens onto the lobbies (docs/PLAN-lobbies.md; src/front2/first), with what's on now written into it: gameyourshow.com for anybody who isn't signed in, and /front for whoever is. */
 export async function lobbiesFrontPage(signedIn = false): Promise<Response | null> {
   const file = (await built("lobbies.html"))?.body.toString("utf8");
   // Somebody who has an account came from Games, and that's their way back: they're not asked to sign up.

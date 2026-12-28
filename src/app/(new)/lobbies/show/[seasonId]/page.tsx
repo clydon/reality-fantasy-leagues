@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { seasonLine } from "@/lib/lobbies";
+import { lobbyPaths, seasonLine } from "@/lib/lobbies";
 import { isUuid } from "@/lib/server/auth-helpers";
 import { HttpError } from "@/lib/server/db";
 import { lobbyMe } from "@/lib/server/lobby-me";
@@ -13,7 +13,7 @@ const read = async (id: string, episode: unknown, me: string | null = null) => (
 
 export async function generateMetadata({ params, searchParams }: PageProps<"/lobbies/show/[seasonId]">): Promise<Metadata> {
   const page = await read((await params).seasonId, (await searchParams).episode);
-  return page ? { title: `${seasonLine(page.season)}: play along`, description: "Watch along, or play a game on it with whoever’s there. No account, no spoilers." } : {};
+  return page ? { title: `${seasonLine(page.season)}: play along`, description: "Watch along, or play a game on it with whoever’s there. No account, no spoilers.", alternates: { canonical: `https://www.gameyourshow.com${lobbyPaths.show(page.season.id)}` } } : {};
 }
 
 export default async function ShowLobbiesPage({ params, searchParams }: PageProps<"/lobbies/show/[seasonId]">) {
