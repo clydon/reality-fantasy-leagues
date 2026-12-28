@@ -7,7 +7,7 @@
 //   sweep    a guest's session at every write the app has              lines   emptying everybody's feed                       race    limits, all at once
 //   early    finished, and what happened in it, before it's aired      says    settling what happened without watching         letters what a lobby's letters can spell
 //   kick     taken out, and back                                       names, faces   putting something on a friend's screen    big     one request that's huge
-//   keep     somebody else's account; two taps                         grow    a guest who isn't one any more; picking again    line    the tile's comment
+//   keep     somebody else's account; two taps                         grow    a guest who isn't one any more; picking again    other   another game, having watched                          line    the tile's comment
 //   prune    the thirty-day clearing                                   reddit  making us ask Reddit                             front   deciding the front page
 //   canary   everything somebody who's behind can read, before and after everything that happens later is changed: nothing moves
 //
@@ -24,7 +24,7 @@ const ROOT = path.join(__dirname, "..", "..");
 process.env.NEW_ACCOUNT_SETTLE_MS = "50";
 process.env.NEW_ACCOUNT_WHERE_MS = "50";
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);
-const only = arg("only", "sweep,lines,race,early,says,letters,kick,names,faces,big,keep,grow,line,prune,reddit,front,canary").split(",");
+const only = arg("only", "sweep,lines,race,early,says,letters,kick,names,faces,big,keep,grow,other,line,prune,reddit,front,canary").split(",");
 const [SLUG, NUMBER] = arg("show", "survivor:51").split(":");
 const N = Number(arg("n", 5));
 const HTTP = BASE && !process.argv.includes("--in-process") ? BASE : null;
@@ -511,6 +511,64 @@ globalThis.fetch = async (u, o) => {
       const same = (await p.ask("GET", `/api/lobbies/${theirs.lobby}`)).json.you;
       const was = JSON.stringify(picksOf(l));
       say(re.status === 409 && !mine.open && JSON.stringify(mine.picks) === was && !same.open && JSON.stringify(same.picks) === was, "started, so their picks are closed; they leave, come back, and pick again having watched, there or in a lobby of their own", { closed: late.status, again: re.status, stillTheirs: JSON.stringify(mine.picks) === was });
+    });
+
+    // ---------- another game, having watched ----------
+    await part("other", async () => {
+      const p = phone();
+      const n = N + 4;
+      const few = (await p.join(S, n, "few")).json.lobby;
+      const pot = (await p.join(S, n, "pot")).json.lobby;
+      const read = async (x) => (await p.ask("GET", `/api/lobbies/${x}`)).json;
+      const tiles = async (who = p) => Object.fromEntries((await who.ask("GET", `/api/lobbies?season=${S}&episode=${n}`)).json.lobbies.filter((l) => l.open === true).map((l) => [l.kind, l.started]));
+      const before = await tiles();
+      const [host, friend] = [phone(), phone()];
+      const made = (await host.ask("POST", "/api/lobbies/private", { season: S, episode: n, kind: "see" })).json;
+      await p.ask("POST", `/api/lobbies/${few}`, { do: "pick", picks: picksOf(await read(few)) });
+      await p.ask("POST", `/api/lobbies/${few}`, { do: "start" });
+      const tries = {
+        public: await p.join(S, n, "see"),
+        make: await p.ask("POST", "/api/lobbies/private", { season: S, episode: n, kind: "see" }),
+        letters: await p.ask("POST", "/api/lobbies/private", { letters: made.letters }),
+        openOne: await p.ask("POST", `/api/lobbies/${pot}`, { do: "pick", picks: picksOf(await read(pot)) }),
+      };
+      const after = await tiles();
+      const door = (await p.ask("GET", `/api/lobbies/private?letters=${made.letters}`)).json;
+      say(
+        ["public", "make", "letters"].every((k) => tries[k].status === 409 && tries[k].json.why === "started") && tries.openOne.status === 409,
+        "they start one game, watch, and join another on that episode, public, their own or by letters, or pick in one they'd left open",
+        Object.fromEntries(Object.entries(tries).map(([k, r]) => [k, `${r.status} ${r.json?.why}`]))
+      );
+      say(Object.values(before).every((x) => !x) && after.see === true && !after.few && !after.pot && !after.watch && door.started === true, "and each tile says so before they tap, and the door", { before, after, door: door.started });
+      const w = await p.join(S, n, "watch");
+      const same = await p.ask("POST", "/api/lobbies/private", { season: S, episode: n, kind: "few" });
+      say(w.status === 200 && same.status === 200 && (await read(same.json.lobby)).you.open === false, "the watch along's never shut, and the game they started with has their picks as they were", [w.status, same.status]);
+      await p.ask("POST", `/api/lobbies/${few}`, { do: "leave" });
+      await p.ask("POST", `/api/lobbies/${pot}`, { do: "leave" });
+      await p.ask("POST", `/api/lobbies/${same.json.lobby}`, { do: "leave" });
+      await p.ask("POST", `/api/lobbies/${w.json.lobby}`, { do: "leave" });
+      const left = await p.join(S, n, "see");
+      say(left.status === 409 && left.json.why === "started", "they leave every one, and come back to another", `${left.status} ${left.json.why}`);
+      // On their way in as they start.
+      const r = phone();
+      const mine = (await r.join(S, n, "few")).json.lobby;
+      await Promise.all([r.ask("POST", `/api/lobbies/${mine}`, { do: "start" }), r.join(S, n, "pot"), r.join(S, n, "see")]);
+      const open = (await q("SELECT count(*)::int AS n FROM lobby_seats WHERE user_id = $1 AND locked_at IS NULL", [await whoIs(r)]))[0].n;
+      say(open === 0, "two more on their way in as they press Start: none's left open", open);
+      // Watched somewhere else since they came in.
+      await friend.join(S, n, "few");
+      await friend.ask("PUT", `/api/me/follows/${S}`, { seenThrough: n });
+      const on = await friend.join(S, n, "pot");
+      say(on.status === 409 && on.json.why === "started", "they come into one, say on the show's page they've seen it, and join another", `${on.status} ${on.json.why}`);
+      // Somebody who'd seen it before they ever came: as they were.
+      const seen = phone();
+      await seen.join(S, n + 1, "watch");
+      await seen.ask("PUT", `/api/me/follows/${S}`, { seenThrough: n + 1 });
+      const a = await seen.join(S, n, "few");
+      await seen.ask("POST", `/api/lobbies/${a.json.lobby}`, { do: "start" });
+      const b = await seen.join(S, n, "pot");
+      note("somebody who'd seen it before they ever came in plays one, and another", [a.status, b.status, (await seen.ask("GET", `/api/lobbies/${b.json.lobby}`)).json?.you?.open]);
+      if (b.status !== 200) say(false, "somebody who'd seen it all along is shut out");
     });
 
     // ---------- the tile's comment ----------

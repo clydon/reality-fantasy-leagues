@@ -341,6 +341,7 @@ down for everybody, but those reads are shared at the edge, so somebody else can
 - Somebody taken out is 403 `why: "out"` at the door and coming in, by any letters.
 - `do: "done"`, and somebody's place on the show moving past it, finish nothing till it's aired. `do: "say"` before that is 409 `why: "watch"`.
 - Coming back into a game they'd started, their picks are there and `you.open` is false.
+- Once somebody's started an episode in any lobby (Start, or finishing it), its other games are closed to them, private ones too: 409 `why: "started"` coming in or making one, and what they'd picked in the others stands. **`started`**, on every tile and at a private door, says so before they tap. (False on one they're in, or for whoever had seen it before they ever came in.) The watch along never closes.
 - `line` of What happens next? is "A few quick guesses", always.
 - Taking down a line that isn't here any more is 404 `why: "none"`. `GET /api/lobbies/lines` answers a season's, whichever episode's asked.
 - A body that isn't a thing with names in it is a 400. A guest may send three reports a day, of a thousand letters.

@@ -17,7 +17,7 @@
 //   night     how many comments an episode's night had, and one: asked of a stand-in Reddit as somebody opens it, after they're answered, once in two days, and never by the front page
 //   lines     one of Reddit's lines taken down: off everybody's feed with one tap, five an episode from one person, only theirs past that; put back from the desk, it stays
 //
-// Needs .env.local's database to be one on this PC, with migrations 0546 to 0552 and at least one site admin (a copy of the real one: AUTH_DATABASE_URL=... node ...). It makes its own people (zt_lob_*) and whoever walks in,
+// Needs .env.local's database to be one on this PC, with migrations 0546 to 0553 and at least one site admin (a copy of the real one: AUTH_DATABASE_URL=... node ...). It makes its own people (zt_lob_*) and whoever walks in,
 // and takes them, their lobbies and their games out again as it ends. --show prints an episode's read and a finished lobby. Exit 1 on a finding.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -208,6 +208,8 @@ const cents = (n) => Math.round(n * 100) / 100;
         const [a, b] = [phone(), phone()];
         const j = await a.join(S1, n, kind);
         await b.join(S1, n, kind);
+        // (Somebody else each time: once they've finished one, the episode's other games are closed to them.)
+        const sam = await account(`zt_lob_sam_${kind}`, "Sam Knows Who Won");
         await sam.join(S1, n, kind);
         const L = `/api/lobbies/${j.json.lobby}`;
         const look = (await a.ask("GET", L)).json;
@@ -225,10 +227,10 @@ const cents = (n) => Math.round(n * 100) / 100;
         const page = (await phone().ask("GET", `/api/lobbies?season=${S1}&episode=${n}`)).text;
         const strip = (t) => JSON.stringify(JSON.parse(t).lobbies.map(({ who, seats, playing, watch, you, ...l }) => l)); // eslint-disable-line @typescript-eslint/no-unused-vars
         say(strip(page) === strip(empty), `${kind}: the page reads the same however they picked and whoever's finished, but for how many`);
-        const accounts = await Promise.all([whoIs(b), "zt_lob_sam"]);
+        const accounts = await Promise.all([whoIs(b), sam.id]);
         const names = await q(`SELECT id, name, username, email FROM "user" WHERE id = ANY($1)`, [accounts]);
         const told = [mine.text, page, (await b.ask("GET", L)).text, (await b.ask("GET", "/api/lobbies?mine=1")).text];
-        const leaks = names.flatMap((u) => [u.id, u.username, u.email, u.id === "zt_lob_sam" ? u.name : null].filter(Boolean)).filter((x) => told.some((t) => t.includes(x)));
+        const leaks = names.flatMap((u) => [u.id, u.username, u.email, u.id === sam.id ? u.name : null].filter(Boolean)).filter((x) => told.some((t) => t.includes(x)));
         say(!leaks.length, `${kind}: nobody's account, username, email or typed name is in any of it`, leaks);
         const photos = told.some((t) => /\/api\/people\//.test(t));
         say(!photos, `${kind}: nor a picture of theirs`);
@@ -588,7 +590,7 @@ const cents = (n) => Math.round(n * 100) / 100;
       forgetPages();
       const tile = (await phone().ask("GET", `/api/lobbies?season=${S1}&episode=${n}`)).json.lobbies.find((x) => x.kind === "few");
       const seats = (await q("SELECT count(*)::int AS n FROM lobby_seats WHERE season_id = $1 AND episode = $2 AND kind = 'few' AND NOT private", [S1, n]))[0].n;
-      say(tile.playing === seats && !JSON.stringify(tile).includes("Rose"), "and it's in no public count, nor anybody in it", [tile.playing, seats]);
+      say(tile.playing === seats && !tile.who.some((w) => w.name === "Rose"), "and it's in no public count, nor anybody in it", [tile.playing, seats]);
       say((await mo.ask("GET", L)).status === 401 && (await dev.ask("GET", `/api/lobbies/private?letters=BCDF`)).status === 404, "nobody's in without its letters");
       const people = l.people.map((x) => x.id);
       for (const [i, p] of [host, dev].entries()) await p.ask("POST", L, { do: "pick", picks: { people: people.slice(i * 3, i * 3 + 3) } });

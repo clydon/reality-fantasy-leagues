@@ -9,7 +9,7 @@ import { joinLobby, wantOf } from "@/lib/server/show-lobbies";
 // Signed in, as you are. With no account, one's made by the name we deal, on this phone, and the answer signs it in (lobby-guest.ts): `x-gys-once` (lobby-once.ts), 36 letters and digits (0-9, a-f) the page
 // makes up as it's opened and sends with everything it asks here, is what makes two taps the one account, and what their name, color and face are dealt by (the page's read, asked with it, says who that is). Tapped again,
 // it's the seat you have. `go`: where to go next.
-// 409 with `why`: "aired" (its picks have closed), "early" (they open once the last one's results are in), "none" (not on this episode), "ahead" (you're further back on the show: `at`, the episode you're
+// 409 with `why`: "started" (they've started this episode in another lobby, and its other games have closed to them), "aired" (its picks have closed), "early" (they open once the last one's results are in), "none" (not on this episode), "ahead" (you're further back on the show: `at`, the episode you're
 // on; `may`, whether { anyway: true } would let you in).
 export const POST = apiRoute(async (req) => {
   const body = await bodyOf<{ season: unknown; episode: unknown; kind: unknown; once: unknown; anyway: unknown }>(req);
