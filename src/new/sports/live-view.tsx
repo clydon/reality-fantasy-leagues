@@ -904,7 +904,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose: shut }
             // Your pick on a score strip (DESIGN.md): a side you picked to win in any of your games here wears a 2 px white underline
             // under its mark, green once it came true at your moment (both sides when your games picked both).
             const came = atEnd && (score[s.id] ?? 0) > (score[sides[1 - i]?.id ?? ""] ?? 0);
-            const team = <TeamMark abbr={s.abbr} color={s.color} size="sm" team={`team:${league}:${s.id}`} />;
+            const team = <TeamMark abbr={s.abbr} color={s.color} alt={s.alt} size="sm" team={`team:${league}:${s.id}`} />;
             const plain = picked.has(s.id) ? (
               <span className="relative inline-grid flex-none">
                 {team}
@@ -1411,7 +1411,7 @@ function PlayLine({ league, p, side, scored, line }: { league: string; p: Play; 
     <li data-sport-play={p.id} data-scored={scored || undefined} className="mx-4 grid grid-cols-[56px_1fr] gap-3 border-b border-border py-3 last:border-b-0">
       <span className="type-num pt-0.5 text-detail text-muted-foreground">{whenOf(league, p)}</span>
       <span className="flex min-w-0 items-start gap-2.5">
-        {side && <TeamMark abbr={side.abbr} color={side.color} size="xs" />}
+        {side && <TeamMark abbr={side.abbr} color={side.color} alt={side.alt} size="xs" />}
         <span className="min-w-0">
           <span title={p.text} className={`line-clamp-3 text-row leading-snug ${scored ? "font-bold" : ""}`}>
             {playWords(p.text)}
@@ -1966,7 +1966,7 @@ function CallsList({ answers, league }: { answers: Answer[]; league: string }) {
       {answers.map((a) => (
         <li key={a.key} data-call-here={a.key} data-call-state={a.state ?? undefined} className={`flex items-center gap-2.5 py-1.5 ${a.state === "wrong" ? "opacity-55" : ""}`}>
           {a.mark && "team" in a.mark ? (
-            <TeamMark abbr={a.mark.team.abbr} color={a.mark.team.color} size="xs" team={`team:${league}:${a.mark.team.id}`} className="!size-8" />
+            <TeamMark abbr={a.mark.team.abbr} color={a.mark.team.color} alt={a.mark.team.alt} size="xs" team={`team:${league}:${a.mark.team.id}`} className="!size-8" />
           ) : a.mark ? (
             <Face src={a.mark.photo} name={a.mark.name} aria-hidden alt="" className="size-8 flex-none rounded-full bg-secondary text-detail" />
           ) : (
@@ -2140,7 +2140,7 @@ function LiveChat(p: {
     (room?.here ?? []).filter((h) => !h.guest && h.agoMs < PRESENT_MS).map((h) => ({ userId: h.userId, name: h.name }))
   );
   function sideOf(s: Side) {
-    return { id: s.id, name: s.short, abbr: (s.abbr ?? s.short).slice(0, 4), color: s.color, key: teamKeyOf(p.league, s.id) };
+    return { id: s.id, name: s.short, abbr: (s.abbr ?? s.short).slice(0, 4), color: s.color, alt: s.alt, key: teamKeyOf(p.league, s.id) };
   }
   const inHere = (room?.here ?? []).map((h): InIt => ({ ...placeOf(h), guest: h.guest && letters.row(h.userId) }));
   function placeOf(h: NonNullable<RoomChat["here"]>[number]): InIt {

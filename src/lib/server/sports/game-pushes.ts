@@ -105,15 +105,15 @@ export async function pushSportsFinals(opts: { now?: Date; only?: string[]; prov
   let told = 0;
   const said: { words: Map<string, PushMessage>; seasonId: string; league: string }[] = [];
   const squareTeams = teamsOf(opts.providers);
-  const teams = new Map<string, Promise<Map<string, { short: string; abbreviation: string | null; color: string | null }>>>();
+  const teams = new Map<string, Promise<Map<string, { short: string; abbreviation: string | null; color: string | null; alt?: string | null }>>>();
   const listed = (league: string) => {
     if (!teams.has(league))
       teams.set(
         league,
         (async () => {
-          const out = new Map<string, { short: string; abbreviation: string | null; color: string | null }>();
+          const out = new Map<string, { short: string; abbreviation: string | null; color: string | null; alt?: string | null }>();
           const p = (opts.providers ?? sportsProviders())[0];
-          for (const t of (await p?.teams(league).catch(() => null))?.teams ?? []) out.set(t.id, { short: shortOf(t), abbreviation: t.abbreviation, color: t.color ?? null });
+          for (const t of (await p?.teams(league).catch(() => null))?.teams ?? []) out.set(t.id, { short: shortOf(t), abbreviation: t.abbreviation, color: t.color ?? null, alt: t.alt ?? null });
           return out;
         })()
       );
@@ -348,7 +348,7 @@ async function tellWeek(o: { r: Record<string, unknown>; state: LeagueState; fro
   return { games: 1, told: out.kept };
 }
 
-type Teams = Map<string, { short: string; abbreviation: string | null; color: string | null }>;
+type Teams = Map<string, { short: string; abbreviation: string | null; color: string | null; alt?: string | null }>;
 
 /** A league's teams by id (their short names), once a run. */
 function teamsOf(providers: SportsProvider[] | undefined) {
@@ -360,7 +360,7 @@ function teamsOf(providers: SportsProvider[] | undefined) {
         (async () => {
           const out: Teams = new Map();
           const p = (providers ?? sportsProviders())[0];
-          for (const t of (await p?.teams(league).catch(() => null))?.teams ?? []) out.set(t.id, { short: shortOf(t), abbreviation: t.abbreviation, color: t.color ?? null });
+          for (const t of (await p?.teams(league).catch(() => null))?.teams ?? []) out.set(t.id, { short: shortOf(t), abbreviation: t.abbreviation, color: t.color ?? null, alt: t.alt ?? null });
           return out;
         })()
       );

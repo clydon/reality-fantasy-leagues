@@ -8,6 +8,9 @@
 // timeline (the ball's legs, the marks, the captions), scene() reads that at any moment and the player draws it. Plain DOM and
 // SVG on a timeline, so a frame never waits on React; live-strip.tsx's FieldPlay lays out the strip and hands it the plays.
 
+import { teamLook as kitOf } from "../../lib/team-look/colours";
+import { lettersInside, wideOf } from "../../lib/team-look/draw";
+
 const W = 358, H = 96, YD = W / 120;
 const X = (yl) => (10 + (100 - yl)) * YD;
 // The top band is the possession tag's, so the ball keeps below it.
@@ -38,9 +41,12 @@ function teamLook(game) {
   const [away, home] = [game.sides.find((s) => !s.home), game.sides.find((s) => s.home)];
   const close = Math.hypot(...rgb(away.color).map((v, i) => v - rgb(home.color)[i])) < 90;
   const out = {};
-  for (const s of [away, home]) out[s.id] = { fill: `#${s.color}`, ink: inkOn(s.color), mark: s === home && close ? "#f4f2f8" : lift(s.color) };
+  // Its letters are our own lettering (lib/team-look), drawn once in the field's defs: a tag that moves with the ball is parsed again every frame, so it only points at them.
+  for (const s of [away, home]) out[s.id] = { kit: kitOf(s), fill: `#${s.color}`, ink: inkOn(s.color), mark: s === home && close ? "#f4f2f8" : lift(s.color) };
   return out;
 }
+
+const lettersOf = (look, id, h) => `<svg class="fp-letters" aria-hidden="true" viewBox="0 0 ${Math.round(wideOf(look[id].kit.abbr) * 1000)} 1000" height="${h}" width="${(wideOf(look[id].kit.abbr) * h).toFixed(1)}"><use href="#fp-letters-${esc(id)}"/></svg>`;
 
 /* ---- Reading a play's words: spots, names, the kind ---- */
 const NM = "[A-Z][a-z]{0,2}\\.[A-Z][A-Za-z'-]+(?:\\.? [A-Z][a-z][A-Za-z'-]*)?";
@@ -655,8 +661,10 @@ function turf(svg, game, look) {
     el("rect", { x: x0, y: 0, width: 10 * YD, height: H, fill: look[s.id].fill, "data-ez": s.id }, svg);
     for (let k = 0; k < 6; k++) el("line", { x1: x0, x2: x0 + 10 * YD, y1: k * 18 - 6, y2: k * 18 + 24, stroke: "#000", "stroke-opacity": 0.1, "stroke-width": 5 }, svg);
     const cx = x0 + 5 * YD;
-    const tx = el("text", { x: cx, y: H / 2, "text-anchor": "middle", "dominant-baseline": "central", class: "ezt", "data-ezt": s.home ? "right" : "left", fill: look[s.id].ink, transform: `rotate(${s.home ? 90 : -90} ${cx} ${H / 2})` }, svg);
-    tx.textContent = s.abbr;
+    // Its name painted down the end zone, as wide as the field's own numbers leave it room.
+    const kit = look[s.id].kit, wide = wideOf(kit.abbr), high = Math.min(19, (H - 26) / wide);
+    el("g", { id: `fp-letters-${s.id}` }, defs).innerHTML = lettersInside(kit, `#${s.color}`.toLowerCase(), true);
+    el("use", { href: `#fp-letters-${s.id}`, "data-ezt": s.home ? "right" : "left", "data-ezt-team": s.abbr, transform: `rotate(${s.home ? 90 : -90} ${cx} ${H / 2}) translate(${cx - (wide * high) / 2} ${H / 2 - high / 2}) scale(${high / 1000})` }, svg);
     // The uprights, from above: the crossbar at the end line.
     const px = s.home ? W - 1.6 : 1.6;
     const half = (3.08 / 53.3) * (H - 12);
@@ -733,7 +741,7 @@ export function createFieldPlayer(root, opts = {}) {
     if (snap.dataset.k !== key) {
       snap.dataset.k = key;
       const down = /^(1st|2nd|3rd|4th) & (\d+|Goal)$/.test(st.dd ?? "");
-      snap.innerHTML = `${st.none ? "" : `<span class="fp-mark" style="background:${look[side.id].fill};color:${look[side.id].ink}">${esc(side.abbr)}<i class="fp-pic" style="background-image:var(--fp-pic-${esc(side.id)},none)"></i></span>`}<b class="fp-dd"${down ? " data-sport-down" : ""}>${esc(st.dd)}</b>${st.at ? `<span class="fp-at">at ${esc(st.at)}</span>` : ""}`;
+      snap.innerHTML = `${st.none ? "" : `<span class="fp-mark" style="background:${look[side.id].fill};color:${look[side.id].ink}">${lettersOf(look, side.id, 11)}<i class="fp-pic" style="background-image:var(--fp-pic-${esc(side.id)},none)"></i></span>`}<b class="fp-dd"${down ? " data-sport-down" : ""}>${esc(st.dd)}</b>${st.at ? `<span class="fp-at">at ${esc(st.at)}</span>` : ""}`;
     }
     const res = $("[data-fp-result]");
     const showRes = t >= ctx.tResult && !!ctx.result;
@@ -742,7 +750,7 @@ export function createFieldPlayer(root, opts = {}) {
       res.dataset.k = ctx.result.l1 + ctx.result.l2;
       const tagTeam = ctx.result.tag ? game.sides.find((s) => s.id === ctx.result.tag) : null;
       $("[data-fp-l1]").innerHTML = ctx.result.l1.startsWith("⚑") ? `${FLAG_SVG}${esc(ctx.result.l1.slice(2))}` : esc(ctx.result.l1);
-      $("[data-fp-l2]").innerHTML = `${tagTeam ? `<span class="fp-tag" style="background:${look[tagTeam.id].fill};color:${look[tagTeam.id].ink}">${esc(tagTeam.abbr)}</span>` : ""}<span class="fp-l2t">${esc(ctx.result.l2)}</span>`;
+      $("[data-fp-l2]").innerHTML = `${tagTeam ? `<span class="fp-tag" style="background:${look[tagTeam.id].fill};color:${look[tagTeam.id].ink}">${lettersOf(look, tagTeam.id, 10)}</span>` : ""}<span class="fp-l2t">${esc(ctx.result.l2)}</span>`;
     }
     if (!showRes) res.dataset.k = "";
     if (showRes && ctx.result) {
@@ -897,13 +905,13 @@ export function createFieldPlayer(root, opts = {}) {
           // On the side away from the ball, so the caption never covers the play it names; it slides in from that edge.
           const right = X(ctx.landYl ?? S.ball.yl) < W / 2;
           const x = (1 - inU + outU) * 280 * (right ? 1 : -1);
-          return `<div class="fp-o ${right ? "fp-cap-r" : ""}" style="transform:translate(${(right ? 0 : 6) + x}px,${H - 34}px);opacity:${1 - outU * 0.6}"><div class="fp-caption ${e.quiet ? "quiet" : ""}">${team ? `<span class="fp-ctag" style="background:${look[team.id].fill};color:${look[team.id].ink}">${esc(team.abbr)}</span>` : ""}<span class="fp-cplate" style="font-size:${e.small ? 17 : 22}px">${esc(e.text)}</span></div></div>`;
+          return `<div class="fp-o ${right ? "fp-cap-r" : ""}" style="transform:translate(${(right ? 0 : 6) + x}px,${H - 34}px);opacity:${1 - outU * 0.6}"><div class="fp-caption ${e.quiet ? "quiet" : ""}">${team ? `<span class="fp-ctag" style="background:${look[team.id].fill};color:${look[team.id].ink}">${lettersOf(look, team.id, 12)}</span>` : ""}<span class="fp-cplate" style="font-size:${e.small ? 17 : 22}px">${esc(e.text)}</span></div></div>`;
         }
         if (o.poss) {
           const arrow = `<svg width="11" height="12" viewBox="0 0 9 10" aria-hidden="true"><path d="${o.left ? "M9 0L0 5l9 5z" : "M0 0l9 5-9 5z"}" fill="currentColor"/></svg>`;
           // Behind the ball, but at a side's own goal line, where the end of the field (and Replay, in its corner) has that place.
           const after = o.left ? o.x + 52 <= W - 34 : o.x < 52;
-          return `<div class="fp-o" style="transform:translate(${clamp(o.x, 4, W - 4)}px,3px) translate(${after ? "-1px" : "calc(-100% + 1px)"},0) scale(${1 + o.pop * 0.35});transform-origin:${after ? "left" : "right"} top"><span class="fp-poss ${o.pop > 0 ? "popping" : ""}" data-fp-poss="${esc(o.side.abbr)}" style="background:${look[o.side.id].fill};color:${look[o.side.id].ink}">${o.left ? arrow : ""}${esc(o.side.abbr)}${o.left ? "" : arrow}</span></div>`;
+          return `<div class="fp-o" style="transform:translate(${clamp(o.x, 4, W - 4)}px,3px) translate(${after ? "-1px" : "calc(-100% + 1px)"},0) scale(${1 + o.pop * 0.35});transform-origin:${after ? "left" : "right"} top"><span class="fp-poss ${o.pop > 0 ? "popping" : ""}" data-fp-poss="${esc(o.side.abbr)}" style="background:${look[o.side.id].fill};color:${look[o.side.id].ink}">${o.left ? arrow : ""}${lettersOf(look, o.side.id, 12)}${o.left ? "" : arrow}</span></div>`;
         }
         if (o.walkTag) return `<div class="fp-o" style="transform:translate(${clamp(o.x, 30, W - 30)}px,${o.y}px) translate(-50%,-50%);opacity:${o.o}"><span class="fp-wyds" data-fp-walk>${esc(o.text)}</span></div>`;
         if (o.anchor) return `<div class="fp-o" style="transform:translate(${o.x + (o.slide ?? 0)}px,${o.y}px) translate(${o.anchor === "left" ? "0" : "-100%"},0);opacity:${o.o}"><span class="${o.cls}">${esc(o.text)}</span></div>`;

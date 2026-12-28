@@ -71,7 +71,7 @@ async function lastWin(p: SportsProvider, league: string, team: Side, now: Date)
   const after = sched.filter((g) => g.id !== last.id && (g.at ?? "") > (last.at ?? ""));
   if (after.some((g) => g.state !== "pre" || (g.at && Date.parse(g.at) <= now.getTime()))) return null;
   const raw = games.find((g) => g.id === last.id)?.competitors.find((c) => c.team?.id === last.opponent!.id)?.team;
-  const opponent: Side = { id: last.opponent.id, short: last.opponent.short, abbreviation: last.opponent.abbreviation, color: raw?.color ?? null };
+  const opponent: Side = { id: last.opponent.id, short: last.opponent.short, abbreviation: last.opponent.abbreviation, color: raw?.color ?? null, alt: raw?.alt ?? null };
   return { event: last.id, league, at: last.at, home: last.home, team, opponent, score: last.score };
 }
 
@@ -82,7 +82,7 @@ async function openLapsOf(user: SessionUser, couchId: string, league: string, te
   const now = opts.now ?? new Date();
   const mine = (await couchTeams(user.id, couchId)).filter((t) => t.league === league && teams.includes(t.id) && t.followers.some((f) => f.id === user.id));
   const wins = (
-    await Promise.all(mine.slice(0, 8).map((t) => lastWin(p, league, { id: t.id, short: t.short, abbreviation: t.abbreviation, color: t.color }, now)))
+    await Promise.all(mine.slice(0, 8).map((t) => lastWin(p, league, { id: t.id, short: t.short, abbreviation: t.abbreviation, color: t.color, alt: t.alt }, now)))
   ).filter((x): x is NonNullable<typeof x> => !!x);
   if (!wins.length) return [];
   const { rows } = await pool.query(`SELECT game_id, skipped FROM sports_laps WHERE couch_id = $1 AND user_id = $2 AND game_id = ANY($3::text[])`, [

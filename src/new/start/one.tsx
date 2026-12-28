@@ -197,7 +197,7 @@ export function One(p: OneProps) {
   // A sport's own two, in the parts they're of.
   const league = sport?.league ?? null;
   const whose = league ? whoseOf(o, spanOf(spec)) : null;
-  const teams: PickTeam[] = (whose?.teams ?? []).map((t) => ((m) => ({ id: t.id, short: m?.short ?? t.short, abbr: m?.abbr ?? lastWord(t.name).slice(0, 3).toUpperCase(), color: m?.color ?? null, key: league ? teamKeyOf(league, t.id) : null }))(p.marks?.get(t.id)));
+  const teams: PickTeam[] = (whose?.teams ?? []).map((t) => ((m) => ({ id: t.id, short: m?.short ?? t.short, abbr: m?.abbr ?? lastWord(t.name).slice(0, 3).toUpperCase(), color: m?.color ?? null, alt: m?.alt ?? null, key: league ? teamKeyOf(league, t.id) : null }))(p.marks?.get(t.id)));
   const came = (x.came.score as { by?: string; points?: Record<string, number> } | undefined) ?? {};
   const also = (id: string): ReactNode =>
     !league ? null

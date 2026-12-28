@@ -4,6 +4,8 @@
 // yours (cast.ts says who). One drawing at every size: `z` scales what isn't a picture. A kind with none here fails tests/covers.test.js.
 import { Fragment, type ComponentType, type ReactNode } from "react";
 import { ArrowDown, ArrowRight, ArrowUp, Eye, GlassWater, Mic, RefreshCw, Trophy, Tv } from "lucide-react";
+import { splitOf, sportOf } from "@/lib/team-look/draw";
+import { SportMark } from "@/lib/team-look/view";
 import { Badge, Big, Chips, Foot, Gone, Heart, Num, Pick, Plate, Row, Team, Tick, useCovers, useField, usePoints, useTheirs, You } from "./parts";
 
 export interface DrawProps {
@@ -210,13 +212,16 @@ const bets: Draw = ({ z, n = 200 }) => (
 );
 const winner: Draw = function Winner({ z }) {
   const fields = [useField(0), useField(1)];
+  const sport = sportOf(useCovers().teams[0]?.key?.split(":")[1]);
+  // Who wins is the two of them, on the split their game's card has.
   return (
-    <span className="flex size-full">
-      {fields.map((f, i) => (
-        <span key={i} className="grid flex-1 place-items-center" style={{ background: f }}>
-          <Team i={i} size={z(38)} />
+    <span className="relative flex size-full" style={{ background: splitOf(fields[0], fields[1]) }}>
+      {fields.map((_, i) => (
+        <span key={i} className={`grid flex-1 place-items-center ${i ? "pl-[6%]" : "pr-[6%]"}`}>
+          <Team i={i} size={z(36)} field />
         </span>
       ))}
+      {sport && <SportMark sport={sport} size={z(19)} ring className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />}
     </span>
   );
 };

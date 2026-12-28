@@ -158,7 +158,7 @@ export function TeamsFollowed({ teams }: { teams: CouchTeam[] }) {
     <span data-person-teams className="mt-1 flex items-center gap-2">
       <span className="flex flex-none gap-1">
         {marks.map((t) => (
-          <TeamMark key={t.id} abbr={t.abbreviation ?? t.short} color={t.color} size="xs" team={teamKeyOf(t.league, t.id)} />
+          <TeamMark key={t.id} abbr={t.abbreviation ?? t.short} color={t.color} alt={t.alt} size="xs" team={teamKeyOf(t.league, t.id)} />
         ))}
       </span>
       <small className="min-w-0 text-balance text-detail">{namesLine(teams.map((t) => t.short))}</small>

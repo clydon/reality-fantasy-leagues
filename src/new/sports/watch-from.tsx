@@ -554,7 +554,7 @@ export function Recap(p: {
                 <span className="type-num pt-1.5 text-[12.5px] text-muted-foreground">{when}</span>
                 {it.kind === "score" && it.play ? (
                   <span className={`flex min-h-12 items-center gap-2.5 rounded-[4px] bg-secondary py-2 pl-2.5 pr-3 ${open ? "outline-[1.5px] outline-foreground" : ""}`}>
-                    {sideOf(it.by) && <TeamMark abbr={sideOf(it.by)!.abbr} color={sideOf(it.by)!.color} size="sm" team={`team:${p.league}:${it.by}`} />}
+                    {sideOf(it.by) && <TeamMark abbr={sideOf(it.by)!.abbr} color={sideOf(it.by)!.color} alt={sideOf(it.by)!.alt} size="sm" team={`team:${p.league}:${it.by}`} />}
                     <span className="line-clamp-2 min-w-0 flex-1 text-body-small leading-snug">{shortPlay(it.play.text ?? "")}</span>
                     <span className="type-num flex-none text-num tabular-nums">
                       {it.play.score[a.id] ?? 0}–{it.play.score[b.id] ?? 0}

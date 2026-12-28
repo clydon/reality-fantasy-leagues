@@ -22,8 +22,8 @@ export function GameBug({ g, s, now, onOpened, back }: { g: Game; s: TeamSchedul
   const day = g.at ? eastDay(g.at) : null;
   const week = useLeagueWeek(s.league, day, day, !!day);
   const fromWeek = week.games.find((x) => x.id === g.id) ?? null;
-  const us = { id: s.team.id, name: s.team.name, short: s.team.short, abbreviation: s.team.abbreviation ?? null, color: s.team.color ?? null, home: g.home !== false, score: g.score ? String(g.score[0]) : null, winner: g.result === "W", record: null };
-  const them = { id: g.opponent?.id ?? "", name: g.opponent?.name ?? "To be decided", short: g.opponent?.short ?? "To be decided", abbreviation: g.opponent?.abbreviation ?? null, color: g.opponent?.color ?? null, home: g.home === false, score: g.score ? String(g.score[1]) : null, winner: g.result === "L", record: null };
+  const us = { id: s.team.id, name: s.team.name, short: s.team.short, abbreviation: s.team.abbreviation ?? null, color: s.team.color ?? null, alt: s.team.alt ?? null, home: g.home !== false, score: g.score ? String(g.score[0]) : null, winner: g.result === "W", record: null };
+  const them = { id: g.opponent?.id ?? "", name: g.opponent?.name ?? "To be decided", short: g.opponent?.short ?? "To be decided", abbreviation: g.opponent?.abbreviation ?? null, color: g.opponent?.color ?? null, alt: g.opponent?.alt ?? null, home: g.home === false, score: g.score ? String(g.score[1]) : null, winner: g.result === "L", record: null };
   const wg: WeekGame =
     fromWeek ?? { id: g.id, league: s.league, leagueName: s.leagueName ?? s.league, at: g.at, state: g.state, final: g.final, called: g.calledOff ? "postponed" : null, note: g.note, sides: g.home === false ? [us, them] : [them, us], network: null, line: null, clock: null };
   const fans = new Map(couchTeams.filter((t) => t.league === s.league).map((t) => [t.id, t.followers as Fan[]]));

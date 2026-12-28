@@ -12,7 +12,6 @@ import { MeRow } from "../me";
 import { RestGames } from "../open-door";
 import { Bar, Fields, Fit, Halves } from "../parts";
 import { Face } from "../pet";
-import { TileTeams } from "../team";
 import type { Back } from "../../lib/rejoin";
 import type { NextShow } from "../../lib/game/on-next";
 import { ShowsNext } from "./shows-next";
@@ -129,7 +128,7 @@ export function Theirs({ p }: { p: DoorProps }) {
       {open ? (
         <>
           <span aria-hidden className="gl-fade absolute inset-0 block">
-            <Fields sides={open.game.teams.map((t) => ({ color: t[1] || null }))} lit="both" />
+            <Fields sides={open.game.teams.map((t) => ({ name: t[0], color: t[1] || null }))} lit="both" />
           </span>
           <div className="gl-in relative mb-4">
             {open.faces.length > 0 && (
@@ -154,7 +153,7 @@ export function Theirs({ p }: { p: DoorProps }) {
       ) : found ? (
         <>
           <span aria-hidden className="gl-fade absolute inset-0 block">
-            <Fields sides={found.game.teams.map((t) => ({ color: t[1] || null }))} lit="both" />
+            <Fields sides={found.game.teams.map((t) => ({ name: t[0], color: t[1] || null }))} lit="both" />
           </span>
           <div className="gl-in relative mb-4 flex items-center gap-3.5">
             <span className="gl-land block flex-none">
@@ -203,7 +202,7 @@ const useDark = () => useSyncExternalStore(hears, () => navigator.onLine === fal
 export const openTo = (p: DoorProps) => p.rooms && !!p.lobbies?.on && !p.lobbies.full && !!p.tonight?.length;
 
 /** One game, in two lines and a button. */
-function Ticket({ teams, live = false, when, under, act, quiet, here, onClick, ...attrs }: { teams: Card["teams"]; live?: boolean; when: string; under: ReactNode; act: string; /** A friend's Play is the yellow one. */ quiet: boolean; here: boolean; onClick: () => void; [k: `data-${string}`]: string | number }) {
+function Ticket({ teams, live = false, when, under, act, quiet, onClick, ...attrs }: { teams: Card["teams"]; live?: boolean; when: string; under: ReactNode; act: string; /** A friend's Play is the yellow one. */ quiet: boolean; onClick: () => void; [k: `data-${string}`]: string | number }) {
   return (
     <button type="button" {...attrs} onClick={onClick} className="nd-press relative isolate block min-h-[122px] short:min-h-[105px] w-full overflow-hidden rounded-[4px] px-3.5 pb-3 pt-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
       <Halves teams={teams} />
@@ -218,7 +217,6 @@ function Ticket({ teams, live = false, when, under, act, quiet, here, onClick, .
           </span>
           {under}
         </span>
-        {here && <TileTeams teams={teams} size="sm" className="ml-auto max-[374px]:hidden" />}
         <span className={`type-caption gl-22 grid h-11 flex-none place-items-center whitespace-nowrap rounded-[3px] px-5 leading-none ${quiet ? "bg-black/40" : "bg-chyron text-chyron-foreground"}`}>{act}</span>
       </span>
     </button>
@@ -241,7 +239,7 @@ export function Lead({ p, now, quiet }: { p: DoorProps; now: number; quiet: bool
         when={when}
         act={lobbyFor(lead.event, now) ? "Back in" : "Join"}
         quiet={quiet}
-        here={!!p.here}
+       
         onClick={() => p.onLobby(lead)}
         under={
           inIt ? (
@@ -277,7 +275,7 @@ export function Lead({ p, now, quiet }: { p: DoorProps; now: number; quiet: bool
         when={going != null ? `Where you left it, on ${going}` : lead.mode === "back" ? `${lead.when}, played back` : lead.mode === "next" ? lead.when.replace(/^Today, /, "Starts at ") : lead.when}
         act={going != null ? "Carry on" : "Play"}
         quiet={quiet}
-        here={!!p.here}
+       
         onClick={() => p.onPlay(lead)}
         under={<Under>{lead.mode === "back" ? "20 minutes, against four bots" : "On your own, against four bots"}</Under>}
       />
@@ -297,7 +295,7 @@ export function RestOfIt({ p, now, shows }: { p: DoorProps; now: number; shows: 
   const dark = useDark();
   const why = offer && (p.full ? `Public rooms are full for today, and open again at ${p.full}. Your friends’ private rooms are still open.` : dark && !open ? "No signal. What’s on shows up once it’s back." : null);
   const lead = offer?.lead ?? null;
-  const cells = (title: string, cards: Card[]) => cards.length > 0 && <Cells title={title} cards={cards} onPlay={p.onPlay} here={p.here} />;
+  const cells = (title: string, cards: Card[]) => cards.length > 0 && <Cells title={title} cards={cards} onPlay={p.onPlay} />;
   const back = [...(lead?.mode === "back" && open ? [lead] : []), ...(offer?.back ?? [])];
   return (
     <section className="px-4">
@@ -313,7 +311,7 @@ export function RestOfIt({ p, now, shows }: { p: DoorProps; now: number; shows: 
       )}
       {open && (
         <>
-          <RestGames rest={some} is={p.lobbies} now={now} here={!!p.here} onLobby={p.onLobby} />
+          <RestGames rest={some} is={p.lobbies} now={now} onLobby={p.onLobby} />
           {some.length < rest.length && (
             <button type="button" data-more-games onClick={() => setEvery(true)} className="nd-press mt-1.5 h-11 w-full rounded-[3px] bg-white/[.1] text-body font-bold focus-visible:outline-2 focus-visible:outline-white">
               {rest.length - some.length} more games today

@@ -22,6 +22,7 @@ export interface FollowedTeam {
   short: string;
   abbreviation: string | null;
   color: string | null;
+  alt?: string | null;
   /** Your team in its league (the first you followed there, or the one you made it). */
   myTeam: boolean;
 }

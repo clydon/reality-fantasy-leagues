@@ -94,7 +94,7 @@ export function WeekHere({ seasonId, leagueId, otherwise, watching = null, ahead
           const mark = (id: string | undefined, ws: typeof wa, name: string | undefined) => (
             <span className="relative flex-none">
               <span className={`block ${!faces && pick && pick !== id ? "opacity-40" : ""} ${against && !faces && state === "wrong" ? "opacity-55" : ""}`}>
-                <TeamMark abbr={ws?.abbreviation ?? name ?? ""} color={ws?.color ?? null} size="xs" team={`team:${g.league ?? w?.league ?? ""}:${id ?? ""}`} className="!size-7" />
+                <TeamMark abbr={ws?.abbreviation ?? name ?? ""} color={ws?.color ?? null} alt={ws?.alt} size="xs" team={`team:${g.league ?? w?.league ?? ""}:${id ?? ""}`} className="!size-7" />
               </span>
               {!faces && pick === id && <i aria-hidden className={`absolute inset-x-0 -bottom-1 h-[2px] rounded-full ${state === "right" ? "bg-good" : "bg-foreground"}`} />}
               {faces && pick === id && (

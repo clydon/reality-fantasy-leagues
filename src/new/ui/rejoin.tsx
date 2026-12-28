@@ -3,7 +3,7 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { ChevronRight } from "lucide-react";
 import { backs, KEPT_PLACE, onBacks, type Back } from "../../lib/rejoin";
-import { teamField } from "../sports/team-field";
+import { facing, ground } from "../../lib/team-look/colours";
 
 // The way back into the lobby or room you were just in (lib/rejoin.ts), as the app and gameyourshow.com/play both draw it. Neither's parts are in it, and it reads only the phone.
 
@@ -16,10 +16,10 @@ export function useBacks(): Back[] {
 
 /** On a page that isn't about that game: which game it is, in its two colours, and the button. `quiet`: something else on the page is the yellow one. */
 export function RejoinGame({ b, quiet = false, onClick }: { b: Back; quiet?: boolean; onClick: () => void }) {
-  const [a, h] = b.teams.map((t) => t[1] || null);
+  const [a, h] = facing({ color: b.teams[0]?.[1] || null }, { color: b.teams[1]?.[1] || null }).map(ground);
   return (
     <button type="button" data-rejoin={b.event} data-rejoin-id={b.id} onClick={onClick} className="nd-press relative isolate flex min-h-[68px] w-full items-center gap-3 overflow-hidden rounded-[4px] py-2.5 pl-3 pr-2.5 text-left text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
-      <span aria-hidden className="absolute inset-0 -z-10 block" style={{ background: `linear-gradient(180deg, rgba(6,8,12,.12), rgba(6,8,12,.44)), linear-gradient(104deg, ${teamField(a, "lit")} calc(50% - .2px), ${teamField(h, "lit", a === h)} calc(50% + .2px))` }} />
+      <span aria-hidden className="absolute inset-0 -z-10 block" style={{ background: `linear-gradient(180deg, rgba(6,8,12,.12), rgba(6,8,12,.44)), linear-gradient(111.8deg, ${a} calc(50% - .4px), ${h} calc(50% + .4px))` }} />
       <span className="min-w-0 flex-1 [text-shadow:0_1px_8px_rgba(0,0,0,.45)]">
         <b className="type-bar-title block text-balance italic">{b.teams.map((t) => t[0]).join(" at ")}</b>
         <span className="mt-1 block text-body-small font-semibold leading-tight">

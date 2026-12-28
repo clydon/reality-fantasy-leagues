@@ -41,7 +41,7 @@ export function useSports(home: Home, couch: Couch | null, now: number): { sport
     () =>
       (couch ? (couchQ.data?.teams ?? NONE).filter((t) => t.you) : (ownQ.data?.teams ?? NONE).map((t) => ({ ...t, followers: NONE }))).map((t) => {
         const me = (t.followers as { id: string; name: string; since?: string }[]).find((f) => f.id === meId);
-        return { league: t.league, id: t.id, name: t.short, abbr: (t.abbreviation ?? t.short).slice(0, 4), color: t.color, key: teamKeyOf(t.league, t.id), first: t.myTeam, since: me?.since ? Date.parse(me.since) : null, fans: fan(t.followers) };
+        return { league: t.league, id: t.id, name: t.short, abbr: (t.abbreviation ?? t.short).slice(0, 4), color: t.color, alt: t.alt, key: teamKeyOf(t.league, t.id), first: t.myTeam, since: me?.since ? Date.parse(me.since) : null, fans: fan(t.followers) };
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `fan` is made anew each time, by meId
     [couch, couchQ.data, ownQ.data, meId]

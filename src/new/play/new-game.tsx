@@ -4,7 +4,6 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import dynamic from "next/dynamic";
 import { useQuery } from "@tanstack/react-query";
 import { Shuffle } from "lucide-react";
-import { teamKeyOf } from "@/lib/sports/team-badge";
 import { seasonTail } from "@/lib/game/season-name.js";
 import type { LeagueNow } from "@/lib/sports/league-now";
 import { leagueName } from "@/lib/sports/matchup";
@@ -12,10 +11,9 @@ import { sportsApi, useCatalog, useCouchPicks, useLeaguesNow, useWizardOptions, 
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { useUpcomingGames } from "../screens/league-page";
-import { TeamMark } from "../sports/parts";
 import { useLeagueTarget } from "../sports/us/start-league";
 import { usePicksDoor } from "../sports/us/picks-door";
-import { teamField } from "../sports/team-field";
+import { TeamVersus } from "../sports/versus";
 import { OnPageProvider, type OnPage } from "../start/on-page";
 import { WallWaiting } from "../start/stop";
 import type { StartCtx } from "../start/start";
@@ -84,15 +82,7 @@ function LeagueArt({ on }: { on: On }) {
   const g = up.find((x) => x.sides.some((s) => mine.has(s.id))) ?? up[0];
   const sides = g ? [...g.sides].sort((a, b) => Number(!!a.home) - Number(!!b.home)) : [];
   if (sides.length < 2) return <span className="absolute inset-0 grid place-items-center bg-secondary"><b className="type-caption" style={{ fontSize: 19 }}>{on.name}</b></span>;
-  return (
-    <span className="absolute inset-0" style={{ background: `linear-gradient(104deg, ${teamField(sides[0].color, "lit")} 50%, ${teamField(sides[1].color, "lit", true)} 50.2%)` }}>
-      {sides.map((s, i) => (
-        <span key={s.id} className={`absolute grid size-[34px] place-items-center ${i ? "bottom-3 right-1" : "left-1 top-3"}`}>
-          <span className="block scale-[.85]"><TeamMark abbr={s.abbreviation ?? s.short.slice(0, 3)} color={s.color} size="md" team={teamKeyOf(on.league!, s.id)} /></span>
-        </span>
-      ))}
-    </span>
-  );
+  return <TeamVersus league={on.league!} away={sides[0]} home={sides[1]} size="poster" className="absolute inset-0" />;
 }
 
 /** What to play it on: each by its own poster, the one it's on lit, and always whole in its row. */

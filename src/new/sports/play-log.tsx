@@ -44,7 +44,7 @@ function DriveHead({ d, side, league, live }: { d: LogDrive; side: Side | null; 
   const lost = d.result === "Interception" || d.result === "Fumble" || d.result === "Safety";
   return (
     <li data-log-drive={d.unit} data-log-result={live ? "live" : (d.result ?? "")} className="flex items-center gap-2.5 border-t border-border px-4 pb-2 pt-4 first:border-t-0">
-      {side && <TeamMark abbr={side.abbr} color={side.color} size="xs" team={teamKeyOf(league, side.id)} />}
+      {side && <TeamMark abbr={side.abbr} color={side.color} alt={side.alt} size="xs" team={teamKeyOf(league, side.id)} />}
       <span className="type-caption text-[19px]">{side?.abbr ?? ""}</span>
       {live ? (
         <span className="flex items-center gap-1.5 text-body-small font-bold">

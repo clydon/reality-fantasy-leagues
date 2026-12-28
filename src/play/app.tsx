@@ -534,7 +534,7 @@ function Playing({ event, card, me, onPlay, onLeave, onRetry }: { onRetry: () =>
       on = false;
     };
   }, [done, event]);
-  const teams = card?.teams ?? game?.facts.sides.map((s) => ({ name: s.short, color: s.color })) ?? [{ name: "", color: null }, { name: "", color: null }];
+  const teams = card?.teams ?? game?.facts.sides.map((s) => ({ name: s.short, color: s.color, alt: s.alt })) ?? [{ name: "", color: null }, { name: "", color: null }];
   if (failed) return <Missing early={failed === "early"} event={event} starts={card?.starts || null} own={event === KEPT} onOwn={() => onPlay(ours(), true)} onRetry={onRetry} onLeave={onLeave} />;
   return (
     <div ref={top} data-playing={event} className="relative h-[100dvh] min-h-[520px] overflow-hidden">

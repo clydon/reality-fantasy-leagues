@@ -12,6 +12,6 @@ export async function leagueStandings(league: string, opts: { providers?: Sports
   if (!p) return null;
   const [table, teams] = await Promise.all([p.standings(league), p.teams(league).catch(() => null)]);
   if (!table) return null;
-  const colour = new Map((teams?.teams ?? []).map((t) => [t.id, t.color ?? null]));
-  return { ...table, groups: table.groups.map((g) => ({ ...g, entries: g.entries.map((e) => ({ ...e, color: e.color ?? colour.get(e.team) ?? null })) })) };
+  const colour = new Map((teams?.teams ?? []).map((t) => [t.id, t]));
+  return { ...table, groups: table.groups.map((g) => ({ ...g, entries: g.entries.map((e) => ({ ...e, color: e.color ?? colour.get(e.team)?.color ?? null, alt: e.alt ?? colour.get(e.team)?.alt ?? null })) })) };
 }

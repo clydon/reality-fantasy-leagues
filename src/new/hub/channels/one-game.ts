@@ -46,7 +46,7 @@ export function useOneGame(one: One, home: Home, h: Hub): { c: LeagueChannel | n
   const line = glance?.line.replace(/ · game score hidden$/, "") ?? null;
   const c = useMemo(() => {
     if (!r || !g) return null;
-    const raw: RawGame = { id: g.id, league: one.league, at: g.at, state, final: g.final, sides: g.sides.map((x) => ({ id: x.id, short: x.short, abbreviation: x.abbreviation, color: x.color, home: x.home, score: x.score == null ? null : String(x.score), record: null })), network: null, line: null, place: null, called: null, clock: null };
+    const raw: RawGame = { id: g.id, league: one.league, at: g.at, state, final: g.final, sides: g.sides.map((x) => ({ id: x.id, short: x.short, abbreviation: x.abbreviation, color: x.color, alt: x.alt, home: x.home, score: x.score == null ? null : String(x.score), record: null })), network: null, line: null, place: null, called: null, clock: null };
     const match = matchOf(raw, { open, waiting: false, place, now: h.now, key: teamKeyOf });
     if (!match) return null;
     const mine = r.picks.find((p) => p.mine && [match.away.id, match.home.id].includes(p.mine))?.mine ?? null;

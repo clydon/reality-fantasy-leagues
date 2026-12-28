@@ -233,7 +233,7 @@ export async function leagueTable(
   const empty = (through: string, held: StatsTable["held"] = null): LeagueTable => ({ league, season: through, at: null, chips, rows: [], through, word: "player", held, source: null, spans: [], span: null, range: null });
   if (!p?.leaders || !sport.leaders) return empty("");
   let got: LeagueLeaders | null;
-  let teams: { id: string; name: string; also: string[]; abbreviation: string | null; color?: string | null }[] = [];
+  let teams: { id: string; name: string; also: string[]; abbreviation: string | null; color?: string | null; alt?: string | null }[] = [];
   let cal: LeagueCalendar | null;
   try {
     [got, teams, cal] = await Promise.all([p.leaders(league), p.teams(league).then((t) => t?.teams ?? []).catch(() => []), p.calendar(league).catch(() => null)]);

@@ -279,7 +279,7 @@ function Page({ show, seasonId, g, m, strip, week, league, event, title, d, dril
       {/* What helps you choose, in place before it starts; the rest of the matchup, and every other game on it, a tap away. */}
       {!begun && !squares && (
         <div className="mx-4 mt-6">
-          <HelpMeChoose odds={oddsSaid(mm)} league={league} couchId={mm.couchId} g={{ id: event, sides: game.sides.map((s) => ({ id: s.id, short: s.name, abbreviation: s.abbreviation, color: s.color })) }} />
+          <HelpMeChoose odds={oddsSaid(mm)} league={league} couchId={mm.couchId} g={{ id: event, sides: game.sides.map((s) => ({ id: s.id, short: s.name, abbreviation: s.abbreviation, color: s.color, alt: s.alt })) }} />
         </div>
       )}
       <div className="mt-6 border-t border-border">

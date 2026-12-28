@@ -16,6 +16,7 @@ export interface CoverSeat {
 export interface CoverTeam {
   abbr: string;
   color: string | null;
+  alt?: string | null;
   /** Its key (team-badge.ts), for your couch's own picture of it. */
   key?: string | null;
 }

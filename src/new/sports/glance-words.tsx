@@ -54,7 +54,7 @@ export function SportRowMarks({ league, leagueIds, fallback }: { league: string;
   return (
     <span aria-hidden className="relative size-11 flex-none">
       {sides.slice(0, 2).map((s, i) => (
-        <TeamMark key={s.id} abbr={s.abbreviation ?? s.short.slice(0, 3)} color={s.color} size="xs" team={teamKeyOf(league, s.id)} className={`!absolute ${sides.length === 1 ? "left-[9px] top-[9px]" : i === 0 ? "left-0 top-0" : "bottom-0 right-0"}`} />
+        <TeamMark key={s.id} abbr={s.abbreviation ?? s.short.slice(0, 3)} color={s.color} alt={s.alt} size="xs" team={teamKeyOf(league, s.id)} className={`!absolute ${sides.length === 1 ? "left-[9px] top-[9px]" : i === 0 ? "left-0 top-0" : "bottom-0 right-0"}`} />
       ))}
     </span>
   );

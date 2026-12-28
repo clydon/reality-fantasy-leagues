@@ -52,7 +52,7 @@ export function LapTag({ className = "" }: { className?: string }) {
 export function LapResultLine({ r, league, after }: { r: LapResult; league: string; after?: string }) {
   return (
     <span data-lap-result className="flex min-w-0 items-center gap-1.5 text-detail text-muted-foreground">
-      <TeamMark abbr={r.team.abbreviation ?? r.team.short.slice(0, 3)} color={r.team.color} size="xs" team={teamKeyOf(league, r.team.id)} />
+      <TeamMark abbr={r.team.abbreviation ?? r.team.short.slice(0, 3)} color={r.team.color} alt={r.team.alt} size="xs" team={teamKeyOf(league, r.team.id)} />
       <span className="min-w-0 truncate">
         <span className="font-semibold text-foreground">{r.team.short}</span> <span className="type-num text-num-row text-foreground">{r.score[0]}–{r.score[1]}</span> {r.opponent.short}
         {after ? ` · ${after}` : ""}

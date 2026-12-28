@@ -96,7 +96,7 @@ export function MatchupGames({ g, league, event, moment, held, games, couchId, w
             <span className="inline-flex items-center gap-1.5">
               {pick ? (
                 <>
-                  <TeamMark abbr={pick.abbreviation} color={pick.color} size="xs" team={`team:${league}:${pick.id}`} />
+                  <TeamMark abbr={pick.abbreviation} color={pick.color} alt={pick.alt} size="xs" team={`team:${league}:${pick.id}`} />
                   <span>{pick.name}</span>
                   {before && x.kind === "pick" && toDo(x) && <span className="text-foreground">· {toDo(x)}</span>}
                 </>

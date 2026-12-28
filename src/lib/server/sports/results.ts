@@ -74,7 +74,7 @@ export interface ResultGame {
   id: string;
   at: string | null;
   final: boolean;
-  sides: { id: string; short: string; abbreviation: string | null; color: string | null; home: boolean; score: number | null; winner: boolean | null }[];
+  sides: { id: string; short: string; abbreviation: string | null; color: string | null; alt?: string | null; home: boolean; score: number | null; winner: boolean | null }[];
 }
 
 export interface SportResult {
@@ -190,14 +190,14 @@ async function eventsFor(seasonIds: string[]): Promise<Map<string, SeasonEvents>
 }
 
 /** A game's sides, away first, named and coloured from the league's own list (its team ids are the provider's). */
-export function gameOf(id: string, at: string | null, raw: { final: boolean; teams: unknown } | undefined, listed: Map<string, { short: string; abbreviation: string | null; color: string | null }>): ResultGame {
+export function gameOf(id: string, at: string | null, raw: { final: boolean; teams: unknown } | undefined, listed: Map<string, { short: string; abbreviation: string | null; color: string | null; alt?: string | null }>): ResultGame {
   const teams = Array.isArray(raw?.teams) ? (raw!.teams as { id?: unknown; name?: unknown; abbreviation?: unknown; home?: unknown; score?: unknown; winner?: unknown }[]) : [];
   const sides = teams
     .map((t) => {
       const tid = String(t.id ?? "");
       const l = listed.get(tid);
       const score = raw?.final && t.score != null && Number.isFinite(Number(t.score)) ? Number(t.score) : null;
-      return { id: tid, short: l?.short ?? String(t.name ?? tid), abbreviation: l?.abbreviation ?? (typeof t.abbreviation === "string" ? t.abbreviation : null), color: l?.color ?? null, home: t.home === true, score, winner: raw?.final && typeof t.winner === "boolean" ? t.winner : null };
+      return { id: tid, short: l?.short ?? String(t.name ?? tid), abbreviation: l?.abbreviation ?? (typeof t.abbreviation === "string" ? t.abbreviation : null), color: l?.color ?? null, alt: l?.alt ?? null, home: t.home === true, score, winner: raw?.final && typeof t.winner === "boolean" ? t.winner : null };
     })
     .sort((a, b) => Number(a.home) - Number(b.home));
   return { id, at, final: !!raw?.final, sides };
@@ -660,9 +660,9 @@ export async function sportsResults(
   const out: SportResult[] = [];
   const games = new Map<string, ResultGame>();
   // The league's teams by id, for a game's sides (cached by the provider's wrapper; none: the stored names).
-  const listed = new Map<string, { short: string; abbreviation: string | null; color: string | null }>();
+  const listed = new Map<string, { short: string; abbreviation: string | null; color: string | null; alt?: string | null }>();
   try {
-    for (const t of (await providers[0]?.teams(league))?.teams ?? []) listed.set(t.id, { short: shortOf(t), abbreviation: t.abbreviation, color: t.color ?? null });
+    for (const t of (await providers[0]?.teams(league))?.teams ?? []) listed.set(t.id, { short: shortOf(t), abbreviation: t.abbreviation, color: t.color ?? null, alt: t.alt ?? null });
   } catch (e) {
     console.error("[sports-results] teams:", (e as Error).message);
   }

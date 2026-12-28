@@ -13,13 +13,16 @@ import { useTeamPicture } from "../ui/team-pictures";
 
 // The colour rules live in src/lib/sports/team-badge.ts, shared with the server's picture of a team's own people (a defense).
 export { teamBg, teamInk } from "@/lib/sports/team-badge";
-import { teamBg, teamInk } from "@/lib/sports/team-badge";
 import { teamKeyOf } from "@/lib/sports/team-badge";
+import { fieldOf, standing, teamLook } from "@/lib/team-look/colours";
+import { markSays } from "@/lib/team-look/draw";
+import { LettersIn } from "@/lib/team-look/view";
+import { TeamVersus } from "./versus";
 import { teamField } from "./team-field";
 import { FitLine } from "../ui/fit-line";
 
-/** A team's mark: its abbreviation on its colour. */
-export function TeamMark(props: { abbr: string | null | undefined; color: string | null | undefined; size?: "xs" | "sm" | "md" | "lg"; className?: string; team?: string | null }) {
+/** A team's mark: its letters on its colour, in our own block lettering (src/lib/team-look). */
+export function TeamMark(props: { abbr: string | null | undefined; color: string | null | undefined; /** Its second colour, where the read has it (team-look/colours.ts knows what to do without). */ alt?: string | null; size?: "xs" | "sm" | "md" | "lg"; className?: string; team?: string | null; /** It lies on this field, its own team's: its letters straight on it and larger, with no square of the same colour round them. (A picture's the square it always is.) */ on?: string | null }) {
   // With its key (team-badge.ts teamKeyOf), your couch's picture for the team shows in its place when there is one
   // (docs/PLAN-team-logos.md; src/new/ui/team-pictures.tsx). Only then does it ask, so a mark without a key stays as plain as before.
   return props.team ? <TeamMarkOrPicture {...props} team={props.team} /> : <OwnMark {...props} />;
@@ -47,17 +50,26 @@ function TeamMarkOrPicture({ team, size = "md", className = "", ...rest }: Param
   );
 }
 
-function OwnMark({ abbr, color, size = "md", className = "" }: { abbr: string | null | undefined; color: string | null | undefined; size?: "xs" | "sm" | "md" | "lg"; className?: string }) {
-  const s = size === "xs" ? "size-[26px] rounded-[3px] text-badge !shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--foreground)_32%,transparent)]" : size === "sm" ? "size-[30px] rounded-[4px] text-badge" : size === "lg" ? "size-16 rounded-[10px] text-[22px]" : "size-10 rounded-[6px] text-body-small";
+const MARK_SIZE = { xs: "size-[26px] rounded-[3px]", sm: "size-[30px] rounded-[4px]", md: "size-10 rounded-[6px]", lg: "size-16 rounded-[10px]" } as const;
+
+function OwnMark({ abbr, color, alt, on: field, size = "md", className = "" }: { on?: string | null; abbr: string | null | undefined; color: string | null | undefined; alt?: string | null; size?: "xs" | "sm" | "md" | "lg"; className?: string }) {
+  const t = teamLook({ abbr, color, alt });
+  const on = field ?? fieldOf(t);
+  if (field)
+    return (
+      <span aria-hidden className={`grid flex-none place-items-center ${MARK_SIZE[size]} ${className}`}>
+        <LettersIn abbr={abbr} color={color} alt={alt} on={on} small={size !== "lg"} className="h-[56%] w-full" />
+      </span>
+    );
   return (
     <span
       aria-hidden
-      // Our own mark, never a league's logo (the user, 2026-11-15: "use the city name abbreviated and have our icon square stylized
-      // with their colors"): the city's short code on the team's colour, its corner cut as the Lower Third's tags are.
-      className={`type-caption grid flex-none place-items-center tracking-[0.02em] shadow-[inset_0_0_0_1px_rgba(255,255,255,.3)] [clip-path:polygon(0_0,100%_0,100%_68%,76%_100%,0_100%)] ${s} ${className}`}
-      style={{ background: teamBg(color), color: teamInk(color) }}
+      // Our own mark, never a league's logo (the user, 2026-11-15: "use the city name abbreviated and have our icon square stylized with their colors"; 2026-12-28: the letters in our block lettering). Its
+      // corner's cut as the Lower Third's tags are, with a faint edge, so a black or a navy reads on the dark page. The letters fill the square whatever size a page makes it.
+      className={`grid flex-none place-items-center overflow-hidden shadow-[inset_0_0_0_1px_rgba(255,255,255,.2)] [clip-path:polygon(0_0,100%_0,100%_72%,80%_100%,0_100%)] ${MARK_SIZE[size]} ${className}`}
+      style={{ background: on }}
     >
-      {(abbr ?? "").slice(0, 4)}
+      <LettersIn abbr={abbr} color={color} alt={alt} on={on} small={size !== "lg"} className="h-[46%] w-[84%]" />
     </span>
   );
 }
@@ -67,10 +79,10 @@ function OwnMark({ abbr, color, size = "md", className = "" }: { abbr: string | 
  * team field: lit is only ever yours), its mark (the couch's picture for it when there is one), its name once in the caption caps,
  * and its one action at the end (Follow). `sub`: a line under the name (its record in words, where results may be told).
  */
-export function TeamPlate({ league, id, name, abbr, color, sub, action }: { league: string; id: string; name: string; abbr: string | null | undefined; color: string | null | undefined; sub?: string | null; action?: ReactNode }) {
+export function TeamPlate({ league, id, name, abbr, color, alt, sub, action }: { league: string; id: string; name: string; abbr: string | null | undefined; color: string | null | undefined; alt?: string | null; sub?: string | null; action?: ReactNode }) {
   return (
-    <div data-team-plate className="flex min-h-14 items-center gap-3 rounded-[3px] py-1.5 pl-2 pr-1.5" style={{ background: teamField(color, "rest") }}>
-      <TeamMark abbr={abbr ?? name.slice(0, 3)} color={color} size="md" team={teamKeyOf(league, id)} />
+    <div data-team-plate className="flex min-h-14 items-center gap-3 rounded-[3px] py-1.5 pl-2 pr-1.5" style={{ background: teamField(standing({ abbr, color: color ?? null, alt }).color, "rest") }}>
+      <TeamMark abbr={abbr ?? name.slice(0, 3)} color={color} alt={alt} size="md" team={teamKeyOf(league, id)} />
       <span className="min-w-0 flex-1">
         <h2 className="type-caption leading-none text-white [text-shadow:0_1px_2px_rgba(0,0,0,.5)]">
           <FitLine sizes={[26, 24, 22, 20, 18]} two>
@@ -153,7 +165,7 @@ export function OpenRow({ title, line, onClick, data, start }: { title: ReactNod
 
 export type TeamGame = GameMoment & {
   home: boolean | null;
-  opponent: { id: string; short: string; abbreviation: string | null; color?: string | null } | null;
+  opponent: { id: string; short: string; abbreviation: string | null; color?: string | null; alt?: string | null } | null;
   score: [number, number] | null;
   result: "W" | "L" | "T" | null;
   note?: string | null;
@@ -163,7 +175,7 @@ export type WeekRowGame = GameMoment & {
   league: string;
   leagueName: string;
   note: string | null;
-  sides: { id: string; short: string; abbreviation: string | null; color: string | null; score: string | null; winner: boolean | null }[];
+  sides: { id: string; short: string; abbreviation: string | null; color: string | null; alt?: string | null; score: string | null; winner: boolean | null }[];
 };
 
 /** A game of a day's (a league's week): away at home, each mark, its time; its score only when it may be told. */
@@ -174,16 +186,13 @@ export function WeekRow({ g, onClick, showLeague }: { g: WeekRowGame; onClick: (
   return (
     <div className="flex items-center border-b border-border" data-week-game={g.id}>
       <button type="button" onClick={onClick} className="nd-press flex min-h-[58px] min-w-0 flex-1 items-center gap-2.5 py-1.5 text-left">
-        <span className="flex flex-none items-center gap-1">
-          <TeamMark abbr={a.abbreviation ?? a.short.slice(0, 3)} color={a.color} size="sm" team={teamKeyOf(g.league, a.id)} />
-          <TeamMark abbr={b.abbreviation ?? b.short.slice(0, 3)} color={b.color} size="sm" team={teamKeyOf(g.league, b.id)} />
-        </span>
+        <TeamVersus league={g.league} away={a} home={b} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-row font-semibold">
             {a.short} at {b.short}
           </span>
           <span className="mt-0.5 block truncate text-detail text-muted-foreground">
-            {[showLeague ? g.leagueName : null, s.started ? s.when : g.at ? clockOf(g.at) : "Time to be set", g.note].filter(Boolean).join(" · ")}
+            {[showLeague && !markSays(g.league) ? g.leagueName : null, s.started ? s.when : g.at ? clockOf(g.at) : "Time to be set", g.note].filter(Boolean).join(" · ")}
           </span>
         </span>
         {score && <span className="flex-none text-detail font-bold tabular-nums">{score}</span>}
