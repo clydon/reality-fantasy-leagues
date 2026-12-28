@@ -96,7 +96,7 @@ export function useShowSearch(q: string, catalog: CatalogSeason[], mine: Set<str
             ? [watchedBy(who), ...where].filter(Boolean).join(" · ")
             : // First run takes the row's season as it is, so the row says how to get another.
               !picks && f.more && !f.named
-              ? `${whenLine(s)} · or type another season’s number`
+              ? [whenLine(s), ...where, "or type another season’s number"].filter(Boolean).join(" · ")
               : seasonLine(s),
         art: s.artUrl,
         position: s.artPosition,

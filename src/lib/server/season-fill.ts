@@ -259,8 +259,8 @@ async function run(seasonId: string, o: RunOpts): Promise<void> {
         } catch (e) {
           const message = (e instanceof Error ? e.message : "ChatGPT didn't answer").slice(0, 300);
           console.error("[season-fill]", seasonId, step, message);
-          // Refused for want of any allowance isn't a try: it waits, and says so.
-          if (e instanceof HttpError && e.more?.why === "spent") return void (await set("message = $2", [message]));
+          // Refused for want of any allowance isn't a try: it waits, and says so. (By its words: Make it a game keeps an ask's failure as them.)
+          if (isSpent(message)) return void (await set("message = $2", [message]));
           if (step === "cast" && f.startsIn !== null && row.tries + 1 >= TRIES) {
             await set("tries = 0, message = $2, done_at = now(), told_at = COALESCE(told_at, now())", [NOT_SAID]);
             return;

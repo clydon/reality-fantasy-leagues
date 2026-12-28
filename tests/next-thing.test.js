@@ -40,6 +40,12 @@ test("never beside something that's due", () => {
   assert.equal(ask({ due: true }), null);
 });
 
+test("one that's over, and still theirs to watch, isn't over: a game can start where they are", () => {
+  const left = [show({ status: "completed", airs: null, left: true })];
+  assert.deepEqual(ask({ shows: left, away: new Set(["people"]) }), { kind: "game", seasonId: "s", label: "Survivor 51", with: [] });
+  assert.equal(ask({ shows: [{ ...left[0], played: true }], away: new Set(["people"]) }), null);
+});
+
 test("everything of theirs is over: what's next, till it's put away", () => {
   const shows = [show({ status: "completed" })];
   assert.deepEqual(ask({ shows }), { kind: "over", label: "Survivor 51" });
