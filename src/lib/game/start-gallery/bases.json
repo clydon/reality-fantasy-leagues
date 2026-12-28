@@ -1637,8 +1637,9 @@
   {
    "id": "pot",
    "cat": "bets",
-   "name": "Split the pot",
+   "name": "Elimination pool",
    "aka": [
+    "split the pot",
     "split pot",
     "pick pot"
    ],
