@@ -312,7 +312,10 @@ export type In =
   | { k: "a"; q: string; a: string; b: number; /** When it was tapped, by the room's clock: read only where the connection was down. */ at?: number }
   /** This phone's plays say that one makes no sense any more. A room from before it takes no notice, and the next question waits its four minutes there. */
   | { k: "off"; q: string; why: (typeof OFF_WHY)[number] }
-  | { k: "say"; x: string }
+  /** `tap`: it's the emoji somebody's just tapped, and nothing they typed (night.ts keeps those, and no line anybody wrote). A room from before it takes it for a line like any other, which it is. */
+  | { k: "say"; x: string; tap?: true }
+  /** Whoever this is, nothing they do tonight is in what's kept of how it was played (night.ts). It says no more than that, not whose choice it was nor whether they're signed in, and nobody else is told. */
+  | { k: "apart" }
   | { k: "up"; who: string }
   | { k: "down" }
   | { k: "away"; on: boolean }

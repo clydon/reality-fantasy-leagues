@@ -49,6 +49,9 @@ const STATS: [table: string, stat: string, words: string, play: string][] = [
   ["kicking", "fieldGoalsMade", "field goals", "FGM"],
 ];
 
+/** By ESPN's names for them: the ones a night's record knows (rooms/src/night.ts TRIVIA). */
+export const STAT_NAMES = STATS.map((s) => s[1]);
+
 /** Both teams' players with what they've done this season; empty where ESPN's page isn't what it was. */
 export function poolOf(pages: (TeamPage | null)[]): Pool {
   const by = new Map<string, Counted>();

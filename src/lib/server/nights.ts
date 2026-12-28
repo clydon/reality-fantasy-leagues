@@ -96,10 +96,10 @@ export async function takeOut(userId: string, id: string): Promise<void> {
   if (!rowCount) throw new HttpError(404, "That night isn't here");
 }
 
-/** Who they are as a party has people: what the phone writes down (src/lib/party.ts). */
-export async function hereOf(user: { id: string; name?: string | null; username?: string | null }): Promise<Here> {
+/** Who they are as a party has people, and whether their picks may fill a seat: what the phone writes down (src/lib/party.ts). */
+export async function hereOf(user: { id: string; name?: string | null; username?: string | null }): Promise<{ here: Here; fills?: boolean }> {
   const face = await readOwnFace(user.id);
-  return asHere({ id: user.id, name: user.name?.trim() || user.username || "", face: face?.face, colour: face?.colour });
+  return { here: asHere({ id: user.id, name: user.name?.trim() || user.username || "", face: face?.face, colour: face?.colour }), ...(face && { fills: face.fills }) };
 }
 
 /** Asked by one of our own pages, in a browser: another site's can't say so, and what isn't a browser has nobody's cookies to use. */

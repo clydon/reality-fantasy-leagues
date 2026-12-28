@@ -15,7 +15,8 @@ export function keptMe(): KeptMe<Me> | null {
 }
 export function keepMe(who: string, me: Me, hidden: number | null) {
   try {
-    localStorage.setItem(KEPT_ME, JSON.stringify({ v: 1, who, me, hidden } satisfies KeptMe<Me>));
+    // (Not whether their picks may fill a seat: Settings may have been told no since, and an old yes would undo it: lib/apart.ts sayFills.)
+    localStorage.setItem(KEPT_ME, JSON.stringify({ v: 1, who, me: me.face ? { ...me, face: { ...me.face, fills: undefined } } : me, hidden } satisfies KeptMe<Me>));
   } catch {
     // storage off or full: opened with no signal, it's the page that says so
   }

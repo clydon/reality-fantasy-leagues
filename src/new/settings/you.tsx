@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { CircleHelp, KeyRound, LogOut, MessagesSquare, PartyPopper, Pencil, ShieldCheck, Sofa, Tv, UserPlus, Users } from "lucide-react";
+import { Armchair, CircleHelp, KeyRound, LogOut, MessagesSquare, PartyPopper, Pencil, ShieldCheck, Sofa, Tv, UserPlus, Users } from "lucide-react";
 import { logOutTo } from "@/lib/auth-client";
+import { sayFills } from "@/lib/apart";
 import { SHARE_DEFAULT } from "@/lib/sharing";
 import { profileApi, useAfterProfile, useCouchHub, useCurrentCouch, useHome, useProfile, type CouchHub } from "../data";
 import { openCouchSheet } from "../couch/couch-sheets";
@@ -72,11 +73,15 @@ export function YouScreen() {
     }
   };
 
+  // What the server has, whichever way it came to be so (Undo among them), left for the party's page on this phone.
+  const known = me.impersonating ? undefined : p?.fillsSeats;
+  useEffect(() => sayFills(known), [known]);
   const solo = !!home && !home.couches.length;
   const couches = home?.couches ?? [];
   const name = home?.user.name ?? me.name;
   const hide = p?.hideScores ?? true;
   const held = p?.hideSportsScores ?? true;
+  const fills = p?.fillsSeats ?? true;
   const shared = p?.sharing.on.where ?? SHARE_DEFAULT.where;
   const googleOnly = !!p && !p.account.password && p.account.google.linked;
   // Made by a name at a friend's letters (server/guest-account.ts), and nothing chosen since: out of this phone, there's no way back.
@@ -161,6 +166,16 @@ export function YouScreen() {
             </Under>
           )}
           {!solo && <ValueRow data="sees" icon={Users} title="Who sees what I watch" value={!p ? "…" : shared ? (couches.length > 1 ? "Your couches" : "Your couch") : "Nobody"} onClick={() => page.sees.show()} />}
+          {/* Here and not on that page: whoever's on no couch has none, and plays in public games like anybody. This phone's told as it's changed, for a party that's on now (lib/apart.ts). */}
+          <ToggleRow
+            data="fills-seats"
+            icon={Armchair}
+            title="Let my picks fill seats in public games"
+            line="Never your name."
+            on={fills}
+            disabled={!p}
+            onChange={(on) => void save({ fillsSeats: on }, on ? "Your picks can fill seats" : "Your picks won't fill seats", { fillsSeats: !on })}
+          />
         </Rows>
 
         <Rows data="yours">

@@ -1,3 +1,4 @@
+import { sayFills } from "./apart";
 import { dealtFace, faceFrom, faceSeed, partsOf } from "./faces";
 import type { NextShow } from "./game/on-next";
 import { colourOf, isPaletteColour } from "./people";
@@ -180,7 +181,7 @@ export async function sendNight(letters: string, tap?: Tap): Promise<Sent> {
   const once = tap?.make ? (x.once ?? Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) => b.toString(16).padStart(2, "0")).join("")) : undefined;
   if (once && !x.once) change(letters, { once });
   let r: Response;
-  let m: { id?: string; here?: Here; made?: boolean; error?: string; why?: string };
+  let m: { id?: string; here?: Here; fills?: boolean; made?: boolean; error?: string; why?: string };
   try {
     // keepalive: it goes though the page is closed under it.
     r = await fetch("/api/party/nights", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ night: x.night, for: x.for, ...(tap && { tap: true, ...(tap.make && { make: tap.make, once }) }) }) });
@@ -190,6 +191,7 @@ export async function sendNight(letters: string, tap?: Tap): Promise<Sent> {
   }
   if (r.ok && m.id && isHere(m.here ?? null)) {
     writeHere(m.here!);
+    sayFills(m.fills);
     change(letters, { for: m.here!.id, saved: { id: m.id, sig: sigOf(x.night) }, once: undefined, asked: undefined, held: undefined });
     return { ok: true, made: !!m.made };
   }
@@ -231,7 +233,11 @@ export async function readPartyGames(me: Here, o: { league: string; event: strin
   try {
     const r = await fetch(`/api/party/games?${new URLSearchParams({ league: o.league, event: o.event, at: String(Math.floor(o.at)), ...(o.over && { over: "1" }) })}`, { headers: { "x-gys-as": me.id } });
     if (r.status === 401) return "out";
-    return r.ok ? ((await r.json()) as { games: PartyGame[] }).games : null;
+    if (!r.ok) return null;
+    const { games, fills } = (await r.json()) as { games: PartyGame[]; fills?: boolean };
+    // Turned off on another phone, and the app not opened on this one since.
+    sayFills(fills);
+    return games;
   } catch {
     return null;
   }

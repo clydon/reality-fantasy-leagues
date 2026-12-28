@@ -92,7 +92,11 @@ function stage(vars = {}, { now = Date.parse("2027-01-10T18:00:00Z"), code = own
       const ctx = {
         id: { toString: () => hex(name, id) },
         storage: {
-          kv: { get: (k) => structuredClone(o.store.get(k)), put: (k, v) => (c.cost.rows++, void o.store.set(k, structuredClone(v))) },
+          kv: {
+            get: (k) => structuredClone(o.store.get(k)),
+            put: (k, v) => (c.cost.rows++, void o.store.set(k, structuredClone(v))),
+            list: ({ prefix = "", startAfter = "", limit = Infinity } = {}) => [...o.store].filter(([k]) => k.startsWith(prefix) && k > startAfter).sort(([a], [b]) => (a < b ? -1 : 1)).slice(0, limit).map(([k, v]) => [k, structuredClone(v)]),
+          },
           getAlarm: async () => o.alarm?.at ?? null,
           setAlarm: async (at) => {
             c.cost.rows++;
