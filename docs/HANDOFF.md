@@ -17,9 +17,12 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = release 5.52, 7c3982535, December 27, 2026, 7:52 PM ET)
+## Live (production = release 5.53, 9a310fbe2, December 27, 2026, 8:46 PM ET)
 
 Newest first. The plan or archive section named holds the detail.
+- **Delete my account: live since 5.53, December 27** (branch `privacy-2`; `src/lib/server/gone.ts`, `my-account.ts`, `src/new/settings/delete-account.tsx`). At the foot of Settings, Account: what goes, what stays, who takes over what they run, then their password. The desk's own Delete goes the same way.
+  - *To know:* nobody else's place, points or answers move: a seat that's been played stays, and so does what they started for others, as "a former member's". `scripts/dev-test/check-account-gone.js` compares every table before and after. Their name stays on messages and in their seat; a couch called after them keeps its name.
+  - **Just me is kept from the site's admins too** (no page, no "A game", not "here now"), and old sign-ins, spent links and lobby reports clear themselves.
 - **Roughly where people are, what they're on and how they found us, for the site's admins: live since 5.52, December 27** (branch `who-they-are`; `src/lib/server/whereabouts.ts`, `src/new/desk/crowd.tsx`; [RELEASE-ARRIVALS.md](RELEASE-ARRIVALS.md)). The user: "As an admin I feel like I should know some demographics as well". On each person's page and visits, in a new account's alert, and everybody at once: Find, People, All together.
   - *To know:* a town by the connection, so a guess; nobody shows until their next visit; how they came is only for accounts made since. No sign-in keeps an address any more, and the old ones are cleared (0543).
 - **A privacy policy: live since 5.50, December 27** (`src/new/welcome/privacy.tsx`, /privacy). Brief and professional, standard terms; it names no company but Google (the user: "I rather not reveal my secrets"). **Every sentence has to stay so:** whoever keeps something more says it there first, and `tests/small-print.test.js` holds the parts that can be held.
