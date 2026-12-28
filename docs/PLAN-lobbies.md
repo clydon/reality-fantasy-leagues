@@ -1,7 +1,7 @@
 # Lobbies: pick a show, pick a lobby, you're in
 
-> **Status (2026-12-28, 11 AM ET): agreed in outline, nothing built.** The front page it opens from is drawn (branch `first-minute`, `src/new/dev/minute-lab/pick/`, the `a7` set). The lobbies page is being drawn, and the
-> server's half begun on branch `lobbies`. **Wanted close by Thursday, December 31:** the front page and the lobbies page live, with what isn't ready said so on its own tile ("Thursday, and next week", below).
+> **Status (2026-12-28, noon ET): drawn, and being built.** The drawings are branch `first-minute`, `src/new/dev/minute-lab/pick/`, the `a8` set (the owner's copy: https://claude.ai/artifact/WXbBr1JBBVyTHoJc3epd4J, private). The server's half is branch
+> `lobbies`, the pages' `lobbies-pages`. **Wanted close by Thursday, December 31:** the front page and the lobbies page live, with what isn't ready said so on its own tile ("Thursday, and next week", below).
 
 ## What the user asked, word for word (2026-12-28)
 
@@ -19,6 +19,14 @@
 >
 > Get these plans written so we don't forget, we probably won't be able to complete all before this Thursday. But I want the front page and lobbies close (even if they lack full functionality, we can gate with a "we are still in
 > early development, expect this next week")
+
+And an hour later, to what was answered:
+
+> dang you're right, we should do kinda what twitch.tv does and have emojis only chat (just block letter emojis so someone doesn't try to be cheeky). Reddit comments can come thru and maybe people who were watching live. We should just
+> make sure reporting is easy so people can report a comment and it gets removed from everyone's feed.
+>
+> i thought our lobby limit is much larger. What do you think is the best UX for the user for them to know they won't be playing alone, but don't expose upfront it's bots as to not discourage them. As long as we later say real people
+> will replace bots. [...] Maybe your right to keep certain lobbies smaller
 
 And just before it, of the front page: it has to read "that we can create a private lobby or join a public one ... a few taps away"; and of the two things that weren't true yet (public lobbies only while football's on, private ones for a
 show wanting an account first): "we can design as if they were implemented, but yes I agree."
@@ -76,27 +84,46 @@ The rule in the user's words, "supports a blind draft and doesn't depend on a li
 
 ## Who's in it
 
+**How big.** A one-episode game's lobby is **ten**: a table where your place means something, that can fill in a day or two, and the next opens as it does. Football's live calls stay at a hundred, where a crowd is the fun. A watch along has no limit.
+
 **What a tile says**
 
-| | Watch along | A game |
-|---|---|---|
-| Somebody's there | "3 here now" with a dot, "41 before you" | Ten or more people: how many are playing it, all real |
-| Hardly anybody | That night's crowd, which is real and large: "1,204 comments from that night" | Seats: **5/10**, with five small faces |
+| | Watch along | A game of ten | A big one |
+|---|---|---|---|
+| Somebody's there | "3" with a dot for now, "41 before you" | Faces, and **7/10** | The number alone: **128** |
+| Hardly anybody | That night's crowd, which is real and large: "1,204 comments from that night" | Faces, and **5/10** | The number alone |
 
-**Bots keep the seats warm.** A lobby is never empty: five seats taken, and a bot goes each time a person comes (as football's lobbies have done since December 26). In the lobby, under the faces: **"Bots are holding these seats. Real people
-take their places as they come."**
+Once more than ten people are playing a game of ten, over all its lobbies, its tile has that number instead: all real.
 
-> **Still to settle with the user: what an empty one says before you tap.** The user would have it say "5 players" and own up inside. The recommendation is **5/10**, the way a game's server list says it, with the bots' faces drawn as
-> robots on the tile. It looks as busy, nobody ever finds out they were told something that wasn't so, and it's the one rule every other page keeps (bots are called bots, nothing on a tile is made up). It's one line either way.
+**A tile never says "players", and never says "bots".** Faces and a number tell you that you won't be on your own, and neither is untrue: five seats are taken. The faces are the bots' own, little robots among the cats and the bears, for whoever
+looks. (The user: they shouldn't be told up front, "as to not discourage them", as long as it's said that real people take over.)
 
-**People who were there before you.** On a finished season most of a lobby has already played. They're real seats: their picks and points are there, and reach you when you've finished the episode. Seats fill over days, so a lobby is the
-ten who come next to each other in time, and the next opens as it fills.
+**It's said inside, before you join.** Under the faces, over the button: **"Bots are keeping seats warm. Real people take their places as they come."** One goes as each person comes, as in football's lobbies since December 26, so the number stays
+while there are bots to go.
+
+**People who were there before you.** On a finished season most of a lobby has already played. They're real seats: their picks and points are there, and reach you when you've finished the episode.
 
 ## Live, or at your own pace
 
 - **An episode that's aired, results in:** play, watch, and it scores itself. Pick any time; the picks lock as you start the episode. How you did is there the moment you've finished.
 - **Tonight's:** picks lock when it airs. The crowd's live, and so is whoever else is in. What we don't know yet is in the morning's results (docs/PLAN-show-nights.md: polls tonight, never a scored question we can't answer).
 - **A football game with nothing on:** last night's from kickoff, a new showing every ten minutes, everybody in it together. The friends' rooms play a finished game back already; the public ones take only live ones (`rooms/src/lobbies.ts`).
+
+## What's said in one
+
+**An episode that's aired: emoji only,** as Twitch has a chat of nothing but emotes. There's no keyboard to type a spoiler with, only the 28 the party has already (`src/play/room/emoji.ts`: each was asked what somebody out to spoil a room would do with it,
+so there are no letters, numbers, flags, hands or animals), less the trophy, which over somebody's face says who wins. **They land at their moment:** whoever watches after you gets your 😱 at 31:20, so somebody on their own at midnight still has a room round them.
+
+**What comes through beside them, each at its own moment:**
+- **Reddit's comments** from the night it aired.
+- **What people typed here while it first aired.** Nobody could know yet, so it can't give away what's coming. Anything typed later never does.
+
+**Tonight's, live:** typing, as football's lobbies have it, with their filter and their three reports.
+
+**Taking a line down is one tap,** no form: "Take it down". It's gone from your phone at once.
+- **An old line** (Reddit's, or that night's): **one report takes it off everybody's,** for good. Losing one good comment of several hundred costs nothing; a spoiler costs somebody the episode. So nobody can empty the feed for fun, one person can take
+  down five in an episode; past that a line goes from their own phone only. The desk has each, with Put it back.
+- **Somebody typing now:** three people, or one in ten of a crowd, as today, because there it's about a person too.
 
 ## How you did
 
@@ -111,7 +138,7 @@ Then two offers, and the next episode:
 | | What it does |
 |---|---|
 | **Keep my score** | A username and a password on the seat they already have. Nothing is typed twice, nothing is lost |
-| **Email me how I stack up** | One email, before the next episode: where they ended once the lobby filled, or once the show's results were in. The day before a new one airs; the next day on a finished season |
+| **Email me how I stack up** | One email, **the next day**: where they stand with whoever's played it since, or once the show's results are in. (The user said before the next episode; the next day is always that, and it's a promise that can be kept on a finished season, where nobody knows when they'll watch the next) |
 
 **What's known is shown at once.** The email is for what isn't yet: the seats still to play, or the morning's results. Holding back a place we already know, to get an address, would sour the best minute of the night.
 
@@ -122,7 +149,8 @@ for this one, and there won't be another.
 
 | | What stops it |
 |---|---|
-| **Say who wins.** On a finished season any stranger could know | **Nobody types in a public lobby of an episode that's aired.** Taps only: votes, picks, a smile. Typing is for tonight's, and for friends' own |
+| **Say who wins.** On a finished season any stranger could know | **Nobody types in a public lobby of an episode that's aired:** 28 emoji, votes and picks. Typing is for tonight's, and for friends' own |
+| **Report everything, to empty the feed** | Five an episode from one person count for everybody; the desk can put any of them back |
 | **Go by a name that says it** ("Eric wins") | Strangers there are shown the name we deal ("Quick Blue") and a face. A typed name is for a friends' lobby |
 | **Give it away by what they picked** ("40 of 41 said Eric") | Nobody's picks, nor how many picked whom, till you've finished the episode |
 | **Play it perfectly, having seen it** | No list of the best on a finished season. A place among ten, and a share of everybody |
@@ -158,7 +186,8 @@ NFL game, a few a minute on an ordinary night) is worth having before then. *Wai
 5. **The email.**
 6. **Longer lobbies,** with an account.
 7. **Football from kickoff** when nothing's on.
-8. **Everybody who's watched along before you:** how they voted, as you get there.
+8. **Everybody who's watched along before you:** how they voted, and their emoji, as you get there.
+9. **Take it down,** on any line in a lobby.
 
 ### Thursday, and next week
 
@@ -167,6 +196,7 @@ NFL game, a few a minute on an ordinary night) is worth having before then. *Wai
 | 1, 2, and 3 for **Watch along, Pick 3, Elimination pool, What happens next?** on finished seasons and what's airing | Betting pool and Trivia as lobbies |
 | 4, with Keep my score | 5, the email |
 | Private lobbies for those same games, by a link, no account | 6, the longer ones; 7, football from kickoff; 8 |
+| 9, since strangers will be reading Reddit's lines | |
 | Football's own lobbies, as they are | |
 
 **A tile that isn't ready** says **"Opens next week"** on its own cover, dimmed, after everything that's open. Tapped: "We're still building this one. Play Pick 3 in the meantime?" Only where it really is next week: past that it comes off the page
@@ -174,6 +204,6 @@ till it's ready, because a date that slips tells a stranger nobody's home.
 
 ## Asked of the user
 
-1. An empty lobby's tile: **5/10 with robots' faces**, or "5 players"? *Recommended: 5/10.*
+1. ~~An empty lobby's tile.~~ Answered 2026-12-28: that it's bots isn't said before the tap, and it's said inside that real people take over. Faces and 5/10, with neither word on the tile.
 2. Survival pool under Longer, for shows. *Recommended: yes.*
 3. Bluesky as a second crowd. *Recommended: yes, before January 12.*
