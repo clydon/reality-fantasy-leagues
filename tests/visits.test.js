@@ -47,15 +47,14 @@ test("a place keeps ids and nothing else of an address: no search, no invite's c
   for (const odd of [`https://x/show/${S}/<script>`, `https://x/show/${S}/tonight?page=ep999999999`]) assert.equal(placeOf(odd), `/show/${S}/tonight`);
 });
 
-test("watching something by themselves: that much and no more, and the page they chose it on goes with it", async () => {
-  assert.deepEqual(["/alone/game", "/alone/episode", "/alone/401"].map((x) => placeOf(`https://x${x}`)), ["/alone/game", "/alone/episode", null]);
-  assert.deepEqual(["/alone/game", "/alone/episode"].map((x) => stepSaid(x, names)), ["A game", "An episode"]);
+test("watching something by themselves: nothing of it is kept, and the page they chose it on goes", async () => {
+  assert.equal(placeOf("https://x/alone/game"), null);
   const [query, clock, was] = [pool.query, Date.now, process.env.ARRIVALS];
   const kept = new Map();
   let now = T;
   try {
     delete process.env.ARRIVALS;
-    pool.query = async (_sql, [, ats, , , steps]) => (steps.forEach((s, i) => kept.set(ats[i], s)), { rows: [] });
+    pool.query = async (sql, [, ats, , , steps]) => (/^DELETE/.test(sql) ? ats.forEach((at) => kept.delete(at)) : steps.forEach((s, i) => kept.set(ats[i], s)), { rows: [] });
     Date.now = () => now;
     const who = { userId: "zt-alone", sessionId: "zt-alone-1", signedInAt: 0 };
     const ask = (href, alone) => step(new Request("https://x/api/x", { headers: { referer: `https://x${href}`, ...(alone ? { "x-gys-alone": alone } : {}) } }), who);
@@ -72,16 +71,15 @@ test("watching something by themselves: that much and no more, and the page they
     ask("/");
     now += 5000;
     ask(watch, "episode");
-    assert.deepEqual(await lines(), ["Survivor 51, Tonight", "An episode"], "Just me: not which, nor the screen it was chosen on");
+    assert.deepEqual(await lines(), ["Survivor 51, Tonight"], "Just me: not that they're watching at all, nor the screen it was chosen on");
     now += 11_000;
     ask(watch);
-    assert.deepEqual(await lines(), ["Survivor 51, Tonight", "An episode", "Survivor 51, watching Episode 4"], "the couch on again");
+    assert.deepEqual(await lines(), ["Survivor 51, Tonight", "Survivor 51, watching Episode 4"], "the couch on again");
     now += 90_000;
     ask("/league/football/nfl/game/401");
     now += 1000;
     ask("/league/football/nfl/game/401?page=live&event=401", "game");
-    assert.equal((await lines()).at(-1), "A game");
-    assert.ok(!(await lines()).some((x) => /matchup/.test(x)));
+    assert.deepEqual(await lines(), ["Survivor 51, Tonight", "Survivor 51, watching Episode 4"], "chosen on a page nobody's been told of yet: it never is");
   } finally {
     [pool.query, Date.now] = [query, clock];
     if (was !== undefined) process.env.ARRIVALS = was;
@@ -162,12 +160,12 @@ test("the read takes times, ids and an episode's number: never an answer, a clai
   const acts = s.slice(s.indexOf("const ACTS = `"), s.indexOf("interface Act "));
   const taken = [...acts.matchAll(/SELECT ([\s\S]*?)\s+FROM (\w+|"user")/g)];
   assert.ok(taken.length > 20);
-  const may = /^(NULL(::\w+)?|true|false|'\w+'|(\w\.)?(\w+_at|season_id|league_id|id|seen_through|episode)|"createdAt"|"userAgent")( AS \w+)?$/;
+  const may = /^(1|NULL(::\w+)?|true|false|'\w+'|(\w\.)?(\w+_at|season_id|league_id|id|seen_through|episode)|"createdAt"|"userAgent")( AS \w+)?$/;
   for (const [, cols, table] of taken) for (const c of cols.split(/,\s*/)) assert.match(c.trim(), may, table);
   assert.equal(/episode_notes|secret_role/.test(acts), false);
 });
 
-test("user_steps is written and read by these two alone", () => {
+test("user_steps is written by one and read by two, each for site admins alone: somebody's own, and how many come in each hour", () => {
   const found = [];
   const walk = (dir) => {
     for (const f of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -177,5 +175,5 @@ test("user_steps is written and read by these two alone", () => {
     }
   };
   walk(path.join(__dirname, "..", "src"));
-  assert.deepEqual(found.sort(), ["src/lib/server/desk-visits.ts", "src/lib/server/visits.ts"]);
+  assert.deepEqual(found.sort(), ["src/lib/server/desk-crowd.ts", "src/lib/server/desk-visits.ts", "src/lib/server/visits.ts"]);
 });

@@ -4,7 +4,10 @@ import { askSwitch } from "./watch-ask";
 import { isSuperAdminUser, requireAuth, type SessionUser } from "./auth-helpers";
 import { confirmAt, settleEverything } from "./community-results";
 import { pool, HttpError } from "./db";
-import { BOT_PROVIDER_NAMES, BOT_PROVIDERS, botProvider, botRunProviders, type BotProvider, type BotRunKind, type RunProvider } from "./ask-bot";
+import { isOut } from "../bot-door";
+import { doorNow } from "./bot-door";
+import { isSaving, SAVE_FROM } from "./bot-month";
+import { BOT_PROVIDER_NAMES, BOT_PROVIDERS, botAllowance, botProvider, botRunProviders, type BotProvider, type BotRunKind, type RunProvider } from "./ask-bot";
 import { changeRunProviders, runProviders } from "@/lib/bot-runs";
 import { autopilotSeasons, nudgeBotClock, tiebreakReach } from "./desk-bot";
 import { restoreFlag } from "./desk-rulebooks-flag";
@@ -96,6 +99,10 @@ export interface DeskSettings {
   signups: { mode: SignupMode; waiting: number };
   /** Which AI our bot asks (part 7c: app_settings 'bot_ai', sent with each ask by askBot). */
   botAi: BotProvider;
+  /** What the bot says is used of its allowance, in a hundred, when it starts again, and whether what's left is kept for people who are waiting (bot-month.ts); null when it hasn't said. */
+  botLeft: { used: number; resetsAt: string | null; backup: boolean; saving: boolean; from: number } | null;
+  /** Which way it's answering, ChatGPT's website or its backup, and since when, where that's known (bot-door.ts). */
+  botWay: { out: boolean; since: string | null };
   /** The bot runs sent to an AI of their own instead (app_settings 'bot_ai_runs', src/lib/bot-runs.ts; none by default).
    *  Set with PUT `botAiRuns`; no screen yet. */
   botAiRuns: Partial<Record<BotRunKind, RunProvider>>;
@@ -140,6 +147,8 @@ export async function deskSettings(): Promise<DeskSettings> {
     autopilot: await autopilotSeasons(),
     signups: { mode: await signupMode(), waiting: await waitingCount() },
     botAi: await botProvider(),
+    botLeft: await botAllowance().then((a) => a && { ...a, saving: isSaving(a), from: SAVE_FROM }),
+    botWay: await doorNow().then((d) => ({ out: isOut(d), since: d ? new Date(isOut(d) ? d.since : d.back).toISOString() : null })),
     botAiRuns: await botRunProviders(),
     previews: await (async () => {
       const month = await previewUsage();

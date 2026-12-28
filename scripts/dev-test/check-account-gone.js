@@ -149,6 +149,8 @@ async function fill(id, { couch, season, nth }) {
   await user("INSERT INTO phone_clocks (user_id, phone, off_ms, since, seen_at) VALUES ($1, 'zt', 1, now(), now())");
   await user("INSERT INTO late_moves (user_id, league_id) SELECT $1, id FROM leagues WHERE slug = 'zt-classic'");
   await user("INSERT INTO waiver_runs_seen (user_id, league_id, period_id) SELECT $1, id, 'zt' FROM leagues WHERE slug = 'zt-classic'");
+  await user("INSERT INTO user_about (user_id, town, country) VALUES ($1, 'Ztown', 'US')");
+  await user("INSERT INTO visit_about (user_id, town, country) VALUES ($1, 'Ztown', 'US')");
   await user("INSERT INTO sent_lines (user_id, key, line) VALUES ($1, gen_random_uuid(), gen_random_uuid())");
   await user("INSERT INTO sports_watching (couch_id, game_id, user_id, league) SELECT id, 'zt-1', $1, 'football/zt' FROM couches WHERE name = 'ZT couch' LIMIT 1");
   const on = "FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.slug = 'zt-show'";

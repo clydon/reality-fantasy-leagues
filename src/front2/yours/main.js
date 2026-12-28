@@ -3,6 +3,7 @@
 //
 // A swipe is a page of the story (beats.js): what a part shows is the beat's, and what moves by itself in it goes by the clock (timed.js), never by the thumb.
 import "./fit.js";
+import { keepCameFrom } from "../../lib/came-from.ts";
 import { $, $$, between, clamp, make, mix, out, put, reduce, scroller, src, view, whileSeen, wideScreen } from "../kit/kit.js";
 import { deal } from "../kit/deal.js";
 import { ROOMS } from "../kit/party.js";
@@ -27,6 +28,8 @@ import { plays } from "./timed.js";
 import { stats as statsOf } from "./watch.js";
 import { H, set, stage, world } from "./world.js";
 
+// (On this phone alone, till they make an account.)
+keepCameFrom();
 const part = (n) => $(`[data-part="${n}"]`);
 const wide = wideScreen();
 document.documentElement.classList.toggle("rooms-on", ROOMS);

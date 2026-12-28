@@ -914,7 +914,7 @@ const REAL_USERS = `SELECT md5(string_agg(id || coalesce(username, '') || email 
     check(
       /zt_dk_pri's account goes for good/.test(says) &&
         /Their seat in 1 game stays, marked as left/.test(says) &&
-        /Their seats in 6 games go, as when someone leaves: those haven't drafted, or have no draft/.test(says) &&
+        /Their seats in 6 games go: they haven't played in them yet/.test(says) &&
         /Their practice game goes too/.test(says) &&
         new RegExp(`They come off ${RACE} and ${LOUNGE}`).test(says),
       "the sheet says what happens to their seats, their practice game and their couches",

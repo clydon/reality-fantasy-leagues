@@ -21,7 +21,7 @@ import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { useAction } from "../ui/busy";
 import { toast } from "../ui/toast";
-import { AddNewBlock, ListingsCredit, ScopeSwitch, SearchNote, ShowGroups, SuggestionCard, whenLine, useShowSearch, type SearchRow } from "./search";
+import { AddNewBlock, ListingsCredit, OnNowBeside, ScopeSwitch, SearchNote, ShowGroups, SuggestionCard, whenLine, useShowSearch, type SearchRow } from "./search";
 import { CouchFollows, LeagueTiles, SportsCard, SportsRows, useCouchFollows, useRankedSports, useTeamSearch, type TeamPick } from "../sports/search";
 import { useAddIt, type Adding, type Head } from "./add-it";
 import { useAdded, type Added } from "./added";
@@ -291,6 +291,7 @@ function AddShowSheet({ open, scope: firstScope, onOpenChange }: { open: boolean
   const it = useAddIt(step?.kind === "season" || step?.kind === "listing" ? step : null, {
     onPick: pickOther,
     onGo: () => onOpenChange(false),
+    beside: <OnNowBeside catalog={catalog} has={(id) => mine.has(id)} onPick={(c) => pickSeason(c, c.ready)} />,
     onAdd: async (seen, priv, head) => {
       if (step?.kind === "season") return addSeason(step.s, step.ready, seen, priv, head);
       if (step?.kind !== "listing") return;

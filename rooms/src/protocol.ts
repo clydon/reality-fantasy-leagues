@@ -471,5 +471,10 @@ export const CLOSED = { elsewhere: 4001, over: 4002, lots: 4003, none: 4004 } as
 /** What our own server's told as somebody comes in (worker.ts `tellCame`, lobbies.ts `came`; it's src/app/api/rooms/came that hears), so whoever runs the site can: which game it is, and never how it's going.
  *  A public lobby's says who and its letters. A friends' room's says only that there's one and how many are in it: `room` is a name for it that nobody can join by, or read its letters from. */
 export type CameTo = { event: string; teams: string[]; at: number } & ({ open: true; letters?: string } | { open: false; room: string; n: number });
-/** `name`: a public lobby's, where it's one that can be said. */
-export type Came = CameTo & { name?: string | null };
+export interface Area {
+  region?: string;
+  /** Two letters. */
+  country?: string;
+}
+/** `name`: a public lobby's, where it's one that can be said; `area`: and roughly where they are. */
+export type Came = CameTo & { name?: string | null; area?: Area };

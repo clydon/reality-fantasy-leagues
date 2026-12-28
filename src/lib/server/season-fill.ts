@@ -50,6 +50,9 @@ const TOMORROW_MS = 60 * 60_000;
 const CARRY_MS = 30_000;
 
 const AWAY = "Our bot's away right now. It carries on when it's back.";
+/** Nothing's left of its allowance (bot-month.ts): looked at again after this, or by the clock when there is. */
+const SPENT_MS = 60 * 60_000;
+const isSpent = (message: string | null) => !!message?.startsWith("That’s all our bot can do for now.");
 const NEEDS_LOOK = "ChatGPT's answer needs a look before it's a game.";
 /** When this release started: whatever was waiting for a look from before it is tried once more by it, since its check, or what it asks, may be another one now. */
 const STARTED = new Date();
@@ -84,7 +87,7 @@ const askingNow = (r: FillRow, now = Date.now()) => !!r.asking_at && now - r.ask
 function dueAt(r: FillRow): Date | null {
   if (r.done_at || r.stuck_at || askingNow(r)) return null;
   if (!r.tried_at) return r.created_at;
-  const wait = r.message === AWAY ? AWAY_MS : r.message === CARRIES_ON ? TOMORROW_MS : r.tries > 0 ? RETRY_MS : CARRY_MS;
+  const wait = r.message === AWAY ? AWAY_MS : r.message === CARRIES_ON ? TOMORROW_MS : isSpent(r.message) ? SPENT_MS : r.tries > 0 ? RETRY_MS : CARRY_MS;
   return new Date(r.tried_at.getTime() + wait);
 }
 
@@ -256,6 +259,8 @@ async function run(seasonId: string, o: RunOpts): Promise<void> {
         } catch (e) {
           const message = (e instanceof Error ? e.message : "ChatGPT didn't answer").slice(0, 300);
           console.error("[season-fill]", seasonId, step, message);
+          // Refused for want of any allowance isn't a try: it waits, and says so.
+          if (e instanceof HttpError && e.more?.why === "spent") return void (await set("message = $2", [message]));
           if (step === "cast" && f.startsIn !== null && row.tries + 1 >= TRIES) {
             await set("tries = 0, message = $2, done_at = now(), told_at = COALESCE(told_at, now())", [NOT_SAID]);
             return;
@@ -373,7 +378,7 @@ export async function fillState(seasonId: string): Promise<FillState> {
     return { key, state };
   });
   const asking = askingNow(row);
-  const away = status === "going" && !asking && (row.message === AWAY || row.message === CARRIES_ON);
+  const away = status === "going" && !asking && (row.message === AWAY || row.message === CARRIES_ON || isSpent(row.message));
   const due = dueAt(row);
   // When the step shown began: a brand-new show's cast (Make it a game's second ask) from when its first answer came in, the
   // photos from when the cast did, else the step's own start.
@@ -398,7 +403,7 @@ export async function fillState(seasonId: string): Promise<FillState> {
     steps,
     cast: { count: cast.length, faces: cast.map((c) => ({ name: c.name, photo: publicMediaSrc(c.photo_url) })) },
     episodes: tiles,
-    message: row.stuck_at || row.message === CARRIES_ON ? row.message : null,
+    message: row.stuck_at || row.message === CARRIES_ON || isSpent(row.message) ? row.message : null,
     needsLook: !!row.stuck_at && row.message === NEEDS_LOOK,
     since: step && since ? new Date(since).toISOString() : null,
     expectMs: step ? (phase ? 20_000 : step === "rules" && f.setUp ? 5_000 : EXPECT_MS[step]) : null,
@@ -549,22 +554,25 @@ async function lookAgain(): Promise<number> {
 }
 
 /** When the next job comes due (null: none), for the clock's `next`. */
-export async function fillsNextAt(): Promise<Date | null> {
+export async function fillsNextAt(added: Date | null = null): Promise<Date | null> {
   await lookAgain();
-  let next: number | null = await whoAgainAt();
+  let next: number | null = added ? null : await whoAgainAt();
   for (const r of await askableRows()) {
+    if (added && r.created_at < added) continue;
     const at = dueAt(r);
     if (at && (next === null || at.getTime() < next)) next = at.getTime();
   }
   return next === null ? null : new Date(Math.max(next, Date.now()));
 }
 
-/** One run of the earliest job that's due, within `budgetMs` (a clock call that ran no research). The season it ran, or null. */
-export async function runDueFill(o: RunOpts): Promise<string | null> {
+/** One run of the earliest job that's due, within `budgetMs` (a clock call that ran no research). The season it ran, or null. `added`: only one somebody added since then
+ *  (bot-month.ts: the last of the bot's allowance is for people who are waiting). */
+export async function runDueFill(o: RunOpts & { added?: Date | null }): Promise<string | null> {
   const now = Date.now();
   await lookAgain();
-  await askWhoAgain();
+  if (!o.added) await askWhoAgain();
   const due = (await askableRows()).find((r) => {
+    if (o.added && r.created_at < o.added) return false;
     const at = dueAt(r);
     return !!at && at.getTime() <= now;
   });

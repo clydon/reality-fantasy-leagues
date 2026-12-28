@@ -30,6 +30,8 @@ import { DEFAULT_RUNTIME_MIN, seasonSchedules } from "./schedule";
 //                             season or in any game: nobody can reveal it, and a game at its own pace stops there (season-episodes.ts
 //                             refuseHole). Never once someone in its games has seen a later episode's results, which filling it in could
 //                             change: that one is the desk's. An answer that found nothing but nobody leaving is never put in a game.
+//                             (Where everybody in its games is there by themselves, computers beside them, it's the morning after, as for one nobody plays: they've no couch to bring
+//                             the results, and two days with nothing was a new person's first game standing still. 2026-12-27.)
 //   One that wasn't found     again after 6 hours, a day and three days, then left to the desk's Inbox and the page's own Get them. A
 //                             person's ask that failed counts as the first look-up, and starts the count over.
 //
@@ -86,8 +88,8 @@ export function morningAfter(t: number, tz: string): number {
 }
 
 /** When an episode's look-up comes due, or null when it wants none. `more`: its show has more to find than who leaves. */
-export function lookUpDue(s: { played: boolean; tz: string; more: boolean }, ends: number, has: Has | undefined): number | null {
-  if (!has?.any) return ends + (s.played ? HOLE_MS : MORNING_MS);
+export function lookUpDue(s: { played: boolean; alone?: boolean; tz: string; more: boolean }, ends: number, has: Has | undefined): number | null {
+  if (!has?.any) return ends + (s.played && !s.alone ? HOLE_MS : MORNING_MS);
   if (s.played || has.moments) return null;
   // Only who went home, from a quick look or a tap.
   if (!has.full) return ends + MORNING_MS;
@@ -117,6 +119,8 @@ export interface WatchedSeason {
   id: string;
   /** Somebody plays a game on it. */
   played: boolean;
+  /** And nobody plays one with anybody. */
+  alone?: boolean;
   tz: string;
   more: boolean;
   /** Where each person who watches or plays it, and has been seen lately, is. */
@@ -272,16 +276,19 @@ interface Loaded {
   blank: Map<string, Map<number, string[]>>;
 }
 
-async function load(now: Date): Promise<Loaded> {
+/** `since`: only episodes that ended after it (bot-month.ts: the last of the bot's allowance is for last night's). */
+async function load(now: Date, since: Date | null = null): Promise<Loaded> {
   const [{ rows: every }, { rows: mine }, held] = await Promise.all([
-    pool.query<{ id: string; bot: boolean; played: boolean; marks: number[]; day: string }>(
+    pool.query<{ id: string; bot: boolean; played: boolean; alone: boolean; marks: number[]; day: string }>(
       `WITH seen AS (SELECT user_id, max(day) AS day FROM user_days WHERE day >= ($1::timestamptz AT TIME ZONE '${ZONE}')::date - ${SEEN_DAYS} GROUP BY user_id),
             people AS (
               SELECT f.season_id, COALESCE(f.seen_through, 0) AS mark, x.day FROM show_follows f JOIN seen x ON x.user_id = f.user_id WHERE f.following
               UNION ALL
               SELECT ss.id, COALESCE(m.results_seen_through, 0), x.day FROM league_memberships m JOIN leagues l ON l.id = m.league_id ${LEAGUE_SEASON_JOIN} JOIN seen x ON x.user_id = m.user_id
                WHERE l.deleted_at IS NULL AND COALESCE(l.settings->>'archivedAt', '') = '')
-       SELECT ss.id::text AS id, ss.bot_research_on AS bot, ${SEASON_PLAYED} AS played, p.marks, to_char(p.day, 'YYYY-MM-DD') AS day
+       SELECT ss.id::text AS id, ss.bot_research_on AS bot, ${SEASON_PLAYED} AS played,
+              NOT EXISTS (SELECT 1 FROM leagues l JOIN league_memberships m ON m.league_id = l.id WHERE l.deleted_at IS NULL AND l.settings->>'showId' = s.slug AND l.settings->>'wikiSeason' = ss.season_number::text
+                           GROUP BY l.id HAVING count(*) > 1) AS alone, p.marks, to_char(p.day, 'YYYY-MM-DD') AS day
          FROM (SELECT season_id, array_agg(DISTINCT mark) AS marks, max(day) AS day FROM people GROUP BY season_id) p
          JOIN show_seasons ss ON ss.id = p.season_id JOIN shows s ON s.id = ss.show_id
         WHERE s.kind IS DISTINCT FROM 'sport' AND s.set_up_at IS NOT NULL AND NOT s.archived AND ss.rulebook_id IS NOT NULL
@@ -324,7 +331,8 @@ async function load(now: Date): Promise<Loaded> {
       .map((e) => {
         const airs = Date.parse(e.airAt!);
         return { n: e.number, airs, ends: airs + (schedule.release === "binge" ? 0 : (e.runtimeMin ?? DEFAULT_RUNTIME_MIN) * 60_000) };
-      });
+      })
+      .filter((e) => !since || e.ends > since.getTime());
     const theirs = new Set<number>();
     // One whose last try was cut off is still open with none to come: a look-up that failed.
     for (const a of asks.filter((x) => x.season === s.id))
@@ -347,6 +355,7 @@ async function load(now: Date): Promise<Loaded> {
     out.push({
       id: s.id,
       played: s.played,
+      alone: s.alone,
       tz,
       more: thin && (await moreToFind(s.id)),
       marks: s.marks,
@@ -364,8 +373,8 @@ async function load(now: Date): Promise<Loaded> {
 // ---------- the clock's turn ----------
 
 /** What's due now, in the order it's asked, and when the next comes due (now if one is; null: none to come). */
-export async function lookUpsPlan(now = new Date()): Promise<{ due: LookUp[]; next: Date | null }> {
-  const { seasons, own } = await load(now);
+export async function lookUpsPlan(now = new Date(), since: Date | null = null): Promise<{ due: LookUp[]; next: Date | null }> {
+  const { seasons, own } = await load(now, since);
   const { lookUps, next } = planLookUps(seasons, own, now.getTime());
   return { due: lookUps.filter((l) => l.at <= now.getTime()), next: next === null ? null : new Date(next) };
 }
@@ -390,11 +399,11 @@ async function mayFile(l: LookUp, run: unknown): Promise<{ file: boolean; ok: bo
 export type LookUpRun = BotRunOutcome & { job: { season: string; seasonNumber: number; seasonId: string; episode: number; slot: string; kind: "full" } };
 
 /** The clock's turn: the look-up that's due first, asked now within `budgetMs`. Null when none is. How it went is on its run. */
-export async function runDueLookUp(o: { bot?: string; budgetMs: number; now?: Date }): Promise<LookUpRun | null> {
+export async function runDueLookUp(o: { bot?: string; budgetMs: number; now?: Date; since?: Date | null }): Promise<LookUpRun | null> {
   const t0 = Date.now();
   const now = o.now ?? new Date();
   if (o.budgetMs < NEEDS_MS) return null;
-  const { seasons, own, blank } = await load(now);
+  const { seasons, own, blank } = await load(now, o.since);
   const l = planLookUps(seasons, own, now.getTime()).lookUps.find((x) => x.at <= now.getTime());
   const season = l && ((await loadSeasonForJob(pool, l.seasonId)) as { slug: string; season_number: number } | undefined);
   if (!l || !season) return null;

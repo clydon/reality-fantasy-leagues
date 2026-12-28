@@ -1,13 +1,15 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { Came } from "../../../rooms/src/protocol";
 import { partyWords, type PartyHere } from "@/lib/visits";
+import { areaSaid } from "@/lib/whereabouts";
 import { gatherFor, growEvery, tellAdmins } from "./visits";
+import { placeFrom } from "./whereabouts";
 
 // Somebody's in the party game (gameyourshow.com/play), told to the site's admins as somebody on the site is (visits.ts; the user, 2026-12-27: "I want that for on the party game too"). The rooms are at
 // Cloudflare and say so themselves (rooms/src/lobbies.ts `came`), each person once an evening, with the key this server and they share: LOBBIES_KEY here, DESK_KEY there. Nobody else's word is taken.
 //
 // A public lobby's alert says who, and a tap goes to it by its letters; more of them in the quarter of an hour after are the same one, grown. A friends' room is one alert, once, that says there's one for
-// that game and how many are in it. No score is in either, nor known here.
+// that game and how many are in it. No score is in either, nor known here. Where somebody in a public lobby is, by its region alone, is in the alert and kept nowhere.
 
 interface Night {
   tag: string;
@@ -36,7 +38,8 @@ export function cameFrom(x: unknown): Came | null {
   const c = x as Came;
   if (!c || !/^\d{6,12}$/.test(c.event ?? "") || !Array.isArray(c.teams) || c.teams.length !== 2 || !c.teams.every((t) => typeof t === "string" && TEAM.test(t))) return null;
   const what = { event: c.event, teams: [...c.teams], at: Date.now() };
-  if (c.open === true) return { ...what, open: true, name: typeof c.name === "string" && c.name.trim() ? c.name.trim().slice(0, 15) : null, ...(typeof c.letters === "string" && /^[A-Z]{4}$/.test(c.letters) && { letters: c.letters }) };
+  const p = placeFrom(c.area);
+  if (c.open === true) return { ...what, open: true, name: typeof c.name === "string" && c.name.trim() ? c.name.trim().slice(0, 15) : null, ...(typeof c.letters === "string" && /^[A-Z]{4}$/.test(c.letters) && { letters: c.letters }), ...(p.country && { area: { ...(p.region && { region: p.region }), country: p.country } }) };
   return c.open === false && typeof c.room === "string" && /^[\w+/=-]{6,40}$/.test(c.room) && Number.isInteger(c.n) && c.n > 0 && c.n < 1000 ? { ...what, open: false, room: c.room, n: c.n } : null;
 }
 
@@ -53,7 +56,7 @@ export function partyCame(c: Came): void {
     nights.set(key, g);
     if (nights.size > MOST) nights.delete(nights.keys().next().value!);
   }
-  if (c.open) g.here.who!.push({ name: c.name, at: c.at });
+  if (c.open) g.here.who!.push({ name: c.name ?? null, at: c.at, area: c.area ? areaSaid({ region: c.area.region ?? null, country: c.area.country ?? null }) : null });
   else g.here.room = { at: c.at, n: c.n };
   if (g.timer) return;
   const now = g;

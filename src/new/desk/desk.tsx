@@ -2,7 +2,8 @@
 
 import { dayOnly, dayPoint } from "@/lib/game/day-only";
 import { useState, type ReactNode } from "react";
-import { BookOpen, Bot, Check, CheckCheck, ChevronRight, DoorOpen, Download, Flag, LayoutGrid, Play, RotateCcw, Search, Sparkles, Trophy, Tv, User, Users, Zap } from "lucide-react";
+import { SIGN_IN } from "@/lib/bot-door";
+import { BatteryMedium, BookOpen, Bot, Check, CheckCheck, ChevronRight, DoorOpen, Download, Flag, LayoutGrid, LogIn, LogOut, Play, RotateCcw, Search, Sparkles, Trophy, Tv, User, Users, Zap } from "lucide-react";
 import { colourOf } from "@/lib/people";
 import { heardLabel } from "@/lib/early-access";
 import type { EarlyAccessTally } from "@/lib/server/early-access";
@@ -21,6 +22,7 @@ import { CouchPage, FactPage, SeasonPage } from "./pages";
 import { ArtPage } from "./art";
 import { ShowListRow, ShowPage, ShowsPage, SitesPage } from "./shows";
 import { LetInButton, PeoplePage, PersonPage, PersonTags, useDebounced } from "./people";
+import { CrowdPage } from "./crowd";
 import { LobbiesPage } from "./lobbies";
 import { ReportListRow, ReportPage, ReportsPage } from "./reports";
 import { AiPage } from "./ai";
@@ -29,7 +31,7 @@ import { CouchListRow, CouchesPage } from "./couches";
 import { GameListRow, GamePage, GamesPage } from "./games";
 import { andList } from "./seats";
 import { useDeskStay, useRecentlyOpened } from "./trail";
-import { agoOf, ChoiceCard, DeskHeader, DeskRow, History, IconLead, ItemRow, Section, Tag, useChangeToast } from "./parts";
+import { agoOf, ChoiceCard, DeskHeader, DeskRow, History, IconLead, ItemRow, Section, Tag, useChangeToast, TallyRow } from "./parts";
 import { RulebookPage } from "./rulebook";
 import { RulebooksSheet } from "./settings-flag";
 import { ViewAsButton } from "./view-as";
@@ -48,7 +50,7 @@ import { VisitsPage } from "./visits";
 // refused by its own route. People, the library and New show (step 10 part 3) are pages a level down, from Find.
 
 type Tab = "inbox" | "find" | "settings";
-type Page = Tab | "library" | "new" | "people" | "reports" | "games" | "couches" | "shows" | "ai" | "wall" | "imports" | "lobbies";
+type Page = Tab | "library" | "new" | "people" | "reports" | "games" | "couches" | "shows" | "ai" | "wall" | "imports" | "lobbies" | "crowd";
 
 const TAB_NAMES: Record<Tab, string> = { inbox: "Inbox", find: "Find", settings: "Settings" };
 
@@ -79,6 +81,7 @@ export function DeskScreen({ tab, item }: { tab: Page | null; item: { kind: Desk
   }
   if (tab === "library") return <LibraryPage />;
   if (tab === "people") return <PeoplePage />;
+  if (tab === "crowd") return <CrowdPage />;
   if (tab === "reports") return <ReportsPage />;
   if (tab === "games") return <GamesPage />;
   if (tab === "couches") return <CouchesPage />;
@@ -600,6 +603,17 @@ const BOT_AIS = [
   ["chatgpt", "ChatGPT, signed in", "Our bot's own account on its computer. A full episode takes it about 2½ to 4 minutes."],
   ["claude", "Claude", "Through the Claude Code CLI on the bot's computer, on its plan."],
 ] as const;
+/** "Thu, Dec 31 at 8:02 PM". */
+const dayAndHour = (iso: string) => ((d) => `${d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} at ${d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`)(new Date(iso));
+/** What its backup's month is at, what the last of it is for (server/bot-month.ts), and when it starts again. */
+const leftLine = (b: NonNullable<DeskSettings["botLeft"]>) => {
+  const on = b.resetsAt ? dayAndHour(b.resetsAt) : null;
+  if (!b.backup) return `Not in use just now.${on ? ` It starts again ${on}.` : ""}`;
+  if (b.used >= 100) return `None’s left${on ? ` till ${on}` : ""}. What’s asked for waits till then.`;
+  return b.saving
+    ? `The rest is for people who are waiting: a tap, a show somebody’s just added, last night’s results. Everything else waits${on ? ` till ${on}` : ""}.`
+    : `${on ? `Starts again ${on}. ` : ""}At ${b.from}%, the rest is kept for people who are waiting.`;
+};
 const AI_LINE: Record<DeskSettings["botAi"], string> = { chatgpt: "ChatGPT, signed in · free to us", claude: "Claude, through its CLI · free to us" };
 
 /** A section of Settings: its question, then its rows (the mock's desk-pages.js dkSetSec). */
@@ -689,22 +703,6 @@ function AskedTally({ open }: { open: boolean }) {
       {heard.map((h) => (
         <TallyRow key={h.key} data={h.key} name={h.label} n={h.n} of={heard[0].n} note={null} />
       ))}
-    </div>
-  );
-}
-
-/** A tally's row: the name, its count, and a bar on the tally's scale. */
-function TallyRow({ data, name, n, of, note }: { data: string; name: string; n: number; of: number; note: string | null }) {
-  return (
-    <div data-tally-row={data} className="border-b border-border py-2.5">
-      <div className="flex items-baseline gap-3">
-        <span className="min-w-0 flex-1 text-row font-semibold leading-snug [overflow-wrap:anywhere]">{name}</span>
-        {note && <span className="text-detail text-muted-foreground">{note}</span>}
-        <b className="type-num w-7 text-right text-num-row">{n}</b>
-      </div>
-      <div className="mt-1.5 h-1.5 rounded-full bg-secondary" aria-hidden>
-        <div className="h-full rounded-full bg-foreground/70" style={{ width: `${Math.max(4, (n / of) * 100)}%` }} />
-      </div>
     </div>
   );
 }
@@ -810,6 +808,16 @@ function SettingsTab() {
           line={s.autopilot.length ? `On for ${plural(s.autopilot.length, "season", "seasons")}: ${s.autopilot.map((a) => a.name).join(", ")}` : "Off for every season"}
         />
         <DeskRow data="bot-ai" onClick={() => setSheet("ai")} lead={<IconLead icon={Bot} />} title="Which AI our bot asks" dot={s.botAi !== "chatgpt"} line={AI_LINE[s.botAi]} />
+        {(s.botWay.out || s.botWay.since) && (
+          <DeskRow
+            data="bot-way"
+            lead={<IconLead icon={s.botWay.out ? LogOut : LogIn} />}
+            title={s.botWay.out ? "It’s been signed out of ChatGPT" : "It’s answering from ChatGPT"}
+            dot={s.botWay.out ? "need" : false}
+            line={s.botWay.out ? `On its backup since ${dayAndHour(s.botWay.since!)}. ${SIGN_IN}` : `Signed in since ${dayAndHour(s.botWay.since!)}`}
+          />
+        )}
+        {s.botLeft && <DeskRow data="bot-left" lead={<IconLead icon={BatteryMedium} />} title={`${Math.round(s.botLeft.used)}% of its backup’s month used`} dot={s.botLeft.saving} line={leftLine(s.botLeft)} />}
       </SetSection>
       <SetSection title="Rulebooks" line="Which rules each season's games play by.">
         <div data-rulebooks-status>

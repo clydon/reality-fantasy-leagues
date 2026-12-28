@@ -410,6 +410,11 @@ export function EpisodesComing({ f }: { f: FillState }) {
   return <Coming f={f} title={`Looking up ${n === 1 ? epName(f.words, 1, "long") : `${n} ${f.words.episodes.toLowerCase()}`}`} data={{ "data-episodes-coming": f.status }} paste="data-episodes-coming-paste" />;
 }
 
+/** Where its games will be, while it's being made one: the same. */
+export function GameComing({ f }: { f: FillState }) {
+  return <Coming f={f} title={`Getting ${f.label} ready to play`} data={{ "data-game-coming": f.status }} paste="data-game-coming-paste" />;
+}
+
 function Coming({ f, title, data, paste: attr }: { f: FillState; title: string; data: Record<`data-${string}`, string>; paste: `data-${string}` }) {
   const paste = useFillPaste(f);
   return (

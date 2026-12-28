@@ -1,5 +1,6 @@
 import { sendAuthEmail } from "@/lib/auth";
-import { mailAt, MAIL_GAP_MS, newAccountsLetter, type NewAccount, type Way } from "@/lib/new-account";
+import { mailAt, MAIL_GAP_MS, newAccountsLetter, type Came, type NewAccount, type Way } from "@/lib/new-account";
+import { aboutSaid, localeSaid } from "@/lib/whereabouts";
 import { realEmail } from "@/lib/no-email";
 import { letter } from "./letter";
 import { PERSON_NAME_SQL } from "./person-name";
@@ -13,6 +14,8 @@ import { madeUp, newHere } from "./visits";
 // Each is a row (new_accounts, 0541), so nobody's told of twice, and one whose email was still to go when this server was started over goes with the next (or as the bot's clock comes round).
 
 const SETTLE_MS = 3_000;
+/** Their phone says where it is a moment after they're in (lib/say-where.ts): the alert waits this much longer for it, and no more. */
+const WHERE_MS = 8_000;
 const MAIL_MS = 2 * 60_000;
 /** A development check's own clock (scripts/dev-test/check-new-people.js); nothing in production. */
 const dev = (name: string, otherwise: number) => (process.env.NODE_ENV !== "production" && Number(process.env[name])) || otherwise;
@@ -42,8 +45,8 @@ export async function accountMade(userId: string, way: Way, page?: string | null
 async function read(ids: string[]): Promise<(NewAccount & { username: string | null })[]> {
   const { rows } = await pool.query(
     `SELECT n.user_id, n.made_at, n.way, n.code, ${PERSON_NAME_SQL("u")} AS name, u.username, u.approved = false AND u.role IS DISTINCT FROM 'admin' AS waiting,
-            COALESCE(gb.name, cb.name) AS from_name, COALESCE(gl.name, cc.name, lc.name, w.name) AS to_name
-       FROM new_accounts n JOIN "user" u ON u.id = n.user_id
+            ab.town, ab.region, ab.country, ab.device, ab.locale, ab.came_from, COALESCE(gb.name, cb.name) AS from_name, COALESCE(gl.name, cc.name, lc.name, w.name) AS to_name
+       FROM new_accounts n JOIN "user" u ON u.id = n.user_id LEFT JOIN user_about ab ON ab.user_id = n.user_id
        LEFT JOIN game_invites gi ON gi.code = n.code LEFT JOIN leagues gl ON gl.id = gi.league_id
        LEFT JOIN LATERAL (SELECT ${PERSON_NAME_SQL("x")} AS name FROM "user" x WHERE x.id = gi.created_by) gb ON true
        LEFT JOIN couch_invites ci ON ci.code = n.code AND gi.code IS NULL LEFT JOIN couches cc ON cc.id = ci.couch_id
@@ -53,11 +56,17 @@ async function read(ids: string[]): Promise<(NewAccount & { username: string | n
       WHERE n.user_id = ANY($1::text[]) ORDER BY n.made_at`,
     [ids]
   );
-  return rows.map((r) => ({ userId: r.user_id, username: r.username, name: r.name || "Somebody", at: r.made_at.getTime(), way: r.way, invited: !!r.code, from: r.from_name, to: r.to_name, waiting: r.waiting }));
+  return rows.map((r) => ({ userId: r.user_id, username: r.username, name: r.name || "Somebody", at: r.made_at.getTime(), way: r.way, invited: !!r.code, from: r.from_name, to: r.to_name, site: r.came_from, about: aboutSaid(r), language: localeSaid(r.locale), waiting: r.waiting }));
+}
+
+/** How somebody came, for their page on the desk; null for an account from before anybody kept it. */
+export async function howTheyCame(userId: string): Promise<Came | null> {
+  return (await read([userId]))[0] ?? null;
 }
 
 /** On their phones. Taken as it goes, so it's said once. */
 async function tell(userId: string): Promise<void> {
+  for (const end = Date.now() + dev("NEW_ACCOUNT_WHERE_MS", WHERE_MS); Date.now() < end; await new Promise((ok) => setTimeout(ok, 1_000))) if ((await pool.query("SELECT 1 FROM user_about WHERE user_id = $1", [userId])).rowCount) break;
   const { rowCount } = await pool.query("UPDATE new_accounts SET told_at = now() WHERE user_id = $1 AND told_at IS NULL", [userId]);
   if (!rowCount) return;
   const [a] = await read([userId]);

@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { ChevronDown, EyeOff } from "lucide-react";
 import { kickerOf, nextWords, allOut, pillOf, wideOf, type AddingSeason, type Wide } from "@/lib/game/adding";
 import { frameStyle, splitFrame, UNFRAMED } from "@/lib/art-frame";
-import { seasonChoiceLine } from "@/lib/game/listing";
+import { longOver, seasonChoiceLine } from "@/lib/game/listing";
 import { episodeWordFromTitles, epName } from "@/lib/game/show-words";
 import { useAiredEpisodes, useCurrentCouch, useHome, useListingSeason, type ListingHit } from "../data";
 import { paths } from "../routes";
@@ -48,6 +48,8 @@ export function useAddIt(
     onAdd: (seen: number, priv: boolean, head: Head) => Promise<unknown>;
     /** Gone to its page (the sheet closes). */
     onGo: () => void;
+    /** What stands under one that was over long ago: something on now (search.tsx OnNowBeside). */
+    beside?: ReactNode;
   }
 ): { title: string; hero: { art: ReactNode; kicker: ReactNode; aside: ReactNode }; body: ReactNode; foot: ReactNode } | null {
   const { data: home } = useHome();
@@ -145,6 +147,7 @@ export function useAddIt(
             <div className={`transition-opacity ${reading ? "pointer-events-none opacity-40" : ""}`}>
               <h3 className="type-section mb-2.5">How far are you?</h3>
               <FarChoices key={key} label={title} aired={s.aired} total={s.total} finished={allOut(s)} seen={seen} said word={word} names={names} people={people} onSay={(n) => setAnswer({ key, seen: n })} />
+              {o.beside && longOver({ status: s.status, lastAt: s.lastAt, premiere: s.premiere }) && <div className="mt-6">{o.beside}</div>}
             </div>
           )
         )}

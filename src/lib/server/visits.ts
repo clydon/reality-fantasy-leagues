@@ -219,9 +219,10 @@ export async function pruneSignIns(): Promise<void> {
   await pool.query(`DELETE FROM verification WHERE "expiresAt" < now()`);
 }
 
-/** Rows past their thirty days (the daily listings job). */
+/** Rows past their thirty days (the daily listings job): the pages, and what each visit said of itself (whereabouts.ts). */
 export async function pruneSteps(): Promise<void> {
   await pool.query("DELETE FROM user_steps WHERE at < now() - make_interval(days => $1)", [KEEP_DAYS]);
+  await pool.query("DELETE FROM visit_about WHERE at < now() - make_interval(days => $1)", [KEEP_DAYS]);
 }
 
 // ---------- an arrival ----------
@@ -266,8 +267,8 @@ async function arrived(who: Visitor, at: number, last: number | null, away: bool
 }
 
 /** An account that's just been made (new-accounts.ts), however soon they're here with it. */
-export function newHere(a: { userId: string; name: string; at: number; waiting: boolean } & Came): void {
-  if (on()) gather({ userId: a.userId, name: a.name, at: a.at, last: null, how: "new", came: cameSaid(a), waiting: a.waiting });
+export function newHere(a: { userId: string; name: string; at: number; waiting: boolean; about?: string | null } & Came): void {
+  if (on()) gather({ userId: a.userId, name: a.name, at: a.at, last: null, how: "new", came: [cameSaid(a), a.about].filter(Boolean).join(". "), waiting: a.waiting });
 }
 
 /** The first to come is told of at once. Whoever comes in the quarter of an hour after joins that alert, which grows on the phone without buzzing

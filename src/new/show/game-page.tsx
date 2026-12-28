@@ -116,7 +116,8 @@ export function GamePageScreen({ seasonId, leagueId }: { seasonId: string; leagu
     setCouch(elsewhere.id);
     toast(`Opened on ${elsewhere.name}, the couch it's played on`);
   }, [elsewhere]);
-  if (elsewhere) return <Loading onBack={back} />;
+  // (The first game of somebody on no couch is on one of their own, made with it: Home's asked again as it's started, and says so.)
+  if (elsewhere || (settled && !show.couch && home.isFetching)) return <Loading onBack={back} />;
   if (asCall) return <CallPage c={asCall} couchId={show.couch?.id ?? null} onBack={() => nav.back(paths.home)} />;
   // Until the show's header is in (a read of its own), Loading: it says whether this is a show's game (the league page) or a sport's
   // (today's page), and a sports game opened from a link would otherwise draw the league page first (show-games-build.md).

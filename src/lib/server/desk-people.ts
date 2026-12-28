@@ -8,6 +8,10 @@ import { staysIn } from "./gone";
 import { reportsBy, type ReportRow } from "./desk-reports";
 import { gameName, LEAGUE_SEASON_NAME } from "./league-season";
 import { WAITING } from "./way-in";
+import { placeSaid, type About } from "@/lib/whereabouts";
+import { cameSaid } from "@/lib/new-account";
+import { howTheyCame } from "./new-accounts";
+import { ABOUT } from "./whereabouts";
 
 // People on the desk (docs/PLAN-desk-parity.md step 1; the mock's desk.js): Find › People, everyone, searched by name,
 // username or email, filtered (Everyone · Waiting · Site admins, and Can't sign in while anyone can't), sorted (newest,
@@ -45,6 +49,8 @@ export interface PersonRow {
   colour: string | null;
   /** Early access's answers (early-access.ts): the shows they'd make a game of and where they heard about us; null until said. */
   asked: EarlyAccessAnswers | null;
+  /** Roughly where they are, "Columbus, Ohio" (whereabouts.ts); null where their phone hasn't said. */
+  place: string | null;
 }
 
 export interface PeopleList {
@@ -59,7 +65,8 @@ const PERSON = `u.id, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.usern
   (${WAITING}) AS waiting, u.banned IS TRUE AS stopped, u."createdAt" AS joined, ${LAST_ACTIVE} AS active,
   (SELECT count(*)::int FROM league_memberships m JOIN leagues l ON l.id = m.league_id WHERE m.user_id = u.id AND l.deleted_at IS NULL) AS games,
   st.colour,
-  (SELECT jsonb_build_object('shows', ea.shows, 'heard', ea.heard, 'heardOther', ea.heard_other) FROM early_access_answers ea WHERE ea.user_id = u.id) AS asked`;
+  (SELECT jsonb_build_object('shows', ea.shows, 'heard', ea.heard, 'heardOther', ea.heard_other) FROM early_access_answers ea WHERE ea.user_id = u.id) AS asked,
+  (${ABOUT}) AS about`;
 
 const WHERE_FILTER: Record<PeopleFilter, string> = {
   all: "true",
@@ -92,6 +99,7 @@ const rowOf = (r: Record<string, unknown>, me: string): PersonRow => ({
   games: r.games as number,
   colour: (r.colour as string | null) ?? null,
   asked: (r.asked as EarlyAccessAnswers | null) ?? null,
+  place: r.about ? placeSaid(r.about as About) : null,
 });
 
 /** Each filter's size, unsearched (the chips' counts). */
@@ -188,6 +196,9 @@ export interface DeskSeatGame {
 export interface DeskPerson extends PersonRow {
   /** Their username, if they have one (the name they sign in with). */
   username: string | null;
+  /** Roughly where they are and what they're on, and how they came (site admins alone: whereabouts.ts); null where nobody knows. */
+  about: About | null;
+  came: string | null;
   /** Phones and computers they're signed in on now. */
   devices: number;
   /** Invites they sent that nobody's used yet (their Delete takes them). */
@@ -211,7 +222,7 @@ export interface DeskPerson extends PersonRow {
 }
 
 export async function deskPerson(user: SessionUser, id: string): Promise<DeskPerson> {
-  const [{ rows }, { rows: couches }, { rows: seats }, { rows: stops }, { rows: hours }] = await Promise.all([
+  const [{ rows }, { rows: couches }, { rows: seats }, { rows: stops }, { rows: hours }, how] = await Promise.all([
     pool.query(
       `SELECT ${PERSON}, u.username, u."banReason" AS why,
               (SELECT count(*)::int FROM session x WHERE x."userId" = u.id AND x."impersonatedBy" IS NULL AND x."expiresAt" > now()) AS devices,
@@ -249,6 +260,7 @@ export async function deskPerson(user: SessionUser, id: string): Promise<DeskPer
           AND NOT EXISTS (SELECT 1 FROM admin_changes e WHERE e.entity = 'person' AND e.entity_id = $1 AND e.action = 'act-end' AND e.after->>'sessionId' = a.after->>'sessionId')`,
       [id]
     ),
+    howTheyCame(id),
   ]);
   if (!rows.length) throw new HttpError(404, "Nobody by that id");
   const staying = await staysIn(seats as { id: string; player_id: string | null }[]);
@@ -278,6 +290,8 @@ export async function deskPerson(user: SessionUser, id: string): Promise<DeskPer
   return {
     ...rowOf(p, user.id),
     username: p.username,
+    about: (p.about as About | null) ?? null,
+    came: how && cameSaid(how),
     devices: p.devices,
     invites: p.invites,
     stop: p.stopped ? { since: stopLine?.at.toISOString() ?? null, by: stopLine?.who ?? null, byYou: !!stopLine && stopLine.userId === user.id, why: (p.why as string | null) || null } : null,

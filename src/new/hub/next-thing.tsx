@@ -125,16 +125,7 @@ export function NextUp({ home, couch, className = "mx-4 mt-3", quiet }: { home: 
             wide
             className="h-14 text-body"
             data-next-go
-            action={async () => {
-              // A game lives on a couch, and somebody watching alone has one of their own from here: nothing to explain.
-              let id = couch?.id ?? null;
-              if (!id) {
-                const made = await couches.start(yours);
-                setCouch((id = made.id));
-                await after();
-              }
-              openStartGame({ couchId: id, seasonId: g.seasonId });
-            }}
+            onClick={() => openStartGame({ couchId: couch?.id ?? null, seasonId: g.seasonId })}
           >
             Pick a game
           </Btn>

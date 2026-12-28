@@ -4,6 +4,7 @@ import { pool, HttpError } from "./db";
 import { isSuperAdminUser, isUuid, type SessionUser } from "./auth-helpers";
 import { groupDisplayName } from "./league-groups";
 import { ask } from "./ask";
+import { personName } from "./person-name";
 
 // Couches (db/migrations/0100): the lasting group of people a league is a game in, across seasons and shows.
 //
@@ -74,6 +75,26 @@ export async function newCouch(c: PoolClient, name: string, createdBy: string | 
     [name.slice(0, 80), createdBy]
   );
   return rows[0].id as string;
+}
+
+/**
+ * The couch somebody on none plays a show's games on: their own, made without asking as they start their first ("Riley's couch"; anybody they send its link to is on it later). The one
+ * they've just themselves on, where they have it: a page read before it was made still says they're on none.
+ */
+export async function ownCouch(user: SessionUser): Promise<string> {
+  return tx(async (c) => {
+    // One each, however many starts come at once.
+    await c.query("SELECT pg_advisory_xact_lock(hashtext('own-couch:' || $1))", [user.id]);
+    const { rows } = await c.query(
+      `SELECT m.couch_id AS id FROM couch_members m JOIN couches co ON co.id = m.couch_id AND co.deleted_at IS NULL
+        WHERE m.user_id = $1 AND m.role = 'owner' AND NOT EXISTS (SELECT 1 FROM couch_members o WHERE o.couch_id = m.couch_id AND o.user_id <> $1) ORDER BY m.joined_at LIMIT 1`,
+      [user.id]
+    );
+    if (rows.length) return rows[0].id as string;
+    const id = await newCouch(c, `${personName(user)}’s couch`, user.id);
+    await c.query("INSERT INTO couch_members (couch_id, user_id, role, via) VALUES ($1, $2, 'owner', 'couch')", [id, user.id]);
+    return id;
+  });
 }
 
 /** The desk signed somebody in to a seat, which says as it does that they join the couch too (desk/seats.tsx LinkSheet): they're on it (never a

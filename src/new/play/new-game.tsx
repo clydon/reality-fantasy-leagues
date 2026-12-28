@@ -54,7 +54,8 @@ export function useOns(home: Home | undefined): On[] | null {
   const leagues = useMemo(() => [...new Set([...(home?.shows ?? []).flatMap((s) => (s.sportsLeague && (s.following || s.games.some((g) => !g.archived)) ? [s.sportsLeague] : [])), ...(follows?.leagues ?? []), ...(follows?.teams ?? []).map((t) => t.league)])], [home, follows]);
   const nows = useLeaguesNow(leagues);
   const shows = useMemo(() => inOrder((home?.shows ?? []).filter(plays)), [home]);
-  const none = !!home && !shows.length && (home.sports === false || (!!follows && !leagues.length));
+  // (With none of theirs a game yet, what's on in the library is there beside it: there's always something to play.)
+  const none = !!home && !shows.some((s) => s.ready !== false) && (home.sports === false || (!!follows && !leagues.length));
   const library = useCatalog(none).data?.seasons;
   const known = nows.map((q) => (q.data ? `${q.data.on}${q.data.pre}` : q.isLoading ? "?" : "-")).join();
   return useMemo(() => {
@@ -69,10 +70,11 @@ export function useOns(home: Home | undefined): On[] | null {
     // A league stands after the show that's on now: the two things somebody most likely came for.
     const airing = shows.findIndex((s) => s.status !== "airing" || s.ready === false);
     const cut = Math.min(1, airing < 0 ? shows.length : airing);
-    if (named.length || ofLeagues.length) return [...named.slice(0, cut), ...ofLeagues, ...named.slice(cut)];
-    return library ? library.filter((s) => s.status === "airing").concat(library.filter((s) => s.status === "upcoming")).slice(0, 12).map((s) => ({ id: s.seasonId, name: short(s.show), art: s.artUrl, seasonId: s.seasonId })) : null;
+    if (!none) return [...named.slice(0, cut), ...ofLeagues, ...named.slice(cut)];
+    const open = library?.filter((s) => s.ready && s.shelf);
+    return open ? [...open.filter((s) => s.status === "airing"), ...open.filter((s) => s.status === "upcoming")].slice(0, 12).map((s): On => ({ id: s.seasonId, name: short(s.show), art: s.artUrl, seasonId: s.seasonId })).concat(named) : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `known` is what of `nows` this goes by; the list itself is new each time
-  }, [home, shows, leagues, known, library, sporty, read.isLoading]);
+  }, [home, shows, leagues, known, library, sporty, read.isLoading, none]);
 }
 
 /** A league on its tile: its next game's two teams. */

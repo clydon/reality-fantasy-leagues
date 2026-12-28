@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronDown, Plus } from "lucide-react";
 import { findShows, type Found } from "@/lib/find-shows";
-import { nameKey, sameShow } from "@/lib/game/listing";
+import { likeliest, longOver, nameKey, sameShow, whenAndWhere } from "@/lib/game/listing";
 import { startsLine } from "@/lib/shelf";
 import { useListingSearch, type CatalogSeason, type ListingHit } from "../data";
 import { Face } from "../hub/channels/parts";
@@ -34,12 +34,7 @@ export function seasonLine(s: CatalogSeason) {
 }
 /** When it's on: all a card says under a name that has the season in it. */
 export const whenLine = (s: CatalogSeason) =>
-  s.status === "airing" ? (s.airsOn ? (DAYS[s.airsOn] ?? "On now") : "On now") : s.status === "upcoming" ? startsLine(s.premiere) : "Finished";
-
-/** "2019 · Peacock", "2015 · ITV2 · UK": enough to tell shows with one name apart. */
-export function listingLine(h: ListingHit) {
-  return [h.year, h.network, country(h.country), h.running ? null : "ended"].filter(Boolean).join(" · ");
-}
+  s.status === "airing" ? (s.airsOn ? (DAYS[s.airsOn] ?? "On now") : "On now") : s.status === "upcoming" ? startsLine(s.premiere) : ((y) => (y ? `Finished in ${y}` : "Finished"))(longOver(s));
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /** A show's row when it has more seasons than one: which is chosen for you, and that any can be picked. "Season 51 on now · pick any season". */
@@ -109,9 +104,9 @@ export function useShowSearch(q: string, catalog: CatalogSeason[], mine: Set<str
         state: mine.has(s.seasonId) && !whole ? "yours" : s.ready ? "ready" : "new",
       };
     });
-    for (const h of listings.data?.hits ?? []) {
+    for (const h of likeliest(listings.data?.hits ?? [], q)) {
       if (covered(h, catalog, picks)) continue;
-      rows.push({ kind: "listing", key: `tv:${h.tvmazeId}`, hit: h, title: h.name, sub: listingLine(h), art: h.thumb, position: "center", state: known(h, catalog) ? "season" : "new" });
+      rows.push({ kind: "listing", key: `tv:${h.tvmazeId}`, hit: h, title: h.name, sub: whenAndWhere(h), art: h.thumb, position: "center", state: known(h, catalog) ? "season" : "new" });
     }
     const key = nameKey(q);
     const exact = rows.some((r) => (r.kind === "season" ? [r.season.show, r.season.label] : [r.hit.name]).some((n) => nameKey(n) === key));
@@ -139,6 +134,7 @@ export function SearchRows({ rows, onPick, picked }: { rows: SearchRow[]; onPick
           type="button"
           data-hit={r.title}
           data-hit-kind={r.kind}
+          data-hit-key={r.key}
           data-hit-season={r.kind === "season" ? r.season.label : undefined}
           onClick={() => onPick(r)}
           className="nd-press flex min-h-[76px] w-full items-center gap-3.5 border-b border-border py-2 text-left"
@@ -146,7 +142,7 @@ export function SearchRows({ rows, onPick, picked }: { rows: SearchRow[]; onPick
           <ShowArt seasonId={`search-${r.key}`} artUrl={r.art} name={r.title[0]} position={r.position} className="h-[60px] w-10 flex-none rounded-[3px] text-num" />
           <span className="min-w-0 flex-1">
             <b className="line-clamp-2 text-row font-bold leading-tight">{r.title}</b>
-            <small className="mt-0.5 block truncate text-detail text-muted-foreground">{r.sub}</small>
+            <small className="mt-0.5 line-clamp-2 text-detail leading-snug text-muted-foreground">{r.sub}</small>
           </span>
           {picked ? (
             picked.has(r.key) && <span className="type-kicker flex-none rounded-[2px] bg-chyron px-[7px] py-[3px] text-chyron-foreground">Picked</span>
@@ -176,6 +172,28 @@ export function AddNewBlock({ q, any, onPick }: { q: string; any: boolean; onPic
         <small className="block text-detail leading-snug text-muted-foreground">{any ? "Not one of these? " : ""}Added by name; its episodes come later</small>
       </span>
     </button>
+  );
+}
+
+/** What there is to watch now, beside a show that was over long ago: whoever picked it still has it, and one of these is a tap. */
+export function OnNowBeside({ catalog, has, onPick }: { catalog: readonly CatalogSeason[]; has: (seasonId: string) => boolean; onPick: (s: CatalogSeason) => void }) {
+  const shows = [...catalog.filter((s) => s.shelf === "now"), ...catalog.filter((s) => s.shelf === "soon")].filter((s) => !has(s.seasonId)).slice(0, 3);
+  if (!shows.length) return null;
+  return (
+    <section data-on-now-beside aria-label="Something on now">
+      <h4 className="text-row font-bold">Or something on now</h4>
+      <div className="mt-2 grid grid-cols-3 gap-1.5">
+        {shows.map((s) => (
+          <button key={s.seasonId} type="button" data-beside={s.label} onClick={() => onPick(s)} className="nd-press flex min-w-0 flex-col overflow-hidden rounded-[4px] bg-foreground/[.07] text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground">
+            <ShowArt seasonId={`beside-${s.seasonId}`} artUrl={s.artUrl} name={s.show} position="50% 25%" className="h-[72px] w-full text-row" />
+            <span className="block px-2 pb-2 pt-1.5">
+              <b className="line-clamp-2 text-body-small font-bold leading-tight">{s.label}</b>
+              <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{whenLine(s)}</small>
+            </span>
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }
 
