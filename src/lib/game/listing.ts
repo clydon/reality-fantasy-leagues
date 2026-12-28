@@ -6,7 +6,7 @@
 // TVmaze's data is CC BY-SA: wherever it's shown, it's credited with a link back (Add a show's foot).
 
 import { dayNoon, dayStart, seenFrom } from "./day-only";
-import { countryWord } from "./show-asked.js";
+import { bareName, countryWord, saysCountry, withCountry } from "./show-asked.js";
 import { seasonWord } from "./season-name.js";
 
 export type ShowKind = "competition" | "series" | "talk" | "sport";
@@ -391,12 +391,35 @@ export function nameParts(name: string): { key: string; country: string | null }
  * Peacock's and not the BBC's, and "Love Island USA" is the American "Love Island".
  */
 export function sameShow(name: string, hit: Pick<ListingHit, "name" | "country">): boolean {
+  // (A country this doesn't know a word for: "The Traitors Ireland", as toldApart names it.)
+  if (hit.country && nameKey(name) === nameKey(withCountry(hit.name, hit.country))) return true;
   const ours = nameParts(name);
   const theirs = nameParts(hit.name);
   if (!ours.key || ours.key !== theirs.key) return false;
   const a = ours.country ?? "US";
   const b = theirs.country ?? hit.country ?? a;
   return a === b;
+}
+
+/** A show here, as much of it as says what it's called: its listing's own name and country, where it has one. */
+export interface NamedShow {
+  id: string;
+  name: string;
+  listing: { name?: string | null; country?: string | null } | null;
+}
+/**
+ * Two shows here by one name, from two countries, are told apart by whichever isn't American saying its own: "The Traitors" and "The Traitors Australia" (the owner, 2026-12-28). What the one being added is called,
+ * and any here that must say theirs now. One somebody has renamed stays as they have it, and one with no country said is taken as American, as sameShow has it. (Migration 0555 did it once for what was here.)
+ */
+export function toldApart(added: { name: string; country: string | null }, here: readonly NamedShow[]): { name: string; rename: { id: string; name: string }[] } {
+  const of = (s: NamedShow) => nameParts(s.name).country ?? s.listing?.country ?? "US";
+  const mine = nameParts(added.name).country ?? added.country ?? "US";
+  const twins = here.filter((s) => nameKey(bareName(s)) === nameKey(added.name) && of(s) !== mine);
+  if (!twins.length) return { name: added.name, rename: [] };
+  return {
+    name: mine === "US" || saysCountry(added.name) ? added.name : withCountry(added.name, mine),
+    rename: twins.filter((s) => of(s) !== "US" && s.name === s.listing?.name && !saysCountry(s.name)).map((s) => ({ id: s.id, name: withCountry(s.name, of(s)) })),
+  };
 }
 
 /** A slug for a new show (shows.slug, what leagues store): its name in lower case with hyphens. */

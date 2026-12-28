@@ -10,8 +10,10 @@ import {
   seasonSpan,
   seasonStatus,
   slugOf,
+  toldApart,
   zoneOf,
   type ListingHit,
+  type NamedShow,
   type ShowKind,
   type TvEpisode,
   type TvSeason,
@@ -89,6 +91,9 @@ export async function makeShow(
   if (cap && userId && (await madeToday(userId)) >= NEW_SHOWS_A_DAY) throw new HttpError(429, `You've added ${NEW_SHOWS_A_DAY} new shows today. Try again tomorrow.`);
   const kind = listing?.hit.kind ?? "competition";
   const t = termsOf(kind);
+  // Another country's by the same name is here: whichever isn't American says its own (lib/game/listing.ts toldApart). Never a sport's.
+  const apart = kind === "sport" || !listing ? null : toldApart({ name, country: listing.hit.country }, (await db.query<NamedShow>("SELECT id, name, listing FROM shows WHERE kind <> 'sport' AND archived = false AND tvmaze_id IS DISTINCT FROM $1", [listing.hit.tvmazeId])).rows);
+  if (apart) name = apart.name;
   for (let attempt = 0; attempt < 3; attempt++) {
     const slug = await newSlug(db, name);
     const { rows } = await db.query(
@@ -97,7 +102,10 @@ export async function makeShow(
        ON CONFLICT DO NOTHING RETURNING id`,
       [slug, name.slice(0, 120), t.castaway, t.tribe, kind, listing?.hit.art ?? null, userId, listing?.hit.tvmazeId ?? null, listing ? JSON.stringify({ ...listing.hit, fetchedAt: listing.fetchedAt }) : null, t.episode]
     );
-    if (rows.length) return rows[0].id as string;
+    if (rows.length) {
+      for (const s of apart?.rename ?? []) await db.query("UPDATE shows SET name = $2, updated_at = now() WHERE id = $1 AND name = listing->>'name'", [s.id, s.name]);
+      return rows[0].id as string;
+    }
     // Someone else made it a moment ago (its TVmaze id), or took the slug: look again.
     if (listing) {
       const { rows: again } = await db.query("SELECT id FROM shows WHERE tvmaze_id = $1", [listing.hit.tvmazeId]);

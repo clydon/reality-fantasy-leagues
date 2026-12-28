@@ -36,3 +36,13 @@ test("a write-up about people who aren't in the season is refused; one shared fi
   assert.equal(aboutOthers(["Kirby won the shield.", "Nobody left that night.", "Tully was banished."], CAST), false);
   assert.equal(aboutOthers([AMERICAN], CAST.slice(0, 3)), false, "too few to tell by");
 });
+
+test("one that says its country to be told from another is asked about as it was before it did", () => {
+  const { bareName } = require("../src/lib/game/show-asked.js");
+  const listing = { name: "The Traitors", country: "AU", network: "Network 10" };
+  assert.equal(askedAs({ name: "The Traitors Australia", listing }), "The Traitors (Australia, Network 10)");
+  assert.equal(bareName({ name: "The Traitors Australia", listing }), "The Traitors");
+  assert.equal(bareName({ name: "MasterChef Australia", listing: { name: "MasterChef Australia", country: "AU" } }), "MasterChef Australia", "that's what it's called");
+  assert.equal(bareName({ name: "Traitors Down Under", listing }), "Traitors Down Under");
+  assert.equal(bareName({ name: "The Traitors", listing: null }), "The Traitors");
+});
