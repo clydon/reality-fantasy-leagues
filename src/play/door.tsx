@@ -40,7 +40,7 @@ export const Foot = () => (
     <p>{SMALL.fun}</p>
     <p>{SMALL.apartPlay} Scores and photos from ESPN.</p>
     <p className="-my-2 flex flex-wrap gap-x-5">
-      {[["/", "Make a game of any show"], ["/about", "About"]].map(([to, say]) => (
+      {[["/", "Make a game of any show"], ["/about", "About"], ["/privacy", "Privacy"]].map(([to, say]) => (
         <a key={to} href={to} className="inline-flex min-h-11 min-w-11 items-center font-bold text-white underline underline-offset-[3px]">
           {say}
         </a>

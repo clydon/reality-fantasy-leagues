@@ -180,6 +180,7 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
         <nav aria-label="Footer">
           <NavLink href={paths.signin()}>Sign in</NavLink>
           <NavLink href={paths.about}>About</NavLink>
+          <NavLink href={paths.privacy}>Privacy</NavLink>
           <a href="#lp" onClick={(e) => (e.preventDefault(), window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" }))}>
             Back to top
           </a>

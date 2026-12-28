@@ -15,6 +15,7 @@ import { useAction } from "../ui/busy";
 import { MustPlate } from "../ui/must-plate";
 import { Faces } from "./invite-faces";
 import { whoFromPlay, YouRow, type Someone } from "./you";
+import { PrivacyLink } from "./account";
 
 // Four letters from a friend (gameyourshow.com/AKRM; docs/design-round/one-room-shape.md, step 3; server/letters.ts), for somebody who may never have been here:
 // whose watch along it is, the game, and who wins, said with a tap on one of the two teams; then a name, and in. No app, no password: the name's an account on
@@ -200,6 +201,7 @@ export function LettersDoor({ found, me }: { found: AtDoor; me: { id: string; na
           </a>
         </p>
       )}
+      {!me && <PrivacyLink />}
     </Frame>
   );
 }

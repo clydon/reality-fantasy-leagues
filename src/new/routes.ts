@@ -34,7 +34,7 @@
 // "/" is Home or the front page (next.config.ts), and the older design's addresses go to these (src/lib/old-addresses.ts).
 
 /** The first parts of the app's own addresses. */
-export const NEW_DESIGN_PREFIXES = ["/home", "/games", "/chat", "/show", "/league", "/settings", "/parties", "/start", "/join", "/desk", "/welcome", "/signin", "/about", "/terms", "/reset-password"] as const;
+export const NEW_DESIGN_PREFIXES = ["/home", "/games", "/chat", "/show", "/league", "/settings", "/parties", "/start", "/join", "/desk", "/welcome", "/signin", "/about", "/privacy", "/terms", "/reset-password"] as const;
 
 export function isNewDesignRoute(pathname: string): boolean {
   return NEW_DESIGN_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
@@ -141,6 +141,8 @@ export const paths = {
   join: (code: string) => `/join/${code}`,
   /** What this is, and where its pictures and scores come from: open to anyone. In the app the same page is behind Help. */
   about: "/about",
+  /** What's kept about somebody, who sees it and how to have it gone: open to anyone. */
+  privacy: "/privacy",
   /** The terms, open to anyone: a stand-in until they're written. */
   terms: "/terms",
   /** A game's own link: the couch's code with the game on it (welcome/game-invite.tsx). */

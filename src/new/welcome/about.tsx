@@ -62,7 +62,8 @@ const FROM: [id: string, of: string, whose: ReactNode][] = [
   ],
 ];
 
-const Part = ({ id, title, children }: { id: string; title: string; children: ReactNode }) => (
+/** One part of it; Privacy's are the same (privacy.tsx). */
+export const Part = ({ id, title, children }: { id: string; title: string; children: ReactNode }) => (
   <section data-about-part={id} className="border-t border-border pb-7 pt-5 first:border-t-0">
     <h2 className="type-section text-balance">{title}</h2>
     <div className="mt-2 flex flex-col gap-3 type-body text-pretty text-foreground/85">{children}</div>
