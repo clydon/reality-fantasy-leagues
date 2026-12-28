@@ -512,6 +512,38 @@ html[data-reopening]::after {
   font: 600 17px/1.35 var(--font-body), system-ui, sans-serif;
   color: var(--muted-foreground);
 }
+/* No signal (new/kept-app/away.ts): a part of a page that isn't on this phone says so where it would have been, in place of a grey block that waits for ever. Every loading look in the app is
+   `aria-busy`, so this is all of them; of several in a row, the first says it. A button that's working is its own business. */
+html[data-away] img[data-no-picture] {
+  visibility: hidden;
+}
+/* Room under the page for the line that says so (new/kept-app/line.tsx); in the kept app from its first frame, and till they leave it, so nothing moves as it comes and goes. */
+html[data-away] .nd,
+html[data-kept-app] .nd {
+  padding-bottom: 28px;
+}
+html[data-away] .animate-pulse,
+html[data-away] [aria-busy]:not(button, [aria-busy="false"], [data-busy]) * {
+  animation: none;
+}
+html[data-away] [aria-busy]:not(button, [aria-busy="false"], [data-busy]) {
+  position: relative;
+}
+html[data-away] [aria-busy]:not(button, [aria-busy="false"], [data-busy]) > * {
+  visibility: hidden;
+}
+html[data-away] [aria-busy]:not(button, [aria-busy="false"], [data-busy], [aria-busy] *, [aria-busy] ~ *)::after {
+  content: "Needs a signal";
+  position: absolute;
+  inset: 0 0 auto;
+  /* (Near the top of a tall one, or it's said below the screen.) */
+  height: min(100%, 140px);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  font: 500 14px/1.2 var(--font-body), system-ui, sans-serif;
+  color: var(--muted-foreground);
+}
 /* A quiet tag slides in from behind its plate's left edge, like a broadcast tag landing. The plate clips it (overflow-hidden), so it's a plain
    translate. */
 @keyframes tag-slide {

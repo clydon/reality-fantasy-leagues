@@ -5,6 +5,7 @@ import { hashKey, keepPreviousData, queryOptions, useInfiniteQuery, useQueries, 
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { phoneTimeZone } from "@/lib/api";
 import { MAX_SCREEN_PARTS, screenPartOf } from "@/lib/screen-parts";
+import { away } from "./kept-app/away";
 import { useMeMaybe } from "./session";
 import { resolveNear } from "@/lib/faces";
 import { resolveColours } from "@/lib/people";
@@ -1286,7 +1287,12 @@ export const moves = {
   pick: (leagueId: string, epId: string, playerId: string, castawayId: string | string[]) =>
     keepMove(`pick:${leagueId}:${epId}:${playerId}`, `${episode(leagueId, epId)}/picks`, Array.isArray(castawayId) ? { playerId, castawayIds: castawayId } : { playerId, castawayId }),
   // A pick taken back whole (the game page's Undo, piece 6: a face tapped is the pick, saved at once).
-  unpick: (leagueId: string, epId: string, playerId: string) => send(`${episode(leagueId, epId)}/picks/${encodeURIComponent(playerId)}`, "DELETE"),
+  // With no signal it takes the place of the pick it takes back, still on the phone: whichever was tapped last is what goes.
+  unpick: async (leagueId: string, epId: string, playerId: string): Promise<void> => {
+    const url = `${episode(leagueId, epId)}/picks/${encodeURIComponent(playerId)}`;
+    if (!away().lost) return send(url, "DELETE");
+    await keepPick(`pick:${leagueId}:${epId}:${playerId}`, "DELETE", url, {});
+  },
   // Picked without spoilers (E3's pool, the user 2026-12-09): from who you've seen, with backups in order; the route answers only ok.
   pickBlind: (leagueId: string, epId: string, playerId: string, castawayId: string, backups: string[]) =>
     send(`${episode(leagueId, epId)}/picks`, "PUT", { playerId, castawayId, blind: true, backups }),
@@ -2839,7 +2845,8 @@ export function useGameQuestions(seasonId: string | null, leagueId: string | nul
 
 /** Each game's questions as this phone last had them, for an answer given with no signal (answersApi.answer). */
 const sheets = new Map<string, GameQuestions>();
-const sheetSeen = (leagueId: string, d: GameQuestions) => (sheets.set(`${leagueId}:${d.episode ?? ""}`, d), d);
+/** One put back from what the phone keeps (kept-reads.tsx) is one it last had, too. */
+export const sheetSeen = (leagueId: string, d: GameQuestions) => (sheets.set(`${leagueId}:${d.episode ?? ""}`, d), d);
 /** The same with your answers in, as they'll be once they're through. */
 export const withMine = (d: GameQuestions, answers: Record<string, unknown>): GameQuestions => ({
   ...d,

@@ -1,6 +1,6 @@
 "use client";
 
-import { KEEP_GROUPS, type KeptRead } from "@/lib/kept-pages";
+import { KEPT_GROUPS_MOST, type KeptRead } from "@/lib/kept-pages";
 
 // Where a show's pages are kept on this phone (kept-reads.tsx): IndexedDB, a row a read, each written alone when it changes. Not
 // localStorage: a season's pages are about 0.4 MB (docs/PLAN-speed.md), its 5 MB is the whole site's (half that many characters on an
@@ -64,14 +64,27 @@ function dropGroup(reads: IDBObjectStore, groups: IDBObjectStore, group: string)
   };
 }
 
-/** What's kept for one show, with the couches' own (the Games tab waits for their games); or everything. */
-export async function keptOf(group?: string): Promise<KeptRead[]> {
-  if (!group) return (await run<KeptRead[]>("readonly", (reads) => reads.getAll())) ?? [];
+/** Everything kept, or what's kept for the `most` shows and couches it was last kept for. */
+export async function keptAll(most?: number): Promise<KeptRead[]> {
+  if (!most) return (await run<KeptRead[]>("readonly", (reads) => reads.getAll())) ?? [];
+  const out: KeptRead[] = [];
+  await run("readonly", (reads, groups) => {
+    const at = groups.getAll();
+    groups.getAllKeys().onsuccess = (e) => {
+      const all = (e.target as IDBRequest<IDBValidKey[]>).result.map((g, i) => [g, Number(at.result[i])] as const);
+      for (const [g] of all.sort((a, b) => b[1] - a[1]).slice(0, most)) reads.index("group").getAll(g).onsuccess = (r) => void out.push(...(r.target as IDBRequest<KeptRead[]>).result);
+    };
+  });
+  return out;
+}
+
+/** What's kept for one show, with the couches' own (the Games tab waits for their games). */
+export async function keptOf(group: string): Promise<KeptRead[]> {
   const [show, couches] = await Promise.all([group, IDBKeyRange.bound("couch:", "couch:~")].map((of) => run<KeptRead[]>("readonly", (reads) => reads.index("group").getAll(of))));
   return [...(show ?? []), ...(couches ?? [])];
 }
 
-/** Keep one read, and let the oldest shows go past KEEP_GROUPS. */
+/** Keep one read, and let the oldest shows go past KEPT_GROUPS_MOST. */
 export const keepRead = (r: KeptRead): Promise<unknown> =>
   run("readwrite", (reads, groups) => {
     reads.put(r, idOf(r));
@@ -79,7 +92,7 @@ export const keepRead = (r: KeptRead): Promise<unknown> =>
     const at = groups.getAll();
     groups.getAllKeys().onsuccess = (e) => {
       const all = (e.target as IDBRequest<IDBValidKey[]>).result.map((g, i) => [String(g), Number(at.result[i])] as const);
-      for (const [g] of all.sort((a, b) => b[1] - a[1]).slice(KEEP_GROUPS)) dropGroup(reads, groups, g);
+      for (const [g] of all.sort((a, b) => b[1] - a[1]).slice(KEPT_GROUPS_MOST)) dropGroup(reads, groups, g);
     };
   });
 

@@ -13,7 +13,7 @@ import { pruneSignIns, pruneSteps } from "./visits";
 import { refreshSportsEvents } from "./sports/matchup";
 import { linkSportSeasons } from "./sports/season";
 import { pool } from "./db";
-import { loudest, redditOn } from "./reddit";
+import { clearOldThreads, loudest, redditOn } from "./reddit";
 import { FRESH_DAYS, weighWeek } from "./tv-fame";
 import { isTvmaze, ListingsUnavailable, scheduleDay, showListing, updatedShows, webScheduleDay } from "./listings";
 
@@ -408,6 +408,12 @@ export async function refreshListings(base: string, opts: { now?: Date; force?: 
     await pruneLetters();
   } catch (e) {
     note("visits", e);
+  }
+  // Reddit's comments kept for whoever watches later, past their two days (reddit.ts).
+  try {
+    await clearOldThreads();
+  } catch (e) {
+    note("reddit", e);
   }
   // Sign-ins that have run out, and an account whose deletion was cut off.
   try {

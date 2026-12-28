@@ -1,13 +1,17 @@
 "use client";
 
-import { Component, useEffect, useLayoutEffect, type ReactNode } from "react";
+import { Component, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { dehydrate, hydrate, useQueryClient, type Query, type QueryClient } from "@tanstack/react-query";
 import { create } from "zustand";
-import { HOME_READS, MAX_READ, PAGE_READS, pageRead, trueUntil, usable, type KeptRead } from "@/lib/kept-pages";
+import { HOME_READS, KEEP_GROUPS, MAX_READ, PAGE_READS, pageRead, trueUntil, usable, type KeptRead } from "@/lib/kept-pages";
 import { SIGNED_OUT } from "@/lib/auth-client";
 import { airedAt } from "./clock";
-import type { GameView, Home } from "./data";
-import { forgetReads, keepRead, keptOf } from "./kept-store";
+import { sheetSeen, type GameQuestions, type GameView, type Home } from "./data";
+import { away, useAway } from "./kept-app/away";
+import { drawTapped } from "./kept-app/tapped";
+import { NoSignalLine } from "./kept-app/line";
+import { keepHidden } from "./kept-app/me";
+import { forgetReads, keepRead, keptAll, keptOf } from "./kept-store";
 import { readOnlyNow } from "./read-only";
 import { noteStories } from "./show/story/open";
 import { markBotSeats } from "./ui/bot-seats";
@@ -223,6 +227,7 @@ function putBack(qc: QueryClient, r: KeptRead) {
     markBotSeats(games.flatMap((g) => (g.table ?? []).filter((x) => x.bot).map((x) => x.playerId)));
     noteStories(games);
   }
+  if (r.name === "answers") sheetSeen(String(r.key[3]), data as GameQuestions);
   kept.set(q.queryHash, r.at);
   q.setData(data, { updatedAt: r.at, manual: true });
   q.invalidate();
@@ -243,6 +248,9 @@ function dropKept(qc: QueryClient) {
  *  couldn't be read: nothing kept is shown then. */
 export function KeptReads({ who, hidden, children }: { who: string | null; hidden: number | null; children: ReactNode }) {
   const qc = useQueryClient();
+  // The kept app (kept-app/app.tsx) has nothing else to draw from: its pages wait for all of what's kept, a moment, so none's drawn as if it weren't here.
+  const { app } = useAway();
+  const [back, setBack] = useState(false);
   // Home's, put back before the first paint (a layout effect, so the server's render and the first client one agree).
   useLayoutEffect(() => {
     client = qc;
@@ -280,9 +288,15 @@ export function KeptReads({ who, hidden, children }: { who: string | null; hidde
     // (The couch's Chat is a couch's: keptOf brings those whatever it's asked for.)
     const here = /^\/show\/([^/]+)/.exec(window.location.pathname)?.[1] ?? (window.location.pathname === "/chat" ? "chat" : undefined);
     void (async () => {
+      if (away().app) {
+        show(await keptAll());
+        if (off) return;
+        drawTapped(qc);
+        return setBack(true);
+      }
       if (here) show(await keptOf(here));
       await new Promise((r) => setTimeout(r, here ? 1200 : 300));
-      if (!off) show(await keptOf());
+      if (!off) show(await keptAll(KEEP_GROUPS));
     })();
     return () => {
       off = true;
@@ -330,11 +344,12 @@ export function KeptReads({ who, hidden, children }: { who: string | null; hidde
       if (due.size) pageTimer = setTimeout(() => idle(saveNext), 30);
     };
     let told = false;
-    const said = (q: Query, offline: boolean) => {
-      if (told || !kept.has(q.queryHash) || q.getObserversCount() === 0) return;
+    // (With no signal at all it's the line at the foot that says so, for as long as there's none: kept-app/line.tsx.)
+    const said = (q: Query) => {
+      if (told || away().lost || !kept.has(q.queryHash) || q.getObserversCount() === 0) return;
       told = true;
       const from = airedAt(kept.get(q.queryHash)!);
-      toast(offline ? `No connection. This is from ${from}.` : `Couldn't update. This is from ${from}.`, {
+      toast(`Couldn't update. This is from ${from}.`, {
         quiet: true,
         label: "Try again",
         ms: 10_000,
@@ -361,7 +376,6 @@ export function KeptReads({ who, hidden, children }: { who: string | null; hidde
       if (e.type !== "updated") return;
       const q = e.query as Query;
       const a = e.action as { type: string; manual?: boolean };
-      if (a.type === "pause") return said(q, true);
       if (a.type === "failed" || a.type === "error") {
         const status = (q.state.error ?? q.state.fetchFailureReason) as { status?: number } | null;
         // The server says it's not yours to see any more (you left the game, the show went): what was kept of it goes.
@@ -371,7 +385,7 @@ export function KeptReads({ who, hidden, children }: { who: string | null; hidde
           q.setState({ ...q.state, data: undefined, dataUpdatedAt: 0 });
           return;
         }
-        return said(q, typeof navigator !== "undefined" && navigator.onLine === false);
+        return said(q);
       }
       if (a.type !== "success" || a.manual) return;
       if (kept.delete(q.queryHash)) {
@@ -389,6 +403,7 @@ export function KeptReads({ who, hidden, children }: { who: string | null; hidde
         const heard = (q.state.data as Home).user.hidden ?? hiddenNow;
         if (heard === hiddenNow) return;
         hiddenNow = heard;
+        keepHidden(who, heard);
         due.clear();
         saved.clear();
         dropKept(qc);
@@ -399,7 +414,7 @@ export function KeptReads({ who, hidden, children }: { who: string | null; hidde
         void qc.invalidateQueries({ predicate: old });
       }
     });
-    const away = () => {
+    const put = () => {
       if (document.visibilityState !== "hidden") return;
       saveHome();
       while (due.size) {
@@ -407,14 +422,14 @@ export function KeptReads({ who, hidden, children }: { who: string | null; hidde
         saveNext();
       }
     };
-    document.addEventListener("visibilitychange", away);
+    document.addEventListener("visibilitychange", put);
     document.addEventListener("pointerdown", onDown, true);
     for (const k of ["touchmove", "wheel"]) document.addEventListener(k, onMove, { capture: true, passive: true });
     document.addEventListener("click", onTap, true);
     return () => {
       off();
       window.removeEventListener(SIGNED_OUT, signedOut);
-      document.removeEventListener("visibilitychange", away);
+      document.removeEventListener("visibilitychange", put);
       document.removeEventListener("pointerdown", onDown, true);
       for (const k of ["touchmove", "wheel"]) document.removeEventListener(k, onMove, true);
       document.removeEventListener("click", onTap, true);
@@ -426,7 +441,8 @@ export function KeptReads({ who, hidden, children }: { who: string | null; hidde
   return (
     <>
       <Updating />
-      <KeptBoundary drop={() => dropKept(qc)}>{children}</KeptBoundary>
+      <NoSignalLine />
+      {(!app || back || !who || hidden == null) && <KeptBoundary drop={() => dropKept(qc)}>{children}</KeptBoundary>}
     </>
   );
 }
@@ -456,7 +472,8 @@ class KeptBoundary extends Component<{ drop: () => boolean; children: ReactNode 
   componentDidCatch(error: unknown) {
     if (!this.props.drop()) return this.setState({ own: true });
     console.warn("[kept] dropped what this phone kept: a page couldn't draw it", error);
-    forgetKeptReads();
+    // (The kept app can be a release behind the page that kept them: what it can't draw, the next real page may.)
+    if (!away().app) forgetKeptReads();
     this.setState({ error: null });
   }
   render() {

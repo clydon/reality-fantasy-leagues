@@ -3,11 +3,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, ViewTransition, type ComponentProps, type MouseEvent } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { APP_PAGES } from "@/lib/kept-app";
 import { navKind, type NavKind } from "./routes";
 import { hearLeaving } from "./ui/page";
 import { hearSteps, leaveThroughSheets, navigating, sheetsAbove } from "./ui/sheet-history";
 import { startTuneIn } from "./tune-in";
 import { useTouchAhead } from "./ahead";
+import { away } from "./kept-app/away";
 
 // Motion that grounds navigation (docs/PLAN-new-design.md step 0c; the mock's nav.js): every move says where you
 // went. The rules are in routes.ts (navKind); the animations are CSS in src/app/(new)/new.css, keyed on
@@ -101,6 +103,26 @@ function toTop(href: string) {
   else onCommit.push(() => window.scrollTo(0, 0));
 }
 
+/**
+ * Going somewhere in the kept app (kept-app/app.tsx), which draws a page from its address: the address changes and that's all of it, as `open` below does inside a tab. With a signal again the next
+ * page is the server's own, a whole load of it, and so is any page this one isn't for (signing in): the kept app is only ever for when there's no other.
+ */
+export function goByItself(href: string, replace: boolean) {
+  const to = new URL(href, window.location.href);
+  const ours = to.origin === window.location.origin && (APP_PAGES as readonly string[]).includes(to.pathname.split("/")[1]);
+  const samePage = to.pathname === window.location.pathname;
+  if (!ours || (!samePage && !away().lost)) return void (replace ? window.location.replace(to.href) : window.location.assign(to.href));
+  if (!samePage) onCommit.push(() => window.scrollTo(0, 0));
+  window.history[replace ? "replaceState" : "pushState"](null, "", to.href);
+}
+
+/** The router's push or replace, or the kept app's own: for what's round the whole app (the shell's), which the kept app's router (kept-app/app.tsx) isn't round. */
+export function goTo(router: ReturnType<typeof useRouter>, href: string, replace = false) {
+  if (away().app) goByItself(href, replace);
+  else if (replace) router.replace(href);
+  else router.push(href);
+}
+
 /** A Link that moves the screen the right way. `channel`: a show card whose art grows into the show's header (the
  *  link's own art, or that of the card around it marked data-art-scope). Its page is fetched as a finger goes down on it, never for
  *  being in view (ahead.tsx). */
@@ -149,6 +171,10 @@ export function NavLink({ channel, onClick, onPointerDown, onPointerCancel, ...p
         // The art that grows: the link's own, or its card's (data-art-scope) when the art sits beside the link.
         const card = e.currentTarget.closest<HTMLElement>("[data-art-scope]") ?? e.currentTarget;
         if (channel) nameArt(card.querySelector<HTMLElement>("[data-art]"));
+        if (away().app) {
+          e.preventDefault();
+          goByItself(href, !!props.replace);
+        }
       }}
     />
   );
@@ -278,7 +304,7 @@ export function useNav() {
       markNav(navKind(pathname, href, opts));
       navigating();
       toTop(href);
-      router.push(href);
+      goTo(router, href);
     },
     /**
      * Another page of the tab you're on, all of it already on the phone (a stat, a person: show/every/page.tsx, which reads the
@@ -297,7 +323,7 @@ export function useNav() {
       navigating();
       replacing = true;
       toTop(href);
-      router.replace(href);
+      goTo(router, href, true);
     },
     /**
      * Up to `parent`: the browser's back when the page you came from is it (or is one `accepts`, e.g. any tab of the
@@ -315,7 +341,7 @@ export function useNav() {
         markNav(kind ?? navKind(pathname, parent));
         navigating();
         replacing = true;
-        router.replace(parent);
+        goTo(router, parent, true);
       }
     },
   };
