@@ -157,11 +157,11 @@
   },
   "couch-teams": {
     "n": 1,
-    "shape": "4e649d527bf5"
+    "shape": "12d6384769ae"
   },
   "your-teams": {
     "n": 1,
-    "shape": "609155435d5f"
+    "shape": "1e6e99134d9b"
   },
   "my-sports-games": {
     "n": 1,
@@ -177,15 +177,15 @@
   },
   "sports-results": {
     "n": 2,
-    "shape": "aa276e29f500"
+    "shape": "bf4ee75fd3f5"
   },
   "sports-week": {
     "n": 3,
-    "shape": "6872fb3d966f"
+    "shape": "850c85de575f"
   },
   "sports-schedule": {
     "n": 3,
-    "shape": "6872fb3d966f"
+    "shape": "850c85de575f"
   },
   "league-now": {
     "n": 1,
@@ -193,7 +193,7 @@
   },
   "matchup-game": {
     "n": 1,
-    "shape": "cf62bf62979c"
+    "shape": "b462229c9503"
   },
   "league-art": {
     "n": 1,

@@ -358,7 +358,7 @@ export function readTeams(league: string, raw: { sports?: { leagues?: (RawLeague
   const teams = (l.teams ?? [])
     .map((x) => x.team)
     .filter((t): t is RawTeam => !!t && t.isActive !== false && !!idOf(t.id))
-    .map((t) => ({ ...readTeam(t), color: str(t.color), alt: str(t.alternateColor) }));
+    .map((t) => ({ ...readTeam(t), color: str(t.color), ...(str(t.alternateColor) && { alt: str(t.alternateColor) }) }));
   return { league, name: name ? { name, short: str(l.abbreviation) ?? str(l.shortName) } : null, teams };
 }
 
