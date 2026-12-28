@@ -50,6 +50,10 @@ test("what the people who watched say: three the same and more than say anything
   assert.deepEqual(A({ 0: 3, rose: 1 }, true), []);
   assert.equal(A({ 0: 3, rose: 3 }, true), null);
 });
+test("a lobby says the same of itself on every episode: how many it asks goes by what's happened, and isn't said", () => {
+  assert.equal(new Set([3, 4, 5].map((asks) => JSON.stringify(K.lobbiesOn({ ...EPISODE, asks })))).size, 1);
+  assert.doesNotMatch(K.lineOf("see"), /\d|three|four|five/i);
+});
 test("no name or line says bots, or players", () => {
   for (const l of K.lobbiesOn(EPISODE)) assert.doesNotMatch(`${l.name} ${l.line}`, /\bbots?\b|\bplayers?\b/i);
 });

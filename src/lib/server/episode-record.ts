@@ -1,4 +1,4 @@
-import { listed } from "@/lib/game/list-order";
+import { listed as inTheirOrder } from "@/lib/game/list-order";
 import StateLogic from "@/lib/game/state-logic.js";
 import { secretEvents } from "@/lib/game/cast-stats";
 import * as Formats from "@/lib/game/formats/index.js";
@@ -188,7 +188,7 @@ export async function resultsRecord(user: SessionUser, seasonId: string, couchId
   const told = (type: string, name: string) => !secret.has(type) || left.has(name);
   facts = facts.filter((f) => told(f.type, f.name));
   if (game) for (const n of Object.values(game.nights)) n.lines = toldLines(n.lines, told);
-  const names = listed(view.facts).map((c) => c.name);
+  const names = inTheirOrder(view.facts).map((c) => c.name);
   const last = facts.reduce((n, f) => Math.max(n, f.ep), 0);
   const ballots = await ballotsIn(seasonId, Math.min(through, last), view.facts, new Map(names.map((n, i) => [n, i])));
   const there = (ep: number) => names.length - facts.filter((f) => f.kind === "elimination" && f.ep < ep).length;

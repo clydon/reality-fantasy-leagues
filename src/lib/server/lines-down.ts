@@ -4,6 +4,7 @@ import { deskSeenThrough } from "./guard";
 import { HttpError } from "./http-error";
 import { Made } from "./letters-gate";
 import { pool } from "./pool";
+import { seasonSchedules } from "./schedule";
 
 // Taking a line down (docs/PLAN-lobbies.md, "What's said in one"; migration 0547): one tap in a watch along, and it's off everybody's feed for good. No reason's asked and nobody's told who.
 //
@@ -47,23 +48,20 @@ export function nightOfThreads(night: { season: string; n: number }, threads: { 
   }
 }
 /** A comment's said this long before its episode's on, at the most (a thread's up early), and this long after. */
-const EARLY = "3 hours";
-const LATE = "2 days";
+const EARLY_MS = 3 * 3_600_000;
+const LATE_MS = 48 * 3_600_000;
 /**
- * Whose night a line's from: its thread's episode, as it was read for one; else (the server's been started since) the episode of the season they're on that was on as it was said. Null for one
+ * Whose night a line's from: its thread's episode, as it was read for one; else (the server's been started since) the episode of the season they're on that was on as it was said, by its schedule. Null for one
  * that isn't here: nobody's seen it, or it's gone with Reddit's copy.
  */
 async function nightOf(line: string, season: string): Promise<{ season: string; episode: number; said: string } | null> {
-  const { rows } = await pool.query<{ thread: string; said: string; episode: number | null }>(
-    `SELECT c.thread_id AS thread, left(c.body, 600) AS said,
-            (SELECT e.number FROM season_episodes e WHERE e.season_id = $2 AND e.air_at BETWEEN c.at - interval '${LATE}' AND c.at + interval '${EARLY}' ORDER BY e.air_at DESC, e.number DESC LIMIT 1) AS episode
-       FROM reddit_comments c WHERE c.id = $1 LIMIT 1`,
-    [line, season]
-  );
+  const { rows } = await pool.query<{ thread: string; said: string; at: Date }>("SELECT thread_id AS thread, left(body, 600) AS said, at FROM reddit_comments WHERE id = $1 LIMIT 1", [line]);
   if (!rows[0]) return null;
-  const its = nights.get(rows[0].thread);
-  if (its) return { season: its.season, episode: its.n, said: rows[0].said };
-  return rows[0].episode === null ? null : { season, episode: rows[0].episode, said: rows[0].said };
+  const { thread, said, at } = rows[0];
+  const its = nights.get(thread);
+  if (its) return { season: its.season, episode: its.n, said };
+  const on = (await seasonSchedules([season])).get(season)?.episodes.filter((e) => ((t) => !!e.airAt && at.getTime() > t - EARLY_MS && at.getTime() < t + LATE_MS)(Date.parse(e.airAt ?? "")));
+  return on?.length ? { season, episode: on.at(-1)!.number, said } : null;
 }
 
 /** A line taken down by somebody: whether it's gone for everybody, or only from them. The same one twice is once. */
@@ -86,7 +84,10 @@ export async function takeDown(userId: string, body: { season?: unknown; episode
       [userId, line, night.season, night.episode, EACH, EACH_A_DAY]
     );
     const all = rows[0].room && (!from || (places.episode.may(here) && places.day.may(from)));
-    if (all && from) [places.episode.one(here), places.day.one(from)];
+    if (all && from) {
+      places.episode.one(here);
+      places.day.one(from);
+    }
     await db.query("INSERT INTO lines_down (source, line, season_id, episode, said, by_user, everybody) VALUES ('reddit', $2, $3, $4, $5, $1, $6)", [userId, line, night.season, night.episode, night.said, all]);
     return all;
   });

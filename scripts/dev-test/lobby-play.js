@@ -17,7 +17,7 @@
 //   night     how many comments an episode's night had, and one: asked of a stand-in Reddit as somebody opens it, after they're answered, once in two days, and never by the front page
 //   lines     one of Reddit's lines taken down: off everybody's feed with one tap, five an episode from one person, only theirs past that; put back from the desk, it stays
 //
-// Needs .env.local's database to be one on this PC, with migrations 0546 and 0547 and at least one site admin (a copy of the real one: AUTH_DATABASE_URL=... node ...). It makes its own people (zt_lob_*) and whoever walks in,
+// Needs .env.local's database to be one on this PC, with migrations 0546 to 0552 and at least one site admin (a copy of the real one: AUTH_DATABASE_URL=... node ...). It makes its own people (zt_lob_*) and whoever walks in,
 // and takes them, their lobbies and their games out again as it ends. --show prints an episode's read and a finished lobby. Exit 1 on a finding.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -53,6 +53,7 @@ const cents = (n) => Math.round(n * 100) / 100;
     await q("DELETE FROM lobby_asks WHERE made_at >= $1", [t0]);
     await q("DELETE FROM lines_down WHERE at >= $1", [t0]);
     await q("DELETE FROM lobby_says WHERE said_at >= $1", [t0]);
+    await q("DELETE FROM lobby_settled WHERE settled_at >= $1", [t0]);
     await q("DELETE FROM reddit_threads WHERE id IN ('ztlines', 'ztnight')");
     await q("DELETE FROM lobby_nights WHERE looked_at >= $1 OR line->>'text' LIKE 'That boat%'", [t0]);
     await q(`DELETE FROM "user" WHERE id LIKE 'zt\\_lob\\_%' OR id IN (SELECT user_id FROM new_accounts WHERE way = 'lobby' AND made_at >= $1)`, [t0]);
@@ -66,12 +67,12 @@ const cents = (n) => Math.round(n * 100) / 100;
     const p = { cookie: "", once: crypto.randomBytes(18).toString("hex"), from: at ?? `10.9.${Math.floor(++phones / 250)}.${phones % 250}` };
     p.ask = async (method, path, body) => {
       // (Nobody's real Reddit: a stand-in nobody's behind, or the check's own.)
-      const r = await app.ask(method, path, body, { "x-gys-reddit": reddit, "x-forwarded-for": p.from, ...(p.cookie ? { cookie: p.cookie } : {}) });
+      const r = await app.ask(method, path, body, { "x-gys-once": p.once, "x-gys-reddit": reddit, "x-forwarded-for": p.from, ...(p.cookie ? { cookie: p.cookie } : {}) });
       const set = r.headers.getSetCookie().map((c) => c.split(";")[0]);
       if (set.length) p.cookie = set.join("; ");
       return r;
     };
-    p.join = (season, episode, kind, more = {}) => p.ask("POST", "/api/lobbies/join", { season, episode, kind, once: p.once, ...more });
+    p.join = (season, episode, kind, more = {}) => p.ask("POST", "/api/lobbies/join", { season, episode, kind, ...more });
     return p;
   };
   const whoIs = async (p) => (await q(`SELECT "userId" AS id FROM session WHERE token = $1`, [decodeURIComponent(/session_token=([^;]+)/.exec(p.cookie)?.[1] ?? "").split(".")[0]]))[0]?.id;
@@ -222,7 +223,7 @@ const cents = (n) => Math.round(n * 100) / 100;
         const saysOut = ["out", "right", "eliminat", "results\":{"].filter((w) => mine.text.replace(/"right":\s*\{\}/g, "").includes(`"${w}`));
         say(!saysOut.length, `${kind}: not a word of what happened`, saysOut);
         const page = (await phone().ask("GET", `/api/lobbies?season=${S1}&episode=${n}`)).text;
-        const strip = (t) => JSON.stringify(JSON.parse(t).lobbies.map(({ who, seats, playing, watch, ...l }) => l)); // eslint-disable-line @typescript-eslint/no-unused-vars
+        const strip = (t) => JSON.stringify(JSON.parse(t).lobbies.map(({ who, seats, playing, watch, you, ...l }) => l)); // eslint-disable-line @typescript-eslint/no-unused-vars
         say(strip(page) === strip(empty), `${kind}: the page reads the same however they picked and whoever's finished, but for how many`);
         const accounts = await Promise.all([whoIs(b), "zt_lob_sam"]);
         const names = await q(`SELECT id, name, username, email FROM "user" WHERE id = ANY($1)`, [accounts]);
@@ -267,13 +268,15 @@ const cents = (n) => Math.round(n * 100) / 100;
       say(left.json.left === true && (await twice.ask("GET", `/api/lobbies/${two[0].json.lobby}`)).status === 404, "leaving gives the seat up");
       const dealt = phone();
       forgetPages();
-      const would = (await dealt.ask("GET", `/api/lobbies?season=${S1}&episode=${n}&once=${dealt.once}`)).json.lobbies.find((x) => x.kind === "few").you;
+      const would = (await dealt.ask("GET", `/api/lobbies?season=${S1}&episode=${n}`)).json.lobbies.find((x) => x.kind === "few").you;
       const dj = await dealt.join(S1, n, "few");
       const is = (await dealt.ask("GET", `/api/lobbies/${dj.json.lobby}`)).json.who.find((x) => x.you);
       say(would && is.name === would.name && is.colour === would.colour && is.face === would.face, "who they were told they'd be is who they are", [would, is]);
       const next = (await dealt.ask("GET", `/api/lobbies?season=${S1}&episode=${n}`)).json.lobbies.find((x) => x.kind === "see").you;
       say(next.name === is.name && next.face === is.face, "and who they'd be in the next one", next);
-      say((await phone().join(S1, n, "few", { once: "x" })).status === 400, "with no account, a tap says which it is");
+      const nameless = phone();
+      nameless.once = "x";
+      say((await nameless.join(S1, n, "few")).status === 400, "with no account, a tap says which it is");
       const none = await phone().join(S1, 99, "few");
       say(none.status === 404 && !(await q("SELECT 1 FROM new_accounts WHERE way = 'lobby' AND made_at > now() - interval '1 second' AND user_id NOT IN (SELECT user_id FROM lobby_seats) AND user_id <> $1", [await whoIs(twice)])).length, "an episode that isn't there: a no, and no account made for it", none.text);
       const w = phone();
@@ -381,6 +384,7 @@ const cents = (n) => Math.round(n * 100) / 100;
       const old = [await whoIs(stay), await whoIs(goes), id];
       await q(`UPDATE "user" SET "createdAt" = now() - interval '40 days' WHERE id = ANY($1)`, [old]);
       await q("UPDATE user_last_seen SET last_seen_at = now() - interval '40 days' WHERE user_id = ANY($1)", [old]);
+      await q(`UPDATE session SET "updatedAt" = now() - interval '40 days' WHERE "userId" = ANY($1)`, [old]);
       await q("UPDATE lobbies SET made_at = now() - interval '40 days' WHERE id = ANY($1::uuid[])", [[s.json.lobby, b.json.lobby]]);
       const gone = await pruneLobbies();
       const left = (await q("SELECT id FROM lobbies WHERE id = ANY($1::uuid[])", [[s.json.lobby, b.json.lobby, j.json.lobby]])).map((r) => r.id);
@@ -447,7 +451,7 @@ const cents = (n) => Math.round(n * 100) / 100;
         const page = (await phone().ask("GET", `/api/lobbies?season=${season}${n ? `&episode=${n}` : ""}`)).json;
         const at = `${slug} ${number}, Episode ${page.episode.n} (${page.episode.state})`;
         const tile = page.lobbies[1];
-        if (!say(tile.kind === "see" && tile.open === true && tile.line === "Five guesses about it", `${at}: What happens next? is there, second to the watch along, with five`, tile)) continue;
+        if (!say(tile.kind === "see" && tile.open === true && tile.line === "A few quick guesses", `${at}: What happens next? is there, second to the watch along`, tile)) continue;
         const ps = Array.from({ length: 5 }, () => phone());
         const bot = await botAsked();
         for (const [i, p] of ps.entries()) {
@@ -463,6 +467,9 @@ const cents = (n) => Math.round(n * 100) / 100;
         }
         const early = await ps[0].ask("POST", ps[0].L, { do: "say", says: { q1: "yes" } });
         say(early.status === 409, `${at}: what happened is for once they've watched it`, early.text);
+        // (In it for forty minutes, each of them: a word counts for everybody only from somebody who was.)
+        for (const p of ps) await p.ask("POST", p.L, { do: "start" });
+        await q("UPDATE lobby_seats SET locked_at = locked_at - interval '40 minutes' WHERE season_id = $1 AND episode = $2 AND locked_at > now() - interval '1 minute'", [season, page.episode.n]);
         for (const p of ps) p.end = (await p.ask("POST", p.L, { do: "done" })).json;
         const r = ps[0].end.results;
         say(!!r && r.say.length > 0 && r.say.every((q) => /^(Did|Was|Were|Who|Which|How)/.test(q.question) && q.said === null) && r.say.length + Object.keys(r.by).length === 5, `${at}: as they finish, "What happened?" for the ${r?.say.length} nobody has`, r);
@@ -559,15 +566,15 @@ const cents = (n) => Math.round(n * 100) / 100;
     if (only.includes("friends")) {
       const n = first.n;
       const [host, dev, mo] = [phone(), phone(), phone()];
-      const make = (p, more) => p.ask("POST", "/api/lobbies/private", { season: S1, episode: n, kind: "few", once: p.once, ...more });
-      const came = (p, letters, more) => p.ask("POST", "/api/lobbies/private", { letters, once: p.once, ...more });
+      const make = (p, more) => p.ask("POST", "/api/lobbies/private", { season: S1, episode: n, kind: "few", ...more });
+      const came = (p, letters, more) => p.ask("POST", "/api/lobbies/private", { letters, ...more });
       const before = (await q("SELECT count(*)::int AS n FROM new_accounts WHERE way = 'lobby'"))[0].n;
       const rude = await make(host, { name: "Hitler" });
       say(rude.status === 400 && rude.json.field === "name" && (await q("SELECT count(*)::int AS n FROM new_accounts WHERE way = 'lobby'"))[0].n === before, "a name that won't do is a no, and no account's made for it", rude.text);
       const made = await make(host, { name: "Rose" });
       say(made.status === 200 && /^[B-DF-HJ-NP-TV-XZ]{4}$/.test(made.json.letters) && /[SV]/.test(made.json.letters), `made, with no account: gameyourshow.com/${made.json.letters}`, made.text);
       const L = `/api/lobbies/${made.json.lobby}`;
-      const door = await dev.ask("GET", `/api/lobbies/private?letters=${made.json.letters.toLowerCase()}&once=${dev.once}`);
+      const door = await dev.ask("GET", `/api/lobbies/private?letters=${made.json.letters.toLowerCase()}`);
       say(door.json.host?.name === "Rose" && door.json.door === "open" && door.json.of === 25 && door.json.who.length === 1 && !!door.json.you, "its door says whose it is, the game, and who they'd be", door.text);
       const same = await came(dev, made.json.letters, { name: "R o s e" });
       say(same.status === 409 && same.json.field === "name", "a name somebody there has: another one", same.text);
@@ -699,10 +706,11 @@ const cents = (n) => Math.round(n * 100) / 100;
       const { windowComments, likedComments } = app.load("src/lib/server/reddit.ts");
       const n = first.n;
       await q("INSERT INTO reddit_threads (id, sub, title, backfilled_at) VALUES ('ztlines', 'zt', 'zt', now())");
-      await q("INSERT INTO reddit_comments (thread_id, id, at, score, body, url) SELECT 'ztlines', 'ztl' || i, now() - interval '1 hour' + i * interval '1 second', 10 + i, 'zt line ' || i, '' FROM generate_series(1, 8) i");
+      const air = new Date((await phone().ask("GET", `/api/lobbies?season=${S1}&episode=${n}`)).json.episode.airAt);
+      await q("INSERT INTO reddit_comments (thread_id, id, at, score, body, url) SELECT 'ztlines', 'ztl' || i, $1::timestamptz + i * interval '1 second', 10 + i, 'zt line ' || i, '' FROM generate_series(1, 8) i", [air]);
       const t = { id: "ztlines", sub: "zt", title: "zt", url: "" };
       // (A stand-in Reddit nobody's behind: what's kept is all there is.)
-      const feed = async () => (await windowComments(t, Date.now() - 2 * 3600_000, Date.now(), "http://127.0.0.1:59999")).map((c) => c.id);
+      const feed = async () => (await windowComments(t, air.getTime(), air.getTime() + 60_000, "http://127.0.0.1:59999")).map((c) => c.id);
       say((await feed()).length === 8, "eight lines to begin with", await feed());
       const p = phone();
       await p.join(S1, n, "watch");
@@ -715,7 +723,7 @@ const cents = (n) => Math.round(n * 100) / 100;
       const six = await down("ztl6");
       say(six.json.everybody === false && (await feed()).join() === "ztl6,ztl7,ztl8", "five an episode go for everybody; the sixth only for them", [six.json, await feed()]);
       // Two more on the same connection: ten from there, and then only theirs.
-      await q("INSERT INTO reddit_comments (thread_id, id, at, score, body, url) SELECT 'ztlines', 'ztm' || i, now() - interval '3 hours', 10, 'zt', '' FROM generate_series(1, 9) i");
+      await q("INSERT INTO reddit_comments (thread_id, id, at, score, body, url) SELECT 'ztlines', 'ztm' || i, $1::timestamptz + interval '2 hours', 10, 'zt', '' FROM generate_series(1, 9) i", [air]);
       const more = [];
       for (const [k, x] of [phone(p.from), phone(p.from)].entries()) {
         await x.join(S1, n, "watch");

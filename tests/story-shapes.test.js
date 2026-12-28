@@ -77,7 +77,7 @@ test("the few left hanging, only where the last write-up ends on them; and then 
   const four = ends("Rose won the reward. The episode ended on a cliffhanger with Dev, Kim, Lou and Ivy all up for banishment.");
   assert.deepEqual(leftHanging(four).map((x) => x.called), ["Dev", "Kim", "Lou", "Ivy"]);
   const [q] = fiveOf(four, 2);
-  assert.deepEqual([q.shape, q.question, q.options.map((o) => o.label), q.points], ["few", "Who goes home?", ["Dev", "Kim", "Lou", "Ivy"], 2]);
+  assert.deepEqual([q.shape, q.question, q.options.map((o) => o.label), q.points], ["few", "Who goes home?", ["Dev", "Ivy", "Kim", "Lou"], 2], "by name, as every wall of faces is");
   assert.deepEqual(leftHanging(ends("Dev, Kim and Lou were up for banishment. Kim was voted out.")), [], "it was settled");
   assert.deepEqual(leftHanging(ends("The episode ended with Rose accusing Dev and Kim of lying.")), [], "nothing's hanging over them");
   // In the words our recap question asks for (server/episode-recaps.ts), whatever they're up for; and nobody, once one of them's down as gone: the ones left would say who it was.
