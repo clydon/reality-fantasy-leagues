@@ -17,9 +17,11 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = release 5.58, 0331f5b17, December 28, 2026, 1:03 PM ET)
+## Live (production = release 5.59, 82306584d, December 28, 2026, 1:59 PM ET)
 
 Newest first. The plan or archive section named holds the detail.
+- **A crowd at the door can't hang the site: live since 5.59, December 28** (branch `no-jam`; `src/lib/server/pool.ts`; `scripts/dev-test/check-rush.js`). Three pools of connections, fifteen seconds' wait at the most, 4 MB a request.
+  - *To know:* about 25 places still keep one connection and ask to keep a second (joining a league, a mid-game call's first tap, undoing a change): eight at once end in an error after 15 seconds, not a hung site.
 - **A football room's night can be kept, with nothing of who played it: live since 5.58, December 28, switched off** (branch `nights-kept`; `rooms/src/night.ts`, `src/lib/server/nights-played.ts`; PLAN-guests.md, "A record of a night"). For seats in public lobbies that play as real people did (the user: "the better we can simulate a active lobby via real-player decisions ... it'll make the public ones more fun").
   - *To do:* turn it on from December 29, 1 PM ET (docs/HOSTING.md, the changelog).
 - **A team is its letters everywhere, with the sport's mark between two of them: live since 5.57, December 28** (branch `team-marks`; `src/lib/team-look`; DESIGN.md has the rules). The user: "NYG and DET should have their abbreviation styled with their team colors, then in the card split we have a mono color sport logo", and "not overriding uploaded team logos".
