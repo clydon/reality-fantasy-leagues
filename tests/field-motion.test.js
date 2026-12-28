@@ -42,7 +42,7 @@ test("a pass for a loss is a loss, and one for nothing is no gain", () => {
 test("caught and thrown back to somebody else: his yards are the play's too, and he's in it", () => {
   // Cardinals at 49ers, September 27, 2026.
   const x = play({ text: "(Shotgun) B.Purdy pass short left to M.Evans to MIN 20 for 2 yards. Lateral to D.Samuel for 80 yards, TOUCHDOWN. E.Pineiro extra point is GOOD.", start: at("16", 3, 12, 18), end: at("16", 3, 12, 18), awayScore: 0, homeScore: 7, before: { 8: 0, 16: 0 }, statYardage: 2 });
-  assert.deepEqual([x.result.l1, x.result.l2], ["Touchdown", "B. Purdy \u2192 M. Evans \u2192 D. Samuel \u00b7 82 yds"]);
+  assert.deepEqual([x.result.l1, x.result.l2], ["Touchdown", "Purdy \u2192 Evans \u2192 Samuel \u00b7 82 yds"]);
   const y = play({ text: "B.Purdy pass short left to M.Evans to MIN 20 for 2 yards. Lateral to D.Samuel to MIN 27 for 7 yards (K.Kirk).", start: at("16", 1, 10, 18), end: at("16", 2, 1, 27), awayScore: 0, homeScore: 0, statYardage: 2 });
   assert.equal(y.result.l1, "Pass +9");
 });

@@ -262,7 +262,8 @@ export function compile(p, game) {
       c.actor("lat", off.id, last(runner), back, lerp(toss.t0, toss.t1, 0.4));
       const far = Math.abs(endAt - back.yl);
       const r = c.leg(clamp(300 + far * 17, 400, 1700), spline([back, { yl: lerp(back.yl, endAt, 0.5), f: 0.32 }, { yl: endAt, f: 0.4 }]), { ease: E.lin, trail: { kind: "solid", team: off.id }, carrier: "lat" });
-      const by = `${shown(name)} \u2192 ${shown(target)} \u2192 ${shown(runner)}`;
+      // (Three of them: by surname, so the line's whole on a narrow phone.)
+      const by = [name, target, runner].map((x) => last(x)).join(" \u2192 ");
       if (td) {
         land(lerp(r.t0, r.t1, clamp(Math.abs(atkGoal - back.yl) / (far || 1), 0, 1)), atkGoal);
         c.e("flood", { t: ctx.land, team: off.id });
