@@ -2,6 +2,7 @@ import { auth } from "@/lib/auth";
 import { once } from "./request-once";
 import { pool } from "./db";
 import { HttpError } from "./http-error";
+import { holdGuest } from "./guests";
 import { heardFrom } from "./heard";
 import { notePhone } from "./phone-clock";
 import { personHere } from "./looks";
@@ -56,6 +57,8 @@ export async function requireSession(req: Request): Promise<Session> {
   // Once a request (request-once.ts): a screen's parts all carry the same cookie.
   const session = await once(`session:${req.headers.get("cookie") ?? ""}|${req.headers.get("authorization") ?? ""}`, () => auth.api.getSession({ headers: req.headers }));
   if (!session) throw new HttpError(401, "Not logged in");
+  // Somebody who's only walked into a public lobby changes nothing but what that needs (guests.ts).
+  if (!["GET", "HEAD", "OPTIONS"].includes(req.method)) await holdGuest(session.user.id, new URL(req.url).pathname);
   touchLastSeen(req, session);
   personHere();
   // Any AI asked in this request is theirs (ai-usage.ts): a site admin viewing as someone is no site admin for it.

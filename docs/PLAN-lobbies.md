@@ -193,7 +193,7 @@ points are worked out from the season's results as somebody looks, by the same e
 | `GET /api/lobbies?mine=1` | `{ lobbies: [{ id, kind, name, season, episode, at, points, place, of, go }] }`; `at`: pick, ready, waiting, done, watch. Signed in |
 | `POST /api/lobbies/join` `{ season, episode, kind, once, anyway? }` | `{ lobby, kind, seasonId, episode, already, go, made }`. `go` is where to send them |
 | `GET /api/lobbies/<id>` | A lobby, for somebody in it (404 for anybody else) |
-| `POST /api/lobbies/<id>` `{ do }` | `pick` with `picks`, `start` (their picks are as they are), `done` (they've finished it), `leave`. Answers the lobby as it now is |
+| `POST /api/lobbies/<id>` `{ do }` | `pick` with `picks`, `start` (their picks are as they are), `done` (they've finished it), `leave`. Answers the lobby as it now is. In a watch along, `here`, every 30 seconds while it's open: `{ here }`, how many are |
 
 **`once`** is 36 of 0-9 and a-f, made up by the page and kept on the phone. It deals somebody with no account their name, color and face before anything's made ("Join as Quick Rose"), and joining with the same one gives them those. It also
 makes two taps one account. Somebody in the same lobby may take that name in between, and then it's another: go by the answer.
@@ -204,8 +204,9 @@ makes two taps one account. Somebody in the same lobby may take that name in bet
 **A tile:** `{ kind, name, line, group, needs, open, playing, seats, who, you, watch, closes, yours }`.
 - `group`: watch, episode, season, own. `needs`: name or account. `open`: true or `"soon"`. They come in order, everything open first.
 - `seats`: `{ people, bots, of }`. The number to show is `people + bots` of `of`. **While there are bots that's always 5 of 10**, since one goes as each person comes; it climbs from the sixth person. (7/10 with bots in it, as drawn, can't happen.)
-- `playing`: everybody playing that kind on that episode, in every lobby, all real. From ten, show this in place of the seats.
-- `who`: everybody in the one they'd walk into, `{ name, colour, face, bot? }`, people first. Ten at most. `face` is a drawing's code for `Avatar`; a bot's draws a robot.
+  Null where there's no limit (the watch along): the number alone.
+- `playing`: everybody playing that kind on that episode, in every lobby, all real. Past ten, show this in place of the seats.
+- `who`: everybody in the one they'd walk into, `{ name, colour, face, bot? }`, people first. Ten at most. `bot` is for the lobby's own page to say, before Join; a count never comes with the word. `face` is a drawing's code for `Avatar`; a bot's draws a robot.
 - `you`: who they'd be in it, the same shape, or null with no `once` and nobody signed in. `yours`: the id of the one they're in already.
 - `watch`, on the watch along alone: `{ here, before, comments, comment }`. `comments` is how many its night had and is nearly always null: we keep an episode's for two days. `comment` is null for now: nothing here can tell which give nothing away.
 
@@ -215,6 +216,10 @@ makes two taps one account. Somebody in the same lobby may take that name in bet
 - `who`: `[{ seat, name, colour, face, bot?, you?, picked, in }]`, and once they've finished `picks`, `points` and `place`, best first. Before that nobody's picks are in any answer, nor how many picked whom.
 - `results`, only for somebody who's finished: `{ points, place, of, toCome, better, yours, out, right }`. `yours`: a row for each pick, `{ id, pick?, points, did: [{ what, points }] }`; `id` is the person's or the question's. `better`: the share they
   did better than, 0 to 100, or null (always, until part 6). `waiting`: they've finished and the results aren't in.
+
+**Taking a line down** (`src/lib/server/lines-down.ts`, migration 0547): `POST /api/lobbies/lines` `{ season, episode, line }`, `line` being the comment's id; `{ everybody }` says whether it's off everybody's feed or hidden from them alone (past
+five an episode, or one an admin has put back). Drop it from the phone as they tap. `GET /api/lobbies/lines?season=&episode=` answers `{ hidden: [ids] }`, theirs alone, to leave out. Every read of Reddit's comments leaves out the ones that are
+down for everybody, but those reads are shared at the edge, so somebody else can still be sent one for up to five minutes when they open an old episode (20 seconds on a live one). On the desk: Public lobbies, "Taken down".
 
 **A no** is `{ error, why }`, and `error` can be shown as it is. `why`: `aired` (picks have closed), `none` (not on this episode), `closed` (they've started), `ahead` (they're further back on the show: `at`, the episode they're on; `may`, whether asking
 again with `anyway: true` lets them in), `account` (a guest tried something that wants an account).

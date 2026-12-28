@@ -275,14 +275,19 @@ const PAPERWORK = /^(?:get (?:named|chosen|picked|selected|made|nominated|appoin
  * An episode's five, for the episode after `past`. By the rules and its number: who leaves; two of what's won or who ends up where; one that may or may not happen, out of the show's own results; and one to
  * nudge somebody about, on every show. Each list's taken up where the last episode's left off. Somebody left hanging goes first, in place of who leaves. `skip`: how far on in the turn to start (somebody's
  * asked for others). `book`: a game that takes the book too.
+ *
+ * `settled`: only what our results answer by themselves, for people who've nobody to ask what happened (a public lobby: server/lobby-board.ts). Nothing to nudge somebody about, then, and nothing about a
+ * moment in it: the ones a recap often leaves out, where nobody down for it isn't nobody. By the moment and never by how it turned out, so what's asked still says nothing. As many as there are, up to five.
  */
-export function fiveOf(p: Past, n: number, { skip = 0, book = false }: { skip?: number; book?: boolean } = {}): Asked[] {
+export function fiveOf(past: Past, n: number, { skip = 0, book = false, settled }: { skip?: number; book?: boolean; settled?: ReadonlySet<string> } = {}): Asked[] {
+  const p = settled ? { ...past, targets: past.targets.filter((t) => !settled.has(t.id) && !settled.has(t.teamId ?? t.id)) } : past;
   const most = 5;
   const at = n - 1 + skip * 3;
   const out: Asked[] = [];
   const put = (x: Asked | null) => {
     if (x && out.length < most && !out.some((y) => y.question === x.question || (!!y.about && y.about.m === x.about?.m))) out.push(x);
   };
+  if (p.story && settled) return out;
   if (p.story) {
     const who = p.people.filter((x) => !x.gone);
     const each = book ? 1 : 2;
@@ -303,7 +308,7 @@ export function fiveOf(p: Past, n: number, { skip = 0, book = false }: { skip?: 
   const had = () => new Set<string>(out.filter((x) => x.shape === "who").length > 1 ? ["who"] : []);
   turnOf(won, at * 2, won.length).forEach((t, i) => out.length < 3 && put(askedAs(p, t, at + i, had())));
   // The rest but one: whether something happens, by the results. Only what has here lately, near enough even that it's anybody's guess; and never two an episode, since they're what reads driest.
-  const last = most - (book ? 2 : 1);
+  const last = settled ? most : most - (book ? 2 : 1);
   const may = p.targets.map((t) => ({ ...t, does: asAFriend(t.does) })).filter(
     (t) =>
       // (Held against what happened, a thing comes round a little less than it has: MIDDLE is what comes out even. And one that takes a line to say is a scorer's, not anybody's on a couch.)
@@ -321,6 +326,12 @@ export function fiveOf(p: Past, n: number, { skip = 0, book = false }: { skip?: 
   const many = p.targets.filter((x) => x.kind === "out" || /^get votes\b/.test(x.does)).flatMap((x) => howMany(p, x) ?? []);
   for (const x of turnOf(many, at, many.length)) if (out.length < last) out.push(x);
   turnOf(won, at * 2, won.length).forEach((x, i) => out.length < last && put(askedAs(p, x, at + i + 1, had())));
+  if (settled) {
+    // A second that may or may not happen, where there's room: they read driest, so it's the last thing it's filled with, and never a third.
+    const [second] = turnOf(big.length > 1 ? big : may.filter((x) => x !== t), at + 1, 1);
+    if (t && second && second !== t) put(yesNo(`Does somebody ${second.kind === "contest" ? second.does.replace(/ the /, " a ") : second.does}?`, { m: second.id }));
+    return out;
+  }
   if (book) turnOf(BOOK, at, 1).forEach((q) => put(yesNo(q, null)));
   // And always one to nudge somebody about: more of them where the results have too little to go on.
   turnOf(PEOPLE, at, PEOPLE.length).filter((q) => !SAME.some((is) => is.test(q) && out.some((x) => is.test(x.question)))).slice(0, 1).forEach((q) => put(yesNo(q, null)));

@@ -91,7 +91,7 @@ const SCORING = ["showFormat", "showFormatData", "rulebook", "leagueRulesetData"
 const kept = new Map<string, { version: string; rows: DecisionFact[] }>();
 
 /** A season's accepted results, only what applying one reads; again from memory while nothing about them has changed. */
-async function acceptedResults(seasonId: string): Promise<DecisionFact[]> {
+export async function acceptedResults(seasonId: string): Promise<DecisionFact[]> {
   const { rows: v } = await pool.query(
     `SELECT count(*)::int AS n,
             md5(string_agg(concat_ws('|', episode_number, kind, castaway_name, method, event_type, jury_votes, units, applied::text, decided_at), ',' ORDER BY id)) AS print

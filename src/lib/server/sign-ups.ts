@@ -7,6 +7,8 @@ import { pool } from "./pool";
 //
 //   accounts   ten an hour and twenty-five a day from one connection, however they're made: a houseful, or a party on one Wi-Fi, and not a program. Past MADE_A_DAY in a day from anywhere, a new
 //              one waits for a site admin as it did before the doors opened, and an invite still lets it straight in
+//   guests     somebody who's walked into a public lobby (show-lobbies.ts) has an account they never asked for. As many from one connection as real ones may be, in a count of their own, and they're no part of
+//              the day's hundred: a busy night in the lobbies mustn't shut the door on somebody who's come to stay
 //   letters    Resend gives a hundred a day and 3,000 a month. "Confirm your email" may have thirty of a day and the admins' own ten, so a forgotten password always has the most of them.
 //              Three a day to any one address, whoever asks, twelve from one connection, six for one account: nobody's inbox is filled from here
 
@@ -14,11 +16,13 @@ const DAY = 86_400_000;
 interface Counts {
   hour: Made;
   day: Made;
+  guestHour: Made;
+  guestDay: Made;
   to: Made;
   from: Made;
   reset: Made;
 }
-const at = ((globalThis as { gysSignUps?: Counts }).gysSignUps ??= { hour: new Made(10), day: new Made(25, DAY), to: new Made(3, DAY), from: new Made(12, DAY), reset: new Made(5, DAY) });
+const at = ((globalThis as { gysSignUps?: Counts }).gysSignUps ??= { hour: new Made(10), day: new Made(25, DAY), guestHour: new Made(10), guestDay: new Made(25, DAY), to: new Made(3, DAY), from: new Made(12, DAY), reset: new Made(5, DAY) });
 
 export const LOTS_FROM_HERE = "That’s a lot of new people from one place. Try again in an hour, or sign in.";
 export const LOTS_TODAY = "That’s a lot of new people from one place. Try again tomorrow, or sign in.";
@@ -30,6 +34,16 @@ export function countMade(from: string): void {
   at.day.one(from);
 }
 
+/** The same of a lobby's guest. */
+export const LOTS_OF_GUESTS = "That’s a lot of new people from one place. Try again in a while, or sign in.";
+export const mayGuest = (from: string): string | null => (at.guestDay.may(from) && at.guestHour.may(from) ? null : LOTS_OF_GUESTS);
+export function countGuest(from: string): void {
+  at.guestHour.one(from);
+  at.guestDay.one(from);
+}
+/** SQL: account `u` was made by walking into a public lobby. */
+export const FROM_LOBBY = (u: string) => `EXISTS (SELECT 1 FROM new_accounts lobby_ WHERE lobby_.user_id = ${u}.id AND lobby_.way = 'lobby')`;
+
 /** So many new accounts in a day are let in as they're made, from anywhere at all: past it they wait, and an admin's been told (new-accounts.ts). */
 export const MADE_A_DAY = 100;
 
@@ -37,7 +51,7 @@ export const MADE_A_DAY = 100;
 export async function openNow(): Promise<boolean> {
   try {
     const { rows } = await pool.query<{ value: unknown; made: number }>(
-      `SELECT (SELECT value FROM app_settings WHERE key = 'signups') AS value, (SELECT count(*)::int FROM "user" WHERE "createdAt" > now() - interval '1 day') AS made`
+      `SELECT (SELECT value FROM app_settings WHERE key = 'signups') AS value, (SELECT count(*)::int FROM "user" u WHERE u."createdAt" > now() - interval '1 day' AND NOT ${FROM_LOBBY("u")}) AS made`
     );
     return signupModeOf(rows[0].value) === "open" && rows[0].made < MADE_A_DAY;
   } catch {

@@ -9,6 +9,7 @@ import { sweepArt, type ArtSweep } from "./show-art";
 import { pruneSportsCache } from "./sports/cache";
 import { pruneLetters } from "./letters";
 import { finishGone } from "./gone";
+import { pruneLobbies } from "./guests";
 import { pruneSignIns, pruneSteps } from "./visits";
 import { refreshSportsEvents } from "./sports/matchup";
 import { linkSportSeasons } from "./sports/season";
@@ -408,6 +409,12 @@ export async function refreshListings(base: string, opts: { now?: Date; force?: 
     await pruneLetters();
   } catch (e) {
     note("visits", e);
+  }
+  // Public lobbies nobody's come back to, and the guests who didn't (guests.ts).
+  try {
+    await pruneLobbies();
+  } catch (e) {
+    note("lobbies", e);
   }
   // Reddit's comments kept for whoever watches later, past their two days (reddit.ts).
   try {
