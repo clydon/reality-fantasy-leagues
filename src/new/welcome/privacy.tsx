@@ -19,7 +19,7 @@ export const CONTACT = "hello@gameyourshow.com";
 export const CHANGED = "December 27, 2026";
 /** What branch `who-they-are` brings, all in one release: roughly where somebody is, what their phone's set to and how they first got here, seen by whoever runs the site; and a sign-in no longer
  *  keeping the internet address. False, and the page says what was so before it: it's only ever put up with that release, or as false. */
-const WHO_THEY_ARE = true;
+const WHO_THEY_ARE: boolean = false;
 
 const Write = () => (
   <a href={`mailto:${CONTACT}`} className="font-semibold text-foreground underline underline-offset-[3px] [overflow-wrap:anywhere]">
