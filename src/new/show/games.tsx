@@ -7,10 +7,11 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { Archive, BookOpen, ChevronRight, Plus, RotateCcw } from "lucide-react";
 import { airTime, lockTime } from "../clock";
-import { backstage, gamesApi, useAfterReveal, useCouchOthers, useHowItWorks, useSeasonDraft, useSeasonPolls, useSeasonWaivers, useStartOptions, type DraftGame, type GameView, type TableRow } from "../data";
+import { useFill, backstage, gamesApi, useAfterReveal, useCouchOthers, useHowItWorks, useSeasonDraft, useSeasonPolls, useSeasonWaivers, useStartOptions, type DraftGame, type GameView, type TableRow } from "../data";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
 import { openStartGame } from "../couch/start-game";
+import { GameComing } from "./getting-ready";
 import { toast } from "../ui/toast";
 import { spanName } from "@/lib/game/spans";
 import { gameColour, GAME_STYLE, isGameName, ordinal, ownName } from "../games";
@@ -711,6 +712,11 @@ export function PlayIt({ show }: { show: ShowData }) {
   const name = (h?.show.name ?? "This show").replace(/\s*\([^)]*\)\s*$/, "").replace(/^The /, "");
   const label = `${name}${seasonTail(h)}`;
   const watchers = (show.people ?? []).filter((p) => p.watching).length;
+  // Being made one by itself (Getting it ready), or about to be as its page opens: that's what's said, never a button to do it by hand.
+  const filling = show.ready || show.readOnly ? null : (h?.filling ?? null);
+  const f = useFill(h?.seasonId ?? null, !!filling).data;
+  if (f && (f.status === "going" || (f.status === "stuck" && !f.needsLook))) return <GameComing f={f} />;
+  if ((filling === "going" && !f) || (filling === "missing" && show.following)) return <div aria-busy className="mx-4 mt-4 h-72 animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" />;
   const button = "nd-press mt-3 flex h-[52px] items-center justify-center rounded-[3px] bg-plate-foreground/[.14] px-4 text-row font-bold text-plate-foreground";
   return (
     <div data-play-it={show.ready ? "play" : "make"} className="mx-4 mt-[26px] rounded-[4px] bg-plate p-4 text-plate-foreground shadow-plate">
