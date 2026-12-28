@@ -10,7 +10,7 @@ import { paths, safeNext, START_STEPS } from "../routes";
 import { Wordmark } from "../ui/bars";
 import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
-import { authError, Field, GoogleButton, OrLine } from "./account";
+import { authError, Field, GoogleButton, OrLine, PrivacyLink } from "./account";
 import { NobodyHere } from "../party/left-word";
 import { AskForLink } from "./password";
 import { PasswordField } from "./password-field";
@@ -152,6 +152,7 @@ export function SignInScreen({ way, next, error, forgot: asking = false }: { way
               Start free
             </NavLink>
           </p>
+          <PrivacyLink />
         </div>
       )}
       <ForgotSheet open={forgot} onOpenChange={setForgot} reset={way.reset} typed={isEmailTyped(identifier) ? identifier.trim() : null} />

@@ -142,6 +142,7 @@ async function couchWorld(pool) {
       ["first run, an account", "nobody", "/start/2"],
       ["an invite", "nobody", `/join/${code}`],
       ["about", "nobody", "/about"],
+      ["privacy", "nobody", "/privacy"],
       ["terms", "nobody", "/terms"],
       ["home", "alex", "/home"],
       ["home, Add a show", "alex", "/home", async (pg) => { await pg.evaluate(() => document.querySelector("[data-add-show-poster]").click()); await pg.waitForTimeout(1200); }],

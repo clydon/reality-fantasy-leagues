@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-// The pages somebody can read without an account, for a search engine to come to: the front page, the party game and About. Everything else asks you to sign in, or is
+// The pages somebody can read without an account, for a search engine to come to: the front page, the party game, About and Privacy. Everything else asks you to sign in, or is
 // somebody's own (an invitation, a room's four letters) and says it isn't to be listed. Terms joins them once it's written (app/(new)/terms: it's a stand-in, and says
 // noindex). `changed` is the day what the page says last changed, put right by hand with it: a search engine that finds the date true comes back by it, and one that's
 // always today is a date it learns to ignore.
@@ -8,6 +8,7 @@ const PAGES = [
   { at: "/", changed: "2026-12-26" },
   { at: "/play", changed: "2026-12-26" },
   { at: "/about", changed: "2026-12-26" },
+  { at: "/privacy", changed: "2026-12-27" },
 ];
 
 export default function sitemap(): MetadataRoute.Sitemap {

@@ -70,12 +70,13 @@ function PlayOnYourOwn({ home }: { home: Home }) {
 }
 
 /** The page's foot, said quietly (the user, 2026-12-24: "a subtle small text footer ... so I can show people"): the front page, which answers anybody at
- *  its own address, signed in or not; what this is; the terms. */
+ *  its own address, signed in or not; what this is; what's kept about you; the terms. */
 const Foot = () => (
   <footer data-foot className="mt-12 flex justify-center gap-2 text-detail text-muted-foreground">
     {/* A plain link: the front page is a file of its own (src/lib/server/front.ts), so a whole load. */}
     <a href={paths.welcome} className="nd-press flex min-h-11 items-center px-2.5">Game Your Show</a>
     <NavLink href={paths.about} className="nd-press flex min-h-11 items-center px-2.5">About</NavLink>
+    <NavLink href={paths.privacy} className="nd-press flex min-h-11 items-center px-2.5">Privacy</NavLink>
     <NavLink href={paths.terms} className="nd-press flex min-h-11 items-center px-2.5">Terms</NavLink>
   </footer>
 );

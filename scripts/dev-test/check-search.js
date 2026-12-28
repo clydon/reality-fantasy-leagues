@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other scripts */
-// Dev-only: what a search engine may list of the site, asked as Googlebot asks. The front page, the party game and About have to be there to be found, each with
+// Dev-only: what a search engine may list of the site, asked as Googlebot asks. The front page, the party game, About and Privacy have to be there to be found, each with
 // words of its own, joined to one another and in the sitemap; and no address with somebody's code in it ever can be. It only reads: no sign-in, nothing changed,
 // and the codes it asks for are made up. (It runs none of a page's code, so a room is never asked about.)
 //
@@ -17,9 +17,10 @@ const AS = "Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKi
 
 /** To be found, and what each has to lead to in plain links. */
 const FOUND = [
-  { at: "/", to: ["/play", "/about"] },
-  { at: "/play", to: ["/", "/about"] },
+  { at: "/", to: ["/play", "/about", "/privacy"] },
+  { at: "/play", to: ["/", "/about", "/privacy"] },
   { at: "/about", to: ["/"] },
+  { at: "/privacy", to: ["/"] },
 ];
 /** Never: somebody's code, letters or way into an account, or a page that's only a sign-in. */
 const HIDDEN = [
@@ -100,7 +101,7 @@ async function ask(site, at) {
     ok(t.length >= 10 && t.length <= 60 && /Game Your Show/.test(t) && d.length >= 50 && d.length <= 165, "a title and a line a search shows whole", [t.length, d.length]);
     ok((p.html.match(/<h1[\s>]/g) ?? []).length === 1, "one heading");
     ok(to.every((x) => p.links.includes(x)), `a plain link to ${to.join(" and ")}`, p.links);
-    if (at !== "/about") {
+    if (at !== "/about" && at !== "/privacy") {
       const pic = new URL(p.meta("og:image") ?? "/none", LIVE);
       const r = await fetch(new URL(pic.pathname + pic.search, site));
       ok(r.ok && /^image\//.test(r.headers.get("content-type") ?? "") && p.meta("og:title") && p.meta("og:description"), "a link to it has words and a picture, and the picture's there", [r.status, pic.pathname]);

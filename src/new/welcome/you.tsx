@@ -14,7 +14,7 @@ import { FacePage } from "../face-maker/page";
 import { useAction } from "../ui/busy";
 import { faceUri } from "../ui/face-art";
 import { Btn } from "../ui/parts";
-import { authError, Field, GoogleButton, OrLine } from "./account";
+import { authError, Field, GoogleButton, OrLine, PrivacyLink } from "./account";
 import { EmailField, useEmail } from "./email-field";
 import { NewPasswordField, useNewPassword } from "./password-field";
 import { useUsername, UsernameField } from "./username-field";
@@ -209,6 +209,7 @@ export function WhoForm({ way, back, signIn, problem: first = null, cta = "Thatâ
             Sign in
           </a>
         </p>
+        <PrivacyLink />
       </div>
     );
   return (
@@ -264,7 +265,10 @@ export function WhoForm({ way, back, signIn, problem: first = null, cta = "Thatâ
           </a>
         </p>
       )}
+      {/* Under the button; where that's held at the foot of the screen, over it, so it isn't behind it. */}
+      {!way.me && foot && <PrivacyLink />}
       {foot ? foot(button) : button}
+      {!way.me && !foot && <PrivacyLink />}
     </form>
   );
 }

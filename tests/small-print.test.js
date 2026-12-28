@@ -40,3 +40,29 @@ test("no promise the site can't keep, no apology, nobody's own address", () => {
   assert.doesNotMatch(words, /free forever|always free|\bbeta\b|\bsorry\b/i);
   assert.ok(SMALL.address === null || /@gameyourshow\.com$/.test(SMALL.address));
 });
+
+// Privacy (welcome/privacy.tsx): every sentence has to stay so, and some of them are numbers and names kept somewhere else.
+const PRIVACY = src("new/welcome/privacy.tsx");
+
+test("Privacy says what the code does: how long, which companies, and one address", () => {
+  const root = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
+  // Thirty days of pages, and of the server's own notes.
+  assert.match(root("src/lib/server/visits.ts"), /KEEP_DAYS = 30;/);
+  assert.match(root("scripts/server/setup.sh"), /MaxRetentionSec=30day/);
+  assert.match(PRIVACY, /back 30 days/);
+  assert.match(PRIVACY, /go after 30 days/);
+  // Two weeks of what's reported in a lobby; a room's gone the night it's played.
+  assert.match(root("rooms/src/lobbies.ts"), /REPORTS_KEPT = 14 \* 86_400_000/);
+  assert.match(root("rooms/src/room.ts"), /LIVES_MS = \{ live: 7 \* 3_600_000, back: 2\.5 \* 3_600_000 \}/);
+  for (const who of ["Oracle", "Neon", "Cloudflare", "GitHub", "Resend", "Google", "Apple", "OpenAI", "Anthropic", "KLIPY", "TMDB", "TVmaze", "ESPN", "Reddit"]) assert.ok(PRIVACY.includes(who), who);
+  // Google's asked for who they are, and nothing's been added to that.
+  assert.doesNotMatch(root("src/lib/auth.ts"), /scopes?:/);
+  assert.deepEqual([...new Set(PRIVACY.match(/[\w.]+@[\w.]+\.\w+/g))].map((x) => /@gameyourshow\.com$/.test(x)), [true]);
+});
+
+test("Privacy's date is the sitemap's, and every foot leads to it", () => {
+  const day = /CHANGED = "([^"]+)"/.exec(PRIVACY)[1];
+  const at = /at: "\/privacy", changed: "([^"]+)"/.exec(src("app/sitemap.ts"))[1];
+  assert.equal(new Date(`${day} UTC`).toISOString().slice(0, 10), at);
+  for (const f of ["front2/kit/doors.html", "new/hub/channels/under.tsx", "play/door.tsx", "new/welcome/landing.tsx", "new/welcome/sign-in.tsx", "new/welcome/you.tsx", "new/welcome/letters-door.tsx"]) assert.match(src(f), /\/privacy|paths\.privacy|<PrivacyLink \/>/, f);
+});

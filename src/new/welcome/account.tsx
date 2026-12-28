@@ -38,6 +38,15 @@ export function GoogleButton({ callbackURL, newUserCallbackURL, errorCallbackURL
   );
 }
 
+/** What's kept about whoever's about to make an account or sign in, small and under the buttons. A new tab, so what they've typed is still here when they're done reading. */
+export const PrivacyLink = () => (
+  <p className="text-center">
+    <a href="/privacy" target="_blank" data-privacy-link className="inline-flex min-h-11 items-center px-3 type-small text-muted-foreground underline underline-offset-[3px]">
+      Privacy
+    </a>
+  </p>
+);
+
 /** "or use email" between the provider and the form. */
 export function OrLine({ children = "or use email" }: { children?: ReactNode }) {
   return (
