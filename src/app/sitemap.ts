@@ -8,7 +8,7 @@ const PAGES = [
   { at: "/", changed: "2026-12-26" },
   { at: "/play", changed: "2026-12-26" },
   { at: "/about", changed: "2026-12-26" },
-  { at: "/privacy", changed: "2026-12-27" },
+  { at: "/privacy", changed: "2026-12-28" },
 ];
 
 export default function sitemap(): MetadataRoute.Sitemap {
