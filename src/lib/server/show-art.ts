@@ -1,4 +1,5 @@
 import { castOrder } from "@/lib/game/cast-order.js";
+import { bareName } from "@/lib/game/show-asked.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { PoolClient } from "pg";
 import { after } from "next/server";
@@ -116,10 +117,11 @@ interface ShowRow {
 
 async function showRow(showId: string): Promise<ShowRow | null> {
   const { rows } = await pool.query(
-    `SELECT id, name, kind, tmdb_id, tvmaze_id, listing->>'country' AS country, art_by_hand, art_off FROM shows WHERE id = $1`,
+    `SELECT id, name, listing, kind, tmdb_id, tvmaze_id, listing->>'country' AS country, art_by_hand, art_off FROM shows WHERE id = $1`,
     [showId]
   );
-  return rows[0] ?? null;
+  // (By what it goes by there: "The Traitors", where here it says its country too.)
+  return rows[0] ? { ...rows[0], name: bareName(rows[0]) } : null;
 }
 
 interface TmdbTvHit {

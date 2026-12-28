@@ -149,3 +149,22 @@ test("a new show's slug", () => {
   assert.equal(L.slugOf("Law & Order: SVU"), "law-and-order-svu");
   assert.equal(L.slugOf("!!!"), "show");
 });
+
+test("two shows by one name are told apart by the one that isn't American saying its country", () => {
+  const show = (id, name, country, listed = name) => ({ id, name, listing: country ? { name: listed, country } : null });
+  const us = show("us", "The Traitors", "US");
+  const au = show("au", "The Traitors", "AU");
+  const add = (name, country, here) => L.toldApart({ name, country }, here);
+  assert.deepEqual(add("The Traitors", "AU", [us]), { name: "The Traitors Australia", rename: [] });
+  assert.deepEqual(add("The Traitors", "GB", [us]), { name: "The Traitors UK", rename: [] });
+  assert.deepEqual(add("The Traitors", "US", [au]), { name: "The Traitors", rename: [{ id: "au", name: "The Traitors Australia" }] }, "the American one comes second");
+  assert.deepEqual(add("The Traitors", "GB", [au]), { name: "The Traitors UK", rename: [{ id: "au", name: "The Traitors Australia" }] }, "neither's American: both say");
+  assert.deepEqual(add("The Traitors", "GB", [show("ie", "The Traitors Ireland", "IE", "The Traitors")]).name, "The Traitors UK", "one that's been told apart already is still by that name");
+  assert.deepEqual(add("The Traitors", "AU", []), { name: "The Traitors", rename: [] }, "by itself it says nothing");
+  assert.deepEqual(add("Survivor", "AU", [us]), { name: "Survivor", rename: [] });
+  assert.deepEqual(add("The Traitors", "US", [show("mine", "Traitors Down Under", "AU", "The Traitors")]).rename, [], "a name somebody gave it stays");
+  assert.deepEqual(add("The Traitors", "US", [show("old", "The Traitors", null)]), { name: "The Traitors", rename: [] }, "no country said is American");
+  // And it's still that listing's show, whatever the country.
+  for (const c of ["AU", "GB", "IE", "NZ"]) assert.equal(L.sameShow(add("The Traitors", c, [us]).name, { name: "The Traitors", country: c }), true, c);
+  assert.equal(L.sameShow("The Traitors Australia", { name: "The Traitors", country: "US" }), false);
+});
