@@ -49,8 +49,12 @@ test("Privacy says what the code does: how long, which companies, and one addres
   // Thirty days of pages, and of the server's own notes.
   assert.match(root("src/lib/server/visits.ts"), /KEEP_DAYS = 30;/);
   assert.match(root("scripts/server/setup.sh"), /MaxRetentionSec=30day/);
-  assert.match(PRIVACY, /back 30 days/);
-  assert.match(PRIVACY, /go after 30 days/);
+  assert.match(PRIVACY, /your type of device, kept for 30 days/);
+  assert.match(PRIVACY, /page requested and browser, kept for 30 days/);
+  // What it says of a password is what it's kept by, and Google's tokens too.
+  assert.match(PRIVACY, /hashed with scrypt/);
+  assert.match(root("node_modules/@better-auth/utils/dist/password.node.mjs"), /from .node:crypto./);
+  assert.match(root("src/lib/auth.ts"), /encryptOAuthTokens: true/);
   // Two weeks of what's reported in a lobby; a room's gone the night it's played.
   assert.match(root("rooms/src/lobbies.ts"), /REPORTS_KEPT = 14 \* 86_400_000/);
   assert.match(root("rooms/src/room.ts"), /LIVES_MS = \{ live: 7 \* 3_600_000, back: 2\.5 \* 3_600_000 \}/);

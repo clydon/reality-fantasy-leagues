@@ -3,8 +3,8 @@ import { Wordmark } from "@/new/ui/bars";
 import { Privacy } from "@/new/welcome/privacy";
 
 export const metadata: Metadata = {
-  title: "Privacy",
-  description: "What Game Your Show keeps about you, who can see it, who helps us run it, and how to have your account deleted.",
+  title: "Privacy Policy",
+  description: "How Game Your Show collects, uses, shares and retains personal information, and how to delete your account.",
   alternates: { canonical: "/privacy" },
 };
 
@@ -16,7 +16,7 @@ export default function PrivacyPage() {
       <a href="/" aria-label="Game Your Show" className="nd-press inline-flex min-h-[52px] origin-left scale-[.86] items-center">
         <Wordmark />
       </a>
-      <h1 className="type-title mb-3 mt-6 text-balance">Your privacy, in plain words</h1>
+      <h1 className="type-title mb-3 mt-6 text-balance">Privacy Policy</h1>
       <Privacy />
     </main>
   );

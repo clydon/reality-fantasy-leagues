@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Part } from "./about";
 
 // Privacy (/privacy, open to anyone): what's kept about somebody, who sees it, where it goes and how to have it gone. Google asks for a page like it before its sign-in's for everybody, and the
-// people who play here should have one anyway. Short, plain, and nobody's lawyer.
+// people who play here should have one anyway. Brief and professional, in the terms a reader of one expects (the user, 2026-12-27: "Be more ... professional ... they don't need colorful language").
 //
 // Every sentence is so in the code, and has to stay so: whoever changes what one says changes it here, and CHANGED with it. Where each comes from:
 //   what's kept        the tables with a user_id (db/migrations); the password's hash is Better Auth's (lib/auth.ts)
@@ -46,142 +46,115 @@ const Pairs = ({ of }: { of: [who: string, what: ReactNode][] }) => (
   </dl>
 );
 
-const KEPT = [
-  "Your username, your face or photo, and your email if you gave one",
-  "Your password, scrambled so nobody can read it, us included",
-  "The shows and teams you follow, and how far you’ve watched",
-  "Your games, picks and points",
-  "What you write, react with and vote for, and what you say happened in an episode",
-  "Your settings, your time zone, and where to send notifications if you turn them on",
+const COLLECTED: [string, ReactNode][] = [
+  ["Account", "Username, profile picture, time zone and settings, and your email address if you provide one."],
+  ["Activity", "The shows and teams you follow, your viewing progress, games, picks, points, messages and reactions, and the episode results you submit."],
+  ["Usage", "When you visit, the pages you open, the actions you take and your type of device, kept for 30 days. Your last visit and the days you were active are kept with your account."],
+  ...(WHO_THEY_ARE
+    ? ([
+        [
+          "Location and device",
+          "Your approximate location (city, region and country), based on your IP address, and your language, time zone and device. We never request your precise location. Each visit’s record is kept for 30 days, and the most recent is kept with your account. For new accounts, we also keep the domain of the site that referred you.",
+        ],
+      ] as [string, ReactNode][])
+    : []),
+  ["Server logs", "IP address, page requested and browser, kept for 30 days."],
+  ["Sign-in sessions", WHO_THEY_ARE ? "The browser used, kept until you sign out." : "IP address and browser, kept until you sign out or your account is deleted."],
 ];
 
 const SEES: [string, ReactNode][] = [
-  ["Your couch", "Your name and face, your games and points, your picks once they lock, what you write there, what you watch and how far you’ve got. To hide what you watch, tap your picture, then Who sees what I watch."],
-  ["Somebody who’s only in one game, or one watch along, with you", "That game, or that watch along and what’s said in it. Not the rest of your couch."],
-  ["Anybody with an invite link", "The couch’s name, its games, and the names and drawn faces of the people there. Never your photo."],
-  ["Strangers, if you join something open to everybody", "In a public lobby: your name, face, answers, points and what you write. In a season’s open pool: your name and points, if you’re near the top."],
-  ["Whoever runs the site", "Anything we keep, except your password. To fix something, they can open the site as you. Each time is written down, but you aren’t told."],
+  ["Your couch", "Your name, profile picture, games, points and messages, your picks once they lock, the shows you watch and your progress. You can hide what you watch in settings."],
+  ["People in a single game or watch along with you", "That game or watch along only."],
+  ["Anyone with an invite link", "The couch’s name, its games, and its members’ names and avatars. Photos aren’t shown."],
+  ["Public lobbies and open pools", "In a lobby: your display name, avatar, answers, points and messages. In an open pool: your name and points."],
 ];
 
 const HELP: [string, ReactNode][] = [
-  ["Oracle and Neon", "The site runs on Oracle’s computers, in Virginia. What we keep is in a database at Neon, in Ohio."],
-  [
-    "Cloudflare",
-    WHO_THEY_ARE
-      ? "Runs the party game’s rooms. A small page of ours there also works out roughly where you are from your internet connection. That page writes nothing down."
-      : "Runs the party game’s rooms.",
-  ],
-  ["GitHub", "Runs the job that sends reminders, which reads the database to know who needs one."],
-  ["Resend", "Sends our emails, so it gets your email address and what the email says. It also emails whoever runs the site, with your name, when you make an account."],
-  ["Google, Apple or whoever makes your browser", "Carries notifications to your phone. They’re locked, so it can’t read them."],
+  ["Oracle Cloud", "Hosting, in the United States."],
+  ["Neon", "Database, in the United States."],
+  ["Cloudflare", WHO_THEY_ARE ? "Party game rooms, and approximate location." : "Party game rooms."],
+  ["GitHub", "Scheduled jobs, including reminders."],
+  ["Resend", "Email delivery."],
+  ["Google, Apple and other browser providers", "Delivery of push notifications. Their contents are encrypted."],
+  ["OpenAI", "Moderation of text you submit, such as names and messages. It’s sent without identifying who wrote it."],
   [
     "OpenAI and Anthropic",
-    "What you type, like names and chats, is checked for hate by OpenAI. It gets the words, not who wrote them, and says it doesn’t keep them. If you describe a game you’d like, add a moment to watch for or tell us a result’s wrong, those words go to ChatGPT or Claude. How many are on your couch and what its games are called can go too, but not your name, and never your chats.",
+    "AI features. When you describe a game, add a moment or report an incorrect result, that text is processed by ChatGPT or Claude, and may include the number of people on your couch and the names of its games. Your name and messages aren’t included.",
   ],
-  ["KLIPY", "Finds GIFs. It gets the words you search for, from us and not from you."],
-  [
-    "Where pictures and scores come from",
-    "Your phone loads many pictures straight from TMDB, TVmaze, ESPN, KLIPY, Wikimedia and other sites, and some scores from ESPN. Those sites can see your internet address, as they would if you visited them. Reddit can’t: we fetch its comments for you.",
-  ],
+  ["KLIPY", "GIF search. Search terms are sent from our servers."],
+  ["TMDB, TVmaze, ESPN, Wikimedia and other content sources", "Images and scores can load directly from these services, which receive your IP address. Reddit comments are retrieved by our servers."],
 ];
 
 export function Privacy() {
   return (
     <div data-privacy className="mx-auto max-w-[640px]">
-      <Part id="short" title="The short of it">
-        <p>We keep what your games need, and a note of when you’re here.</p>
-        <p>We don’t sell any of it. There are no ads, and no ad or tracking companies on our pages.</p>
+      <Part id="overview" title="Overview">
+        <p>Game Your Show collects the information it needs to run your account and your games. We don’t sell personal information, show ads, or use advertising or third-party trackers.</p>
+        <p>Last updated {CHANGED}.</p>
+      </Part>
+      <Part id="collected" title="Information we collect">
+        <Pairs of={COLLECTED} />
+      </Part>
+      <Part id="google" title="Google sign-in">
+        <p>If you sign in with Google, we receive your name, email address and profile picture link, and use them only to create your account and sign you in. We don’t request access to Gmail, contacts, files or any other Google data.</p>
+        <p>Our use of this information complies with the Google API Services User Data Policy.</p>
+      </Part>
+      <Part id="security" title="Security">
         <p>
-          Want your account deleted? Write to <Write />.
+          Passwords are hashed with scrypt, an industry-standard algorithm, and can’t be read by anyone, including us. Connections to the site are encrypted with TLS, and Google access tokens are encrypted in our database.
         </p>
       </Part>
-      <Part id="kept" title="What we keep">
-        <p>If you have an account:</p>
-        <List of={KEPT} />
-        <p>We keep it until your account’s deleted. A few things stay after that: they’re listed further down.</p>
-      </Part>
-      <Part id="google" title="If you sign in with Google">
-        <p>Google gives us your name, your email address and a link to your Google picture. We use them to make your account and sign you in.</p>
-        <p>It also gives us a sign-in key. We keep it locked and don’t use it for anything else. We don’t ask for your Gmail, contacts, files or anything else there, and we can’t see them.</p>
-      </Part>
-      <Part id="here" title="When you’re here">
+      <Part id="use" title="How we use it">
+        <p>We use your information to operate and secure the service, and to respond when you contact us. We email you only about your account.</p>
         <p>
-          Whoever runs the site can see a list of when you came, on what kind of phone or computer, which pages you opened, and when you did something, like save a pick. It never says what you picked or what you wrote. It goes
-          back 30 days.
-        </p>
-        {WHO_THEY_ARE && (
-          <>
-            <p>With each visit they can also see roughly where you were (town, region and country), and the language and time zone your phone is set to. That goes after 30 days too.</p>
-            <p>
-              The newest of those stays with your account until it’s deleted. So does what you’re on, like an Android phone with Chrome, and whether you’ve installed the app. For new accounts, so does the name of the site you
-              first came from, like google.com, but never which page or what you searched for.
-            </p>
-            <p>Where you are is a guess from your internet connection, often a town or two out. We never ask for your phone’s own location.</p>
-          </>
-        )}
-        <p>Whoever runs the site is told when you make an account, and gets a notification when you come by.</p>
-        <p>We also keep the last time you came and which days you were here, until your account’s deleted. Each day is a point for you on your couch.</p>
-        <p>
-          Like most websites, our server notes each visit, account or not: your internet address, the page and your browser. That’s to keep the site running and stop trouble, and those notes go after 30 days.{" "}
-          {WHO_THEY_ARE
-            ? "We don’t write that address down anywhere else, except scrambled, in the party game (below)."
-            : "When you sign in, we keep that address and browser until you sign out or your account’s deleted."}
+          Site administrators can access account information to operate and support the service. This includes viewing the site as a user to resolve a problem, which is logged. Administrators are notified when an account is created,
+          when a member visits, and when someone joins a public lobby{WHO_THEY_ARE && ", with their approximate region"}.
         </p>
       </Part>
-      <Part id="sees" title="Who can see what">
+      <Part id="sees" title="What other people can see">
         <Pairs of={SEES} />
-        <p>Your friends can’t see your email.</p>
+        <p>Your email address is never shown to other members.</p>
       </Part>
-      <Part id="party" title="The party game">
-        <p>You don’t need an account. A room keeps everybody’s name, face, answers and messages while it’s open, and deletes them a few hours after the game.</p>
-        <p>Your phone remembers your name, your face and your last few games. If you’re signed in, or tap Keep this night, the final table goes in your account, with everybody’s names. You can take it out again.</p>
+      <Part id="party" title="Party games without an account">
+        <p>Rooms store display names, avatars, answers and messages while they’re open, and delete them within hours of the game ending. If you’re signed in or choose Keep this night, the final results are saved to your account, and you can remove them.</p>
         <p>
-          In a public lobby, if a message is reported or stopped by our filter, we keep it, with the two before it and the name, for two weeks or until the next report after that. We also keep a scrambled mark of your internet connection, so one person can’t fill a
-          lobby or come straight back after being silenced. It goes when the room does or about a day later, or with the report if there’s one.
-        </p>
-        <p>
-          Whoever runs the site gets a notification when somebody joins a public lobby, with the name they chose{WHO_THEY_ARE && " and their region, which we don’t keep"}. When friends open a room, it says only which game and how
-          many are in it.
+          If a message in a public lobby is reported or filtered, we keep it, the two messages before it and the display name for at least two weeks. To prevent abuse, we store a hashed identifier of your connection. It’s deleted with
+          the room, within about a day, or with the report.
         </p>
       </Part>
-      <Part id="help" title="Who helps us run it">
-        <p>These companies do a job for us, and get only what’s here.</p>
+      <Part id="help" title="Service providers">
         <Pairs of={HELP} />
       </Part>
-      <Part id="phone" title="On your phone">
-        <p>Our cookies are only for signing you in. Your phone also keeps copies of your pages so they open fast, your place in what you’re watching, and a few choices.</p>
-        {WHO_THEY_ARE && <p>Before you have an account, it also remembers the name of the site you came from, for a week at most. We only get that if you make an account.</p>}
-        <p>Signing out clears the copies. Clearing this site’s data in your browser clears the rest.</p>
-      </Part>
-      <Part id="yours" title="Change it, or have it deleted">
-        <p>Tap your picture to change your name, face, photo, email or password, or to turn off notifications. You can delete messages you’ve written on your couch.</p>
-        <p>We only email you about your account: to check an address is yours, to set a new password, or to say you’re in. There’s nothing to unsubscribe from.</p>
+      <Part id="phone" title="Cookies and local storage">
         <p>
-          <b className="font-semibold text-foreground">To delete your account,</b> write to <Write />, or tap your picture, then Help, then Report a problem. There’s no button for it yet, so a person does it.
+          We use cookies only to keep you signed in. The app also stores cached pages, your place in what you’re watching, and preferences on your device.{WHO_THEY_ARE && " Before you have an account, it stores the domain of the site that referred you, for up to a week."}{" "}
+          Signing out clears cached pages, and clearing this site’s data in your browser removes the rest.
         </p>
-        <p>Your name, email, password, photo, shows and visits go{WHO_THEY_ARE && ", with where you were"}, and so do games only you played. These stay:</p>
+      </Part>
+      <Part id="yours" title="Retention and deletion">
+        <p>We keep account information until the account is deleted. You can edit your profile, email address, password and notifications in settings, and delete messages you’ve posted to your couch.</p>
+        <p>
+          To delete your account, email <Write />, or use Help, then Report a problem. This removes your name, email address, password, photo, shows, visit history{WHO_THEY_ARE && ", location and device information"} and any games only
+          you played. We retain:
+        </p>
         <List
           of={[
-            "Messages you wrote to your couch, with your name on them",
-            "Your place in games you played with other people",
-            "What you said happened in an episode, without your name",
-            "Problems you reported to us, with your name",
-            "Our own record of changes made to the site and to accounts, which can have your name in it, and your email if we changed it for you",
+            "Messages you posted to a couch, with your name",
+            "Your results in games you shared with other people",
+            "Episode results you submitted, without your name",
+            "Problem reports you sent, with your name",
+            "Administrative logs, which may include your name or email address",
           ]}
         />
-        <p>We also keep copies of the database, in case something breaks and to try changes on before they go live. They’re on the computer of whoever runs the site. What you’ve deleted can still be in an older copy, and there’s no set day those go.</p>
+        <p>Deleted information may remain in database backups, which have no fixed retention period.</p>
       </Part>
       <Part id="children" title="Children">
-        <p>Game Your Show is for friends and families who watch together. Public lobbies are meant for adults, since strangers talk there. We don’t ask or check anybody’s age.</p>
-        <p>
-          If your child has an account and you’d like it deleted, write to <Write />.
-        </p>
+        <p>Game Your Show is not intended for children under 13, and public lobbies are intended for adults. If you believe a child has provided personal information, contact us and we’ll delete it.</p>
       </Part>
-      <Part id="write" title="Questions?">
+      <Part id="write" title="Changes and contact">
         <p>
-          Write to <Write />.
+          We’ll update this page and its date when our practices change. For questions or requests, email <Write />.
         </p>
-        <p>When what we do changes, this page will too, with a new date. It last changed on {CHANGED}.</p>
       </Part>
     </div>
   );
