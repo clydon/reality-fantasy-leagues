@@ -62,6 +62,9 @@ test("Privacy says what the code does: how long, what kinds of company and never
   // Two weeks of what's reported in a lobby; a room's gone the night it's played.
   assert.match(root("rooms/src/lobbies.ts"), /REPORTS_KEPT = 14 \* 86_400_000/);
   assert.match(root("rooms/src/room.ts"), /LIVES_MS = \{ live: 7 \* 3_600_000, back: 2\.5 \* 3_600_000 \}/);
+  // What a night leaves behind (rooms/src/worker.ts over(): how it was played, and nothing of who): so the page says which things go, and never that everything does.
+  assert.match(PRIVACY, /Names, avatars and messages are deleted within hours of the game ending\./);
+  assert.doesNotMatch(PRIVACY, /delete them within hours|email you only/);
   // Who helps run it, by what they do. The one company it names is Google, whose button it's about.
   const said = PRIVACY.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
   for (const kind of ["Hosting and database", "Real-time game rooms", "account emails and push notifications", "third-party AI service", "GIF search", "Images and scores"]) assert.ok(said.includes(kind), kind);

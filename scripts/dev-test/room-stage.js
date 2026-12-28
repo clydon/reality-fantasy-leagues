@@ -35,7 +35,7 @@ async function rooms({ port = 8787, sites = [], opens = 500, vars = {}, log = fa
   fs.rmSync(copy, { recursive: true, force: true });
   fs.mkdirSync(still, { recursive: true });
   // What it takes of the app's own, where it looks for it.
-  for (const f of ["faces.ts", "people.ts", "face"]) fs.cpSync(path.join(ROOT, "src", "lib", f), path.join(copy, "src", "lib", f), { recursive: true });
+  for (const f of ["lib/faces.ts", "lib/people.ts", "lib/face", "play/room/emoji.ts"]) fs.cpSync(path.join(ROOT, "src", f), path.join(copy, "src", f), { recursive: true });
   for (const f of ["src", "wrangler.jsonc", "tsconfig.json"]) fs.cpSync(path.join(ROOT, "rooms", f), path.join(still, f), { recursive: true });
   const args = [process.env.WRANGLER || path.join(ROOT, "rooms", "node_modules", "wrangler", "bin", "wrangler.js"), "dev", "--port", String(port), "--persist-to", keep, "--show-interactive-dev-session=false"];
   for (const [k, v] of Object.entries(all)) args.push("--var", `${k}:${v}`);

@@ -7,6 +7,7 @@
 // and whoever runs it calls `tick` then.
 import { alike, nameOf, pieced, textOf, works } from "./filter";
 import type { Meant } from "./meaning";
+import { tappedOf } from "./night";
 import { climb, off, topOf } from "./piles";
 import { dealtBeside, dealtFace, partsOf, shape } from "../../src/lib/faces";
 import { colourName, colourOf, isPaletteColour, SPREAD } from "../../src/lib/people";
@@ -40,6 +41,8 @@ const TOGETHER = 4;
 const LINES_KEPT = 120;
 /** Plays whose reactions are kept: as far back as the talk goes. */
 const CHEERED = 40;
+/** Emoji remembered for the night's record (night.ts), the newest of them: a hundred people's night has a few hundred. */
+const TAPS = 1_500;
 const LIVES_MS = { live: 7 * 3_600_000, back: 2.5 * 3_600_000 };
 /** Before December 2026 everybody was an animal, and a page from then may still be open on somebody's phone: it sends one, and draws these. */
 const ANIMAL = /^[a-z][a-z-]{1,24}$/;
@@ -67,6 +70,8 @@ interface Person extends Who {
   own?: true;
   /** What they're asking for of Reddit, in a private room; absent, none. Nobody else is told. */
   fans?: Want["level"];
+  /** Their phone's said to leave them out of what's kept of the night (In.apart), and that's for all of it. Nobody else is told. */
+  apart?: true;
   /** How often they've said it's half-time, or asked for another round. */
   halves?: number;
   /** How often they've changed their face in the lobby, and their name. */
@@ -149,6 +154,8 @@ export interface RoomState {
   hall?: Want;
   /** Reactions, a play each, the newest plays'. */
   cheers?: Record<string, [string, 0 | 1 | 2][]>;
+  /** The emoji people have tapped with the game on, for the night's record: the talk only goes so far back. None where nothing's kept (`keeps`). */
+  emoji?: { id: number; who: string; x: string; t: number }[];
 }
 interface Place {
   /** When it was given. */
@@ -195,6 +202,8 @@ export class Room {
   toRead: { id: number; text: string }[] = [];
   /** There's a server of ours that reads Reddit (worker.ts: it has the key). */
   fans = false;
+  /** How the night was played is kept as it closes (worker.ts KEEP_NIGHTS). */
+  keeps = false;
   private nothing = () => ({ who: new Set<string>(), calls: new Set<string>(), yet: new Map<string, Set<string>>(), lines: [] as Line[], unheard: [] as Line[], late: new Set<number>(), gone: [] as Line[], cheers: new Set<string>(), reddit: new Set<string>(), fans: [] as Reddit[], picks: null as Set<string> | null, meta: false, on: false, vote: false, asks: false, undo: false, quiz: false, ids: false, any: false, now: false });
   private news = this.nothing();
   /** Changed, and not worth writing down by itself: a public lobby's counts, and who's put their phone away. It's kept with whatever's next, and one that's
@@ -751,6 +760,8 @@ export class Room {
     if (!p) return;
     const was = p.heard;
     p.heard = now;
+    // (Before anything's made of it: somebody who's been taken out is left out like anybody. It's remembered with nothing being kept as well, for a night that's on as that's turned on.)
+    if (m.k === "apart") return p.apart ? undefined : ((p.apart = true), void this.dirty.add("people"));
     if (p.out) return m.k === "ask" ? this.askBack(c, p, now) : undefined;
     const isHost = p.id === this.s.meta.host;
     if (p.line !== "here" && m.k !== "away" && m.k !== "leave") (p.line = "here"), (p.since = now), this.tellLine(p);
@@ -759,7 +770,7 @@ export class Room {
       case "q": return this.name(p, m, now);
       case "a": return this.answer(p, m, now, was);
       case "off": return this.offed(p, m, now);
-      case "say": return this.type(c, p, m.x, now);
+      case "say": return this.type(c, p, m.x, now, m.tap === true);
       case "up": return this.climb(p, m.who, now);
       case "down": return this.getOff(p, now);
       case "away": {
@@ -1188,7 +1199,7 @@ export class Room {
     const lately = this.byOf(p).filter((l) => now - l.t < CROWD.within).length;
     return Math.min(CROWD.most, SAY_EVERY_MS * 2 ** Math.max(0, lately - CROWD.lines));
   }
-  private type(c: Conn, p: Person, raw: string, now: number) {
+  private type(c: Conn, p: Person, raw: string, now: number, tap = false) {
     if (!this.filter || p.hush || p.mute) return this.no(c, "say", "not-now", now);
     if (p.typed >= MOST.typed) return this.no(c, "say", "lots", now);
     const wait = (p.saidAt ?? -Infinity) + this.pace(p, now) - now;
@@ -1207,6 +1218,10 @@ export class Room {
     p.saidAt = now;
     p.typed++;
     const l: Line = { id: this.next(), who: p.id, text, t: now, ...(p.behind && { b: p.behind }), ...(this.s.meta.started == null && { lobby: true }) };
+    if (this.keeps && tap && !l.lobby && !bad && !p.quiet && tappedOf(text)) {
+      this.s.emoji = [...(this.s.emoji ?? []), { id: l.id, who: p.id, x: text, t: now }].slice(-TAPS);
+      this.touch("emoji");
+    }
     // On their own phone at once, whatever becomes of it. Nobody else has it till it's known what it means, where there's somebody to ask: a second at most.
     const waits = this.reads && !bad && !p.quiet;
     if (bad || p.quiet || waits) {
@@ -1231,6 +1246,7 @@ export class Room {
       if (!held.delete(id)) continue;
       const l = this.s.unheard?.find((x) => x.id === id);
       const p = this.person(l?.who);
+      if (!l || !p || p.quiet || p.out || m?.hate) this.untapped([id]);
       // Silenced or taken out while it was being read, and it's theirs alone.
       if (!l || !p || p.quiet || p.out) continue;
       const drop = () => (this.s.unheard = this.s.unheard!.filter((x) => x !== l));
@@ -1257,6 +1273,12 @@ export class Room {
     p.strikes = (p.strikes ?? 0) + 1;
     this.touch("people");
     if (!p.quiet && p.strikes >= TROUBLE.strikes) this.silence(p, "words", now, l);
+  }
+  /** Emoji nobody else ever had, or that were taken back, aren't in the night's record. */
+  private untapped(lines: number[]) {
+    if (!this.s.emoji?.some((x) => lines.includes(x.id))) return;
+    this.s.emoji = this.s.emoji.filter((x) => !lines.includes(x.id));
+    this.touch("emoji");
   }
   /** Everything somebody's said, heard or not. */
   private byOf = (p: Person) => [...this.s.lines, ...(this.s.unheard ?? [])].filter((l) => l.who === p.id);
@@ -1321,6 +1343,7 @@ export class Room {
     this.s.lines = this.s.lines.filter((l) => !gone.includes(l));
     this.s.unheard = [...(this.s.unheard ?? []), ...gone];
     this.news.gone.push(...gone);
+    this.untapped(gone.map((l) => l.id));
     this.touch("lines", "unheard");
   }
   /** One of three, to a play. It's one each a play, the last they tapped. */

@@ -9,7 +9,8 @@
   // LOBBIES: "yes" and /play has public lobbies, till the switch on the desk says otherwise (src/lobbies.ts). "no", and nothing here is any different.
   // HOLDS: a hundred, tried on Cloudflare itself (December 24, 2026): a question on every phone in 200 ms at most, every answer kept.
   // SITE_IP: where our own server asks from, which is where www.gameyourshow.com is (docs/HOSTING.md). It's the only one told what a link is (worker.ts `tags`); wrong, and a link's picture is /play's.
-  "vars": { "SITE_IP": "141.148.59.22", "SITES": "https://www.gameyourshow.com", "OPEN": "yes", "HOLDS": "100", "LOBBIES": "no" },
+  // KEEP_NIGHTS: "yes" and how each night was played is kept as its room closes, with nothing of who played it (src/night.ts). "no", and nothing is.
+  "vars": { "SITE_IP": "141.148.59.22", "SITES": "https://www.gameyourshow.com", "OPEN": "yes", "HOLDS": "100", "LOBBIES": "no", "KEEP_NIGHTS": "no" },
   "durable_objects": {
     "bindings": [
       { "name": "ROOMS", "class_name": "RoomObject" },

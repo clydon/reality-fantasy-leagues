@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { CircleHelp, KeyRound, LogOut, MessagesSquare, PartyPopper, Pencil, ShieldCheck, Sofa, Tv, UserPlus, Users } from "lucide-react";
+import { Armchair, CircleHelp, KeyRound, LogOut, MessagesSquare, PartyPopper, Pencil, ShieldCheck, Sofa, Tv, UserPlus, Users } from "lucide-react";
 import { logOutTo } from "@/lib/auth-client";
+import { sayFills } from "@/lib/apart";
 import { SHARE_DEFAULT } from "@/lib/sharing";
 import { profileApi, useAfterProfile, useCouchHub, useCurrentCouch, useHome, useProfile, type CouchHub } from "../data";
 import { openCouchSheet } from "../couch/couch-sheets";
@@ -63,10 +64,16 @@ export function YouScreen() {
   const mine = useMine(home);
   const inbox = useDesk<Inbox>(me.isSuperAdmin ? "/inbox" : null).data?.items.length ?? 0;
 
+  const write = async (body: Parameters<typeof profileApi.save>[0]) => {
+    const now = await profileApi.save(body);
+    // Left for the party's page on this phone, from the server's answer alone: what's drawn here can be the phone's own copy of a week ago, and an old yes would undo a no from another phone.
+    if (!me.impersonating) sayFills(now.fillsSeats);
+    await after(now);
+  };
   const save = async (body: Parameters<typeof profileApi.save>[0], said: string, undo?: Parameters<typeof profileApi.save>[0]) => {
     try {
-      await after(await profileApi.save(body));
-      toast(said, undo ? { undo: async () => void (await after(await profileApi.save(undo))) } : {});
+      await write(body);
+      toast(said, undo ? { undo: () => write(undo) } : {});
     } catch (e) {
       toast.quiet((e as Error).message);
     }
@@ -77,6 +84,7 @@ export function YouScreen() {
   const name = home?.user.name ?? me.name;
   const hide = p?.hideScores ?? true;
   const held = p?.hideSportsScores ?? true;
+  const fills = p?.fillsSeats ?? true;
   const shared = p?.sharing.on.where ?? SHARE_DEFAULT.where;
   const googleOnly = !!p && !p.account.password && p.account.google.linked;
   // Made by a name at a friend's letters (server/guest-account.ts), and nothing chosen since: out of this phone, there's no way back.
@@ -161,6 +169,16 @@ export function YouScreen() {
             </Under>
           )}
           {!solo && <ValueRow data="sees" icon={Users} title="Who sees what I watch" value={!p ? "…" : shared ? (couches.length > 1 ? "Your couches" : "Your couch") : "Nobody"} onClick={() => page.sees.show()} />}
+          {/* Here and not on that page: whoever's on no couch has none, and plays in public games like anybody. This phone's told as it's changed, for a party that's on now (lib/apart.ts). */}
+          <ToggleRow
+            data="fills-seats"
+            icon={Armchair}
+            title={<span className="block text-balance">Let my picks fill seats in public games</span>}
+            line="Never your name."
+            on={fills}
+            disabled={!p}
+            onChange={(on) => void save({ fillsSeats: on }, on ? "Your picks can fill seats" : "Your picks won't fill seats", { fillsSeats: !on })}
+          />
         </Rows>
 
         <Rows data="yours">

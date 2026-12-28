@@ -14,7 +14,7 @@ import { hereOf, keepNight, MOST_BYTES, nightOf, ownPage } from "@/lib/server/ni
 // played with nobody signed in, and somebody has tapped Keep this night. With an account it's theirs; with none, { make: { name, face, colour }, once } makes
 // one of the name they're playing under, as a couch's letters do (server/guest-account.ts), and the answer signs this phone in.
 //
-// Answers { id, here, made }: `here` is who they are, for the phone to write down.
+// Answers { id, here, fills, made }: `here` is who they are, and `fills` whether their picks may fill a seat (server/fills-seats.ts), for the phone to write down.
 
 /** Accounts just made, by what the phone said with the tap: the same tap again (its answer never came; two tabs) is the same account. */
 const making = ((globalThis as { gysNightsMade?: Map<string, Promise<{ userId: string; cookies: string[] }>> }).gysNightsMade ??= new Map());
@@ -41,7 +41,7 @@ export const POST = apiRoute(async (req) => {
     if (isImpersonating(session)) throw new HttpError(403, "Acting as them: their nights are theirs");
     const { user } = await requireSession(req);
     if (whose ? whose !== user.id : body.tap !== true) throw new HttpError(409, "Somebody else is signed in here", { why: "other" });
-    return NextResponse.json({ id: await keepNight(user.id, night), here: await hereOf(user), made: false });
+    return NextResponse.json({ id: await keepNight(user.id, night), ...(await hereOf(user)), made: false });
   }
   const make = body.make && typeof body.make === "object" ? (body.make as { name?: unknown; face?: unknown; colour?: unknown }) : null;
   if (whose || body.tap !== true || !make) throw new HttpError(401, "Not logged in");
@@ -64,7 +64,7 @@ export const POST = apiRoute(async (req) => {
   const { userId, cookies } = await one;
   const id = await keepNight(userId, night);
   const { rows } = await pool.query(`SELECT id, name, username FROM "user" WHERE id = $1`, [userId]);
-  const res = NextResponse.json({ id, here: await hereOf(rows[0]), made: true });
+  const res = NextResponse.json({ id, ...(await hereOf(rows[0])), made: true });
   for (const c of cookies) res.headers.append("set-cookie", c);
   return res;
 });

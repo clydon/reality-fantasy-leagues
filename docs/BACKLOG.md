@@ -5199,7 +5199,8 @@ Kept here so their numbers still lead somewhere.
   in the middle of a room and somebody real wins most nights. Measure it: over a season's games, bots finish first no more often than a person would.
 - **Say it plainly** in the small print (how you answer, never who you are or what you say, teaches the bots), for private parties too, before any of it is kept.
 - The cheap first step is the keeping: the sooner a night leaves its nameless record, the sooner there's something to learn from. Till there's enough, today's bots stay.
-- Where: `rooms/src/room.ts` (a night's answers are in its memory till it closes), `src/play/computers.ts` (today's bots).
+- **The keeping's built** (2026-12-28, branch `nights-kept`), switched off: PLAN-guests.md, "A record of a night". What's left is the seats and the bots that use it.
+- Where: `rooms/src/night.ts` (what's kept), `src/lib/server/nights-played.ts` (read back, and how each question ended), `src/play/computers.ts` (today's bots).
 - **For the public lobbies too** (the user, 2026-12-28): seats filled with real picks out of private lobbies and couch games, nameless. PLAN-lobbies.md, "Later: seats with real picks in them", has the rules.
 
 **1030. The Games page, drawn again: what it left** (2026-12-25, branch `games-home`; docs/PLAN-play.md, "Games, drawn again"):
