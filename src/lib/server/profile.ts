@@ -60,7 +60,7 @@ export interface Profile {
   /** Cast members' and players' names covered in Reddit's comments, a tap showing each (user_settings.reddit_names_hidden, 0485); off
    *  by default. */
   redditNamesHidden: boolean;
-  /** "Let my picks fill seats in public games" (user_settings.fills_seats, 0548; fills-seats.ts): on by default. */
+  /** "Let my picks fill seats in public games" (user_settings.fills_seats, 0551; fills-seats.ts): on by default. */
   fillsSeats: boolean;
   /** "Survivor 49": the first season you played, for the me card's "since". */
   since: string | null;

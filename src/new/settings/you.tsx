@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Armchair, CircleHelp, KeyRound, LogOut, MessagesSquare, PartyPopper, Pencil, ShieldCheck, Sofa, Tv, UserPlus, Users } from "lucide-react";
 import { logOutTo } from "@/lib/auth-client";
@@ -64,18 +64,21 @@ export function YouScreen() {
   const mine = useMine(home);
   const inbox = useDesk<Inbox>(me.isSuperAdmin ? "/inbox" : null).data?.items.length ?? 0;
 
+  const write = async (body: Parameters<typeof profileApi.save>[0]) => {
+    const now = await profileApi.save(body);
+    // Left for the party's page on this phone, from the server's answer alone: what's drawn here can be the phone's own copy of a week ago, and an old yes would undo a no from another phone.
+    if (!me.impersonating) sayFills(now.fillsSeats);
+    await after(now);
+  };
   const save = async (body: Parameters<typeof profileApi.save>[0], said: string, undo?: Parameters<typeof profileApi.save>[0]) => {
     try {
-      await after(await profileApi.save(body));
-      toast(said, undo ? { undo: async () => void (await after(await profileApi.save(undo))) } : {});
+      await write(body);
+      toast(said, undo ? { undo: () => write(undo) } : {});
     } catch (e) {
       toast.quiet((e as Error).message);
     }
   };
 
-  // What the server has, whichever way it came to be so (Undo among them), left for the party's page on this phone.
-  const known = me.impersonating ? undefined : p?.fillsSeats;
-  useEffect(() => sayFills(known), [known]);
   const solo = !!home && !home.couches.length;
   const couches = home?.couches ?? [];
   const name = home?.user.name ?? me.name;

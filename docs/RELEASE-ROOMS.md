@@ -111,7 +111,7 @@ page's face away and calls everybody Quick Owl, where the new room takes both.
 
 ## Keeping how nights were played (branch `nights-kept`)
 
-Built switched off ([PLAN-guests.md](PLAN-guests.md), "A record of a night"). **Migration 0548**, in the release. The rooms and the release go up in either order: an old room takes no notice of what a new page says.
+Built switched off ([PLAN-guests.md](PLAN-guests.md), "A record of a night"). **Migration 0551**, in the release. The rooms and the release go up in either order: an old room takes no notice of what a new page says.
 
 - **To turn it on:** the release first, and a day for pages left open to go, since a page from before it can't say that somebody's to be left out. Then `"KEEP_NIGHTS": "yes"` in `rooms/wrangler.jsonc` and `npx wrangler deploy`. The privacy page has to have been changed by then.
 - **To turn it off:** "no", and deploy. What's kept stays, and can still be read; nothing's added.

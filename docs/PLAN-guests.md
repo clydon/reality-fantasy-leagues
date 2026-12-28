@@ -311,7 +311,7 @@ As a room closes, a lobby's or friends', how it was played is picked out of it (
   works that out yet.
 - **Who could still be told, and by whom:** somebody who was in the room could know a friend by how they played. So could our own server, where somebody there kept the night: `kept_nights` has everybody's name and points at the end, and a seat's points can be added up from this.
 - **Where:** a row a night in the lobbies' desk (`lobbies.ts` `night`), 500 of them, then the oldest game's is written over. It's one request and one row a night, whichever there are. A hundred people's is 25 KB, 7 packed. Read by our own server with its key: `POST /nights`, `nightsPlayed()`.
-- **To be left out:** Settings, "Let my picks fill seats in public games" (`user_settings.fills_seats`, 0548; `fillsSeats(userId)`). Off, the app leaves word on the phone (`src/lib/apart.ts`) and the phone says `apart` to its room: not why, nor that anybody's signed in, and nobody else is told.
+- **To be left out:** Settings, "Let my picks fill seats in public games" (`user_settings.fills_seats`, 0551; `fillsSeats(userId)`). Off, the app leaves word on the phone (`src/lib/apart.ts`) and the phone says `apart` to its room: not why, nor that anybody's signed in, and nobody else is told.
   It's for the whole night. It's also told to a phone the app hasn't been opened on since, as it asks for the couch line.
 - **Checks:** `tests/nights-played.test.js`; a whole real game in real rooms, its record printed and looked through: `scripts/dev-test/night-kept.js`.
 
