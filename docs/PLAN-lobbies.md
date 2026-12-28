@@ -99,6 +99,8 @@ as well. The Elimination pool has votes against them so far, What happens next? 
 **What a lobby says before you tap: "Join 7 others",** "Join 128 others" on the biggest, on a block at the right of its row. A watch along has "3 watching" with its live dot and "41 before you", or, with hardly anybody, that night's crowd,
 which is real and large: "1,204 comments from that night". Once more than ten people are playing a game of ten, over all its lobbies, the number is theirs: all real. One you're in says **You're in** in the same place.
 
+- **Two or more real people: "Join 2 people",** only them counted, with the live dot where one's in it now, and the block brighter (the user, the same evening: "If two real people join a lobby how will I know by a glance?"). "People" is never said of a bot. Such lobbies stand first on the front page and on Games. Inside, a person's seat has a name under it and a bot's hasn't.
+- **Four bots, not five** (the user: "Curious why one shows 5 and the other 4"): football's and a show's are the same, a table of five with you.
 - **No faces on it** (the user, 2026-12-28: "I don't want to show user avatars"). They're inside, in the lobby's seats. **And nothing over a game's picture.**
 - **Not "5 players":** it "could make the user think this is a 5 player game". Nor "5/10", which beside a title is a poor mark out of ten.
 - **Not that some are bots:** that isn't said up front, "as to not discourage them", as long as it's said that real people take over. They're others, and they're in it, so it isn't untrue.
