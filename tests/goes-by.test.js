@@ -176,7 +176,7 @@ test("a season is asked twice in its life, two questions each: once its cast is 
     assert.ok((await goesByNextAt()).getTime() <= Date.now(), "due now");
     assert.deepEqual(await runDueGoesBy(BUDGET), { season: s.id, stage: "cast", filled: 0 });
     assert.equal(bot.asked.length, 2);
-    assert.match(bot.asked[0], /^Search the web, then answer about the cast of ZT Survivor season 51 \(2026\)\.[\s\S]*- Rob Antonson\n- Danny Kilby\n/);
+    assert.match(bot.asked[0], /^Search the web, then answer about the cast of ZT Survivor season 51 \(2026\)\.[\s\S]*- Danny Kilby\n- Rob Antonson\n/);
     assert.deepEqual(await s.asks(), { cast: { tries: 1, done: true, filled: 0 } });
     // Nothing more until the second episode's results: the clock isn't told to come back for it.
     assert.equal(await goesByNextAt(), null);
@@ -226,7 +226,7 @@ test("a name set by hand stands for good, and so does one taken off by hand; nob
     await c.query("UPDATE season_cast SET locked_at = now() WHERE id = $1", [s.cast["Mike Pinsky"]]);
     bot.answer = () => said({ "Danny Kilby": ["Kilby", "Kilby wins."], "Thien An Nguyen": ["Thien An", "Thien An wins."], "Mike Pinsky": ["Pinsky", "Pinsky wins."], "Sharonda Cox": ["Shar", "Shar wins."], "Chris “CT” Tamburello": ["Big CT", "Big CT wins."], "Rob Antonson": ["", ""] });
     assert.equal((await runDueGoesBy(BUDGET)).filled, 1);
-    assert.deepEqual(bot.asked[0].split("\n").filter((l) => l.startsWith("- ")), ["- Sharonda Cox", "- Rob Antonson"]);
+    assert.deepEqual(bot.asked[0].split("\n").filter((l) => l.startsWith("- ")), ["- Rob Antonson", "- Sharonda Cox"]);
     assert.deepEqual(await s.goesBy(), { "Danny Kilby": "Dan", "Thien An Nguyen": null, "Mike Pinsky": null, "Sharonda Cox": "Shar", "Chris “CT” Tamburello": null, "Rob Antonson": null });
   }));
 
