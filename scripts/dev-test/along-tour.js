@@ -4,6 +4,7 @@
 //
 //   BASE=http://localhost:3081 node scripts/dev-test/along-tour.js <out dir> [--parts=game,show,story] [--at=pre,first,ask,half,big,end] [--size=412x760] [--story=<a story's season id>]
 //        [--recording=.ui-atlas/watch-along-2/nfl-401873138.json] [--threads=1ypt5lc,1ypsskb]
+//        [--show-thread=<a kept thread> --show-air=<when its episode aired>]   for `show`, where the usual one isn't kept in this copy
 //
 //   game    a real recorded game put on now (sport-live-fixture.js), once for each of --at: pre (before kickoff), first (its first minutes), ask (a break, and the call that comes with it), half (half-time coming), big (a pick six), end (its
 //           last play and after), over (final, three minutes on); alex's phone, with riley, jordan and sam on it too and talking. Alone, late, with no Reddit and with no signal are looked at on the way.
@@ -282,7 +283,7 @@ const run = (script, ...a) => {
 
 async function show() {
   if (!run("game-types-world.js", "up", "--state=mid")) return;
-  const reddit = spawn(process.execPath, [path.join(__dirname, "watch-along-world.js"), "up", "--into=43"], { env: process.env, stdio: ["ignore", "pipe", "pipe"] });
+  const reddit = spawn(process.execPath, [path.join(__dirname, "watch-along-world.js"), "up", "--into=43", ...["thread", "air"].flatMap((k) => (opt(`show-${k}`, null) ? [`--${k}=${opt(`show-${k}`)}`] : []))], { env: process.env, stdio: ["ignore", "pipe", "pipe"] });
   try {
     await new Promise((ok, no) => {
       reddit.stdout.on("data", (d) => /watch-along-world\]/.test(d) && ok());
