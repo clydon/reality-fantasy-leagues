@@ -210,6 +210,8 @@ test("what somebody's asked first: what's between its people before how the work
   assert.equal(first(with_(may("make a service or operational mistake", "a", 9), may("score a point for their team", "b", 9), may("get into a confrontation with a guest", "c", 0))), "Does somebody argue with a guest?");
   // What takes an "or" to say is asked nowhere in the five.
   for (let n = 1; n <= 12; n++) assert.ok(!fiveOf(with_(may("make a service or operational mistake")), n).some((q) => / or /.test(q.question)));
+  // Nor the same thing twice over, the show's own way and anybody's.
+  for (let n = 1; n <= 12; n++) assert.ok(fiveOf(with_(may("get told off by the captain")), n).filter((q) => /told off/.test(q.question)).length <= 1);
   // With nothing between them to go on, something anybody'd ask of people, never the dry one.
   for (let n = 1; n <= 12; n++) assert.match(first(with_(may("score a point for their team")), n), /cry|fall out|hug|told off|giggles|make up|bleeped|storm off|prank|toast/);
   // A story's the same, from its first.

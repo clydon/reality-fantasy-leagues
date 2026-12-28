@@ -264,6 +264,8 @@ const BETWEEN =
   /\b(?:argue|fight|fall out|feud|kiss|flirt|love|date|propos(?:e|al)|partner|couple|engaged|wedding|marriage|turned down|turn down|dumped|break up|cry|tears|hug|make up|storm|quit|walk out|move out|fired|sacked|told off|secret|lie|lies|betray|blindside|accuse|blame|confess|apologi[sz]e|unmask|sneak|run away|hurt|injured|shouted|trouble)\b/i;
 /** How the work's going for one of them: about people, and milder. */
 const MILD = /\b(?:criticized|criticised|praised|promoted)\b/i;
+/** The same thing twice in an episode, once by our results and once not: "told off by the captain" and "told off". */
+const SAME = [/told off/i, /fall out|argue|fight/i];
 /** Two things at once are nobody's one question: "make a service or operational mistake". */
 const TWO = / or /;
 
@@ -321,7 +323,7 @@ export function fiveOf(p: Past, n: number, { skip = 0, book = false }: { skip?: 
   turnOf(won, at * 2, won.length).forEach((x, i) => out.length < last && put(askedAs(p, x, at + i + 1, had())));
   if (book) turnOf(BOOK, at, 1).forEach((q) => put(yesNo(q, null)));
   // And always one to nudge somebody about: more of them where the results have too little to go on.
-  turnOf(PEOPLE, at, 1).forEach((q) => put(yesNo(q, null)));
+  turnOf(PEOPLE, at, PEOPLE.length).filter((q) => !SAME.some((is) => is.test(q) && out.some((x) => is.test(x.question)))).slice(0, 1).forEach((q) => put(yesNo(q, null)));
   turnOf(ANY, at * 4, ANY.length).forEach((q) => put(yesNo(q, null)));
   return out;
 }
