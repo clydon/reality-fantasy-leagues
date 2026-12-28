@@ -238,7 +238,7 @@ export interface TeamSchedule {
   /** The provider's year for the season ("2027" for the NBA's 2026-27). */
   season: number | null;
   /** Each with the season made for it alone, if one is, and its opponent's colour (the league's list's). */
-  games: (Omit<ScheduleGame, "opponent"> & { opponent: (NonNullable<ScheduleGame["opponent"]> & { color: string | null }) | null; seasonId: string | null })[];
+  games: (Omit<ScheduleGame, "opponent"> & { opponent: (NonNullable<ScheduleGame["opponent"]> & { color: string | null; alt?: string | null }) | null; seasonId: string | null })[];
   series: (Series & AddOption)[];
   next: string | null;
   /** The team's regular season (`kind` season), or with `against` their meetings (`kind` meetings), as one season to add. */
@@ -314,7 +314,7 @@ export async function teamSchedule(league: string, team: string, opts: { against
     // Each opponent with its colour from the league's list, for its mark.
     games: view.games.map((g) => ({
       ...g,
-      opponent: g.opponent ? { ...g.opponent, color: list?.teams.find((t) => t.id === g.opponent!.id)?.color ?? null } : null,
+      opponent: g.opponent ? { ...g.opponent, ...((t) => ({ color: t?.color ?? null, alt: t?.alt ?? null }))(list?.teams.find((t) => t.id === g.opponent!.id)) } : null,
       seasonId: made.get(gameKey(g.id)) ?? null,
     })),
     series: series.map((s) => ({ ...s, name: matchupName(pick(s.games), team), seasonId: made.get(seriesKey(s)) ?? null })),

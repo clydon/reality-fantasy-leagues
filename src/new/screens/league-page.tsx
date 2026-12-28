@@ -256,7 +256,7 @@ export function LeagueTabScreen({ league, tab }: { league: string; tab: LeagueTa
 
 // ---------- This week ----------
 
-export type Team = { id: string; league: string; short: string; abbreviation: string | null; color: string | null; followers: Fan[]; you: boolean };
+export type Team = { id: string; league: string; short: string; abbreviation: string | null; color: string | null; alt?: string | null; followers: Fan[]; you: boolean };
 
 /** The couch's teams in the league (yours alone, on no couch), each with who follows it. */
 export function useTableTeams(league: string): { teams: Team[]; solo: boolean; meId: string; ready: boolean } {

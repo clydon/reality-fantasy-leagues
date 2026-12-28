@@ -19,13 +19,14 @@ export interface TeamSaid {
   short: string;
   abbr: string;
   color: string | null;
+  alt?: string | null;
 }
 /** A round's teams by their short names and colours: the league's own list has both; till it's here, the name's last word on a quiet tile. */
 export function useTeamsSaid(league: string, w: Pick<CouchRound, "teams"> | null): (id: string) => TeamSaid {
   const list = useLeagueTeamList(league, !!w).data?.teams;
   return (id) => {
     const [l, t] = [list?.find((x) => x.id === id), w?.teams[id]];
-    return { id, short: l?.short ?? t?.name.trim().split(/\s+/).pop() ?? "", abbr: l?.abbreviation ?? t?.abbr ?? "", color: l?.color ?? null };
+    return { id, short: l?.short ?? t?.name.trim().split(/\s+/).pop() ?? "", abbr: l?.abbreviation ?? t?.abbr ?? "", color: l?.color ?? null, alt: l?.alt ?? null };
   };
 }
 export const matchupOf = (g: RoundGame, team: (id: string) => TeamSaid) => `${team(g.away).short} at ${team(g.home).short}`;
@@ -68,7 +69,7 @@ export function Said({ who, side, g, league, team }: { who: string; side: string
     <span role="img" data-said={came} aria-label={`${who}: ${t ? t.short : "a draw"}, ${CAME[came]}`} className="flex flex-col items-center">
       <span className="relative block">
         <span className={`block ${came === "wrong" || came === "tie" ? "opacity-45 grayscale-[.8]" : ""}`}>
-          {t ? <TeamMark abbr={t.abbr} color={t.color} size="sm" team={teamKeyOf(league, t.id)} /> : <span className="grid h-[30px] place-items-center rounded-[4px] bg-secondary px-1.5 text-badge font-bold">Draw</span>}
+          {t ? <TeamMark abbr={t.abbr} color={t.color} alt={t.alt} size="sm" team={teamKeyOf(league, t.id)} /> : <span className="grid h-[30px] place-items-center rounded-[4px] bg-secondary px-1.5 text-badge font-bold">Draw</span>}
         </span>
         {came === "right" && (
           <span className="absolute -bottom-1.5 -right-1.5 grid size-4 place-items-center rounded-full bg-good text-good-foreground ring-2 ring-card">

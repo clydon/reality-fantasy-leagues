@@ -571,7 +571,7 @@ function ScoresList({ league, lnow, step, next, onNext, byDay, today, now, filte
                           }}
                           className="nd-press grid size-11 place-items-center rounded-[4px] focus-visible:outline-2 focus-visible:outline-foreground"
                         >
-                          <TeamMark abbr={e.abbreviation} color={e.color} size="sm" team={teamKeyOf(league, e.team)} />
+                          <TeamMark abbr={e.abbreviation} color={e.color} alt={e.alt} size="sm" team={teamKeyOf(league, e.team)} />
                         </button>
                       ))}
                     </div>

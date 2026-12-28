@@ -75,6 +75,7 @@ export function sidesOf(g: { sides: { name: string; home?: true }[] }, short?: (
 export interface Mark {
   abbr: string;
   color: string | null;
+  alt?: string | null;
   short: string;
 }
 const lastWord = (name: string) => name.trim().split(/\s+/).pop() ?? name;
@@ -89,8 +90,8 @@ export function useTeamMarks(sport: SportView | null, scopeTeam: string | null =
     for (const t of sport?.pack?.teams ?? []) m.set(t.id, { abbr: lastWord(t.name).slice(0, 3).toUpperCase(), color: null, short: lastWord(t.name) });
     const d = q.data;
     if (d) {
-      m.set(d.team.id, { abbr: d.team.abbreviation ?? lastWord(d.team.name).slice(0, 3).toUpperCase(), color: d.team.color, short: d.team.short });
-      for (const g of d.games) if (g.opponent) m.set(g.opponent.id, { abbr: g.opponent.abbreviation ?? lastWord(g.opponent.name).slice(0, 3).toUpperCase(), color: g.opponent.color, short: g.opponent.short });
+      m.set(d.team.id, { abbr: d.team.abbreviation ?? lastWord(d.team.name).slice(0, 3).toUpperCase(), color: d.team.color, alt: d.team.alt, short: d.team.short });
+      for (const g of d.games) if (g.opponent) m.set(g.opponent.id, { abbr: g.opponent.abbreviation ?? lastWord(g.opponent.name).slice(0, 3).toUpperCase(), color: g.opponent.color, alt: g.opponent.alt, short: g.opponent.short });
     }
     return m;
   }, [sport, q.data]);

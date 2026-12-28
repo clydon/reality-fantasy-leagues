@@ -586,7 +586,7 @@ html[data-away] [aria-busy]:not(button, [aria-busy="false"], [data-busy], [aria-
 .fp-inner { position: absolute; left: 0; top: 0; width: 358px; height: 96px; transform-origin: 0 0; }
 .fp-inner > svg { position: absolute; inset: 0; display: block; }
 .fp-inner .fnum { font: 800 11px var(--font-archivo), system-ui, sans-serif; font-stretch: 62%; fill: #fff; fill-opacity: 0.3; }
-.fp-inner .ezt { font: 800 13px var(--font-archivo), system-ui, sans-serif; font-stretch: 62%; letter-spacing: 0.12em; }
+.fp-letters { display: block; flex: none; overflow: visible; }
 .fp-ov { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .fp-o { position: absolute; left: 0; top: 0; will-change: transform, opacity; }
 .fp-o.fp-cap-r { left: auto; right: 6px; }

@@ -13,6 +13,8 @@ import { usePickWriters, type Moment } from "./model";
 import { PickBar } from "./pick-bar";
 import { teamsClose } from "./split-bar";
 import { recordWords, teamField } from "../team-field";
+import { sportOf } from "@/lib/team-look/draw";
+import { SportMark } from "@/lib/team-look/view";
 import { HalfLogo } from "../team-half";
 import { someNamed } from "@/lib/game/people-named";
 import { startWord } from "@/lib/sports/make-game";
@@ -130,7 +132,7 @@ function Side({ t, side, league, faces, recordShown, state, mine, ball, busy, ta
       />
       {/* The team's logo, half of it, at the outer edge, fading into its colour (team-half.tsx). */}
       <span aria-hidden className={`absolute inset-x-0 top-0 overflow-hidden ${slim ? "bottom-0" : onPick ? "bottom-12" : "bottom-[52px]"}`}>
-        <HalfLogo league={league} id={t.id} abbr={t.abbreviation} edge={away ? "left" : "right"} size={slim ? 176 : onPick ? 212 : 188} faded={dim} rest={!mine && !onPick && !slim} />
+        <HalfLogo league={league} id={t.id} abbr={t.abbreviation} color={t.color} alt={t.alt} state={field} edge={away ? "left" : "right"} size={slim ? 176 : onPick ? 212 : 188} at={slim ? "66%" : "63%"} faded={dim} rest={!mine && !onPick && !slim} />
       </span>
       {rule && <span aria-hidden data-matchup-rule className={`absolute inset-x-0 top-0 z-[1] h-[3px] ${rule}`} />}
       {tab && <YourTab tab={tab} away={away} />}
@@ -201,18 +203,22 @@ export function MatchupHead({ g, league, moment, held, recordsHeld, onOpen }: { 
       <Side {...props(away, "away")} />
       <Side {...props(home, "home")} />
       <div className="pointer-events-none absolute bottom-0 left-1/2 z-[3] -translate-x-1/2 translate-y-2">
+        <OnTheSplit league={league} />
         <Middle g={g} league={league} moment={moment} held={held} />
       </div>
     </button>
   );
 }
 
+/** The sport's mark where the two halves meet, seated on the bug's top edge. */
+const OnTheSplit = ({ league }: { league: string }) => ((sport) => sport && <SportMark sport={sport} size={26} ring className="absolute -top-[17px] left-1/2 z-[1] -translate-x-1/2" />)(sportOf(league));
+
 /** The moment, in the score bug on the seam: before kickoff its day and time (a step down, condensed: the check, the time outshouted
  *  the picks), once it's on the score in the wide italic black and the clock in words, at the final "Final". Held: "Started" and its
  *  time in the kickoff's own shape (one footprint, nothing that reads as a score), never the clock or a count (decisions.md
  *  2026-11-22). */
 function Middle({ g, league, moment, held }: { g: MatchupGame; league: string; moment: Moment; held: boolean }) {
-  const frame = "bg-background px-5 py-2 shadow-[0_8px_20px_rgba(0,0,0,.45)] [clip-path:polygon(10px_0,100%_0,calc(100%-10px)_100%,0_100%)]";
+  const frame = "bg-background px-5 pb-2 pt-3 shadow-[0_8px_20px_rgba(0,0,0,.45)] [clip-path:polygon(10px_0,100%_0,calc(100%-10px)_100%,0_100%)]";
   if (moment === "pre" || held)
     return (
       <span data-matchup-when={held ? "held" : "pre"} className={`flex flex-col items-center gap-0.5 text-center ${frame}`}>
@@ -373,6 +379,7 @@ export function MatchupHero({ g, league, event, moment, held, recordsHeld, games
         <Side {...sideProps(away, "away")} onPick={canPick ? () => void pick(away.id) : null} />
         <Side {...sideProps(home, "home")} onPick={canPick ? () => void pick(home.id) : null} />
         <div className="pointer-events-none absolute left-1/2 top-[100px] z-[3] -translate-x-1/2">
+          <OnTheSplit league={league} />
           <Middle g={g} league={league} moment={moment} held={held} />
         </div>
       </div>

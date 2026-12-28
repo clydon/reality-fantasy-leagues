@@ -296,7 +296,7 @@ function Started({ open, onOpenChange, on, start, waiting }: { open: boolean; on
   const soon = useLeagueWeek(sport?.league ?? "", eastDay(today, 0), eastDay(today, 9), !!sport).games;
   const marks = useMemo(() => {
     const m = new Map<string, Mark>(marks0);
-    for (const g of soon) for (const s of g.sides) if (s.id && s.abbreviation) m.set(s.id, { abbr: s.abbreviation, color: s.color ?? null, short: s.short });
+    for (const g of soon) for (const s of g.sides) if (s.id && s.abbreviation) m.set(s.id, { abbr: s.abbreviation, color: s.color ?? null, alt: s.alt ?? null, short: s.short });
     return m;
   }, [marks0, soon]);
   const [matchId, setMatchId] = useState(start.event ?? null);

@@ -673,7 +673,7 @@ function AnswerChip({ a, league, onOpen }: { a: Answer; league: string; onOpen: 
   return (
     <button type="button" data-wa-answer={a.key} data-wa-answer-state={a.state ?? undefined} aria-label={a.aria} onClick={onOpen} className={`nd-press flex h-11 flex-none items-center gap-1 text-left ${p ? "" : "max-w-[150px]"} ${a.state === "wrong" ? "opacity-55" : ""}`}>
       {a.mark && "team" in a.mark ? (
-        <TeamMark abbr={a.mark.team.abbr} color={a.mark.team.color} size="xs" team={`team:${league}:${a.mark.team.id}`} className="!size-6" />
+        <TeamMark abbr={a.mark.team.abbr} color={a.mark.team.color} alt={a.mark.team.alt} size="xs" team={`team:${league}:${a.mark.team.id}`} className="!size-6" />
       ) : a.mark ? (
         <Face src={a.mark.photo} name={a.mark.name} aria-hidden alt="" className="size-6 flex-none rounded-full bg-secondary text-[12px]" />
       ) : null}

@@ -17,9 +17,10 @@ import { CoverProvider } from "../covers/parts";
 import { useSportWorld } from "../covers/use-world";
 import { useTableTeams } from "../screens/league-page";
 import { useMakeModel, type Draft } from "../sports/make-model";
-import { TeamMark } from "../sports/parts";
 import { useHideSports, useNow } from "../sports/scores";
 import { SeasonCallSheet } from "../sports/season-call";
+import { facing } from "@/lib/team-look/colours";
+import { TeamVersus } from "../sports/versus";
 import { teamField } from "../sports/team-field";
 import { StartFrame, StartHead } from "./frame";
 import { markOf, matchName, ordered, type MatchGame } from "./match-game";
@@ -41,12 +42,9 @@ function WhichGame({ league, games, chosen, marks, onPick }: { league: string; g
   const [open, setOpen] = useState(false);
   const row = (g: MatchGame, end: ReactNode) => (
     <>
-      <span aria-hidden className="flex flex-none gap-1">
-        {ordered(g.sides).map((s) => {
-          const m = markOf(marks, s);
-          return <TeamMark key={s.id} abbr={m.abbr} color={m.color} size="sm" team={teamKeyOf(league, s.id)} />;
-        })}
-      </span>
+      {((s) => (
+        <TeamVersus league={league} away={{ id: s[0].id, ...markOf(marks, s[0]) }} home={{ id: s[1].id, ...markOf(marks, s[1]) }} />
+      ))(ordered(g.sides))}
       <span className="min-w-0 flex-1">
         <b className="block text-row font-bold leading-tight">{matchName(g, marks)}</b>
         {g.at && <span className="mt-0.5 block text-detail font-semibold leading-tight text-muted-foreground">{lockWords(g.at)}</span>}
@@ -227,13 +225,13 @@ function Standing(p: SportWallProps & { made?: Made[]; onMade?: (k: WallKind) =>
       over={
         <>
           {p.sheets}
-          {own && mine && mark && <SeasonCallSheet open={calling} onOpenChange={setCalling} league={league} team={{ id: mine.id, short: mark.short, abbreviation: mark.abbr, color: mark.color }} record={hide ? null : record} left={left} />}
+          {own && mine && mark && <SeasonCallSheet open={calling} onOpenChange={setCalling} league={league} team={{ id: mine.id, short: mark.short, abbreviation: mark.abbr, color: mark.color, alt: mark.alt }} record={hide ? null : record} left={left} />}
         </>
       }
       foot={<WallFoot q={at.q} onQ={(q) => p.setAt({ ...at, q })} onEnter={() => {}} onSurprise={() => ((k) => k && pick(k))(dealt(`${league}:${len?.id ?? ""}`, wall.kinds))} />}
     >
       <StartHead
-        ground={<span className="absolute inset-0" style={{ background: `linear-gradient(112deg, ${teamField(teams[0]?.color, "rest")} 30%, ${teamField(teams[1]?.color, "rest", true)} 78%)` }} />}
+        ground={((t) => <span className="absolute inset-0" style={{ background: `linear-gradient(112deg, ${teamField(t[0]?.color, "rest")} 30%, ${teamField(t[1]?.color, "rest")} 78%)` }} />)(teams.length === 2 ? facing(teams[0], teams[1]) : teams)}
         kicker={curly([input.label.replace(/\s+\d{4}(-\d\d)?$/, ""), input.total === 1 ? null : cap(epOf(input, len?.id === "game" && game ? game.episode : input.from, "long"))].filter(Boolean).join(" · "))}
         title="Start a game"
         onBack={p.onBack}

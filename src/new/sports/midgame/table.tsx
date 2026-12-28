@@ -25,7 +25,7 @@ export interface TableAnswer {
   label: string;
   /** How likely, in whole percent; null where nobody's said. */
   pc: number | null;
-  team?: { id: string; abbr?: string | null; color?: string | null } | null;
+  team?: { id: string; abbr?: string | null; color?: string | null; alt?: string | null } | null;
   /** Its side's own colour, where it isn't a team's: a tribe's. */
   tint?: string | null;
   /** A player's picture. */
@@ -341,7 +341,7 @@ function Side({ a, i, p, four, tight, crowd, here, mine, open, win }: { a: Table
       </span>
       {a.team && !here.length && !four && !t && (
         <span aria-hidden className={`absolute bottom-2.5 ${flip ? "right-3" : "right-6"}`}>
-          <TeamMark abbr={a.team.abbr} color={a.team.color} size="xs" team={`team:${p.league}:${a.team.id}`} />
+          <TeamMark abbr={a.team.abbr} color={a.team.color} alt={a.team.alt} size="xs" team={`team:${p.league}:${a.team.id}`} />
         </span>
       )}
       {/* His number, once it's told, in place of how many said him. */}

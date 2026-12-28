@@ -25,7 +25,7 @@ export const headshotOf = (league: string, id: string) => `https://a.espncdn.com
 /** Whose question it is: a player's face with their side's mark at its foot, a side's mark, or both sides', overlapped. */
 export function Mark({ v, sides, league, size = 40 }: { v: CallView; sides: Side[]; league: string; size?: number }) {
   const club = sides.find((s) => s.id === v.team);
-  const mark = (s: Side, big: boolean) => <TeamMark abbr={s.abbr} color={s.color} size={big ? "sm" : "xs"} team={`team:${league}:${s.id}`} />;
+  const mark = (s: Side, big: boolean) => <TeamMark abbr={s.abbr} color={s.color} alt={s.alt} size={big ? "sm" : "xs"} team={`team:${league}:${s.id}`} />;
   if (v.person)
     return (
       <span className="relative block flex-none" style={{ width: size, height: size }} aria-hidden>
@@ -109,7 +109,7 @@ export function Pair({ v, odds, bet = null, sides, league, mine, said, onAnswer,
               style={{ clipPath: CUT[i] }}
             >
               {a.person && !crowd && <Face src={headshotOf(league, a.person)} name={a.label} alt="" aria-hidden className={`size-8 flex-none rounded-full bg-secondary text-detail ${trivia ? "max-[359px]:hidden" : ""}`} />}
-              {side && !crowd && <TeamMark abbr={side.abbr} color={side.color} size="xs" team={`team:${league}:${side.id}`} />}
+              {side && !crowd && <TeamMark abbr={side.abbr} color={side.color} alt={side.alt} size="xs" team={`team:${league}:${side.id}`} />}
               <span className="flex min-w-0 flex-1 flex-col justify-center">
                 {/* On a narrow phone how likely it is goes under the answer, which is never cut for it. */}
                 <span className={`flex items-baseline ${trivia ? "gap-x-1.5" : "flex-wrap justify-between gap-x-2"}`}>

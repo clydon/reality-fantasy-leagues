@@ -17,7 +17,7 @@ import { TeamMark } from "./parts";
 import { dayOf, useHideSports } from "./scores";
 
 /** A side as the row above draws it: its id, name, and mark's code and colour. */
-type Side = { id: string; short: string; abbreviation: string | null; color: string | null };
+type Side = { id: string; short: string; abbreviation: string | null; color: string | null; alt?: string | null };
 
 const pct = (rec: string | null) => {
   const [w, l, t] = (rec ?? "").split("-").map(Number);
@@ -111,7 +111,7 @@ function CouchRecord({ couchId, league }: { couchId: string | null; league: stri
 function Body({ m, league, away, home, shown, onShow }: { m: PickMatchup; league: string; away: Side; home: Side; shown: boolean; onShow: () => void }) {
   const [a, h] = m.sides;
   const sideOf = (id: string | null) => (id === away.id ? away : id === home.id ? home : null);
-  const mark = (s: Side | null) => (s ? <TeamMark abbr={s.abbreviation} color={s.color} size="xs" team={`team:${league}:${s.id}`} /> : null);
+  const mark = (s: Side | null) => (s ? <TeamMark abbr={s.abbreviation} color={s.color} alt={s.alt} size="xs" team={`team:${league}:${s.id}`} /> : null);
   const line = m.line;
   const fav = line && !line.even && line.favorite ? sideOf(line.favorite) : null;
   const total = line?.total != null ? `total ${line.total}` : null;
@@ -193,7 +193,7 @@ function LastFive({ a, b, league }: { a: MatchupSide; b: MatchupSide; league: st
         {r.score[0]}-{r.score[1]}
       </span>
       <span className="text-muted-foreground">{r.home ? "vs" : "at"}</span>
-      {r.opponent && <TeamMark abbr={r.opponent.abbreviation} color={r.opponent.color ?? null} size="xs" team={`team:${league}:${r.opponent.id}`} />}
+      {r.opponent && <TeamMark abbr={r.opponent.abbreviation} color={r.opponent.color ?? null} alt={r.opponent.alt} size="xs" team={`team:${league}:${r.opponent.id}`} />}
     </span>
   );
   return (
@@ -231,7 +231,7 @@ function Hurt({ a, b, sides, league }: { a: MatchupSide; b: MatchupSide; sides: 
   const team = (s: MatchupSide, side: Side) => (
     <div key={side.id} className="min-w-0">
       <p className="mb-1.5 flex items-center gap-1.5">
-        <TeamMark abbr={side.abbreviation} color={side.color} size="xs" team={`team:${league}:${side.id}`} />
+        <TeamMark abbr={side.abbreviation} color={side.color} alt={side.alt} size="xs" team={`team:${league}:${side.id}`} />
         <b className="text-row font-bold">{side.short}</b>
         {s.rosterKnown && !s.hurt.length && <span className="text-muted-foreground">· nobody listed</span>}
         {!s.rosterKnown && <span className="text-muted-foreground">· not listed</span>}

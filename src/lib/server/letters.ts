@@ -40,6 +40,7 @@ export interface Side {
   short: string;
   abbr: string | null;
   color: string | null;
+  alt?: string | null;
 }
 /** The game, as its door says it: never its score. Away, then home. */
 export interface GameSaid {
@@ -64,6 +65,7 @@ function gameFrom(x: unknown): GameSaid {
     short: words((s as Side)?.short, 24),
     abbr: words((s as Side)?.abbr, 5) || null,
     color: /^[0-9a-f]{6}$/i.test(String((s as Side)?.color)) ? String((s as Side).color) : null,
+    ...(/^[0-9a-f]{6}$/i.test(String((s as Side)?.alt)) && { alt: String((s as Side).alt) }),
   }));
   const name = words(g.name, 80);
   if (!name || sides.length !== 2 || sides.some((s) => !s.id || !s.short)) throw new HttpError(400, "Which game?");

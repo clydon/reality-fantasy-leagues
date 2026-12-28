@@ -83,8 +83,8 @@ export interface RoomLine {
 
 /** The final a victory lap wears: the fan's team, its opponent, the score from the team's side. */
 export interface LapResult {
-  team: { id: string; short: string; abbreviation: string | null; color: string | null };
-  opponent: { id: string; short: string; abbreviation: string | null; color: string | null };
+  team: { id: string; short: string; abbreviation: string | null; color: string | null; alt?: string | null };
+  opponent: { id: string; short: string; abbreviation: string | null; color: string | null; alt?: string | null };
   score: [number, number];
 }
 

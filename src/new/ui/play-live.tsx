@@ -5,13 +5,15 @@
 // you're on is chosen, and the other's a door. Both pages draw it, so it knows nothing of either and reads nothing: what's on, and the words for it, are handed in (the app's: play/live-door.tsx;
 // the party's: src/play/live-said.ts).
 import { type ReactNode } from "react";
+import { facing, ground } from "../../lib/team-look/colours";
 import { teamField } from "../sports/team-field";
 import { faceUri } from "./face-art";
 
+type LiveTeam = { abbr?: string | null; color: string | null; alt?: string | null };
 /** What Play live says of itself. Never a score, nor anything that hints at one. */
 export interface LiveSaid {
   /** The game it's in the colours of, away first; null: there's none this week, or it isn't known yet. */
-  teams: [{ color: string | null }, { color: string | null }] | null;
+  teams: [LiveTeam, LiveTeam] | null;
   /** "On now", "Today, 1 PM", "Thursday". Null while it's being found out: its place is held. */
   line: string | null;
   /** There's a game on. */
@@ -35,10 +37,8 @@ const Friends = ({ size }: { size: number }) => (
 );
 /** The two teams' colours meeting on the slant, darker to the foot, where the words are. With no game, the blue the NFL has on Home. */
 const Ground = ({ teams, at = 50 }: { teams: LiveSaid["teams"]; /** Where they meet, across. */ at?: number }) => {
-  const [a, h] = (teams ?? [{ color: "5089c9" }, { color: "5089c9" }]).map((t) => t.color?.replace("#", "") ?? null);
-  return (
-    <span aria-hidden className="absolute inset-0 -z-10 block" style={{ background: `linear-gradient(180deg, rgba(6,8,12,.08), rgba(6,8,12,.42)), linear-gradient(104deg, ${teamField(a, "lit")} calc(${at}% - .2px), ${teamField(h, teams ? "lit" : "rest", !!teams && a === h)} calc(${at}% + .2px))` }} />
-  );
+  const [a, h] = teams ? facing(...teams) : [{ color: "5089c9" }, { color: "5089c9" }];
+  return <span aria-hidden className="absolute inset-0 -z-10 block" style={{ background: `linear-gradient(180deg, rgba(6,8,12,.08), rgba(6,8,12,.42)), linear-gradient(111.8deg, ${ground(a)} calc(${at}% - .4px), ${teams ? ground(h) : teamField("5089c9", "rest")} calc(${at}% + .4px))` }} />;
 };
 const Said = ({ live, children }: { live: boolean; children: ReactNode }) => (
   <span className="flex items-center gap-1.5 whitespace-nowrap">

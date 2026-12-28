@@ -5,12 +5,17 @@
 import { useState } from "react";
 import { teamKeyOf } from "../lib/sports/team-badge";
 import type { Side } from "../new/sports/live-strip";
+import { ground, stepped, teamLook } from "../lib/team-look/colours";
+import { sportOf } from "../lib/team-look/draw";
+import { Letters, SportMark } from "../lib/team-look/view";
 import { TeamMark } from "../new/sports/parts";
 import { useTeamPicture } from "../new/ui/team-pictures";
 import type { Card } from "./board";
+import { faced } from "./parts";
 import { LEAGUE } from "./sports";
 
-export const Team = ({ side, size }: { side: Pick<Side, "id" | "abbr" | "color">; size?: "xs" | "sm" | "md" }) => <TeamMark abbr={side.abbr} color={side.color} size={size} team={teamKeyOf(LEAGUE, side.id)} />;
+/** `field`: it lies on its own team's half, at that step, and needs no square of its own. */
+export const Team = ({ side, size, field }: { side: Pick<Side, "id" | "abbr" | "color" | "alt">; size?: "xs" | "sm" | "md"; field?: "lit" | "rest" | "lost" }) => <TeamMark abbr={side.abbr} color={side.color} alt={side.alt} size={size} team={teamKeyOf(LEAGUE, side.id)} on={field ? stepped(teamLook(side).main, field) : null} />;
 
 /** Its letters in a line of words. The picture lies over them and takes no room of its own, so a line's the same length either way: it begins where
  *  they do, so one under another they're in line whatever their letters. */
@@ -27,12 +32,21 @@ export function TeamCode({ side }: { side: Pick<Side, "id" | "abbr"> }) {
   );
 }
 
-/** A game's two teams on its tile on the first page, for somebody signed in. The tile says who's playing in words, so for anybody else it's as it was. */
-export const TileTeams = ({ teams, size = "xs", className = "" }: { teams: Card["teams"]; size?: "xs" | "sm"; className?: string }) =>
-  teams.length === 2 && teams.every((t) => t.id) ? (
-    <span aria-hidden data-tile-teams className={`flex flex-none gap-1 ${className}`}>
-      {teams.map((t) => (
-        <Team key={t.id} side={{ id: t.id!, abbr: t.abbr ?? null, color: t.color }} size={size} />
-      ))}
+/** A game's two teams along the top of its tile, on their own halves of it: their letters, or for somebody signed in whose couch has a picture for one, that; and the sport's mark on the split between them. */
+export function TileTeams({ teams, className = "" }: { teams: Card["teams"]; className?: string }) {
+  const two = faced(teams);
+  const [a, h] = [useTeamPicture(two[0]?.id ? teamKeyOf(LEAGUE, two[0].id) : null), useTeamPicture(two[1]?.id ? teamKeyOf(LEAGUE, two[1].id) : null)];
+  const sport = sportOf(LEAGUE);
+  if (two.length !== 2 || !two.every((t) => t.abbr)) return null;
+  return (
+    <span aria-hidden data-tile-teams className={`relative flex h-[26px] w-full flex-none items-center justify-between ${className}`}>
+      {two.map((t, i) => {
+        const picture = i ? h : a;
+        // eslint-disable-next-line @next/next/no-img-element -- a couch's own picture, whole in its address
+        return picture ? <img key={i} src={picture} alt="" className="size-[26px] flex-none rounded-[3px]" /> : <Letters key={i} abbr={t.abbr} color={t.color} alt={t.alt} h={17} on={ground(t)} />;
+      })}
+      {/* (The split leans: up here it's a little right of the tile's middle.) */}
+      {sport && <SportMark sport={sport} size={24} ring className="absolute left-[calc(50%+8px)] top-0 -translate-x-1/2" />}
     </span>
-  ) : null;
+  );
+}

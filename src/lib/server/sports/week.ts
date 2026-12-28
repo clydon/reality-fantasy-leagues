@@ -16,6 +16,7 @@ export interface WeekSide {
   short: string;
   abbreviation: string | null;
   color: string | null;
+  alt?: string | null;
   home: boolean | null;
   score: string | null;
   winner: boolean | null;
@@ -68,7 +69,7 @@ function sideOf(c: SportsEvent["competitors"][number]): WeekSide | null {
     name: c.team.name,
     short: shortOf(c.team),
     abbreviation: c.team.abbreviation,
-    color: c.team.color ?? null,
+    color: c.team.color ?? null, alt: c.team.alt ?? null,
     home: c.home,
     score: c.score,
     winner: c.winner,
@@ -141,7 +142,7 @@ export async function sportsWeek(opts: { from?: string | null; to?: string | nul
     for (const g of d.games)
       for (const s of g.sides) {
         const t = s.color ? null : lists.get(g.league)?.teams.find((x) => x.id === s.id);
-        if (t) s.color = t.color ?? null;
+        if (t) [s.color, s.alt] = [t.color ?? null, t.alt ?? null];
       }
     d.games.sort((a, b) => (a.at ?? "").localeCompare(b.at ?? "") || a.league.localeCompare(b.league));
   }

@@ -9,6 +9,8 @@ import { keepPass } from "../pass";
 import { paths } from "../routes";
 import { PickBar } from "../sports/matchup/pick-bar";
 import { teamsClose } from "../sports/matchup/split-bar";
+import { facing, stepped, teamLook } from "@/lib/team-look/colours";
+import { LettersIn } from "@/lib/team-look/view";
 import { teamField } from "../sports/team-field";
 import { Wordmark } from "../ui/bars";
 import { useAction } from "../ui/busy";
@@ -66,9 +68,7 @@ function Half({ side, away, pick, step, onPick }: { side: Side; away: boolean; p
       onClick={onPick}
       className={`nd-press relative block h-[clamp(160px,calc(100svh-490px),300px)] min-w-0 text-left focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-foreground ${away ? FROM_AWAY : FROM_HOME}`}
     >
-      <span aria-hidden className={`type-score absolute top-1/2 -translate-y-[calc(50%+4px)] text-[clamp(40px,13vw,64px)] leading-none text-white/25 ${away ? "left-3" : "right-3"}`}>
-        {side.abbr ?? side.short.slice(0, 3)}
-      </span>
+      <LettersIn abbr={side.abbr ?? side.short.slice(0, 3)} color={side.color} alt={side.alt} on={stepped(teamLook(side).main, mine ? "lit" : "rest")} small={false} at={away ? "left" : "right"} className={`absolute top-1/2 h-[clamp(40px,13vw,58px)] w-[72%] -translate-y-[calc(50%+4px)] ${away ? "left-4" : "right-3"}`} />
       <span className={`type-caption absolute inset-x-0 top-5 z-[1] px-3.5 text-[clamp(25px,8vw,34px)] leading-[0.92] text-white [text-shadow:0_1px_3px_rgba(0,0,0,.5)] ${away ? "text-right" : ""}`}>{side.short}</span>
       <PickBar t={{ name: side.short, color: side.color }} away={away} bar={mine ? "yours" : pick ? "switch" : "pick"} step={step && away} />
     </button>
@@ -78,7 +78,8 @@ const FROM_AWAY = "motion-safe:animate-[door-away_.42s_cubic-bezier(.16,1,.3,1)_
 const FROM_HOME = "motion-safe:animate-[door-home_.42s_cubic-bezier(.16,1,.3,1)_both]";
 
 /** The two teams, meeting: their colours on one ground behind both halves, blended where they meet, as a matchup's head has them (matchup/hero.tsx). */
-function Teams({ sides: [away, home], pick, onPick }: { sides: Side[]; pick: string | null; onPick: (side: string) => void }) {
+function Teams({ sides, pick, onPick }: { sides: Side[]; pick: string | null; onPick: (side: string) => void }) {
+  const [away, home] = facing(sides[0], sides[1]);
   const step = teamsClose(away.color, home.color);
   const field = "absolute inset-y-0 w-[calc(50%+36px)] transition-[background-color] duration-200 ease-out motion-reduce:transition-none";
   const blend = "linear-gradient(90deg, transparent 0, #000 72px)";

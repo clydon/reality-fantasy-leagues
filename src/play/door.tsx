@@ -61,7 +61,7 @@ export const LastNight = ({ teams, open }: { teams: string; open: () => void }) 
     <ChevronRight className="size-5 flex-none" aria-hidden />
   </button>
 );
-export function Cells({ title, cards, onPlay, here = false }: { title: string; cards: Card[]; onPlay: (c: Card) => void; /** Signed in: with the two teams' marks. */ here?: boolean }) {
+export function Cells({ title, cards, onPlay }: { title: string; cards: Card[]; onPlay: (c: Card) => void }) {
   return (
     <section className="gl-fade mt-6">
       <h2 className="mb-2 text-row font-bold">{title}</h2>
@@ -70,7 +70,8 @@ export function Cells({ title, cards, onPlay, here = false }: { title: string; c
           <li key={c.event}>
             <button type="button" data-game={c.event} onClick={() => onPlay(c)} className="nd-press relative isolate flex h-full min-h-[84px] w-full flex-col justify-end overflow-hidden rounded-[3px] px-3 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
               <Halves teams={c.teams} />
-              {here && <TileTeams teams={c.teams} className="mb-auto pb-2.5" />}
+              <TileTeams teams={c.teams} className="mb-auto" />
+              <span aria-hidden className="h-1.5 flex-none" />
               <b className="type-caption gl-20 line-clamp-2 flex-none leading-none max-[349px]:text-[17px]! [text-shadow:0_1px_6px_rgba(0,0,0,.5)]">{nameOf(c)}</b>
               <span className="mt-1.5 flex items-center gap-1.5 text-detail font-semibold">
                 {c.mode === "live" && <Dot />}

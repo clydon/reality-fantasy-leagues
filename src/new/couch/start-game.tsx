@@ -231,7 +231,7 @@ function TeamRows({ t }: { t: FollowedTeam }) {
         className="nd-press flex min-h-[72px] w-full items-center gap-3 py-2 text-left"
       >
         <span className="grid size-14 flex-none place-items-center">
-          <TeamMark abbr={t.abbreviation} color={t.color} size="md" team={teamKeyOf(t.league, t.id)} />
+          <TeamMark abbr={t.abbreviation} color={t.color} alt={t.alt} size="md" team={teamKeyOf(t.league, t.id)} />
         </span>
         <span className="min-w-0 flex-1">
           <b className="block truncate text-row font-semibold">{words}</b>
@@ -331,7 +331,7 @@ function OnNowSoon({ home, couch, onTeams, listed }: { home: Home; couch: Couch 
               </span>
               {g.sides.map((x) => (
                 <span key={x.id} className="mt-2 flex min-w-0 items-center gap-2.5">
-                  <TeamMark abbr={x.abbreviation} color={x.color} size="sm" team={teamKeyOf(g.league, x.id)} />
+                  <TeamMark abbr={x.abbreviation} color={x.color} alt={x.alt} size="sm" team={teamKeyOf(g.league, x.id)} />
                   <b className="truncate text-[17px] font-extrabold leading-tight">{x.short}</b>
                 </span>
               ))}
@@ -366,7 +366,7 @@ function EveryTeam({ leagues }: { leagues: { league: string; name: string }[] })
       <div className="grid grid-cols-4 gap-1.5">
         {[...list].sort((a, b) => a.short.localeCompare(b.short)).map((t) => (
           <button key={t.id} type="button" data-start-team-grid={t.id} disabled={!!picked} onClick={() => setPicked({ id: t.id, short: t.short })} className={`nd-press flex min-h-[84px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-[12px] px-1 ${picked?.id === t.id ? "bg-secondary" : ""}`}>
-            <TeamMark abbr={t.abbreviation} color={t.color} size="md" team={teamKeyOf(league, t.id)} />
+            <TeamMark abbr={t.abbreviation} color={t.color} alt={t.alt} size="md" team={teamKeyOf(league, t.id)} />
             <span className="w-full truncate text-center text-[12.5px] font-semibold">{t.short}</span>
           </button>
         ))}

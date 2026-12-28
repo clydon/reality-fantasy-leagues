@@ -27,13 +27,17 @@ import { KEPT_PLACE } from "@/lib/rejoin";
 import { RejoinBar, useBacks } from "../ui/rejoin";
 import { useOpenSportLive } from "./live-open";
 import { backFor, backNow, useBack, useRejoin } from "./rejoin";
-import { teamField } from "./team-field";
+import { facing, ground } from "@/lib/team-look/colours";
+import { splitOf, sportOf } from "@/lib/team-look/draw";
+import { SportMark } from "@/lib/team-look/view";
+import { TeamVersus } from "./versus";
 
 interface Side {
   id: string;
   name: string;
   abbr: string;
   color: string | null;
+  alt?: string | null;
   key: string;
 }
 /** A game as these say it (the hub's Match is one). */
@@ -52,7 +56,7 @@ export type On = OnNow<OnGame, Who>;
 
 /** The league's own game, as these say it. */
 export function onGame(g: WeekGame, moment: "pre" | "on" | "over"): OnGame {
-  const side = (s: WeekGame["sides"][number]): Side => ({ id: s.id, name: s.short, abbr: (s.abbreviation ?? s.short).slice(0, 4), color: s.color, key: teamKeyOf(g.league, s.id) });
+  const side = (s: WeekGame["sides"][number]): Side => ({ id: s.id, name: s.short, abbr: (s.abbreviation ?? s.short).slice(0, 4), color: s.color, alt: s.alt, key: teamKeyOf(g.league, s.id) });
   return { id: g.id, league: g.league, at: g.at ? Date.parse(g.at) : 0, moment, clock: null, away: side(g.sides[0]), home: side(g.sides[1]) };
 }
 
@@ -174,6 +178,7 @@ function WhoWith({ x, couch, open, onOpenChange, onChoose, onBack }: { onBack: R
   /** The sizes of the faces in a picture, yours and those beside you: a tile's, and a wide one's. */
   const [big, small] = [56, 42];
   const [seat, own] = couch ? [30, 44] : [small, big];
+  const faced = facing(x.game.away, x.game.home);
   const ways: { id: With; name: string; line: ReactNode; picture: ReactNode }[] = [
     ...(couch
       ? [
@@ -216,10 +221,10 @@ function WhoWith({ x, couch, open, onOpenChange, onChoose, onBack }: { onBack: R
       // The two teams, each in its own half (your couch's picture of it, else its letters), and whoever's in along the foot: drawn over the colours, which stood on top of them.
       picture: (
         <span className="relative flex w-full flex-col justify-between self-stretch pt-3">
-          <span className="flex justify-between px-4 max-[359px]:px-2.5">
-            {[x.game.away, x.game.home].map((t) => (
-              <TeamMarkAt key={t.id} t={t} size={60} plain />
-            ))}
+          <span className="flex items-center justify-between px-3 max-[359px]:px-2">
+            <TeamMarkAt t={faced[0]} size={54} />
+            {((s) => s && <SportMark sport={s} size={30} ring />)(sportOf(x.game.league))}
+            <TeamMarkAt t={faced[1]} size={54} />
           </span>
           <span className="flex justify-center gap-[3px]">
             {x.here ? <Crowd n={Math.min(x.here, 6)} size={26} /> : Array.from({ length: 4 }, (_, i) => <Pet key={i} size={26} bot />)}
@@ -277,7 +282,10 @@ const Pet = ({ i = 0, size, bot = false }: { i?: number; size: number; bot?: boo
 );
 const Crowd = ({ n, size }: { n: number; size: number }) => Array.from({ length: n }, (_, i) => <Pet key={i} i={i} size={size} />);
 /** The two teams' colours, meeting on the slant. */
-const Halves = ({ g }: { g: OnGame }) => <span aria-hidden className="absolute inset-0" style={{ background: `linear-gradient(104deg, ${teamField(g.away.color, "lit")} calc(50% - .2px), ${teamField(g.home.color, "lit", g.away.color === g.home.color)} calc(50% + .2px))` }} />;
+const Halves = ({ g }: { g: OnGame }) => {
+  const [a, h] = facing(g.away, g.home);
+  return <span aria-hidden className="absolute inset-0" style={{ background: splitOf(ground(a), ground(h)) }} />;
+};
 
 /** A band's height, and what's over it on Home (channels.tsx makes room for both). */
 export const BAND_ROOM = 84;
@@ -289,13 +297,8 @@ export function OnBand({ x, onClick }: { x: On | null; onClick?: (x: On) => void
   const n = (x.here ?? 0) + x.couch.length;
   return (
     <button type="button" data-lobby-band={x.game.id} data-here={n || undefined} onClick={() => onClick?.(x)} className="nd-press relative isolate flex min-h-[68px] w-full items-center overflow-hidden rounded-[4px] bg-card text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground">
-      <span aria-hidden className="relative flex w-[112px] flex-none items-center justify-between self-stretch overflow-hidden pl-2.5 pr-5 [clip-path:polygon(0_0,100%_0,calc(100%_-_13px)_100%,0_100%)] max-[359px]:w-[92px] max-[359px]:pl-2 max-[359px]:pr-4">
-        <Halves g={x.game} />
-        {[away, home].map((t) => (
-          <span key={t.id} className="relative max-[359px]:[zoom:.84]">
-            <TeamMarkAt t={t} size={36} plain />
-          </span>
-        ))}
+      <span aria-hidden className="relative self-stretch overflow-hidden [clip-path:polygon(0_0,100%_0,calc(100%_-_13px)_100%,0_100%)] max-[359px]:[zoom:.84]">
+        <TeamVersus league={x.game.league} away={away} home={home} size="band" className="h-full" />
       </span>
       <span className="min-w-0 flex-1 py-2 pl-2">
         <b className="type-bar-title block text-balance italic">

@@ -117,6 +117,13 @@ while there are bots to go.
 - **It says "played earlier"** under them in the lobby, and they keep their seat: they're not bots, and nobody takes their place but by the lobby filling.
 - **Said plainly on the privacy page before the first one,** with a switch in Settings to be left out of it, and never anybody on "Just me". It takes in BACKLOG 1024 and 1025.
 
+*How much it matters,* the same day: "the better we can simulate a active lobby via real-player decisions whether it be in separate lobbies, private or couch, it'll make the public ones more fun". So, in this order:
+1. **Keep what there is.** A show's picks are in our database already, a couch's and a lobby's alike. A football room throws every answer away as it closes ("A record of a night", docs/PLAN-guests.md: 24 KB for a hundred people), so each night not kept is gone. Nothing's kept or used before the
+   privacy page says so.
+2. **Seats out of them,** closest first: the same game on the same episode; then the same episode in another game (somebody's three starters that week are a Pick 3; their "who goes home" is an Elimination pool); then nobody.
+3. **They come in as they came.** Not all sitting there as you open the door: one or two take their seat while you're picking, and in a watch along their emoji land when they tapped them.
+4. **Where nobody's played it,** a bot is dealt one real person's *way* of playing (backs the favorite, likes a long shot, forgets one now and then), so it lands mid-table and a person wins most nights.
+
 ## One watch along, whatever you're playing
 
 **Everybody on an episode is in the same watch along,** whichever lobby they came by, and whoever only came to watch. One crowd, not six thin ones: the comments, the emoji, the polls and "3 watching" are the episode's. **A lobby is your table in it:** your picks

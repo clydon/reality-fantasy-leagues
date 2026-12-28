@@ -1238,6 +1238,10 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **December 28 11:52 AM ET, on the user's word ("I agree with your recs for the sports cards. Do it."; `995b4e7b4`, branch `release-560`, no migration; the rooms' Worker first, `3cec88ad`): release 5.57, a team is its letters everywhere, with the sport's mark on the split.** 6,016 of 6,021 tests, five skipped. The live pages answer in 90 ms to a second, no error on them. Way back: rollback.sh to 5.56, and the Worker's last version for the old link pictures (either works with either).
+  - **What it asks of this machine:** nothing. A team's second colour comes with what ESPN already sends; a week of the NFL is 48 KB more to draw on the phone, nothing more to fetch. The party's code is 243 KB, from 230.
+  - **Still to do:** the phones drawn on the front page and the party's are pictures of the app from before it (`scripts/front/screens.js`), and go with the new front page.
+
 - **December 28 10:07 AM ET, on the user's word ("Oh and I'd want offline capabilities", and yes to starting with it; `79072687c`, branch `release-559`, no migration, the Worker unchanged): release 5.56, the app opens with no signal** ([RELEASE-OFFLINE.md](RELEASE-OFFLINE.md)). 6,006 of 6,013 tests, five skipped; two failed because the test database had used up its day's emails, and pass with that cleared (the test clears it now). On the live site: the pages take what they took (60 to 170 ms to the first of them, with the service worker and without), and with the network off a phone nobody's signed in on says so, then opens the page by itself.
   - **The switch:** copy `off`, then `set-setting.ps1 KEPT_APP`: every phone drops what it keeps at its next page. **If this release ever has to go back, throw the switch first and roll back a day later.**
   - **Not tried on a real phone yet.** 8.8 MB a phone, about 0.35 MB of it extra to fetch, never on data saver.

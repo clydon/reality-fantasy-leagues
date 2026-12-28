@@ -12,6 +12,7 @@ export interface MatchupTeam {
   full: string;
   abbreviation: string | null;
   color: string | null;
+  alt?: string | null;
   home: boolean;
   /** Its record as the game's summary gives it ("9-3"), going in before kickoff, after it once it's final. */
   record: string | null;
@@ -150,7 +151,7 @@ function teamOf(c: Raw): MatchupTeam {
     name: str(t.name) ?? str(t.shortDisplayName) ?? str(t.nickname) ?? str(t.displayName) ?? "",
     full: str(t.displayName) ?? str(t.name) ?? "",
     abbreviation: str(t.abbreviation),
-    color: str(t.color),
+    color: str(t.color), alt: str(t.alternateColor),
     home: c.homeAway === "home",
     record: total ? (str(total.summary) ?? str(total.displayValue)) : null,
     score,
