@@ -11,7 +11,7 @@ export const GET = apiRoute(async (req) => {
   return NextResponse.json(await readProfile(user));
 });
 
-// Body: any of { name (with `username`, what they'd sign in as with it), colour, face (src/lib/faces.ts), ai, hideScores, hideSportsScores, notify: { moment, on } | { chat }, sharing: { preset } | { where?, now?, gifs?,
+// Body: any of { name (with `username`, what they'd sign in as with it), colour, face (src/lib/faces.ts), ai, hideScores, hideSportsScores, fillsSeats, notify: { moment, on } | { chat }, sharing: { preset } | { where?, now?, gifs?,
 // reactions? } }; only what's sent changes. A new name is your
 // seat's name in every league you play and the name on your messages, and what you sign in with is made from it (checked as sign-up checks it).
 // Answers the profile as it now is.

@@ -109,6 +109,13 @@ page's face away and calls everybody Quick Owl, where the new room takes both.
 - **A page from before, in a new room,** sends its animal: it's dealt a face the new pages see, keeps "Quick Owl" for a name, and draws everybody else as one of eight animals (`room.ts` ANIMALS).
 - **Taken back:** the rooms can stay as they are; a page from before finds an animal kept beside the face on the phone (`src/play/keep.ts` writeMe).
 
+## Keeping how nights were played (branch `nights-kept`)
+
+Built switched off ([PLAN-guests.md](PLAN-guests.md), "A record of a night"). **Migration 0551**, in the release. The rooms and the release go up in either order: an old room takes no notice of what a new page says.
+
+- **To turn it on:** the release first, and a day for pages left open to go, since a page from before it can't say that somebody's to be left out. Then `"KEEP_NIGHTS": "yes"` in `rooms/wrangler.jsonc` and `npx wrangler deploy`. The privacy page has to have been changed by then.
+- **To turn it off:** "no", and deploy. What's kept stays, and can still be read; nothing's added.
+
 ## To turn it off
 
 - **All of it, in a second:** `. scripts/server/target.sh; gys_ssh 'sudo rm /opt/gys/rooms-on'`. Whoever's in a room stays in it till they reload; nobody new gets in.

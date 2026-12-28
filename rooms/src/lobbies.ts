@@ -56,6 +56,14 @@ interface Item {
 /** A game's newest comments, kept here for a private room that's just begun to ask, and so that one's woken only for what somebody in it would see. */
 const RECENT = { most: 12, for: 10 * 60_000 };
 const ASKS_MOST = 1_000;
+/** How nights were played (night.ts): a row each, this many, and none bigger than this (a hundred people's is 8 KB). Then the oldest game's goes, by being written over: a night's one row written,
+ *  however many there are. */
+export const NIGHTS = { most: 500, bytes: 64_000, page: 40 };
+interface KeptNight {
+  /** The game's own day. */
+  day: string;
+  night: Uint8Array;
+}
 /** Kept this long, whether or not there's ever another (`alarm`), and this many of them at most. Whoever's silenced is for the night. */
 const REPORTS_KEPT = 14 * 86_400_000;
 const REPORTS_MOST = 200;
@@ -115,6 +123,8 @@ export class Lobbies extends DurableObject<Env> {
   private toldOf: Record<string, number> | null = null;
   private readonly recent = new Map<string, { n: number; t: number; x: Item }[]>();
   private n = 0;
+  /** Which of the nights' places are taken, and by which day's: read as the first night comes since this was last put away. */
+  private days: Map<string, string> | null = null;
   /** One at a time for a game: two people at the same second are in the same lobby. */
   private readonly line = new Map<string, Promise<unknown>>();
 
@@ -288,6 +298,26 @@ export class Lobbies extends DurableObject<Env> {
     if (!write) return;
     for (const x of this.asked) x.wrote = x.till;
     this.ctx.storage.kv.put("asks", this.asked);
+  }
+
+  // ---- how nights were played ----
+
+  /** One, from a room that's closed, public or private: which room isn't said, nor noted here. It goes in any empty place there is, so not even what order they came in can be read off them. */
+  night(day: string, night: Uint8Array, open: boolean) {
+    if (this.env.KEEP_NIGHTS !== "yes" || !/^\d{4}-\d\d-\d\d$/.test(day) || night.length > NIGHTS.bytes) return;
+    const kv = this.ctx.storage.kv;
+    this.days ??= new Map([...kv.list<KeptNight>({ prefix: "night/" })].map(([k, x]) => [k, x.day]));
+    const empty = Array.from({ length: NIGHTS.most }, (_, i) => `night/${String(i).padStart(4, "0")}`).filter((k) => !this.days!.has(k));
+    const at = empty.length ? empty[Math.floor(Math.random() * empty.length)] : [...this.days].reduce((a, b) => (b[1] < a[1] ? b : a))[0];
+    kv.put(at, { day, night } satisfies KeptNight);
+    this.days.set(at, day);
+    // (A public lobby's is counted against what lobbies may have. A friends' room's isn't, as nothing of theirs is: that's anybody's to read.)
+    if (open) (this.day.asked++, (this.day.spent = add(this.day.spent, { req: 0, rows: 1, ms: 0 })));
+  }
+  /** For our own server: some of them, and where the rest go on from. */
+  nights(after: string | null): { nights: Uint8Array[]; next: string | null } {
+    const some = [...this.ctx.storage.kv.list<KeptNight>({ prefix: "night/", limit: NIGHTS.page, ...(after?.startsWith("night/") && { startAfter: after }) })];
+    return { nights: some.map(([, x]) => x.night), next: some.length === NIGHTS.page ? some.at(-1)![0] : null };
   }
 
   // ---- somebody's here ----

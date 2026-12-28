@@ -21,7 +21,7 @@ export interface Me {
   viewingAs?: "player" | "commissioner" | null;
   /** Your own face as the layout read it with your session (release 1.3: lib/server/own-face.ts), for your avatar before the home
    *  read is in. Null where it couldn't be read. The home read's copy wins once it's in (it follows a change you make here). */
-  face?: { colour: string | null; face: string | null; picture: number | null; /** On a couch, or none. */ couch?: boolean } | null;
+  face?: { colour: string | null; face: string | null; picture: number | null; /** On a couch, or none. */ couch?: boolean; /** Their picks may fill a seat (lib/server/fills-seats.ts); not said, not known. */ fills?: boolean } | null;
 }
 
 /** What Home says while nothing's known yet: never of a couch to somebody on none (in somebody's game, or here a minute). */

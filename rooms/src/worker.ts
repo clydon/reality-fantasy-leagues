@@ -22,6 +22,7 @@ import { DurableObject } from "cloudflare:workers";
 import { pictureOf, TEAMS, tagsOf } from "./card";
 import { codeFrom, codeOk } from "./filter";
 import { meaningOf } from "./meaning";
+import { nightOf, pack, type Night } from "./night";
 import type { Lobbies as Hall } from "./lobbies";
 import { CLOSED, FANS, FULL, isLobby, LOBBY, type CameTo, type FoundOpen, type GameOn, type Lobbies as Door, type Spent, type Want } from "./protocol";
 import { Room, type Conn, type RoomState } from "./room";
@@ -40,6 +41,8 @@ export interface Env {
   HOLDS?: string;
   /** "yes" and there are public lobbies, till the switch on the desk has said (lobbies.ts). */
   LOBBIES?: string;
+  /** "yes" and how each night was played is kept as its room closes, with nothing of who played it (night.ts). Anything else, and nothing is. */
+  KEEP_NIGHTS?: string;
   /** Where our own server asks from, by comma: whose word is taken for who's asking it (`tags`). Nobody can come from there but it. */
   SITE_IP?: string;
   /** What our own server says to be let at the desk (POST /desk): `wrangler secret put DESK_KEY`. Not there, there's no desk. */
@@ -147,6 +150,7 @@ export class RoomObject extends DurableObject<Env> {
     });
     r.reads = !!this.env.OPENAI_KEY;
     r.fans = !!this.env.DESK_KEY;
+    r.keeps = this.env.KEEP_NIGHTS === "yes";
     return r;
   }
 
@@ -355,6 +359,7 @@ export class RoomObject extends DurableObject<Env> {
   /** Its night's done: everything it knew goes, and the letters rest if anybody but the host ever used them. */
   private async over() {
     const used = this.room!.used && !this.room!.public;
+    const night = this.room!.keeps ? this.played() : null;
     this.tellHall(Date.now(), true);
     this.tellWants(Date.now(), true);
     for (const ws of this.ctx.getWebSockets()) ws.close(4002, "");
@@ -363,6 +368,25 @@ export class RoomObject extends DurableObject<Env> {
     this.wait = null;
     await this.ctx.storage.deleteAll();
     if (used) this.ctx.storage.kv.put("tomb", (this.tomb = Date.now() + LETTERS_REST));
+    // Last, and waited for by nobody: the room's closed and empty whatever comes of it. It goes with no word of which room it's from.
+    if (night) this.ctx.waitUntil(this.keepNight(night.is, night.day));
+  }
+  /** How tonight was played, picked out while it's all still here; null for a night with nothing in it, or one that can't be made out. */
+  private played(): { is: Night; day: string } | null {
+    try {
+      const s = this.room!.s;
+      const is = nightOf(s, () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32);
+      return is && { is, day: new Date(s.meta.game.starts).toISOString().slice(0, 10) };
+    } catch {
+      return null;
+    }
+  }
+  private async keepNight(is: Night, day: string) {
+    try {
+      await this.env.HALL.get(this.env.HALL.idFromName("hall")).night(day, await pack(is), is.open);
+    } catch {
+      console.warn("a night wasn't kept");
+    }
   }
 
   /** Keep it, tell everybody, and be woken for whatever's next. */
@@ -511,15 +535,20 @@ function whereIs(req: Request, env: Env): { town?: string; region?: string; coun
   return { ...(town && { town }), ...(region && { region }), ...(country && { country }) };
 }
 
-/** The site's desk (src/lib/server/lobbies-desk.ts), and what Reddit's saying (lobby-reddit.ts): our own server with the key, and nobody's page. */
-async function ourServer(req: Request, env: Env, said: boolean): Promise<Response> {
+/** The site's desk (src/lib/server/lobbies-desk.ts), what Reddit's saying (lobby-reddit.ts), and how nights were played (nights-played.ts): our own server with the key, and nobody's page. */
+async function ourServer(req: Request, env: Env, what: string): Promise<Response> {
   const no = (status: number) => Response.json({ why: "no" }, { status, headers: { "cache-control": "no-store" } });
   if (!env.DESK_KEY || env.DESK_KEY.length < 24) return no(404);
   const [a, b] = await Promise.all([req.headers.get("authorization") ?? "", `Bearer ${env.DESK_KEY}`].map((x) => crypto.subtle.digest("SHA-256", new TextEncoder().encode(x))));
   const [x, y] = [new Uint8Array(a), new Uint8Array(b)];
   if (x.reduce((n, v, i) => n | (v ^ y[i]), 0)) return no(403);
   const m = (await req.text().then((t) => (t.length < 20_000 ? JSON.parse(t) : null)).catch(() => null)) as Record<string, unknown> | null;
-  if (said) {
+  if (what === "/nights") {
+    // As they're kept, some at a time: { after } is the last answer's `next`.
+    const { nights, next } = await env.HALL.get(env.HALL.idFromName("hall")).nights(typeof m?.after === "string" ? m.after : null);
+    return Response.json({ nights: nights.map((x) => btoa(Array.from(x, (b) => String.fromCharCode(b)).join(""))), next }, { headers: { "cache-control": "no-store" } });
+  }
+  if (what === "/said") {
     if (typeof m?.event !== "string" || !Array.isArray(m.items) || m.items.length > 20) return no(400);
     return Response.json({ lobbies: await env.HALL.get(env.HALL.idFromName("hall")).said(m.event, m.items, m.stream) }, { headers: { "cache-control": "no-store" } });
   }
@@ -559,7 +588,7 @@ export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     const from = req.headers.get("origin") ?? "";
-    if ((url.pathname === "/desk" || url.pathname === "/said") && req.method === "POST") return ourServer(req, env, url.pathname === "/said");
+    if (["/desk", "/said", "/nights"].includes(url.pathname) && req.method === "POST") return ourServer(req, env, url.pathname);
     if (url.pathname.startsWith("/link/") && (req.method === "GET" || req.method === "HEAD")) return picture(url);
     const asked = /^\/tags\/([A-Za-z]{4})$/.exec(url.pathname)?.[1];
     if (asked) return tags(req, env, asked.toUpperCase());

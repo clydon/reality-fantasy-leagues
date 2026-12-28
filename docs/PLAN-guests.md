@@ -292,15 +292,28 @@ their faces and nobody's name, whose it is where it's a friend's, then a name an
 **A face they made, never a photo** (the user, 2026-12-25; animals till the faces came the same night): what strangers see of anybody in a lobby is that face, its colour and the name they go by there, signed in or not. The room is told nothing else, so
 it has nothing else to pass on.
 
-### A record of a night (BACKLOG 1024; not built)
+### A record of a night (BACKLOG 1024; built 2026-12-28, branch `nights-kept`, switched off)
 
-As a room closes it still has every question with its odds, everybody's answer, how much and how long into it, the trivia and the picks. With each person a number of their own and no name, animal, connection or line of
-talk, a hundred people's whole night is **24 KB, 8 packed** (5 without the trivia); a party of six is about 1. Two hundred full nights are under 2 MB.
+As a room closes, a lobby's or friends', how it was played is picked out of it (`rooms/src/night.ts`) and nothing of who. `KEEP_NIGHTS` in `rooms/wrangler.jsonc` is "no": nothing's kept, nor remembered for it.
 
-- **When:** in `RoomObject.over()` (`rooms/src/worker.ts`), before the room's store is emptied. It's the one moment it's all there and nobody's in it.
-- **Where:** a bucket at Cloudflare (R2, 10 GB free) is the least to go wrong: one write a night, and it doesn't need our server to be up at one in the morning. A row a night in the lobbies' own desk (`lobbies.ts`) does as
-  well, with nothing new to set up, up to 2 MB a row. Either's read by our own server with the key it has.
-- **What it needs first:** a line in the small print saying nights are kept, nameless, to teach the bots. A question's body has the players' names, which are public; nobody's own words are in any of it.
+| Kept | As |
+|---|---|
+| The game | League, event, public or friends', how many real people |
+| Each question | Its kind and what it's about by ESPN's numbers, its two choices and their odds, the play it came after, whether it was called off; from each seat which, how much, how many seconds |
+| Trivia, and the picks beside it | Which was said and how long it took; the pick |
+| Emoji | One of the page's own 28, **tapped**, after which question and how many seconds, to the nearest five |
+| Each seat's coming and going | From kickoff, to the quarter of an hour |
+
+- **It's made by picking out, never by taking away:** a word gets in only off a list in that file, and everything else is a number, so what a room comes to hold later isn't in it till somebody writes it in.
+- **Left out because it would say who:** how far behind a television is (the same every week; it's taken off the seconds as well); the squares' seed (every phone in that room has it, and no other); a question's words and names (they came from a phone);
+  any other emoji (a flag, a skin, the one only one person uses), and one typed as a message; the minute anybody came; any time of day; which room; the order people came or answered in. A seat's number is dealt anew each night.
+- **What the room never knew:** how a question ended, and the score and clock it came at. Both are the game's own, by its play: `src/lib/server/nights-played.ts` `wentOf`. Which trivia answer was right is by the season's numbers as they stood that day, and nothing
+  works that out yet.
+- **Who could still be told, and by whom:** somebody who was in the room could know a friend by how they played. So could our own server, where somebody there kept the night: `kept_nights` has everybody's name and points at the end, and a seat's points can be added up from this.
+- **Where:** a row a night in the lobbies' desk (`lobbies.ts` `night`), 500 of them, then the oldest game's is written over. It's one request and one row a night, whichever there are. A hundred people's is 25 KB, 7 packed. Read by our own server with its key: `POST /nights`, `nightsPlayed()`.
+- **To be left out:** Settings, "Let my picks fill seats in public games" (`user_settings.fills_seats`, 0551; `fillsSeats(userId)`). Off, the app leaves word on the phone (`src/lib/apart.ts`) and the phone says `apart` to its room: not why, nor that anybody's signed in, and nobody else is told.
+  It's for the whole night. It's also told to a phone the app hasn't been opened on since, as it asks for the couch line.
+- **Checks:** `tests/nights-played.test.js`; a whole real game in real rooms, its record printed and looked through: `scripts/dev-test/night-kept.js`.
 
 ### Playing along
 
