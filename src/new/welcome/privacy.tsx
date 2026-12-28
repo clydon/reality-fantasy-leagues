@@ -119,7 +119,7 @@ export function Privacy() {
             <p>Where you are is a guess from your internet connection, often a town or two out. We never ask for your phone’s own location.</p>
           </>
         )}
-        <p>They’re told when you make an account, and get a notification when you come by.</p>
+        <p>Whoever runs the site is told when you make an account, and gets a notification when you come by.</p>
         <p>We also keep the last time you came and which days you were here, until your account’s deleted. Each day is a point for you on your couch.</p>
         <p>
           Like most websites, our server notes each visit, account or not: your internet address, the page and your browser. That’s to keep the site running and stop trouble, and those notes go after 30 days.{" "}
