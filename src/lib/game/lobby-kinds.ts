@@ -51,13 +51,14 @@ export const FEW = 3;
 const FEW_LEAST = FEW * 2;
 /** Fewer questions than this isn't a game. */
 export const ASKS_LEAST = 3;
-/** Seats in a lobby, and how many of them bots keep warm until people come. */
+/** Seats in a lobby, and how many of them bots keep warm until people come: four, as in football's (src/play/computers.ts), so with you it's a table of five. */
 export const SEATS = 10;
-export const BOTS = 5;
+export const BOTS = 4;
 /** And in friends' own, where there are none. */
 export const PRIVATE_SEATS = 25;
-/** How many bots are in one with so many people in it: one goes as each comes. */
-export const botsWith = (people: number): number => Math.max(0, BOTS - people);
+/** How many bots are in one with so many people in it: the first in has all of them, and one goes as each comes after. (One made while there were five has five kept; whoever was first in it had four of them too,
+ *  so it's the same table.) Somebody who isn't in it yet is told who they'd be with: botsWith(people + 1). */
+export const botsWith = (people: number): number => Math.min(BOTS, Math.max(0, BOTS + 1 - people));
 
 const base = (id: string): string => (Gallery.BASES.find((b) => b.id === id)?.name ?? id).replace(/'/g, "’");
 const LINES = {

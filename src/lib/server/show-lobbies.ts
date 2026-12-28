@@ -43,7 +43,7 @@ export interface LobbyFace {
   bot?: true;
 }
 export interface LobbyTile extends LobbyOn {
-  /** The number to say, "5 playing" or "3 watching": whoever's in the one you'd walk into, its bots too, and past ten people, every one of them there is. */
+  /** The number to say, "4 others" or "3 watching": whoever's in the one you'd walk into, its bots too, and past ten people, every one of them there is. */
   count: number;
   /** How many are playing it, in every lobby of its kind on this episode: people, never a bot. */
   playing: number;
@@ -156,7 +156,8 @@ async function readPage(season: SeasonNow, n: number): Promise<LobbyPage> {
     const game = x.open === true && isGame(x.kind);
     const l = game ? openOne.get(x.kind) : undefined;
     const people = l?.people ?? 0;
-    const bots = botsWith(people);
+    // (Whoever's reading isn't in it yet: these are the ones left as they sit down, so "4 others" is who they'd find.)
+    const bots = botsWith(people + 1);
     const here = watching[0].here;
     return {
       ...x,

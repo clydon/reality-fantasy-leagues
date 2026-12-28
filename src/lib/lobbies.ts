@@ -92,6 +92,11 @@ export interface MatchPage {
 
 /** How many a lobby says are in it. 0 where it isn't open or there's nobody, and then nothing's said: never a nought. */
 export const howMany = (t: Pick<LobbyTile, "open" | "count">): number => (t.open === true ? t.count : 0);
+/** The real people in it, never a bot: in the one you'd walk into, or past a lobby's worth of them, everybody playing it. (A watch along says its own.) */
+export const realIn = (t: Pick<LobbyTile, "open" | "playing" | "seats" | "watch">): number => (t.open !== true || t.watch ? 0 : t.playing > (t.seats?.of ?? 0) ? t.playing : (t.seats?.people ?? 0));
+/** One small faint dot for each of them along the foot of its block, for whoever knows to look (the owner, 2026-12-28: "something you only know.. if you know"): nothing on any page says what they are, and they don't
+ *  move. Four at the most: by the fourth every bot's gone, so four is everybody in it real, and from five on the number is people by itself. */
+export const dotsOf = (t: Pick<LobbyTile, "open" | "playing" | "seats" | "watch">): number => Math.min(4, realIn(t));
 /** The word that goes with it, on every one alike: "Join 7 others" (the user, 2026-12-28: "5 players" read as a game for five, and faces weren't wanted). */
 export const others = (n: number) => (n === 1 ? "other" : "others");
 /** What you do in it, as few words as a row has room for; the whole of it is inside. */

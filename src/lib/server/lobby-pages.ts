@@ -1,10 +1,13 @@
 import FRONT from "@/front2/shows.json";
+import { seasonTail, seasonWord } from "@/lib/game/season-name.js";
 import { dayOnly } from "@/lib/game/day-only";
 import { sameShow } from "@/lib/game/listing";
 import { publicMediaSrc } from "@/lib/game/selectors";
-import { inOrder, roomFor, type FrontTile, type LobbyMatch, type LobbyTile, type MatchPage } from "@/lib/lobbies";
+import { inOrder, realIn, roomFor, type FrontTile, type LobbyMatch, type LobbyTile, type MatchPage } from "@/lib/lobbies";
 import { COMPUTERS } from "@/play/computers";
+import { weekAt } from "@/lib/sports/league-now";
 import { hasLobbies } from "@/lib/sports/lobbies";
+import { leagueName } from "@/lib/sports/matchup";
 import { easternDay } from "@/lib/game/tv-listings";
 import { SHOWN } from "./came-in";
 import { HttpError, pool } from "./db";
@@ -12,6 +15,7 @@ import { seasonNow } from "./lobby-board";
 import { lobbiesNow } from "./lobbies";
 import { seasonSchedules } from "./schedule";
 import { frontLobbies } from "./show-lobbies";
+import { leagueNow } from "./sports/league-now";
 import { sportsWeek, type WeekGame, type WeekSide } from "./sports/week";
 
 // What the front page, a football game's lobbies and a lobby's covers are drawn from (docs/PLAN-lobbies.md; src/new/lobbies, front-wall.ts). What there is to walk into on a show and who's in it is
@@ -77,6 +81,10 @@ export interface WallPoster {
   key: string;
   kind: "show" | "game";
   name: string;
+  /** What's under its name, where there's something to say: "Season 13", or the season's own title; "NFL, Week 16". A show with only one season has none. */
+  under: string | null;
+  /** The same on the end of a name that needs both lines for itself: " 3", ": New Blood". */
+  tail: string;
   /** On this minute; coming tonight, at `at`; or whenever you like. */
   when: "live" | "tonight" | "any";
   at: string | null;
@@ -87,8 +95,8 @@ export interface WallPoster {
 }
 export interface Wall {
   posters: WallPoster[];
-  /** The open lobbies, in order: a show's, or a football game's. `art`: the show's own picture, for where its people can't be drawn. */
-  tiles: ({ show: FrontTile; art: string | null; cast: { name: string; photo: string | null }[] } | { match: LobbyMatch; lobby: LobbyTile })[];
+  /** The open lobbies, in order: a show's, or a football game's. `art`: the show's own picture, for where its people can't be drawn. `only`: its only season, which goes by the show's name. `now`: it's on this minute. */
+  tiles: ({ show: FrontTile; only: boolean; now: boolean; art: string | null; cast: { name: string; photo: string | null }[] } | { match: LobbyMatch; lobby: LobbyTile })[];
 }
 
 type Listed = { key: string; name: string; kind: string; front?: number; art?: { poster?: string }; seasons?: { n: number; cast?: string[] }[] };
@@ -104,8 +112,9 @@ async function facesFor(s: FrontTile["season"]): Promise<{ name: string; photo: 
   return (await castOf(s.id)).map((c) => ({ ...c, photo: c.photo && /^(\/|https:\/\/image\.tmdb\.org\/)/.test(c.photo) ? c.photo : null })).sort((a, b) => Number(!a.photo) - Number(!b.photo));
 }
 async function shows(now: number): Promise<WallPoster[]> {
-  const { rows } = await pool.query<{ id: string; name: string; kind: string; art: string | null; status: string; type: string | null; mins: number; began: Date | null }>(
-    `SELECT * FROM (SELECT DISTINCT ON (ss.show_id) ss.id, s.name, s.kind, COALESCE(ss.art_url, s.art_url) AS art, ss.status, COALESCE(ss.episode_minutes, 60) AS mins, ss.premiere_date AS began, s.listing->>'type' AS type
+  const { rows } = await pool.query<{ id: string; name: string; kind: string; art: string | null; status: string; type: string | null; mins: number; began: Date | null; n: number; called: string | null; only: boolean }>(
+    `SELECT * FROM (SELECT DISTINCT ON (ss.show_id) ss.id, s.name, s.kind, COALESCE(ss.art_url, s.art_url) AS art, ss.status, COALESCE(ss.episode_minutes, 60) AS mins, ss.premiere_date AS began, s.listing->>'type' AS type, ss.season_number AS n, ss.called,
+              ss.season_number = 1 AND NOT EXISTS (SELECT 1 FROM show_seasons o WHERE o.show_id = ss.show_id AND o.id <> ss.id) AS only
          FROM show_seasons ss JOIN shows s ON s.id = ss.show_id
         WHERE s.archived = false AND s.art_off IS NOT TRUE AND s.set_up_at IS NOT NULL AND s.kind <> 'sport' AND ss.cast_approved_at IS NOT NULL AND ss.status IN ('airing', 'completed')
         ORDER BY ss.show_id, ss.status = 'airing' DESC, ss.season_number DESC) x`
@@ -122,7 +131,9 @@ async function shows(now: number): Promise<WallPoster[]> {
       const i = listed(r.name);
       const at = r.status === "airing" ? airs(r) : 0;
       const when: WallPoster["when"] = at && at <= now ? "live" : at > now && easternDay(new Date(at)) === easternDay(new Date(now)) ? "tonight" : "any";
-      const poster: WallPoster = { key: r.id, kind: "show", name: r.name, when, at: when === "tonight" ? new Date(at).toISOString() : null, season: r.id, art: (i >= 0 && LISTED[i].art?.poster) || smaller(r.art, 342) };
+      const season = { seasonNumber: r.n, seasonCalled: r.called };
+      const only = r.only && !r.called;
+      const poster: WallPoster = { key: r.id, kind: "show", name: r.name, under: only ? null : seasonWord(season) || null, tail: only ? "" : seasonTail(season), when, at: when === "tonight" ? new Date(at).toISOString() : null, season: r.id, art: (i >= 0 && LISTED[i].art?.poster) || smaller(r.art, 342) };
       return { poster, began: (r.status === "airing" ? 1e15 : 0) + (r.began?.getTime() ?? 0), told: written(LISTED[i]?.kind ?? r.kind, r.type), known: i < 0 ? 999 : (LISTED[i].front ?? 20 + i) };
     })
     // (Two editions of one name, or of one picture, are one on it: the one that's on, else the one that began last.)
@@ -144,11 +155,21 @@ async function readWall(now: number): Promise<Wall> {
   const today = easternDay(new Date(now));
   const on = games.filter((m) => m.state === "in" || (m.state === "pre" && m.at && easternDay(new Date(m.at)) === today));
   const casts = await Promise.all(tiles.map((t) => facesFor(t.season)));
-  const ordered = inOrder(tiles.map((show, i) => ({ show, art: all.find((p) => p.season === show.season.id)?.art ?? smaller(show.season.artUrl, 342), cast: casts[i] })), (t) => t.show.lobby.kind);
-  const football = on.slice(0, 3).map((match) => ({ match, lobby: liveCalls(match, match.state === "in" ? crowd.in(match.event) : 0) }));
-  // A show's, football's, then the rest: the first two are what most people come for.
-  const lobbies: Wall["tiles"] = [...ordered.slice(0, 1), ...football, ...ordered.slice(1)];
-  return { posters: together(all, on.map((match) => ({ key: match.event, kind: "game", name: `${match.away.name} at ${match.home.name}`, when: match.state === "in" ? "live" : "tonight", at: match.at, match }))).slice(0, 24), tiles: lobbies.slice(0, 9) };
+  // (The league's own week, from its calendar, which is kept a day; without one it's only the league.)
+  const weeks = new Map(await Promise.all([...new Set(on.map((m) => m.league))].map(async (l) => [l, await leagueNow(l).then((x) => x?.weeks ?? [], () => [])] as const)));
+  const weekOf = (m: LobbyMatch) => [leagueName(m.league), m.at && weekAt(weeks.get(m.league) ?? [], easternDay(new Date(m.at)))?.label].filter(Boolean).join(", ");
+  const own = (show: FrontTile) => all.find((p) => p.season === show.season.id);
+  const ordered = inOrder(tiles.map((show, i) => ({ show, only: own(show)?.under === null, now: own(show)?.when === "live", art: own(show)?.art ?? smaller(show.season.artUrl, 342), cast: casts[i] })), (t) => t.show.lobby.kind);
+  // Where there are real people comes first, among what's on now and tonight and then among the rest; and with nobody in any, a show's, football's, then the rest: the first two are what most people come for.
+  const soon = (t: { show: { airs: string | null }; now: boolean }) => t.now || (!!t.show.airs && easternDay(new Date(t.show.airs)) === today);
+  const most = (a: LobbyTile, b: LobbyTile) => realIn(b) - realIn(a);
+  const series = [...ordered].sort((a, b) => Number(soon(b)) - Number(soon(a)) || most(a.show.lobby, b.show.lobby));
+  const football = on.map((match) => ({ match, lobby: liveCalls(match, crowd.in(match.event)) })).sort((a, b) => most(a.lobby, b.lobby)).slice(0, 3);
+  const laid: Wall["tiles"] = [...series.slice(0, 1), ...football, ...series.slice(1)];
+  const lobbyOf = (t: Wall["tiles"][number]) => ("match" in t ? t.lobby : t.show.lobby);
+  const busy = laid.filter((t) => realIn(lobbyOf(t)) > 0 && ("match" in t || soon(t))).sort((a, b) => most(lobbyOf(a), lobbyOf(b)));
+  const lobbies = [...busy, ...laid.filter((t) => !busy.includes(t))];
+  return { posters: together(all, on.map((match) => ({ key: match.event, kind: "game", name: `${match.away.name} at ${match.home.name}`, under: weekOf(match), tail: "", when: match.state === "in" ? "live" : "tonight", at: match.at, match }))).slice(0, 24), tiles: lobbies.slice(0, 9) };
 }
 
 const FRESH_MS = 20_000;

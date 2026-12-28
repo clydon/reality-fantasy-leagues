@@ -254,7 +254,7 @@ const cents = (n) => Math.round(n * 100) / 100;
       say(l.seats.bots === 0 && l.who.length === 10 && new Set(l.who.map((w) => w.name)).size === 10, "full: no bots, and no two go by the same name", l.who.map((w) => w.name));
       forgetPages();
       const tile = (await phone().ask("GET", `/api/lobbies?season=${S1}&episode=${n}`)).json.lobbies.find((x) => x.kind === "few");
-      say(tile.playing === 12 && tile.count === 12 && tile.seats.people === 2 && tile.seats.bots === 3 && tile.who.length === 5, "the page: twelve playing, and the one that's open has two people and three bots", tile);
+      say(tile.playing === 12 && tile.count === 12 && tile.seats.people === 2 && tile.seats.bots === 2 && tile.who.length === 4, "the page: twelve playing, and whoever's next would be with two people and two bots", tile);
       // The same tap twice, its first answer still on its way.
       const twice = phone();
       const two = await Promise.all([twice.join(S1, n, "pot"), twice.join(S1, n, "pot"), twice.join(S1, n, "pot")]);

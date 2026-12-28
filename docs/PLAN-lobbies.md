@@ -101,6 +101,7 @@ which is real and large: "1,204 comments from that night". Once more than ten pe
 
 - **No faces on it** (the user, 2026-12-28: "I don't want to show user avatars"). They're inside, in the lobby's seats. **And nothing over a game's picture.**
 - **Not "5 players":** it "could make the user think this is a 5 player game". Nor "5/10", which beside a title is a poor mark out of ten.
+- **A faint dot for each real person,** along the foot of that block, four at the most (`dotsOf` in `lib/lobbies.ts`): for whoever knows to look, and nothing on a page says what they are. Lobbies with somebody real in them stand first among what's on now and tonight, then among the rest.
 - **Not that some are bots:** that isn't said up front, "as to not discourage them", as long as it's said that real people take over. They're others, and they're in it, so it isn't untrue.
 
 **It's said inside, before you join.** Under the faces, over the button: **"Bots are keeping seats warm. Real people take their places as they come."** One goes as each person comes, as in football's lobbies since December 26, so the number stays
@@ -313,7 +314,7 @@ makes two taps one account. Somebody in the same lobby may take that name in bet
 
 **A tile:** `{ kind, name, line, group, needs, open, count, playing, seats, who, you, watch, closes, yours }`.
 - `group`: watch, episode, season, own. `needs`: name or account. `open`: true or `"soon"`. They come in order, everything open first.
-- `count`: the number to say ("Join 5 others", "3 watching"), and `yours` says they're in it already. A game of ten: whoever's in the one they'd walk into, its bots too, so **always 5 while there are bots**, since one goes as each person comes; past ten people over all its lobbies, every
+- `count`: the number to say ("Join 5 others", "3 watching"), and `yours` says they're in it already. A game of ten: whoever's in the one they'd walk into, its bots too, so **always 4 while there are bots** (football's number too: with you it's a table of five), since one goes as each person comes; past ten people over all its lobbies, every
   one of them, all real. A watch along: how many are here now, everybody on the episode, whichever lobby they came by.
 - `seats`: `{ people, bots, of }`, for the lobby's own page; null where there's no limit (the watch along). `playing`: everybody playing that kind on that episode, all real.
 - `who`: everybody in the one they'd walk into, `{ name, colour, face, bot? }`, people first. Ten at most. `bot` is for the lobby's own page to say, before Join; a count never comes with the word. `face` is a drawing's code for `Avatar`; a bot's draws a robot.
