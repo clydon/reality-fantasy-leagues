@@ -17,7 +17,7 @@ import { FitLine } from "../ui/fit-line";
 import { Banner, Head, LobbyTop, type LobbyMe } from "./parts";
 import { useLobbies } from "./read";
 import { LobbyRow } from "./row";
-import { before as until, useWhen } from "./when";
+import { before as until, useDay, useWhen } from "./when";
 
 export type Cast = { name: string; photo: string | null }[];
 /** Who and what the covers are drawn from: nobody's said to have gone, and nobody has points. */
@@ -26,6 +26,7 @@ export const worldOf = (cast: Cast, art: string | null): CoverWorld => ({ sport:
 /** The one thing here that changes the page. */
 function Episodes({ all, on, word, onPick }: { all: LobbyEpisode[]; on: number; word: string; onPick: (n: number) => void }) {
   const row = useRef<HTMLDivElement>(null);
+  const day = useDay();
   const next = all.find((e) => e.state === "next");
   const when = useWhen(next?.airAt ?? null);
   // The one it's on is in sight, wherever along a long season it is.
@@ -40,8 +41,17 @@ function Episodes({ all, on, word, onPick }: { all: LobbyEpisode[]; on: number; 
         {all.map((e) => {
           const lit = e.n === on;
           return (
-            <button key={e.n} type="button" data-ep={e.n} aria-pressed={lit} aria-label={`${word} ${e.n}${e === next && when ? `, ${when}` : ""}`} onClick={() => onPick(e.n)} className={`nd-press h-11 flex-none rounded-[3px] leading-none ${e === next ? "min-w-[104px] px-3.5 text-body font-bold" : "type-num w-10"} ${lit ? "chosen" : "bg-foreground/[.07] text-foreground/85"}`} style={e === next ? undefined : { fontSize: 22 }}>
-              {e === next ? (when ?? "Next") : e.n}
+            <button key={e.n} type="button" data-ep={e.n} aria-pressed={lit} aria-label={`${word} ${e.n}${e === next ? (when ? `, ${when}` : "") : day(e.airAt) ? `, ${day(e.airAt)}` : ""}`} onClick={() => onPick(e.n)} className={`nd-press h-[54px] flex-none rounded-[3px] leading-none ${e === next ? "min-w-[104px] px-3.5 text-body font-bold" : "w-[52px]"} ${lit ? "chosen" : "bg-foreground/[.07] text-foreground/85"}`}>
+              {e === next ? (
+                (when ?? "Next")
+              ) : (
+                <>
+                  <b className="type-num block leading-none" style={{ fontSize: 22 }}>
+                    {e.n}
+                  </b>
+                  {day(e.airAt) && <span className="mt-1 block whitespace-nowrap text-detail font-semibold leading-none">{day(e.airAt)}</span>}
+                </>
+              )}
             </button>
           );
         })}
@@ -172,6 +182,7 @@ export function ShowLobbies({ first, cast, me, friends }: { first: LobbyPage; ca
   const coming = [...night, ...season].filter((t) => t.open !== true);
   const closing = night.find((t) => t.closes)?.closes ?? null;
   const by = useWhen(closing);
+  const date = useDay()(episode.airAt, true);
   return (
     <CoverProvider value={world}>
       <main data-lobbies={s.id} className="pb-10">
@@ -188,7 +199,8 @@ export function ShowLobbies({ first, cast, me, friends }: { first: LobbyPage; ca
         {watch && !friends && <Along t={watch} episode={episode} href={lobbyPaths.door(s.id, "watch", at)} quiet={quiet} />}
         {night.some((t) => t.open === true) && (
           <>
-            <Head>{`This ${s.words.episode}`}</Head>
+            {/* (By its day too: it's what tells somebody they're on the right season.) */}
+            <Head right={date && <span data-date className="text-body font-medium">{date}</span>}>{`${s.words.episode} ${ep}`}</Head>
             <div className="grid gap-2 px-4">
               {night.filter((t) => t.open === true).map((t) => (
                 <LobbyRow key={t.kind} t={t} own={friends} href={t.yours && !friends ? lobbyPaths.mine(t.yours) : lobbyPaths.door(s.id, t.kind, at)} quiet={quiet} />

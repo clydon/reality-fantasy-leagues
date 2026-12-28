@@ -20,6 +20,24 @@ export function AllScoring({ of, open, onOpenChange }: { of: LobbyScoring; open:
   );
 }
 
+const Plate = ({ m }: { m: LobbyScoring["most"][number] }) => (
+  <li className="flex h-9 flex-none items-center gap-2 rounded-[3px] bg-[#1b2233] pl-2.5 pr-2 text-body-small font-bold">
+    {m.short}
+    <b className="type-num text-good" style={{ fontSize: 19 }}>
+      {signed(m.points)}
+    </b>
+  </li>
+);
+/** The same few on the picks page, as many as one line of it holds whole: somebody who's come with nothing seen before still picks by something. The ? beside the title has the rest. */
+export const WhatScores = ({ of }: { of: LobbyScoring }) =>
+  of.most.length ? (
+    <ul data-what-scores={of.most.length} aria-label="What scores" className="mt-2.5 flex h-9 flex-wrap gap-1.5 overflow-hidden px-4">
+      {of.most.map((m) => (
+        <Plate key={m.short} m={m} />
+      ))}
+    </ul>
+  ) : null;
+
 export function HowYouScore({ of, className = "" }: { of: LobbyScoring; className?: string }) {
   const [open, setOpen] = useState(false);
   if (!of.moments.length) return null;
@@ -27,12 +45,7 @@ export function HowYouScore({ of, className = "" }: { of: LobbyScoring; classNam
     <section data-how-you-score={of.most.length} className={`relative px-4 ${className}`}>
       <ul aria-label="How you score" className="flex flex-wrap gap-1.5">
         {of.most.map((m) => (
-          <li key={m.short} className="flex h-9 items-center gap-2 rounded-[3px] bg-[#1b2233] pl-2.5 pr-2 text-body-small font-bold">
-            {m.short}
-            <b className="type-num text-good" style={{ fontSize: 19 }}>
-              {signed(m.points)}
-            </b>
-          </li>
+          <Plate key={m.short} m={m} />
         ))}
         <li>
           <button type="button" data-scoring-open onClick={() => setOpen(true)} className="nd-press relative flex h-9 items-center gap-0.5 px-1.5 text-body-small font-bold underline underline-offset-[3px] after:absolute after:-inset-1.5 focus-visible:outline-2 focus-visible:outline-foreground">

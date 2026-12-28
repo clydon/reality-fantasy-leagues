@@ -15,8 +15,8 @@ import { FitName } from "../ui/fit-line";
 import { toast } from "../ui/toast";
 import { LobbyTop, Yellow, type LobbyMe } from "./parts";
 import { useAct, type No } from "./read";
-import { ScoringAsk } from "./scoring";
-import { useWhen } from "./when";
+import { ScoringAsk, WhatScores } from "./scoring";
+import { useEpisodeSaid, useWhen } from "./when";
 
 type Ask = LobbyRead["asks"][number];
 const whole = (l: LobbyRead, p: LobbyPicks | null) => (l.pick ? (p?.people?.length ?? 0) === l.pick : !!l.asks.length && l.asks.every((q) => !!p?.answers?.[q.id]));
@@ -76,6 +76,7 @@ export function Picking({ l, form, me, up }: { l: LobbyRead; form: LobbyForm | n
     });
   // By their names and nothing else: any other order would say something of them.
   const people = useMemo(() => [...l.people].sort((a, b) => a.name.localeCompare(b.name)), [l.people]);
+  const episodeSaid = useEpisodeSaid();
   /** What's said under somebody's name, if there's anything to say. */
   const under = (id: string): string | null => {
     if (form?.average) return form.average[id] != null ? `${form.average[id]} an ep` : null;
@@ -93,8 +94,14 @@ export function Picking({ l, form, me, up }: { l: LobbyRead; form: LobbyForm | n
         {form?.scoring && <ScoringAsk of={form.scoring} />}
       </div>
       <p className="mt-1.5 px-4 text-body-small font-semibold text-foreground/85">
-        {`${seasonLine(l.season)}, ${l.season.words.episode} ${l.episode.n}${form?.average ? `. Fantasy points an episode so far` : form?.against ? ". Votes against them so far" : ""}`}
+        {`${seasonLine(l.season)}, ${episodeSaid(l.season.words.episode, l.episode)}`}
+        {(form?.average || form?.against) && <span className="block font-medium text-foreground/75">{form.average ? "Fantasy points an episode so far" : "Votes against them so far"}</span>}
       </p>
+      {form?.scoring && <WhatScores of={form.scoring} />}
+      {/* (Some of a season's may not be in yet: how many these are from, so nobody takes them for all of it.) */}
+      {(form?.average || form?.against) && form.from < form.through && (
+        <p data-from={form.from} className="mt-2.5 px-4 text-body-small font-bold">{`Stats from ${form.from} of ${form.through} ${l.season.words.episode.toLowerCase()}s`}</p>
+      )}
       {form?.table && (
         <div className="mt-3 px-4">
           <TwoWay value={side} label="Faces or stats" data="pick-by" options={[{ id: "faces", label: "Faces" }, { id: "stats", label: "Stats" }]} onPick={setSide} />

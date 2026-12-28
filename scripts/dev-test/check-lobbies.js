@@ -14,6 +14,7 @@
 //   alone    the first in: four bots, trivia, and the second takes a bot's place; close it and open it, the same seat
 //   back     out of one by closing it, and by Leave: the first is first on the door, with its place kept, and a tap's the same seat; the second isn't brought up
 //   along    the five to play along with: each opened, picked, seen in the row; nobody else's till it begins
+//   beside   from a row on the game's own page (/play#join-<event>-squares): into the lobby with that one up, once
 //   crowd    sixty-four of them before it starts, on a phone of each size
 //   live     it starts by itself on two phones, the same question on both, a pretend stranger's made-up one on neither
 //   talk     the plays, people, their emoji and Reddit in one column; who somebody is
@@ -37,7 +38,7 @@ const { subredditOf } = jiti("../../src/lib/sports/subreddits.ts");
 
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
-const PARTS = (args.find((a) => !a.startsWith("--")) ?? "off,door,who,own,private,alone,back,along,crowd,live,talk,foot,numbers,letters,seats,end").split(",");
+const PARTS = (args.find((a) => !a.startsWith("--")) ?? "off,door,who,own,private,alone,back,along,beside,crowd,live,talk,foot,numbers,letters,seats,end").split(",");
 const SHOTS = arg("shots", null) && path.resolve(arg("shots"));
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 const [W, H] = arg("size", "412x760").split("x").map(Number);
@@ -597,6 +598,18 @@ RUN.end = async (T) => {
   await shot(s, "end-below");
 };
 const sheetShot = async (s, sel, name) => (await there(s.p, sel), await looked(s, name), await shot(s, name));
+RUN.beside = async (T) => {
+  const t = tonight(-14);
+  for (const [g, up] of [["few", "[data-men]"], ["winner", "[data-side]"], ["squares", "dialog[open]"]]) {
+    const s = await page(T, t, { at: `/play#join-${t.event}-${g}` });
+    ok(await there(s.p, "[data-open-lobby]", 20_000), `${g}: into the game's lobby`);
+    ok(await there(s.p, up, 20_000), `${g}: and it's up`);
+    await shot(s, `beside-${g}`);
+    await s.p.keyboard.press("Escape");
+    await wait(900);
+    ok((await s.p.locator("dialog[open]").count()) === 0, `${g}: shut, it stays shut`);
+  }
+};
 RUN.along = async (T) => {
   const t = tonight(-14);
   const s = await page(T, t);
@@ -992,7 +1005,7 @@ if (require.main === module) (async () => {
   // The numbers for the recorded game, as they were before it.
   const { event } = tonight(0);
   const own = path.resolve(arg("dir", ".play"), "_");
-  if (PARTS.some((x) => ["along", "numbers"].includes(x)) && !fs.existsSync(path.join(own, `n-${event}.js`))) execFileSync(process.execPath, [path.join(__dirname, "../play/numbers.js"), `--event=${event}`, `--out=${own}`], { stdio: "inherit" });
+  if (PARTS.some((x) => ["along", "beside", "numbers"].includes(x)) && !fs.existsSync(path.join(own, `n-${event}.js`))) execFileSync(process.execPath, [path.join(__dirname, "../play/numbers.js"), `--event=${event}`, `--out=${own}`], { stdio: "inherit" });
   const on = PARTS.filter((x) => x !== "off");
   for (const [parts, vars] of [[PARTS.filter((x) => x === "off"), {}], [on, { LOBBIES: "yes", DESK_KEY: KEY }]]) {
     if (!parts.length) continue;

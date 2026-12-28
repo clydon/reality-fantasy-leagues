@@ -17,6 +17,7 @@ import { drawn } from "./door";
 import { Held, LobbyTop, MyFace, Quiet, Yellow, type LobbyMe } from "./parts";
 import { Foot, Question, Shot } from "./pick";
 import { keepScore, useAct, type No } from "./read";
+import { useEpisodeSaid } from "./when";
 
 type Went = NonNullable<LobbyRead["results"]>;
 const NOT_SURE = { key: "unsure", label: "Not sure" };
@@ -153,6 +154,7 @@ export function HowYouDid({ l, me, up, next, onKeep, onSayAgain }: { l: LobbyRea
   const r = l.results!;
   const points = said(r.points);
   const table = l.who.filter((w) => w.points != null);
+  const episodeSaid = useEpisodeSaid();
   const level = table.every((w) => !w.points);
   const forNow = Object.values(r.by).includes("you");
   const goOn = () => goTo(router, next ? lobbyPaths.show(l.season.id, { episode: next }) : up);
@@ -162,7 +164,7 @@ export function HowYouDid({ l, me, up, next, onKeep, onSayAgain }: { l: LobbyRea
       <i aria-hidden className="absolute inset-x-0 top-0 block h-[300px] bg-[radial-gradient(130%_100%_at_20%_0%,#23365f,transparent_72%)]" />
       <LobbyTop up={up} me={me} />
       <div className="relative px-4">
-        <p className="text-body font-bold">{`${seasonLine(l.season)}, ${l.season.words.episode} ${l.episode.n}`}</p>
+        <p className="text-body font-bold">{`${seasonLine(l.season)}, ${episodeSaid(l.season.words.episode, l.episode)}`}</p>
         <div className="mt-2 flex items-end justify-between gap-3">
           <h1 className="flex items-end gap-2.5">
             <span className="type-score !leading-[.76]" style={{ fontSize: points.length > 4 ? 60 : points.length > 3 ? 74 : points.length > 2 ? 90 : 112 }}>

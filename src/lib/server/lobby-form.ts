@@ -1,4 +1,5 @@
 import { castStats } from "@/lib/game/cast-stats";
+import StateLogic from "@/lib/game/state-logic.js";
 import { momentsFor } from "@/lib/game/formats/rulebook-moments.js";
 import type { LobbyGame } from "@/lib/game/lobby-kinds";
 import type { LobbyForm, LobbyScoring, ScoredMoment } from "@/lib/lobbies";
@@ -60,7 +61,7 @@ export function scoringOf(seasonId: string, n: number): Promise<LobbyScoring> {
 export function formOf(seasonId: string, n: number, kind: LobbyGame): Promise<LobbyForm> {
   return keep(`form:${seasonId}:${n}:${kind}`, async () => {
     const through = n - 1;
-    const none: LobbyForm = { through, scoring: kind === "few" ? await scoringOf(seasonId, n) : null, average: null, against: null, table: null, often: null };
+    const none: LobbyForm = { through, from: 0, scoring: kind === "few" ? await scoringOf(seasonId, n) : null, average: null, against: null, table: null, often: null };
     // Nobody's done anything before a season's first: there's nothing to show, never a row of noughts.
     if (through < 1) return none;
     if (kind === "see") return { ...none, often: await oftenOf(seasonId, n) };
@@ -69,6 +70,7 @@ export function formOf(seasonId: string, n: number, kind: LobbyGame): Promise<Lo
       pool.query<{ id: string; name: string }>("SELECT id, name FROM season_cast WHERE season_id = $1", [seasonId]),
       pool.query<{ slug: string; n: number }>("SELECT s.slug, ss.season_number AS n FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [seasonId]),
     ]);
+    const from = (f.facts.episodes ?? []).filter((e) => e.number >= 1 && e.number <= through && StateLogic.EpisodeLogic.hasResults(e)).length;
     const board = await boardOf(seasonId, n);
     const inIt = new Set(board.people.map((p) => p.id));
     const idOf = new Map(cast.map((c) => [c.name.toLowerCase(), c.id]));
@@ -87,7 +89,9 @@ export function formOf(seasonId: string, n: number, kind: LobbyGame): Promise<Lo
           if (id && inIt.has(id)) against[id] = (against[id] ?? 0) + 1;
         }
       }
-      return { ...none, against: known ? against : null };
+      // (An episode in, but with nothing kept of who voted for whom, is one these aren't from.)
+      const told = ((f.facts.episodes ?? []) as { number: number; noExit?: unknown; voteRecord?: unknown }[]).filter((e) => e.number >= 1 && e.number <= through && (e.voteRecord || e.noExit)).length;
+      return { ...none, from: Math.min(from, told), against: known ? against : null };
     }
     const stats = castStats(f.facts, { seen: through, book: f.book, colours: f.colours });
     const table = showTable({ ...stats, cast: stats.cast }, f.book.blocks, { aliases: f.book.aliases?.events ?? null });
@@ -103,6 +107,7 @@ export function formOf(seasonId: string, n: number, kind: LobbyGame): Promise<Lo
     };
     return {
       ...none,
+      from,
       average: rows.some((r) => r.stats.points) ? Object.fromEntries(rows.flatMap((r) => (r.games ? [[r.id, Math.round((r.stats.points / r.games) * 10) / 10]] : []))) : null,
       table: rows.some((r) => r.stats.points) ? { ...table, rows, chips: [points, ...table.chips] } : null,
     };

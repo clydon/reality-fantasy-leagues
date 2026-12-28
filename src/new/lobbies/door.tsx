@@ -21,7 +21,7 @@ import { HowYouScore } from "./scoring";
 import { isPrivate, MakeOwn } from "./own";
 import { join, useLobbies } from "./read";
 import { worldOf, type Cast } from "./show";
-import { before, useWhen } from "./when";
+import { before, useEpisodeSaid, useWhen } from "./when";
 
 const SEATS = 10;
 const H = 310;
@@ -80,6 +80,7 @@ export function LobbyDoor({ first, kind, cast, me, friends, scoring }: { /** Whe
   const world = useMemo(() => worldOf(cast, s.artUrl), [cast, s.artUrl]);
   const t = data.lobbies.find((x) => x.kind === kind) ?? first.lobbies.find((x) => x.kind === kind)!;
   const closes = useWhen(t.closes);
+  const episodeSaid = useEpisodeSaid();
   const soon = t.open !== true;
   const sat = !!t.yours;
   const watch = t.kind === "watch";
@@ -125,7 +126,7 @@ export function LobbyDoor({ first, kind, cast, me, friends, scoring }: { /** Whe
             friends ? isPrivate : undefined
           }
         />
-        <DoorName near={!!scoring && !friends} head={top} name={nameSaid(t)} on={`${seasonLine(s)}, ${s.words.episode} ${ep}`} line={soon ? "Opens next week." : line} />
+        <DoorName near={!!scoring && !friends} head={top} name={nameSaid(t)} on={`${seasonLine(s)}, ${episodeSaid(s.words.episode, first.episode)}`} line={soon ? "Opens next week." : line} />
 
         {soon ? (
           <div className="relative mt-auto px-4 pb-[calc(20px+env(safe-area-inset-bottom,0px))]">

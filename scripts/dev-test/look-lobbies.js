@@ -101,7 +101,17 @@ const seen = (page) =>
       await page.waitForTimeout(1200);
       await shot("front-below");
     });
-    await part("show", () => look("show", show, true));
+    await part("show", async () => {
+      await look("show", show, true);
+      // An episode by its day as well as its number: in its square, whole over its lobbies, and on its door.
+      const { rows } = await pool.query("SELECT air_at AS at FROM season_air_dates WHERE season_id = $1 AND number = 4", [over]).catch(() => ({ rows: [] }));
+      const said = rows[0]?.at ? new Date(rows[0].at).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : null;
+      await page.locator('[data-ep="4"]').click();
+      await page.waitForTimeout(500);
+      const [square, whole] = [await page.locator('[data-ep="4"]').innerText(), await page.locator("[data-date]").innerText()];
+      ok(/^4\s+[A-Z][a-z]{2} \d+$/.test(square) && (!said || square.includes(said)) && whole.includes(square.split(/\s+/).slice(1).join(" ")) && /\d{4}$/.test(whole), `${at} show: Episode 4 by its day (${whole})`, { square, whole, said });
+      await shot("show-dates");
+    });
     await part("later", () => look("tonight", `/lobbies/show/${airing}`, true));
     await part("door", async () => { for (const k of ["see", "few", "pot"]) await look(`lobby-${k}`, `${show}/${k}`); });
     await part("private", () => look("private", `${show}/few?with=friends`));
@@ -148,7 +158,7 @@ const seen = (page) =>
       await page.locator('[data-lobby="few"]').click();
       await page.waitForSelector("[data-lobby-door]");
       const door = await page.locator("main").innerText();
-      ok(/Fantasy\sPick\s3/i.test(door) && /Episode 3/.test(door) && (await page.locator("[data-bots]").count()) === 1, `${at} walk: Fantasy Pick 3 on that episode, and it says there are bots over Join`, door.slice(0, 200));
+      ok(/Fantasy\sPick\s3/i.test(door) && /Episode 3 · [A-Z][a-z]{2} \d+/.test(door) && (await page.locator("[data-bots]").count()) === 1, `${at} walk: Fantasy Pick 3 on that episode, and it says there are bots over Join`, door.slice(0, 200));
       const join = await page.locator('[data-next="join"]').boundingBox();
       ok(join.y + join.height <= height, `${at} walk: Join's on the first screen`, join);
       ok((await page.locator("[data-how-you-score] li").count()) >= 4, `${at} walk: how you score, seen without a tap`);
@@ -165,6 +175,7 @@ const seen = (page) =>
       ok(/\/lobbies\/[0-9a-f-]{36}$/.test(within), `${at} walk: Join went into the lobby, on its picks`, within);
       await look("picks");
       await tells("few", 3);
+      ok((await page.evaluate(() => ((u) => [...(u?.children ?? [])].filter((x) => x.getBoundingClientRect().bottom <= u.getBoundingClientRect().bottom + 1).length)(document.querySelector("[data-what-scores]")))) >= 2, `${at} walk: what scores, on the picks page itself`);
       ok((await page.locator("[data-under]").count()) > 10, `${at} walk: points an episode so far under each face`);
       await page.locator('[data-two-way="stats"]').click();
       await page.waitForTimeout(500);

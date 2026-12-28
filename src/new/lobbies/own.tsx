@@ -14,7 +14,7 @@ import { DoorArt, DoorName, Seat } from "./door";
 import { LobbyTop, Yellow, type LobbyMe } from "./parts";
 import { intoOwn, useOnce, useYou, type No } from "./read";
 import { worldOf, type Cast } from "./show";
-import { before, useWhen } from "./when";
+import { before, useEpisodeSaid, useWhen } from "./when";
 
 /** Seats a private one shows as it stands: the ones taken, and room for as many more as make two rows. */
 const SHOWN = 10;
@@ -93,13 +93,14 @@ export function FriendsDoor({ found: f, cast, me }: { found: Found; cast: Cast; 
   const once = useOnce();
   const dealt = useYou(f.letters, me ? null : once);
   const closes = useWhen(f.closes);
+  const episodeSaid = useEpisodeSaid();
   const shut = f.door !== "open";
   return (
     <CoverProvider value={world}>
       <main data-friends-door={f.door} className="relative flex min-h-[100svh] flex-col overflow-x-clip">
         <DoorArt s={f.season} kind={f.kind} />
         <LobbyTop up={lobbyPaths.show(f.season.id, { episode: f.episode.n })} me={me} right={isPrivate} />
-        <DoorName name={nameSaid(f)} on={`${f.host ? `${f.host.name}’s lobby. ` : ""}${seasonLine(f.season)}, ${f.season.words.episode} ${f.episode.n}`} line={`${lineSaid(f.line)}.`} />
+        <DoorName name={nameSaid(f)} on={`${f.host ? `${f.host.name}’s lobby. ` : ""}${seasonLine(f.season)}, ${episodeSaid(f.season.words.episode, f.episode)}`} line={`${lineSaid(f.line)}.`} />
         <ul aria-label="Who’s in it" className="relative mt-5 grid grid-cols-5 gap-y-2 px-3">
           {f.who.map((w, i) => (
             <Seat key={i} who={w} name={w.name} />

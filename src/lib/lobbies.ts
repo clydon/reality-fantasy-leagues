@@ -127,6 +127,8 @@ export interface LobbyScoring {
 /** What there is to go by as somebody picks (lib/server/lobby-form.ts): the same for everybody, and never past the episode before. Whatever there's none of is null. */
 export interface LobbyForm {
   through: number;
+  /** How many of those episodes it's from: fewer where some of their results aren't in. */
+  from: number;
   scoring: LobbyScoring | null;
   /** By their row in the season's cast: fantasy points an episode; votes against them. */
   average: Record<string, number> | null;

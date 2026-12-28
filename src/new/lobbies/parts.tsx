@@ -79,12 +79,12 @@ export function Banner({ art, h, children }: { art: string | null; h: number; ch
     </div>
   );
 }
-export const Head = ({ children, right }: { children: ReactNode; right?: string }) => (
+export const Head = ({ children, right }: { children: ReactNode; right?: ReactNode }) => (
   <div className="mb-[9px] mt-[18px] flex items-baseline justify-between px-4">
     <h2 className="type-title !leading-none" style={{ fontSize: 25 }}>
       {children}
     </h2>
-    {right && <span className="text-body-small font-bold">{right}</span>}
+    {right && <span className="flex-none text-body-small font-bold">{right}</span>}
   </div>
 );
 /** The one yellow thing to do, and what it does it as. */

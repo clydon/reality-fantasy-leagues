@@ -33,7 +33,8 @@ const ok = (is, what, saw) => (is || bad++, console.log(`${is ? "  ok  " : "  NO
     };
     const [form, board, before, with_] = [await formOf(id, n, "few"), await boardOf(id, n), await counted(n - 1), await counted(n)];
     if (process.argv.includes("--show")) console.log(JSON.stringify({ through: form.through, most: form.scoring.most, average: form.average, row: form.table?.rows[0], chips: form.table?.chips.map((c) => c.label) }, null, 1).slice(0, 3000));
-    ok(form.through === n - 1, `${at}: through the one before`, form.through);
+    const [{ n: known }] = await q("SELECT count(DISTINCT episode_number)::int AS n FROM season_decisions WHERE season_id = $1 AND status = 'accepted' AND kind IN ('event','noexit','elimination') AND episode_number BETWEEN 1 AND $2", [id, n - 1]);
+    ok(form.through === n - 1 && form.from === known, `${at}: through the one before, from ${known} of ${n - 1}`, { through: form.through, from: form.from });
     ok(form.scoring.most.length >= 3 && form.scoring.moments.every((m) => !m.did.length), `${at}: how it's scored, and nobody said to have done any of it`, form.scoring.most);
     const inIt = new Set(board.people.map((p) => p.id));
     ok(form.table && form.table.rows.length === inIt.size && form.table.rows.every((r) => inIt.has(r.id) && !r.left), `${at}: everybody still in as it starts, and nobody else`, form.table?.rows.length);
@@ -54,7 +55,7 @@ const ok = (is, what, saw) => (is || bad++, console.log(`${is ? "  ok  " : "  NO
     ok(!see.table && !see.average && (!see.often || Object.values(see.often).every((x) => x.of <= n - 1 && x.yes <= x.of)), `${at}: how often, out of no more than there have been`, see.often);
     const pot = await formOf(id, n, "pot");
     ok(!pot.table && (!pot.against || Object.keys(pot.against).every((x) => inIt.has(x))), `${at}: votes against whoever's still in`, pot.against);
-    if (process.argv.includes("--show")) console.log("votes against", JSON.stringify(Object.fromEntries(Object.entries(pot.against ?? {}).map(([x, v]) => [board.people.find((p) => p.id === x)?.name, v]))));
+    if (process.argv.includes("--show")) console.log(`votes against, from ${pot.from} of ${pot.through}`, JSON.stringify(Object.fromEntries(Object.entries(pot.against ?? {}).map(([x, v]) => [board.people.find((p) => p.id === x)?.name, v]))));
     // (Where votes are kept at all, somebody still in has nearly always had one: "No votes" under everybody was once a name that didn't match.)
     if (pot.against && n > 2) ok(Object.values(pot.against).some((v) => v > 0), `${at}: and somebody's had some`);
     const first = await formOf(id, 1, "few");

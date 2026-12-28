@@ -19,6 +19,7 @@ import { Picking, Shot } from "./pick";
 import { useAct, useLobby } from "./read";
 import { worldOf, type Cast } from "./show";
 import { HowYouDid, KeepScore, WhatHappened } from "./went";
+import { useEpisodeSaid } from "./when";
 
 export function LobbyIn({ first, cast, me, next, form }: { first: LobbyRead; cast: Cast; me: LobbyMe; next: number | null; /** What there is to go by, while there's still picking to do. */ form: LobbyForm | null }) {
   const { data: l = first } = useLobby(first.id, first);
@@ -48,6 +49,7 @@ function Seats({ l, me, up }: { l: LobbyRead; me: LobbyMe; up: string }) {
   const [going, setGoing] = useState(false);
   const others = l.who.filter((w) => !w.you);
   const you = l.who.find((w) => w.you);
+  const episodeSaid = useEpisodeSaid();
   const ep = `${l.season.words.episode} ${l.episode.n}`;
   const mine = (l.you.picks?.people ?? []).flatMap((id) => l.people.find((p) => p.id === id) ?? []);
   const waiting = l.you.done;
@@ -66,7 +68,7 @@ function Seats({ l, me, up }: { l: LobbyRead; me: LobbyMe; up: string }) {
     <main data-lobby-in={l.id} className="relative flex min-h-[100svh] flex-col overflow-x-clip">
       <DoorArt s={l.season} kind={l.kind} />
       <LobbyTop up={up} me={me} right={l.private ? isPrivate : undefined} />
-      <DoorName name={nameSaid(l)} on={`${seasonLine(l.season)}, ${ep}`} line={waiting ? "Your picks are in." : `${lineSaid(l.line)}.`} />
+      <DoorName name={nameSaid(l)} on={`${seasonLine(l.season)}, ${episodeSaid(l.season.words.episode, l.episode)}`} line={waiting ? "Your picks are in." : `${lineSaid(l.line)}.`} />
       <ul aria-label="Who’s in it" className="relative mt-5 grid grid-cols-5 gap-y-2 px-3">
         <Seat you me={me} who={you} name="You" />
         {others.map((w, i) => (
