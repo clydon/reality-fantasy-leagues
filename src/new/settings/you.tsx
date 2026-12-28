@@ -170,7 +170,7 @@ export function YouScreen() {
           <ToggleRow
             data="fills-seats"
             icon={Armchair}
-            title="Let my picks fill seats in public games"
+            title={<span className="block text-balance">Let my picks fill seats in public games</span>}
             line="Never your name."
             on={fills}
             disabled={!p}
