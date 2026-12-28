@@ -207,7 +207,7 @@ nothing moves to make room. It's there at once when the phone says it's offline,
   the app's calls say nothing there today.
 - **A screen reader** hears it once as it goes and once as it's back.
 
-**Left alone:** the page that opens with no signal at all (`offline.html`). The app can't start there. What was tapped is still on the phone, and goes the next time it opens.
+(Since `open-offline`, December 28, 2026, the app does start there: [RELEASE-OFFLINE.md](RELEASE-OFFLINE.md).) **Left alone:** the page that opens with no signal at all (`offline.html`). The app can't start there. What was tapped is still on the phone, and goes the next time it opens.
 
 ## The party's rooms
 

@@ -7,6 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { forgetKeptReads } from "../kept-reads";
 import { Sheet } from "../ui/sheet";
 import { Btn } from "../ui/parts";
+import { goTo } from "../nav";
 import { paths } from "../routes";
 import { useSportsHeld } from "../data";
 import { setPlaceMoved } from "./place";
@@ -98,7 +99,7 @@ export function ShowAsk() {
             data-show-ask-move
             onClick={() => {
               ask.done("no");
-              router.push(paths.gamePage(first.seasonId, first.leagueId));
+              goTo(router, paths.gamePage(first.seasonId, first.leagueId));
             }}
           >
             {MOVE[first.open!].set}

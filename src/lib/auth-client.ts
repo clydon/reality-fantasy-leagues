@@ -3,6 +3,7 @@
 import { createAuthClient } from "better-auth/react";
 import { usernameClient, adminClient } from "better-auth/client/plugins";
 import { writeHere } from "@/lib/party";
+import { APP_CACHE, KEPT_ME } from "@/lib/kept-app";
 import { forgetResumePage } from "@/lib/resume-page";
 import { usernameFrom } from "@/lib/usernames";
 
@@ -62,6 +63,7 @@ function forgetKept() {
   writeHere(null);
   try {
     localStorage.removeItem("gys.kept-reads");
+    localStorage.removeItem(KEPT_ME);
     localStorage.removeItem("gys.sports");
     // And which games were just them, with what they said and answered there (src/new/just-me.ts, sports/alone.ts): never the next person's on this phone.
     for (const k of Object.keys(localStorage)) if (/^gys-(just-me|alone):/.test(k)) localStorage.removeItem(k);
@@ -69,6 +71,9 @@ function forgetKept() {
   } catch {
     // storage off: nothing kept
   }
+  // And the app itself (public/sw.js): whoever's next on this phone starts from the front page, signal or none. Said to the worker too, which may be keeping a new one this minute.
+  navigator.serviceWorker?.controller?.postMessage({ type: "forget" });
+  if ("caches" in window) void caches.keys().then((all) => all.filter((k) => k.startsWith(APP_CACHE)).forEach((k) => void caches.delete(k)), () => {});
 }
 
 /** Once your account's deleted (settings/delete-account.tsx): everything this phone kept goes, whoever it was for, and its notifications. The page is still up, to say it's done; its server has signed it out. */

@@ -6,7 +6,7 @@ import { epName, showWords } from "@/lib/game/show-words";
 import { splitFrame, UNFRAMED } from "@/lib/art-frame";
 import { airTime } from "./clock";
 import { useCouchForSeason, useHome, useSeasonEpisodes, useSeasonGames, useSpace, type CouchShow, type HomeShow } from "./data";
-import { clearNav, markNav } from "./nav";
+import { clearNav, goTo, markNav } from "./nav";
 import { navigating } from "./ui/sheet-history";
 import { fetchPage } from "./ahead";
 import { seasonWord } from "@/lib/game/season-name.js";
@@ -242,7 +242,7 @@ export function TuneIn() {
     emit();
     markNav("fade");
     navigating();
-    router.push(req.href);
+    goTo(router, req.href);
   }, [req, home.data, show, router]);
 
   useLayoutEffect(() => {
@@ -376,7 +376,7 @@ export function TuneIn() {
       if (state.nav) return;
       state.nav = markNav("tune");
       navigating();
-      router.push(req.href);
+      goTo(router, req.href);
     };
     fetchPage(router, req.href);
     later(still ? 200 : 1000, () => (state.swept && performance.now() < state.swept ? later(state.swept - performance.now() + 40, navigate) : navigate()));

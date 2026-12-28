@@ -94,6 +94,7 @@ episode; if any of that fails it says so and changes nothing. No result is read 
 | `bash scripts/server/rollback.sh` | Back to the release before. It doesn't undo a migration |
 | `bash scripts/server/talk-back.sh` | The same, from Talk's first part to a release before it ([RELEASE-TALK-1.md](RELEASE-TALK-1.md)): rollback.sh says when it's this one |
 | `RESUME=off` (copy `off`, then `set-setting.ps1 RESUME`) | The app opened from its icon always opens Home, never the page or the watch along you were on (BACKLOG 955; `src/lib/resume-page.ts`) |
+| `KEPT_APP=off` (copy `off`, then `set-setting.ps1 KEPT_APP`) | Every phone lets go of the app it keeps for when there's no signal, at its next page, and shows the offline page as it did before ([RELEASE-OFFLINE.md](RELEASE-OFFLINE.md); `public/sw.js`) |
 | `FINALS_NOW=off` (copy `off`, then `set-setting.ps1 FINALS_NOW`) | A final is kept and told by the hourly job alone again, not two minutes after somebody's phone sees it (BACKLOG 963; `src/lib/server/sports/finals-now.ts`) |
 | `journalctl -u gys-app \| grep "\[finals\]"` | Each game that was seen over: `kept` (and told), `left` (to the hourly job), `somebody else's` (the job had it already) |
 | `CARDS_VERSIONS=off` (copy `off`, then `set-setting.ps1 CARDS_VERSIONS`) | Migration 0480's triggers off and no card served, with no release (docs/HOSTING.md, "Cards' way back") |
