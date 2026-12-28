@@ -202,7 +202,7 @@ and "We can even have a "we don't have this show yet. But we can set it up now. 
 | 3 | Who's in it | Full names and photos by themselves; **one link, always, for what people call them** (the user, 2026-12-28: "for the nicknames and etc"), their team, and anybody the list left out. Names give nothing away, so it needn't be in code; somebody who only comes in later is kept back till their episode |
 | 4 | The episode they're about to play | One link, and one more for each after it, as somebody gets there |
 
-- **It looks like loading,** and what's loaded is everybody's: somebody who stops after two of four leaves "2 of 4 loaded" for the next. "You loaded this one for everybody" is said, and counts for couch points.
+- **It looks like loading** (drawn 2026-12-28: https://claude.ai/artifact/T7BmN7yhrAWMjEs4oZGPEr, private; its page is design-round/load-a-show/screens.html, whose pictures aren't in the repo). Somebody who stops after two of four leaves "Half loaded already" for the next. The first to load one hears "Loaded. Yours to play", alone or with friends; the second, if it matches, "You opened it for everybody. Loaded by Rose and you", which counts for couch points.
 - **One load counts for your own games; two that match count for everybody;** a third settles two that don't. It's a code and not a lock, so somebody set on it could make one up, and would spoil only their own game.
 - **A free account to load a whole show** (it's a few minutes, and theirs to come back to); none for one episode.
 - **Never in anybody's first game:** the front page has only what's ready.
