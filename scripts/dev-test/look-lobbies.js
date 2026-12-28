@@ -1,7 +1,7 @@
 // Dev-only: the front page that opens onto the lobbies, a show's lobbies, a football game's and a lobby (docs/PLAN-lobbies.md; src/front2/first, src/new/lobbies), gone through as a stranger with a thumb, and a
 // picture of each. `walk` and `own` join one, as anybody would, so a made-up account and its seat are in that database until it's done: it takes out whoever walked in while it ran.
 //
-//   node scripts/play/build.js && BASE=http://localhost:3000 node scripts/dev-test/look-lobbies.js [--size=412x760,360x640,320x568] [--only=front,show,later,soon,door,private,watch,match,walk,own,story,signed] [--out=.ui-atlas/lobbies]
+//   node scripts/play/build.js && BASE=http://localhost:3000 node scripts/dev-test/look-lobbies.js [--size=412x760,360x640,320x568] [--only=front,show,dots,later,soon,door,private,watch,match,walk,own,story,signed] [--out=.ui-atlas/lobbies]
 //        [--season=survivor:51] [--airing=below-deck:13] [--user=zt_x --pass=...: `signed`]
 //
 // Needs the app on $BASE, .play built beside it, and a local database with those seasons and migration 0546. A football game is on it where the app's rooms are up: ROOMS_URL and ROOMS_ON_FILE to a stand-in's (--rooms=8797 is one, with 128 in every game) say so. Says of every page: words cut off, anything sideways, targets
@@ -120,6 +120,31 @@ const seen = (page) =>
       const [square, whole] = [await page.locator('[data-ep="4"]').innerText(), await page.locator("[data-date]").innerText()];
       ok(/^4\s+[A-Z][a-z]{2} \d+$/.test(square) && (!said || square.includes(said)) && whole.includes(square.split(/\s+/).slice(1).join(" ")) && /\d{4}$/.test(whole), `${at} show: Episode 4 by its day (${whole})`, { square, whole, said });
       await shot("show-dates");
+    });
+    // A dot at the foot of Join for each real person in one, and not a word of it. Made-up people sit in two of Episode 6's; they're taken out again. (Asked for by name: --only=dots.)
+    await part("dots", async () => {
+      const ids = [];
+      try {
+        const sits = async (kind, n) => {
+          const { rows: [l] } = await pool.query("INSERT INTO lobbies (season_id, episode, kind, n, seats) VALUES ($1, 6, $2, 1 + (SELECT COALESCE(max(n), 0) FROM lobbies WHERE season_id = $1 AND episode = 6 AND kind = $2), 10) RETURNING id", [over, kind]);
+          for (let i = 0; i < n; i++) {
+            const id = `zt-dots-${kind}-${i}`;
+            ids.push(id);
+            await pool.query(`INSERT INTO "user" (id, name, email, "emailVerified", "createdAt", "updatedAt") VALUES ($1, 'Sam', $1 || '@example.test', false, now(), now())`, [id]);
+            await pool.query("INSERT INTO lobby_seats (lobby_id, user_id, season_id, episode, kind, name, colour, face) VALUES ($1, $2, $3, 6, $4, $5, '#5089c9', 'curly.round.dot.smile')", [l.id, id, over, kind, `Quick ${i}`]);
+          }
+          return l.id;
+        };
+        const made = [await sits("see", 1), await sits("few", 5)];
+        await look("show-dots", `${show}?episode=6`);
+        const is = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll("[data-lobby]")].map((r) => [r.dataset.lobby, r.querySelectorAll("[data-dots] i").length])));
+        ok(is.see === 1 && is.few === 4 && is.pot === 0, `${at} dots: one, four for five of them, and none where nobody is`, is);
+        ok((await page.locator("[data-dots]:not([aria-hidden=true])").count()) === 0 && !/people/i.test(await page.locator('[data-lobby="few"]').innerText()), `${at} dots: nothing says what they are`);
+        await pool.query("DELETE FROM lobbies WHERE id = ANY($1::uuid[])", [made]);
+      } finally {
+        await pool.query("DELETE FROM lobby_seats WHERE user_id = ANY($1::text[])", [ids]);
+        await pool.query('DELETE FROM "user" WHERE id = ANY($1::text[])', [ids]);
+      }
     });
     await part("later", () => look("tonight", `/lobbies/show/${airing}`, true));
     await part("door", async () => { for (const k of ["see", "few", "pot"]) await look(`lobby-${k}`, `${show}/${k}`); });

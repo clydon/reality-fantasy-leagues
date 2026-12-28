@@ -16,6 +16,16 @@ test("how many it's with is the server's own number, and nothing's said where it
   assert.equal(L.howMany(tile({ open: "soon", count: 40 })), 0);
   assert.deepEqual([1, 2].map(L.others), ["other", "others"]);
 });
+test("a dot for each real person in one, and four at the most", () => {
+  const { dotsOf, peopleFirst } = jiti("../src/new/lobbies/dots.ts");
+  const with_ = (people, more) => tile({ count: people + 4, playing: people, seats: { people, bots: 4, of: 10 }, ...more });
+  assert.deepEqual([0, 1, 3, 4, 7].map((n) => dotsOf(with_(n))), [0, 1, 3, 4, 4], "past four the number says how many");
+  assert.equal(dotsOf(with_(2, { playing: 9 })), 2, "who's in the one you'd walk into");
+  assert.equal(dotsOf(with_(2, { playing: 12, count: 12 })), 4, "past ten the number's everybody playing it, and they're real");
+  assert.equal(dotsOf(with_(3, { open: "soon" })), 0);
+  assert.equal(dotsOf(with_(2, { watch: { here: 2, before: 0, comments: null, comment: null } })), 0);
+  assert.deepEqual(peopleFirst([with_(0, { kind: "a" }), with_(1, { kind: "b" }), with_(0, { kind: "c" }), with_(3, { kind: "d" })], (x) => x).map((x) => x.kind), ["b", "d", "a", "c"]);
+});
 test("whoever was there before you, else that night's comments, else nothing", () => {
   assert.equal(L.beforeYou({ here: 0, before: 41, comments: 1204 }), "41 before you");
   assert.equal(L.beforeYou({ here: 0, before: 0, comments: 1204 }), "1,204 comments that night");

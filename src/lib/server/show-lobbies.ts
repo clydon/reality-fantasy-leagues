@@ -953,6 +953,8 @@ export interface MyLobby {
   points: number | null;
   place: number | null;
   of: number | null;
+  /** How many of those in it are real, you among them; a watch along's isn't said. */
+  people: number;
   /** Friends' own. */
   private: boolean;
   go: string;
@@ -962,10 +964,10 @@ export async function myLobbies(userId: string): Promise<MyLobby[]> {
   const { rows } = await pool.query<{ id: string; kind: string; season_id: string; episode: number; private: boolean }>("SELECT lobby_id AS id, kind, season_id, episode, private FROM lobby_seats WHERE user_id = $1 ORDER BY came_at DESC LIMIT 20", [userId]);
   const one = async (r: (typeof rows)[number]): Promise<MyLobby | null> => {
     const none = { points: null, place: null, of: null };
-    if (!isGame(r.kind)) return { id: r.id, kind: "watch", name: NAMES.watch, season: seasonSaid(await seasonNow(r.season_id)), episode: r.episode, at: "watch", ...none, private: false, go: watchHref(r.season_id, r.episode) };
+    if (!isGame(r.kind)) return { id: r.id, kind: "watch", name: NAMES.watch, season: seasonSaid(await seasonNow(r.season_id)), episode: r.episode, at: "watch", ...none, people: 0, private: false, go: watchHref(r.season_id, r.episode) };
     const l = await lobbyOf(userId, r.id);
     const at = l.results ? "done" : l.waiting ? "waiting" : l.who.some((w) => w.you && w.picked) || !l.you.open ? "ready" : "pick";
-    return { id: r.id, kind: r.kind, name: l.name, season: l.season, episode: r.episode, at, ...(l.results ? { points: l.results.points, place: l.results.place, of: l.results.of } : none), private: r.private, go: lobbyHref(r.id) };
+    return { id: r.id, kind: r.kind, name: l.name, season: l.season, episode: r.episode, at, ...(l.results ? { points: l.results.points, place: l.results.place, of: l.results.of } : none), people: l.who.filter((w) => !w.bot).length, private: r.private, go: lobbyHref(r.id) };
   };
   // One that can't be read costs that one, not the list.
   const all = await Promise.all(rows.map((r) => one(r).catch((e) => (console.error("[lobbies] one of theirs:", (e as Error).message), null))));
