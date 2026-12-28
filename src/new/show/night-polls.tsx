@@ -61,6 +61,8 @@ export interface NightPollsOn {
   n: number;
   me: { id: string; name: string };
   read: Polls | null;
+  /** Where you are is known: till the episode's own read is in, a live clock would pass for one with no adverts in it, and minutes further on than it is. */
+  ready: boolean;
   /** Where you are in it. */
   at: number;
   through: Through;
@@ -98,7 +100,7 @@ export function useNightPolls(o: NightPollsOn): { lines: { key: string; at: numb
   );
   const polls = useMemo(() => read?.polls ?? [], [read]);
   const nameOf = useCallback((key: string) => called(read?.people.find((p) => p.key === key)?.name ?? ""), [read]);
-  const due = polls.filter((p) => dueNow(p, o.through, over));
+  const due = o.ready ? polls.filter((p) => dueNow(p, o.through, over)) : [];
   const skipped = marks.shut.filter((k) => !polls.find((p) => p.key === k)?.yours).length >= QUIET;
   const writing = useWriting();
 
@@ -107,6 +109,7 @@ export function useNightPolls(o: NightPollsOn): { lines: { key: string; at: numb
   const freshKeys = fresh.map((p) => p.key).join();
   useEffect(() => {
     if (!freshKeys || (!o.playing && !over)) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the clock's got to it: what this phone's told of is kept from here on
     mark((m) => {
       const news = (p: Poll) => p.when === "end" || ((p.when === "late" ? o.through.least : o.through.most) - p.at) * o.slotMs < NEWS_MS;
       const late = fresh.filter((p) => !news(p) || p.yours);
@@ -279,7 +282,6 @@ export function grid(count: number, w: number, h: number): { cols: number; photo
 }
 /** Everybody it could be, and your faces with who each of you means. */
 function Faces({ p, given, mine, sum, w, onSay, people, height }: Body & { people: Polls["people"]; height: number }) {
-  // (Somebody the results have since said had gone already, with a face on them: they stay.)
   const wide = w - 24;
   const { cols, photo, row } = grid(people.length, wide, Math.max(150, height));
   const cell = wide / cols;

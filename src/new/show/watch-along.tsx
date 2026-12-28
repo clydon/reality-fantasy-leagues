@@ -1634,6 +1634,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     n,
     me: { id: me ?? "you", name: myName ?? "You" },
     read: pollsNow,
+    ready: !!info,
     at: pos,
     through: through({ at: pos, slotMs: runtimeMs, airing: live, copyMs: copyMs, whole: withAds === false }),
     slotMs: runtimeMs,

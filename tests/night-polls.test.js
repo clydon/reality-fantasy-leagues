@@ -1,6 +1,7 @@
 // The polls a night of a show asks, and what may be asked at all (src/lib/game/night-polls.ts, askable.ts; docs/PLAN-show-nights.md): the split between a scored question and an opinion;
 // what each kind of show asks, from its rules' shapes; the owner's rules on questions (nobody picked out, nothing given away); how many, how far apart; when each is due on a clock that may or
 // may not have the adverts in it; what's said of what you said. No database. Run with `npm test`.
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other tests */
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");

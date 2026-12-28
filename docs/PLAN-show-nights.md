@@ -1,7 +1,8 @@
 # Plan: what a watch along asks, by what the app can know
 
-> **Status (2026-12-27): thinking and moving mocks only; nothing here is built, and the owner hasn't answered the questions at the end.** Mocks: `src/new/dev/along-lab/` (`live`, `own`, `asked`,
-> `dance`, `liars`; `node scripts/dev-test/along-lab.js up`). The timing test: `scripts/dev-test/told-when/`. It takes the place of [PLAN-show-night.md](PLAN-show-night.md)'s picks and points on a
+> **Status (2026-12-27): step 1 is built on branch `show-polls` (migration 0545), not live. The owner agreed to what's recommended for all three questions at the end ("I agree with your recs"). Steps 2 to 4 aren't built.** What
+> step 1 asks, show by show, and where it differs from what's below: "Step 1, as built". The mock it was held against is on branch `along-split` (`src/new/dev/along-lab/`: `live`, `own`, `asked`, `dance`, `liars`;
+> `node scripts/dev-test/along-lab.js up`), with the timing test (`scripts/dev-test/told-when/`). It takes the place of [PLAN-show-night.md](PLAN-show-night.md)'s picks and points on a
 > live show; that plan's slice 0 (how each moment is asked and told) is used here as it stands.
 
 **The owner, 2026-12-27:** "sports have lots of opportunities because the live scoring is automatic. However with shows that's not the case and we will often have to rely on community scoring unless it's on your own
@@ -186,7 +187,39 @@ Early ones came from somebody saying "if Kelly's right, she wins" or "has won it
 
 The roar can go in with any of them.
 
+## Step 1, as built
+
+`askable()` is `src/lib/game/askable.ts`; the questions, how many and when, `src/lib/game/night-polls.ts`; the server, `src/lib/server/night-polls.ts`; the card, its lines and the night's line,
+`src/new/show/night-polls.tsx`. `node scripts/dev-test/nights-ask.js` prints what every show in a local database would ask. `scripts/dev-test/night-polls-look.js` puts up a made-up night and looks at it.
+
+**What a night asks**
+
+| The rules have | In an hour | Longer, one more |
+|---|---|---|
+| A vote, or somebody picks who goes | Who should go home? · Right call? · Who had the best night? | Early on: Who do you want to win tonight? |
+| The two of them settle it, after others put them up | Who would you put up? · Happy with that? · Who had the best night? | |
+| A secret at the table | Who would you banish? · Feeling better or worse? · Who had the best night? | Early on: Who's playing this best? |
+| A race | Who do you want to come first? · Happy with that? · Who had the best night? | Early on: Who are you rooting for tonight? |
+| Judges, and people who cook | as the vote's | Early on: Whose would you eat? |
+| Nobody wins and nobody has to leave | Who would you hire? (or share a room with) · Would you last a week there? · Who had the best night? | Whose side are you on? |
+| A story | Who are you worried about? · How are you holding up? · Who did you like best tonight? | |
+| A talk show | Good one so far? · Worth staying up for? · Who had the best night? | |
+| Its last night | Who's playing this best? · Who should win the whole thing? · Right winner? | |
+
+Each has another way of being asked for the week after, by the episode's number, and every other week ends on "How was that one?", out of ten.
+
+**Where it differs from the plan**
+- **"Who do you suspect?" isn't asked.** On The Traitors whoever's watching has been told since the first episode. "Who's playing this best?" is as good a question for somebody who knows.
+- **"Whose side are you on?" and "Who was in the right?" aren't an ordinary week's.** Each says there's been a row, and nobody's told the app there has. The first is only asked in a long one, late on.
+- **"Right call?" is only for a night somebody goes every week, by somebody's call.** Otherwise it's "Happy with that?", which is a fair question whatever happened. It's the rules that say which, never the results.
+- **The last two can be close.** Where the vote's the last thing in the episode, "Right call?" is asked a minute or two before it ends and the last one as it ends, when it's over nothing.
+- **On your own clock, with no word of whether the adverts are in it,** what's asked *before* comes early enough for a copy with none, and what's asked *after* waits for the page at the end.
+- **An award with a published list isn't told from any other show:** no rulebook has one yet.
+- **The hundred of a public room** isn't drawn: only a couch has these.
+
 ## Asked of the owner
+
+*Answered 2026-12-27: as recommended, all three.*
 
 1. **The votes at your own pace: one tap as he starts reading, or none?** One tap makes it exact and safe if you'd paused. None is what was first described, and somebody will be told early one day. *Recommended: one tap.*
 2. **Two friends saw different things: neither counts till the results, or the last one to say it?** *Recommended: neither.* It changes a rule settled on November 28.

@@ -65,9 +65,9 @@ export const resultsIn = (seasonId: string, n: number): Promise<Viewer["results"
     return finalAt !== null && Date.now() < finalAt ? "early" : "in";
   });
 
-const peopleKept = new Map<string, { at: number; it: Promise<PollFace[]> }>();
-/** Everybody who was in as the episode began, by name: whoever goes in it is still there after, and whoever comes in is nobody anybody's met. */
-const peopleFor = (seasonId: string, n: number): Promise<PollFace[]> =>
+const peopleKept = new Map<string, { at: number; it: Promise<(PollFace & { gone: boolean })[]> }>();
+/** Everybody anybody's met by the start of the episode, by name, and who'd gone by then. */
+const castFor = (seasonId: string, n: number): Promise<(PollFace & { gone: boolean })[]> =>
   keep(peopleKept, `${seasonId}:${n}`, KEPT_MS, async () => {
     const [{ rows }, book] = await Promise.all([
       pool.query<{ id: string; name: string; photo_url: string | null }>(`SELECT c.id, c.name, c.photo_url FROM season_cast c WHERE c.season_id = $1 AND ${SHOWN("c", "$2")}`, [seasonId, n - 1]),
@@ -76,8 +76,12 @@ const peopleFor = (seasonId: string, n: number): Promise<PollFace[]> =>
     if (!rows.length) return [];
     const cast = rows.map((r) => ({ id: r.id, name: r.name, photo: publicMediaSrc(r.photo_url), from: null }));
     const gone = goneBefore(await episodeFacts(seasonId, book, n - 1, cast), n);
-    return cast.filter((c) => !gone.has(c.id)).map((c) => ({ key: c.id, name: c.name, photo: c.photo })).sort((a, b) => called(a.name).localeCompare(called(b.name)));
+    return cast.map((c) => ({ key: c.id, name: c.name, photo: c.photo, gone: gone.has(c.id) })).sort((a, b) => called(a.name).localeCompare(called(b.name)));
   });
+/** Everybody who was in as it began: whoever goes in it is still there after, and whoever comes in is nobody anybody's met. `also`: somebody one of you has said, whatever the results of the
+ *  episode before have said of them since. */
+const peopleFor = async (seasonId: string, n: number, also: ReadonlySet<string> = new Set()): Promise<PollFace[]> =>
+  (await castFor(seasonId, n)).filter((c) => !c.gone || also.has(c.key)).map(({ key, name, photo }) => ({ key, name, photo }));
 
 const nightKept = new Map<string, { at: number; it: Promise<NightPoll[]> }>();
 /** An episode's, as they were first made. Two at once make the same ones, and the first in is what's kept. */
@@ -112,8 +116,8 @@ export const shutOf = (v: unknown): Set<string> => new Set((typeof v === "string
 export async function pollsRead(user: Pick<SessionUser, "id">, seasonId: string, n: number, couch: string | null, q: { at: number; seen: boolean; shut: ReadonlySet<string> }): Promise<PollsRead & { next: number[] }> {
   const polls = await nightFor(seasonId, n);
   if (!polls.length) return { polls: [], people: [], next: [] };
-  const [people, { rows }] = await Promise.all([
-    peopleFor(seasonId, n),
+  const [, { rows }] = await Promise.all([
+    castFor(seasonId, n),
     // (Somebody watching privately, or who has it off their shows since, is theirs to see alone.)
     pool.query<{ poll: string; user_id: string; name: string; answer: string; asked_ms: number; at_ms: number }>(
       `SELECT a.poll, a.user_id, ${PERSON_NAME_SQL("u")} AS name, a.answer, a.asked_ms, a.at_ms FROM night_poll_answers a JOIN "user" u ON u.id = a.user_id
@@ -124,7 +128,7 @@ export async function pollsRead(user: Pick<SessionUser, "id">, seasonId: string,
   ]);
   const next: number[] = [];
   return {
-    people,
+    people: await peopleFor(seasonId, n, new Set(rows.map((r) => r.answer))),
     polls: polls.map((p) => {
       const all = rows.filter((r) => r.poll === p.key);
       const mine = all.find((r) => r.user_id === user.id) ?? null;
