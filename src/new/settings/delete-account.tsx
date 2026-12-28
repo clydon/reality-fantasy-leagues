@@ -17,9 +17,9 @@ const list = (a: string[]) => (a.length < 2 ? (a[0] ?? "") : `${a.slice(0, -1).j
 const some = (a: string[]) => (a.length > 3 ? `${a.slice(0, 2).join(", ")} and ${a.length - 2} more` : list(a));
 
 const Says = ({ title, of, data }: { title: string; of: ReactNode[]; data: string }) => (
-  <section data-end={data} className="rounded-[4px] bg-card px-3.5 py-3">
+  <section data-end={data}>
     <h3 className="text-row font-bold">{title}</h3>
-    <ul className="mt-1.5 flex list-disc flex-col gap-1 pl-5 type-sub leading-snug text-foreground/85 marker:text-muted-foreground">
+    <ul className="mt-1 flex list-disc flex-col gap-0.5 pl-5 type-sub leading-snug text-foreground/85 marker:text-muted-foreground">
       {of.map((x, i) => (
         <li key={i} className="[overflow-wrap:anywhere]">
           {x}

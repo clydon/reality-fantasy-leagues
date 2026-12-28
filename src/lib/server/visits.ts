@@ -82,7 +82,7 @@ const shared = ((globalThis as { __gysVisits?: { here: Map<string, Here>; dirty:
   due: 0,
   last: new Map(),
   gathering: null,
-  gone: [],
+  gone: [] as Row[],
 });
 
 export interface Visitor {

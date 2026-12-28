@@ -5,7 +5,7 @@ import { isPlaceholderEmail, realEmail } from "@/lib/no-email";
 import { hasPlayed } from "./backstage-members";
 import { roleChange } from "./change-log";
 import { ensureOwner } from "./couches";
-import { HttpError, pool, tx } from "./db";
+import { pool, tx } from "./db";
 import { letSeatGo } from "./desk-seats";
 import { LAST_ACTIVE } from "./last-active";
 import { leagueStates } from "./league-states";

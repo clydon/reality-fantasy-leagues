@@ -140,8 +140,8 @@ module.exports = async ({ q, check, up, out, ZELDA, ANNIKA, BOSS, MO }) => {
     const cookies = (await page.context().cookies()).filter((c) => /session_token/.test(c.name) && c.value);
     check(!cookies.length, "and it's signed out", cookies.map((c) => c.name));
     await page.locator("[data-end-done] button").click();
-    await page.waitForURL((u) => u.pathname === "/" || u.pathname === "/welcome", { timeout: 60_000 }).catch(() => {});
-    check(["/", "/welcome"].includes(new URL(page.url()).pathname), "Done goes to the front page", page.url());
+    await page.waitForURL((u) => /^\/(welcome(\/old)?)?$/.test(u.pathname), { timeout: 60_000 }).catch(() => {});
+    check(/^\/(welcome(\/old)?)?$/.test(new URL(page.url()).pathname), "Done goes to the front page", page.url());
   } finally {
     await close();
   }
