@@ -1,7 +1,7 @@
 import { isOurPhone } from "./own-phone";
 import type { StepId } from "./steps";
 
-// How far this visit's got, said once a step: step("lobby.join", seasonId). For any page of ours, gameyourshow.com/play's too; steps.ts has every step, and what's never kept.
+// How far this visit's got, said once a step: step("lobby.join", seasonId). For the app's pages and the front page; gameyourshow.com/play can't reach where it goes (app/api/steps). steps.ts has every step, and what's never kept.
 //
 // The visit's number is made up here, and is nobody's: it's in this tab alone (sessionStorage), tied to no account, and gone with the tab, or after half a day with nothing said. Nothing waits for it, a phone
 // with no signal says nothing, and nothing that goes wrong in here reaches the page.
@@ -19,8 +19,7 @@ export function step(id: StepId, show = ""): void {
     const what = `${id} ${show}`;
     const again = v.said.includes(what);
     sessionStorage.setItem(KEY, JSON.stringify({ id: v.id, at: now, said: again ? v.said : [...v.said, what] }));
-    // (In the party's folder, the one its page may reach: scripts/server/Caddyfile.)
-    if (!again) navigator.sendBeacon("/api/party/steps", new Blob([JSON.stringify({ visit: v.id, step: id, show })], { type: "application/json" }));
+    if (!again) navigator.sendBeacon("/api/steps", new Blob([JSON.stringify({ visit: v.id, step: id, show })], { type: "application/json" }));
   } catch {
     // Storage that's shut, or an old browser: this one isn't counted.
   }

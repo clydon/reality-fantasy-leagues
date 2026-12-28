@@ -89,7 +89,7 @@ test("a robot, another site's page and too much of it aren't counted; what's wri
   const wrote = [];
   pool.query = async (sql, p) => (wrote.push([sql, p]), { rows: [] });
   t.after(() => (pool.query = real));
-  const say = (more = {}, body = JSON.stringify({ visit: V, step: "lobby.join", show: SEASON })) => S.noteStep(new Request("http://gys.test/api/party/steps", { method: "POST", headers: { host: "gys.test", origin: "http://gys.test", "content-type": "application/json", "user-agent": PHONE, "x-forwarded-for": "10.0.0.9", ...more } }), body);
+  const say = (more = {}, body = JSON.stringify({ visit: V, step: "lobby.join", show: SEASON })) => S.noteStep(new Request("http://gys.test/api/steps", { method: "POST", headers: { host: "gys.test", origin: "http://gys.test", "content-type": "application/json", "user-agent": PHONE, "x-forwarded-for": "10.0.0.9", ...more } }), body);
   await say({ "user-agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)" });
   await say({ "user-agent": PHONE.replace("Chrome", "HeadlessChrome") });
   await say({ origin: "https://example.com" });
@@ -129,7 +129,7 @@ test("a visit says each step once, for each show it's about, by one number that'
   assert.deepEqual(all.map((x) => [x.step, x.show]), [["lobby.front", ""], ["lobby.join", SEASON], ["lobby.join", "football/nfl"]]);
   assert.equal(new Set(all.map((x) => x.visit)).size, 1);
   assert.match(all[0].visit, /^[0-9a-f]{24}$/);
-  assert.deepEqual([all[0].url, all[0].type], ["/api/party/steps", "application/json"]);
+  assert.deepEqual([all[0].url, all[0].type], ["/api/steps", "application/json"]);
   assert.deepEqual([...p.tab.keys()], ["gys.visit"]);
   // Half a day with nothing said, and it's another visit.
   p.tab.set("gys.visit", JSON.stringify({ ...JSON.parse(p.tab.get("gys.visit")), at: Date.now() - 13 * 3_600_000 }));

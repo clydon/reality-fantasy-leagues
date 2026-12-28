@@ -56,7 +56,7 @@ async function main() {
       const r = await fetch(`${BASE}/api/auth/sign-in/username`, { method: "POST", headers: { "content-type": "application/json", origin: BASE }, body: JSON.stringify({ username, password: PASSWORD }) });
       return r.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
     };
-    const say = (body, { cookie = "", agent = ANDROID, origin = BASE, from = "10.9.0.1" } = {}) => fetch(`${BASE}/api/party/steps`, { method: "POST", headers: { "content-type": "application/json", origin, "user-agent": agent, "x-forwarded-for": from, ...(cookie && { cookie }) }, body: JSON.stringify(body) }).then((r) => r.status);
+    const say = (body, { cookie = "", agent = ANDROID, origin = BASE, from = "10.9.0.1" } = {}) => fetch(`${BASE}/api/steps`, { method: "POST", headers: { "content-type": "application/json", origin, "user-agent": agent, "x-forwarded-for": from, ...(cookie && { cookie }) }, body: JSON.stringify(body) }).then((r) => r.status);
     const kept = (visit) => all("SELECT step, show, hour, phone, member FROM step_visits WHERE visit = $1 ORDER BY step", [visit]);
     const [admin, rose, dev] = [await signIn("zt_stop_ada"), await signIn("zt_stop_rose"), await signIn("zt_other_dev")];
 
@@ -66,7 +66,7 @@ async function main() {
     await g.page.addInitScript(() => Object.defineProperty(Navigator.prototype, "webdriver", { get: () => false }));
     await (await g.page.context().newCDPSession(g.page)).send("Network.setUserAgentOverride", { userAgent: ANDROID });
     const beacons = [];
-    g.page.on("request", (r) => r.url().endsWith("/api/party/steps") && beacons.push(r.postData()));
+    g.page.on("request", (r) => r.url().endsWith("/api/steps") && beacons.push(r.postData()));
     await g.page.goto(`${BASE}/start/2`);
     await g.page.locator("#you-name").fill("zt_stop_sam", { timeout: 90_000 });
     const cookies = (await g.page.context().cookies()).map((c) => c.name).filter((n) => n !== "gys_beside" && n !== "gys_tour");
