@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import type { LobbyPicks } from "@/lib/game/lobby-score";
 import { lobbyPaths, seasonLine, type LobbyForm } from "@/lib/lobbies";
+import { step } from "@/lib/step";
 import type { LobbyRead } from "@/lib/server/show-lobbies";
 import { goTo } from "../nav";
 import { Face as Photo } from "../show/parts";
@@ -42,6 +43,7 @@ export function Picking({ l, form, me, up }: { l: LobbyRead; form: LobbyForm | n
     if (!whole(l, picks) || same(picks, saved.current)) return line.current;
     saved.current = picks;
     const sent = line.current.catch(() => {}).then(() => act({ do: "pick", picks: l.pick ? { people: picks.people } : { answers: picks.answers } }));
+    if (!l.private) void sent.then(() => step("lobby.pick", l.season.id), () => {});
     line.current = sent;
     sent.catch(() => (saved.current = null));
     return sent;

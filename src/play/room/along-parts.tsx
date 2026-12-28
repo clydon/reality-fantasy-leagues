@@ -155,7 +155,7 @@ export function AlongLine({ p, className = "" }: { p: Playable; className?: stri
     <div data-along={all.length} className={className}>
       <button type="button" data-along-open onClick={() => setList(true)} className="nd-press flex h-11 w-full items-center gap-2.5 rounded-[3px] bg-[#06080c]/65 px-3 text-left text-row font-bold focus-visible:outline-2 focus-visible:outline-white">
         Play along
-        <span className="ml-auto text-body-small font-semibold text-white/80">{mine ? `You’re in ${mine}` : "Pick a few, squares and more"}</span>
+        <span className="ml-auto text-body-small font-semibold text-white/80">{mine ? `You’re in ${mine}` : "Fantasy Pick 3, squares and more"}</span>
         <ChevronDown className="size-4 flex-none -rotate-90" aria-hidden />
       </button>
       <Sheet open={list && !open} onClose={() => setList(false)} title="Play along" line={`In by ${startWord(LEAGUE)}. Everybody’s picks show then`}>

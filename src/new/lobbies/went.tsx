@@ -2,10 +2,11 @@
 
 // How you did, in a lobby (docs/PLAN-lobbies.md): your points and your place, what each of yours got and what for, everybody else at the table, and how that is against whoever's played it. All of it's known the
 // moment you've finished, but where our results can't answer a question: then what happened is asked first, of the one person here who's just watched it.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Play, X } from "lucide-react";
 import { lobbyPaths, seasonLine } from "@/lib/lobbies";
+import { step } from "@/lib/step";
 import type { LobbyRead } from "@/lib/server/show-lobbies";
 import { Face } from "@/play/pet";
 import { goTo } from "../nav";
@@ -157,7 +158,16 @@ export function HowYouDid({ l, me, up, next, onKeep, onSayAgain }: { l: LobbyRea
   const episodeSaid = useEpisodeSaid();
   const level = table.every((w) => !w.points);
   const forNow = Object.values(r.by).includes("you");
-  const goOn = () => goTo(router, next ? lobbyPaths.show(l.season.id, { episode: next }) : up);
+  // (A private one's counted by the phone that runs it.)
+  useEffect(() => {
+    if (!l.private) step("lobby.finish", l.season.id);
+    else if (l.private.host) step("private.finish", l.season.id);
+  }, [l.private, l.season.id]);
+  const goOn = () => {
+    step(next ? "lobby.next" : "lobby.more", l.season.id);
+    onOn();
+  };
+  const onOn = () => goTo(router, next ? lobbyPaths.show(l.season.id, { episode: next }) : up);
   const onward = next ? `On to ${l.season.words.episode} ${next}` : "More to play";
   return (
     <main data-went={r.place ?? ""} className="relative flex min-h-[100svh] flex-col">
@@ -242,6 +252,7 @@ export function KeepScore({ l, me, onBack, onKept }: { l: LobbyRead; me: LobbyMe
   const [no, setNo] = useState<No | null>(null);
   const [pressed, setPressed] = useState(false);
   const [going, setGoing] = useState(false);
+  useEffect(() => step("account.see", l.season.id), [l.season.id]);
   const check = useUsername(name);
   const pass = useNewPassword("keep-pass");
   const go = async () => {
@@ -252,6 +263,8 @@ export function KeepScore({ l, me, onBack, onKept }: { l: LobbyRead; me: LobbyMe
     setGoing(true);
     try {
       await keepScore(name, pass.value);
+      step("lobby.keep", l.season.id);
+      step("account.password", l.season.id);
       toast("Kept. It’s yours on any phone now");
       onKept();
     } catch (e) {

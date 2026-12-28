@@ -20,7 +20,7 @@ const PAYS = { grid: 10, pays: [{ at: 1, points: 20 }, { at: 2, points: 20 }, { 
 const LINE_OFF = 3;
 
 export const WHAT: Record<Along, { name: string; line: string; how: string }> = {
-  few: { name: "Pick a few", line: "Fantasy points", how: "Any three. Fantasy points, half PPR" },
+  few: { name: "Fantasy Pick 3", line: "Fantasy points", how: "Any three. Fantasy points, half PPR" },
   winner: { name: "Who wins", line: "Pick a side", how: "Pick a side" },
   three: { name: "Three picks", line: "Winner, star, total", how: "The winner, the most fantasy points, and the total" },
   td: { name: "Touchdowns", line: "Who’ll score?", how: "Any three. A point for each touchdown they score" },

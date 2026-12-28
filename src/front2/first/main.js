@@ -4,9 +4,12 @@ import "../yours/main.js";
 import { $, $$, reduce } from "../kit/kit.js";
 import { ROOMS } from "../kit/party.js";
 import { codeOf, doorOf } from "../yours/codes.js";
+import { step } from "../../lib/step.ts";
 
 const hero = $("#hero");
 const rows = $(".l-rows", hero);
+// (How far people get, with no names: lib/steps.ts.)
+step("lobby.front");
 
 // ---------- when each is on, by this phone's own clock ----------
 

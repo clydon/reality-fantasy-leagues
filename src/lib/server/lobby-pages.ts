@@ -53,7 +53,7 @@ async function crowds(): Promise<{ open: boolean; in: (event: string) => number 
 /** A room of the party's: never fewer than a table of you, a robot in each place nobody's come to (src/play/computers.ts), and a hundred at the most. */
 const liveCalls = (m: LobbyMatch, n: number): LobbyTile => ({ kind: "s-live", name: "Live calls", line: "Call what happens next", group: "episode", needs: "name", open: true, count: Math.max(n, COMPUTERS.length), playing: n, seats: { people: n, bots: Math.max(0, COMPUTERS.length - n), of: 100 }, who: [], you: null, watch: null, closes: null, yours: null, go: roomFor(m.event) });
 /** What's played beside the calls in that same room, picked before the kickoff (src/play/room/along.ts): each opens it with that one up. */
-const BESIDE: [with_: string, kind: string, name: string, line: string][] = [["few", "sp-pick-a-few", "Pick a few", "Most fantasy points wins"], ["winner", "sp-pickem-team", "Who wins", "Pick a side"], ["squares", "sp-squares", "Squares", "Pure luck"]];
+const BESIDE: [with_: string, kind: string, name: string, line: string][] = [["few", "sp-pick-a-few", "Fantasy Pick 3", "Most fantasy points wins"], ["winner", "sp-pickem-team", "Who wins", "Pick a side"], ["squares", "sp-squares", "Squares", "Pure luck"]];
 
 export async function matchPage(league: string, event: string): Promise<MatchPage> {
   if (!hasLobbies(league) || !/^\d{6,12}$/.test(event)) throw new HttpError(404, "Game not found");
