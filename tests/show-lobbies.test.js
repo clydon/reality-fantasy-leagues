@@ -9,6 +9,9 @@ const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, ".
 const K = jiti("../src/lib/game/lobby-kinds.ts");
 const S = jiti("../src/lib/game/lobby-score.ts");
 const { guestMay } = jiti("../src/lib/server/guests.ts");
+const { guestName } = jiti("../src/lib/server/guest-account.ts");
+const { hateful } = jiti("../rooms/src/filter.ts");
+const { PALETTE } = jiti("../src/lib/people.ts");
 const { fiveOf } = jiti("../src/lib/game/story-shapes.ts");
 
 const EPISODE = { state: "played", ready: true, goes: true, points: true, people: 18, asks: 5, last: false };
@@ -75,6 +78,14 @@ test("a bot's picks are ones anybody could make, the same each time for one lobb
     assert.deepEqual(S.botPicks(kind, "lobby-1:Rex", from), a);
   }
   assert.ok(new Set(Array.from({ length: 30 }, (_, i) => S.botPicks("pot", `l${i}`, from).people[0])).size > 3);
+});
+
+test("nobody's refused for a name they never chose: every one we deal, and every username made up for them, gets by the filter", () => {
+  for (const c of PALETTE) assert.ok(!hateful(`Quick ${c.name}`, { name: true }), c.name);
+  for (let i = 0; i < 3000; i++) {
+    const name = guestName();
+    assert.ok(/^guest_\d{14}$/.test(name) && !hateful(name, { name: true }), name);
+  }
 });
 
 test("a guest writes to what a lobby needs and nothing else", () => {

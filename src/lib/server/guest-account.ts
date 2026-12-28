@@ -30,6 +30,9 @@ export async function letIn(user: SessionUser): Promise<void> {
   await pool.query(`UPDATE "user" SET approved = true WHERE id = $1`, [user.id]);
 }
 
+/** A username for somebody who never asked for one. In numbers that read as no letter: made of any, one in a few hundred spelled something the filter won't have, and nobody chose it. */
+export const guestName = (): string => `guest_${[...randomBytes(14)].map((b) => "25679"[b % 5]).join("")}`;
+
 export async function makeGuest(who: { name: string; /** Its code; anything that isn't one (an animal, from a page left open) is left to be dealt. */ face: unknown; colour: unknown }, from: string, headers: Headers, way: "letters" | "party" | "lobby" = "letters"): Promise<{ userId: string; cookies: string[] }> {
   if (!invitesLetIn(await signupMode())) throw new HttpError(403, "New people can't come in just now. Sign in if you've been here before.", { why: "signups" });
   const face = partsOf(who.face) ? ownFace(who.face as string) : null;
@@ -39,12 +42,12 @@ export async function makeGuest(who: { name: string; /** Its code; anything that
   let userId: string | null = null;
   let username = "";
   // (Everybody in a lobby's called much the same, and there are only so many ways to be quick_rose. It's never shown, and they choose their own with a password.)
-  const names = way === "lobby" ? [0, 1, 2].map(() => `guest_${randomBytes(6).toString("hex")}`) : usernamesFor(who.name, colourName(colour));
+  const names = way === "lobby" ? [0, 1, 2, 3, 4].map(guestName) : usernamesFor(who.name, colourName(colour));
   for (username of names) {
     userId = await auth.api.signUpEmail({ body: { name: who.name, username, email: placeholderEmail(username), password } }).then(
       (r) => r.user.id,
       (e: { body?: { code?: string } }) => {
-        if (e.body?.code === "USERNAME_IS_ALREADY_TAKEN") return null;
+        if (e.body?.code === "USERNAME_IS_ALREADY_TAKEN" || (way === "lobby" && e.body?.code === "NAME_WONT_DO")) return null;
         throw e;
       }
     );
