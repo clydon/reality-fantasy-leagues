@@ -17,9 +17,11 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = release 5.56, 79072687c, December 28, 2026, 10:07 AM ET)
+## Live (production = release 5.57, 995b4e7b4, December 28, 2026, 11:52 AM ET)
 
 Newest first. The plan or archive section named holds the detail.
+- **A team is its letters everywhere, with the sport's mark between two of them: live since 5.57, December 28** (branch `team-marks`; `src/lib/team-look`; DESIGN.md has the rules). The user: "NYG and DET should have their abbreviation styled with their team colors, then in the card split we have a mono color sport logo", and "not overriding uploaded team logos".
+  - *To know:* one part draws them all (`GameCard`, `Letters`, `SportMark`, `Versus`). Where two teams' colours look alike, one of them changes over to its second. A college team somebody follows has one colour kept, so it uses the fallback.
 - **The app opens with no signal: live since 5.56, December 28** (branch `open-offline`; `src/new/kept-app/`, `public/sw.js`; [RELEASE-OFFLINE.md](RELEASE-OFFLINE.md)). Home, Games, their last shows and games, the cast and its stats, from what the phone keeps, with "No signal. This is from 9:41 AM"; a pick is taken and goes when they're back. With a signal the network's always asked first.
   - *To know:* the first of the groundwork for an Android app (BACKLOG 956). `KEPT_APP=off` turns it off on every phone. It keeps to the kept reads' own limits: Home three days, a show till its next airing or lock.
 - **"You're offline" only where the phone is: live since 5.55, December 28** (branch `not-offline`; `public/sw.js`, `public/offline.html`). A page that didn't come is asked for twice more, then "Still connecting…", and it opens by itself. The server no longer offers HTTP/3, which its firewall never let in (HOSTING.md, the changelog).
@@ -554,7 +556,7 @@ Newest first. The plan or archive section named holds the detail.
 
 - **Lobbies, and the front page that opens onto them** (the user, 2026-12-28; [PLAN-lobbies.md](PLAN-lobbies.md)): pick a show, pick a lobby, you're in. The front page is drawn and agreed (branch `first-minute`), the lobbies page is being drawn on the same branch,
   the server's half is on branch `lobbies`. Both pages wanted live by Thursday, December 31; what isn't ready says so on its own tile.
-- **Our own team letters and the sport's mark on every matchup** (the user's pick, 2026-12-28): branch `team-marks`, being applied everywhere; a couch's uploaded logos still win.
+- **Football rooms keep how a night was played, nameless** (the user's yes, 2026-12-28): branch `nights-kept`, built switched off; `privacy-4` goes with it. PLAN-lobbies.md, "Later: seats with real picks in them".
 
 - **Somebody's here** (2026-12-23, branch `arrivals`, folder rfl-r3, cut from release 5's tip aee17d8fb): a push to site admins when somebody arrives, and what they've been doing on the desk. Built and checked; a release of its own after
   release 5. Migration 0505 (a new table). BACKLOG 810 to 812. docs/RELEASE-ARRIVALS.md.
