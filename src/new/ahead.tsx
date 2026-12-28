@@ -3,6 +3,7 @@
 import { useEffect, useRef, type PointerEvent } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
+import { away } from "./kept-app/away";
 import { partsFrom } from "./later";
 
 // A page fetched before it's asked for (docs/PLAN-speed.md step 7). Next fetches every link that comes into view, but these pages are
@@ -39,7 +40,7 @@ export function useTouchAhead(href: unknown) {
 
 /** The whole of a page, now. */
 export function fetchPage(router: Router, href: string) {
-  if (!ON) return;
+  if (!ON || away().app) return;
   know(href);
   router.prefetch(href, { kind: "full" });
 }
@@ -73,7 +74,8 @@ export function QuietAhead() {
   const qc = useQueryClient();
   useEffect(() => {
     know(pathname);
-    if (!ON) return;
+    // (The kept app has every page's code already, and nowhere to fetch another from.)
+    if (!ON || away().app) return;
     let quietFrom = performance.now();
     const busy = () => (quietFrom = performance.now());
     const soon = () => (quietFrom = performance.now() - QUIET_MS + NEXT_MS);

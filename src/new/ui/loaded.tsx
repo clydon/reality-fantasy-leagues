@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useQueryClient, type Query, type QueryClient } from "@tanstack/react-query";
+import { away } from "../kept-app/away";
 
 // A page shows its loading look once and then its content, never content that comes and goes (the user, 2026-10-29: on
 // several pages parts weren't loaded yet, or showed and then went). A page's sections each have their own reads and came
@@ -50,7 +51,8 @@ function reading(qc: QueryClient) {
   return qc
     .getQueryCache()
     .getAll()
-    .some((q) => q.state.status === "pending" && (q.getObserversCount() > 0 ? q.state.fetchStatus !== "idle" : !watched.has(q) && !off(q) && now - (at.get(q) ?? -Infinity) < STARTING_MS));
+    // (With no signal one that hasn't been read isn't coming: the page is what's here, and that part of it says so itself, globals.css html[data-away].)
+    .some((q) => q.state.status === "pending" && !(away().lost && q.state.fetchStatus !== "fetching") && (q.getObserversCount() > 0 ? q.state.fetchStatus !== "idle" : !watched.has(q) && !off(q) && now - (at.get(q) ?? -Infinity) < STARTING_MS));
 }
 
 const Shown = createContext(true);
@@ -71,7 +73,7 @@ export function Loaded({ fallback, children, hold = false }: { fallback: ReactNo
   useLayoutEffect(() => {
     held.current = hold;
   }, [hold]);
-  const loading = () => held.current || reading(qc) || !!box.current?.querySelector("[aria-busy]:not([aria-busy=false])");
+  const loading = () => (held.current && !away().lost) || reading(qc) || (!away().lost && !!box.current?.querySelector("[aria-busy]:not([aria-busy=false])"));
   /** Nothing to see in the content yet: no words, no picture. */
   const empty = () => {
     const b = box.current;

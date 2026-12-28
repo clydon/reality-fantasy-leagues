@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { floor, FLOOR, putEntry, unmarked } from "@/lib/history-entries";
 import { isStandalone } from "@/lib/push-client";
-import { markNav } from "@/new/nav";
+import { goTo, markNav } from "@/new/nav";
 import { RESUME_REOPENED_KEY } from "@/lib/resume-page";
 import { navKind, paths, upFrom } from "@/new/routes";
 import { QUIET_MS, toast } from "@/new/ui/toast";
@@ -108,7 +108,7 @@ export function PhoneBack({ signedIn }: { signedIn: boolean }) {
       const to = reopenedOn(from) ? paths.home : upFrom(from, { signedIn });
       if (to) {
         markNav(navKind(from, to));
-        router.push(to);
+        goTo(router, to);
         guard();
         return;
       }

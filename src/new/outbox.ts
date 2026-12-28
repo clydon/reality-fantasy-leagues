@@ -7,6 +7,7 @@ import { ClockWatch } from "@/lib/late-clock";
 import { steady } from "@/lib/steady";
 import { winBack } from "@/lib/late-words";
 import { toast } from "./ui/toast";
+import { away } from "./kept-app/away";
 
 // The page's side of what's been tapped and not answered yet (docs/PLAN-lost-signal.md; the rules: src/lib/outbox.ts): kept in localStorage
 // under the account's id, sent by fetch, one tab at a time. Started once, by the signed-in layout (OutboxHost), so what was tapped before the
@@ -143,6 +144,18 @@ export const outbox = {
   lost: () => box?.state().lost ?? false,
   /** The page is going with one just put in. */
   leaving: () => box?.leaving(),
+  /** The kept app (kept-app/away.ts) is there for want of a signal, whatever the phone says of itself. */
+  lose: () => box?.noSignal(),
+  /** Our server's been reached again: what's waiting goes now. Done once it all has, or can't, or in `ms`. */
+  reached: async (date: number | null, ms: number): Promise<void> => {
+    const b = box;
+    if (!b) return;
+    b.answered(date, steady());
+    b.back();
+    const end = steady() + ms;
+    // (A no is as good: it's said, and what's behind it goes.)
+    while (box === b && b.state().all.length && !b.state().lost && steady() < end) await new Promise((r) => setTimeout(r, 50));
+  },
 };
 
 /** fetch for the app's own reads and writes: it's how a signal's known, and in a watch along nothing's read before what's been tapped is said,
@@ -163,6 +176,8 @@ export async function ask(url: string, init?: RequestInit): Promise<Response> {
     return res;
   } catch (e) {
     heard?.((e as Error).name === "AbortError" ? null : { ok: false });
+    // With no signal it's said as that, wherever what went wrong is said in the error's own words ("Failed to fetch").
+    if (e instanceof TypeError && away().lost) throw new Error(NO_SIGNAL);
     throw e;
   }
 }
@@ -189,13 +204,15 @@ export function orWaiting<T>(sent: { key: string; done: Promise<unknown> }): Pro
 }
 /** A pick, a lineup, a captain (docs: late-pick.ts): kept on the phone and sent when the signal's back, by when it was tapped. What the server said, or
  *  "waiting" as soon as it can't just go; what comes of it then is said by OutboxHost, and the picks' line says it's still to send (ui/sending.tsx). */
-export async function keepPick<T>(slot: string, method: "POST" | "PUT", url: string, body: Record<string, unknown>): Promise<{ body: T } | "waiting"> {
+export async function keepPick<T>(slot: string, method: Errand["method"], url: string, body: Record<string, unknown>): Promise<{ body: T } | "waiting"> {
   if (!box) throw new Error(NO_SIGNAL);
-  const sent = outbox.put({ kind: "pick", slot: `pick:${slot}`, method, url, body: { ...body, wall: Date.now(), ...(watch.look() ? { moved: true } : {}) } });
+  const sent = outbox.put({ kind: "pick", slot: `pick:${slot}`, method, url, body: method === "DELETE" ? null : { ...body, wall: Date.now(), ...(watch.look() ? { moved: true } : {}) } });
   const got = await orWaiting<T>(sent);
   if (got === "waiting") picksLeft.add(sent.key);
   return got;
 }
+/** The picks still to send, first to last: they're drawn as yours meanwhile (kept-app/tapped.ts). */
+export const waitingPicks = (): Errand[] => (box?.state().all ?? []).filter((e) => e.kind === "pick");
 /** Picks whoever tapped them has stopped waiting on: what comes of one is said here, as if they'd left. */
 const picksLeft = new Set<string>();
 
