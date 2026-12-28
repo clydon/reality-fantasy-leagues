@@ -1,6 +1,15 @@
 # Caddy on the Oracle server (scripts/server/setup.sh installs Caddy; deploy copies this to /etc/caddy/Caddyfile once the names'
 # DNS points here: Cloudflare, DNS only, grey cloud). Certificates come by themselves from Let's Encrypt (ZeroSSL if that fails).
 # Every request is logged as one JSON line to journald (journalctl -u caddy), kept 30 days: status, duration, size, path.
+# HTTP/1.1 and HTTP/2, and no HTTP/3. Caddy offers it by itself ("Alt-Svc: h3"), over UDP, which neither this machine's firewall nor Oracle's lets in: in eleven days it never carried a request, and a
+# phone that takes up the offer has one that goes nowhere. It's the likeliest reason (not proved) that a page asked for right after another sometimes never got here, and the app said "You're offline" with
+# the site up: 6 of 121 openings on a phone in those days, four of them in a row on December 27, 2026, at 11:50 PM. To have it, open UDP 443 in both places first, then take this and the two `Alt-Svc` lines out.
+{
+	servers {
+		protocols h1 h2
+	}
+}
+
 # What the page may reach, whatever's in it: its own two folders, ESPN, the rooms, and one folder of the app's, /api/party/, which has five things in it
 # (a night kept, your own games on the match-up, your couch's pictures of the teams, a GIF being looked for, this week's shows for the door: src/app/api/party), and KLIPY's pictures, for a GIF in a private room. Never the rest of the app, though it's at the app's address, and never a window of
 # the app's opened from it. The page says the same of itself; this says which folders, which it can't.
@@ -13,6 +22,8 @@
 }
 www.gameyourshow.com {
 	encode zstd gzip
+	# Phones keep the offer of HTTP/3 for thirty days: this has them drop it. Not to be taken out before February 2027.
+	header Alt-Svc clear
 	# The party's rooms (docs/RELEASE-ROOMS.md) are open while /opt/gys/rooms-on is there: /play is the same page with them in it, and so is a
 	# room's four letters at the top of the site (gameyourshow.com/KQRM, no vowels, either case), with the letters typed in. Looked for at every
 	# request, so they're opened and shut in a second; a release without that page has neither.
@@ -122,5 +133,6 @@ www.gameyourshow.com {
 
 # The bare name goes to www, as Vercel sent it.
 gameyourshow.com {
+	header Alt-Svc clear
 	redir https://www.gameyourshow.com{uri} 308
 }
