@@ -163,7 +163,7 @@ export function SideGround({ league, side, size, reach }: { league: string; side
     <>
       <span aria-hidden className="pointer-events-none absolute inset-0 -z-10" style={{ background: teamWash(x.color, state, yours ? reach[0] : reach[1]) }} />
       {yours && <span aria-hidden data-card-rule className={`pointer-events-none absolute inset-x-0 top-0 h-[2px] ${won ? "bg-good" : "bg-white"}`} />}
-      <HalfLogo league={league} id={x.id} abbr={x.abbreviation} color={x.color} alt={x.alt} state={state} edge="left" size={size} faded={lost} rest={!yours} className="-z-[5]" />
+      <HalfLogo league={league} id={x.id} abbr={x.abbreviation} color={x.color} alt={x.alt} state={state} edge="left" size={size} faded={lost} rest={!yours} className="-z-[5]" lettersClass={size > 60 ? "max-[339px]:!w-[31px]" : ""} />
     </>
   );
 }
