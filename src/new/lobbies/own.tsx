@@ -97,7 +97,7 @@ export function FriendsDoor({ found: f, cast, me }: { found: Found; cast: Cast; 
   const closes = useWhen(f.closes);
   const episodeSaid = useEpisodeSaid();
   // (Started: this episode, in another game of it.)
-  const started = !!(f as Found & { started?: boolean }).started;
+  const started = f.started;
   const shut = f.door !== "open" || started;
   return (
     <CoverProvider value={world}>

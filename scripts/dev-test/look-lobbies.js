@@ -319,6 +319,15 @@ const seen = (page) =>
       await page.reload({ waitUntil: "load" });
       await page.waitForSelector("[data-lobby-in]");
       ok(/Dev/.test(await page.locator('[data-seat="taken"]').innerText()), `${at} own: by the name they typed, however soon they typed it`, await page.locator('[data-seat="taken"]').innerText());
+      // Taken out by whoever runs it, they're told so at its link, and shown somewhere to play; the link's a new one.
+      const fresh = await page.evaluate(async () => {
+        const at = `/api/lobbies/${location.pathname.split("/").pop()}`;
+        const seat = (await fetch(at).then((r) => r.json())).who.find((w) => !w.you).seat;
+        return (await fetch(at, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ do: "out", seat }) }).then((r) => r.json())).private?.letters;
+      });
+      await two.page.goto(`${BASE}/${fresh}`, { waitUntil: "load" });
+      ok(fresh !== letters && (await two.page.locator("[data-taken-out]").count()) === 1 && (await two.page.locator('[data-next="open"]').count()) === 1, `${at} own: taken out, they're told, and there's somewhere to play`, { fresh, letters, said: await two.page.locator("body").innerText() });
+      await two.page.screenshot({ path: path.join(OUT, `taken-out${at === "412x760" ? "" : `-${at}`}.png`) });
       await two.close();
     });
     // (The app's own frame asks for Home on every page of it, a stranger's too, and is told no: tune-in.tsx, long before these.)
