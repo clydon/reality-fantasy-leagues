@@ -1,6 +1,6 @@
-import { codeOk } from "../../../rooms/src/filter";
+import { codeOk, hateful } from "../../../rooms/src/filter";
 import { LETTERS } from "../../../rooms/src/protocol";
-import { FIRST } from "@/lib/letters";
+import { FIRST, isLobbys, LOBBYS } from "@/lib/letters";
 
 // What keeps the four letters from being tried till they work, and the talk from being filled (docs/design-round/one-room-shape.md, step 3). Counted in this
 // process and nowhere else: production is one, and nobody's address is written down. Pure but for the clock; tests/letters.test.js.
@@ -16,6 +16,16 @@ export function newLetters(random: () => number): string {
 }
 /** How many there are to guess among, for the sums at the door below. */
 export const HOW_MANY = FIRST.length * LETTERS.length ** 3;
+
+/** Four with an S or a V in them that somebody would read a word into, with no vowel to stop them. */
+const READS = /SHT|SCM|PNS|SLV|FKS|SLT|STD|TTS|DKS|CVN|CVM|SCK|VGN|SXX|KKS|SKK|NZS|SS|DV[DS]|PSS|BST/;
+/** New ones for a private lobby, about 55,000 there are: never three the same, nor anything somebody would read into them. */
+export function newLobbyLetters(random: () => number): string {
+  for (;;) {
+    const c = Array.from({ length: 4 }, () => LOBBYS[Math.floor(random() * LOBBYS.length)]).join("");
+    if (isLobbys(c) && !READS.test(c) && ![...c].some((x) => c.split(x).length > 3) && !hateful(c, { name: true })) return c;
+  }
+}
 
 /** Where a request comes from, for counting its tries: Caddy says so, and never takes it from the caller. An IPv6 address by its home's half of it. */
 export function whence(headers: Headers): string {

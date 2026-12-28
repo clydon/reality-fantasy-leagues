@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { AtDoor, NoDoor, Side } from "@/lib/server/letters";
 import { NAME_MAX } from "../../../rooms/src/protocol";
-import { isOurs, isPartys, tidyLetters } from "@/lib/letters";
+import { isLobbys, isOurs, isPartys, tidyLetters } from "@/lib/letters";
 import { when } from "@/lib/hub/words";
 import { keepPass } from "../pass";
 import { paths } from "../routes";
@@ -207,16 +207,16 @@ export function LettersDoor({ found, me }: { found: AtDoor; me: { id: string; na
   );
 }
 
-/** Letters typed: one field, drawn as four. Whichever they are, a couch's or a party's, the fourth goes there. `ready`: they're asked for again there and then. */
+/** Letters typed: one field, drawn as four. Whichever they are, a couch's, a party's or a private lobby's, the fourth goes there. `ready`: they're asked for again there and then. */
 function LettersBox({ ready }: { ready: boolean }) {
   const [typed, setTyped] = useState("");
   const [on, setOn] = useState(false);
-  const wrong = typed.length === 4 && !isOurs(typed) && !isPartys(typed);
+  const wrong = typed.length === 4 && !isOurs(typed) && !isPartys(typed) && !isLobbys(typed);
   const type = (x: string) => {
     // (Four that can't be anybody's: the next letter starts again.)
     const t = tidyLetters(wrong && x.length > typed.length ? x.slice(typed.length) : x);
     setTyped(t);
-    if (isOurs(t) || isPartys(t)) window.location.assign(`/${t}`);
+    if (isOurs(t) || isPartys(t) || isLobbys(t)) window.location.assign(`/${t}`);
   };
   return (
     <div className="mt-6">

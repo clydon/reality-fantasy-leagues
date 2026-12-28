@@ -14,7 +14,7 @@ const { hateful } = jiti("../rooms/src/filter.ts");
 const { PALETTE } = jiti("../src/lib/people.ts");
 const { fiveOf } = jiti("../src/lib/game/story-shapes.ts");
 
-const EPISODE = { state: "played", ready: true, goes: true, points: true, people: 18, asks: 5, last: false };
+const EPISODE = { state: "played", ready: true, goes: true, points: true, people: 18, asks: 5, own: false, last: false };
 const open = (f) => K.lobbiesOn({ ...EPISODE, ...f }).filter((l) => l.open === true).map((l) => l.kind);
 
 test("an episode that's out with its results in: the watch along, its three games, and your own rules, everything open before what's to come", () => {
@@ -34,6 +34,21 @@ test("one still to air can be picked for; one that's out with nothing in yet, or
   assert.deepEqual(open({ state: "next" }), open({}));
   assert.deepEqual(open({ state: "out" }), ["watch", "own"]);
   assert.deepEqual(open({ state: "next", ready: false }), ["watch", "own"]);
+});
+test("What happens next? with questions for whoever watched is on every episode there is: out, still to air, a story, a show nobody's results are kept of", () => {
+  for (const f of [{ state: "out" }, { state: "next", ready: false }, { state: "next" }, { points: false, goes: false, people: 0 }]) assert.equal(open({ own: true, ...f })[1], "see", JSON.stringify(f));
+});
+test("what the people who watched say: three the same and more than say anything else; everybody enough of them named, where it can be more than one; nobody", () => {
+  const A = S.agreedOn;
+  assert.equal(A({}, false), null);
+  assert.equal(A({ yes: 2 }, false), null);
+  assert.deepEqual(A({ yes: 3 }, false), ["yes"]);
+  assert.deepEqual(A({ yes: 4, no: 3 }, false), ["yes"]);
+  assert.equal(A({ yes: 3, no: 3 }, false), null, "level");
+  assert.deepEqual(A({ rose: 4, mo: 3, kim: 1 }, true), ["rose", "mo"]);
+  assert.deepEqual(A({ rose: 3, mo: 3 }, true), ["rose", "mo"], "two of them did");
+  assert.deepEqual(A({ 0: 3, rose: 1 }, true), []);
+  assert.equal(A({ 0: 3, rose: 3 }, true), null);
 });
 test("no name or line says bots, or players", () => {
   for (const l of K.lobbiesOn(EPISODE)) assert.doesNotMatch(`${l.name} ${l.line}`, /\bbots?\b|\bplayers?\b/i);
@@ -70,6 +85,19 @@ test("What happens next?: each question for what it's worth, any of the right on
   const three = seats({ answers: { q1: "yes", q2: "b" } }, { answers: { q1: "no", q2: "a" } }, { answers: { q1: "yes", q2: "c" } });
   assert.deepEqual(S.placesOf("see", three, RESULTS, worth, 4).map((p) => [p.id, p.points]), [["s1", 4], ["s2", 3], ["s3", 1]]);
   assert.deepEqual(S.placesOf("see", three, { ...RESULTS, right: { q1: ["yes"] } }, worth, 4).map((p) => p.points), [1, 1, 0]);
+});
+test("the share somebody did better than: of the others, from twenty people up, whichever lobby they were in", () => {
+  const kim = { people: ["kim", "sam", "lou"] };
+  const rose = { people: ["rose", "dev", "kim"] };
+  const crowd = (n, more = []) => [{ picks: kim, n }, { picks: rose, n: 1 }, ...more];
+  assert.equal(S.betterThan("few", rose, crowd(18), true, RESULTS), null, "nineteen of them");
+  assert.equal(S.betterThan("few", rose, crowd(19), true, RESULTS), 100);
+  assert.equal(S.betterThan("few", kim, crowd(19), true, RESULTS), 0, "the same as most, and better than nobody");
+  assert.equal(S.betterThan("few", rose, crowd(14, [{ picks: { people: ["dev", "rose", "kim"] }, n: 6 }]), true, RESULTS), 70, "level isn't better");
+  // A pool: right's right, however many share it where they are.
+  assert.equal(S.betterThan("pot", { people: ["mo"] }, [{ picks: { people: ["mo"] }, n: 11 }, { picks: { people: ["rose"] }, n: 30 }], true, RESULTS), 75);
+  // Somebody who'd seen it isn't in the crowd, and is told all the same.
+  assert.equal(S.betterThan("pot", { people: ["mo"] }, [{ picks: { people: ["rose"] }, n: 19 }], false, RESULTS), 100);
 });
 test("a bot's picks are ones anybody could make, the same each time for one lobby and not for the next", () => {
   for (const kind of ["few", "pot", "see"]) {

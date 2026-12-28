@@ -44,7 +44,7 @@ const SEASON_TABLES = [
   // The polls a night asked, and what each person said to them (0545): opinions, and nothing else has them.
   "night_polls", "night_poll_answers",
   // The public lobbies (0546): who was in each and what they picked, with what its bots did and the questions it asked. What it was worth is worked out from the season's results. And the lines people took down (0547).
-  "lobbies", "lobby_seats", "lobby_asks", "lines_down",
+  "lobbies", "lobby_seats", "lobby_asks", "lobby_says", "lines_down",
   // An episode's questions: what was asked of each episode, how it came out, and what everybody who watched said (0530). A game of them is graded on these every time.
   "story_questions", "story_says", "story_asks", "story_counts", "story_watch",
   // What time a season's episodes come out, where its listing doesn't say, and the page that does; and who's said one was out before anybody could (0538).
@@ -121,6 +121,7 @@ const NOT_KEPT = {
     preview_week_shares: "the week's allowance",
     user_about: "roughly where somebody is and what they're on, for the site's admins: said again at their next visit, and /privacy says it's in no backup (0542)",
     visit_about: "the same of each visit, thirty days at most (0542)",
+    lobby_nights: "how many comments an episode's night had, for a tile (0550): looked for again the next time somebody opens it",
     letters_sent: "how many emails went out in a day, for that day's limit (0540)",
     new_accounts: "that the admins were told of an account as it was made: a restored database tells nobody of anybody again (0541). Whoever had only walked into a public lobby is then an account like any other",
     watch_sessions: "a watch along's clock, true for a minute (decided: docs/PLAN-new-design.md step 13; what was said in it is chat_messages, kept)",
@@ -228,7 +229,7 @@ const MISSED = {
   secret_role_deals: "0210", twist_choices: "0211", host_cards: "0212", couch_words: "0472", question_lines: "0306", bot_calls: "0206",
   stage_change_votes: "0205", seat_moves: "0202", midgame_calls: "0491", midgame_call_answers: "0491", sports_laps: "0452",
   league_chat_reads: "0314", couch_pictures: "0450", test_couches: "0151", test_players: "0151",
-  show_calls: "0467", show_call_answers: "0467", show_call_said: "0467", night_polls: "0545", night_poll_answers: "0545", lobbies: "0546", lobby_seats: "0546", lobby_asks: "0546", lines_down: "0547", card_choices: "0208", outside_numbers: "0213",
+  show_calls: "0467", show_call_answers: "0467", show_call_said: "0467", night_polls: "0545", night_poll_answers: "0545", lobbies: "0546", lobby_seats: "0546", lobby_asks: "0546", lobby_says: "0549", lines_down: "0547", card_choices: "0208", outside_numbers: "0213",
   trivia_questions: "0140", trivia_flags: "0140", bingo_squares: "0146", bingo_square_flags: "0146",
   season_events: "0148", sports_events: "0300", sports_plays: "0464", sports_matchups: "0300", sports_slates: "0304", sports_links: "0148",
   game_lines: "0150", season_moment_suggestions: "0473", season_game_ideas: "0437", bot_research_episodes: "0431",

@@ -57,6 +57,8 @@ export async function pruneLobbies(): Promise<{ lobbies: number; guests: number 
     `DELETE FROM lobbies l WHERE l.kind <> 'watch' AND l.made_at < now() - make_interval(days => ${KEEP_DAYS})
         AND NOT EXISTS (SELECT 1 FROM lobby_seats s JOIN "user" u ON u.id = s.user_id WHERE s.lobby_id = l.id AND NOT ${gone("u")})`
   );
+  // A private one's letters, once they've stopped working (show-lobbies.ts LETTERS_DAYS): there are only so many.
+  await pool.query("UPDATE lobbies SET letters = NULL WHERE letters IS NOT NULL AND made_at < now() - interval '60 days'");
   // (A watch along is one for everybody, so there it's only whoever's gone.)
   const { rows } = await pool.query<{ id: string }>(`SELECT u.id FROM "user" u WHERE ${gone("u")} AND NOT EXISTS (SELECT 1 FROM lobby_seats s WHERE s.user_id = u.id AND s.kind <> 'watch') LIMIT 2000`);
   const ids = rows.map((r) => r.id);

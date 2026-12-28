@@ -5,13 +5,16 @@ import { pool } from "./pool";
 
 // Taking a line down (docs/PLAN-lobbies.md, "What's said in one"; migration 0547): one tap in a watch along, and it's off everybody's feed for good. No reason's asked and nobody's told who.
 //
-//   takeDown   up to five an episode from one person go for everybody; past that, or once an admin has put one back, it's hidden from them alone
+//   takeDown   up to five an episode from one person, and ten from one connection, go for everybody; past that, or once an admin has put one back, it's hidden from them alone
 //   standing   THE ONE PLACE THAT FILTERS: every read of Reddit's comments hands its list through it (reddit.ts), so whatever shows them, on the page, a room or the front, has none that's down
 //   hiddenFor  the ones only they don't want, for their own phone to leave out: what Reddit said is one answer shared by everybody
 //   linesDesk  what's down, for the desk, and Put it back
 
-/** What one person may take off everybody's feed in an episode. */
+/** What one person may take off everybody's feed in an episode; and one connection, however many people are on it: a guest's an account anybody can make another of. */
 export const EACH = 5;
+export const PLACE = 10;
+/** The lines each connection's taken down, by episode. In this process and nowhere else: no address is written down (letters-gate.ts). */
+const places = ((globalThis as { gysLinesFrom?: Map<string, Set<string>> }).gysLinesFrom ??= new Map());
 /** Known here this long: a line's gone from a page's next read, or the one after. (A read shared at the edge is kept there a while of its own: api/reddit/episode.) */
 const KEEP_MS = 10_000;
 /** (On globalThis, as looks.ts says why: the route that takes one down and the ones that read them share it.) */
@@ -30,21 +33,30 @@ export async function standing<T extends { id: string }>(lines: T[]): Promise<T[
 }
 
 /** A line taken down by somebody: whether it's gone for everybody, or only from them. The same one twice is once. */
-export async function takeDown(userId: string, body: { season?: unknown; episode?: unknown; line?: unknown }): Promise<{ everybody: boolean }> {
+export async function takeDown(userId: string, body: { season?: unknown; episode?: unknown; line?: unknown }, from: string | null = null): Promise<{ everybody: boolean }> {
   const { season, episode, line } = body;
   if (typeof season !== "string" || !isUuid(season) || !Number.isInteger(episode) || (episode as number) < 1) throw new HttpError(400, "Which episode?");
   if (typeof line !== "string" || !/^[0-9a-z]{3,20}$/.test(line)) throw new HttpError(400, "Which line?");
+  const key = `${from}|${season}|${episode}`;
+  const here = from ? (places.get(key) ?? new Set<string>()) : null;
+  const room = !here || here.has(line) || here.size < PLACE;
   const { rows } = await pool.query<{ everybody: boolean }>(
     `INSERT INTO lines_down (source, line, season_id, episode, said, by_user, everybody)
      SELECT 'reddit', $2, ss.id, $4, (SELECT left(c.body, 600) FROM reddit_comments c WHERE c.id = $2 LIMIT 1), $1,
-            (SELECT count(*) FROM lines_down d WHERE d.by_user = $1 AND d.season_id = ss.id AND d.episode = $4 AND d.everybody) < $5
+            $6 AND (SELECT count(*) FROM lines_down d WHERE d.by_user = $1 AND d.season_id = ss.id AND d.episode = $4 AND d.everybody) < $5
             AND NOT EXISTS (SELECT 1 FROM lines_down d WHERE d.source = 'reddit' AND d.line = $2 AND d.back_at IS NOT NULL)
        FROM show_seasons ss WHERE ss.id = $3
      ON CONFLICT (by_user, source, line) DO UPDATE SET at = lines_down.at RETURNING everybody AND back_at IS NULL AS everybody`,
-    [userId, line, season, episode, EACH]
+    [userId, line, season, episode, EACH, room]
   );
   if (!rows[0]) throw new HttpError(404, "Show not found");
-  if (rows[0].everybody) kept.now = null;
+  if (rows[0].everybody) {
+    kept.now = null;
+    if (here) {
+      if (places.size > 20_000) places.delete(places.keys().next().value!);
+      places.set(key, here.add(line));
+    }
+  }
   return rows[0];
 }
 

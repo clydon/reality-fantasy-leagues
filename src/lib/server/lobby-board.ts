@@ -3,14 +3,14 @@ import { calledOf } from "@/lib/game/cast-name.js";
 import { castStats } from "@/lib/game/cast-stats";
 import { applyDecision, inTurn, orderPlacementsByEpisode } from "@/lib/game/decision-apply";
 import * as Spec from "@/lib/game/game-spec/index.js";
-import type { LobbyFacts } from "@/lib/game/lobby-kinds";
-import type { LobbyChoices, LobbyResults } from "@/lib/game/lobby-score";
+import { ASKS_LEAST, type LobbyFacts } from "@/lib/game/lobby-kinds";
+import { agreedOn, type LobbyChoices, type LobbyResults } from "@/lib/game/lobby-score";
 import { momentsFor } from "@/lib/game/formats/rulebook-moments.js";
 import { publicMediaSrc } from "@/lib/game/selectors";
 import * as Gallery from "@/lib/game/start-gallery/index.js";
 import { contextOf } from "@/lib/game/question-choices";
 import StateLogic from "@/lib/game/state-logic.js";
-import { fiveOf, rightOf, type Asked } from "@/lib/game/story-shapes";
+import { fiveOf, rightOf, unpacked, type Asked, type Past } from "@/lib/game/story-shapes";
 import type { LeagueState } from "@/lib/game/types";
 import { syncLeagueChanges } from "@db/season-rule-changes.js";
 import { syncLeagueFormat } from "@db/show-formats.js";
@@ -31,13 +31,13 @@ import { patchyIn, recordNight } from "./story-record";
 //
 //   seasonNow    a season and its episodes: which are out, and which have their results in
 //   boardOf      an episode before anybody watches it: who's still in, its questions. Nothing here is from the episode itself: it all stops at the one before (story-past.ts)
-//   resultsOf    what happened in it. ONLY for somebody who's finished it: lobbies.ts is the one door
+//   resultsOf    what happened in it, and asksCame, how its questions came out. ONLY for somebody who's finished it: show-lobbies.ts is the one door
 
 /** Kept this long: a page of counts asks for it over and over. */
 const KEEP_MS = 60_000;
 const MOST = 200;
 const kept = new Map<string, { at: number; value: Promise<unknown> }>();
-function keep<T>(key: string, read: () => Promise<T>, ms = KEEP_MS): Promise<T> {
+export function keep<T>(key: string, read: () => Promise<T>, ms = KEEP_MS): Promise<T> {
   const had = kept.get(key);
   if (had && Date.now() - had.at < ms) return had.value as Promise<T>;
   if (kept.size >= MOST) for (const [k, v] of kept) if (kept.size >= MOST || Date.now() - v.at > ms) kept.delete(k);
@@ -121,10 +121,21 @@ export interface Board extends LobbyChoices {
   ids: ReadonlyMap<string, string>;
 }
 
-/** An episode's questions as its lobbies ask them, each by its place: the ones written down with its first lobby, else as the rules have them now. */
-async function asksOf(seasonId: string, n: number, past: Awaited<ReturnType<typeof pastThrough>>, patchy: ReadonlySet<string>): Promise<Asked[]> {
-  const { rows } = await pool.query<{ questions: Asked[] }>("SELECT questions FROM lobby_asks WHERE season_id = $1 AND episode = $2", [seasonId, n]);
-  return rows[0]?.questions ?? fiveOf(past, n, { settled: patchy });
+/** The ones written down with an episode's first lobby, if it's had one. */
+const written = async (seasonId: string, n: number): Promise<Asked[] | null> =>
+  (await pool.query<{ questions: Asked[] }>("SELECT questions FROM lobby_asks WHERE season_id = $1 AND episode = $2", [seasonId, n])).rows[0]?.questions ?? null;
+/**
+ * An episode's questions as its lobbies ask them, each by its place: the ones written down, else as the rules have them now. Where our results are coming (or in) and answer enough of them by themselves, only
+ * those (`own`: false): nobody's asked what happened. On any other episode, a story's or one we'll never have the results of, the app's own five (story-shapes.ts), and whoever watched says how they came out.
+ */
+async function asksOf(o: { seasonId: string; n: number; past: Past; patchy: ReadonlySet<string>; coming: boolean; ready: boolean }): Promise<{ asked: Asked[]; own: boolean }> {
+  const theirs = (asked: Asked[]) => asked.some((q) => !q.about || o.patchy.has(q.about.m));
+  const had = await written(o.seasonId, o.n);
+  if (had) return { asked: had, own: !o.coming || theirs(had) };
+  const ours = o.coming ? fiveOf(o.past, o.n, { settled: o.patchy }) : [];
+  if (ours.length >= ASKS_LEAST) return { asked: ours, own: false };
+  // Who's still in it isn't known while the one before has nothing in: then nothing that goes by that.
+  return { asked: fiveOf(o.ready || o.past.story ? o.past : { ...o.past, targets: [] }, o.n), own: true };
 }
 const askId = (i: number) => `q${i + 1}`;
 
@@ -145,16 +156,23 @@ export async function boardOf(seasonId: string, n: number): Promise<Board> {
     // Everybody who's been in it by then (came-in.ts), less who's gone: as a game started on it has them. (`past.people` is only those anybody's met, for what's asked about them.)
     const by = new Map(past.people.map((p) => [p.id, p]));
     const inn = approved ? cast.filter((c) => c.there && !by.get(c.id)?.gone) : [];
-    const asked = approved ? await asksOf(seasonId, n, past, patchyIn(book)) : [];
+    const at = (k: number) => season.episodes.find((e) => e.n === k)?.state;
+    const ready = n === 1 || at(n - 1) === "played";
+    // Our results for this one are in, or on their way: it's the season's next or its latest, and the ones before it had theirs.
+    const latest = season.episodes.filter((e) => e.state !== "next").at(-1)?.n ?? 0;
+    const have = season.episodes.some((e) => e.state === "played") || (latest <= 1 && !past.story);
+    const coming = episode.state === "played" || (have && season.header.status !== "completed" && n >= latest);
+    const { asked, own } = await asksOf({ seasonId, n, past, patchy: patchyIn(book), coming, ready });
     const people = inn.map((c) => ({ id: c.id, name: calledOf(c), photo: publicMediaSrc(c.photo) || null, team: by.get(c.id)?.team ?? null }));
     const facts: LobbyFacts = {
-      state: approved ? episode.state : "out",
-      ready: n === 1 || season.episodes.find((e) => e.n === n - 1)?.state === "played",
+      state: episode.state,
+      ready,
       // By its rules: some part of an episode sends somebody home, and our results say who. Never whether one did.
       goes: contextOf(book).results !== false && (book.blocks.segments ?? []).some((s) => s.onTheLine === "goingHome"),
       points: !past.story && momentsFor(book.blocks).some((m) => m.defaultPoints),
       people: people.length,
       asks: asked.length,
+      own,
       last: season.last !== null && n >= season.last,
     };
     return { season, episode, facts, people, asked, gone: new Set(past.people.filter((p) => p.gone).map((p) => p.name)), ids: new Map(cast.map((c) => [c.name, c.id])), asks: asked.map((q, i) => ({ id: askId(i), question: q.question, choices: choicesOf(q, cast), points: q.points })) };
@@ -165,7 +183,7 @@ export async function boardOf(seasonId: string, n: number): Promise<Board> {
 export async function keepAsks({ season, episode, asked }: Board): Promise<void> {
   const { rowCount } = await pool.query("INSERT INTO lobby_asks (season_id, episode, questions) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING", [season.id, episode.n, JSON.stringify(asked)]);
   // (They're what's asked from here on. What came of them is worked out from the row, so one read from before it was there isn't kept.)
-  if (rowCount) kept.delete(`results:${season.id}:${episode.n}`);
+  if (rowCount) forgetAsks(season.id, episode.n);
 }
 
 /** What somebody did that night, and what it was worth. */
@@ -173,24 +191,65 @@ export interface Did {
   what: string;
   points: number;
 }
-export interface BoardResults extends LobbyResults {
+/** How a question came to be answered: our results; what the app had already for the episode (our bot's, or a couch's who watched it); or the people in its lobbies. */
+export type AskBy = "results" | "held" | "people";
+export interface AskResults {
+  right: Record<string, string[]>;
+  by: Record<string, AskBy>;
+}
+/** Kept for less: somebody's just said, and the next to look is one of three. */
+const SAID_MS = 5_000;
+/**
+ * How an episode's questions came out, for whoever's finished it: each by the first of our results, what the app holds, and three people in its lobbies who saw the same. What none of them has isn't in it.
+ * Our bot's never asked for one here.
+ */
+export async function asksCame(board: Board): Promise<AskResults> {
+  const [seasonId, n] = [board.season.id, board.episode.n];
+  return keep(
+    `asks:${seasonId}:${n}`,
+    async () => {
+      const [asked, night, { rows: held }, { rows: says }] = await Promise.all([
+        written(seasonId, n),
+        nightOf(board),
+        pool.query<{ question: string; options: { key: string }[] | null; answer: string }>(
+          "SELECT question, options, answer FROM story_questions WHERE season_id = $1 AND episode_number = $2 AND league_id IS NULL AND answer IS NOT NULL ORDER BY dropped_at IS NOT NULL, settled_at DESC",
+          [seasonId, n]
+        ),
+        pool.query<{ question: string; says: string; n: number }>("SELECT question, says, count(*)::int AS n FROM lobby_says WHERE season_id = $1 AND episode = $2 AND counts AND says <> 'unsure' GROUP BY 1, 2", [seasonId, n]),
+      ]);
+      const out: AskResults = { right: {}, by: {} };
+      const keys = (q: { options: { key: string }[] | null }) => (q.options ?? []).map((o) => o.key).join("+");
+      (asked ?? board.asked).forEach((q, i) => {
+        const id = askId(i);
+        const put = (right: string[] | null | undefined, by: AskBy) => right && !out.by[id] && ((out.right[id] = right), (out.by[id] = by));
+        put(rightOf(q, night)?.right, "results");
+        put(unpacked(held.find((h) => h.question === q.question && keys(h) === keys(q))?.answer), "held");
+        put(agreedOn(Object.fromEntries(says.filter((s) => s.question === id).map((s) => [s.says, s.n])), q.shape === "who" || q.shape === "few"), "people");
+      });
+      return out;
+    },
+    SAID_MS
+  );
+}
+/** Somebody's said: the next to look counts it. */
+export const forgetAsks = (seasonId: string, n: number) => void kept.delete(`asks:${seasonId}:${n}`);
+/** Our results of an episode. (A season that ends its episodes on a murder can have somebody down as gone in two of them: they went in the first, and nobody could pick them in the second.) */
+async function nightOf(board: Board) {
+  const whole = await recordNight(board.season.id, board.episode.n);
+  return { ...whole, out: whole.out?.filter((name) => !board.gone.has(name)) ?? null };
+}
+
+export interface BoardResults extends Pick<LobbyResults, "points" | "out"> {
   /** By person. A secret role that isn't out yet isn't in it, though its points are in theirs: as the show's own stats say it. */
   did: Record<string, Did[]>;
 }
 
-/** What happened in an episode, for whoever's finished it; null while it isn't in. */
+/** What our results have of an episode, for whoever's finished it; null while they aren't in. */
 export async function resultsOf(seasonId: string, n: number): Promise<BoardResults | null> {
   const board = await boardOf(seasonId, n);
   if (board.facts.state !== "played") return null;
   return keep(`results:${seasonId}:${n}`, async () => {
-    const [whole, { rows }, state] = await Promise.all([recordNight(seasonId, n), pool.query<{ questions: Asked[] }>("SELECT questions FROM lobby_asks WHERE season_id = $1 AND episode = $2", [seasonId, n]), pointsState(seasonId, n)]);
-    // (A season that ends its episodes on a murder can have somebody down as gone in two of them: they went in the first, and nobody could pick them in the second.)
-    const night = { ...whole, out: whole.out?.filter((name) => !board.gone.has(name)) ?? null };
-    const right: Record<string, string[]> = {};
-    (rows[0]?.questions ?? []).forEach((q, i) => {
-      const r = rightOf(q, night);
-      if (r) right[askId(i)] = r.right;
-    });
+    const [night, state] = await Promise.all([nightOf(board), pointsState(seasonId, n)]);
     const points: Record<string, number> = {};
     for (const c of state.castaways) if (c.seasonCastId) points[c.seasonCastId] = StateLogic.WaiverLogic.castawayPoints(state, c.id);
     const book = await blocksOf(seasonId, n);
@@ -201,7 +260,7 @@ export async function resultsOf(seasonId: string, n: number): Promise<BoardResul
       const id = state.castaways.find((x) => x.name === c.name)?.seasonCastId;
       if (id) did[id] = c.events.filter(([ep, , pts]) => ep === n && pts !== 0).map(([, key, pts]) => ({ what: words.get(key) ?? key, points: pts }));
     }
-    return { points, out: (night.out ?? []).flatMap((name) => board.ids.get(name) ?? []), right, did };
+    return { points, out: (night.out ?? []).flatMap((name) => board.ids.get(name) ?? []), did };
   });
 }
 

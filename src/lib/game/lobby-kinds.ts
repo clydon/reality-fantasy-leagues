@@ -37,8 +37,10 @@ export interface LobbyFacts {
   points: boolean;
   /** How many are still in it as it starts. */
   people: number;
-  /** How many of its questions our results answer by themselves. */
+  /** How many questions it's asked. */
   asks: number;
+  /** Some of them are for whoever watched to answer (lobby-board.ts): it waits for no results, so it can be played on any episode of any show, from before it airs. */
+  own: boolean;
   /** The season's last, as far as it's known: who goes home isn't that night's question. */
   last: boolean;
 }
@@ -52,6 +54,8 @@ export const ASKS_LEAST = 3;
 /** Seats in a lobby, and how many of them bots keep warm until people come. */
 export const SEATS = 10;
 export const BOTS = 5;
+/** And in friends' own, where there are none. */
+export const PRIVATE_SEATS = 25;
 /** How many bots are in one with so many people in it: one goes as each comes. */
 export const botsWith = (people: number): number => Math.max(0, BOTS - people);
 
@@ -71,7 +75,7 @@ const row = (kind: string, group: LobbyGroup, name: string, line: string, needs:
 
 /** Whether one of them can be played on an episode. (Not whether anybody new may come in: one that's next shuts as it airs.) */
 export function fits(kind: LobbyKind, f: LobbyFacts): boolean {
-  if (kind === "watch") return true;
+  if (kind === "watch" || (kind === "see" && f.own)) return true;
   if (f.state === "out" || (f.state === "next" && !f.ready)) return false;
   if (kind === "few") return f.points && f.people >= FEW_LEAST;
   if (kind === "pot") return f.goes && !f.last && f.people > 2;

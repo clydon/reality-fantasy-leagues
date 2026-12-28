@@ -274,27 +274,47 @@ makes two taps one account. Somebody in the same lobby may take that name in bet
 - `seats`: `{ people, bots, of }`, for the lobby's own page; null where there's no limit (the watch along). `playing`: everybody playing that kind on that episode, all real.
 - `who`: everybody in the one they'd walk into, `{ name, colour, face, bot? }`, people first. Ten at most. `bot` is for the lobby's own page to say, before Join; a count never comes with the word. `face` is a drawing's code for `Avatar`; a bot's draws a robot.
 - `you`: who they'd be in it, the same shape, or null with no `once` and nobody signed in. `yours`: the id of the one they're in already.
-- `watch`, on the watch along alone: `{ here, before, comments, comment }`. `comments` is how many its night had and is nearly always null: we keep an episode's for two days. `comment` is null for now: nothing here can tell which give nothing away.
+- `watch`, on the watch along alone: `{ here, before, comments, comment }`. `comments` is how many Reddit had that night, and `comment` one of them from its first two minutes that gives nothing away,
+  `{ at, text }` (`at`: ms into it, so 70000 is 1:10). Both are looked for as somebody opens the episode's lobbies, after they've been answered: null the first time, there for whoever's next, and `comment` often null.
 
 **A lobby:** `{ id, kind, name, line, n, season, episode, closes, seats, you, pick, people, asks, who, results, waiting }`.
-- `you`: `{ seat, picks, open, started, done }`. `pick`: how many people to pick, or 0 for questions. `people`: `[{ id, name, photo, team }]`, everybody still in it. `asks`: `[{ id, question, choices: [{ key, label, photo, person }], points }]`.
+- `you`: `{ seat, picks, open, started, done, guest }`. `pick`: how many people to pick, or 0 for questions. `people`: `[{ id, name, photo, team }]`, everybody still in it. `asks`: `[{ id, question, choices: [{ key, label, photo, person }], points }]`.
 - `you.picks` can have something in it before they've picked: who goes home, said in one lobby, is filled in in the other. So draw what's there, and count What happens next? as picked by `who[you].picked`, not by there being picks.
 - `picks`: `{ people: [ids] }` (three, or the one who goes home), or `{ answers: { <question>: <key> } }`, all of them.
 - `who`: `[{ seat, name, colour, face, bot?, you?, picked, in }]`, and once they've finished `picks`, `points` and `place`, best first. Before that nobody's picks are in any answer, nor how many picked whom.
-- `results`, only for somebody who's finished: `{ points, place, of, toCome, better, yours, out, right }`. `yours`: a row for each pick, `{ id, pick?, points, did: [{ what, points }] }`; `id` is the person's or the question's. `better`: the share they
-  did better than, 0 to 100, or null (always, until part 6). `waiting`: they've finished and the results aren't in.
+- `results`, only for somebody who's finished: `{ points, place, of, toCome, better, yours, out, right, by, say }`. `yours`: a row for each pick, `{ id, pick?, points, did: [{ what, points }] }`; `id` is the person's or the question's. `better`: the share they
+  did better than, in a hundred (72: "Better than 7 in 10"), out of everybody real who's played that game on that episode, in any lobby; null till there are twenty. `waiting`: they've finished and the results aren't in.
+
+**A private one** (migration 0548): the same game with no bots, 25 seats, in none of the public counts, and somebody can be in one and a public one of the same game.
+- **Its address is gameyourshow.com/KSRM.** Four letters with **an S or a V somewhere in them**, which is how it's told from a party's (KQRM, as drawn, is a party's) and from a couch's (AKRM). `isLobbys(letters)` in `src/lib/letters.ts` says so. It comes to
+  `src/app/(new)/letters/[letters]/page.tsx` already, as a couch's does: draw its door there when `isLobbys` (till then that page says nobody has those letters). Written for a link, `/${letters}`.
+- `GET /api/lobbies/private?letters=&once=`: its door, for anybody with them. `{ letters, kind, name, line, season, episode, host, who, of, door, closes, yours, you }`; `door`: open, full, or aired (its picks have closed); `yours`: they're in it, go
+  straight there.
+- `POST /api/lobbies/private` `{ season, episode, kind, once, name? }` makes one, with them in it, and answers `letters`; `{ letters, once, name? }` comes in by them. `name` is what their friends know them by, for somebody with no account (none given: the
+  name we deal); somebody with one is always themselves. A no with `field: "name"` is about the name.
+- In the lobby: `private: { letters, host }` (null on a public one), and `host` on whoever made it in `who`. `POST /api/lobbies/<id>` `{ do: "out", seat }`, the host's: they're out at once, and `private.letters` are new ones, so show those.
+- Letters work for sixty days. A few wrong ones from one place and it's 429, `why: "wait"`.
 
 **Taking a line down** (`src/lib/server/lines-down.ts`, migration 0547): `POST /api/lobbies/lines` `{ season, episode, line }`, `line` being the comment's id; `{ everybody }` says whether it's off everybody's feed or hidden from them alone (past
-five an episode, or one an admin has put back). Drop it from the phone as they tap. `GET /api/lobbies/lines?season=&episode=` answers `{ hidden: [ids] }`, theirs alone, to leave out. Every read of Reddit's comments leaves out the ones that are
+five an episode, ten from one connection, or one an admin has put back). Drop it from the phone as they tap. `GET /api/lobbies/lines?season=&episode=` answers `{ hidden: [ids] }`, theirs alone, to leave out. Every read of Reddit's comments leaves out the ones that are
 down for everybody, but those reads are shared at the edge, so somebody else can still be sent one for up to five minutes when they open an old episode (20 seconds on a live one). On the desk: Public lobbies, "Taken down".
 
 **A no** is `{ error, why }`, and `error` can be shown as it is. `why`: `aired` (picks have closed), `early` (they open once the last one's results are in), `none` (not on this episode), `closed` (they've started), `ahead` (they're further back on the show: `at`, the episode they're on; `may`, whether asking
 again with `anyway: true` lets them in), `account` (a guest tried something that wants an account).
 
-**What's open where.** Pick 3 and the Elimination pool wherever the season has results and the show sends people home. **What happens next? isn't on Below Deck, or a story**: a lobby only asks what our results answer by themselves, and there they answer
-two questions at the most. On Survivor it's three on Episode 1 and up to five after. So Below Deck tonight has the watch along and Pick 3 (once last week's results are in), not the picture as drawn.
+**What happened?** What happens next? is on every show. Where our results answer three or more of its questions, it asks those alone and nobody's asked anything (so there, like Pick 3, it's shut from an episode's airing till its results are in). Anywhere else (a story, Below Deck, an
+episode whose results never came) it's the app's own five for the episode, and some come back open. So as somebody finishes, `results.say` is a list of the ones nobody has: `[{ id, question, choices, points, said }]`, in the past tense ("Did somebody
+cry?"). Draw it as a step before how they did, a tap for each, with "Not sure"; when it's empty there's no step. `POST /api/lobbies/<id>` `{ do: "say", says: { <id>: <key> | "unsure" } }`, all of them or one at a time, and it answers the lobby.
+- `results.by` says how each is known: `results`, `held` (the app had it), `people` (three who watched said the same), or `you`: **only they've said so, so it counts for them for now**. Mark those, and their points with them. One in neither
+  `right` nor `by` is open, and counts for nobody.
+- It's theirs to change (`said`) till it's settled.
 
-**Not built yet:** private lobbies, `better`, Keep my score's one tap (Settings' "Choose a password" works on a guest's account today).
+**What's open where.** Pick 3 and the Elimination pool wherever the season has results, and (the pool) the show sends people home. So Below Deck tonight has the watch along and What happens next?, till 8:00, and Pick 3 once last week's results are in.
+
+**Keep my score:** `POST /api/lobbies/keep` `{ username, password }` → `{ username }`. It's the account they've been playing on, so nothing moves and they stay signed in. A no has `field: "username"` or `"password"`, for under that box. Offer it where a
+lobby's `you.guest` is true, and nowhere else.
+
+**Not built here:** the email, longer lobbies, emoji, real picks in the seats.
 
 ### The pages
 

@@ -10,6 +10,7 @@ import { pruneSportsCache } from "./sports/cache";
 import { pruneLetters } from "./letters";
 import { finishGone } from "./gone";
 import { pruneLobbies } from "./guests";
+import { forgetLines } from "./lobby-nights";
 import { pruneSignIns, pruneSteps } from "./visits";
 import { refreshSportsEvents } from "./sports/matchup";
 import { linkSportSeasons } from "./sports/season";
@@ -419,6 +420,7 @@ export async function refreshListings(base: string, opts: { now?: Date; force?: 
   // Reddit's comments kept for whoever watches later, past their two days (reddit.ts).
   try {
     await clearOldThreads();
+    await forgetLines();
   } catch (e) {
     note("reddit", e);
   }

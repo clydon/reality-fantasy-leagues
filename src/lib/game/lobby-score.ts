@@ -88,6 +88,40 @@ export function placesOf(kind: LobbyGame, seats: LobbySeat[], r: LobbyResults, a
   return rows.map((x) => ({ ...x, place: 1 + rows.filter((y) => y.points > x.points).length }));
 }
 
+/** Nobody, where a question's answer is somebody. */
+export const NOBODY = "0";
+/** This many people who saw it the same, and it's so for everybody. */
+export const AGREE = 3;
+/**
+ * What the people who watched make of a question: its right choices once enough of them say the same and more than say anything else; null till then. `each`: more than one of them can be right (who gets hurt),
+ * so it's everybody enough of them named. `says`: how many said each; not sure isn't among them.
+ */
+export function agreedOn(says: Record<string, number>, each: boolean): string[] | null {
+  const by = Object.entries(says).sort((a, b) => b[1] - a[1]);
+  if (!by.length || by[0][1] < AGREE || (by[1] && by[1][1] === by[0][1] && !(each && by[0][0] !== NOBODY && by[1][0] !== NOBODY))) return null;
+  if (by[0][0] === NOBODY) return [];
+  return each ? by.filter(([k, n]) => n >= AGREE && k !== NOBODY).map(([k]) => k) : [by[0][0]];
+}
+
+/** Fewer real people than this, and how somebody did against all of them isn't worth the saying. */
+export const CROWD_LEAST = 20;
+/** Everybody who's played a kind on an episode, over all its lobbies: what they picked, and how many picked just that. */
+export interface CrowdPicks {
+  picks: LobbyPicks;
+  n: number;
+}
+/**
+ * How many in a hundred of the others somebody did better than; null with too few to say. By what each one's picks are worth and never by a pot's share, which is a lobby's own: right's right in all of them.
+ * `counted`: they're among the crowd themselves.
+ */
+export function betterThan(kind: LobbyGame, mine: LobbyPicks, crowd: CrowdPicks[], counted: boolean, r: LobbyResults, asks: { id: string; points: number }[] = [], episode = 1): number | null {
+  const others = crowd.reduce((n, c) => n + c.n, 0) - (counted ? 1 : 0);
+  if (others + 1 < CROWD_LEAST) return null;
+  const points = new Map(placesOf(kind, [{ id: "mine", picks: mine }, ...crowd.map((c, i) => ({ id: `c${i}`, picks: c.picks }))], r, asks, episode).map((p) => [p.id, p.points]));
+  const below = crowd.reduce((n, c, i) => n + (points.get(`c${i}`)! < points.get("mine")! ? c.n : 0), 0);
+  return Math.round((100 * below) / others);
+}
+
 /** What a bot picks, by chance alone, from what anybody could: it's asked before anything's known, and knows no more than they do. `seed`: the same one, the same picks. */
 export function botPicks(kind: LobbyGame, seed: string, from: LobbyChoices): LobbyPicks {
   const roll = dice(seed);
