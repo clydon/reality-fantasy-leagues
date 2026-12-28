@@ -1,6 +1,6 @@
-// A team's badge as a picture (docs/PLAN-team-logos.md L0): our own mark, never a league's logo. The same mark as
-// src/new/sports/parts.tsx TeamMark (the city's short code on the team's colour, white or ink by contrast, its corner cut as the
-// Lower Third's tags are), drawn as a small SVG so anything that shows a person's photo shows it as is: a team's own people (its
+// A team's badge as a picture (docs/PLAN-team-logos.md L0): our own mark, never a league's logo: the city's short code on the team's colour,
+// white or ink by contrast, its corner cut. It's what travels with a player, a few hundred bytes; the phone draws the team's own letters from it
+// as TeamMark does (src/new/ui/team-pictures.tsx). A small SVG, so anything that shows a person's photo shows it as is: a team's own people (its
 // defense: TeamSport.teamPeople) have no headshot, and the app never draws ESPN's logos (the user, 2026-11-22).
 
 const INK = "#121018";

@@ -39,6 +39,13 @@ const PICTURES =
     who = name;
     await p.context().addInitScript(clockScript(CLOCK));
     await p.context().route("**/api/me/team-pictures", (r) => r.fulfill({ json: { pictures: PICTURES } }));
+    // (Home's first read brings them with it.)
+    await p.context().route("**/api/me/home?*", async (r) => {
+      const a = await r.fetch();
+      const home = await a.json().catch(() => null);
+      if (home?.first) home.first.pictures = PICTURES;
+      return home ? r.fulfill({ response: a, json: home }) : r.fulfill({ response: a });
+    });
     cdp = await p.context().newCDPSession(p);
     await cdp.send("Performance.enable");
   };
@@ -89,11 +96,11 @@ const PICTURES =
       continue;
     }
     const to = await counters();
-    const size = await p.evaluate(() => ({ kb: Math.round(document.body.innerHTML.length / 102.4) / 10, things: document.querySelectorAll("*").length, letters: document.querySelectorAll("[data-letters]").length, marks: document.querySelectorAll("[data-sport-mark]").length }));
+    const size = await p.evaluate(() => ({ kb: Math.round(document.body.innerHTML.length / 102.4) / 10, things: document.querySelectorAll("*").length, letters: document.querySelectorAll("[data-letters]").length, own: document.querySelectorAll("[data-team-mark=picture],[data-half-logo=picture]").length, marks: document.querySelectorAll("[data-sport-mark]").length }));
     const ms = (k) => Math.round(1000 * (to[k] - (to[k] >= from[k] ? from[k] : 0)));
     await p.screenshot({ path: path.join(OUT, `${name}.png`) });
     if (/^(schedule|standings|team|games|pickem|matchup|one)/.test(name)) await p.screenshot({ path: path.join(OUT, `${name}-whole.png`), fullPage: true });
-    console.log(`${name}: ${size.kb} KB of page, ${size.things} things, ${size.letters} letters, ${size.marks} marks; styles ${ms("RecalcStyleDuration")} ms, layout ${ms("LayoutDuration")} ms, scripts ${ms("ScriptDuration")} ms`);
+    console.log(`${name}: ${size.kb} KB of page, ${size.things} things, ${size.letters} letters, ${size.marks} marks, ${size.own} of the couch's own pictures; styles ${ms("RecalcStyleDuration")} ms, layout ${ms("LayoutDuration")} ms, scripts ${ms("ScriptDuration")} ms`);
   }
   if (errors?.length) console.log("the last pages' own errors:", [...new Set(errors)].slice(0, 6));
   if (close) await close();

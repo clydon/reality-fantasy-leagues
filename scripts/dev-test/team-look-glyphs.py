@@ -15,7 +15,7 @@ from shapely.ops import unary_union
 
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 WIDTH, GAP, DEPTH, SLANT, ROUND = 64, 34, 16, 0.4, 1.25
-CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789&-"
+CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ045&-"  # (the numerals: Schalke 04, Mainz 05. They're sent to every phone, so no more than teams have.)
 LEVELS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"  # a letter a unit, from 60 in to 3 apart
 
 f = instantiateVariableFont(TTFont(os.path.join(root, "src/play/fonts/archivo-italic.woff2")), {"wght": 900, "wdth": WIDTH})
