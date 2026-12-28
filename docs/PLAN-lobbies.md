@@ -51,7 +51,7 @@ Poster, lobby, Join: **three taps**, and a name if they want one. From the front
 
 | | What's there | To get in |
 |---|---|---|
-| **The top** | Its picture and name, large. Then **which episode**: a row of numbers, on Episode 1 of a finished season and on tonight's while one's airing. Changing it changes every count under it | |
+| **The top** | Its picture and name, large. Then **which episode**: a row of numbers, each with the day it aired (the user, 2026-12-28), on Episode 1 of a finished season and on tonight's while one's airing; the one picked says its whole date, year and all. Changing it changes every count under it | |
 | **Watch along** | One wide tile, first: a real comment landing at its moment. Just the show and the crowd, with polls as you go. Nothing to win or lose | A name, if you like |
 | **This episode** | The one-night games, **a list, as a game's server list is** (the user's pick, 2026-12-28): the game's picture, its name, what you do in a few words, and at the right **Join 7 others** | A name, if you like |
 | **The whole season** | The classics that go on for weeks | A free account |
@@ -197,9 +197,9 @@ and "We can even have a "we don't have this show yet. But we can set it up now. 
 
 | | What comes in | How |
 |---|---|---|
-| 1 | The show, its episodes and pictures | By itself |
+| 1 | The show, its episodes and pictures | By itself. *Tried 2026-12-28 on 65 shows and seasons: 59 whole, every episode dated and a poster. The rest were names ("The Traitors UK" is listed as "The Traitors", a drama shares Perfect Match's name) and odd season numbers, so **they pick theirs from a list with posters,** never the first one found* |
 | 2 | How it works | One link |
-| 3 | Who's in it | Full names and photos by themselves; **one link, always, for what people call them** (the user, 2026-12-28: "for the nicknames and etc"), their team, and anybody the list left out. Names give nothing away, so it needn't be in code; somebody who only comes in later is kept back till their episode |
+| 3 | Who's in it | Full names by themselves, and photos where there are any: *given the names, the show's fan wiki had 82 of 130 people, nearly everybody on 7 shows of 11 and hardly anybody on the other 4 (Top Chef, Project Runway, Ink Master, Squid Game: The Challenge), and asking it for a real cast is still to build; TMDB, which the live site asks, wasn't tried. A name on a coloured tile where there's none.* And **one link, always, for what people call them** (the user, 2026-12-28: "for the nicknames and etc"), their team, and anybody the list left out. Names give nothing away, so it needn't be in code; somebody who only comes in later is kept back till their episode |
 | 4 | The episode they're about to play | One link, and one more for each after it, as somebody gets there |
 
 - **It looks like loading** (drawn 2026-12-28: https://claude.ai/artifact/T7BmN7yhrAWMjEs4oZGPEr, private; its page is design-round/load-a-show/screens.html, whose pictures aren't in the repo). Somebody who stops after two of four leaves "Half loaded already" for the next. The first to load one hears "Loaded. Yours to play", alone or with friends; the second, if it matches, "You opened it for everybody. Loaded by Rose and you", which counts for couch points.
