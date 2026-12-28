@@ -86,17 +86,13 @@ The rule in the user's words, "supports a blind draft and doesn't depend on a li
 
 **How big.** A one-episode game's lobby is **ten**: a table where your place means something, that can fill in a day or two, and the next opens as it does. Football's live calls stay at a hundred, where a crowd is the fun. A watch along has no limit.
 
-**What a tile says**
+**What a tile says: "5 playing".** The same words on every one, "128 playing" on the biggest. A watch along has "3 watching" with its live dot and "41 before you", or, with hardly anybody, that night's crowd, which is real and large: "1,204 comments from that
+night". Once more than ten people are playing a game of ten, over all its lobbies, the number is theirs: all real.
 
-| | Watch along | A game of ten | A big one |
-|---|---|---|---|
-| Somebody's there | "3" with a dot for now, "41 before you" | Faces, and **7/10** | The number alone: **128** |
-| Hardly anybody | That night's crowd, which is real and large: "1,204 comments from that night" | Faces, and **5/10** | The number alone |
-
-Once more than ten people are playing a game of ten, over all its lobbies, its tile has that number instead: all real.
-
-**A tile never says "players", and never says "bots".** Faces and a number tell you that you won't be on your own, and neither is untrue: five seats are taken. The faces are the bots' own, little robots among the cats and the bears, for whoever
-looks. (The user: they shouldn't be told up front, "as to not discourage them", as long as it's said that real people take over.)
+- **No faces on a tile** (the user, 2026-12-28: "I don't want to show user avatars"). They're inside, in the lobby's seats.
+- **Not "5 players":** it "could make the user think this is a 5 player game". Nor "5/10", which beside a title is a poor mark out of ten.
+- **Not that they're bots:** that isn't said up front, "as to not discourage them", as long as it's said that real people take over. Playing is what they do, so it isn't untrue.
+- *Offered beside it:* ten little figures, some of them lit, and a number only past ten.
 
 **It's said inside, before you join.** Under the faces, over the button: **"Bots are keeping seats warm. Real people take their places as they come."** One goes as each person comes, as in football's lobbies since December 26, so the number stays
 while there are bots to go.
@@ -204,6 +200,6 @@ till it's ready, because a date that slips tells a stranger nobody's home.
 
 ## Asked of the user
 
-1. ~~An empty lobby's tile.~~ Answered 2026-12-28: that it's bots isn't said before the tap, and it's said inside that real people take over. Faces and 5/10, with neither word on the tile.
+1. ~~An empty lobby's tile.~~ "5 players" and 5/10 with faces were both turned down, 2026-12-28. **"5 playing"** (being built) or ten little figures, some lit? *Recommended: the words.*
 2. Survival pool under Longer, for shows. *Recommended: yes.*
 3. Bluesky as a second crowd. *Recommended: yes, before January 12.*
