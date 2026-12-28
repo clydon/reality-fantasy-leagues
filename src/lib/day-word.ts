@@ -1,5 +1,5 @@
 /** "tonight", "today" or "tomorrow", said of something still to air, and null where it's another day. By `zone`'s own days (the phone's where none's given); an evening's is from five. Its own file, with nothing
- *  else in it, since the front page's own code says it again by the phone's clock (src/front2/first/main.js). tests/lobby-tiles.test.js. */
+ *  else in it, so a page with code of its own (src/front2) can say it by the phone's clock too. tests/lobby-tiles.test.js. */
 export function dayWord(iso: string | null, now: number, zone?: string): "tonight" | "today" | "tomorrow" | null {
   const at = iso ? Date.parse(iso) : NaN;
   if (Number.isNaN(at)) return null;
