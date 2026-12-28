@@ -1,10 +1,11 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
 // A release's cards made before it's live (BACKLOG 890; src/lib/server/ahead.ts, cards-ahead.ts; scripts/server/deploy.sh): on a local copy of production's backup.
 //
-//   node scripts/dev-test/check-ahead.js rules --db=restore_<name>
+//   node scripts/dev-test/check-ahead.js rules --db=restore_<name> [--through=5463]
 //       the new release beside the live one, in a process of its own, made up as another build: every way of writing refused by the database; the cards and marks
 //       it makes in its own two tables, the live ones as they were, and not a row of any other table moved. Then a start: what it made taken in, its tables
-//       gone, a card a write has moved since left alone, and another build's (a rollback's start) not taken
+//       gone, a card a write has moved since left alone, and another build's (a rollback's start) not taken. `--through`: the release beside
+//       the live one gets to the database by that port, so it can be a slow one (first-looks.js lag --port=5463 --open=16000: longer to open than the live server waits)
 //   node scripts/dev-test/check-ahead.js first --db=restore_<name> --base=http://127.0.0.1:<port> [--within=20]
 //       a server that has just been started: the person here last opens Home as soon as it answers, their phone's first call as it's asked; how long after the
 //       start it was, how long it took, and (docker logs, by the server's own line) how many cards it made
@@ -22,6 +23,8 @@ const url = new URL(process.env.AUTH_DATABASE_URL);
 const db = opt("db", "");
 if (!/^restore_\w+$/.test(db) || !/^(localhost|127\.0\.0\.1)$/.test(url.hostname)) throw new Error("--db=restore_<name>, on this machine");
 url.pathname = `/${db}`;
+const through = new URL(url);
+through.port = opt("through", url.port);
 const blank = Object.fromEntries(["VAPID_PRIVATE_KEY", "ANTHROPIC_API_KEY", "LLM_BROWSER_API_URL", "LLM_BROWSER_API_KEY", "RESEND_API_KEY"].map((k) => [k, ""]));
 const cards = Object.fromEntries(["HOME", "HUB", "SPORTS", "GAMES", "EPISODES", "PAGE"].map((k) => [`CARDS_${k}`, "on"]));
 const SRC = path.join(__dirname, "..", "..");
@@ -36,7 +39,7 @@ function run(engine, beside, code) {
   const head = `const jiti = require("jiti")(${JSON.stringify(path.join(SRC, "scripts", "dev-test", "x.js"))}, { alias: { "@": ${JSON.stringify(path.join(SRC, "src"))}, "@db": ${JSON.stringify(path.join(SRC, "db"))}, "next/server": ${JSON.stringify(path.join(SRC, "db", "after-now.js"))} } });
     const at = (f) => jiti(${JSON.stringify(path.join(SRC, "src", "lib", "server"))} + "/" + f + ".ts");
     (async () => { ${code} })().catch((e) => { console.error("THREW", e.message); process.exit(3); });`;
-  const r = spawnSync(process.execPath, ["-e", head], { cwd: SRC, env: { ...process.env, ...blank, ...cards, AUTH_DATABASE_URL: url.toString(), CARDS_ENGINE: engine, CARDS_AHEAD: beside ? "on" : "", CARDS_WARM: "off", PORT: "9" }, encoding: "utf8", maxBuffer: 1e8 });
+  const r = spawnSync(process.execPath, ["-e", head], { cwd: SRC, env: { ...process.env, ...blank, ...cards, AUTH_DATABASE_URL: (beside ? through : url).toString(), CARDS_ENGINE: engine, CARDS_AHEAD: beside ? "on" : "", CARDS_WARM: "off", PORT: "9" }, encoding: "utf8", maxBuffer: 1e8 });
   return { code: r.status, out: `${r.stdout}${r.stderr}` };
 }
 
@@ -53,7 +56,7 @@ async function rules() {
   // Everybody with a seat has been here today, and somebody's games are due to settle: what a look would write is there to be written.
   await q(`INSERT INTO user_last_seen (user_id, last_seen_at) SELECT DISTINCT m.user_id, now() FROM league_memberships m ON CONFLICT (user_id) DO UPDATE SET last_seen_at = now()`);
   await q("DROP TABLE IF EXISTS ahead_game_cards, ahead_season_marks");
-  if (!(await q("SELECT 1 FROM game_cards LIMIT 1")).length) throw new Error("no kept cards on this copy: open a Home on it first");
+  if (!(await q("SELECT 1 FROM game_cards LIMIT 1")).length) throw new Error("no kept cards on this copy: open a Home on it first (first-looks.js look)");
 
   const tries = run("zt-new", true, `
     const { pool } = at("pool");

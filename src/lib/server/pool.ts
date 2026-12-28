@@ -1,5 +1,5 @@
 import { Pool } from "pg";
-import { AHEAD, besidePool } from "./ahead";
+import { AHEAD, besideConfig, besidePool } from "./ahead";
 
 // The app's way to Postgres: the app's tables and Better Auth's live in the same database (AUTH_DATABASE_URL). Its own module, so auth.ts takes its pool without loading the game engine db.ts brings.
 //
@@ -18,7 +18,7 @@ import { AHEAD, besidePool } from "./ahead";
 // TCP keepalive after 30 quiet seconds: a connection the network has forgotten is found and dropped while it's idle, not by the read
 // that's handed it. allowExitOnIdle: idle connections alone never hold a process open (a script that reads through this pool ends when
 // its work does; the server has its own socket).
-// A new release beside the live one, before it takes over, reads and never writes (ahead.ts).
+// A new release beside the live one, before it takes over, reads and never writes, and waits as long as it needs (ahead.ts). With nothing to end a jam there, whoever keeps a connection has it from their own there too.
 const config = {
   connectionString: process.env.AUTH_DATABASE_URL,
   idleTimeoutMillis: 4 * 60_000,
@@ -30,7 +30,7 @@ const config = {
 export const pool = AHEAD ? besidePool(config) : new Pool(config);
 /** Better Auth's own. Beside the live server nobody signs up, and it only reads: there it's the same one. */
 export const authPool = AHEAD ? pool : new Pool({ ...config, max: 4 });
-if (!AHEAD) keepApart(pool, new Pool({ ...config, max: 8 }));
+keepApart(pool, new Pool(AHEAD ? besideConfig(config) : { ...config, max: 8 }));
 
 /** `pool.connect()` from `kept`, and everything else as it was. (pg's own query takes its connection from the same `connect`, by a callback: that one's a question's.) */
 export function keepApart(from: Pool, kept: Pool): void {

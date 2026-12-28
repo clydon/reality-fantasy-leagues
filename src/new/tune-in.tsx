@@ -194,7 +194,8 @@ function Warm({ seasonId }: { seasonId: string }) {
 /** Mounted once, in the new design's shell: the bumper, whenever one's asked for. */
 export function TuneIn() {
   const req = useSyncExternalStore(subscribe, () => request, () => null);
-  const home = useHome();
+  // (Asked for only once there's a bumper to show: this is mounted on every page, a stranger's too, who has no home and is refused one. A signed-in page has it already.)
+  const home = useHome(!!req);
   const router = useRouter();
   const show: Show | null = req ? (home.data?.shows.find((s) => s.seasonId === req.seasonId) ?? home.data?.couchShows.find((s) => s.seasonId === req.seasonId) ?? null) : null;
   const rootRef = useRef<HTMLDivElement>(null);

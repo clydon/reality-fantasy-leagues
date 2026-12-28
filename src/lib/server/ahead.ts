@@ -29,10 +29,16 @@ export function onOwn(text: string): { text: string; writes: boolean } | null {
 /** The one door to write by, for its own tables alone: cards-ahead.ts makes them through it, and every card kept goes through it. Null on every other server. */
 export let ownTables: Pool | null = null;
 
+/**
+ * How this server's connections are: read-only, and waited for as long as they take. The live one's fifteen seconds (pool.ts) are for somebody waiting on an answer. Nobody is here, it asks for a great deal at once
+ * of a few connections, and it has only what the live one leaves of the machine, so opening one alone can take longer than that: 5.60's cards weren't made for it. deploy.sh stops it at two minutes, whatever it's waiting for.
+ */
+export const besideConfig = (config: PoolConfig): PoolConfig => ({ ...config, connectionTimeoutMillis: 0, max: 4, options: "-c default_transaction_read_only=on" });
+
 /** The pool for a server beside the live one (see above): `config` read-only, its cards on its own tables. */
 export function besidePool(config: PoolConfig): Pool {
-  const pool = new Pool({ ...config, max: 4, options: "-c default_transaction_read_only=on" });
-  const own = new Pool({ ...config, max: 2 });
+  const pool = new Pool(besideConfig(config));
+  const own = new Pool({ ...config, connectionTimeoutMillis: 0, max: 2 });
   own.on("error", (e) => console.error("[db] an idle connection closed:", e.message));
   ownTables = own;
   const query = pool.query.bind(pool) as (...a: unknown[]) => unknown;

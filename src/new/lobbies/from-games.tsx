@@ -2,14 +2,15 @@
 
 import { ChevronRight } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { howMany, lobbyPaths, seasonLine, type FrontTile, type LobbyTile } from "@/lib/lobbies";
+import { episodeLine, howMany, lobbyPaths, type FrontTile, type LobbyTile } from "@/lib/lobbies";
 import type { MyLobby } from "@/lib/server/show-lobbies";
 import type { Home } from "../data";
 import { ShowArt } from "../ui/show-bar";
+import { peopleFirst } from "./dots";
 import { LobbyRow } from "./row";
 
-// The way into the lobbies for somebody signed in (docs/PLAN-lobbies.md: "it's the same page, reached from Games"): the ones they're in, then one or two on the shows they watch, and the whole of it a tap away.
-// It isn't about their couch: anybody might be in one, so it's under their own games and says so by its name. Nothing here says how far an episode's got, or which has aired: a row says its show and no more.
+// The way into the lobbies for somebody signed in (docs/PLAN-lobbies.md: "it's the same page, reached from Games"): the ones they're in, then one or two with real people in them or on the shows they watch, and the whole of it a tap away.
+// It isn't about their couch: anybody might be in one, so it's under their own games and says so by its name. A row says its show and which episode it's on, and nothing of what's happened on it.
 
 const ask = async <T,>(url: string): Promise<T> => {
   const r = await fetch(url);
@@ -26,7 +27,8 @@ export function OpenLobbies({ home }: { home: Home }) {
   const going = (mine.data?.lobbies ?? []).filter((l) => l.kind !== "watch" && l.at !== "done").slice(0, ROWS);
   const theirs = new Set(home.shows.map((s) => s.seasonId));
   const open = (front.data?.lobbies ?? []).filter((t) => t.lobby.open === true && t.lobby.kind !== "watch" && howMany(t.lobby) > 0 && !going.some((l) => l.season.id === t.season.id && l.kind === t.lobby.kind));
-  const more = [...open.filter((t) => theirs.has(t.season.id)), ...open.filter((t) => !theirs.has(t.season.id))].slice(0, Math.max(1, ROWS - 1 - going.length));
+  // Wherever there are real people first; then what's on the shows they watch.
+  const more = peopleFirst([...open.filter((t) => theirs.has(t.season.id)), ...open.filter((t) => !theirs.has(t.season.id))], (t) => t.lobby).slice(0, Math.max(1, ROWS - 1 - going.length));
   // Both answers together, so nothing under it moves twice; with none of either there's nothing to head.
   if (mine.isPending || front.isPending) return <div aria-busy className="mx-4 mb-7 h-[210px] animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" />;
   if (!going.length && !more.length) return null;
@@ -43,10 +45,10 @@ export function OpenLobbies({ home }: { home: Home }) {
       </div>
       <div className="grid gap-2 px-4">
         {going.map((l) => (
-          <LobbyRow key={l.id} t={{ kind: l.kind, name: l.name, line: "", open: true, count: 0, yours: l.id } as LobbyTile} href={l.go} sub={`${seasonLine(l.season)}, ${l.season.words.episode} ${l.episode}`} cover={art(l.season)} />
+          <LobbyRow key={l.id} t={{ kind: l.kind, name: l.name, line: "", open: true, count: 0, yours: l.id, seats: { people: l.people, bots: 0, of: 0 } } as LobbyTile} href={l.go} sub={episodeLine({ ...l, airs: null }, 0)} cover={art(l.season)} />
         ))}
         {more.map((t) => (
-          <LobbyRow key={t.season.id} t={t.lobby} href={lobbyPaths.show(t.season.id)} sub={seasonLine(t.season)} cover={art(t.season)} />
+          <LobbyRow key={t.season.id} t={t.lobby} href={lobbyPaths.show(t.season.id)} sub={episodeLine(t, front.dataUpdatedAt)} cover={art(t.season)} />
         ))}
       </div>
     </section>

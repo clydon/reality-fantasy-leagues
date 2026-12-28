@@ -4,7 +4,7 @@
 //   node scripts/dev-test/first-looks.js moved --db=restore_<name>
 //       the hours before a release: every season and game has moved since anybody looked (their versions up by one: finals, a night's results), so no
 //       kept card holds; and everybody with a seat has been here today, where the backup doesn't say
-//   node scripts/dev-test/first-looks.js lag [--port=5462] [--to=5442] [--ms=16]
+//   node scripts/dev-test/first-looks.js lag [--port=5462] [--to=5442] [--ms=16] [--open=16000: each connection takes that long to open]
 //       the way to a database 16 ms off, as production's is: point the package's AUTH_DATABASE_URL at this port. Runs till stopped
 //   node scripts/dev-test/first-looks.js look --db=restore_<name> --base=http://127.0.0.1:3150 [--days=8] [--out=<file>]
 //       each person seen in the last --days (of the copy's own latest look), by number, the latest first: the first call their Home makes and the
@@ -32,14 +32,16 @@ const opt = (k, d) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k
 function lag() {
   const ms = Number(opt("ms", "16"));
   const to = Number(opt("to", "5442"));
+  const open = Number(opt("open", "0"));
   // What the database answers comes `ms` later, in order; what's asked goes at once: a trip there and back costs `ms`.
   net
     .createServer((a) => {
       const b = net.connect(to, "127.0.0.1");
+      const from = Date.now();
       a.setNoDelay(true);
       b.setNoDelay(true);
       a.on("data", (d) => b.write(d));
-      b.on("data", (d) => setTimeout(() => a.writable && a.write(d), ms));
+      b.on("data", (d) => setTimeout(() => a.writable && a.write(d), Math.max(ms, open - (Date.now() - from))));
       const shut = () => setTimeout(() => (a.destroy(), b.destroy()), ms * 2);
       for (const s of [a, b]) s.on("error", shut), s.on("close", shut);
     })

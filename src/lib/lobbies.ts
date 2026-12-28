@@ -1,7 +1,9 @@
 // A show's public lobbies as the pages have them (docs/PLAN-lobbies.md, "How it's built": the shape of every answer is written there): what a tile says, and where everything is. Pure, so the front page's
 // file (src/lib/server/front-wall.ts), the lobbies page and a lobby (src/new/lobbies) say the same thing of the same lobby. tests/lobby-tiles.test.js.
 
+import { dayWord } from "./day-word";
 import { seasonTail } from "./game/season-name.js";
+import { epShort } from "./game/show-words";
 import type { StatsTable } from "./stats/table";
 
 export interface LobbyFace {
@@ -49,6 +51,8 @@ export interface LobbySeason {
   number: number;
   /** What its network calls the season, where that isn't its number. */
   called: string | null;
+  /** It's the only one there is of the show: its number says nothing. */
+  only: boolean;
   artUrl: string | null;
   backdropUrl: string | null;
   status: "upcoming" | "airing" | "completed";
@@ -140,8 +144,12 @@ export interface LobbyForm {
   often: Record<string, { yes: number; of: number }> | null;
 }
 
-/** "Survivor 51". */
-export const seasonLine = (s: Pick<LobbySeason, "name" | "number" | "called">) => `${s.name}${seasonTail({ seasonNumber: s.number, seasonCalled: s.called })}`;
+/** "Survivor 51"; "Harry Potter" where there's only the one season of it. */
+export const seasonLine = (s: Pick<LobbySeason, "name" | "number" | "called" | "only">) => `${s.name}${seasonTail({ seasonNumber: s.only ? null : s.number, seasonCalled: s.called })}`;
+/** "Ep 3". */
+export const epSaid = (t: Pick<FrontTile, "season" | "episode">) => `${epShort(t.season.words.episode)} ${t.episode}`;
+/** With which episode, in as few words: "Below Deck 13, tonight" where it's about to air, else "Harry Potter, Ep 3". `zone`: whose days those are, where it isn't the phone saying it. */
+export const episodeLine = (t: Pick<FrontTile, "season" | "episode" | "airs">, now: number, zone?: string) => `${seasonLine(t.season)}, ${dayWord(t.airs, now, zone) ?? epSaid(t)}`;
 export const matchLine = (m: Pick<LobbyMatch, "away" | "home">) => `${m.away.name} at ${m.home.name}`;
 
 /** `friends`: they came by Create a private lobby, so what they tap opens one of their own. */
