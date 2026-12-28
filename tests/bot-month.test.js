@@ -6,7 +6,8 @@ const fs = require("fs");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src"), "@db": path.join(__dirname, "..", "db") } });
 const { allowanceOf, spentWords } = jiti("../src/lib/server/ask-bot.ts");
-const { isSaving, SAVE_FROM } = jiti("../src/lib/server/bot-month.ts");
+const { isSaving, LATELY_MS, SAVE_FROM } = jiti("../src/lib/server/bot-month.ts");
+const { HOLE_MS } = jiti("../src/lib/server/watched-results.ts");
 
 const NOW = Date.parse("2026-12-28T00:00:00Z");
 const [LATER, GONE] = ["2027-01-01T01:02:00Z", "2026-12-27T20:00:00Z"];
@@ -35,6 +36,8 @@ test("what's left is kept from 88 in a hundred till it starts again, and never o
   assert.equal(is(99, LATER, false), false, "ChatGPT's website is answering, and has no month to run out");
   assert.deepEqual([is(SAVE_FROM - 1), is(SAVE_FROM), is(100), is(100, GONE), is(95, null), isSaving(null, NOW)], [false, true, true, false, true, false]);
 });
+
+test("a played season's look-up, which waits two days for its own people, still comes inside what counts as lately", () => assert.ok(LATELY_MS >= HOLE_MS + 12 * 3_600_000));
 
 test("the clock asks nothing that can wait while it's kept: each of its turns is held, or told since when", () => {
   const route = fs.readFileSync(path.join(__dirname, "..", "src", "app", "api", "cron", "bot-research", "route.ts"), "utf8");

@@ -244,3 +244,11 @@ test("one at a time, and so many a day: the next after the day's last waits for 
   assert.equal(asked.filter((a) => T(a.split(" ")[1]) < now + DAY).length, A_DAY);
   assert.equal(on("2026-12-23") + on("2026-12-24") + on("2026-12-25"), 100);
 });
+
+test("a season where everybody plays by themselves has its results the morning after, as one nobody plays; with a couch in it, its people have two days", () => {
+  const ends = T("2026-10-13T01:00:00Z");
+  assert.equal(lookUpDue({ played: true, alone: true, tz: ET, more: true }, ends, undefined), ends + MORNING_MS);
+  assert.equal(lookUpDue({ played: true, alone: false, tz: ET, more: true }, ends, undefined), ends + HOLE_MS);
+  // Nobody leaving is still never looked at again, once there's anything: that's a game's.
+  assert.equal(lookUpDue({ played: true, alone: true, tz: ET, more: true }, ends, nobodyLeft(ends)), null);
+});
