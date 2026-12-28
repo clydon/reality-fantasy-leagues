@@ -75,7 +75,7 @@ async function air(w, into) {
   await pool.query("INSERT INTO season_episodes (season_id, number, air_at, runtime_min) SELECT $1, n, now() - make_interval(secs => $2) + make_interval(days => 7 * (n - $3)), $4 FROM generate_series(1, 14) n", [w.season, into * 60, w.episode, w.minutes]);
   await pool.query("DELETE FROM watch_sessions WHERE season_id = $1", [w.season]);
   for (const u of w.users.slice(1)) {
-    const { id } = await one("INSERT INTO watch_sessions (season_id, episode, couch_id, started_by, mode, clock_ms, running_since) VALUES ($1, $2, $3, $4, 'live', $5, now()) RETURNING id", [w.season, w.episode, w.couch, u.id, Math.round(into * 0.75 * MIN)]);
+    const { id } = await one("INSERT INTO watch_sessions (season_id, episode, couch_id, started_by, mode, clock_ms, running_since) VALUES ($1, $2, $3, $4, 'live', $5, now()) RETURNING id", [w.season, w.episode, w.couch, u.id, Math.min(5 * 60 * MIN, Math.round(into * 0.75 * MIN))]);
     await pool.query("INSERT INTO watch_session_people (session_id, user_id, seen_at) VALUES ($1, $2, now() + interval '2 hours')", [id, u.id]);
   }
 }
@@ -91,7 +91,8 @@ async function phone(w, size = [W, H]) {
   const p = b.page;
   const read = { last: null };
   p.on("response", async (r) => {
-    if (/\/watch\/\d+\/(calls|polls)\b/.test(r.url()) && r.ok()) read.last = (await r.json().catch(() => null)) ?? read.last;
+    // (Tonight, under it, reads the calls too, with no place in the episode: that one has no polls.)
+    if (/\/watch\/\d+\/(calls\?.*\bat=|polls\b)/.test(r.url()) && r.ok()) read.last = (await r.json().catch(() => null)) ?? read.last;
   });
   const shot = async (name, ms = 700) => (await p.waitForTimeout(ms), await p.screenshot({ path: path.join(OUT, `${name}.png`) }), console.log(`  ${name}`));
   const into = async (how = "join-live") => {
@@ -101,11 +102,12 @@ async function phone(w, size = [W, H]) {
     if (await start.count()) await start.click();
     await p.locator("[data-watch-say]").waitFor();
   };
-  /** The page opened again, back in where it was. */
+  /** The page opened again where the airing is by now. (Its own clock let go of: the fixture's moved the airing, and nobody's phone does that.) */
   const again = async () => {
-    await p.reload({ waitUntil: "load" });
-    await p.locator("[data-start], [data-watch-say]").first().waitFor();
-    if (await p.locator("[data-start]").count()) await p.locator('[data-start="join-live"], [data-start="carry"]').first().click();
+    await p.goto("about:blank");
+    await p.goto(BASE + "/offline", { waitUntil: "commit" }).catch(() => {});
+    await p.evaluate(() => Object.keys(localStorage).filter((k) => /^gys-watch/.test(k)).forEach((k) => localStorage.removeItem(k)));
+    await into();
   };
   const polls = (q) => (read.last?.polls?.polls ?? read.last?.polls ?? []).find?.((x) => x.key === q);
   const card = p.locator("[data-poll]");
@@ -233,12 +235,11 @@ async function crew() {
   ok((await p.locator(`[data-poll-line="${second}"]`).count()) === 1 && x.polls(second)?.given?.length === 1, "a friend's answer to one you put away is yours to see", JSON.stringify(x.polls(second)));
   await x.close();
   // The number, as an odd week ends, on the page there.
-  const w2 = await up({ n: 5, episode: 13, minutes: 60, into: 50, crew: CREW, blocks: blocks.blocks ?? blocks });
+  const w2 = await up({ n: 5, episode: 13, minutes: 60, into: 58, crew: CREW, blocks: blocks.blocks ?? blocks });
   const y = await phone(w2);
   await y.into();
   for (const [i, u] of w2.users.slice(1).entries()) await says(w2, u, "give", ["7", "10", "6", "5"][i]);
   await y.p.locator("[data-watch-clock]").click();
-  // (Their clock says 42 minutes: the end of a copy with no adverts in it.)
   await y.p.locator('[data-watch-nudge="end"]').click();
   await y.p.locator("[data-watch-end]").waitFor();
   await y.shot("crew-4-end", 1500);
@@ -264,7 +265,7 @@ async function late() {
   for (const [i, u] of w.users.slice(1).entries()) await says(w, u, "home", inIt[[1, 1, 2, 1][i]], 45 * MIN);
   await p.locator("[data-watch-clock]").click();
   await p.waitForTimeout(600);
-  await p.locator("[role=dialog] input").first().fill("45:50").catch(() => {});
+  await p.locator("[data-watch-time]").fill("45:50");
   await p.keyboard.press("Enter");
   await p.waitForTimeout(500);
   if (!(await card.count())) await card.waitFor({ timeout: 60_000 }).catch(() => {});

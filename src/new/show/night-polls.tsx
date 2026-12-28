@@ -82,7 +82,7 @@ export interface NightPollsOn {
   onShut: () => void;
 }
 
-export function useNightPolls(o: NightPollsOn): { lines: { key: string; at: number; node: ReactNode }[]; card: ReactNode; end: ReactNode } {
+export function useNightPolls(o: NightPollsOn): { lines: { key: string; at: number; node: ReactNode }[]; card: ReactNode; end: ReactNode; /** The night ends on how the episode was: the page there needn't ask it as well. */ how: boolean } {
   const { seasonId, n, read, at, over, colour } = o;
   const [marks, setMarks] = useState<Marks>(() => readMarks(seasonId, n));
   const mark = useCallback(
@@ -152,7 +152,8 @@ export function useNightPolls(o: NightPollsOn): { lines: { key: string; at: numb
   // The night, once there's nothing more to ask you.
   const told = polls.filter((p) => p.given?.length);
   const done = polls.length > 0 && due.length === polls.length && polls.every((p) => p.yours || marks.had.includes(p.key) || marks.shut.includes(p.key)) && !up;
-  const made = polls.some((p) => p.yours) ? <Made polls={told as (Poll & { given: Given[] })[]} nameOf={nameOf} colour={colour} /> : null;
+  // (One thing said is on its own line already.)
+  const made = polls.some((p) => p.yours) && told.length > 1 ? <Made polls={told as (Poll & { given: Given[] })[]} nameOf={nameOf} colour={colour} /> : null;
   if (done && made && !over) lines.push({ key: "p:night", at: Math.max(...polls.map(askedAt)) + 1, node: <li>{made}</li> });
 
   const card =
@@ -171,7 +172,7 @@ export function useNightPolls(o: NightPollsOn): { lines: { key: string; at: numb
       </div>
     ) : null;
 
-  return { lines, card: over ? null : card, end: over ? <AtTheEnd {...o} polls={due} marks={marks} skipped={skipped} nameOf={nameOf} made={made} say={say} away={(k) => mark((m) => ({ ...m, shut: [...new Set([...m.shut, k])] }))} /> : null };
+  return { lines, card: over ? null : card, end: over ? <AtTheEnd {...o} polls={due} marks={marks} skipped={skipped} nameOf={nameOf} made={made} say={say} away={(k) => mark((m) => ({ ...m, shut: [...new Set([...m.shut, k])] }))} /> : null, how: over && polls.some((p) => p.key === "give") };
 }
 
 /** What's left to ask as it ends, on the page there: over nothing, so with no clock on it, each staying where it is as it's answered. */
@@ -191,7 +192,8 @@ function AtTheEnd({ polls, marks, skipped, nameOf, made, say, away, me, here, re
           </div>
         );
       })}
-      {made}
+      {/* Its place is held while there's one coming, so the buttons at the foot stay where they are as it's answered. */}
+      {(made || (asks.length > 0 && polls.filter((p) => p.given?.length || asks.includes(p.key)).length > 1)) && <div className="min-h-[104px]">{made}</div>}
     </div>
   );
 }
@@ -201,9 +203,9 @@ function AtTheEnd({ polls, marks, skipped, nameOf, made, say, away, me, here, re
 const field = (colour: string) => `linear-gradient(180deg, ${colourField(colour, "rest")}, color-mix(in oklab, ${colourField(colour, "rest")} 22%, #0b0e15) 88%)`;
 const FOOT = "polygon(0 0,100% 0,100% calc(100% - 14px),0 100%)";
 /** What's always over and under it: the bar and the line, the talk's box, and enough of the talk to follow. */
-const roomNow = () => {
+const roomNow = (many: boolean) => {
   const h = typeof window === "undefined" ? 760 : window.innerHeight;
-  return h - 84 - 68 - (h >= 700 ? 150 : 90);
+  return h - 84 - 68 - (h >= 700 ? 150 : many ? 60 : 90);
 };
 
 function PollCard({ p, read, nameOf, me, here, colour, look, onSay, onAway, foot, still = false }: { p: Poll; read: Polls; nameOf: (k: string) => string; me: { id: string; name: string }; /** Who's on it and hasn't said, as far as you may know. */ here: { id: string; name: string }[]; colour: string; look: boolean; onSay?: (a: string) => void; onAway: () => void; foot: ReactNode; /** On a page of its own, over nothing. */ still?: boolean }) {
@@ -219,7 +221,7 @@ function PollCard({ p, read, nameOf, me, here, colour, look, onSay, onAway, foot
   useLayoutEffect(() => {
     if (root.current) was.current = tossed(root.current, was.current, true);
   }, [sig]);
-  const [room] = useState(() => (still ? 470 : roomNow()));
+  const [room] = useState(() => (still ? 470 : roomNow(p.form === "faces" && read.people.length > 16)));
   const body = { p, given, mine, sum, w, onSay };
   // (Whose it is that everybody's waiting for, once yours is in.)
   const waits = mine && !look && here.length ? (here.length === 1 ? `${here[0].name}’s thinking` : `${here.length} to go`) : null;
@@ -230,7 +232,7 @@ function PollCard({ p, read, nameOf, me, here, colour, look, onSay, onAway, foot
       {!still && <i aria-hidden className="absolute inset-x-0 -bottom-7 h-11 bg-gradient-to-b from-background via-background/80 to-transparent" />}
       <div ref={root} className="relative overflow-hidden" style={{ background: field(colour), clipPath: FOOT }}>
         {foot && <span className="absolute inset-x-0 top-0 h-0.5">{foot}</span>}
-        <div ref={boxRef} className="relative flex items-start justify-between gap-2 pl-4 pr-3 pt-3.5">
+        <div ref={boxRef} className="relative z-[2] flex items-start justify-between gap-2 pl-4 pr-3 pt-3.5 [&_[data-mid-away]]:text-white/80">
           <h2 data-poll-ask className="type-title min-w-0 max-w-[340px] text-balance text-headline leading-[.9] max-[379px]:text-headline-card">{p.ask}</h2>
           {!(still && mine) && <Away onClick={onAway} />}
         </div>
@@ -270,10 +272,10 @@ function Stands({ g, s, style }: { g: Given; s: number; style: CSSProperties }) 
 type Body = { p: Poll; given: Given[]; mine: string | null; sum: boolean; w: number; onSay?: (a: string) => void };
 const RING = "focus-visible:outline-[3px] focus-visible:outline-foreground";
 
-/** The largest their photos can be, all of them in sight at once: of two ways as large, the one with fewer rows. */
+/** The largest their photos can be, all of them in sight at once, each with room for a name: of two ways as large, the one with fewer rows. */
 export function grid(count: number, w: number, h: number): { cols: number; photo: number; row: number } {
   let best = { cols: 1, photo: 0, row: 0 };
-  for (let cols = 1; cols <= Math.min(8, count); cols++) {
+  for (let cols = 1; cols <= Math.min(8, count, Math.max(1, Math.floor(w / 54))); cols++) {
     const rows = Math.ceil(count / cols);
     const photo = Math.floor(Math.min(92, w / cols - (cols > 5 ? 6 : 12), h / rows - 27));
     if (photo >= best.photo) best = { cols, photo, row: photo + 27 };
@@ -316,7 +318,7 @@ function Faces({ p, given, mine, sum, w, onSay, people, height }: Body & { peopl
             <span className={`mx-auto block overflow-hidden rounded-[4px] bg-secondary ${mine === x.key && !sum ? "outline-[2.5px] outline-foreground" : ""}`} style={{ width: photo, height: photo }}>
               <Face src={x.photo} name={x.name} className="size-full object-cover object-[50%_14%] text-row" />
             </span>
-            <b className="mt-1 block text-row font-bold leading-none">
+            <b className="mx-0.5 mt-1 block text-row font-bold leading-none">
               <FitName px={photo < 56 ? 12 : 14} least={9}>
                 {called(x.name)}
               </FitName>
@@ -347,7 +349,7 @@ function Sides({ p, given, mine, w, sum, onSay }: Body) {
   const height = 92 + Math.max(given.length > 6 ? 3 : 2, rows) * (size + 6);
   return (
     <div role="group" aria-label={p.ask} className="relative" style={{ height }}>
-      <i aria-hidden className="absolute -bottom-16 -top-24 left-0 right-0 block" style={{ background: "linear-gradient(104deg, rgba(255,255,255,.12) 49.8%, rgba(0,0,0,.3) 50.2%)" }} />
+      <i aria-hidden className="pointer-events-none absolute -bottom-16 -top-24 left-0 right-0 block" style={{ background: "linear-gradient(104deg, rgba(255,255,255,.12) 49.8%, rgba(0,0,0,.3) 50.2%)" }} />
       {p.sides!.map((word, s) => {
         const less = sum && top && top.answer !== String(s);
         return (

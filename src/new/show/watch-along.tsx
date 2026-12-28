@@ -1619,8 +1619,9 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   // ---- the night's polls (night-polls.tsx; docs/PLAN-show-nights.md) ----
   // They come with the calls' read. When each is due is this phone's to know: on live television by how long it's been on, less whatever you've fallen behind; else by your own clock.
   // (An advert stops your clock and not the airing's, and nothing else here ticks then.)
-  const wall = useNow(phase === "on" && mode === "live" && !together);
-  const live = mode === "live" && !together && info?.airAt ? Math.max(wall, now) - Date.parse(info.airAt) - lagAt(lag, Math.max(wall, now)) : null;
+  // (Together on a live night too: what somebody paused for everybody isn't kept, so one may come that much sooner, and none of them says anything's happened.)
+  const wall = useNow(phase === "on" && mode === "live");
+  const live = mode === "live" && info?.airAt ? Math.max(wall, now) - Date.parse(info.airAt) - lagAt(lag, Math.max(wall, now)) : null;
   // Yours as you tap it, till the server's said it back.
   const [saying, setSaying] = useState<Record<string, { answer: string; asked: number }>>({});
   const pollsNow = useMemo(() => {
@@ -1638,7 +1639,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     at: pos,
     through: through({ at: pos, slotMs: runtimeMs, airing: live, copyMs: copyMs, whole: withAds === false }),
     slotMs: runtimeMs,
-    playing: phase === "on" && !preAir && !counting && (running || (ad && mode === "live" && !together)),
+    playing: phase === "on" && !preAir && !counting && (running || (ad && mode === "live")),
     over: phase === "end",
     // A friend's call goes first, while it's coming down.
     quiet: talkPanel || emojiUp || makeOpen || stagesOpen || !!stageOpen || !!scoreOpen || !!sheet || !!landed || sp.looking || (calls?.calls ?? []).some((v) => !v.maker.you && !v.yours && v.openness === "open" && pos - v.madeAtMs < 30_000),
@@ -2474,6 +2475,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
           info={info}
           games={games}
           polls={nightAsks.end}
+          how={nightAsks.how}
           onBack={close}
           onKeepWatching={() => (together ? void startTogether("join") : setPhase("on"))}
         />
@@ -2994,7 +2996,7 @@ function TogetherStart({ show, episode: n, night, tg, me, onStart, onClose }: { 
 
 // ---------- the end ----------
 
-function EndPanel({ show, episode: n, info, games, polls, onBack, onKeepWatching }: { show: ShowData; episode: number; info: WatchRead | null; games: LiveGames | null; /** What's left to ask of the night, and what it came to (night-polls.tsx). */ polls: React.ReactNode; onBack: () => void; onKeepWatching: () => void }) {
+function EndPanel({ show, episode: n, info, games, polls, how, onBack, onKeepWatching }: { show: ShowData; episode: number; info: WatchRead | null; games: LiveGames | null; /** What's left to ask of the night, and what it came to (night-polls.tsx). */ polls: React.ReactNode; /** One of them asks how it was. */ how: boolean; onBack: () => void; onKeepWatching: () => void }) {
   const header = show.header!;
   const couchId = show.couch?.id ?? null;
   const art = header.show.backdropUrl || header.show.artUrl;
@@ -3064,7 +3066,7 @@ function EndPanel({ show, episode: n, info, games, polls, onBack, onKeepWatching
           <p className="type-kicker truncate ">
             {kickerOf(header.show.name, header)} · Episode {n}
           </p>
-          <h3 className="type-caption mt-1 text-[44px] font-black italic leading-[0.86] [word-spacing:0.14em]">{nights.length ? "Your night so far" : `How was Episode ${n}?`}</h3>
+          <h3 className="type-caption mt-1 text-[44px] font-black italic leading-[0.86] [word-spacing:0.14em]">{nights.length ? "Your night so far" : how ? `Episode ${n}` : `How was Episode ${n}?`}</h3>
         </hgroup>
       </div>
       <div className="px-4 pt-4">
