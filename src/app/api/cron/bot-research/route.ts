@@ -2,6 +2,7 @@ import { after, NextResponse } from "next/server";
 import { apiRoute } from "@/lib/server/api-route";
 import { pool, HttpError } from "@/lib/server/db";
 import { askBot, botFor } from "@/lib/server/ask-bot";
+import { lookAtDoor } from "@/lib/server/bot-door";
 import { LATELY_MS, RUNS_WAIT, savingTill, spentTill } from "@/lib/server/bot-month";
 import { recordAiUse } from "@/lib/server/ai-usage";
 import { botSend } from "@/lib/server/bot-results";
@@ -139,6 +140,8 @@ export const POST = apiRoute(async (req) => {
   const t0 = Date.now();
   const bot = botFor(req);
   const base = listingsFor(req);
+  // Whether it's signed in to ChatGPT still, and the admins told if it isn't: not waited for.
+  if (!bot) void lookAtDoor();
   const may = await mayAskNow(nowFrom(req), bot);
   const all = !may.till;
   // Nothing left at all: nothing's asked, so nothing's refused and counted as a try. What a call does besides asking goes on.

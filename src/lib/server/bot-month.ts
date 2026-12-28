@@ -1,7 +1,7 @@
 import { botAllowance, type Allowance } from "./ask-bot";
 
-// The last of the bot's allowance (docs/HOSTING.md). It's one for everybody, for a month at a time, and what the clock looks up by itself (api/cron/bot-research) can use all of it while nobody's
-// waiting. So from SAVE_FROM percent used till it starts again, what's left is for people who are:
+// The last of the bot's allowance (docs/HOSTING.md). ChatGPT's website, where it asks first, has none we've met; its backup (Codex: bot-door.ts) has a month's, one for everybody, and what the
+// clock looks up by itself (api/cron/bot-research) can use all of it while nobody's waiting. So while it's on its backup, from SAVE_FROM percent used till it starts again, what's left is for people who are:
 //
 //   goes on    anything somebody tapped; a show somebody's just added; results, a write-up and a couch's own moments from an episode in the last two days, on a show that's being
 //              watched; a tie between two answers; a game's card or our bot's own call
@@ -20,7 +20,7 @@ export const LATELY_MS = 48 * 3_600_000;
 export const RUNS_WAIT = new Set(["trivia", "bingo", "schedule"]);
 
 /** Whether what's left is being kept for people who are waiting. */
-export const isSaving = (a: Pick<Allowance, "used" | "resetsAt"> | null, now = Date.now()): boolean => !!a && a.used >= SAVE_FROM && (!a.resetsAt || Date.parse(a.resetsAt) > now);
+export const isSaving = (a: Pick<Allowance, "used" | "resetsAt" | "backup"> | null, now = Date.now()): boolean => !!a && a.backup && a.used >= SAVE_FROM && (!a.resetsAt || Date.parse(a.resetsAt) > now);
 
 /** Till when it's kept so (null: it isn't). One that doesn't say when it starts again is asked about in an hour. */
 export async function savingTill(bot?: string, now = Date.now()): Promise<Date | null> {

@@ -1,8 +1,9 @@
 import { pool, HttpError } from "./db";
 import { isSuperAdminUser, type SessionUser } from "./auth-helpers";
 import { aiContext, recordAiUse, type AiUse } from "./ai-usage";
+import type { Seen } from "../bot-door";
 import { mayAsk } from "./newcomers";
-import { BOT_PROVIDER_NAMES, deskProvider, providerFor, runProviders, type BotProvider, type BotRunKind, type RunProvider } from "../bot-runs";
+import { BOT_PROVIDER_NAMES, RUN_PROVIDERS, deskProvider, providerFor, runProviders, type BotProvider, type BotRunKind, type RunProvider } from "../bot-runs";
 
 // The ask-AI bot: a separate service (C:\Users\conor\llm-browser-api, deployed per its deploy/README.md)
 // that drives ChatGPT in a real browser. It pastes one of our prompts in, waits for the answer and hands
@@ -91,7 +92,7 @@ export interface BotChoice {
   use?: AiUse;
 }
 
-type BotAnswer = { response?: string; seconds?: number; detail?: string };
+type BotAnswer = { /** Which AI it came from: the bot's own fallback's, where ChatGPT couldn't be got to. */ provider?: string; response?: string; seconds?: number; detail?: string };
 
 /** The bot's stream "progress": a JSON object a line, progress until the answer (or { detail }). An older bot that sent
  *  one JSON object instead is read as that. */
@@ -258,15 +259,17 @@ export const spentWords = (resetsAt: string | null) =>
 export interface Allowance {
   used: number;
   resetsAt: string | null;
-  /** It's all gone, and the bot's ChatGPT, which has none, isn't answering in its place: every question would be refused. */
+  /** It's what the bot's answering from: ChatGPT's website, which has no allowance we've met, isn't letting it in (signed out, or its page not opening). */
+  backup: boolean;
+  /** All of it's gone, with the bot on it: every question would be refused. */
   spent: boolean;
 }
 /** The fullest window a bot's /health tells of that hasn't started again since. */
 export function allowanceOf(h: Pick<Health, "limits" | "last">, now = Date.now()): Allowance | null {
   const c = h.limits?.codex;
   const at = (v: string | null | undefined) => (v ? Date.parse(v) : 0);
-  const free = at(h.last?.chatgpt?.ok_at) > at(h.last?.chatgpt?.error_at);
-  const open = [c?.five_hour, c?.week].flatMap((w) => (w && typeof w.used_percent === "number" && !(w.resets_at && Date.parse(w.resets_at) <= now) ? [{ used: w.used_percent, resetsAt: w.resets_at ?? null, spent: (w.used_percent >= 100 || !!c?.reached) && !free }] : []));
+  const backup = at(h.last?.chatgpt?.error_at) > at(h.last?.chatgpt?.ok_at) && DOOR.test(h.last?.chatgpt?.error ?? "");
+  const open = [c?.five_hour, c?.week].flatMap((w) => (w && typeof w.used_percent === "number" && !(w.resets_at && Date.parse(w.resets_at) <= now) ? [{ used: w.used_percent, resetsAt: w.resets_at ?? null, backup, spent: (w.used_percent >= 100 || !!c?.reached) && backup }] : []));
   return open.sort((a, b) => b.used - a.used)[0] ?? null;
 }
 let said: { at: number; is: Promise<Allowance | null> } | null = null;
@@ -288,6 +291,21 @@ export function botAllowance(o: BotChoice = {}): Promise<Allowance | null> {
   return is;
 }
 
+/** What the first of our bots that's up last says of ChatGPT's website (lib/bot-door.ts). Null when none's up, or it hasn't asked there since it started. */
+export async function websiteSeen(o: BotChoice = {}): Promise<Seen | null> {
+  for (const url of configured(o) ? urlsFor(o) : []) {
+    try {
+      const res = await fetch(`${url}/health`, { headers: UA, signal: AbortSignal.timeout(2500), cache: "no-store" });
+      if (!res.ok) continue;
+      const last = ((await res.json()) as Health).last?.chatgpt;
+      return last ? { ok: last.ok_at ? Date.parse(last.ok_at) : null, error: last.error_at ? Date.parse(last.error_at) : null, out: /signed out/i.test(last.error ?? "") } : null;
+    } catch {
+      /* not answering: the next */
+    }
+  }
+  return null;
+}
+
 /**
  * One question to the bot, recorded in ai_usage (ai-usage.ts) whether it's answered or not: what for and about (`o.use`, else its run
  * kind and the request it's in), which AI answered, the prompt's and answer's sizes, and how long. Recording never fails the ask.
@@ -300,12 +318,16 @@ export async function askBot(prompt: string, o: BotChoice = {}): Promise<{ answe
   const use = aiContext(o.use, { kind: o.kind, standIn: !!o.bot && !URLS.includes(o.bot) });
   const row = { ...use, way: "bot" as const, promptChars: prompt.length, searched: o.search ?? true };
   const started = Date.now();
+  // Whether it's still signed in to ChatGPT (bot-door.ts), once it's been asked something: not waited for.
+  const lookAfter = () => void (o.bot ? null : import("./bot-door").then((m) => m.lookAtDoor(), () => undefined));
   let asked: RunProvider = provider;
   try {
     const out = await askBotNow(prompt, o, provider, (p) => (asked = p));
+    lookAfter();
     await recordAiUse({ ...row, provider: asked, ok: true, answerChars: out.answer.length, seconds: (Date.now() - started) / 1000 });
     return out;
   } catch (e) {
+    lookAfter();
     await recordAiUse({ ...row, provider: asked, ok: false, seconds: (Date.now() - started) / 1000, error: e instanceof Error ? e.message : String(e) });
     // Refused for want of any allowance: said as that, and `why` tells whoever keeps count that it wasn't a try.
     if (e instanceof Error && LIMIT_HIT.test(e.message)) throw new HttpError(503, spentWords((await botAllowance(o))?.resetsAt ?? null), { why: "spent" });
@@ -350,6 +372,7 @@ async function askBotNow(prompt: string, o: BotChoice, provider: RunProvider, on
         cache: "no-store",
       });
       const body: BotAnswer = o.progress && res.ok ? await readProgress(res, o.progress.on) : ((await res.json().catch(() => ({}))) as BotAnswer);
+      if (res.ok && body.response && (RUN_PROVIDERS as readonly string[]).includes(body.provider ?? "")) onAsking(body.provider as RunProvider);
       if (res.ok && body.response) return { answer: body.response, seconds: body.seconds ?? 0 };
       failures.push(`${new URL(url).host}: ${body.detail ?? `HTTP ${res.status}`}`);
     } catch (e) {

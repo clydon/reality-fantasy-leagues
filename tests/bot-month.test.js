@@ -14,9 +14,9 @@ const w = (used_percent, resets_at = LATER) => ({ used_percent, resets_at });
 
 test("what's used is the fullest window that hasn't started again since; none said, none known", () => {
   const of = (codex) => allowanceOf({ limits: { codex } }, NOW);
-  assert.deepEqual(of({ five_hour: w(90) }), { used: 90, resetsAt: LATER, spent: false });
-  assert.deepEqual(of({ five_hour: w(12), week: w(61) }), { used: 61, resetsAt: LATER, spent: false });
-  assert.deepEqual(of({ five_hour: w(99, GONE), week: w(8) }), { used: 8, resetsAt: LATER, spent: false });
+  assert.deepEqual(of({ five_hour: w(90) }), { used: 90, resetsAt: LATER, backup: false, spent: false });
+  assert.deepEqual(of({ five_hour: w(12), week: w(61) }), { used: 61, resetsAt: LATER, backup: false, spent: false });
+  assert.deepEqual(of({ five_hour: w(99, GONE), week: w(8) }), { used: 8, resetsAt: LATER, backup: false, spent: false });
   assert.equal(of({ five_hour: w(99, GONE) }), null);
   assert.equal(of({ five_hour: { used_percent: null } }), null);
   assert.equal(allowanceOf({}, NOW), null);
@@ -24,13 +24,15 @@ test("what's used is the fullest window that hasn't started again since; none sa
 
 test("gone altogether, unless the bot's ChatGPT is answering in its place; and said with the day it starts again", () => {
   const at = (chatgpt, codex = { five_hour: w(100) }) => allowanceOf({ limits: { codex }, last: { chatgpt } }, NOW).spent;
-  assert.deepEqual([at(undefined), at({ error_at: "2026-12-27T20:00:00Z", ok_at: "2026-12-27T10:00:00Z" }), at({ ok_at: "2026-12-27T20:00:00Z" })], [true, true, false]);
-  assert.equal(at(undefined, { reached: "primary", five_hour: w(97) }), true);
+  const out = { error_at: "2026-12-27T20:00:00Z", ok_at: "2026-12-27T10:00:00Z", error: "chatgpt: signed out (its log-in page)" };
+  assert.deepEqual([at(undefined), at(out), at({ ok_at: "2026-12-27T20:00:00Z" }), at({ ...out, error: "something else" })], [false, true, false, false]);
+  assert.equal(at(out, { reached: "primary", five_hour: w(97) }), true);
   assert.equal(spentWords(LATER), "That’s all our bot can do for now. It starts again on Thursday, December 31.");
 });
 
 test("what's left is kept from 88 in a hundred till it starts again, and never on no word of it", () => {
-  const is = (used, resetsAt = LATER) => isSaving({ used, resetsAt }, NOW);
+  const is = (used, resetsAt = LATER, backup = true) => isSaving({ used, resetsAt, backup }, NOW);
+  assert.equal(is(99, LATER, false), false, "ChatGPT's website is answering, and has no month to run out");
   assert.deepEqual([is(SAVE_FROM - 1), is(SAVE_FROM), is(100), is(100, GONE), is(95, null), isSaving(null, NOW)], [false, true, true, false, true, false]);
 });
 
