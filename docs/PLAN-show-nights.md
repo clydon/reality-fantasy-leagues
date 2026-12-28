@@ -214,6 +214,8 @@ Each has another way of being asked for the week after, by the episode's number,
 - **"Right call?" is only for a night somebody goes every week, by somebody's call.** Otherwise it's "Happy with that?", which is a fair question whatever happened. It's the rules that say which, never the results.
 - **The last two can be close.** Where the vote's the last thing in the episode, "Right call?" is asked a minute or two before it ends and the last one as it ends, when it's over nothing.
 - **On your own clock, with no word of whether the adverts are in it,** what's asked *before* comes early enough for a copy with none, and what's asked *after* waits for the page at the end.
+- **On a night planned with the couch** ("watch together", live) a pause is the adverts, since that's the button there is: they're asked by the airing's clock on every phone, in the break too.
+- **One left up as the app was closed** is a line in the talk after three minutes, never asked again in front of the one that's due.
 - **An award with a published list isn't told from any other show:** no rulebook has one yet.
 - **The hundred of a public room** isn't drawn: only a couch has these.
 

@@ -1619,9 +1619,10 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   // ---- the night's polls (night-polls.tsx; docs/PLAN-show-nights.md) ----
   // They come with the calls' read. When each is due is this phone's to know: on live television by how long it's been on, less whatever you've fallen behind; else by your own clock.
   // (An advert stops your clock and not the airing's, and nothing else here ticks then.)
-  // (Together on a live night too: what somebody paused for everybody isn't kept, so one may come that much sooner, and none of them says anything's happened.)
+  // (Together on a live night, a pause for everybody is the adverts: there's no other button for them. So the airing's gone on, and a break's the best time to be asked. Somebody who'd really
+  // stopped the television has one that much sooner, and none of them says anything's happened.)
   const wall = useNow(phase === "on" && mode === "live");
-  const live = mode === "live" && info?.airAt ? Math.max(wall, now) - Date.parse(info.airAt) - lagAt(lag, Math.max(wall, now)) : null;
+  const live = mode === "live" && info?.airAt ? Math.max(wall, now) - Date.parse(info.airAt) - (together ? 0 : lagAt(lag, Math.max(wall, now))) : null;
   // Yours as you tap it, till the server's said it back.
   const [saying, setSaying] = useState<Record<string, { answer: string; asked: number }>>({});
   const pollsNow = useMemo(() => {
@@ -1639,7 +1640,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     at: pos,
     through: through({ at: pos, slotMs: runtimeMs, airing: live, copyMs: copyMs, whole: withAds === false }),
     slotMs: runtimeMs,
-    playing: phase === "on" && !preAir && !counting && (running || (ad && mode === "live")),
+    playing: phase === "on" && !preAir && !counting && (running || (mode === "live" && (ad || together))),
     over: phase === "end",
     // A friend's call goes first, while it's coming down.
     quiet: talkPanel || emojiUp || makeOpen || stagesOpen || !!stageOpen || !!scoreOpen || !!sheet || !!landed || sp.looking || (calls?.calls ?? []).some((v) => !v.maker.you && !v.yours && v.openness === "open" && pos - v.madeAtMs < 30_000),

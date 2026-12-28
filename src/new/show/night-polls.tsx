@@ -67,7 +67,7 @@ export interface NightPollsOn {
   at: number;
   through: Through;
   slotMs: number;
-  /** The episode's running where you are, or it's in an advert on live television. */
+  /** The episode's running where you are, or it's stopped for an advert on live television. */
   playing: boolean;
   /** Watched to its end, or put away: what's left is asked on the page at its end. */
   over: boolean;
@@ -118,7 +118,9 @@ export function useNightPolls(o: NightPollsOn): { lines: { key: string; at: numb
     // eslint-disable-next-line react-hooks/exhaustive-deps -- as one comes due, never with each tick of the clock
   }, [freshKeys, o.playing, over, mark]);
 
-  const next = over || skipped ? null : (due.find((p) => p.key in marks.came && !p.yours && !marks.had.includes(p.key) && !marks.shut.includes(p.key)) ?? null);
+  // One that was up as the app was closed, or put off by something else for minutes, has had its turn too: come back to later, it would stand in front of the one that's due.
+  const hadTurn = (p: Poll) => marks.had.includes(p.key) || at - (marks.came[p.key] ?? at) > NEWS_MS;
+  const next = over || skipped ? null : (due.find((p) => p.key in marks.came && !p.yours && !hadTurn(p) && !marks.shut.includes(p.key)) ?? null);
   const poll = (key: string) => polls.find((p) => p.key === key) ?? null;
   const togo = (p: Poll | null) => o.here.filter((h) => !p?.given?.some((g) => g.userId === h.id));
   const [shownKey, setShownKey] = useState<string | null>(null);
@@ -143,7 +145,7 @@ export function useNightPolls(o: NightPollsOn): { lines: { key: string; at: numb
   const say = (p: Poll, answer: string) => answer !== p.yours?.answer && o.onSay(p.key, answer, askedAt(p));
   const lines: { key: string; at: number; node: ReactNode }[] = [];
   for (const p of due) {
-    if (p.key === up?.id || !(p.yours || marks.had.includes(p.key))) continue;
+    if (p.key === up?.id || !(p.yours || hadTurn(p))) continue;
     const others = (p.given ?? []).filter((g) => !g.you).length;
     // One you put away with nobody else in it is nothing; nor's one left by on a night you've asked to be left alone.
     if (!p.yours && (marks.shut.includes(p.key) ? !others : skipped)) continue;
@@ -151,14 +153,14 @@ export function useNightPolls(o: NightPollsOn): { lines: { key: string; at: numb
   }
   // The night, once there's nothing more to ask you.
   const told = polls.filter((p) => p.given?.length);
-  const done = polls.length > 0 && due.length === polls.length && polls.every((p) => p.yours || marks.had.includes(p.key) || marks.shut.includes(p.key)) && !up;
+  const done = polls.length > 0 && due.length === polls.length && polls.every((p) => p.yours || hadTurn(p) || marks.shut.includes(p.key)) && !up;
   // (One thing said is on its own line already.)
   const made = polls.some((p) => p.yours) && told.length > 1 ? <Made polls={told as (Poll & { given: Given[] })[]} nameOf={nameOf} colour={colour} /> : null;
   if (done && made && !over) lines.push({ key: "p:night", at: Math.max(...polls.map(askedAt)) + 1, node: <li>{made}</li> });
 
   const card =
     up && shown ? (
-      <div data-poll-place className="pointer-events-none absolute inset-x-0 top-0 z-[25] overflow-hidden pb-10">
+      <div data-poll-place className="pointer-events-none absolute inset-x-0 top-0 z-[25] overflow-clip pb-10">
         <div
           key={up.id}
           className={`pointer-events-auto max-w-[560px] ${up.leaving ? "tb-gone" : "motion-safe:animate-[mid-in_.42s_cubic-bezier(.16,1,.3,1)_both]"}`}
@@ -230,7 +232,8 @@ function PollCard({ p, read, nameOf, me, here, colour, look, onSay, onAway, foot
     <section aria-label={p.ask} data-poll={p.key} data-poll-form={p.form} data-poll-stage={sum ? "sum" : mine ? "mine" : "ask"} className="relative text-foreground">
       {/* The line it's over fades out from under it, never cut through. */}
       {!still && <i aria-hidden className="absolute inset-x-0 -bottom-7 h-11 bg-gradient-to-b from-background via-background/80 to-transparent" />}
-      <div ref={root} className="relative overflow-hidden" style={{ background: field(colour), clipPath: FOOT }}>
+      {/* (Clipped, never "hidden": that can still be scrolled, and a tap on an answer moved everything in it up a little.) */}
+      <div ref={root} className="relative overflow-clip" style={{ background: field(colour), clipPath: FOOT }}>
         {foot && <span className="absolute inset-x-0 top-0 h-0.5">{foot}</span>}
         <div ref={boxRef} className="relative z-[2] flex items-start justify-between gap-2 pl-4 pr-3 pt-3.5 [&_[data-mid-away]]:text-white/80">
           <h2 data-poll-ask className="type-title min-w-0 max-w-[340px] text-balance text-headline leading-[.9] max-[379px]:text-headline-card">{p.ask}</h2>
@@ -358,7 +361,7 @@ function Sides({ p, given, mine, w, sum, onSay }: Body) {
               <b className="type-title block leading-none">
                 <FitLine sizes={[68, 60, 52, 46, 40, 36, 32]}>{word}</FitLine>
               </b>
-              {mine === String(s) && <i aria-hidden className="tb-rule mt-1 block h-[3px] w-14 origin-left bg-foreground" />}
+              {mine === String(s) && <i aria-hidden className="tb-rule mt-1 block h-[3px] w-14 motion-reduce:!animate-none origin-left bg-foreground" />}
             </span>
           </button>
         );
