@@ -199,7 +199,7 @@ and "We can even have a "we don't have this show yet. But we can set it up now. 
 |---|---|---|
 | 1 | The show, its episodes and pictures | By itself |
 | 2 | How it works | One link |
-| 3 | Who's in it | Often by itself, else one link |
+| 3 | Who's in it | Full names and photos by themselves; **one link, always, for what people call them** (the user, 2026-12-28: "for the nicknames and etc"), their team, and anybody the list left out. Names give nothing away, so it needn't be in code; somebody who only comes in later is kept back till their episode |
 | 4 | The episode they're about to play | One link, and one more for each after it, as somebody gets there |
 
 - **It looks like loading,** and what's loaded is everybody's: somebody who stops after two of four leaves "2 of 4 loaded" for the next. "You loaded this one for everybody" is said, and counts for couch points.
