@@ -1237,6 +1237,11 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **December 28 12:03 AM ET, on the user's word ("Is the site down?"; `b088aa8ab`, branch `not-offline`, no migration, the Worker unchanged): release 5.55, "You're offline" only where the phone is.** The site was up: four openings in a row on the user's Android from 11:50 PM got the 307 from `/` and then never asked for `/home`, and `public/sw.js` showed the offline page for that one failed ask. In eleven days of Caddy's log it was 6 of 121 openings on a phone (two on December 19, 9:07 PM).
+  - **HTTP/3 off, 11:55 PM (Caddyfile, `caddy.sh --go`):** Caddy offered it (`Alt-Svc: h3`) over UDP 443, which neither this machine's firewall nor Oracle's lets in; it never carried one request. The likeliest cause, not proved. `Alt-Svc: clear` goes with every answer so phones drop the offer they kept (thirty days): leave it there till February 2027.
+  - **The service worker** asks for a page twice more (0.4 s, 1.5 s) before it says anything, says "Still connecting…" where the phone has a connection, and opens the page by itself once it can; a form is never sent again by it. `scripts/dev-test/check-offline.js`, on a server that hangs up on purpose, all right. One of 728 tests failed on a port Windows had kept, and passes by itself.
+  - If it's seen again: the time, and Caddy's log for `/` answered 307 with no `/home` after it from the same phone.
+
 - **December 27 10:18 PM ET, on the user's word ("I agree with your recs", of a show's nights; `6255658b2`, branch `release-557`, migration 0545, which only adds; the Worker unchanged): release 5.54, polls on a live show, and more of our bot for new people.** 5,998 of 6,004 tests, five skipped; one line was too long for a phone and is shorter. The couch's 45 real games on a copy, 2,644 reads, every one the same. Way back: rollback.sh to 5.53 (the two tables can stay).
   - **What it asks of this machine:** nothing new every few seconds: a night's polls and answers come with the read its calls already make, and three small reads in the first minute of the end page.
   - **Our bot, for accounts made since the doors opened:** 12 questions a day each and 48 between them while it's on ChatGPT's website; 6 and 12 on its backup's month.
