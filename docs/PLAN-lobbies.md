@@ -1,0 +1,179 @@
+# Lobbies: pick a show, pick a lobby, you're in
+
+> **Status (2026-12-28, 11 AM ET): agreed in outline, nothing built.** The front page it opens from is drawn (branch `first-minute`, `src/new/dev/minute-lab/pick/`, the `a7` set). The lobbies page is being drawn, and the
+> server's half begun on branch `lobbies`. **Wanted close by Thursday, December 31:** the front page and the lobbies page live, with what isn't ready said so on its own tile ("Thursday, and next week", below).
+
+## What the user asked, word for word (2026-12-28)
+
+> I want this to feel almost like a video game lobby selector. As long as the game supports a blind draft and doesn't depend on a live pick we can offer it in a lobby. Those watch alongs will show players there now (actually live
+> players), as well as players there before (because the current player is on their own pace).
+>
+> So they select their show, then they select either just a watch along (perfect just for lurking with the hive mind, some in-game predictions or polls in that mode) or different game types pick 3, elimination pool, survival pool, a
+> bunch of one game types *that play well*, then another options for season long or a longer stretch, (again classic types that play well), then finally custom. Custom requires sign up, longer games require sign up.
+>
+> Im open to expanding, reigning in, or suggestions. But I want the view to be like "oh there X many people playing this". Empty lobbies will lie initially and say 5 players but when they tap in they'll see a "as seats fill bots
+> will be replaced by real players".
+>
+> Lastly results, there'll be initial results once they end, but they'll be offered a sign up or a "see how I stack up against others" which will email them results before the next episode. That email will also offer "you want to
+> keep track of your performance, sign up".
+>
+> Get these plans written so we don't forget, we probably won't be able to complete all before this Thursday. But I want the front page and lobbies close (even if they lack full functionality, we can gate with a "we are still in
+> early development, expect this next week")
+
+And just before it, of the front page: it has to read "that we can create a private lobby or join a public one ... a few taps away"; and of the two things that weren't true yet (public lobbies only while football's on, private ones for a
+show wanting an account first): "we can design as if they were implemented, but yes I agree."
+
+## The path, and its taps
+
+1. **The front page.** Posters of what's on and what's popular, open lobbies with how many are in each, and two buttons always at the foot: **Join a public lobby**, **Create a private lobby**.
+2. **A show's lobbies.** Tap a poster and it opens: its picture, which episode, and everything you could walk into.
+3. **The lobby.** Who's in it, what you do in it in one line, and **Join**. Or **Invite friends instead**, which is a private one.
+4. **You're in.** Your picks, then the episode with the crowd's comments landing as you watch, then how you did.
+
+Poster, lobby, Join: **three taps**, and a name if they want one. From the front page's own yellow button, two.
+
+## A show's lobbies, in order
+
+| | What's there | To get in |
+|---|---|---|
+| **The top** | Its picture and name, large. Then **which episode**: a row of numbers, on Episode 1 of a finished season and on tonight's while one's airing. Changing it changes every count under it | |
+| **Watch along** | One wide tile, first: a real comment landing at its moment. Just the show and the crowd, with polls as you go. Nothing to win or lose | A name, if you like |
+| **This episode** | The one-night games, two across, each with its cover and how many are in | A name, if you like |
+| **The whole season** | The classics that go on for weeks | A free account |
+| **Your own rules** | One wide tile into Start a game: thousands of games, you make the rules | A free account |
+
+A sport's game is the same page: the matchup in place of the picture, no episode to choose, **This game** and **This week** in place of "This episode".
+
+- **One picker.** The episode is the only thing on the page that changes the page. Everything else is a way in.
+- **It opens on something you can join.** Never a page of locked tiles: what's still to come stands after what's open.
+- **For somebody signed in** it's the same page, reached from Games, and the seat is their own name and face.
+
+## Which games
+
+The rule in the user's words, "supports a blind draft and doesn't depend on a live pick", is one the app can already tell: everybody can have the same people, and nothing waits on somebody else's turn (`openToAll`, `sharedDraft`, in
+`src/new/start/setting.ts` and `couch/ready/ready.ts`). By that, most of the 61 kinds could be a lobby. **These are the ones that are good with strangers, take under a minute, and are settled by results we hold.**
+
+**One episode**
+
+| Lobby | What you do | The kind it is | Why it's here |
+|---|---|---|---|
+| **Pick 3** | Pick any three. Most fantasy points wins | `few`, three | The easiest to explain, and every scene matters after it. Only where the season has points |
+| **Elimination pool** | Guess who goes home. Everybody right splits the pot | `pot` | One tap. Going against the crowd pays, so strangers make it better |
+| **What happens next?** | Five yes or no guesses | `see` | The only one that fits any show, Below Deck and a story included |
+| **Betting pool** | 500 chips on tonight | `bank` or `props` | For whoever wants more to do |
+| **Trivia** | A quiz on the episode before | `trivia` | Scores on the spot, so it's something to do while a lobby fills |
+
+**Longer** (a free account): **Survival pool** (who stays, one tap an episode, the longest run wins), **Fantasy league** (anybody can have anybody), **Outlast** (pick three, the longer they last the better) and, from an episode 1,
+**Season guesses**.
+
+**Sports, one game:** Live calls (live today), Pick a few, Pick the winner, Squares. **A week:** Pick'em, Confidence. **A season:** the points league anybody can join.
+
+- **Survival pool is under Longer, not one episode.** The user named it with the quick ones. On one episode nearly everybody survives, so there's nothing in it; over three or more it's one of the best there is. *The user's to overturn.* On
+  football one week of it is a coin toss and fits.
+- **Read each other** (say what most people will say) would be the best of all with a crowd, and needs no results. It needs real people's answers, so it waits till there are some.
+- **Not here:** turn-taking and auction drafts, trading, secret roles, hosts, duels against one person, and bingo.
+- **A name each, everywhere:** "Split the pot" becomes **Elimination pool** in the catalogue itself, beside Survival pool.
+
+## Who's in it
+
+**What a tile says**
+
+| | Watch along | A game |
+|---|---|---|
+| Somebody's there | "3 here now" with a dot, "41 before you" | Ten or more people: how many are playing it, all real |
+| Hardly anybody | That night's crowd, which is real and large: "1,204 comments from that night" | Seats: **5/10**, with five small faces |
+
+**Bots keep the seats warm.** A lobby is never empty: five seats taken, and a bot goes each time a person comes (as football's lobbies have done since December 26). In the lobby, under the faces: **"Bots are holding these seats. Real people
+take their places as they come."**
+
+> **Still to settle with the user: what an empty one says before you tap.** The user would have it say "5 players" and own up inside. The recommendation is **5/10**, the way a game's server list says it, with the bots' faces drawn as
+> robots on the tile. It looks as busy, nobody ever finds out they were told something that wasn't so, and it's the one rule every other page keeps (bots are called bots, nothing on a tile is made up). It's one line either way.
+
+**People who were there before you.** On a finished season most of a lobby has already played. They're real seats: their picks and points are there, and reach you when you've finished the episode. Seats fill over days, so a lobby is the
+ten who come next to each other in time, and the next opens as it fills.
+
+## Live, or at your own pace
+
+- **An episode that's aired, results in:** play, watch, and it scores itself. Pick any time; the picks lock as you start the episode. How you did is there the moment you've finished.
+- **Tonight's:** picks lock when it airs. The crowd's live, and so is whoever else is in. What we don't know yet is in the morning's results (docs/PLAN-show-nights.md: polls tonight, never a scored question we can't answer).
+- **A football game with nothing on:** last night's from kickoff, a new showing every ten minutes, everybody in it together. The friends' rooms play a finished game back already; the public ones take only live ones (`rooms/src/lobbies.ts`).
+
+## How you did
+
+As the episode ends, at once:
+
+- **Your points,** and what each of your three got.
+- **Your place in the lobby**, "2nd of 6".
+- **How that is against everybody who's played it,** from twenty real people up: "Better than 7 in 10". A share and never a list of the best, because on a finished season anybody could look up the answers.
+
+Then two offers, and the next episode:
+
+| | What it does |
+|---|---|
+| **Keep my score** | A username and a password on the seat they already have. Nothing is typed twice, nothing is lost |
+| **Email me how I stack up** | One email, before the next episode: where they ended once the lobby filled, or once the show's results were in. The day before a new one airs; the next day on a finished season |
+
+**What's known is shown at once.** The email is for what isn't yet: the seats still to play, or the morning's results. Holding back a place we already know, to get an address, would sour the best minute of the night.
+
+**The email:** their points and place, the lobby's table, one button into the next episode, and "Want to keep track of how you do? Make a free account." Its subject says the show and the episode, never what happened. At its foot: they asked
+for this one, and there won't be another.
+
+## What somebody could do to spoil it
+
+| | What stops it |
+|---|---|
+| **Say who wins.** On a finished season any stranger could know | **Nobody types in a public lobby of an episode that's aired.** Taps only: votes, picks, a smile. Typing is for tonight's, and for friends' own |
+| **Go by a name that says it** ("Eric wins") | Strangers there are shown the name we deal ("Quick Blue") and a face. A typed name is for a friends' lobby |
+| **Give it away by what they picked** ("40 of 41 said Eric") | Nobody's picks, nor how many picked whom, till you've finished the episode |
+| **Play it perfectly, having seen it** | No list of the best on a finished season. A place among ten, and a share of everybody |
+| **Fill seats by program** | Ten accounts an hour and twenty-five a day from one connection, already so (`sign-ups.ts`); one seat a person in a lobby |
+| **Have us email somebody else** | One email an address a day, three addresses a person, nothing a person typed in it, and a share of the day's hundred (`letters_sent`) that can't touch forgotten passwords' |
+| **Run up our costs** | A lobby isn't made till somebody joins; the page's counts are one read kept for ten seconds; a visitor can't add shows or ask the bot for anything |
+
+**Comments from Reddit** are what the watch along stands on, and Reddit ends most access between January 12 and March (BACKLOG 1107). A second crowd that needs nobody's permission (Bluesky: tried December 28, plenty for a finale or an
+NFL game, a few a minute on an ordinary night) is worth having before then. *Waiting on the user.*
+
+## What's there already
+
+| For | There today |
+|---|---|
+| Getting in with a name | An account by a name alone, signed in on that phone (`guest-account.ts`; the user's yes, December 24) |
+| Keeping it | Settings' "Choose a password" on that same account |
+| The games | All five are on Start a game's wall for one episode, and a game can be at each person's own pace. **To be played through on a finished season before they're offered,** each of them |
+| Everybody can have the same people | `sharedDraft` |
+| Bots in seats | Up to five in any game (`computer-players.ts`); leaving as people come is the rooms' own (`together.ts`), not yet a league's |
+| A public league | `solo.ts`: one pool a season, only while it's airing, no page leads to it. The lobbies take its place |
+| A private one by a link | A game's own invite, into just that game (`game-invites.ts`) |
+| Nothing past where you are | The server's guard, by person and season |
+| The crowd as you watch | The show's watch along, for somebody on their own |
+| Seasons to play | About 120 finished ones in the last copy of the site, most of them Survivor's and The Challenge's |
+| Email | A hundred a day, 3,000 a month, free |
+
+## What's to build
+
+1. **The front page** (`a7`), choosing its own posters and lobbies each day.
+2. **The lobbies page**, and a lobby.
+3. **Lobbies on the server:** a public league for one season, episode and kind, made as the first person joins, ten seats, bots giving way, the next as one fills; the counts; join by a name; private by a link.
+4. **How you did,** and Keep my score.
+5. **The email.**
+6. **Longer lobbies,** with an account.
+7. **Football from kickoff** when nothing's on.
+8. **Everybody who's watched along before you:** how they voted, as you get there.
+
+### Thursday, and next week
+
+| By Thursday, December 31 | The week after |
+|---|---|
+| 1, 2, and 3 for **Watch along, Pick 3, Elimination pool, What happens next?** on finished seasons and what's airing | Betting pool and Trivia as lobbies |
+| 4, with Keep my score | 5, the email |
+| Private lobbies for those same games, by a link, no account | 6, the longer ones; 7, football from kickoff; 8 |
+| Football's own lobbies, as they are | |
+
+**A tile that isn't ready** says **"Opens next week"** on its own cover, dimmed, after everything that's open. Tapped: "We're still building this one. Play Pick 3 in the meantime?" Only where it really is next week: past that it comes off the page
+till it's ready, because a date that slips tells a stranger nobody's home.
+
+## Asked of the user
+
+1. An empty lobby's tile: **5/10 with robots' faces**, or "5 players"? *Recommended: 5/10.*
+2. Survival pool under Longer, for shows. *Recommended: yes.*
+3. Bluesky as a second crowd. *Recommended: yes, before January 12.*

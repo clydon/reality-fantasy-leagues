@@ -552,6 +552,10 @@ Newest first. The plan or archive section named holds the detail.
 
 ## In flight
 
+- **Lobbies, and the front page that opens onto them** (the user, 2026-12-28; [PLAN-lobbies.md](PLAN-lobbies.md)): pick a show, pick a lobby, you're in. The front page is drawn and agreed (branch `first-minute`), the lobbies page is being drawn on the same branch,
+  the server's half is on branch `lobbies`. Both pages wanted live by Thursday, December 31; what isn't ready says so on its own tile.
+- **Our own team letters and the sport's mark on every matchup** (the user's pick, 2026-12-28): branch `team-marks`, being applied everywhere; a couch's uploaded logos still win.
+
 - **Somebody's here** (2026-12-23, branch `arrivals`, folder rfl-r3, cut from release 5's tip aee17d8fb): a push to site admins when somebody arrives, and what they've been doing on the desk. Built and checked; a release of its own after
   release 5. Migration 0505 (a new table). BACKLOG 810 to 812. docs/RELEASE-ARRIVALS.md.
 - **A sport's game on one matchup, and placing a bet** (2026-12-23, branch `matchup-page`, folder rfl-redesign, cut from release-5 at 643ae5249; the user looks at the story, https://claude.ai/artifact/CDKy4F9xo3Bbka7v5xLHFR): every kind of game on one real game has one page
