@@ -29,11 +29,12 @@ export const roomLeft = (there: number, of: number) => Math.max(0, Math.min(of, 
 /** Your name where you've no account, and the way in. `ask`: what's sent, but for who you are. */
 function Enter({ me, dealt, ask, children, line }: { me: LobbyMe | null; dealt: LobbyFace | null; ask: Record<string, unknown>; children: string; line: string }) {
   const [mine, setMine] = useState<Me | null>(null);
+  const [early, setEarly] = useState("");
   const [no, setNo] = useState<No | null>(null);
   const [going, setGoing] = useState(false);
   const known = me && !me.guest;
   const from = me?.guest && me.face ? { face: me.face, colour: me.colour } : dealt;
-  const as: Me | null = mine ?? (from && { face: from.face, colour: from.colour, name: "" });
+  const as: Me | null = mine ?? (from && { face: from.face, colour: from.colour, name: early });
   const go = async () => {
     if (going) return;
     setGoing(true);
@@ -51,7 +52,7 @@ function Enter({ me, dealt, ask, children, line }: { me: LobbyMe | null; dealt: 
     <>
       {!known && (
         <div className="mb-3">
-          <MeRow me={as} onMe={(x) => (setMine(x), setNo(null))} bad={no?.field === "name"} />
+          <MeRow early={[early, setEarly]} me={as} onMe={(x) => (setMine(x), setNo(null))} bad={no?.field === "name"} />
         </div>
       )}
       {(no?.field === "name" || (no?.why === "ahead" && no.may)) && (

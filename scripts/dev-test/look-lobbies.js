@@ -157,6 +157,9 @@ const seen = (page) =>
       await two.page.locator('[data-next="own"]').click();
       await two.page.waitForSelector("[data-lobby-in]", { timeout: 60_000 });
       ok((await two.page.locator('[data-seat="taken"]').count()) === 1, `${at} own: both of them in it, and nobody else`);
+      await page.reload({ waitUntil: "load" });
+      await page.waitForSelector("[data-lobby-in]");
+      ok(/Dev/.test(await page.locator('[data-seat="taken"]').innerText()), `${at} own: by the name they typed, however soon they typed it`, await page.locator('[data-seat="taken"]').innerText());
       await two.close();
     });
     // (The app's own frame asks for Home on every page of it, a stranger's too, and is told no: tune-in.tsx, long before these.)

@@ -16,7 +16,7 @@ export const calledOf = (me: Me | null) => me?.name.trim() || quick(me?.colour);
 /** Someone new: a face that's nobody's guess at them, on any color. */
 export const anyone = (): Me => ({ face: dealtFace(String(Math.random())), colour: PALETTE[Math.floor(Math.random() * PALETTE.length)].hex, name: "" });
 
-export function MeRow({ me, onMe, bad = false }: { /** The name won't do. */ bad?: boolean; /** Null until the phone's said. */ me: Me | null; onMe: (me: Me) => void }) {
+export function MeRow({ me, onMe, bad = false, early }: { /** What's been typed while who they are is still on its way, and keeping it: nobody's first letters are lost. */ early?: [name: string, keep: (name: string) => void]; /** The name won't do. */ bad?: boolean; /** Null until the phone's said. */ me: Me | null; onMe: (me: Me) => void }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="flex items-stretch gap-2">
@@ -28,7 +28,7 @@ export function MeRow({ me, onMe, bad = false }: { /** The name won't do. */ bad
       </button>
       <label className={`flex h-[60px] min-w-0 flex-1 flex-col justify-center rounded-[3px] bg-[rgba(6,8,12,.62)] px-3.5 outline-1 -outline-offset-1 focus-within:outline-2 focus-within:outline-white ${bad ? "outline-live" : "outline-white/50"}`}>
         <span className={`text-detail ${bad ? "font-bold" : "text-white/80"}`}>{bad ? "Try another name" : "Your name"}</span>
-        <input data-name aria-invalid={bad || undefined} value={me?.name ?? ""} placeholder={me ? quick(me.colour) : ""} onChange={(e) => me && onMe({ ...me, name: e.target.value })} maxLength={15} autoComplete="given-name" enterKeyHint="go" spellCheck={false} className="w-full bg-transparent font-bold text-white outline-none placeholder:text-white/65" style={{ fontSize: 21 }} />
+        <input data-name aria-invalid={bad || undefined} value={me?.name ?? early?.[0] ?? ""} placeholder={me ? quick(me.colour) : ""} onChange={(e) => (me ? onMe({ ...me, name: e.target.value }) : early?.[1](e.target.value))} maxLength={15} autoComplete="given-name" enterKeyHint="go" spellCheck={false} className="w-full bg-transparent font-bold text-white outline-none placeholder:text-white/65" style={{ fontSize: 21 }} />
       </label>
       {open && me && <FacePage me={me} onMe={onMe} onClose={() => setOpen(false)} />}
     </div>

@@ -98,7 +98,7 @@ function Along({ t, episode, href, quiet }: { t: LobbyTile; episode: LobbyEpisod
         <>
           {t.watch?.comment && <Said said={t.watch.comment} />}
           <span className="mt-2.5 flex items-baseline justify-between gap-3 text-body-small font-semibold leading-snug">
-            <span>{"Everybody’s comments as you watch"}</span>
+            <span>{t.watch?.comments ? "Comments as you watch" : "Everybody’s comments as you watch"}</span>
             {before && <span className={`flex-none ${quiet ? "invisible" : ""}`}>{before}</span>}
           </span>
         </>
