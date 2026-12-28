@@ -141,6 +141,29 @@ test("counted as they're asked for, not as they're made: sixty at once are ten; 
   assert.equal(made.may("c", t) && !new Made(1).back("c", t), true, "one that was never taken counts, and giving back none is nothing");
 });
 
+test("a private lobby's letters are never ones somebody would read a word into: every one there is", () => {
+  const { newLobbyLetters } = jiti("../src/lib/server/letters-gate.ts");
+  const { LOBBYS } = jiti("../src/lib/letters.ts");
+  /** Asked for exactly these, by what chance would have to say: whether it deals them. */
+  const deals = (four) => {
+    let i = 0;
+    try {
+      newLobbyLetters(() => {
+        if (i > 3) throw new Error("not those");
+        return (LOBBYS.indexOf(four[i++]) + 0.5) / LOBBYS.length;
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  for (const x of ["SHTS", "SHVT", "CVNT", "KVNT", "NGRS", "NZSM", "FVCK", "FCKS", "SCVM", "SLTS", "SPCS", "RPST", "WHRS", "SVCK", "KKSK", "BSTD"]) assert.equal(deals(x), false, x);
+  for (const x of ["KSRM", "SBNQ", "WVQH", "VHWP", "TSPR"]) assert.equal(deals(x), true, x);
+  let all = 0;
+  for (const a of LOBBYS) for (const b of LOBBYS) for (const c of LOBBYS) for (const d of LOBBYS) if (/[SV]/.test(a + b + c + d) && deals([a, b, c, d])) all++;
+  assert.ok(all > 40_000, `${all}, and an evening's lobbies want plenty`);
+});
+
 test("letters are cut before they're read: a hundred thousand question marks are no time at all", () => {
   const { tidyLetters } = jiti("../src/lib/letters.ts");
   const t = Date.now();

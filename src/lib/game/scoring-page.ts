@@ -1,3 +1,4 @@
+import { inOrder } from "./list-order";
 import StateLogic from "./state-logic.js";
 import * as Seq from "./sequence/index.js";
 import * as Spec from "./game-spec/index.js";
@@ -172,7 +173,7 @@ export function scoringPage(view: LeagueState, playerId: string | null, groups: 
         ...(i.league ? { own: i.ai ? ("ai" as const) : ("person" as const) } : {}),
         ...(i.rare ? { rare: true as const } : {}),
         ...(secret.has(i.id) ? { secret: true as const } : {}),
-        did: [...(did.get(i.id) ?? [])].sort((a, b) => b[0] - a[0]),
+        did: [...(did.get(i.id) ?? [])].sort((a, b) => b[0] - a[0]).map(([ep, ids]): [number, string[]] => [ep, inOrder(view, ids)]),
       };
     })
   );

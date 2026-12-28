@@ -1,5 +1,6 @@
 import { HttpError } from "./http-error";
 import { pool } from "./pool";
+import { countMade, notMade, takeOne } from "./sign-ups";
 
 // A guest: somebody who's walked into a public lobby and has done nothing else (docs/PLAN-lobbies.md; guest-account.ts way "lobby"). Signed in on their phone like anybody, so every page they open knows them;
 // but nobody chose that account, so it may do what a lobby and a watch along need, and no more. Not add a show, ask our AI for anything, start a game or make a couch. A password makes it theirs and ends
@@ -45,6 +46,30 @@ export async function holdGuest(userId: string, path: string): Promise<void> {
   if (!guestMay(path) && (await isGuest(userId))) throw new HttpError(403, NEEDS_ACCOUNT, { why: "account" });
 }
 
+/**
+ * A guest's account made one of their own (`make`: what gives it a way in), whichever page they do it on: it's somebody new from then on, so it's one of what their connection may make, and the admins are told as
+ * of anybody (new-accounts.ts). One at a time for an account, so two taps with two passwords are one of them. Somebody who isn't a guest: only `make`.
+ */
+const keeping = new Set<string>();
+export async function asOneOfTheirOwn(userId: string, from: string, make: () => Promise<void>): Promise<void> {
+  if (!(await isGuest(userId))) return make();
+  if (keeping.has(userId)) throw new HttpError(409, "One moment: that’s being done.", { why: "twice" });
+  keeping.add(userId);
+  try {
+    const lots = takeOne(from);
+    if (lots) throw new HttpError(429, lots, { why: "lots" });
+    await make().catch((e) => {
+      notMade(from);
+      throw e;
+    });
+    countMade(from);
+    // (Loaded as it's wanted: it brings the sign-in with it, which asks auth-helpers.ts, which asks here.)
+    await (await import("./new-accounts")).accountKept(userId);
+  } finally {
+    keeping.delete(userId);
+  }
+}
+
 /** A lobby nobody's come back to is kept this long, and so is a guest. */
 const KEEP_DAYS = 30;
 /**
@@ -52,7 +77,9 @@ const KEEP_DAYS = 30;
  * guest who still comes, is kept whole: everybody's picks in it are part of its table.
  */
 export async function pruneLobbies(): Promise<{ lobbies: number; guests: number }> {
-  const gone = (u: string) => `(${GUEST_SQL(u)} AND COALESCE((SELECT l_.last_seen_at FROM user_last_seen l_ WHERE l_.user_id = ${u}.id), ${u}."createdAt") < now() - make_interval(days => ${KEEP_DAYS}))`;
+  // (Somebody who only ever watches by themselves is never said to be here, so nothing's written of when: their phone's own sign-in is renewed as it's used, a day at the most, and that's a visit too.)
+  const gone = (u: string) => `(${GUEST_SQL(u)} AND COALESCE((SELECT l_.last_seen_at FROM user_last_seen l_ WHERE l_.user_id = ${u}.id), ${u}."createdAt") < now() - make_interval(days => ${KEEP_DAYS})
+    AND NOT EXISTS (SELECT 1 FROM session s_ WHERE s_."userId" = ${u}.id AND s_."updatedAt" > now() - make_interval(days => ${KEEP_DAYS})))`;
   const { rowCount: lobbies } = await pool.query(
     `DELETE FROM lobbies l WHERE l.kind <> 'watch' AND l.made_at < now() - make_interval(days => ${KEEP_DAYS})
         AND NOT EXISTS (SELECT 1 FROM lobby_seats s JOIN "user" u ON u.id = s.user_id WHERE s.lobby_id = l.id AND NOT ${gone("u")})`

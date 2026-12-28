@@ -325,6 +325,8 @@ export async function rename(req: Request, session: Session, raw: unknown, as?: 
         const b = e.body as { code?: string; message?: string } | undefined;
         throw new HttpError(b?.code === "USERNAME_IS_ALREADY_TAKEN" ? 409 : 400, nameRefused(b?.code, b?.message ?? e.message));
       }
+      // (Two people at the same moment: both were told it's free, and the table has it once.)
+      if ((e as { code?: string }).code === "23505") throw new HttpError(409, nameRefused("USERNAME_IS_ALREADY_TAKEN", ""));
       throw e;
     }
   }

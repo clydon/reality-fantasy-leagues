@@ -43,6 +43,7 @@
 // --dry prints the checklist and writes nothing, which is how to judge quality before trusting it.
 
 require("dotenv").config({ path: ".env.local", quiet: true });
+const { castOrder } = require("../src/lib/game/cast-order.js");
 const { Pool } = require("pg");
 const Anthropic = require("@anthropic-ai/sdk");
 const decisions = require("./season-decisions.js");
@@ -1667,7 +1668,7 @@ async function groupsGoingInto(pool, seasonId, episodeNumber, league = null) {
 async function stagedCast(pool, seasonId) {
   if (!seasonId) return { names: [], called: {} };
   const { rows } = await pool.query(
-    "SELECT name, goes_by AS \"goesBy\" FROM season_cast WHERE season_id=$1 ORDER BY sort_order ASC, name ASC",
+    `SELECT name, goes_by AS "goesBy" FROM season_cast WHERE season_id=$1 ORDER BY ${castOrder()}`,
     [seasonId]
   );
   return { names: rows.map((c) => c.name), called: calledIn(rows) };

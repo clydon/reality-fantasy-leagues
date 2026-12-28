@@ -95,6 +95,7 @@ function targetsOf(book: CallBook): Target[] {
 export async function pastThrough(seasonId: string, through: number): Promise<Past> {
   const [book, { rows: cast }, { rows: written }, { rows: results }, { rows: whole }, comers] = await Promise.all([
     seasonBook(seasonId, through),
+    // (As the rows are: a story's are its leads first, and it's the first of them that are asked about. What's shown of them is by name: story-shapes.ts faces, story-key.ts choicesOf.)
     pool.query<{ id: string; name: string; goesBy: string | null; tribe: string | null; props: Record<string, unknown> | null }>(
       `SELECT id, name, goes_by AS "goesBy", tribe_name AS tribe, props FROM season_cast c WHERE season_id = $1 AND ${SHOWN("c", "$2")} ORDER BY sort_order, lower(name)`,
       [seasonId, through]

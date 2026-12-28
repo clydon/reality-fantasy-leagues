@@ -1,3 +1,4 @@
+import { castOrder } from "@/lib/game/cast-order.js";
 import { calledOf, fromName } from "@/lib/game/cast-name.js";
 import { buildCastPrompt, parseCastImport } from "@/lib/game/formats/cast-prompt.js";
 import { askedAs } from "@/lib/game/show-asked.js";
@@ -103,7 +104,7 @@ interface Ours {
 }
 
 const castOf = async (id: string): Promise<Ours[]> =>
-  (await pool.query("SELECT id, name, tribe_name, photo_url, locked_at, props, bio, goes_by FROM season_cast WHERE season_id = $1 ORDER BY sort_order, name", [id])).rows.map((c) => ({
+  (await pool.query(`SELECT id, name, tribe_name, photo_url, locked_at, props, bio, goes_by FROM season_cast WHERE season_id = $1 ORDER BY ${castOrder()}`, [id])).rows.map((c) => ({
     id: c.id,
     name: c.name,
     group: c.tribe_name,

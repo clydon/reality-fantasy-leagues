@@ -1,3 +1,4 @@
+import { castOrder } from "@/lib/game/cast-order.js";
 import { after } from "next/server";
 import { askedAs } from "@/lib/game/show-asked.js";
 import type { PoolClient } from "pg";
@@ -322,7 +323,7 @@ function workOut(row: SetupRow, show: Show, seen: number): Worked | null {
 async function listingCast(show: Show, kind: RulebookKind, start: SeriesStart | null, base: string): Promise<MadeCastRow[]> {
   // Somebody's in it already (a season the show library listed with its people: library/import.ts): that's who's in it, and nobody's asked again.
   if (kind !== "sport") {
-    const { rows } = await pool.query('SELECT name, tribe_name AS "group", photo_url AS "photoUrl", props, bio, goes_by AS "goesBy" FROM season_cast WHERE season_id = $1 ORDER BY sort_order, lower(name)', [show.header.seasonId]);
+    const { rows } = await pool.query(`SELECT name, tribe_name AS "group", photo_url AS "photoUrl", props, bio, goes_by AS "goesBy" FROM season_cast WHERE season_id = $1 ORDER BY ${castOrder()}`, [show.header.seasonId]);
     if (rows.length) return rows.map((r) => ({ ...r, note: null }));
   }
   if (kind === "sport") return sportsCast(show.header.seasonId);
@@ -367,7 +368,7 @@ export async function castAtOnce(seasonId: string, base: string): Promise<number
 async function sportsCast(seasonId: string): Promise<MadeCastRow[]> {
   const read = async () =>
     (
-      await pool.query("SELECT name, tribe_name, role, photo_url FROM season_cast WHERE season_id = $1 AND provider_ids IS NOT NULL ORDER BY sort_order, lower(name)", [seasonId])
+      await pool.query(`SELECT name, tribe_name, role, photo_url FROM season_cast WHERE season_id = $1 AND provider_ids IS NOT NULL ORDER BY ${castOrder()}`, [seasonId])
     ).rows.map((r) => ({ name: r.name as string, photoUrl: (r.photo_url as string | null) ?? null, group: (r.tribe_name as string | null) ?? null, note: (r.role as string | null) ?? null }));
   const had = await read();
   if (had.length) return had;

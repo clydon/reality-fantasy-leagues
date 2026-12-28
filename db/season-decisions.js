@@ -4,6 +4,7 @@
 // applies the accepted ones to every league on the season.
 //
 // Plain CommonJS so both connector scripts can require it under bare `node`.
+const { castOrder } = require("../src/lib/game/cast-order.js");
 const StateLogic = require("../src/lib/game/state-logic.js");
 
 const CONFIDENCE_RANK = { low: 1, medium: 2, high: 3 };
@@ -28,7 +29,7 @@ async function seasonIdFor(pool, showId, seasonNumber) {
  */
 async function seasonCastState(pool, seasonId) {
   const { rows } = await pool.query(
-    "SELECT id, name, goes_by, tribe_name FROM season_cast WHERE season_id=$1 ORDER BY sort_order ASC, name ASC",
+    `SELECT id, name, goes_by, tribe_name FROM season_cast WHERE season_id=$1 ORDER BY ${castOrder()}`,
     [seasonId]
   );
   return {

@@ -59,17 +59,17 @@ export const PRIVATE_SEATS = 25;
 /** How many bots are in one with so many people in it: one goes as each comes. */
 export const botsWith = (people: number): number => Math.max(0, BOTS - people);
 
-const NUMBERS = ["No", "One", "Two", "Three", "Four", "Five"];
 const base = (id: string): string => (Gallery.BASES.find((b) => b.id === id)?.name ?? id).replace(/'/g, "’");
 const LINES = {
   watch: "Just the show, and what everybody said",
   few: "Pick any three. Most points wins",
+  see: "A few quick guesses",
   pot: "Guess who goes home. Everybody right shares it",
   own: "Thousands of games. You make the rules",
 };
 export const NAMES: Record<LobbyKind, string> = { watch: "Watch along", few: `Pick ${FEW}`, pot: "Elimination pool", see: base("see") };
-/** What you do in one, in a line. */
-export const lineOf = (kind: LobbyKind, f: Pick<LobbyFacts, "asks">): string => (kind === "see" ? `${NUMBERS[Math.min(5, f.asks)]} guesses about it` : LINES[kind]);
+/** What you do in one, in a line. The same on every episode: how many it asks goes by the ones before it, and "Four guesses" where it's always five said something of the last. */
+export const lineOf = (kind: LobbyKind): string => LINES[kind];
 
 const row = (kind: string, group: LobbyGroup, name: string, line: string, needs: LobbyOn["needs"], open: LobbyOn["open"]): LobbyOn => ({ kind, name, line, group, needs, open });
 
@@ -95,8 +95,8 @@ const SOON: [string, LobbyGroup, string][] = [
 export function lobbiesOn(f: LobbyFacts): LobbyOn[] {
   const games: LobbyGame[] = ["see", "few", "pot"];
   return [
-    ...(fits("watch", f) ? [row("watch", "watch", NAMES.watch, lineOf("watch", f), "name", true)] : []),
-    ...games.filter((k) => fits(k, f)).map((k) => row(k, "episode", NAMES[k], lineOf(k, f), "name", true)),
+    ...(fits("watch", f) ? [row("watch", "watch", NAMES.watch, lineOf("watch"), "name", true)] : []),
+    ...games.filter((k) => fits(k, f)).map((k) => row(k, "episode", NAMES[k], lineOf(k), "name", true)),
     row("own", "own", "Your own rules", LINES.own, "account", true),
     ...SOON.filter(([k]) => k !== "outlast" && k !== "pool" ? true : f.goes).map(([k, group, line]) => row(k, group, base(k), line, group === "season" ? "account" : "name", "soon")),
   ];

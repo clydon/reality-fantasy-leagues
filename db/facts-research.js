@@ -12,6 +12,7 @@
 // The prompt's words, like the section's, are the user's to approve when it merges, as F2's format section is.
 //
 // The prompt and parse are pure (tests/facts-research.test.js); factsFor and storeFacts read and write the database.
+const { castOrder } = require("../src/lib/game/cast-order.js");
 const Facts = require("../src/lib/game/formats/episode-facts.js");
 const { askedAs } = require("../src/lib/game/show-asked.js");
 const { askedSeason } = require("../src/lib/game/season-name.js");
@@ -123,7 +124,7 @@ async function factsFor(pool, seasonId, n) {
             er.payload->>'episodeTitle' AS title, se.title AS listed,
             (SELECT array_agg(c->>'name') FROM jsonb_array_elements(CASE WHEN jsonb_typeof(er.payload->'castaways') = 'array' THEN er.payload->'castaways' ELSE '[]'::jsonb END) c
               WHERE c->>'name' IS NOT NULL) AS asked,
-            (SELECT array_agg(sc.name ORDER BY sc.sort_order, sc.name) FROM season_cast sc WHERE sc.season_id = ss.id) AS cast_names,
+            (SELECT array_agg(sc.name ORDER BY ${castOrder("sc")}) FROM season_cast sc WHERE sc.season_id = ss.id) AS cast_names,
             (SELECT json_object_agg(sc.name, sc.goes_by) FROM season_cast sc WHERE sc.season_id = ss.id AND sc.goes_by IS NOT NULL) AS called
        FROM show_seasons ss JOIN shows s ON s.id = ss.show_id
        LEFT JOIN episode_research er ON er.show_id = ss.show_id AND er.season_number = ss.season_number AND er.episode_number = $2 AND er.source = 'combined'

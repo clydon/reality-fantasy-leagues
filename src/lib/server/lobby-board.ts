@@ -1,3 +1,4 @@
+import { castOrder } from "@/lib/game/cast-order.js";
 import type { PoolClient } from "pg";
 import { calledOf } from "@/lib/game/cast-name.js";
 import { castStats } from "@/lib/game/cast-stats";
@@ -148,7 +149,7 @@ export async function boardOf(seasonId: string, n: number): Promise<Board> {
       pastThrough(seasonId, n - 1),
       seasonBook(seasonId, n - 1),
       pool.query<{ id: string; name: string; goesBy: string | null; photo: string | null; team: string | null; there: boolean }>(
-        `SELECT id, name, goes_by AS "goesBy", photo_url AS photo, tribe_name AS team, ${SHOWN("c", "$2")} AS there FROM season_cast c WHERE season_id = $1 ORDER BY sort_order, lower(name)`,
+        `SELECT id, name, goes_by AS "goesBy", photo_url AS photo, tribe_name AS team, ${SHOWN("c", "$2")} AS there FROM season_cast c WHERE season_id = $1 ORDER BY ${castOrder()}`,
         [seasonId, n - 1]
       ),
     ]);
@@ -208,7 +209,7 @@ export async function asksCame(board: Board): Promise<AskResults> {
   return keep(
     `asks:${seasonId}:${n}`,
     async () => {
-      const [asked, night, { rows: held }, { rows: says }] = await Promise.all([
+      const [asked, night, { rows: held }, { rows: says }, { rows: settled }] = await Promise.all([
         written(seasonId, n),
         nightOf(board),
         pool.query<{ question: string; options: { key: string }[] | null; answer: string }>(
@@ -216,16 +217,24 @@ export async function asksCame(board: Board): Promise<AskResults> {
           [seasonId, n]
         ),
         pool.query<{ question: string; says: string; n: number }>("SELECT question, says, count(*)::int AS n FROM lobby_says WHERE season_id = $1 AND episode = $2 AND counts AND says <> 'unsure' GROUP BY 1, 2", [seasonId, n]),
+        pool.query<{ question: string; comes: string[] }>("SELECT question, comes FROM lobby_settled WHERE season_id = $1 AND episode = $2", [seasonId, n]),
       ]);
       const out: AskResults = { right: {}, by: {} };
+      const now: { question: string; comes: string[] }[] = [];
       const keys = (q: { options: { key: string }[] | null }) => (q.options ?? []).map((o) => o.key).join("+");
       (asked ?? board.asked).forEach((q, i) => {
         const id = askId(i);
         const put = (right: string[] | null | undefined, by: AskBy) => right && !out.by[id] && ((out.right[id] = right), (out.by[id] = by));
         put(rightOf(q, night)?.right, "results");
         put(unpacked(held.find((h) => h.question === q.question && keys(h) === keys(q))?.answer), "held");
-        put(agreedOn(Object.fromEntries(says.filter((s) => s.question === id).map((s) => [s.says, s.n])), q.shape === "who" || q.shape === "few"), "people");
+        // (Settled once, it stands: whoever said so can take their account away.)
+        put(settled.find((s) => s.question === id)?.comes, "people");
+        if (out.by[id]) return;
+        const agreed = agreedOn(Object.fromEntries(says.filter((s) => s.question === id).map((s) => [s.says, s.n])), q.shape === "who" || q.shape === "few");
+        put(agreed, "people");
+        if (agreed) now.push({ question: id, comes: agreed });
       });
+      for (const s of now) await pool.query("INSERT INTO lobby_settled (season_id, episode, question, comes) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING", [seasonId, n, s.question, JSON.stringify(s.comes)]);
       return out;
     },
     SAID_MS
@@ -266,17 +275,37 @@ export async function resultsOf(seasonId: string, n: number): Promise<BoardResul
 
 /** No league's id: a season's rules, read as a game with none of its own would. */
 const NOBODYS = "00000000-0000-0000-0000-000000000000";
-/** The season's results through an episode as a one-episode Pick a few holds them: the same rules, the same points and the same order as a game started on it (new-game.ts makeLeague), with nobody in it and
- *  nothing kept. Only ever read: a season whose rules have still to be written down for the first time has no points here till a game has done it. */
+/**
+ * The season's results through an episode as a one-episode Pick a few holds them: the same rules, the same points and the same order as a game started on it (new-game.ts makeLeague), with nobody in it and
+ * nothing kept. A season's rules are brought up to the ones this release has as a game on it reads them, and written; nobody plays most of these seasons, so theirs are still as they were, and what's needed is
+ * worked out here in a transaction that's taken back (51 of 116 finished seasons said nothing but an error on a copy of the site: 2026-12-28).
+ */
 async function pointsState(seasonId: string, n: number): Promise<LeagueState> {
+  try {
+    return await pointsBy(seasonId, n, readsOnly);
+  } catch (e) {
+    if (!(e instanceof Behind)) throw e;
+  }
+  const db = await pool.connect();
+  try {
+    await db.query("BEGIN");
+    return await pointsBy(seasonId, n, db);
+  } finally {
+    await db.query("ROLLBACK").catch(() => undefined);
+    db.release();
+  }
+}
+/** Its rules aren't as this release has them. */
+class Behind extends Error {}
+const readsOnly = {
+  query: async (sql: string, params?: unknown[]) => {
+    if (!/^\s*SELECT\b/i.test(sql)) throw new Behind("only reads");
+    return pool.query(sql, params);
+  },
+} as unknown as PoolClient;
+async function pointsBy(seasonId: string, n: number, db: PoolClient): Promise<LeagueState> {
   const { rows } = await pool.query<{ slug: string; number: number }>("SELECT s.slug, ss.season_number AS number FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [seasonId]);
   const { slug, number } = rows[0];
-  const db = {
-    query: async (sql: string, params?: unknown[]) => {
-      if (!/^\s*SELECT\b/i.test(sql)) throw new Error("only reads");
-      return pool.query(sql, params);
-    },
-  } as unknown as PoolClient;
   const base = Gallery.BASES.find((b) => b.id === "few")!;
   // A moment only a couch can say happened is worth nothing, as Start a game sets it (start-gallery fitCouchWord): nobody here is one.
   const said = contextOf(await seasonBook(seasonId, n)).moments ?? [];

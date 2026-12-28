@@ -43,10 +43,10 @@ export async function accountMade(userId: string, way: Way, page?: string | null
   }
 }
 
-/** A guest of a public lobby's has made the account theirs (api/lobbies/keep): that's somebody new, and said as anybody's is. Never throws. */
-export async function accountKept(userId: string): Promise<void> {
+/** A guest of a public lobby's has made the account theirs (guests.ts asOneOfTheirOwn; or by Google: auth.ts): that's somebody new, and said as anybody's is. Never throws. */
+export async function accountKept(userId: string, way: Way = "password"): Promise<void> {
   const { rowCount } = await pool.query("DELETE FROM new_accounts WHERE user_id = $1 AND way = 'lobby'", [userId]).catch(() => ({ rowCount: 0 }));
-  if (rowCount) await accountMade(userId, "password");
+  if (rowCount) await accountMade(userId, way);
 }
 
 /** These accounts as they're said. An invite's whose it is and where it leads, as its page has them; somebody by letters, the couch they're watching with. */

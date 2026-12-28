@@ -1,3 +1,4 @@
+import { castOrder } from "@/lib/game/cast-order.js";
 import StateLogic from "@/lib/game/state-logic.js";
 import { holdsAt, holdsLine, holdingFact, ledger, type Holding, type HoldingFact } from "@/lib/game/holdings";
 import { holdingLabel, holdingType } from "@/lib/game/dated-fact-words";
@@ -190,7 +191,7 @@ export async function seasonFactsFor(user: SessionUser | null, seasonId: string,
          FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1`,
       [seasonId]
     ),
-    pool.query(`SELECT id, name, tribe_name AS "tribeName", photo_url AS "photoUrl", goes_by AS "goesBy", role, props, bio, shown_from AS "shownFrom" FROM season_cast c WHERE season_id = $1 ORDER BY sort_order, name`, [seasonId]),
+    pool.query(`SELECT id, name, tribe_name AS "tribeName", photo_url AS "photoUrl", goes_by AS "goesBy", role, props, bio, shown_from AS "shownFrom" FROM season_cast c WHERE season_id = $1 ORDER BY ${castOrder()}`, [seasonId]),
     Number.isFinite(mark) && mark < 1 ? Promise.resolve([] as DecisionFact[]) : acceptedResults(seasonId),
     state ? fillPeople(pool, state) : null,
     // Your seat in that game, and the rulebook it plays by.
