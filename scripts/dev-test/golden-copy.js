@@ -3,7 +3,7 @@
 // that touches the engine or a rulebook. Each release reads a game as its own server does (league-read.ts stampedLeague: its season's rules, its pace),
 // and nothing's written. It prints counts and where two reads part, never a name or a result.
 //
-//   AUTH_DATABASE_URL=<postgres://…@localhost…/restore_x> node scripts/dev-test/golden-copy.js --before=<ref> [--after=<ref>, HEAD by default] [--views]
+//   AUTH_DATABASE_URL=<postgres://…@localhost…/restore_x> node scripts/dev-test/golden-copy.js --before=<ref> [--after=<ref>, HEAD by default] [--views] [--any-order]
 //
 // Needs: a local copy of a backup (restore_…), migrated by the newer release (node db/migrate.js with the same address). No server and no browser. The two
 // trees go in the OS temp folder and are taken out again. --views: the screens' reads too (gameView, the episodes seen, reveals, a cast's stats and weeks).
@@ -34,6 +34,9 @@ const opt = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || "").
       return { dir, S: require(path.join(dir, "src/lib/game/state-logic.js")), ready: jiti(path.join(dir, "src/lib/server/league-read.ts")).stampedLeague, screens: process.argv.includes("--views") ? screensOf(dir) : null };
     });
     const { rows } = await pool.query("SELECT id, state FROM leagues WHERE deleted_at IS NULL AND slug NOT LIKE 'zt%' ORDER BY id");
+    /** --any-order: the lists of people below are the same in another order (a release that changes how they're listed, and has to have changed nothing else: a table's order, or a draft's, still counts). */
+    const LISTS = ["cast", "available", "held", "winners"];
+    const byId = (x) => (Array.isArray(x) ? x.map(byId) : x && typeof x === "object" ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, LISTS.includes(k) && Array.isArray(v) ? v.map(byId).sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1)) : byId(v)])) : x);
     let reads = 0;
     let games = 0;
     const copy = (x) => JSON.parse(JSON.stringify(x));
@@ -61,7 +64,8 @@ const opt = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || "").
           two[0].forEach((x, n) => {
             reads++;
             if (x === two[1][n]) return;
-            for (const w of whereApart(JSON.parse(x), JSON.parse(two[1][n]))) {
+            const [was, is] = [x, two[1][n]].map((t) => (process.argv.includes("--any-order") ? byId(JSON.parse(t)) : JSON.parse(t)));
+            for (const w of whereApart(was, is)) {
               // Where, never what: the path with its numbers and ids taken out.
               const at = w.split(": ")[0].replace(/[0-9a-f]{8}-[0-9a-f-]{27}|\.[\w-]*\d[\w-]*/g, ".#");
               parts.set(at, (parts.get(at) ?? 0) + 1);
