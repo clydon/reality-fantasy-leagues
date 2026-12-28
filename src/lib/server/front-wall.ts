@@ -1,5 +1,5 @@
 import type { LobbyMatch } from "@/lib/lobbies";
-import { howMany, inFew, lobbyPaths, matchLine, nameSaid, others, seasonLine } from "@/lib/lobbies";
+import { episodeLine, epSaid, howMany, inFew, lobbyPaths, matchLine, nameSaid, others, seasonLine } from "@/lib/lobbies";
 import { sidesOf, teamLook } from "@/lib/team-look/colours";
 import { lettersSvg, markSvg, splitOf, sportOf } from "@/lib/team-look/draw";
 import { wallNow, type Wall, type WallPoster } from "./lobby-pages";
@@ -49,11 +49,13 @@ function cover(kind: string, cast: Cast, at: string, art: string | null): string
 function rowOf(t: Wall["tiles"][number], at: string): string {
   const { lobby } = "match" in t ? t : t.show;
   const n = howMany(lobby);
-  const on = "match" in t ? matchLine(t.match) : seasonLine(t.show.season);
+  // (Which day it's on is the East's, where most who come are, till the page puts the phone's own in its place: main.js. Whoever hears the page has the episode by its number, which is so on any clock.)
+  const [on, heard] = "match" in t ? [matchLine(t.match), matchLine(t.match)] : [episodeLine(t.show, Date.now(), "America/New_York"), `${seasonLine(t.show.season)}, ${epSaid(t.show)}`];
+  const airs = "show" in t && t.show.airs ? ` data-airs="${e(t.show.airs)}" data-line="${e(seasonLine(t.show.season))}" data-ep="${e(epSaid(t.show))}"` : "";
   const href = lobby.go ?? ("show" in t ? lobbyPaths.door(t.show.season.id, lobby.kind, { episode: t.show.episode }) : "#");
   const fields = "match" in t ? ((k) => ` style="background:${splitOf(...sidesOf(k(t.match.away), k(t.match.home)), 2)}"`)((x: LobbyMatch["away"]) => teamLook({ abbr: x.abbr, color: x.color, alt: x.alt })) : "";
   const say = lobby.watch ? `<small>${n ? "<i></i>Watch" : "Watch"}</small>${n ? `<span><b class="num">${n}</b> watching</span>` : ""}` : n ? `<small>Join</small><span><b class="num">${n.toLocaleString("en-US")}</b> ${others(n)}</span>` : "<span>Join</span>";
-  return `<a class="l-row" data-k="${"match" in t ? "sport" : "show"}" data-kind="${lobby.kind}" href="${href}" aria-label="${e(`${nameSaid(lobby)}, ${on}. ${inFew(lobby)}`)}"><span class="l-cover l-${lobby.kind}"${fields}>${cover(lobby.kind, "cast" in t ? t.cast : [], at, "art" in t ? t.art : null)}</span><span class="l-says"><b class="cap">${e(nameSaid(lobby))}</b><span>${e(on)}</span></span><span class="l-join">${say}</span></a>`;
+  return `<a class="l-row" data-k="${"match" in t ? "sport" : "show"}" data-kind="${lobby.kind}" href="${href}" aria-label="${e(`${nameSaid(lobby)}, ${heard}. ${inFew(lobby)}`)}"><span class="l-cover l-${lobby.kind}"${fields}>${cover(lobby.kind, "cast" in t ? t.cast : [], at, "art" in t ? t.art : null)}</span><span class="l-says"><b class="cap">${e(nameSaid(lobby))}</b><span${airs}>${e(on)}</span></span><span class="l-join">${say}</span></a>`;
 }
 /** Where the yellow button goes, and what it says of it: a football game's lobby that's on, or tonight's; else the first of the open ones. */
 function joining(w: Wall): { href: string; line: string } {

@@ -68,6 +68,8 @@ export interface SeasonSaid {
   number: number;
   /** What its network calls the season, where that isn't its number. */
   called: string | null;
+  /** The only one there is of its show, which goes by the show's name alone (lib/lobbies.ts seasonLine). */
+  only: boolean;
   artUrl: string | null;
   backdropUrl: string | null;
   status: "upcoming" | "airing" | "completed";
@@ -84,8 +86,8 @@ export interface LobbyPage {
   lobbies: LobbyTile[];
 }
 
-const seasonSaid = ({ id, header: h }: SeasonNow): SeasonSaid => ({
-  id, showId: h.show.id, name: h.show.name, number: h.seasonNumber, called: h.seasonCalled, artUrl: h.show.artUrl, backdropUrl: h.show.backdropUrl, status: h.status, network: h.show.network,
+const seasonSaid = ({ id, header: h, only }: SeasonNow): SeasonSaid => ({
+  id, showId: h.show.id, name: h.show.name, number: h.seasonNumber, called: h.seasonCalled, only, artUrl: h.show.artUrl, backdropUrl: h.show.backdropUrl, status: h.status, network: h.show.network,
   words: { episode: h.show.terms.episode, people: h.show.terms.people ?? `${h.show.terms.castaway}s` },
 });
 

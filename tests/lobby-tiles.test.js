@@ -31,6 +31,27 @@ test("it's said the same wherever it's named: what Pick 3 is picked for, and gue
   assert.equal(L.lineSaid("Pick any three. Most points wins."), "Pick any three. Most fantasy points wins");
   assert.equal(L.inFew(tile()), "Most fantasy points wins");
 });
+test("a season's number is said only where there's another, and which episode in as few words", () => {
+  const s = (more) => ({ name: "Harry Potter", number: 1, called: null, only: true, words: { episode: "Episode", people: "Characters" }, ...more });
+  assert.equal(L.seasonLine(s()), "Harry Potter");
+  assert.equal(L.seasonLine(s({ name: "Survivor", number: 51, only: false })), "Survivor 51");
+  assert.equal(L.seasonLine(s({ name: "The Traitors", called: "New Blood" })), "The Traitors: New Blood", "its network's own word for it stands");
+  const now = Date.parse("2026-12-28T17:00:00Z");
+  const on = (airs, more) => L.episodeLine({ season: s({ name: "Below Deck", number: 13, only: false }), episode: 8, airs, ...more }, now, "America/New_York");
+  assert.equal(on(null), "Below Deck 13, Ep 8");
+  assert.equal(on("2026-12-29T01:00:00Z"), "Below Deck 13, tonight", "eight in the East is already tomorrow by the world's clock");
+  assert.equal(on("2026-12-28T19:00:00Z"), "Below Deck 13, today");
+  assert.equal(on("2026-12-30T01:00:00Z"), "Below Deck 13, tomorrow");
+  assert.equal(on("2027-01-04T01:00:00Z"), "Below Deck 13, Ep 8");
+  assert.equal(L.episodeLine({ season: s({ words: { episode: "Week", people: "Dancers" } }), episode: 3, airs: null }, now), "Harry Potter, Wk 3");
+});
+test("the night the clocks go back is one night, though it's 25 hours", () => {
+  const { dayWord } = jiti("../src/lib/day-word.ts");
+  const NY = "America/New_York";
+  assert.equal(dayWord("2026-11-02T01:00:00Z", Date.parse("2026-11-01T04:30:00Z"), NY), "tonight");
+  assert.equal(dayWord("2026-11-02T01:00:00Z", Date.parse("2026-11-01T03:30:00Z"), NY), "tomorrow");
+  assert.equal(dayWord("not a day", 0), null);
+});
 test("a watch along come to from a lobby says which lobby, and starts its clock only where Start was pressed", () => {
   assert.equal(L.lobbyPaths.watch("s1", 3, "l1", { go: true }), "/show/s1/tonight?page=watch&ep=3&lobby=l1&go=1");
   assert.equal(L.lobbyPaths.watch("s1", 3, "l1", { only: true }), "/show/s1/tonight?page=watch&ep=3&lobby=l1&only=1");

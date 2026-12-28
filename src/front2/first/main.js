@@ -4,6 +4,7 @@ import "../yours/main.js";
 import { $, $$, reduce } from "../kit/kit.js";
 import { ROOMS } from "../kit/party.js";
 import { codeOf, doorOf } from "../yours/codes.js";
+import { dayWord } from "../../lib/day-word.ts";
 import { step } from "../../lib/step.ts";
 
 const hero = $("#hero");
@@ -17,6 +18,7 @@ for (const t of $$("time", hero)) {
   const at = new Date(t.dateTime);
   t.textContent = `${at.getHours() >= 17 ? "Tonight" : "Today"} ${at.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M$/, "")}`;
 }
+for (const s of $$("[data-airs]", hero)) s.textContent = `${s.dataset.line}, ${dayWord(s.dataset.airs, Date.now()) ?? s.dataset.ep}`;
 
 // ---------- shows, sports or both ----------
 

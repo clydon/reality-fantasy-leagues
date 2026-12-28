@@ -2,14 +2,14 @@
 
 import { ChevronRight } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { howMany, lobbyPaths, seasonLine, type FrontTile, type LobbyTile } from "@/lib/lobbies";
+import { episodeLine, howMany, lobbyPaths, type FrontTile, type LobbyTile } from "@/lib/lobbies";
 import type { MyLobby } from "@/lib/server/show-lobbies";
 import type { Home } from "../data";
 import { ShowArt } from "../ui/show-bar";
 import { LobbyRow } from "./row";
 
 // The way into the lobbies for somebody signed in (docs/PLAN-lobbies.md: "it's the same page, reached from Games"): the ones they're in, then one or two on the shows they watch, and the whole of it a tap away.
-// It isn't about their couch: anybody might be in one, so it's under their own games and says so by its name. Nothing here says how far an episode's got, or which has aired: a row says its show and no more.
+// It isn't about their couch: anybody might be in one, so it's under their own games and says so by its name. A row says its show and which episode it's on, and nothing of what's happened on it.
 
 const ask = async <T,>(url: string): Promise<T> => {
   const r = await fetch(url);
@@ -43,10 +43,10 @@ export function OpenLobbies({ home }: { home: Home }) {
       </div>
       <div className="grid gap-2 px-4">
         {going.map((l) => (
-          <LobbyRow key={l.id} t={{ kind: l.kind, name: l.name, line: "", open: true, count: 0, yours: l.id } as LobbyTile} href={l.go} sub={`${seasonLine(l.season)}, ${l.season.words.episode} ${l.episode}`} cover={art(l.season)} />
+          <LobbyRow key={l.id} t={{ kind: l.kind, name: l.name, line: "", open: true, count: 0, yours: l.id } as LobbyTile} href={l.go} sub={episodeLine({ ...l, airs: null }, 0)} cover={art(l.season)} />
         ))}
         {more.map((t) => (
-          <LobbyRow key={t.season.id} t={t.lobby} href={lobbyPaths.show(t.season.id)} sub={seasonLine(t.season)} cover={art(t.season)} />
+          <LobbyRow key={t.season.id} t={t.lobby} href={lobbyPaths.show(t.season.id)} sub={episodeLine(t, front.dataUpdatedAt)} cover={art(t.season)} />
         ))}
       </div>
     </section>
