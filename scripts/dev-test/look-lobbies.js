@@ -332,7 +332,8 @@ const seen = (page) =>
     });
     // (The app's own frame asks for Home on every page of it, a stranger's too, and is told no: tune-in.tsx, long before these.)
     const errors = t.errors.filter((e) => !/401.*\/api\/me\/home/.test(e));
-    ok(!errors.length, `${at}: no errors`, errors.slice(0, 5));
+    // (Of a page that wasn't as the server drew it, the lines that weren't.)
+    ok(!errors.length, `${at}: no errors`, errors.slice(0, 5).map((e) => (/hydrated/.test(e) ? `hydrated otherwise: ${e.split("\n").filter((x) => /^\s*[+-] {2,}/.test(x)).join(" | ").replace(/\s+/g, " ")}` : e)));
     await t.close();
   }
   if (["walk", "own", "story"].some((x) => ONLY.includes(x))) {
