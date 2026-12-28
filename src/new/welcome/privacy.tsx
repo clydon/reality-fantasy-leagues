@@ -76,7 +76,7 @@ const HELP: [string, ReactNode][] = [
   ["GitHub", "Scheduled jobs, including reminders."],
   ["Resend", "Email delivery."],
   ["Google, Apple and other browser providers", "Delivery of push notifications. Their contents are encrypted."],
-  ["OpenAI", "Moderation of text you submit, such as names and messages. It’s sent without identifying who wrote it."],
+  // (OpenAI's check of what people type, rooms/src/meaning.ts and server/typed.ts, is off till OPENAI_KEY is on the server: a line here the day it is. Our own filter runs on our own machine.)
   [
     "OpenAI and Anthropic",
     "AI features. When you describe a game, add a moment or report an incorrect result, that text is processed by ChatGPT or Claude, and may include the number of people on your couch and the names of its games. Your name and messages aren’t included.",
