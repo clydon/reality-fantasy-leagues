@@ -51,7 +51,7 @@ Poster, lobby, Join: **three taps**, and a name if they want one. From the front
 
 | | What's there | To get in |
 |---|---|---|
-| **The top** | Its picture and name, large. Then **which episode**: a row of numbers, on Episode 1 of a finished season and on tonight's while one's airing. Changing it changes every count under it | |
+| **The top** | Its picture and name, large. Then **which episode**: a row of numbers, each with the day it aired (the user, 2026-12-28), on Episode 1 of a finished season and on tonight's while one's airing; the one picked says its whole date, year and all. Changing it changes every count under it | |
 | **Watch along** | One wide tile, first: a real comment landing at its moment. Just the show and the crowd, with polls as you go. Nothing to win or lose | A name, if you like |
 | **This episode** | The one-night games, **a list, as a game's server list is** (the user's pick, 2026-12-28): the game's picture, its name, what you do in a few words, and at the right **Join 7 others** | A name, if you like |
 | **The whole season** | The classics that go on for weeks | A free account |
@@ -197,18 +197,26 @@ and "We can even have a "we don't have this show yet. But we can set it up now. 
 
 | | What comes in | How |
 |---|---|---|
-| 1 | The show, its episodes and pictures | By itself |
+| 1 | The show, its episodes and pictures | By itself. *Tried 2026-12-28 on 65 shows and seasons: 59 whole, every episode dated and a poster. The rest were names ("The Traitors UK" is listed as "The Traitors", a drama shares Perfect Match's name) and odd season numbers, so **they pick theirs from a list with posters,** never the first one found* |
 | 2 | How it works | One link |
-| 3 | Who's in it | Full names and photos by themselves; **one link, always, for what people call them** (the user, 2026-12-28: "for the nicknames and etc"), their team, and anybody the list left out. Names give nothing away, so it needn't be in code; somebody who only comes in later is kept back till their episode |
-| 4 | The episode they're about to play | One link, and one more for each after it, as somebody gets there |
+| 3 | Who's in it | Full names by themselves, and photos where there are any: *given the names, the show's fan wiki had 82 of 130 people, nearly everybody on 7 shows of 11 and hardly anybody on the other 4 (Top Chef, Project Runway, Ink Master, Squid Game: The Challenge), and asking it for a real cast is still to build; TMDB, which the live site asks, wasn't tried. A name on a coloured tile where there's none.* And **one link, always, for what people call them** (the user, 2026-12-28: "for the nicknames and etc"), their team, and anybody the list left out. Names give nothing away, so it needn't be in code; somebody who only comes in later is kept back till their episode |
+| 4 | The episode they're about to play | One link, and one more for each after it, as somebody gets there. **It asks two things: who's still in going into it, and what happened in it** (the user, 2026-12-28: "with elimination shows we'd need to get the previous episode regard so we know the current cast"). So somebody can start at Episode 5 with one load and none of the four before it; and each list checks the ones beside it: whoever left in 5 was in 5's list and isn't in 6's |
 
-- **It looks like loading,** and what's loaded is everybody's: somebody who stops after two of four leaves "2 of 4 loaded" for the next. "You loaded this one for everybody" is said, and counts for couch points.
+- **It looks like loading** (drawn 2026-12-28: https://claude.ai/artifact/T7BmN7yhrAWMjEs4oZGPEr, private; its page is design-round/load-a-show/screens.html, whose pictures aren't in the repo). Somebody who stops after two of four leaves "Half loaded already" for the next. The first to load one hears "Loaded. Yours to play", alone or with friends; the second, if it matches, "You opened it for everybody. Loaded by Rose and you", which counts for couch points.
+- **Nothing about how it works** (the user, on the first drawings: "We want this process to feel simple, a bit of the don't look at the man behind the curtain type interaction"): one bar, one line under it ("Learning the rules", "Last one: Episode 1. No spoilers"), one button, **Keep going**, which opens their ChatGPT. The cast turns up as faces once it's loaded.
+- **Nobody edits a name** ("Tapping invites messing around. Especially public, we'd have them just run another diy gpt"): Somebody missing? Load the cast again.
+- **The second person only loads the episode** (agreed).
+- **Stats with episodes missing: "Add Episode 2", and the whole board moves** (the user, 2026-12-28: "have some kind of similar man behind the curtain process to research each episode up to where they are at. And to help with the dopamine we should show the stats moving as they add each episode"). **It's only ever an offer** ("this is optional, they user might decide they just want to play
+  episode 5 without any context ... They'll just be able to see what moments score ... The UI will tell them it's incomplete but obtainable"): the picks page has what scores across its top whatever's loaded, then "Stats from 1 of 4 episodes. Add the rest if you like"; on the stats, **Play Episode 5** is the yellow button all along and Add Ep 2 the quiet one beside it. The ones to add stand
+  dim in the row; never past the episode before the one they're about to play. What each person got grows on their bar in yellow, "+5.5" beside it, then they change places. With all of them in, Play has the whole row.
+  Drawn as a film with Survivor 51's own points (design-round/load-a-show/stats-move.html; the private page above). The same two-that-match rule; the same for everybody in a lobby.
+- **Where people stop is counted, step by step,** from the first day ("we need to make sure we log people's progress so we have data on if they drop off during the setup"), with no names: branch `where-they-stop`, for the lobbies and signing up too. Whether three minutes is too long is what that's to tell us.
 - **One load counts for your own games; two that match count for everybody;** a third settles two that don't. It's a code and not a lock, so somebody set on it could make one up, and would spoil only their own game.
 - **A free account to load a whole show** (it's a few minutes, and theirs to come back to); none for one episode.
 - **Never in anybody's first game:** the front page has only what's ready.
 - **It costs us nothing:** no bot, whatever anybody loads.
 
-*Recommended, and the user hasn't answered:* say what it does in half a line ("Your ChatGPT looks it up. It comes back in code, so nothing's spoiled."), where the user first thought not to; they'd see ChatGPT open on a question about the episode anyway.
+What it says of itself is two things, small: the button "Opens your ChatGPT", and "No spoilers" on an episode. No more than that (the user, above).
 *To try before strangers have it:* whether ChatGPT shows a page's title that tells the result while it searches. On a real phone, on a season the tester's finished.
 
 ## What somebody could do to spoil it
