@@ -11,7 +11,6 @@ import { useCallback, useRef, useState, type ReactNode } from "react";
 import { BASES } from "@/lib/game/start-gallery/index.js";
 import { wayName } from "@/lib/game/start-gallery/menu.js";
 import { epName } from "@/lib/game/show-words";
-import { openCouchSheet } from "../../couch/couch-sheets";
 import { openStartGame, type StartAlso } from "../../couch/start-game";
 import { useCouchHub, useStoryAhead } from "../../data";
 import { Wall } from "../../play/new-game";
@@ -19,7 +18,6 @@ import { canDeal, Surprise } from "../../play/surprise";
 import { Avatar } from "../../ui/bars";
 import { Choices, worth } from "../story/choices";
 import { MustPlate } from "../../ui/must-plate";
-import { Btn } from "../../ui/parts";
 import { couchPeople, type ShowData } from "../use-show";
 import { LeadGround, LEAD_H, PlayHereWaiting } from "./play-here-waiting";
 
@@ -89,18 +87,6 @@ export function PlayHere({ show, also, under }: { show: ShowData; also?: StartAl
   }, []);
   if (ahead.isLoading || !show.home) return <PlayHereWaiting show={show} />;
   const q = ahead.data ?? null;
-  // On no couch: a game's played with one, so that's the thing to do, and it's said before anything's tapped.
-  if (!couchId)
-    return (
-      <div data-play-here="no-couch">
-        <Lead show={show} name={q ? SEE_NAME : undefined} aside={q ? epName(show.words, q.episode, "long") : undefined} title={q?.question ?? "Play it with your friends"}>
-          <MustPlate title="Start a couch" line={q ? "To play it with your friends" : undefined} data-play-start className="mt-4" onClick={() => openCouchSheet({ kind: "new" })} />
-          <Btn wide className="mt-1.5" data-play-join onClick={() => openCouchSheet({ kind: "join" })}>
-            I’ve got a code
-          </Btn>
-        </Lead>
-      </div>
-    );
   const start = (says?: string) => openStartGame({ seasonId, couchId, ready: SEE, ...(says && q ? { said: { episode: q.episode, question: q.question, options: q.options, says } } : {}) });
   return (
     <div data-play-here={q ? "question" : "wall"}>
@@ -113,7 +99,7 @@ export function PlayHere({ show, also, under }: { show: ShowData; also?: StartAl
         </Lead>
       ) : null}
       {under}
-      {here && canDeal(here) && (
+      {here && couchId && canDeal(here) && (
         <div ref={played} className={`scroll-mt-2 ${q ? "pt-7" : ""}`}>
           <Surprise show={here} couchId={couchId} couch={show.couch?.members.length ?? 1} mine={mine} hear={hear} door={null} tight />
         </div>
