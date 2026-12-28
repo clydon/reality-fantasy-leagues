@@ -1,6 +1,6 @@
 // Dev-only: a show's public lobbies, walked into and played to the end by phones with no account, through the app's own routes with no server and no browser (docs/PLAN-lobbies.md; src/lib/server/show-lobbies.ts).
 //
-//   node scripts/dev-test/lobby-play.js [--play=survivor:48:3,the-challenge:40:6,the-traitors-2:3:5,hell-s-kitchen:25:3] [--only=play,private,seats,guest,others,friends,live,lines] [--show] [--keep]
+//   node scripts/dev-test/lobby-play.js [--play=survivor:48:3,the-challenge:40:6,the-traitors-2:3:5,hell-s-kitchen:25:3] [--only=play,private,seats,guest,others,share,friends,live,lines] [--show] [--keep]
 //
 //   play      on each finished episode, every game on it: three phones join, pick, start and finish. What each got is held against THE SAME PICKS IN A REAL GAME made at Start a game and revealed (Pick 3 and
 //             the Elimination pool), or against who the results say it was (What happens next?). A kind isn't open until this passes on three shows
@@ -8,6 +8,7 @@
 //   seats     twelve at the same second fill one and open the next, bots step out one by one, a double tap is one seat, one comes back to their own, and somebody leaves
 //   guest     what somebody who's only walked in can't do; what's counted apart; the admin's one quiet alert; cleared after thirty days, and never with somebody who came back in it
 //   others    everybody who's here already: Home, a show's own page and their marks, the same before and after
+//   share     twenty people in, over three lobbies: how many of them each did better than, by another count
 //   friends   a private one: made and walked into by four letters with no account, by the names they give; no bots, in none of the public counts; twenty-five and no more; somebody taken out, and the letters new
 //   live      an episode still to air: shut as it airs, and nothing said of how it went till it's in
 //
@@ -23,7 +24,7 @@ process.env.ARRIVALS_GROW_MS = "50";
 const crypto = require("crypto");
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);
 const has = (k) => process.argv.includes(`--${k}`);
-const only = arg("only", "play,private,seats,guest,others,friends,live,lines").split(",");
+const only = arg("only", "play,private,seats,guest,others,share,friends,live,lines").split(",");
 const EPISODES = arg("play", "survivor:48:3,the-challenge:40:6,the-traitors-2:3:5,hell-s-kitchen:25:3").split(",").map((x) => ((p) => ({ slug: p[0], number: p[1], n: Number(p[2]) }))(x.split(":")));
 const log = console.log;
 console.log = (...a) => (/^\[/.test(String(a[0])) ? undefined : log(...a));
@@ -427,6 +428,36 @@ const cents = (n) => Math.round(n * 100) / 100;
           await q("DELETE FROM lobby_seats WHERE user_id = $1", [plays.id]);
         }
       }
+    }
+
+    // ---------- better than how many ----------
+    if (only.includes("share")) {
+      const n = first.n + 4;
+      const all = Array.from({ length: 21 }, () => phone());
+      const home = await wentHome(S1, n);
+      let lobby = null;
+      for (const [i, p] of all.entries()) {
+        p.lobby = (await p.join(S1, n, "few")).json.lobby;
+        lobby ??= (await p.ask("GET", `/api/lobbies/${p.lobby}`)).json;
+        await p.ask("POST", `/api/lobbies/${p.lobby}`, { do: "pick", picks: picksFor(lobby, i, home) });
+        // (The nineteenth has finished with nineteen in: not enough to say.)
+        const end = (await p.ask("POST", `/api/lobbies/${p.lobby}`, { do: "done" })).json;
+        if (i === 18) say(end.results.better === null, "nineteen people have played: nothing's said of how many they beat", end.results.better);
+      }
+      forgetBoards();
+      for (const p of all) p.end = (await p.ask("GET", `/api/lobbies/${p.lobby}`)).json;
+      const points = all.map((p) => p.end.results.points);
+      const should = points.map((x) => Math.round((100 * points.filter((y) => y < x).length) / 20));
+      say(all.every((p, i) => p.end.results.better === should[i]) && new Set(all.map((p) => p.lobby)).size === 3, `twenty-one over three lobbies: each one's share is their points against the other twenty (${should.join(" ")})`, all.map((p) => p.end.results.better));
+      const pot = Array.from({ length: 20 }, () => phone());
+      for (const [i, p] of pot.entries()) {
+        p.lobby = (await p.join(S1, n, "pot")).json.lobby;
+        await p.ask("POST", `/api/lobbies/${p.lobby}`, { do: "pick", picks: { people: [i < 5 ? home[0] : lobby.people.find((x) => !home.includes(x.id)).id] } });
+        await p.ask("POST", `/api/lobbies/${p.lobby}`, { do: "done" });
+      }
+      forgetBoards();
+      const [right, wrong] = [(await pot[0].ask("GET", `/api/lobbies/${pot[0].lobby}`)).json.results, (await pot[19].ask("GET", `/api/lobbies/${pot[19].lobby}`)).json.results];
+      say(right.better === 79 && wrong.better === 0, "five of twenty right in the pool: better than fifteen of the other nineteen", [right.better, wrong.better]);
     }
 
     // ---------- friends' own ----------

@@ -2,7 +2,7 @@ import { randomInt, randomUUID } from "node:crypto";
 import { alike, nameOf } from "../../../rooms/src/filter";
 import { dealtFace, dice, faceSeed, partsOf } from "@/lib/faces";
 import { BOTS, botsWith, fits, isGame, isKind, lineOf, lobbiesOn, NAMES, PRIVATE_SEATS, SEATS, type LobbyGame, type LobbyKind, type LobbyOn } from "@/lib/game/lobby-kinds";
-import { botPicks, picksOf, placesOf, readPicks, type LobbyPicks, type LobbySeat } from "@/lib/game/lobby-score";
+import { betterThan, botPicks, picksOf, placesOf, readPicks, type CrowdPicks, type LobbyPicks, type LobbySeat } from "@/lib/game/lobby-score";
 import { isLobbys, tidyLetters } from "@/lib/letters";
 import { colourName, colourOf, isPaletteColour, PALETTE } from "@/lib/people";
 import { isUuid } from "./auth-helpers";
@@ -10,7 +10,7 @@ import { HttpError, pool, tx } from "./db";
 import { seenHere } from "./follows";
 import { isGuest } from "./guests";
 import { Door, newLobbyLetters } from "./letters-gate";
-import { boardOf, keepAsks, resultsOf, seasonNow, type Board, type BoardAsk, type BoardPerson, type Did, type LobbyEpisode, type SeasonNow } from "./lobby-board";
+import { boardOf, keep, keepAsks, resultsOf, seasonNow, type Board, type BoardAsk, type BoardPerson, type Did, type LobbyEpisode, type SeasonNow } from "./lobby-board";
 import { PERSON_NAME_SQL } from "./person-name";
 import { nameWontDo } from "./typed";
 
@@ -655,6 +655,22 @@ async function endedElsewhere(l: Row, me: SeatRow): Promise<void> {
   if (rows[0]) me.done_at = rows[0].done_at;
 }
 
+/** What everybody real who's played a kind on an episode picked, public and private, once it's as it'll stay: how many of each and never whose. Not whoever'd seen it before they came. */
+const CROWD_MS = 30_000;
+const crowdOf = (seasonId: string, n: number, kind: LobbyGame): Promise<CrowdPicks[]> =>
+  keep(
+    `crowd:${seasonId}:${n}:${kind}`,
+    async () =>
+      (
+        await pool.query<CrowdPicks>(
+          `SELECT s.picks, count(*)::int AS n FROM lobby_seats s JOIN lobbies l ON l.id = s.lobby_id
+            WHERE s.season_id = $1 AND s.episode = $2 AND s.kind = $3 AND s.picks IS NOT NULL AND s.was < s.episode AND (s.locked_at IS NOT NULL OR l.shut_at <= now()) GROUP BY s.picks`,
+          [seasonId, n, kind]
+        )
+      ).rows,
+    CROWD_MS
+  );
+
 export async function lobbyOf(userId: string, lobbyId: string): Promise<LobbyRead> {
   const { lobby, seats, me } = await seatsOf(lobbyId, userId);
   if (!isGame(lobby.kind)) throw new HttpError(409, "It’s a watch along", { why: "watch", go: watchHref(lobby.season_id, lobby.episode) });
@@ -676,6 +692,7 @@ export async function lobbyOf(userId: string, lobbyId: string): Promise<LobbyRea
     return { seat, ...face, picked: whole(picks), in: isIn, ...(went && p && picks ? { picks, points: p.points, place: p.place } : {}) };
   };
   const mine = at.get(me.id);
+  const better = went && me.picks ? betterThan(kind, me.picks, await crowdOf(lobby.season_id, lobby.episode, kind), me.was < lobby.episode, went, board.asks, lobby.episode) : null;
   const worth = new Map(board.asks.map((q) => [q.id, q.points]));
   const yours = (r: NonNullable<typeof went>): LobbyWent["yours"] =>
     kind === "few"
@@ -696,7 +713,7 @@ export async function lobbyOf(userId: string, lobbyId: string): Promise<LobbyRea
     ].sort((a, b) => (a.place ?? 99) - (b.place ?? 99)),
     results: went
       ? {
-          points: mine?.points ?? 0, place: mine?.place ?? null, of: places.length, toCome: seats.length + bots.length - places.length, better: null, yours: yours(went),
+          points: mine?.points ?? 0, place: mine?.place ?? null, of: places.length, toCome: seats.length + bots.length - places.length, better, yours: yours(went),
           out: went.out, right: kind === "see" ? went.right : {},
         }
       : null,

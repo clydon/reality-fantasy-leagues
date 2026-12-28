@@ -37,7 +37,7 @@ import { patchyIn, recordNight } from "./story-record";
 const KEEP_MS = 60_000;
 const MOST = 200;
 const kept = new Map<string, { at: number; value: Promise<unknown> }>();
-function keep<T>(key: string, read: () => Promise<T>, ms = KEEP_MS): Promise<T> {
+export function keep<T>(key: string, read: () => Promise<T>, ms = KEEP_MS): Promise<T> {
   const had = kept.get(key);
   if (had && Date.now() - had.at < ms) return had.value as Promise<T>;
   if (kept.size >= MOST) for (const [k, v] of kept) if (kept.size >= MOST || Date.now() - v.at > ms) kept.delete(k);

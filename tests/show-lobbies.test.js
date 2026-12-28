@@ -71,6 +71,19 @@ test("What happens next?: each question for what it's worth, any of the right on
   assert.deepEqual(S.placesOf("see", three, RESULTS, worth, 4).map((p) => [p.id, p.points]), [["s1", 4], ["s2", 3], ["s3", 1]]);
   assert.deepEqual(S.placesOf("see", three, { ...RESULTS, right: { q1: ["yes"] } }, worth, 4).map((p) => p.points), [1, 1, 0]);
 });
+test("the share somebody did better than: of the others, from twenty people up, whichever lobby they were in", () => {
+  const kim = { people: ["kim", "sam", "lou"] };
+  const rose = { people: ["rose", "dev", "kim"] };
+  const crowd = (n, more = []) => [{ picks: kim, n }, { picks: rose, n: 1 }, ...more];
+  assert.equal(S.betterThan("few", rose, crowd(18), true, RESULTS), null, "nineteen of them");
+  assert.equal(S.betterThan("few", rose, crowd(19), true, RESULTS), 100);
+  assert.equal(S.betterThan("few", kim, crowd(19), true, RESULTS), 0, "the same as most, and better than nobody");
+  assert.equal(S.betterThan("few", rose, crowd(14, [{ picks: { people: ["dev", "rose", "kim"] }, n: 6 }]), true, RESULTS), 70, "level isn't better");
+  // A pool: right's right, however many share it where they are.
+  assert.equal(S.betterThan("pot", { people: ["mo"] }, [{ picks: { people: ["mo"] }, n: 11 }, { picks: { people: ["rose"] }, n: 30 }], true, RESULTS), 75);
+  // Somebody who'd seen it isn't in the crowd, and is told all the same.
+  assert.equal(S.betterThan("pot", { people: ["mo"] }, [{ picks: { people: ["rose"] }, n: 19 }], false, RESULTS), 100);
+});
 test("a bot's picks are ones anybody could make, the same each time for one lobby and not for the next", () => {
   for (const kind of ["few", "pot", "see"]) {
     const a = S.botPicks(kind, "lobby-1:Rex", from);

@@ -282,7 +282,7 @@ makes two taps one account. Somebody in the same lobby may take that name in bet
 - `picks`: `{ people: [ids] }` (three, or the one who goes home), or `{ answers: { <question>: <key> } }`, all of them.
 - `who`: `[{ seat, name, colour, face, bot?, you?, picked, in }]`, and once they've finished `picks`, `points` and `place`, best first. Before that nobody's picks are in any answer, nor how many picked whom.
 - `results`, only for somebody who's finished: `{ points, place, of, toCome, better, yours, out, right }`. `yours`: a row for each pick, `{ id, pick?, points, did: [{ what, points }] }`; `id` is the person's or the question's. `better`: the share they
-  did better than, 0 to 100, or null (always, until part 6). `waiting`: they've finished and the results aren't in.
+  did better than, in a hundred (72: "Better than 7 in 10"), out of everybody real who's played that game on that episode, in any lobby; null till there are twenty. `waiting`: they've finished and the results aren't in.
 
 **A private one** (migration 0548): the same game with no bots, 25 seats, in none of the public counts, and somebody can be in one and a public one of the same game.
 - **Its address is gameyourshow.com/KSRM.** Four letters with **an S or a V somewhere in them**, which is how it's told from a party's (KQRM, as drawn, is a party's) and from a couch's (AKRM). `isLobbys(letters)` in `src/lib/letters.ts` says so. It comes to
@@ -304,4 +304,4 @@ again with `anyway: true` lets them in), `account` (a guest tried something that
 **What's open where.** Pick 3 and the Elimination pool wherever the season has results and the show sends people home. **What happens next? isn't on Below Deck, or a story**: a lobby only asks what our results answer by themselves, and there they answer
 two questions at the most. On Survivor it's three on Episode 1 and up to five after. So Below Deck tonight has the watch along and Pick 3 (once last week's results are in), not the picture as drawn.
 
-**Not built yet:** `better`, Keep my score's one tap (Settings' "Choose a password" works on a guest's account today).
+**Not built yet:** Keep my score's one tap (Settings' "Choose a password" works on a guest's account today).
