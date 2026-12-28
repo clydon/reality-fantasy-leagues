@@ -2,6 +2,7 @@
 // file (src/lib/server/front-wall.ts), the lobbies page and a lobby (src/new/lobbies) say the same thing of the same lobby. tests/lobby-tiles.test.js.
 
 import { seasonTail } from "./game/season-name.js";
+import type { StatsTable } from "./stats/table";
 
 export interface LobbyFace {
   name: string;
@@ -92,8 +93,12 @@ export const howMany = (t: Pick<LobbyTile, "open" | "count">): number => (t.open
 /** The word that goes with it, on every one alike: "Join 7 others" (the user, 2026-12-28: "5 players" read as a game for five, and faces weren't wanted). */
 export const others = (n: number) => (n === 1 ? "other" : "others");
 /** What you do in it, as few words as a row has room for; the whole of it is inside. */
-const FEW_WORDS: Record<string, string> = { few: "Most points wins", pot: "Guess who goes home", pool: "Pick who stays", outlast: "Pick three who last", "sp-pickem-team": "One tap", "sp-pick-a-few": "Most points wins" };
-export const inFew = (t: Pick<LobbyTile, "kind" | "line">) => FEW_WORDS[t.kind] ?? t.line;
+const FEW_WORDS: Record<string, string> = { few: "Most fantasy points wins", pot: "Guess who goes home", pool: "Pick who stays", outlast: "Pick three who last", };
+export const inFew = (t: Pick<LobbyTile, "kind" | "line">) => FEW_WORDS[t.kind] ?? lineSaid(t.line);
+/** What you do in it, as its own page says it. ("Three guesses about it" read oddly, and "points" didn't say which: the owner, 2026-12-28.) */
+export const lineSaid = (line: string) => line.replace(/ guesses about it$/, " quick guesses").replace(/Most points wins/, "Most fantasy points wins").replace(/\.$/, "");
+/** What it's called wherever it's named: Pick 3 says what's picked, and this what for (the owner, 2026-12-28: "It should say something like Pick 3 Fantasy Points"). */
+export const nameSaid = (t: Pick<LobbyTile, "kind" | "name">) => (t.kind === "few" ? `Fantasy ${t.name}` : t.name);
 /** The order they stand in, wherever there are several (the user, 2026-12-28: "What happens next goes to the top"): the ones not named here after, as they came. */
 const ORDER = ["see", "few", "pot"];
 const place = (kind: string) => (ORDER.indexOf(kind) + 1 || ORDER.length + 1);
@@ -102,6 +107,33 @@ export const inOrder = <T,>(xs: readonly T[], kindOf: (x: T) => string): T[] => 
 export function beforeYou(w: NonNullable<LobbyTile["watch"]>): string | null {
   if (w.before > 0) return `${w.before.toLocaleString("en-US")} before you`;
   return w.comments ? `${w.comments.toLocaleString("en-US")} comments that night` : null;
+}
+
+/** A way to score, as the app's own Scoring page draws one (new/show/scoring-page.tsx MomentBars). */
+export interface ScoredMoment {
+  id: string;
+  label: string;
+  /** Two words or so: "Immunity". */
+  short: string;
+  points: number;
+  end?: true;
+  did: [number, string[]][];
+}
+export interface LobbyScoring {
+  moments: ScoredMoment[];
+  /** The few that come up most. */
+  most: { short: string; points: number }[];
+}
+/** What there is to go by as somebody picks (lib/server/lobby-form.ts): the same for everybody, and never past the episode before. Whatever there's none of is null. */
+export interface LobbyForm {
+  through: number;
+  scoring: LobbyScoring | null;
+  /** By their row in the season's cast: fantasy points an episode; votes against them. */
+  average: Record<string, number> | null;
+  against: Record<string, number> | null;
+  table: StatsTable | null;
+  /** By question: in how many of the episodes so far it's happened. */
+  often: Record<string, { yes: number; of: number }> | null;
 }
 
 /** "Survivor 51". */
@@ -125,9 +157,13 @@ export const lobbyPaths = {
   match: (league: string, event: string, at: At = {}) => `/lobbies/game/${league}/${encodeURIComponent(event)}${more(at)}`,
   /** One you've a seat in. */
   mine: (id: string) => `/lobbies/${id}`,
+  /** The same, on picking. */
+  pick: (id: string) => `/lobbies/${id}?at=pick`,
+  /** The episode's watch along, come to from a lobby (new/lobbies/watching.tsx): its picks stand at the foot, and it goes back there. `go`: the clock starts as it opens; `only`: just that, with nothing picked. */
+  watch: (seasonId: string, episode: number, id: string, { go = false, only = false }: { go?: boolean; only?: boolean } = {}) => `/show/${seasonId}/tonight?page=watch&ep=${episode}&lobby=${id}${only ? "&only=1" : ""}${go ? "&go=1" : ""}`,
 };
 /** Into football's public lobby, and a room of your own on that game (src/play). */
-export const roomFor = (event: string) => `/play#join-${event}`;
+export const roomFor = (event: string, with_?: string) => `/play#join-${event}${with_ ? `-${with_}` : ""}`;
 export const ownRoomFor = (event: string) => `/play#start-${event}`;
 
 /** 36 of 0-9 and a-f: the one thing a phone with no account says of itself, made up here and kept here. It deals the name somebody'd have, and makes two taps one seat. */

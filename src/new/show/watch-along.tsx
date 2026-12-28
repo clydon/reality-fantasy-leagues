@@ -92,7 +92,8 @@ import { ChatCallLine, ChatNote, Seam, useStops, type CallLineStatus } from "../
 import { ShelfPanels, UNDER, useShelf, useShelfLayout } from "../ui/shelf";
 import { panelThreads, useAmount, useSilenced } from "../ui/reddit-panel";
 import { useRedditPacer, useRedditTalk } from "../ui/reddit-pacer";
-import { Talk, type TalkLine } from "../ui/talk";
+import { TakeDown, Talk, type TalkLine } from "../ui/talk";
+import { useLobbyWatch, type FromLobby } from "../lobbies/watching";
 import { Here, lastHeard, type CouchDoor, type InIt } from "../ui/here";
 import { couchDoor } from "../ui/couch-door";
 import { JustYou } from "../ui/just-me";
@@ -273,7 +274,7 @@ const isYes = (x: unknown) => x === true;
 const WATCHING = { maxMs: Infinity };
 
 
-export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = false, onClose }: { show: ShowData; episode: number; planId: string | null; make?: boolean; onClose: () => void }) {
+export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = false, lobby = null, onClose }: { show: ShowData; episode: number; planId: string | null; make?: boolean; /** Come to from a lobby: the clock and everybody's comments, with nothing of a couch's (../lobbies/watching.tsx). */ lobby?: FromLobby | null; onClose: () => void }) {
   // What was in your hands when the phone closed the app in the middle, there again as it's opened on it (in-hand.ts): the line half typed, Score it's words, the
   // stages or a sheet open, a door's look.
   useHand();
@@ -287,7 +288,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const together = !!planId;
   // Just me (just-me.ts), by the couch's switch or at the door: open on no couch, so nobody's told and what's said, scored and answered in it is yours, as for
   // anybody on none. A night planned with the couch is with them, whatever this episode was before.
-  const just = useJustMe(episodeOf(seasonId, n)) && !together;
+  const just = (useJustMe(episodeOf(seasonId, n)) || !!lobby) && !together;
   const couchId = just ? null : theirs;
   const label = showLabel(show);
   const lockIn = useLockIn(header.seasonId);
@@ -326,7 +327,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   // The overview (docs/design-round/wa-overview-shape.md): the chosen chip, kept per season; the pinned overview and its people row,
   // measured for the split's stops; a door's look into the top (the part it opened, and a game's card to open there).
   // Bingo for everyone watching (the gallery pass, part 3): the episode's card, dealt when the watch along opens, no game to start.
-  const bingoQ = useEpisodeBingo(seasonId, couchId, n, show.ready);
+  const bingoQ = useEpisodeBingo(seasonId, couchId, n, show.ready && !lobby);
   const topRef = useRef<HTMLDivElement>(null);
   const overRef = useRef<HTMLDivElement>(null);
   const shelfRef = useRef<HTMLDivElement>(null);
@@ -419,6 +420,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const [histMark, setHistMark] = useState<{ upto: number; off: number } | null>(null);
   const histRead = useRedditHistory(seasonId, n, histMark?.upto ?? null, phase === "on" && !redditOff && redditAdded.ready, redditAdded.ids);
   const histFilling = !redditOff && !!histRead.data?.filling;
+  const fromLobby = useLobbyWatch(lobby, seasonId, n, phase);
   const held = useWakeLock(phase !== "start", WATCHING);
   // What's left of it on your clock: till then, the app opened again comes back to it (last-page.tsx).
   useWatching(phase === "on" ? now + Math.max(0, runtimeMs - pos) : null, `${header.show.name} · ${epName(show.words, n, "tag")}`);
@@ -650,6 +652,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   // Remember where you are, so closing and coming back carries on there: the clock itself (running, it runs on while you're away),
   // and, for the app's return bar (watch-return.tsx), that this one's going.
   const letGo = useRef(false);
+  const [lobbyId, lobbyOnly] = [lobby?.id ?? null, !!lobby?.only];
   const artUrl = header.show.artUrl;
   const showName = header.show.name;
   const tag = epName(show.words, n, "tag");
@@ -661,7 +664,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
       const c = clockRef.current;
       const t = Date.now();
       writeSaved(seasonId, n, { at: clockAt(c, t), mode, clock: c, ad: adRef.current, runtimeMs: runtimeRef.current, savedAt: t, lagMs: lagAt(lagRef.current, t) });
-      writeWatching({ seasonId, episode: n, planId, clock: c, ad: adRef.current, runtimeMs: runtimeRef.current, tag, show: { name: showName, artUrl }, savedAt: t, again });
+      writeWatching({ seasonId, episode: n, planId, clock: c, ad: adRef.current, runtimeMs: runtimeRef.current, tag, show: { name: showName, artUrl }, savedAt: t, again, ...(lobbyId ? { lobby: { id: lobbyId, only: lobbyOnly } } : {}) });
     };
     keep();
     const t = setInterval(keep, 10_000);
@@ -669,7 +672,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
       clearInterval(t);
       keep();
     };
-  }, [phase, mode, seasonId, n, clock, ad, lag, runtimeMs, planId, tag, showName, artUrl, again]);
+  }, [phase, mode, seasonId, n, clock, ad, lag, runtimeMs, planId, tag, showName, artUrl, again, lobbyId, lobbyOnly]);
 
   // Your clock, kept for the couch (who's on now): written whenever it starts, pauses, goes to an ad break or moves, a moment after
   // (so a few taps of +10s are one write). Alone, nothing's kept.
@@ -959,6 +962,18 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     setPhase("on");
     void load(clockAt(c, t), true);
   };
+
+  // Start's been pressed already, in a lobby (../lobbies/pick.tsx): the clock's running as this opens, from the top or from where it had got to.
+  const startsItself = !!lobby?.go && !back;
+  const startedItself = useRef(false);
+  useEffect(() => {
+    if (!startsItself || startedItself.current) return;
+    startedItself.current = true;
+    const was = saved && saved.at > 5000 ? carryClock(saved) : null;
+    if (was && clockAt(was, wallClock()) < (saved!.runtimeMs ?? 0)) carryOn(was, saved!.mode);
+    else start("stream", 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as it opens
+  }, [startsItself]);
 
   // Watching is starting (Round 2k's start sheet: "These lock when you start"): once the episode runs here, your moves for it close
   // in every game, on the server's lock, with the toast's Undo for a mis-tap. Whenever it runs: a Start before airtime (its clock
@@ -1717,6 +1732,8 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const redditTo = redditLive ? upTo : Math.min(upTo, placeOf(airAt + broadcastAt(pos, runtimeMs, copyMs) - REDDIT_DELAY) + 1000);
   const redditEnd = heldAt == null ? redditTo : Math.min(heldAt, redditTo);
   const reached = useRedditTalk({ came, before: redditOff ? null : histRead.data, placeOf, end: redditEnd, off: silenced, threads: (reddit?.threads ?? []).map((t) => t.id) });
+  // (Less whatever they've taken down.)
+  const redditSaid = fromLobby.hidden.size ? reached.said.filter((c) => !fromLobby.hidden.has(c.id)) : reached.said;
   const heldCount = heldAt == null ? 0 : allTalk.length - talk.length + (redditOff ? 0 : reached.count(heldAt, redditTo).n);
   // Opened, or your moment jumped (a seek; never a pause, which only stands still): the history for where you are now.
   const momentRef = useRef<(wall: number) => number>(() => 0);
@@ -1951,7 +1968,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   // The overview (wa-overview-shape.md): the shelf, pinned at the top's head while you watch; the deeper parts scroll under it once the
   // split's open.
   const overviewOn = phase === "on" && !preAir;
-  const settle = useShelfLayout({ top: topRef, pane: talkPane, over: overRef, panel: shelfRef, stop: sp.stop, nonce: sp.nonce, pad: 6, on: overviewOn });
+  const settle = useShelfLayout({ top: topRef, pane: talkPane, over: overRef, panel: shelfRef, stop: sp.stop, nonce: sp.nonce, pad: 6, on: overviewOn && !lobby });
   const yourCalls: YourCall[] = (calls?.calls ?? []).map((v) => ({ id: v.id, question: v.question, yours: v.yours, openness: v.openness, segmentName: v.segmentName, decision: v.decision ? { answer: v.decision.answer, covered: v.decision.covered } : null }));
   const callsDecided = yourCalls.filter((c) => c.yours && c.decision?.answer && !c.decision.covered);
   // A Bingo Night game already has the card on its own chip; otherwise the card is pinned last when the show has squares.
@@ -2112,6 +2129,8 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
       {/* The split (W1; the overview round, wa-overview-shape.md): on top the overview, pinned (Yours, then the cast rail), at its own
           height so the seam never cuts a row; the deeper parts (a waiting call, the games' cards, Tonight, the cast card) scroll under it
           once the split's open; the chat under the seam with about two thirds of the phone. */}
+      {/* (From a lobby there's none of it: the talk has the phone.) */}
+      {!(lobby && phase !== "start" && !preAir) && (
       <div
         ref={topRef}
         data-live-top
@@ -2168,10 +2187,11 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
           );
         })()}
       </div>
+      )}
 
       {phase === "on" && (
         <>
-          {overviewOn && (
+          {overviewOn && !lobby && (
             <Seam
               split={typeof sp.stop === "number" ? sp.stop : 0.3}
               onKeep={(v, px) => {
@@ -2191,6 +2211,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
               }}
             />
           )}
+          <TakeDown.Provider value={fromLobby.down}>
           <Talk
             pane={talkPane}
             list={talkList}
@@ -2214,7 +2235,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
             }
             lines={talk.map(asLine)}
             reddit={{
-              said: reached.said,
+              said: redditSaid,
               count: reached.count,
               end: redditEnd,
               threads: panelThreads(reddit?.threads ?? [], redditAdded.added, { behind: !redditLive, takeOut: redditAdded.takeOut }),
@@ -2222,9 +2243,9 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
               failed: redditRead.isError,
               momentOf: (place) => (liveOff != null ? place - liveOff : airAt + broadcastAt(place, runtimeMs, copyMs)),
               placeOf,
-              read: (win) => readReddit({ season: seasonId, n }, redditAdded.ids, win),
+              read: (win) => readReddit({ season: seasonId, n }, redditAdded.ids, win).then((cs) => cs.filter((c) => !fromLobby.hidden.has(c.id))),
             }}
-            finder={{
+            finder={lobby ? null : {
               subs: reddit?.subs ?? [],
               at: reddit?.airAt ?? null,
               couch: !!couchId,
@@ -2232,7 +2253,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
               look: (ask) => redditAdded.look(ask, redditLive ? null : airAt + broadcastAt(pos, runtimeMs, copyMs)),
               add: (t) => redditAdded.add(t.url),
             }}
-            left={
+            left={lobby ? fromLobby.left :
               <Here
                 on="show"
                 missed={(from, to) => {
@@ -2261,11 +2282,13 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
             empty={
               !histFilling && (
                 <li data-watch-chat-empty className="pb-1 text-detail leading-snug text-muted-foreground">
-                  {toYourself && theirs ? "What you say here stays yours." : couchId ? "What your friends say shows here as the episode reaches you." : "Say something: it's kept at its moment in the episode."}
+                  {lobby ? "Everybody’s comments land here, each at its moment." : toYourself && theirs ? "What you say here stays yours." : couchId ? "What your friends say shows here as the episode reaches you." : "Say something: it's kept at its moment in the episode."}
                 </li>
               )
             }
           />
+          </TakeDown.Provider>
+          {lobby && fromLobby.foot}
         </>
       )}
 
@@ -2307,10 +2330,10 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
       {/* The bar (W1): Score it at the thumb (the screen's one yellow), the chat's input with its emoji and GIFs, which give way to
           Send as you type, and the game button. A show with nothing to score has the chat's filter at its left, as on sports. The start and
           the end are panels of their own. */}
-      {phase === "on" && !preAir && <SipFoot place={sipPlace} at={pos} hidden={typing || stagesOpen} onUp={() => !sp.looking && shelf.open && closeShelf()} />}
+      {phase === "on" && !preAir && !lobby && <SipFoot place={sipPlace} at={pos} hidden={typing || stagesOpen} onUp={() => !sp.looking && shelf.open && closeShelf()} />}
       {/* One you're past, said to friends who may not be: the same warning its page gives. (That nobody hears you is said on the talk's edge.) */}
       {phase === "on" && !toYourself && info?.scope === "couch" && show.seenThrough != null && show.seenThrough > n && <WhoItReaches show={show} n={n} mark={show.seenThrough} className="relative z-20 flex-none border-t border-border bg-background px-4 pt-2" />}
-      {phase === "on" && (
+      {phase === "on" && !lobby && (
       <form
         data-toast-floor
         data-watch-bar
@@ -2461,15 +2484,16 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         }}
       />
 
-      {phase === "start" &&
+      {phase === "start" && !startsItself &&
         (together ? (
           <TogetherStart show={show} episode={n} night={night} tg={tg} me={me} onStart={startTogether} onClose={close} />
         ) : (
-          <StartPanel show={show} episode={n} saved={saved} runtimeMs={runtimeMs} onStart={start} onCarry={carryOn} onSetWhere={() => { start("stream", 0); setSheet("time"); }} onClose={close} ads={adsChoice} alone={door?.turn ? { just, choose: () => turnedBy(false) } : null} />
+          <StartPanel plain={!!lobby} show={show} episode={n} saved={saved} runtimeMs={runtimeMs} onStart={start} onCarry={carryOn} onSetWhere={() => { start("stream", 0); setSheet("time"); }} onClose={close} ads={adsChoice} alone={door?.turn ? { just, choose: () => turnedBy(false) } : null} />
         ))}
       {/* A game with no team of yours yet: asked for once, before the episode that would go by without one. */}
-      {phase === "start" && <TeamFirst show={show} n={n} />}
-      {phase === "end" && (
+      {phase === "start" && !lobby && <TeamFirst show={show} n={n} />}
+      {phase === "end" && lobby && fromLobby.over}
+      {phase === "end" && !lobby && (
         <EndPanel
           show={show}
           episode={n}
@@ -2591,7 +2615,7 @@ function OnItLine({ people, live }: { people: { userId: string; name: string; at
   );
 }
 
-function StartPanel({ show, episode: n, saved, runtimeMs, onStart, onCarry, onSetWhere, onClose, ads, alone }: { show: ShowData; episode: number; saved: Saved | null; runtimeMs: number; ads: React.ReactNode; /** Just me beside the ways in, where there's a couch to be told: chosen already, or to choose. */ alone: { just: boolean; choose: () => void } | null; onStart: (m: Mode, at: number, ad?: boolean, since?: number | null, lagMs?: number) => void; onCarry: (c: Clock, m: Mode) => void; onSetWhere: () => void; onClose: () => void }) {
+function StartPanel({ plain = false, show, episode: n, saved, runtimeMs, onStart, onCarry, onSetWhere, onClose, ads, alone }: { /** From a lobby: only its ways to start. */ plain?: boolean; show: ShowData; episode: number; saved: Saved | null; runtimeMs: number; ads: React.ReactNode; /** Just me beside the ways in, where there's a couch to be told: chosen already, or to choose. */ alone: { just: boolean; choose: () => void } | null; onStart: (m: Mode, at: number, ad?: boolean, since?: number | null, lagMs?: number) => void; onCarry: (c: Clock, m: Mode) => void; onSetWhere: () => void; onClose: () => void }) {
   const header = show.header!;
   const card = useWatchCard(header.seasonId, show.couch?.id ?? null, true, true);
   const c = card.data?.episode === n ? card.data : null;
@@ -2711,7 +2735,7 @@ function StartPanel({ show, episode: n, saved, runtimeMs, onStart, onCarry, onSe
             <>
               <BackChoices n={n} saved={resume} now={now} runtimeMs={runtimeMs} live={live} known={known} onCarry={onCarry} onStart={onStart} />
               {/* Left part way, and finished on the TV. (Its place is kept while it's on air: that's known a moment late.) */}
-              {!known || live ? seen.one && <div aria-hidden className="h-[62px]" /> : <SeenAlready show={show} n={n} seen={seen} />}
+              {!known || live ? seen.one && <div aria-hidden className="h-[62px]" /> : !plain && <SeenAlready show={show} n={n} seen={seen} />}
             </>
           ) : (
             <>
@@ -2726,7 +2750,7 @@ function StartPanel({ show, episode: n, saved, runtimeMs, onStart, onCarry, onSe
               <Btn tone={unmade.length ? "ink" : "must"} wide data-start={soon ? "soon" : live ? "join-live" : "stream"} onClick={go} disabled={noHour}>
                 {noHour ? "Start once it’s out" : soon && airAt != null ? `Start with your TV at ${hourOf(airAt)}` : live ? `Join live · ${minIn(live.at)}` : "Start with your TV"}
               </Btn>
-              {!soon && !live && <SeenAlready show={show} n={n} seen={seen} />}
+              {!soon && !live && !plain && <SeenAlready show={show} n={n} seen={seen} />}
               {/* The same row before airtime and after it: at 8:00 the button above stays where it was. */}
               <div className="mt-1 flex min-h-11 items-stretch">
                 {alone && !alone.just && (

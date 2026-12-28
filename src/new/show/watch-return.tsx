@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { clockAt, runtimeText, seenSince, type Clock } from "@/lib/game/watch-along";
+import { lobbyPaths } from "@/lib/lobbies";
 import { RESUME_REOPENED_KEY } from "@/lib/resume-page";
 import { useHome } from "../data";
 import { useNav } from "../nav";
@@ -33,6 +34,8 @@ export type WatchingNow = {
   show: { name: string; artUrl: string | null };
   /** When it was written (a paused one long left is let go). */
   savedAt: number;
+  /** Come to from a lobby: the way back in is by it too (../lobbies/watching.tsx). */
+  lobby?: { id: string; only: boolean };
   /** You'd seen the episode already when it began: put on again. (One written before this was kept doesn't say.) */
   again?: boolean;
 };
@@ -122,7 +125,9 @@ export function WatchReturn() {
   const v = useSyncExternalStore(subscribe, read, () => null);
   const params = useSearchParams();
   // Inside the watch along (or a sport's live view, the same page) there's nothing to return to.
-  const inside = params.get("page") === "watch";
+  // (Nor over a lobby, whose own buttons are where this would lie; the one it's of has the way back in as its yellow one.)
+  const path = usePathname();
+  const inside = params.get("page") === "watch" || /^\/lobbies\/(?!game\/|show\/[^/]+$)/.test(path);
   return v && !inside ? <Bar key={`${v.seasonId}:${v.episode}`} v={v} /> : null;
 }
 
@@ -167,7 +172,7 @@ function Bar({ v }: { v: WatchingNow }) {
       label={`Back to the watch along: ${v.show.name}, ${v.tag}, ${state ? `${state.toLowerCase()} at` : "at"} ${runtimeText(at)}`}
       onOpen={() => {
         carry = carryKey(v.seasonId, v.episode);
-        nav.push(paths.watch(v.seasonId, v.episode, v.planId));
+        nav.push(v.lobby ? lobbyPaths.watch(v.seasonId, v.episode, v.lobby.id, { go: true, only: v.lobby.only }) : paths.watch(v.seasonId, v.episode, v.planId));
       }}
       drop="Hide this"
       onDrop={() => writeWatching(null)}

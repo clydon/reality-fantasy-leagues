@@ -1,8 +1,9 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useCallback, useSyncExternalStore } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ONCE, type LobbyFace, type LobbyPage } from "@/lib/lobbies";
+import type { LobbyRead } from "@/lib/server/show-lobbies";
 
 // What the lobbies' pages ask for (docs/PLAN-lobbies.md, "How it's built"). The page comes with its first answer in it (lib/server/lobby-pages.ts), so nothing's waited for; these keep it so.
 
@@ -63,7 +64,7 @@ async function send<T>(url: string, body: object): Promise<T> {
   return is as T;
 }
 /** A seat: who they are if they're signed in, else by the name they've been dealt, on this phone. Tapped twice it's the one seat. */
-export const join = (season: string, episode: number, kind: string, anyway = false) => send<{ go: string }>(`${AT}/join`, { season, episode, kind, ...(anyway ? { anyway } : {}) });
+export const join = (season: string, episode: number, kind: string, anyway = false) => send<{ go: string; lobby: string }>(`${AT}/join`, { season, episode, kind, ...(anyway ? { anyway } : {}) });
 /** A private one made (`season`, `episode`, `kind`), or come into by its `letters`. */
 export const intoOwn = (ask: Record<string, unknown>) => send<{ go: string }>(`${AT}/private`, ask);
 /** Who this phone would be in a private one, till they give a name. */
@@ -71,3 +72,30 @@ export function useYou(letters: string, me: string | null): LobbyFace | null {
   const q = useQuery({ queryKey: ["lobbies", "you", letters, me], queryFn: () => ask<{ you: LobbyFace | null }>(`${AT}/private?letters=${letters}&once=${me}`), enabled: !!me, staleTime: Infinity, retry: 1 });
   return q.data?.you ?? null;
 }
+
+// ---------- one you're in ----------
+
+/** Everything about it, as the server has it: `first` came with the page. A private one's asked again now and then, since it's friends coming in that you're waiting for. */
+export function useLobby(id: string, first?: LobbyRead) {
+  return useQuery({ queryKey: ["lobbies", "one", id], queryFn: () => ask<LobbyRead>(`${AT}/${id}`), initialData: first, enabled: !!id, staleTime: EVERY, retry: 1, refetchInterval: (q) => (q.state.data?.private && !q.state.data.you.done ? EVERY : false) });
+}
+/** Something done in it: it answers the lobby as it now is, and that's what's on the page from then. */
+export function useAct(id: string) {
+  const qc = useQueryClient();
+  return useCallback(
+    async (body: { do: "pick" | "start" | "done" | "say" | "out" | "leave" } & Record<string, unknown>): Promise<LobbyRead> => {
+      const is = await send<LobbyRead>(`${AT}/${id}`, body);
+      if (is.id) qc.setQueryData(["lobbies", "one", id], is);
+      return is;
+    },
+    [id, qc]
+  );
+}
+/** In its watch along just now: said every half minute while it's open, and it answers how many are. */
+export const hereIn = (id: string) => send<{ here: number }>(`${AT}/${id}`, { do: "here" });
+/** It's over, for whoever was only watching: there's nothing to answer with. */
+export const finished = (id: string) => send<unknown>(`${AT}/${id}`, { do: "done" });
+/** One of Reddit's lines taken down: off this phone at once, whatever's decided for everybody else. */
+export const takeDown = (season: string, episode: number, line: string) => send<{ everybody: boolean }>(`${AT}/lines`, { season, episode, line });
+export const hiddenLines = (season: string, episode: number) => ask<{ hidden: string[] }>(`${AT}/lines?season=${season}&episode=${episode}`);
+export const keepScore = (username: string, password: string) => send<{ username: string }>(`${AT}/keep`, { username, password });

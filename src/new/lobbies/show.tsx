@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronRight } from "lucide-react";
-import { beforeYou, howMany, inOrder, lobbyPaths, seasonLine, type LobbyEpisode, type LobbyPage, type LobbyTile } from "@/lib/lobbies";
+import { beforeYou, howMany, inOrder, lobbyPaths, nameSaid, seasonLine, type LobbyEpisode, type LobbyPage, type LobbyTile } from "@/lib/lobbies";
 import { RedditMark } from "@/play/room/foot";
 import type { CoverWorld } from "../covers/cast";
 import { Cover } from "../covers/cover";
@@ -107,10 +107,10 @@ function Along({ t, episode, href, quiet }: { t: LobbyTile; episode: LobbyEpisod
   );
 }
 /** Into Start a game: everything there is. */
-export const YourRules = ({ me }: { me: LobbyMe | null }) => (
-  <a data-lobby="own" href={me ? paths.games : paths.start(1)} className="nd-press relative mx-4 mt-[18px] flex h-24 items-center justify-between overflow-hidden rounded-[4px] bg-[#1b2233] px-3.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground">
+export const YourRules = ({ me, kinds = ["fantasy", "bank", "pool", "see"] }: { me: LobbyMe | null; kinds?: string[] }) => (
+  <a data-lobby="own" href={me && !me.guest ? paths.games : paths.start(1)} className="nd-press relative mx-4 mt-[18px] flex h-24 items-center justify-between overflow-hidden rounded-[4px] bg-[#1b2233] px-3.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground">
     <span aria-hidden className="absolute inset-y-0 right-0 grid w-[46%] grid-cols-2 opacity-55 [mask-image:linear-gradient(90deg,transparent,#000_45%)]">
-      {["fantasy", "bank", "pool", "see"].map((k) => (
+      {kinds.map((k) => (
         <span key={k} className="relative block h-12 overflow-hidden">
           <span className="absolute left-0 top-0 block w-full" style={{ height: 48 / 0.55, zoom: 0.55 }}>
             <Cover kind={k} n={k === "bank" ? 100 : undefined} />
@@ -123,11 +123,34 @@ export const YourRules = ({ me }: { me: LobbyMe | null }) => (
         Your own rules
       </b>
       <span className="mt-1.5 block text-body font-bold leading-tight">Thousands of games.</span>
-      {!me && <span className="mt-0.5 block text-body-small font-semibold text-foreground/85">Free account</span>}
+      {(!me || me.guest) && <span className="mt-0.5 block text-body-small font-semibold text-foreground/85">Free account</span>}
     </span>
     <ChevronRight className="relative size-7 flex-none" strokeWidth={2.75} aria-hidden />
   </a>
 );
+
+/** What isn't open yet, all of it in one quiet place under everything that is (the owner, 2026-12-28: a page mostly of closed rows read as a closed page). */
+function Coming({ of, hrefOf }: { of: LobbyTile[]; hrefOf: (t: LobbyTile) => string }) {
+  return (
+    <section data-coming={of.length} className="mx-4 mt-2 rounded-[4px] bg-[#131824] px-3.5 pb-3 pt-3.5">
+      <h2 className="text-body-small font-bold text-foreground/85">Opening next week</h2>
+      <ul className="mt-2 grid grid-cols-2 gap-x-3">
+        {of.map((t) => (
+          <li key={t.kind}>
+            <NavLink data-lobby={t.kind} data-soon href={hrefOf(t)} className="nd-press flex h-12 items-center gap-2.5 text-body-small font-bold leading-tight text-foreground/85 focus-visible:outline-2 focus-visible:outline-foreground">
+              <span aria-hidden className="relative block h-9 w-14 flex-none overflow-hidden rounded-[3px] opacity-70">
+                <span className="absolute left-0 top-0 block w-full" style={{ height: 36 / 0.4, zoom: 0.4 }}>
+                  <Cover kind={t.kind} n={t.kind === "bank" ? 500 : undefined} />
+                </span>
+              </span>
+              {nameSaid(t)}
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 export function ShowLobbies({ first, cast, me, friends }: { first: LobbyPage; cast: Cast; me: LobbyMe | null; /** They came to make one of their own. */ friends: boolean; }) {
   const router = useRouter();
@@ -146,13 +169,14 @@ export function ShowLobbies({ first, cast, me, friends }: { first: LobbyPage; ca
   const of = (g: LobbyTile["group"]) => data.lobbies.filter((t) => t.group === g);
   const watch = of("watch")[0];
   const [night, season] = [inOrder(of("episode").filter((t) => !friends || t.open === true), (t) => (t.open === true ? t.kind : "")), of("season")];
+  const coming = [...night, ...season].filter((t) => t.open !== true);
   const closing = night.find((t) => t.closes)?.closes ?? null;
   const by = useWhen(closing);
   return (
     <CoverProvider value={world}>
       <main data-lobbies={s.id} className="pb-10">
         <Banner art={s.backdropUrl ?? s.artUrl} h={176}>
-          <LobbyTop up={me ? paths.games : lobbyPaths.front} me={me} />
+          <LobbyTop up={me && !me.guest ? paths.games : lobbyPaths.front} me={me} />
           <h1 className="absolute inset-x-4 bottom-0">
             <FitLine sizes={[62, 56, 50, 46, 42]} two leading={0.88} className="type-title !leading-[.88]">
               {seasonLine(s)}
@@ -162,28 +186,29 @@ export function ShowLobbies({ first, cast, me, friends }: { first: LobbyPage; ca
         {first.episodes.length > 1 && <Episodes all={first.episodes} on={ep} word={s.words.episode} onPick={pick} />}
         {friends && <p className="mt-4 px-4 text-body font-bold">Pick a game, then send your friends the link.</p>}
         {watch && !friends && <Along t={watch} episode={episode} href={lobbyPaths.door(s.id, "watch", at)} quiet={quiet} />}
-        {night.length > 0 && (
+        {night.some((t) => t.open === true) && (
           <>
             <Head>{`This ${s.words.episode}`}</Head>
             <div className="grid gap-2 px-4">
-              {night.map((t) => (
+              {night.filter((t) => t.open === true).map((t) => (
                 <LobbyRow key={t.kind} t={t} own={friends} href={t.yours && !friends ? lobbyPaths.mine(t.yours) : lobbyPaths.door(s.id, t.kind, at)} quiet={quiet} />
               ))}
             </div>
             {by && <p className="mt-2.5 px-4 text-body-small font-semibold text-foreground/85">{`Get your picks in ${until(by)}.`}</p>}
           </>
         )}
-        {season.length > 0 && !friends && (
+        {season.some((t) => t.open === true) && !friends && (
           <>
-            <Head right={me ? undefined : "Free account"}>All season</Head>
+            <Head right={me && !me.guest ? undefined : "Free account"}>All season</Head>
             <div className="grid gap-2 px-4">
-              {season.map((t) => (
+              {season.filter((t) => t.open === true).map((t) => (
                 <LobbyRow key={t.kind} t={t} href={lobbyPaths.door(s.id, t.kind, at)} quiet={quiet} />
               ))}
             </div>
           </>
         )}
         <YourRules me={me} />
+        {coming.length > 0 && !friends && <Coming of={coming} hrefOf={(t) => lobbyPaths.door(s.id, t.kind, at)} />}
       </main>
     </CoverProvider>
   );

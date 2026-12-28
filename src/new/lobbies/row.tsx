@@ -3,7 +3,8 @@
 // How a lobby's drawn wherever there are several to choose from (docs/PLAN-lobbies.md; the user, 2026-12-28, turned down faces, "5/10" and "5 players", and wants nothing over a game's picture): a row, its cover going
 // into it, its name, what you do in it in a few words, and what a tap does with how many it's with. ALL OF THAT IS THIS ONE FILE, so another way of drawing one (tiles, offered beside it) is a change here and to the
 // front page's own `rowOf` (lib/server/front-wall.ts), and nowhere else.
-import { howMany, inFew, others, type LobbyTile } from "@/lib/lobbies";
+import type { ReactNode } from "react";
+import { howMany, inFew, nameSaid, others, type LobbyTile } from "@/lib/lobbies";
 import { NavLink } from "../nav";
 import { Cover } from "../covers/cover";
 import { FitLine } from "../ui/fit-line";
@@ -11,7 +12,7 @@ import { FitLine } from "../ui/fit-line";
 /** How much of a row its cover has: less on the narrowest phones, so its name's whole. */
 const ART = "w-[120px] max-[379px]:w-[96px] max-[339px]:w-[78px]";
 /** `quiet`: how many isn't known yet for the episode that's just been picked. */
-export function LobbyRow({ t, href, onSoon, own = false, lead = false, quiet = false }: { t: LobbyTile; href: string; /** One that isn't open and has no page of its own to say so on. */ onSoon?: () => void; /** They're choosing one to play with friends: nobody's in it yet. */ own?: boolean; /** The first of all, and larger. */ lead?: boolean; quiet?: boolean }) {
+export function LobbyRow({ t, href, own = false, lead = false, quiet = false, cover, sub }: { /** Said under its name in place of what you do: where rows are on different shows, which. */ sub?: string; /** Its picture, where the kind's own would have nobody in it. */ cover?: ReactNode; t: LobbyTile; href: string; /** They're choosing one to play with friends: nobody's in it yet. */ own?: boolean; /** The first of all, and larger. */ lead?: boolean; quiet?: boolean }) {
   const soon = t.open !== true;
   const n = own ? 0 : howMany(t);
   const h = lead ? 104 : 84;
@@ -19,17 +20,17 @@ export function LobbyRow({ t, href, onSoon, own = false, lead = false, quiet = f
     <>
       <span className={`absolute inset-y-0 left-0 block overflow-hidden [mask-image:linear-gradient(90deg,#000_84%,transparent)] ${ART} ${soon ? "opacity-35" : ""}`}>
         <span className="absolute left-0 top-0 block w-full" style={{ height: h / 0.8, zoom: 0.8 }}>
-          <Cover kind={t.kind} n={t.kind === "bank" ? 500 : undefined} />
+          {cover ?? <Cover kind={t.kind} n={t.kind === "bank" ? 500 : undefined} />}
         </span>
       </span>
       <span className={`${ART} mr-1.5 flex-none`} />
       <span className="relative min-w-0 flex-1 pr-1.5">
         <span className="block min-w-0 overflow-visible">
           <FitLine sizes={lead ? [28, 26, 24, 22, 20] : [20, 19, 18, 17, 16, 15]} two className={`type-title !leading-none ${soon ? "text-foreground/80" : ""}`} style={{ wordSpacing: ".08em", letterSpacing: 0 }}>
-            {t.name}
+            {nameSaid(t)}
           </FitLine>
         </span>
-        <span className="mt-1.5 block text-balance text-detail font-medium leading-tight text-foreground/80">{inFew(t)}</span>
+        <span className="mt-1.5 block text-balance text-detail font-medium leading-tight text-foreground/80">{sub ?? inFew(t)}</span>
       </span>
       {soon ? (
         <span className="relative mr-3 flex-none text-right text-detail font-bold leading-tight">
@@ -54,12 +55,6 @@ export function LobbyRow({ t, href, onSoon, own = false, lead = false, quiet = f
     </>
   );
   const look = "nd-press relative flex w-full items-center overflow-hidden rounded-[4px] bg-[#1b2233] text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground";
-  if (onSoon && soon)
-    return (
-      <button type="button" data-lobby={t.kind} data-soon onClick={onSoon} className={look} style={{ height: h }}>
-        {inside}
-      </button>
-    );
   // (A room's page is /play's own file: a whole load.)
   return t.go ? (
     <a data-lobby={t.kind} href={href} className={look} style={{ height: h }}>

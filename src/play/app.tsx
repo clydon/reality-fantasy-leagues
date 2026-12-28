@@ -26,6 +26,7 @@ import { nobodyYet, WhoGoes, type Into } from "./who";
 import { Bar } from "./parts";
 import { MeContext } from "./pet";
 import { LEAGUE } from "./sports";
+import { askAlong } from "./room/asked";
 import { faceOf, openRoom, tidy, type FoundOpen, type Lobbies } from "./room/link";
 import { useGame } from "./use-game";
 
@@ -138,8 +139,9 @@ const wayIn = () => /^#(bots|start)$/.exec(location.hash)?.[1] ?? null;
 /** Where somebody is with rooms: at the door, starting one, or in one. */
 type Where = { at: "door"; /** The room just left. */ left?: string } | { at: "start" } | { at: "room"; code: string } | { at: "lobby"; event: string; /** By its letters: that very one, and what they found. */ letters?: string; found?: FoundOpen } | { /** A room of their own for one game. */ at: "this"; event: string };
 const whereIn = (): Where => ((s) => (s?.room ? { at: "room", code: s.room } : s?.start ? { at: "start" } : s?.letters && s.event ? { at: "lobby", event: s.event, letters: s.letters } : lobbyIn() ? { at: "lobby", event: lobbyIn()! } : thisIn() ? { at: "this", event: thisIn()! } : { at: "door" }))(history.state as { room?: string; start?: boolean; letters?: string; event?: string } | null);
-/** A game's public lobby, in the address: /play#join-401873137 is straight into it, and a reload's the same seat. */
-const lobbyIn = () => /^#join-(\d{6,12})$/.exec(location.hash)?.[1] ?? null;
+/** A game's public lobby, in the address: /play#join-401873137 is straight into it, and a reload's the same seat. With one of what's played beside the calls after it (#join-401873137-squares: the app's
+ *  lobbies page), that one's open as they get in. */
+const lobbyIn = () => ((x) => (x?.[2] && askAlong(x[2]), x?.[1] ?? null))(/^#join-(\d{6,12})(?:-(\w+))?$/.exec(location.hash));
 /** Whether this phone has a place in the one they're on their way to. */
 const placeIn = (to: { event: string; letters?: string }) => !!(to.letters ? lobbyWith(to.letters, Date.now()) : lobbyFor(to.event, Date.now()));
 /** A private room for one game, in the address: /play#start-401873137 is back in the one this phone has open for it, or a new one (room/start-this.tsx). */

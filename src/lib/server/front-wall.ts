@@ -1,5 +1,5 @@
 import type { LobbyMatch } from "@/lib/lobbies";
-import { howMany, inFew, lobbyPaths, matchLine, others, seasonLine } from "@/lib/lobbies";
+import { howMany, inFew, lobbyPaths, matchLine, nameSaid, others, seasonLine } from "@/lib/lobbies";
 import { sidesOf, teamLook } from "@/lib/team-look/colours";
 import { lettersSvg, markSvg, splitOf, sportOf } from "@/lib/team-look/draw";
 import { wallNow, type Wall, type WallPoster } from "./lobby-pages";
@@ -36,8 +36,10 @@ type Cast = { name: string; photo: string | null }[];
 const NOBODY = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4.6"/><path d="M3 24c0-6 4-9.500 9-9.500s9 3.500 9 9.500z"/></svg>';
 const face = (cast: Cast, i: number, at: string, more = "", cls = "") => `<span class="${cls}">${cast[i]?.photo ? `<img src="${e(placed(cast[i].photo!, at))}" alt="" loading="lazy" decoding="async">` : NOBODY}${more}</span>`;
 /** The game as the thing you'd do in it, as Start a game draws it (src/new/covers), small. Nobody on it is said to have gone: whoever's grey is nobody. */
-function cover(kind: string, cast: Cast, at: string): string {
+function cover(kind: string, cast: Cast, at: string, art: string | null): string {
   if (kind === "s-live") return '<b class="num l-q">?</b>';
+  // Whose people can't be drawn on this page has its own picture there, and never a row of grey ones.
+  if (cast.filter((c) => c.photo).length < (kind === "few" ? 3 : 2) && mayAsk(art)) return `<img src="${e(placed(art!, at))}" alt="" decoding="async">${kind === "see" ? '<b class="num on l-yes">YES</b><b class="num l-no">NO</b>' : ""}`;
   if (kind === "pot") return `${face(cast, 0, at)}${face([], 0, at, "", "l-out")}${face(cast, 1, at)}`;
   if (kind === "see") return `${face(cast, 0, at, '<b class="num on">YES</b>')}${face(cast, 1, at, '<b class="num">NO</b>')}`;
   if (kind === "watch") return '<svg class="l-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>';
@@ -51,14 +53,14 @@ function rowOf(t: Wall["tiles"][number], at: string): string {
   const href = lobby.go ?? ("show" in t ? lobbyPaths.door(t.show.season.id, lobby.kind, { episode: t.show.episode }) : "#");
   const fields = "match" in t ? ((k) => ` style="background:${splitOf(...sidesOf(k(t.match.away), k(t.match.home)), 2)}"`)((x: LobbyMatch["away"]) => teamLook({ abbr: x.abbr, color: x.color, alt: x.alt })) : "";
   const say = lobby.watch ? `<small>${n ? "<i></i>Watch" : "Watch"}</small>${n ? `<span><b class="num">${n}</b> watching</span>` : ""}` : n ? `<small>Join</small><span><b class="num">${n.toLocaleString("en-US")}</b> ${others(n)}</span>` : "<span>Join</span>";
-  return `<a class="l-row" data-k="${"match" in t ? "sport" : "show"}" data-kind="${lobby.kind}" href="${href}" aria-label="${e(`${lobby.name}, ${on}. ${inFew(lobby)}`)}"><span class="l-cover l-${lobby.kind}"${fields}>${cover(lobby.kind, "cast" in t ? t.cast : [], at)}</span><span class="l-says"><b class="cap">${e(lobby.name)}</b><span>${e(on)}</span></span><span class="l-join">${say}</span></a>`;
+  return `<a class="l-row" data-k="${"match" in t ? "sport" : "show"}" data-kind="${lobby.kind}" href="${href}" aria-label="${e(`${nameSaid(lobby)}, ${on}. ${inFew(lobby)}`)}"><span class="l-cover l-${lobby.kind}"${fields}>${cover(lobby.kind, "cast" in t ? t.cast : [], at, "art" in t ? t.art : null)}</span><span class="l-says"><b class="cap">${e(nameSaid(lobby))}</b><span>${e(on)}</span></span><span class="l-join">${say}</span></a>`;
 }
 /** Where the yellow button goes, and what it says of it: a football game's lobby that's on, or tonight's; else the first of the open ones. */
 function joining(w: Wall): { href: string; line: string } {
   const game = w.tiles.find((t) => "match" in t);
   if (game && "match" in game) return { href: game.lobby.go!, line: `${matchLine(game.match)}, ${game.match.state === "in" ? "on now" : game.match.at ? said(game.match.at).split(" ")[0].toLowerCase() : "today"}` };
   const first = w.tiles.find((t) => "show" in t);
-  return first && "show" in first ? { href: lobbyPaths.door(first.show.season.id, first.show.lobby.kind, { episode: first.show.episode }), line: `${first.show.lobby.name}, ${seasonLine(first.show.season)}` } : { href: "/play", line: "Football, no account needed" };
+  return first && "show" in first ? { href: lobbyPaths.door(first.show.season.id, first.show.lobby.kind, { episode: first.show.episode }), line: `${nameSaid(first.show.lobby)}, ${seasonLine(first.show.season)}` } : { href: "/play", line: "Football, no account needed" };
 }
 
 /** The new front page with today's wall in it. `at`: where its own pictures are, which the page says. With nothing to be read (the database away), what it opens on is what's always so: the box, the two buttons and the rest of the page. */

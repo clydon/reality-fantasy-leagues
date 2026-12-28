@@ -74,6 +74,7 @@ document.body.append(sheet);
 const behind = [$("#page"), $(".k-top")];
 const plain = (s) => s.toLowerCase().normalize("NFD").replace(/[^a-z0-9 ]/g, "").replace(/^the /, "").trim();
 let friends = false;
+let coded = false;
 let from = null;
 /** With friends, everything there leads to a lobby of their own. */
 const theirs = (href) => (friends ? `${href}${href.includes("?") ? "&" : "?"}with=friends` : href);
@@ -84,7 +85,7 @@ function look() {
     p.hidden = !!t && !plain(p.dataset.name).includes(t);
     if (!p.hidden) n++;
   });
-  const code = codeOf(input.value, { known: n > 0, rooms: ROOMS });
+  const code = codeOf(input.value, { known: n > 0, asked: coded, rooms: ROOMS });
   const door = $(".l-code", sheet);
   door.hidden = !code?.first;
   if (code?.first) [door.textContent, door.href] = [`Join your friend’s, ${code.code}`, doorOf(code).replace("https://gameyourshow.com", "")];
@@ -92,9 +93,11 @@ function look() {
   none.hidden = n > 0 || !!code?.first;
   $("b", none).textContent = `“${input.value.trim()}” isn’t here yet`;
 }
-function open(withFriends, by) {
-  [friends, from] = [withFriends, by];
-  $("#l-what").textContent = friends ? "What will you watch?" : "What are you watching?";
+function open(what, by) {
+  [friends, coded, from] = [what === "friends", what === "code", by];
+  $("#l-what").textContent = friends ? "What will you watch?" : coded ? "Got a code?" : "What are you watching?";
+  input.placeholder = coded ? "Your friend’s letters" : "A show, a game or a code";
+  input.autocapitalize = coded ? "characters" : "words";
   $(".l-sheet-say", sheet).hidden = !friends;
   grid.replaceChildren(...$$(".l-posters .l-poster", hero).map((p) => {
     const x = p.cloneNode(true);
@@ -133,5 +136,6 @@ $(".l-find", sheet).addEventListener("submit", (e) => {
   if (input.value.trim() && one.length === 1) location.href = one[0].href;
   else input.blur();
 });
-$("[data-find]", hero).addEventListener("click", (e) => open(false, e.currentTarget));
-$('[data-way="make"]', hero).addEventListener("click", (e) => (e.preventDefault(), open(true, e.currentTarget)));
+$("[data-find]", hero).addEventListener("click", (e) => open("find", e.currentTarget));
+$('[data-way="make"]', hero).addEventListener("click", (e) => (e.preventDefault(), open("friends", e.currentTarget)));
+$("[data-code]", hero).addEventListener("click", (e) => open("code", e.currentTarget));

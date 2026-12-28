@@ -1,10 +1,11 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useWatchCard } from "../data";
 import { later, type Wait } from "../later";
+import { backToLobby, type FromLobby } from "../lobbies/watching";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
@@ -47,11 +48,15 @@ const noop = () => () => {};
 
 /** The watch along, over the show space while `?page=watch` (mounted in its frame). */
 export function WatchAlongPage({ show }: { show: ShowData }) {
-  const page = usePushedPage("watch", ["ep", "plan", "make"]);
+  const page = usePushedPage("watch", ["ep", "plan", "make", "lobby", "only", "go"]);
   const params = useSearchParams();
+  const nav = useNav();
   const asked = Number(params.get("ep")) || null;
   const plan = (asked && params.get("plan")) || null;
   const seasonId = show.header?.seasonId ?? null;
+  // Come to from a lobby (../lobbies/watching.tsx): that's where it goes back to, and never to the show's own pages under it.
+  const from = params.get("lobby");
+  const lobby = useMemo<FromLobby | null>(() => (from ? { id: from, only: params.get("only") === "1", go: params.get("go") === "1" } : null), [from, params]);
   const couchId = show.couch?.id ?? null;
   const card = useWatchCard(seasonId, couchId, page.open && !asked);
   const mounted = useSyncExternalStore(noop, () => true, () => false);
@@ -67,7 +72,7 @@ export function WatchAlongPage({ show }: { show: ShowData }) {
       <SportLiveForEpisode seasonId={show.header.seasonId} episode={episode} onClose={page.close} />
     ) : episode ? (
       <LookProvider look={look}>
-        <WatchAlong key={`${seasonId}:${episode}:${plan ?? ""}`} show={show} episode={episode} planId={plan} make={params.get("make") === "1"} onClose={page.close} />
+        <WatchAlong key={`${seasonId}:${episode}:${plan ?? ""}`} show={show} episode={episode} planId={plan} make={params.get("make") === "1"} lobby={lobby} onClose={lobby && seasonId ? () => nav.replace(backToLobby(lobby, seasonId, episode)) : page.close} />
       </LookProvider>
     ) : (
       <Layer>

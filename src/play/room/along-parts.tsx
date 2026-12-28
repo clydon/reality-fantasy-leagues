@@ -2,7 +2,7 @@
 
 // Playing along, drawn (docs/PLAN-guests.md, "Playing along"; src/new/dev/board-lab/public-lobby.tsx, `PickFew`, `Play along`): a row of small games before
 // the kickoff, each opening on what there is to pick, and after it how each of yours is going. What they come to is along.ts's.
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import type { Along, Picks } from "../../../rooms/src/protocol";
 import type { Side } from "../../new/sports/live-strip";
@@ -19,6 +19,7 @@ import { LEAGUE } from "../sports";
 import { ChartButton, LastFive, nth } from "./numbers-parts";
 import type { Numbers } from "./numbers";
 import { numbersOf, WHAT, type Came, type Man } from "./along";
+import { askedAlong } from "./asked";
 
 const lastOf = (name: string) => surname(name.replace(/\s+(jr\.?|sr\.?|ii|iii|iv|v)$/i, ""));
 /** What you've picked is white, as whatever you've chosen is; green's kept for what came true (the trivia's right answer over these wears it too). */
@@ -123,6 +124,13 @@ function Tile({ g, p, onOpen, wide = false }: { g: Along; p: Playable; onOpen: (
 export function AlongRow({ p }: { p: Playable }) {
   const [open, setOpen] = useState<Along | null>(null);
   const all = there(p.men, p.facts);
+  const ready = all.join();
+  // (Who there is to pick from comes a moment after the room does.)
+  useEffect(() => {
+    const g = askedAlong(ready.split(",") as Along[]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- what the address asked for, once it's there to open
+    if (g) setOpen(g);
+  }, [ready]);
   if (!all.length) return null;
   return (
     <section data-along={all.length} className="mt-3">

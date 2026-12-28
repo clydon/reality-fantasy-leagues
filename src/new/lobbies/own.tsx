@@ -4,7 +4,7 @@
 // the link opens (gameyourshow.com/KSRM); `SendLink` is what's at its foot once you're in (in.tsx). Friends go by the name each gives, since they know each other: a stranger in a public one never does.
 import { useMemo, useState } from "react";
 import { Lock, Send } from "lucide-react";
-import { lobbyPaths, seasonLine, type LobbyFace } from "@/lib/lobbies";
+import { lineSaid, lobbyPaths, nameSaid, seasonLine, type LobbyFace } from "@/lib/lobbies";
 import type { LobbyDoor as Found } from "@/lib/server/show-lobbies";
 import type { Me } from "@/play/keep";
 import { MeRow } from "@/play/me";
@@ -40,7 +40,8 @@ function Enter({ me, dealt, ask, children, line }: { me: LobbyMe | null; dealt: 
     setGoing(true);
     try {
       // (A whole load: who's signed in is new. In this page's place, so Back is where they came from.)
-      location.replace((await intoOwn({ ...ask, ...(known || !as ? {} : { name: as.name.trim(), face: as.face, colour: as.colour }), ...(no?.why === "ahead" ? { anyway: true } : {}) })).go);
+      location.replace((await intoOwn({ ...ask, // (Tapped before who they'd be has come, the name they gave still goes with it.)
+        ...(known ? {} : !as ? (early.trim() ? { name: early.trim() } : {}) : { name: as.name.trim(), face: as.face, colour: as.colour }), ...(no?.why === "ahead" ? { anyway: true } : {}) })).go);
     } catch (e) {
       const x = e as No;
       setGoing(false);
@@ -98,7 +99,7 @@ export function FriendsDoor({ found: f, cast, me }: { found: Found; cast: Cast; 
       <main data-friends-door={f.door} className="relative flex min-h-[100svh] flex-col overflow-x-clip">
         <DoorArt s={f.season} kind={f.kind} />
         <LobbyTop up={lobbyPaths.show(f.season.id, { episode: f.episode.n })} me={me} right={isPrivate} />
-        <DoorName name={f.name} on={`${f.host ? `${f.host.name}’s lobby. ` : ""}${seasonLine(f.season)}, ${f.season.words.episode} ${f.episode.n}`} line={`${f.line.replace(/\.$/, "")}.`} />
+        <DoorName name={nameSaid(f)} on={`${f.host ? `${f.host.name}’s lobby. ` : ""}${seasonLine(f.season)}, ${f.season.words.episode} ${f.episode.n}`} line={`${lineSaid(f.line)}.`} />
         <ul aria-label="Who’s in it" className="relative mt-5 grid grid-cols-5 gap-y-2 px-3">
           {f.who.map((w, i) => (
             <Seat key={i} who={w} name={w.name} />

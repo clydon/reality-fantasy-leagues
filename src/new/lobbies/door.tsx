@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { Link2, Plus } from "lucide-react";
 import { splitFrame } from "@/lib/art-frame";
 import { BOT_FACE } from "@/lib/faces";
-import { lobbyPaths, seasonLine, type LobbyFace, type LobbyPage } from "@/lib/lobbies";
+import { lineSaid, lobbyPaths, nameSaid, seasonLine, type LobbyFace, type LobbyPage, type LobbyScoring } from "@/lib/lobbies";
 import { COMPUTERS } from "@/play/computers";
 import { Face } from "@/play/pet";
 import { Cover } from "../covers/cover";
@@ -17,6 +17,7 @@ import { goTo } from "../nav";
 import { FitLine } from "../ui/fit-line";
 import { toast } from "../ui/toast";
 import { LobbyTop, MyFace, Quiet, Yellow, type LobbyMe } from "./parts";
+import { HowYouScore } from "./scoring";
 import { isPrivate, MakeOwn } from "./own";
 import { join, useLobbies } from "./read";
 import { worldOf, type Cast } from "./show";
@@ -33,7 +34,7 @@ export function Seat({ who, name, you, plus = false, me }: { who?: { face: strin
       <span className={`relative block rounded-[3px] ${you ? "outline-[3px] outline-offset-[3px] outline-foreground" : ""}`}>
         {you && me ? <MyFace me={me} size={60} /> : who ? <Face face={who.face} colour={who.colour} size={60} /> : <span className="grid size-[60px] place-items-center rounded-[3px] bg-foreground/[.09] text-foreground/75">{plus && <Plus className="size-6" aria-hidden />}</span>}
       </span>
-      <b className={`block h-4 w-full px-1 text-center leading-none ${you ? "font-extrabold" : "font-semibold text-foreground/85"}`}>{name && <FitLine sizes={[13, 12, 11, 10]}>{name}</FitLine>}</b>
+      {name && <b className={`block h-4 w-full px-1 text-center leading-none ${you ? "font-extrabold" : "font-semibold text-foreground/85"}`}><FitLine sizes={[13, 12, 11, 10]}>{name}</FitLine></b>}
     </li>
   );
 }
@@ -56,9 +57,9 @@ export function DoorArt({ s, kind }: { s: Pick<LobbyPage["season"], "artUrl" | "
     </>
   );
 }
-export function DoorName({ head, name, on, line }: { head?: RefObject<HTMLHeadingElement | null>; name: string; on: string; line: string }) {
+export function DoorName({ head, name, on, line, near = false }: { /** There's more under it than on most: it stands higher. */ near?: boolean; head?: RefObject<HTMLHeadingElement | null>; name: string; on: string; line: string }) {
   return (
-    <div className="relative mt-[84px] px-4">
+    <div className={`relative px-4 ${near ? "mt-[52px]" : "mt-[84px]"}`}>
       <h1 ref={head} tabIndex={-1} className="flex min-h-[72px] items-end outline-none">
         <FitLine sizes={name.length > 15 ? [60, 56, 52, 48, 44, 40] : [76, 68, 60, 54, 48, 42]} two leading={0.86} className="type-title !leading-[.86]">
           {/* Three words are two lines and never three. */}
@@ -71,7 +72,7 @@ export function DoorName({ head, name, on, line }: { head?: RefObject<HTMLHeadin
   );
 }
 
-export function LobbyDoor({ first, kind, cast, me, friends }: { first: LobbyPage; kind: string; cast: Cast; me: LobbyMe | null; friends: boolean }) {
+export function LobbyDoor({ first, kind, cast, me, friends, scoring }: { /** Where it's played for fantasy points: how they're made. */ scoring: LobbyScoring | null; first: LobbyPage; kind: string; cast: Cast; me: LobbyMe | null; friends: boolean }) {
   const router = useRouter();
   const ep = first.episode.n;
   const { data = first } = useLobbies(first.season.id, ep, first);
@@ -102,7 +103,8 @@ export function LobbyDoor({ first, kind, cast, me, friends }: { first: LobbyPage
     try {
       // (A whole load: somebody with no account's signed in by the answer, which every page reads as it's made.)
       // In the door's place, so Back from it is the list they came from.
-      location.replace((await join(s.id, ep, t.kind, !!ahead)).go);
+      const is = await join(s.id, ep, t.kind, !!ahead);
+      location.replace(watch ? lobbyPaths.watch(s.id, ep, is.lobby, { only: true }) : is.go);
     } catch (e) {
       const x = e as Error & { why?: string; may?: boolean };
       setGoing(false);
@@ -110,7 +112,7 @@ export function LobbyDoor({ first, kind, cast, me, friends }: { first: LobbyPage
       else toast(x.message, { quiet: true });
     }
   };
-  const line = watch ? "Just the show, and what everybody said." : `${t.line.replace(/\.$/, "")}.`;
+  const line = watch ? "Just the show, and what everybody said." : `${lineSaid(t.line)}.`;
 
   return (
     <CoverProvider value={world}>
@@ -123,14 +125,14 @@ export function LobbyDoor({ first, kind, cast, me, friends }: { first: LobbyPage
             friends ? isPrivate : undefined
           }
         />
-        <DoorName head={top} name={t.name} on={`${seasonLine(s)}, ${s.words.episode} ${ep}`} line={soon ? "Opens next week." : line} />
+        <DoorName near={!!scoring && !friends} head={top} name={nameSaid(t)} on={`${seasonLine(s)}, ${s.words.episode} ${ep}`} line={soon ? "Opens next week." : line} />
 
         {soon ? (
           <div className="relative mt-auto px-4 pb-[calc(20px+env(safe-area-inset-bottom,0px))]">
             <p className="mb-5 text-body font-semibold leading-snug">We’re still building this one.</p>
             {other && (
               <Yellow data-next="other" line="In the meantime" onClick={() => goTo(router, lobbyPaths.door(s.id, other.kind, at), true)}>
-                {other.kind === "watch" ? "Watch along" : `Play ${other.name}`}
+                {other.kind === "watch" ? "Watch along" : `Play ${nameSaid(other)}`}
               </Yellow>
             )}
           </div>
@@ -152,6 +154,7 @@ export function LobbyDoor({ first, kind, cast, me, friends }: { first: LobbyPage
                 ))}
               </ul>
             )}
+            {scoring && <HowYouScore of={scoring} className="mt-3.5" />}
             <div className="relative mt-auto px-4 pb-[calc(20px+env(safe-area-inset-bottom,0px))] pt-4">
               {watch && t.watch && (t.watch.here > 0 || t.watch.before > 0) && (
                 <p className="mb-5 flex items-center gap-2 text-body font-bold">

@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef } from "react";
 import dynamic from "next/dynamic";
 import { ChevronLeft } from "lucide-react";
 import { useCouchHub, useCurrentCouch, useHome, useYourTeams, type CouchHub, type Home } from "../data";
+import { OpenLobbies } from "../lobbies/from-games";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { LookProvider, usePeopleLook } from "../show/people-look";
@@ -56,6 +57,7 @@ export function GamesPage() {
         {home ? (
           <>
             <Yours home={home} hub={hub} couch={couch} />
+            <OpenLobbies home={home} />
             {sportAlone(home) && <TheirSport couch={couch} home={home} />}
             <NewGame key={couch?.id ?? "alone"} home={home} hub={hub ?? (noHub ? { games: [] } : null)} couch={couch} ons={ons} />
           </>

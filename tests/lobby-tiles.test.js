@@ -24,6 +24,19 @@ test("whoever was there before you, else that night's comments, else nothing", (
 test("What happens next? goes to the top, then Pick 3, then the Elimination pool, and the rest as they came", () => {
   assert.deepEqual(L.inOrder(["bank", "few", "trivia", "pot", "see"], (x) => x), ["see", "few", "pot", "bank", "trivia"]);
 });
+test("it's said the same wherever it's named: what Pick 3 is picked for, and guesses that are quick", () => {
+  assert.equal(L.nameSaid(tile()), "Fantasy Pick 3");
+  assert.equal(L.nameSaid(tile({ kind: "pot", name: "Elimination pool" })), "Elimination pool");
+  assert.equal(L.lineSaid("Three guesses about it"), "Three quick guesses");
+  assert.equal(L.lineSaid("Pick any three. Most points wins."), "Pick any three. Most fantasy points wins");
+  assert.equal(L.inFew(tile()), "Most fantasy points wins");
+});
+test("a watch along come to from a lobby says which lobby, and starts its clock only where Start was pressed", () => {
+  assert.equal(L.lobbyPaths.watch("s1", 3, "l1", { go: true }), "/show/s1/tonight?page=watch&ep=3&lobby=l1&go=1");
+  assert.equal(L.lobbyPaths.watch("s1", 3, "l1", { only: true }), "/show/s1/tonight?page=watch&ep=3&lobby=l1&only=1");
+  assert.equal(L.roomFor("401", "few"), "/play#join-401-few");
+  assert.equal(L.roomFor("401"), "/play#join-401");
+});
 test("a lobby is up to its show's, on its episode, and a show's to where they're found", () => {
   const door = L.lobbyPaths.door("s1", "few", { episode: 3 });
   assert.equal(door, "/lobbies/show/s1/few?episode=3");

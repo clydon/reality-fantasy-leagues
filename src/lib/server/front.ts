@@ -46,8 +46,10 @@ export async function frontPage(): Promise<Response | null> {
   return handed((await built("front.html"))?.body.toString("utf8"));
 }
 /** The one that opens onto the lobbies (docs/PLAN-lobbies.md; src/front2/first), with what's on now written into it: at /front, signed in or not, till it takes the other's place. */
-export async function lobbiesFrontPage(): Promise<Response | null> {
-  const html = (await built("lobbies.html"))?.body.toString("utf8");
+export async function lobbiesFrontPage(signedIn = false): Promise<Response | null> {
+  const file = (await built("lobbies.html"))?.body.toString("utf8");
+  // Somebody who has an account came from Games, and that's their way back: they're not asked to sign up.
+  const html = signedIn ? file?.replace(/<nav class="k-ways">[\s\S]*?<\/nav>/, '<nav class="k-ways"><a class="k-in" href="/games">Games</a></nav>') : file;
   // (Brought in as it's asked for: whoever only wants to know whether the rooms are open, below, has no need of all it reads.)
   return handed(html && (await (await import("./front-wall")).withWall(html)));
 }

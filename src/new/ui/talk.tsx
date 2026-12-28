@@ -72,6 +72,8 @@ const flat = (t: string) =>
     .trim();
 /** Nothing but an emoji or a few is as large as people know it from their messages, as it is in a room (play/room/foot.tsx Words). */
 const said = (body: React.ReactNode) => ((n) => (n ? <span data-only-emoji={n} className={`inline-block align-middle leading-[1.15] ${n > 3 ? "text-num" : "text-headline-card"}`}>{body}</span> : body))(typeof body === "string" ? onlyEmoji(body) : 0);
+/** Taking a comment down, where whoever's here may (a lobby's watch along: ../lobbies/watching.tsx): one tap, on a line that's open. Null: nobody's offered it. */
+export const TakeDown = createContext<((id: string) => void) | null>(null);
 type Words = { text: (t: string) => string; cover: NameCover | null };
 /** ...and what's covered (a spoiler tag, a hidden name) still covered: a row can't be the way round a cover. */
 function OneLine({ body, text, cover }: { body: string } & Words) {
@@ -138,6 +140,7 @@ function PersonLine({ k, p, when, fresh, tight }: { k: string; p: NonNullable<Ta
 /** A comment. `two`: no more than two lines of it, on its own under your friends' words, so it says whose it is (the cold read took it for
  *  one of theirs). A tap opens it: whole, with the way to answer it on Reddit. */
 function Comment({ c, text, cover, fresh, two, open, onOpen }: { c: RedditComment; fresh?: boolean; two?: boolean; open: boolean; onOpen: () => void } & Words) {
+  const down = useContext(TakeDown);
   return (
     <div data-reddit-id={c.id} data-reddit-sub={c.sub} data-reddit-at={c.at} onClick={onOpen} className={`flex flex-none gap-2 ${fresh ? "motion-safe:animate-[chat-in_.3s_cubic-bezier(.16,1,.3,1)_both]" : ""}`}>
       <Dot sub={c.sub} className="mt-1.5" />
@@ -156,6 +159,19 @@ function Comment({ c, text, cover, fresh, two, open, onOpen }: { c: RedditCommen
         >
           Upvote or reply on Reddit
         </a>
+        {open && down && (
+          <button
+            type="button"
+            data-take-down={c.id}
+            onClick={(e) => {
+              e.stopPropagation();
+              down(c.id);
+            }}
+            className="-mt-1 flex h-11 items-center text-detail font-bold text-foreground underline underline-offset-[3px]"
+          >
+            Take it down
+          </button>
+        )}
       </span>
       {c.score >= 5 && (
         <span data-reddit-votes={c.score} className="type-num flex flex-none items-center gap-0.5 self-start pt-1 text-detail text-muted-foreground">

@@ -36,11 +36,11 @@ export function useBack(up: string): () => void {
     goTo(router, up, true);
   };
 }
-export function LobbyTop({ up, me, right }: { up: string; me: LobbyMe | null; right?: ReactNode }) {
+export function LobbyTop({ up, me, right, onBack }: { /** Back to a page of this one's own. */ onBack?: () => void; up: string; me: LobbyMe | null; right?: ReactNode }) {
   const back = useBack(up);
   return (
     <header className="relative z-20 flex h-[52px] flex-none items-center justify-between px-4 text-row font-bold">
-      <button type="button" data-back onClick={back} className="nd-press -ml-2 flex h-11 items-center gap-1 pr-4">
+      <button type="button" data-back onClick={onBack ?? back} className="nd-press -ml-2 flex h-11 items-center gap-1 pr-4">
         <ChevronLeft className="size-6" strokeWidth={2.75} aria-hidden />
         Back
       </button>
@@ -88,7 +88,7 @@ export const Head = ({ children, right }: { children: ReactNode; right?: string 
   </div>
 );
 /** The one yellow thing to do, and what it does it as. */
-export function Yellow({ children, line, icon: I, href, onClick, off = false, busy = false, ...data }: { /** Asked, and on its way: it takes no second tap. */ busy?: boolean; children: string; line?: ReactNode; icon?: LucideIcon; href?: string; onClick?: () => void; off?: boolean; [data: `data-${string}`]: string | undefined }) {
+export function Yellow({ children, line, icon: I, href, onClick, off = false, busy = false, submit = false, ...data }: { /** Its form's own. */ submit?: boolean; /** Asked, and on its way: it takes no second tap. */ busy?: boolean; children: string; line?: ReactNode; icon?: LucideIcon; href?: string; onClick?: () => void; off?: boolean; [data: `data-${string}`]: string | undefined }) {
   const look = `nd-press flex h-[66px] w-full items-center rounded-[4px] px-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${off ? "bg-[#2b3650] text-foreground" : "bg-chyron text-chyron-foreground"} ${I ? "justify-center gap-3" : "justify-between"}`;
   const inside = (
     <>
@@ -109,7 +109,7 @@ export function Yellow({ children, line, icon: I, href, onClick, off = false, bu
       {inside}
     </a>
   ) : (
-    <button {...data} type="button" disabled={off} aria-busy={busy || undefined} onClick={onClick} className={`${look} ${busy ? "opacity-70" : ""}`}>
+    <button {...data} type={submit ? "submit" : "button"} disabled={off} aria-busy={busy || undefined} onClick={onClick} className={`${look} ${busy ? "opacity-70" : ""}`}>
       {inside}
     </button>
   );

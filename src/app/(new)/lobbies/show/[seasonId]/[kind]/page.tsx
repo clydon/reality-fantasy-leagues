@@ -4,6 +4,7 @@ import { seasonLine } from "@/lib/lobbies";
 import { isUuid } from "@/lib/server/auth-helpers";
 import { HttpError } from "@/lib/server/db";
 import { lobbyMe } from "@/lib/server/lobby-me";
+import { scoringOf } from "@/lib/server/lobby-form";
 import { castOf } from "@/lib/server/lobby-pages";
 import { lobbyPage } from "@/lib/server/show-lobbies";
 import { LobbyDoor } from "@/new/lobbies/door";
@@ -23,5 +24,5 @@ export default async function LobbyDoorPage({ params, searchParams }: PageProps<
   const me = await lobbyMe();
   const first = await read(seasonId, q.episode, me?.id ?? null);
   if (!first?.lobbies.some((t) => t.kind === kind && t.kind !== "own")) notFound();
-  return <LobbyDoor first={first} kind={kind} cast={await castOf(seasonId)} me={me} friends={q.with === "friends"} />;
+  return <LobbyDoor first={first} kind={kind} cast={await castOf(seasonId)} scoring={kind === "few" ? await scoringOf(seasonId, first.episode.n).catch(() => null) : null} me={me} friends={q.with === "friends"} />;
 }
