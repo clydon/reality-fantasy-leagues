@@ -203,12 +203,16 @@ and "We can even have a "we don't have this show yet. But we can set it up now. 
 | 4 | The episode they're about to play | One link, and one more for each after it, as somebody gets there |
 
 - **It looks like loading** (drawn 2026-12-28: https://claude.ai/artifact/T7BmN7yhrAWMjEs4oZGPEr, private; its page is design-round/load-a-show/screens.html, whose pictures aren't in the repo). Somebody who stops after two of four leaves "Half loaded already" for the next. The first to load one hears "Loaded. Yours to play", alone or with friends; the second, if it matches, "You opened it for everybody. Loaded by Rose and you", which counts for couch points.
+- **Nothing about how it works** (the user, on the first drawings: "We want this process to feel simple, a bit of the don't look at the man behind the curtain type interaction"): one bar, one line under it ("Learning the rules", "Last one: Episode 1. No spoilers"), one button, **Keep going**, which opens their ChatGPT. The cast turns up as faces once it's loaded.
+- **Nobody edits a name** ("Tapping invites messing around. Especially public, we'd have them just run another diy gpt"): Somebody missing? Load the cast again.
+- **The second person only loads the episode** (agreed).
+- **Where people stop is counted, step by step,** from the first day ("we need to make sure we log people's progress so we have data on if they drop off during the setup"), with no names: branch `where-they-stop`, for the lobbies and signing up too. Whether three minutes is too long is what that's to tell us.
 - **One load counts for your own games; two that match count for everybody;** a third settles two that don't. It's a code and not a lock, so somebody set on it could make one up, and would spoil only their own game.
 - **A free account to load a whole show** (it's a few minutes, and theirs to come back to); none for one episode.
 - **Never in anybody's first game:** the front page has only what's ready.
 - **It costs us nothing:** no bot, whatever anybody loads.
 
-*Recommended, and the user hasn't answered:* say what it does in half a line ("Your ChatGPT looks it up. It comes back in code, so nothing's spoiled."), where the user first thought not to; they'd see ChatGPT open on a question about the episode anyway.
+What it says of itself is two things, small: the button "Opens your ChatGPT", and "No spoilers" on an episode. No more than that (the user, above).
 *To try before strangers have it:* whether ChatGPT shows a page's title that tells the result while it searches. On a real phone, on a season the tester's finished.
 
 ## What somebody could do to spoil it
