@@ -41,6 +41,7 @@ interface RawTeam {
   logo?: string;
   logos?: { href?: string }[];
   color?: string;
+  alternateColor?: string;
   isActive?: boolean;
 }
 interface RawAthlete {
@@ -357,7 +358,7 @@ export function readTeams(league: string, raw: { sports?: { leagues?: (RawLeague
   const teams = (l.teams ?? [])
     .map((x) => x.team)
     .filter((t): t is RawTeam => !!t && t.isActive !== false && !!idOf(t.id))
-    .map((t) => ({ ...readTeam(t), color: str(t.color) }));
+    .map((t) => ({ ...readTeam(t), color: str(t.color), alt: str(t.alternateColor) }));
   return { league, name: name ? { name, short: str(l.abbreviation) ?? str(l.shortName) } : null, teams };
 }
 
@@ -772,7 +773,7 @@ function standingOf(e: { team?: RawTeam; stats?: RawStat[]; note?: { description
     team: String(t.id),
     short: str(t.shortDisplayName) ?? str(t.name) ?? str(t.displayName) ?? String(t.id),
     abbreviation: str(t.abbreviation),
-    color: str(t.color),
+    color: str(t.color), alt: str(t.alternateColor),
     wins: stats.some((s) => s.name === "wins") ? wins : null,
     losses: stats.some((s) => s.name === "losses") ? losses : null,
     seed: num(["playoffSeed", "playoffseed"]),

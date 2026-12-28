@@ -31,7 +31,7 @@ function More({ label, children }: { label: string; children: React.ReactNode })
 
 /** The game's teams as the panel draws them. */
 export const panelTeams = (g: MatchupGame): [PanelTeam, PanelTeam] =>
-  g.sides.map((s) => ({ id: s.id, name: s.full || s.name, short: s.name, abbreviation: s.abbreviation, color: s.color, score: s.score, lines: s.lines, winner: s.winner })) as [PanelTeam, PanelTeam];
+  g.sides.map((s) => ({ id: s.id, name: s.full || s.name, short: s.name, abbreviation: s.abbreviation, color: s.color, alt: s.alt, score: s.score, lines: s.lines, winner: s.winner })) as [PanelTeam, PanelTeam];
 
 export function MatchupStats({ g, m, p, league, moment, held, recordsHeld, onShowRecords, yours }: { g: MatchupGame; m: PickMatchup | null; p: GameProjection | null; league: string; moment: Moment; held: boolean; recordsHeld: boolean; onShowRecords: () => void; yours: string | null }) {
   const when = moment === "live" ? "live" : moment === "final" ? "final" : "pre";

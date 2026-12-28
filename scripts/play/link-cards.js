@@ -21,6 +21,8 @@ const { renderToStaticMarkup } = require("react-dom/server");
 const { faceUri } = jiti("../../src/new/ui/face-art.ts");
 const { Disc } = jiti("../../src/new/sports/midgame/table.tsx");
 const { teamField } = jiti("../../src/new/sports/team-field.ts");
+const { stepped, teamLook } = jiti("../../src/lib/team-look/colours.ts");
+const { lettersSvg, wideOf } = jiti("../../src/lib/team-look/draw.ts");
 const TEAMS = require("./teams.json");
 
 const W = 1200;
@@ -44,7 +46,7 @@ body { width: ${W}px; height: ${H}px; overflow: hidden; background: #06080c; col
 .block { display: block } .relative { position: relative } .absolute { position: absolute } .inset-0 { inset: 0 } .overflow-visible { overflow: visible } .overflow-hidden { overflow: hidden } .rounded-full { border-radius: 999px }
 .title { font-stretch: 62%; font-weight: 900; font-style: italic; text-transform: uppercase; letter-spacing: .01em; word-spacing: .14em; white-space: nowrap; line-height: 1; will-change: transform; }
 .band { position: absolute; left: 0; right: 0; height: ${BAND}px; overflow: hidden; display: grid; place-items: center; }
-.mark { position: absolute; left: 62px; width: 164px; height: 164px; display: grid; place-items: center; border-radius: 26px; clip-path: polygon(0 0,100% 0,100% 68%,76% 100%,0 100%); box-shadow: inset 0 0 0 4px rgba(255,255,255,.34); font-stretch: 62%; font-weight: 800; font-size: 76px; letter-spacing: .02em; }
+.mark { position: absolute; left: 44px; width: 206px; display: grid; place-items: center; }
 .foot { position: absolute; left: 0; right: 0; top: ${BAND * 2}px; height: ${FOOT}px; background: #0b0e15; display: grid; place-items: center; }
 `;
 const disc = (size, kind, [face, colour]) => renderToStaticMarkup(React.createElement(Disc, { size, kind, face: React.createElement("img", { src: faceUri(face, colour, 240), width: "100%", height: "100%", style: { display: "block" } }) }));
@@ -52,13 +54,15 @@ const disc = (size, kind, [face, colour]) => renderToStaticMarkup(React.createEl
 const SIZES = [107, 148, 190];
 /** Their left edge, the line's under them with it: a scoreboard's. */
 const LEFT = (W - MID) / 2;
+/** A team's letters as the app draws them (src/lib/team-look), straight on its band. */
+const lettersOf = (abbr, color) => ((t) => lettersSvg(t, Math.min(92, 196 / wideOf(abbr)), stepped(t.main, "lit")))(teamLook({ abbr, color }));
 const band = (name, i, size) => {
   const [abbr, colour] = TEAMS[name];
   // Its colour only goes across, never down, and in plain strips: a row that's the one over it again packs to nothing, and there are a hundred and forty of these in the Worker. (A gradient as a browser draws
   // one is speckled, so that it's smooth, and no row's like another: they came to eleven megabytes.)
   const [lit, rest] = [teamField(colour, "lit", !i), teamField(colour, "rest", !i)];
   const ground = Array.from({ length: W / 6 }, (_, k) => `<i style="position:absolute;top:0;bottom:0;left:${k * 6}px;width:6px;background:color-mix(in oklab, ${lit}, ${rest} ${Math.max(0, ((i ? W / 6 - 1 - k : k) / (W / 6) - 0.24) * 66).toFixed(1)}%)"></i>`).join("");
-  return `<div class="band" style="top:${i * BAND}px">${ground}<span class="mark" style="background:${teamField(colour, "rest")}">${abbr}</span>${FACES[i].map(([f, c, kind], k) => `<span style="position:absolute;top:${[50, 62][k]}px;left:${[930, 1036][k]}px">${disc(126, kind, [f, c])}</span>`).join("")}<b class="title" data-name="${name}" style="position:absolute;left:${LEFT}px;top:${BAND / 2}px;transform:translateY(-50%);font-size:${size}px">${name}</b></div>`;
+  return `<div class="band" style="top:${i * BAND}px">${ground}<span class="mark">${lettersOf(abbr, colour)}</span>${FACES[i].map(([f, c, kind], k) => `<span style="position:absolute;top:${[50, 62][k]}px;left:${[930, 1036][k]}px">${disc(126, kind, [f, c])}</span>`).join("")}<b class="title" data-name="${name}" style="position:absolute;left:${LEFT}px;top:${BAND / 2}px;transform:translateY(-50%);font-size:${size}px">${name}</b></div>`;
 };
 const foot = () => `<div class="foot"><b class="title fit" data-most="${MID}" style="font-size:82px">${LINE}</b></div>`;
 const game = (a, b, size) => `<style>${CSS}</style>${band(a, 0, size)}${band(b, 1, size)}${foot()}`;

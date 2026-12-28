@@ -21,7 +21,7 @@ export const GET = apiRoute(async (req) => {
       const providers = sports ? sportsProviders({ base: sports }) : sportsProviders();
       const list = (await providers[0].teams(league))?.teams ?? [];
       const teams = list
-        .map((t) => ({ id: t.id, name: t.name, short: t.also[0] ?? t.name, abbreviation: t.abbreviation, color: t.color ?? null }))
+        .map((t) => ({ id: t.id, name: t.name, short: t.also[0] ?? t.name, abbreviation: t.abbreviation, color: t.color ?? null, alt: t.alt ?? null }))
         .sort((a, b) => a.name.localeCompare(b.name));
       return NextResponse.json({ teams }, { headers: { "Cache-Control": "public, s-maxage=600, stale-while-revalidate=3600" } });
     } catch (e) {

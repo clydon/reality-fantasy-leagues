@@ -55,7 +55,7 @@ export function useNowish() {
 }
 
 /** The rest of the day's, two to a line. */
-export function RestGames({ rest, is, now, here, onLobby }: { is: Lobbies | null; now: number; here: boolean; onLobby: (c: Card) => void; rest: Card[] }) {
+export function RestGames({ rest, is, now, onLobby }: { is: Lobbies | null; now: number; onLobby: (c: Card) => void; rest: Card[] }) {
   if (!rest.length) return null;
   return (
       <ul className="mt-1.5 grid grid-cols-2 gap-1.5">
@@ -70,12 +70,7 @@ export function RestGames({ rest, is, now, here, onLobby }: { is: Lobbies | null
             <li key={c.event} className={rest.length % 2 && i === rest.length - 1 ? "col-span-2" : ""}>
               <button type="button" data-lobby={c.event} data-here={n} onClick={() => onLobby(c)} className="nd-press relative isolate flex h-full min-h-[66px] w-full flex-col justify-between gap-2 overflow-hidden rounded-[4px] px-3 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
                 <Halves teams={c.teams} />
-                {here && (
-                  <span className="flex w-full items-center justify-between gap-2 text-detail font-semibold">
-                    <TileTeams teams={c.teams} />
-                    {many}
-                  </span>
-                )}
+                <TileTeams teams={c.teams} />
                 <b className="type-caption block w-full leading-none [text-shadow:0_1px_6px_rgba(0,0,0,.5)]">
                   <Fit max={20}>{nameOf(c)}</Fit>
                 </b>
@@ -84,7 +79,7 @@ export function RestGames({ rest, is, now, here, onLobby }: { is: Lobbies | null
                     {c.mode === "live" && <Dot />}
                     {lobbyFor(c.event, now) ? "Back in" : whenOf(c, now, false)}
                   </span>
-                  {!here && many}
+                  {many}
                 </span>
               </button>
             </li>

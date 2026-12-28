@@ -1,9 +1,9 @@
 // Dev-only: the team marks round's pictures (src/new/dev/marks-lab): the lab drawn to plain HTML by React itself and photographed at 412 wide. No server, no database, no styles to compile: about five seconds.
 //
 //   node scripts/dev-test/marks-lab-shots.js --out=<folder> [<name>=<query> ...]
-//       with no names: letters, marks, cards and cards-2. A name and its query takes any other: all-cut="f=all&way=cut"
+//       with no names: letters, marks, cards and every team
 //
-// The frames are ?f= in the lab: letters, marks, cards (&way=patch|cut|block &family=split|plate), all (every team of the four leagues, &way=). Pictures go outside the repo.
+// The frames are ?f= in the lab: letters, marks, cards, all (every team of the four leagues). Pictures go outside the repo.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other dev checks */
 const fs = require("fs");
 const path = require("path");
@@ -12,7 +12,7 @@ const root = path.join(__dirname, "..", "..");
 const args = process.argv.slice(2);
 const out = (args.find((a) => a.startsWith("--out=")) || "").slice(6);
 const asked = args.filter((a) => !a.startsWith("--")).map((a) => [a.slice(0, a.indexOf("=")), a.slice(a.indexOf("=") + 1)]);
-const FRAMES = asked.length ? asked : [["letters", "f=letters"], ["marks", "f=marks"], ["cards", "f=cards&way=patch&family=split"], ["cards-2", "f=cards&way=block&family=plate"]];
+const FRAMES = asked.length ? asked : ["letters", "marks", "cards", "all"].map((f) => [f, `f=${f}`]);
 
 (async () => {
   if (!out) throw new Error("--out=<folder> says where the pictures go");

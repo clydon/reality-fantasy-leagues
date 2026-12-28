@@ -15,6 +15,7 @@ export interface ListedTeam {
   also?: string[];
   abbreviation?: string | null;
   color?: string | null;
+  alt?: string | null;
 }
 
 /** A league's teams, with the league's names when the provider said them. */
@@ -35,6 +36,7 @@ export interface TeamHit {
   abbreviation: string | null;
   /** ESPN's hex colour, without the #. */
   color: string | null;
+  alt?: string | null;
   /** A college league's (its slug says so): pro teams come first. */
   college: boolean;
   score: number;
@@ -110,7 +112,7 @@ export function teamHit(list: TeamList, t: ListedTeam, score: number): TeamHit {
     name: t.name,
     short: shortOf(t),
     abbreviation: t.abbreviation ?? null,
-    color: t.color ?? null,
+    color: t.color ?? null, alt: t.alt ?? null,
     college: isCollege(list.league),
     score,
   };

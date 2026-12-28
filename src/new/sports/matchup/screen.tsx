@@ -124,7 +124,7 @@ export function MatchupScreen({ league, event }: { league: string; event: string
           )}
           {m.moment === "pre" && (
             <div className="mx-4 mt-4">
-              <HelpMeChoose league={league} couchId={m.couchId} g={{ id: event, sides: g.sides.map((s) => ({ id: s.id, short: s.name, abbreviation: s.abbreviation, color: s.color })) }} />
+              <HelpMeChoose league={league} couchId={m.couchId} g={{ id: event, sides: g.sides.map((s) => ({ id: s.id, short: s.name, abbreviation: s.abbreviation, color: s.color, alt: s.alt })) }} />
             </div>
           )}
           {m.moment === "live" && !m.held && more}

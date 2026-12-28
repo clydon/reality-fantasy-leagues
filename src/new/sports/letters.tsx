@@ -13,7 +13,7 @@ import type { TalkLine } from "../ui/talk";
 import { toast } from "../ui/toast";
 import { Faces } from "../welcome/invite-faces";
 import type { Side } from "./live-strip";
-import { teamBg, teamInk } from "@/lib/sports/team-badge";
+import { TeamMark } from "./parts";
 
 // A game's four letters in its watch along, for the couch whose they are (docs/design-round/one-room-shape.md, step 3; server/letters.ts): the switch and what it
 // lets in (ui/come-in.tsx), a row each for whoever's come by them, with the way out (ui/here.tsx), and one line in the talk that says who they are, once, as you
@@ -28,8 +28,8 @@ export function useRoomLook(league: string, room: string | null, couch: Couch | 
 /** Who they say wins, beside their name. */
 const Says = ({ side }: { side: Side | null }) =>
   side && (
-    <span aria-label={`Says the ${side.short} win`} role="img" className="type-caption inline-flex h-[18px] flex-none items-center rounded-[2px] px-1.5 text-badge leading-none tracking-[0.04em]" style={{ background: teamBg(side.color), color: teamInk(side.color) }}>
-      {side.abbr ?? side.short.slice(0, 3)}
+    <span aria-label={`Says the ${side.short} win`} role="img" className="flex-none">
+      <TeamMark abbr={side.abbr ?? side.short.slice(0, 3)} color={side.color} alt={side.alt} size="xs" className="!h-[18px] !w-8 !rounded-[2px] ![clip-path:none] [&>svg]:!h-[62%]" />
     </span>
   );
 

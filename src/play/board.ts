@@ -9,7 +9,7 @@ export interface Card {
   event: string;
   mode: "live" | "back" | "next";
   /** Away first. */
-  teams: { name: string; color: string | null; /** ESPN's for it, by which somebody's own picture of it is found, and its letters: for this phone, never a room (`gameOf`). */ id?: string; abbr?: string | null }[];
+  teams: { name: string; color: string | null; alt?: string | null; /** ESPN's for it, by which somebody's own picture of it is found, and its letters: for this phone, never a room (`gameOf`). */ id?: string; abbr?: string | null }[];
   starts: number;
   /** "3rd quarter on CBS", "Monday’s game", "Today, 1 PM". */
   when: string;
@@ -18,7 +18,7 @@ export interface Card {
 /** What a room's told of it: the names and the colours, and nothing else a card has. */
 export const gameOf = (c: Card): GameOn => ({ event: c.event, league: LEAGUE, mode: c.mode === "back" ? "back" : "live", starts: c.starts, teams: c.teams.map((t) => [t.name, (t.color ?? "").replace("#", "")]) });
 
-type Side = { homeAway?: string; score?: string; linescores?: { value?: number }[]; team?: { id?: string | number; name?: string; shortDisplayName?: string; abbreviation?: string; color?: string } };
+type Side = { homeAway?: string; score?: string; linescores?: { value?: number }[]; team?: { id?: string | number; name?: string; shortDisplayName?: string; abbreviation?: string; color?: string; alternateColor?: string } };
 type Event = { id?: string | number; date?: string; competitions?: { status?: { period?: number; clock?: number; type?: { name?: string; state?: string; completed?: boolean } }; competitors?: Side[]; broadcasts?: { names?: string[] }[] }[] };
 type Week = { value?: string; startDate?: string; endDate?: string };
 export type Board = { events?: Event[]; leagues?: { season?: { year?: number }; calendar?: { value?: string; entries?: Week[] }[] }[]; season?: { type?: number; year?: number }; week?: { number?: number } };
@@ -37,7 +37,7 @@ const statusOf = (e: Event) => comp(e)?.status;
 const inState = (e: Event, s: string) => statusOf(e)?.type?.state === s;
 const calledOff = (e: Event) => /DELAY|SUSPEND|POSTPON|CANCEL/.test(statusOf(e)?.type?.name ?? "");
 const two = (e: Event) => ["away", "home"].map((k) => comp(e)?.competitors?.find((c) => c.homeAway === k));
-const teamsOf = (e: Event) => two(e).map((c) => ({ name: c?.team?.name ?? c?.team?.shortDisplayName ?? "", color: c?.team?.color ?? null, ...(c?.team?.id != null && { id: String(c.team.id), abbr: c.team.abbreviation ?? null }) }));
+const teamsOf = (e: Event) => two(e).map((c) => ({ name: c?.team?.name ?? c?.team?.shortDisplayName ?? "", color: c?.team?.color ?? null, alt: c?.team?.alternateColor ?? null, ...(c?.team?.id != null && { id: String(c.team.id), abbr: c.team.abbreviation ?? null }) }));
 const channel = (e: Event) => comp(e)?.broadcasts?.flatMap((b) => b.names ?? [])[0] ?? null;
 const startsAt = (e: Event) => Date.parse(e.date ?? "");
 const card = (e: Event, mode: Card["mode"], when: string): Card => ({ event: String(e.id), mode, teams: teamsOf(e), starts: startsAt(e), when });

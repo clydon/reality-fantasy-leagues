@@ -17,7 +17,7 @@ export interface MatchupScheduleGame {
   at: string | null;
   stage?: "pre" | "regular" | "post" | null;
   home: boolean | null;
-  opponent: { id: string; short: string; abbreviation: string | null; color?: string | null } | null;
+  opponent: { id: string; short: string; abbreviation: string | null; color?: string | null; alt?: string | null } | null;
   score: [number, number] | null;
   result: "W" | "L" | "T" | null;
   final: boolean;
@@ -59,7 +59,7 @@ export interface MatchupResult {
   /** This team's score first. */
   score: [number, number];
   home: boolean | null;
-  opponent: { id: string; short: string; abbreviation: string | null; color?: string | null } | null;
+  opponent: { id: string; short: string; abbreviation: string | null; color?: string | null; alt?: string | null } | null;
 }
 
 export interface MatchupHurt {

@@ -663,7 +663,7 @@ export function PickedTeams({ q, label }: { q: QuestionView; label: string }) {
     <span data-picked-teams={picks.length} aria-label={label} className="flex flex-wrap gap-x-3 gap-y-2">
       {picks.map((p) => (
         <span key={p.game} aria-hidden className="inline-flex items-center gap-1.5">
-          {p.s && <TeamMark abbr={p.s.abbreviation} color={p.s.color} size="xs" team={`team:${p.league}:${p.s.id}`} />}
+          {p.s && <TeamMark abbr={p.s.abbreviation} color={p.s.color} alt={p.s.alt} size="xs" team={`team:${p.league}:${p.s.id}`} />}
           <b className="type-caption text-body leading-none">{p.name}</b>
         </span>
       ))}
@@ -774,7 +774,7 @@ function EachGameRow(p: {
                 onClick={() => p.onPick(on ? null : f.id)}
                 className={`nd-press relative flex min-h-[56px] min-w-0 items-center gap-2 rounded-[3px] px-2 text-left transition-colors duration-200 disabled:opacity-50 motion-reduce:transition-none ${on ? "bg-foreground/[0.08]" : ""}`}
               >
-                {s && <TeamMark abbr={s.abbreviation} color={s.color} size="sm" team={`team:${listed!.league}:${s.id}`} />}
+                {s && <TeamMark abbr={s.abbreviation} color={s.color} alt={s.alt} size="sm" team={`team:${listed!.league}:${s.id}`} />}
                 <span className="min-w-0 flex-1">
                   {/* A team's name is never cut (the user's 2026-11-23 "WASHINGTON C…"): a long one ("Buccaneers") a size down. */}
                   <b className={`type-caption block truncate leading-tight ${(s?.short ?? f.name).length > 9 ? "text-row" : "text-[18px]"}`}>{s?.short ?? f.name}</b>

@@ -209,12 +209,12 @@ function Board({ g, v, seasonId, league, ev, inset, moment }: { g: GameView; v: 
       {across && down && (
         <p className="mt-3 flex items-center gap-3 px-0.5 text-detail text-muted-foreground" data-squares-axes>
           <span className="inline-flex items-center gap-1.5">
-            <TeamMark abbr={across.abbr} color={across.color} size="xs" team={`team:${league}:${across.id}`} />
+            <TeamMark abbr={across.abbr} color={across.color} alt={across.alt} size="xs" team={`team:${league}:${across.id}`} />
             {across.short}
             <ArrowRight aria-label="across the top" className="size-3.5" />
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <TeamMark abbr={down.abbr} color={down.color} size="xs" team={`team:${league}:${down.id}`} />
+            <TeamMark abbr={down.abbr} color={down.color} alt={down.alt} size="xs" team={`team:${league}:${down.id}`} />
             {down.short}
             <ArrowDown aria-label="down the side" className="size-3.5" />
           </span>

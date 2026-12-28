@@ -12,6 +12,9 @@ import { CatchingUp, OLD, STEP } from "../catching-up";
 import { teamsClose } from "../matchup/split-bar";
 import { periodOf } from "../scorebug";
 import { clockOf, dayOf, useGameScore, useNow } from "../scores";
+import { facing } from "@/lib/team-look/colours";
+import { sportOf } from "@/lib/team-look/draw";
+import { SportMark } from "@/lib/team-look/view";
 import { HalfLogo, blendOf } from "../team-half";
 
 export interface Fan {
@@ -21,8 +24,8 @@ export interface Fan {
 }
 const SIZE = {
   strip: { tall: 64, logo: 84, name: "text-body", pad: "px-3 pb-2", bug: "top-2.5 min-w-[78px] px-3 py-1.5", hour: "text-body", face: 20 },
-  card: { tall: 104, logo: 128, name: "text-num", pad: "px-3 pb-2.5", bug: "top-4 min-w-[104px] px-4 py-2", hour: "text-num", face: 22 },
-  big: { tall: 176, logo: 208, name: "text-headline-card", pad: "px-4 pb-4", bug: "top-7 min-w-[148px] px-6 py-3", hour: "text-headline-card", face: 32 },
+  card: { tall: 104, logo: 128, name: "text-num", pad: "px-3 pb-2.5", bug: "top-4 min-w-[104px] px-4 pb-2 pt-3", hour: "text-num", face: 22 },
+  big: { tall: 176, logo: 208, name: "text-headline-card", pad: "px-4 pb-4", bug: "top-7 min-w-[148px] px-6 pb-3 pt-5", hour: "text-headline-card", face: 32 },
 } as const;
 
 /** What the bug between them says: the hour, the score, or that it's hidden; and a line under it. */
@@ -38,7 +41,8 @@ export function Fields({ g, size, fans = [[], []], under = null }: { g: WeekGame
   const now = useNow();
   const s = useGameScore(g);
   const z = SIZE[size];
-  const [away, home] = g.sides;
+  // In the colours they face each other in (team-look/colours.ts).
+  const [away, home] = facing(g.sides[0], g.sides[1]);
   const over = s.started && s.open && (g.final || g.state === "post");
   const lost = (x: typeof away) => over && x.winner === false;
   // Its own light read while it's on and may be told: the week's can be minutes behind it.
@@ -57,7 +61,7 @@ export function Fields({ g, size, fans = [[], []], under = null }: { g: WeekGame
           : { score: [told(away), told(home)], hour: "", under: over ? "Final" : ((p) => `${clock?.display && !clock.half ? `${clock.display} left · ` : ""}${p.words}`)(periodOf(g.league, clock?.period ?? null, !!clock?.half, clock?.detail ?? null)) };
   const half = (x: typeof away, i: 0 | 1) => (
     <span className={`relative flex min-w-0 flex-1 items-end overflow-hidden ${i ? "justify-end" : "justify-start"}`}>
-      <HalfLogo league={g.league} id={x.id} abbr={x.abbreviation} edge={i ? "right" : "left"} size={z.logo} faded={lost(x)} rest />
+      <HalfLogo league={g.league} id={x.id} abbr={x.abbreviation} color={x.color} alt={x.alt} state={lost(x) ? "lost" : "rest"} edge={i ? "right" : "left"} size={z.logo} faded={lost(x)} rest />
       <span className={`relative flex min-w-0 items-center gap-2 ${i ? "flex-row-reverse" : ""} ${z.pad} ${lost(x) ? "opacity-60" : ""}`}>
         {fans[i].slice(0, 3).map((f) => (
           <Seat key={f.id} id={f.id} name={f.name} you={f.you} size={z.face} />
@@ -71,6 +75,7 @@ export function Fields({ g, size, fans = [[], []], under = null }: { g: WeekGame
     <span data-fields={g.id} data-size={size} className="relative flex w-full" style={{ height: z.tall, background: blendOf({ color: away.color, state: lost(away) ? "lost" : "rest", step }, { color: home.color, state: lost(home) ? "lost" : "rest" }) }}>
       {half(away, 0)}
       {half(home, 1)}
+      {size !== "strip" && ((sport) => sport && <SportMark sport={sport} size={size === "big" ? 36 : 24} ring className={`absolute left-1/2 z-[1] -translate-x-1/2 ${size === "big" ? "top-2.5" : "top-1"}`} />)(sportOf(g.league))}
       <span data-between className={`absolute left-1/2 -translate-x-1/2 bg-background text-center shadow-[0_8px_20px_rgba(0,0,0,.45)] [clip-path:polygon(9px_0,100%_0,calc(100%_-_9px)_100%,0_100%)] ${z.bug}`}>
         {between.score ? (
           <span className={`type-score flex items-center justify-center gap-3 ${STEP} ${old ? OLD : ""} ${z.hour}`}>

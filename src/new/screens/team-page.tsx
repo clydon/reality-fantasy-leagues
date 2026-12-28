@@ -158,7 +158,7 @@ function TeamPageBody({ league, team, s, against: firstAgainst }: { league: stri
       toast.quiet((e as Error).message);
     }
   };
-  const lite = { id: s.team.id, short: s.team.short, abbreviation: s.team.abbreviation ?? null, color: s.team.color ?? null };
+  const lite = { id: s.team.id, short: s.team.short, abbreviation: s.team.abbreviation ?? null, color: s.team.color ?? null, alt: s.team.alt ?? null };
   const onStart = (when: StartWhen) => openSports(startOn(league, team, s.team.short, when));
 
   return (
@@ -524,10 +524,10 @@ function Schedule(props: {
 
   // The opponents: the couch's teams first, then by when they next meet (else last met).
   const opps = useMemo(() => {
-    const m = new Map<string, { id: string; short: string; abbreviation: string | null; color: string | null; n: number; left: number; next: string }>();
+    const m = new Map<string, { id: string; short: string; abbreviation: string | null; color: string | null; alt?: string | null; n: number; left: number; next: string }>();
     for (const g of games) {
       if (!g.opponent || g.calledOff) continue;
-      const o = m.get(g.opponent.id) ?? { id: g.opponent.id, short: g.opponent.short, abbreviation: g.opponent.abbreviation, color: g.opponent.color, n: 0, left: 0, next: "~" };
+      const o = m.get(g.opponent.id) ?? { id: g.opponent.id, short: g.opponent.short, abbreviation: g.opponent.abbreviation, color: g.opponent.color, alt: g.opponent.alt, n: 0, left: 0, next: "~" };
       o.n++;
       if (!begun(g, now)) {
         o.left++;
@@ -669,7 +669,7 @@ function Schedule(props: {
           </Chip>
           {chips.map((o) => (
             <Chip key={o.id} on={against === o.id} onClick={() => onAgainst(against === o.id ? null : o.id)} data={o.id}>
-              <TeamMark abbr={o.abbreviation ?? o.short.slice(0, 3)} color={o.color} size="xs" team={teamKeyOf(league, o.id)} />
+              <TeamMark abbr={o.abbreviation ?? o.short.slice(0, 3)} color={o.color} alt={o.alt} size="xs" team={teamKeyOf(league, o.id)} />
               {o.short}
               {fansOf.get(o.id)?.[0] && <span className="font-normal text-muted-foreground">· {fansOf.get(o.id)![0].name}</span>}
             </Chip>
@@ -816,7 +816,7 @@ function SchedRow({
           </span>
         )}
         <span className="relative flex w-[30px] flex-none items-center">
-          {later ? <i aria-hidden className="absolute -top-px bottom-1/2 left-[14px] w-px bg-muted-foreground/50" /> : <TeamMark abbr={g.opponent?.abbreviation ?? g.opponent?.short.slice(0, 3)} color={g.opponent?.color} size="sm" team={g.opponent && teamKeyOf(league, g.opponent.id)} />}
+          {later ? <i aria-hidden className="absolute -top-px bottom-1/2 left-[14px] w-px bg-muted-foreground/50" /> : <TeamMark abbr={g.opponent?.abbreviation ?? g.opponent?.short.slice(0, 3)} color={g.opponent?.color} alt={g.opponent?.alt} size="sm" team={g.opponent && teamKeyOf(league, g.opponent.id)} />}
         </span>
         <span className="flex min-w-0 flex-1 flex-col justify-center py-1.5">
           <span className={`truncate text-row font-semibold ${later ? "text-muted-foreground" : ""}`}>{later ? `Game ${place.i} of ${place.n}` : versus(g)}</span>
@@ -913,7 +913,7 @@ function MonthView({ games, series, league, focus, now, onGame, under }: { games
             );
           // A series (two games or more against one opponent in a row) as a band: its ends rounded, the gap between days bridged.
           const run = series.find((x) => x.games.length >= 2 && x.games.includes(g.id));
-          const band = run ? { first: run.games[0] === g.id, last: run.games[run.games.length - 1] === g.id, color: g.opponent?.color ?? null } : null;
+          const band = run ? { first: run.games[0] === g.id, last: run.games[run.games.length - 1] === g.id, color: g.opponent?.color ?? null, alt: g.opponent?.alt ?? null } : null;
           return <MonthCell key={d} g={g} d={d} league={league} today={isToday} band={band} onOpen={() => onGame(g)} />;
         })}
       </div>
@@ -935,7 +935,7 @@ function MonthCell({ g, d, league, today, band, onOpen }: { g: Game; d: number; 
       className={`nd-press relative flex aspect-[4/5] flex-col items-center justify-end gap-0.5 rounded-[4px] pb-1 ${away ? "outline-1 -outline-offset-1 outline-edge" : "bg-secondary"} ${today ? "shadow-[inset_0_0_0_2px_var(--foreground)]" : ""} ${g.calledOff ? "opacity-50" : ""}`}
     >
       <span className="absolute left-1.5 top-0.5 text-badge leading-3 text-muted-foreground">{d}</span>
-      <TeamMark abbr={g.opponent?.abbreviation ?? g.opponent?.short.slice(0, 3)} color={g.opponent?.color} size="xs" team={g.opponent && teamKeyOf(league, g.opponent.id)} />
+      <TeamMark abbr={g.opponent?.abbreviation ?? g.opponent?.short.slice(0, 3)} color={g.opponent?.color} alt={g.opponent?.alt} size="xs" team={g.opponent && teamKeyOf(league, g.opponent.id)} />
       <span className={`h-3 text-badge font-extrabold leading-3 ${g.result === "W" ? "text-(--nd-good)" : "text-muted-foreground"}`}>{open ? g.result : ""}</span>
       {band && (
         <i

@@ -43,7 +43,7 @@ export interface SquareData {
   slots: Slot[];
 }
 
-export type SideLike = { id: string; short: string; abbr?: string | null; color?: string | null; home: boolean };
+export type SideLike = { id: string; short: string; abbr?: string | null; color?: string | null; alt?: string | null; home: boolean };
 
 const ord = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 const secsOf = (c: string | null | undefined) => {

@@ -47,7 +47,7 @@ export function Cover({ g, sides, men, total, x }: { g: Along; sides: Side[]; me
       <span className="grid size-full grid-cols-2">
         {sides.map((s) => (
           <span key={s.id} className="grid place-items-center" style={{ background: teamField(s.color, x && x[0] !== s.id ? "lost" : "lit") }}>
-            <Team side={s} />
+            <Team side={s} field={x && x[0] !== s.id ? "lost" : "lit"} />
           </span>
         ))}
       </span>
@@ -243,7 +243,7 @@ function Two({ sides, on, onPick }: { sides: Side[]; on: string | null; onPick: 
     <div className="grid grid-cols-2 gap-1.5">
       {sides.map((s) => (
         <button key={s.id} type="button" data-side={s.id} aria-pressed={on === s.id} onClick={() => onPick(s.id)} className="nd-press relative flex h-[84px] flex-col items-center justify-center gap-2 overflow-hidden rounded-[4px] focus-visible:outline-2 focus-visible:outline-foreground" style={{ background: teamField(s.color, on && on !== s.id ? "lost" : "lit") }}>
-          <Team side={s} />
+          <Team side={s} field={on && on !== s.id ? "lost" : "lit"} />
           <b className="type-caption text-[18px] leading-none">{s.short}</b>
           {on === s.id && (
             <span className="absolute right-1.5 top-1.5">

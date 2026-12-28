@@ -541,7 +541,7 @@ export function Shell({ children, teams, data }: { children: ReactNode; teams?: 
   return (
     <main data-page={data} className="dark relative isolate flex min-h-[100svh] flex-col justify-end overflow-hidden bg-[#06080c] px-4 pb-[calc(28px+env(safe-area-inset-bottom,0px))] pt-14 text-white">
       <span aria-hidden className="absolute inset-x-0 top-0 -z-10 block h-[460px]">
-        {teams && <Fields sides={teams.map((t) => ({ color: t[1] || null }))} lit="both" />}
+        {teams && <Fields sides={teams.map((t) => ({ name: t[0], color: t[1] || null }))} lit="both" />}
         <span className="absolute inset-0 block bg-[linear-gradient(180deg,rgba(6,8,12,.2),#06080c)]" />
       </span>
       {children}

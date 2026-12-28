@@ -79,7 +79,7 @@ export function WatchStats({ league, event, sides, game, st, seen, live, atEnd, 
 function teamsOf(sides: Side[], lines: [number[], number[]], score: Record<string, number>): [PanelTeam, PanelTeam] {
   return [0, 1].map((i) => {
     const s = sides[i];
-    return { id: s.id, name: s.name, short: s.short, abbreviation: s.abbr ?? null, color: s.color, score: score[s.id] ?? null, lines: lines[i], winner: null };
+    return { id: s.id, name: s.name, short: s.short, abbreviation: s.abbr ?? null, color: s.color, alt: s.alt, score: score[s.id] ?? null, lines: lines[i], winner: null };
   }) as [PanelTeam, PanelTeam];
 }
 

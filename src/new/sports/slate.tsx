@@ -30,6 +30,9 @@ import { toast } from "../ui/toast";
 import { useRecordsHeld } from "./records-held";
 import { clockOf, dayOf, isOn, isOver, useGameScores } from "./scores";
 import { gameName, showGames } from "./held";
+import { facing } from "@/lib/team-look/colours";
+import { sportOf } from "@/lib/team-look/draw";
+import { SportMark } from "@/lib/team-look/view";
 import { HalfLogo, blendOf } from "./team-half";
 import { TeamMark } from "./parts";
 import { recordWords } from "./team-field";
@@ -292,7 +295,7 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
         {/* What it picks, before the tap: each likely winner's mark in start order, five then "+N". */}
         <span className="mt-1.5 flex items-center gap-1" aria-label={(filled ?? leaning).map((x) => x.team.short).join(", ")}>
           {(filled ?? leaning).slice(0, 5).map((x) => (
-            <TeamMark key={x.g.id} abbr={x.team.abbreviation} color={x.team.color} size="xs" team={`team:${x.g.league ?? ""}:${x.side}`} />
+            <TeamMark key={x.g.id} abbr={x.team.abbreviation} color={x.team.color} alt={x.team.alt} size="xs" team={`team:${x.g.league ?? ""}:${x.side}`} />
           ))}
           {(filled ?? leaning).length > 5 && <span className="ml-0.5 text-detail font-semibold text-muted-foreground">+{(filled ?? leaning).length - 5}</span>}
         </span>
@@ -341,7 +344,7 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
     return (
       <span key={id} className="flex flex-col items-center gap-0.5 rounded-[3px] bg-secondary p-[2px]" title={w.sides.map((x) => x.short).join(" at ")}>
         {w.sides.map((x) => (
-          <TeamMark key={x.id} abbr={x.abbreviation} color={x.color} size="xs" team={`team:${w.league}:${x.id}`} className={`!size-3 !rounded-[2px] !text-[0px] ${won && won !== "void" && won !== x.id ? "opacity-40" : ""}`} />
+          <TeamMark key={x.id} abbr={x.abbreviation} color={x.color} size="xs" team={`team:${w.league}:${x.id}`} className={`!size-3 !rounded-[2px] [&>svg]:hidden ${won && won !== "void" && won !== x.id ? "opacity-40" : ""}`} />
         ))}
       </span>
     );
@@ -596,7 +599,7 @@ function OutlookLine({ look, listed, games, people }: { look: Outlook; listed: M
               return (
                 <span key={t.game} className="inline-flex items-baseline gap-1 whitespace-nowrap">
                   {i > 0 && <span className="font-normal">{i === look.teams.length - 1 ? " and " : ", "}</span>}
-                  {x.s && x.league && <TeamMark abbr={x.s.abbreviation} color={x.s.color} size="xs" team={`team:${x.league}:${x.s.id}`} className="translate-y-1.5" />}
+                  {x.s && x.league && <TeamMark abbr={x.s.abbreviation} color={x.s.color} alt={x.s.alt} size="xs" team={`team:${x.league}:${x.s.id}`} className="translate-y-1.5" />}
                   the {x.name}
                 </span>
               );
@@ -644,8 +647,8 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
   // A row to find a game by has nothing else to say, so its score is said large.
   const large = bare && started && !held && !!w;
   const stateOf = (id: string) => (final && result !== "void" && result !== id ? "lost" : pick === id ? "lit" : "rest") as "lost" | "lit" | "rest";
-  const a = sideOfW(awayQ?.id ?? "");
-  const h = sideOfW(homeQ?.id ?? "");
+  // In the colours they face each other in: two blues never meet as one (team-look/colours.ts).
+  const [a, h] = ((x, y) => (x && y ? facing(x, y) : [x, y]))(sideOfW(awayQ?.id ?? ""), sideOfW(homeQ?.id ?? ""));
   const name = `${a?.short ?? awayQ.name} at ${h?.short ?? homeQ.name}`;
   const background = blendOf({ color: a?.color, state: stateOf(awayQ.id) }, { color: h?.color, state: stateOf(homeQ.id) });
   const field = (q: typeof awayQ, s: typeof a, side: "away" | "home") => {
@@ -658,7 +661,7 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
     const body = (
       <>
         <span aria-hidden className="absolute inset-0 overflow-hidden">
-          <HalfLogo league={league} id={q.id} abbr={s?.abbreviation} edge={away ? "left" : "right"} size={64} faded={lost} rest={!yours} />
+          <HalfLogo league={league} id={q.id} abbr={s?.abbreviation ?? q.name.slice(0, 3)} color={s?.color} alt={s?.alt} state={stateOf(q.id)} edge={away ? "left" : "right"} size={64} faded={lost} rest={!yours} />
         </span>
         {yours && <span aria-hidden data-slate-rule className={`absolute inset-x-0 top-0 z-[1] h-[3px] ${won ? "bg-good" : "bg-white"}`} />}
         <span className={`relative flex h-full flex-col justify-center ${away ? `items-end pl-9 text-right ${bare ? "max-[359px]:pl-2.5" : ""} pr-[50px]` : `items-start pr-9 text-left ${bare ? "max-[359px]:pr-2.5" : ""} pl-[50px]`} ${lost ? "opacity-60" : ""}`}>
@@ -693,8 +696,10 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
   };
   // The bug runs down into the band: one dark surface that opens the game (PFD: a tap at the seam never picks).
   const Bug = canPick ? "button" : "span";
+  // A row to find a game by can be any league's, so its sport's mark sits on the split, on the bug's top edge; a week's own sheet has said which it is.
+  const sport = bare ? sportOf(league) : null;
   const bug = (
-    <Bug {...(canPick ? { type: "button" as const, onClick: onOpen, "aria-label": `${name}: the game` } : {})} data-slate-bug className={`dark absolute bottom-0 left-1/2 top-2 z-[2] flex ${large ? "w-[88px]" : "w-16"} -translate-x-1/2 flex-col items-center justify-center bg-[rgba(6,8,12,.86)] text-center text-foreground [clip-path:polygon(6px_0,calc(100%-6px)_0,100%_100%,0_100%)] ${canPick ? "nd-press" : "pointer-events-none"}`}>
+    <Bug {...(canPick ? { type: "button" as const, onClick: onOpen, "aria-label": `${name}: the game` } : {})} data-slate-bug className={`dark absolute bottom-0 left-1/2 top-2 z-[2] flex ${large ? "w-[88px]" : "w-16"} -translate-x-1/2 flex-col items-center justify-center ${sport ? "pt-2" : ""} bg-[rgba(6,8,12,.86)] text-center text-foreground [clip-path:polygon(6px_0,calc(100%-6px)_0,100%_100%,0_100%)] ${canPick ? "nd-press" : "pointer-events-none"}`}>
       {g.called ? (
         <b className="text-badge font-bold uppercase tracking-[0.08em]">Postponed</b>
       ) : held ? (
@@ -724,6 +729,7 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
       )}
     </Bug>
   );
+  const seat = sport && <SportMark sport={sport} size={18} ring className="pointer-events-none absolute -top-px left-1/2 z-[3] -translate-x-1/2" />;
   const said = (p: Picker) => (p.you ? "You" : p.name);
   const face = (list: Picker[], side: "away" | "home") => (
     <span className={`flex min-w-0 items-center gap-1.5 ${side === "home" ? "justify-end" : ""}`}>
@@ -763,6 +769,7 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
           {field(awayQ, a, "away")}
           {field(homeQ, h, "home")}
           {bug}
+          {seat}
         </span>
         {band}
       </button>
@@ -773,6 +780,7 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
         {field(awayQ, a, "away")}
         {field(homeQ, h, "home")}
         {bug}
+        {seat}
       </div>
       <button type="button" onClick={onOpen} aria-label={`${name}: the game`} className="nd-press block w-full text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white">
         {band}

@@ -370,7 +370,7 @@ function PoolArt({ icon }: { icon: string }) {
   );
 }
 
-type SideLike = { id: string; short: string; abbr?: string | null; color?: string | null; home: boolean };
+type SideLike = { id: string; short: string; abbr?: string | null; color?: string | null; alt?: string | null; home: boolean };
 function TeamCodes({ sides }: { sides: SideLike[] }) {
   return (
     <span className="inline-flex flex-none gap-1">

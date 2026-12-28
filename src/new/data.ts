@@ -919,7 +919,7 @@ export function useRoomPeople(league: string, room: string | null): RoomPerson[]
 const NOBODY_NEW: RoomPerson[] = [];
 const peopleIn = (r: RoomChat | undefined): RoomPerson[] => r?.people ?? r?.night?.guests ?? NOBODY_NEW;
 
-export type LettersGame = { name: string; at: string | null; sides: { id: string; short: string; abbr: string | null; color: string | null }[] };
+export type LettersGame = { name: string; at: string | null; sides: { id: string; short: string; abbr: string | null; color: string | null; alt?: string | null }[] };
 /** The letters on your couch's watch along of a game (server/letters.ts): on or off, and somebody who came by them out, or back. The room's read has what each
  *  says at once, on this phone, and in its next answer on everybody's. */
 export function useLettersActions(couchId: string | null, league: string, event: string) {
@@ -3476,12 +3476,15 @@ export function useMatchupGame(league: string | null, event: string | null) {
 export function useMatchupGames(league: string, events: string[]) {
   return useQueries({ queries: events.map((e) => matchupGameRead(league, e)) });
 }
+const faced = <T extends { game: { sides: [MatchupTeam, MatchupTeam] } }>(d: T): T => ({ ...d, game: { ...d.game, sides: facing(...d.game.sides) } });
 function matchupGameRead(league: string | null, event: string | null) {
   return queryOptions({
     queryKey: ["new-design", "matchup-game", league, event],
     // ESPN refusing the server, the phone asks ESPN itself (direct.ts).
     queryFn: () => espn.matchup(`/api/sports/matchup/game?league=${encodeURIComponent(league!)}&event=${encodeURIComponent(event!)}`, league!, event!),
     enabled: !!league && !!event,
+    // Its two teams in the colours they face each other in, so everything drawn of the game says the same of them (team-look/colours.ts: two blues, and one is in its other colour).
+    select: faced,
     staleTime: 10_000,
     // A read that failed (ESPN not answering) is asked again by itself; a game that isn't there (404) isn't.
     refetchInterval: (q) => (q.state.status === "error" ? ((q.state.error as { status?: number } | null)?.status === 404 ? false : 20_000) : q.state.data?.game.state === "in" ? 15_000 : false),
@@ -3489,7 +3492,9 @@ function matchupGameRead(league: string | null, event: string | null) {
   });
 }
 export type { MatchupGame, MatchupTeam, StatRow, LeaderRow, Leader } from "@/lib/sports/matchup-game";
+import type { MatchupTeam } from "@/lib/sports/matchup-game";
 import { espn } from "@/lib/sports/direct";
+import { facing } from "@/lib/team-look/colours";
 import { quickly, sinceAsked, useTooOld } from "./too-old";
 
 /** The couch on one game (GET /api/sports/matchup/couch: src/lib/server/sports/matchup-couch.ts): every couch game it counts in, your
@@ -3808,7 +3813,7 @@ export function useGameSeasons(league: string, event: string | null) {
 }
 
 /** A league's every team by name (/api/sports/league/teams?all=1): Every team where the provider has no standings. */
-export type LeagueTeam = { id: string; name: string; short: string; abbreviation: string | null; color: string | null };
+export type LeagueTeam = { id: string; name: string; short: string; abbreviation: string | null; color: string | null; alt?: string | null };
 export function useLeagueTeamList(league: string, enabled = true) {
   return useQuery({
     queryKey: ["new-design", "league-team-list", league],
