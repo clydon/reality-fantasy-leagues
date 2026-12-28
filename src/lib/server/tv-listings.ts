@@ -9,6 +9,7 @@ import { sweepArt, type ArtSweep } from "./show-art";
 import { pruneSportsCache } from "./sports/cache";
 import { pruneLetters } from "./letters";
 import { finishGone } from "./gone";
+import { pruneVisitSteps } from "./steps";
 import { pruneSignIns, pruneSteps } from "./visits";
 import { refreshSportsEvents } from "./sports/matchup";
 import { linkSportSeasons } from "./sports/season";
@@ -405,6 +406,7 @@ export async function refreshListings(base: string, opts: { now?: Date; force?: 
   // Where people have been, past its thirty days (visits.ts).
   try {
     await pruneSteps();
+    await pruneVisitSteps();
     await pruneLetters();
   } catch (e) {
     note("visits", e);

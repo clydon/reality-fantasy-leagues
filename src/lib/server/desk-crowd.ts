@@ -31,7 +31,7 @@ export interface Crowd {
 
 const DAYS = 30;
 /** A check's people aren't anybody (visits.ts madeUp); a check of this says which of its own to count. */
-const real = () => {
+export const realPeople = () => {
   const counts = process.env.NODE_ENV !== "production" ? process.env.ARRIVALS_COUNT : undefined;
   return `u.banned IS NOT TRUE AND (COALESCE(u.username, '') !~* '^zt[-_]'${counts && /^[\w-]+$/.test(counts) ? ` OR u.username LIKE '${counts.replace(/_/g, "\\_")}%'` : ""})`;
 };
@@ -47,17 +47,17 @@ export async function deskCrowd(): Promise<Crowd> {
     pool.query(
       `SELECT count(*)::int AS people, count(*) FILTER (WHERE u."createdAt" > now() - interval '7 days')::int AS fresh,
               count(*) FILTER (WHERE EXISTS (SELECT 1 FROM user_last_seen l WHERE l.user_id = u.id AND l.last_seen_at > now() - interval '7 days'))::int AS here
-         FROM "user" u WHERE ${real()}`
+         FROM "user" u WHERE ${realPeople()}`
     ),
-    pool.query(`SELECT a.region, a.country, a.locale, a.device, a.app FROM user_about a JOIN "user" u ON u.id = a.user_id WHERE ${real()}`),
-    pool.query(`SELECT n.way, n.code IS NOT NULL AS invited, a.came_from, min(n.made_at) OVER () AS since FROM new_accounts n JOIN "user" u ON u.id = n.user_id LEFT JOIN user_about a ON a.user_id = n.user_id WHERE ${real()}`),
+    pool.query(`SELECT a.region, a.country, a.locale, a.device, a.app FROM user_about a JOIN "user" u ON u.id = a.user_id WHERE ${realPeople()}`),
+    pool.query(`SELECT n.way, n.code IS NOT NULL AS invited, a.came_from, min(n.made_at) OVER () AS since FROM new_accounts n JOIN "user" u ON u.id = n.user_id LEFT JOIN user_about a ON a.user_id = n.user_id WHERE ${realPeople()}`),
     // A visit's first page is one with nobody heard from in the half hour before it (lib/visits.ts VISIT_GAP_MS).
     pool.query(
       `SELECT extract(hour FROM x.at AT TIME ZONE COALESCE(s.tz, 'America/New_York'))::int AS hour, count(*)::int AS n
          FROM (SELECT t.user_id, t.at, max(t.until) OVER (PARTITION BY t.user_id ORDER BY t.at ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS before
                  FROM user_steps t WHERE t.at > now() - make_interval(days => $1)) x
          JOIN "user" u ON u.id = x.user_id LEFT JOIN user_settings s ON s.user_id = u.id
-        WHERE (x.before IS NULL OR x.at - x.before >= interval '30 minutes') AND ${real()} GROUP BY 1`,
+        WHERE (x.before IS NULL OR x.at - x.before >= interval '30 minutes') AND ${realPeople()} GROUP BY 1`,
       [DAYS]
     ),
   ]);
