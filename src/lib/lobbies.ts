@@ -26,6 +26,8 @@ export interface LobbyTile {
   /** The one you'd walk into. */
   seats: { people: number; bots: number; of: number } | null;
   who: LobbyFace[];
+  /** Shut to you: you've started the episode, and this is another game on it. */
+  started?: boolean;
   /** Who you'd be in it. */
   you: LobbyFace | null;
   watch: { here: number; before: number; comments: number | null; comment: { at: number; text: string } | null } | null;

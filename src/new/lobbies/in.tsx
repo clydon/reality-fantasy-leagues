@@ -53,6 +53,7 @@ function Seats({ l, me, up }: { l: LobbyRead; me: LobbyMe; up: string }) {
   const ep = `${l.season.words.episode} ${l.episode.n}`;
   const mine = (l.you.picks?.people ?? []).flatMap((id) => l.people.find((p) => p.id === id) ?? []);
   const waiting = l.you.done;
+  const runs = l.who.find((w) => (w as { host?: boolean }).host && !w.you)?.name;
   const finish = async () => {
     if (going) return;
     setGoing(true);
@@ -101,7 +102,8 @@ function Seats({ l, me, up }: { l: LobbyRead; me: LobbyMe; up: string }) {
           </>
         ) : l.you.open && l.private ? (
           <>
-            {l.private.letters && <SendLink letters={l.private.letters} what={`${nameSaid(l)} on ${seasonLine(l.season)}`} />}
+            {/* (Once somebody's been taken out, its letters are for whoever runs it alone.) */}
+            {l.private.letters ? <SendLink letters={l.private.letters} what={`${nameSaid(l)} on ${seasonLine(l.season)}`} /> : runs && <p data-ask-host className="mb-2 text-body font-semibold leading-snug">{`${runs} has the link, for anybody else who’s coming.`}</p>}
             <Quiet data-next="pick" icon={you?.picked ? Check : ListPlus} line={you?.picked ? "Change them till you start" : "They can catch up whenever they like"} onClick={() => goTo(router, lobbyPaths.pick(l.id))}>
               {you?.picked ? "Your picks are in" : "Start without them"}
             </Quiet>

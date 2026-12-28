@@ -242,7 +242,7 @@ const seen = (page) =>
       await page.goto(`${BASE}/front`, { waitUntil: "load" });
       ok((await page.locator(".k-ways a").allInnerTexts()).join() === "Games", `${at} front, signed in: back to Games, and no Sign up`);
       // The other two, on another episode, to their ends.
-      for (const [kind, ep] of [["pot", 4], ["see", 4]]) {
+      for (const [kind, ep] of [["pot", 4], ["see", 5]]) {
         await joined(kind, ep);
         await look(`picks-${kind}`);
         await choose(kind);
@@ -256,6 +256,17 @@ const seen = (page) =>
         await page.locator('[data-next="finish"]').click();
         await page.waitForSelector("[data-went], [data-what-happened]", { timeout: 30_000 });
         await look(`went-${kind}`);
+        if (kind === "pot") {
+          // The episode's other games have closed to them: said on their rows, and at a door, with the way back to the one they played.
+          await page.goto(`${BASE}${show}?episode=${ep}`, { waitUntil: "load" });
+          await page.waitForSelector("[data-started]", { timeout: 8000 }).catch(() => {});
+          ok((await page.locator("[data-started]").count()) === 2, `${at} walk: the episode's other two say Started`, await page.locator("[data-lobby]").allInnerTexts());
+          await shot("show-started");
+          await page.goto(`${BASE}${show}/few?episode=${ep}`, { waitUntil: "load" });
+          await page.waitForSelector("[data-shut]", { timeout: 8000 }).catch(() => {});
+          ok((await page.locator('[data-next="theirs"]').count()) === 1 && (await page.locator('[data-next="join"]').count()) === 0, `${at} walk: and there's no Join at their doors`);
+          await shot("lobby-started");
+        }
       }
     });
     await part("story", async () => {

@@ -39,10 +39,10 @@ export function LobbyRow({ t, href, own = false, lead = false, quiet = false, co
           next week
         </span>
       ) : (
-        <span data-join={n || undefined} className="relative mr-[9px] grid h-[60px] w-[78px] flex-none max-[379px]:w-[66px] content-center justify-items-center gap-[3px] rounded-[3px] bg-[#33405f] leading-none">
+        <span data-join={n || undefined} data-started={t.started || undefined} className="relative mr-[9px] grid h-[60px] w-[78px] flex-none max-[379px]:w-[66px] content-center justify-items-center gap-[3px] rounded-[3px] bg-[#33405f] leading-none">
           {/* One you're in already opens it, and says so where Join was. */}
-          <span className={`font-bold leading-none ${own || t.yours ? "text-body-small" : "text-detail"}`}>{own ? "Pick" : t.yours ? "You’re in" : "Join"}</span>
-          {n > 0 && !t.yours && (
+          <span className={`font-bold leading-none ${own || t.yours || t.started ? "text-body-small" : "text-detail"}`}>{own ? "Pick" : t.yours ? "You’re in" : t.started ? "Started" : "Join"}</span>
+          {n > 0 && !t.yours && !t.started && (
             <span className={`flex items-baseline gap-1 text-detail font-bold leading-none ${quiet ? "invisible" : ""}`}>
               <b className="type-num leading-none" style={{ fontSize: n > 99 ? 23 : 27 }}>
                 {n.toLocaleString("en-US")}

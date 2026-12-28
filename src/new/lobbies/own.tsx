@@ -44,6 +44,8 @@ function Enter({ me, dealt, ask, children, line }: { me: LobbyMe | null; dealt: 
         ...(known ? {} : !as ? (early.trim() ? { name: early.trim() } : {}) : { name: as.name.trim(), face: as.face, colour: as.colour }), ...(no?.why === "ahead" ? { anyway: true } : {}) })).go);
     } catch (e) {
       const x = e as No;
+      // Taken out while this was open: the page itself has what to say of it.
+      if (x.why === "out") return void location.reload();
       setGoing(false);
       setNo(x);
       if (x.field !== "name" && !(x.why === "ahead" && x.may)) toast(x.message, { quiet: true });
@@ -94,7 +96,9 @@ export function FriendsDoor({ found: f, cast, me }: { found: Found; cast: Cast; 
   const dealt = useYou(f.letters, me ? null : once);
   const closes = useWhen(f.closes);
   const episodeSaid = useEpisodeSaid();
-  const shut = f.door !== "open";
+  // (Started: this episode, in another game of it.)
+  const started = !!(f as Found & { started?: boolean }).started;
+  const shut = f.door !== "open" || started;
   return (
     <CoverProvider value={world}>
       <main data-friends-door={f.door} className="relative flex min-h-[100svh] flex-col overflow-x-clip">
@@ -112,7 +116,7 @@ export function FriendsDoor({ found: f, cast, me }: { found: Found; cast: Cast; 
         <div className="relative mt-auto px-4 pb-[calc(20px+env(safe-area-inset-bottom,0px))] pt-6">
           {shut ? (
             <>
-              <p className="mb-4 text-body font-semibold leading-snug">{f.door === "full" ? "It’s full. Play this one with whoever’s here instead." : "It’s begun, so its picks are closed. There’s more to play on this show."}</p>
+              <p className="mb-4 text-body font-semibold leading-snug">{started ? "You’ve started this episode, so its other games have closed. The next one’s open." : f.door === "full" ? "It’s full. Play this one with whoever’s here instead." : "It’s begun, so its picks are closed. There’s more to play on this show."}</p>
               <Yellow data-next="show" href={lobbyPaths.show(f.season.id, { episode: f.episode.n })}>
                 See what’s open
               </Yellow>
@@ -128,6 +132,22 @@ export function FriendsDoor({ found: f, cast, me }: { found: Found; cast: Cast; 
     </CoverProvider>
   );
 }
+
+/** Whoever runs it took them out: said plainly, and somewhere to play. */
+export const TakenOut = () => (
+  <main data-taken-out className="flex min-h-[100svh] flex-col px-4 pb-[calc(20px+env(safe-area-inset-bottom,0px))]">
+    <h1 className="type-title mt-[26svh] !leading-[.9]" style={{ fontSize: 48 }}>
+      You’re out of this one
+    </h1>
+    <p className="mt-3 text-num font-bold leading-snug">Whoever runs it took you out. Public lobbies are open to anybody.</p>
+    <div className="mt-auto pt-6">
+      {/* (The front page is a file of its own: a whole load.) */}
+      <Yellow data-next="open" onClick={() => location.assign(lobbyPaths.front)}>
+        See what’s open
+      </Yellow>
+    </div>
+  </main>
+);
 
 /** Its link, and a tap that sends it: the phone's own way of sharing, else it's copied. */
 export function SendLink({ letters, what }: { letters: string; what: string }) {

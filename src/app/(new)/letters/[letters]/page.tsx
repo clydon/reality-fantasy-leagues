@@ -10,7 +10,7 @@ import { whence } from "@/lib/server/letters-gate";
 import { lobbyMe } from "@/lib/server/lobby-me";
 import { castOf } from "@/lib/server/lobby-pages";
 import { atLobby } from "@/lib/server/show-lobbies";
-import { FriendsDoor } from "@/new/lobbies/own";
+import { FriendsDoor, TakenOut } from "@/new/lobbies/own";
 import { LettersDoor, LettersShut, StraightIn } from "@/new/welcome/letters-door";
 
 // Pasted, it says what it's for and nothing more: whose it is and which game are the page's to say.
@@ -25,7 +25,8 @@ export default async function LettersPage({ params }: PageProps<"/letters/[lette
   const session = await auth.api.getSession({ headers: h }).catch(() => null);
   // A private lobby's (docs/PLAN-lobbies.md): a game on a show's episode, whoever's it is and in.
   if (isLobbys(tidyLetters(letters))) {
-    const found = await atLobby(letters, whence(h), session?.user.id ?? null).catch((e) => (e instanceof HttpError && (e.status === 404 || e.status === 429) ? e : Promise.reject(e)));
+    const found = await atLobby(letters, whence(h), session?.user.id ?? null).catch((e) => (e instanceof HttpError && (e.status === 403 || e.status === 404 || e.status === 429) ? e : Promise.reject(e)));
+    if (found instanceof HttpError && found.status === 403) return <TakenOut />;
     if (found instanceof HttpError) return <LettersShut why={found.status === 429 ? { why: "wait", wait: Number(found.more?.wait) || 60_000 } : { why: "none" }} />;
     if (found.yours) redirect(lobbyPaths.mine(found.yours));
     const [cast, me] = await Promise.all([castOf(found.season.id), lobbyMe()]);

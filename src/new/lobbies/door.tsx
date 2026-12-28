@@ -75,7 +75,7 @@ export function DoorName({ head, name, on, line, near = false }: { /** There's m
 export function LobbyDoor({ first, kind, cast, me, friends, scoring }: { /** Where it's played for fantasy points: how they're made. */ scoring: LobbyScoring | null; first: LobbyPage; kind: string; cast: Cast; me: LobbyMe | null; friends: boolean }) {
   const router = useRouter();
   const ep = first.episode.n;
-  const { data = first } = useLobbies(first.season.id, ep, first);
+  const { data = first, refetch } = useLobbies(first.season.id, ep, first);
   const s = first.season;
   const world = useMemo(() => worldOf(cast, s.artUrl), [cast, s.artUrl]);
   const t = data.lobbies.find((x) => x.kind === kind) ?? first.lobbies.find((x) => x.kind === kind)!;
@@ -83,6 +83,9 @@ export function LobbyDoor({ first, kind, cast, me, friends, scoring }: { /** Whe
   const episodeSaid = useEpisodeSaid();
   const soon = t.open !== true;
   const sat = !!t.yours;
+  /** They've started the episode in another of its games: the way back to that one's here in Join's place. */
+  const shut = !!t.started && !sat;
+  const theirs = data.lobbies.find((x) => x.yours && x.kind !== "watch");
   const watch = t.kind === "watch";
   const at = { episode: ep };
   const up = lobbyPaths.show(s.id, at);
@@ -110,7 +113,11 @@ export function LobbyDoor({ first, kind, cast, me, friends, scoring }: { /** Whe
       const x = e as Error & { why?: string; may?: boolean };
       setGoing(false);
       if (x.why === "ahead" && x.may) setAhead(x.message);
-      else toast(x.message, { quiet: true });
+      else {
+        toast(x.message, { quiet: true });
+        // Started somewhere else since this was asked for: it's asked again, and says so itself.
+        if (x.why === "started") void refetch();
+      }
     }
   };
   const line = watch ? "Just the show, and what everybody said." : `${lineSaid(t.line)}.`;
@@ -164,9 +171,14 @@ export function LobbyDoor({ first, kind, cast, me, friends, scoring }: { /** Whe
                   {[t.watch.here > 0 ? `${t.watch.here} watching` : null, t.watch.before > 0 ? `${t.watch.before} before you` : null].filter(Boolean).join(", ")}
                 </p>
               )}
-              {bots.length > 0 && (
+              {bots.length > 0 && !shut && (
                 <p data-bots className="text-body font-semibold leading-snug">
                   Bots are keeping seats warm. Real people take their places as they come.
+                </p>
+              )}
+              {shut && (
+                <p data-shut className="mt-4 text-body font-semibold leading-snug">
+                  You’ve started this {s.words.episode.toLowerCase()}, so its other games have closed.
                 </p>
               )}
               {ahead && (
@@ -177,12 +189,18 @@ export function LobbyDoor({ first, kind, cast, me, friends, scoring }: { /** Whe
             </div>
             <Held>
               {/* The name's this phone's own, dealt once it's known here: its line's place is held. */}
+              {shut ? (
+                <Yellow data-next="theirs" onClick={() => goTo(router, theirs?.yours ? lobbyPaths.mine(theirs.yours) : up, true)}>
+                  {theirs ? `Back to ${nameSaid(theirs)}` : "See what’s open"}
+                </Yellow>
+              ) : (
               <Yellow data-next="join" busy={going} line={you && !sat ? `As ${you.name}` : "\u00a0"} onClick={go}>
                 {sat ? "Back in" : watch ? "Start watching" : ahead ? "Join anyway" : "Join"}
               </Yellow>
+              )}
             </Held>
             <div className="relative order-2 -mt-2 px-4 pb-[calc(20px+env(safe-area-inset-bottom,0px))]">
-              {!watch && (
+              {!watch && !shut && (
                 <Quiet data-next="friends" icon={Link2} onClick={() => goTo(router, lobbyPaths.door(s.id, t.kind, { ...at, friends: true }))}>
                   Invite friends instead
                 </Quiet>
