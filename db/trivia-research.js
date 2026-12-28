@@ -19,6 +19,7 @@
 //
 // The prompts and parses are pure (tests/trivia-research.test.js); castFor and storeTrivia read and write the database, for
 // bot research's 'trivia' run (db/bot-research.js), due a day before the next episode airs.
+const { castOrder } = require("../src/lib/game/cast-order.js");
 const StateLogic = require("../src/lib/game/state-logic.js");
 const { askedAs } = require("../src/lib/game/show-asked.js");
 const { whoIsIn } = require("./who-is-in.js");
@@ -279,7 +280,7 @@ async function castFor(pool, seasonId, n, { blind = null, later: told = false } 
   );
   if (!head[0]) throw new Error("Season not found");
   const [{ rows: cast }, at] = await Promise.all([
-    pool.query("SELECT name, goes_by AS \"goesBy\" FROM season_cast WHERE season_id = $1 ORDER BY sort_order ASC, name ASC", [seasonId]),
+    pool.query(`SELECT name, goes_by AS "goesBy" FROM season_cast WHERE season_id = $1 ORDER BY ${castOrder()}`, [seasonId]),
     whoIsIn(pool, seasonId, { through: n, staged: true }),
   ]);
   if (!cast.length) throw new Error("No cast to write trivia about: pull the season's cast first");

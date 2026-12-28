@@ -14,6 +14,7 @@
 // The prompt's words are the user's to approve when it merges, as the facts run's are.
 //
 // The prompt and parse are pure (tests/added-moments.test.js); aboutEpisode and storeMoments read and write the database.
+const { castOrder } = require("../src/lib/game/cast-order.js");
 const Added = require("../src/lib/game/formats/added-moments.js");
 const { askedAs } = require("../src/lib/game/show-asked.js");
 const { askedSeason } = require("../src/lib/game/season-name.js");
@@ -135,7 +136,7 @@ async function aboutEpisode(pool, seasonId, n) {
   const { rows } = await pool.query(
     `SELECT s.name, s.listing, s.castaway_term, s.castaway_plural, ss.show_id, ss.season_number, ss.called AS season_called, r.blocks, er.id AS research_id,
             er.payload->'castaways' AS castaways, er.payload->>'episodeTitle' AS title, se.title AS listed,
-            (SELECT array_agg(sc.name ORDER BY sc.sort_order, sc.name) FROM season_cast sc WHERE sc.season_id = ss.id) AS cast_names,
+            (SELECT array_agg(sc.name ORDER BY ${castOrder("sc")}) FROM season_cast sc WHERE sc.season_id = ss.id) AS cast_names,
             (SELECT json_object_agg(sc.name, sc.goes_by) FROM season_cast sc WHERE sc.season_id = ss.id AND sc.goes_by IS NOT NULL) AS called
        FROM show_seasons ss JOIN shows s ON s.id = ss.show_id
        LEFT JOIN rulebooks r ON r.id = ss.rulebook_id

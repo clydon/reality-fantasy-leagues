@@ -46,10 +46,20 @@ export function notMade(from: string): void {
 
 /** The same of a lobby's guest. */
 export const LOTS_OF_GUESTS = "That’s a lot of new people from one place. Try again in a while, or sign in.";
+/** Only a look, as mayMakeOne is. */
 export const mayGuest = (from: string): string | null => (at.guestDay.may(from) && at.guestHour.may(from) ? null : LOTS_OF_GUESTS);
+export function takeGuest(from: string): string | null {
+  const no = mayGuest(from);
+  if (!no) [at.guestHour, at.guestDay].forEach((m) => m.take(from));
+  return no;
+}
 export function countGuest(from: string): void {
-  at.guestHour.one(from);
-  at.guestDay.one(from);
+  at.guestHour.keep(from);
+  at.guestDay.keep(from);
+}
+export function notGuest(from: string): void {
+  at.guestHour.back(from);
+  at.guestDay.back(from);
 }
 /** SQL: account `u` was made by walking into a public lobby. */
 export const FROM_LOBBY = (u: string) => `EXISTS (SELECT 1 FROM new_accounts lobby_ WHERE lobby_.user_id = ${u}.id AND lobby_.way = 'lobby')`;

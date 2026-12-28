@@ -1,3 +1,4 @@
+import { listed } from "./list-order";
 import { byeWords } from "./match-words";
 import { awayOf } from "./away";
 import type { Castaway, Episode, LeagueState } from "./types";
@@ -177,11 +178,13 @@ export function backsOf(view: LeagueState, ep: Episode): { back?: BackFace[] } {
 
 function happenedIn(view: LeagueState, ep: Episode): Happened[] {
   // Once the groups are over nobody wins as one, recorded or not (one-group.ts): the finale's immunity said "Dina" over Sharonda and Eric.
+  const nth = new Map(listed(view).map((c, i) => [c.id, i]));
+  const inTurn = <T extends { id: string }>(xs: T[]) => [...xs].sort((a, b) => (nth.get(a.id) ?? 1e9) - (nth.get(b.id) ?? 1e9));
   return episodeRecapWins(shownGroups(view), ep).map((w) => ({
     label: partName(w.label),
     winners: [
-      ...w.tribes.map((t) => ({ name: t.tribe.name, colour: t.tribe.color, members: t.members.map((c) => faceIn(view, c, ep.number)) })),
-      ...w.castaways.map((c) => ({ name: calledOf(c), colour: null, face: faceIn(view, c, ep.number) })),
+      ...w.tribes.map((t) => ({ name: t.tribe.name, colour: t.tribe.color, members: inTurn(t.members).map((c) => faceIn(view, c, ep.number)) })),
+      ...inTurn(w.castaways).map((c) => ({ name: calledOf(c), colour: null, face: faceIn(view, c, ep.number) })),
     ],
   }));
 }

@@ -5,6 +5,7 @@ import { isUuid, type SessionUser } from "./auth-helpers";
 import { requireCouch } from "./couches";
 import { pool } from "./db";
 import { HttpError } from "./http-error";
+import { nightOfThreads } from "./lines-down";
 import { episodeKey, findEpisodeThread, findThread, gameKey, redditOn, subredditsFor, subsOf, type RedditThread } from "./reddit";
 import { seasonSchedules } from "./schedule";
 
@@ -43,6 +44,8 @@ export type PlaceRead = {
   subs: string[];
   /** The finder's thread in each that has one. */
   found: Found[];
+  /** Which episode it is, where it's one. */
+  episode?: { season: string; n: number };
 };
 
 /** An episode's or a game's subreddits and the finder's threads there (each found once and kept: reddit.ts). */
@@ -76,7 +79,7 @@ export async function readPlace(p: AskedPlace, base?: string): Promise<PlaceRead
   const season = seasonSaid({ seasonNumber: show.season_number, seasonCalled: show.called });
   const ask = { n: p.n, airAt: at, season, show: show.name, country: show.country, names: [show.season_name, show.called].filter(Boolean).join(" "), finale, tz: show.air_tz };
   const found = await Promise.all(subs.map((sub) => findEpisodeThread(sub, ask, undefined, base).catch(() => null)));
-  return { key, at, subs, found: found.filter((t) => t != null) };
+  return { key, at, subs, found: found.filter((t) => t != null), episode: { season: p.season, n: p.n } };
 }
 
 const asThread = (r: Record<string, unknown>): RedditThread => ({ sub: r.sub as string, id: r.thread_id as string, title: r.title as string, url: r.url as string });
@@ -92,7 +95,9 @@ export async function threadsOf(p: PlaceRead, t: string | null): Promise<(Reddit
   const { rows } = await pool.query("SELECT key, sub, thread_id, title, url FROM reddit_picks WHERE key = $1 OR (starts_with(key, $1 || '|') AND thread_id = ANY($2)) ORDER BY set_at", [p.key, ids]);
   // In the order asked: yours before your couch's.
   const theirs = ids.flatMap((id) => rows.filter((r) => r.thread_id === id && r.key !== p.key).slice(0, 1));
-  return threadsFor<RedditThread>({ found: p.found.map(({ sub, id, title, url, count }) => ({ sub, id, title, url, count })), everyone: rows.filter((r) => r.key === p.key).map(asThread), theirs: theirs.map(asThread) });
+  const all = threadsFor<RedditThread>({ found: p.found.map(({ sub, id, title, url, count }) => ({ sub, id, title, url, count })), everyone: rows.filter((r) => r.key === p.key).map(asThread), theirs: theirs.map(asThread) });
+  if (p.episode) nightOfThreads(p.episode, all);
+  return all;
 }
 
 export type AddedThread = RedditThread & { whose: Whose; /** Whether you added it, and who did (their first name), where it's your couch's. */ yours: boolean; by: string | null };

@@ -25,13 +25,14 @@ export interface ChoiceView {
 const YES_NO: ChoiceView[] = [{ key: "yes", label: "Yes", photo: null, person: false }, { key: "no", label: "No", photo: null, person: false }];
 /** A question's choices, by key. (None of its own: yes and no.) */
 export const keysOf = (q: { options?: { key: string }[] | null }): string[] => (q.options ?? YES_NO).map((o) => o.key);
-/** And as they're shown. `cast`: the season's people as they are now, by their row where that's known: one renamed since is still them, and one who's gone from it keeps the name they had. */
+/** And as they're shown. `cast`: the season's people as they are now, by their row where that's known: one renamed since is still them, and one who's gone from it keeps the name they had. People come by name, however they were written down (lib/game/cast-order.js says why); anything else in the order it was. */
 export function choicesOf(q: { options?: Option[] | null }, cast: { id?: string | null; name: string; goesBy?: string | null; photo?: string | null }[], teams: { name: string; color?: string | null }[] = []): ChoiceView[] {
   if (!q.options) return YES_NO;
-  return q.options.map((o) => {
+  const all = q.options.map((o) => {
     const c = o.cast ? (cast.find((x) => x.id === o.cast) ?? cast.find((x) => x.name === o.who?.[0])) : undefined;
     return { key: o.key, label: c ? calledOf(c) : o.label, photo: publicMediaSrc(c?.photo ?? null) || null, person: !!o.cast, ...(o.cast ? { name: c?.name ?? o.who?.[0] ?? o.label } : {}), ...(o.team ? { colour: teams.find((t) => t.name === o.team)?.color ?? colourInName(o.team) } : {}) };
   });
+  return all.every((o) => o.person) ? all.sort((x, y) => x.label.toLowerCase().localeCompare(y.label.toLowerCase(), "en")) : all;
 }
 
 /** Whether a game asks an episode's questions. */

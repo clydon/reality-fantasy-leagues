@@ -1,3 +1,4 @@
+import { castOrder } from "@/lib/game/cast-order.js";
 import { markOf } from "@/lib/game/moment-mark";
 import { entryShapes, type EntryShapes } from "@/lib/game/formats/rulebook-entry.js";
 import { momentsFor } from "@/lib/game/formats/rulebook-moments.js";
@@ -110,7 +111,7 @@ export async function shapesOf(seasonId: string, n: number, book: NonNullable<Sc
   const [at, colors, photos, left, twice, season] = await Promise.all([
     groupsAt(seasonId, n, n - 1, told),
     groupColors(seasonId),
-    pool.query<{ name: string; goes_by: string | null; photo_url: string | null }>("SELECT name, goes_by, photo_url FROM season_cast WHERE season_id = $1 ORDER BY sort_order, name", [seasonId]),
+    pool.query<{ name: string; goes_by: string | null; photo_url: string | null }>(`SELECT name, goes_by, photo_url FROM season_cast WHERE season_id = $1 ORDER BY ${castOrder()}`, [seasonId]),
     pool.query<{ name: string; episode: number; method: string | null; grp: string | null }>(
       `SELECT DISTINCT ON (c.name) c.name, e.episode_number AS episode, e.method,
               NULLIF(COALESCE((SELECT d.method FROM season_decisions d WHERE d.season_id = c.season_id AND d.kind = 'group' AND d.status = 'accepted'

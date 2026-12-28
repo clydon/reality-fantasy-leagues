@@ -1,3 +1,4 @@
+import { listed } from "./list-order";
 import { telling } from "./episode-view";
 import { TOLD_LATER, TOLD_LATER_KEY } from "./told-later";
 import { isPlace, momentNamer, plainMoment } from "./moment-names";
@@ -144,7 +145,7 @@ export function castWeeks(view: LeagueState): CastWeeks | null {
   const points: Record<string, number[]> = {};
   // Only who could be picked here, and anyone on a team (the live test of 12-22: a draft of one game's two teams listed the league's 530).
   const inPool = StateLogic.PoolLogic.test(view);
-  for (const c of view.castaways) if (inPool(c) || c.ownerIds?.length) points[c.id] = eps.map(() => 0);
+  for (const c of listed(view)) if (inPool(c) || c.ownerIds?.length) points[c.id] = eps.map(() => 0);
   const add = (id: string, i: number, p: number) => {
     const row = (points[id] ??= eps.map(() => 0));
     row[i] = StateLogic.roundPoints(row[i] + p);
@@ -214,7 +215,7 @@ function placeWeeks(view: LeagueState, eps: LeagueState["episodes"]): CastWeeks 
   const was: Record<string, number> = {};
   eps.forEach((ep, i) => {
     const s = after(ep.number) as LeagueState;
-    for (const c of s.castaways) {
+    for (const c of listed(s)) {
       const now = Number(E.castawayPoints(s, c)) || 0;
       (points[c.id] ??= eps.map(() => 0))[i] = StateLogic.roundPoints(now - (was[c.id] ?? 0));
       was[c.id] = now;

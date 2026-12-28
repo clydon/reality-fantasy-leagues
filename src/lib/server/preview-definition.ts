@@ -1,3 +1,4 @@
+import { castOrder } from "@/lib/game/cast-order.js";
 import { MARKED } from "./air-hours";
 import { comersOf, SHOWN, teamThere, toCome } from "./came-in";
 import { createRequire } from "node:module";
@@ -78,7 +79,7 @@ export async function previewSeason(user: SessionUser, seasonId: string, couchId
   // seen it to its end a new game starts at Episode 1, and there'd be nothing before it.
   const mark = Math.max(0, Math.min(seen === EVERYTHING ? aired : seen, aired, o.allSeen ? aired : opts.from - 1));
   const [cast, listed, real, comers] = await Promise.all([
-    pool.query(`SELECT name, photo_url, tribe_name FROM season_cast c WHERE season_id = $1 AND ${SHOWN("c", "$2")} ORDER BY sort_order, name`, [seasonId, mark]),
+    pool.query(`SELECT name, photo_url, tribe_name FROM season_cast c WHERE season_id = $1 AND ${SHOWN("c", "$2")} ORDER BY ${castOrder()}`, [seasonId, mark]),
     pool.query(`SELECT number, ${MARKED} AS air_at FROM season_episodes WHERE season_id = $1 ORDER BY number`, [seasonId]),
     pool.query(
       `SELECT episode_number AS n, kind, castaway_name AS name, method, event_type AS type FROM season_decisions

@@ -1,3 +1,4 @@
+import { castOrder } from "@/lib/game/cast-order.js";
 import { middleOf } from "@/lib/game/formats/story-moments.js";
 import { requireCouch } from "./couches";
 import { isUuid, type SessionUser } from "./auth-helpers";
@@ -37,7 +38,7 @@ async function readCounts(user: SessionUser, seasonId: string, couchId: string |
        FROM story_counts c JOIN season_cast sc ON sc.id = c.cast_id
       WHERE c.season_id = $1 AND c.n > 0 AND c.what = ANY($4::text[])
         AND (c.user_id = $2 OR (c.episode_number <= $5 AND $3::uuid IS NOT NULL AND EXISTS (SELECT 1 FROM couch_members m WHERE m.couch_id = $3 AND m.user_id = c.user_id)))
-      ORDER BY c.episode_number, sc.sort_order, sc.name`,
+      ORDER BY c.episode_number, ${castOrder("sc")}`,
     [seasonId, user.id, couchId, [...watch, ...was].map((w) => w.id), Math.min(seen, 100_000)]
   );
   const past = rows.filter((r) => r.ep <= seen);

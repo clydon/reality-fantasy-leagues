@@ -1,3 +1,4 @@
+import { castOrder } from "@/lib/game/cast-order.js";
 import StateLogic from "@/lib/game/state-logic.js";
 import * as Seq from "@/lib/game/sequence/index.js";
 import { callKeys, callQuestions, goneBefore, isRight, settleSays, verdictOf, type CallBook, type CallFace, type CallQuestion, type EpisodeFacts, type MadeCall, type Verdict } from "@/lib/game/calls";
@@ -120,7 +121,7 @@ interface SeasonCastRow {
 }
 
 async function castOf(seasonId: string): Promise<SeasonCastRow[]> {
-  const { rows } = await pool.query("SELECT id, name, goes_by, photo_url, shown_from FROM season_cast WHERE season_id = $1 ORDER BY sort_order, name", [seasonId]);
+  const { rows } = await pool.query(`SELECT id, name, goes_by, photo_url, shown_from FROM season_cast WHERE season_id = $1 ORDER BY ${castOrder()}`, [seasonId]);
   return rows.map((r) => ({ id: r.id as string, name: r.name as string, ...(r.goes_by ? { goesBy: r.goes_by as string } : {}), photo: publicMediaSrc(r.photo_url), from: r.shown_from as number | null }));
 }
 

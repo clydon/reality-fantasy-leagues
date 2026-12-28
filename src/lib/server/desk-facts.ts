@@ -1,3 +1,4 @@
+import { castOrder } from "@/lib/game/cast-order.js";
 import { publicMediaSrc } from "@/lib/game/selectors";
 import { seasonCastProperties } from "./cast-props";
 import { coversFact, type FactStatus } from "@/lib/game/fact-status";
@@ -107,7 +108,7 @@ export async function deskFact(id: string): Promise<DeskFact> {
     [d.slug, String(d.season_number), id]
   );
   const [{ rows: cast }, groups] = await Promise.all([
-    pool.query("SELECT name FROM season_cast WHERE season_id = $1 ORDER BY sort_order, name", [d.season_id]),
+    pool.query(`SELECT name FROM season_cast WHERE season_id = $1 ORDER BY ${castOrder()}`, [d.season_id]),
     seasonGroups(d.season_id),
   ]);
   const status = (d.fact_status ?? (d.status === "accepted" ? "canonical" : d.status === "rejected" ? "removed" : "reported")) as FactStatus;

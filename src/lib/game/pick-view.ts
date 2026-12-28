@@ -1,3 +1,4 @@
+import { inOrder } from "./list-order";
 import type { Castaway, LeagueState, MidSeasonLogEntry, PickAsk } from "./types";
 import StateLogic from "./state-logic.js";
 import { askedToPick, seatDone } from "./seat-done.js";
@@ -220,7 +221,7 @@ export function pickTurn(full: LeagueState, playerId: string, mark: number | nul
   };
   // (Somebody they swapped this turn isn't one of them: tapping whoever's in for them again brings them back.)
   const let_ = A.letGo(view, playerId, after);
-  const canHave = (kind: "replace" | "swap") => StateLogic.availableFor(view, playerId, kind).map((c) => c.id).filter((id) => !came.has(id) && !let_.has(id));
+  const canHave = (kind: "replace" | "swap") => inOrder(view, StateLogic.availableFor(view, playerId, kind).map((c) => c.id).filter((id) => !came.has(id) && !let_.has(id)));
   const forPlace = w ? canHave("replace") : [];
   const swapsLeft = s ? A.swapsLeft(view, playerId, after) : 0;
   const forSwap = s && StateLogic.MidSeasonLogic.ownOf(view, "replace") !== StateLogic.MidSeasonLogic.ownOf(view, "swap") ? canHave("swap") : forPlace;

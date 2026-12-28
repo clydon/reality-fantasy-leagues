@@ -160,7 +160,8 @@ function evenSort(p: Past, turn: number): { values: { value: string; noun: strin
 const MIDDLE = 0.57;
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const a = (noun: string) => `${/^[aeiou]/i.test(noun) ? "an" : "a"} ${noun}`;
-const faces = (who: Past["people"]): Option[] => who.map((x) => ({ key: x.id, label: x.called, who: [x.name], cast: x.id }));
+/** Somebody's face each, by what they're called: never in the order they came here in, which can be the order they leave (cast-order.js). */
+const faces = (who: Past["people"]): Option[] => [...who].sort((x, y) => x.called.toLowerCase().localeCompare(y.called.toLowerCase(), "en")).map((x) => ({ key: x.id, label: x.called, who: [x.name], cast: x.id }));
 
 /**
  * The few the last episode left hanging, where its write-up says so in its last breath: "Luke and Josh were sent into a duel that ended on a cliffhanger". Two to six people, all still in, and only those

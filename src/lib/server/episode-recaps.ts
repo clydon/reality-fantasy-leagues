@@ -1,3 +1,4 @@
+import { castOrder } from "@/lib/game/cast-order.js";
 import { after } from "next/server";
 import { fromName } from "@/lib/game/cast-name.js";
 import { calledIn, listed, type Called } from "@/lib/game/formats/cast-listed.js";
@@ -104,7 +105,7 @@ async function planOf(seasonId: string, db: Queryable = pool, only: number[] | n
     ),
     db.query("SELECT number FROM season_episodes WHERE season_id = $1 AND summary IS NOT NULL", [seasonId]),
     marksOn([seasonId], db),
-    db.query('SELECT name, goes_by AS "goesBy" FROM season_cast WHERE season_id = $1 ORDER BY sort_order ASC, name ASC', [seasonId]),
+    db.query(`SELECT name, goes_by AS "goesBy" FROM season_cast WHERE season_id = $1 ORDER BY ${castOrder()}`, [seasonId]),
   ]);
   const r = rows[0];
   const schedule = schedules.get(seasonId);

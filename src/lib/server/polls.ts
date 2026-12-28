@@ -1,3 +1,4 @@
+import { castOrder } from "@/lib/game/cast-order.js";
 import { personName } from "./person-name";
 import { goneBefore } from "@/lib/game/calls";
 import { publicMediaSrc } from "@/lib/game/selectors";
@@ -86,7 +87,7 @@ function openEpisode(schedule: SeasonSchedule | undefined, now: Date): { number:
 
 /** The cast still in going into episode `n`, as poll options (season_cast ids). */
 async function castOptions(seasonId: string, n: number): Promise<PollOption[]> {
-  const { rows } = await pool.query(`SELECT c.id, c.name, c.photo_url FROM season_cast c WHERE c.season_id = $1 AND ${SHOWN("c", "$2")} ORDER BY c.sort_order, c.name`, [seasonId, n - 1]);
+  const { rows } = await pool.query(`SELECT c.id, c.name, c.photo_url FROM season_cast c WHERE c.season_id = $1 AND ${SHOWN("c", "$2")} ORDER BY ${castOrder("c")}`, [seasonId, n - 1]);
   if (!rows.length) return [];
   const cast = rows.map((r) => ({ id: r.id as string, name: r.name as string, photo: publicMediaSrc(r.photo_url), from: null }));
   const facts = await episodeFacts(seasonId, await seasonBook(seasonId, n - 1), n - 1, cast);

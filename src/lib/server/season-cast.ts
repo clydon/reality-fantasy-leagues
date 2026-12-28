@@ -1,3 +1,4 @@
+import { castOrder } from "@/lib/game/cast-order.js";
 import type { Pool, PoolClient } from "pg";
 import StateLogic from "@/lib/game/state-logic.js";
 import * as Spec from "@/lib/game/game-spec/index.js";
@@ -121,7 +122,7 @@ export const NAMES_CAME = `INSERT INTO season_name_asks (season_id, stage, done_
 export async function seasonCastRows(seasonId: string): Promise<SeasonCastRow[]> {
   const { rows } = await pool.query(
     `SELECT id, name, tribe_name AS "tribeName", photo_url AS "photoUrl", goes_by AS "goesBy", CASE WHEN provider_ids IS NULL THEN shown_from END AS "shownFrom"
-       FROM season_cast WHERE season_id=$1 ORDER BY sort_order ASC, name ASC`,
+       FROM season_cast WHERE season_id=$1 ORDER BY ${castOrder()}`,
     [seasonId]
   );
   return rows;
@@ -192,7 +193,7 @@ export async function approvedCastFor(
        JOIN show_seasons ss ON ss.id = sc.season_id
        JOIN shows s ON s.id = ss.show_id
       WHERE s.slug = $1 AND ss.season_number = $2 AND ss.cast_approved_at IS NOT NULL
-      ORDER BY sc.sort_order ASC, sc.name ASC`,
+      ORDER BY ${castOrder("sc")}`,
     [showSlug, seasonNumber]
   );
   return rows.length ? { cast: rows, tribesFromEpisode: rows[0].tribesFromEpisode ?? null } : null;

@@ -1,4 +1,5 @@
 import { lineFrom, LINE_FROM_MS } from "@/lib/game/lobby-line";
+import { Made } from "./letters-gate";
 import { standing } from "./lines-down";
 import { pool } from "./pool";
 import { redditOn, windowComments } from "./reddit";
@@ -24,6 +25,9 @@ export async function nightSaid(seasonId: string, n: number): Promise<NightSaid>
 /** Episodes looked for in an hour, whoever's opening them: Reddit's allowance is the watch alongs'. */
 const AN_HOUR = 40;
 const asked = ((globalThis as { gysLobbyNights?: number[] }).gysLobbyNights ??= []);
+/** And of those, for one connection: one phone opening every episode there is mustn't have all of them. */
+const EACH_AN_HOUR = 6;
+const each = ((globalThis as { gysLobbyNightsFrom?: Made }).gysLobbyNightsFrom ??= new Made(EACH_AN_HOUR));
 let names: { at: number; words: Promise<ReadonlySet<string>> } | null = null;
 /** Every name anybody on any of our shows has, a word each: "Jeff" is somebody whichever show it's said of. */
 function everyName(): Promise<ReadonlySet<string>> {
@@ -37,10 +41,10 @@ function everyName(): Promise<ReadonlySet<string>> {
 }
 
 /** After somebody's opened an episode's lobbies. `airAt`: when it was on. Never throws: a tile with no number is a tile. */
-export async function lookAtNight(seasonId: string, n: number, airAt: string | null, base?: string): Promise<void> {
+export async function lookAtNight(seasonId: string, n: number, airAt: string | null, from: string, base?: string): Promise<void> {
   if (!airAt || Date.parse(airAt) > Date.now() || !redditOn(base)) return;
   while (asked.length && asked[0] < Date.now() - 3_600_000) asked.shift();
-  if (asked.length >= AN_HOUR) return;
+  if (asked.length >= AN_HOUR || !each.may(from)) return;
   try {
     // Taken as it's asked: two people at once are one look. (One looked at on its night is looked at again once the talk's over: they were still coming.)
     const { rowCount } = await pool.query(
@@ -50,6 +54,7 @@ export async function lookAtNight(seasonId: string, n: number, airAt: string | n
     );
     if (!rowCount) return;
     asked.push(Date.now());
+    each.one(from);
     const { threads, at } = await episodeThreads(seasonId, n, base);
     if (!threads.length) return;
     const said = (await Promise.all(threads.map((t) => windowComments(t, at, at + LINE_FROM_MS, base)))).flat();

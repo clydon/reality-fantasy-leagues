@@ -1,3 +1,4 @@
+import { inOrder } from "@/lib/game/list-order";
 import StateLogic from "@/lib/game/state-logic.js";
 import { once } from "./request-once";
 import * as Spec from "@/lib/game/game-spec/index.js";
@@ -835,7 +836,7 @@ async function readViewWithCalls(user: SessionUser, seasonId: string, h: GameHer
   if (!h.readOnly && StateLogic.GhostLogic.ownPace(h.state)) {
     const G = StateLogic.GhostLogic;
     const start = G.lateJoinOf(h.state, h.playerId)?.startEpisode;
-    const pool = G.needsTeam(h.state, h.playerId) && Number.isInteger(start) ? G.draftPool(h.state, start as number, !G.sharedJoin(h.state)) : null;
+    const pool = G.needsTeam(h.state, h.playerId) && Number.isInteger(start) ? inOrder(h.state, G.draftPool(h.state, start as number, !G.sharedJoin(h.state))) : null;
     const draft = G.draftsTogether(h.state) && !G.draftDone(h.state) ? (StateLogic.DraftLogic.isStarted(h.state) ? "live" : "waiting") : null;
     const kind = draft ? draftKindOf(h.state) : null;
     view.pace = {

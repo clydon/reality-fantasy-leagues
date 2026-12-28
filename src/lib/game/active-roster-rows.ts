@@ -1,3 +1,4 @@
+import { listed } from "./list-order";
 import type { LeagueState } from "./types";
 import StateLogic from "./state-logic.js";
 
@@ -108,5 +109,5 @@ export function rosterAtEpisode(state: LeagueState, playerId: string, epId: stri
   const started = new Set(StateLogic.activeRosterLineupFor(state, ep.id, playerId));
   const held = StateLogic.ActiveRosterLogic.heldFor(state, playerId, ep.number);
   const stints = StateLogic.StintLogic.at(state);
-  return state.castaways.filter((c) => started.has(c.id) || (held.has(c.id) && stints.playedIn(c, ep.number)));
+  return listed(state).filter((c) => started.has(c.id) || (held.has(c.id) && stints.playedIn(c, ep.number)));
 }

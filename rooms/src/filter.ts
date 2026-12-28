@@ -385,6 +385,15 @@ export function works(): boolean {
 }
 
 /** Whether four letters can be a room's: never three the same, nor anything somebody would read into them. */
+/** Whether letters with no vowel among them are one of the listed words with its own taken out, a V read as a U, a Q as an O or a G and a Z as an S: for what's dealt from more letters than a room's (a private
+ *  lobby's: src/lib/server/letters-gate.ts). */
+export function bare(c: string): boolean {
+  const lists = (BARE ??= new Set([...hateIn, ...hate, ...swearsIn, ...swears].flatMap((w) => ((x) => [x, once(x), x.replace(/ck/g, "k"), x.replace(/ph/g, "f")])(w.replace(/[aeiouy]/g, ""))).filter((x) => x.length > 2)));
+  const as: Record<string, string[]> = { v: ["", "v"], q: ["", "g", "q"], z: ["s", "z"] };
+  const forms = [...c.toLowerCase()].reduce((out, l) => out.flatMap((x) => (as[l] ?? [l]).map((y) => x + y)), [""]);
+  return forms.some((x) => x.length > 2 && (lists.has(x) || (x.length > 3 && x.endsWith("s") && lists.has(x.slice(0, -1)))));
+}
+let BARE: Set<string> | null = null;
 export const codeOk = (c: string) => c.length === 4 && [...c].every((x) => LETTERS.includes(x)) && ![...c].some((x) => c.split(x).length > 3) && !BAD_CODES.some((b) => c.includes(b));
 export function codeFrom(random: () => number): string {
   for (;;) {

@@ -88,6 +88,8 @@ export const auth = betterAuth({
   databaseHooks: {
     // The address on the net a sign-in was made from is never written down (0543): nothing of ours reads it, and /privacy says so. Better Auth goes on counting tries by it, in memory.
     session: { create: { before: async (session) => ({ data: { ...session, ipAddress: null } }) } },
+    // Google put on an account by somebody who's only walked into a public lobby (server/guests.ts): it's theirs from then on, and somebody new.
+    account: { create: { after: async (account) => void (account.providerId === "google" && (await (await import("@/lib/server/new-accounts")).accountKept(account.userId, "google"))) } },
     user: {
       create: {
         before: async (user, ctx) => {
