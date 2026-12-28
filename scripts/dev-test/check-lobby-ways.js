@@ -5,7 +5,7 @@
 // none on a development PC; going out to one is caught as it leaves.
 //
 //   home     the band's under the posters, whole on the first screen, with who of the couch is in and how many in all; a tap asks who with
-//   first    nobody in the lobby yet: "Just bots so far", and no number
+//   first    nobody in the lobby yet: "Join 4 others", and no count of people
 //   couch    Your couch: the watch along opens, and Watch with somebody else under who's here is the same sheet; back on Home a tap goes straight in, unasked; left by its X or Back, it asks again, and nobody has you on it
 //   room     Private room: out to its own address, the tap written down for that page and once however fast it's tapped; next time straight there, with nothing written; what
 //            that page does with it is check-lobbies.js's (`own`)
@@ -147,7 +147,7 @@ const outTo = (page) => page.waitForURL(/\/play#(join|start)-/, { timeout: 15000
       const ask = p.locator("[data-who-with]");
       await ask.waitFor({ timeout: 8000 });
       await p.waitForTimeout(600);
-      check(/Just bots so far/.test(await ask.innerText()), "nobody in it yet: just bots so far", said(await ask.innerText()));
+      check(/Join 4 others/.test(await ask.innerText()), "nobody in it yet: the four who keep seats warm are who you'd join", said(await ask.innerText()));
       await shot(p, "who-first");
     });
     await part("league", async () => {

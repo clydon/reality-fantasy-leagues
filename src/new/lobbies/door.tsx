@@ -17,7 +17,7 @@ import { goTo } from "../nav";
 import { FitLine } from "../ui/fit-line";
 import { toast } from "../ui/toast";
 import { LobbyTop, MyFace, Quiet, Yellow, type LobbyMe } from "./parts";
-import { useLobbies } from "./read";
+import { sitHere, useLobbies } from "./read";
 import { worldOf, type Cast } from "./show";
 import { midway, useWhen } from "./when";
 
@@ -32,7 +32,7 @@ function Seat({ who, name, you, plus = false, me }: { who?: { face: string; colo
       <span className={`relative block rounded-[3px] ${you ? "outline-[3px] outline-offset-[3px] outline-foreground" : ""}`}>
         {you && me ? <MyFace me={me} size={60} /> : who ? <Face face={who.face} colour={who.colour} size={60} /> : <span className="grid size-[60px] place-items-center rounded-[3px] bg-foreground/[.09] text-foreground/75">{plus && <Plus className="size-6" aria-hidden />}</span>}
       </span>
-      <b className={`h-4 whitespace-nowrap text-[12px] leading-none ${you ? "font-extrabold" : "font-semibold text-foreground/85"}`}>{name}</b>
+      <b className={`block h-4 w-full text-center leading-none ${you ? "font-extrabold" : "font-semibold text-foreground/85"}`}>{name && <FitLine sizes={[13, 12, 11, 10]}>{name}</FitLine>}</b>
     </li>
   );
 }
@@ -44,9 +44,10 @@ export function LobbyDoor({ first, kind, cast, me, friends, examples }: { first:
   const s = first.season;
   const world = useMemo(() => worldOf(cast, s.artUrl), [cast, s.artUrl]);
   const t = data.lobbies.find((x) => x.kind === kind) ?? first.lobbies.find((x) => x.kind === kind)!;
-  const [sat, setSat] = useState(false);
   const closes = useWhen(t.closes);
   const soon = t.open !== true;
+  const [now, setNow] = useState(false);
+  const sat = now || !!t.yours;
   const watch = t.kind === "watch";
   const at = { episode: ep };
   const up = lobbyPaths.show(s.id, at);
@@ -142,7 +143,7 @@ export function LobbyDoor({ first, kind, cast, me, friends, examples }: { first:
                 </Yellow>
               ) : (
                 // The name's this phone's own, dealt once it's known here: its line's place is held.
-                <Yellow data-next="join" line={you ? `As ${you.name}` : "\u00a0"} onClick={() => setSat(true)}>
+                <Yellow data-next="join" line={you ? `As ${you.name}` : "\u00a0"} onClick={() => (sitHere(s.id, ep, t.kind), setNow(true))}>
                   {watch ? "Start watching" : "Join"}
                 </Yellow>
               )}

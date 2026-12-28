@@ -89,7 +89,7 @@ function written(file, { html: page, js, css, words }, { out, base, at }) {
   const placed = (s) => s.replace(/(["'`]|url\()a\/(?=[\w$])/g, `$1${at}a/`).replace(/https:\/\/gameyourshow\.com\//g, "/");
   const code = placed(js).replace(/<\/script/g, "<\\/script");
   const list = placed(words);
-  const body = placed(page).replace('data-at="a/"', `data-at="${at}"`).replace(/^<title>.*<\/title>\n/, "").replace(/<style>\/\*css\*\/<\/style>\n/, "");
+  const body = placed(page).replace('data-files="a/"', `data-files="${at}"`).replace(/^<title>.*<\/title>\n/, "").replace(/<style>\/\*css\*\/<\/style>\n/, "");
   const [head, main] = [body.slice(0, body.indexOf("<noscript>")), body.slice(body.indexOf("<noscript>"))];
   const csp = ["default-src 'none'", `script-src 'sha256-${crypto.createHash("sha256").update(code).digest("base64")}'`, "style-src 'unsafe-inline'", "font-src 'self'", `img-src 'self' data:${lobbies ? " https://image.tmdb.org" : ""}`, "connect-src 'self' https://site.api.espn.com https://site.web.api.espn.com", "base-uri 'none'", "form-action 'none'"].join("; ");
   const e = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;");

@@ -139,7 +139,7 @@ RUN.door = async (T) => {
   ok(await there(s.p, `[data-lobby="${t.event}"]`), "tonight's games are on the door");
   ok((await s.p.locator("[data-lobby]").count()) === 3, "all three of them");
   const said = await text(s.p, "main");
-  ok(/Starts in 1[34] minutes/.test(said) && /Bots till somebody comes/.test(said), "the nearest one large", said.replace(/\n/g, " / ").slice(0, 300));
+  ok(/Starts in 1[34] minutes/.test(said) && /Join 4 others/i.test(said), "the nearest one large", said.replace(/\n/g, " / ").slice(0, 300));
   await shot(s, "door-none");
   const all = [];
   for (let i = 0; i < 9; i++) all.push(await guest(T, i).lobby(t.game));
@@ -674,7 +674,7 @@ RUN.who = async (T) => {
   // What it is they'd be going into, before they're asked a thing.
   const said = await text(p, "[data-into]");
   ok(/Bears[^]*Falcons/i.test(said) && /Starts in \d+ minutes/.test(said), "which game, and when", said);
-  ok(/Call what happens next/.test(said) && /Bots till somebody comes/.test(said) && !/\d+ (to|-) \d+/.test(said), "what there is to do, who's there, and no score", said);
+  ok(/Call what happens next/.test(said) && /Bots are keeping seats warm/.test(said) && !/\d+ (to|-) \d+/.test(said), "what there is to do, who's there, and no score", said);
   ok(await p.evaluate(() => document.querySelector('[data-bar="who-go"]').getBoundingClientRect().bottom <= innerHeight && document.querySelector("[data-how-it-goes]").getBoundingClientRect().bottom <= Math.max(innerHeight, 760) + 40), "Join's in the first view, and how it goes under it");
   await looked(s, "who's playing");
   await wait(3_000);

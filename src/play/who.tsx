@@ -124,7 +124,7 @@ function Which({ into, teams, finding }: { finding: boolean; into: Into; teams?:
       {!over && (
         <>
           <p className="gl-20 mt-3 text-balance text-center font-semibold leading-snug">Call what happens next, with everybody else watching. Free, no account.</p>
-          <div data-who-is-in={here ?? ""} className="mt-3 flex h-9 items-center justify-center gap-2.5 text-body font-bold">
+          <div data-who-is-in={here ?? ""} className="mt-3 flex h-11 items-center justify-center gap-2.5 text-body font-bold leading-tight">
             {host ? (
               <>
                 <Face face={host.face} colour={host.colour} size={36} />
@@ -142,7 +142,7 @@ function Which({ into, teams, finding }: { finding: boolean; into: Into; teams?:
                       ))}
                     </span>
                   )}
-                  <span className="min-w-0">{!here ? "Bots till somebody comes" : `${here === 1 ? "1 person" : `${here} people`}${bots ? ` and ${bots === 1 ? "a bot" : `${bots} bots`}` : ""} in it`}</span>
+                  <span className="min-w-0">{!here ? <span className="block text-balance text-center">Bots are keeping seats warm. Real people take their places as they come.</span> : `${here === 1 ? "1 person" : `${here} people`}${bots ? ` and ${bots === 1 ? "a bot" : `${bots} bots`}` : ""} in it`}</span>
                 </>
               )
             )}

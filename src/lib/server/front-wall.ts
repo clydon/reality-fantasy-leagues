@@ -32,24 +32,24 @@ function posterOf(p: WallPoster, i: number, at: string): string {
 
 type Cast = { name: string; photo: string | null }[];
 const NOBODY = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4.6"/><path d="M3 24c0-6 4-9.500 9-9.500s9 3.500 9 9.500z"/></svg>';
-const face = (cast: Cast, i: number, more = "", cls = "") => `<span class="${cls}">${cast[i]?.photo ? `<img src="${e(cast[i].photo!)}" alt="" loading="lazy" decoding="async">` : NOBODY}${more}</span>`;
+const face = (cast: Cast, i: number, at: string, more = "", cls = "") => `<span class="${cls}">${cast[i]?.photo ? `<img src="${e(placed(cast[i].photo!, at))}" alt="" loading="lazy" decoding="async">` : NOBODY}${more}</span>`;
 /** The game as the thing you'd do in it, as Start a game draws it (src/new/covers), small. Nobody on it is said to have gone: whoever's grey is nobody. */
-function cover(kind: string, cast: Cast): string {
+function cover(kind: string, cast: Cast, at: string): string {
   if (kind === "s-live") return '<b class="num l-q">?</b>';
-  if (kind === "pot") return `${face(cast, 0)}${face([], 0, "", "l-out")}${face(cast, 1)}`;
-  if (kind === "see") return `${face(cast, 0, '<b class="num on">YES</b>')}${face(cast, 1, '<b class="num">NO</b>')}`;
+  if (kind === "pot") return `${face(cast, 0, at)}${face([], 0, at, "", "l-out")}${face(cast, 1, at)}`;
+  if (kind === "see") return `${face(cast, 0, at, '<b class="num on">YES</b>')}${face(cast, 1, at, '<b class="num">NO</b>')}`;
   if (kind === "watch") return '<svg class="l-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>';
-  return [0, 1, 2].map((i) => face(cast, i, "", "l-on")).join("");
+  return [0, 1, 2].map((i) => face(cast, i, at, "", "l-on")).join("");
 }
 /** An open lobby: its cover, its name, what it's on, and what a tap does. */
-function rowOf(t: Wall["tiles"][number]): string {
+function rowOf(t: Wall["tiles"][number], at: string): string {
   const { lobby } = "match" in t ? t : t.show;
   const n = howMany(lobby);
   const on = "match" in t ? matchLine(t.match) : seasonLine(t.show.season);
   const href = lobby.go ?? ("show" in t ? lobbyPaths.door(t.show.season.id, lobby.kind, { episode: t.show.episode }) : "#");
   const fields = "match" in t ? ((k) => ` style="background:${splitOf(...sidesOf(k(t.match.away), k(t.match.home)), 2)}"`)((x: LobbyMatch["away"]) => teamLook({ abbr: x.abbr, color: x.color, alt: x.alt })) : "";
   const say = lobby.watch ? `<small>${n ? "<i></i>Watch" : "Watch"}</small>${n ? `<span><b class="num">${n}</b> watching</span>` : ""}` : n ? `<small>Join</small><span><b class="num">${n.toLocaleString("en-US")}</b> ${others(n)}</span>` : "<span>Join</span>";
-  return `<a class="l-row" data-k="${"match" in t ? "sport" : "show"}" data-kind="${lobby.kind}" href="${href}" aria-label="${e(`${lobby.name}, ${on}. ${inFew(lobby)}`)}"><span class="l-cover l-${lobby.kind}"${fields}>${cover(lobby.kind, "cast" in t ? t.cast : [])}</span><span class="l-says"><b class="cap">${e(lobby.name)}</b><span>${e(on)}</span></span><span class="l-join">${say}</span></a>`;
+  return `<a class="l-row" data-k="${"match" in t ? "sport" : "show"}" data-kind="${lobby.kind}" href="${href}" aria-label="${e(`${lobby.name}, ${on}. ${inFew(lobby)}`)}"><span class="l-cover l-${lobby.kind}"${fields}>${cover(lobby.kind, "cast" in t ? t.cast : [], at)}</span><span class="l-says"><b class="cap">${e(lobby.name)}</b><span>${e(on)}</span></span><span class="l-join">${say}</span></a>`;
 }
 /** Where the yellow button goes, and what it says of it: a football game's lobby that's on, or tonight's; else the first of the open ones. */
 function joining(w: Wall): { href: string; line: string } {
@@ -61,12 +61,12 @@ function joining(w: Wall): { href: string; line: string } {
 
 /** The new front page with today's wall in it. `at`: where its own pictures are, which the page says. With nothing to be read (the database away), what it opens on is what's always so: the box, the two buttons and the rest of the page. */
 export async function withWall(html: string): Promise<string> {
-  const at = /data-at="([^"]*)"/.exec(html)?.[1] ?? "/play/";
+  const at = /data-files="([^"]*)"/.exec(html)?.[1] ?? "/play/";
   const w = await wallNow();
   const join = w ? joining(w) : { href: "/play", line: "Football, no account needed" };
   const fill: Record<string, string> = {
     posters: w ? w.posters.map((p, i) => posterOf(p, i, at)).join("") : "",
-    lobbies: w ? w.tiles.map(rowOf).join("") : "",
+    lobbies: w ? w.tiles.map((t) => rowOf(t, at)).join("") : "",
     examples: w?.examples ? "The numbers are examples." : "",
     "join-line": e(join.line),
     "join-href": e(join.href),

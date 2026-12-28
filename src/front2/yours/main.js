@@ -341,7 +341,7 @@ const page = stage(stops, (i) => {
   roof.style.setProperty("--deep", s.deep);
   // One yellow button a screen: the party has its own, and Home in its phone, so the bar's steps back.
   bar.classList.toggle("quiet", stops[i].id === "party" || stops[i].id === "watch");
-  document.documentElement.classList.toggle("on-first", !!first && stops[i].id === "hero");
+  document.documentElement.classList.toggle("past-first", stops[i].id !== "hero");
   if (stops[i].id === "end") coat(part("end"), s);
   const name = mine?.name ?? (i > 1 && s.name ? s.name : "Any show");
   showing.textContent = name;

@@ -15,7 +15,7 @@ import { NavLink } from "../nav";
 import { paths } from "../routes";
 import { FitLine } from "../ui/fit-line";
 import { AtTheStart, Banner, Examples, Head, LobbyTop, type LobbyMe } from "./parts";
-import { useLobbies } from "./read";
+import { HERE, useLobbies } from "./read";
 import { LobbyRow } from "./row";
 import { midway, useWhen } from "./when";
 
@@ -154,7 +154,7 @@ export function ShowLobbies({ first, cast, me, friends, examples }: { first: Lob
             <Head>{`This ${s.words.episode}`}</Head>
             <div className="grid gap-2 px-4">
               {night.map((t) => (
-                <LobbyRow key={t.kind} t={friends && t.open === true ? { ...t, seats: null, playing: 0 } : t} href={t.yours && !friends ? lobbyPaths.mine(t.yours) : lobbyPaths.door(s.id, t.kind, at)} quiet={quiet} />
+                <LobbyRow key={t.kind} t={friends && t.open === true ? { ...t, seats: null, playing: 0 } : t} href={t.yours && t.yours !== HERE && !friends ? lobbyPaths.mine(t.yours) : lobbyPaths.door(s.id, t.kind, at)} quiet={quiet} />
               ))}
             </div>
             {by && <p className="mt-2.5 px-4 text-body-small font-semibold text-foreground/85">{`Get your picks in by ${midway(by)}.`}</p>}

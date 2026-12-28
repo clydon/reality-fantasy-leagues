@@ -40,6 +40,12 @@ async function ask<T>(url: string): Promise<T> {
 /** The server counts them again every ten seconds. */
 const EVERY = 15_000;
 
+/** The seats taken on made-up lobbies, on this page alone: nothing's sent, and a load forgets them. It goes with the examples: then a tile's `yours` is the server's. */
+const sat = new Set<string>();
+export const HERE = "here";
+export const sitHere = (seasonId: string, episode: number, kind: string) => void sat.add(`${seasonId}:${episode}:${kind}`);
+const withMine = (p: LobbyPage): LobbyPage => ({ ...p, lobbies: p.lobbies.map((t) => (sat.has(`${p.season.id}:${p.episode.n}:${t.kind}`) ? { ...t, yours: HERE } : t)) });
+
 /** An episode's lobbies. `first`: the answer the page came with, for the episode it opened on. */
 export function useLobbies(seasonId: string, episode: number, first: LobbyPage) {
   const me = useOnce();
@@ -49,6 +55,7 @@ export function useLobbies(seasonId: string, episode: number, first: LobbyPage) 
     enabled: !!me,
     // What's on the screen stays till the next is in: its own where it's this episode, else the last one's, with nothing said of how many (show.tsx).
     placeholderData: (was) => (first.episode.n === episode ? first : was),
+    select: withMine,
     refetchInterval: EVERY,
     staleTime: EVERY,
     retry: 1,

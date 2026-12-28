@@ -5,6 +5,7 @@
 import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ChevronRight, X } from "lucide-react";
 import { hourOf, type Card } from "../board";
+import { COMPUTERS } from "../computers";
 import { Cells, LastNight, type Offer } from "../door";
 import { lobbyFor, lobbyWith, wasIn, type Me } from "../keep";
 import type { liveSaid } from "../live-said";
@@ -237,9 +238,9 @@ export function Lead({ p, now, quiet }: { p: DoorProps; now: number; quiet: bool
         teams={lead.teams}
         live={lead.mode === "live"}
         when={when}
-        act={lobbyFor(lead.event, now) ? "Back in" : "Join"}
+        // The same words as the app's own lobbies have (src/new/lobbies/row.tsx). Who the others are is said inside, before anybody's in: who.tsx.
+        act={lobbyFor(lead.event, now) ? "Back in" : inIt ? "Join" : `Join ${COMPUTERS.length} others`}
         quiet={quiet}
-       
         onClick={() => p.onLobby(lead)}
         under={
           inIt ? (
@@ -251,9 +252,7 @@ export function Lead({ p, now, quiet }: { p: DoorProps; now: number; quiet: bool
               </span>
               {inIt.n} here
             </span>
-          ) : (
-            <Under>Bots till somebody comes</Under>
-          )
+          ) : null
         }
       />
     );
