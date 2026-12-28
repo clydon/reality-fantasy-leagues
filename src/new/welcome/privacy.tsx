@@ -10,7 +10,7 @@ import { Part } from "./about";
 //   when you're here   server/visits.ts and user_steps (0505, 30 days); user_days (0157) and user_last_seen, for good; Caddy's log (scripts/server/setup.sh, 30 days); the session's row, which had the address till `who-they-are`; that branch's own tables, once they're here
 //   who sees what      server/guard.ts and lib/sharing.ts; server/couch-joins.ts couchInvite; the desk's Act as them (server/desk-person-actions.ts)
 //   the party          rooms/src: room.ts LIVES_MS and LOBBY.after, worker.ts `over` and Gate, lobbies.ts REPORTS_KEPT; the phone's own, play/keep.ts; a night kept, server/nights.ts
-//   who helps          docs/HOSTING.md, "The stack". A new service that's given anything of anybody's is a line in HELP
+//   who helps          docs/HOSTING.md, "The stack". A new kind of service that's given anything of anybody's is a line in HELP: what it does, never whose it is
 //   deleted            server/desk-person-actions.ts deleteAccount: by a site admin's hand, since nobody can do it themselves yet
 
 /** Where somebody writes about any of it. The one place it's said. */
@@ -69,20 +69,18 @@ const SEES: [string, ReactNode][] = [
   ["Public lobbies and open pools", "In a lobby: your display name, avatar, answers, points and messages. In an open pool: your name and points."],
 ];
 
+/** Who's given anything of anybody's, by what they do and never by name (the user, 2026-12-27: "I rather not reveal my secrets"): a policy owes people the kinds, not the companies. A new KIND is a line here. */
 const HELP: [string, ReactNode][] = [
-  ["Oracle Cloud", "Hosting, in the United States."],
-  ["Neon", "Database, in the United States."],
-  ["Cloudflare", WHO_THEY_ARE ? "Party game rooms, and approximate location." : "Party game rooms."],
-  ["GitHub", "Scheduled jobs, including reminders."],
-  ["Resend", "Email delivery."],
-  ["Google, Apple and other browser providers", "Delivery of push notifications. Their contents are encrypted."],
-  // (OpenAI's check of what people type, rooms/src/meaning.ts and server/typed.ts, is off till OPENAI_KEY is on the server: a line here the day it is. Our own filter runs on our own machine.)
+  ["Hosting and database", "Servers, storage and scheduled tasks. Our servers and database are in the United States."],
+  ["Party games", WHO_THEY_ARE ? "Real-time game rooms, and approximate location." : "Real-time game rooms."],
+  ["Email and notifications", "Delivery of account emails and push notifications. The contents of push notifications are encrypted."],
+  // (A second check of what people type, rooms/src/meaning.ts and server/typed.ts, is off till its key's on the server: a line here the day it is. Our own filter runs on our own machine.)
   [
-    "OpenAI and Anthropic",
-    "AI features. When you describe a game, add a moment or report an incorrect result, that text is processed by ChatGPT or Claude, and may include the number of people on your couch and the names of its games. Your name and messages aren’t included.",
+    "AI features",
+    "When you describe a game, add a moment or report an incorrect result, that text is processed by a third-party AI service, and may include the number of people on your couch and the names of its games. Your name and messages aren’t included.",
   ],
-  ["KLIPY", "GIF search. Search terms are sent from our servers."],
-  ["TMDB, TVmaze, ESPN, Wikimedia and other content sources", "Images and scores can load directly from these services, which receive your IP address. Reddit comments are retrieved by our servers."],
+  ["GIF search", "Your search terms, sent from our servers."],
+  ["Images and scores", "Some load directly from third-party sources, which receive your IP address."],
 ];
 
 export function Privacy() {
@@ -122,7 +120,8 @@ export function Privacy() {
           the room, within about a day, or with the report.
         </p>
       </Part>
-      <Part id="help" title="Service providers">
+      <Part id="help" title="How we share information">
+        <p>Apart from what other people can see, we share information only with service providers that help us operate the site, or when required by law.</p>
         <Pairs of={HELP} />
       </Part>
       <Part id="phone" title="Cookies and local storage">
