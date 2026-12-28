@@ -31,6 +31,8 @@ import { H, set, stage, world } from "./world.js";
 // (On this phone alone, till they make an account.)
 keepCameFrom();
 const part = (n) => $(`[data-part="${n}"]`);
+/** The page under another first screen (../first: posters, open lobbies and two buttons): everything below it is as it is here, and it sees to itself. Null: this page's own. */
+const first = $(".l-first");
 const wide = wideScreen();
 document.documentElement.classList.toggle("rooms-on", ROOMS);
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
@@ -219,6 +221,7 @@ const wall = (px) => {
 };
 const nameIt = () => {
   scrollTo({ top: 0, behavior: "instant" });
+  if (first) return $("[data-find]").click();
   input.focus({ preventScroll: true });
 };
 $("[data-name-one]").addEventListener("click", nameIt);
@@ -264,6 +267,8 @@ const top = (n) => () => part(n).getBoundingClientRect().top + scrollY;
 const heroes = $(".heroes");
 let turn = -1;
 function hero(s) {
+  stops[0].show = s;
+  if (first) return Promise.resolve();
   const el = world(s);
   const come = () => {
     heroes.append(el);
@@ -285,7 +290,7 @@ let unset = false;
 const aside = wide ? 0 : -view.w * 0.3;
 const stops = [
   { id: "hero", show: lead[0], at: () => 0, world: () => heroes, pose(p, s) {
-    if (unset && heroes.offsetParent !== null) {
+    if (unset && !first && heroes.offsetParent !== null) {
       set(heroes.lastElementChild, stops[0].show);
       unset = false;
     }
@@ -336,6 +341,7 @@ const page = stage(stops, (i) => {
   roof.style.setProperty("--deep", s.deep);
   // One yellow button a screen: the party has its own, and Home in its phone, so the bar's steps back.
   bar.classList.toggle("quiet", stops[i].id === "party" || stops[i].id === "watch");
+  document.documentElement.classList.toggle("on-first", !!first && stops[i].id === "hero");
   if (stops[i].id === "end") coat(part("end"), s);
   const name = mine?.name ?? (i > 1 && s.name ? s.name : "Any show");
   showing.textContent = name;
@@ -370,8 +376,8 @@ const clock = scroller([
 
 // ---------- saying a show ----------
 
-const input = $("#show");
-let alone = !reduce;
+const input = $("#show") ?? document.createElement("input");
+let alone = !reduce && !first;
 /** The first screen goes on to the next show by itself, every second and a half, till somebody says theirs. */
 let wait;
 const roll = (soonest) => {
@@ -399,8 +405,7 @@ function claim(s) {
   if (!looked()) hero(s);
   else {
     heroes.replaceChildren();
-    const el = world(s);
-    heroes.append(el);
+    if (!first) heroes.append(world(s));
     stops[0].show = s;
     // Its name's measured once it can be seen: there's no width to it while it's away.
     unset = true;
@@ -417,7 +422,7 @@ let pause;
 const known = (t) => SPORTS.find((s) => s.league === SPOKEN[t.trim().toLowerCase()] || s.name.toLowerCase() === t.trim().toLowerCase()) ?? ours(t, list);
 let friend = false;
 let code = null;
-const other = $(".y-or");
+const other = $(".y-or") ?? document.createElement("button");
 /** What the box makes of it: a show, or a friend's code and Join, with the other one offered under it. */
 function read() {
   const t = input.value;
@@ -473,7 +478,7 @@ input.addEventListener("blur", () => {
   alone = !reduce;
   roll();
 });
-$(".y-ask").addEventListener("submit", (e) => {
+$(".y-ask")?.addEventListener("submit", (e) => {
   e.preventDefault();
   named(true);
 });
@@ -508,8 +513,8 @@ $(".s-who").innerHTML = ["you", "maya", "riley", "dev"].map((p) => face(p, 30)).
 $(".n-table").innerHTML = [["you", "102"], ["maya", "97"], ["sam", "91"]].map(([p, n]) => `<li>${face(p, 38)}<b>${cap(p)}</b><i class="num">${n}</i></li>`).join("");
 night(part("night"));
 const got = $(".k-top a[href='#code']");
-got.setAttribute("href", "#show");
-got.addEventListener("click", (e) => (e.preventDefault(), wantCode()));
+got?.setAttribute("href", "#show");
+got?.addEventListener("click", (e) => (e.preventDefault(), wantCode()));
 doors(part("end"));
 barAt = follow(bar, $("#hero"), part("end"));
 
@@ -529,8 +534,8 @@ const again = () => {
   measure();
   clock.size();
 };
-line($("#hero"));
-addEventListener("load", () => setTimeout(() => scrollY < 4 && lift($("#hero"), part("wall")), 2600));
+if (!first) line($("#hero"));
+addEventListener("load", () => setTimeout(() => !first && scrollY < 4 && lift($("#hero"), part("wall")), 2600));
 hero(lead[0]);
 turn = 0;
 addEventListener("load", () => setTimeout(page.ahead, 700));

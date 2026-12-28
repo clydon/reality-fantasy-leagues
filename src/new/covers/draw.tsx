@@ -38,22 +38,22 @@ const draft: Draw = function Draft({ z }) {
     </span>
   );
 };
+/** Three of them, each picked: a white line along the top, as everywhere, and what they've made so far where that's known. (Never a tick: green is for right, and nobody's face is under anything.) */
 const few: Draw = function Few({ z }) {
-  const sum = usePoints([0, 1, 2]).reduce<number>((t, p) => t + (p ?? 0), 0);
+  const points = usePoints([0, 1, 2]);
   return (
-    <span className="relative size-full">
-      <Row n={3} />
-      <Foot>
-        {sum > 0 ? (
-          <Num size={z(27)}>{said(sum)}</Num>
-        ) : (
-          <span className="flex" style={{ gap: z(3) }}>
-            {[0, 1, 2].map((i) => (
-              <Tick key={i} size={z(17)} />
-            ))}
-          </span>
-        )}
-      </Foot>
+    <span className="flex size-full gap-[2px]">
+      {[0, 1, 2].map((i) => (
+        <span key={i} className="relative min-w-0 flex-1 overflow-hidden">
+          <Pick i={i} className="!rounded-none" />
+          <span className="absolute inset-x-0 top-0 bg-foreground" style={{ height: z(2) }} />
+          {points[i] != null && (
+            <Foot>
+              <Num size={z(20)}>{said(points[i])}</Num>
+            </Foot>
+          )}
+        </span>
+      ))}
     </span>
   );
 };
@@ -706,12 +706,11 @@ const hat: Draw = ({ z }) => (
   </span>
 );
 const double: Draw = ({ z }) => <Big size={z(56)}>×2</Big>;
-const pot: Draw = ({ z }) => (
-  <svg viewBox="0 0 48 48" width={z(66)} height={z(66)}>
-    {[0, 1, 2].map((i) => (
-      <path key={i} d="M24 24V3a21 21 0 0118.2 31.5z" transform={`rotate(${i * 120} 24 24) translate(1.4 -1.2)`} className={i ? "fill-foreground/35" : "fill-foreground"} />
-    ))}
-  </svg>
+/** One of a few goes home: grey, and nobody you haven't seen go. */
+const pot: Draw = () => (
+  <span className="flex size-full gap-[2px]">
+    {[0, 1, 2, 3].map((x) => (x === 2 ? <Gone key={x} className="!rounded-none" /> : <Pick key={x} i={x > 2 ? 2 : x} className="!rounded-none" />))}
+  </span>
 );
 const jackpot: Draw = ({ z }) => (
   <span className="flex items-end" style={{ gap: z(5) }}>

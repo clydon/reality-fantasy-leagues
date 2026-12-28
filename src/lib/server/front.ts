@@ -1,6 +1,7 @@
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { DEFAULT_SIGNUPS, type SignupMode } from "@/lib/signups";
+import { withWall } from "./front-wall";
 import { signupMode } from "./way-in";
 
 // gameyourshow.com for somebody who isn't signed in (docs/PLAN-front-door.md): a file, made with gameyourshow.com/play's (scripts/play/build.js)
@@ -43,7 +44,14 @@ export const hasFrontPage = async () => !!(await built("front.html"));
 
 /** The front page, or null where there isn't one. Read each time: it's 60 KB, and taking the file away takes the page down at once. */
 export async function frontPage(): Promise<Response | null> {
-  const html = (await built("front.html"))?.body.toString("utf8");
+  return handed((await built("front.html"))?.body.toString("utf8"));
+}
+/** The one that opens onto the lobbies (docs/PLAN-lobbies.md; src/front2/first), with what's on now written into it: at /front, signed in or not, till it takes the other's place. */
+export async function lobbiesFrontPage(): Promise<Response | null> {
+  const html = (await built("lobbies.html"))?.body.toString("utf8");
+  return handed(html && (await withWall(html)));
+}
+async function handed(html: string | undefined): Promise<Response | null> {
   if (!html) return null;
   return new Response(html.replace("<html ", `<html data-signups="${await mode()}"${(await roomsOn()) ? " data-rooms" : ""} `), {
     headers: { "content-type": TYPES[".html"], "cache-control": "no-cache, private", vary: "Cookie", "x-content-type-options": "nosniff", "x-frame-options": "DENY" },

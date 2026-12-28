@@ -1,0 +1,24 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { seasonLine } from "@/lib/lobbies";
+import { HttpError } from "@/lib/server/db";
+import { lobbyMe } from "@/lib/server/lobby-me";
+import { castOf, examplesOn, showPage } from "@/lib/server/lobby-pages";
+import { LobbyDoor } from "@/new/lobbies/door";
+
+// One of an episode's lobbies, before you're in it (docs/PLAN-lobbies.md), open to anybody. ?with=friends: one of your own.
+const read = (id: string, episode: unknown) => showPage(id, Number(episode) || null).catch((e) => (e instanceof HttpError && e.status === 404 ? null : Promise.reject(e)));
+
+export async function generateMetadata({ params, searchParams }: PageProps<"/lobbies/show/[seasonId]/[kind]">): Promise<Metadata> {
+  const { seasonId, kind } = await params;
+  const page = await read(seasonId, (await searchParams).episode);
+  const t = page?.lobbies.find((x) => x.kind === kind);
+  return page && t ? { title: `${t.name}, ${seasonLine(page.season)}`, description: "One tap and you’re in. No account, no spoilers." } : {};
+}
+
+export default async function LobbyDoorPage({ params, searchParams }: PageProps<"/lobbies/show/[seasonId]/[kind]">) {
+  const [{ seasonId, kind }, q] = await Promise.all([params, searchParams]);
+  const [first, me] = await Promise.all([read(seasonId, q.episode), lobbyMe()]);
+  if (!first?.lobbies.some((t) => t.kind === kind && t.kind !== "own")) notFound();
+  return <LobbyDoor first={first} kind={kind} cast={await castOf(seasonId)} me={me} friends={q.with === "friends"} examples={examplesOn()} />;
+}

@@ -34,15 +34,30 @@ const screen = (f) => { const m = /^a\/ph\/(\w+)\.json$/.exec(f); return m ? Buf
 /** The try-out stands on the page as it was live before the round it's for: its style goes over that one's (src/front2/try/pick.js, try/was). */
 const OVER = { try: "try/was" };
 
-/** A page before it's put together: its words, its code, its style and the shows it knows. (scripts/front/live.js makes the one that's handed out of it.) */
-function parts(name) {
-  const js = esbuild.buildSync({ entryPoints: [path.join(SRC, name, "main.js")], bundle: true, minify: !process.env.PLAIN, write: false, format: "iife", target: "es2020", loader: { ".json": "json", ".html": "text" } }).outputFiles[0].text;
-  const css = esbuild.transformSync(read("kit", "kit.css") + read("kit", "pieces.css") + (OVER[name] ? read(OVER[name], "style.css") : "") + read(name, "style.css"), { loader: "css", minify: true }).code;
+/** A page before it's put together: its words, its code, its style and the shows it knows. (scripts/front/live.js makes the one that's handed out of it.)
+ *  `first`: with the first screen that opens onto the lobbies (src/front2/first) in place of its own, and the rest of the page as it is under it. */
+function parts(name, { first = false } = {}) {
+  const js = esbuild.buildSync({ entryPoints: [path.join(SRC, first ? "first" : name, "main.js")], bundle: true, minify: !process.env.PLAIN, write: false, format: "iife", target: "es2020", loader: { ".json": "json", ".html": "text" } }).outputFiles[0].text;
+  const css = esbuild.transformSync(read("kit", "kit.css") + read("kit", "pieces.css") + (OVER[name] ? read(OVER[name], "style.css") : "") + read(name, "style.css") + (first ? read("first", "style.css") : ""), { loader: "css", minify: true }).code;
   const bits = Object.fromEntries(fs.readdirSync(path.join(SRC, "kit")).filter((f) => f.endsWith(".html")).map((f) => [f.slice(0, -5), read("kit", f)]));
   // The small print is one string each, for every page that has it (src/lib/small-print.json).
   Object.assign(bits, JSON.parse(fs.readFileSync(path.join(ROOT, "src", "lib", "small-print.json"), "utf8")));
   const fill = (s) => s.replace(/\{\{([\w-]+)\}\}/g, (_, k) => fill(bits[k] ?? `(${k})`));
-  return { html: fill(read(name, "page.html")), js, css, words: JSON.stringify(JSON.parse(read("shows.json"))).replace(/</g, "\\u003c") };
+  return { html: fill(first ? opened(read(name, "page.html")) : read(name, "page.html")), js, css, words: JSON.stringify(JSON.parse(read("shows.json"))).replace(/</g, "\\u003c") };
+}
+
+/** That page with the other first screen: its own goes, whole, with the big name that stood behind it, and the way in along the foot of the rest is into a lobby. */
+function opened(page) {
+  const cut = (s, from, to, put) => {
+    const [a, b] = [s.indexOf(from), s.indexOf(to, s.indexOf(from))];
+    if (a < 0 || b < 0) throw new Error(`the front page's first screen isn't where it was: ${from}`);
+    return s.slice(0, a) + put + s.slice(b + to.length);
+  };
+  let s = cut(page, '<section class="y-hero" id="hero">', "</section>", read("first", "hero.html").trim());
+  s = cut(s, '<div class="heroes">', "</div></div></div></div>", '<div class="heroes"></div></div>');
+  s = cut(s, "{{to", "p}}", read("first", "top.html").trim());
+  s = cut(s, '<h1 class="k-sr">', "</h1>\n", "");
+  return cut(s, '<a class="k-go" href="https://gameyourshow.com/start/1" data-door="start">{{start}}</a>\n  </div>\n</div>', "\n", '<a class="k-go" href="[[join-href]]" data-way="join">Join a lobby</a>\n  </div>\n</div>\n');
 }
 
 /** One that's published by itself, as a document of its own: what it is, for whoever looks for it. */

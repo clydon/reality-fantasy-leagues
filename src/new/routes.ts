@@ -12,6 +12,7 @@
 //   /welcome                                 the landing, for anyone signed out (depth 0; step 9 part 2)
 //   /signin                                  signing in (depth 1)
 //   /settings, /start/[step], /join/[code]   their own screens (depth 1)
+//   /lobbies/show/[seasonId][/kind]          an episode's public lobbies, and one of them; /lobbies/game/[sport]/[code]/[event], a game's (docs/PLAN-lobbies.md; open signed out)
 //   /parties                                 your parties, from your picture's page (depth 2: docs/PLAN-guests.md, "A night kept")
 //   /desk, /desk/find, /desk/settings         the admin's desk, its three tabs (depth 1, site admins: step 6b part 2)
 //   /desk/library, /desk/new                 the rulebooks library, and New show (depth 2, pushed from Find: step 10 part 3)
@@ -34,8 +35,10 @@
 //
 // "/" is Home or the front page (next.config.ts), and the older design's addresses go to these (src/lib/old-addresses.ts).
 
+import { lobbyPaths } from "../lib/lobbies";
+
 /** The first parts of the app's own addresses. */
-export const NEW_DESIGN_PREFIXES = ["/home", "/games", "/chat", "/show", "/league", "/settings", "/parties", "/start", "/join", "/desk", "/welcome", "/signin", "/about", "/privacy", "/terms", "/reset-password"] as const;
+export const NEW_DESIGN_PREFIXES = ["/home", "/games", "/chat", "/show", "/league", "/settings", "/parties", "/start", "/join", "/desk", "/welcome", "/signin", "/about", "/privacy", "/terms", "/reset-password", "/lobbies"] as const;
 
 export function isNewDesignRoute(pathname: string): boolean {
   return NEW_DESIGN_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
@@ -262,6 +265,9 @@ export function depthOf(href: string): number {
       return 1;
     case "parties":
       return 2;
+    // A show's or a game's lobbies, and one of them over it (lib/lobbies.ts lobbyPaths).
+    case "lobbies":
+      return p[1] === "show" ? (p[3] ? 2 : 1) : p[1] === "game" ? 1 : 2;
     case "desk":
       return p[1] && !(DESK_TABS as readonly string[]).includes(p[1]) ? (p[4] ? 4 : p[3] ? 3 : 2) : 1;
     default:
@@ -292,6 +298,9 @@ export function upFrom(href: string, { signedIn = true }: { signedIn?: boolean }
       return p[3] === "team" && p[1] && p[2] ? paths.league(`${p[1]}/${p[2]}`) : paths.home;
     case "signin":
       return paths.welcome;
+    // A lobby is up to its show's lobbies, and those to where they're all found.
+    case "lobbies":
+      return p[1] === "show" && p[3] ? lobbyPaths.show(p[2], { episode: Number(new URLSearchParams(query).get("episode")) || null }) : signedIn ? paths.games : lobbyPaths.front;
     case "parties":
       return paths.settings;
     case "start": {
