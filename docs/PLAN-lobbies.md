@@ -391,5 +391,7 @@ lobby's `you.guest` is true, and nowhere else.
 - `?with=friends` is the same pages for somebody making one of their own.
 - **What there is to go by while picking** is `src/lib/server/lobby-form.ts`: how it's scored, fantasy points an episode, votes against, how often a thing has happened. It takes no person and stops at the episode before the one being played, so it's the same for everybody and can't
   say a word of it. `scripts/dev-test/lobby-form-check.js` reads each count again with that episode in, and shows it would have been different.
+- **An episode's said by its day as well as its number** (the owner, December 28), wherever it's named: `useDay` and `useEpisodeSaid` in `when.ts`, in the reader's own zone.
+- **Not here yet:** somebody running a private lobby taking a person out (the server does it: `do: "out"`); the phones drawn on the front page and the party's page (`scripts/front/screens.js`), which show the old team squares.
 - **Football's closed rows** open the same lobby with that game up (`/play#join-<event>-few`, `-winner`, `-squares`; `src/play/room/asked.ts`).
 - The whole path is walked by `scripts/dev-test/look-lobbies.js`, from the front page to a kept score and Games.
