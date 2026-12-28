@@ -1,12 +1,13 @@
 // Dev-only: a night of a show's polls on real pages (docs/PLAN-show-nights.md step 1; src/new/show/night-polls.tsx), on a made-up couch and a season of its own, so nobody's league or show is
 // touched. It takes a picture of each moment and checks what a picture can't: what the server tells somebody before they've answered, after, and about a word said late.
 //
-//   BASE=http://localhost:3099 node scripts/dev-test/night-polls-look.js <out dir> [--parts=vote,twelve,two,alone,crew,late,full] [--size=412x760] [--keep]
+//   BASE=http://localhost:3099 node scripts/dev-test/night-polls-look.js <out dir> [--parts=vote,twelve,two,alone,crew,late,call,full] [--size=412x760] [--keep]
 //
 //   vote     a vote and somebody going, on live television, five of you: it comes down, yours, the others', folded, opened again, the vote's, the end's, the night's line; somebody typing; the make sheet
 //   twelve   the same with twelve on the couch · two · alone
 //   crew     a show where nobody wins and nobody has to leave, with a made-up crew: all three forms
 //   late     somebody watching days after, its results in: the same questions, everybody's answers once they've said theirs, and the app's own calls offered again
+//   call     a friend's call in their own words on the same night: it comes down as it always did (the clock's shared: use-up.ts), goes once it's answered, and a poll waits for it
 //   full     twenty to choose from, and a small phone (360 x 640)
 //
 // The season is a copy of a real one's cast, rules and results (--from=<season id>, Survivor 51 where it's in the database) as far as the episode before, under a zt- show; everything goes at
@@ -24,7 +25,7 @@ if (!/@(localhost|127\.0\.0\.1)[:/]/.test(DB)) throw new Error("A local database
 const args = process.argv.slice(2);
 const opt = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);
 const OUT = path.resolve(args.find((a) => !a.startsWith("--")) ?? ".ui-atlas/night-polls");
-const PARTS = opt("parts", "vote,twelve,two,alone,crew,late,full").split(",");
+const PARTS = opt("parts", "vote,twelve,two,alone,crew,late,call,full").split(",");
 const [W, H] = opt("size", "412x760").split("x").map(Number);
 const PASS = "zt-pass-12345";
 const MIN = 60_000;
@@ -279,6 +280,30 @@ async function late() {
   await x.close();
 }
 
+async function call() {
+  const w = await up({ n: 3, episode: 12, minutes: 90, into: 64.9 });
+  const x = await phone(w);
+  const { p, card, shot } = x;
+  await x.into();
+  await p.waitForTimeout(4000);
+  const at = Number(await p.locator("[data-watch-clock]").getAttribute("data-watch-clock")) * 1000;
+  const ask = { id: "own", form: "own", question: "Does somebody cry?", answers: "yesNo", options: ["Yes", "No"], segment: null, segmentName: null, entry: null, scoreMoment: null, moments: [], ways: [], next: false, settler: "couch" };
+  await pool.query("INSERT INTO show_calls (season_id, episode, couch_id, made_by, ask, anchor, made_at_ms, span_ms, mode, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, 120000, 'live', now() - interval '12 seconds')", [w.season, w.episode, w.couch, w.users[1].id, JSON.stringify(ask), JSON.stringify({ segment: null, moments: [], ways: [], nth: 1, afterMs: at }), at]);
+  const plate = p.locator("[data-show-ask]");
+  await plate.waitFor({ timeout: 20_000 });
+  await shot("call-1", 900);
+  await p.waitForTimeout(9000);
+  ok((await plate.count()) === 1 && !(await card.count()), "a friend's call is up, and the poll that's come due waits for it");
+  await p.locator('[data-show-ask] [data-mid-answer="Yes"]').click();
+  await p.waitForTimeout(1500);
+  ok((await plate.getAttribute("data-show-ask-phase")) === "mine", "yours, still to change");
+  await plate.waitFor({ state: "detached", timeout: 6000 }).then(() => ok(true, "and it goes, three seconds on"), () => ok(false, "and it goes, three seconds on"));
+  await card.waitFor({ timeout: 45_000 }).then(() => ok(true, "then the poll comes"), () => ok(false, "then the poll comes"));
+  await shot("call-2", 700);
+  ok((await pool.query("SELECT 1 FROM show_call_answers a JOIN show_calls c ON c.id = a.call_id WHERE c.season_id = $1 AND a.user_id = $2 AND a.answer = 'Yes'", [w.season, w.users[0].id])).rows.length === 1, "their answer's in");
+  await x.close();
+}
+
 async function full() {
   const w = await up({ n: 3, episode: 2, minutes: 90, into: 65.5 });
   for (const [name, size] of [["full-1", [W, H]], ["full-2-small", [360, 640]]]) {
@@ -302,6 +327,7 @@ async function full() {
     if (PARTS.includes("alone")) await vote(1, "alone");
     if (PARTS.includes("crew")) await crew();
     if (PARTS.includes("late")) await late();
+    if (PARTS.includes("call")) await call();
     if (PARTS.includes("full")) await full();
   } catch (e) {
     bad++;
