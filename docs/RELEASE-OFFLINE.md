@@ -1,6 +1,6 @@
 # Opening with no signal
 
-Branch `open-offline`, cut from release 5.55 (`6f8ee5b8e`). No migration, no change to Caddy's file, nothing new to pay for. One setting, off only if it's needed: `KEPT_APP`. The user, December 28, 2026: "Oh and I'd want
+Branch `open-offline`, cut from `live-5` (`6f8ee5b8e`). No migration, no change to Caddy's file, nothing new to pay for. One setting, off only if it's needed: `KEPT_APP`. The user, December 28, 2026: "Oh and I'd want
 offline capabilities", the first of the groundwork for an Android app of our own (BACKLOG 956). **It goes out in the daytime.**
 
 ## What changes
@@ -24,9 +24,11 @@ offline capabilities", the first of the groundwork for an Android app of our own
 
 ## What's kept, and how big
 
-- **The app:** the page `/kept-app` and every file it runs on, about 100 files and 9 MB on the phone. Nearly all of it is what the phone fetches for Home and a show anyway: EXTRA
+- **The app:** the page `/kept-app` and every file it runs on, about 100 files and 9 MB on the phone. Nearly all of it is what the phone fetches for Home and a show anyway: a first visit's Home is 1.9 MB of data and this adds about 0.4 MB, once.
 - **Pictures** that have been on screen, the last 250 (a few MB).
-- **What's on the pages** is what was kept already, by the same rules (`src/lib/kept-pages.ts`): Home for three days, a show's pages for seven, a show's never past the next airing or lock they name, never past something hidden again.
+- **What's on the pages** is what was kept already, by the same rules (`src/lib/kept-pages.ts`): Home for three days, a show's pages for seven, a show's never past the next airing or lock they name, never past something hidden again. One thing is new: 24 shows and
+  sports weeks are kept where it was six (a season is about 0.35 MB, so 8 MB at the very most), since Home reads every sports week somebody plays and a few of those pushed their shows off the phone. As the app opens with a signal it still puts
+  back the newest six and no more.
 - **A new release** is got whole behind the page and only then switched to; one that can't be got whole changes nothing. A release that didn't touch a file doesn't send it again.
 - **Whose it is:** signing out, somebody else signing in and being asked to sign in again all take it off the phone, app, pictures and all. An admin's hour as somebody leaves nothing to open with.
 
@@ -35,7 +37,7 @@ offline capabilities", the first of the groundwork for an Android app of our own
 Copy `off`, then `powershell -ExecutionPolicy Bypass -File scripts\server\set-setting.ps1 KEPT_APP`. Every phone that has the app drops it at its next page with a signal (one that has it open drops it the moment it's back) and is as
 it was before this release. No release, and nothing of a page's needed: the service worker asks for itself. `on` in its place, and it's kept again.
 
-**A kept app that won't start** is dropped by itself: a file that's gone or spoilt at once, anything else after 20 seconds, and that release is never kept again on that phone. The offline page comes in its place, as before.
+**A kept app that won't start** is dropped by itself: a file that's gone or spoilt at once, anything else after 15 seconds, and that release is never kept again on that phone. The offline page comes in its place, as before.
 
 **The release itself** can go back with `rollback.sh`: the release before has the older service worker, which phones take at their next page. Its caches (`gys-app-…`) stay on the phone, unread; to be rid of them too, throw the switch
 first and roll back a day later.

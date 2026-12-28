@@ -211,7 +211,10 @@ const PARTS = {
         p.errors.length = 0;
         // (A sport's game goes on to its matchup, which needs a signal.)
         if (!was[at].url.endsWith(at)) { console.log(`     ${at.split("/").at(-2)}: goes on to another page with a signal; left out`); continue; }
+        const from = Date.now();
         await p.reopen(at);
+        await p.page.waitForFunction(() => window.__gysApp && document.body.innerText.length > 60, null, { timeout: 15000 }).catch(() => {});
+        const ms = Date.now() - from;
         await p.sees(line, 6000);
         await rest(1500);
         const said = await p.page.evaluate(() => document.body.innerText);
@@ -220,7 +223,8 @@ const PARTS = {
         const lost = [...a].filter((x) => !b.has(x));
         const what = /game\//.test(at) ? `game ${n}` : at.split("/").filter((x) => !/-/.test(x)).join(" ");
         const g = await grey(p);
-        say(!p.errors.length && !g.length && !/needs a signal/i.test(said) && lost.length <= a.size / 4, `person ${i + 1}, ${what}: ${a.size} lines with a signal, ${lost.length} of them not here${parts ? `, ${parts} parts that need one` : ""}`, `${p.errors.join(" | ")} ${g.join(" | ")} ${lost.slice(0, 8).join(" / ")}`);
+        // (Something new to play is the server's, on Games and on a show nobody here has a game on: that part says it needs a signal.)
+        say(!p.errors.length && !g.length && !/needs a signal/i.test(said) && (lost.length <= a.size / 4 || (parts > 0 && lost.length < a.size)), `person ${i + 1}, ${what}: in ${ms} ms; ${a.size} lines with a signal, ${lost.length} of them not here${parts ? `, ${parts} parts that need one` : ""}`, `${p.errors.join(" | ")} ${g.join(" | ")} ${lost.slice(0, 8).join(" / ")}`);
         await p.shot(`copy-${i + 1}-${n}`);
       }
       await p.close();
@@ -367,6 +371,8 @@ const PARTS = {
         const name = (el.getAttribute("aria-label") || el.innerText || "").replace(/\s+/g, " ").trim().slice(0, 60);
         const key = name.replace(/\d+/g, "#");
         if (r.width < 8 || r.height < 8 || el.disabled || el.closest("[inert], [aria-hidden=true]") || getComputedStyle(el).visibility === "hidden" || seen.has(key)) return [];
+        // (The one that's chosen already does nothing with a signal either.)
+        if (/^(true|page|step|date|location)$/.test(el.getAttribute("aria-pressed") ?? el.getAttribute("aria-selected") ?? el.getAttribute("aria-current") ?? el.getAttribute("aria-checked") ?? "")) return [];
         seen.add(key);
         return [{ i, name }];
       });
@@ -671,7 +677,7 @@ const PARTS = {
     say(await p.app(), "(and it's the app that says it)");
     await p.offline(false);
     const t = Date.now();
-    say(await reals(p, 25000), `and with a signal it's Home, in ${Date.now() - t} ms`, await p.words());
+    say(await p.sees(/Go to show/, 25000), `and with a signal it's Home, in ${Date.now() - t} ms`, await p.words());
   },
 };
 

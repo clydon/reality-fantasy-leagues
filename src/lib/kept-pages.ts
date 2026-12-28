@@ -148,8 +148,11 @@ export interface KeptRead {
 }
 
 export const KEEP_MS = 7 * 24 * HOUR;
-/** The shows (each sports week is one) and couches kept, newest first. */
+/** The shows (each sports week is one) and couches put back as the app opens, newest first. */
 export const KEEP_GROUPS = 6;
+/** Those kept at all: a page of an older one opens from what's kept by itself, and with no signal they're all there is (kept-app/app.tsx). Six in all were too few for that: Home reads every sports week
+ *  somebody plays, so a few of those a week pushed the shows they'd opened off the phone. */
+export const KEPT_GROUPS_MOST = 24;
 /** One read past this many characters isn't kept. */
 export const MAX_READ = 1_000_000;
 

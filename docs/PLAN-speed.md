@@ -49,7 +49,7 @@ a production build with **every read held back 3 seconds**, on a copy of product
 
 What was decided:
 
-- **Where: IndexedDB,** a row a read. The season is 25 reads and 349 KB of text (its games 175); six shows are kept, newest first (each
+- **Where: IndexedDB,** a row a read. The season is 25 reads and 349 KB of text (its games 175); six shows are kept (since `open-offline`, 24, for when there's no signal, the newest six put back as the app opens), newest first (each
   sports week is one). localStorage is 5 MB for the whole site, half as many characters on an iPhone. Home stays there (it has to be back
   before the first paint, and the store answers a few hundredths of a second later).
 - **Writing never holds the phone:** one read at a time, when the phone is idle, and only one that changed. As text: storing the games

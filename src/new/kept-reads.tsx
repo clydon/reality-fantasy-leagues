@@ -3,7 +3,7 @@
 import { Component, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { dehydrate, hydrate, useQueryClient, type Query, type QueryClient } from "@tanstack/react-query";
 import { create } from "zustand";
-import { HOME_READS, MAX_READ, PAGE_READS, pageRead, trueUntil, usable, type KeptRead } from "@/lib/kept-pages";
+import { HOME_READS, KEEP_GROUPS, MAX_READ, PAGE_READS, pageRead, trueUntil, usable, type KeptRead } from "@/lib/kept-pages";
 import { SIGNED_OUT } from "@/lib/auth-client";
 import { airedAt } from "./clock";
 import { sheetSeen, type GameQuestions, type GameView, type Home } from "./data";
@@ -11,7 +11,7 @@ import { away, useAway } from "./kept-app/away";
 import { drawTapped } from "./kept-app/tapped";
 import { NoSignalLine } from "./kept-app/line";
 import { keepHidden } from "./kept-app/me";
-import { forgetReads, keepRead, keptOf } from "./kept-store";
+import { forgetReads, keepRead, keptAll, keptOf } from "./kept-store";
 import { readOnlyNow } from "./read-only";
 import { noteStories } from "./show/story/open";
 import { markBotSeats } from "./ui/bot-seats";
@@ -289,14 +289,14 @@ export function KeptReads({ who, hidden, children }: { who: string | null; hidde
     const here = /^\/show\/([^/]+)/.exec(window.location.pathname)?.[1] ?? (window.location.pathname === "/chat" ? "chat" : undefined);
     void (async () => {
       if (away().app) {
-        show(await keptOf());
+        show(await keptAll());
         if (off) return;
         drawTapped(qc);
         return setBack(true);
       }
       if (here) show(await keptOf(here));
       await new Promise((r) => setTimeout(r, here ? 1200 : 300));
-      if (!off) show(await keptOf());
+      if (!off) show(await keptAll(KEEP_GROUPS));
     })();
     return () => {
       off = true;
