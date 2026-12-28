@@ -101,7 +101,7 @@ async function ask<T>(path: string, base?: string): Promise<T> {
 
 type Listing<D> = { data?: { children?: { kind?: string; data?: D }[] } };
 type Post = { id?: string; title?: string; created_utc?: number; permalink?: string; subreddit?: string; num_comments?: number };
-type Comment = { id?: string; body?: string; created_utc?: number; score?: number; permalink?: string; subreddit?: string; author?: string };
+type Comment = { id?: string; body?: string; created_utc?: number; /** When it was last changed, in seconds; false where it never was. */ edited?: number | boolean; score?: number; permalink?: string; subreddit?: string; author?: string };
 
 const threads = new Map<string, { thread: RedditThread | null; until: number }>();
 
@@ -193,12 +193,16 @@ export async function offeredThreads(subs: string[], { q, at, show }: { q: strin
 
 const comments = new Map<string, { at: number; list: RedditComment[]; asking: Promise<RedditComment[]> | null }>();
 
-/** A thread's comments as Reddit lists them, trimmed (deleted, removed and AutoModerator's left out; no usernames). */
+/** One changed later than this after it was posted isn't shown: it stands at the moment it was posted, and what it says now ("EDIT: so glad it was her") can be from after the end. A slip of the thumb's put
+ *  right at once. */
+const CHANGED_S = 10 * 60;
+const changed = (c: Comment) => typeof c.edited === "number" && c.edited - c.created_utc! > CHANGED_S;
+/** A thread's comments as Reddit lists them, trimmed (deleted, removed, AutoModerator's and what's been changed since left out; no usernames). */
 function trimmed(t: RedditThread, list: Listing<Comment> | undefined): RedditComment[] {
   return (list?.data?.children ?? [])
     .filter((c) => c.kind === "t1" && c.data?.id && c.data.body && c.data.created_utc != null)
     .map((c) => c.data!)
-    .filter((c) => !/^\[(deleted|removed)\]$/.test(c.body!.trim()) && c.author !== "AutoModerator")
+    .filter((c) => !/^\[(deleted|removed)\]$/.test(c.body!.trim()) && c.author !== "AutoModerator" && !changed(c))
     .map((c) => ({ id: c.id!, sub: t.sub, at: Math.round(c.created_utc! * 1000), score: c.score ?? 0, body: c.body!.slice(0, 600), url: `https://www.reddit.com${c.permalink ?? ""}`.slice(0, 300) }));
 }
 

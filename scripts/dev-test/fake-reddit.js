@@ -20,7 +20,7 @@
 // autumn); and a "more" stub's ids aren't in the order they were posted but a heap's (each after its parent in the list).
 //
 //   const reddit = await require("./fake-reddit").start({ threads: [{ sub, id, title, created }], comments: { [id]: [{ id, at, score,
-//                                      body, author? }] }, upTo: () => ms });
+//                                      body, author?, edited? (when it was last changed) }] }, upTo: () => ms });
 //   reddit.url (the x-gys-reddit header's value), reddit.asked (each path asked), reddit.read (each comment id asked for by
 //   /api/morechildren), await reddit.close()
 //   A thread's `comments` says how many it has on the listings (its own count when left out). reddit.comments[id].push(...) grows one.
@@ -57,7 +57,7 @@ async function start(opts = {}) {
     return list;
   };
   Object.keys(r.comments).forEach(commentsOf);
-  const comment = (t, c) => ({ kind: "t1", data: { id: c.id, body: c.body, created_utc: c.at / 1000, score: c.score, permalink: `/r/${t.sub}/comments/${t.id}/zt/${c.id}/`, subreddit: t.sub, author: c.author || "zt_fan", parent_id: `t3_${t.id}` } });
+  const comment = (t, c) => ({ kind: "t1", data: { id: c.id, body: c.body, created_utc: c.at / 1000, score: c.score, permalink: `/r/${t.sub}/comments/${t.id}/zt/${c.id}/`, subreddit: t.sub, author: c.author || "zt_fan", parent_id: `t3_${t.id}`, edited: c.edited ? c.edited / 1000 : false } });
   const json = (res, code, body) => {
     res.writeHead(code, { "Content-Type": "application/json", "x-ratelimit-remaining": String(r.left), "x-ratelimit-reset": "300", "x-ratelimit-used": String(1000 - r.left) });
     res.end(JSON.stringify(body));

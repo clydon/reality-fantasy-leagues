@@ -5,14 +5,14 @@ import { username, admin } from "better-auth/plugins";
 import { previewSession } from "./preview-session";
 import { isPlaceholderEmail } from "@/lib/no-email";
 import { whence } from "@/lib/server/letters-gate";
-import { countMade, LETTERS_OUT, LETTERS_TO_THERE, mayMakeOne, mayWriteTo, oneMoreLetter, openNow, type LetterKind } from "@/lib/server/sign-ups";
+import { countMade, LETTERS_OUT, LETTERS_TO_THERE, mayWriteTo, oneMoreLetter, openNow, takeOne, type LetterKind } from "@/lib/server/sign-ups";
 import { HttpError } from "@/lib/server/http-error";
 import { googleTakesOver } from "@/lib/server/google-join";
-import { pool as authPool } from "@/lib/server/pool";
+import { authPool } from "@/lib/server/pool";
 import { NAME_WONT, nameWontDo } from "@/lib/server/typed";
 
-// The app's own pool (pool.ts), not one of its own: that one had no guard for an idle connection Neon drops, which can end the
-// server instance (BACKLOG 39).
+// A pool of its own, from pool.ts, which says why: it keeps a connection for as long as a sign-up takes, and what we ask inside one (openNow, below) has to come by another. Guarded there against an idle
+// connection Neon drops, which can end the server (BACKLOG 39).
 
 // Google sign-in (docs/PLAN-new-design.md step 9 part 2), only once its OAuth app's keys are in the environment: without
 // them there's no provider, and the way in shows no Google button (way-in.ts googleOn). Its redirect URI is
@@ -95,9 +95,9 @@ export const auth = betterAuth({
           const theirs = user as { name?: string; username?: string | null; displayUsername?: string | null };
           const no = await nameWontDo(theirs.name, theirs.username, theirs.displayUsername);
           if (no && !/callback|social/.test(ctx?.path ?? "")) throw new APIError("BAD_REQUEST", { message: NAME_WONT, code: "NAME_WONT_DO" });
-          // So many from one place (sign-ups.ts). One that comes by Google's its own to stop, and is only counted: they'd come back from it to nothing.
+          // So many from one place (sign-ups.ts), counted as it's asked: `after` keeps the count, and one that never gets there gives it back by itself. One that comes by Google's its own to stop, and is only counted: they'd come back from it to nothing.
           const door = doorOf(ctx?.headers);
-          const lots = door && !/callback|social/.test(ctx?.path ?? "") ? mayMakeOne(door) : null;
+          const lots = door && !/callback|social/.test(ctx?.path ?? "") ? takeOne(door) : null;
           if (lots) throw new APIError("TOO_MANY_REQUESTS", { message: lots, code: "LOTS_FROM_HERE" });
           return {
             data: {
