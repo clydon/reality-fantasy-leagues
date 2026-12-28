@@ -11,7 +11,7 @@ import { personName } from "./person-name";
 // what every request says of itself, and both done after the answer:
 //   - an arrival (came): back after an hour away, a new account (as it's made: new-accounts.ts), or signed in on something new. A push to site admins, never kept in the bell.
 //   - where they are (step): the page a request came from (its Referer), a row in user_steps (0505) as they go somewhere different. While they watch
-//     something by themselves (src/new/just-me.ts: "Nobody can see you"), their phone says that much in its place, and no more is kept: "A game".
+//     something by themselves (src/new/just-me.ts: "Nobody can see you"), nothing's kept at all: no page, no arrival, and the page they chose it on goes.
 //
 // What it costs the live server: nothing a visitor waits for, and no trip of its own for a request. A request is a look in a map here; a row waits
 // up to 5 seconds and goes with everybody else's in one statement (a trip of 16 ms), at most one a minute for people who stay where they are. An
@@ -61,7 +61,7 @@ interface Here {
   row: Row | null;
   recent: Map<string, Row>;
   seen: number;
-  /** When their phone last said they're watching something by themselves. */
+  /** When their phone last said they're watching something by themselves (0: never, or they aren't now). */
   alone: number;
   hour: number;
   made: number;
@@ -75,13 +75,14 @@ interface Gathering {
   timer: NodeJS.Timeout | null;
 }
 
-const shared = ((globalThis as { __gysVisits?: { here: Map<string, Here>; dirty: Set<Row>; flush: NodeJS.Timeout | null; due: number; last: Map<string, number>; gathering: Gathering | null } }).__gysVisits ??= {
+const shared = ((globalThis as { __gysVisits?: { here: Map<string, Here>; dirty: Set<Row>; flush: NodeJS.Timeout | null; due: number; last: Map<string, number>; gathering: Gathering | null; gone: Row[] } }).__gysVisits ??= {
   here: new Map(),
   dirty: new Set(),
   flush: null,
   due: 0,
   last: new Map(),
   gathering: null,
+  gone: [],
 });
 
 export interface Visitor {
@@ -110,20 +111,20 @@ export function step(req: Request, who: Visitor): boolean {
   const met = !h;
   if (!h) shared.here.set(who.sessionId, (h = { userId: who.userId, referer: null, device: deviceName(req.headers.get("user-agent")).slice(0, 60), row: null, recent: new Map(), seen: now, alone: 0, hour: now, made: 0 }));
   h.seen = now;
-  const alone = req.headers.get(ALONE_HEADER);
-  if (alone) h.alone = now;
-  const from = alone ? `/alone/${alone}` : req.headers.get("referer");
+  if (req.headers.get(ALONE_HEADER)) {
+    h.alone = now;
+    // The page they chose it on goes: it would have said which.
+    if (h.row && isDoor(h.row.step)) forget(h, h.row);
+    h.row = null;
+    h.referer = null;
+    return false;
+  }
+  const from = req.headers.get("referer");
   const place = from && from !== h.referer ? placeOf(from) : null;
   // One sent just before they chose it, answered just after, isn't them going back to its page.
-  if (from && !(place && !alone && isDoor(place) && now - h.alone < LATE_MS)) {
+  if (from && !(place && isDoor(place) && now - h.alone < LATE_MS)) {
     h.referer = from;
-    if (place && alone && h.row && isDoor(h.row.step)) {
-      // The page they chose it on goes with it: its row would have said which.
-      h.recent.delete(h.row.step);
-      h.row.step = place;
-      h.recent.set(place, h.row);
-      write(h.row);
-    } else if (place && place !== h.row?.step) {
+    if (place && place !== h.row?.step) {
       const was = h.recent.get(place);
       h.row = was && now - was.until < SAME_MS ? was : add(h, place, now);
     }
@@ -137,6 +138,17 @@ export function step(req: Request, who: Visitor): boolean {
     }
   }
   return met && now - who.signedInAt < FRESH_MS;
+}
+
+/** A row taken back, written or not. */
+function forget(h: Here, row: Row) {
+  h.recent.delete(row.step);
+  shared.dirty.delete(row);
+  shared.gone.push(row);
+  if (!shared.flush) {
+    shared.due = Date.now() + FLUSH_MS;
+    shared.flush = setTimeout(() => void flushSteps(), FLUSH_MS).unref();
+  }
 }
 
 function add(h: Here, place: string, now: number): Row | null {
@@ -161,7 +173,8 @@ export function moved(userId: string, leagueId: string): void {
     if (!on()) return;
     const now = Date.now();
     const h = [...shared.here.values()].filter((x) => x.userId === userId && now - x.seen < 60_000).sort((a, b) => b.seen - a.seen)[0];
-    if (h) add(h, `move:${leagueId}`, now);
+    // (By themselves, a pick is part of what they're watching.)
+    if (h && now - h.alone > 60_000) add(h, `move:${leagueId}`, now);
   } catch (e) {
     console.warn("[visits] a move:", (e as Error).message);
   }
@@ -178,9 +191,13 @@ export async function flushSteps(): Promise<void> {
   }
   const rows = [...shared.dirty];
   shared.dirty.clear();
-  if (!rows.length) return;
+  const gone = shared.gone.splice(0);
+  if (!rows.length && !gone.length) return;
   try {
     const iso = (ms: number) => new Date(ms).toISOString();
+    if (gone.length)
+      await pool.query("DELETE FROM user_steps s USING unnest($1::text[], $2::timestamptz[]) AS x(user_id, at) WHERE s.user_id = x.user_id AND s.at = x.at", [gone.map((r) => r.userId), gone.map((r) => iso(r.at))]);
+    if (!rows.length) return;
     // Somebody whose account went meanwhile has no row to hold up the rest.
     await pool.query(
       `INSERT INTO user_steps (user_id, at, until, device, step)
@@ -192,6 +209,14 @@ export async function flushSteps(): Promise<void> {
   } catch (e) {
     console.warn(`[visits] ${rows.length} not written:`, (e as Error).message);
   }
+}
+
+/** Sign-ins that have run out, and links to a new password (the daily job): nobody can come in by one, and it says which browser it was. (Somebody never seen since we've kept that was last here as they signed
+ *  in: last-active.ts.) */
+export async function pruneSignIns(): Promise<void> {
+  await pool.query(`INSERT INTO user_last_seen (user_id, last_seen_at) SELECT "userId", max("createdAt") FROM session WHERE "impersonatedBy" IS NULL GROUP BY "userId" ON CONFLICT (user_id) DO NOTHING`);
+  await pool.query(`DELETE FROM session WHERE "expiresAt" < now()`);
+  await pool.query(`DELETE FROM verification WHERE "expiresAt" < now()`);
 }
 
 /** Rows past their thirty days (the daily listings job). */

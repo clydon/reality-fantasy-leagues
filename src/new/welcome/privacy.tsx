@@ -11,7 +11,7 @@ import { Part } from "./about";
 //   who sees what      server/guard.ts and lib/sharing.ts; server/couch-joins.ts couchInvite; the desk's Act as them (server/desk-person-actions.ts)
 //   the party          rooms/src: room.ts LIVES_MS and LOBBY.after, worker.ts `over` and Gate, lobbies.ts REPORTS_KEPT; the phone's own, play/keep.ts; a night kept, server/nights.ts
 //   who helps          docs/HOSTING.md, "The stack". A new service that's given anything of anybody's is a line in HELP
-//   deleted            server/desk-person-actions.ts deleteAccount: by a site admin's hand, since nobody can do it themselves yet
+//   deleted            server/gone.ts, by whoever it is (settings/delete-account.tsx) or a site admin; what's retained is what's left after it (scripts/dev-test/check-account-gone.js)
 
 /** Where somebody writes about any of it. The one place it's said. */
 export const CONTACT = "hello@gameyourshow.com";
@@ -49,7 +49,7 @@ const Pairs = ({ of }: { of: [who: string, what: ReactNode][] }) => (
 const COLLECTED: [string, ReactNode][] = [
   ["Account", "Username, profile picture, time zone and settings, and your email address if you provide one."],
   ["Activity", "The shows and teams you follow, your viewing progress, games, picks, points, messages and reactions, and the episode results you submit."],
-  ["Usage", "When you visit, the pages you open, the actions you take and your type of device, kept for 30 days. Your last visit and the days you were active are kept with your account."],
+  ["Usage", "When you visit, the pages you open, the actions you take and your type of device, kept for 30 days. Your last visit and the days you were active are kept with your account. Anything you watch with Just me on isn’t included."],
   ...(WHO_THEY_ARE
     ? ([
         [
@@ -59,7 +59,7 @@ const COLLECTED: [string, ReactNode][] = [
       ] as [string, ReactNode][])
     : []),
   ["Server logs", "IP address, page requested and browser, kept for 30 days."],
-  ["Sign-in sessions", WHO_THEY_ARE ? "The browser used, kept until you sign out." : "IP address and browser, kept until you sign out or your account is deleted."],
+  ["Sign-in sessions", WHO_THEY_ARE ? "The browser used, kept until you sign out or the session expires." : "IP address and browser, kept until you sign out or the session expires."],
 ];
 
 const SEES: [string, ReactNode][] = [
@@ -118,7 +118,7 @@ export function Privacy() {
       <Part id="party" title="Party games without an account">
         <p>Rooms store display names, avatars, answers and messages while they’re open, and delete them within hours of the game ending. If you’re signed in or choose Keep this night, the final results are saved to your account, and you can remove them.</p>
         <p>
-          If a message in a public lobby is reported or filtered, we keep it, the two messages before it and the display name for at least two weeks. To prevent abuse, we store a hashed identifier of your connection. It’s deleted with
+          If a message in a public lobby is reported or filtered, we keep it, the two messages before it and the display name for two weeks. To prevent abuse, we store a hashed identifier of your connection. It’s deleted with
           the room, within about a day, or with the report.
         </p>
       </Part>
@@ -132,9 +132,9 @@ export function Privacy() {
         </p>
       </Part>
       <Part id="yours" title="Retention and deletion">
-        <p>We keep account information until the account is deleted. You can edit your profile, email address, password and notifications in settings, and delete messages you’ve posted to your couch.</p>
+        <p>We keep account information until the account is deleted. You can edit your profile, password and notifications, change or remove your email address, and delete messages you’ve posted to your couch.</p>
         <p>
-          To delete your account, email <Write />, or use Help, then Report a problem. This removes your name, email address, password, photo, shows, visit history{WHO_THEY_ARE && ", location and device information"} and any games only
+          To delete your account, go to Settings, Account, Delete my account. You can also email <Write />. Deletion is immediate and permanent. It removes your name, email address, password, photo, shows, visit history{WHO_THEY_ARE && ", location and device information"} and any games only
           you played. We retain:
         </p>
         <List
@@ -142,8 +142,8 @@ export function Privacy() {
             "Messages you posted to a couch, with your name",
             "Your results in games you shared with other people",
             "Episode results you submitted, without your name",
-            "Problem reports you sent, with your name",
-            "Administrative logs, which may include your name or email address",
+            "Problem reports you sent, without your name",
+            "Administrative logs, without your name or email address",
           ]}
         />
         <p>Deleted information may remain in database backups, which have no fixed retention period.</p>

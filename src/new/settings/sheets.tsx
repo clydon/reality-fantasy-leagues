@@ -247,19 +247,20 @@ export function PasswordSheet({ open, onOpenChange }: { open: boolean; onOpenCha
  * Your email: put right, or given for the first time. It gets its own letter, and isn't confirmed till that's opened. Changing one that's confirmed asks for your password first (server/my-email.ts):
  * it's what gets you back in.
  */
-export function EmailSheet({ open, onOpenChange, email: now, confirmed, onSaved }: { open: boolean; onOpenChange: (open: boolean) => void; email: string | null; confirmed: boolean; onSaved: () => void }) {
+export function EmailSheet({ open, onOpenChange, email: now, confirmed, password, onSaved }: { open: boolean; onOpenChange: (open: boolean) => void; email: string | null; confirmed: boolean; /** They have one. */ password: boolean; onSaved: () => void }) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title={now ? "Your email" : "Add your email"} subtitle="For the day you forget your password">
-      {open && <EmailForm now={now} confirmed={confirmed} onSaved={() => (onSaved(), onOpenChange(false))} />}
+      {open && <EmailForm now={now} confirmed={confirmed} hasPassword={password} onSaved={() => (onSaved(), onOpenChange(false))} />}
     </Sheet>
   );
 }
-function EmailForm({ now, confirmed, onSaved }: { now: string | null; confirmed: boolean; onSaved: () => void }) {
+function EmailForm({ now, confirmed, hasPassword, onSaved }: { now: string | null; confirmed: boolean; hasPassword: boolean; onSaved: () => void }) {
   const email = useEmail(now ?? "");
   const [password, setPassword] = useState("");
   const [wants, setWants] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { state, run } = useAction();
+  const [off, setOff] = useState(false);
   const same = email.email.toLowerCase() === (now ?? "").toLowerCase();
   const save = async () => {
     setError(null);
@@ -273,6 +274,7 @@ function EmailForm({ now, confirmed, onSaved }: { now: string | null; confirmed:
     toast(out.sent ? "Saved · now open the email we’ve sent you" : "Saved, but we couldn’t email you. Try again in a minute");
     onSaved();
   };
+  if (off) return <EmailOff now={now ?? ""} hasPassword={hasPassword} onKeep={() => setOff(false)} onOff={onSaved} />;
   return (
     <form
       data-email-sheet
@@ -291,6 +293,50 @@ function EmailForm({ now, confirmed, onSaved }: { now: string | null; confirmed:
       <Btn type="submit" tone="ink" wide data-email-save disabled={!email.email || same || (wants && !password) || state !== "idle"} aria-busy={state === "busy" || undefined}>
         {state === "idle" ? "Save" : "Saving"}
       </Btn>
+      {now && (
+        <button type="button" data-email-off disabled={state !== "idle"} onClick={() => setOff(true)} className="min-h-11 self-center px-3 text-body-small font-semibold text-muted-foreground underline underline-offset-[3px]">
+          Remove my email
+        </button>
+      )}
+    </form>
+  );
+}
+/** Off the account: what that means the day a password's forgotten, then the password. Somebody with none makes one up first, or they'd have no way back in. */
+function EmailOff({ now, hasPassword, onKeep, onOff }: { now: string; hasPassword: boolean; onKeep: () => void; onOff: () => void }) {
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const { state, run } = useAction();
+  const go = async () => {
+    setError(null);
+    const res = await fetch("/api/me/email", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ password }) }).catch(() => null);
+    if (!res?.ok) return setError(((await res?.json().catch(() => null)) as { error?: string } | null)?.error ?? "Couldn’t remove it. Try again.");
+    toast("Email removed");
+    onOff();
+  };
+  return (
+    <form
+      data-email-off-sheet
+      noValidate
+      className="flex flex-col gap-3 pb-1"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (password) void run(go, { quiet: true });
+      }}
+    >
+      <p className="type-body [overflow-wrap:anywhere]">
+        Remove <b className="font-semibold">{now}</b>? {hasPassword ? "If you forget your password, we won’t be able to send you a new one." : "Choose a password first, in Account. Without one or an email, you couldn’t sign in on another phone."}
+      </p>
+      {hasPassword && <PasswordField id="email-off-password" label="Your password" busy={state !== "idle"} value={password} onChange={(e) => (setPassword(e.target.value), setError(null))} autoComplete="current-password" says={error} />}
+      <div className="flex gap-2">
+        <Btn wide data-email-keep disabled={state !== "idle"} onClick={onKeep}>
+          Keep it
+        </Btn>
+        {hasPassword && (
+          <Btn type="submit" wide data-email-off-go className="text-live" disabled={!password || state !== "idle"} aria-busy={state === "busy" || undefined}>
+            {state === "idle" ? "Remove it" : "Removing"}
+          </Btn>
+        )}
+      </div>
     </form>
   );
 }

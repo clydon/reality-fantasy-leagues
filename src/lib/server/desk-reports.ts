@@ -296,12 +296,12 @@ export async function restoreReport(u: Record<string, unknown>): Promise<void> {
   });
 }
 
-/** Delete this report (tier 3): gone for good; the sender isn't told. Its line stays in the desk's log. */
+/** Delete this report (tier 3): gone for good; the sender isn't told. A line stays in the desk's log that says there was one and whose, and nothing of what it said. */
 export async function deleteReport(user: SessionUser, id: string): Promise<{ text: string }> {
   await tx(async (db) => {
     const r = await reportRow(id, db);
     await db.query("DELETE FROM issue_reports WHERE id = $1", [id]);
-    await logDesk(db, { entity: "report", entityId: id, action: "delete", text: `Deleted "${reportTitle(r.message)}", from ${r.username}`, before: { message: r.message, username: r.username }, userId: user.id });
+    await logDesk(db, { entity: "report", entityId: id, action: "delete", text: `Deleted a report from ${r.username}`, after: { from: r.user_id }, userId: user.id });
   });
   return { text: "Report deleted" };
 }

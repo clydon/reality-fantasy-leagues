@@ -56,7 +56,7 @@ interface Item {
 /** A game's newest comments, kept here for a private room that's just begun to ask, and so that one's woken only for what somebody in it would see. */
 const RECENT = { most: 12, for: 10 * 60_000 };
 const ASKS_MOST = 1_000;
-/** Kept this long, and this many of them at most. Whoever's silenced is for the night. */
+/** Kept this long, whether or not there's ever another (`alarm`), and this many of them at most. Whoever's silenced is for the night. */
 const REPORTS_KEPT = 14 * 86_400_000;
 const REPORTS_MOST = 200;
 const NIGHT = 12 * 3_600_000;
@@ -131,6 +131,8 @@ export class Lobbies extends DurableObject<Env> {
     this.n = Date.now() * 1_000;
     this.salt = kv.get<string>("salt") ?? "";
     if (!this.salt) kv.put("salt", (this.salt = crypto.randomUUID()));
+    // (Reports from before they went by themselves have nothing set to take them.)
+    void this.forgetIn(Date.now());
   }
   private fresh = (now: number): Day => ({ day: new Date(now).toISOString().slice(0, 10), spent: NONE, asked: 0, by: {} });
   private get open() {
@@ -329,6 +331,22 @@ export class Lobbies extends DurableObject<Env> {
     this.ctx.storage.kv.put("trouble", this.trouble);
     this.ctx.storage.kv.put("quiet", this.quiet);
     this.day.asked += 2;
+    void this.forgetIn(now);
+  }
+  /** The next of them to go, on its fourteenth day. One that's set for sooner is left: it goes off, finds what's due and is set again. */
+  private async forgetIn(now: number) {
+    if (!this.trouble.length) return;
+    const due = Math.max(now + 1_000, Math.min(...this.trouble.map((x) => x.t)) + REPORTS_KEPT);
+    const set = await this.ctx.storage.getAlarm();
+    if (set == null || set > due) await this.ctx.storage.setAlarm(due);
+  }
+  async alarm() {
+    const now = Date.now();
+    this.trouble = this.trouble.filter((x) => now - x.t < REPORTS_KEPT);
+    this.quiet = Object.fromEntries(Object.entries(this.quiet).filter(([, t]) => now - t < NIGHT));
+    this.ctx.storage.kv.put("trouble", this.trouble);
+    this.ctx.storage.kv.put("quiet", this.quiet);
+    await this.forgetIn(now);
   }
 
   /** The desk: what there is, and the three things that can be done about it. Every one of them answers with how it stands after. */

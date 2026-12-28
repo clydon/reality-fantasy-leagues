@@ -34,9 +34,10 @@ export function wordProblem(q: Question, answer: unknown, castIds: Set<string>):
   return "The couch doesn't settle this kind of question";
 }
 
-/** The accounts that run a game (its Commissioners): each settles its couch's word alone, as with the couch's own moments. */
+/** The accounts that run a game (its Commissioners): each settles its couch's word alone, as with the couch's own moments. And whoever ran it as their account was deleted, whose word goes on
+ *  settling what it did (gone.ts). */
 async function runnersOf(leagueId: string): Promise<string[]> {
-  const { rows } = await pool.query<{ user_id: string }>("SELECT user_id FROM league_memberships WHERE league_id = $1 AND role IN ('commissioner', 'admin')", [leagueId]);
+  const { rows } = await pool.query<{ user_id: string }>("SELECT user_id FROM league_memberships WHERE league_id = $1 AND role IN ('commissioner', 'admin') UNION SELECT said_by FROM couch_words WHERE league_id = $1 AND ran", [leagueId]);
   return rows.map((r) => r.user_id);
 }
 

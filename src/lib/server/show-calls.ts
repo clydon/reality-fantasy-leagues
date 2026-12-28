@@ -198,7 +198,8 @@ async function offersAt(seasonId: string, n: number, results: CallResult[], at: 
 interface CallRow {
   id: string;
   couch_id: string | null;
-  made_by: string;
+  /** Null: somebody who's deleted their account since (0544). */
+  made_by: string | null;
   maker: string;
   ask: CallAsk;
   anchor: Anchor;
@@ -332,7 +333,7 @@ export async function callsRead(user: SessionUser, seasonId: string, couchId: st
   const [{ offers, people }, { rows }] = await Promise.all([
     before ? castAt(seasonId, n).then((c) => ({ offers: [] as CallAsk[], people: c.people })) : offersAt(seasonId, n, results, at ?? 0),
     pool.query<CallRow>(
-      `SELECT c.*, COALESCE(NULLIF(u.name, ''), u.username) AS maker FROM show_calls c JOIN "user" u ON u.id = c.made_by
+      `SELECT c.*, COALESCE(NULLIF(u.name, ''), u.username) AS maker FROM show_calls c LEFT JOIN "user" u ON u.id = c.made_by
         WHERE c.season_id = $1 AND c.episode = $2 AND ((c.couch_id IS NOT NULL AND c.couch_id = $3::uuid) OR (c.couch_id IS NULL AND c.made_by = $4))
           AND (c.made_by = $4 OR c.created_at <= now() - interval '10 seconds') AND ($5::boolean IS FALSE OR c.carried_from IS NOT NULL)
         ORDER BY c.made_at_ms, c.created_at`,
@@ -384,7 +385,7 @@ export async function callsRead(user: SessionUser, seasonId: string, couchId: st
       settler: r.ask.settler,
       entry: r.ask.entry,
       scoreMoment: r.ask.scoreMoment ?? null,
-      maker: { userId: r.made_by, name: r.maker, you: mine },
+      maker: { userId: r.made_by ?? "gone", name: r.maker ?? "A former member", you: mine },
       madeAtMs: r.made_at_ms,
       closesAtMs: closesAtMs(call),
       openness,

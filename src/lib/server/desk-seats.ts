@@ -255,7 +255,7 @@ export async function handOn(
 
 /**
  * Their account is being deleted (desk-person-actions.ts deleteAccount): their seat goes as the app's takeOut lets one go
- * (freeSeat: before the draft it goes, after it it's disabled and stays in the standings), whoever runs the game, and a
+ * (freeSeat: before the draft it goes, after it it's disabled and stays in the standings; in a game with no draft it stays once they've played), whoever runs the game, and a
  * line in its Recent changes with no Undo, since the account can't come back. Null when they weren't in it.
  */
 export async function letSeatGo(leagueId: string, userId: string, name: string, actor: string, batch: string): Promise<"went" | "stays" | null> {
@@ -271,7 +271,7 @@ export async function letSeatGo(leagueId: string, userId: string, name: string, 
       const seat = rows[0].player_id ? s.players.find((p) => p.id === rows[0].player_id) : null;
       playerId = seat?.id ?? null;
       shared = !!seat && (await othersOnSeat(client, leagueId, seat.id, userId));
-      outcome = (await freeSeat(s, client, leagueId, seat, userId)) ? "went" : "stays";
+      outcome = (await freeSeat(s, client, leagueId, seat, userId, { played: true })) ? "went" : "stays";
       await client.query("DELETE FROM league_memberships WHERE league_id = $1 AND user_id = $2", [leagueId, userId]);
     },
     () =>

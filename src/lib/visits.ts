@@ -33,8 +33,6 @@ export function placeOf(href: string | null | undefined): string | null {
     if (page === "watch" || page === "reveal") return `${show}/${page}${ep ? `/${ep}` : ""}`;
     return `${show}/${TABS.has(p[2]) ? p[2] : "tonight"}`;
   }
-  // Watched by themselves: that much and no more (visits.ts step).
-  if (p[0] === "alone") return p[1] === "game" || p[1] === "episode" ? `/alone/${p[1]}` : null;
   if (p[0] === "league") {
     if (!/^[a-z0-9-]{1,30}$/.test(p[1] ?? "") || !/^[a-z0-9.-]{1,40}$/.test(p[2] ?? "")) return null;
     return `/league/${p[1]}/${p[2]}/${LEAGUE_TABS.has(p[3]) ? p[3] : "schedule"}`;
@@ -68,7 +66,6 @@ export const isDoor = (step: string): boolean => /^\/show\/[^/]+\/watch(\/|$)|^\
 export function stepSaid(step: string, names: Names): string {
   if (step.startsWith("move:")) return `Saved a pick in ${names.games.get(step.slice(5)) ?? GONE_GAME}`;
   const [kind, id, at, n] = step.split("/").filter(Boolean);
-  if (kind === "alone") return id === "episode" ? "An episode" : "A game";
   if (kind === "league") return `${leagueSaid(at)}, ${LEAGUE_SAID[n] ?? "Schedule"}`;
   if (kind !== "show") return ALONE_SAID[kind] ?? "A page";
   const s = names.seasons.get(id);

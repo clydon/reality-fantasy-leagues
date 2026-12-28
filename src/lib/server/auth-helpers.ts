@@ -8,6 +8,7 @@ import { personHere } from "./looks";
 import { roleAtLeast } from "./roles";
 import { viewAsOf } from "./view-as";
 import { aiRequestUser } from "./ai-usage";
+import { ALONE_HEADER } from "@/lib/alone-header";
 import { came, step } from "./visits";
 import { askedAheadFor } from "./ask-ahead";
 
@@ -81,6 +82,8 @@ function touchLastSeen(req: Request, session: Session) {
   const now = Date.now();
   heardFrom(userId, now);
   notePhone(userId, req.headers.get("x-gys-phone"));
+  // Watching something by themselves (src/new/just-me.ts): they aren't here, to anybody (visits.ts).
+  if (req.headers.get(ALONE_HEADER)) return;
   if (now - (lastTouched.get(userId) ?? 0) < TOUCH_MS) return void (fresh && came(who, now, true));
   lastTouched.set(userId, now);
   pool

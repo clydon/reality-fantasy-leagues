@@ -8,7 +8,8 @@ import { remindLibrary } from "./library/fresh";
 import { sweepArt, type ArtSweep } from "./show-art";
 import { pruneSportsCache } from "./sports/cache";
 import { pruneLetters } from "./letters";
-import { pruneSteps } from "./visits";
+import { finishGone } from "./gone";
+import { pruneSignIns, pruneSteps } from "./visits";
 import { refreshSportsEvents } from "./sports/matchup";
 import { linkSportSeasons } from "./sports/season";
 import { pool } from "./db";
@@ -407,6 +408,13 @@ export async function refreshListings(base: string, opts: { now?: Date; force?: 
     await pruneLetters();
   } catch (e) {
     note("visits", e);
+  }
+  // Sign-ins that have run out, and an account whose deletion was cut off.
+  try {
+    await pruneSignIns();
+    await finishGone();
+  } catch (e) {
+    note("sign-ins", e);
   }
   run.errors = errors;
   run.ok = !errors.length && !failed.length;
