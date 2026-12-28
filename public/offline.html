@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0b0e15" />
-    <title>Offline · Game Your Show</title>
+    <title>Game Your Show</title>
     <style>
       :root { color-scheme: dark; }
       body {
@@ -40,9 +40,41 @@
   <body>
     <main>
       <img src="/icons/icon-192.png" alt="" />
-      <h1>You're offline</h1>
-      <p>Scores, drafts and chat need a connection. Reconnect and try again.</p>
+      <h1 id="what">Still connecting…</h1>
+      <p id="how">This page opens by itself as soon as it can.</p>
       <button onclick="location.reload()">Try again</button>
     </main>
+    <script>
+      // The page the service worker shows when the one that was asked for never came (sw.js). It says "You're offline" only where the phone says so; with a connection it's we who weren't reached.
+      // Either way it goes on asking, and opens what was asked for once there's an answer: six times in a row at the most, and then it's the button's. (Where it was a form that didn't go, it's only the button's.)
+      const sent = !!document.querySelector("[data-sent]");
+      const say = () => {
+        const off = navigator.onLine === false;
+        if (sent) {
+          document.getElementById("what").textContent = off ? "You're offline" : "That didn't go through";
+          document.getElementById("how").textContent = "Try again once you've a connection.";
+          return;
+        }
+        document.getElementById("what").textContent = off ? "You're offline" : "Still connecting…";
+        document.getElementById("how").textContent = off ? "Scores, drafts and chat need a connection. This page opens by itself once you're back." : "This page opens by itself as soon as it can.";
+      };
+      const KEY = "gys.offline-tries";
+      const tries = () => { try { const x = JSON.parse(sessionStorage.getItem(KEY)); return x && Date.now() - x.at < 120000 ? x.n : 0; } catch { return 0; } };
+      const count = () => { try { sessionStorage.setItem(KEY, JSON.stringify({ n: tries() + 1, at: Date.now() })); } catch {} };
+      async function ask() {
+        say();
+        if (sent || navigator.onLine === false || document.visibilityState !== "visible" || tries() >= 6) return;
+        try {
+          const r = await fetch("/sw.js", { method: "HEAD", cache: "no-store" });
+          if (r.ok) { count(); location.reload(); }
+        } catch {}
+      }
+      addEventListener("online", ask);
+      addEventListener("offline", say);
+      document.addEventListener("visibilitychange", ask);
+      say();
+      setTimeout(ask, 1000);
+      setInterval(ask, 4000);
+    </script>
   </body>
 </html>

@@ -14,7 +14,7 @@
 // And it brings along a tab left open since before the older design came out (December 2026): see the fetch handler.
 //
 // Bump VERSION when this file's behaviour, offline.html or the precached icons change.
-const VERSION = "v9";
+const VERSION = "v10";
 const CACHE = `rfl-offline-${VERSION}`;
 const ICON = "/icons/icon-192.png";
 // A phone keeps only the shape of a badge (its see-through parts), so the icon, which has none, showed as a white square in the status bar.
@@ -58,8 +58,29 @@ self.addEventListener("fetch", (event) => {
   // precached and never served, so the page showed a broken picture).
   if (new URL(req.url).pathname === ICON) return event.respondWith(fetch(req).catch(() => caches.match(ICON)));
   if (req.mode !== "navigate") return;
-  event.respondWith(fetch(req).catch(() => caches.match("/offline.html")));
+  event.respondWith(page(req));
 });
+
+/**
+ * A page somebody asked for. One that didn't come is asked for twice more before they're told anything: with the phone just woken, or gone from one network to another, the first ask can fail where the next
+ * one doesn't, and "You're offline" over a site that's up reads as the site being down (December 27, 2026: four openings in a row). A phone that knows it has no connection is told at once, and nothing that
+ * sends something is ever sent twice.
+ */
+async function page(req) {
+  const again = req.method === "GET" ? [400, 1500] : [];
+  for (let i = 0; ; i++) {
+    try {
+      return await fetch(req);
+    } catch {
+      if (i >= again.length || self.navigator.onLine === false) {
+        const sorry = await caches.match("/offline.html");
+        // Opening by itself would send a form again, so that one waits for a tap (offline.html, `data-sent`).
+        return req.method === "GET" || !sorry ? sorry : new Response((await sorry.text()).replace("<main>", "<main data-sent>"), { headers: sorry.headers });
+      }
+      await new Promise((ok) => setTimeout(ok, again[i]));
+    }
+  }
+}
 
 // Payload shape: { title, body, url, tag, settings, quiet } -- see push-core.js's sendPush. `quiet`: an alert that grew takes the old one's
 // place without buzzing again. `settings` (settings Round 1): where a
