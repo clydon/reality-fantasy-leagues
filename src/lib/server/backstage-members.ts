@@ -77,7 +77,15 @@ export async function setMemberRole(
  * went. Inside the league's lock (withLeagueLock's state and client). A seat someone else still holds (a team two people share:
  * step A10 part 4b, shared-seats.ts) stays as it is, theirs: false, and nothing changes but the membership the caller drops.
  */
-export async function freeSeat(s: LeagueState, client: PoolClient, leagueId: string, seat: Player | null | undefined, userId: string): Promise<boolean> {
+export async function freeSeat(
+  s: LeagueState,
+  client: PoolClient,
+  leagueId: string,
+  seat: Player | null | undefined,
+  userId: string,
+  /** `played`: a game with no draft keeps the seat too, once they've played in it (hasPlayed): their account's being deleted, and everybody else's place stands. */
+  keep: { played?: boolean } = {}
+): Promise<boolean> {
   if (seat && (await othersOnSeat(client, leagueId, seat.id, userId))) return false;
   // A game in stages (step A12 part 4c of docs/PLAN-start-a-game-gpt.md) has no draft of its own: once any stage has begun its seat is
   // kept, disabled, so the seat in each stage stays the same one and the account gets it back on its return (stages.ts seatStage).
@@ -86,7 +94,7 @@ export async function freeSeat(s: LeagueState, client: PoolClient, leagueId: str
   // So does one who joined live and has no episode with results yet (GhostLogic.yetToPlay): the join's Undo takes them back out whole.
   // Not in a game in stages, whose seat stays the one seat in every stage (above).
   const catchingUp = !!seat && (StateLogic.GhostLogic.isCatchingUp(s, seat.id) || (!StateLogic.StageLogic.on(s) && StateLogic.GhostLogic.yetToPlay(s, seat.id)));
-  const removed = catchingUp || (StateLogic.StageLogic.on(s) ? !(await stagesBegun(client, leagueId)) : !s.draftPicksMade);
+  const removed = catchingUp || (StateLogic.StageLogic.on(s) ? !(await stagesBegun(client, leagueId)) : !s.draftPicksMade && !(keep.played && seat && (await hasPlayed(client, leagueId, s, seat.id))));
   if (!seat) return removed;
   if (removed) {
     StateLogic.removePlayer(s, seat.id);
@@ -94,6 +102,13 @@ export async function freeSeat(s: LeagueState, client: PoolClient, leagueId: str
     StateLogic.BlindDraftLogic.setLockedPlayerIds(s, StateLogic.BlindDraftLogic.lockedPlayerIds(s).filter((id) => id !== seat.id));
   } else StateLogic.disablePlayer(s, seat.id, userId);
   return removed;
+}
+
+/** Whether somebody's in a game's table for anything they did: an episode's in since they started, or they've answered something (a sport's results aren't in its state). */
+export async function hasPlayed(db: Pick<PoolClient, "query">, leagueId: string, s: LeagueState, playerId: string): Promise<boolean> {
+  const start = StateLogic.GhostLogic.startFor(s, playerId);
+  if (start !== null && StateLogic.SpoilerLogic.latestWithResults(s) >= start) return true;
+  return !!(await db.query("SELECT 1 FROM game_answers WHERE league_id = $1 AND player_id = $2 LIMIT 1", [leagueId, playerId])).rowCount;
 }
 
 /**

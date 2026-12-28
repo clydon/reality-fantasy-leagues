@@ -4,6 +4,7 @@ import { LAST_ACTIVE } from "./last-active";
 import type { SessionUser } from "./auth-helpers";
 import { likeOf, pool, HttpError } from "./db";
 import { byNewest, deskLines, type DeskLine } from "./desk";
+import { staysIn } from "./gone";
 import { reportsBy, type ReportRow } from "./desk-reports";
 import { gameName, LEAGUE_SEASON_NAME } from "./league-season";
 import { WAITING } from "./way-in";
@@ -186,6 +187,8 @@ export interface DeskSeatGame {
   /** It has drafted: a seat that's let go stays in the standings, unplayed (before a draft, or with none, it goes; so does a late
    *  joiner's still catching up, backstage-members.ts freeSeat). */
   drafted: boolean;
+  /** Their account deleted, their seat stays in its table: it's drafted, or they've played in it (gone.ts staysIn). */
+  stays: boolean;
   /** A practice game or a public pool (no couch). */
   solo: "practice" | "public" | null;
 }
@@ -233,7 +236,7 @@ export async function deskPerson(user: SessionUser, id: string): Promise<DeskPer
       [id]
     ),
     pool.query(
-      `SELECT l.id, l.name, l.couch_id, c.name AS couch, m.role, l.solo, l.settings->>'leagueTypeId' AS type,
+      `SELECT l.id, l.name, m.player_id, l.couch_id, c.name AS couch, m.role, l.solo, l.settings->>'leagueTypeId' AS type,
               (SELECT count(*)::int FROM couch_members x WHERE x.couch_id = l.couch_id) AS people, ${LEAGUE_SEASON_NAME} AS season,
               COALESCE((l.state->>'draftPicksMade')::int, 0) > 0 AND NOT EXISTS (
                 SELECT 1 FROM jsonb_array_elements(COALESCE(l.state->'players', '[]'::jsonb)) p
@@ -260,6 +263,7 @@ export async function deskPerson(user: SessionUser, id: string): Promise<DeskPer
     howTheyCame(id),
   ]);
   if (!rows.length) throw new HttpError(404, "Nobody by that id");
+  const staying = await staysIn(seats as { id: string; player_id: string | null }[]);
   const gamesOn = (couchId: string | null) =>
     seats
       .filter((s) => s.couch_id === couchId)
@@ -273,6 +277,7 @@ export async function deskPerson(user: SessionUser, id: string): Promise<DeskPer
           alone: s.alone,
           others: s.others,
           drafted: s.drafted,
+          stays: staying.has(s.id),
           solo: s.solo ?? null,
         })
       );

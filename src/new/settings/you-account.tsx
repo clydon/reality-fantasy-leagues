@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { AtSign, Download, KeyRound, LogOut, Mail, Monitor, Send, Smartphone, User } from "lucide-react";
+import { AtSign, Download, KeyRound, LogOut, Mail, Monitor, Send, Smartphone, Trash2, User } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { asTyped } from "@/lib/usernames";
 import { useInstallPrompt } from "@/lib/use-install-prompt";
@@ -11,9 +11,11 @@ import { paths } from "../routes";
 import { useNow } from "../ui/bars";
 import { toast } from "../ui/toast";
 import { useHydrated } from "../welcome/hooks";
+import { useMe } from "../session";
 import { InstallSheet, kindHere, when } from "./account";
 import { phonesApi, PHONES_KEY, usePhones } from "./api";
 import { Ask } from "./controls";
+import { DeleteAccountSheet } from "./delete-account";
 import { ActionRow, FactRow, Rows, RowsHead, Under, ValueRow } from "./rows";
 import { EmailSheet, FirstPasswordSheet, PasswordSheet } from "./sheets";
 import { YouPage, type Page } from "./you-page";
@@ -25,10 +27,11 @@ const PROFILE = ["new-design", "profile"];
 
 export function AccountPage({ page, p, onEdit }: { page: Page; p: Profile | undefined; onEdit: () => void }) {
   const qc = useQueryClient();
+  const me = useMe();
   const now = useNow(false);
   const { standalone } = useInstallPrompt();
   const phones = usePhones(page.open);
-  const [sheet, setSheet] = useState<"password" | "first" | "email" | "install" | null>(null);
+  const [sheet, setSheet] = useState<"password" | "first" | "email" | "install" | "delete" | null>(null);
   const [asking, setAsking] = useState<"others" | null>(null);
   // A phone's words until the page has hydrated: the server can't tell a phone from a computer.
   const computer = useHydrated() && kindHere() === "computer";
@@ -114,9 +117,17 @@ export function AccountPage({ page, p, onEdit }: { page: Page; p: Profile | unde
         </Rows>
       )}
 
+      {/* Last, red, and it opens a page of what it does before it does anything. Nobody's while an admin's acting as them; a site admin's isn't here at all. */}
+      {!me.isSuperAdmin && !me.viewingAs && (
+        <Rows data="delete">
+          <ValueRow leave data="delete-account" icon={Trash2} title="Delete my account" onClick={() => setSheet("delete")} />
+        </Rows>
+      )}
+
       <PasswordSheet open={sheet === "password"} onOpenChange={(o) => !o && setSheet(null)} />
       <FirstPasswordSheet open={sheet === "first"} onOpenChange={(o) => !o && setSheet(null)} username={p?.account.username ? asTyped(p.account.username, p.name) : null} onSaved={() => void qc.invalidateQueries({ queryKey: PROFILE })} />
-      <EmailSheet open={sheet === "email"} onOpenChange={(o) => !o && setSheet(null)} email={p?.account.email ?? null} confirmed={p?.account.emailConfirmed !== false} onSaved={() => void qc.invalidateQueries({ queryKey: PROFILE })} />
+      <EmailSheet open={sheet === "email"} onOpenChange={(o) => !o && setSheet(null)} email={p?.account.email ?? null} confirmed={p?.account.emailConfirmed !== false} password={!!p?.account.password} onSaved={() => void qc.invalidateQueries({ queryKey: PROFILE })} />
+      <DeleteAccountSheet open={sheet === "delete"} onOpenChange={(o) => !o && setSheet(null)} />
       <InstallSheet open={sheet === "install"} onOpenChange={(o) => !o && setSheet(null)} />
     </YouPage>
   );

@@ -21,7 +21,7 @@ const MAY = {
   "src/lib/server/league-chat.ts": "names it in words only",
   "src/lib/server/watch-along.ts": "somebody's own on an episode counted, and one taken back, by id",
   "src/lib/server/reveal.ts": "writes 'riley revealed episode 5'",
-  "src/lib/server/desk-person-actions.ts": "deletes what somebody said alone, with their account",
+  "src/lib/server/gone.ts": "deletes what somebody said alone, with their account",
   "src/app/api/seasons/[seasonId]/chat/[messageId]/route.ts": "deletes one, by id",
   "src/app/api/sports/league/chat/[messageId]/route.ts": "deletes one, by id",
   "src/lib/server/sports/calls.ts": "whether a call has its line, and takes it out with the call",

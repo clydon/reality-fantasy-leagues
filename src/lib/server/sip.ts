@@ -78,7 +78,7 @@ const EVENT = /^[\w.-]{1,40}$/;
 
 interface Row {
   id: string;
-  made_by: string;
+  made_by: string | null;
   cards: Card[];
   sat_out: string[];
   round: number;
