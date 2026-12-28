@@ -1,6 +1,6 @@
 # Plan: what a watch along asks, by what the app can know
 
-> **Status (2026-12-27): step 1 is built on branch `show-polls` (migration 0545), not live. The owner agreed to what's recommended for all three questions at the end ("I agree with your recs"). Steps 2 to 4 aren't built.** What
+> **Status (2026-12-27): step 1 is live since release 5.54, 10:18 PM ET (migration 0545). The owner agreed to what's recommended for all three questions at the end ("I agree with your recs"). Steps 2 to 4 aren't built.** What
 > step 1 asks, show by show, and where it differs from what's below: "Step 1, as built". The mock it was held against is on branch `along-split` (`src/new/dev/along-lab/`: `live`, `own`, `asked`, `dance`, `liars`;
 > `node scripts/dev-test/along-lab.js up`), with the timing test (`scripts/dev-test/told-when/`). It takes the place of [PLAN-show-night.md](PLAN-show-night.md)'s picks and points on a
 > live show; that plan's slice 0 (how each moment is asked and told) is used here as it stands.

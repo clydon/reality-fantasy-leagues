@@ -17,9 +17,13 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = release 5.53, 9a310fbe2, December 27, 2026, 8:46 PM ET)
+## Live (production = release 5.54, 6255658b2, December 27, 2026, 10:18 PM ET)
 
 Newest first. The plan or archive section named holds the detail.
+- **A night of a show asks for opinions: live since 5.54, December 27** (branch `show-polls`; [PLAN-show-nights.md](PLAN-show-nights.md), step 1; `src/lib/game/askable.ts`, `night-polls.ts`, `src/new/show/night-polls.tsx`). The user: "it should be more passive involvement. Maybe community polls. ... we don't want these intricate watch along components if we don't have the data to auto score." Three an hour from the show's own rules, no points, a friend's answer only after yours. The app's own calls aren't offered on an episode with no results; what a friend types is.
+  - *To know:* its first night is Below Deck 13, Monday December 28, 8 PM ET. `node scripts/dev-test/nights-ask.js` says what any show would ask. Next, in the plan: "Who won immunity?" asked after it happens.
+- **A show's first question is one anybody'd want to answer: live since 5.54, December 27** (branch `first-fixes`, out of `first-hour`; `openerOf` in `src/lib/game/story-shapes.ts`): what's between its people before how the work gets done, said as a friend would. Computer players are "bots" everywhere.
+  - *Held:* `first-hour`'s "Play something?" (three things to play at the end of getting started, on Home and in Games), shown to the user December 27 and overtaken by the new first minute they liked better (branch `first-minute`: drawings, https://claude.ai/artifact/CZwbCYLQrA9nnXD3UETXUD).
 - **Delete my account: live since 5.53, December 27** (branch `privacy-2`; `src/lib/server/gone.ts`, `my-account.ts`, `src/new/settings/delete-account.tsx`). At the foot of Settings, Account: what goes, what stays, who takes over what they run, then their password. The desk's own Delete goes the same way.
   - *To know:* nobody else's place, points or answers move: a seat that's been played stays, and so does what they started for others, as "a former member's". `scripts/dev-test/check-account-gone.js` compares every table before and after. Their name stays on messages and in their seat; a couch called after them keeps its name.
   - **Just me is kept from the site's admins too** (no page, no "A game", not "here now"), and old sign-ins, spent links and lobby reports clear themselves.
