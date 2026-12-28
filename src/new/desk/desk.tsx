@@ -23,6 +23,7 @@ import { ArtPage } from "./art";
 import { ShowListRow, ShowPage, ShowsPage, SitesPage } from "./shows";
 import { LetInButton, PeoplePage, PersonPage, PersonTags, useDebounced } from "./people";
 import { CrowdPage } from "./crowd";
+import { StopsPage } from "./stops";
 import { LobbiesPage } from "./lobbies";
 import { ReportListRow, ReportPage, ReportsPage } from "./reports";
 import { AiPage } from "./ai";
@@ -50,7 +51,7 @@ import { VisitsPage } from "./visits";
 // refused by its own route. People, the library and New show (step 10 part 3) are pages a level down, from Find.
 
 type Tab = "inbox" | "find" | "settings";
-type Page = Tab | "library" | "new" | "people" | "reports" | "games" | "couches" | "shows" | "ai" | "wall" | "imports" | "lobbies" | "crowd";
+type Page = Tab | "library" | "new" | "people" | "reports" | "games" | "couches" | "shows" | "ai" | "wall" | "imports" | "lobbies" | "crowd" | "stops";
 
 const TAB_NAMES: Record<Tab, string> = { inbox: "Inbox", find: "Find", settings: "Settings" };
 
@@ -82,6 +83,7 @@ export function DeskScreen({ tab, item }: { tab: Page | null; item: { kind: Desk
   if (tab === "library") return <LibraryPage />;
   if (tab === "people") return <PeoplePage />;
   if (tab === "crowd") return <CrowdPage />;
+  if (tab === "stops") return <StopsPage />;
   if (tab === "reports") return <ReportsPage />;
   if (tab === "games") return <GamesPage />;
   if (tab === "couches") return <CouchesPage />;

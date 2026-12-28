@@ -4,7 +4,7 @@ import { heardLabel } from "@/lib/early-access";
 import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { keepPreviousData, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDownUp, Ban, ChartNoAxesColumn, Check, ChevronRight, Copy, Ellipsis, Eye, Flag, KeyRound, Lock, Mail, Search, Users } from "lucide-react";
+import { ArrowDownUp, Ban, ChartNoAxesColumn, Footprints, Check, ChevronRight, Copy, Ellipsis, Eye, Flag, KeyRound, Lock, Mail, Search, Users } from "lucide-react";
 import { colourOf } from "@/lib/people";
 import { NavLink, useNav } from "../nav";
 import { isUsername, USERNAME_RULE } from "@/lib/usernames";
@@ -126,6 +126,7 @@ export function PeoplePage() {
           <Section className="mt-4">
             <div className="border-y border-border">
               <DeskRow data="crowd" href={paths.deskCrowd()} lead={<IconLead icon={ChartNoAxesColumn} />} title="All together" line="Where they are, what they're on, how they came" />
+              <DeskRow data="stops" href={paths.deskStops()} lead={<IconLead icon={Footprints} />} title="Where people stop" line="In a lobby, making an account, loading a show" />
             </div>
           </Section>
           <HereNowList />
