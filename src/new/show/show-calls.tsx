@@ -283,8 +283,8 @@ export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, o
       <OwnSquare
         key={id}
         onOpen={() => setPicked(id)}
-        name={id === "own-ou" ? "Your own number" : "Your own"}
-        line={id === "own-ou" ? "How long, how many: anything" : "Ask the couch anything"}
+        name={id === "own-ou" ? "Your own number" : id === "own-people" && !calls.length ? "Your own: who?" : "Your own"}
+        line={id === "own-ou" ? "How long, how many: anything" : id === "own-people" && !calls.length ? "Answered with a face" : "Ask the couch anything"}
         art={
           id === "own-ou" ? (
             <>
@@ -294,6 +294,8 @@ export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, o
               </span>
               <span className="text-row font-bold text-muted-foreground">{UNIT_SHORT[(kept["own-ou"] ?? { unit: "minutes" as Unit }).unit]}</span>
             </>
+          ) : id === "own-people" && !calls.length && sc ? (
+            <SquareFaces people={people} sc={sc} />
           ) : undefined
         }
       />
@@ -356,7 +358,7 @@ export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, o
         <div data-call-menu={at0} className="flex flex-col">
           {top && <div className="mb-3">{top}</div>}
           {own && <SayIt value={typed} onChange={setTyped} onGo={sayGo} tries={triesOf(calls, !!sc?.story)} fieldRef={field} placeholder="Ask the couch something" label="Ask the couch something: it becomes your own question" />}
-          <MenuChips chips={chips.map((c) => ({ id: c.id, name: c.name, n: null }))} value={at0} onPick={(id) => setChip(id as Chip)} />
+          {chips.length > 1 && <MenuChips chips={chips.map((c) => ({ id: c.id, name: c.name, n: null }))} value={at0} onPick={(id) => setChip(id as Chip)} />}
           {!read ? (
             <div className="mt-3.5 grid grid-cols-2 gap-2.5">
               {[0, 1, 2, 3].map((i) => (
@@ -370,7 +372,8 @@ export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, o
                   <MenuSquare id={x.id} name={x.form === "ou" ? subjectOf(x.question) : x.question} d={{ art: <Art o={x} sc={sc} people={people.filter((p) => !out.has(p))} from={i} />, line: subOf(x), slots: [] }} onOpen={() => setPicked(x.id)} />
                 </div>
               ))}
-              {ownSquare(at0 === "ou" ? "own-ou" : at0 === "calls" ? "own-people" : "own")}
+              {/* With nothing of the app's to offer (a night nobody can score yet: askable.ts), it's a friend's own words, each way there is of answering them. */}
+              {calls.length ? ownSquare(at0 === "ou" ? "own-ou" : at0 === "calls" ? "own-people" : "own") : (["own", "own-people", "own-ou"] as const).map((id) => ownSquare(id))}
             </div>
           )}
           {read && at0 !== "now" && list.length > shown.length && (

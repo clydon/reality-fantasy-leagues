@@ -3317,8 +3317,18 @@ export const scoreApi = {
 /** Show calls (docs/PLAN-show-calls.md; src/lib/server/show-calls.ts): what's offered at your point and the episode's calls, making
  *  one (with its 10 s Undo), answering, the couch's say, ending, carrying. */
 export const showCallsApi = {
-  read: (seasonId: string, couchId: string | null, episode: number, at: number | null) =>
-    get<CallsRead>(seasonUrl(seasonId, `/watch/${episode}/calls`, { ...couchQuery(couchId), ...(at == null ? {} : { at: String(Math.floor(at)) }) })),
+  /** `shut`: the night's polls put away on this phone (show/night-polls.tsx). */
+  read: (seasonId: string, couchId: string | null, episode: number, at: number | null, shut: string[] = []) =>
+    get<CallsRead>(seasonUrl(seasonId, `/watch/${episode}/calls`, { ...couchQuery(couchId), ...(at == null ? {} : { at: String(Math.floor(at)) }), ...(shut.length ? { shut: shut.join(",") } : {}) })),
+  /** What you say to one of the night's polls: kept till it's answered, as a call's is. `asked`: where your clock was as it came up. */
+  poll: (seasonId: string, couchId: string | null, episode: number, body: { poll: string; answer: string; at: number; asked: number; shut: string[] }) =>
+    outbox.put({
+      kind: "poll",
+      slot: `poll:${seasonId}:${episode}:${body.poll}`,
+      url: seasonUrl(seasonId, `/watch/${episode}/polls`, couchQuery(couchId)),
+      body: { ...body, at: Math.floor(body.at), asked: Math.floor(body.asked) },
+      note: { value: body.answer },
+    }),
   make: (seasonId: string, couchId: string | null, episode: number, body: { offer: string; at: number; span?: number; mode?: "stream" | "live"; question?: string; choices?: string[]; people?: boolean; pair?: string[]; line?: number; answer?: string | null; bots?: number }) =>
     post<{ id: string; undoUntil: number }>(seasonUrl(seasonId, `/watch/${episode}/calls`, couchQuery(couchId)), { ...body, at: Math.floor(body.at) }),
   act: (seasonId: string, couchId: string | null, episode: number, id: string, body: { answer: string | null; at?: number; before?: boolean } | { said: string; at: number } | { end: true } | { carry: true } | { uncarry: true } | { letGo: true }) =>

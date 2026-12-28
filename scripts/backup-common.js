@@ -41,6 +41,8 @@ const SEASON_TABLES = [
   // bingo card and an outside number are read here every time, never kept with the game.
   "show_calls", "show_call_answers", "show_call_said", "card_choices", "outside_numbers", "trivia_questions", "trivia_flags",
   "bingo_squares", "bingo_square_flags",
+  // The polls a night asked, and what each person said to them (0545): opinions, and nothing else has them.
+  "night_polls", "night_poll_answers",
   // An episode's questions: what was asked of each episode, how it came out, and what everybody who watched said (0530). A game of them is graded on these every time.
   "story_questions", "story_says", "story_asks", "story_counts", "story_watch",
   // What time a season's episodes come out, where its listing doesn't say, and the page that does; and who's said one was out before anybody could (0538).
@@ -224,7 +226,7 @@ const MISSED = {
   secret_role_deals: "0210", twist_choices: "0211", host_cards: "0212", couch_words: "0472", question_lines: "0306", bot_calls: "0206",
   stage_change_votes: "0205", seat_moves: "0202", midgame_calls: "0491", midgame_call_answers: "0491", sports_laps: "0452",
   league_chat_reads: "0314", couch_pictures: "0450", test_couches: "0151", test_players: "0151",
-  show_calls: "0467", show_call_answers: "0467", show_call_said: "0467", card_choices: "0208", outside_numbers: "0213",
+  show_calls: "0467", show_call_answers: "0467", show_call_said: "0467", night_polls: "0545", night_poll_answers: "0545", card_choices: "0208", outside_numbers: "0213",
   trivia_questions: "0140", trivia_flags: "0140", bingo_squares: "0146", bingo_square_flags: "0146",
   season_events: "0148", sports_events: "0300", sports_plays: "0464", sports_matchups: "0300", sports_slates: "0304", sports_links: "0148",
   game_lines: "0150", season_moment_suggestions: "0473", season_game_ideas: "0437", bot_research_episodes: "0431",

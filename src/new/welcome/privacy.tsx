@@ -46,7 +46,7 @@ const Pairs = ({ of }: { of: [who: string, what: ReactNode][] }) => (
 
 const COLLECTED: [string, ReactNode][] = [
   ["Account", "Username, profile picture, time zone and settings, and your email address if you provide one."],
-  ["Activity", "The shows and teams you follow, your viewing progress, games, picks, points, messages and reactions, and the episode results you submit."],
+  ["Activity", "The shows and teams you follow, your viewing progress, games, picks, points, messages, reactions and poll answers, and the episode results you submit."],
   ["Usage", "When you visit, the pages you open, the actions you take and your type of device, kept for 30 days. Your last visit and the days you were active are kept with your account."],
   [
     "Location and device",

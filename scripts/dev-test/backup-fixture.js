@@ -313,6 +313,9 @@ async function beside(pool, { one, me, ann, classic, roster, couch, season, book
   await one(calls, [season, 2, couch, ann, call]);
   await one(calls, [season, 1, null, me, null]);
   await q(`INSERT INTO show_call_answers (call_id, who, user_id, answer, at_ms) VALUES ($1, $2, $2, 'Castaway 0', 62000), ($1, 'bot:1', NULL, 'Castaway 1', NULL)`, [call, me]);
+  // A night's polls (0545): Episode 1's one, and the tester's answer to it with the couch.
+  await q(`INSERT INTO night_polls (season_id, episode, polls) VALUES ($1, 1, '[{"key": "best", "form": "faces", "ask": "Who had the best night?", "at": 1, "when": "end"}]')`, [season]);
+  await q(`INSERT INTO night_poll_answers (user_id, season_id, episode, poll, couch_id, answer, asked_ms, at_ms) VALUES ($1, $2, 1, 'best', $3, 'zt-cast', 3600000, 3610000)`, [me, season, couch]);
   await q(`INSERT INTO show_call_said (call_id, user_id, answer, at_ms) VALUES ($1, $2, 'Castaway 0', 90000)`, [call, ann]);
   await q("UPDATE live_results SET call_id = $1 WHERE id = $2", [call, live]);
   const midgame = (await one(
