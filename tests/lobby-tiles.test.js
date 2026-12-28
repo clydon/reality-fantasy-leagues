@@ -7,10 +7,10 @@ const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, ".
 const L = jiti("../src/lib/lobbies.ts");
 const { depthOf, upFrom } = jiti("../src/new/routes.ts");
 
-const tile = (more = {}) => ({ kind: "few", name: "Pick 3", line: "Pick any three. Most points wins", group: "episode", needs: "name", open: true, count: 5, playing: 0, seats: { people: 0, bots: 5, of: 10 }, who: [], you: null, watch: null, closes: null, yours: null, ...more });
+const tile = (more = {}) => ({ kind: "few", name: "Pick 3", line: "Pick any three. Most points wins", group: "episode", needs: "name", open: true, count: 4, playing: 0, seats: { people: 0, bots: 4, of: 10 }, who: [], you: null, watch: null, closes: null, yours: null, ...more });
 
 test("how many it's with is the server's own number, and nothing's said where it isn't open or there's nobody", () => {
-  assert.equal(L.howMany(tile()), 5);
+  assert.equal(L.howMany(tile()), 4);
   assert.equal(L.howMany(tile({ count: 128 })), 128);
   assert.equal(L.howMany(tile({ count: 0 })), 0);
   assert.equal(L.howMany(tile({ open: "soon", count: 40 })), 0);
@@ -25,6 +25,15 @@ test("a dot for each real person in one, and four at the most", () => {
   assert.equal(dotsOf(with_(3, { open: "soon" })), 0);
   assert.equal(dotsOf(with_(2, { watch: { here: 2, before: 0, comments: null, comment: null } })), 0);
   assert.deepEqual(peopleFirst([with_(0, { kind: "a" }), with_(1, { kind: "b" }), with_(0, { kind: "c" }), with_(3, { kind: "d" })], (x) => x).map((x) => x.kind), ["b", "d", "a", "c"]);
+});
+test("a dot for each real person in it; none for a bot, and four at the most, by when every bot's gone", () => {
+  const seats = (people, bots = 0, of = 10) => ({ people, bots, of });
+  assert.equal(L.dotsOf(tile()), 0);
+  assert.equal(L.dotsOf(tile({ playing: 2, seats: seats(2, 2) })), 2);
+  assert.equal(L.dotsOf(tile({ playing: 10, seats: seats(10) })), 4);
+  assert.equal(L.dotsOf(tile({ playing: 12, count: 12, seats: seats(1, 3) })), 4);
+  assert.equal(L.dotsOf(tile({ playing: 3, seats: seats(3, 1, 100), go: "/play#join-1" })), 3);
+  assert.equal(L.dotsOf(tile({ open: "soon", playing: 2, seats: seats(2) })), 0);
 });
 test("whoever was there before you, else that night's comments, else nothing", () => {
   assert.equal(L.beforeYou({ here: 0, before: 41, comments: 1204 }), "41 before you");

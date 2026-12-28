@@ -4,7 +4,7 @@
 //   node scripts/play/build.js && BASE=http://localhost:3000 node scripts/dev-test/look-lobbies.js [--size=412x760,360x640,320x568] [--only=front,show,dots,later,soon,door,private,watch,match,walk,own,story,signed] [--out=.ui-atlas/lobbies]
 //        [--season=survivor:51] [--airing=below-deck:13] [--user=zt_x --pass=...: `signed`]
 //
-// Needs the app on $BASE, .play built beside it, and a local database with those seasons and migration 0546. A football game is on it where the app's rooms are up: ROOMS_URL and ROOMS_ON_FILE to a stand-in's (--rooms=8797 is one, with 128 in every game) say so. Says of every page: words cut off, anything sideways, targets
+// Needs the app on $BASE, .play built beside it, and a local database with those seasons and migration 0546. A football game is on it where the app's rooms are up: ROOMS_URL and ROOMS_ON_FILE to a stand-in's (--rooms=8797 is one, with 128 in every game, or --here=2) say so. Says of every page: words cut off, anything sideways, targets
 // under 44 px, how far anything moved as it loaded, errors; of the front page, when its first paint was. Exit 1 on a finding.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -45,7 +45,7 @@ const seen = (page) =>
   fs.mkdirSync(OUT, { recursive: true });
   // The rooms, stood in for: what the app asks them, and how many are in each of tonight's games.
   const port = Number(arg("rooms", "0"));
-  const rooms = port ? require("http").createServer((q, r) => r.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*", "access-control-allow-headers": "*" }).end(JSON.stringify({ on: true, games: Object.fromEntries((arg("events", "401873155")).split(",").map((e) => [e, { n: 128, faces: [] }])) }))).listen(port) : null;
+  const rooms = port ? require("http").createServer((q, r) => r.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*", "access-control-allow-headers": "*" }).end(JSON.stringify({ on: true, games: Object.fromEntries((arg("events", "401873155")).split(",").map((e) => [e, { n: Number(arg("here", "128")), faces: [] }])) }))).listen(port) : null;
   const { Pool } = require("pg");
   const url = process.env.AUTH_DATABASE_URL ?? "";
   if (!/@localhost[:/]/.test(url)) throw new Error("a database on this PC, never the real one");
@@ -95,9 +95,9 @@ const seen = (page) =>
       // (A phone smaller than 360 by 640 is shown the page at that size, whole and a little smaller: front2/yours/fit.js.)
       const tall = await page.evaluate(() => innerHeight);
       ok(foot.length === 2 && foot.every((y) => y <= tall), `${at} front: both buttons on the first screen`, foot);
-      await page.locator('[data-kind="sport"]').click();
-      await shot("front-sports");
-      await page.locator('[data-kind="all"]').click();
+      // What the page was asked for by name, whole in the first view at any size: the comments in sync, over the buttons; and every poster says what it is, in the two lines it has.
+      const first = await page.evaluate(() => ({ sync: Math.round(document.querySelector(".l-sync").getBoundingClientRect().bottom), foot: Math.round(document.querySelector(".l-foot").getBoundingClientRect().top), art: Math.round(document.querySelector(".l-art").getBoundingClientRect().height), under: [...document.querySelectorAll(".l-row:not([hidden]) .l-says b")].filter((x) => x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent), unsaid: [...document.querySelectorAll(".l-posters .l-poster")].filter((p) => { const [a, b] = [p, p.querySelector(".l-is")].map((x) => x.getBoundingClientRect()); return !p.querySelector(".l-is b")?.textContent || b.height > 34.5 || [...p.querySelectorAll(".l-is b, .l-is small")].some((x) => x.scrollWidth > a.width + 1); }).map((p) => p.dataset.name) }));
+      ok(first.sync <= first.foot && !first.unsaid.length && !first.under.length, `${at} front: Reddit in sync is over the buttons, and every poster's name is whole under it, every lobby's clear of Join (${first.art} px of picture)`, first);
       await page.locator('[data-way="make"]').click();
       await page.waitForTimeout(500);
       await shot("front-private");

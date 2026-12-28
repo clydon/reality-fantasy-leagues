@@ -1,5 +1,5 @@
 // The first screen that opens onto the lobbies (docs/PLAN-lobbies.md), over the page as it was: what's under it is ../yours's own. Everything on it is there before this runs (hero.html, and the server's
-// src/lib/server/front-wall.ts); this turns the headline over, shows only shows or only sports, and finds what somebody's watching.
+// src/lib/server/front-wall.ts); this turns the headline over, puts this phone's own hour on what's on later, and finds what somebody's watching.
 import "../yours/main.js";
 import { $, $$, reduce } from "../kit/kit.js";
 import { ROOMS } from "../kit/party.js";
@@ -14,33 +14,15 @@ step("lobby.front");
 // ---------- when each is on, by this phone's own clock ----------
 
 for (const t of $$("time", hero)) {
-  const at = new Date(t.dateTime);
-  t.textContent = `${at.getHours() >= 17 ? "Tonight" : "Today"} ${at.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M$/, "")}`;
+  t.textContent = new Date(t.dateTime).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(":00", "");
 }
 
-// ---------- shows, sports or both ----------
+// ---------- as many lobbies as there's room for ----------
 
-/** As many lobbies as there's room for, of what's asked for. */
 const room = () => Math.round(Number(getComputedStyle(hero).getPropertyValue("--rows")) || 2);
-let kind = "all";
-function sort() {
-  const of = (x) => kind === "all" || x.dataset.k === kind;
-  let left = room();
-  $$(".l-row", rows).forEach((r) => (r.hidden = !of(r) || left-- <= 0));
-  $$(".l-posters .l-poster", hero).forEach((p) => (p.hidden = !of(p)));
-}
-$(".l-kinds", hero).addEventListener("click", (e) => {
-  const b = e.target.closest("button");
-  if (!b) return;
-  kind = b.dataset.kind;
-  $$(".l-kinds button", hero).forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-  $(".l-posters", hero).scrollTo({ left: 0 });
-  sort();
-});
-sort();
-addEventListener("resize", sort);
-// Nothing on it of that kind (no football till September): the button isn't there to find that out by.
-for (const k of ["show", "sport"]) if (!$(`.l-poster[data-k="${k}"]`, hero)) $(".l-kinds", hero).hidden = true;
+const fill = () => ((n) => $$(".l-row", rows).forEach((r, i) => (r.hidden = i >= n)))(room());
+fill();
+addEventListener("resize", fill);
 
 // ---------- the headline's last words ----------
 

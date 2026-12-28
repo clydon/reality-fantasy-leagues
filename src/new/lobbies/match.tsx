@@ -3,7 +3,7 @@
 // A sport's game, and everything on it you could walk into (docs/PLAN-lobbies.md): the same page as a show's (show.tsx), its two teams in place of the picture and no episode to choose. Its lobby is one of the
 // party's rooms (src/play), which has a page of its own. The score's never here.
 import { useEffect, useMemo } from "react";
-import { lobbyPaths, matchLine, ownRoomFor, type MatchPage } from "@/lib/lobbies";
+import { lobbyPaths, matchLine, ownRoomFor, type LobbyMatch, type MatchPage } from "@/lib/lobbies";
 import { step } from "@/lib/step";
 import { sidesOf, teamLook } from "@/lib/team-look/colours";
 import { Letters, SportMark } from "@/lib/team-look/view";
@@ -17,12 +17,15 @@ import { YourRules } from "./show";
 import { useWhen } from "./when";
 
 const H = 206;
-/** Any three of the two sides': who they'll be isn't known here, so nobody's drawn. */
-const Any = ({ on }: { on: [string, string] }) => (
-  <span className="absolute inset-0 grid place-items-center" style={{ background: splitOf(on[0], on[1], 3) }}>
-    <b className="type-score leading-none" style={{ fontSize: 58 }}>
-      3
+/** A row's picture on this game: its two teams' letters on their fields, as its poster has them, and what you'd do between them (a call; any three of theirs: who they'll be isn't known here, so nobody's drawn). */
+const Between = ({ m, on, says }: { m: LobbyMatch; on: [string, string]; says: string }) => (
+  <span aria-hidden className="absolute inset-0 grid place-items-center" style={{ background: splitOf(on[0], on[1], 3) }}>
+    <Letters {...m.away} h={22} on={on[0]} style={{ position: "absolute", left: 9, top: 11 }} />
+    <b className="type-num mr-3 leading-none" style={{ fontSize: 44 }}>
+      {says}
     </b>
+    {/* (Clear of where the picture goes into the row.) */}
+    <Letters {...m.home} h={22} on={on[1]} style={{ position: "absolute", right: "15%", bottom: 11 }} />
   </span>
 );
 export function MatchLobbies({ first, me, friends }: { first: MatchPage; me: LobbyMe | null; friends: boolean; }) {
@@ -62,7 +65,7 @@ export function MatchLobbies({ first, me, friends }: { first: MatchPage; me: Lob
         </div>
         <div className="mt-3 grid gap-2 px-4">
           {first.lobbies.slice(0, 1).map((t) => (
-            <LobbyRow key={t.kind} t={t} own={friends} lead href={friends ? ownRoomFor(m.event) : (t.go ?? "#")} />
+            <LobbyRow key={t.kind} t={t} own={friends} lead cover={t.kind === "s-live" ? <Between m={m} on={on} says="?" /> : undefined} href={friends ? ownRoomFor(m.event) : (t.go ?? "#")} />
           ))}
         </div>
         {beside.length > 0 && !friends && (
@@ -71,7 +74,7 @@ export function MatchLobbies({ first, me, friends }: { first: MatchPage; me: Lob
             <Head>This game</Head>
             <div className="grid gap-2 px-4">
               {beside.map((t) => (
-                <LobbyRow key={t.kind} t={t} href={t.go ?? "#"} cover={t.kind === "sp-pick-a-few" ? <Any on={on} /> : undefined} />
+                <LobbyRow key={t.kind} t={t} href={t.go ?? "#"} cover={t.kind === "sp-pick-a-few" ? <Between m={m} on={on} says="3" /> : undefined} />
               ))}
             </div>
           </>

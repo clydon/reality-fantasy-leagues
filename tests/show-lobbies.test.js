@@ -57,8 +57,10 @@ test("a lobby says the same of itself on every episode: how many it asks goes by
 test("no name or line says bots, or players", () => {
   for (const l of K.lobbiesOn(EPISODE)) assert.doesNotMatch(`${l.name} ${l.line}`, /\bbots?\b|\bplayers?\b/i);
 });
-test("one bot goes as each person comes: it's five in till five have come, and then it climbs", () => {
-  assert.deepEqual([0, 1, 4, 5, 6, 10].map((n) => n + K.botsWith(n)), [5, 5, 5, 5, 6, 10]);
+test("one bot goes as each person comes: it's a table of five till five have come, and then it climbs; whoever isn't in it yet is told of the others", () => {
+  assert.deepEqual([1, 2, 4, 5, 6, 10].map((n) => n + K.botsWith(n)), [5, 5, 5, 5, 6, 10]);
+  assert.deepEqual([0, 1, 3, 4, 5, 9].map((n) => n + K.botsWith(n + 1)), [4, 4, 4, 4, 5, 9]);
+  assert.equal(K.botsWith(0), K.BOTS);
 });
 
 const people = ["rose", "dev", "mo", "kim", "sam", "lou"].map((id) => ({ id }));
