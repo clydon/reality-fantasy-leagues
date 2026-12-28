@@ -86,6 +86,8 @@ export const auth = betterAuth({
   // made with Google keeps Google's word on its email. With sign-ups open (the desk's Who gets in),
   // it's approved as it's made.
   databaseHooks: {
+    // The address on the net a sign-in was made from is never written down (0543): nothing of ours reads it, and /privacy says so. Better Auth goes on counting tries by it, in memory.
+    session: { create: { before: async (session) => ({ data: { ...session, ipAddress: null } }) } },
     user: {
       create: {
         before: async (user, ctx) => {

@@ -1,7 +1,11 @@
 import { deviceName } from "@/lib/device-name";
 import { SEASON_NAME_SQL } from "@/lib/game/season-name.js";
 import { sportsGameName } from "@/lib/sports/play-name";
-import { stepSaid, visitsOf, type Did, type Names, type Visit } from "@/lib/visits";
+import { stepSaid, VISIT_GAP_MS, visitsOf, type Did, type Names, type Visit } from "@/lib/visits";
+import { cameSaid } from "@/lib/new-account";
+import { placeSaid, type About, type Place } from "@/lib/whereabouts";
+import { howTheyCame } from "./new-accounts";
+import { ABOUT } from "./whereabouts";
 import type { SessionUser } from "./auth-helpers";
 import { HttpError, pool } from "./db";
 import { PERSON_NAME_SQL } from "./person-name";
@@ -171,8 +175,11 @@ export interface PersonVisits {
   colour: string | null;
   you: boolean;
   here: boolean;
-  /** Newest first. */
-  visits: Visit[];
+  /** Roughly where they are and what they're on, and how they came (whereabouts.ts). */
+  about: About | null;
+  came: string | null;
+  /** Newest first; and where each was from, where their phone said. */
+  visits: (Visit & { place: string | null })[];
   days: number;
 }
 
@@ -181,9 +188,9 @@ export async function deskVisits(user: SessionUser, id: string): Promise<PersonV
   // Where they are this minute, too: a tap on the alert comes seconds after they did.
   await flushSteps();
   const since = new Date(Date.now() - DAYS * 86_400_000).toISOString();
-  const [{ rows: who }, { rows: steps }, { rows: acts }, { rows: hours }] = await Promise.all([
+  const [{ rows: who }, { rows: steps }, { rows: acts }, { rows: hours }, { rows: said }, how] = await Promise.all([
     pool.query(
-      `SELECT u.id, ${PERSON_NAME_SQL("u")} AS name, st.colour, (SELECT x.last_seen_at FROM user_last_seen x WHERE x.user_id = u.id) AS last
+      `SELECT u.id, ${PERSON_NAME_SQL("u")} AS name, st.colour, (SELECT x.last_seen_at FROM user_last_seen x WHERE x.user_id = u.id) AS last, (${ABOUT}) AS about
          FROM "user" u LEFT JOIN user_settings st ON st.user_id = u.id WHERE u.id = $1`,
       [id]
     ),
@@ -196,6 +203,8 @@ export async function deskVisits(user: SessionUser, id: string): Promise<PersonV
          FROM admin_changes a WHERE a.entity = 'person' AND a.entity_id = $1 AND a.action = 'act' AND a.created_at > $2::timestamptz - interval '1 day'`,
       [id, since]
     ),
+    pool.query<Place & { at: Date }>("SELECT at, town, region, country FROM visit_about WHERE user_id = $1 AND at > $2 AND country IS NOT NULL ORDER BY at DESC", [id, since]),
+    howTheyCame(id),
   ]);
   const p = who[0];
   if (!p) throw new HttpError(404, "Nobody by that id");
@@ -217,7 +226,10 @@ export async function deskVisits(user: SessionUser, id: string): Promise<PersonV
     colour: p.colour ?? null,
     you: p.id === user.id,
     here: !!p.last && Date.now() - p.last.getTime() < HERE_MS,
-    visits: visitsOf(did),
+    about: (p.about as About | null) ?? null,
+    came: how && cameSaid(how),
+    // (Said a moment after they're in: whichever was said while they were here, the latest.)
+    visits: visitsOf(did).map((v) => ({ ...v, place: ((s) => (s ? placeSaid(s) : null))(said.find((s) => s.at.getTime() > v.from - VISIT_GAP_MS / 2 && s.at.getTime() < v.to + VISIT_GAP_MS / 2)) })),
     days: DAYS,
   };
 }

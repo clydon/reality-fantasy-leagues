@@ -24,9 +24,11 @@ import { KeptReads } from "@/new/kept-reads";
 import { OutboxHost } from "@/new/outbox";
 import { PicksSending } from "@/new/ui/sending";
 import { PartyWord } from "@/new/party/left-word";
+import { Whereabouts } from "@/new/whereabouts";
 import { Suspense } from "react";
 import { paths, START_STEPS } from "@/new/routes";
 import { viewAsFor } from "@/lib/server/view-as";
+import { roomsAddress } from "@/lib/server/lobbies";
 import { lookStarted } from "@/lib/server/looks";
 import { readOwnFace, type OwnFaceRead } from "@/lib/server/own-face";
 
@@ -75,6 +77,8 @@ export default async function SignedInLayout({ children }: { children: React.Rea
       <PicksSending />
       {/* Who you are, left on this phone for the party at /play, and any night of yours that's still on it. */}
       <PartyWord />
+      {/* Roughly where this phone is and what it's set to, once a visit, for the site's admins (lib/say-where.ts). */}
+      <Whereabouts id={me.impersonating ? null : me.id} rooms={roomsAddress()} />
       {/* Home's and a show's reads kept on this phone between visits, put back as it opens (new/kept-reads.tsx); the sheets inside, so
           one that can't draw something kept draws again too. An admin's hour as someone keeps and shows nothing. */}
       <KeptReads who={me.impersonating ? null : viewingAs ? `${me.id}>${JSON.stringify(viewingAs).slice(0, 200)}` : me.id} hidden={face?.hidden ?? null}>

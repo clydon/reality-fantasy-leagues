@@ -12,6 +12,7 @@ import { isApprovedUser, isSuperAdminUser, isUuid, type SessionUser } from "./au
 import { cardArtSql, framedHeader } from "./art-sql";
 import { pool, HttpError } from "./db";
 import { setFollow } from "./follows";
+import { roomsAddress } from "./lobbies";
 import { addShow } from "./add-show";
 import { setLeagueFollow, setTeamFollow } from "./sports/team-follows";
 import type { SportsProvider } from "./sports/types";
@@ -58,6 +59,8 @@ export interface WayIn {
   google: boolean;
   reset: "email" | "console" | "off";
   signups: SignupMode;
+  /** Where the rooms are, which say roughly where a phone is (lib/say-where.ts); null where there are none. */
+  rooms: string | null;
 }
 
 export function wayInMe(user: SessionUser): WayInMe {
@@ -75,7 +78,7 @@ export function wayInMe(user: SessionUser): WayInMe {
 export async function wayIn(): Promise<WayIn> {
   const from = await headers();
   const session = await auth.api.getSession({ headers: from }).catch(() => null);
-  return { me: session ? wayInMe(session.user) : null, google: googleOn() && !inAppBrowser(from.get("user-agent")), reset: resetBy(), signups: await signupMode() };
+  return { me: session ? wayInMe(session.user) : null, google: googleOn() && !inAppBrowser(from.get("user-agent")), reset: resetBy(), signups: await signupMode(), rooms: roomsAddress() };
 }
 
 // ---------- the catalog ----------

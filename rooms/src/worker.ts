@@ -5,6 +5,7 @@
 //   GET  /r/KQRM       the WebSocket                                   GET /             whether rooms are open
 //   GET  /lobbies      the public lobbies, a game each (lobbies.ts)    POST /seat        a seat in one: { game, key } -> { id }
 //   GET  /l/<id>       a lobby's WebSocket                             POST /seat        in the one with these letters: { letters, key } -> { id, game }
+//   GET  /where        the town, region and country whoever's asking is in, as Cloudflare has it
 //
 // A public lobby has four letters as well, of the same kind: the object that would have been those letters' room keeps a note of which lobby they are (`sign`), so no two of anything ever
 // have the same ones, and nobody trying letters can tell more by them than whose they are not. The note outlives the lobby: whoever taps an old link is told it's over.
@@ -47,6 +48,8 @@ export interface Env {
   OPENAI_KEY?: string;
   /** Checks only: take the address somebody's at from the x-test-ip header, and allow this many rooms a day. */
   TEST?: string;
+  /** With that, where everybody's said to be: { city, region, country } as Cloudflare has it. */
+  TEST_PLACE?: string;
 }
 
 /** What's gathered before it's handed round again: a crowd's messages are one message each way. */
@@ -287,7 +290,8 @@ export class RoomObject extends DurableObject<Env> {
     // A room's people and a few more of each: past that it's nobody's phone.
     if (this.room.conns.size >= (this.room.s.meta.holds ?? FULL) * (this.room.public ? LOBBY.letters * 2 : 3) || [...this.room.conns.values()].filter((c) => c.ip === ip && !c.who).length >= 12) return new Response(null, { status: 429 });
     const [theirs, ours] = Object.values(new WebSocketPair());
-    const conn: Conn = { id: crypto.randomUUID().slice(0, 13), ip, ...(net && { net }), who: null };
+    const area = this.room.public ? (JSON.parse(decodeURIComponent(req.headers.get("x-area") ?? "") || "{}") as Conn["area"]) : null;
+    const conn: Conn = { id: crypto.randomUUID().slice(0, 13), ip, ...(net && { net }), ...((area?.region || area?.country) && { area }), who: null };
     this.ctx.acceptWebSocket(ours, [conn.id]);
     ours.serializeAttachment(conn);
     this.room.connect(conn);
@@ -500,6 +504,13 @@ const HOUR = 3_600_000;
 /** (A lobby's teams are strangers' to read, and the first of them in says what they're called: only ever by a name there is.) */
 const LOBBY_GAME = (g: GameOn | null, now: number): GameOn | null => (g && g.mode === "live" && g.starts > now - 6 * HOUR && g.starts < now + 16 * HOUR && g.teams.every(([t]) => TEAMS.includes(t)) ? g : null);
 
+/** The town, region and country Cloudflare has a connection down as. A check's is made up: it asks Cloudflare's own page where this PC really is. */
+function whereIs(req: Request, env: Env): { town?: string; region?: string; country?: string } {
+  const cf = env.TEST ? (JSON.parse(env.TEST_PLACE || "{}") as Record<string, unknown>) : ((req as { cf?: Record<string, unknown> }).cf ?? {});
+  const [town, region, country] = [cf.city, cf.region, cf.country].map((x) => (typeof x === "string" && x ? x.slice(0, 60) : undefined));
+  return { ...(town && { town }), ...(region && { region }), ...(country && { country }) };
+}
+
 /** The site's desk (src/lib/server/lobbies-desk.ts), and what Reddit's saying (lobby-reddit.ts): our own server with the key, and nobody's page. */
 async function ourServer(req: Request, env: Env, said: boolean): Promise<Response> {
   const no = (status: number) => Response.json({ why: "no" }, { status, headers: { "cache-control": "no-store" } });
@@ -559,6 +570,8 @@ export default {
     if (url.pathname === "/") return say({ open: env.OPEN === "yes" });
     const ip = (env.TEST && (req.headers.get("x-test-ip") ?? url.searchParams.get("ip"))) || req.headers.get("cf-connecting-ip") || "?";
     if (env.FAST && !env.TEST && !(await env.FAST.limit({ key: ip })).success) return say({ why: "fast" }, 429);
+    // Roughly where a phone is, for our own page to hand on once somebody has an account (src/lib/say-where.ts). Cloudflare makes it of the connection; it's answered to whoever it's of, and nothing's kept.
+    if (url.pathname === "/where") return say(whereIs(req, env));
     const gate = env.GATES.get(env.GATES.idFromName(await mark(ip, "gate")));
 
     if (url.pathname === "/open" && req.method === "POST") {
@@ -616,6 +629,9 @@ export default {
       if (req.headers.get("upgrade") !== "websocket") return say({ why: "bad" }, 426);
       const h = new Headers(req.headers);
       h.set("x-ip", ip);
+      // (For whoever runs the site, as somebody comes in: `tellCame`. A friends' room has none.)
+      const { region, country } = whereIs(req, env);
+      h.set("x-area", encodeURIComponent(JSON.stringify({ region, country })));
       const r = await env.ROOMS.get(env.ROOMS.idFromName(`lobby:${lobby}`)).fetch(new Request(req, { headers: h }));
       if (r.status !== 404) return r;
       // It's over. A page can't tell one refusal from another, so it's let in to be told.

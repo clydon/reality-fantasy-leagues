@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { isGameCode } from "@/lib/server/game-invites";
 import { wayIn } from "@/lib/server/way-in";
 import { JoinScreen } from "@/new/screens/you";
+import { Whereabouts } from "@/new/whereabouts";
 
 /** Whether the code's a game's own (docs/PLAN-ways-in.md), asked once for the link's words and its page. */
 const justAGame = cache((code: string) => isGameCode(code));
@@ -23,5 +24,10 @@ export default async function JoinPage({ params, searchParams }: PageProps<"/joi
   if (!/^[A-Za-z0-9]{4,12}$/.test(code)) notFound();
   const { welcome, game } = await searchParams;
   const [way, just] = await Promise.all([wayIn(), justAGame(code)]);
-  return <JoinScreen code={code} way={way} welcome={welcome === "1"} game={typeof game === "string" ? game : null} just={just} />;
+  return (
+    <>
+      <Whereabouts id={way.me?.id ?? null} rooms={way.rooms} />
+      <JoinScreen code={code} way={way} welcome={welcome === "1"} game={typeof game === "string" ? game : null} just={just} />
+    </>
+  );
 }

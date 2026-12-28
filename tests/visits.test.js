@@ -167,7 +167,7 @@ test("the read takes times, ids and an episode's number: never an answer, a clai
   assert.equal(/episode_notes|secret_role/.test(acts), false);
 });
 
-test("user_steps is written and read by these two alone", () => {
+test("user_steps is written by one and read by two, each for site admins alone: somebody's own, and how many come in each hour", () => {
   const found = [];
   const walk = (dir) => {
     for (const f of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -177,5 +177,5 @@ test("user_steps is written and read by these two alone", () => {
     }
   };
   walk(path.join(__dirname, "..", "src"));
-  assert.deepEqual(found.sort(), ["src/lib/server/desk-visits.ts", "src/lib/server/visits.ts"]);
+  assert.deepEqual(found.sort(), ["src/lib/server/desk-crowd.ts", "src/lib/server/desk-visits.ts", "src/lib/server/visits.ts"]);
 });
