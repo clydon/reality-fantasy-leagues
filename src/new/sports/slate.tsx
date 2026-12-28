@@ -661,12 +661,12 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
     const body = (
       <>
         <span aria-hidden className="absolute inset-0 overflow-hidden">
-          <HalfLogo league={league} id={q.id} abbr={s?.abbreviation ?? q.name.slice(0, 3)} color={s?.color} alt={s?.alt} state={stateOf(q.id)} edge={away ? "left" : "right"} size={64} faded={lost} rest={!yours} />
+          <HalfLogo league={league} id={q.id} abbr={s?.abbreviation ?? q.name.slice(0, 3)} color={s?.color} alt={s?.alt} state={stateOf(q.id)} edge={away ? "left" : "right"} size={64} faded={lost} rest={!yours} lettersClass="max-[359px]:hidden" />
         </span>
         {yours && <span aria-hidden data-slate-rule className={`absolute inset-x-0 top-0 z-[1] h-[3px] ${won ? "bg-good" : "bg-white"}`} />}
         <span className={`relative flex h-full flex-col justify-center ${away ? `items-end pl-9 text-right ${bare ? "max-[359px]:pl-2.5" : ""} pr-[50px]` : `items-start pr-9 text-left ${bare ? "max-[359px]:pr-2.5" : ""} pl-[50px]`} ${lost ? "opacity-60" : ""}`}>
           {/* Whole on the narrowest phone: a long one runs over the logo, up to the row's edge, and steps down from there ("TIMBERWOLV", at 320). */}
-          <span className={`type-caption flex ${bare ? "max-w-full" : "max-w-[calc(100%+26px)]"} items-center gap-1 text-[19px] leading-none text-white [text-shadow:0_1px_2px_rgba(0,0,0,.5)]`}>
+          <span className={`type-caption flex ${bare ? "max-w-full" : "max-w-full max-[359px]:max-w-[calc(100%+26px)]"} items-center gap-1 text-[19px] leading-none text-white [text-shadow:0_1px_2px_rgba(0,0,0,.5)]`}>
             {won && !away && <Check className="size-4 flex-none stroke-[3.5]" aria-label="Won" />}
             <span className="min-w-0 flex-1">
               <FitName px={19} least={bare ? 13 : 11}>

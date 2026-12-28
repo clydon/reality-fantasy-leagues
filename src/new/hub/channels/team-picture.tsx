@@ -34,10 +34,10 @@ export function TeamMarkAt({ t, size, plain = false, className = "", style }: { 
     // eslint-disable-next-line @next/next/no-img-element -- the couch's own picture, a finished square
     return <img src={picture} alt="" draggable={false} data-team-mark="picture" className={`pointer-events-none max-w-none flex-none select-none object-cover ${plain ? "rounded-[3px]" : ""} ${className}`} style={{ width: size, height: size, ...(plain ? {} : { maskImage: MELT, WebkitMaskImage: MELT }), ...style }} />;
   const kit = teamLook(t);
-  // On its own square, or straight on the colour it's lying on: the letters as wide as the square either way.
+  // On its own square, or straight on the colour it's lying on. (Home's large ones hang off the phone's edge, as a picture's do: letters keep clear of it, whole.)
   return (
     <span data-team-mark="letters" className={`pointer-events-none grid flex-none select-none place-items-center ${plain ? "rounded-[3px] shadow-[inset_0_0_0_1px_rgba(255,255,255,.2)]" : ""} ${className}`} style={{ width: size, height: size, ...(plain ? { background: fieldOf(kit) } : {}), ...style }}>
-      <LettersIn abbr={t.abbr} color={t.color} alt={t.alt} small={size < 56} className={size < 24 ? "h-[60%] w-[94%]" : "h-[46%] w-[84%]"} />
+      <LettersIn abbr={t.abbr} color={t.color} alt={t.alt} small={size < 56} className={size < 24 ? "h-[60%] w-[94%]" : size > 120 ? "h-[36%] w-[64%]" : "h-[46%] w-[84%]"} />
     </span>
   );
 }

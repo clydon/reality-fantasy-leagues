@@ -13,7 +13,6 @@ import { useTeamPicture } from "../ui/team-pictures";
 
 // The colour rules live in src/lib/sports/team-badge.ts, shared with the server's picture of a team's own people (a defense).
 export { teamBg, teamInk } from "@/lib/sports/team-badge";
-import { teamBg, teamInk } from "@/lib/sports/team-badge";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import { fieldOf, standing, teamLook } from "@/lib/team-look/colours";
 import { markSays } from "@/lib/team-look/draw";

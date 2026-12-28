@@ -16,7 +16,7 @@ import { teamField, type FieldState } from "./team-field";
 /** The logo layer, absolutely placed in a `relative overflow-hidden` field. `edge`: the field's outer edge (left for the away side
  *  and for a row, right for the home side). `size`: the logo's square in px (about the field's height; half of it shows). With no picture the team's letters stand whole in that half, in its two colours on the
  *  field's own (`color` and `alt`, as the field was given them; `state`, its step). */
-export function HalfLogo({ league, id, abbr, color, alt, state = "rest", edge, size, at = "50%", faded = false, rest = false, className = "" }: { league: string; id: string; abbr: string | null | undefined; color?: string | null; alt?: string | null; state?: FieldState; edge: "left" | "right"; size: number; /** Where the letters stand, up and down, on a field whose middle is taken (a picture keeps to the middle). */ at?: string; faded?: boolean; /** Not yours: a step down, so a picture's own bright plate never outshines the lit field that is (the checks). */ rest?: boolean; className?: string }) {
+export function HalfLogo({ league, id, abbr, color, alt, state = "rest", edge, size, at = "50%", faded = false, rest = false, className = "", lettersClass = "" }: { league: string; id: string; abbr: string | null | undefined; color?: string | null; alt?: string | null; state?: FieldState; edge: "left" | "right"; size: number; /** Where the letters stand, up and down, on a field whose middle is taken (a picture keeps to the middle). */ at?: string; faded?: boolean; /** Not yours: a step down, so a picture's own bright plate never outshines the lit field that is (the checks). */ rest?: boolean; className?: string; /** For the letters alone: where a row has no room for them beside its name on the narrowest phones. */ lettersClass?: string }) {
   const picture = useTeamPicture(teamKeyOf(league, id));
   const left = edge === "left";
   // Fully there at the edge, gone by the logo's inner edge: the colour takes over toward the middle.
@@ -38,7 +38,7 @@ export function HalfLogo({ league, id, abbr, color, alt, state = "rest", edge, s
   // As wide as the half a logo shows, clear of its edge; a two-letter team stops at the height three would have.
   const [gap, wide] = [Math.max(4, Math.round(size / 13)), Math.round(size * 0.44)];
   return (
-    <span aria-hidden data-half-logo="letters" className={cls} style={{ width: wide, height: Math.round(wide * 0.5), top: at, [left ? "left" : "right"]: gap, filter: faded ? "grayscale(.9)" : undefined, opacity: faded ? 0.45 : rest ? 0.92 : 1 }}>
+    <span aria-hidden data-half-logo="letters" className={`${cls} ${lettersClass}`} style={{ width: wide, height: Math.round(wide * 0.5), top: at, [left ? "left" : "right"]: gap, filter: faded ? "grayscale(.9)" : undefined, opacity: faded ? 0.45 : rest ? 0.92 : 1 }}>
       <LettersIn abbr={abbr} color={color} alt={alt} on={stepped(t.main, state)} small={wide < 60} at={edge} className="size-full" />
     </span>
   );
