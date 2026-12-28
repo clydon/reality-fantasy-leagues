@@ -13,7 +13,7 @@ const path = require("path");
 const { open } = require("./browser");
 const arg = (k, d) => (process.argv.slice(2).find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
 const SIZES = arg("size", "412x760").split(",").map((s) => s.split("x").map(Number));
-const ONLY = arg("only", "front,show,later,soon,door,private,watch,match,walk,own,story").split(",");
+const ONLY = arg("only", "front,show,later,soon,door,private,watch,match,walk,switch,own,story").split(",");
 const OUT = path.resolve(arg("out", ".ui-atlas/lobbies"));
 const BASE = process.env.BASE || "http://localhost:3000";
 let bad = 0;
@@ -322,6 +322,41 @@ const seen = (page) =>
         ok(/for now/.test(await page.locator("main").innerText()), `${at} story: what only they've said is for now`);
       }
     });
+    // gameyourshow.com itself (docs/RELEASE-LOBBIES.md): the new page for a stranger, and for whoever's only walked into a lobby; the one before it with a file renamed; and the lobbies shut with another.
+    await part("switch", async () => {
+      await page.context().clearCookies();
+      const NEW = /class="l-posters/;
+      const root = await page.request.get(`${BASE}/`, { maxRedirects: 0 });
+      const html = await root.text();
+      ok(root.status() === 200 && NEW.test(html) && !/name="robots"/.test(html) && !root.headers()["x-robots-tag"], `${at} switch: "/" is the new front page, and may be found`, [root.status(), root.headers()["x-robots-tag"]]);
+      ok(/noindex/.test((await page.request.get(`${BASE}/front`)).headers()["x-robots-tag"] ?? ""), `${at} switch: its other address says it's the same one`);
+      ok((await (await page.request.get(`${BASE}/sitemap.xml`)).text()).split("/lobbies/show/").length > 1, `${at} switch: the shows with something open are in the sitemap`);
+      const [file, away] = [path.resolve(arg("play", ".play"), "lobbies.html"), path.resolve(arg("play", ".play"), "lobbies.off")];
+      fs.renameSync(file, away);
+      try {
+        const was = await (await page.request.get(`${BASE}/`)).text();
+        ok(was.length > 50_000 && !NEW.test(was), `${at} switch: that file away, it's the one before`);
+      } finally {
+        fs.renameSync(away, file);
+      }
+      const off = process.env.LOBBIES_OFF_FILE;
+      if (!off) return void console.log("  (LOBBIES_OFF_FILE isn't said, so the lobbies weren't shut)");
+      fs.writeFileSync(off, "");
+      try {
+        await page.goto(`${BASE}${show}/few?episode=2`, { waitUntil: "load" });
+        await page.waitForTimeout(900);
+        await page.locator('[data-next="join"]').click();
+        ok(await page.getByText("Lobbies are shut for a moment").waitFor({ timeout: 8000 }).then(() => true, () => false), `${at} switch: shut, Join says so`);
+        await shot("lobby-shut");
+      } finally {
+        fs.rmSync(off, { force: true });
+      }
+      await page.locator('[data-next="join"]').click();
+      await page.waitForSelector("[data-picking]", { timeout: 60_000 });
+      await page.goto(`${BASE}/`, { waitUntil: "load" });
+      await page.waitForURL(/\/front$/, { timeout: 15_000 }).catch(() => {});
+      ok(/\/front$/.test(page.url()) && (await page.locator(".l-first").count()) > 0, `${at} switch: somebody who's only walked into one has the front page at "/" still`, page.url());
+    });
     await part("own", async () => {
       // A stranger again: `walk` has just kept their score, and somebody with an account isn't asked their name.
       await page.context().clearCookies();
@@ -369,12 +404,12 @@ const seen = (page) =>
       await two.close();
     });
     // (The app's own frame asks for Home on every page of it, a stranger's too, and is told no: tune-in.tsx, long before these.)
-    const errors = t.errors.filter((e) => !/401.*\/api\/me\/home/.test(e));
+    const errors = t.errors.filter((e) => !/401.*\/api\/me\/home|409.*\/api\/lobbies\/join/.test(e));
     // (Of a page that wasn't as the server drew it, the lines that weren't.)
     ok(!errors.length, `${at}: no errors`, errors.slice(0, 5).map((e) => (/hydrated/.test(e) ? `hydrated otherwise: ${e.split("\n").filter((x) => /^\s*[+-] {2,}/.test(x)).join(" | ").replace(/\s+/g, " ")}` : e)));
     await t.close();
   }
-  if (["walk", "own", "story"].some((x) => ONLY.includes(x))) {
+  if (["walk", "own", "story", "switch"].some((x) => ONLY.includes(x))) {
     const { rowCount } = await pool.query(`DELETE FROM "user" WHERE id IN (SELECT user_id FROM new_accounts WHERE way = 'lobby' AND made_at >= $1) OR username = ANY($2::text[])`, [t0, kept]);
     await pool.query("DELETE FROM lobbies l WHERE made_at >= $1 AND NOT EXISTS (SELECT 1 FROM lobby_seats s WHERE s.lobby_id = l.id)", [t0]);
     console.log(`  (${rowCount} who walked in, taken out again)`);

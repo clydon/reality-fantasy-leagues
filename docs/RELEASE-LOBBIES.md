@@ -15,7 +15,7 @@ Migrations 0546 to 0554 go with it.
 
 ## To see it's right
 
-Signed out: `curl -s https://www.gameyourshow.com/ | grep -c l-first` says 1 or more, and `curl -s -o /dev/null -w '%{http_code}' https://www.gameyourshow.com/api/lobbies?front=1` says 200.
+Signed out: `curl -s https://www.gameyourshow.com/ | grep -c 'class="l-posters'` says 1 or more, and `curl -s -o /dev/null -w '%{http_code}' https://www.gameyourshow.com/api/lobbies?front=1` says 200.
 
 ## Yesterday's front page back
 
