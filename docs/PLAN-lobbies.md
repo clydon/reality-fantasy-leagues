@@ -182,6 +182,35 @@ Then two offers, and the next episode:
 **The email:** their points and place, the lobby's table, one button into the next episode, and "Want to keep track of how you do? Make a free account." Its subject says the show and the episode, never what happened. At its foot: they asked
 for this one, and there won't be another.
 
+## Loading an episode, or a show, we don't have
+
+*Talked through with the user, 2026-12-28; not built, and after the lobbies open.* The user: "I think people creating something for a past episode should get the DIY prompt to "load" the game ... It's a good way to crowdsource results on someone else's chapgpt answers as long as we use the encrypted DIY pattern we have",
+and "We can even have a "we don't have this show yet. But we can set it up now. And have them DIY it to crowdsource the set up too" it'll probably have to be multiple links since it could be very big".
+
+| The episode | What happens |
+|---|---|
+| Past, its results in | Plays at once, nothing to load |
+| Past, and they aren't | **Load Episode 4:** their own ChatGPT looks it up and hands back one coded link, about half a minute (docs/PLAN-diy.md, "Answers in codes, inside the link"; `answer-codes.js` takes What happens next?'s questions too). Then it plays, and scores itself |
+| Live | "What happened?" at the end, by whoever watched, for now; our own results the next day |
+
+**A show we don't have: "Play now, or load it for more games."** Never a dead end: the watch along and What happens next? need nothing loaded. Loading opens Fantasy Pick 3, the Elimination pool and the stats.
+
+| | What comes in | How |
+|---|---|---|
+| 1 | The show, its episodes and pictures | By itself |
+| 2 | How it works | One link |
+| 3 | Who's in it | Often by itself, else one link |
+| 4 | The episode they're about to play | One link, and one more for each after it, as somebody gets there |
+
+- **It looks like loading,** and what's loaded is everybody's: somebody who stops after two of four leaves "2 of 4 loaded" for the next. "You loaded this one for everybody" is said, and counts for couch points.
+- **One load counts for your own games; two that match count for everybody;** a third settles two that don't. It's a code and not a lock, so somebody set on it could make one up, and would spoil only their own game.
+- **A free account to load a whole show** (it's a few minutes, and theirs to come back to); none for one episode.
+- **Never in anybody's first game:** the front page has only what's ready.
+- **It costs us nothing:** no bot, whatever anybody loads.
+
+*Recommended, and the user hasn't answered:* say what it does in half a line ("Your ChatGPT looks it up. It comes back in code, so nothing's spoiled."), where the user first thought not to; they'd see ChatGPT open on a question about the episode anyway.
+*To try before strangers have it:* whether ChatGPT shows a page's title that tells the result while it searches. On a real phone, on a season the tester's finished.
+
 ## What somebody could do to spoil it
 
 | | What stops it |
