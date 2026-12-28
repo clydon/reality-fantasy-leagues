@@ -374,24 +374,25 @@ lobby's `you.guest` is true, and nowhere else.
 
 ### The pages
 
-*Branch `lobbies-pages` (December 28). The whole path: the front page, a show's lobbies, a football game's, a lobby's door, Join, picking, the watch along, how you did and keeping it. Games links to them; the front page at `/` doesn't yet.*
+*Branch `lobbies-pages` (December 28). The whole path: the front page, a show's lobbies, a football game's, a lobby's door, Join, picking, the watch along, how you did and keeping it. Games links to them, and `/` is the front page that does.*
 
 | Page | Where | Drawn from |
 |---|---|---|
-| The front page, on trial at `/front` | `src/front2/first` over the rest of today's page; the file is `lobbies.html`, made beside `front.html` (`scripts/front/live.js`) | What's on now is written into it as it's handed out (`src/lib/server/front-wall.ts`, from `lobby-pages.ts wallNow`), kept 20 seconds |
+| The front page, `/` signed out and `/front` with a session | `src/front2/first` over the rest of today's page; the file is `lobbies.html`, made beside `front.html` (`scripts/front/live.js`) | What's on now is written into it as it's handed out (`src/lib/server/front-wall.ts`, from `lobby-pages.ts wallNow`), kept 20 seconds |
 | `/lobbies/show/<season>?episode=<n>`, and `/<kind>` for one of them | `src/new/lobbies/show.tsx`, `door.tsx` | `lobbyPage`, in the page as it comes, then asked for again every 15 seconds |
 | `/lobbies/game/<sport>/<league>/<event>` | `match.tsx` | the week's games, and the rooms' own count |
 | `/lobbies/<id>` | `in.tsx` | `lobbyOf`. What it shows goes by where you are in it: picking (`pick.tsx`), its seats, What happened? and how you did (`went.tsx`), Keep my score (`?at=keep`) |
 | `/show/<season>/tonight?page=watch&ep=<n>&lobby=<id>` | the app's own watch along, `src/new/show/watch-along.tsx` with `lobby`; `src/new/lobbies/watching.tsx` is what a lobby adds | Alone, with no typing, no score and nothing of a league's; your picks at its foot; a line of Reddit's tapped can be taken down; its end goes back to the lobby |
 | Games, signed in | `src/new/lobbies/from-games.tsx` | `?mine=1`, then `?front=1` with their own shows first |
 
-- **To put it at `/`:** `frontPage()` in `src/lib/server/front.ts` hands out `lobbies.html`, and `lobbyPaths.front` is "/".
 - **How a lobby's drawn** is `row.tsx`, and `rowOf` in `front-wall.ts` for the front page's file.
 - **A cover's people** are the season's as it began, whichever episode's asked about, with no points; whoever's gone on it is nobody. So a cover can't tell anybody anything.
 - `?with=friends` is the same pages for somebody making one of their own.
 - **What there is to go by while picking** is `src/lib/server/lobby-form.ts`: how it's scored, fantasy points an episode, votes against, how often a thing has happened. It takes no person and stops at the episode before the one being played, so it's the same for everybody and can't
   say a word of it. `scripts/dev-test/lobby-form-check.js` reads each count again with that episode in, and shows it would have been different.
 - **An episode's said by its day as well as its number** (the owner, December 28), wherever it's named: `useDay` and `useEpisodeSaid` in `when.ts`, in the reader's own zone.
-- **Not here yet:** somebody running a private lobby taking a person out (the server does it: `do: "out"`); the phones drawn on the front page and the party's page (`scripts/front/screens.js`), which show the old team squares.
+- **Not here yet:** the phones drawn further down the front page and on /play's (`scripts/front/screens.js`), which show the old team squares.
+- **Whoever you might pick** opens from the Stats table: the app's own card, as it was before the episode, the same for everybody (`/api/lobbies/faces`, `src/new/face/as-of-face.tsx`).
+- **How it goes out, and back:** [RELEASE-LOBBIES.md](RELEASE-LOBBIES.md).
 - **Football's closed rows** open the same lobby with that game up (`/play#join-<event>-few`, `-winner`, `-squares`; `src/play/room/asked.ts`).
 - The whole path is walked by `scripts/dev-test/look-lobbies.js`, from the front page to a kept score and Games.

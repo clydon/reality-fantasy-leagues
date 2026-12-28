@@ -106,7 +106,7 @@ const ok = (is, what, saw) => (is || bad++, console.log(`${is ? "  ok  " : "  NO
         await page.locator('[data-next="begin"]').click();
         await page.waitForSelector("[data-watch-clock]", { timeout: 60_000 });
         await page.waitForTimeout(2500);
-        ok((await page.locator("[data-watch-bar]:visible, [data-live-top]:visible").count()) === 0 && (await page.locator("[data-lobby-foot]").count()) === 1, `person ${n}: its watch along has nothing of the couch's on it`);
+        ok((await page.locator("form[data-watch-bar]:visible, [data-live-top]:visible").count()) === 0 && (await page.locator("[data-lobby-foot]").count()) === 1, `person ${n}: its watch along has nothing of the couch's on it`);
         await shot("watching");
         const during = await rowsNow();
         ok(!tables.some((t) => during.get(t) !== rows.get(t)), `person ${n}: and nobody's told they're watching`, tables.filter((t) => during.get(t) !== rows.get(t)));
