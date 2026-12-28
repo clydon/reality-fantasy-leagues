@@ -1,7 +1,6 @@
 # Lobbies: pick a show, pick a lobby, you're in
 
-> **Status (2026-12-28, noon ET): drawn, and being built.** The drawings are branch `first-minute`, `src/new/dev/minute-lab/pick/`, the `a8` set (the owner's copy: https://claude.ai/artifact/WXbBr1JBBVyTHoJc3epd4J, private). The server's half is branch
-> `lobbies`, the pages' `lobbies-pages`. **Wanted close by Thursday, December 31:** the front page and the lobbies page live, with what isn't ready said so on its own tile ("Thursday, and next week", below).
+> **Status (2026-12-28, 5:31 PM ET): live since release 5.60,** the user's word: "We can just full release it. I'm okay with early bugs." What's left is "Thursday, and next week", below, less what's in its first column. The switches back: [RELEASE-LOBBIES.md](RELEASE-LOBBIES.md). The drawings: branch `first-minute`, and https://claude.ai/artifact/WXbBr1JBBVyTHoJc3epd4J (private).
 
 ## What the user asked, word for word (2026-12-28)
 

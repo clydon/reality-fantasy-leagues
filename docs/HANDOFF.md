@@ -17,9 +17,14 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = release 5.59, 82306584d, December 28, 2026, 1:59 PM ET)
+## Live (production = release 5.60, 5baf2aa12, December 28, 2026, 5:31 PM ET)
 
 Newest first. The plan or archive section named holds the detail.
+- **The front page opens onto lobbies, and anybody plays with no account: live since 5.60, December 28** ([PLAN-lobbies.md](PLAN-lobbies.md); [RELEASE-LOBBIES.md](RELEASE-LOBBIES.md) has both switches; `src/new/lobbies/`, `src/lib/server/show-lobbies.ts`, `guests.ts`; `scripts/dev-test/look-lobbies.js`, `lobby-play.js`, `check-lobbies-spoil.js`). The user: "I want this to feel almost like a video game lobby selector".
+  - *What there is:* a show's page of lobbies by episode, each with its air date; Watch along, What happens next?, Fantasy Pick 3, Elimination pool; ten to a lobby, bots giving way; private ones by four letters; picking with the season's stats; how you did as the episode ends; Keep my score; taking a comment down for everybody.
+  - *Next week:* the email, longer lobbies, betting pool and trivia, football from kickoff, loading a show with your own ChatGPT (drawn).
+  - *Loose ends:* the phones further down the front page have the old team squares (`scripts/front/screens.js`); no button to leave a public lobby; a stranger's page asks `/api/me/home` and is refused four times; the "i" in the stats table covers half a face.
+- **Where people stop: live since 5.60, December 28** (branch `where-they-stop`; `/desk/stops`): how far visits get, with no names, and the biggest drop in words.
 - **A crowd at the door can't hang the site: live since 5.59, December 28** (branch `no-jam`; `src/lib/server/pool.ts`; `scripts/dev-test/check-rush.js`). Three pools of connections, fifteen seconds' wait at the most, 4 MB a request.
   - *To know:* about 25 places still keep one connection and ask to keep a second (joining a league, a mid-game call's first tap, undoing a change): eight at once end in an error after 15 seconds, not a hung site.
 - **A football room's night can be kept, with nothing of who played it: live since 5.58, December 28, switched off** (branch `nights-kept`; `rooms/src/night.ts`, `src/lib/server/nights-played.ts`; PLAN-guests.md, "A record of a night"). For seats in public lobbies that play as real people did (the user: "the better we can simulate a active lobby via real-player decisions ... it'll make the public ones more fun").
@@ -558,8 +563,6 @@ Newest first. The plan or archive section named holds the detail.
 
 ## In flight
 
-- **Lobbies, and the front page that opens onto them** (the user, 2026-12-28; [PLAN-lobbies.md](PLAN-lobbies.md)): pick a show, pick a lobby, you're in. The front page is drawn and agreed (branch `first-minute`), the lobbies page is being drawn on the same branch,
-  the server's half is on branch `lobbies`. Both pages wanted live by Thursday, December 31; what isn't ready says so on its own tile.
 
 - **Somebody's here** (2026-12-23, branch `arrivals`, folder rfl-r3, cut from release 5's tip aee17d8fb): a push to site admins when somebody arrives, and what they've been doing on the desk. Built and checked; a release of its own after
   release 5. Migration 0505 (a new table). BACKLOG 810 to 812. docs/RELEASE-ARRIVALS.md.
