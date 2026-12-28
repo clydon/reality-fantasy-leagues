@@ -29,7 +29,7 @@ offline capabilities", the first of the groundwork for an Android app of our own
 - **What's on the pages** is what was kept already, by the same rules (`src/lib/kept-pages.ts`): Home for three days, a show's pages for seven, a show's never past the next airing or lock they name, never past something hidden again. One thing is new: 24 shows and
   sports weeks are kept where it was six (a season is about 0.35 MB, so 8 MB at the very most), since Home reads every sports week somebody plays and a few of those pushed their shows off the phone. As the app opens with a signal it still puts
   back the newest six and no more.
-- **A new release** is got whole behind the page and only then switched to; one that can't be got whole changes nothing. A release that didn't touch a file doesn't send it again.
+- **A new release** is got whole behind the page and only then switched to; one that can't be got whole changes nothing. A release that didn't touch a file doesn't send it again (two builds of this branch differed by 0.25 MB).
 - **Whose it is:** signing out, somebody else signing in and being asked to sign in again all take it off the phone, app, pictures and all. An admin's hour as somebody leaves nothing to open with.
 
 ## The switch

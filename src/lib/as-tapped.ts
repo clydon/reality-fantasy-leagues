@@ -37,11 +37,14 @@ export function asTapped(g: GameView, t: Tapped): GameView {
   return g;
 }
 
+/** What each is called in the home's list of moves due (action-items.js, answers.ts sheetMoves). */
+const DUE: Record<Tapped["kind"], string> = { pick: "pick", lineup: "lineup", captain: "lineup", answers: "questions" };
+
 /** Whether a move that was due is done with it (the home's list of them, `moves`). */
 export function doneWith(m: { leagueId: string; kind: string }, t: Tapped, g: GameView | null): boolean {
-  if (m.leagueId !== t.leagueId) return false;
-  if (t.kind === "pick") return m.kind === "pick" && t.ids.length > 0;
-  if (t.kind === "lineup") return m.kind === "lineup" && (g?.lineup ? g.lineup.set : t.ids.length > 0);
-  if (t.kind === "answers") return m.kind === "questions" && !!g?.sheet && g.sheet.answered >= g.sheet.of;
-  return t.kind === "captain" && m.kind === "lineup" && !!t.captain && !!g?.lineup?.set;
+  if (m.leagueId !== t.leagueId || m.kind !== DUE[t.kind]) return false;
+  if (t.kind === "pick") return t.ids.length > 0;
+  if (t.kind === "lineup") return g?.lineup ? g.lineup.set : t.ids.length > 0;
+  if (t.kind === "answers") return !!g?.sheet && g.sheet.answered >= g.sheet.of;
+  return !!t.captain && !!g?.lineup?.set;
 }
