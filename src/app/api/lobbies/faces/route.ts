@@ -12,7 +12,7 @@ export const GET = apiRoute(async (req) => {
   const seasonId = await seasonAsked({ season: q.get("season"), show: null, number: null });
   const n = Number(q.get("episode"));
   const { episodes } = await seasonNow(seasonId);
-  // (One that's further off than the next isn't being played, and an episode's first has nothing before it.)
-  if (n < 2 || !episodes.some((e) => e.n === n && e.state !== "later")) throw new HttpError(404, "Nothing before that one yet", { why: "none" });
+  // (It only has as far as the next to air; and a season's first has nothing before it.)
+  if (n < 2 || !episodes.some((e) => e.n === n)) throw new HttpError(404, "Nothing before that one yet", { why: "none" });
   return NextResponse.json(await facesOf(seasonId, n), { headers: { "Cache-Control": "private, max-age=300" } });
 });
