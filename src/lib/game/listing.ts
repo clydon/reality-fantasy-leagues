@@ -79,6 +79,10 @@ export interface ListingHit {
   country: string | null;
   /** The year it first aired. */
   year: number | null;
+  /** The year its last came out, once it's over (none on one kept before December 2026). */
+  ended?: number | null;
+  /** Nobody's seen any of it yet. */
+  coming?: boolean;
   /** Still making new episodes. */
   running: boolean;
   /** Its poster (portrait), from TVmaze's image CDN (hotlinking is allowed): the show's art once added. The medium one
@@ -108,8 +112,9 @@ export function kindOf(type: string | null | undefined, genres: string[] | null 
 
 const year = (date: string | null | undefined) => (date && /^\d{4}/.test(date) ? Number(date.slice(0, 4)) : null);
 
-export function hitOf(show: TvShow): ListingHit {
+export function hitOf(show: TvShow, now = new Date()): ListingHit {
   const where = show.network ?? show.webChannel ?? null;
+  const running = (show.status ?? "").toLowerCase() !== "ended";
   return {
     tvmazeId: show.id,
     name: show.name,
@@ -118,12 +123,50 @@ export function hitOf(show: TvShow): ListingHit {
     network: where?.name ?? null,
     country: (show.network?.country ?? show.webChannel?.country)?.code ?? null,
     year: year(show.premiered),
-    running: (show.status ?? "").toLowerCase() !== "ended",
+    ...(running ? {} : { ended: year(show.ended) }),
+    ...(running && (!show.premiered || show.premiered > dayOf(now)) ? { coming: true } : {}),
+    running,
     art: show.image?.medium ?? show.image?.original ?? null,
     thumb: show.image?.medium ?? show.image?.original ?? null,
     url: show.url ?? null,
   };
 }
+
+/** A country as a sentence has it: "Canada", "the UK". Its own word for itself is never asked: a phone's is. */
+function inCountry(code: string): string {
+  if (code === "GB") return "the UK";
+  const name = new Intl.DisplayNames("en", { type: "region" }).of(code) ?? code;
+  return /^(Netherlands|Philippines|Czech Republic|United )/.test(name) ? `the ${name}` : name;
+}
+
+/**
+ * When and where a show was on, which is what tells it from another of its name, or from a film everybody's heard of: "On NBC in 1997", "On CBC in Canada, 1992 to 1994", "On Peacock since
+ * 2023", "Coming to NBC in 2027".
+ */
+export function whenAndWhere(h: Pick<ListingHit, "network" | "country" | "year" | "ended" | "coming" | "running">): string {
+  const abroad = h.country && h.country !== "US" ? ` in ${inCountry(h.country)}` : "";
+  const on = h.network ? `${h.network}${abroad}` : abroad.trim();
+  if (h.coming) return `Coming${h.network ? ` to ${on}` : on ? ` ${on}` : ""}${h.year ? `${abroad ? "," : " in"} ${h.year}` : " soon"}`;
+  const years = !h.year ? null : h.running ? `since ${h.year}` : h.ended && h.ended > h.year ? `${h.year} to ${h.ended}` : null;
+  const start = h.network ? `On ${on}` : on ? `On TV ${on}` : "On TV";
+  if (!h.year) return h.running ? start : `${start}, finished`;
+  return years ? `${start}${h.running && !abroad ? " " : ", "}${years}` : `${start}${abroad ? ", " : " in "}${h.year}`;
+}
+
+/** Shows found by a name, in the order somebody most likely means: the ones called just that, then the ones that begin with it; and of those, what's on now or coming before what's over, the
+ *  latest over first. TVmaze's own order otherwise. */
+export function likeliest<T extends Pick<ListingHit, "name" | "year" | "ended" | "running">>(hits: readonly T[], typed: string): T[] {
+  const key = nameKey(typed);
+  const near = (h: T) => ((n) => (n === key ? 0 : n.startsWith(key) ? 1 : 2))(nameKey(h.name));
+  const over = (h: T) => (h.running ? 0 : 10_000 - (h.ended ?? h.year ?? 0));
+  return [...hits].sort((a, b) => near(a) - near(b) || over(a) - over(b));
+}
+
+/** Over since before last year: nobody's just missed it, and somebody who picked it may have meant another. */
+export const longOver = (s: { status: string; lastAt?: string | null; premiere?: string | null }, now = new Date()): number | null => {
+  const last = s.lastAt ?? s.premiere;
+  return s.status === "completed" && last && now.getTime() - Date.parse(last) > 330 * 86_400_000 ? Number(last.slice(0, 4)) : null;
+};
 
 /** The time zone a show's air times are in: its network's country's (a global streaming service has none). */
 export function zoneOf(show: TvShow): string | null {

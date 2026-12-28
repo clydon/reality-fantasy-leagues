@@ -59,5 +59,7 @@ export function findShows<T extends SeasonHere>(list: readonly T[], typed: strin
     const name = plain(f.named ? f.season.label : f.season.show);
     return name === t || name === said ? 0 : name.startsWith(t) ? 1 : 2;
   };
-  return [...shows.sort((a, b) => near(a) - near(b)), ...seasons.sort((a, b) => near(a) - near(b))].slice(0, limit);
+  // What's on or coming before what's over, the latest over first, of names as near to what was typed.
+  const over = (f: Found<T>) => (f.season.status === "completed" ? 10_000 - Number((f.season.premiere ?? "0").slice(0, 4)) : 0);
+  return [...shows.sort((a, b) => near(a) - near(b) || over(a) - over(b)), ...seasons.sort((a, b) => near(a) - near(b))].slice(0, limit);
 }

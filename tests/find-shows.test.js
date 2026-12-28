@@ -19,6 +19,11 @@ test("a show is one row however many seasons it has, its own name before another
   assert.deepEqual(said(" "), []);
 });
 
+test("of two called the same, what's on comes before what's over", () => {
+  const list = [season("Moat", 1, "completed", { country: "GB", premiere: "1997-05-18" }), season("Moat", 2, "airing", { premiere: "2026-09-01" })];
+  assert.deepEqual(findShows(list, "moat").map((f) => f.season.status), ["airing", "completed"]);
+});
+
 test("its name and a number find that season, as people say it, the one typed first", () => {
   assert.deepEqual(said("Moat 12"), [["Moat 12", 14, true, true]]);
   assert.deepEqual([said("moat season 12"), said("moat s12")].map((x) => x[0][0]), ["Moat 12", "Moat 12"]);
