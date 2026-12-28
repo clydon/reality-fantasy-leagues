@@ -67,6 +67,10 @@ Vercel paused the team for its free CPU limit on 2026-12-17 (every page 402 `DEP
   5 minutes with no active query, and an idle connection isn't one ("If there are no active queries for 5 minutes [...] your compute is
   automatically placed into an idle state", its docs, Compute lifecycle), so this shouldn't cost compute hours: compare a day's before and
   after. `[db] an idle connection closed` in the log is the pool replacing one, not a failure.
+- **Three pools of connections** (2026-12-28, `src/lib/server/pool.ts`): ten for questions as before, eight for whoever keeps one through a transaction, four for Better Auth: 22 at the very most, and on an
+  ordinary evening the few there always were (each is opened as it's wanted and closed after 4 idle minutes). With one pool, ten people making an account at the same moment hung the site for good. Nobody
+  waits past 15 seconds for one now: "timeout exceeded when trying to connect" in the log is that. `scripts/dev-test/check-rush.js` tries it.
+- **Nothing over 4 MB is taken** (2026-12-28, the Caddyfile's `request_body`): Caddy answers 413 and the app never reads it. Live once `scripts/server/caddy.sh --go` has been run.
 - **Games played back for the wall** (2026-12-23, branch `games-page`, not released): the first time somebody opens Games or Start a game on a show, the server plays its season back as
   eleven kinds of game, one at a time in a process of its own at the lowest priority: 135 MB while one plays (1 to 13 seconds of the core each), 8 seconds' rest between, so about four minutes a season for a size of couch, and
   again after each episode when someone looks. **Measured on a machine the live one's size** (2026-12-23, `scripts/dev-test/cold-wall.js`: a built release in a

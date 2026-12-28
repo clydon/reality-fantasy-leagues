@@ -103,6 +103,7 @@ export async function withLeagueLock(
   change?: ChangeOf
 ): Promise<LeagueState> {
   const client = await pool.connect();
+  let written: LeagueState;
   try {
     await client.query("BEGIN");
     const { rows } = await client.query("SELECT state FROM leagues WHERE id=$1 FOR UPDATE", [leagueId]);
@@ -249,15 +250,16 @@ export async function withLeagueLock(
         void send();
       }
     }
-    // Step A12 part 1: a game in stages' seats in each of its stages, now this write's committed (syncStages).
-    await syncStages(leagueId, state);
-    return state;
+    written = state;
   } catch (e) {
     await client.query("ROLLBACK");
     throw e;
   } finally {
     client.release();
   }
+  // Step A12 part 1: a game in stages' seats in each of its stages, now this write's committed and its connection's given back: each stage takes a lock of its own (syncStages).
+  await syncStages(leagueId, written);
+  return written;
 }
 
 /**

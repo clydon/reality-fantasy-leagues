@@ -122,6 +122,28 @@ test("eight new accounts an hour from one address", () => {
   assert.deepEqual([made.may("a", 1e12 + 10 * MIN), made.may("b", 1e12 + 10 * MIN), made.may("a", 1e12 + HOUR + SEC)], [false, true, true]);
 });
 
+test("counted as they're asked for, not as they're made: sixty at once are ten; one that wasn't made is given back, and one nobody ever says of is too, in a minute", () => {
+  const made = new Made(10);
+  const t = 1e12;
+  assert.equal(Array.from({ length: 60 }, () => made.take("a", t)).filter(Boolean).length, 10);
+  assert.equal(made.take("b", t), true, "another address has its own");
+  made.back("a", t);
+  assert.deepEqual([made.take("a", t), made.take("a", t)], [true, false]);
+  for (let i = 0; i < 4; i++) made.keep("a", t + SEC);
+  assert.equal(Array.from({ length: 60 }, () => made.take("a", t + 61 * SEC)).filter(Boolean).length, 6, "four were made, and the six nobody said of are back");
+  assert.equal(made.may("a", t + HOUR - SEC), true);
+  made.keep("c", t);
+  assert.equal(made.may("c", t) && !new Made(1).back("c", t), true, "one that was never taken counts, and giving back none is nothing");
+});
+
+test("letters are cut before they're read: a hundred thousand question marks are no time at all", () => {
+  const { tidyLetters } = jiti("../src/lib/letters.ts");
+  const t = Date.now();
+  assert.equal(tidyLetters(`${"?".repeat(200_000)}\nx`), "");
+  assert.ok(Date.now() - t < 200);
+  assert.equal(tidyLetters("https://www.gameyourshow.com/akrm?x=1"), "AKRM");
+});
+
 test("an address is Caddy's word for it, and an IPv6 one its home's half", () => {
   const of = (x) => whence(new Headers(x === null ? {} : { "x-forwarded-for": x }));
   assert.equal(of("203.0.113.9"), "203.0.113.9");

@@ -48,18 +48,46 @@ export class Door {
   }
 }
 
-/** Accounts made at the door: so many an hour from one address (or in `per` ms). */
+/** One that's been asked for and never said to be made (its request failed) is given back after this. */
+const TAKEN_MS = 60_000;
+/**
+ * Accounts made at the door: so many an hour from one address (or in `per` ms). Counted as it's ASKED for (`take`), or sixty at the same moment are all told yes before the first is made; then `keep` as it's
+ * made, or `back` where it wasn't. `may` and `one` are for what's done as it's asked.
+ */
 export class Made {
-  private readonly at = new Map<string, number[]>();
+  private readonly at = new Map<string, { t: number; sure: boolean }[]>();
   constructor(private readonly most: number, private readonly per = HOUR) {}
+  private had(who: string, now: number) {
+    return (this.at.get(who) ?? []).filter((x) => now - x.t < (x.sure ? this.per : Math.min(this.per, TAKEN_MS)));
+  }
+  private put(who: string, all: { t: number; sure: boolean }[]): void {
+    this.at.delete(who);
+    if (all.length) this.at.set(who, all);
+    if (this.at.size > MOST) this.at.delete(this.at.keys().next().value!);
+  }
   may(who: string, now = Date.now()): boolean {
-    return (this.at.get(who) ?? []).filter((t) => now - t < this.per).length < this.most;
+    return this.had(who, now).length < this.most;
   }
   one(who: string, now = Date.now()): void {
-    const x = [...(this.at.get(who) ?? []).filter((t) => now - t < this.per), now];
-    this.at.delete(who);
-    this.at.set(who, x);
-    if (this.at.size > MOST) this.at.delete(this.at.keys().next().value!);
+    this.put(who, [...this.had(who, now), { t: now, sure: true }]);
+  }
+  /** One of them, if there's one left: whether there was. */
+  take(who: string, now = Date.now()): boolean {
+    if (!this.may(who, now)) return false;
+    this.put(who, [...this.had(who, now), { t: now, sure: false }]);
+    return true;
+  }
+  /** It's made: the one that was taken counts for as long as any does. (None taken: it's one all the same.) */
+  keep(who: string, now = Date.now()): void {
+    const all = this.had(who, now);
+    const x = all.find((y) => !y.sure);
+    this.put(who, x ? all.map((y) => (y === x ? { ...y, sure: true } : y)) : [...all, { t: now, sure: true }]);
+  }
+  /** It wasn't. */
+  back(who: string, now = Date.now()): void {
+    const all = this.had(who, now);
+    const i = all.findLastIndex((y) => !y.sure);
+    if (i >= 0) this.put(who, all.filter((_, j) => j !== i));
   }
 }
 
