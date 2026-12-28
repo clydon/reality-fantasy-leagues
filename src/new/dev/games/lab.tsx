@@ -144,7 +144,7 @@ export function Lab({ q }: { q: Record<string, string> }) {
   if (q.bar) return (
     <div className="grid gap-4 p-4">
       {([["On now", true, ["203731", "0085ca"]], ["Tonight, 8:15 PM", false, ["4f2683", "0076b6"]], ["Tomorrow, 8:15 PM", false, ["002a5c", "115740"]], ["Replays till Sep 9", false, null], [null, false, null]] as const).map(([line, live, c]) => (
-        <PlaySplit key={String(line)} at="live" games={{ href: "/games" }} live={{ line, live, teams: c && [{ color: c[0] }, { color: c[1] }], href: "/play" }} />
+        <PlaySplit key={String(line)} games={{ href: "/games" }} live={{ line, live, teams: c && [{ color: c[0] }, { color: c[1] }] }} />
       ))}
     </div>
   );

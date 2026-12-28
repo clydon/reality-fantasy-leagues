@@ -96,6 +96,8 @@ export function leftHere(userId: string, room: Room): void {
 /** Everybody on it now who's told of, from the couch or by its letters. */
 export const hereNow = (room: Room, now = Date.now()): { userId: string; guest: boolean }[] =>
   [...(rooms.get(keyOf(room.couchId, room.league, room.event))?.values() ?? [])].filter((x) => x.shares && !x.left && now - x.seen < GONE_MS).map((x) => ({ userId: x.userId, guest: !!x.guest }));
+/** Everybody on any game's, whichever couch's, heard from this lately: for how many are playing (playing-now.ts). Whoever isn't told of (Just me, or When I'm watching off) isn't in it. */
+export const everybodyHere = (withinMs: number, now = Date.now()): string[] => [...rooms.values()].flatMap((r) => [...r.values()].filter((x) => x.shares && !x.left && now - x.seen < withinMs).map((x) => x.userId));
 /** Whether anybody from the couch but `but` has it open, told of or not. */
 export const couchHere = (room: Room, but: string | null = null, now = Date.now()): boolean =>
   [...(rooms.get(keyOf(room.couchId, room.league, room.event))?.values() ?? [])].some((x) => !x.guest && x.userId !== but && !x.left && now - x.seen < QUIET_AFTER_MS);

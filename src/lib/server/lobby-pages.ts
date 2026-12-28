@@ -2,6 +2,7 @@ import FRONT from "@/front2/shows.json";
 import { dayOnly } from "@/lib/game/day-only";
 import { sameShow } from "@/lib/game/listing";
 import { publicMediaSrc } from "@/lib/game/selectors";
+import type { OpenTile } from "@/lib/play-live-top";
 import { inOrder, roomFor, type FrontTile, type LobbyMatch, type LobbyTile, type MatchPage } from "@/lib/lobbies";
 import { COMPUTERS } from "@/play/computers";
 import { hasLobbies } from "@/lib/sports/lobbies";
@@ -164,4 +165,14 @@ export async function wallNow(now = Date.now()): Promise<Wall | null> {
     .finally(() => (asking = null));
   if (kept) return kept.wall;
   return Promise.race([asking, new Promise<null>((ok) => setTimeout(() => ok(null), process.env.NODE_ENV === "production" ? WAIT_MS : 20_000))]);
+}
+
+/** The same open lobbies as the front page's, for the row at the top of Games (lib/play-live-top.ts), each with when it's on. */
+export async function openTiles(): Promise<OpenTile[]> {
+  const w = await wallNow();
+  return (w?.tiles ?? []).map((t): OpenTile => {
+    const p = w!.posters.find((x) => ("match" in t ? x.match?.event === t.match.event : x.season === t.show.season.id));
+    const on = { when: p?.when ?? "any", at: p?.at ?? null } as const;
+    return "match" in t ? { ...on, lobby: t.lobby, match: t.match } : { ...on, lobby: t.show.lobby, season: t.show.season, episode: t.show.episode };
+  });
 }

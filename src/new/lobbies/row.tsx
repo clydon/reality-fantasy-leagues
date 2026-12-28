@@ -8,13 +8,25 @@ import { howMany, inFew, nameSaid, others, type LobbyTile } from "@/lib/lobbies"
 import { NavLink } from "../nav";
 import { Cover } from "../covers/cover";
 import { FitLine } from "../ui/fit-line";
+import { dotsOf } from "./dots";
 
 /** How much of a row its cover has: less on the narrowest phones, so its name's whole. */
 const ART = "w-[120px] max-[379px]:w-[96px] max-[339px]:w-[78px]";
+/** A real person each (dots.ts), along the foot of whatever says Join. */
+export const Dots = ({ n }: { n: number }) =>
+  n > 0 ? (
+    <span aria-hidden data-dots={n} className="absolute inset-x-0 bottom-1 flex justify-center gap-1">
+      {Array.from({ length: n }, (_, i) => (
+        <i key={i} className="block size-[3px] rounded-full bg-white opacity-35" />
+      ))}
+    </span>
+  ) : null;
+
 /** `quiet`: how many isn't known yet for the episode that's just been picked. */
 export function LobbyRow({ t, href, own = false, lead = false, quiet = false, cover, sub }: { /** Said under its name in place of what you do: where rows are on different shows, which. */ sub?: string; /** Its picture, where the kind's own would have nobody in it. */ cover?: ReactNode; t: LobbyTile; href: string; /** They're choosing one to play with friends: nobody's in it yet. */ own?: boolean; /** The first of all, and larger. */ lead?: boolean; quiet?: boolean }) {
   const soon = t.open !== true;
   const n = own ? 0 : howMany(t);
+  const dots = own || quiet ? 0 : dotsOf(t);
   const h = lead ? 104 : 84;
   const inside = (
     <>
@@ -50,6 +62,7 @@ export function LobbyRow({ t, href, own = false, lead = false, quiet = false, co
               {others(n)}
             </span>
           )}
+          <Dots n={dots} />
         </span>
       )}
     </>

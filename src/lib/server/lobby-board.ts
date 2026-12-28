@@ -65,15 +65,18 @@ export interface SeasonNow {
   opens: number | null;
   /** The season's last episode, where that's known. */
   last: number | null;
+  /** It's its show's first and there's no other: nobody calls it by a number. (A third season here by itself is still the third.) */
+  only: boolean;
 }
 
 export async function seasonNow(seasonId: string, now = new Date()): Promise<SeasonNow> {
   return keep(`season:${seasonId}`, async () => {
-    const [headers, schedules, { rows }] = await Promise.all([
+    const [headers, schedules, { rows }, { rows: others }] = await Promise.all([
       seasonHeaders([seasonId]),
       seasonSchedules([seasonId], now),
       // In: a moment's down for it. (Who went home can be in by itself the night it airs, and a game that counts everything they did can't be told by that.)
       pool.query<{ n: number }>("SELECT DISTINCT episode_number AS n FROM season_decisions WHERE season_id = $1 AND status = 'accepted' AND kind = 'event'", [seasonId]),
+      pool.query("SELECT 1 FROM show_seasons o JOIN show_seasons ss ON ss.show_id = o.show_id WHERE ss.id = $1 AND o.id <> ss.id LIMIT 1", [seasonId]),
     ]);
     const header = headers.get(seasonId);
     // (A sport's lobbies are the party's own rooms.)
@@ -92,7 +95,7 @@ export async function seasonNow(seasonId: string, now = new Date()): Promise<Sea
     // Tonight's, or tomorrow's: with longer to wait (a break over the holidays), it's the last one that's been.
     const soon = !!next?.airAt && Date.parse(next.airAt) - now.getTime() < SOON_MS;
     const opens = over ? (episodes[0]?.n ?? null) : soon || aired === 0 ? (next?.n ?? null) : aired;
-    return { id: seasonId, header, episodes, opens, last: count };
+    return { id: seasonId, header, episodes, opens, last: count, only: header.seasonNumber === 1 && !others.length };
   });
 }
 

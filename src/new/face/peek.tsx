@@ -9,7 +9,7 @@ import type { AthleteWho } from "./face";
 import type { From } from "./model";
 import { SeasonFace } from "./season-face";
 
-export function Peek({ seasonId, who, called, game, choose, small, at, asOf }: { /** As it was before that episode, whoever's looking: a lobby's picks. */ asOf?: AsOf; seasonId: string | null | undefined; who: AthleteWho; /** What they go by, for whoever hears the page. */ called?: string; /** The game they're being picked in: its points first. */ game?: string | null; choose?: Choose; /** On a small face, off its corner. */ small?: boolean; /** Where that face is in its row, for a row that's one button: "left-0 size-11". */ at?: string }) {
+export function Peek({ seasonId, who, called, game, choose, small, tiny, at, asOf }: { /** On a face of 30 px. */ tiny?: boolean; /** As it was before that episode, whoever's looking: a lobby's picks. */ asOf?: AsOf; seasonId: string | null | undefined; who: AthleteWho; /** What they go by, for whoever hears the page. */ called?: string; /** The game they're being picked in: its points first. */ game?: string | null; choose?: Choose; /** On a small face, off its corner. */ small?: boolean; /** Where that face is in its row, for a row that's one button: "left-0 size-11". */ at?: string }) {
   const [open, setOpen] = useState(false);
   // Read only once somebody asks, and kept while it slides away.
   const [asked, setAsked] = useState(false);
@@ -26,6 +26,7 @@ export function Peek({ seasonId, who, called, game, choose, small, at, asOf }: {
     <WhoMark
       name={called ?? who.name}
       small={small || !!at}
+      tiny={tiny}
       onOpen={() => {
         setAsked(true);
         setOpen(true);

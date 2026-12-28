@@ -1,4 +1,4 @@
-// What Play live says of itself, on the app's Games page (new/play/live-door.tsx) and on gameyourshow.com/play (play/live-said.ts): one bar on both (new/ui/play-live.tsx), so one set of words.
+// What Play live says of itself, at the top of gameyourshow.com/play (play/live-said.ts; new/ui/play-live.tsx).
 // By when a game starts and nothing else of it. Pure: tests/play-live.test.js.
 
 const DAY = 86_400_000;

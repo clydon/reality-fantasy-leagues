@@ -68,6 +68,8 @@ export interface SeasonSaid {
   number: number;
   /** What its network calls the season, where that isn't its number. */
   called: string | null;
+  /** The only one there is of its show, which goes by the show's name alone (lib/lobbies.ts seasonLine). */
+  only: boolean;
   artUrl: string | null;
   backdropUrl: string | null;
   status: "upcoming" | "airing" | "completed";
@@ -84,8 +86,8 @@ export interface LobbyPage {
   lobbies: LobbyTile[];
 }
 
-const seasonSaid = ({ id, header: h }: SeasonNow): SeasonSaid => ({
-  id, showId: h.show.id, name: h.show.name, number: h.seasonNumber, called: h.seasonCalled, artUrl: h.show.artUrl, backdropUrl: h.show.backdropUrl, status: h.status, network: h.show.network,
+const seasonSaid = ({ id, header: h, only }: SeasonNow): SeasonSaid => ({
+  id, showId: h.show.id, name: h.show.name, number: h.seasonNumber, called: h.seasonCalled, only, artUrl: h.show.artUrl, backdropUrl: h.show.backdropUrl, status: h.status, network: h.show.network,
   words: { episode: h.show.terms.episode, people: h.show.terms.people ?? `${h.show.terms.castaway}s` },
 });
 
@@ -951,6 +953,8 @@ export interface MyLobby {
   points: number | null;
   place: number | null;
   of: number | null;
+  /** How many of those in it are real, you among them; a watch along's isn't said. */
+  people: number;
   /** Friends' own. */
   private: boolean;
   go: string;
@@ -960,10 +964,10 @@ export async function myLobbies(userId: string): Promise<MyLobby[]> {
   const { rows } = await pool.query<{ id: string; kind: string; season_id: string; episode: number; private: boolean }>("SELECT lobby_id AS id, kind, season_id, episode, private FROM lobby_seats WHERE user_id = $1 ORDER BY came_at DESC LIMIT 20", [userId]);
   const one = async (r: (typeof rows)[number]): Promise<MyLobby | null> => {
     const none = { points: null, place: null, of: null };
-    if (!isGame(r.kind)) return { id: r.id, kind: "watch", name: NAMES.watch, season: seasonSaid(await seasonNow(r.season_id)), episode: r.episode, at: "watch", ...none, private: false, go: watchHref(r.season_id, r.episode) };
+    if (!isGame(r.kind)) return { id: r.id, kind: "watch", name: NAMES.watch, season: seasonSaid(await seasonNow(r.season_id)), episode: r.episode, at: "watch", ...none, people: 0, private: false, go: watchHref(r.season_id, r.episode) };
     const l = await lobbyOf(userId, r.id);
     const at = l.results ? "done" : l.waiting ? "waiting" : l.who.some((w) => w.you && w.picked) || !l.you.open ? "ready" : "pick";
-    return { id: r.id, kind: r.kind, name: l.name, season: l.season, episode: r.episode, at, ...(l.results ? { points: l.results.points, place: l.results.place, of: l.results.of } : none), private: r.private, go: lobbyHref(r.id) };
+    return { id: r.id, kind: r.kind, name: l.name, season: l.season, episode: r.episode, at, ...(l.results ? { points: l.results.points, place: l.results.place, of: l.results.of } : none), people: l.who.filter((w) => !w.bot).length, private: r.private, go: lobbyHref(r.id) };
   };
   // One that can't be read costs that one, not the list.
   const all = await Promise.all(rows.map((r) => one(r).catch((e) => (console.error("[lobbies] one of theirs:", (e as Error).message), null))));
