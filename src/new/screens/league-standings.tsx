@@ -93,7 +93,7 @@ function HeldTable({ league, group, hold, what }: { league: string; group: Shown
           <ul className="overflow-hidden rounded-[4px] bg-card">
             {teams.map((e) => (
               <li key={e.team} className="flex min-h-[52px] items-center gap-2.5 border-t border-border px-3 first:border-t-0">
-                <TeamMark abbr={e.abbreviation ?? e.short.slice(0, 3)} color={e.color} size="sm" team={teamKeyOf(league, e.team)} />
+                <TeamMark abbr={e.abbreviation ?? e.short.slice(0, 3)} color={e.color} alt={e.alt} size="sm" team={teamKeyOf(league, e.team)} />
                 <span className="type-row min-w-0 flex-1 truncate">{e.short}</span>
                 <span aria-hidden className="held-hatch h-6 w-28 flex-none rounded-[3px]" />
               </li>
@@ -209,7 +209,7 @@ export function Answer({ league, s, team, meId, over, round = false, className =
       onClick={() => openSports({ kind: "team", league, team: team.id })}
       className={`nd-press flex min-h-[72px] w-full items-center gap-3 rounded-[4px] bg-card px-3 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-foreground ${className}`}
     >
-      <TeamMark abbr={team.abbreviation ?? team.short.slice(0, 3)} color={team.color} size="md" team={teamKeyOf(league, team.id)} />
+      <TeamMark abbr={team.abbreviation ?? team.short.slice(0, 3)} color={team.color} alt={team.alt} size="md" team={teamKeyOf(league, team.id)} />
       <span className="min-w-0 flex-1">
         <b className="type-head block text-balance">{a.says}</b>
         <small className="type-small mt-0.5 block text-muted-foreground">{a.under}</small>
@@ -228,13 +228,13 @@ const mainOf = (teams: Team[], meId: string): Team | null => {
 };
 
 /** Where your team finishes: the one call a season (sports/season-call.tsx), beside the standings it's about. `told`: every game of theirs may be told. */
-export function Finish({ league, team, told = true }: { league: string; team: Pick<Team, "id" | "short" | "abbreviation" | "color">; told?: boolean }) {
+export function Finish({ league, team, told = true }: { league: string; team: Pick<Team, "id" | "short" | "abbreviation" | "color" | "alt">; told?: boolean }) {
   const now = useNow();
   const own = useOwnCalls(league, [team.id]);
   const couch = useCurrentCouch(useHome().data);
   return (
     <div data-finish={team.id} data-couch={couch ? "yes" : undefined} className="mt-2">
-      <SeasonCallRow league={league} team={{ id: team.id, short: team.short, abbreviation: team.abbreviation, color: team.color }} season={own.data?.schedules[team.id] ?? []} call={own.data?.seasons.find((c) => c.team === team.id) ?? null} told={told} now={now} loading={own.isLoading} />
+      <SeasonCallRow league={league} team={{ id: team.id, short: team.short, abbreviation: team.abbreviation, color: team.color, alt: team.alt }} season={own.data?.schedules[team.id] ?? []} call={own.data?.seasons.find((c) => c.team === team.id) ?? null} told={told} now={now} loading={own.isLoading} />
     </div>
   );
 }
@@ -364,7 +364,7 @@ function Row(p: {
           {p.notes && (e.note ? <Swatch color={e.note.color} /> : <i className="size-2 flex-none" aria-hidden />)}
           {p.place ?? ""}
         </span>
-        <TeamMark abbr={e.abbreviation ?? e.short.slice(0, 3)} color={e.color} size="sm" team={teamKeyOf(p.league, e.team)} />
+        <TeamMark abbr={e.abbreviation ?? e.short.slice(0, 3)} color={e.color} alt={e.alt} size="sm" team={teamKeyOf(p.league, e.team)} />
         <span className={`type-row min-w-0 ${yours ? "font-extrabold" : ""} ${gone ? "text-muted-foreground" : ""}`}>
           <FitName px={15} least={12}>
             {e.short}
@@ -422,7 +422,7 @@ function TeamList({ league, name, fansOf, meId }: { league: string; name: string
               onClick={() => openSports({ kind: "team", league, team: t.id })}
               className="nd-press flex min-h-[52px] w-full items-center gap-2.5 px-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
             >
-              <TeamMark abbr={t.abbreviation ?? t.short.slice(0, 3)} color={t.color} size="sm" team={`team:${league}:${t.id}`} />
+              <TeamMark abbr={t.abbreviation ?? t.short.slice(0, 3)} color={t.color} alt={t.alt} size="sm" team={`team:${league}:${t.id}`} />
               <span className="type-row min-w-0 flex-1 truncate">{t.name}</span>
               {fans.length > 0 && <Faces marks={fans.map((f) => ({ userId: f.id, name: f.name, you: f.id === meId }))} size={18} max={3} ground="var(--card)" />}
               <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
@@ -574,7 +574,7 @@ export function PlayoffPicture({ league, name, lnow }: { league: string; name: s
               onClick={() => openSports({ kind: "team", league, team: r.e.team })}
               className="nd-press flex min-h-[54px] w-full items-center gap-2.5 px-3 py-1.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
             >
-              <TeamMark abbr={r.e.abbreviation ?? r.e.short.slice(0, 3)} color={r.e.color} size="sm" team={teamKeyOf(league, r.e.team)} />
+              <TeamMark abbr={r.e.abbreviation ?? r.e.short.slice(0, 3)} color={r.e.color} alt={r.e.alt} size="sm" team={teamKeyOf(league, r.e.team)} />
               <span className="min-w-0 flex-1">
                 <span className={`type-row block ${yours ? "font-extrabold" : ""} ${r.clinched === "Eliminated" ? "text-muted-foreground" : ""}`}>
                   <FitName px={15} least={12}>
@@ -668,7 +668,7 @@ function BracketView({ b, league, byTeam, meId, reseeds, past, ranks }: { b: Bra
         className={`nd-press flex h-11 w-full items-center gap-1.5 px-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${mineAt(r) ? "bg-foreground/[0.13]" : ""} ${k ? "border-t border-border" : ""}`}
       >
         <b className={`type-num w-[22px] flex-none text-center text-muted-foreground ${x.seed == null ? "text-detail" : "text-num-row"}`}>{x.seed ?? x.words}</b>
-        <TeamMark abbr={r.e.abbreviation ?? r.e.short.slice(0, 3)} color={r.e.color} size="xs" team={teamKeyOf(league, r.e.team)} />
+        <TeamMark abbr={r.e.abbreviation ?? r.e.short.slice(0, 3)} color={r.e.color} alt={r.e.alt} size="xs" team={teamKeyOf(league, r.e.team)} />
         <span className="type-row min-w-0 flex-1">
           <FitName px={15} least={12}>
             {r.e.short}
@@ -764,7 +764,7 @@ function Rests({ r, league, line }: { r: PictureRow | undefined; league: string;
     <button type="button" data-bracket-team={r.e.team} onClick={() => openSports({ kind: "team", league, team: r.e.team })} aria-label={`Seed ${r.seed}, ${r.e.short}: ${line}. Their page`} className="nd-press text-left focus-visible:outline-2 focus-visible:outline-foreground">
       <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
         <b className="type-num flex-none text-num-row text-muted-foreground">{r.seed}</b>
-        <TeamMark abbr={r.e.abbreviation ?? r.e.short.slice(0, 3)} color={r.e.color} size="xs" team={teamKeyOf(league, r.e.team)} />
+        <TeamMark abbr={r.e.abbreviation ?? r.e.short.slice(0, 3)} color={r.e.color} alt={r.e.alt} size="xs" team={teamKeyOf(league, r.e.team)} />
         <span className="type-row min-w-[52px] flex-1">
           <FitName px={15} least={12}>
             {r.e.short}

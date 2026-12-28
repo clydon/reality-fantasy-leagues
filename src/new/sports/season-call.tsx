@@ -20,7 +20,7 @@ import { TeamMark } from "./parts";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import { paceWins, recordWords, recordOf, seasonCallState, type SeasonCall, type SeasonGame } from "@/lib/sports/own-calls";
 
-type TeamLite = { id: string; short: string; abbreviation: string | null; color: string | null };
+type TeamLite = { id: string; short: string; abbreviation: string | null; color: string | null; alt?: string | null };
 
 /** A season's games laid flat: one segment a game, won teal, lost a muted fill, tied half, to come hollow (called wins: ink). */
 function Track({ cells, label }: { cells: ("W" | "L" | "T" | "open" | "call" | "rest")[]; label: string }) {
@@ -139,7 +139,7 @@ export function SeasonCallSheet(p: { open: boolean; onOpenChange: (o: boolean) =
     <Sheet open={p.open} onOpenChange={p.onOpenChange} title="Call the season" subtitle={p.team.short}>
       <div data-season-sheet className="flex flex-col pb-2">
         <div className="flex items-center gap-2">
-          <TeamMark abbr={p.team.abbreviation ?? p.team.short.slice(0, 3)} color={p.team.color} size="xs" team={teamKeyOf(p.league, p.team.id)} />
+          <TeamMark abbr={p.team.abbreviation ?? p.team.short.slice(0, 3)} color={p.team.color} alt={p.team.alt} size="xs" team={teamKeyOf(p.league, p.team.id)} />
           <span className="text-row font-semibold">
             {p.team.short}
             {p.record ? <span className="type-num ml-1.5 text-num-row">{recordWords(rec)}</span> : null}

@@ -29,6 +29,7 @@ export interface PanelTeam {
   short: string;
   abbreviation: string | null;
   color: string | null;
+  alt?: string | null;
   score: number | null;
   /** Points by period, played so far. */
   lines: number[];
@@ -160,7 +161,7 @@ export function StatsPanel(p: StatsPanelProps) {
         <div data-stats-key className="flex items-center justify-between pb-1" aria-hidden>
           {[a, h].map((s, i) => (
             <span key={s.id} className={`flex items-center gap-1.5 ${i ? "flex-row-reverse" : ""}`}>
-              <TeamMark abbr={s.abbreviation} color={s.color} size="xs" team={`team:${p.league}:${s.id}`} />
+              <TeamMark abbr={s.abbreviation} color={s.color} alt={s.alt} size="xs" team={`team:${p.league}:${s.id}`} />
               <b className="type-caption text-detail text-muted-foreground">{s.short}</b>
             </span>
           ))}
@@ -235,7 +236,7 @@ export function StatsPanel(p: StatsPanelProps) {
                 }}
                 className={`nd-press flex min-h-12 min-w-0 items-center gap-2 bg-card px-2.5 text-left disabled:opacity-50 ${mine ? "shadow-[inset_0_2px_0_var(--foreground)]" : ""} ${i ? "rounded-r-[4px]" : "rounded-l-[4px]"}`}
               >
-                <TeamMark abbr={s.abbreviation} color={s.color} size="xs" team={`team:${p.league}:${s.id}`} />
+                <TeamMark abbr={s.abbreviation} color={s.color} alt={s.alt} size="xs" team={`team:${p.league}:${s.id}`} />
                 {/* The name over "players": a long name ("Commanders") keeps its door whole at 390. */}
                 <span className="min-w-0 flex-1 leading-tight">
                   <b className="block truncate text-row font-bold">{s.short}</b>
@@ -300,7 +301,7 @@ export function TeamSheet({ league, team, side, open, going, onClose }: { league
       onOpenChange={(o) => !o && onClose()}
       title={
         <span className="inline-flex items-center gap-2">
-          <TeamMark abbr={team.abbreviation} color={team.color} size="sm" team={`team:${league}:${team.id}`} />
+          <TeamMark abbr={team.abbreviation} color={team.color} alt={team.alt} size="sm" team={`team:${league}:${team.id}`} />
           {team.short} players
         </span>
       }

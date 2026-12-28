@@ -1,6 +1,7 @@
 "use client";
 
 // The pieces a cover's drawn with (cover.tsx): somebody you could pick, somebody you've seen go, one of you, a number, a heart, a tick.
+import { facing, ground } from "@/lib/team-look/colours";
 import { createContext, useContext, type CSSProperties, type ReactNode } from "react";
 import { User } from "lucide-react";
 import { Face } from "../show/parts";
@@ -97,17 +98,20 @@ export function You({ i = 0, size = 28, cut = false, dim = false }: { i?: number
   );
 }
 /** One of tonight's two teams. */
-export function Team({ i, size = 40 }: { i: number; size?: number }) {
-  const t = useCovers().teams[i];
+/** `field`: on its own team's half of a picture, with no square of its own. */
+export function Team({ i, size = 40, field = false }: { i: number; size?: number; field?: boolean }) {
+  const t = useFaced()[i];
   return (
     <span className="relative block flex-none" style={{ width: size, height: size }}>
       <span className="absolute left-1/2 top-1/2 block" style={{ transform: `translate(-50%, -50%) scale(${size / 40})` }}>
-        <TeamMark abbr={t?.abbr ?? "?"} color={t?.color ?? null} size="md" team={t?.key ?? null} />
+        <TeamMark abbr={t?.abbr ?? "?"} color={t?.color ?? null} alt={t?.alt} size="md" team={t?.key ?? null} on={field ? ground(t) : null} />
       </span>
     </span>
   );
 }
-export const useField = (i: number) => teamField(useCovers().teams[i]?.color ?? null, "lit", i === 1);
+export const useField = (i: number) => ground(useFaced()[i]);
+/** Tonight's two in the colours they face each other in. */
+const useFaced = () => ((t) => (t.length === 2 ? facing(t[0], t[1]) : t))(useCovers().teams);
 
 export const Num = ({ children, size = 34, className = "" }: { children: ReactNode; size?: number; className?: string }) => (
   <b className={`type-num leading-none ${className}`} style={{ fontSize: size }}>

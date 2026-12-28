@@ -38,6 +38,8 @@ export interface Team {
   abbreviation: string | null;
   /** Its colour as the provider gives it (ESPN's hex, without the #), when a team list said it (L7). */
   color?: string | null;
+  /** Its second one, where the provider gives it. */
+  alt?: string | null;
 }
 
 /** A league's teams (L7: finding a game by team), with the league's names when the provider said them. */

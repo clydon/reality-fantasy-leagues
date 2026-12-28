@@ -38,7 +38,7 @@ export function LineScore({ league, sides, periods = 4, final, total = true }: {
           <tr key={s.id} className="h-[34px] border-t border-border">
             <th scope="row" className="py-0 text-left">
               <span className="inline-flex items-center gap-1.5">
-                <TeamMark abbr={s.abbreviation} color={s.color} size="xs" team={`team:${league}:${s.id}`} />
+                <TeamMark abbr={s.abbreviation} color={s.color} alt={s.alt} size="xs" team={`team:${league}:${s.id}`} />
                 <span className="sr-only">{s.name}</span>
               </span>
             </th>

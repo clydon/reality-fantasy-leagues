@@ -301,7 +301,7 @@ export function CallCard(p: {
                   on ? "chosen" : won ? (open ? "bg-secondary" : "text-good") + " outline-[1.5px] -outline-offset-[1.5px] outline-good" : open ? "outline-1 -outline-offset-1 outline-edge" : ""
                 } ${!open && !on && !won ? "text-muted-foreground" : ""}`}
               >
-                {side && <TeamMark abbr={side.abbr} color={side.color} size={open ? "sm" : "xs"} className={open ? "" : "scale-[.85]"} team={`team:${p.league}:${side.id}`} />}
+                {side && <TeamMark abbr={side.abbr} color={side.color} alt={side.alt} size={open ? "sm" : "xs"} className={open ? "" : "scale-[.85]"} team={`team:${p.league}:${side.id}`} />}
                 {/* Three across, a side's mark says it (a name cut to "Ca…" said nothing); its name stays for a screen reader. */}
                 <span className={across ? "sr-only" : open ? "min-w-0 flex-1 truncate" : "whitespace-nowrap"}>{o.label}</span>
                 {won && <Check className={`${open ? "size-4" : "size-3.5"} flex-none stroke-[3] text-good`} aria-label="What happened" />}
@@ -351,7 +351,7 @@ export function CallFace(p: {
   ask: string;
   options: { value: string; label: string }[];
   /** The sides, away first, for the answers that are a side. */
-  sides: { id: string; abbr?: string | null; color?: string | null }[];
+  sides: { id: string; abbr?: string | null; color?: string | null; alt?: string | null }[];
   head: string;
   when: string;
   /** Live: each answer a button; without it, a preview. */
@@ -376,7 +376,7 @@ export function CallFace(p: {
           const cls = `relative flex min-h-12 items-center gap-2 rounded-[6px] px-2.5 text-row font-bold ${across ? "justify-center" : ""} ${on ? "chosen" : "outline-1 -outline-offset-1 outline-edge"}`;
           const inner = (
             <>
-              {side && <TeamMark abbr={side.abbr ?? null} color={side.color ?? null} size="sm" team={`team:${p.league}:${side.id}`} />}
+              {side && <TeamMark abbr={side.abbr ?? null} color={side.color ?? null} alt={side.alt} size="sm" team={`team:${p.league}:${side.id}`} />}
               <span className={across ? "sr-only" : "min-w-0 flex-1 truncate"}>{o.label}</span>
             </>
           );

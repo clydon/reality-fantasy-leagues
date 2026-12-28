@@ -140,7 +140,7 @@ const TEAMS_ONLY = new Set(["winner", "margin", "every", "wins", "squares", "ou"
 interface SportCoverProps {
   kind: string;
   league: string;
-  sides: { id: string; short: string; abbreviation: string | null; color: string | null }[];
+  sides: { id: string; short: string; abbreviation: string | null; color: string | null; alt?: string | null }[];
   tonight: boolean;
   couchId: string | null;
   seats: CoverSeat[];
@@ -148,7 +148,7 @@ interface SportCoverProps {
   one: boolean;
 }
 function SportCover(p: SportCoverProps) {
-  const teams = useMemo<CoverTeam[]>(() => p.sides.map((s) => ({ abbr: s.abbreviation ?? s.short.slice(0, 3).toUpperCase(), color: s.color, key: teamKeyOf(p.league, s.id) })), [p.sides, p.league]);
+  const teams = useMemo<CoverTeam[]>(() => p.sides.map((s) => ({ abbr: s.abbreviation ?? s.short.slice(0, 3).toUpperCase(), color: s.color, alt: s.alt, key: teamKeyOf(p.league, s.id) })), [p.sides, p.league]);
   if (!p.near) return inPlace(p.kind);
   return TEAMS_ONLY.has(drawingOf(p.kind)) ? <TeamsCover {...p} teams={teams} /> : <PlayersCover {...p} teams={teams} />;
 }

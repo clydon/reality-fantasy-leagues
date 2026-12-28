@@ -1,5 +1,6 @@
 "use client";
 
+import { facing } from "@/lib/team-look/colours";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { GameClock } from "@/lib/sports/clock";
 import { sportOf } from "@/lib/sports";
@@ -79,23 +80,25 @@ export function useSides(league: string, game: LiveGame | null): Side[] {
   const teams = game?.teams ?? [];
   const home = teams.find((t) => t.home) ?? teams[1] ?? null;
   const sched = useTeamSchedule(home ? league : null, home?.id ?? null).data;
-  const colours = new Map<string, string | null>();
+  const colours = new Map<string, { color?: string | null; alt?: string | null }>();
   if (sched) {
-    colours.set(sched.team.id, sched.team.color ?? null);
+    colours.set(sched.team.id, sched.team);
     const g = sched.games.find((x) => x.id === game?.event);
-    if (g?.opponent) colours.set(g.opponent.id, g.opponent.color ?? null);
+    if (g?.opponent) colours.set(g.opponent.id, g.opponent);
   }
-  // Away first, home second, as a guide reads "Broncos at Steelers".
-  return [...teams]
+  // Away first, home second, as a guide reads "Broncos at Steelers", in the colours they face each other in.
+  const sides = [...teams]
     .sort((a, b) => Number(!!a.home) - Number(!!b.home))
     .map((t) => ({
       id: t.id,
       name: t.name,
       short: t.name.split(" ").slice(-1)[0] ?? t.name,
       abbr: t.abbreviation,
-      color: colours.get(t.id) ?? null,
+      color: colours.get(t.id)?.color ?? null,
+      alt: colours.get(t.id)?.alt ?? null,
       home: !!t.home,
     }));
+  return sides.length === 2 ? facing(sides[0], sides[1]) : sides;
 }
 
 /** Someone's own clock on a game, kept on this phone for the game (a convenience: the start sheet asks again without it). */

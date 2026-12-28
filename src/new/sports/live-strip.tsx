@@ -14,7 +14,7 @@ import { TeamMark } from "./parts";
 // and hockey's rink, each one height so the split doesn't move between sports. A sport without a Spot draws nothing.
 
 /** A side as the live view draws it: its name, code and colour (away first, as the score bar has them). */
-export type Side = { id: string; name: string; short: string; abbr: string | null; color: string | null; home: boolean };
+export type Side = { id: string; name: string; short: string; abbr: string | null; color: string | null; alt?: string | null; home: boolean };
 
 type Person = { name: string; team: string };
 
@@ -363,7 +363,7 @@ function Court({ sides, plays, ball }: { sides: Side[]; plays: Play[]; ball: str
         <span className="flex min-w-0 items-center gap-1.5">
           {has ? (
             <>
-              <TeamMark abbr={has.abbr} color={has.color} size="xs" />
+              <TeamMark abbr={has.abbr} color={has.color} alt={has.alt} size="xs" />
               <b data-sport-ball={has.abbr ?? has.id} className="type-caption text-[17px] leading-none">
                 {has.abbr ?? has.short} ball
               </b>

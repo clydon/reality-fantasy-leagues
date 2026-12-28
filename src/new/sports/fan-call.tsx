@@ -41,7 +41,7 @@ function FaceStack({ xs, right, size = 22, max = 4 }: { xs: { userId: string; na
 }
 
 /** A team as a row draws it. */
-export type TeamLite = { id: string; short: string; abbreviation: string | null; color: string | null };
+export type TeamLite = { id: string; short: string; abbreviation: string | null; color: string | null; alt?: string | null };
 
 /** One game as a call row needs it: away then home, each side's score once begun, the winner once final. */
 export interface CallMatch {
@@ -207,7 +207,7 @@ export function CallRow(p: {
           aria-label={`Open ${m.away.short} at ${m.home.short}`}
           className="nd-press -mx-1 mt-1 flex min-h-9 w-[calc(100%+8px)] items-center gap-2 rounded-[3px] px-1 text-left text-detail text-muted-foreground focus-visible:outline-2 focus-visible:outline-foreground"
         >
-          <TeamMark abbr={team.abbreviation ?? team.short.slice(0, 3)} color={team.color} size="xs" team={teamKeyOf(league, team.id)} />
+          <TeamMark abbr={team.abbreviation ?? team.short.slice(0, 3)} color={team.color} alt={team.alt} size="xs" team={teamKeyOf(league, team.id)} />
           <span className="min-w-0 flex-1 truncate">
             {team.short} {where} {other.short}
           </span>
@@ -254,7 +254,7 @@ export function CallRow(p: {
                       onClick={() => void save(t.id)}
                       className={`nd-press flex h-12 min-w-0 items-center justify-center gap-2 rounded-[4px] px-2 text-row font-bold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${yellow ? "bg-chyron text-chyron-foreground" : on ? "bg-secondary" : "outline-1 -outline-offset-1 outline-edge"}`}
                     >
-                      {on ? <Check className="size-4 flex-none" strokeWidth={2.5} aria-hidden /> : <TeamMark abbr={t.abbreviation ?? t.short.slice(0, 3)} color={t.color} size="xs" team={teamKeyOf(league, t.id)} />}
+                      {on ? <Check className="size-4 flex-none" strokeWidth={2.5} aria-hidden /> : <TeamMark abbr={t.abbreviation ?? t.short.slice(0, 3)} color={t.color} alt={t.alt} size="xs" team={teamKeyOf(league, t.id)} />}
                       <span className="truncate">{t.short} win</span>
                     </button>
                   );
@@ -292,7 +292,7 @@ export function CallRow(p: {
                     onClick={() => void save(on ? null : side)}
                     className={`nd-press flex h-12 min-w-0 items-center justify-center gap-2 rounded-[4px] px-2 text-row font-bold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${on ? "bg-secondary" : "outline-1 -outline-offset-1 outline-edge"}`}
                   >
-                    {on ? <Check className="size-4 flex-none" strokeWidth={2.5} aria-hidden /> : <TeamMark abbr={t.abbreviation ?? t.short.slice(0, 3)} color={t.color} size="xs" team={teamKeyOf(league, t.id)} />}
+                    {on ? <Check className="size-4 flex-none" strokeWidth={2.5} aria-hidden /> : <TeamMark abbr={t.abbreviation ?? t.short.slice(0, 3)} color={t.color} alt={t.alt} size="xs" team={teamKeyOf(league, t.id)} />}
                     <span className="truncate">
                       {on ? (k === "back" ? "Backing" : "Fading") : k === "back" ? "Back" : "Fade"}
                       {who}

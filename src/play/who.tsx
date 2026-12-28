@@ -57,7 +57,7 @@ export function WhoGoes({ me, onMe, title, into, line, off, finding = false, let
       <span aria-hidden className="absolute inset-x-0 top-0 -z-10 block h-[460px]">
         {teams && (
           <span className="gl-fade block">
-            <Fields sides={teams.map((t) => ({ color: t[1] || null }))} lit="both" />
+            <Fields sides={teams.map((t) => ({ name: t[0], color: t[1] || null }))} lit="both" />
           </span>
         )}
         <span className="absolute inset-0 block bg-[linear-gradient(180deg,rgba(6,8,12,.2),#06080c)]" />
@@ -111,7 +111,7 @@ function Which({ into, teams, finding }: { finding: boolean; into: Into; teams?:
           const t = card?.teams[i];
           return (
             <span key={i} className="flex h-[118px] min-w-0 flex-col items-center">
-              <span className="grid size-16 place-items-center">{t?.abbr && <TeamMark abbr={t.abbr} color={t.color} size="lg" team={t.id ? teamKeyOf(LEAGUE, t.id) : null} />}</span>
+              <span className="grid size-16 place-items-center">{t?.abbr && <TeamMark abbr={t.abbr} color={t.color} alt={t.alt} size="lg" team={t.id ? teamKeyOf(LEAGUE, t.id) : null} />}</span>
               <b className="type-title mt-2 block w-full leading-none">{teams && <Fit max={40}>{teams[i][0]}</Fit>}</b>
             </span>
           );

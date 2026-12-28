@@ -4,7 +4,10 @@
 // can be, two teams' fields, the one thing to do, and a sheet.
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { X } from "lucide-react";
+import { facing, ground } from "../lib/team-look/colours";
+import { splitOf } from "../lib/team-look/draw";
 import { colourField } from "../new/sports/team-field";
+import TEAMS from "../../scripts/play/teams.json";
 
 /** How large this phone's words are, beside the usual. */
 export const textScale = () => (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16;
@@ -37,20 +40,26 @@ export function Fit({ children, max = 64, className = "" }: { children: string; 
   );
 }
 
-type Coloured = { color: string | null };
+type Coloured = { color: string | null; alt?: string | null; name?: string; abbr?: string | null };
+/** The two of a game in the colours they face each other in (lib/team-look). A room's told a name and a colour and nothing else: the league's own letters for that name bring the second one. */
+export function faced<T extends Coloured>(two: T[]): T[] {
+  const known = two.map((t) => ({ ...t, color: t.color?.replace("#", "") ?? null, abbr: t.abbr ?? (TEAMS as unknown as Record<string, [string, string]>)[t.name ?? ""]?.[0] ?? null }));
+  return known.length === 2 ? facing(known[0], known[1]) : known;
+}
 const css = (c: string | null) => (c ? (c.startsWith("#") ? c : `#${c}`) : "#4a4558");
 
 /** The two teams' fields on the house's forward slant (their colours alone, never a logo: this page is for strangers). `lit`: yours. `parted`: the curtain, drawn. */
-export function Fields({ sides, lit = null, parted = false }: { sides: Coloured[]; lit?: 0 | 1 | "both" | null; parted?: boolean }) {
+export function Fields({ sides: given, lit = null, parted = false }: { sides: Coloured[]; lit?: 0 | 1 | "both" | null; parted?: boolean }) {
+  const sides = faced(given);
   return (
     <span aria-hidden className="absolute inset-0 block overflow-hidden">
       {sides.map((s, i) => (
         <span
           key={i}
           className={`gl-part absolute inset-y-0 block overflow-hidden ${i ? "left-[calc(50%-28px)] right-0 [clip-path:polygon(56px_0,100%_0,100%_100%,0_100%)]" : "left-0 right-[calc(50%-28px)]"}`}
-          style={{ transform: parted ? `translateX(${i ? 115 : -115}%)` : "none", background: colourField(css(s.color), "rest", !i) }}
+          style={{ transform: parted ? `translateX(${i ? 115 : -115}%)` : "none", background: colourField(css(s.color), "rest") }}
         >
-          <span className="absolute inset-0 block transition-opacity duration-300" style={{ opacity: lit === i || lit === "both" ? 1 : 0.42, background: `linear-gradient(${i ? 250 : 110}deg, ${colourField(css(s.color), "lit", !i)}, transparent 92%)` }} />
+          <span className="absolute inset-0 block transition-opacity duration-300" style={{ opacity: lit === i || lit === "both" ? 1 : 0.42, background: `linear-gradient(${i ? 250 : 110}deg, ${colourField(css(s.color), "lit")}, transparent 92%)` }} />
         </span>
       ))}
       <span className={`absolute inset-0 block bg-[linear-gradient(180deg,rgba(6,8,12,.5),rgba(6,8,12,.12)_34%,rgba(6,8,12,.3)_70%,rgba(6,8,12,.72))] transition-opacity duration-300 ${parted ? "opacity-0" : ""}`} />
@@ -58,14 +67,11 @@ export function Fields({ sides, lit = null, parted = false }: { sides: Coloured[
   );
 }
 
-/** A game's picture: its two teams' colours on the slant. */
-export function Halves({ teams }: { teams: { name: string; color: string | null }[] }) {
+/** A game's picture: its two teams' colours on the slant, going dark to the outside where the words are. */
+export function Halves({ teams }: { teams: Coloured[] }) {
+  const [a, h] = faced(teams);
   return (
-    <span aria-hidden className="absolute inset-0 -z-10 block">
-      {teams.map((t, i) => (
-        <span key={i} className={`absolute inset-y-0 block ${i ? "left-[calc(50%-9px)] right-0 [clip-path:polygon(18px_0,100%_0,100%_100%,0_100%)]" : "left-0 right-[calc(50%-9px)]"}`} style={{ background: `linear-gradient(${i ? 250 : 110}deg, ${colourField(css(t.color), "lit", !i)}, ${colourField(css(t.color), "rest", !i)} 90%)` }} />
-      ))}
-    </span>
+    <span aria-hidden className="absolute inset-0 -z-10 block" style={{ background: `linear-gradient(90deg, rgba(6,8,12,.3), transparent 34%, transparent 66%, rgba(6,8,12,.3)), ${splitOf(ground(a), ground(h))}` }} />
   );
 }
 

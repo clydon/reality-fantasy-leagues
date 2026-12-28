@@ -10,6 +10,7 @@ import { cap } from "@/lib/hub/words";
 import { hourOf } from "../../clock";
 import { useLiveNow } from "../../data";
 import { colourField } from "../../sports/team-field";
+import { standing } from "@/lib/team-look/colours";
 import { teamBg } from "@/lib/sports/team-badge";
 import { showScores, unshowScore } from "../../sports/scores";
 import { BusyBits, useAction } from "../../ui/busy";
@@ -206,7 +207,7 @@ function Roll({ n, behind }: { n: number; behind: boolean }) {
 /** What just happened, thrown across the picture in the scoring team's colour, then gone. */
 function Flash({ t, what, onEnd }: { t: Match["home"]; what: string; onEnd: () => void }) {
   return (
-    <span role="status" data-flash onAnimationEnd={onEnd} className="ch-sweep absolute inset-x-0 bottom-full z-10 mb-5 flex items-center gap-2 overflow-hidden text-white" style={{ background: `linear-gradient(90deg, ${teamBg(t.color)} 110px, ${colourField(teamBg(t.color), "lit")} 240px)` }}>
+    <span role="status" data-flash onAnimationEnd={onEnd} className="ch-sweep absolute inset-x-0 bottom-full z-10 mb-5 flex items-center gap-2 overflow-hidden text-white" style={{ background: `linear-gradient(90deg, ${teamBg(standing(t).color)} 110px, ${colourField(teamBg(standing(t).color), "lit")} 240px)` }}>
       <TeamMarkAt t={t} size={104} className="ml-1" />
       <span className="sr-only">{t.name}: </span>
       <span className="type-title ch-flash">{what}</span>

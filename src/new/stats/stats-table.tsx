@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
 import { barOf, shown, sortRows, valueOf, type StatsTable, type TableChip, type TableCol, type TableRow } from "@/lib/stats/table";
-import { teamInk } from "@/lib/sports/team-badge";
+import { TeamMark } from "../sports/parts";
 import { fullWords } from "@/lib/stats/words";
 import { Face } from "../show/parts";
 
@@ -74,12 +74,7 @@ const PRESS_MS = 450;
 
 /** A team's abbreviation on its colour, small, beside a player's position or his game. */
 export function TeamTag({ label, colour }: { label: string; colour: string | null | undefined }) {
-  const hex = colour?.replace(/^#/, "") ?? null;
-  return (
-    <span aria-hidden className="type-caption inline-grid h-[15px] min-w-[24px] flex-none place-items-center rounded-[2px] px-[3px] text-[9.5px] tracking-[0.02em]" style={{ background: hex ? `#${hex}` : "var(--secondary)", color: hex ? teamInk(hex) : undefined }}>
-      {label}
-    </span>
-  );
+  return <TeamMark abbr={label} color={colour?.replace(/^#/, "")} size="xs" className="!inline-grid !h-[15px] !w-[27px] !rounded-[2px] ![clip-path:none] [&>svg]:!h-[60%] [&>svg]:!w-[88%]" />;
 }
 
 /** A row's tag: a team's abbreviation on its colour, or a group's colour square and name. */

@@ -6,6 +6,9 @@
 import { useState, type CSSProperties } from "react";
 import { shortState, type LeagueChannel, type Match, type Said, type SportChannel, type TeamChannel } from "@/lib/hub/sports";
 import { teamBg, teamInk } from "@/lib/sports/team-badge";
+import { facing, fieldOf, standing, teamLook } from "@/lib/team-look/colours";
+import { sportOf } from "@/lib/team-look/draw";
+import { LettersIn, SportMark } from "@/lib/team-look/view";
 import { NavLink } from "../../nav";
 import { paths } from "../../routes";
 import { useTeamPicture } from "../../ui/team-pictures";
@@ -17,6 +20,7 @@ import { bandName, bandsIn, marksIn, underDoor } from "./shares";
 interface Mark {
   abbr: string;
   color: string | null;
+  alt?: string | null;
   key: string;
 }
 
@@ -29,9 +33,11 @@ export function TeamMarkAt({ t, size, plain = false, className = "", style }: { 
   if (picture)
     // eslint-disable-next-line @next/next/no-img-element -- the couch's own picture, a finished square
     return <img src={picture} alt="" draggable={false} data-team-mark="picture" className={`pointer-events-none max-w-none flex-none select-none object-cover ${plain ? "rounded-[3px]" : ""} ${className}`} style={{ width: size, height: size, ...(plain ? {} : { maskImage: MELT, WebkitMaskImage: MELT }), ...style }} />;
+  const kit = teamLook(t);
+  // On its own square, or straight on the colour it's lying on: the letters as wide as the square either way.
   return (
-    <span data-team-mark="letters" className={`type-title pointer-events-none grid flex-none select-none place-items-center leading-none ${plain ? "rounded-[2px]" : ""} ${className}`} style={{ width: size, height: size, fontSize: Math.round(size * (t.abbr.length > 3 ? 0.36 : t.abbr.length > 2 ? 0.46 : 0.58)), color: teamInk(t.color), ...(plain ? { background: teamBg(t.color) } : {}), ...style }}>
-      {t.abbr}
+    <span data-team-mark="letters" className={`pointer-events-none grid flex-none select-none place-items-center ${plain ? "rounded-[3px] shadow-[inset_0_0_0_1px_rgba(255,255,255,.2)]" : ""} ${className}`} style={{ width: size, height: size, ...(plain ? { background: fieldOf(kit) } : {}), ...style }}>
+      <LettersIn abbr={t.abbr} color={t.color} alt={t.alt} small={size < 56} className={size < 24 ? "h-[60%] w-[94%]" : "h-[46%] w-[84%]"} />
     </span>
   );
 }
@@ -43,7 +49,9 @@ const ground = (t: Mark, at: string, size: number, angle: number) => `radial-gra
  *  button's own line. */
 export function Fields({ c }: { c: TeamChannel }) {
   const [late] = useState(!c.match);
-  const { away, home } = c.match ?? { away: c.team, home: c.team };
+  const own = standing(c.team);
+  const [away, home] = c.match ? facing(c.match.away, c.match.home) : [own, own];
+  const sport = sportOf(c.match?.league ?? c.league);
   const room = underDoor(c, phoneSize());
   const marks = marksIn(room);
   const { size, y } = marks ?? { size: 150, y: room.door };
@@ -53,7 +61,7 @@ export function Fields({ c }: { c: TeamChannel }) {
   const down = (n: number) => `calc(${Math.round(n)}px + env(safe-area-inset-top, 0px))`;
   const mark = { top: down(y - size / 2) };
   return (
-    <span aria-hidden className="absolute inset-0 block overflow-hidden" style={late ? { background: ground(c.team, `50% ${down(y)}`, size, 110) } : undefined}>
+    <span aria-hidden className="absolute inset-0 block overflow-hidden" style={late ? { background: ground(own, `50% ${down(y)}`, size, 110) } : undefined}>
       {c.match && (
         <span className={`absolute inset-0 block ${late ? "ch-fade" : ""}`}>
           <span className="absolute inset-0 overflow-hidden" style={{ background: ground(away, `${x}px ${down(y)}`, size, 110) }}>
@@ -62,10 +70,12 @@ export function Fields({ c }: { c: TeamChannel }) {
           <span className="absolute inset-y-0 left-[43%] right-0 overflow-hidden [clip-path:polygon(56px_0,100%_0,100%_100%,0_100%)]" style={{ background: ground(home, `calc(100% - ${x}px) ${down(y)}`, size, 250) }}>
             {marks && <TeamMarkAt t={home} size={size} className="absolute" style={{ ...mark, right: -off }} />}
           </span>
+          {marks && sport && <SportMark sport={sport} size={Math.round(size * 0.3)} ring className="absolute" style={{ left: "calc(43% + 28px)", top: down(y), translate: "-50% -50%" }} />}
           {!marks && (
-            <span className="absolute right-4 flex gap-1.5" style={{ top: down(room.door - 21) }}>
-              <TeamMarkAt t={away} size={42} plain />
-              <TeamMarkAt t={home} size={42} plain />
+            <span className="absolute right-4 flex items-center gap-2" style={{ top: down(room.door - 21) }}>
+              <TeamMarkAt t={away} size={46} />
+              {sport && <SportMark sport={sport} size={26} ring />}
+              <TeamMarkAt t={home} size={46} />
             </span>
           )}
         </span>
@@ -105,12 +115,13 @@ function BandSide({ t, h, home, yours, old = false }: { /** Its score's too old 
 export function Bands({ c }: { c: LeagueChannel }) {
   if (!c.games.length) return <LeaguePhoto c={c} />;
   const { most, h, at } = bandsOf(c);
+  const faced = c.games.map((m) => ((x) => ({ ...m, away: x[0], home: x[1] }))(facing(m.away, m.home)));
   return (
     <span aria-hidden className="absolute inset-0 block overflow-hidden bg-[#0a0d13]">
       {/* The first one's colours stand behind the name. */}
-      <Half m={c.games[0]} />
+      <Half m={faced[0]} />
       <span className="absolute inset-0 bg-[linear-gradient(180deg,rgba(6,8,12,.42),rgba(6,8,12,.62)_30%,rgba(6,8,12,.94)_64%)]" />
-      {c.games.slice(0, most).map((m, k) => (
+      {faced.slice(0, most).map((m, k) => (
         <span key={m.id} className="absolute inset-x-0 flex items-center gap-2 overflow-hidden px-4" style={at(k)}>
           <Half m={m} />
           {m.yours && <span className={`absolute top-0 h-[3px] w-1/2 bg-white ${m.yours === m.away.id ? "left-0" : "right-0"}`} />}
@@ -129,10 +140,10 @@ export function BandLinks({ c }: { c: LeagueChannel }) {
     <NavLink key={m.id} href={paths.matchup(m.league, m.id)} data-band={m.id} aria-label={`${m.away.name}${m.away.score != null ? ` ${m.away.score}` : ""} at ${m.home.name}${m.home.score != null ? ` ${m.home.score}` : ""}, ${shortState(m)}`} className="nd-press absolute inset-x-0" style={at(k)} />
   ));
 }
-const Half = ({ m }: { m: Said }) => (
+const Half = ({ m: { away, home } }: { m: Pick<Said, "away" | "home"> }) => (
   <>
-    <span className="absolute inset-0" style={{ background: `linear-gradient(90deg, ${teamBg(m.away.color)} 26%, ${colourField(teamBg(m.away.color), "lit")} 60%)` }} />
-    <span className="absolute inset-y-0 left-[42%] right-0 [clip-path:polygon(24px_0,100%_0,100%_100%,0_100%)]" style={{ background: `linear-gradient(270deg, ${teamBg(m.home.color)} 45%, ${colourField(teamBg(m.home.color), "lit")})` }} />
+    <span className="absolute inset-0" style={{ background: `linear-gradient(90deg, ${teamBg(away.color)} 26%, ${colourField(teamBg(away.color), "lit")} 60%)` }} />
+    <span className="absolute inset-y-0 left-[42%] right-0 [clip-path:polygon(24px_0,100%_0,100%_100%,0_100%)]" style={{ background: `linear-gradient(270deg, ${teamBg(home.color)} 45%, ${colourField(teamBg(home.color), "lit")})` }} />
   </>
 );
 
@@ -140,7 +151,7 @@ const Half = ({ m }: { m: Said }) => (
 export function SportLight({ c }: { c: SportChannel }) {
   const m = c.kind === "team" ? (c.match ?? { away: c.team, home: c.team }) : c.games[0];
   if (!m) return <LeaguePhoto c={c as LeagueChannel} className="opacity-60 blur-[34px] brightness-[1.15] saturate-[1.5]" />;
-  const [a, h] = [m.away, m.home].map((t) => colourField(teamBg(t.color), "lit"));
+  const [a, h] = facing(m.away, m.home).map((t) => colourField(teamBg(t.color), "lit"));
   return <span className="absolute inset-0 block opacity-70" style={{ background: `radial-gradient(120% 70% at 20% 30%, ${a}, transparent 70%), radial-gradient(120% 70% at 90% 40%, ${h}, transparent 70%)` }} />;
 }
 
@@ -159,7 +170,7 @@ export function SportPoster({ c, dim }: { c: SportChannel; dim: number }) {
   return (
     <>
       {c.kind === "team" ? (
-        <span className="grid size-full place-items-center overflow-hidden" style={{ background: `radial-gradient(circle at 50% 50%, ${teamBg(c.team.color)} 26px, transparent 62px), linear-gradient(160deg, ${colourField(teamBg(c.team.color), "lit")}, ${colourField(teamBg(c.team.color), "rest")})` }}>
+        <span className="grid size-full place-items-center overflow-hidden" style={{ background: ((on) => `radial-gradient(circle at 50% 50%, ${on} 26px, transparent 62px), linear-gradient(160deg, ${colourField(on, "lit")}, ${colourField(on, "rest")})`)(teamBg(standing(c.team).color)) }}>
           <TeamMarkAt t={c.team} size={66} />
         </span>
       ) : (

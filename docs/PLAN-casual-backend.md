@@ -103,7 +103,8 @@ says TBD, not 12:00 AM (midnight Eastern is 04:00Z in summer and 05:00Z in winte
 from the scoreboard; This week's card says "Wed · TBD", a team's schedule TBD (check-sport-week.js).
 
 **1.7 A team's alternate colour.** Keep ESPN's `alternateColor` beside `color` (the team list read): the designs draw a team's
-line in its alternate where the main colour is too dark (the Steelers' gold).
+line in its alternate where the main colour is too dark (the Steelers' gold). **Done 2026-12-28:** `alt` beside `color` from the team list
+on (`src/lib/team-look/colours.ts` says what's drawn with it, and what a read without one gets).
 
 **1.8 The couch's split on a game.** For a game card: how many on the couch called each side (from calls and the game's
 answers), with whose faces, never before the caller would see them (rivalry margins stay hidden until kickoff, as today).

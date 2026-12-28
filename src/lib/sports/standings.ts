@@ -10,6 +10,7 @@ export interface StandingEntry {
   short: string;
   abbreviation: string | null;
   color: string | null;
+  alt?: string | null;
   /** Its wins and losses as numbers, when the provider says (games behind a conference's leader is counted from them). */
   wins: number | null;
   losses: number | null;

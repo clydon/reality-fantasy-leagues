@@ -115,7 +115,7 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
   const page = (
     <main data-lobby={who.length} data-host={host || undefined} className={`dark relative isolate flex h-[100dvh] min-h-[560px] flex-col overflow-hidden text-white ${left != null && left <= 700 ? "" : "bg-[#06080c]"}`}>
       <span className="absolute inset-0 -z-10">
-        <Fields sides={m.game.teams.map((t) => ({ color: t[1] || null }))} parted={left != null && left <= 700} />
+        <Fields sides={m.game.teams.map((t) => ({ name: t[0], color: t[1] || null }))} parted={left != null && left <= 700} />
       </span>
       {tick != null && tick > 0 && tick <= 3 && (
         <span className="pointer-events-none absolute inset-x-0 top-8 grid h-[232px] place-items-center" aria-live="assertive">

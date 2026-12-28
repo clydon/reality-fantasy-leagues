@@ -154,7 +154,7 @@ export async function readPickMatchup(league: string, event: string, away: strin
     season: v,
     id: s.team.id,
     short: s.team.short,
-    games: s.games.map((g) => ({ id: g.id, at: g.at, stage: g.stage ?? null, home: g.home, opponent: g.opponent ? { id: g.opponent.id, short: g.opponent.short, abbreviation: g.opponent.abbreviation, color: g.opponent.color } : null, score: g.score, result: g.result, final: g.final, calledOff: g.calledOff })),
+    games: s.games.map((g) => ({ id: g.id, at: g.at, stage: g.stage ?? null, home: g.home, opponent: g.opponent ? { id: g.opponent.id, short: g.opponent.short, abbreviation: g.opponent.abbreviation, color: g.opponent.color, alt: g.opponent.alt } : null, score: g.score, result: g.result, final: g.final, calledOff: g.calledOff })),
     roster: r,
     players: sheet,
   });

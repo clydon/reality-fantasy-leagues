@@ -3,6 +3,8 @@
 import { useQuery } from "@tanstack/react-query";
 import type { ComponentProps } from "react";
 import { badgeTeamOf } from "@/lib/sports/team-badge";
+import { fieldOf, teamLook } from "@/lib/team-look/colours";
+import { badgeSrc } from "@/lib/team-look/draw";
 
 // A team's picture as your couch set it (docs/PLAN-team-logos.md L4), in place of our badge. Our badge for a team carries its key
 // (team-badge.ts teamBadgeSrc's `team`); your couches' pictures come once a session from /api/me/team-pictures (couch-pictures.ts
@@ -27,12 +29,25 @@ export function useTeamPictures(): Record<string, string> {
 /** True when this photo is our badge for a team, so <TeamPicture> should draw it. */
 export const isTeamBadge = (src: string | null | undefined) => badgeTeamOf(src) !== null;
 
+/** Our badge as the app draws a team now (lib/team-look). What travels with a player is a few hundred bytes, his team's letters and colour, and some were kept on a phone before today: the picture's made of them here. */
+const again = new Map<string, string>();
+function drawn(src: string): string {
+  let s = again.get(src);
+  if (!s) {
+    const svg = badgeTeamOf(src) ? decodeURIComponent(src) : "";
+    const [color, abbr] = [/fill="#([0-9a-f]{6})"/i.exec(svg)?.[1], />([^<]*)<\/text>/.exec(svg)?.[1]];
+    const kit = color && abbr ? teamLook({ abbr, color }) : null;
+    again.set(src, (s = kit ? badgeSrc(kit, fieldOf(kit)) : src));
+  }
+  return s;
+}
+
 /** Our badge for a team, or your couch's picture for it when there is one: an <img> with the caller's own classes. */
 export function TeamPicture({ src, ...props }: { src: string } & Omit<ComponentProps<"img">, "src">) {
   const pictures = useTeamPictures();
   const key = badgeTeamOf(src);
   // eslint-disable-next-line @next/next/no-img-element -- a data: badge or a couch's own picture, both already the size shown
-  return <img src={(key && pictures[key]) || src} alt="" {...props} />;
+  return <img src={(key && pictures[key]) || drawn(src)} alt="" {...props} />;
 }
 
 /** Your couch's picture for a team by its key (team-badge.ts teamKeyOf), or null: for a mark that isn't a photo (TeamMark, the

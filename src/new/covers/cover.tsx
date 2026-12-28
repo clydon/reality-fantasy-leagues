@@ -7,6 +7,7 @@ import { memo, useMemo } from "react";
 import { splitFrame } from "@/lib/art-frame";
 import { KIND_ORDER } from "@/lib/game/start-gallery/wall.js";
 import { colourField, teamField } from "../sports/team-field";
+import { facing } from "@/lib/team-look/colours";
 import { startAt } from "./cast";
 import { DRAW, drawingOf } from "./draw";
 import { One, useCovers } from "./parts";
@@ -21,7 +22,10 @@ const HEAD_FROM = 64;
 /** What's behind a drawing: a sport's two teams' colours, or the show's own picture gone dark. */
 const Ground = memo(function Ground({ at }: { at: number }) {
   const { sport, teams, art, colour } = useCovers();
-  if (sport) return <span className="absolute inset-0" style={{ background: `linear-gradient(112deg, ${teamField(teams[0]?.color, "rest")} 38%, ${teamField(teams[1]?.color, "rest", true)} 62%)` }} />;
+  if (sport) {
+    const [a, h] = teams.length === 2 ? facing(teams[0], teams[1]) : teams;
+    return <span className="absolute inset-0" style={{ background: `linear-gradient(112deg, ${teamField(a?.color, "rest")} 38%, ${teamField(h?.color, "rest")} 62%)` }} />;
+  }
   const src = splitFrame(art).src;
   return (
     <span className="absolute inset-0 overflow-hidden" style={{ background: colour ? colourField(colour, "rest") : "#1b2233" }}>

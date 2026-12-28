@@ -354,7 +354,7 @@ export function outcomeOf(s: Seen, sides: Map<string, Side>): { line: ReactNode;
       return {
         line: (
           <span className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
-            {side && <TeamMark abbr={side.abbreviation ?? side.short.slice(0, 3)} color={side.color} size="xs" />}
+            {side && <TeamMark abbr={side.abbreviation ?? side.short.slice(0, 3)} color={side.color} alt={side.alt} size="xs" />}
             <span className="truncate">{what}</span>
           </span>
         ),
@@ -365,7 +365,7 @@ export function outcomeOf(s: Seen, sides: Map<string, Side>): { line: ReactNode;
     return {
       line: (
         <span className="flex min-w-0 items-center gap-1.5">
-          {side && <TeamMark abbr={side.abbreviation ?? side.short.slice(0, 3)} color={side.color} size="xs" />}
+          {side && <TeamMark abbr={side.abbreviation ?? side.short.slice(0, 3)} color={side.color} alt={side.alt} size="xs" />}
           <span className={`min-w-0 truncate ${p.outcome === "right" ? "text-foreground" : "text-muted-foreground"}`}>{what}</span>
           {tail && (
             <>
@@ -715,7 +715,7 @@ function PicksBody({ league, lnow }: { league: string; lnow: LeagueNow | null })
                   on={filter?.by === "team" && filter.key === k.k}
                   label={
                     <span className="flex min-w-0 items-center gap-2">
-                      <TeamMark abbr={side?.abbreviation ?? side?.short.slice(0, 3)} color={side?.color} size="xs" team={teamKeyOf(league, k.k)} />
+                      <TeamMark abbr={side?.abbreviation ?? side?.short.slice(0, 3)} color={side?.color} alt={side?.alt} size="xs" team={teamKeyOf(league, k.k)} />
                       <span className="min-w-0">
                         <span className="block truncate text-row font-semibold leading-tight">{side?.short ?? k.k}</span>
                         {mine.has(k.k) && <small className="block text-detail leading-tight text-muted-foreground">Your team</small>}
@@ -812,8 +812,8 @@ function WeekResults({ w, items, res, meId, league, count }: { w: Week; items: {
             <div className="mt-2 flex min-h-10 items-center gap-2">
               {a && b && (
                 <span className="flex flex-none items-center gap-1">
-                  <TeamMark abbr={a.abbreviation ?? a.short.slice(0, 3)} color={a.color} size="xs" team={teamKeyOf(league, a.id)} />
-                  <TeamMark abbr={b.abbreviation ?? b.short.slice(0, 3)} color={b.color} size="xs" team={teamKeyOf(league, b.id)} />
+                  <TeamMark abbr={a.abbreviation ?? a.short.slice(0, 3)} color={a.color} alt={a.alt} size="xs" team={teamKeyOf(league, a.id)} />
+                  <TeamMark abbr={b.abbreviation ?? b.short.slice(0, 3)} color={b.color} alt={b.alt} size="xs" team={teamKeyOf(league, b.id)} />
                 </span>
               )}
               <b className="min-w-0 flex-1 truncate text-row font-bold">{a && b ? `${a.short} at ${b.short}` : "A game"}</b>

@@ -1,5 +1,6 @@
 // One game as the page has it (docs/PLAN-guests.md, slice 1): its plays, its two sides, who's who and the book's line, read by the app's own
 // reader (football.ts) from ESPN's summary, and what the picker is given from them (call-prompt.ts PromptIn). Pure.
+import { facing } from "../lib/team-look/colours";
 import type { PromptIn } from "../lib/sports/call-prompt";
 import type { LiveGame } from "../lib/sports/live";
 import type { GameInjury } from "../lib/sports/live-status";
@@ -27,17 +28,18 @@ export interface Facts {
   freshAt?: number | null;
 }
 
-type Header = { header?: { competitions?: { date?: string; competitors?: { homeAway?: string; team?: { id?: string | number; displayName?: string; name?: string; shortDisplayName?: string; abbreviation?: string; color?: string } }[] }[] } };
+type Header = { header?: { competitions?: { date?: string; competitors?: { homeAway?: string; team?: { id?: string | number; displayName?: string; name?: string; shortDisplayName?: string; abbreviation?: string; color?: string; alternateColor?: string } }[] }[] } };
 
-/** The two sides as the field and the marks draw them. */
+/** The two sides as the field and the marks draw them, in the colours they face each other in. */
 export function sidesOf(summary: unknown): Side[] {
   const two = (summary as Header)?.header?.competitions?.[0]?.competitors ?? [];
-  return ["away", "home"].flatMap((k) => {
+  const sides = ["away", "home"].flatMap((k): Side[] => {
     const t = two.find((c) => c.homeAway === k)?.team;
     if (!t?.id) return [];
     const name = t.displayName ?? "";
-    return [{ id: String(t.id), name, short: t.name ?? t.shortDisplayName ?? name.split(" ").at(-1) ?? "", abbr: t.abbreviation ?? null, color: t.color ?? null, home: k === "home" }];
+    return [{ id: String(t.id), name, short: t.name ?? t.shortDisplayName ?? name.split(" ").at(-1) ?? "", abbr: t.abbreviation ?? null, color: t.color ?? null, alt: t.alternateColor ?? null, home: k === "home" }];
   });
+  return sides.length === 2 ? facing(sides[0], sides[1]) : sides;
 }
 
 /** A game that's over, whole. Its injury report is left out: it's as of today, and would keep someone hurt since from being asked about. */

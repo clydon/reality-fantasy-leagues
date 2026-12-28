@@ -17,6 +17,7 @@ export interface Side {
   abbr: string;
   /** Its colour (hex, no #), and its key for the couch's own picture of it. */
   color: string | null;
+  alt?: string | null;
   key: string;
   home: boolean;
   score: number | null;
@@ -68,7 +69,7 @@ export interface RawGame {
   place?: string | null;
   line: string | null;
   clock: { period: number | null; display: string | null; detail: string | null; half: boolean } | null;
-  sides: { id: string; short: string; abbreviation: string | null; color: string | null; home: boolean | null; score: string | null; record: string | null }[];
+  sides: { id: string; short: string; abbreviation: string | null; color: string | null; alt?: string | null; home: boolean | null; score: string | null; record: string | null }[];
 }
 
 export interface Team {
@@ -77,6 +78,7 @@ export interface Team {
   name: string;
   abbr: string;
   color: string | null;
+  alt?: string | null;
   key: string;
   /** My team in its league (the first I followed there, or the one I made it). */
   first: boolean;
@@ -227,7 +229,7 @@ export function matchOf(g: RawGame, o: { open: boolean; waiting: boolean; place:
   const moment: Moment = !started ? "pre" : told ? (g.state === "post" || g.final ? "over" : "on") : byClock;
   const [a, h] = g.sides[0].home ? [g.sides[1], g.sides[0]] : [g.sides[0], g.sides[1]];
   const side = (x: RawGame["sides"][number], home: boolean): Side => ({
-    id: x.id, name: x.short, abbr: (x.abbreviation ?? x.short).slice(0, 4), color: x.color, key: o.key(g.league, x.id), home,
+    id: x.id, name: x.short, abbr: (x.abbreviation ?? x.short).slice(0, 4), color: x.color, alt: x.alt, key: o.key(g.league, x.id), home,
     score: told && x.score != null && x.score !== "" ? Number(x.score) : null,
     // A record is a result: only for someone who holds nothing (the read brings none to anyone else).
     record: started ? null : x.record,

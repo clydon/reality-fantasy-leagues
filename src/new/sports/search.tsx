@@ -7,6 +7,8 @@ import { Avatar } from "../ui/bars";
 import { FollowFaces, FollowToggle, theLeague, useLeagueFollow, useTeamFollow } from "./follow";
 import { GameBug } from "./game-bug";
 import { MatchupRows, teamGameMatchup, useWhoWins } from "./matchup-row";
+import { markSays } from "@/lib/team-look/draw";
+import { TeamVersus } from "./versus";
 import { TeamMark } from "./parts";
 import { begun, clockOf, dayOf, isOn, useGameScore, useGameScores, useNow } from "./scores";
 import { useNav } from "../nav";
@@ -23,7 +25,7 @@ import { IN_SEASON, rankSports, type Ranked } from "@/lib/sports/search-rank";
 // Before typing: the major leagues as tiles, and the couch's teams.
 
 export type TeamPick =
-  | { kind: "team"; league: string; team: string; name: string; against?: string; short?: string; abbr?: string | null; color?: string | null; leagueName?: string | null }
+  | { kind: "team"; league: string; team: string; name: string; against?: string; short?: string; abbr?: string | null; color?: string | null; alt?: string | null; leagueName?: string | null }
   | { kind: "league"; league: string; leagueName: string };
 
 type Hit = FoundTeams["teams"][number];
@@ -185,7 +187,7 @@ function TeamSub({ t }: { t: Hit }) {
 /** Where a team's from, as its full name says it ("Philadelphia" of "Philadelphia Eagles"): the card's title is the short name. */
 const placeOf = (t: { name: string; short: string }) => (t.name.endsWith(` ${t.short}`) ? t.name.slice(0, -t.short.length - 1) : null);
 
-const pickOf = (t: Omit<Hit, "next">, against?: string): TeamPick => ({ kind: "team", league: t.league, team: t.id, name: t.name, short: t.short, abbr: t.abbreviation, color: t.color, leagueName: t.leagueName, ...(against ? { against } : {}) });
+const pickOf = (t: Omit<Hit, "next">, against?: string): TeamPick => ({ kind: "team", league: t.league, team: t.id, name: t.name, short: t.short, abbr: t.abbreviation, color: t.color, alt: t.alt, leagueName: t.leagueName, ...(against ? { against } : {}) });
 
 /** A team: its name and league, the couch on it, its game on now or next as the shared scorebug (into that game's sheet), Follow. */
 function TeamCard({ t, onOpen, onGame, pick }: { t: Hit; onOpen: (p: TeamPick) => void; onGame?: () => void; pick?: Picking }) {
@@ -205,7 +207,7 @@ function TeamCard({ t, onOpen, onGame, pick }: { t: Hit; onOpen: (p: TeamPick) =
     <section data-search-card="team" className={CARD}>
       <CardHead
         data="team"
-        start={<TeamMark abbr={t.abbreviation ?? t.short.slice(0, 3)} color={t.color} team={teamKeyOf(t.league, t.id)} />}
+        start={<TeamMark abbr={t.abbreviation ?? t.short.slice(0, 3)} color={t.color} alt={t.alt} team={teamKeyOf(t.league, t.id)} />}
         title={t.short}
         sub={pick ? [placeOf(t), t.leagueName ?? t.league].filter(Boolean).join(" · ") : <TeamSub t={t} />}
         onOpen={() => (pick ? pick.toggle(p) : onOpen(p))}
@@ -251,13 +253,10 @@ function MatchupCard({ m, onOpen, onGame, pick }: { m: Matchup; onOpen: (p: Team
       <CardHead
         data="matchup"
         start={
-          <span className="flex flex-none -space-x-2">
-            <TeamMark abbr={away.abbreviation ?? away.short.slice(0, 3)} color={away.color} team={teamKeyOf(m.league, away.id)} />
-            <TeamMark abbr={home.abbreviation ?? home.short.slice(0, 3)} color={home.color} team={teamKeyOf(m.league, home.id)} />
-          </span>
+          <TeamVersus league={m.league} away={away} home={home} />
         }
         title={`${away.short} at ${home.short}`}
-        sub={`${m.leagueName ?? m.league} · ${g?.at ? `Their next meeting · ${dayDate(g.at)}` : s ? "No meetings left this season" : "Their meetings"}`}
+        sub={`${markSays(m.league) ? "" : `${m.leagueName ?? m.league} · `}${g?.at ? `Their next meeting · ${dayDate(g.at)}` : s ? "No meetings left this season" : "Their meetings"}`}
         onOpen={() => (pick ? pickBoth() : onOpen(pickOf(a, b.id)))}
         action={pick ? <PickToggle on={both} onClick={pickBoth} label={`${a.name} and ${b.name}`} /> : undefined}
       />
@@ -412,7 +411,7 @@ export function SportsRows({ ranked, onOpen, pick, loading, failed, retry }: { r
           <Row
             key={`${t.league}/${t.id}`}
             data="team"
-            start={<TeamMark abbr={t.abbreviation ?? t.short.slice(0, 3)} color={t.color} team={teamKeyOf(t.league, t.id)} />}
+            start={<TeamMark abbr={t.abbreviation ?? t.short.slice(0, 3)} color={t.color} alt={t.alt} team={teamKeyOf(t.league, t.id)} />}
             title={t.name}
             sub={`${t.leagueName ?? t.league}${t.next ? ` · ${nextWords(t.next, now, !scores({ id: t.next.id, league: t.league, at: t.next.at, state: t.next.state, final: false }).open)}` : ""}`}
             onClick={() => (pick ? pick.toggle(p) : onOpen(p))}
@@ -544,7 +543,7 @@ function CouchTeamRow({ t, onOpen }: { t: CouchTeam; onOpen: (p: TeamPick) => vo
   return (
     <Row
       data="couch-team"
-      start={<TeamMark abbr={t.abbreviation ?? t.short.slice(0, 3)} color={t.color} team={teamKeyOf(t.league, t.id)} />}
+      start={<TeamMark abbr={t.abbreviation ?? t.short.slice(0, 3)} color={t.color} alt={t.alt} team={teamKeyOf(t.league, t.id)} />}
       title={t.name}
       sub={
         <>

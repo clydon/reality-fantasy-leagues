@@ -6,6 +6,7 @@
 import { Fragment, type ReactNode } from "react";
 import { ArrowRight, BookOpen, ChevronDown, ChevronRight, Dices, EyeOff, Lock, Shield, TrendingUp, Trophy, Tv } from "lucide-react";
 import { fewOf, packed, type BoardAsk, type BoardFace, type BoardPerson, type BoardSeason, type BoardTeam, type Cell, type Draw } from "@/lib/game/game-board";
+import { stepped, teamLook } from "@/lib/team-look/colours";
 import { TeamMark } from "../../sports/parts";
 import { teamField } from "../../sports/team-field";
 import { FitLine, FitName } from "../../ui/fit-line";
@@ -168,7 +169,7 @@ const Asks = ({ d, fixed }: { d: Of<"asks">; fixed: boolean }) => (
 );
 const Side = ({ t, mine, n }: { t: BoardTeam | null; mine: boolean; n: number | null }) => (
   <span className={`relative grid h-[72px] flex-1 place-items-center overflow-hidden rounded-[3px] ${mine ? "shadow-[inset_0_3px_0_#fff]" : ""}`} style={{ background: teamField(t?.colour, mine ? "lit" : "rest") }}>
-    {t ? <TeamMark abbr={t.short} color={t.colour} team={t.key} size="md" /> : <Shield className="size-9 text-foreground/40" strokeWidth={2} aria-hidden />}
+    {t ? <TeamMark abbr={t.short} color={t.colour} team={t.key} size="md" on={stepped(teamLook({ abbr: t.short, color: t.colour }).main, mine ? "lit" : "rest")} /> : <Shield className="size-9 text-foreground/40" strokeWidth={2} aria-hidden />}
     {n && <Num size={26} className="absolute left-2 top-1.5">{n}</Num>}
   </span>
 );
