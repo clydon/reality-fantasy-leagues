@@ -48,7 +48,7 @@ const COLLECTED: [string, ReactNode][] = [
   ["Account", "Username, profile picture, time zone and settings, and your email address if you provide one."],
   ["Playing without an account", "If you join a lobby without signing up, we keep your picks and points under a name we choose for you or, in a private lobby, the name you give. They’re deleted after 30 days without a visit, unless you create an account."],
   ["Activity", "The shows and teams you follow, your viewing progress, games, picks, points, messages, reactions and poll answers, and the episode results you submit."],
-  ["Usage", "When you visit, the pages you open, the actions you take and your type of device, kept for 30 days. Your last visit and the days you were active are kept with your account. Anything you watch with Just me on isn’t included."],
+  ["Usage", "When you visit, the pages you open, the actions you take and your type of device, kept for 30 days. Your last visit and the days you were active are kept with your account. Anything you watch with Just me on isn’t included. We also count how far visits get through steps such as joining a lobby or creating an account, using a random number that isn’t linked to your account or IP address. The number is deleted after about 30 days, and daily totals are kept."],
   [
     "Location and device",
     "Your approximate location (city, region and country), based on your IP address, and your language, time zone and device. We never request your precise location. Each visit’s record is kept for 30 days, and the most recent is kept with your account. For new accounts, we also keep the domain of the site that referred you.",
@@ -121,7 +121,7 @@ export function Privacy() {
       </Part>
       <Part id="phone" title="Cookies and local storage">
         <p>
-          We use cookies only to keep you signed in. The app also stores cached pages, your place in what you’re watching, and preferences on your device. Before you have an account, it stores the domain of the site that referred you, for up to a week.
+          We use cookies only to keep you signed in. The app also stores cached pages, your place in what you’re watching, and preferences on your device, and a random visit number in the browser tab until you close it. Before you have an account, it stores the domain of the site that referred you, for up to a week.
           Signing out clears cached pages, and clearing this site’s data in your browser removes the rest.
         </p>
       </Part>
