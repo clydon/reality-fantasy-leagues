@@ -27,11 +27,21 @@ const at = ((globalThis as { gysSignUps?: Counts }).gysSignUps ??= { hour: new M
 export const LOTS_FROM_HERE = "That’s a lot of new people from one place. Try again in an hour, or sign in.";
 export const LOTS_TODAY = "That’s a lot of new people from one place. Try again tomorrow, or sign in.";
 
-/** Whether another account may be made from this connection: null, or why not. */
+/** Whether another account may be made from this connection: null, or why not. Only a look: `takeOne` is what lets one be made. */
 export const mayMakeOne = (from: string): string | null => (!at.day.may(from) ? LOTS_TODAY : !at.hour.may(from) ? LOTS_FROM_HERE : null);
+/** One of them, taken as it's asked for: null, or why there's none. Then countMade as it's made, or notMade. (Neither, and it's given back in a minute.) */
+export function takeOne(from: string): string | null {
+  const no = mayMakeOne(from);
+  if (!no) [at.hour, at.day].forEach((m) => m.take(from));
+  return no;
+}
 export function countMade(from: string): void {
-  at.hour.one(from);
-  at.day.one(from);
+  at.hour.keep(from);
+  at.day.keep(from);
+}
+export function notMade(from: string): void {
+  at.hour.back(from);
+  at.day.back(from);
 }
 
 /** The same of a lobby's guest. */

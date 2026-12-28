@@ -24,6 +24,8 @@ export const isLobbys = (x: string): boolean => A_LOBBYS.test(x);
 /** As somebody types them, or pastes the whole address: capitals, its last four, an O a Q and an I an L, as a party's are (src/play/room/link.ts). */
 export const tidyLetters = (x: string): string =>
   x
+    // (No address is longer. Uncut, a hundred thousand question marks took the whole server six seconds to read: 2026-12-28.)
+    .slice(0, 300)
     .toUpperCase()
     .trim()
     .replace(/[?#].*$/, "")

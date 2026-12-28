@@ -67,6 +67,10 @@ Vercel paused the team for its free CPU limit on 2026-12-17 (every page 402 `DEP
   5 minutes with no active query, and an idle connection isn't one ("If there are no active queries for 5 minutes [...] your compute is
   automatically placed into an idle state", its docs, Compute lifecycle), so this shouldn't cost compute hours: compare a day's before and
   after. `[db] an idle connection closed` in the log is the pool replacing one, not a failure.
+- **Three pools of connections** (2026-12-28, `src/lib/server/pool.ts`): ten for questions as before, eight for whoever keeps one through a transaction, four for Better Auth: 22 at the very most, and on an
+  ordinary evening the few there always were (each is opened as it's wanted and closed after 4 idle minutes). With one pool, ten people making an account at the same moment hung the site for good. Nobody
+  waits past 15 seconds for one now: "timeout exceeded when trying to connect" in the log is that. `scripts/dev-test/check-rush.js` tries it.
+- **Nothing over 4 MB is taken** (2026-12-28, the Caddyfile's `request_body`): Caddy answers 413 and the app never reads it. Live once `scripts/server/caddy.sh --go` has been run.
 - **Games played back for the wall** (2026-12-23, branch `games-page`, not released): the first time somebody opens Games or Start a game on a show, the server plays its season back as
   eleven kinds of game, one at a time in a process of its own at the lowest priority: 135 MB while one plays (1 to 13 seconds of the core each), 8 seconds' rest between, so about four minutes a season for a size of couch, and
   again after each episode when someone looks. **Measured on a machine the live one's size** (2026-12-23, `scripts/dev-test/cold-wall.js`: a built release in a
@@ -1238,6 +1242,11 @@ never handles it: the user does the reset and the pasting.
   now. Vercel's function logs have one `[listings]` line per run.
 
 ## Changelog
+
+- **December 28 1:59 PM ET (`82306584d`, branch `release-562`, no migration, the Worker unchanged; the Caddyfile at 2:02 PM): release 5.59, ten people making an account at the same moment can't hang the site.** Found by somebody set to break the lobbies before they open: every connection to the database was held by a sign-up waiting for another, for good, till a restart. It had never happened to anybody. 6,034 of 6,040 tests, five skipped; one fails only when everything runs at once and passes by itself. The couch's 45 real games on a copy, 2,644 reads, every one the same. Way back: rollback.sh to 5.58, and `/etc/caddy/Caddyfile.before`.
+  - **Three pools now** (`src/lib/server/pool.ts`): ten for a question, eight kept through a transaction, four for signing in; 22 connections at most, from 10. Nobody waits past 15 seconds for one. On a real local server: 30 accounts at once in 1.3 s, somebody else's Home 0.7 s at the slowest.
+  - **Nothing over 4 MB** is taken (Caddy; a 5 MB one got its 413). The library's seasons go to the app itself, on the machine.
+  - **With it:** the word filter reads a write whatever it calls itself; a Reddit comment changed more than ten minutes after it was posted isn't shown; sign-ups are counted as they're asked for; nobody can say they've seen an episode that hasn't been on.
 
 - **December 28 1:03 PM ET, on the user's word ("Yes but not to the privacy page", then "drop whatever we need from the privacy page to match our apps goals"; `0331f5b17`, branch `release-561`, migration 0551, which only adds; the Worker first, `0dba5e73`): release 5.58, a football room's night can be kept with nothing of who, switched off.** 6,030 of 6,035 tests, five skipped. Way back: rollback.sh to 5.57 (the column can stay), and the Worker's last version.
   - **To turn on, from December 29, 1 PM ET** (a page left open from before can't say "leave me out"): `KEEP_NIGHTS` to "yes" in `rooms/wrangler.jsonc`, and the Worker again (RELEASE-ROOMS.md). It costs the free day one request and one row a night; the desk keeps 500 nights, 7 KB for a hundred people.

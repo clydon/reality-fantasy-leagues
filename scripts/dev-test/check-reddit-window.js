@@ -6,7 +6,7 @@
 //
 //   node scripts/dev-test/check-reddit-window.js [--per-minute=100] [--keep]
 //
-// Needs the local database (refused otherwise). Rows: reddit_threads id 'ztwindow1' and its comments; down removes them (also at
+// Needs the local database (refused otherwise). Rows: reddit_threads id 'ztwindow1' and 'ztwindow2' and its comments; down removes them (also at
 // the start, for a run that died).
 require("dotenv").config({ path: ".env.local", quiet: true });
 const path = require("path");
@@ -21,7 +21,7 @@ const THREAD = { sub: "zt_window", id: "ztwindow1", title: "Game Thread: ZT at Z
 const MIN = 60_000;
 
 async function down(pool) {
-  await pool.query("DELETE FROM reddit_threads WHERE id = $1", [THREAD.id]);
+  await pool.query("DELETE FROM reddit_threads WHERE id IN ($1, 'ztwindow2')", [THREAD.id]);
 }
 
 async function up(pool, start) {
@@ -46,7 +46,7 @@ async function up(pool, start) {
 
 (async () => {
   const pool = new Pool({ connectionString: DB });
-  const { windowComments } = jiti("../../src/lib/server/reddit.ts");
+  const { newestComments, windowComments } = jiti("../../src/lib/server/reddit.ts");
   const { redditWindow } = { redditWindow: (m) => ({ from: Math.floor((m - 5 * MIN) / MIN) * MIN, to: Math.ceil((m + MIN) / MIN) * MIN }) }; // data.ts's
   let failed = 0;
   const check = (ok, what) => {
@@ -71,6 +71,14 @@ async function up(pool, start) {
     const earlier = more.filter((c) => c.at < w.from);
     check(more.length === got.length + 10 && earlier.length === 10 && earlier.every((c) => c.at > w.from - MIN), `10 before the window when asked (${earlier.length})`);
     check(more.every((c, i) => i === 0 || c.at >= more[i - 1].at), "still oldest first");
+    // One changed long after it was said isn't shown at the moment it was said: what it says now can be from after the end. (A stand-in Reddit.)
+    const fake = await require("./fake-reddit").start({
+      threads: [{ sub: "zt_window", id: "ztwindow2", title: "zt", created: start }],
+      comments: { ztwindow2: [{ id: "a", at: start, score: 1, body: "as it was" }, { id: "b", at: start + 1000, score: 1, body: "a slip put right", edited: start + 2 * MIN }, { id: "c", at: start + 2000, score: 9, body: "EDIT: so glad it was her", edited: start + 90 * MIN }] },
+    });
+    const said = (await newestComments({ ...THREAD, id: "ztwindow2" }, fake.url)).map((c) => c.body);
+    await fake.close();
+    check(said.sort().join() === "a slip put right,as it was", `one changed an hour and a half on is left out, and one put right in two minutes isn't (${said.join("; ")})`);
   } finally {
     if (!process.argv.includes("--keep")) await down(pool);
     await pool.end();
