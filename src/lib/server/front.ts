@@ -1,7 +1,6 @@
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { DEFAULT_SIGNUPS, type SignupMode } from "@/lib/signups";
-import { withWall } from "./front-wall";
 import { signupMode } from "./way-in";
 
 // gameyourshow.com for somebody who isn't signed in (docs/PLAN-front-door.md): a file, made with gameyourshow.com/play's (scripts/play/build.js)
@@ -49,7 +48,8 @@ export async function frontPage(): Promise<Response | null> {
 /** The one that opens onto the lobbies (docs/PLAN-lobbies.md; src/front2/first), with what's on now written into it: at /front, signed in or not, till it takes the other's place. */
 export async function lobbiesFrontPage(): Promise<Response | null> {
   const html = (await built("lobbies.html"))?.body.toString("utf8");
-  return handed(html && (await withWall(html)));
+  // (Brought in as it's asked for: whoever only wants to know whether the rooms are open, below, has no need of all it reads.)
+  return handed(html && (await (await import("./front-wall")).withWall(html)));
 }
 async function handed(html: string | undefined): Promise<Response | null> {
   if (!html) return null;

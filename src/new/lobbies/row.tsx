@@ -23,13 +23,13 @@ export function LobbyRow({ t, href, onSoon, own = false, lead = false, quiet = f
         </span>
       </span>
       <span className={`${ART} mr-1.5 flex-none`} />
-      <span className="relative min-w-0 flex-1">
+      <span className="relative min-w-0 flex-1 pr-1.5">
         <span className="block min-w-0 overflow-visible">
           <FitLine sizes={lead ? [28, 26, 24, 22, 20] : [20, 19, 18, 17, 16, 15]} two className={`type-title !leading-none ${soon ? "text-foreground/80" : ""}`} style={{ wordSpacing: ".08em", letterSpacing: 0 }}>
             {t.name}
           </FitLine>
         </span>
-        <span className="mt-1.5 block text-detail font-medium leading-tight text-foreground/80">{inFew(t)}</span>
+        <span className="mt-1.5 block text-balance text-detail font-medium leading-tight text-foreground/80">{inFew(t)}</span>
       </span>
       {soon ? (
         <span className="relative mr-3 flex-none text-right text-detail font-bold leading-tight">

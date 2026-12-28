@@ -96,11 +96,11 @@ function Along({ t, episode, href, quiet }: { t: LobbyTile; episode: LobbyEpisod
         <span className="mt-3 block h-[22px] text-body font-semibold leading-snug">{when ? `${when}. Comments and polls.` : ""}</span>
       ) : (
         <>
-        {t.watch?.comment && <Said said={t.watch.comment} />}
-        <span className="mt-2.5 flex items-baseline justify-between gap-3 text-body-small font-semibold leading-snug">
-          <span>{"Everybody’s comments as you watch"}</span>
-          {before && <span className={`flex-none ${quiet ? "invisible" : ""}`}>{before}</span>}
-        </span>
+          {t.watch?.comment && <Said said={t.watch.comment} />}
+          <span className="mt-2.5 flex items-baseline justify-between gap-3 text-body-small font-semibold leading-snug">
+            <span>{"Everybody’s comments as you watch"}</span>
+            {before && <span className={`flex-none ${quiet ? "invisible" : ""}`}>{before}</span>}
+          </span>
         </>
       )}
     </NavLink>

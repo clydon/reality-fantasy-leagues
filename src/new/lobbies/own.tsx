@@ -31,13 +31,15 @@ function Enter({ me, dealt, ask, children, line }: { me: LobbyMe | null; dealt: 
   const [mine, setMine] = useState<Me | null>(null);
   const [no, setNo] = useState<No | null>(null);
   const [going, setGoing] = useState(false);
-  const as: Me | null = mine ?? (dealt && { face: dealt.face, colour: dealt.colour, name: "" });
+  const known = me && !me.guest;
+  const from = me?.guest && me.face ? { face: me.face, colour: me.colour } : dealt;
+  const as: Me | null = mine ?? (from && { face: from.face, colour: from.colour, name: "" });
   const go = async () => {
     if (going) return;
     setGoing(true);
     try {
       // (A whole load: who's signed in is new. In this page's place, so Back is where they came from.)
-      location.replace((await intoOwn({ ...ask, ...(me || !as ? {} : { name: as.name.trim(), face: as.face, colour: as.colour }), ...(no?.why === "ahead" ? { anyway: true } : {}) })).go);
+      location.replace((await intoOwn({ ...ask, ...(known || !as ? {} : { name: as.name.trim(), face: as.face, colour: as.colour }), ...(no?.why === "ahead" ? { anyway: true } : {}) })).go);
     } catch (e) {
       const x = e as No;
       setGoing(false);
@@ -47,7 +49,7 @@ function Enter({ me, dealt, ask, children, line }: { me: LobbyMe | null; dealt: 
   };
   return (
     <>
-      {!me && (
+      {!known && (
         <div className="mb-3">
           <MeRow me={as} onMe={(x) => (setMine(x), setNo(null))} bad={no?.field === "name"} />
         </div>
@@ -66,12 +68,20 @@ function Enter({ me, dealt, ask, children, line }: { me: LobbyMe | null; dealt: 
 
 export function MakeOwn({ season, episode, kind, you, me }: { season: string; episode: number; kind: string; you: LobbyFace | null; me: LobbyMe | null }) {
   return (
-    <div className="relative mt-auto px-4 pb-[calc(20px+env(safe-area-inset-bottom,0px))] pt-6">
-      <Enter me={me} dealt={you} ask={{ season, episode, kind }} line="Then send your friends the link">
-        Create my lobby
-      </Enter>
-      <p className="mt-3 text-center text-body-small font-semibold text-foreground/85">{me ? "Free, for you and for them." : "Free. No account, for you or for them."}</p>
-    </div>
+    <>
+      <ul aria-label="Who’s in it" className="relative mt-5 grid grid-cols-5 gap-y-2 px-3">
+        <Seat you me={me} who={you} name="You" />
+        {Array.from({ length: SHOWN - 1 }, (_, i) => (
+          <Seat key={i} plus />
+        ))}
+      </ul>
+      <div className="relative mt-auto px-4 pb-[calc(20px+env(safe-area-inset-bottom,0px))] pt-5">
+        <Enter me={me} dealt={you} ask={{ season, episode, kind }} line="Then send your friends the link">
+          Create my lobby
+        </Enter>
+        <p className="mt-3 text-center text-body-small font-semibold text-foreground/85">{me && !me.guest ? "Free, for you and for them." : "Free. No account, for you or for them."}</p>
+      </div>
+    </>
   );
 }
 
@@ -105,7 +115,7 @@ export function FriendsDoor({ found: f, cast, me }: { found: Found; cast: Cast; 
               </Yellow>
             </>
           ) : (
-            <Enter me={me} dealt={dealt} ask={{ letters: f.letters }} line={me ? `As ${me.name}` : "As the name above"}>
+            <Enter me={me} dealt={dealt} ask={{ letters: f.letters }} line={me && !me.guest ? `As ${me.name}` : "As the name above"}>
               Join
             </Enter>
           )}

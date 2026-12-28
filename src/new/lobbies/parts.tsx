@@ -19,6 +19,8 @@ export interface LobbyMe {
   face: string | null;
   colour: string;
   picture: number | null;
+  /** They only walked in, by the name they were dealt: friends are still asked to be told who they are. */
+  guest: boolean;
 }
 
 /** Back goes where they came from, the front page or a page of the app's, as they left it; opened by itself (a link somebody was sent), up to where these are found. */
