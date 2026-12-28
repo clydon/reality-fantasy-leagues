@@ -128,6 +128,10 @@ async function everywhere(id, who, { couch, season, classic, zelda }) {
     const sip = await one("INSERT INTO sip_games (season_id, episode, couch_id, made_by, cards) VALUES ($1, $2, $3, $4, '[]') RETURNING id", [season, 3 + nth, c, id]);
     for (const u of c ? [id, MO] : [id]) await q("INSERT INTO sip_taps (user_id, key, game_id, card, at_ms) VALUES ($1, gen_random_uuid(), $2, 'zt', 1)", [u, sip]);
   }
+  // A night's polls (0545): what each of them said with the couch, that Mo answered too, and what they said by themselves.
+  await q("INSERT INTO night_polls (season_id, episode, polls) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING", [season, 3 + nth, JSON.stringify([{ key: "best", form: "faces", ask: "zt: who had the best night?", at: 1, when: "end" }, { key: "week", form: "sides", ask: "zt: would you last a week?", sides: ["Yes", "No"], at: 0.6, when: "soon" }])]);
+  for (const [u, poll, c, answer] of [[id, "best", couch, "zt-a"], [MO, "best", couch, "zt-b"], [id, "week", null, "1"]])
+    await q("INSERT INTO night_poll_answers (user_id, season_id, episode, poll, couch_id, answer, asked_ms, at_ms) VALUES ($1, $2, $3, $4, $5, $6, 1000, 2000)", [u, season, 3 + nth, poll, c, answer]);
   const plan = await one("INSERT INTO watch_plans (couch_id, season_id, episode, how, starts_at, created_by) VALUES ($1, $2, $3, 'live', now(), $4) RETURNING id", [couch, season, 5 + nth, id]);
   const night = await one("INSERT INTO watch_sessions (season_id, episode, couch_id, started_by, together, plan_id, mode, changed_by) VALUES ($1, $2, $3, $4, true, $5, 'live', $4) RETURNING id", [season, 5 + nth, couch, id, plan]);
   await q("INSERT INTO watch_session_people (session_id, user_id) VALUES ($1, $2), ($1, $3)", [night, id, MO]);
@@ -325,6 +329,9 @@ async function walk(which, by) {
     )
   )[0];
   check(Object.values(kept).every((n) => n === 2), `${say}: Mo's answers, sips and nights are all there, and what was said on both calls`, kept);
+  const polls = { asked: ["night_polls", () => true], mos: ["night_poll_answers", (r) => r.user_id === MO], hers: ["night_poll_answers", (r) => r.user_id === p.id] };
+  const [was, is] = [before, after].map((x) => Object.fromEntries(Object.entries(polls).map(([k, [t, of]]) => [k, [...x.get(t).values()].filter(of).map((r) => JSON.stringify(r)).sort()])));
+  check(was.hers.length >= 2 && !is.hers.length && was.mos.length === 2 && was.mos.join() === is.mos.join() && was.asked.join() === is.asked.join(), `${say}: what she said to a night's polls went (${was.hers.length}); the polls, and what Mo said to them, are as they were`, { was, is });
 
   // By name.
   const ways = [p.name, p.name.split(" ")[0], p.username, p.email, p.was, p.wasEmail].map((w) => [w, new RegExp(`(?<![A-Za-z0-9_])${w.replace(/[.]/g, "\\.")}(?![A-Za-z0-9_])`)]);

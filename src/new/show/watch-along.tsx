@@ -138,6 +138,8 @@ import type { ReadBody } from "@/lib/game/score-read";
 import { ChatHeld, CoveredDivider } from "./covered";
 import { heldFrom, nextStage, stagesOf } from "@/lib/game/score-stages";
 import { CallPlate } from "./call-plate";
+import { shutPolls, useNightPolls } from "./night-polls";
+import { through } from "@/lib/game/night-polls";
 import { CallsWaiting, GameButton, MakeCallSheet, ShowCallCard, scoreFor, waitingOf, type CardActs, type MakeCallBody } from "./show-calls";
 import { CallTally } from "../sports/call-card";
 import { openStartGame } from "../couch/start-game";
@@ -1218,7 +1220,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
 
   const loadCalls = useCallback(async () => {
     try {
-      const r = await showCallsApi.read(seasonId, couchId, n, clockAt(clockRef.current, wallClock()));
+      const r = await showCallsApi.read(seasonId, couchId, n, clockAt(clockRef.current, wallClock()), shutPolls(seasonId, n));
       if (onCouch.current !== couchId) return;
       setCalls(r);
       callsNext.current = r.next ?? null;
@@ -1614,12 +1616,68 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const stages = sc ? stagesOf(sc) : [];
   const upNext = stages.length ? nextStage(stages, shown) : null;
 
+  // ---- the night's polls (night-polls.tsx; docs/PLAN-show-nights.md) ----
+  // They come with the calls' read. When each is due is this phone's to know: on live television by how long it's been on, less whatever you've fallen behind; else by your own clock.
+  // (An advert stops your clock and not the airing's, and nothing else here ticks then.)
+  // (Together on a live night, a pause for everybody is the adverts: there's no other button for them. So the airing's gone on, and a break's the best time to be asked. Somebody who'd really
+  // stopped the television has one that much sooner, and none of them says anything's happened.)
+  const wall = useNow(phase === "on" && mode === "live");
+  const live = mode === "live" && info?.airAt ? Math.max(wall, now) - Date.parse(info.airAt) - (together ? 0 : lagAt(lag, Math.max(wall, now))) : null;
+  // Yours as you tap it, till the server's said it back.
+  const [saying, setSaying] = useState<Record<string, { answer: string; asked: number }>>({});
+  const pollsNow = useMemo(() => {
+    const r = callsRead?.polls ?? null;
+    if (!r || !Object.keys(saying).length) return r;
+    const mine = (p: (typeof r.polls)[number], s: { answer: string; asked: number }) => ({ ...p, yours: s, given: [...(p.given ?? []).filter((g) => !g.you), { userId: me, name: myName, you: true, answer: s.answer }] });
+    return { ...r, polls: r.polls.map((p) => (saying[p.key] && saying[p.key].answer !== p.yours?.answer ? mine(p, saying[p.key]) : p)) };
+  }, [callsRead, saying, me, myName]);
+  const nightAsks = useNightPolls({
+    seasonId,
+    n,
+    me: { id: me ?? "you", name: myName ?? "You" },
+    read: pollsNow,
+    ready: !!info,
+    at: pos,
+    through: through({ at: pos, slotMs: runtimeMs, airing: live, copyMs: copyMs, whole: withAds === false }),
+    slotMs: runtimeMs,
+    playing: phase === "on" && !preAir && !counting && (running || (mode === "live" && (ad || together))),
+    over: phase === "end",
+    // A friend's call goes first, while it's coming down.
+    quiet: talkPanel || emojiUp || makeOpen || stagesOpen || !!stageOpen || !!scoreOpen || !!sheet || !!landed || sp.looking || (calls?.calls ?? []).some((v) => !v.maker.you && !v.yours && v.openness === "open" && pos - v.madeAtMs < 30_000),
+    here: inHere.filter((h) => h.state === "with" || h.state === "ad" || (h.state === "apart" && Math.abs(h.ahead ?? 0) < 120_000)).map((h) => ({ id: h.id, name: h.name })),
+    colour: showColour,
+    onSay: (key, answer, asked) => {
+      setSaying((x) => ({ ...x, [key]: { answer, asked } }));
+      const sent = showCallsApi.poll(seasonId, couchId, n, { poll: key, answer, at: clockAt(clockRef.current, wallClock()), asked, shut: shutPolls(seasonId, n) });
+      const forget = () => setSaying((x) => (x[key]?.answer === answer ? Object.fromEntries(Object.entries(x).filter(([k]) => k !== key)) : x));
+      sent.done.then(
+        (r) => {
+          const polls = r as unknown as NonNullable<CallsRead["polls"]>;
+          if (onCouch.current === couchId) setCalls((c) => c && { ...c, polls: { polls: polls.polls, people: polls.people } });
+          forget();
+        },
+        (e: Error) => {
+          if (takenOut(e)) return;
+          forget();
+          toast.quiet(e.message || "That didn't go through");
+        }
+      );
+    },
+    onShut: () => void loadCalls(),
+  });
+  // At its end the night's own asking has stopped: what the others say to the last of them is read as the page comes, and twice more in its first minute.
+  useEffect(() => {
+    if (phase !== "end") return;
+    const ts = [0, 20_000, 60_000].map((ms) => setTimeout(() => document.visibilityState === "visible" && void loadCallsRef.current(), ms));
+    return () => ts.forEach(clearTimeout);
+  }, [phase]);
+
   // ---- the chat (W1) ----
   // One timeline in the episode's time, oldest first, newest by the bar, nothing past your moment: what the couch said (yours on
   // the right), Reddit's episode thread as it's paced in, tonight's results as dividers, and each call where it was made.
   const redditLive = mode === "live" && !together;
   const upTo = pos + 1000;
-  type Moment = { at: number; line: Line } | { at: number; result: LiveSeen } | { at: number; call: CallView } | { at: number; covered: LiveSeen };
+  type Moment = { at: number; line: Line } | { at: number; result: LiveSeen } | { at: number; call: CallView } | { at: number; covered: LiveSeen } | { at: number; poll: { key: string; node: React.ReactNode } };
   // Covered until you say (W5; the user, 2026-12-04, round 5: whoever timed it): the earliest covered result that has reached you
   // is a line in the chat at its moment, and everything after it but your own waits behind one line until you've seen it.
   const heldAt = sc ? heldFrom(shown, pos) : null;
@@ -1630,9 +1688,10 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     ...unsaid(unanswered, `watch:${seasonId}:${n}:${couchId}`, me, myName).filter((r) => r.runtimeMs <= upTo && !lines.some((l) => l.mine && l.runtimeMs === r.runtimeMs && l.text === r.text)).map((line) => ({ at: line.runtimeMs, line })),
     ...(sc ? shown.filter((r) => !r.covered && r.result).map((result) => ({ at: result.at, result })) : []),
     ...(calls?.calls ?? []).filter((v) => v.openness !== "notYet" && v.madeAtMs <= upTo).map((call) => ({ at: call.madeAtMs, call })),
+    ...nightAsks.lines.map((l) => ({ at: l.at, poll: l })),
     ...(firstCovered ? [{ at: firstCovered.at, covered: firstCovered }] : []),
   ].sort((a, b) => a.at - b.at || ("covered" in a ? -1 : "covered" in b ? 1 : 0));
-  const yoursToSay = (t: Moment) => ("line" in t && t.line.mine) || ("result" in t && t.result.mine) || ("call" in t && t.call.maker.you) || "covered" in t;
+  const yoursToSay = (t: Moment) => ("line" in t && t.line.mine) || ("result" in t && t.result.mine) || ("call" in t && t.call.maker.you) || "covered" in t || "poll" in t;
   // Anything at its very moment is held too: it may be about it.
   const talk = heldAt == null ? allTalk : allTalk.filter((t) => t.at < heldAt || yoursToSay(t));
   const redditText = useRedditText();
@@ -1849,6 +1908,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         .filter((m) => m.name && m.plus > 0);
       return { key: `d:${t.result.id}`, place: t.at, when, fresh: false, node: <MomentCard r={t.result} sc={sc!} when={when} moved={moved} onTap={t.result.research ? undefined : () => setScoreOpen({ k: "edit", r: t.result })} /> };
     }
+    if ("poll" in t) return { key: t.poll.key, place: t.at, when, fresh: false, node: t.poll.node };
     if ("call" in t)
       return {
         key: `c:${t.call.id}`,
@@ -2047,6 +2107,8 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
           )}
         </div>
       )}
+      {/* The night's polls come down from under the bar, over the overview and the talk's oldest lines, and nothing under them moves. */}
+      {overviewOn && nightAsks.card && <div className="relative z-[15] h-0">{nightAsks.card}</div>}
       {/* The split (W1; the overview round, wa-overview-shape.md): on top the overview, pinned (Yours, then the cast rail), at its own
           height so the seam never cuts a row; the deeper parts (a waiting call, the games' cards, Tonight, the cast card) scroll under it
           once the split's open; the chat under the seam with about two thirds of the phone. */}
@@ -2413,6 +2475,8 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
           episode={n}
           info={info}
           games={games}
+          polls={nightAsks.end}
+          how={nightAsks.how}
           onBack={close}
           onKeepWatching={() => (together ? void startTogether("join") : setPhase("on"))}
         />
@@ -2933,7 +2997,7 @@ function TogetherStart({ show, episode: n, night, tg, me, onStart, onClose }: { 
 
 // ---------- the end ----------
 
-function EndPanel({ show, episode: n, info, games, onBack, onKeepWatching }: { show: ShowData; episode: number; info: WatchRead | null; games: LiveGames | null; onBack: () => void; onKeepWatching: () => void }) {
+function EndPanel({ show, episode: n, info, games, polls, how, onBack, onKeepWatching }: { show: ShowData; episode: number; info: WatchRead | null; games: LiveGames | null; /** What's left to ask of the night, and what it came to (night-polls.tsx). */ polls: React.ReactNode; /** One of them asks how it was. */ how: boolean; onBack: () => void; onKeepWatching: () => void }) {
   const header = show.header!;
   const couchId = show.couch?.id ?? null;
   const art = header.show.backdropUrl || header.show.artUrl;
@@ -3003,7 +3067,7 @@ function EndPanel({ show, episode: n, info, games, onBack, onKeepWatching }: { s
           <p className="type-kicker truncate ">
             {kickerOf(header.show.name, header)} · Episode {n}
           </p>
-          <h3 className="type-caption mt-1 text-[44px] font-black italic leading-[0.86] [word-spacing:0.14em]">{nights.length ? "Your night so far" : `How was Episode ${n}?`}</h3>
+          <h3 className="type-caption mt-1 text-[44px] font-black italic leading-[0.86] [word-spacing:0.14em]">{nights.length ? "Your night so far" : how ? `Episode ${n}` : `How was Episode ${n}?`}</h3>
         </hgroup>
       </div>
       <div className="px-4 pt-4">
@@ -3048,6 +3112,7 @@ function EndPanel({ show, episode: n, info, games, onBack, onKeepWatching }: { s
                     : `Any GIF you like. It marks Episode ${n} watched.`}
           </p>
         )}
+        {polls}
       </div>
       {/* Held at the foot: ten games' lines pushed the reveal off the phone. */}
       <div className={`sticky mt-auto grid gap-2.5 bg-background px-4 pt-4 ${!waiting && !toReveal ? "grid-cols-[1fr_auto]" : ""}`} style={{ bottom: "calc(-16px - env(safe-area-inset-bottom, 0px))", paddingBottom: "calc(16px + env(safe-area-inset-bottom, 0px))" }}>

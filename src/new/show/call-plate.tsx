@@ -9,6 +9,7 @@ import { useWriting } from "../sports/midgame/writing";
 import { Avatar } from "../ui/bars";
 import { FitName } from "../ui/fit-line";
 import { CastFace } from "./live-view";
+import { useUp } from "./use-up";
 
 // A friend's call on an episode, as it's made (the user, 2026-12-27): on a game it slides out from under the field; on an episode it was one line in the talk, and easy to miss. The same
 // graphic, out from under what's at the top over the talk's oldest lines, with the same x, the same line running out and the same three seconds to change your mind. Its line stays in the talk
@@ -21,7 +22,6 @@ import { CastFace } from "./live-view";
 const UP_MS = 25_000;
 /** Yours, still to change. */
 const MINE_MS = 3_000;
-const GONE_MS = 440;
 /** One made longer ago than this isn't news (a game's calls: use-midgame.ts). */
 const NEWS_MS = 3 * 60_000;
 /** With less than this left there's no time to read it. */
@@ -56,8 +56,6 @@ export function CallPlate({ meId, calls, sc, at, quiet, unsent, onAnswer, onCard
   const place = useRef<HTMLDivElement>(null);
   const [tall, setTall] = useState(Infinity);
   const [done, setDone] = useState<ReadonlySet<string>>(() => new Set(had()));
-  const [up, setUp] = useState<{ id: string; ms: number; leaving: boolean } | null>(null);
-  const [held, setHeld] = useState(false);
   const writing = useWriting();
   useEffect(() => {
     const pane = place.current?.parentElement;
@@ -72,59 +70,19 @@ export function CallPlate({ meId, calls, sc, at, quiet, unsent, onAnswer, onCard
   const left = (v: CallView) => v.closesAtMs - at;
   const open = (v: CallView) => v.openness === "open" && left(v) > 0;
   const next = calls.filter((v) => !v.maker.you && !v.yours && v.openness === "open" && at - v.madeAtMs < NEWS_MS && left(v) > LEAST_MS && !done.has(v.id)).at(-1) ?? null;
-  const v = up ? (calls.find((x) => x.id === up.id) ?? null) : null;
-  const mine = v?.yours ?? null;
-
-  /** Back the way it came. `for good`: it's had its turn. */
-  const leave = (forGood: boolean) => {
-    if (!up || up.leaving) return;
-    if (forGood) {
-      const all = new Set([...done, up.id]);
+  const { up, held, hold: setHeld, leave } = useUp({
+    next: next && { id: next.id, ms: Math.min(UP_MS, left(next)) },
+    wait,
+    of: (id) => ((x) => ({ open: !!x && open(x), mine: !!x?.yours }))(calls.find((x) => x.id === id)),
+    mineMs: MINE_MS,
+    onTurn: (id) => {
+      const all = new Set([...done, id]);
       setDone(all);
       have(all);
-    }
-    setHeld(false);
-    setUp({ ...up, leaving: true });
-  };
-  const go = useRef(leave);
-  useEffect(() => {
-    go.current = leave;
+    },
   });
-  /* eslint-disable react-hooks/set-state-in-effect -- it comes up as a call does, and goes by the clock */
-  const [nextId, nextMs] = [next?.id ?? null, next ? Math.min(UP_MS, left(next)) : 0];
-  useEffect(() => {
-    if (up || wait || !nextId || document.visibilityState !== "visible") return;
-    setUp({ id: nextId, ms: nextMs, leaving: false });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- as one comes, never with each tick of the clock
-  }, [up, wait, nextId]);
-  // (Yours is in as it's tapped, so there's nothing to lose by going at once.)
-  const asks = !!up && !up.leaving;
-  const gone = asks && (!v || !open(v));
-  useEffect(() => {
-    if (asks && (wait || gone)) go.current(gone || !!mine);
-  }, [asks, wait, gone, mine]);
-  const leaving = !!up?.leaving;
-  useEffect(() => {
-    if (!leaving) return;
-    const t = window.setTimeout(() => setUp(null), GONE_MS);
-    return () => window.clearTimeout(t);
-  }, [leaving]);
-  // Its time, held while a finger or the focus is on it.
-  const togo = useRef(0);
-  const [id, ms] = [up?.id ?? null, up?.ms ?? 0];
-  useEffect(() => {
-    togo.current = ms;
-  }, [id, ms]);
-  useEffect(() => {
-    if (!asks || (held && !mine)) return;
-    const from = Date.now();
-    const t = window.setTimeout(() => go.current(true), mine ? MINE_MS : togo.current);
-    return () => {
-      window.clearTimeout(t);
-      if (!mine) togo.current = Math.max(1_000, togo.current - (Date.now() - from));
-    };
-  }, [asks, id, held, mine]);
-  /* eslint-enable react-hooks/set-state-in-effect */
+  const v = up ? (calls.find((x) => x.id === up.id) ?? null) : null;
+  const mine = v?.yours ?? null;
 
   const short = tall < SHORT_PX;
   return (
@@ -148,7 +106,7 @@ export function CallPlate({ meId, calls, sc, at, quiet, unsent, onAnswer, onCard
               on={mine ? [{ who: meId, name: "You", you: true, answer: mine, bet: null }] : []}
               me={{ who: meId, name: "You" }}
               words={unsent(v.id) ? "No signal. It\u2019ll count" : mine ? toChange(v.options.length) : v.count > 1 ? `${v.count} in` : `${v.maker.name} is in`}
-              ms={mine ? undefined : up.ms}
+              ms={mine ? undefined : up.ms!}
               onAnswer={up.leaving || !open(v) ? undefined : (a) => a !== mine && onAnswer(v, a)}
               onSkip={() => leave(true)}
               tight={tall < 380}
@@ -186,7 +144,7 @@ export function CallPlate({ meId, calls, sc, at, quiet, unsent, onAnswer, onCard
               </div>
               <Choices v={v} sc={sc} disabled={up.leaving || !open(v)} onPick={(a) => a !== mine && onAnswer(v, a)} />
               <small className="type-small mt-2 block text-muted-foreground">{unsent(v.id) ? "No signal. It\u2019ll count" : mine ? toChange(v.options.length) : v.count > 1 ? `${v.count} in` : `${v.maker.name} is in`}</small>
-              {!mine && !up.leaving && <TimeLeft ms={up.ms} held={held} />}
+              {!mine && !up.leaving && <TimeLeft ms={up.ms!} held={held} />}
             </div>
           )}
         </Plate>

@@ -28,6 +28,7 @@ import {
   type Scored,
   type ShowCall,
 } from "@/lib/game/show-calls";
+import { askable } from "@/lib/game/askable";
 import { momentOf } from "@/lib/game/live-results";
 import { fnvUnit } from "@/lib/game/fnv.js";
 import { isUuid, type SessionUser } from "./auth-helpers";
@@ -39,6 +40,7 @@ import { couchResults, groupsAt, researchEarly, researchFinalAt, scoreBook } fro
 import { firstAfter, type NightNext } from "./night";
 import { notifyShowCall } from "./push-events";
 import { DEFAULT_RUNTIME_MIN, latestBegun, seasonSchedules } from "./schedule";
+import { pollsRead, resultsIn, shutOf, type PollsRead } from "./night-polls";
 import { heardBy, sipRead, type SipRead } from "./sip";
 import { watchAccess } from "./watch-along";
 import { factContextKept, quoteWord } from "./episode-facts";
@@ -46,7 +48,7 @@ import * as Facts from "@/lib/game/formats/episode-facts.js";
 
 // Show calls, the server (docs/PLAN-show-calls.md step 2; the rules: src/lib/game/show-calls.ts; migration 0467). Under
 // /api/seasons/[seasonId]/watch/[n]/calls, on a couch (`?couch=`; none: yours alone):
-//   GET    ?at=&started=                         what's offered at your point, and the calls on the episode as you may see them
+//   GET    ?at=&shut=                            what's offered at your point, the calls on the episode as you may see them, and the night's polls (`shut`: the ones you've put away)
 //   POST   { offer, at, mode?, span?, question?, choices?, answer? }   make one (the offer from GET); `answer`: yours with it
 //   DELETE .../calls/[callId]  ?at=               Undo, within 10 s of making it (it never reached anyone); after, its maker
 //                                                deletes it while it's open on their clock (`at`), gone for everyone
@@ -179,12 +181,13 @@ async function callAccess(user: SessionUser, seasonId: string, couchId: string |
  * refused (`strict`), reading answers quietly with nothing offered (BACKLOG 381, 386: Tonight and a game page read it on any show).
  */
 async function offersAt(seasonId: string, n: number, results: CallResult[], at: number, strict = false): Promise<{ offers: CallAsk[]; people: string[] }> {
-  const [book, cast, schedules, usual, facts] = await Promise.all([
+  const [book, cast, schedules, usual, facts, known] = await Promise.all([
     bookOf(seasonId, n),
     castAt(seasonId, n),
     seasonSchedules([seasonId]),
     usualAt(seasonId, n),
     factContextKept(seasonId).catch(() => ({}) as Record<string, Facts.FactEntry>),
+    resultsIn(seasonId, n),
   ]);
   if (!book && strict) throw new HttpError(409, "This show has no rulebook to make a game on yet");
   if (!book) return { offers: [], people: cast.people };
@@ -192,7 +195,8 @@ async function offersAt(seasonId: string, n: number, results: CallResult[], at: 
   // Somebody watching behind: a later episode's out already, so the rules may know more than they do.
   const behind = latestBegun(schedules.get(seasonId)) > n;
   const offers = callOffers({ been: behind ? { moments: new Set(Object.keys(usual.moments)), ways: new Set(usual.ways) } : null, blocks: book.blocks as never, episode: n, lastEpisode: last, phaseStarts: book.phaseStarts, groups: cast.groups, scored: scoredAt(results, at), aliases: book.aliases as never, usual, people: cast.people.length, quote: !Facts.factProblem("titleQuote", facts.titleQuote) });
-  return { offers, people: cast.people };
+  // Only what the app can score by itself (askable.ts): with no results for the episode yet, that's nothing of its own, and what's left is what a friend types.
+  return { offers: offers.filter((o) => askable({ by: o.form === "own" ? "friend" : "app", counts: o.form === "ou" || o.form === "h2h" }, { sport: false, results: known }) === "scored"), people: cast.people };
 }
 
 interface CallRow {
@@ -293,6 +297,8 @@ export interface CallsRead {
   tally: { who: string; name: string; you: boolean; points: number }[];
   /** Take a sip on it, as you may see it (sip.ts); null: nobody's dealt one. */
   sip: SipRead | null;
+  /** The night's polls (night-polls.ts), while you're watching it; null otherwise. */
+  polls: PollsRead | null;
   /** When this answer next changes with nothing written (night.ts, PLAN-settle-once step 4a): read again then. */
   next?: NightNext;
 }
@@ -306,7 +312,7 @@ const sipOn = async (user: SessionUser, seasonId: string, n: number, couch: stri
  * yours, wherever you made them, and the couch's once their Undo has passed and your clock has reached them (before you start watching, all
  * but a question somebody typed themselves: mayHear).
  */
-export async function callsRead(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, q: { at?: unknown }, now = new Date()): Promise<CallsRead> {
+export async function callsRead(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, q: { at?: unknown; shut?: unknown }, now = new Date()): Promise<CallsRead> {
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
   const { n, couch, aired, before } = await callAccess(user, seasonId, couchId, nIn, now);
   const at = before || q.at === undefined || q.at === null || q.at === "" ? null : Math.min(msParam(q.at, "at"), aired);
@@ -325,6 +331,8 @@ export async function callsRead(user: SessionUser, seasonId: string, couchId: st
       : Promise.resolve(null),
     before ? null : sipOn(user, seasonId, n, couch, aired, at),
   ]);
+  // (With where they are: somebody who's seen it hears whatever was said late.)
+  const asked = at === null ? null : pollsRead(user, seasonId, n, couch, { at, seen: where.seen, shut: shutOf(q.shut) }).catch((e) => (console.error("[night-polls]", e), null));
   // researchEarly's rule, on the final time read once.
   const early = finalAt !== null && Date.now() < finalAt;
   const opts = decideAt(endMs, at, where.seen);
@@ -412,10 +420,11 @@ export async function callsRead(user: SessionUser, seasonId: string, couchId: st
   // lookAgain): further off, it would say when something's been called or scored.
   const taps = results.flatMap((r) => r.taps.filter((tap) => !tap.takenBack).flatMap((tap) => [tap.at, tap.at + LATE_MS]));
   const next: NightNext = {
-    ms: at === null ? null : lookAgain(firstAfter([...moments, ...taps, endMs, sipping?.next], at), at),
+    ms: at === null ? null : lookAgain(firstAfter([...moments, ...taps, endMs, sipping?.next, ...((await asked)?.next ?? [])], at), at),
     wall: firstAfter([soon?.rows[0]?.t ? Number(soon.rows[0].t) + 10_000 + 250 : null, early ? finalAt : null], now.getTime()),
   };
-  return { offers, people, out: [...goneAt(results, where.seen ? Infinity : at ?? 0)], calls: views, tally: t.map((x) => ({ who: x.userId, name: names.get(x.userId)?.name ?? "Someone", you: !!names.get(x.userId)?.you, points: x.points })), sip: sipping?.sip ?? null, next };
+  const night = await asked;
+  return { offers, people, polls: night && { polls: night.polls, people: night.people }, out: [...goneAt(results, where.seen ? Infinity : at ?? 0)], calls: views, tally: t.map((x) => ({ who: x.userId, name: names.get(x.userId)?.name ?? "Someone", you: !!names.get(x.userId)?.you, points: x.points })), sip: sipping?.sip ?? null, next };
 }
 
 export interface MakeBody {

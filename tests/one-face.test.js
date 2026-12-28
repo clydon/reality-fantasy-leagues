@@ -41,6 +41,8 @@ const NOT_OURS = {
   "src/new/show/show-calls.tsx#PickTwo": CLOCK,
   "src/new/show/show-calls.tsx#Answers": CLOCK,
   "src/new/show/call-plate.tsx#Choices": CLOCK,
+  "src/new/show/night-polls.tsx#Faces": CLOCK,
+  "src/new/show/night-polls.tsx#PollLine": ROW,
   "src/new/sports/midgame/parts.tsx#Pair": CLOCK,
   "src/new/show/trivia.tsx#Round": "a trivia answer: their card could give it away",
   "src/new/couch/ready/ready-card.tsx#ReadyCard": "somebody's first pick, one tap from an invite: nothing else on it to get lost in",

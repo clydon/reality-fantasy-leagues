@@ -194,6 +194,9 @@ const GROUP_SLICES = {
   show_calls: SHOW_CALLS_IN,
   show_call_answers: `call_id IN (SELECT id FROM show_calls WHERE ${SHOW_CALLS_IN})`,
   show_call_said: `call_id IN (SELECT id FROM show_calls WHERE ${SHOW_CALLS_IN})`,
+  // A night's polls (0545): the episodes' own, and what the group's people said with their couches or alone (someone else's stay out: they'd bring that person along).
+  night_polls: "season_id = ANY($S::uuid[])",
+  night_poll_answers: `season_id = ANY($S::uuid[]) AND user_id IN ${PEOPLE} AND (couch_id IS NULL OR couch_id IN ${COUCHES})`,
   // What a season's games are graded on: the cards the bot chose (0208), the outside numbers read once (0213), the trivia a round is
   // (0140: its key is read from the questions every time, less those an admin pulled) and bingo's bank (0146: a computer player's card
   // is dealt from it at every read). Everyone's flags: they decide what's left of both.
