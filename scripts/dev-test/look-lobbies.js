@@ -13,7 +13,7 @@ const path = require("path");
 const { open } = require("./browser");
 const arg = (k, d) => (process.argv.slice(2).find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
 const SIZES = arg("size", "412x760").split(",").map((s) => s.split("x").map(Number));
-const ONLY = arg("only", "front,show,later,soon,door,private,watch,match,walk,own,story").split(",");
+const ONLY = arg("only", "front,show,later,soon,door,private,watch,match,walk,switch,own,story").split(",");
 const OUT = path.resolve(arg("out", ".ui-atlas/lobbies"));
 const BASE = process.env.BASE || "http://localhost:3000";
 let bad = 0;
@@ -60,9 +60,15 @@ const seen = (page) =>
     const t = await open({ width, height, motion: "on", ...(ONLY.includes("signed") ? { user: arg("user"), pass: arg("pass") } : {}) });
     const { page } = t;
     page.setDefaultTimeout(12_000);
+    // (A robot isn't counted either, by what its browser calls itself: server/steps.ts.)
+    await (await page.context().newCDPSession(page)).send("Network.setUserAgentOverride", { userAgent: "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36" });
     /** One part of it failing is said, and the rest is still looked at. */
     const part = async (name, run) => ONLY.includes(name) && (await run().catch(async (e) => (await page.screenshot({ path: path.join(OUT, `stopped-${name}.png`) }).catch(() => {}), ok(false, `${at} ${name}: it ran to its end`, `${page.url()} ${e.message.split("\n").slice(0, 3).join(" ")}`))));
     await page.addInitScript(() => {
+      // (A browser a program's driving isn't counted, lib/step.ts: this one says it's a person's, so the counting's looked at too.)
+      Object.defineProperty(Navigator.prototype, "webdriver", { get: () => false });
+      // Sending a link: they picked somebody, and it went.
+      navigator.share = async () => {};
       window.__cls = 0;
       new PerformanceObserver((l) => l.getEntries().forEach((e) => !e.hadRecentInput && ((window.__cls += e.value), (window.__what = [...(window.__what ?? []), ...e.sources.map((s) => `${e.value.toFixed(3)} ${s.node?.nodeName} ${(s.node?.textContent ?? "").slice(0, 30)} ${Math.round(s.previousRect.y)}>${Math.round(s.currentRect.y)}`)].slice(-6))))).observe({ type: "layout-shift", buffered: true });
     });
@@ -142,6 +148,18 @@ const seen = (page) =>
       await page.waitForTimeout(700);
       await tells(kind, ep);
     };
+    /** What's been counted of this visit (lib/steps.ts), in order, and that the server has it. */
+    const counted = async (want, what) => {
+      await page.waitForTimeout(800);
+      const v = JSON.parse((await page.evaluate(() => sessionStorage.getItem("gys.visit"))) ?? "{}");
+      // (Written a few seconds at a time.)
+      for (let i = 0; v.id && i < 20 && (await pool.query("SELECT count(DISTINCT step)::int AS n FROM step_visits WHERE visit = $1", [v.id])).rows[0].n < v.said.length; i++) await page.waitForTimeout(500);
+      const said = (v.said ?? []).map((x) => x.split(" ")[0]);
+      const at_ = want.map((x) => said.indexOf(x));
+      const kept_ = v.id ? (await pool.query("SELECT steps FROM (SELECT visit, array_agg(DISTINCT step) AS steps FROM step_visits WHERE visit = $1 GROUP BY 1) x", [v.id])).rows[0]?.steps ?? [] : [];
+      ok(at_.every((i, k) => i >= 0 && (!k || i > at_[k - 1])) && want.every((x) => kept_.includes(x)), `${at} ${what}: how far they got is counted, a step at a time`, { said, kept: kept_ });
+      if (v.id) await pool.query("DELETE FROM step_visits WHERE visit = $1", [v.id]);
+    };
     const choose = async (kind) => {
       if (kind === "see") for (const q of await page.locator("[data-ask]").all()) await q.locator("[data-say]").first().click();
       else for (let i = 0; i < (kind === "few" ? 3 : 1); i++) await page.locator("[data-cast]").nth(i * 2).click();
@@ -150,6 +168,8 @@ const seen = (page) =>
     await part("walk", async () => {
       // As somebody of seventy-five would: a show's picture, a game on it, Join, three faces, Start; the episode with everybody's comments; and how they did. And Back, on the way, to where they came from.
       await page.goto(`${BASE}/front`, { waitUntil: "load" });
+      await page.evaluate(() => sessionStorage.clear());
+      await page.reload({ waitUntil: "load" });
       await page.locator(`.l-poster[href*="${over}"]`).first().click();
       await page.waitForSelector("[data-lobbies]");
       await page.locator('[data-ep="3"]').click();
@@ -180,6 +200,15 @@ const seen = (page) =>
       await page.locator('[data-two-way="stats"]').click();
       await page.waitForTimeout(500);
       await shot("picks-stats");
+      // Who's this? The i on a face in it: their card, as it was before the episode, with the way to pick them.
+      await page.locator("[data-by-numbers] [data-who]").first().click();
+      await page.waitForFunction(() => ([...document.querySelectorAll("[role=dialog]")].pop()?.innerText.length ?? 0) > 120, null, { timeout: 30_000 }).catch(() => {});
+      await page.waitForTimeout(700);
+      await shot("picks-card");
+      const card = await page.locator("[role=dialog]").last().innerText();
+      ok(/Ep(isode)?\s*2/i.test(card) && !/Ep(isode)?\s*(3|4|5|6|7|8|9|1\d)\b/i.test(card), `${at} walk: somebody's card from there, and nothing on it of Episode 3 or after`, card.slice(0, 500));
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(500);
       await page.locator('[data-two-way="faces"]').click();
       await page.locator("[data-back]").click();
       await page.waitForSelector("[data-lobbies]");
@@ -236,6 +265,7 @@ const seen = (page) =>
       ok((await page.locator('[data-next="on"]').count()) === 1 && (await page.locator('[data-next="keep"]').count()) === 0, `${at} walk: kept, and on to the next`);
       await shot("kept");
       kept.push(name);
+      await counted(["lobby.front", "lobby.show", "lobby.open", "lobby.join", "lobby.pick", "lobby.start", "lobby.finish", "account.see", "lobby.keep", "account.password"], "walk");
       // An account now, so Games is theirs, with a way back in; and the front page asks nobody with one to sign up.
       await look("games", "/games", true);
       ok((await page.locator("[data-open-lobbies] [data-lobby]").count()) >= 1 && (await page.locator("[data-all-lobbies]").getAttribute("href")) === "/front", `${at} games: a way to the lobbies`);
@@ -292,10 +322,46 @@ const seen = (page) =>
         ok(/for now/.test(await page.locator("main").innerText()), `${at} story: what only they've said is for now`);
       }
     });
+    // gameyourshow.com itself (docs/RELEASE-LOBBIES.md): the new page for a stranger, and for whoever's only walked into a lobby; the one before it with a file renamed; and the lobbies shut with another.
+    await part("switch", async () => {
+      await page.context().clearCookies();
+      const NEW = /class="l-posters/;
+      const root = await page.request.get(`${BASE}/`, { maxRedirects: 0 });
+      const html = await root.text();
+      ok(root.status() === 200 && NEW.test(html) && !/name="robots"/.test(html) && !root.headers()["x-robots-tag"], `${at} switch: "/" is the new front page, and may be found`, [root.status(), root.headers()["x-robots-tag"]]);
+      ok(/noindex/.test((await page.request.get(`${BASE}/front`)).headers()["x-robots-tag"] ?? ""), `${at} switch: its other address says it's the same one`);
+      ok((await (await page.request.get(`${BASE}/sitemap.xml`)).text()).split("/lobbies/show/").length > 1, `${at} switch: the shows with something open are in the sitemap`);
+      const [file, away] = [path.resolve(arg("play", ".play"), "lobbies.html"), path.resolve(arg("play", ".play"), "lobbies.off")];
+      fs.renameSync(file, away);
+      try {
+        const was = await (await page.request.get(`${BASE}/`)).text();
+        ok(was.length > 50_000 && !NEW.test(was), `${at} switch: that file away, it's the one before`);
+      } finally {
+        fs.renameSync(away, file);
+      }
+      const off = process.env.LOBBIES_OFF_FILE;
+      if (!off) return void console.log("  (LOBBIES_OFF_FILE isn't said, so the lobbies weren't shut)");
+      fs.writeFileSync(off, "");
+      try {
+        await page.goto(`${BASE}${show}/few?episode=2`, { waitUntil: "load" });
+        await page.waitForTimeout(900);
+        await page.locator('[data-next="join"]').click();
+        ok(await page.getByText("Lobbies are shut for a moment").waitFor({ timeout: 8000 }).then(() => true, () => false), `${at} switch: shut, Join says so`);
+        await shot("lobby-shut");
+      } finally {
+        fs.rmSync(off, { force: true });
+      }
+      await page.locator('[data-next="join"]').click();
+      await page.waitForSelector("[data-picking]", { timeout: 60_000 });
+      await page.goto(`${BASE}/`, { waitUntil: "load" });
+      await page.waitForURL(/\/front$/, { timeout: 15_000 }).catch(() => {});
+      ok(/\/front$/.test(page.url()) && (await page.locator(".l-first").count()) > 0, `${at} switch: somebody who's only walked into one has the front page at "/" still`, page.url());
+    });
     await part("own", async () => {
       // A stranger again: `walk` has just kept their score, and somebody with an account isn't asked their name.
       await page.context().clearCookies();
-      await page.evaluate(() => localStorage.clear()).catch(() => {});
+      await page.evaluate(() => (localStorage.clear(), sessionStorage.clear())).catch(() => {});
+      await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: BASE }).catch(() => {});
       // A private one: made by one phone, its link opened by another.
       await page.goto(`${BASE}${show}/few?with=friends`, { waitUntil: "load" });
       await page.locator("[data-name]").fill("Rose");
@@ -320,23 +386,30 @@ const seen = (page) =>
       await page.waitForSelector("[data-lobby-in]");
       ok(/Dev/.test(await page.locator('[data-seat="taken"]').innerText()), `${at} own: by the name they typed, however soon they typed it`, await page.locator('[data-seat="taken"]').innerText());
       // Taken out by whoever runs it, they're told so at its link, and shown somewhere to play; the link's a new one.
-      const fresh = await page.evaluate(async () => {
-        const at = `/api/lobbies/${location.pathname.split("/").pop()}`;
-        const seat = (await fetch(at).then((r) => r.json())).who.find((w) => !w.you).seat;
-        return (await fetch(at, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ do: "out", seat }) }).then((r) => r.json())).private?.letters;
-      });
+      await page.locator('[data-next="send"]').click();
+      await page.locator("[data-seat-tap]").click();
+      await page.waitForSelector('[data-next="take-out"]');
+      await page.waitForTimeout(500);
+      await shot("take-out");
+      await page.locator('[data-next="take-out"]').click();
+      await page.waitForFunction((was) => document.querySelector("[data-link]")?.dataset.link !== was, letters, { timeout: 15_000 });
+      await page.waitForTimeout(500);
+      const fresh = await page.locator("[data-link]").getAttribute("data-link");
+      ok((await page.locator('[data-seat="taken"]').count()) === 0, `${at} own: a tap on them, and they're out of it`);
+      await shot("private-after");
+      await counted(["private.make", "private.came", "private.send"], "own");
       await two.page.goto(`${BASE}/${fresh}`, { waitUntil: "load" });
       ok(fresh !== letters && (await two.page.locator("[data-taken-out]").count()) === 1 && (await two.page.locator('[data-next="open"]').count()) === 1, `${at} own: taken out, they're told, and there's somewhere to play`, { fresh, letters, said: await two.page.locator("body").innerText() });
       await two.page.screenshot({ path: path.join(OUT, `taken-out${at === "412x760" ? "" : `-${at}`}.png`) });
       await two.close();
     });
     // (The app's own frame asks for Home on every page of it, a stranger's too, and is told no: tune-in.tsx, long before these.)
-    const errors = t.errors.filter((e) => !/401.*\/api\/me\/home/.test(e));
+    const errors = t.errors.filter((e) => !/401.*\/api\/me\/home|409.*\/api\/lobbies\/join/.test(e));
     // (Of a page that wasn't as the server drew it, the lines that weren't.)
     ok(!errors.length, `${at}: no errors`, errors.slice(0, 5).map((e) => (/hydrated/.test(e) ? `hydrated otherwise: ${e.split("\n").filter((x) => /^\s*[+-] {2,}/.test(x)).join(" | ").replace(/\s+/g, " ")}` : e)));
     await t.close();
   }
-  if (["walk", "own", "story"].some((x) => ONLY.includes(x))) {
+  if (["walk", "own", "story", "switch"].some((x) => ONLY.includes(x))) {
     const { rowCount } = await pool.query(`DELETE FROM "user" WHERE id IN (SELECT user_id FROM new_accounts WHERE way = 'lobby' AND made_at >= $1) OR username = ANY($2::text[])`, [t0, kept]);
     await pool.query("DELETE FROM lobbies l WHERE made_at >= $1 AND NOT EXISTS (SELECT 1 FROM lobby_seats s WHERE s.lobby_id = l.id)", [t0]);
     console.log(`  (${rowCount} who walked in, taken out again)`);

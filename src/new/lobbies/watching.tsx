@@ -5,6 +5,7 @@
 // talk's edge; and their own picks stand at its foot. As it ends it's told so, and goes back to the lobby, where how they did is.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { lobbyPaths } from "@/lib/lobbies";
+import { step } from "@/lib/step";
 import type { LobbyRead } from "@/lib/server/show-lobbies";
 import { useNav } from "../nav";
 import { toast } from "../ui/toast";
@@ -44,6 +45,15 @@ export function useLobbyWatch(l: FromLobby | null, seasonId: string, episode: nu
     };
   }, [id, phase]);
 
+  // It's begun: counted, with no name (lib/steps.ts). A private one's is the phone's that runs it, and nobody else's.
+  const isPrivate = data?.private;
+  const known = !!l?.only || !!data;
+  useEffect(() => {
+    if (!id || phase !== "on" || !known) return;
+    if (!isPrivate) step("lobby.start", seasonId);
+    else if (isPrivate.host) step("private.start", seasonId);
+  }, [id, phase, known, isPrivate, seasonId]);
+
   // The lines they've taken down, on any phone of theirs.
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => {
@@ -76,7 +86,10 @@ export function useLobbyWatch(l: FromLobby | null, seasonId: string, episode: nu
     setFailed(false);
     try {
       // (What it answers is the lobby as it now is, so its page opens on how they did and never on what was so before the episode.)
-      if (l?.only) await finished(id);
+      if (l?.only) {
+        await finished(id);
+        step("lobby.finish", seasonId);
+      }
       else await act({ do: "done" });
       nav.replace(to);
     } catch {
@@ -84,7 +97,7 @@ export function useLobbyWatch(l: FromLobby | null, seasonId: string, episode: nu
       setFailed(true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `nav` is new at every render, and this is for one moment
-  }, [id, to, act]);
+  }, [id, to, act, seasonId]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- what the end of the episode sets off, once
     if (phase === "end") void end();

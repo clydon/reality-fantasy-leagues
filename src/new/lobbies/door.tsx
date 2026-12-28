@@ -8,6 +8,7 @@ import { Link2, Plus } from "lucide-react";
 import { splitFrame } from "@/lib/art-frame";
 import { BOT_FACE } from "@/lib/faces";
 import { lineSaid, lobbyPaths, nameSaid, seasonLine, type LobbyFace, type LobbyPage, type LobbyScoring } from "@/lib/lobbies";
+import { step } from "@/lib/step";
 import { COMPUTERS } from "@/play/computers";
 import { Face } from "@/play/pet";
 import { Cover } from "../covers/cover";
@@ -28,12 +29,13 @@ const H = 310;
 /** A bot in a seat has one of the party's own robots' faces, so five of them aren't one robot five times. */
 export const drawn = (f: LobbyFace, i: number) => (f.bot && f.face === BOT_FACE ? { face: COMPUTERS[i % COMPUTERS.length].face, colour: COMPUTERS[i % COMPUTERS.length].colour } : f);
 
-export function Seat({ who, name, you, plus = false, me }: { who?: { face: string; colour: string } | null; name?: string; you?: boolean; plus?: boolean; me?: LobbyMe | null }) {
+export function Seat({ who, name, you, plus = false, me, onTap }: { /** Whoever runs it, on somebody in it. */ onTap?: () => void; who?: { face: string; colour: string } | null; name?: string; you?: boolean; plus?: boolean; me?: LobbyMe | null }) {
   return (
-    <li className="grid justify-items-center gap-2 max-[339px]:[zoom:.86]" data-seat={you ? "you" : who ? "taken" : "empty"}>
+    <li className="relative grid justify-items-center gap-2 max-[339px]:[zoom:.86]" data-seat={you ? "you" : who ? "taken" : "empty"}>
       <span className={`relative block rounded-[3px] ${you ? "outline-[3px] outline-offset-[3px] outline-foreground" : ""}`}>
         {you && me ? <MyFace me={me} size={60} /> : who ? <Face face={who.face} colour={who.colour} size={60} /> : <span className="grid size-[60px] place-items-center rounded-[3px] bg-foreground/[.09] text-foreground/75">{plus && <Plus className="size-6" aria-hidden />}</span>}
       </span>
+      {onTap && <button type="button" data-seat-tap aria-label={`Take ${name} out`} onClick={onTap} className="absolute inset-0 rounded-[3px] focus-visible:outline-2 focus-visible:outline-foreground" />}
       {name && <b className={`block h-4 w-full px-1 text-center leading-none ${you ? "font-extrabold" : "font-semibold text-foreground/85"}`}><FitLine sizes={[13, 12, 11, 10]}>{name}</FitLine></b>}
     </li>
   );
@@ -98,6 +100,10 @@ export function LobbyDoor({ first, kind, cast, me, friends, scoring }: { /** Whe
   useEffect(() => {
     if (friends) top.current?.focus({ preventScroll: true });
   }, [friends]);
+  // (Making one of their own is counted apart: own.tsx.)
+  useEffect(() => {
+    if (!friends && !soon) step("lobby.open", s.id);
+  }, [friends, soon, s.id]);
   const [going, setGoing] = useState(false);
   /** They're further back on this show than the episode: said first, since who there is to pick says who's gone. */
   const [ahead, setAhead] = useState<string | null>(null);
@@ -108,6 +114,7 @@ export function LobbyDoor({ first, kind, cast, me, friends, scoring }: { /** Whe
       // (A whole load: somebody with no account's signed in by the answer, which every page reads as it's made.)
       // In the door's place, so Back from it is the list they came from.
       const is = await join(s.id, ep, t.kind, !!ahead);
+      step("lobby.join", s.id);
       location.replace(watch ? lobbyPaths.watch(s.id, ep, is.lobby, { only: true }) : is.go);
     } catch (e) {
       const x = e as Error & { why?: string; may?: boolean };

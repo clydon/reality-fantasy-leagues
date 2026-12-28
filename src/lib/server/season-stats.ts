@@ -266,9 +266,10 @@ export async function seasonFactsFor(user: SessionUser | null, seasonId: string,
   };
 }
 
-export async function seasonStats(user: SessionUser, seasonId: string, couchId: string | null, range: { from?: string | null; to?: string | null }): Promise<SeasonStats> {
+/** `asOf`: nobody's in particular, as somebody who'd seen that many episodes would have it, whoever's asking (a lobby's picks: lobby-form.ts). */
+export async function seasonStats(user: SessionUser | null, seasonId: string, couchId: string | null, range: { from?: string | null; to?: string | null }, asOf = 0): Promise<SeasonStats> {
   const [f, properties, { rows: [which] }] = await Promise.all([
-    seasonFactsFor(user, seasonId, couchId),
+    user ? seasonFactsFor(user, seasonId, couchId) : seasonFactsFor(null, seasonId, null, asOf),
     seasonCastProperties(seasonId),
     pool.query(`SELECT s.slug, ss.season_number AS n FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1`, [seasonId]),
   ]);

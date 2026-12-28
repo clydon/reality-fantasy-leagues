@@ -2,8 +2,9 @@
 
 // A sport's game, and everything on it you could walk into (docs/PLAN-lobbies.md): the same page as a show's (show.tsx), its two teams in place of the picture and no episode to choose. Its lobby is one of the
 // party's rooms (src/play), which has a page of its own. The score's never here.
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { lobbyPaths, matchLine, ownRoomFor, type MatchPage } from "@/lib/lobbies";
+import { step } from "@/lib/step";
 import { sidesOf, teamLook } from "@/lib/team-look/colours";
 import { Letters, SportMark } from "@/lib/team-look/view";
 import { splitOf, sportOf, wideOf } from "@/lib/team-look/draw";
@@ -30,6 +31,7 @@ export function MatchLobbies({ first, me, friends }: { first: MatchPage; me: Lob
   const on = sidesOf(kits[0], kits[1]);
   const sport = sportOf(m.league);
   const when = useWhen(m.at);
+  useEffect(() => step("lobby.show", m.league), [m.league]);
   const world = useMemo<CoverWorld>(() => ({ sport: true, art: null, people: [], gone: [], couch: [], teams: [m.away, m.home].map((t) => ({ abbr: t.abbr, color: t.color })) }), [m]);
   const beside = lobbies.slice(1);
   // As high as the drawing's, and never into the mark: three wide letters step down to the room there is on a phone 320 across.

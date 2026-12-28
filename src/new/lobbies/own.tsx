@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { Lock, Send } from "lucide-react";
 import { lineSaid, lobbyPaths, nameSaid, seasonLine, type LobbyFace } from "@/lib/lobbies";
 import type { LobbyDoor as Found } from "@/lib/server/show-lobbies";
+import { step } from "@/lib/step";
 import type { Me } from "@/play/keep";
 import { MeRow } from "@/play/me";
 import { CoverProvider } from "../covers/parts";
@@ -40,8 +41,10 @@ function Enter({ me, dealt, ask, children, line }: { me: LobbyMe | null; dealt: 
     setGoing(true);
     try {
       // (A whole load: who's signed in is new. In this page's place, so Back is where they came from.)
-      location.replace((await intoOwn({ ...ask, // (Tapped before who they'd be has come, the name they gave still goes with it.)
-        ...(known ? {} : !as ? (early.trim() ? { name: early.trim() } : {}) : { name: as.name.trim(), face: as.face, colour: as.colour }), ...(no?.why === "ahead" ? { anyway: true } : {}) })).go);
+      const is = await intoOwn({ ...ask, // (Tapped before who they'd be has come, the name they gave still goes with it.)
+        ...(known ? {} : !as ? (early.trim() ? { name: early.trim() } : {}) : { name: as.name.trim(), face: as.face, colour: as.colour }), ...(no?.why === "ahead" ? { anyway: true } : {}) });
+      if (typeof ask.season === "string") step("private.make", ask.season);
+      location.replace(is.go);
     } catch (e) {
       const x = e as No;
       // Taken out while this was open: the page itself has what to say of it.
@@ -150,12 +153,16 @@ export const TakenOut = () => (
 );
 
 /** Its link, and a tap that sends it: the phone's own way of sharing, else it's copied. */
-export function SendLink({ letters, what }: { letters: string; what: string }) {
+export function SendLink({ letters, what, onSent }: { letters: string; what: string; onSent?: () => void }) {
   const send = async () => {
     const url = `${location.origin}/${letters}`;
     try {
-      if (navigator.share) return await navigator.share({ text: `Play ${what} with me`, url });
+      if (navigator.share) {
+        await navigator.share({ text: `Play ${what} with me`, url });
+        return onSent?.();
+      }
       await navigator.clipboard.writeText(url);
+      onSent?.();
       toast("Copied. Paste it to your friends");
     } catch (e) {
       // (They looked at where it could go, and shut it.)

@@ -32,6 +32,13 @@ const SAYS = {
   shared: "Turn any show into a game",
   sharedLine: "Guess what happens. See which friend was right. Any show, any sport, whenever you watch.",
 };
+/** The one that opens onto the lobbies says what it is: somewhere to walk into. */
+const SAYS_LOBBIES = {
+  title: "Game Your Show: turn any show into a game",
+  line: "Play along with the show you're watching: Survivor, Below Deck, Love Island, even football. Join a lobby or make one for friends, live or at your own pace, with no spoilers. Free.",
+  shared: "Turn any show into a game",
+  sharedLine: "Live, or at your own pace. No spoilers. Free, with no account needed to join.",
+};
 
 /** Every picture the page asks for, from the store, or why not. */
 function stored(list = JSON.parse(fs.readFileSync(LIST, "utf8")).files) {
@@ -63,7 +70,7 @@ const doorAsks = () => [...new Set(fs.readdirSync(path.join(DOOR, "screens")).fl
 function build({ out, base }) {
   const { parts, screen } = require("./build");
   const files = stored();
-  // Two of them, of the same pictures: today's, and the one that opens onto the lobbies (src/front2/first), which is handed out at an address of its own till it takes the other's place (src/lib/server/front.ts).
+  // Two of them, of the same pictures: today's, and the one that opens onto the lobbies (src/front2/first), which is gameyourshow.com (src/lib/server/front.ts). The first stands beside it, to go back to (docs/RELEASE-LOBBIES.md).
   const both = [["front.html", parts("yours")], ["lobbies.html", parts("yours", { first: true })]];
   const [page, js, css] = ["html", "js", "css"].map((k) => both.map(([, p]) => p[k]).join("\n"));
   const named = new Set([...files.map(([f]) => f), ...[...`${page}${js}${css}`.matchAll(/["'`(](a\/[\w./-]+\.(?:svg|woff2))/g)].map((m) => m[1]), ...["you", "maya", "dev", "riley", "sam"].map((x) => `a/face-${x}.svg`)]);
@@ -86,6 +93,7 @@ function build({ out, base }) {
 /** One of them, put together and written down. */
 function written(file, { html: page, js, css, words }, { out, base, at }) {
   const lobbies = file === "lobbies.html";
+  const says = lobbies ? SAYS_LOBBIES : SAYS;
   const placed = (s) => s.replace(/(["'`]|url\()a\/(?=[\w$])/g, `$1${at}a/`).replace(/https:\/\/gameyourshow\.com\//g, "/");
   const code = placed(js).replace(/<\/script/g, "<\\/script");
   const list = placed(words);
@@ -103,17 +111,17 @@ function written(file, { html: page, js, css, words }, { out, base, at }) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="${csp}">
-<title>${SAYS.title}</title>
-<meta name="description" content="${e(SAYS.line)}">
+<title>${says.title}</title>
+<meta name="description" content="${e(says.line)}">
 <meta name="theme-color" content="#07080d">
 <link rel="icon" href="${base}a/icon.png">
 <link rel="apple-touch-icon" href="${base}a/apple-icon.png">
 <link rel="canonical" href="https://www.gameyourshow.com/">
-${lobbies ? '<meta name="robots" content="noindex">\n' : ""}<meta property="og:type" content="website">
+<meta property="og:type" content="website">
 <meta property="og:site_name" content="Game Your Show">
 <meta property="og:url" content="https://www.gameyourshow.com/">
-<meta property="og:title" content="${e(SAYS.shared)}">
-<meta property="og:description" content="${e(SAYS.sharedLine)}">
+<meta property="og:title" content="${e(says.shared)}">
+<meta property="og:description" content="${e(says.sharedLine)}">
 <meta property="og:image" content="https://www.gameyourshow.com${at}a/link.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">

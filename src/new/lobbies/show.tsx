@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { beforeYou, howMany, inOrder, lobbyPaths, nameSaid, seasonLine, type LobbyEpisode, type LobbyPage, type LobbyTile } from "@/lib/lobbies";
 import { RedditMark } from "@/play/room/foot";
+import { step } from "@/lib/step";
 import type { CoverWorld } from "../covers/cast";
 import { Cover } from "../covers/cover";
 import { CoverProvider } from "../covers/parts";
@@ -167,6 +168,7 @@ export function ShowLobbies({ first, cast, me, friends }: { first: LobbyPage; ca
   const [ep, setEp] = useState(first.episode.n);
   const { data = first, isPlaceholderData } = useLobbies(first.season.id, ep, first);
   const s = first.season;
+  useEffect(() => step("lobby.show", s.id), [s.id]);
   const world = useMemo(() => worldOf(cast, s.artUrl), [cast, s.artUrl]);
   // Another episode's names stay up while its numbers come: never the last one's numbers.
   const quiet = data.episode.n !== ep || (isPlaceholderData && ep !== first.episode.n);

@@ -160,6 +160,7 @@ export function StatsTableView({
   data = "stats-table",
   bars = true,
   mark,
+  look,
 }: {
   table: StatsTable;
   chip: TableChip;
@@ -180,6 +181,8 @@ export function StatsTableView({
   bars?: boolean;
   /** Beside a row's team and position (hurt, whose he is). */
   mark?: (row: TableRow) => ReactNode;
+  /** Where a tap on a row picks them: the i on their face, to their card (face/peek.tsx). */
+  look?: (row: TableRow) => ReactNode;
 }) {
   const col = chip.cols.find((c) => c.id === sort.col) ?? chip.cols[0];
   const then = chip.cols.find((c) => c.id !== col.id) ?? null;
@@ -216,7 +219,7 @@ export function StatsTableView({
   const lower = (col.better === "lower") !== sort.flip;
   const show = (xs: typeof sorted) =>
     xs.map((x) => (
-      <Row key={x.row.id} x={x} cols={cols} col={col} mark={mark} bar={bars && x.rank !== null ? barOf(sort.flip ? { ...col, better: col.better === "higher" ? "lower" : "higher" } : col, x.value, values) : 0} leader={x.rank === 1 && leader !== null} pick={pick ?? null} onOpen={onOpen} sport={sport} ground={ground} lowFirst={lower} />
+      <Row key={x.row.id} x={x} cols={cols} col={col} mark={mark} look={look} bar={bars && x.rank !== null ? barOf(sort.flip ? { ...col, better: col.better === "higher" ? "lower" : "higher" } : col, x.value, values) : 0} leader={x.rank === 1 && leader !== null} pick={pick ?? null} onOpen={onOpen} sport={sport} ground={ground} lowFirst={lower} />
     ));
   return (
     <div data-stats={data} data-chip={chip.key} data-sort={col.id} className="relative -mx-4">
@@ -317,7 +320,7 @@ function HeadButton({ col, on, lower, first, words, onSort, onExplain }: { col: 
   );
 }
 
-function Row({ x, cols, col, bar, leader, pick, onOpen, sport, ground, lowFirst, mark }: { mark?: (row: TableRow) => ReactNode; x: { row: TableRow; value: number | null; rank: number | null }; cols: TableCol[]; col: TableCol; bar: number; leader: boolean; pick: TablePick | null; onOpen: (row: TableRow) => void; sport: boolean; ground: string; lowFirst: boolean }) {
+function Row({ x, cols, col, bar, leader, pick, onOpen, sport, ground, lowFirst, mark, look }: { look?: (row: TableRow) => ReactNode; mark?: (row: TableRow) => ReactNode; x: { row: TableRow; value: number | null; rank: number | null }; cols: TableCol[]; col: TableCol; bar: number; leader: boolean; pick: TablePick | null; onOpen: (row: TableRow) => void; sport: boolean; ground: string; lowFirst: boolean }) {
   const r = x.row;
   const why = pick?.why(r) ?? null;
   const picked = pick?.picked(r) ?? false;
@@ -353,6 +356,7 @@ function Row({ x, cols, col, bar, leader, pick, onOpen, sport, ground, lowFirst,
             </small>
           </span>
         </button>
+        {look?.(r)}
       </div>
       {cols.map((c, i) => {
         const v = c.id === col.id ? x.value : valueOf(c, r);

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { seasonLine } from "@/lib/lobbies";
+import { lobbyPaths, nameSaid, seasonLine } from "@/lib/lobbies";
 import { isUuid } from "@/lib/server/auth-helpers";
 import { HttpError } from "@/lib/server/db";
 import { lobbyMe } from "@/lib/server/lobby-me";
@@ -16,7 +16,7 @@ export async function generateMetadata({ params, searchParams }: PageProps<"/lob
   const { seasonId, kind } = await params;
   const page = await read(seasonId, (await searchParams).episode);
   const t = page?.lobbies.find((x) => x.kind === kind);
-  return page && t ? { title: `${t.name}, ${seasonLine(page.season)}`, description: "One tap and you’re in. No account, no spoilers." } : {};
+  return page && t ? { title: `${nameSaid(t)}, ${seasonLine(page.season)}`, description: "One tap and you’re in. No account, no spoilers.", alternates: { canonical: `https://www.gameyourshow.com${lobbyPaths.door(page.season.id, t.kind)}` } } : {};
 }
 
 export default async function LobbyDoorPage({ params, searchParams }: PageProps<"/lobbies/show/[seasonId]/[kind]">) {

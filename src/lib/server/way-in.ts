@@ -52,6 +52,8 @@ export interface WayInMe {
   email: string | null;
   /** Let in (early access); a site admin always is. */
   approved: boolean;
+  /** Made in the last hour: back from Google, it's the account that has just been made there (welcome/you.tsx). */
+  justMade: boolean;
 }
 
 export interface WayIn {
@@ -71,6 +73,7 @@ export function wayInMe(user: SessionUser): WayInMe {
     username: u.username ?? null,
     email: realEmail(user.email),
     approved: isSuperAdminUser(user) || isApprovedUser(user),
+    justMade: Date.now() - new Date(user.createdAt).getTime() < 3_600_000,
   };
 }
 

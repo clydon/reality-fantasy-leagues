@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { apiRoute } from "@/lib/server/api-route";
+import { notShut } from "@/lib/server/lobbies-shut";
 import { whence } from "@/lib/server/letters-gate";
 import { whoComes } from "@/lib/server/lobby-guest";
 import { bodyOf, onceOf } from "@/lib/server/lobby-once";
@@ -19,6 +20,7 @@ export const GET = apiRoute(async (req) => {
 });
 
 export const POST = apiRoute(async (req) => {
+  await notShut();
   const body = await bodyOf<{ season: unknown; episode: unknown; kind: unknown; letters: unknown; once: unknown; name: unknown; face: unknown; colour: unknown; anyway: unknown }>(req);
   const from = whence(req.headers);
   const [asked, o] = [{ name: body.name, face: body.face, colour: body.colour }, { anyway: body.anyway === true }];

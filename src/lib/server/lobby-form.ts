@@ -4,11 +4,13 @@ import type { LobbyGame } from "@/lib/game/lobby-kinds";
 import type { LobbyForm, LobbyScoring, ScoredMoment } from "@/lib/lobbies";
 import { rightOf } from "@/lib/game/story-shapes";
 import { showTable } from "@/lib/stats/show";
+import type { EveryStat } from "@/lib/stats/every";
 import type { TableChip } from "@/lib/stats/table";
 import { seasonBook } from "./calls";
 import { pool } from "./db";
 import { boardOf, keep } from "./lobby-board";
-import { seasonFactsFor } from "./season-stats";
+import { everyStat } from "./every-stat";
+import { seasonFactsFor, seasonStats, type SeasonStats } from "./season-stats";
 import { recordNight } from "./story-record";
 import { stampVoteRecords } from "./vote-records";
 
@@ -18,22 +20,25 @@ import { stampVoteRecords } from "./vote-records";
 // IT ALL STOPS AT THE EPISODE BEFORE THE ONE THEY'RE PLAYING, whatever anybody's own place on the show is: nothing here takes a person, so nothing here can be told how far they are. How often a kind of moment
 // happens is counted in the show's other seasons, and in this one only as far as that. scripts/dev-test/look-lobbies.js reads a picks page for anything of the episode itself.
 
+/** How often a way to score has to have come up to be one of the few said first: about once an episode. */
+const OFTEN = 0.9;
+const FEW = 4;
 const LONG_MS = 10 * 60_000;
 const worth = (p: unknown): number => (typeof p === "number" ? p : typeof (p as { exclusive?: unknown } | null)?.exclusive === "number" ? (p as { exclusive: number }).exclusive : 0);
 
-/** How Fantasy Pick 3 is scored on an episode, the season's own points: all of it, and the few ways to score that come up most. */
+/** How Fantasy Pick 3 is scored on an episode, the season's own points: all of it, and the few worth saying first: of what happens about once an episode or more, what's worth most (the owner, 2026-12-28: half a point for voting with the majority isn't what anybody watches for). */
 export function scoringOf(seasonId: string, n: number): Promise<LobbyScoring> {
   return keep(
     `scoring:${seasonId}:${n}`,
     async () => {
       const book = await seasonBook(seasonId, n - 1);
       const keyOf = (id: string) => book.aliases?.events?.[id] ?? id;
-      const { rows } = await pool.query<{ event: string; n: number }>(
-        `SELECT COALESCE(d.applied->>'eventType', d.event_type) AS event, count(*)::int AS n
-           FROM season_decisions d JOIN show_seasons ss ON ss.id = d.season_id
-          WHERE ss.show_id = (SELECT show_id FROM show_seasons WHERE id = $1) AND d.status = 'accepted' AND d.kind = 'event' AND (d.season_id <> $1 OR d.episode_number < $2) GROUP BY 1`,
-        [seasonId, n]
-      );
+      // (As far into the show's other seasons as this is into its own: a team's wins are early on, and one person's late.)
+      const known = `d.season_id IN (SELECT id FROM show_seasons WHERE show_id = (SELECT show_id FROM show_seasons WHERE id = $1)) AND d.status = 'accepted' AND (CASE WHEN d.season_id = $1 THEN d.episode_number < $2 ELSE d.episode_number BETWEEN $2 - 2 AND $2 + 2 END)`;
+      const [{ rows }, { rows: nights }] = await Promise.all([
+        pool.query<{ event: string; n: number }>(`SELECT COALESCE(d.applied->>'eventType', d.event_type) AS event, count(*)::int AS n FROM season_decisions d WHERE ${known} AND d.kind = 'event' GROUP BY 1`, [seasonId, n]),
+        pool.query<{ n: number }>(`SELECT count(DISTINCT (d.season_id, d.episode_number))::int AS n FROM season_decisions d WHERE ${known}`, [seasonId, n]),
+      ]);
       const often = new Map(rows.map((r) => [r.event, r.n]));
       // (What only a couch can say happened is worth nothing in a lobby, as it's scored: lobby-board.ts pointsState.)
       const all = momentsFor(book.blocks).filter((m) => (m as { answeredBy?: string }).answeredBy !== "league");
@@ -41,15 +46,22 @@ export function scoringOf(seasonId: string, n: number): Promise<LobbyScoring> {
       // One word ("Won") is said under its part's name on the app's own table: by itself it's the part that says what ("Immunity").
       const parts = new Map([...((book.blocks.segments ?? []) as { id: string; name: string }[]), ...((book.blocks.twists ?? []) as { id: string; name: string }[])].map((p) => [p.id, p.name.replace(/ challenges?$/i, "")]));
       const from = new Map(all.map((m) => [m.id, m.from.segment ?? m.from.twist ?? ""]));
-      const plate = (id: string, short: string) => (/\s/.test(short) ? short : (parts.get(from.get(id) ?? "") ?? short));
-      const most = moments
+      const plate = (id: string, short: string) => (/\s/.test(short) && !/ one$/.test(short) ? short : (parts.get(from.get(id) ?? "") ?? short));
+      const ways = moments
         .filter((m) => m.points > 0 && !m.end)
-        .map((m, i) => ({ m, i, n: often.get(keyOf(m.id)) ?? 0 }))
-        .sort((a, b) => b.n - a.n || b.m.points - a.m.points || a.i - b.i)
-        .map(({ m }) => ({ short: plate(m.id, m.short), points: m.points }))
+        .map((m, i) => ({ m: { short: plate(m.id, m.short), points: m.points }, i, rate: nights[0].n ? (often.get(keyOf(m.id)) ?? 0) / nights[0].n : 0 }))
+        // (Two words at the most: a longer one's a sentence cut short, "Undertook a secret". The whole of it is a tap away.)
+        .filter((x) => x.m.short.split(" ").length < 3);
+      const dearest = (a: (typeof ways)[number], b: (typeof ways)[number]) => b.m.points - a.m.points || b.rate - a.rate || a.i - b.i;
+      const usual = ways.filter((x) => x.rate >= OFTEN).sort(dearest);
+      // (A show with next to nothing kept yet, or whose nights are all different: what has come up most, so there are still a few.)
+      const rest = ways.filter((x) => x.rate < OFTEN).sort((a, b) => b.rate - a.rate || dearest(a, b));
+      const most = [...usual, ...(usual.length < 3 ? rest : [])]
+        .map((x) => x.m)
         // (Two by one name would read as one said twice.)
         .filter((m, i, xs) => xs.findIndex((x) => x.short === m.short) === i)
-        .slice(0, 4);
+        .slice(0, FEW)
+        .sort((a, b) => b.points - a.points);
       return { moments, most };
     },
     LONG_MS
@@ -111,6 +123,15 @@ export function formOf(seasonId: string, n: number, kind: LobbyGame): Promise<Lo
       table: rows.some((r) => r.stats.points) ? { ...table, rows, chips: [points, ...table.chips] } : null,
     };
   });
+}
+
+/** Everybody's card, for whoever wants to know somebody before they pick them: the app's own reads of a season (season-stats.ts, every-stat.ts) as they'd be with the episode before the last one seen, whoever's
+ *  asking and however far on they are. */
+export const facesOf = (seasonId: string, n: number): Promise<LobbyFaces> =>
+  keep(`faces:${seasonId}:${n}`, async () => ({ stats: await seasonStats(null, seasonId, null, {}, n - 1), every: await everyStat(null, seasonId, null, n - 1) }));
+export interface LobbyFaces {
+  stats: SeasonStats;
+  every: EveryStat;
 }
 
 /** Of the season's episodes so far, how many had what each yes or no question asks. One our results can't tell says nothing. */

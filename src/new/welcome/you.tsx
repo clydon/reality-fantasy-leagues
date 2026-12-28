@@ -7,6 +7,7 @@ import { dealtFace, ownFace, partsOf } from "@/lib/faces";
 import { placeholderEmail } from "@/lib/no-email";
 import { isPaletteColour, PALETTE } from "@/lib/people";
 import type { WayIn } from "@/lib/server/way-in";
+import { step } from "@/lib/step";
 import { usernameFrom, USERNAME_SHORTEST } from "@/lib/usernames";
 import { profileApi, saveWho } from "../data";
 import type { Worn } from "../face-maker/maker";
@@ -123,6 +124,11 @@ export function WhoForm({ way, back, signIn, problem: first = null, cta = "Thatâ
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the phone's own: who you were at /play
     setMe({ ...w, name: usernameFrom(w.name) || (given.length >= USERNAME_SHORTEST ? given : usernameFrom(theirs)) });
   }, [way.me]);
+  // How far people get (lib/steps.ts): the page seen by somebody with no account; or back from Google with one that's just been made, and no name on it yet.
+  const got = !way.me ? "account.see" : way.me.justMade && !way.me.username ? "account.google" : null;
+  useEffect(() => {
+    if (got) step(got);
+  }, [got]);
   const name = usernameFrom(me?.name ?? "");
   const check = useUsername(name);
   if (!me) return <div aria-busy className="h-[84px]" />;
@@ -151,6 +157,7 @@ export function WhoForm({ way, back, signIn, problem: first = null, cta = "Thatâ
           if (r.error.status < 500) asked.current = null;
           return refused(r.error);
         }
+        step("account.password");
         // Signed in as it's made, an email's letter come or not (auth.ts); by hand where it wasn't.
         const signedIn = (r.data as { token?: string | null }).token ? null : await signInWithIdentifier(name, password);
         if (signedIn?.error) return setProblem("Made your account, but couldnâ€™t sign you in. Try signing in.");
