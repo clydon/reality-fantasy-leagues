@@ -21,7 +21,7 @@ const NOT = /^\/api\/(desk|library|lobbies|cron|previews?|preview-live|password|
 const PASTED = /^\/api\/seasons\/[^/]+\/(ask|catchup|fill|make|recaps|backstage\/(ask|apply|results|rules)|rulebook\/(check|suggest))(\/|$)/;
 const LONG = 4_000;
 const SHORT = 400;
-/** The most of a body that's anybody's typing. */
+/** The most of a body that's anybody's typing: more than this isn't somebody at a phone. */
 const MOST = 400_000;
 /** Something's name for itself: an id, a key, an address, a picture, a time. */
 const MACHINE = /(^|[a-z])(Ids?|Key|Code|Slug|Token|Url|Src|Href|Photo|Image|At|Sig|Hash)$|^(ids?|key|code|slug|token|url|src|href|photo|image|art|event|league|endpoint|email|password|newPassword|currentPassword|at|sig|hash|colou?r|face|kind|type|state|status|tz|timeZone)$/;
@@ -37,8 +37,11 @@ interface Entry {
 export function entriesIn(body: unknown, path: string): Entry[] {
   const out: Entry[] = [];
   const most = PASTED.test(path) ? SHORT : LONG;
-  const look = (x: unknown, key: string, deep: number) => {
+  const look = (raw: unknown, key: string, deep: number) => {
+    // (Its spaces run together, as every route's own trimming has them: a page of blanks after a word was a way past here. What's longer than anybody types is read as far as that goes.)
+    const x = typeof raw === "string" ? raw.replace(/\s+/g, " ").trim() : raw;
     if (typeof x === "string") {
+      if (x.length > LONG && most === LONG) return look(x.slice(0, LONG), key, deep);
       if (x.length > 1 && x.length <= most && /\p{L}|\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(x) && !/^(https?:\/\/|data:)/i.test(x)) out.push({ key, text: x });
     } else if (x && typeof x === "object" && deep < 12) {
       for (const [k, v] of Object.entries(x)) {
@@ -67,19 +70,22 @@ const isBad = async ({ key, text }: Entry): Promise<boolean> => {
   return hateful(text, { name }) && hateful(text, { name, but: await castNames() });
 };
 
-/** Refuses a write with a slur or hate anywhere in it (400), in the words whoever typed it is told. */
+/** Refuses a write with a slur or hate anywhere in it (400), in the words whoever typed it is told. Whatever a write says it is, it's read: a route takes it as JSON without asking, so one that called itself
+ *  plain text went by unread (2026-12-28). */
 export async function readTyped(req: Request): Promise<void> {
   const path = new URL(req.url).pathname;
-  if (NOT.test(path) || !(req.headers.get("content-type") ?? "").includes("json") || Number(req.headers.get("content-length") ?? 0) > MOST) return;
+  if (NOT.test(path) || !req.body) return;
   let body: unknown;
   try {
     const raw = await req.clone().text();
-    if (!raw || raw.length > MOST) return;
+    if (!raw) return;
     body = JSON.parse(raw);
   } catch {
-    return; // Not one the route will take either.
+    return; // Not one the route will take either. (A picture's here too.)
   }
-  await refuse(entriesIn(body, path));
+  const all = entriesIn(body, path);
+  if (all.reduce((n, e) => n + e.text.length, 0) > MOST) throw new HttpError(413, "That's too much at once.");
+  await refuse(all);
 }
 async function refuse(all: Entry[]): Promise<void> {
   const no = (e: Entry) => new HttpError(400, NAMES.test(e.key) ? NAME_WONT : WONT_GO);

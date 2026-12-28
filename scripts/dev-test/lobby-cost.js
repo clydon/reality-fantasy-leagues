@@ -6,7 +6,9 @@
 //        [--fans: the fans' own stream too, seven comments every half minute; without it, only what's hung on plays, about a hundred a game]
 //
 // Ten games and 2,000 people take a few minutes. Reads and writes nothing.
-const { stage, body } = require("./lobby-stage");
+const { stage, body: asked } = require("./lobby-stage");
+/** One as the app's picker makes them, or the night's record wouldn't have it. */
+const body = (id) => asked(id, { make: { call: "yes", part: { from: { kind: "next-unit" }, to: { kind: "unit" }, asks: { kind: "scores", team: "7" } } } });
 const arg = (k, d) => (process.argv.slice(2).find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
 const [GAMES, PEOPLE, FREE] = [Number(arg("games", "1")), Number(arg("people", "100")), process.argv.includes("--free")];
 const FANS = process.argv.includes("--fans");
@@ -19,7 +21,7 @@ const ids = Array.from({ length: 36 }, (_, i) => `passingYards:${100 + i}:${200 
 
 (async () => {
   const began = performance.now();
-  const c = stage({ LOBBIES: "yes", DESK_KEY: KEY }, { now: Date.parse("2027-01-10T17:00:00Z") });
+  const c = stage({ LOBBIES: "yes", KEEP_NIGHTS: "yes", DESK_KEY: KEY }, { now: Date.parse("2027-01-10T17:00:00Z") });
   const { SEAT, SHARE } = require("./lobby-stage").jiti("../../rooms/src/lobbies.ts");
   if (FREE) Object.assign(SHARE, { req: Infinity, rows: Infinity, ms: Infinity });
   const NAMES = "Bills Jets Bears Packers Lions Vikings Rams Cowboys Eagles Giants Texans Colts Titans Jaguars Ravens Steelers Browns Bengals Chiefs Raiders".split(" ");
@@ -55,7 +57,7 @@ const ids = Array.from({ length: 36 }, (_, i) => `passingYards:${100 + i}:${200 
         all.push(p);
         if (!p.s.quiz && p.s.meta.started == null) p.send({ k: "quiz", ids });
         if (p.s.meta.started == null) for (const [g, x] of [["few", ["1", "2", "3"]], ["winner", ["7"]], ["squares", ["deal"]], ["td", ["1", "2", "3"]]]) if (dice() < 0.6) c.at(between(5, 90) * 1000, () => p.send({ k: "pick", g, x }));
-        for (let n = 0; n < (dice() < 0.5 ? between(1, 12) : 0); n++) c.at(Math.max(1, g.kick - c.now) + between(1, 170) * MIN, () => p.send({ k: "say", x: ["🎉", "😂", "🔥", "😱", "💔"][Math.floor(dice() * 5)] }));
+        for (let n = 0; n < (dice() < 0.5 ? between(1, 12) : 0); n++) c.at(Math.max(1, g.kick - c.now) + between(1, 170) * MIN, () => p.send({ k: "say", x: ["🎉", "😂", "🔥", "😱", "💔"][Math.floor(dice() * 5)], tap: true }));
         if (dice() < 0.25) c.at(20_000, () => p.send({ k: "behind", s: 40 }));
         for (let n = 0; n < p.says; n++) c.at(between(0.5, 170) * MIN, () => p.send({ k: "say", x: `line ${n} of ${i}` }));
         // A phone's locked for a while about every eighteen minutes: its line goes, and is back when it's picked up.
@@ -74,7 +76,7 @@ const ids = Array.from({ length: 36 }, (_, i) => `passingYards:${100 + i}:${200 
       });
     // It's on: each phone says so as its plays come, till it's started.
     c.at(g.kick - c.now, () => all.forEach((p) => c.at(between(0, 10_000), () => p.s.meta?.started == null && p.send({ k: "start" }))));
-    for (let q = 0; q < 14; q++) c.at(g.kick - c.now + (8 + q * 12) * MIN, () => all.forEach((p) => c.at(between(500, 2_600), () => p.s.calls.some((x) => x.id === `${g.event}q${q}`) || p.send({ k: "q", body: body(`${g.event}q${q}`) }))));
+    for (let q = 0; q < 14; q++) c.at(g.kick - c.now + (8 + q * 12) * MIN, () => all.forEach((p) => c.at(between(500, 2_600), () => p.s.calls.some((x) => x.id === `${g.event}${100 + q}`) || p.send({ k: "q", body: body(`${g.event}${100 + q}`) }))));
     c.at(g.kick - c.now + 90 * MIN, () => all.forEach((p) => c.at(between(0, 9_000), () => p.s.quiz?.rounds || p.send({ k: "half", n: 0, ids: ids.slice(0, 14).map((x) => x.replace("passingYards", "rushingYards")) }))));
     g.all = all;
   }
@@ -92,13 +94,12 @@ const ids = Array.from({ length: 36 }, (_, i) => `passingYards:${100 + i}:${200 
   const objs = [...c.env.ROOMS.all.values()].map((o) => o.obj).filter((o) => o?.room);
   const people = rooms.reduce((n, r) => n + r.s.people.length, 0);
   for (const o of objs) console.log(`a lobby: ${o.room.s.people.length} people, ${o.room.s.calls.length} questions, ${o.room.s.quiz?.k + 1} of trivia, ${o.room.s.lines.length} lines kept; took ${JSON.stringify({ ...o.spent, ms: Math.round(o.spent.ms) })}`);
-  // What a nameless record of a night would weigh (BACKLOG 1024): each question with its odds and its moment, and everybody's answer, size and time by a number of their own.
-  for (const { room: { s } } of objs.slice(0, 1)) {
-    const no = new Map(s.people.map((p, i) => [p.id, i]));
-    const from = s.meta.started ?? 0;
-    const night = { v: 1, game: s.meta.game.event, people: s.people.length, asked: s.calls.map((x) => [x.id, x.body.kind, x.body.odds, x.t - from, Object.entries(x.ans).map(([w, a]) => [no.get(w), Object.keys(x.body.odds).indexOf(a.a), a.b, a.t - x.t])]), trivia: Object.values(s.quiz?.said ?? {}).map((xs) => xs.map(([w, a, ms]) => [no.get(w), a, ms])), picks: Object.fromEntries(Object.entries(s.picks ?? {}).map(([g, by]) => [g, Object.entries(by).map(([w, p]) => [no.get(w), ...p.x])])) };
-    const [all, core] = [JSON.stringify(night), JSON.stringify({ ...night, trivia: undefined })].map((t) => [t.length, require("zlib").gzipSync(t).length]);
-    console.log(`a nameless record of its night: ${(all[0] / 1024).toFixed(1)} KB, ${(all[1] / 1024).toFixed(1)} packed; without the trivia ${(core[0] / 1024).toFixed(1)} and ${(core[1] / 1024).toFixed(1)}`);
+  // What's kept of how it was played (rooms/src/night.ts), as it'd be if it closed now: one more request and one more row.
+  for (const { room } of objs.slice(0, 1)) {
+    const { nightOf, pack } = require("./lobby-stage").jiti("../../rooms/src/night.ts");
+    const night = nightOf(room.s, Math.random);
+    const size = async (x) => `${(JSON.stringify(x).length / 1024).toFixed(1)} KB, ${((await pack(x)).length / 1024).toFixed(1)} packed`;
+    console.log(`what's kept of its night, ${night.n} people, ${night.asked.length} questions, ${night.trivia.length} of trivia, ${night.emoji.length} emoji: ${await size(night)}; without the trivia ${await size({ ...night, trivia: [] })}`);
   }
   const all = objs.reduce((s, o) => ({ req: s.req + o.spent.req, rows: s.rows + o.spent.rows, ms: s.ms + o.spent.ms }), { req: 0, rows: 0, ms: 0 });
   for (const g of games) for (const p of g.all) sent += p.sent;

@@ -1,6 +1,7 @@
 import { resolveNear } from "@/lib/faces";
 import { resolveColours } from "@/lib/people";
 import { pool } from "./db";
+import { FILLS } from "./fills-seats";
 
 // Your own face, read by the signed-in layout with your session (release 1.3; the user, 2026-12-21: "on first load my face flashes as
 // one of those generated faces, but I set mine to a picture"), so the header's avatar is drawn right in the page's first paint, before
@@ -16,8 +17,9 @@ export interface OwnFace {
   picture: number | null;
 }
 /** With it, how many times something you'd been shown was hidden from you again (0493): the phone shows the pages it kept only while it's
- *  the same (src/new/kept-reads.tsx). `couch`: they're on one, for what Home says while it loads. */
-export type OwnFaceRead = OwnFace & { hidden: number; couch: boolean };
+ *  the same (src/new/kept-reads.tsx). `couch`: they're on one, for what Home says while it loads. `fills`: their picks may fill a seat (fills-seats.ts),
+ *  which the phone's left word of for the party's page (new/party/left-word.tsx). */
+export type OwnFaceRead = OwnFace & { hidden: number; couch: boolean; fills: boolean };
 
 /** Somebody you share no couch with, and see: the others in a game you're a guest in, a guest in one of your couch's (docs/PLAN-ways-in.md), or somebody who came
  *  to a watch along of its by the letters (letters.ts), whose lines are in its Chat. Their name and the face they chose, never their photo: that's for people on
@@ -82,15 +84,15 @@ export async function readOwnFace(userId: string): Promise<OwnFaceRead | null> {
     const [{ rows }, near] = await Promise.all([
       pool.query(
         `SELECT (EXTRACT(EPOCH FROM p.updated_at) * 1000)::bigint AS picture, (SELECT count(*) FROM user_hidden_again h WHERE h.user_id = u.id)::int AS hidden,
-                EXISTS (SELECT 1 FROM couch_members cm JOIN couches c ON c.id = cm.couch_id AND c.deleted_at IS NULL WHERE cm.user_id = u.id) AS couch
-           FROM "user" u LEFT JOIN user_pictures p ON p.user_id = u.id WHERE u.id = $1`,
+                EXISTS (SELECT 1 FROM couch_members cm JOIN couches c ON c.id = cm.couch_id AND c.deleted_at IS NULL WHERE cm.user_id = u.id) AS couch, ${FILLS} AS fills
+           FROM "user" u LEFT JOIN user_pictures p ON p.user_id = u.id LEFT JOIN user_settings s ON s.user_id = u.id WHERE u.id = $1`,
         [userId]
       ),
       facesNear(userId),
     ]);
     const r = rows[0];
     if (!r) return null;
-    return { colour: near.colours.get(userId) ?? null, face: near.drawn.get(userId) ?? null, picture: r.picture != null ? Number(r.picture) : null, hidden: Number(r.hidden), couch: !!r.couch };
+    return { colour: near.colours.get(userId) ?? null, face: near.drawn.get(userId) ?? null, picture: r.picture != null ? Number(r.picture) : null, hidden: Number(r.hidden), couch: !!r.couch, fills: !!r.fills };
   } catch {
     return null;
   }

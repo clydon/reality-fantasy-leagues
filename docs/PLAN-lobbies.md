@@ -73,10 +73,14 @@ The rule in the user's words, "supports a blind draft and doesn't depend on a li
 | Lobby | What you do | The kind it is | Why it's here |
 |---|---|---|---|
 | **What happens next?** | Five yes or no guesses | `see` | **First** (the user, 2026-12-28). The only one that fits any show, Below Deck and a story included |
-| **Pick 3** | Pick any three. Most fantasy points wins | `few`, three | The easiest to explain, and every scene matters after it. Only where the season has points |
+| **Fantasy Pick 3** | Pick any three. Most fantasy points wins | `few`, three | The easiest to explain, and every scene matters after it. Only where the season has points |
 | **Elimination pool** | Guess who goes home. Everybody right splits the pot | `pot` | One tap. Going against the crowd pays, so strangers make it better |
 | **Betting pool** | 500 chips on tonight | `bank` or `props` | For whoever wants more to do |
 | **Trivia** | A quiz on the episode before | `trivia` | Scores on the spot, so it's something to do while a lobby fills |
+
+**Picking with something to go on** (the user, 2026-12-28: "It should say something like Pick 3 Fantasy Points. Also somewhere show the scoring ... Would be useful to use the stats we have. Remember for signed in users they can make informative picks because they have stat
+access."): the lobby shows three or four of the season's ways to score, and **All scoring** opens the app's own table; as you pick, each face has their points an episode so far, and **Faces / Stats** turns the faces into the app's own table of the cast, to pick from
+as well. The Elimination pool has votes against them so far, What happens next? how often a thing has happened ("4 of 7 episodes"). **The same for everybody in the lobby, account or not,** or it isn't a fair one; and only as far as the episode before.
 
 **Longer** (a free account): **Survival pool** (who stays, one tap an episode, the longest run wins), **Fantasy league** (anybody can have anybody), **Outlast** (pick three, the longer they last the better) and, from an episode 1,
 **Season guesses**.
@@ -177,6 +181,35 @@ Then two offers, and the next episode:
 
 **The email:** their points and place, the lobby's table, one button into the next episode, and "Want to keep track of how you do? Make a free account." Its subject says the show and the episode, never what happened. At its foot: they asked
 for this one, and there won't be another.
+
+## Loading an episode, or a show, we don't have
+
+*Talked through with the user, 2026-12-28; not built, and after the lobbies open.* The user: "I think people creating something for a past episode should get the DIY prompt to "load" the game ... It's a good way to crowdsource results on someone else's chapgpt answers as long as we use the encrypted DIY pattern we have",
+and "We can even have a "we don't have this show yet. But we can set it up now. And have them DIY it to crowdsource the set up too" it'll probably have to be multiple links since it could be very big".
+
+| The episode | What happens |
+|---|---|
+| Past, its results in | Plays at once, nothing to load |
+| Past, and they aren't | **Load Episode 4:** their own ChatGPT looks it up and hands back one coded link, about half a minute (docs/PLAN-diy.md, "Answers in codes, inside the link"; `answer-codes.js` takes What happens next?'s questions too). Then it plays, and scores itself |
+| Live | "What happened?" at the end, by whoever watched, for now; our own results the next day |
+
+**A show we don't have: "Play now, or load it for more games."** Never a dead end: the watch along and What happens next? need nothing loaded. Loading opens Fantasy Pick 3, the Elimination pool and the stats.
+
+| | What comes in | How |
+|---|---|---|
+| 1 | The show, its episodes and pictures | By itself |
+| 2 | How it works | One link |
+| 3 | Who's in it | Full names and photos by themselves; **one link, always, for what people call them** (the user, 2026-12-28: "for the nicknames and etc"), their team, and anybody the list left out. Names give nothing away, so it needn't be in code; somebody who only comes in later is kept back till their episode |
+| 4 | The episode they're about to play | One link, and one more for each after it, as somebody gets there |
+
+- **It looks like loading,** and what's loaded is everybody's: somebody who stops after two of four leaves "2 of 4 loaded" for the next. "You loaded this one for everybody" is said, and counts for couch points.
+- **One load counts for your own games; two that match count for everybody;** a third settles two that don't. It's a code and not a lock, so somebody set on it could make one up, and would spoil only their own game.
+- **A free account to load a whole show** (it's a few minutes, and theirs to come back to); none for one episode.
+- **Never in anybody's first game:** the front page has only what's ready.
+- **It costs us nothing:** no bot, whatever anybody loads.
+
+*Recommended, and the user hasn't answered:* say what it does in half a line ("Your ChatGPT looks it up. It comes back in code, so nothing's spoiled."), where the user first thought not to; they'd see ChatGPT open on a question about the episode anyway.
+*To try before strangers have it:* whether ChatGPT shows a page's title that tells the result while it searches. On a real phone, on a season the tester's finished.
 
 ## What somebody could do to spoil it
 

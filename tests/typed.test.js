@@ -74,6 +74,15 @@ test("what no person typed isn't read: ids, addresses, secrets, pictures, somebo
   assert.equal(await said("/api/couches/c1/chat", "{not json"), null);
   await readTyped(new Request("http://app.test/api/couches/c1/leave", { method: "POST" }));
 });
+test("whatever a write says it is, and however it's padded, it's read", async () => {
+  const sent = (type, body) => readTyped(new Request("http://app.test/api/couches", { method: "POST", headers: type ? { "content-type": type } : {}, body })).then(() => null, (e) => [e.status, e.message]);
+  for (const type of ["text/plain", "image/png", "application/x-www-form-urlencoded", null]) assert.deepEqual(await sent(type, JSON.stringify({ name: SLUR })), [400, NAME_WONT], String(type));
+  assert.deepEqual(await sent("application/json", JSON.stringify({ name: `${SLUR}${" ".repeat(9_000)}` })), [400, NAME_WONT], "a page of blanks after it");
+  assert.deepEqual(await sent("application/json", JSON.stringify({ name: SLUR, more: " ".repeat(500_000) })), [400, NAME_WONT], "or beside it");
+  assert.deepEqual(await sent("application/json", JSON.stringify({ text: `${SLUR} ${"and on ".repeat(2_000)}` })), [400, WONT_GO], "or a book");
+  assert.equal((await sent("application/json", JSON.stringify({ text: Array(200).fill("so on and on ".repeat(300)) })))?.[0], 413);
+  assert.equal(await sent("image/png", new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 255])), null, "a picture's a picture");
+});
 test("the route still has the whole of what was sent", async () => {
   const req = write("/api/couches/c1/chat", { text: "all of it" });
   await readTyped(req);

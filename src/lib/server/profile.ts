@@ -17,6 +17,7 @@ import { sharingOf } from "./guard";
 import { inNight, quickOf } from "./said";
 import { googleOn } from "./way-in";
 import { facesNear } from "./own-face";
+import { FILLS } from "./fills-seats";
 import { readNotify, saveNotify, type NotifySettings } from "./notify-prefs";
 import { SEASON_TAIL_SQL, seasonTail } from "@/lib/game/season-name.js";
 import { ownOf, ownSwitches } from "./sports/score-switch";
@@ -59,6 +60,8 @@ export interface Profile {
   /** Cast members' and players' names covered in Reddit's comments, a tap showing each (user_settings.reddit_names_hidden, 0485); off
    *  by default. */
   redditNamesHidden: boolean;
+  /** "Let my picks fill seats in public games" (user_settings.fills_seats, 0551; fills-seats.ts): on by default. */
+  fillsSeats: boolean;
   /** "Survivor 49": the first season you played, for the me card's "since". */
   since: string | null;
   /** What we notify you about (step 15 part 2): each moment on or off, and Couch chat's choice. */
@@ -83,7 +86,7 @@ export interface Profile {
 export async function readProfile(user: SessionUser): Promise<Profile> {
   const [{ rows }, { rows: first }, notify, near] = await Promise.all([
     pool.query(
-      `SELECT u.username, u.name, u.email, u."emailVerified" AS confirmed, s.colour, s.face, COALESCE(s.show_results_immediately, false) AS immediate, COALESCE(s.hide_sports_scores, true) AS sports_hidden, ${ownSwitches("u.id")} AS own_scores, COALESCE(s.reddit_swearing, false) AS reddit_swearing, COALESCE(s.reddit_names_hidden, false) AS reddit_names_hidden,
+      `SELECT u.username, u.name, u.email, u."emailVerified" AS confirmed, s.colour, s.face, COALESCE(s.show_results_immediately, false) AS immediate, COALESCE(s.hide_sports_scores, true) AS sports_hidden, ${ownSwitches("u.id")} AS own_scores, COALESCE(s.reddit_swearing, false) AS reddit_swearing, COALESCE(s.reddit_names_hidden, false) AS reddit_names_hidden, ${FILLS} AS fills_seats,
               (EXTRACT(EPOCH FROM p.updated_at) * 1000)::bigint AS picture,
               EXISTS (SELECT 1 FROM account a WHERE a."userId" = u.id AND a."providerId" = 'credential') AS password,
               EXISTS (SELECT 1 FROM account a WHERE a."userId" = u.id AND a."providerId" = 'google') AS google
@@ -117,6 +120,7 @@ export async function readProfile(user: SessionUser): Promise<Profile> {
     ownScores: ownOf(r.own_scores),
     redditSwearing: !!r.reddit_swearing,
     redditNamesHidden: !!r.reddit_names_hidden,
+    fillsSeats: !!r.fills_seats,
     since: first[0] ? `${(first[0].name as string).replace(/^The /, "")}${seasonTail({ seasonNumber: first[0].season_number, seasonCalled: first[0].called })}` : null,
     notify,
     sharing: { on: (await sharingOf([user.id])).get(user.id)!, lines: await sharingLines(user.id, personName({ name })) },
@@ -201,7 +205,7 @@ async function logActing(session: Session, action: string, text: string): Promis
  */
 export async function saveSettings(
   session: Session,
-  body: { colour?: unknown; face?: unknown; hideScores?: unknown; hideSportsScores?: unknown; redditSwearing?: unknown; redditNamesHidden?: unknown; notify?: unknown; sharing?: unknown; hubCouch?: unknown }
+  body: { colour?: unknown; face?: unknown; hideScores?: unknown; hideSportsScores?: unknown; redditSwearing?: unknown; redditNamesHidden?: unknown; fillsSeats?: unknown; notify?: unknown; sharing?: unknown; hubCouch?: unknown }
 ): Promise<void> {
   mayChange(session, Object.keys(body).every((k) => k === "colour" || k === "face"));
   if (body.notify !== undefined) {
@@ -242,6 +246,11 @@ export async function saveSettings(
     if (typeof body.redditNamesHidden !== "boolean") throw new HttpError(400, "redditNamesHidden must be true or false");
     args.push(body.redditNamesHidden);
     sets.push(`reddit_names_hidden = $${args.length}`);
+  }
+  if ("fillsSeats" in body) {
+    if (typeof body.fillsSeats !== "boolean") throw new HttpError(400, "fillsSeats must be true or false");
+    args.push(body.fillsSeats);
+    sets.push(`fills_seats = $${args.length}`);
   }
   if ("hubCouch" in body) {
     // Which couch the hub shows (settings Round 2, C25): one you're on.

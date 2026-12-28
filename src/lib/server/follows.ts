@@ -1,6 +1,7 @@
 import { pool, HttpError } from "./db";
 import { LEAGUE_SEASON_JOIN } from "./league-season";
 import { KEEP_UPS, type KeepUp } from "./keep-up";
+import { latestBegun, seasonSchedules } from "./schedule";
 
 // Per-person progress and following (db/migrations/0102 show_follows): where someone is in a season, and
 // whether they follow it, watching privately or not.
@@ -96,6 +97,14 @@ async function playsSeason(userId: string, seasonId: string): Promise<boolean> {
   return rows.length > 0;
 }
 
+/** How far anybody can have seen a season: what's been on, by its schedule (schedule.ts latestBegun: an episode nobody has said the hour of, from as its day begins). Nothing holds a finished one, nor one whose
+ *  days nobody knows. Without it somebody could say they'd seen one that hasn't aired, and be told what waits for whoever has. */
+async function begun(seasonId: string, status: string): Promise<number> {
+  if (status === "completed") return Infinity;
+  const schedule = (await seasonSchedules([seasonId])).get(seasonId);
+  return schedule?.episodes.some((e) => e.airAt) ? latestBegun(schedule) : Infinity;
+}
+
 /**
  * An episode watched in a public lobby (show-lobbies.ts): where they are goes on from `from` to `to`, only if that's where they were, and never on a season they play a game on (its games' reveals move that
  * one). Nothing else about how they follow it changes.
@@ -158,7 +167,7 @@ export async function setFollow(userId: string, seasonId: string, change: Follow
   }
   if (change.seenThrough !== undefined) {
     const n = change.seenThrough;
-    const max = (season[0].episode_count as number | null) ?? 200;
+    const max = Math.min((season[0].episode_count as number | null) ?? 200, await begun(seasonId, season[0].status));
     if (!Number.isInteger(n) || (n as number) < 0 || (n as number) > max) throw new HttpError(400, `seenThrough must be an episode from 0 to ${max}`);
     if (await playsSeason(userId, seasonId)) throw new HttpError(409, "You play this season: where you are moves with your games' reveals.");
     fields.seen_through = n as number;

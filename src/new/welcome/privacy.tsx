@@ -17,7 +17,7 @@ import { Part } from "./about";
 /** Where somebody writes about any of it. The one place it's said. */
 export const CONTACT = "hello@gameyourshow.com";
 /** The day the words last changed; app/sitemap.ts has it too. */
-export const CHANGED = "December 27, 2026";
+export const CHANGED = "December 28, 2026";
 
 const Write = () => (
   <a href={`mailto:${CONTACT}`} className="font-semibold text-foreground underline underline-offset-[3px] [overflow-wrap:anywhere]">
@@ -97,7 +97,7 @@ export function Privacy() {
         </p>
       </Part>
       <Part id="use" title="How we use it">
-        <p>We use your information to operate and secure the service, and to respond when you contact us. We email you only about your account.</p>
+        <p>We use your information to operate, improve and secure the service, and to respond when you contact us. We email you about your account, and when you ask us to.</p>
         <p>
           Site administrators can access account information to operate and support the service. This includes viewing the site as a user to resolve a problem, which is logged. Administrators are notified when an account is created,
           when a member visits, and when someone joins a public lobby, with their approximate location.
@@ -108,7 +108,7 @@ export function Privacy() {
         <p>Your email address is never shown to other members.</p>
       </Part>
       <Part id="party" title="Party games without an account">
-        <p>Rooms store display names, avatars, answers and messages while they’re open, and delete them within hours of the game ending. If you’re signed in or choose Keep this night, the final results are saved to your account, and you can remove them.</p>
+        <p>Rooms store display names, avatars, answers and messages while they’re open. Names, avatars and messages are deleted within hours of the game ending. If you’re signed in or choose Keep this night, the final results are saved to your account, and you can remove them.</p>
         <p>
           If a message in a public lobby is reported or filtered, we keep it, the two messages before it and the display name for two weeks. To prevent abuse, we store a hashed identifier of your connection. It’s deleted with
           the room, within about a day, or with the report.

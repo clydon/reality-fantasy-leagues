@@ -21,6 +21,7 @@ globalThis.fetch = async (url, o = {}) => {
   return { ok: a.status < 400, status: a.status, json: async () => a.body };
 };
 const party = jiti("../src/lib/party.ts");
+const apart = jiti("../src/lib/apart.ts");
 const { nightOf, ownPage } = jiti("../src/lib/server/nights.ts");
 const { joiningOf } = jiti("../src/play/room/use-room.ts");
 const { readMe, writeMe } = jiti("../src/play/keep.ts");
@@ -35,6 +36,57 @@ const night = (more = {}) => ({
   ...more,
 });
 const fresh = () => (store.clear(), (asked = []), (answer = () => ({ status: 200, body: { id: "n1", here: SAM, made: false } })));
+
+// ---- left out of what a room keeps ----
+
+test("Settings' switch, off: the room's told to leave this phone out, once, with nothing said of who or why; and it stands till an account that has it on is in", async () => {
+  fresh();
+  const { RoomLink } = jiti("../src/play/room/link.ts");
+  const line = () => {
+    const link = new RoomLink("http://rooms.test", "BCDF", { key: "k".repeat(24), name: "Sam", face: "", colour: "", auto: false });
+    const sent = [];
+    link.ws = { readyState: 1, send: (t) => t !== "?" && sent.push(JSON.parse(t)) };
+    return { link, sent, hear: () => link.hear(JSON.stringify({ now: 1, all: true, me: "p1", who: [], meta: { code: "BCDF" } })) };
+  };
+  // On, or never touched, or nobody signed in: nothing's said, and there's nothing to tell them apart by.
+  for (const fills of [undefined, null, true]) {
+    apart.sayFills(fills);
+    const a = line();
+    a.hear();
+    assert.deepEqual([apart.isApart(), a.sent], [false, []]);
+  }
+  party.writeHere(SAM);
+  apart.sayFills(false);
+  const b = line();
+  b.hear();
+  b.hear();
+  assert.deepEqual(b.sent, [{ k: "apart" }], "once, however often the line's lost and found");
+  // Signed out, it's still them; and a read that couldn't say leaves it as it was.
+  party.writeHere(null);
+  apart.sayFills(undefined);
+  const c = line();
+  c.hear();
+  assert.deepEqual(c.sent, [{ k: "apart" }]);
+  apart.sayFills(true);
+  assert.equal(apart.isApart(), false);
+  // Turned off on another phone, with the app not opened on this one: it's known as the game's asked about.
+  answer = () => ({ status: 200, body: { games: [], fills: false } });
+  assert.deepEqual(await party.readPartyGames(SAM, { league: "football/nfl", event: "401873137", at: 5, over: false }), []);
+  assert.equal(apart.isApart(), true);
+});
+
+test("an emoji that's tapped says so, and one that's typed doesn't", () => {
+  fresh();
+  const { RoomLink } = jiti("../src/play/room/link.ts");
+  const link = new RoomLink("http://rooms.test", "BCDF", { key: "k".repeat(24), name: "Sam", face: "", colour: "", auto: false });
+  const sent = [];
+  link.ws = { readyState: 1, send: (t) => t !== "?" && sent.push(JSON.parse(t)) };
+  link.hear(JSON.stringify({ now: 1, all: true, me: "p1", who: [], meta: { code: "BCDF" } }));
+  link.tap("🔥");
+  link.say("🔥");
+  clearTimeout(link.deaf);
+  assert.deepEqual(sent, [{ k: "say", x: "🔥", tap: true }, { k: "say", x: "🔥" }]);
+});
 
 // ---- whose it is ----
 

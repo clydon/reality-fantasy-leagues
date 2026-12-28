@@ -117,6 +117,17 @@ function check(ok, what, detail = "") {
     await save("riley", { hideScores: true });
     check((await traitors()) === 2, "back to waiting: Ep 2 again");
 
+    // ---------- Let my picks fill seats in public games ----------
+    const fills = async () => (await pool.query("SELECT fills_seats FROM user_settings WHERE user_id = $1", [A])).rows[0].fills_seats;
+    const partyAs = async (who) => (await (await api({ user: fixture.username(who), pass: PASSWORD, headers: { "x-gys-as": fx.users[who] } })).call("GET", "/api/party/games?league=football/nfl&event=401873137&at=5")).body;
+    check((await profile("alex")).fillsSeats === true && (await profile("casey")).fillsSeats === true, "on for everybody who's never touched it");
+    check((await save("alex", { fillsSeats: "no" })).status === 400, "fillsSeats must be true or false");
+    r = await save("alex", { fillsSeats: false });
+    check(r.status === 200 && r.body.fillsSeats === false && (await fills()) === false, "off: saved, and answered");
+    const [told, theirs] = [await partyAs("alex"), await partyAs("riley")];
+    check(told.fills === false && theirs.fills === true, "the party's page is told as it asks for his games, on a phone the app hasn't been opened on since", JSON.stringify([told, theirs]).slice(0, 200));
+    await save("alex", { fillsSeats: true });
+
     // ---------- notifications (settings Round 1) ----------
     p = await profile("alex");
     check(
@@ -343,7 +354,7 @@ function check(ok, what, detail = "") {
       const rows = await pg.locator("[data-you] > div > [data-rows] [data-row]").evaluateAll((els) => els.map((e) => e.getAttribute("data-row")));
       const his = rows.filter((x) => x.startsWith("couch-")).sort();
       check(his.join() === [`couch-${fx.couchId}`, `couch-${fx.extraCouchId}`].sort().join(), "each of his couches is a row of its own", his.join());
-      check(rows.filter((x) => !x.startsWith("couch-")).join("|") === `notifications|hide-results|hide-scores|sees|invite|shows|hub|account|reddit|help|sign-out`, "the rows, in order, Sign out last", rows.join("|"));
+      check(rows.filter((x) => !x.startsWith("couch-")).join("|") === `notifications|hide-results|hide-scores|sees|fills-seats|invite|shows|parties|account|reddit|help|sign-out`, "the rows, in order, Sign out last", rows.join("|"));
       check(/Off$/.test((await row("notifications").innerText()).trim()) && /Your couches/.test(await row("sees").innerText()) && /zt_nd_alex/.test(await row("account").innerText()), "each says how it's set: Notifications Off, seen by Your couches, his sign-in name", await pg.locator("[data-you]").innerText());
       check((await row("hide-results").getAttribute("aria-checked")) === "true" && (await row("hide-scores").getAttribute("aria-checked")) === "true", "Hide episode results and Hide sports scores: on, there though he follows no sport");
       await pg.locator("[data-your-record]").waitFor({ timeout: 20000 }).catch(() => {});
@@ -356,6 +367,21 @@ function check(ok, what, detail = "") {
       check(small === 0, "every row is at least 44px tall", String(small));
       await a.wide("his page");
       await a.shot("you");
+      // Let my picks fill seats: the phone's left word of it for the party's page as it's changed, and as the app opens.
+      const [apart, seats] = [() => pg.evaluate(() => localStorage.getItem("gys-play:apart")), row("fills-seats")];
+      check((await seats.getAttribute("aria-checked")) === "true" && /Let my picks fill seats in public games\s*Never your name\./.test(await seats.innerText()) && (await apart()) === null, "Let my picks fill seats in public games: on, Never your name");
+      await seats.click();
+      await pg.waitForFunction(() => localStorage.getItem("gys-play:apart") === "1", null, { timeout: 15000 });
+      check((await seats.getAttribute("aria-checked")) === "false" && (await fills()) === false, "off with a tap: saved, and this phone's party page knows");
+      await seats.scrollIntoViewIfNeeded();
+      await a.shot("fills-seats-off");
+      await pg.evaluate(() => localStorage.removeItem("gys-play:apart"));
+      await pg.reload();
+      await pg.waitForFunction(() => localStorage.getItem("gys-play:apart") === "1", null, { timeout: 30000 });
+      check(true, "and as the app's opened, on a phone that didn't");
+      await row("fills-seats").click();
+      await pg.waitForFunction(() => localStorage.getItem("gys-play:apart") === null, null, { timeout: 15000 });
+      check((await fills()) === true, "on again: saved, and the phone's word is gone");
       // Sign out: last, red, and it asks first.
       await pg.locator("[data-sign-out]").scrollIntoViewIfNeeded();
       await row("sign-out").click();

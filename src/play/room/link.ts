@@ -3,6 +3,7 @@
 // messages (rooms/src/protocol.ts In), with nowhere to put anything else.
 import { CLOSED, isLobby, SAY_EVERY_MS, STREAM, TEXT_MAX, type Asker, type Body, type Call, type Fan, type Found, type FoundOpen, type GameOn, type In, type Line, type Lobbies, type Meta, type No, type Out, type Picks, type Quiz, type Reddit, type Vote, type Who } from "../../../rooms/src/protocol";
 import { isOurPhone } from "../../lib/own-phone";
+import { isApart, onApart } from "../../lib/apart";
 import { faceFrom } from "../../lib/faces";
 import { asSaid, HELD_MOST } from "./emoji";
 import { gifOf } from "./gif";
@@ -140,6 +141,9 @@ export class RoomLink {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private deaf: ReturnType<typeof setTimeout> | null = null;
   private stopped = false;
+  /** It's been told to leave this phone out of what's kept of the night: once is for all of it. */
+  private toldApart = false;
+  private unhear: (() => void) | null = null;
   /** Whether the phone's put away, for when it can be said. */
   private away: In | null = null;
 
@@ -174,12 +178,15 @@ export class RoomLink {
     this.stopped = false;
     this.connect();
     addEventListener("online", this.now);
+    // Turned off while they're in here, in the app or on another phone.
+    this.unhear = onApart(() => this.sayApart());
   }
   stop(leave = false) {
     const said = leave && this.send({ k: "leave" });
     this.stopped = true;
     this.onChange = null;
     removeEventListener("online", this.now);
+    this.unhear?.();
     if (this.timer) clearTimeout(this.timer);
     if (this.deaf) clearTimeout(this.deaf);
     if (this.next) clearTimeout(this.next);
@@ -200,6 +207,9 @@ export class RoomLink {
     // (A room from before there was any for it doesn't say `fans`, and isn't asked.)
     if (this.fans === this.askedFans || this.way !== "in" || !this.s.meta?.fans) return;
     if (this.send({ k: "fans", on: this.fans })) this.askedFans = this.fans;
+  }
+  private sayApart() {
+    if (!this.toldApart && this.way === "in" && isApart()) this.toldApart = this.send({ k: "apart" });
   }
   /** Typing again: what was wrong with the last one has been read. */
   seenNo() {
@@ -311,6 +321,7 @@ export class RoomLink {
       this.no = null;
       if (this.away) this.send(this.away);
       this.away = null;
+      this.sayApart();
       this.askFans();
       this.catchUp();
     }
@@ -357,7 +368,7 @@ export class RoomLink {
     const wait = this.went + SAY_EVERY_MS + 150 - steady();
     if (wait > 0) return this.letIn(wait);
     const x = asSaid(this.held, this.s.lines.filter((l) => l.who === this.s.me), this.time());
-    if (!this.send({ k: "say", x })) return;
+    if (!this.send({ k: "say", x, tap: true })) return;
     this.went = steady();
     this.tapped = this.held;
     this.held = [];

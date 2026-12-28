@@ -22,6 +22,11 @@
 }
 www.gameyourshow.com {
 	encode zstd gzip
+	# Nothing anybody sends is bigger: a picture's 400 KB at the most, an answer pasted at the desk a few hundred. (A season for the library is, and comes from the server itself.) The app reads what it's sent
+	# whole before it says no, and there's 1 GB here for everything.
+	request_body {
+		max_size 4MB
+	}
 	# Phones keep the offer of HTTP/3 for thirty days: this has them drop it. Not to be taken out before February 2027.
 	header Alt-Svc clear
 	# The party's rooms (docs/RELEASE-ROOMS.md) are open while /opt/gys/rooms-on is there: /play is the same page with them in it, and so is a

@@ -17,9 +17,13 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = release 5.57, 995b4e7b4, December 28, 2026, 11:52 AM ET)
+## Live (production = release 5.59, 82306584d, December 28, 2026, 1:59 PM ET)
 
 Newest first. The plan or archive section named holds the detail.
+- **A crowd at the door can't hang the site: live since 5.59, December 28** (branch `no-jam`; `src/lib/server/pool.ts`; `scripts/dev-test/check-rush.js`). Three pools of connections, fifteen seconds' wait at the most, 4 MB a request.
+  - *To know:* about 25 places still keep one connection and ask to keep a second (joining a league, a mid-game call's first tap, undoing a change): eight at once end in an error after 15 seconds, not a hung site.
+- **A football room's night can be kept, with nothing of who played it: live since 5.58, December 28, switched off** (branch `nights-kept`; `rooms/src/night.ts`, `src/lib/server/nights-played.ts`; PLAN-guests.md, "A record of a night"). For seats in public lobbies that play as real people did (the user: "the better we can simulate a active lobby via real-player decisions ... it'll make the public ones more fun").
+  - *To do:* turn it on from December 29, 1 PM ET (docs/HOSTING.md, the changelog).
 - **A team is its letters everywhere, with the sport's mark between two of them: live since 5.57, December 28** (branch `team-marks`; `src/lib/team-look`; DESIGN.md has the rules). The user: "NYG and DET should have their abbreviation styled with their team colors, then in the card split we have a mono color sport logo", and "not overriding uploaded team logos".
   - *To know:* one part draws them all (`GameCard`, `Letters`, `SportMark`, `Versus`). Where two teams' colours look alike, one of them changes over to its second. A college team somebody follows has one colour kept, so it uses the fallback.
 - **The app opens with no signal: live since 5.56, December 28** (branch `open-offline`; `src/new/kept-app/`, `public/sw.js`; [RELEASE-OFFLINE.md](RELEASE-OFFLINE.md)). Home, Games, their last shows and games, the cast and its stats, from what the phone keeps, with "No signal. This is from 9:41 AM"; a pick is taken and goes when they're back. With a signal the network's always asked first.
@@ -556,7 +560,6 @@ Newest first. The plan or archive section named holds the detail.
 
 - **Lobbies, and the front page that opens onto them** (the user, 2026-12-28; [PLAN-lobbies.md](PLAN-lobbies.md)): pick a show, pick a lobby, you're in. The front page is drawn and agreed (branch `first-minute`), the lobbies page is being drawn on the same branch,
   the server's half is on branch `lobbies`. Both pages wanted live by Thursday, December 31; what isn't ready says so on its own tile.
-- **Football rooms keep how a night was played, nameless** (the user's yes, 2026-12-28): branch `nights-kept`, built switched off; `privacy-4` goes with it. PLAN-lobbies.md, "Later: seats with real picks in them".
 
 - **Somebody's here** (2026-12-23, branch `arrivals`, folder rfl-r3, cut from release 5's tip aee17d8fb): a push to site admins when somebody arrives, and what they've been doing on the desk. Built and checked; a release of its own after
   release 5. Migration 0505 (a new table). BACKLOG 810 to 812. docs/RELEASE-ARRIVALS.md.
