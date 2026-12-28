@@ -496,7 +496,7 @@ function DraftPlate({ show, g }: { show: ShowData; g: GameView }) {
         Take turns picking from who was still in before {epOf(names, week)}. Each person on one team. Then everyone plays at their own pace.
       </p>
       <p className="text-detail leading-snug text-plate-muted">
-        {namesLine([...people.map((p) => p.name), ...bots.map((b) => `${b} (computer)`)], 5)}
+        {namesLine([...people.map((p) => p.name), ...bots.map((b) => `${b} (bot)`)], 5)}
       </p>
       {live || !runs ? (
         <Btn tone={live ? "must" : "ink"} wide data-pace-draft-go onClick={go}>

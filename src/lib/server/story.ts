@@ -7,7 +7,7 @@ import { publicMediaSrc } from "@/lib/game/selectors";
 import { askedAs } from "@/lib/game/show-asked.js";
 import StateLogic from "@/lib/game/state-logic.js";
 import { crowdSays, pastOf, settleOne, UNSURE, WAIT_MS, type Says } from "@/lib/game/story-rules";
-import { fiveOf, packed, type Asked } from "@/lib/game/story-shapes";
+import { fiveOf, openerOf, packed, type Asked } from "@/lib/game/story-shapes";
 import type { LeagueState } from "@/lib/game/types";
 import { hateful } from "../../../rooms/src/filter";
 import { askByRun, bringHome, createAsk, serverRand, type Ask, type Book } from "./ai-asks";
@@ -169,12 +169,10 @@ export async function storyAhead(user: SessionUser, seasonId: string): Promise<S
   const n = (Number.isFinite(mark) ? mark : s.aired) + 1;
   if (s.sport || (s.episodes !== null ? n > s.episodes : s.over && n > s.aired)) return null;
   const [{ rows }, { rows: cast }] = await Promise.all([
-    pool.query<Asked>("SELECT question, shape, options, points, small FROM story_questions WHERE season_id = $1 AND episode_number = $2 AND league_id IS NULL AND NOT book AND shape IS NOT NULL AND dropped_at IS NULL ORDER BY position, created_at, id", [seasonId, n]),
+    pool.query<Asked>("SELECT question, shape, options, about, points, small FROM story_questions WHERE season_id = $1 AND episode_number = $2 AND league_id IS NULL AND NOT book AND shape IS NOT NULL AND dropped_at IS NULL ORDER BY position, created_at, id", [seasonId, n]),
     pool.query<{ id: string; name: string; goesBy: string | null; photo: string | null }>('SELECT id, name, goes_by AS "goesBy", photo_url AS photo FROM season_cast WHERE season_id = $1', [seasonId]),
   ]);
-  // (A wall of faces, or something as small as whether it rains, is no way to be asked in.)
-  const five = (rows.length ? rows : await fiveFor(seasonId, n)).filter((q) => !q.small && (q.options?.length ?? 2) <= 6);
-  const q = five.find((x) => x.shape === "few") ?? five.find((x) => x.shape === "team") ?? five.find((x) => x.shape === "sort") ?? five[0];
+  const q = openerOf(rows.length ? rows : await fiveFor(seasonId, n));
   return q ? { episode: n, question: q.question, points: q.points ?? 1, options: choicesOf(q, cast) } : null;
 }
 /**

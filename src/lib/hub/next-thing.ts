@@ -2,7 +2,7 @@
 // the next show once theirs are over. One at a time, in that order, gone as soon as it's done, and never beside something that's due. Pure:
 // tests/next-thing.test.js; src/new/hub/next-thing.tsx draws it.
 
-type Show = { seasonId: string; label: string; following: boolean; kind: string; status: string | null; ready: boolean; binge: boolean; playable: boolean; airs: number | null; played: boolean };
+type Show = { seasonId: string; label: string; following: boolean; kind: string; status: string | null; ready: boolean; binge: boolean; playable: boolean; airs: number | null; played: boolean; /** Over, and they've some of it still to watch: it isn't over for them. */ left?: boolean };
 export interface NextIn {
   shows: Show[];
   /** The couch the hub shows, or none: who's on it beside you, and which seasons have a game going. */
@@ -22,7 +22,7 @@ export function nextThing({ shows, couch, due, away }: NextIn): NextThing | null
   const mine = shows.filter((s) => s.following || s.played);
   if (!mine.length) return { kind: "show" };
   if (due) return null;
-  const on = mine.filter((s) => s.status !== "completed");
+  const on = mine.filter((s) => s.status !== "completed" || s.left);
   if (!on.length) return away.has("over") ? null : { kind: "over", label: mine[0].label };
   const soonest = [...on].sort((a, b) => (a.airs ?? Infinity) - (b.airs ?? Infinity));
   if (!couch?.others.length && !away.has("people")) return { kind: "people", label: soonest[0].label };

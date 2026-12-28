@@ -110,9 +110,9 @@ async function readHeaders(ids: string[], providers?: SportsProvider[]): Promise
                  WHEN (f.season_id IS NOT NULL AND f.done_at IS NULL) OR EXISTS (SELECT 1 FROM research_asks a WHERE a.season_id = ss.id AND a.done_at IS NULL) THEN 'going'
                  WHEN f.season_id IS NULL AND s.set_up_at IS NOT NULL AND s.kind NOT IN ('sport', 'talk')
                       AND NOT EXISTS (SELECT 1 FROM season_cast c WHERE c.season_id = ss.id) THEN 'missing'
-                 -- One nobody's made a game, and nobody's making it one by hand: picked on somebody's first evening, or followed from a list, where Add a show would have begun it.
+                 -- One nobody's made a game, and nobody's making it one by hand just now (begun and left, its answers so far are gone on with): picked on somebody's first evening, or followed from a list, where Add a show would have begun it.
                  WHEN f.season_id IS NULL AND s.set_up_at IS NULL AND s.kind <> 'sport' AND NOT s.archived
-                      AND NOT EXISTS (SELECT 1 FROM show_setups m WHERE m.season_id = ss.id AND m.done_at IS NULL) THEN 'missing'
+                      AND NOT EXISTS (SELECT 1 FROM show_setups m WHERE m.season_id = ss.id AND m.done_at IS NULL AND m.updated_at > now() - interval '1 hour') THEN 'missing'
             END AS filling,
             s.id AS show_id, s.slug, s.name AS show_name, s.kind, ${cardArtSql()} AS art_url, s.art_url AS own_art, s.art_style,
             CASE WHEN s.art_off THEN NULL ELSE s.backdrop_url END AS backdrop_url, s.backdrop_style, s.cut, s.castaway_term, s.castaway_plural, s.tribe_term, s.episode_term, s.tvmaze_id, s.listing->>'network' AS network, s.listing->>'country' AS country, s.sports_league,

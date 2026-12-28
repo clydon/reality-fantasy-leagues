@@ -26,7 +26,7 @@ import { epName } from "@/lib/game/show-words";
 // show's header chip, and its pieces are the loading looks elsewhere: the Contestants tab's frames (CastComing), the Episodes
 // tab's (EpisodesComing), both the call sheet itself since the looks pass (coming.tsx). Asking ChatGPT yourself is on every
 // step, the free way for everyone (the user, 2026-11-01): Ask an AI's sheet with the step's question (its short /b/ link opens
-// ChatGPT with it asked, then paste the answer back; Copy for any other AI), and it's the main button while our bot is away.
+// ChatGPT with it asked, then paste the answer back; Copy for any other AI).
 // Reads poll while it's going (useFill); a run that stopped partway is carried on by the page that's open (useFillSync), and what
 // lands reads the show again.
 // After the user tried it (2026-11-01; /impeccable delight + animate): the working slate's cue bar, an estimate from what each
@@ -194,7 +194,7 @@ export function useFillProgress(f: FillState | undefined): { share: number; step
 }
 
 /** The call sheet: what's happening now on a line (the tally lit while it goes), then a slate a step, that nobody has to wait, and the free way. */
-export function CallSheet({ f, onPaste, pasteData = { "data-fill-paste": "" }, make, lead = true }: { f: FillState; onPaste?: () => void; pasteData?: Record<`data-${string}`, string>; /** As Make it a game is opened from here (a sheet over the page closes). */ make?: () => void; /** Pasting may be the page's yellow while our bot's away; not where it has one of its own. */ lead?: boolean }) {
+export function CallSheet({ f, onPaste, pasteData = { "data-fill-paste": "" }, make }: { f: FillState; onPaste?: () => void; pasteData?: Record<`data-${string}`, string>; /** As Make it a game is opened from here (a sheet over the page closes). */ make?: () => void; }) {
   // Its answer needs a person before it's a game: whoever has it on their list is given the way there, and nobody else hears of it.
   const { data: home } = useHome();
   const mine = !!home?.shows.some((s) => s.seasonId === f.seasonId && (s.following || s.games.length));
@@ -205,7 +205,7 @@ export function CallSheet({ f, onPaste, pasteData = { "data-fill-paste": "" }, m
   const results = resultsPhase(f);
   // (On hold because our bot's done all it can today for somebody new, it's said: newcomers.ts.)
   const line = f.phase === "photos" ? "Finding their photos" : f.away && f.message ? f.message : fillLine({ step: f.step, status: f.status, tiles, full: litOf(f), away: f.away }, f.words);
-  // What's being got now can be pasted instead (free, always): while our bot's away it's the way on, so it leads. Not the photos,
+  // What's being got now can be pasted instead (free, always), and never has to be: it carries on by itself, our bot away or not, so it's never the page's yellow. Not the photos,
   // nor the results one at a time (those are our bot's).
   const pasteable = going && !!f.step && !f.phase && f.steps.some((s) => s.key === f.step && s.state === "working") && !(f.step === "episodes" && !f.episodes.some((e) => e.state === "waiting"));
   // Once Episode 1's in (what happened in it, or everything), the rest come one at a time: browse meanwhile, and we'll say when.
@@ -260,8 +260,8 @@ export function CallSheet({ f, onPaste, pasteData = { "data-fill-paste": "" }, m
       )}
       {f.status === "stuck" && f.message && !f.needsLook && <p className="text-detail font-semibold leading-snug text-live">{f.message}</p>}
       {pasteable && onPaste && (
-        <Btn tone={f.away && lead ? "must" : "optional"} wide {...pasteData} onClick={onPaste}>
-          {f.away ? "Look it up yourself with ChatGPT, free" : "Or look it up yourself with ChatGPT, free"}
+        <Btn wide {...pasteData} onClick={onPaste}>
+          Or look it up yourself with ChatGPT, free
         </Btn>
       )}
     </div>

@@ -32,7 +32,7 @@ const COUNT = ["None", "One", "Two", "Three", "Four", "Five", "Six"];
 function withYou(said: { you: boolean; answer: string }[]): string {
   const mine = said.find((x) => x.you)?.answer;
   const n = said.filter((x) => !x.you && x.answer === mine).length;
-  return `${COUNT[n] ?? n} of the computers said ${mine} too.`;
+  return `${COUNT[n] ?? n} of the bots said ${mine} too.`;
 }
 
 /** The score where the two colours meet, the names in them (DESIGN.md: the score bug). */
@@ -180,7 +180,7 @@ export function Football({ kept, me }: { kept: Kept; /** Null until the phone's 
             )}
             <p className="mt-2.5 flex min-h-[36px] items-center gap-2 type-small text-white/85">
               {beat === "ask" && <Chip n={TAP} kind={1} size={24} data-chip-home={TAP} />}
-              <span>{beat === "ask" ? "You have 200 points, and 20 are on this. Only points, never money." : beat === "mine" ? "" : came ? withYou(said) : "Six computer players answered too."}</span>
+              <span>{beat === "ask" ? "You have 200 points, and 20 are on this. Only points, never money." : beat === "mine" ? "" : came ? withYou(said) : "Six bots answered too."}</span>
             </p>
           </div>
         </div>

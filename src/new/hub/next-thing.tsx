@@ -59,7 +59,7 @@ function whenOf(s: HomeShow | undefined): string {
   return `Guess who goes home, draft a team, and more. Episode ${s.upNext.number} is ${day}.`;
 }
 
-export function NextUp({ home, couch, className = "mx-4 mt-3", quiet }: { home: Home; couch: Couch | null; className?: string; /** Under a page whose yellow is what's due: this never is. */ quiet?: boolean }) {
+export function NextUp({ home, couch, className = "mx-4 mt-3", quiet, games }: { home: Home; couch: Couch | null; className?: string; /** Under a page whose yellow is what's due: this never is. */ quiet?: boolean; /** Games to play are offered beside it (play/first-choices.tsx): it asks for none. */ games?: boolean }) {
   const tone = quiet ? "ink" : "must";
   const away = useAway();
   const after = useAfterCouch();
@@ -76,10 +76,11 @@ export function NextUp({ home, couch, className = "mx-4 mt-3", quiet }: { home: 
       playable: s.show.kind !== "sport",
       airs: s.upNext?.airAt ? Date.parse(s.upNext.airAt) : null,
       played: s.games.some((g) => !!g.yourRole && !g.archived),
+      left: s.status === "completed" && s.seenThrough !== null && s.seenThrough < s.latestAired,
     })),
     couch: couch ? { others: others.map((m) => m.name), gamesOn: couch.games.filter((g) => !g.archived).map((g) => g.seasonId) } : null,
     due: home.moves.length > 0 || home.shows.some((s) => s.results?.reveal || s.results?.final),
-    away,
+    away: games ? new Set([...away, "game"]) : away,
   });
   const code = useInviteCode(couch?.id ?? null, n?.kind === "people").data?.code;
   if (!n) return null;

@@ -208,8 +208,8 @@ export const WHY: Record<string, string | Record<string, string>> = {
   "share.people": "How many of you have one team between you.",
   "handicap.points": "What whoever’s new gets each {part}, on top of what they score.",
   "handicap.newTo": { couch: "New is somebody who hasn’t played on this couch in an earlier season.", show: "New is somebody who hasn’t played a game on this show before." },
-  "bot.n": "How many computer players there are.",
-  "bot.level": { easy: "A computer player that gets a lot wrong.", normal: "A computer player that’s about as good as you.", sharp: "A computer player that knows what it’s doing." },
+  "bot.n": "How many bots there are.",
+  "bot.level": { easy: "A bot that gets a lot wrong.", normal: "A bot that’s about as good as you.", sharp: "A bot that knows what it’s doing." },
   // ---- how it's won ----
   "matchups.playoffs": { 0: "There’s no final: the most wins at the end is what counts.", "*": "The top of the table play each other at the end." },
   "matchups.from": "The top of the table play each other from here, a round each {part}. Once they’re done, so’s the game.",

@@ -34,7 +34,7 @@ export function useAdded(a: Added | null, onDone: () => void): { title: string; 
     },
     body: (
       <div data-added-ready={f?.status ?? "reading"} className="pb-1 pt-4">
-        {f ? <CallSheet f={f} onPaste={paste.open} make={onDone} lead={false} /> : <div aria-busy className="h-[220px] animate-pulse rounded-[4px] bg-background" />}
+        {f ? <CallSheet f={f} onPaste={paste.open} make={onDone} /> : <div aria-busy className="h-[220px] animate-pulse rounded-[4px] bg-background" />}
         {f?.status === "stuck" && !f.needsLook && <RetryButton seasonId={a.seasonId} />}
         {paste.sheet}
       </div>
