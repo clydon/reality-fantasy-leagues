@@ -18,7 +18,7 @@ export function newLetters(random: () => number): string {
 export const HOW_MANY = FIRST.length * LETTERS.length ** 3;
 
 /** Four with an S or a V in them that somebody would read a word into, with no vowel to stop them. */
-const READS = /SHT|FKS|SLT|STD|TTS|DKS|CVN|CVM|SCK|VGN|SXX|KKS|SKK|NZS|SS|DV[DS]|PSS|BST/;
+const READS = /SHT|SCM|PNS|SLV|FKS|SLT|STD|TTS|DKS|CVN|CVM|SCK|VGN|SXX|KKS|SKK|NZS|SS|DV[DS]|PSS|BST/;
 /** New ones for a private lobby, about 55,000 there are: never three the same, nor anything somebody would read into them. */
 export function newLobbyLetters(random: () => number): string {
   for (;;) {

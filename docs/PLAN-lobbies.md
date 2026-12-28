@@ -302,7 +302,7 @@ down for everybody, but those reads are shared at the edge, so somebody else can
 **A no** is `{ error, why }`, and `error` can be shown as it is. `why`: `aired` (picks have closed), `early` (they open once the last one's results are in), `none` (not on this episode), `closed` (they've started), `ahead` (they're further back on the show: `at`, the episode they're on; `may`, whether asking
 again with `anyway: true` lets them in), `account` (a guest tried something that wants an account).
 
-**What happened?** What happens next? is on every episode of every show, from before it airs. Where our results answer three or more of its questions, it asks those alone and nobody's asked anything. Anywhere else (a story, Below Deck, an
+**What happened?** What happens next? is on every show. Where our results answer three or more of its questions, it asks those alone and nobody's asked anything (so there, like Pick 3, it's shut from an episode's airing till its results are in). Anywhere else (a story, Below Deck, an
 episode whose results never came) it's the app's own five for the episode, and some come back open. So as somebody finishes, `results.say` is a list of the ones nobody has: `[{ id, question, choices, points, said }]`, in the past tense ("Did somebody
 cry?"). Draw it as a step before how they did, a tap for each, with "Not sure"; when it's empty there's no step. `POST /api/lobbies/<id>` `{ do: "say", says: { <id>: <key> | "unsure" } }`, all of them or one at a time, and it answers the lobby.
 - `results.by` says how each is known: `results`, `held` (the app had it), `people` (three who watched said the same), or `you`: **only they've said so, so it counts for them for now**. Mark those, and their points with them. One in neither

@@ -2,7 +2,7 @@ import { randomInt, randomUUID } from "node:crypto";
 import { alike, nameOf } from "../../../rooms/src/filter";
 import { dealtFace, dice, faceSeed, partsOf } from "@/lib/faces";
 import { BOTS, botsWith, fits, isGame, isKind, lineOf, lobbiesOn, NAMES, PRIVATE_SEATS, SEATS, type LobbyGame, type LobbyKind, type LobbyOn } from "@/lib/game/lobby-kinds";
-import { betterThan, botPicks, NOBODY, picksOf, placesOf, readPicks, type CrowdPicks, type LobbyPicks, type LobbySeat } from "@/lib/game/lobby-score";
+import { betterThan, botPicks, NOBODY, picksOf, placesOf, readPicks, type CrowdPicks, type LobbyPicks, type LobbyResults, type LobbySeat } from "@/lib/game/lobby-score";
 import { pastOf, UNSURE } from "@/lib/game/story-rules";
 import { isLobbys, tidyLetters } from "@/lib/letters";
 import { colourName, colourOf, isPaletteColour, PALETTE } from "@/lib/people";
@@ -691,7 +691,7 @@ export async function lobbyOf(userId: string, lobbyId: string): Promise<LobbyRea
   const theirs = came ? await saidBy(userId, board) : new Map<string, string>();
   const open = came ? board.asks.filter((q) => !came.by[q.id]) : [];
   const word = (id: string) => ((x) => (x && x !== UNSURE ? (x === NOBODY ? [] : [x]) : null))(theirs.get(id));
-  const went =
+  const went: (LobbyResults & { did: Record<string, Did[]> }) | null =
     kind === "see"
       ? came && (night || board.facts.own)
         ? { points: {}, did: {}, out: [], right: { ...came.right, ...Object.fromEntries(open.flatMap((q) => ((x) => (x ? [[q.id, x]] : []))(word(q.id)))) } }
