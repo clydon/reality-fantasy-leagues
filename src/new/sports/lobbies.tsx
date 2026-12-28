@@ -24,6 +24,7 @@ import { Avatar, Faces } from "../ui/bars";
 import { faceUri } from "../ui/face-art";
 import { Sheet } from "../ui/sheet";
 import { KEPT_PLACE } from "@/lib/rejoin";
+import { COMPUTERS } from "@/play/computers";
 import { RejoinBar, useBacks } from "../ui/rejoin";
 import { useOpenSportLive } from "./live-open";
 import { backFor, backNow, useBack, useRejoin } from "./rejoin";
@@ -216,7 +217,8 @@ function WhoWith({ x, couch, open, onOpenChange, onChoose, onBack }: { onBack: R
           <Num n={x.here} /> {x.here === 1 ? "is" : "are"} in
         </>
       ) : (
-        "Just bots so far"
+        // (Who they are is said as you go in: src/play/who.tsx.)
+        `Join ${COMPUTERS.length} others`
       ),
       // The two teams, each in its own half (your couch's picture of it, else its letters), and whoever's in along the foot: drawn over the colours, which stood on top of them.
       picture: (

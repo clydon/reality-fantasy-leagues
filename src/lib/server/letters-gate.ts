@@ -1,6 +1,6 @@
-import { codeOk } from "../../../rooms/src/filter";
+import { bare, codeOk, hateful } from "../../../rooms/src/filter";
 import { LETTERS } from "../../../rooms/src/protocol";
-import { FIRST } from "@/lib/letters";
+import { FIRST, isLobbys, LOBBYS } from "@/lib/letters";
 
 // What keeps the four letters from being tried till they work, and the talk from being filled (docs/design-round/one-room-shape.md, step 3). Counted in this
 // process and nowhere else: production is one, and nobody's address is written down. Pure but for the clock; tests/letters.test.js.
@@ -16,6 +16,22 @@ export function newLetters(random: () => number): string {
 }
 /** How many there are to guess among, for the sums at the door below. */
 export const HOW_MANY = FIRST.length * LETTERS.length ** 3;
+
+/** Four with an S or a V in them that somebody would read a word into, with no vowel to stop them: a V's a U, a Q an O or a G, a Z an S. By every one there is, read through (2026-12-28). */
+const READS = new RegExp(
+  [
+    "SHT|SHZ|SCM|SCVM|SPNK|SPRM|SPZ|SPC|SPK|SPQ|SLV|SLT|SLG|SMN|STD|STF[UV]|SV?CK|SVC|SVK|S[NX]?X|SX|XS|SS|SQDM|SNGR|SWNG",
+    "PNS|PSS|PVS|PDF|PDS|PRN|PRV|PMP|FKS|FQ[KRST]|F[KV]?CK?S|F[KQV]+[CKN]|FCV|FG[TSZ]|FVG|CVN|CVM|CNT|KNT|KVNT|QVNT|CCK|CQ[CKNQ]|KQC|CKS|CLT|DV?[CK]KS?|DVK|DKS|DLD|TTS|TTZ|TWT|TRD|TRN|TRSH|TVRD|BTC|BSTD|BST|BNR|BVT|BVM|BLK|BLW|BNG",
+    "NGR|NGG|N[GZ]S|NZ|NGQ|GQK|GVK|KYK|KKS|SKK|KKK|KLN|HTLR?|HTL|HNG|HMS|HRS|WHR|WNK|WPS|CHNK|JVW|JWS|JZZ|JPS|JGS|KFR|KFS|RP[DST]|RTD|RTRD|MLST|MNG|NCST|LSB|LZB|LBS|DYK|DGS|DWS|VGN|VRGN|VLV|GSC|GZS|KLS|KLV|MRD|HRM|DV[DS]|DTH|DDS|BMB|SVD|SDM",
+  ].join("|")
+);
+/** New ones for a private lobby, about 47,000 there are: never three the same, nor anything somebody would read into them. */
+export function newLobbyLetters(random: () => number): string {
+  for (;;) {
+    const c = Array.from({ length: 4 }, () => LOBBYS[Math.floor(random() * LOBBYS.length)]).join("");
+    if (isLobbys(c) && !READS.test(c) && !bare(c) && ![...c].some((x) => c.split(x).length > 3) && !hateful(c, { name: true })) return c;
+  }
+}
 
 /** Where a request comes from, for counting its tries: Caddy says so, and never takes it from the caller. An IPv6 address by its home's half of it. */
 export function whence(headers: Headers): string {

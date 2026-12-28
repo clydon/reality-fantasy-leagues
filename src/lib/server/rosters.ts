@@ -1,3 +1,4 @@
+import { castOrder } from "@/lib/game/cast-order.js";
 import { askedSeason } from "@/lib/game/season-name.js";
 import { after } from "next/server";
 import { showWords } from "@/lib/game/show-words";
@@ -220,7 +221,7 @@ export async function rosterOf(user: SessionUser, seasonId: string, bot?: string
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
   const [s, { rows: cast }, { rows: fill }, { rows: links }, mark] = await Promise.all([
     seasonOf(seasonId),
-    pool.query("SELECT name, tribe_name, role, photo_url, provider_ids, shown_from, last_name FROM season_cast WHERE season_id = $1 ORDER BY sort_order, name", [seasonId]),
+    pool.query(`SELECT name, tribe_name, role, photo_url, provider_ids, shown_from, last_name FROM season_cast WHERE season_id = $1 ORDER BY ${castOrder()}`, [seasonId]),
     pool.query("SELECT asking_at, message, via, updated_at FROM cast_fills WHERE season_id = $1", [seasonId]),
     pool.query(
       `SELECT l.season_id IS NOT NULL AS looked, l.league, l.next_at,

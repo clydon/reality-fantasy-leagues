@@ -1,3 +1,4 @@
+import { byName } from "@/lib/game/cast-order.js";
 import StateLogic from "@/lib/game/state-logic.js";
 import { secretEvents, secretHolding } from "@/lib/game/cast-stats";
 import { publicMediaSrc } from "@/lib/game/selectors";
@@ -65,5 +66,6 @@ export async function episodeResults(user: SessionUser, seasonId: string, couchI
   }
   const names = new Map(here.map((g) => [g.leagueId, g.name]));
   const rulings = ruled.map((r) => ({ decisionId: r.decisionId, game: names.get(r.leagueId) ?? "a game", by: r.by, name: r.name, label: r.label }));
-  return { episode, people: [...people.values()], missing: { open: missing, yours: yoursMissing }, corrections, rulings };
+  // (By name, and the corrections the newest first: they come in the order they were written down.)
+  return { episode, people: byName([...people.values()]), missing: { open: missing, yours: yoursMissing }, corrections: byName(corrections).sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0)), rulings };
 }

@@ -8,8 +8,8 @@ const fs = require("fs");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 
-const { isOurs, isPartys, tidyLetters } = jiti("../src/lib/letters.ts");
-const { Door, HOW_MANY, Made, newLetters, Talk, whence } = jiti("../src/lib/server/letters-gate.ts");
+const { isLobbys, isOurs, isPartys, tidyLetters } = jiti("../src/lib/letters.ts");
+const { Door, HOW_MANY, Made, newLetters, newLobbyLetters, Talk, whence } = jiti("../src/lib/server/letters-gate.ts");
 const { LETTERS } = jiti("../rooms/src/protocol.ts");
 const { codeOk } = jiti("../rooms/src/filter.ts");
 const { NEW_DESIGN_PREFIXES } = jiti("../src/new/routes.ts");
@@ -42,6 +42,11 @@ test("an address is a party's or ours, never both: the server's own rule never m
     const partys = Array.from({ length: 4 }, () => LETTERS[Math.floor(random() * LETTERS.length)]).join("");
     assert.ok(isPartys(partys) && !isOurs(partys), partys);
     for (const x of [partys, partys.toLowerCase()]) assert.equal(rule.test(`/${x}`), true, x);
+    // A private lobby's: neither, and it comes to the app as a couch's does.
+    const lobbys = newLobbyLetters(random);
+    assert.ok(isLobbys(lobbys) && !isOurs(lobbys) && !isPartys(lobbys) && !isLobbys(ours) && !isLobbys(partys), lobbys);
+    for (const x of [lobbys, lobbys.toLowerCase()]) assert.equal(rule.test(`/${x}`), false, x);
+    assert.equal(tidyLetters(`https://gameyourshow.com/${lobbys.toLowerCase()}`), lobbys);
   }
   // Every letter there is, first: whichever it is, only one of the two can have it.
   for (const first of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") for (const rest of ["KRM", "TWX", "BCD"]) assert.ok(!(isOurs(first + rest) && rule.test(`/${first}${rest}`)), first + rest);
@@ -49,7 +54,7 @@ test("an address is a party's or ours, never both: the server's own rule never m
 
 test("no page of the app's, now or before, can be anybody's letters", () => {
   const pages = [...NEW_DESIGN_PREFIXES.map((p) => p.slice(1)), ...OLD_PAGES, "play", "api", "was", "b", "r"];
-  for (const p of pages) assert.equal(isOurs(p.toUpperCase()), false, p);
+  for (const p of pages) assert.equal(isOurs(p.toUpperCase()) || isLobbys(p.toUpperCase()), false, p);
 });
 
 test("the app has them at the top of the site, after every page of its own", () => {
@@ -134,6 +139,29 @@ test("counted as they're asked for, not as they're made: sixty at once are ten; 
   assert.equal(made.may("a", t + HOUR - SEC), true);
   made.keep("c", t);
   assert.equal(made.may("c", t) && !new Made(1).back("c", t), true, "one that was never taken counts, and giving back none is nothing");
+});
+
+test("a private lobby's letters are never ones somebody would read a word into: every one there is", () => {
+  const { newLobbyLetters } = jiti("../src/lib/server/letters-gate.ts");
+  const { LOBBYS } = jiti("../src/lib/letters.ts");
+  /** Asked for exactly these, by what chance would have to say: whether it deals them. */
+  const deals = (four) => {
+    let i = 0;
+    try {
+      newLobbyLetters(() => {
+        if (i > 3) throw new Error("not those");
+        return (LOBBYS.indexOf(four[i++]) + 0.5) / LOBBYS.length;
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  for (const x of ["SHTS", "SHVT", "CVNT", "KVNT", "NGRS", "NZSM", "FVCK", "FCKS", "SCVM", "SLTS", "SPCS", "RPST", "WHRS", "SVCK", "KKSK", "BSTD"]) assert.equal(deals(x), false, x);
+  for (const x of ["KSRM", "SBNQ", "WVQH", "VHWP", "TSPR"]) assert.equal(deals(x), true, x);
+  let all = 0;
+  for (const a of LOBBYS) for (const b of LOBBYS) for (const c of LOBBYS) for (const d of LOBBYS) if (/[SV]/.test(a + b + c + d) && deals([a, b, c, d])) all++;
+  assert.ok(all > 40_000, `${all}, and an evening's lobbies want plenty`);
 });
 
 test("letters are cut before they're read: a hundred thousand question marks are no time at all", () => {

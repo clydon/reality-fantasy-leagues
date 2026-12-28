@@ -21,6 +21,7 @@
 // bank only when at least BOT_MIN pass.
 //
 // The prompts and parses are pure (tests/bingo-research.test.js); bingoContext, storeBank and hasBank read and write the database.
+const { castOrder } = require("../src/lib/game/cast-order.js");
 const StateLogic = require("../src/lib/game/state-logic.js");
 const { askedAs } = require("../src/lib/game/show-asked.js");
 const { whoIsIn } = require("./who-is-in.js");
@@ -351,7 +352,7 @@ async function bingoContext(pool, seasonId, episode, { airAt = null, title, note
   if (!head[0]) throw new Error("Season not found");
   const [blocks, { rows: cast }] = await Promise.all([
     blocksOf(pool, seasonId),
-    pool.query("SELECT name, goes_by AS \"goesBy\" FROM season_cast WHERE season_id = $1 ORDER BY sort_order ASC, name ASC", [seasonId]),
+    pool.query(`SELECT name, goes_by AS "goesBy" FROM season_cast WHERE season_id = $1 ORDER BY ${castOrder()}`, [seasonId]),
   ]);
   const avoid = [...new Set(momentsFor(blocks).filter((m) => !m.off && m.label).map((m) => String(m.label).replace(/\.$/, "")))];
   const base = {

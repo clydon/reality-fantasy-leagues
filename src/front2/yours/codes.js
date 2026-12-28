@@ -3,12 +3,15 @@
 const SIX = /^[A-HJ-NP-Z2-9]{6}$/;
 const FOUR = /^[BCDFGHJKLMNPQRTWXZ]{4}$/;
 
+/** A private lobby's (src/lib/letters.ts isLobbys): four with an S or a V in them, rooms or none. */
+const LOBBYS = /^(?=.*[SV])[BCDFGHJKLMNPQRSTVWXZ]{4}$/;
+
 /** What's been typed, if it could be a code: { code, first }, where `first` is that it's likelier that than a show. `known`: it's a show we've heard of;
  *  `asked`: they've said it's a code. */
 export function codeOf(typed, { known = false, asked = false, rooms = false } = {}) {
   const t = typed.trim();
   const code = t.toUpperCase();
-  const room = rooms && FOUR.test(code);
+  const room = (rooms && FOUR.test(code)) || LOBBYS.test(code);
   if (!room && !SIX.test(code)) return null;
   // Letters and numbers together, no vowel anywhere, or all of it in capitals (more than a name's first): nobody's show looks like that.
   const odd = room || (/\d/.test(code) && /[A-Z]/.test(code)) || !/[AEIOUY]/.test(code) || (t === code && /[A-Z]/.test(code));

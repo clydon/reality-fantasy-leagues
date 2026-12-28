@@ -14,6 +14,7 @@ import { gameThread, liveThreads, threadQueries, type ThreadGame } from "@/lib/s
 import type { PoolClient } from "pg";
 import { isUsable } from "../reddit-added";
 import { pool } from "./db";
+import { standing } from "./lines-down";
 import { byId, idAt, idTime, PIECE, runOf } from "./reddit-ids";
 
 const WWW = "https://www.reddit.com";
@@ -241,7 +242,7 @@ async function keepComments(db: Pick<typeof pool, "query">, t: RedditThread, lis
 export async function newestComments(t: RedditThread, base?: string): Promise<RedditComment[]> {
   const key = `${base ?? ""}${t.id}`;
   const had = comments.get(key);
-  if (had && (Date.now() - had.at < FLOOR_MS || had.asking)) return had.asking ?? had.list;
+  if (had && (Date.now() - had.at < FLOOR_MS || had.asking)) return standing(await (had.asking ?? had.list));
   const asking = ask<[Listing<Post>, Listing<Comment>]>(`/comments/${encodeURIComponent(t.id)}?sort=new&limit=100&depth=1&raw_json=1`, base)
     .then(([, list]) => trimmed(t, list))
     .then(async (list) => (await keep(t, list), list))
@@ -249,7 +250,7 @@ export async function newestComments(t: RedditThread, base?: string): Promise<Re
   comments.set(key, { at: Date.now(), list: had?.list ?? [], asking });
   const list = await asking;
   comments.set(key, { at: Date.now(), list, asking: null });
-  return list;
+  return standing(list);
 }
 
 /** How far past someone's moment a kept thread is read. */
@@ -429,7 +430,7 @@ export async function windowComments(t: RedditThread, from: number, to: number, 
       ORDER BY at`,
     [t.id, from, to, WINDOW_MOST, before]
   );
-  return rows.map((r) => ({ id: r.id as string, sub: t.sub, at: Math.round(Number(r.at)), score: r.score as number, body: r.body as string, url: r.url as string }));
+  return standing(rows.map((r) => ({ id: r.id as string, sub: t.sub, at: Math.round(Number(r.at)), score: r.score as number, body: r.body as string, url: r.url as string })));
 }
 
 /** The most a history answers with at every comment (pace "all"): a phone's chat holds this many without strain. */
@@ -471,7 +472,7 @@ export async function historyComments(t: RedditThread, upto: number, pace: "all"
       [t.id, upto, COUNTS_EVERY_MS]
     ),
   ]);
-  const list = rows.reverse().map((r) => ({ id: r.id as string, sub: t.sub, at: Math.round(Number(r.at)), score: r.score as number, body: r.body as string, url: r.url as string }));
+  const list = await standing(rows.reverse().map((r) => ({ id: r.id as string, sub: t.sub, at: Math.round(Number(r.at)), score: r.score as number, body: r.body as string, url: r.url as string })));
   const n = by.length ? new Array<number>(by[by.length - 1].b - by[0].b + 1).fill(0) : [];
   for (const x of by) n[x.b - by[0].b] = x.n;
   return { list, filling, counts: { sub: t.sub, from: (by[0]?.b ?? 0) * COUNTS_EVERY_MS, every: COUNTS_EVERY_MS, n } };
@@ -493,7 +494,7 @@ export async function bestComments(t: RedditThread, windows: { from: number; to:
       ORDER BY w.i, c.score DESC, c.at`,
     [t.id, windows.map((w) => w.from), windows.map((w) => w.to)]
   );
-  return rows.map((r) => ({ window: Number(r.window) - 1, id: r.id as string, sub: t.sub, at: Math.round(Number(r.at)), score: r.score as number, body: r.body as string, url: r.url as string }));
+  return standing(rows.map((r) => ({ window: Number(r.window) - 1, id: r.id as string, sub: t.sub, at: Math.round(Number(r.at)), score: r.score as number, body: r.body as string, url: r.url as string })));
 }
 
 /** What a thread liked most between two times (ms), as it was said: its most upvoted read once (readTop), the oldest first. For a night long
@@ -505,7 +506,7 @@ export async function likedComments(t: RedditThread, from: number, to: number, m
         WHERE thread_id = $1 AND at >= to_timestamp($2 / 1000.0) AND at < to_timestamp($3 / 1000.0) AND score > 1 ORDER BY score DESC LIMIT $4) liked ORDER BY at`,
     [t.id, from, to, most]
   );
-  return rows.map((r) => ({ id: r.id as string, sub: t.sub, at: Math.round(Number(r.at)), score: r.score as number, body: r.body as string, url: r.url as string }));
+  return standing(rows.map((r) => ({ id: r.id as string, sub: t.sub, at: Math.round(Number(r.at)), score: r.score as number, body: r.body as string, url: r.url as string })));
 }
 
 /**

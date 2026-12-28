@@ -30,6 +30,7 @@ import { nightItems, scoredEpisodes, teamEpisodeBreakdown } from "./team-episode
 import { momentNamer, nightSays } from "./moment-names";
 import { telling, toldItems } from "./episode-view";
 import { pageSeasonOf, type PageSeason } from "./page-season";
+import { inOrder, listed } from "./list-order";
 import { castWeeks, leagueWeek, lockedMatchup, sideBetHistory, statWeeksOf, type CastWeeks, type SideBetHistory, type WeekGame } from "./week-view";
 import { splitOf, type Split } from "./level-split";
 import { yardOf } from "./alone";
@@ -1148,7 +1149,7 @@ function costsOf(view: LeagueState): GameView["costs"] {
   const cap = StateLogic.MarketLogic.on(view) ? null : StateLogic.BudgetLogic.cap(view);
   if (cap === null) return null;
   const prices = StateLogic.PriceLogic.prices(view);
-  const held = view.castaways.filter((c) => (c.ownerIds ?? []).length > 0 && c.status !== "eliminated");
+  const held = listed(view).filter((c) => (c.ownerIds ?? []).length > 0 && c.status !== "eliminated");
   return held.length ? { cap, price: Object.fromEntries(held.map((c) => [c.id, prices.get(c.id) ?? 0])) } : null;
 }
 
@@ -1388,7 +1389,7 @@ export function castOf(view: LeagueState): CastFace[] {
   const numbers = (view as { castNumbers?: Record<string, string> }).castNumbers;
   const lasts = (view as { castLast?: Record<string, string> }).castLast;
   const injuries = (view as { castInjuries?: Record<string, { code: string }> }).castInjuries;
-  return view.castaways.map((c: Castaway) => {
+  return listed(view).map((c: Castaway) => {
     const tribe = tribes.get(groupIn.get(c.id) ?? "");
     const left = c.status === "eliminated";
     const finish = finishOf(view, c);
@@ -1556,7 +1557,7 @@ function blindPickOf(view: LeagueState, full: LeagueState, me: string, now: numb
     pick: mine?.castawayId ?? null,
     each: 1,
     picks: mine ? [mine.castawayId] : [],
-    available: el.available,
+    available: inOrder(full, el.available),
     blocked: Object.entries(el.blocked).map(([id, b]) => ({ id, ...b })),
     streak: base?.streak ?? 0,
     finale: StateLogic.PickEmLogic.finaleEpisode(full) === ep.number,
@@ -1730,7 +1731,7 @@ function pickOf(view: LeagueState, me: string, now?: number): PickMove | null {
     pick: mine?.castawayId ?? null,
     each: (() => { const get = StateLogic.gameOf(view).get; return Math.max(1, "each" in get && typeof get.each === "number" ? get.each : 1); })(),
     picks: StateLogic.PickEmLogic.picked(mine),
-    available,
+    available: inOrder(view, available),
     blocked: Object.entries(blocked).map(([id, b]) => ({ id, ...b })),
     streak: StateLogic.pickEmHistory(view, me).currentStreak,
     finale: StateLogic.PickEmLogic.finaleEpisode(view) === ep.number,
@@ -1745,7 +1746,7 @@ function pickOf(view: LeagueState, me: string, now?: number): PickMove | null {
 export function poolCallOf(view: LeagueState, mine: string | null, right: number): CallMove | null {
   const { ep, open } = pickWindow(view);
   if (!ep) return null;
-  const available = view.castaways.filter((c) => c.status === "active").map((c) => c.id);
+  const available = listed(view).filter((c) => c.status === "active").map((c) => c.id);
   const call = mine && available.includes(mine) ? mine : null;
   return { epId: ep.id, episode: ep.number, airsAt: ep.airsAt ?? null, open, call, available, made: call ? 1 : 0, of: 1, right };
 }

@@ -27,6 +27,7 @@ const MAY = {
   "src/lib/server/sports/calls.ts": "whether a call has its line, and takes it out with the call",
   "src/lib/server/sports/laps.ts": "takes a lap's line back, by id",
   "src/lib/server/end-game.ts": "moves a game's lines as it ends",
+  "src/lib/server/guests.ts": "takes out what a public lobby's guest said to themselves, as an account nobody came back to is cleared",
   "src/lib/server/couch-hub.ts": "counts, for By the numbers",
   "src/lib/server/couch-points.ts": "counts, for Couch points",
   "src/lib/server/desk-visits.ts": "when, never what, for the desk's visits",

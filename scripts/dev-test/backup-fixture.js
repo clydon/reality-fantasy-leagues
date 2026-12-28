@@ -316,6 +316,15 @@ async function beside(pool, { one, me, ann, classic, roster, couch, season, book
   // A night's polls (0545): Episode 1's one, and the tester's answer to it with the couch.
   await q(`INSERT INTO night_polls (season_id, episode, polls) VALUES ($1, 1, '[{"key": "best", "form": "faces", "ask": "Who had the best night?", "at": 1, "when": "end"}]')`, [season]);
   await q(`INSERT INTO night_poll_answers (user_id, season_id, episode, poll, couch_id, answer, asked_ms, at_ms) VALUES ($1, $2, 1, 'best', $3, 'zt-cast', 3600000, 3610000)`, [me, season, couch]);
+  // A public lobby (0546) of Episode 1 with the tester in it, its bots and its questions; and a line they took down (0547).
+  const lobby = (await one(`INSERT INTO lobbies (season_id, episode, kind, n, seats, bots) VALUES ($1, 1, 'see', 1, 10, '[{"name": "Rex", "picks": {"answers": {"q1": "yes"}}}]') RETURNING id`, [season])).id;
+  await q(`INSERT INTO lobby_seats (lobby_id, user_id, season_id, episode, kind, name, colour, face, picks) VALUES ($1, $2, $3, 1, 'see', 'Quick Rose', '#e86f9a', 'cat.none.open.smile', '{"answers": {"q1": "no"}}')`, [lobby, me, season]);
+  await q(`INSERT INTO lobby_asks (season_id, episode, questions) VALUES ($1, 1, '[{"shape": "any", "question": "Does somebody find an idol?", "options": null, "about": {"m": "idol"}, "points": 1}]')`, [season]);
+  await q(`INSERT INTO lobby_says (user_id, season_id, episode, question, says) VALUES ($1, $2, 1, 'q1', 'yes')`, [me, season]);
+  await q(`INSERT INTO lobby_out (lobby_id, user_id) VALUES ($1, $2)`, [lobby, me]);
+  await q(`INSERT INTO lobby_started (user_id, season_id, episode, kind, picks, locked_at) VALUES ($1, $2, 1, 'few', NULL, now())`, [me, season]);
+  await q(`INSERT INTO lobby_settled (season_id, episode, question, comes) VALUES ($1, 1, 'q1', '["yes"]')`, [season]);
+  await q(`INSERT INTO lines_down (source, line, season_id, episode, said, by_user, everybody) VALUES ('reddit', 'zt1', $1, 1, 'zt: a line', $2, true)`, [season, me]);
   await q(`INSERT INTO show_call_said (call_id, user_id, answer, at_ms) VALUES ($1, $2, 'Castaway 0', 90000)`, [call, ann]);
   await q("UPDATE live_results SET call_id = $1 WHERE id = $2", [call, live]);
   const midgame = (await one(

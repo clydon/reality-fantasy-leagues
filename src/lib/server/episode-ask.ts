@@ -1,3 +1,4 @@
+import { castOrder } from "@/lib/game/cast-order.js";
 import { randomBytes } from "crypto";
 import { askedAs } from "@/lib/game/show-asked.js";
 import { askedSeason } from "@/lib/game/season-name.js";
@@ -338,7 +339,7 @@ export async function askByBot(user: SessionUser, seasonId: string, couchId: str
 const isAdmin = async (userId: string) => (await pool.query(`SELECT 1 FROM "user" WHERE id = $1 AND role = 'admin'`, [userId])).rows.length > 0;
 
 /** Who's in the season, by name, and what the show calls them: everybody, or as of an episode for whoever reads the list. */
-const castOf = async (seasonId: string, n = 100_000): Promise<{ name: string; goesBy: string | null }[]> => (await pool.query(`SELECT name, goes_by AS "goesBy" FROM season_cast c WHERE season_id = $1 AND ${SHOWN("c", "$2")} ORDER BY sort_order ASC, name ASC`, [seasonId, n])).rows;
+const castOf = async (seasonId: string, n = 100_000): Promise<{ name: string; goesBy: string | null }[]> => (await pool.query(`SELECT name, goes_by AS "goesBy" FROM season_cast c WHERE season_id = $1 AND ${SHOWN("c", "$2")} ORDER BY ${castOrder()}`, [seasonId, n])).rows;
 
 const factsOf = (items: Awaited<ReturnType<typeof researchItems>>): SubmittedFact[] =>
   items.map((i) => ({ kind: i.kind, castawayName: i.name, method: i.method, eventType: i.eventType, units: i.units, juryVotes: i.juryVotes, postMerge: i.postMerge, confidence: i.confidence, sources: i.sources }) as SubmittedFact);

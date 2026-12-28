@@ -1,0 +1,347 @@
+// Dev-only: the front page that opens onto the lobbies, a show's lobbies, a football game's and a lobby (docs/PLAN-lobbies.md; src/front2/first, src/new/lobbies), gone through as a stranger with a thumb, and a
+// picture of each. `walk` and `own` join one, as anybody would, so a made-up account and its seat are in that database until it's done: it takes out whoever walked in while it ran.
+//
+//   node scripts/play/build.js && BASE=http://localhost:3000 node scripts/dev-test/look-lobbies.js [--size=412x760,360x640,320x568] [--only=front,show,later,soon,door,private,watch,match,walk,own,story,signed] [--out=.ui-atlas/lobbies]
+//        [--season=survivor:51] [--airing=below-deck:13] [--user=zt_x --pass=...: `signed`]
+//
+// Needs the app on $BASE, .play built beside it, and a local database with those seasons and migration 0546. A football game is on it where the app's rooms are up: ROOMS_URL and ROOMS_ON_FILE to a stand-in's (--rooms=8797 is one, with 128 in every game) say so. Says of every page: words cut off, anything sideways, targets
+// under 44 px, how far anything moved as it loaded, errors; of the front page, when its first paint was. Exit 1 on a finding.
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
+require("dotenv").config({ path: ".env.local", quiet: true });
+const fs = require("fs");
+const path = require("path");
+const { open } = require("./browser");
+const arg = (k, d) => (process.argv.slice(2).find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
+const SIZES = arg("size", "412x760").split(",").map((s) => s.split("x").map(Number));
+const ONLY = arg("only", "front,show,later,soon,door,private,watch,match,walk,own,story").split(",");
+const OUT = path.resolve(arg("out", ".ui-atlas/lobbies"));
+const BASE = process.env.BASE || "http://localhost:3000";
+let bad = 0;
+const ok = (is, what, saw) => (is || bad++, console.log(`${is ? "  ok  " : "  NO  "}${what}${is || saw === undefined ? "" : `: ${JSON.stringify(saw).slice(0, 700)}`}`), is);
+
+const seen = (page) =>
+  page.evaluate(() => {
+    const shown = (e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !e.closest("[aria-hidden=true], [hidden], .y-part, .y-bar, .y-steps, .y-ways, .k-sr");
+    const box = (e) => e.getBoundingClientRect();
+    const all = [...document.querySelectorAll("main *, header *, .l-first *")].filter((e) => shown(e) && box(e).top < innerHeight && box(e).width);
+    const words = all.filter((e) => !e.closest(".l-turns")).filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()));
+    return {
+      wide: document.documentElement.scrollWidth - innerWidth,
+      cut: words.filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== "visible" && getComputedStyle(e).display !== "inline").map((e) => e.textContent.trim().slice(0, 40)),
+      // (Words past the box that clips them: a row's, a poster's.)
+      past: words.filter((e) => { const c = e.closest("a, button, h1, .l-sync, .l-foot"); return c && box(c).right <= innerWidth + 1 && (box(e).right > box(c).right + 1 || box(e).bottom > box(c).bottom + 2); }).map((e) => e.textContent.trim().slice(0, 40)),
+      // Words on other words, in the one row or the one page's head.
+      on: words.flatMap((a, i) => words.slice(i + 1).filter((b) => !a.contains(b) && !b.contains(a) && a.closest("a, button, .l-sync, main > div") === b.closest("a, button, .l-sync, main > div")).filter((b) => { const [p, q] = [box(a), box(b)]; return Math.min(p.right, q.right) - Math.max(p.left, q.left) > 2 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 4; }).map((b) => [a.textContent.trim().slice(0, 24), b.textContent.trim().slice(0, 24)])).slice(0, 5),
+      // (Off the side where nothing scrolls to it: the page itself doesn't get wider where its own box clips it.)
+      off: all.filter((e) => /^(BUTTON|A|H1|H2|P)$/.test(e.tagName) && box(e).right > innerWidth + 1 && (() => { for (let p = e.parentElement; p; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowX)) return false; return true; })()).map((e) => e.textContent.trim().slice(0, 40)),
+      small: [...document.querySelectorAll("a, button, input")].filter((e) => shown(e) && box(e).height && (box(e).height < 35.5 || box(e).width < 38) && !["::after", "::before"].some((p) => ((s) => s.content !== "none" && s.position === "absolute" && box(e).height - parseFloat(s.top) - parseFloat(s.bottom) >= 38)(getComputedStyle(e, p))) && !e.closest("[data-two-way]") && !(e.matches("input") && box(e.closest("label") ?? e).height >= 44)).map((e) => `${e.textContent.trim().slice(0, 24)} ${Math.round(box(e).width)}x${Math.round(box(e).height)}`),
+      what: (window.__cls ?? 0) < 0.02 ? undefined : window.__what,
+      moved: Number((window.__cls ?? 0).toFixed(3)),
+      paint: Math.round(performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? 0),
+    };
+  });
+
+(async () => {
+  fs.mkdirSync(OUT, { recursive: true });
+  // The rooms, stood in for: what the app asks them, and how many are in each of tonight's games.
+  const port = Number(arg("rooms", "0"));
+  const rooms = port ? require("http").createServer((q, r) => r.writeHead(200, { "content-type": "application/json", "access-control-allow-origin": "*", "access-control-allow-headers": "*" }).end(JSON.stringify({ on: true, games: Object.fromEntries((arg("events", "401873155")).split(",").map((e) => [e, { n: 128, faces: [] }])) }))).listen(port) : null;
+  const { Pool } = require("pg");
+  const url = process.env.AUTH_DATABASE_URL ?? "";
+  if (!/@localhost[:/]/.test(url)) throw new Error("a database on this PC, never the real one");
+  const pool = new Pool({ connectionString: url });
+  const season = async (said) => ((s) => pool.query("SELECT ss.id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.slug = $1 AND ss.season_number = $2", s))(said.split(":")).then((r) => r.rows[0]?.id ?? (() => { throw new Error(`no ${said} here`); })());
+  const [over, airing] = [await season(arg("season", "survivor:51")), await season(arg("airing", "below-deck:13"))];
+
+  const kept = [];
+  const t0 = (await pool.query("SELECT now() AS t")).rows[0].t;
+  for (const [width, height] of SIZES) {
+    const at = `${width}x${height}`;
+    const t = await open({ width, height, motion: "on", ...(ONLY.includes("signed") ? { user: arg("user"), pass: arg("pass") } : {}) });
+    const { page } = t;
+    page.setDefaultTimeout(12_000);
+    /** One part of it failing is said, and the rest is still looked at. */
+    const part = async (name, run) => ONLY.includes(name) && (await run().catch(async (e) => (await page.screenshot({ path: path.join(OUT, `stopped-${name}.png`) }).catch(() => {}), ok(false, `${at} ${name}: it ran to its end`, `${page.url()} ${e.message.split("\n").slice(0, 3).join(" ")}`))));
+    await page.addInitScript(() => {
+      window.__cls = 0;
+      new PerformanceObserver((l) => l.getEntries().forEach((e) => !e.hadRecentInput && ((window.__cls += e.value), (window.__what = [...(window.__what ?? []), ...e.sources.map((s) => `${e.value.toFixed(3)} ${s.node?.nodeName} ${(s.node?.textContent ?? "").slice(0, 30)} ${Math.round(s.previousRect.y)}>${Math.round(s.currentRect.y)}`)].slice(-6))))).observe({ type: "layout-shift", buffered: true });
+    });
+    const shot = async (name, full = false) => page.screenshot({ path: path.join(OUT, `${name}${at === "412x760" ? "" : `-${at}`}.png`), fullPage: full });
+    const look = async (name, to, full = false) => {
+      if (to) await page.goto(`${BASE}${to}`, { waitUntil: "load" });
+      await page.waitForTimeout(1400);
+      const s = await seen(page);
+      ok(s.wide <= 0 && !s.cut.length && !s.past.length && !s.on.length && !s.small.length && !s.off.length && s.moved < 0.02, `${at} ${name}: nothing cut, sideways, on anything else or too small, and nothing moved${name === "front" ? ` (first paint ${s.paint} ms here)` : ""}`, s);
+      await shot(name);
+      if (full) await shot(`${name}-whole`, true);
+      return s;
+    };
+    const show = `/lobbies/show/${over}`;
+    // (A development server puts a page together the first time it's asked for: that isn't what's measured.)
+    for (const to of ["/front", show, `${show}/few`]) await page.goto(`${BASE}${to}`, { waitUntil: "load" });
+    await part("front", async () => {
+      await look("front", "/front");
+      ok((await page.locator(".l-poster:visible").count()) > 3 && (await page.locator(".l-row:visible").count()) >= 2, `${at} front: posters, and two lobbies at least`);
+      const foot = await page.evaluate(() => [...document.querySelectorAll("#hero [data-way]")].map((e) => Math.round(e.getBoundingClientRect().bottom)));
+      // (A phone smaller than 360 by 640 is shown the page at that size, whole and a little smaller: front2/yours/fit.js.)
+      const tall = await page.evaluate(() => innerHeight);
+      ok(foot.length === 2 && foot.every((y) => y <= tall), `${at} front: both buttons on the first screen`, foot);
+      await page.locator('[data-kind="sport"]').click();
+      await shot("front-sports");
+      await page.locator('[data-kind="all"]').click();
+      await page.locator('[data-way="make"]').click();
+      await page.waitForTimeout(500);
+      await shot("front-private");
+      await page.locator("#l-look").fill("surv");
+      await page.waitForTimeout(200);
+      ok((await page.locator(".l-grid .l-poster:visible").first().getAttribute("href"))?.endsWith("with=friends"), `${at} front: Create a private lobby, and a show there is one with friends`);
+      await page.goBack();
+      ok(await page.locator(".l-sheet").isHidden(), `${at} front: the phone's Back shuts it`);
+      await page.evaluate(() => scrollTo(0, innerHeight * 1.0));
+      await page.waitForTimeout(1200);
+      await shot("front-below");
+    });
+    await part("show", async () => {
+      await look("show", show, true);
+      // An episode by its day as well as its number: in its square, whole over its lobbies, and on its door.
+      const { rows } = await pool.query("SELECT air_at AS at FROM season_air_dates WHERE season_id = $1 AND number = 4", [over]).catch(() => ({ rows: [] }));
+      const said = rows[0]?.at ? new Date(rows[0].at).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : null;
+      await page.locator('[data-ep="4"]').click();
+      await page.waitForTimeout(500);
+      const [square, whole] = [await page.locator('[data-ep="4"]').innerText(), await page.locator("[data-date]").innerText()];
+      ok(/^4\s+[A-Z][a-z]{2} \d+$/.test(square) && (!said || square.includes(said)) && whole.includes(square.split(/\s+/).slice(1).join(" ")) && /\d{4}$/.test(whole), `${at} show: Episode 4 by its day (${whole})`, { square, whole, said });
+      await shot("show-dates");
+    });
+    await part("later", () => look("tonight", `/lobbies/show/${airing}`, true));
+    await part("door", async () => { for (const k of ["see", "few", "pot"]) await look(`lobby-${k}`, `${show}/${k}`); });
+    await part("private", () => look("private", `${show}/few?with=friends`));
+    await part("watch", () => look("lobby-watch", `${show}/watch`));
+    await part("soon", () => look("lobby-soon", `${show}/trivia`));
+    await part("match", async () => {
+      await page.goto(`${BASE}/front`, { waitUntil: "load" });
+      const href = await page.evaluate(() => document.querySelector('.l-poster[data-k="sport"]')?.getAttribute("href") ?? null);
+      if (ok(!!href, `${at} a football game's on the front page today`)) await look("match", href, true);
+    });
+    /** Into a public lobby of a kind on an episode, as whoever this phone is: what the picks page says, then as many picked as it asks for. */
+    /** That a picks page gives nothing away. */
+    const tells = async (kind, ep) => {
+      // What a picks page is answered with says nothing of its episode: no results, everybody in it told alike, nobody else's picks or points, and what there is to go by ends at the one before (whose own counts
+      // are lobby-form-check.js's to hold).
+      const id = new URL(page.url()).pathname.split("/").pop();
+      const l = await page.evaluate((x) => fetch(`/api/lobbies/${x}`).then((r) => r.json()), id);
+      const told = new Set(l.people.map((p) => Object.keys(p).sort().join()));
+      const html = await page.evaluate(() => fetch(location.href).then((r) => r.text()));
+      const upTo = [...html.matchAll(/\\?"through\\?":(\d+)/g)].map((m) => Number(m[1]));
+      ok(l.results === null && told.size === 1 && !l.who.some((w) => !w.you && (w.points != null || w.place != null || w.picks)) && upTo.length > 0 && upTo.every((n) => n === ep - 1), `${at} ${kind}: nothing it's answered with says a word of Episode ${ep}`, { results: l.results, told: [...told], upTo });
+    };
+    const joined = async (kind, ep) => {
+      await page.goto(`${BASE}${show}/${kind}?episode=${ep}`, { waitUntil: "load" });
+      await page.waitForFunction(() => /As Quick|Back in/.test(document.querySelector('[data-next="join"]')?.textContent ?? ""), null, { timeout: 8000 }).catch(() => ok(false, `${at} ${kind}: who they'd be is said on Join`));
+      await page.locator('[data-next="join"]').click();
+      await page.waitForSelector(`[data-picking="${kind}"]`, { timeout: 60_000 });
+      await page.waitForTimeout(700);
+      await tells(kind, ep);
+    };
+    const choose = async (kind) => {
+      if (kind === "see") for (const q of await page.locator("[data-ask]").all()) await q.locator("[data-say]").first().click();
+      else for (let i = 0; i < (kind === "few" ? 3 : 1); i++) await page.locator("[data-cast]").nth(i * 2).click();
+      await page.waitForTimeout(900);
+    };
+    await part("walk", async () => {
+      // As somebody of seventy-five would: a show's picture, a game on it, Join, three faces, Start; the episode with everybody's comments; and how they did. And Back, on the way, to where they came from.
+      await page.goto(`${BASE}/front`, { waitUntil: "load" });
+      await page.locator(`.l-poster[href*="${over}"]`).first().click();
+      await page.waitForSelector("[data-lobbies]");
+      await page.locator('[data-ep="3"]').click();
+      await page.waitForTimeout(700);
+      ok(/episode=3/.test(page.url()), `${at} walk: another episode, and its address says so`, page.url());
+      await page.locator('[data-lobby="few"]').click();
+      await page.waitForSelector("[data-lobby-door]");
+      const door = await page.locator("main").innerText();
+      ok(/Fantasy\sPick\s3/i.test(door) && /Episode 3 · [A-Z][a-z]{2} \d+/.test(door) && (await page.locator("[data-bots]").count()) === 1, `${at} walk: Fantasy Pick 3 on that episode, and it says there are bots over Join`, door.slice(0, 200));
+      const join = await page.locator('[data-next="join"]').boundingBox();
+      ok(join.y + join.height <= height, `${at} walk: Join's on the first screen`, join);
+      ok((await page.locator("[data-how-you-score] li").count()) >= 4, `${at} walk: how you score, seen without a tap`);
+      await page.locator("[data-scoring-open]").click();
+      await page.waitForSelector("[data-all-scoring]");
+      await page.waitForTimeout(500);
+      await shot("scoring");
+      ok((await page.locator("[data-moment]").count()) > 6, `${at} walk: all scoring, in the app's own bars`);
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(500);
+      await page.locator('[data-next="join"]').click();
+      await page.waitForSelector("[data-picking]", { timeout: 60_000 });
+      const within = page.url();
+      ok(/\/lobbies\/[0-9a-f-]{36}$/.test(within), `${at} walk: Join went into the lobby, on its picks`, within);
+      await look("picks");
+      await tells("few", 3);
+      ok((await page.evaluate(() => ((u) => [...(u?.children ?? [])].filter((x) => x.getBoundingClientRect().bottom <= u.getBoundingClientRect().bottom + 1).length)(document.querySelector("[data-what-scores]")))) >= 2, `${at} walk: what scores, on the picks page itself`);
+      ok((await page.locator("[data-under]").count()) > 10, `${at} walk: points an episode so far under each face`);
+      await page.locator('[data-two-way="stats"]').click();
+      await page.waitForTimeout(500);
+      await shot("picks-stats");
+      await page.locator('[data-two-way="faces"]').click();
+      await page.locator("[data-back]").click();
+      await page.waitForSelector("[data-lobbies]");
+      await page.waitForTimeout(700);
+      ok(/episode=3/.test(page.url()) && /You’re in/.test(await page.locator('[data-lobby="few"]').innerText()), `${at} walk: Back to the list, on the same episode, and it says You're in`, page.url());
+      await shot("show-in");
+      await page.locator('[data-lobby="few"]').click();
+      await page.waitForSelector("[data-picking]");
+      await choose("few");
+      await shot("picked");
+      ok(/Start Episode 3/i.test(await page.locator('[data-next="begin"]').innerText()), `${at} walk: three picked, and Start`);
+      await page.locator('[data-next="begin"]').click();
+      await page.waitForSelector("[data-watch-clock]", { timeout: 60_000 });
+      await page.waitForTimeout(6000);
+      const watch = await page.evaluate(() => ({ clock: Number(document.querySelector("[data-watch-clock]")?.dataset.watchClock), typed: document.querySelectorAll("[data-watch-say], [data-watch-bar] form, form[data-watch-bar]").length, yours: document.querySelectorAll("[data-lobby-foot] img, [data-lobby-foot] b").length, here: document.querySelector("[data-lobby-here]")?.textContent ?? "" }));
+      ok(watch.clock >= 3 && watch.clock < 60, `${at} walk: the clock's running from the start`, watch);
+      ok(!watch.typed && watch.yours >= 4 && /1\s*watching/.test(watch.here), `${at} walk: nowhere to type, their three at the foot, and how many are here`, watch);
+      await shot("watching");
+      // Twenty minutes in, by its own clock: there are comments, and one's taken down.
+      await page.locator("[data-watch-clock]").click();
+      await page.waitForTimeout(500);
+      await page.locator("input[inputmode=numeric], [role=dialog] input").first().fill("20:00");
+      await page.waitForTimeout(200);
+      await page.locator("[role=dialog] form button[type=submit]").click();
+      await page.waitForTimeout(700);
+      const line = page.locator("[data-reddit-id]").last(); // (the newest: the first may be under the ones above it, or going)
+      if (ok(await line.waitFor({ timeout: 25_000 }).then(() => true, () => false), `${at} walk: Reddit's comments, at their moment`)) {
+        await page.waitForTimeout(1200);
+        await shot("watching-comments");
+        const id = await line.getAttribute("data-reddit-id");
+        await page.locator(`[data-reddit-id="${id}"]`).click();
+        await page.locator(`[data-take-down="${id}"]`).click();
+        await page.waitForTimeout(600);
+        ok((await page.locator(`[data-reddit-id="${id}"]`).count()) === 0, `${at} walk: Take it down, and it's gone`);
+      }
+      await page.locator("[data-watch-clock]").click();
+      await page.waitForTimeout(500);
+      // (The word that it's down comes and goes over the page: once it's gone, so it isn't counted as something moving.)
+      await page.getByText("Taken down", { exact: true }).waitFor({ state: "hidden", timeout: 8000 }).catch(() => {});
+      // (What moved in the watch along, as a line of it was taken down, isn't the next page's.)
+      await page.evaluate(() => (window.__cls = 0));
+      await page.locator('[data-watch-nudge="end"]').click();
+      await page.waitForSelector("[data-went]", { timeout: 60_000 });
+      await look("went");
+      ok(/points?/i.test(await page.locator("main").innerText()) && (await page.locator("[data-yours]").count()) === 3 && (await page.locator("[data-at]").count()) >= 5, `${at} walk: it ended, and there's how they did`);
+      await page.locator('[data-next="keep"]').click();
+      await page.waitForSelector("[data-keep]");
+      await look("keep");
+      const name = `ztlook${Date.now().toString(36).slice(-6)}`;
+      await page.locator("#you-name").fill(name);
+      await page.locator("#keep-pass").fill("torch-9-snuffed");
+      await page.locator('[data-next="kept"]').click();
+      await page.waitForFunction(() => document.querySelector("[data-went]") && !document.querySelector('[data-next="keep"]'), null, { timeout: 30_000 }).catch(() => {});
+      ok((await page.locator('[data-next="on"]').count()) === 1 && (await page.locator('[data-next="keep"]').count()) === 0, `${at} walk: kept, and on to the next`);
+      await shot("kept");
+      kept.push(name);
+      // An account now, so Games is theirs, with a way back in; and the front page asks nobody with one to sign up.
+      await look("games", "/games", true);
+      ok((await page.locator("[data-open-lobbies] [data-lobby]").count()) >= 1 && (await page.locator("[data-all-lobbies]").getAttribute("href")) === "/front", `${at} games: a way to the lobbies`);
+      await page.goto(`${BASE}/front`, { waitUntil: "load" });
+      ok((await page.locator(".k-ways a").allInnerTexts()).join() === "Games", `${at} front, signed in: back to Games, and no Sign up`);
+      // The other two, on another episode, to their ends.
+      for (const [kind, ep] of [["pot", 4], ["see", 5]]) {
+        await joined(kind, ep);
+        await look(`picks-${kind}`);
+        await choose(kind);
+        await page.locator('[data-next="begin"]').click();
+        await page.waitForSelector("[data-watch-clock]", { timeout: 60_000 });
+        await page.waitForTimeout(1200);
+        if (kind === "see") await shot("watching-see");
+        await page.locator('button[aria-label="Close"]').click();
+        await page.waitForSelector('[data-next="finish"]', { timeout: 30_000 });
+        if (kind === "pot") await look("between");
+        await page.locator('[data-next="finish"]').click();
+        await page.waitForSelector("[data-went], [data-what-happened]", { timeout: 30_000 });
+        await look(`went-${kind}`);
+        if (kind === "pot") {
+          // The episode's other games have closed to them: said on their rows, and at a door, with the way back to the one they played.
+          await page.goto(`${BASE}${show}?episode=${ep}`, { waitUntil: "load" });
+          await page.waitForSelector("[data-started]", { timeout: 8000 }).catch(() => {});
+          ok((await page.locator("[data-started]").count()) === 2, `${at} walk: the episode's other two say Started`, await page.locator("[data-lobby]").allInnerTexts());
+          await shot("show-started");
+          await page.goto(`${BASE}${show}/few?episode=${ep}`, { waitUntil: "load" });
+          await page.waitForSelector("[data-shut]", { timeout: 8000 }).catch(() => {});
+          ok((await page.locator('[data-next="theirs"]').count()) === 1 && (await page.locator('[data-next="join"]').count()) === 0, `${at} walk: and there's no Join at their doors`);
+          await shot("lobby-started");
+        }
+      }
+    });
+    await part("story", async () => {
+      // One our results can't answer for: what happened is asked first.
+      await page.goto(`${BASE}/lobbies/show/${airing}/see?episode=${arg("story", "5")}`, { waitUntil: "load" });
+      await page.waitForFunction(() => /As Quick/.test(document.querySelector('[data-next="join"]')?.textContent ?? ""), null, { timeout: 8000 }).catch(() => {});
+      await page.locator('[data-next="join"]').click();
+      await page.waitForSelector("[data-picking]", { timeout: 60_000 });
+      await page.waitForTimeout(700);
+      await choose("see");
+      await page.locator('[data-next="begin"]').click();
+      await page.waitForSelector("[data-watch-clock]", { timeout: 60_000 });
+      await page.locator('button[aria-label="Close"]').click();
+      await page.waitForSelector('[data-next="finish"]', { timeout: 30_000 });
+      await page.locator('[data-next="finish"]').click();
+      await page.waitForSelector("[data-went], [data-what-happened]", { timeout: 30_000 });
+      if (ok((await page.locator("[data-what-happened]").count()) === 1, `${at} story: What happened? comes first`)) {
+        await look("what-happened");
+        for (const q of await page.locator("[data-ask]").all()) await q.locator("[data-say]").first().click();
+        await page.locator('[data-next="said"]').click();
+        await page.waitForSelector("[data-went]", { timeout: 30_000 });
+        await look("went-story");
+        ok(/for now/.test(await page.locator("main").innerText()), `${at} story: what only they've said is for now`);
+      }
+    });
+    await part("own", async () => {
+      // A stranger again: `walk` has just kept their score, and somebody with an account isn't asked their name.
+      await page.context().clearCookies();
+      await page.evaluate(() => localStorage.clear()).catch(() => {});
+      // A private one: made by one phone, its link opened by another.
+      await page.goto(`${BASE}${show}/few?with=friends`, { waitUntil: "load" });
+      await page.locator("[data-name]").fill("Rose");
+      await page.locator('[data-next="own"]').click();
+      await page.waitForSelector("[data-link]", { timeout: 60_000 });
+      const letters = await page.locator("[data-link]").getAttribute("data-link");
+      ok(/^[B-Z]{4}$/.test(letters) && /[SV]/.test(letters), `${at} own: it has four letters of a lobby's`, letters);
+      await look("private-in");
+      const two = await open({ width, height, motion: "on" });
+      two.page.setDefaultTimeout(12_000);
+      await two.page.goto(`${BASE}/${letters}`, { waitUntil: "load" });
+      await two.page.waitForSelector("[data-friends-door]");
+      const said = await two.page.locator("main").innerText();
+      ok(/Rose’s lobby/.test(said) && !/Bots/.test(said), `${at} own: the link says whose it is, with no bots in it`, said.slice(0, 200));
+      await two.page.locator("[data-name]").fill("Dev");
+      await two.page.waitForTimeout(700);
+      await two.page.screenshot({ path: path.join(OUT, `private-door${at === "412x760" ? "" : `-${at}`}.png`) });
+      await two.page.locator('[data-next="own"]').click();
+      await two.page.waitForSelector("[data-lobby-in]", { timeout: 60_000 });
+      ok((await two.page.locator('[data-seat="taken"]').count()) === 1, `${at} own: both of them in it, and nobody else`);
+      await page.reload({ waitUntil: "load" });
+      await page.waitForSelector("[data-lobby-in]");
+      ok(/Dev/.test(await page.locator('[data-seat="taken"]').innerText()), `${at} own: by the name they typed, however soon they typed it`, await page.locator('[data-seat="taken"]').innerText());
+      // Taken out by whoever runs it, they're told so at its link, and shown somewhere to play; the link's a new one.
+      const fresh = await page.evaluate(async () => {
+        const at = `/api/lobbies/${location.pathname.split("/").pop()}`;
+        const seat = (await fetch(at).then((r) => r.json())).who.find((w) => !w.you).seat;
+        return (await fetch(at, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ do: "out", seat }) }).then((r) => r.json())).private?.letters;
+      });
+      await two.page.goto(`${BASE}/${fresh}`, { waitUntil: "load" });
+      ok(fresh !== letters && (await two.page.locator("[data-taken-out]").count()) === 1 && (await two.page.locator('[data-next="open"]').count()) === 1, `${at} own: taken out, they're told, and there's somewhere to play`, { fresh, letters, said: await two.page.locator("body").innerText() });
+      await two.page.screenshot({ path: path.join(OUT, `taken-out${at === "412x760" ? "" : `-${at}`}.png`) });
+      await two.close();
+    });
+    // (The app's own frame asks for Home on every page of it, a stranger's too, and is told no: tune-in.tsx, long before these.)
+    const errors = t.errors.filter((e) => !/401.*\/api\/me\/home/.test(e));
+    // (Of a page that wasn't as the server drew it, the lines that weren't.)
+    ok(!errors.length, `${at}: no errors`, errors.slice(0, 5).map((e) => (/hydrated/.test(e) ? `hydrated otherwise: ${e.split("\n").filter((x) => /^\s*[+-] {2,}/.test(x)).join(" | ").replace(/\s+/g, " ")}` : e)));
+    await t.close();
+  }
+  if (["walk", "own", "story"].some((x) => ONLY.includes(x))) {
+    const { rowCount } = await pool.query(`DELETE FROM "user" WHERE id IN (SELECT user_id FROM new_accounts WHERE way = 'lobby' AND made_at >= $1) OR username = ANY($2::text[])`, [t0, kept]);
+    await pool.query("DELETE FROM lobbies l WHERE made_at >= $1 AND NOT EXISTS (SELECT 1 FROM lobby_seats s WHERE s.lobby_id = l.id)", [t0]);
+    console.log(`  (${rowCount} who walked in, taken out again)`);
+  }
+  await pool.end();
+  rooms?.close();
+  process.exit(bad ? 1 : 0);
+})().catch((e) => (console.error(e), process.exit(1)));

@@ -1,3 +1,4 @@
+import { castOrder } from "@/lib/game/cast-order.js";
 import { dayOnly } from "@/lib/game/day-only";
 import { saysNobodyLeft } from "@/lib/game/formats/answer-says.js";
 import { calledIn, whoIs } from "@/lib/game/formats/cast-listed.js";
@@ -408,7 +409,7 @@ export async function deskEpisode(user: SessionUser, id: string, nIn: unknown, n
     // Who was in for it (Correct it's choices): nobody an earlier episode put out, unless they came back; where people who've left can come
     // back, everybody (whoever's just come back is the one to say it of).
     Promise.all([
-      pool.query("SELECT c.name, c.goes_by, c.photo_url FROM season_cast c WHERE c.season_id = $1 ORDER BY c.sort_order, c.name", [id]),
+      pool.query(`SELECT c.name, c.goes_by, c.photo_url FROM season_cast c WHERE c.season_id = $1 ORDER BY ${castOrder("c")}`, [id]),
       whoIsIn(pool, id, { through: n }),
       ensureSeasonRulebook(pool, id).then(() => comebackFrom(pool, id)),
     ]).then(([{ rows }, at, back]) => ({ rows: rows.map((c) => ({ ...c, out: !at.playedIn(c.name, n) && !(back !== null && back <= n) })) })),

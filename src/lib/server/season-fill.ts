@@ -1,3 +1,4 @@
+import { castOrder } from "@/lib/game/cast-order.js";
 import { after } from "next/server";
 import { ensureSeasonRulebook } from "@db/rulebooks.js";
 import { publicMediaSrc } from "@/lib/game/selectors";
@@ -344,7 +345,7 @@ export async function fillState(seasonId: string): Promise<FillState> {
   const [f, { rows: cast }, { rows: sums }, { rows: recapAsk }, results, lost] = await Promise.all([
     factsOf(seasonId, row),
     // (Anybody may look, however far they are: nobody who only comes in partway.)
-    pool.query(`SELECT name, photo_url FROM season_cast c WHERE season_id = $1 AND ${SHOWN("c", "1")} ORDER BY sort_order, name`, [seasonId]),
+    pool.query(`SELECT name, photo_url FROM season_cast c WHERE season_id = $1 AND ${SHOWN("c", "1")} ORDER BY ${castOrder()}`, [seasonId]),
     pool.query("SELECT number FROM season_episodes WHERE season_id = $1 AND summary IS NOT NULL", [seasonId]),
     pool.query("SELECT asking_at FROM episode_fills WHERE season_id = $1", [seasonId]),
     resultsResearch(seasonId),

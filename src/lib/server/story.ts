@@ -1,3 +1,4 @@
+import { castOrder } from "@/lib/game/cast-order.js";
 import { after } from "next/server";
 import { calledOf } from "@/lib/game/cast-name.js";
 import { readAnswer } from "@/lib/game/formats/answer-codes.js";
@@ -88,7 +89,7 @@ async function seasonOf(seasonId: string): Promise<Season> {
          FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1`,
       [seasonId]
     ),
-    pool.query<{ name: string; goesBy: string | null }>('SELECT name, goes_by AS "goesBy" FROM season_cast WHERE season_id = $1 ORDER BY sort_order, lower(name)', [seasonId]),
+    pool.query<{ name: string; goesBy: string | null }>(`SELECT name, goes_by AS "goesBy" FROM season_cast WHERE season_id = $1 ORDER BY ${castOrder()}`, [seasonId]),
     seasonSchedules([seasonId]),
   ]);
   const s = rows[0];

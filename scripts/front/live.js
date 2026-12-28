@@ -63,7 +63,9 @@ const doorAsks = () => [...new Set(fs.readdirSync(path.join(DOOR, "screens")).fl
 function build({ out, base }) {
   const { parts, screen } = require("./build");
   const files = stored();
-  const { html: page, js, css, words } = parts("yours");
+  // Two of them, of the same pictures: today's, and the one that opens onto the lobbies (src/front2/first), which is handed out at an address of its own till it takes the other's place (src/lib/server/front.ts).
+  const both = [["front.html", parts("yours")], ["lobbies.html", parts("yours", { first: true })]];
+  const [page, js, css] = ["html", "js", "css"].map((k) => both.map(([, p]) => p[k]).join("\n"));
   const named = new Set([...files.map(([f]) => f), ...[...`${page}${js}${css}`.matchAll(/["'`(](a\/[\w./-]+\.(?:svg|woff2))/g)].map((m) => m[1]), ...["you", "maya", "dev", "riley", "sam"].map((x) => `a/face-${x}.svg`)]);
   // What's in the phones: the app's screens, each a file that's asked for once the first screen's up (src/front2/kit/phone.js), and whoever's in them.
   for (const [, f] of js.matchAll(/["'`](a\/ph\/\w+\.json)["'`]/g)) {
@@ -78,12 +80,18 @@ function build({ out, base }) {
     fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
     fs.writeFileSync(path.join(dir, f), buf);
   }
+  const [one] = both.map(([file, p]) => written(file, p, { out, base, at }));
+  return { html: one, files: all.length, bytes: all.reduce((n, [, b]) => n + b.length, 0), at };
+}
+/** One of them, put together and written down. */
+function written(file, { html: page, js, css, words }, { out, base, at }) {
+  const lobbies = file === "lobbies.html";
   const placed = (s) => s.replace(/(["'`]|url\()a\/(?=[\w$])/g, `$1${at}a/`).replace(/https:\/\/gameyourshow\.com\//g, "/");
   const code = placed(js).replace(/<\/script/g, "<\\/script");
   const list = placed(words);
-  const body = placed(page).replace(/^<title>.*<\/title>\n/, "").replace(/<style>\/\*css\*\/<\/style>\n/, "");
+  const body = placed(page).replace('data-files="a/"', `data-files="${at}"`).replace(/^<title>.*<\/title>\n/, "").replace(/<style>\/\*css\*\/<\/style>\n/, "");
   const [head, main] = [body.slice(0, body.indexOf("<noscript>")), body.slice(body.indexOf("<noscript>"))];
-  const csp = ["default-src 'none'", `script-src 'sha256-${crypto.createHash("sha256").update(code).digest("base64")}'`, "style-src 'unsafe-inline'", "font-src 'self'", "img-src 'self' data:", "connect-src 'self' https://site.api.espn.com https://site.web.api.espn.com", "base-uri 'none'", "form-action 'none'"].join("; ");
+  const csp = ["default-src 'none'", `script-src 'sha256-${crypto.createHash("sha256").update(code).digest("base64")}'`, "style-src 'unsafe-inline'", "font-src 'self'", `img-src 'self' data:${lobbies ? " https://image.tmdb.org" : ""}`, "connect-src 'self' https://site.api.espn.com https://site.web.api.espn.com", "base-uri 'none'", "form-action 'none'"].join("; ");
   const e = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
   // Whose site it is, for a search engine: the name it's listed under, and its mark. Nothing in it that isn't on the page. (Data, not code: the rule for scripts
   // above has nothing to say about it.)
@@ -101,7 +109,7 @@ function build({ out, base }) {
 <link rel="icon" href="${base}a/icon.png">
 <link rel="apple-touch-icon" href="${base}a/apple-icon.png">
 <link rel="canonical" href="https://www.gameyourshow.com/">
-<meta property="og:type" content="website">
+${lobbies ? '<meta name="robots" content="noindex">\n' : ""}<meta property="og:type" content="website">
 <meta property="og:site_name" content="Game Your Show">
 <meta property="og:url" content="https://www.gameyourshow.com/">
 <meta property="og:title" content="${e(SAYS.shared)}">
@@ -121,8 +129,8 @@ ${main.slice(main.indexOf("</noscript>") + 11).trim().replace("/*shows*/", () =>
 </body>
 </html>
 `;
-  fs.writeFileSync(path.join(out, "front.html"), html);
-  return { html, files: all.length, bytes: all.reduce((n, [, b]) => n + b.length, 0), at };
+  fs.writeFileSync(path.join(out, file), html);
+  return html;
 }
 module.exports = { build, stored, doorFiles, SAYS };
 

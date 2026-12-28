@@ -8,6 +8,7 @@
 // newcomers still in, asked about like anyone; the season's word for its groups), A6's group questions on a season played in
 // pairs the league doesn't hold (src/lib/server/answer-points.ts formatGroupsFor), and the desk's cue for someone research says
 // came in that the season's cast doesn't have yet (seasonNewcomerCues: adding them stays a person's).
+const { castOrder } = require("../src/lib/game/cast-order.js");
 const Timeline = require("../src/lib/game/formats/format-timeline.js");
 
 // Each stored combined answer of a season, as little of it as the timeline reads: its format section, `merged`, and the
@@ -51,7 +52,7 @@ async function seasonFormatTimeline(pool, { showId, season, cast = [], before = 
 /** The same for a season by its catalogue row (show_seasons.id), its cast the season's (season_cast). Null for no such season. */
 async function timelineForSeason(pool, seasonId) {
   const { rows } = await pool.query(
-    `SELECT ss.show_id, ss.season_number, COALESCE(array_agg(sc.name ORDER BY sc.sort_order, sc.name) FILTER (WHERE sc.name IS NOT NULL), '{}') AS cast_names
+    `SELECT ss.show_id, ss.season_number, COALESCE(array_agg(sc.name ORDER BY ${castOrder("sc")}) FILTER (WHERE sc.name IS NOT NULL), '{}') AS cast_names
        FROM show_seasons ss LEFT JOIN season_cast sc ON sc.season_id = ss.id
       WHERE ss.id = $1 GROUP BY ss.show_id, ss.season_number`,
     [seasonId]
@@ -108,7 +109,7 @@ async function seasonNewcomerCues(pool, seasonId) {
  */
 async function groupsGoingInto(pool, seasonId, n) {
   const { rows } = await pool.query(
-    `SELECT ss.show_id, ss.season_number, COALESCE(array_agg(sc.name ORDER BY sc.sort_order, sc.name) FILTER (WHERE sc.name IS NOT NULL), '{}') AS cast_names
+    `SELECT ss.show_id, ss.season_number, COALESCE(array_agg(sc.name ORDER BY ${castOrder("sc")}) FILTER (WHERE sc.name IS NOT NULL), '{}') AS cast_names
        FROM show_seasons ss LEFT JOIN season_cast sc ON sc.season_id = ss.id
       WHERE ss.id = $1 GROUP BY ss.show_id, ss.season_number`,
     [seasonId]

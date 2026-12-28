@@ -3,7 +3,7 @@
 // Nothing of theirs but their name, and roughly where they are and what on (whereabouts.ts): never a password, a pick, a show, or the address they gave.
 import { fromSaid } from "./whereabouts";
 
-export type Way = "password" | "google" | "letters" | "party";
+export type Way = "password" | "google" | "letters" | "party" | "lobby";
 
 export interface Came {
   way: Way;
@@ -31,6 +31,7 @@ export interface NewAccount extends Came {
 /** "Rose's invite to Movie Night, with Google", "By themselves": how they came. */
 export function cameSaid({ way, invited, from, to, site }: Came): string {
   if (way === "party") return "From the party game";
+  if (way === "lobby") return "In a public lobby, with no account";
   if (way === "letters") return to ? `To watch along with ${to}` : "To a watch along";
   if (!invited && site) return `${fromSaid(site)}${way === "google" ? ", signed in with Google" : ""}`;
   const how = invited ? `${from ? `${from}’s` : "An"} invite${to ? ` to ${to}` : ""}` : "By themselves";
@@ -41,6 +42,7 @@ export function cameSaid({ way, invited, from, to, site }: Came): string {
 const cameBy = (c: Came) => {
   const how = cameSaid(c);
   if (c.way === "party") return "They came from the party game.";
+  if (c.way === "lobby") return "They walked into a public lobby.";
   if (how.startsWith("From ")) return `They came ${how.replace(/^F/, "f")}.`;
   return `They came ${c.way === "letters" ? how.replace(/^To/, "to") : how === "An invite" || how.startsWith("An ") ? `by an${how.slice(2)}` : c.invited ? `by ${how}` : how.replace(/^By/, "by")}.`;
 };

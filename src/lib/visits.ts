@@ -154,6 +154,8 @@ export interface Arrived {
   /** new's: how they came (new-account.ts cameSaid), and whether they're still to be let in. */
   came?: string;
   waiting?: boolean;
+  /** new's: they've walked into a public lobby and made no account (server/guests.ts): it's said without a sound. */
+  guest?: boolean;
 }
 
 const part = (at: number, tz: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-US", { timeZone: tz, ...o }).format(new Date(at)).replace(/ /g, " ");
@@ -181,14 +183,17 @@ export function arrivalWords(who: Arrived[], tz: string): { title: string; body:
   if (who.length === 1) {
     const [a] = who;
     const at = timeIn(a.at, tz);
+    if (a.guest) return { title: `${a.name}'s new here`, body: [at, a.came].filter(Boolean).join(". ") };
     if (a.how === "new") return { title: `${a.name} made an account`, body: [at, a.came, a.waiting && "Waiting for you to let them in"].filter(Boolean).join(". ") };
     if (a.how === "device") return { title: `${a.name}'s here`, body: `${at}, signed in on a new ${deviceSaid(a.device)}` };
     return { title: `${a.name}'s here`, body: a.last === null ? at : `${at}. First time since ${sinceSaid(a.last, a.at, tz)}` };
   }
+  // (Dealt names say nothing of who they are: how many is the news.)
+  if (who.every((a) => a.guest)) return { title: `${who.length} new people in public lobbies`, body: `${timeIn(who[0].at, tz)} to ${timeIn(who[who.length - 1].at, tz)}, with no account` };
   const shown = who.length > 4 ? who.slice(0, 3) : who;
   const more = who.length - shown.length;
   const names = shown.map((a) => a.name);
-  const what = who.every((a) => a.how === "new") ? "made accounts" : "are here";
+  const what = who.every((a) => a.how === "new" && !a.guest) ? "made accounts" : "are here";
   return {
     title: `${more ? `${names.join(", ")} and ${more} more` : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`} ${what}`,
     body: shown.map((a) => `${a.name} ${timeIn(a.at, tz)}${a.how === "new" ? " (new)" : ""}`).join(", "),

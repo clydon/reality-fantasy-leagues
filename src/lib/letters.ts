@@ -4,15 +4,22 @@ import { LETTERS } from "../../rooms/src/protocol";
 // (rooms/), of eighteen: no vowel, nor S, V or Y. Ours always begin with one of the four below, then three of the party's, so no address is ever both: the
 // server's own rule for a party's (scripts/server/Caddyfile) has never matched one of these, and it's as it was. tests/letters.test.js reads that rule.
 //
+// A private lobby of a show's episode has four too (server/show-lobbies.ts), at gameyourshow.com/KSRM: of the party's eighteen and S and V, with at least one of those two somewhere in it. A party's never
+// has either, and a couch's begins with a vowel or a Y, so the three are told apart by looking.
+//
 // (Only the first can be a vowel, so no page of ours is ever one either: /home, /desk.)
 
 export const FIRST = "AEUY";
 const OURS = new RegExp(`^[${FIRST}][${LETTERS}]{3}$`);
 const PARTYS = new RegExp(`^[${LETTERS}]{4}$`);
+/** What a private lobby's letters are of. */
+export const LOBBYS = `${LETTERS}SV`;
+const A_LOBBYS = new RegExp(`^(?=.*[SV])[${LOBBYS}]{4}$`);
 
 /** Whether four letters are a couch's own, or a party's: told apart before anything's asked. */
 export const isOurs = (x: string): boolean => OURS.test(x);
 export const isPartys = (x: string): boolean => PARTYS.test(x);
+export const isLobbys = (x: string): boolean => A_LOBBYS.test(x);
 
 /** As somebody types them, or pastes the whole address: capitals, its last four, an O a Q and an I an L, as a party's are (src/play/room/link.ts). */
 export const tidyLetters = (x: string): string =>

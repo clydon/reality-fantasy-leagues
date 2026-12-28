@@ -1,3 +1,4 @@
+import { castOrder } from "@/lib/game/cast-order.js";
 import { agreeGoesBy, buildGoesByPrompt, readGoesBy, type GoesByHeard, type GoesByLeft, type GoesByPerson } from "@/lib/game/formats/goes-by.js";
 import { quotedName } from "@/lib/game/cast-name.js";
 import { askedAs } from "@/lib/game/show-asked.js";
@@ -87,7 +88,7 @@ export async function goesByNextAt(): Promise<Date | null> {
 /** The season's cast, and who in it is asked about: nobody has said what they go by, nor does their own name (a nickname in quotes). */
 async function castOf(seasonId: string): Promise<GoesByPerson[]> {
   const { rows } = await pool.query<{ id: string; name: string; goes_by: string | null; open: boolean }>(
-    `SELECT c.id::text AS id, c.name, c.goes_by, (${OPEN}) AS open FROM season_cast c WHERE c.season_id = $1 ORDER BY c.sort_order, c.name`,
+    `SELECT c.id::text AS id, c.name, c.goes_by, (${OPEN}) AS open FROM season_cast c WHERE c.season_id = $1 ORDER BY ${castOrder("c")}`,
     [seasonId]
   );
   return rows.map((c) => ({ id: c.id, name: c.name, goesBy: c.goes_by, ask: c.open && !quotedName(c.name) }));

@@ -49,7 +49,7 @@ const DEALT = {
   mouth: "smile smirk oh grin teeth buck tongue gum whistle rose bill mustache handlebar half laugh braces stubble goatee pencil walrus muttonchops toothpick lollipop straw munch blower harmonica beak".split(" "),
 };
 /** Numbers of its own for a word: the same ones every time. */
-function dice(of: string): () => number {
+export function dice(of: string): () => number {
   let h = 2166136261;
   for (let i = 0; i < of.length; i++) h = Math.imul(h ^ of.charCodeAt(i), 16777619);
   return () => {

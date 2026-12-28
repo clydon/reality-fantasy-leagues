@@ -1,3 +1,4 @@
+import { listed } from "./list-order";
 import StateLogic from "./state-logic.js";
 import { draftKindOf } from "./action-items.js";
 import { draftSoonOf } from "./draft-soon";
@@ -294,11 +295,12 @@ export function draftView(
   // The cast as you've seen it, tribe by tribe. Points only once an episode has scored: before that it's the tribe.
   const faces = new Map(castOf(view).map((c) => [c.id, c]));
   const scored = StateLogic.SpoilerLogic.latestWithResults(view) > 0;
-  const order = sortByTribe(view.castaways, view).map((c) => c.id);
+  const order = sortByTribe(listed(view), view).map((c) => c.id);
   // Each team as it was drafted (whatever happened to them since), in the order they were picked where the log says.
   const log = kind !== "blind" ? (full.draftLog ?? []) : [];
   // By seat and castaway: in a shared draw the same castaway is dealt to several (step A10 part 3).
   const pickedAt = new Map(log.map((e) => [`${e.playerId}|${e.castawayId}`, e.n]));
+  const places = new Map(listed(view).map((c, i) => [c.id, i]));
   const teams =
     phase === "waiting"
       ? []
@@ -307,18 +309,17 @@ export function draftView(
             playerId: p.id,
             castawayIds: StateLogic.originalDraftPicks(full, p.id)
               .map((c) => c.id)
-              .sort((a, b) => (pickedAt.get(`${p.id}|${a}`) ?? 1e9) - (pickedAt.get(`${p.id}|${b}`) ?? 1e9)),
+              .sort((a, b) => (pickedAt.get(`${p.id}|${a}`) ?? 1e9) - (pickedAt.get(`${p.id}|${b}`) ?? 1e9) || (places.get(a) ?? 1e9) - (places.get(b) ?? 1e9)),
           }))
           .filter((t) => t.castawayIds.length);
   const onTeams = new Set(teams.flatMap((t) => t.castawayIds));
-  const listed = new Map(view.castaways.map((c, i) => [c.id, i]));
   // Round e3x: only the game's pool (PoolLogic: its teams, the positions that score at its table, a property), as the engine's free
   // agents are; someone already on a team stays listed with them.
   const inPool = StateLogic.PoolLogic.test(full);
-  const cast = order.filter((id) => (!faces.get(id)?.left || (phase === "done" && onTeams.has(id))) && (inPool(id) || onTeams.has(id))).map((id) => ({ ...faceOf(faces.get(id)!, scored), rank: listed.get(id) }));
+  const cast = order.filter((id) => (!faces.get(id)?.left || (phase === "done" && onTeams.has(id))) && (inPool(id) || onTeams.has(id))).map((id) => ({ ...faceOf(faces.get(id)!, scored), rank: places.get(id) }));
 
   const owners: Record<string, string[]> = {};
-  for (const c of full.castaways) if ((c.ownerIds ?? []).length) owners[c.id] = [...c.ownerIds];
+  for (const c of listed(full)) if ((c.ownerIds ?? []).length) owners[c.id] = [...c.ownerIds];
 
   const base = {
     ...game,

@@ -1,3 +1,4 @@
+import { castOrder } from "@/lib/game/cast-order.js";
 import * as Words from "@/lib/game/game-words/index.js";
 import type { AnswerResult, CheckResult, MomentRating, Pack, PackInput } from "@/lib/game/game-words/index.js";
 import * as Small from "@/lib/game/game-words/order/index.js";
@@ -198,7 +199,7 @@ export async function packFor(user: SessionUser, seasonId: string, couchId: stri
   const rules: SpecContext = sport ? sport.ctx : (showRules as SpecContext);
   const [{ rows: cast }, at, members, here, now_, comers] = await Promise.all([
     // A sport's people are shown from the game whose box score brought them in (season_cast.shown_from), a show's from the episode they come in at (came-in.ts): through their mark only.
-    pool.query(`SELECT id, name, goes_by, tribe_name, role, shown_from, provider_ids IS NOT NULL AS linked FROM season_cast c WHERE season_id = $1 AND ${sport ? "(shown_from IS NULL OR shown_from <= $2)" : SHOWN("c", "$2")} ORDER BY sort_order, name`, [seasonId, mark]),
+    pool.query(`SELECT id, name, goes_by, tribe_name, role, shown_from, provider_ids IS NOT NULL AS linked FROM season_cast c WHERE season_id = $1 AND ${sport ? "(shown_from IS NULL OR shown_from <= $2)" : SHOWN("c", "$2")} ORDER BY ${castOrder()}`, [seasonId, mark]),
     // Who's gone, and who's with whom: a show's (nobody goes home in a sport, and its groups are its teams).
     sport
       ? Promise.resolve(null)

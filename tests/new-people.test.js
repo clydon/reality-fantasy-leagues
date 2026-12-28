@@ -40,6 +40,17 @@ test("accounts from one connection: ten an hour, twenty-five a day, and another 
   assert.equal(S.mayMakeOne("1.2.3.4"), null);
 });
 
+test("a lobby's guests are counted apart: as many as they may be from one connection, and it can still make its accounts", (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2027-01-02T12:00:00Z") });
+  for (let i = 0; i < 10; i++) {
+    assert.equal(S.mayGuest("2.2.2.2"), null);
+    S.countGuest("2.2.2.2");
+  }
+  assert.equal(S.mayGuest("2.2.2.2"), S.LOTS_OF_GUESTS);
+  assert.equal(S.mayMakeOne("2.2.2.2"), null);
+  assert.equal(S.mayGuest("3.3.3.3"), null);
+});
+
 test("letters: three a day ask about one address however it's typed and whoever asks; a new password's link is five; twelve from one connection", (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-29T12:00:00Z") });
   assert.ok(S.mayWriteTo("confirm", "sam@example.com", "9.9.9.1") && S.mayWriteTo("confirm", " SAM@example.com", "9.9.9.2") && S.mayWriteTo("confirm", "sam@example.com", null));

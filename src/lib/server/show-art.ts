@@ -1,3 +1,4 @@
+import { castOrder } from "@/lib/game/cast-order.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { PoolClient } from "pg";
 import { after } from "next/server";
@@ -496,7 +497,7 @@ export async function fillCastPhotos(seasonId: string, listingsBase?: string, op
   const result: PhotosFound = { looked: 0, found: 0, from: {} };
   const s = await linkedSeason(seasonId, listingsBase);
   if (!s || s.art_off) return result;
-  const { rows: cast } = await pool.query("SELECT id, name, tribe_name, photo_url, bio->>'playedBy' AS played_by FROM season_cast WHERE season_id = $1 ORDER BY sort_order", [seasonId]);
+  const { rows: cast } = await pool.query(`SELECT id, name, tribe_name, photo_url, bio->>'playedBy' AS played_by FROM season_cast WHERE season_id = $1 ORDER BY ${castOrder()}`, [seasonId]);
   // `only`: just these people (a sport's cast growing from its games looks only for who it just added).
   const only = opts.only ? new Set(opts.only.map((n) => n.toLowerCase())) : null;
   // (Never from a check's stand-in listings.)

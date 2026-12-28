@@ -1,4 +1,5 @@
 import { fromName, countrySaid, localeSaid } from "@/lib/whereabouts";
+import { GUEST_SQL } from "./guests";
 import { pool } from "./pool";
 
 // Everybody together, for the site's admins (GET /api/desk/people/crowd; the user, 2026-12-27: "As an admin I feel like I should know some demographics as well"): how many there are, roughly where, on what, how
@@ -31,9 +32,10 @@ export interface Crowd {
 
 const DAYS = 30;
 /** A check's people aren't anybody (visits.ts madeUp); a check of this says which of its own to count. */
+// (Nor is whoever's only walked into a public lobby, till they've made it their own: a busy night there would be all there was to see.)
 const real = () => {
   const counts = process.env.NODE_ENV !== "production" ? process.env.ARRIVALS_COUNT : undefined;
-  return `u.banned IS NOT TRUE AND (COALESCE(u.username, '') !~* '^zt[-_]'${counts && /^[\w-]+$/.test(counts) ? ` OR u.username LIKE '${counts.replace(/_/g, "\\_")}%'` : ""})`;
+  return `u.banned IS NOT TRUE AND NOT ${GUEST_SQL("u")} AND (COALESCE(u.username, '') !~* '^zt[-_]'${counts && /^[\w-]+$/.test(counts) ? ` OR u.username LIKE '${counts.replace(/_/g, "\\_")}%'` : ""})`;
 };
 
 const tally = (names: (string | null)[]): Counted[] => {
@@ -70,7 +72,7 @@ export async function deskCrowd(): Promise<Crowd> {
     devices: tally(about.map((a) => (a.device ? (a.device as string).split(" · ")[0] : null))),
     installed: about.filter((a) => a.app).length,
     languages: tally(about.map((a) => localeSaid(a.locale))),
-    ways: tally(made.map((m) => (m.invited ? "A friend’s invite" : m.way === "letters" ? "A watch along’s letters" : m.way === "party" ? "The party game" : m.came_from === null ? "Not known" : fromName(m.came_from)))),
+    ways: tally(made.map((m) => (m.invited ? "A friend’s invite" : m.way === "letters" ? "A watch along’s letters" : m.way === "party" ? "The party game" : m.way === "lobby" ? "A public lobby" : m.came_from === null ? "Not known" : fromName(m.came_from)))),
     since: made[0]?.since ? (made[0].since as Date).toISOString() : null,
     hours: Array.from({ length: 24 }, (_, h) => by.get(h) ?? 0),
   };

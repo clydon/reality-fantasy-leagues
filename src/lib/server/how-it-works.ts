@@ -1,3 +1,4 @@
+import { listed } from "@/lib/game/list-order";
 import StateLogic from "@/lib/game/state-logic.js";
 import { formatForRulebook } from "@/lib/game/formats/index.js";
 import { rulebookFor } from "@/lib/game/formats/blocks/index.js";
@@ -76,7 +77,7 @@ export async function seasonHowItWorks(user: SessionUser, seasonId: string, couc
     format = StateLogic.formatOf(view);
     row = book;
     const tribes = new Map((view.tribes || []).map((t) => [t.id, t.color]));
-    cast = view.castaways.map((c) => ({ name: c.name, photo: publicMediaSrc(c.photoUrl), colour: tribes.get(c.startTribeId || c.tribeId) ?? null }));
+    cast = listed(view).map((c) => ({ name: c.name, photo: publicMediaSrc(c.photoUrl), colour: tribes.get(c.startTribeId || c.tribeId) ?? null }));
     if (moments(game)) points = state.settings.eventPoints;
     ownership = state.settings.ownershipMode;
     // A game that starts when a phase does (step A3 of docs/PLAN-start-a-game-gpt.md) says which; while it waits, the rules are
