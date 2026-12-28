@@ -11,13 +11,13 @@ import type { CoverWorld } from "../covers/cast";
 import { CoverProvider } from "../covers/parts";
 import { paths } from "../routes";
 import { toast } from "../ui/toast";
-import { Examples, Head, LobbyTop, type LobbyMe } from "./parts";
+import { Head, LobbyTop, type LobbyMe } from "./parts";
 import { LobbyRow } from "./row";
 import { YourRules } from "./show";
 import { useWhen } from "./when";
 
 const H = 206;
-export function MatchLobbies({ first, me, friends, examples }: { first: MatchPage; me: LobbyMe | null; friends: boolean; examples: boolean }) {
+export function MatchLobbies({ first, me, friends }: { first: MatchPage; me: LobbyMe | null; friends: boolean; }) {
   const { match: m, lobbies } = first;
   const kits = useMemo(() => [teamLook(m.away), teamLook(m.home)] as const, [m]);
   const on = sidesOf(kits[0], kits[1]);
@@ -56,7 +56,7 @@ export function MatchLobbies({ first, me, friends, examples }: { first: MatchPag
         </div>
         <div className="mt-3 grid gap-2 px-4">
           {open.map((t) => (
-            <LobbyRow key={t.kind} t={friends ? { ...t, playing: 0 } : t} lead href={friends ? ownRoomFor(m.event) : (t.go ?? "#")} />
+            <LobbyRow key={t.kind} t={t} own={friends} lead href={friends ? ownRoomFor(m.event) : (t.go ?? "#")} />
           ))}
         </div>
         {game.length > 0 && !friends && (
@@ -72,7 +72,6 @@ export function MatchLobbies({ first, me, friends, examples }: { first: MatchPag
           </>
         )}
         <YourRules me={me} />
-        <Examples on={examples && !friends} />
       </main>
     </CoverProvider>
   );

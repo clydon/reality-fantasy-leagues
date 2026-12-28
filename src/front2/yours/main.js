@@ -404,8 +404,7 @@ function claim(s) {
   plan();
   if (!looked()) hero(s);
   else {
-    heroes.replaceChildren();
-    if (!first) heroes.append(world(s));
+    if (!first) heroes.replaceChildren(world(s));
     stops[0].show = s;
     // Its name's measured once it can be seen: there's no width to it while it's away.
     unset = true;
@@ -529,7 +528,7 @@ const measure = () => {
   counted.measure();
 };
 const again = () => {
-  $$(".world", heroes).forEach((el) => set(el, stops[0].show));
+  if (!first) $$(".world", heroes).forEach((el) => set(el, stops[0].show));
   page.resize();
   measure();
   clock.size();

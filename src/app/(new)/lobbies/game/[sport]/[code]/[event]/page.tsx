@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { matchLine } from "@/lib/lobbies";
 import { HttpError } from "@/lib/server/db";
 import { lobbyMe } from "@/lib/server/lobby-me";
-import { examplesOn, matchPage } from "@/lib/server/lobby-pages";
+import { matchPage } from "@/lib/server/lobby-pages";
 import { MatchLobbies } from "@/new/lobbies/match";
 
 // A game's lobbies (docs/PLAN-lobbies.md), open to anybody. Its live one is a room of the party's (/play#join-<event>).
@@ -21,5 +21,5 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function MatchLobbiesPage({ params, searchParams }: Props) {
   const [first, me, q] = await Promise.all([read(params), lobbyMe(), searchParams]);
   if (!first) notFound();
-  return <MatchLobbies first={first} me={me} friends={q.with === "friends"} examples={examplesOn()} />;
+  return <MatchLobbies first={first} me={me} friends={q.with === "friends"} />;
 }

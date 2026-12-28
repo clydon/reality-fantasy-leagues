@@ -7,21 +7,18 @@ const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, ".
 const L = jiti("../src/lib/lobbies.ts");
 const { depthOf, upFrom } = jiti("../src/new/routes.ts");
 
-const tile = (more = {}) => ({ kind: "few", name: "Pick 3", line: "Pick any three. Most points wins", group: "episode", needs: "name", open: true, playing: 0, seats: { people: 0, bots: 5, of: 10 }, who: [], you: null, watch: null, closes: null, yours: null, ...more });
+const tile = (more = {}) => ({ kind: "few", name: "Pick 3", line: "Pick any three. Most points wins", group: "episode", needs: "name", open: true, count: 5, playing: 0, seats: { people: 0, bots: 5, of: 10 }, who: [], you: null, watch: null, closes: null, yours: null, ...more });
 
-test("how many you'd be with: whoever's in its seats, and past ten over all its lobbies, everybody who's really playing", () => {
+test("how many it's with is the server's own number, and nothing's said where it isn't open or there's nobody", () => {
   assert.equal(L.howMany(tile()), 5);
-  assert.equal(L.howMany(tile({ playing: 7, seats: { people: 7, bots: 0, of: 10 } })), 7);
-  assert.equal(L.howMany(tile({ playing: 10, seats: { people: 0, bots: 5, of: 10 } })), 5);
-  assert.equal(L.howMany(tile({ playing: 23, seats: { people: 3, bots: 2, of: 10 } })), 23);
-  assert.equal(L.howMany(tile({ playing: 128, seats: null })), 128);
-  assert.equal(L.howMany(tile({ open: "soon", playing: 40 })), 0);
-  assert.equal(L.howMany(tile({ kind: "watch", seats: null, watch: { here: 3, before: 41, comments: null } })), 3);
+  assert.equal(L.howMany(tile({ count: 128 })), 128);
+  assert.equal(L.howMany(tile({ count: 0 })), 0);
+  assert.equal(L.howMany(tile({ open: "soon", count: 40 })), 0);
   assert.deepEqual([1, 2].map(L.others), ["other", "others"]);
 });
 test("whoever was there before you, else that night's comments, else nothing", () => {
   assert.equal(L.beforeYou({ here: 0, before: 41, comments: 1204 }), "41 before you");
-  assert.equal(L.beforeYou({ here: 0, before: 0, comments: 1204 }), "1,204 comments from that night");
+  assert.equal(L.beforeYou({ here: 0, before: 0, comments: 1204 }), "1,204 comments that night");
   assert.equal(L.beforeYou({ here: 0, before: 0, comments: null }), null);
 });
 test("What happens next? goes to the top, then Pick 3, then the Elimination pool, and the rest as they came", () => {

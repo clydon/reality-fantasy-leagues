@@ -8,21 +8,24 @@ import { NavLink } from "../nav";
 import { Cover } from "../covers/cover";
 import { FitLine } from "../ui/fit-line";
 
+/** How much of a row its cover has: less on the narrowest phones, so its name's whole. */
+const ART = "w-[120px] max-[379px]:w-[96px] max-[339px]:w-[78px]";
 /** `quiet`: how many isn't known yet for the episode that's just been picked. */
-export function LobbyRow({ t, href, onSoon, lead = false, quiet = false }: { t: LobbyTile; href: string; /** One that isn't open and has no page of its own to say so on. */ onSoon?: () => void; /** The first of all, and larger. */ lead?: boolean; quiet?: boolean }) {
+export function LobbyRow({ t, href, onSoon, own = false, lead = false, quiet = false }: { t: LobbyTile; href: string; /** One that isn't open and has no page of its own to say so on. */ onSoon?: () => void; /** They're choosing one to play with friends: nobody's in it yet. */ own?: boolean; /** The first of all, and larger. */ lead?: boolean; quiet?: boolean }) {
   const soon = t.open !== true;
-  const n = howMany(t);
-  const [h, art] = lead ? [104, 150] : [84, 120];
+  const n = own ? 0 : howMany(t);
+  const h = lead ? 104 : 84;
   const inside = (
     <>
-      <span className={`absolute inset-y-0 left-0 block overflow-hidden [mask-image:linear-gradient(90deg,#000_84%,transparent)] ${soon ? "opacity-35" : ""}`} style={{ width: art }}>
-        <span className="absolute left-0 top-0 block" style={{ width: art / 0.8, height: h / 0.8, zoom: 0.8 }}>
+      <span className={`absolute inset-y-0 left-0 block overflow-hidden [mask-image:linear-gradient(90deg,#000_84%,transparent)] ${ART} ${soon ? "opacity-35" : ""}`}>
+        <span className="absolute left-0 top-0 block w-full" style={{ height: h / 0.8, zoom: 0.8 }}>
           <Cover kind={t.kind} n={t.kind === "bank" ? 500 : undefined} />
         </span>
       </span>
-      <span className="relative min-w-0 flex-1" style={{ marginLeft: art + 6 }}>
+      <span className={`${ART} mr-1.5 flex-none`} />
+      <span className="relative min-w-0 flex-1">
         <span className="block min-w-0 overflow-visible">
-          <FitLine sizes={lead ? [28, 26, 24, 22] : [20, 19, 18, 17, 16]} two className={`type-title !leading-none ${soon ? "text-foreground/80" : ""}`} style={{ wordSpacing: ".08em", letterSpacing: 0 }}>
+          <FitLine sizes={lead ? [28, 26, 24, 22, 20] : [20, 19, 18, 17, 16, 15]} two className={`type-title !leading-none ${soon ? "text-foreground/80" : ""}`} style={{ wordSpacing: ".08em", letterSpacing: 0 }}>
             {t.name}
           </FitLine>
         </span>
@@ -35,9 +38,9 @@ export function LobbyRow({ t, href, onSoon, lead = false, quiet = false }: { t: 
           next week
         </span>
       ) : (
-        <span data-join={n || undefined} className="relative mr-[9px] grid h-[60px] w-[78px] flex-none content-center justify-items-center gap-[3px] rounded-[3px] bg-[#33405f] leading-none">
+        <span data-join={n || undefined} className="relative mr-[9px] grid h-[60px] w-[78px] flex-none max-[379px]:w-[66px] content-center justify-items-center gap-[3px] rounded-[3px] bg-[#33405f] leading-none">
           {/* One you're in already opens it, and says so where Join was. */}
-          <span className={`font-bold leading-none ${t.yours ? "text-body-small" : "text-detail"}`}>{t.yours ? "You’re in" : "Join"}</span>
+          <span className={`font-bold leading-none ${own || t.yours ? "text-body-small" : "text-detail"}`}>{own ? "Pick" : t.yours ? "You’re in" : "Join"}</span>
           {n > 0 && !t.yours && (
             <span className={`flex items-baseline gap-1 text-detail font-bold leading-none ${quiet ? "invisible" : ""}`}>
               <b className="type-num leading-none" style={{ fontSize: n > 99 ? 23 : 27 }}>

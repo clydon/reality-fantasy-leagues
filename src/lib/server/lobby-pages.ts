@@ -2,35 +2,20 @@ import FRONT from "@/front2/shows.json";
 import { dayOnly } from "@/lib/game/day-only";
 import { sameShow } from "@/lib/game/listing";
 import { publicMediaSrc } from "@/lib/game/selectors";
-import { inOrder, roomFor, type FrontTile, type LobbyMatch, type LobbyPage, type LobbyTile, type MatchPage } from "@/lib/lobbies";
+import { inOrder, roomFor, type FrontTile, type LobbyMatch, type LobbyTile, type MatchPage } from "@/lib/lobbies";
 import { COMPUTERS } from "@/play/computers";
 import { hasLobbies } from "@/lib/sports/lobbies";
 import { easternDay } from "@/lib/game/tv-listings";
-import { isUuid } from "./auth-helpers";
 import { SHOWN } from "./came-in";
 import { HttpError, pool } from "./db";
-import { exampleCrowd, exampleFront, exampleShow } from "./lobby-examples";
+import { seasonNow } from "./lobby-board";
 import { lobbiesNow } from "./lobbies";
 import { seasonSchedules } from "./schedule";
+import { frontLobbies } from "./show-lobbies";
 import { sportsWeek, type WeekGame, type WeekSide } from "./sports/week";
 
-// What the front page, a show's lobbies, a football game's and a lobby are drawn from (docs/PLAN-lobbies.md; src/new/lobbies, front-wall.ts), and the one place that asks for any of it.
-//
-// EXAMPLES: until the lobbies themselves are here (branch `lobbies`), who's in one is made up (lobby-examples.ts), on real seasons, and every page says so. With them in, it's false, showPage and frontTiles
-// ask show-lobbies.ts, the pages ask /api/lobbies (src/new/lobbies/read.ts), and lobby-examples.ts and /api/lobbies/example go.
-// On a server they're only there where LOBBIES_EXAMPLE=1 says so: a number nobody counted isn't shown to a stranger by accident.
-export const EXAMPLES = true;
-export const examplesOn = () => EXAMPLES && (process.env.NODE_ENV !== "production" || process.env.LOBBIES_EXAMPLE === "1");
-const noExamples = () => {
-  if (!examplesOn()) throw new HttpError(404, "Not open yet");
-};
-
-export async function showPage(seasonId: string, episode: number | null): Promise<LobbyPage> {
-  if (!isUuid(seasonId)) throw new HttpError(404, "Show not found");
-  noExamples();
-  return exampleShow(seasonId, episode);
-}
-const frontTiles = (): Promise<FrontTile[]> => (examplesOn() ? exampleFront() : Promise.resolve([]));
+// What the front page, a football game's lobbies and a lobby's covers are drawn from (docs/PLAN-lobbies.md; src/new/lobbies, front-wall.ts). What there is to walk into on a show and who's in it is
+// show-lobbies.ts's to say, and in a football game's rooms lobbies.ts's: here they're put beside the pictures, and what's on now.
 
 /** TMDB's pictures come at any size: one no larger than it's drawn. */
 export const smaller = (url: string | null, w: 185 | 342 | 780) => url?.replace(/(image\.tmdb\.org\/t\/p\/)(?:w\d+|original)\//, `$1w${w}/`) ?? null;
@@ -62,13 +47,12 @@ async function matches(league: string, days: number): Promise<LobbyMatch[]> {
 }
 /** How many are in each game's public lobby, and whether there are any at all tonight (rooms/src/lobbies.ts says). */
 async function crowds(): Promise<{ open: boolean; in: (event: string) => number }> {
-  if (examplesOn()) return { open: true, in: exampleCrowd };
   const now = await lobbiesNow();
   return { open: now.open, in: (event) => now.games.find((g) => g.event === event)?.here ?? 0 };
 }
 /** A room of the party's: never fewer than a table of you, a robot in each place nobody's come to (src/play/computers.ts), and a hundred at the most. */
-const liveCalls = (m: LobbyMatch, n: number): LobbyTile => ({ kind: "s-live", name: "Live calls", line: "Call what happens next", group: "episode", needs: "name", open: true, playing: n, seats: { people: n, bots: Math.max(0, COMPUTERS.length - n), of: 100 }, who: [], watch: null, closes: null, yours: null, go: roomFor(m.event) });
-const soon = (kind: string, name: string, line: string, group: LobbyTile["group"]): LobbyTile => ({ kind, name, line, group, needs: group === "season" ? "account" : "name", open: "soon", playing: 0, seats: null, who: [], watch: null, closes: null, yours: null });
+const liveCalls = (m: LobbyMatch, n: number): LobbyTile => ({ kind: "s-live", name: "Live calls", line: "Call what happens next", group: "episode", needs: "name", open: true, count: Math.max(n, COMPUTERS.length), playing: n, seats: { people: n, bots: Math.max(0, COMPUTERS.length - n), of: 100 }, who: [], you: null, watch: null, closes: null, yours: null, go: roomFor(m.event) });
+const soon = (kind: string, name: string, line: string, group: LobbyTile["group"]): LobbyTile => ({ kind, name, line, group, needs: group === "season" ? "account" : "name", open: "soon", count: 0, playing: 0, seats: null, who: [], you: null, watch: null, closes: null, yours: null });
 
 export async function matchPage(league: string, event: string): Promise<MatchPage> {
   if (!hasLobbies(league) || !/^\d{6,12}$/.test(event)) throw new HttpError(404, "Game not found");
@@ -107,7 +91,6 @@ export interface Wall {
   posters: WallPoster[];
   /** The open lobbies, in order: a show's, or a football game's. */
   tiles: ({ show: FrontTile; cast: { name: string; photo: string | null }[] } | { match: LobbyMatch; lobby: LobbyTile })[];
-  examples: boolean;
 }
 
 type Listed = { key: string; name: string; kind: string; front?: number; art?: { poster?: string }; seasons?: { n: number; cast?: string[] }[] };
@@ -123,8 +106,8 @@ async function facesFor(s: FrontTile["season"]): Promise<{ name: string; photo: 
   return (await castOf(s.id)).map((c) => ({ ...c, photo: c.photo && /^(\/|https:\/\/image\.tmdb\.org\/)/.test(c.photo) ? c.photo : null })).sort((a, b) => Number(!a.photo) - Number(!b.photo));
 }
 async function shows(now: number): Promise<WallPoster[]> {
-  const { rows } = await pool.query<{ id: string; name: string; kind: string; art: string | null; status: string; type: string | null; mins: number }>(
-    `SELECT * FROM (SELECT DISTINCT ON (ss.show_id) ss.id, s.name, s.kind, COALESCE(ss.art_url, s.art_url) AS art, ss.status, COALESCE(ss.episode_minutes, 60) AS mins, s.listing->>'type' AS type
+  const { rows } = await pool.query<{ id: string; name: string; kind: string; art: string | null; status: string; type: string | null; mins: number; began: Date | null }>(
+    `SELECT * FROM (SELECT DISTINCT ON (ss.show_id) ss.id, s.name, s.kind, COALESCE(ss.art_url, s.art_url) AS art, ss.status, COALESCE(ss.episode_minutes, 60) AS mins, ss.premiere_date AS began, s.listing->>'type' AS type
          FROM show_seasons ss JOIN shows s ON s.id = ss.show_id
         WHERE s.archived = false AND s.art_off IS NOT TRUE AND s.set_up_at IS NOT NULL AND s.kind <> 'sport' AND ss.cast_approved_at IS NOT NULL AND ss.status IN ('airing', 'completed')
         ORDER BY ss.show_id, ss.status = 'airing' DESC, ss.season_number DESC) x`
@@ -133,14 +116,20 @@ async function shows(now: number): Promise<WallPoster[]> {
   /** The episode that's on, or the next: one that's over by now isn't either. */
   const airs = (r: (typeof rows)[number]) => (airing.get(r.id)?.episodes ?? []).map((e) => (e.airAt && !dayOnly(Date.parse(e.airAt)) ? Date.parse(e.airAt) : 0)).find((at) => at + r.mins * 60_000 > now) ?? 0;
   const rank = { live: 0, tonight: 1, any: 2 };
+  // (One with nothing to walk into yet has no page to be a picture of.)
+  const open = await Promise.all(rows.map((r) => seasonNow(r.id).then((s) => s.opens !== null, () => false)));
   return rows
+    .filter((_, i) => open[i])
     .map((r) => {
       const i = listed(r.name);
       const at = r.status === "airing" ? airs(r) : 0;
       const when: WallPoster["when"] = at && at <= now ? "live" : at > now && easternDay(new Date(at)) === easternDay(new Date(now)) ? "tonight" : "any";
       const poster: WallPoster = { key: r.id, kind: "show", name: r.name, when, at: when === "tonight" ? new Date(at).toISOString() : null, season: r.id, art: (i >= 0 && LISTED[i].art?.poster) || smaller(r.art, 342) };
-      return { poster, told: written(LISTED[i]?.kind ?? r.kind, r.type), known: i < 0 ? 999 : (LISTED[i].front ?? 20 + i) };
+      return { poster, began: (r.status === "airing" ? 1e15 : 0) + (r.began?.getTime() ?? 0), told: written(LISTED[i]?.kind ?? r.kind, r.type), known: i < 0 ? 999 : (LISTED[i].front ?? 20 + i) };
     })
+    // (Two editions of one name, or of one picture, are one on it: the one that's on, else the one that began last.)
+    .sort((a, b) => b.began - a.began)
+    .filter((x, i, all) => all.findIndex((y) => y.poster.name === x.poster.name || (!!y.poster.art && y.poster.art === x.poster.art)) === i)
     .sort((a, b) => rank[a.poster.when] - rank[b.poster.when] || Number(a.told) - Number(b.told) || a.known - b.known)
     .map((x) => x.poster);
 }
@@ -153,7 +142,7 @@ function together(shows: WallPoster[], games: WallPoster[]): WallPoster[] {
 }
 async function readWall(now: number): Promise<Wall> {
   const crowd = await crowds();
-  const [all, tiles, games] = await Promise.all([shows(now), frontTiles(), crowd.open ? Promise.all(LEAGUES.map((l) => matches(l, 0).catch(() => []))).then((x) => x.flat()) : []]);
+  const [all, tiles, games] = await Promise.all([shows(now), frontLobbies(), crowd.open ? Promise.all(LEAGUES.map((l) => matches(l, 0).catch(() => []))).then((x) => x.flat()) : []]);
   const today = easternDay(new Date(now));
   const on = games.filter((m) => m.state === "in" || (m.state === "pre" && m.at && easternDay(new Date(m.at)) === today));
   const casts = await Promise.all(tiles.map((t) => facesFor(t.season)));
@@ -161,7 +150,7 @@ async function readWall(now: number): Promise<Wall> {
   const football = on.slice(0, 3).map((match) => ({ match, lobby: liveCalls(match, match.state === "in" ? crowd.in(match.event) : 0) }));
   // A show's, football's, then the rest: the first two are what most people come for.
   const lobbies: Wall["tiles"] = [...ordered.slice(0, 1), ...football, ...ordered.slice(1)];
-  return { posters: together(all, on.map((match) => ({ key: match.event, kind: "game", name: `${match.away.name} at ${match.home.name}`, when: match.state === "in" ? "live" : "tonight", at: match.at, match }))).slice(0, 24), tiles: lobbies.slice(0, 9), examples: examplesOn() };
+  return { posters: together(all, on.map((match) => ({ key: match.event, kind: "game", name: `${match.away.name} at ${match.home.name}`, when: match.state === "in" ? "live" : "tonight", at: match.at, match }))).slice(0, 24), tiles: lobbies.slice(0, 9) };
 }
 
 const FRESH_MS = 20_000;

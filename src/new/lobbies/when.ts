@@ -18,5 +18,5 @@ export function useWhen(iso: string | null): string | null {
   }, [iso]);
   return iso ? when : null;
 }
-/** The same in the middle of a sentence: "tonight, 8:00", and a day's name as it is. */
-export const midway = (when: string) => when.replace(/^(Tonight|Today|Tomorrow)/, (w) => w.toLowerCase());
+/** Until then, in the middle of a sentence: "before 8:00" where it's today, "before Thursday, 8:00". */
+export const before = (when: string) => `before ${when.replace(/^(Tonight|Today), /, "").replace(/^Tomorrow/, "tomorrow")}`;

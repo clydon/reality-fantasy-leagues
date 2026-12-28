@@ -18,14 +18,16 @@ export interface LobbyTile {
   group: "watch" | "episode" | "season" | "own";
   needs: "name" | "account";
   open: true | "soon";
+  /** The number to say: whoever's in the one you'd walk into, its bots too, and past ten people, every one there is; a watch along's, everybody there now. */
+  count: number;
   /** Everybody playing that kind on that episode, in every lobby: people, never a bot. */
   playing: number;
   /** The one you'd walk into. */
   seats: { people: number; bots: number; of: number } | null;
   who: LobbyFace[];
   /** Who you'd be in it. */
-  you?: LobbyFace | null;
-  watch: { here: number; before: number; comments: number | null } | null;
+  you: LobbyFace | null;
+  watch: { here: number; before: number; comments: number | null; comment: { at: number; text: string } | null } | null;
   /** Its picks close then (ISO): it's still to air. */
   closes: string | null;
   /** The one you're in already. */
@@ -85,14 +87,8 @@ export interface MatchPage {
   lobbies: LobbyTile[];
 }
 
-/** Past this many people playing a kind of ten seats, over all its lobbies, the number's theirs and no longer one lobby's. */
-const TABLE = 10;
-/** How many a lobby says are in it: whoever's there now in a watch along, whoever you'd join in a game. 0 where there's nobody, and then nothing's said: never a nought. */
-export function howMany(t: LobbyTile): number {
-  if (t.open !== true) return 0;
-  if (t.watch) return t.watch.here;
-  return !t.seats || t.playing > TABLE ? t.playing : t.seats.people + t.seats.bots;
-}
+/** How many a lobby says are in it. 0 where it isn't open or there's nobody, and then nothing's said: never a nought. */
+export const howMany = (t: Pick<LobbyTile, "open" | "count">): number => (t.open === true ? t.count : 0);
 /** The word that goes with it, on every one alike: "Join 7 others" (the user, 2026-12-28: "5 players" read as a game for five, and faces weren't wanted). */
 export const others = (n: number) => (n === 1 ? "other" : "others");
 /** What you do in it, as few words as a row has room for; the whole of it is inside. */
@@ -105,7 +101,7 @@ export const inOrder = <T,>(xs: readonly T[], kindOf: (x: T) => string): T[] => 
 /** Whoever was in a watch along before you: them, else that night's comments, which there are a great many of; else nothing. */
 export function beforeYou(w: NonNullable<LobbyTile["watch"]>): string | null {
   if (w.before > 0) return `${w.before.toLocaleString("en-US")} before you`;
-  return w.comments ? `${w.comments.toLocaleString("en-US")} comments from that night` : null;
+  return w.comments ? `${w.comments.toLocaleString("en-US")} comments that night` : null;
 }
 
 /** "Survivor 51". */

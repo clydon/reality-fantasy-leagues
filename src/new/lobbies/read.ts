@@ -6,8 +6,7 @@ import { ONCE, type LobbyPage } from "@/lib/lobbies";
 
 // What the lobbies' pages ask for (docs/PLAN-lobbies.md, "How it's built"). The page comes with its first answer in it (lib/server/lobby-pages.ts), so nothing's waited for; these keep it so.
 
-/** Where from. Made-up numbers until the lobbies themselves are here; then "/api/lobbies" (lib/server/lobby-pages.ts EXAMPLES says what else goes). */
-const AT = "/api/lobbies/example";
+const AT = "/api/lobbies";
 const KEY = "gys.once";
 let kept: string | null = null;
 /** What this phone calls itself where nobody's signed in: made up once and kept, so whoever they're dealt today they are tomorrow. */
@@ -40,12 +39,6 @@ async function ask<T>(url: string): Promise<T> {
 /** The server counts them again every ten seconds. */
 const EVERY = 15_000;
 
-/** The seats taken on made-up lobbies, on this page alone: nothing's sent, and a load forgets them. It goes with the examples: then a tile's `yours` is the server's. */
-const sat = new Set<string>();
-export const HERE = "here";
-export const sitHere = (seasonId: string, episode: number, kind: string) => void sat.add(`${seasonId}:${episode}:${kind}`);
-const withMine = (p: LobbyPage): LobbyPage => ({ ...p, lobbies: p.lobbies.map((t) => (sat.has(`${p.season.id}:${p.episode.n}:${t.kind}`) ? { ...t, yours: HERE } : t)) });
-
 /** An episode's lobbies. `first`: the answer the page came with, for the episode it opened on. */
 export function useLobbies(seasonId: string, episode: number, first: LobbyPage) {
   const me = useOnce();
@@ -55,9 +48,16 @@ export function useLobbies(seasonId: string, episode: number, first: LobbyPage) 
     enabled: !!me,
     // What's on the screen stays till the next is in: its own where it's this episode, else the last one's, with nothing said of how many (show.tsx).
     placeholderData: (was) => (first.episode.n === episode ? first : was),
-    select: withMine,
     refetchInterval: EVERY,
     staleTime: EVERY,
     retry: 1,
   });
+}
+
+/** A seat: who they are if they're signed in, else by the name they've been dealt, on this phone. Tapped twice it's the one seat. */
+export async function join(season: string, episode: number, kind: string, anyway = false): Promise<{ go: string }> {
+  const r = await fetch(`${AT}/join`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ season, episode, kind, once: once(), ...(anyway ? { anyway } : {}) }) });
+  const is = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(is.error ?? "That didn’t go through. Try again"), { why: is.why as string | undefined, may: is.may as boolean | undefined });
+  return is;
 }

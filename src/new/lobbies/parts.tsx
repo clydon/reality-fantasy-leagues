@@ -8,6 +8,7 @@ import { pictureUrl } from "@/lib/people";
 import { Face } from "@/play/pet";
 import { goTo, markNav } from "../nav";
 import { paths } from "../routes";
+import { FitLine } from "../ui/fit-line";
 
 // What a show's lobbies, a game's and a lobby are made of (docs/PLAN-lobbies.md).
 
@@ -70,7 +71,7 @@ export function Banner({ art, h, children }: { art: string | null; h: number; ch
       <span aria-hidden className="absolute inset-0 block overflow-hidden bg-[radial-gradient(120%_100%_at_20%_0%,#23365f,transparent_75%)]">
         {/* eslint-disable-next-line @next/next/no-img-element -- a show's art can be on any address */}
         {src && <img src={src} alt="" fetchPriority="high" className="size-full object-cover" style={frame ? frameStyle(frame) : { objectPosition: "50% 25%" }} />}
-        <i className="absolute inset-0 block bg-[linear-gradient(180deg,rgba(6,8,12,.62),rgba(6,8,12,.05)_38%,rgba(6,8,12,.3)_58%,var(--nd-backdrop))]" />
+        <i className="absolute inset-0 block bg-[linear-gradient(180deg,rgba(6,8,12,.62),rgba(6,8,12,.05)_38%,rgba(6,8,12,.3)_58%,var(--background))]" />
       </span>
       {children}
     </div>
@@ -84,27 +85,18 @@ export const Head = ({ children, right }: { children: ReactNode; right?: string 
     {right && <span className="text-body-small font-bold">{right}</span>}
   </div>
 );
-/** The whole of an episode with you at its start. How loud it's going to get isn't drawn: that would tell. */
-export const AtTheStart = () => (
-  <span aria-hidden className="relative mt-3 block h-[18px]">
-    <span className="absolute inset-x-0 bottom-0 flex items-end gap-[2px]">
-      {Array.from({ length: 58 }, (_, i) => (
-        <i key={i} className="block h-[3px] min-w-0 flex-1 rounded-[1px] bg-foreground/30" />
-      ))}
-    </span>
-    <i className="absolute -bottom-1.5 -top-1.5 left-0 block w-1 rounded-full bg-foreground" />
-  </span>
-);
 /** The one yellow thing to do, and what it does it as. */
-export function Yellow({ children, line, icon: I, href, onClick, off = false, ...data }: { children: ReactNode; line?: ReactNode; icon?: LucideIcon; href?: string; onClick?: () => void; off?: boolean; [data: `data-${string}`]: string | undefined }) {
+export function Yellow({ children, line, icon: I, href, onClick, off = false, busy = false, ...data }: { /** Asked, and on its way: it takes no second tap. */ busy?: boolean; children: string; line?: ReactNode; icon?: LucideIcon; href?: string; onClick?: () => void; off?: boolean; [data: `data-${string}`]: string | undefined }) {
   const look = `nd-press flex h-[66px] w-full items-center rounded-[4px] px-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${off ? "bg-[#2b3650] text-foreground" : "bg-chyron text-chyron-foreground"} ${I ? "justify-center gap-3" : "justify-between"}`;
   const inside = (
     <>
       {I && <I className="size-6" strokeWidth={2.5} aria-hidden />}
-      <span className="min-w-0">
-        <b className="type-title block !leading-none" style={{ fontSize: 27 }}>
-          {children}
-        </b>
+      <span className={I ? "min-w-0" : "min-w-0 flex-1"}>
+        <span className="block">
+          <FitLine sizes={[27, 25, 23, 21, 19]} className="type-title !leading-none">
+            {children}
+          </FitLine>
+        </span>
         {line !== undefined && <span className="mt-1 block h-[14px] text-body-small font-bold leading-none">{line}</span>}
       </span>
       {!I && !off && <ChevronRight className="size-7 flex-none" strokeWidth={2.75} aria-hidden />}
@@ -115,7 +107,7 @@ export function Yellow({ children, line, icon: I, href, onClick, off = false, ..
       {inside}
     </a>
   ) : (
-    <button {...data} type="button" disabled={off} onClick={onClick} className={look}>
+    <button {...data} type="button" disabled={off} aria-busy={busy || undefined} onClick={onClick} className={`${look} ${busy ? "opacity-70" : ""}`}>
       {inside}
     </button>
   );
@@ -131,5 +123,3 @@ export function Quiet({ icon: I, children, line, onClick, ...data }: { icon: Luc
     </button>
   );
 }
-/** What every page drawn from made-up numbers says (lib/server/lobby-pages.ts EXAMPLES). */
-export const Examples = ({ on }: { on: boolean }) => (on ? <p className="px-4 pt-4 text-center text-detail font-semibold text-foreground/75">The numbers are examples.</p> : null);

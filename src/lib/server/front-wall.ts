@@ -20,12 +20,14 @@ function versus(m: LobbyMatch): string {
   const sport = sportOf(m.league);
   return `<span class="l-vs" style="background:${splitOf(a, b, 3)}">${lettersSvg(kits[0], 30, a, 'class="l-a"')}${sport ? markSvg(sport, 34, { ring: true }, 'class="l-m"') : ""}${lettersSvg(kits[1], 30, b, 'class="l-b"')}</span>`;
 }
+/** Pictures it may ask for (scripts/front/live.js, the page's rule): its own, the site's, and TMDB's. */
+const mayAsk = (src: string | null | undefined) => !!src && /^(a\/|\/(?!\/)|https:\/\/image\.tmdb\.org\/)/.test(src);
 /** One of the page's own files has where they are put before it; an address is as it is. */
 const placed = (src: string, at: string) => (src.startsWith("a/") ? at + src : src);
 
 function posterOf(p: WallPoster, i: number, at: string): string {
   const href = p.match ? lobbyPaths.match(p.match.league, p.match.event) : lobbyPaths.show(p.season!);
-  const art = p.match ? versus(p.match) : p.art ? `<img src="${e(placed(p.art, at))}" alt="" width="101" height="122" decoding="async"${i > 3 ? ' loading="lazy"' : ' fetchpriority="high"'}>` : `<b class="cap l-name">${e(p.name)}</b>`;
+  const art = p.match ? versus(p.match) : mayAsk(p.art) ? `<img src="${e(placed(p.art!, at))}" alt="" width="101" height="122" decoding="async"${i > 3 ? ' loading="lazy"' : ' fetchpriority="high"'}>` : `<b class="cap l-name">${e(p.name)}</b>`;
   const when = p.when === "live" ? "<i></i>Live" : p.when === "tonight" ? p.at ? `<time datetime="${e(p.at)}">${said(p.at)}</time>` : "Tonight" : "Any time";
   return `<a class="l-poster" data-k="${p.kind === "game" ? "sport" : "show"}" data-name="${e(p.name)}" href="${href}" aria-label="${e(p.name)}"><span class="l-art">${art}</span><span class="l-when${p.when === "any" ? " l-any" : ""}">${when}</span></a>`;
 }
@@ -54,7 +56,7 @@ function rowOf(t: Wall["tiles"][number], at: string): string {
 /** Where the yellow button goes, and what it says of it: a football game's lobby that's on, or tonight's; else the first of the open ones. */
 function joining(w: Wall): { href: string; line: string } {
   const game = w.tiles.find((t) => "match" in t);
-  if (game && "match" in game) return { href: game.lobby.go!, line: `${matchLine(game.match)}, ${game.match.state === "in" ? "on now" : game.match.at ? said(game.match.at).toLowerCase() : "tonight"}` };
+  if (game && "match" in game) return { href: game.lobby.go!, line: `${matchLine(game.match)}, ${game.match.state === "in" ? "on now" : game.match.at ? said(game.match.at).split(" ")[0].toLowerCase() : "today"}` };
   const first = w.tiles.find((t) => "show" in t);
   return first && "show" in first ? { href: lobbyPaths.door(first.show.season.id, first.show.lobby.kind, { episode: first.show.episode }), line: `${first.show.lobby.name}, ${seasonLine(first.show.season)}` } : { href: "/play", line: "Football, no account needed" };
 }
@@ -67,7 +69,6 @@ export async function withWall(html: string): Promise<string> {
   const fill: Record<string, string> = {
     posters: w ? w.posters.map((p, i) => posterOf(p, i, at)).join("") : "",
     lobbies: w ? w.tiles.map((t) => rowOf(t, at)).join("") : "",
-    examples: w?.examples ? "The numbers are examples." : "",
     "join-line": e(join.line),
     "join-href": e(join.href),
     "make-href": w?.posters[0] ? (w.posters[0].season ? lobbyPaths.show(w.posters[0].season, { friends: true }) : "/start/1") : "/start/1",

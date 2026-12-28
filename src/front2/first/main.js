@@ -1,7 +1,7 @@
 // The first screen that opens onto the lobbies (docs/PLAN-lobbies.md), over the page as it was: what's under it is ../yours's own. Everything on it is there before this runs (hero.html, and the server's
 // src/lib/server/front-wall.ts); this turns the headline over, shows only shows or only sports, and finds what somebody's watching.
 import "../yours/main.js";
-import { $, $$, make, reduce } from "../kit/kit.js";
+import { $, $$, reduce } from "../kit/kit.js";
 import { ROOMS } from "../kit/party.js";
 import { codeOf, doorOf } from "../yours/codes.js";
 
@@ -64,16 +64,14 @@ if (!reduce) {
   setTimeout(next, INTO[0][1]);
 }
 
-// ---------- the comments' line ----------
-
-const HEARD = [2, 3, 5, 3, 4, 3, 3, 6, 9];
-$(".l-sync", hero).append(make(`<span class="l-bars" aria-hidden="true">${HEARD.map((h) => `<i style="height:${h * 1.6}px"></i>`).join("")}</span>`));
-
 // ---------- finding one ----------
 
 const sheet = $(".l-sheet");
 const input = $("#l-look");
 const grid = $(".l-grid", sheet);
+// Beside the page and not in it: while it's open there's nothing behind it to tap or to tab to.
+document.body.append(sheet);
+const behind = [$("#page"), $(".k-top")];
 const plain = (s) => s.toLowerCase().normalize("NFD").replace(/[^a-z0-9 ]/g, "").replace(/^the /, "").trim();
 let friends = false;
 let from = null;
@@ -108,7 +106,7 @@ function open(withFriends, by) {
   look();
   sheet.hidden = false;
   document.documentElement.style.overflow = "hidden";
-  $("#page").inert = true;
+  behind.forEach((x) => (x.inert = true));
   history.pushState({ look: true }, "");
   // Somebody who tapped a box means to type; somebody making a lobby is shown what there is.
   if (friends) $("[data-shut]", sheet).focus({ preventScroll: true });
@@ -119,7 +117,7 @@ const shut = () => {
   if (sheet.hidden) return;
   sheet.hidden = true;
   document.documentElement.style.overflow = "";
-  $("#page").inert = false;
+  behind.forEach((x) => (x.inert = false));
   from?.focus({ preventScroll: true });
 };
 // The phone's own Back shuts it, as the one on it does.

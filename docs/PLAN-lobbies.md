@@ -295,3 +295,19 @@ again with `anyway: true` lets them in), `account` (a guest tried something that
 two questions at the most. On Survivor it's three on Episode 1 and up to five after. So Below Deck tonight has the watch along and Pick 3 (once last week's results are in), not the picture as drawn.
 
 **Not built yet:** private lobbies, `better`, Keep my score's one tap (Settings' "Choose a password" works on a guest's account today).
+
+### The pages
+
+*Branch `lobbies-pages` (December 28). Parts 1 and 2: the front page, a show's lobbies, a football game's, a lobby's door and Join. Nothing links to them yet.*
+
+| Page | Where | Drawn from |
+|---|---|---|
+| The front page, on trial at `/front` | `src/front2/first` over the rest of today's page; the file is `lobbies.html`, made beside `front.html` (`scripts/front/live.js`) | What's on now is written into it as it's handed out (`src/lib/server/front-wall.ts`, from `lobby-pages.ts wallNow`), kept 20 seconds |
+| `/lobbies/show/<season>?episode=<n>`, and `/<kind>` for one of them | `src/new/lobbies/show.tsx`, `door.tsx` | `lobbyPage`, in the page as it comes, then asked for again every 15 seconds |
+| `/lobbies/game/<sport>/<league>/<event>` | `match.tsx` | the week's games, and the rooms' own count |
+| `/lobbies/<id>` | `in.tsx` | `lobbyOf`. Its seats; picking is next |
+
+- **To put it at `/`:** `frontPage()` in `src/lib/server/front.ts` hands out `lobbies.html`, and `lobbyPaths.front` is "/".
+- **How a lobby's drawn** is `row.tsx`, and `rowOf` in `front-wall.ts` for the front page's file.
+- **A cover's people** are the season's as it began, whichever episode's asked about, with no points; whoever's gone on it is nobody. So a cover can't tell anybody anything.
+- `?with=friends` is the same pages for somebody making one of their own. Its link is an example till private lobbies are there, and its buttons say so.

@@ -54,7 +54,7 @@ function opened(page) {
     return s.slice(0, a) + put + s.slice(b + to.length);
   };
   let s = cut(page, '<section class="y-hero" id="hero">', "</section>", read("first", "hero.html").trim());
-  s = cut(s, '<div class="heroes">', "</div></div></div></div>", '<div class="heroes"></div></div>');
+  s = cut(s, '<div class="heroes">', "</div></div></div></div>", '<div class="heroes"><div class="world"></div></div></div>');
   s = cut(s, "{{to", "p}}", read("first", "top.html").trim());
   s = cut(s, '<h1 class="k-sr">', "</h1>\n", "");
   return cut(s, '<a class="k-go" href="https://gameyourshow.com/start/1" data-door="start">{{start}}</a>\n  </div>\n</div>', "\n", '<a class="k-go" href="[[join-href]]" data-way="join">Join a lobby</a>\n  </div>\n</div>\n');

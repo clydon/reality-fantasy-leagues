@@ -14,10 +14,10 @@ import { CoverProvider } from "../covers/parts";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
 import { FitLine } from "../ui/fit-line";
-import { AtTheStart, Banner, Examples, Head, LobbyTop, type LobbyMe } from "./parts";
-import { HERE, useLobbies } from "./read";
+import { Banner, Head, LobbyTop, type LobbyMe } from "./parts";
+import { useLobbies } from "./read";
 import { LobbyRow } from "./row";
-import { midway, useWhen } from "./when";
+import { before as until, useWhen } from "./when";
 
 export type Cast = { name: string; photo: string | null }[];
 /** Who and what the covers are drawn from: nobody's said to have gone, and nobody has points. */
@@ -77,18 +77,11 @@ function Along({ t, episode, href, quiet }: { t: LobbyTile; episode: LobbyEpisod
       {episode.state === "next" ? (
         <span className="mt-3 block h-[22px] text-body font-semibold leading-snug">{when ? `${when}. Comments and polls.` : ""}</span>
       ) : (
-        <>
-          <AtTheStart />
-          <span className="mt-3 flex items-baseline justify-between text-body-small font-semibold leading-none">
-            <span className="flex items-baseline gap-2">
-              <b className="type-num leading-none" style={{ fontSize: 19 }}>
-                0:00
-              </b>
-              Comments as you watch
-            </span>
-            {before && <span className={quiet ? "invisible" : ""}>{before}</span>}
-          </span>
-        </>
+        // (No comment of the night's is here: nothing can tell which give it away.)
+        <span className="mt-2.5 flex items-baseline justify-between gap-3 text-body-small font-semibold leading-snug">
+          <span>{"Everybody’s comments as you watch"}</span>
+          {before && <span className={`flex-none ${quiet ? "invisible" : ""}`}>{before}</span>}
+        </span>
       )}
     </NavLink>
   );
@@ -99,7 +92,7 @@ export const YourRules = ({ me }: { me: LobbyMe | null }) => (
     <span aria-hidden className="absolute inset-y-0 right-0 grid w-[46%] grid-cols-2 opacity-55 [mask-image:linear-gradient(90deg,transparent,#000_45%)]">
       {["fantasy", "bank", "pool", "see"].map((k) => (
         <span key={k} className="relative block h-12 overflow-hidden">
-          <span className="absolute left-0 top-0 block w-[182%]" style={{ height: 48 / 0.55, zoom: 0.55 }}>
+          <span className="absolute left-0 top-0 block w-full" style={{ height: 48 / 0.55, zoom: 0.55 }}>
             <Cover kind={k} n={k === "bank" ? 100 : undefined} />
           </span>
         </span>
@@ -116,7 +109,7 @@ export const YourRules = ({ me }: { me: LobbyMe | null }) => (
   </a>
 );
 
-export function ShowLobbies({ first, cast, me, friends, examples }: { first: LobbyPage; cast: Cast; me: LobbyMe | null; /** They came to make one of their own. */ friends: boolean; examples: boolean }) {
+export function ShowLobbies({ first, cast, me, friends }: { first: LobbyPage; cast: Cast; me: LobbyMe | null; /** They came to make one of their own. */ friends: boolean; }) {
   const router = useRouter();
   const [ep, setEp] = useState(first.episode.n);
   const { data = first, isPlaceholderData } = useLobbies(first.season.id, ep, first);
@@ -132,7 +125,7 @@ export function ShowLobbies({ first, cast, me, friends, examples }: { first: Lob
   };
   const of = (g: LobbyTile["group"]) => data.lobbies.filter((t) => t.group === g);
   const watch = of("watch")[0];
-  const [night, season] = [inOrder(of("episode"), (t) => (t.open === true ? t.kind : "")), of("season")];
+  const [night, season] = [inOrder(of("episode").filter((t) => !friends || t.open === true), (t) => (t.open === true ? t.kind : "")), of("season")];
   const closing = night.find((t) => t.closes)?.closes ?? null;
   const by = useWhen(closing);
   return (
@@ -154,10 +147,10 @@ export function ShowLobbies({ first, cast, me, friends, examples }: { first: Lob
             <Head>{`This ${s.words.episode}`}</Head>
             <div className="grid gap-2 px-4">
               {night.map((t) => (
-                <LobbyRow key={t.kind} t={friends && t.open === true ? { ...t, seats: null, playing: 0 } : t} href={t.yours && t.yours !== HERE && !friends ? lobbyPaths.mine(t.yours) : lobbyPaths.door(s.id, t.kind, at)} quiet={quiet} />
+                <LobbyRow key={t.kind} t={t} own={friends} href={t.yours && !friends ? lobbyPaths.mine(t.yours) : lobbyPaths.door(s.id, t.kind, at)} quiet={quiet} />
               ))}
             </div>
-            {by && <p className="mt-2.5 px-4 text-body-small font-semibold text-foreground/85">{`Get your picks in by ${midway(by)}.`}</p>}
+            {by && <p className="mt-2.5 px-4 text-body-small font-semibold text-foreground/85">{`Get your picks in ${until(by)}.`}</p>}
           </>
         )}
         {season.length > 0 && !friends && (
@@ -171,7 +164,6 @@ export function ShowLobbies({ first, cast, me, friends, examples }: { first: Lob
           </>
         )}
         <YourRules me={me} />
-        <Examples on={examples} />
       </main>
     </CoverProvider>
   );
