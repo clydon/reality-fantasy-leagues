@@ -58,6 +58,8 @@ export interface LobbyTile extends LobbyOn {
   closes: string | null;
   /** The one you're in already. */
   yours: string | null;
+  /** It's shut to you: you've started this episode, and this is another game on it. (One you're in, or started with, isn't.) */
+  started: boolean;
 }
 export interface SeasonSaid {
   id: string;
@@ -166,6 +168,7 @@ async function readPage(season: SeasonNow, n: number): Promise<LobbyPage> {
       watch: x.kind === "watch" ? { here, before: watching[0].all - here, ...said } : null,
       closes: game && board.episode.state === "next" ? board.episode.airAt : null,
       yours: null,
+      started: false,
     };
   });
   return { season: seasonSaid(season), episodes: season.episodes, opens: season.opens, episode: board.episode, lobbies };
@@ -206,13 +209,14 @@ export async function lobbyPage(seasonId: string, episode: unknown, userId: stri
     had.value.catch(() => pages.delete(key));
   }
   const page = await had.value;
-  const [me, mine] = await Promise.all([
+  const [me, mine, closed] = await Promise.all([
     userId ? looksOf(userId) : isOnce(once) ? dealtBy(once) : null,
     userId ? pool.query<{ kind: string; id: string }>("SELECT kind, lobby_id AS id FROM lobby_seats WHERE user_id = $1 AND season_id = $2 AND episode = $3 AND NOT private", [userId, seasonId, n]).then(({ rows }) => new Map(rows.map((r) => [r.kind, r.id]))) : new Map<string, string>(),
+    userId ? closedTo(pool, userId, seasonId, n) : () => false,
   ]);
   if (!me) return page;
   const youIn = (l: LobbyTile): LobbyFace | null => (l.open === true && isKind(l.kind) ? { ...dealt(me.colour, new Set(l.who.map((w) => w.name))), face: me.face } : null);
-  return { ...page, lobbies: page.lobbies.map((l: LobbyTile) => ({ ...l, you: youIn(l), yours: mine.get(l.kind) ?? null })) };
+  return { ...page, lobbies: page.lobbies.map((l: LobbyTile) => ({ ...l, you: youIn(l), yours: mine.get(l.kind) ?? null, started: l.open === true && !mine.has(l.kind) && closed(l.kind) })) };
 }
 
 export interface FrontTile {
@@ -340,6 +344,7 @@ export async function joinLobby(userId: string, { board, kind }: { board: Board;
     await db.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`lobby:${seasonId}:${n}:${kind}`]);
     const { rows: mine } = await db.query<{ id: string }>(MINE, [userId, seasonId, n, kind]);
     if (mine[0]) return { id: mine[0].id, already: true };
+    await notStarted(db, userId, seasonId, n, kind);
     const { rows } = await db.query<Row>(`${COUNTED} WHERE l.season_id = $1 AND l.episode = $2 AND l.kind = $3 AND NOT l.private ORDER BY l.n`, [seasonId, n, kind]);
     let lobby = rows.find((l) => takes(l))?.id;
     if (!lobby) {
@@ -372,10 +377,39 @@ async function startedWith(db: Pick<PoolClient, "query">, userId: string, season
   );
   return rows[0] ?? null;
 }
+const STARTED = "You’ve started this one. Its other games have closed.";
+/**
+ * The games on an episode that have closed to somebody because they've started it, in any lobby at all: every one but those they'd started with, whose picks stand (asStarted). Started: they pressed Start or
+ * finished it in one, or have gone past the episode since they came into one. Whoever had seen it before they ever came in hasn't: theirs are open, and count toward nobody's share.
+ */
+async function closedTo(db: Pick<PoolClient, "query">, userId: string, seasonId: string, n: number): Promise<(kind: string) => boolean> {
+  const { rows } = await db.query<{ kind: string; locked: boolean; started: boolean }>(
+    `SELECT x.kind, x.locked_at IS NOT NULL AS locked, x.was < $3 AND (x.locked_at IS NOT NULL OR COALESCE((SELECT f.seen_through FROM show_follows f WHERE f.user_id = $1 AND f.season_id = $2), 0) >= $3) AS started
+       FROM (SELECT kind, was, locked_at FROM lobby_seats WHERE user_id = $1 AND season_id = $2 AND episode = $3
+             UNION ALL SELECT kind, was, locked_at FROM lobby_started WHERE user_id = $1 AND season_id = $2 AND episode = $3) x`,
+    [userId, seasonId, n]
+  );
+  const started = rows.some((r) => r.started);
+  return (kind) => started && isGame(kind) && !rows.some((r) => r.kind === kind && r.locked);
+}
+/** Starting and coming in are one at a time for somebody on an episode: a seat on its way as they press Start isn't left open. */
+const oneAtATime = (db: Pick<PoolClient, "query">, userId: string, seasonId: string, n: number) => db.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`started:${userId}:${seasonId}:${n}`]);
+async function notStarted(db: Pick<PoolClient, "query">, userId: string, seasonId: string, n: number, kind: string): Promise<void> {
+  await oneAtATime(db, userId, seasonId, n);
+  if ((await closedTo(db, userId, seasonId, n))(kind)) throw new HttpError(409, STARTED, { why: "started" });
+}
+/** They've started it (`done`: and finished), in one lobby: their picks there are as they are, and so they are in every other of theirs on the episode (but for one they came into having seen it). */
+async function startIn(l: Row, userId: string, done: boolean): Promise<void> {
+  await tx(async (db) => {
+    await oneAtATime(db, userId, l.season_id, l.episode);
+    await db.query(`UPDATE lobby_seats SET locked_at = COALESCE(locked_at, now())${done ? ", done_at = COALESCE(done_at, now()), here_at = NULL" : ""} WHERE lobby_id = $1 AND user_id = $2`, [l.id, userId]);
+    await db.query("UPDATE lobby_seats SET locked_at = now() WHERE user_id = $1 AND season_id = $2 AND episode = $3 AND kind <> 'watch' AND (kind = $4 OR was < episode) AND locked_at IS NULL", [userId, l.season_id, l.episode, l.kind]);
+  });
+}
 /** A seat's about to go: what its picks were as they started, kept. */
 const keepStarted = (db: Pick<PoolClient, "query">, where: string, params: unknown[]) =>
   db.query(
-    `INSERT INTO lobby_started (user_id, season_id, episode, kind, picks, locked_at) SELECT user_id, season_id, episode, kind, picks, locked_at FROM lobby_seats WHERE ${where} AND locked_at IS NOT NULL AND kind <> 'watch'
+    `INSERT INTO lobby_started (user_id, season_id, episode, kind, picks, locked_at, was) SELECT user_id, season_id, episode, kind, picks, locked_at, was FROM lobby_seats WHERE ${where} AND locked_at IS NOT NULL AND kind <> 'watch'
      ON CONFLICT DO NOTHING`,
     params
   );
@@ -449,6 +483,7 @@ async function makeOne(userId: string, { board, kind }: { board: Board; kind: Lo
   const id = randomUUID();
   let letters = "";
   await tx(async (db) => {
+    await notStarted(db, userId, seasonId, n, kind);
     for (let i = 0; i < 8 && !letters; i++) {
       const four = newLobbyLetters(() => randomInt(1 << 30) / (1 << 30));
       const { rowCount } = await db.query("INSERT INTO lobbies (id, season_id, episode, kind, n, seats, bots, shut_at, private, host, letters) VALUES ($1, $2, $3, $4, 1, $5, '[]'::jsonb, $6, true, $7, $8) ON CONFLICT (letters) DO NOTHING", [
@@ -480,6 +515,8 @@ export interface LobbyDoor {
   closes: string | null;
   /** They're in it already: straight there. */
   yours: string | null;
+  /** It's shut to them: they've started this episode, and this is another game on it. */
+  started: boolean;
   /** Who a phone with no account would be, till they give a name; or who they are. */
   you: LobbyFace | null;
 }
@@ -505,18 +542,20 @@ const doorOf = (l: Row): LobbyDoor["door"] => (l.shut_at && l.shut_at.getTime() 
 export async function atLobby(raw: unknown, from: string, userId: string | null, once: unknown = null): Promise<LobbyDoor> {
   const l = await byLetters(raw, from);
   await notOut(l.id, userId);
-  const [board, { rows: seats }, me] = await Promise.all([
+  const [board, { rows: seats }, me, closed] = await Promise.all([
     boardOf(l.season_id, l.episode),
     pool.query<LobbyFace & { user_id: string }>("SELECT user_id, name, colour, face FROM lobby_seats WHERE lobby_id = $1 ORDER BY came_at, id", [l.id]),
     userId ? friendOf(userId, {}) : isOnce(once) ? ((x) => ({ name: `Quick ${colourName(x.colour)}`, ...x }))(dealtBy(once)) : null,
+    userId ? closedTo(pool, userId, l.season_id, l.episode) : () => false,
   ]);
   const face = ({ name, colour, face: drawn }: LobbyFace): LobbyFace => ({ name, colour, face: drawn });
   const host = hostOf(l, seats);
   const kind = l.kind as LobbyGame;
+  const yours = userId && seats.some((s) => s.user_id === userId) ? l.id : null;
   return {
     letters: l.letters!, kind, name: NAMES[kind], line: lineOf(kind), season: seasonSaid(board.season), episode: board.episode,
     host: host ? face(host) : null, who: seats.map(face), of: l.seats ?? PRIVATE_SEATS, door: doorOf(l), closes: l.shut_at?.toISOString() ?? null,
-    yours: userId && seats.some((s) => s.user_id === userId) ? l.id : null, you: me,
+    yours, you: me, started: !yours && closed(kind),
   };
 }
 
@@ -545,6 +584,7 @@ export async function joinByLetters(userId: string, raw: unknown, from: string, 
     if (now[0]?.letters !== l.letters) throw new HttpError(404, "Those letters have changed. Ask for the new ones.", { why: "none" });
     const at = doorOf({ ...l, people: there.length });
     if (at !== "open") throw new HttpError(409, at === "aired" ? AIRED : "It’s full", { why: at });
+    await notStarted(db, userId, l.season_id, l.episode, l.kind);
     await db.query(SEAT, [l.id, userId, l.season_id, l.episode, l.kind, apartFrom(me.name, there.map((x) => x.name), guest), me.colour, me.face, was]);
     await asStarted(db, l.id, userId, l.season_id, l.episode, l.kind);
     return false;
@@ -868,7 +908,7 @@ export async function act(userId: string, lobbyId: string, body: { do?: unknown;
   }
   if (body.do === "done") {
     if (!(await hasAired(lobby))) throw new HttpError(409, "It hasn’t aired yet");
-    await pool.query("UPDATE lobby_seats SET done_at = COALESCE(done_at, now()), locked_at = COALESCE(locked_at, now()), here_at = NULL WHERE lobby_id = $1 AND user_id = $2", [lobby.id, userId]);
+    await startIn(lobby, userId, true);
     // Where they are on the show goes with it, if this was their next one.
     await seenHere(userId, lobby.season_id, lobby.episode - 1, lobby.episode);
     return isGame(lobby.kind) ? lobbyOf(userId, lobby.id) : { done: true };
@@ -883,9 +923,7 @@ export async function act(userId: string, lobbyId: string, body: { do?: unknown;
   }
   await endedElsewhere(lobby, me);
   if (body.do === "start") {
-    await pool.query("UPDATE lobby_seats SET locked_at = COALESCE(locked_at, now()) WHERE lobby_id = $1 AND user_id = $2", [lobby.id, userId]);
-    // The same game in another of theirs (their friends', a public one) closes with it, as they'd picked there.
-    await pool.query("UPDATE lobby_seats SET locked_at = now() WHERE user_id = $1 AND season_id = $2 AND episode = $3 AND kind = $4 AND locked_at IS NULL", [userId, lobby.season_id, lobby.episode, lobby.kind]);
+    await startIn(lobby, userId, false);
     return lobbyOf(userId, lobby.id);
   }
   if (body.do !== "pick") throw new HttpError(400, "do: pick, start, done, say, leave or out");
