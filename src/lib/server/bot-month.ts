@@ -8,6 +8,8 @@ import { botAllowance, type Allowance } from "./ask-bot";
 //   waits      everything else, by itself, till the allowance starts again: write-ups and results of old episodes, trivia, bingo squares, when the next one's on, what people go by, what's fun to
 //              count, the hour an episode's out, the catch-up, and who's in a season that's coming
 //
+// Gone altogether, the clock asks nothing till then (`spentTill`), rather than have each thing refused, and given up on after its few tries.
+//
 // A bot that hasn't said how much is used, or isn't answering, holds nothing back.
 
 /** From this much of it used, in a hundred. */
@@ -18,10 +20,16 @@ export const LATELY_MS = 48 * 3_600_000;
 export const RUNS_WAIT = new Set(["trivia", "bingo", "schedule"]);
 
 /** Whether what's left is being kept for people who are waiting. */
-export const isSaving = (a: Allowance | null, now = Date.now()): boolean => !!a && a.used >= SAVE_FROM && (!a.resetsAt || Date.parse(a.resetsAt) > now);
+export const isSaving = (a: Pick<Allowance, "used" | "resetsAt"> | null, now = Date.now()): boolean => !!a && a.used >= SAVE_FROM && (!a.resetsAt || Date.parse(a.resetsAt) > now);
 
 /** Till when it's kept so (null: it isn't). One that doesn't say when it starts again is asked about in an hour. */
 export async function savingTill(bot?: string, now = Date.now()): Promise<Date | null> {
   const a = await botAllowance({ bot });
   return isSaving(a, now) ? new Date(a!.resetsAt ?? now + 3_600_000) : null;
+}
+
+/** Till when there's nothing left to ask with (null: there is). */
+export async function spentTill(bot?: string, now = Date.now()): Promise<Date | null> {
+  const a = await botAllowance({ bot });
+  return a?.spent ? new Date(a.resetsAt ?? now + 3_600_000) : null;
 }

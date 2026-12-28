@@ -248,15 +248,25 @@ export async function askBotStatus(o: BotChoice = {}): Promise<{ available: bool
   return { available: up.length > 0, busy: up.length > 0 && up.every((h) => h.busy) };
 }
 
+/** How the bot says its plan's allowance is gone (llm-browser-api CODEX_LIMIT_HIT). */
+const LIMIT_HIT = /hit your usage limit|usage.limit.reached|out of credits|credits_depleted/i;
+/** To somebody who asked and can't be answered till it starts again. */
+export const spentWords = (resetsAt: string | null) =>
+  `That’s all our bot can do for now. It starts again ${resetsAt ? `on ${new Date(resetsAt).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "America/New_York" })}` : "soon"}.`;
+
 /** How much of the bot's allowance is used, in a hundred, and when it starts again. */
 export interface Allowance {
   used: number;
   resetsAt: string | null;
+  /** It's all gone, and the bot's ChatGPT, which has none, isn't answering in its place: every question would be refused. */
+  spent: boolean;
 }
 /** The fullest window a bot's /health tells of that hasn't started again since. */
-export function allowanceOf(limits: Health["limits"], now = Date.now()): Allowance | null {
-  const c = limits?.codex;
-  const open = [c?.five_hour, c?.week].flatMap((w) => (w && typeof w.used_percent === "number" && !(w.resets_at && Date.parse(w.resets_at) <= now) ? [{ used: w.used_percent, resetsAt: w.resets_at ?? null }] : []));
+export function allowanceOf(h: Pick<Health, "limits" | "last">, now = Date.now()): Allowance | null {
+  const c = h.limits?.codex;
+  const at = (v: string | null | undefined) => (v ? Date.parse(v) : 0);
+  const free = at(h.last?.chatgpt?.ok_at) > at(h.last?.chatgpt?.error_at);
+  const open = [c?.five_hour, c?.week].flatMap((w) => (w && typeof w.used_percent === "number" && !(w.resets_at && Date.parse(w.resets_at) <= now) ? [{ used: w.used_percent, resetsAt: w.resets_at ?? null, spent: (w.used_percent >= 100 || !!c?.reached) && !free }] : []));
   return open.sort((a, b) => b.used - a.used)[0] ?? null;
 }
 let said: { at: number; is: Promise<Allowance | null> } | null = null;
@@ -268,7 +278,7 @@ export function botAllowance(o: BotChoice = {}): Promise<Allowance | null> {
     urlsFor(o).map(async (url) => {
       try {
         const res = await fetch(`${url}/health`, { headers: UA, signal: AbortSignal.timeout(2500), cache: "no-store" });
-        return res.ok ? allowanceOf(((await res.json()) as Health).limits) : null;
+        return res.ok ? allowanceOf((await res.json()) as Health) : null;
       } catch {
         return null;
       }
@@ -297,6 +307,8 @@ export async function askBot(prompt: string, o: BotChoice = {}): Promise<{ answe
     return out;
   } catch (e) {
     await recordAiUse({ ...row, provider: asked, ok: false, seconds: (Date.now() - started) / 1000, error: e instanceof Error ? e.message : String(e) });
+    // Refused for want of any allowance: said as that, and `why` tells whoever keeps count that it wasn't a try.
+    if (e instanceof Error && LIMIT_HIT.test(e.message)) throw new HttpError(503, spentWords((await botAllowance(o))?.resetsAt ?? null), { why: "spent" });
     throw e;
   }
 }
