@@ -81,9 +81,11 @@ const cents = (n) => Math.round(n * 100) / 100;
     return p;
   };
   const seasonOf = async (slug, number) => (await q("SELECT ss.id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.slug = $1 AND ss.season_number::text = $2", [slug, String(number)]))[0]?.id;
-  /** Who the results say went home that night, by their row in the cast. */
+  /** Who the results say went home that night, by their row in the cast: not somebody they had going the week before too, unless they'd come back. */
   const wentHome = async (season, n) =>
-    (await q(`SELECT DISTINCT c.id FROM season_decisions d JOIN season_cast c ON c.season_id = d.season_id AND c.name = COALESCE(d.applied->>'castawayName', d.castaway_name) WHERE d.season_id = $1 AND d.episode_number = $2 AND d.kind = 'elimination' AND d.status = 'accepted'`, [season, n])).map((r) => r.id);
+    (await q(`SELECT DISTINCT c.id FROM season_decisions d JOIN season_cast c ON c.season_id = d.season_id AND c.name = COALESCE(d.applied->>'castawayName', d.castaway_name) WHERE d.season_id = $1 AND d.episode_number = $2 AND d.kind = 'elimination' AND d.status = 'accepted'
+        AND NOT EXISTS (SELECT 1 FROM season_decisions b WHERE b.season_id = d.season_id AND b.kind = 'elimination' AND b.status = 'accepted' AND b.castaway_name = d.castaway_name AND b.episode_number < d.episode_number
+          AND NOT EXISTS (SELECT 1 FROM season_decisions r WHERE r.season_id = d.season_id AND r.status = 'accepted' AND r.kind = 'event' AND r.castaway_name = d.castaway_name AND r.event_type ILIKE '%return%' AND r.episode_number BETWEEN b.episode_number AND d.episode_number))`, [season, n])).map((r) => r.id);
   /** Three different picks from what there is, so that somebody's right and somebody isn't. */
   const picksFor = (l, i, home) => {
     const at = (k) => l.people[(i * 5 + k * 3) % l.people.length].id;
@@ -131,7 +133,7 @@ const cents = (n) => Math.round(n * 100) / 100;
         if (has("show")) log(JSON.stringify({ ...page.json, episodes: `${page.json.episodes.length} of them`, lobbies: page.json.lobbies.map((l) => ({ ...l, who: l.who.length ? [l.who[0], `and ${l.who.length - 1} more`] : [] })) }, null, 1));
         const open = page.json.lobbies.filter((l) => l.open === true).map((l) => l.kind);
         log(`      open: ${open.join(", ")}`);
-        say(open[0] === "watch" && page.json.lobbies.findIndex((l) => l.open !== true) >= open.length, `${at}: the watch along first, and what's to come after everything that's open`, page.json.lobbies.map((l) => l.kind));
+        say(open[0] === "watch" && (!open.includes("see") || open[1] === "see") && page.json.lobbies.findIndex((l) => l.open !== true) >= open.length, `${at}: the watch along first, and what's to come after everything that's open`, page.json.lobbies.map((l) => l.kind));
         for (const kind of KINDS.filter((k) => open.includes(k))) {
           const three = [phone(), phone(), phone()];
           const ids = [];
@@ -237,7 +239,7 @@ const cents = (n) => Math.round(n * 100) / 100;
       say(l.seats.bots === 0 && l.who.length === 10 && new Set(l.who.map((w) => w.name)).size === 10, "full: no bots, and no two go by the same name", l.who.map((w) => w.name));
       forgetPages();
       const tile = (await phone().ask("GET", `/api/lobbies?season=${S1}&episode=${n}`)).json.lobbies.find((x) => x.kind === "few");
-      say(tile.playing === 12 && tile.seats.people === 2 && tile.seats.bots === 3 && tile.who.length === 5, "the page: twelve playing, and the one that's open has two people and three bots", tile);
+      say(tile.playing === 12 && tile.count === 12 && tile.seats.people === 2 && tile.seats.bots === 3 && tile.who.length === 5, "the page: twelve playing, and the one that's open has two people and three bots", tile);
       // The same tap twice, its first answer still on its way.
       const twice = phone();
       const two = await Promise.all([twice.join(S1, n, "pot"), twice.join(S1, n, "pot"), twice.join(S1, n, "pot")]);
@@ -271,7 +273,41 @@ const cents = (n) => Math.round(n * 100) / 100;
       say(beat.json.here === 1, "and say they're there", beat.text);
       forgetPages();
       const wt = (await phone().ask("GET", `/api/lobbies?season=${S1}&episode=${n}`)).json.lobbies.find((x) => x.kind === "watch");
-      say(wt.watch.here === 1 && wt.watch.before === 0, "and they're here now", wt.watch);
+      say(wt.watch.here === 1 && wt.watch.before >= 12, "and they're here now, with everybody else on the episode before them", wt.watch);
+    }
+
+    // ---------- said once ----------
+    if (only.includes("seats")) {
+      const n = first.n;
+      const p = phone();
+      const pot = await p.join(S1, n, "pot");
+      const see = await p.join(S1, n, "see");
+      const [P, S] = [`/api/lobbies/${pot.json.lobby}`, `/api/lobbies/${see.json.lobby}`];
+      const l = (await p.ask("GET", S)).json;
+      const qn = l.asks.find((a) => a.question === "Who goes home?");
+      if (!qn) say(false, `${first.slug} ${first.number}, Episode ${n} doesn't ask who goes home: play one that does first`);
+      else {
+        const [a, b] = l.people;
+        await p.ask("POST", P, { do: "pick", picks: { people: [a.id] } });
+        const s = (await p.ask("GET", S)).json;
+        say(s.you.picks?.answers?.[qn.id] === a.id && s.who.find((w) => w.you).picked === false, "who goes home, said in the pool, is filled in in What happens next?, which isn't picked yet for that", s.you);
+        const rest = Object.fromEntries(l.asks.map((x) => [x.id, x.id === qn.id ? b.id : x.choices[0].key]));
+        await p.ask("POST", S, { do: "pick", picks: { answers: rest } });
+        const both = [(await p.ask("GET", P)).json.you.picks.people[0], (await p.ask("GET", S)).json.you.picks.answers[qn.id]];
+        say(both[0] === a.id && both[1] === b.id, "theirs to change there, and what they'd said in the first stays", both);
+        const r = phone();
+        const rs = await r.join(S1, n, "see");
+        await r.ask("POST", `/api/lobbies/${rs.json.lobby}`, { do: "pick", picks: { answers: rest } });
+        const rp = await r.join(S1, n, "pot");
+        const rr = (await r.ask("GET", `/api/lobbies/${rp.json.lobby}`)).json;
+        say(rr.you.picks?.people?.[0] === b.id && rr.you.open, "and the other way about, as they join", rr.you);
+        await r.ask("POST", `/api/lobbies/${rp.json.lobby}`, { do: "here" });
+        await p.ask("POST", P, { do: "here" });
+        await p.ask("POST", S, { do: "here" });
+        forgetPages();
+        const w = (await phone().ask("GET", `/api/lobbies?season=${S1}&episode=${n}`)).json.lobbies.find((x) => x.kind === "watch");
+        say(w.watch.here === 2 && w.count === 2, "one watch along for the episode: two people here, by three lobbies", w.watch);
+      }
     }
 
     // ---------- a guest ----------
@@ -458,7 +494,15 @@ const cents = (n) => Math.round(n * 100) / 100;
       const hidden = (await p.ask("GET", `/api/lobbies/lines?season=${S1}&episode=${n}`)).json.hidden;
       say(hidden.join() === "ztl6", "which their own phone's told of", hidden);
       const admin = await signedIn((await q(`SELECT id FROM "user" WHERE role = 'admin' AND banned IS NOT TRUE LIMIT 1`))[0].id);
+      const place = (n) => q("INSERT INTO show_follows (user_id, season_id, following, seen_through) VALUES ($1, $2, true, $3) ON CONFLICT (user_id, season_id) DO UPDATE SET following = true, seen_through = $3", [admin.id, S1, n]);
+      const wasAt = (await q("SELECT following, seen_through FROM show_follows WHERE user_id = $1 AND season_id = $2", [admin.id, S1]))[0];
+      await place(1);
+      const early = (await admin.ask("GET", "/api/desk/lines")).json.lines.find((l) => l.line === "ztl1");
+      say(early.said === null && early.held === true, "an admin still watching that season isn't shown what a line said", early);
+      await place(99);
       const desk = await admin.ask("GET", "/api/desk/lines");
+      if (wasAt) await q("UPDATE show_follows SET following = $3, seen_through = $4 WHERE user_id = $1 AND season_id = $2", [admin.id, S1, wasAt.following, wasAt.seen_through]);
+      else await q("DELETE FROM show_follows WHERE user_id = $1 AND season_id = $2", [admin.id, S1]);
       const row = desk.json.lines.find((l) => l.line === "ztl1");
       say(desk.status === 200 && row?.said === "zt line 1" && row.by === 1 && !desk.text.includes(await whoIs(p)), "the desk has each, with what it said and never who", row);
       say((await p.ask("GET", "/api/desk/lines")).status === 403, "and nobody else sees that");

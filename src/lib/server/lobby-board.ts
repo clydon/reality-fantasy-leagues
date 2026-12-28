@@ -1,4 +1,5 @@
 import type { PoolClient } from "pg";
+import { calledOf } from "@/lib/game/cast-name.js";
 import { castStats } from "@/lib/game/cast-stats";
 import { applyDecision, inTurn, orderPlacementsByEpisode } from "@/lib/game/decision-apply";
 import * as Spec from "@/lib/game/game-spec/index.js";
@@ -16,6 +17,7 @@ import { syncLeagueFormat } from "@db/show-formats.js";
 import { syncLeagueRulebook } from "@db/rulebooks.js";
 import { HttpError, pool } from "./db";
 import { applyCastToState, approvedCastFor } from "./season-cast";
+import { SHOWN } from "./came-in";
 import { acceptedResults, blocksOf } from "./season-stats";
 import { seasonBook } from "./calls";
 import { latestAired, seasonSchedules } from "./schedule";
@@ -47,6 +49,7 @@ function keep<T>(key: string, read: () => Promise<T>, ms = KEEP_MS): Promise<T> 
 /** A check's: everything read again. */
 export const forgetBoards = () => kept.clear();
 
+const SOON_MS = 48 * 3_600_000;
 export interface LobbyEpisode {
   n: number;
   state: LobbyFacts["state"];
@@ -57,7 +60,7 @@ export interface SeasonNow {
   header: SeasonHeader;
   /** Everything that's out, and the next to air. Never a title: one can say how it ends. */
   episodes: LobbyEpisode[];
-  /** The one its page opens on: tonight's or the next while it's airing, and a finished season's first. */
+  /** The one its page opens on: a finished season's first; one that's airing, tonight's or tomorrow's, else the last that's been. */
   opens: number | null;
   /** The season's last episode, where that's known. */
   last: number | null;
@@ -81,12 +84,13 @@ export async function seasonNow(seasonId: string, now = new Date()): Promise<Sea
     const aired = Math.max(latestAired(schedule, now), over ? (count ?? Math.max(0, ...has)) : 0);
     const airs = new Map((schedule?.episodes ?? []).map((e) => [e.number, e.airAt]));
     const episodes: LobbyEpisode[] = Array.from({ length: aired }, (_, i) => ({ n: i + 1, state: has.has(i + 1) ? "played" : "out", airAt: airs.get(i + 1) ?? null }));
-    // The next to air can be picked for once everything before it's in: till then its list of who's left would have somebody on it who isn't.
-    // (One with no day yet can't be shut as it airs, so it isn't there.)
+    // The next to air. (One with no day yet can't be shut as it airs, so it isn't there.)
     const airAt = airs.get(aired + 1) ?? null;
-    if (!over && airAt && (count === null || aired < count)) episodes.push({ n: aired + 1, state: aired === 0 || has.has(aired) ? "next" : "later", airAt });
+    if (!over && airAt && (count === null || aired < count)) episodes.push({ n: aired + 1, state: "next", airAt });
     const next = episodes.find((e) => e.state === "next");
-    const opens = over ? (episodes[0]?.n ?? null) : (next?.n ?? episodes.filter((e) => e.state !== "later").at(-1)?.n ?? null);
+    // Tonight's, or tomorrow's: with longer to wait (a break over the holidays), it's the last one that's been.
+    const soon = !!next?.airAt && Date.parse(next.airAt) - now.getTime() < SOON_MS;
+    const opens = over ? (episodes[0]?.n ?? null) : soon || aired === 0 ? (next?.n ?? null) : aired;
     return { id: seasonId, header, episodes, opens, last: count };
   });
 }
@@ -112,6 +116,9 @@ export interface Board extends LobbyChoices {
   asks: BoardAsk[];
   /** Its questions as they're kept, with what settles each: never sent to anybody. */
   asked: Asked[];
+  /** Who'd gone before it, by name; and everybody in the season's cast, by name, to their row. Never sent either. */
+  gone: ReadonlySet<string>;
+  ids: ReadonlyMap<string, string>;
 }
 
 /** An episode's questions as its lobbies ask them, each by its place: the ones written down with its first lobby, else as the rules have them now. */
@@ -125,19 +132,24 @@ export async function boardOf(seasonId: string, n: number): Promise<Board> {
   const season = await seasonNow(seasonId);
   const episode = season.episodes.find((e) => e.n === n);
   if (!episode) throw new HttpError(404, "Episode not found");
-  return keep(`board:${seasonId}:${n}:${episode.state}`, async () => {
+  return keep(`board:${seasonId}:${n}:${episode.state}:${season.episodes.length}`, async () => {
     const [past, book, { rows: cast }] = await Promise.all([
       pastThrough(seasonId, n - 1),
       seasonBook(seasonId, n - 1),
-      pool.query<{ id: string; name: string; goesBy: string | null; photo: string | null }>('SELECT id, name, goes_by AS "goesBy", photo_url AS photo FROM season_cast WHERE season_id = $1', [seasonId]),
+      pool.query<{ id: string; name: string; goesBy: string | null; photo: string | null; team: string | null; there: boolean }>(
+        `SELECT id, name, goes_by AS "goesBy", photo_url AS photo, tribe_name AS team, ${SHOWN("c", "$2")} AS there FROM season_cast c WHERE season_id = $1 ORDER BY sort_order, lower(name)`,
+        [seasonId, n - 1]
+      ),
     ]);
-    const photos = new Map(cast.map((c) => [c.id, publicMediaSrc(c.photo) || null]));
     const approved = !!season.header.ready && cast.length > 0;
-    const inn = approved ? past.people.filter((p) => !p.gone) : [];
+    // Everybody who's been in it by then (came-in.ts), less who's gone: as a game started on it has them. (`past.people` is only those anybody's met, for what's asked about them.)
+    const by = new Map(past.people.map((p) => [p.id, p]));
+    const inn = approved ? cast.filter((c) => c.there && !by.get(c.id)?.gone) : [];
     const asked = approved ? await asksOf(seasonId, n, past, patchyIn(book)) : [];
-    const people = inn.map((p) => ({ id: p.id, name: p.called, photo: photos.get(p.id) ?? null, team: p.team ?? null }));
+    const people = inn.map((c) => ({ id: c.id, name: calledOf(c), photo: publicMediaSrc(c.photo) || null, team: by.get(c.id)?.team ?? null }));
     const facts: LobbyFacts = {
-      state: approved || episode.state === "later" ? episode.state : "out",
+      state: approved ? episode.state : "out",
+      ready: n === 1 || season.episodes.find((e) => e.n === n - 1)?.state === "played",
       // By its rules: some part of an episode sends somebody home, and our results say who. Never whether one did.
       goes: contextOf(book).results !== false && (book.blocks.segments ?? []).some((s) => s.onTheLine === "goingHome"),
       points: !past.story && momentsFor(book.blocks).some((m) => m.defaultPoints),
@@ -145,7 +157,7 @@ export async function boardOf(seasonId: string, n: number): Promise<Board> {
       asks: asked.length,
       last: season.last !== null && n >= season.last,
     };
-    return { season, episode, facts, people, asked, asks: asked.map((q, i) => ({ id: askId(i), question: q.question, choices: choicesOf(q, cast), points: q.points })) };
+    return { season, episode, facts, people, asked, gone: new Set(past.people.filter((p) => p.gone).map((p) => p.name)), ids: new Map(cast.map((c) => [c.name, c.id])), asks: asked.map((q, i) => ({ id: askId(i), question: q.question, choices: choicesOf(q, cast), points: q.points })) };
   });
 }
 
@@ -171,8 +183,9 @@ export async function resultsOf(seasonId: string, n: number): Promise<BoardResul
   const board = await boardOf(seasonId, n);
   if (board.facts.state !== "played") return null;
   return keep(`results:${seasonId}:${n}`, async () => {
-    const [night, { rows }, state] = await Promise.all([recordNight(seasonId, n), pool.query<{ questions: Asked[] }>("SELECT questions FROM lobby_asks WHERE season_id = $1 AND episode = $2", [seasonId, n]), pointsState(seasonId, n)]);
-    const idOf = new Map([...night.names].map(([id, name]) => [name, id]));
+    const [whole, { rows }, state] = await Promise.all([recordNight(seasonId, n), pool.query<{ questions: Asked[] }>("SELECT questions FROM lobby_asks WHERE season_id = $1 AND episode = $2", [seasonId, n]), pointsState(seasonId, n)]);
+    // (A season that ends its episodes on a murder can have somebody down as gone in two of them: they went in the first, and nobody could pick them in the second.)
+    const night = { ...whole, out: whole.out?.filter((name) => !board.gone.has(name)) ?? null };
     const right: Record<string, string[]> = {};
     (rows[0]?.questions ?? []).forEach((q, i) => {
       const r = rightOf(q, night);
@@ -188,7 +201,7 @@ export async function resultsOf(seasonId: string, n: number): Promise<BoardResul
       const id = state.castaways.find((x) => x.name === c.name)?.seasonCastId;
       if (id) did[id] = c.events.filter(([ep, , pts]) => ep === n && pts !== 0).map(([, key, pts]) => ({ what: words.get(key) ?? key, points: pts }));
     }
-    return { points, out: (night.out ?? []).flatMap((name) => idOf.get(name) ?? []), right, did };
+    return { points, out: (night.out ?? []).flatMap((name) => board.ids.get(name) ?? []), right, did };
   });
 }
 
@@ -208,7 +221,7 @@ async function pointsState(seasonId: string, n: number): Promise<LeagueState> {
   const base = Gallery.BASES.find((b) => b.id === "few")!;
   // A moment only a couch can say happened is worth nothing, as Start a game sets it (start-gallery fitCouchWord): nobody here is one.
   const said = contextOf(await seasonBook(seasonId, n)).moments ?? [];
-  const spec = { ...structuredClone(base.spec), span: { from: n, to: n } } as { score: { points: unknown } };
+  const spec = { ...structuredClone(base.spec), span: { from: n, to: n } } as unknown as { score: { points: unknown } };
   const couchs = said.filter((m) => m.answeredBy === "league").map((m) => [m.id, 0]);
   if (couchs.length) spec.score = { ...spec.score, points: Object.fromEntries(couchs) };
   const s = StateLogic.defaultState() as LeagueState;

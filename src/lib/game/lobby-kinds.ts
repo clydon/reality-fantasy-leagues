@@ -27,8 +27,10 @@ export interface LobbyOn {
 
 /** What there is to know of an episode before anybody watches it. */
 export interface LobbyFacts {
-  /** played: it's out and its results are in. next: it's the next to air, and everything before it is in. out: it's out and its results aren't in. later: too far off to pick for. */
-  state: "played" | "next" | "out" | "later";
+  /** played: it's out and its results are in. next: it's the next to air. out: it's out and its results aren't in. */
+  state: "played" | "next" | "out";
+  /** The one before it has its results in, so who's still in it is known: till then nobody picks for it, since the list would have somebody on it who's gone. */
+  ready: boolean;
   /** Somebody goes home most episodes, by the show's rules. */
   goes: boolean;
   /** The season's moments score points: a season with results has them; one that's just starting, by its rules. */
@@ -69,8 +71,8 @@ const row = (kind: string, group: LobbyGroup, name: string, line: string, needs:
 
 /** Whether one of them can be played on an episode. (Not whether anybody new may come in: one that's next shuts as it airs.) */
 export function fits(kind: LobbyKind, f: LobbyFacts): boolean {
-  if (kind === "watch") return f.state !== "later";
-  if (f.state !== "played" && f.state !== "next") return false;
+  if (kind === "watch") return true;
+  if (f.state === "out" || (f.state === "next" && !f.ready)) return false;
   if (kind === "few") return f.points && f.people >= FEW_LEAST;
   if (kind === "pot") return f.goes && !f.last && f.people > 2;
   return f.asks >= ASKS_LEAST;
@@ -87,7 +89,7 @@ const SOON: [string, LobbyGroup, string][] = [
 
 /** The lobbies on an episode, in order: the show and the crowd first, then its games, then your own rules, and whatever's still to come after all of it. */
 export function lobbiesOn(f: LobbyFacts): LobbyOn[] {
-  const games: LobbyGame[] = ["few", "pot", "see"];
+  const games: LobbyGame[] = ["see", "few", "pot"];
   return [
     ...(fits("watch", f) ? [row("watch", "watch", NAMES.watch, lineOf("watch", f), "name", true)] : []),
     ...games.filter((k) => fits(k, f)).map((k) => row(k, "episode", NAMES[k], lineOf(k, f), "name", true)),

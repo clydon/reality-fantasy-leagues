@@ -1,4 +1,5 @@
 import { isUuid } from "./auth-helpers";
+import { deskSeenThrough } from "./guard";
 import { HttpError } from "./http-error";
 import { pool } from "./pool";
 
@@ -58,8 +59,9 @@ export async function hiddenFor(userId: string, season: string | null, episode: 
 
 export interface LineDown {
   line: string;
-  /** What it said; null: we hadn't kept it. */
+  /** What it said; null: we hadn't kept it, or (`held`) they're still watching that season, and a line's often taken down for what it gives away. */
   said: string | null;
+  held?: true;
   /** "Survivor 51", and the episode it was under. */
   show: string | null;
   episode: number | null;
@@ -70,13 +72,15 @@ export interface LineDown {
   back: string | null;
 }
 /** What's been taken down for everybody in thirty days, the latest first. */
-export async function linesDesk(): Promise<LineDown[]> {
+export async function linesDesk(adminId: string): Promise<LineDown[]> {
   const { rows } = await pool.query(
-    `SELECT d.line, max(d.said) AS said, min(d.at) AS at, count(*)::int AS by, max(d.back_at) AS back, min(d.episode) AS episode, min(s.name || ' ' || COALESCE(ss.called, ss.season_number::text)) AS show
+    `SELECT d.line, min(d.season_id::text) AS season, (SELECT max(e.number) FROM season_episodes e WHERE e.season_id = min(d.season_id::text)::uuid AND e.air_at <= now()) AS aired, max(d.said) AS said, min(d.at) AS at, count(*)::int AS by, max(d.back_at) AS back, min(d.episode) AS episode, min(s.name || ' ' || COALESCE(ss.called, ss.season_number::text)) AS show
        FROM lines_down d LEFT JOIN show_seasons ss ON ss.id = d.season_id LEFT JOIN shows s ON s.id = ss.show_id
       WHERE d.everybody AND d.at > now() - interval '30 days' GROUP BY d.source, d.line ORDER BY min(d.at) DESC LIMIT 100`
   );
-  return rows.map((r) => ({ line: r.line, said: r.said, show: r.show, episode: r.episode, at: r.at.toISOString(), by: r.by, back: r.back?.toISOString() ?? null }));
+  const seen = new Map(await Promise.all([...new Set(rows.flatMap((r) => (r.season ? [r.season as string] : [])))].map(async (id) => [id, await deskSeenThrough(adminId, id)] as const)));
+  const held = (r: (typeof rows)[number]) => !!r.said && !!r.season && (seen.get(r.season) ?? 0) < Math.max(r.aired ?? 0, r.episode ?? 0);
+  return rows.map((r) => ({ line: r.line, said: held(r) ? null : r.said, ...(held(r) ? { held: true as const } : {}), show: r.show, episode: r.episode, at: r.at.toISOString(), by: r.by, back: r.back?.toISOString() ?? null }));
 }
 /** Put back, for good: whoever takes it down from here only hides it from themselves. */
 export async function putBack(adminId: string, line: unknown): Promise<void> {

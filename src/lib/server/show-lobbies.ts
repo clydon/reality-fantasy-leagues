@@ -14,7 +14,7 @@ import { boardOf, keepAsks, resultsOf, seasonNow, type Board, type BoardAsk, typ
 //   frontLobbies  eight across everything there is, for the front page
 //   joinLobby     a seat: the open lobby of its kind, or the next. One a person, however often it's tapped
 //   lobbyOf       a lobby, for somebody with a seat in it
-//   act           pick, start (your picks are as they are), done (you've finished it), leave; and in a watch along, here (it's open)
+//   act           pick, start (your picks are as they are), done (you've finished it), leave; and here, while its watch along's open
 //   myLobbies     the ones you're in
 //
 // WHAT NOBODY'S TOLD. Till you've finished the episode: anybody's picks, how many picked whom, and a word of what happened. Ever, of anybody else: their account's id, what they typed as a name, their photo,
@@ -23,7 +23,7 @@ import { boardOf, keepAsks, resultsOf, seasonNow, type Board, type BoardAsk, typ
 
 // ---------- what's there ----------
 
-/** Somebody in a lobby, as anybody's shown them. */
+/** Somebody in a lobby, as anybody's shown them: a person, or a bot. (A third kind's to come, a seat with somebody's real picks in it from a game elsewhere: another mark beside `bot`, among `lobbies.bots`.) */
 export interface LobbyFace {
   name: string;
   colour: string;
@@ -32,6 +32,8 @@ export interface LobbyFace {
   bot?: true;
 }
 export interface LobbyTile extends LobbyOn {
+  /** The number to say, "5 playing" or "3 watching": whoever's in the one you'd walk into, its bots too, and past ten people, every one of them there is. */
+  count: number;
   /** How many are playing it, in every lobby of its kind on this episode: people, never a bot. */
   playing: number;
   /** The one you'd walk into, with who's in it. A game's alone. */
@@ -39,7 +41,7 @@ export interface LobbyTile extends LobbyOn {
   who: LobbyFace[];
   /** Who they'd be in it (dealtBy): null for somebody we know nothing of. */
   you: LobbyFace | null;
-  /** The watch along's: here now, here before them, how many comments its night had, where that's known, and one of them (none: nothing here can tell which give nothing away). */
+  /** The watch along's, which is one for everybody on the episode whichever lobby they came by: here now, here before them, how many comments its night had, where that's known, and one of them (none: nothing here can tell which give nothing away). */
   watch: { here: number; before: number; comments: number | null; comment: { at: number; text: string } | null } | null;
   /** Its picks close then (ISO): it's still to air. */
   closes: string | null;
@@ -99,9 +101,8 @@ const ROBOTS: LobbyFace[] = [
 ];
 const robot = (name: string): LobbyFace => ROBOTS.find((r) => r.name === name) ?? { ...ROBOTS[0], name };
 
-/** A phone with a watch along open says so every half a minute: one that's missed two isn't there. */
-const HERE_SECS = 75;
-const HERE = `s.season_id = $1 AND s.episode = $2 AND s.kind = 'watch' AND s.here_at > now() - interval '${HERE_SECS} seconds'`;
+/** Everybody on an episode, by whichever of its lobbies: how many there are, and how many have its watch along open. (A phone with it open says so every half a minute: one that's missed two isn't there.) */
+const ON_IT = `SELECT count(DISTINCT user_id)::int AS all, count(DISTINCT user_id) FILTER (WHERE here_at > now() - interval '75 seconds')::int AS here FROM lobby_seats WHERE season_id = $1 AND episode = $2`;
 
 /** Kept ten seconds: a page of strangers is one read. (Nothing in it is anybody's own.) On globalThis, as looks.ts says why: the routes that read it and the one that joins share it. */
 const PAGE_MS = 10_000;
@@ -120,7 +121,7 @@ async function readPage(season: SeasonNow, n: number): Promise<LobbyPage> {
   const on = lobbiesOn(board.facts);
   const [{ rows }, { rows: watching }, { rows: said }] = await Promise.all([
     pool.query<Row>(`${COUNTED} WHERE l.season_id = $1 AND l.episode = $2 ORDER BY l.kind, l.n`, [season.id, n]),
-    pool.query<{ here: number }>(`SELECT count(*)::int AS here FROM lobby_seats s WHERE ${HERE}`, [season.id, n]),
+    pool.query<{ all: number; here: number }>(ON_IT, [season.id, n]),
     // The threads somebody's put on it for everybody (reddit-added.ts), while their comments are kept: Reddit's never asked how many there were.
     pool.query<{ comments: number }>("SELECT count(*)::int AS comments FROM reddit_comments WHERE thread_id IN (SELECT thread_id FROM reddit_picks WHERE key = $1)", [`ep:${season.id}:${n}`]),
   ]);
@@ -141,16 +142,17 @@ async function readPage(season: SeasonNow, n: number): Promise<LobbyPage> {
     const here = watching[0].here;
     return {
       ...x,
+      count: game ? ((playing.get(x.kind) ?? 0) > SEATS ? playing.get(x.kind)! : people + bots) : x.kind === "watch" ? here : 0,
       playing: x.open === true ? (playing.get(x.kind) ?? 0) : 0,
       seats: game ? { people, bots, of: SEATS } : null,
       who: game ? [...faces.filter((f) => f.lobby === l?.id).map(({ name, colour, face }) => ({ name, colour, face })), ...ROBOTS.slice(0, bots)] : [],
       you: null,
-      watch: x.kind === "watch" ? { here, before: Math.max(0, (playing.get("watch") ?? 0) - here), comments: said[0].comments || null, comment: null } : null,
+      watch: x.kind === "watch" ? { here, before: watching[0].all - here, comments: said[0].comments || null, comment: null } : null,
       closes: game && board.episode.state === "next" ? board.episode.airAt : null,
       yours: null,
     };
   });
-  return { season: seasonSaid(season), episodes: season.episodes.filter((e) => e.state !== "later"), opens: season.opens, episode: board.episode, lobbies };
+  return { season: seasonSaid(season), episodes: season.episodes, opens: season.opens, episode: board.episode, lobbies };
 }
 
 /** A season by its id, or by its show's name in an address and its number (none: its latest that's begun). */
@@ -172,7 +174,7 @@ export async function seasonAsked(o: { season?: string | null; show?: string | n
 function episodeAsked(season: SeasonNow, raw: unknown): number {
   const n = raw === null || raw === undefined || raw === "" ? season.opens : Number(raw);
   if (n === null) throw new HttpError(404, "There’s nothing to join on this one yet");
-  if (!Number.isInteger(n) || !season.episodes.some((e) => e.n === n && e.state !== "later")) throw new HttpError(404, "Episode not found");
+  if (!Number.isInteger(n) || !season.episodes.some((e) => e.n === n)) throw new HttpError(404, "Episode not found");
   return n;
 }
 
@@ -193,8 +195,8 @@ export async function lobbyPage(seasonId: string, episode: unknown, userId: stri
     userId ? pool.query<{ kind: string; id: string }>("SELECT kind, lobby_id AS id FROM lobby_seats WHERE user_id = $1 AND season_id = $2 AND episode = $3", [userId, seasonId, n]).then(({ rows }) => new Map(rows.map((r) => [r.kind, r.id]))) : new Map<string, string>(),
   ]);
   if (!me) return page;
-  const as = (l: LobbyTile): LobbyFace | null => (l.open === true && isKind(l.kind) ? { ...dealt(me.colour, new Set(l.who.map((w) => w.name))), face: me.face } : null);
-  return { ...page, lobbies: page.lobbies.map((l) => ({ ...l, you: as(l), yours: mine.get(l.kind) ?? null })) };
+  const youIn = (l: LobbyTile): LobbyFace | null => (l.open === true && isKind(l.kind) ? { ...dealt(me.colour, new Set(l.who.map((w) => w.name))), face: me.face } : null);
+  return { ...page, lobbies: page.lobbies.map((l: LobbyTile) => ({ ...l, you: youIn(l), yours: mine.get(l.kind) ?? null })) };
 }
 
 export interface FrontTile {
@@ -207,7 +209,7 @@ export interface FrontTile {
 
 /**
  * Eight to walk into from the front page, one a show: where people are first, then what airs soonest, then the finished seasons, the latest first. Each show's busiest lobby, and where nobody's in any of them
- * the kinds take turns, so an empty evening still shows what there is to play.
+ * its games take turns, so an empty evening still shows what there is to play. A watch along with nobody watching comes after everything else there is.
  */
 export function frontLobbies(): Promise<FrontTile[]> {
   if (kept.front && Date.now() - kept.front.at < PAGE_MS) return kept.front.value;
@@ -233,7 +235,8 @@ async function readFront(): Promise<FrontTile[]> {
   const latest = (s: SeasonNow) => Math.max(0, ...s.episodes.flatMap((e) => (e.airAt ? [Date.parse(e.airAt)] : [])));
   seasons.sort((a, b) => b.people - a.people || airs(a.s) - airs(b.s) || latest(b.s) - latest(a.s));
   const out: FrontTile[] = [];
-  const turns: LobbyKind[] = ["few", "pot", "see", "watch"];
+  const quiet: FrontTile[] = [];
+  const turns: LobbyKind[] = ["see", "few", "pot"];
   for (const { s } of seasons) {
     if (out.length === FRONT) break;
     const page = await lobbyPage(s.id, null, null).catch(() => null);
@@ -241,10 +244,10 @@ async function readFront(): Promise<FrontTile[]> {
     if (!page || !open.length) continue;
     const at = out.length % turns.length;
     const turn = [...turns.slice(at), ...turns.slice(0, at)].find((k) => open.some((l) => l.kind === k));
-    const lobby = [...open].sort((a, b) => b.playing - a.playing || Number(b.kind === turn) - Number(a.kind === turn))[0];
-    out.push({ season: page.season, episode: page.episode.n, airs: page.episode.state === "next" ? page.episode.airAt : null, lobby });
+    const lobby = [...open].sort((a, b) => b.playing - a.playing || Number(b.kind === turn) - Number(a.kind === turn) || Number(a.kind === "watch") - Number(b.kind === "watch"))[0];
+    (lobby.kind === "watch" && !lobby.watch?.here ? quiet : out).push({ season: page.season, episode: page.episode.n, airs: page.episode.state === "next" ? page.episode.airAt : null, lobby });
   }
-  return out;
+  return [...out, ...quiet].slice(0, FRONT);
 }
 
 // ---------- a seat ----------
@@ -297,6 +300,7 @@ export async function wantOf(body: { season?: unknown; episode?: unknown; kind?:
   const season = await seasonNow(body.season);
   const board = await boardOf(season.id, episodeAsked(season, body.episode));
   if (isGame(body.kind) && (board.facts.state === "out" || shut(board.episode))) throw new HttpError(409, AIRED, { why: "aired" });
+  if (isGame(body.kind) && board.facts.state === "next" && !board.facts.ready) throw new HttpError(409, `Its picks open once Episode ${board.episode.n - 1}’s results are in`, { why: "early" });
   if (!fits(body.kind, board.facts)) throw new HttpError(409, "That one isn’t on this episode", { why: "none" });
   return { board, kind: body.kind };
 }
@@ -329,8 +333,36 @@ export async function joinLobby(userId: string, { board, kind }: { board: Board;
     await db.query("INSERT INTO lobby_seats (lobby_id, user_id, season_id, episode, kind, name, colour, face, was) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)", [lobby, userId, seasonId, n, kind, who.name, who.colour, face, was]);
     return { id: lobby, already: false };
   });
+  if (!seat.already) await fillIn(userId, board, true);
   pages.delete(`${seasonId}:${n}`);
   return as(seat.id, seat.already);
+}
+
+/**
+ * What somebody says of an episode is theirs, whichever lobby they said it in: who goes home is the Elimination pool's whole question and one of What happens next?'s, so what they said in one is there in the
+ * other, to change till they start. Only ever into a place they've left empty. `calls`: with neither said here, their own Call it for the episode, on their couch or by themselves (calls.ts), is it; and nothing
+ * said in a lobby is ever put there, where their couch would see it.
+ */
+async function fillIn(userId: string, board: Board, calls = false): Promise<void> {
+  const at = board.asked.findIndex((q) => q.about?.m === "out" && (q.shape === "who" || q.shape === "few"));
+  const q = at < 0 ? null : board.asks[at];
+  const [seasonId, n] = [board.season.id, board.episode.n];
+  const { rows } = await pool.query<{ lobby_id: string; kind: string; picks: LobbyPicks | null; open: boolean }>(
+    `SELECT s.lobby_id, s.kind, s.picks, s.locked_at IS NULL AND s.done_at IS NULL AND (l.shut_at IS NULL OR l.shut_at > now()) AS open
+       FROM lobby_seats s JOIN lobbies l ON l.id = s.lobby_id WHERE s.user_id = $1 AND s.season_id = $2 AND s.episode = $3 AND s.kind IN ('pot', 'see')`,
+    [userId, seasonId, n]
+  );
+  const saidIn = (r: (typeof rows)[number]) => (r.kind === "pot" ? r.picks?.people?.[0] : q ? r.picks?.answers?.[q.id] : undefined);
+  const empty = rows.filter((r) => r.open && !saidIn(r) && (r.kind === "pot" || q));
+  if (!empty.length) return;
+  let who = rows.map(saidIn).find(Boolean);
+  if (!who && calls) who = (await pool.query<{ answer: string }>("SELECT answer FROM episode_calls WHERE user_id = $1 AND season_id = $2 AND episode = $3 AND question = 'out'", [userId, seasonId, n])).rows[0]?.answer;
+  if (!who || !board.people.some((p) => p.id === who)) return;
+  for (const r of empty) {
+    if (r.kind === "see" && !q!.choices.some((c) => c.key === who)) continue;
+    const picks: LobbyPicks = r.kind === "pot" ? { people: [who] } : { answers: { ...r.picks?.answers, [q!.id]: who } };
+    await pool.query("UPDATE lobby_seats SET picks = $3 WHERE lobby_id = $1 AND user_id = $2 AND picks IS NOT DISTINCT FROM $4::jsonb AND locked_at IS NULL AND done_at IS NULL", [r.lobby_id, userId, JSON.stringify(picks), r.picks && JSON.stringify(r.picks)]);
+  }
 }
 
 /**
@@ -400,7 +432,7 @@ export interface LobbyRead {
   /** Its picks close then (ISO), for everybody; null: yours close as you start. */
   closes: string | null;
   seats: { people: number; bots: number; of: number };
-  you: { seat: string; picks: LobbyPicks | null; /** They can still change. */ open: boolean; started: boolean; done: boolean };
+  you: { seat: string; /** One or more of them can be there already, from another lobby on the episode (fillIn). */ picks: LobbyPicks | null; /** They can still change. */ open: boolean; started: boolean; done: boolean };
   /** What there is to pick: so many people, or (0) an answer to each question. */
   pick: number;
   people: BoardPerson[];
@@ -461,9 +493,11 @@ export async function lobbyOf(userId: string, lobbyId: string): Promise<LobbyRea
   const playing: LobbySeat[] = [...seats.filter((s) => settled(lobby, s, now)).map((s) => ({ id: s.id, picks: s.picks })), ...bots.map((b) => ({ id: b.id, picks: b.picks }))];
   const places = went ? placesOf(kind, playing, went, board.asks, lobby.episode) : [];
   const at = new Map(places.map((p) => [p.id, p]));
+  // (One answer of five, brought in from another lobby, isn't theirs picked yet.)
+  const whole = (picks: LobbyPicks | null) => !!picks && (kind !== "see" || board.asks.every((q) => picks.answers?.[q.id]));
   const whoOf = (seat: string, face: LobbyFace, picks: LobbyPicks | null, isIn: boolean): LobbyWho => {
     const p = at.get(seat);
-    return { seat, ...face, picked: !!picks, in: isIn, ...(went && p && picks ? { picks, points: p.points, place: p.place } : {}) };
+    return { seat, ...face, picked: whole(picks), in: isIn, ...(went && p && picks ? { picks, points: p.points, place: p.place } : {}) };
   };
   const mine = at.get(me.id);
   const worth = new Map(board.asks.map((q) => [q.id, q.points]));
@@ -497,9 +531,8 @@ export async function lobbyOf(userId: string, lobbyId: string): Promise<LobbyRea
 export async function act(userId: string, lobbyId: string, body: { do?: unknown; picks?: unknown }): Promise<LobbyRead | { left: true } | { done: true } | { here: number }> {
   const { lobby, me } = await seatsOf(lobbyId, userId);
   if (body.do === "here") {
-    if (lobby.kind !== "watch") throw new HttpError(400, "That’s a watch along’s to say");
     await pool.query("UPDATE lobby_seats SET here_at = now() WHERE lobby_id = $1 AND user_id = $2", [lobby.id, userId]);
-    const { rows } = await pool.query<{ here: number }>(`SELECT count(*)::int AS here FROM lobby_seats s WHERE ${HERE}`, [lobby.season_id, lobby.episode]);
+    const { rows } = await pool.query<{ here: number }>(ON_IT, [lobby.season_id, lobby.episode]);
     return { here: rows[0].here };
   }
   if (body.do === "leave") {
@@ -524,7 +557,8 @@ export async function act(userId: string, lobbyId: string, body: { do?: unknown;
     return lobbyOf(userId, lobby.id);
   }
   if (body.do !== "pick") throw new HttpError(400, "do: pick, start, done or leave");
-  const picks = readPicks(lobby.kind, body.picks, await boardOf(lobby.season_id, lobby.episode));
+  const board = await boardOf(lobby.season_id, lobby.episode);
+  const picks = readPicks(lobby.kind, body.picks, board);
   if ("problem" in picks) throw new HttpError(400, picks.problem);
   // Held to as it's written: a pick on its way as they started, or as it aired, is too late.
   const { rowCount } = await pool.query(
@@ -532,6 +566,7 @@ export async function act(userId: string, lobbyId: string, body: { do?: unknown;
     [lobby.id, userId, JSON.stringify(picks)]
   );
   if (!rowCount) throw new HttpError(409, lobby.shut_at && lobby.shut_at.getTime() <= Date.now() ? AIRED : "Your picks closed as you started", { why: "closed" });
+  await fillIn(userId, board);
   return lobbyOf(userId, lobby.id);
 }
 
@@ -555,7 +590,7 @@ export async function myLobbies(userId: string): Promise<MyLobby[]> {
     const none = { points: null, place: null, of: null };
     if (!isGame(r.kind)) return { id: r.id, kind: "watch", name: NAMES.watch, season: seasonSaid(await seasonNow(r.season_id)), episode: r.episode, at: "watch", ...none, go: watchHref(r.season_id, r.episode) };
     const l = await lobbyOf(userId, r.id);
-    const at = l.results ? "done" : l.waiting ? "waiting" : l.you.picks || !l.you.open ? "ready" : "pick";
+    const at = l.results ? "done" : l.waiting ? "waiting" : l.who.some((w) => w.you && w.picked) || !l.you.open ? "ready" : "pick";
     return { id: r.id, kind: r.kind, name: l.name, season: l.season, episode: r.episode, at, ...(l.results ? { points: l.results.points, place: l.results.place, of: l.results.of } : none), go: lobbyHref(r.id) };
   };
   // One that can't be read costs that one, not the list.

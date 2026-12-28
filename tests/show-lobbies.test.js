@@ -11,26 +11,26 @@ const S = jiti("../src/lib/game/lobby-score.ts");
 const { guestMay } = jiti("../src/lib/server/guests.ts");
 const { fiveOf } = jiti("../src/lib/game/story-shapes.ts");
 
-const EPISODE = { state: "played", goes: true, points: true, people: 18, asks: 5, last: false };
+const EPISODE = { state: "played", ready: true, goes: true, points: true, people: 18, asks: 5, last: false };
 const open = (f) => K.lobbiesOn({ ...EPISODE, ...f }).filter((l) => l.open === true).map((l) => l.kind);
 
 test("an episode that's out with its results in: the watch along, its three games, and your own rules, everything open before what's to come", () => {
-  assert.deepEqual(open({}), ["watch", "few", "pot", "see", "own"]);
+  assert.deepEqual(open({}), ["watch", "see", "few", "pot", "own"]);
   const all = K.lobbiesOn(EPISODE);
   assert.ok(all.slice(5).length > 0 && all.slice(5).every((l) => l.open === "soon"));
   assert.deepEqual(all.filter((l) => l.needs === "account").map((l) => l.kind), ["own", "pool", "fantasy", "outlast"]);
 });
 test("each by what the show is: nobody goes home, nothing scores, too few left, too little asked, its last night", () => {
-  assert.deepEqual(open({ goes: false }), ["watch", "few", "see", "own"]);
-  assert.deepEqual(open({ points: false }), ["watch", "pot", "see", "own"]);
-  assert.deepEqual(open({ people: 5 }), ["watch", "pot", "see", "own"]);
+  assert.deepEqual(open({ goes: false }), ["watch", "see", "few", "own"]);
+  assert.deepEqual(open({ points: false }), ["watch", "see", "pot", "own"]);
+  assert.deepEqual(open({ people: 5 }), ["watch", "see", "pot", "own"]);
   assert.deepEqual(open({ asks: 2 }), ["watch", "few", "pot", "own"]);
-  assert.deepEqual(open({ last: true }), ["watch", "few", "see", "own"]);
+  assert.deepEqual(open({ last: true }), ["watch", "see", "few", "own"]);
 });
-test("one still to air can be picked for; one that's out with nothing in yet is only for watching; one too far off is nothing at all", () => {
+test("one still to air can be picked for; one that's out with nothing in yet, or still to air before the last one's results are, is only for watching", () => {
   assert.deepEqual(open({ state: "next" }), open({}));
   assert.deepEqual(open({ state: "out" }), ["watch", "own"]);
-  assert.deepEqual(open({ state: "later" }), ["own"]);
+  assert.deepEqual(open({ state: "next", ready: false }), ["watch", "own"]);
 });
 test("no name or line says bots, or players", () => {
   for (const l of K.lobbiesOn(EPISODE)) assert.doesNotMatch(`${l.name} ${l.line}`, /\bbots?\b|\bplayers?\b/i);
