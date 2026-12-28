@@ -31,8 +31,9 @@ import { voteFields, votesSql } from "./vote-records";
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
-export async function everyStat(user: SessionUser, seasonId: string, couchId: string | null): Promise<EveryStat> {
-  const [f, yours] = await Promise.all([seasonFactsFor(user, seasonId, couchId), yourStates(user, seasonId, couchId)]);
+/** `asOf`: as seasonStats has it, for nobody in particular. */
+export async function everyStat(user: SessionUser | null, seasonId: string, couchId: string | null, asOf = 0): Promise<EveryStat> {
+  const [f, yours] = await Promise.all(user ? [seasonFactsFor(user, seasonId, couchId), yourStates(user, seasonId, couchId)] : [seasonFactsFor(null, seasonId, null, asOf), [] as Awaited<ReturnType<typeof yourStates>>]);
   const cast = castStats(f.facts, { seen: f.mark, book: f.book });
   const mark = Number.isFinite(f.mark) ? f.mark : cast.through;
   const at = new Map(cast.cast.map((c, i) => [c.name, i]));

@@ -60,11 +60,15 @@ const seen = (page) =>
     const t = await open({ width, height, motion: "on", ...(ONLY.includes("signed") ? { user: arg("user"), pass: arg("pass") } : {}) });
     const { page } = t;
     page.setDefaultTimeout(12_000);
+    // (A robot isn't counted either, by what its browser calls itself: server/steps.ts.)
+    await (await page.context().newCDPSession(page)).send("Network.setUserAgentOverride", { userAgent: "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36" });
     /** One part of it failing is said, and the rest is still looked at. */
     const part = async (name, run) => ONLY.includes(name) && (await run().catch(async (e) => (await page.screenshot({ path: path.join(OUT, `stopped-${name}.png`) }).catch(() => {}), ok(false, `${at} ${name}: it ran to its end`, `${page.url()} ${e.message.split("\n").slice(0, 3).join(" ")}`))));
     await page.addInitScript(() => {
       // (A browser a program's driving isn't counted, lib/step.ts: this one says it's a person's, so the counting's looked at too.)
       Object.defineProperty(Navigator.prototype, "webdriver", { get: () => false });
+      // Sending a link: they picked somebody, and it went.
+      navigator.share = async () => {};
       window.__cls = 0;
       new PerformanceObserver((l) => l.getEntries().forEach((e) => !e.hadRecentInput && ((window.__cls += e.value), (window.__what = [...(window.__what ?? []), ...e.sources.map((s) => `${e.value.toFixed(3)} ${s.node?.nodeName} ${(s.node?.textContent ?? "").slice(0, 30)} ${Math.round(s.previousRect.y)}>${Math.round(s.currentRect.y)}`)].slice(-6))))).observe({ type: "layout-shift", buffered: true });
     });
@@ -148,6 +152,8 @@ const seen = (page) =>
     const counted = async (want, what) => {
       await page.waitForTimeout(800);
       const v = JSON.parse((await page.evaluate(() => sessionStorage.getItem("gys.visit"))) ?? "{}");
+      // (Written a few seconds at a time.)
+      for (let i = 0; v.id && i < 20 && (await pool.query("SELECT count(DISTINCT step)::int AS n FROM step_visits WHERE visit = $1", [v.id])).rows[0].n < v.said.length; i++) await page.waitForTimeout(500);
       const said = (v.said ?? []).map((x) => x.split(" ")[0]);
       const at_ = want.map((x) => said.indexOf(x));
       const kept_ = v.id ? (await pool.query("SELECT steps FROM (SELECT visit, array_agg(DISTINCT step) AS steps FROM step_visits WHERE visit = $1 GROUP BY 1) x", [v.id])).rows[0]?.steps ?? [] : [];
@@ -193,6 +199,15 @@ const seen = (page) =>
       await page.locator('[data-two-way="stats"]').click();
       await page.waitForTimeout(500);
       await shot("picks-stats");
+      // Who's this? The i on a face in it: their card, as it was before the episode, with the way to pick them.
+      await page.locator("[data-by-numbers] [data-who]").first().click();
+      await page.waitForSelector("[data-card-body], [data-face-card], [role=dialog]");
+      await page.waitForTimeout(1500);
+      await shot("picks-card");
+      const card = await page.locator("[role=dialog]").last().innerText();
+      ok(/Ep(isode)?\s*2/i.test(card) && !/Ep(isode)?\s*(3|4|5|6|7|8|9|1\d)\b/i.test(card), `${at} walk: somebody's card from there, and nothing on it of Episode 3 or after`, card.slice(0, 500));
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(500);
       await page.locator('[data-two-way="faces"]').click();
       await page.locator("[data-back]").click();
       await page.waitForSelector("[data-lobbies]");

@@ -12,6 +12,8 @@ import type { LobbyRead } from "@/lib/server/show-lobbies";
 import { goTo } from "../nav";
 import { Face as Photo } from "../show/parts";
 import { firstSort, StatsTableView, TableChips, TwoWay, type TableSort } from "../stats/stats-table";
+import type { AsOf } from "../face/as-of-face";
+import { Peek } from "../face/peek";
 import { FitName } from "../ui/fit-line";
 import { toast } from "../ui/toast";
 import { LobbyTop, Yellow, type LobbyMe } from "./parts";
@@ -79,6 +81,8 @@ export function Picking({ l, form, me, up }: { l: LobbyRead; form: LobbyForm | n
   // By their names and nothing else: any other order would say something of them.
   const people = useMemo(() => [...l.people].sort((a, b) => a.name.localeCompare(b.name)), [l.people]);
   const episodeSaid = useEpisodeSaid();
+  // (Somebody's card says nothing of the episode they're picking on, whatever they've seen.)
+  const before = useMemo<AsOf>(() => ({ episode: l.episode.n, words: { episode: l.season.words.episode, ep: "Ep" } }), [l.episode.n, l.season.words.episode]);
   /** What's said under somebody's name, if there's anything to say. */
   const under = (id: string): string | null => {
     if (form?.average) return form.average[id] != null ? `${form.average[id]} an ep` : null;
@@ -110,7 +114,7 @@ export function Picking({ l, form, me, up }: { l: LobbyRead; form: LobbyForm | n
         </div>
       )}
       {l.pick && side === "stats" && form?.table ? (
-        <ByNumbers table={form.table} picked={on.people ?? []} full={l.pick > 1 && !left} onPick={person} />
+        <ByNumbers seasonId={l.season.id} asOf={before} table={form.table} picked={on.people ?? []} full={l.pick > 1 && !left} onPick={person} />
       ) : l.pick ? (
         <ul className="mt-3 grid grid-cols-5 gap-x-2 gap-y-2.5 px-4 max-[359px]:grid-cols-4">
           {people.map((p) => {
@@ -147,7 +151,7 @@ export function Picking({ l, form, me, up }: { l: LobbyRead; form: LobbyForm | n
 }
 
 /** Everybody by the numbers, points first: the app's own table (../stats/stats-table.tsx), a tap anywhere on a row picking them. */
-function ByNumbers({ table, picked, full, onPick }: { table: NonNullable<LobbyForm["table"]>; picked: string[]; full: boolean; onPick: (id: string) => void }) {
+function ByNumbers({ seasonId, asOf, table, picked, full, onPick }: { seasonId: string; asOf: AsOf; table: NonNullable<LobbyForm["table"]>; picked: string[]; full: boolean; onPick: (id: string) => void }) {
   const [key, setKey] = useState(table.chips[0].key);
   const [sort, setSort] = useState<TableSort | null>(null);
   const chip = table.chips.find((c) => c.key === key) ?? table.chips[0];
@@ -173,6 +177,7 @@ function ByNumbers({ table, picked, full, onPick }: { table: NonNullable<LobbyFo
           onOpen={(r) => onPick(r.id)}
           pick={{ why: (r) => (full && !picked.includes(r.id) ? "Take one off first" : null), picked: (r) => picked.includes(r.id), onToggle: (r) => onPick(r.id) }}
           sport={false}
+          look={(r) => <Peek at="left-8 size-[30px]" seasonId={seasonId} asOf={asOf} who={{ name: r.name, photo: r.photo }} called={r.short} choose={picked.includes(r.id) ? { label: `Take ${r.short} off`, quiet: true, onChoose: () => onPick(r.id) } : { label: `Pick ${r.short}`, off: full, note: full ? "Take one off first" : undefined, onChoose: () => onPick(r.id) }} />}
           restLabel={(n) => `Nothing counted yet, ${n}`}
         />
       </div>

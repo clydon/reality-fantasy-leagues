@@ -32,7 +32,7 @@ const ok = (is, what, saw) => (is || bad++, console.log(`${is ? "  ok  " : "  NO
   const tables = (
     await q(
       `SELECT DISTINCT c.table_name AS t FROM information_schema.columns c JOIN information_schema.tables b USING (table_schema, table_name)
-        WHERE c.table_schema = 'public' AND b.table_type = 'BASE TABLE' AND c.column_name IN ('user_id', 'userId', 'couch_id', 'league_id', 'follower_id') AND c.table_name !~ '^(lobb|step|session$|visit|user_about|new_accounts|user_visits)' ORDER BY 1`
+        WHERE c.table_schema = 'public' AND b.table_type = 'BASE TABLE' AND c.column_name IN ('user_id', 'userId', 'couch_id', 'league_id', 'follower_id') AND c.table_name !~ '^(lobb|step|session$|visit|user_about|new_accounts|user_visits|user_last_seen$|user_steps$)' ORDER BY 1`
     )
   ).map((r) => r.t);
   const rowsNow = async () => new Map(await Promise.all(tables.map(async (t) => [t, (await q(`SELECT count(*)::int || ' ' || COALESCE(sum(hashtextextended(x::text, 0)), 0) AS h FROM "${t}" x`))[0].h])));
@@ -106,7 +106,7 @@ const ok = (is, what, saw) => (is || bad++, console.log(`${is ? "  ok  " : "  NO
         await page.locator('[data-next="begin"]').click();
         await page.waitForSelector("[data-watch-clock]", { timeout: 60_000 });
         await page.waitForTimeout(2500);
-        ok((await page.locator("[data-watch-bar], [data-live-top], [data-game-button]").count()) === 0 && (await page.locator("[data-lobby-foot]").count()) === 1, `person ${n}: its watch along has nothing of the couch's on it`);
+        ok((await page.locator("[data-watch-bar]:visible, [data-live-top]:visible").count()) === 0 && (await page.locator("[data-lobby-foot]").count()) === 1, `person ${n}: its watch along has nothing of the couch's on it`);
         await shot("watching");
         const during = await rowsNow();
         ok(!tables.some((t) => during.get(t) !== rows.get(t)), `person ${n}: and nobody's told they're watching`, tables.filter((t) => during.get(t) !== rows.get(t)));

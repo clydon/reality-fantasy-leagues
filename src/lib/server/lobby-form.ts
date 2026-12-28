@@ -4,11 +4,13 @@ import type { LobbyGame } from "@/lib/game/lobby-kinds";
 import type { LobbyForm, LobbyScoring, ScoredMoment } from "@/lib/lobbies";
 import { rightOf } from "@/lib/game/story-shapes";
 import { showTable } from "@/lib/stats/show";
+import type { EveryStat } from "@/lib/stats/every";
 import type { TableChip } from "@/lib/stats/table";
 import { seasonBook } from "./calls";
 import { pool } from "./db";
 import { boardOf, keep } from "./lobby-board";
-import { seasonFactsFor } from "./season-stats";
+import { everyStat } from "./every-stat";
+import { seasonFactsFor, seasonStats, type SeasonStats } from "./season-stats";
 import { recordNight } from "./story-record";
 import { stampVoteRecords } from "./vote-records";
 
@@ -121,6 +123,15 @@ export function formOf(seasonId: string, n: number, kind: LobbyGame): Promise<Lo
       table: rows.some((r) => r.stats.points) ? { ...table, rows, chips: [points, ...table.chips] } : null,
     };
   });
+}
+
+/** Everybody's card, for whoever wants to know somebody before they pick them: the app's own reads of a season (season-stats.ts, every-stat.ts) as they'd be with the episode before the last one seen, whoever's
+ *  asking and however far on they are. */
+export const facesOf = (seasonId: string, n: number): Promise<LobbyFaces> =>
+  keep(`faces:${seasonId}:${n}`, async () => ({ stats: await seasonStats(null, seasonId, null, {}, n - 1), every: await everyStat(null, seasonId, null, n - 1) }));
+export interface LobbyFaces {
+  stats: SeasonStats;
+  every: EveryStat;
 }
 
 /** Of the season's episodes so far, how many had what each yes or no question asks. One our results can't tell says nothing. */

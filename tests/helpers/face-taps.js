@@ -108,6 +108,11 @@ function faceTaps(files) {
     return r;
   };
 
+  const handsAnI = (v) => {
+    let r = false;
+    if (v) each(v, (n) => { if (MARK.test(tagOf(n) ?? "")) r = true; });
+    return r;
+  };
   /** A prop, wherever its component is drawn: true if every one of them ends at the card. */
   const viaProp = (prop, param, seen, arg) => {
     // A plain function's own argument (`sheetTonight(…, onFace)`): what it's called with.
@@ -127,6 +132,8 @@ function faceTaps(files) {
     if (seen.has(key)) return true;
     const next = new Set(seen).add(key);
     const passed = drawn(c).flatMap((k) => {
+      // Its tap picks, and whoever draws it hands it the i for each face (`look`: stats-table.tsx).
+      if (handsAnI(attrOf(k.o, "look"))) return [{ k, r: true }];
       const v = attrOf(k.o, prop);
       if (v) return [{ k, r: opens(v, next) }];
       // <Row {...a} />: what `a` holds under that name.

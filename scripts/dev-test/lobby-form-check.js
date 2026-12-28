@@ -16,7 +16,7 @@ const ok = (is, what, saw) => (is || bad++, console.log(`${is ? "  ok  " : "  NO
 (async () => {
   const app = require("./in-process.js").app({ whole: true });
   const { pool } = app.load("src/lib/server/pool.ts");
-  const { formOf } = app.load("src/lib/server/lobby-form.ts");
+  const { formOf, facesOf } = app.load("src/lib/server/lobby-form.ts");
   const { boardOf } = app.load("src/lib/server/lobby-board.ts");
   const q = async (sql, p) => (await pool.query(sql, p)).rows;
   for (const { slug, number, n } of ON) {
@@ -58,6 +58,18 @@ const ok = (is, what, saw) => (is || bad++, console.log(`${is ? "  ok  " : "  NO
     if (process.argv.includes("--show")) console.log(`votes against, from ${pot.from} of ${pot.through}`, JSON.stringify(Object.fromEntries(Object.entries(pot.against ?? {}).map(([x, v]) => [board.people.find((p) => p.id === x)?.name, v]))));
     // (Where votes are kept at all, somebody still in has nearly always had one: "No votes" under everybody was once a name that didn't match.)
     if (pot.against && n > 2) ok(Object.values(pot.against).some((v) => v > 0), `${at}: and somebody's had some`);
+    // Anybody's card, opened from there: nothing on it is of the episode, or of any after it, and it'd say more with the episode in.
+    const [card, next] = [await facesOf(id, n), await facesOf(id, n + 1)];
+    const past = [
+      ...card.every.did.filter((d) => d[0] >= n).map((d) => ["did", ...d]),
+      ...card.every.left.filter((d) => d[0] >= n).map((d) => ["left", ...d]),
+      ...card.every.votes.filter((v) => v.ep >= n).map((v) => ["votes", v.ep]),
+      ...card.every.people.filter((p) => (p.out ?? 0) >= n || p.finish).map((p) => ["out", p.out]),
+      ...card.stats.cast.filter((c) => (c.out ?? 0) >= n || c.finish || (c.perEp ?? []).length > n).map((c) => ["cast", c.out]),
+      ...(card.stats.through >= n || card.every.mark >= n ? [["through", card.stats.through, card.every.mark]] : []),
+    ];
+    ok(!past.length, `${at}: a card opened from there says nothing of it, or of anything after`, past.slice(0, 5));
+    ok(card.every.did.length > 0 && next.every.did.length > card.every.did.length, `${at}: and would, with the episode in it (${card.every.did.length}, then ${next.every.did.length})`);
     const first = await formOf(id, 1, "few");
     ok(!first.average && !first.table && !first.often && first.scoring.most.length > 0, `${slug} ${number}: a season's first has only how it's scored`);
   }

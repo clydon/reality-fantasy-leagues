@@ -123,6 +123,11 @@ test("the check: a face that opens something else is caught, whatever it's calle
   // Its insides kept in a name are still inside it.
   assert.deepEqual(one(`function B(){ const body = <Face src={x} />; return <button onClick={() => pick(1)}>{body}</button>; }`), [null]);
 });
+test("the check: a list somebody else draws can be handed the i, and one that isn't is caught", () => {
+  const list = `function Row({ onOpen, look }){ return <div><button onClick={() => onOpen(1)}><Face src={x} /></button>{look?.(1)}</div>; }`;
+  assert.deepEqual(one(`${list} function B(){ return <Row onOpen={(id) => pick(id)} look={(r) => <Peek who={r} />} />; }`), ["card"]);
+  assert.deepEqual(one(`${list} function B(){ return <Row onOpen={(id) => pick(id)} look={(r) => <b>{r}</b>} />; }`), [null]);
+});
 test("the check: a tap that picks needs the i beside it, not somewhere on the page", () => {
   const pick = `<button onClick={() => pick(1)}><Face src={x} /></button>`;
   assert.deepEqual(one(`function B(){ return <div>${pick}<Peek who={x} /></div>; }`), ["i"]);
