@@ -274,7 +274,8 @@ makes two taps one account. Somebody in the same lobby may take that name in bet
 - `seats`: `{ people, bots, of }`, for the lobby's own page; null where there's no limit (the watch along). `playing`: everybody playing that kind on that episode, all real.
 - `who`: everybody in the one they'd walk into, `{ name, colour, face, bot? }`, people first. Ten at most. `bot` is for the lobby's own page to say, before Join; a count never comes with the word. `face` is a drawing's code for `Avatar`; a bot's draws a robot.
 - `you`: who they'd be in it, the same shape, or null with no `once` and nobody signed in. `yours`: the id of the one they're in already.
-- `watch`, on the watch along alone: `{ here, before, comments, comment }`. `comments` is how many its night had and is nearly always null: we keep an episode's for two days. `comment` is null for now: nothing here can tell which give nothing away.
+- `watch`, on the watch along alone: `{ here, before, comments, comment }`. `comments` is how many Reddit had that night, and `comment` one of them from its first two minutes that gives nothing away,
+  `{ at, text }` (`at`: ms into it, so 70000 is 1:10). Both are looked for as somebody opens the episode's lobbies, after they've been answered: null the first time, there for whoever's next, and `comment` often null.
 
 **A lobby:** `{ id, kind, name, line, n, season, episode, closes, seats, you, pick, people, asks, who, results, waiting }`.
 - `you`: `{ seat, picks, open, started, done, guest }`. `pick`: how many people to pick, or 0 for questions. `people`: `[{ id, name, photo, team }]`, everybody still in it. `asks`: `[{ id, question, choices: [{ key, label, photo, person }], points }]`.
@@ -295,7 +296,7 @@ makes two taps one account. Somebody in the same lobby may take that name in bet
 - Letters work for sixty days. A few wrong ones from one place and it's 429, `why: "wait"`.
 
 **Taking a line down** (`src/lib/server/lines-down.ts`, migration 0547): `POST /api/lobbies/lines` `{ season, episode, line }`, `line` being the comment's id; `{ everybody }` says whether it's off everybody's feed or hidden from them alone (past
-five an episode, or one an admin has put back). Drop it from the phone as they tap. `GET /api/lobbies/lines?season=&episode=` answers `{ hidden: [ids] }`, theirs alone, to leave out. Every read of Reddit's comments leaves out the ones that are
+five an episode, ten from one connection, or one an admin has put back). Drop it from the phone as they tap. `GET /api/lobbies/lines?season=&episode=` answers `{ hidden: [ids] }`, theirs alone, to leave out. Every read of Reddit's comments leaves out the ones that are
 down for everybody, but those reads are shared at the edge, so somebody else can still be sent one for up to five minutes when they open an old episode (20 seconds on a live one). On the desk: Public lobbies, "Taken down".
 
 **A no** is `{ error, why }`, and `error` can be shown as it is. `why`: `aired` (picks have closed), `early` (they open once the last one's results are in), `none` (not on this episode), `closed` (they've started), `ahead` (they're further back on the show: `at`, the episode they're on; `may`, whether asking

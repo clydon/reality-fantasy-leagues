@@ -1,6 +1,8 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { apiRoute } from "@/lib/server/api-route";
+import { lookAtNight } from "@/lib/server/lobby-nights";
+import { redditFor } from "@/lib/server/reddit";
 import { frontLobbies, lobbyPage, myLobbies, seasonAsked } from "@/lib/server/show-lobbies";
 import { requireAuth } from "@/lib/server/auth-helpers";
 
@@ -16,5 +18,8 @@ export const GET = apiRoute(async (req) => {
   if (q.get("front") === "1") return NextResponse.json({ lobbies: await frontLobbies() }, asOf);
   if (q.get("mine") === "1") return NextResponse.json({ lobbies: await myLobbies((await requireAuth(req)).id) }, asOf);
   const [seasonId, session] = await Promise.all([seasonAsked({ season: q.get("season"), show: q.get("show"), number: q.get("number") }), auth.api.getSession({ headers: req.headers }).catch(() => null)]);
-  return NextResponse.json(await lobbyPage(seasonId, q.get("episode"), session?.user.id ?? null, q.get("once")), asOf);
+  const page = await lobbyPage(seasonId, q.get("episode"), session?.user.id ?? null, q.get("once"));
+  // How many comments its night had, for whoever's next (lobby-nights.ts): looked for now somebody's opened it, once they've been answered.
+  after(() => lookAtNight(seasonId, page.episode.n, page.episode.airAt, redditFor(req)));
+  return NextResponse.json(page, asOf);
 });

@@ -1,6 +1,6 @@
 // Dev-only: a show's public lobbies, walked into and played to the end by phones with no account, through the app's own routes with no server and no browser (docs/PLAN-lobbies.md; src/lib/server/show-lobbies.ts).
 //
-//   node scripts/dev-test/lobby-play.js [--play=survivor:48:3,the-challenge:40:6,the-traitors-2:3:5,hell-s-kitchen:25:3] [--only=play,private,seats,guest,others,story,share,keep,friends,live,lines] [--show] [--keep]
+//   node scripts/dev-test/lobby-play.js [--play=survivor:48:3,the-challenge:40:6,the-traitors-2:3:5,hell-s-kitchen:25:3] [--only=play,private,seats,guest,others,story,share,keep,friends,live,night,lines] [--show] [--keep]
 //
 //   play      on each finished episode, every game on it: three phones join, pick, start and finish. What each got is held against THE SAME PICKS IN A REAL GAME made at Start a game and revealed (Pick 3 and
 //             the Elimination pool), or against who the results say it was (What happens next?). A kind isn't open until this passes on three shows
@@ -14,6 +14,7 @@
 //   friends   a private one: made and walked into by four letters with no account, by the names they give; no bots, in none of the public counts; twenty-five and no more; somebody taken out, and the letters new
 //   live      an episode still to air: shut as it airs, and nothing said of how it went till it's in
 //
+//   night     how many comments an episode's night had, and one: asked of a stand-in Reddit as somebody opens it, after they're answered, once in two days, and never by the front page
 //   lines     one of Reddit's lines taken down: off everybody's feed with one tap, five an episode from one person, only theirs past that; put back from the desk, it stays
 //
 // Needs .env.local's database to be one on this PC, with migrations 0546 and 0547 and at least one site admin (a copy of the real one: AUTH_DATABASE_URL=... node ...). It makes its own people (zt_lob_*) and whoever walks in,
@@ -26,7 +27,7 @@ process.env.ARRIVALS_GROW_MS = "50";
 const crypto = require("crypto");
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);
 const has = (k) => process.argv.includes(`--${k}`);
-const only = arg("only", "play,private,seats,guest,others,story,share,keep,friends,live,lines").split(",");
+const only = arg("only", "play,private,seats,guest,others,story,share,keep,friends,live,night,lines").split(",");
 const EPISODES = arg("play", "survivor:48:3,the-challenge:40:6,the-traitors-2:3:5,hell-s-kitchen:25:3").split(",").map((x) => ((p) => ({ slug: p[0], number: p[1], n: Number(p[2]) }))(x.split(":")));
 const log = console.log;
 console.log = (...a) => (/^\[/.test(String(a[0])) ? undefined : log(...a));
@@ -52,17 +53,20 @@ const cents = (n) => Math.round(n * 100) / 100;
     await q("DELETE FROM lobby_asks WHERE made_at >= $1", [t0]);
     await q("DELETE FROM lines_down WHERE at >= $1", [t0]);
     await q("DELETE FROM lobby_says WHERE said_at >= $1", [t0]);
-    await q("DELETE FROM reddit_threads WHERE id = 'ztlines'");
+    await q("DELETE FROM reddit_threads WHERE id IN ('ztlines', 'ztnight')");
+    await q("DELETE FROM lobby_nights WHERE looked_at >= $1 OR line->>'text' LIKE 'That boat%'", [t0]);
     await q(`DELETE FROM "user" WHERE id LIKE 'zt\\_lob\\_%' OR id IN (SELECT user_id FROM new_accounts WHERE way = 'lobby' AND made_at >= $1)`, [t0]);
     await q("DELETE FROM push_subscriptions WHERE endpoint LIKE 'https://push.zt.invalid/%'");
   };
 
   let phones = 0;
+  let reddit = "http://127.0.0.1:59999";
   /** A phone nobody's signed in on, somewhere of its own: `ask(method, path, body)`; it keeps the cookies it's given. */
   const phone = (at) => {
     const p = { cookie: "", once: crypto.randomBytes(18).toString("hex"), from: at ?? `10.9.${Math.floor(++phones / 250)}.${phones % 250}` };
     p.ask = async (method, path, body) => {
-      const r = await app.ask(method, path, body, { "x-forwarded-for": p.from, ...(p.cookie ? { cookie: p.cookie } : {}) });
+      // (Nobody's real Reddit: a stand-in nobody's behind, or the check's own.)
+      const r = await app.ask(method, path, body, { "x-gys-reddit": reddit, "x-forwarded-for": p.from, ...(p.cookie ? { cookie: p.cookie } : {}) });
       const set = r.headers.getSetCookie().map((c) => c.split(";")[0]);
       if (set.length) p.cookie = set.join("; ");
       return r;
@@ -641,6 +645,55 @@ const cents = (n) => Math.round(n * 100) / 100;
       }
     }
 
+    // ---------- its night ----------
+    if (only.includes("night")) {
+      const [show] = await q("SELECT s.id, s.subreddit, s.name FROM shows s JOIN show_seasons ss ON ss.show_id = s.id WHERE ss.id = $1", [S1]);
+      const n = first.n;
+      const air = Date.parse((await phone().ask("GET", `/api/lobbies?season=${S1}&episode=${n}`)).json.episode.airAt);
+      const someone = (await q("SELECT name FROM season_cast WHERE season_id = $1 LIMIT 1", [S1]))[0].name.split(" ")[0];
+      const said = [[20, 80, `${someone} looks so happy`], [40, 9, "This music is so good"], [70, 31, "That boat looks tiny!"], [90, 60, "I hope he wins this"], [400, 500, "Why is it so dark, lol"]];
+      const fake = await require("./fake-reddit").start({
+        threads: [{ sub: "ztlobby", id: "ztnight", title: `${show.name} ${first.number} | E${n} | Live Discussion`, created: air - 600_000, comments: 1204 }],
+        comments: { ztnight: said.map(([s, score, body], i) => ({ id: `c${i}`, at: air + s * 1000, score, body })) },
+      });
+      try {
+        await q("UPDATE shows SET subreddit = 'ztlobby' WHERE id = $1", [show.id]);
+        await q("DELETE FROM lobby_nights WHERE season_id = $1 AND episode = $2", [S1, n]);
+        const open = async () => {
+          forgetPages();
+          const r = (await phone().ask("GET", `/api/lobbies?season=${S1}&episode=${n}`)).json.lobbies[0].watch;
+          await app.settled(1200);
+          return r;
+        };
+        reddit = fake.url;
+        forgetPages();
+        await phone().ask("GET", "/api/lobbies?front=1");
+        await app.settled(300);
+        say(!fake.asked.length, "the front page asks Reddit for nothing", fake.asked);
+        const before = await open();
+        const asks = fake.asked.length;
+        const after = await open();
+        say(before.comments === null && after.comments === 1204, "somebody opens it, and the next to has how many comments its night had", [before, after]);
+        say(after.comment?.text === "That boat looks tiny!" && after.comment.at === 70_000, "and the most upvoted of its first two minutes that names nobody and says nothing", after.comment);
+        say(asks > 0 && fake.asked.length === asks, "asked once, whoever opens it after", [asks, fake.asked.length]);
+        const p = phone();
+        await p.join(S1, n, "watch");
+        const id = (await q("SELECT line->>'id' AS id FROM lobby_nights WHERE season_id = $1 AND episode = $2", [S1, n]))[0].id;
+        await p.ask("POST", "/api/lobbies/lines", { season: S1, episode: n, line: id });
+        const taken = await open();
+        say(taken.comment === null && taken.comments === 1204, "taken down, it's off the tile too", taken);
+        await q("DELETE FROM lines_down WHERE line = $1", [id]);
+        await q("UPDATE lobby_nights SET line_at = now() - interval '3 days' WHERE season_id = $1 AND episode = $2", [S1, n]);
+        await app.load("src/lib/server/lobby-nights.ts").forgetLines();
+        const kept = (await q("SELECT comments, line FROM lobby_nights WHERE season_id = $1 AND episode = $2", [S1, n]))[0];
+        say(kept.comments === 1204 && kept.line === null, "two days on the number's kept, and nobody's words", kept);
+      } finally {
+        reddit = "http://127.0.0.1:59999";
+        await q("UPDATE shows SET subreddit = $2 WHERE id = $1", [show.id, show.subreddit]);
+        await fake.close();
+      }
+    }
+
     // ---------- a line taken down ----------
     if (only.includes("lines")) {
       const { windowComments, likedComments } = app.load("src/lib/server/reddit.ts");
@@ -661,6 +714,14 @@ const cents = (n) => Math.round(n * 100) / 100;
       for (const i of [2, 3, 4, 5]) await down(`ztl${i}`);
       const six = await down("ztl6");
       say(six.json.everybody === false && (await feed()).join() === "ztl6,ztl7,ztl8", "five an episode go for everybody; the sixth only for them", [six.json, await feed()]);
+      // Two more on the same connection: ten from there, and then only theirs.
+      await q("INSERT INTO reddit_comments (thread_id, id, at, score, body, url) SELECT 'ztlines', 'ztm' || i, now() - interval '3 hours', 10, 'zt', '' FROM generate_series(1, 9) i");
+      const more = [];
+      for (const [k, x] of [phone(p.from), phone(p.from)].entries()) {
+        await x.join(S1, n, "watch");
+        for (let i = 1; i <= 4; i++) more.push((await x.ask("POST", "/api/lobbies/lines", { season: S1, episode: n, line: `ztm${k * 4 + i}` })).json.everybody);
+      }
+      say(more.join() === "true,true,true,true,true,false,false,false", "ten an episode from one connection, however many are on it", more);
       const hidden = (await p.ask("GET", `/api/lobbies/lines?season=${S1}&episode=${n}`)).json.hidden;
       say(hidden.join() === "ztl6", "which their own phone's told of", hidden);
       const admin = await signedIn((await q(`SELECT id FROM "user" WHERE role = 'admin' AND banned IS NOT TRUE LIMIT 1`))[0].id);

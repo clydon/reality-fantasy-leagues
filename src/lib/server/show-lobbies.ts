@@ -10,6 +10,7 @@ import { isUuid } from "./auth-helpers";
 import { HttpError, pool, tx } from "./db";
 import { seenHere } from "./follows";
 import { isGuest } from "./guests";
+import { nightSaid } from "./lobby-nights";
 import { Door, newLobbyLetters } from "./letters-gate";
 import { asksCame, boardOf, forgetAsks, keep, keepAsks, resultsOf, seasonNow, type AskBy, type Board, type BoardAsk, type BoardPerson, type Did, type LobbyEpisode, type SeasonNow } from "./lobby-board";
 import { PERSON_NAME_SQL } from "./person-name";
@@ -50,7 +51,7 @@ export interface LobbyTile extends LobbyOn {
   who: LobbyFace[];
   /** Who they'd be in it (dealtBy): null for somebody we know nothing of. */
   you: LobbyFace | null;
-  /** The watch along's, which is one for everybody on the episode whichever lobby they came by: here now, here before them, how many comments its night had, where that's known, and one of them (none: nothing here can tell which give nothing away). */
+  /** The watch along's, which is one for everybody on the episode whichever lobby they came by: here now, here before them, how many comments its night had, where that's known, and one of them that gives nothing away (lobby-nights.ts). */
   watch: { here: number; before: number; comments: number | null; comment: { at: number; text: string } | null } | null;
   /** Its picks close then (ISO): it's still to air. */
   closes: string | null;
@@ -131,11 +132,10 @@ export function forgetPages(): void {
 async function readPage(season: SeasonNow, n: number): Promise<LobbyPage> {
   const board = await boardOf(season.id, n);
   const on = lobbiesOn(board.facts);
-  const [{ rows }, { rows: watching }, { rows: said }] = await Promise.all([
+  const [{ rows }, { rows: watching }, said] = await Promise.all([
     pool.query<Row>(`${COUNTED} WHERE l.season_id = $1 AND l.episode = $2 AND NOT l.private ORDER BY l.kind, l.n`, [season.id, n]),
     pool.query<{ all: number; here: number }>(ON_IT, [season.id, n]),
-    // The threads somebody's put on it for everybody (reddit-added.ts), while their comments are kept: Reddit's never asked how many there were.
-    pool.query<{ comments: number }>("SELECT count(*)::int AS comments FROM reddit_comments WHERE thread_id IN (SELECT thread_id FROM reddit_picks WHERE key = $1)", [`ep:${season.id}:${n}`]),
+    nightSaid(season.id, n),
   ]);
   const openOne = new Map<string, Row>();
   const playing = new Map<string, number>();
@@ -159,7 +159,7 @@ async function readPage(season: SeasonNow, n: number): Promise<LobbyPage> {
       seats: game ? { people, bots, of: SEATS } : null,
       who: game ? [...faces.filter((f) => f.lobby === l?.id).map(({ name, colour, face }) => ({ name, colour, face })), ...ROBOTS.slice(0, bots)] : [],
       you: null,
-      watch: x.kind === "watch" ? { here, before: watching[0].all - here, comments: said[0].comments || null, comment: null } : null,
+      watch: x.kind === "watch" ? { here, before: watching[0].all - here, ...said } : null,
       closes: game && board.episode.state === "next" ? board.episode.airAt : null,
       yours: null,
     };

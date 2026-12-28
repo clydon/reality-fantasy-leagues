@@ -121,6 +121,7 @@ const NOT_KEPT = {
     preview_week_shares: "the week's allowance",
     user_about: "roughly where somebody is and what they're on, for the site's admins: said again at their next visit, and /privacy says it's in no backup (0542)",
     visit_about: "the same of each visit, thirty days at most (0542)",
+    lobby_nights: "how many comments an episode's night had, for a tile (0550): looked for again the next time somebody opens it",
     letters_sent: "how many emails went out in a day, for that day's limit (0540)",
     new_accounts: "that the admins were told of an account as it was made: a restored database tells nobody of anybody again (0541). Whoever had only walked into a public lobby is then an account like any other",
     watch_sessions: "a watch along's clock, true for a minute (decided: docs/PLAN-new-design.md step 13; what was said in it is chat_messages, kept)",
