@@ -59,6 +59,9 @@ const seen = (page) =>
     const at = `${width}x${height}`;
     const t = await open({ width, height, motion: "on", ...(ONLY.includes("signed") ? { user: arg("user"), pass: arg("pass") } : {}) });
     const { page } = t;
+    // What's asked for and refused while they're nobody: a page that asks who somebody is only of somebody. (Once they've joined one they have an account.)
+    const refused = [];
+    page.on("response", (r) => r.status() === 401 && refused.push(new URL(r.url()).pathname));
     page.setDefaultTimeout(12_000);
     // (A robot isn't counted either, by what its browser calls itself: server/steps.ts.)
     await (await page.context().newCDPSession(page)).send("Network.setUserAgentOverride", { userAgent: "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36" });
@@ -189,6 +192,7 @@ const seen = (page) =>
       ok((await page.locator("[data-moment]").count()) > 6, `${at} walk: all scoring, in the app's own bars`);
       await page.keyboard.press("Escape");
       await page.waitForTimeout(500);
+      ok(!refused.length, `${at} walk: nothing's been asked for that a stranger's refused`, refused);
       await page.locator('[data-next="join"]').click();
       await page.waitForSelector("[data-picking]", { timeout: 60_000 });
       const within = page.url();
