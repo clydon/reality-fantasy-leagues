@@ -1239,6 +1239,11 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **December 28 1:03 PM ET, on the user's word ("Yes but not to the privacy page", then "drop whatever we need from the privacy page to match our apps goals"; `0331f5b17`, branch `release-561`, migration 0551, which only adds; the Worker first, `0dba5e73`): release 5.58, a football room's night can be kept with nothing of who, switched off.** 6,030 of 6,035 tests, five skipped. Way back: rollback.sh to 5.57 (the column can stay), and the Worker's last version.
+  - **To turn on, from December 29, 1 PM ET** (a page left open from before can't say "leave me out"): `KEEP_NIGHTS` to "yes" in `rooms/wrangler.jsonc`, and the Worker again (RELEASE-ROOMS.md). It costs the free day one request and one row a night; the desk keeps 500 nights, 7 KB for a hundred people.
+  - **In Settings:** "Let my picks fill seats in public games. Never your name.", on. Nothing reads it yet but the rooms.
+  - **/privacy** says a room deletes names, avatars and messages (it said answers too), that information is used to improve the service, and that we email about an account and when asked.
+
 - **December 28 11:52 AM ET, on the user's word ("I agree with your recs for the sports cards. Do it."; `995b4e7b4`, branch `release-560`, no migration; the rooms' Worker first, `3cec88ad`): release 5.57, a team is its letters everywhere, with the sport's mark on the split.** 6,016 of 6,021 tests, five skipped. The live pages answer in 90 ms to a second, no error on them. Way back: rollback.sh to 5.56, and the Worker's last version for the old link pictures (either works with either).
   - **What it asks of this machine:** nothing. A team's second colour comes with what ESPN already sends; a week of the NFL is 48 KB more to draw on the phone, nothing more to fetch. The party's code is 243 KB, from 230.
   - **Still to do:** the phones drawn on the front page and the party's are pictures of the app from before it (`scripts/front/screens.js`), and go with the new front page.
