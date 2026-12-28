@@ -73,10 +73,14 @@ The rule in the user's words, "supports a blind draft and doesn't depend on a li
 | Lobby | What you do | The kind it is | Why it's here |
 |---|---|---|---|
 | **What happens next?** | Five yes or no guesses | `see` | **First** (the user, 2026-12-28). The only one that fits any show, Below Deck and a story included |
-| **Pick 3** | Pick any three. Most fantasy points wins | `few`, three | The easiest to explain, and every scene matters after it. Only where the season has points |
+| **Fantasy Pick 3** | Pick any three. Most fantasy points wins | `few`, three | The easiest to explain, and every scene matters after it. Only where the season has points |
 | **Elimination pool** | Guess who goes home. Everybody right splits the pot | `pot` | One tap. Going against the crowd pays, so strangers make it better |
 | **Betting pool** | 500 chips on tonight | `bank` or `props` | For whoever wants more to do |
 | **Trivia** | A quiz on the episode before | `trivia` | Scores on the spot, so it's something to do while a lobby fills |
+
+**Picking with something to go on** (the user, 2026-12-28: "It should say something like Pick 3 Fantasy Points. Also somewhere show the scoring ... Would be useful to use the stats we have. Remember for signed in users they can make informative picks because they have stat
+access."): the lobby shows three or four of the season's ways to score, and **All scoring** opens the app's own table; as you pick, each face has their points an episode so far, and **Faces / Stats** turns the faces into the app's own table of the cast, to pick from
+as well. The Elimination pool has votes against them so far, What happens next? how often a thing has happened ("4 of 7 episodes"). **The same for everybody in the lobby, account or not,** or it isn't a fair one; and only as far as the episode before.
 
 **Longer** (a free account): **Survival pool** (who stays, one tap an episode, the longest run wins), **Fantasy league** (anybody can have anybody), **Outlast** (pick three, the longer they last the better) and, from an episode 1,
 **Season guesses**.
