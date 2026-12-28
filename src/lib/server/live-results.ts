@@ -64,7 +64,7 @@ interface TapRow {
   mode: "stream" | "live";
   confirmed_at: Date;
   taken_back_at: Date | null;
-  name: string;
+  name: string | null;
 }
 
 // The parameters every query here shares: $1 season, $2 episode, $3 couch (null: on your own), $4 you, $5 your together session.
@@ -166,14 +166,15 @@ export async function couchResults(
             t.user_id, t.runtime_ms, t.mode, t.confirmed_at, t.taken_back_at, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name
        FROM live_results r
        JOIN live_result_taps t ON t.result_id = r.id
-       JOIN "user" u ON u.id = t.user_id
+       -- (A tap of somebody who's deleted their account counts as it did, with no name to it: gone.ts.)
+       LEFT JOIN "user" u ON u.id = t.user_id
       WHERE ${ON_EPISODE} AND (($6::boolean AND $3::uuid IS NOT NULL) OR ${TAP_SEEN})`,
     [seasonId, n, couchId, me, opts.session ?? null, !!opts.all]
   );
   const byId = new Map<string, LiveResult>();
   const names = new Map<string, string>();
   for (const r of rows) {
-    names.set(r.user_id, r.name);
+    if (r.name) names.set(r.user_id, r.name);
     const res = byId.get(r.id) ?? {
       id: r.id, entry: r.entry, kind: r.kind, moment: r.moment, method: r.method, people: r.people, segment: r.segment, slot: r.slot, units: r.units,
       group: r.group_name, on: r.on_people, onMoment: r.on_moment, member: r.member, votes: r.votes, taps: [],

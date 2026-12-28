@@ -71,6 +71,18 @@ function forgetKept() {
   }
 }
 
+/** Once your account's deleted (settings/delete-account.tsx): everything this phone kept goes, whoever it was for, and its notifications. The page is still up, to say it's done; its server has signed it out. */
+export async function forgetAll() {
+  forgetKept();
+  await phoneOff();
+  try {
+    localStorage.clear();
+    sessionStorage.clear();
+  } catch {
+    // storage off: nothing kept
+  }
+}
+
 /** logOut, landing somewhere else: the new design's front door is /welcome (docs/PLAN-new-design.md step 9 part 2). */
 export async function logOutTo(to: string) {
   forgetKept();

@@ -865,8 +865,8 @@ function seatsOf(p: DeskPerson) {
   return {
     all,
     only,
-    stays: rest.filter((g) => g.drafted),
-    goes: rest.filter((g) => !g.drafted),
+    stays: rest.filter((g) => g.stays),
+    goes: rest.filter((g) => !g.stays),
     // The games they run alone that someone else could take (Hand them on).
     runs: all.filter((g) => g.alone && g.others > 0),
   };
@@ -925,8 +925,8 @@ function DeleteSheet({
   if (goes.length)
     lines.push(
       goes.length === 1
-        ? `Their seat in ${goes[0].name} goes, as when someone leaves: it hasn't drafted, or has no draft.`
-        : `Their seats in ${goes.length} games go, as when someone leaves: those haven't drafted, or have no draft.`
+        ? `Their seat in ${goes[0].name} goes: they haven't played in it yet.`
+        : `Their seats in ${goes.length} games go: they haven't played in them yet.`
     );
   if (only.length)
     lines.push(

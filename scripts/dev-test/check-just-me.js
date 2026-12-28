@@ -3,7 +3,7 @@
 // one-room-shape.md). Sam's phone is the app's own page in a browser (page-here.js: no server, no build), on a recorded game played as if it's on
 // (sport-live-fixture.js) and on an episode; Riley, on the same couch, asks every address the app answers (every-door.js) and each answer is searched for Sam.
 // Asked before Sam does anything too, since a couch says his name in plenty of places: what's looked for is any more of him than there was. And Casey, who runs
-// the site and could be on the couch as well, looks at the desk's list of who's been here: it says "A game", or "An episode", and no more.
+// the site and could be on the couch as well, looks at the desk's list of who's been here: there's nothing of it, not even that he's watching.
 //
 //   before    Sam's said I'm in for a game that hasn't started. He opens its watch along: Riley's told (so the search can see him), then he turns the couch off,
 //             and it's as if he'd never said so; still off as the game kicks off
@@ -431,7 +431,7 @@ const WORDS = Object.values(SAID).join("|");
       check(now.here === "" && now.league === "" && !/Sam/.test(now.home) && heard.json?.just > 0, "his laptop, still open on it with the couch: not by that either, and it hears it's just him", { now, heard: heard.json });
 
       const list = await listed("sam");
-      check(list.on === "A game" && list.lines.includes("A game") && !list.lines.some((t) => /matchup/i.test(t)), "the admin's list: A game, and nothing of which, nor the page he chose it on", list);
+      check(!/game|matchup/i.test(list.on ?? "") && !list.lines.some((t) => /matchup|^A game$/i.test(t)), "the admin's list: nothing of it, nor the page he chose it on", list);
 
       // Left, and opened again by its page.
       await sam.p.goto(`${BASE}/games`, { waitUntil: "domcontentloaded" });
@@ -543,7 +543,7 @@ const WORDS = Object.values(SAID).join("|");
       await nothing(was, "sam", "an episode, and a line on it");
       check((await him.p.locator("[data-wa-chip]").count()) > 0, "his own games are still there");
       let list = await listed("sam");
-      check(list.on === "An episode" && !list.lines.some((t) => /Episode 4|watch along on/.test(t)), "the admin's list: An episode, and nothing of which", list);
+      check(!/episode/i.test(list.on ?? "") && !list.lines.some((t) => /Episode 4|watch along on|^An episode$/.test(t)), "the admin's list: nothing of it", list);
       await him.couch("on");
       await wait(4000);
       check((await nowOn()) === "Sam", "the couch on: on it now", await nowOn());

@@ -81,7 +81,8 @@ const key = (n: number, id: string) => `${n}|${id}`;
 export async function standsOf(db: Db, c: OwnCopy, episode: number | null = null): Promise<{ at: (n: number, id: string) => OwnStands; episodes: number[] }> {
   const { rows: said } = await db.query(
     `SELECT a.episode_number AS n, a.moment_id, a.user_id, a.picks, a.updated_at,
-            EXISTS (SELECT 1 FROM league_memberships m JOIN leagues l ON l.id = m.league_id WHERE l.rulebook_id = $4 AND m.user_id = a.user_id AND m.role IN ('commissioner', 'admin')) AS runs
+            -- (ran: they ran it as their account was deleted, and what they'd said goes on settling it: gone.ts.)
+            a.ran OR EXISTS (SELECT 1 FROM league_memberships m JOIN leagues l ON l.id = m.league_id WHERE l.rulebook_id = $4 AND m.user_id = a.user_id AND m.role IN ('commissioner', 'admin')) AS runs
        FROM couch_answers a WHERE a.couch_id = $1 AND a.season_id = $2 AND ($3::int IS NULL OR a.episode_number = $3)`,
     [c.couchId, c.seasonId, episode, c.copyId]
   );

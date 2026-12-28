@@ -1,7 +1,7 @@
 import { createEmailVerificationToken } from "better-auth/api";
 import { auth, sendConfirmLetter } from "@/lib/auth";
 import { isEmail } from "@/lib/email-slip";
-import { isPlaceholderEmail, realEmail } from "@/lib/no-email";
+import { isPlaceholderEmail, placeholderEmail, realEmail } from "@/lib/no-email";
 import { isImpersonating, type Session } from "./auth-helpers";
 import { HttpError, pool } from "./db";
 import { Made, whence } from "./letters-gate";
@@ -58,6 +58,16 @@ function mayWrite(id: string) {
   letters.one(id);
 }
 
+/** Whether that's their password: ten tries in an hour, whatever it's asked for (their email, their account's end). */
+export async function theirPassword(req: Request, id: string, password: unknown): Promise<void> {
+  if (typeof password !== "string" || !password) throw new HttpError(403, "Your password first.", { why: "password" });
+  if (!tries.may(id)) throw new HttpError(429, "That’s a few tries. Try again in an hour.");
+  await auth.api.verifyPassword({ body: { password }, headers: req.headers }).catch(() => {
+    tries.one(id);
+    throw new HttpError(403, "That isn’t your password.", { why: "password" });
+  });
+}
+
 /** Another email. A confirmed one is what gets somebody back in, so with one of those to lose they say their password first (`why: "password"`); one that was never confirmed is put right with nothing asked. */
 export async function changeEmail(req: Request, session: Session, raw: unknown, password: unknown): Promise<{ email: string; sent: boolean }> {
   if (isImpersonating(session)) throw new HttpError(403, "Acting as them: change it on the desk, under Name and email");
@@ -66,14 +76,7 @@ export async function changeEmail(req: Request, session: Session, raw: unknown, 
   if (!isEmail(email) || email.length > 254 || isPlaceholderEmail(email)) throw new HttpError(400, "That email doesn’t look right.");
   const is = await mine(id);
   if (email === is.email.toLowerCase()) return is.confirmed ? { email, sent: false } : { ...(await sendAgain(req, session)), sent: true };
-  if (is.confirmed && realEmail(is.email) && is.password) {
-    if (typeof password !== "string" || !password) throw new HttpError(403, "Your password first.", { why: "password" });
-    if (!tries.may(id)) throw new HttpError(429, "That’s a few tries. Try again in an hour.");
-    await auth.api.verifyPassword({ body: { password }, headers: req.headers }).catch(() => {
-      tries.one(id);
-      throw new HttpError(403, "That isn’t your password.", { why: "password" });
-    });
-  }
+  if (is.confirmed && realEmail(is.email) && is.password) await theirPassword(req, id, password);
   // (What making an account says of one, too.)
   const has = () => new HttpError(409, "There’s another account with that email.");
   if ((await pool.query(`SELECT 1 FROM "user" WHERE lower(email) = $1 AND id <> $2`, [email, id])).rowCount) throw has();
@@ -84,4 +87,17 @@ export async function changeEmail(req: Request, session: Session, raw: unknown, 
   // A link to a new password that went to the one before: that may be somebody else's inbox.
   await pool.query(`DELETE FROM verification WHERE identifier LIKE 'reset-password:%' AND value = $1`, [id]);
   return { email, sent: !(await send(req, { id, name }, email)) };
+}
+
+/** Off the account, with nothing in its place: their password first, since it's how they'd get back in without it. One who has none (Google, or a name alone) makes one up before. */
+export async function removeEmail(req: Request, session: Session, password: unknown): Promise<void> {
+  if (isImpersonating(session)) throw new HttpError(403, "Acting as them: their email is theirs to remove");
+  const { id, name } = session.user;
+  const is = await mine(id);
+  if (!realEmail(is.email)) throw new HttpError(409, "There’s no email on your account.");
+  if (!is.password) throw new HttpError(409, "Choose a password first, so you can still sign in.");
+  await theirPassword(req, id, password);
+  // (Nothing to confirm, so it's as one made with a username alone: auth.ts.)
+  await pool.query(`UPDATE "user" SET email = $2, "emailVerified" = true, "updatedAt" = now() WHERE id = $1`, [id, placeholderEmail(((session.user as { username?: string | null }).username || name).replace(/\s+/g, ""))]);
+  await pool.query(`DELETE FROM verification WHERE (identifier LIKE 'reset-password:%' AND value = $1) OR lower(identifier) = $2`, [id, is.email.toLowerCase()]);
 }

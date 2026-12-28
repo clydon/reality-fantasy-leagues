@@ -238,6 +238,23 @@ on("the desk: our own server with the key and nobody else", {}, async (c) => {
   c.env.DESK_KEY = undefined;
   assert.equal((await desk(c)).status, 404, "with no key set there's no desk");
 });
+on("what's reported goes on its fourteenth day, whether or not anything's reported after it", {}, async (c) => {
+  const [a, b] = await people(c, 2);
+  await c.on(11 * MIN);
+  await say(c, a, "you people should go home and cry");
+  b.send({ k: "report", who: a.me, line: b.s.lines.find((l) => /go home and cry/.test(l.text)).id });
+  await c.on(1_000);
+  const kept = () => JSON.stringify([...c.env.HALL.all.values()].map((o) => o.store.get("trouble") ?? []));
+  assert.match(kept(), /go home and cry/);
+  // The night's over, everything's put away, and nobody opens the desk.
+  await c.on(12 * 60 * MIN);
+  c.sleep();
+  await c.on(13 * 24 * 60 * MIN);
+  assert.match(kept(), /go home and cry/, "thirteen days and a half on");
+  await c.on(13 * 60 * MIN);
+  assert.doesNotMatch(kept(), /go home and cry/, "and the fourteenth's past");
+  assert.deepEqual((await desk(c)).trouble, []);
+});
 on("the desk's Silence: somebody who's been reported isn't heard, here or in the next one, and isn't told; Undo's in the same place", {}, async (c) => {
   const [a, b, d] = await people(c, 3);
   const other = await c.phone().join(401873138);

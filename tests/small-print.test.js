@@ -55,6 +55,10 @@ test("Privacy says what the code does: how long, what kinds of company and never
   assert.match(PRIVACY, /hashed with scrypt/);
   assert.match(root("node_modules/@better-auth/utils/dist/password.node.mjs"), /from .node:crypto./);
   assert.match(root("src/lib/auth.ts"), /encryptOAuthTokens: true/);
+  // How to have it gone, where it is; and nothing that was still to be built when this was first written.
+  assert.match(PRIVACY, /go to Settings, Account, Delete my account/);
+  assert.match(root("src/new/settings/you-account.tsx"), /title="Delete my account"/);
+  assert.match(PRIVACY, /Administrative logs, without your name or email address/);
   // Two weeks of what's reported in a lobby; a room's gone the night it's played.
   assert.match(root("rooms/src/lobbies.ts"), /REPORTS_KEPT = 14 \* 86_400_000/);
   assert.match(root("rooms/src/room.ts"), /LIVES_MS = \{ live: 7 \* 3_600_000, back: 2\.5 \* 3_600_000 \}/);
