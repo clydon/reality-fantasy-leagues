@@ -28,6 +28,13 @@ And an hour later, to what was answered:
 > i thought our lobby limit is much larger. What do you think is the best UX for the user for them to know they won't be playing alone, but don't expose upfront it's bots as to not discourage them. As long as we later say real people
 > will replace bots. [...] Maybe your right to keep certain lobbies smaller
 
+And then, of the two ways drawn (a list, and tiles):
+
+> I agree with list. Btw, future plan, to "populate" public lobbies, we want to add players in private lobbies or couch games with their picks mimicked.
+> What happens next goes to the top.
+> Do you think the watch along should just be a combination of everyone in the other lobbies too? The question is, say a person is in a pick3 or what happens next lobby, should we prompt them the in-game pills and predictions if they
+> essentially might be already answered it in the game lobbys setup?
+
 And just before it, of the front page: it has to read "that we can create a private lobby or join a public one ... a few taps away"; and of the two things that weren't true yet (public lobbies only while football's on, private ones for a
 show wanting an account first): "we can design as if they were implemented, but yes I agree."
 
@@ -46,7 +53,7 @@ Poster, lobby, Join: **three taps**, and a name if they want one. From the front
 |---|---|---|
 | **The top** | Its picture and name, large. Then **which episode**: a row of numbers, on Episode 1 of a finished season and on tonight's while one's airing. Changing it changes every count under it | |
 | **Watch along** | One wide tile, first: a real comment landing at its moment. Just the show and the crowd, with polls as you go. Nothing to win or lose | A name, if you like |
-| **This episode** | The one-night games, two across, each with its cover and how many are in | A name, if you like |
+| **This episode** | The one-night games, **a list, as a game's server list is** (the user's pick, 2026-12-28): the game's picture, its name, what you do in a few words, and at the right **Join 7 others** | A name, if you like |
 | **The whole season** | The classics that go on for weeks | A free account |
 | **Your own rules** | One wide tile into Start a game: thousands of games, you make the rules | A free account |
 
@@ -65,9 +72,9 @@ The rule in the user's words, "supports a blind draft and doesn't depend on a li
 
 | Lobby | What you do | The kind it is | Why it's here |
 |---|---|---|---|
+| **What happens next?** | Five yes or no guesses | `see` | **First** (the user, 2026-12-28). The only one that fits any show, Below Deck and a story included |
 | **Pick 3** | Pick any three. Most fantasy points wins | `few`, three | The easiest to explain, and every scene matters after it. Only where the season has points |
 | **Elimination pool** | Guess who goes home. Everybody right splits the pot | `pot` | One tap. Going against the crowd pays, so strangers make it better |
-| **What happens next?** | Five yes or no guesses | `see` | The only one that fits any show, Below Deck and a story included |
 | **Betting pool** | 500 chips on tonight | `bank` or `props` | For whoever wants more to do |
 | **Trivia** | A quiz on the episode before | `trivia` | Scores on the spot, so it's something to do while a lobby fills |
 
@@ -86,13 +93,12 @@ The rule in the user's words, "supports a blind draft and doesn't depend on a li
 
 **How big.** A one-episode game's lobby is **ten**: a table where your place means something, that can fill in a day or two, and the next opens as it does. Football's live calls stay at a hundred, where a crowd is the fun. A watch along has no limit.
 
-**What a tile says: "5 playing".** The same words on every one, "128 playing" on the biggest. A watch along has "3 watching" with its live dot and "41 before you", or, with hardly anybody, that night's crowd, which is real and large: "1,204 comments from that
-night". Once more than ten people are playing a game of ten, over all its lobbies, the number is theirs: all real.
+**What a lobby says before you tap: "Join 7 others",** "Join 128 others" on the biggest, on a block at the right of its row. A watch along has "3 watching" with its live dot and "41 before you", or, with hardly anybody, that night's crowd,
+which is real and large: "1,204 comments from that night". Once more than ten people are playing a game of ten, over all its lobbies, the number is theirs: all real. One you're in says **You're in** in the same place.
 
-- **No faces on a tile** (the user, 2026-12-28: "I don't want to show user avatars"). They're inside, in the lobby's seats.
+- **No faces on it** (the user, 2026-12-28: "I don't want to show user avatars"). They're inside, in the lobby's seats. **And nothing over a game's picture.**
 - **Not "5 players":** it "could make the user think this is a 5 player game". Nor "5/10", which beside a title is a poor mark out of ten.
-- **Not that they're bots:** that isn't said up front, "as to not discourage them", as long as it's said that real people take over. Playing is what they do, so it isn't untrue.
-- *Offered beside it:* ten little figures, some of them lit, and a number only past ten.
+- **Not that some are bots:** that isn't said up front, "as to not discourage them", as long as it's said that real people take over. They're others, and they're in it, so it isn't untrue.
 
 **It's said inside, before you join.** Under the faces, over the button: **"Bots are keeping seats warm. Real people take their places as they come."** One goes as each person comes, as in football's lobbies since December 26, so the number stays
 while there are bots to go.
@@ -104,6 +110,30 @@ while there are bots to go.
 - **An episode that's aired, results in:** play, watch, and it scores itself. Pick any time; the picks lock as you start the episode. How you did is there the moment you've finished.
 - **Tonight's:** picks lock when it airs. The crowd's live, and so is whoever else is in. What we don't know yet is in the morning's results (docs/PLAN-show-nights.md: polls tonight, never a scored question we can't answer).
 - **A football game with nothing on:** last night's from kickoff, a new showing every ten minutes, everybody in it together. The friends' rooms play a finished game back already; the public ones take only live ones (`rooms/src/lobbies.ts`).
+
+**Later: seats with real picks in them** (the user, 2026-12-28: "to 'populate' public lobbies, we want to add players in private lobbies or couch games with their picks mimicked"). Better than any bot, and true: somebody did play it like that.
+- **The picks and nothing else.** No name, no face, no couch, nothing they typed: a dealt name and a face of our own. Nobody can tell whose they were, the person themselves apart.
+- **Only picks made before that person had seen the episode,** so a seat never knows how it ends. And never on an episode while the people whose picks they are could still change them.
+- **It says "played earlier"** under them in the lobby, and they keep their seat: they're not bots, and nobody takes their place but by the lobby filling.
+- **Said plainly on the privacy page before the first one,** with a switch in Settings to be left out of it, and never anybody on "Just me". It takes in BACKLOG 1024 and 1025.
+
+## One watch along, whatever you're playing
+
+**Everybody on an episode is in the same watch along,** whichever lobby they came by, and whoever only came to watch. One crowd, not six thin ones: the comments, the emoji, the polls and "3 watching" are the episode's. **A lobby is your table in it:** your picks
+stand at the foot as you watch, and only your table's points are set against yours. So Join on a game is always the watch along as well, and the Watch along row is for somebody who'd rather not play. Before you press Start you can join another game on the same
+episode; after, its picks have closed.
+
+**Nobody's asked the same thing twice.** What you've answered belongs to you and the episode, not to a lobby (`episode_calls` is kept that way already):
+
+| As you watch | Said nothing about it yet | Answered it already, in any lobby |
+|---|---|---|
+| **A prediction** ("Who's going home?") | It comes up, before its moment | **It doesn't ask. Your answer comes back as its moment nears** ("You said Eric"), and it lands in front of you: right or wrong, and what it paid |
+| **An opinion** ("Who should go home?", "Right call?") | It comes up | It still comes up: should isn't will, and there's no right answer |
+
+So somebody in What happens next? has five answers landing through the episode and is asked hardly anything; somebody in Pick 3 sees their three score, and may be asked who goes home; somebody only watching is asked a little more. **Three in an hour at the most,
+whoever you are** (docs/PLAN-show-nights.md). What you say to one that comes up is for the watch along: it never moves a lobby's points, whose picks closed when you started.
+
+By Thursday: the one watch along, and your picks at its foot. Answers landing at their moment come with scoring at your own pace (step 3 of docs/PLAN-show-nights.md).
 
 ## What's said in one
 
@@ -200,7 +230,7 @@ till it's ready, because a date that slips tells a stranger nobody's home.
 
 ## Asked of the user
 
-1. ~~An empty lobby's tile.~~ "5 players" and 5/10 with faces were both turned down, 2026-12-28. **"5 playing"** (being built) or ten little figures, some lit? *Recommended: the words.*
+1. ~~An empty lobby's tile.~~ Answered 2026-12-28: a list, "Join 7 others", no faces, nothing over the picture.
 2. Survival pool under Longer, for shows. *Recommended: yes.*
 3. Bluesky as a second crowd. *Recommended: yes, before January 12.*
 
