@@ -9,7 +9,7 @@ import { ownPage } from "./nights";
 import { pool } from "./pool";
 import { madeUp } from "./visits";
 
-// How far people get, counted (lib/steps.ts has the steps; migration 0552 what a row is). A page says a step with a beacon (lib/step.ts) and is answered before anything's done with it; rows wait up to five
+// How far people get, counted (lib/steps.ts has the steps; migration 0553 what a row is). A page says a step with a beacon (lib/step.ts) and is answered before anything's done with it; rows wait up to five
 // seconds here and go down together, so a busy night is one small write every five seconds.
 //
 // What's taken: a step on the list, from a page of ours, from no robot, so many a minute from one connection (counted in this process alone, and never written down). Whose sign-in it is gets looked at for two

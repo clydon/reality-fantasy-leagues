@@ -1,4 +1,4 @@
-// Dev-only: how far people get, counted, and the desk's page of it (src/lib/steps.ts, step.ts, server/steps.ts, new/desk/stops.tsx; migration 0552), on a real server and database.
+// Dev-only: how far people get, counted, and the desk's page of it (src/lib/steps.ts, step.ts, server/steps.ts, new/desk/stops.tsx; migration 0553), on a real server and database.
 //   1. A stranger's own phone makes an account: seen, then made, once each, by one number that's in the tab and nowhere else.
 //   2. What isn't counted: a site admin, a check's account, a robot, a step that isn't on the list, more than so many a minute.
 //   3. A made-up month whose answer's known: the page says it, by day and by show; who may read it.

@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other tests */
-// How far people get, counted with nobody in it (src/lib/steps.ts, step.ts, server/steps.ts; migration 0552): what a page may say, what's taken, and what the count of it says. On a real server and database, with
+// How far people get, counted with nobody in it (src/lib/steps.ts, step.ts, server/steps.ts; migration 0553): what a page may say, what's taken, and what the count of it says. On a real server and database, with
 // the thirty days: scripts/dev-test/check-stops.js. Run with `npm test`.
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -149,7 +149,7 @@ test("nothing's said by whoever runs the site, by a program, with no signal, or 
 test("a site admin reads it and nobody else; one file has the table; and nothing in it could be somebody", () => {
   const route = read("src/app/api/desk/people/stops/route.ts");
   assert.ok(route.indexOf("requireDesk(req)") > 0 && route.indexOf("requireDesk(req)") < route.indexOf("deskStops(path"));
-  const cols = read("db/migrations/0552_where_they_stop.sql").replace(/--.*$/gm, "").match(/step_visits \(([\s\S]*?)PRIMARY KEY/)[1].trim().split(/\r?\n/).map((l) => l.trim().split(" ")[0]);
+  const cols = read("db/migrations/0553_where_they_stop.sql").replace(/--.*$/gm, "").match(/step_visits \(([\s\S]*?)PRIMARY KEY/)[1].trim().split(/\r?\n/).map((l) => l.trim().split(" ")[0]);
   assert.deepEqual(cols, ["visit", "step", "show", "hour", "phone", "member"]);
   const found = [];
   const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).forEach((f) => (f.isDirectory() ? walk(path.join(dir, f.name)) : /\.tsx?$/.test(f.name) && /(FROM|INTO|JOIN) step_(visits|days)/.test(fs.readFileSync(path.join(dir, f.name), "utf8")) && found.push(f.name)));
