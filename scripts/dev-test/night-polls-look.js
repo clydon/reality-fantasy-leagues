@@ -105,7 +105,7 @@ async function phone(w, size = [W, H]) {
   /** The page opened again where the airing is by now. (Its own clock let go of: the fixture's moved the airing, and nobody's phone does that.) */
   const again = async () => {
     await p.goto("about:blank");
-    await p.goto(BASE + "/offline", { waitUntil: "commit" }).catch(() => {});
+    await p.goto(BASE + "/about", { waitUntil: "commit" }).catch(() => {});
     await p.evaluate(() => Object.keys(localStorage).filter((k) => /^gys-watch/.test(k)).forEach((k) => localStorage.removeItem(k)));
     await into();
   };
@@ -258,7 +258,7 @@ async function late() {
   const x = await phone(w);
   const { p, card, shot } = x;
   await x.into("stream");
-  await p.waitForTimeout(3000);
+  for (let i = 0; i < 40 && !x.read.last?.polls?.people; i++) await p.waitForTimeout(500);
   ok((x.read.last?.offers?.length ?? 0) > 3, "with its results in, the app's own calls are offered again", x.read.last?.offers?.length);
   const ids = (await pool.query("SELECT id FROM season_cast WHERE season_id = $1 ORDER BY name", [w.season])).rows.map((r) => r.id);
   const inIt = x.read.last?.polls?.people?.map((q) => q.key) ?? ids;
