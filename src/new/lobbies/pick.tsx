@@ -204,7 +204,7 @@ function ByNumbers({ seasonId, asOf, table, picked, full, onPick }: { seasonId: 
           onOpen={(r) => onPick(r.id)}
           pick={{ why: (r) => (full && !picked.includes(r.id) ? "Take one off first" : null), picked: (r) => picked.includes(r.id), onToggle: (r) => onPick(r.id) }}
           sport={false}
-          look={(r) => <Peek at="left-8 size-[30px]" seasonId={seasonId} asOf={asOf} who={{ name: r.name, photo: r.photo }} called={r.short} choose={picked.includes(r.id) ? { label: `Take ${r.short} off`, quiet: true, onChoose: () => onPick(r.id) } : { label: `Pick ${r.short}`, off: full, note: full ? "Take one off first" : undefined, onChoose: () => onPick(r.id) }} />}
+          look={(r) => <Peek tiny at="left-8 size-[30px]" seasonId={seasonId} asOf={asOf} who={{ name: r.name, photo: r.photo }} called={r.short} choose={picked.includes(r.id) ? { label: `Take ${r.short} off`, quiet: true, onChoose: () => onPick(r.id) } : { label: `Pick ${r.short}`, off: full, note: full ? "Take one off first" : undefined, onChoose: () => onPick(r.id) }} />}
           restLabel={(n) => `Nothing counted yet, ${n}`}
         />
       </div>

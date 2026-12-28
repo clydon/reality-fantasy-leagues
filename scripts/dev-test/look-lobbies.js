@@ -204,6 +204,13 @@ const seen = (page) =>
       await page.locator('[data-two-way="stats"]').click();
       await page.waitForTimeout(500);
       await shot("picks-stats");
+      // The i's at the corner of the face, not over it, and still a thumb's.
+      const i = await page.evaluate(() => {
+        const b = document.querySelector("[data-by-numbers] [data-who]");
+        const [m, f, t] = [b.firstElementChild, b.closest("[role=row]").querySelector("[data-open-row] img, [data-open-row] > span:nth-child(2)"), b].map((x) => x.getBoundingClientRect());
+        return { over: (Math.max(0, Math.min(m.right, f.right) - Math.max(m.left, f.left)) * Math.max(0, Math.min(m.bottom, f.bottom) - Math.max(m.top, f.top))) / (f.width * f.height), thumb: Math.min(t.width, t.height) };
+      });
+      ok(i.over < 0.16 && i.thumb >= 44, `${at} walk: the i covers little of their face, and it's a thumb's`, i);
       // Who's this? The i on a face in it: their card, as it was before the episode, with the way to pick them.
       await page.locator("[data-by-numbers] [data-who]").first().click();
       await page.waitForFunction(() => ([...document.querySelectorAll("[role=dialog]")].pop()?.innerText.length ?? 0) > 120, null, { timeout: 30_000 }).catch(() => {});
@@ -221,13 +228,6 @@ const seen = (page) =>
       await shot("show-in");
       await page.locator('[data-lobby="few"]').click();
       await page.waitForSelector("[data-picking]");
-      await choose("few");
-      await shot("picked");
-      ok(/Start Episode 3/i.test(await page.locator('[data-next="begin"]').innerText()), `${at} walk: three picked, and Start`);
-      await page.locator('[data-next="begin"]').click();
-      await page.waitForSelector("[data-watch-clock]", { timeout: 60_000 });
-      await page.waitForTimeout(6000);
-      const watch = await page.evaluate(() => ({ clock: Number(document.querySelector("[data-watch-clock]")?.dataset.watchClock), typed: document.querySelectorAll("[data-watch-say], [data-watch-bar] form, form[data-watch-bar]").length, yours: document.querySelectorAll("[data-lobby-foot] img, [data-lobby-foot] b").length, here: document.querySelector("[data-lobby-here]")?.textContent ?? "" }));
       // Out of it, and in again: the list says Join, as if they'd never been.
       await page.locator("[data-leave]").scrollIntoViewIfNeeded();
       await page.waitForTimeout(400);
@@ -243,12 +243,19 @@ const seen = (page) =>
       await page.waitForSelector("[data-picking]", { timeout: 60_000 });
       // (Joining's a whole load: a tap before the page is awake is nobody's.)
       await page.waitForTimeout(1200);
+      await choose("few");
+      await shot("picked");
+      ok(/Start Episode 3/i.test(await page.locator('[data-next="begin"]').innerText()), `${at} walk: three picked, and Start`);
+      await page.locator('[data-next="begin"]').click();
+      await page.waitForSelector("[data-watch-clock]", { timeout: 60_000 });
+      ok((await page.locator("[data-leave]").count()) === 0, `${at} walk: started, and there's no leaving it`);
+      await page.waitForTimeout(6000);
+      const watch = await page.evaluate(() => ({ clock: Number(document.querySelector("[data-watch-clock]")?.dataset.watchClock), typed: document.querySelectorAll("[data-watch-say], [data-watch-bar] form, form[data-watch-bar]").length, yours: document.querySelectorAll("[data-lobby-foot] img, [data-lobby-foot] b").length, here: document.querySelector("[data-lobby-here]")?.textContent ?? "" }));
       ok(watch.clock >= 3 && watch.clock < 60, `${at} walk: the clock's running from the start`, watch);
       ok(!watch.typed && watch.yours >= 4 && /1\s*watching/.test(watch.here), `${at} walk: nowhere to type, their three at the foot, and how many are here`, watch);
       await shot("watching");
       // Twenty minutes in, by its own clock: there are comments, and one's taken down.
       await page.locator("[data-watch-clock]").click();
-      ok((await page.locator("[data-leave]").count()) === 0, `${at} walk: started, and there's no leaving it`);
       await page.waitForTimeout(500);
       await page.locator("input[inputmode=numeric], [role=dialog] input").first().fill("20:00");
       await page.waitForTimeout(200);

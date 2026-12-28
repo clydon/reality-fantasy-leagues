@@ -660,8 +660,9 @@ function Foot({ c }: { c: Choose }) {
 }
 
 /** Who's this? On a face that a tap chooses: always its top right corner, never the choice itself. A finger's 44 px, drawn at 24; on a
- *  small face it hangs to the right, so it covers neither who they are nor the face above: a thumb on the face still picks. */
-export function WhoMark({ name, onOpen, small = false }: { name: string; onOpen: () => void; small?: boolean }) {
+ *  small face it hangs to the right, so it covers neither who they are nor the face above: a thumb on the face still picks. `tiny`: on a face of
+ *  30 px, where 24 covered half of whoever it was: drawn at 18, most of it off the corner, and a finger's 44 all the same. */
+export function WhoMark({ name, onOpen, small = false, tiny = false }: { name: string; onOpen: () => void; small?: boolean; tiny?: boolean }) {
   return (
     <button
       type="button"
@@ -671,10 +672,10 @@ export function WhoMark({ name, onOpen, small = false }: { name: string; onOpen:
         e.stopPropagation();
         onOpen();
       }}
-      className={`nd-press absolute ${small ? "-right-7 -top-3 place-items-start pt-1" : "-right-1.5 -top-1.5 place-items-center"} z-[1] grid size-11 focus-visible:outline-2 focus-visible:outline-ring`}
+      className={`nd-press absolute ${tiny ? "-right-7 -top-3 place-items-start pl-[3px] pt-0.5" : small ? "-right-7 -top-3 place-items-start pt-1" : "-right-1.5 -top-1.5 place-items-center"} z-[1] grid size-11 focus-visible:outline-2 focus-visible:outline-ring`}
     >
-      <span className="grid size-6 place-items-center rounded-full bg-[rgba(8,10,16,.86)] text-white">
-        <Info className="size-4" strokeWidth={2.5} aria-hidden />
+      <span className={`grid place-items-center rounded-full bg-[rgba(8,10,16,.86)] text-white ${tiny ? "size-[18px]" : "size-6"}`}>
+        <Info className={tiny ? "size-3.5" : "size-4"} strokeWidth={2.5} aria-hidden />
       </span>
     </button>
   );
