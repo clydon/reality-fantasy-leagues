@@ -2,6 +2,7 @@ import { deviceName } from "@/lib/device-name";
 import { cameSaid, type Came } from "@/lib/new-account";
 import { ALONE_HEADER } from "@/lib/alone-header";
 import { arrivalWords, AWAY_MS, deviceKind, isDoor, placeOf, type Arrived } from "@/lib/visits";
+import { GUEST_SQL } from "./guests";
 import { pool } from "./pool";
 import { sendPush, type PushReader } from "./push-core";
 import { personName } from "./person-name";
@@ -248,7 +249,7 @@ export function madeUp(id: string, username: string | null): boolean {
 async function arrived(who: Visitor, at: number, last: number | null, away: boolean, fresh: boolean) {
   const { rows } = await pool.query(
     `SELECT u.name, u.username, u."createdAt" AS made, u.approved, u.role,
-            EXISTS (SELECT 1 FROM new_accounts n WHERE n.user_id = u.id) AS told,
+            EXISTS (SELECT 1 FROM new_accounts n WHERE n.user_id = u.id) AS told, ${GUEST_SQL("u")} AS guest,
             (SELECT s."userAgent" FROM session s WHERE s.id = $2) AS here,
             ARRAY(SELECT s."userAgent" FROM session s WHERE s."userId" = u.id AND s.id <> $2 AND s."impersonatedBy" IS NULL AND s."userAgent" IS NOT NULL
                   UNION SELECT p.user_agent FROM push_subscriptions p WHERE p.user_id = u.id AND p.user_agent IS NOT NULL) AS agents,
@@ -257,8 +258,8 @@ async function arrived(who: Visitor, at: number, last: number | null, away: bool
     [who.userId, who.sessionId, new Date(Math.min(at, who.signedInAt)).toISOString()]
   );
   const u = rows[0];
-  // Their account was told of as it was made (new-accounts.ts): its first visit's the same news.
-  if (!u || madeUp(who.userId, u.username) || (u.told && last === null)) return;
+  // Their account was told of as it was made (new-accounts.ts): its first visit's the same news. (And a lobby's guest is said that once, however often they're back.)
+  if (!u || u.guest || madeUp(who.userId, u.username) || (u.told && last === null)) return;
   const device = deviceKind(deviceName(u.here));
   const known = new Set([...(u.agents as string[]).map(deviceName), ...(u.devices as string[])].map(deviceKind));
   const how: Arrived["how"] = last === null && at - new Date(u.made).getTime() < NEW_ACCOUNT_MS ? "new" : fresh && known.size && !known.has(device) ? "device" : "back";
@@ -268,7 +269,7 @@ async function arrived(who: Visitor, at: number, last: number | null, away: bool
 
 /** An account that's just been made (new-accounts.ts), however soon they're here with it. */
 export function newHere(a: { userId: string; name: string; at: number; waiting: boolean; about?: string | null } & Came): void {
-  if (on()) gather({ userId: a.userId, name: a.name, at: a.at, last: null, how: "new", came: [cameSaid(a), a.about].filter(Boolean).join(". "), waiting: a.waiting });
+  if (on()) gather({ userId: a.userId, name: a.name, at: a.at, last: null, how: "new", came: [cameSaid(a), a.about].filter(Boolean).join(". "), waiting: a.waiting, ...(a.way === "lobby" ? { guest: true } : {}) });
 }
 
 /** The first to come is told of at once. Whoever comes in the quarter of an hour after joins that alert, which grows on the phone without buzzing
@@ -293,12 +294,12 @@ async function tell(g: Gathering) {
   await tellAdmins(`here-${g.id}`, g.told, (reader, tz) => {
     // Never about yourself.
     const who = g.who.filter((a) => a.userId !== reader.userId);
-    return who.length ? { ...arrivalWords(who, tz), next: opens(who) } : null;
+    return who.length ? { ...arrivalWords(who, tz), next: opens(who), quiet: who.every((a) => a.guest) } : null;
   });
 }
 
 /** One alert to every site admin whose "Somebody's here" is on, grown quietly for whoever's had it (`told`). Never throws. The party game's come by here too (party-came.ts). */
-export async function tellAdmins(tag: string, told: Set<string>, words: (reader: PushReader, tz: string) => { title: string; body: string; next: string } | null): Promise<void> {
+export async function tellAdmins(tag: string, told: Set<string>, words: (reader: PushReader, tz: string) => { title: string; body: string; next: string; /** Without a sound, the first time too. */ quiet?: boolean } | null): Promise<void> {
   if (!on()) return;
   try {
     const { rows } = await pool.query(`SELECT id FROM "user" WHERE role = 'admin' AND banned IS NOT TRUE`);
@@ -312,7 +313,7 @@ export async function tellAdmins(tag: string, told: Set<string>, words: (reader:
         const w = words(reader, reader.tz || "America/New_York");
         if (!w) return null;
         told.add(reader.userId);
-        return { ...w, tag, quiet: had.has(reader.userId) };
+        return { ...w, tag, quiet: !!w.quiet || had.has(reader.userId) };
       },
       // Only a push: the timeline is what's kept.
       { bell: false }

@@ -117,6 +117,13 @@ while there are bots to go.
 - **It says "played earlier"** under them in the lobby, and they keep their seat: they're not bots, and nobody takes their place but by the lobby filling.
 - **Said plainly on the privacy page before the first one,** with a switch in Settings to be left out of it, and never anybody on "Just me". It takes in BACKLOG 1024 and 1025.
 
+*How much it matters,* the same day: "the better we can simulate a active lobby via real-player decisions whether it be in separate lobbies, private or couch, it'll make the public ones more fun". So, in this order:
+1. **Keep what there is.** A show's picks are in our database already, a couch's and a lobby's alike. A football room throws every answer away as it closes ("A record of a night", docs/PLAN-guests.md: 24 KB for a hundred people), so each night not kept is gone. Nothing's kept or used before the
+   privacy page says so.
+2. **Seats out of them,** closest first: the same game on the same episode; then the same episode in another game (somebody's three starters that week are a Pick 3; their "who goes home" is an Elimination pool); then nobody.
+3. **They come in as they came.** Not all sitting there as you open the door: one or two take their seat while you're picking, and in a watch along their emoji land when they tapped them.
+4. **Where nobody's played it,** a bot is dealt one real person's *way* of playing (backs the favorite, likes a long shot, forgets one now and then), so it lands mid-table and a person wins most nights.
+
 ## One watch along, whatever you're playing
 
 **Everybody on an episode is in the same watch along,** whichever lobby they came by, and whoever only came to watch. One crowd, not six thin ones: the comments, the emoji, the polls and "3 watching" are the episode's. **A lobby is your table in it:** your picks
@@ -233,3 +240,58 @@ till it's ready, because a date that slips tells a stranger nobody's home.
 1. ~~An empty lobby's tile.~~ Answered 2026-12-28: a list, "Join 7 others", no faces, nothing over the picture.
 2. Survival pool under Longer, for shows. *Recommended: yes.*
 3. Bluesky as a second crowd. *Recommended: yes, before January 12.*
+
+## How it's built
+
+*Branch `lobbies`, for whoever builds the pages. Everything here is there and checked but what's under "Not built yet". Changed since it was first written (December 28, noon): `count` on a tile, What happens next? first, one watch along for the episode
+(`here` with any lobby's id), who goes home filled in across lobbies, `opens` and `early`, taking a line down.*
+
+**A lobby isn't a league.** It's a row in `lobbies`, a row a person in `lobby_seats`, and nothing else (migration 0546; `src/lib/server/show-lobbies.ts`, `lobby-board.ts`, `src/lib/game/lobby-kinds.ts`, `lobby-score.ts`). Its
+points are worked out from the season's results as somebody looks, by the same engine and the same points as the game of that name in Start a game. So results reach every lobby with nothing written, and nothing that lists leagues
+(Home, the desk, the results' sync, pushes, what our bot looks into) can come across one. It also means **the game's own page can't show one**: the pages draw from the answers below. (Football's lobbies are rooms, and stay as they are.)
+
+| | |
+|---|---|
+| `GET /api/lobbies?season=<id>&episode=<n>&once=<key>` | An episode's lobbies. Without `episode`, the one to open on. `show=<slug>&number=<n>` does for `season` |
+| `GET /api/lobbies?front=1` | `{ lobbies: [{ season, episode, airs, lobby }] }`, eight, one a show. `lobby` is a tile, as below |
+| `GET /api/lobbies?mine=1` | `{ lobbies: [{ id, kind, name, season, episode, at, points, place, of, go }] }`; `at`: pick, ready, waiting, done, watch. Signed in |
+| `POST /api/lobbies/join` `{ season, episode, kind, once, anyway? }` | `{ lobby, kind, seasonId, episode, already, go, made }`. `go` is where to send them |
+| `GET /api/lobbies/<id>` | A lobby, for somebody in it (404 for anybody else) |
+| `POST /api/lobbies/<id>` `{ do }` | `pick` with `picks`, `start` (their picks are as they are), `done` (they've finished it), `leave`. Answers the lobby as it now is. And `here`, every 30 seconds while its watch along's open, with the id of any lobby they're in on that episode: `{ here }`, how many are |
+
+**`once`** is 36 of 0-9 and a-f, made up by the page and kept on the phone. It deals somebody with no account their name, color and face before anything's made ("Join as Quick Rose"), and joining with the same one gives them those. It also
+makes two taps one account. Somebody in the same lobby may take that name in between, and then it's another: go by the answer.
+
+`opens` is 1 on a finished season; on one that's airing, the next if it's within two days, else the last that's been.
+
+**A page:** `{ season, episodes: [{ n, state, airAt }], opens, episode, lobbies }`. `season`: `{ id, showId, name, number, called, artUrl, backdropUrl, status, network, words: { episode, people } }`. An episode's `state`: `played` (out, results in),
+`next` (still to air: picks open till `airAt`, once the one before has its results in; till then only the watch along), `out` (aired, results not in: only the watch along is open).
+
+**A tile:** `{ kind, name, line, group, needs, open, count, playing, seats, who, you, watch, closes, yours }`.
+- `group`: watch, episode, season, own. `needs`: name or account. `open`: true or `"soon"`. They come in order, everything open first.
+- `count`: the number to say ("Join 5 others", "3 watching"), and `yours` says they're in it already. A game of ten: whoever's in the one they'd walk into, its bots too, so **always 5 while there are bots**, since one goes as each person comes; past ten people over all its lobbies, every
+  one of them, all real. A watch along: how many are here now, everybody on the episode, whichever lobby they came by.
+- `seats`: `{ people, bots, of }`, for the lobby's own page; null where there's no limit (the watch along). `playing`: everybody playing that kind on that episode, all real.
+- `who`: everybody in the one they'd walk into, `{ name, colour, face, bot? }`, people first. Ten at most. `bot` is for the lobby's own page to say, before Join; a count never comes with the word. `face` is a drawing's code for `Avatar`; a bot's draws a robot.
+- `you`: who they'd be in it, the same shape, or null with no `once` and nobody signed in. `yours`: the id of the one they're in already.
+- `watch`, on the watch along alone: `{ here, before, comments, comment }`. `comments` is how many its night had and is nearly always null: we keep an episode's for two days. `comment` is null for now: nothing here can tell which give nothing away.
+
+**A lobby:** `{ id, kind, name, line, n, season, episode, closes, seats, you, pick, people, asks, who, results, waiting }`.
+- `you`: `{ seat, picks, open, started, done }`. `pick`: how many people to pick, or 0 for questions. `people`: `[{ id, name, photo, team }]`, everybody still in it. `asks`: `[{ id, question, choices: [{ key, label, photo, person }], points }]`.
+- `you.picks` can have something in it before they've picked: who goes home, said in one lobby, is filled in in the other. So draw what's there, and count What happens next? as picked by `who[you].picked`, not by there being picks.
+- `picks`: `{ people: [ids] }` (three, or the one who goes home), or `{ answers: { <question>: <key> } }`, all of them.
+- `who`: `[{ seat, name, colour, face, bot?, you?, picked, in }]`, and once they've finished `picks`, `points` and `place`, best first. Before that nobody's picks are in any answer, nor how many picked whom.
+- `results`, only for somebody who's finished: `{ points, place, of, toCome, better, yours, out, right }`. `yours`: a row for each pick, `{ id, pick?, points, did: [{ what, points }] }`; `id` is the person's or the question's. `better`: the share they
+  did better than, 0 to 100, or null (always, until part 6). `waiting`: they've finished and the results aren't in.
+
+**Taking a line down** (`src/lib/server/lines-down.ts`, migration 0547): `POST /api/lobbies/lines` `{ season, episode, line }`, `line` being the comment's id; `{ everybody }` says whether it's off everybody's feed or hidden from them alone (past
+five an episode, or one an admin has put back). Drop it from the phone as they tap. `GET /api/lobbies/lines?season=&episode=` answers `{ hidden: [ids] }`, theirs alone, to leave out. Every read of Reddit's comments leaves out the ones that are
+down for everybody, but those reads are shared at the edge, so somebody else can still be sent one for up to five minutes when they open an old episode (20 seconds on a live one). On the desk: Public lobbies, "Taken down".
+
+**A no** is `{ error, why }`, and `error` can be shown as it is. `why`: `aired` (picks have closed), `early` (they open once the last one's results are in), `none` (not on this episode), `closed` (they've started), `ahead` (they're further back on the show: `at`, the episode they're on; `may`, whether asking
+again with `anyway: true` lets them in), `account` (a guest tried something that wants an account).
+
+**What's open where.** Pick 3 and the Elimination pool wherever the season has results and the show sends people home. **What happens next? isn't on Below Deck, or a story**: a lobby only asks what our results answer by themselves, and there they answer
+two questions at the most. On Survivor it's three on Episode 1 and up to five after. So Below Deck tonight has the watch along and Pick 3 (once last week's results are in), not the picture as drawn.
+
+**Not built yet:** private lobbies, `better`, Keep my score's one tap (Settings' "Choose a password" works on a guest's account today).

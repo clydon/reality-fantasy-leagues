@@ -197,6 +197,11 @@ const GROUP_SLICES = {
   // A night's polls (0545): the episodes' own, and what the group's people said with their couches or alone (someone else's stay out: they'd bring that person along).
   night_polls: "season_id = ANY($S::uuid[])",
   night_poll_answers: `season_id = ANY($S::uuid[]) AND user_id IN ${PEOPLE} AND (couch_id IS NULL OR couch_id IN ${COUCHES})`,
+  // Public lobbies (0546) the group's people are in, and their own seats: everybody else in one is a stranger, and would bring themselves along. The lines they took down (0547).
+  lobbies: `season_id = ANY($S::uuid[]) AND id IN (SELECT lobby_id FROM lobby_seats WHERE user_id IN ${PEOPLE})`,
+  lobby_seats: `season_id = ANY($S::uuid[]) AND user_id IN ${PEOPLE}`,
+  lobby_asks: "season_id = ANY($S::uuid[])",
+  lines_down: `season_id = ANY($S::uuid[]) AND by_user IN ${PEOPLE}`,
   // What a season's games are graded on: the cards the bot chose (0208), the outside numbers read once (0213), the trivia a round is
   // (0140: its key is read from the questions every time, less those an admin pulled) and bingo's bank (0146: a computer player's card
   // is dealt from it at every read). Everyone's flags: they decide what's left of both.

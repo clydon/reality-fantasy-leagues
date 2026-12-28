@@ -97,6 +97,19 @@ async function playsSeason(userId: string, seasonId: string): Promise<boolean> {
 }
 
 /**
+ * An episode watched in a public lobby (show-lobbies.ts): where they are goes on from `from` to `to`, only if that's where they were, and never on a season they play a game on (its games' reveals move that
+ * one). Nothing else about how they follow it changes.
+ */
+export async function seenHere(userId: string, seasonId: string, from: number, to: number): Promise<void> {
+  if (to <= from || (await playsSeason(userId, seasonId))) return;
+  await pool.query(
+    `UPDATE show_follows f SET seen_through = $4, updated_at = now(), finished_at = COALESCE(f.finished_at, CASE WHEN ss.episode_count > 0 AND $4 >= ss.episode_count THEN now() END)
+       FROM show_seasons ss WHERE ss.id = f.season_id AND f.user_id = $1 AND f.season_id = $2 AND f.seen_through = $3`,
+    [userId, seasonId, from, to]
+  );
+}
+
+/**
  * The new design's PUT /api/me/follows/[seasonId]: follow or unfollow a season, watch it privately, and say
  * where you are in it. Where you are can go either way (it's yours to correct), except on a season you play,
  * where it comes from your games' reveals.

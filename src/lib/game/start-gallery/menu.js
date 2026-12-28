@@ -55,7 +55,7 @@ const FOLDS = {
   callearly: { into: 'seasonpred', as: 'Call it early' },
   props: { into: 'bank', as: 'Weekly bets' },
   parlay: { into: 'bank', as: 'Parlay' },
-  pot: { into: 'bank', as: 'Split the pot' },
+  pot: { into: 'bank', as: 'Elimination pool' },
   double: { into: 'bank', as: 'Double or nothing' },
   jackpot: { into: 'bank', as: 'Jackpot' },
 };

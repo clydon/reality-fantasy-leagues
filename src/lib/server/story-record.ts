@@ -14,6 +14,16 @@ export interface RecordNight extends Night {
   called: Map<string, string>;
 }
 
+/** The moments our results may be missing with nobody the wiser, by the show's rules: a recap often leaves them out, or only a couch can say. */
+export function patchyIn(book: Awaited<ReturnType<typeof seasonBook>>): Set<string> {
+  try {
+    return new Set(momentsFor(book.blocks).filter((m) => m.reliability === "patchy" || m.answeredBy === "league").map((m) => eventOf(book, m)));
+  } catch {
+    // Rules nothing can be read from.
+    return new Set();
+  }
+}
+
 /** What we have on one episode. */
 export async function recordNight(seasonId: string, n: number): Promise<RecordNight> {
   const [book, { rows }, { rows: own }, { rows: cast }] = await Promise.all([
@@ -48,17 +58,11 @@ export async function recordNight(seasonId: string, n: number): Promise<RecordNi
     const who = [...new Set([...[...x.events].flatMap((e) => did.get(e) ?? []), ...rows.filter((r) => r.kind === "elimination" && x.exits.has(r.method)).map((r) => r.name)])];
     if (who.length) did.set(x.id, who);
   }
-  let moments: ReturnType<typeof momentsFor> = [];
-  try {
-    moments = momentsFor(book.blocks);
-  } catch {
-    /* rules nothing can be read from */
-  }
   const nobody = rows.some((r) => r.kind === "noexit");
   return {
     out: out.length ? out : nobody || whole ? [] : null,
     did: whole ? did : null,
-    patchy: new Set(moments.filter((m) => m.reliability === "patchy" || m.answeredBy === "league").map((m) => eventOf(book, m))),
+    patchy: patchyIn(book),
     called,
     teams: new Map(cast.flatMap((c) => (c.team ? [[c.name, c.team]] : []))),
     names: new Map(cast.map((c) => [c.id, c.name])),
