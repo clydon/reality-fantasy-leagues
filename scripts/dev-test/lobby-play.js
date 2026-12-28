@@ -1,6 +1,6 @@
 // Dev-only: a show's public lobbies, walked into and played to the end by phones with no account, through the app's own routes with no server and no browser (docs/PLAN-lobbies.md; src/lib/server/show-lobbies.ts).
 //
-//   node scripts/dev-test/lobby-play.js [--play=survivor:48:3,the-challenge:40:6,the-traitors-2:3:5,hell-s-kitchen:25:3] [--only=play,private,seats,guest,others,live,lines] [--show] [--keep]
+//   node scripts/dev-test/lobby-play.js [--play=survivor:48:3,the-challenge:40:6,the-traitors-2:3:5,hell-s-kitchen:25:3] [--only=play,private,seats,guest,others,friends,live,lines] [--show] [--keep]
 //
 //   play      on each finished episode, every game on it: three phones join, pick, start and finish. What each got is held against THE SAME PICKS IN A REAL GAME made at Start a game and revealed (Pick 3 and
 //             the Elimination pool), or against who the results say it was (What happens next?). A kind isn't open until this passes on three shows
@@ -8,6 +8,7 @@
 //   seats     twelve at the same second fill one and open the next, bots step out one by one, a double tap is one seat, one comes back to their own, and somebody leaves
 //   guest     what somebody who's only walked in can't do; what's counted apart; the admin's one quiet alert; cleared after thirty days, and never with somebody who came back in it
 //   others    everybody who's here already: Home, a show's own page and their marks, the same before and after
+//   friends   a private one: made and walked into by four letters with no account, by the names they give; no bots, in none of the public counts; twenty-five and no more; somebody taken out, and the letters new
 //   live      an episode still to air: shut as it airs, and nothing said of how it went till it's in
 //
 //   lines     one of Reddit's lines taken down: off everybody's feed with one tap, five an episode from one person, only theirs past that; put back from the desk, it stays
@@ -22,7 +23,7 @@ process.env.ARRIVALS_GROW_MS = "50";
 const crypto = require("crypto");
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);
 const has = (k) => process.argv.includes(`--${k}`);
-const only = arg("only", "play,private,seats,guest,others,live,lines").split(",");
+const only = arg("only", "play,private,seats,guest,others,friends,live,lines").split(",");
 const EPISODES = arg("play", "survivor:48:3,the-challenge:40:6,the-traitors-2:3:5,hell-s-kitchen:25:3").split(",").map((x) => ((p) => ({ slug: p[0], number: p[1], n: Number(p[2]) }))(x.split(":")));
 const log = console.log;
 console.log = (...a) => (/^\[/.test(String(a[0])) ? undefined : log(...a));
@@ -426,6 +427,53 @@ const cents = (n) => Math.round(n * 100) / 100;
           await q("DELETE FROM lobby_seats WHERE user_id = $1", [plays.id]);
         }
       }
+    }
+
+    // ---------- friends' own ----------
+    if (only.includes("friends")) {
+      const n = first.n;
+      const [host, dev, mo] = [phone(), phone(), phone()];
+      const make = (p, more) => p.ask("POST", "/api/lobbies/private", { season: S1, episode: n, kind: "few", once: p.once, ...more });
+      const came = (p, letters, more) => p.ask("POST", "/api/lobbies/private", { letters, once: p.once, ...more });
+      const before = (await q("SELECT count(*)::int AS n FROM new_accounts WHERE way = 'lobby'"))[0].n;
+      const rude = await make(host, { name: "Hitler" });
+      say(rude.status === 400 && rude.json.field === "name" && (await q("SELECT count(*)::int AS n FROM new_accounts WHERE way = 'lobby'"))[0].n === before, "a name that won't do is a no, and no account's made for it", rude.text);
+      const made = await make(host, { name: "Rose" });
+      say(made.status === 200 && /^[B-DF-HJ-NP-TV-XZ]{4}$/.test(made.json.letters) && /[SV]/.test(made.json.letters), `made, with no account: gameyourshow.com/${made.json.letters}`, made.text);
+      const L = `/api/lobbies/${made.json.lobby}`;
+      const door = await dev.ask("GET", `/api/lobbies/private?letters=${made.json.letters.toLowerCase()}&once=${dev.once}`);
+      say(door.json.host?.name === "Rose" && door.json.door === "open" && door.json.of === 25 && door.json.who.length === 1 && !!door.json.you, "its door says whose it is, the game, and who they'd be", door.text);
+      const same = await came(dev, made.json.letters, { name: "R o s e" });
+      say(same.status === 409 && same.json.field === "name", "a name somebody there has: another one", same.text);
+      const inn = await came(dev, made.json.letters, { name: "Dev" });
+      const l = (await host.ask("GET", L)).json;
+      say(inn.status === 200 && inn.json.lobby === made.json.lobby && l.who.map((w) => w.name).join() === "Rose,Dev" && l.seats.bots === 0 && l.seats.of === 25 && l.private.host === true && l.private.letters === made.json.letters, "in, by the name they gave; no bots, and the host has its letters", l.who);
+      say((await came(dev, made.json.letters)).json.already === true, "back by the same letters: their own seat");
+      const own = await sam.ask("POST", "/api/lobbies/private", { letters: made.json.letters });
+      const pub = await sam.join(S1, n, "few");
+      say(own.status === 200 && pub.status === 200 && pub.json.lobby !== own.json.lobby, "somebody can be in their friends' and a public one of the same game", [own.text, pub.text]);
+      forgetPages();
+      const tile = (await phone().ask("GET", `/api/lobbies?season=${S1}&episode=${n}`)).json.lobbies.find((x) => x.kind === "few");
+      const seats = (await q("SELECT count(*)::int AS n FROM lobby_seats WHERE season_id = $1 AND episode = $2 AND kind = 'few' AND NOT private", [S1, n]))[0].n;
+      say(tile.playing === seats && !JSON.stringify(tile).includes("Rose"), "and it's in no public count, nor anybody in it", [tile.playing, seats]);
+      say((await mo.ask("GET", L)).status === 401 && (await dev.ask("GET", `/api/lobbies/private?letters=BCDF`)).status === 404, "nobody's in without its letters");
+      const people = l.people.map((x) => x.id);
+      for (const [i, p] of [host, dev].entries()) await p.ask("POST", L, { do: "pick", picks: { people: people.slice(i * 3, i * 3 + 3) } });
+      await dev.ask("POST", L, { do: "done" });
+      const h = (await host.ask("GET", L)).json;
+      say(h.results === null && h.who.every((w) => w.you || !("picks" in w)), "friends' picks wait till you've finished, as a stranger's do", h.who);
+      const devSeat = l.who.find((w) => w.name === "Dev").seat;
+      say((await dev.ask("POST", L, { do: "out", seat: l.who[0].seat })).status === 403, "only the host takes somebody out");
+      const out = (await host.ask("POST", L, { do: "out", seat: devSeat })).json;
+      say(out.private.letters !== made.json.letters && !out.who.some((w) => w.name === "Dev") && (await dev.ask("GET", L)).status === 404, "taken out at once", out.private);
+      say((await came(dev, made.json.letters, { name: "Dev" })).status === 404 && (await came(mo, out.private.letters, { name: "Mo" })).status === 200, "the old letters open nothing, and the new ones do");
+      const crowd = await Promise.all(Array.from({ length: 24 }, () => phone()).map((p) => came(p, out.private.letters)));
+      const full = (await q("SELECT count(*)::int AS n, count(DISTINCT name)::int AS names FROM lobby_seats WHERE lobby_id = $1", [made.json.lobby]))[0];
+      say(full.n === 25 && full.names === 25 && crowd.filter((r) => r.status === 409 && r.json.why === "full").length === 2, "twenty-five and no more, each by a name of their own", [full, crowd.map((r) => r.status)]);
+      const guess = phone();
+      const tried = [];
+      for (let i = 0; i < 7; i++) tried.push((await guess.ask("GET", `/api/lobbies/private?letters=SB${"BCDFGHJ"[i]}B`)).status);
+      say(tried.at(-1) === 429, "trying letters till some work is slowed down", tried);
     }
 
     // ---------- one still to air ----------

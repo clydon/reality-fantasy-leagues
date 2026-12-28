@@ -52,6 +52,8 @@ export const ASKS_LEAST = 3;
 /** Seats in a lobby, and how many of them bots keep warm until people come. */
 export const SEATS = 10;
 export const BOTS = 5;
+/** And in friends' own, where there are none. */
+export const PRIVATE_SEATS = 25;
 /** How many bots are in one with so many people in it: one goes as each comes. */
 export const botsWith = (people: number): number => Math.max(0, BOTS - people);
 

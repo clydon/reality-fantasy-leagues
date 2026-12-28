@@ -1,12 +1,18 @@
-import { randomUUID } from "node:crypto";
-import { dealtFace, dice, faceSeed } from "@/lib/faces";
-import { BOTS, botsWith, fits, isGame, isKind, lineOf, lobbiesOn, NAMES, SEATS, type LobbyGame, type LobbyKind, type LobbyOn } from "@/lib/game/lobby-kinds";
+import { randomInt, randomUUID } from "node:crypto";
+import { alike, nameOf } from "../../../rooms/src/filter";
+import { dealtFace, dice, faceSeed, partsOf } from "@/lib/faces";
+import { BOTS, botsWith, fits, isGame, isKind, lineOf, lobbiesOn, NAMES, PRIVATE_SEATS, SEATS, type LobbyGame, type LobbyKind, type LobbyOn } from "@/lib/game/lobby-kinds";
 import { botPicks, picksOf, placesOf, readPicks, type LobbyPicks, type LobbySeat } from "@/lib/game/lobby-score";
-import { colourName, colourOf, PALETTE } from "@/lib/people";
+import { isLobbys, tidyLetters } from "@/lib/letters";
+import { colourName, colourOf, isPaletteColour, PALETTE } from "@/lib/people";
 import { isUuid } from "./auth-helpers";
 import { HttpError, pool, tx } from "./db";
 import { seenHere } from "./follows";
+import { isGuest } from "./guests";
+import { Door, newLobbyLetters } from "./letters-gate";
 import { boardOf, keepAsks, resultsOf, seasonNow, type Board, type BoardAsk, type BoardPerson, type Did, type LobbyEpisode, type SeasonNow } from "./lobby-board";
+import { PERSON_NAME_SQL } from "./person-name";
+import { nameWontDo } from "./typed";
 
 // A show's public lobbies (docs/PLAN-lobbies.md, and "How it's built" at its foot; migration 0546): walk into an episode's game or its watch along, with no account. (Football's are rooms: lobbies.ts.)
 //
@@ -16,9 +22,11 @@ import { boardOf, keepAsks, resultsOf, seasonNow, type Board, type BoardAsk, typ
 //   lobbyOf       a lobby, for somebody with a seat in it
 //   act           pick, start (your picks are as they are), done (you've finished it), leave; and here, while its watch along's open
 //   myLobbies     the ones you're in
+//   makePrivate   one for your friends: the same game with no bots, up to 25, by its letters. atLobby, its door; joinByLetters, in. Its host can take somebody out (act), and then the letters are new
 //
 // WHAT NOBODY'S TOLD. Till you've finished the episode: anybody's picks, how many picked whom, and a word of what happened. Ever, of anybody else: their account's id, what they typed as a name, their photo,
-// their email. They're a dealt name, a color and a drawing. Everything about somebody else that leaves here is made by `whoOf` in lobbyOf (and the names and faces of readPage), and everything about what
+// their email. They're a dealt name, a color and a drawing. (In a private one, the
+// name they gave their friends.) Everything about somebody else that leaves here is made by `whoOf` in lobbyOf (and the names and faces of readPage), and everything about what
 // happened comes after `finished`.
 
 // ---------- what's there ----------
@@ -85,9 +93,12 @@ interface Row {
   seats: number | null;
   bots: { name: string; picks: LobbyPicks }[];
   shut_at: Date | null;
+  private: boolean;
+  host: string | null;
+  letters: string | null;
   people: number;
 }
-const COUNTED = `SELECT l.id, l.season_id, l.episode, l.kind, l.n, l.seats, l.bots, l.shut_at, (SELECT count(*)::int FROM lobby_seats s WHERE s.lobby_id = l.id) AS people FROM lobbies l`;
+const COUNTED = `SELECT l.id, l.season_id, l.episode, l.kind, l.n, l.seats, l.bots, l.shut_at, l.private, l.host, l.letters, (SELECT count(*)::int FROM lobby_seats s WHERE s.lobby_id = l.id) AS people FROM lobbies l`;
 /** Whether somebody new can be put in it. */
 const takes = (l: Row, now = Date.now()) => l.seats === null || (l.people < l.seats && (!l.shut_at || l.shut_at.getTime() > now));
 
@@ -120,7 +131,7 @@ async function readPage(season: SeasonNow, n: number): Promise<LobbyPage> {
   const board = await boardOf(season.id, n);
   const on = lobbiesOn(board.facts);
   const [{ rows }, { rows: watching }, { rows: said }] = await Promise.all([
-    pool.query<Row>(`${COUNTED} WHERE l.season_id = $1 AND l.episode = $2 ORDER BY l.kind, l.n`, [season.id, n]),
+    pool.query<Row>(`${COUNTED} WHERE l.season_id = $1 AND l.episode = $2 AND NOT l.private ORDER BY l.kind, l.n`, [season.id, n]),
     pool.query<{ all: number; here: number }>(ON_IT, [season.id, n]),
     // The threads somebody's put on it for everybody (reddit-added.ts), while their comments are kept: Reddit's never asked how many there were.
     pool.query<{ comments: number }>("SELECT count(*)::int AS comments FROM reddit_comments WHERE thread_id IN (SELECT thread_id FROM reddit_picks WHERE key = $1)", [`ep:${season.id}:${n}`]),
@@ -192,7 +203,7 @@ export async function lobbyPage(seasonId: string, episode: unknown, userId: stri
   const page = await had.value;
   const [me, mine] = await Promise.all([
     userId ? looksOf(userId) : isOnce(once) ? dealtBy(once) : null,
-    userId ? pool.query<{ kind: string; id: string }>("SELECT kind, lobby_id AS id FROM lobby_seats WHERE user_id = $1 AND season_id = $2 AND episode = $3", [userId, seasonId, n]).then(({ rows }) => new Map(rows.map((r) => [r.kind, r.id]))) : new Map<string, string>(),
+    userId ? pool.query<{ kind: string; id: string }>("SELECT kind, lobby_id AS id FROM lobby_seats WHERE user_id = $1 AND season_id = $2 AND episode = $3 AND NOT private", [userId, seasonId, n]).then(({ rows }) => new Map(rows.map((r) => [r.kind, r.id]))) : new Map<string, string>(),
   ]);
   if (!me) return page;
   const youIn = (l: LobbyTile): LobbyFace | null => (l.open === true && isKind(l.kind) ? { ...dealt(me.colour, new Set(l.who.map((w) => w.name))), face: me.face } : null);
@@ -308,7 +319,7 @@ export async function wantOf(body: { season?: unknown; episode?: unknown; kind?:
 export async function joinLobby(userId: string, { board, kind }: { board: Board; kind: LobbyKind }, o: { anyway?: boolean } = {}): Promise<Joined> {
   const [seasonId, n] = [board.season.id, board.episode.n];
   const as = (lobby: string, already: boolean): Joined => ({ lobby, kind, seasonId, episode: n, already, go: kind === "watch" ? watchHref(seasonId, n) : lobbyHref(lobby) });
-  const MINE = "SELECT lobby_id AS id FROM lobby_seats WHERE user_id = $1 AND season_id = $2 AND episode = $3 AND kind = $4";
+  const MINE = "SELECT lobby_id AS id FROM lobby_seats WHERE user_id = $1 AND season_id = $2 AND episode = $3 AND kind = $4 AND NOT private";
   const { rows: had } = await pool.query<{ id: string }>(MINE, [userId, seasonId, n, kind]);
   if (had[0]) return as(had[0].id, true);
   const was = await placeFor(userId, seasonId, n, !!o.anyway);
@@ -319,7 +330,7 @@ export async function joinLobby(userId: string, { board, kind }: { board: Board;
     await db.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`lobby:${seasonId}:${n}:${kind}`]);
     const { rows: mine } = await db.query<{ id: string }>(MINE, [userId, seasonId, n, kind]);
     if (mine[0]) return { id: mine[0].id, already: true };
-    const { rows } = await db.query<Row>(`${COUNTED} WHERE l.season_id = $1 AND l.episode = $2 AND l.kind = $3 ORDER BY l.n`, [seasonId, n, kind]);
+    const { rows } = await db.query<Row>(`${COUNTED} WHERE l.season_id = $1 AND l.episode = $2 AND l.kind = $3 AND NOT l.private ORDER BY l.n`, [seasonId, n, kind]);
     let lobby = rows.find((l) => takes(l))?.id;
     if (!lobby) {
       const id = (lobby = randomUUID());
@@ -336,6 +347,167 @@ export async function joinLobby(userId: string, { board, kind }: { board: Board;
   if (!seat.already) await fillIn(userId, board, true);
   pages.delete(`${seasonId}:${n}`);
   return as(seat.id, seat.already);
+}
+
+// ---------- a private one ----------
+
+/** Letters work this long after they're made: an old message never opens somebody else's lobby (the daily job lets them go: guests.ts). */
+export const LETTERS_DAYS = 60;
+/** Lobbies one person can make in a day. */
+const MADE_MOST = 20;
+/** Wrong letters tried, by where from (letters-gate.ts). */
+const door = ((globalThis as { gysLobbyDoor?: Door }).gysLobbyDoor ??= new Door());
+
+/** Who somebody is among their friends: signed in with an account, as they always are; a guest, by the name they give, with the face the page dealt them or one they've made. */
+export interface FriendAsked {
+  name?: unknown;
+  face?: unknown;
+  colour?: unknown;
+}
+/** A name that'll do, or a no in words before anything's made: `null` for none given. */
+export async function friendName(raw: unknown): Promise<string | null> {
+  if (raw === undefined || raw === null || raw === "") return null;
+  const name = nameOf(raw);
+  if (!name || (await nameWontDo(name))) throw new HttpError(400, "Not that one. Try another.", { field: "name" });
+  return name;
+}
+async function friendOf(userId: string, asked: FriendAsked): Promise<{ name: string; colour: string; face: string }> {
+  const looks = await looksOf(userId);
+  const colour = isPaletteColour(asked.colour) ? asked.colour : looks.colour;
+  if (await isGuest(userId)) return { name: (await friendName(asked.name)) ?? `Quick ${colourName(colour)}`, colour, face: partsOf(asked.face) ? (asked.face as string) : looks.face };
+  const { rows } = await pool.query<{ name: string }>(`SELECT ${PERSON_NAME_SQL("u")} AS name FROM "user" u WHERE u.id = $1`, [userId]);
+  return { name: rows[0]?.name || `Quick ${colourName(looks.colour)}`, ...looks };
+}
+/** Two of a name at one table are told apart: a guest's asked for another, and somebody with an account is "Sam 2". */
+function apartFrom(name: string, there: string[], guest: boolean): string {
+  const taken = (x: string) => there.some((y) => alike(y) === alike(x));
+  if (!taken(name)) return name;
+  if (guest && !name.startsWith("Quick ")) throw new HttpError(409, "Taken here. Add a letter.", { field: "name" });
+  for (let i = 2; ; i++) if (!there.includes(`${name} ${i}`)) return `${name} ${i}`;
+}
+
+const SEAT = "INSERT INTO lobby_seats (lobby_id, user_id, season_id, episode, kind, name, colour, face, was, private) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, true)";
+export interface PrivateMade extends Joined {
+  letters: string;
+}
+/** One of theirs, with them in it. */
+export async function makePrivate(userId: string, { board, kind }: { board: Board; kind: LobbyKind }, asked: FriendAsked, o: { anyway?: boolean } = {}): Promise<PrivateMade> {
+  if (!isGame(kind)) throw new HttpError(400, "Which game?");
+  const [seasonId, n] = [board.season.id, board.episode.n];
+  const { rows: lately } = await pool.query<{ n: number }>("SELECT count(*)::int AS n FROM lobbies WHERE host = $1 AND made_at > now() - interval '1 day'", [userId]);
+  if (lately[0].n >= MADE_MOST) throw new HttpError(429, "That’s a lot of lobbies for one day. Try again tomorrow.", { why: "lots" });
+  const me = await friendOf(userId, asked);
+  const was = await placeFor(userId, seasonId, n, !!o.anyway);
+  if (kind === "see") await keepAsks(board);
+  const id = randomUUID();
+  let letters = "";
+  await tx(async (db) => {
+    for (let i = 0; i < 8 && !letters; i++) {
+      const four = newLobbyLetters(() => randomInt(1 << 30) / (1 << 30));
+      const { rowCount } = await db.query("INSERT INTO lobbies (id, season_id, episode, kind, n, seats, bots, shut_at, private, host, letters) VALUES ($1, $2, $3, $4, 1, $5, '[]'::jsonb, $6, true, $7, $8) ON CONFLICT (letters) DO NOTHING", [
+        id, seasonId, n, kind, PRIVATE_SEATS, board.episode.state === "next" ? board.episode.airAt : null, userId, four,
+      ]);
+      if (rowCount) letters = four;
+    }
+    if (!letters) throw new HttpError(500, "Couldn’t make its letters. Try again.");
+    await db.query(SEAT, [id, userId, seasonId, n, kind, me.name, me.colour, me.face, was]);
+  });
+  await fillIn(userId, board, true);
+  return { lobby: id, kind, seasonId, episode: n, already: false, go: lobbyHref(id), letters };
+}
+
+export interface LobbyDoor {
+  letters: string;
+  kind: LobbyGame;
+  name: string;
+  line: string;
+  season: SeasonSaid;
+  episode: LobbyEpisode;
+  /** Whose it is; null: their account's gone. */
+  host: LobbyFace | null;
+  who: LobbyFace[];
+  of: number;
+  /** open; full; aired: it was for an episode that has, and its picks are closed. */
+  door: "open" | "full" | "aired";
+  closes: string | null;
+  /** They're in it already: straight there. */
+  yours: string | null;
+  /** Who a phone with no account would be, till they give a name; or who they are. */
+  you: LobbyFace | null;
+}
+async function byLetters(raw: unknown, from: string): Promise<Row> {
+  const wait = door.wait(from);
+  const slow = (ms: number) => new HttpError(429, "That’s a few wrong ones. Try again in a minute.", { why: "wait", wait: ms });
+  if (wait) throw slow(wait);
+  const letters = tidyLetters(typeof raw === "string" ? raw : "");
+  const { rows } = isLobbys(letters) ? await pool.query<Row>(`${COUNTED} WHERE l.letters = $1 AND l.made_at > now() - make_interval(days => ${LETTERS_DAYS})`, [letters]) : { rows: [] };
+  if (rows[0]) return rows[0];
+  const now = door.wrong(from);
+  throw now ? slow(now) : new HttpError(404, "Nobody has those letters. Check them with whoever sent them.", { why: "none" });
+}
+const doorOf = (l: Row): LobbyDoor["door"] => (l.shut_at && l.shut_at.getTime() <= Date.now() ? "aired" : l.people >= (l.seats ?? PRIVATE_SEATS) ? "full" : "open");
+
+/** A private one's door, for anybody with its letters. */
+export async function atLobby(raw: unknown, from: string, userId: string | null, once: unknown = null): Promise<LobbyDoor> {
+  const l = await byLetters(raw, from);
+  const [board, { rows: seats }, me] = await Promise.all([
+    boardOf(l.season_id, l.episode),
+    pool.query<LobbyFace & { user_id: string }>("SELECT user_id, name, colour, face FROM lobby_seats WHERE lobby_id = $1 ORDER BY came_at, id", [l.id]),
+    userId ? friendOf(userId, {}) : isOnce(once) ? ((x) => ({ name: `Quick ${colourName(x.colour)}`, ...x }))(dealtBy(once)) : null,
+  ]);
+  const face = ({ name, colour, face: drawn }: LobbyFace): LobbyFace => ({ name, colour, face: drawn });
+  const host = seats.find((s) => s.user_id === l.host);
+  const kind = l.kind as LobbyGame;
+  return {
+    letters: l.letters!, kind, name: NAMES[kind], line: lineOf(kind, board.facts), season: seasonSaid(board.season), episode: board.episode,
+    host: host ? face(host) : null, who: seats.map(face), of: l.seats ?? PRIVATE_SEATS, door: doorOf(l), closes: l.shut_at?.toISOString() ?? null,
+    yours: userId && seats.some((s) => s.user_id === userId) ? l.id : null, you: me,
+  };
+}
+
+/** Whether somebody new can come in by them, before they're given an account to come in with; and the name they'd have. */
+export async function mayComeIn(raw: unknown, from: string, asked: FriendAsked): Promise<void> {
+  const l = await byLetters(raw, from);
+  const at = doorOf(l);
+  if (at !== "open") throw new HttpError(409, at === "aired" ? AIRED : "It’s full", { why: at });
+  const name = await friendName(asked.name);
+  if (name) apartFrom(name, (await pool.query<{ name: string }>("SELECT name FROM lobby_seats WHERE lobby_id = $1", [l.id])).rows.map((r) => r.name), true);
+}
+export async function joinByLetters(userId: string, raw: unknown, from: string, asked: FriendAsked, o: { anyway?: boolean } = {}): Promise<Joined> {
+  const l = await byLetters(raw, from);
+  const as = (already: boolean): Joined => ({ lobby: l.id, kind: l.kind as LobbyKind, seasonId: l.season_id, episode: l.episode, already, go: lobbyHref(l.id) });
+  const MINE = "SELECT 1 FROM lobby_seats WHERE lobby_id = $1 AND user_id = $2";
+  if ((await pool.query(MINE, [l.id, userId])).rows.length) return as(true);
+  const [me, guest, board] = [await friendOf(userId, asked), await isGuest(userId), await boardOf(l.season_id, l.episode)];
+  const was = await placeFor(userId, l.season_id, l.episode, !!o.anyway);
+  const already = await tx(async (db) => {
+    // (The lobby's own row held: nobody's the twenty-sixth, and somebody taken out this second has no letters to come back by.)
+    const { rows: now } = await db.query<{ letters: string | null }>("SELECT letters FROM lobbies WHERE id = $1 FOR UPDATE", [l.id]);
+    if ((await db.query(MINE, [l.id, userId])).rows.length) return true;
+    const { rows: there } = await db.query<{ name: string }>("SELECT name FROM lobby_seats WHERE lobby_id = $1", [l.id]);
+    if (now[0]?.letters !== l.letters) throw new HttpError(404, "Those letters have changed. Ask for the new ones.", { why: "none" });
+    const at = doorOf({ ...l, people: there.length });
+    if (at !== "open") throw new HttpError(409, at === "aired" ? AIRED : "It’s full", { why: at });
+    await db.query(SEAT, [l.id, userId, l.season_id, l.episode, l.kind, apartFrom(me.name, there.map((x) => x.name), guest), me.colour, me.face, was]);
+    return false;
+  });
+  if (!already) await fillIn(userId, board, true);
+  return as(already);
+}
+/** Its host takes somebody out: at once, and the letters are new ones, so nobody comes back in by the old. */
+async function takeOut(l: Row, hostId: string, seat: unknown): Promise<void> {
+  if (!l.private || l.host !== hostId) throw new HttpError(403, "Only whoever made it can do that");
+  if (typeof seat !== "string" || !isUuid(seat)) throw new HttpError(400, "Who?");
+  await tx(async (db) => {
+    await db.query("SELECT 1 FROM lobbies WHERE id = $1 FOR UPDATE", [l.id]);
+    const { rowCount } = await db.query("DELETE FROM lobby_seats WHERE lobby_id = $1 AND id = $2 AND user_id <> $3", [l.id, seat, hostId]);
+    if (!rowCount) throw new HttpError(404, "They’re not in it");
+    for (let i = 0; i < 8; i++) {
+      const four = newLobbyLetters(() => randomInt(1 << 30) / (1 << 30));
+      if ((await db.query("UPDATE lobbies SET letters = $2 WHERE id = $1 AND NOT EXISTS (SELECT 1 FROM lobbies x WHERE x.letters = $2)", [l.id, four])).rowCount) return;
+    }
+    throw new HttpError(500, "Couldn’t make new letters. Try again.");
+  });
 }
 
 /**
@@ -394,6 +566,8 @@ export interface LobbyWho extends LobbyFace {
   /** Their seat: nothing to do with their account. */
   seat: string;
   you?: true;
+  /** A private one's: whoever made it. */
+  host?: true;
   /** They've picked. Which, only once you've finished. */
   picked: boolean;
   /** Their picks are as they'll stay: they're watching, or they've finished. */
@@ -432,6 +606,8 @@ export interface LobbyRead {
   /** Its picks close then (ISO), for everybody; null: yours close as you start. */
   closes: string | null;
   seats: { people: number; bots: number; of: number };
+  /** Friends' own: its letters (null: they've stopped working), and whether you made it. Null for a public one. */
+  private: { letters: string | null; host: boolean } | null;
   you: { seat: string; /** One or more of them can be there already, from another lobby on the episode (fillIn). */ picks: LobbyPicks | null; /** They can still change. */ open: boolean; started: boolean; done: boolean };
   /** What there is to pick: so many people, or (0) an answer to each question. */
   pick: number;
@@ -511,10 +687,11 @@ export async function lobbyOf(userId: string, lobbyId: string): Promise<LobbyRea
     id: lobby.id, kind, name: NAMES[kind], line: lineOf(kind, board.facts), n: lobby.n, season: seasonSaid(board.season), episode: board.episode,
     closes: lobby.shut_at?.toISOString() ?? null,
     seats: { people: seats.length, bots: bots.length, of: lobby.seats ?? SEATS },
+    private: lobby.private ? { letters: lobby.letters, host: lobby.host === userId } : null,
     you: { seat: me.id, picks: me.picks, open: !settled(lobby, me, now), started: !!me.locked_at, done: finished },
     pick: picksOf(kind), people: board.people, asks: kind === "see" ? board.asks : [],
     who: [
-      ...seats.map((s) => ({ ...whoOf(s.id, { name: s.name, colour: s.colour, face: s.face }, s.picks, settled(lobby, s, now)), ...(s.id === me.id ? { you: true as const } : {}) })),
+      ...seats.map((s) => ({ ...whoOf(s.id, { name: s.name, colour: s.colour, face: s.face }, s.picks, settled(lobby, s, now)), ...(s.id === me.id ? { you: true as const } : {}), ...(lobby.private && s.user_id === lobby.host ? { host: true as const } : {}) })),
       ...bots.map((b) => whoOf(b.id, robot(b.name), b.picks, true)),
     ].sort((a, b) => (a.place ?? 99) - (b.place ?? 99)),
     results: went
@@ -528,7 +705,7 @@ export async function lobbyOf(userId: string, lobbyId: string): Promise<LobbyRea
 }
 
 /** What somebody does in theirs. */
-export async function act(userId: string, lobbyId: string, body: { do?: unknown; picks?: unknown }): Promise<LobbyRead | { left: true } | { done: true } | { here: number }> {
+export async function act(userId: string, lobbyId: string, body: { do?: unknown; picks?: unknown; seat?: unknown }): Promise<LobbyRead | { left: true } | { done: true } | { here: number }> {
   const { lobby, me } = await seatsOf(lobbyId, userId);
   if (body.do === "here") {
     await pool.query("UPDATE lobby_seats SET here_at = now() WHERE lobby_id = $1 AND user_id = $2", [lobby.id, userId]);
@@ -541,6 +718,10 @@ export async function act(userId: string, lobbyId: string, body: { do?: unknown;
     if (!rowCount) throw new HttpError(409, "You’ve finished this one");
     pages.delete(`${lobby.season_id}:${lobby.episode}`);
     return { left: true };
+  }
+  if (body.do === "out") {
+    await takeOut(lobby, userId, body.seat);
+    return lobbyOf(userId, lobby.id);
   }
   if (body.do === "done") {
     const e = (await seasonNow(lobby.season_id)).episodes.find((x) => x.n === lobby.episode);
@@ -556,7 +737,7 @@ export async function act(userId: string, lobbyId: string, body: { do?: unknown;
     await pool.query("UPDATE lobby_seats SET locked_at = COALESCE(locked_at, now()) WHERE lobby_id = $1 AND user_id = $2", [lobby.id, userId]);
     return lobbyOf(userId, lobby.id);
   }
-  if (body.do !== "pick") throw new HttpError(400, "do: pick, start, done or leave");
+  if (body.do !== "pick") throw new HttpError(400, "do: pick, start, done, leave or out");
   const board = await boardOf(lobby.season_id, lobby.episode);
   const picks = readPicks(lobby.kind, body.picks, board);
   if ("problem" in picks) throw new HttpError(400, picks.problem);
@@ -581,17 +762,19 @@ export interface MyLobby {
   points: number | null;
   place: number | null;
   of: number | null;
+  /** Friends' own. */
+  private: boolean;
   go: string;
 }
 /** The ones they're in, the latest first. */
 export async function myLobbies(userId: string): Promise<MyLobby[]> {
-  const { rows } = await pool.query<{ id: string; kind: string; season_id: string; episode: number }>("SELECT lobby_id AS id, kind, season_id, episode FROM lobby_seats WHERE user_id = $1 ORDER BY came_at DESC LIMIT 20", [userId]);
+  const { rows } = await pool.query<{ id: string; kind: string; season_id: string; episode: number; private: boolean }>("SELECT lobby_id AS id, kind, season_id, episode, private FROM lobby_seats WHERE user_id = $1 ORDER BY came_at DESC LIMIT 20", [userId]);
   const one = async (r: (typeof rows)[number]): Promise<MyLobby | null> => {
     const none = { points: null, place: null, of: null };
-    if (!isGame(r.kind)) return { id: r.id, kind: "watch", name: NAMES.watch, season: seasonSaid(await seasonNow(r.season_id)), episode: r.episode, at: "watch", ...none, go: watchHref(r.season_id, r.episode) };
+    if (!isGame(r.kind)) return { id: r.id, kind: "watch", name: NAMES.watch, season: seasonSaid(await seasonNow(r.season_id)), episode: r.episode, at: "watch", ...none, private: false, go: watchHref(r.season_id, r.episode) };
     const l = await lobbyOf(userId, r.id);
     const at = l.results ? "done" : l.waiting ? "waiting" : l.who.some((w) => w.you && w.picked) || !l.you.open ? "ready" : "pick";
-    return { id: r.id, kind: r.kind, name: l.name, season: l.season, episode: r.episode, at, ...(l.results ? { points: l.results.points, place: l.results.place, of: l.results.of } : none), go: lobbyHref(r.id) };
+    return { id: r.id, kind: r.kind, name: l.name, season: l.season, episode: r.episode, at, ...(l.results ? { points: l.results.points, place: l.results.place, of: l.results.of } : none), private: r.private, go: lobbyHref(r.id) };
   };
   // One that can't be read costs that one, not the list.
   const all = await Promise.all(rows.map((r) => one(r).catch((e) => (console.error("[lobbies] one of theirs:", (e as Error).message), null))));

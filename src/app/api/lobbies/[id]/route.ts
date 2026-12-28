@@ -12,6 +12,7 @@ import { act, lobbyOf } from "@/lib/server/show-lobbies";
 //        { do: "done" }                          you've finished it
 //        { do: "leave" }                         before you've finished: { left: true }
 //        { do: "here" }                          a watch along is open, every half a minute while it is: { here }, how many are
+//        { do: "out", seat }                     a private one's host takes somebody out, by their seat: at once, and its letters are new ones
 // The rest answer the lobby as it now is. 409 with why "closed": too late to change a pick.
 type Params = { params: Promise<{ id: string }> };
 
@@ -23,5 +24,5 @@ export const GET = apiRoute(async (req, { params }: Params) => {
 export const POST = apiRoute(async (req, { params }: Params) => {
   const session = await requireAuthSession(req);
   if (isImpersonating(session)) throw new HttpError(403, "Acting as them: their picks are theirs");
-  return NextResponse.json(await act(session.user.id, (await params).id, (await req.json().catch(() => ({}))) as { do?: unknown; picks?: unknown }));
+  return NextResponse.json(await act(session.user.id, (await params).id, (await req.json().catch(() => ({}))) as { do?: unknown; picks?: unknown; seat?: unknown }));
 });
