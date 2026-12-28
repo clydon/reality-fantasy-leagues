@@ -1,7 +1,7 @@
 // Dev-only: the front page that opens onto the lobbies, a show's lobbies, a football game's and a lobby (docs/PLAN-lobbies.md; src/front2/first, src/new/lobbies), gone through as a stranger with a thumb, and a
-// picture of each. `walk` joins one, as anybody would, so a made-up account and its seat are in that database until it's done: it takes out whoever walked in while it ran.
+// picture of each. `walk` and `own` join one, as anybody would, so a made-up account and its seat are in that database until it's done: it takes out whoever walked in while it ran.
 //
-//   node scripts/play/build.js && BASE=http://localhost:3000 node scripts/dev-test/look-lobbies.js [--size=412x760,360x640,320x568] [--only=front,show,later,soon,door,private,watch,match,walk,signed] [--out=.ui-atlas/lobbies]
+//   node scripts/play/build.js && BASE=http://localhost:3000 node scripts/dev-test/look-lobbies.js [--size=412x760,360x640,320x568] [--only=front,show,later,soon,door,private,watch,match,walk,own,signed] [--out=.ui-atlas/lobbies]
 //        [--season=survivor:51] [--airing=below-deck:13] [--user=zt_x --pass=...: `signed`]
 //
 // Needs the app on $BASE, .play built beside it, and a local database with those seasons and migration 0546. A football game is on it where the app's rooms are up: ROOMS_URL and ROOMS_ON_FILE to a stand-in's (--rooms=8797 is one, with 128 in every game) say so. Says of every page: words cut off, anything sideways, targets
@@ -13,7 +13,7 @@ const path = require("path");
 const { open } = require("./browser");
 const arg = (k, d) => (process.argv.slice(2).find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
 const SIZES = arg("size", "412x760").split(",").map((s) => s.split("x").map(Number));
-const ONLY = arg("only", "front,show,later,soon,door,private,watch,match,walk").split(",");
+const ONLY = arg("only", "front,show,later,soon,door,private,watch,match,walk,own").split(",");
 const OUT = path.resolve(arg("out", ".ui-atlas/lobbies"));
 const BASE = process.env.BASE || "http://localhost:3000";
 let bad = 0;
@@ -136,12 +136,35 @@ const seen = (page) =>
       await page.waitForURL(/\/front$/, { timeout: 8000 }).catch(() => {});
       ok(/\/front$/.test(page.url()), `${at} walk: Back again, to the front page`, page.url());
     });
+    await part("own", async () => {
+      // A private one: made by one phone, its link opened by another.
+      await page.goto(`${BASE}${show}/few?with=friends`, { waitUntil: "load" });
+      await page.locator("[data-name]").fill("Rose");
+      await page.locator('[data-next="own"]').click();
+      await page.waitForSelector("[data-link]", { timeout: 60_000 });
+      const letters = await page.locator("[data-link]").getAttribute("data-link");
+      ok(/^[B-Z]{4}$/.test(letters) && /[SV]/.test(letters), `${at} own: it has four letters of a lobby's`, letters);
+      await look("private-in");
+      const two = await open({ width, height, motion: "on" });
+      two.page.setDefaultTimeout(12_000);
+      await two.page.goto(`${BASE}/${letters}`, { waitUntil: "load" });
+      await two.page.waitForSelector("[data-friends-door]");
+      const said = await two.page.locator("main").innerText();
+      ok(/Rose’s lobby/.test(said) && !/Bots/.test(said), `${at} own: the link says whose it is, with no bots in it`, said.slice(0, 200));
+      await two.page.locator("[data-name]").fill("Dev");
+      await two.page.waitForTimeout(700);
+      await two.page.screenshot({ path: path.join(OUT, `private-door${at === "412x760" ? "" : `-${at}`}.png`) });
+      await two.page.locator('[data-next="own"]').click();
+      await two.page.waitForSelector("[data-lobby-in]", { timeout: 60_000 });
+      ok((await two.page.locator('[data-seat="taken"]').count()) === 1, `${at} own: both of them in it, and nobody else`);
+      await two.close();
+    });
     // (The app's own frame asks for Home on every page of it, a stranger's too, and is told no: tune-in.tsx, long before these.)
     const errors = t.errors.filter((e) => !/401.*\/api\/me\/home/.test(e));
     ok(!errors.length, `${at}: no errors`, errors.slice(0, 5));
     await t.close();
   }
-  if (ONLY.includes("walk")) {
+  if (ONLY.includes("walk") || ONLY.includes("own")) {
     const { rowCount } = await pool.query(`DELETE FROM "user" WHERE id IN (SELECT user_id FROM new_accounts WHERE way = 'lobby' AND made_at >= $1)`, [t0]);
     await pool.query("DELETE FROM lobbies l WHERE made_at >= $1 AND NOT EXISTS (SELECT 1 FROM lobby_seats s WHERE s.lobby_id = l.id)", [t0]);
     console.log(`  (${rowCount} who walked in, taken out again)`);

@@ -50,6 +50,24 @@ function Episodes({ all, on, word, onPick }: { all: LobbyEpisode[]; on: number; 
   );
 }
 
+/** One of the night's comments, where one's been found that gives nothing away (from its first two minutes), landing at its moment on the whole of the episode. What's ahead is only ever flat. */
+function Said({ said }: { said: { at: number; text: string } }) {
+  const s = Math.floor(said.at / 1000);
+  return (
+    <span className="mt-2.5 block">
+      <span className="line-clamp-2 w-fit max-w-full rounded-[4px] bg-[#3a4763] px-3 py-1.5 text-row font-extrabold leading-tight">{said.text}</span>
+      <span className="mt-1.5 flex items-center gap-2.5">
+        <b className="type-num leading-none" style={{ fontSize: 19 }}>
+          {`${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`}
+        </b>
+        <span aria-hidden className="relative block h-[3px] flex-1 bg-[repeating-linear-gradient(90deg,rgba(243,246,251,.3)_0_4px,transparent_4px_6px)]">
+          <i className="absolute -top-2 left-0 block h-[19px] w-1 rounded-full bg-foreground" />
+        </span>
+      </span>
+    </span>
+  );
+}
+
 /** Just the show and the crowd: who's here now, and who was. */
 function Along({ t, episode, href, quiet }: { t: LobbyTile; episode: LobbyEpisode; href: string; quiet: boolean }) {
   const n = howMany(t);
@@ -77,11 +95,13 @@ function Along({ t, episode, href, quiet }: { t: LobbyTile; episode: LobbyEpisod
       {episode.state === "next" ? (
         <span className="mt-3 block h-[22px] text-body font-semibold leading-snug">{when ? `${when}. Comments and polls.` : ""}</span>
       ) : (
-        // (No comment of the night's is here: nothing can tell which give it away.)
+        <>
+        {t.watch?.comment && <Said said={t.watch.comment} />}
         <span className="mt-2.5 flex items-baseline justify-between gap-3 text-body-small font-semibold leading-snug">
           <span>{"Everybody’s comments as you watch"}</span>
           {before && <span className={`flex-none ${quiet ? "invisible" : ""}`}>{before}</span>}
         </span>
+        </>
       )}
     </NavLink>
   );

@@ -4,7 +4,7 @@
 // over a typed one could say who wins. That some of them are bots is said here, over the button, always, while there's a bot in it.
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useRouter } from "next/navigation";
-import { Link2, Lock, Play, Plus, Send } from "lucide-react";
+import { Link2, Plus } from "lucide-react";
 import { splitFrame } from "@/lib/art-frame";
 import { BOT_FACE } from "@/lib/faces";
 import { lobbyPaths, seasonLine, type LobbyFace, type LobbyPage } from "@/lib/lobbies";
@@ -17,6 +17,7 @@ import { goTo } from "../nav";
 import { FitLine } from "../ui/fit-line";
 import { toast } from "../ui/toast";
 import { LobbyTop, MyFace, Quiet, Yellow, type LobbyMe } from "./parts";
+import { isPrivate, MakeOwn } from "./own";
 import { join, useLobbies } from "./read";
 import { worldOf, type Cast } from "./show";
 import { before, useWhen } from "./when";
@@ -119,12 +120,7 @@ export function LobbyDoor({ first, kind, cast, me, friends }: { first: LobbyPage
           up={up}
           me={me}
           right={
-            friends ? (
-              <span className="flex items-center gap-1.5">
-                <Lock className="size-4" strokeWidth={2.75} aria-hidden />
-                Private
-              </span>
-            ) : undefined
+            friends ? isPrivate : undefined
           }
         />
         <DoorName head={top} name={t.name} on={`${seasonLine(s)}, ${s.words.episode} ${ep}`} line={soon ? "Opens next week." : line} />
@@ -139,7 +135,7 @@ export function LobbyDoor({ first, kind, cast, me, friends }: { first: LobbyPage
             )}
           </div>
         ) : friends ? (
-          <OwnLobby t={t} you={you} me={me} />
+          <MakeOwn season={s.id} episode={ep} kind={t.kind} you={you} me={me} />
         ) : (
           <>
             {!watch && (
@@ -188,36 +184,5 @@ export function LobbyDoor({ first, kind, cast, me, friends }: { first: LobbyPage
         )}
       </main>
     </CoverProvider>
-  );
-}
-
-/** One of your own: everybody in it came by its link. */
-function OwnLobby({ t, you, me }: { t: LobbyPage["lobbies"][number]; you: LobbyFace | null; me: LobbyMe | null }) {
-  // Private lobbies are the server's next part: till then this is what one looks like, and there's no link to send that would go nowhere.
-  const notYet = () => toast("Private lobbies open this week", { quiet: true });
-  return (
-    <>
-      <ul aria-label="Who’s in it" className="relative mt-5 grid grid-cols-5 gap-y-2 px-3">
-        <Seat you me={me} who={you} name="You" />
-        {Array.from({ length: SEATS - 1 }, (_, i) => (
-          <Seat key={i} plus />
-        ))}
-      </ul>
-      <div className="relative mt-auto px-4 pb-[calc(20px+env(safe-area-inset-bottom,0px))] pt-4">
-        <span data-link className="flex h-[52px] items-center gap-2.5 rounded-[4px] bg-foreground/[.12] px-3.5 text-body font-bold">
-          <Link2 className="size-5 flex-none" strokeWidth={2.5} aria-hidden />
-          gameyourshow.com/KQRM
-        </span>
-        <div className="mt-2">
-          <Yellow data-next="send" icon={Send} onClick={notYet}>
-            Send the link
-          </Yellow>
-        </div>
-        <Quiet data-next="alone" icon={Play} line="They can catch up whenever they like" onClick={notYet}>
-          Start without them
-        </Quiet>
-        <p className="mt-3 text-center text-body-small font-semibold text-foreground/85">{t.closes ? "Free." : me ? "Free, for you and for them." : "Free. No account, for you or for them."} The link’s an example.</p>
-      </div>
-    </>
   );
 }
