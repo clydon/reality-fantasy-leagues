@@ -615,7 +615,7 @@ function PlayerRow({ g, r, rank, extras, total, below, onClick }: { g: GameView;
         <span className="flex min-w-0 items-center gap-1.5 text-row font-semibold">
           <span className="truncate">{r.name}</span>
           {r.you && <span className="type-caption rounded-[2px] bg-foreground px-1.5 py-0.5 text-[10px] tracking-[0.06em] text-background">You</span>}
-          {r.bot && <span className="type-caption rounded-[2px] bg-secondary px-1.5 py-0.5 text-[10px] tracking-[0.06em] text-muted-foreground">Computer</span>}
+          {r.bot && <span className="type-caption rounded-[2px] bg-secondary px-1.5 py-0.5 text-[10px] tracking-[0.06em] text-muted-foreground">Bot</span>}
         </span>
         <span className="ml-auto flex flex-none items-center gap-[3px]">{extras}</span>
         {total === undefined ? <b className="type-num min-w-[34px] flex-none text-right text-num">{r.total}</b> : total}

@@ -5,7 +5,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { fiveOf, rightOf, leftHanging, pointsFor, packed, unpacked, teamName, rateOf } = jiti("../src/lib/game/story-shapes.ts");
+const { fiveOf, openerOf, asAFriend, rightOf, leftHanging, pointsFor, packed, unpacked, teamName, rateOf } = jiti("../src/lib/game/story-shapes.ts");
 const { doesWhat, doesNow, didThen, baseOf } = jiti("../src/lib/game/does-what.ts");
 const { pastOf } = jiti("../src/lib/game/story-rules.ts");
 
@@ -200,4 +200,25 @@ test("and never who, beside whether anybody does", () => {
     const who = five.find((q) => /^Who /.test(q)).replace(/^Who (gets|cries|falls)/, (_, v) => ({ gets: "get", cries: "cry", falls: "fall" })[v]).replace("?", "");
     assert.ok(!five.some((q) => /^Does/.test(q) && q.includes(who)), five.join(" / "));
   }
+});
+
+test("what somebody's asked first: what's between its people before how the work gets done, one plain thing, and never a wall of faces", () => {
+  const may = (does, id = "x", size = 1) => ({ id, does, kind: "event", every: false, size });
+  // Each happened in one of the last two: near enough even.
+  const with_ = (...targets) => past({ goes: false, targets, people: NAMES.map((x, i) => person(x, i, { team: null, props: {} })), nights: [{ n: 1, words: null, whole: true, did: [] }, { n: 2, words: null, whole: true, did: targets.map((t) => ({ id: t.id, who: ["Dev Marsh"] })) }] });
+  const first = (p, n = 3) => openerOf(fiveOf(p, n)).question;
+  assert.equal(first(with_(may("make a service or operational mistake", "a", 9), may("score a point for their team", "b", 9), may("get into a confrontation with a guest", "c", 0))), "Does somebody argue with a guest?");
+  // What takes an "or" to say is asked nowhere in the five.
+  for (let n = 1; n <= 12; n++) assert.ok(!fiveOf(with_(may("make a service or operational mistake")), n).some((q) => / or /.test(q.question)));
+  // With nothing between them to go on, something anybody'd ask of people, never the dry one.
+  for (let n = 1; n <= 12; n++) assert.match(first(with_(may("score a point for their team")), n), /cry|fall out|hug|told off|giggles|make up|bleeped|storm off|prank|toast/);
+  // A story's the same, from its first.
+  for (let n = 1; n <= 12; n++) assert.match(first(past({ story: true, targets: [] }), n), /fight|hurt|cry|hug|sneak|make up/);
+  for (let n = 1; n <= 12; n++) assert.ok((openerOf(fiveOf(past(), n)).options?.length ?? 2) <= 6);
+});
+
+test("a rulebook's words as a friend would say them, and the same thing still", () => {
+  assert.deepEqual(["receive a reprimand or warning from the captain", "receive praise or recognition from the captain", "get in an argument with their partner", "get criticized by a chef about their work", "find an idol"].map(asAFriend), [
+    "get told off by the captain", "get praised by the captain", "argue with their partner", "get criticized by a chef", "find an idol",
+  ]);
 });

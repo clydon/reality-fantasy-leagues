@@ -624,7 +624,7 @@ function checkDraft(draft, { ctx = null, pack = null, words = '', kind, carry = 
   if (isObj(d.bots)) {
     const asked = Number.isInteger(d.bots.n) ? d.bots.n : 1;
     const n = asked > 1 && numbersIn(words, { kind: pageKind }).has(asked) ? Math.min(5, asked) : 1;
-    if (asked !== n) result.dropped.push({ part: 'bots.n', value: asked, why: asked > 5 ? 'up to five computer players' : "a number they didn't say" });
+    if (asked !== n) result.dropped.push({ part: 'bots.n', value: asked, why: asked > 5 ? 'up to five bots' : "a number they didn't say" });
     result.offers.bots = { n, level: ['easy', 'normal', 'sharp'].includes(d.bots.level) ? d.bots.level : 'normal' };
   }
 

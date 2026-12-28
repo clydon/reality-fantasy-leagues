@@ -1193,7 +1193,7 @@ function DrawRoom({ seasonId, show, game, onSettings }: { seasonId: string; show
               <SeatFace game={game} playerId={s.playerId} />
               <b className="min-w-0 flex-1 truncate text-row">{s.name}</b>
               {s.you && <span className="type-kicker rounded-[2px] bg-secondary px-1.5 py-0.5 ">You</span>}
-              {s.bot && <span className="type-kicker rounded-[2px] bg-secondary px-1.5 py-0.5 text-muted-foreground">Computer</span>}
+              {s.bot && <span className="type-kicker rounded-[2px] bg-secondary px-1.5 py-0.5 text-muted-foreground">Bot</span>}
             </li>
           ))}
         </ul>
@@ -1245,7 +1245,7 @@ function OrderList({ seasonId, show, game }: { seasonId: string; show: ShowData;
             <SeatFace game={game} playerId={s.playerId} />
             <b className="min-w-0 flex-1 truncate text-row">{s.name}</b>
             {s.you && <span className="type-kicker rounded-[2px] bg-secondary px-1.5 py-0.5 ">You</span>}
-            {s.bot && <span className="type-kicker rounded-[2px] bg-secondary px-1.5 py-0.5 text-muted-foreground">Computer</span>}
+            {s.bot && <span className="type-kicker rounded-[2px] bg-secondary px-1.5 py-0.5 text-muted-foreground">Bot</span>}
           </li>
         ))}
       </ol>

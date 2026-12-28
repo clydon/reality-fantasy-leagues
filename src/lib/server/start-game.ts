@@ -854,7 +854,7 @@ export async function startGame(
         userId: user.id,
         kind: "game.start",
         tier: 1,
-        text: `${starter} started ${choice.name}${when}${opts.again ? `, again after ${opts.again.label}` : ""}${bots ? ` with ${bots} computer ${bots === 1 ? "player" : "players"}` : ""}`,
+        text: `${starter} started ${choice.name}${when}${opts.again ? `, again after ${opts.again.label}` : ""}${bots ? ` with ${bots} ${bots === 1 ? "bot" : "bots"}` : ""}`,
         detail: { game: choice.key, from: phase ? settled : opts.from, ...(phase ? { phase: phase.id } : {}), to, bots },
       });
     },

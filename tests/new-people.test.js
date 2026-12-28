@@ -69,10 +69,14 @@ test("let in as it's made while the doors are open, till a hundred have been in 
   answers([]); assert.equal(await S.openNow(), false);
 });
 
-test("our AI: somebody new has six a day, new people twelve between them; nobody else is asked about, nor a site admin", async (t) => {
+/** What's kept of whether the bot's signed in to ChatGPT (bot-door.ts): on its backup, on the website, or nobody's looked yet. */
+const [BACKUP, WEBSITE, UNSAID] = [[{ value: { since: 1, told: 1 } }], [{ value: { back: 1 } }], []];
+
+test("our AI: somebody new has six a day of its backup's month and twelve of ChatGPT's website, new people twelve and forty-eight between them; nobody else is asked about, nor a site admin", async (t) => {
   process.env.NEWCOMERS_FROM = "2026-12-28T00:00:00Z";
   t.after(() => delete process.env.NEWCOMERS_FROM);
-  const is = (isnew, all, mine) => answers([[/AS isnew/, [{ isnew }]], [/FROM ai_usage/, [{ all, mine }]]]);
+  let door = BACKUP;
+  const is = (isnew, all, mine) => answers([[/AS isnew/, [{ isnew }]], [/FROM ai_usage/, [{ all, mine }]], [/bot_door/, door]]);
   const ask = (user, admin = false) => inAiRequest("/api/x", async () => {
     aiRequestUser(user, admin);
     return N.mayAsk();
@@ -80,6 +84,12 @@ test("our AI: somebody new has six a day, new people twelve between them; nobody
   is(true, 5, 5); await ask("new");
   is(true, 6, 6); await assert.rejects(ask("new"), (e) => e.status === 429 && e.message === N.NO_MORE_TODAY);
   is(true, 12, 0); await assert.rejects(ask("new"), { status: 429 });
+  door = UNSAID;
+  is(true, 12, 0); await assert.rejects(ask("new"), { status: 429 });
+  door = WEBSITE;
+  is(true, 47, 11); await ask("new");
+  is(true, 12, 12); await assert.rejects(ask("new"), { status: 429 });
+  is(true, 48, 0); await assert.rejects(ask("new"), { status: 429 });
   is(false, 50, 50); await ask("here-before");
   answers([]); await ask("admin", true);
   await N.mayAsk();
@@ -88,11 +98,13 @@ test("our AI: somebody new has six a day, new people twelve between them; nobody
 test("the clock leaves what's only new people's once their share's gone, and nothing before that", async (t) => {
   process.env.NEWCOMERS_FROM = "2026-12-28T00:00:00Z";
   t.after(() => delete process.env.NEWCOMERS_FROM);
-  const is = (all) => {
+  const is = (all, door = BACKUP) => {
     N.forgetHeld();
-    answers([[/FROM ai_usage/, [{ all, mine: 0 }]], [/AS kind/, [{ kind: "season", id: "s1" }, { kind: "couch", id: "c1" }]]]);
+    answers([[/bot_door/, door], [/FROM ai_usage/, [{ all, mine: 0 }]], [/AS kind/, [{ kind: "season", id: "s1" }, { kind: "couch", id: "c1" }]]]);
   };
   is(11); assert.equal((await N.heldNow()).seasons.size, 0);
+  is(47, WEBSITE); assert.equal((await N.heldNow()).seasons.size, 0);
+  is(48, WEBSITE); assert.equal((await N.heldNow()).seasons.size, 1);
   is(12);
   const held = await N.heldNow();
   assert.deepEqual([[...held.seasons], [...held.couches]], [["s1"], ["c1"]]);

@@ -600,7 +600,7 @@ function PreviewMonthBar({ month }: { month: DeskSettings["previews"]["month"] }
 
 /** Which AI our bot asks (part 7c; ask-bot.ts BOT_PROVIDERS): each with what it means; Gemini shown, not a choice. */
 const BOT_AIS = [
-  ["chatgpt", "ChatGPT, signed in", "Our bot's own account on its computer. A full episode takes it about 2½ to 4 minutes."],
+  ["chatgpt", "ChatGPT’s website", "Our bot's own account there, from its own computer. A full episode takes it about 2½ to 4 minutes."],
   ["claude", "Claude", "Through the Claude Code CLI on the bot's computer, on its plan."],
 ] as const;
 /** "Thu, Dec 31 at 8:02 PM". */
@@ -614,7 +614,7 @@ const leftLine = (b: NonNullable<DeskSettings["botLeft"]>) => {
     ? `The rest is for people who are waiting: a tap, a show somebody’s just added, last night’s results. Everything else waits${on ? ` till ${on}` : ""}.`
     : `${on ? `Starts again ${on}. ` : ""}At ${b.from}%, the rest is kept for people who are waiting.`;
 };
-const AI_LINE: Record<DeskSettings["botAi"], string> = { chatgpt: "ChatGPT, signed in · free to us", claude: "Claude, through its CLI · free to us" };
+const AI_LINE: Record<DeskSettings["botAi"], string> = { chatgpt: "ChatGPT’s website · free to us", claude: "Claude, through its CLI · free to us" };
 
 /** A section of Settings: its question, then its rows (the mock's desk-pages.js dkSetSec). */
 function SetSection({ title, line, children }: { title: string; line: string; children: ReactNode }) {

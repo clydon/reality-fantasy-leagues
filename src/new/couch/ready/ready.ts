@@ -113,7 +113,7 @@ export function whyWords(id: string, couch: number, ep: string): string {
   return "Another way to play";
 }
 const WHY: Record<string, string> = {
-  see: "Anybody’s guess",
+  see: "Five guesses an episode",
   pool: "One tap an episode",
   outlast: "Pick once, then just watch",
   seasonpred: "Say it now, find out at the end",

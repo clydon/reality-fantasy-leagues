@@ -191,17 +191,21 @@ const OVER =
 // that's certain any week, that you'd have to argue about, or that couldn't be asked of a small child's show and of a dark one. Each list's long enough that nothing in it comes round again within four
 // episodes, however many of it an episode takes: tests/story-shapes.test.js.
 
-/** Any show's: always one, and the rest where there isn't enough the results would settle, up to five an episode. */
-const ANY = [
-  "Does somebody cry?", "Do two people fall out?", "Does somebody get bleeped?", "Do two people hug?", "Does somebody storm off?", "Does somebody fall over?", "Does an animal turn up?", "Does somebody sing?", "Do two people kiss?",
-  "Does somebody break something?", "Does somebody get the giggles?", "Does somebody get hurt?", "Does somebody make a toast?", "Does it rain?", "Does somebody dance?", "Does somebody slam a door?", "Does somebody play a prank?",
-  "Do two people make up?", "Does somebody drop something?", "Does somebody scream?", "Does somebody fall asleep?", "Does somebody throw something?", "Does somebody do an impression?", "Does somebody get soaked?", "Does somebody talk with their mouth full?",
-  "Does something catch fire?",
+/** Any show's: always one of these, about how they get on, which is what anybody'd want to guess at. It's what somebody new to it is asked first, where there's nothing better (openerOf). */
+const PEOPLE = [
+  "Does somebody cry?", "Do two people fall out?", "Do two people hug?", "Does somebody get told off?", "Does somebody get the giggles?", "Do two people make up?", "Does somebody get bleeped?", "Does somebody storm off?", "Does somebody play a prank?",
+  "Does somebody make a toast?",
 ];
-/** A story's: two an episode of what a recap would say. */
+/** And the rest where there isn't enough the results would settle, up to five an episode. */
+const ANY = [
+  "Does somebody fall over?", "Does an animal turn up?", "Does somebody sing?", "Do two people kiss?", "Does somebody break something?", "Does somebody get hurt?", "Does it rain?", "Does somebody dance?", "Does somebody slam a door?",
+  "Does somebody drop something?", "Does somebody scream?", "Does somebody fall asleep?", "Does somebody throw something?", "Does somebody do an impression?", "Does somebody get soaked?", "Does somebody talk with their mouth full?", "Does something catch fire?",
+  "Does somebody spill something?", "Does somebody get lost?", "Does somebody get woken up?",
+];
+/** A story's: two an episode of what a recap would say, the first of the two between its people. (A kiss is well on and second: it's no first question to ask of a child's show.) */
 const STORY = [
-  "Do two people kiss?", "Does somebody new turn up?", "Does somebody get into a fight?", "Does it end on a cliffhanger?", "Does somebody run away?", "Does somebody cry?", "Does somebody get hurt?", "Do two people hug?", "Does something catch fire?",
-  "Does somebody sneak out?", "Do two people make up?", "Does somebody get locked in?",
+  "Does somebody get into a fight?", "Does somebody new turn up?", "Does somebody get hurt?", "Does it end on a cliffhanger?", "Does somebody cry?", "Does somebody run away?", "Do two people hug?", "Does something catch fire?", "Does somebody sneak out?",
+  "Do two people kiss?", "Do two people make up?", "Does somebody get locked in?",
 ];
 /** Two of what you only catch by watching. */
 const STORY_SMALL = [
@@ -246,6 +250,23 @@ function askedAs(p: Past, t: Target, turn: number, had: Set<string>): Asked | nu
   return ways.length ? ways[turn % ways.length]() : null;
 }
 
+/** What a rulebook writes for whoever scores it, as somebody would say it to a friend. Only ever another way to say the same thing, never less or more than it: it's still that moment that settles it. */
+const FRIEND: [RegExp, string][] = [
+  [/^get (?:in|into|involved in) (?:an? )?(?:heated |verbal )?(?:argument|confrontation|altercation|dispute|row)\b/i, "argue"],
+  [/^receive (?:praise|recognition|praise or recognition) from\b/i, "get praised by"],
+  [/^(?:receive an? (?:reprimand or warning|warning or reprimand|reprimand)|get reprimanded) (?:from|by)\b/i, "get told off by"],
+  [/^receive\b/i, "get"],
+  [/ about their (?:work|service|job|performance)$/i, ""],
+];
+export const asAFriend = (does: string): string => FRIEND.reduce((s, [is, to]) => s.replace(is, to), does);
+/** Between its people, or one of them's big moment: a falling out, a falling for, tears, a telling off, somebody walking. What anybody'd want to guess at, before how the show's work gets done. */
+const BETWEEN =
+  /\b(?:argue|fight|fall out|feud|kiss|flirt|love|date|propos(?:e|al)|partner|couple|engaged|wedding|marriage|turned down|turn down|dumped|break up|cry|tears|hug|make up|storm|quit|walk out|move out|fired|sacked|told off|secret|lie|lies|betray|blindside|accuse|blame|confess|apologi[sz]e|unmask|sneak|run away|hurt|injured|shouted|trouble)\b/i;
+/** How the work's going for one of them: about people, and milder. */
+const MILD = /\b(?:criticized|criticised|praised|promoted)\b/i;
+/** Two things at once are nobody's one question: "make a service or operational mistake". */
+const TWO = / or /;
+
 /** Being named, chosen or put up for something: the show's paperwork, and nothing you'd nudge anybody about. */
 const PAPERWORK = /^(?:get (?:named|chosen|picked|selected|made|nominated|appointed)|be(?:come)?|name|receive multiple) /i;
 /**
@@ -281,15 +302,16 @@ export function fiveOf(p: Past, n: number, { skip = 0, book = false }: { skip?: 
   turnOf(won, at * 2, won.length).forEach((t, i) => out.length < 3 && put(askedAs(p, t, at + i, had())));
   // The rest but one: whether something happens, by the results. Only what has here lately, near enough even that it's anybody's guess; and never two an episode, since they're what reads driest.
   const last = most - (book ? 2 : 1);
-  const may = p.targets.filter(
+  const may = p.targets.map((t) => ({ ...t, does: asAFriend(t.does) })).filter(
     (t) =>
       // (Held against what happened, a thing comes round a little less than it has: MIDDLE is what comes out even. And one that takes a line to say is a scorer's, not anybody's on a couch.)
-      t.kind !== "out" && !(t.every && (t.kind === "contest" || t.kind === "in")) && lately(p, t.id, 6) && Math.abs(rateOf(p, t.id) - MIDDLE) <= 0.16 && t.does.length <= 38 && !PAPERWORK.test(t.does) && !/^get votes\b/.test(t.does) &&
+      t.kind !== "out" && !(t.every && (t.kind === "contest" || t.kind === "in")) && lately(p, t.id, 6) && Math.abs(rateOf(p, t.id) - MIDDLE) <= 0.16 && t.does.length <= 38 && !TWO.test(t.does) && !PAPERWORK.test(t.does) && !/^get votes\b/.test(t.does) &&
       !out.some((y) => y.about?.m === t.id)
   );
-  // The ones the show's own points make the most of, in turn; a small one only where there's no big one.
-  const top = Math.max(0, ...may.map((t) => t.size ?? 0));
-  const big = may.filter((t) => (t.size ?? 0) >= top / 2);
+  // Between its people first. Then the ones the show's own points make the most of, in turn; a small one only where there's no big one.
+  const of = [BETWEEN, MILD, /./].map((is) => may.filter((t) => is.test(t.does))).find((xs) => xs.length) ?? [];
+  const top = Math.max(0, ...of.map((t) => t.size ?? 0));
+  const big = of.filter((t) => (t.size ?? 0) >= top / 2);
   // (Something it only does now and then is "a" one: "Does somebody win a Reward challenge?")
   const [t] = turnOf(big, at, 1);
   if (t && out.length < last) put(yesNo(`Does somebody ${t.kind === "contest" ? t.does.replace(/ the /, " a ") : t.does}?`, { m: t.id }));
@@ -299,8 +321,19 @@ export function fiveOf(p: Past, n: number, { skip = 0, book = false }: { skip?: 
   turnOf(won, at * 2, won.length).forEach((x, i) => out.length < last && put(askedAs(p, x, at + i + 1, had())));
   if (book) turnOf(BOOK, at, 1).forEach((q) => put(yesNo(q, null)));
   // And always one to nudge somebody about: more of them where the results have too little to go on.
-  turnOf(ANY, at * 5, ANY.length).forEach((q) => put(yesNo(q, null)));
+  turnOf(PEOPLE, at, 1).forEach((q) => put(yesNo(q, null)));
+  turnOf(ANY, at * 4, ANY.length).forEach((q) => put(yesNo(q, null)));
   return out;
+}
+
+/**
+ * Which of an episode's five somebody's asked before there's a game, the first thing the show ever asks them: one with a side to take in one tap. The few it's hanging over; then something between its people that it's known to do; which team; then anything between its
+ * people. What's dry (how many get votes, who wins what) only where there's nothing else. Null: a wall of faces, or something as small as whether it rains, is no way to be asked in.
+ */
+export function openerOf(five: readonly Asked[]): Asked | null {
+  const can = five.filter((q) => !q.small && (q.options?.length ?? 2) <= 6);
+  const rank = (q: Asked) => (q.shape === "few" ? 0 : q.shape === "any" ? (BETWEEN.test(q.question) || PEOPLE.includes(q.question) ? (q.about ? 1 : 3) : q.about ? 7 : 5) : q.shape === "team" ? 2 : q.shape === "sort" ? 4 : 6);
+  return [...can].sort((x, y) => rank(x) - rank(y))[0] ?? null;
 }
 
 // ---------- what came of it ----------

@@ -435,7 +435,7 @@ async function startOn(user: SessionUser, seasonId: string, couchId: string | nu
         userId: user.id,
         kind: "game.start",
         tier: 1,
-        text: `${starter} started ${name}${when}${pace === "own" ? ", at their own pace" : ""}${bots ? ` with ${bots} computer ${bots === 1 ? "player" : "players"}` : ""}`,
+        text: `${starter} started ${name}${when}${pace === "own" ? ", at their own pace" : ""}${bots ? ` with ${bots} ${bots === 1 ? "bot" : "bots"}` : ""}`,
         detail: { spec: true, from: fromPhase ? settled : span.from, ...(fromPhase ? { phase: fromPhase } : {}), to, bots, ...(made ? { made } : {}), ...(placeWas ? { placeWas } : {}) },
       });
     },

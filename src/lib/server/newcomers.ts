@@ -1,3 +1,4 @@
+import { isOut, type Door } from "@/lib/bot-door";
 import { aiRequestNow } from "./ai-usage";
 import { HttpError } from "./http-error";
 import { pool } from "./pool";
@@ -5,8 +6,9 @@ import { pool } from "./pool";
 // Anybody can make an account since December 27, 2026 (lib/signups.ts), so what a stranger's can set off has an end to it, and nothing here reaches anybody who was here before.
 //
 //   who's new     an account made since the doors opened, on no couch with somebody from before: a friend brought in by a friend is never one, however late they come
-//   our AI        its allowance is a month's, one for everybody and just enough as it is (docs/HOSTING.md). A new account asks it EACH_A_DAY times a day at most, and all of them together, with
-//                 what the bot's clock looks up for a show nobody but they watch, ALL_A_DAY. Past that a tap's told so, and the clock leaves their shows until there's room (`heldNow`)
+//   our AI        its allowance is a month's, one for everybody and just enough as it is (docs/HOSTING.md). A new account asks it so many times a day at most, and all of them together, with
+//                 what the bot's clock looks up for a show nobody but they watch, so many more (SHARE): one new show is three or four questions before its episodes. ChatGPT's website has no month
+//                 we've met, so there's more of it to give than of its backup's (bot-door.ts knows which it's on; till it's said, it's the backup's share). Past that a tap's told so, and the clock leaves their shows until there's room (`heldNow`)
 //   results       one answer about an episode reaches every couch's games (community-results.ts), and so do a season's write-ups and its people: on a season somebody from before is on, a new
 //                 account doesn't write them (`sharedIsnt`). On one that's only theirs, they do
 //   invitations   by somebody's username, which their phone buzzes for: INVITES_A_DAY. A link they send themselves has no end to it
@@ -17,8 +19,7 @@ import { pool } from "./pool";
 const OPENED = new Date("2026-12-28T00:00:00Z");
 const from = (): Date | null => (process.env.NODE_ENV === "production" ? OPENED : process.env.NEWCOMERS_FROM ? new Date(process.env.NEWCOMERS_FROM) : null);
 
-export const EACH_A_DAY = 6;
-export const ALL_A_DAY = 12;
+export const SHARE = { website: { each: 12, all: 48 }, backup: { each: 6, all: 12 } };
 export const INVITES_A_DAY = 10;
 
 export const NO_MORE_TODAY = "That’s all our bot can do for new people today. Try again tomorrow.";
@@ -64,12 +65,18 @@ async function asked(since: Date, userId: string | null): Promise<{ all: number;
   return rows[0];
 }
 
+/** A day's share as things are: on ChatGPT's website, or on its backup's month. */
+async function share(): Promise<{ each: number; all: number }> {
+  const { rows } = await pool.query<{ value: Door }>("SELECT value FROM app_settings WHERE key = 'bot_door'");
+  return rows[0] && !isOut(rows[0].value) ? SHARE.website : SHARE.backup;
+}
+
 /** Whether somebody new has asked our AI for all they may today, or new people have between them. */
 export async function askedOut(userId: string | null | undefined): Promise<boolean> {
   const since = from();
   if (!since || !userId || !(await isNew(userId))) return false;
-  const n = await asked(since, userId);
-  return n.mine >= EACH_A_DAY || n.all >= ALL_A_DAY;
+  const [n, most] = await Promise.all([asked(since, userId), share()]);
+  return n.mine >= most.each || n.all >= most.all;
 }
 
 /** An ask on its way to our AI (ask-bot.ts): refused where it's a new account's in this request, and there's no more today. The clock's own come by `heldNow`. */
@@ -88,7 +95,9 @@ export function heldNow(): Promise<Held> {
   if (kept && Date.now() - kept.at < 5_000) return kept.held;
   const held = (async (): Promise<Held> => {
     const since = from();
-    if (!since || (await asked(since, null)).all < ALL_A_DAY) return { seasons: new Set(), couches: new Set() };
+    if (!since) return { seasons: new Set(), couches: new Set() };
+    const [n, most] = await Promise.all([asked(since, null), share()]);
+    if (n.all < most.all) return { seasons: new Set(), couches: new Set() };
     const { rows } = await pool.query<{ kind: string; id: string }>(`WITH ${THEIRS} SELECT 'season' AS kind, season_id::text AS id FROM their_seasons UNION ALL SELECT 'couch', couch_id::text FROM their_couches`, [since]);
     const of = (kind: string) => new Set(rows.filter((r) => r.kind === kind).map((r) => r.id));
     return { seasons: of("season"), couches: of("couch") };

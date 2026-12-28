@@ -275,7 +275,7 @@ export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, o
     const q = kk.question.trim().replace(/[\s?.!:]+$/, "");
     return kk.own === "ou" && !/over or under|over\/under/i.test(q) ? `${q}: over or under ${kk.line}${kk.unit ? ` ${kk.unit}` : ""}?` : `${q}?`;
   };
-  const who = `${solo ? "You" : "Everyone"}${k?.bots ? ` and ${k.bots} computer ${k.bots === 1 ? "player" : "players"}` : ""}`;
+  const who = `${solo ? "You" : "Everyone"}${k?.bots ? ` and ${k.bots} ${k.bots === 1 ? "bot" : "bots"}` : ""}`;
   const many = solo || !!k?.bots;
   const summary = o && k ? `${who} ${o.form === "own" ? (many ? "answer" : "answers") : many ? "call" : "calls"}: ${o.form === "own" ? ownQuestion(k) : o.form === "ou" ? o.question.replace(/[\d.]+\?$/, `${line}?`) : o.question} Closes at ${clockWords(closes)} in the episode, for everyone at their own point.` : "";
   const ownSquare = (id: "own" | "own-ou" | "own-people") =>

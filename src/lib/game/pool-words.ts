@@ -71,7 +71,7 @@ export function placeWords(rank: string): string {
   const ord = n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th");
   return `${tied ? "Tied " : ""}${n}${ord}`;
 }
-/** "Ada, the computer player": who they are, named whole where they win, lead or finish (e3r §8). */
+/** "Ada, a bot": who they are, named whole where they win, lead or finish (e3r §8). */
 export function whoWords(s: { name: string; you: boolean; bot: boolean }): string {
   return s.you ? "You" : s.bot ? `${s.name}, a bot` : s.name;
 }
