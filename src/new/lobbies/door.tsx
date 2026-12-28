@@ -16,7 +16,7 @@ import { goTo } from "../nav";
 
 import { FitLine } from "../ui/fit-line";
 import { toast } from "../ui/toast";
-import { LobbyTop, MyFace, Quiet, Yellow, type LobbyMe } from "./parts";
+import { Held, LobbyTop, MyFace, Quiet, Yellow, type LobbyMe } from "./parts";
 import { HowYouScore } from "./scoring";
 import { isPrivate, MakeOwn } from "./own";
 import { join, useLobbies } from "./read";
@@ -154,8 +154,9 @@ export function LobbyDoor({ first, kind, cast, me, friends, scoring }: { /** Whe
                 ))}
               </ul>
             )}
-            {scoring && <HowYouScore of={scoring} className="mt-3.5" />}
-            <div className="relative mt-auto px-4 pb-[calc(20px+env(safe-area-inset-bottom,0px))] pt-4">
+            {/* (On a short phone that there are bots is said first: it's to be read before Join, and the points can wait for a scroll.) */}
+            {scoring && <HowYouScore of={scoring} className="mt-3.5 [@media(max-height:700px)]:order-1" />}
+            <div className="relative mt-auto px-4 pt-4">
               {watch && t.watch && (t.watch.here > 0 || t.watch.before > 0) && (
                 <p className="mb-5 flex items-center gap-2 text-body font-bold">
                   {t.watch.here > 0 && <i className="block size-2.5 rounded-full bg-live" />}
@@ -163,19 +164,23 @@ export function LobbyDoor({ first, kind, cast, me, friends, scoring }: { /** Whe
                 </p>
               )}
               {bots.length > 0 && (
-                <p data-bots className="mb-4 text-body font-semibold leading-snug">
+                <p data-bots className="text-body font-semibold leading-snug">
                   Bots are keeping seats warm. Real people take their places as they come.
                 </p>
               )}
               {ahead && (
-                <p role="alert" data-ahead className="mb-4 text-body font-semibold leading-snug">
+                <p role="alert" data-ahead className="mt-4 text-body font-semibold leading-snug">
                   {ahead}
                 </p>
               )}
+            </div>
+            <Held>
               {/* The name's this phone's own, dealt once it's known here: its line's place is held. */}
               <Yellow data-next="join" busy={going} line={you && !sat ? `As ${you.name}` : "\u00a0"} onClick={go}>
                 {sat ? "Back in" : watch ? "Start watching" : ahead ? "Join anyway" : "Join"}
               </Yellow>
+            </Held>
+            <div className="relative order-2 -mt-2 px-4 pb-[calc(20px+env(safe-area-inset-bottom,0px))]">
               {!watch && (
                 <Quiet data-next="friends" icon={Link2} onClick={() => goTo(router, lobbyPaths.door(s.id, t.kind, { ...at, friends: true }))}>
                   Invite friends instead

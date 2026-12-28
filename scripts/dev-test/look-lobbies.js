@@ -35,6 +35,7 @@ const seen = (page) =>
       // (Off the side where nothing scrolls to it: the page itself doesn't get wider where its own box clips it.)
       off: all.filter((e) => /^(BUTTON|A|H1|H2|P)$/.test(e.tagName) && box(e).right > innerWidth + 1 && (() => { for (let p = e.parentElement; p; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowX)) return false; return true; })()).map((e) => e.textContent.trim().slice(0, 40)),
       small: [...document.querySelectorAll("a, button, input")].filter((e) => shown(e) && box(e).height && (box(e).height < 35.5 || box(e).width < 38) && !["::after", "::before"].some((p) => ((s) => s.content !== "none" && s.position === "absolute" && box(e).height - parseFloat(s.top) - parseFloat(s.bottom) >= 38)(getComputedStyle(e, p))) && !e.closest("[data-two-way]") && !(e.matches("input") && box(e.closest("label") ?? e).height >= 44)).map((e) => `${e.textContent.trim().slice(0, 24)} ${Math.round(box(e).width)}x${Math.round(box(e).height)}`),
+      what: (window.__cls ?? 0) < 0.02 ? undefined : window.__what,
       moved: Number((window.__cls ?? 0).toFixed(3)),
       paint: Math.round(performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? 0),
     };
@@ -63,7 +64,7 @@ const seen = (page) =>
     const part = async (name, run) => ONLY.includes(name) && (await run().catch(async (e) => (await page.screenshot({ path: path.join(OUT, `stopped-${name}.png`) }).catch(() => {}), ok(false, `${at} ${name}: it ran to its end`, `${page.url()} ${e.message.split("\n").slice(0, 3).join(" ")}`))));
     await page.addInitScript(() => {
       window.__cls = 0;
-      new PerformanceObserver((l) => l.getEntries().forEach((e) => !e.hadRecentInput && (window.__cls += e.value))).observe({ type: "layout-shift", buffered: true });
+      new PerformanceObserver((l) => l.getEntries().forEach((e) => !e.hadRecentInput && ((window.__cls += e.value), (window.__what = [...(window.__what ?? []), ...e.sources.map((s) => `${e.value.toFixed(3)} ${s.node?.nodeName} ${(s.node?.textContent ?? "").slice(0, 30)} ${Math.round(s.previousRect.y)}>${Math.round(s.currentRect.y)}`)].slice(-6))))).observe({ type: "layout-shift", buffered: true });
     });
     const shot = async (name, full = false) => page.screenshot({ path: path.join(OUT, `${name}${at === "412x760" ? "" : `-${at}`}.png`), fullPage: full });
     const look = async (name, to, full = false) => {
@@ -148,6 +149,8 @@ const seen = (page) =>
       await page.waitForSelector("[data-lobby-door]");
       const door = await page.locator("main").innerText();
       ok(/Fantasy\sPick\s3/i.test(door) && /Episode 3/.test(door) && (await page.locator("[data-bots]").count()) === 1, `${at} walk: Fantasy Pick 3 on that episode, and it says there are bots over Join`, door.slice(0, 200));
+      const join = await page.locator('[data-next="join"]').boundingBox();
+      ok(join.y + join.height <= height, `${at} walk: Join's on the first screen`, join);
       ok((await page.locator("[data-how-you-score] li").count()) >= 4, `${at} walk: how you score, seen without a tap`);
       await page.locator("[data-scoring-open]").click();
       await page.waitForSelector("[data-all-scoring]");
@@ -193,8 +196,9 @@ const seen = (page) =>
       await page.waitForTimeout(700);
       const line = page.locator("[data-reddit-id]").last(); // (the newest: the first may be under the ones above it, or going)
       if (ok(await line.waitFor({ timeout: 25_000 }).then(() => true, () => false), `${at} walk: Reddit's comments, at their moment`)) {
-        const id = await line.getAttribute("data-reddit-id");
+        await page.waitForTimeout(1200);
         await shot("watching-comments");
+        const id = await line.getAttribute("data-reddit-id");
         await page.locator(`[data-reddit-id="${id}"]`).click();
         await page.locator(`[data-take-down="${id}"]`).click();
         await page.waitForTimeout(600);
@@ -202,6 +206,8 @@ const seen = (page) =>
       }
       await page.locator("[data-watch-clock]").click();
       await page.waitForTimeout(500);
+      // (The word that it's down comes and goes over the page: once it's gone, so it isn't counted as something moving.)
+      await page.getByText("Taken down", { exact: true }).waitFor({ state: "hidden", timeout: 8000 }).catch(() => {});
       // (What moved in the watch along, as a line of it was taken down, isn't the next page's.)
       await page.evaluate(() => (window.__cls = 0));
       await page.locator('[data-watch-nudge="end"]').click();
@@ -247,6 +253,7 @@ const seen = (page) =>
       await page.waitForFunction(() => /As Quick/.test(document.querySelector('[data-next="join"]')?.textContent ?? ""), null, { timeout: 8000 }).catch(() => {});
       await page.locator('[data-next="join"]').click();
       await page.waitForSelector("[data-picking]", { timeout: 60_000 });
+      await page.waitForTimeout(700);
       await choose("see");
       await page.locator('[data-next="begin"]').click();
       await page.waitForSelector("[data-watch-clock]", { timeout: 60_000 });

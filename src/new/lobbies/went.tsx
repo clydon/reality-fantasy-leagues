@@ -14,7 +14,7 @@ import { toast } from "../ui/toast";
 import { NewPasswordField, useNewPassword } from "../welcome/password-field";
 import { UsernameField, useUsername } from "../welcome/username-field";
 import { drawn } from "./door";
-import { LobbyTop, MyFace, Quiet, Yellow, type LobbyMe } from "./parts";
+import { Held, LobbyTop, MyFace, Quiet, Yellow, type LobbyMe } from "./parts";
 import { Foot, Question, Shot } from "./pick";
 import { keepScore, useAct, type No } from "./read";
 
@@ -211,20 +211,23 @@ export function HowYouDid({ l, me, up, next, onKeep, onSayAgain }: { l: LobbyRea
           </p>
         )}
       </div>
-      <div className="relative mt-auto px-4 pb-[calc(16px+env(safe-area-inset-bottom,0px))] pt-6">
+      <span className="mt-auto block h-2.5 flex-none" />
+      <Held>
         {l.you.guest ? (
-          <>
-            <Yellow data-next="keep" line="A username and a password. Free" onClick={onKeep}>
-              Keep my score
-            </Yellow>
-            <Quiet data-next="on" icon={Play} onClick={goOn}>
-              {onward}
-            </Quiet>
-          </>
+          <Yellow data-next="keep" line="A username and a password. Free" onClick={onKeep}>
+            Keep my score
+          </Yellow>
         ) : (
           <Yellow data-next="on" onClick={goOn}>
             {onward}
           </Yellow>
+        )}
+      </Held>
+      <div className="relative order-2 -mt-2 px-4 pb-[calc(16px+env(safe-area-inset-bottom,0px))]">
+        {l.you.guest && (
+          <Quiet data-next="on" icon={Play} onClick={goOn}>
+            {onward}
+          </Quiet>
         )}
       </div>
     </main>

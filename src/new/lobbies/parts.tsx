@@ -114,6 +114,10 @@ export function Yellow({ children, line, icon: I, href, onClick, off = false, bu
     </button>
   );
 }
+/** What there is to do next, never under the fold: where a page's longer than the phone it waits at the foot of the screen till its own place is reached. (What's after it comes right under it.) */
+export const Held = ({ children }: { children: ReactNode }) => (
+  <div className="sticky bottom-0 z-10 order-2 bg-[linear-gradient(180deg,transparent,var(--background)_14px)] px-4 pb-2 pt-3.5">{children}</div>
+);
 export function Quiet({ icon: I, children, line, onClick, ...data }: { icon: LucideIcon; children: ReactNode; line?: string; onClick: () => void; [data: `data-${string}`]: string | undefined }) {
   return (
     <button {...data} type="button" onClick={onClick} className="nd-press mt-2 flex h-14 w-full items-center gap-3.5 rounded-[4px] bg-[#1e2738] px-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground">
