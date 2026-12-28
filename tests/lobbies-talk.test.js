@@ -221,8 +221,8 @@ on("squares: one each, whoever's first has it, dealt from what's left, and none 
   await c.on(1000);
   assert.deepEqual(b.s.picks.squares, { 37: a.me });
   assert.deepEqual(b.s.picks.mine, {});
-  b.send({ k: "pick", g: "squares", x: ["deal"] });
   a.send({ k: "pick", g: "squares", x: ["04"] });
+  b.send({ k: "pick", g: "squares", x: ["deal"] }); // after it: a deal is chance, and one in ninety-nine was 04 itself
   await c.on(1000);
   assert.equal(b.s.picks.squares[4], a.me, "moved, and the other's free");
   assert.equal(Object.keys(b.s.picks.squares).length, 2);
