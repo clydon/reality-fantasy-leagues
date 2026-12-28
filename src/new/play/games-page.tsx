@@ -4,17 +4,15 @@ import { useLayoutEffect, useRef } from "react";
 import dynamic from "next/dynamic";
 import { ChevronLeft } from "lucide-react";
 import { useCouchHub, useCurrentCouch, useHome, useYourTeams, type CouchHub, type Home } from "../data";
-import { OpenLobbies } from "../lobbies/from-games";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { LookProvider, usePeopleLook } from "../show/people-look";
 import { NewGame, useOns } from "./new-game";
 import { useYourItems, WhosWon, YourGames } from "./your-games";
 import { PlayLive, RejoinHere } from "./play-live";
-import { useBacks } from "../ui/rejoin";
 
-// Games, behind the button on Home's bar (docs/PLAN-play.md, "One picker"; the user, 2026-12-25, on the page before it: "leaves me at a page I just feel... meh"). In this order: playing live
-// (play-live.tsx: the user, 2026-12-28); how your games stand, with everybody's faces on them (your-games.tsx); the open lobbies; then something new to play (new-game.tsx), on the show or the sport you pick there: one kind already played out on it, and every kind there is as a picture, which is Start a game's own wall. Finished games are Who's won's.
+// Games, behind the button on Home's bar (docs/PLAN-play.md, "One picker"; the user, 2026-12-25, on the page before it: "leaves me at a page I just feel... meh"). In this order: playing live,
+// which is the open lobbies (play-live.tsx: the user, 2026-12-28); how your games stand, with everybody's faces on them (your-games.tsx); then something new to play (new-game.tsx), on the show or the sport you pick there: one kind already played out on it, and every kind there is as a picture, which is Start a game's own wall. Finished games are Who's won's.
 
 /** What's on next for somebody here for a sport and no show (sport-first.tsx): not sent with this page, and fetched only for them. */
 const SportWaiting = () => <div aria-busy className="mx-4 mb-7 h-[180px] animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" />;
@@ -56,7 +54,6 @@ export function GamesPage() {
         {home ? (
           <>
             <Yours home={home} hub={hub} couch={couch} />
-            <OpenLobbies home={home} />
             {sportAlone(home) && <TheirSport couch={couch} home={home} />}
             <NewGame key={couch?.id ?? "alone"} home={home} hub={hub ?? (noHub ? { games: [] } : null)} couch={couch} ons={ons} />
           </>
@@ -69,15 +66,12 @@ export function GamesPage() {
   );
 }
 
-/** Playing live, and then their games under their own heading. One yellow in the first view: where a game of theirs needs them now it's that card's, or a room's to go back to, and Join is blue. */
+/** Playing live, and then their games under their own heading. Nothing's yellow in the first of them, so a game that needs them now is the one thing that is. */
 function Yours({ home, hub, couch }: { home: Home; hub: CouchHub | undefined; couch: ReturnType<typeof useCurrentCouch> }) {
   const items = useYourItems(home, hub, couch);
-  const back = useBacks().length > 0;
-  // (What needs them is first in the row; before the row's known, whatever Home says is waiting on them.)
-  const due = items ? !!items[0]?.due.length : home.moves.some((m) => m.kind !== "results");
   return (
     <>
-      <PlayLive home={home} quiet={back || due} />
+      <PlayLive home={home} />
       {(!items || items.length > 0) && (
         <div className="mb-2.5 flex items-center justify-between px-4">
           <h2 className="type-section leading-none">Your games</h2>

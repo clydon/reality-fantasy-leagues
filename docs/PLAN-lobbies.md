@@ -382,8 +382,7 @@ lobby's `you.guest` is true, and nowhere else.
 | `/lobbies/game/<sport>/<league>/<event>` | `match.tsx` | the week's games, and the rooms' own count |
 | `/lobbies/<id>` | `in.tsx` | `lobbyOf`. What it shows goes by where you are in it: picking (`pick.tsx`), its seats, What happened? and how you did (`went.tsx`), Keep my score (`?at=keep`) |
 | `/show/<season>/tonight?page=watch&ep=<n>&lobby=<id>` | the app's own watch along, `src/new/show/watch-along.tsx` with `lobby`; `src/new/lobbies/watching.tsx` is what a lobby adds | Alone, with no typing, no score and nothing of a league's; your picks at its foot; a line of Reddit's tapped can be taken down; its end goes back to the lobby |
-| Games, signed in: Play live, at its top | `src/new/play/play-live.tsx` | `/api/lobbies/wall` (the front page's wall), with where Join goes and what's to make one of picked from what they follow (`src/lib/play-live-top.ts`); `/api/lobbies/playing`, how many real people are playing now (`src/lib/server/playing-now.ts`, which says who's counted and who can't be) |
-| Games, signed in: Open lobbies | `src/new/lobbies/from-games.tsx` | `?mine=1`, then `?front=1` with their own shows first |
+| Games, signed in: Play live, at its top | `src/new/play/play-live.tsx` | `/api/lobbies/wall` (the front page's open lobbies) and `?mine=1`, in the order `src/lib/play-live-top.ts` says; `/api/lobbies/playing`, how many real people are playing now (`src/lib/server/playing-now.ts`, which says who's counted and who can't be). Its line opens `/front`, where joining any other, making a private one and a code are |
 
 - **How a lobby's drawn** is `row.tsx`, and `rowOf` in `front-wall.ts` for the front page's file.
 - **A cover's people** are the season's as it began, whichever episode's asked about, with no points; whoever's gone on it is nobody. So a cover can't tell anybody anything.

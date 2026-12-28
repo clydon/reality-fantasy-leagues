@@ -1,5 +1,5 @@
 // Dev-only: the top of Games, Play live (docs/PLAN-lobbies.md, "The pages"; src/new/play/play-live.tsx), as three people see it: the first on the biggest couch with a move waiting (else its first), somebody with an
-// account and nothing else, and a guest who's walked into a lobby. For each: it's there whole, one yellow in the first view, Join's page has a way in, Create's sheet opens on theirs, a code goes where it says, and nothing
+// account and nothing else, and a guest who's walked into a lobby. For each: its line says how many are playing and opens /front, its row of open lobbies is whole and scrolls, each tile opens its own, one yellow, and nothing
 // moves. The number's checked against a count of our own: none, then three guests with a watch along open, then those and football's.
 //
 //   ROOMS_URL=http://localhost:8797 ROOMS_ON_FILE=<a file that's there> LOBBIES_KEY=<anything> LOBBY_REDDIT=off bash agent-dev.sh <folder> <port> <a copy: restore_, rfl_> node scripts/dev-test/look-play-live.js [--size=412x760] [--out=<dir>] [--rooms=8797]
@@ -51,15 +51,15 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     made.push(bare);
     await db.query(`INSERT INTO "user" (id, name, username, email, "emailVerified", "createdAt", "updatedAt") VALUES ($1, 'Sam', $2, $3, true, now(), now())`, [bare, `zt_pl_${bare.slice(0, 6)}`, `zt-${bare.slice(0, 8)}@example.com`]);
     const wall = await get("/api/lobbies/wall");
-    const game = wall.posters.find((p) => p.match);
-    console.log(`      on the wall: ${wall.posters.map((p) => `${p.name} (${p.when})`).slice(0, 8).join(", ")}; ${wall.doors.length} open`);
+    const game = wall.tiles.find((t) => t.match);
+    const door = wall.tiles.find((t) => t.season && t.lobby.kind !== "watch");
+    console.log(`      on the wall: ${wall.tiles.map((t) => `${t.season?.name ?? t.match.away.name} (${t.when})`).join(", ")}`);
     const guests = [];
     for (let i = 0; i < 3; i++) {
       const once = crypto.randomBytes(18).toString("hex");
-      const d = wall.doors[0];
-      const r = await fetch(`${BASE}/api/lobbies/join`, { method: "POST", headers: { "content-type": "application/json", origin: BASE, "x-gys-once": once, "x-forwarded-for": `10.9.0.${i + 1}` }, body: JSON.stringify({ season: d.season, episode: d.episode, kind: d.kind }) });
+      const r = await fetch(`${BASE}/api/lobbies/join`, { method: "POST", headers: { "content-type": "application/json", origin: BASE, "x-gys-once": once, "x-forwarded-for": `10.9.0.${i + 1}` }, body: JSON.stringify({ season: door.season.id, episode: door.episode, kind: door.lobby.kind }) });
       const is = await r.json();
-      if (!ok(r.ok, `a guest walks in: ${d.kind}`, is)) throw new Error("no guest");
+      if (!ok(r.ok, `a guest walks in: ${door.lobby.kind}`, is)) throw new Error("no guest");
       guests.push({ lobby: is.lobby, cookie: r.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ") });
     }
     // ---------- the number ----------
@@ -101,8 +101,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
             look();
           });
           await page.goto(`${BASE}/games`, { waitUntil: "load" });
-          await page.waitForSelector("[data-join-line]", { timeout: 90_000 });
-          await page.waitForSelector("[data-playing-now]", { timeout: 20_000 }).catch(() => {});
+          await page.waitForSelector("[data-open-lobbies] [data-lobby]", { timeout: 90_000 });
+          await page.waitForFunction(() => document.querySelector("[data-playing-now]")?.innerText.trim(), null, { timeout: 20_000 }).catch(() => {});
           await page.waitForLoadState("networkidle").catch(() => {});
           await page.waitForTimeout(2500);
           await shot("top");
@@ -112,44 +112,34 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
             const box = (e) => e.getBoundingClientRect();
             const s = document.querySelector("[data-play-live]");
             return {
-              text: s.innerText.replace(/\s+/g, " "), tall: Math.round(box(s).height), join: s.querySelector("[data-way=join]").getAttribute("href"), going: document.querySelector("[data-games-going]")?.innerText ?? null,
+              text: s.innerText.replace(/\s+/g, " "), tall: Math.round(box(s).height), front: s.querySelector("[data-all-lobbies]").getAttribute("href"), tiles: [...s.querySelectorAll("[data-lobby]")].map((e) => `${e.innerText.replace(/\s+/g, " ")} [${e.querySelectorAll("[data-dots] i").length}]`), blank: [...s.querySelectorAll("img")].filter((i) => i.complete && !i.naturalWidth).length, going: document.querySelector("[data-games-going]")?.innerText ?? null,
               yellow: [...document.querySelectorAll("a, button, span")].filter((e) => getComputedStyle(e).backgroundColor === rgb && box(e).top < innerHeight - 60 && box(e).left < innerWidth && box(e).width > 40).map((e) => (e.closest("a, button") ?? e).innerText.replace(/\s+/g, " ").slice(0, 50)),
               cut: [...s.querySelectorAll("b, span")].filter((e) => box(e).right > box(e.closest("a, button") ?? s).right + 1 || box(e).bottom > box(e.closest("a, button") ?? s).bottom + 1).map((e) => e.innerText),
               wide: document.documentElement.scrollWidth - innerWidth, was: [...new Set(window.__at)],
             };
           });
-          console.log(`      ${at}: ${is.text} | ${is.tall} px | ${is.join} | ${is.going}`);
+          console.log(`      ${at}: ${is.text} | ${is.tall} px | ${is.front} |\n        ${is.tiles.join("\n        ")}\n      ${is.going}`);
           ok(!is.cut.length && is.wide <= 0, `${at}: nothing cut or off the side`, is);
           ok(new Set(is.was.map((x) => x.split(",")[0])).size === 1, `${at}: one height from its first frame`, is.was);
-          ok(is.yellow.length <= 1, `${at}: one yellow at most in the first view`, is.yellow);
+          ok(is.tiles.length > 2 && !is.blank && is.front === "/front", `${at}: a row of open lobbies, and the way to all of them`, is);
+          if (who === "guest") ok(/You’re in/.test(is.tiles[0]), `${at}: theirs is first`, is.tiles[0]);
+          ok(is.yellow.length === (who === "due" ? 1 : 0), `${at}: ${who === "due" ? "one yellow, their move" : "nothing yellow"}`, is.yellow);
           ok(new RegExp(`${game ? 7 : 3} playing now`).test(is.text), `${at}: the number`, is.text);
-          await page.locator("[data-way=make]").click();
-          await page.waitForSelector("[data-make-from] [data-make]", { timeout: 15_000 });
-          await page.waitForTimeout(1500);
-          await shot("make");
-          const make = await page.evaluate(() => ({ n: document.querySelectorAll("[data-make]").length, drawn: [...document.querySelectorAll("[data-make] img")].filter((i) => i.naturalWidth).length, first: document.querySelector("[data-make]").getAttribute("href"), blank: [...document.querySelectorAll("[data-make] img")].filter((i) => i.complete && !i.naturalWidth).map((i) => i.src) }));
-          ok(make.n > 2 && make.drawn > 2 && /with=friends/.test(make.first) && !make.blank.length, `${at}: Create's sheet, ${make.n} to pick from`, make);
-          await page.locator("[data-make]").first().click();
-          await page.waitForURL(/with=friends/, { timeout: 60_000 });
-          await page.waitForSelector("[data-lobby]", { timeout: 60_000 });
-          await page.waitForTimeout(1200);
-          await shot("made");
+          await page.screenshot({ path: path.join(OUT, `${who}-whole-${width}.png`), fullPage: true });
+          await page.locator("[data-open-lobbies]").evaluate((e) => e.scrollTo(e.scrollWidth, 0));
+          await page.waitForTimeout(600);
+          await shot("end");
+          await page.locator("[data-open-lobbies]").evaluate((e) => e.scrollTo(0, 0));
+          await page.locator("[data-all-lobbies]").click();
+          ok(await page.waitForURL(/\/front$/, { timeout: 60_000 }).then(() => true, () => false), `${at}: the line opens /front`, page.url());
           await page.goto(`${BASE}/games`, { waitUntil: "load" });
-          await page.waitForSelector("[data-join-line]", { timeout: 60_000 });
-          await page.locator("[data-got-code]").click();
-          await page.locator("[data-code-input]").fill("KSRM");
-          await page.waitForTimeout(500);
-          await shot("code");
-          await page.locator("[role=dialog] form button[type=submit]").click();
-          ok(await page.waitForURL(/\/KSRM$/, { timeout: 60_000 }).then(() => true, () => false), `${at}: a code goes to its own page`, page.url());
-          await page.goto(`${BASE}/games`, { waitUntil: "load" });
-          await page.waitForSelector("[data-join-line]", { timeout: 60_000 });
-          await page.locator("[data-way=join]").click();
+          await page.waitForSelector("[data-open-lobbies] [data-lobby]", { timeout: 60_000 });
+          await page.locator("[data-open-lobbies] [data-lobby]").first().click();
           await page.waitForURL(/\/lobbies\//, { timeout: 60_000 });
           await page.waitForTimeout(3000);
           await shot("join");
-          const door = await page.locator("main, body").first().innerText();
-          ok(/join|you’re in|back in|watch/i.test(door), `${at}: Join's page has the way in`, door.slice(0, 300));
+          const said = await page.locator("main, body").first().innerText();
+          ok(/join|start|pick|you’re in|back in|watch/i.test(said), `${at}: a tile's page has the way in`, said.slice(0, 300));
           ok(!errors.filter((e) => !/404|Failed to load/.test(e)).length, `${at}: no errors`, errors);
         } finally {
           await close();

@@ -170,10 +170,10 @@ const outTo = (page) => page.waitForURL(/\/play#(join|start)-/, { timeout: 15000
       phones.push(casey);
       for (const [who, page] of [["games", p], ["games-casey", casey.page]]) {
         await at(page, "/games", "[data-games-page]");
-        const live = page.locator('[data-way="join"]');
-        await page.locator("[data-join-line]").waitFor({ timeout: 20000 }).catch(() => {});
+        const live = page.locator("[data-open-lobbies] [data-lobby=s-live]").first();
+        await live.waitFor({ timeout: 20000 }).catch(() => {});
         const t = said(await live.innerText());
-        check(/^join a public lobby .+ at .+, on now$/i.test(t), `${who}: Join names the game that's on, and no more than that`, t);
+        check(/^live live calls .+ at .+ join \d+ others?$/i.test(t), `${who}: a tile for the game that's on, and no more of it than that`, t);
         check((await page.locator("[data-lobby-band]").count()) === 0, "with no band as well");
         check((await wide(page)) <= 0, "nothing wider than the phone");
         await shot(page, who);
@@ -410,7 +410,7 @@ const outTo = (page) => page.waitForURL(/\/play#(join|start)-/, { timeout: 15000
           await at(b.page, to, sel);
           const n = await b.page.locator("[data-lobby-band], [data-lobby-row], [data-scores-on], [data-watch-elsewhere]").count();
           check(n === 0, `${what}: nothing of it on ${to}`, n);
-          if (to === "/games") check(await b.page.locator("[data-all-football]").waitFor({ timeout: 20000 }).then(() => true, () => false), "but All football, which a private room's still behind");
+          if (to === "/games") check(await b.page.locator("[data-all-lobbies]").waitFor({ timeout: 20000 }).then(() => true, () => false), "but the way to the front page, which a private room's still behind");
           if (to === "/home") {
             const tall = await b.page.locator("[data-stage]").evaluate((e) => Math.round(e.getBoundingClientRect().height));
             check(tall >= Math.max(600, H - 46), "nor its room", tall);

@@ -1,44 +1,35 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
-// The top of Games (src/lib/play-live-top.ts): which lobby Join goes to, what there is to make one of your own from, and a friend's code. Made-up shows.
+// The row of open lobbies at the top of Games (src/lib/play-live-top.ts): which are in it, in what order, and where a tap goes. Made-up shows.
 const { test } = require("node:test");
 const assert = require("node:assert");
 const jiti = require("jiti")(__filename, { alias: { "@": require("path").join(__dirname, "..", "src") } });
-const { joinOf, toMake, codeHref } = jiti("../src/lib/play-live-top.ts");
+const { topTiles, hourSaid } = jiti("../src/lib/play-live-top.ts");
 
 const NFL = "football/nfl";
-const at = new Date(2026, 11, 28, 20, 0).toISOString();
-const show = (season, when = "any") => ({ key: season, name: `Show ${season}`, when, at: when === "tonight" ? at : null, season });
-const game = (event, away, home, when) => ({ key: event, name: `${away} at ${home}`, when, at, match: { league: NFL, event, at, state: when === "live" ? "in" : "pre", away: { id: away, name: away }, home: { id: home, name: home } } });
-const door = (season, kind = "see", episode = 4) => ({ season, kind, episode });
-const follows = (o = {}) => ({ seasons: new Set(o.seasons), behind: new Set(o.behind), teams: new Set(o.teams), leagues: new Set(o.leagues) });
-const line = (posters, f, doors = posters.filter((p) => p.season).map((p) => door(p.season))) => joinOf({ posters, doors }, follows(f))?.line;
+const season = (id) => ({ id, name: `Show ${id}`, number: 3, called: null, only: false, words: { episode: "Episode", people: "players" } });
+const lobby = (o = {}) => ({ kind: "see", name: "What happens next?", open: true, count: 5, playing: 0, seats: { people: 0, bots: 5, of: 10 }, watch: null, yours: null, ...o });
+const show = (id, when = "any", o) => ({ when, at: null, season: season(id), episode: 4, lobby: lobby(o) });
+const game = (event, when, o) => ({ when, at: null, match: { league: NFL, event, away: { id: "1", name: "Giants" }, home: { id: "2", name: "Lions" } }, lobby: lobby({ kind: "s-live", ...o }) });
+const real = (n) => ({ playing: n, seats: { people: n, bots: 5 - n, of: 10 } });
+const follows = (o = {}) => ({ seasons: new Set(o.seasons), teams: new Set(o.teams), leagues: new Set(o.leagues) });
+const keys = (...a) => topTiles(...a).map((t) => t.key.split(":")[0]);
 
-test("what's on now of theirs, else tonight's of theirs, else what the front page would offer", () => {
-  const all = [show("a", "live"), game("1", "Giants", "Lions", "live"), show("b", "tonight"), show("c")];
-  assert.strictEqual(line(all, { seasons: ["b", "c"] }), "Show b, tonight 8:00");
-  assert.strictEqual(line(all, { seasons: ["a", "b"] }), "Show a, on now");
-  assert.strictEqual(line(all, { seasons: ["a"], teams: [`${NFL}|Lions`] }), "Giants at Lions, on now", "their own team's before a show");
-  assert.strictEqual(line(all, { seasons: ["a"], leagues: [NFL] }), "Show a, on now", "and a show before any other game");
-  assert.strictEqual(line(all, {}), "Giants at Lions, on now", "nobody's: football that's on, as the front page has it");
-  assert.strictEqual(line([show("c")], { seasons: ["z"] }), "Show c, any time");
-  assert.strictEqual(line([], {}), undefined);
+test("the ones they're in, then real people, then what's on of theirs, then the rest as it came", () => {
+  const open = [show("a"), show("b", "tonight"), show("c", "live"), show("d", "any", real(2)), show("e", "live"), game("9", "tonight")];
+  assert.deepStrictEqual(keys(open, [], follows()), ["d", "a", "b", "c", "e", "9"]);
+  assert.deepStrictEqual(keys(open, [], follows({ seasons: ["a", "b", "e"], teams: [`${NFL}|2`] })), ["d", "e", "b", "9", "a", "c"], "a show of theirs that isn't on tonight waits with the rest");
+  const mine = [{ id: "m1", kind: "see", name: "What happens next?", season: season("b"), episode: 4, at: "pick", people: 1, go: "/lobbies/m1" }];
+  const all = topTiles(open, mine, follows());
+  assert.deepStrictEqual([all[0].href, all[0].when, all[0].lobby.yours, all.length], ["/lobbies/m1", "tonight", "m1", 6], "theirs once, as theirs, with when it's on");
+  assert.strictEqual(topTiles(open, [{ ...mine[0], at: "done" }], follows()).filter((t) => t.lobby.yours).length, 0, "one that's over isn't there");
 });
-test("never a show they're behind on while there's anything else", () => {
-  assert.strictEqual(line([show("a", "live"), show("c")], { seasons: ["a"], behind: ["a"] }), "Show c, any time");
-  assert.strictEqual(line([show("a", "live")], { seasons: ["a"], behind: ["a"] }), "Show a, on now");
+test("nobody watching is worth a place only while it's on, and nothing shut is there", () => {
+  const watch = { kind: "watch", count: 0, seats: null, watch: { here: 0 } };
+  assert.deepStrictEqual(keys([show("a", "any", watch), show("b", "live", watch), show("c", "any", { open: "soon" })], [], follows()), ["b"]);
 });
-test("a tap is the lobby's own page; the show's, where which of its games isn't known", () => {
-  assert.strictEqual(joinOf({ posters: [show("a", "live")], doors: [door("a", "few", 7)] }, follows({ seasons: ["a"] })).href, "/lobbies/show/a/few?episode=7");
-  assert.strictEqual(joinOf({ posters: [show("a", "live")], doors: [] }, follows({ seasons: ["a"] })).href, "/lobbies/show/a");
-  assert.strictEqual(joinOf({ posters: [game("1", "A", "B", "live")], doors: [] }, follows()).href, `/lobbies/game/${NFL}/1`);
-});
-test("to make one: theirs first, what's on before the rest, and everything once", () => {
-  const { yours, rest } = toMake({ posters: [show("c"), show("a", "tonight"), show("x", "live")], doors: [] }, follows({ seasons: ["c", "a"] }));
-  assert.deepStrictEqual([yours, rest].map((l) => l.map((p) => p.key)), [["a", "c"], ["x"]]);
-});
-test("a code as it's typed, or its whole address", () => {
-  assert.strictEqual(codeHref("k7q 2xz"), "/join/K7Q2XZ");
-  assert.strictEqual(codeHref("https://gameyourshow.com/ksrm?x=1"), "/KSRM");
-  assert.strictEqual(codeHref("korm"), "/KQRM");
-  for (const no of ["", "abc", "abcde", "abcdefg"]) assert.strictEqual(codeHref(no), null);
+test("what it says, and its own page", () => {
+  const [a, g] = topTiles([show("a"), game("9", "live")], [], follows());
+  assert.deepStrictEqual([a.on, a.ep, a.href], ["Show a 3", "Ep 4", "/lobbies/show/a/see?episode=4"]);
+  assert.deepStrictEqual([g.on, g.ep, g.href], ["Giants at Lions", null, `/lobbies/game/${NFL}/9`]);
+  assert.deepStrictEqual([20, 20.25].map((h) => hourSaid(new Date(2026, 11, 28, Math.floor(h), (h % 1) * 60).toISOString())), ["8 PM", "8:15 PM"]);
 });

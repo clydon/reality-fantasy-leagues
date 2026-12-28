@@ -322,7 +322,7 @@ const seen = (page) =>
       await look("games", "/games", true);
       ok((await page.locator("[data-open-lobbies] [data-lobby]").count()) >= 1 && (await page.locator("[data-all-lobbies]").getAttribute("href")) === "/front", `${at} games: a way to the lobbies`);
       const on = await page.locator("[data-open-lobbies] [data-lobby]").allInnerTexts();
-      ok(on.every((x) => /, (tonight|today|tomorrow|\S+ \d+)\s*(\n|$)/.test(x)), `${at} games: each says its show and which episode`, on);
+      ok(on.every((x) => /, \S+ \d+\s*(\n|$)/.test(x) || /\S at \S/.test(x)), `${at} games: each says its show and which episode`, on);
       await page.goto(`${BASE}/front`, { waitUntil: "load" });
       ok((await page.locator(".k-ways a").allInnerTexts()).join() === "Games", `${at} front, signed in: back to Games, and no Sign up`);
       // The other two, on another episode, to their ends.

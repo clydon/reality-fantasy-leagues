@@ -2,8 +2,8 @@ import FRONT from "@/front2/shows.json";
 import { dayOnly } from "@/lib/game/day-only";
 import { sameShow } from "@/lib/game/listing";
 import { publicMediaSrc } from "@/lib/game/selectors";
-import type { OnPoster, OnWall } from "@/lib/play-live-top";
-import { inOrder, roomFor, seasonLine, type FrontTile, type LobbyMatch, type LobbyTile, type MatchPage } from "@/lib/lobbies";
+import type { OpenTile } from "@/lib/play-live-top";
+import { inOrder, roomFor, type FrontTile, type LobbyMatch, type LobbyTile, type MatchPage } from "@/lib/lobbies";
 import { COMPUTERS } from "@/play/computers";
 import { hasLobbies } from "@/lib/sports/lobbies";
 import { easternDay } from "@/lib/game/tv-listings";
@@ -84,8 +84,6 @@ export interface WallPoster {
   season?: string;
   /** Its picture: one of the front page's own files ("a/survivor.small.webp"), or an address. */
   art?: string | null;
-  /** The show's own picture, as the app has it everywhere: the front page's files are at an address only that page knows. */
-  own?: string | null;
   match?: LobbyMatch;
 }
 export interface Wall {
@@ -125,7 +123,7 @@ async function shows(now: number): Promise<WallPoster[]> {
       const i = listed(r.name);
       const at = r.status === "airing" ? airs(r) : 0;
       const when: WallPoster["when"] = at && at <= now ? "live" : at > now && easternDay(new Date(at)) === easternDay(new Date(now)) ? "tonight" : "any";
-      const poster: WallPoster = { key: r.id, kind: "show", name: r.name, when, at: when === "tonight" ? new Date(at).toISOString() : null, season: r.id, art: (i >= 0 && LISTED[i].art?.poster) || smaller(r.art, 342), own: smaller(r.art, 342) };
+      const poster: WallPoster = { key: r.id, kind: "show", name: r.name, when, at: when === "tonight" ? new Date(at).toISOString() : null, season: r.id, art: (i >= 0 && LISTED[i].art?.poster) || smaller(r.art, 342) };
       return { poster, began: (r.status === "airing" ? 1e15 : 0) + (r.began?.getTime() ?? 0), told: written(LISTED[i]?.kind ?? r.kind, r.type), known: i < 0 ? 999 : (LISTED[i].front ?? 20 + i) };
     })
     // (Two editions of one name, or of one picture, are one on it: the one that's on, else the one that began last.)
@@ -169,16 +167,12 @@ export async function wallNow(now = Date.now()): Promise<Wall | null> {
   return Promise.race([asking, new Promise<null>((ok) => setTimeout(() => ok(null), process.env.NODE_ENV === "production" ? WAIT_MS : 20_000))]);
 }
 
-/** The same wall as the top of Games needs it (lib/play-live-top.ts): its posters, where each show's lobby is, and a poster for each of `more` with something to walk into that the wall has none of. */
-export async function slimWall(more: string[]): Promise<OnWall> {
+/** The same open lobbies as the front page's, for the row at the top of Games (lib/play-live-top.ts), each with when it's on. */
+export async function openTiles(): Promise<OpenTile[]> {
   const w = await wallNow();
-  const read = await Promise.all(more.filter((id) => !w?.posters.some((p) => p.season === id)).map((id) => seasonNow(id).catch(() => null)));
-  const others = read.flatMap((s) => (s && s.opens !== null ? [{ id: s.id, name: s.header.show.name, said: { name: s.header.show.name, number: s.header.seasonNumber, called: s.header.seasonCalled }, art: s.header.show.artUrl }] : []));
-  // Two seasons of one show side by side say which each is.
-  const twice = (name: string) => others.some((o) => o.name === name);
-  const posters = await Promise.all((w?.posters ?? []).map(async ({ key, name, when, at, season, own, match }): Promise<OnPoster> => {
-    const s = season && twice(name) ? await seasonNow(season).catch(() => null) : null;
-    return { key, name: s ? seasonLine({ name, number: s.header.seasonNumber, called: s.header.seasonCalled }) : name, when, at, season, art: own, match };
-  }));
-  return { posters: [...posters, ...others.map((o): OnPoster => ({ key: o.id, name: seasonLine(o.said), when: "any", at: null, season: o.id, art: smaller(o.art, 342) }))], doors: (w?.tiles ?? []).flatMap((t) => ("show" in t ? [{ season: t.show.season.id, kind: t.show.lobby.kind, episode: t.show.episode }] : [])) };
+  return (w?.tiles ?? []).map((t): OpenTile => {
+    const p = w!.posters.find((x) => ("match" in t ? x.match?.event === t.match.event : x.season === t.show.season.id));
+    const on = { when: p?.when ?? "any", at: p?.at ?? null } as const;
+    return "match" in t ? { ...on, lobby: t.lobby, match: t.match } : { ...on, lobby: t.show.lobby, season: t.show.season, episode: t.show.episode };
+  });
 }

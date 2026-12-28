@@ -1,21 +1,21 @@
 "use client";
 
-// The top of Games: playing live, for somebody signed in (the user, 2026-12-28: "a quick way for a logged in user. I think the play live should be a top section, private or public lobbies and how many people are playing
-// now (real number)"). How many are playing at its right, and the front page's own two buttons under it (src/front2/first/hero.html): Join goes to one lobby's page, picked for them and named (lib/play-live-top.ts), one tap
-// from being in it; Create asks what they're watching. Then what was only behind the tab that used to be here: a friend's code, and the whole of football's page.
-// It's all drawn at once: the line under Join, and the number, come into places held for them.
-import { useMemo, useState } from "react";
+// The top of Games: playing live, for somebody signed in (the user, 2026-12-28: "We just need a how many people are playing (and it links to the homepage), then scrolling tiles to open lobbies"). One line, whose right is how many
+// real people are playing this minute (lib/server/playing-now.ts) and the way to the lobbies' own front page, where any other's joined, a private one's made and a friend's code goes in; and under it the open lobbies in a row that
+// scrolls sideways, each tile the door to its own (lib/play-live-top.ts has their order). Nothing in it is yellow: a game that needs them, further down, is what is.
+import { useMemo } from "react";
 import { ChevronRight } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { lobbyPaths } from "@/lib/lobbies";
-import { codeHref, joinOf, makeHref, toMake, whenSaid, type Follows, type OnPoster, type OnWall } from "@/lib/play-live-top";
+import { howMany, lobbyPaths, nameSaid, others } from "@/lib/lobbies";
+import { hourSaid, topTiles, type Follows, type MineTile, type OpenTile, type TopTile } from "@/lib/play-live-top";
 import { Versus } from "@/lib/team-look/view";
 import { useYourTeams, type Home } from "../data";
+import { dotsOf } from "../lobbies/dots";
+import { Dots } from "../lobbies/row";
 import { NavLink } from "../nav";
 import { useRejoin } from "../sports/rejoin";
-import { Btn } from "../ui/parts";
+import { FitLine } from "../ui/fit-line";
 import { RejoinGame, useBacks } from "../ui/rejoin";
-import { Sheet } from "../ui/sheet";
 import { ShowArt } from "../ui/show-bar";
 
 const ask = async <T,>(url: string): Promise<T> => {
@@ -23,140 +23,102 @@ const ask = async <T,>(url: string): Promise<T> => {
   if (!r.ok) throw new Error(`It didn’t answer (${r.status})`);
   return (await r.json()) as T;
 };
-const NOTHING: OnWall = { posters: [], doors: [] };
-const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground";
+/** A minute: the server keeps its own answer about as long. */
+const FRESH = 60_000;
+const FOCUS = "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground";
 
-/** Asked as the page opens and each half minute while it's looked at. Nobody but you: nothing's said. */
+/** Asked as the page opens and each half minute while it's looked at. With nobody but them it's the same door by its own name; nothing's said till it's known which. */
 function PlayingNow() {
-  const { data } = useQuery({ queryKey: ["lobbies", "playing"], queryFn: () => ask<{ n: number }>("/api/lobbies/playing"), refetchInterval: 30_000, staleTime: 10_000, gcTime: 30_000, retry: false });
-  return data?.n ? (
-    <span data-playing-now={data.n} className="flex items-center gap-1.5 whitespace-nowrap text-body-small font-bold leading-none">
-      <i aria-hidden className="size-2 flex-none rounded-full bg-live" />
-      {data.n.toLocaleString("en-US")} playing now
-    </span>
-  ) : null;
+  const { data, isPending } = useQuery({ queryKey: ["lobbies", "playing"], queryFn: () => ask<{ n: number }>("/api/lobbies/playing"), refetchInterval: 30_000, staleTime: 10_000, gcTime: 30_000, retry: false });
+  const n = data?.n ?? 0;
+  return (
+    // (The front page is a file of its own: a whole load.)
+    <a data-all-lobbies data-playing-now={n} href={lobbyPaths.front} aria-label={n ? `${n} playing now. All lobbies` : "All lobbies"} className={`nd-press flex h-11 items-center gap-1.5 whitespace-nowrap px-3 text-body-small font-bold ${FOCUS}`}>
+      {!isPending && (
+        <>
+          {n > 0 && <i aria-hidden className="size-2 flex-none rounded-full bg-live" />}
+          {n > 0 ? `${n.toLocaleString("en-US")} playing now` : "All lobbies"}
+          <ChevronRight className="-ml-0.5 size-4" strokeWidth={2.75} aria-hidden />
+        </>
+      )}
+    </a>
+  );
 }
 
-function useFollows(home: Home): { follows: Follows; ready: boolean } {
+export function PlayLive({ home }: { home: Home }) {
+  const wall = useQuery({ queryKey: ["lobbies", "wall"], queryFn: () => ask<{ tiles: OpenTile[] }>("/api/lobbies/wall"), staleTime: FRESH, retry: 1 });
+  const mine = useQuery({ queryKey: ["lobbies", "mine"], queryFn: () => ask<{ lobbies: MineTile[] }>("/api/lobbies?mine=1"), staleTime: FRESH, retry: 1 });
   // (Somebody who follows none of it isn't asked for.)
-  const sports = home.sports !== false;
-  const teams = useYourTeams(sports);
-  const follows = useMemo<Follows>(() => {
-    const shows = home.shows.filter((s) => s.show.kind !== "sport" && (s.following || s.games.length > 0));
-    // (Tonight's is on: it's the one before that they need to have seen.)
-    const upTo = (s: Home["shows"][number]) => (s.upNext?.live ? s.upNext.number - 1 : s.latestAired);
-    return {
-      seasons: new Set(shows.map((s) => s.seasonId)),
-      behind: new Set(shows.filter((s) => s.seenThrough !== null && s.seenThrough < upTo(s)).map((s) => s.seasonId)),
+  const sporty = home.sports !== false;
+  const teams = useYourTeams(sporty);
+  const tiles = useMemo(() => {
+    const follows: Follows = {
+      seasons: new Set(home.shows.filter((s) => s.following || s.games.length).map((s) => s.seasonId)),
       teams: new Set((teams.data?.teams ?? []).map((t) => `${t.league}|${t.id}`)),
       leagues: new Set([...(teams.data?.leagues ?? []), ...home.shows.flatMap((s) => (s.sportsLeague && s.games.length ? [s.sportsLeague] : []))]),
     };
-  }, [home.shows, teams.data]);
-  return { follows, ready: !sports || !teams.isPending };
-}
-
-/** `quiet`: one of their games needs them now, or there's a room to go back to, and that's the page's yellow. */
-export function PlayLive({ home, quiet }: { home: Home; quiet: boolean }) {
-  const { follows, ready } = useFollows(home);
-  const seasons = [...follows.seasons].sort().join(",");
-  const wall = useQuery({ queryKey: ["lobbies", "wall", seasons], queryFn: () => ask<OnWall>(`/api/lobbies/wall?seasons=${seasons}`), staleTime: 60_000, refetchInterval: 60_000, retry: 1 });
-  const join = useMemo(() => (wall.data && ready ? joinOf(wall.data, follows) : null), [wall.data, ready, follows]);
-  const known = wall.isError || (!!wall.data && ready);
-  const [open, setOpen] = useState<"make" | "code" | null>(null);
-  const way = `nd-press flex h-[66px] min-w-0 flex-col justify-center rounded-[4px] px-2.5 text-left max-[379px]:px-2 ${FOCUS}`;
-  const title = "type-caption block whitespace-nowrap leading-none";
-  const size = { fontSize: "min(4.5vw, 18.5px)" };
-  const line = "mt-1.5 block text-balance text-detail font-bold leading-[1.15]";
-  const small = `nd-press relative text-body-small font-bold leading-none text-muted-foreground after:absolute after:-inset-x-2 after:-inset-y-3.5 after:content-[''] ${FOCUS}`;
+    return topTiles(wall.data?.tiles ?? [], mine.data?.lobbies ?? [], follows);
+  }, [wall.data, mine.data, teams.data, home.shows]);
+  // All of them together, so no tile changes places under a thumb.
+  const waiting = wall.isPending || mine.isPending || (sporty && teams.isPending);
   return (
-    <section data-play-live aria-labelledby="play-live" className="mb-6 px-4 pt-1">
-      <div className="mb-2.5 flex items-center justify-between">
+    <section data-play-live aria-labelledby="play-live" className="mb-6">
+      <div className="flex items-center justify-between pl-4 pr-1">
         <h2 id="play-live" className="type-section leading-none">Play live</h2>
         <PlayingNow />
       </div>
-      <div className="grid grid-cols-[1fr_1.13fr] gap-2">
-        <NavLink data-way="join" href={join?.href ?? lobbyPaths.front} className={`${way} ${quiet ? "bg-[#2b3650]" : "bg-chyron text-chyron-foreground"}`}>
-          <b className={title} style={size}>Join a public lobby</b>
-          <span data-join-line={known ? "" : undefined} className={line}>{join?.line ?? (known ? "See what’s open" : "\u00a0")}</span>
-        </NavLink>
-        <button type="button" data-way="make" onClick={() => setOpen("make")} className={`${way} bg-[#2b3650]`}>
-          <b className={title} style={size}>Create a private lobby</b>
-          <span className={line}>Invite friends with a link</span>
-        </button>
-      </div>
-      <div className="mt-3 flex items-center justify-between">
-        <button type="button" data-got-code onClick={() => setOpen("code")} className={small}>Got a code?</button>
-        {/* (The party's page is a file of its own: a whole load.) */}
-        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- as above */}
-        <a data-all-football href="/play" className={`${small} flex items-center gap-1`}>
-          All football
-          <ChevronRight className="size-4" strokeWidth={2.75} aria-hidden />
-        </a>
-      </div>
-      <MakeSheet open={open === "make"} onOpenChange={(o) => setOpen(o ? "make" : null)} wall={wall.data ?? NOTHING} follows={follows} waiting={wall.isPending} />
-      <CodeSheet open={open === "code"} onOpenChange={(o) => setOpen(o ? "code" : null)} />
+      {(waiting || tiles.length > 0) && (
+        <div data-open-lobbies aria-busy={waiting || undefined} className="flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 [scrollbar-width:none]">
+          {waiting ? [0, 1, 2].map((i) => <span key={i} className={`${TILE} animate-pulse bg-card motion-reduce:animate-none`} />) : tiles.map((t) => <Tile key={t.key} t={t} />)}
+        </div>
+      )}
     </section>
   );
 }
 
-/** What they're watching: a tap is that show's lobbies, or that game's, for making one of their own. */
-function MakeSheet({ open, onOpenChange, wall, follows, waiting }: { open: boolean; onOpenChange: (o: boolean) => void; wall: OnWall; follows: Follows; waiting: boolean }) {
-  const { yours, rest } = useMemo(() => toMake(wall, follows), [wall, follows]);
+const TILE = "h-[212px] w-[150px] flex-none snap-start rounded-[4px]";
+/** Its picture, with when it's on where that's now or tonight; the game; what it's on; and what a tap does, with how many. */
+function Tile({ t }: { t: TopTile }) {
+  const { lobby, match: m, season: s } = t;
+  const n = howMany(lobby);
+  const plate = t.when === "live" ? "Live" : t.when === "tonight" ? (t.at ? hourSaid(t.at) : "Tonight") : null;
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title="What will you watch?" subtitle="Then send your friends the link" tall>
-      {waiting ? (
-        <div aria-busy className="h-[300px] animate-pulse rounded-[4px] bg-secondary motion-reduce:animate-none" />
-      ) : yours.length + rest.length ? (
-        <div data-make-from>
-          {yours.length > 0 && <Posters of={yours} />}
-          {yours.length > 0 && rest.length > 0 && <h3 className="type-section mb-2.5 mt-6 leading-none">More</h3>}
-          <Posters of={rest} />
-        </div>
-      ) : (
-        <p className="text-body font-semibold">Nothing’s open just now. Try again in a minute.</p>
-      )}
-    </Sheet>
-  );
-}
-const Posters = ({ of }: { of: OnPoster[] }) => (
-  <div className="grid grid-cols-3 gap-x-2 gap-y-3.5">
-    {of.map((p) => (
-      <NavLink key={p.key} data-make={p.key} href={makeHref(p)} className={`nd-press block min-w-0 ${FOCUS}`}>
-        <span className="relative block h-[132px] overflow-hidden rounded-[4px] bg-secondary">
-          {p.match ? <Versus g={{ league: p.match.league, away: p.match.away, home: p.match.home }} w={118} h={132} letters={30} mark={34} lay="corners" pad={9} className="!size-full" /> : <ShowArt seasonId={`make-${p.key}`} artUrl={p.art ?? null} name={p.name} bare className="absolute inset-0 size-full" position="50% 30%" />}
-        </span>
-        <b className="mt-1.5 block text-balance text-detail font-bold leading-tight">{p.name}</b>
-        {p.when !== "any" && (
-          <span className="mt-1 flex items-center gap-1.5 text-detail font-semibold leading-none text-muted-foreground">
-            {p.when === "live" && <i aria-hidden className="size-2 flex-none rounded-full bg-live" />}
-            {whenSaid(p).replace(/^./, (c) => c.toUpperCase())}
+    <NavLink data-lobby={lobby.kind} data-on={t.on} href={t.href} className={`nd-press relative flex flex-col overflow-hidden bg-[#1b2233] text-left ${TILE} ${FOCUS}`}>
+      <span className="relative block h-[92px] w-full flex-none overflow-hidden">
+        {m ? <Versus g={{ league: m.league, away: m.away, home: m.home }} w={150} h={92} letters={30} mark={28} lay="corners" pad={9} className="!size-full" /> : <ShowArt seasonId={`lobby-${s!.id}`} artUrl={s!.artUrl} name={s!.name} bare className="absolute inset-0 size-full" position="50% 30%" />}
+        {plate && (
+          <span data-plate={t.when} className={`absolute right-0 top-1.5 flex items-center gap-1.5 py-1 pl-3.5 pr-2 text-detail font-extrabold leading-none [clip-path:polygon(7px_0,100%_0,100%_100%,0_100%)] ${t.when === "live" ? "bg-live text-live-foreground" : "bg-[rgba(8,10,16,.86)] text-white"}`}>
+            {t.when === "live" && <i aria-hidden className="size-[7px] rounded-full bg-current" />}
+            {plate}
           </span>
         )}
-      </NavLink>
-    ))}
-  </div>
-);
-
-/** A friend's code, whichever kind it is: its own page says what it's for before anybody's in it. */
-function CodeSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
-  const [typed, setTyped] = useState("");
-  const href = codeHref(typed);
-  return (
-    <Sheet open={open} onOpenChange={onOpenChange} title="Got a code?" subtitle="Four or six letters and numbers, from a friend">
-      <form
-        className="grid gap-2.5"
-        onSubmit={(e) => {
-          e.preventDefault();
-          // (A football room's page is a file of its own: a whole load for every one of them.)
-          if (href) window.location.assign(href);
-        }}
-      >
-        <input data-code-input value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Your friend’s code" maxLength={120} autoComplete="off" autoCapitalize="characters" spellCheck={false} enterKeyHint="go" className="type-num h-[64px] w-full rounded-[3px] bg-background text-center text-headline-card uppercase tracking-[.2em] outline-1 -outline-offset-1 outline-input focus:outline-2 focus:outline-foreground" />
-        <Btn type="submit" tone="must" wide className="type-caption h-14 text-num" disabled={!href}>
-          Go
-        </Btn>
-      </form>
-    </Sheet>
+      </span>
+      <span className="block min-w-0 flex-1 px-2 pt-2">
+        <b className="block">
+          <FitLine sizes={[18, 17, 16, 15, 14]} leading={1} className="type-title !leading-none" style={{ wordSpacing: ".08em", letterSpacing: 0 }}>
+            {nameSaid(lobby)}
+          </FitLine>
+        </b>
+        <span className="mt-1 block text-balance text-detail font-medium leading-[1.2] text-foreground/80">
+          {t.on}
+          {t.ep && <>, <span className="whitespace-nowrap">{t.ep}</span></>}
+        </span>
+      </span>
+      <span data-join={n || undefined} className="relative mx-1.5 mb-1.5 flex h-[42px] flex-none items-center justify-center rounded-[3px] bg-[#33405f] text-body-small font-bold leading-none">
+        {lobby.yours ? (
+          "You’re in"
+        ) : lobby.watch ? (
+          n ? `${n.toLocaleString("en-US")} watching` : "Watch"
+        ) : (
+          <span className="flex items-baseline gap-1">
+            Join
+            <b className="type-num leading-none" style={{ fontSize: n > 99 ? 19 : 22 }}>{n.toLocaleString("en-US")}</b>
+            {others(n)}
+          </span>
+        )}
+        <Dots n={dotsOf(lobby)} />
+      </span>
+    </NavLink>
   );
 }
 
