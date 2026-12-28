@@ -205,7 +205,7 @@ export interface PartyHere {
   /** "Patriots at Jets". */
   game: string;
   /** Who's come into a public lobby, the first first; null, a name that isn't said. */
-  who?: { name: string | null; at: number }[];
+  who?: { name: string | null; at: number; /** "Ohio". */ area?: string | null }[];
   /** A friends' room: when it was last heard of, and how many are in it. Nobody's name. */
   room?: { at: number; n: number };
 }
@@ -214,10 +214,10 @@ export interface PartyHere {
 export function partyWords({ game, who = [], room }: PartyHere, tz: string): { title: string; body: string } {
   if (room) return { title: `A friends' room is open for ${game}`, body: `${timeIn(room.at, tz)}. ${room.n === 1 ? "One person's in it" : `${room.n} are in it`}` };
   const name = (w: { name: string | null }) => w.name ?? "Somebody";
-  if (who.length === 1) return { title: `${name(who[0])}'s in ${game}`, body: `${timeIn(who[0].at, tz)}, in the party game` };
+  if (who.length === 1) return { title: `${name(who[0])}'s in ${game}${who[0].area ? `, from ${who[0].area}` : ""}`, body: `${timeIn(who[0].at, tz)}, in the party game` };
   const shown = who.slice(0, 4);
   return {
     title: `${name(who[0])} and ${who.length === 2 ? name(who[1]) : `${who.length - 1} more`} are in ${game}`,
-    body: `${shown.map((w) => `${name(w)} ${timeIn(w.at, tz)}`).join(", ")}${who.length > shown.length ? ` and ${who.length - shown.length} more` : ""}`,
+    body: `${shown.map((w) => `${name(w)}${w.area ? ` (${w.area})` : ""} ${timeIn(w.at, tz)}`).join(", ")}${who.length > shown.length ? ` and ${who.length - shown.length} more` : ""}`,
   };
 }

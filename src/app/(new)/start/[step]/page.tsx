@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { onACouch, wayIn } from "@/lib/server/way-in";
 import { paths, START_GAME, START_STEPS } from "@/new/routes";
 import { StartScreen } from "@/new/welcome/first-run";
+import { Whereabouts } from "@/new/whereabouts";
 
 export const metadata: Metadata = { title: "Get started", robots: { index: false } };
 
@@ -18,5 +19,10 @@ export default async function StartPage({ params, searchParams }: PageProps<"/st
   if (step === START_STEPS && way.me?.approved && (await onACouch(way.me.id))) redirect(paths.home);
   // A first game is asked of somebody whose couch is made.
   if (step === START_GAME && !(way.me?.approved && (await onACouch(way.me.id)))) redirect(way.me ? paths.home : paths.start(1));
-  return <StartScreen step={step} way={way} asked={step === 1 && !!way.me?.approved && !!asked} error={typeof error === "string" ? error : null} />;
+  return (
+    <>
+      <Whereabouts id={way.me?.id ?? null} rooms={way.rooms} />
+      <StartScreen step={step} way={way} asked={step === 1 && !!way.me?.approved && !!asked} error={typeof error === "string" ? error : null} />
+    </>
+  );
 }

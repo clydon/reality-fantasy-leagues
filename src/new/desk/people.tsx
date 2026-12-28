@@ -4,7 +4,7 @@ import { heardLabel } from "@/lib/early-access";
 import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { keepPreviousData, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDownUp, Ban, Check, ChevronRight, Copy, Ellipsis, Eye, Flag, KeyRound, Lock, Mail, Search, Users } from "lucide-react";
+import { ArrowDownUp, Ban, ChartNoAxesColumn, Check, ChevronRight, Copy, Ellipsis, Eye, Flag, KeyRound, Lock, Mail, Search, Users } from "lucide-react";
 import { colourOf } from "@/lib/people";
 import { NavLink, useNav } from "../nav";
 import { isUsername, USERNAME_RULE } from "@/lib/usernames";
@@ -21,6 +21,7 @@ import { noLinkFor } from "@/lib/desk-seat-words";
 import { agoOf, dateOf, DeleteRow, DeskHeader, DeskRow, Facts, Field, IconLead, LatestHistory, LowerThird, PersonTags, Says, Section, useChangeToast, useDebounced } from "./parts";
 import { andList, HandOnSheet, ROLE_TITLE, SeatSheet, type DeskSeat, type Handed } from "./seats";
 import { forgetDeskPage } from "./trail";
+import { AboutThem } from "./crowd";
 import { HereNowList, VisitsRow } from "./visits";
 
 // Find › People (docs/PLAN-desk-parity.md step 1; the mock's desk.js dkPeople): everyone, searched by name, username or
@@ -120,7 +121,16 @@ export function PeoplePage() {
     <div className="pb-16" data-desk-people>
       <DeskHeader title="People" back={{ label: "Find", href: paths.desk("find") }} />
       {/* Everybody as they come; a search or a filter is for somebody in particular. */}
-      {!q.trim() && f === "all" && <HereNowList />}
+      {!q.trim() && f === "all" && (
+        <>
+          <Section className="mt-4">
+            <div className="border-y border-border">
+              <DeskRow data="crowd" href={paths.deskCrowd()} lead={<IconLead icon={ChartNoAxesColumn} />} title="All together" line="Where they are, what they're on, how they came" />
+            </div>
+          </Section>
+          <HereNowList />
+        </>
+      )}
       <Section className="mt-4">
         <label className="flex h-12 items-center gap-2 rounded-[3px] bg-card px-3 outline-1 -outline-offset-1 outline-input focus-within:outline-2 focus-within:outline-chyron">
           <Search className="size-5 flex-none text-muted-foreground" aria-hidden />
@@ -235,10 +245,12 @@ function PersonListRow({ p, term }: { p: PersonRow; term: string }) {
             <>
               {p.asked ? <>{p.asked.shows.join(", ")} · </> : null}Signed up {agoOf(p.joinedAt)}
               {p.email ? <> · {email}</> : null}
+              {p.place ? <> · {p.place}</> : null}
             </>
           ) : (
             <>
-              {email} · {p.games ? plural(p.games, "game", "games") : "no games"} · {p.you ? "you" : p.stopped ? "can't sign in" : `active ${agoOf(p.activeAt)}`}
+              {email}
+              {p.place ? <> · {p.place}</> : null} · {p.games ? plural(p.games, "game", "games") : "no games"} · {p.you ? "you" : p.stopped ? "can't sign in" : `active ${agoOf(p.activeAt)}`}
             </>
           )}
         </small>
@@ -349,6 +361,7 @@ export function PersonPage({ id }: { id: string }) {
         Joined {dateOf(p.joinedAt)} · {p.you ? "that's you" : `active ${agoOf(p.activeAt)}`}
         {p.devices ? ` · signed in on ${plural(p.devices, "device", "devices")}` : ""}
       </Facts>
+      <AboutThem about={p.about} came={p.came} />
       {p.waiting && (
         <Section>
           <StatePanel data="waiting" title="Waiting to get in" line={`Made an account ${dateOf(p.joinedAt)}. Until you let them in, they see "You're on the list".`}>

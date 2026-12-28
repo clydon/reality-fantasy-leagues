@@ -543,3 +543,19 @@ export function Stepper({ label, value, onChange, min = 0, max = 999, step = 1, 
     </div>
   );
 }
+
+/** A tally's row: the name, its count, and a bar on the tally's scale. */
+export function TallyRow({ data, name, n, of, note }: { data: string; name: string; n: number; of: number; note: string | null }) {
+  return (
+    <div data-tally-row={data} className="border-b border-border py-2.5">
+      <div className="flex items-baseline gap-3">
+        <span className="min-w-0 flex-1 text-row font-semibold leading-snug [overflow-wrap:anywhere]">{name}</span>
+        {note && <span className="text-detail text-muted-foreground">{note}</span>}
+        <b className="type-num w-7 text-right text-num-row">{n}</b>
+      </div>
+      <div className="mt-1.5 h-1.5 rounded-full bg-secondary" aria-hidden>
+        <div className="h-full rounded-full bg-foreground/70" style={{ width: `${Math.max(4, (n / of) * 100)}%` }} />
+      </div>
+    </div>
+  );
+}

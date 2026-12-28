@@ -21,6 +21,7 @@ import { CouchPage, FactPage, SeasonPage } from "./pages";
 import { ArtPage } from "./art";
 import { ShowListRow, ShowPage, ShowsPage, SitesPage } from "./shows";
 import { LetInButton, PeoplePage, PersonPage, PersonTags, useDebounced } from "./people";
+import { CrowdPage } from "./crowd";
 import { LobbiesPage } from "./lobbies";
 import { ReportListRow, ReportPage, ReportsPage } from "./reports";
 import { AiPage } from "./ai";
@@ -29,7 +30,7 @@ import { CouchListRow, CouchesPage } from "./couches";
 import { GameListRow, GamePage, GamesPage } from "./games";
 import { andList } from "./seats";
 import { useDeskStay, useRecentlyOpened } from "./trail";
-import { agoOf, ChoiceCard, DeskHeader, DeskRow, History, IconLead, ItemRow, Section, Tag, useChangeToast } from "./parts";
+import { agoOf, ChoiceCard, DeskHeader, DeskRow, History, IconLead, ItemRow, Section, Tag, useChangeToast, TallyRow } from "./parts";
 import { RulebookPage } from "./rulebook";
 import { RulebooksSheet } from "./settings-flag";
 import { ViewAsButton } from "./view-as";
@@ -48,7 +49,7 @@ import { VisitsPage } from "./visits";
 // refused by its own route. People, the library and New show (step 10 part 3) are pages a level down, from Find.
 
 type Tab = "inbox" | "find" | "settings";
-type Page = Tab | "library" | "new" | "people" | "reports" | "games" | "couches" | "shows" | "ai" | "wall" | "imports" | "lobbies";
+type Page = Tab | "library" | "new" | "people" | "reports" | "games" | "couches" | "shows" | "ai" | "wall" | "imports" | "lobbies" | "crowd";
 
 const TAB_NAMES: Record<Tab, string> = { inbox: "Inbox", find: "Find", settings: "Settings" };
 
@@ -79,6 +80,7 @@ export function DeskScreen({ tab, item }: { tab: Page | null; item: { kind: Desk
   }
   if (tab === "library") return <LibraryPage />;
   if (tab === "people") return <PeoplePage />;
+  if (tab === "crowd") return <CrowdPage />;
   if (tab === "reports") return <ReportsPage />;
   if (tab === "games") return <GamesPage />;
   if (tab === "couches") return <CouchesPage />;
@@ -689,22 +691,6 @@ function AskedTally({ open }: { open: boolean }) {
       {heard.map((h) => (
         <TallyRow key={h.key} data={h.key} name={h.label} n={h.n} of={heard[0].n} note={null} />
       ))}
-    </div>
-  );
-}
-
-/** A tally's row: the name, its count, and a bar on the tally's scale. */
-function TallyRow({ data, name, n, of, note }: { data: string; name: string; n: number; of: number; note: string | null }) {
-  return (
-    <div data-tally-row={data} className="border-b border-border py-2.5">
-      <div className="flex items-baseline gap-3">
-        <span className="min-w-0 flex-1 text-row font-semibold leading-snug [overflow-wrap:anywhere]">{name}</span>
-        {note && <span className="text-detail text-muted-foreground">{note}</span>}
-        <b className="type-num w-7 text-right text-num-row">{n}</b>
-      </div>
-      <div className="mt-1.5 h-1.5 rounded-full bg-secondary" aria-hidden>
-        <div className="h-full rounded-full bg-foreground/70" style={{ width: `${Math.max(4, (n / of) * 100)}%` }} />
-      </div>
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { NavLink } from "../nav";
 import { paths } from "../routes";
 import { Avatar, useNow } from "../ui/bars";
 import { EmptyState } from "../ui/parts";
+import { AboutThem } from "./crowd";
 import { useDesk, type HereNow, type PersonVisits } from "./data";
 import { agoOf, DeskHeader, DeskRow, IconLead, LowerThird, Section } from "./parts";
 
@@ -72,11 +73,12 @@ export function VisitsPage({ id }: { id: string }) {
         title={p.name}
         detail={p.here || !p.visits.length ? undefined : `Last here ${agoOf(new Date(p.visits[0].to).toISOString(), now)}`}
       />
+      <AboutThem about={p.about} came={p.came} />
       {!p.visits.length && <EmptyState title={`Nothing in ${p.days} days`} line="Once they open the site, it's here." />}
       {visits.map((v, i) => {
         const first = !i || dayKey(visits[i - 1].from) !== dayKey(v.from);
         const on = !i && p.here;
-        const about = [on ? null : longOf(v.to - v.from), v.devices.join(" and ") || null].filter(Boolean).join(" · ");
+        const about = [on ? null : longOf(v.to - v.from), v.devices.join(" and ") || null, v.place].filter(Boolean).join(" · ");
         return (
           <Section key={v.from} title={first ? dayOf(v.from, now) : undefined} className={first ? "" : "!mt-5"}>
             <div data-visit className="flex flex-wrap items-baseline justify-between gap-x-3 pb-2">

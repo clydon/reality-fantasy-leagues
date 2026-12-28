@@ -3,7 +3,7 @@
 // game nobody's joined. It also holds the day: strangers may have a share of what Cloudflare gives for nothing, and friends' parties always have the rest.
 import { DurableObject } from "cloudflare:workers";
 import { codeFrom } from "./filter";
-import { FANS, LOBBY, type Came, type CameTo, type Desk, type GameOn, type Lobbies as Door, type Note, type Reddit, type Spent, type Trouble, type Want } from "./protocol";
+import { FANS, LOBBY, type Area, type Came, type CameTo, type Desk, type GameOn, type Lobbies as Door, type Note, type Reddit, type Spent, type Trouble, type Want } from "./protocol";
 import { mark, type Env, type RoomObject } from "./worker";
 
 interface Kept {
@@ -292,22 +292,22 @@ export class Lobbies extends DurableObject<Env> {
 
   /** People new to a room, told to our own server for whoever runs the site: each once an evening, whichever rooms they're in and however often they're back. It's said and let go: nobody in a
    *  room waits for it, and with that server away nobody hears of them. (A public lobby's is counted against what lobbies may have; a friends' room's isn't, since that's anybody's to read.) */
-  async came(x: CameTo, who: { key: string; name: string | null }[]): Promise<void> {
+  async came(x: CameTo, who: { key: string; name: string | null; area?: Area }[]): Promise<void> {
     if (!this.env.DESK_KEY) return;
     const now = Date.now();
     const had = (this.toldOf ??= this.ctx.storage.kv.get<Record<string, number>>("told") ?? {});
-    const fresh: { mark: string; name: string | null }[] = [];
+    const fresh: { mark: string; name: string | null; area?: Area }[] = [];
     for (const p of who) {
       const m = await mark(p.key, this.salt);
       if (now - (had[m] ?? -Infinity) < NIGHT || fresh.some((f) => f.mark === m)) continue;
       had[m] = now;
-      fresh.push({ mark: m, name: p.name });
+      fresh.push({ mark: m, name: p.name, ...(p.area && { area: p.area }) });
     }
     if (!fresh.length) return;
     this.toldOf = Object.fromEntries(Object.entries(had).filter(([, t]) => now - t < NIGHT).slice(-TOLD_MOST));
     this.ctx.storage.kv.put("told", this.toldOf);
     if (x.open) this.day.asked += 2;
-    const all: Came[] = x.open ? fresh.map(({ name }) => ({ ...x, name })) : [{ ...x, room: await mark(x.room, this.salt) }];
+    const all: Came[] = x.open ? fresh.map(({ name, area }) => ({ ...x, name, ...(area && { area }) })) : [{ ...x, room: await mark(x.room, this.salt) }];
     await fetch(`${this.env.SITES.split(",")[0]}/api/rooms/came`, { method: "POST", headers: { authorization: `Bearer ${this.env.DESK_KEY}`, "content-type": "application/json" }, body: JSON.stringify({ came: all }), redirect: "manual", signal: AbortSignal.timeout(HEAR_MS) }).then(
       (r) => void r.body?.cancel(),
       () => {}

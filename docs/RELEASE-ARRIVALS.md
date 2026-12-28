@@ -16,6 +16,10 @@ doing, doesn't have to be overly designed".
 its first visit says no more of it, and the same goes by email. **Somebody in the party game** (`src/lib/server/party-came.ts`): who's come into a public lobby, where a tap goes straight in by its letters, and that a friends' room is
 open for a game and how many are in it, never whose. A site admin's own phone (`src/lib/own-phone.ts`) is nobody's news, nor is anybody in a room with it. Checked by `scripts/dev-test/check-new-people.js`.
 
+**Since branch `who-they-are` (2026-12-27)** their page and their Visits start with roughly where they are (town, region, country), the language and clock their phone's set to, what it is, and how they found us; each visit says where it was
+from, and a new account's alert and email do. Everybody together is Find, People, All together. Site admins alone. `src/lib/server/whereabouts.ts` says what's kept and how long, and so does /privacy. `ARRIVALS=off` stops this too.
+Checked by `scripts/dev-test/check-who-they-are.js`.
+
 ## To turn it off
 
 - **Your own alerts:** your picture, Notifications, Somebody's here.

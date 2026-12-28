@@ -1,6 +1,7 @@
 "use client";
 
-import { Suspense, useLayoutEffect, type ReactNode } from "react";
+import { Suspense, useEffect, useLayoutEffect, type ReactNode } from "react";
+import { keepCameFrom } from "@/lib/came-from";
 import { NavMotion } from "./nav";
 import { QuietAhead } from "./ahead";
 import { TuneIn } from "./tune-in";
@@ -25,6 +26,8 @@ export function NewShell({ children }: { children: ReactNode }) {
       html.style.viewTransitionName = "";
     };
   }, []);
+  // The site a stranger's first page was opened from, kept on their own phone till they make an account (lib/came-from.ts).
+  useEffect(() => keepCameFrom(), []);
   return (
     <div className="nd">
       {children}

@@ -115,6 +115,8 @@ const NOT_KEPT = {
     sent_lines: "a phone's own key for a line it sent, two days at most, so one sent again is said once; the line itself is chat_messages, kept (0508)",
     user_steps: "which pages people opened, thirty days at most: a log, and not one to keep copies of (0505)",
     preview_week_shares: "the week's allowance",
+    user_about: "roughly where somebody is and what they're on, for the site's admins: said again at their next visit, and /privacy says it's in no backup (0542)",
+    visit_about: "the same of each visit, thirty days at most (0542)",
     letters_sent: "how many emails went out in a day, for that day's limit (0540)",
     new_accounts: "that the admins were told of an account as it was made: a restored database tells nobody of anybody again (0541)",
     watch_sessions: "a watch along's clock, true for a minute (decided: docs/PLAN-new-design.md step 13; what was said in it is chat_messages, kept)",
