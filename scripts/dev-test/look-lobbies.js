@@ -228,11 +228,27 @@ const seen = (page) =>
       await page.waitForSelector("[data-watch-clock]", { timeout: 60_000 });
       await page.waitForTimeout(6000);
       const watch = await page.evaluate(() => ({ clock: Number(document.querySelector("[data-watch-clock]")?.dataset.watchClock), typed: document.querySelectorAll("[data-watch-say], [data-watch-bar] form, form[data-watch-bar]").length, yours: document.querySelectorAll("[data-lobby-foot] img, [data-lobby-foot] b").length, here: document.querySelector("[data-lobby-here]")?.textContent ?? "" }));
+      // Out of it, and in again: the list says Join, as if they'd never been.
+      await page.locator("[data-leave]").scrollIntoViewIfNeeded();
+      await page.waitForTimeout(400);
+      await shot("leave");
+      await page.locator("[data-leave]").click();
+      await page.waitForSelector("[data-lobbies]");
+      await page.waitForFunction(() => /Join/.test(document.querySelector('[data-lobby="few"]')?.innerText ?? ""), null, { timeout: 8000 }).catch(() => {});
+      ok(/episode=3/.test(page.url()) && /Join/.test(await page.locator('[data-lobby="few"]').innerText()), `${at} walk: Leave, and it's there to join again`, await page.locator('[data-lobby="few"]').innerText());
+      await shot("show-left");
+      await page.locator('[data-lobby="few"]').click();
+      await page.waitForSelector("[data-lobby-door]");
+      await page.locator('[data-next="join"]').click();
+      await page.waitForSelector("[data-picking]", { timeout: 60_000 });
+      // (Joining's a whole load: a tap before the page is awake is nobody's.)
+      await page.waitForTimeout(1200);
       ok(watch.clock >= 3 && watch.clock < 60, `${at} walk: the clock's running from the start`, watch);
       ok(!watch.typed && watch.yours >= 4 && /1\s*watching/.test(watch.here), `${at} walk: nowhere to type, their three at the foot, and how many are here`, watch);
       await shot("watching");
       // Twenty minutes in, by its own clock: there are comments, and one's taken down.
       await page.locator("[data-watch-clock]").click();
+      ok((await page.locator("[data-leave]").count()) === 0, `${at} walk: started, and there's no leaving it`);
       await page.waitForTimeout(500);
       await page.locator("input[inputmode=numeric], [role=dialog] input").first().fill("20:00");
       await page.waitForTimeout(200);

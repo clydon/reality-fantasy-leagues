@@ -5,6 +5,7 @@
 // stops at the episode before: a line under each face, and for whoever loves the numbers the app's own table of the cast, whose rows pick them as the faces do.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import type { LobbyPicks } from "@/lib/game/lobby-score";
 import { lobbyPaths, seasonLine, type LobbyForm } from "@/lib/lobbies";
 import { step } from "@/lib/step";
@@ -41,8 +42,9 @@ export function Picking({ l, form, me, up }: { l: LobbyRead; form: LobbyForm | n
   // Kept as soon as they're whole, one ask at a time and the last of them the one that stands.
   const saved = useRef<LobbyPicks | null>(whole(l, l.you.picks) ? l.you.picks : null);
   const line = useRef<Promise<unknown>>(Promise.resolve());
+  const gone = useRef(false);
   const keep = (picks: LobbyPicks) => {
-    if (!whole(l, picks) || same(picks, saved.current)) return line.current;
+    if (gone.current || !whole(l, picks) || same(picks, saved.current)) return line.current;
     saved.current = picks;
     const sent = line.current.catch(() => {}).then(() => act({ do: "pick", picks: l.pick ? { people: picks.people } : { answers: picks.answers } }));
     if (!l.private) void sent.then(() => step("lobby.pick", l.season.id), () => {});
@@ -67,6 +69,25 @@ export function Picking({ l, form, me, up }: { l: LobbyRead; form: LobbyForm | n
       if (!tonight) await act({ do: "start" });
       goTo(router, lobbyPaths.watch(l.season.id, l.episode.n, l.id, { go: !tonight }));
     } catch (e) {
+      setGoing(false);
+      toast((e as Error).message, { quiet: true });
+    }
+  };
+  // Out of a public one, before they've started: their seat's somebody else's to have, and Join is where it was. In this page's place, so Back isn't to a lobby they've left.
+  const client = useQueryClient();
+  const leave = async () => {
+    if (going) return;
+    setGoing(true);
+    gone.current = true;
+    try {
+      // (A pick on its way gets there first, or it'd be told it isn't theirs.)
+      await line.current.catch(() => {});
+      await act({ do: "leave" });
+      void client.invalidateQueries({ queryKey: ["lobbies"], refetchType: "none" });
+      goTo(router, up, true);
+      toast("You’ve left it");
+    } catch (e) {
+      gone.current = false;
       setGoing(false);
       toast((e as Error).message, { quiet: true });
     }
@@ -146,6 +167,12 @@ export function Picking({ l, form, me, up }: { l: LobbyRead; form: LobbyForm | n
         </Yellow>
         {tonight && ready && <p className="mt-2 text-center text-body-small font-semibold text-foreground/85">Change them till it starts.</p>}
       </Foot>
+      {/* (A private one's is its host's to run: whoever's in it is somebody they asked.) */}
+      {!l.private && l.you.open && (
+        <button type="button" data-leave onClick={leave} className="nd-press mx-auto mb-[calc(8px+env(safe-area-inset-bottom,0px))] block h-11 px-6 text-body-small font-bold text-foreground/75 focus-visible:outline-2 focus-visible:outline-foreground">
+          Leave
+        </button>
+      )}
     </main>
   );
 }
