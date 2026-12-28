@@ -131,7 +131,7 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
   // start card and the strip a wave before Tonight's own sections).
   const [whole, setWhole] = useState(false);
   // Getting it ready (show/getting-ready.tsx): while its rules, cast or episodes are being got, the header's chip and line say
-  // so; a season you follow of a show that's a game, with nobody in its cast and nothing getting it, is started here, once a visit.
+  // so; a season you follow with nobody in its cast, or of a show that isn't a game yet, and nothing getting it, is started here, once a visit.
   const filling = ro ? null : (show.header?.filling ?? null);
   const fillRead = useFill(seasonId, !!filling);
   const f = fillRead.data;
