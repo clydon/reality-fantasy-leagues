@@ -1,5 +1,4 @@
-// What's said on Play live's half of the bar at the top (new/ui/play-live.tsx PlaySplit), from the games this page has read already (app.tsx useList: board.ts). The app's Games page says the same,
-// from its own week (new/play/live-door.tsx).
+// What's said on Play live's half of the bar at the top (new/ui/play-live.tsx PlaySplit), from the games this page has read already (app.tsx useList: board.ts).
 import { replaysLine, soonLine } from "../lib/sports/play-live";
 import type { LiveSaid } from "../new/ui/play-live";
 import type { Card } from "./board";

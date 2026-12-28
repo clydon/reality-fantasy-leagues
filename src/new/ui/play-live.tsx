@@ -1,9 +1,8 @@
 "use client";
 
-// The way between your own games and Play live, gameyourshow.com/play (the user, 2026-12-27: "Maybe top bar is split in half..I just want a prominent way to highlight this new area so everyone
-// sees it and can quickly get there"; and their pick of two). One bar in two, on the slant: Your games, and Play live in the next game's two colours with some of the app's faces up in it. The one
-// you're on is chosen, and the other's a door. Both pages draw it, so it knows nothing of either and reads nothing: what's on, and the words for it, are handed in (the app's: play/live-door.tsx;
-// the party's: src/play/live-said.ts).
+// The bar at the top of gameyourshow.com/play for somebody signed in: back to your own games, or Play live, where you are, in the next game's two colours with some of the app's faces up in it. (The app's Games page
+// had it too for a day; the user, 2026-12-28, wanted playing live as a section of its own there: play/play-live.tsx.) It knows nothing of the page and reads nothing: what's on, and the words for it, are handed in
+// (src/play/live-said.ts).
 import { type ReactNode } from "react";
 import { facing, ground } from "../../lib/team-look/colours";
 import { teamField } from "../sports/team-field";
@@ -49,19 +48,13 @@ const Said = ({ live, children }: { live: boolean; children: ReactNode }) => (
 const FOCUS = "focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white";
 const SHADE = "[text-shadow:0_1px_8px_rgba(0,0,0,.4)]";
 
-/** `at`: which of them this page is. `games`: what's said under Your games, where that's known ("4 going", "None yet"). Each `href` is only used from the other's page. */
-export function PlaySplit({ at, games, live, className = "" }: { at: "games" | "live"; games: { href: string; line?: string | null }; live: LiveSaid & { href: string }; className?: string }) {
+/** `games`: where Your games are. */
+export function PlaySplit({ games, live, className = "" }: { games: { href: string }; live: LiveSaid; className?: string }) {
   const half = "relative isolate flex h-full min-w-0 flex-col justify-center text-left";
-  const mine = (
-    <>
-      <b className="type-section block whitespace-nowrap max-[349px]:[zoom:.84]">Your games</b>
-      {games.line && <span className="mt-1.5 block truncate text-body-small font-semibold leading-none text-muted-foreground">{games.line}</span>}
-    </>
-  );
   const theirs = (
     <>
       <Ground teams={live.teams} at={46} />
-      {at === "live" && <span aria-hidden className="absolute inset-x-0 top-0 h-0.5 bg-foreground" />}
+      <span aria-hidden className="absolute inset-x-0 top-0 h-0.5 bg-foreground" />
       <span className="flex items-end justify-between">
         <b className={`type-section whitespace-nowrap max-[349px]:[zoom:.84] ${SHADE}`}>Play live</b>
         <span className="-my-1.5 flex-none"><Friends size={30} /></span>
@@ -73,17 +66,11 @@ export function PlaySplit({ at, games, live, className = "" }: { at: "games" | "
   );
   const [left, right] = [`${half} w-[43%] flex-none pl-3 pr-4 [clip-path:polygon(0_0,100%_0,calc(100%_-_16px)_100%,0_100%)]`, `${half} -ml-[13px] flex-1 pl-6 pr-2.5 text-white [clip-path:polygon(16px_0,100%_0,100%_100%,0_100%)]`];
   return (
-    <nav aria-label="Games" data-play-split={at} className={`flex h-[72px] overflow-hidden rounded-[4px] ${className}`}>
-      {at === "games" ? (
-        <span aria-current="page" className={`${left} chosen`}>{mine}</span>
-      ) : (
-        <a href={games.href} data-split-games className={`nd-press ${left} bg-card text-muted-foreground ${FOCUS}`}>{mine}</a>
-      )}
-      {at === "live" ? (
-        <span aria-current="page" className={right}>{theirs}</span>
-      ) : (
-        <a href={live.href} data-split-live={live.live ? "on" : ""} className={`nd-press ${right} ${FOCUS}`}>{theirs}</a>
-      )}
+    <nav aria-label="Games" data-play-split className={`flex h-[72px] overflow-hidden rounded-[4px] ${className}`}>
+      <a href={games.href} data-split-games className={`nd-press ${left} bg-card text-muted-foreground ${FOCUS}`}>
+        <b className="type-section block whitespace-nowrap max-[349px]:[zoom:.84]">Your games</b>
+      </a>
+      <span aria-current="page" className={right}>{theirs}</span>
     </nav>
   );
 }

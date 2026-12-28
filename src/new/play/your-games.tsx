@@ -217,7 +217,7 @@ export function useYourItems(home: Home, hub: CouchHub | undefined, couch: Couch
 }
 const NO_ITEMS: YourItem[] = [];
 
-/** `items`: useYourItems. Whose they are is said by the half of the bar over them (ui/play-live.tsx). */
+/** `items`: useYourItems. Their heading is the page's (games-page.tsx). */
 export function YourGames({ items, home, hub, couch }: { items: YourItem[] | null; home: Home; hub: CouchHub | undefined; couch: Couch | null }) {
   const now = useNow();
   const at = useMemo(() => new Map((hub?.games ?? []).map((g) => [g.leagueId, g])), [hub]);

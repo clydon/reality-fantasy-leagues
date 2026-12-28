@@ -31,11 +31,11 @@ const useOrder = () => useSyncExternalStore(none, orderNow, () => ORDER.join()).
 
 const toTop = () => scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 
-/** The top: signed in, the bar the app's Games page has too, this half of it chosen (new/ui/play-live.tsx); else whose site it is, and the way in. */
+/** The top: signed in, the way back to their games, this half of it chosen (new/ui/play-live.tsx); else whose site it is, and the way in. */
 const Head = ({ p, now }: { p: DoorProps; now: number }) =>
   p.here ? (
     <div className="px-4 pb-2 pt-[calc(8px+env(safe-area-inset-top,0px))]">
-      <PlaySplit at="live" games={{ href: "/games" }} live={{ ...liveSaid(p.list, now), href: "/play" }} />
+      <PlaySplit games={{ href: "/games" }} live={liveSaid(p.list, now)} />
     </div>
   ) : (
     <Top here={false} />

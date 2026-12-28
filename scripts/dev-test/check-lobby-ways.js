@@ -170,17 +170,16 @@ const outTo = (page) => page.waitForURL(/\/play#(join|start)-/, { timeout: 15000
       phones.push(casey);
       for (const [who, page] of [["games", p], ["games-casey", casey.page]]) {
         await at(page, "/games", "[data-games-page]");
-        const live = page.locator("[data-split-live]");
-        await page.locator('[data-split-live="on"]').waitFor({ timeout: 20000 }).catch(() => {});
+        const live = page.locator('[data-way="join"]');
+        await page.locator("[data-join-line]").waitFor({ timeout: 20000 }).catch(() => {});
         const t = said(await live.innerText());
-        check(/^play live on now$/i.test(t), `${who}: Play live says there's a game on, and no more than that`, t);
+        check(/^join a public lobby .+ at .+, on now$/i.test(t), `${who}: Join names the game that's on, and no more than that`, t);
         check((await page.locator("[data-lobby-band]").count()) === 0, "with no band as well");
-        check(/going|yet/.test(said(await page.locator('[data-play-split] [aria-current="page"]').innerText())), "Your games is the half that's chosen, and how many", said(await page.locator("[data-play-split]").innerText()));
         check((await wide(page)) <= 0, "nothing wider than the phone");
         await shot(page, who);
         await live.click();
-        await page.waitForURL(/\/play$/, { timeout: 15000 }).catch(() => {});
-        check(page.url() === `${BASE}/play`, "a tap is /play itself", page.url());
+        await page.waitForURL(/\/lobbies\/game\//, { timeout: 15000 }).catch(() => {});
+        check(page.url().includes("/lobbies/game/"), "a tap is that game's lobbies, one from being in it", page.url());
         await page.goBack();
         await page.locator("[data-games-page]").waitFor({ timeout: 20000 });
         check(page.url() === `${BASE}/games`, "and Back is Games", page.url());
@@ -411,7 +410,7 @@ const outTo = (page) => page.waitForURL(/\/play#(join|start)-/, { timeout: 15000
           await at(b.page, to, sel);
           const n = await b.page.locator("[data-lobby-band], [data-lobby-row], [data-scores-on], [data-watch-elsewhere]").count();
           check(n === 0, `${what}: nothing of it on ${to}`, n);
-          if (to === "/games") check(await b.page.locator('[data-split-live="on"]').waitFor({ timeout: 20000 }).then(() => true, () => false), "but Play live, which a private room's still behind");
+          if (to === "/games") check(await b.page.locator("[data-all-football]").waitFor({ timeout: 20000 }).then(() => true, () => false), "but All football, which a private room's still behind");
           if (to === "/home") {
             const tall = await b.page.locator("[data-stage]").evaluate((e) => Math.round(e.getBoundingClientRect().height));
             check(tall >= Math.max(600, H - 46), "nor its room", tall);

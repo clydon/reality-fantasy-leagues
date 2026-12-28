@@ -8,14 +8,13 @@ import { OpenLobbies } from "../lobbies/from-games";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { LookProvider, usePeopleLook } from "../show/people-look";
-import { anyWon } from "../won/door";
 import { NewGame, useOns } from "./new-game";
 import { useYourItems, WhosWon, YourGames } from "./your-games";
-import { LiveDoor, RejoinHere } from "./live-door";
+import { PlayLive, RejoinHere } from "./play-live";
+import { useBacks } from "../ui/rejoin";
 
-// Games, behind the button on Home's bar (docs/PLAN-play.md, "One picker"; the user, 2026-12-25, on the page before it: "leaves me at a page I just feel... meh"). Two things, in this order: how your
-// games stand, under a bar that's half the way to gameyourshow.com/play (live-door.tsx), with everybody's faces on them (your-games.tsx); then something new to play (new-game.tsx), on the show or
-// the sport you pick there: one kind already played out on it, and every kind there is as a picture, which is Start a game's own wall. Finished games are Who's won's.
+// Games, behind the button on Home's bar (docs/PLAN-play.md, "One picker"; the user, 2026-12-25, on the page before it: "leaves me at a page I just feel... meh"). In this order: playing live
+// (play-live.tsx: the user, 2026-12-28); how your games stand, with everybody's faces on them (your-games.tsx); the open lobbies; then something new to play (new-game.tsx), on the show or the sport you pick there: one kind already played out on it, and every kind there is as a picture, which is Start a game's own wall. Finished games are Who's won's.
 
 /** What's on next for somebody here for a sport and no show (sport-first.tsx): not sent with this page, and fetched only for them. */
 const SportWaiting = () => <div aria-busy className="mx-4 mb-7 h-[180px] animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" />;
@@ -70,12 +69,21 @@ export function GamesPage() {
   );
 }
 
-/** The bar, which says how many of yours are going, and then those: the half that's chosen is their heading. */
+/** Playing live, and then their games under their own heading. One yellow in the first view: where a game of theirs needs them now it's that card's, or a room's to go back to, and Join is blue. */
 function Yours({ home, hub, couch }: { home: Home; hub: CouchHub | undefined; couch: ReturnType<typeof useCurrentCouch> }) {
   const items = useYourItems(home, hub, couch);
+  const back = useBacks().length > 0;
+  // (What needs them is first in the row; before the row's known, whatever Home says is waiting on them.)
+  const due = items ? !!items[0]?.due.length : home.moves.some((m) => m.kind !== "results");
   return (
     <>
-      <LiveDoor mine={items && (items.length ? `${items.length} going` : anyWon(hub) ? "None going" : "None yet")} home={home} couch={couch} hub={hub} />
+      <PlayLive home={home} quiet={back || due} />
+      {(!items || items.length > 0) && (
+        <div className="mb-2.5 flex items-center justify-between px-4">
+          <h2 className="type-section leading-none">Your games</h2>
+          {items && <span data-games-going={items.length} className="text-body-small font-semibold leading-none text-muted-foreground">{items.length} going</span>}
+        </div>
+      )}
       <YourGames items={items} home={home} hub={hub} couch={couch} />
     </>
   );
