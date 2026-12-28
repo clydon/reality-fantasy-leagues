@@ -63,6 +63,8 @@ const seen = (page) =>
     /** One part of it failing is said, and the rest is still looked at. */
     const part = async (name, run) => ONLY.includes(name) && (await run().catch(async (e) => (await page.screenshot({ path: path.join(OUT, `stopped-${name}.png`) }).catch(() => {}), ok(false, `${at} ${name}: it ran to its end`, `${page.url()} ${e.message.split("\n").slice(0, 3).join(" ")}`))));
     await page.addInitScript(() => {
+      // (A browser a program's driving isn't counted, lib/step.ts: this one says it's a person's, so the counting's looked at too.)
+      Object.defineProperty(Navigator.prototype, "webdriver", { get: () => false });
       window.__cls = 0;
       new PerformanceObserver((l) => l.getEntries().forEach((e) => !e.hadRecentInput && ((window.__cls += e.value), (window.__what = [...(window.__what ?? []), ...e.sources.map((s) => `${e.value.toFixed(3)} ${s.node?.nodeName} ${(s.node?.textContent ?? "").slice(0, 30)} ${Math.round(s.previousRect.y)}>${Math.round(s.currentRect.y)}`)].slice(-6))))).observe({ type: "layout-shift", buffered: true });
     });
@@ -142,6 +144,16 @@ const seen = (page) =>
       await page.waitForTimeout(700);
       await tells(kind, ep);
     };
+    /** What's been counted of this visit (lib/steps.ts), in order, and that the server has it. */
+    const counted = async (want, what) => {
+      await page.waitForTimeout(800);
+      const v = JSON.parse((await page.evaluate(() => sessionStorage.getItem("gys.visit"))) ?? "{}");
+      const said = (v.said ?? []).map((x) => x.split(" ")[0]);
+      const at_ = want.map((x) => said.indexOf(x));
+      const kept_ = v.id ? (await pool.query("SELECT steps FROM (SELECT visit, array_agg(DISTINCT step) AS steps FROM step_visits WHERE visit = $1 GROUP BY 1) x", [v.id])).rows[0]?.steps ?? [] : [];
+      ok(at_.every((i, k) => i >= 0 && (!k || i > at_[k - 1])) && want.every((x) => kept_.includes(x)), `${at} ${what}: how far they got is counted, a step at a time`, { said, kept: kept_ });
+      if (v.id) await pool.query("DELETE FROM step_visits WHERE visit = $1", [v.id]);
+    };
     const choose = async (kind) => {
       if (kind === "see") for (const q of await page.locator("[data-ask]").all()) await q.locator("[data-say]").first().click();
       else for (let i = 0; i < (kind === "few" ? 3 : 1); i++) await page.locator("[data-cast]").nth(i * 2).click();
@@ -149,6 +161,7 @@ const seen = (page) =>
     };
     await part("walk", async () => {
       // As somebody of seventy-five would: a show's picture, a game on it, Join, three faces, Start; the episode with everybody's comments; and how they did. And Back, on the way, to where they came from.
+      await page.evaluate(() => sessionStorage.clear());
       await page.goto(`${BASE}/front`, { waitUntil: "load" });
       await page.locator(`.l-poster[href*="${over}"]`).first().click();
       await page.waitForSelector("[data-lobbies]");
@@ -236,6 +249,7 @@ const seen = (page) =>
       ok((await page.locator('[data-next="on"]').count()) === 1 && (await page.locator('[data-next="keep"]').count()) === 0, `${at} walk: kept, and on to the next`);
       await shot("kept");
       kept.push(name);
+      await counted(["lobby.front", "lobby.show", "lobby.open", "lobby.join", "lobby.pick", "lobby.start", "lobby.finish", "account.see", "lobby.keep", "account.password"], "walk");
       // An account now, so Games is theirs, with a way back in; and the front page asks nobody with one to sign up.
       await look("games", "/games", true);
       ok((await page.locator("[data-open-lobbies] [data-lobby]").count()) >= 1 && (await page.locator("[data-all-lobbies]").getAttribute("href")) === "/front", `${at} games: a way to the lobbies`);
@@ -295,7 +309,8 @@ const seen = (page) =>
     await part("own", async () => {
       // A stranger again: `walk` has just kept their score, and somebody with an account isn't asked their name.
       await page.context().clearCookies();
-      await page.evaluate(() => localStorage.clear()).catch(() => {});
+      await page.evaluate(() => (localStorage.clear(), sessionStorage.clear())).catch(() => {});
+      await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: BASE }).catch(() => {});
       // A private one: made by one phone, its link opened by another.
       await page.goto(`${BASE}${show}/few?with=friends`, { waitUntil: "load" });
       await page.locator("[data-name]").fill("Rose");
@@ -320,11 +335,18 @@ const seen = (page) =>
       await page.waitForSelector("[data-lobby-in]");
       ok(/Dev/.test(await page.locator('[data-seat="taken"]').innerText()), `${at} own: by the name they typed, however soon they typed it`, await page.locator('[data-seat="taken"]').innerText());
       // Taken out by whoever runs it, they're told so at its link, and shown somewhere to play; the link's a new one.
-      const fresh = await page.evaluate(async () => {
-        const at = `/api/lobbies/${location.pathname.split("/").pop()}`;
-        const seat = (await fetch(at).then((r) => r.json())).who.find((w) => !w.you).seat;
-        return (await fetch(at, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ do: "out", seat }) }).then((r) => r.json())).private?.letters;
-      });
+      await page.locator('[data-next="send"]').click();
+      await page.locator("[data-seat-tap]").click();
+      await page.waitForSelector('[data-next="take-out"]');
+      await page.waitForTimeout(500);
+      await shot("take-out");
+      await page.locator('[data-next="take-out"]').click();
+      await page.waitForFunction((was) => document.querySelector("[data-link]")?.dataset.link !== was, letters, { timeout: 15_000 });
+      await page.waitForTimeout(500);
+      const fresh = await page.locator("[data-link]").getAttribute("data-link");
+      ok((await page.locator('[data-seat="taken"]').count()) === 0, `${at} own: a tap on them, and they're out of it`);
+      await shot("private-after");
+      await counted(["private.make", "private.came", "private.send"], "own");
       await two.page.goto(`${BASE}/${fresh}`, { waitUntil: "load" });
       ok(fresh !== letters && (await two.page.locator("[data-taken-out]").count()) === 1 && (await two.page.locator('[data-next="open"]').count()) === 1, `${at} own: taken out, they're told, and there's somewhere to play`, { fresh, letters, said: await two.page.locator("body").innerText() });
       await two.page.screenshot({ path: path.join(OUT, `taken-out${at === "412x760" ? "" : `-${at}`}.png`) });
