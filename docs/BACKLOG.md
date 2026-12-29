@@ -30,6 +30,7 @@ What the user sends from December 28 on, in their words, written down and not lo
 - **1114** **The slanted little bar charts.** "I don't like the italicized bar chart." On each person's row (Last 5 episodes) and on Your season. [S · everywhere they're drawn] (Pictures, on this PC only: 1114-1.jpg, 1114-2.jpg.)
 - **1115** **The page before you start watching doesn't fit on one screen.** "The screen where I'm about to start watching doesn't show everything on one page. The user might miss what's below the fold." What's cut off: "Watching a live recording with ads?" and how long it is, under three games. [M · design · start watching] (Pictures, on this PC only: 1115-1.jpg.)
 - **1116** **Change, from the page before you start watching, should lead back there.** "If I'm going into the 'change' of each game, I'm offered the box titled '5 to watch', contextually we should know I'm coming from certain pages and instead offer to go back to X or something else." [S · game page] (Pictures, on this PC only: 1116-1.jpg, 1116-2.jpg.)
+- **1117** **The season table on a team's sheet: what are W, L and T?** "The season chart is a bit confusing in the third screenshot. It's not head to head, so is that top line just saying if I had the best or tied with the best score that week? See, confusing." To check first: the same picture says "vs Ivy" and 1-3-3, so this league looks to be head to head and the page never made that plain. [M · design · Fantasy league] (Pictures, on this PC only: 1117-1.jpg.)
 <!-- thursday: new ones go above this line -->
 
 ---
