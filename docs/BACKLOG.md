@@ -27,6 +27,7 @@ What the user sends from December 28 on, in their words, written down and not lo
 - **1111** **How each day went, by the logs.** Production's logs for December 28 to 31, a day at a time: errors, anything slow, whether Below Deck's first night of polls (December 28, 8 PM) was asked and answered, and the public lobbies, football's included. Counts only, no spoilers. [S · first]
 - **1112** **Keep football nights with no names: still switched off.** The user's yes is from December 28. `KEEP_NIGHTS` to "yes" in rooms/wrangler.jsonc, then the Worker: RELEASE-ROOMS.md. No night before it's on is kept. [S]
 - **1113** **Salary cap is still confusing.** "Salary cap is still confusing for me, maybe we havent flesched out the best UI for this." Seen in the picture: nothing on the first screen says what anybody costs, or what's left to spend. [M · design · game page] (Pictures, on this PC only: 1113-1.jpg.)
+- **1114** **The slanted little bar charts.** "I don't like the italicized bar chart." On each person's row (Last 5 episodes) and on Your season. [S · everywhere they're drawn] (Pictures, on this PC only: 1114-1.jpg, 1114-2.jpg.)
 <!-- thursday: new ones go above this line -->
 
 ---
