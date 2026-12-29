@@ -20,6 +20,15 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 
 ---
 
+## For Thursday, December 31, 2026
+
+What the user sends from December 28 on, in their words, written down and not looked into ("it'll just be backlogged to be looked at Thursday and on Thursday we will prioritize it or bulk fix it"). The day starts with the first two.
+
+- **1111** **How each day went, by the logs.** Production's logs for December 28 to 31, a day at a time: errors, anything slow, whether Below Deck's first night of polls (December 28, 8 PM) was asked and answered, and the public lobbies, football's included. Counts only, no spoilers. [S · first]
+<!-- thursday: new ones go above this line -->
+
+---
+
 ## Dated
 
 Survivor 51's Ep 10 airs Wed 2026-11-25. Its finale is Wed 2026-12-16.
