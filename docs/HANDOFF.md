@@ -17,13 +17,16 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = release 5.60, 5baf2aa12, December 28, 2026, 5:31 PM ET)
+## Live (production = release 5.61, 2933178fe, December 28, 2026, 7:02 PM ET)
 
 Newest first. The plan or archive section named holds the detail.
+- **"Play live" at the top of Games, and the front page tidied: live since 5.61, December 28** (`src/new/play/play-live.tsx`, `src/lib/server/playing-now.ts`, `src/lib/lobbies.ts`). One line, how many real people are playing now, which opens the front page; then a sideways row of open lobbies. On the front page: each show's name and season under its picture, tonight's time on it (red LIVE while it's on), the two teams on Live calls. The user: "We just need a how many people are playing (and it links to the homepage), then scrolling tiles to open lobbies?"
+  - *The dots:* a faint one along the foot of Join for each real person in a lobby, four at the most, on both pages. Nothing says what they are, on purpose ("something you only know.. if you know").
+  - *Never seen with something really on:* the red LIVE.
+  - *Loose ends:* BACKLOG 1110.
 - **The front page opens onto lobbies, and anybody plays with no account: live since 5.60, December 28** ([PLAN-lobbies.md](PLAN-lobbies.md); [RELEASE-LOBBIES.md](RELEASE-LOBBIES.md) has both switches; `src/new/lobbies/`, `src/lib/server/show-lobbies.ts`, `guests.ts`; `scripts/dev-test/look-lobbies.js`, `lobby-play.js`, `check-lobbies-spoil.js`). The user: "I want this to feel almost like a video game lobby selector".
   - *What there is:* a show's page of lobbies by episode, each with its air date; Watch along, What happens next?, Fantasy Pick 3, Elimination pool; ten to a lobby, bots giving way; private ones by four letters; picking with the season's stats; how you did as the episode ends; Keep my score; taking a comment down for everybody.
   - *Next week:* the email, longer lobbies, betting pool and trivia, football from kickoff, loading a show with your own ChatGPT (drawn).
-  - *Loose ends:* the phones further down the front page have the old team squares (`scripts/front/screens.js`); no button to leave a public lobby; a stranger's page asks `/api/me/home` and is refused four times; the "i" in the stats table covers half a face.
 - **Where people stop: live since 5.60, December 28** (branch `where-they-stop`; `/desk/stops`): how far visits get, with no names, and the biggest drop in words.
 - **A crowd at the door can't hang the site: live since 5.59, December 28** (branch `no-jam`; `src/lib/server/pool.ts`; `scripts/dev-test/check-rush.js`). Three pools of connections, fifteen seconds' wait at the most, 4 MB a request.
   - *To know:* about 25 places still keep one connection and ask to keep a second (joining a league, a mid-game call's first tap, undoing a change): eight at once end in an error after 15 seconds, not a hung site.

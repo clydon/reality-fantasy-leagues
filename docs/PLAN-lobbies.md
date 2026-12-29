@@ -1,6 +1,6 @@
 # Lobbies: pick a show, pick a lobby, you're in
 
-> **Status (2026-12-28, 5:31 PM ET): live since release 5.60,** the user's word: "We can just full release it. I'm okay with early bugs." What's left is "Thursday, and next week", below, less what's in its first column. The switches back: [RELEASE-LOBBIES.md](RELEASE-LOBBIES.md). The drawings: branch `first-minute`, and https://claude.ai/artifact/WXbBr1JBBVyTHoJc3epd4J (private).
+> **Status (2026-12-28, 7:02 PM ET): live since release 5.60, with a way in from Games since 5.61,** the user's word: "We can just full release it. I'm okay with early bugs." What's left is "Thursday, and next week", below, less what's in its first column. The switches back: [RELEASE-LOBBIES.md](RELEASE-LOBBIES.md). The drawings: branch `first-minute`, and https://claude.ai/artifact/WXbBr1JBBVyTHoJc3epd4J (private).
 
 ## What the user asked, word for word (2026-12-28)
 
