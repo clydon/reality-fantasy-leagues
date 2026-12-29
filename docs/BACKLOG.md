@@ -29,6 +29,7 @@ What the user sends from December 28 on, in their words, written down and not lo
 - **1113** **Salary cap is still confusing.** "Salary cap is still confusing for me, maybe we havent flesched out the best UI for this." Seen in the picture: nothing on the first screen says what anybody costs, or what's left to spend. [M · design · game page] (Pictures, on this PC only: 1113-1.jpg.)
 - **1114** **The slanted little bar charts.** "I don't like the italicized bar chart." On each person's row (Last 5 episodes) and on Your season. [S · everywhere they're drawn] (Pictures, on this PC only: 1114-1.jpg, 1114-2.jpg.)
 - **1115** **The page before you start watching doesn't fit on one screen.** "The screen where I'm about to start watching doesn't show everything on one page. The user might miss what's below the fold." What's cut off: "Watching a live recording with ads?" and how long it is, under three games. [M · design · start watching] (Pictures, on this PC only: 1115-1.jpg.)
+- **1116** **Change, from the page before you start watching, should lead back there.** "If I'm going into the 'change' of each game, I'm offered the box titled '5 to watch', contextually we should know I'm coming from certain pages and instead offer to go back to X or something else." [S · game page] (Pictures, on this PC only: 1116-1.jpg, 1116-2.jpg.)
 <!-- thursday: new ones go above this line -->
 
 ---
