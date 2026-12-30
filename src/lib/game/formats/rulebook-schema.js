@@ -186,6 +186,12 @@ const OPT = {
     ['someEpisodes', 'Some episodes', ''],
     ['onePhase', 'Only in one phase', ''],
   ],
+  // How often a moment, or a way out, comes up: the show's own habit, never whether it's coming in a given episode.
+  happens: [
+    ['everyEpisode', 'Every episode', 'A usual episode has it at least once, to somebody. One without it is the exception.'],
+    ['someEpisodes', 'Some episodes', 'It comes round again, but plenty of episodes go by without it.'],
+    ['onceASeason', 'Once a season', 'It happens at one point in the season and not again (the opening, the finale, a one-off).'],
+  ],
   // When groups take part in a segment someone wins.
   groupWin: [
     ['own', 'A moment of its own', "Winning as a group scores apart from winning alone."],
@@ -807,6 +813,7 @@ function blocksProblems(blocks) {
     claim(w.id, at, name);
     if (!isText(w.name)) add(`${at}.name`, 'A way out has no name');
     oneOf(`${at}.means`, name, 'means', w.means, 'what it means');
+    if (w.happens !== undefined) oneOf(`${at}.happens`, name, 'happens', w.happens, 'how often it happens');
     if (w.means === 'outForOne' && blocks.kind !== 'sport') add(`${at}.means`, `${name}: out for one race or event only goes with a sport or live event`);
     if (w.cause !== undefined) {
       if (isObj(w.cause)) {
@@ -886,6 +893,7 @@ function blocksProblems(blocks) {
       else if (!(Number.isFinite(m.per) && m.per > 0)) add(`${at}.per`, `${name}: per how much should be a number above 0`);
     }
     oneOf(`${at}.answeredBy`, name, 'answeredBy', m.answeredBy, 'who answers it');
+    if (m.happens !== undefined) oneOf(`${at}.happens`, name, 'happens', m.happens, 'how often it happens');
     if (m.reliability !== undefined) oneOf(`${at}.reliability`, name, 'reliability', m.reliability, 'how reliably recaps report it');
     // G1 part 4, a season's added moment: research asks it from this episode on, a yes or no of its own.
     if (m.addedFrom !== undefined) {

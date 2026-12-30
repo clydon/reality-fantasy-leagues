@@ -104,4 +104,48 @@ function recordOf(payload, format, resolveName) {
   return rec;
 }
 
-module.exports = { votesOf, ballotsOf, voteExits, recordOf };
+/**
+ * An answer's votes held against each other, before anything is scored by them: a count of votes against somebody that nobody's ballot is for (a vote
+ * from nobody), a zero for somebody a ballot names, or more votes than there were people to cast them. The count is cleared (nobody's marked as having
+ * got votes, or as having got none, by it) and what's wrong is said. A vote from nobody is only told once everybody there has a ballot, or the votes
+ * come to more than the voters; and only on a night with one vote, as each person's ballot is one. Changes `payload`; returns what it said.
+ *
+ * It can clear a count that was honest (votes cast before a revote, by people whose ballot is the last one they wrote): then the next look says, or a
+ * person does. `there`: by a vote's count, the question that says who was there (rules.js attendanceOf).
+ */
+function clearLooseVotes(payload, format, resolveName, there = new Map()) {
+  const entries = payload && Array.isArray(payload.castaways) ? payload.castaways.filter((c) => c && typeof c.name === 'string') : [];
+  const said = [];
+  const ways = voteExits(format);
+  if (entries.filter((c) => c.leftTheGame === 'yes' && ways.includes(c.exitMethod)).length > 1) return said;
+  for (const def of ballotsOf(format)) {
+    if (!def.count) continue;
+    const named = new Map();
+    const voters = entries.filter((c) => listOf(c[def.key]).length);
+    for (const c of voters) for (const v of listOf(c[def.key])) {
+      const at = resolveName(v);
+      if (at) named.set(at, (named.get(at) || 0) + 1);
+    }
+    const at = there.get(def.count);
+    const present = at ? entries.filter((c) => c[at] === 'yes') : voters;
+    const cast = Math.max(present.length, voters.length);
+    const whole = voters.length > 0 && present.every((c) => voters.includes(c));
+    const against = entries.reduce((n, c) => n + (Number.isInteger(c[def.count]) ? c[def.count] : 0), 0);
+    const over = cast > 0 && against > cast;
+    for (const c of entries) {
+      const n = c[def.count];
+      if (!Number.isInteger(n)) continue;
+      const got = named.get(resolveName(c.name)) || 0;
+      if (n > 0 && !got && (whole || over)) {
+        c[def.count] = null;
+        said.push(`${c.name}: ${n === 1 ? 'a vote' : `${n} votes`} against them that nobody is recorded casting${over ? ` (${against} votes, ${cast} voters)` : ''}: cleared, check who voted for whom`);
+      } else if (n === 0 && got) {
+        c[def.count] = null;
+        said.push(`${c.name}: given no votes, but ${got === 1 ? 'one person is' : `${got} people are`} recorded voting for them: cleared, check who voted for whom`);
+      }
+    }
+  }
+  return said;
+}
+
+module.exports = { votesOf, ballotsOf, voteExits, recordOf, clearLooseVotes };

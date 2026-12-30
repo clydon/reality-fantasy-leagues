@@ -27,6 +27,8 @@ export interface ReadBody {
   entry: string;
   moment?: string;
   out?: boolean;
+  /** Which way out, where a vote has several ("Banished as a Traitor"). */
+  way?: string;
   people?: string[];
   group?: string;
   vote?: number;
@@ -42,7 +44,7 @@ export interface ReadChoice {
   /** One save, or one a person for a moment each person has on their own (found an idol). */
   bodies: ReadBody[];
   /** How its save is made for whoever's named, so a face picked after (Who?) makes it: bodiesFor. */
-  how: { moment?: string; as: "vote" | "none" | "group" | "each" | "all" };
+  how: { moment?: string; way?: string; as: "vote" | "none" | "group" | "each" | "all" };
 }
 
 export type Read =
@@ -145,6 +147,8 @@ interface Candidate {
   /** The question its stage asks tonight (with tribes, Immunity is the tribe's win; merged, each person's). */
   outcome: boolean;
   vote?: boolean;
+  /** Which of a vote's ways out it is, where it has several. */
+  way?: string;
 }
 
 /** "Won the Reward challenge" as a stage would say it, "Won Reward"; anything else in the rulebook's words. */
@@ -168,8 +172,13 @@ function candidates(src: ReadSource): Candidate[] {
     const rank = st ? (src.stages[st.i].id === src.next ? 0 : 1 + st.i) : 50 + i;
     if (e.wayOut?.length && !TYPED.has(e.type)) {
       // A vote that sends someone home (Survivor's Tribal Council): its way out is the save.
-      const label = src.labels.votedOut ?? "Voted out";
-      out.push({ entry: e, moment: null, label, stems: stemsOf(label), rank, outcome: true, vote: true });
+      // By the show's own word ("Banished"), and always by the everyday ones too. One that says more than where they went (as a Traitor, as a Faithful) is a
+      // choice of its own where the show has several, since which it was is part of what happened.
+      const home = e.out?.word ?? src.labels.votedOut ?? "Voted out";
+      const ways = e.wayOut.length > 1 ? e.wayOut.filter((w) => src.labels[w]) : [];
+      const everyday = [...stemsOf("Voted out"), ...stemsOf(home)];
+      if (ways.length > 1) for (const w of ways) out.push({ entry: e, moment: null, way: w, label: src.labels[w], stems: new Set([...stemsOf(src.labels[w]), ...everyday]), rank, outcome: true, vote: true });
+      else out.push({ entry: e, moment: null, label: home, stems: new Set(everyday), rank, outcome: true, vote: true });
       return;
     }
     if (!TYPED.has(e.type)) return;
@@ -286,7 +295,7 @@ export function readTyped(text: string, src: ReadSource): Read[] {
 function howOf(c: Candidate): ReadChoice["how"] {
   const e = c.entry;
   const moment = c.moment ?? undefined;
-  if (c.vote) return { as: "vote" };
+  if (c.vote) return { ...(c.way ? { way: c.way } : {}), as: "vote" };
   if (NO_ONE.has(e.type)) return { moment, as: "none" };
   if (e.type === "group") return { moment, as: "group" };
   if (e.type === "any" || e.type === "one") return { moment, as: "each" };
@@ -296,7 +305,7 @@ function howOf(c: Candidate): ReadChoice["how"] {
 /** The save (or saves) a moment makes for who was named: on the read, or once a face is picked for a Who? (BACKLOG 569). */
 export function bodiesFor(entry: string, how: ReadChoice["how"], people: string[], group: string | null, vote: number): ReadBody[] {
   const { moment } = how;
-  if (how.as === "vote") return people.map((p, i) => ({ entry, out: true, people: [p], vote: vote + i }));
+  if (how.as === "vote") return people.map((p, i) => ({ entry, out: true, ...(how.way ? { way: how.way } : {}), people: [p], vote: vote + i }));
   if (how.as === "none") return [{ entry, moment }];
   if (how.as === "group") return [group && !people.length ? { entry, moment, group } : { entry, moment, people }];
   if (how.as === "each") return people.map((p) => ({ entry, moment, people: [p] }));

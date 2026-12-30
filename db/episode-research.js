@@ -75,7 +75,8 @@ const EpisodeFacts = require("../src/lib/game/formats/episode-facts.js");
 // word for its groups), built on read from the season's stored research.
 const Timeline = require("../src/lib/game/formats/format-timeline.js");
 const FormatTimelines = require("./format-timeline.js");
-const { researchAwards, researchUnsureFrom } = require("../src/lib/game/formats/rules.js");
+const { attendanceOf, researchAwards, researchUnsureFrom } = require("../src/lib/game/formats/rules.js");
+const { clearLooseVotes } = require("../src/lib/game/formats/votes.js");
 
 // ---------- the checklist ----------
 // Deliberately three-valued. `unknown` is not a failure state, it is the honest answer when the
@@ -1478,6 +1479,8 @@ function validateResearch(parsed, castNames, terms, format, opts = {}) {
 
   // Checks across the whole cast (formats/define.js episodeProblems), after the per-person ones.
   if (format.research.episodeProblems) problems.push(...format.research.episodeProblems(parsed));
+  // More votes than voters, a vote from nobody, or none for somebody who's named on a ballot: never taken in as it is.
+  problems.push(...clearLooseVotes(parsed, format, (n) => whoIs(n, castNames, opts.called), attendanceOf(format.data)));
   // The format section (F2): its names made the list's own, and what doesn't add up, for the reviewer. Never fatal. Then each
   // person's group move worked out from it (F3), before the Tribal check reads the moves.
   let fromState = null;

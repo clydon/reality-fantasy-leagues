@@ -118,6 +118,8 @@ export interface CastStat {
   counts: Record<string, number>;
   perEp: (number | null)[];
   events: [number, string, number, number][];
+  /** How they left, by its event, with the episode: only once they have. */
+  ways?: [number, string][];
 }
 
 export interface Pattern {
@@ -335,6 +337,8 @@ export function castStats(state: LeagueState, opts: { seen: number; book: StatsB
     : format.events.filter((e) => !e.implied).map((e) => e.id);
   const typical = typicalOf(scoring.map(worth));
   const statKeys = new Set(stats.map((s) => s.key));
+  // Going home, by its way: not a stat (Faces says who's out), but a question about one counts them (stats/track-record.tsx).
+  const ways = new Set(opts.book ? momentsFor(opts.book.blocks).filter((m) => m.from.wayOut).map((m) => opts.book!.aliases?.events?.[m.id] ?? m.id) : format.events.filter((e) => e.implied && !statKeys.has(e.id)).map((e) => e.id));
   const first = firstNames(state.castaways);
   const cast: CastStat[] = state.castaways.map((c) => {
     const left = out.get(c.id) ?? null;
@@ -362,6 +366,7 @@ export function castStats(state: LeagueState, opts: { seen: number; book: StatsB
       points: round(mine.reduce((a, d) => a + d.points, 0)),
       counts,
       perEp: through ? perEp : [],
+      ...(mine.some((d) => ways.has(d.type)) ? { ways: mine.filter((d) => ways.has(d.type)).map((d) => [d.ep, d.type] as [number, string]) } : {}),
       events: mine.filter((d) => statKeys.has(d.type)).map((d) => [d.ep, d.type, round(d.points), d.units] as [number, string, number, number]),
     };
   });

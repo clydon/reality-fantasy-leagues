@@ -3366,6 +3366,8 @@ export interface ScoreAdd {
   entry: string;
   moment?: string;
   out?: boolean;
+  /** Which way out, where a vote has several (banished as a Traitor, as a Faithful). */
+  way?: string;
   people?: string[];
   group?: string;
   on?: string[];

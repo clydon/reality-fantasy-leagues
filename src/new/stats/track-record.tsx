@@ -12,6 +12,8 @@ export function TrackRecord({ seasonId, col }: { seasonId: string; col: TableCol
   const keys = new Set(Object.keys(col.of));
   const per = new Map<number, number>();
   for (const c of d.cast) for (const [ep, key, , units] of c.events) if (keys.has(key)) per.set(ep, (per.get(ep) ?? 0) + Math.max(1, units || 1));
+  // Who went home, and how, isn't among the stats: a question about that counts these.
+  for (const c of d.cast) for (const [ep, key] of c.ways ?? []) if (keys.has(key)) per.set(ep, (per.get(ep) ?? 0) + 1);
   const eps = Array.from({ length: d.through }, (_, i) => i + 1).slice(-12);
   const hits = eps.filter((n) => (per.get(n) ?? 0) > 0).length;
   const most = Math.max(0, ...eps.map((n) => per.get(n) ?? 0));

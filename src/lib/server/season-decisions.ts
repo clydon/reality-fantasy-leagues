@@ -713,6 +713,19 @@ export async function syncSeasonLeagues(seasonId: string, actorUserId: string | 
 }
 
 /**
+ * The seasons whose results a migration put right (0556 seasons_to_follow), each game brought in line with them: SQL can say what happened, only this
+ * can count it. No notice goes out; each game's History still has its line. One that fails for any game is asked again at the next call.
+ */
+export async function followCorrections(): Promise<number> {
+  const { rows } = await pool.query<{ season_id: string; asked_at: string }>("SELECT season_id, asked_at::text FROM seasons_to_follow ORDER BY asked_at");
+  for (const r of rows) {
+    const done = await syncSeasonLeagues(r.season_id, null, { quiet: true });
+    if (!done.some((g) => g.error)) await pool.query("DELETE FROM seasons_to_follow WHERE season_id = $1 AND asked_at = $2::timestamptz", [r.season_id, r.asked_at]);
+  }
+  return rows.length;
+}
+
+/**
  * The flags on a season that have settled since their raisers were last told (fact_disputes.told_at, migration 0136), claimed
  * in one statement so a second sync can't tell them twice, and told (push-events.ts notifyFlagsSettled).
  */

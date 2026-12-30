@@ -723,6 +723,6 @@ function answerConditionProblems(cond, data) {
 }
 
 module.exports = {
-  BUILT_INS, EXIT_FACTS, COUNT_TYPES, OPS, OPS_FOR, researchItemsFrom, researchUnsureFrom, researchAwards, impliedEventsFrom, rulesProblems, ruleCounts, describeRule, describeCondition, listOf,
+  BUILT_INS, EXIT_FACTS, COUNT_TYPES, OPS, OPS_FOR, attendanceOf, researchItemsFrom, researchUnsureFrom, researchAwards, impliedEventsFrom, rulesProblems, ruleCounts, describeRule, describeCondition, listOf,
   isWinnerExit, test, answerConditionProblems, words,
 };

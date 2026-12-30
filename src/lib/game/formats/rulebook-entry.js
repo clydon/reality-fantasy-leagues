@@ -49,6 +49,26 @@ const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 // "a, b or c".
 const orList = (xs) => (xs.length < 3 ? xs.join(' or ') : `${xs.slice(0, -1).join(', ')} or ${xs[xs.length - 1]}`);
 
+/** What the ways out of one vote have in common, as the show says it: "Banished as a Faithful" and "Banished as a Traitor" are "Banished". */
+function sharedWay(names) {
+  const split = names.map((n) => String(n || '').trim().split(/\s+/));
+  if (!split.length) return '';
+  const same = [];
+  for (let i = 0; i < split[0].length && split.every((w) => (w[i] || '').toLowerCase() === split[0][i].toLowerCase()); i++) same.push(split[0][i]);
+  while (same.length > 1 && /^(as|by|a|an|the|for|at|in|on|of)$/i.test(same[same.length - 1])) same.pop();
+  return same.join(' ');
+}
+/** The thing itself, from having had it done to you: "Banished" is a Banishment, "Eliminated" an Elimination, "Voted out" a Vote out. '' for a word this can't turn. */
+function nounOfWay(way) {
+  const w = String(way || '').trim();
+  if (/^voted\b/i.test(w)) return cap(w.replace(/^voted/i, 'vote').toLowerCase());
+  if (/^\w+ished$/i.test(w)) return cap(w.toLowerCase().replace(/ed$/, 'ment'));
+  if (/^\w+[ai]ted$/i.test(w) || /^\w+cted$/i.test(w)) return cap(w.toLowerCase().replace(/ed$/, 'ion'));
+  if (/^\w+elled$/i.test(w)) return cap(w.toLowerCase().replace(/elled$/, 'ulsion'));
+  if (/^\w+dered$/i.test(w)) return cap(w.toLowerCase().replace(/ed$/, ''));
+  return '';
+}
+
 function entryShapes(blocks) {
   const b = isObj(blocks) ? blocks : {};
   const talk = kindOf(b) === 'talk';
@@ -107,6 +127,13 @@ function entryShapes(blocks) {
     return { key: m.id, label: m.label, type, moments: [m.id], who: except ? { among: 'everyone', except, because: `Not whoever won ${the(seg.name)}` } : everyone };
   };
 
+  // The show's own word for going home by a vote ("Banished", and its Banishment), where it isn't being voted out.
+  const outWord = (ways) => {
+    const word = sharedWay(list(b.waysOut).filter((w) => isObj(w) && ways.includes(w.id)).map((w) => w.name));
+    const noun = nounOfWay(word);
+    return noun && !/^vote out$/i.test(noun) ? { out: { word, noun } } : {};
+  };
+
   const segmentEntries = (s) => {
     const out = [];
     const add = (e) => out.push(e);
@@ -135,7 +162,7 @@ function entryShapes(blocks) {
       const skips = s.skippedBy ? byId.get(s.skippedBy) : null;
       const who = forNamed(s)
         || (skips ? { among: 'everyone', except: [{ groupWonAt: skips.id }], because: `The ${groupWord} that wins ${the(skips.name)} skips ${s.name}` } : everyone);
-      add({ key: s.id, label: s.name, type: 'votes', moments: ids(`${s.id}ZeroVotes`, `${s.id}SurvivedVotes`, `${s.id}VotedWithMajority`, `${s.id}VotedAgainstMajority`), wayOut, who });
+      add({ key: s.id, label: s.name, type: 'votes', moments: ids(`${s.id}ZeroVotes`, `${s.id}SurvivedVotes`, `${s.id}VotedWithMajority`, `${s.id}VotedAgainstMajority`), wayOut, ...outWord(wayOut), who });
     } else if (s.decidedBy === 'vote') {
       const who = forNamed(s) || everyone;
       if (has(`${s.id}TargetedSurvived`)) add({ key: s.id, label: s.name, type: 'any', moments: [`${s.id}TargetedSurvived`], who });
@@ -169,6 +196,10 @@ function entryShapes(blocks) {
       if (has(`${s.id}PickedFirst`)) add({ key: `${s.id}First`, label: `Picked first at ${s.name}`, type: 'one', moments: [`${s.id}PickedFirst`], who, ...picker });
       if (has(`${s.id}NotPicked`)) add({ key: `${s.id}Not`, label: `Not picked at ${s.name}`, type: 'any', moments: [`${s.id}NotPicked`], who, ...picker });
     }
+    // Going home by it, however it's settled (the Traitors' own murder, a chef sent home by the judges): each way out it causes, by the show's name for it.
+    // A vote by the cast and a face-off ask it themselves (`wayOut`).
+    const asked = new Set(out.flatMap((e) => e.wayOut || []));
+    for (const w of list(b.waysOut)) if (isObj(w) && w.means === 'out' && isObj(w.cause) && w.cause.segment === s.id && !asked.has(w.id) && has(w.id)) add({ key: w.id, label: w.name, type: 'one', moments: [w.id], who: forNamed(s) || everyone });
     // What's on the line, beyond the result itself.
     if (has(`${s.id}EarnedAdvantage`)) add({ key: `${s.id}Advantage`, label: on.get(`${s.id}EarnedAdvantage`).label, type: 'one', moments: [`${s.id}EarnedAdvantage`], who: everyone });
     if (has(`${s.id}SharedReward`)) add({ key: `${s.id}Shared`, label: on.get(`${s.id}SharedReward`).label, type: 'any', moments: [`${s.id}SharedReward`], who: everyone });
@@ -202,6 +233,10 @@ function entryShapes(blocks) {
     if (has(w.id)) anyTime.push({ key: w.id, label: w.name, type: 'one', moments: [w.id], who: everyone });
   }
   for (const m of on.values()) if (m.custom && !m.from.segment && !m.from.twist) anyTime.push(custom(m));
+
+  // How often each comes up, as the rulebook says of a moment added by hand or a way out.
+  const often = new Map([...list(b.customMoments), ...list(b.waysOut)].filter((x) => isObj(x) && x.happens).map((x) => [x.id, x.happens]));
+  if (often.size) for (const e of [...segments.flatMap((s) => s.entries), ...anyTime]) if (often.has(e.key)) e.happens = often.get(e.key);
 
   return { unit, segments, anyTime };
 }

@@ -136,7 +136,7 @@ export function liveRecord(
   shapes: EntryShapes,
   aliases: { events?: Record<string, string>; exits?: Record<string, string> } | null | undefined,
   waysOut: { id: string; name: string }[],
-  body: { entry?: unknown; moment?: unknown; out?: unknown; vote?: unknown; nth?: unknown }
+  body: { entry?: unknown; moment?: unknown; out?: unknown; way?: unknown; vote?: unknown; nth?: unknown }
 ): { record: LiveRecord } | { error: [number, string] } {
   const all = [...shapes.segments.flatMap((s) => s.entries.map((e) => ({ e, segment: s.id as string | null }))), ...shapes.anyTime.map((e) => ({ e, segment: null as string | null }))];
   const found = all.find((x) => x.e.key === body.entry);
@@ -155,7 +155,9 @@ export function liveRecord(
     if (!e.wayOut?.length) return { error: [400, "Nobody goes home from that"] };
     const vote = body.vote === undefined || body.vote === null ? 1 : Number(body.vote);
     if (!Number.isInteger(vote) || vote < 1 || vote > VOTES_A_NIGHT) return { error: [400, `vote: which vote of the night, 1 to ${VOTES_A_NIGHT}`] };
-    return record({ kind: "elimination", moment: "", method: exitName(e.wayOut[0]), slot: outSlot(e.key, vote), wants: e.type === "votes" ? "out" : "one" });
+    // Which of its ways, where it has several: the one said, else the first.
+    const way = typeof body.way === "string" && e.wayOut.includes(body.way) ? body.way : e.wayOut[0];
+    return record({ kind: "elimination", moment: "", method: exitName(way), slot: outSlot(e.key, vote), wants: e.type === "votes" ? "out" : "one" });
   }
   // A vote read: how many its one person has now, as you've counted them (vote by vote): they got votes.
   if (e.type === "votes") {
@@ -398,6 +400,8 @@ export interface Outcome {
   moment: string | null;
   /** An elimination's: its way out, in the words results carry ("Voted Out"). */
   method: string | null;
+  /** Every way out the vote has, where it's more than one (banished as a Traitor, as a Faithful). */
+  methods?: string[];
   /** Who went home at a vote (an elimination), else a moment's winner. Either way one answer each time it happens tonight. */
   byVote: boolean;
   /** How many people one answer names: a pick of N's N, a group's win 0 (its members, by group), else 1. */
@@ -411,8 +415,8 @@ export function outcomeOf(
   waysOut: { id: string; name: string }[]
 ): Outcome {
   if (e.type === "votes" && e.wayOut?.length) {
-    const id = e.wayOut[0];
-    return { entry: e.key, kind: "elimination", moment: null, method: aliases?.exits?.[id] || waysOut.find((w) => w.id === id)?.name || id, byVote: true, per: 1 };
+    const all = e.wayOut.map((id) => aliases?.exits?.[id] || waysOut.find((w) => w.id === id)?.name || id);
+    return { entry: e.key, kind: "elimination", moment: null, method: all[0], ...(all.length > 1 ? { methods: all } : {}), byVote: true, per: 1 };
   }
   const m = e.moments[0] ?? e.key;
   return { entry: e.key, kind: "event", moment: aliases?.events?.[m] || m, method: null, byVote: false, per: e.type === "exactly" ? (e.count ?? 2) : e.type === "group" ? 0 : 1 };
@@ -490,7 +494,7 @@ export function stageKnown(args: {
   // Research's: what it has for this outcome that no result on the couch gives (any of them, reached or not: a later mark times
   // it), in its order; one a time it happened (a vote, an immunity), never more of them than research has answers.
   const facts = research.filter((f) =>
-    outcome.kind === "elimination" ? f.kind === "elimination" && (f.method ?? null) === outcome.method : f.kind === "event" && f.eventType === outcome.moment
+    outcome.kind === "elimination" ? f.kind === "elimination" && (outcome.methods ?? [outcome.method]).includes(f.method ?? null) : f.kind === "event" && f.eventType === outcome.moment
   );
   const right = args.results.filter((r) => isOutcome(r) && standing(r) && verdictOf(r, research, answered, ctx) !== "contradicts");
   // Open: no result on the couch gives it; shown only once a mark that timed it has reached you (never one later than you).
@@ -500,11 +504,13 @@ export function stageKnown(args: {
   });
   const opened = researchMarked(viewer.revealed, research, args.researchId);
   const item = (people: string[], times: (number | null)[] = []): StageItem => {
-    const id = args.researchId(stageKey(outcome, people));
-    const covered = !opened(id, outcome.kind, (outcome.kind === "event" ? outcome.moment : outcome.method) ?? "", people);
+    // By the way out they did leave by, where the vote has several.
+    const method = facts.find((f) => people.includes(f.castawayName))?.method ?? outcome.method;
+    const id = args.researchId(stageKey({ ...outcome, method: outcome.kind === "elimination" ? method : outcome.method }, people));
+    const covered = !opened(id, outcome.kind, (outcome.kind === "event" ? outcome.moment : method) ?? "", people);
     const timed = times.filter((t): t is number => t != null);
     const slot = outcome.byVote ? outSlot(outcome.entry, vote) : momentSlot(outcome.entry, outcome.moment ?? "", vote);
-    const result = { entry: outcome.entry, kind: outcome.kind, moment: outcome.moment ?? "", method: outcome.method, people, segment: null, units: null, slot };
+    const result = { entry: outcome.entry, kind: outcome.kind, moment: outcome.moment ?? "", method: outcome.kind === "elimination" ? method : outcome.method, people, segment: null, units: null, slot };
     return { id, research: true, by: [], covered, at: timed.length ? Math.max(...timed) : null, ...(timed.length ? { marked: true as const } : {}), ...(covered ? {} : { result }) };
   };
   if (outcome.kind === "event") {
