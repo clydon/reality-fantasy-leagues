@@ -198,3 +198,12 @@ test("every format has something to paste", () => {
   assert.ok(FORMATS.length >= 3);
   for (const format of FORMATS) assert.ok(Object.keys(entryFields(format)).length > 3, `${format.id} has an empty checklist`);
 });
+
+test("an answer sent twice, one straight after the other, is read as the last whole one", () => {
+  const one = { episodeTitle: "First go", castaways: [{ name: "A" }] };
+  const two = { episodeTitle: "Second go", castaways: [{ name: "A" }] };
+  const read = (t) => JSON.parse(R.extractJsonObject(t));
+  assert.deepEqual(read(`${JSON.stringify(one)}${JSON.stringify(two)}`), two);
+  assert.deepEqual(read(`${JSON.stringify(two)}\n{"note": 1}`), two, "a scrap after it isn't an answer");
+  assert.deepEqual(read(`${JSON.stringify(one)}${JSON.stringify(two).slice(0, -5)}}`), one, "a second one cut short leaves the first");
+});

@@ -31,6 +31,9 @@ function mainContest(blocks) {
   return all.find(winsOf) || all.find((s) => s.decides === 'fullOrder') || null;
 }
 
+/** One moment for a group's win and for somebody's own, later in the season: whoever's in the group has it. */
+const together = (seg, blocks) => hasGroupWin(seg, blocks) && seg.groupWin === 'won';
+
 const SEGMENT = {
   GroupWon: at('edge'), Second: at('edge'), Third: at('along'), Best: at('edge'), Worst: at('slip'), Last: at('lost'), Lost: at('lost'),
   ZeroVotes: at('edge'), SurvivedVotes: at('edge'), VotedWithMajority: at('along'), VotedAgainstMajority: at('slip'),
@@ -56,8 +59,10 @@ function standsOn(m, blocks) {
       if (seg.decidedBy === 'headToHead' && seg.onTheLine === 'goingHome') return at('wonAlone', seg.phase === 'finale' ? 'onceOrTwice' : 'mostEpisodes');
       // Only groups play it, and theirs is a moment of its own: this one's for the few it was really won by.
       if (seg.takesPart === 'groups' && hasGroupWin(seg, blocks) && seg.groupWin === 'own') return at('earned');
-      // Won together, by a group or a team drawn for it: most of the field can have it. Won for points that score by themselves: a little on top.
-      if (seg.takesPart === 'drawn' || (hasGroupWin(seg, blocks) && seg.groupWin === 'won') || seg.onTheLine === 'points') return at('edge');
+      // Won for points that score by themselves: a little on top.
+      if (seg.onTheLine === 'points') return at('edge');
+      // Won together, by a group or a team drawn for it: most of the field can have it, so it's under a win alone; the week's own contest is still worth earning.
+      if (seg.takesPart === 'drawn' || together(seg, blocks)) return at(seg.onTheLine === 'safety' || mainContest(blocks) === seg ? 'earned' : 'edge');
       if (seg.onTheLine === 'safety' || mainContest(blocks) === seg) return at('wonAlone');
       return at(seg.takesPart === 'everyone' && hunts(blocks) ? 'edge' : 'earned');
     }
@@ -124,7 +129,8 @@ function alwaysBrings(blocks) {
   const votes = segs.filter((v) => v.decidedBy === 'vote' && v.voters === 'cast' && v.onTheLine === 'goingHome');
   const secret = segs.filter((v) => v.decidedBy === 'vote' && v.voters === 'secretGroup');
   for (const s of segs) {
-    if (winsOf(s) && s.onTheLine === 'safety') for (const v of votes) if (!v.skippedBy || v.skippedBy === s.id) add(`${s.id}Won`, `${v.id}ZeroVotes`);
+    // (Not one a group can win: a group that's safe is never at the vote, so nothing comes along with it.)
+    if (winsOf(s) && s.onTheLine === 'safety' && !together(s, b)) for (const v of votes) if (!v.skippedBy || v.skippedBy === s.id) add(`${s.id}Won`, `${v.id}ZeroVotes`);
     if (winsOf(s) && s.decides === 'bestAndWorst') add(`${s.id}Won`, `${s.id}Best`);
     if (winsOf(s) && s.onTheLine === 'advantage') add(`${s.id}Won`, `${s.id}EarnedAdvantage`);
     if (winsOf(s) && s.decidedBy === 'headToHead' && s.onTheLine === 'goingHome' && s.often === 'onePhase' && s.phase === 'finale') for (const f of finalists) add(`${s.id}Won`, f.id);

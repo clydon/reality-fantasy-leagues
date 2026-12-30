@@ -60,6 +60,7 @@ const { listedAs, listedNote, whoIs, rosterOf, calledIn } = require("../src/lib/
 const Formats = require("../src/lib/game/formats/index.js");
 const Review = require("../src/lib/game/formats/research-review.js");
 const { withoutTrailingCommas } = require("../src/lib/game/formats/json-mend.js");
+const { jsonObjectsIn } = require("../src/lib/game/formats/rulebook-research.js");
 const AnswerSays = require("../src/lib/game/formats/answer-says.js");
 const ShowFormats = require("./show-formats.js");
 // A season's approved rule changes (docs/PLAN-season-rule-changes.md): research asks what the season's
@@ -2673,7 +2674,18 @@ function extractJsonObject(text) {
   if (start === -1 || end <= start) {
     throw new Error("There's no JSON in what was pasted: paste the AI's whole reply to the prompt (it starts with {).");
   }
-  return withoutTrailingCommas(text.slice(start, end + 1));
+  const all = withoutTrailingCommas(text.slice(start, end + 1));
+  const reads = (t) => [t, unescapeMarkdown(t)].some((x) => {
+    try {
+      JSON.parse(x);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+  if (reads(all)) return all;
+  // Sometimes the whole answer comes twice, one straight after the other: the last whole one is the chat's own correction. Never a scrap of one.
+  return jsonObjectsIn(all).filter((o) => o.length > all.length / 3).reverse().find(reads) ?? all;
 }
 
 /**

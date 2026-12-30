@@ -78,3 +78,25 @@ test("a rulebook made from another has only the answers that one had been given 
   };
   assert.deepEqual(await P.answersFor(db, books.child), ["early", "own"]);
 });
+
+test("winning the week's own contest is never worth nothing, however a group's win is counted", () => {
+  for (const f of Object.keys(BUILT_IN_BLOCKS)) {
+    const base = BUILT_IN_BLOCKS[f].blocks;
+    if (!base) continue;
+    for (const groupWin of ["won", "own"]) {
+      const b = JSON.parse(JSON.stringify(base));
+      delete b.points;
+      for (const s of b.segments) {
+        delete s.momentsOff;
+        if (s.groupWin !== undefined || (s.takesPart === "groupsThenEach" && s.decidedBy === "result")) s.groupWin = groupWin;
+      }
+      const now = P.repriced(b, [], {}).blocks;
+      for (const s of b.segments.filter((x) => x.onTheLine === "safety" && x.decidedBy === "result")) {
+        const m = momentsFor(now).find((x) => x.id === `${s.id}Won`);
+        if (!m) continue;
+        const p = m.defaultPoints;
+        assert.ok((typeof p === "object" ? p.exclusive : p) >= 2, `${f}, ${groupWin}: ${m.label} is ${JSON.stringify(p)}`);
+      }
+    }
+  }
+});
