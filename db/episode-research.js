@@ -77,7 +77,7 @@ const Timeline = require("../src/lib/game/formats/format-timeline.js");
 const FormatTimelines = require("./format-timeline.js");
 const { attendanceOf, researchAwards, researchUnsureFrom } = require("../src/lib/game/formats/rules.js");
 const { clearLooseVotes } = require("../src/lib/game/formats/votes.js");
-const { clearForAll } = require("../src/lib/game/formats/for-all.js");
+const { oneForAll } = require("../src/lib/game/formats/for-all.js");
 
 // ---------- the checklist ----------
 // Deliberately three-valued. `unknown` is not a failure state, it is the honest answer when the
@@ -1489,9 +1489,9 @@ function validateResearch(parsed, castNames, terms, format, opts = {}) {
 
   // Checks across the whole cast (formats/define.js episodeProblems), after the per-person ones.
   if (format.research.episodeProblems) problems.push(...format.research.episodeProblems(parsed));
-  // One of something for nearly everybody is something else.
-  problems.push(...clearForAll(parsed, format));
-  // More votes than voters, a vote from nobody, or none for somebody who's named on a ballot: never taken in as it is.
+  // One of something for nearly everybody is often something else: said, and kept.
+  problems.push(...oneForAll(parsed, format));
+  // More votes than voters, a vote from nobody, or none for somebody who's named on a ballot: said, and cleared where it can't be true.
   problems.push(...clearLooseVotes(parsed, format, (n) => whoIs(n, castNames, opts.called), attendanceOf(format.data)));
   // The format section (F2): its names made the list's own, and what doesn't add up, for the reviewer. Never fatal. Then each
   // person's group move worked out from it (F3), before the Tribal check reads the moves.

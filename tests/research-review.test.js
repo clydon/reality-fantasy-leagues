@@ -104,7 +104,7 @@ test("two sent home by the vote the same night (a double boot): neither the safe
     assert.deepEqual(review(f, payload(one)).problems, [
       "Ann Example: went home (Voted out) despite winning the Shield",
       "8 votes counted against people, but 4 people at Council are recorded voting: check who was there",
-      "Cy Example: 2 votes against them that nobody is recorded casting (8 votes, 4 voters): cleared, check who voted for whom",
+      "Cy Example: 2 votes against them that nobody is recorded casting (8 votes, 4 voters): kept, check who voted for whom",
     ]);
   }
 });

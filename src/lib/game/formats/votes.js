@@ -105,19 +105,22 @@ function recordOf(payload, format, resolveName) {
 }
 
 /**
- * An answer's votes held against each other, before anything is scored by them: a count of votes against somebody that nobody's ballot is for (a vote
- * from nobody), a zero for somebody a ballot names, or more votes than there were people to cast them. The count is cleared (nobody's marked as having
- * got votes, or as having got none, by it) and what's wrong is said. A vote from nobody is only told once everybody there has a ballot, or the votes
- * come to more than the voters; and only on a night with one vote, as each person's ballot is one. Changes `payload`; returns what it said.
+ * An answer's votes held against each other, before anything is scored by them: votes against somebody that nobody's ballot is for (a vote from nobody),
+ * none for somebody a ballot names, a count short of the ballots, more votes than there were people to cast them. All of it is said; a count is cleared
+ * (nobody's marked as having got votes, or none, by it) only where no honest night reads that way. Changes `payload`; returns what it said.
  *
- * It can clear a count that was honest (votes cast before a revote, by people whose ballot is the last one they wrote): then the next look says, or a
- * person does. `there`: by a vote's count, the question that says who was there (rules.js attendanceOf).
+ * Counts and ballots part honestly when there was a second vote (a tie, a revote, rocks: a person's ballot is one of the two they wrote), when one was
+ * thrown out, or when a vote counted twice. So it's cleared only on a night where one person was voted out, ahead of everybody by the counts and by the
+ * ballots both, and: a vote from nobody, everybody there has a ballot and the counts come to exactly as many; none for somebody named, nothing on the
+ * show throws votes out. `there`: by a vote's count, the question that says who was there (rules.js attendanceOf).
  */
 function clearLooseVotes(payload, format, resolveName, there = new Map()) {
   const entries = payload && Array.isArray(payload.castaways) ? payload.castaways.filter((c) => c && typeof c.name === 'string') : [];
   const said = [];
   const ways = voteExits(format);
-  if (entries.filter((c) => c.leftTheGame === 'yes' && ways.includes(c.exitMethod)).length > 1) return said;
+  const out = entries.filter((c) => c.leftTheGame === 'yes' && ways.includes(c.exitMethod));
+  if (out.length > 1) return said;
+  const cancels = (((format && format.data && format.data.research) || {}).checklist || []).some((f) => f && /cancel|nullif/i.test(f.key));
   for (const def of ballotsOf(format)) {
     if (!def.count) continue;
     const named = new Map();
@@ -126,23 +129,30 @@ function clearLooseVotes(payload, format, resolveName, there = new Map()) {
       const at = resolveName(v);
       if (at) named.set(at, (named.get(at) || 0) + 1);
     }
+    if (!voters.length) continue;
+    const gotOf = (c) => named.get(resolveName(c.name)) || 0;
     const at = there.get(def.count);
-    const present = at ? entries.filter((c) => c[at] === 'yes') : voters;
+    const present = at ? entries.filter((c) => c[at] === 'yes') : [];
     const cast = Math.max(present.length, voters.length);
-    const whole = voters.length > 0 && present.every((c) => voters.includes(c));
+    const whole = present.length > 0 && present.every((c) => voters.includes(c)) && voters.every((c) => listOf(c[def.key]).length === 1);
     const against = entries.reduce((n, c) => n + (Number.isInteger(c[def.count]) ? c[def.count] : 0), 0);
-    const over = cast > 0 && against > cast;
+    // One person out, and nobody level with them either way: no tie, so no second vote.
+    const [gone] = out;
+    const once = !!gone && Number.isInteger(gone[def.count]) && entries.every((c) => c === gone || ((c[def.count] || 0) < gone[def.count] && gotOf(c) < gotOf(gone)));
     for (const c of entries) {
       const n = c[def.count];
-      if (!Number.isInteger(n)) continue;
-      const got = named.get(resolveName(c.name)) || 0;
-      if (n > 0 && !got && (whole || over)) {
-        c[def.count] = null;
-        said.push(`${c.name}: ${n === 1 ? 'a vote' : `${n} votes`} against them that nobody is recorded casting${over ? ` (${against} votes, ${cast} voters)` : ''}: cleared, check who voted for whom`);
-      } else if (n === 0 && got) {
-        c[def.count] = null;
-        said.push(`${c.name}: given no votes, but ${got === 1 ? 'one person is' : `${got} people are`} recorded voting for them: cleared, check who voted for whom`);
-      } else if (n > 0 && got > n) said.push(`${c.name}: given ${n === 1 ? 'one vote' : `${n} votes`}, but ${got} people are recorded voting for them: check the count`);
+      const got = gotOf(c);
+      if (!Number.isInteger(n) || n === got) continue;
+      const people = `${got === 1 ? 'one person is' : `${got} people are`} recorded voting for them`;
+      const clear = got === 0 ? once && whole && against === cast : n === 0 && once && !cancels;
+      if (got > 0 && n > got) continue; // (A vote that counted twice, or a ballot nobody knows.)
+      if (got === 0 && !whole && against <= cast) continue; // (Whose they were just isn't known.)
+      if (clear) c[def.count] = null;
+      said.push(
+        (got === 0
+          ? `${c.name}: ${n === 1 ? 'a vote' : `${n} votes`} against them that nobody is recorded casting${against > cast ? ` (${against} votes, ${cast} voters)` : ''}`
+          : `${c.name}: given ${n === 0 ? 'no votes' : n === 1 ? 'one vote' : `${n} votes`}, but ${people}`) + (clear ? ': cleared, check who voted for whom' : ': kept, check who voted for whom')
+      );
     }
   }
   return said;

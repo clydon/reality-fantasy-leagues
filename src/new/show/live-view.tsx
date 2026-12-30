@@ -58,6 +58,9 @@ export function groupOf(sc: ScoreIt, r: Pick<NonNullable<LiveSeen["result"]>, "g
 /** A group's win as the couch's says it, research's included (research names each of its people: "Toka won", not four names). */
 const groupWin = (r: NonNullable<LiveSeen["result"]>, sc: ScoreIt) => r.group ?? (entriesOf(sc).get(r.entry)?.entry.type === "group" ? groupOf(sc, r) : null);
 
+/** A way out in the middle of a line: "voted out", "banished as a Traitor" (what they were keeps its capital). */
+const wentAs = (way: string) => way.replace(/^(.*?)(?= as an? |$)/i, (w) => w.toLowerCase());
+
 export function whatOf(r: NonNullable<LiveSeen["result"]>, sc: ScoreIt): { who: string; what: string } {
   const found = entriesOf(sc).get(r.entry);
   const seg = found?.seg ? shortSeg(found.seg.name) : "";
@@ -65,7 +68,7 @@ export function whatOf(r: NonNullable<LiveSeen["result"]>, sc: ScoreIt): { who: 
   const firsts = r.people.map((n) => firstOf(sc, n));
   const names = firsts.join(", ");
   // Who went home: nobody (W4's Nobody went home), one, or two at one vote ("Kristin and Jelly voted out").
-  if (r.kind === "elimination") return { who: firsts.length ? `${firsts.length > 1 ? `${firsts.slice(0, -1).join(", ")} and ${firsts[firsts.length - 1]}` : names} ${(r.method ?? "out").toLowerCase()}` : "Nobody went home", what: seg || "Left the game" };
+  if (r.kind === "elimination") return { who: firsts.length ? `${firsts.length > 1 ? `${firsts.slice(0, -1).join(", ")} and ${firsts[firsts.length - 1]}` : names} ${wentAs(r.method ?? "out")}` : "Nobody went home", what: seg || "Left the game" };
   const g = groupWin(r, sc);
   if (g) return { who: `${g} won`, what: seg || label };
   if (r.votes != null) return { who: `${names} got ${r.votes} ${r.votes === 1 ? "vote" : "votes"}`, what: seg };

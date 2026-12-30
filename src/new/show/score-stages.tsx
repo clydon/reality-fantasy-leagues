@@ -597,7 +597,7 @@ function OneStage({ on, sc, stage, add, startedAt, results, act, onClose }: { on
 
   if (asking)
     return (
-      <Sheet open={on} onOpenChange={(o) => !o && onClose()} title={<span data-stage-title={stage.id}>{stage.name}</span>} subtitle={sub} back={{ label: "Back", onClick: () => setAsking(null) }}>
+      <Sheet open={on} onOpenChange={(o) => !o && onClose()} title={<span data-stage-title={stage.id}>{stage.name}</span>} subtitle={`${stage.segName} · saves at ${runtimeText(saveAt)}`} back={{ label: "Back", onClick: () => setAsking(null) }}>
         <div data-stage-view="way" className="flex flex-col gap-2">
           {asking.map((n) => <NameTag key={n} sc={sc} name={n} line={outLine} out />)}
           <h3 className="type-head mt-2">Which was it?</h3>
