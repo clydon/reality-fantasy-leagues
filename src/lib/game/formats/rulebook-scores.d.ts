@@ -14,6 +14,8 @@ export const RARITY: { id: string; bump: number; test: string; zero?: boolean }[
 export const RARITY_FROM: number;
 /** In a shared league the rarity step counts this many times over. */
 export const SHARED_RARITY: number;
+/** How often each moment really happened: of the episodes with results it was looked for in, the ones it happened in (db/rulebooks.js momentCounts). */
+export type MomentCounts = Record<string, { episodes: number; times: number }>;
 /** What each moment brings with it (moment id -> the ids it brings), from the rulebook's structure. */
 export function chainsOf(blocks: RulebookBlocks): Map<string, Set<string>>;
 export const PER_UNIT: { id: "perUnit"; min: number; max: number };
@@ -75,6 +77,6 @@ export interface ScoresReview {
 export function buildScoresPrompt(opts: { show: string; season?: string; airing?: boolean; aired?: number; episodeCount?: number | null; blocks: RulebookBlocks }): string;
 export function parseScoresAnswer(answer: string): Record<string, unknown>;
 /** `mark`: where the reader is (0, null or Infinity: nothing held); `settled`: ids used or put away, left out. */
-export function reviewScores(answer: unknown, blocks: RulebookBlocks, opts?: { castNames?: string[]; mark?: number | null; episodeCount?: number | null; settled?: Record<string, string> }): ScoresReview;
+export function reviewScores(answer: unknown, blocks: RulebookBlocks, opts?: { castNames?: string[]; mark?: number | null; episodeCount?: number | null; settled?: Record<string, string>; counts?: MomentCounts | null; asWas?: boolean }): ScoresReview;
 /** The review's changes with `declined` ids (moments or added moments) left out, applied to `blocks`. */
 export function pickScores(blocks: RulebookBlocks, review: Pick<ScoresReview, "rows" | "added" | "blocks">, declined?: string[]): RulebookBlocks;

@@ -40,7 +40,8 @@ test("the answer's JSON, with chatter and fences around it", () => {
   assert.deepEqual(R.parseRulebookAnswer('{ "kind": "series", "x": "}{" }{ "kind": "talk" }'), { kind: "talk" }, "a draft, then the chat's correction: the last wins");
   assert.deepEqual(R.jsonObjectsIn('a { "b": "}" } c {"d":{"e":1}}'), ['{ "b": "}" }', '{"d":{"e":1}}'], "braces inside strings don't count");
   assert.throws(() => R.parseRulebookAnswer("Sorry, I can't."), /no JSON object/);
-  assert.throws(() => R.parseRulebookAnswer('{ "kind": "talk", }'), /doesn't parse/);
+  assert.throws(() => R.parseRulebookAnswer('{ "kind": talk }'), /doesn't parse/);
+  assert.deepEqual(R.parseRulebookAnswer('{ "kind": "talk", "a": [1, 2,\n ],\n}'), { kind: "talk", a: [1, 2] }, "a comma after the last thing is forgiven");
 });
 
 // An answer the way a chat writes one: names for ids, references by name, a few slips.
@@ -114,14 +115,37 @@ test("a repeat is the same words: a role or a word said twice tells two moments 
   b.customMoments = [
     moment("faithfulOutFaithful", "As a Faithful, voted out a Faithful"),
     moment("votedOutAFaithful", "Voted out a Faithful"),
+    moment("votedForWhoStayed", "Voted for a Traitor who wasn't sent home"),
     moment("banishedTraitor", "Banished as a Traitor"),
     moment("zeroVotes", "Zero votes at the Round Table"),
   ];
   const r = R.reviewRulebook(b);
-  assert.deepEqual(r.blocks.customMoments.map((m) => m.id), ["faithfulOutFaithful", "votedOutAFaithful"], "a Faithful voting out a Faithful isn't a Faithful voting out a Traitor; who did it is a role");
+  assert.deepEqual(r.blocks.customMoments.map((m) => m.id), ["votedOutAFaithful", "votedForWhoStayed"], "who did it is a role; and a vote for somebody who stayed is a different fact");
   const w = at(r.warnings).join("\n");
+  assert.match(w, /voted out a Faithful: left out, already built as "As a Faithful, voted out another Faithful at Round Table"/);
   assert.match(w, /Banished as a Traitor: left out, already built as "Banished as a Traitor"/);
   assert.match(w, /Zero votes at the Round Table: left out, already built as "Zero votes at Round Table"/);
+});
+
+test("a vote by side is built, in whatever words an answer finds for it", () => {
+  const blocks = JSON.parse(JSON.stringify(require("../src/lib/game/formats/blocks/traitors.blocks.js").blocks));
+  const built = require("../src/lib/game/formats/rulebook-moments.js").momentsFor(blocks);
+  const twin = (label) => R.builtTwin(blocks, label, built)?.id ?? null;
+  for (const [label, id] of [
+    ["As a Faithful, voted to banish another Faithful", "traitorsWrongAtRoundTable"],
+    ["Helped banish an innocent Faithful", "traitorsWrongAtRoundTable"],
+    ["Voted out a fellow Traitor", "traitorsTurnedAtRoundTable"],
+    ["Voted to banish an innocent person", "traitorsWrongAtRoundTable"],
+    ["As a Traitor, helped to banish a Faithful", "traitorsFooledAtRoundTable"],
+    ["As a Faithful, correctly voted out a Traitor", "traitorsCaughtAtRoundTable"],
+    // Different facts: who stayed, a vote against them, what was said, and one that doesn't say whose side the voter was on.
+    ["Voted for a Traitor who wasn't banished", null],
+    ["As a Faithful, was voted out by another Faithful", null],
+    ["Publicly accused an innocent Faithful", null],
+    ["Voted out a Traitor", null],
+    ["Voted with the majority", null],
+  ]) assert.equal(twin(label), id, label);
+  assert.equal(R.builtTwin(require("../src/lib/game/formats/blocks/index.js").BUILT_IN_BLOCKS.survivor.blocks, "Voted out another castaway", []), null, "no secret roles, nothing to be a twin of");
 });
 
 test("a bad answer keeps its rows, each problem on its row", () => {

@@ -96,6 +96,7 @@ const NOT_KEPT = {
     stat_fills: "the hold while a season's stats are read: the next read makes its own",
     season_name_asks: "which times the bot has been asked what a season's people go by: it asks again, and only blanks are ever filled (the names are in season_cast, kept)",
     seasons_to_follow: "a season whose results were just put right, waiting for its games to be counted again: the counting takes it out (0556); the results are in season_decisions, kept",
+    prices_to_follow: "a season's rulebook waiting to be priced again and its games counted again: the pricing takes it out (0557), and one held is said again by the migration; the prices are in rulebooks, kept",
     season_numbers: "a season's clear leaders at a mark, made again from its results at the next look (0499; src/lib/server/season-number.ts)",
     user_last_seen: "stamped again at each person's next visit (the days they came, which count, are user_days, kept)",
   },

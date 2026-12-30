@@ -8,10 +8,11 @@ import { shapeById, shapesOf } from "@/lib/game/formats/rulebook-shapes.js";
 import { applyOps, blocksAt, diffBlocks, opLines } from "@/lib/game/formats/rulebook-patch";
 import { parseRulebookAnswer, reviewRulebook } from "@/lib/game/formats/rulebook-research";
 import { buildRulebookPrompt } from "@/lib/game/formats/rulebook-research";
-import { buildScoresPrompt, parseScoresAnswer, pickScores, reviewScores, type ScoresAdded, type ScoresRow } from "@/lib/game/formats/rulebook-scores";
+import { buildScoresPrompt, parseScoresAnswer, pickScores, reviewScores, type MomentCounts, type ScoresAdded, type ScoresRow } from "@/lib/game/formats/rulebook-scores";
 import { momentsFor } from "@/lib/game/formats/rulebook-moments";
 import { blocksProblems, labelOf, type BlocksProblem, type RulebookBlocks } from "@/lib/game/formats/rulebook-schema";
 import { ensureSeasonRulebook, getRulebook, inForceEdits, leaguesUsing, lineage, saveChain, setPhaseStart, syncLeagueRulebook, type Rulebook } from "@db/rulebooks.js";
+import { momentCounts } from "@db/prices.js";
 import { cardArtSql } from "./art-sql";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { restageSeason } from "./community-results";
@@ -310,10 +311,11 @@ async function researchOf(r: Rulebook, now: RulebookBlocks, season: Awaited<Retu
   // Where this reader is on the season: What scores holds this season's moments past it (nothing, with no mark or everything).
   const raw = user && season ? await seenThrough(user.id, season.id) : 0;
   const mark = raw > 0 && raw !== EVERYTHING ? raw : null;
+  const counts = answers.some((x) => x.kind === "scores") ? await momentCounts(pool, season?.id ?? null) : {};
   const state = (kind: ResearchKind): RulebookResearchState => {
     const run = runs.find((x) => x.kind === RUN_KIND[kind]);
     const a = answers.find((x) => x.kind === kind);
-    const made = a ? card({ id: a.id, kind, source: a.source, by: a.who ?? null, at: a.created_at.toISOString(), through: a.through_episode ?? null }, a.answer, now, { castNames, mark, episodeCount: max, settled: a.settled ?? {} }) : null;
+    const made = a ? card({ id: a.id, kind, source: a.source, by: a.who ?? null, at: a.created_at.toISOString(), through: a.through_episode ?? null }, a.answer, now, { castNames, mark, episodeCount: max, settled: a.settled ?? {}, counts }) : null;
     return {
       asking: run ? (run.started_at ? "Asking our bot now · about 2 minutes" : "Waiting to ask our bot") : null,
       // An answer with nothing left to see, only what's held for later: nothing, and no sign of it.
@@ -331,6 +333,8 @@ interface ReviewContext {
   mark: number | null;
   episodeCount: number | null;
   settled: Record<string, string>;
+  /** How often each moment has really happened (db/prices.js). */
+  counts: MomentCounts;
 }
 
 /**
@@ -658,7 +662,7 @@ async function stageAnswer(r: Rulebook, kind: ResearchKind, source: "bot" | "pas
   const castNames = season ? (await pool.query("SELECT name FROM season_cast WHERE season_id = $1", [season.id])).rows.map((c) => c.name as string) : [];
   // History's line counts what whoever asked may see: their mark, as the page will show it to them.
   const raw = by && season ? await seenThrough(by, season.id) : 0;
-  const { card: c } = card({ id: rows[0].id, kind, source, by: null, at: rows[0].created_at.toISOString(), through }, answer, now, { castNames, mark: raw > 0 && raw !== EVERYTHING ? raw : null, episodeCount: season?.episodeCount ?? null, settled: {} });
+  const { card: c } = card({ id: rows[0].id, kind, source, by: null, at: rows[0].created_at.toISOString(), through }, answer, now, { castNames, mark: raw > 0 && raw !== EVERYTHING ? raw : null, episodeCount: season?.episodeCount ?? null, settled: {}, counts: await momentCounts(pool, season?.id ?? null) });
   await logDesk(pool, {
     entity: "rulebook",
     entityId: r.id,
@@ -745,7 +749,7 @@ export async function settleRows(user: SessionUser, id: string, body: { answer?:
     const castNames = season ? (await pool.query("SELECT name FROM season_cast WHERE season_id = $1", [season.id])).rows.map((c) => c.name as string) : [];
     let open = 0;
     try {
-      const review = reviewScores(parseScoresAnswer(a.answer), now, { castNames, episodeCount: season?.episodeCount ?? null, settled });
+      const review = reviewScores(parseScoresAnswer(a.answer), now, { castNames, episodeCount: season?.episodeCount ?? null, settled, counts: await momentCounts(pool, season?.id ?? null) });
       open = review.rows.filter((x) => x.changed).length + review.added.length + review.held.length;
     } catch {
       open = 0;
@@ -886,7 +890,7 @@ export async function applyScores(by: string, id: string, answerId: string, pick
   const raw = !opts.everything && season ? await seenThrough(by, season.id) : 0;
   const mark = raw > 0 && raw !== EVERYTHING ? raw : null;
   const now = blocksAt(r.blocks, await inForceEdits(pool, id), Infinity);
-  const review = reviewScores(parseScoresAnswer(a.answer), now, { castNames, mark, episodeCount: season?.episodeCount ?? null, settled: a.settled ?? {} });
+  const review = reviewScores(parseScoresAnswer(a.answer), now, { castNames, mark, episodeCount: season?.episodeCount ?? null, settled: a.settled ?? {}, counts: await momentCounts(pool, season?.id ?? null) });
   if (review.problems.length) throw new HttpError(400, review.problems[0].message);
   const decidable = [...review.rows.filter((x) => x.changed).map((x) => x.id), ...review.added.map((m) => m.id)];
   const declined = (picks.declined ?? []).filter((x) => decidable.includes(x));

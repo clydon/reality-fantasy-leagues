@@ -99,6 +99,18 @@ test("nothing past where you are: on 3 of 5, episodes 4 and 5 aren't counted; on
   assert.ok(none.cast.every((c) => !Object.keys(c.counts).length && c.out === null && c.perEp.length === 0));
 });
 
+test("a vote against one of your own side is as secret as one against the other's, on a rulebook nobody hand-wrote", () => {
+  const { compileRulebook } = require("../src/lib/game/formats/rulebook-compile.js");
+  const { formatForRulebook } = require("../src/lib/game/formats/index.js");
+  const { BUILT_IN_BLOCKS } = require("../src/lib/game/formats/blocks/index.js");
+  const blocks = JSON.parse(JSON.stringify(BUILT_IN_BLOCKS.traitors.blocks));
+  for (const s of blocks.segments) delete s.momentsOff;
+  const secret = secretEvents(formatForRulebook(compileRulebook(blocks).data), { blocks, aliases: null });
+  for (const kind of ["Caught", "Fooled", "Wrong", "Turned"]) assert.ok(secret.has(`traitors${kind}AtRoundTable`), kind);
+  // Who voted with whom is what everybody saw.
+  for (const id of ["roundTableVotedWithMajority", "roundTableVotedAgainstMajority", "roundTableZeroVotes"]) assert.ok(!secret.has(id), id);
+});
+
 test("the Traitors: the faction is never a group, and nobody still in has a role or a result that gives one away", () => {
   const traitors = formatFor("traitors");
   const book = rulebookFor("traitors", traitors.data);

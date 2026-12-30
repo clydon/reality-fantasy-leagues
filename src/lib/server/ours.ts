@@ -573,7 +573,7 @@ function fixOnCopy(copyBase: RulebookBlocks, ops: RulebookOp[], seasonBefore: Ru
 export async function reachCopies(
   seasonBookId: string,
   change: { kind: "fix"; ops: RulebookOp[]; before: RulebookBlocks; after: RulebookBlocks } | { kind: "show_changed"; editId: string } | { kind: "withdrawn"; editId: string },
-  userId: string
+  userId: string | null
 ): Promise<number> {
   const copies = await copiesOf(seasonBookId);
   for (const copy of copies) {

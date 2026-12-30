@@ -59,6 +59,7 @@ const { listedAs, listedNote, whoIs, rosterOf, calledIn } = require("../src/lib/
 // coverage rules and the cache are the same for every format.
 const Formats = require("../src/lib/game/formats/index.js");
 const Review = require("../src/lib/game/formats/research-review.js");
+const { withoutTrailingCommas } = require("../src/lib/game/formats/json-mend.js");
 const AnswerSays = require("../src/lib/game/formats/answer-says.js");
 const ShowFormats = require("./show-formats.js");
 // A season's approved rule changes (docs/PLAN-season-rule-changes.md): research asks what the season's
@@ -747,7 +748,7 @@ function parseJsonAnswer(text, schema, label) {
   if (!text || !text.trim()) throw new Error(`${label}: the model returned no text to parse.`);
   // Models that are told "JSON only" still occasionally wrap it in a fence. Cheap to undo, and the
   // alternative is throwing away an otherwise good answer.
-  const cleaned = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+  const cleaned = withoutTrailingCommas(text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, ""));
   let raw;
   try {
     raw = JSON.parse(cleaned);
@@ -2672,7 +2673,7 @@ function extractJsonObject(text) {
   if (start === -1 || end <= start) {
     throw new Error("There's no JSON in what was pasted: paste the AI's whole reply to the prompt (it starts with {).");
   }
-  return text.slice(start, end + 1);
+  return withoutTrailingCommas(text.slice(start, end + 1));
 }
 
 /**

@@ -1,9 +1,12 @@
 // What scores (docs/PLAN-rulebook-research.md): research looks at a rulebook's moments, the things that can happen and
 // score (rulebook-moments.js momentsFor), and answers two things about them: what the show has that none of them
-// cover, and what each one is worth. The worth isn't the AI's to invent: it's a ladder of rungs, each with a test and a
-// fixed number of points, plus a rarity step for positive moments, and the AI only says which rung a moment stands on
-// and how often it comes up. So the same moment lands on the same number this time and next time, and the numbers obey
-// the league's three wants by construction (at a given rarity):
+// cover, and what each one it (or somebody) added is worth. The worth isn't the AI's to invent: it's a ladder of rungs, each
+// with a test and a fixed number of points, plus a rarity step for positive moments, and the AI only says which rung a moment
+// stands on and how often it comes up. The moments the rulebook's own parts build aren't asked about at all (the user,
+// 2026-12-30): they're the same few kinds on every show, so their rungs are ours (moment-worth.js standsOn), and how rare any
+// of them is comes from the results where there are enough (rarityCounted; counted once, when a list is priced, so nothing
+// drifts under people playing). So the same moment lands on the same number this time and next time, and the numbers obey the
+// league's three wants by construction (at a given rarity):
 //
 //   strong players stand out   the week's biggest win (wonAlone, 4) beats any two small edges (1 + 1), so whoever won
 //                              the week is the week's top earner
@@ -24,8 +27,8 @@
 // Outcomes, not moments (the user, 2026-11-05/06): where one moment always brings another with it for the same person in
 // the same episode (the winner reaches the final; immunity means no votes against you), the engine pays both, so the
 // bigger one is priced as its rung MINUS what comes along: the two together are worth the rung, never stacked. The
-// chains come from the rulebook's structure first (chainsOf: a finalist way out the winner reaches too; a safety win at
-// the vote it protects) and from research's `implies` second. The fourth promise follows: everything the winner collects
+// chains come from the rulebook's structure first (chainsOf, moment-worth.js alwaysBrings: a finalist way out the winner
+// reaches too; a safety win at the vote it protects) and from research's `implies` second. The fourth promise follows: everything the winner collects
 // in the last episode is under two of the biggest weekly wins, so a lucky draft of the winner never takes a team from
 // rags to riches (SHARED_RARITY: in a shared league the rarity step counts double, and the promise holds there too).
 //
@@ -45,14 +48,15 @@
 // writes these) stands on nothing; when it was added by hand, the review proposes dropping it (`drop` on its row), a row
 // to accept or decline like the rest, so research isn't asked about it every episode for nothing.
 //   parseScoresAnswer(text)                                                     the JSON object in a chat's answer
-//   reviewScores(answer, blocks, { castNames, mark, episodeCount, settled })    what it would change, as blocks and rows
+//   reviewScores(answer, blocks, { castNames, mark, episodeCount, settled, counts })    what it would change, as blocks and rows
 //   pickScores(blocks, review, declined)                                        the changes picked, as blocks
 //
 // Plain CommonJS, browser-safe, like everything in formats/.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, see index.js */
-const { OPT, SCHEMA_VERSION, blocksProblems, camelId, partWord, winsOf } = require('./rulebook-schema.js');
+const { OPT, SCHEMA_VERSION, blocksProblems, camelId, partWord } = require('./rulebook-schema.js');
 const { momentsFor } = require('./rulebook-moments.js');
-const { parseRulebookAnswer } = require('./rulebook-research.js');
+const { parseRulebookAnswer, builtTwin } = require('./rulebook-research.js');
+const { standsOn, alwaysBrings, rarityCounted } = require('./moment-worth.js');
 const { diffBlocks, opLines } = require('./rulebook-patch.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
@@ -67,8 +71,8 @@ const LADDER = [
   { id: 'wonAlone', points: 4, test: "Won the week's biggest contest on their own, or won a head-to-head that sent the loser home (an elimination)." },
   { id: 'bigPlay', points: 3, test: 'One or two people changed who went home or who was safe: played an advantage that cancelled votes, won a way back in, caught out a secret role, reached the final.' },
   { id: 'earned', points: 2, test: "Earned something most people there didn't: found or won an advantage, won a reward alone, won as one of a small team, picked first, survived being the target." },
-  { id: 'edge', points: 1, test: 'A small edge on the field: came 2nd, won as one of a large group, shared a reward, no votes against them, votes against them survived, a jury vote.' },
-  { id: 'along', points: 0.5, test: 'Happened to most people who were there: voted with the majority, took part, was picked, came 3rd.' },
+  { id: 'edge', points: 1, test: 'A small edge on the field: came 2nd, won as one of a large group, no votes against them, votes against them survived.' },
+  { id: 'along', points: 0.5, test: 'Happened to most people who were there: voted with the majority, took part, was picked, shared a reward, came 3rd.' },
   { id: 'nothing', points: 0, test: "Says nothing about how well they play (medically removed, arrived partway through), isn't something one person did (a happening of the show as a whole), or can't happen on this show." },
   { id: 'slip', points: -0.5, test: 'A small slip: sat out, voted against the majority, put at risk, picked last.' },
   { id: 'lost', points: -1, test: 'Lost to someone and stayed in: lost a head-to-head, finished last, had an advantage used against them, went home holding one, a finalist with no jury votes.' },
@@ -129,12 +133,12 @@ function buildScoresPrompt({ show, season, airing = false, aired = 0, episodeCou
   const moments = momentsFor(b);
   const parts = [];
   parts.push(
-    `These are the moments of ${what} that score in a fantasy game people play along with at home: things one person can do in ${aPart(part)} to earn or lose points. Answer two things: what the show has that none of these moments cover, and which rung of the ladder below each moment stands on, with how often it comes up. Search the web first: the show's wiki (its earlier seasons too: what the show does, not only this season), its network's pages, and recaps${aired ? ` of this season's ${aired === 1 ? 'first episode' : `first ${aired} episodes`}` : ''}. Then answer with ONE JSON object in the shape at the end. Nothing after the JSON.`,
+    `These are the moments of ${what} that score in a fantasy game people play along with at home: things one person can do in ${aPart(part)} to earn or lose points. Answer two things: what the show has that none of these moments cover, and which rung of the ladder below each moment you're asked to price stands on, with how often it comes up. Search the web first: the show's wiki (its earlier seasons too: what the show does, not only this season), its network's pages, and recaps${aired ? ` of this season's ${aired === 1 ? 'first episode' : `first ${aired} episodes`}` : ''}. Then answer with ONE JSON object in the shape at the end. Nothing after the JSON.`,
     '',
     'Five rules:',
     "1. No names and no results, anywhere. People read this before they've watched: never name anyone in the cast, and never say what happened in a particular episode. Describe what can happen, not what happened.",
-    "2. Score by the ladder, nothing else. Every moment stands on one rung, chosen by the rung's test; its points are the rung's, plus its rarity step on earned or above. Judge what the moment is and how often the show produces it, never how a season or a person is going: the same moment stands on the same rung with the same rarity today, tomorrow and next season. A twist the show offers once a season (a mutiny, a coin flip, a one-time offer) takes rarity oneOff and scores 0: it's shown, never scored. A moment that isn't something one person did or had done to them (the tip is revealed, a guest complains, the weather turns) stands on nothing, and its why says so: it says nothing about anyone. When a moment always brings another with it for the same person in the same episode (winning the season means reaching the final; winning immunity means no votes against you at that vote), list the other's id in \"implies\": we price the bigger one so the two together are worth its rung, so never lower a rung for that yourself.",
-    "3. A missing moment is something a recap reliably reports about one person as yes or no, a count or an amount, in the show's own words (\"Got in a fight\", \"Called out an opponent\", \"Eliminated in a purge\"). Never a judgement call (\"funniest moment\"), never something these moments already cover, never something that can't happen without one of them or that describes the same event as one (\"Was accused several times\" beside \"Was accused\"): one thing that happens scores once. Never something that can't happen on this show. Its label is clear on its own: someone who reads only those words knows what happened to that person and whether it was good or bad for them (\"Picked at the meeting\" fails: picked for what? \"Picked to go home at the meeting\" passes). Up to 12, the most telling first. For each, say whether this kind of moment has happened in earlier seasons of the show (anyone who's watched before would expect it) or is new to this season, and the first episode of this season it could happen in under the show's rules.",
+    "2. Score by the ladder, nothing else. Every moment stands on one rung, chosen by the rung's test; its points are the rung's, plus its rarity step on earned or above. Judge what the moment is and how often the show produces it, never how a season or a person is going: the same moment stands on the same rung with the same rarity today, tomorrow and next season. A twist the show offers once a season (a mutiny, a coin flip, a one-time offer) takes rarity oneOff and scores 0: it's shown, never scored. A moment that isn't something one person did or had done to them (the tip is revealed, a guest complains, the weather turns) stands on nothing, and its why says so: it says nothing about anyone. When a moment always brings another with it for the same person in the same episode (winning the season means reaching the final; winning immunity means no votes against you at that vote), list the other's id in \"implies\": we price the bigger one so the two together are worth its rung, so never lower a rung for that yourself. The moments under \"Already priced\" have their points: never answer for those.",
+    "3. A missing moment is something a recap reliably reports about one person as yes or no, a count or an amount, in the show's own words (\"Got in a fight\", \"Called out an opponent\", \"Eliminated in a purge\"). Never a judgement call (\"funniest moment\"), never something these moments already cover, never something that can't happen without one of them or that describes the same event as one (\"Was accused several times\" beside \"Was accused\"): one thing that happens scores once. Every fact about a vote that's listed below (who it sent home, which side they were on, with or against the majority) is there already, in whatever words. Never something that can't happen on this show. Its label is clear on its own: someone who reads only those words knows what happened to that person and whether it was good or bad for them (\"Picked at the meeting\" fails: picked for what? \"Picked to go home at the meeting\" passes). Up to 12, the most telling first. For each, say whether this kind of moment has happened in earlier seasons of the show (anyone who's watched before would expect it) or is new to this season, and the first episode of this season it could happen in under the show's rules.",
     '4. Score a moment by what the rulebook below says it means, never by a guess from its words. If a fan who reads only its words could take them two opposite ways (picked to stay, or picked to go home), score it as the rulebook means it and add "unclear": the two ways, in one short line. Only for a real double meaning: most moments have none.',
     '5. Anything that doesn\'t fit goes in "leftOut", one sentence each, with no names or results either, each with the first episode it concerns.',
     '',
@@ -153,8 +157,14 @@ function buildScoresPrompt({ show, season, airing = false, aired = 0, episodeCou
   if (b.season && b.season.finale && b.season.finale.summary) parts.push(`- The finale: ${b.season.finale.summary}`);
   if (airing) parts.push(`This season is still airing${aired ? `: ${aired}${episodeCount ? ` of ${episodeCount}` : ''} ${aired === 1 ? 'episode has' : 'episodes have'} aired` : ''}. Describe what can happen, as the show has set it up and aired so far.`);
   else if (episodeCount) parts.push(`This season has ${episodeCount} episodes.`);
-  parts.push('', `The moments, each with its id, where it comes from, how it's counted, who answers it, and what it's worth now:`);
-  for (const m of moments) {
+  const priced = moments.filter((m) => standsOn(m, b));
+  const toPrice = moments.filter((m) => !priced.includes(m));
+  if (priced.length) {
+    parts.push('', 'Already priced, the same on every show. Never answer for these, and never add one that says what one of them says:');
+    for (const m of priced) parts.push(`- "${m.id}": ${m.label} · from ${fromWord(m, b)}`);
+  }
+  parts.push('', toPrice.length ? `The moments to price, each with its id, where it comes from, how it's counted, who answers it, and what it's worth now:` : 'There are none to price: "scores" is {}, and only what\'s missing is asked.');
+  for (const m of toPrice) {
     const how = m.ask && m.ask.type === 'integer' && !m.ask.when ? 'each time' : m.ask && m.ask.type === 'number' ? `per ${m.per ? m.per.toLocaleString('en-US') : 'unit'}` : 'once';
     const who = m.auto ? 'known from how the game went' : m.aiFrom ? 'our AI looks it up, the league can say' : m.answeredBy === 'league' ? 'the league says' : 'research';
     parts.push(`- "${m.id}": ${m.label} · from ${fromWord(m, b)} · ${how} · ${who} · now ${pointsWord(m.defaultPoints)}`);
@@ -166,7 +176,7 @@ function buildScoresPrompt({ show, season, airing = false, aired = 0, episodeCou
     'The shape:',
     '{',
     `  "schema": ${SCHEMA_VERSION},`,
-    '  "scores": { for EVERY moment listed above, by its id: { "rung": "<a rung id>", "rarity": "<a rarity id>", "points": only for perUnit, "implies": optional, ["<ids of moments this one always brings with it>"], "unclear": only as rule 4 says, "why": "one short line: which part of the test it meets" } },',
+    '  "scores": { for EVERY moment to price above, by its id, and no other: { "rung": "<a rung id>", "rarity": "<a rarity id>", "points": only for perUnit, "implies": optional, ["<ids of moments this one always brings with it>"], "unclear": only as rule 4 says, "why": "one short line: which part of the test it meets" } },',
     '  "add": [ what\'s missing: {',
     '    "id", "label": "the way a recap would say it",',
     '    "rung": "<a rung id>", "rarity": "<a rarity id>", "points": only for perUnit, "why": "one short line",',
@@ -226,12 +236,13 @@ function namesIn(text, castNames) {
  * The points a rung (or perUnit's own number) gives, with the rarity step on earned or above, or why it can't. A missing
  * or unknown rarity is the common one (a warning, in `note`), never a refusal: the rung is what matters.
  */
-function pointsOf(entry) {
+function pointsOf(entry, counted = null) {
   if (!isObj(entry)) return { problem: 'no rung' };
   const why = typeof entry.why === 'string' ? entry.why.trim().slice(0, 200) : '';
   const rung = rungOf(entry.rung);
   if (rung) {
-    const rarity = rarityOf(entry.rarity);
+    // What the results say of it beats what anybody says, bar a one-off: that's what it is, not how often.
+    const rarity = (rarityOf(entry.rarity)?.zero ? null : rarityOf(counted)) || rarityOf(entry.rarity);
     const note = rarity ? null : entry.rarity === undefined ? 'no rarity given: counted as most episodes' : `"${entry.rarity}" isn't a rarity: counted as most episodes`;
     // A one-off twist is shown, never scored (RARITY oneOff), whatever its rung.
     if (rarity && rarity.zero) return { points: 0, shared: 0, rung: rung.id, rarity: rarity.id, why, note };
@@ -248,28 +259,15 @@ function pointsOf(entry) {
   return { problem: `"${entry.rung}" isn't a rung of the ladder` };
 }
 
-/**
- * What a moment brings with it for the same person in the same episode, from the rulebook's structure:
- *   - a way out meaning winner brings a finalist way out the winner reaches too (winnerToo);
- *   - winning a segment that's played for safety brings zero votes at every vote by the cast that sends someone home and
- *     that the win protects at (the vote it skips, or any when none is named): the winner is there with none against them.
- * A map of moment id -> the ids it brings. Research's `implies` adds to it, never replaces it.
- */
-function chainsOf(blocks) {
-  const b = isObj(blocks) ? blocks : {};
+/** What a moment brings with it for the same person in the same episode, from the rulebook's structure: moment-worth.js alwaysBrings. Research's `implies` adds to it, never replaces it. */
+const chainsOf = alwaysBrings;
+/** The two chains there were before then: the winner is a finalist, and winning safety is no votes at the vote it protects at. */
+function chainsAsWere(b) {
+  const finalists = new Set(list(b.waysOut).filter((w) => w.means === 'finalist').map((w) => w.id));
   const out = new Map();
-  const add = (from, to) => {
-    if (from === to) return;
-    if (!out.has(from)) out.set(from, new Set());
-    out.get(from).add(to);
-  };
-  const ways = list(b.waysOut);
-  const finalists = ways.filter((w) => w.means === 'finalist' && w.winnerToo === true);
-  for (const w of ways) if (w.means === 'winner') for (const f of finalists) add(w.id, f.id);
-  const votes = list(b.segments).filter((v) => v.decidedBy === 'vote' && v.voters === 'cast' && v.onTheLine === 'goingHome');
-  for (const s of list(b.segments)) {
-    if (s.onTheLine !== 'safety' || !winsOf(s)) continue;
-    for (const v of votes) if (!v.skippedBy || v.skippedBy === s.id) add(`${s.id}Won`, `${v.id}ZeroVotes`);
+  for (const [from, to] of alwaysBrings(b)) {
+    const kept = [...to].filter((id) => (finalists.has(id) && list(b.waysOut).some((w) => w.id === from)) || id.endsWith('ZeroVotes'));
+    if (kept.length) out.set(from, new Set(kept));
   }
   return out;
 }
@@ -283,13 +281,15 @@ function visibleAt(firstEpisode, mark) {
 /**
  * What the answer would change: every moment with its points now and after (the rung's, plus rarity), the moments it adds
  * (as custom moments with their points), what it left out and why, and the blocks with all of it applied. A moment the
- * answer didn't score keeps its points (a warning). A split value ({ exclusive, shared }) takes the number for both, as
+ * answer didn't score keeps its points (a warning), but a built one stands where its kind does (standsOn), whatever the
+ * answer says of it. `counts` is how often each really happened (db/rulebooks.js momentCounts), where that's known. `asWas`: priced the
+ * way it was before 2026-12-30 (every rung the answer's own), for telling a price an answer gave from one somebody set (db/prices.js). A split value ({ exclusive, shared }) takes the number for both, as
  * the editor's stepper does. `mark`: where the reader is (their Where I am mark); a new-this-season moment past it, and
  * a "didn't fit" note past it, are held: not in `added`, `leftOut`, `lines`, `changes` or `blocks`, only their ids in
  * `held` (for whoever keeps the answer open; never shown). No mark (0, null, Infinity) holds nothing. `settled`: ids
  * already used or put away, left out of everything. Writes nothing; `problems` are the applied blocks' own.
  */
-function reviewScores(answer, blocks, { castNames = [], mark = null, episodeCount = null, settled = {} } = {}) {
+function reviewScores(answer, blocks, { castNames = [], mark = null, episodeCount = null, settled = {}, counts = null, asWas = false } = {}) {
   const a = isObj(answer) ? answer : {};
   const b = clone(isObj(blocks) ? blocks : {});
   const done = isObj(settled) ? settled : {};
@@ -301,10 +301,13 @@ function reviewScores(answer, blocks, { castNames = [], mark = null, episodeCoun
   const drops = [];
   const moments = momentsFor(b);
   const byId = new Map(moments.map((m) => [m.id, m]));
-  const scores = isObj(a.scores) ? a.scores : {};
+  // What's scored: the answer's word for what was added and for amounts, our own for everything a rulebook's parts build.
+  // (An answer with no scores in it at all answered nothing, so nothing moves.)
+  const ours = new Map(isObj(a.scores) && !asWas ? moments.map((m) => [m.id, standsOn(m, b)]).filter(([, at]) => at) : []);
+  const scores = { ...(isObj(a.scores) ? a.scores : {}), ...Object.fromEntries(ours) };
   const points = isObj(b.points) ? b.points : {};
   // What each moment brings with it: the structure's chains, plus research's `implies` (ids it knows, never itself).
-  const chains = chainsOf(b);
+  const chains = asWas ? chainsAsWere(b) : chainsOf(b);
   for (const [id, entry] of Object.entries(scores)) {
     if (!byId.has(id) || !isObj(entry)) continue;
     for (const other of list(entry.implies)) {
@@ -323,7 +326,7 @@ function reviewScores(answer, blocks, { castNames = [], mark = null, episodeCoun
     if (done[m.id]) continue;
     const entry = scores[m.id];
     if (entry === undefined) continue;
-    const got = pointsOf(entry);
+    const got = pointsOf(entry, rarityCounted(counts, m.id));
     if (!got.problem) scored.set(m.id, got);
   }
   // Outcome pricing: a moment is worth its rung MINUS what it brings along (priced first), so the two together are worth
@@ -357,7 +360,7 @@ function reviewScores(answer, blocks, { castNames = [], mark = null, episodeCoun
       rows.push(same);
       continue;
     }
-    const got = pointsOf(entry);
+    const got = pointsOf(entry, rarityCounted(counts, m.id));
     if (got.problem) {
       warnings.push({ at: `scores.${m.id}`, message: `${m.label}: ${got.problem}, kept at ${pointsWord(m.defaultPoints)}` });
       rows.push(same);
@@ -386,7 +389,9 @@ function reviewScores(answer, blocks, { castNames = [], mark = null, episodeCoun
   const used = new Set([...moments.map((m) => m.id), ...list(b.segments).map((s) => s.id), ...list(b.twists).map((t) => t.id), ...list(b.waysOut).map((w) => w.id)]);
   const customs = list(b.customMoments).filter((m) => !drops.includes(m.id));
   for (const id of drops) delete points[id];
-  const labels = [...moments.map((m) => m.label), ...customs.map((m) => m.label)];
+  // (With what's switched off: that was somebody's call, and one put back in other words would undo it.)
+  const every = momentsFor(b, { includeOff: true, places: false }).filter((m) => !drops.includes(m.id));
+  const labels = every.map((m) => m.label);
   for (const [i, raw] of list(a.add).entries()) {
     const label = isObj(raw) && typeof raw.label === 'string' ? raw.label.trim().slice(0, 120) : '';
     const skip = (why) => skipped.push({ label: label || `Added moment ${i + 1}`, why });
@@ -399,7 +404,7 @@ function reviewScores(answer, blocks, { castNames = [], mark = null, episodeCoun
       skip(`names ${named[0]}`);
       continue;
     }
-    const twin = labels.find((l) => sameThing(l, label));
+    const twin = labels.find((l) => sameThing(l, label)) || builtTwin(b, label, every.filter((m) => !m.custom))?.label;
     if (twin) {
       skip(`the rulebook has it: ${twin}`);
       continue;

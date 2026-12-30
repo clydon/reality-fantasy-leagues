@@ -164,7 +164,7 @@ test("secret roles in a rulebook nobody hand-wrote score votes by role like The 
   ]);
   assert.deepEqual(sorted(ours.map((r) => r.join(": "))), sorted([
     "Ann Example: traitorsCaughtAtRoundTable", "Ann Example: roundTableZeroVotes",
-    "Bo Example: roundTableSurvivedVotes",
+    "Bo Example: traitorsTurnedAtRoundTable", "Bo Example: roundTableSurvivedVotes",
     "Cy Example: out (Banished as a Traitor)",
     "Di Example: role Recruited Traitor", "Di Example: traitorsFooledAtRoundTable", "Di Example: roundTableZeroVotes",
     "Ed Example: out (Banished as a Faithful)",
@@ -181,6 +181,10 @@ test("secret roles in a rulebook nobody hand-wrote score votes by role like The 
   const who = (rows, ev) => rows.filter(([, e]) => e === ev).map(([n]) => n);
   assert.deepEqual(who(ours, "traitorsCaughtAtRoundTable"), who(legacy, "votedOutTraitor"));
   assert.deepEqual(who(ours, "traitorsFooledAtRoundTable"), who(legacy, "traitorVotedOutFaithful"));
+  assert.deepEqual(who(ours, "traitorsTurnedAtRoundTable"), who(legacy, "turnedOnTraitor"));
+  // Following the table to a wrong name: the wrong vote is its own moment, beside the majority one (2026-12-30).
+  const wrong = staged(format, [person("Ann Example", { isTraitor: "no", ...at(0, "Ed Example") }), person("Ed Example", { isTraitor: "no", leftTheGame: "yes", exitMethod: "Banished as a Faithful", ...at(1, "Ann Example") })]);
+  assert.deepEqual(who(wrong, "traitorsWrongAtRoundTable"), ["Ann Example"]);
 
   // Recruitment scores from the role recorded; a league reads the recruit as a Traitor.
   assert.deepEqual(format.impliedEvents({ number: 3, events: [], exiled: [], roles: [{ castawayId: "d", role: "Recruited Traitor" }] }, {}), [{ type: "traitorsRecruited", castawayId: "d" }]);

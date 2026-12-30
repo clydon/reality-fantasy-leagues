@@ -11,6 +11,7 @@ import { listingsFor } from "@/lib/server/listings";
 import { airHoursNextAt, runDueAirHour } from "@/lib/server/air-hour-ask";
 import { listingsDue, refreshListings } from "@/lib/server/tv-listings";
 import { advanceAllAuto } from "@/lib/server/keep-up";
+import { followPrices } from "@/lib/server/follow-prices";
 import { followCorrections } from "@/lib/server/season-decisions";
 import { notifyResearched } from "@/lib/server/push-events";
 import { fillsNextAt, runDueFill, tellAllReady } from "@/lib/server/season-fill";
@@ -145,6 +146,8 @@ export const POST = apiRoute(async (req) => {
   if (!bot) void lookAtDoor();
   // Results a release put right: every game on those seasons counted again, before anything's asked.
   await followCorrections().catch((e) => console.error("[follow] corrections:", e));
+  // And what moments are worth, where a release changed how that's worked out.
+  await followPrices().catch((e) => console.error("[follow] prices:", e));
   const may = await mayAskNow(nowFrom(req), bot);
   const all = !may.till;
   // Nothing left at all: nothing's asked, so nothing's refused and counted as a try. What a call does besides asking goes on.

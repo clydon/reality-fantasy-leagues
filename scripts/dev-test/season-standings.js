@@ -1,10 +1,10 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other scripts here */
 // What a correction to a season's results does to its games: every game's table at one episode, before and after the games follow it. Written for a
-// migration that corrects results (0556), good for the next: run the migration on a local copy first, then this.
+// migration that corrects results (0556) or prices (0557), good for the next: run the migration on a local copy first, then this.
 //
 //   node scripts/dev-test/season-standings.js --db=<restore_ or zt_ copy> --season=<season id> --through=<episode> [--follow] [--seat=<name>]
 //
-// --follow counts every game on the season again (server/season-decisions.ts followCorrections) between the two tables; it writes to the copy. Without it,
+// --follow counts every game on the season again (server/season-decisions.ts followCorrections; server/follow-prices.ts) between the two tables; it writes to the copy. Without it,
 // one table. A local copy only. Prints what the copy has, people's names included: for this machine, never committed.
 require("dotenv").config({ path: ".env.local", quiet: true });
 const path = require("path");
@@ -18,6 +18,7 @@ const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, ".
 const { pool } = jiti("../../src/lib/server/db.ts");
 const { standingAt } = jiti("../../src/lib/server/hub-standing.ts");
 const { followCorrections } = jiti("../../src/lib/server/season-decisions.ts");
+const { followPrices } = jiti("../../src/lib/server/follow-prices.ts");
 const { seasonSchedules } = jiti("../../src/lib/server/schedule.ts");
 
 async function tables() {
@@ -41,7 +42,10 @@ async function tables() {
 const say = (s) => (s.error ? `couldn't: ${s.error}` : (s.rows ?? s.table ?? []).map((r) => `${r.place ?? r.rank}. ${r.name} ${r.total ?? r.points ?? ""}`).join("  ") || JSON.stringify(s).slice(0, 300));
 (async () => {
   const before = await tables();
-  if (args.includes("--follow")) await followCorrections();
+  if (args.includes("--follow")) {
+    await followCorrections();
+    console.log("prices:", JSON.stringify(await followPrices(600_000)));
+  }
   const after = args.includes("--follow") ? await tables() : null;
   for (const [name, s] of before) {
     console.log(`${name}\n  ${after ? "before " : ""}${say(s)}`);

@@ -164,9 +164,9 @@ test("votes, picks and what's on the line", () => {
 test("twists, ways out and the finale build theirs", () => {
   const traitors = momentsFor(BUILT_IN_BLOCKS.traitors.blocks);
   const role = traitors.filter((m) => m.from.twist === "traitors");
-  assert.deepEqual(ids(role), ["traitorsCaughtAtRoundTable", "traitorsFooledAtRoundTable", "traitorsRecruited", "traitorsTurnedDown"]);
+  assert.deepEqual(ids(role), ["traitorsCaughtAtRoundTable", "traitorsFooledAtRoundTable", "traitorsWrongAtRoundTable", "traitorsTurnedAtRoundTable", "traitorsRecruited", "traitorsTurnedDown"]);
   assert.equal(role[0].label, "As a Faithful, voted out a Traitor at Round Table");
-  assert.ok(role[0].auto && role[2].auto && role[3].ask, "votes and the recruitment are known; turning it down is asked");
+  assert.ok(role[0].auto && role[4].auto && role[5].ask, "votes and the recruitment are known; turning it down is asked");
 
   const adv = (does, lasts = "oneUse") => ids(momentsFor({ ...withSegment({ decidedBy: "nobody" }), twists: [{ id: "t", type: "advantage", name: "Idols", oneIsCalled: "an idol", gotBy: "found", does, lasts }] }).filter((m) => m.from.twist));
   assert.deepEqual(adv([]), ["tGot", "tPlayed"]);

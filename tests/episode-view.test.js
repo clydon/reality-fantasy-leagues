@@ -141,7 +141,7 @@ test("the Traitors (BACKLOG 118): nothing that tells a still-in player's secret 
   const label = (id) => S.formatOf(state).events.find((e) => e.id === id).label;
   const r = revealIn(ref("active-roster"), state, me, CURSOR, userOf);
   const mine = r.lineup.starters.find((s) => s.name === stillIn.name);
-  assert.ok(!mine.why.includes(label("turnedOnTraitor")), `the why never says it: ${mine.why}`);
+  assert.ok(!/voted out (a fellow|another) Traitor/.test(mine.why), `the why never says it: ${mine.why}`);
   assert.ok(mine.why.includes(label("missionStandout")), "what isn't secret is still said");
   // The episode's top scorers count them without it.
   const scorer = episodesSeen(ref("active-roster"), state, me, CURSOR).find((e) => e.number === CURSOR).scorers.find((s) => s.name === stillIn.name);
@@ -151,5 +151,6 @@ test("the Traitors (BACKLOG 118): nothing that tells a still-in player's secret 
   stillIn.status = "eliminated";
   stillIn.exitEpisodeId = five.id;
   const told = revealIn(ref("active-roster"), state, me, CURSOR, userOf).lineup.starters.find((s) => s.name === stillIn.name);
-  assert.ok(told.why.includes(label("turnedOnTraitor")), "told once they've left");
+  // (In the rulebook's words for it, where the show's own list says "a fellow Traitor".)
+  assert.match(told.why, /As a Traitor, voted out another Traitor at Round Table/, "told once they've left");
 });

@@ -193,6 +193,10 @@ function twistMoments(t, blocks) {
       for (const s of list(blocks.segments).filter((x) => x.decidedBy === 'vote' && x.voters === 'cast' && x.onTheLine === 'goingHome')) {
         make(`CaughtAt${up(s.id)}`, `As a ${other}, voted out a ${secret} at ${s.name}`, 3);
         make(`FooledAt${up(s.id)}`, `As a ${secret}, voted out a ${other} at ${s.name}`, 1);
+        // The same vote where it was one of their own (the user, 2026-12-30: every different fact is tracked, then judged): the hunters getting it wrong costs a
+        // little, so following the crowd to a wrong vote comes to nothing beside "Voted with the majority"; the secret side voting one of theirs out is worth nothing.
+        make(`WrongAt${up(s.id)}`, `As a ${other}, voted out another ${other} at ${s.name}`, -0.5);
+        make(`TurnedAt${up(s.id)}`, `As a ${secret}, voted out another ${secret} at ${s.name}`, 0);
       }
     }
     if (secret && t.canSwitch === 'recruited') {
@@ -412,6 +416,8 @@ function shortOf(m, blocks) {
     const [secret, other] = list(t && t.roles);
     if (/^CaughtAt/.test(suffix) && secret) return `Caught ${lc(secret)}`;
     if (/^FooledAt/.test(suffix) && other) return `Fooled ${lc(other)}`;
+    if (/^WrongAt/.test(suffix)) return 'Wrong vote';
+    if (/^TurnedAt/.test(suffix) && secret) return `Voted out own ${lc(secret)}`.length <= 24 ? `Voted out own ${lc(secret)}` : 'Voted out their own';
     return TWIST_SHORT[suffix] || firstWords(m.label);
   }
   if (from.finale) return m.id === 'finaleJuryVote' ? 'Jury votes' : m.id === 'finaleNoJuryVotes' ? 'No jury votes' : firstWords(m.label);

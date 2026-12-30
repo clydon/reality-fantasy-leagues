@@ -173,6 +173,22 @@ for (const format of FORMATS) {
   });
 }
 
+test("a comma after the last thing in a list or an object is forgiven, and one inside somebody's words is theirs", () => {
+  const { withoutTrailingCommas } = require("../src/lib/game/formats/json-mend.js");
+  const format = FORMATS[0];
+  const words = 'He said "no, }" twice,] and, } left';
+  const whole = R.pasteSkeleton(ctxFor(format), []);
+  const answer = typeof whole === "string" ? JSON.parse(R.extractJsonObject(whole)) : whole;
+  answer.summary = words;
+  // The shape a chat sends: a comma, then the bracket on the next line, one inside another.
+  const bent = JSON.stringify(answer, null, 1).replace(/([\]"\w])\n(\s*)([}\]])/g, "$1,\n$2$3");
+  assert.throws(() => JSON.parse(bent));
+  assert.deepEqual(JSON.parse(R.extractJsonObject(`Here it is:\n${bent}\nDone.`)), answer);
+  assert.equal(JSON.parse(withoutTrailingCommas('{"a": "x,}", "b": [1, 2, ], }')).a, "x,}");
+  assert.equal(withoutTrailingCommas('{"a": "\\",]", "b": 1}'), '{"a": "\\",]", "b": 1}', "a quote inside a string doesn't end it");
+  assert.throws(() => JSON.parse(withoutTrailingCommas('{"a": 1,, }')), "nothing else is mended");
+});
+
 test("a paste with no JSON in it is a clear error, not a charge", () => {
   assert.throws(() => R.extractJsonObject("I couldn't find anything about that episode."), /no JSON in what was pasted/);
   assert.throws(() => parse(FORMATS[0], [], "{ this is not json }"), /valid JSON/);

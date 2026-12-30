@@ -446,7 +446,9 @@ function compileRulebook(blocks, { aliases = {}, id, reader, base, phaseStarts =
     for (const s of segs.filter((x) => x.decidedBy === 'vote' && x.voters === 'cast' && x.onTheLine === 'goingHome')) {
       const caught = voteMoments.find((m) => m.id === `${secret.id}CaughtAt${up(s.id)}`);
       const fooled = voteMoments.find((m) => m.id === `${secret.id}FooledAt${up(s.id)}`);
-      if (!caught && !fooled) continue;
+      const wrong = voteMoments.find((m) => m.id === `${secret.id}WrongAt${up(s.id)}`);
+      const turned = voteMoments.find((m) => m.id === `${secret.id}TurnedAt${up(s.id)}`);
+      if (!caught && !fooled && !wrong && !turned) continue;
       if (!fieldKeys.has(qk(isKey))) {
         warnings.push(`${s.name}: votes by role need the ${secretRole} questions, which this rulebook's base doesn't ask`);
         continue;
@@ -461,6 +463,7 @@ function compileRulebook(blocks, { aliases = {}, id, reader, base, phaseStarts =
         gated({
           builtIn: 'voteByRole', votes: qk(`${s.id}VotedFor`), exitMethod, isRole, notRole,
           ...(caught ? { otherOnRole: ev(caught.id) } : {}), ...(fooled ? { roleOnOther: ev(fooled.id) } : {}),
+          ...(wrong ? { otherOnOther: ev(wrong.id) } : {}), ...(turned ? { roleOnRole: ev(turned.id) } : {}),
         }, { from: { segment: s.id } });
       }
     }
