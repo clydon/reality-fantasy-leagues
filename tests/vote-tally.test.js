@@ -66,12 +66,20 @@ test("said nothing: a tally that adds up, one vote counting twice, a ballot nobo
   }
 });
 
-test("an advantage for nearly everybody at once is said, and kept", () => {
+test("an advantage for nearly everybody at once is held back unless they each got one", () => {
   const { oneForAll } = require("../src/lib/game/formats/for-all.js");
   const bells = { data: { research: { holdings: [{ name: "Bells", twist: "bells", oneIsCalled: "a bell" }] } } };
-  const cast = (n, of) => ({ castaways: Array.from({ length: of }, (_, i) => ({ name: `P${i}`, bellsGot: i < n ? "yes" : "no" })) });
-  const all = cast(7, 9);
-  assert.match(oneForAll(all, bells)[0], /^7 of 9 people are given a bell at once/);
-  assert.equal(all.castaways.filter((c) => c.bellsGot === "yes").length, 7);
-  for (const [n, of] of [[8, 18], [3, 3], [2, 7]]) assert.deepEqual(oneForAll(cast(n, of), bells), []);
+  const cast = (n, of, forEverybody) => ({ castaways: Array.from({ length: of }, (_, i) => ({ name: `P${i}`, bellsGot: i < n ? "yes" : "no" })), holdings: { forEverybody, changes: [{ who: "P0", name: "Bells", how: "won" }, { who: "P0", name: "Bells", how: "played" }], atEnd: [{ holder: "P0", name: "Bells" }] } });
+  const got = (p) => p.castaways.filter((c) => c.bellsGot === "yes").length;
+  for (const [how, why] of [["yes", /one thing for everybody/], ["unknown", /isn't said/]]) {
+    const p = cast(7, 9, how);
+    assert.match(oneForAll(p, bells)[0], why);
+    assert.deepEqual([got(p), p.castaways[8].bellsGot, p.holdings.changes.map((c) => c.how), p.holdings.atEnd], [0, "no", ["played"], []]);
+  }
+  // Each really was handed one, or it's a few people's: taken in.
+  for (const [n, of, how] of [[9, 9, "no"], [8, 18, "unknown"], [3, 3, "unknown"], [2, 7, "yes"]]) {
+    const p = cast(n, of, how);
+    assert.deepEqual(oneForAll(p, bells), []);
+    assert.equal(got(p), n);
+  }
 });
