@@ -17,9 +17,10 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = release 5.63, fbe5e8396, December 30, 2026, 12:36 PM ET)
+## Live (production = release 5.64, 12f5aa81b, December 30, 2026, 2:19 PM ET)
 
 Newest first. The plan or archive section named holds the detail.
+- **What moments are worth: live since 5.64, December 30** (`src/lib/game/formats/moment-worth.js`, `src/lib/server/follow-prices.ts`, `db/prices.js`). Our own moments have set prices and an AI prices only what it adds; rarity is counted from results; points go by the person's own side where roles are secret; what always comes together is priced as one. The user's rule: every different fact kept, the same fact never twice, then judge the points. What's left: BACKLOG 1168.
 - **Votes that can't be true aren't taken in, and one thing that happens scores once: live since 5.62, December 30** (`src/lib/game/formats/votes.js`, `for-all.js`, `rulebook-research.js`; `scripts/dev-test/vote-checks.js`, `moment-pairs.js`, `season-standings.js`). The Traitors Australia 3 put right by 0556. Score it offers a show's exits by its own names, and asks which where there are several.
   - *One thing that kept everybody safe* (5.63): the episode ask says whether it was one for all or one each, and it's held back as unknown unless each got one. Right on ChatGPT three times out of three.
 - **"Play live" at the top of Games, and the front page tidied: live since 5.61, December 28** (`src/new/play/play-live.tsx`, `src/lib/server/playing-now.ts`, `src/lib/lobbies.ts`). One line, how many real people are playing now, which opens the front page; then a sideways row of open lobbies. On the front page: each show's name and season under its picture, tonight's time on it (red LIVE while it's on), the two teams on Live calls. The user: "We just need a how many people are playing (and it links to the homepage), then scrolling tiles to open lobbies?"
