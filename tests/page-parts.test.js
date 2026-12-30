@@ -149,7 +149,9 @@ test("how it was won, one line: the game's own terms, since when they led, whose
 });
 
 // Release 2's rule on a game's own sheets (episode-view.ts telling), on the page's goals too: The Traitors' murders and offers.
-test("a goal that tells a still-in castaway's secret role names nobody till they've left; what it paid is a line of its own", () => {
+test("a goal that tells a still-in castaway's secret role, where viewers guess at it, names nobody till they've left; what it paid is a line of its own", () => {
+  const { whileGuessed } = require("./fixtures/viewers-guess.js");
+  const engines = [S, jiti("../src/lib/game/state-logic.js")].filter((e, i, all) => all.indexOf(e) === i);
   const { goalsOf } = jiti("../src/lib/game/slide-rows.ts");
   const moment = (id, label) => ({ id, label, defaultPoints: 1, answeredBy: "research" });
   const ctx = { ...CTX, moments: [moment("onMurderShortlist", "On the murder shortlist"), moment("shieldWon", "Won a shield")], roles: ["Traitor", "Faithful"], phases: [] };
@@ -170,12 +172,14 @@ test("a goal that tells a still-in castaway's secret role names nobody till they
   S.addScoringEvent(s, ep(1).id, "shieldWon", id(1));
   S.addElimination(s, ep(1).id, id(5), "Banished");
   const worth = Object.fromEntries(S.ActiveRosterLogic.cardAt(s, 1).map((g) => [g.id, g.worth]));
-  const rows = () => goalsOf(s, ep(1), "ann").map((r) => [r.label, r.hit.map((c) => c.name), r.also, r.points]);
+  const said = () => goalsOf(s, ep(1), "ann").map((r) => [r.label, r.hit.map((c) => c.name), r.also, r.points]);
+  const rows = () => whileGuessed(engines, said);
+  assert.ok(said().some((r) => r[1].includes("C0 Vale")), "the Traitors: viewers know who they are, so it's said");
   const still = rows();
   assert.deepEqual(still.slice(0, 2).map((r) => r.slice(1)), [[["C1 Vale"], [], worth.shieldWon], [[], [], worth.onMurderShortlist]]);
   assert.equal(still[1][0], "Told once they've left");
   assert.equal(still.length, 2, "and the goal is never among the ones nobody hit");
-  const season = pageSeasonOf(s, "ann").goals.season;
+  const season = whileGuessed(engines, () => pageSeasonOf(s, "ann").goals.season);
   assert.deepEqual(season.map((g) => [g.happened, g.seats]), [[1, { ann: 1, bo: 0 }]]);
   // They leave: told, as it was all along.
   S.addElimination(s, ep(2).id, id(0), "Banished");

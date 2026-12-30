@@ -162,7 +162,7 @@ test("a receipt by hand: the captain's own line, then what being captain added",
   assert.equal(cap.total, own * 2);
 });
 
-test("a secret role (the Traitors): who did what would tell it isn't said while they're in, and its points are, under no name", () => {
+test("a secret role viewers guess at: who did what would tell it isn't said while they're in, and its points are, under no name", () => {
   const D = require("../src/lib/game/state-logic.js");
   const data = {
     id: "test", showId: "traitors", showName: "Test", seasonName: "Test", episodeCount: 12, players: ["ann", "bo"].map((key) => ({ key, name: key, color: "#000" })),
@@ -181,7 +181,10 @@ test("a secret role (the Traitors): who did what would tell it isn't said while 
     const page = scoringPage(state, ann, pointGroups(book.blocks, { compiled: f.data, aliases: book.aliases, points: state.settings.eventPoints, ownership: state.settings.ownershipMode, seen: Infinity }), book);
     return { did: (id) => page.moments.find((m) => m.id === id).did.some(([, ids]) => ids.includes(who.id)), mine: page.receipts.find((r) => r.ep === 5).people.find((p) => p.id === who.id) };
   };
-  const held = look(s);
+  const engines = [D, jiti("../src/lib/game/state-logic.js")].filter((e, i, all) => all.indexOf(e) === i);
+  assert.equal(look(s).did("turnedOnTraitor"), true, "the Traitors: viewers know who they are, so it's said");
+  const { whileGuessed } = require("./fixtures/viewers-guess.js");
+  const held = whileGuessed(engines, () => look(s));
   assert.equal(held.did("turnedOnTraitor"), false, "not in who's done it");
   assert.equal(held.did("missionStandout"), true, "what isn't secret is");
   assert.ok(!held.mine.lines.some((l) => l.id === "turnedOnTraitor"));
@@ -189,7 +192,7 @@ test("a secret role (the Traitors): who did what would tell it isn't said while 
   assert.equal(sum(held.mine.lines.map((l) => l.points)), held.mine.total, "and the lines still come to the number");
   who.status = "eliminated";
   who.exitEpisodeId = five.id;
-  const told = look(s);
+  const told = whileGuessed(engines, () => look(s));
   assert.ok(told.did("turnedOnTraitor") && told.mine.lines.some((l) => l.id === "turnedOnTraitor"), "told once they've left");
 });
 
