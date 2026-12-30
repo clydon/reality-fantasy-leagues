@@ -1243,6 +1243,8 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **December 30 9:52 AM ET, on the user's yes (`c79e52b4a`, branch `release-562-traitors`, migration 0556; the Worker unchanged): release 5.62, The Traitors Australia 3's results put right, and votes that can't be true no longer taken in.** 6,105 of 6,114 tests, five skipped, four failed: three put right (a table not on the backup's list, two kept shapes with new optional fields), the fourth passes alone; those files again, 37 of 37. Not run: the couch's real games on a copy, since no other season's results are touched.
+  - **0556** changes one season's accepted results, found by its listing, and is safe to run twice. It leaves the season in `seasons_to_follow`; its games are counted again at the bot clock's next call (at least every six hours), with no notice to anybody. To see it's done: that table is empty, and each game's History has a line.
 - **December 28 7:02 PM ET, on the user's word ("Wrap up and push when you can"; `2933178fe`, branch `release-564`, migration 0555; the Worker unchanged): release 5.61, a quick way into the lobbies for whoever's signed in, and the front page tidied.** 6,094 of 6,100 tests, five skipped; the one that failed is the known one that only fails when all run at once. Not run on it: the couch's real games on a copy, since nothing that scores changed.
   - **0555 changes one word in one row:** the Traitors made in Australia is "The Traitors Australia". It goes by the country in its listing, and is safe to run twice.
   - **The cards made before it's live** wait as long as they need again: 70 s, none failed. The front page answered in 2.5 s as it came up and in 0.1 s ten minutes later.
