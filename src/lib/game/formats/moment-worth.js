@@ -90,6 +90,8 @@ function standsOn(m, blocks) {
     if (way.cause === 'medical') return at('nothing');
     // Let go by whoever runs the place is how people leave a show nobody wins; on a competition it's for something they did.
     if (way.cause === 'removed' && blocks.kind === 'series') return at('out');
+    // An answer's nearest cause for being beaten at something that has no part of its own here ("Lost the Death Match"): beaten is beaten.
+    if (way.cause === 'removed' && /\b(lost|loses|eliminated|beaten|defeated|cut)\b/i.test(way.name || '')) return at('out');
     return at('ownFault');
   }
   if (m.id === 'finaleJuryVote') return at('along');

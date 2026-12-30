@@ -379,6 +379,16 @@ test("a vote's sides and its majority are two facts: both pay, a wrong vote with
   assert.ok(!sv.some((x) => /WrongAt|TurnedAt/.test(x.id)));
 });
 
+test("how somebody left is worth what it was: beaten, their own doing, or neither", () => {
+  const { standsOn } = require("../src/lib/game/formats/moment-worth.js");
+  const rungOf = (way, kind = "competition") => standsOn({ id: "w", from: { wayOut: "w" } }, { kind, waysOut: [{ id: "w", means: "out", ...way }] }).rung;
+  assert.equal(rungOf({ name: "Voted out", cause: { segment: "council" } }), "out");
+  assert.equal(rungOf({ name: "Lost the final duel", cause: "removed" }), "out", "beaten, whatever cause an answer found for it");
+  assert.deepEqual([rungOf({ name: "Disqualified", cause: "removed" }), rungOf({ name: "Quit", cause: "ownChoice" })], ["ownFault", "ownFault"]);
+  assert.equal(rungOf({ name: "Dismissed", cause: "removed" }, "series"), "out", "being let go is how people leave a show nobody wins");
+  assert.equal(rungOf({ name: "Medically removed", cause: "medical" }), "nothing");
+});
+
 test("what always comes together is worth the bigger one's rung: saved from a secret group's choice, and what a played advantage did", () => {
   const { alwaysBrings } = require("../src/lib/game/formats/moment-worth.js");
   const t = S.reviewScores({ scores: {} }, BUILT_IN_BLOCKS.traitors.blocks).rows;
