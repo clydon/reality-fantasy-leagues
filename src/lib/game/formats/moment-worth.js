@@ -31,6 +31,10 @@ function mainContest(blocks) {
   return all.find(winsOf) || all.find((s) => s.decides === 'fullOrder') || null;
 }
 
+/** The contest every episode has, whoever plays it: the main one, else the first with a winner that nobody goes home by, a team's only one included. Null where it's a hunt. */
+const weeksOwn = (blocks) =>
+  mainContest(blocks) || (hunts(blocks) ? null : list(blocks.segments).find((s) => s && winsOf(s) && s.decidedBy !== 'headToHead' && s.onTheLine !== 'goingHome' && s.often === 'everyEpisode' && s.phase !== 'finale') || null);
+
 /** One moment for a group's win and for somebody's own, later in the season: whoever's in the group has it. */
 const together = (seg, blocks) => hasGroupWin(seg, blocks) && seg.groupWin === 'won';
 
@@ -62,7 +66,7 @@ function standsOn(m, blocks) {
       // Won for points that score by themselves: a little on top.
       if (seg.onTheLine === 'points') return at('edge');
       // Won together, by a group or a team drawn for it: most of the field can have it, so it's under a win alone; the week's own contest is still worth earning.
-      if (seg.takesPart === 'drawn' || together(seg, blocks)) return at(seg.onTheLine === 'safety' || mainContest(blocks) === seg ? 'earned' : 'edge');
+      if (seg.takesPart === 'drawn' || together(seg, blocks)) return at(seg.onTheLine === 'safety' || weeksOwn(blocks) === seg ? 'earned' : 'edge');
       if (seg.onTheLine === 'safety' || mainContest(blocks) === seg) return at('wonAlone');
       return at(seg.takesPart === 'everyone' && hunts(blocks) ? 'edge' : 'earned');
     }

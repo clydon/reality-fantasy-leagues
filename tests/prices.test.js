@@ -100,3 +100,14 @@ test("winning the week's own contest is never worth nothing, however a group's w
     }
   }
 });
+
+test("a contest only teams play, every episode, is worth earning for whoever's in the team that wins it", () => {
+  const b = JSON.parse(JSON.stringify(BUILT_IN_BLOCKS.challenge.blocks));
+  delete b.points;
+  const daily = b.segments.find((s) => s.decidedBy === "result" && s.often === "everyEpisode");
+  Object.assign(daily, { takesPart: "groups", groupWin: "won", onTheLine: "nothing" });
+  for (const s of b.segments) delete s.momentsOff;
+  if (!b.cast.groups) b.cast.groups = { type: "teams", singular: "team", change: "never" };
+  const p = momentsFor(P.repriced(b, [], {}).blocks).find((m) => m.id === `${daily.id}Won`).defaultPoints;
+  assert.equal(typeof p === "object" ? p.exclusive : p, 2);
+});
