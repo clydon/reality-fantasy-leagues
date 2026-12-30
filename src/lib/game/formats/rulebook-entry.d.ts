@@ -1,5 +1,5 @@
 // Types for formats/rulebook-entry.js: Score it's answer types from a rulebook's blocks (docs/PLAN-casual-backend.md 2.8g).
-import type { RulebookBlocks } from "./rulebook-schema";
+import type { Happens, RulebookBlocks } from "./rulebook-schema";
 
 export type EntryType = "lands" | "tally" | "tallyWho" | "one" | "any" | "exactly" | "count" | "amount" | "votes" | "faceOff" | "order" | "group" | "save" | "member" | "whom";
 export type WhoRule = { wonAt: string } | { groupWonAt: string } | { named: string[] } | "self";
@@ -21,6 +21,10 @@ export interface Entry {
   orOne?: boolean;
   records?: string[];
   wayOut?: string[];
+  /** The show's own word for going home by this vote, where it isn't "Voted out": "Banished", and the thing itself, "Banishment". */
+  out?: { word: string; noun: string };
+  /** How often it comes up on the show, where its rulebook says. */
+  happens?: Happens;
   replacement?: Who & { picker?: { wonAt: string } };
   whom?: Who;
 }

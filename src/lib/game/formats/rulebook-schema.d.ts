@@ -63,11 +63,16 @@ export interface RulebookSegment {
   cuts?: number;
 }
 
+/** How often a moment or a way out comes up on the show (rulebook-schema.js OPT.happens). Never a word on what's coming in a given episode. */
+export type Happens = "everyEpisode" | "someEpisodes" | "onceASeason";
+
 export interface RulebookWayOut {
   id: string;
   name: string;
   means: "out" | "finalist" | "winner" | "ending" | "outForOne";
   cause?: { segment: string } | "ownChoice" | "medical" | "removed" | "story";
+  /** How often anybody goes this way, by the show's own habit. */
+  happens?: Happens;
   /** For a finalist way out: the winner reached the end too, so it scores for them as well. */
   winnerToo?: boolean;
 }
@@ -116,6 +121,8 @@ export interface RulebookCustomMoment {
   reliability?: "reliable" | "usually" | "patchy";
   /** During a segment someone wins: whoever won it, alone or in the winning group, can't have it. */
   exceptWinners?: boolean;
+  /** How often it comes up, by the show's own habit. */
+  happens?: Happens;
   /** Its name in two or three words, a stats column's head (research writes it; docs/PLAN-player-stats.md 1.4). */
   short?: string;
   /** G1 part 4, a season's added moment (formats/added-moments.js): the first episode research asks it about (yes or no, research's). */

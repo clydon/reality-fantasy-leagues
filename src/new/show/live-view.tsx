@@ -7,6 +7,7 @@ import type { Landing } from "@/lib/game/score-stages";
 import type { Entry } from "@/lib/game/formats/rulebook-entry.js";
 import { runtimeText } from "@/lib/game/watch-along";
 import type { CoveredRead, LiveSeen, ScoreAdd, ScoreIt } from "../data";
+import { Btn } from "../ui/parts";
 import { Avatar } from "../ui/bars";
 import { FitFirst, FitName } from "../ui/fit-line";
 import { Sheet } from "../ui/sheet";
@@ -57,6 +58,9 @@ export function groupOf(sc: ScoreIt, r: Pick<NonNullable<LiveSeen["result"]>, "g
 /** A group's win as the couch's says it, research's included (research names each of its people: "Toka won", not four names). */
 const groupWin = (r: NonNullable<LiveSeen["result"]>, sc: ScoreIt) => r.group ?? (entriesOf(sc).get(r.entry)?.entry.type === "group" ? groupOf(sc, r) : null);
 
+/** A way out in the middle of a line: "voted out", "banished as a Traitor" (what they were keeps its capital). */
+const wentAs = (way: string) => way.replace(/^(.*?)(?= as an? |$)/i, (w) => w.toLowerCase());
+
 export function whatOf(r: NonNullable<LiveSeen["result"]>, sc: ScoreIt): { who: string; what: string } {
   const found = entriesOf(sc).get(r.entry);
   const seg = found?.seg ? shortSeg(found.seg.name) : "";
@@ -64,7 +68,7 @@ export function whatOf(r: NonNullable<LiveSeen["result"]>, sc: ScoreIt): { who: 
   const firsts = r.people.map((n) => firstOf(sc, n));
   const names = firsts.join(", ");
   // Who went home: nobody (W4's Nobody went home), one, or two at one vote ("Kristin and Jelly voted out").
-  if (r.kind === "elimination") return { who: firsts.length ? `${firsts.length > 1 ? `${firsts.slice(0, -1).join(", ")} and ${firsts[firsts.length - 1]}` : names} ${(r.method ?? "out").toLowerCase()}` : "Nobody went home", what: seg || "Left the game" };
+  if (r.kind === "elimination") return { who: firsts.length ? `${firsts.length > 1 ? `${firsts.slice(0, -1).join(", ")} and ${firsts[firsts.length - 1]}` : names} ${wentAs(r.method ?? "out")}` : "Nobody went home", what: seg || "Left the game" };
   const g = groupWin(r, sc);
   if (g) return { who: `${g} won`, what: seg || label };
   if (r.votes != null) return { who: `${names} got ${r.votes} ${r.votes === 1 ? "vote" : "votes"}`, what: seg };
@@ -367,7 +371,7 @@ export function whoCan(sc: ScoreIt, who: Entry["who"], results: LiveSeen[], self
 type Step =
   | { k: "what"; seg: string | null; who: string | null }
   | { k: "pick"; key: string; moment: string; place: number }
-  | { k: "out"; key: string }
+  | { k: "out"; key: string; who?: string }
   | { k: "whom"; key: string; by: string | null }
   | { k: "member"; key: string; team: string | null }
   | { k: "amount"; key: string; person: string | null };
@@ -627,8 +631,19 @@ export function ScoreItSheet({ sc, open, results, onClose, act, top }: { sc: Sco
       const theirs = list.find((r) => !r.mine);
       title = "Who's out?";
       sub = theirs ? `${theirs.names[0]} put in ${firstOf(sc, theirs.result!.people[0])} at ${runtimeText(theirs.at)}` : segName;
-      body = grid(withAnswers([...(most ? [most] : []), ...names.filter((n) => n !== most)], list), async (n) => { await one(e.key, "", { out: true, people: [n] }, list.find((r) => r.mine && r.result!.people.includes(n)), mine); close(); }, (n) => markFor(list, n), (n) => (voted[n] ? String(voted[n]) : null));
+      body = grid(withAnswers([...(most ? [most] : []), ...names.filter((n) => n !== most)], list), async (n) => {
+        const had = list.find((r) => r.mine && r.result!.people.includes(n));
+        // Which way, where the vote has several: asked next.
+        if (!had && (e.wayOut?.length ?? 0) > 1) return setTrail((t) => [...t.slice(0, -1), { ...step, who: n }]);
+        await one(e.key, "", { out: true, people: [n] }, had, mine);
+        close();
+      }, (n) => markFor(list, n), (n) => (voted[n] ? String(voted[n]) : null));
       foot = friendFoot;
+      if (step.who) {
+        const who = step.who;
+        title = `${firstOf(sc, who)}: which was it?`;
+        body = <div data-out-ways className="flex flex-col gap-2">{(e.wayOut ?? []).map((w) => <Btn key={w} wide data-way={w} action={async () => { await one(e.key, "", { out: true, way: w, people: [who] }, undefined, mine); close(); }}>{sc.labels[w] ?? w}</Btn>)}</div>;
+      }
     } else if (step.k === "whom") {
       const list = tonight(e.key);
       if (!step.by) {

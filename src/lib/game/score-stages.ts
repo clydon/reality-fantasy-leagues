@@ -38,11 +38,11 @@ const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
 /**
  * A stage's name as a person says it: the segment's less its "challenge" or "ceremony" ("Reward", "Immunity"), and a vote that sends
- * someone home "Vote out" unless the show's own name already says vote ("Eviction Vote").
+ * someone home by the show's own word for it ("Banishment"), or "Vote out", unless its name already says vote ("Eviction Vote").
  */
 export function stageName(seg: Pick<Segment, "name" | "entries">): string {
-  const sendsHome = seg.entries.some((e) => e.type === "votes" && e.wayOut?.length);
-  if (sendsHome && !/\bvot/i.test(seg.name)) return "Vote out";
+  const sendsHome = seg.entries.find((e) => e.type === "votes" && e.wayOut?.length);
+  if (sendsHome && !/\bvot/i.test(seg.name)) return sendsHome.out?.noun ?? "Vote out";
   return cap(seg.name.replace(/\s+(challenge|competition|ceremony)$/i, ""));
 }
 
@@ -156,7 +156,10 @@ export function addOrFix(stage: Pick<Stage, "id" | "name" | "outcome">, results:
 export function otherMoments(src: StageSource, stages: Stage[], waysOut: Set<string>): Entry[] {
   const any = src.shapes.anyTime.filter((e) => e.type !== "member");
   const exits = any.filter((e) => waysOut.has(e.key));
-  return [...any.filter((e) => !waysOut.has(e.key)), ...stages.flatMap((s) => s.extras.filter((e) => ["any", "one", "count", "lands", "tally", "tallyWho"].includes(e.type))), ...exits];
+  const rest = [...any.filter((e) => !waysOut.has(e.key)), ...stages.flatMap((s) => s.extras.filter((e) => ["any", "one", "count", "lands", "tally", "tallyWho"].includes(e.type)))];
+  // What a usual episode has first, what comes once a season last, by the rulebook's own word for it; said of none, their order stands.
+  const often = (e: Entry) => (e.happens === "everyEpisode" ? 0 : e.happens === "onceASeason" ? 2 : 1);
+  return [...rest.map((e, i) => ({ e, i })).sort((a, b) => often(a.e) - often(b.e) || a.i - b.i).map((x) => x.e), ...exits];
 }
 
 /** A clock's place on the slider's track: only the stages you've seen, by their time, never one you haven't. */

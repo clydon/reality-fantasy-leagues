@@ -43,6 +43,8 @@ export interface AddBody {
   member?: unknown;
   votes?: unknown;
   amount?: unknown;
+  /** Which way out, where a vote has several (banished as a Traitor, as a Faithful): its id. */
+  way?: unknown;
   /** Who went home at a vote: which vote of the night (1, the first, by default), and `nobody` for a vote nobody left at. */
   vote?: unknown;
   /** A one-answer moment: which time tonight it happened (1, the first, by default): Immunity 2 on a finale (BACKLOG 569). */

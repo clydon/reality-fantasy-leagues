@@ -79,7 +79,10 @@ function buildRulebookPrompt({ show, season, airing = false, through = null, tem
     '- "waysOut" lists every way someone can leave or finish on this show, even if nobody has left that way yet this season. Each segment that sends someone home causes a way out of its own ("Lost fire-making", cause: that segment). "outForOne" is only for a sport or live event, where someone misses one race and is back for the next; a reprieve (a non-elimination leg) isn\'t a way out.',
     '- A season can change shape as it goes: in teams, then in pairs, then each on their own. Each of those is a phase of its own, with "groups" saying what they\'re in from it on. A final that runs over several episodes is a phase too, and what happens on each of its days a segment. A part that stops or starts with one of them says which with "from" and "until" (a nominations vote that\'s over by the final).',
     '- A phase "starts" at an "episode" only when the show fixes it in advance (a finale week, a scheduled playoff). A swap or a merge that comes when the show decides is "remaining" or "announced". When a season has already reached a phase, say the episode in "phaseStarts" (outside the blocks), never in a phase\'s summary.',
-    '- Every answer builds its own moments, so "customMoments" must not repeat them: a segment decided by the result builds "Won the <segment>" (and 2nd and 3rd for the top three, best and worst, first and last), its group\'s win when groups take part, and what\'s on the line (an advantage, a shared reward, being put at risk); a vote by the cast builds zero votes, received votes and survived, voted with and against the majority; a pick builds picked, picked first and not picked; each way out scores on its own; a jury finale builds each jury vote; each twist builds got, played and one moment per thing it does. "customMoments" are for everything else.',
+    '- Every answer builds its own moments, so "customMoments" must not repeat them: a segment decided by the result builds "Won the <segment>" (and 2nd and 3rd for the top three, best and worst, first and last), its group\'s win when groups take part, and what\'s on the line (an advantage, a shared reward, being put at risk); a vote by the cast builds zero votes, received votes and survived, voted with and against the majority; a pick builds picked, picked first and not picked; each way out scores on its own; a jury finale builds each jury vote; each twist builds got, played and one moment per thing it does; a secret role builds being recruited, turning an offer to join down, and voting out somebody of the other side or of their own. "customMoments" are for everything else.',
+    '- Where somebody\'s secret role is made known as they go, who they turned out to be is part of how they went: a vote that sends people home then has a way out for each role, in the show\'s own word for going ("Sent home as a <role>"), all with the same cause, never one for both.',
+    '- One thing that happens scores once. Never two moments where one can\'t happen without the other, or where both describe the same event: "Was accused" and "Was accused several times" (nobody is accused several times without being accused), "Named who they suspect" and "Accused somebody", "Won the prize" and "Shared the prize". Keep the one a recap tells most plainly and leave the other out. Check every moment against each of the others, and against the ones built for you above, before you answer.',
+    '- Say how often each moment and each way out "happens", by the show\'s own habit over its seasons. Everything that happens to somebody in a usual episode must be in the rulebook, in the show\'s own word for it: go through a usual episode from its start to its end and check that whoever wins, loses, is put at risk, is made safe or goes home at each step has a way out or a moment (one built for you is enough: never write it again). A prize is what the show calls it: something that keeps one person safe isn\'t the same as something that keeps everybody safe.',
     ''
   );
   if (airing) {
@@ -170,6 +173,7 @@ function buildRulebookPrompt({ show, season, airing = false, through = null, tem
     '    "id", "name",',
     '    "means": ' + choices('means'),
     '    "cause": optional: { "segment": "<a segment id>" } when a segment causes it, else ' + choices('cause'),
+    '    "happens": ' + choices('happens'),
     '    "winnerToo": true for a "finalist" way out the winner reached as well (everyone at the final vote, the winner too)',
     '  } ],',
     '  "twists": [ optional, none for a talk show or a sport: {',
@@ -189,10 +193,12 @@ function buildRulebookPrompt({ show, season, airing = false, through = null, tem
     '  } ],',
     '  "customMoments": [ things that can happen and are worth scoring that the segments, ways out and twists don\'t already cover (never a number of points: what each is worth is settled afterwards, on a ladder). Each one is something ONE person did or had done to them, that a recap would pin on them by name: never a happening of the show as a whole. Written the way a recap would say it ("Got in a fight"), and clear on its own: someone who reads only those words knows what happened to that person and whether it was good or bad for them. "Picked at the meeting" fails (picked for what?); "Picked to go home at the meeting" passes. Only what recaps report as yes or no, a count or an amount, never a judgement call ("funniest moment"): {',
     '    "id", "label",',
-    '    "short": the label in one to four plain words that still read alone, as the name of a stats column under the part of the show it happens in ("Got in a fight": "Got in a fight"; "Cried on camera": "Cried"), said as a person says it ("Found a secret", never "Found secret"): never an abbreviation ("TC", "Imm.") or a phrase cut off part-way ("Received votes" of "Received votes and survived")',
+    '    "short": the label in one to four plain words that still read alone, as the name of a stats column under the part of the show it happens in ("Got in a fight": "Got in a fight"; "Cried on camera": "Cried"), said as a person says it ("Found a secret", never "Found secret"): never an abbreviation ("TC", "Imm."), never over 24 letters and spaces in all, or a phrase cut off part-way ("Received votes" of "Received votes and survived")',
     '    "during": optional: { "segment": "<id>" } or { "twist": "<id>" } when it only happens there,',
     '    "counted": ' + choices('counted'),
     '    "per": only when counted is perUnit, how much one unit is (a tip share in dollars: 1000): ' + choices('per'),
+    '    "happens": ' + choices('happens'),
+    '    "alwaysWith": [ the exact label of any other moment, built or yours, that the same person has every single time they have this one, with no exception; [] when it can ever happen on its own. A moment with anything here is left out, so rather than fill it in, leave the moment out yourself ],',
     '    "answeredBy": ' + choices('answeredBy'),
     '    "reliability": how reliably recaps report it, ' + choices('reliability') + ',',
     '    "exceptWinners": true when it happens during a segment someone wins and its winners can\'t have it (chosen to join a reward they didn\'t win)',
@@ -459,6 +465,23 @@ function reviewRulebook(answer, { castNames = [], keep = [] } = {}) {
   const { dropped, problems } = dropMisfitRefinements(blocks);
   warnings.push(...dropped.map((p) => ({ at: p.at, message: `Left out: ${p.message}` })));
   problems.push(...spoilers(blocks, castNames, warnings));
+  // One that says it never comes without another would score twice for one thing (alwaysWith): left out, unless what it comes with was left out for coming
+  // with it. An answer's own word for that, so it goes with the answer: the rulebook doesn't keep it.
+  const twice = comesWithAnother(blocks, keep);
+  if (twice.length) {
+    const gone = new Set(twice.map((r) => r.id));
+    blocks.customMoments = list(blocks.customMoments).filter((m) => !(isObj(m) && gone.has(m.id)));
+    if (isObj(blocks.points)) for (const id of gone) delete blocks.points[id];
+    warnings.push(...twice.map(({ at, message }) => ({ at, message })));
+  }
+  for (const m of list(blocks.customMoments)) if (isObj(m)) delete m.alwaysWith;
+  // A column's name too long for its column: the label's own is used, never the whole answer sent back for it.
+  for (const m of list(blocks.customMoments)) if (isObj(m) && typeof m.short === 'string' && m.short.trim().length > 24) {
+    warnings.push({ at: `customMoments[${m.id}].short`, message: `${m.label}: left out its short name, over 24 letters` });
+    delete m.short;
+  }
+  // How often it happens, said in a word that isn't one of the choices: left unsaid, never the moment.
+  for (const x of [...list(blocks.customMoments), ...list(blocks.waysOut)]) if (isObj(x) && x.happens !== undefined && !OPT.happens.some((o) => o[0] === x.happens)) delete x.happens;
   // A moment added by hand that a built one already is would score twice: left out. One the rulebook being checked
   // already has (`keep`, by label) was a person's call, kept.
   const repeats = repeatedMoments(blocks, keep);
@@ -619,6 +642,18 @@ const repeats = (a, b, nouns) => {
   return !!extra && !extra.some((w) => nouns.has(w));
 };
 
+// The same thing in other words ("Received the dagger", "Got the dagger"; "Rejected an offer to join", "Refused to join"): each everyday way of saying it
+// is one word, and then the two are the same to the word.
+const SAID = new Map([
+  ...['got', 'get', 'received', 'earned', 'obtained', 'gained', 'found', 'given'].map((w) => [w, 'got']),
+  ...['played', 'used'].map((w) => [w, 'played']),
+  ...['refused', 'rejected', 'declined'].map((w) => [w, 'refused']),
+]);
+const plainly = (s) =>
+  [...new Set(String(s || '').toLowerCase().replace(/\bturned down\b/g, 'refused').replace(/[^a-z0-9]+/g, ' ').split(' ')
+    .map((w) => SAID.get(w) || (STOP.has(w) || w === 'offer' ? '' : stem(w)))
+    .filter(Boolean))].sort().join(' ');
+
 /** The words that tell people apart in a rulebook: its secret roles, and what its groups and cast are called. */
 function nounsOf(blocks) {
   const out = new Set();
@@ -627,6 +662,34 @@ function nounsOf(blocks) {
   };
   for (const t of list(blocks.twists)) if (isObj(t) && t.type === 'secretRole') list(t.roles).forEach(add);
   for (const g of groupKinds(blocks)) add(g.singular);
+  return out;
+}
+
+/** A moment added by hand that its answer says never comes without another one (bar `keep`'s labels): `alwaysWith`, by label or id. */
+function comesWithAnother(blocks, keep = []) {
+  const key = (s) => String(s || '').trim().toLowerCase();
+  const kept = new Set(keep.map(key));
+  const customs = list(blocks.customMoments).filter(isObj);
+  let built = [];
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see index.js
+    built = require('./rulebook-moments.js').momentsFor(blocks).filter((m) => !m.custom);
+  } catch {
+    // (Blocks no moments can be read from: their problems are said elsewhere.)
+  }
+  const nouns = nounsOf(blocks);
+  const out = [];
+  const gone = new Set();
+  for (const m of customs) {
+    if (kept.has(key(m.label))) continue;
+    const said = (Array.isArray(m.alwaysWith) ? m.alwaysWith : [m.alwaysWith]).map(key).filter(Boolean);
+    // (By its label, its id, or most of its words: an answer rarely has a built one's label to the letter. One with a built one's own id is that one.)
+    const isIt = (x) => said.some((s) => s === key(x.label) || s === key(x.id) || repeats(wordsOf(s), wordsOf(x.label), nouns));
+    const other = built.find((x) => x.id === m.id) || [...built, ...customs].find((x) => x.id !== m.id && !gone.has(x.id) && isIt(x));
+    if (!other) continue;
+    gone.add(m.id);
+    out.push({ id: m.id, at: `customMoments[${m.id}]`, message: `${m.label}: left out, it never comes without "${other.label}"` });
+  }
   return out;
 }
 
@@ -645,7 +708,7 @@ function repeatedMoments(blocks, keep = []) {
   for (const m of list(blocks.customMoments)) {
     if (!isObj(m) || kept.has(String(m.label || '').trim().toLowerCase())) continue;
     const w = wordsOf(m.label);
-    const same = built.find((b) => repeats(w, wordsOf(b.label), nouns));
+    const same = built.find((b) => plainly(b.label) === plainly(m.label) || repeats(w, wordsOf(b.label), nouns));
     if (same) out.push({ id: m.id, at: `customMoments[${m.id}]`, message: `${m.label}: left out, already built as "${same.label}"` });
   }
   return out;

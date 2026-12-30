@@ -125,6 +125,8 @@ test("the Traitors: the faction is never a group, and nobody still in has a role
   assert.equal(by("Ivo Petrov").role, "Traitor");
   assert.equal(by("Ivo Petrov").counts.turnedOnTraitor, 1, "told once they've left");
   assert.equal(by("Bea Lund").role, "Faithful");
+  // How each went, for a question about it (its track record counts these: 1134), and nothing for whoever's in.
+  assert.deepEqual(stats.cast.map((c) => (c.ways ?? []).map(([ep, how]) => `${ep} ${how}`)), [[], ["1 murdered"], [], ["2 banishedAsTraitor"]]);
   assert.ok(stats.stats.some((s) => s.key === "turnedOnTraitor"), "a stat once someone who's left has it");
 });
 

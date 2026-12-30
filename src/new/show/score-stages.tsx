@@ -342,7 +342,10 @@ function OneStage({ on, sc, stage, add, startedAt, results, act, onClose }: { on
   const seenLine = before.length ? ` · ${before.map((r) => `✓ ${nameOf(r.result!)} at ${runtimeText(r.at)}`).join(" · ")}` : "";
   const sub = `${stage.segName} · saves at ${runtimeText(startedAt)}${read && read !== "failed" && !read.next && !read.done && !mineIn.length && !before.length ? " · nobody's scored it yet" : ""}${seenLine}`;
   const seenWhat = isVote ? "who went home" : e.type === "exactly" ? "who it was" : "who won it";
-  const outLine = `${e.wayOut?.length ? (sc.labels[e.wayOut[0]] ?? "Voted out") : "Out"} · ${stage.segName}`;
+  const outLine = `${e.out?.word ?? (e.wayOut?.length ? (sc.labels[e.wayOut[0]] ?? "Voted out") : "Out")} · ${stage.segName}`;
+  // A vote with more than one way out (banished as a Traitor, as a Faithful): which it was is asked once you've said who, never told.
+  const ways = isVote && (e.wayOut?.length ?? 0) > 1 ? e.wayOut! : [];
+  const [asking, setAsking] = useState<string[] | null>(null);
   // What a tag says under the name: who went home and how, or what they won (a pick of N: the moment's own words).
   const wonLine = e.type === "exactly" ? cap(sc.labels[e.moments[0]] ?? e.label) : `Won ${stage.name}`;
   const was = fixing ? nameOf(fixing.result) : "";
@@ -366,8 +369,8 @@ function OneStage({ on, sc, stage, add, startedAt, results, act, onClose }: { on
   const enough = isVote ? picks.length > 0 : e.type === "exactly" ? picks.length === (e.count ?? 2) : picks.length === 1;
 
   /** What a save sends, from picks (or nobody), at its time tonight (`nth`, a vote's `vote`). */
-  const bodyOf = (people: string[], nobody = false, nth = target): Omit<ScoreAdd, "at"> => {
-    if (isVote) return nobody ? { entry: e.key, out: true, nobody: true, vote: nth } : { entry: e.key, out: true, people, vote: nth };
+  const bodyOf = (people: string[], nobody = false, nth = target, way?: string): Omit<ScoreAdd, "at"> => {
+    if (isVote) return nobody ? { entry: e.key, out: true, nobody: true, vote: nth } : { entry: e.key, out: true, ...(way ? { way } : {}), people, vote: nth };
     if (e.type === "group") {
       const g = people.length === 1 && sc.groups.some((x) => x.name === people[0]) ? people[0] : null;
       return g ? { entry: e.key, moment: e.moments[0], group: g, nth } : { entry: e.key, moment: e.moments[0], people, nth };
@@ -383,11 +386,15 @@ function OneStage({ on, sc, stage, add, startedAt, results, act, onClose }: { on
       setBusy(false);
     }
   };
-  const save = (people: string[], nobody = false) =>
+  const save = (people: string[], nobody = false, way?: string) =>
     guard(async () => {
+      if (ways.length && !nobody && !way) {
+        setAsking(people);
+        return false;
+      }
       const yours = mode === "fix" && fixing?.mine && fixing.id ? fixing.id : null;
       const how = mode === "fix" ? { note: `Replaced ${wasName}`, ...(yours ? { restore: yours } : {}) } : mode === "add" ? { note: `${ordinal(target)} ${noun} tonight` } : undefined;
-      const id = await act.add({ ...bodyOf(people, nobody), ...(yours ? { replaces: yours } : {}), at: saveAt }, how);
+      const id = await act.add({ ...bodyOf(people, nobody, target, way), ...(yours ? { replaces: yours } : {}), at: saveAt }, how);
       if (!id) return false;
       // Told if they differ: research's result you'd held to see, or someone's on the couch (Tonight shows both).
       const theirs = item?.result;
@@ -403,7 +410,7 @@ function OneStage({ on, sc, stage, add, startedAt, results, act, onClose }: { on
       if (!item.research) return act.confirm(item.id, saveAt);
       const r = item.result;
       const g = e.type === "group" ? groupOf(sc, r) : null;
-      return !!(await act.add({ ...(isVote ? bodyOf(r.people, !r.people.length, vote) : g ? { entry: e.key, moment: e.moments[0], group: g, nth: vote } : bodyOf(r.people, false, vote)), at: saveAt }));
+      return !!(await act.add({ ...(isVote ? bodyOf(r.people, !r.people.length, vote, ways.find((w) => sc.labels[w]?.toLowerCase() === r.method?.toLowerCase())) : g ? { entry: e.key, moment: e.moments[0], group: g, nth: vote } : bodyOf(r.people, false, vote)), at: saveAt }));
     });
   const held = async () => {
     if (!item) return false;
@@ -458,7 +465,7 @@ function OneStage({ on, sc, stage, add, startedAt, results, act, onClose }: { on
     if (g) return <GroupTag sc={sc} group={g} line={wonLine} />;
     return (
       <div className="flex flex-col gap-2">
-        {r.people.map((n) => <NameTag key={n} sc={sc} name={n} line={r.kind === "elimination" ? outLine : wonLine} out={r.kind === "elimination"} />)}
+        {r.people.map((n) => <NameTag key={n} sc={sc} name={n} line={r.kind === "elimination" ? (ways.length && r.method ? `${r.method} · ${stage.segName}` : outLine) : wonLine} out={r.kind === "elimination"} />)}
         {r.kind === "elimination" && r.people.length > 1 && (
           <p data-two-out className="text-[13.5px] font-extrabold">
             {NUMBER_WORDS[r.people.length] ?? r.people.length} went home tonight.
@@ -588,6 +595,16 @@ function OneStage({ on, sc, stage, add, startedAt, results, act, onClose }: { on
     );
   }
 
+  if (asking)
+    return (
+      <Sheet open={on} onOpenChange={(o) => !o && onClose()} title={<span data-stage-title={stage.id}>{stage.name}</span>} subtitle={`${stage.segName} · saves at ${runtimeText(saveAt)}`} back={{ label: "Back", onClick: () => setAsking(null) }}>
+        <div data-stage-view="way" className="flex flex-col gap-2">
+          {asking.map((n) => <NameTag key={n} sc={sc} name={n} line={outLine} out />)}
+          <h3 className="type-head mt-2">Which was it?</h3>
+          <div className="flex flex-col gap-2">{ways.map((w) => <span key={w} className="contents">{noBtn(sc.labels[w] ?? w, () => void save(asking, false, w), `way-${w}`)}</span>)}</div>
+        </div>
+      </Sheet>
+    );
   return (
     <Sheet
       open={on}
