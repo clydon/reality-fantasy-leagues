@@ -17,7 +17,7 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = release 5.64, 12f5aa81b, December 30, 2026, 2:19 PM ET)
+## Live (production = release 5.65, 91f23599f, December 30, 2026, 2:37 PM ET)
 
 Newest first. The plan or archive section named holds the detail.
 - **What moments are worth: live since 5.64, December 30** (`src/lib/game/formats/moment-worth.js`, `src/lib/server/follow-prices.ts`, `db/prices.js`). Our own moments have set prices and an AI prices only what it adds; rarity is counted from results; points go by the person's own side where roles are secret; what always comes together is priced as one. The user's rule: every different fact kept, the same fact never twice, then judge the points. What's left: BACKLOG 1168.
