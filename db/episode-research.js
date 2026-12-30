@@ -128,6 +128,9 @@ function holdingsSection(format) {
   const things = h.map((x) => x.name).join(", ");
   return z
     .object({
+      forEverybody: z
+        .enum(["yes", "no", "unknown"])
+        .describe(`Before the rows: did something protect or reward EVERYBODY at once this episode (a mission won for a night when nobody could be sent home), with nobody handed one of ${things} to keep? 'yes' then, and it's told in the summary and in no row or answer about ${things}, whatever a page's table lists it under. 'no' when it didn't happen, or when each person really was handed one of their own.`),
       changes: z
         .array(
           z.object({
@@ -792,6 +795,7 @@ function validateLeniently(raw, schema, label) {
   // that isn't the shape asked is dropped and reported, never failing a run whose checklist is fine.
   if (raw && typeof raw === "object" && !Array.isArray(raw) && schema.shape && schema.shape.holdings) {
     const h = raw.holdings;
+    if (h && typeof h === "object" && !["yes", "no", "unknown"].includes(h.forEverybody)) h.forEverybody = "unknown";
     if (h === undefined || h === null) raw.holdings = null;
     else if (!schema.shape.holdings.safeParse(h).success) {
       repairs.push("holdings: not the shape asked, left out (who holds what wasn't read this time)");
@@ -1489,7 +1493,7 @@ function validateResearch(parsed, castNames, terms, format, opts = {}) {
 
   // Checks across the whole cast (formats/define.js episodeProblems), after the per-person ones.
   if (format.research.episodeProblems) problems.push(...format.research.episodeProblems(parsed));
-  // One of something for nearly everybody is often something else: said, and kept.
+  // One of something for nearly everybody is often one thing for all of them: held back unless the answer says they each got one.
   problems.push(...oneForAll(parsed, format));
   // More votes than voters, a vote from nobody, or none for somebody who's named on a ballot: said, and cleared where it can't be true.
   problems.push(...clearLooseVotes(parsed, format, (n) => whoIs(n, castNames, opts.called), attendanceOf(format.data)));
