@@ -17,9 +17,11 @@ puts its build notes in its plan, not here.
 
 ---
 
-## Live (production = release 5.61, 2933178fe, December 28, 2026, 7:02 PM ET)
+## Live (production = release 5.62, c79e52b4a, December 30, 2026, 9:52 AM ET)
 
 Newest first. The plan or archive section named holds the detail.
+- **Votes that can't be true aren't taken in, and one thing that happens scores once: live since 5.62, December 30** (`src/lib/game/formats/votes.js`, `for-all.js`, `rulebook-research.js`; `scripts/dev-test/vote-checks.js`, `moment-pairs.js`, `season-standings.js`). The Traitors Australia 3 put right by 0556. Score it offers a show's exits by its own names, and asks which where there are several.
+  - *Not solved:* one thing that kept everybody safe can still come in as one each. The answer to it is on `traitors-moments`, not tried on ChatGPT yet.
 - **"Play live" at the top of Games, and the front page tidied: live since 5.61, December 28** (`src/new/play/play-live.tsx`, `src/lib/server/playing-now.ts`, `src/lib/lobbies.ts`). One line, how many real people are playing now, which opens the front page; then a sideways row of open lobbies. On the front page: each show's name and season under its picture, tonight's time on it (red LIVE while it's on), the two teams on Live calls. The user: "We just need a how many people are playing (and it links to the homepage), then scrolling tiles to open lobbies?"
   - *The dots:* a faint one along the foot of Join for each real person in a lobby, four at the most, on both pages. Nothing says what they are, on purpose ("something you only know.. if you know").
   - *Never seen with something really on:* the red LIVE.
