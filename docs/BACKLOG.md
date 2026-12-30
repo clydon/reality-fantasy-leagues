@@ -105,6 +105,16 @@ What the user sends from December 28 on, in their words, written down and not lo
     4. The whole episode again, only when it fails several.
   It never changes a thing by itself: it lists was, now and why, and says whose points would move. Leagues' scores change only on the user's word; Survivor's three real leagues stay as they were put right. Each season keeps when it was last checked, and by which version of the prompts, so a better prompt says what's worth asking again. 1166 is this, run. Starts after the token reset, once the new prompts have held on The Traitors Australia 3. [L · data]
   - **A recheck questions or adds to what's stored, never replaces it.** On The Traitors Australia 3's first ten episodes, fresh ChatGPT answers matched 166 stored moments, but left out 47 and got 7 wrong. Swapping them in would have lost more than it fixed.
+- **1168** **Investigate further: what each moment is worth, on every show.** Asked December 30, after the first round of fixes to moments and their points (branch `fair-moments`): "backlog a 'investigate further' with all the context we have so far."
+    **The user's rule:** tracking more facts is good; then it's a judgement call whether each is good, bad or neutral, and by how much. So: every different fact is kept, the same fact is never told twice ("Accused at the Round Table" and "Received multiple accusations" were one fact, 1.5 points lost for it in one episode), and the points are what's judged.
+    **What ChatGPT did, The Traitors Australia 3 (the initial ask three times, prices three times, the episode ask on episodes 1 to 10):**
+      - The accusation pair never came back. Added moments varied from 1 to 13 a run, so two leagues on one show could get different lists.
+      - Prices moved between runs: "Received votes and survived" 1, then 3; "a Traitor voted out a Faithful" called rare, so paid 3 to 4, though it happens most weeks.
+      - It priced a Faithful voting out a Faithful at +0.5 and voting against the majority at -0.5, so following the crowd to a wrong vote beat being right alone.
+      - "Shared the reward" went to nearly everybody (102 times in nine episodes) at 1 point, and zero votes 84 times: points for only being there. Are they worth having?
+      - Episode answers: 199 moments matched, 44 missing, 25 extra. Who went home was right nine times out of nine. Episode 3 gave one Shield where the subtitles say everybody left at the end won one. Episode 5's votes disagree and nobody has confirmed either. Episode 6's shared reward: three people or all, not checked.
+    **To look into:** is a Traitor paid too much for most weeks' vote; do big plays outweigh being there, on Survivor, The Traitors, The Challenge, Big Brother and a talent show; what a typical episode is worth to one person on each; whether a season's winner is usually worth having; missions and shields, where answers miss most; the 13 pairs moment-pairs.js finds on other seasons.
+    **How:** the kept answers and scripts are in ~/.gys/notes/traitors-prompts (how/, answers-5.63/), on this PC only. Goes with 1162, 1166 and 1167. [L · data] (Pictures, on this PC only: 1168-1.jpg.)
 <!-- thursday: new ones go above this line -->
 
 ---
