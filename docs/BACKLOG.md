@@ -99,6 +99,7 @@ What the user sends from December 28 on, in their words, written down and not lo
     3. A short ask about the one doubtful fact, not the episode again.
     4. The whole episode again, only when it fails several.
   It never changes a thing by itself: it lists was, now and why, and says whose points would move. Leagues' scores change only on the user's word; Survivor's three real leagues stay as they were put right. Each season keeps when it was last checked, and by which version of the prompts, so a better prompt says what's worth asking again. 1166 is this, run. Starts after the token reset, once the new prompts have held on The Traitors Australia 3. [L · data]
+  - **A recheck questions or adds to what's stored, never replaces it.** On The Traitors Australia 3's first ten episodes, fresh ChatGPT answers matched 166 stored moments, but left out 47 and got 7 wrong. Swapping them in would have lost more than it fixed.
 <!-- thursday: new ones go above this line -->
 
 ---
