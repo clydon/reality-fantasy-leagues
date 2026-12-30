@@ -142,7 +142,7 @@ function clearLooseVotes(payload, format, resolveName, there = new Map()) {
       } else if (n === 0 && got) {
         c[def.count] = null;
         said.push(`${c.name}: given no votes, but ${got === 1 ? 'one person is' : `${got} people are`} recorded voting for them: cleared, check who voted for whom`);
-      }
+      } else if (n > 0 && got > n) said.push(`${c.name}: given ${n === 1 ? 'one vote' : `${n} votes`}, but ${got} people are recorded voting for them: check the count`);
     }
   }
   return said;

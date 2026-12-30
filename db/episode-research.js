@@ -77,6 +77,7 @@ const Timeline = require("../src/lib/game/formats/format-timeline.js");
 const FormatTimelines = require("./format-timeline.js");
 const { attendanceOf, researchAwards, researchUnsureFrom } = require("../src/lib/game/formats/rules.js");
 const { clearLooseVotes } = require("../src/lib/game/formats/votes.js");
+const { clearForAll } = require("../src/lib/game/formats/for-all.js");
 
 // ---------- the checklist ----------
 // Deliberately three-valued. `unknown` is not a failure state, it is the honest answer when the
@@ -506,6 +507,15 @@ function buildPrompt({ showName, season, seasonAsked = season, episodeNumber, ca
     "3. EVERY PERSON GETS AN ENTRY, in the order given, including people nothing happened to. Do not",
     "   omit anyone, do not add anyone who is not on the list, and do not rename anyone.",
     "4. Cite the URLs you actually read, per person.",
+    "5. A thing somebody got, won or holds is that one person's own. Something that kept everybody safe at",
+    "   once, or that the whole group won together, isn't one of those for each of them, even where a page",
+    "   or a table lists them all under it: answer 'no' for them, and tell it in the summary.",
+    "6. WHAT HAPPENED IN THIS EPISODE ONLY. Something that happened in an earlier one isn't a 'yes' again",
+    "   because it's still true (someone chosen, recruited or added before). What somebody IS, where that's",
+    "   asked, is as it stands at the end of this episode.",
+    "7. VOTES ADD UP. The votes against somebody are the people whose own vote was for them, every one read",
+    "   out or shown, including after the result was settled. Nobody has a vote that nobody cast, and",
+    "   nobody a vote was cast for has none. A count and the names that don't agree: look again.",
     "",
     "Recaps disagree with each other and with fan wikis. Where they conflict, prefer the most",
     `specific and most recent source, lower the confidence${anythingElse ? ", and say so in notableTwist" : ""}.`,
@@ -1479,6 +1489,8 @@ function validateResearch(parsed, castNames, terms, format, opts = {}) {
 
   // Checks across the whole cast (formats/define.js episodeProblems), after the per-person ones.
   if (format.research.episodeProblems) problems.push(...format.research.episodeProblems(parsed));
+  // One of something for nearly everybody is something else.
+  problems.push(...clearForAll(parsed, format));
   // More votes than voters, a vote from nobody, or none for somebody who's named on a ballot: never taken in as it is.
   problems.push(...clearLooseVotes(parsed, format, (n) => whoIs(n, castNames, opts.called), attendanceOf(format.data)));
   // The format section (F2): its names made the list's own, and what doesn't add up, for the reviewer. Never fatal. Then each
