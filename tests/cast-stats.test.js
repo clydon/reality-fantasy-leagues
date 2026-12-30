@@ -1,7 +1,8 @@
 // The new design's cast stats (src/lib/game/cast-stats.ts, docs/PLAN-new-design.md step 3): a season's accepted
 // results applied to an empty league (seasonFacts) count the same as the league they came from, a range counts only
-// its episodes, nothing past where you are is counted, and a secret role (the Traitors') stays secret: no groups
-// named for it, no role and no result that gives one away for anyone still in. Runs on made-up seasons, so no
+// its episodes, nothing past where you are is counted, and a secret role stays secret on a show that keeps its viewers
+// guessing: no groups named for it, no role and no result that gives one away for anyone still in. Where they know (the
+// Traitors), what a role did is said like anything else. Runs on made-up seasons, so no
 // database is needed. Run with `npm test`.
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -14,6 +15,20 @@ const { rulebookFor } = require("../src/lib/game/formats/blocks/index.js");
 const { formatFor, formatForRulebook } = require("../src/lib/game/formats/index.js");
 const { compileRulebook } = jiti("../src/lib/game/formats/rulebook-compile.js");
 const S = require("../src/lib/game/state-logic.js");
+
+/** The same show if its viewers had to guess who has the role too (a rulebook's viewersGuess): the only kind whose roles are kept from them. */
+const guessed = (format) => Object.assign(Object.create(format), { roles: { ...format.roles, viewersGuess: true } });
+/** `run` with every format that has roles read that way. */
+const whileGuessed = (run) => {
+  const engine = jiti("../src/lib/game/state-logic.js"); // (the TypeScript's own copy of it)
+  const was = engine.formatOf;
+  engine.formatOf = (state) => ((f) => (f.roles ? guessed(f) : f))(was(state));
+  try {
+    return run();
+  } finally {
+    engine.formatOf = was;
+  }
+};
 
 const EPISODES = 12;
 const CURSOR = 5;
@@ -105,14 +120,19 @@ test("a vote against one of your own side is as secret as one against the other'
   const { BUILT_IN_BLOCKS } = require("../src/lib/game/formats/blocks/index.js");
   const blocks = JSON.parse(JSON.stringify(BUILT_IN_BLOCKS.traitors.blocks));
   for (const s of blocks.segments) delete s.momentsOff;
-  const secret = secretEvents(formatForRulebook(compileRulebook(blocks).data), { blocks, aliases: null });
-  for (const kind of ["Caught", "Fooled", "Wrong", "Turned"]) assert.ok(secret.has(`traitors${kind}AtRoundTable`), kind);
+  assert.equal(secretEvents(formatForRulebook(compileRulebook(blocks).data), { blocks, aliases: null }).size, 0, "nothing, where viewers know who they are");
+  blocks.twists.find((t) => t.type === "secretRole").viewersGuess = true;
+  const { data } = compileRulebook(blocks);
+  assert.equal(data.roles.viewersGuess, true);
+  const secret = secretEvents(formatForRulebook(data), { blocks, aliases: null });
+  for (const kind of ["Caught", "Spotted", "Fooled", "Wrong", "Turned"]) assert.ok(secret.has(`traitors${kind}AtRoundTable`), kind);
   // Who voted with whom is what everybody saw.
   for (const id of ["roundTableVotedWithMajority", "roundTableVotedAgainstMajority", "roundTableZeroVotes"]) assert.ok(!secret.has(id), id);
 });
 
-test("the Traitors: the faction is never a group, and nobody still in has a role or a result that gives one away", () => {
-  const traitors = formatFor("traitors");
+test("a role viewers guess at: the faction is never a group, and nobody still in has a role or a result that gives one away; where they know, its results are said", () => {
+  assert.equal(secretEvents(formatFor("traitors"), rulebookFor("traitors", formatFor("traitors").data)).size, 0);
+  const traitors = guessed(formatFor("traitors"));
   const book = rulebookFor("traitors", traitors.data);
   const secret = secretEvents(traitors, book);
   for (const id of ["turnedOnTraitor", "votedOutTraitor", "recruited", "wonAsTraitor", "shieldSavedThem", "consideredForMurder", "banishedAsTraitor"]) assert.ok(secret.has(id), `${id} is secret`);
@@ -126,7 +146,11 @@ test("the Traitors: the faction is never a group, and nobody still in has a role
     row(1, "event", "Ada Moss", "", "zeroVotes"), row(2, "elimination", "Ivo Petrov", "Banished"), row(2, "event", "Hana Kim", "", "turnedOnTraitor"),
     row(2, "event", "Ivo Petrov", "", "turnedOnTraitor"),
   ];
-  const stats = castStats(seasonFacts({ settings: { showFormat: "traitors" }, cast, withTribes: true, decisions, seen: 2 }), { seen: 2, book });
+  const read = () => castStats(seasonFacts({ settings: { showFormat: "traitors" }, cast, withTribes: true, decisions, seen: 2 }), { seen: 2, book });
+  const said = read();
+  assert.equal(said.cast.find((c) => c.name === "Hana Kim").counts.turnedOnTraitor, 1, "said at once, where viewers know");
+  assert.deepEqual(said.groups, [], "still never a group");
+  const stats = whileGuessed(read);
   const by = (name) => stats.cast.find((c) => c.name === name);
   assert.deepEqual(stats.groups, []);
   assert.ok(stats.roles);
@@ -149,7 +173,7 @@ test("a deed only the secret role does is as secret as its name: a murder, an of
   const made = {
     ...blocks,
     twists: [
-      { id: "sides", type: "secretRole", name: "Traitors and Faithful", summary: "", roles: ["Traitor", "Faithful"], revealed: "whenTheyLeave", canSwitch: "recruited" },
+      { id: "sides", type: "secretRole", name: "Traitors and Faithful", summary: "", roles: ["Traitor", "Faithful"], revealed: "whenTheyLeave", canSwitch: "recruited", viewersGuess: true },
       { id: "shields", type: "advantage", name: "Shields", summary: "", oneIsCalled: "a Shield", gotBy: "wonAt", wonAt: "mission", does: ["keepsSafe"], lasts: "oneEpisode" },
       { id: "offer", type: "advantage", name: "Recruitment", summary: "", oneIsCalled: "an offer", gotBy: "chosenByShow", does: ["hurtsSomeone"], lasts: "oneUse" },
     ],
@@ -225,7 +249,11 @@ test("a game's views name no moment that tells a still-in castaway's secret role
       tag: factsOf(S.GhostLogic.viewFor(state, me, seen))("Eli Poe").tag,
     };
   };
-  const still = read(3);
+  // Where viewers know who the Traitors are, the night says what it was for.
+  const known = read(3);
+  assert.deepEqual([...known.moments].sort(), ["accusedAtRoundTable", "declinedRecruitment", "onMurderShortlist"]);
+  assert.ok(!known.line.why.includes("Told once they've left") && known.line.why.some((w) => secret.test(w)));
+  const still = whileGuessed(() => read(3));
   // Its points as one line that names nothing, so the week adds up ("+6" beside "Nothing recorded" would be false).
   assert.deepEqual([...still.moments].sort(), ["accusedAtRoundTable", "toldLater"]);
   assert.ok(still.line.why.includes("Told once they've left"), still.line.why.join());

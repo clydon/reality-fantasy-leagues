@@ -167,7 +167,8 @@ test("secret roles in a rulebook nobody hand-wrote score votes by role like The 
     "Bo Example: traitorsTurnedAtRoundTable", "Bo Example: roundTableSurvivedVotes",
     "Cy Example: out (Banished as a Traitor)",
     "Di Example: role Recruited Traitor", "Di Example: traitorsFooledAtRoundTable", "Di Example: roundTableZeroVotes",
-    "Ed Example: out (Banished as a Faithful)",
+    // (Banished for it, and right: the one they named stayed.)
+    "Ed Example: out (Banished as a Faithful)", "Ed Example: traitorsSpottedAtRoundTable",
     "Fa Example: role Traitor",
   ]));
   // The same Round Table through traitors.js: the same people caught a Traitor and fooled the table.

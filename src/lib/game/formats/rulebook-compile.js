@@ -424,7 +424,7 @@ function compileRulebook(blocks, { aliases = {}, id, reader, base, phaseStarts =
     const recruitedValue = `Recruited ${secretRole}`;
     roles = legacy && legacy.roles
       ? legacy.roles
-      : { default: other, values: [secretRole, ...(recruits ? [recruitedValue] : [])], ...(recruits ? { becomes: { [recruitedValue]: secretRole } } : {}), ...(secret.revealed === 'atFinale' ? { told: 'finale' } : {}) };
+      : { default: other, values: [secretRole, ...(recruits ? [recruitedValue] : [])], ...(recruits ? { becomes: { [recruitedValue]: secretRole } } : {}), ...(secret.revealed === 'atFinale' ? { told: 'finale' } : {}), ...(secret.viewersGuess === true ? { viewersGuess: true } : {}) };
     const own = roles !== (legacy && legacy.roles);
     const word = up(camelId(secretRole));
     const isKey = `is${word}`;
@@ -445,10 +445,11 @@ function compileRulebook(blocks, { aliases = {}, id, reader, base, phaseStarts =
     const notRole = { answer: qk(isKey), is: 'no' };
     for (const s of segs.filter((x) => x.decidedBy === 'vote' && x.voters === 'cast' && x.onTheLine === 'goingHome')) {
       const caught = voteMoments.find((m) => m.id === `${secret.id}CaughtAt${up(s.id)}`);
+      const spotted = voteMoments.find((m) => m.id === `${secret.id}SpottedAt${up(s.id)}`);
       const fooled = voteMoments.find((m) => m.id === `${secret.id}FooledAt${up(s.id)}`);
       const wrong = voteMoments.find((m) => m.id === `${secret.id}WrongAt${up(s.id)}`);
       const turned = voteMoments.find((m) => m.id === `${secret.id}TurnedAt${up(s.id)}`);
-      if (!caught && !fooled && !wrong && !turned) continue;
+      if (!caught && !spotted && !fooled && !wrong && !turned) continue;
       if (!fieldKeys.has(qk(isKey))) {
         warnings.push(`${s.name}: votes by role need the ${secretRole} questions, which this rulebook's base doesn't ask`);
         continue;
@@ -464,6 +465,8 @@ function compileRulebook(blocks, { aliases = {}, id, reader, base, phaseStarts =
           builtIn: 'voteByRole', votes: qk(`${s.id}VotedFor`), exitMethod, isRole, notRole,
           ...(caught ? { otherOnRole: ev(caught.id) } : {}), ...(fooled ? { roleOnOther: ev(fooled.id) } : {}),
           ...(wrong ? { otherOnOther: ev(wrong.id) } : {}), ...(turned ? { roleOnRole: ev(turned.id) } : {}),
+          // Whether they stayed is by any of the vote's ways out, so it's said once: with the first of them.
+          ...(spotted && exitMethod === out[0] ? { otherOnRoleStayed: ev(spotted.id), ...(out.length > 1 ? { wentBy: out.slice(1) } : {}) } : {}),
         }, { from: { segment: s.id } });
       }
     }

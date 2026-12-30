@@ -35,6 +35,47 @@ test("an answer's prices move to their kind's, an added one keeps its rung, and 
   assert.equal(P.repriced(then, answers, { ledTheTalk: { episodes: 12, times: 9 } }).blocks.points.ledTheTalk.exclusive, 2);
 });
 
+/** The desk's History of a list, newest first, as beforeOurs asks for it. */
+const history = (...rows) => ({ query: async () => ({ rows }) });
+const ours = (blocks) => ({ text: "What scores: 3 moments priced again", userId: null, blocks });
+
+test("a list an earlier pass priced ends the same as one it never got to, and what somebody chose before or since stays", async () => {
+  const then = pricedThen();
+  then.points.shieldsGot = 9;
+  const straight = P.repriced(then, answers, {}).blocks;
+  const passed = reviewScores({ scores: {} }, then, { asWas: "5.65", settled: { shieldsGot: "used", ledTheTalk: "used" } }).blocks;
+  assert.notDeepEqual(passed.points, straight.points);
+  const start = async (blocks, ...rows) => (await P.beforeOurs(history(...rows), { id: "a", blocks })).blocks;
+  assert.deepEqual(P.repriced(await start(passed, ours(then)), answers, {}).blocks, straight);
+  // Gone over twice before, and once more now that it's right.
+  assert.deepEqual(P.repriced(await start(straight, ours(passed), ours(then)), answers, {}).blocks, straight);
+  // Somebody's number since: theirs, and the rest still ours to take back.
+  const hand = { ...passed, points: { ...passed.points, roundTableZeroVotes: 7 } };
+  const kept = P.repriced(await start(hand, { text: "Fixed a mistake: x", userId: "u", blocks: passed }, ours(then)), answers, {}).blocks;
+  assert.deepEqual(kept.points, { ...straight.points, roundTableZeroVotes: 7 });
+  // Never gone over: as it is.
+  assert.equal(await start(then), then);
+});
+
+test("what only the hidden side gets to do for being it is worth what going along is, by who the results say did it", () => {
+  const then = pricedThen();
+  const by = (people, hidden) => P.repriced(then, answers, { ledTheTalk: { episodes: 4, times: 3, people, hidden } }).blocks.points.ledTheTalk;
+  assert.deepEqual(by(4, 3), { exclusive: 0.5, shared: 0.5 });
+  assert.deepEqual(by(6, 3), { exclusive: 2.5, shared: 3 }, "both sides do it");
+  assert.deepEqual(by(1, 1), { exclusive: 2.5, shared: 3 }, "once says nothing");
+});
+
+test("an answer given since built moments went by their kind is read by what each release made of it", () => {
+  const worth = (b) => momentsFor(b).map((m) => [m.id, m.defaultPoints.exclusive ?? m.defaultPoints, m.defaultPoints.shared ?? m.defaultPoints]);
+  for (const asWas of ["5.64", "5.65"]) {
+    const lately = reviewScores(said, made(), { asWas, counts: { shieldsGot: { episodes: 10, times: 9 } } }).blocks;
+    const straight = P.repriced(made(), answers, {}).blocks;
+    const now = P.repriced(lately, [{ answer: answers[0], at: "2026-12-30T20:00:00Z" }], {});
+    assert.deepEqual(now.kept, [], asWas);
+    assert.deepEqual(worth(now.blocks), worth(straight), asWas);
+  }
+});
+
 test("a number somebody chose stays, whatever its kind is worth", () => {
   const then = pricedThen();
   then.points.shieldsGot = 9;
@@ -66,6 +107,7 @@ test("a game's own points: the table an older game was made with isn't choosing,
   assert.equal(P.gamesOwn(given, blocks, blocks.points, formats), false);
   assert.equal(P.gamesOwn({}, blocks, null, formats), false);
   assert.equal(P.gamesOwn({ roundTableSurvivedVotes: 2.5 }, P.repriced(blocks, answers, {}).blocks, blocks.points, formats), false, "what the show gave before");
+  assert.equal(P.gamesOwn({ traitorsCaughtAtRoundTable: 3 }, blocks, [null, blocks.points], formats), false, "what it started at then");
   assert.equal(P.gamesOwn({ ...given, votedOut: -7 }, blocks, null, formats), true);
 });
 
@@ -76,7 +118,7 @@ test("a rulebook made from another has only the answers that one had been given 
   const db = {
     query: async (sql, [a, b]) => (sql.includes("rulebook_answers") ? { rows: given.filter(([id, t]) => id === a && (b === null || t <= b)).sort((x, y) => y[1] - x[1]).map(([, , answer]) => ({ answer })) } : { rows: [{ ...books[a], by: books[b].at }] }),
   };
-  assert.deepEqual(await P.answersFor(db, books.child), ["early", "own"]);
+  assert.deepEqual((await P.answersFor(db, books.child)).map((a) => a.answer), ["early", "own"]);
 });
 
 test("winning the week's own contest is never worth nothing, however a group's win is counted", () => {

@@ -69,6 +69,8 @@ const events = [
   { id: 'turnedOnTraitor', label: 'As a Traitor, voted out a fellow Traitor', defaultPoints: { exclusive: 3, shared: 4 } },
   { id: 'traitorVotedOutFaithful', label: 'As a Traitor, voted for a Faithful who was banished', defaultPoints: { exclusive: 0.5, shared: 1 } },
   { id: 'votedOutFaithful', label: 'As a Faithful, voted for a Faithful who was banished', defaultPoints: 0 },
+  // The right vote on a night the table got it wrong (2026-12-30): it goes with going far (+0.19), a good deal less than a catch does (+0.51).
+  { id: 'votedForTraitor', label: 'As a Faithful, voted for a Traitor who stayed', defaultPoints: 1 },
   { id: 'ledCaseAgainstTraitor', label: 'As a Faithful, led the case that banished a Traitor', defaultPoints: 2 },
   { id: 'ledCaseAgainstPartner', label: 'As a Traitor, led the case that banished a fellow Traitor', defaultPoints: 2 },
   { id: 'framedFaithful', label: 'As a Traitor, led the case that banished a Faithful', defaultPoints: 2 },
@@ -356,7 +358,7 @@ const researchRules = [
 
   {
     builtIn: 'voteByRole', votes: 'votedFor', ...BY_ROLE,
-    roleOnRole: 'turnedOnTraitor', otherOnRole: 'votedOutTraitor', roleOnOther: 'traitorVotedOutFaithful', otherOnOther: 'votedOutFaithful',
+    roleOnRole: 'turnedOnTraitor', otherOnRole: 'votedOutTraitor', roleOnOther: 'traitorVotedOutFaithful', otherOnOther: 'votedOutFaithful', otherOnRoleStayed: 'votedForTraitor',
   },
   {
     builtIn: 'caseLeadByRole', accusations: 'accusedBy', ...BY_ROLE,
@@ -432,7 +434,7 @@ const data = {
       id: 'roundTable',
       label: 'Round Table',
       events: [
-        'votedOutTraitor', 'turnedOnTraitor', 'traitorVotedOutFaithful', 'votedOutFaithful',
+        'votedOutTraitor', 'turnedOnTraitor', 'traitorVotedOutFaithful', 'votedOutFaithful', 'votedForTraitor',
         'ledCaseAgainstTraitor', 'ledCaseAgainstPartner', 'framedFaithful', 'ledCaseAgainstFaithful',
         'accusedAtRoundTable', 'survivedRoundTable', 'zeroVotes', 'banishedAsFaithful', 'banishedAsTraitor',
       ],

@@ -172,7 +172,8 @@ const byRoleEither = (rule, actor, target) => {
 };
 
 // The four pairings are each optional (a compiled rulebook scores only some: a Faithful catching a
-// Traitor, a Traitor fooling the table), but a rule needs at least one (`oneOf`).
+// Traitor, a Traitor fooling the table), but a rule needs at least one (`oneOf`). `otherOnRoleStayed` is a
+// vote's only: somebody without the role named somebody with it who wasn't sent home, by {exitMethod} or by `wentBy`, the vote's other ways out.
 const ROLE_PARAMS = {
   exitMethod: { type: 'exitMethod' },
   isRole: { type: 'condition' },
@@ -181,6 +182,8 @@ const ROLE_PARAMS = {
   otherOnRole: { type: 'event', optional: true },
   roleOnOther: { type: 'event', optional: true },
   otherOnOther: { type: 'event', optional: true },
+  otherOnRoleStayed: { type: 'event', optional: true },
+  wentBy: { type: 'exitMethods', optional: true },
 };
 const ROLE_EVENTS = ['roleOnRole', 'otherOnRole', 'roleOnOther', 'otherOnOther'];
 
@@ -237,14 +240,17 @@ const BUILT_INS = {
     oneOf: ROLE_EVENTS,
     describe:
       'Each vote for someone who left this episode by {exitMethod} scores by what the voter and the ' +
-      'person voted for were: has the role (isRole) or not (notRole). Either unknown: nothing.',
+      'person voted for were: has the role (isRole) or not (notRole). A vote for someone with the role who ' +
+      'stayed, by someone without it: {otherOnRoleStayed}. Either unknown: nothing.',
     run(entry, env, rule) {
       const actor = sideOf(rule, entry);
       const left = leavers(env, rule.exitMethod);
       const ids = [];
       for (const target of listOf(entry[rule.votes])) {
         const b = left.find((c) => env.same(c.name, target));
-        const type = b && byRole(rule, actor, sideOf(rule, b));
+        const c = b ? null : env.everyone.find((x) => env.same(x.name, target));
+        // (Whether they went is part of the fact: nothing while that isn't known. And one given the role later that night wasn't voted for with it.)
+        const type = b ? byRole(rule, actor, sideOf(rule, b)) : c && actor === false && sideOf(rule, c) === true && !test(rule.notRole, answers(c)) && (c.leftTheGame === 'no' || (c.leftTheGame === 'yes' && c.exitMethod && !listOf(rule.wentBy).includes(c.exitMethod))) ? rule.otherOnRoleStayed : null;
         if (type) ids.push(type);
       }
       return ids;
@@ -252,7 +258,12 @@ const BUILT_INS = {
     could(entry, env, rule, said) {
       const votes = listOf(entry[rule.votes]);
       const on = [...leavers(env, rule.exitMethod), ...mightHaveLeft(env, said)].filter((c) => !said(entry, rule.votes) || votes.some((v) => env.same(c.name, v)));
-      return on.flatMap((c) => byRoleEither(rule, sideOf(rule, entry), sideOf(rule, c)));
+      const could = on.flatMap((c) => byRoleEither(rule, sideOf(rule, entry), sideOf(rule, c)));
+      // A vote for somebody who stayed: open where who they named, a side, or whether that person went is.
+      if (!rule.otherOnRoleStayed || sideOf(rule, entry) === true) return could;
+      const gone = [rule.exitMethod, ...listOf(rule.wentBy)].flatMap((m) => leavers(env, m));
+      const still = env.everyone.filter((c) => !gone.includes(c) && sideOf(rule, c) !== false && !env.same(c.name, entry.name) && (!said(entry, rule.votes) || votes.some((v) => env.same(c.name, v))));
+      return still.length ? [...could, rule.otherOnRoleStayed] : could;
     },
   },
   caseLeadByRole: {
@@ -565,6 +576,7 @@ function paramProblems(rule, name, spec, list, ctx) {
   const v = rule[name];
   if (v === undefined) return spec.optional ? [] : [`${name}: missing (${rule.builtIn} needs it)`];
   if (spec.type === 'event') return eventProblems(v, name, list, ctx);
+  if (spec.type === 'exitMethods') return Array.isArray(v) && v.length && v.every((m) => ctx.exitMethods.includes(m)) ? [] : [`${name}: ${quote(v)} isn't a list of the format's exit methods`];
   if (spec.type === 'exitMethod') return ctx.exitMethods.includes(v) ? [] : [`${name}: ${quote(v)} isn't one of the format's exit methods`];
   if (spec.type === 'role') return roleNameProblems(v, name, ctx);
   if (spec.type === 'condition') return conditionProblems(v, 'research', ctx).map((m) => `${name}: ${m}`);

@@ -278,7 +278,7 @@ test("outcomes, not moments: what a moment brings with it is priced inside its r
   assert.deepEqual([row("tribalCouncilZeroVotes").after, row("immunityChallengeWon").after, row("immunityChallengeWon").outcome], [1, 3, 4], "immunity: 3 on top of the zero votes it brings, 4 in all");
   assert.equal(row("finalist").outcome, undefined, "what's brought along is priced as itself");
   assert.deepEqual(r.blocks.points.soleSurvivor, { exclusive: 3, shared: 3 });
-  assert.match(S.buildScoresPrompt({ show: "Survivor", blocks }), /list the other's id in "implies": we price the bigger one/);
+  assert.match(S.buildScoresPrompt({ show: "Survivor", blocks }), /list the other's id in "implies": we price the two together/);
   // Research's implies adds a chain the structure can't see; an id it doesn't know is a warning; itself is ignored.
   const more = { ...scores, chosenForReward: { rung: "earned", rarity: "mostEpisodes", implies: ["immunityChallengeSecond", "chosenForReward", "nope"] } };
   const r2 = S.reviewScores({ schema: 1, scores: more, add: [] }, blocks);
@@ -363,8 +363,11 @@ test("a vote's sides and its majority are two facts: both pay, a wrong vote with
   const blocks = clone(BUILT_IN_BLOCKS.traitors.blocks);
   const r = S.reviewScores({ scores: {} }, blocks);
   const pts = (id) => r.rows.find((x) => x.id === `${id}AtRoundTable` || x.id === `roundTable${id}`)?.after;
-  assert.equal(pts("traitorsCaught"), 3.5);
-  assert.deepEqual([pts("traitorsWrong"), pts("traitorsTurned")], [-0.5, 0]);
+  // Each side's best sign of playing well is worth the same, and what only takes being on a side is small.
+  assert.deepEqual([pts("traitorsCaught"), pts("traitorsTurned"), pts("traitorsSpotted")], [6, 6, 2]);
+  assert.deepEqual([pts("traitorsWrong"), pts("traitorsFooled"), r.rows.find((x) => x.id === "traitorsRecruited").after], [-0.5, 0.5, 1]);
+  // The vote is a risk anybody can see coming; being picked off in secret only ever happens to one side, and nobody can.
+  assert.deepEqual([r.rows.find((x) => x.id === "banishedAsTraitor").after, r.rows.find((x) => x.id === "murdered").after], [-3, 0]);
   // Its own list leaves the majority out; a rulebook nobody hand-wrote has both.
   const own = clone(blocks);
   for (const s of own.segments) delete s.momentsOff;

@@ -79,6 +79,11 @@ test("built-ins look across people", () => {
   const room = { castaways: [banished("Mo", "yes", ["Al"]), banished("Fay", "no", "Al"), banished("Unk", "unknown", ["Al"])] };
   assert.deepEqual(events(byVote, { name: "Al", mole: "no", votedFor: ["Mo", "Fay", "Unk", "Nobody"] }, { payload: room }), ["or", "oo"], "an unknown role on either side scores nothing");
   assert.deepEqual(events(byVote, { name: "Al", mole: "yes", votedFor: "Fay" }, { payload: room }), ["ro"]);
+  // Naming somebody with the role who stayed, in the vote's own way out or any other; one who only had it by the end of the night isn't one.
+  const spotted = [{ ...byVote[0], otherOnRoleStayed: "stayed", wentBy: ["Banished", "Banished at dawn"] }];
+  const table = { castaways: [...room.castaways, { name: "Sly", leftTheGame: "no", mole: "yes" }, { name: "Dawn", leftTheGame: "yes", exitMethod: "Banished at dawn", mole: "yes" }, { name: "Shot", leftTheGame: "yes", exitMethod: "Murdered", mole: "yes" }, { name: "Who", leftTheGame: "unknown", mole: "yes" }] };
+  for (const [votedFor, got] of [["Sly", ["stayed"]], ["Mo", ["or"]], ["Dawn", []], ["Shot", ["stayed"]], ["Who", []], ["Fay", ["oo"]]]) assert.deepEqual(events(spotted, { name: "Al", mole: "no", votedFor: [votedFor] }, { payload: table }), got, votedFor);
+  assert.deepEqual(events(spotted, { name: "Al", mole: "yes", votedFor: ["Sly"] }, { payload: table }), [], "one of their own, still in: nothing");
   assert.deepEqual(events(byCase, { name: "Al", mole: "yes" }, { payload: room }), ["rr", "ro"]);
   assert.deepEqual(events(byCase, { name: "Al", mole: "unknown" }, { payload: room }), []);
   // isRole wins over notRole when the answers disagree.

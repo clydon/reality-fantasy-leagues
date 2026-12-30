@@ -49,11 +49,14 @@ test("no cast known (or someone behind): no Who goes home?, so two moments", () 
   assert.deepEqual(callKeys(BUILT_IN_BLOCKS.survivor, 2, true), ["out", "m:idolPlayed"]);
 });
 
-test("a secret role's moments and a role's name are never called; the couch's own moments neither", () => {
-  const ids = callMoments(BUILT_IN_BLOCKS.traitors).map((m) => m.id);
+test("a secret role's moments and a role's name are never called where viewers guess at it; the couch's own moments neither", () => {
+  const own = BUILT_IN_BLOCKS.traitors;
+  const guess = { ...own, blocks: { ...own.blocks, twists: own.blocks.twists.map((t) => (t.type === "secretRole" ? { ...t, viewersGuess: true } : t)) } };
+  assert.ok(callMoments(own).some((m) => /Traitor/.test(m.label)), "where they know, one can be asked about");
+  const ids = callMoments(guess).map((m) => m.id);
   assert.ok(ids.length > 0);
   assert.ok(ids.every((id) => !/traitor|faithful|recruit/i.test(id)), ids.join());
-  const named = callMoments(BUILT_IN_BLOCKS.traitors).map((m) => m.label);
+  const named = callMoments(guess).map((m) => m.label);
   assert.ok(named.every((l) => !/Traitor|Faithful/.test(l)), named.join());
   const bd = SAMPLES.belowDeck.blocks || SAMPLES.belowDeck;
   assert.ok(callMoments(book(bd), 2).length >= 2, "a series still gets two");

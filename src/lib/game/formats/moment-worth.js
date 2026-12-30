@@ -1,9 +1,19 @@
 // What a built moment is worth, by its kind (the user, 2026-12-30): the moments a rulebook's own parts make are the same few kinds on every show, so where each stands on the
 // ladder (rulebook-scores.js LADDER) is said here once, and an AI prices only what it adds. Asked twice, ChatGPT gave the same built moment 1 point and then 3.
 //
-//   standsOn(m, blocks)     -> { rung, rarity } for a built moment; null for one added by hand, and for an amount (each point at a challenge), whose number needs the show's scale
+//   standsOn(m, blocks, as) -> { rung, rarity, flat? } for a built moment; null for one added by hand, and for an amount (each point at a challenge), whose number needs the show's scale.
+//                              `flat`: its points whatever the rung and however rare. `as`: as an earlier release had it (ERAS), for telling the numbers it wrote from somebody's
 //   alwaysBrings(blocks)    -> what never comes without what: a Map of moment id -> the ids that always come with it, for the same person in the same episode
 //   rarityCounted(counts, id) -> how rare the results say it is, or null where there aren't enough of them (COUNTED)
+//
+// The numbers go by two studies of what goes with going far, docs/RESEARCH-scoring-values.md and docs/RESEARCH-traitors-scoring-values.md, and by the same question asked of every
+// season we have results for (scripts/dev-test/what-tracks.js): voting for whoever goes home and having nobody vote against you go with it far more than anything else; a play that
+// changes who goes is worth much more than holding what did it; a group's win, a trip, a find and living through votes barely do.
+//   rolesOwn(counts, id)    -> whether the results say a moment added by hand is the secret role's own work (a task only they're given): the role comes with it, so it's worth what
+//                              going along is. A list with a few of those paid its hidden side an extra point an episode for having the role.
+//
+// A show with a secret role has two sides, and they're worth about the same played equally well (the user, 2026-12-30: "I don't want traitors to automatically run away with points
+// even if they are bad traitors"). SIDES is one set, tuned together over the study's 20 seasons (scripts/dev-test/sides.js on ours): move one and the others have to be looked at.
 //
 // The rarity here is how often that kind comes up on a show nobody has counted yet: results on record say it better (rarityCounted).
 //
@@ -14,6 +24,19 @@ const { hasGroupWin, winsOf } = require('./rulebook-schema.js');
 
 const list = (v) => (Array.isArray(v) ? v : []);
 const at = (rung, rarity = 'mostEpisodes') => ({ rung, rarity });
+const flat = (rung, points) => ({ rung, rarity: 'mostEpisodes', flat: points });
+
+/**
+ * What the two sides of a hunt get for what only one of them can do. A hidden person gets little for being one (going along with a vote the others made, being picked to join), and as
+ * much for giving up one of their own as a hunter does for catching one: each side's best sign of playing well. The open vote is a risk anybody can see coming, and falls on the hidden
+ * side more than twice as often: it costs more than another show's. Being picked off in secret, which only happens to hunters and nobody can see coming, costs nothing.
+ */
+const SIDES = {
+  Caught: flat('bigPlay', 6), Spotted: flat('earned', 2), Wrong: at('slip'), Turned: flat('bigPlay', 6), Fooled: at('along'), Recruited: at('edge'),
+  votedOut: flat('out', -3), pickedOff: at('nothing'),
+};
+/** What earlier releases had, where it was different: the prices they wrote are the app's own, never somebody's. 5.64 and 5.65 went out on 2026-12-30, hours apart. */
+const ERAS = ['5.64', '5.65'];
 
 /** A show with a secret role: everyone plays its contests together, and voting is a hunt. */
 const hunts = (blocks) => list(blocks.twists).some((t) => t && t.type === 'secretRole' && list(t.roles).length >= 2);
@@ -40,20 +63,45 @@ const together = (seg, blocks) => hasGroupWin(seg, blocks) && seg.groupWin === '
 
 const SEGMENT = {
   GroupWon: at('edge'), Second: at('edge'), Third: at('along'), Best: at('edge'), Worst: at('slip'), Last: at('lost'), Lost: at('lost'),
-  ZeroVotes: at('edge'), SurvivedVotes: at('edge'), VotedWithMajority: at('along'), VotedAgainstMajority: at('slip'),
+  ZeroVotes: at('edge'), SurvivedVotes: at('edge'), VotedWithMajority: at('edge'), VotedAgainstMajority: at('slip'),
   TargetedSurvived: at('earned', 'someEpisodes'), Bottom: at('slip'), Replacement: at('slip'), PickedFirst: at('earned'), NotPicked: at('slip'),
   EarnedAdvantage: at('earned', 'someEpisodes'), SharedReward: at('along'), AtRisk: at('slip'),
 };
 const TWIST = {
-  Recruited: at('earned', 'onceOrTwice'), TurnedDown: at('edge'), MadeFinale: at('edge'),
-  Got: at('earned', 'someEpisodes'), Played: at('edge'), CancelledVotes: at('bigPlay', 'onceOrTwice'), SavedBy: at('earned', 'onceOrTwice'), SavedSomeone: at('earned', 'someEpisodes'),
+  Recruited: SIDES.Recruited, TurnedDown: at('edge'), MadeFinale: at('edge'),
+  Got: at('earned', 'someEpisodes'), Played: at('edge'), CancelledVotes: at('wonAlone', 'onceOrTwice'), SavedBy: at('earned', 'onceOrTwice'), SavedSomeone: at('bigPlay', 'someEpisodes'),
   UsedAgainst: at('lost'), ExtraVote: at('edge'), SkippedTask: at('edge'), SavedByOther: at('edge'), PlayedOnSomeone: at('edge'), WentHomeHolding: at('lost'),
   // Going again is already what the way out says, and waiting somewhere for a way back isn't play.
   CameBack: at('earned', 'onceOrTwice'), WonWayBack: at('bigPlay', 'onceOrTwice'), SentHomeAgain: at('nothing'), OutForGood: at('nothing'), Arrived: at('nothing'),
   CameBackWithAdvantage: at('earned', 'someEpisodes'), LostSomething: at('lost'),
 };
 
-function standsOn(m, blocks) {
+/** Where 5.64 and 5.65 had a moment that this one has elsewhere; undefined where it was the same, null where there was none. */
+function stoodOn(m, blocks, era) {
+  const from = m.from.segment || m.from.twist;
+  const suffix = from ? m.id.slice(from.length) : '';
+  if (m.from.segment) {
+    if (suffix === 'VotedWithMajority') return at('along');
+    const seg = list(blocks.segments).find((s) => s.id === from);
+    if (era === '5.64' && suffix === 'Won' && seg && seg.onTheLine !== 'points' && !(seg.takesPart === 'groups' && hasGroupWin(seg, blocks) && seg.groupWin === 'own') && !(seg.decidedBy === 'headToHead' && seg.onTheLine === 'goingHome') && (seg.takesPart === 'drawn' || together(seg, blocks))) return at('edge');
+  } else if (m.from.twist) {
+    if (/^CaughtAt/.test(suffix)) return at('bigPlay', 'someEpisodes');
+    if (/^SpottedAt/.test(suffix)) return null;
+    if (/^FooledAt/.test(suffix)) return at('edge');
+    if (/^TurnedAt/.test(suffix)) return at('nothing');
+    return { Recruited: at('earned', 'onceOrTwice'), CancelledVotes: at('bigPlay', 'onceOrTwice'), SavedSomeone: at('earned', 'someEpisodes') }[suffix];
+  } else if (m.from.wayOut) {
+    const way = list(blocks.waysOut).find((w) => w.id === m.from.wayOut);
+    if (way && way.means === 'out' && way.cause && typeof way.cause === 'object') return at('out');
+  }
+  return undefined;
+}
+
+function standsOn(m, blocks, as = null) {
+  if (as && m && !m.custom && !m.place && m.from && !(m.ask && m.ask.type === 'number')) {
+    const was = stoodOn(m, blocks, as);
+    if (was !== undefined) return was;
+  }
   if (!m || m.custom || m.place || !m.from) return null;
   if (m.ask && m.ask.type === 'number') return null;
   const seg = m.from.segment ? list(blocks.segments).find((s) => s.id === m.from.segment) : null;
@@ -78,15 +126,15 @@ function standsOn(m, blocks) {
     if (suffix === 'Picked') return at(seg.onTheLine === 'atRisk' ? 'slip' : 'along');
     // Where votes are a hunt for somebody hidden, being right alone never costs.
     if (suffix === 'VotedAgainstMajority' && hunts(blocks)) return at('nothing');
+    // And voting with everybody else says less: what it was worth is whom it sent home.
+    if (suffix === 'VotedWithMajority' && hunts(blocks)) return at('along');
     return SEGMENT[suffix] || null;
   }
   const twist = m.from.twist ? list(blocks.twists).find((t) => t.id === m.from.twist) : null;
   if (twist) {
     const suffix = m.id.slice(twist.id.length);
-    if (/^CaughtAt/.test(suffix)) return at('bigPlay', 'someEpisodes');
-    if (/^FooledAt/.test(suffix)) return at('edge');
-    if (/^WrongAt/.test(suffix)) return at('slip');
-    if (/^TurnedAt/.test(suffix)) return at('nothing');
+    const vote = /^(Caught|Spotted|Fooled|Wrong|Turned)At/.exec(suffix);
+    if (vote) return SIDES[vote[1]];
     if (suffix === 'Went') return at(m.exile ? 'nothing' : 'along');
     return TWIST[suffix] || null;
   }
@@ -95,6 +143,9 @@ function standsOn(m, blocks) {
     if (way.means === 'winner') return at('wonSeason', 'onceOrTwice');
     if (way.means === 'finalist') return at('bigPlay', 'onceOrTwice');
     if (way.means === 'ending') return at('nothing');
+    const by = way.cause && typeof way.cause === 'object' && hunts(blocks) ? list(blocks.segments).find((s) => s.id === way.cause.segment) : null;
+    if (by && way.means === 'out' && (by.voters === 'secretGroup' || by.decidedBy === 'pick')) return SIDES.pickedOff;
+    if (by && way.means === 'out' && by.decidedBy === 'vote' && by.voters === 'cast') return SIDES.votedOut;
     if (way.means === 'outForOne' || way.cause === undefined || way.cause === 'story' || typeof way.cause === 'object') return at('out');
     if (way.cause === 'medical') return at('nothing');
     // Let go by whoever runs the place is how people leave a show nobody wins; on a competition it's for something they did.
@@ -118,7 +169,7 @@ function standsOn(m, blocks) {
  *     played without it, so there the deed keeps the points and playing it says nothing more;
  *   - saved from a secret group's choice is having been its target; winning a way back is being back; coming back from a trip with something is having gone.
  */
-function alwaysBrings(blocks) {
+function alwaysBrings(blocks, as = null) {
   const b = blocks && typeof blocks === 'object' ? blocks : {};
   const out = new Map();
   const add = (from, to) => {
@@ -134,7 +185,7 @@ function alwaysBrings(blocks) {
   const secret = segs.filter((v) => v.decidedBy === 'vote' && v.voters === 'secretGroup');
   for (const s of segs) {
     // (Not one a group can win: a group that's safe is never at the vote, so nothing comes along with it.)
-    if (winsOf(s) && s.onTheLine === 'safety' && !together(s, b)) for (const v of votes) if (!v.skippedBy || v.skippedBy === s.id) add(`${s.id}Won`, `${v.id}ZeroVotes`);
+    if (winsOf(s) && s.onTheLine === 'safety' && (as === '5.64' || !together(s, b))) for (const v of votes) if (!v.skippedBy || v.skippedBy === s.id) add(`${s.id}Won`, `${v.id}ZeroVotes`);
     if (winsOf(s) && s.decides === 'bestAndWorst') add(`${s.id}Won`, `${s.id}Best`);
     if (winsOf(s) && s.onTheLine === 'advantage') add(`${s.id}Won`, `${s.id}EarnedAdvantage`);
     if (winsOf(s) && s.decidedBy === 'headToHead' && s.onTheLine === 'goingHome' && s.often === 'onePhase' && s.phase === 'finale') for (const f of finalists) add(`${s.id}Won`, f.id);
@@ -171,4 +222,10 @@ function rarityCounted(counts, id) {
   return share >= COUNTED.most ? 'mostEpisodes' : share > COUNTED.some ? 'someEpisodes' : 'onceOrTwice';
 }
 
-module.exports = { standsOn, alwaysBrings, rarityCounted, mainContest, COUNTED };
+/** Two times in three it was somebody with the role, on a show where most people haven't got it. */
+function rolesOwn(counts, id) {
+  const c = counts && Object.prototype.hasOwnProperty.call(counts, id) ? counts[id] : null;
+  return !!c && c.hidden >= 2 && c.hidden / c.people >= 2 / 3;
+}
+
+module.exports = { standsOn, alwaysBrings, rarityCounted, rolesOwn, hunts, mainContest, COUNTED, ERAS };

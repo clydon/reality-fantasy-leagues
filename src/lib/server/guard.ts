@@ -199,9 +199,9 @@ export function throughEpisode<T>(items: T[], seen: number, episodeOf: (item: T)
   return items.filter((item) => withinSeen(episodeOf(item), seen) !== null);
 }
 
-/** The fields of a person a format keeps secret until they've left the game: the Traitors' role. */
+/** The fields of a person a format keeps secret until they've left the game: a role its viewers have to guess too (cast-stats.ts viewersGuess). */
 export function secretFields(format: { roles?: unknown } | null | undefined): string[] {
-  return format?.roles ? ["role"] : [];
+  return (format?.roles as { viewersGuess?: true } | null | undefined)?.viewersGuess === true ? ["role"] : [];
 }
 
 /**

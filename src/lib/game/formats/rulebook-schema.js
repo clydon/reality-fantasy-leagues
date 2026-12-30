@@ -14,7 +14,7 @@
 //     segments: [{ id, name, summary?, decidedBy, voters?, pickers?, takesPart?, decides?, onTheLine?, often, phase?, from?, until?, momentsOff?,
 //                  groupWin?, places?, skippedBy?, picks?, picked?, replaced?, oneMember?, pickedBy?, cuts? }],
 //     waysOut:  [{ id, name, means, cause?: { segment } | ownChoice | medical | removed | story, winnerToo? }],
-//     twists:   [{ id, type, name, summary?, ...that type's answers (an advantage's cancelled? and onWhom?, a side trip's away?) }],
+//     twists:   [{ id, type, name, summary?, ...that type's answers (an advantage's cancelled? and onWhom?, a side trip's away?, a secret role's viewersGuess?) }],
 //     customMoments: [{ id, label, short?, question?, uses?, during?: { segment } | { twist }, counted, per?, answeredBy, reliability?, exceptWinners?,
 //                      who? (a talk show's: 'optional'),
 //                      addedFrom? (G1 part 4: a season's added moment, asked from that episode on: formats/added-moments.js),
@@ -397,7 +397,7 @@ const QUESTIONS = {
     roles: 'What are the roles?', revealed: 'When is it revealed?', canSwitch: 'Can someone switch?',
     oneIsCalled: "What's one called?", place: 'Where do they wait? (blank if they go home)', gotBy: 'How do they get it?', wonAt: 'Which segment?', does: 'What does it do?', lasts: 'How long does it last?',
     comebackWho: 'Who comes in?', comebackHow: 'How?', tripWho: 'Who goes?', canGet: 'What can they come back with?',
-    cancelled: 'How are cancelled votes known?', away: 'Does it take them away from their group?', onWhom: 'Is it known whom it was played on?',
+    cancelled: 'How are cancelled votes known?', away: 'Does it take them away from their group?', onWhom: 'Is it known whom it was played on?', viewersGuess: 'Do viewers have to guess who it is too?',
   },
   moment: {
     label: 'What happens?', during: 'Where does it happen?', counted: 'How is it counted?', answeredBy: 'Who answers it?',
@@ -864,6 +864,10 @@ function blocksProblems(blocks) {
       if (t.type !== 'comeback' || t.who !== 'peopleWhoLeft') add(`${at}.place`, `${name}: where they wait only goes with people who left coming back`);
       else if (!isText(t.place) || t.place.trim().length > 24) add(`${at}.place`, `${name}: where they wait should be the show's own name for it, 24 letters at most`);
     }
+    if (t.viewersGuess !== undefined) {
+      if (typeof t.viewersGuess !== 'boolean') add(`${at}.viewersGuess`, `${name}: whether viewers have to guess who it is should be yes or no`);
+      else if (t.viewersGuess && t.type !== 'secretRole') add(`${at}.viewersGuess`, `${name}: whether viewers have to guess only goes with a secret role`);
+    }
     if (t.onWhom !== undefined) {
       if (typeof t.onWhom !== 'boolean') add(`${at}.onWhom`, `${name}: whether it's known whom it was played on should be yes or no`);
       else if (t.onWhom && !(t.type === 'advantage' && list(t.does).some((d) => d === 'savesSomeone' || d === 'hurtsSomeone'))) add(`${at}.onWhom`, `${name}: whom it was played on only goes with an advantage that saves or hurts someone else`);
@@ -1018,7 +1022,7 @@ function blocksProblems(blocks) {
 }
 
 // The optional refinements an item can carry (the header), and where blocksProblems locates each one.
-const REFINEMENTS = ['groupWin', 'places', 'skippedBy', 'winnerToo', 'cancelled', 'away', 'exceptWinners', 'picks', 'picked', 'replaced', 'oneMember', 'onWhom', 'who', 'pickedBy', 'from', 'until', 'cuts'];
+const REFINEMENTS = ['groupWin', 'places', 'skippedBy', 'winnerToo', 'cancelled', 'away', 'exceptWinners', 'picks', 'picked', 'replaced', 'oneMember', 'onWhom', 'viewersGuess', 'who', 'pickedBy', 'from', 'until', 'cuts'];
 const REFINED_AT = new RegExp(`^(segments|waysOut|twists|customMoments)\\[([^\\]]+)\\]\\.(${REFINEMENTS.join('|')})$`);
 
 /**

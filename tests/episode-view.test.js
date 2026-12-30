@@ -128,7 +128,21 @@ test("the reveal's plates: faces and the tribe each was in for the episode, the 
   } else assert.equal(p.title, "No pick");
 });
 
-test("the Traitors (BACKLOG 118): nothing that tells a still-in player's secret role, in the episode's scorers or the reveal's why", () => {
+/** The same show if its viewers had to guess who has the role too (a rulebook's viewersGuess): the only kind whose roles are kept from them. */
+const guessed = (format) => Object.assign(Object.create(format), { roles: { ...format.roles, viewersGuess: true } });
+/** `run` with every format that has roles read that way. */
+const whileGuessed = (run) => {
+  const engine = jiti("../src/lib/game/state-logic.js"); // (the TypeScript's own copy of it)
+  const was = engine.formatOf;
+  engine.formatOf = (state) => ((f) => (f.roles ? guessed(f) : f))(was(state));
+  try {
+    return run();
+  } finally {
+    engine.formatOf = was;
+  }
+};
+
+test("a role viewers guess at (BACKLOG 118): nothing that tells a still-in player's, in the episode's scorers or the reveal's why; where they know, it's said", () => {
   const traitors = { ...data, showId: "traitors" };
   const state = S.migrateLeagueState(JSON.parse(JSON.stringify(buildDemoState(traitors, "active-roster", CURSOR))));
   const me = ann(state);
@@ -139,18 +153,19 @@ test("the Traitors (BACKLOG 118): nothing that tells a still-in player's secret 
   S.ActiveRosterLogic.addEvent(state, five.id, "turnedOnTraitor", stillIn.id);
   S.ActiveRosterLogic.addEvent(state, five.id, "missionStandout", stillIn.id);
   const label = (id) => S.formatOf(state).events.find((e) => e.id === id).label;
-  const r = revealIn(ref("active-roster"), state, me, CURSOR, userOf);
+  assert.match(revealIn(ref("active-roster"), state, me, CURSOR, userOf).lineup.starters.find((s) => s.name === stillIn.name).why, /voted out another Traitor/, "the Traitors: viewers know who they are");
+  const r = whileGuessed(() => revealIn(ref("active-roster"), state, me, CURSOR, userOf));
   const mine = r.lineup.starters.find((s) => s.name === stillIn.name);
   assert.ok(!/voted out (a fellow|another) Traitor/.test(mine.why), `the why never says it: ${mine.why}`);
   assert.ok(mine.why.includes(label("missionStandout")), "what isn't secret is still said");
   // The episode's top scorers count them without it.
-  const scorer = episodesSeen(ref("active-roster"), state, me, CURSOR).find((e) => e.number === CURSOR).scorers.find((s) => s.name === stillIn.name);
+  const scorer = whileGuessed(() => episodesSeen(ref("active-roster"), state, me, CURSOR)).find((e) => e.number === CURSOR).scorers.find((s) => s.name === stillIn.name);
   const all = mine.points;
   assert.equal(scorer.points, S.roundPoints(all - S.ActiveRosterLogic.pointsFor(state, "turnedOnTraitor")), "a scorer's points leave the secret one out");
   // Once they've left, it's told.
   stillIn.status = "eliminated";
   stillIn.exitEpisodeId = five.id;
-  const told = revealIn(ref("active-roster"), state, me, CURSOR, userOf).lineup.starters.find((s) => s.name === stillIn.name);
+  const told = whileGuessed(() => revealIn(ref("active-roster"), state, me, CURSOR, userOf)).lineup.starters.find((s) => s.name === stillIn.name);
   // (In the rulebook's words for it, where the show's own list says "a fellow Traitor".)
   assert.match(told.why, /As a Traitor, voted out another Traitor at Round Table/, "told once they've left");
 });

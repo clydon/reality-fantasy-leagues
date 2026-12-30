@@ -191,16 +191,19 @@ function twistMoments(t, blocks) {
       // Role-aware votes, for every vote by the cast that sends someone home: known from who voted for whom and
       // the roles the show revealed (today's voteByRole), so nothing more is asked.
       for (const s of list(blocks.segments).filter((x) => x.decidedBy === 'vote' && x.voters === 'cast' && x.onTheLine === 'goingHome')) {
-        make(`CaughtAt${up(s.id)}`, `As a ${other}, voted out a ${secret} at ${s.name}`, 3);
-        make(`FooledAt${up(s.id)}`, `As a ${secret}, voted out a ${other} at ${s.name}`, 1);
+        make(`CaughtAt${up(s.id)}`, `As a ${other}, voted out a ${secret} at ${s.name}`, 6);
+        // The right vote on a night the table got it wrong (the user, 2026-12-30): never beside CaughtAt for the same vote.
+        make(`SpottedAt${up(s.id)}`, `As a ${other}, voted for a ${secret} at ${s.name}, who stayed in`, 2);
+        make(`FooledAt${up(s.id)}`, `As a ${secret}, voted out a ${other} at ${s.name}`, 0.5);
         // The same vote where it was one of their own (the user, 2026-12-30: every different fact is tracked, then judged): the hunters getting it wrong costs a
-        // little, so following the crowd to a wrong vote comes to nothing beside "Voted with the majority"; the secret side voting one of theirs out is worth nothing.
+        // little, so following the crowd to a wrong vote comes to nothing beside "Voted with the majority"; the secret side voting one of theirs out keeps them hidden,
+        // and is the best sign of one playing well (docs/RESEARCH-traitors-scoring-values.md), so it's worth what catching one is.
         make(`WrongAt${up(s.id)}`, `As a ${other}, voted out another ${other} at ${s.name}`, -0.5);
-        make(`TurnedAt${up(s.id)}`, `As a ${secret}, voted out another ${secret} at ${s.name}`, 0);
+        make(`TurnedAt${up(s.id)}`, `As a ${secret}, voted out another ${secret} at ${s.name}`, 6);
       }
     }
     if (secret && t.canSwitch === 'recruited') {
-      make('Recruited', `Recruited as a ${secret}`, 3);
+      make('Recruited', `Recruited as a ${secret}`, 1);
       yes('TurnedDown', `Refused to become a ${secret}`, 1, `was offered the chance to become a ${secret} and refused`);
     }
     if (secret && t.revealed === 'atFinale') make('MadeFinale', `Reached the finale as a ${secret}`, 3);
@@ -415,6 +418,7 @@ function shortOf(m, blocks) {
     const t = list(blocks && blocks.twists).find((x) => x.id === from.twist);
     const [secret, other] = list(t && t.roles);
     if (/^CaughtAt/.test(suffix) && secret) return `Caught ${lc(secret)}`;
+    if (/^SpottedAt/.test(suffix) && secret) return `Spotted ${lc(secret)}`;
     if (/^FooledAt/.test(suffix) && other) return `Fooled ${lc(other)}`;
     if (/^WrongAt/.test(suffix)) return 'Wrong vote';
     if (/^TurnedAt/.test(suffix) && secret) return `Voted out own ${lc(secret)}`.length <= 24 ? `Voted out own ${lc(secret)}` : 'Voted out their own';

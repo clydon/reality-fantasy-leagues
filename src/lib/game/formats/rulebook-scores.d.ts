@@ -15,7 +15,8 @@ export const RARITY_FROM: number;
 /** In a shared league the rarity step counts this many times over. */
 export const SHARED_RARITY: number;
 /** How often each moment really happened: of the episodes with results it was looked for in, the ones it happened in (db/rulebooks.js momentCounts). */
-export type MomentCounts = Record<string, { episodes: number; times: number }>;
+/** `people`: how many times somebody did it, on a show with a secret role; `hidden`: of those, how many had the role by then. */
+export type MomentCounts = Record<string, { episodes: number; times: number; people?: number; hidden?: number }>;
 /** What each moment brings with it (moment id -> the ids it brings), from the rulebook's structure. */
 export function chainsOf(blocks: RulebookBlocks): Map<string, Set<string>>;
 export const PER_UNIT: { id: "perUnit"; min: number; max: number };

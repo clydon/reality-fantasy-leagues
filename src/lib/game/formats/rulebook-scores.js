@@ -56,7 +56,7 @@
 const { OPT, SCHEMA_VERSION, blocksProblems, camelId, partWord } = require('./rulebook-schema.js');
 const { momentsFor } = require('./rulebook-moments.js');
 const { parseRulebookAnswer, builtTwin } = require('./rulebook-research.js');
-const { standsOn, alwaysBrings, rarityCounted } = require('./moment-worth.js');
+const { standsOn, alwaysBrings, rarityCounted, rolesOwn, hunts } = require('./moment-worth.js');
 const { diffBlocks, opLines } = require('./rulebook-patch.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
@@ -68,16 +68,30 @@ const ID = /^[a-z][A-Za-z0-9]*$/;
 /** The ladder, top rung first. A moment stands on one rung; its points are the rung's. */
 const LADDER = [
   { id: 'wonSeason', points: 6, test: "Won the whole season. The finale's winner, nobody else." },
-  { id: 'wonAlone', points: 4, test: "Won the week's biggest contest on their own, or won a head-to-head that sent the loser home (an elimination)." },
-  { id: 'bigPlay', points: 3, test: 'One or two people changed who went home or who was safe: played an advantage that cancelled votes, won a way back in, caught out a secret role, reached the final.' },
+  { id: 'wonAlone', points: 4, test: "Won the week's biggest contest on their own, or won a head-to-head that sent the loser home (an elimination), or cancelled votes with an advantage they played." },
+  { id: 'bigPlay', points: 3, test: 'One or two people changed who went home or who was safe: saved someone else with an advantage, won a way back in, reached the final.' },
   { id: 'earned', points: 2, test: "Earned something most people there didn't: found or won an advantage, won a reward alone, won as one of a small team, picked first, survived being the target." },
-  { id: 'edge', points: 1, test: 'A small edge on the field: came 2nd, won as one of a large group, no votes against them, votes against them survived.' },
-  { id: 'along', points: 0.5, test: 'Happened to most people who were there: voted with the majority, took part, was picked, shared a reward, came 3rd.' },
+  { id: 'edge', points: 1, test: 'A small edge on the field: voted for whoever went home, no votes against them, came 2nd, won as one of a large group, votes against them survived.' },
+  { id: 'along', points: 0.5, test: 'Happened to most people who were there: took part, was picked, shared a reward, came 3rd.' },
   { id: 'nothing', points: 0, test: "Says nothing about how well they play (medically removed, arrived partway through), isn't something one person did (a happening of the show as a whole), or can't happen on this show." },
   { id: 'slip', points: -0.5, test: 'A small slip: sat out, voted against the majority, put at risk, picked last.' },
   { id: 'lost', points: -1, test: 'Lost to someone and stayed in: lost a head-to-head, finished last, had an advantage used against them, went home holding one, a finalist with no jury votes.' },
   { id: 'out', points: -2, test: 'Left the game by losing: voted out, lost the elimination, last across the line. The usual way out.' },
   { id: 'ownFault', points: -3, test: 'Left by their own doing: quit, disqualified, removed for conduct.' },
+];
+/**
+ * What our own two studies found (docs/RESEARCH-scoring-values.md, docs/RESEARCH-traitors-scoring-values.md; the same asked of the whole library: scripts/dev-test/what-tracks.js), for
+ * an AI choosing between two rungs (the user, 2026-12-30: "Those studies should be included in the prompt that scores"). Short, and no show named: it's asked of every one.
+ */
+const TRACKS = [
+  'Reading the game right and acting on it (voting for whoever goes home, finding out somebody hidden) goes with lasting longest, far more than anything else. So does nobody voting against you.',
+  'A play that changes who goes home is worth much more than finding or holding what did it.',
+  "Winning alone tracks it a little. A group's win, a prize, a trip and a lucky find come up a lot and barely track it: keep them small.",
+  "Being in danger and getting through says little by itself, unless something they did got them through.",
+  'What most people there get every week is worth next to nothing, however good it sounds.',
+  'A small slip is a tiebreaker (slip), never more.',
+  "Going home is the big minus only where a person could see it coming. Picked off in secret, or hurt, isn't their play.",
+  'Where the show has two sides, being on one is worth nothing: a good player on either should come out about even.',
 ];
 /** How often a moment comes up across a season: what a moment on earned or above (RARITY_FROM) gains on top of its rung. */
 const RARITY = [
@@ -137,16 +151,20 @@ function buildScoresPrompt({ show, season, airing = false, aired = 0, episodeCou
     '',
     'Five rules:',
     "1. No names and no results, anywhere. People read this before they've watched: never name anyone in the cast, and never say what happened in a particular episode. Describe what can happen, not what happened.",
-    "2. Score by the ladder, nothing else. Every moment stands on one rung, chosen by the rung's test; its points are the rung's, plus its rarity step on earned or above. Judge what the moment is and how often the show produces it, never how a season or a person is going: the same moment stands on the same rung with the same rarity today, tomorrow and next season. A twist the show offers once a season (a mutiny, a coin flip, a one-time offer) takes rarity oneOff and scores 0: it's shown, never scored. A moment that isn't something one person did or had done to them (the tip is revealed, a guest complains, the weather turns) stands on nothing, and its why says so: it says nothing about anyone. When a moment always brings another with it for the same person in the same episode (winning the season means reaching the final; winning immunity means no votes against you at that vote), list the other's id in \"implies\": we price the bigger one so the two together are worth its rung, so never lower a rung for that yourself. The moments under \"Already priced\" have their points: never answer for those.",
-    "3. A missing moment is something a recap reliably reports about one person as yes or no, a count or an amount, in the show's own words (\"Got in a fight\", \"Called out an opponent\", \"Eliminated in a purge\"). Never a judgement call (\"funniest moment\"), never something these moments already cover, never something that can't happen without one of them or that describes the same event as one (\"Was accused several times\" beside \"Was accused\"): one thing that happens scores once. Every fact about a vote that's listed below (who it sent home, which side they were on, with or against the majority) is there already, in whatever words. Never something that can't happen on this show. Its label is clear on its own: someone who reads only those words knows what happened to that person and whether it was good or bad for them (\"Picked at the meeting\" fails: picked for what? \"Picked to go home at the meeting\" passes). Up to 12, the most telling first. For each, say whether this kind of moment has happened in earlier seasons of the show (anyone who's watched before would expect it) or is new to this season, and the first episode of this season it could happen in under the show's rules.",
+    "2. Score by the ladder, nothing else. Every moment stands on one rung, chosen by the rung's test. Judge what the moment is and how often the show produces it, never how a season or a person is going: the same moment stands on the same rung with the same rarity today and next season. A twist the show offers once a season (a mutiny, a coin flip) takes rarity oneOff. A moment that isn't something one person did or had done to them (the tip is revealed, a guest complains, the weather turns) stands on nothing, and its why says so. When a moment always brings another with it for the same person in the same episode (winning the season means reaching the final; winning immunity means no votes against you at that vote), list the other's id in \"implies\": we price the two together, so never lower a rung for that yourself. The moments under \"Already priced\" have their points: never answer for those.",
+    "3. A missing moment is something a recap reliably reports about one person as yes or no, a count or an amount, in the show's own words (\"Got in a fight\", \"Called out an opponent\", \"Eliminated in a purge\"). Never a judgement call (\"funniest moment\"), never something these moments already cover, never something that can't happen without one of them or that describes the same event as one (\"Was accused several times\" beside \"Was accused\"). Every fact about a vote that's listed below is there already, in whatever words. Never something that can't happen on this show. Its label is clear on its own: someone who reads only those words knows what happened to that person and whether it was good or bad for them (\"Picked at the meeting\" fails: picked for what? \"Picked to go home at the meeting\" passes). Up to 12, the most telling first. For each, say whether this kind of moment has happened in earlier seasons of the show (anyone who's watched before would expect it) or is new to this season, and the first episode of this season it could happen in under the show's rules.",
     '4. Score a moment by what the rulebook below says it means, never by a guess from its words. If a fan who reads only its words could take them two opposite ways (picked to stay, or picked to go home), score it as the rulebook means it and add "unclear": the two ways, in one short line. Only for a real double meaning: most moments have none.',
     '5. Anything that doesn\'t fit goes in "leftOut", one sentence each, with no names or results either, each with the first episode it concerns.',
     '',
-    "The ladder. Why it is built this way, so you never need to adjust a value: the week's biggest win (4) beats any two small edges (1 + 1), so whoever won the week is the week's top earner; the worst anyone can lose in a week (-3, plus a slip) is under one biggest win, and whoever leaves earns nothing more, so one bad week is at most one good week undone; what most of the field gets each week is small, and what one or two people get is 2 or more, so weekly totals differ instead of bunching.",
+    "What goes with playing well, counted over about 90 seasons of shows like this. Use it to choose between two rungs:",
+    ...TRACKS.map((t) => `  - ${t}`),
+    ...(hunts(b) ? ["  - Here one side is secret, and both sides must be worth the same played equally well: what somebody only gets to do because they have the secret role (its tasks, its meetings) stands on along."] : []),
+    '',
+    "The ladder. It's balanced already, so never adjust a value: the week's biggest win beats any two small edges, one bad week undoes at most one good one, and what most people get is small.",
     ...LADDER.map((r) => `  ${r.id}: ${r.points > 0 ? '+' : ''}${r.points}. ${r.test}`),
     `  ${PER_UNIT.id}: for a moment counted per amount (each point, each $1,000, each day) only: give "points" per unit (the moment says per how much: "per 1,000" is per $1,000), between ${PER_UNIT.min} and ${PER_UNIT.max}, so a typical ${part}'s total for whoever does best lands on earned (2) or wonAlone (4), and say the typical amount in "why". No rarity step.`,
     '',
-    'Rarity, for every moment, from how the show has played across its seasons: a moment on earned or above gains this on top of its rung, so a rare thing earned beats a common one; a small edge gains nothing (it is still a small edge), and a moment worth 0 or less gains nothing, so a rare disaster is no worse than a common one.',
+    'Rarity, for every moment, from how the show has played across its seasons: a moment on earned or above gains this on top of its rung. A smaller one, or a negative one, gains nothing.',
     ...RARITY.map((r) => (r.zero ? `  ${r.id}: 0 in all, whatever its rung. ${r.test}` : `  ${r.id}: +${r.bump}. ${r.test}`)),
     ''
   );
@@ -236,9 +254,11 @@ function namesIn(text, castNames) {
  * The points a rung (or perUnit's own number) gives, with the rarity step on earned or above, or why it can't. A missing
  * or unknown rarity is the common one (a warning, in `note`), never a refusal: the rung is what matters.
  */
-function pointsOf(entry, counted = null) {
+function pointsOf(entry, counted = null, flat = undefined) {
   if (!isObj(entry)) return { problem: 'no rung' };
   const why = typeof entry.why === 'string' ? entry.why.trim().slice(0, 200) : '';
+  // One of ours whose points are its own, however rare it is (moment-worth.js SIDES).
+  if (Number.isFinite(flat)) return { points: flat, shared: flat, rung: entry.rung, rarity: null, why, note: null };
   const rung = rungOf(entry.rung);
   if (rung) {
     // What the results say of it beats what anybody says, bar a one-off: that's what it is, not how often.
@@ -283,13 +303,14 @@ function visibleAt(firstEpisode, mark) {
  * (as custom moments with their points), what it left out and why, and the blocks with all of it applied. A moment the
  * answer didn't score keeps its points (a warning), but a built one stands where its kind does (standsOn), whatever the
  * answer says of it. `counts` is how often each really happened (db/rulebooks.js momentCounts), where that's known. `asWas`: priced the
- * way it was before 2026-12-30 (every rung the answer's own), for telling a price an answer gave from one somebody set (db/prices.js). A split value ({ exclusive, shared }) takes the number for both, as
+ * way it was before 2026-12-30 (every rung the answer's own), for telling a price an answer gave from one somebody set (db/prices.js); or a release's name (moment-worth.js ERAS), as that one priced it. A split value ({ exclusive, shared }) takes the number for both, as
  * the editor's stepper does. `mark`: where the reader is (their Where I am mark); a new-this-season moment past it, and
  * a "didn't fit" note past it, are held: not in `added`, `leftOut`, `lines`, `changes` or `blocks`, only their ids in
  * `held` (for whoever keeps the answer open; never shown). No mark (0, null, Infinity) holds nothing. `settled`: ids
  * already used or put away, left out of everything. Writes nothing; `problems` are the applied blocks' own.
  */
 function reviewScores(answer, blocks, { castNames = [], mark = null, episodeCount = null, settled = {}, counts = null, asWas = false } = {}) {
+  const era = typeof asWas === 'string' ? asWas : null;
   const a = isObj(answer) ? answer : {};
   const b = clone(isObj(blocks) ? blocks : {});
   const done = isObj(settled) ? settled : {};
@@ -303,11 +324,15 @@ function reviewScores(answer, blocks, { castNames = [], mark = null, episodeCoun
   const byId = new Map(moments.map((m) => [m.id, m]));
   // What's scored: the answer's word for what was added and for amounts, our own for everything a rulebook's parts build.
   // (An answer with no scores in it at all answered nothing, so nothing moves.)
-  const ours = new Map(isObj(a.scores) && !asWas ? moments.map((m) => [m.id, standsOn(m, b)]).filter(([, at]) => at) : []);
+  const ours = new Map(isObj(a.scores) && asWas !== true ? moments.map((m) => [m.id, standsOn(m, b, era)]).filter(([, at]) => at) : []);
   const scores = { ...(isObj(a.scores) ? a.scores : {}), ...Object.fromEntries(ours) };
   const points = isObj(b.points) ? b.points : {};
+  // The secret role's own work comes with the role, so it's no more than going along is (moment-worth.js rolesOwn).
+  if (hunts(b) && !asWas) {
+    for (const m of moments.filter((x) => x.custom && rolesOwn(counts, x.id))) if ((pointsOf(scores[m.id]).points ?? 0) > rungOf('along').points) scores[m.id] = { ...scores[m.id], rung: 'along', rarity: 'mostEpisodes' };
+  }
   // What each moment brings with it: the structure's chains, plus research's `implies` (ids it knows, never itself).
-  const chains = asWas ? chainsAsWere(b) : chainsOf(b);
+  const chains = asWas === true ? chainsAsWere(b) : chainsOf(b, era);
   for (const [id, entry] of Object.entries(scores)) {
     if (!byId.has(id) || !isObj(entry)) continue;
     for (const other of list(entry.implies)) {
@@ -326,7 +351,7 @@ function reviewScores(answer, blocks, { castNames = [], mark = null, episodeCoun
     if (done[m.id]) continue;
     const entry = scores[m.id];
     if (entry === undefined) continue;
-    const got = pointsOf(entry, rarityCounted(counts, m.id));
+    const got = pointsOf(entry, rarityCounted(counts, m.id), ours.get(m.id)?.flat);
     if (!got.problem) scored.set(m.id, got);
   }
   // Outcome pricing: a moment is worth its rung MINUS what it brings along (priced first), so the two together are worth
@@ -360,7 +385,7 @@ function reviewScores(answer, blocks, { castNames = [], mark = null, episodeCoun
       rows.push(same);
       continue;
     }
-    const got = pointsOf(entry, rarityCounted(counts, m.id));
+    const got = pointsOf(entry, rarityCounted(counts, m.id), ours.get(m.id)?.flat);
     if (got.problem) {
       warnings.push({ at: `scores.${m.id}`, message: `${m.label}: ${got.problem}, kept at ${pointsWord(m.defaultPoints)}` });
       rows.push(same);
@@ -490,4 +515,4 @@ function pickScores(blocks, review, declined = []) {
   return b;
 }
 
-module.exports = { LADDER, RARITY, RARITY_FROM, SHARED_RARITY, PER_UNIT, KNOWN, chainsOf, buildScoresPrompt, parseScoresAnswer, reviewScores, pickScores };
+module.exports = { LADDER, TRACKS, RARITY, RARITY_FROM, SHARED_RARITY, PER_UNIT, KNOWN, chainsOf, buildScoresPrompt, parseScoresAnswer, reviewScores, pickScores };

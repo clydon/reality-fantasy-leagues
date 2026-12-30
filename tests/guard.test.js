@@ -55,8 +55,9 @@ test("nothing past your episode gets through, and nothing with an unknown episod
   assert.equal(G.withinSeen(undefined, 3), null);
 });
 
-test("secret roles: only the Traitors have them, and only someone who has left shows theirs", () => {
-  const traitors = FORMATS.traitors;
+test("secret roles: only a show whose viewers guess at them has any, and only someone who has left shows theirs", () => {
+  assert.deepEqual(G.secretFields(FORMATS.traitors), [], "the Traitors' viewers know who they are");
+  const traitors = { ...FORMATS.traitors, roles: { ...FORMATS.traitors.roles, viewersGuess: true } };
   assert.deepEqual(G.secretFields(traitors), ["role"]);
   assert.deepEqual(G.secretFields(FORMATS.survivor), [], "Survivor has no secret roles");
   assert.deepEqual(G.secretFields(null), []);

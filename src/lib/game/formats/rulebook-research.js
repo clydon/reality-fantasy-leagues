@@ -181,7 +181,8 @@ function buildRulebookPrompt({ show, season, airing = false, through = null, tem
     '    "id", "name", "summary": "one sentence",',
     '    "type": ' + choices('twistType'),
     '    for secretRole: "roles": ["the secret role first", "the other"], "revealed": ' + choices('revealed') + ',',
-    '      "canSwitch": ' + choices('canSwitch'),
+    '      "canSwitch": ' + choices('canSwitch') + ',',
+    '      "viewersGuess": true only when the show never tells its viewers who it is either; leave it out when they know from the start',
     '    for advantage: "oneIsCalled": "an idol", "gotBy": ' + choices('gotBy') + ', "wonAt": a segment id when gotBy is wonAt,',
     '      "does": ' + choices('does', { many: true }) + ',',
     '      "lasts": ' + choices('lasts') + ',',
@@ -669,11 +670,13 @@ function nounsOf(blocks) {
 /**
  * The built moment a label says over again, where somebody's vote sent home one of their own side or of the other: every such vote is built (a secret role's CaughtAt, FooledAt,
  * WrongAt, TurnedAt), and an answer finds many ways of saying it ("Voted out a fellow Faithful", "Helped banish an innocent person", "As a Faithful, voted to banish a
- * Faithful"). Never one about somebody who stayed ("Voted for a Traitor who wasn't sent home" is a different fact), about a vote against the person themselves, or one that
- * doesn't say whose side the voter was on. Null when it isn't one.
+ * Faithful"). So is a vote for somebody with the secret role that didn't send them home (SpottedAt: "Voted for a Traitor who stayed"). Never one about a vote against the person
+ * themselves, or one that doesn't say whose side the voter was on. Null when it isn't one.
  */
 function builtTwin(blocks, label, built) {
   const t = ` ${String(label || '').toLowerCase().replace(/’/g, "'").replace(/[^a-z0-9']+/g, ' ')} `;
+  const spotted = spottedTwin(blocks, t, built);
+  if (spotted) return spotted;
   if (!/ (voted out|voted off|banished|eliminated|(voted|voting|helped|helping)( to)? (banish|eliminate|send home|vote out|vote off)|(voted|helped)( to)? send) /.test(t)) return null;
   if (/ (not|never|n't|was|were|got|been|being|survived|stayed|who|without|despite|instead|against|first|last|only|accused) |n't /.test(t)) return null;
   for (const twist of list(blocks.twists)) {
@@ -685,6 +688,19 @@ function builtTwin(blocks, label, built) {
     if (!pair) continue;
     const kind = pair[0] === secret ? (pair[1] === secret ? 'TurnedAt' : 'FooledAt') : pair[1] === secret ? 'CaughtAt' : 'WrongAt';
     const it = list(built).find((m) => m.from && m.from.twist === twist.id && m.id.startsWith(`${twist.id}${kind}`));
+    if (it) return it;
+  }
+  return null;
+}
+
+/** `t`, a label's words: a vote for somebody with the secret role, by somebody without it, however it's said and whether or not it says they stayed. */
+function spottedTwin(blocks, t, built) {
+  for (const twist of list(blocks.twists)) {
+    if (!isObj(twist) || twist.type !== 'secretRole' || list(twist.roles).length < 2) continue;
+    const secret = escapeRe(String(twist.roles[0]).toLowerCase());
+    if (new RegExp(` (as|by|from) (an? |the )?${secret}s? | ${secret}s? (voted|votes|voting) | (another|fellow|own|zero|no|never|not|didn't|were|was|got|received|with) .*${secret}`).test(t)) continue;
+    if (!new RegExp(` (voted|votes|voting|vote) (for|against) (an? |the |at least one |actual |real |correct )*${secret}s? `).test(t)) continue;
+    const it = list(built).find((m) => m.from && m.from.twist === twist.id && m.id.startsWith(`${twist.id}SpottedAt`));
     if (it) return it;
   }
   return null;

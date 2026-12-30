@@ -23,6 +23,8 @@ export interface FormatRoles {
   becomes?: Record<string, string>;
   /** Nobody's is told till the season's won (the Mole's), not as each of them leaves. */
   told?: "finale";
+  /** The show keeps its viewers guessing who it is too; unsaid, they know from the start. */
+  viewersGuess?: true;
   /** The role a recorded value makes someone ("Traitor"). */
   roleFor(value: string): string;
 }
@@ -100,7 +102,7 @@ export interface FormatData {
   hasGroups: boolean;
   /** Where people who've left wait to come back (docs/PLAN-returns.md), and the moments that say somebody's back from it, or out of it. */
   wayBack?: { place: string; back: string; gone: string };
-  roles?: { default: string; values: string[]; becomes?: Record<string, string>; told?: "finale" };
+  roles?: { default: string; values: string[]; becomes?: Record<string, string>; told?: "finale"; /** The show keeps its viewers guessing who it is too; unsaid, they know from the start. */ viewersGuess?: true };
   wiki: {
     version?: number;
     voteSections: string[];

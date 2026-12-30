@@ -195,14 +195,20 @@ function secretDeeds(format: GameFormat, book: StatsBook | null): RegExp {
 }
 
 /**
- * The results that give away someone's secret role: any a rule awards by testing a role (a fact, a role answer, a
+ * Whether who has the show's secret role is kept from the people watching too (a rulebook's viewersGuess). On most shows it isn't: the cast is in the dark and the viewers
+ * are told from the start (the user, 2026-12-30: a Faithful voting for a Traitor spoils nothing), so what a role's points were for is said like anything else's.
+ */
+export const viewersGuess = (format: { roles?: { viewersGuess?: true } | null } | null | undefined): boolean => format?.roles?.viewersGuess === true;
+
+/**
+ * The results that give away someone's secret role, on a show whose viewers have to guess it (none anywhere else: viewersGuess): any a rule awards by testing a role (a fact, a role answer, a
  * vote by role), any whose name says one ("As a Traitor…", "…by the Traitors…"), the secret role's own moments, and
  * anything on its side of the show (secretDeeds: a murder done, planned, survived or stopped by a shield; an offer to
  * join). A way out says itself when they go, so only one named for a role is here.
  */
 export function secretEvents(format: GameFormat, book: StatsBook | null): Set<string> {
   const out = new Set<string>();
-  if (!format.roles) return out;
+  if (!format.roles || !viewersGuess(format)) return out;
   const answers = roleAnswers(format);
   const mentionsRole = (v: unknown): boolean => {
     if (!v || typeof v !== "object") return false;
@@ -213,7 +219,7 @@ export function secretEvents(format: GameFormat, book: StatsBook | null): Set<st
   };
   for (const r of [...(format.data?.rules?.research ?? []), ...(format.data?.rules?.implied ?? [])] as Record<string, unknown>[]) {
     if (!mentionsRole(r)) continue;
-    for (const k of ["award", "otherwise", "roleOnRole", "otherOnRole", "roleOnOther", "otherOnOther"]) if (typeof r[k] === "string") out.add(r[k] as string);
+    for (const k of ["award", "otherwise", "roleOnRole", "otherOnRole", "roleOnOther", "otherOnOther", "otherOnRoleStayed"]) if (typeof r[k] === "string") out.add(r[k] as string);
   }
   const says = rolesNamed(format, book)!;
   const deeds = secretDeeds(format, book);
@@ -234,7 +240,7 @@ export function secretEvents(format: GameFormat, book: StatsBook | null): Set<st
 /** Whether something held, or how it went ("<twist>:<how>:<name>", holdings.ts), gives a secret role away: an offer to recruit is the
  *  Traitors' to make, so "Played a recruitment offer" is told as secretEvents tells it. */
 export function secretHolding(format: GameFormat, book: StatsBook | null): (eventType: string) => boolean {
-  if (!format.roles) return () => false;
+  if (!format.roles || !viewersGuess(format)) return () => false;
   const [says, deeds] = [rolesNamed(format, book)!, secretDeeds(format, book)];
   const twists = new Map((book?.blocks.twists ?? []).map((t) => [t.id, t]));
   return (eventType) => {

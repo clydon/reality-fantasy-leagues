@@ -67,9 +67,9 @@ export const YES_NO: CallOption[] = [
   { key: "no", label: "No", photo: null },
 ];
 
-/** A moment that gives a secret role away: one of a secret role's own, or one whose name says a role ("As a Traitor, ..."). */
+/** A moment that gives a secret role away, where viewers have to guess it too: one of a secret role's own, or one whose name says a role ("As a Traitor, ..."). */
 export function secretOf(blocks: RulebookBlocks): (m: Moment) => boolean {
-  const secret = (blocks.twists ?? []).filter((t) => t.type === "secretRole");
+  const secret = (blocks.twists ?? []).filter((t) => t.type === "secretRole" && t.viewersGuess === true);
   const ids = new Set(secret.map((t) => t.id));
   const names = secret.flatMap((t) => (t.type === "secretRole" ? t.roles : [])).map((r) => r.replace(/[^\w ]/g, "")).filter(Boolean);
   const says = names.length ? new RegExp(`\\b(${names.join("|")})s?\\b`, "i") : null;

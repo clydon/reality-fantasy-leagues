@@ -78,7 +78,7 @@ export interface RulebookWayOut {
 }
 
 export type RulebookTwist = { id: string; name: string; summary?: string; momentsOff?: string[] } & (
-  | { type: "secretRole"; roles: string[]; revealed: "whenTheyLeave" | "atFinale" | "never"; canSwitch: "never" | "recruited" }
+  | { type: "secretRole"; roles: string[]; revealed: "whenTheyLeave" | "atFinale" | "never"; canSwitch: "never" | "recruited"; /** The show keeps its viewers guessing who it is too. Unsaid: they're told. */ viewersGuess?: boolean }
   | {
       type: "advantage";
       oneIsCalled: string;

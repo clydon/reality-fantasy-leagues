@@ -120,7 +120,8 @@ test("a repeat is the same words: a role or a word said twice tells two moments 
     moment("zeroVotes", "Zero votes at the Round Table"),
   ];
   const r = R.reviewRulebook(b);
-  assert.deepEqual(r.blocks.customMoments.map((m) => m.id), ["votedOutAFaithful", "votedForWhoStayed"], "who did it is a role; and a vote for somebody who stayed is a different fact");
+  assert.deepEqual(r.blocks.customMoments.map((m) => m.id), ["votedOutAFaithful"], "who did it is a role");
+  assert.match(at(r.warnings).join("\n"), /wasn't sent home: left out, already built as "As a Faithful, voted for a Traitor at Round Table, who stayed in"/);
   const w = at(r.warnings).join("\n");
   assert.match(w, /voted out a Faithful: left out, already built as "As a Faithful, voted out another Faithful at Round Table"/);
   assert.match(w, /Banished as a Traitor: left out, already built as "Banished as a Traitor"/);
@@ -138,8 +139,13 @@ test("a vote by side is built, in whatever words an answer finds for it", () => 
     ["Voted to banish an innocent person", "traitorsWrongAtRoundTable"],
     ["As a Traitor, helped to banish a Faithful", "traitorsFooledAtRoundTable"],
     ["As a Faithful, correctly voted out a Traitor", "traitorsCaughtAtRoundTable"],
-    // Different facts: who stayed, a vote against them, what was said, and one that doesn't say whose side the voter was on.
-    ["Voted for a Traitor who wasn't banished", null],
+    ["Voted for a Traitor who wasn't banished", "traitorsSpottedAtRoundTable"],
+    ["As a Faithful, voted for a Traitor who stayed", "traitorsSpottedAtRoundTable"],
+    ["Correctly voted against a Traitor", "traitorsSpottedAtRoundTable"],
+    // Different facts: a vote against them, by the other side, what was said, and one that doesn't say whose side the voter was on.
+    ["As a Traitor, voted for another Traitor who stayed", null],
+    ["Was voted for by a Traitor", null],
+    ["Didn't vote for a Traitor", null],
     ["As a Faithful, was voted out by another Faithful", null],
     ["Publicly accused an innocent Faithful", null],
     ["Voted out a Traitor", null],
