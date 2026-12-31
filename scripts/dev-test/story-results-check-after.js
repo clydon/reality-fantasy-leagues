@@ -80,9 +80,10 @@ async function run({ page, shot, check, args, season, episode, open, newcomer, p
   await page.locator("[data-mark='you']").click();
 
   // Tell players.
+  check((await page.locator("[data-tell]").getAttribute("data-tell")) === "off", "Tell players starts off");
+  await shot("a10-tell-off", "Tell players off: nobody is notified; each game's History still records it. It's off again every time the sheet opens.");
   await page.locator("[data-tell]").click();
-  check((await page.locator("[data-tell]").getAttribute("data-tell")) === "off", "Tell players switches off");
-  await shot("a10-tell-off", "Tell players off: nobody is notified; each game's History still records it. It's on again every time the sheet opens.");
+  check((await page.locator("[data-tell]").getAttribute("data-tell")) === "on", "and a tap turns it on");
   await page.locator("[data-tell]").click();
 
   // The AI's look by hand: the question goes to ChatGPT in a new tab (not opened here), and the panel waits for its link.
@@ -109,7 +110,6 @@ async function run({ page, shot, check, args, season, episode, open, newcomer, p
   if (args.includes("--fix")) {
     await page.locator("[data-check-open]").click();
     await page.locator("[data-check-state='found']").waitFor();
-    await page.locator("[data-tell]").click();
     await page.locator("[data-check-correct]").click();
     await page.locator("[data-check-row='corrected']").waitFor({ timeout: 90000 });
     await shot("a12-corrected", "Corrected, in one go: the toast says so with Undo on its end (the notice waits for it), and the row records it.");

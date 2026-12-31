@@ -178,10 +178,17 @@ function check(ok, label, detail) {
       await quiet();
       await b.page.evaluate(() => { window.open = () => ({ location: {}, close() {} }); });
     };
+    // (A page that comes ready drawn has its button before it can be pressed: pressed till its sheet is up.)
+    const again = async () => {
+      for (let i = 0; i < 8 && !(await b.page.locator("[data-episode-ask]").count()); i++) {
+        await b.page.locator("[data-ep-again]").click({ timeout: 90000 }).catch(() => {});
+        await b.page.locator("[data-episode-ask]").waitFor({ timeout: 4000 }).catch(() => {});
+      }
+    };
     const ask = (beat) => b.page.locator(`[data-episode-ask='${beat}']`).waitFor({ timeout: 90000 });
     const found = (state = "found") => b.page.locator(`[data-check-state='${state}']`).waitFor({ timeout: 90000 });
     await go(`/show/${sid}/episodes?page=ep${HOLE}`);
-    await b.page.locator("[data-ep-again]").click({ timeout: 90000 });
+    await again();
     await ask("before");
     await shot("01-one-to-go");
     const lastMade = await link(alex, HOLE, false);
@@ -197,7 +204,7 @@ function check(ok, label, detail) {
     const all = (cmp.people ?? []).flatMap((p) => p.moments);
     const at = (who, kind, like = /./) => all.find((m) => m.name === who && m.kind === kind && like.test(`${m.label}${m.eventType}`));
     const told = all.filter((m) => !["ok"].includes(m.mark)).map((m) => `${m.name} ${m.label} ${m.mark}${m.pick ? "+" : ""}`);
-    check(at(GONE, "elimination")?.mark === "differs" && at(GONE, "elimination")?.theirMethod === "Banished" && at(GONE, "elimination").pick, "how Fay left differs, the new one ticked", told);
+    check(at(GONE, "elimination")?.mark === "differs" && at(GONE, "elimination")?.theirMethod === "Banished" && !at(GONE, "elimination").pick, "how Fay left differs, what's in the games standing till somebody says otherwise", told);
     check(at(C, "event", /shield/i)?.mark === "missed" && at(C, "event", /shield/i).pick, "The new shield is missed, ticked", told);
     check(at(B, "event", /shield/i)?.mark === "wrong" && !at(B, "event", /shield/i).pick, "What's only in the old answer: never ticked by itself", told);
     check(at(A, "event", /shield/i)?.mark === "unchecked", "Ivy's isn't spoken of, so it stays", told);
@@ -223,7 +230,10 @@ function check(ok, label, detail) {
     };
     await rule("as it opens");
     check((await ticked(key(C, "shieldWon"))) && (await ticked(key(B, "shieldWon"))), "the new shield and the one only the old answer has both start ticked");
-    check((await ticked(`${out1}|new`)) && !(await ticked(`${out1}|old`)), "how they left is two lines, the new one picked");
+    check((await ticked(`${out1}|old`)) && !(await ticked(`${out1}|new`)), "how they left is two lines, the old one picked");
+    check((await b.page.locator("[data-tell]").count()) === 0 || (await b.page.locator("[data-tell]").getAttribute("data-tell")) === "off", "Tell players starts off");
+    const times = async (who) => (await b.page.locator("[data-compare-section='conflicting']").innerText()).toLowerCase().split(who.toLowerCase()).length - 1;
+    check((await times(GONE)) === 1 && (await times(D)) === 1, "each of them is asked about once", [await times(GONE), await times(D)]);
     check(!(await ticked(pia)) && /not sure/i.test(await line1(pia).innerText()), "someone the new answer isn't sure about isn't ticked, and it says why");
     check((await save()) === "Save", "one button: Save", await save());
     const text = await b.page.locator("[data-check-state='found']").innerText();
@@ -272,7 +282,7 @@ function check(ok, label, detail) {
     // Again: kept as it was.
     await goAt(alex, true, says);
     await go(`/show/${sid}/episodes?page=ep${HOLE}`);
-    await b.page.locator("[data-ep-again]").click({ timeout: 90000 });
+    await again();
     await ask("review");
     await shot("08-waiting-to-compare");
     await b.page.locator("[data-ask='compare']").click();

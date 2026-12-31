@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronRight, Plus, X } from "lucide-react";
 import { chatLink } from "@/lib/ai-brief";
 import { called } from "@/lib/game/cast-name.js";
+import { problemsIn } from "@/lib/game/results-sanity.js";
 import type { CheckMoment, ResultsCheck as Checked } from "@/lib/server/results-check";
 import { Face } from "../show/parts";
 import { Btn } from "../ui/parts";
@@ -23,7 +24,9 @@ import { deskGet, deskSend, type DeskEpisode } from "./data";
 // so the two differ without colour. Everything two sources agree on is ticked; one source alone, a split and a result
 // decided by hand are under Left alone, unticked. A person's face opens their moments, each a switch, with Add a moment for
 // the rest of the show's list: the by-hand way, for one person at a time. One button applies everything; Tell players is
-// above it, on every time the sheet opens. Nothing changes until that button, so every other tap is undone by the same tap
+// above it, off every time the sheet opens: telling everybody is somebody's own tap. What can't be so (lib/game/results-sanity.js: first and
+// second, votes and no votes) is said over the button, which won't take it; what's only odd (another winner, a night far over anybody's best) is said
+// there too, and the button asks for it: Save anyway. Nothing changes until that button, so every other tap is undone by the same tap
 // and closing loses nothing. Undo is on the toast (the notice waits for it) and in the page's History after.
 
 type Moment = CheckMoment & { byHand?: boolean };
@@ -81,8 +84,8 @@ export function ResultsCheck({
   };
   /** The new answer being compared: our bot's has a name of its own once it's in. */
   const token = useRef(again);
-  /** Its write-up goes in too, unless it's unticked. */
-  const [story, setStory] = useState(true);
+  /** Whether its write-up goes in too, once that's been said; else only where there's none yet. */
+  const [storyWant, setStory] = useState<boolean | null>(null);
 
   const [check, setCheck] = useState<{ data: Checked; at: number } | null>(null);
   const [busy, setBusy] = useState<"checking" | "sending" | null>(home || again ? "checking" : null);
@@ -94,7 +97,7 @@ export function ResultsCheck({
   const [want, setWant] = useState<Map<string, boolean>>(new Map());
   /** Moments added by hand that the check never listed. */
   const [extra, setExtra] = useState<Moment[]>([]);
-  const [tell, setTell] = useState(true);
+  const [tell, setTell] = useState(false);
   const [level, setLevel] = useState<Level>({ k: "list" });
   const [adding, setAdding] = useState(false);
   /** The AI's look, asked for from the sheet: minutes, while the list above it stays as it is. */
@@ -133,6 +136,7 @@ export function ResultsCheck({
       if (!keep) {
         setWant(new Map());
         setExtra([]);
+        setStory(null);
       }
     } catch (err) {
       if (turn === reading.current && again) setNote((err as Error).message);
@@ -211,7 +215,7 @@ export function ResultsCheck({
 
   const openSheet = (fresh: boolean) => {
     setNow(clock());
-    setTell(true);
+    setTell(false);
     setNote(null);
     setLevel({ k: "list" });
     setAdding(false);
@@ -227,7 +231,20 @@ export function ResultsCheck({
   const takes = (m: Moment) => (m.mark === "differs" ? (want.get(m.key) ?? m.pick) : wantOf(m) !== m.inGames);
   const changes = all.filter(takes);
   const recap = data?.recap ?? null;
+  // One there already stands until the other's picked, as every result does; so does having none, where the new answer goes against what's settled.
+  const story = storyWant ?? (!!recap && !recap.was && !all.some((m) => m.against?.length || m.clash));
   const told = !!recap && story;
+  // How it would all stand, by the rules the save is held to.
+  const odd = useMemo(() => {
+    if (!data || (!changes.length && !told)) return [];
+    const before = all.filter((m) => m.inGames);
+    const after = all.filter((m) => (m.mark === "differs" ? true : wantOf(m))).map((m) => (m.mark === "differs" && takes(m) ? { ...m, method: m.theirMethod ?? m.method, units: m.theirUnits ?? m.units } : m));
+    return problemsIn(after, data.sanity.rules, { before, worth: data.sanity.worth, best: data.sanity.best, labels: Object.fromEntries(data.events.map((x) => [x.id, x.label])), call: called });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- what's ticked is all it reads
+  }, [data, all, want, told]);
+  /** The one that stops it, before one that only needs a yes. */
+  const stop = odd.find((p) => !p.sure) ?? null;
+  const doubt = stop ?? odd[0] ?? null;
   /** Offered by the check and ticked by itself. */
   const agreed = all.filter((m) => m.pick);
   /** Marked, never ticked by itself: one source alone, a split, or decided by hand. */
@@ -246,7 +263,12 @@ export function ResultsCheck({
   const offered = agreed.filter((m) => !m.soft).length + byHand.length + alone.filter(takes).length + fromAi.filter((m) => m.pick || takes(m)).length;
   const unticked = agreed.some((m) => !takes(m));
 
-  const flip = (m: Moment) => setWant((w) => new Map(w).set(m.key, m.mark === "differs" ? !takes(m) : !wantOf(m)));
+  const setOne = (m: Moment, on: boolean) => {
+    // (What the last save said no longer goes for what's ticked now.)
+    setNote(null);
+    setWant((w) => new Map(w).set(m.key, on));
+  };
+  const flip = (m: Moment) => setOne(m, m.mark === "differs" ? !takes(m) : !wantOf(m));
   const peopleListed = useMemo(() => {
     if (!data) return [];
     const has = (name: string, mark?: string) => agreed.filter((m) => !m.soft).concat(byHand).some((m) => lower(m.name) === lower(name) && (!mark || m.mark === mark));
@@ -268,6 +290,7 @@ export function ResultsCheck({
         tell: data.finalPassed ? tell : false,
         sources: found.map((s) => s.name),
         version: data.version,
+        ...(doubt ? { sure: true } : {}),
       });
       setOpen(false);
       setCheck(null);
@@ -290,7 +313,8 @@ export function ResultsCheck({
       if ((err as { status?: number }).status === 409 && /changed while/.test((err as Error).message)) {
         setNote((err as Error).message);
         await read(true);
-      } else setNote(typeof navigator !== "undefined" && navigator.onLine === false ? "No connection. Nothing was changed." : "Couldn't correct it. Nothing changed.");
+      } else if ((err as { status?: number }).status === 422) setNote((err as Error).message);
+      else setNote(typeof navigator !== "undefined" && navigator.onLine === false ? "No connection. Nothing was changed." : "Couldn't correct it. Nothing changed.");
     } finally {
       setBusy((b) => (b === "sending" ? null : b));
     }
@@ -368,7 +392,7 @@ export function ResultsCheck({
   const back = level.k === "person" ? { label: "Back", onClick: () => (setAdding(false), setLevel(level.from === "who" ? { k: "who" } : { k: "list" })) } : level.k === "who" ? { label: "Back", onClick: () => setLevel({ k: "list" }) } : undefined;
 
   // Looked up again with nothing chosen, the same button keeps it as it is.
-  const canSend = (changes.length > 0 || told || (!!again && !!data)) && busy === null;
+  const canSend = (changes.length > 0 || told || (!!again && !!data)) && busy === null && !stop;
   const foot =
     level.k === "person" ? (
       <Btn tone="ink" wide data-check-done onClick={() => (setAdding(false), setLevel({ k: "list" }))}>
@@ -386,6 +410,11 @@ export function ResultsCheck({
           <div aria-hidden className="h-[52px] rounded-[3px] bg-secondary opacity-60" />
         ) : (
           <>
+            {doubt && !note && (
+              <p role="alert" data-check-doubt={stop ? "stop" : "ask"} className="pb-2 text-body-small font-bold leading-snug">
+                {doubt.text}
+              </p>
+            )}
             {note ? (
               <p role="alert" className="pb-2.5 text-body-small leading-snug">
                 {note}
@@ -405,7 +434,7 @@ export function ResultsCheck({
               {!again && (!changes.length || unticked) && <span data-check-count>{changes.length ? `${changes.length} of ${offered} chosen` : "Nothing chosen."}</span>}
             </p>
             <Btn tone="must" wide disabled={!canSend || !armed} data-check-correct action={() => (again && !saves ? keep() : send())} className={armed ? "" : "disabled:bg-chyron disabled:text-chyron-foreground"}>
-              {again ? (busy === "sending" ? "Saving…" : saves ? "Save" : "Keep as it is") : busy === "sending" ? "Correcting…" : `Correct Episode ${n}`}
+              {again ? (busy === "sending" ? "Saving…" : saves ? (doubt && !stop ? "Save anyway" : "Save") : "Keep as it is") : busy === "sending" ? "Correcting…" : doubt && !stop ? "Correct it anyway" : `Correct Episode ${n}`}
             </Btn>
           </>
         )}
@@ -462,7 +491,7 @@ export function ResultsCheck({
               sources={found}
               wantOf={wantOf}
               takesNew={takes}
-              pickNew={(m, on) => setWant((w) => new Map(w).set(m.key, on))}
+              pickNew={setOne}
               flip={flip}
               again={!!again}
               adding={adding}
@@ -509,9 +538,9 @@ export function ResultsCheck({
                   hide={hide}
                   onShowNames={onShowNames}
                   stands={wantOf}
-                  setStands={(m, on) => setWant((w) => new Map(w).set(m.key, on))}
+                  setStands={setOne}
                   takesNew={takes}
-                  pickNew={(m, on) => setWant((w) => new Map(w).set(m.key, on))}
+                  pickNew={setOne}
                   story={story}
                   setStory={setStory}
                 />
@@ -576,7 +605,7 @@ export function ResultsCheck({
                         <h3 className="type-caption pb-2 pt-6 text-row tracking-[0.05em] text-muted-foreground">Left alone</h3>
                         <section data-check-alone className="overflow-hidden rounded-[4px] bg-secondary">
                           {alone.map((m) => (
-                            <TickRow key={m.key} m={m} on={wantOf(m) !== m.inGames} total={own.length} onClick={() => flip(m)} withName why={whyAlone(m, own.length)} />
+                            <TickRow key={m.key} m={m} on={wantOf(m) !== m.inGames} total={own.length} onClick={() => flip(m)} withName why={whyAlone(m, own.length, all)} />
                           ))}
                         </section>
                       </>
@@ -617,8 +646,10 @@ const whyAi = (m: Moment, looks: number) => {
   return m.mark === "split" ? "The AI's looks disagree" : looks < 2 ? "One AI look" : said >= looks ? (looks === 2 ? "Both AI looks" : `All ${looks} AI looks`) : `${said} of ${looks} AI looks`;
 };
 
-const whyAlone = (m: Moment, total: number) =>
-  m.locked ? "Set by hand" : m.mark === "split" ? `Sources disagree: ${m.yes.length} ${m.yes.length === 1 ? "says" : "say"} it happened, ${m.no.length} ${m.no.length === 1 ? "says" : "say"} it didn't` : total > 1 ? "1 source only" : "";
+const whyAlone = (m: Moment, total: number, all: Moment[]) => {
+  const other = m.against && all.find((x) => x.key === m.against![0]);
+  return other ? `Goes against ${other.name === m.name ? "" : `${called(other.name)} · `}${short(other.label)}` : m.struck ? "Taken out by hand" : m.locked ? "Set by hand" : m.mark === "split" ? `Sources disagree: ${m.yes.length} ${m.yes.length === 1 ? "says" : "say"} it happened, ${m.no.length} ${m.no.length === 1 ? "says" : "say"} it didn't` : total > 1 ? "1 source only" : "";
+};
 
 /** "7 missed, 1 wrong", each number beside the sign its rows carry: the title is the key to the list. */
 function Tally({ missed, wrong, small }: { missed: number; wrong: number; small?: boolean }) {
