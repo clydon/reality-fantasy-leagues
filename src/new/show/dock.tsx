@@ -47,7 +47,7 @@ import { useLeagueWeek } from "../sports/sheets";
 import { slotWord } from "./slot-words";
 import { Tally } from "../ui/tally";
 import { phaseWord } from "@/lib/game/waiver-sentences";
-import { nextToDo } from "./moves-pick";
+import { litPreset, nextToDo } from "./moves-pick";
 import { RunBar, runNotYet, runSaved, runSteps, runStop, startRun } from "./moves-run-store";
 
 // "Your moves": one sheet with a tab per game you play here (Weekly Lineup, Survival Pool, Outlast's team) and Predictions, which
@@ -1442,6 +1442,8 @@ function LineupRows({ g, starters, onStarters, toggle, stuck, filled, slotOf, se
     ...(lastWeek && same.length ? ([[`Same as Ep ${lastWeek.episode}`, same]] as [string, string[]][]) : []),
     ["Clear", null],
   ];
+  const [tapped, setTapped] = useState<string | null>(null);
+  const lit = litPreset(presets, starters, tapped);
   return (
     <div data-lineup-rows>
       <p data-lineup-rule className="mt-3 rounded-[10px] bg-background px-3 py-2.5 text-detail leading-snug text-muted-foreground">
@@ -1470,17 +1472,15 @@ function LineupRows({ g, starters, onStarters, toggle, stuck, filled, slotOf, se
         ) : null}
       </p>
       <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]" role="group" aria-label="Quick lineups">
-        {presets.map(([w, ids], i) => {
-          // One lit at a time: the first preset your lineup matches (E3: "Best lately" and "Same as Ep 7" both lit).
-          const matches = ([, xs]: [string, string[] | null]) => (xs ? xs.length > 0 && starters.length === xs.length && xs.every((id) => starters.includes(id)) : starters.length === 0);
-          const on = matches([w, ids]) && presets.findIndex(matches) === i;
+        {presets.map(([w, ids]) => {
+          const on = w === lit;
           return (
             <button
               key={w}
               type="button"
               data-lineup-preset={w}
               aria-pressed={on}
-              onClick={() => onStarters(ids ? ids.filter((id) => !stuck.has(id)).concat(starters.filter((id) => stuck.has(id) && !ids.includes(id))).slice(0, l.slots) : starters.filter((id) => stuck.has(id)))}
+              onClick={() => (setTapped(w), onStarters(ids ? ids.filter((id) => !stuck.has(id)).concat(starters.filter((id) => stuck.has(id) && !ids.includes(id))).slice(0, l.slots) : starters.filter((id) => stuck.has(id))))}
               className={`nd-press inline-flex h-[34px] flex-none items-center gap-1 whitespace-nowrap rounded-full px-3 text-[13.5px] font-bold ${on ? "bg-foreground/12 text-foreground shadow-[inset_0_0_0_1.5px_var(--foreground)]" : "bg-secondary text-foreground"}`}
             >
               {on && <Check aria-hidden className="size-3.5" strokeWidth={3} />}
