@@ -24,8 +24,8 @@ import { Picks } from "./board/controls";
 
 /** Somebody else, by the game's own link: who can come in is said beside everybody. */
 export const InviteSheet = ({ couchId, leagueId, name, onClose }: { couchId: string; leagueId: string; name: string; onClose: () => void }) => (
-  <Sheet open onOpenChange={(o) => !o && onClose()} title="Invite" subtitle={name}>
-    <div data-invite-sheet className="pb-2"><SendGame couchId={couchId} leagueId={leagueId} show={null} tone="must" /></div>
+  <Sheet open onOpenChange={(o) => !o && onClose()} title="Invite to this game" subtitle={name}>
+    <div data-invite-sheet className="pb-2"><SendGame couchId={couchId} leagueId={leagueId} show={null} tone="must" every /></div>
   </Sheet>
 );
 

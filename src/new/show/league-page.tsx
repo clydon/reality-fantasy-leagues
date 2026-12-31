@@ -280,7 +280,7 @@ export function LeaguePage(p: LeagueProps) {
         {/* Nobody but you in it yet: the one thing it's short of, under your move (docs/design-round/first-card-shape.md). */}
         {on === "mine" && !final && !p.watcher && p.g.table.filter((r) => !r.bot).length === 1 && (
           <div className="mt-4">
-            <SendGame couchId={show.couch?.id ?? null} leagueId={p.g.leagueId} show={kickerShow(show)} tone="optional" />
+            <SendGame couchId={show.couch?.id ?? null} leagueId={p.g.leagueId} show={kickerShow(show)} tone="optional" door />
           </div>
         )}
       </div>

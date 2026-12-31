@@ -887,7 +887,7 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
       {/* A sport's game with nobody else in it yet: Send it, as a show's has under its move (league-page.tsx). */}
       {show.header?.show.kind === "sport" && show.couch && !guest && !g.solo && !g.over && !g.archived && g.yourRole && g.table.filter((r) => !r.bot).length === 1 && (
         <div className="px-4 pb-6 pt-4">
-          <SendGame couchId={show.couch.id} leagueId={g.leagueId} show={null} tone="optional" />
+          <SendGame couchId={show.couch.id} leagueId={g.leagueId} show={null} tone="optional" door />
         </div>
       )}
       {/* Your moves (dock.tsx), as the show's tabs have it: the move opens it on this game. */}
@@ -915,7 +915,7 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
           </Rows>
           {show.couch && !guest && !g.solo && !g.archived && !g.over && (
             <div className="mt-3 empty:hidden">
-              <SendGame couchId={show.couch.id} leagueId={g.leagueId} show={null} tone="optional" />
+              <SendGame couchId={show.couch.id} leagueId={g.leagueId} show={null} tone="optional" door />
             </div>
           )}
           {(show.couch || guest) && g.yourRole && !g.solo && !g.archived && (
