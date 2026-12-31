@@ -1196,8 +1196,9 @@ function nightOf(o: {
     Object.assign(words, last && !o.table.nights ? { body: [o.part.title, ...left.split(" · ").slice(1)].join(" · ") } : { head: o.part.title, body: left });
   }
   const passes = bench && words.body.startsWith("Starting ") ? words.body : null;
+  const won = benchWon(o.match, bench);
   const standing = passes ? (teamNightWords(read, n, { cut, lead, values, gone: told.map((c) => calledOf(c)) })?.body ?? "").replace(/^No points/, moments ? "0 points" : "No points") : words.body;
-  return { night: { head: words.head, body: words.body, standing, cost: (!!cut?.you && !last) || danger || (told.length > 0 && !o.match && !last), bench: bench && passes ? { name: bench.name, passes } : null }, table: extra };
+  return { night: { head: words.head, body: words.body, standing, cost: (!!cut?.you && !last) || danger || (told.length > 0 && !o.match && !last), bench: bench && (passes ?? won) ? { name: bench.name, passes: (passes ?? won)! } : null }, table: extra };
 }
 
 /** The reveal's main table across every game's part: a lineup's final table first, else a pool's, a placement game's, an early lineup's.
@@ -1335,7 +1336,10 @@ export function teamNightWords(
   const lost = gone.length ? `${andNames(gone)} went home` : null;
   const head = cut ?? lost ?? change;
   // The bench only when it would have moved you up: your best bench player in for your lowest starter passes the next seat above.
-  const above = t.rows.filter((r) => r.after.total > me.after.total).sort((a, b) => a.after.total - b.after.total)[0];
+  // Never where points don't place you: head to head goes by its record (benchWon says what the bench would have done to your matchup), and
+  // whoever a cut has taken out is nobody to pass.
+  const ranked = me.record ? [] : t.rows.filter((r) => !t.outs?.includes(r.playerId));
+  const above = ranked.filter((r) => r.after.total > me.after.total).sort((a, b) => a.after.total - b.after.total)[0];
   // The bench's pass for every game counting points (a race's too: the check found it said on Lineup League and not on Race to 50).
   const bench = extra.bench && (!own || own.module === "race") && extra.lead?.module !== "teams" && above && me.after.total + extra.bench.gain > above.after.total ? extra.bench : null;
   // A night's points only where points are what it counts (episodes won or worth say their own).
@@ -1344,8 +1348,8 @@ export function teamNightWords(
   // ("would've passed Jordan" read as Mike being someone else's: lane 7 part 14's cold read), so it says where it would have put you.
   if (bench) {
     const had = me.after.total + bench.gain;
-    const place = 1 + t.rows.filter((r) => r !== me && r.after.total > had).length;
-    return { head, body: `Starting ${bench.name} would've ${me.before.place === place && me.after.place !== place ? "kept" : "put"} you ${placeWords(place, t.rows.some((r) => r !== me && r.after.total === had)).toLowerCase()}` };
+    const place = 1 + ranked.filter((r) => r !== me && r.after.total > had).length;
+    return { head, body: `Starting ${bench.name} would've ${me.before.place === place && me.after.place !== place ? "kept" : "put"} you ${placeWords(place, ranked.some((r) => r !== me && r.after.total === had)).toLowerCase()}` };
   }
   // Worth (a market): the team's worth and the gap in dollars, the night's change when you lead.
   if (own?.module === "worth") {
@@ -1364,6 +1368,12 @@ export function teamNightWords(
   const [won, lost0, tied0] = (me.record ?? "").split("–").map(Number);
   const facts = me.record ? [[`${won} ${won === 1 ? "win" : "wins"}`, `${lost0} ${lost0 === 1 ? "loss" : "losses"}`, tied0 ? `${tied0} ${tied0 === 1 ? "tie" : "ties"}` : null].filter(Boolean).join(", ")] : gap.split(" · ").filter((x) => !(t.unit === "bank" && /^Bank /.test(x))).map((x) => x.replace(/^With /, "level with "));
   return { head, body: [first, ...facts].filter(Boolean).slice(0, 2).join(" · ") };
+}
+/** Head to head by points: your bench's best would have won the matchup you didn't, said as that, and null when it wouldn't have (or there was
+ *  none). */
+export function benchWon(match: RevealPart["match"], bench: { name: string; gain: number } | null): string | null {
+  const s = match?.score;
+  return s && bench && !match.cats && (match.result === "loss" || match.result === "tie") && s.you + bench.gain > s.them ? `Starting ${bench.name} would've won it for you` : null;
 }
 /** A night with nobody else in the game (l7-p19-alone-shape.md S8): who of yours went home, else that it was your best night yet (only
  *  when it was), else what you got; then what you have, against what the game measures it by. */
