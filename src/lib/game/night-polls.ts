@@ -48,8 +48,6 @@ export const BANK: Record<string, Asked> = {
   evict: faces("Who would you evict?", (x) => `You’d evict ${x}.`),
   put: faces("Who would you put up?", (x) => `You’d have put ${x} up.`),
   call: yesNo("Right call?", "Right call.", "Wrong call."),
-  happy: yesNo("Happy with that?", "You’re happy with that.", "You’re not happy with that."),
-  feel: sides("Feeling better or worse?", ["Better", "Worse"], ["You feel better.", "You feel worse."]),
   // Somebody wins.
   win: faces("Who do you want to win tonight?", (x) => `You wanted ${x} to win.`),
   first: faces("Who do you want to come first?", (x) => `You wanted ${x} first.`),
@@ -71,7 +69,6 @@ export const BANK: Record<string, Asked> = {
   worry: faces("Who are you worried about?", (x) => `You’re worried about ${x}.`),
   team: faces("Who would you want on your side?", (x) => `You’d want ${x} on your side.`),
   trust: faces("Who do you trust the least?", (x) => `You trust ${x} the least.`),
-  hold: sides("How are you holding up?", ["Fine", "Not fine"], ["You held up fine.", "You didn’t hold up."]),
   stop: yesNo("Could you turn it off right now?", "You could’ve turned it off.", "You couldn’t turn it off."),
   liked: faces("Who did you like best tonight?", (x) => `You liked ${x} best.`),
   // A talk show.
@@ -86,6 +83,9 @@ export const BANK: Record<string, Asked> = {
 
 type Seg = { id: string; often?: string; phase?: string; from?: string; until?: string; decidedBy?: string; decides?: string; voters?: string; onTheLine?: string };
 type Try = { key: string; at: number; when: PollWhen; /** The higher goes first as they're thinned out. */ first: number };
+
+/** An episode's as they were kept, less any we've stopped asking since: those aren't asked, shown or counted, whoever's answered them. */
+export const stillAsked = (polls: NightPoll[]): NightPoll[] => polls.filter((p) => Object.hasOwn(BANK, p.key));
 
 /** Ten minutes between one and the next, and never in the first five. The end's isn't over anything, so it needs no room. */
 const APART_MIN = 10;
@@ -131,7 +131,7 @@ function triesFor(o: PollCtx): Try[] {
   if (o.kind === "story")
     return [
       { key: turn(["worry", "team", "trust"], n), at: 0.3, when: "soon", first: 5 },
-      { key: turn(["hold", "stop"], n), at: 0.7, when: "soon", first: 4 },
+      { key: turn(["stop", "there"], n), at: 0.7, when: "soon", first: 4 },
       { ...end, key: turn(["liked", "give"], n) },
     ];
   if (o.kind === "talk")
@@ -198,10 +198,11 @@ function contest(o: PollCtx, end: Try): Try[] {
     const up = !judged && out.decidedBy === "headToHead" ? segs.find((s) => s.onTheLine === "atRisk" && (s.decidedBy === "pick" || s.decidedBy === "vote")) : null;
     tries.push(
       up ? { key: "put", at: Math.max(0.3, place(up)), when: "soon", first: 8 }
-      : { key: race ? "first" : /banish/i.test(words) ? "banish" : /evict/i.test(words) ? turn(["evict", "home"], n) : turn(["home", "send"], n), at: last ? 0.73 : place(out) + 0.04, when: "soon", first: 8 },
-      // After it: late enough that it's surely been, whoever's clock it is. "Call" only where somebody made one; and only where somebody goes every ordinary week.
-      { key: secret ? "feel" : out.decidedBy === "headToHead" || race || out.often === "someEpisodes" ? "happy" : "call", at: last ? 0.975 : 0.93, when: "late", first: 7 }
+      : { key: race ? "first" : /banish/i.test(words) ? "banish" : /evict/i.test(words) ? turn(["evict", "home"], n) : turn(["home", "send"], n), at: last ? 0.73 : place(out) + 0.04, when: "soon", first: 8 }
     );
+    // After it: late enough that it's surely been, whoever's clock it is. Only where somebody made a call, and somebody goes every ordinary week. (With a secret at the table there's a right
+    // answer to that by then, so it isn't asked; nor is how anybody's feeling, which is nothing to anybody: the user, 1151.)
+    if (!secret && out.decidedBy !== "headToHead" && !race && out.often !== "someEpisodes") tries.push({ key: "call", at: last ? 0.975 : 0.93, when: "late", first: 7 });
   }
   // Early on, where there's room for one more.
   const early = secret ? ["playing"] : [...(cooks ? ["eat"] : []), ...(out?.decidedBy !== "result" && (wins || judged) ? ["win"] : []), ...(judged ? ["fair"] : []), "root"];
