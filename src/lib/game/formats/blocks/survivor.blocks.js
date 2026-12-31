@@ -23,6 +23,9 @@
 // research answers use. Every survivor.js event is built here exactly once (tests/rulebooks.test.js): the
 // template moments it has no event for are switched off, and its events no template builds are moments added
 // by hand, under their own ids.
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see ../index.js
+const { scaledTable } = require('../scale.js');
+
 module.exports = {
   // They say everything survivor.js does (tests/rulebook-golden.test.js, "Survivor on its own blocks"), so a new season's
   // rulebook is these blocks compiled, never survivor.js frozen (db/rulebooks.js ensureSeasonRulebook). The Traitors' and
@@ -108,7 +111,7 @@ module.exports = {
       { id: 'learnedOfAdvantage', label: 'Learned of an idol or advantage privately', during: { twist: 'advantages' }, counted: 'yesNo', answeredBy: 'research', reliability: 'patchy' },
     ],
     // The format's own points where they differ from the templates' suggestions.
-    points: {
+    points: scaledTable({
       rewardChallengeWon: { exclusive: 1, shared: 1.5 },
       chosenForReward: 0.5,
       immunityChallengeWon: { exclusive: 3, shared: 4 },
@@ -127,7 +130,7 @@ module.exports = {
       soleSurvivor: { exclusive: 1, shared: 3 },
       finaleJuryVote: { exclusive: 0.5, shared: 1 },
       finaleNoJuryVotes: { exclusive: -2, shared: -3 },
-    },
+    }),
     momentNotes: { exileWent: { reliability: 'reliable' } },
     // survivor.js's own words for what research is asked, how each answer reads to a reviewer (its notes, and the fuller
     // sentences semantic search reads), and its checks' words, by these blocks' question keys.

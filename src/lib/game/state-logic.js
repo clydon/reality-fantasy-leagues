@@ -4940,7 +4940,12 @@ class ActiveRosterLogic {
     if(score.by === 'moments' && (score.only !== undefined || score.hits !== undefined)){
       // C7 part 2: a card the bot chooses reads the episode's choice (cardChoiceAt).
       const choice = score.only === 'card' && Spec.botCard(game.card) ? cardChoiceAt(state, episode) : undefined;
-      return Spec.momentWorth(score, type, defaultPointsFor(formatOf(state).events.find(e => e.id === type), ownershipModeOf(state)), Spec.onlyAt(game, episode, choice));
+      const def = formatOf(state).events.find(e => e.id === type);
+      const at = Spec.onlyAt(game, episode, choice);
+      const only = Array.isArray(at) ? at : score.only;
+      // (One that stands in for a moment on the list is on it: the same thing happened.)
+      const on = def && def.instead && Array.isArray(only) && only.includes(def.instead) ? [...only, type] : at;
+      return Spec.momentWorth(score, type, defaultPointsFor(def, ownershipModeOf(state)), on);
     }
     const configured = score.by === 'moments' && score.points ? score.points[type] : undefined;
     if(typeof configured === 'number' && Number.isFinite(configured)) return configured;
@@ -5623,9 +5628,12 @@ class ActiveRosterLogic {
   // episode's exits and roles (The Traitors: murdered, finalist, winner, caught, recruited). Implied
   // ones are derived on every read rather than stored, so correcting an exit or a role can't leave a
   // stale event behind. They carry `implied: true` and a stable id, and can't be removed by hand.
+  // One thing that happened scores once: where two moments say it, the one that stands in for the other (`instead`) is the one that does.
   static episodeEvents(state, ep){
-    const recorded = ep.scoringEvents || [];
     const format = formatOf(state);
+    const all = ep.scoringEvents || [];
+    const instead = format.events.filter(d => d.instead && all.some(ev => ev.type === d.id));
+    const recorded = instead.length ? all.filter(ev => !instead.some(d => d.instead === ev.type && all.some(x => x.type === d.id && x.castawayId === ev.castawayId))) : all;
     if(!format.impliedEvents) return recorded;
     // An implied event can repeat (one per jury vote), so ids get a counter from the second on.
     const seen = {};
@@ -10810,13 +10818,18 @@ class AnswerLogic {
         events = new Map();
         who = new Map();
         points = new Map();
+        // (One that stands in for another says that one happened too: votes cancelled to save somebody were votes cancelled.)
+        const instead = new Map(formatOf(state).events.filter(d => d.instead).map(d => [d.id, d.instead]));
         ActiveRosterLogic.episodeEvents(state, ep).forEach(ev => {
           const n = Number.isFinite(ev.units) && ev.units > 0 ? ev.units : 1;
-          events.set(ev.type, (events.get(ev.type) || 0) + n);
+          (instead.has(ev.type) ? [ev.type, instead.get(ev.type)] : [ev.type]).forEach(type => {
+            events.set(type, (events.get(type) || 0) + n);
+            if(!ev.castawayId) return;
+            if(!who.has(type)) who.set(type, new Map());
+            const m = who.get(type);
+            m.set(ev.castawayId, (m.get(ev.castawayId) || 0) + n);
+          });
           if(!ev.castawayId) return;
-          if(!who.has(ev.type)) who.set(ev.type, new Map());
-          const m = who.get(ev.type);
-          m.set(ev.castawayId, (m.get(ev.castawayId) || 0) + n);
           // Each person's points by the game's rules (A8: a points leaderboard), as the engine scores a moment.
           points.set(ev.castawayId, (points.get(ev.castawayId) || 0) + ActiveRosterLogic.eventPoints(state, ev, ep.number));
         });

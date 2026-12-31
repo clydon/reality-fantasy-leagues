@@ -8,7 +8,7 @@ const ROOT = path.join(__dirname, "..");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(ROOT, "src") } });
 const { pageCtx } = jiti("../src/lib/game/capability-rows.ts");
 const { points: FOOTBALL } = require("../src/lib/sports/defaults/football.json").scoring;
-const LADDER = fs.readFileSync(path.join(ROOT, "src/lib/game/formats/rulebook-scores.js"), "utf8");
+const { LADDER, RARITY } = require("../src/lib/game/formats/rulebook-scores.js");
 
 const m = { exports: {} };
 const js = esbuild.buildSync({ entryPoints: [path.join(ROOT, "src/front2/yours/scores.js")], bundle: true, write: false, format: "cjs", platform: "node" }).outputFiles[0].text;
@@ -35,8 +35,8 @@ test("football's are its own defaults", () => {
 });
 
 test("the researched ones stand on the ladder: a rung, and more for what's rare", () => {
-  const rung = Object.fromEntries([...LADDER.matchAll(/\{ id: '(\w+)', points: (-?[\d.]+)/g)].map((x) => [x[1], Number(x[2])]));
-  const rare = Object.fromEntries([...LADDER.matchAll(/\{ id: '(\w+)', bump: ([\d.]+)/g)].map((x) => [x[1], Number(x[2])]));
+  const rung = Object.fromEntries(LADDER.map((x) => [x.id, x.points]));
+  const rare = Object.fromEntries(RARITY.map((x) => [x.id, x.bump]));
   // As each season's research put it (the library's season.json, December 2026).
   const SAID = {
     bigbrother: { "Head of Household": ["wonAlone"], "Wins the veto": ["earned"], "Put on the block": ["slip"], Evicted: ["out"] },

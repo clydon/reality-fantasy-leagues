@@ -87,7 +87,7 @@ test("every write goes through the spec's validator: refused with its problems, 
   S.updateSettings(s, "ownershipMode", "shared");
   assert.deepEqual(s.settings.game, G.specOf(s.settings), "the carried spec follows every write");
   assert.deepEqual(ats(S.updateSettings(s, "defaultBetPoints", 9)), [], "clamped as it always was");
-  assert.equal(s.settings.defaultBetPoints, 3);
+  assert.equal(s.settings.defaultBetPoints, 6);
   const refused = carried(made("classic-draft"));
   const was = clone(refused.settings);
   assert.deepEqual(ats(S.updateSettings(refused, "teamSize", 11)), ["get.each"], "an Outlast team is 1 to 10");

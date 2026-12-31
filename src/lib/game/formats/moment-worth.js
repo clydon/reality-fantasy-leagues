@@ -20,10 +20,12 @@
 // Plain CommonJS, browser-safe, like everything in formats/.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, see index.js */
 const { hasGroupWin, winsOf } = require('./rulebook-schema.js');
+const { cancelsAt } = require('./rulebook-moments.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 const list = (v) => (Array.isArray(v) ? v : []);
 const at = (rung, rarity = 'mostEpisodes') => ({ rung, rarity });
+/** `points`: in steps, as the ladder's are (scale.js). */
 const flat = (rung, points) => ({ rung, rarity: 'mostEpisodes', flat: points });
 
 /**
@@ -35,8 +37,16 @@ const SIDES = {
   Caught: flat('bigPlay', 6), Spotted: flat('earned', 2), Wrong: at('slip'), Turned: flat('bigPlay', 6), Fooled: at('along'), Recruited: at('edge'),
   votedOut: flat('out', -3), pickedOff: at('nothing'),
 };
-/** What earlier releases had, where it was different: the prices they wrote are the app's own, never somebody's. 5.64 and 5.65 went out on 2026-12-30, hours apart. */
-const ERAS = ['5.64', '5.65'];
+/**
+ * What one play of an advantage that cancels votes pays: what it did, once (the user, 2026-12-30: "is an 'Idol that cancelled votes' really worth that much"). Saving somebody who would have
+ * gone home is over the week's biggest win; cancelling votes that made no difference is worth finding one; playing it for nothing is worth nothing. Whom it kept safe or saved is the same
+ * play said again.
+ */
+const CANCELS = { SavedFromVote: flat('wonAlone', 5), CancelledVotes: flat('earned', 2), Played: at('nothing'), SavedBy: at('nothing'), SavedSomeone: at('nothing') };
+/** What finishing the season pays, all of it said here: the winner's is the whole of it, reaching the final included where the winner's a finalist too (alwaysBrings takes that off). */
+const FINISH = { winner: at('wonSeason', 'onceOrTwice'), finalist: at('bigPlay', 'onceOrTwice'), juryVote: at('along'), noJuryVotes: at('lost') };
+/** What earlier releases had, where it was different: the prices they wrote are the app's own, never somebody's. They went out on 2026-12-30, hours apart, before points were scaled. */
+const ERAS = ['5.64', '5.65', '5.66'];
 
 /** A show with a secret role: everyone plays its contests together, and voting is a hunt. */
 const hunts = (blocks) => list(blocks.twists).some((t) => t && t.type === 'secretRole' && list(t.roles).length >= 2);
@@ -69,17 +79,18 @@ const SEGMENT = {
 };
 const TWIST = {
   Recruited: SIDES.Recruited, TurnedDown: at('edge'), MadeFinale: at('edge'),
-  Got: at('earned', 'someEpisodes'), Played: at('edge'), CancelledVotes: at('wonAlone', 'onceOrTwice'), SavedBy: at('earned', 'onceOrTwice'), SavedSomeone: at('bigPlay', 'someEpisodes'),
+  Got: at('earned', 'someEpisodes'), Played: at('edge'), SavedBy: at('earned', 'onceOrTwice'), SavedSomeone: at('bigPlay', 'someEpisodes'),
   UsedAgainst: at('lost'), ExtraVote: at('edge'), SkippedTask: at('edge'), SavedByOther: at('edge'), PlayedOnSomeone: at('edge'), WentHomeHolding: at('lost'),
   // Going again is already what the way out says, and waiting somewhere for a way back isn't play.
   CameBack: at('earned', 'onceOrTwice'), WonWayBack: at('bigPlay', 'onceOrTwice'), SentHomeAgain: at('nothing'), OutForGood: at('nothing'), Arrived: at('nothing'),
   CameBackWithAdvantage: at('earned', 'someEpisodes'), LostSomething: at('lost'),
 };
 
-/** Where 5.64 and 5.65 had a moment that this one has elsewhere; undefined where it was the same, null where there was none. */
+/** Where an earlier release had a moment that this one has elsewhere; undefined where it was the same, null where there was none. */
 function stoodOn(m, blocks, era) {
   const from = m.from.segment || m.from.twist;
   const suffix = from ? m.id.slice(from.length) : '';
+  if (era === '5.66') return m.from.twist ? { SavedFromVote: null, Played: TWIST.Played, CancelledVotes: at('wonAlone', 'onceOrTwice'), SavedBy: TWIST.SavedBy, SavedSomeone: TWIST.SavedSomeone }[suffix] : undefined;
   if (m.from.segment) {
     if (suffix === 'VotedWithMajority') return at('along');
     const seg = list(blocks.segments).find((s) => s.id === from);
@@ -89,7 +100,7 @@ function stoodOn(m, blocks, era) {
     if (/^SpottedAt/.test(suffix)) return null;
     if (/^FooledAt/.test(suffix)) return at('edge');
     if (/^TurnedAt/.test(suffix)) return at('nothing');
-    return { Recruited: at('earned', 'onceOrTwice'), CancelledVotes: at('bigPlay', 'onceOrTwice'), SavedSomeone: at('earned', 'someEpisodes') }[suffix];
+    return { SavedFromVote: null, Played: TWIST.Played, SavedBy: TWIST.SavedBy, Recruited: at('earned', 'onceOrTwice'), CancelledVotes: at('bigPlay', 'onceOrTwice'), SavedSomeone: at('earned', 'someEpisodes') }[suffix];
   } else if (m.from.wayOut) {
     const way = list(blocks.waysOut).find((w) => w.id === m.from.wayOut);
     if (way && way.means === 'out' && way.cause && typeof way.cause === 'object') return at('out');
@@ -136,12 +147,12 @@ function standsOn(m, blocks, as = null) {
     const vote = /^(Caught|Spotted|Fooled|Wrong|Turned)At/.exec(suffix);
     if (vote) return SIDES[vote[1]];
     if (suffix === 'Went') return at(m.exile ? 'nothing' : 'along');
+    if (list(twist.does).includes('cancelsVotes') && CANCELS[suffix]) return CANCELS[suffix];
     return TWIST[suffix] || null;
   }
   const way = m.from.wayOut ? list(blocks.waysOut).find((w) => w.id === m.from.wayOut) : null;
   if (way) {
-    if (way.means === 'winner') return at('wonSeason', 'onceOrTwice');
-    if (way.means === 'finalist') return at('bigPlay', 'onceOrTwice');
+    if (way.means === 'winner' || way.means === 'finalist') return FINISH[way.means];
     if (way.means === 'ending') return at('nothing');
     const by = way.cause && typeof way.cause === 'object' && hunts(blocks) ? list(blocks.segments).find((s) => s.id === way.cause.segment) : null;
     if (by && way.means === 'out' && (by.voters === 'secretGroup' || by.decidedBy === 'pick')) return SIDES.pickedOff;
@@ -154,8 +165,8 @@ function standsOn(m, blocks, as = null) {
     if (way.cause === 'removed' && /\b(lost|loses|eliminated|beaten|defeated|cut)\b/i.test(way.name || '')) return at('out');
     return at('ownFault');
   }
-  if (m.id === 'finaleJuryVote') return at('along');
-  if (m.id === 'finaleNoJuryVotes') return at('lost');
+  if (m.id === 'finaleJuryVote') return FINISH.juryVote;
+  if (m.id === 'finaleNoJuryVotes') return FINISH.noJuryVotes;
   return null;
 }
 
@@ -165,7 +176,7 @@ function standsOn(m, blocks, as = null) {
  *   - the winner is a finalist too (winnerToo), and so is whoever wins the head-to-head that decides the finalists;
  *   - winning safety is no votes against you at the vote it protects at;
  *   - winning what best and worst are judged on is being among the best; winning an advantage is earning it; the first picked was picked;
- *   - whatever a played advantage did, it was played: cancelled votes, saved or hit somebody, cast its extra vote, skipped its task. One that only does the last two can't be
+ *   - whatever a played advantage did, it was played: cancelled votes, saved somebody from one or hit somebody, cast its extra vote, skipped its task. One that only does the last two can't be
  *     played without it, so there the deed keeps the points and playing it says nothing more;
  *   - saved from a secret group's choice is having been its target; winning a way back is being back; coming back from a trip with something is having gone.
  */
@@ -195,7 +206,7 @@ function alwaysBrings(blocks, as = null) {
     if (!t) continue;
     if (t.type === 'advantage') {
       const does = list(t.does);
-      for (const x of ['CancelledVotes', 'SavedSomeone', 'PlayedOnSomeone']) add(`${t.id}${x}`, `${t.id}Played`);
+      for (const x of ['SavedFromVote', 'CancelledVotes', 'SavedSomeone', 'PlayedOnSomeone']) add(`${t.id}${x}`, `${t.id}Played`);
       for (const [what, x] of [['extraVote', 'ExtraVote'], ['skipsATask', 'SkippedTask']]) {
         if (does.length === 1 && does[0] === what) add(`${t.id}Played`, `${t.id}${x}`);
         else add(`${t.id}${x}`, `${t.id}Played`);

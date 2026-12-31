@@ -165,7 +165,7 @@ function OneQuestion({ b, pg, tap, came, at, onOut }: Pick<Part, "b" | "pg" | "t
   const raw = b.spec.ask[at];
   const q = askOf(raw);
   const all = useMemo(() => {
-    const list = C.questionControls(raw, pg).filter((c) => !(c.id === "points" && (raw.wager || raw.odds)));
+    const list = C.questionControls(raw, pg, b.spec).filter((c) => !(c.id === "points" && (raw.wager || raw.odds)));
     // What there's a choice about, and only that: most of the rarer ones are for one kind of question.
     const rows = list.filter((c) => c.more && !FIRST.has(c.id)).filter((c) => { const r = C.reachOfQuestion(b.spec, at, c.id, pg); return !!r && (c.kind === "switch" || (r.options?.length ?? 0) + (r.other ? 1 : 0) > 1 || (r.min !== undefined && r.min < (r.max ?? r.min))); });
     return { main: list.filter((c) => !c.more || FIRST.has(c.id)), rows };
@@ -190,7 +190,7 @@ function More({ rows, was, b, pg, at, put, words }: { rows: Control[]; /** It, a
   const [open, setOpen] = useState(false);
   const [one, setOne] = useState<string | null>(null);
   const [why, setWhy] = useState(false);
-  const as = useMemo(() => (was ? C.questionControls(was, pg) : null), [was, pg]);
+  const as = useMemo(() => (was ? C.questionControls(was, pg, b.spec) : null), [was, pg, b.spec]);
   if (!rows.length) return null;
   const is = rows.map((c): AdvancedRow => {
     const then = as?.find((x) => x.id === c.id);

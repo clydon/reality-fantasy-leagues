@@ -125,14 +125,14 @@ function exitLeague(showFormat, method, { roles = [] } = {}) {
 const total = (s) => StateLogic.computeScores(s)[0].total;
 
 test("Survivor scores how someone leaves: voted out and quitting cost, a medevac doesn't, the end pays", () => {
-  assert.equal(total(exitLeague("survivor", "Voted Out")), -3);
-  assert.equal(total(exitLeague("survivor", "Quit")), -5);
+  assert.equal(total(exitLeague("survivor", "Voted Out")), -6);
+  assert.equal(total(exitLeague("survivor", "Quit")), -10);
   assert.equal(total(exitLeague("survivor", "Medically Evacuated")), 0);
-  assert.equal(total(exitLeague("survivor", "Lost Fire-Making")), -1, "less than being voted out, but a loss");
+  assert.equal(total(exitLeague("survivor", "Lost Fire-Making")), -2, "less than being voted out, but a loss");
   // Final Tribal with the jury count not yet known: just the finalist base (shared: 3), and the
   // winner the base plus the bonus (3 + 3).
-  assert.equal(total(exitLeague("survivor", "Lost Final Tribal (Jury Vote)")), 3);
-  assert.equal(total(exitLeague("survivor", "Sole Survivor")), 6);
+  assert.equal(total(exitLeague("survivor", "Lost Final Tribal (Jury Vote)")), 6);
+  assert.equal(total(exitLeague("survivor", "Sole Survivor")), 12);
 });
 
 test("Final Tribal scores the jury: base + a point per vote, winner's bonus on top, a goat nets 0", () => {
@@ -142,8 +142,8 @@ test("Final Tribal scores the jury: base + a point per vote, winner's bonus on t
     return total(s);
   };
   // A 7-2-0 vote under shared defaults: 13 / 5 / 0.
-  assert.equal(at("Sole Survivor", 7), 13);
-  assert.equal(at("Lost Final Tribal (Jury Vote)", 2), 5);
+  assert.equal(at("Sole Survivor", 7), 26);
+  assert.equal(at("Lost Final Tribal (Jury Vote)", 2), 10);
   assert.equal(at("Lost Final Tribal (Jury Vote)", 0), 0);
   // Each vote is its own event, with its own id.
   const s = exitLeague("survivor", "Sole Survivor");
@@ -159,12 +159,12 @@ test("benching someone the week they go home avoids the penalty", () => {
 });
 
 test("The Challenge and Traitors exits", () => {
-  assert.equal(total(exitLeague("challenge", "Eliminated")), -3);
-  assert.equal(total(exitLeague("challenge", "Disqualified")), -5);
+  assert.equal(total(exitLeague("challenge", "Eliminated")), -6);
+  assert.equal(total(exitLeague("challenge", "Disqualified")), -10);
   assert.equal(total(exitLeague("challenge", "Medically removed")), 0);
-  assert.equal(total(exitLeague("traitors", "Banished")), -6, "a Faithful banished");
-  assert.equal(total(exitLeague("traitors", "Banished", { roles: [{ castawayId: "a", role: "Traitor" }] })), -6, "a Traitor caught");
-  assert.equal(total(exitLeague("traitors", "Left the game")), -10);
+  assert.equal(total(exitLeague("traitors", "Banished")), -12, "a Faithful banished");
+  assert.equal(total(exitLeague("traitors", "Banished", { roles: [{ castawayId: "a", role: "Traitor" }] })), -12, "a Traitor caught");
+  assert.equal(total(exitLeague("traitors", "Left the game")), -20);
   assert.equal(total(exitLeague("traitors", "Murdered")), 0);
 });
 
@@ -173,8 +173,8 @@ test("voting against the majority is tracked but worth 0; sitting out and being 
   assert.ok(eventsOf(items, "Annie Davis").includes("votedAgainstMajority"));
   const s = league("shared");
   assert.equal(StateLogic.ActiveRosterLogic.pointsFor(s, "votedAgainstMajority"), 0);
-  assert.equal(StateLogic.ActiveRosterLogic.pointsFor(s, "satOut"), -0.5);
-  assert.equal(StateLogic.ActiveRosterLogic.pointsFor(s, "advantageTargeted"), -0.5);
+  assert.equal(StateLogic.ActiveRosterLogic.pointsFor(s, "satOut"), -1);
+  assert.equal(StateLogic.ActiveRosterLogic.pointsFor(s, "advantageTargeted"), -1);
 });
 
 test("research carries each finalist's jury votes on their elimination", () => {
@@ -223,8 +223,8 @@ test("fire-making, being picked for a reward, and learning of an advantage come 
   assert.deepEqual(eventsOf(items, "Annie Davis"), ["chosenForReward", "learnedOfAdvantage"]);
   assert.ok(!eventsOf(items, "Jake Latimer").includes("chosenForReward"));
   const league = StateLogic.migrateLeagueState({ settings: { leagueTypeId: "active-roster", showFormat: "survivor", ownershipMode: "shared" } });
-  assert.equal(StateLogic.ActiveRosterLogic.pointsFor(league, "wonFireMaking"), 2);
-  assert.equal(StateLogic.ActiveRosterLogic.pointsFor(league, "chosenForReward"), 0.5);
+  assert.equal(StateLogic.ActiveRosterLogic.pointsFor(league, "wonFireMaking"), 4);
+  assert.equal(StateLogic.ActiveRosterLogic.pointsFor(league, "chosenForReward"), 1);
   assert.equal(StateLogic.ActiveRosterLogic.pointsFor(league, "learnedOfAdvantage"), 0, "tracked, not scored, until it proves reliable");
 });
 
@@ -254,7 +254,7 @@ test("being sent to Exile scores from the exile record, at 0 by default", () => 
 test("a prediction is worth 1 to 3 points, however it's proposed or edited", () => {
   const s = StateLogic.migrateLeagueState({ settings: { leagueTypeId: "classic-draft" }, episodes: [{ id: "e1", number: 1, events: [], bets: [] }] });
   const big = StateLogic.addBet(s, "e1", "Who finds an idol?", 10, null);
-  assert.equal(big.points, 3);
+  assert.equal(big.points, 6);
   assert.equal(StateLogic.addBet(s, "e1", "Tribe swap?", 0, null).points, 1);
   StateLogic.updateBet(s, "e1", big.id, "points", 2);
   assert.equal(big.points, 2);

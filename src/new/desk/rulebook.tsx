@@ -4,7 +4,8 @@ import { useMemo, useState, type ReactNode } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { BookOpen, Check, ChevronRight, Clock, Gauge, ListChecks, Plus, Sparkles, X } from "lucide-react";
 import { OPT, QUESTIONS, TWIST_FIELDS, blockLabel, blocksProblems, camelId, cap, dropMisfitRefinements, labelOf, optionsFor, type RulebookBlocks } from "@/lib/game/formats/rulebook-schema.js";
-import { momentsFor, WAY_POINTS } from "@/lib/game/formats/rulebook-moments.js";
+import { momentsFor } from "@/lib/game/formats/rulebook-moments.js";
+import { MOMENT_POINTS } from "@/lib/game/moment-points.js";
 import { pickScores } from "@/lib/game/formats/rulebook-scores.js";
 import { diffBlocks, opLines } from "@/lib/game/formats/rulebook-patch.js";
 import { airTime } from "../clock";
@@ -1232,7 +1233,7 @@ function WaySheet({ draft, id, onDone, onClose }: { draft: RulebookBlocks; id: s
   const q = QUESTIONS.wayOut;
   const causeValue = item.cause && typeof item.cause === "object" ? str((item.cause as Obj).segment) : str(item.cause);
   const pointsKey = id ?? "";
-  const current = id && typeof draft.points?.[pointsKey] === "number" ? (draft.points[pointsKey] as number) : WAY_POINTS[str(item.means)] ?? 0;
+  const current = Number(momentsFor(draft).find((m) => m.id === id)?.defaultPoints) || 0;
   const [points, setPoints] = useState(current);
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()} title={isNew ? "Add a way out" : str(item.name) || "Way out"} subtitle="Scores on its own when someone leaves or finishes that way">
@@ -1246,7 +1247,7 @@ function WaySheet({ draft, id, onDone, onClose }: { draft: RulebookBlocks; id: s
           options={opts("cause", draft)}
           onChange={(v) => set("cause", lst<Obj>(draft.segments).some((s) => s.id === v) ? { segment: v } : v)}
         />
-        {!isNew && <Stepper data="points" label={q.points} value={points} onChange={setPoints} min={-20} max={20} step={0.5} />}
+        {!isNew && <Stepper data="points" label={q.points} value={points} onChange={setPoints} min={-MOMENT_POINTS.limit} max={MOMENT_POINTS.limit} step={MOMENT_POINTS.step} />}
         <Footer
           onClose={onClose}
           disabled={!str(item.name).trim()}
@@ -1414,9 +1415,9 @@ function PointsSheet({ draft, title, onDone, onCustom, onClose }: { draft: Ruleb
                   )
                 }
                 value={valueOf(m.id, m.defaultPoints)}
-                min={-20}
-                max={20}
-                step={0.5}
+                min={-MOMENT_POINTS.limit}
+                max={MOMENT_POINTS.limit}
+                step={MOMENT_POINTS.step}
                 onChange={(v) => setPoints((p) => ({ ...p, [m.id]: typeof m.defaultPoints === "number" ? v : { exclusive: v, shared: v } }))}
               />
             </div>

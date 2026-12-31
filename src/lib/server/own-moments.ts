@@ -44,7 +44,7 @@ export function ownMomentsOf(v: unknown, spec: unknown, couchId: string | null):
     if (label.length < 3) throw new HttpError(400, "Say each moment in a few words");
     const points = Number(o.points);
     if (!Number.isFinite(points) || Math.abs(points) > MOMENT_POINTS.limit) throw new HttpError(400, `Points are −${MOMENT_POINTS.limit} to ${MOMENT_POINTS.limit}`);
-    return { label, counted: o.counted === "eachTime" ? "eachTime" : "yesNo", points: Math.round(points / MOMENT_POINTS.step) * MOMENT_POINTS.step };
+    return { label, counted: o.counted === "eachTime" ? "eachTime" : "yesNo", points: Math.round(points / MOMENT_POINTS.grain) * MOMENT_POINTS.grain };
   });
 }
 

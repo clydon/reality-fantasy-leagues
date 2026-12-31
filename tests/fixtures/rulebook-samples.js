@@ -32,7 +32,7 @@ module.exports = {
       { id: 'crewHookup', label: 'A hookup with someone on the crew', question: 'This episode, who hooked up with someone on the crew?', during: { segment: 'crewNightOut' }, counted: 'yesNo', answeredBy: 'league', reliability: 'patchy' },
       { id: 'criesOnCamera', label: 'Cries on camera', question: 'This episode, how many times did each person cry on camera?', counted: 'eachTime', answeredBy: 'league', reliability: 'patchy' },
     ],
-    points: { praisedByCaptain: 2, calledToOffice: -1, bigTip: 1, crewHookup: 1, criesOnCamera: 1, firedByCaptain: -5, quit: -3 },
+    points: { praisedByCaptain: 4, calledToOffice: -2, bigTip: 2, crewHookup: 2, criesOnCamera: 2, firedByCaptain: -10, quit: -6 },
     leftOut: [],
   },
 
@@ -58,7 +58,7 @@ module.exports = {
       { id: 'savesSomeone', label: 'Saves someone', question: 'This episode, who saved someone?', counted: 'yesNo', answeredBy: 'research', reliability: 'usually' },
       { id: 'inDanger', label: 'In danger and survives', question: 'This episode, who was in danger and survived?', counted: 'yesNo', answeredBy: 'research', reliability: 'usually' },
     ],
-    points: { inTheEpisode: 1, bigReveal: 3, savesSomeone: 2, inDanger: 2, killedOff: -3, writtenOut: -2 },
+    points: { inTheEpisode: 2, bigReveal: 6, savesSomeone: 4, inDanger: 4, killedOff: -6, writtenOut: -4 },
     leftOut: ["Theories: the big questions the show hasn't answered yet, settled when the show answers them."],
   },
 
@@ -185,7 +185,7 @@ module.exports = {
       { id: 'highestScore', label: "Earned the highest judges' score of the episode", during: { segment: 'judgesScoring' }, counted: 'yesNo', answeredBy: 'research', reliability: 'reliable' },
       { id: 'lowestScore', label: "Earned the lowest judges' score of the episode", during: { segment: 'judgesScoring' }, counted: 'yesNo', answeredBy: 'research', reliability: 'reliable' },
     ],
-    points: { winner: 10, runnerUp: 6, withdrew: -5, eliminated: -3, highestScore: 2, perfectScore: 3 },
+    points: { winner: 20, runnerUp: 12, withdrew: -10, eliminated: -6, highestScore: 4, perfectScore: 6 },
     leftOut: ["The exact formula combining the judges' scores and the viewers' votes isn't public, and some weeks nobody goes home."],
   },
 };

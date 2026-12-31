@@ -457,13 +457,16 @@ test("a show's own conditions as block fields: each compiles to its rule, and st
   const stayed = { any: [no("leftTheGame"), { answer: "exitMethod", is: "Runner-up" }, { answer: "exitMethod", is: "Champion" }] };
   assert.deepEqual(rule("councilZeroVotes").when, { all: [yes("councilAttended"), { answer: "councilVotesReceived", equals: 0 }, { any: [no("shieldGroupWon"), { answer: "councilVotedFor", present: true }] }, stayed] });
   assert.deepEqual(data.rules.research.find((r) => r.builtIn === "votedForLeaver").when, stayed);
-  // Votes a token cancelled: a count, of someone who played one, scored once.
-  assert.deepEqual(rule("tokensCancelledVotes"), { when: { all: [yes("tokensPlayed"), { answer: "tokensVotesCancelled", greaterThan: 0 }] }, award: "tokensCancelledVotes" });
+  // What a token did: from how many votes it cancelled and everybody's votes, one of its two moments (rules.js votesCancelled).
+  assert.deepEqual(rule("tokensCancelledVotes"), {
+    builtIn: "votesCancelled", played: "tokensPlayed", cancelled: "tokensVotesCancelled", against: "councilVotesReceived", votes: "councilVotedFor", exitMethod: ["Voted out"],
+    saved: "tokensSavedFromVote", award: "tokensCancelledVotes",
+  });
   // Invited along to a prize they didn't win, alone or as a team.
   assert.deepEqual(rule("invited").when, { all: [yes("invited"), no("prizeWon"), no("prizeGroupWon")] });
   // The island: the episode's exile record, and scored from it.
   assert.deepEqual(data.rules.research.find((r) => r.stage === "exiled"), { when: yes("islandWent"), stage: "exiled" });
-  assert.deepEqual(data.events.find((e) => e.id === "islandWent"), { id: "islandWent", label: "Sent to the island", defaultPoints: 1, implied: true, tags: [] });
+  assert.deepEqual(data.events.find((e) => e.id === "islandWent"), { id: "islandWent", label: "Sent to the island", defaultPoints: 2, implied: true, tags: [] });
   // The champion reached the end too.
   assert.deepEqual(data.rules.implied.find((r) => r.award === "runnerUp"), { whenExit: ["Runner-up", "Champion"], award: "runnerUp" });
   const asked = new Map(data.research.checklist.map((f) => [f.key, f]));
@@ -518,8 +521,8 @@ test("the refinements are checked where they apply, and leaving each out is what
   delete plain.customMoments[0].exceptWinners;
   const { data } = compileRulebook(plain, { id: "island-test" });
   const rule = (award) => data.rules.research.find((r) => r.award === award);
-  assert.deepEqual([rule("prizeGroupWon").when, rule("shieldSecond").when, rule("tokensCancelledVotes").when, rule("invited").when, rule("islandWent").when], [
-    { answer: "prizeGroupWon", is: "yes" }, { answer: "shieldSecond", is: "yes" }, { answer: "tokensCancelledVotes", is: "yes" }, { answer: "invited", is: "yes" }, { answer: "islandWent", is: "yes" },
+  assert.deepEqual([rule("prizeGroupWon").when, rule("shieldSecond").when, rule("tokensCancelledVotes").builtIn, rule("invited").when, rule("islandWent").when], [
+    { answer: "prizeGroupWon", is: "yes" }, { answer: "shieldSecond", is: "yes" }, "votesCancelled", { answer: "invited", is: "yes" }, { answer: "islandWent", is: "yes" },
   ]);
   assert.deepEqual(data.rules.implied.find((r) => r.award === "runnerUp"), { whenExit: "Runner-up", award: "runnerUp" });
   assert.equal(data.events.find((e) => e.id === "islandWent").label, "Went on the island");

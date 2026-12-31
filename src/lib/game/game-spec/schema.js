@@ -204,6 +204,8 @@ const SPEC_VERSION = 1;
 // A12 part 2: the kinds of format change a stage can start on (a twist or a role never), and "major" by default.
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, as index.js
 const { placeRange } = require('./place-range.js');
+// A show's points are SCALE times what they were counted in; so is the most of whatever's paid beside them.
+const { SCALE } = require('../formats/scale.js');
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, as index.js
 const { TRIGGER_KINDS, MAJOR } = require('../formats/format-timeline.js');
 // A13 part 2: the episode facts research answers (who says the title quote), and how reliably it does on a show.
@@ -736,11 +738,11 @@ const WHEN = ['episode', 'from', 'phase', 'finale'];
 const MAX_JOINED = 6;
 const JOINED = { per: 'team', then: 'repeat' };
 /** A14 part 3: a bounty's most points (in halves), and what it's on when the spec leaves it out. */
-const MAX_BOUNTY = 10;
+const MAX_BOUNTY = 10 * SCALE;
 const BOUNTY = { on: 'votedOut' };
 /** A14 part 4: secret roles' most seats, most points (in halves) and longest name, and what a spec leaves out. */
 const MAX_ROLE_SEATS = 5;
-const MAX_ROLE_POINTS = 10;
+const MAX_ROLE_POINTS = 10 * SCALE;
 const MAX_ROLE_NAME = 20;
 const ROLES = { count: 1, name: 'Traitor', on: 'out', deal: 'random', reveal: 'end', mates: true };
 /** A14 part 5: the top scorer's twist: the most twists to choose from, a twist's longest name, the most hours before an episode airs
@@ -876,7 +878,9 @@ function teamsOf(ctx) {
 }
 const MAX_QUESTIONS = 12;
 const MAX_PICK = 10;
-const MAX_QUESTION_POINTS = 100;
+const MAX_QUESTION_POINTS = 100 * SCALE;
+// The most a square pays (a sport's: nothing of a show's is beside it).
+const MAX_PAY = 100;
 const MAX_OPTIONS = 12;
 const QUESTION_ID = /^[A-Za-z0-9][\w.-]{0,39}$/;
 
@@ -887,7 +891,7 @@ const WAIVER_FEELS = ['casual', 'balanced', 'competitive'];
 const WAIVER_ORDERS = ['rolling', 'leastPoints', 'mostPoints'];
 const WAIVER_HOURS = [12, 24, 48];
 const DRAFT_TIMERS = [0, 60, 120];
-const MAX_BET_POINTS = 3;
+const MAX_BET_POINTS = 3 * SCALE;
 const JOINS = ['open', 'ask', 'locked'];
 
 // The extras: { waivers, bets, calls, draft, join, hideStarters, lockedDown }
@@ -941,7 +945,7 @@ const MAX_SEAT_PEOPLE = 4;
 // A11 part 1: a race's finish line (rank.race.to), and players knocked out (rank.cut): up to MAX_CUTS of them, each sending
 // 1 to MAX_CUT_OUT (or half); what a cut leaves out are the defaults (CUT: one goes, a tie at the line keeps them all, a night
 // nobody goes home cuts like any other). The defaults are the user's to set (A11 part 1's Noticed).
-const MAX_RACE = 1000;
+const MAX_RACE = 1000 * SCALE;
 const MAX_CUTS = 4;
 const MAX_CUT_OUT = 20;
 const CUT = { out: 1, tie: 'keep', quiet: 'cut' };
@@ -1233,7 +1237,7 @@ function teamsFit(s) {
 // A11 part 5b: a handicap's defaults when the spec leaves them out (the user's to set: Noticed): for newcomers, new to the couch. Read
 // by handicapParts, never filled in. Up to MAX_HANDICAP points an episode.
 const HANDICAP = { who: 'new', newTo: 'couch' };
-const MAX_HANDICAP = 50;
+const MAX_HANDICAP = 50 * SCALE;
 // A12 part 1: a game in stages: 2 to MAX_STAGES of them, a name up to MAX_STAGE_NAME; the overall's points for each place, 1 to
 // MAX_PLACES of them; OVERALL its default; the games a stage can be (A12 part 4a: bingo and Weekly Calls too, their tables the
 // server's counts).
@@ -3585,7 +3589,7 @@ function squaresProblems(s, count) {
           if (before.some((x) => x.at === 'final') || (isInt(p.at, 1) && before.some((x) => isInt(x.at, 1) && x.at > p.at))) out.push([`score.pays[${i}].at`, "Pays come in the order they're paid: each period's end, then the final"]);
           seen.add(p.at);
         }
-        if (!(isInt(p.points, 1) && p.points <= MAX_QUESTION_POINTS)) out.push([`score.pays[${i}].points`, `A pay is worth 1 to ${MAX_QUESTION_POINTS} points`]);
+        if (!(isInt(p.points, 1) && p.points <= MAX_PAY)) out.push([`score.pays[${i}].points`, `A pay is worth 1 to ${MAX_PAY} points`]);
       });
     }
     if (score.empty !== undefined && !SQUARE_EMPTY.includes(score.empty)) out.push(['score.empty', 'A square nobody holds pays nobody (void) or rolls on to the next pay (next)']);

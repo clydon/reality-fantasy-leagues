@@ -124,7 +124,7 @@ export function callMoments(book: CallBook, want = 1, been?: ReadonlySet<string>
   ];
   const unique = (list: Moment[]) => {
     const seen = new Set<string>();
-    return list.map((m) => ({ id: event(m), label: m.label })).filter((m) => (seen.has(m.id) ? false : (seen.add(m.id), true)));
+    return list.map((m) => ({ id: event(m), label: m.asks ?? m.label })).filter((m) => (seen.has(m.id) ? false : (seen.add(m.id), true)));
   };
   const enough = groups.map(unique).find((g) => g.length >= want);
   return enough ?? unique(groups.flat());

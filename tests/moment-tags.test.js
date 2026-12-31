@@ -20,7 +20,8 @@ const BEFORE = {
   safe: ["zeroVotesSafe", "votedWithMajority", "votedOutTraitor", "zeroVotes"],
   threat: ["individualImmunity", "dailyWin", "eliminationWin"],
   protectionGained: ["idolFound"],
-  protectionUsed: ["idolPlayed", "votesNegated"],
+  // (A play that saved somebody is votesNegated told apart, since 5.67.)
+  protectionUsed: ["idolPlayed", "votesNegated", "advantagesSavedFromVote"],
   safety: ["individualImmunity", "zeroVotesSafe", "survivedVotes"],
 };
 const BUILT_INS = ["survivor", "traitors", "challenge"];
@@ -117,6 +118,7 @@ test("the compiler tags a rulebook's moments from its structure, for any show", 
     tokensGot: ["protectionGained"],
     tokensPlayed: ["protectionUsed"],
     tokensCancelledVotes: ["protectionUsed"],
+    tokensSavedFromVote: ["protectionUsed"],
   });
   // Not tagged, and saying so ([]): a reward, a team's win, voting against the majority, a cape gone by the next vote, a boost
   // that protects nobody, a moment added by hand.

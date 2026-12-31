@@ -1,5 +1,6 @@
 import type { Bet, Castaway, Episode, LeagueState, MidSeasonLogEntry, Player, Tribe } from "./types";
 import { formatFor } from "@/lib/game/formats/index.js";
+import { SCALE } from "@/lib/game/formats/scale.js";
 import StateLogic from "@/lib/game/state-logic.js";
 
 export type DemoLeagueTypeId = "classic-draft" | "active-roster" | "pickem";
@@ -303,7 +304,7 @@ function baseSettings(data: DemoSeasonData, leagueTypeId: DemoLeagueTypeId, rost
     tradeEnabled: isClassic,
     revealedThroughEpisode: null,
     startEpisode: 1,
-    defaultBetPoints: 2,
+    defaultBetPoints: leagueTypeId === "active-roster" ? 2 * SCALE : 2,
     finalePredictionsEnabled: false,
     finaleTop3Points: 1,
     finaleWinnerPoints: 3,
@@ -543,11 +544,12 @@ const STYLES: Style[] = [
   { name: "balanced", pointsWeight: 0.6, tasteWeight: 0.12, swapMargin: 5 },
 ];
 
+/** In steps (formats/scale.js), as the styles above weigh them. */
 function sharedDefaultPoints(showId: string): Map<string, number> {
   return new Map(
     formatFor(showId).events.map((e) => {
       const d = e.defaultPoints as number | { exclusive: number; shared: number };
-      return [e.id, typeof d === "object" ? d.shared : d];
+      return [e.id, (typeof d === "object" ? d.shared : d) / SCALE];
     })
   );
 }
@@ -577,6 +579,8 @@ function buildActiveRosterDemo(data: DemoSeasonData, throughEpisode: number): Le
   const episodes = buildEpisodesBase(data, players, data.episodeCount);
   const initialOwnership = data.players.map((p) => ({ playerKey: p.key, castawayKeys: [...rosters.get(p.key)!] }));
   addSyntheticScoringEvents(data, initialOwnership, episodes);
+  // Its side bets beside what its people score: in points, as they are.
+  for (const e of episodes) e.bets = e.bets.map((b) => ({ ...b, points: b.points * SCALE }));
   const points = sharedDefaultPoints(data.showId);
   const pointsThrough = (key: string, ep: number) =>
     episodes

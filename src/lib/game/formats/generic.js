@@ -6,6 +6,8 @@
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see index.js
 const { defineFormat } = require('./define.js');
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- as above
+const { scaledEvents } = require('./scale.js');
 
 const exitMethods = ['Eliminated', 'Quit', 'Removed', 'Winner', 'Other'];
 
@@ -117,7 +119,8 @@ const data = {
   terms: { castaway: 'Contestant', tribe: 'Team' },
   winnerExitMethod: 'Winner',
   endgameExitMethods: ['Winner'],
-  events,
+  // (In steps above: scale.js says what one is worth.)
+  events: scaledEvents(events),
   eventCategories: [
     { id: 'challenges', label: 'Challenges', events: ['challengeWin', 'safeAtRisk'] },
     { id: 'leaving', label: 'Leaving the game', events: ['eliminated', 'quit', 'removed'] },

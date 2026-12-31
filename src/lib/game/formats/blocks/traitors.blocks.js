@@ -6,6 +6,9 @@
 // one exit "Banished" (the role decides which scores). The role-aware Round Table moments the templates don't
 // build (a Traitor turning on a Traitor, a Faithful voting out a Faithful, leading a case) and the endgame's
 // role bonuses are moments added by hand, under their own ids.
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see ../index.js
+const { scaledTable } = require('../scale.js');
+
 module.exports = {
   blocks: {
     schema: 1,
@@ -73,7 +76,7 @@ module.exports = {
       { id: 'banishedInFinale', label: 'Banished in the finale', question: 'This episode, who was banished in the finale?', counted: 'yesNo', answeredBy: 'research', reliability: 'reliable' },
     ],
     // The format's own points where they differ from the templates' suggestions.
-    points: {
+    points: scaledTable({
       missionEarnedAdvantage: 4,
       missionStandout: 2,
       missionBlunder: -1,
@@ -101,7 +104,7 @@ module.exports = {
       wonAsTraitor: 2,
       fooledToTheEnd: -2,
       banishedInFinale: -2,
-    },
+    }),
     // What a moment says about someone's place in the game, as traitors.js has it (moment-tags.js; the computer players
     // read them): lived through being accused or considered for murder is danger, and voting out a Traitor is with the
     // numbers. Its Round Table keeps nobody off the chopping block for a Safety ranking (Survivor's Tribal does), so its

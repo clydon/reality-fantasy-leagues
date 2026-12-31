@@ -18,6 +18,8 @@
 // a game picked again starts its changes over (fresh()).
 /* eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see ../game-spec/schema.js */
 const G = require('../game-spec/index.js');
+/* eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see ../game-spec/schema.js */
+const { besideUnit } = require('../game-spec/beside.js');
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
@@ -98,6 +100,8 @@ tw('win', 'With friends', [
   ['reverse', 'Reverse', 'The first out scores most'],
 ]);
 
+/** The most points a moment's set to here, either way. */
+const MOST = 20;
 /** The bets: points, never money. Each is made as a spec the engine checks (moneyOf), not a roll's twist (round F's ask). */
 const MONEY = {
   'm-stake': ['Double or nothing', 'Stake up to 5 points on a call'],
@@ -105,7 +109,7 @@ const MONEY = {
   'm-pool': ['Winners split the pot', 'The wrong stakes go to the right ones'],
   'm-parlay': ['A parlay', 'All right together: triple'],
   'm-ticket': ['Build a ticket', 'Put your calls on one stake'],
-  'm-side': ['Side bet on who goes home', 'Stake up to 5 points each episode'],
+  'm-side': ['Side bet on who goes home', 'Stake a few points each episode'],
 };
 
 /** What scores, before G5's themes (the user, 2026-11-09: engine-made ways from the season's own rulebook, no AI). */
@@ -325,8 +329,10 @@ function moneyOf(keep0) {
         score: { ...sc, bank: sc.bank || { start: 100 } },
         ask: ask.concat([{ id: 'ticket', ask: 'Your ticket', answer: 'ticket', points: 0, asked: legs[0].asked || 'each', wager: 'total', settle: { by: 'legs', of: legs.slice(0, 6).map((x) => x.id) } }]),
       };
-  } else if (!ask.length && (sc.by === 'moments' || sc.by === 'place'))
-    out['m-side'] = { ...k, ask: [{ id: 'sidebet', ask: 'Who goes home?', answer: 'person', points: 1, asked: 'each', closes: 'start', wager: 5, settle: { by: 'results', take: 'out' } }] };
+  } else if (!ask.length && (sc.by === 'moments' || sc.by === 'place')) {
+    const unit = besideUnit(k);
+    out['m-side'] = { ...k, ask: [{ id: 'sidebet', ask: 'Who goes home?', answer: 'person', points: unit, asked: 'each', closes: 'start', wager: 5 * unit, settle: { by: 'results', take: 'out' } }] };
+  }
   return out;
 }
 
@@ -669,14 +675,14 @@ function createWizard(input) {
     if (!c) return { why: 'Nothing to change' };
     const added = (choice.added || []).find((a) => a.id === id);
     if (added) {
-      const next = on ? choice.added.map((a) => (a.id === id ? { ...a, pts: Math.max(1, Math.min(10, Math.round(pts))) } : a)) : choice.added.filter((a) => a.id !== id);
+      const next = on ? choice.added.map((a) => (a.id === id ? { ...a, pts: Math.max(1, Math.min(MOST, Math.round(pts))) } : a)) : choice.added.filter((a) => a.id !== id);
       return { choice: { ...choice, added: next } };
     }
     const m = moments().find((x) => x.id === id) || { id, pts: 0 };
     const orig = momentPts(c.row.spec, m);
     let off = (choice.off || []).filter((x) => x !== id);
     const e = { ...(choice.edits || {}) };
-    const val = Math.max(-10, Math.min(10, Math.round(pts)));
+    const val = Math.max(-MOST, Math.min(MOST, Math.round(pts)));
     if (!on || val === 0) {
       if (orig !== 0) off = off.concat([id]);
       delete e[id];
@@ -690,7 +696,7 @@ function createWizard(input) {
 
   /** A question's points changed: the choice, or why not. */
   function setQuestion(span, choice, id, v) {
-    const e = { ...(choice.qedits || {}), [id]: Math.max(0, Math.min(20, Math.round(v))) };
+    const e = { ...(choice.qedits || {}), [id]: Math.max(0, Math.min(2 * MOST, Math.round(v))) };
     const next = { ...choice, qedits: e };
     const b = build(span, next);
     return !b || !b.r.ok ? { why: (b && b.r.why) || 'The engine can’t score that' } : { choice: next };

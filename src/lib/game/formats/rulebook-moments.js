@@ -18,6 +18,8 @@
 //                 Each of these is a whole ask, { key, type, question, label }, which research is asked too.
 //   exile         a side trip that takes them away from their group: recorded as the episode's exile, and
 //                 scored from that record (the engine's ep.exiled)
+//   asks          its words in a question, where its label says how it turned out ("cancelled votes, nobody saved": whether anybody was isn't asked)
+//   instead       the moment this one stands in for (state-logic episodeEvents)
 //   auto          known without asking about it: from how someone left, a role, or other answers
 //   tags          what it says about someone's place in the game (moment-tags.js), from the structure that builds it
 //                 (derivedTags), or the rulebook's own for it (momentNotes[id].tags; [] for none)
@@ -28,11 +30,12 @@
 //
 // Ids are `${itemId}${Template}` ("immunityChallengeWon"), or the item's own id for a way out and a moment
 // added by hand, so they never change when something is renamed. Suggested points come from the template
-// unless the rulebook's `points` overrides them. Plain CommonJS, browser-safe, like everything here.
+// unless the rulebook's `points` overrides them: each number below is in steps, and scale.js says how many points a step is. Plain CommonJS, browser-safe, like everything here.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, see index.js */
 const { kindOf, partWord, cap, groupKinds, hasGroupWin, winsOf } = require('./rulebook-schema.js');
 const { isReturn } = require('../stints.js');
 const { pares, holdsOnStory } = require('./story-moments.js');
+const { scaled, scaleOf } = require('./scale.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 const list = (v) => (Array.isArray(v) ? v : []);
@@ -44,6 +47,8 @@ const the = (name) => ((bare) => (NUMBERED.test(bare) ? bare : `the ${bare}`))(S
 // An item's id inside a moment id: "tribalCouncil" -> "TribalCouncil".
 const up = (id) => (id ? id.charAt(0).toUpperCase() + id.slice(1) : '');
 
+/** What a play of an advantage that cancels votes started at, whatever it did, before 5.67. */
+const BEFORE = { Played: 1 };
 const WAY_POINTS = { out: -3, finalist: 2, winner: 5, ending: 3, outForOne: -2 };
 
 /** The research question for a moment, in the mockup's words; a moment added by hand can bring its own. */
@@ -180,6 +185,17 @@ function segmentMoments(s, blocks) {
   return out;
 }
 
+/**
+ * The vote an advantage's cancelled votes are taken from, so what cancelling them did can be worked out (rules.js votesCancelled): the cast's own, one that somebody goes home by. The week's
+ * rather than the finale's. Null where the advantage cancels none, where how many isn't asked, or where no vote sends anybody home.
+ */
+function cancelsAt(t, blocks) {
+  if (!t || t.type !== 'advantage' || !list(t.does).includes('cancelsVotes') || t.cancelled === 'yesNo') return null;
+  const causes = (s) => list(blocks.waysOut).some((w) => w.means !== 'outForOne' && w.cause && typeof w.cause === 'object' && w.cause.segment === s.id);
+  const votes = list(blocks.segments).filter((s) => s.decidedBy === 'vote' && s.voters === 'cast' && causes(s));
+  return votes.find((s) => s.phase !== 'finale') || votes[0] || null;
+}
+
 function twistMoments(t, blocks) {
   const out = [];
   const make = (suffix, label, points, ask) => out.push({ id: `${t.id}${suffix}`, label, from: { twist: t.id }, defaultPoints: points, ...(ask ? { ask } : { auto: true }) });
@@ -212,15 +228,24 @@ function twistMoments(t, blocks) {
     yes('Got', `Got ${one}`, 2);
     // Played one: a moment, and what votes it cancelled can need.
     const played = { key: `${t.id}Played`, type: 'answer', question: askWho(blocks, `Played ${one}`), label: `Played ${one}` };
-    make('Played', played.label, 1, { key: played.key, type: 'answer', question: played.question });
-    if (does.includes('cancelsVotes') && t.cancelled === 'count') {
+    // One that cancels votes is worth what it did (the user, 2026-12-30: "Idol played correctly that prevented someone from elimination"): one play earns one of saving somebody who would have gone
+    // home, cancelling votes that made no difference, or nothing. Which is worked out from the votes, never asked. Playing it is recorded all the same.
+    const cancels = does.includes('cancelsVotes');
+    const vote = cancelsAt(t, blocks);
+    make('Played', played.label, cancels ? 0 : 1, { key: played.key, type: 'answer', question: played.question });
+    if (vote) {
+      make('SavedFromVote', `Played ${one} that saved someone from going home`, 5);
+      out[out.length - 1].instead = `${t.id}CancelledVotes`;
+    }
+    if (cancels && t.cancelled !== 'yesNo') {
       // How many votes it cancelled, for whoever played one: it scores once it cancelled any (Survivor's votes nullified).
-      make('CancelledVotes', `Played ${one} that cancelled votes`, 2, {
+      make('CancelledVotes', `Played ${one} that cancelled votes${vote ? ', nobody saved' : ''}`, 2, {
         key: `${t.id}VotesCancelled`, type: 'integer', label: `Votes cancelled by ${one} they played`, when: { greaterThan: 0 },
         question: `This ${partWord(blocks).singular}, if each person played ${one}, how many votes it cancelled: 0 if none. Null if they played nothing or it isn't reported.`,
       });
       out[out.length - 1].needs = [played];
-    } else if (does.includes('cancelsVotes')) yes('CancelledVotes', `Played ${one} that cancelled votes`, 2);
+      if (vote) out[out.length - 1].asks = `Played ${one} that cancelled votes`;
+    } else if (cancels) yes('CancelledVotes', `Played ${one} that cancelled votes`, 2);
     if (does.includes('keepsSafe')) yes('SavedBy', `Saved by ${one}`, 2, `was saved by ${one}`);
     if (does.includes('savesSomeone')) yes('SavedSomeone', `Used ${one} to save someone`, 1);
     if (does.includes('hurtsSomeone')) yes('UsedAgainst', `Had ${one} used against them`, -1);
@@ -327,7 +352,7 @@ function derivedTags(m, blocks) {
   const twist = m.from.twist ? list(blocks.twists).find((t) => t.id === m.from.twist) : null;
   if (twist && twist.type === 'advantage' && twist.lasts !== 'oneEpisode' && list(twist.does).some((d) => d === 'keepsSafe' || d === 'cancelsVotes')) {
     if (is(twist, 'Got')) return ['protectionGained'];
-    if (is(twist, 'Played') || is(twist, 'CancelledVotes')) return ['protectionUsed'];
+    if (is(twist, 'Played') || is(twist, 'CancelledVotes') || is(twist, 'SavedFromVote')) return ['protectionUsed'];
   }
   return null;
 }
@@ -344,7 +369,7 @@ const SEGMENT_SHORT = {
   NotPicked: 'Not picked', EarnedAdvantage: 'Earned advantage', SharedReward: 'Shared reward', AtRisk: 'At risk',
 };
 const TWIST_SHORT = {
-  Got: 'Got one', Played: 'Played one', CancelledVotes: 'Cancelled votes', SavedBy: 'Saved by one', SavedSomeone: 'Saved someone',
+  Got: 'Got one', Played: 'Played one', CancelledVotes: 'Cancelled votes', SavedFromVote: 'Play saved someone', SavedBy: 'Saved by one', SavedSomeone: 'Saved someone',
   UsedAgainst: 'Used on them', ExtraVote: 'Extra vote', SkippedTask: 'Skipped a task', SavedByOther: 'Saved by another', PlayedOnSomeone: 'Played on someone',
   WentHomeHolding: 'Went home with one', Recruited: 'Recruited', TurnedDown: 'Refused', MadeFinale: 'Made the finale', CameBack: 'Came back',
   SentHomeAgain: 'Sent home again', OutForGood: 'Out for good', Arrived: 'Arrived', WonWayBack: 'Won way back', Went: 'Went', CameBackWithAdvantage: 'Came back with one',
@@ -432,9 +457,10 @@ function shortOf(m, blocks) {
  * Every moment the rulebook builds, in the order a points page lists them: each segment's, then the moments
  * added by hand during it; each twist's, then its own added ones; the ways out; the finale's; then the moments
  * added by hand anywhere. `includeOff` keeps the ones switched off (momentsOff), marked `off`. `places`: with where everybody came in a full order
- * (`place`), whose number is a place: a result to record and to draw, never one to score, call, chase or bet on, so nobody's offered it unasked.
+ * (`place`), whose number is a place: a result to record and to draw, never one to score, call, chase or bet on, so nobody's offered it unasked. `asWas`: what each started at before
+ * points were scaled (scale.js) and a play was worth what it did, for telling a price the app wrote then (db/prices.js).
  */
-function momentsFor(blocks, { includeOff = false, places = includeOff } = {}) {
+function momentsFor(blocks, { includeOff = false, places = includeOff, asWas = false } = {}) {
   if (!blocks || typeof blocks !== 'object') return [];
   const customs = list(blocks.customMoments);
   const during = (key, id) => customs.filter((m) => m.during && m.during[key] === id).map((m) => customMoment(m, blocks));
@@ -457,6 +483,7 @@ function momentsFor(blocks, { includeOff = false, places = includeOff } = {}) {
   const points = (blocks.points && typeof blocks.points === 'object' && blocks.points) || {};
   const notes = (blocks.momentNotes && typeof blocks.momentNotes === 'object' && blocks.momentNotes) || {};
   const kind = kindOf(blocks);
+  const starts = (m) => (asWas ? (m.from.twist && BEFORE[m.id.slice(m.from.twist.length)]) ?? m.defaultPoints : scaled(m.defaultPoints, scaleOf(blocks)));
   // Switched off where it's built, or by a note (a couch's own copy chooses what counts whatever builds it); on a story, whatever doesn't hold is (story-moments.js).
   const story = pares(blocks);
   const isOff = (m) => !!m.off || !!(notes[m.id] && notes[m.id].off) || (story && !holdsOnStory(m, blocks));
@@ -475,7 +502,7 @@ function momentsFor(blocks, { includeOff = false, places = includeOff } = {}) {
       return {
         ...m,
         short,
-        defaultPoints: Object.prototype.hasOwnProperty.call(points, m.id) && !m.place ? points[m.id] : m.defaultPoints,
+        defaultPoints: Object.prototype.hasOwnProperty.call(points, m.id) && !m.place ? points[m.id] : starts(m),
         ...(answeredBy ? { answeredBy } : {}),
         ...(reliability ? { reliability } : {}),
         ...(tags ? { tags: [...tags] } : {}),
@@ -483,4 +510,4 @@ function momentsFor(blocks, { includeOff = false, places = includeOff } = {}) {
     });
 }
 
-module.exports = { momentsFor, questionFor, the, WAY_POINTS, withLittleWord };
+module.exports = { momentsFor, questionFor, the, cancelsAt, withLittleWord };

@@ -20,10 +20,10 @@ export interface PointsDraft {
   set: SetKey | null;
   points: Record<string, number>;
 }
-export const LEAST = -50;
-export const MOST = 50;
-/** What − and + move a number by. */
-export const STEP = 0.5;
+export const LEAST = -100;
+export const MOST = 100;
+/** What − and + move a number by (a show's things only: a sport's table is its own editor's). */
+export const STEP = 1;
 
 /** What a base gives something the show gives `show`. */
 export const baseWorth = (base: PointsBase, show: number) => (base === "clear" ? 0 : base === "nominus" ? Math.max(0, show) : show);

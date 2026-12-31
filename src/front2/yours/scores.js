@@ -12,16 +12,16 @@ import { PEOPLE, face } from "../kit/shows.js";
 import { timed, turns } from "./timed.js";
 
 export const BOOKS = {
-  bigbrother: [[4, "Head of Household"], [2, "Wins the veto"], [-0.5, "Put on the block"], [-2, "Evicted"]],
-  amazingrace: [[2, "First to the mat"], [2, "Wins the Roadblock"], [1, "Plays a U-Turn"], [-1, "Last to the mat"]],
-  challenge: [[3, "Wins an elimination"], [2, "Wins the daily"], [1, "Nominated, and survives"], [-3, "Sent home"]],
-  dwts: [[2.5, "A perfect score"], [2, "Top of the board"], [1, "A standing ovation"], [-0.5, "Misses a step"]],
-  bakeoff: [[4, "Star Baker"], [2.5, "A Hollywood handshake"], [2, "Wins the technical"], [-0.5, "A soggy bottom"]],
-  dragrace: [[4, "Wins the lip sync"], [2.5, "Wins the mini challenge"], [0.5, "A reveal on the runway"], [-0.5, "The wig comes off"]],
+  bigbrother: [[8, "Head of Household"], [4, "Wins the veto"], [-1, "Put on the block"], [-4, "Evicted"]],
+  amazingrace: [[4, "First to the mat"], [4, "Wins the Roadblock"], [2, "Plays a U-Turn"], [-2, "Last to the mat"]],
+  challenge: [[6, "Wins an elimination"], [4, "Wins the daily"], [2, "Nominated, and survives"], [-6, "Sent home"]],
+  dwts: [[5, "A perfect score"], [4, "Top of the board"], [2, "A standing ovation"], [-1, "Misses a step"]],
+  bakeoff: [[8, "Star Baker"], [5, "A Hollywood handshake"], [4, "Wins the technical"], [-1, "A soggy bottom"]],
+  dragrace: [[8, "Wins the lip sync"], [5, "Wins the mini challenge"], [1, "A reveal on the runway"], [-1, "The wig comes off"]],
   nfl: [[6, "A touchdown"], [5, "A field goal from 50"], [2, "Picks off a pass"], [-2, "Loses a fumble"]],
-  pitt: [[2.5, "Spots what nobody else did"], [2, "Saves a patient"], [1, "Stands up to the boss"], [-1, "Makes a mistake"]],
-  belowdeck: [[2, "Praised by the captain"], [1, "A tip over $20,000"], [1, "Cries on camera"], [-1, "Called to the captain’s office"]],
-  survivor: [[3, "Wins immunity"], [2, "Gets an idol"], [1.5, "Survives the vote"], [-3, "Voted out"]],
+  pitt: [[5, "Spots what nobody else did"], [4, "Saves a patient"], [2, "Stands up to the boss"], [-2, "Makes a mistake"]],
+  belowdeck: [[4, "Praised by the captain"], [2, "A tip over $20,000"], [2, "Cries on camera"], [-2, "Called to the captain’s office"]],
+  survivor: [[6, "Wins immunity"], [4, "Gets an idol"], [3, "Survives the vote"], [-6, "Voted out"]],
 };
 /** The shows that go by, by key, after the one just typed on the wall (main.js): a sport among them; and the one your own moment goes into. */
 export const ROUND = ["bigbrother", "nfl", "amazingrace"];
@@ -35,7 +35,7 @@ export const points = (n) => {
 const HALF = "<i>½</i>";
 const sum = (n) => `${Math.floor(n)}${n % 1 ? HALF : ""}`;
 const FOUR = ["you", "maya", "dev", "riley"];
-const START = [21, 18.5, 23, 16];
+const START = [42, 37, 46, 32];
 /** Who a show's moments go to, in turn. */
 const WHOSE = [[1, 0, 2, 3], [0, 3, 1, 2], [2, 1, 0, 3], [3, 0, 1, 2]];
 
@@ -45,7 +45,7 @@ export function scoring(el, shows, own, turn) {
   const lists = $(".a-lists", el);
   const row = ([n, words]) => `<li${n < 0 ? ' class="bad"' : ""}><b class="wide">${points(n).replace("½", HALF)}</b><span class="cap">${words}</span></li>`;
   const name = `<li class="a-name"><em class="cap"></em><small></small></li>`;
-  const theirs = `<li class="a-mine"><b class="wide">+1</b><input aria-label="A moment of your own" maxlength="30" autocomplete="off" enterkeyhint="done" placeholder="Anything that happens"><button type="button" aria-label="Worth more">+</button></li>`;
+  const theirs = `<li class="a-mine"><b class="wide">+2</b><input aria-label="A moment of your own" maxlength="30" autocomplete="off" enterkeyhint="done" placeholder="Anything that happens"><button type="button" aria-label="Worth more">+</button></li>`;
   lists.innerHTML =
     shows.map((s) => `<ol>${s.sides ? `<li class="a-sides" aria-hidden="true">${s.sides.map(([l, k]) => side(l, k)).join("")}</li>` : ""}${name}${s.rows.slice(0, 4).map(row).join("")}</ol>`).join("") +
     `<ol class="a-own">${name}${theirs}${own.rows.slice(0, 3).map(row).join("")}</ol>`;
@@ -64,7 +64,7 @@ export function scoring(el, shows, own, turn) {
   FOUR.forEach((_, i) => tell(i));
   const line = $(".a-mine", lists);
   const [worth, input, more] = line.children;
-  let mine = 1;
+  let mine = 2;
   let taken = false;
 
   /** One happens: its line lights, its points go to whoever has them, and theirs is added up. */
@@ -105,20 +105,20 @@ export function scoring(el, shows, own, turn) {
     }
     if (taken || typed) return;
     typed = true;
-    say(1);
+    say(2);
     input.value = reduce ? OWN : "";
-    if (reduce) return say(2);
+    if (reduce) return say(4);
     for (let n = 1; n <= OWN.length; n++) later(120 + n * 36, () => taken || (input.value = OWN.slice(0, n)));
     const done = 120 + OWN.length * 36;
-    later(done + 300, () => taken || say(2));
-    later(done + 900, () => taken || happen(line, 2, 1));
+    later(done + 300, () => taken || say(4));
+    later(done + 900, () => taken || happen(line, 4, 1));
   }
   input.addEventListener("focus", () => {
     if (taken) return;
     taken = true;
     quiet();
     input.value = "";
-    say(1);
+    say(2);
   });
   /** Theirs scores once they've stopped: typed, or its points changed. */
   const add = () => {
@@ -128,7 +128,7 @@ export function scoring(el, shows, own, turn) {
   input.addEventListener("keydown", (e) => e.key === "Enter" && input.blur());
   input.addEventListener("blur", add);
   more.addEventListener("click", () => {
-    say(mine >= 6 ? 1 : mine + 1);
+    say(mine >= 12 ? 2 : mine + 2);
     add();
     worth.animate?.([{ transform: "scale(1.3)" }, { transform: "none" }], { duration: 260 });
   });

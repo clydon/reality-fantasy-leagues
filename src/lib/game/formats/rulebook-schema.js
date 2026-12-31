@@ -252,8 +252,8 @@ const OPT = {
   ],
   // How cancelled votes are known, for an advantage that cancels them.
   cancelled: [
-    ['yesNo', 'Did it cancel votes?', 'Asked yes or no.'],
-    ['count', 'How many votes it cancelled', 'A number, for whoever played one. It scores once it cancelled any.'],
+    ['yesNo', 'Did it cancel votes?', "Asked yes or no, so whether it saved anybody can't be told."],
+    ['count', 'How many votes it cancelled', 'A number, for whoever played one. With the votes, it tells whether somebody was saved.'],
   ],
   comebackWho: [
     ['peopleWhoLeft', 'People who left', ''],

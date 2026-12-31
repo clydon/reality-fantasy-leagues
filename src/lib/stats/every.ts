@@ -4,6 +4,7 @@ import { partName } from "@/lib/game/part-words";
 import type { Told } from "@/lib/game/story-told";
 import { plainStat, saysLess } from "./plain";
 import { listed, sum, voteWords } from "./say";
+import { VOTES_THROWN_OUT } from "./vote-names";
 
 // Every stat of a season (docs/PLAN-every-stat.md; the design: docs/design-round/every-stat.md), worked out of one read of it
 // (server/every-stat.ts): what someone has on a night (a cell), what that adds up to, who leads it and where anyone stands. The list is what
@@ -385,7 +386,7 @@ export function bookOf(read: EveryStat, complete: boolean): Book {
     .sort((a, b) => facing.indexOf(a.p) - facing.indexOf(b.p))
     .map((x) => x.s);
   const by = new Map(all.map((s) => [s.key, s]));
-  const cancels = new Set(read.parts.flatMap((p) => p.stats).filter((s) => /cancell?ed votes/i.test(s.full)).map((s) => s.key));
+  const cancels = new Set(read.parts.flatMap((p) => p.stats).filter((s) => VOTES_THROWN_OUT.test(s.full)).map((s) => s.key));
   return {
     parts: kept,
     all,

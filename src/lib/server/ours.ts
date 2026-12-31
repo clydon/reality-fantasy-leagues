@@ -18,6 +18,7 @@ import { leagueStates } from "./league-states";
 import { checkOwn, checksOf, lookFrom, keepCheck, MAX_LOOKED, type OwnCheck } from "./own-looks";
 import type { Game } from "./show-space";
 import { SEASON_NAME_SQL } from "@/lib/game/season-name.js";
+import { MOMENT_POINTS } from "@/lib/game/moment-points.js";
 
 // Make it ours (docs/PLAN-new-design.md step 6b part 3; the mock's rulebook.js rbBsHead / rbOursSheet): a couch's own
 // copy of its season's rulebook, from Backstage › Scoring rules. One copy for the couch's games on the season that you
@@ -373,7 +374,7 @@ export async function changeOurs(
     if (!label) throw new HttpError(400, "Say what happens");
     const counted = body.add.counted === "eachTime" ? "eachTime" : "yesNo";
     const points = Number(body.add.points ?? 1);
-    if (!Number.isFinite(points) || points < -20 || points > 20) throw new HttpError(400, "Points are -20 to 20");
+    if (!Number.isFinite(points) || Math.abs(points) > MOMENT_POINTS.limit) throw new HttpError(400, `Points are −${MOMENT_POINTS.limit} to ${MOMENT_POINTS.limit}`);
     added = putOwn(base, now, { label, counted, points, from: opts.from === undefined ? await lookFrom(scope.user, scope.seasonId, now) : opts.from });
     looks = ownMoments(base).some((m) => m.id === added && m.aiFrom);
     text = looks ? `Added a moment our AI looks for: ${label}` : `Added a moment the couch answers: ${label}`;

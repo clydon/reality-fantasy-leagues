@@ -250,7 +250,7 @@ test("a late joiner's captain and second pick go in as they see the league, and 
   assert.match(GhostLogic.applyAs(s, cy, 0, ep(s, 2).id, () => {}), /ahead of you/);
   // Revealed 1: their captain doubled C6's immunity (3 exclusive, times 2).
   const mine = (st) => S.computeScores(GhostLogic.viewFor(st, cy, 1)).find((r) => r.playerId === cy).total;
-  assert.equal(mine(s), 6);
+  assert.equal(mine(s), 12);
 
   // A pool's second pick (A10 part 2), their week's first and second through the same door.
   const pool = league({ preset: "survival-pool", get: { by: "pick", second: {} }, score: { by: "survive" } }, { type: "pickem", eps: 4 });

@@ -14,6 +14,8 @@
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see index.js
 const { defineFormat } = require('./define.js');
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- as above
+const { scaledEvents } = require('./scale.js');
 
 // How someone can leave the game. Written straight onto castaway.exitMethod, which the Episodes UI
 // renders and scoring reads, so the connectors use this as a hard enum rather than free text.
@@ -26,7 +28,7 @@ const exitMethods = ['Voted Out','Medically Evacuated','Quit','Lost Fire-Making'
 // in the event-entry UI; `eventPoints` falls back to the catalog default for any type a league
 // hasn't customised, so adding one never needs a migration.
 // Point values, balanced as a set. The aims:
-//   * Rare, decisive moments (an immunity win, an idol that actually cancels votes) are worth the most;
+//   * Rare, decisive moments (an immunity win, an idol that saves somebody from going home) are worth the most;
 //     things that happen to most of a tribe every week (tribe immunity, voting with the majority) the
 //     least, so they add texture without deciding the league.
 //   * {exclusive, shared}: in an exclusive league one team owns the eventual winner outright, and the
@@ -34,7 +36,7 @@ const exitMethods = ['Voted Out','Medically Evacuated','Quit','Lost Fire-Making'
 //     at every Tribal. Those categories are lower in exclusive leagues so owning the Sole Survivor is an
 //     edge rather than the whole race. Strategic one-offs (idols, surviving votes) are the same in both:
 //     they're spread across the cast rather than concentrated on the winner.
-// Every value is a default: a league's own settings override it, and 0 switches a category off.
+// Every value is a default: a league's own settings override it, and 0 switches a category off. They're in steps, and a game pays them times SCALE (scale.js).
 // `tags` say what a moment means for someone's place in the game (moment-tags.js), which the computer players and the
 // Safety ranking read: the same as Survivor's blocks compile to (tests/rulebook-golden.test.js).
 const events = [
@@ -46,14 +48,16 @@ const events = [
   // Picked by a reward winner to go along: a read on who the winner trusts or needs.
   { id: 'chosenForReward', label: 'Chosen to join a reward (without winning it)', defaultPoints: 0.5 },
   { id: 'idolFound', label: 'Idol/advantage found', defaultPoints: 2, tags: ['protectionGained'] },
-  { id: 'idolPlayed', label: 'Idol/advantage played', defaultPoints: 1, tags: ['protectionUsed'] },
+  // One play is worth what it did, once (the user, 2026-12-30): it saved somebody who would have gone home, or it cancelled votes that made no difference, or it did nothing. It's recorded as played all the same.
+  { id: 'idolPlayed', label: 'Idol/advantage played', defaultPoints: 0, tags: ['protectionUsed'] },
   // Tracked at 0 on purpose: whether research can tell this reliably (it lives in recaps, not tables)
   // is being checked against the episodes before it's worth anything. Private knowledge only (alone,
   // or within an alliance or small group -- not an idol everyone saw played at Tribal), and once per
   // advantage, or it becomes one of the most frequent events in the game. See
   // docs/RESEARCH-scoring-values.md.
   { id: 'learnedOfAdvantage', label: 'Learned of an idol/advantage (privately)', defaultPoints: 0 },
-  { id: 'votesNegated', label: 'Played an idol/advantage that cancelled votes', defaultPoints: 2, tags: ['protectionUsed'] },
+  { id: 'advantagesSavedFromVote', label: 'Played an idol/advantage that saved someone from going home', defaultPoints: 5, tags: ['protectionUsed'], instead: 'votesNegated' },
+  { id: 'votesNegated', label: 'Played an idol/advantage that cancelled votes, nobody saved', defaultPoints: 2, tags: ['protectionUsed'] },
   // Picked to go on a journey: a shot at an advantage, often at a risk (a lost vote), so it's worth
   // something but less than actually finding one (1 vs 2) -- and finding one there scores idolFound too.
   { id: 'wentOnJourney', label: 'Went on a journey', defaultPoints: 1 },
@@ -110,7 +114,11 @@ const researchRules = [
   // Only individual challenges: in tribe-vs-tribe, a place is a tribe's, and winning is scored already.
   { when: { answer: 'individualChallengeFinish', equals: 2 }, award: 'challengeRunnerUp' },
   { when: { answer: 'individualChallengeFinish', equals: 3 }, award: 'challengeThird' },
-  { when: { all: [yes('playedAdvantage'), { answer: 'votesNullified', greaterThan: 0 }] }, award: 'votesNegated' },
+  // What an advantage they played did, worked out from the votes: more cancelled than anybody who went home had is somebody saved.
+  {
+    builtIn: 'votesCancelled', played: 'playedAdvantage', cancelled: 'votesNullified', against: 'votesReceived', votes: 'votedFor', exitMethod: ['Voted Out'],
+    saved: 'advantagesSavedFromVote', award: 'votesNegated',
+  },
   // Voted for someone who went home this episode, and didn't go home themselves -- or for someone who
   // didn't, at a Tribal where someone did (so a revote or tie isn't guessed at). Only a vote-out
   // counts: nobody voted for a quit or a medevac. votedFor may be written "Nicole" where the checklist
@@ -450,14 +458,14 @@ const data = {
   winnerExitMethod: 'Sole Survivor',
   // Exits that mean reaching the end, not being knocked out: shown as finishers, never dimmed as out.
   endgameExitMethods: ['Lost Final Tribal (Jury Vote)', 'Sole Survivor'],
-  events,
+  events: scaledEvents(events),
   // Groups for the League Scoring table (overview/league-scoring-card.tsx), in this order -- also the
   // order a castaway's events read in Research and its episode tags: idols, then wins, then Tribal. Every event above
   // belongs to exactly one; anything left out would land in a trailing "Other".
   eventCategories: [
     { id: 'advantages', label: 'Idols & Advantages', events: ['idolFound', 'idolPlayed', 'learnedOfAdvantage', 'advantageTargeted'] },
     { id: 'challenges', label: 'Challenges', events: ['individualImmunity', 'challengeRunnerUp', 'challengeThird', 'tribeImmunity', 'rewardWin', 'chosenForReward', 'satOut'] },
-    { id: 'tribal', label: 'Tribal Council', events: ['votesNegated', 'survivedVotes', 'votedWithMajority', 'zeroVotesSafe', 'votedAgainstMajority', 'votedOut'] },
+    { id: 'tribal', label: 'Tribal Council', events: ['advantagesSavedFromVote', 'votesNegated', 'survivedVotes', 'votedWithMajority', 'zeroVotesSafe', 'votedAgainstMajority', 'votedOut'] },
     { id: 'twists', label: 'Journeys & Exile', events: ['wentOnJourney', 'wentToExile'] },
     { id: 'endgame', label: 'Endgame', events: ['finalist', 'juryVote', 'soleSurvivor', 'wonFireMaking', 'lostFireMaking', 'zeroJuryVotes'] },
     { id: 'leaving', label: 'Leaving the game', events: ['medevac', 'quit'] },

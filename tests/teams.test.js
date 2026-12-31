@@ -141,7 +141,7 @@ function league(spec, players = PLAYERS) {
 }
 const ep = (s, n) => s.episodes.find((e) => e.number === n);
 const cid = (s, i) => s.castaways[i].id;
-/** Episode n's points by player: 3 (immunity), 2 (an idol), 5 (both) or 0, on each one's first castaway. */
+/** Episode n's points by player, in steps (a step is two points): 3 (immunity), 2 (an idol), 5 (both) or 0, on each one's first castaway. */
 function points(s, n, by) {
   for (const [p, pts] of Object.entries(by)) {
     const i = PLAYERS.indexOf(p) * 3;
@@ -207,7 +207,7 @@ test("the draw: balanced, seeded, the same on every read until the game starts, 
   assert.deepEqual(S.setGame(late, best({ of: 2 }), { ctx: CTX }), []);
   T.settle(late);
   assert.ok(Object.values(late.teamSeats).every((sp) => sp[0].from === 1));
-  assert.equal(T.standings(late, rows(late)).reduce((a, t) => a + t.points, 0), 4, "Episode 1's 8 points in two teams of two: 4 between their means");
+  assert.equal(T.standings(late, rows(late)).reduce((a, t) => a + t.points, 0), 8, "Episode 1's 8 points in two teams of two: 4 between their means");
   // Not played in teams any more: everything goes.
   assert.deepEqual(S.setGame(late, best(undefined), { ctx: CTX }), []);
   assert.equal(T.settle(late), true);
@@ -278,17 +278,17 @@ test("a team's points: its members' sum or their mean, episode by episode, of wh
     T.settle(s);
   }
   // Summed, ann and bo's 8 beat cy's 5; as their mean, 4 is behind cy's 5.
-  assert.deepEqual(standing(sum), { t1: 8, t2: 5 });
-  assert.deepEqual(standing(mean), { t2: 5, t1: 4 });
+  assert.deepEqual(standing(sum), { t1: 16, t2: 10 });
+  assert.deepEqual(standing(mean), { t2: 10, t1: 8 });
   // Every member shares their team's place, listed by their own points: the table's order.
-  assert.deepEqual(rows(sum).map((r) => [r.playerId, r.team.place, r.total]), [["ann", 1, 5], ["bo", 1, 3], ["cy", 2, 5]]);
+  assert.deepEqual(rows(sum).map((r) => [r.playerId, r.team.place, r.total]), [["ann", 1, 10], ["bo", 1, 6], ["cy", 2, 10]]);
   assert.deepEqual(rows(mean).map((r) => [r.playerId, r.team.place]), [["cy", 1], ["ann", 2], ["bo", 2]]);
   const { tableOf, gameView } = jiti("../src/lib/game/game-view.ts");
   const table = tableOf(sum, "cy", () => null);
-  assert.deepEqual(table.map((r) => [r.playerId, r.rank, r.side.id, r.side.rank, r.side.points]), [["ann", "T1", "t1", "1", 8], ["bo", "T1", "t1", "1", 8], ["cy", "3", "t2", "2", 5]]);
+  assert.deepEqual(table.map((r) => [r.playerId, r.rank, r.side.id, r.side.rank, r.side.points]), [["ann", "T1", "t1", "1", 16], ["bo", "T1", "t1", "1", 16], ["cy", "3", "t2", "2", 10]]);
   const ref = { leagueId: "l", name: "L", gameType: "active-roster", gameName: "Weekly Lineup", yourRole: null };
   const v = gameView(ref, sum, "cy", null, () => null);
-  assert.deepEqual(v.teams, { made: "choose", score: "sum", of: 2, set: true, yours: "t2", teams: [{ id: "t1", name: null, members: ["ann", "bo"], points: 8, place: 1, rank: "1" }, { id: "t2", name: null, members: ["cy"], points: 5, place: 2, rank: "2" }] });
+  assert.deepEqual(v.teams, { made: "choose", score: "sum", of: 2, set: true, yours: "t2", teams: [{ id: "t1", name: null, members: ["ann", "bo"], points: 16, place: 1, rank: "1" }, { id: "t2", name: null, members: ["cy"], points: 10, place: 2, rank: "2" }] });
   assert.equal(gameView(ref, sum, null, null, () => null).teams.yours, null, "no seat");
   // A game not in teams: no team on its rows, none in its view.
   const plain = league(best(undefined));
@@ -298,7 +298,7 @@ test("a team's points: its members' sum or their mean, episode by episode, of wh
   assert.equal(gameView(ref, plain, "ann", null, () => null).teams, null);
   // A tie between teams: everyone shares first.
   points(sum, 2, { cy: 3 });
-  assert.deepEqual(standing(sum), { t1: 8, t2: 8 });
+  assert.deepEqual(standing(sum), { t1: 16, t2: 16 });
   assert.ok(rows(sum).every((r) => r.team.place === 1 && r.team.rank === "T1"));
 });
 
@@ -313,7 +313,7 @@ test("who's on a team over time: a late joiner, someone unplaced, a disabled sea
   points(s, 2, { bo: 2, di: 2 });
   T.settle(s);
   assert.equal(s.teamSeats.ed, undefined, "still catching up: on no team");
-  assert.deepEqual(standing(s), { t1: 7, t2: 5 });
+  assert.deepEqual(standing(s), { t1: 14, t2: 10 });
   // Caught up: onto the smallest team (both have two: the first), from the first episode still to play.
   delete s.players[4].lateJoin.catchingUp;
   T.settle(s);
@@ -324,7 +324,7 @@ test("who's on a team over time: a late joiner, someone unplaced, a disabled sea
   assert.deepEqual(s.teamSeats.cy, [{ team: "t2", from: 1 }, { team: null, from: 3, left: "t2" }]);
   points(s, 3, { cy: 5 });
   assert.ok(S.addScoringEvent(s, ep(s, 3).id, "idolFound", cid(s, 11)));
-  assert.deepEqual(standing(s), { t1: 9, t2: 5 }, "cy's Episode 3 counts for nobody; ed's 2 for t1");
+  assert.deepEqual(standing(s), { t1: 18, t2: 10 }, "cy's Episode 3 counts for nobody; ed's 2 for t1");
   // The row of someone who left still plays for the team they left (their place is its).
   assert.equal(rows(s).find((r) => r.playerId === "cy").team.id, "t2");
   assert.equal(rows(s).find((r) => r.playerId === "cy").team.now, false);
@@ -333,7 +333,7 @@ test("who's on a team over time: a late joiner, someone unplaced, a disabled sea
   T.settle(s);
   assert.deepEqual(s.teamSeats.cy.slice(-1), [{ team: "t2", from: 4 }]);
   points(s, 4, { cy: 3 });
-  assert.deepEqual(standing(s), { t1: 9, t2: 8 });
+  assert.deepEqual(standing(s), { t1: 18, t2: 16 });
   // Unplaced 'none': a late joiner plays for nobody, ranked after every team.
   const none = league(best({ of: 2, made: "choose", unplaced: "none" }), ["ann", "bo", "cy"]);
   T.settle(none);
@@ -362,16 +362,16 @@ test("results still early, a corrected result and a viewer behind: worked out ag
   points(s, 2, { bo: 3 });
   // Episode 2's results early: its points still count, on the teams as they are (the table's own points).
   S.EpisodeLogic.setResultsStage(s, ep(s, 2).id, "early");
-  assert.deepEqual(standing(s), { t1: 8, t2: 3 });
+  assert.deepEqual(standing(s), { t1: 16, t2: 6 });
   S.EpisodeLogic.setResultsStage(s, ep(s, 2).id, "final");
   // Episode 1's immunity was cy's, not ann's (ann keeps the idol): corrected.
   const imm = ep(s, 1).scoringEvents.find((e) => e.type === "individualImmunity" && e.castawayId === cid(s, 0));
   S.removeScoringEvent(s, ep(s, 1).id, imm.id);
   S.addScoringEvent(s, ep(s, 1).id, "individualImmunity", cid(s, 6));
-  assert.deepEqual(standing(s), { t1: 5, t2: 6 });
+  assert.deepEqual(standing(s), { t1: 10, t2: 12 });
   // Seen through Episode 1 only: Episode 2 isn't there.
   const behind = S.SpoilerLogic.viewThrough(s, 1);
-  assert.deepEqual(Object.fromEntries(T.standings(behind, S.computeScores(behind)).map((t) => [t.id, t.points])), { t2: 6, t1: 2 });
+  assert.deepEqual(Object.fromEntries(T.standings(behind, S.computeScores(behind)).map((t) => [t.id, t.points])), { t2: 12, t1: 4 });
 });
 
 test("head to head between teams: the teams play each other, every member sharing its record; the playoffs crown a team", () => {
@@ -385,7 +385,7 @@ test("head to head between teams: the teams play each other, every member sharin
   const rec = (st) => Object.fromEntries(S.computeScores(st).map((r) => [r.playerId, r.matchups ? `${r.matchups.wins}-${r.matchups.losses}-${r.matchups.ties}` : null]));
   assert.deepEqual(rec(s), { ann: "1-1-0", bo: "1-1-0", cy: "1-1-0", di: "1-1-0" });
   const m = S.computeScores(s).find((r) => r.playerId === "ann").matchups;
-  assert.deepEqual([m.for, m.against], [6, 3.5]);
+  assert.deepEqual([m.for, m.against], [12, 7]);
   // Level on wins, t1 seeded first on the regular season's points (6 to 3.5); the final at Episode 3.
   assert.deepEqual(S.MatchupLogic.run(s).seeds, ["t1", "t2"]);
   const { gameView } = jiti("../src/lib/game/game-view.ts");
@@ -393,13 +393,13 @@ test("head to head between teams: the teams play each other, every member sharin
   const v = gameView(ref, s, "di", null, () => null).matchups;
   assert.equal(v.side, "t2");
   assert.deepEqual(v.next, { episode: 3, round: 1, opponent: "t1", stand: null });
-  assert.deepEqual([v.last.episode, v.last.opponent, v.last.points, v.last.against, v.last.result], [2, "t1", 2.5, 1, "win"]);
+  assert.deepEqual([v.last.episode, v.last.opponent, v.last.points, v.last.against, v.last.result], [2, "t1", 5, 2, "win"]);
   // The final: t2 wins it (1.5 to 0); both of t2's members are champions, first, though t1 has more points (6 to 5): the teams are
   // placed as head to head ranks them, on the table, its sides and the couch.
   points(s, 3, { di: 3 });
   assert.equal(S.MatchupLogic.run(s).champion, "t2");
-  assert.deepEqual(S.computeScores(s).map((r) => [r.playerId, r.matchups.champion, r.team.place, r.team.points]), [["cy", true, 1, 5], ["di", true, 1, 5], ["bo", false, 2, 6], ["ann", false, 2, 6]]);
-  assert.deepEqual(gameView(ref, s, "ann", null, () => null).teams.teams.map((t) => [t.id, t.place, t.points]), [["t2", 1, 5], ["t1", 2, 6]]);
+  assert.deepEqual(S.computeScores(s).map((r) => [r.playerId, r.matchups.champion, r.team.place, r.team.points]), [["cy", true, 1, 10], ["di", true, 1, 10], ["bo", false, 2, 12], ["ann", false, 2, 12]]);
+  assert.deepEqual(gameView(ref, s, "ann", null, () => null).teams.teams.map((t) => [t.id, t.place, t.points]), [["t2", 1, 10], ["t1", 2, 12]]);
   assert.equal(S.gameOver(s), true);
   // Three teams: an odd number, the one left out plays the median of the others.
   const odd = league(best({ of: 3, made: "choose" }, { by: "matchups" }), ["ann", "bo", "cy"]);

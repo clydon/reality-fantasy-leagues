@@ -11,6 +11,7 @@ import { Plus } from "lucide-react";
 import { m } from "@/new/ui/motion";
 import { Clock, Eye, Tv } from "lucide-react";
 import { called } from "@/lib/game/cast-name.js";
+import { VOTES_THROWN_OUT } from "@/lib/stats/vote-names";
 import type { EpisodeRow } from "@/lib/server/season-episodes";
 import type { SeasonStats, Turn } from "@/lib/server/season-stats";
 import { dayDiff, lockTime } from "../../clock";
@@ -277,7 +278,7 @@ function Record({ ctx: read0, e, turn, mark, last, beside, story, talk }: { ctx:
   }, [ctx.rec, ep, sc, moments]);
   // Votes thrown out that night, and by whose idol.
   const { cancelled, saves } = useMemo(() => {
-    const by = moments.map((x) => ({ x, full: eventOf(sc, x.type).full })).filter(({ full }) => /cancell?ed votes/i.test(full));
+    const by = moments.map((x) => ({ x, full: eventOf(sc, x.type).full })).filter(({ full }) => VOTES_THROWN_OUT.test(full));
     return { cancelled: by.length > 0, saves: new Map(by.flatMap(({ x, full }) => { const what = /\b(idol|advantage)\b/i.exec(full)?.[1].toLowerCase(); return what ? x.units.flatMap((u) => u.people).map((name) => [name, what] as const) : []; })) };
   }, [moments, sc]);
   const { ends, won, moved, lead, elsewhere, all } = useMemo(() => {

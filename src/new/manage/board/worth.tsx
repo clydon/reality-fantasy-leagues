@@ -6,6 +6,7 @@
 import { useState } from "react";
 import { ArrowRight, Check, ChevronDown, Pencil, Plus, Repeat, X } from "lucide-react";
 import type { BoardFacts, BoardWorth } from "@/lib/game/game-board";
+import { MOMENT_POINTS } from "@/lib/game/moment-points.js";
 import { pts } from "@/lib/game/scoring-words";
 import type { OwnMoment, PointLine } from "@/lib/game/start-board";
 import { Step } from "./controls";
@@ -119,7 +120,7 @@ function Own({ o }: { o: NonNullable<PointLines["own"]> }) {
   const add = (words: string) => {
     const label = words.trim().replace(/\s+/g, " ").slice(0, 60);
     if (label.length < 3 || full || o.list.some((m) => m.label.toLowerCase() === label.toLowerCase())) return;
-    o.put([...o.list, { label, counted: "yesNo", points: 1 }]);
+    o.put([...o.list, { label, counted: "yesNo", points: MOMENT_POINTS.start }]);
     setText("");
   };
   const put = (i: number, m: Partial<OwnMoment>) => o.put(o.list.map((x, k) => (k === i ? { ...x, ...m } : x)));
@@ -129,7 +130,7 @@ function Own({ o }: { o: NonNullable<PointLines["own"]> }) {
       <Under>Your own</Under>
       {o.list.map((m, i) => (
         <div key={m.label} className="relative">
-          <Line data={`own-${i}`} says={m.label} n={pts(m.points)} down={m.points > 1 ? () => put(i, { points: m.points - 1 }) : undefined} up={m.points < 10 ? () => put(i, { points: m.points + 1 }) : undefined}>
+          <Line data={`own-${i}`} says={m.label} n={pts(m.points)} down={m.points > 1 ? () => put(i, { points: m.points - 1 }) : undefined} up={m.points < MOMENT_POINTS.limit / 2 ? () => put(i, { points: m.points + 1 }) : undefined}>
             <span className="mt-0.5 flex items-center gap-1">
               <button type="button" data-own-often={m.counted} onClick={() => put(i, { counted: m.counted === "yesNo" ? "eachTime" : "yesNo" })} className="nd-press -my-1.5 flex min-h-9 items-center gap-1.5 text-detail font-semibold text-muted-foreground"><Repeat className="size-3.5" aria-hidden />{OFTEN[m.counted]}</button>
               <button type="button" aria-label={`Take off: ${m.label}`} data-own-off={i} onClick={() => o.put(o.list.filter((_, k) => k !== i))} className="nd-press -my-1.5 grid size-9 place-items-center text-muted-foreground"><X className="size-4" strokeWidth={2.5} aria-hidden /></button>

@@ -2,7 +2,9 @@
 // points" (start-gallery's show's-points control, docs/PLAN-create-a-game.md B0) step them the same way, from one place.
 // CommonJS, like the catalog that requires it.
 
-/** Halves, from −20 to +20. */
-const MOMENT_POINTS = { step: 0.5, limit: 20 };
+const { SCALE } = require('./formats/scale.js');
+
+/** A point at a time, from −40 to +40, a new one a small thing's; somebody's own number is kept to the half. */
+const MOMENT_POINTS = { step: 1, start: SCALE, grain: 0.5, limit: 20 * SCALE };
 
 module.exports = { MOMENT_POINTS };

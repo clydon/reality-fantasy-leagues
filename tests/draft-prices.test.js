@@ -121,7 +121,7 @@ test("a salary cap's prices come from the data: by standing, ties sharing, movin
   results(s, 1, { c0: 2, c1: 1 });
   let p = S.PriceLogic.prices(s);
   assert.deepEqual([p.get("c0"), p.get("c1"), p.get("c2"), p.get("c3"), p.get("c4")], [15, 12, 5, 5, 5]);
-  assert.equal(S.PriceLogic.points(s).get("c0"), 8); // individual immunity at the game's points: 4 each, shared
+  assert.equal(S.PriceLogic.points(s).get("c0"), 16); // individual immunity at the game's points: 4 each, shared
   // Prices as of an earlier episode read only its results.
   assert.deepEqual([...S.PriceLogic.prices(s, 0).values()], [8, 8, 8, 8, 8]);
   // Episode 2: c0 goes home. Gone counts nothing (zero) by default; the rest are priced among those still in.

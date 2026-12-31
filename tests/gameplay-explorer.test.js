@@ -104,6 +104,11 @@ test('frozen v1 state still reproduces through the existing generator and accept
       // frozen state predates.
       for (const k of ['PEN', 'TMO']) if (scenario.state.statDefs) delete scenario.state.statDefs[k];
     }
+    // (A show's moments have been worth twice as much since 2026-12-31, BACKLOG 1168: the frozen league keeps its own.)
+    scenario.state.settings.eventPoints = structuredClone(original.scenario.state.settings.eventPoints);
+    if (name !== 'legacy-nfl-v1') {
+      scenario.state.settings.game.score.points = structuredClone(original.scenario.state.settings.game.score.points);
+    }
     assert.equal(J.digest(scenario.state), J.digest(original.scenario.state), name);
     assert.deepEqual(scenario.marks, original.scenario.marks);
   }

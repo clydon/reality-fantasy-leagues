@@ -38,7 +38,7 @@ test("the ladder keeps the four promises by construction, at every rarity, in ex
   // Top to bottom, strictly falling, the season's win on top; rarity's steps rising from 0.
   for (let i = 1; i < S.LADDER.length; i++) assert.ok(S.LADDER[i].points < S.LADDER[i - 1].points, S.LADDER[i].id);
   assert.equal(S.LADDER[0].id, "wonSeason");
-  assert.deepEqual(S.RARITY.map((r) => r.bump), [0, 0.5, 1, 0]);
+  assert.deepEqual(S.RARITY.map((r) => r.bump), [0, 1, 2, 0]);
   assert.deepEqual(S.RARITY.filter((r) => r.zero).map((r) => r.id), ["oneOff"], "the one-off twist scores nothing at all");
 });
 
@@ -50,7 +50,7 @@ test("the question lists every moment with its id and worth, the ladder, rarity,
   const [, already, asked] = q.split(/Already priced, the same on every show|The moments to price, each with its id/);
   assert.ok(already.includes('"winner"') && already.includes('"dailyChallengeWon"') && !already.includes('"captain"'));
   assert.ok(asked.includes('"captain"') && asked.includes('"nominatedSurvived"') && !asked.includes('- "winner"'));
-  assert.ok(q.includes("now 0.5 (1 when shared)"), "a split value, in words");
+  assert.ok(q.includes("now 1 (2 when shared)"), "a split value, in words");
   for (const r of S.LADDER) assert.ok(q.includes(`${r.id}: ${r.points > 0 ? "+" : ""}${r.points}. ${r.test}`), r.id);
   for (const r of S.RARITY) assert.ok(q.includes(r.zero ? `${r.id}: 0 in all, whatever its rung. ${r.test}` : `${r.id}: +${r.bump}. ${r.test}`), r.id);
   assert.match(q, /perUnit: for a moment counted per amount/);
@@ -86,28 +86,28 @@ test("the review takes each rung's points plus rarity on a positive one, keeps w
   });
   const r = S.reviewScores(S.parseScoresAnswer(answer), blocks);
   const row = (id) => r.rows.find((x) => x.id === id);
-  assert.deepEqual([row("dailyChallengeWon").before, row("dailyChallengeWon").after, row("dailyChallengeWon").rung, row("dailyChallengeWon").rarity, row("dailyChallengeWon").changed], [2, 4, "wonAlone", "mostEpisodes", true]);
-  assert.equal(row("eliminationWon").after, 4, "a built moment stands where its kind does, whatever the answer says");
-  assert.equal(row("finalist").after, 4, "bigPlay plus once or twice");
-  assert.equal(row("winner").after, rung("wonSeason").points + 1, "the rung's points plus rarity, never the answer's own number");
-  assert.equal(row("eliminated").after, -2, "rarity adds nothing to a loss");
-  assert.equal(row("quit").after, -3, "nor to the worst way out");
+  assert.deepEqual([row("dailyChallengeWon").before, row("dailyChallengeWon").after, row("dailyChallengeWon").rung, row("dailyChallengeWon").rarity, row("dailyChallengeWon").changed], [4, 8, "wonAlone", "mostEpisodes", true]);
+  assert.equal(row("eliminationWon").after, 8, "a built moment stands where its kind does, whatever the answer says");
+  assert.equal(row("finalist").after, 8, "bigPlay plus once or twice");
+  assert.equal(row("winner").after, rung("wonSeason").points + 2, "the rung's points plus rarity, never the answer's own number");
+  assert.equal(row("eliminated").after, -4, "rarity adds nothing to a loss");
+  assert.equal(row("quit").after, -6, "nor to the worst way out");
   assert.equal(row("medicallyRemoved").after, 0, "nor to nothing");
   assert.equal(row("medicallyRemoved").changed, false, "the same value isn't a change");
   // No rarity given: the common one, with a warning; the rung still counts.
-  assert.deepEqual([row("nominatedSurvived").after, row("nominatedSurvived").rarity, row("nominatedSurvived").changed], [2, "mostEpisodes", true]);
+  assert.deepEqual([row("nominatedSurvived").after, row("nominatedSurvived").rarity, row("nominatedSurvived").changed], [4, "mostEpisodes", true]);
   assert.ok(r.warnings.some((w) => w.at === "scores.nominatedSurvived.rarity" && /no rarity given/.test(w.message)));
   // Not scored, or a rung that isn't on the ladder: kept, with a warning.
-  assert.deepEqual([row("captain").after, row("captain").rung, row("captain").changed], [0.5, null, false]);
-  assert.deepEqual([row("disqualified").after, row("disqualified").changed], [-3, true], "a built one needs no answer at all");
-  assert.ok(r.warnings.some((w) => w.at === "scores.captain" && /not scored, kept at 0.5 \(1 when shared\)/.test(w.message)));
+  assert.deepEqual([row("captain").after, row("captain").rung, row("captain").changed], [1, null, false]);
+  assert.deepEqual([row("disqualified").after, row("disqualified").changed], [-6, true], "a built one needs no answer at all");
+  assert.ok(r.warnings.some((w) => w.at === "scores.captain" && /not scored, kept at 1 \(2 when shared\)/.test(w.message)));
   assert.ok(!r.warnings.some((w) => w.at === "scores.disqualified"), "so nothing is said about what it answered for one");
   assert.ok(S.reviewScores({ scores: { captain: { rung: "moon" } } }, blocks).warnings.some((w) => w.at === "scores.captain" && /"moon" isn't a rung/.test(w.message)));
   assert.ok(r.warnings.some((w) => w.at === "scores.nobody"));
   // A split value keeps its two halves: the shared one with the rarity step counted double.
-  assert.deepEqual(r.blocks.points.finalist, { exclusive: 4, shared: 5 });
-  assert.equal(row("finalist").beforeWord, "3 (5 when shared)");
-  assert.equal(r.blocks.points.dailyChallengeWon, 4);
+  assert.deepEqual(r.blocks.points.finalist, { exclusive: 8, shared: 10 });
+  assert.equal(row("finalist").beforeWord, "6 (10 when shared)");
+  assert.equal(r.blocks.points.dailyChallengeWon, 8);
   assert.equal(r.blocks.points.medicallyRemoved, 0, "an override it already had stays");
   assert.deepEqual(r.problems, []);
   assert.deepEqual(r.held, []);
@@ -123,7 +123,7 @@ test("a one-off twist scores 0 whatever its rung, in both halves; a set point li
   const r = S.reviewScores(S.parseScoresAnswer(answer), blocks);
   const row = (id) => r.rows.find((x) => x.id === id);
   assert.deepEqual([row(first).after, row(first).afterShared, row(first).rarity], [0, 0, "oneOff"], "earned, but a one-off: nothing in either half");
-  assert.equal(row(second).after, rung("bigPlay").points + 1, "the final's kind of moment keeps once-or-twice's step");
+  assert.equal(row(second).after, rung("bigPlay").points + 2, "the final's kind of moment keeps once-or-twice's step");
   const coin = (r.added || []).find((a) => a.id === "flippedCoin");
   assert.deepEqual([coin?.points, coin?.pointsShared, coin?.rarity], [0, 0, "oneOff"], "an added one-off joins at 0");
   // The question says so.
@@ -154,14 +154,14 @@ test("what's missing joins as custom moments with the rung's points; repeats, na
   assert.deepEqual(
     r.added.map((m) => [m.id, m.points, m.rung, m.rarity, m.known, m.firstEpisode]),
     [
-      ["calledOut", 2.5, "earned", "someEpisodes", "pastSeasons", 1],
+      ["calledOut", 5, "earned", "someEpisodes", "pastSeasons", 1],
       ["eachPointInTheDailyChallenge", 0.25, "perUnit", null, "thisSeason", 1],
       ["lookedTired", 0, "nothing", "mostEpisodes", "thisSeason", 1],
     ]
   );
   const custom = r.blocks.customMoments.find((m) => m.id === "calledOut");
   assert.deepEqual(custom, { id: "calledOut", label: "Called out an opponent", counted: "yesNo", answeredBy: "research", reliability: "usually", during: { segment: "elimination" }, exceptWinners: true });
-  assert.deepEqual(r.blocks.points.calledOut, { exclusive: 2.5, shared: 3 });
+  assert.deepEqual(r.blocks.points.calledOut, { exclusive: 5, shared: 6 });
   assert.equal(r.blocks.points.lookedTired, undefined, "nothing scores nothing: no override");
   const tired = r.blocks.customMoments.find((m) => m.id === "lookedTired");
   assert.deepEqual(tired, { id: "lookedTired", label: "Looked tired", counted: "yesNo", answeredBy: "research", reliability: "usually" }, "answers it doesn't know are tidied");
@@ -170,14 +170,14 @@ test("what's missing joins as custom moments with the rung's points; repeats, na
   assert.ok(r.warnings.some((w) => w.at === "add.lookedTired.rarity" && /"often" isn't a rarity/.test(w.message)));
   assert.deepEqual(
     r.skipped.map((x) => x.why),
-    ["the rulebook has it: Won the Elimination", "the rulebook has it: Served as team captain", "names Bananas Devenanzio", "perUnit points should be between 0.01 and 2", '"rocket" isn\'t a rung of the ladder', "no description"]
+    ["the rulebook has it: Won the Elimination", "the rulebook has it: Served as team captain", "names Bananas Devenanzio", "perUnit points should be between 0.02 and 4", '"rocket" isn\'t a rung of the ladder', "no description"]
   );
   assert.deepEqual(r.leftOut, ["A thing that didn't fit", "A bare sentence"], "with no mark, every note shows");
   assert.deepEqual(r.problems, [], "the blocks it builds pass the schema");
   assert.ok(r.lines.some((l) => /New moment: Called out an opponent/.test(l)));
   // The new moments build, with their points.
   const built = momentsFor(r.blocks);
-  assert.deepEqual(built.find((m) => m.id === "calledOut").defaultPoints, { exclusive: 2.5, shared: 3 });
+  assert.deepEqual(built.find((m) => m.id === "calledOut").defaultPoints, { exclusive: 5, shared: 6 });
   assert.deepEqual(built.find((m) => m.id === "calledOut").from, { custom: "calledOut", segment: "elimination" });
 });
 
@@ -249,12 +249,12 @@ test("picking: declined rows and additions stay as they are, the rest go in, and
     blocks
   );
   const picked = S.pickScores(blocks, r, ["eliminated", "threwADrink"]);
-  assert.equal(picked.points.eliminationWon, 4, "accepted: its kind's points");
+  assert.equal(picked.points.eliminationWon, 8, "accepted: its kind's points");
   assert.equal(picked.points.eliminated, undefined, "declined: no override written");
-  assert.equal(momentsFor(picked).find((m) => m.id === "eliminated").defaultPoints, -3, "declined: worth what it was");
-  assert.deepEqual(picked.points.finalist, { exclusive: 4, shared: 5 }, "an accepted split value, as the review has it");
-  assert.deepEqual(picked.points.captain, { exclusive: 1, shared: 1 }, "one flattened by the answer, too");
-  assert.ok(picked.customMoments.some((m) => m.id === "calledOut") && picked.points.calledOut === 2, "an accepted addition joins with its points");
+  assert.equal(momentsFor(picked).find((m) => m.id === "eliminated").defaultPoints, -6, "declined: worth what it was");
+  assert.deepEqual(picked.points.finalist, { exclusive: 8, shared: 10 }, "an accepted split value, as the review has it");
+  assert.deepEqual(picked.points.captain, { exclusive: 2, shared: 2 }, "one flattened by the answer, too");
+  assert.ok(picked.customMoments.some((m) => m.id === "calledOut") && picked.points.calledOut === 4, "an accepted addition joins with its points");
   assert.ok(!picked.customMoments.some((m) => m.id === "threwADrink") && picked.points.threwADrink === undefined, "a declined addition doesn't");
   assert.equal(picked.customMoments.length, blocks.customMoments.length + 1);
   // Nothing declined is the review's own blocks; everything declined is the rulebook as it was.
@@ -274,16 +274,16 @@ test("outcomes, not moments: what a moment brings with it is priced inside its r
   const scores = allOn(blocks, "edge");
   const r = S.reviewScores({ schema: 1, scores, add: [] }, blocks);
   const row = (id) => r.rows.find((x) => x.id === id);
-  assert.deepEqual([row("finalist").after, row("soleSurvivor").after, row("soleSurvivor").outcome, row("soleSurvivor").includes], [4, 3, 7, ["finalist"]], "the winner: 3 on top of the finalist's 4, 7 in all");
-  assert.deepEqual([row("tribalCouncilZeroVotes").after, row("immunityChallengeWon").after, row("immunityChallengeWon").outcome], [1, 3, 4], "immunity: 3 on top of the zero votes it brings, 4 in all");
+  assert.deepEqual([row("finalist").after, row("soleSurvivor").after, row("soleSurvivor").outcome, row("soleSurvivor").includes], [8, 6, 14, ["finalist"]], "the winner: 6 on top of the finalist's 8, 14 in all");
+  assert.deepEqual([row("tribalCouncilZeroVotes").after, row("immunityChallengeWon").after, row("immunityChallengeWon").outcome], [2, 6, 8], "immunity: 6 on top of the zero votes it brings, 8 in all");
   assert.equal(row("finalist").outcome, undefined, "what's brought along is priced as itself");
-  assert.deepEqual(r.blocks.points.soleSurvivor, { exclusive: 3, shared: 3 });
+  assert.deepEqual(r.blocks.points.soleSurvivor, { exclusive: 6, shared: 6 });
   assert.match(S.buildScoresPrompt({ show: "Survivor", blocks }), /list the other's id in "implies": we price the two together/);
   // Research's implies adds a chain the structure can't see; an id it doesn't know is a warning; itself is ignored.
   const more = { ...scores, chosenForReward: { rung: "earned", rarity: "mostEpisodes", implies: ["immunityChallengeSecond", "chosenForReward", "nope"] } };
   const r2 = S.reviewScores({ schema: 1, scores: more, add: [] }, blocks);
   const reward = r2.rows.find((x) => x.id === "chosenForReward");
-  assert.deepEqual([reward.after, reward.outcome, reward.includes], [1, 2, ["immunityChallengeSecond"]], "research's chain: 1 on top of the 1 it brings");
+  assert.deepEqual([reward.after, reward.outcome, reward.includes], [2, 4, ["immunityChallengeSecond"]], "research's chain: 2 on top of the 2 it brings");
   assert.ok(r2.warnings.some((w) => w.at === "scores.chosenForReward.implies" && /"nope"/.test(w.message)));
   // A rung no more than what it brings: worth 0 on top, said plainly.
   const low = { ...scores, chosenForReward: { rung: "edge", rarity: "mostEpisodes", implies: ["immunityChallengeSecond"] } };
@@ -292,7 +292,7 @@ test("outcomes, not moments: what a moment brings with it is priced inside its r
   assert.ok(r3.warnings.some((w) => /its rung is no more than what it brings along/.test(w.message)));
   // Declining the finalist's row keeps the winner's priced value: the pair still lands on the rung.
   const picked = S.pickScores(blocks, r, ["finalist"]);
-  assert.deepEqual(picked.points.soleSurvivor, { exclusive: 3, shared: 3 });
+  assert.deepEqual(picked.points.soleSurvivor, { exclusive: 6, shared: 6 });
 });
 
 test("two halves: a shared league's rarity step counts double, written as a pair only where the halves differ", () => {
@@ -303,16 +303,16 @@ test("two halves: a shared league's rarity step counts double, written as a pair
   });
   const r = S.reviewScores({ schema: 1, scores, add: [{ id: "calledOut", label: "Called out an opponent", rung: "earned", rarity: "someEpisodes", known: "pastSeasons" }] }, blocks);
   const row = (id) => r.rows.find((x) => x.id === id);
-  assert.deepEqual([row("nominatedSurvived").after, row("nominatedSurvived").afterShared, r.blocks.points.nominatedSurvived], [4.5, 5, { exclusive: 4.5, shared: 5 }], "some episodes: +0.5 exclusive, +1 shared");
-  assert.deepEqual([row("dailyChallengeWon").after, row("dailyChallengeWon").afterShared, r.blocks.points.dailyChallengeWon], [4, 4, 4], "most episodes: no step, one number");
-  assert.deepEqual(r.blocks.points.winner, { exclusive: 7, shared: 8 }, "the title: 7, 8 shared");
-  assert.deepEqual(r.blocks.points.captain, { exclusive: 1, shared: 1 }, "a small edge gains nothing in either, and keeps its pair as the rulebook had one");
-  assert.deepEqual([r.added[0].points, r.added[0].pointsShared, r.blocks.points.calledOut], [2.5, 3, { exclusive: 2.5, shared: 3 }]);
-  // Pricing runs per half: on Survivor the winner's and the finalist's steps cancel, so the title on top is 3 in both.
+  assert.deepEqual([row("nominatedSurvived").after, row("nominatedSurvived").afterShared, r.blocks.points.nominatedSurvived], [9, 10, { exclusive: 9, shared: 10 }], "some episodes: +1 exclusive, +2 shared");
+  assert.deepEqual([row("dailyChallengeWon").after, row("dailyChallengeWon").afterShared, r.blocks.points.dailyChallengeWon], [8, 8, 8], "most episodes: no step, one number");
+  assert.deepEqual(r.blocks.points.winner, { exclusive: 14, shared: 16 }, "the title: 14, 16 shared");
+  assert.deepEqual(r.blocks.points.captain, { exclusive: 2, shared: 2 }, "a small edge gains nothing in either, and keeps its pair as the rulebook had one");
+  assert.deepEqual([r.added[0].points, r.added[0].pointsShared, r.blocks.points.calledOut], [5, 6, { exclusive: 5, shared: 6 }]);
+  // Pricing runs per half: on Survivor the winner's and the finalist's steps cancel, so the title on top is 6 in both.
   const sv = survivor();
   const r2 = S.reviewScores({ schema: 1, scores: allOn(sv, "edge"), add: [] }, sv);
   const win = r2.rows.find((x) => x.id === "soleSurvivor");
-  assert.deepEqual([win.after, win.afterShared, r2.blocks.points.finalist], [3, 3, { exclusive: 4, shared: 5 }]);
+  assert.deepEqual([win.after, win.afterShared, r2.blocks.points.finalist], [6, 6, { exclusive: 8, shared: 10 }]);
 });
 
 test("an added-by-hand moment worth nothing is proposed for dropping; accepted it goes, declined it stays", () => {
@@ -321,7 +321,7 @@ test("an added-by-hand moment worth nothing is proposed for dropping; accepted i
   const captain = r.rows.find((x) => x.id === "captain");
   assert.deepEqual([captain.drop, captain.changed, captain.after, captain.rung], [true, true, 0, "nothing"], "added by hand: dropped");
   const daily = r.rows.find((x) => x.id === "dailyChallengeWon");
-  assert.deepEqual([daily.drop, daily.after], [false, 4], "built from a segment: its kind's points, never dropped");
+  assert.deepEqual([daily.drop, daily.after], [false, 8], "built from a segment: its kind's points, never dropped");
   assert.ok(!r.blocks.customMoments.some((m) => m.id === "captain") && r.blocks.points.captain === undefined, "gone from the blocks");
   assert.deepEqual(r.problems, []);
   assert.ok(r.lines.some((l) => /captain/i.test(l)));
@@ -354,8 +354,8 @@ test("how rare a moment is comes from the results where there are enough, and a 
   const at = (r, id) => r.rows.find((x) => x.id === id);
   const plain = S.reviewScores({ scores }, blocks);
   const known = S.reviewScores({ scores }, blocks, { counts });
-  assert.deepEqual([at(plain, "advantagesGot").after, at(known, "advantagesGot").after], [2.5, 2], "a built one: its kind's rarity, then the count's");
-  assert.deepEqual([at(plain, "chosenForReward").after, at(known, "chosenForReward").after], [3, 2], "an added one: the answer's, then the count's");
+  assert.deepEqual([at(plain, "advantagesGot").after, at(known, "advantagesGot").after], [5, 4], "a built one: its kind's rarity, then the count's");
+  assert.deepEqual([at(plain, "chosenForReward").after, at(known, "chosenForReward").after], [6, 4], "an added one: the answer's, then the count's");
   assert.equal(at(known, "satOut").after, 0, "a one-off is what it is, not how often");
 });
 
@@ -364,21 +364,21 @@ test("a vote's sides and its majority are two facts: both pay, a wrong vote with
   const r = S.reviewScores({ scores: {} }, blocks);
   const pts = (id) => r.rows.find((x) => x.id === `${id}AtRoundTable` || x.id === `roundTable${id}`)?.after;
   // Each side's best sign of playing well is worth the same, and what only takes being on a side is small.
-  assert.deepEqual([pts("traitorsCaught"), pts("traitorsTurned"), pts("traitorsSpotted")], [6, 6, 2]);
-  assert.deepEqual([pts("traitorsWrong"), pts("traitorsFooled"), r.rows.find((x) => x.id === "traitorsRecruited").after], [-0.5, 0.5, 1]);
+  assert.deepEqual([pts("traitorsCaught"), pts("traitorsTurned"), pts("traitorsSpotted")], [12, 12, 4]);
+  assert.deepEqual([pts("traitorsWrong"), pts("traitorsFooled"), r.rows.find((x) => x.id === "traitorsRecruited").after], [-1, 1, 2]);
   // The vote is a risk anybody can see coming; being picked off in secret only ever happens to one side, and nobody can.
-  assert.deepEqual([r.rows.find((x) => x.id === "banishedAsTraitor").after, r.rows.find((x) => x.id === "murdered").after], [-3, 0]);
+  assert.deepEqual([r.rows.find((x) => x.id === "banishedAsTraitor").after, r.rows.find((x) => x.id === "murdered").after], [-6, 0]);
   // Its own list leaves the majority out; a rulebook nobody hand-wrote has both.
   const own = clone(blocks);
   for (const s of own.segments) delete s.momentsOff;
   const all = S.reviewScores({ scores: {} }, own).rows;
   const worth = (id) => all.find((x) => x.id === id)?.after;
-  assert.deepEqual([worth("roundTableVotedWithMajority"), worth("roundTableVotedAgainstMajority")], [0.5, 0]);
+  assert.deepEqual([worth("roundTableVotedWithMajority"), worth("roundTableVotedAgainstMajority")], [1, 0]);
   assert.equal(worth("roundTableVotedWithMajority") + worth("traitorsWrongAtRoundTable"), 0);
   for (const [, set] of S.chainsOf(own)) assert.ok(!set.has("roundTableVotedWithMajority"), "never priced inside another");
   // Where nobody is hidden, going against the vote is a small slip, as it was.
   const sv = S.reviewScores({ scores: {} }, survivor()).rows;
-  assert.equal(sv.find((x) => x.id === "tribalCouncilVotedAgainstMajority").after, -0.5);
+  assert.equal(sv.find((x) => x.id === "tribalCouncilVotedAgainstMajority").after, -1);
   assert.ok(!sv.some((x) => /WrongAt|TurnedAt/.test(x.id)));
 });
 
@@ -396,8 +396,8 @@ test("what always comes together is worth the bigger one's rung: saved from a se
   const { alwaysBrings } = require("../src/lib/game/formats/moment-worth.js");
   const t = S.reviewScores({ scores: {} }, BUILT_IN_BLOCKS.traitors.blocks).rows;
   const saved = t.find((x) => x.id === "shieldsSavedBy");
-  assert.deepEqual([saved.outcome, saved.includes], [3, ["murderTargetedSurvived"]]);
-  assert.equal(saved.after + t.find((x) => x.id === "murderTargetedSurvived").after, 3);
+  assert.deepEqual([saved.outcome, saved.includes], [6, ["murderTargetedSurvived"]]);
+  assert.equal(saved.after + t.find((x) => x.id === "murderTargetedSurvived").after, 6);
   const adv = (does) => alwaysBrings({ twists: [{ id: "t", type: "advantage", does }] });
   assert.deepEqual([...adv(["extraVote"]).get("tPlayed")], ["tExtraVote"], "one that's only an extra vote can't be played without casting it");
   assert.deepEqual([...adv(["extraVote", "keepsSafe"]).get("tExtraVote")], ["tPlayed"], "one of several things: whatever it did, it was played");

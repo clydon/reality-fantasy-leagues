@@ -284,17 +284,17 @@
       }
     ],
     "points": {
-      "teamGetsLost": -2,
-      "teamMakesNavigationMistake": -1,
-      "teamUsesWrongTransportation": -2,
-      "teamHelpsAnotherTeam": 2,
-      "teamArgues": -1,
-      "teamHasEmotionalBreakdown": -1,
-      "teamReceivesPenalty": -3,
-      "teamCooperatesStrategically": 1,
-      "teamSwitchesDetour": -1,
-      "teamCompletesTaskFirstTry": 2,
-      "teamGetsTaskHelp": 1
+      "teamGetsLost": -4,
+      "teamMakesNavigationMistake": -2,
+      "teamUsesWrongTransportation": -4,
+      "teamHelpsAnotherTeam": 4,
+      "teamArgues": -2,
+      "teamHasEmotionalBreakdown": -2,
+      "teamReceivesPenalty": -6,
+      "teamCooperatesStrategically": 2,
+      "teamSwitchesDetour": -2,
+      "teamCompletesTaskFirstTry": 4,
+      "teamGetsTaskHelp": 2
     },
     "leftOut": [
       "The Driver's Seat is a task-control mechanism rather than a conventional advantage that simply protects its holder or skips a task, so its effects are only approximated by the available advantage fields.",
@@ -332,13 +332,13 @@
       {
         "id": "teamSwitchesDetour",
         "label": "Team Switches Detour Tasks",
-        "defaultPoints": -1,
+        "defaultPoints": -2,
         "tags": []
       },
       {
         "id": "driversSeatPicked",
         "label": "At risk at the Driver's Seat",
-        "defaultPoints": -0.5,
+        "defaultPoints": -1,
         "tags": [
           "danger"
         ]
@@ -346,19 +346,19 @@
       {
         "id": "pitStopFirst",
         "label": "First in the Pit Stop",
-        "defaultPoints": 2,
+        "defaultPoints": 4,
         "tags": []
       },
       {
         "id": "pitStopLast",
         "label": "Last in the Pit Stop",
-        "defaultPoints": -1,
+        "defaultPoints": -2,
         "tags": []
       },
       {
         "id": "pitStopAtRisk",
         "label": "Put at risk at the Pit Stop",
-        "defaultPoints": -0.5,
+        "defaultPoints": -1,
         "tags": [
           "danger"
         ]
@@ -366,169 +366,169 @@
       {
         "id": "finalLegFirst",
         "label": "First in the Final Leg",
-        "defaultPoints": 2,
+        "defaultPoints": 4,
         "tags": []
       },
       {
         "id": "finalLegLast",
         "label": "Last in the Final Leg",
-        "defaultPoints": -1,
+        "defaultPoints": -2,
         "tags": []
       },
       {
         "id": "expressPassGot",
         "label": "Got an Express Pass",
-        "defaultPoints": 2,
+        "defaultPoints": 4,
         "tags": []
       },
       {
         "id": "expressPassPlayed",
         "label": "Played an Express Pass",
-        "defaultPoints": 1,
+        "defaultPoints": 2,
         "tags": []
       },
       {
         "id": "expressPassSkippedTask",
         "label": "Skipped a task with an Express Pass",
-        "defaultPoints": 1,
+        "defaultPoints": 2,
         "tags": []
       },
       {
         "id": "roadsideAssistanceGot",
         "label": "Got Roadside Assistance",
-        "defaultPoints": 2,
+        "defaultPoints": 4,
         "tags": []
       },
       {
         "id": "roadsideAssistancePlayed",
         "label": "Played Roadside Assistance",
-        "defaultPoints": 1,
+        "defaultPoints": 2,
         "tags": []
       },
       {
         "id": "roadsideAssistanceSavedSomeone",
         "label": "Used Roadside Assistance to save someone",
-        "defaultPoints": 1,
+        "defaultPoints": 2,
         "tags": []
       },
       {
         "id": "driversSeatAdvantageGot",
         "label": "Got the Driver's Seat",
-        "defaultPoints": 2,
+        "defaultPoints": 4,
         "tags": []
       },
       {
         "id": "driversSeatAdvantagePlayed",
         "label": "Played the Driver's Seat",
-        "defaultPoints": 1,
+        "defaultPoints": 2,
         "tags": []
       },
       {
         "id": "driversSeatAdvantageUsedAgainst",
         "label": "Had the Driver's Seat used against them",
-        "defaultPoints": -1,
+        "defaultPoints": -2,
         "tags": []
       },
       {
         "id": "eliminatedAtPitStop",
         "label": "Eliminated at the Pit Stop",
-        "defaultPoints": -3,
+        "defaultPoints": -6,
         "implied": true,
         "tags": []
       },
       {
         "id": "withdrawal",
         "label": "Withdraws from the Race",
-        "defaultPoints": -3,
+        "defaultPoints": -6,
         "implied": true,
         "tags": []
       },
       {
         "id": "medicalWithdrawal",
         "label": "Medical Withdrawal",
-        "defaultPoints": -3,
+        "defaultPoints": -6,
         "implied": true,
         "tags": []
       },
       {
         "id": "removedFromRace",
         "label": "Removed from the Race",
-        "defaultPoints": -3,
+        "defaultPoints": -6,
         "implied": true,
         "tags": []
       },
       {
         "id": "finalist",
         "label": "Finalist",
-        "defaultPoints": 2,
+        "defaultPoints": 4,
         "implied": true,
         "tags": []
       },
       {
         "id": "seasonWinner",
         "label": "Season Winner",
-        "defaultPoints": 5,
+        "defaultPoints": 10,
         "implied": true,
         "tags": []
       },
       {
         "id": "teamGetsLost",
         "label": "Team Gets Lost",
-        "defaultPoints": -2,
+        "defaultPoints": -4,
         "tags": []
       },
       {
         "id": "teamMakesNavigationMistake",
         "label": "Team Makes a Navigation Mistake",
-        "defaultPoints": -1,
+        "defaultPoints": -2,
         "tags": []
       },
       {
         "id": "teamUsesWrongTransportation",
         "label": "Team Takes the Wrong Transportation",
-        "defaultPoints": -2,
+        "defaultPoints": -4,
         "tags": []
       },
       {
         "id": "teamHelpsAnotherTeam",
         "label": "Team Helps Another Team",
-        "defaultPoints": 2,
+        "defaultPoints": 4,
         "tags": []
       },
       {
         "id": "teamArgues",
         "label": "Team Argues",
-        "defaultPoints": -1,
+        "defaultPoints": -2,
         "tags": []
       },
       {
         "id": "teamHasEmotionalBreakdown",
         "label": "Team Has an Emotional Breakdown",
-        "defaultPoints": -1,
+        "defaultPoints": -2,
         "tags": []
       },
       {
         "id": "teamReceivesPenalty",
         "label": "Team Receives a Time Penalty",
-        "defaultPoints": -3,
+        "defaultPoints": -6,
         "tags": []
       },
       {
         "id": "teamCooperatesStrategically",
         "label": "Teams Cooperate Strategically",
-        "defaultPoints": 1,
+        "defaultPoints": 2,
         "tags": []
       },
       {
         "id": "teamCompletesTaskFirstTry",
         "label": "Team Completes a Task on the First Try",
-        "defaultPoints": 2,
+        "defaultPoints": 4,
         "tags": []
       },
       {
         "id": "teamGetsTaskHelp",
         "label": "Team Receives Help from Another Team",
-        "defaultPoints": 1,
+        "defaultPoints": 2,
         "tags": []
       }
     ],

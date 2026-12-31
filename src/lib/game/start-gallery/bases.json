@@ -576,7 +576,7 @@
     "score": {
      "by": "moments",
      "points": {
-      "cried": 1
+      "cried": 2
      },
      "only": [
       "cried"
@@ -1823,24 +1823,24 @@
   {
    "id": "race",
    "cat": "versus",
-   "name": "Race to 50",
+   "name": "Race to 100",
    "aka": [
     "race to a target",
     "first to",
     "race"
    ],
-   "plain": "First to 50 points wins",
-   "line": "Play your team each week. First to 50 points wins.",
-   "about": "A fantasy league with a finish line: the first to 50 points wins, and the game ends there.",
+   "plain": "First to 100 points wins",
+   "line": "Play your team each week. First to 100 points wins.",
+   "about": "A fantasy league with a finish line: the first to 100 points wins, and the game ends there.",
    "effort": "Choose who plays each episode",
    "len": "Season",
-   "ref": "s36 (to 50). It starts with replacements on, as Fantasy league does: a team is always full",
+   "ref": "s36 (to 50 in steps, 100 points). It starts with replacements on, as Fantasy league does: a team is always full",
    "spec": {
     "preset": "weekly-lineup",
     "rank": {
      "by": "total",
      "race": {
-      "to": 50
+      "to": 100
      }
     },
     "extras": {
