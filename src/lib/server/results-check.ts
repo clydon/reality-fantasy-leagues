@@ -11,6 +11,8 @@ import { askByRun, createAsk, keepLook, serverRand, type Ask, type Book } from "
 import { saveBrief } from "./ai-briefs";
 import { askBot, askBotConfigured } from "./ask-bot";
 import type { SessionUser } from "./auth-helpers";
+import { problemsIn, settlePicks, type SanityRules } from "@/lib/game/results-sanity.js";
+import { oddWorth, rulesFor } from "./results-odd";
 import { lockEpisode, placedBy, saidSince, settleIn, turnExits, withNobodyOut, type SubmittedFact } from "./community-results";
 import { holdingLabel, propLabel } from "@/lib/game/dated-fact-words";
 import { closeRound, roundAnswers } from "./episode-ask";
@@ -91,6 +93,11 @@ export interface CheckMoment extends Fact {
   exits?: true;
   /** Its opposite in the other answer ("Picked", "Not picked"): one choice between the two. */
   pair?: string;
+  /** What it can't be so beside, by key; and the question they're answers to ("Immunity challenge: who won?"). */
+  against?: string[];
+  ask?: string;
+  /** A person took it out by hand. */
+  struck?: true;
 }
 
 export interface CheckSource {
@@ -134,6 +141,8 @@ export interface ResultsCheck {
   again: string | null;
   /** Its write-up, beside the one there now; null when it has none, or the viewer hasn't seen the episode. */
   recap: { was: string | null; now: string } | null;
+  /** What results can't be all at once on this show, and what a big night is: the button says so before a save is refused (lib/game/results-sanity.js). */
+  sanity: { rules: SanityRules; worth: Record<string, number>; best: number };
 }
 
 /** A new answer to compare: the parts of one go by link (`round:<id>`), or a look our bot took (`run:<run>`). */
@@ -389,6 +398,16 @@ export async function checkResults(user: SessionUser, seasonId: string, nIn: unk
     else if (c.method || page.choices.methods.includes("Other")) marks.push({ key, kind: "elimination", name: c.name, eventType: null, method: c.method ?? "Other", units: null, juryVotes: null, postMerge: inGames.some((f) => f.postMerge), factId: null, inGames: false, locked: false, yes: ["again"], no: ["again"], mark: "split", pick: false, soft: false, theirUnits: null, theirMethod: null });
   }
   if (!marks.length) marks.push(...checkFacts({ live: inGames, held, sources: [] }));
+  // What goes against a result that's settled, or can't be so beside another, is never ticked; nor is one a person took out.
+  const [rules, odd, { rows: struck }] = await Promise.all([
+    rulesFor(seasonId, n),
+    oddWorth(seasonId, n),
+    pool.query<{ kind: string; name: string; eventType: string | null }>(
+      `SELECT kind, castaway_name AS name, event_type AS "eventType" FROM season_decisions WHERE season_id = $1 AND episode_number = $2 AND status = 'rejected' AND locked_at IS NOT NULL AND locked_by IS NOT NULL`,
+      [seasonId, n]
+    ),
+  ]);
+  settlePicks(marks, rules, { again: !!fresh, struck: new Set(struck.map(keyOf)) });
 
   const eventLabel = new Map(page.choices.events.map((e) => [e.id, e.label]));
   const factLabel = new Map(page.facts.map((f) => [f.id, f.label]));
@@ -437,6 +456,7 @@ export async function checkResults(user: SessionUser, seasonId: string, nIn: unk
     holdMs: TELL_HOLD_MS,
     again,
     recap,
+    sanity: { rules, ...odd },
   };
 }
 
@@ -485,20 +505,21 @@ type AddIn = { kind?: unknown; name?: unknown; eventType?: unknown; method?: unk
 
 /**
  * Fix the episode's results in one go (tier 2, Undo): `add` results (each a person in the cast and one of the show's moments,
- * or a way out) and `remove` results in the games (their ids); `tell` false sends no "results changed" notice.
+ * or a way out) and `remove` results in the games (their ids). A "results changed" notice goes only when `tell` is true. What can't be so is refused,
+ * with why; what only might not be (another winner, a night far over anybody's best) is too, until `sure` says a person means it.
  */
 export async function fixResults(
   user: SessionUser,
   seasonId: string,
   nIn: unknown,
-  body: { add?: unknown; remove?: unknown; tell?: unknown; sources?: unknown; version?: unknown; again?: unknown; take?: unknown; recap?: unknown }
+  body: { add?: unknown; remove?: unknown; tell?: unknown; sources?: unknown; version?: unknown; again?: unknown; take?: unknown; recap?: unknown; sure?: unknown }
 ): Promise<{ changeId: string; text: string; added: number; removed: number; changed: number }> {
   const page = await deskEpisode(user, seasonId, nIn);
   const n = page.n;
   if (!page.aired) throw new HttpError(400, `Episode ${n} hasn't aired yet`);
-  const tell = body.tell !== false;
-  const { rows: live } = await pool.query<{ id: string; kind: string; event_type: string | null; castaway_name: string; post_merge: boolean | null }>(
-    `SELECT id, kind, event_type, castaway_name, post_merge FROM season_decisions d WHERE season_id = $1 AND episode_number = $2 AND status = 'accepted' AND ${stillCounted("d", 3)}`,
+  const tell = body.tell === true;
+  const { rows: live } = await pool.query<{ id: string; kind: string; event_type: string | null; castaway_name: string; method: string | null; units: string | null; post_merge: boolean | null }>(
+    `SELECT id, kind, event_type, castaway_name, COALESCE(applied->>'method', method) AS method, units, post_merge FROM season_decisions d WHERE season_id = $1 AND episode_number = $2 AND status = 'accepted' AND ${stillCounted("d", 3)}`,
     [seasonId, n, await goneResults(pool, seasonId)]
   );
   if (typeof body.version === "string" && body.version !== versionOf(live.map((f) => f.id))) throw new HttpError(409, "The results changed while this was open. This is how they stand now.");
@@ -542,6 +563,16 @@ export async function fixResults(
   }
   const removeIds = [...new Set(Array.isArray(body.remove) ? (body.remove as unknown[]).filter((x): x is string => typeof x === "string") : [])].filter((id) => live.some((f) => f.id === id));
   if (!adds.length && !removeIds.length && !changed.length && !recap) throw new HttpError(409, "Nothing to change: it's all as it is in the games already");
+
+  // How it would all stand, by the same rules the page asks by.
+  const before = live.map((f) => ({ id: f.id, kind: f.kind, name: f.castaway_name, eventType: f.event_type, method: f.method, units: f.units == null ? null : Number(f.units) }));
+  const after = [
+    ...before.filter((f) => !removeIds.includes(f.id)).map((f) => ((c) => (c ? { ...f, method: c.theirMethod ?? f.method, units: c.theirUnits ?? f.units } : f))(changed.find((m) => m.factId === f.id))),
+    ...adds.map((a) => ({ kind: a.kind, name: a.castawayName, eventType: a.eventType ?? null, method: a.method ?? null, units: a.units ?? null })),
+  ];
+  const [rules, odd] = await Promise.all([rulesFor(seasonId, n), oddWorth(seasonId, n)]);
+  const wrong = problemsIn(after, rules, { before, ...odd, labels: Object.fromEntries(page.choices.events.map((x) => [x.id, x.label])) }).filter((p) => !p.sure || body.sure !== true);
+  if (wrong.length) throw new HttpError(422, [...wrong].sort((a, b) => Number(a.sure) - Number(b.sure)).map((p) => p.text).join(" "));
 
   let told: { was: { summary: string | null; headline: string | null }; now: string } | null = null;
   if (recap && again) {

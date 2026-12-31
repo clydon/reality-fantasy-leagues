@@ -65,8 +65,9 @@ html:has(.nd) body {
   left: var(--nd-inset);
   right: var(--nd-inset);
 }
-/* The watch along's return bar (show/watch-return.tsx) sits over the page's end: the page scrolls on past it. */
-.nd:has([data-watch-return]) {
+/* The way back into a watch along (ui/return-bar.tsx) sits over the page's end: the page scrolls on past it, and one that's exactly the screen's height (show/every/table.tsx) ends above it. */
+.nd:has([data-watch-return], [data-pass-return]) {
+  --return-bar: 64px;
   padding-bottom: 64px;
 }
 

@@ -9,7 +9,7 @@ import { bandOf, type Band } from "@/lib/game/moment-bands";
 import { scoredAt } from "@/lib/game/part-words";
 import { finishWord } from "@/new/show/finish";
 import { plainly } from "@/new/show/record/moments";
-import { VOTES, allOf, type Holds, bookOf, leads, nth, numberOf, placeWords, rankOf, valueOf, type Book, type EveryStat, type Stat } from "@/lib/stats/every";
+import { VOTES, allOf, type Holds, bookOf, leads, nth, numberOf, placeWords, rankOf, topOf, valueOf, type Book, type EveryStat, type Stat } from "@/lib/stats/every";
 
 /** What was tapped: an episode of theirs, a game they're in, one of their stats, or a vote. Nothing: only their face. */
 export type From = { night?: number; game?: string; stat?: string; votes?: boolean };
@@ -19,6 +19,8 @@ export interface Moment {
   /** The result behind it, by its type in the season's results ("idolPlayed"; LEFT, how they left): what a fix opens on. */
   type?: string;
   times: number;
+  /** Its label says how many already ("9 jury votes"). */
+  counted?: true;
   /** In the game the points are counted in; none for somebody who only watches. */
   points: number | null;
   band: Band;
@@ -201,7 +203,9 @@ const HOW_SHORT = (how: string | null) => cap((how ?? "Out").replace(/ (?:at|by)
 /** The big things that have happened to somebody in a story, as far as you've seen, in order: got together, broke up, written out, killed off. */
 export function bigOf(c: CastStat, d: SeasonStats): { ep: number; words: string }[] {
   const name = new Map(d.stats.filter((s) => s.key !== "points" && !s.amount).map((s) => [s.key, s.name]));
-  const did = c.events.flatMap(([ep, key, , n]) => (name.has(key) ? [{ ep, words: `${shortly(name.get(key)!)}${n > 1 ? ` ×${n}` : ""}` }] : []));
+  const many = new Map<string, number>();
+  for (const [ep, key, , n] of c.events) if (name.has(key)) many.set(`${ep} ${key}`, (many.get(`${ep} ${key}`) ?? 0) + (n || 1));
+  const did = [...many].map(([at, n]) => ((i) => ({ ep: Number(at.slice(0, i)), key: at.slice(i + 1), n }))(at.indexOf(" "))).map(({ ep, key, n }) => ({ ep, words: howMany(name.get(key)!, n) ?? `${shortly(name.get(key)!)}${n > 1 ? ` ×${n}` : ""}` }));
   return [...did, ...(c.out !== null && !c.finish ? [{ ep: c.out, words: HOW_SHORT(c.how) }] : [])].sort((a, b) => a.ep - b.ep);
 }
 
@@ -271,12 +275,14 @@ export function castCard({ stats: d, every, games, name, from = {}, words = { ep
   const mine = (s: Stat) => rank.get(s.key)?.find((r) => r.name === c.name);
   const known = book.all.filter((s) => mine(s) && !s.secret && s.unit !== "faces" && !s.key.startsWith("points:") && !["waysOut", "finale"].includes(book.parts.find((p) => p.stats.includes(s))?.id ?? ""));
   const top = known.filter((s) => leads(s, rank.get(s.key)!, c.name) && !s.bad).sort((a, b) => rank.get(a.key)!.filter((r) => r.v === mine(a)!.v).length - rank.get(b.key)!.filter((r) => r.v === mine(b)!.v).length || mine(b)!.v - mine(a)!.v)[0];
-  const level = top ? rank.get(top.key)!.filter((r) => r.v === mine(top)!.v).length : 0;
+  const level = top ? topOf(top, rank.get(top.key)!).length : 0;
   const times = top ? numberOf(top, mine(top)!) : "";
   // Three on the same or fewer, and more than once.
   const best = top && level <= 3 && times !== "1" ? { label: cap(shortly(top.label)), number: times, say: level > 1 ? "Tied for the most" : "Most of anyone" } : null;
   // What they've got on them (an idol) is said once, as it stands.
-  const about = c.holds?.length ? [`${cap(c.holds[0].split(" · ")[0])}.`] : [];
+  // (Not once it's over: nobody has an idol after the last night.)
+  const has = finished ? [] : (c.holds ?? []);
+  const about = has.length ? [`${cap(has[0].split(" · ")[0])}.`] : [];
   const home = c.bio?.hometown?.split(";")[0];
   const whoTheyAre = [c.bio?.age, c.bio?.occupation, home].filter(Boolean).join(", ") || (c.bio?.line ?? "").replace(/\.$/, "");
 
@@ -299,12 +305,19 @@ export function castCard({ stats: d, every, games, name, from = {}, words = { ep
     const title = `${words.episode} ${n}`;
     if (c.out !== null && n > c.out) return { n, title, state: "gone", bars: {}, top: null, total: null, moments: [] };
     if (away(n)) return { n, title, state: "off", why: "Out that night", bars: {}, top: null, total: null, moments: [] };
-    const did = c.events.filter(([e, k]) => e === n && band.has(k));
+    // One line a moment, however many times it's written down for one night (nine jury votes are nine results): each line has that moment's whole night, so nine of them came to nine times it.
+    const did = new Map<string, [points: number, units: number]>();
+    for (const [e, k, p, u] of c.events) if (e === n && band.has(k)) did.set(k, [(did.get(k)?.[0] ?? 0) + p, (did.get(k)?.[1] ?? 0) + (u || 1)]);
     const at = lens?.castWeeks?.episodes.indexOf(n) ?? -1;
     const total = lens && inLens && at >= 0 ? (lens.castWeeks!.points[inLens]?.[at] ?? 0) : null;
-    const moments = did
+    const moments = [...did]
       // (An amount, a share of the tip, is said and not counted: it's one thing that happened, not twelve hundred.)
-      .map(([, k, p, u]): Moment => ({ type: k, label: ((name) => (amount.has(k) && scoredAt(name) ? `Scored ${plain(u)}` : `${shortly(name)}${amount.has(k) ? `: ${plain(u)}` : ""}`))(d.stats.find((x) => x.key === k)?.name ?? label(k)), times: amount.has(k) ? 1 : u || 1, points: lens ? there(n, k, p) : null, band: lens ? ofSign(there(n, k, p)) : band.get(k)! }))
+      .map(([k, [p, u]]): Moment => {
+        const name = d.stats.find((x) => x.key === k)?.name ?? label(k);
+        const many = amount.has(k) ? null : howMany(name, u);
+        const points = lens ? there(n, k, p) : null;
+        return { type: k, label: many ?? (amount.has(k) && scoredAt(name) ? `Scored ${plain(u)}` : `${shortly(name)}${amount.has(k) ? `: ${plain(u)}` : ""}`), times: amount.has(k) ? 1 : u, ...(many ? { counted: true as const } : {}), points, band: points !== null ? ofSign(points) : band.get(k)! };
+      })
       .sort((a, b) => ORDER[a.band] - ORDER[b.band] || (b.points ?? 0) - (a.points ?? 0));
     // What the moments don't come to is said too, so a night always adds up: leaving, the finish, else that game's own rules.
     const went = wentIn(n);
@@ -407,10 +420,10 @@ export function castCard({ stats: d, every, games, name, from = {}, words = { ep
     story: {
       title: "Everything that happened",
       said: been ? `${been} ${(been === 1 ? words.episode : `${words.episode}s`).toLowerCase()}` : "Not started",
-      about: [whoTheyAre ? `${cap(whoTheyAre)}.` : "", c.start && c.group && c.start !== c.group ? `Started on ${c.start}.` : "", ...(c.holds ?? [])].filter(Boolean),
+      about: [whoTheyAre ? `${cap(whoTheyAre)}.` : "", c.start && c.group && c.start !== c.group ? `Started on ${c.start}.` : "", ...has].filter(Boolean),
       nights: nights
         .filter((n) => n.state !== "gone")
-        .map((n) => ({ n: n.n, title: n.title, words: n.state === "off" ? (n.why ?? "") : [...turned(n.n), ...n.moments.map((m) => `${m.label}${m.times > 1 ? ` ×${m.times}` : ""}`)].join(", ") || "Nothing recorded" }))
+        .map((n) => ({ n: n.n, title: n.title, words: n.state === "off" ? (n.why ?? "") : [...turned(n.n), ...n.moments.map(momentSaid)].join(", ") || "Nothing recorded" }))
         .reverse(),
     },
   };
@@ -438,6 +451,10 @@ function holding(h: Holds, c: CastStat, since: number): string | null {
 }
 /** The rulebook's words without their alternatives, as the Episodes tab's cards say them (record/moments.ts chipOf). */
 const shortly = plainly;
+/** What's paid for each one there is ("Each jury vote received"), said as how many there were: "9 jury votes". Null for any other moment. */
+const howMany = (name: string, n: number) => ((one) => (one ? `${n} ${one}${n === 1 ? "" : "s"}` : null))(/^each (?!on\b|of\b)([\w’' -]+?)(?: received)?$/i.exec(name)?.[1]);
+/** A moment in one line, with how many times it happened. */
+export const momentSaid = (m: Pick<Moment, "label" | "times" | "counted">) => `${m.label}${m.times > 1 && !m.counted ? ` ×${m.times}` : ""}`;
 /** For, nothing or against, by that game's own points. */
 const ofSign = (p: number): Band => (p > 0 ? "good" : p < 0 ? "setback" : "neutral");
 const ORDER: Record<Band, number> = { great: 0, good: 1, neutral: 2, setback: 3 };

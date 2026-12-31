@@ -28,6 +28,7 @@ import { finalResultsAt } from "@/lib/game/final-results.js";
 import { seasonGroups, type Before } from "./desk-facts";
 import { seenThrough } from "./guard";
 import { LEAGUE_SEASON_JOIN } from "./league-season";
+import { oddOn } from "./results-odd";
 import { DEFAULT_RUNTIME_MIN, seasonSchedules } from "./schedule";
 import { gamesApart, matchSeasonGames, syncSeasonLeagues, type GameApart } from "./season-decisions";
 
@@ -169,6 +170,8 @@ export interface DeskEpisode {
   holdingsCheck: string[];
   /** Who's in the game: what it says of somebody that can't be right, a line each (return-doubts.ts), and whether people who've left come back here. */
   returnsCheck: string[];
+  /** What can't be so, or is odd enough to look at, a line each with why (results-odd.ts). */
+  oddCheck: string[];
   comesBack: boolean;
   /** The catch-up's answer for this episode, held because it would change scores (chunk 6c): each game and who moves. */
   catchUp: { id: string; changes: string[]; games: { name: string; line: string }[] } | null;
@@ -573,6 +576,7 @@ export async function deskEpisode(user: SessionUser, id: string, nIn: unknown, n
     facts: view,
     holdingsCheck: aired ? await holdingsCheck(id, n) : [],
     returnsCheck: (fits?.doubts ?? []).filter((d) => d.episode === n).map((d) => d.line),
+    oddCheck: aired ? await oddOn(id, n) : [],
     comesBack: !!fits?.comesBack,
     catchUp: await heldCatchUp(id, n),
     answers,

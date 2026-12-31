@@ -15,6 +15,11 @@ It joins two designs that stand: [episode-ask-shape.md](episode-ask-shape.md) (g
   - **What won't count is crossed out**, as it's tapped, so the list always reads as it will be once it's saved ("so it's clear to the
     user what the staying result is whether a box is checked or not").
   - **Two answers to one thing are two lines to pick from** (Murdered, Old; Banished, New). A recap is too long to cross out and still read: the one not picked dims.
+  - **What goes against a settled result starts on the old one** (1172, 2026-12-31: every wrong line was ticked, with Tell players on, so one tap put
+    it all in and told everybody). Each is a question with both answers under it ("Immunity challenge: who won?"), the new one never ticked by itself; a
+    result somebody put right by hand says By hand. **Tell players starts off.** What can't be so (first and second at once, no votes and votes) can't be
+    saved, and says why over the button; what only looks odd says so, and the button reads Save anyway. The server holds to the same rules
+    (`lib/game/results-sanity.js`).
   - **Nobody's answer is called wrong** ("it's possible new research missed a small detail that was previously captured"). What only the
     old answer has starts ticked.
   - **Who left?** is its own question, first, when the two name different people: what's there now ticked, the new one not (one in

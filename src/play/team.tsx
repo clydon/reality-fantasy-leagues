@@ -11,7 +11,7 @@ import { Letters, SportMark } from "../lib/team-look/view";
 import { TeamMark } from "../new/sports/parts";
 import { useTeamPicture } from "../new/ui/team-pictures";
 import type { Card } from "./board";
-import { faced } from "./parts";
+import { faced } from "../lib/team-look/named";
 import { LEAGUE } from "./sports";
 
 /** `field`: it lies on its own team's half, at that step, and needs no square of its own. */

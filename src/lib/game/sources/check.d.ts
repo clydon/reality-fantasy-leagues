@@ -31,8 +31,14 @@ export interface CheckedFact {
   theirMethod: string | null;
   /** Looked up again, and the two answers don't agree on who left. */
   exits?: true;
-  /** Looked up again: the other answer's opposite of it ("Picked", "Not picked"), by key. */
+  /** The other answer's opposite of it ("Picked", "Not picked"; votes, no votes), by key. */
   pair?: string;
+  /** What it can't be so beside (results-sanity.js settlePicks), by key: never ticked by itself. */
+  against?: string[];
+  /** The question it's one answer to, with those ("Immunity challenge: who won?"). */
+  ask?: string;
+  /** A person took this one out by hand: never ticked back in by an answer. */
+  struck?: true;
 }
 
 export function checkFacts(input: {

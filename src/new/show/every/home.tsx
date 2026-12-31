@@ -150,9 +150,8 @@ export function StatList({
   const recent = lately.map((k) => all.find((s) => s.key === k)).filter((s): s is Stat => !!s && !skip.includes(s) && s.key !== on).slice(0, 3);
   const row = (s: Stat) => <StatRow key={s.key} s={s} ctx={ctx} rank={ranks.get(s.key) ?? []} on={s.key === on} onOpen={() => onStat(s.key)} />;
   const has = (s: Stat) => s.unit === "faces" || (ranks.get(s.key)?.length ?? 0) > 0;
-  // What leads the page is said there, once; a search still finds it.
-  const said = (s: Stat) => !!onTable && skip.includes(s);
-  const some = parts.filter((p) => p.stats.some((s) => has(s) && !said(s)));
+  // (All of a part, what's on the plates over the page too: Immunity without who won it looked like it was missing.)
+  const some = parts.filter((p) => p.stats.some(has));
   const jump = (el: HTMLElement, id: string) =>
     el
       .closest("[data-stat-list]")!
@@ -162,7 +161,7 @@ export function StatList({
     <div data-stat-list>
       {onTable && !q && (
         <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="type-section">{skip.length ? "Everything else" : "Every stat"}</h2>
+          <h2 className="type-section">Every stat</h2>
           <button type="button" data-as-table onClick={onTable} className="nd-press type-row flex h-11 items-center gap-2 rounded-[3px] px-3 outline-1 -outline-offset-1 outline-edge">
             <Table2 className="size-[18px]" aria-hidden />
             As a table
@@ -227,7 +226,7 @@ export function StatList({
         <>
           {some.map((p) => (
             <PartOfList key={p.id} id={p.id} label={p.label}>
-              {p.stats.filter((s) => has(s) && !said(s)).map(row)}
+              {p.stats.filter(has).map(row)}
             </PartOfList>
           ))}
           <NobodyYet stats={all.filter((s) => !has(s))} row={row} />

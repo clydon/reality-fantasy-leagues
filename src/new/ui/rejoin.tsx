@@ -3,10 +3,11 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { ChevronRight } from "lucide-react";
 import { backs, KEPT_PLACE, onBacks, type Back } from "../../lib/rejoin";
-import { facing, ground } from "../../lib/team-look/colours";
+import { fieldsOf } from "../../lib/team-look/named";
 
 // The way back into the lobby or room you were just in (lib/rejoin.ts), as the app and gameyourshow.com/play both draw it. Neither's parts are in it, and it reads only the phone.
 
+type Side = { name: string; color: string | null };
 const text = () => JSON.stringify(backs());
 /** Those there are, the newest first: known from the first frame, and asked of nobody. */
 export function useBacks(): Back[] {
@@ -16,7 +17,7 @@ export function useBacks(): Back[] {
 
 /** On a page that isn't about that game: which game it is, in its two colours, and the button. `quiet`: something else on the page is the yellow one. */
 export function RejoinGame({ b, quiet = false, onClick }: { b: Back; quiet?: boolean; onClick: () => void }) {
-  const [a, h] = facing({ color: b.teams[0]?.[1] || null }, { color: b.teams[1]?.[1] || null }).map(ground);
+  const [a, h] = fieldsOf(...([0, 1].map((i) => ({ name: b.teams[i]?.[0], color: b.teams[i]?.[1] || null })) as [Side, Side]));
   return (
     <button type="button" data-rejoin={b.event} data-rejoin-id={b.id} onClick={onClick} className="nd-press relative isolate flex min-h-[68px] w-full items-center gap-3 overflow-hidden rounded-[4px] py-2.5 pl-3 pr-2.5 text-left text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
       <span aria-hidden className="absolute inset-0 -z-10 block" style={{ background: `linear-gradient(180deg, rgba(6,8,12,.12), rgba(6,8,12,.44)), linear-gradient(111.8deg, ${a} calc(50% - .4px), ${h} calc(50% + .4px))` }} />
