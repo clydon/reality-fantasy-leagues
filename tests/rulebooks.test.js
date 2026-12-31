@@ -405,7 +405,7 @@ test("the editor's one-liners, per block the kind shows", () => {
     ["Each episode", "Reward challenge, Immunity challenge, Tribal Council, Fire-making"],
     ["Ways out", "Voted out, Medically evacuated, Quit, Lost fire-making, Finalist, Sole Survivor"],
     ["Twists", "Idols and advantages, Journeys, Exile"],
-    ["What scores", "28 moments, suggested points"],
+    ["What scores", "34 moments, suggested points"],
   ]);
   assert.deepEqual(D.blockSummaries(SAMPLES.snl).map((x) => x.block), ["cast", "season", "segments", "points"], "a talk show has no ways out or twists");
   assert.equal(D.segmentLine(BUILT_IN_BLOCKS.survivor.blocks.segments[2], BUILT_IN_BLOCKS.survivor.blocks), "Every episode · the cast votes · sends someone home");

@@ -195,7 +195,7 @@ export interface RulebookBlocks {
   watchFor?: { id: string; label: string; kind?: "signature" | "habit" | "line" }[];
   points?: Record<string, Points>;
   /** off: a couch's own copy doesn't count it (Make it ours). */
-  momentNotes?: Record<string, { reliability?: "reliable" | "usually" | "patchy"; answeredBy?: "research" | "league"; off?: boolean; tags?: MomentTag[]; short?: string }>;
+  momentNotes?: Record<string, { reliability?: "reliable" | "usually" | "patchy"; answeredBy?: "research" | "league"; off?: boolean; tags?: MomentTag[]; short?: string; /** Its points were chosen by a person: no pricing of ours moves them. */ fixed?: true }>;
   /** How research asks: the search hint's lines, and each question by the blocks' own key. */
   research?: { searchHint?: string[]; questions?: Record<string, RulebookQuestion>; checks?: Record<string, RulebookCheck> };
   leftOut?: string[];

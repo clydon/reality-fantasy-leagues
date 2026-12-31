@@ -15,6 +15,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, like the sources */
 const SurvivoR = require('./survivor-r.js');
 const Wikis = require('./wiki-survivor.js');
+const { scaledTable } = require('../formats/scale.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 const TABLES = ['castaways', 'castaway_details', 'boot_mapping', 'vote_history', 'challenge_results', 'advantage_movement', 'advantage_details', 'journeys', 'jury_votes', 'episodes'];
@@ -157,6 +158,7 @@ function shapeOf(s, pages = {}) {
     given: moves.some((m) => ['Gave', 'Received'].includes(m.event)),
     // Where whoever's voted out waits for a way back, and only where that's how the season is from its first weeks: one that springs it later on is a
     // surprise, and its rules say it from its own episode on (`sprung`, rulesLater).
+    version: (s.show || {}).version || null,
     waits: waitsAt(boot),
     sprung: sprungAt(s),
   };
@@ -283,13 +285,16 @@ const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
 /** Moments added to the show's rules over the years, each only where the season could have it. As Survivor 51's rulebook has them. */
 const ADDED = [
-  { id: 'mutinied', label: 'Mutinied to another tribe', counted: 'yesNo', answeredBy: 'research', reliability: 'reliable', points: { shared: 0, exclusive: 0 } },
+  { id: 'mutinied', label: 'Mutinied to another tribe', counted: 'yesNo', answeredBy: 'research', reliability: 'reliable', points: 0 },
   { id: 'playedShotInTheDark', label: 'Played a Shot in the Dark', during: { segment: 'tribalCouncil' }, counted: 'eachTime', answeredBy: 'research', reliability: 'reliable', points: -0.5, when: (h) => h.shotInTheDark },
   { id: 'shotInTheDarkSafe', label: 'Was safe with a Shot in the Dark', during: { segment: 'tribalCouncil' }, counted: 'yesNo', answeredBy: 'research', reliability: 'reliable', points: 1, when: (h) => h.shotInTheDark },
   { id: 'lostVote', label: 'Lost their vote', during: { segment: 'tribalCouncil' }, counted: 'yesNo', answeredBy: 'research', reliability: 'usually', points: -0.5, when: (h) => h.lostVotes || h.journeys },
   { id: 'gaveAwayAdvantage', label: 'Gave an idol or advantage to another player', counted: 'eachTime', answeredBy: 'research', reliability: 'usually', points: -0.5, when: (h) => h.idols },
   { id: 'searchedAnotherPlayersBag', label: "Searched another player's belongings", counted: 'eachTime', answeredBy: 'research', reliability: 'patchy', points: 0 },
 ];
+// (`points` are in steps: formats/scale.js.)
+
+const FINISH_ELSEWHERE = { finalist: { exclusive: 2, shared: 3 }, soleSurvivor: { exclusive: 1, shared: 3 }, finaleJuryVote: { exclusive: 0.5, shared: 1 }, finaleNoJuryVotes: { exclusive: -2, shared: -3 } };
 
 /**
  * The season's own rulebook: the show's (`base`, the built-in's blocks), with what wasn't so that season taken out or said as it was. It's read by
@@ -343,13 +348,19 @@ function rulesFor(shape, base) {
     b.twists.push({ id: 'wayBack', type: 'comeback', name: h.waits, summary: lost, who: 'peopleWhoLeft', how: 'winHeadToHead', place: h.waits });
     b.premise = `${b.premise} Being voted out isn't always the end: ${/edge/i.test(h.waits) ? `the ${h.waits}` : h.waits} is a way back in.`;
   }
-  const has = new Set(b.customMoments.map((m) => m.id));
+  // (The show's own have them all since Season 51: which of them this season could have, and where, is said here.)
+  const added = new Set(ADDED.map((m) => m.id));
   b.customMoments = [
-    ...b.customMoments.filter((m) => h.idols || m.id !== 'learnedOfAdvantage'),
-    ...ADDED.filter((m) => !has.has(m.id) && (!m.when || m.when(h))).map(({ points: _p, when: _w, ...m }) => m),
+    ...b.customMoments.filter((m) => !added.has(m.id) && (h.idols || m.id !== 'learnedOfAdvantage')),
+    ...ADDED.filter((m) => !m.when || m.when(h)).map(({ points: _p, when: _w, ...m }) => m),
   ];
-  b.points = { ...b.points };
-  for (const m of ADDED) if (b.customMoments.some((x) => x.id === m.id)) b.points[m.id] = m.points;
+  b.points = Object.fromEntries(Object.entries(b.points).filter(([id]) => !added.has(id)));
+  Object.assign(b.points, scaledTable(Object.fromEntries(ADDED.filter((m) => b.customMoments.some((x) => x.id === m.id)).map((m) => [m.id, m.points]))));
+  if (h.version && h.version !== 'US') {
+    // What finishing pays was chosen for Survivor alone; Australia's is what its other seasons have.
+    Object.assign(b.points, scaledTable(FINISH_ELSEWHERE));
+    for (const id of Object.keys(FINISH_ELSEWHERE)) delete b.momentNotes[id];
+  }
   // Words and prices for what isn't in it any more.
   const gone = (id) => (h.places === false && /^immunityChallenge(Second|Third|Place)/.test(id)) || (off.has('advantages') && /^advantages|^learnedOf/.test(id)) || (off.has('journeys') && /^journeys/.test(id)) || (off.has('exile') && /^exile/.test(id)) || (!b.segments.some((x) => x.id === 'fireMaking') && /fireMaking/i.test(id));
   for (const k of Object.keys(b.points)) if (gone(k)) delete b.points[k];

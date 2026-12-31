@@ -17,6 +17,8 @@
 //
 // A list gone over before is judged as it was before that (beforeOurs), so it ends the same whether an earlier pass ever got to it or not.
 //
+// One a person chose for good says so itself (momentNotes.fixed), and nothing here moves it.
+//
 // `steps`: the list, or the game, is from before 5.67 (points_scale 1, migration 0559): its numbers are in steps, and come out in points (formats/scale.js). One somebody chose is as many times
 // bigger as everything else, so it means what it did. What a play of an advantage pays changed at the same time (moment-worth.js CANCELS): one that cancelled votes and a play for nothing are
 // told from what the app had started them at, and somebody's own number for cancelling votes is what it's still worth when nobody was saved, and the least of what it is when somebody was.
@@ -31,7 +33,9 @@ const BY_KIND = new Date("2026-12-30T00:00:00Z");
 /** What the moments a vote by role makes started at before 2026-12-30's second pass: a game made with the whole table has them. */
 const STARTED_AT = { CaughtAt: 3, FooledAt: 1, TurnedAt: 0, Recruited: 3 };
 /** What a built-in's own event started at before 5.67, where that isn't what it does now in steps: a game made with the whole table has it. */
-const FORMATS_HAD = { idolPlayed: 1 };
+const FORMATS_HAD = { idolPlayed: 1, finalist: { exclusive: 2, shared: 3 }, soleSurvivor: { exclusive: 1, shared: 3 }, juryVote: { exclusive: 0.5, shared: 1 }, zeroJuryVotes: { exclusive: -2, shared: -3 } };
+/** Chosen by a person, for good (rulebook-schema.js momentNotes.fixed). */
+const isFixed = (blocks, id) => !!(isObj(blocks.momentNotes) && blocks.momentNotes[id] && blocks.momentNotes[id].fixed);
 /** Every how-often a built moment can have been counted at when it was priced: nobody kept what the counts were that day. */
 const OFTENS = [{ episodes: 100, times: 100 }, { episodes: 100, times: 40 }, { episodes: 100, times: 5 }];
 
@@ -112,6 +116,7 @@ async function beforeOurs(db, rulebook) {
   const known = (v) => JSON.stringify(v === undefined ? null : halves(v));
   // Back from today, one change at a time: ours is taken back, and somebody's own number is where it stops.
   for (const id of new Set([now, ...was].flatMap((p) => Object.keys(p)))) {
+    if (isFixed(rulebook.blocks, id)) continue;
     let v = now[id];
     for (let i = 0; i < rows.length; i++) {
       if (known(was[i][id]) === known(v)) continue;
@@ -195,11 +200,11 @@ function repriced(blocks, answers, counts, { steps = false } = {}) {
     return out;
   });
   const has = (id) => Object.prototype.hasOwnProperty.call(points, id);
-  const theirs = moments.filter((m) => has(m.id) && !were.some((w) => w.has(m.id) && w.get(m.id).some((v) => v !== undefined && same(v, points[m.id]))));
+  const theirs = moments.filter((m) => has(m.id) && !isFixed(blocks, m.id) && !were.some((w) => w.has(m.id) && w.get(m.id).some((v) => v !== undefined && same(v, points[m.id]))));
   // An answer that gave most of a list's numbers priced it; one whose numbers are mostly not in it didn't, whatever the list was made from: written by hand, whole.
   if (theirs.length > moments.filter((m) => has(m.id)).length / 2) return whole();
   const settled = Object.fromEntries(theirs.map((m) => [m.id, "used"]));
-  const chose = new Set(theirs.map((m) => m.id));
+  const chose = new Set([...theirs, ...moments.filter((m) => isFixed(blocks, m.id))].map((m) => m.id));
   const on = steps ? { ...blocks, points: inPoints(points, blocks, (id, v) => !chose.has(id) || same(started.get(id), v)) } : blocks;
   const review = reviewScores({ scores: Object.assign({}, ...now) }, on, { settled, counts });
   const next = { ...(on.points ?? {}) };

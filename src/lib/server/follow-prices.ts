@@ -9,7 +9,7 @@ import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueState } from "@/lib/game/types";
 import { researchItems } from "@db/episode-research.js";
 import { answersFor, beforeOurs, gameInPoints, gamesOwn, givenBy, momentCounts, repriced } from "@db/prices.js";
-import { getRulebook, leaguesUsing, saveChain, syncLeagueRulebook, type Rulebook } from "@db/rulebooks.js";
+import { ensureTemplate, getRulebook, leaguesUsing, saveChain, sourceFor, syncLeagueRulebook, type Rulebook } from "@db/rulebooks.js";
 import { seasonFormat } from "@db/season-rule-changes.js";
 import type { ChangeSpec } from "./change-log";
 import { pool, tx, withLeagueLock } from "./db";
@@ -190,6 +190,19 @@ interface Asked {
   drops: string[];
   was: RulebookBlocks["points"] | null;
   outright: boolean;
+  /** What a person chose for good, in points, put on it as it's put in points: { <moment id>: points } (momentNotes.fixed). */
+  sets: Record<string, number> | null;
+}
+
+/** A list with what a person chose for good on it: nothing that prices moments moves those from then on. */
+function chosenOn(blocks: RulebookBlocks, sets: Record<string, number> | null): RulebookBlocks {
+  const mine = Object.entries(sets ?? {}).filter(([id]) => momentsFor(blocks, { includeOff: true }).some((m) => m.id === id));
+  if (!mine.length) return blocks;
+  return {
+    ...blocks,
+    points: { ...blocks.points, ...Object.fromEntries(mine) },
+    momentNotes: { ...blocks.momentNotes, ...Object.fromEntries(mine.map(([id]) => [id, { ...blocks.momentNotes?.[id], fixed: true as const }])) },
+  };
 }
 
 async function followOne(p: Asked): Promise<string[]> {
@@ -207,16 +220,17 @@ async function followOne(p: Asked): Promise<string[]> {
     const drops = p.drops.filter((id) => momentsFor(before).some((m) => m.id === id));
     const first = history.blocks;
     const start: RulebookBlocks = drops.length ? { ...first, momentNotes: { ...first.momentNotes, ...Object.fromEntries(drops.map((id) => [id, { ...first.momentNotes?.[id], off: true }])) } } : first;
-    const blocks = repriced(start, await answersFor(pool, r), await momentCounts(pool, r.seasonId), { steps: true }).blocks;
+    const priced = repriced(start, await answersFor(pool, r), await momentCounts(pool, r.seasonId), { steps: true }).blocks;
+    const blocks = chosenOn(priced, p.sets);
     const says = (v: unknown) => (typeof v === "object" ? Object.values(v as object).join() : `${v},${v}`);
     const worth = (b: RulebookBlocks, was: boolean) => new Map(momentsFor(b, { asWas: was }).map((m) => [m.id, says(was ? scaled(m.defaultPoints) : m.defaultPoints)]));
     const [had, now] = [worth(before, true), worth(blocks, false)];
     const moved = [...now].filter(([id, v]) => had.has(id) && had.get(id) !== v).length;
-    const bits = [`everything's worth ${SCALE} times as much`, moved ? `${moved} ${moved === 1 ? "moment" : "moments"} priced again` : "", drops.length ? `${drops.length} switched off, the same as another` : ""].filter(Boolean);
+    const bits = [`everything's worth ${SCALE === 2 ? "twice" : `${SCALE} times`} as much`, moved ? `${moved} ${moved === 1 ? "moment" : "moments"} priced again` : "", drops.length ? `${drops.length} switched off, the same as another` : ""].filter(Boolean);
     r = await listInPoints(r, before, blocks, `What scores: ${bits.join(" · ")}`);
-    // (A couch's own copy is a list of its own here, put in points itself: only what isn't a number reaches it from the season's.)
-    const ops = r.ownerKind === "season" ? diffBlocks({ ...before, points: blocks.points }, blocks) : [];
-    if (ops.length) await reachCopies(r.id, { kind: "fix", ops, before: { ...before, points: blocks.points }, after: blocks }, null);
+    // (A couch's own copy is a list of its own here, put in points itself: only what isn't a number, or about one, reaches it from the season's.)
+    const ops = r.ownerKind === "season" ? diffBlocks({ ...before, points: priced.points }, priced) : [];
+    if (ops.length) await reachCopies(r.id, { kind: "fix", ops, before: { ...before, points: priced.points }, after: priced }, null);
     steps = { blocks: first, was: [p.was, before.points ?? {}, first.points ?? {}, ...history.gave] };
     then = { blocks, was: [blocks.points ?? {}, ...steps.was.map((t) => scaledTable(t ?? {}))] };
   }
@@ -233,7 +247,7 @@ async function followOne(p: Asked): Promise<string[]> {
   return failed;
 }
 
-/** The games on no list of rules still in steps, and what else is kept in them: formats, the games people saved, the ones made for a season. Each once. */
+/** The games on no list of rules still in steps, and what else is kept in them: formats, the library's copies of them and of the built-ins, the games people saved, the ones made for a season. Each once. */
 async function restInPoints(): Promise<string[]> {
   const failed: string[] = [];
   const { rows: games } = await pool.query<{ id: string }>(
@@ -259,6 +273,15 @@ async function restInPoints(): Promise<string[]> {
   const { rows: formats } = await pool.query<{ id: string; data: { events?: { id: string }[] } | null }>("SELECT id, data FROM show_formats WHERE points_scale = 1");
   for (const f of formats)
     await pool.query("UPDATE show_formats SET data = $2::jsonb, points_scale = $3 WHERE id = $1 AND points_scale = 1", [f.id, f.data ? JSON.stringify({ ...f.data, ...(f.data.events ? { events: scaledEvents(f.data.events) } : {}) }) : null, SCALE]);
+  // A starting point that mirrors its format or a built-in says what that says now: there's one default, whoever reads it.
+  const { rows: starts } = await pool.query<{ parent_id: string }>("SELECT parent_id FROM rulebooks WHERE points_scale = 1 AND owner_kind = 'library' AND compiled_source = 'legacy' AND parent_kind IN ('builtin', 'show_format') ORDER BY parent_id");
+  for (const { parent_id } of starts) {
+    try {
+      await ensureTemplate(pool, await sourceFor(pool, parent_id));
+    } catch (e) {
+      failed.push(`the starting point ${parent_id}: ${e instanceof Error ? e.message : e}`);
+    }
+  }
   const more = (spec: unknown) => (besideUnit(spec, false) > 1 ? payTimes(spec, SCALE) : spec);
   const { rows: ideas } = await pool.query<{ season_id: string; ideas: { spec?: unknown }[] | null }>("SELECT season_id, ideas FROM season_game_ideas WHERE points_scale = 1");
   for (const g of ideas) await pool.query("UPDATE season_game_ideas SET ideas = $2::jsonb, points_scale = $3 WHERE season_id = $1 AND points_scale = 1", [g.season_id, g.ideas ? JSON.stringify(g.ideas.map((i) => ({ ...i, spec: more(i.spec) }))) : null, SCALE]);
@@ -282,6 +305,7 @@ export async function followPrices(budgetMs = 60_000): Promise<{ done: number; f
   const t0 = Date.now();
   const { rows: any } = await pool.query(
     `SELECT 1 WHERE EXISTS (SELECT 1 FROM prices_to_follow WHERE NOT held) OR EXISTS (SELECT 1 FROM leagues WHERE points_scale = 1) OR EXISTS (SELECT 1 FROM show_formats WHERE points_scale = 1)
+        OR EXISTS (SELECT 1 FROM rulebooks WHERE points_scale = 1 AND owner_kind = 'library' AND compiled_source = 'legacy' AND parent_kind IN ('builtin', 'show_format'))
         OR EXISTS (SELECT 1 FROM season_game_ideas WHERE points_scale = 1) OR EXISTS (SELECT 1 FROM saved_games WHERE points_scale = 1)`
   );
   if (!any.length) return out;
@@ -291,7 +315,7 @@ export async function followPrices(budgetMs = 60_000): Promise<{ done: number; f
     if (!got[0].ok) return out;
     try {
       const { rows } = await pool.query<Asked>(
-        `SELECT p.rulebook_id, p.drops, p.was, p.outright FROM prices_to_follow p JOIN rulebooks r ON r.id = p.rulebook_id LEFT JOIN show_seasons ss ON ss.id = r.season_id LEFT JOIN shows s ON s.id = ss.show_id
+        `SELECT p.rulebook_id, p.drops, p.was, p.outright, p.sets FROM prices_to_follow p JOIN rulebooks r ON r.id = p.rulebook_id LEFT JOIN show_seasons ss ON ss.id = r.season_id LEFT JOIN shows s ON s.id = ss.show_id
           WHERE NOT p.held
           ORDER BY r.owner_kind = 'library', EXISTS (SELECT 1 FROM leagues l WHERE l.deleted_at IS NULL AND l.settings->>'showId' = s.slug AND l.settings->>'wikiSeason' = ss.season_number::text) DESC, p.asked_at, p.rulebook_id`
       );

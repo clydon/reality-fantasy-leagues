@@ -73,6 +73,13 @@ const events = [
   // Tracked (the mirror of voting with the majority) but worth nothing by default -- a league can
   // choose to punish being on the wrong side of a vote.
   { id: 'votedAgainstMajority', label: 'Voted against the majority', defaultPoints: 0 },
+  // Season 51's additions, every new season's since (the user, 2026-12-31), at what they came to there.
+  { id: 'playedShotInTheDark', label: 'Played a Shot in the Dark', defaultPoints: -0.5 },
+  { id: 'shotInTheDarkSafe', label: 'Was safe with a Shot in the Dark', defaultPoints: 1 },
+  { id: 'mutinied', label: 'Mutinied to another tribe', defaultPoints: 0 },
+  { id: 'lostVote', label: 'Lost their vote', defaultPoints: -0.5 },
+  { id: 'gaveAwayAdvantage', label: 'Gave an idol or advantage to another player', defaultPoints: -0.5 },
+  { id: 'searchedAnotherPlayersBag', label: "Searched another player's belongings", defaultPoints: 0 },
   // How they left, scored automatically from the elimination itself (impliedEvents) -- the most
   // reliable data there is, and in Active Roster only a fielded castaway's exit counts, which is the
   // point: read the game and bench whoever's going home. A medevac isn't their doing and can't be
@@ -84,16 +91,15 @@ const events = [
   // being voted out (-1 vs -3) -- reaching the final four is something -- but it's still a loss.
   { id: 'wonFireMaking', label: 'Won fire-making', defaultPoints: 2 },
   { id: 'lostFireMaking', label: 'Lost fire-making', defaultPoints: -1, implied: true },
-  // The finale, scored so how someone did at Final Tribal shows: every finalist (the winner too)
-  // gets the base, then a point per jury vote, then the winner a bonus on top. A 7-2-0 vote is
-  // 13 / 5 / 0 under shared defaults. The jury count rides on the elimination (ep.events[].juryVotes,
-  // from research's juryVotesReceived), so all of these follow from it alone.
-  { id: 'finalist', label: 'Reached Final Tribal Council', defaultPoints: { exclusive: 2, shared: 3 }, implied: true },
-  { id: 'juryVote', label: 'Each jury vote received', defaultPoints: { exclusive: 0.5, shared: 1 }, implied: true },
-  // The "goat": dragged to the end and given nothing by the jury. Cancels the finalist base by
-  // default, so fielding one at the finale is worth nothing rather than a reward.
-  { id: 'zeroJuryVotes', label: 'Finalist with no jury votes (goat)', defaultPoints: { exclusive: -2, shared: -3 }, implied: true },
-  { id: 'soleSurvivor', label: 'Sole Survivor (bonus)', defaultPoints: { exclusive: 1, shared: 3 }, implied: true }
+  // The finale, one rule for everybody (the user, 2026-12-31): 3 points for reaching the final, 3 more for
+  // winning, and a point for each jury vote, whoever gets it. A 7-2-0 vote is 13 / 5 / 3. Whoever held the
+  // winner is ahead without the finale deciding the season. The jury count rides on the elimination
+  // (ep.events[].juryVotes, from research's juryVotesReceived), so all of these follow from it alone.
+  { id: 'finalist', label: 'Reached Final Tribal Council', defaultPoints: 1.5, implied: true },
+  { id: 'juryVote', label: 'Each jury vote received', defaultPoints: 0.5, implied: true },
+  // The "goat": dragged to the end and given nothing by the jury. Counted, and no penalty: no votes is no points.
+  { id: 'zeroJuryVotes', label: 'Finalist with no jury votes (goat)', defaultPoints: 0, implied: true },
+  { id: 'soleSurvivor', label: 'Sole Survivor (bonus)', defaultPoints: 1.5, implied: true }
 ];
 
 // ---------- scoring rules (rules.js) ----------
@@ -147,6 +153,12 @@ const researchRules = [
   { when: yes('wonFireMaking'), award: 'wonFireMaking' },
   { when: yes('learnedOfAdvantage'), award: 'learnedOfAdvantage' },
   { when: yes('wentOnJourney'), award: 'wentOnJourney' },
+  { when: { answer: 'playedShotInTheDark', greaterThan: 0 }, award: 'playedShotInTheDark', per: 'playedShotInTheDark' },
+  { when: yes('shotInTheDarkSafe'), award: 'shotInTheDarkSafe' },
+  { when: yes('mutinied'), award: 'mutinied' },
+  { when: yes('lostVote'), award: 'lostVote' },
+  { when: { answer: 'gaveAwayAdvantage', greaterThan: 0 }, award: 'gaveAwayAdvantage', per: 'gaveAwayAdvantage' },
+  { when: { answer: 'searchedAnotherPlayersBag', greaterThan: 0 }, award: 'searchedAnotherPlayersBag', per: 'searchedAnotherPlayersBag' },
   // Exile is recorded as a fact (EpisodeLogic.addExiled), and wentToExile scores from that fact
   // (the implied rules below) rather than as an event of its own.
   { when: yes('exiled'), stage: 'exiled' },
@@ -289,6 +301,21 @@ const checklist = [
     description: "Were they sent away from their tribe by an Exile Island-style twist while staying in the game?",
   },
   {
+    key: 'playedShotInTheDark', type: 'integer', nullable: true,
+    description: "This episode, how many times did each person: played a Shot in the Dark at the Tribal Council? This person's number; 0 if none, null if unknown.",
+  },
+  { key: 'shotInTheDarkSafe', type: 'answer', description: 'Was safe with a Shot in the Dark, this episode: yes, no, or unknown.' },
+  { key: 'mutinied', type: 'answer', description: 'Mutinied to another tribe, this episode: yes, no, or unknown.' },
+  { key: 'lostVote', type: 'answer', description: 'Lost their vote, this episode: yes, no, or unknown.' },
+  {
+    key: 'gaveAwayAdvantage', type: 'integer', nullable: true,
+    description: "This episode, how many times did each person: gave an idol or advantage to another player? This person's number; 0 if none, null if unknown.",
+  },
+  {
+    key: 'searchedAnotherPlayersBag', type: 'integer', nullable: true,
+    description: "This episode, how many times did each person: searched another player's belongings? This person's number; 0 if none, null if unknown.",
+  },
+  {
     key: 'notableTwist', type: 'string', nullable: true,
     description:
       "Any other notable, checkable thing that happened to this person this episode, in one short " +
@@ -388,8 +415,14 @@ function researchEpisodeProblems(payload) {
 // Positive claims that need a source behind them.
 const researchClaims = [
   "leftTheGame", "wonIndividualImmunity", "wonIndividualReward", "foundAdvantage", "playedAdvantage", "satOutOfChallenge",
-  "chosenForReward", "wonFireMaking", "learnedOfAdvantage", "wentOnJourney",
+  "chosenForReward", "wonFireMaking", "learnedOfAdvantage", "wentOnJourney", "shotInTheDarkSafe", "mutinied", "lostVote",
 ];
+// The moments every new season has since Season 51: what each says of somebody, as a reviewer reads it.
+const SINCE_51 = {
+  playedShotInTheDark: 'played a Shot in the Dark', shotInTheDarkSafe: 'was safe with a Shot in the Dark', mutinied: 'mutinied to another tribe', lostVote: 'lost their vote',
+  gaveAwayAdvantage: 'gave an idol or advantage to another player', searchedAnotherPlayersBag: "searched another player's belongings",
+};
+const since51 = (c) => Object.entries(SINCE_51).flatMap(([k, says]) => (c[k] === "yes" ? [says] : typeof c[k] === "number" && c[k] > 0 ? [`${says}: ${c[k]}`] : []));
 
 // One person's answers as short phrases for a reviewer (Admin, the CLI), listing only what happened.
 function researchNotes(c) {
@@ -415,6 +448,7 @@ function researchNotes(c) {
   if (c.advantageUsedAgainstThem === "yes") notes.push("advantage used against them");
   if (c.wentOnJourney === "yes") notes.push("went on a journey");
   if (c.exiled === "yes") notes.push("exiled");
+  notes.push(...since51(c));
   if (c.notableTwist) notes.push(c.notableTwist);
   return notes;
 }
@@ -442,6 +476,7 @@ function researchSentences(c) {
   if (c.advantageUsedAgainstThem === "yes") notes.push("had an advantage used against them");
   if (c.wentOnJourney === "yes") notes.push("went on a journey");
   if (c.exiled === "yes") notes.push("was exiled");
+  notes.push(...since51(c));
   if (c.notableTwist) notes.push(c.notableTwist);
   return notes;
 }
@@ -463,10 +498,10 @@ const data = {
   // order a castaway's events read in Research and its episode tags: idols, then wins, then Tribal. Every event above
   // belongs to exactly one; anything left out would land in a trailing "Other".
   eventCategories: [
-    { id: 'advantages', label: 'Idols & Advantages', events: ['idolFound', 'idolPlayed', 'learnedOfAdvantage', 'advantageTargeted'] },
+    { id: 'advantages', label: 'Idols & Advantages', events: ['idolFound', 'idolPlayed', 'learnedOfAdvantage', 'gaveAwayAdvantage', 'advantageTargeted', 'searchedAnotherPlayersBag'] },
     { id: 'challenges', label: 'Challenges', events: ['individualImmunity', 'challengeRunnerUp', 'challengeThird', 'tribeImmunity', 'rewardWin', 'chosenForReward', 'satOut'] },
-    { id: 'tribal', label: 'Tribal Council', events: ['advantagesSavedFromVote', 'votesNegated', 'survivedVotes', 'votedWithMajority', 'zeroVotesSafe', 'votedAgainstMajority', 'votedOut'] },
-    { id: 'twists', label: 'Journeys & Exile', events: ['wentOnJourney', 'wentToExile'] },
+    { id: 'tribal', label: 'Tribal Council', events: ['advantagesSavedFromVote', 'votesNegated', 'survivedVotes', 'votedWithMajority', 'zeroVotesSafe', 'votedAgainstMajority', 'playedShotInTheDark', 'shotInTheDarkSafe', 'votedOut'] },
+    { id: 'twists', label: 'Journeys & Exile', events: ['wentOnJourney', 'lostVote', 'mutinied', 'wentToExile'] },
     { id: 'endgame', label: 'Endgame', events: ['finalist', 'juryVote', 'soleSurvivor', 'wonFireMaking', 'lostFireMaking', 'zeroJuryVotes'] },
     { id: 'leaving', label: 'Leaving the game', events: ['medevac', 'quit'] },
   ],

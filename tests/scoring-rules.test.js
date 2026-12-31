@@ -149,7 +149,7 @@ test("the shipped formats' rules are valid, and split between data and built-ins
   // The "how much fits" numbers in docs/PLAN-scoring-rules-as-data.md. A change here is a change to
   // how a format scores: update the plan's table with it.
   assert.deepEqual(counts, {
-    survivor: { research: { data: 16, builtIn: 2, builtIns: ["votesCancelled", "votedForLeaver"] }, implied: { data: 9, builtIn: 0, builtIns: [] } },
+    survivor: { research: { data: 22, builtIn: 2, builtIns: ["votesCancelled", "votedForLeaver"] }, implied: { data: 9, builtIn: 0, builtIns: [] } },
     traitors: { research: { data: 14, builtIn: 2, builtIns: ["voteByRole", "caseLeadByRole"] }, implied: { data: 9, builtIn: 1, builtIns: ["roleWonEpisode"] } },
     challenge: { research: { data: 4, builtIn: 0, builtIns: [] }, implied: { data: 6, builtIn: 0, builtIns: [] } },
     generic: { research: { data: 2, builtIn: 0, builtIns: [] }, implied: { data: 4, builtIn: 0, builtIns: [] } },

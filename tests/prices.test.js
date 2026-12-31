@@ -93,6 +93,30 @@ test("a number somebody chose stays, whatever its kind is worth", () => {
   assert.ok(again(single).moved.some((m) => m.id === "roundTableSurvivedVotes"));
 });
 
+test("a price a person chose for good (momentNotes.fixed) is moved by no answer and no pass, and moves nothing beside it", () => {
+  const b = JSON.parse(JSON.stringify(BUILT_IN_BLOCKS.survivor.blocks));
+  const finish = { finalist: 3, soleSurvivor: 3, finaleJuryVote: 1, finaleNoJuryVotes: 0 };
+  const reads = (x) => Object.fromEntries(Object.keys(finish).map((id) => [id, at(x, id)]));
+  assert.deepEqual(reads(b), finish, "3 for the final, 3 more for winning, a point a jury vote, nothing off for none");
+  const answer = { scores: Object.fromEntries(momentsFor(b).map((m) => [m.id, { rung: "edge", rarity: "oncePerSeason" }])) };
+  // A fresh answer about every moment, and the passes that go over a list: as often as they like.
+  const fresh = reviewScores(answer, b);
+  assert.deepEqual(reads(fresh.blocks), finish);
+  assert.ok(Object.keys(finish).every((id) => !fresh.rows.find((r) => r.id === id).changed));
+  assert.ok(!fresh.warnings.some((w) => Object.keys(finish).some((id) => String(w.at).includes(id))), "nor called left out");
+  const once = P.repriced(fresh.blocks, [JSON.stringify(answer)], {});
+  const twice = P.repriced(once.blocks, [JSON.stringify(answer)], {});
+  assert.deepEqual([reads(once.blocks), reads(twice.blocks)], [finish, finish]);
+  assert.deepEqual(twice.blocks, once.blocks);
+  // Take the mark off, and the same answer prices them as any show's.
+  const open = JSON.parse(JSON.stringify(b));
+  for (const id of Object.keys(finish)) delete open.momentNotes[id];
+  const theirs = reviewScores(answer, open);
+  assert.notDeepEqual(reads(theirs.blocks), finish);
+  const rest = (x) => Object.fromEntries(momentsFor(x).filter((m) => !(m.id in finish)).map((m) => [m.id, m.defaultPoints]));
+  assert.deepEqual(rest(fresh.blocks), rest(theirs.blocks), "every other moment's price is the same either way");
+});
+
 test("a list with numbers no answer gave is somebody's whole: the ones the app ships, and one mostly written by hand", () => {
   for (const f of ["survivor", "traitors", "challenge"]) {
     const { blocks } = BUILT_IN_BLOCKS[f];

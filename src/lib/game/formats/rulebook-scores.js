@@ -302,6 +302,9 @@ function chainsAsWere(b) {
   return out;
 }
 
+/** Whether a moment's points were chosen by a person, for good (rulebook-schema.js momentNotes.fixed). */
+const isFixed = (blocks, id) => !!(isObj(blocks.momentNotes) && isObj(blocks.momentNotes[id]) && blocks.momentNotes[id].fixed);
+
 /** Whether someone up to `mark` may see something that first concerns `firstEpisode`: no mark, or the whole season, sees everything. */
 function visibleAt(firstEpisode, mark) {
   if (!Number.isFinite(mark) || mark <= 0) return true;
@@ -391,8 +394,13 @@ function reviewScores(answer, blocks, { castNames = [], mark = null, episodeCoun
   for (const m of moments) {
     if (done[m.id]) continue;
     const now = pointsNow(m.defaultPoints);
-    const entry = scores[m.id];
+    // Chosen by a person (momentNotes.fixed): it stands, whatever's said of it. What brings it along is priced as if it had its own rung, so choosing it moves nothing else.
+    const entry = isFixed(b, m.id) ? null : scores[m.id];
     const same = { id: m.id, label: m.label, before: now, beforeWord: pointsWord(m.defaultPoints), after: now, afterShared: sharedNow(m.defaultPoints), rung: null, rarity: null, why: '', changed: false, drop: false };
+    if (entry === null) {
+      rows.push(same);
+      continue;
+    }
     if (entry === undefined) {
       warnings.push({ at: `scores.${m.id}`, message: `${m.label}: not scored, kept at ${pointsWord(m.defaultPoints)}` });
       rows.push(same);

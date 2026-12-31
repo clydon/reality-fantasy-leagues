@@ -30,11 +30,19 @@ UPDATE point_sets SET points_scale = 2, points = COALESCE((SELECT jsonb_object_a
 
 --   outright   its games scored by moments take the list's numbers whole, a table of their own let go. Said of one season: its people were shown what their game comes to on them, and said yes.
 ALTER TABLE prices_to_follow ADD COLUMN IF NOT EXISTS outright boolean NOT NULL DEFAULT false;
+--   sets       points a person chose for some of its moments, for good (rulebooks momentNotes.fixed): in points, whatever anything else would price them at.
+ALTER TABLE prices_to_follow ADD COLUMN IF NOT EXISTS sets jsonb;
 
 -- Every list still in steps: a season's, a couch's own copy, the library's. (One that mirrors a built-in's code follows the code.)
 INSERT INTO prices_to_follow (rulebook_id, held)
 SELECT id, false FROM rulebooks WHERE points_scale = 1 AND blocks IS NOT NULL AND compiled_source = 'blocks'
 ON CONFLICT (rulebook_id) DO UPDATE SET held = false;
+
+-- What finishing pays on Survivor, and on no other show (the user, 2026-12-31): 3 for reaching the final, 3 more for winning, a point a jury vote whoever gets it, and none for none. Its default,
+-- which the next season starts from, says the same (formats/survivor.js and its blocks).
+UPDATE prices_to_follow p SET sets = '{"finalist": 3, "soleSurvivor": 3, "finaleJuryVote": 1, "finaleNoJuryVotes": 0}'
+  FROM rulebooks r JOIN show_seasons ss ON ss.id = r.season_id JOIN shows s ON s.id = ss.show_id
+ WHERE r.id = p.rulebook_id AND r.owner_kind = 'season' AND r.points_scale = 1 AND s.slug = 'survivor';
 
 UPDATE prices_to_follow p SET outright = true
   FROM rulebooks r JOIN show_seasons ss ON ss.id = r.season_id JOIN shows s ON s.id = ss.show_id
