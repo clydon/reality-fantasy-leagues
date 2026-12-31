@@ -110,11 +110,11 @@ module.exports = {
       { id: 'satOut', label: 'Sat out a challenge', question: 'This episode, who sat out a challenge?', during: { segment: 'immunityChallenge' }, counted: 'yesNo', answeredBy: 'research', reliability: 'usually' },
       { id: 'learnedOfAdvantage', label: 'Learned of an idol or advantage privately', during: { twist: 'advantages' }, counted: 'yesNo', answeredBy: 'research', reliability: 'patchy' },
       { id: 'mutinied', label: 'Mutinied to another tribe', during: { twist: 'journeys' }, counted: 'yesNo', answeredBy: 'research', reliability: 'reliable' },
-      { id: 'playedShotInTheDark', label: 'Played a Shot in the Dark', during: { segment: 'tribalCouncil' }, counted: 'eachTime', answeredBy: 'research', reliability: 'reliable' },
-      { id: 'shotInTheDarkSafe', label: 'Was safe with a Shot in the Dark', during: { segment: 'tribalCouncil' }, counted: 'yesNo', answeredBy: 'research', reliability: 'reliable' },
+      { id: 'playedShotInTheDark', label: 'Played a Shot in the Dark', short: 'Shot in the Dark', during: { segment: 'tribalCouncil' }, counted: 'eachTime', answeredBy: 'research', reliability: 'reliable' },
+      { id: 'shotInTheDarkSafe', label: 'Was safe with a Shot in the Dark', short: 'Shot in the Dark worked', during: { segment: 'tribalCouncil' }, counted: 'yesNo', answeredBy: 'research', reliability: 'reliable' },
       { id: 'lostVote', label: 'Lost their vote', during: { twist: 'journeys' }, counted: 'yesNo', answeredBy: 'research', reliability: 'usually' },
-      { id: 'gaveAwayAdvantage', label: 'Gave an idol or advantage to another player', counted: 'eachTime', answeredBy: 'research', reliability: 'usually' },
-      { id: 'searchedAnotherPlayersBag', label: "Searched another player's belongings", counted: 'eachTime', answeredBy: 'research', reliability: 'patchy' },
+      { id: 'gaveAwayAdvantage', label: 'Gave an idol or advantage to another player', short: 'Gave away an idol', counted: 'eachTime', answeredBy: 'research', reliability: 'usually' },
+      { id: 'searchedAnotherPlayersBag', label: "Searched another player's belongings", short: 'Searched a bag', counted: 'eachTime', answeredBy: 'research', reliability: 'patchy' },
     ],
     // The format's own points where they differ from the templates' suggestions.
     points: scaledTable({

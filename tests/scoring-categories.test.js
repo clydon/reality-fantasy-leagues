@@ -129,22 +129,21 @@ test("Survivor scores how someone leaves: voted out and quitting cost, a medevac
   assert.equal(total(exitLeague("survivor", "Quit")), -10);
   assert.equal(total(exitLeague("survivor", "Medically Evacuated")), 0);
   assert.equal(total(exitLeague("survivor", "Lost Fire-Making")), -2, "less than being voted out, but a loss");
-  // Final Tribal with the jury count not yet known: just the finalist base (shared: 3), and the
-  // winner the base plus the bonus (3 + 3).
-  assert.equal(total(exitLeague("survivor", "Lost Final Tribal (Jury Vote)")), 6);
-  assert.equal(total(exitLeague("survivor", "Sole Survivor")), 12);
+  // Final Tribal with the jury count not yet known: 3 for reaching it, and the winner 3 more.
+  assert.equal(total(exitLeague("survivor", "Lost Final Tribal (Jury Vote)")), 3);
+  assert.equal(total(exitLeague("survivor", "Sole Survivor")), 6);
 });
 
-test("Final Tribal scores the jury: base + a point per vote, winner's bonus on top, a goat nets 0", () => {
+test("Final Tribal scores the jury: base + a point per vote, winner's bonus on top, and no votes costs nothing", () => {
   const at = (method, juryVotes) => {
     const s = exitLeague("survivor", method);
     s.episodes[0].events[0].juryVotes = juryVotes;
     return total(s);
   };
-  // A 7-2-0 vote under shared defaults: 13 / 5 / 0.
-  assert.equal(at("Sole Survivor", 7), 26);
-  assert.equal(at("Lost Final Tribal (Jury Vote)", 2), 10);
-  assert.equal(at("Lost Final Tribal (Jury Vote)", 0), 0);
+  // A 7-2-0 vote: 13 / 5 / 3, the winner's votes counting as anybody's do.
+  assert.equal(at("Sole Survivor", 7), 13);
+  assert.equal(at("Lost Final Tribal (Jury Vote)", 2), 5);
+  assert.equal(at("Lost Final Tribal (Jury Vote)", 0), 3);
   // Each vote is its own event, with its own id.
   const s = exitLeague("survivor", "Sole Survivor");
   s.episodes[0].events[0].juryVotes = 3;
