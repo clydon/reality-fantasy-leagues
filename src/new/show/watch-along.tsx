@@ -129,7 +129,7 @@ import { fullLines } from "@/lib/game/bingo";
 import { openBingo } from "./bingo";
 import { DoorCount, DoorFaces, GameChips, MomentCard, TonightPanel, useChipChanges, YoursPanel, YoursRow, type ShelfDoor, type YourCall } from "./watch-overview";
 import { castCount, CastPanel, momentsOf } from "./live-cast-card";
-import { callLine, FoldMark, gameMark } from "../ui/fold";
+import { callLine } from "../ui/fold";
 import { carriedOn, carryingOn, endWatching, reopened, writeWatching } from "./watch-return";
 import { useGameDrill } from "./game-sheets";
 import { catchingUpOn, lockedInEpisode, useLockIn, windowEpisode } from "./strip-night";
@@ -2588,7 +2588,6 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
           show={show}
           episode={n}
           info={info}
-          games={games}
           polls={nightAsks.end}
           how={nightAsks.how}
           onBack={close}
@@ -3159,7 +3158,7 @@ function TogetherStart({ show, episode: n, night, tg, me, onStart, onClose }: { 
 
 // ---------- the end ----------
 
-function EndPanel({ show, episode: n, info, games, polls, how, onBack, onKeepWatching }: { show: ShowData; episode: number; info: WatchRead | null; games: LiveGames | null; /** What's left to ask of the night, and what it came to (night-polls.tsx). */ polls: React.ReactNode; /** One of them asks how it was. */ how: boolean; onBack: () => void; onKeepWatching: () => void }) {
+function EndPanel({ show, episode: n, info, polls, how, onBack, onKeepWatching }: { show: ShowData; episode: number; info: WatchRead | null; /** What's left to ask of the night, and what it came to (night-polls.tsx). */ polls: React.ReactNode; /** One of them asks how it was. */ how: boolean; onBack: () => void; onKeepWatching: () => void }) {
   const header = show.header!;
   const couchId = show.couch?.id ?? null;
   const art = header.show.backdropUrl || header.show.artUrl;
@@ -3193,34 +3192,6 @@ function EndPanel({ show, episode: n, info, games, polls, how, onBack, onKeepWat
       setBusy(false);
     }
   };
-  const ord = (k: number) => (k % 100 >= 11 && k % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][k % 10] ?? "th");
-  // Each game's night (Round 2k): what tonight did, and where you stand, a draft until research's results. Each by its own name.
-  const nights = (games?.games ?? [])
-    .map((g) => {
-      const me = g.rows.find((r) => r.you);
-      const pic = g.picture;
-      if (!me) return null;
-      const mark = gameMark(g.leagueId, g.name);
-      if (pic?.kind === "picks" && pic.scored) {
-        const t = pic.picks.find((x) => x.playerId === me.playerId)?.total ?? 0;
-        return { id: g.leagueId, mark, name: g.name, line: `${t > 0 ? "+" : ""}${t} tonight`, big: `${me.place}${ord(me.place)}`, small: `of ${g.rows.length}` };
-      }
-      if (pic?.kind === "picks") {
-        const mine = pic.picks.find((x) => x.playerId === me.playerId);
-        const line = mine?.castaway ? `${called(mine.castaway)} ${mine.out ? "went home" : "survived"}` : "No pick tonight";
-        return { id: g.leagueId, mark, name: g.name, line, big: String(mine?.out ? 0 : (mine?.streak ?? 0)), small: "in a row" };
-      }
-      if (pic?.kind === "lineup") {
-        const t = pic.players.find((x) => x.playerId === me.playerId)?.total ?? 0;
-        return { id: g.leagueId, mark, name: g.name, line: `${t > 0 ? "+" : ""}${t} tonight`, big: `${me.place}${ord(me.place)}`, small: `of ${g.rows.length}` };
-      }
-      if (pic?.kind === "team") {
-        const mine = pic.players.find((x) => x.playerId === me.playerId);
-        return { id: g.leagueId, mark, name: g.name, line: `${mine?.in ?? 0} still in · ${me.total} points`, big: `${me.place}${ord(me.place)}`, small: `of ${g.rows.length}` };
-      }
-      return { id: g.leagueId, mark, name: g.name, line: `${me.total} ${g.measure}`, big: `${me.place}${ord(me.place)}`, small: `of ${g.rows.length}` };
-    })
-    .filter((x): x is NonNullable<typeof x> => !!x);
   return (
     <div data-watch-end className="dark absolute inset-0 z-[3] flex flex-col overflow-y-auto overscroll-contain bg-background text-foreground" style={{ paddingBottom: "calc(16px + env(safe-area-inset-bottom, 0px))" }}>
       <div className="relative flex min-h-[200px] flex-none flex-col justify-end">
@@ -3229,51 +3200,23 @@ function EndPanel({ show, episode: n, info, games, polls, how, onBack, onKeepWat
           <p className="type-kicker truncate ">
             {kickerOf(header.show.name, header)} · Episode {n}
           </p>
-          <h3 className="type-caption mt-1 text-[44px] font-black italic leading-[0.86] [word-spacing:0.14em]">{nights.length ? "Your night so far" : how ? `Episode ${n}` : `How was Episode ${n}?`}</h3>
+          <h3 className="type-caption mt-1 text-[44px] font-black italic leading-[0.86] text-balance [word-spacing:0.14em]">{how ? `Episode ${n}` : `How was Episode ${n}?`}</h3>
         </hgroup>
       </div>
       <div className="px-4 pt-4">
-        {nights.length > 0 && (
-          <ul className="divide-y divide-border rounded-[4px] bg-card">
-            {nights.map((x) => (
-              <li key={x.id} data-night={x.name} className="flex min-h-[64px] items-center gap-3 py-2.5 pl-3 pr-3.5">
-                <FoldMark color={x.mark.color}>{x.mark.letters}</FoldMark>
-                <span className="min-w-0 flex-1">
-                  <b className="block truncate text-row font-semibold">{x.name}</b>
-                  <span className="block truncate text-body-small text-muted-foreground">{x.line}</span>
-                </span>
-                {/* Your place in the ink: yours is white, and yellow is only the move (Prime Time). */}
-                <span className="flex flex-none items-baseline gap-1.5">
-                  <b className="type-num text-[30px] leading-none">{x.big}</b>
-                  <span className="text-detail text-muted-foreground">{x.small}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-        {nights.length > 0 && (
-          <p className="mt-3 flex">
-            <span data-watch-draft className="tag-cut inline-flex h-7 items-center bg-quiet-tag pl-2.5 pr-[22px] text-[12px] font-bold uppercase tracking-[0.06em] text-quiet-tag-foreground">
-              {/* (Its results in already, at your own pace or a day later: the reveal under this has them.) */}
-              {paced || toReveal ? "Before its results" : "Not final yet · noon tomorrow"}
-            </span>
-          </p>
-        )}
-        {!nights.length && (
-          <p data-watch-end-line className="text-row leading-normal text-muted-foreground">
-            {paced
-              ? "See who went home, then how your games did."
-              : waiting
-                ? "Your scores come with the results. Reveal them on Tonight once they're in."
-                : toReveal
-                  ? "Results are in. Reveal your scores, then react with a GIF."
-                  : seen
-                    ? show.solo || !show.following || show.watchingPrivately
-                      ? `Any GIF you like: ${gifGoes(show)}.`
-                      : "Any GIF you like, then see the couch's."
-                    : `Any GIF you like. It marks Episode ${n} watched.`}
-          </p>
-        )}
+        <p data-watch-end-line className="text-row leading-normal text-muted-foreground">
+          {paced
+            ? "The results next, then how your games did."
+            : waiting
+              ? "Your scores come with the results. Reveal them on Tonight once they're in."
+              : toReveal
+                ? "Results are in. Reveal your scores, then react with a GIF."
+                : seen
+                  ? show.solo || !show.following || show.watchingPrivately
+                    ? `Any GIF you like: ${gifGoes(show)}.`
+                    : "Any GIF you like, then see the couch's."
+                  : `Any GIF you like. It marks Episode ${n} watched.`}
+        </p>
         {polls}
       </div>
       {/* Held at the foot: ten games' lines pushed the reveal off the phone. */}
