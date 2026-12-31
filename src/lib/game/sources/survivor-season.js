@@ -285,16 +285,21 @@ const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
 /** Moments added to the show's rules over the years, each only where the season could have it. As Survivor 51's rulebook has them. */
 const ADDED = [
-  { id: 'mutinied', label: 'Mutinied to another tribe', counted: 'yesNo', answeredBy: 'research', reliability: 'reliable', points: 0 },
-  { id: 'playedShotInTheDark', label: 'Played a Shot in the Dark', during: { segment: 'tribalCouncil' }, counted: 'eachTime', answeredBy: 'research', reliability: 'reliable', points: -0.5, when: (h) => h.shotInTheDark },
-  { id: 'shotInTheDarkSafe', label: 'Was safe with a Shot in the Dark', during: { segment: 'tribalCouncil' }, counted: 'yesNo', answeredBy: 'research', reliability: 'reliable', points: 1, when: (h) => h.shotInTheDark },
-  { id: 'lostVote', label: 'Lost their vote', during: { segment: 'tribalCouncil' }, counted: 'yesNo', answeredBy: 'research', reliability: 'usually', points: -0.5, when: (h) => h.lostVotes || h.journeys },
-  { id: 'gaveAwayAdvantage', label: 'Gave an idol or advantage to another player', counted: 'eachTime', answeredBy: 'research', reliability: 'usually', points: -0.5, when: (h) => h.idols },
-  { id: 'searchedAnotherPlayersBag', label: "Searched another player's belongings", counted: 'eachTime', answeredBy: 'research', reliability: 'patchy', points: 0 },
+  { id: 'mutinied', label: 'Mutinied to another tribe', counted: 'yesNo', answeredBy: 'research', reliability: 'reliable' },
+  { id: 'playedShotInTheDark', label: 'Played a Shot in the Dark', during: { segment: 'tribalCouncil' }, counted: 'eachTime', answeredBy: 'research', reliability: 'reliable', when: (h) => h.shotInTheDark },
+  { id: 'shotInTheDarkSafe', label: 'Was safe with a Shot in the Dark', during: { segment: 'tribalCouncil' }, counted: 'yesNo', answeredBy: 'research', reliability: 'reliable', when: (h) => h.shotInTheDark },
+  { id: 'lostVote', label: 'Lost their vote', during: { segment: 'tribalCouncil' }, counted: 'yesNo', answeredBy: 'research', reliability: 'usually', when: (h) => h.lostVotes || h.journeys },
+  { id: 'gaveAwayAdvantage', label: 'Gave an idol or advantage to another player', counted: 'eachTime', answeredBy: 'research', reliability: 'usually', when: (h) => h.idols },
+  { id: 'searchedAnotherPlayersBag', label: "Searched another player's belongings", counted: 'eachTime', answeredBy: 'research', reliability: 'patchy' },
 ];
-// (`points` are in steps: formats/scale.js.)
 
-const FINISH_ELSEWHERE = { finalist: { exclusive: 2, shared: 3 }, soleSurvivor: { exclusive: 1, shared: 3 }, finaleJuryVote: { exclusive: 0.5, shared: 1 }, finaleNoJuryVotes: { exclusive: -2, shared: -3 } };
+/** Australia's, in steps (formats/scale.js): Survivor's numbers were chosen for Survivor alone, and Australia's seasons are priced as they were. */
+const ELSEWHERE = {
+  rewardChallengeWon: { exclusive: 1, shared: 1.5 }, chosenForReward: 0.5, immunityChallengeWon: { exclusive: 3, shared: 4 }, immunityChallengeSecond: { exclusive: 1.5, shared: 2 }, immunityChallengeThird: 1, satOut: -0.5,
+  tribalCouncilZeroVotes: { exclusive: 0.5, shared: 1 }, tribalCouncilSurvivedVotes: 1.5, tribalCouncilVotedWithMajority: { exclusive: 0.5, shared: 1 }, advantagesUsedAgainst: -0.5, exileWent: 0, lostFireMaking: -1, quit: -5,
+  medicallyEvacuated: 0, mutinied: 0, playedShotInTheDark: -0.5, shotInTheDarkSafe: 1, lostVote: -0.5, gaveAwayAdvantage: -0.5, searchedAnotherPlayersBag: 0,
+  finalist: { exclusive: 2, shared: 3 }, soleSurvivor: { exclusive: 1, shared: 3 }, finaleJuryVote: { exclusive: 0.5, shared: 1 }, finaleNoJuryVotes: { exclusive: -2, shared: -3 },
+};
 
 /**
  * The season's own rulebook: the show's (`base`, the built-in's blocks), with what wasn't so that season taken out or said as it was. It's read by
@@ -352,17 +357,14 @@ function rulesFor(shape, base) {
   const added = new Set(ADDED.map((m) => m.id));
   b.customMoments = [
     ...b.customMoments.filter((m) => !added.has(m.id) && (h.idols || m.id !== 'learnedOfAdvantage')),
-    ...ADDED.filter((m) => !m.when || m.when(h)).map(({ points: _p, when: _w, ...m }) => m),
+    ...ADDED.filter((m) => !m.when || m.when(h)).map(({ when: _w, ...m }) => m),
   ];
-  b.points = Object.fromEntries(Object.entries(b.points).filter(([id]) => !added.has(id)));
-  Object.assign(b.points, scaledTable(Object.fromEntries(ADDED.filter((m) => b.customMoments.some((x) => x.id === m.id)).map((m) => [m.id, m.points]))));
   if (h.version && h.version !== 'US') {
-    // What finishing pays was chosen for Survivor alone; Australia's is what its other seasons have.
-    Object.assign(b.points, scaledTable(FINISH_ELSEWHERE));
-    for (const id of Object.keys(FINISH_ELSEWHERE)) delete b.momentNotes[id];
+    b.points = scaledTable(ELSEWHERE);
+    b.momentNotes = Object.fromEntries(Object.entries(b.momentNotes).map(([id, { fixed: _f, ...note }]) => [id, note]).filter(([, note]) => Object.keys(note).length));
   }
   // Words and prices for what isn't in it any more.
-  const gone = (id) => (h.places === false && /^immunityChallenge(Second|Third|Place)/.test(id)) || (off.has('advantages') && /^advantages|^learnedOf/.test(id)) || (off.has('journeys') && /^journeys/.test(id)) || (off.has('exile') && /^exile/.test(id)) || (!b.segments.some((x) => x.id === 'fireMaking') && /fireMaking/i.test(id));
+  const gone = (id) => (added.has(id) && !b.customMoments.some((m) => m.id === id)) || (h.places === false && /^immunityChallenge(Second|Third|Place)/.test(id)) || (off.has('advantages') && /^advantages|^learnedOf/.test(id)) || (off.has('journeys') && /^journeys/.test(id)) || (off.has('exile') && /^exile/.test(id)) || (!b.segments.some((x) => x.id === 'fireMaking') && /fireMaking/i.test(id));
   for (const k of Object.keys(b.points)) if (gone(k)) delete b.points[k];
   for (const k of Object.keys(b.momentNotes || {})) if (gone(k)) delete b.momentNotes[k];
   for (const part of ['questions', 'checks', 'notes', 'sentences']) for (const k of Object.keys((b.research || {})[part] || {})) if (gone(k)) delete b.research[part][k];

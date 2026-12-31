@@ -21,6 +21,7 @@ const Live = require('../live-db.cjs');
 const Players = require('./players.cjs');
 const { walk, draftOpenAtStart, draftOpenLater, teamsOf, isBlind } = require('./season.cjs');
 const S = require(path.join(path.resolve(__dirname, '..', '..', '..'), 'src/lib/game/state-logic.js'));
+const { besideUnit } = require(path.join(path.resolve(__dirname, '..', '..', '..'), 'src/lib/game/game-spec/beside.js'));
 const { typical } = require('./preview.cjs');
 
 const PALETTE = ['#8db85e', '#e86f9a', '#5089c9', '#a76bb0', '#f2804b', '#cfc8bb'];
@@ -172,13 +173,13 @@ async function make(o) {
   lap('the finale');
 
   s.dispose();
-  const v0 = (() => { const t = R.open(o.input); try { return t.project(top.id, viewer).game; } finally { t.dispose(); } })();
+  const v0 = (() => { const t = R.open(o.input); try { return { ...t.project(top.id, viewer).game, step: besideUnit(S.gameOf(t.snapshot().games[top.id].state), false) }; } finally { t.dispose(); } })();
   const preview = {
     schemaVersion: 1,
     live: true,
     madeAt: new Date().toISOString(),
     source: 'tools/gameplay-bench/preview/live.cjs: the explorer runtime on the live tier, each moment a copy of the game, its screens the real app live; every result after the viewer’s mark made up',
-    game: { id: top.id, name: top.name || v0.name, short: v0.short, rules: v0.rules, stages: stages.map((g) => ({ id: g.id, name: g.name || g.id })) },
+    game: { id: top.id, name: top.name || v0.name, short: v0.short, step: v0.step, rules: v0.rules, stages: stages.map((g) => ({ id: g.id, name: g.name || g.id })) },
     viewer,
     people: doc.world.people.map((x, i) => ({ id: x.id, name: x.name, colour: PALETTE[i % PALETTE.length] })),
     first,

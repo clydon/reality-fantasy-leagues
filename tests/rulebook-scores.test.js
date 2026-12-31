@@ -12,7 +12,7 @@ const { BUILT_IN_BLOCKS } = require("../src/lib/game/formats/blocks/index.js");
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const challenge = () => clone(BUILT_IN_BLOCKS.challenge.blocks);
 const survivor = () => clone(BUILT_IN_BLOCKS.survivor.blocks);
-/** A show built as Survivor is, with nobody's own choice of what finishing pays (Survivor's own is prices.test.js's): the pricing's to say, as on any other. */
+/** A show built as Survivor is, with nobody's own choice of what anything's worth (Survivor's own is prices.test.js's): the pricing's to say, as on any other. */
 const likeIt = () => {
   const b = survivor();
   for (const n of Object.values(b.momentNotes)) delete n.fixed;
@@ -123,7 +123,7 @@ test("the review takes each rung's points plus rarity on a positive one, keeps w
 });
 
 test("a one-off twist scores 0 whatever its rung, in both halves; a set point like the final keeps its bonus (the user, 2026-11-20)", () => {
-  const blocks = survivor();
+  const blocks = likeIt();
   const [first, second] = momentsFor(blocks).filter((m) => m.custom).map((m) => m.id);
   const answer = wrap({ schema: 1, scores: { ...allOn(blocks, "edge"), [first]: { rung: "earned", rarity: "oneOff", why: "a mutiny offer" }, [second]: { rung: "bigPlay", rarity: "onceOrTwice" } }, add: [{ id: "flippedCoin", label: "Won a coin flip", rung: "wonAlone", rarity: "oneOff", why: "a one-time twist", known: "thisSeason", counted: "yesNo" }] });
   const r = S.reviewScores(S.parseScoresAnswer(answer), blocks);
@@ -354,7 +354,7 @@ test("how rare a moment is comes from the results where there are enough, and a 
   assert.deepEqual([of(1, 7), of(0, 12)], [null, null], "too few episodes, or never yet: nothing to go by");
   assert.deepEqual([of(1, 8), of(2, 12), of(3, 12), of(5, 12), of(6, 12), of(12, 12)], ["onceOrTwice", "onceOrTwice", "someEpisodes", "someEpisodes", "mostEpisodes", "mostEpisodes"]);
   assert.equal(rarityCounted(null, "x"), null);
-  const blocks = survivor();
+  const blocks = likeIt();
   const scores = { chosenForReward: { rung: "earned", rarity: "onceOrTwice" }, satOut: { rung: "earned", rarity: "oneOff" } };
   const counts = { advantagesGot: { episodes: 13, times: 9 }, chosenForReward: { episodes: 13, times: 10 }, satOut: { episodes: 13, times: 10 } };
   const at = (r, id) => r.rows.find((x) => x.id === id);

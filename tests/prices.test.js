@@ -2,6 +2,8 @@
 // list again changes nothing. Made-up lists and answers. Run with `npm test`.
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const P = require("../db/prices.js");
 const { reviewScores } = require("../src/lib/game/formats/rulebook-scores.js");
 const { momentsFor } = require("../src/lib/game/formats/rulebook-moments.js");
@@ -91,6 +93,18 @@ test("a number somebody chose stays, whatever its kind is worth", () => {
   const single = pricedThen();
   single.points.roundTableSurvivedVotes = 2.5;
   assert.ok(again(single).moved.some((m) => m.id === "roundTableSurvivedVotes"));
+});
+
+test("Survivor worked out by hand: its code, its blocks and the migration that puts them on every season say the same, one number each, all of them chosen", () => {
+  const b = BUILT_IN_BLOCKS.survivor;
+  const sql = fs.readFileSync(path.join(__dirname, "../db/migrations/0560_survivor_worked_out.sql"), "utf8");
+  const sets = JSON.parse(/'(\{[^']+\})'::jsonb/.exec(sql)[1]);
+  assert.deepEqual(sets, b.blocks.points);
+  const moments = momentsFor(b.blocks);
+  assert.deepEqual(moments.map((m) => m.id).sort(), Object.keys(sets).sort(), "every moment it has");
+  assert.ok(moments.every((m) => typeof m.defaultPoints === "number" && b.blocks.momentNotes[m.id].fixed));
+  const events = new Map(FORMATS.survivor.events.map((e) => [e.id, e.defaultPoints]));
+  for (const m of moments) assert.equal(events.get(b.aliases.events[m.id] ?? m.id), m.defaultPoints, m.id);
 });
 
 test("a price a person chose for good (momentNotes.fixed) is moved by no answer and no pass, and moves nothing beside it", () => {
