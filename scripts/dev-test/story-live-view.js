@@ -930,7 +930,7 @@ let subWas = null;
     const clockOf = async () => Number(await pg.locator("[data-watch-clock]").getAttribute("data-watch-clock"));
     const before = await clockOf();
     await pg.locator('[data-watch-nudge="time"]').first().click();
-    await sheet().locator("[data-watch-back]").click();
+    await sheet().locator("[data-watch-back='10']").click();
     await pg.waitForTimeout(400);
     check((await clockOf()) === before - 10, `-10s from the clock sheet (${before} to ${await clockOf()})`);
     await sheet().locator('[data-watch-nudge="end"]').click();

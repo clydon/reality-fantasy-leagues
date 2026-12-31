@@ -3416,16 +3416,22 @@ function SetTimeSheet({ open, at, mode, together, paused, ads, onOpenChange, onS
           Set
         </Btn>
       </form>
-      <p className="mt-2 text-detail text-muted-foreground">Minutes and seconds, like 23:10. Moving the clock back is fine: what you&rsquo;ve passed shows again.</p>
-      <div className={`mt-3 grid gap-2 ${mode === "live" && !together ? "grid-cols-3" : "grid-cols-2"}`}>
-        <button type="button" data-watch-back onClick={() => onNudge(-10_000)} className="nd-press h-12 rounded-[4px] bg-secondary text-sm font-bold">
-          −10s
+      <p className="mt-2 text-detail text-muted-foreground">Minutes and seconds, like 23:10. Going back is fine: anything from after that time is hidden again till you get there.</p>
+      <div className="mt-3 grid grid-cols-4 gap-2">
+        <button type="button" data-watch-back="60" onClick={() => onNudge(-60_000)} className="nd-press h-12 rounded-[4px] bg-secondary text-sm font-bold">
+          −1 min
+        </button>
+        <button type="button" data-watch-back="10" onClick={() => onNudge(-10_000)} className="nd-press h-12 rounded-[4px] bg-secondary text-sm font-bold">
+          −10 sec
         </button>
         <button type="button" data-watch-nudge="fwd" onClick={() => onNudge(10_000)} className="nd-press h-12 rounded-[4px] bg-secondary text-sm font-bold">
-          +10s
+          +10 sec
+        </button>
+        <button type="button" data-watch-nudge="on" onClick={() => onNudge(60_000)} className="nd-press h-12 rounded-[4px] bg-secondary text-sm font-bold">
+          +1 min
         </button>
         {mode === "live" && !together && (
-          <button type="button" data-watch-pause onClick={onPause} className="nd-press h-12 rounded-[4px] bg-secondary text-sm font-bold">
+          <button type="button" data-watch-pause onClick={onPause} className="nd-press col-span-4 h-12 rounded-[4px] bg-secondary text-sm font-bold">
             {paused ? "Resume" : "Pause"}
           </button>
         )}
