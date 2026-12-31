@@ -178,12 +178,12 @@ variables and loops becomes a programming language with a worse editor.
      None is show-specific. Each takes its fields, exit method, roles and events as params, and
      "has the role" / "doesn't" are themselves research conditions. Each has a `describe` text for the
      editor's fixed node.
-   - **How much fits.** 64 of 69 rules (93%) are plain data. `tests/scoring-rules.test.js` pins these
+   - **How much fits.** 70 of 75 rules (93%) are plain data. `tests/scoring-rules.test.js` pins these
      numbers.
 
      | Format | Research rules | Implied rules | Plain data | Built-ins used |
      |---|---|---|---|---|
-     | Survivor | 18 (16 data + 2) | 9 (all data) | 25 of 27 | `votesCancelled` (since 2026-12-31: what a play did), `votedForLeaver` |
+     | Survivor | 24 (22 data + 2) | 9 (all data) | 31 of 33 | `votesCancelled` (since 2026-12-31: what a play did), `votedForLeaver` |
      | The Traitors | 16 (14 data + 2) | 10 (9 data + 1) | 23 of 26 | `voteByRole`, `caseLeadByRole`, `roleWonEpisode` |
      | The Challenge | 4 (all data) | 6 (all data) | 10 of 10 | none |
      | Generic | 2 (all data) | 4 (all data) | 6 of 6 | none |
