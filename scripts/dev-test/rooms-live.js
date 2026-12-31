@@ -6,7 +6,6 @@
 // Nothing of the app's is read or written: no account, no visit counted, nobody told. The room's for a game a week away, so it never starts; both phones ask to be left out of what's kept of a night, and it
 // closes by itself. It takes one of the day's room openings for this address. Exit 1 when something isn't so.
 "use strict";
-const crypto = require("crypto");
 const arg = (k, d) => (process.argv.slice(2).find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
 const ROOMS = arg("url", "https://room.gameyourshow.com");
 const SITE = arg("site", "https://www.gameyourshow.com");
@@ -20,7 +19,7 @@ const say = (ok, what) => (console.log(`${ok ? "ok " : "NOT"}  ${what}`), ok || 
 
 class Phone {
   constructor(name, face) {
-    Object.assign(this, { name, animal: face, key: crypto.randomBytes(12).toString("hex") });
+    Object.assign(this, { name, animal: face, key: crypto.randomUUID() });
   }
   async join(code) {
     this.heard = "";
