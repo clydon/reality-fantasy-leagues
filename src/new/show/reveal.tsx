@@ -46,6 +46,7 @@ import { endsOf, exitTag, finishedAs, wasA, whoWon } from "@/lib/game/finished";
 import { arePairs } from "@/lib/game/pairs";
 import { PairTile } from "./pair-tile";
 import { alike } from "./crowd";
+import { onTeamWords } from "@/lib/game/out-words";
 import { rowsShown, someNamed } from "@/lib/game/people-named";
 import { nightsHead } from "@/lib/game/night-words";
 import { nightLines, runLines } from "@/lib/game/your-night";
@@ -1479,7 +1480,17 @@ function BackCards({ r }: { r: SeasonReveal }) {
   );
 }
 
+/** Whose team they were on, under their name: your bench's cost you nothing, and with several games, which. */
+function OnTeam({ c, many, className }: { c: SeasonReveal["out"][number]; many: boolean; className: string }) {
+  return onTeamWords(c.on, many).map((x) => (
+    <small key={x} data-out-mine className={className}>
+      {x}
+    </small>
+  ));
+}
+
 function VoteCards({ r }: { r: SeasonReveal }) {
+  const many = gamesIn(r).length > 1;
   if (!r.out.length) {
     return (
       <div>
@@ -1580,7 +1591,7 @@ function VoteCards({ r }: { r: SeasonReveal }) {
           {shown.map((c) => (
             <li key={c.id} data-out={c.name} className={`min-w-0 text-body-small leading-snug ${c.mine ? "font-extrabold" : "text-foreground/85"}`}>
               {c.name}
-              {c.mine && <small className="block text-detail font-semibold text-muted-foreground">On your team</small>}
+              {c.mine && <OnTeam c={c} many={many} className="block text-detail font-semibold text-muted-foreground" />}
             </li>
           ))}
         </ul>
@@ -1606,7 +1617,7 @@ function VoteCards({ r }: { r: SeasonReveal }) {
         >
           {wasA(c.role, c.method) && <small data-was={c.role} className="mt-1 block text-sm font-semibold">{upper(wasA(c.role, c.method)!)}</small>}
           {c.place && <small className="mt-1 block text-sm text-plate-muted">Finished {ordinal(c.place)}</small>}
-          {c.mine && <small data-out-mine className="mt-1 block text-sm font-semibold">On your team</small>}
+          {c.mine && <OnTeam c={c} many={many} className="mt-1 block text-sm font-semibold leading-snug" />}
         </NightPlate>
       ))}
     </div>

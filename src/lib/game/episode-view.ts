@@ -12,6 +12,7 @@ import { calledOf } from "./cast-name.js";
 import { shownGroups } from "./one-group";
 import { gameView, type GameCalls, type GameRefIn, type TableRow, type UserOf } from "./game-view";
 import { rec, recordWords } from "./glance";
+import type { OnTeam } from "./out-words";
 import { LEVEL_WORDS, playoffRun, runWords } from "./playoff-runs";
 import { nextUp } from "./next-up";
 import { cutRule, cutSide } from "./cut-stand";
@@ -71,6 +72,8 @@ export interface OutFace {
   role?: string;
   /** On the viewer's team (round e3r §6: the out slide tags your own). */
   mine?: boolean;
+  /** In which of the viewer's games, and whether they sat it out (out-words.ts). */
+  on?: OnTeam[];
 }
 
 /** Somebody who came back into the game in an episode (docs/PLAN-returns.md): their face, and the episode they'd left in. */
@@ -1003,7 +1006,9 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
   const stages = stageTrack(after, n);
 
   const team = new Set(at(now, me)?.team ?? []);
-  const out = outsOf(after, ep).map((o) => (team.has(o.id) ? { ...o, mine: true } : o));
+  // (Best ball's own is who didn't count, never a bench of yours.)
+  const sat = new Set(lineup && !lineup.best ? (lineup.bench ?? []).filter((x) => x.out).map((x) => x.name) : []);
+  const out = outsOf(after, ep).map((o) => (team.has(o.id) ? { ...o, mine: true, ...(ended ? {} : { on: [{ game: game.name || game.gameName, ...(sat.has(o.name) ? { bench: true } : {}) }] }) } : o));
   const back = backsOf(after, ep).back?.map((b) => (team.has(b.id) ? { ...b, mine: true } : b));
   const roto = nowView.categories?.by === "roto" ? rotoPlaces(nowView.categories, wasView.categories ?? null, me) : [];
   return { ...(roto.length ? { roto } : {}), leagueId: game.leagueId, stageOf: game.stageOf ?? null, gameType: game.gameType, scores: pieces.scores, stage, out, ...(back ? { back } : {}), happened: happenedIn(after, ep), lineup, game: part, predictions, table, match, seasonEnd, night: night?.night ?? null, name: game.name || game.gameName, ...(note ? { note } : {}), ...(moved.length ? { moved } : {}), ...(goals ? { goals } : {}), ...(stages.length > 1 ? { stages } : {}), ...(ended ? { ended } : {}), ...(!part && sheet?.answers?.length ? { answers: sheet.answers } : {}) };
@@ -1217,7 +1222,16 @@ export function revealAcross(parts: RevealPart[]) {
   const first = parts.find((p) => p.out.length || p.happened.length) ?? parts[0];
   return {
     stage: parts.some((p) => p.stage === "early") ? ("early" as const) : ("final" as const),
-    out: first.out.map((o) => (parts.some((p) => p.out.some((x) => x.id === o.id && x.mine)) ? { ...o, mine: true } : o)),
+    out: first.out.map((o) => {
+      if (!parts.some((p) => p.out.some((x) => x.id === o.id && x.mine))) return o;
+      // A stage is its whole game's, by that one's name, and says whether they started it.
+      const on = parts.flatMap((p) => {
+        const whole = p.stageOf ? parts.find((x) => x.leagueId === p.stageOf) : undefined;
+        const at = p.out.find((x) => x.id === o.id)?.on?.[0];
+        return !at || (!p.lineup && parts.some((x) => x.stageOf === p.leagueId && x.lineup && !x.ended)) ? [] : [{ ...at, game: whole?.name ?? at.game }];
+      });
+      return { ...o, mine: true, on: on.filter((x, i) => on.findIndex((y) => y.game === x.game && !y.bench === !x.bench) === i) };
+    }),
     ...(first.back ? { back: first.back.map((b) => (parts.some((p) => p.back?.some((x) => x.id === b.id && x.mine)) ? { ...b, mine: true } : b)) } : {}),
     happened: first.happened,
     lineup: parts.find((p) => p.lineup)?.lineup ?? null,

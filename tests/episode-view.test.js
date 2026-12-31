@@ -7,7 +7,7 @@ const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 const { buildDemoState } = jiti("../src/lib/game/demo-season-builder.ts");
-const { episodesSeen, revealIn } = jiti("../src/lib/game/episode-view.ts");
+const { episodesSeen, revealAcross, revealIn } = jiti("../src/lib/game/episode-view.ts");
 const S = require("../src/lib/game/state-logic.js");
 
 const EPISODES = 12;
@@ -168,4 +168,26 @@ test("a role viewers guess at (BACKLOG 118): nothing that tells a still-in playe
   const told = whileGuessed(() => revealIn(ref("active-roster"), state, me, CURSOR, userOf)).lineup.starters.find((s) => s.name === stillIn.name);
   // (In the rulebook's words for it, where the show's own list says "a fellow Traitor".)
   assert.match(told.why, /As a Traitor, voted out another Traitor at Round Table/, "told once they've left");
+});
+
+// 1153: their card said only "On your team", from the bench too, where it had cost nothing.
+test("somebody of yours who went home: started or on your bench, and in which of your games", () => {
+  const { onTeamWords } = jiti("../src/lib/game/out-words.ts");
+  const night = (name, starts) => {
+    const state = league("active-roster");
+    const gone = state.castaways.find((c) => c.name === `Castaway ${CURSOR - 1}`);
+    const me = ann(state);
+    const was = ep(state, CURSOR).lineups[me].filter((id) => id !== gone.id);
+    ep(state, CURSOR).lineups[me] = starts ? [gone.id, ...was].slice(0, 2) : was;
+    return revealIn({ ...ref("active-roster"), leagueId: name, name }, state, me, CURSOR, userOf);
+  };
+  const [bench, started] = [night("A", false), night("B", true)];
+  assert.deepEqual(bench.out.map((o) => o.on), [[{ game: "A", bench: true }]]);
+  assert.deepEqual(started.out.map((o) => o.on), [[{ game: "B" }]]);
+  const both = revealAcross([bench, started]).out[0];
+  assert.deepEqual(both.on, [{ game: "A", bench: true }, { game: "B" }]);
+  assert.deepEqual(onTeamWords(bench.out[0].on, false), ["On your bench, so it cost you nothing"]);
+  assert.deepEqual(onTeamWords(both.on, true), ["On your team in B", "On your bench in A, so it cost you nothing there"]);
+  assert.deepEqual(onTeamWords(undefined, true), ["On your team"], "a reveal kept from before it said");
+  assert.deepEqual(onTeamWords(["A", "B", "C", "D"].map((game) => ({ game })), true), ["On your team in 4 of your games"]);
 });
