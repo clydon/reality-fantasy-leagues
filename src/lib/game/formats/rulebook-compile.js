@@ -876,6 +876,12 @@ function compileRulebook(blocks, { aliases = {}, id, reader, base, phaseStarts =
     const eid = ev(m.id);
     if (!built.has(eid) || grouped.has(eid)) continue;
     grouped.add(eid);
+    // Beside the one it stands in for: the same thing happened, and did more.
+    const beside = m.instead && categories.find((c) => c.events.includes(ev(m.instead)));
+    if (beside) {
+      beside.events.splice(beside.events.indexOf(ev(m.instead)), 0, eid);
+      continue;
+    }
     let c;
     if (m.from.segment) c = category(`segment ${m.from.segment}`, segById.get(m.from.segment).name);
     else if (m.from.twist) c = category(`twist ${m.from.twist}`, twistName(m.from.twist));

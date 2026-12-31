@@ -20,7 +20,6 @@
 // Plain CommonJS, browser-safe, like everything in formats/.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, see index.js */
 const { hasGroupWin, winsOf } = require('./rulebook-schema.js');
-const { cancelsAt } = require('./rulebook-moments.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 const list = (v) => (Array.isArray(v) ? v : []);
