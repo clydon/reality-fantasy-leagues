@@ -205,6 +205,7 @@ const SPEC_VERSION = 1;
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, as index.js
 const { placeRange } = require('./place-range.js');
 // A show's points are SCALE times what they were counted in; so is the most of whatever's paid beside them.
+/* eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, like the rest here */
 const { SCALE } = require('../formats/scale.js');
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, as index.js
 const { TRIGGER_KINDS, MAJOR } = require('../formats/format-timeline.js');

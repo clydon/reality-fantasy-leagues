@@ -27,6 +27,7 @@ const { describeSpec, shortSpec, lowerFirst } = require('./describe.js');
 const { PRESETS, fullSpec, specProblems, specWaitsFor, typeOf, covers, finaleQuestions } = schema;
 /* eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see ./schema.js */
 const { botsWhy } = require('./answers.js');
+/* eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, like the rest here */
 const { beside } = require('./beside.js');
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
