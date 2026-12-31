@@ -7,6 +7,7 @@ const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { interopDefault: true, alias: { "@db": path.join(__dirname, "..", "db"), "@": path.join(__dirname, "..", "src") } });
 const S = require("../src/lib/game/state-logic.js");
+const { steady } = require("./fixtures/steady-points.js");
 const { pool } = jiti("../src/lib/server/db.ts");
 const { notifyReveal, tellHeld, waitsForFinal, jobTells } = jiti("../src/lib/server/push-events.ts");
 const { stillWatching } = jiti("../src/lib/server/couch-hub.ts");
@@ -26,7 +27,7 @@ function league(spec) {
   assert.deepEqual(S.setGame(s, spec, { ctx: CTX }), []);
   s.castaways.forEach((c, i) => (c.ownerIds = SEATS[Math.floor(i / 3)] ? [SEATS[Math.floor(i / 3)]] : []));
   for (let n = 1; n <= 6; n++) S.ensureEpisodeNumber(s, n, false);
-  return s;
+  return steady(s);
 }
 const start = (s, n) => SEATS.forEach((p, i) => S.setActiveRosterLineup(s, ep(s, n).id, p, [s.castaways[i * 3].id]));
 const immune = (s, n, winners) => winners.forEach((p) => S.addScoringEvent(s, ep(s, n).id, "individualImmunity", s.castaways[SEATS.indexOf(p) * 3].id));

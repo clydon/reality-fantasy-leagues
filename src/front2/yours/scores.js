@@ -21,7 +21,7 @@ export const BOOKS = {
   nfl: [[6, "A touchdown"], [5, "A field goal from 50"], [2, "Picks off a pass"], [-2, "Loses a fumble"]],
   pitt: [[5, "Spots what nobody else did"], [4, "Saves a patient"], [2, "Stands up to the boss"], [-2, "Makes a mistake"]],
   belowdeck: [[4, "Praised by the captain"], [2, "A tip over $20,000"], [2, "Cries on camera"], [-2, "Called to the captain’s office"]],
-  survivor: [[6, "Wins immunity"], [4, "Gets an idol"], [3, "Survives the vote"], [-6, "Voted out"]],
+  survivor: [[6, "Wins immunity"], [6, "Gets an idol"], [2, "Survives the vote"], [-4, "Voted out"]],
 };
 /** The shows that go by, by key, after the one just typed on the wall (main.js): a sport among them; and the one your own moment goes into. */
 export const ROUND = ["bigbrother", "nfl", "amazingrace"];

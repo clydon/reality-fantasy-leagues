@@ -114,7 +114,9 @@ test("one set of size limits: a league already bigger keeps its size and can com
 
 test("what a change does to the rest of the league happens in the writer", () => {
   // A draft changing hands: points still at the old ownership's defaults move to the new one's; a hand-set one stays.
-  const s = carried(made("active-roster", (x) => S.updateSettings(x, "ownershipMode", "exclusive")));
+  // The Traitors' format: Survivor's worths are one number each, however it's drafted.
+  const traitors = (x) => Object.assign(x.settings, { showFormat: "traitors", eventPoints: S.defaultEventPoints({ ...x, settings: { ...x.settings, showFormat: "traitors" } }) });
+  const s = carried(made("active-roster", (x) => { traitors(x); S.updateSettings(x, "ownershipMode", "exclusive"); }));
   const fmt = S.formatOf(s).events.find((e) => e.defaultPoints && typeof e.defaultPoints === "object" && e.defaultPoints.shared !== e.defaultPoints.exclusive);
   assert.ok(fmt, "a moment with ownership-dependent points");
   const other = S.formatOf(s).events.find((e) => e.id !== fmt.id && typeof e.defaultPoints === "number");
@@ -127,6 +129,7 @@ test("what a change does to the rest of the league happens in the writer", () =>
   assert.deepEqual(s.settings.game, G.specOf(s.settings));
   // Guided setup: Weekly Lineup goes shared, its points with it, once.
   const setup = S.defaultState();
+  traitors(setup);
   S.updateSettings(setup, "leagueTypeId", "active-roster");
   assert.equal(setup.settings.ownershipMode, "shared");
   assert.equal(setup.settings.eventPoints[fmt.id], fmt.defaultPoints.shared);
