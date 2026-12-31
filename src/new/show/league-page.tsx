@@ -27,7 +27,7 @@ import { Arrivals } from "../couch/ready/arrivals";
 import { SendGame } from "../couch/ready/send-it";
 import { useMeMaybe } from "../session";
 import { toast } from "../ui/toast";
-import { NavLink } from "../nav";
+import { NavLink, useCameFromAddress } from "../nav";
 import { paths } from "../routes";
 import { Btn, BtnLink } from "../ui/parts";
 import type { ShowData } from "../screens/show-space";
@@ -213,13 +213,22 @@ export function LeaguePage(p: LeagueProps) {
   };
   const on = tabs.some((x) => x.key === tab) ? tab : "mine";
   const staged = p.g.plays.kind === "staged";
+  // Come here from the page before you start watching (its Change): that's what's next, so the way on goes back to it.
+  const from = paths.watchOf(useCameFromAddress(), show.header?.seasonId ?? "");
+  const starting = from === null || (from > 0 && from <= (show.seenThrough ?? 0)) ? null : from || (behind ? wg.through + 1 : (show.upNext?.number ?? wg.through + 1));
   const due = drafting ? (drafting.kind === "snake" ? drafting.clock?.playerId === drafting.you : !!drafting.you && !drafting.locked.includes(drafting.you)) : !final && (gl.now.state === "due" || p.strip.due);
   return (
     <div data-league-page={wg.leagueId} data-league-tab={on}>
-      <LeagueHeader {...p} gl={gl} final={final} drafting={drafting} oneEp={oneEp} lifeCard={lifeCard} />
+      <LeagueHeader {...p} gl={gl} final={final} drafting={drafting} oneEp={oneEp} lifeCard={lifeCard} starting={starting !== null} />
       {/* (Before a draft at your own pace nothing plays, so the page is the draft's, an auction's as a turn-based one's. At live pace the draft may wait on what
           you've to watch, a later stage's above all, and this is the way.) */}
-      {behind && !(drafting && wg.pace?.draft) && <BehindAlert {...p} gl={gl} />}
+      {behind && !(drafting && wg.pace?.draft) ? (
+        <BehindAlert {...p} gl={gl} starting={starting} />
+      ) : starting !== null && (
+        <div className="mx-4 mt-2.5">
+          <BackToStart show={show} n={starting} yellow={!due} go={p.onBack} />
+        </div>
+      )}
       {/* Before the start (part 6: the card folded into the plate, type-intent.md): when it starts and who's in, a door to Who's in. */}
       {lifeCard === "before" && <BeforeLine show={show} wg={wg} onWho={() => setTab("standings")} />}
       {!p.watcher && !final && <Arrivals leagueId={p.g.leagueId} seats={p.g.table.flatMap((r) => (r.userId && !r.bot ? [{ userId: r.userId, name: r.name }] : []))} me={me?.id ?? null} />}
@@ -288,7 +297,7 @@ const kickerShow = (show: ShowData) => `${(show.header?.show.name ?? "").replace
 /** A header button over the art: a dark plate the art shows through (the mock's .back), 40 px drawn in a 44 px target. */
 const BAR_BTN = "nd-press relative inline-flex h-10 items-center rounded-[10px] bg-[rgba(11,14,21,.72)] text-body font-bold text-white before:absolute before:-inset-y-0.5 before:inset-x-0 before:content-['']";
 
-function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: DraftGame | null; oneEp: boolean; lifeCard: "before" | "end" | "finale" | null }) {
+function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: DraftGame | null; oneEp: boolean; lifeCard: "before" | "end" | "finale" | null; /** Come here from the page before you start watching. */ starting: boolean }) {
   const { show, g, wg, m, gl } = p;
   const waiverNote = waiversNote(p);
   // The tags under the line the header shows (a game in stages: the stage on now's), less what that line says. Filtered against the
@@ -304,7 +313,7 @@ function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: 
       <div className="relative flex items-center justify-between gap-1.5 px-3 pt-2.5">
         <button type="button" data-game-back onClick={p.onBack} className={`${BAR_BTN} gap-0.5 pl-2 pr-3`}>
           <ChevronLeft className="size-5" aria-hidden />
-          Games
+          {p.starting ? "Back" : "Games"}
         </button>
         <span className="flex items-center gap-1.5">
           <button type="button" data-game-rules onClick={() => p.drill.open({ kind: "league-rules", waiverNote })} className={`${BAR_BTN} px-3`}>
@@ -591,9 +600,18 @@ function WaitingLine({ show, wg }: { show: ShowData; wg: GameView }) {
   );
 }
 
+/** Back to the page before you start watching, from the game it sent you to. */
+function BackToStart({ show, n, yellow, go }: { show: ShowData; n: number; yellow: boolean; go: () => void }) {
+  return (
+    <Btn tone={yellow ? "must" : "optional"} wide data-back-to-start={n} onClick={go}>
+      Watch {epName(show.words, n)}
+    </Btn>
+  );
+}
+
 /** Behind: the next episode to watch, and I've seen it beside it (partway-spec.md: the yellow is what they'll really do next, never the one
  *  that gives it away), which asks and plays its reveal. The page holds at your mark, and this is short so the game stays on the screen. */
-function BehindAlert({ show, wg, reveal }: LeagueProps & { gl: GlanceM }) {
+function BehindAlert({ show, wg, reveal, onBack, starting }: LeagueProps & { gl: GlanceM; /** Come here from the page before you start watching this episode. */ starting: number | null }) {
   if (!reveal) return null;
   const out = Math.max(show.latestAired ?? 0, wg.through + 1);
   const from = wg.through + 1;
@@ -604,10 +622,10 @@ function BehindAlert({ show, wg, reveal }: LeagueProps & { gl: GlanceM }) {
   return (
     <div data-behind-alert className="mx-4 mt-2.5 grid gap-2 rounded-[12px] bg-card px-3 py-2.5">
       {/* About you, never that they're out (the user, 2026-12-22: "I know that episode 8 is out"); which one is the button's to say. */}
-      <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+      {starting === null && <span className="flex flex-wrap items-baseline justify-between gap-x-3">
         <b className="text-row">{left} to watch</b>
         <small className="text-detail text-muted-foreground">{reveal.early ? "Early results are in" : left > 1 ? "Results wait until you watch" : "Results wait until you've seen it"}</small>
-      </span>
+      </span>}
       {/* Round e3b, the reveal (docs/design-round/e3b-reveal-spec.md): your move for the episode first, while it's still yours (open
           until you start watching), then watching it; once the move's in, watching it is the yellow, with the move's line. */}
       {reveal.move ? (
@@ -618,7 +636,7 @@ function BehindAlert({ show, wg, reveal }: LeagueProps & { gl: GlanceM }) {
             </Btn>
             {reveal.move.line && <small className="mt-1 block text-center text-detail text-muted-foreground">{reveal.move.line}</small>}
           </span>
-          <WatchOrSeen show={show} n={from} yellow={false} onSeen={reveal.go} seen={seen} busy={reveal.busy} />
+          {starting !== null ? <BackToStart show={show} n={starting} yellow={false} go={onBack} /> : <WatchOrSeen show={show} n={from} yellow={false} onSeen={reveal.go} seen={seen} busy={reveal.busy} />}
         </>
       ) : (
         <>
@@ -636,7 +654,7 @@ function BehindAlert({ show, wg, reveal }: LeagueProps & { gl: GlanceM }) {
               )}
             </p>
           )}
-          <WatchOrSeen show={show} n={from} yellow onSeen={reveal.go} seen={seen} busy={reveal.busy} />
+          {starting !== null ? <BackToStart show={show} n={starting} yellow go={onBack} /> : <WatchOrSeen show={show} n={from} yellow onSeen={reveal.go} seen={seen} busy={reveal.busy} />}
         </>
       )}
       {first && <small data-behind-first className="text-center text-detail text-muted-foreground">You play from {epName(show.words, first, "long")}</small>}
