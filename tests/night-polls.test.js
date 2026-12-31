@@ -66,7 +66,7 @@ test("what each kind of show asks comes from its rules' shapes", () => {
 
 test("a question picks nobody out, names nobody, says nothing happened, and is the same whatever has", () => {
   for (const [key, q] of Object.entries(P.BANK)) {
-    assert.ok(q.ask.endsWith("?") && q.ask.length <= 40, `${key}: ${q.ask}`);
+    assert.ok((key === "give" || q.ask.endsWith("?")) && q.ask.length <= 40, `${key}: ${q.ask}`);
     assert.ok(!/\b(who (was|is|got|went|won|left)|voted out|murdered|eliminated|tonight's|he|she|him|her)\b/i.test(q.ask), `${key}: ${q.ask}`);
     if (q.form === "sides") assert.ok(q.sides.length === 2 && q.said("0") && q.said("1") && q.said("0") !== q.said("1"), key);
   }
@@ -75,6 +75,11 @@ test("a question picks nobody out, names nobody, says nothing happened, and is t
   // Two weeks running aren't the same night.
   const s = blocksOf(BUILT_IN_BLOCKS.survivor);
   assert.notDeepEqual(asks(night(s, { episode: 6 })), asks(night(s, { episode: 7 })));
+});
+
+test("the rating says it's one, whatever it was kept as", () => {
+  assert.equal(P.rated({ key: "give", ask: "How was that one?" }, "Episode 9").ask, "Rate Episode 9");
+  assert.equal(P.rated({ key: "best", ask: "Who had the best night?" }, "Episode 9").ask, "Who had the best night?");
 });
 
 test("how anybody's feeling is never asked, and one kept from when it was isn't asked again", () => {

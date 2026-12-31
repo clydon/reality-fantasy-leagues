@@ -1719,6 +1719,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const nightAsks = useNightPolls({
     seasonId,
     n,
+    episode: epName(show.words, n),
     me: { id: me ?? "you", name: myName ?? "You" },
     read: pollsNow,
     ready: !!info,

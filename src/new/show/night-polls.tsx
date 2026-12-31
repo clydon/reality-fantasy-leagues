@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { called } from "@/lib/game/cast-name.js";
-import { between, dueNow, footLine, mostSaid, nearEnd, nightLine, usualMs, whoseLine, type Given, type Through } from "@/lib/game/night-polls";
+import { between, dueNow, footLine, mostSaid, nearEnd, nightLine, rated, usualMs, whoseLine, type Given, type Through } from "@/lib/game/night-polls";
 import type { CallsRead } from "../data";
 import { colourField } from "../sports/team-field";
 import { Away, TimeLeft } from "../sports/midgame/parts";
@@ -59,6 +59,8 @@ export const shutPolls = (seasonId: string, n: number): string[] => readMarks(se
 export interface NightPollsOn {
   seasonId: string;
   n: number;
+  /** "Episode 9", as this show says it. */
+  episode: string;
   me: { id: string; name: string };
   read: Polls | null;
   /** Where you are is known: till the episode's own read is in, a live clock would pass for one with no adverts in it, and minutes further on than it is. */
@@ -98,7 +100,8 @@ export function useNightPolls(o: NightPollsOn): { lines: { key: string; at: numb
       }),
     [seasonId, n]
   );
-  const polls = useMemo(() => read?.polls ?? [], [read]);
+  const { episode } = o;
+  const polls = useMemo(() => (read?.polls ?? []).map((p) => rated(p, episode)), [read, episode]);
   const nameOf = useCallback((key: string) => called(read?.people.find((p) => p.key === key)?.name ?? ""), [read]);
   const due = o.ready ? polls.filter((p) => dueNow(p, o.through, over)) : [];
   const skipped = marks.shut.filter((k) => !polls.find((p) => p.key === k)?.yours).length >= QUIET;
@@ -375,24 +378,28 @@ function Sides({ p, given, mine, w, sum, onSay }: Body) {
   );
 }
 
-/** One to ten along a line, each of you standing on your own; all of yours as one number, on a pin where it falls. */
+/** One to ten along a line, right under what it asks; each of you hangs under your own as you say it, and all of yours as one number, on a pin where it falls. (Nothing's held for them till
+ *  there's something to show, and what comes goes under the line, so the numbers never move from under a thumb.) */
 function Number_({ p, given, mine, w, sum, onSay }: Body) {
   const col = (w - 32) / 10;
   const x = (v: number) => 16 + (v - 0.5) * col;
   const size = given.length > 6 ? 24 : Math.min(32, Math.floor(col - 3));
-  const [stack, high] = [118, 64];
   const all = between(given);
   const pinned = sum && given.length > 1;
   const left = Number(all) > 5.5;
+  const most = Math.max(0, ...given.map((g) => given.filter((y) => y.answer === g.answer).length));
+  const LINE = 52;
+  const stack = most ? Math.min(118, most * (size + 3) + 8) : 0;
+  const high = pinned ? 72 : 0;
   return (
-    <div role="group" aria-label={p.ask} className="relative" style={{ height: high + stack + 50 }}>
-      <i aria-hidden className="tb-move absolute block w-[3px] origin-bottom bg-white/85" style={{ left: x(Number(all)) - 1.5, top: 26, height: high + stack - 26, transform: pinned ? undefined : "scaleY(0)" }} />
+    <div role="group" aria-label={p.ask} className="relative transition-[height] duration-200 motion-reduce:transition-none" style={{ height: LINE + stack + high + 6 }}>
+      <i aria-hidden className="tb-move absolute block w-[3px] origin-top bg-white/85" style={{ left: x(Number(all)) - 1.5, top: LINE, height: stack + high, transform: pinned ? undefined : "scaleY(0)" }} />
       {pinned && (
-        <b data-poll-between={all} className="type-num tb-won absolute top-2 leading-none [text-shadow:0_3px_16px_rgba(0,0,0,.6)]" style={{ fontSize: 72, ...(left ? { right: w - x(Number(all)) + 10 } : { left: x(Number(all)) + 10 }) }}>
+        <b data-poll-between={all} className="type-num tb-won absolute leading-none [text-shadow:0_3px_16px_rgba(0,0,0,.6)]" style={{ fontSize: 72, top: LINE + stack, ...(left ? { right: w - x(Number(all)) + 10 } : { left: x(Number(all)) + 10 }) }}>
           {all}
         </b>
       )}
-      <div className="absolute inset-x-4 flex h-11 overflow-hidden rounded-[4px] bg-black/40" style={{ top: high + stack }}>
+      <div className="absolute inset-x-4 flex h-11 overflow-hidden rounded-[4px] bg-black/40" style={{ top: LINE - 44 }}>
         {Array.from({ length: 10 }, (_, i) => String(i + 1)).map((v) => (
           <button key={v} type="button" data-poll-answer={v} aria-pressed={mine === v} aria-label={`${v} out of ten`} disabled={!onSay} onClick={() => onSay?.(v)} className={`type-num grid min-w-0 flex-1 place-items-center text-num ${mine === v ? "chosen" : ""} ${RING} focus-visible:-outline-offset-[3px]`}>
             {v}
@@ -402,8 +409,8 @@ function Number_({ p, given, mine, w, sum, onSay }: Body) {
       {given.map((g) => {
         const same = given.filter((y) => y.answer === g.answer);
         const k = same.indexOf(g);
-        const step = same.length < 2 ? 0 : Math.min(size + 3, (stack - size) / (same.length - 1));
-        return <Stands key={g.userId} g={g} s={size} style={{ left: x(Number(g.answer)) - size / 2, top: high + stack - size - 4 - k * step, zIndex: 30 - k }} />;
+        const step = same.length < 2 ? 0 : Math.min(size + 3, (stack - 4 - size) / (same.length - 1));
+        return <Stands key={g.userId} g={g} s={size} style={{ left: x(Number(g.answer)) - size / 2, top: LINE + 4 + k * step, zIndex: 30 - k }} />;
       })}
     </div>
   );

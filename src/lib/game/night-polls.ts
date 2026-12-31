@@ -78,11 +78,15 @@ export const BANK: Record<string, Asked> = {
   // Any of them.
   root: faces("Who are you rooting for tonight?", (x) => `You were rooting for ${x}.`),
   best: faces("Who had the best night?", (x) => `${x}’s night.`),
-  give: { form: "number", ask: "How was that one?", said: (x) => `${x} out of ten.` },
+  // (Said with its number where it's asked: rated, below.)
+  give: { form: "number", ask: "Rate this episode", said: (x) => `${x} out of ten.` },
 };
 
 type Seg = { id: string; often?: string; phase?: string; from?: string; until?: string; decidedBy?: string; decides?: string; voters?: string; onTheLine?: string };
 type Try = { key: string; at: number; when: PollWhen; /** The higher goes first as they're thinned out. */ first: number };
+
+/** The rating says that's what it is, and of what: "Rate Episode 9". One kept from when it asked something else says so too. */
+export const rated = <T extends Pick<NightPoll, "key" | "ask">>(p: T, episode: string): T => (p.key === "give" ? { ...p, ask: `Rate ${episode}` } : p);
 
 /** An episode's as they were kept, less any we've stopped asking since: those aren't asked, shown or counted, whoever's answered them. */
 export const stillAsked = (polls: NightPoll[]): NightPoll[] => polls.filter((p) => Object.hasOwn(BANK, p.key));
