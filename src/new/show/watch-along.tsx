@@ -49,6 +49,7 @@ import {
 } from "@/lib/game/watch-along";
 import { airTime, comingTime, dayDiff } from "../clock";
 import {
+  lockIn as locks,
   nightApi,
   nightWatching,
   togetherApi,
@@ -129,7 +130,7 @@ import { castCount, CastPanel, momentsOf } from "./live-cast-card";
 import { callLine, FoldMark, gameMark } from "../ui/fold";
 import { carriedOn, carryingOn, endWatching, reopened, writeWatching } from "./watch-return";
 import { useGameDrill } from "./game-sheets";
-import { catchingUpOn, useLockIn, windowEpisode } from "./strip-night";
+import { catchingUpOn, lockedInEpisode, useLockIn, windowEpisode } from "./strip-night";
 import { epName } from "@/lib/game/show-words";
 import { CountWall } from "./story/count";
 import { ResultFeed, ScoreItSheet, ScorePill, whatOf, type ScoreActions, type ScoreOpen } from "./live-view";
@@ -217,7 +218,7 @@ const NO_COMMENTS: RedditComment[] = [];
 
 /** Where you'd got to. `clock` (since 2026-12-02): the clock itself, so coming back carries on as if you'd never left (running on
  *  through the time away, or paused where you paused it); `ad`, in an ad break; `lagMs`, how far behind live (Live TV); `runtimeMs`, for knowing it's over before it reads. */
-type Saved = { at: number; mode: Mode; clock?: Clock; ad?: boolean; runtimeMs?: number; savedAt?: number; lagMs?: number };
+type Saved = { at: number; mode: Mode; clock?: Clock; ad?: boolean; runtimeMs?: number; savedAt?: number; lagMs?: number; /** Something about it has been shown here: starting it can't be taken back any more. */ told?: boolean };
 
 /** Carrying on as if it had never stopped: a running clock runs on; a paused one (or an ad break) runs from when you left. */
 function carryClock(s: Saved): Clock | null {
@@ -296,7 +297,8 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const card = useWatchCard(seasonId, couchId);
   const { id: me, name: myName } = useMe();
   const refreshBingo = useRefreshBingo();
-  const [saved] = useState(() => readSaved(seasonId, n));
+  const [saved, setSaved] = useState(() => readSaved(seasonId, n));
+  const [told, setTold] = useState(() => !!saved && saved.told !== false);
   // Seen already as it's put on (everything is, for someone who sees results as they come): said with the way back into it, so saying
   // you've seen it is only ever the end of one you hadn't.
   const [again] = useState(() => show.seenThrough == null || show.seenThrough >= n);
@@ -442,7 +444,9 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const runtimeRef = useRef(runtimeMs);
   const adRef = useRef(ad);
   const lagRef = useRef(lag);
+  const toldRef = useRef(told);
   useEffect(() => {
+    toldRef.current = told;
     clockRef.current = clock;
     phaseRef.current = phase;
     runtimeRef.current = runtimeMs;
@@ -664,7 +668,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
       if (phaseRef.current !== "on" || letGo.current) return;
       const c = clockRef.current;
       const t = Date.now();
-      writeSaved(seasonId, n, { at: clockAt(c, t), mode, clock: c, ad: adRef.current, runtimeMs: runtimeRef.current, savedAt: t, lagMs: lagAt(lagRef.current, t) });
+      writeSaved(seasonId, n, { at: clockAt(c, t), mode, clock: c, ad: adRef.current, runtimeMs: runtimeRef.current, savedAt: t, lagMs: lagAt(lagRef.current, t), told: toldRef.current });
       writeWatching({ seasonId, episode: n, planId, clock: c, ad: adRef.current, runtimeMs: runtimeRef.current, tag, show: { name: showName, artUrl }, savedAt: t, again, ...(lobbyId ? { lobby: { id: lobbyId, only: lobbyOnly } } : {}) });
     };
     keep();
@@ -938,6 +942,42 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     return () => clearInterval(t);
   }, [running, othersRun, finish]);
 
+  // Started by mistake: as if it never had been. Picks it locked open again (first, so a refusal leaves everything as it is), nobody's told you're on it, and it's
+  // back to its start with nothing to carry on with. `soon`: the toast's Undo, a moment after; later, only while nothing about the episode has been shown here.
+  const locking = useRef(false);
+  const lockTried = useRef<number | null>(null);
+  const rereadFor = useRef<number | null>(null);
+  const reread = useAfterSave();
+  const unstart = async (soon = false) => {
+    if (locking.current) return toast.quiet("Still locking your picks. Try again in a moment");
+    if (soon || lockedInEpisode(show) === n) {
+      try {
+        await locks.undo(seasonId, n, !toldRef.current);
+      } catch (e) {
+        return toast.quiet(noSignal(e) ? "No signal. Try again in a moment" : (e as Error).message);
+      }
+    }
+    if (couchId && phaseRef.current === "on") watchApi.leave(seasonId, couchId, n, clockAt(clockRef.current, Date.now()));
+    phaseRef.current = "start";
+    setPhase("start");
+    setSheet(null);
+    setClock({ at: 0, since: null });
+    setAd(false);
+    setLag(NO_LAG);
+    setSaved(null);
+    setTold(false);
+    writeSaved(seasonId, n, null);
+    endWatching(seasonId, n);
+    lockTried.current = null;
+    rereadFor.current = null;
+    await reread();
+    toast(soon || lockedInEpisode(show) === n ? "Not started. Your picks are open" : "Not started");
+  };
+  const unstartRef = useRef(unstart);
+  useEffect(() => {
+    unstartRef.current = unstart;
+  });
+
   const start = (m: Mode, at: number, adOn = false, since: number | null = null, lagMs = 0) => {
     setMode(m);
     setLag({ ms: lagMs, since: null });
@@ -982,7 +1022,6 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   // watching episode 12 via watch along. Why aren't my picks locked at this point"; a Start before airtime and a Carry on locked
   // nothing). Only while a game's window is still open on it (the strip's Lock in may have closed it), and tried once an episode.
   // Then the card reads again: a game you're catching up in has its computer players' lineups from the lock (lock-in/route.ts).
-  const lockTried = useRef<number | null>(null);
   const watchingNow = phase === "on" && !(clock.since != null && clock.since > now) && (clock.since != null || clock.at > 0 || ad);
   const lockDue = watchingNow && (windowEpisode(show) === n || catchingUpOn(show, n));
   useEffect(() => {
@@ -991,15 +1030,16 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     // (With no team in any game it closes, there's nothing of yours in: it isn't called locked in.)
     const closing = (show.play ?? []).filter((g) => !g.archived && !g.stageOf && (g.late?.episode === n || (g.catchingUp && g.catchUp?.week === n && g.watching == null)));
     const nobody = closing.length > 0 && closing.every((g) => !!(g.pace?.team || g.pace?.draft));
-    void lockIn(n, nobody ? `Enjoy ${epName(show.words, n)}.` : `Locked in for ${epName(show.words, n)}. Enjoy it.`, true).then(async (ok) => {
+    locking.current = true;
+    // (Its Undo takes the start back whole; together, only your own picks: the start was everybody's.)
+    void lockIn(n, nobody ? `Enjoy ${epName(show.words, n)}.` : `Locked in for ${epName(show.words, n)}. Enjoy it.`, true, together ? undefined : () => void unstartRef.current(true)).then(async (ok) => {
+      locking.current = false;
       if (!ok) return;
       rvRef.current = "";
       await loadRef.current(clockAt(clockRef.current, wallClock()), false);
     });
-  }, [lockDue, n, lockIn, show.words, show.play]);
+  }, [lockDue, n, lockIn, show.words, show.play, together]);
   // Your games as read before airtime have no window open yet: once it runs, they're read again (once), so the lock sees it.
-  const reread = useAfterSave();
-  const rereadFor = useRef<number | null>(null);
   useEffect(() => {
     if (!watchingNow || lockDue || rereadFor.current === n) return;
     rereadFor.current = n;
@@ -1735,6 +1775,8 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const reached = useRedditTalk({ came, before: redditOff ? null : histRead.data, placeOf, end: redditEnd, off: silenced, threads: (reddit?.threads ?? []).map((t) => t.id) });
   // (Less whatever they've taken down.)
   const redditSaid = fromLobby.hidden.size ? reached.said.filter((c) => !fromLobby.hidden.has(c.id)) : reached.said;
+  // Something about the episode has been shown here: somebody else's result, or their word or Reddit's from inside it. (What Reddit says before it's on is about nothing in it.)
+  if (!told && phase === "on" && (shown.some((r) => !r.mine) || lines.some((l) => !l.mine && l.runtimeMs <= upTo && l.runtimeMs > 0) || redditSaid.some((c) => c.place > 60_000))) setTold(true);
   const heldCount = heldAt == null ? 0 : allTalk.length - talk.length + (redditOff ? 0 : reached.count(heldAt, redditTo).n);
   // Opened, or your moment jumped (a seek; never a pause, which only stands still): the history for where you are now.
   const momentRef = useRef<(wall: number) => number>(() => 0);
@@ -2489,7 +2531,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         (together ? (
           <TogetherStart show={show} episode={n} night={night} tg={tg} me={me} onStart={startTogether} onClose={close} />
         ) : (
-          <StartPanel plain={!!lobby} show={show} episode={n} saved={saved} runtimeMs={runtimeMs} onStart={start} onCarry={carryOn} onSetWhere={() => { start("stream", 0); setSheet("time"); }} onClose={close} ads={adsChoice} alone={door?.turn ? { just, choose: () => turnedBy(false) } : null} />
+          <StartPanel plain={!!lobby} show={show} episode={n} saved={saved} runtimeMs={runtimeMs} onStart={start} onCarry={carryOn} onMistake={!told && !together && !lobby && lockedInEpisode(show) === n ? () => unstart() : null} onClose={close} ads={adsChoice} alone={door?.turn ? { just, choose: () => turnedBy(false) } : null} />
         ))}
       {/* A game with no team of yours yet: asked for once, before the episode that would go by without one. */}
       {phase === "start" && !lobby && <TeamFirst show={show} n={n} />}
@@ -2538,6 +2580,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         }}
         onPause={pause}
         ads={ownClock ? adsChoice : null}
+        onMistake={!told && !together && !lobby ? () => unstart() : null}
         onEnd={() => {
           setSheet(null);
           finish();
@@ -2589,7 +2632,7 @@ function StartFrame({ show, n, tag, live = false, onClose, foot, children, ...re
       </div>
       {children && <div className="relative flex flex-col gap-5 px-4 pb-5 pt-4">{children}</div>}
       </div>
-      <div data-start-foot className="relative flex flex-none flex-col bg-background px-4 pt-3" style={{ paddingBottom: "calc(12px + env(safe-area-inset-bottom, 0px))" }}>
+      <div data-start-foot data-toast-floor className="relative flex flex-none flex-col bg-background px-4 pt-3" style={{ paddingBottom: "calc(12px + env(safe-area-inset-bottom, 0px))" }}>
         {foot}
       </div>
     </div>
@@ -2616,7 +2659,7 @@ function OnItLine({ people, live }: { people: { userId: string; name: string; at
   );
 }
 
-function StartPanel({ plain = false, show, episode: n, saved, runtimeMs, onStart, onCarry, onSetWhere, onClose, ads, alone }: { /** From a lobby: only its ways to start. */ plain?: boolean; show: ShowData; episode: number; saved: Saved | null; runtimeMs: number; ads: React.ReactNode; /** Just me beside the ways in, where there's a couch to be told: chosen already, or to choose. */ alone: { just: boolean; choose: () => void } | null; onStart: (m: Mode, at: number, ad?: boolean, since?: number | null, lagMs?: number) => void; onCarry: (c: Clock, m: Mode) => void; onSetWhere: () => void; onClose: () => void }) {
+function StartPanel({ plain = false, show, episode: n, saved, runtimeMs, onStart, onCarry, onMistake, onClose, ads, alone }: { /** From a lobby: only its ways to start. */ plain?: boolean; show: ShowData; episode: number; saved: Saved | null; runtimeMs: number; ads: React.ReactNode; /** Just me beside the ways in, where there's a couch to be told: chosen already, or to choose. */ alone: { just: boolean; choose: () => void } | null; onStart: (m: Mode, at: number, ad?: boolean, since?: number | null, lagMs?: number) => void; onCarry: (c: Clock, m: Mode) => void; /** Take back a start made by mistake; null when there's none to, or it's too late. */ onMistake: (() => unknown) | null; onClose: () => void }) {
   const header = show.header!;
   const card = useWatchCard(header.seasonId, show.couch?.id ?? null, true, true);
   const c = card.data?.episode === n ? card.data : null;
@@ -2652,6 +2695,8 @@ function StartPanel({ plain = false, show, episode: n, saved, runtimeMs, onStart
   const ahead = onIt.filter((w) => w.at > 5000).sort((a, b) => b.at - a.at)[0] ?? null;
   // Seen it already, or here by mistake: said as plainly as Start. (Nothing on this screen writes: the X leaves it all as it was.)
   const seen = useSeenAlready(show, n, onClose);
+  // Part way through: where they are is asked first, and nothing's started (or locked) till they've said it.
+  const [asking, setAsking] = useState(false);
   // Out that day, and nobody has said when: there's no moment to start with the TV at.
   const noHour = soon && airAt != null && dayOnly(airAt);
   const go = () => (soon && airAt != null ? onStart("live", 0, false, airAt) : live ? onStart("live", live.at, live.ad) : onStart("stream", 0));
@@ -2737,6 +2782,7 @@ function StartPanel({ plain = false, show, episode: n, saved, runtimeMs, onStart
               <BackChoices n={n} saved={resume} now={now} runtimeMs={runtimeMs} live={live} known={known} onCarry={onCarry} onStart={onStart} />
               {/* Left part way, and finished on the TV. (Its place is kept while it's on air: that's known a moment late.) */}
               {!known || live ? seen.one && <div aria-hidden className="h-[62px]" /> : !plain && <SeenAlready show={show} n={n} seen={seen} />}
+              {onMistake && <Mistake onTake={onMistake} />}
             </>
           ) : (
             <>
@@ -2770,7 +2816,7 @@ function StartPanel({ plain = false, show, episode: n, saved, runtimeMs, onStart
                 {soon ? (
                   <p className="flex flex-[2] items-center justify-center text-body-small text-muted-foreground">It starts by itself then</p>
                 ) : (
-                  <button type="button" data-start="set" onClick={onSetWhere} className="nd-press flex-[2] text-row font-bold text-muted-foreground">
+                  <button type="button" data-start="set" onClick={() => setAsking(true)} className="nd-press flex-[2] text-row font-bold text-muted-foreground">
                     I&rsquo;m part way through
                   </button>
                 )}
@@ -2778,6 +2824,16 @@ function StartPanel({ plain = false, show, episode: n, saved, runtimeMs, onStart
             </>
           )}
           {seen.node}
+          <WhereSheet
+            open={asking}
+            onOpenChange={setAsking}
+            n={n}
+            locks={locking && (!locks || locks.length > 0)}
+            onStart={(ms) => {
+              setAsking(false);
+              onStart("stream", ms);
+            }}
+          />
         </>
       }
     >
@@ -2826,6 +2882,50 @@ function StartPanel({ plain = false, show, episode: n, saved, runtimeMs, onStart
     </StartFrame>
   );
 }
+
+/** I'm part way through: the time on their TV, then one button that says what it does. Closed, nothing's happened. */
+function WhereSheet({ open, onOpenChange, n, locks, onStart }: { open: boolean; onOpenChange: (o: boolean) => void; n: number; /** Starting closes picks of theirs. */ locks: boolean; onStart: (ms: number) => void }) {
+  const [text, setText] = useState("");
+  const ms = parseRuntime(text);
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange} title="Where are you in it?" subtitle="Type the time on your TV or player">
+      <form
+        data-start-where
+        className="pt-1"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (ms !== null) onStart(ms);
+        }}
+      >
+        <TimeBox
+          data-start-where-time
+          value={text}
+          onChange={setText}
+          placeholder="0:00"
+          aria-label={`The time on your TV, in Episode ${n}`}
+          style={{ fontSize: 40 }}
+          className="type-num h-[76px] w-full rounded-[4px] bg-background text-center outline-[1.5px] -outline-offset-[1.5px] outline-edge focus:outline-foreground"
+        />
+        {locks && (
+          <p data-start-where-locks className="mt-3 flex items-center gap-2 text-body font-semibold leading-snug">
+            <Lock className="size-[18px] flex-none" aria-hidden />
+            Starting locks your picks for Episode {n}
+          </p>
+        )}
+        <Btn tone="must" wide type="submit" data-start-where-go disabled={ms === null} className="mt-3">
+          {ms === null ? "Start" : `Start at ${runtimeText(ms)}`}
+        </Btn>
+      </form>
+    </Sheet>
+  );
+}
+
+/** A start made by mistake, while nothing about the episode has been shown here: taken back, picks open again. */
+const Mistake = ({ onTake }: { onTake: () => unknown }) => (
+  <Btn wide action={onTake} data-watch-mistake className="mt-1 !min-h-11 !bg-transparent !outline-0 text-muted-foreground">
+    I started by mistake
+  </Btn>
+);
 
 /** How far into the episode, in words: "7 min in" (the cold read took "7:26 in" for a time of day). */
 const minIn = (ms: number) => (ms < 60_000 ? "just started" : `${Math.round(ms / 60_000)} min in`);
@@ -3228,7 +3328,7 @@ function AdsChoice({ ads, typed, guess: guessed, slotMs, waiting = false, onChan
 
 // ---------- the sheets ----------
 
-function SetTimeSheet({ open, at, mode, together, paused, ads, onOpenChange, onSet, onNudge, onMode, onPause, onEnd }: {
+function SetTimeSheet({ open, at, mode, together, paused, ads, onOpenChange, onSet, onNudge, onMode, onPause, onMistake, onEnd }: {
   open: boolean;
   at: number;
   mode: Mode;
@@ -3241,6 +3341,7 @@ function SetTimeSheet({ open, at, mode, together, paused, ads, onOpenChange, onS
   onNudge: (byMs: number) => void;
   onMode: (m: Mode) => void;
   onPause: () => void;
+  onMistake: (() => unknown) | null;
   onEnd: () => void;
 }) {
   const [v, setV] = useState("");
@@ -3296,6 +3397,7 @@ function SetTimeSheet({ open, at, mode, together, paused, ads, onOpenChange, onS
       <button type="button" data-watch-nudge="end" onClick={onEnd} className="mt-3 h-11 w-full text-body-small font-bold text-muted-foreground">
         End the episode ›
       </button>
+      {onMistake && <Mistake onTake={onMistake} />}
     </Sheet>
   );
 }

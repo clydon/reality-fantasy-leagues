@@ -106,8 +106,10 @@ const check = (ok, what, detail = "") => {
       await p.locator('[data-watch-start] [data-ads="none"]').click({ timeout: 2000 }).catch(() => {});
       await p.waitForTimeout(400);
       await shot("s1-start");
-      await p.locator('[data-start="set"]').click();
+      await p.locator('[data-start="stream"]').click();
       await p.waitForTimeout(9000); // the lock's toast goes
+      await p.locator("[data-watch-clock]").click();
+      await p.waitForTimeout(700);
       await shot("s2-clock");
       await p.locator("[data-watch-time]").fill("40:00");
       await p.locator("[data-watch-time]").press("Enter");
@@ -128,12 +130,15 @@ const check = (ok, what, detail = "") => {
     await p.waitForTimeout(400);
     await shot("2-start-no-ads");
 
+    // Part way through: it asks where first, and nothing's started till it's said (1128).
     await p.locator('[data-start="set"]').click();
-    await p.locator("[data-watch-time]").waitFor();
+    await p.locator("[data-start-where-time]").waitFor();
     await p.waitForTimeout(700);
-    await shot("3-clock-sheet");
-    await p.locator("[data-watch-time]").fill("40:00");
-    await p.locator("[data-watch-time]").press("Enter");
+    check((await p.locator("[data-watch-start]").count()) === 1 && (await p.locator("[data-watch-clock]").getAttribute("data-watch-clock")) === "0", "part way: asked where, with nothing started");
+    await shot("3-where");
+    await p.locator("[data-start-where-time]").pressSequentially("4000");
+    check((await p.locator("[data-start-where-time]").inputValue()) === "40:00", "part way: its colon goes in by itself (1120)");
+    await p.locator("[data-start-where-time]").press("Enter");
     const t0 = Date.now();
     // Nobody's spoken yet, so Reddit has the whole talk: its last fourteen, and (once alex has said something) one row of all that's passed.
     const some = await until(async () => (await lines.count()) >= 12);
@@ -219,7 +224,8 @@ const check = (ok, what, detail = "") => {
     await p.waitForTimeout(1500);
     check((await p.locator("[data-watch-start] [data-watch-ads]").count()) === 1, "none: no thread, and the question's on the Start");
     await shot("8-no-thread");
-    await p.locator('[data-start="set"]').click();
+    await p.locator('[data-start="stream"]').click();
+    await p.locator("[data-watch-clock]").click();
     await p.waitForTimeout(700);
     check((await p.locator('[role="dialog"] [data-watch-ads]').count()) === 1, "none: and on the clock's sheet");
 

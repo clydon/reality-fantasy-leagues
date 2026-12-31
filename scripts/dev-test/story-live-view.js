@@ -316,9 +316,8 @@ let subWas = null;
     await shot("start");
     // Already watching? Set where you are (Round 2k): 28:00 on his clock, then paused, so every still is the same moment.
     await pg.locator('[data-start="set"]').click();
-    await pg.locator("[data-watch-start]").waitFor({ state: "detached", timeout: 5000 });
-    await sheet().locator("[data-watch-time]").fill("28:00");
-    await sheet().getByRole("button", { name: "Set" }).click();
+    await sheet().locator("[data-start-where-time]").fill("28:00");
+    await sheet().locator("[data-start-where-go]").click();
     await pg.waitForTimeout(800);
     await closeSheet();
     await pg.locator("[data-watch-pause]").first().click();

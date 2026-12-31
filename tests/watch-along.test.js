@@ -106,6 +106,19 @@ test("what a reaction may carry: KLIPY's own pictures (GIPHY's, sent before) onl
 
 // ---------- who's on now (step 13 part 2) ----------
 
+test("a start by mistake: a minute to take it back, and any time after while nothing about the episode has reached them", () => {
+  const S = require("../src/lib/game/state-logic.js");
+  const at = Date.parse("2026-01-08T01:00:00Z");
+  const locked = () => ({ players: [{ id: "a" }], episodes: [{ id: "e8", number: 8, lockedIn: { a: new Date(at).toISOString() } }] });
+  const taken = (o, later) => S.GhostLogic.unlockIn(locked(), "a", 8, at + later, W.undoLockFor({ episode: 8, ...o }));
+  assert.equal(taken({ mark: 7, unseen: false }, 30_000), true);
+  assert.equal(taken({ mark: 7, unseen: false }, 61_000), false, "something's been shown: only the mis-tap's minute");
+  assert.equal(taken({ mark: 7, unseen: true }, 40 * 60_000), true);
+  assert.equal(taken({ mark: 7, unseen: true }, 3 * 24 * 3600_000), true);
+  assert.equal(taken({ mark: 8, unseen: true }, 61_000), false, "its results are theirs by now, whatever the phone says");
+  assert.equal(taken({ mark: null, unseen: true }, 61_000), false, "somebody who sees results as they come");
+});
+
 test("someone else's clock: where it's got to since it was read, and how far from yours", () => {
   assert.equal(W.watcherAt({ at: 60_000, running: true }, 4_000), 64_000);
   assert.equal(W.watcherAt({ at: 60_000, running: false }, 4_000), 60_000, "paused: it stays");

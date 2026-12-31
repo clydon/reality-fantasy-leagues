@@ -154,6 +154,12 @@ export const lagAt = (l: Lag, now: number): number => l.ms + (l.since === null ?
 /** The clock moved by `byMs`: back is further behind, on catches up (never past live). */
 export const moveLag = (l: Lag, now: number, byMs: number): Lag => ({ ms: Math.max(0, lagAt(l, now) - byMs), since: l.since === null ? null : now });
 
+/** Starting an episode locks your picks for it; how long after they can be opened again (the lock-in route). Said by mistake, a minute whatever's happened since.
+ *  Later than that it's only for somebody nothing about the episode has reached: its results aren't theirs yet (`mark`), and their phone has shown them nothing
+ *  from it (`unseen`: no result, no friend's line, nothing of Reddit's from inside it). */
+export const UNDO_LOCK_MS = 60_000;
+export const undoLockFor = (o: { mark: number | null; episode: number; unseen: boolean }): number => (o.unseen && o.mark === o.episode - 1 ? Infinity : UNDO_LOCK_MS);
+
 // ---------- who's on now (step 13 part 2) ----------
 
 /** Someone is watching now while their open watch along's heartbeat is this recent (it sends one at least every BEAT_MS). */
