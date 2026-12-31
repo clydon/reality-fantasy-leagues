@@ -26,6 +26,8 @@ const LENGTHS = new Set(["one", "few", "season"]);
 const FROM = new Set(["base", "community", "describe", "saved", "again"]);
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const hashOf = (key: string) => createHash("sha256").update(key).digest("hex");
+/** What a saved game's told apart by, as it's kept. */
+export const savedKey = (base: string, spec: Record<string, unknown>) => ({ key: recipeKey(base, spec), hash: hashOf(recipeKey(base, spec)) });
 
 export async function savedGames(user: SessionUser): Promise<SavedGame[]> {
   const { rows } = await pool.query(

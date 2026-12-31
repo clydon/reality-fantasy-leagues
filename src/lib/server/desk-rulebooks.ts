@@ -300,7 +300,7 @@ async function researchOf(r: Rulebook, now: RulebookBlocks, season: Awaited<Retu
   const [{ rows: runs }, { rows: answers }] = await Promise.all([
     pool.query("SELECT kind, started_at FROM desk_runs WHERE rulebook_id = $1 AND done_at IS NULL AND asked_at > now() - make_interval(secs => $2)", [r.id, ASK_WAIT_MS / 1000]),
     pool.query(
-      `SELECT DISTINCT ON (a.kind) a.id, a.kind, a.source, a.answer, a.created_at, a.through_episode, a.settled, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS who
+      `SELECT DISTINCT ON (a.kind) a.id, a.kind, a.source, a.answer, a.created_at, a.through_episode, a.settled, a.points_scale, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS who
          FROM rulebook_answers a LEFT JOIN "user" u ON u.id = a.by_user
         WHERE a.rulebook_id = $1 AND a.settled_at IS NULL ORDER BY a.kind, a.created_at DESC`,
       [r.id]
@@ -315,7 +315,7 @@ async function researchOf(r: Rulebook, now: RulebookBlocks, season: Awaited<Retu
   const state = (kind: ResearchKind): RulebookResearchState => {
     const run = runs.find((x) => x.kind === RUN_KIND[kind]);
     const a = answers.find((x) => x.kind === kind);
-    const made = a ? card({ id: a.id, kind, source: a.source, by: a.who ?? null, at: a.created_at.toISOString(), through: a.through_episode ?? null }, a.answer, now, { castNames, mark, episodeCount: max, settled: a.settled ?? {}, counts }) : null;
+    const made = a ? card({ id: a.id, kind, source: a.source, by: a.who ?? null, at: a.created_at.toISOString(), through: a.through_episode ?? null }, a.answer, now, { castNames, mark, episodeCount: max, settled: a.settled ?? {}, counts, unitsIn: a.points_scale }) : null;
     return {
       asking: run ? (run.started_at ? "Asking our bot now · about 2 minutes" : "Waiting to ask our bot") : null,
       // An answer with nothing left to see, only what's held for later: nothing, and no sign of it.
@@ -335,6 +335,8 @@ interface ReviewContext {
   settled: Record<string, string>;
   /** How often each moment has really happened (db/prices.js). */
   counts: MomentCounts;
+  /** How many points a step was where it was asked for (rulebook_answers.points_scale). */
+  unitsIn?: number;
 }
 
 /**
@@ -732,7 +734,7 @@ export async function settleRulebookAnswer(user: SessionUser, id: string, body: 
 /** The settling itself, for the desk's rulebook or a couch's own copy (our-scores.ts). */
 export async function settleRows(user: SessionUser, id: string, body: { answer?: unknown; status?: unknown; ids?: unknown; declined?: unknown }): Promise<void> {
   if (body.status !== "used" && body.status !== "dismissed") throw new HttpError(400, "status is used or dismissed");
-  const { rows } = await pool.query("SELECT id, kind, answer, settled FROM rulebook_answers WHERE id = $1 AND rulebook_id = $2 AND settled_at IS NULL", [String(body.answer), id]);
+  const { rows } = await pool.query("SELECT id, kind, answer, settled, points_scale FROM rulebook_answers WHERE id = $1 AND rulebook_id = $2 AND settled_at IS NULL", [String(body.answer), id]);
   if (!rows.length) throw new HttpError(404, "That answer isn't waiting");
   const a = rows[0];
   const ids = Array.isArray(body.ids) ? body.ids.filter((x): x is string => typeof x === "string") : null;
@@ -749,7 +751,7 @@ export async function settleRows(user: SessionUser, id: string, body: { answer?:
     const castNames = season ? (await pool.query("SELECT name FROM season_cast WHERE season_id = $1", [season.id])).rows.map((c) => c.name as string) : [];
     let open = 0;
     try {
-      const review = reviewScores(parseScoresAnswer(a.answer), now, { castNames, episodeCount: season?.episodeCount ?? null, settled, counts: await momentCounts(pool, season?.id ?? null) });
+      const review = reviewScores(parseScoresAnswer(a.answer), now, { castNames, episodeCount: season?.episodeCount ?? null, settled, counts: await momentCounts(pool, season?.id ?? null), unitsIn: a.points_scale });
       open = review.rows.filter((x) => x.changed).length + review.added.length + review.held.length;
     } catch {
       open = 0;
@@ -883,14 +885,14 @@ export interface ScoresApplied {
 export async function applyScores(by: string, id: string, answerId: string, picks: { ids?: string[] | null; declined?: string[] }, opts: { everything: boolean }): Promise<ScoresApplied> {
   const r = await row(id);
   const season = await seasonOf(r);
-  const { rows } = await pool.query("SELECT id, answer, settled FROM rulebook_answers WHERE id = $1 AND rulebook_id = $2 AND kind = 'scores' AND settled_at IS NULL", [answerId, id]);
+  const { rows } = await pool.query("SELECT id, answer, settled, points_scale FROM rulebook_answers WHERE id = $1 AND rulebook_id = $2 AND kind = 'scores' AND settled_at IS NULL", [answerId, id]);
   if (!rows.length) throw new HttpError(404, "That answer isn't waiting");
   const a = rows[0];
   const castNames = season ? (await pool.query("SELECT name FROM season_cast WHERE season_id = $1", [season.id])).rows.map((c) => c.name as string) : [];
   const raw = !opts.everything && season ? await seenThrough(by, season.id) : 0;
   const mark = raw > 0 && raw !== EVERYTHING ? raw : null;
   const now = blocksAt(r.blocks, await inForceEdits(pool, id), Infinity);
-  const review = reviewScores(parseScoresAnswer(a.answer), now, { castNames, mark, episodeCount: season?.episodeCount ?? null, settled: a.settled ?? {}, counts: await momentCounts(pool, season?.id ?? null) });
+  const review = reviewScores(parseScoresAnswer(a.answer), now, { castNames, mark, episodeCount: season?.episodeCount ?? null, settled: a.settled ?? {}, counts: await momentCounts(pool, season?.id ?? null), unitsIn: a.points_scale });
   if (review.problems.length) throw new HttpError(400, review.problems[0].message);
   const decidable = [...review.rows.filter((x) => x.changed).map((x) => x.id), ...review.added.map((m) => m.id)];
   const declined = (picks.declined ?? []).filter((x) => decidable.includes(x));

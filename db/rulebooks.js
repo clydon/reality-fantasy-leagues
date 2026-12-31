@@ -36,6 +36,7 @@ const { comebackFromLeft } = require("../src/lib/game/formats/rulebook-roster.js
 const { blocksProblems, kindOf } = require("../src/lib/game/formats/rulebook-schema.js");
 const { formatProblems } = require("../src/lib/game/formats/define.js");
 const { goneIds, heldData } = require("../src/lib/game/formats/story-moments.js");
+const { SCALE } = require("../src/lib/game/formats/scale.js");
 const ShowFormats = require("./show-formats.js");
 
 // ---------- the flag ----------
@@ -107,7 +108,7 @@ const rowOut = (r) =>
     reader: r.reader, blocks: r.blocks, compiled: heldData(r.compiled, r.blocks, r.aliases), compiledSource: r.compiled_source, base: r.base,
     aliases: r.aliases, phaseStarts: r.phase_starts, provenance: r.provenance, version: r.version,
     visibility: r.visibility, reviewStatus: r.review_status, createdBy: r.created_by, approvedBy: r.approved_by,
-    approvedAt: r.approved_at, createdAt: r.created_at, updatedAt: r.updated_at,
+    approvedAt: r.approved_at, createdAt: r.created_at, updatedAt: r.updated_at, pointsScale: r.points_scale,
   };
 
 const one = async (db, sql, params) => (await db.query(sql, params)).rows[0] || null;
@@ -120,6 +121,8 @@ const COLUMNS = {
   blocks: "blocks", compiled: "compiled", compiledSource: "compiled_source", base: "base", aliases: "aliases",
   phaseStarts: "phase_starts", provenance: "provenance", visibility: "visibility", reviewStatus: "review_status",
   createdBy: "created_by", approvedBy: "approved_by", approvedAt: "approved_at",
+  // How many points a step is where its numbers are written (formats/scale.js; migration 0559): a copy has its original's.
+  pointsScale: "points_scale",
 };
 const JSON_COLUMNS = new Set(["blocks", "compiled", "base", "aliases", "phase_starts", "provenance"]);
 const valueFor = (column, v) => (JSON_COLUMNS.has(column) ? json(v) : v ?? null);
@@ -224,7 +227,7 @@ async function copyRulebook(db, fromId, { ownerKind, seasonId = null, leagueId =
     leagueId: ownerKind === "league" ? leagueId : null, isTemplate: false, status: status || (ownerKind === "library" ? "draft" : "in_force"),
     parentKind: "rulebook", parentId: from.id, parentVersion: from.version, reader: from.reader, blocks: from.blocks,
     compiled: from.compiled, compiledSource: from.compiledSource, base: from.base, aliases: from.aliases, phaseStarts: from.phaseStarts,
-    provenance: { from: "rulebook", id: from.id, version: from.version }, reviewStatus: from.reviewStatus, createdBy: userId,
+    provenance: { from: "rulebook", id: from.id, version: from.version }, reviewStatus: from.reviewStatus, createdBy: userId, pointsScale: from.pointsScale,
   });
   if (ownerKind === "season") await db.query("UPDATE show_seasons SET rulebook_id=$1 WHERE id=$2", [copy.id, seasonId]);
   if (ownerKind === "league") await db.query("UPDATE leagues SET rulebook_id=$1 WHERE id=$2", [copy.id, leagueId]);
@@ -495,8 +498,8 @@ async function sourceFor(db, formatId) {
   const format = Formats.formatFor(formatId, stored);
   const builtIn = builtInIdOf(format);
   if (builtIn) return { kind: "builtin", id: builtIn, data: format.data, version: null, fellBack: !!formatId && formatId !== builtIn };
-  const r = await one(db, "SELECT version FROM show_formats WHERE id=$1", [formatId]);
-  return { kind: "show_format", id: formatId, data: stored, version: r ? r.version : null, fellBack: false };
+  const r = await one(db, "SELECT version, points_scale FROM show_formats WHERE id=$1", [formatId]);
+  return { kind: "show_format", id: formatId, data: stored, version: r ? r.version : null, pointsScale: r ? r.points_scale : SCALE, fellBack: false };
 }
 
 // A source's rulebook as columns: its blocks and aliases (a built-in's own, else read back from the data), its data
@@ -505,7 +508,7 @@ function legacyFields(source) {
   const r = source.kind === "builtin" ? rulebookFor(source.id) : rulebookFor(source.id, source.data);
   return {
     name: source.data.name, kind: kindOf(r.blocks), reader: r.reader, blocks: r.blocks, aliases: r.aliases || {},
-    compiled: source.data, base: source.data, compiledSource: "legacy",
+    compiled: source.data, base: source.data, compiledSource: "legacy", pointsScale: source.pointsScale ?? SCALE,
     provenance: { from: source.kind, id: source.id, ...(source.version != null ? { version: source.version } : {}) },
   };
 }
@@ -542,7 +545,7 @@ async function ensureTemplate(db, source) {
 async function ensureLibraryEntry(db, entry) {
   const want = {
     name: entry.show, kind: kindOf(entry.blocks), reader: "research", blocks: entry.blocks, aliases: {}, compiled: entry.compiled,
-    compiledSource: "blocks", base: null, provenance: { from: "library", id: entry.id, researched: entry.researched, leftOut: entry.leftOut || [] },
+    compiledSource: "blocks", base: null, pointsScale: SCALE, provenance: { from: "library", id: entry.id, researched: entry.researched, leftOut: entry.leftOut || [] },
   };
   const find = () => one(db, "SELECT * FROM rulebooks WHERE owner_kind='library' AND parent_kind='library' AND parent_id=$1", [entry.id]);
   let found = rowOut(await find());
@@ -659,7 +662,7 @@ async function sameAsLastSeason(db, seasonId, name) {
       name, kind: kindOf(blocks), ownerKind: "season", seasonId, isTemplate: false, status: "in_force", parentKind: "rulebook", parentId: last.id,
       parentVersion: last.version, reader: last.reader, blocks, compiled: last.compiled, compiledSource: "blocks", base: last.base, aliases: last.aliases,
       phaseStarts: {}, provenance: { from: "rulebook", id: last.id, version: last.version, sameAsLastSeason: true }, reviewStatus: last.reviewStatus,
-      createdBy: last.createdBy,
+      createdBy: last.createdBy, pointsScale: last.pointsScale,
     },
     { onConflict: "(season_id) WHERE owner_kind = 'season' AND status <> 'archived'" }
   );
@@ -709,7 +712,7 @@ async function freshRules(db, row, { base } = {}) {
   const now = await updateRulebook(
     db,
     row.id,
-    { blocks, kind: kindOf(blocks), compiled: data, base: on.base, ...(blocks !== row.blocks ? { parentVersion: last.version } : {}) },
+    { blocks, kind: kindOf(blocks), compiled: data, base: on.base, ...(blocks !== row.blocks ? { parentVersion: last.version, pointsScale: last.pointsScale } : {}) },
     { bump: true }
   );
   return asMade ? updateRulebook(db, row.id, { provenance: { ...now.provenance, asMade: now.version } }) : now;
@@ -754,7 +757,7 @@ function fromBuiltInBlocks(source, phaseStarts) {
   const { blocks, aliases = {} } = ownBlocks(source);
   const { data, problems } = compileRulebook(blocks, { aliases, reader: "research", phaseStarts });
   if (problems.length) throw new Error(`${source.data.name}'s blocks don't compile: ${problems.join("; ")}`);
-  return { kind: kindOf(blocks), reader: "research", blocks, aliases, compiled: data, base: null, compiledSource: "blocks" };
+  return { kind: kindOf(blocks), reader: "research", blocks, aliases, compiled: data, base: null, compiledSource: "blocks", pointsScale: SCALE };
 }
 
 // Compiled from a built-in's blocks and never edited: what fromBuiltInBlocks made, which follows the blocks as they stand.
