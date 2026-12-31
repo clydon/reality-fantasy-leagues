@@ -1047,8 +1047,19 @@ const hash = (read) => crypto.createHash("sha1").update(read).digest("hex");
 // The record still plays the pieces built but off (built-off.js: A14 part 7's outside number, in q-outside, q-outside-lives and
 // q-outside-pot), in the engine's own game-spec and the copy game-view.ts loads through jiti.
 const { builtOn } = require("./built-off.js");
+// What each moment was worth when the record was made. The record proves how the scorers add up, so it's read at these whatever a
+// show's moments are worth now (a moment's price is tests/rulebook-scores.test.js's to prove).
+const WORTH = {
+  individualImmunity: { exclusive: 3, shared: 4 }, challengeRunnerUp: { exclusive: 1.5, shared: 2 }, challengeThird: 1, tribeImmunity: 1,
+  rewardWin: { exclusive: 1, shared: 1.5 }, chosenForReward: 0.5, idolFound: 2, idolPlayed: 1, learnedOfAdvantage: 0, votesNegated: 2,
+  wentOnJourney: 1, wentToExile: 0, votedWithMajority: { exclusive: 0.5, shared: 1 }, zeroVotesSafe: { exclusive: 0.5, shared: 1 },
+  survivedVotes: 1.5, advantageTargeted: -0.5, satOut: -0.5, votedAgainstMajority: 0, votedOut: -3, quit: -5, medevac: 0,
+  wonFireMaking: 2, lostFireMaking: -1, finalist: { exclusive: 2, shared: 3 }, juryVote: { exclusive: 0.5, shared: 1 },
+  zeroJuryVotes: { exclusive: -2, shared: -3 }, soleSurvivor: { exclusive: 1, shared: 3 },
+};
 function engine(root = path.join(__dirname, "..", "..")) {
   let gv = null;
+  for (const e of require(path.join(root, "src/lib/game/formats/index.js")).formatFor("survivor").events) if (e.id in WORTH) e.defaultPoints = WORTH[e.id];
   return {
     S: require(path.join(root, "src/lib/game/state-logic.js")),
     G: builtOn(require(path.join(root, "src/lib/game/game-spec/index.js"))),

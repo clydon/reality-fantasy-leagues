@@ -219,7 +219,7 @@ function entryShapes(blocks) {
   // Any time: the twists' moments (who, then on whom where it's known), the ways out no segment causes, the moments added by hand.
   const anyTime = [];
   for (const t of list(b.twists).filter(isObj)) {
-    const mine = [...on.values()].filter((m) => !m.custom && m.from.twist === t.id && m.ask);
+    const mine = [...on.values()].filter((m) => !m.custom && m.from.twist === t.id && (m.ask || m.instead));
     const pair = t.type === 'advantage' && t.onWhom === true
       ? [[`${t.id}SavedSomeone`, `${t.id}SavedByOther`], [`${t.id}PlayedOnSomeone`, `${t.id}UsedAgainst`]].filter(([by, to]) => has(by) && has(to))
       : [];

@@ -187,8 +187,8 @@ export async function saveTemplate(user: SessionUser, id: string, opts: { shape?
   if (shape && blocks.kind !== shape.kind) throw new HttpError(400, `${show} isn't ${KINDS[shape.kind].name.toLowerCase()}`);
   const { rows: made } = await pool.query(
     `INSERT INTO rulebooks (name, kind, owner_kind, is_template, status, parent_kind, parent_id, parent_version, reader, blocks, compiled, compiled_source, base, aliases,
-                            phase_starts, provenance, review_status, created_by, approved_by, approved_at)
-     VALUES ($1, $2, 'library', true, 'in_force', 'rulebook', $3, $4, $5, $6, $7, 'blocks', $8, $9, '{}'::jsonb, $10, 'approved', $11, $11, now()) RETURNING id`,
+                            phase_starts, provenance, review_status, created_by, approved_by, approved_at, points_scale)
+     VALUES ($1, $2, 'library', true, 'in_force', 'rulebook', $3, $4, $5, $6, $7, 'blocks', $8, $9, '{}'::jsonb, $10, 'approved', $11, $11, now(), $12) RETURNING id`,
     [
       shape ? shape.name : show,
       blocks.kind ?? r.kind,
@@ -201,6 +201,7 @@ export async function saveTemplate(user: SessionUser, id: string, opts: { shape?
       JSON.stringify(r.aliases ?? {}),
       JSON.stringify({ from: "rulebook", id, version: r.version, shows: shape ? [...new Set([show, ...shape.like])] : [show], ...(shape ? { shape: shape.id } : {}) }),
       user.id,
+      r.pointsScale ?? 2,
     ]
   );
   await logDesk(pool, { entity: "rulebook", entityId: id, action: "template", text: shape ? `Saved as the ${shape.name} starting point` : "Saved as a starting point for new shows", userId: user.id });

@@ -241,10 +241,10 @@ test("a lineup's moments times how each one joined, while they're yours", () => 
   assert.ok(S.addScoringEvent(s, ep(s, 2).id, "idolFound", cid(s, 1)));
   assert.ok(S.addScoringEvent(s, ep(s, 2).id, "idolFound", cid(s, 3)));
   out(s, 2, 6);
-  assert.deepEqual(totals(s), { ann: 1.5, bo: 2, cy: -3 });
+  assert.deepEqual(totals(s), { ann: 3, bo: 4, cy: -6 });
   // The episode's lines say it.
   const lines = S.ActiveRosterLogic.episodeScore(s, ep(s, 2), "ann").lines;
-  assert.deepEqual(lines.map((l) => [s.castaways.find((c) => c.id === l.castawayId).name, l.points]), [["C1", 2], ["C2", 0], ["C9", 2.5]]);
+  assert.deepEqual(lines.map((l) => [s.castaways.find((c) => c.id === l.castawayId).name, l.points]), [["C1", 4], ["C2", 0], ["C9", 5]]);
   assert.equal(S.ActiveRosterLogic.combines(s), true);
   // Without a multiplier: C9's immunity in full, 3: -3 + 3.
   const plain = league(bestBall(undefined));
@@ -252,5 +252,5 @@ test("a lineup's moments times how each one joined, while they're yours", () => 
   replace(plain, 9, 0);
   assert.ok(S.addScoringEvent(plain, ep(plain, 2).id, "individualImmunity", cid(plain, 9)));
   out(plain, 2, 6);
-  assert.deepEqual(totals(plain), { ann: 0, bo: 0, cy: -3 });
+  assert.deepEqual(totals(plain), { ann: 0, bo: 0, cy: -6 });
 });

@@ -306,7 +306,7 @@
       {
         "id": "headOfHouseholdCompetitionWon",
         "label": "Won the Head of Household Competition",
-        "defaultPoints": 2,
+        "defaultPoints": 4,
         "tags": [
           "threat",
           "safety"
@@ -315,7 +315,7 @@
       {
         "id": "nominationCeremonyPicked",
         "label": "At risk at the Nomination Ceremony",
-        "defaultPoints": -0.5,
+        "defaultPoints": -1,
         "tags": [
           "danger"
         ]
@@ -323,19 +323,19 @@
       {
         "id": "powerOfVetoCompetitionWon",
         "label": "Won the Power of Veto Competition",
-        "defaultPoints": 2,
+        "defaultPoints": 4,
         "tags": []
       },
       {
         "id": "powerOfVetoCompetitionEarnedAdvantage",
         "label": "Earned an advantage at the Power of Veto Competition",
-        "defaultPoints": 2,
+        "defaultPoints": 4,
         "tags": []
       },
       {
         "id": "vetoMeetingSaved",
         "label": "Saved at the Veto Meeting",
-        "defaultPoints": 1,
+        "defaultPoints": 2,
         "tags": [
           "safety"
         ]
@@ -343,7 +343,7 @@
       {
         "id": "vetoMeetingReplacement",
         "label": "Named as the replacement at the Veto Meeting",
-        "defaultPoints": -0.5,
+        "defaultPoints": -1,
         "tags": [
           "danger"
         ]
@@ -351,7 +351,7 @@
       {
         "id": "bbBlockBusterWon",
         "label": "Won the BB Block Buster",
-        "defaultPoints": 2,
+        "defaultPoints": 4,
         "tags": [
           "threat",
           "safety"
@@ -360,7 +360,7 @@
       {
         "id": "evictionVoteZeroVotes",
         "label": "Zero votes at Eviction Vote",
-        "defaultPoints": 0.5,
+        "defaultPoints": 1,
         "tags": [
           "safe",
           "safety"
@@ -369,7 +369,7 @@
       {
         "id": "evictionVoteSurvivedVotes",
         "label": "Received votes at Eviction Vote and survived",
-        "defaultPoints": 1,
+        "defaultPoints": 2,
         "tags": [
           "danger",
           "safety"
@@ -378,7 +378,7 @@
       {
         "id": "evictionVoteVotedWithMajority",
         "label": "Voted with the majority",
-        "defaultPoints": 0.5,
+        "defaultPoints": 1,
         "tags": [
           "safe"
         ]
@@ -392,7 +392,7 @@
       {
         "id": "finalHeadOfHouseholdCompetitionWon",
         "label": "Won the Final Head of Household Competition",
-        "defaultPoints": 2,
+        "defaultPoints": 4,
         "tags": [
           "threat",
           "safety"
@@ -401,85 +401,85 @@
       {
         "id": "diamondPowerOfVetoGot",
         "label": "Got Diamond Power of Veto",
-        "defaultPoints": 2,
+        "defaultPoints": 4,
         "tags": []
       },
       {
         "id": "diamondPowerOfVetoPlayed",
         "label": "Played Diamond Power of Veto",
-        "defaultPoints": 1,
+        "defaultPoints": 2,
         "tags": []
       },
       {
         "id": "diamondPowerOfVetoSavedSomeone",
         "label": "Used Diamond Power of Veto to save someone",
-        "defaultPoints": 1,
+        "defaultPoints": 2,
         "tags": []
       },
       {
         "id": "diamondPowerOfVetoUsedAgainst",
         "label": "Had Diamond Power of Veto used against them",
-        "defaultPoints": -1,
+        "defaultPoints": -2,
         "tags": []
       },
       {
         "id": "diamondPowerOfVetoSavedByOther",
         "label": "Saved by Diamond Power of Veto someone else played",
-        "defaultPoints": 1,
+        "defaultPoints": 2,
         "tags": []
       },
       {
         "id": "diamondPowerOfVetoPlayedOnSomeone",
         "label": "Played Diamond Power of Veto on someone",
-        "defaultPoints": 1,
+        "defaultPoints": 2,
         "tags": []
       },
       {
         "id": "evictedByHouseVote",
         "label": "Evicted by House Vote",
-        "defaultPoints": -3,
+        "defaultPoints": -6,
         "implied": true,
         "tags": []
       },
       {
         "id": "voluntaryDeparture",
         "label": "Voluntary Departure",
-        "defaultPoints": -3,
+        "defaultPoints": -6,
         "implied": true,
         "tags": []
       },
       {
         "id": "removedFromGame",
         "label": "Removed from the Game",
-        "defaultPoints": -3,
+        "defaultPoints": -6,
         "implied": true,
         "tags": []
       },
       {
         "id": "finalist",
         "label": "Finalist",
-        "defaultPoints": 2,
+        "defaultPoints": 4,
         "implied": true,
         "tags": []
       },
       {
         "id": "seasonWinner",
         "label": "Season Winner",
-        "defaultPoints": 5,
+        "defaultPoints": 10,
         "implied": true,
         "tags": []
       },
       {
         "id": "finaleJuryVote",
         "label": "Each jury vote received",
-        "defaultPoints": 0.5,
+        "defaultPoints": 1,
         "implied": true,
         "tags": []
       },
       {
         "id": "finaleNoJuryVotes",
         "label": "Finalist with no jury votes",
-        "defaultPoints": -2,
+        "defaultPoints": -4,
         "implied": true,
         "tags": []
       },

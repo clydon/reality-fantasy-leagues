@@ -235,8 +235,8 @@ test("a moment recaps often leave out is marked, by its rulebook and nothing els
   own.customMoments.push({ id: "criedAtCamp", label: "Cried at camp", counted: "yesNo", answeredBy: "league", reliability: "patchy" });
   const rareIn = (groups) => groups.flatMap((g) => g.items).filter((i) => i.rare).map((i) => i.id).sort();
   const compiled = compileRulebook(own, { aliases, id: "t" }).data;
-  assert.deepEqual(rareIn(pointGroups(own, { compiled, aliases, seen: Infinity })), ["learnedOfAdvantage", "wentThroughABag"]);
-  assert.deepEqual(rareIn(pointGroups(own, { seen: Infinity })), ["learnedOfAdvantage", "wentThroughABag"]);
+  assert.deepEqual(rareIn(pointGroups(own, { compiled, aliases, seen: Infinity })), ["learnedOfAdvantage", "searchedAnotherPlayersBag", "wentThroughABag"]);
+  assert.deepEqual(rareIn(pointGroups(own, { seen: Infinity })), ["learnedOfAdvantage", "searchedAnotherPlayersBag", "wentThroughABag"]);
   // It reaches the page beside the moment.
   const s = leagueOf("lineup");
   const page = pageOf(s, s.players[0].id);

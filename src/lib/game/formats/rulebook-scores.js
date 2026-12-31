@@ -15,6 +15,8 @@
 //   totals differ              what most of the field gets each week (along, edge) is small; what one or two people
 //                              get (earned and up) is 2 or more, so weekly totals spread instead of bunching
 //
+// (Every number said here, and written below, is in steps; what a step is worth in points is scale.js's to say. The ask, and everything exported, is in points.)
+//
 // Rarity (the user, 2026-11-05): a rare advantage is worth a smidge more than a common one, so a moment on earned or
 // above gains 0, 0.5 or 1 by how often it comes up across a season; a small edge gains nothing (it's still a small edge),
 // and a negative one gains nothing (a rare disaster is no worse than a common one, so the worst week stays under the best). It's fixed when the moment is scored, from the show's history:
@@ -56,6 +58,7 @@
 const { OPT, SCHEMA_VERSION, blocksProblems, camelId, partWord } = require('./rulebook-schema.js');
 const { momentsFor } = require('./rulebook-moments.js');
 const { parseRulebookAnswer, builtTwin } = require('./rulebook-research.js');
+const { scaled, scaleOf, SCALE } = require('./scale.js');
 const { standsOn, alwaysBrings, rarityCounted, rolesOwn, hunts } = require('./moment-worth.js');
 const { diffBlocks, opLines } = require('./rulebook-patch.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
@@ -66,9 +69,9 @@ const clone = (v) => JSON.parse(JSON.stringify(v));
 const ID = /^[a-z][A-Za-z0-9]*$/;
 
 /** The ladder, top rung first. A moment stands on one rung; its points are the rung's. */
-const LADDER = [
+const STEPS = [
   { id: 'wonSeason', points: 6, test: "Won the whole season. The finale's winner, nobody else." },
-  { id: 'wonAlone', points: 4, test: "Won the week's biggest contest on their own, or won a head-to-head that sent the loser home (an elimination), or cancelled votes with an advantage they played." },
+  { id: 'wonAlone', points: 4, test: "Won the week's biggest contest on their own, or won a head-to-head that sent the loser home (an elimination)." },
   { id: 'bigPlay', points: 3, test: 'One or two people changed who went home or who was safe: saved someone else with an advantage, won a way back in, reached the final.' },
   { id: 'earned', points: 2, test: "Earned something most people there didn't: found or won an advantage, won a reward alone, won as one of a small team, picked first, survived being the target." },
   { id: 'edge', points: 1, test: 'A small edge on the field: voted for whoever went home, no votes against them, came 2nd, won as one of a large group, votes against them survived.' },
@@ -79,6 +82,7 @@ const LADDER = [
   { id: 'out', points: -2, test: 'Left the game by losing: voted out, lost the elimination, last across the line. The usual way out.' },
   { id: 'ownFault', points: -3, test: 'Left by their own doing: quit, disqualified, removed for conduct.' },
 ];
+const LADDER = STEPS.map((r) => ({ ...r, points: scaled(r.points) }));
 /**
  * What our own two studies found (docs/RESEARCH-scoring-values.md, docs/RESEARCH-traitors-scoring-values.md; the same asked of the whole library: scripts/dev-test/what-tracks.js), for
  * an AI choosing between two rungs (the user, 2026-12-30: "Those studies should be included in the prompt that scores"). Short, and no show named: it's asked of every one.
@@ -94,7 +98,7 @@ const TRACKS = [
   'Where the show has two sides, being on one is worth nothing: a good player on either should come out about even.',
 ];
 /** How often a moment comes up across a season: what a moment on earned or above (RARITY_FROM) gains on top of its rung. */
-const RARITY = [
+const OFTEN = [
   { id: 'mostEpisodes', bump: 0, test: 'It comes up in most episodes.' },
   { id: 'someEpisodes', bump: 0.5, test: 'A few times a season.' },
   { id: 'onceOrTwice', bump: 1, test: 'Once or twice a season, or only at a set point like the final: a kind of play that comes round again.' },
@@ -102,16 +106,19 @@ const RARITY = [
   // be like scoring Lewis's coin flip"): worth 0 whatever the rung, so they're shown and never scored.
   { id: 'oneOff', bump: 0, zero: true, test: "A twist the show offers once a season, not a kind of play that comes round again: a mutiny, a coin flip, a one-time offer or choice. It scores 0 whatever its rung: it rewards whoever happened to have that person that week, not how anyone plays. The final, every season's set point, isn't one: that's onceOrTwice." },
 ];
-/** A moment counted per amount (each point, each $1,000) isn't on the ladder: it's scored per unit, a small number. */
+const RARITY = OFTEN.map((r) => ({ ...r, bump: scaled(r.bump) }));
 /** The least a rung is worth for rarity to count: earned and up, what one or two people get. */
-const RARITY_FROM = 2;
+const FROM = 2;
+const RARITY_FROM = scaled(FROM);
 /** In a shared league (several teams can hold the same person) the rarity step counts this many times over. */
 const SHARED_RARITY = 2;
-const PER_UNIT = { id: 'perUnit', min: 0.01, max: 2 };
+/** A moment counted per amount (each point, each $1,000) isn't on the ladder: it's scored per unit, a small number. */
+const UNIT = { id: 'perUnit', min: 0.01, max: 2 };
+const PER_UNIT = { ...UNIT, min: scaled(UNIT.min), max: scaled(UNIT.max) };
 /** Where what it adds comes from: the show's own repertoire, or this season's. */
 const KNOWN = ['pastSeasons', 'thisSeason'];
-const rungOf = (id) => LADDER.find((r) => r.id === id) || null;
-const rarityOf = (id) => RARITY.find((r) => r.id === id) || null;
+const rungOf = (id) => STEPS.find((r) => r.id === id) || null;
+const rarityOf = (id) => OFTEN.find((r) => r.id === id) || null;
 
 // ---------- the question ----------
 
@@ -145,6 +152,7 @@ function buildScoresPrompt({ show, season, airing = false, aired = 0, episodeCou
   const what = [show, season].filter(Boolean).join(', ') || 'this TV show';
   const part = partWord(b).singular;
   const moments = momentsFor(b);
+  const by = scaleOf(b);
   const parts = [];
   parts.push(
     `These are the moments of ${what} that score in a fantasy game people play along with at home: things one person can do in ${aPart(part)} to earn or lose points. Answer two things: what the show has that none of these moments cover, and which rung of the ladder below each moment you're asked to price stands on, with how often it comes up. Search the web first: the show's wiki (its earlier seasons too: what the show does, not only this season), its network's pages, and recaps${aired ? ` of this season's ${aired === 1 ? 'first episode' : `first ${aired} episodes`}` : ''}. Then answer with ONE JSON object in the shape at the end. Nothing after the JSON.`,
@@ -161,11 +169,11 @@ function buildScoresPrompt({ show, season, airing = false, aired = 0, episodeCou
     ...(hunts(b) ? ["  - Here one side is secret, and both sides must be worth the same played equally well: what somebody only gets to do because they have the secret role (its tasks, its meetings) stands on along."] : []),
     '',
     "The ladder. It's balanced already, so never adjust a value: the week's biggest win beats any two small edges, one bad week undoes at most one good one, and what most people get is small.",
-    ...LADDER.map((r) => `  ${r.id}: ${r.points > 0 ? '+' : ''}${r.points}. ${r.test}`),
-    `  ${PER_UNIT.id}: for a moment counted per amount (each point, each $1,000, each day) only: give "points" per unit (the moment says per how much: "per 1,000" is per $1,000), between ${PER_UNIT.min} and ${PER_UNIT.max}, so a typical ${part}'s total for whoever does best lands on earned (2) or wonAlone (4), and say the typical amount in "why". No rarity step.`,
+    ...STEPS.map((r) => `  ${r.id}: ${r.points > 0 ? '+' : ''}${scaled(r.points, by)}. ${r.test}`),
+    `  ${PER_UNIT.id}: for a moment counted per amount (each point, each $1,000, each day) only: give "points" per unit (the moment says per how much: "per 1,000" is per $1,000), between ${scaled(UNIT.min, by)} and ${scaled(UNIT.max, by)}, so a typical ${part}'s total for whoever does best lands on earned (${scaled(rungOf('earned').points, by)}) or wonAlone (${scaled(rungOf('wonAlone').points, by)}), and say the typical amount in "why". No rarity step.`,
     '',
     'Rarity, for every moment, from how the show has played across its seasons: a moment on earned or above gains this on top of its rung. A smaller one, or a negative one, gains nothing.',
-    ...RARITY.map((r) => (r.zero ? `  ${r.id}: 0 in all, whatever its rung. ${r.test}` : `  ${r.id}: +${r.bump}. ${r.test}`)),
+    ...OFTEN.map((r) => (r.zero ? `  ${r.id}: 0 in all, whatever its rung. ${r.test}` : `  ${r.id}: +${scaled(r.bump, by)}. ${r.test}`)),
     ''
   );
   parts.push(`How ${show || 'the show'} is played, from its rulebook:`);
@@ -252,13 +260,14 @@ function namesIn(text, castNames) {
 
 /**
  * The points a rung (or perUnit's own number) gives, with the rarity step on earned or above, or why it can't. A missing
- * or unknown rarity is the common one (a warning, in `note`), never a refusal: the rung is what matters.
+ * or unknown rarity is the common one (a warning, in `note`), never a refusal: the rung is what matters. `by`: how many points a step is (scale.js); `unitsIn`: how many it was where perUnit's
+ * own number was said.
  */
-function pointsOf(entry, counted = null, flat = undefined) {
+function pointsOf(entry, counted = null, flat = undefined, by = SCALE, unitsIn = by) {
   if (!isObj(entry)) return { problem: 'no rung' };
   const why = typeof entry.why === 'string' ? entry.why.trim().slice(0, 200) : '';
   // One of ours whose points are its own, however rare it is (moment-worth.js SIDES).
-  if (Number.isFinite(flat)) return { points: flat, shared: flat, rung: entry.rung, rarity: null, why, note: null };
+  if (Number.isFinite(flat)) return { points: scaled(flat, by), shared: scaled(flat, by), rung: entry.rung, rarity: null, why, note: null };
   const rung = rungOf(entry.rung);
   if (rung) {
     // What the results say of it beats what anybody says, bar a one-off: that's what it is, not how often.
@@ -266,15 +275,16 @@ function pointsOf(entry, counted = null, flat = undefined) {
     const note = rarity ? null : entry.rarity === undefined ? 'no rarity given: counted as most episodes' : `"${entry.rarity}" isn't a rarity: counted as most episodes`;
     // A one-off twist is shown, never scored (RARITY oneOff), whatever its rung.
     if (rarity && rarity.zero) return { points: 0, shared: 0, rung: rung.id, rarity: rarity.id, why, note };
-    const bump = rung.points >= RARITY_FROM && rarity ? rarity.bump : 0;
+    const bump = rung.points >= FROM && rarity ? rarity.bump : 0;
     // The shared league's half: the rarity step counts SHARED_RARITY times over, nothing else moves.
-    return { points: rung.points + bump, shared: rung.points + bump * SHARED_RARITY, rung: rung.id, rarity: rarity ? rarity.id : RARITY[0].id, why, note };
+    return { points: scaled(rung.points + bump, by), shared: scaled(rung.points + bump * SHARED_RARITY, by), rung: rung.id, rarity: rarity ? rarity.id : RARITY[0].id, why, note };
   }
-  if (entry.rung === PER_UNIT.id) {
+  if (entry.rung === UNIT.id) {
     const p = Number(entry.points);
-    if (!Number.isFinite(p) || p < PER_UNIT.min || p > PER_UNIT.max) return { problem: `perUnit points should be between ${PER_UNIT.min} and ${PER_UNIT.max}` };
-    const v = Math.round(p * 100) / 100;
-    return { points: v, shared: v, rung: PER_UNIT.id, rarity: null, why, note: null };
+    const [min, max] = [scaled(UNIT.min, unitsIn), scaled(UNIT.max, unitsIn)];
+    if (!Number.isFinite(p) || p < min || p > max) return { problem: `perUnit points should be between ${min} and ${max}` };
+    const v = Math.round(((p * by) / unitsIn) * 100) / 100;
+    return { points: v, shared: v, rung: UNIT.id, rarity: null, why, note: null };
   }
   return { problem: `"${entry.rung}" isn't a rung of the ladder` };
 }
@@ -292,6 +302,9 @@ function chainsAsWere(b) {
   return out;
 }
 
+/** Whether a moment's points were chosen by a person, for good (rulebook-schema.js momentNotes.fixed). */
+const isFixed = (blocks, id) => !!(isObj(blocks.momentNotes) && isObj(blocks.momentNotes[id]) && blocks.momentNotes[id].fixed);
+
 /** Whether someone up to `mark` may see something that first concerns `firstEpisode`: no mark, or the whole season, sees everything. */
 function visibleAt(firstEpisode, mark) {
   if (!Number.isFinite(mark) || mark <= 0) return true;
@@ -303,13 +316,14 @@ function visibleAt(firstEpisode, mark) {
  * (as custom moments with their points), what it left out and why, and the blocks with all of it applied. A moment the
  * answer didn't score keeps its points (a warning), but a built one stands where its kind does (standsOn), whatever the
  * answer says of it. `counts` is how often each really happened (db/rulebooks.js momentCounts), where that's known. `asWas`: priced the
- * way it was before 2026-12-30 (every rung the answer's own), for telling a price an answer gave from one somebody set (db/prices.js); or a release's name (moment-worth.js ERAS), as that one priced it. A split value ({ exclusive, shared }) takes the number for both, as
+ * way it was before 2026-12-30 (every rung the answer's own), for telling a price an answer gave from one somebody set (db/prices.js); or a release's name (moment-worth.js ERAS), as that one priced it, all before points were scaled (scale.js). `unitsIn`: how many points a step was where the answer
+ * was asked for (rulebook_answers.points_scale), which only a perUnit's own number turns on. A split value ({ exclusive, shared }) takes the number for both, as
  * the editor's stepper does. `mark`: where the reader is (their Where I am mark); a new-this-season moment past it, and
  * a "didn't fit" note past it, are held: not in `added`, `leftOut`, `lines`, `changes` or `blocks`, only their ids in
  * `held` (for whoever keeps the answer open; never shown). No mark (0, null, Infinity) holds nothing. `settled`: ids
  * already used or put away, left out of everything. Writes nothing; `problems` are the applied blocks' own.
  */
-function reviewScores(answer, blocks, { castNames = [], mark = null, episodeCount = null, settled = {}, counts = null, asWas = false } = {}) {
+function reviewScores(answer, blocks, { castNames = [], mark = null, episodeCount = null, settled = {}, counts = null, asWas = false, unitsIn } = {}) {
   const era = typeof asWas === 'string' ? asWas : null;
   const a = isObj(answer) ? answer : {};
   const b = clone(isObj(blocks) ? blocks : {});
@@ -320,7 +334,9 @@ function reviewScores(answer, blocks, { castNames = [], mark = null, episodeCoun
   const skipped = [];
   const held = [];
   const drops = [];
-  const moments = momentsFor(b);
+  const by = asWas ? 1 : scaleOf(b);
+  const priceOf = (entry, counted, flat) => pointsOf(entry, counted, flat, by, by === 1 ? 1 : (unitsIn ?? by));
+  const moments = momentsFor(b, { asWas: !!asWas });
   const byId = new Map(moments.map((m) => [m.id, m]));
   // What's scored: the answer's word for what was added and for amounts, our own for everything a rulebook's parts build.
   // (An answer with no scores in it at all answered nothing, so nothing moves.)
@@ -329,7 +345,7 @@ function reviewScores(answer, blocks, { castNames = [], mark = null, episodeCoun
   const points = isObj(b.points) ? b.points : {};
   // The secret role's own work comes with the role, so it's no more than going along is (moment-worth.js rolesOwn).
   if (hunts(b) && !asWas) {
-    for (const m of moments.filter((x) => x.custom && rolesOwn(counts, x.id))) if ((pointsOf(scores[m.id]).points ?? 0) > rungOf('along').points) scores[m.id] = { ...scores[m.id], rung: 'along', rarity: 'mostEpisodes' };
+    for (const m of moments.filter((x) => x.custom && rolesOwn(counts, x.id))) if ((priceOf(scores[m.id]).points ?? 0) > scaled(rungOf('along').points, by)) scores[m.id] = { ...scores[m.id], rung: 'along', rarity: 'mostEpisodes' };
   }
   // What each moment brings with it: the structure's chains, plus research's `implies` (ids it knows, never itself).
   const chains = asWas === true ? chainsAsWere(b) : chainsOf(b, era);
@@ -351,7 +367,7 @@ function reviewScores(answer, blocks, { castNames = [], mark = null, episodeCoun
     if (done[m.id]) continue;
     const entry = scores[m.id];
     if (entry === undefined) continue;
-    const got = pointsOf(entry, rarityCounted(counts, m.id), ours.get(m.id)?.flat);
+    const got = priceOf(entry, rarityCounted(counts, m.id), ours.get(m.id)?.flat);
     if (!got.problem) scored.set(m.id, got);
   }
   // Outcome pricing: a moment is worth its rung MINUS what it brings along (priced first), so the two together are worth
@@ -366,7 +382,7 @@ function reviewScores(answer, blocks, { castNames = [], mark = null, episodeCoun
     const got = scored.get(id);
     const own = got ? (mode === 'shared' ? got.shared : got.points) : null;
     if (!got) return (mode === 'shared' ? sharedNow : pointsNow)(byId.get(id)?.defaultPoints ?? 0);
-    if (got.rung === PER_UNIT.id || walking.has(id)) return own;
+    if (got.rung === UNIT.id || walking.has(id)) return own;
     walking.add(id);
     let along = 0;
     for (const other of chains.get(id) ?? []) along += valueOf(other, mode);
@@ -378,14 +394,19 @@ function reviewScores(answer, blocks, { castNames = [], mark = null, episodeCoun
   for (const m of moments) {
     if (done[m.id]) continue;
     const now = pointsNow(m.defaultPoints);
-    const entry = scores[m.id];
+    // Chosen by a person (momentNotes.fixed): it stands, whatever's said of it. What brings it along is priced as if it had its own rung, so choosing it moves nothing else.
+    const entry = isFixed(b, m.id) ? null : scores[m.id];
     const same = { id: m.id, label: m.label, before: now, beforeWord: pointsWord(m.defaultPoints), after: now, afterShared: sharedNow(m.defaultPoints), rung: null, rarity: null, why: '', changed: false, drop: false };
+    if (entry === null) {
+      rows.push(same);
+      continue;
+    }
     if (entry === undefined) {
       warnings.push({ at: `scores.${m.id}`, message: `${m.label}: not scored, kept at ${pointsWord(m.defaultPoints)}` });
       rows.push(same);
       continue;
     }
-    const got = pointsOf(entry, rarityCounted(counts, m.id), ours.get(m.id)?.flat);
+    const got = priceOf(entry, rarityCounted(counts, m.id), ours.get(m.id)?.flat);
     if (got.problem) {
       warnings.push({ at: `scores.${m.id}`, message: `${m.label}: ${got.problem}, kept at ${pointsWord(m.defaultPoints)}` });
       rows.push(same);
@@ -434,7 +455,7 @@ function reviewScores(answer, blocks, { castNames = [], mark = null, episodeCoun
       skip(`the rulebook has it: ${twin}`);
       continue;
     }
-    const got = pointsOf(raw);
+    const got = priceOf(raw);
     if (got.problem) {
       skip(got.problem);
       continue;

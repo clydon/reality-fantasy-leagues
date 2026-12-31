@@ -39,6 +39,8 @@ export interface Rulebook {
   phaseStarts: Record<string, number>;
   provenance: { from?: string; id?: string | null; version?: number; editedAt?: string; [k: string]: unknown };
   version: number;
+  /** How many points a step is where its numbers are written (formats/scale.js): 1 until it's put in points. */
+  pointsScale?: number;
   visibility: "private" | "shared";
   /** approved: the built-ins', the backfill's and templates'; a player-made one is unreviewed, then checked (another couch) or
    *  reviewed (the desk took it over), step 10 part 3. */

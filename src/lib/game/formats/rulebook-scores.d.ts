@@ -78,6 +78,6 @@ export interface ScoresReview {
 export function buildScoresPrompt(opts: { show: string; season?: string; airing?: boolean; aired?: number; episodeCount?: number | null; blocks: RulebookBlocks }): string;
 export function parseScoresAnswer(answer: string): Record<string, unknown>;
 /** `mark`: where the reader is (0, null or Infinity: nothing held); `settled`: ids used or put away, left out. */
-export function reviewScores(answer: unknown, blocks: RulebookBlocks, opts?: { castNames?: string[]; mark?: number | null; episodeCount?: number | null; settled?: Record<string, string>; counts?: MomentCounts | null; asWas?: boolean }): ScoresReview;
+export function reviewScores(answer: unknown, blocks: RulebookBlocks, opts?: { castNames?: string[]; mark?: number | null; episodeCount?: number | null; settled?: Record<string, string>; counts?: MomentCounts | null; /** As it was priced before 2026-12-30, or by a release of that day (moment-worth.js ERAS). */ asWas?: boolean | string; /** How many points a step was where the answer was asked for (scale.js). */ unitsIn?: number }): ScoresReview;
 /** The review's changes with `declined` ids (moments or added moments) left out, applied to `blocks`. */
 export function pickScores(blocks: RulebookBlocks, review: Pick<ScoresReview, "rows" | "added" | "blocks">, declined?: string[]): RulebookBlocks;

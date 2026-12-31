@@ -307,7 +307,7 @@ test("a draft that cuts plays on with one left when it says so (oneLeft 'plays')
   assert.equal(S.KnockoutLogic.endsAt(s), null);
   assert.equal(S.gameOver(s), false);
   imm(3, 0);
-  assert.deepEqual(S.computeScores(s).map((r) => [r.playerId, r.out, r.total]), [["ann", null, 9], ["bo", 2, 3], ["cy", 1, 0]]);
+  assert.deepEqual(S.computeScores(s).map((r) => [r.playerId, r.out, r.total]), [["ann", null, 18], ["bo", 2, 6], ["cy", 1, 0]]);
   // The same game ending with one left (the default).
   const e = JSON.parse(JSON.stringify(s));
   delete e.settings.rankOneLeft;

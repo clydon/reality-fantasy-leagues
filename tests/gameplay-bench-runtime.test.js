@@ -904,7 +904,7 @@ test("the top scorer's twist: episode 1's top scorer alone chooses episode 2's t
     no({ type: 'twist', gameId: 'g', personId: 'p1', twist: 'half' }, /Watch Episode 2's results first/);
     result(2, 'p2');   // Bo's starter wins immunity in a doubled episode
     const sq = Object.fromEntries(Object.entries(s.project('g', 'p1').game.plays.rows).map(([k, rows]) => [k, rows.find(w => w.episode === 2).points]));
-    assert.equal(sq.p2, 8, 'individual immunity, 4, doubled');
+    assert.equal(sq.p2, 16, 'individual immunity, 4, doubled');
     const exported = s.export(), replay = R.resume(exported); try { assert.equal(replay.hash(), exported.stateHash); } finally { replay.dispose(); }
   } finally { s.dispose(); }
 });
@@ -924,7 +924,7 @@ test("a captain: one of your starters named with the lineup; their points multip
     s.apply({ type: 'clock', at: new Date(Date.parse(ev.airAt) + 3600000).toISOString() });
     assert.equal(s.apply({ type: 'results', contextId: 'show', eventId: ev.id, source: 'provider-fixture', resultStatus: 'final', data: { events: [{ castawayId: 'show-participant-8', method: 'Voted Out' }], scoringEvents: [{ id: 'cap-1', type: 'individualImmunity', castawayId: l1.roster[0] }, { id: 'cap-2', type: 'individualImmunity', castawayId: l2.roster[0] }] } }).status, 'accepted');
     for (const p of ['p1', 'p2']) s.apply({ type: 'reveal', contextId: 'show', personId: p });
-    assert.deepEqual(Object.fromEntries(s.project('g', 'p1').game.table.map(r => [r.playerId, r.total])), { p1: 8, p2: 4 }, "Ann's captain's immunity doubled; Bo named none");
+    assert.deepEqual(Object.fromEntries(s.project('g', 'p1').game.table.map(r => [r.playerId, r.total])), { p1: 16, p2: 8 }, "Ann's captain's immunity doubled; Bo named none");
     // Episode 2: Ann's captain carries until she benches them; then she has none.
     const S = require('../src/lib/game/state-logic'), ep2 = () => s.snapshot().games.g.state.episodes[1];
     assert.equal(S.ActiveRosterLogic.captainFor(s.snapshot().games.g.state, ep2().id, 'p1'), l1.roster[0], 'the captain carries, as a lineup does');

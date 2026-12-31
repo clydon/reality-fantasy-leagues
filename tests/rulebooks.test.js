@@ -130,13 +130,13 @@ test("choices that come from the rulebook itself", () => {
 
 test("a segment decided by the result, judges or head to head: one template per answer", () => {
   const built = (seg) => momentsFor(withSegment(seg)).filter((m) => m.from.segment === "s").map((m) => [m.id, m.label, m.defaultPoints]);
-  assert.deepEqual(built({ decidedBy: "result", takesPart: "everyone", decides: "winner" }), [["sWon", "Won the Duel", 2]]);
-  assert.deepEqual(built({ decidedBy: "result", takesPart: "everyone", decides: "topThree" }), [["sWon", "Won the Duel", 2], ["sSecond", "2nd in the Duel", 1], ["sThird", "3rd in the Duel", 0.5]]);
-  assert.deepEqual(built({ decidedBy: "judges", takesPart: "everyone", decides: "bestAndWorst" }), [["sWon", "Won the Duel", 2], ["sBest", "Among the best at the Duel", 1], ["sWorst", "Among the worst at the Duel", -1]]);
-  assert.deepEqual(built({ decidedBy: "result", takesPart: "everyone", decides: "fullOrder" }), [["sFirst", "First in the Duel", 2], ["sLast", "Last in the Duel", -1]]);
-  assert.deepEqual(built({ decidedBy: "judges", takesPart: "everyone", decides: "score" }), [["sPerPoint", "Each point at the Duel", 0.1]]);
-  assert.deepEqual(built({ decidedBy: "headToHead", takesPart: "atRisk", decides: "winner", onTheLine: "nothing" }), [["sWon", "Won the Duel", 2], ["sLost", "Lost the Duel", -1]]);
-  assert.deepEqual(built({ decidedBy: "headToHead", takesPart: "atRisk", decides: "winner", onTheLine: "goingHome" }), [["sWon", "Won the Duel", 2]], "losing it is a way out");
+  assert.deepEqual(built({ decidedBy: "result", takesPart: "everyone", decides: "winner" }), [["sWon", "Won the Duel", 4]]);
+  assert.deepEqual(built({ decidedBy: "result", takesPart: "everyone", decides: "topThree" }), [["sWon", "Won the Duel", 4], ["sSecond", "2nd in the Duel", 2], ["sThird", "3rd in the Duel", 1]]);
+  assert.deepEqual(built({ decidedBy: "judges", takesPart: "everyone", decides: "bestAndWorst" }), [["sWon", "Won the Duel", 4], ["sBest", "Among the best at the Duel", 2], ["sWorst", "Among the worst at the Duel", -2]]);
+  assert.deepEqual(built({ decidedBy: "result", takesPart: "everyone", decides: "fullOrder" }), [["sFirst", "First in the Duel", 4], ["sLast", "Last in the Duel", -2]]);
+  assert.deepEqual(built({ decidedBy: "judges", takesPart: "everyone", decides: "score" }), [["sPerPoint", "Each point at the Duel", 0.2]]);
+  assert.deepEqual(built({ decidedBy: "headToHead", takesPart: "atRisk", decides: "winner", onTheLine: "nothing" }), [["sWon", "Won the Duel", 4], ["sLost", "Lost the Duel", -2]]);
+  assert.deepEqual(built({ decidedBy: "headToHead", takesPart: "atRisk", decides: "winner", onTheLine: "goingHome" }), [["sWon", "Won the Duel", 4]], "losing it is a way out");
   assert.deepEqual(built({ decidedBy: "nobody" }), [], "nobody decides it: nothing of its own");
   assert.equal(built({ decidedBy: "result", takesPart: "everyone", decides: "winner", name: "The race" })[0][1], "Won the race", "a name starting with The");
   const groups = momentsFor(withSegment({ decidedBy: "result", takesPart: "groupsThenEach", decides: "winner" }, { cast: { unit: "people", singular: "player", plural: "players", groups: { type: "sides", singular: "tribe", change: "never" } } }));
@@ -182,7 +182,7 @@ test("twists, ways out and the finale build theirs", () => {
   // The templates' suggestions (the built-in itself carries survivor.js's own points).
   const s = momentsFor({ ...BUILT_IN_BLOCKS.survivor.blocks, points: {} });
   const way = (id) => s.find((m) => m.id === id);
-  assert.deepEqual([way("votedOut").defaultPoints, way("finalist").defaultPoints, way("soleSurvivor").defaultPoints], [-3, 2, 5]);
+  assert.deepEqual([way("votedOut").defaultPoints, way("finalist").defaultPoints, way("soleSurvivor").defaultPoints], [-6, 4, 10]);
   assert.ok(way("votedOut").auto, "a way out scores from how they left");
   assert.deepEqual(ids(s.filter((m) => m.from.finale)), ["finaleJuryVote", "finaleNoJuryVotes"]);
   const dnf = momentsFor(SAMPLES.formula1).find((m) => m.id === "didNotFinish");
@@ -203,7 +203,7 @@ test("switching a moment off, and suggested points", () => {
   assert.ok(ids(momentsFor(b)).includes("rewardChallengeGroupWon"));
   b.points = { votedOut: -4, chosenForReward: 1.5 };
   const pts = Object.fromEntries(momentsFor(b).map((m) => [m.id, m.defaultPoints]));
-  assert.deepEqual([pts.votedOut, pts.chosenForReward, pts.quit], [-4, 1.5, 0 - 3], "overrides change only their own points");
+  assert.deepEqual([pts.votedOut, pts.chosenForReward, pts.quit], [-4, 1.5, 0 - 6], "overrides change only their own points");
 });
 
 test("each moment's question reads as a question", () => {
@@ -299,7 +299,7 @@ test("How it works reads like the mock for Survivor", () => {
   assert.match(v.waysOut.end, /jury votes for a winner from the final three/);
   assert.deepEqual(v.twists.items.map((t) => t.name), ["Idols and advantages", "Journeys", "Exile"]);
   const tribal = v.points.groups.find((g) => g.id === "tribal");
-  assert.deepEqual(tribal.items.find((i) => i.id === "votedOut"), { id: "votedOut", momentId: "votedOut", label: "Voted out", points: -3, defaultPoints: -3, auto: true, league: false });
+  assert.deepEqual(tribal.items.find((i) => i.id === "votedOut"), { id: "votedOut", momentId: "votedOut", label: "Voted out", points: -6, defaultPoints: -6, auto: true, league: false });
   assert.deepEqual(v.jump.map((j) => j.label), ["Each episode", "The season", "Who's playing", "What scores"]);
   assert.deepEqual(v.games.map((g) => g.name), ["Survival Pool", "Weekly Lineup", "Outlast"]);
 });
@@ -353,8 +353,8 @@ test("spoiler-safe: what a later rule change adds or retires waits for its episo
 test("a league's own points, and shared ownership's defaults", () => {
   const r = BUILT_IN_BLOCKS.survivor;
   const item = (opts, id) => D.pointGroups(r.blocks, { compiled: Formats.FORMATS.survivor.data, aliases: r.aliases, ...opts }).flatMap((g) => g.items).find((i) => i.id === id);
-  assert.equal(item({}, "individualImmunity").points, 3);
-  assert.equal(item({ ownership: "shared" }, "individualImmunity").points, 4);
+  assert.equal(item({}, "individualImmunity").points, 6);
+  assert.equal(item({ ownership: "shared" }, "individualImmunity").points, 8);
   assert.equal(item({ points: { individualImmunity: 6 } }, "individualImmunity").points, 6);
   assert.equal(D.howItWorks(r.blocks, { points: { individualImmunity: 6 } }).points.aside, "This game's points");
 });
@@ -405,7 +405,7 @@ test("the editor's one-liners, per block the kind shows", () => {
     ["Each episode", "Reward challenge, Immunity challenge, Tribal Council, Fire-making"],
     ["Ways out", "Voted out, Medically evacuated, Quit, Lost fire-making, Finalist, Sole Survivor"],
     ["Twists", "Idols and advantages, Journeys, Exile"],
-    ["What scores", "27 moments, suggested points"],
+    ["What scores", "34 moments, suggested points"],
   ]);
   assert.deepEqual(D.blockSummaries(SAMPLES.snl).map((x) => x.block), ["cast", "season", "segments", "points"], "a talk show has no ways out or twists");
   assert.equal(D.segmentLine(BUILT_IN_BLOCKS.survivor.blocks.segments[2], BUILT_IN_BLOCKS.survivor.blocks), "Every episode · the cast votes · sends someone home");

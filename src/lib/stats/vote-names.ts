@@ -39,6 +39,9 @@ export function sane(v: NightVotes, there: number): NightVotes {
   return { ...v, against: [...named], ...(pairs.length ? { pairs } : {}), got };
 }
 
+/** The moments that say votes were thrown out, by the show's words for them: an advantage somebody played cancelled some, whether or not that saved anybody. */
+export const VOTES_THROWN_OUT = /cancell?ed votes|\bthat saved someone from going home$/i;
+
 /** A vote's moment, whichever vote it's of: "votedWithMajority", "evictionVoteVotedWithMajority". */
 const is = (type: string, what: string) => type.slice(-what.length).toLowerCase() === what.toLowerCase();
 
@@ -46,7 +49,7 @@ export function votesFromResults(ep: number, all: VoteFact[]): NightVotes | null
   const facts = all.filter((f) => f.ep === ep);
   const who = (what: string) => [...new Set(facts.filter((f) => f.kind === "event" && is(f.type, what)).map((f) => f.name))];
   const withIt = who("VotedWithMajority");
-  if (!withIt.length || who("votesNegated").length) return null;
+  if (!withIt.length || ["votesNegated", "CancelledVotes", "SavedFromVote"].some((x) => who(x).length)) return null;
   const left = facts.filter((f) => f.kind === "elimination");
   // One that night, or the one of them a vote sent.
   const sent = left.length === 1 ? left : left.filter((f) => /vote|evict|banish/i.test(f.method ?? ""));

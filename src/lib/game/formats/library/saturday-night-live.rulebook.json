@@ -246,24 +246,24 @@
       }
     ],
     "points": {
-      "hostBreaksCharacter": 2,
-      "castMemberBreaksCharacter": 2,
-      "surpriseCameo": 3,
-      "unexpectedGuestAppearance": 2,
-      "hostSings": 2,
-      "hostDances": 1,
-      "sketchBreaks": 2,
-      "weekendUpdateGuest": 1,
-      "topicalPoliticalImpression": 1,
-      "recurringCharacterReturns": 1,
-      "topicalNewsReference": 1,
-      "improvisedMoment": 2,
-      "hostJoinsMusicalPerformance": 3,
-      "audienceReactionInterrupts": 1,
-      "costumeTransformation": 1,
-      "sketchParodiesPopularMedia": 1,
-      "monologueAudienceParticipation": 2,
-      "fourthWallBreak": 1
+      "hostBreaksCharacter": 4,
+      "castMemberBreaksCharacter": 4,
+      "surpriseCameo": 6,
+      "unexpectedGuestAppearance": 4,
+      "hostSings": 4,
+      "hostDances": 2,
+      "sketchBreaks": 4,
+      "weekendUpdateGuest": 2,
+      "topicalPoliticalImpression": 2,
+      "recurringCharacterReturns": 2,
+      "topicalNewsReference": 2,
+      "improvisedMoment": 4,
+      "hostJoinsMusicalPerformance": 6,
+      "audienceReactionInterrupts": 2,
+      "costumeTransformation": 2,
+      "sketchParodiesPopularMedia": 2,
+      "monologueAudienceParticipation": 4,
+      "fourthWallBreak": 2
     },
     "leftOut": [
       "The guest host and musical guest change between episodes, so their appearances are best treated as episode-specific assignments rather than recurring cast roles.",
@@ -290,109 +290,109 @@
       {
         "id": "monologueAudienceParticipation",
         "label": "An audience member participates in the opening monologue",
-        "defaultPoints": 2,
+        "defaultPoints": 4,
         "tags": []
       },
       {
         "id": "topicalPoliticalImpression",
         "label": "A recognizable political figure is impersonated",
-        "defaultPoints": 1,
+        "defaultPoints": 2,
         "tags": []
       },
       {
         "id": "recurringCharacterReturns",
         "label": "A recurring character returns",
-        "defaultPoints": 1,
+        "defaultPoints": 2,
         "tags": []
       },
       {
         "id": "costumeTransformation",
         "label": "A performer makes a conspicuous costume or character transformation",
-        "defaultPoints": 1,
+        "defaultPoints": 2,
         "tags": []
       },
       {
         "id": "sketchParodiesPopularMedia",
         "label": "A sketch parodies a recognizable film, television show or popular-media format",
-        "defaultPoints": 1,
+        "defaultPoints": 2,
         "tags": []
       },
       {
         "id": "fourthWallBreak",
         "label": "A performer directly acknowledges the live broadcast or audience outside the apparent scene",
-        "defaultPoints": 1,
+        "defaultPoints": 2,
         "tags": []
       },
       {
         "id": "weekendUpdateGuest",
         "label": "A character or guest joins Weekend Update",
-        "defaultPoints": 1,
+        "defaultPoints": 2,
         "tags": []
       },
       {
         "id": "topicalNewsReference",
         "label": "A joke directly references a current news event",
-        "defaultPoints": 1,
+        "defaultPoints": 2,
         "tags": []
       },
       {
         "id": "hostJoinsMusicalPerformance",
         "label": "The host joins a musical performance",
-        "defaultPoints": 3,
+        "defaultPoints": 6,
         "tags": []
       },
       {
         "id": "hostBreaksCharacter",
         "label": "The host breaks character",
-        "defaultPoints": 2,
+        "defaultPoints": 4,
         "tags": []
       },
       {
         "id": "castMemberBreaksCharacter",
         "label": "A cast member breaks character",
-        "defaultPoints": 2,
+        "defaultPoints": 4,
         "tags": []
       },
       {
         "id": "surpriseCameo",
         "label": "A surprise cameo appears",
-        "defaultPoints": 3,
+        "defaultPoints": 6,
         "tags": []
       },
       {
         "id": "unexpectedGuestAppearance",
         "label": "An unexpected guest appears in a sketch",
-        "defaultPoints": 2,
+        "defaultPoints": 4,
         "tags": []
       },
       {
         "id": "hostSings",
         "label": "The host sings during a comedy segment",
-        "defaultPoints": 2,
+        "defaultPoints": 4,
         "tags": []
       },
       {
         "id": "hostDances",
         "label": "The host performs a dance during a comedy segment",
-        "defaultPoints": 1,
+        "defaultPoints": 2,
         "tags": []
       },
       {
         "id": "sketchBreaks",
         "label": "A sketch visibly breaks down into laughter",
-        "defaultPoints": 2,
+        "defaultPoints": 4,
         "tags": []
       },
       {
         "id": "improvisedMoment",
         "label": "An unscripted moment occurs during a live performance",
-        "defaultPoints": 2,
+        "defaultPoints": 4,
         "tags": []
       },
       {
         "id": "audienceReactionInterrupts",
         "label": "Audience reaction audibly interrupts a performance",
-        "defaultPoints": 1,
+        "defaultPoints": 2,
         "tags": []
       }
     ],

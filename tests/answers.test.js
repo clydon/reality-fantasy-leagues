@@ -75,7 +75,7 @@ test("the questions' shape: when each is asked and closes, how many to name, and
   assert.deepEqual(at({ ...IDOL, pick: 2 }), ["ask[0].pick"]);
   assert.deepEqual(at({ ...IDOL, line: 2 }), ["ask[0].line"]);
   assert.deepEqual(at({ ...IDOL, id: "no spaces" }), ["ask[0].id"]);
-  assert.deepEqual(at({ ...IDOL, points: 101 }), ["ask[0].points"]);
+  assert.deepEqual(at({ ...IDOL, points: 201 }), ["ask[0].points"]);
   assert.deepEqual(at({ ...IDOL, answer: "choice", options: ["Yes", "Maybe"] }), ["ask[0].options"], "whether it happened is yes or no");
   assert.deepEqual(at({ ...IDOL, answer: "choice", options: ["Yes", "No"] }), []);
   const count = { id: "n", ask: "How many idols?", answer: "choice", points: 1, settle: { by: "moment", moment: "idolPlayed", take: "count" }, options: ["0", "1-2", "3+"] };

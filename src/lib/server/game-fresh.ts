@@ -75,7 +75,7 @@ function shown(spec: Spec, tap: Tap, pg: PageFacts): boolean {
     const has = change === "waivers" || !!(C.changeById(change) as unknown as { on?: (s: Spec, pg: PageFacts) => boolean } | null)?.on?.(spec, pg);
     return C.controlsFor(spec as C.Spec, change, pg).some((c) => c.id === control && (has || c.asleep));
   }
-  if ("ask" in tap) return Array.isArray(tap.ask) && !!(spec.ask ?? [])[tap.ask[0]] && C.questionControls(spec.ask[tap.ask[0]], pg).some((c) => c.id === tap.ask[1]);
+  if ("ask" in tap) return Array.isArray(tap.ask) && !!(spec.ask ?? [])[tap.ask[0]] && C.questionControls(spec.ask[tap.ask[0]], pg, spec as C.Spec).some((c) => c.id === tap.ask[1]);
   return !("drop" in tap) || !!(spec.ask ?? [])[tap.drop];
 }
 /** One tap, made on the game as it's stored. False where it changed nothing. */

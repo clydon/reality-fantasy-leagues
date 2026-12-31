@@ -213,8 +213,8 @@ export function questionKindsFor(pg: PageFacts): QuestionKind[];
 /** Add a question: the spec with it added and the question, so the screen opens it; a question asking the same as one there isn't
  *  added again (`added` false, `index` the one there); past the most questions, or a kind this season can't settle, `why`. */
 export function addQuestion(spec: Spec, kindId: string, pg: PageFacts): { spec: Spec; question: Record<string, unknown> | null; index: number; added: boolean; why: string | null };
-/** A question's controls on this page that apply to it, each with its value and (a slot's) the season's options (B0). */
-export function questionControls(q: Record<string, unknown>, pg: PageFacts): Control[];
+/** A question's controls on this page that apply to it, each with its value and (a slot's) the season's options (B0). `spec`: the game it's in, for how big its points come beside its own. */
+export function questionControls(q: Record<string, unknown>, pg: PageFacts, spec?: Spec | null): Control[];
 /** One of a question's controls set: the question at `index` written and, unless in its own words, reworded (askWords). */
 export function setQuestion(spec: Spec, index: number, controlId: string, value: unknown, pg: PageFacts): Spec;
 /** A counted question's words from its slots: what's counted, about whom, the line. */

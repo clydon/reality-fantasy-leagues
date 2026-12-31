@@ -94,11 +94,13 @@ function formatProblems(data) {
   for (const [i, e] of (Array.isArray(data.events) ? data.events : []).entries()) {
     const at = `events[${e && isText(e.id) ? e.id : i}]`;
     if (!e || typeof e !== 'object') { p.push(`${at}: not an object`); continue; }
-    p.push(...unknownKeys(e, ['id', 'label', 'defaultPoints', 'implied', 'retiredFrom', 'tags', 'unit'], at));
+    p.push(...unknownKeys(e, ['id', 'label', 'defaultPoints', 'implied', 'retiredFrom', 'tags', 'unit', 'instead'], at));
     if (!isText(e.id) || !/^[a-z][A-Za-z0-9]*$/.test(e.id)) p.push(`${at}: id must be a camelCase identifier`);
     else if (ids.has(e.id)) p.push(`${at}: id used twice`);
     ids.add(e.id);
     if (!isText(e.label)) p.push(`${at}: label missing`);
+    // The event it stands in for where both are recorded (state-logic episodeEvents).
+    if ('instead' in e && !isText(e.instead)) p.push(`${at}: instead must be another event's id`);
     if (!isPoints(e.defaultPoints)) p.push(`${at}: defaultPoints must be a number or { exclusive, shared }`);
     if ('implied' in e && typeof e.implied !== 'boolean') p.push(`${at}: implied must be true or false`);
     // A per-amount moment's per how much (rulebook-compile.js): the amount is divided by it before it scores.

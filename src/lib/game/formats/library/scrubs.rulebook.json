@@ -142,8 +142,8 @@
       }
     ],
     "points": {
-      "gotTogether": 3,
-      "brokeUp": 2
+      "gotTogether": 6,
+      "brokeUp": 4
     },
     "leftOut": [
       "The series uses first-person narration and subjective storytelling, which can make a character's interpretation of events as important as the literal events themselves.",
@@ -185,27 +185,27 @@
       {
         "id": "characterWrittenOut",
         "label": "Character Written Out",
-        "defaultPoints": -3,
+        "defaultPoints": -6,
         "implied": true,
         "tags": []
       },
       {
         "id": "characterKilledOff",
         "label": "Character Killed Off",
-        "defaultPoints": -3,
+        "defaultPoints": -6,
         "implied": true,
         "tags": []
       },
       {
         "id": "gotTogether",
         "label": "Got together",
-        "defaultPoints": 3,
+        "defaultPoints": 6,
         "tags": []
       },
       {
         "id": "brokeUp",
         "label": "Broke up",
-        "defaultPoints": 2,
+        "defaultPoints": 4,
         "tags": []
       }
     ],

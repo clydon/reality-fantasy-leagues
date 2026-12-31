@@ -10,6 +10,8 @@
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see index.js
 const { defineFormat } = require('./define.js');
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- as above
+const { scaledEvents } = require('./scale.js');
 
 const exitMethods = ['Eliminated', 'Disqualified', 'Quit', 'Medically removed', 'Finalist', 'Winner', 'Other'];
 
@@ -165,7 +167,8 @@ const data = {
   winnerExitMethod: 'Winner',
   // Exits that mean reaching the end, not being knocked out: shown as finishers, never dimmed as out.
   endgameExitMethods: ['Finalist', 'Winner'],
-  events,
+  // (In steps above: scale.js says what one is worth.)
+  events: scaledEvents(events),
   // Groups for the League Scoring table (overview/league-scoring-card.tsx), in this order.
   eventCategories: [
     { id: 'challenges', label: 'Challenges', events: ['dailyWin', 'eliminationWin', 'nominatedSurvived', 'captain'] },

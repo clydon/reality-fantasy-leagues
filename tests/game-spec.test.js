@@ -457,7 +457,7 @@ test("specProblems: what's wrong with a spec's shape", () => {
   assert.deepEqual(at(wv(P.outlast, { windows: { schedule: "every", every: 3, swaps: 4 } })), ["extras.waivers.windows.swaps"]);
   assert.deepEqual(at(wv(P["weekly-lineup"], { short: 5 })), ["extras.waivers.short"]);
   assert.deepEqual(at(wv(P["weekly-lineup"], { short: 4 })), []);
-  assert.deepEqual(at({ ...P.outlast, extras: { ...P.outlast.extras, bets: { points: 4 } } }), ["extras.bets"]);
+  assert.deepEqual(at({ ...P.outlast, extras: { ...P.outlast.extras, bets: { points: 7 } } }), ["extras.bets"]);
   assert.deepEqual(at({ ...P.outlast, extras: { ...P.outlast.extras, join: "open" } }), ["extras.join"], "an exclusive draft asks");
   assert.deepEqual(at({ ...P.outlast, extras: { ...P.outlast.extras, calls: true } }), ["extras.calls"]);
   assert.deepEqual(at({ ...P.outlast, extras: { ...P.outlast.extras, draft: { at: "soon", timer: 0, away: "wait" } } }), ["extras.draft"]);

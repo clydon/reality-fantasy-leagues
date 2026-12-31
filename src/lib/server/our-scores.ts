@@ -12,6 +12,7 @@ import { queueRulebook, takeOverQueue } from "./desk-research";
 import { researchFor, rulebookPrompt, settleRows, stagePaste, type RulebookAnswerCard } from "./desk-rulebooks";
 import { copyOf, gamesOn, preview, ruleGames, syncGames } from "./ours";
 import { lookFrom, MAX_LOOKED } from "./own-looks";
+import { MOMENT_POINTS } from "@/lib/game/moment-points.js";
 
 // What scores for a commissioner (docs/PLAN-rulebook-research.md, stage two; the user, 2026-11-05: commissioners
 // shouldn't rely on the admin): the same question, ladder, rarity and holding as the desk's, on the couch's own copy of
@@ -108,7 +109,7 @@ export async function settleOurScores(
     // A drop has no value to adjust: accepted, the moment goes.
     const own = rows.find((r) => r.id === id)?.drop ? undefined : given[id];
     const value = own === undefined ? (rows.find((r) => r.id === id)?.after ?? added.find((m) => m.id === id)?.points ?? 0) : Number(own);
-    if (!Number.isFinite(value) || value < -20 || value > 20) throw new HttpError(400, "Points are -20 to 20");
+    if (!Number.isFinite(value) || Math.abs(value) > MOMENT_POINTS.limit) throw new HttpError(400, `Points are −${MOMENT_POINTS.limit} to ${MOMENT_POINTS.limit}`);
     accept[id] = half(value);
   }
   const accepted = Object.keys(accept);

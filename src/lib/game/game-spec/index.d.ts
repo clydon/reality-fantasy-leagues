@@ -755,7 +755,7 @@ export interface SpecContext {
   /** The scoring groups' labels (a format's eventCategories). */
   groups?: string[];
   /** The show's moments (rulebook-moments.js momentsFor, or a format's events). */
-  moments?: { id: string; label?: string; defaultPoints?: number | { exclusive: number; shared: number }; answeredBy?: "research" | "league"; auto?: boolean; off?: boolean }[];
+  moments?: { id: string; label?: string; asks?: string; defaultPoints?: number | { exclusive: number; shared: number }; answeredBy?: "research" | "league"; auto?: boolean; off?: boolean }[];
   /** The sport's stat keys (the Sport's, on the sports branch); a label is a singular noun ("home run"); `place`: its value is a
    *  place (golf's POS), scored only by place. */
   stats?: ({ key: string; label?: string; place?: boolean } | string)[];

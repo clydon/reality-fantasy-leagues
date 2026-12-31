@@ -116,7 +116,7 @@ test("early results: a lineup's night waits for its points, and is told once wit
   delete ep(s, 2).resultsStage;
   immune(s, 2, ["bo"]);
   await tellHeld("l1", s, 2);
-  assert.deepEqual(rows.get("night:l1:2"), { title: "Lineup League: up to tied 1st", body: "+4 points · level with ann" });
+  assert.deepEqual(rows.get("night:l1:2"), { title: "Lineup League: up to tied 1st", body: "+8 points · level with ann" });
 
   const behind = bell(s, { seat: "bo", mark: 1, kept: ["results:s1:2"] });
   await tellHeld("l1", s, 2);
@@ -134,8 +134,8 @@ test("nights held for the final results: the same news in two games of one lineu
   // Both at once, as a season's games hear of its results.
   await Promise.all([tellHeld("l1", s, 2), tellHeld("l2", s, 2)]);
   const [first, second] = ["l1", "l2"].map((id) => rows.get(`night:${id}:2`));
-  assert.deepEqual(first, { title: "Lineup League: C0 scored 4", body: "Still 1st · 8 points ahead of bo" });
-  assert.deepEqual(second, { title: "Lineup League: +4 points", body: "Still 1st · 8 points ahead of bo" });
+  assert.deepEqual(first, { title: "Lineup League: C0 scored 8", body: "Still 1st · 16 points ahead of bo" });
+  assert.deepEqual(second, { title: "Lineup League: +8 points", body: "Still 1st · 16 points ahead of bo" });
 });
 
 test("which games the early results settle: a whole team by place and a pool's picks, unless a side bet rides on it", () => {

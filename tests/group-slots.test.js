@@ -184,12 +184,12 @@ test("a slot opens after the episode that showed its groups, rides with its grou
   reports.push(rep(2, pairs(P1, P2, P3, P4)));
   settle(s, reports);
   assert.equal(L.standing(s, "ann", 0, 2).status, "held");
-  assert.equal(slotPoints(s, 2, "ann"), 2.5);
+  assert.equal(slotPoints(s, 2, "ann"), 5);
   const two = S.ActiveRosterLogic.episodeScore(s, ep(s, 2), "ann");
-  assert.equal(two.total, 2 + 2.5, "her starter's idol and the slot");
+  assert.equal(two.total, 4 + 5, "her starter's idol and the slot");
   assert.equal(two.slots[0].status, "held");
-  assert.equal(slotPoints(s, 2, "bo"), 2.5);
-  assert.equal(S.computeScores(s).find((r) => r.playerId === "bo").total, 2.5, "bo's starters scored nothing");
+  assert.equal(slotPoints(s, 2, "bo"), 5);
+  assert.equal(S.computeScores(s).find((r) => r.playerId === "bo").total, 5, "bo's starters scored nothing");
   // The slot rides with its group while it lasts (swap is off): no changing it for 3.
   assert.equal(L.validatePick(s, ep(s, 3).id, "ann", 0, idOf(s, 3, P2)), "Your slot rides with its group while that group lasts");
   assert.equal(L.validatePick(s, ep(s, 3).id, "ann", 0, null), "Your slot rides with its group while that group lasts");
@@ -197,7 +197,7 @@ test("a slot opens after the episode that showed its groups, rides with its grou
   results(s, 3, [[4, "individualImmunity"]]);
   reports.push(rep(3, pairs(...RE), { changes: [{ ...repair, from: 4 }] }));
   settle(s, reports);
-  assert.equal(slotPoints(s, 3, "ann"), 1.5);
+  assert.equal(slotPoints(s, 3, "ann"), 3);
   const four = L.standing(s, "ann", 0, 4);
   assert.equal(four.status, "dropped");
   assert.equal(four.endedAt, 3);
@@ -209,11 +209,11 @@ test("a slot opens after the episode that showed its groups, rides with its grou
   results(s, 4, [[5, "idolFound"]]);
   reports.push(rep(4, pairs(...RE)));
   settle(s, reports);
-  assert.equal(slotPoints(s, 4, "ann"), 1);
+  assert.equal(slotPoints(s, 4, "ann"), 2);
   assert.equal(L.standing(s, "bo", 0, 4).status, "dropped");
   assert.equal(slotPoints(s, 4, "bo"), 0);
-  // The whole game: ann's slot 2.5 + 1.5 + 1 beside her starters (Episode 1's C0 wasn't a starter).
-  assert.equal(S.computeScores(s).find((r) => r.playerId === "ann").total, 2 + 2.5 + 1.5 + 1);
+  // The whole game: ann's slot 5 + 3 + 2 beside her starters (Episode 1's C0 wasn't a starter).
+  assert.equal(S.computeScores(s).find((r) => r.playerId === "ann").total, 4 + 5 + 3 + 2);
 });
 
 test("going each for themselves drops every slot at once; a group shown that changed before it played is void (F1's Q2)", () => {
@@ -239,7 +239,7 @@ test("going each for themselves drops every slot at once; a group shown that cha
   reports.push(rep(3, [], { playedAs: "pairs", changes: [{ kind: "split-into-individuals", when: "end", from: 4, what: "Each for themselves", sure: "high" }] }));
   settle(s, reports);
   assert.equal(slotPoints(s, 3, "ann"), 0, "C0 & C5 scored nothing");
-  assert.equal(slotPoints(s, 3, "bo"), 1, "C1 & C4: C1's idol, halved");
+  assert.equal(slotPoints(s, 3, "bo"), 2, "C1 & C4: C1's idol, halved");
   assert.equal(L.standing(s, "ann", 0, 4).status, "dropped");
   assert.equal(L.standing(s, "bo", 0, 4).status, "dropped");
   assert.deepEqual(L.offered(s, 4).groups, []);
@@ -257,7 +257,7 @@ test("an unsure lock: void by default, nothing offered and a held slot's episode
     results(s, 2, [[0, "idolFound"]]);
     reports.push(rep(2, pairs(P1, P2, P3, P4), { changes: [{ ...repair, from: 3 }] }));
     settle(s, reports);
-    assert.equal(slotPoints(s, 2, "ann"), 1, "Episode 2 itself was sure");
+    assert.equal(slotPoints(s, 2, "ann"), 2, "Episode 2 itself was sure");
     const offer = L.offered(s, 3);
     if (fallback === "void") {
       assert.deepEqual(offer.groups, []);
@@ -271,7 +271,7 @@ test("an unsure lock: void by default, nothing offered and a held slot's episode
     settle(s, reports);
     const three = L.standing(s, "ann", 0, 3);
     assert.equal(three.status, fallback === "void" ? "void" : "held");
-    assert.equal(slotPoints(s, 3, "ann"), fallback === "void" ? 0 : 3);
+    assert.equal(slotPoints(s, 3, "ann"), fallback === "void" ? 0 : 6);
     if (fallback === "carry-on") assert.equal(three.unsure, true);
   }
   // Carry-on follows the people when the group didn't play as picked: the pick's members score (C0 and C4, re-drawn apart).
@@ -286,7 +286,7 @@ test("an unsure lock: void by default, nothing offered and a held slot's episode
   const two = L.standing(s, "ann", 0, 2);
   assert.equal(two.status, "held");
   assert.equal(two.unsure, true);
-  assert.equal(slotPoints(s, 2, "ann"), 2.5);
+  assert.equal(slotPoints(s, 2, "ann"), 5);
   assert.equal(L.standing(s, "ann", 0, 3).status, "dropped");
 });
 
@@ -306,7 +306,7 @@ test("swaps while a group lasts, two slots, and exclusive slots counted at each 
   results(s, 2, [[1, "idolFound"]]);
   reports.push(rep(2, pairs(P1, P2, P3, P4)));
   settle(s, reports);
-  assert.deepEqual(L.episodeLines(s, ep(s, 2), "ann").map((l) => [l.status, l.points]), [["held", 0], ["held", 1]]);
+  assert.deepEqual(L.episodeLines(s, ep(s, 2), "ann").map((l) => [l.status, l.points]), [["held", 0], ["held", 2]]);
   // With swaps on, ann moves her second slot to the pair bo doesn't have; bo can't take hers, which she still holds.
   assert.equal(L.validatePick(s, ep(s, 3).id, "bo", 1, p1), "ann has that group");
   assert.ok(L.setPick(s, ep(s, 3).id, "ann", 1, idOf(s, 3, P4)));
@@ -338,14 +338,14 @@ test("a corrected report reaches every episode after it; records only on episode
   assert.ok(L.setPick(s, ep(s, 2).id, "ann", 0, p1));
   results(s, 2, [[0, "individualImmunity"], [4, "idolFound"]]);
   settle(s, [rep(1, pairs(P1, P2, P3, P4)), rep(2, pairs(P1, P2, P3, P4))]);
-  assert.equal(slotPoints(s, 2, "ann"), 2.5);
+  assert.equal(slotPoints(s, 2, "ann"), 5);
   // Episode 1's report corrected: it had no format section, so nothing was known going into 2 (the pick void, no points).
   settle(s, [{ episode: 1, state: null, left: [], merged: null }, rep(2, pairs(P1, P2, P3, P4))]);
   assert.equal(L.standing(s, "ann", 0, 2).status, "void");
   assert.equal(slotPoints(s, 2, "ann"), 0);
   // ...and put back: the pick is found again (by its id, else by its members).
   settle(s, [rep(1, pairs(P1, P2, P3, P4)), rep(2, pairs(P1, P2, P3, P4))]);
-  assert.equal(slotPoints(s, 2, "ann"), 2.5);
+  assert.equal(slotPoints(s, 2, "ann"), 5);
   // A correction that moves its id (the pairs first shown at 2 instead): found by its members.
   const moved = JSON.parse(JSON.stringify(s));
   moved.episodes.forEach((e) => (e.formatGroups ? [e.formatGroups.end, e.formatGroups.played].forEach((x) => x && x.groups.forEach((g) => { g.id = `x${g.id}`; })) : null));
@@ -372,7 +372,7 @@ test("a corrected report reaches every episode after it; records only on episode
 });
 
 test("a group's mean is over its people as research has them: one not on the league's cast scores nothing and still counts", () => {
-  for (const [points, want] of [["mean", 1.5], ["sum", 3]]) {
+  for (const [points, want] of [["mean", 3], ["sum", 6]]) {
     const s = league(slotted({ points }));
     const resolve = (name) => (name === "C4" ? null : (s.castaways.find((c) => c.name === name) || {}).id || null);
     const settleAs = (reports) => L.settle(s, T.slotRecords(T.buildTimeline(reports, { cast: [] }), { resolve }));
@@ -396,7 +396,7 @@ test("a plain lineup scores as before: no slots, no records, the same arithmetic
   results(s, 1, [[0, "individualImmunity"], [1, "satOut"]]);
   settle(s, [rep(1, pairs(P1, P2, P3, P4))]);
   assert.equal(ep(s, 1).formatGroups, undefined, "settle writes nothing for a game without slots");
-  assert.equal(S.computeScores(s).find((r) => r.playerId === "ann").total, 2.5);
+  assert.equal(S.computeScores(s).find((r) => r.playerId === "ann").total, 5);
   assert.equal(L.validatePick(s, ep(s, 2).id, "ann", 0, "x"), "This game has no group slots");
   assert.deepEqual(L.episodeLines(s, ep(s, 1), "ann"), []);
   assert.deepEqual(S.ActiveRosterLogic.episodeScore(s, ep(s, 1), "ann").slots, []);

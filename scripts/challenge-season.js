@@ -16,6 +16,7 @@ const Season = require("../src/lib/game/sources/challenge-season.js");
 const Rules = require("../src/lib/game/sources/challenge-rules.js");
 const Wiki = require("../src/lib/game/sources/wiki-challenge.js");
 const { fanPictures } = require("./fan-pictures.js");
+const { SCALE } = require("../src/lib/game/formats/scale.js");
 const { inOrder, leaveOut } = require("./survivor-season.js");
 
 const DIR = process.env.CHALLENGE_SOURCES || path.join(os.homedir(), ".gys", "challenge-sources");
@@ -195,7 +196,7 @@ async function played(f, key, ps, read, make, sources) {
   const phaseStarts = Rules.startsOf(key, nights);
   // The show itself is a game on the site already; one of its spin-offs is made one by the rules of the first of its seasons to go in.
   const later = Rules.laterOf(key, nights);
-  if (!isFirst(key)) f.season.rules = { blocks, phaseStarts, ...(later.length ? { later } : {}) };
+  if (!isFirst(key)) f.season.rules = { scale: SCALE, blocks, phaseStarts, ...(later.length ? { later } : {}) };
   else f.rules = { answer: { ...blocks, ...(Object.keys(phaseStarts).length ? { phaseStarts } : {}) }, sources };
   f.episodes = f.episodes.filter((e) => e.recap && !off.has(e.n)).map((e) => ({ ...e, readers: [] }));
   // By the names the file uses: nobody's is in quotes there.

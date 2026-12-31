@@ -15,6 +15,7 @@ import { Btn, CaptionPlate, EmptyState, Row } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { useWakeLock } from "../ui/keep-awake";
+import { MOMENT_POINTS } from "@/lib/game/moment-points.js";
 import { Stepper } from "./waivers";
 
 // This season's rules (Backstage › Scoring rules until settings Round 3a; the mock's backstage.js bsRules with rulebook.js's rbBsHead, docs/PLAN-new-design.md steps 6a
@@ -533,7 +534,7 @@ function CountsSheet({ seasonId, couchId, ours, onClose, done }: { seasonId: str
 function AddMomentSheet({ seasonId, couchId, looks, onClose, done }: { seasonId: string; couchId: string; looks: boolean; onClose: () => void; done: Done }) {
   const [label, setLabel] = useState("");
   const [counted, setCounted] = useState<"yesNo" | "eachTime">("yesNo");
-  const [points, setPoints] = useState(1);
+  const [points, setPoints] = useState(MOMENT_POINTS.start);
   const [busy, setBusy] = useState(false);
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()} title="Add a moment" subtitle="Something anyone watching could see happen">
@@ -709,7 +710,7 @@ function OurScoresSheet({ seasonId, couchId, state, onClose, onPaste, done }: { 
         <div className="flex gap-1.5">{drop ? [btn("accept", "Drop it"), btn("decline", "Keep it")] : [btn("accept", "Accept"), btn("adjust", "Adjust"), btn("decline", "Decline")]}</div>
         {c.kind === "adjust" && (
           <div className="mt-2">
-            <Stepper title="Points" line={`Suggested: ${pts(value)}`} value={pts(c.points)} onStep={(d) => set(id, { kind: "adjust", points: Math.max(-20, Math.min(20, c.points + d * 0.5)) })} />
+            <Stepper title="Points" line={`Suggested: ${pts(value)}`} value={pts(c.points)} onStep={(d) => set(id, { kind: "adjust", points: Math.max(-MOMENT_POINTS.limit, Math.min(MOMENT_POINTS.limit, c.points + d * MOMENT_POINTS.step)) })} />
           </div>
         )}
       </div>

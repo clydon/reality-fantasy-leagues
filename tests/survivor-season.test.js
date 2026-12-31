@@ -212,6 +212,13 @@ test("a season's own rules: what it had, and nothing it didn't", () => {
     if (old) assert.deepEqual(e.defaultPoints, old.defaultPoints, e.id);
   }
   assert.ok(!data.events.some((e) => ["wentOnJourney", "wentToExile", "wonFireMaking", "playedShotInTheDark"].includes(e.id)));
+  // What finishing pays was chosen for Survivor alone: Australia's has what its seasons had, and no mark that keeps it from being priced.
+  const finish = (x) => ["finalist", "soleSurvivor", "finaleJuryVote", "finaleNoJuryVotes"].map((id) => [x.points[id], !!x.momentNotes?.[id]?.fixed]);
+  assert.deepEqual(finish(own), [[3, true], [3, true], [1, true], [0, true]]);
+  const au = S.rulesFor({ ...h, version: "AU" }, blocks);
+  assert.deepEqual(blocksProblems(au), []);
+  assert.deepEqual(finish(au), [[{ exclusive: 4, shared: 6 }, false], [{ exclusive: 2, shared: 6 }, false], [{ exclusive: 1, shared: 2 }, false], [{ exclusive: -4, shared: -6 }, false]]);
+  assert.equal(blocks.momentNotes.finalist.fixed, true, "and the show's own are as they were");
   // Before there were idols, and with a jury that begins later than the merge.
   const early = S.rulesFor({ ...h, idols: false, jury: { episode: 6, size: 3 }, shotInTheDark: false }, blocks);
   assert.deepEqual(blocksProblems(early), []);
