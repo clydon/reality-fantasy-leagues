@@ -16,6 +16,7 @@ import { useFinalLine } from "../final-words";
 import { usePushedPage } from "../ui/page";
 import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
+import { useSheetHistory } from "../ui/sheet-history";
 import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { first } from "./moves";
@@ -587,6 +588,8 @@ function Broadcast({ show, seasonId, n, replay, run, atEnd, onClose }: { show: S
   );
 }
 
+const stay = () => {};
+
 /** A tap this far across the slide from its left goes back one; anywhere else goes on (the stories people know). */
 const BACK_ZONE = 0.28;
 
@@ -799,6 +802,8 @@ function Beats({
     } else if (at > 0) setK(at - 1);
     else onPrev?.();
   };
+  // The phone's Back is this one, a card at a time, until there's none before it: then it leaves.
+  useSheetHistory(at > 0 || !!onPrev, stay, back);
   const on = () => {
     // (Nothing to go on to until it's here: taps while it loaded used to skip the slides they never saw.)
     if (!r) return;

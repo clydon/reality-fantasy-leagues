@@ -301,6 +301,35 @@ export function sheetsAbove(): number {
   return stack.filter((s) => s.put).length;
 }
 
+/** How many entries are up over the page pushed at this address (page.tsx): closing it goes back past them too. They go as that lands. */
+export function sheetsOnPage(): number {
+  let n = 0;
+  while (n < stack.length && stack[stack.length - 1 - n].put && stack[stack.length - 1 - n].from === window.location.href) n++;
+  return n;
+}
+
+// An entry put back after a Back has had no tap since, and Chrome's own Back skips what's under it: the second Back in a row left the page. Until
+// the next tap a close watcher takes a phone's Back and makes it the page's own, as app/phone-back.tsx does for the installed app.
+type Watcher = { onclose: (() => void) | null; destroy(): void };
+let watcher: Watcher | null = null;
+function unguard() {
+  watcher?.destroy();
+  watcher = null;
+  window.removeEventListener("pointerup", unguard, true);
+}
+function guard() {
+  const CloseWatcher = (window as unknown as { CloseWatcher?: new () => Watcher }).CloseWatcher;
+  if (!CloseWatcher || !window.matchMedia("(pointer: coarse)").matches) return;
+  unguard();
+  const w = new CloseWatcher();
+  w.onclose = () => {
+    if (watcher === w) watcher = null;
+    window.history.back();
+  };
+  watcher = w;
+  window.addEventListener("pointerup", unguard, true);
+}
+
 /** How many entries the open sheets have above the page: a back that leaves the page goes past them (nav.tsx). They
  *  close with the page. */
 export function leaveThroughSheets(): number {
@@ -375,5 +404,6 @@ export function useSheetHistory(open: boolean, close: () => void, back?: () => v
     s.put = false;
     stack.push(s);
     put(s);
+    guard();
   });
 }
