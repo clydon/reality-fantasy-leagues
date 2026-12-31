@@ -103,7 +103,7 @@ export function TablePage({ ctx }: { ctx: Ctx }) {
                         onClick={() => openFace(seasonId, p.name, isPoints(s) ? { game: s.key.slice("points:".length) } : { stat: s.key })}
                         className={`type-num flex h-full w-full items-center justify-end px-2 text-row ${r ? (lead ? "" : "font-normal text-foreground/70") : "text-muted-foreground/50"} ${lead ? "bg-secondary" : ""}`}
                       >
-                        {r ? (s.unit === "share" ? `${r.v}/${r.tries}` : numberOf(s, r)) : "·"}
+                        {r ? numberOf(s, r).replace(" of ", "/") : "·"}
                       </button>
                     </td>
                   );

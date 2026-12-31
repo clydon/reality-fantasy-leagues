@@ -165,11 +165,11 @@ const stepOf = (v: number, top: number) => Math.min(4, Math.max(0, Math.ceil((v 
 /** A total as a bar cut into its nights, on the scale everyone shares; the biggest nights brightest. */
 function NightBar({ s, p, eps, top, night }: { s: Stat; p: Person; eps: number[]; top: number; /** The most anyone had in a night. */ night: number }) {
   const over = eps.filter((e) => e <= p.last);
-  if (s.unit === "share")
+  if (s.unit === "share" || s.of)
     return (
       <span aria-hidden className="mt-1.5 flex h-1.5 max-w-full gap-0.5">
         {over
-          .map((e) => s.cell(p.name, e).k)
+          .map((e) => (s.of && !valueOf(s.cell(p.name, e)) && s.of(p.name, e) ? "miss" : s.cell(p.name, e).k))
           .filter((k) => k === "yes" || k === "miss")
           .map((k, i) => (
             <i key={i} className="block h-full w-3 min-w-0 rounded-[1px]" style={k === "yes" ? { background: RAMP[3] } : { boxShadow: MISS }} />
@@ -378,7 +378,7 @@ function SeasonGrid(v: ViewProps) {
           ...(s.unit === "share" ? [{ mark: <Square style={{ background: RAMP[3] }} />, words: s.nights?.hit ?? "Right" }, { mark: <Square style={{ boxShadow: MISS }} />, words: s.nights?.miss ?? "Wrong" }] : []),
           ...(s.unit === "once" ? [{ mark: <Square style={{ background: RAMP[3] }} />, words: s.label.length > 22 ? "It happened" : s.label }] : []),
           ...(s.unit === "count" ? [{ mark: <Square style={{ background: `linear-gradient(90deg, ${RAMP[0]} 0 33%, ${RAMP[2]} 33% 66%, ${RAMP[4]} 66%)` }} />, words: "Brighter is more" }] : []),
-          ...(s.noun?.[1] === "votes" ? [{ mark: DOT, words: "At the vote, got none" }, { mark: BLANK, words: "No vote known" }] : s.unit === "share" ? [{ mark: DOT, words: "There, vote not known" }] : [{ mark: DOT, words: "Not that night" }]),
+          ...(s.noun?.[1] === "votes" ? [{ mark: DOT, words: "At the vote, got none" }, { mark: BLANK, words: "No vote known" }] : s.unit === "share" ? [{ mark: DOT, words: "There, vote not known" }] : s.of ? [{ mark: DOT, words: s.nights!.miss }, { mark: BLANK, words: "Not at the vote" }] : [{ mark: DOT, words: "Not that night" }]),
           ...(rank.some((r) => r.home) ? [{ mark: <i aria-hidden className="block h-[3px] w-4 bg-live" />, words: "Went home" }] : []),
           ...(out.length ? [NOT_IN] : []),
         ]}

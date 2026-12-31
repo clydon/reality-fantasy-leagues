@@ -9,7 +9,7 @@ import { bandOf, type Band } from "@/lib/game/moment-bands";
 import { scoredAt } from "@/lib/game/part-words";
 import { finishWord } from "@/new/show/finish";
 import { plainly } from "@/new/show/record/moments";
-import { VOTES, allOf, type Holds, bookOf, leads, nth, numberOf, placeWords, rankOf, valueOf, type Book, type EveryStat, type Stat } from "@/lib/stats/every";
+import { VOTES, allOf, type Holds, bookOf, leads, nth, numberOf, placeWords, rankOf, topOf, valueOf, type Book, type EveryStat, type Stat } from "@/lib/stats/every";
 
 /** What was tapped: an episode of theirs, a game they're in, one of their stats, or a vote. Nothing: only their face. */
 export type From = { night?: number; game?: string; stat?: string; votes?: boolean };
@@ -275,7 +275,7 @@ export function castCard({ stats: d, every, games, name, from = {}, words = { ep
   const mine = (s: Stat) => rank.get(s.key)?.find((r) => r.name === c.name);
   const known = book.all.filter((s) => mine(s) && !s.secret && s.unit !== "faces" && !s.key.startsWith("points:") && !["waysOut", "finale"].includes(book.parts.find((p) => p.stats.includes(s))?.id ?? ""));
   const top = known.filter((s) => leads(s, rank.get(s.key)!, c.name) && !s.bad).sort((a, b) => rank.get(a.key)!.filter((r) => r.v === mine(a)!.v).length - rank.get(b.key)!.filter((r) => r.v === mine(b)!.v).length || mine(b)!.v - mine(a)!.v)[0];
-  const level = top ? rank.get(top.key)!.filter((r) => r.v === mine(top)!.v).length : 0;
+  const level = top ? topOf(top, rank.get(top.key)!).length : 0;
   const times = top ? numberOf(top, mine(top)!) : "";
   // Three on the same or fewer, and more than once.
   const best = top && level <= 3 && times !== "1" ? { label: cap(shortly(top.label)), number: times, say: level > 1 ? "Tied for the most" : "Most of anyone" } : null;
