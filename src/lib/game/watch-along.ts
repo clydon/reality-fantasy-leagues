@@ -133,6 +133,10 @@ export function clockAt(c: Clock, now: number): number {
   return Math.min(MAX_RUNTIME_MS, c.since === null ? c.at : c.at + Math.max(0, now - c.since));
 }
 
+/** The place everything that comes by the clock is read, said and scored at. Past the end of somebody's own copy (`lengthMs`) that's past the end of the airing too
+ *  (`slotMs`): a copy without the ads ends sooner, and what was timed to the show's last minutes has reached them all the same. */
+export const placeAt = (at: number, lengthMs: number, slotMs: number): number => (at >= lengthMs ? at + Math.max(0, slotMs - lengthMs) : at);
+
 export const runClock = (c: Clock, now: number): Clock => (c.since === null ? { at: c.at, since: now } : c);
 export const stopClock = (c: Clock, now: number): Clock => ({ at: clockAt(c, now), since: null });
 /** Moved by `byMs` (−10 s, +10 s) or set to `toMs`, running on if it was. */
