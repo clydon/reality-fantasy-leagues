@@ -109,6 +109,7 @@ import { Face } from "./parts";
 import { WhoItReaches } from "./record/talk";
 import { GifSheet } from "../ui/gif-sheet";
 import { Sheet } from "../ui/sheet";
+import { TimeBox } from "../ui/time-box";
 import { toast } from "../ui/toast";
 import { noSignal, orWaiting, outbox, takenOut, useOutbox } from "../outbox";
 import { steady } from "@/lib/steady";
@@ -2834,12 +2835,6 @@ const awayText = (ms: number) => {
   return m < 60 ? `${m} min` : m < 24 * 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}` : `${Math.floor(m / 1440)} d`;
 };
 
-/** A time typed as digits alone, its colons put in as you type ("2825" is 28:25, "10215" 1:02:15): a number pad has no colon. */
-const timeDigits = (v: string) => {
-  const d = v.replace(/\D/g, "").slice(0, 6);
-  return d.length <= 2 ? d : d.length <= 4 ? `${d.slice(0, -2)}:${d.slice(-2)}` : `${d.slice(0, -4)}:${d.slice(-4, -2)}:${d.slice(-2)}`;
-};
-
 /**
  * Back in one you'd started, three ways in (the user, 2026-12-02): Carry on, as if it never paused, its clock running in the
  * button; Pick up at, where it thinks you left off, the time yours to change; and the live airing while it's on (else From the
@@ -2878,15 +2873,11 @@ function BackChoices({ n, saved, now, runtimeMs, live, known, onCarry, onStart }
           <b className="block text-body leading-tight">Pick up at</b>
           <small className="block text-detail leading-snug text-muted-foreground">Where you left off, or the time on your TV</small>
         </span>
-        <input
+        <TimeBox
           data-start-pick-time
           value={text}
-          onChange={(e) => setText(timeDigits(e.target.value))}
-          onFocus={(e) => e.target.select()}
-          inputMode="numeric"
+          onChange={setText}
           aria-label="Where to pick up, minutes and seconds"
-          // Its size inline: the phones' 16px rule for fields (globals.css, against iOS's zoom) sits outside Tailwind's layers.
-          style={{ fontSize: 22 }}
           className="type-num h-12 w-[96px] flex-none rounded-[3px] bg-background text-center outline-[1.5px] -outline-offset-[1.5px] outline-edge focus:outline-foreground"
         />
         <button type="submit" disabled={ms === null} className="nd-press h-12 flex-none rounded-[3px] bg-plate px-3.5 text-row font-bold text-plate-foreground disabled:opacity-40">
@@ -3219,18 +3210,14 @@ function AdsChoice({ ads, typed, guess: guessed, slotMs, waiting = false, onChan
               {short ? `Too short: it was ${tvMin} min on TV` : full ? `As long as on TV (${tvMin} min): it has the ads` : typed != null && !waiting ? `${tvMin} min on TV with ads` : guess != null ? "Our guess. Check your player" : "Your player shows it"}
             </small>
           </label>
-          <input
+          <TimeBox
             id="watch-copy-length"
             data-ads-length
             value={draft ?? (shown != null ? runtimeText(shown) : "")}
-            onChange={(e) => setDraft(timeDigits(e.target.value))}
-            onFocus={(e) => e.target.select()}
+            onChange={setDraft}
             onBlur={keep}
             placeholder="0:00"
-            inputMode="numeric"
             aria-invalid={short || undefined}
-            enterKeyHint="done"
-            style={{ fontSize: 22 }}
             className={`type-num h-12 w-[112px] flex-none rounded-[6px] bg-background text-center outline-[1.5px] -outline-offset-[1.5px] focus:outline-foreground ${short ? "outline-foreground" : "outline-edge"} ${typed == null && draft === null ? "text-muted-foreground" : ""}`}
           />
         </form>
@@ -3270,12 +3257,11 @@ function SetTimeSheet({ open, at, mode, together, paused, ads, onOpenChange, onS
           }
         }}
       >
-        <input
+        <TimeBox
           data-watch-time
           value={v}
-          onChange={(e) => setV(e.target.value)}
+          onChange={setV}
           placeholder={runtimeText(at)}
-          inputMode="text"
           aria-label="Minutes and seconds, like 23:10"
           className="type-num h-[52px] min-w-0 flex-1 rounded-[3px] border border-input bg-background px-3 text-num outline-0 focus:border-chyron"
         />

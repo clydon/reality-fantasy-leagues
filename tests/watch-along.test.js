@@ -73,6 +73,20 @@ test("runtimes as people read them, and back", () => {
   assert.equal(W.parseRuntime("999:00"), null, "past six hours");
 });
 
+test("a time typed on a number pad: its colons go in by themselves, and it reads back as what was meant", () => {
+  const as = (most, ...ds) => ds.map((d) => W.typedTime(d, most));
+  assert.deepEqual(as(6, "", "3", "30", "300", "3000", "10215", "123456"), ["", "3", "30", "3:00", "30:00", "1:02:15", "12:34:56"]);
+  // A digit at a time, over what the box already made of the ones before; and one taken off the end.
+  let v = "";
+  for (const d of "10655") v = W.typedTime(v + d);
+  assert.equal(v, "1:06:55");
+  assert.equal(W.typedTime(v.slice(0, -1)), "10:65");
+  assert.equal(W.parseRuntime("10:65"), null, "no such time: it can't be set");
+  assert.equal(W.parseRuntime(W.typedTime("3000")), 30 * 60_000);
+  assert.deepEqual(as(4, "1114", "11145", "045"), ["11:14", "11:14", "0:45"], "a game's clock has four digits");
+  assert.equal(W.typedTime("1:06:00"), "1:06:00", "pasted with them, it's the same");
+});
+
 test("what a reaction may carry: KLIPY's own pictures (GIPHY's, sent before) only, a tidy comment", () => {
   const gif = { id: "xT0xeJpnrWC4XWblEk", url: "https://media4.giphy.com/media/xT0xeJpnrWC4XWblEk/200w.webp?cid=1&rid=200w.webp", w: 200, h: 113, title: "  slow   clap " };
   assert.deepEqual(W.cleanGif(gif), { ...gif, title: "slow clap" });

@@ -103,6 +103,12 @@ export function runtimeText(ms: number): string {
   return h ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
 }
 
+/** A time typed as digits alone, its colons put in as it's typed ("2825" is 28:25, "10215" 1:02:15): a number pad has no colon. One pasted with them comes out the same. */
+export function typedTime(v: string, most = 6): string {
+  const d = v.replace(/\D/g, "").slice(0, most);
+  return d.length <= 2 ? d : d.length <= 4 ? `${d.slice(0, -2)}:${d.slice(-2)}` : `${d.slice(0, -4)}:${d.slice(-4, -2)}:${d.slice(-2)}`;
+}
+
 /** "12:03" (or "12", "1:02:03") read back as milliseconds; null for anything else. */
 export function parseRuntime(s: string): number | null {
   const parts = s.trim().split(":");
