@@ -354,7 +354,7 @@ Each one's own options:
   stage ("The top scorer's
   twist is chosen from the whole game's scores, so it can't go in a stage yet: make it one game, or take out the twist").
 - **`survive`**: `points` a right pick; a pool's lives, buyback and mulligans (see "Lives and saves").
-- **`lines`**: `points` a line (1 to 100; 1 when it's left out).
+- **`lines`**: `points` a line (1 to 200; 1 when it's left out).
 - **`answers`**: `parlays` (below, under "How a question's points combine"); `lives` and `livesOn`, and co-op's `saves` (see
   "Lives and saves").
 
@@ -417,7 +417,7 @@ A question is three choices that combine freely, within what each pair allows: *
 **its window**. Then how its points combine.
 
 Limits: up to 12 questions a game; an `id` is letters, digits, `.`, `_` or `-`, up to 40; `ask` up to 200 characters;
-`points` 0 to 100.
+`points` 0 to 200.
 
 ### How you answer: `answer`
 
@@ -761,7 +761,7 @@ How the table is ordered. **`rank.by`**:
 
 Beside it:
 
-- **A race** `race: { to }` (1 to 1,000): the first to `to` points wins, and the game ends after that episode. A draft or a game
+- **A race** `race: { to }` (1 to 2,000): the first to `to` points wins, and the game ends after that episode. A draft or a game
   of questions, ranked by total or standing. "First to 20 points wins: the game ends there."
 - **Players knocked out** `cut: [{ at, out, tie, quiet }]` (up to 4), ranked `standing`: `at: { every: n }` (every n episodes,
   the lowest over them: the guillotine), `{ episode: n }` or `{ phase }` (by the total); `out` 1 to 20 or `"half"`; a tie at
@@ -785,7 +785,7 @@ Beside it:
   teams: { of: 2 }, cut: [{ at: { episode: 6 }, out: 1 }] }`. Refused: a game of questions' teams knocked out or racing (its walk
   works each night's points out from who's out so far, seat by seat), a pool's teams on its streak or with lives, teams that are the
   show's own groups (`made: "group"`: the show's groups end at a swap, so ride them with a group slot instead).
-- **A handicap** `handicap: { points, who: "new", newTo: "couch" | "show" }`: 1 to 50 points an episode for newcomers, by the
+- **A handicap** `handicap: { points, who: "new", newTo: "couch" | "show" }`: 1 to 100 points an episode for newcomers, by the
   couch's history (the server's, never someone's word). A draft, a game of questions or a pool ranked by its points (C2 part 4b:
   a point an episode in a pool where a right pick is a point is a lot); not co-op or worth, nor a pool on its streak or who's
   still standing (it would only break ties).
@@ -902,7 +902,7 @@ each other stay hidden until the lock; what the players decide changes the game,
   is and kept in `bot_calls` ("made_by" `bot`), what's refused listed and asked again. A window the bot never called (it was down,
   the game was made after its lock, a game at your own pace on an aired season) plays `none`.
 - **Vote on a format change** `extras.changes.ok: "vote"` (above).
-- **Side bets** `extras.bets: { points }` (1 to 3): Predictions the game's runner grades; one pays out only once two of you
+- **Side bets** `extras.bets: { points }` (1 to 6): Predictions the game's runner grades; one pays out only once two of you
   guessed. Beside a draft.
 - **Bingo's honour system** and a talk show's Weekly Calls (the couch's word, `ctx.calls: "couch"`) stay as they are; the bot
   never makes rules like them.
@@ -1376,14 +1376,14 @@ Start-a-game GPT's manual now teaches games 1 to 3 as worked examples (G1's type
 | An order, a confidence ranking | 2 to 24, scoring within 0 to 5 places |
 | Chips to spread | 2 to 100 |
 | Pairs | 1 to 12 |
-| A question's points | 0 to 100 |
+| A question's points | 0 to 200 |
 | A choice's options | 2 to 12 |
 | A window (every, over, a cut's every) | 2 to 10 episodes (a cut, 1 to 10) |
 | Parlays | 6, each 2 to 4 legs; multipliers more than 1, up to 10 |
 | When points multiply | 8 |
 | How a holding joined | 1 to 3; a list of 1 to 6 |
-| A bounty | 0.5 to 10 points, in halves |
-| Secret roles | 1 to 5 seats, 0.5 to 10 points in halves, a name up to 20 letters |
+| A bounty | 0.5 to 20 points, in halves |
+| Secret roles | 1 to 5 seats, 0.5 to 20 points in halves, a name up to 20 letters |
 | The top scorer's twist | 2 to 5 twists, a name up to 24 characters, closing 0 to 48 hours before the episode airs |
 | Stages | 2 to 6, a name up to 40 characters; copies of a stage a change starts, 12 |
 | A pick each episode | 1 (a pool); 1 to 8 scored by what they do |
@@ -1394,12 +1394,12 @@ Start-a-game GPT's manual now teaches games 1 to 3 as worked examples (G1's type
 | Cuts | 4; 1 to 20 out, or half |
 | Teams of players | 2 to 6; a name up to 24 characters |
 | Playoffs | 2 to 8 teams |
-| A handicap | 1 to 50 points an episode |
+| A handicap | 1 to 100 points an episode |
 | A budget | 1 to 1,000; a sealed bid sheet, 40 bids |
 | A shared seat | 2 to 4 people |
 | Group slots | 1 or 2 |
-| Side bets | 1 to 3 points |
-| A race | 1 to 1,000 points |
+| Side bets | 1 to 6 points |
+| A race | 1 to 2,000 points |
 | A bank | 1 to 10,000 to start |
 | A ticket | 2 to 6 legs; pays up to 1,000 times its stake |
 | A card | 1 to 12 lines an episode, from 1 to 40 moments |
