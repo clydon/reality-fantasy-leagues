@@ -280,7 +280,9 @@ export function castCard({ stats: d, every, games, name, from = {}, words = { ep
   // Three on the same or fewer, and more than once.
   const best = top && level <= 3 && times !== "1" ? { label: cap(shortly(top.label)), number: times, say: level > 1 ? "Tied for the most" : "Most of anyone" } : null;
   // What they've got on them (an idol) is said once, as it stands.
-  const about = c.holds?.length ? [`${cap(c.holds[0].split(" · ")[0])}.`] : [];
+  // (Not once it's over: nobody has an idol after the last night.)
+  const has = finished ? [] : (c.holds ?? []);
+  const about = has.length ? [`${cap(has[0].split(" · ")[0])}.`] : [];
   const home = c.bio?.hometown?.split(";")[0];
   const whoTheyAre = [c.bio?.age, c.bio?.occupation, home].filter(Boolean).join(", ") || (c.bio?.line ?? "").replace(/\.$/, "");
 
@@ -418,7 +420,7 @@ export function castCard({ stats: d, every, games, name, from = {}, words = { ep
     story: {
       title: "Everything that happened",
       said: been ? `${been} ${(been === 1 ? words.episode : `${words.episode}s`).toLowerCase()}` : "Not started",
-      about: [whoTheyAre ? `${cap(whoTheyAre)}.` : "", c.start && c.group && c.start !== c.group ? `Started on ${c.start}.` : "", ...(c.holds ?? [])].filter(Boolean),
+      about: [whoTheyAre ? `${cap(whoTheyAre)}.` : "", c.start && c.group && c.start !== c.group ? `Started on ${c.start}.` : "", ...has].filter(Boolean),
       nights: nights
         .filter((n) => n.state !== "gone")
         .map((n) => ({ n: n.n, title: n.title, words: n.state === "off" ? (n.why ?? "") : [...turned(n.n), ...n.moments.map(momentSaid)].join(", ") || "Nothing recorded" }))

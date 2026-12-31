@@ -3,11 +3,12 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { ChevronUp, X } from "lucide-react";
+import { FitName } from "./fit-line";
 import { floorOf } from "./toast";
 
 /** The way back into what you've stepped out of, just above whatever holds the foot of the screen (a tab bar, a page's own bar): a tap goes in, and its × lets
- *  it go. `share`: how far through it is, as a line along the top. `data`: the checks' handles, `data-<data>`, `-open` and `-drop`. */
-export function ReturnBar({ data, attrs, mark, title, line, share = null, label, onOpen, drop, onDrop }: { data: string; attrs?: Record<`data-${string}`, string | number>; mark: ReactNode; title: ReactNode; line: ReactNode; share?: number | null; label: string; onOpen: () => void; drop: string; onDrop: () => void }) {
+ *  it go. `line`: what it is, never cut (a long one steps down, then takes two lines), and `at`, how far in, always whole after it. `share`: how far through it is, as a line along the top. `data`: the checks' handles, `data-<data>`, `-open` and `-drop`. */
+export function ReturnBar({ data, attrs, mark, title, line, at, share = null, label, onOpen, drop, onDrop }: { data: string; attrs?: Record<`data-${string}`, string | number>; mark: ReactNode; title: ReactNode; line: string; at?: ReactNode; share?: number | null; label: string; onOpen: () => void; drop: string; onDrop: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const [floor, setFloor] = useState(0);
   const pathname = usePathname();
@@ -34,7 +35,12 @@ export function ReturnBar({ data, attrs, mark, title, line, share = null, label,
           {mark}
           <span className="min-w-0 flex-1">
             <b className="flex items-center gap-1.5 text-row leading-tight">{title}</b>
-            <small className="mt-0.5 block truncate text-detail text-muted-foreground">{line}</small>
+            <small className="mt-0.5 flex items-center text-detail leading-tight text-muted-foreground">
+              <span className="min-w-0">
+                <FitName px={13}>{line}</FitName>
+              </span>
+              {at && <span className="flex-none whitespace-pre">{at}</span>}
+            </small>
           </span>
           <ChevronUp className="size-5 flex-none text-muted-foreground" aria-hidden />
         </button>

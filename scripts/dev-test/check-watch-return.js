@@ -140,7 +140,7 @@ const check = (ok, what, detail = "") => {
     const paused = await clockOf();
     await close();
     await bar.waitFor({ timeout: 5000 });
-    check((await bar.getAttribute("data-watch-return-state")) === "paused" && /Paused/.test(await bar.innerText()), "paused and closed: the bar says Paused", await bar.innerText());
+    check((await bar.getAttribute("data-watch-return-state")) === "paused" && /paused/i.test(await bar.innerText()), "paused and closed: the bar says Paused", await bar.innerText());
     await shot("bar-paused");
     await pg.waitForTimeout(2000);
     await bar.locator("[data-watch-return-open]").click();

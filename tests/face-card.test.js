@@ -136,6 +136,14 @@ test("a moment that happened many times in a night is one line, with that night'
     }
 });
 
+test("nobody still has an idol once it's over", () => {
+  const holds = { "Ann Moss": { holds: ["idol · Ep 2"] } };
+  const at = (more) => { const c = card({ more }, "Ann Moss"); return [c.about, c.story.about.some((x) => /idol/i.test(x))]; };
+  assert.deepEqual(at(holds), [["Idol."], true]);
+  assert.deepEqual(at({ "Ann Moss": { ...holds["Ann Moss"], finish: "won" } }), [[], false]);
+  assert.deepEqual(at({ ...holds, "Bo Lund": { finish: "won" } }), [[], false], "whoever had it, once anybody's won");
+});
+
 const COLS = [
   { id: "GP", short: "GP", label: "Games played", of: { GP: 1 }, better: "higher", digits: 0 },
   { id: "YDS", short: "YDS", label: "Rushing yards", of: { RYDS: 1 }, better: "higher", digits: 0 },
