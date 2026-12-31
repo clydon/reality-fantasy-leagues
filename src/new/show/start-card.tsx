@@ -26,7 +26,7 @@ import { useOpenWatch } from "./watch-open";
 import { CallsBeforeSheet, useCallsBefore } from "./show-calls";
 import { GAME_NAMES } from "@/lib/server/league-season";
 import { Tv } from "lucide-react";
-import { SeenPair, WatchButton, watchingIt } from "./next-watch";
+import { SeenPair, WatchButton } from "./next-watch";
 import { Mark, useArrival } from "./chapters";
 import { colourField } from "../sports/team-field";
 import { useShowColour } from "../tune-in";
@@ -132,12 +132,11 @@ export function StartCard({ show, sit, bare = false }: { show: ShowData; sit: St
     ask: (leagueId) => openAsk(show, leagueId, nav.push),
     bingo: (n) => openBingo({ seasonId: header.seasonId, couchId, episode: n, label: showLabel(show), solo: show.solo }),
   });
-  // One yellow (the design round's step 3): while something's still to set, Before you watch holds it and the button is white.
+  // One yellow (the design round's step 3): while something's still to set, Before you watch holds it and the button is plain.
   // Playing together with the newest one's results in, "Seen it?" asks above (seen-it.tsx), so this one's own "I've seen it" steps aside
-  // until Not yet. The yellow stays here (partway-spec.md: never on what gives it away) unless they've said they're watching it.
+  // until Not yet. The yellow stays here (partway-spec.md: never on what gives it away).
   const asked = resultsAsk(show) != null;
-  const mid = watchingIt(show, sit.n);
-  const yellow = plate?.tone !== "due" && !mid;
+  const yellow = plate?.tone !== "due";
   // Seen on the TV, last night: it, or up to a later one (with more than one out; one on now isn't out to have seen).
   const saysSeen = !!action && behind && !asked && (sit.kind === "several" || sit.kind === "one");
   const more = sit.latest - (up?.live ? 1 : 0) > sit.n;
@@ -172,7 +171,7 @@ export function StartCard({ show, sit, bare = false }: { show: ShowData; sit: St
           n={sit.n}
           yellow={yellow}
           round={bare ? "rounded-[4px]" : "mt-3 rounded-[10px]"}
-          data={{ "data-start-go": sit.n, "data-start-yellow": yellow || undefined }}
+          data={{ "data-start-go": sit.n }}
           side={sit.kind === "early" && air != null ? (bare ? `Opens at ${hourOf(air)}` : `Score it opens at ${hourOf(air).replace(/\s?[AP]M$/, "")}`) : null}
           onClick={() => openWatch(sit.n)}
         />
@@ -183,7 +182,6 @@ export function StartCard({ show, sit, bare = false }: { show: ShowData; sit: St
           <SeenPair
             show={show}
             n={sit.n}
-            yellow={mid && plate?.tone !== "due"}
             round={bare ? "rounded-[4px]" : "rounded-[10px]"}
             one={{ run: () => setGuard("one"), data: { "data-start-seen": sit.n } }}
             upTo={more ? { run: () => setGuard("pick"), data: { "data-start-upto": sit.latest } } : null}

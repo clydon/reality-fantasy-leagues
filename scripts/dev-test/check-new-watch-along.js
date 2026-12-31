@@ -800,7 +800,7 @@ const MIN = 60_000;
       await pg.locator("[data-watch-keep]").click();
       await pg.locator("[data-watch-end]").waitFor({ state: "detached", timeout: 5000 });
       check(true, "Keep watching: back to the clock");
-      // Close it, and come back (the user, 2026-12-02): the return bar over Tonight, and opening it again offers Carry on first, as
+      // Close it, and come back (the user, 2026-12-02): the way back on Tonight, and opening it again offers Carry on first, as
       // if he'd kept watching (check-watch-return.js has the bar's and the three choices' own cases).
       const leftAt = await clockOf(pg);
       await pg.locator(`${layer} button[aria-label="Close"]`).first().click();
@@ -814,7 +814,7 @@ const MIN = 60_000;
       if (waitHolds) console.log("note  Close: Tonight's own wait still holds the screen on");
       check(!/page=watch/.test(pg.url()) && (letGo || waitHolds) && (await pg.locator("[data-wake-lock]").count()) === 0, "Close: back to Tonight, the watch along's hold let go", pg.url());
       const returnBar = pg.locator('[data-watch-return="4"]');
-      check(await returnBar.waitFor({ timeout: 5000 }).then(() => true, () => false), "Close: the return bar for Episode 4 over Tonight");
+      check(await returnBar.or(pg.locator('[data-watch-rejoin="4"]')).first().waitFor({ timeout: 8000 }).then(() => true, () => false), "Close: the way back to Episode 4 on Tonight (its big button, or the return bar)");
       await pg.waitForTimeout(2200);
       // Tonight's card is gone (d91c6807): the watch along opens again by its address.
       if (await cardEl.count()) await cardEl.click();

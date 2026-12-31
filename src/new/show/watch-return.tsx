@@ -120,6 +120,48 @@ function subscribe(on: () => void) {
 /** Over or long left: nothing to go back to. */
 const stale = (v: WatchingNow, now: number) => (v.clock.since !== null ? clockAt(v.clock, now) >= v.runtimeMs : now - v.savedAt > PAUSED_FOR_MS);
 
+/** Back in, straight on from where it is (no Start). */
+const goBackIn = (v: WatchingNow, push: (href: string) => void) => {
+  carry = carryKey(v.seasonId, v.episode);
+  push(v.lobby ? lobbyPaths.watch(v.seasonId, v.episode, v.lobby.id, { go: true, only: v.lobby.only }) : paths.watch(v.seasonId, v.episode, v.planId));
+};
+
+/** Whether this episode's watch along is going, and where they are in it: "23:10", its clock moving on, or "Paused at 23:10" (the user, 1147: its button says Rejoin and is
+ *  the yellow one). Null when there's none, when it's run past its end, or when they've said since that they've seen it, as the bar has it. */
+export function useGoing(seasonId: string, episode: number | null): { at: string; paused: boolean; rejoin: () => void } | null {
+  const v = useSyncExternalStore(subscribe, read, () => null);
+  const nav = useNav();
+  const home = useHome();
+  const mine = !!v && v.seasonId === seasonId && v.episode === episode && !seenSince(v, home.data?.shows.find((s) => s.seasonId === seasonId)) ? v : null;
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!mine) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one that's only just begun: the clock here is from before it
+    setNow(Date.now());
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [mine]);
+  if (!mine || stale(mine, now)) return null;
+  return { at: runtimeText(clockAt(mine.clock, now)), paused: mine.clock.since === null || mine.ad, rejoin: () => goBackIn(mine, nav.push) };
+}
+
+// Tonight's own big button is Rejoin while one's going: the bar under it would be the same thing said twice, over the top of it and of I've seen it, so it isn't there.
+let rejoins = 0;
+const rejoinHere = () => rejoins > 0;
+export function useRejoinHere(on: boolean) {
+  useEffect(() => {
+    if (!on) return;
+    rejoins++;
+    window.dispatchEvent(new Event(EVENT));
+    return () => {
+      rejoins--;
+      window.dispatchEvent(new Event(EVENT));
+    };
+  }, [on]);
+}
+/** How long Tonight has to put its button up as it opens, before the bar's there after all. */
+const TONIGHT_MS = 4000;
+
 /** The bar, mounted once in the new design's frame (shell.tsx). */
 export function WatchReturn() {
   const v = useSyncExternalStore(subscribe, read, () => null);
@@ -128,7 +170,19 @@ export function WatchReturn() {
   // (Nor over a lobby, whose own buttons are where this would lie; the one it's of has the way back in as its yellow one.)
   const path = usePathname();
   const inside = params.get("page") === "watch" || /^\/lobbies\/(?!game\/|show\/[^/]+$)/.test(path);
-  return v && !inside ? <Bar key={`${v.seasonId}:${v.episode}`} v={v} /> : null;
+  const here = useSyncExternalStore(subscribe, rejoinHere, () => false);
+  // (Put on again, having seen it, it isn't what Tonight's button is about.)
+  const tonight = !!v && !v.again && path === paths.show(v.seasonId, "tonight");
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    if (!tonight || inside) return;
+    const t = setTimeout(() => setWaited(true), TONIGHT_MS);
+    return () => {
+      clearTimeout(t);
+      setWaited(false);
+    };
+  }, [tonight, inside]);
+  return v && !inside && !here && (!tonight || waited) ? <Bar key={`${v.seasonId}:${v.episode}`} v={v} /> : null;
 }
 
 function Bar({ v }: { v: WatchingNow }) {
@@ -170,10 +224,7 @@ function Bar({ v }: { v: WatchingNow }) {
         </>
       }
       label={`Back to the watch along: ${v.show.name}, ${v.tag}, ${state ? `${state.toLowerCase()} at` : "at"} ${runtimeText(at)}`}
-      onOpen={() => {
-        carry = carryKey(v.seasonId, v.episode);
-        nav.push(v.lobby ? lobbyPaths.watch(v.seasonId, v.episode, v.lobby.id, { go: true, only: v.lobby.only }) : paths.watch(v.seasonId, v.episode, v.planId));
-      }}
+      onOpen={() => goBackIn(v, nav.push)}
       drop="Hide this"
       onDrop={() => writeWatching(null)}
     />

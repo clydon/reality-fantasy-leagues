@@ -29,7 +29,8 @@ import { WaitBar } from "./wait-bar";
 import { chipWidth, dayWord, keptRoom, placeChips } from "./ruler-chips";
 import { WatchRow } from "./tonight/parts";
 import { clock, markWords, until, when } from "./tonight/words";
-import { OutAlready, SeenPair, WatchButton, watchingIt } from "./next-watch";
+import { OutAlready, SeenPair, WatchButton } from "./next-watch";
+import { useGoing } from "./watch-return";
 import { toast } from "../ui/toast";
 
 // The progress control (the design round's step 3: docs/design-round/step3-tonight-spec.md, "Two parts every show tab shares";
@@ -222,15 +223,17 @@ export function ProgressControl({
   const sport = show.header?.show.kind === "sport";
   const revealWord = sport ? "Show" : "Reveal";
   const toWatch = !sport && action && action.kind !== "live" && seen != null && action.n <= Math.max(latest, seen + 1) ? (action.kind === "pace" ? action.n : seen + 1) : null;
-  const watchYellow = !moveFirst && !(toWatch != null && watchingIt(show, toWatch));
+  // (One going, or paused, is Rejoin wherever this would have started it.)
+  const going = useGoing(seasonId, toWatch ?? action?.n ?? up?.number ?? null);
+  const watchYellow = !moveFirst || !!going;
   if (compact) {
     // One action, the same one the tall control has (the behind question's Yes is the reveal's own ask here).
     const act = !ready ? (
       <WaitBar compact stuck={show.stuck} onRetry={show.retry} />
     ) : toWatch != null ? (
         <span className="flex flex-none gap-1.5">
-          <SmallButton primary={watchYellow} data-progress-next-watch={toWatch} className="px-3" onClick={() => openWatch(toWatch)}>
-            Watch {epName(show.words, toWatch, "short")}
+          <SmallButton primary={watchYellow} data-progress-next-watch={toWatch} className="px-3" onClick={() => (going ? going.rejoin() : openWatch(toWatch))}>
+            {going ? "Rejoin" : "Watch"} {epName(show.words, toWatch, "short")}
           </SmallButton>
           {/* Both answers on every tab (the cold readers: finished on the TV, the Games tab had no way to say so). */}
           <SmallButton data-progress-seen={toWatch} aria-label={`I've seen ${epName(show.words, toWatch)}`} className="px-3" disabled={paced.busy} onClick={() => (action!.kind === "pace" ? paced.start() : behind ? setGuard(true) : setConfirm(true))}>
@@ -250,8 +253,8 @@ export function ProgressControl({
           I watched {epName(show.words, action.n, "short")}
         </SmallButton>
       ) : action?.kind === "live" && !watchBelow ? (
-        <SmallButton data-progress-watch={action.n} onClick={() => startWatch(action.n)}>
-          Watch along
+        <SmallButton primary={!!going} data-progress-watch={action.n} onClick={() => (going ? going.rejoin() : startWatch(action.n))}>
+          {going ? `Rejoin ${epName(show.words, action.n, "short")}` : "Watch along"}
         </SmallButton>
       ) : null;
     return (
@@ -342,12 +345,11 @@ export function ProgressControl({
       const several = behind && latest > toWatch;
       return (
         <div data-progress data-progress-ground className="px-4 pt-3">
-          <WatchButton show={show} n={toWatch} yellow={watchYellow} data={{ "data-start-yellow": watchYellow || undefined }} side={pace?.ahead ? <span data-progress-ahead>{pace.ahead}</span> : null} onClick={() => startWatch(toWatch)} />
+          <WatchButton show={show} n={toWatch} yellow={watchYellow} side={pace?.ahead ? <span data-progress-ahead>{pace.ahead}</span> : null} onClick={() => startWatch(toWatch)} />
           <SeenPair
             show={show}
             n={toWatch}
             busy={paced.busy}
-            yellow={!moveFirst && watchingIt(show, toWatch)}
             one={
               action.kind === "pace"
                 ? { run: paced.start, data: { "data-progress-pace": toWatch } }
@@ -381,7 +383,7 @@ export function ProgressControl({
           </div>
         )}
         {reveal}
-        {watchN != null && !behind && ready && <WatchRow n={watchN} sub={sub} onClick={() => startWatch(watchN)} />}
+        {watchN != null && !behind && ready && (going ? <div className="pt-2"><WatchButton show={show} n={watchN} yellow onClick={going.rejoin} /></div> : <WatchRow n={watchN} sub={sub} onClick={() => startWatch(watchN)} />)}
         {early != null && watchN === early && (
           <>
             {/* Its day, and nobody has said its hour (lib/game/day-only.js): nothing says it's out, and whoever's found it there can. Watching only, that's having
@@ -484,8 +486,8 @@ export function ProgressControl({
               I watched {epName(show.words, action.n, "short")}
             </PlateButton>
           ) : null}
-          <PlateButton fill={action.kind === "live"} data-progress-watch={action.n} onClick={() => startWatch(action.n)}>
-            Watch along
+          <PlateButton primary={!!going} fill={action.kind === "live"} data-progress-watch={action.n} onClick={() => (going ? going.rejoin() : startWatch(action.n))}>
+            {going ? `Rejoin ${epName(show.words, action.n, "short")}` : "Watch along"}
           </PlateButton>
         </div>
       )}
