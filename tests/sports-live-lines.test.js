@@ -6,6 +6,7 @@ const fs = require("fs");
 const http = require("http");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src"), "@db": path.join(__dirname, "..", "db") } });
+const listen = require("../scripts/dev-test/listen.js");
 const { liveLines, setLiveBase, forgetLiveLines, KEPT_FINE_MS, LIVE_WAIT_MS } = jiti("../src/lib/server/sports/live-lines.ts");
 const { FLOOR_MS, forgetLive } = jiti("../src/lib/server/sports/live-proxy.ts");
 
@@ -20,7 +21,7 @@ test("a fresh answer is served at once, the next asked for behind it; an old one
     asked++;
     setTimeout(() => res.setHeader("content-type", "application/json").end(body), slow);
   });
-  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  await listen(server);
   const real = Date.now;
   t.after(() => {
     Date.now = real;
