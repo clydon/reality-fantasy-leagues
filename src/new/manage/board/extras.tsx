@@ -23,7 +23,7 @@ const PICS: Record<string, (b: Board) => ReactNode> = {
   bot: () => <Person who={BOT} size={38} />,
   second: (b) => <span className="flex gap-1"><Cast face={someOf(b, 2)} w={28} h={34} /><Cast face={someOf(b, 5)} w={28} h={34} /></span>,
   reverse: () => <span className="flex w-16 flex-col gap-1">{[0.25, 0.6, 1].map((w) => <i key={w} className="h-[6px] rounded bg-foreground/40" style={{ width: `${w * 100}%` }} />)}</span>,
-  only: () => <Num size={28}>+3.5</Num>,
+  only: () => <Num size={28}>+7</Num>,
   standing: () => <span className="flex gap-0.5">{[0, 1].map((i) => <Heart key={i} size={26} />)}</span>,
   bank: () => <Chips size={38} />,
   stake: () => <Num size={32}>±5</Num>,
