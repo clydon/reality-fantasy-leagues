@@ -76,7 +76,7 @@ export function PlayLive({ home }: { home: Home }) {
   );
 }
 
-const TILE = "h-[212px] w-[150px] flex-none snap-start rounded-[4px]";
+const TILE = "h-[222px] w-[150px] flex-none snap-start rounded-[4px]";
 /** Its picture, with when it's on where that's now or tonight; the game; what it's on; and what a tap does, with how many. */
 function Tile({ t }: { t: TopTile }) {
   const { lobby, match: m, season: s } = t;
@@ -84,10 +84,13 @@ function Tile({ t }: { t: TopTile }) {
   const plate = t.when === "live" ? "Live" : t.when === "tonight" ? (t.at ? hourSaid(t.at) : "Tonight") : null;
   return (
     <NavLink data-lobby={lobby.kind} data-on={t.on} href={t.href} className={`nd-press relative flex flex-col overflow-hidden bg-[#1b2233] text-left ${TILE} ${FOCUS}`}>
-      <span className="relative block h-[92px] w-full flex-none overflow-hidden">
-        {m ? <Versus g={{ league: m.league, away: m.away, home: m.home }} w={150} h={92} letters={30} mark={28} lay="corners" pad={9} className="!size-full" /> : <ShowArt seasonId={`lobby-${s!.id}`} artUrl={s!.artUrl} name={s!.name} bare className="absolute inset-0 size-full" position="50% 30%" />}
+      <span className="relative block w-full flex-none">
+        <span className="relative block h-[92px] overflow-hidden">
+          {m ? <Versus g={{ league: m.league, away: m.away, home: m.home }} w={150} h={92} letters={30} mark={28} lay="corners" pad={9} className="!size-full" /> : <ShowArt seasonId={`lobby-${s!.id}`} artUrl={s!.artUrl} name={s!.name} bare className="absolute inset-0 size-full" position="50% 30%" />}
+        </span>
+        {/* (A show's name runs right across its picture, so when it's on goes under that and never over it; two teams' letters keep to their corners.) */}
         {plate && (
-          <span data-plate={t.when} className={`absolute right-0 top-1.5 flex items-center gap-1.5 py-1 pl-3.5 pr-2 text-detail font-extrabold leading-none [clip-path:polygon(7px_0,100%_0,100%_100%,0_100%)] ${t.when === "live" ? "bg-live text-live-foreground" : "bg-[rgba(8,10,16,.86)] text-white"}`}>
+          <span data-plate={t.when} className={`flex items-center gap-1.5 text-detail font-extrabold leading-none ${m ? "absolute right-0 top-1.5 py-1 pl-3.5 pr-2 [clip-path:polygon(7px_0,100%_0,100%_100%,0_100%)]" : "h-5 px-2"} ${t.when === "live" ? "bg-live text-live-foreground" : "bg-[rgba(8,10,16,.86)] text-white"}`}>
             {t.when === "live" && <i aria-hidden className="size-[7px] rounded-full bg-current" />}
             {plate}
           </span>
