@@ -206,6 +206,10 @@ export const copyTooShort = (copyMs: number, slotMs: number): boolean => copyMs 
 /** A length that says something about the ads: under the slot, and not a slip. */
 const stretches = (slotMs: number, copyMs: number | null): copyMs is number => copyMs != null && copyMs < slotMs && !copyTooShort(copyMs, slotMs);
 
+/** How long the episode is on somebody's own clock, for its bar and its end: what they've said their player shows (`typedMs`), a slip aside; else as long as it was on TV. Never
+ *  our guess: called over too soon it's wrong, a little late it isn't. */
+export const lengthOn = (slotMs: number, typedMs: number | null): number => (typedMs != null && !copyTooShort(typedMs, slotMs) ? typedMs : slotMs);
+
 /** How far into the broadcast (ads and all) someone `at` ms into their copy surely is; `copyMs` null: their copy has the ads. */
 export function broadcastAt(at: number, slotMs: number, copyMs: number | null): number {
   return stretches(slotMs, copyMs) ? Math.max(at, Math.floor((at * slotMs) / copyMs - holdMs(slotMs))) : at;

@@ -16,6 +16,7 @@ import {
   copyTooShort,
   COUNTDOWN_MS,
   guessCopyMs,
+  lengthOn,
   LATE_MS,
   lagAt,
   liveClock,
@@ -410,7 +411,10 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const withAds = airedWithAds(header.show.network);
   const copyGuess = withAds ? guessCopyMs(runtimeMs) : null;
   const ownClock = mode !== "live" || together;
-  const copyMs = ownClock && withAds !== false && ads.none ? (ads.lengths[n] ?? copyGuess) : null;
+  const noAds = ownClock && withAds !== false && ads.none;
+  const copyMs = noAds ? (ads.lengths[n] ?? copyGuess) : null;
+  // How long it is for them (1158): the length they've typed is their clock's, its bar's and its end's. What it was on TV (`runtimeMs`) places only what's timed by the airing.
+  const lengthMs = lengthOn(runtimeMs, noAds ? (ads.lengths[n] ?? null) : null);
   const redditWin = redditAir != null && ownClock ? redditWindow(redditAir + broadcastAt(pos, runtimeMs, copyMs)) : lagAt(lag, now) > 3 * 60_000 ? redditWindow(now - lagAt(lag, now)) : null;
   // Read from the Start on, so the chat has its comments as it opens.
   const redditAdded = useRedditAdded({ season: seasonId, n }, theirs, phase !== "end", just);
@@ -426,7 +430,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const fromLobby = useLobbyWatch(lobby, seasonId, n, phase);
   const held = useWakeLock(phase !== "start", WATCHING);
   // What's left of it on your clock: till then, the app opened again comes back to it (last-page.tsx).
-  useWatching(phase === "on" ? now + Math.max(0, runtimeMs - pos) : null, `${header.show.name} · ${epName(show.words, n, "tag")}`);
+  useWatching(phase === "on" ? now + Math.max(0, lengthMs - pos) : null, `${header.show.name} · ${epName(show.words, n, "tag")}`);
   useUncover(!rejoining);
   const seen = useRef(new Set<string>());
   const since = useRef(-1);
@@ -441,7 +445,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const quietUntil = useRef(0);
   const clockRef = useRef(clock);
   const phaseRef = useRef(phase);
-  const runtimeRef = useRef(runtimeMs);
+  const lengthRef = useRef(lengthMs);
   const adRef = useRef(ad);
   const lagRef = useRef(lag);
   const toldRef = useRef(told);
@@ -449,7 +453,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     toldRef.current = told;
     clockRef.current = clock;
     phaseRef.current = phase;
-    runtimeRef.current = runtimeMs;
+    lengthRef.current = lengthMs;
     adRef.current = ad;
     lagRef.current = lag;
   });
@@ -668,8 +672,8 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
       if (phaseRef.current !== "on" || letGo.current) return;
       const c = clockRef.current;
       const t = Date.now();
-      writeSaved(seasonId, n, { at: clockAt(c, t), mode, clock: c, ad: adRef.current, runtimeMs: runtimeRef.current, savedAt: t, lagMs: lagAt(lagRef.current, t), told: toldRef.current });
-      writeWatching({ seasonId, episode: n, planId, clock: c, ad: adRef.current, runtimeMs: runtimeRef.current, tag, show: { name: showName, artUrl }, savedAt: t, again, ...(lobbyId ? { lobby: { id: lobbyId, only: lobbyOnly } } : {}) });
+      writeSaved(seasonId, n, { at: clockAt(c, t), mode, clock: c, ad: adRef.current, runtimeMs: lengthRef.current, savedAt: t, lagMs: lagAt(lagRef.current, t), told: toldRef.current });
+      writeWatching({ seasonId, episode: n, planId, clock: c, ad: adRef.current, runtimeMs: lengthRef.current, tag, show: { name: showName, artUrl }, savedAt: t, again, ...(lobbyId ? { lobby: { id: lobbyId, only: lobbyOnly } } : {}) });
     };
     keep();
     const t = setInterval(keep, 10_000);
@@ -677,7 +681,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
       clearInterval(t);
       keep();
     };
-  }, [phase, mode, seasonId, n, clock, ad, lag, runtimeMs, planId, tag, showName, artUrl, again, lobbyId, lobbyOnly]);
+  }, [phase, mode, seasonId, n, clock, ad, lag, lengthMs, planId, tag, showName, artUrl, again, lobbyId, lobbyOnly]);
 
   // Your clock, kept for the couch (who's on now): written whenever it starts, pauses, goes to an ad break or moves, a moment after
   // (so a few taps of +10s are one write). Alone, nothing's kept.
@@ -936,7 +940,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
     if (!running && !othersRun) return;
     const t = setInterval(() => {
       const at = Date.now();
-      if (phaseRef.current === "on" && clockAt(clockRef.current, at) >= runtimeRef.current) finish();
+      if (phaseRef.current === "on" && clockAt(clockRef.current, at) >= lengthRef.current) finish();
       else setNow(at);
     }, 250);
     return () => clearInterval(t);
@@ -1642,7 +1646,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
   const door = !yours || together ? null : show.watchingPrivately ? toOptions("Can’t see this show") : !show.following ? toOptions("Not on your shows") : yours;
   /** What you say goes to nobody else here. */
   const toYourself = !couchId || (!!info && (info.you.private || !info.you.following));
-  const pct = (ms: number) => `${Math.min(100, (ms / runtimeMs) * 100)}%`;
+  const pct = (ms: number) => `${Math.min(100, (ms / lengthMs) * 100)}%`;
   // Who else is on it, each where their clock has got to since it was read; said on the talk's edge. Together, the people in it
   // are with you (they're on its clock).
   const inIt = new Set((tg?.people ?? []).map((p) => p.userId));
@@ -2531,7 +2535,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
         (together ? (
           <TogetherStart show={show} episode={n} night={night} tg={tg} me={me} onStart={startTogether} onClose={close} />
         ) : (
-          <StartPanel plain={!!lobby} show={show} episode={n} saved={saved} runtimeMs={runtimeMs} onStart={start} onCarry={carryOn} onMistake={!told && !together && !lobby && lockedInEpisode(show) === n ? () => unstart() : null} onClose={close} ads={adsChoice} alone={door?.turn ? { just, choose: () => turnedBy(false) } : null} />
+          <StartPanel plain={!!lobby} show={show} episode={n} saved={saved} runtimeMs={lengthMs} onStart={start} onCarry={carryOn} onMistake={!told && !together && !lobby && lockedInEpisode(show) === n ? () => unstart() : null} onClose={close} ads={adsChoice} alone={door?.turn ? { just, choose: () => turnedBy(false) } : null} />
         ))}
       {/* A game with no team of yours yet: asked for once, before the episode that would go by without one. */}
       {phase === "start" && !lobby && <TeamFirst show={show} n={n} />}
@@ -3274,7 +3278,6 @@ function AdsChoice({ ads, typed, guess: guessed, slotMs, waiting = false, onChan
   const [draft, setDraft] = useState<string | null>(null);
   const ms = draft?.trim() ? parseRuntime(draft) : shown;
   const short = !waiting && ms != null && copyTooShort(ms, slotMs);
-  const full = !waiting && ms != null && ms >= slotMs * 0.95;
   const tvMin = Math.round(slotMs / 60_000);
   const keep = () => {
     if (draft === null) return;
@@ -3307,7 +3310,7 @@ function AdsChoice({ ads, typed, guess: guessed, slotMs, waiting = false, onChan
           <label htmlFor="watch-copy-length" className="min-w-0 flex-1">
             <b className="block text-body leading-tight">How long is it?</b>
             <small data-ads-line role={short ? "alert" : undefined} className={`block text-detail leading-snug ${short ? "text-foreground" : "text-muted-foreground"}`}>
-              {short ? `Too short: it was ${tvMin} min on TV` : full ? `As long as on TV (${tvMin} min): it has the ads` : typed != null && !waiting ? `${tvMin} min on TV with ads` : guess != null ? "Our guess. Check your player" : "Your player shows it"}
+              {short ? `Too short: it was ${tvMin} min on TV` : typed != null && !waiting ? `It was ${tvMin} min on TV` : guess != null ? "Our guess. Check your player" : "Your player shows it"}
             </small>
           </label>
           <TimeBox

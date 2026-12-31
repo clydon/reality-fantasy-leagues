@@ -180,6 +180,15 @@ test("a copy without the ads: further into the airing than its clock, held back 
   }
 });
 
+test("how long it is on their own clock: what they've said, the TV's till then, and never a slip", () => {
+  const min = (m) => m * 60_000;
+  assert.equal(W.lengthOn(min(90), null), min(90));
+  assert.equal(W.lengthOn(min(90), min(66)), min(66));
+  assert.equal(W.lengthOn(min(67), min(66)), min(66), "a minute off the TV's is still theirs");
+  assert.equal(W.lengthOn(min(67), min(72)), min(72), "longer than it was listed");
+  assert.equal(W.lengthOn(min(90), min(20)), min(90), "too short to be it");
+});
+
 test("which channels had ads: known, known not to, and not known (nothing guessed)", () => {
   for (const n of ["10", "Network 10", "CBS", "NBC", "ABC", "Peacock Channel", "Bravo", "ITV1", "Nine Network"]) assert.equal(W.airedWithAds(n), true, n);
   for (const n of ["BBC One", "Netflix", "Paramount+", "Disney+", "HBO", "PBS", "ABC TV", "Prime Video", "BBC iPlayer"]) assert.equal(W.airedWithAds(n), false, n);

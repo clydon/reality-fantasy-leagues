@@ -6,7 +6,7 @@
 //   back      set to 40:00: within seconds, every comment from the thread's start up to your mark (the user, 2026-12-20: "the
 //             previous comments to show up from my starting time"), oldest at the top, in order, none missing
 //   place     they run up to minute 44 of the airing (45 less the minute's wait), never past it; each stamped at or before 40:00
-//   length    20:00 typed is said to be too short and changes nothing; 1:30:00, the slot's, that it has the ads, and nothing runs
+//   length    20:00 typed is said to be too short and changes nothing; 1:30:00, the slot's, is taken as said, and nothing runs
 //             past the clock (a skipper who said No); 64:00: up to minute 49
 //   again     closed and opened: the choice kept, and the last few there again
 //   ads       With ads: nothing past minute 39 left; Live TV: no choice
@@ -173,12 +173,14 @@ const check = (ok, what, detail = "") => {
     await shot("5-too-short");
     await sheet.locator("[data-ads-length]").fill("13000");
     await sheet.locator("[data-ads-length]").press("Enter");
-    check(/it has the ads/.test((await sheet.locator("[data-ads-line]").textContent()) ?? ""), "length: 1:30:00, the slot's, is said to have the ads");
+    check((await sheet.locator("[data-ads-line]").textContent()) === "It was 90 min on TV", "length: 1:30:00, the slot's, taken as said: never that it has the ads after they've said it hasn't (1119)");
     check(await until(async () => (await last()) <= 40), `length: then nothing past your clock (${await last()})`);
     await sheet.locator("[data-ads-length]").fill("10400");
     await sheet.locator("[data-ads-length]").press("Enter");
     await p.waitForTimeout(400);
     await shot("6-length-typed");
+    const across = Number(((await p.locator("[data-watch-you]").getAttribute("style")) ?? "").match(/([\d.]+)%/)?.[1]);
+    check(Math.abs(across - (40 / 64) * 100) < 1.5, `length: the bar goes by the 1:04:00 typed (${across}% at 40:00)`);
     await p.keyboard.press("Escape");
     await p.waitForTimeout(4000);
     await whole();
