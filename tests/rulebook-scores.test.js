@@ -12,6 +12,12 @@ const { BUILT_IN_BLOCKS } = require("../src/lib/game/formats/blocks/index.js");
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const challenge = () => clone(BUILT_IN_BLOCKS.challenge.blocks);
 const survivor = () => clone(BUILT_IN_BLOCKS.survivor.blocks);
+/** A show built as Survivor is, with nobody's own choice of what finishing pays (Survivor's own is prices.test.js's): the pricing's to say, as on any other. */
+const likeIt = () => {
+  const b = survivor();
+  for (const n of Object.values(b.momentNotes)) delete n.fixed;
+  return Object.assign(b, { points: { ...b.points, finalist: { exclusive: 4, shared: 6 }, soleSurvivor: { exclusive: 2, shared: 6 } } });
+};
 const rung = (id) => S.LADDER.find((r) => r.id === id);
 const wrap = (o) => "Sure, here it is:\n```json\n" + JSON.stringify(o) + "\n```\nLet me know if you want changes.";
 /** Every moment of `blocks` on `rung` at `rarity`, `except` by id. */
@@ -264,7 +270,7 @@ test("picking: declined rows and additions stay as they are, the rest go in, and
 });
 
 test("outcomes, not moments: what a moment brings with it is priced inside its rung, from the structure or research's implies", () => {
-  const blocks = survivor();
+  const blocks = likeIt();
   // The structure's chains: the winner reaches the finalist way out; immunity means zero votes at the Tribal it protects.
   const chains = S.chainsOf(blocks);
   assert.deepEqual([...chains.get("soleSurvivor")], ["finalist"]);
@@ -309,7 +315,7 @@ test("two halves: a shared league's rarity step counts double, written as a pair
   assert.deepEqual(r.blocks.points.captain, { exclusive: 2, shared: 2 }, "a small edge gains nothing in either, and keeps its pair as the rulebook had one");
   assert.deepEqual([r.added[0].points, r.added[0].pointsShared, r.blocks.points.calledOut], [5, 6, { exclusive: 5, shared: 6 }]);
   // Pricing runs per half: on Survivor the winner's and the finalist's steps cancel, so the title on top is 6 in both.
-  const sv = survivor();
+  const sv = likeIt();
   const r2 = S.reviewScores({ schema: 1, scores: allOn(sv, "edge"), add: [] }, sv);
   const win = r2.rows.find((x) => x.id === "soleSurvivor");
   assert.deepEqual([win.after, win.afterShared, r2.blocks.points.finalist], [6, 6, { exclusive: 8, shared: 10 }]);

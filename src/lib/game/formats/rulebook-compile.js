@@ -860,6 +860,9 @@ function compileRulebook(blocks, { aliases = {}, id, reader, base, phaseStarts =
   // What the blocks add to the base's leaving and endgame goes in its own groups of those.
   for (const c of categories) if (c.id === 'leaving' || c.id === 'endgame') catFor.set(c.id, c);
   const category = (key, label) => {
+    // One heading once: the base's own Tribal Council takes what the blocks add to it.
+    const named = legacy && categories.find((c) => c.label === label);
+    if (named && !catFor.has(key)) catFor.set(key, named);
     if (!catFor.has(key)) {
       let cid = camelId(key) || 'group';
       for (let i = 2; usedCat.has(cid); i++) cid = `${camelId(key)}${i}`;
