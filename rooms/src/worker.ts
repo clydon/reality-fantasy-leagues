@@ -19,13 +19,14 @@
 // a row too. So a public lobby, with a hundred people's doings, trades time awake for rows: it writes at most once in WRITE_MS and stays awake till it has,
 // and waits for what's due within SOON_MS by itself. A friends' room doesn't: there it's the time that would run out first (scripts/dev-test/party-cost.js). If it falls in between, its phones come back and say it again.
 import { DurableObject } from "cloudflare:workers";
-import { pictureOf, TEAMS, tagsOf } from "./card";
+import { pictureOf, tagsOf } from "./card";
 import { codeFrom, codeOk } from "./filter";
 import { meaningOf } from "./meaning";
 import { nightOf, pack, type Night } from "./night";
 import type { Lobbies as Hall } from "./lobbies";
 import { CLOSED, FANS, FULL, isLobby, LOBBY, type CameTo, type FoundOpen, type GameOn, type Lobbies as Door, type Spent, type Want } from "./protocol";
 import { Room, type Conn, type RoomState } from "./room";
+import { FOOTBALL, isLeague, realTeams } from "./sports";
 
 export interface Env {
   ROOMS: DurableObjectNamespace<RoomObject>;
@@ -423,7 +424,7 @@ export class RoomObject extends DurableObject<Env> {
     const r = this.room!;
     if (!this.env.DESK_KEY || r.ours) return;
     const { game, letters } = r.s.meta;
-    const what = { event: game.event, teams: game.teams.map((t) => t[0]), at: now };
+    const what = { event: game.event, ...(game.league !== FOOTBALL && { league: game.league }), teams: game.teams.map((t) => t[0]), at: now };
     const x: CameTo = r.public ? { ...what, open: true, ...(letters && { letters }) } : { ...what, open: false, room: this.ctx.id.toString(), n: r.inHere };
     this.ctx.waitUntil(this.env.HALL.get(this.env.HALL.idFromName("hall")).came(x, r.public ? who : who.map(({ key }) => ({ key, name: null }))).catch(() => {}));
   }
@@ -513,7 +514,7 @@ export class Gate extends DurableObject<Env> {
 
 const GAME = (g: unknown): GameOn | null => {
   const x = g as GameOn;
-  const fine = x && /^\d{6,12}$/.test(x.event ?? "") && x.league === "football/nfl" && (x.mode === "live" || x.mode === "back") && Number.isFinite(x.starts) && Array.isArray(x.teams) && x.teams.length === 2 && x.teams.every((t) => Array.isArray(t) && /^[A-Za-z0-9 .'&-]{2,24}$/.test(t[0] ?? "") && /^([0-9a-fA-F]{6})?$/.test(t[1] ?? ""));
+  const fine = x && /^\d{6,12}$/.test(x.event ?? "") && isLeague(x.league) && (x.mode === "live" || x.mode === "back") && Number.isFinite(x.starts) && Array.isArray(x.teams) && x.teams.length === 2 && x.teams.every((t) => Array.isArray(t) && /^[A-Za-z0-9 .'&-]{2,24}$/.test(t[0] ?? "") && /^([0-9a-fA-F]{6})?$/.test(t[1] ?? ""));
   return fine ? { event: x.event, league: x.league, mode: x.mode, starts: x.starts, teams: x.teams.map((t) => [t[0], t[1]] as [string, string]) } : null;
 };
 
@@ -525,8 +526,8 @@ const HALL_S = (x: Door) => (!x.on || !Object.values(x.games).some((g) => g.n < 
 /** And what a public lobby's letters find. */
 const LOOK_S = 15;
 const HOUR = 3_600_000;
-/** (A lobby's teams are strangers' to read, and the first of them in says what they're called: only ever by a name there is.) */
-const LOBBY_GAME = (g: GameOn | null, now: number): GameOn | null => (g && g.mode === "live" && g.starts > now - 6 * HOUR && g.starts < now + 16 * HOUR && g.teams.every(([t]) => TEAMS.includes(t)) ? g : null);
+/** (A lobby's teams are strangers' to read, and the first of them in says what they're called: only ever by a name there is, in its own league.) */
+const LOBBY_GAME = (g: GameOn | null, now: number): GameOn | null => (g && g.mode === "live" && g.starts > now - 6 * HOUR && g.starts < now + 16 * HOUR && realTeams(g) ? g : null);
 
 /** The town, region and country Cloudflare has a connection down as. A check's is made up: it asks Cloudflare's own page where this PC really is. */
 function whereIs(req: Request, env: Env): { town?: string; region?: string; country?: string } {

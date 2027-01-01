@@ -429,7 +429,7 @@ export interface Lobbies {
   full?: boolean;
   /** From 70 on, how much of what they may have today is gone, in hundredths: our own server's to tell whoever runs the site before it's 100. */
   used?: number;
-  games: Record<string, { n: number; faces: [face: string, colour: string][] }>;
+  games: Record<string, { /** Where it isn't football. */ league?: string; n: number; faces: [face: string, colour: string][] }>;
 }
 
 // ---- what our own server's told, with its key ----
@@ -467,8 +467,8 @@ export interface Desk {
   on: boolean;
   /** Whether the switch has been touched, or it's only what the settings say. */
   set: boolean;
-  /** `n`: playing; `near`: with whoever's only watching. (Not said by the rooms from before it.) */
-  lobbies: { id: string; letters?: string; event: string; teams: string[]; starts: number; n: number; near?: number; full: boolean; opened: number; closes?: number }[];
+  /** `n`: playing; `near`: with whoever's only watching. (Not said by the rooms from before it.) `league`: where it isn't football. */
+  lobbies: { id: string; letters?: string; event: string; league?: string; teams: string[]; starts: number; n: number; near?: number; full: boolean; opened: number; closes?: number }[];
   /** Newest first. */
   trouble: Trouble[];
   /** How much of what lobbies may have of the day is gone or spoken for, in hundredths. */
@@ -485,7 +485,7 @@ export const CLOSED = { elsewhere: 4001, over: 4002, lots: 4003, none: 4004 } as
 
 /** What our own server's told as somebody comes in (worker.ts `tellCame`, lobbies.ts `came`; it's src/app/api/rooms/came that hears), so whoever runs the site can: which game it is, and never how it's going.
  *  A public lobby's says who and its letters. A friends' room's says only that there's one and how many are in it: `room` is a name for it that nobody can join by, or read its letters from. */
-export type CameTo = { event: string; teams: string[]; at: number } & ({ open: true; letters?: string } | { open: false; room: string; n: number });
+export type CameTo = { event: string; /** Where it isn't football. */ league?: string; teams: string[]; at: number } & ({ open: true; letters?: string } | { open: false; room: string; n: number });
 export interface Area {
   region?: string;
   /** Two letters. */

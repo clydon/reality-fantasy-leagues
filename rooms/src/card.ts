@@ -4,6 +4,7 @@
 import bin from "./cards.bin";
 import made from "./cards.json";
 import type { GameOn } from "./protocol";
+import { FOOTBALL, realTeams } from "./sports";
 
 /** Where a piece is and how long; for a band, how many bytes are packed in it, their sum as a PNG adds them up, and where its colours are. */
 type Piece = [at: number, long: number];
@@ -57,10 +58,11 @@ export function pictureOf(away: string, home: string): Uint8Array | null {
   new DataView(end.buffer).setUint32(2, rows.reduce((s, x) => sumOf(s, x[3], x[2]), 1));
   return joined([piece(...head), chunk("PLTE", joined(rows.map((x) => piece(x[4], x[5])))), ...rows.map((x) => piece(x[0], x[1])), chunk("IDAT", end), piece(...tail)]);
 }
-/** The tags a chat reads, or nothing where the game isn't two teams there are: whoever opens a friends' room says what its teams are called, and nobody writes on our name. */
+/** The tags a chat reads, or nothing where the game isn't two teams there are: whoever opens a friends' room says what its teams are called, and nobody writes on our name. Only football's teams are drawn:
+ *  another sport's link is its words. */
 export function tagsOf(code: string, game: GameOn, open: boolean): string {
+  if (!realTeams(game)) return "";
   const [a, b] = game.teams.map((t) => t[0]);
-  if (!TEAMS.includes(a) || !TEAMS.includes(b) || a === b) return "";
   const both = `${a} at ${b}`;
   const title = open ? `${both}: call what happens next` : `Watch ${both} with me`;
   const line = `${open ? "" : "Call what happens next, together. "}The same question on every phone, at the same moment. Free, no account.`;
@@ -70,11 +72,15 @@ export function tagsOf(code: string, game: GameOn, open: boolean): string {
     `<meta property="og:url" content="${SITE}/${code}">`,
     `<meta property="og:title" content="${title}">`,
     `<meta property="og:description" content="${line}">`,
-    `<meta property="og:image" content="${WHERE}/link/${a}-${b}.png?v=${v}">`,
-    '<meta property="og:image:type" content="image/png">',
-    '<meta property="og:image:width" content="1200">',
-    '<meta property="og:image:height" content="630">',
-    `<meta property="og:image:alt" content="${both}. Call what happens next">`,
-    '<meta name="twitter:card" content="summary_large_image">',
+    ...(game.league === FOOTBALL
+      ? [
+          `<meta property="og:image" content="${WHERE}/link/${a}-${b}.png?v=${v}">`,
+          '<meta property="og:image:type" content="image/png">',
+          '<meta property="og:image:width" content="1200">',
+          '<meta property="og:image:height" content="630">',
+          `<meta property="og:image:alt" content="${both}. Call what happens next">`,
+          '<meta name="twitter:card" content="summary_large_image">',
+        ]
+      : ['<meta name="twitter:card" content="summary">']),
   ].join("\n");
 }
