@@ -38,6 +38,8 @@ export interface Odds {
   details: string | null;
   overUnder: number | null;
   spread: number | null;
+  /** What the book pays on each side to win (American odds, "-155"), where it says both: how likely each is (`edgeOf`), for the sports whose spread never says (hockey's and baseball's). Read, never shown. */
+  money?: { home: number; away: number };
 }
 
 /** A sportsbook's line as ESPN writes it: a scoreboard's `competitions[0].odds[]`, a summary's `pickcenter[]`. */
@@ -46,6 +48,9 @@ export interface EspnOdds {
   details?: string;
   overUnder?: number | string;
   spread?: number | string;
+  homeTeamOdds?: { moneyLine?: number | string | null };
+  awayTeamOdds?: { moneyLine?: number | string | null };
+  moneyline?: { home?: { close?: { odds?: string } }; away?: { close?: { odds?: string } } };
 }
 
 /** A sportsbook's line, from a scoreboard's `competitions[0].odds[0]` (before the game; ESPN drops it after) or a summary's
@@ -53,8 +58,19 @@ export interface EspnOdds {
  *  (src/lib/server/sports/espn.ts) and the phone's poller (live.ts) share it. */
 export function readOdds(o: EspnOdds | undefined): Odds | null {
   if (!o) return null;
-  const odds = { provider: str(o.provider?.displayName) ?? str(o.provider?.name), details: str(o.details), overUnder: num(o.overUnder), spread: num(o.spread) };
+  const odds: Odds = { provider: str(o.provider?.displayName) ?? str(o.provider?.name), details: str(o.details), overUnder: num(o.overUnder), spread: num(o.spread) };
+  // ("EVEN" is a hundred to win a hundred. A number nearer nothing than that isn't American odds.)
+  const pays = (x: number | string | null | undefined) => (/^even$/i.test(String(x ?? "").trim()) ? 100 : ((n) => (n != null && Math.abs(n) >= MONEYLINE ? n : null))(num(x)));
+  const [home, away] = (["home", "away"] as const).map((w) => pays(o[`${w}TeamOdds`]?.moneyLine) ?? pays(o.moneyline?.[w]?.close?.odds));
+  if (home != null && away != null) odds.money = { home, away };
+  // (The money by itself is no line: it'd take the place of one that had a total.)
   return odds.details || odds.overUnder != null || odds.spread != null ? odds : null;
+}
+
+/** How much likelier the home side is to win, by the book's money, its own cut taken out: 0 is even, 1 about three in four, and the away side's the same below nothing. Null where it doesn't say. */
+export function edgeOf(money: Odds["money"] | null): number | null {
+  const share = (n: number) => (n < 0 ? -n / (100 - n) : 100 / (100 + n));
+  return money ? Math.log(share(money.home) / share(money.away)) : null;
 }
 
 /** A line's number this big is American odds (a moneyline's "-155"), never a spread: no sport's spread reaches it. */

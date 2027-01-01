@@ -169,11 +169,12 @@ function battingOrder(summary: EspnSummary) {
       const x = id ? at.get(id) : undefined;
       if (x) last[x.team] = { place: x.place, done };
     },
-    /** The next three up for a side; nobody unless all three are known. */
+    /** A side's nine, whoever's up first in front; as far as they're known, and nobody unless the first three are. */
     due(team: string): string[] {
       const from = last[team] ? last[team].place + (last[team].done ? 1 : 0) : 0;
-      const ids = [0, 1, 2].map((n) => place[team]?.[(from + n) % 9] ?? null);
-      return ids.every((id): id is string => !!id) ? ids : [];
+      const ids = Array.from({ length: 9 }, (_, n) => place[team]?.[(from + n) % 9] ?? null);
+      const known = ids.slice(0, ids.includes(null) ? ids.indexOf(null) : 9) as string[];
+      return known.length < 3 ? [] : known;
     },
   };
 }
