@@ -76,6 +76,19 @@ test("a show of a name two have: the one that was on lately with them in it, and
   assert.equal(F.workSure([...could, { ...could[1], id: 9 }], { year: 2027 }), null, 'two, and nobody to tell them apart');
 });
 
+test('a film of a name others have: whoever made it settles it, in the words of the page; one of another maker, or out after the night, is never it', () => {
+  const film = (id, out, crew) => ({ k: 'movie', id, exact: true, raw: { id, title: 'Salt', release_date: out, credits: { cast: [], crew: crew.map((name) => ({ name })) } } });
+  const sure = (could, o) => F.workSure(could, { year: 2027, night: '2027-03-07', ...o })?.id ?? null;
+  const [ours, theirs, later] = [film(1, '2026-05-01', ['Zoë Hale', 'Al Finn']), film(2, '2026-08-01', ['Jo Vale']), film(3, '2027-06-01', ['Kit Vale'])];
+  const made = ['Directed by Zoe Hale; Ida Poe, producer'];
+  assert.equal(sure([ours, theirs], { made }), 1);
+  assert.equal(sure([theirs], { made }), null, 'the only one it found is somebody else’s');
+  assert.equal(sure([theirs]), 2, 'nobody named beside it: the only one of that name');
+  assert.equal(sure([film(4, '2026-08-01', [])], { made }), 4, 'with no credits to go by, its name is all there is');
+  assert.equal(sure([ours, later]), 1);
+  assert.equal(sure([later]), null, "it hadn't come out");
+});
+
 test("not this one: the next of its own pictures, then none; a card read again keeps to it", () => {
   const card = F.workFrom('movie', { id: 5, title: 'The Long Ferry', poster_path: '/a.jpg', backdrop_path: '/s.jpg', images: { posters: [{ file_path: '/a.jpg', vote_average: 9, vote_count: 9 }, { file_path: '/b.jpg', vote_average: 5, vote_count: 9 }], backdrops: [{ file_path: '/s.jpg', iso_639_1: null }] } });
   const files = (no) => ((c) => [c.picture, c.still].map((u) => u && F.fileOf(u)))(F.without(card, no));

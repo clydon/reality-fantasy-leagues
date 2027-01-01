@@ -155,8 +155,8 @@ async function fill(seasonId: string, budgetMs: number): Promise<{ looked: numbe
   tried.set(seasonId, Date.now());
   const t0 = Date.now();
   const late = () => Date.now() - t0 > budgetMs;
-  const { rows } = await pool.query<Row & { year: number }>(
-    `SELECT n.award_key, n.key, a.kind, n.name, n.for_what, n.who, n.link, n.for_link, n.scene_asked, n.scene, COALESCE(extract(year FROM ss.premiere_date)::int, ss.season_number) AS year
+  const { rows } = await pool.query<Row & { year: number; day: string | null }>(
+    `SELECT n.award_key, n.key, a.kind, n.name, n.for_what, n.who, n.link, n.for_link, n.scene_asked, n.scene, COALESCE(extract(year FROM ss.premiere_date)::int, ss.season_number) AS year, to_char(ss.premiere_date, 'YYYY-MM-DD') AS day
        FROM award_nominees n JOIN season_awards a ON a.season_id = n.season_id AND a.key = n.award_key JOIN show_seasons ss ON ss.id = n.season_id
       WHERE n.season_id = $1 AND n.state = 'in' AND ${TO_LOOK_UP} ORDER BY a.position`,
     [seasonId]
@@ -197,11 +197,12 @@ async function fill(seasonId: string, budgetMs: number): Promise<{ looked: numbe
       const n = [...w.links].map((l) => numbers.get(l)).find((x) => x?.movie || x?.tv);
       const hit: { k: K; id: number } | null = n?.movie ? { k: "movie", id: n.movie } : n?.tv ? { k: "tv", id: n.tv } : null;
       let it: { k: K; id: number; raw: Raw | null } | null = hit && { ...hit, raw: await rawWork(hit.k, hit.id) };
-      if (!it) {
+      // (A number that leads nowhere is no better than none.)
+      if (!it?.raw) {
         const found = await askTmdb<{ results?: unknown[] }>(`/search/multi?include_adult=false&query=${encodeURIComponent(w.name)}`);
         const could = [];
         for (const x of worksNamed(found?.results ?? [], w.name, { year: rows[0].year, kind: w.kind })) could.push({ ...x, raw: await rawWork(x.k, x.id) });
-        it = workSure(could, { year: rows[0].year, people: [...w.people], made: [...w.made] });
+        it = workSure(could, { year: rows[0].year, people: [...w.people], made: [...w.made], night: rows[0].day });
       }
       const raw = it?.raw;
       const data = raw && workFrom(it!.k, raw);
@@ -247,9 +248,11 @@ async function fill(seasonId: string, budgetMs: number): Promise<{ looked: numbe
     const w = workOf.get(r);
     if (r.kind !== "person") return done(r, w?.key ?? null, w?.key ?? null, null);
     const inIt = w?.raw ? personIn(w.raw, r.name) : null;
-    let id = (r.link && numbers.get(r.link)?.person) || inIt?.id || null;
-    // (By name alone only somebody who's one person, and never two names at once.)
-    if (!id && tmdbOn() && !/,| and | & /i.test(r.name)) id = personNamed((await askTmdb<{ results?: unknown[] }>(`/search/person?query=${encodeURIComponent(r.name)}`))?.results ?? [], r.name);
+    // (Two names aren't one face, whoever the page's link goes to: their film's picture is both of theirs.)
+    const two = /,| and | & /i.test(r.name);
+    let id = two ? null : (r.link && numbers.get(r.link)?.person) || inIt?.id || null;
+    // (By name alone only somebody who's one person.)
+    if (!id && tmdbOn() && !two) id = personNamed((await askTmdb<{ results?: unknown[] }>(`/search/person?query=${encodeURIComponent(r.name)}`))?.results ?? [], r.name);
     const acting = !!inIt?.part;
     const scene = acting || r.scene_asked ? await sceneFor(r.scene_asked, { name: r.name, part: inIt?.part ?? "", from: r.for_what }, acting ? (w?.scenes ?? []) : []) : null;
     await done(r, id ? await person(id) : null, w?.key ?? null, scene);

@@ -155,7 +155,7 @@ Fetched free by a program once the list is in, one thing at a time. A nominee wi
 
 Kept six months at most, as TMDB says; the app asks again at five. TMDB needs a licence before anything's charged for.
 
-**Only where it's sure.** Found by name, a film or a show has to have that title (or go on from it after a mark), have been on in the year or so before, and have whoever's up for an award for it in its credits. An album or a song needs its artist, a podcast its very name. Anything less is a name on a plain tile, which looks fine.
+**Only where it's sure.** Found by name, a film or a show has to have that title (or go on from it after a mark), have been on in the year or so before, and have whoever's up for an award for it in its credits. Where the page names who made it and the credits name none of them, it's another film of that name; so is one that came out after the night. An album or a song needs its artist, a podcast its very name. Two names never get one person's face: their film's picture is both of theirs. Anything less is a name on a plain tile, which looks fine. *Ran* on real answers (`scripts/dev-test/award-pictures.js`): the 2027 Golden Globes' 170 rows, every picture the right one, and the seven with none of their own (four pairs, a group, somebody with no photo there, and a song) have their film's; last year's Oscars' 125, all right, the short films with them.
 
 **"Not this one".** On every picture, at the desk: the next of its own comes in its place, then none, for everybody and in every award show it's in, and asking TMDB again doesn't bring it back. A person looks through them before an award show goes up. "That's somebody else" takes the whole card off one nominee. *As built*, migration 0568.
 
