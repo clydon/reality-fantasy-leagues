@@ -4285,7 +4285,7 @@ class PaidLogic {
   }
   // A seat as it stands in the turn after `after`, read from its own copy (`view`: GhostLogic.viewFor at `after`), or null before it's known where it starts:
   // { after, first, total, places, prices, since: who the last episode left it with, team: who it has now, gone: the places that emptied, `each` filled by (in) or
-  //   not, changes: how many it can still change }. Somebody on a team: { id, paid, and, came in this turn, fresh, via, at, by, tx }.
+  //   not, and what they'd cost it, changes: how many it can still change }. Somebody on a team: { id, paid, and, came in this turn, fresh, via, at, by, tx }.
   static seat(view, playerId, after){
     const b = PaidLogic.config(view), start = GhostLogic.startFor(view, playerId), p = Core.getPlayer(view, playerId);
     if(!b || !p || start === null) return null;
@@ -4313,7 +4313,7 @@ class PaidLogic {
     const stints = StintLogic.at(view), emptied = Math.max(0, places - since.length);
     const went = held.filter(id => !isIn(id)).map(id => ({ id, out: stints.exit(Core.getCastaway(view, id), after) || { episode: 0 }, place: stints.place(Core.getCastaway(view, id), after) || 0 }))
       .sort((a, c) => a.out.episode - c.out.episode || a.place - c.place).map(x => x.id);
-    const gone = (emptied ? went.slice(-emptied) : []).map(id => ({ id, in: (came.find(tx => tx.droppedCastawayId === id) || {}).addedCastawayId || null }));
+    const gone = (emptied ? went.slice(-emptied) : []).map(id => ({ id, paid: paidOf(id, then), in: (came.find(tx => tx.droppedCastawayId === id) || {}).addedCastawayId || null }));
     const s = AsYouGoLogic.swapsAt(view, after);
     const before = s ? then.filter(tx => tx.type === 'trade' && tx.droppedCastawayId && tx.episode > after - s.every).length : 0;
     return { ...at, since, team, gone, changes: s ? Math.max(0, s.of - before - since.filter(h => outs.has(h.id)).length) : 0 };
@@ -12874,6 +12874,8 @@ class GhostLogic {
   static needsTeam(state, playerId){
     const p = Core.getPlayer(state, playerId);
     if(BlindDraftLogic.on(state) && !BlindDraftLogic.isRevealed(state)) return false;
+    // (Nor where what you paid holds: a first team's a turn like any other, and whoever watches without one is given it. PaidLogic.)
+    if(PaidLogic.on(state)) return false;
     return !!p && GhostLogic.ownPace(state) && GhostLogic.sharedJoin(state) && !!p.lateJoin && GhostLogic.teamSize(state) > 0 && !Core.ownedCastawayIds(state, playerId).length;
   }
   // Exclusive teams at your own pace draft together at the game's start (sync point 1: docs/PLAN-own-pace-games.md): nobody plays

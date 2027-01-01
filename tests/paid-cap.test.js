@@ -12,6 +12,7 @@ const S = require("../src/lib/game/state-logic.js");
 const G = require("../src/lib/game/game-spec/index.js");
 const Bots = require("../src/lib/game/bot-logic.js");
 const R = jiti("../src/new/dev/cap-play/rules.ts");
+const { capTurn } = jiti("../src/lib/game/cap-view.ts");
 const KEPT = require("../src/new/dev/money-lab/season.json");
 const { PaidLogic: P, AsYouGoLogic: A, GhostLogic: Gh } = S;
 
@@ -376,7 +377,7 @@ test("results put right after somebody's picked: nothing's owed, and a Back that
   ["c01", "c02", "c03"].forEach((id) => act(s, "you", 0, { buy: id }));
   season.cast.forEach((c) => (c.out = null));
   air(s, { ...season, cast: season.cast.map((c) => ({ ...c, out: c.id === "c02" ? 1 : null })) }, 1);
-  assert.deepEqual(P.at(s, "you", 1).gone, [{ id: "c02", in: null }]);
+  assert.deepEqual(P.at(s, "you", 1).gone, [{ id: "c02", paid: 33, in: null }]);
   act(s, "you", 1, { fill: true });
   // It was c04 who went: c02's back, and whoever came in for them is somebody they have as well, or not, but never four.
   const ep = s.episodes[0];
@@ -434,4 +435,45 @@ test("a game nobody has picked in yet can still be made into another; from the f
   act(s, "you", 0, { buy: "c00" });
   assert.equal(P.picked(s, new Set(["kim"])), true);
   assert.equal(S.seasonUnderway(s), true);
+});
+
+test("at your own pace nobody's held up for want of a team: whoever watches without one is given it, and it plays", () => {
+  const season = madeUp(71), s = league(season, SPEC(), { people: ["you", "idle"], bots: [] });
+  for (let n = 1; n <= season.episodes; n++) air(s, season, n);
+  Gh.paceAll(s, 2);
+  assert.equal(Gh.needsTeam(s, "idle"), false);
+  for (let n = 2; n <= 5; n++) Gh.moveTo(s, "idle", n);
+  const first = s.players.find((p) => p.id === "idle");
+  assert.equal(Object.keys(first.paidFor).length, 3);
+  assert.equal(first.paidAuto.length, 3);
+  assert.ok(totals(s, Gh.viewFor(s, "idle", 5)).idle > 0);
+  assert.equal(P.at(s, "you", 1).team.length, 0);
+});
+
+test("what a phone's sent of a turn: the engine's own sums, as of the last episode that seat's watched, and nothing of anybody else's", () => {
+  const season = madeUp(81), s = league(season, SPEC(), { people: ["you", "rose"] });
+  for (let n = 1; n <= season.episodes; n++) air(s, season, n);
+  Gh.paceAll(s, 2);
+  const look = () => capTurn(s, "you", A.window(s, "you", null));
+  let t = look();
+  assert.deepEqual([t.after, t.from, t.first, t.places, t.money, t.need, t.team, t.changes, t.canChange, t.watch], [1, 2, true, 3, 100, 3, [], 0, false, true]);
+  assert.deepEqual(t.market.map((m) => m.cost), [...t.market.map((m) => m.cost)].sort((a, b) => b - a), "the dearest first");
+  for (const m of t.market) assert.equal(m.points, season.cast.find((c) => c.id === m.id).points[0], "their points so far, and no more");
+  const was = JSON.stringify(t);
+  P.fillSeat(s, "rose", 1);
+  Gh.moveTo(s, "rose", 2);
+  act(s, "rose", 2, { fill: true });
+  assert.equal(JSON.stringify(look()), was, "whatever Rose does is nothing to do with it");
+  act(s, "you", 1, { buy: t.market.find((m) => m.can).id });
+  t = look();
+  assert.equal(t.money + t.team[0].cost, 100);
+  assert.equal(t.backs, 1);
+  assert.equal(t.market.find((m) => m.id === t.team[0].id).cost, t.team[0].cost, "in the list still, at what they cost");
+  act(s, "you", 1, { fill: true });
+  let had = null;
+  for (let n = 2; n < season.episodes && !(had = look())?.gone.length; n++) Gh.moveTo(s, "you", n);
+  assert.ok(had.gone.length, "somebody of theirs went");
+  for (const g of had.gone) assert.ok(g.cost > 0);
+  assert.equal(had.money + had.team.reduce((a, h) => a + h.cost, 0), 100, "and what they cost is back");
+  assert.equal(capTurn(s, "you", null), null);
 });

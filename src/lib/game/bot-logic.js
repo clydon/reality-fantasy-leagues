@@ -756,8 +756,8 @@ function squarePicks(state) {
 function paceTeams(state) {
   const G = StateLogic.GhostLogic;
   let made = 0;
+  if (StateLogic.PaidLogic.on(state)) return picksNew(state);
   state.players.filter((p) => isBot(p) && G.needsTeam(state, p.id)).forEach((p) => {
-    if (StateLogic.PaidLogic.on(state)) { made += pickNew(state, p.id); return; }
     const start = p.lateJoin.startEpisode;
     const view = StateLogic.SpoilerLogic.viewThrough(state, Math.max(0, start - 1));
     const pool = G.draftPool(state, start, !G.sharedJoin(state));

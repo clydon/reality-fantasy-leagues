@@ -26,7 +26,7 @@ export interface PaidSeat {
   prices: Map<string, number>;
   since: PaidHeld[];
   team: PaidHeld[];
-  gone: { id: string; in: string | null }[];
+  gone: { id: string; paid: number; in: string | null }[];
   changes: number;
 }
 /** One thing done. `back`: how many things there were to take back when it was tapped. */
