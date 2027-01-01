@@ -190,11 +190,11 @@ export function GamesSheet({ games, more, open, door, onOpen, onClose }: { /** I
 }
 
 /** A show's. */
-export function YourGames({ games, sc, results, n, night, seasonId, couchId, at, more, open, onOpen, onFace, onClose }: { games: Game[]; sc: ScoreIt | null; results: LiveSeen[]; n: number; night: OwnNight; seasonId: string; couchId: string | null; at: string; more: More[]; open: string | null; onOpen: (id: string | null) => void; onFace: (name: string) => void; onClose: () => void }) {
+export function YourGames({ games, sc, results, n, night, seasonId, couchId, more, open, onOpen, onFace, onClose }: { games: Game[]; sc: ScoreIt | null; results: LiveSeen[]; n: number; night: OwnNight; seasonId: string; couchId: string | null; more: More[]; open: string | null; onOpen: (id: string | null) => void; onFace: (name: string) => void; onClose: () => void }) {
   return (
     <GamesSheet
       games={inOrder(games).map((g) => ({ id: g.leagueId, name: g.name, line: <GameLine g={g} sc={sc} n={n} night={night} onOpen={() => onOpen(g.leagueId)} /> }))}
-      door={(id) => <GameDoor g={games.find((g) => g.leagueId === id)!} sc={sc} n={n} cast={{ results, onOpen: onFace, seasonId, couchId, at }} fold={null} />}
+      door={(id) => <GameDoor g={games.find((g) => g.leagueId === id)!} sc={sc} n={n} cast={{ results, onOpen: onFace, seasonId, couchId }} fold={null} />}
       {...{ more, open, onOpen, onClose }}
     />
   );

@@ -1010,7 +1010,7 @@ export function useGameChanges(games: Game[], sc: ScoreIt | null): Map<string, F
 }
 
 /** One game, opened: its own part (a bingo card, a sheet of questions, the show's calls), then its standings in the game's unit (lane 7 part 5). `fold`: back to its line; null in a sheet of its own (watch/night.tsx). */
-export function GameDoor({ g, sc, n, cast, fold }: { g: Game; sc: ScoreIt | null; n: number; cast: { results: LiveSeen[]; onOpen: (id: string) => void; seasonId: string; couchId: string | null; at: number } | null; fold: { onFold: () => void; just: boolean } | null }) {
+export function GameDoor({ g, sc, n, cast, fold }: { g: Game; sc: ScoreIt | null; n: number; cast: { results: LiveSeen[]; onOpen: (id: string) => void; seasonId: string; couchId: string | null } | null; fold: { onFold: () => void; just: boolean } | null }) {
   return (
       <Card
         game={g}

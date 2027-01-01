@@ -2306,7 +2306,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
       )}
 
       {gamesOpen !== null && overviewOn && !lobby && (
-        <YourGames games={gamesShown} sc={sc} results={shown} n={n} night={happened} seasonId={seasonId} couchId={couchId} at={runtimeText(Math.min(heldAt, end))} more={more} open={gamesOpen || null} onOpen={(id) => setGamesOpen(id ?? "")} onFace={(name) => drill.open({ kind: "cast", name })} onClose={() => (setGamesOpen(null), setCallFirst(null))} />
+        <YourGames games={gamesShown} sc={sc} results={shown} n={n} night={happened} seasonId={seasonId} couchId={couchId} more={more} open={gamesOpen || null} onOpen={(id) => setGamesOpen(id ?? "")} onFace={(name) => drill.open({ kind: "cast", name })} onClose={() => (setGamesOpen(null), setCallFirst(null))} />
       )}
       {face && scores && (
         <FaceCard
