@@ -69,7 +69,7 @@ export interface PageFacts {
   start: number | null;
   each: number | null;
   raceTo: number | null;
-  /** Round e3o: replacements that start with a later stage of the season (Outlast's "Refill at the merge"): its phase, else null. */
+  /** Round e3o: replacements that start with a later stage of the season (Outlast's "Refill at the merge"): its phase, or "halfway" where it's an episode of their own; else null. */
   refill?: string | null;
   /** Its leavers are replaced as you go: no waiver week (game-spec asYouGo). */
   asYouGo?: boolean;
@@ -140,7 +140,7 @@ function questionOf(q: Obj, spec: Obj, stage: string | null): PageQuestion {
   const settle = isObj(q.settle) ? q.settle : {};
   const multiply = isObj(q.multiply) ? q.multiply : {};
   // Round e3b: a fixed payout (odds a number, what a right stake returns, times) is its own value, never read as even money.
-  if (q.wager || q.odds) riders.push({ kind: "stake", value: q.odds === "pool" ? "pool" : typeof q.odds === "number" ? `x${q.odds}` : "even" });
+  if (q.wager || q.odds) riders.push({ kind: "stake", value: q.odds === "pool" || q.odds === "likely" ? q.odds : typeof q.odds === "number" ? `x${q.odds}` : "even" });
   if (q.double) riders.push({ kind: "double", value: null });
   if (q.share) riders.push({ kind: "share", value: String(q.share) });
   if (q.beat) riders.push({ kind: "beat", value: null });
@@ -291,7 +291,7 @@ export function compileGame(spec: Obj): GamePage {
       each: num(gt.each),
       raceTo: race,
       ...(asYouGo(spec as Partial<GameSpec>) ? { asYouGo: true } : {}),
-      refill: isObj(spec.extras) && isObj((spec.extras as Obj).waivers) && isObj(((spec.extras as Obj).waivers as Obj).from) ? String((((spec.extras as Obj).waivers as Obj).from as Obj).phase ?? "") || null : null,
+      refill: isObj(spec.extras) && isObj((spec.extras as Obj).waivers) && isObj(((spec.extras as Obj).waivers as Obj).from) ? String((((spec.extras as Obj).waivers as Obj).from as Obj).phase ?? "") || "halfway" : null,
       bank,
       ...(isObj(sc.bank) && num(sc.bank.bonus) ? { bankBonus: num(sc.bank.bonus) } : {}),
       captainTimes: captain,

@@ -198,6 +198,11 @@ test("each way somebody's out is what it says, there and back", () => {
     assert.equal(outWay(S.gameOf(s)), way);
   }
   assert.throws(() => applyOut(s, "refill", null, PHASES, schedule()), /no later stage/);
+  // A season with no stage to wait for: halfway, after an episode; and back to a stage's again.
+  applyOut(s, "refill", { episode: 7 }, [], schedule());
+  assert.deepEqual([outWay(S.gameOf(s)), S.gameOf(s).extras.waivers.from], ["refill", { episode: 7 }]);
+  applyOut(s, "refill", "merged", PHASES, schedule());
+  assert.deepEqual(S.gameOf(s).extras.waivers.from, { phase: "merged" });
 });
 
 test("what's been changed, in the few words its page has for it", async () => {
@@ -214,6 +219,7 @@ test("what's been changed, in the few words its page has for it", async () => {
   applyOut(always, "always", null, PHASES, schedule());
   assert.equal(await said(always, (s) => applyOut(s, "none", null, PHASES, schedule())), "Somebody’s out: out is out");
   assert.equal(await said(league(), (s) => applyOut(s, "refill", "merged", PHASES, schedule())), "Somebody’s out: everybody fills up at the merge");
+  assert.equal(await said(league(), (s) => applyOut(s, "refill", { episode: 7 }, [], schedule())), "Somebody’s out: everybody fills up after episode 7");
   assert.equal(await said(league(), async (s) => (await applySettings(s, { activeSlots: 4 }, o), applyPace(s, "strict"))), "4 play each episode, due when it airs");
 });
 

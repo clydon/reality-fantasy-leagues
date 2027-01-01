@@ -3,7 +3,7 @@
 import { ArrowLeftRight, ChevronRight } from "lucide-react";
 import type { GameView } from "@/lib/game/game-view";
 import { replaceWords } from "@/lib/game/replace-words.js";
-import { unbroken } from "@/lib/game/show-words";
+import { epName, unbroken } from "@/lib/game/show-words";
 import type { ShowData } from "../use-show";
 import { useSeasonWaivers } from "../../data";
 import { Btn } from "../../ui/parts";
@@ -40,7 +40,7 @@ export function TurnCard({ show, leagueId, wg }: { show: ShowData; leagueId: str
   if (wg?.refill?.waits && wg.cast.some((c) => c.left && mine.includes(c.id)))
     return (
       <Card state="later">
-        <b className="type-row block">You fill your team up at {wg.refill.word}</b>
+        <b className="type-row block">You fill your team up {wg.refill.phase === null ? `after ${epName(show.words, wg.refill.episode!, "long")}` : `at ${wg.refill.word}`}</b>
       </Card>
     );
   if (!turn) return null;

@@ -99,6 +99,7 @@ const Seq = require('../sequence/index.js');
 const Bracket = require('../sequence/bracket.js');
 // Round e3b: a bank's arithmetic (bonus bets each episode, the most from the bank each episode) is the wallet's.
 const Wallet = require('../wallet/index.js');
+const Likely = require('../likely.js');
 const { statLine } = require('../sequence/stats.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
@@ -771,8 +772,30 @@ function playersVerdict(q, episode, facts, answers) {
  *  `episode` ignored). A14 part 1: `answers`, what settles a question the players settle (playersVerdict). */
 function verdictOf(q, episode, facts, answers) {
   const v = plainVerdict(q, episode, facts, answers);
+  if (q.odds === 'likely' && v.state === 'known') return { ...v, could: couldBe(q, episode, facts) };
   return isBeat(q) ? beatVerdict(q, episode, facts, v) : v;
 }
+/** What a bet paying by how likely it is goes by, in the window it opens at: { of (how many it could be: the people still in, or the teams), last (the night the season ends) }. */
+function couldBe(q, episode, facts) {
+  const at = q.asked === 'once' ? facts.from : episode;
+  const e = facts.episodes.get(at);
+  return { of: e ? (q.answer === 'group' ? e.teams : e.of) || 0 : 0, last: Number.isInteger(facts.endedAt) && facts.endedAt === at };
+}
+/**
+ * What a right bet returns, times what's on it: a fixed one its number, even money 2, and one paying by how likely it is worked out from `could` (couldBe's, or for an episode still to
+ * come AnswerLogic.couldBe's) and the answer. null for the pool's.
+ */
+function timesOf(q, could, answer) {
+  if (q.odds === 'pool') return null;
+  if (isNum(q.odds)) return q.odds;
+  if (q.odds !== 'likely') return 2;
+  if (q.answer === 'yesNo') return Likely.yesNoTimes(q.usual, norm(answer) === 'yes');
+  if (!NAMES.includes(q.answer)) return 2;
+  const c = could || { of: 0, last: false };
+  return Likely.nameTimes({ of: c.of, usual: q.usual, last: c.last && !!q.settle && q.settle.by === 'results' && q.settle.take === 'out', team: q.answer === 'group' });
+}
+/** What a ticket pays with these parts ([{ q, could, answer }]), times what's on it. Two names on one bet come true twice as often, so they pay half (bet-times.ts says the same before it's placed). */
+const ticketTimes = (parts) => Likely.ticketTimes(parts.map((p) => (timesOf(p.q, p.could, p.answer) || 1) / (Array.isArray(p.answer) ? p.answer.length : 1)));
 
 // ---------- A14 part 2: a question played against the bot's own call ----------
 // The bot isn't anyone's seat: its call stands for an answer only here, under a key no player's id can be.
@@ -1144,6 +1167,7 @@ function ticketVerdict(q, legs, answers, facts) {
     if (!bet) continue;
     let lost = false;
     let n = 0;
+    const parts = [];
     for (const id of bet.legs) {
       const l = byId.get(id);
       if (!l || l.v.state !== 'known') continue;
@@ -1156,9 +1180,12 @@ function ticketVerdict(q, legs, answers, facts) {
       if (l.q.answer !== 'number' && !rightAnswers(l.q, l.v, facts)) continue;
       const r = isRight(l.q, l.v, mine, l.answers, facts);
       if (r === false) lost = true;
-      else if (r === true) n++;
+      else if (r === true) {
+        n++;
+        parts.push({ q: l.q, could: l.v.could, answer: l.q.wager ? (betOf(l.q, mine.answer) || {}).answer : mine.answer });
+      }
     }
-    tickets[a.playerId] = { right: lost ? false : n > 0 ? true : null, legs: n };
+    tickets[a.playerId] = { right: lost ? false : n > 0 ? true : null, legs: n, ...(q.odds === 'likely' && !lost && n > 0 ? { times: ticketTimes(parts) } : {}) };
   }
   return { state: 'known', right: [], tickets };
 }
@@ -1205,7 +1232,7 @@ function pointsFor(q, v, answers, facts) {
       const bet = ticketBet(q, a.answer);
       const o = bet && isObj(v.tickets) ? v.tickets[a.playerId] : null;
       if (!o || o.right === null || !(bet.stake > 0)) continue;
-      const n = o.right ? Seq.round(bet.stake * t.pays(o.legs)) : -bet.stake;
+      const n = o.right ? (t.likely ? Math.round(bet.stake * (o.times - 1)) : Seq.round(bet.stake * t.pays(o.legs))) : -bet.stake;
       out.set(a.playerId, (out.get(a.playerId) || 0) + n);
     }
     return out;
@@ -1255,9 +1282,9 @@ function pointsFor(q, v, answers, facts) {
     // stakes; windowPoints sends one through wagerParts, and this says the same for anything that reads it straight).
     const base = unwagered(q);
     if (!rightAnswers(base, v, facts)) return out;
-    const wins = isNum(q.odds) ? q.odds - 1 : 1;
     for (const a of answers) {
       const bet = betOf(q, a.answer);
+      const wins = bet && (isNum(q.odds) || q.odds === 'likely') ? timesOf(q, v.could, bet.answer) - 1 : 1;
       // A void pick (A6 on F3: its group didn't play as offered) stakes nothing either way.
       if (!bet || voided(base, v, bet.answer)) continue;
       const ok = isRight(base, v, { playerId: a.playerId, answer: bet.answer }, [], facts);
@@ -1365,7 +1392,7 @@ function windowPoints(q, v, answers, facts, o) {
     // A8's wager, alone at even money: pointsFor, every read as it was. C6: anything beside it, its points and its stakes apart.
     // (Kept apart on purpose: routing it through wagerParts grades the same numbers, its lines in another order.) Round e3b: a
     // fixed payout (odds a number) isn't 'even', so it goes through wagerParts and the sequence's stakes.
-    if (call === undefined && !q.share && !q.shrink && !q.rollover && (q.odds || ODDS) === 'even' && worth === q.points) return pointsFor(q, v, answers, facts);
+    if (call === undefined && !q.share && !q.shrink && !q.rollover && ((q.odds || ODDS) === 'even' || q.answer === 'ticket') && worth === q.points) return pointsFor(q, v, answers, facts);
     const parts = wagerParts(q, v, answers, facts, o);
     return Seq.plus(parts.points, parts.stakes);
   }
@@ -1410,6 +1437,9 @@ function stakeLines(q, v, answers, facts) {
   const bets = [];
   const shares = [];
   const sp = splitBet(q);
+  // Paying by how likely it is, each bet pays its own answer's.
+  const likely = q.odds === 'likely';
+  const pays = (pick) => (likely ? { times: timesOf(q, v.could, pick) } : {});
   for (const a of answers) {
     const bet = betOf(q, a.answer);
     if (!bet || !(bet.stake > 0)) continue;
@@ -1419,12 +1449,12 @@ function stakeLines(q, v, answers, facts) {
       const each = bet.stake / bet.answer.length;
       for (const pick of bet.answer) {
         if (voided(base, v, pick)) continue;
-        shares.push({ playerId: a.playerId, stake: each, right: !!isRight(base, v, { playerId: a.playerId, answer: pick }, [], facts) });
+        shares.push({ playerId: a.playerId, stake: each, right: !!isRight(base, v, { playerId: a.playerId, answer: pick }, [], facts), ...pays(pick) });
       }
       continue;
     }
     if (voided(base, v, bet.answer)) continue;
-    bets.push({ playerId: a.playerId, stake: bet.stake, right: !!isRight(base, v, { playerId: a.playerId, answer: bet.answer }, [], facts) });
+    bets.push({ playerId: a.playerId, stake: bet.stake, right: !!isRight(base, v, { playerId: a.playerId, answer: bet.answer }, [], facts), ...pays(bet.answer) });
   }
   const lines = Seq.stakes(bets, q.odds || ODDS);
   return shares.length ? Seq.plus(lines, Seq.stakes(shares, sp.odds)) : lines;
@@ -1856,4 +1886,4 @@ function stakeParts(points, held, key, staking, bank, covered) {
   return { ...parts, by: at === null ? null : parts.by, terms: t };
 }
 
-module.exports = { BOT_ANSWERS, botAnswers, botsWhy, fromFacts, readsFacts, gameStarted, heldStakes, stakeMost, stakeParts, lostStakes, splitLost, bonusCover, bonusShare, bonusCovered, WAITING, DRAW, lineKey, readsTimeline, verdictOf, rightAnswers, pointsFor, windowPoints, wagerParts, stakeLines, unwagered, ticketVerdict, allRight, shrunk, isRight, answerProblem, spanEpisodes, pairsFrom, pairKey, windowOf, factsThrough, botKey, botCall, botRight };
+module.exports = { timesOf, ticketTimes, BOT_ANSWERS, botAnswers, botsWhy, fromFacts, readsFacts, gameStarted, heldStakes, stakeMost, stakeParts, lostStakes, splitLost, bonusCover, bonusShare, bonusCovered, WAITING, DRAW, lineKey, readsTimeline, verdictOf, rightAnswers, pointsFor, windowPoints, wagerParts, stakeLines, unwagered, ticketVerdict, allRight, shrunk, isRight, answerProblem, spanEpisodes, pairsFrom, pairKey, windowOf, factsThrough, botKey, botCall, botRight };

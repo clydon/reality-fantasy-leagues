@@ -441,6 +441,7 @@ function onlyEach(worth, by) {
  * stake that comes to nothing (the pool when everyone's right) has no line.
  * Round e3b: `odds` a number, a fixed payout: what a right stake returns, times (3: the stake back and twice it won, so it wins
  * stake x (odds - 1), to the cent; 2 is even money), wrong loses the stake. The same for everyone, whatever anyone else staked.
+ * 'likely': each bet its own (`times`, what it returns: the grader's, by how likely that answer was), won in whole points.
  */
 function stakes(bets, odds) {
   const out = new Map();
@@ -465,7 +466,7 @@ function stakes(bets, odds) {
   }
   // A fixed payout wins the stake times one less than it returns (even money: the stake).
   const wins = typeof odds === "number" && Number.isFinite(odds) ? odds - 1 : 1;
-  for (const b of bets) put(b.playerId, b.right ? b.stake * wins : -b.stake);
+  for (const b of bets) put(b.playerId, b.right ? (odds === "likely" ? Math.round(b.stake * (b.times - 1)) : b.stake * wins) : -b.stake);
   return out;
 }
 /** C6: a window's lines from two sources added up for each seat (a wagered question's points and its stakes), in the order they come
@@ -1018,11 +1019,13 @@ function byKey(rows, key) {
 /**
  * Last one standing's order as a key (higher first): whoever's still in before whoever's out; those in by their points, then lives
  * left; those out by the episode they went out in (later first), then their points; those who share the win (`shared`: out the
- * night everyone left went out) tie, whatever their points. A row: { out (null while in), total, lives?, shared? }.
+ * night everyone left went out) tie, whatever their points. A row: { out (null while in), total, lives?, shared?, made? }: `made`, last,
+ * what their picks made (rank.level 'made'), where the game goes by it.
  */
 function standingKey(r) {
   const out = Number.isInteger(r.out) ? r.out : null;
-  return out === null ? [1, r.total, r.lives || 0] : [0, out, r.shared ? 0 : r.total];
+  const key = out === null ? [1, r.total, r.lives || 0] : [0, out, r.shared ? 0 : r.total];
+  return typeof r.made === 'number' ? [...key, r.shared ? 0 : r.made] : key;
 }
 /** Head to head's order as a key (higher first): how far in the playoffs (tier), wins (a tie half), the regular season's points,
  *  then the better seed. A record: { tier, wins, ties, for, seed (null or 0: none) }. */

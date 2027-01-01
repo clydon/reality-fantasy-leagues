@@ -8,7 +8,7 @@ import { gameRules } from "@/lib/game/game-rules";
 import { publicMediaSrc } from "@/lib/game/selectors";
 import type { AddedMoment, LeagueState, ReplaceRule, WaiverFeel, WaiverWindows } from "@/lib/game/types";
 import { waiverHow, waiverWeek, type WaiverWeek } from "@/lib/game/waiver-view";
-import { startWord } from "@/lib/game/waiver-sentences";
+import { fillWord, startWord } from "@/lib/game/waiver-sentences";
 import { windowLine } from "@/lib/game/waiver-words.js";
 import { blocksAt } from "@/lib/game/formats/rulebook-patch.js";
 import { inForceEdits, lineage, rulebookForLeague } from "@db/rulebooks.js";
@@ -199,7 +199,7 @@ export function waiverAdmin(l: Loaded, me: string, mark: number | null, users: M
   const recommended = W.isRecommended(s);
   // When they start: the phase by its name, and where it started only once you've seen it (`at` below).
   const starts = W.startsAt(view);
-  const startName = starts ? (phases.find((p) => p.id === starts.phase)?.name ?? starts.phase) : null;
+  const startName = starts ? (starts.phase === null ? `Episode ${starts.at}` : (phases.find((p) => p.id === starts.phase)?.name ?? starts.phase)) : null;
   return {
     leagueId: l.game.leagueId,
     name: l.game.name,
@@ -271,7 +271,7 @@ export function waiverAdmin(l: Loaded, me: string, mark: number | null, users: M
     start: {
       phase: starts?.phase ?? null,
       name: startName,
-      word: starts ? startWord(view, starts.phase) : null,
+      word: starts ? fillWord(view, starts) : null,
       at: starts && starts.at !== null && (mark === null || starts.at <= mark) ? starts.at : null,
       phases: phases.filter((p) => !p.first).map((p) => ({ id: p.id, name: p.name, word: startWord(view, p.id) })),
     },

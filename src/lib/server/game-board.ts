@@ -7,7 +7,7 @@ import { untoldMoments } from "@/lib/game/formats/told.js";
 import { factsFor, turnsOn } from "@/lib/game/block-facts";
 import type { BoardFace, BoardFacts, BoardPictures, BoardSeason, BoardSeat, Spec } from "@/lib/game/game-board";
 import { EXTRAS } from "@/lib/game/game-levers";
-import { MAX_STARTERS, type SpecContext } from "@/lib/game/game-spec/index.js";
+import { halfwayAt, MAX_STARTERS, type SpecContext } from "@/lib/game/game-spec/index.js";
 import { isOpen, lastOfEach, outWay, tapOn, type BoardRun, type BoardState, type Edge, type Open, type Tap } from "@/lib/game/game-taps";
 import type { Pack } from "@/lib/game/game-words/index.js";
 import type { GameView } from "@/lib/game/game-view";
@@ -516,7 +516,7 @@ export function openOf(s: LeagueState, o: OpenWith): Open {
     else {
       // (A market is its trades: it always takes some, and they're its swaps.)
       const market = !!(StateLogic.gameOf(s) as unknown as Spec).get?.budget?.trade;
-      open.out = { only: ["always", ...(lineup ? ["whenShort"] : []), ...(laterStage(o) ? ["refill"] : []), ...(market ? [] : ["none"])] };
+      open.out = { only: ["always", ...(lineup ? ["whenShort"] : []), ...(fillsNext(s, o) ? ["refill"] : []), ...(market ? [] : ["none"])] };
       if (!market) {
         // (Never more than there are of them.)
         open["waivers.swaps"] = { min: 0, max: Math.min(3, Math.max(1, StateLogic.rosterSize(s))) };
@@ -529,6 +529,14 @@ export function openOf(s: LeagueState, o: OpenWith): Open {
 }
 /** The next stage of the season that hasn't begun. */
 const laterStage = (o: Pick<OpenWith, "phases" | "gone">): string | null => o.phases.find((p) => !p.first && (p.from === null || p.from > o.gone))?.id ?? null;
+/** When everybody's team could still be filled up at once: at the merge; on a show with none to come, halfway through the game, while that's to come; else at the next stage. */
+const fillsNext = (s: LeagueState, o: Pick<OpenWith, "phases" | "gone">): string | { episode: number } | null => {
+  const stage = laterStage(o);
+  if (stage && /merge/i.test(stage)) return stage;
+  const from = StateLogic.startEpisode(s), end = StateLogic.endEpisode(s) ?? s.seasonEpisodes ?? null;
+  const at = from !== null && end !== null ? halfwayAt(from, end - from + 1) : null;
+  return at !== null && at > o.gone ? { episode: at } : stage;
+};
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 /** How something that can be set stands. */
 function valueNow(s: LeagueState, key: string): unknown {
@@ -655,7 +663,7 @@ export async function saveBoard(user: SessionUser, seasonId: string, couchId: st
       const held = open[key];
       if (typeof held === "object" && ((held.only && !held.only.some((v) => same(v, to))) || (typeof to === "number" && (to > (held.max ?? Infinity) || to < (held.min ?? -Infinity))))) throw new HttpError(409, "It can’t be put to that now");
       if (same(valueNow(s, key), to)) continue;
-      lock = (await setOne(s, t, { seasonId, schedule, phases }, leagueId, laterStage(o))) ?? lock;
+      lock = (await setOne(s, t, { seasonId, schedule, phases }, leagueId, fillsNext(s, o))) ?? lock;
     }
     if (made.length) {
       // (Which positions there are to pick from goes with what scores, as it did when it was started.)
@@ -699,7 +707,7 @@ export async function saveBoard(user: SessionUser, seasonId: string, couchId: st
 }
 
 /** One tap, done; and what puts the episode's lock back, where it was that. */
-async function setOne(s: LeagueState, t: Tap, o: SetWith, leagueId: string, later: string | null): Promise<EpisodeLockUndo | null> {
+async function setOne(s: LeagueState, t: Tap, o: SetWith, leagueId: string, later: string | { episode: number } | null): Promise<EpisodeLockUndo | null> {
   if ("run" in t) {
     const [what, to] = t.run;
     if (what === "lock") return applyLock(s, to);

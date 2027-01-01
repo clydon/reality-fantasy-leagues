@@ -199,6 +199,10 @@ export function baseById(id: string): Base | null;
 /** The moments only the couch can say that the rulebook scores and this game leaves out of its points: said on its Scoring page. */
 export function leftOut(spec: Spec, pg: PageFacts): { id: string; label?: string }[];
 export function baseSpec(base: Base, span: { from: number | { phase: string }; to: number | { phase: string } | null } | null, pg?: PageFacts, moment?: string): Spec | null;
+/** A game after how many of you there are, or how long it is, has changed: what we'd worked out from those (lives together, a deal's so many each, the halfway) worked out again, unless it's been set by hand. */
+export function refit(spec: Spec, was: Spec, wasPg: PageFacts, pg: PageFacts): Spec;
+/** When everybody's team is filled up again: at the merge, or halfway where there's none; null: never. */
+export function fillsUpAt(span: unknown, pg: PageFacts): { phase: string } | { episode: number } | null;
 /** Whether a game is about who goes home or who's left and nothing else in it moves: of a game as fitted to a season, what happens in it there; of a kind's own, what its words are about. */
 /** Whether Start a game has stopped leading with a kind on this season: still found by typing it, or only in the watch along. */
 export function goneHere(base: Base | null | undefined, pg: Pick<PageFacts, "moments" | "sport"> | null): "typed" | "along" | null;

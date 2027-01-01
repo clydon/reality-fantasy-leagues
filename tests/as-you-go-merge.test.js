@@ -119,3 +119,14 @@ test("an older game that replaces in set windows: everybody who's out, after an 
   const byHand = league({ through: 3, out: { 1: ["c0"] }, settings: { replaceRule: "windows", waiverWindows: { schedule: "manual", every: 3, swaps: 1 } } });
   assert.deepEqual([A.open(byHand, "ann", 3).count, W.due(byHand, day(3))], [0, null], "one that only opened by hand never does now");
 });
+
+test("with no later stage to wait for, after an episode of its own: halfway, the same way in every respect, known from the start", () => {
+  const s = league({ through: 3, out: { 1: ["c0"], 3: ["c1"] }, settings: { ...MERGE, waiverStartPhase: null, waiverStartEpisode: 4 } });
+  assert.deepEqual([A.fills(s), A.open(s, "ann", 3).count, W.due(s, day(3))], [4, 0, null]);
+  play(s, 4, ["c5"]);
+  assert.deepEqual(A.open(s, "ann", 4).lossIds, ["c0", "c1"], "both of hers, once its results are in");
+  assert.deepEqual(A.open(s, "bo", 4).lossIds, ["c0", "c1", "c5"]);
+  picked(A.take(s, "ann", 4, "c0", "c12"));
+  play(s, 5, ["c3"]);
+  assert.deepEqual(A.open(s, "ann", 5).lossIds, ["c1"], "one still empty stays theirs; who goes after it stays gone");
+});

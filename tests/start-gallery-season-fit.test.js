@@ -60,6 +60,8 @@ test("Survivor 51: every base's game is exactly the base's own, nothing taken fr
       if (b.few) own.get.each = s.get.each;
       if (b.together) own.score.lives = s.score.lives;
       if (b.refill && span.to === null) own.extras.waivers = s.extras.waivers;
+      // (A question somebody can't win alone yet says what it asks of the teams, and a bet says what usually happens: tests/plays-build.test.js.)
+      for (const q of own.ask || []) { const on = s.ask.find((x) => x.id === q.id); if (b.teams && on.teams) q.teams = on.teams; if (on.usual !== undefined) q.usual = on.usual; }
       // (Who does it most asks about that one, in the season's words for it.)
       if (b.id === "most") own.ask[0].ask = `Who does it most: ${S51.moments[0].label.replace(/^W/, "w")}?`;
       assert.deepEqual(JSON.parse(JSON.stringify(s)), JSON.parse(JSON.stringify(own)), `${b.id} ${JSON.stringify(span)}`);

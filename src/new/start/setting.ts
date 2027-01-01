@@ -84,13 +84,17 @@ export function settingOf(on: On, base: Base, x: { spec?: Spec | null; span?: Sp
   return { base, came, g: making(came, boardOf(o), open ? null : (x.bots ?? null)), name: x.name ?? wayName(base.id) ?? base.name, from: x.from ?? "base", moment: x.moment ?? null };
 }
 /** The same game from another start (the one that's on now counted in; where you are, or the next to air): `was`, where it started. */
-export function movedTo(x: Setting, input: Input, was: number): Setting {
+export function movedTo(gm: GM, x: Setting, input: Input, was: number): Setting {
   const move = (s: Spec): Spec => {
     const span = spanOf(s);
     if (span.from !== was) return s;
     return withSpan(s, { from: input.from, to: span.to === span.from ? input.from : typeof span.to === "number" && span.to < input.from ? null : span.to });
   };
-  return { ...x, came: move(x.came), g: { ...x.g, spec: move(x.g.spec) } };
+  // (One episode fewer, or more: what was worked out from how long it is, again.)
+  const then = { ...input.pg, from: was, ...(typeof input.pg.left === "number" ? { left: input.pg.left + input.pg.from - was } : {}) };
+  const fit = (s: Spec, bots: number): Spec => gm.refit(move(s), s, { ...then, bots }, { ...input.pg, bots });
+  const bots = x.g.bots?.n ?? 0;
+  return { ...x, came: fit(x.came, bots), g: { ...x.g, spec: fit(x.g.spec, bots) } };
 }
 
 // ---------- what's said of it ----------

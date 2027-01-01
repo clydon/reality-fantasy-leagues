@@ -42,6 +42,8 @@ function countsOf(st, score, copy) {
 /** C5: weeks won's tied week (rankTies), only when it's set. */
 function tiesOf(st, rank) {
   if (rank.by === 'weeks' && Object.prototype.hasOwnProperty.call(VOCAB['rank.ties'], st.rankTies)) rank.ties = st.rankTies;
+  // And what splits two of you level at the end (rankLevel).
+  if ((rank.by === 'standing' || rank.by === 'total') && Object.prototype.hasOwnProperty.call(VOCAB['rank.level'], st.rankLevel)) rank.level = st.rankLevel;
 }
 
 /** Settings fields that aren't the game: what it's about and how it's run, never what it is. */
@@ -148,7 +150,7 @@ function waiversOf(st, lineup, R) {
     autoFill: st.autoFill !== false,
     // Waivers that start when a phase of the season does (settings.waiverStartPhase: "When Merged starts"), only when it's
     // set, so a stored spec without it reads as it always did.
-    ...(typeof st.waiverStartPhase === 'string' && st.waiverStartPhase ? { from: { phase: st.waiverStartPhase } } : {}),
+    ...(typeof st.waiverStartPhase === 'string' && st.waiverStartPhase ? { from: { phase: st.waiverStartPhase } } : Number.isInteger(st.waiverStartEpisode) ? { from: { episode: st.waiverStartEpisode } } : {}),
     // Step 2.5 (docs/PLAN-sports-ready.md): a period every game day (settings.waiverDaily), only when it's set.
     ...(st.waiverDaily === true ? { daily: true } : {}),
     // C4: whom a replacement or a swap brings in (settings.waiverOwn, as the spec says it), only when it's set, so a stored spec
@@ -552,6 +554,7 @@ function settingsOf(spec) {
         waiverProcessHours: w.hours,
         freeAgencyEnabled: w.freeAgency,
         waiverStartPhase: isObj(w.from) ? w.from.phase : undefined,
+        waiverStartEpisode: isObj(w.from) ? w.from.episode : undefined,
         waiverDaily: w.daily === true ? true : undefined,
         waiverOwn: isObj(w.own) ? { ...w.own } : undefined,
         // The pre-v2 switches, kept in step for whatever still reads them (WaiverLogic.mirrorLegacy).
@@ -609,6 +612,7 @@ function settingsOf(spec) {
   out.draftRank = type === 'active-roster' && s.rank.by === 'worth' ? 'worth' : draft && s.rank.by === 'standing' ? 'standing' : draft && DRAFT_RANKS.includes(s.rank.by) ? s.rank.by : undefined;
   // C5: weeks won's tied week, whoever ranks by weeks won.
   out.rankTies = s.rank.by === 'weeks' && s.rank.ties !== undefined ? s.rank.ties : undefined;
+  out.rankLevel = s.rank.level;
   const h2h = (draft || asks || pool) && (s.rank.by === 'matchups' || (draft && s.rank.by === 'categories')) ? Object.fromEntries(MATCHUP_KEYS.filter((k) => s.rank[k] !== undefined).map((k) => [k, clone(s.rank[k])])) : null;
   out.rankMatchups = h2h && Object.keys(h2h).length ? h2h : undefined;
   out.draftRace = draft && isObj(s.rank.race) ? clone(s.rank.race) : undefined;
@@ -717,7 +721,7 @@ function withSpec(settings, spec) {
 }
 
 // The spec's parts and the settings fields each writes (OWNED is all of them).
-const WAIVER_FIELDS = ['replaceRule', 'replenishAt', 'waiverWindows', 'waiverFeel', 'autoFill', 'replenishOrderBy', 'waiverProcessHours', 'freeAgencyEnabled', 'waiverStartPhase', 'waiverOwn', 'waiverDaily', 'replenishEnabled', 'tradeEnabled', 'swapEvery'];
+const WAIVER_FIELDS = ['replaceRule', 'replenishAt', 'waiverWindows', 'waiverFeel', 'autoFill', 'replenishOrderBy', 'waiverProcessHours', 'freeAgencyEnabled', 'waiverStartPhase', 'waiverStartEpisode', 'waiverOwn', 'waiverDaily', 'replenishEnabled', 'tradeEnabled', 'swapEvery'];
 const PARTS = [
   { fields: ['leagueTypeId'], read: (s) => typeOf(s) },
   { fields: ['startEpisode', 'startPhase', 'endEpisode', 'endPhase'], read: (s) => s.span },
@@ -729,7 +733,7 @@ const PARTS = [
   { fields: ['formatChanges'], read: (s) => (Array.isArray(s.stages) && isObj(s.extras) ? s.extras.changes || null : null) },
   { fields: ['ownershipMode', 'teamSize', 'activeSlots', 'benchSlots', 'bestBall', 'countAll', 'groupSlots', 'poolSecond', 'poolRepeat', 'poolFallback', 'poolEach', 'draftDraw', 'draftAcross', 'draftNeeds', 'draftIr', 'lineupSlots', 'draftAuction', 'draftBudget', 'draftKeep', 'squaresGet'], read: (s) => [s.get, s.count] },
   { fields: ['eventPoints', 'statScoring', 'pickemCorrectPoints', 'poolSurvive', 'parlays', 'linePoints', 'captainTimes', 'captainRest', 'captainFrom', 'pointsTimes', 'joinedTimes', 'bounty', 'secretRoles', 'twist', 'reverseOrder', 'poolScore', 'scoreOnly', 'scoreHits', 'poolLives', 'poolBuyback', 'poolMulligans', 'poolWays', 'questionsLives', 'questionsLivesOn', 'questionsSaves', 'questionsBank', 'squaresScore'], read: (s) => s.score },
-  { fields: ['poolRank', 'draftRank', 'draftRace', 'draftCut', 'rankOneLeft', 'rankAllOut', 'questionsRank', 'questionsRace', 'questionsCut', 'rankMatchups', 'rankTies', 'rankTeams', 'rankHandicap'], read: (s) => s.rank },
+  { fields: ['poolRank', 'draftRank', 'draftRace', 'draftCut', 'rankOneLeft', 'rankAllOut', 'questionsRank', 'questionsRace', 'questionsCut', 'rankMatchups', 'rankTies', 'rankLevel', 'rankTeams', 'rankHandicap'], read: (s) => s.rank },
   { fields: ['allowLateJoiners', 'joinMode'], read: (s) => s.extras.join },
   { fields: ['lockedDown'], read: (s) => s.extras.lockedDown },
   { fields: ['seatPeople'], read: (s) => seatPeople(s) },

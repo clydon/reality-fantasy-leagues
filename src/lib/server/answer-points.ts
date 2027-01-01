@@ -2,7 +2,7 @@ import StateLogic from "@/lib/game/state-logic.js";
 import * as Spec from "@/lib/game/game-spec/index.js";
 import * as Seq from "@/lib/game/sequence/index.js";
 import type { SheetNights } from "@/lib/game/episode-view";
-import { gameView, type BotLine, type GameCalls } from "@/lib/game/game-view";
+import { gameView, type BotLine, type Counted, type GameCalls } from "@/lib/game/game-view";
 import { episodesOfEarned } from "@/lib/game/game-plays";
 import { pairNights } from "@/lib/game/outlast";
 import { askedNights } from "@/lib/game/asked-nights";
@@ -529,13 +529,14 @@ export function levelWith(q: Question, v: Verdict, a: { playerId: string; answer
 }
 
 /** Each one's points as the table shows them: a walk's (frozen once out), else graded on the view (`graded`, when it has been). */
-function pointsOf(w: Walked, graded?: { points: Map<string, number> } | null): (playerId: string) => number {
+function pointsOf(w: Walked, graded?: { points: Map<string, number> } | null): Counted {
   if (w.walk) {
     const totals = w.walk.totals;
     return (p) => totals[p] ?? 0;
   }
   const { points } = graded ?? StateLogic.AnswerLogic.grade(w.view, w.rows, w.facts);
-  return (p) => points.get(p) ?? 0;
+  const lasted = StateLogic.AnswerLogic.lasted(w.view, w.rows);
+  return Object.assign((p: string) => points.get(p) ?? 0, lasted ? { level: (p: string) => lasted.get(p) ?? 0 } : {});
 }
 
 /** Step C2 part 4c: a draft's own questions' lines as `playerId` sees it at `mark`, for a reader that carries them on its own copy (the

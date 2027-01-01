@@ -5,7 +5,7 @@ import { askedToPick, seatDone } from "./seat-done.js";
 import { calledOf } from "./cast-name.js";
 import { publicMediaSrc } from "./selectors";
 import { telling } from "./episode-view";
-import { startWord } from "./waiver-sentences";
+import { fillWord } from "./waiver-sentences";
 import { momentNamer, plainMoment } from "./moment-names";
 
 // Somebody of yours is out: pick someone new, in a game that replaces as you go (StateLogic.AsYouGoLogic; docs/design-round/replacements-spec.md).
@@ -285,7 +285,7 @@ export function pickTurn(full: LeagueState, playerId: string, mark: number | nul
     lasts: lasts(view),
     swaps: s ? { left: Math.max(0, swapsLeft - swapping.length), of: s.of, every: s.every, first: swapFirst } : null,
     instead,
-    fills: w && A.fills(view) === after ? startWord(view, StateLogic.WaiverLogic.startsAt(view)!.phase) : null,
+    fills: w && A.fills(view) === after ? fillWord(view, StateLogic.WaiverLogic.startsAt(view)!) : null,
     both: !StateLogic.MidSeasonLogic.bothGet(view)
       ? {}
       : Object.fromEntries(
