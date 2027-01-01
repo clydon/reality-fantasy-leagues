@@ -562,7 +562,7 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
       : theirs
         ? { label: `${wg.draftSoon?.runBy ? firstName(wg.draftSoon.runBy) : "Whoever started it"} ${wg.pace?.by === "hat" ? "draws the teams" : "starts the draft"} first`, go: null }
         : started && !first
-          ? { label: missedMove({ kind: moveWord, ep: epShort }).title, go: null }
+          ? { label: missedMove({ kind: moveWord, ep: epShort, guessed: !!g.pick?.guesses }).title, go: null }
           : null;
   const leagueReveal =
     week && (week.tone === "behind" || week.tone === "early") && revealEp !== null
@@ -626,7 +626,7 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
   // A ceremony's ballot has pages of its own over the whole screen, and the game's sheets over them (docs/design-round/award-shows-spec.md).
   const ballot = isBallotGame(g), couchOf = show.couch && !guest ? { id: show.couch.id, name: show.couch.name } : null;
   return withLook(
-    <div data-game-page={g.leagueId} data-game-main={m.main} data-game-phase={m.phase} data-game-layout={league ? "league" : "page"} className="pb-16">
+    <div data-game-page={g.leagueId} data-game-main={m.main} data-game-phase={m.phase} data-game-layout={league ? "league" : "page"} className="pb-16 has-[[data-cap-foot]]:pb-0">
       {ask}
       {ballot ? (
         <BallotGame seasonId={seasonId} leagueId={g.leagueId} couch={couchOf} onBack={onBack} onMenu={() => setMenu(true)} onInvite={show.couch && !guest && !g.solo && !g.over && !g.archived && g.yourRole ? () => setInviting(true) : null} />

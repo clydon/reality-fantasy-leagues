@@ -51,6 +51,7 @@ export async function couchPointCounts(couchId: string, people: string[], me: st
             UNION ALL SELECT x.user_id, 'move', x.at FROM (
                         SELECT COALESCE(a.answered_by, s.user_id) AS user_id, min(a.created_at) AS at FROM game_answers a JOIN games g ON g.id = a.league_id
                           LEFT JOIN seats s ON s.league_id = a.league_id AND s.player_id = a.player_id
+                         WHERE NOT a.guessed
                          GROUP BY a.league_id, a.player_id, a.episode, COALESCE(a.answered_by, s.user_id)) x JOIN members USING (user_id)
             UNION ALL SELECT s.user_id, 'move', b.locked_at FROM blind_draft_picks b JOIN seats s ON s.league_id = b.league_id AND s.player_id = b.player_id
             -- (A pick that's only waiting its turn, waivers.js turnId, is gone once it's settled: it's no point that would go with it.)

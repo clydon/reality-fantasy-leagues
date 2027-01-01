@@ -34,6 +34,8 @@ export interface PickNight {
   skipped?: boolean;
   /** docs/PLAN-at-risk.md: how a right pick left all the same, a way out the pool doesn't count ("Murdered"). */
   leftAnyway?: string;
+  /** They left it: a guess put in for them (StateLogic.GuessLogic), never their own say. */
+  guessed?: true;
 }
 /** A pool's night in one kind (Round 5, B2): its outcome, a wrong second pick that counted included; null while it's undecided. */
 export type NightKind = "stayed" | "home" | "missed" | "forgiven" | "bought" | "skipped";
@@ -71,6 +73,8 @@ export interface Square {
   left?: string[];
   /** Their move for it was set after it aired, before they'd watched it (playing at their own pace): the couch's quiet marker. */
   late?: boolean;
+  /** They left it, and it's the guess that went in for them (extras.forgot). */
+  guessed?: true;
   /** Head to head: the matchup waits on someone playing at their own pace who hasn't set that episode's move (GameView.waiting). */
   waiting?: boolean;
   /** Round e3f: an episode this seat still has to play at its own pace (it hasn't watched it): its lineup can still change, so the
@@ -209,12 +213,14 @@ export function playsOf(view: LeagueState, i: PlaysIn): GamePlays {
       const p = mine.has(n) ? mine.get(n)! : null;
       const sq: Square = { episode: n, points: p, total: totals.get(r.playerId)!.get(n) ?? null, best: false };
       // Playing at their own pace (docs/PLAN-own-pace-games.md): their move for it was set after it aired, before they'd watched.
-      if (view.episodes.find((e) => e.number === n)?.lateSet?.[r.playerId]) sq.late = true;
+      const at = view.episodes.find((e) => e.number === n);
+      if (at?.lateSet?.[r.playerId]) sq.late = true;
+      if (at?.picks?.some((k) => k.playerId === r.playerId && k.guessed)) sq.guessed = true;
       if (kind === "pick") {
         const pk = picks.get(n);
         if (pk) {
-          const { castawayId, correct, second, forgiven, boughtBack, lifeLost, skipped, leftAnyway } = pk;
-          sq.pick = { id: castawayId, correct, second, forgiven, boughtBack, lifeLost, skipped, ...(leftAnyway ? { leftAnyway } : {}) };
+          const { castawayId, correct, second, forgiven, boughtBack, lifeLost, skipped, leftAnyway, guessed } = pk;
+          sq.pick = { id: castawayId, correct, second, forgiven, boughtBack, lifeLost, skipped, ...(leftAnyway ? { leftAnyway } : {}), ...(guessed ? { guessed } : {}) };
         }
       }
       if (results) {

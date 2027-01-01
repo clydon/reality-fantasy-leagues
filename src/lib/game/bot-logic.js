@@ -69,7 +69,7 @@ function levelOf(state, playerId) {
 // equal castaways, scaled by its level's gut.
 // FNV-1a scaled to [0, 1) (fnv.js, the one copy the engine, the calls and the fingerprint share).
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
-const hashOf = require('./fnv.js').fnvUnit;
+const { fnvUnit: hashOf, fnv1a } = require('./fnv.js');
 function taste(playerId, castawayId, level) {
   return hashOf(playerId + "|" + castawayId) * level.gut;
 }
@@ -1278,4 +1278,121 @@ function catchUpWeeks(state, n) {
   return out;
 }
 
-module.exports = { LEVELS, DEFAULT_LEVEL, ruledOut, isBot, botIds, ratings, run, hasWork, draftFill, catchUpTo, readyFor, paceTeams, blindSubmissions, auctionBids, waiverClaim, placeChoice, groupSlotPicks, ANSWERS, answersQuestion, answersAll, answeredQuestions, answers, catchUpAnswers, catchUpWeeks, stakesPoints, needsRoom, hostLines, needsFacts, factsDue };
+// ---- a guess for somebody who forgot (GuessLogic, extras.forgot) ----
+// Drawn by how likely each is from what anybody could see before that episode, as loosely as people guess: each one's record, in spreads, plus LOOSE spreads of luck. Measured
+// (scripts/dev-test/plays-well.js never): with whoever's likeliest put in, somebody who never answers wins up to two and a half times their share of a table that only guesses; with this,
+// about their share there, and well under it beside anybody who sees any of it coming. The luck is the seat's, the question's and the episode's own, so it's the same draw however often it's worked out.
+const LOOSE = 2.5;
+/** A hash stirred until names that differ by a letter land nowhere near each other (FNV's last letters barely move its top half). */
+function stirred(text) {
+  let h = fnv1a(text);
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+const luck = (key) => Math.sqrt(-2 * Math.log(1 - stirred(`${key}|a`))) * Math.cos(2 * Math.PI * stirred(`${key}|b`));
+/** What people are guessed by, on the copy before the episode: `rate(what, moment)` a number for each still in, more is likelier. */
+function records(view) {
+  const r = ratings(view, LEVELS.solid);
+  const eps = playedEpisodes(view);
+  const did = new Map();
+  const moment = (id) => {
+    if (!did.has(id)) {
+      const by = new Map();
+      let nights = 0;
+      for (const ep of eps) {
+        let on = false;
+        for (const ev of ActiveRosterLogic.episodeEvents(view, ep)) if (ev.type === id) { on = true; if (ev.castawayId) by.set(ev.castawayId, (by.get(ev.castawayId) || 0) + 1); }
+        if (on) nights++;
+      }
+      did.set(id, { by, nights });
+    }
+    return did.get(id);
+  };
+  const of = { goes: (id) => -r[id].safety, stays: (id) => r[id].safety, scores: (id) => r[id].points };
+  return { played: eps.length, moment, rate: (what, id) => (what.moment ? 3 * (moment(what.moment).by.get(id) || 0) + r[id].points : of[what.by](id)), has: (id) => !!r[id] };
+}
+/** `n` of `ids`, drawn. */
+function drawn(rec, what, ids, n, key) {
+  const on = ids.filter((id) => rec.has(id));
+  return loosely(on, on.map((id) => rec.rate(what, id)), n, key);
+}
+/** `n` of `on`, by each one's rate (`v`) in spreads and as many again of luck. */
+function loosely(on, v, n, key) {
+  if (!on.length) return [];
+  const mean = v.reduce((a, b) => a + b, 0) / v.length;
+  const spread = Math.sqrt(v.reduce((a, b) => a + (b - mean) ** 2, 0) / v.length) || 1;
+  return on.map((id, i) => [id, (v[i] - mean) / spread + LOOSE * luck(`${key}|${id}`)]).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, n).map(([id]) => id);
+}
+/** The guess at one question for a seat, on the copy before its episode; null where there's nothing to guess from. */
+function guessAt(view, rec, q, n, pid) {
+  const key = `guess|${pid}|${q.id}|${n}`;
+  const st = q.settle || {};
+  if (q.answer === "yesNo") {
+    // As often as it's happened: this season so far, leaning on how often it does where the question knows (`usual`), else on evens.
+    const u = typeof q.usual === "number" ? q.usual : 0.5;
+    const nights = st.by === "moment" ? rec.moment(st.moment).nights : 0;
+    const p = st.by === "moment" ? (nights + 2 * u) / (rec.played + 2) : u;
+    return stirred(key) < p ? "yes" : "no";
+  }
+  if (q.answer === "choice") {
+    const all = (q.options || []).map((o) => (o && typeof o === "object" ? (o.id !== undefined ? o.id : o.label) : o));
+    return all.length ? all[Math.floor(stirred(key) * all.length)] : null;
+  }
+  const ids = StateLogic.AnswerLogic.faces(view, q, { playerId: pid, episode: n }).map((f) => f.id);
+  if (q.answer === "group") {
+    // A team by how often it's happened to who's on it: a win counts for each of them.
+    const by = st.by === "moment" && st.moment ? rec.moment(st.moment).by : new Map();
+    const rate = (t) => { const on = view.castaways.filter((c) => c.tribeId === t && c.status !== "eliminated"); return on.reduce((x, c) => x + (by.get(c.id) || 0), 0) / Math.max(1, on.length); };
+    return loosely(ids, ids.map(rate), 1, key)[0] ?? null;
+  }
+  const what = st.by === "moment" && st.moment ? { moment: st.moment } : { by: st.take === "stays" ? "stays" : st.take === "out" || st.take === "order" ? "goes" : "scores" };
+  const most = Math.max(1, Math.min(q.pick || (Spec.RANKS.includes(q.answer) ? ids.length : 1), ids.length));
+  const list = drawn(rec, what, ids, most, key);
+  return !list.length ? null : Spec.RANKS.includes(q.answer) || (q.pick || 1) > 1 ? list : list[0];
+}
+/**
+ * The guesses due now for people who left an episode: { picks: [{ playerId, epId, pick }], answers: [{ playerId, question, episode, answer }] }, each drawn on the league as it stood
+ * before that episode (GhostLogic.lateCopy), however late it's put in. `rows`: the game's answers; `o`: { now, seats } as GuessLogic.left. Changes nothing.
+ */
+function guesses(state, rows, o) {
+  const out = { picks: [], answers: [] };
+  const G = StateLogic.GuessLogic;
+  let left = G.left(state, rows, o);
+  if (!left.length) return out;
+  const work = copyState(state);
+  const have = [...(rows || [])];
+  const tried = new Set();
+  // An episode at a time, the earliest first: one guessed right can keep somebody in for the next.
+  while (left.length) {
+    const n = Math.min(...left.map((x) => x.ep.number));
+    const view = StateLogic.GhostLogic.lateCopy(work, n);
+    const rec = records(view);
+    for (const { playerId, ep, q } of left.filter((x) => x.ep.number === n)) {
+      tried.add(`${playerId}|${q ? q.id : ""}|${n}`);
+      if (q) {
+        const answer = guessAt(view, rec, q, n, playerId);
+        if (answer === null || Spec.answerProblem(q, answer, faceSet(view, q, StateLogic.AnswerLogic.faces(view, q, { playerId, episode: n })))) continue;
+        const row = { playerId, question: q.id, episode: n, answer };
+        out.answers.push(row);
+        have.push({ ...row, guessed: true });
+        continue;
+      }
+      const game = StateLogic.gameOf(work);
+      const { available } = PickEmLogic.eligibility(view, ep.id, playerId);
+      // (Not somebody they've already picked for a later one, while there's anybody else.)
+      const later = new Set(work.episodes.filter((e) => e.number > n).flatMap((e) => PickEmLogic.picked((e.picks || []).find((k) => k.playerId === playerId))));
+      const free = available.filter((id) => !later.has(id));
+      const ids = drawn(rec, { by: PickEmLogic.byMoments(work) || PickEmLogic.byScore(work) ? "scores" : "stays" }, free.length ? free : available, Math.max(1, game.get.each || 1), `guess|${playerId}|pick|${n}`);
+      if (!ids.length) continue;
+      const pick = { playerId, castawayId: ids[0], ...(ids.length > 1 ? { more: ids.slice(1) } : {}), guessed: true };
+      out.picks.push({ playerId, epId: ep.id, pick });
+      const e = work.episodes.find((x) => x.id === ep.id);
+      e.picks = [...(e.picks || []), pick];
+    }
+    left = G.left(work, have, o).filter((x) => !tried.has(`${x.playerId}|${x.q ? x.q.id : ""}|${x.ep.number}`));
+  }
+  return out;
+}
+
+module.exports = { guesses, LEVELS, DEFAULT_LEVEL, ruledOut, isBot, botIds, ratings, run, hasWork, draftFill, catchUpTo, readyFor, paceTeams, blindSubmissions, auctionBids, waiverClaim, placeChoice, groupSlotPicks, ANSWERS, answersQuestion, answersAll, answeredQuestions, answers, catchUpAnswers, catchUpWeeks, stakesPoints, needsRoom, hostLines, needsFacts, factsDue };

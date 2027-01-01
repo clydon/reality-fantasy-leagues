@@ -8,12 +8,12 @@ import { Hearts } from "../ui/hearts";
 import { CaptainDoor, CaptainTag } from "../ui/captain";
 import { FitLine, FitName } from "../ui/fit-line";
 import { epName, inShowWords, yourTeam, epTitle } from "@/lib/game/show-words";
-import { missedMove } from "@/lib/game/due-words.js";
+import { FORGET, missedMove, WE_GUESSED } from "@/lib/game/due-words.js";
 import { chipsOf, type PageModel, type StripM } from "@/lib/game/game-page/model";
 import { has } from "@/lib/game/game-page/compile";
 import { timesWords } from "@/lib/game/game-plays";
 import type { GameView } from "@/lib/game/game-view";
-import { awardsOf, bestWords, firstName, glanceOf, goneBefore, nothingIn, num, ord, pickedOf, playsOf, plural, recordWords, seasonWinnerOf, signed, tabsOf, TO_COME, type GlanceM, type GPerson, type TabKey } from "@/lib/game/glance";
+import { awardsOf, bestWords, firstName, glanceOf, goneBefore, guessedAt, nothingIn, num, ord, pickedOf, playsOf, plural, recordWords, seasonWinnerOf, signed, tabsOf, TO_COME, type GlanceM, type GPerson, type TabKey } from "@/lib/game/glance";
 import { comingTime, lockTime } from "../clock";
 import { whoAt } from "@/lib/game/next-up";
 import { headerWords, howWonWords, lastedWords, livesWords, placeWords, poolSeat, standingWords, type PoolSeat } from "@/lib/game/pool-words";
@@ -76,6 +76,12 @@ import { AloneSeason, isAlone, YoursOnTheShow } from "./alone-season";
 import { hasTooWords, ReplacementsDoor, SwapDoor, TurnCard, useOwnTurn } from "./replace/on-team";
 import { placesIn } from "./replace/turn";
 import { hasScoring, useScoringPage } from "./scoring-page";
+import { CapEnd } from "./cap/end";
+import { CapFoot, CapHome, type CapPageProps } from "./cap/home";
+import { whoOf } from "./cap/parts";
+import { CapPrices } from "./cap/prices";
+import { ruleWords } from "@/lib/game/cap/page";
+import { rightIds } from "@/lib/game/right-ids";
 import { isDuel, MatchupHome, onPaperNow, SeasonTab, type Locks } from "./matchup/page";
 import { WatchOrSeen } from "./next-watch";
 import { teamFrom, TeamSheet } from "./pace-plate";
@@ -163,13 +169,13 @@ export function LeaguePage(p: LeagueProps) {
   const life = glanceLife(gl, wg, episodesOf(show) || null).life;
   const archived = !!wg.archived;
   // A draft (slice 4): Draft · Board · Castaways for a snake, Draft · Castaways for a blind draft; Standings sits out until Ep 1 counts.
-  const drafting = !p.watcher && draftOn(p.draft) ? p.draft : null;
+  const drafting = !p.watcher && !wg.cap && draftOn(p.draft) ? p.draft : null;
   // A one-episode game (slice 5): no Standings (one episode's standings are its result: the results tab, then Final).
   const oneEp = oneGame(wg);
   // The lifecycle card (lane 1 part 5): before the start, the finale next, or the end card once it's over (a game of one keeps its Final).
   const before = life === "before" && !drafting && !oneEp;
-  const endCard = final && !oneEp && (gl.field.length > 1 || !!wg.coop?.result);
-  const lifeCard = before ? "before" : endCard ? "end" : life === "final" && !drafting && !behind ? "finale" : null;
+  const endCard = final && !oneEp && !wg.cap && (gl.field.length > 1 || !!wg.coop?.result);
+  const lifeCard = before ? "before" : endCard ? "end" : wg.cap ? null : life === "final" && !drafting && !behind ? "finale" : null;
   // Before its one episode, its results tab is everyone's picks (the mock's state-oneep): Scores once the episode counts.
   const oneEpBefore = oneEp && wg.through < (wg.from ?? 0);
   // A stage's draft once an earlier stage has counted (the merge's draft): the game's Scores and Standings stay beside the Draft.
@@ -191,8 +197,15 @@ export function LeaguePage(p: LeagueProps) {
     if (at >= 0 && !before) tabs[at] = { ...tabs[at], label: "Season" };
     if (!final && !p.watcher) tabs.sort((a, b) => Number(b.key === "matchup") - Number(a.key === "matchup"));
   }
+  // "Three people for $100. Change one each episode." (cap/home.tsx): your three, the night they had and everybody else are one page, with what everybody has cost beside it.
+  const cap = wg.cap;
+  if (cap) {
+    const scores = tabs.findIndex((t) => t.key === "scores"), people = tabs.findIndex((t) => t.key === "castaways"), prices = { key: "prices" as TabKey, label: "Prices" };
+    tabs.splice(people, p.watcher ? 1 : 0, prices);
+    if (!p.watcher) tabs.splice(scores, 1);
+  }
   const home = tabs[0].key;
-  const results = tabs.find((x) => ["scores", "picks", "answers", "matchup", "couch"].includes(x.key))?.key ?? tabs[1]?.key;
+  const results = cap && !p.watcher ? home : tabs.find((x) => ["scores", "picks", "answers", "matchup", "couch"].includes(x.key))?.key ?? tabs[1]?.key;
   const [tab, setTabState] = useState<TabKey>(() => {
     if (typeof window === "undefined") return home;
     const asked = new URL(window.location.href).searchParams;
@@ -228,13 +241,21 @@ export function LeaguePage(p: LeagueProps) {
   // Come here from the page before you start watching (its Change): that's what's next, so the way on goes back to it.
   const from = paths.watchOf(useCameFromAddress(), show.header?.seasonId ?? "");
   const starting = from === null || (from > 0 && from <= (show.seenThrough ?? 0)) ? null : from || (behind ? wg.through + 1 : (show.upNext?.number ?? wg.through + 1));
-  const due = drafting ? (drafting.kind === "snake" ? drafting.clock?.playerId === drafting.you : !!drafting.you && !drafting.locked.includes(drafting.you)) : !final && (gl.now.state === "due" || p.strip.due);
+  // (Only an empty place is ever due where there's a change to be had: the change is an offer.)
+  const due = cap ? !p.watcher && (cap.turn?.owed ?? 0) > 0 : drafting ? (drafting.kind === "snake" ? drafting.clock?.playerId === drafting.you : !!drafting.you && !drafting.locked.includes(drafting.you)) : !final && (gl.now.state === "due" || p.strip.due);
+  const capPage: CapPageProps | null = cap ? { show, g: wg, cap, who: whoOf(wg), onCast: (id) => drill.open({ kind: "cast", id }) } : null;
+  const capAll = (
+    <button type="button" data-cap-all onClick={() => setTab("standings")} className="nd-press flex min-h-[52px] w-full items-center justify-between border-t border-border px-3 text-body font-semibold">
+      All {wg.table.length}
+      <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
+    </button>
+  );
   return (
-    <div data-league-page={wg.leagueId} data-league-tab={on}>
+    <div data-league-page={wg.leagueId} data-league-tab={on} className={cap ? "flex min-h-dvh flex-col" : ""}>
       <LeagueHeader {...p} gl={gl} final={final} drafting={drafting} oneEp={oneEp} lifeCard={lifeCard} starting={starting !== null} />
       {/* (Before a draft at your own pace nothing plays, so the page is the draft's, an auction's as a turn-based one's. At live pace the draft may wait on what
           you've to watch, a later stage's above all, and this is the way.) */}
-      {behind && !(drafting && wg.pace?.draft) ? (
+      {cap ? null : behind && !(drafting && wg.pace?.draft) ? (
         <BehindAlert {...p} gl={gl} starting={starting} />
       ) : starting !== null && (
         <div className="mx-4 mt-2.5">
@@ -254,7 +275,7 @@ export function LeaguePage(p: LeagueProps) {
           <EndCard show={show} wg={wg} gl={gl} archived={archived} />
         </div>
       )}
-      <div className="mx-4 mt-4">
+      <div className={`mx-4 ${cap ? "mt-1" : "mt-4"}`}>
         <div role="tablist" aria-label="This game" className="flex w-full justify-between gap-1 overflow-x-auto overflow-y-hidden rounded-[3px] bg-card p-[3px] [scrollbar-width:none]">
           {tabs.map((t) => (
             <button
@@ -265,7 +286,7 @@ export function LeaguePage(p: LeagueProps) {
               data-league-tab-button={t.key}
               onClick={() => setTab(t.key)}
               // 36px drawn, a 44px target (the 4px above and below are the strip's own padding: piece 6's critique).
-              className={`nd-press type-tab relative h-9 flex-auto whitespace-nowrap rounded-[2px] px-2.5 max-[359px]:px-1 before:absolute before:-inset-y-1 before:inset-x-0 before:content-[''] ${t.key === on ? "bg-foreground/[0.14] text-foreground shadow-[inset_0_2px_0_var(--foreground)]" : "text-muted-foreground"}`}
+              className={`nd-press type-tab relative h-9 flex-auto whitespace-nowrap rounded-[2px] px-2.5 max-[359px]:px-1 ${cap ? "max-[379px]:px-1.5" : ""} before:absolute before:-inset-y-1 before:inset-x-0 before:content-[''] ${t.key === on ? "bg-foreground/[0.14] text-foreground shadow-[inset_0_2px_0_var(--foreground)]" : "text-muted-foreground"}`}
             >
               {t.label}
               {/* Only while another tab is open: on its own tab the move's panel holds the yellow (piece 6: one yellow a screen). */}
@@ -283,9 +304,14 @@ export function LeaguePage(p: LeagueProps) {
           </>
         )}
         {on === "board" && drafting && <DraftBoardTab d={drafting} onCast={(name) => p.drill.open({ kind: "cast", name })} />}
-        {on === "mine" && !drafting && (final ? <FinalTab show={show} wg={wg} gl={gl} drill={p.drill} again={wg.to !== null && !archived && !p.watcher ? <AgainRow show={show} g={wg} /> : null} recap={oneEp ? <RecapLine {...p} gl={gl} second={results ?? "scores"} onTab={setTab} /> : null} standings={endCard ? staged ? <div className="grid gap-3"><StagesPart steps={stageStepsOf(show, p.g, stagesOf(show, p.g))} /><StagedStandings show={show} g={p.g} drill={p.drill} /></div> : <StandingsTab {...p} gl={gl} atEnd onTab={setTab} /> : null} /> : p.watcher ? <JoinTab {...p} gl={gl} faces={!before} /> : <MineTab {...p} gl={gl} second={results ?? "standings"} onTab={setTab} />)}
+        {cap && on === "mine" && !p.watcher && (final ? <CapEnd {...capPage!} at={openedAt()} all={capAll} again={wg.to !== null && !archived ? <AgainRow show={show} g={wg} /> : null} /> : <CapHome {...capPage!} at={openedAt()} all={capAll} />)}
+        {cap && on === "mine" && !final && !before && p.runs && <ReplacementsDoor show={show} leagueId={wg.leagueId} runs />}
+        {cap && on === "mine" && p.watcher && final && <CapEnd {...capPage!} at={null} all={capAll} again={null} />}
+        {cap && on === "scores" && <CapHome {...capPage!} at={openedAt()} all={capAll} />}
+        {cap && on === "prices" && <CapPrices {...capPage!} />}
+        {on === "mine" && !drafting && !(cap && (final || !p.watcher)) && (final ? <FinalTab show={show} wg={wg} gl={gl} drill={p.drill} again={wg.to !== null && !archived && !p.watcher ? <AgainRow show={show} g={wg} /> : null} recap={oneEp ? <RecapLine {...p} gl={gl} second={results ?? "scores"} onTab={setTab} /> : null} standings={endCard ? staged ? <div className="grid gap-3"><StagesPart steps={stageStepsOf(show, p.g, stagesOf(show, p.g))} /><StagedStandings show={show} g={p.g} drill={p.drill} /></div> : <StandingsTab {...p} gl={gl} atEnd onTab={setTab} /> : null} /> : p.watcher ? <JoinTab {...p} gl={gl} faces={!before} /> : <MineTab {...p} gl={gl} second={results ?? "standings"} onTab={setTab} />)}
         {/* At a stage's draft its own episodes haven't started: Scores is the stage just played. */}
-        {on === "answers" && seasonCallsGame(wg) ? <CallsTab {...p} gl={gl} /> : (on === "scores" || on === "picks" || on === "answers") && (counted && !wg.plays.episodes.length ? <ResultsTab {...p} wg={p.stageDone[p.stageDone.length - 1]} gl={glanceOf(p.stageDone[p.stageDone.length - 1], { next: null })} kind={on} /> : <ResultsTab {...p} gl={gl} kind={on} onMine={() => setTab("mine")} />)}
+        {on === "answers" && seasonCallsGame(wg) ? <CallsTab {...p} gl={gl} /> : !cap && (on === "scores" || on === "picks" || on === "answers") && (counted && !wg.plays.episodes.length ? <ResultsTab {...p} wg={p.stageDone[p.stageDone.length - 1]} gl={glanceOf(p.stageDone[p.stageDone.length - 1], { next: null })} kind={on} /> : <ResultsTab {...p} gl={gl} kind={on} onMine={() => setTab("mine")} />)}
         {on === "matchup" && (isDuel(wg) ? <MatchupHome key={wg.leagueId} show={show} wg={wg} locks={duelLocks(p)} at={openedAt} place={duelDoors(p.drill)} /> : <MatchupTab {...p} gl={gl} />)}
         {on === "couch" && <CouchTab {...p} gl={gl} />}
         {on === "standings" && (before ? <WhoIsInTab show={show} wg={staged ? p.g : wg} gl={staged ? glanceOf(p.g, { next: show.upNext?.number ?? null, watcher: !!p.watcher }) : gl} stages={staged ? stageStepsOf(show, p.g, stagesOf(show, p.g)) : []} lines={staged ? stageLinesOf(show, stagesOf(show, p.g)) : []} drill={p.drill} /> : p.g.plays.kind === "staged" ? <StagedStandings show={show} g={p.g} drill={p.drill} /> : <StandingsTab {...p} gl={gl} onTab={setTab} />)}
@@ -298,6 +324,7 @@ export function LeaguePage(p: LeagueProps) {
         )}
       </div>
       <div className="h-10" />
+      {cap && !final && <CapFoot {...capPage!} reveal={behind ? p.reveal : null} starting={starting} onBack={p.onBack} />}
     </div>
   );
 }
@@ -317,9 +344,9 @@ function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: 
   // game's short line, which the header no longer shows, best ball lost "Best 2 count" (its short line said "best 2 count").
   // A game in stages' own line, never the stage's ("a cut every 2" of a game whose second half cuts nobody: lane 8 part 4).
   const staged = g.plays.kind === "staged";
-  const line = headLine(staged ? g : wg, show.words.episode, staged ? null : (wg.lineup?.slots ?? null), { people: show.words.people.toLowerCase(), group: (show.header?.show.terms?.tribe ?? "group").toLowerCase() });
+  const line = wg.cap ? ruleWords(wg.cap, yourTeam(show.words) === "teams") : headLine(staged ? g : wg, show.words.episode, staged ? null : (wg.lineup?.slots ?? null), { people: show.words.people.toLowerCase(), group: (show.header?.show.terms?.tribe ?? "group").toLowerCase() });
   // Once it's over nothing is still to count double.
-  const chips = staged ? [] : chipsOf(wg.page, line, p.final ? { ...wg.twists, times: null } : wg.twists, show.words.episode).filter(scores).filter((c) => !/^(The cut|Best )/.test(c) && !(p.final && / counts? (double|triple|×)/.test(c)));
+  const chips = staged || wg.cap ? [] : chipsOf(wg.page, line, p.final ? { ...wg.twists, times: null } : wg.twists, show.words.episode).filter(scores).filter((c) => !/^(The cut|Best )/.test(c) && !(p.final && / counts? (double|triple|×)/.test(c)));
   return (
     <header data-game-title className="relative overflow-hidden pb-1">
       <Backdrop art={p.art.src} colour={p.art.colour} position={p.art.position} />
@@ -343,12 +370,12 @@ function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: 
           line={line}
           steps={LEAGUE_STEPS}
           // The game's sentence while it hasn't scored for you yet (the spec's "until your first move").
-          sentence={p.firstVisit && g.sentence ? inShowWords(g.sentence, show.words) : null}
+          sentence={p.firstVisit && g.sentence && !wg.cap ? inShowWords(g.sentence, show.words) : null}
           onAway={p.onAway}
           tag={isBookGame(wg) ? <BookTag /> : null}
         />
         {/* Before its first result, the rule it's played by as its pictures (round e2r, R3); else the twists' chips under the kind line. */}
-        {p.firstVisit && !wg.over && p.lifeCard !== "before" && rulePicsOf(wg, p.roles ? { name: p.roles.roles.name, count: p.roles.roles.count } : null).length > 0 ? (
+        {p.firstVisit && !wg.cap && !wg.over && p.lifeCard !== "before" && rulePicsOf(wg, p.roles ? { name: p.roles.roles.name, count: p.roles.roles.count } : null).length > 0 ? (
           <RulePics show={show} wg={wg} roles={p.roles ? { name: p.roles.roles.name, count: p.roles.roles.count } : null} onOpen={() => p.drill.open({ kind: "league-rules", waiverNote })} />
         ) : chips.length > 0 && (
           <p data-game-chips className="relative -mt-1.5 flex flex-wrap gap-1.5 px-4 pb-1">
@@ -366,7 +393,7 @@ function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: 
       ) : (
         <>
           {m.hero.stages && <Stages stages={m.hero.stages} seasonId={show.header?.seasonId ?? ""} />}
-          {p.lifeCard === "before" || p.lifeCard === "end" ? null : p.drafting ? <DraftLine d={p.drafting} /> : p.final ? <FinalLine gl={gl} champs={championsOf(wg, gl)} oneEp={p.oneEp ? epTitle(show.words, wg.from ?? wg.through, "short") : null} soloLine={!isAlone(wg) ? null : wg.table.some((r) => r.lives !== undefined) ? lastedWords(poolSeat(wg.table[0], Math.max(1, wg.from ?? 1), wg.through), episodesOf(show) || wg.through).replace(/^./, (c) => c.toUpperCase()) : glanceLead(gl, wg).line} bank={typeof wg.page.facts.bank === "number"} after={typeof wg.page.facts.bank === "number" && wg.you ? <NeverBet show={show} wg={wg} /> : null} /> : wg.waitingOn ? <WaitingLine show={show} wg={wg} /> : p.oneEp && wg.through < (wg.from ?? 0) ? <OneEpLine show={show} wg={wg} /> : p.firstVisit && !wg.over && wg.page.facts.bank == null ? <WhoIsIn show={show} wg={wg} /> : <YourLine {...p} gl={gl} wg={wg} />}
+          {p.lifeCard === "before" || p.lifeCard === "end" || wg.cap ? null : p.drafting ? <DraftLine d={p.drafting} /> : p.final ? <FinalLine gl={gl} champs={championsOf(wg, gl)} oneEp={p.oneEp ? epTitle(show.words, wg.from ?? wg.through, "short") : null} soloLine={!isAlone(wg) ? null : wg.table.some((r) => r.lives !== undefined) ? lastedWords(poolSeat(wg.table[0], Math.max(1, wg.from ?? 1), wg.through), episodesOf(show) || wg.through).replace(/^./, (c) => c.toUpperCase()) : glanceLead(gl, wg).line} bank={typeof wg.page.facts.bank === "number"} after={typeof wg.page.facts.bank === "number" && wg.you ? <NeverBet show={show} wg={wg} /> : null} /> : wg.waitingOn ? <WaitingLine show={show} wg={wg} /> : p.oneEp && wg.through < (wg.from ?? 0) ? <OneEpLine show={show} wg={wg} /> : p.firstVisit && !wg.over && wg.page.facts.bank == null ? <WhoIsIn show={show} wg={wg} /> : <YourLine {...p} gl={gl} wg={wg} />}
         </>
       )}
       {g.stageOf && <OverallLink show={show} g={g} />}
@@ -1516,6 +1543,13 @@ function TeamEntry({ show, wg, drill }: LeagueProps) {
   );
 }
 
+/** Whose was left that episode, and had a guess put in (extras.forgot): said once under everybody's, never as anything they said. */
+function GuessedFor({ people }: { people: { you: boolean; name: string }[] }) {
+  if (!people.length) return null;
+  const who = [...people].sort((a, b) => Number(b.you) - Number(a.you)).map((p) => (p.you ? "you" : firstName(p.name)));
+  return <p data-guessed-for className="pb-1 pt-2 text-detail text-muted-foreground">We guessed for {someNamed(who, undefined)}</p>;
+}
+
 /** My pick (a pool, picks, objectives): the pick right here, Pick · Stats, today's Your moves whole (the episode night's gate, a second
  *  pick, lives and mulligans, the finale's Who wins?, Reveal Ep N first), saved by "Pick Linnea" (never "Lock in": that's the strip's
  *  word for closing all your moves). */
@@ -1541,6 +1575,8 @@ function PickEntry(p: LeagueProps) {
     ? pool
       ? `${P.second ? "Pick 2 who stay" : wg.page.facts.waysOut ? `Pick who won't be ${wg.page.facts.waysOut}` : "Pick who stays"} in ${ep}`
       : `Pick ${P.each} for ${ep}`
+    : P.guessed && mine.length
+      ? `${ep} · our guess · ${mine.join(" and ")}`
     : pool && mine.length === 1
       ? `${ep} · your pick · ${mine[0]}`
       : `${ep} · your pick${P.each > 1 ? "s" : ""}`;
@@ -1548,12 +1584,12 @@ function PickEntry(p: LeagueProps) {
   // watching" over "Picks are closed for Episode 6": BACKLOG 868).
   if (!P.open && !made && !wg.revealFirst) {
     const end = show.header?.episodeCount;
-    const said = missedMove({ kind: "pick", ep, by: wg.watching === P.episode ? "watching" : "air", last: !!wg.ahead || (!!end && P.episode >= end) });
+    const said = missedMove({ kind: "pick", ep, by: wg.watching === P.episode ? "watching" : "air", last: !!wg.ahead || (!!end && P.episode >= end), guessed: !!P.guesses });
     return (
       <Panel data="pick">
         <MineHead title={said.title} lock={null} />
         {/* (What it cost, in a pool: a night without a pick is one, whatever its lives and streaks make of it.) */}
-        <p data-pick-missed className="type-small mt-1 text-pretty text-muted-foreground">{(pool ? said.line.replace(/^([^·]+?)(?= ·|$)/, "$1, so it counts as a miss") : said.line).replace(/(\S) (\d)/g, "$1 $2")}</p>
+        <p data-pick-missed className="type-small mt-1 text-pretty text-muted-foreground">{(pool && !P.guesses ? said.line.replace(/^([^·]+?)(?= ·|$)/, "$1, so it counts as a miss") : said.line).replace(/(\S) (\d)/g, "$1 $2")}</p>
         {wg.ahead && show.header?.seasonId && <AheadRow show={show} seasonId={show.header.seasonId} game={wg} />}
       </Panel>
     );
@@ -1579,6 +1615,7 @@ function PickEntry(p: LeagueProps) {
       {wg.ahead && show.header?.seasonId && <AheadRow show={show} seasonId={show.header.seasonId} game={wg} />}
       {!P.finale && !pool && <p className="mt-1 text-detail text-muted-foreground">{rule}</p>}
       {usedLine && <p data-used-line className="type-small mt-1 text-muted-foreground">{usedLine}</p>}
+      {P.guessed ? <p data-guessed className="type-small mt-1 text-muted-foreground">You hadn’t picked, so we guessed for you.</p> : P.guesses && P.open && !made && <p data-forget className="type-small mt-1 text-muted-foreground">{FORGET}</p>}
       {card && <CardStrip show={show} wg={wg} day={card} />}
       <div className="mt-2.5 empty:hidden">
         <MovesInPlace show={show} seasonId={show.header?.seasonId ?? ""} game={wg} />
@@ -1636,6 +1673,7 @@ function PoolOutCard({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
   );
 }
 
+
 /** Your season (piece 6, games-intent.md §4): one door to your sheet under the move, carrying the last episode you've seen: a lineup's
  *  points by episode as a spark and "+1 Ep 5", a pool's last pick as its face, ticked or crossed. It takes the recap row's place (Scores
  *  is a tab away) and Week by week's. */
@@ -1670,7 +1708,7 @@ function YourSeason({ show, wg, drill, news }: LeagueProps & { gl: GlanceM }) {
           </span>
           {/* The face with its name (faces always with names). */}
           <span>
-            <b className="font-bold text-foreground">{firstName(face?.name)}</b> · {epTitle(show.words, pick.episode, "short")}
+            <b className="font-bold text-foreground">{firstName(face?.name)}</b> · {guessedAt(wg, you.playerId, pick.episode) ? `our guess, ${epName(show.words, pick.episode, "short")}` : epTitle(show.words, pick.episode, "short")}
           </span>
         </span>
       ) : null}
@@ -1690,13 +1728,14 @@ function RecapLine({ show, wg, gl, news, second, onTab }: LeagueProps & { gl: Gl
   // Out of a pool before this episode (round e3p): it wasn't your night at all, never "your pick went home" and no place.
   const poolMe = gl.you ? poolOf(wg, show)?.by.get(gl.you.playerId) : null;
   const wasOut = !!poolMe && poolMe.out != null && poolMe.out < L.ep;
+  const guessed = guessedAt(wg, gl.you?.playerId, L.ep);
   const what = night
     ? // With bonus bets: a night they covered says so, and a night with no bets that they lapsed.
       `${night.staked ? (night.net === 0 && night.covered > 0 ? `bonus bets covered ${whole(night.covered)}` : signed(night.net)) : night.lapsed > 0 ? "no bets, bonus bets lapsed" : "no bets"} · bank ${whole(night.after)}`
     : gl.design.last === "result"
       ? `${({ W: "beat", L: "lost to", T: "tied" } as Record<string, string>)[L.words] ?? L.words} ${L.vs ?? ""}${L.score ? `, ${L.score}` : ""}`
       : gl.design.last === "night"
-        ? L.words === "No pick" ? "no pick" : L.words === "Out" ? (gl.design.goal === "alive" ? "out of lives" : "out") : `your pick ${L.words.toLowerCase()}`
+        ? L.words === "No pick" ? "no pick" : L.words === "Out" ? (gl.design.goal === "alive" ? "out of lives" : "out") : `${guessed ? "our guess" : "your pick"} ${L.words.toLowerCase()}`
         : gl.design.last === "lives"
           ? L.words
           : `${L.words}${L.unit ? ` ${L.unit === "pts" || L.unit === "pt" ? (/^[+−-]?1$/.test(L.words) ? "point" : "points") : L.unit}` : ""}`;
@@ -1711,7 +1750,7 @@ function RecapLine({ show, wg, gl, news, second, onTab }: LeagueProps & { gl: Gl
           {where}
         </b>
         <small className="text-detail text-muted-foreground">
-          Everyone&apos;s {whose} for {epName(show.words, L.ep, "short")}
+          {guessed && gl.design.last !== "night" ? `${WE_GUESSED} · everyone’s ${whose}` : <>Everyone&apos;s {whose} for {epName(show.words, L.ep, "short")}</>}
         </small>
       </span>
       <ChevronRight className="size-5 flex-none" aria-hidden />
@@ -1849,7 +1888,8 @@ function BoxBody({ wg, gl, drill, ep, show, compact = false }: PlaysProps) {
   const order = [...rows].sort((a, b) => Number(b.played) - Number(a.played) || b.total - a.total);
   const castOf = (id: string) => wg.cast.find((c) => c.id === id);
   // The one start the episode's line names ("Only you started Jenna"), so your why doesn't say it twice.
-  const awards = awardsOf(wg, rows);
+  // (Never of a guess put in for somebody: nobody picked it.)
+  const awards = awardsOf(wg, rows.filter((r) => !guessedAt(wg, r.person.playerId, ep)));
   const lonely = awards.find((a) => a.tag === "Only one" && a.text.startsWith("Only you "));
   const lone = lonely ? (rows.find((x) => x.person.you)?.plays.find((y) => lonely.text.includes(` ${firstName(castOf(y.id)?.name)} `))?.id ?? null) : null;
   const places: number[] = [];
@@ -1902,7 +1942,10 @@ function BoxBody({ wg, gl, drill, ep, show, compact = false }: PlaysProps) {
               {/* Names stay whole ("Sharonda", never "SHARO…"): short of room (a long one, 320 px, big text), the plays drop under; the faces lay
                   over the names at 320. */}
               <span className="col-[3/5] flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
-                <b className="text-row">{you ? "You" : r.person.first}</b>
+                <span className="min-w-0">
+                  <b className="block text-row">{you ? "You" : r.person.first}</b>
+                  {guessedAt(wg, r.person.playerId, ep) && <small data-guessed className="block text-detail text-muted-foreground">our guess</small>}
+                </span>
                 {plays}
               </span>
               <b className={`type-num text-right text-num ${r.total < 0 ? "text-muted-foreground" : r.total === 0 ? "text-muted-foreground" : ""}`}>{r.played ? signed(r.total) : ""}</b>
@@ -1926,7 +1969,7 @@ function BoxBody({ wg, gl, drill, ep, show, compact = false }: PlaysProps) {
                         {x.times ? ` (×${num(x.times)})` : ""}
                       </b>{" "}
                       {x.why.join(", ")}
-                      {x.pts > 0 && lone !== x.id && rows.every((o) => o === r || !o.plays.some((y) => y.id === x.id)) ? " · only you" : ""}
+                      {x.pts > 0 && lone !== x.id && !guessedAt(wg, r.person.playerId, ep) && rows.every((o) => o === r || !o.plays.some((y) => y.id === x.id)) ? " · only you" : ""}
                     </p>
                   ))}
                   {/* "Ori +2 on your bench": the cold read asked whether "Bench · Ori +2" counted. */}
@@ -2111,6 +2154,7 @@ function PickedBody({ show, wg, gl, drill, ep, compact = false }: PlaysProps) {
           </div>
         );
       })}
+      <GuessedFor people={wg.table.filter((r) => r.picks.some((k) => k.episode === ep && k.guessed))} />
       {none.length > 0 && groups.length > 0 && <p className="mt-2.5 text-detail text-muted-foreground">No pick for it: {none.map((q) => (q.you ? "you" : q.first)).join(", ")}</p>}
       {wg.plays.next && !compact && (
         <p className="mt-2.5 text-detail text-muted-foreground">
@@ -2175,6 +2219,9 @@ function SaidBody({ show, wg, gl, drill, ep }: PlaysProps) {
   const rest = parlay ? closed.filter((x) => !parlay.of.includes(x.id)) : closed;
   // Whoever answered none of them (they joined after the lock) is said once at the foot, not under every question.
   const plain = rest.filter((x) => !x.people.some((pp) => stakeOf(pp.answer) != null));
+  // And whoever we guessed for on every one of them: once at the foot too.
+  const allGuessed = rest.length > 1 ? gl.field.filter((f) => rest.every((x) => x.people.some((pp) => pp.playerId === f.playerId && pp.guessed))) : [];
+  const guessedHere = (x: (typeof rest)[number]) => <GuessedFor people={x.people.filter((p) => p.guessed && !allGuessed.some((f) => f.playerId === p.playerId))} />;
   const silent = plain.length > 1 ? gl.field.filter((f) => !plain.some((x) => x.people.some((pp) => pp.playerId === f.playerId))) : [];
   return (
     <>
@@ -2199,10 +2246,7 @@ function SaidBody({ show, wg, gl, drill, ep }: PlaysProps) {
         const many = (x.pick ?? 1) > 1 || !!x.each || x.people.some((pp) => typeof answerOf(pp.answer) === "object");
         const trio = many && !x.each && (x.answer === "person" || x.answer === "group");
         // The right answer, even when nobody said it ("nobody"), first.
-        const answerIds = (() => {
-          const r = (x.verdict as { right?: unknown } | null)?.right;
-          return Array.isArray(r) ? r.filter((y): y is string => typeof y === "string") : typeof r === "string" ? [r] : [];
-        })();
+        const answerIds = rightIds(x, x.verdict);
         if (!many) for (const id of answerIds) if (!groups.has(id)) list.unshift({ key: id, said: id, right: true, people: [] });
         // Lane 5, C32: a ranking, where each put the boot: a row a person, a 1-to-N scale with a dot at the boot's place, the points.
         if (x.answer === "confidence" && answerIds.length) {
@@ -2244,6 +2288,7 @@ function SaidBody({ show, wg, gl, drill, ep }: PlaysProps) {
                   );
                 })}
               <small className="type-small mt-1 block text-muted-foreground">Surest on the left · tap someone for their order</small>
+              {guessedHere(x)}
             </div>
           );
         }
@@ -2256,7 +2301,9 @@ function SaidBody({ show, wg, gl, drill, ep }: PlaysProps) {
         const home = /goes home|voted out|leaves/i.test(x.ask);
         const said = new Set(x.people.map((pp) => pp.playerId));
         const none = gl.field.filter((f) => !said.has(f.playerId) && !silent.includes(f));
-        const callers = someNamed([...right].sort((a, b) => Number(b.you) - Number(a.you)).map((pp) => (pp.you ? "You" : firstName(pp.name))), x.people.length, "Everyone");
+        // Nobody called what we guessed for them: the credit's for who answered.
+        const calledIt = right.filter((pp) => !pp.guessed);
+        const callers = someNamed([...calledIt].sort((a, b) => Number(b.you) - Number(a.you)).map((pp) => (pp.you ? "You" : firstName(pp.name))), x.people.length, "Everyone");
         const went = andWords(answerIds.map((id) => firstName(nameOf(id))));
         // Still to settle (as far as you've seen) or off: nobody has been right or wrong yet, so it says what it waits for.
         // Lane 5, C8: one line a verdict (an only-right question's one, a tie said once); a plain call keeps "called it".
@@ -2265,8 +2312,8 @@ function SaidBody({ show, wg, gl, drill, ep }: PlaysProps) {
             ? verdictWords(x, d, faces)
             : x.share === "only" || (x.settle as { tie?: string } | null)?.tie === "all"
               ? verdictLine(x, d, faces)
-              : right.length
-                ? `${callers} called it${home && answerIds.length ? `: ${went} went home` : ""}${right[0].earned ? ` · +${right[0].earned}` : ""}`
+              : calledIt.length
+                ? `${callers} called it${home && answerIds.length ? `: ${went} went home` : ""}${calledIt[0].earned ? ` · +${calledIt[0].earned}` : ""}`
                 : !answerIds.length
                   ? "Nobody saw it coming"
                   : x.answer === "person" || x.answer === "group"
@@ -2325,7 +2372,7 @@ function SaidBody({ show, wg, gl, drill, ep }: PlaysProps) {
                 {vsBot}
               </p>
             )}
-            <Awards list={[{ tag: x.ask, tone: state !== "known" ? "" : right.length ? "good" : "bad", text: story }]} />
+            <Awards list={[{ tag: x.ask, tone: state !== "known" ? "" : calledIt.length ? "good" : "bad", text: story }]} />
             {tally && tally.length > 0 && (
               <div data-said-tally className="mb-1 mt-1">
                 <b className="type-label text-muted-foreground">The couch said</b>
@@ -2399,6 +2446,7 @@ function SaidBody({ show, wg, gl, drill, ep }: PlaysProps) {
                 </div>
               );
             })}
+            {guessedHere(x)}
             {none.length > 0 && (
               <p data-said-none className="pb-2 pt-1 text-detail text-muted-foreground">
                 No answer: {none.map((f) => (f.you ? "you" : f.first)).join(", ")}
@@ -2420,6 +2468,7 @@ function SaidBody({ show, wg, gl, drill, ep }: PlaysProps) {
           </div>
         );
       })}
+      <GuessedFor people={allGuessed} />
       {silent.length > 0 && (
         <p data-said-silent className="pb-2 pt-1 text-detail text-muted-foreground">
           Answered none: {silent.map((f) => (f.you ? "you" : f.first)).join(", ")}
@@ -2716,8 +2765,8 @@ function CouchTab({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
     {nights.length > 0 && <section data-results="couch" className="rounded-[4px] bg-card px-3.5 py-1">
       <ol className="[&>li:first-child]:border-t-0">
         {nights.map((n) => {
-          const right = n.answers.filter((a) => a.right).map((a) => who(a.seat)).sort((a, b) => Number(b === "you") - Number(a === "you"));
-          const word = !n.answers.length ? "Nobody went home" : n.saved ? `Saved by ${someNamed(right, n.answers.length)}` : "Lost a life";
+          const right = n.answers.filter((a) => a.right && !a.guessed).map((a) => who(a.seat)).sort((a, b) => Number(b === "you") - Number(a === "you"));
+          const word = !n.answers.length ? "Nobody went home" : n.saved ? `Saved by ${right.length ? someNamed(right, n.answers.length) : "a lucky guess"}` : "Lost a life";
           return (
             <li key={n.episode} data-couch-night={n.episode} className="border-t border-border py-2.5">
               <div className="flex items-baseline justify-between gap-2">
@@ -2749,6 +2798,7 @@ function CouchTab({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
                   })}
                 </ul>
               )}
+              <GuessedFor people={n.answers.filter((a) => a.guessed).map((a) => ({ you: !!seat(a.seat)?.you, name: seat(a.seat)?.name ?? "Someone" }))} />
             </li>
           );
         })}
@@ -3125,7 +3175,7 @@ function YourPicks({ show, wg, gl, drill }: { show: ShowData; wg: GameView; gl: 
           // home, else your first pick; the other small on its corner. Who went home is greyed; the badge is what the night cost you.
           const first = x.picks.find((p) => p.ok === false) ?? x.picks.find((p) => !p.second) ?? null;
           const second = x.picks.find((p) => p !== first) ?? null;
-          const label = `${ep(x.episode)} · ${x.picks.length ? x.picks.map((p) => `${name(p.id)}${p.pts != null ? ` ${signed(p.pts)}` : p.ok === true ? " stayed" : p.ok === false ? " went home" : ""}`).join(", ") : "no pick"}${x.forgiven ? " · mulligan used" : ""}${x.cost && wg.page.facts.lives ? " · lost a life" : ""}${x.points != null ? ` · ${signed(x.points)}` : ""}`;
+          const label = `${ep(x.episode)} · ${x.picks.length ? x.picks.map((p) => `${name(p.id)}${p.pts != null ? ` ${signed(p.pts)}` : p.ok === true ? " stayed" : p.ok === false ? " went home" : ""}`).join(", ") : "no pick"}${guessedAt(wg, you.playerId, x.episode) ? ", our guess" : ""}${x.forgiven ? " · mulligan used" : ""}${x.cost && wg.page.facts.lives ? " · lost a life" : ""}${x.points != null ? ` · ${signed(x.points)}` : ""}`;
           return (
             <button key={x.episode} type="button" data-night={x.episode} aria-label={label} title={label} disabled={!first} onClick={() => first && drill.open({ kind: "cast", id: first.id, episode: x.episode })} className="nd-press flex min-h-11 min-w-0 flex-col items-center gap-1 rounded-[3px] disabled:opacity-100">
               <span className="type-caption text-muted-foreground">{x.episode}</span>
@@ -3150,6 +3200,7 @@ function YourPicks({ show, wg, gl, drill }: { show: ShowData; wg: GameView; gl: 
               <span className={`max-w-full text-center text-badge ${x.picks.length ? "text-foreground" : "text-muted-foreground"}`}>
                 {!x.picks.length ? "No pick" : pts ? (x.points != null ? signed(x.points) : "") : <FitName px={11}>{name(first!.id)}</FitName>}
               </span>
+              {guessedAt(wg, you.playerId, x.episode) && <span className="-mt-1 text-detail font-normal normal-case not-italic tracking-normal text-muted-foreground">guess</span>}
               {/* A doubled night says so under its points, which are already doubled ("+6 ×2" read as 12: the check). */}
               {pts && x.times === 2 && x.picks.length > 0 && <span className="-mt-1 text-detail font-normal normal-case not-italic tracking-normal text-muted-foreground">doubled</span>}
             </button>

@@ -9,6 +9,7 @@ import { stampSecretRoles } from "./secret-roles";
 import { stampTwists } from "./twists";
 import { stampHostCards } from "./host-cards";
 import { runBots } from "./bots";
+import { keepGuesses } from "./guesses";
 import Bots from "@/lib/game/bot-logic.js";
 import { syncWaivers } from "./waivers";
 import { justProcessed, justSettled, sendProcessed, sendSettled, settledSoFar, snapshot as waiverSnapshot } from "./waiver-pushes";
@@ -158,6 +159,8 @@ export async function withLeagueLock(
     const sharedBefore = settleStageDraft(state);
     const before = change ? structuredClone(state) : null;
     await mutatorFn(state, client);
+    // Somebody left an episode that has closed: the guess a game puts in for them (guesses.ts), before anything reads who's still in.
+    await keepGuesses(client, leagueId, state);
     // A bounty (step A14 part 3, vote-records.ts): an episode whose results the mutation just applied gets its record of who voted for
     // whom now, so the waiver clock after it (an order by the standings) and the rest of the write read its bounty.
     await stampVoteRecords(client, state);

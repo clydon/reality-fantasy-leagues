@@ -12,6 +12,8 @@ import { toast } from "../../ui/toast";
 import type { ShowData } from "../use-show";
 import { WhoCameIn } from "./came-in";
 import { Compare } from "./compare";
+import { whoOf } from "../cap/parts";
+import { CapPick } from "../cap/pick";
 import { closePick, openPick, usePickAsk, type PickAsk } from "./open";
 import { CompareDoor, DoneBtn, PickBody, PickFoot, PickTitle, WhoGoes } from "./pick-someone";
 import { freeFor, INSTEAD, placeFor, placesAsked, placesIn, placesLeft, placesWaiting, settle, tap, tapOn, tapsHeard, tapsVersion, turnKey, whenOf, withTaps } from "./turn";
@@ -119,8 +121,33 @@ const SwapsFoot = ({ n, until }: { n: number; until: string }) => (
   </p>
 );
 
-/** Your own: the turn that comes with the season's waivers. Nothing till it's read, or with nothing open. */
-export function OwnPick({ show, seasonId, leagueId, ask, bar, open = true, onClose }: { show: ShowData; seasonId: string; leagueId: string; ask?: PickAsk; bar?: ReactNode; open?: boolean; onClose: (left: number, made: boolean) => void }) {
+interface Own {
+  show: ShowData;
+  seasonId: string;
+  leagueId: string;
+  ask?: PickAsk;
+  bar?: ReactNode;
+  open?: boolean;
+  onClose: (left: number, made: boolean) => void;
+}
+/** Your own, whichever way the game has it: three people for so much, or whoever's free. */
+export function OwnPick(p: Own) {
+  const game = p.show.play?.find((g) => g.leagueId === p.leagueId);
+  return game?.cap ? <OwnCap {...p} /> : <OwnFree {...p} />;
+}
+
+/** Three for $100: the turn's on the game itself. None (it's started, or the next one's come out while this was up), and it's shut. */
+function OwnCap({ show, seasonId, leagueId, ask, bar, open = true, onClose }: Own) {
+  const g = show.play!.find((x) => x.leagueId === leagueId)!, turn = g.cap!.turn;
+  const shut = useRef(onClose), none = open && !turn;
+  useEffect(() => void (shut.current = onClose));
+  useEffect(() => void (none && shut.current(0, false)), [none]);
+  if (!turn) return null;
+  return <CapPick key={turn.after} show={show} seasonId={seasonId} g={g} turn={turn} who={whoOf(g)} swap={typeof ask?.swap === "string" ? ask.swap : undefined} bar={bar} open={open} onClose={onClose} />;
+}
+
+/** The turn that comes with the season's waivers. Nothing till it's read, or with nothing open. */
+function OwnFree({ show, seasonId, leagueId, ask, bar, open = true, onClose }: Own) {
   const wv = useSeasonWaivers(seasonId, show.couch?.id ?? null, true);
   const week = wv.data?.games.find((g) => g.leagueId === leagueId);
   // Read, and there's nothing to choose (a friend picked for them a moment ago): never a sheet that's open and can't be seen.
@@ -138,6 +165,7 @@ export function OwnPick({ show, seasonId, leagueId, ask, bar, open = true, onClo
 function FriendPick({ show, seasonId, ask, open }: { show: ShowData; seasonId: string; ask: PickAsk; open: boolean }) {
   const r = useReplacements(seasonId, show.couch?.id ?? null, ask.leagueId, ask.player!, open);
   const game = show.play?.find((g) => g.leagueId === ask.leagueId);
+  if (game?.cap) return r.data?.cap ? <CapPick key={r.data.cap.after} show={show} seasonId={seasonId} g={game} turn={r.data.cap} who={whoOf(game)} player={ask.player} name={ask.name} open={open} onClose={closePick} /> : null;
   if (!r.data?.turn?.open) return null;
   return <PickSheet show={show} seasonId={seasonId} base={r.data.turn} read={r.dataUpdatedAt} leagueId={ask.leagueId} game={game?.name ?? ""} ask={ask} open={open} onClose={closePick} />;
 }

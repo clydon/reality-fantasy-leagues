@@ -250,7 +250,7 @@ export interface NowM {
   locks: string | null;
 }
 
-export type TabKey = "mine" | "scores" | "matchup" | "picks" | "answers" | "couch" | "standings" | "castaways" | "board";
+export type TabKey = "mine" | "scores" | "matchup" | "picks" | "answers" | "couch" | "standings" | "castaways" | "prices" | "board";
 export interface TabM {
   key: TabKey;
   label: string;
@@ -891,3 +891,7 @@ export function boardState(gl: GlanceM, ep: (n: number) => string = (n) => `Ep $
   if (n.opponent) return { words: `vs ${n.opponent} in ${ep(n.ep)}`, due: false };
   return { words: n.title || gl.kind, due: false };
 }
+
+/** A seat's pick for an episode was left, and it's the guess put in for them (extras.forgot). */
+export const guessedAt = (wg: GameView, playerId: string | null | undefined, ep: number): boolean =>
+  !!playerId && !!wg.plays.rows[playerId]?.find((x) => x.episode === ep)?.guessed;

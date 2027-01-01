@@ -944,6 +944,8 @@ const JOINS = ['open', 'ask', 'locked'];
 //                 It was (A7) a game of questions' late lock: { hours: 12 | 24 | 48 | 72 }, or null. Someone who hasn't seen an
 //                 episode can still answer its questions after it starts, until they've seen it, up to that many hours past
 //                 its air time; everyone else's answers stay hidden from them until then
+//   forgot        what goes in for somebody who leaves an episode: 'guess', drawn once it's closed for them by how likely each is from what they'd seen by then (bot-logic.js guesses),
+//                 never for a question with a stake on it. Left out (or null): nothing, as every game before 2027
 //   seats         (A10 part 4b) a team two people share: { people: 2 to MAX_SEAT_PEOPLE }, how many accounts can hold one seat
 //                 (a second joins by an invite to that seat, while it has room). Left out (or null): one a seat, as every game
 //                 today; fullSpec leaves it out then, so no stored spec changes. Not beside Weekly Calls or Weekly Bingo, or a
@@ -1417,6 +1419,16 @@ function handicapParts(s) {
 }
 /** How many accounts can hold one of a whole spec's seats (extras.seats): 1 unless it shares them. */
 const seatPeople = (s) => (isObj(s) && isObj(s.extras) && isObj(s.extras.seats) && isInt(s.extras.seats.people, 2) ? s.extras.seats.people : 1);
+
+/** What's put in for somebody who leaves an episode (extras.forgot). */
+const FORGOT = ['guess'];
+/** The questions a guess can be put in for when somebody leaves one: each episode's own, answered with somebody, a team, an order of them, a yes or no or a choice. Never one with a stake
+ *  on it (nobody's points are ever bet for them), one of somebody's own numbers, or one that reads the night's games. */
+const guessable = (q) => isObj(q) && (q.asked === undefined || q.asked === 'each') && (q.closes === undefined || q.closes === 'start') && !q.each && !q.card && q.wager === undefined && !q.shrink && ['person', 'group', 'confidence', 'order', 'yesNo', 'choice'].includes(q.answer);
+/** Whether a game can guess for whoever forgets: a pick an episode, or a question one can be put in for. */
+const guessFits = (s) => isObj(s) && ((isObj(s.get) && s.get.by === 'pick') || (isObj(s.score) && s.score.by === 'answers' && Array.isArray(s.ask) && s.ask.some(guessable)));
+/** Whether a whole spec guesses for whoever forgets. */
+const guesses = (s) => isObj(s) && isObj(s.extras) && s.extras.forgot === 'guess' && guessFits(s);
 
 const extrasOf = (o) => ({ waivers: null, bets: null, calls: false, draft: null, join: null, hideStarters: false, lockedDown: false, lateLock: null, ...o });
 
@@ -2169,6 +2181,8 @@ function fullSpec(spec) {
   for (const k of Object.keys(dflt)) s.extras[k] = e[k] !== undefined ? e[k] : clone(dflt[k]);
   for (const k of Object.keys(e)) if (!(k in s.extras)) s.extras[k] = e[k];
   // A10 part 4b: a shared seat says what it leaves out as the default (SEATS); null is one a seat, said by leaving it out.
+  // (Nor does one say it where there's nothing a guess can go in for: every question staked, or a draft.)
+  if (s.extras.forgot === null || (FORGOT.includes(s.extras.forgot) && !guessFits(s))) delete s.extras.forgot;
   if (s.extras.seats === null) delete s.extras.seats;
   else if (isObj(s.extras.seats)) for (const [k, v] of Object.entries(SEATS)) if (s.extras.seats[k] === undefined) s.extras.seats[k] = v;
   return s;
@@ -3091,6 +3105,7 @@ function specProblems(spec, ctx, opts) {
       if (!(isObj(e.lateLock) && LATE_HOURS.includes(e.lateLock.hours))) add('extras.lateLock', `A late lock is { hours: ${LATE_HOURS.join(', ')} }, or null`);
       else if (!(score.by === 'answers' && !callsAsk(s.ask))) add('extras.lateLock', "A late lock is a game of questions' (a draft's moves lock as each episode starts; Weekly Calls' calls are Call it's)");
     }
+    if (e.forgot !== undefined && !FORGOT.includes(e.forgot)) add('extras.forgot', "What's put in for somebody who forgets: guess, or left out for nothing");
     // A10 part 4b: a team two people share. A call and a bingo card are each person's own (Call it's calls, made once for every
     // game that counts them; a card dealt to a person), so a seat in those games has nothing to share.
     if (e.seats !== undefined) {
@@ -3526,7 +3541,7 @@ const KEYS = {
   playoffs: ['teams', 'from'],
   cut: ['at', 'out', 'tie', 'quiet'],
   cutAt: CUT_AT,
-  extras: ['waivers', 'bets', 'calls', 'draft', 'join', 'hideStarters', 'lockedDown', 'lateLock', 'seats'],
+  extras: ['waivers', 'bets', 'calls', 'draft', 'join', 'hideStarters', 'lockedDown', 'lateLock', 'seats', 'forgot'],
   lateLock: ['hours'],
   seats: ['people'],
   waivers: ['feel', 'replace', 'short', 'windows', 'order', 'hours', 'freeAgency', 'autoFill', 'from', 'own', 'daily'],
@@ -5428,7 +5443,7 @@ module.exports = {
   RANKS, MAX_ORDER, MAX_WITHIN, MAX_CHIPS, MAX_PAIRS, WAGERS, WAGER_TOTAL, ODDS, oddsTimes, MAX_SPLIT, SPLIT_LEAST, SPLIT_STEP, splitBet, MAX_BANK, BANK, MAX_BONUS, BONUS_LINE, bankOf, drawsOnBank, isTicket, ticketOf, MAX_TICKET_LEGS, MAX_PAYS, TICKET, SHARES, SHRINK_PER, LEGS, MAX_LEGS, MAX_TIMES, MAX_WHEN, WHEN, MAX_JOINED, JOINED, multipliersOf, MAX_BOUNTY, BOUNTY, bountyOf, MAX_ROLE_SEATS, MAX_ROLE_POINTS, MAX_ROLE_NAME, ROLES, rolesOf, MAX_TWISTS, MAX_TWIST_NAME, MAX_TWIST_HOURS, TWIST, twistOf, PRESETS, PRESET_TYPES, TYPE_PRESETS, PRESET_LABELS, NO_WAIVERS, DRAFT_ROOM,
   MAX_GROUP_SLOTS, GROUP_SLOTS, MAX_IR, covers, poolFilter, needsPeople, poolCount, inFilter, MAX_LIVES, MAX_COOP_LIVES, MAX_BUYBACKS, MAX_MULLIGANS, MAX_BUYBACK_COST, BUYBACK, SECOND_PICK, NEVER, poolParts, poolWays,
   DRAFT_ACROSS, DRAW_OWN, spreadBounds, needsProblems, slotsProblems, MAX_BUDGET, BUDGET, CAP, AUCTION, MAX_BIDS, ceilingFor, budgetParts, PAID_EACH, paidOf, paidWaivers, TRADE, MARKET_LEFT,
-  marketWaivers, marketOf, waiverOwnOf, waiverMoves, KEEP, keepParts, SEATS, MAX_SEAT_PEOPLE, seatPeople, teamsOf,
+  marketWaivers, marketOf, waiverOwnOf, waiverMoves, KEEP, keepParts, SEATS, MAX_SEAT_PEOPLE, seatPeople, FORGOT, guessable, guessFits, guesses, teamsOf,
   MAX_RACE, MAX_CUTS, MAX_CUT_OUT, CUT, CUT_AT, knockoutParts, DRAFT_END, POOL_END, ANSWERS_END, COOP, answerParts, livesQuestion, questionsGame, isPool, poolByPoints, lastedQuestion,
   MATCHUPS, MATCHUP_KEYS, NEW_TIE, newTies, MAX_PLAYOFF_TEAMS, playoffRounds, matchupParts, TEAMS, MAX_PLAYER_TEAMS, MAX_TEAM_NAME, teamParts,
   MAX_CATEGORIES, CATEGORY_RANKS, categoriesOf, categoryParts,

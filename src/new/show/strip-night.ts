@@ -117,6 +117,8 @@ export interface NightGroup {
   left?: string;
   /** The lineup's starters, or the pick. */
   faces: NightFace[];
+  /** A pick you'd left: it's the app's guess (extras.forgot), and it's said beside the name. */
+  guessed?: boolean;
   /** Places still empty: a lineup's open slots, a pick not made. */
   open: number;
   /** Something of yours here is due (the home's moves list it). */
@@ -150,7 +152,7 @@ export function nightGroups(show: ShowData, n: number, due: Set<string>, replace
     const P = g.pick;
     if (P && P.episode === n) {
       const picks = P.picks.length ? P.picks : P.pick ? [P.pick] : [];
-      out.push({ ...base, key: `pick-${g.leagueId}`, tab: "pool", kind: "pick", faces: picks.map(face), open: P.open ? Math.max(0, (P.each ?? 1) - picks.length) : 0, locked: !P.open });
+      out.push({ ...base, key: `pick-${g.leagueId}`, tab: "pool", kind: "pick", faces: picks.map(face), ...(P.guessed ? { guessed: true } : {}), open: P.open ? Math.max(0, (P.each ?? 1) - picks.length) : 0, locked: !P.open });
     }
   }
   for (const r of replace) {
@@ -206,7 +208,7 @@ export function nightLabel(tag: string, sentence: string, groups: NightGroup[], 
     if (g.kind === "ask") return `${g.name}: ${g.note}`;
     if (g.kind === "replace") return `${g.name}: ${g.left ?? "someone"} left, a replacement to pick`;
     const gaps = g.open ? `${g.open} ${g.kind === "lineup" ? (g.open === 1 ? "open slot" : "open slots") : "pick to make"}` : "";
-    return `${g.name}${g.locked ? " (locked)" : ""}: ${[who.length ? names(who) : "", gaps].filter(Boolean).join(", ") || "nothing yet"}`;
+    return `${g.name}${g.locked ? " (locked)" : ""}: ${[who.length ? `${names(who)}${g.guessed ? ", our guess" : ""}` : "", gaps].filter(Boolean).join(", ") || "nothing yet"}`;
   });
   return [tag, sentence, line, ...parts].filter(Boolean).join(". ") + ".";
 }

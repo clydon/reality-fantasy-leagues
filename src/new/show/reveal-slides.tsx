@@ -6,6 +6,7 @@ import { Heart, ListOrdered, Ticket } from "lucide-react";
 import { Hearts } from "../ui/hearts";
 import { FitLine, FitName } from "../ui/fit-line";
 import type { RevealSlide } from "@/lib/game/episode-view";
+import { WE_GUESSED } from "@/lib/game/due-words.js";
 import { cutLineAt } from "@/lib/game/cut-stand";
 import type { GameView } from "@/lib/game/game-view";
 import { amountOf, leadOf, lastWeekWords, leadWords, ordinal, placeWords, togetherWords, weeksRevealWords } from "@/lib/game/modules";
@@ -367,6 +368,7 @@ function Yours({ l, passes, moved = [] }: { l: NonNullable<RevealSlide["lineup"]
   const most = tight ? 1 : l.starters.length > 3 ? 3 : 6;
   return (
     <ul data-reveal-yours="rows" className="mt-5 grid gap-3 px-2.5">
+      {l.guessed && <li className="type-small text-muted-foreground">{WE_GUESSED}</li>}
       {people.length > 0 && <AlsoHead>{verb}</AlsoHead>}
       {l.starters.map((x) => (
         <NightRow key={x.name} data="yours" tile={<Tile photo={x.photo} name={x.name} out={x.out} captain={x.captain} />} name={x.name} tag={x.tag} also={{ people: x.also ?? [], colour: look.colour }} verb={`${verb} by`} amount={signed(x.points)} tone={toneOf(x.points)}>
@@ -481,6 +483,7 @@ function CoopPeople({ list, ask }: { list: NonNullable<NonNullable<NonNullable<R
               <b className={`block truncate text-row font-semibold ${x.you ? "" : "text-muted-foreground"}`}>{x.you ? "You" : first(x.name)}</b>
               <small className="type-small block leading-tight text-muted-foreground">
                 <FitName px={13}>{x.said}</FitName>
+                {x.guessed && <span className="block text-detail">our guess</span>}
               </small>
             </span>
             <span className="sr-only">{x.right ? "Right" : "Wrong"}</span>
@@ -494,8 +497,11 @@ function CoopPeople({ list, ask }: { list: NonNullable<NonNullable<NonNullable<R
       {list.map((x, i) => (
         <li key={x.id} className={`flex items-center gap-2.5 rounded-[3px] px-2.5 py-1.5 ${x.you ? "bg-secondary" : ""}`}>
           <Avatar id={x.id} name={x.name} size={24} colour={look.colour(x.id)} />
-          <b className="min-w-0 flex-1 text-row font-semibold">{x.you ? "You" : first(x.name)}</b>
-          <small className="type-small text-muted-foreground">{x.said}</small>
+          <span className="flex-none">
+            <b className="block text-row font-semibold">{x.you ? "You" : first(x.name)}</b>
+            {x.guessed && <small className="type-small block whitespace-nowrap leading-tight text-muted-foreground">our guess</small>}
+          </span>
+          <small className="type-small min-w-0 flex-1 text-right leading-tight text-muted-foreground">{x.said}</small>
           <Tile {...saidTile(x)} mark={x.right ? "right" : "wrong"} at={i} />
           <span className="sr-only">{x.right ? "Right" : "Wrong"}</span>
         </li>

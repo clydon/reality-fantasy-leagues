@@ -37,6 +37,7 @@ import type { BotLevel, PoolInfo, SoloSeason } from "@/lib/server/solo";
 import type { ChangeLine } from "@/lib/server/league-changes";
 import type { PreviewLine } from "@/lib/game/results-changes";
 import type { WaiverWeek } from "@/lib/game/waiver-view";
+import type { CapTurn } from "@/lib/game/cap-view";
 import type { Replacements } from "@/lib/server/replace";
 import type { GameSettings, ScoringRules, WaiverAdminGame, WaiverAction } from "@/lib/server/backstage-games";
 import type { GameBoard } from "@/lib/server/game-board";
@@ -1677,6 +1678,27 @@ export const replace = {
   /** One move put back, by whoever runs the game. */
   undo: (leagueId: string, id: string) => send(`/api/leagues/${leagueId}/replace`, "POST", { undo: id }),
 };
+
+/** A team where what you paid is what they cost (src/lib/server/cap.ts): one thing done, there and then. What comes back is the turn as it then is, every sum the server's, and
+ *  it's put where the page reads it: yours on the game, a friend's (`player`) on their own. Everything else that says anything of the game is read again by useAfterReplace. */
+export function useCapTap(seasonId: string, couchId: string | null, leagueId: string, player: string | null = null) {
+  const client = useQueryClient();
+  return useCallback(
+    async (move: CapMove, after: number): Promise<CapTurn> => {
+      const keys = player ? [["new-design", "replacements", seasonId, couchId, leagueId, player]] : [["new-design", "games", seasonId, couchId], ["new-design", "game", seasonId, couchId, leagueId]];
+      // (One asked for before this, and answered after it, would put back who they had.)
+      await Promise.all(keys.map((queryKey) => client.cancelQueries({ queryKey })));
+      const { turn } = await post<{ turn: CapTurn }>(`/api/leagues/${leagueId}/cap`, { ...move, after, ...(player ? { playerId: player } : {}) });
+      if (player) client.setQueryData<Replacements>(keys[0], (d) => d && { ...d, cap: turn });
+      else
+        for (const queryKey of keys)
+          client.setQueryData<{ games: GameView[] }>(queryKey, (d) => d && { ...d, games: d.games.map((g) => (g.leagueId === leagueId && g.cap ? { ...g, cap: { ...g.cap, turn, next: turn.team.length ? { n: turn.from, team: turn.team.map((h) => ({ id: h.id, cost: h.cost })) } : null } } : g)) });
+      return turn;
+    },
+    [client, seasonId, couchId, leagueId, player]
+  );
+}
+export type CapMove = { buy: string } | { out: string } | { fill: true } | { back: number };
 
 /** After somebody's replaced: your turn, the game (whoever came in plays where the other one did), Home's moves and the list read again. */
 export function useAfterReplace() {

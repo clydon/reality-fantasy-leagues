@@ -31,6 +31,7 @@ import { isBallot } from "./ballot/open";
 import { isStory, openStory } from "./story/open";
 import { someNamed } from "@/lib/game/people-named";
 import { useSay } from "./say";
+import { FORGET, WE_GUESSED } from "@/lib/game/due-words.js";
 
 // A game's questions (docs/PLAN-start-a-game-gpt.md step A4 part 2; the server's answers.ts): a Prediction Sheet's, or a draft's
 // finale predictions, opened from anywhere signed in with openSheet. One sheet, as Call it's (calls.tsx):
@@ -704,7 +705,7 @@ function HowItWent({ q, d, cast }: { q: QuestionView; d: GameQuestions; cast: Ma
       </p>
       <p data-question-mine={me ? (me.right === null ? "waiting" : me.right ? "right" : "wrong") : "none"} className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
         {me?.right === true ? <Check className="size-4 text-good" strokeWidth={3} aria-hidden /> : me?.right === false ? <X className="size-4 text-muted-foreground" strokeWidth={3} aria-hidden /> : null}
-        {me ? `You said ${answerWords(q, me.answer, cast)}${me.right ? ` · +${me.earned}` : ""}` : "No answer from you"}
+        {me ? `${me.guessed ? "We guessed" : "You said"} ${answerWords(q, me.answer, cast)}${me.guessed ? " for you" : ""}${me.right ? ` · +${me.earned}` : ""}` : "No answer from you"}
       </p>
       {others.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-x-3 gap-y-2" data-question-people>
@@ -713,6 +714,7 @@ function HowItWent({ q, d, cast }: { q: QuestionView; d: GameQuestions; cast: Ma
               {p.userId ? <Avatar id={p.userId} name={p.name} size={24} /> : null}
               <span className="text-muted-foreground">{p.name}</span>
               <b className="font-semibold">{answerWords(q, p.answer, cast)}</b>
+              {p.guessed && <span className="text-muted-foreground">our guess</span>}
               {p.right === true ? <Check className="size-3.5 text-good" strokeWidth={3} aria-label="right" /> : p.right === false ? <X className="size-3.5 text-muted-foreground" strokeWidth={3} aria-label="wrong" /> : null}
             </span>
           ))}
@@ -842,6 +844,7 @@ export function SheetResultRow({ target, heading, onOpen, short = false }: { tar
         <b className="type-row block">
           {mine.length ? `${ep}: ${went}` : `${ep}: the couch's answers`}
         </b>
+        {mine.some((p) => p.guessed) && <small data-guessed className="type-small mt-0.5 block text-muted-foreground">{mine.every((p) => p.guessed) ? WE_GUESSED : `We guessed ${mine.filter((p) => p.guessed).length} of them for you`}</small>}
         {mine.length > 0 ? (
           <span data-sheet-marks className="mt-2 flex flex-wrap items-start gap-2.5">
             {each.filter((q) => q.people.some((p) => p.you)).map((q) => (
@@ -1302,6 +1305,7 @@ export function SheetRows({ target, d, lock, onPlayer, last, rule }: { target: S
         {lock && <span className="type-small ml-auto whitespace-nowrap font-semibold text-muted-foreground">{lock}</span>}
       </p>
       {rule && <p data-sheet-rule className="type-small mt-1.5">{rule}</p>}
+      {open.length > answered && open.some((q) => q.guesses && !isIn(valueOf(q))) && <p data-forget className="type-small mt-1.5 text-muted-foreground">{FORGET}</p>}
       <ul className="mt-2">
         {live.map((q) => {
           const v = valueOf(q);
@@ -1548,7 +1552,7 @@ export function SheetDoor({ target, gone, night }: { target: SheetTarget & { epi
     const order = idList(mineOf(ranking));
     return (
       <div data-sheet-door="ranking">
-        <b className="block text-detail text-muted-foreground">Your ranking for {ep}</b>
+        <b className="block text-detail text-muted-foreground">{ranking.guessed ? `We guessed your ranking for ${ep}` : `Your ranking for ${ep}`}</b>
         {order.length ? (
           <div className="mt-2 flex items-start gap-3">
             {order.slice(0, 3).map((id, i) => {
@@ -1597,7 +1601,7 @@ export function SheetDoor({ target, gone, night }: { target: SheetTarget & { epi
                 <span className="min-w-0 flex-1">
                   <b className="type-row block">{q.answer === "yesNo" ? shortAsk(q.ask) : q.ask}</b>
                   {/* Yours named (a face alone said nothing to a cold read); none is said, never a "–" tile. */}
-                  <small className="type-small block text-muted-foreground">{[isIn(mineOf(q)) ? `You: ${answerWords(q, mineOf(q), cast)}` : "No answer", known ? null : now != null ? (now ? "right" : "wrong") : payoffOf(q)].filter(Boolean).join(" · ")}</small>
+                  <small className="type-small block text-muted-foreground">{[isIn(mineOf(q)) ? `${q.guessed ? "We guessed" : "You:"} ${answerWords(q, mineOf(q), cast)}` : "No answer", known ? null : now != null ? (now ? "right" : "wrong") : payoffOf(q)].filter(Boolean).join(" · ")}</small>
                   {known && <small className="type-small block truncate text-muted-foreground">{verdictLine(q, d, cast)}</small>}
                 </span>
               </div>
@@ -1607,7 +1611,7 @@ export function SheetDoor({ target, gone, night }: { target: SheetTarget & { epi
                   {others.map((p, i) => (
                     <span key={p.playerId}>
                       {i ? " · " : ""}
-                      {first(p.name)}: {answerWords(q, p.answer, cast)}
+                      {first(p.name)}: {answerWords(q, p.answer, cast)}{p.guessed ? " (our guess)" : ""}
                       {((m) => (m == null ? "" : m ? <Check aria-label="right" className="ml-0.5 inline size-3 text-good" strokeWidth={3.5} /> : <X aria-label="wrong" className="ml-0.5 inline size-3" strokeWidth={3} />))(markOf(q, p.answer, p.right))}
                     </span>
                   ))}
@@ -1705,10 +1709,10 @@ export function rankingOf(d: GameQuestions | null | undefined): QuestionView | n
 
 /** The likely order (the main session's choice 2): the faces by the number that leads the question over the season so far (who's in
  *  danger for who goes home: the server's lead.ts), most first; empty until a stat says anything. */
-function useLikelyOrder(q: QuestionView | null): string[] {
+function useLikelyOrder(q: QuestionView | null): { order: string[]; /** The numbers it's put in order by are still on their way. */ coming: boolean } {
   const s = useSeasonStats(q?.seasonId ?? "", null, null, !!q?.seasonId && !!q?.lead);
   const d = s.data;
-  if (!q?.lead || !d?.through || !d.table.rows.length) return [];
+  if (!q?.lead || !d?.through || !d.table.rows.length) return { order: [], coming: !!q?.lead && !!q.seasonId && s.isPending };
   const faces = q.faces ?? [];
   const rows = new Map(d.table.rows.map((r) => [r.name.toLowerCase(), r]));
   const order = sortRows(
@@ -1717,7 +1721,7 @@ function useLikelyOrder(q: QuestionView | null): string[] {
     q.lead
   ).map((x) => x.row.name.toLowerCase());
   const at = new Map(order.map((n, i) => [n, i]));
-  return [...faces].sort((a, b) => (at.get(a.name.toLowerCase()) ?? 999) - (at.get(b.name.toLowerCase()) ?? 999)).map((f) => f.id);
+  return { order: [...faces].sort((a, b) => (at.get(a.name.toLowerCase()) ?? 999) - (at.get(b.name.toLowerCase()) ?? 999)).map((f) => f.id), coming: false };
 }
 
 /**
@@ -1729,7 +1733,7 @@ export function RankingRows({ target, d, lock, onPlayer, last }: { target: Sheet
   const say = useSay();
   const after = useAfterAnswers();
   const q = rankingOf(d)!;
-  const all = useLikelyOrder(q);
+  const { order: all, coming } = useLikelyOrder(q);
   const [draft, setDraft] = useState<string[] | null>(null);
   const mine = idsOf(q.mine);
   const faces = q.faces ?? [];
@@ -1738,6 +1742,8 @@ export function RankingRows({ target, d, lock, onPlayer, last }: { target: Sheet
   const likely = all.slice(0, top);
   const value = draft ?? (mine.length ? mine : likely);
   const prefilled = !draft && !mine.length && likely.length > 0;
+  // (Nothing's counted till we know whether any come filled in: "0 of 5 ranked" stood there for a moment first.)
+  const waits = coming && !draft && !mine.length;
   const pts = q.points ?? 1;
   const open = q.status === "open";
   const save = async (v: string[] | null, undo = true) => {
@@ -1759,12 +1765,13 @@ export function RankingRows({ target, d, lock, onPlayer, last }: { target: Sheet
         Rank who goes home · surest first
       </b>
       <p className="mt-1 flex items-center gap-2">
-        <span data-ranking-filled={prefilled || undefined} className="type-small text-muted-foreground">{open ? (prefilled ? "Filled in for you. Change anything" : `${value.length} of ${top} ranked`) : q.status === "behind" && q.catchUp ? `See ${say.ep(q.catchUp, "short")} first` : "Locked"}</span>
+        <span data-ranking-filled={prefilled || undefined} className="type-small text-muted-foreground">{open ? (waits ? "\u00a0" : prefilled ? "Filled in for you. Change anything" : `${value.length} of ${top} ranked`) : q.status === "behind" && q.catchUp ? `See ${say.ep(q.catchUp, "short")} first` : "Locked"}</span>
         {lock && <span className="type-small ml-auto whitespace-nowrap font-semibold text-muted-foreground">{lock}</span>}
       </p>
       <small data-ranking-pays className="type-small mt-1 block text-muted-foreground">
         {paysDown(top, pts)}
       </small>
+      {open && q.guesses && !mine.length && <small data-forget className="type-small mt-1 block text-muted-foreground">Save it, or we’ll guess for you.</small>}
       {open && (
         <div className="mt-3">
           <Answer q={q} value={value} plain others={d.questions} onPlayer={onPlayer} onValue={(v) => setDraft(idsOf(v))} />

@@ -18,7 +18,7 @@
 //
 // Pure CommonJS, like ./schema.js.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, see ./schema.js */
-const { LINE_GAME, CARD_OUT_HOURS, PRESET_LABELS, NAMES, fullSpec, countKind, presetOf, sameValue, own, spanStart, spanEnd, spanEndPhase, playsAs, callsAsk, finaleIn, draftQuestions, asYouGo, fillsAt, picksInTurn, swapsAsYouGo, betsFit, poolParts, poolWays, budgetParts, paidOf, keepParts, seatPeople, knockoutParts, answerParts, livesQuestion, matchupParts, categoryParts, squaresParts, ordinalWord, questionsGame, poolByPoints, lastedQuestion, teamParts, handicapParts, stageOn, ON_CHANGE, nextStageAts, fallsTo, stageSide, mainCount, stageAlongside, stageSeason, seasonKey, sameSeason, isPlayers, isBeat, waiverOwnOf, waiverMoves, weekParts, momentsPick, bankOf, oddsTimes, splitBet, isTicket, ticketOf, rolesOf, twistOf, poolFilter, cardOf, isCardQuestion, onlyCard, questionLines, lifeRides, askOf: linesOf, OUTSIDE } = require('./schema.js');
+const { LINE_GAME, CARD_OUT_HOURS, PRESET_LABELS, NAMES, fullSpec, countKind, presetOf, sameValue, own, spanStart, spanEnd, spanEndPhase, playsAs, callsAsk, finaleIn, draftQuestions, asYouGo, fillsAt, picksInTurn, swapsAsYouGo, betsFit, poolParts, poolWays, budgetParts, paidOf, keepParts, seatPeople, guesses, guessFits, knockoutParts, answerParts, livesQuestion, matchupParts, categoryParts, squaresParts, ordinalWord, questionsGame, poolByPoints, lastedQuestion, teamParts, handicapParts, stageOn, ON_CHANGE, nextStageAts, fallsTo, stageSide, mainCount, stageAlongside, stageSeason, seasonKey, sameSeason, isPlayers, isBeat, waiverOwnOf, waiverMoves, weekParts, momentsPick, bankOf, oddsTimes, splitBet, isTicket, ticketOf, rolesOf, twistOf, poolFilter, cardOf, isCardQuestion, onlyCard, questionLines, lifeRides, askOf: linesOf, OUTSIDE } = require('./schema.js');
 const { PLAYOFFS } = require('../sequence/bracket.js');
 const { timesOf } = require('./answers.js');
 const { askNow, doesNow } = require('../does-what.js');
@@ -1101,7 +1101,7 @@ function knockoutPhrases(s, w) {
   const out = [];
   // C2 part 4b: a draft's teams of players knocked out, or racing.
   const teams = !a && !!teamParts(s);
-  if (a && a.lives) out.push(`${cap(say(a.lives))} ${a.lives === 1 ? 'life' : 'lives'}: a wrong answer${livesWhich(s, a)}, or none, costs one.`);
+  if (a && a.lives) out.push(`${cap(say(a.lives))} ${a.lives === 1 ? 'life' : 'lives'}: a wrong answer${livesWhich(s, a)}${guesses(s) ? '' : ', or none,'} costs one.`);
   out.push(...k.cuts.map((c) => cutPhrase(c, w, teams)));
   if (k.race) out.push(`${teams ? 'The first team' : 'First'} to ${pointsWord(k.race.to)} wins: the game ends there.`);
   else if (k.cuts.length || (a && a.lives) || (a && a.broke && s.rank.by === 'standing')) out.push(teams ? 'Last team standing wins.' : 'Last one standing wins.');
@@ -1159,7 +1159,7 @@ function answerKnockoutRules(s, w) {
   const out = [];
   if (a.lives) {
     const which = livesWhich(s, a);
-    out.push(`You have ${say(a.lives)} ${a.lives === 1 ? 'life' : 'lives'}: a wrong answer${which || ` to a question asked each ${w.part}`}, or none, costs one once it's settled. At none you're out.`);
+    out.push(`You have ${say(a.lives)} ${a.lives === 1 ? 'life' : 'lives'}: a wrong answer${which || ` to a question asked each ${w.part}`}${guesses(s) ? '' : ', or none,'} costs one once it's settled. At none you're out.`);
     out.push(`${cap(article(w.part))} ${w.part} where it doesn't count (nobody went home, or nothing settles it) costs nobody a life.`);
   }
   for (const c of a.cuts) {
@@ -1452,14 +1452,16 @@ function poolPhrases(s, w) {
   if (mulligans) out.push(`${cap(say(mulligans))} wrong ${mulligans === 1 ? 'pick' : 'picks'} forgiven.`);
   return out;
 }
+/** What goes in for somebody who leaves an episode (extras.forgot), and that it's a guess; where some of its questions have a stake, that nothing's bet for them. */
+const forgotRule = (s, w) => `Forget, and we guess for you once the ${w.part} starts.${s.get.by === 'none' && s.ask.some((q) => q.wager !== undefined || q.answer === 'ticket') ? ' Nothing is ever bet for you.' : ''}`;
 /** How a pool's lives, buyback and mulligans work, a rule a line. */
 function poolRules(s, w) {
   const { lives, buyback, mulligans } = poolOf(s);
   const out = [];
   // (Round 5, B2: with a buy-back, the lives step says it, so How it plays' first steps don't end you where you'd buy back in.)
   const back = buyback ? `${buyback.cost > 0 ? `for ${pointsWord(buyback.cost)} off your total` : 'at no cost'}${buyback.times === 1 ? ', once' : `, up to ${say(buyback.times)} times`}` : null;
-  if (lives && buyback) out.push(`You have ${say(lives)} ${lives === 1 ? 'life' : 'lives'}: a wrong pick, or no pick, costs one. At none you buy back in${beforeWords(buyback, w)}: back from the next ${w.part} with one life, ${back}. After that, at none you're out.`);
-  else if (lives) out.push(`You have ${say(lives)} ${lives === 1 ? 'life' : 'lives'}: a wrong pick, or no pick, costs one. At none you're out, with no more picks.`);
+  if (lives && buyback) out.push(`You have ${say(lives)} ${lives === 1 ? 'life' : 'lives'}: a wrong pick${guesses(s) ? '' : ', or no pick,'} costs one. At none you buy back in${beforeWords(buyback, w)}: back from the next ${w.part} with one life, ${back}. After that, at none you're out.`);
+  else if (lives) out.push(`You have ${say(lives)} ${lives === 1 ? 'life' : 'lives'}: a wrong pick${guesses(s) ? '' : ', or no pick,'} costs one. At none you're out, with no more picks.`);
   else if (buyback) out.push(`Out${beforeWords(buyback, w)}? You're back in from the next ${w.part} with one life, ${back}.`);
   if (mulligans) {
     const which = mulligans === 1 ? 'wrong pick (or missed one) is' : `${say(mulligans)} wrong picks (or missed ones) are`;
@@ -1853,8 +1855,8 @@ function rulesOf(s, w) {
     // C2 part 4b: a pool ranked by its points, or head to head on them, counts a right pick's points and no streak.
     const points = poolByPoints(s);
     rules.push(points
-      ? `Right: you score ${isNum(s.score.points) && s.score.points !== 1 ? pointsWord(s.score.points) : 'a point'}. Wrong, or no pick: nothing.`
-      : 'Right: your streak grows. Wrong, or no pick: it resets. Your best streak still counts.');
+      ? `Right: you score ${isNum(s.score.points) && s.score.points !== 1 ? pointsWord(s.score.points) : 'a point'}. Wrong${guesses(s) ? '' : ', or no pick'}: nothing.`
+      : `Right: your streak grows. Wrong${guesses(s) ? '' : ', or no pick'}: it resets. Your best streak still counts.`);
     at('odd');
     rules.push(...finaleRule(s, w));
     at('each');
@@ -1973,6 +1975,10 @@ function rulesOf(s, w) {
     else if (asks && (asks.race || asks.cuts.length || asks.lives !== null || asks.broke)) rules.push(...answerKnockoutRules(s, w));
     else if (ballot && !longShots(s.ask[0])) { /* the most right: said first */ } else if (!(asks && asks.teams)) rules.push(s.rank.level === 'lasted' && lastedQuestion(s) ? `Most points wins. Level on points, whoever's ${w.castaways} lasted longest is ahead.` : 'Most points wins.');
   }
+  if (guesses(s)) {
+    at('each');
+    rules.push(forgotRule(s, w));
+  }
   // A11 part 4: a draft's head to head, and a game of questions' (part 4b), say themselves (matchupRules); a sports spec's, which
   // the engine doesn't play yet, its name.
   at('win');
@@ -2060,6 +2066,7 @@ function detailsOf(s, w) {
     out.push({ id: 'finale', label: 'Finale predictions', recommended: sameValue(f ? s.ask.slice(0, 2) : [], presetAsk), value: f ? `Top 3: ${pointsWord(f.top3)} each, the winner: ${pointsWord(f.winner)}${f.from === 'own' ? ', from your own team' : ''}` : 'Off' });
   }
   if (s.get.by === 'pick') out.push({ id: 'calls', label: 'Who goes home?', recommended: rec('calls'), value: e.calls ? `A call every ${w.part}, beside the pick` : 'Off' });
+  if (guessFits(s)) out.push({ id: 'forgot', label: 'If somebody forgets', recommended: rec('forgot'), value: guesses(s) ? `We guess for them once the ${w.part} starts` : 'Nothing goes in' });
   // (Starters shown or hidden went in Settings Round 4: the app hides others' lineups until the lock whatever extras.hideStarters says.)
   out.push({ id: 'lockedDown', label: 'Freeze rules and joining', recommended: rec('lockedDown'), value: e.lockedDown ? 'Frozen: nobody new, and the rules stay as they are' : 'Off' });
   // A10 part 4b: a team two people share (never beside a call or a bingo card: each person's own).

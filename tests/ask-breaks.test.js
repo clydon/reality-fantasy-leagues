@@ -35,6 +35,22 @@ test("about as many a game as were said yes to, never two inside four minutes, n
   });
 });
 
+test("no two open at once that one play answers: who scores first is who scores next till somebody has", () => {
+  let n = 0;
+  each((x, qs) => {
+    for (const [k, q] of qs.entries()) {
+      const upTo = x.g.plays.slice(0, q.i + 1);
+      for (const u of qs.slice(0, k).filter((y) => x.sport.came(y.ask, upTo, y.i, false).answer == null)) {
+        const both = (x.sport.alike ?? []).some((a) => a.includes(u.kind) && a.includes(q.kind));
+        n += Number(u.kind === "opens");
+        assert.ok(!both || (q.people.length && !u.people.some((id) => q.people.includes(id))), `${x.name}: ${q.kind} while ${u.kind} was open`);
+      }
+    }
+  });
+  assert.ok(n > 10, `${n}`);
+  assert.ok([HOCKEY, BASEBALL].every((s) => s.alike.some((a) => a.includes("opens") && a.includes("next"))));
+});
+
 test("the same questions on every phone: what's been asked stays as it was while the plays come, one at a time", () => {
   for (const x of GAMES.filter((_, n) => n % 3 === 0)) {
     const all = B.breakQuestions(x.sport, x.g);

@@ -187,6 +187,7 @@ function spanOf(a: BreakAsk, seen: Play[]): string {
   const p = seen[seen.length - 1];
   return `in the next ${Math.round((a.clock! - (!p || p.period !== a.period ? 0 : gone(p))) / 60)} minutes`;
 }
+// (One about two players has both their faces beside it, and what it's called has a row's width: two names don't fit.)
 function says(a: BreakAsk, called: Called, seen: Play[], sides: [AskSide, AskSide]): Says {
   const last = seen.length - 1;
   const p = seen[last];
@@ -201,29 +202,29 @@ function says(a: BreakAsk, called: Called, seen: Play[], sides: [AskSide, AskSid
     case "opens":
       return { lead: `${sides[0].short} at ${sides[1].short}`, ask: "Who scores first?", short: "Who scores first?", title: "Who scores first", chip: "First to score", answers: twoOf(sides) };
     case "draw":
-      return { lead: p && ends(p) ? `${ord(p.period + 1)} period next` : time, ask: "Who wins the face-off?", short: "Who wins the face-off?", title: "The next face-off", chip: "The face-off", answers: twoOf(sides) };
+      return { lead: p && ends(p) ? `${ord(p.period + 1)} period next` : time, ask: "Who wins the face-off?", short: "Who wins the face-off?", title: "The face-off", chip: "The face-off", answers: twoOf(sides) };
     case "shot":
-      return { lead: `Shots: ${sides[0].short} ${sa}, ${sides[1].short} ${sh}`, ask: "Who gets the next shot on goal?", short: "Who gets the next shot?", title: "The next shot on goal", chip: "Next shot", answers: twoOf(sides) };
+      return { lead: `Shots: ${sides[0].short} ${sa}, ${sides[1].short} ${sh}`, ask: "Who gets the next shot on goal?", short: "Who gets the next shot?", title: "The next shot", chip: "Next shot", answers: twoOf(sides) };
     case "goal":
       return { lead: time, ask: `Does anybody score ${spanOf(a, seen)}?`, short: "Anybody score?", title: "Somebody scores", chip: "Somebody scores", answers: YES_NO };
     case "penalty":
       return { lead: time, ask: `A penalty ${spanOf(a, seen)}?`, short: "A penalty?", title: "A penalty", chip: "A penalty", answers: YES_NO };
     case "two":
-      return { lead: `Shots: ${name} ${shots(a.who)}, ${other} ${shots(a.and)}`, ask: `Does either get a shot on goal ${spanOf(a, seen)}?`, short: `A shot for ${name} or ${other}?`, title: `A shot for ${name} or ${other}`, chip: `${name} or ${other} shoots`, answers: YES_NO };
+      return { lead: `Shots: ${name} ${shots(a.who)}, ${other} ${shots(a.and)}`, ask: `Does either get a shot on goal ${spanOf(a, seen)}?`, short: "Either gets a shot?", title: "Either gets a shot", chip: "Either shoots", answers: YES_NO };
     case "five":
       return { lead: `${sa + sh || "No"} ${sa + sh === 1 ? "shot" : "shots"} so far`, ask: `${a.to} shots on goal or more ${spanOf(a, seen)}?`, short: `${a.to} shots or more?`, title: `${a.to} shots or more`, chip: `${a.to} shots`, answers: YES_NO };
     case "race":
-      return { lead: `Shots: ${name} ${shots(a.who)}, ${other} ${shots(a.and)}`, ask: "Who gets a shot on goal first?", short: `First shot: ${name} or ${other}?`, title: `First shot: ${name} or ${other}`, chip: `${name} or ${other} first`, answers: [a.who!, a.and!].map((w, n) => ({ value: w, label: [name, other][n], team: sides[n].id, person: bare(w) })) as Says["answers"] };
+      return { lead: `Shots: ${name} ${shots(a.who)}, ${other} ${shots(a.and)}`, ask: "Who gets a shot on goal first?", short: "First shot on goal?", title: "The first shot", chip: "First shot", answers: [a.who!, a.and!].map((w, n) => ({ value: w, label: [name, other][n], team: sides[n].id, person: bare(w) })) as Says["answers"] };
     case "man":
       return { lead: so(name, shots(a.who), "shot"), ask: `Does he get a shot on goal ${spanOf(a, seen)}?`, short: `${name} gets a shot?`, title: `${name} gets a shot`, chip: `${name} shoots`, answers: YES_NO };
     case "next":
       return { lead: time, ask: "Who scores next?", short: "Who scores next?", title: "Who scores next", chip: "Next goal", answers: twoOf(sides) };
     case "shots":
-      return { lead: `Shots so far: ${sides[0].short} ${sa}, ${sides[1].short} ${sh}`, ask: `Who gets more shots in the ${ord(a.period!)}?`, short: `More shots in the ${ord(a.period!)}?`, title: `More shots in the ${ord(a.period!)}`, chip: `Shots in the ${ord(a.period!)}`, answers: twoOf(sides) };
+      return { lead: `Shots so far: ${sides[0].short} ${sa}, ${sides[1].short} ${sh}`, ask: `Who gets more shots in the ${ord(a.period!)}?`, short: `More shots in the ${ord(a.period!)}?`, title: `Shots in the ${ord(a.period!)}`, chip: `Shots in the ${ord(a.period!)}`, answers: twoOf(sides) };
     case "total":
       return { lead: sum ? `${sum} ${sum === 1 ? "goal" : "goals"} so far` : "No goals yet", ask: `${a.to} goals or more by the end?`, short: `${a.to} goals or more?`, title: `${a.to} goals or more`, chip: `${a.to} goals`, answers: YES_NO };
     case "point":
-      return { lead: `${name} has no points yet`, ask: "Does he get a goal or an assist?", short: `A goal or assist for ${name}?`, title: `A goal or assist for ${name}`, chip: `${name} gets a point`, answers: YES_NO };
+      return { lead: `${name} has no points yet`, ask: "Does he get a goal or an assist?", short: `A goal or assist for ${name}?`, title: `${name} gets a point`, chip: `${name}: a point`, answers: YES_NO };
     case "saves":
       return { lead: so(name, sumStat(seen, 0, last, bare(a.who), "SV"), "save"), ask: `Does he get to ${a.to} by the end?`, short: `${name} to ${a.to} saves?`, title: `${name} to ${a.to} saves`, chip: `${name} to ${a.to}`, answers: YES_NO };
     case "more":
@@ -232,12 +233,35 @@ function says(a: BreakAsk, called: Called, seen: Play[], sides: [AskSide, AskSid
       return { lead: `${side} down 1`, ask: "Do they tie it up?", short: `${side} tie it up?`, title: `${side} tie it up`, chip: `${side} tie it`, answers: YES_NO };
   }
 }
+/** The question whole. Two phones that ask the same thing say it the same (server/sports/midgame.ts), so there's nothing in it that hangs on the plays: where it's for so many minutes, it's till the clock's there. */
+function text(a: BreakAsk, called: Called, side: string): string {
+  const [name, other] = [a.who, a.and].map((w) => (w ? called(bare(w)) : ""));
+  const until = a.clock === PERIOD ? `before the ${ord(a.period ?? 1)} ends` : `before there\u2019s ${mmss(PERIOD - (a.clock ?? 0))} left in the ${ord(a.period ?? 1)}`;
+  switch (a.of.slice("hockey-".length)) {
+    case "opens": return "Who scores first?";
+    case "draw": return "Who wins the next face-off?";
+    case "shot": return "Who gets the next shot on goal?";
+    case "goal": return `Does anybody score ${until}?`;
+    case "penalty": return `Is there a penalty ${until}?`;
+    case "two": return `Does ${name} or ${other} get a shot on goal ${until}?`;
+    case "five": return `Are there ${a.to} more shots on goal ${until}?`;
+    case "race": return `Who gets a shot on goal first, ${name} or ${other}?`;
+    case "man": return `Does ${name} get a shot on goal ${until}?`;
+    case "next": return "Who scores next?";
+    case "shots": return `Who gets more shots on goal in the ${ord(a.period ?? 1)} period?`;
+    case "total": return `Are there ${a.to} goals or more by the end?`;
+    case "point": return `Does ${name} get a goal or an assist?`;
+    case "saves": return `Does ${name} get to ${a.to} saves by the end?`;
+    case "more": return "Is there another goal before the 3rd ends?";
+    default: return `Do the ${side} tie it up?`;
+  }
+}
 function when(a: BreakAsk): string {
   const of = a.of.slice("hockey-".length);
   // (By the clock that's on the screen, which counts down.)
   if (a.clock != null) return a.clock === PERIOD ? `when the ${ord(a.period!)} ends` : `with ${mmss(PERIOD - a.clock)} left in the ${ord(a.period!)}`;
   if (a.period != null) return `when the ${ord(a.period)} ends`;
-  return { opens: "on the first goal", draw: "as the puck drops", shot: "on the next shot", race: "on his next shot", next: "on the next goal" }[of] ?? "by the end";
+  return { opens: "on the first goal", draw: "as the puck drops", shot: "on the next shot", race: "when either gets one", next: "on the next goal" }[of] ?? "by the end";
 }
 function result(a: BreakAsk, called: Called, answer: string, sides: [AskSide, AskSide]): string {
   const yes = answer === "yes";
@@ -332,6 +356,7 @@ function came(a: BreakAsk, ps: Play[], i0: number, over: boolean): Came {
 export const HOCKEY: BreakSport = {
   name: "hockey",
   league: "hockey/nhl",
+  reads: ["SOG", "G", "A"],
   of: KINDS,
   // (The first play of 308 games: eight minutes or more after the listed time in all but one in twenty.)
   begins: 8 * 60_000,
@@ -348,15 +373,28 @@ export const HOCKEY: BreakSport = {
     if (ps[s.i].period < 3) return ["race", "next", "man", "total", "point", "saves"];
     return Math.abs(leadOf(ps, s.i, Object.keys(ps[s.i].score)[0])) >= GONE ? [] : ["more", "tie", "race", "total", "saves"];
   },
+  alike: [["opens", "next"], ["race", "two", "man"]],
   walk: ["race", "total", "point", "saves"],
   last: (ps, s) => s.brk === "third" && ps[s.i].period === 3,
   quiet: (ps, s) => s.i >= 0 && (ps[s.i].period > 3 || (ps[s.i].period === 3 && gone(ps[s.i]) > PERIOD - 180)),
+  ahead(ps, done) {
+    const last = ps.length - 1;
+    const p = ps[last];
+    const tv = tvAt(ps);
+    // A period's third is its last of television's. That one, or the period's end, can still be about to ask.
+    const spent = [...tv].some(([i, n]) => n === 3 && ps[i].period === p.period) && (done || !tv.has(last));
+    if (p.period >= 3) return p.period > 3 || gone(p) > PERIOD - 180 || spent ? "none" : "break";
+    return ends(p) ? (done ? "second" : "break") : spent ? "half" : "break";
+  },
+  part: (p) => ord(ends(p) ? p.period + 1 : p.period),
   late: (ps, i) => i >= 0 && (ps[i].period >= 3 || (ps[i].period === 2 && ends(ps[i]))),
   snap: (p) => PLAYED.has(p.kind),
   fine,
   says,
+  text,
   when,
   result,
+  fact: (p) => (p.period > 3 ? (ends(p) ? "At the end" : "In overtime") : ends(p) ? `End of the ${ord(p.period)}` : `${mmss(PERIOD - gone(p))} left`),
   standing(a, ps) {
     if (a.of === "hockey-saves") return { now: sumStat(ps, 0, ps.length - 1, bare(a.who), "SV"), to: a.to!, unit: "saves" };
     if (a.of === "hockey-total") return { now: Object.values(ps[ps.length - 1]?.score ?? {}).reduce((n, v) => n + v, 0), to: a.to!, unit: "goals" };
@@ -365,5 +403,5 @@ export const HOCKEY: BreakSport = {
   came,
   about: (a) => (/-(two|race|man|point|saves)$/.test(a.of) ? "player" : /-(draw|shot|shots|five|penalty)$/.test(a.of) ? "play" : "score"),
   far: (a) => (/-(draw|shot)$/.test(a.of) ? 0 : a.clock != null ? 1 : /-(total|point|saves|more|tie)$/.test(a.of) ? 9 : 2),
-  words: { every: "Every break", all: 13, big: 4, late: "3rd period" },
+  words: { every: "Every break", all: 13, big: 4, late: "3rd period", began: "Too late to count" },
 };

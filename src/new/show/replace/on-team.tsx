@@ -126,7 +126,9 @@ export function hasTooWords(wg: Pick<GameView, "bothGet" | "table">, id: string)
 /** Where a game has swaps: one of yours still in, for somebody free, at the foot of their own card. Null with none left, or nobody of yours. */
 export function useSwap(show: ShowData, leagueId: string | null | undefined, id: string | null | undefined): (() => void) | null {
   const { turn } = useOwnTurn(show, leagueId ?? "");
-  if (!turn?.open || !turn.swaps?.left || !turn.team.some((f) => f.id === id)) return null;
+  // (Three for $100: one of yours you can still change, from their own card.)
+  const cap = show.play?.find((g) => g.leagueId === leagueId)?.cap;
+  if (cap ? !cap.turn?.team.some((h) => h.id === id && h.out && !h.fresh) : !turn?.open || !turn.swaps?.left || !turn.team.some((f) => f.id === id)) return null;
   return () => openPick({ leagueId: leagueId!, swap: id! });
 }
 

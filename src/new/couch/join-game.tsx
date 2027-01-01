@@ -375,7 +375,7 @@ export function JoinStart({ door, game, inPlace, onJoined, noPlaying = false, la
       toast(said, { undo: r.seasonId ? () => void unjoin(r.seasonId!) : undefined, ms: 10_000 });
       // Catching up runs on the show's Tonight; joined live, your game's page (where you are already, in place).
       if (!r.seasonId) return;
-      if (r.catchingUp && !game.sport) nav.push(paths.show(r.seasonId));
+      if (r.catchingUp && !game.sport && !o?.onPage) nav.push(paths.show(r.seasonId));
       else if (!inPlace) nav.push(paths.gamePage(r.seasonId, game.leagueId));
   };
   const join = (s: number | null, picks: string[]) => run(() => joinNow(s, picks));

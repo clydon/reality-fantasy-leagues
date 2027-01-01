@@ -13,7 +13,9 @@ export function factOf(plays: Play[], v: CallView, s: Standing, off: boolean, ca
     const unit = v.track.unit.split(" ").pop()!;
     return `${s.now} ${s.now === 1 ? unit.replace(/s$/, "") : unit}`;
   }
-  const p = s.at == null ? null : plays.find((x) => x.at && Date.parse(x.at) === s.at);
+  const then = (x: Play) => !!x.at && Date.parse(x.at) === s.at;
+  // (A sport's own: the last that second. A face-off with a second left and the period's end are written down at the same one.)
+  const p = s.at == null ? null : said ? plays.findLast(then) : plays.find(then);
   if (!p) return "";
   if (said) return said(p);
   if (/^end/.test(p.kind)) return p.period === 2 ? "Halftime" : p.period > 4 ? "" : `End of the ${ORDER[p.period]}`;

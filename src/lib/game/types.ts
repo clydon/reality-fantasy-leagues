@@ -153,6 +153,8 @@ export interface PickEmPick {
   more?: string[];
   /** A pick made ahead without spoilers (E3's pool, 2026-12-09): who stands in, in order, if the pick went home before the episode. */
   backups?: string[];
+  /** They left it, and a guess was put in for them (StateLogic.GuessLogic). */
+  guessed?: true;
 }
 
 export interface Episode {
@@ -410,6 +412,8 @@ export interface LeagueSettings {
   /** A game of questions' late lock (step A7, the spec's extras.lateLock): hours past an episode's air time someone who
    *  hasn't seen it can still answer its questions. */
   lateLockHours?: number;
+  /** What goes in for somebody who leaves an episode (the spec's extras.forgot): a guess. */
+  forgotten?: "guess";
   /** A game of questions' parlays (step A9, the spec's score.parlays): someone right on every one of `of` in a window has their
    *  points on them multiplied by `times`. */
   parlays?: { of: string[]; times: number }[];
