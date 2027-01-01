@@ -4282,7 +4282,7 @@ export function useMidCalls(couchId: string | null, league: string, event: strin
     queryKey: midKey(couchId, league, event),
     queryFn: () => {
       const m = at?.() ?? null;
-      return get<{ calls: MidCall[] }>(`/api/sports/midgame?couch=${couchId}&league=${encodeURIComponent(league)}&event=${encodeURIComponent(event)}${m != null ? `&at=${Math.round(m)}` : ""}`);
+      return get<{ calls: MidCall[] }>(`/api/sports/midgame?couch=${couchId}&league=${encodeURIComponent(league)}&event=${encodeURIComponent(event)}${m != null ? `&at=${Math.round(m)}` : ""}&v=2`);
     },
     enabled: !!couchId && league.startsWith("football/") && o.on !== false,
     staleTime: 10_000,
@@ -4307,7 +4307,7 @@ export function useAnswerMidgame(couchId: string | null, league: string, event: 
   const client = useQueryClient();
   return useCallback(
     (body: MidAnswer, o: { ago?: number; had?: boolean } = {}): { key: string; done: Promise<MidCall> } => {
-      const { key, done } = outbox.put({ kind: "mid", slot: `mid:${couchId}:${event}:${body.play}`, url: `/api/sports/midgame?couch=${couchId}`, body: { league, event, ...body, ...(!body.live && placeWaits(event) ? { stopped: true } : {}) }, first: body.live ? null : placeFirst(event), stands: !!o.had, ago: o.ago, note: { couchId, event, bet: body.bet ?? null } });
+      const { key, done } = outbox.put({ kind: "mid", slot: `mid:${couchId}:${event}:${body.play}`, url: `/api/sports/midgame?couch=${couchId}`, body: { league, event, v: 2, ...body, ...(!body.live && placeWaits(event) ? { stopped: true } : {}) }, first: body.live ? null : placeFirst(event), stands: !!o.had, ago: o.ago, note: { couchId, event, bet: body.bet ?? null } });
       return {
         key,
         done: done.then((r) => {

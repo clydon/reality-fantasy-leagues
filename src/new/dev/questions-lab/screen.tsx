@@ -244,7 +244,8 @@ function Ask({ up, onAnswer, onSize, onSkip }: { up: Up; onAnswer?: (v: string, 
         on={up.on}
         waiting={(up.waiting ?? []).map((who) => ({ who, name: nameOf(who) }))}
         onAnswer={onAnswer ?? (() => {})}
-        onSize={onSize ?? (() => {})}
+        onChip={onSize ?? (() => {})}
+        onBack={() => {}}
         onSkip={onSkip ?? (() => {})}
       />
     </div>
@@ -513,7 +514,7 @@ export function Screen({ s, couch = false, late = false, onAnswer, onSkip, onLes
           </div>
         )}
         <div className="relative mt-1.5 flex-none [&>section]:mt-0">
-          <SpotStrip league={LEAGUE} sides={SIDES} plays={plays} lines={{}} people={PEOPLE as never} onField={setField} />
+          <SpotStrip sides={SIDES} plays={plays} lines={{}} people={PEOPLE as never} onField={setField} />
           {!s.today && <LineAt a={riding.find((a) => a.q.line)} />}
         </div>
         {couch && (

@@ -1,12 +1,13 @@
-// Dev-only: how many calls the app would have asked by itself (src/lib/sports/call-prompt.ts) in every game of the 2025 season, how long people
-// waited between two, at how many half-times there was one, and how many were asked again while the first was still open. For whoever changes when
-// or what it asks: run it before and after. Seconds for the whole season; no server, no database, nothing written.
+// Dev-only: how many calls the app would have asked by itself in every game of the 2025 season, how long people waited between two, at how many
+// half-times there was one, and how many were asked again while the first was still open. For whoever changes when or what it asks: run it before and
+// after. Seconds for the whole season; no server, no database, nothing written.
 //
 //   node scripts/dev-test/calls-how-many.js [--app=<another folder of the app>] [--every=12: only one game in that many]
-//   node scripts/dev-test/calls-how-many.js --pace=12,18,25,35 [--json=<file>] [--list=<event>]
-//        football's questions more often (BACKLOG 1126, docs/design-round/football-questions-spec.md): today's beside the drawing's picker at each of those
-//        (src/new/dev/questions-lab/picker.ts). How long the quiets are, how much of the game you've one riding on it, how soon each is known, how many are
-//        open at once, how many would be dull, and whether there's a whole minute to answer one
+//        the rule till the last day of 2026 (src/lib/sports/call-prompt.ts promptsOf), which a room with somebody's old page in it is still asked by
+//   node scripts/dev-test/calls-how-many.js --pace=12,18 [--json=<file>] [--list=<event>]
+//        that one beside one at every ad break (src/lib/sports/ask-pace.ts questionsOf; BACKLOG 1126, docs/design-round/football-questions-spec.md): how long the
+//        quiets are, how much of the game you've one riding on it, how soon each is known, how many are open at once, how many would be dull, and whether
+//        there's a whole minute to answer one
 //
 // The tapes are call-odds.js's (kept on this PC, ~/rfl-tapes/sports; --tapes=<dir>).
 const fs = require("fs");
@@ -29,7 +30,9 @@ const sport = sportOf("football/nfl");
 const lines = json(path.join(TAPES, "lines-2025.json"));
 
 const PACES = arg("pace", "") ? arg("pace", "").split(",") : null;
-const lab = PACES && jiti(path.join(ROOT, "src", "new", "dev", "questions-lab", "picker.ts"));
+const [pace, { hurtAt }, { changesAt }] = PACES ? [app("ask-pace.ts"), app("ask-football.ts"), app("call-fair.ts")] : [null, {}, {}];
+/** What's asked at one of the two, each with its play's place. */
+const askedBy = (k, o) => (k === "12" ? promptsOf(o) : pace.questionsOf(o)).map((q) => ({ ...q, i: Math.max(0, pace.askedAt(q, o.plays) ?? 0) }));
 const nights = Object.fromEntries((PACES ?? []).map((k) => [k, []]));
 const [counts, firsts, waits, kinds, weeks] = [[], [], [], {}, {}];
 let [halves, asked, n, again] = [0, 0, 0, 0];
@@ -45,12 +48,12 @@ function nightOf(k, o, event) {
   const half = plays.find((p) => p.kind === "end-of-half" && p.period === 2);
   const third = plays.find((p) => p.period === 3);
   const rest = [t(half), t(third)];
-  const qs = (k === "12" ? lab.todays(o) : lab.questionsAt(o, lab.PACES[k])).map((q) => {
-    const c = lab.cameOf(q, plays, true);
-    const changes = lab.changesOf(q, plays) ?? Infinity;
+  const qs = askedBy(k, o).map((q) => {
+    const c = standingOf(q.make, plays, true);
+    const changes = changesAt(q, plays) ?? Infinity;
     return { ...q, answer: c.answer, known: Math.max(c.at ?? to, q.at), whole: LAGS.filter((l) => changes - q.at >= l + MINUTE).length / LAGS.length, room: changes - q.at };
   });
-  if (arg("list", "") === String(event)) for (const q of qs) console.log(`  Q${plays[q.i].period} ${plays[q.i].clock.padEnd(6)} ${String(Math.round((q.at - from) / MINUTE)).padStart(4)} min  ${q.brk.padEnd(10)} ${q.kind.padEnd(7)} ${`${q.lead}. ${q.ask}`.padEnd(96)} ${Object.values(q.odds).join("/")}  ${q.answer}, ${((q.known - q.at) / MINUTE).toFixed(1)} min`);
+  if (arg("list", "") === String(event)) for (const q of qs) console.log(`  Q${plays[q.i].period} ${plays[q.i].clock.padEnd(6)} ${String(Math.round((q.at - from) / MINUTE)).padStart(4)} min  ${q.kind.padEnd(7)} ${q.text.padEnd(76)} ${Object.values(q.odds).join("/")}  ${q.answer}, ${((q.known - q.at) / MINUTE).toFixed(1)} min`);
   from = Math.min(from, qs[0]?.at ?? from);
   const resting = (x) => x >= rest[0] && x < rest[1];
   const at = [from, ...qs.map((q) => q.at), to];
@@ -68,13 +71,13 @@ function nightOf(k, o, event) {
   const lead = (q) => Math.abs(Object.values(plays[q.i].score).reduce((a, b) => a - b));
   const sure = (q) => Math.max(...Object.values(q.odds)) >= 65;
   // (Somebody to watch is still somebody to watch.)
-  const gone = (q) => plays[q.i].period === 4 && lead(q) >= 17 && !q.people.length && q.kind !== "first";
+  const gone = (q) => plays[q.i].period === 4 && lead(q) >= 17 && !q.people.length && !/first$/.test(q.kind);
   const dull = qs.filter((q) => sure(q) || gone(q)).length;
   const late = plays.findIndex((p) => p.period === 4 && clockOf(p) < 150);
   const end = late < 0 ? null : qs.some((q) => q.at < t(plays[late]) && q.known > t(plays[late]) + 3 * MINUTE);
   // Told in the middle of another's minute, or come while the last was still up.
   const over = qs.filter((q, i) => i && q.at - qs[i - 1].at < MINUTE + 92_000).length;
-  const hurt = qs.filter((q) => lab.hurtAt(plays, q.i)).length;
+  const hurt = qs.filter((q) => hurtAt(plays, q.i)).length;
   return { hurt, end, sure: qs.filter(sure).length / qs.length, gone: qs.filter(gone).length / qs.length, before: Math.max(...gaps.slice(0, -1)), n: qs.length, gaps, quiet: Math.max(...gaps), takes: qs.map((q) => (q.known - q.at) / MINUTE), soon: soon.filter(Boolean).length / mins.length, riding: riding.filter(Boolean).length / mins.length, open, most: Math.max(...open), dull: dull / qs.length, over, whole: qs.map((q) => q.whole), kinds: qs.map((q) => q.kind), fourth: qs.filter((q) => plays[q.i].period === 4).length, lastQuiet: gaps.at(-1), off: qs.filter((q) => q.answer === "off").length, up: qs.length / ((to - from) / 3_600_000 / 1) };
 }
 for (const e of json(path.join(TAPES, "football-nfl-2025.json")).events) {

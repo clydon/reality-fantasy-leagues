@@ -1,3 +1,4 @@
+import type { QuickAsk } from "./quick";
 import type { Play, Stats } from "./sport";
 
 /** What a window reads of a play: a live one (Play) or one kept with a final (final.ts StoredPlay). */
@@ -50,12 +51,14 @@ export interface PlayWindow {
  *   whole game's number, as TV says it ("gets to 60"), whatever was there when it was asked.
  * - `more`: which of two players has more of a stat, the whole game's too; the answer is their name.
  * - `outscores`: which side scores more inside the window; the answer is the side.
+ * - `quick`: what the next few minutes bring (a drive's first play, a line to get to), read from the plays whole and never from a window's: quick.ts says what came of it.
  */
 export type PlayAsk =
   | { kind: "scores"; team?: string; least?: number }
   | { kind: "total"; of?: string; stat?: string; to: number }
   | { kind: "more"; stat: string; of: { id: string; name: string }[] }
-  | { kind: "outscores" };
+  | { kind: "outscores" }
+  | QuickAsk;
 
 const bare = (id: string) => id.replace(/^[a-z]+:/, "");
 /** What a play adds to someone's stat, by their id or their provider's (a league's people are renamed: final.ts renamed). */
@@ -295,6 +298,7 @@ export function windowCall(plays: WindowPlay[], w: PlayWindow, final: boolean, o
 /** What a two-answer call's window came to, once it's over. */
 function asked(plays: WindowPlay[], ask: PlayAsk, first: number, stop: { end: number; by?: boolean }): string | null {
   if (ask.kind === "scores" || ask.kind === "total") return stop.by ? "yes" : "no";
+  if (ask.kind === "quick") return null;
   const by =
     ask.kind === "more"
       ? ask.of.map((x) => [x.name, statBy(plays, x.id, ask.stat, stop.end)] as const)

@@ -25,7 +25,7 @@ test("the night's turns are in the order things were settled, with your place at
 
 test("your answers by what was on them and what they were about, and what's still riding", () => {
   const r = recordOf(calls, asked);
-  assert.deepEqual(r.stakes, [{ name: "40 on it", right: 0, of: 1, points: -40 }, { name: "20 on it", right: 1, of: 1, points: 20 }]);
+  assert.deepEqual(r.stakes, [{ name: "25 to 40", right: 0, of: 1, points: -40 }, { name: "15 or 20", right: 1, of: 1, points: 20 }]);
   assert.deepEqual(r.kinds.map((k) => [k.name, k.points]), [["Points in all", -40], ["Who scores", 20]]);
   assert.deepEqual([r.riding, r.open], [10, 1]);
   const sum = (xs) => xs.reduce((n, x) => n + x.points, 0);

@@ -11,7 +11,7 @@ const { COMPUTERS, answerOf } = jiti("../src/play/computers.ts");
 const { Alone, fresh, placed, wonWords, YOU } = jiti("../src/play/alone.ts");
 const { factsOf, inputOf } = jiti("../src/play/facts.ts");
 const { merge } = jiti("../src/play/keep.ts");
-const { promptsOf } = jiti("../src/lib/sports/call-prompt.ts");
+const { askedAt, questionsOf } = jiti("../src/lib/sports/ask-pace.ts");
 const { standingOf } = jiti("../src/lib/sports/call-view.ts");
 const { START } = jiti("../src/lib/sports/call-points.ts");
 
@@ -144,16 +144,21 @@ test("a game played back: the app's questions at the app's plays, settled as the
   const end = through(g, {
     each: () => {
       if (g.up?.phase !== "result" || told.includes(g.up.key)) return;
-      told.push(g.up.key);
-      assert.ok(standingOf(g.current.q.make, g.plays, g.ended).answer, "told only once it's known, from the plays reached");
+      // (Two that one play settled are told together.)
+      for (const id of [g.up.key, ...(g.up.also ?? [])]) {
+        told.push(id);
+        assert.ok(standingOf(g.saved.asked.find((a) => a.q.id === id).q.make, g.plays, g.ended).answer, "told only once it's known, from the plays reached");
+      }
     },
   });
   assert.ok(g.finished);
   assert.ok(end / 60_000 > 14 && end / 60_000 < 25, `${(end / 60_000).toFixed(1)} minutes`);
-  for (const a of g.saved.asked.slice(1)) {
-    const i = facts.plays.findIndex((p) => p.id === a.q.id);
-    assert.deepEqual(promptsOf(inputOf(facts, facts.plays.slice(0, i + 1), averages, [g.saved.first])).at(-1), a.q);
+  for (const a of g.saved.asked) {
+    // (The one from before the kickoff comes up with the first play: there's no kickoff to be before till then.)
+    const upTo = facts.plays.slice(0, Math.max(0, askedAt(a.q, facts.plays)) + 1);
+    assert.deepEqual(questionsOf(inputOf(facts, upTo, averages, [])).find((q) => q.id === a.q.id), a.q);
   }
+  assert.ok(g.saved.asked.length >= 15 && g.saved.asked.length <= 21, `${g.saved.asked.length} asked`);
   assert.equal(told.length, g.saved.asked.filter((a) => a.mine).length);
   const table = g.table(end);
   assert.equal(new Set(table.map((r) => r.who)).size, COMPUTERS.length + 1);
@@ -161,20 +166,25 @@ test("a game played back: the app's questions at the app's plays, settled as the
 
 test("it waits while you look away, and a reload is where you were", () => {
   const g = begin("back", 0);
-  for (let t = 0; t < 60_000; t += 200) {
+  let was = 0;
+  let t = 0;
+  // Till a play's just come up, a minute in: the next is a couple of seconds off.
+  for (; t < 60_000 || g.saved.upTo === was; t += 200) {
+    was = g.saved.upTo;
     g.tick(t);
-    if (g.up?.phase === "ask" && t > 5_000) g.choose("yes", t);
+    if (g.up?.phase === "ask" && t > 5_000) g.choose(Object.keys(g.current.q.odds)[0], t);
   }
   const at = g.saved.upTo;
-  assert.ok(at > 3);
-  g.hide(60_000);
-  for (let t = 60_000; t < 4_000_000; t += 5_000) g.tick(t);
+  const mine = g.saved.asked.filter((a) => a.mine).length;
+  assert.ok(at > 3 && mine > 0);
+  g.hide(t);
+  for (; t < 4_000_000; t += 5_000) g.tick(t);
   g.show(4_000_000);
   g.tick(4_000_200);
   assert.equal(g.saved.upTo, at);
   const again = new Alone({ facts, averages, saved: JSON.parse(JSON.stringify(g.save(4_000_200))), now: 5_000_000 });
   assert.equal(again.plays.length, at);
-  assert.equal(again.saved.asked.filter((a) => a.mine).length, 1);
+  assert.equal(again.saved.asked.filter((a) => a.mine).length, mine);
 });
 
 test("nobody answers: 200, in the table, and nothing's lost", () => {
@@ -210,7 +220,7 @@ test("live: a question's gone at its next play, and can't be answered after", ()
   const { plays } = facts;
   const ms = (p) => Date.parse(p.at);
   const upTo = (t) => ({ ...facts, plays: plays.filter((p) => ms(p) <= t) });
-  const q = promptsOf(inputOf(facts, plays, averages, [])).find((x) => x.kind !== "half" && plays.find((p) => p.id === x.id).period === 3);
+  const q = questionsOf(inputOf(facts, plays, averages, [])).find((x) => plays.find((p) => p.id === x.id)?.period === 3);
   const from = q.at + 9_000;
   const g = begin("live", from, upTo(from));
   g.tick(from + 100);
@@ -220,6 +230,55 @@ test("live: a question's gone at its next play, and can't be answered after", ()
   g.take(upTo(later), { over: false, off: false, now: later });
   g.choose(Object.keys(q.odds)[0], later + 1);
   assert.equal(g.saved.asked[0].mine, null);
+});
+
+test("chips add up: two 20s are 40 and that's the most, one comes back with a tap, and it's yours to change for its whole minute", () => {
+  const { plays } = facts;
+  const ms = (p) => Date.parse(p.at);
+  const upTo = (t) => ({ ...facts, plays: plays.filter((p) => ms(p) <= t) });
+  const q = questionsOf(inputOf(facts, plays, averages, [])).find((x) => plays.find((p) => p.id === x.id)?.period === 2);
+  const from = q.at + 9_000;
+  const g = begin("live", from, upTo(from));
+  g.tick(from + 100);
+  const [one, other] = Object.keys(q.odds);
+  // In your hand till there's an answer for them.
+  g.chip(20, from + 200);
+  g.chip(20, from + 400);
+  assert.deepEqual([g.pile, g.current.mine], [[20, 20], null]);
+  g.choose(one, from + 1_000);
+  assert.deepEqual([g.current.mine.answer, g.current.mine.bet], [one, 40]);
+  g.chip(20, from + 1_500);
+  assert.equal(g.current.mine.bet, 40, "that's the most");
+  g.less(from + 2_000);
+  assert.equal(g.current.mine.bet, 20);
+  // Across to the other one, all of it.
+  g.choose(other, from + 2_500);
+  assert.deepEqual([g.current.mine.answer, g.current.mine.bet, g.pile], [other, 20, [20]]);
+  // Long after the last touch, and long before its minute's up: still there.
+  for (let t = from + 3_000; t < from + 55_000; t += 1_000) g.tick(t);
+  assert.equal(g.up?.phase, "mine");
+  g.chip(10, from + 55_000);
+  assert.equal(g.current.mine.bet, 30);
+  for (let t = from + 55_500; t < from + 62_000; t += 500) g.tick(t);
+  assert.notEqual(g.up?.phase, "mine", "and then it's shut");
+  g.chip(5, from + 62_000);
+  assert.equal(g.saved.asked[0].mine.bet, 30);
+});
+
+test("an answer with nothing in hand is the middle chip; the 4th quarter's are double, to 80", () => {
+  const { plays } = facts;
+  const ms = (p) => Date.parse(p.at);
+  const upTo = (t) => ({ ...facts, plays: plays.filter((p) => ms(p) <= t) });
+  for (const [period, usual, big, most] of [[1, 10, 20, 40], [4, 20, 40, 80]]) {
+    const q = questionsOf(inputOf(facts, plays, averages, [])).find((x) => plays.find((p) => p.id === x.id)?.period === period);
+    const from = q.at + 9_000;
+    const g = begin("live", from, upTo(from));
+    g.tick(from + 100);
+    g.choose(Object.keys(q.odds)[0], from + 500);
+    assert.equal(g.current.mine.bet, usual);
+    for (let i = 0; i < 5; i++) g.chip(big, from + 1_000 + i * 200);
+    assert.equal(g.current.mine.bet, most);
+  }
 });
 
 test("the computers: the same question gets the same answer, from its odds and their points alone", () => {

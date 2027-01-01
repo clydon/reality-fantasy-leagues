@@ -21,7 +21,7 @@ const db = { calls: [], answers: [] };
 const query = async (sql, v = []) => {
   if (/advisory/.test(sql)) return { rows: [] };
   if (/^SELECT c\.id, c\.play/.test(sql))
-    return { rows: db.calls.map((c) => ({ ...c, said: db.answers.filter((a) => a.call_id === c.id && v[3].includes(a.who)).map((a) => ({ who: a.who, answer: a.answer, bet: a.bet, t: a.moment.getTime(), given: a.answered_at.getTime() })) })) };
+    return { rows: db.calls.map((c) => ({ ...c, said: db.answers.filter((a) => a.call_id === c.id && v[3].includes(a.who)).map((a) => ({ who: a.who, answer: a.answer, bet: a.bet, was: a.was, t: a.moment.getTime(), given: a.answered_at.getTime() })) })) };
   if (/count\(\*\)/.test(sql)) return { rows: [{ n: db.answers.filter((a) => a.user_id === v[0] && a.late_at && a.call_id !== v[2]).length }] };
   if (/^INSERT INTO midgame_calls/.test(sql)) {
     const c = { id: `c${db.calls.length}`, play: v[3], at: new Date(v[4]), make: JSON.parse(v[5]), came: null, came_at: null };
@@ -29,10 +29,12 @@ const query = async (sql, v = []) => {
     return { rows: [c] };
   }
   if (/^INSERT INTO midgame_call_answers \(call_id, who, user_id/.test(sql)) {
-    const a = { call_id: v[0], who: v[1], user_id: v[1], answer: v[2], moment: new Date(v[3]), bet: v[4], late_at: v[5] ? new Date() : null, answered_at: new Date(v[6] ?? Date.now()), name: v[1] };
+    const a = { call_id: v[0], who: v[1], user_id: v[1], answer: v[2], moment: new Date(v[3]), bet: v[4], late_at: v[5] ? new Date() : null, answered_at: new Date(v[6] ?? Date.now()), was: v[7] ? JSON.parse(v[7]) : null, name: v[1] };
     db.answers = [...db.answers.filter((x) => !(x.call_id === a.call_id && x.who === a.who)), a];
     return { rows: [] };
   }
+  if (/^SELECT id, play, at, make, came, came_at FROM midgame_calls/.test(sql)) return { rows: db.calls.map((c) => ({ ...c })) };
+  if (/^UPDATE midgame_calls/.test(sql)) return { rows: [] };
   if (/FROM midgame_call_answers a LEFT JOIN/.test(sql)) return { rows: db.answers.filter((a) => v[0].includes(a.call_id)) };
   throw new Error(`not known here: ${sql.slice(0, 80)}`);
 };
@@ -59,11 +61,12 @@ const source = fs
   .replace(/^import (\{.*?\}) from "(\.[^"]+)";/gm, (all, names, from) => (globalThis.__midgame[from] ? `const ${names} = globalThis.__midgame[${JSON.stringify(from)}];` : all))
   // (The plays whole, with everyone's names, where a test says so: `world.whole`.)
   .replace("wholeOf(g)", "(g.whole ?? null)")
-  .replace(/from "\.\/reaches"/, `from ${JSON.stringify(path.join(ROOT, "src/lib/server/sports/reaches.ts"))}`);
+  .replace(/from "\.\/reaches"/, `from ${JSON.stringify(path.join(ROOT, "src/lib/server/sports/reaches.ts"))}`)
+  .replace(/from "[./]+\/rooms\/src\/protocol"/, `from ${JSON.stringify(path.join(ROOT, "rooms/src/protocol.ts"))}`);
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "midgame-"));
 process.on("exit", () => fs.rmSync(dir, { recursive: true, force: true }));
 fs.writeFileSync(path.join(dir, "midgame.ts"), source);
-const { answerMidgame } = jiti(path.join(dir, "midgame.ts"));
+const { answerMidgame, midgameCalls } = jiti(path.join(dir, "midgame.ts"));
 
 /** A real game (tests/fixtures/espn), as if its last play was `ago` ms back, and the calls the app would have asked in it, each settled by the end. */
 function game(ago) {
@@ -90,4 +93,4 @@ const readAllAlong = (plays, lag = 40_000) =>
     plays.filter((p) => p.at).map((p) => ({ at: Date.parse(p.at) + lag, to: Date.parse(p.at) })).filter((x, i, all) => !i || x.to > all[i - 1].to).map((x, i, all) => ({ ...x, looked: (all[i + 1]?.at ?? x.at + 5_000) - 5_000 }))
   );
 
-module.exports = { answerMidgame, game, readAllAlong, windowOpenedAt, windowCall, db, world, toldLive };
+module.exports = { answerMidgame, midgameCalls, game, readAllAlong, windowOpenedAt, windowCall, db, world, toldLive };

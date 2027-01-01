@@ -10,8 +10,18 @@ export const TEXT_MAX = 140;
  *  it is given back, by every phone for itself (src/lib/sports/call-fair.ts): the room can't tell. */
 export const ASK_MS = { live: 60_000, back: 30_000 };
 export const ASK_WAS_MS = 25_000;
-/** The last word stands this long once everyone's in, so it can still be changed. */
-export const SETTLED_MS = 1_800;
+/** Played back, it shuts this long after the last touch once everyone's in: time for another chip. It was 1.8 seconds while one tap said how much. Live, nothing shuts one but its own minute (the
+ *  user, 2026-12-31: "The window should close when it's set to"): the ads are on, and whoever's in can still change theirs. */
+export const SETTLED_MS = 4_000;
+/** What can be put on a question, held to by the room: a whole number, to twice the biggest of the chips it says it has, and to 40 where it says nothing (a page from before they added up asks
+ *  those). Never more than `all`, whatever it says. The chips themselves are src/lib/sports/call-points.ts's. */
+export const BET = { all: 80, was: 40 };
+/** What an answer was before it was changed, with this on the end of it: a chip at a time is a change each, and forty's as many as are kept. Past that one goes from the middle, never the first of
+ *  them: whoever's seen the snap can't tap what they'd said before it off the end, and have it count for nothing. */
+export const changed = <T extends [answer: string, bet: number | null, t: number]>(was: T[] | undefined, x: T): T[] => ((a) => (a.length > 40 ? [...a.slice(0, 20), ...a.slice(21)] : a))([...(was ?? []), x]);
+/** The page that asks a question at every ad break, and has the quick ones (src/lib/sports/quick.ts). Each phone says which it is as it comes in (In `v`), and everybody's told (Who.v): where somebody in a
+ *  private room has an older one, the rest ask what theirs can, and it's one night for all of them. */
+export const PAGE = 2;
 /** From Start it to the first of it, on every phone at once. */
 export const COUNT_MS = 3_600;
 /** The furthest behind a television can be and still answer in its own time. */
@@ -155,6 +165,8 @@ export interface Who {
   hush?: boolean;
   /** Nobody's to be told they came ("Riley joined", src/play/room/joined.ts). Said to everybody but them. */
   still?: true;
+  /** Which page they have open (PAGE). Not there for one from before it was said. */
+  v?: number;
 }
 
 /** A question as the phones name it: call-prompt.ts's own, whole. The room keeps it and never reads it. */
@@ -305,7 +317,7 @@ export interface Want {
 
 /** Phone to room. */
 export type In =
-  | { k: "join"; key: string; name: string; /** A page from before faces sends an animal in its place. */ face?: string; animal?: string; colour: string; auto?: boolean; /** A private room's: what this phone's asking for of Reddit. */ fans?: Fan; /** A phone of whoever runs the site: nobody's told it came (worker.ts `tellCame`). */ own?: true }
+  | { k: "join"; key: string; name: string; /** A page from before faces sends an animal in its place. */ face?: string; animal?: string; colour: string; auto?: boolean; /** A private room's: what this phone's asking for of Reddit. */ fans?: Fan; /** A phone of whoever runs the site: nobody's told it came (worker.ts `tellCame`). */ own?: true; /** Which page this is (PAGE). */ v?: number }
   /** The host's; in a public lobby, anybody's: their plays say the game's begun. */
   | { k: "start"; list?: { body: Body; after: number; quick: number }[]; tail?: number }
   | { k: "q"; body: Body; first?: boolean }

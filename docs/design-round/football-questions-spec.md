@@ -1,6 +1,8 @@
 # Football's questions: more of them, and ones from the people in it
 
-Drawn December 31, 2026, for BACKLOG 1126 and 796 (with 1125's chips that add up). Nothing live has changed. The drawing is
+Drawn December 31, 2026, for BACKLOG 1126 and 796 (with 1125's chips that add up), and said yes to that night with one change: **a public room names
+nobody** ("just make sure it scales well with big public lobbies where we don't need to name people in every menu"). The first of its three parts (the
+questions, when they come, and the chips) is built: section 9 says where, and which of it is football's own. The drawing is
 `src/new/dev/questions-lab/`, built by `node scripts/dev-test/questions-lab-shots.js`. The game in it is Bills at
 Patriots, December 6, 2026 (401873105), from its own plays; the people are made up. Its field is `field-build`'s (`--with=field-build`), which isn't in this
 branch. What's asked today, and how it's settled and kept fair:
@@ -8,7 +10,8 @@ branch. What's asked today, and how it's settled and kept fair:
 
 **In five lines.** One question at every ad break, about 18 a game: there's always one on the drive you're watching, and up to three on the game.
 Nobody's ever asked between plays. Anybody can tap **Ask** and pick one of five; it comes up at the next drive with their face on it. Whoever's gone
-longest without one goes next, and people who want the same question ask it together. The chips are 5, 10 and 20, and twice that in the 4th quarter.
+longest without one goes next, and people who want the same question ask it together. The chips are 5, 10 and 20, they add up to 40 on one, and all of it
+is twice that in the 4th quarter.
 
 ## 1. How many, and when
 
@@ -59,8 +62,8 @@ About 13 of the 18 are quick and 5 are long. Within each, whichever kind has gon
 | 17 or more apart in the 4th | Only "run or throw?" and "does he catch one?": nobody's waiting to see who scores |
 | One that makes no sense any more | Called off, chips back, as today (`call-fair.ts`) |
 
-**Fewer, for yourself.** Skip one and the line it leaves offers **Ask me fewer**, once a night. One tap: "Only the big ones now", with Undo. The big
-ones are the long ones, about 5 a game (3 to 7). It's kept on the phone, for football. Changed any time at the foot of Ask: *Every ad break · The big
+**Fewer, for yourself.** Skip one and what it leaves offers **Ask me fewer**, once a game. One tap: "Only the big ones now", with Undo. The big
+ones are the long ones, about 5 a game (3 to 7). It's kept on the phone, for football. Changed any time under your questions (and, once there is one, at the foot of Ask): *Every ad break · The big
 ones · None*. People's questions are quick ones, so they go quiet with the rest; your own always comes up for you. Nobody else is told, and the room
 never counts somebody who's asked less as one it's waiting on.
 
@@ -109,9 +112,26 @@ Left out: penalties, whether a play is challenged, and the next man to score (no
 | **18, chips 5 10 20, double in the 4th (10 20 40)** | **0%** | **75%** | **7.1 people** |
 | 24, chips 10 20 40 | 19% | | |
 
-So: **5, 10, 20**, one tap puts 10 on it; **10, 20, 40 in the 4th**, one tap puts 20. Said once, on the 4th quarter's first question: "4th quarter.
-Chips are double". Chips add up (1125): 5 and 10 make 15, 10 and 10 make 20. The most on one is 20, and 40 in the 4th: letting them stack past that starts
-putting people out again (up to 2 in 100). A tap on what you've put down takes one back, and it's all yours to change till its time runs out.
+That was before the user asked for two 20s to make 40 on any question ("there's no way to put down two 20 chips to make 40"). Counted again with chips
+that add up, the same people betting up to the most there is when they'd have bet the biggest (`--most=`):
+
+| Chips 5 10 20, and the most on one | Out of points by the end | Won in the 4th quarter | Could still win at the last one |
+|---|---|---|---|
+| 40 all night, nothing double | 3.1% | 53% | 2.5 people of 15 |
+| 40, and 40 in the 4th with double chips | 2.3% | 62% | 5.0 |
+| **40, and 80 in the 4th with double chips** | **3.1%** | **72%** | **4.6** |
+| 20, and 40 in the 4th (drawn first) | 0% | 77% | 7.1 |
+| Today: 12 questions, chips 10 20 40 | 3.5% | 65% | 4.5 |
+
+So: **5, 10 and 20, to 40 on one; 10, 20 and 40 in the 4th quarter, to 80.** It's no harder on anybody than today (3.1% run out, and were 3.5%), and the
+4th quarter decides more of them. Said once, on the 4th quarter's first question: "4th quarter. Chips are double".
+
+- **A tap on an answer** puts the middle chip on it (10; 20 in the 4th), so one tap is still a whole bet.
+- **A tap on a chip** adds it, or as much of it as there's room for. Tapped before an answer, they gather in your hand and go down with it.
+- **A tap on what you've put down** takes the last one back. Down to none, your answer stands and still counts.
+- **The other answer** takes the whole pile across.
+- **It's yours to change till its minute is up**, whoever else has answered, and only then does it shut. Changed after the ball's been snapped, it's what
+  it was before that counts: the snap is known here half a minute after it happens, and nobody can have it both ways.
 
 It pays as it does today, by the odds it was asked at. A question counts as the 4th's by the quarter it was *asked* in.
 
@@ -127,6 +147,21 @@ Five questions, one tap, nothing typed, no second step: does the next drive get 
 (whoever's thrown to most) catch one; is the next score a touchdown or a field goal. Each is about *a drive that hasn't started*, so it's as good in ten
 minutes as it is now. Under each, what usually happens, counted at ad breaks in 2025: "58 in 100 do". One that somebody's already waiting on has their
 face and "Ask it with Theo".
+
+### Nobody's named in a public room
+
+Among people you know (the group, a party by link) it's faces and names, as drawn: "Rose asks", "Ask it with Theo". **In a public room it's how many and
+never who**: in Ask, in a card's heading, in the line that says what's next, in what's before yours. A party by link that's grown past a dozen does the same.
+
+| | People you know | A public room |
+|---|---|---|
+| A question in Ask that's waited on | "Ask it with Theo" | "7 want this one" |
+| Its card | "Rose asks", "Rose and 6 others ask" | "7 of you asked" |
+| Yours among them | "You and 6 others ask" | "You and 6 others" |
+| Somebody else's is next | "Next question / Rose asks" | "Next question / At a break" |
+| One person asked | "Rose asks" | "One of you asked" |
+
+A few faces beside a number are fine, as on the chips; a face by itself isn't, since that's a name to whoever knows it.
 
 ### The queue
 
@@ -155,6 +190,7 @@ Together is what makes a hundred work. One at a time, six in ten who ask in a fu
 
 | | What's seen |
 |---|---|
+| *(The names here are for people you know. In a public room each is a number: above.)* | |
 | **Nobody's asked** | We ask. The line says "Next question / At a break", as today |
 | **One person, alone** | Ask works: theirs is next, always. Ada and Max answer it |
 | **Two** | You take turns without being told to. Yours says "Up next", or "1 before it" |
@@ -200,14 +236,7 @@ Words that are fixed: *asks*, *Up next*, *2 before it*, *Ask it with*, *Your que
 
 ## 6. What has to change
 
-**The picker.** `src/lib/sports/call-prompt.ts` stays the only one. The lab's `picker.ts` (the rule, the nine kinds, `cameOf`, `toAsk`) moves into it and
-`call-view.ts`, football only; the lab's copy goes. New `make` kinds need their spec, words and views: `line`, `first`, `score`, `catch`, `how`, `ball`,
-`before`, `down`, `opens` (`make-game.ts` `makeSpec` and `makeWords`, `call-view.ts` `viewOf` and `standingOf`, `call-fair.ts` for what shuts each: the
-next snap from scrimmage, for every quick one). `quick-odds.json` joins `call-odds.json`. College has no odds still, and so no points.
-
-**Points.** `call-points.ts`: `SIZES` by the quarter a question was asked in (`sizesFrom` takes a list already, and `SizesContext` in `midgame/table.tsx`
-draws it). Nights already going when it's released keep 10, 20, 40: a game's sizes are fixed by its first question (`body.sizes` in a room, `make.sizes`
-in the group's), so nobody's bank is worked out two ways. Bots' stakes (`call-bots.ts`) from the same list.
+**The picker and the points** are built (section 9).
 
 **The rooms' Worker** (`rooms/src/protocol.ts`, `room.ts`). It can't read plays, and doesn't need to:
 
@@ -220,7 +249,6 @@ in the group's), so nobody's bank is worked out two ways. Bots' stakes (`call-bo
   now, checks `want` was at its head when the break came, and **puts the names on itself**: no phone can say who's asking. A `want` it doesn't know is
   one of ours.
 - `first`: a swap is the same message with another kind; the room keeps both, so only whoever asked is told.
-- The answers it takes: any whole number to 40 (today 0 to 10, 20 and 40 only, which chips that add up would break).
 - Old phones: one that doesn't know `want` names our own question and is outvoted, and shows what the room opened, without the face.
 
 **The group's** (`src/lib/server/sports/midgame.ts`, `/api/sports/midgame`, one migration):
@@ -238,21 +266,64 @@ questions a game are six more opened and shut. The group's: one more small read 
 on a real drive, with a punt, a fumble, a safety, a half that cuts it short; the queue with 2, 12 and 100 (order, joined, leaving, back in two minutes);
 a break named by phones that heard of an ask at different times opens once; nobody behind is told who asked later.
 
-**In what order.** (1) The picker, the kinds and the chips, in both places: it's most of what was asked for and stands alone. (2) Ask, in rooms.
+**In what order.** (1) The picker, the kinds and the chips, in both places: built. (2) Ask, in rooms.
 (3) Ask, in the group's, with own pace. Each can go live by itself.
 
 ## 7. What was wrong today, found on the way
 
 - The first question comes 7 to 12 minutes after the kickoff, and half of all of them aren't known for 32 minutes. Most of "it's quiet" is that.
 - `night-numbers.js` never gave its people their points back during a night, so its "ran out of points" has been too high since it was written. Mended here.
-- A bet of anything but 0 to 10, 20 or 40 is dropped by the room without a word, so chips that add up (1125) need the room released first.
+- A bet of anything but 0 to 10, 20 or 40 was dropped by the room without a word, so chips that add up (1125) need the room released first.
 
 ## 8. Not drawn
 
 Basketball, baseball and hockey: the queue would be the same, and the breaks and kinds need their own count. A host who picks who asks. Writing your own.
 
+## 9. What's built, and where a sport's own begins
+
+**Every sport's** (`src/lib/sports/`):
+
+| | |
+|---|---|
+| `ask-pace.ts` | How often: the gap (four minutes), how many long ones at once (three), turn and turn about, *every ad break / the big ones / none*, when the next one comes, which one to bring up now. What a room, a phone alone, the group's and our server all ask |
+| `quick.ts` | What a quick question is: a name, a side, somebody, a line. What a sport has to say about one: whether it's as it should be, its words, when it'll be known, how near it is, what came of it. `QUICKS` is the list of sports that have some |
+| | **Its name has its sport in front, everywhere it's kept or sent**: `football-first`. Every sport has a *first*, a *run*, an *opens*, and the rooms, the record of a night and our database keep them all together. A sport's own file is handed the rest of it (`first`) and never sees another's |
+| `riding.ts` | Of what you've something on: the soonest known first, and how near |
+| `call-points.ts` | The chips (`CHIPS`, `DOUBLE`), the most on one (`mostOf`), a hand of them (`addChip`, `handOf`, `stakeIn`) |
+| `new/sports/midgame/` | The table and its tray, the two rows, *Ask me fewer*, *Questions for you* |
+
+**Football's own:**
+
+| | |
+|---|---|
+| `ask-football.ts` | Which breaks are ad breaks, when it's quiet, which question goes where, how likely each answer is, the 4th quarter's double chips |
+| `quick-football.ts` | Its eight quick questions: words, and what settles each from ESPN's plays |
+| `quick-odds.json` | What its odds are fitted on |
+| `new/sports/midgame/field-line.tsx` | The line to get to, on the grass |
+
+So another sport is two files and its odds: one with what it can ask and how each comes out, added to `QUICKS`; one with its breaks, its quiet times, its
+turns and how it's said (`words`: "Every ad break", about 18, about 5, "4th quarter"), added to `paces` in `ask-pace.ts`. Adding it there turns it on for the
+group's watch along too. Two lists outside those: what the rooms' Worker takes (`rooms/src/night.ts` `QUICK` and `SAID`), and, for a public room, which
+games there are at all (`src/play/sports.ts`, football's alone today). The long ones from before (`drive`, `player`, `again`...) keep the names they're
+saved by.
+
+**As built, where it isn't as drawn**
+
+- The first question's "Who scores first?", from three minutes before the kickoff, and it's gone at the kickoff. Whoever comes in after that (every
+  public room that fills during the game) is asked the best there is at that moment, and the next waits four minutes.
+- A room's question stays up its whole minute, though everybody's in. Nobody's waited for by name.
+- The tray with the chips in it stays where it is till it shuts. It used to start back under the table four seconds before, with a thumb on it.
+- **Nothing stands on the words**, whoever's in it and however many chips they've put down: yours stands lowest, a pile of yours rises no more than a few
+  pixels (`RISE` in `table.tsx`), and a second row stands behind the first. `table-look.js` says how far under the words the nearest chip is, and
+  "TOO NEAR" where it's less than a pixel.
+- **Two kinds of page at once.** Each phone says which page it has. In a private room with one from before, everybody's asked what that one can be asked,
+  by its rule (12 a game), till it's opened again; then it's the new night for all of them. In a public room the new ones are asked, and an old page isn't
+  shown the quick ones. The group's server never sends one to an old page, and tells it to open the app again if it answers at that break. Checked with a
+  whole recorded game: `scripts/dev-test/two-pages.js`.
+- **The order to release**: the rooms' Worker, then the site with migration 0561 (what an answer was before it was changed). The old page works with the
+  new room.
+
 ## Seen in the pictures, for the build
 
-- In a room of a hundred the stacks of chips stand over "wins 11" (`crowd`): the stack starts lower, or the words move up.
 - The couch's "2 BEFORE YOURS" touches both edges of its chip, at every width: "2 TO GO", or smaller.
 - At 360 "Whoever's gone longest without one goes next" leaves "next" alone on a second line.

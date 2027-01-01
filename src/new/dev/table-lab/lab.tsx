@@ -54,7 +54,7 @@ function Drawn({ q }: { q: Record<string, string | undefined> }) {
         <Table
           id="lab" league="football/nfl" mark={<Avatar id="p0" name="Rose" size={40} />} bet={you?.bet ?? 20} left={200} {...c}
           phase={phase} on={phase === "ask" ? [] : phase === "mine" ? c.on.slice(0, c.on.length > 12 ? 40 : 3) : c.on} waiting={c.on.slice(1, 4)} told={phase === "told" ? c.told : null} note={phase === "told" ? c.note : "We’ll know by halftime"} words={phase === "ask" ? c.words : undefined}
-          onAnswer={() => {}} onSize={() => {}} onSkip={() => {}} tight={q.tight === "1"}
+          onAnswer={() => {}} onChip={() => {}} onBack={() => {}} onSkip={() => {}} tight={q.tight === "1"}
         />
       </div>
     </div>

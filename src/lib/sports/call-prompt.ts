@@ -7,6 +7,7 @@ import { ruledOut, statusesAt, type GameInjury } from "./live-status";
 import { FROM_NOW_MS, byWords, callChoices, makeWords, nextDrive, type GameAt, type MakeAsk, type PartWords } from "./make-game";
 import { surname as surnameOf } from "./matchup-game";
 import type { ProjectedPlayer } from "./projections";
+import type { FootballQuick } from "./quick-football";
 import type { Play, Stats } from "./sport";
 import { windowOpenedAt, type PlayWindow } from "./window";
 
@@ -30,7 +31,9 @@ import { windowOpenedAt, type PlayWindow } from "./window";
 // deals the same questions, best first (`bestCalls`), and how the next drive ends (its four endings), without the rules that space them
 // out, never one already asked. A person's call stays open two minutes, so whoever's watching has the time to get in.
 
-export type PromptKind = "drive" | "player" | "pair" | "points" | "half" | "touchdown" | "again" | "next" | "ends";
+export type PromptKind = "drive" | "player" | "pair" | "points" | "half" | "touchdown" | "again" | "next" | "ends" | QuickKind;
+/** The ones about the next few minutes, each with its sport's name in front (quick.ts), which are asked by another rule (ask-pace.ts). */
+export type QuickKind = FootballQuick;
 
 export interface PromptSide {
   id: string;
@@ -53,6 +56,8 @@ export interface PromptIn {
   plays: Play[];
   /** Away first. */
   sides: PromptSide[];
+  /** When it was to begin (ms), for what's asked before it does. */
+  starts?: number | null;
   /** The pregame line's total, or null. */
   total: number | null;
   /** Its margin: the home side's (3.5: favoured by it; -3.5: the away side is), or null. */
@@ -501,7 +506,7 @@ export interface NextCall {
  * that it's at a break in the game, and nobody knows when that'll be (in the middle, six and a half minutes later: scripts/dev-test/calls-minute.js), so nothing here says. `asked`: the breaks that
  * have had one, and whether it was called off (it keeps nothing waiting, but its break's been had); `quiet`: a call a person made, or the one a night began with.
  */
-export function nextCall(o: { plays: Play[]; asked: { at: number; off?: boolean }[]; quiet: number | null; over: boolean }): NextCall {
+export function nextCall(o: { plays: Play[]; asked: { at: number; off?: boolean }[]; quiet: number | null; over: boolean }, pace = { gap: PROMPT_GAP_MS, quiet: AFTER_CALL_MS }): NextCall {
   const last = o.plays.filter((p) => !p.final).at(-1);
   if (!last) return { k: "break" };
   const left = clockS(last.clock) ?? QUARTER_S;
@@ -510,7 +515,7 @@ export function nextCall(o: { plays: Play[]; asked: { at: number; off?: boolean 
   if (o.over || last.period > 4 || (last.period === 4 && (between || left < 150))) return { k: "none" };
   const newest = Math.max(-Infinity, ...o.asked.flatMap((a) => (a.off ? [] : [a.at])));
   if (last.kind === "end-of-half") return o.asked.some((a) => a.at >= timeOf(last) - 1_000) ? { k: "second" } : { k: "break" };
-  const at = Math.max(newest + PROMPT_GAP_MS, (o.quiet ?? -Infinity) + AFTER_CALL_MS) + SETTLE_MS + FEED_LEAST_MS;
+  const at = Math.max(newest + pace.gap, (o.quiet ?? -Infinity) + pace.quiet) + SETTLE_MS + FEED_LEAST_MS;
   return { k: last.period === 2 && left < 75 ? "half" : "break", ...(Number.isFinite(at) && { at }) };
 }
 
