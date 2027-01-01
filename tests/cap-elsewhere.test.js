@@ -73,6 +73,7 @@ test("an empty place is due and nothing else is: a first team by how many are le
     const r = revealIn(REF, s, "you", 3, () => null);
     const back = r.lineup.starters.filter((x) => x.back !== undefined);
     assert.deepEqual(back.map((x) => x.back).sort(), [...paid.values()].sort());
+    assert.equal(r.lineup.all, true, "everybody counts, so nobody's only started");
     act(s, 3, { fill: true });
     assert.deepEqual(due(s, 3), []);
   }
