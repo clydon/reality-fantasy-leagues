@@ -60,7 +60,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     return (await onSheet(p)).left;
   };
   const people = (p) => p.locator("[role=dialog]:visible [data-answer]").evaluateAll((els) => els.map((e) => e.getAttribute("data-answer")));
-  const adds = (s, all) => s.left + Object.values(s.on).reduce((a, b) => a + b, 0) === all;
+  // (A bank of 2,186.5 is shown as 2,187 and half a chip can't be bet: with everything down there's nothing left, and that's one under.)
+  const adds = (s, all) => { const off = all - s.left - Object.values(s.on).reduce((a, b) => a + b, 0); return off === 0 || (off === 1 && s.left === 0); };
   const run = async (k, f, o) => {
     if (!want(k)) return;
     const b = await phone(o);
@@ -78,6 +79,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   try {
     await run("table", async (p) => {
       const all = await fresh(p);
+      const bank = await p.evaluate(() => Number((/Bank ([\d,]+)/.exec(document.body.innerText) ?? [])[1]?.replace(/,/g, "")));
+      check(all === bank + 100, "table: what there is to bet is the bank as the page says it, and the 100 that's free", { all, bank });
       const d = p.locator("[role=dialog]:visible").last();
       const who = await people(p);
       check((await onSheet(p)).says.includes("Tap"), "table: it says what to do first", (await onSheet(p)).says);
@@ -98,9 +101,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       await wait(200);
       await d.locator("[data-all-in]").click();
       s = await onSheet(p);
-      check(s.left === 0 && s.on.boot === all && (await d.locator("[data-bets-next]").getAttribute("data-bets-next")) === "done", "table: all in, and its button says Done", s);
+      check(s.left === 0 && adds(s, all) && (await d.locator("[data-bets-next]").getAttribute("data-bets-next")) === "done", "table: all in, and its button says Done", s);
       await wait(700);
-      { const ok = (k) => total(k) === all, k = await until(ok); check(ok(k), "table: and it's in, nothing pressed", k); }
+      { const ok = (k) => total(k) === s.on.boot, k = await until(ok); check(ok(k), "table: and it's in, nothing pressed", k); }
       await d.locator('[data-bet-tab="idol"]').click();
       await wait(200);
       await d.locator('[data-answer-option="yes"]').click();
@@ -108,7 +111,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       check(!s.on.idol && /Nothing left/.test(s.says), "table: another with nothing left puts nothing down, and says why", s);
       await wait(200);
       await d.locator('[data-bet-tab="boot"]').click();
-      await wait(200);
+      await wait(450);
       for (let n = 0; n < 12 && (await pileOn(p, who[2]).count()); n++) { await pileOn(p, who[2]).click(); await wait(180); }
       s = await onSheet(p);
       check(s.left === all && !s.on.boot, "table: all of it back again, a chip at a time", s);
@@ -120,6 +123,28 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       s = await onSheet(p);
       check(s.on.boot === 10 && adds(s, all), "table: two taps of one slip are a 10", s);
       await shot(p, "table");
+      // Who somebody is: the i on their face, which puts nothing on them; and their card's button, which puts on what a tap does.
+      const i = (x) => d.locator(`[data-answer="${x}"] [data-who]`);
+      check((await i(who[1]).count()) === 1 && (await p.locator("[role=dialog]:visible [data-answer] [data-who]").count()) === who.length, "table: an i on every face");
+      const at = await i(who[1]).boundingBox(), name = await i(who[1]).getAttribute("data-who");
+      for (const [x, y] of [[0.06, 0.94], [0.5, 0.6], [0.9, 0.5]]) {
+        await p.touchscreen.tap(at.x + at.width * x, at.y + at.height * y);
+        const card = p.locator("[role=dialog]:visible", { has: p.locator("[data-choose]") }).last();
+        await card.waitFor({ timeout: 15000 });
+        if (x === 0.9) {
+          check((await card.locator("[data-choose] button").first().innerText()).trim() === `Bet on ${name}`, "table: their card bets on them", await card.locator("[data-choose]").innerText());
+          await card.locator("[data-choose] button").first().click();
+        } else await p.keyboard.press("Escape");
+        await p.waitForFunction(() => [...document.querySelectorAll("[role=dialog]")].filter((e) => e.offsetParent !== null || e.getClientRects().length).at(-1)?.querySelector("[data-bet-ask]"), null, { timeout: 15000 });
+        await wait(400);
+        s = await onSheet(p);
+        check(s.on.boot === (x === 0.9 ? 20 : 10) && adds(s, all), x === 0.9 ? "table: and that's the same 10 a tap is" : "table: the i opens their card, and no chip goes on", s);
+      }
+      await i(who[1]).click();
+      await p.locator("[role=dialog]:visible").last().locator("text=" + name).first().waitFor({ timeout: 15000 });
+      check((await p.locator("[role=dialog]:visible [data-choose]").count()) === 0, "table: with chips on them, their card's only to read");
+      await p.keyboard.press("Escape");
+      await wait(800);
     });
     await run("two", async (p) => {
       const all = await fresh(p);
@@ -153,6 +178,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       await wait(250);
       const legs = await people(p);
       check(legs.length === 1 && legs[0] === "boot+idol", "both: the two are offered together", legs);
+      const both = await p.locator('[role=dialog]:visible [data-answer="boot+idol"]').innerText();
+      check(/ goes home\n(An|No) idol is found/.test(both), "both: each is said as what would happen", both);
       await putOn(p, "ticket", legs[0], 50);
       let s = await onSheet(p);
       check(s.on.ticket === 50 && adds(s, all), "both: 50 on it", s);
@@ -160,13 +187,12 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       await wait(700);
       { const ok = (k) => k.ticket?.stake === 50, k = await until(ok); check(ok(k), "both: and it's kept", k); }
       await d.locator('[data-bet-tab="idol"]').click();
-      await wait(250);
+      await wait(450);
       await pileOn(p, "yes").click();
       s = await onSheet(p);
       check(!s.on.ticket && !s.on.idol && /came off/.test(s.says) && adds(s, all), "both: one of them taken off takes it too, and says so", s);
       await wait(700);
-      const k = await kept();
-      check(!k.ticket && !k.idol && k.boot?.stake === 50, "both: and the same is kept", k);
+      { const ok = (k) => !k.ticket && !k.idol && k.boot?.stake === 50, k = await until(ok); check(ok(k), "both: and the same is kept", k); }
     });
     await run("kept", async (p) => {
       const all = await fresh(p);
@@ -222,8 +248,12 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
         for (const x of [p, q]) await x.reload({ waitUntil: "load" });
         for (const x of [p, q]) {
           await openBets(x, null);
-          const s = await onSheet(x);
-          check(Object.values(s.on).reduce((n, y) => n + y, 0) === total(k) && adds(s, all), "phones: opened again, each shows what's kept", s);
+          // (It opens on what this phone had of it, and what's kept comes in under it.)
+          const ok = (s) => Object.values(s.on).reduce((n, y) => n + y, 0) === total(k) && adds(s, all);
+          let s = await onSheet(x);
+          const from = Date.now();
+          while (!ok(s) && Date.now() - from < 15000) { await wait(200); s = await onSheet(x); }
+          check(ok(s), `phones: opened again, each shows what's kept (${Date.now() - from} ms)`, [s, k]);
         }
       } finally {
         await other.close();
@@ -271,7 +301,31 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
           for (const tab of await p.locator("[role=dialog]:visible [data-bet-tab]").evaluateAll((els) => els.map((e) => e.getAttribute("data-bet-tab")))) {
             await p.locator(`[role=dialog]:visible [data-bet-tab="${tab}"]`).click();
             await wait(350);
-            if (tab === "boot") await putOn(p, "boot", (await people(p))[1], 50);
+            if (tab === "boot") {
+              // (A tall pile on one and a single chip on another: neither's under the i, or over a name.)
+              await putOn(p, "boot", (await people(p))[1], 2070);
+              await p.locator(`[role=dialog]:visible [data-answer-option="${(await people(p))[2]}"]`).click();
+              await wait(500);
+              const near = await p.evaluate(() => {
+                const box = (e) => e.getBoundingClientRect(), hit = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+                const round = (a, b) => Math.hypot((a.left + a.right - b.left - b.right) / 2, (a.top + a.bottom - b.top - b.bottom) / 2) < (a.width + b.width) / 2 - 0.5;
+                return [...document.querySelectorAll("[role=dialog] [data-answer]")].flatMap((e) => {
+                  const mark = e.querySelector("[data-who] > span"), pile = e.querySelector("[data-pile]"), name = e.querySelector("[data-answer-option] > span:last-child > *");
+                  if (!mark) return [];
+                  const m = box(mark), out = [], r = document.createRange();
+                  if (name) { r.selectNodeContents(name); if (hit(m, box(r))) out.push("i on the name"); }
+                  if (m.top < box(e).top + 3) out.push("i on the line");
+                  if (pile) {
+                    for (const c of pile.querySelectorAll(".chip-land > span")) if (round(m, box(c))) out.push("i on a chip");
+                    r.selectNodeContents(pile.querySelector("b")); const n = box(r);
+                    if (hit(m, n)) out.push("i on its number");
+                    if (round(m, box(pile.querySelector("span.bg-foreground")))) out.push("i on the minus");
+                  }
+                  return out.map((x) => `${e.innerText.trim().slice(0, 20)}: ${x}`);
+                });
+              });
+              check(!near.length, `looks ${width}: the i's clear of the chips, the line and the names`, near);
+            }
             if (tab === "idol") await putOn(p, "idol", "yes", 20);
             const seen = await p.evaluate(() => {
               const d = [...document.querySelectorAll("[role=dialog]")].at(-1);

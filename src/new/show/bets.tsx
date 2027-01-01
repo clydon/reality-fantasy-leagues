@@ -8,8 +8,10 @@ import { ChevronRight } from "lucide-react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { answerOf, BetTable, comboKey, legsOf, onIt, TRAY, type Ask, type Purse, type Short } from "@/lib/game/chips";
 import { ticketWins, timesOf } from "@/lib/game/bet-times";
+import { yesNoSaid } from "@/lib/game/yes-no-said";
 import { answersApi, useAfterAnswers, type GameQuestions, type QuestionFace, type QuestionView } from "../data";
 import { takenOut } from "../outbox";
+import { Peek } from "../face/peek";
 import { slideChip } from "../ui/chip";
 import { ChipTray, Pile, useNoSlip } from "../ui/chip-tray";
 import { FitLine, FitName } from "../ui/fit-line";
@@ -38,7 +40,7 @@ function termsOf(d: GameQuestions, now: number): { asks: Ask[]; purse: Purse; mi
   const b = d.bank!;
   // (Behind on a game everybody plays together, the bank waits till you've seen who's still in: the route holds it to the same.)
   const waits = d.questions.some((q) => q.status === "behind" && q.stakeRoom != null && q.catchUp != null);
-  const purse = b.bonus ? { free: b.bonus.each, one: b.bonus.one, bank: waits ? 0 : b.room } : { free: 0, one: null, bank: b.left + qs.reduce((n, q) => n + stakeIn(q.mine), 0) };
+  const purse = b.bonus ? { free: b.bonus.each, one: b.bonus.one, bank: waits ? 0 : b.room, up: !waits && b.room > 0 && (b.most === null || b.room < b.most) ? Math.round(b.balance) - Math.floor(b.balance) : 0 } : { free: 0, one: null, bank: b.left + qs.reduce((n, q) => n + stakeIn(q.mine), 0) };
   return { asks, purse, mine: Object.fromEntries(qs.map((q) => [q.id, q.mine])) };
 }
 
@@ -120,7 +122,7 @@ const untilOf = (d: GameQuestions) => {
 const profit = (stake: number, times: number) => n0(stake * (times - 1));
 const every = (q: QuestionView, a: string, times = timesOf(q, a)) => (q.odds === "pool" ? "Right shares the pot" : `20 wins ${profit(20, times)}`);
 
-type Choice = { id: string; name: string; face?: QuestionFace | null; legs?: { id: string; name: string; does: string; face: QuestionFace | null }[]; times: number };
+type Choice = { id: string; name: string; face?: QuestionFace | null; legs?: { id: string; name: string; /** What would happen: "Danny goes home", "An idol is found". */ said: string; face: QuestionFace | null }[]; times: number };
 
 /** A question's answers, as they're shown: everybody in the order of their names, or its few words. Null where who can be picked is a list with a search and numbers of its own. */
 function choicesOf(q: QuestionView, cast: Map<string, QuestionFace>): Choice[] | null {
@@ -151,8 +153,8 @@ function combos(q: QuestionView, qs: QuestionView[], t: BetTable, cast: Map<stri
         times: (ticketWins(q.ticket!, parts) ?? 0) + 1,
         legs: parts.map(({ q: x, answer }) => {
           const ids = idsOf(answer);
-          const does = askDoes(x);
-          return { id: x.id, name: ids.map((id) => answerWords({ ...x, wager: null }, id, cast)).join(" or "), does: does ?? `· ${tabOf(x)}`, face: ofNames(x) ? ((x.faces ?? []).find((f) => f.id === ids[0]) ?? cast.get(ids[0]) ?? null) : null };
+          const does = askDoes(x), name = ids.map((id) => answerWords({ ...x, wager: null }, id, cast)).join(" or ");
+          return { id: x.id, name, said: does ? `${name} ${does}` : (x.answer === "yesNo" && yesNoSaid(x.ask, ids[0] === "yes")) || `${x.ask} ${name}`, face: ofNames(x) ? ((x.faces ?? []).find((f) => f.id === ids[0]) ?? cast.get(ids[0]) ?? null) : null };
         }),
       };
     });
@@ -160,7 +162,7 @@ function combos(q: QuestionView, qs: QuestionView[], t: BetTable, cast: Map<stri
 
 // ---------- the answers ----------
 
-function Answers({ choices, piles, on, shut, labels, onPick, onBack }: { choices: Choice[]; piles: Record<string, number[]>; on: string | null; shut: boolean; /** What each pays, on itself: they're different, or few. */ labels: (c: Choice) => string | null; onPick: (id: string) => void; onBack: (id: string) => void }) {
+function Answers({ choices, piles, on, shut, labels, look, onPick, onBack }: { choices: Choice[]; /** Whose card the i on a face opens, and from which game. Null: they aren't people. */ look: { seasonId: string; game: string } | null; piles: Record<string, number[]>; on: string | null; shut: boolean; /** What each pays, on itself: they're different, or few. */ labels: (c: Choice) => string | null; onPick: (id: string) => void; onBack: (id: string) => void }) {
   const faces = choices.some((a) => a.face?.photo);
   const across = choices.length > 12 ? 5 : 4;
   // As large as the room there is, so nobody has to scroll to find who they want.
@@ -186,7 +188,7 @@ function Answers({ choices, piles, on, shut, labels, onPick, onBack }: { choices
                 <span className="flex items-center gap-3 p-3 text-left">
                   {a.legs.some((l) => l.face?.photo) && <span className="flex flex-none gap-[3px]">{a.legs.filter((l) => l.face).map((l) => <Face key={l.id} src={l.face!.photo} name={l.name} className="h-[76px] w-[60px] text-num-lead" />)}</span>}
                   <span className="min-w-0 flex-1 pr-12">
-                    {a.legs.map((l) => <b key={l.id} className="type-row block leading-tight">{`${l.name} ${l.does}`}</b>)}
+                    {a.legs.map((l) => <b key={l.id} className="type-row block leading-tight">{l.said}</b>)}
                     <span className="mt-1.5 block text-detail text-muted-foreground">{pays}</span>
                   </span>
                 </span>
@@ -197,6 +199,10 @@ function Answers({ choices, piles, on, shut, labels, onPick, onBack }: { choices
                 </span>
               )}
             </button>
+            {/* (Who that is, without a chip going on them: the i's a button of its own. Its card bets on them as a tap on the face does, while there's nothing there yet.) */}
+            {look && a.face && (
+              <Peek snug seasonId={look.seasonId} who={{ name: a.face.name, photo: a.face.photo }} called={a.name} game={look.game} choose={shut || chips.length ? undefined : { label: `Bet on ${a.name}`, onChoose: () => onPick(a.id) }} />
+            )}
             {chips.length > 0 && <Pile chips={chips} low={faces} held={shut} onBack={() => onBack(a.id)} label={`Take ${n0(chips[chips.length - 1])} back off ${a.name}`} />}
           </div>
         );
@@ -373,7 +379,7 @@ export function useBetsSheet(target: SheetTarget | null, all: GameQuestions | nu
           <PlainAsk key={q.id} target={target} d={d} q={q} />
         ) : (
           <>
-            <Answers choices={choices} piles={piles} on={on ?? null} shut={shut} labels={(c) => (c.legs || !ofNames(q) || !same ? every(q, c.id, c.times) : null)} onPick={pick} onBack={back} />
+            <Answers choices={choices} piles={piles} on={on ?? null} shut={shut} look={q.answer === "person" ? { seasonId: target.seasonId, game: target.leagueId } : null} labels={(c) => (c.legs || !ofNames(q) || !same ? every(q, c.id, c.times) : null)} onPick={pick} onBack={back} />
             {!made && !shut && (!choices.length || adding) && (
               <div className={choices.length ? "mt-4" : ""}>
                 <Answer q={{ ...q, wager: null, bonusBets: false }} value={null} plain others={d.questions} onValue={(a) => idsOf(a).at(-1) && pick(idsOf(a).at(-1)!)} />
