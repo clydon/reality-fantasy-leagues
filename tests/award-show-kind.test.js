@@ -95,3 +95,16 @@ test('Start a game offers an award show only what plays with nobody in a cast, a
   assert.ok(offered({ awards: true }).includes('see'));
   assert.ok(offered({}).length > 3);
 });
+
+// How it works on an award show: one night, so no season strip, nobody who's in it week to week, and nothing in force from an episode.
+test("an award show's rules say nothing of a season, a premiere or its regulars", () => {
+  const { howItWorks } = require("../src/lib/game/formats/rulebook-describe.js");
+  const blocks = awardsBlocks({ show: 'The Lanterns' });
+  const updates = [{ episode: 1, kind: "start", title: null }, { episode: 1, kind: "end", title: null }];
+  const said = (o) => JSON.stringify(howItWorks(blocks, { seen: 1, episodeCount: 1, updates, ...o }));
+  const mine = said({ awards: true });
+  assert.doesNotMatch(mine, /premiere|Episode 1|Ends with|finale/i);
+  assert.match(mine, /Award show/);
+  assert.match(mine, /"season":null/);
+  assert.match(said({}), /In force from the premiere/, "any other show's as it was");
+});

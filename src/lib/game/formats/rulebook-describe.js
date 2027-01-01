@@ -288,6 +288,7 @@ function updatesFor(blocks, updates, seen) {
  *   phaseStarts   { phaseId: episode } confirmed for this season
  *   castCount     the season's real cast size, over the usual one
  *   compiled, aliases, points, ownership   what scores (pointGroups)
+ *   awards        an award show: one night, no season, no regulars, nothing that starts with an episode
  *   updates       the timeline (updatesFor); lineage: where it came from, in a line
  */
 function howItWorks(blocks, opts = {}) {
@@ -319,23 +320,23 @@ function howItWorks(blocks, opts = {}) {
   const groups = pointGroups(b, { ...opts, names: true });
 
   return {
-    kind: { key: kind, name: K.name, start, line: start ? `${K.name} · ${start}` : K.name },
+    kind: { key: kind, name: opts.awards ? 'Award show' : K.name, start, line: opts.awards ? 'Award show' : start ? `${K.name} · ${start}` : K.name },
     show: b.show || null,
     tagline: b.tagline || null,
     premise: b.premise || null,
     jump: [
-      { key: 'rundown', label: blockLabel(b, 'segments') },
-      { key: 'season', label: blockLabel(b, 'season') },
-      { key: 'who', label: blockLabel(b, 'cast') },
+      { key: 'rundown', label: opts.awards ? 'On the night' : blockLabel(b, 'segments') },
+      ...(opts.awards ? [] : [{ key: 'season', label: blockLabel(b, 'season') }]),
+      ...(opts.awards ? [] : [{ key: 'who', label: blockLabel(b, 'cast') }]),
       { key: 'points', label: pointsLabel },
     ],
     rundown: {
-      label: blockLabel(b, 'segments'),
+      label: opts.awards ? 'On the night' : blockLabel(b, 'segments'),
       segments: list(b.segments).map((s, i) => ({
         n: i + 1, id: s.id, name: s.name, summary: s.summary || null, decided: decidedLine(s, b), often: oftenLine(s, b), stake: stakeOf(s),
       })),
     },
-    season: {
+    season: opts.awards ? null : {
       label: blockLabel(b, 'season'),
       unit,
       total,
@@ -369,7 +370,8 @@ function howItWorks(blocks, opts = {}) {
       noPoints,
       groups: noPoints ? groups.map((g) => ({ ...g, items: g.items.map((i) => Object.fromEntries(Object.entries(i).filter(([k]) => k !== 'points'))) })) : groups,
     },
-    updates: updatesFor(b, opts.updates, seen),
+    // (One night a year: there's no premiere its rules are in force from.)
+    updates: updatesFor(b, opts.awards ? list(opts.updates).filter((u) => u && u.kind !== 'start' && u.kind !== 'end') : opts.updates, seen),
     lineage: opts.lineage || null,
     results: K.results,
     // The season games this rulebook can feed (rulebook-fits.js): the kind's, less any its rules can't.
