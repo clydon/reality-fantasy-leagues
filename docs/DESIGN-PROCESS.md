@@ -83,6 +83,9 @@ can review on their own, phone or desk:
 - **Before and after**, side by side where there's a before (the bench's situations give today's page in each: `.ui-atlas/situations/`).
 - **Each situation that matters**, at 390 px first: the lenses (own pace, shared, exclusive, stages, spoilers) and the flavors
   (competition, sports, story) the design claims to handle.
+- **Two people, six, twelve** (the user, 2026-12-31): "Just a general rule, the design works for 2, 6, 12, or more while still looking
+  beautiful." A row of faces that doesn't fit stays on one line and swipes sideways, the last one showing cut by the edge; you, or the
+  captain, stay first. Two people get the room, never six places with four of them empty.
 - **The flows as sequences**: tap, sheet, back, the same unsaved choice still there; a move made; a reveal.
 - **A caption on each frame**: what you're looking at, which situation and lens, what changed and why, and what was judged there
   (the lay-of-the-land and busy tests: what's first, taps to what matters, the casual path and the sweat's).
