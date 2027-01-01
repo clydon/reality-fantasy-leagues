@@ -25,6 +25,7 @@ import { EVERYTHING, seenThrough } from "./guard";
 import { readStates } from "./league-states";
 import { games } from "./show-space";
 import { bioOf, propertyViews, propsOf, seasonCastProperties, type CastPropertyView } from "./cast-props";
+import { nomineeFaces } from "./award-facts";
 import { showTable } from "@/lib/stats/show";
 import { pluralWord } from "@/lib/game/show-words";
 import { phasesFrom, seasonRules, type SeasonBook } from "./phase-starts";
@@ -271,7 +272,7 @@ export async function seasonStats(user: SessionUser | null, seasonId: string, co
   const [f, properties, { rows: [which] }] = await Promise.all([
     user ? seasonFactsFor(user, seasonId, couchId) : seasonFactsFor(null, seasonId, null, asOf),
     seasonCastProperties(seasonId),
-    pool.query(`SELECT s.slug, ss.season_number AS n FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1`, [seasonId]),
+    pool.query(`SELECT s.slug, s.kind, ss.season_number AS n FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1`, [seasonId]),
   ]);
   // Who voted for whom, from the season's research, on the episodes you've seen (the facts stop at your mark): the stats' `votes`.
   const [unsure] = await Promise.all([unsettledFacts(seasonId, f.mark), which ? stampVoteRecords(pool, f.facts, { always: true, show: which.slug, season: Number(which.n) }) : null]);
@@ -311,6 +312,8 @@ export async function seasonStats(user: SessionUser | null, seasonId: string, co
     ...stats,
     properties: views,
     cast,
+    // (An award show has nobody in it: who's up for something is who its games are drawn with.)
+    ...(which?.kind === "awards" ? { nominees: await nomineeFaces(seasonId) } : {}),
     seenThrough,
     pointsFrom: f.pointsFrom,
     unsure: Object.fromEntries([...unsure].map(([n, people]) => [n, Object.fromEntries(people)])),

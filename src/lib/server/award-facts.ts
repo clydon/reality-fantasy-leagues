@@ -291,3 +291,17 @@ export async function refreshAwardFacts(most = 60): Promise<number> {
   await pool.query("DELETE FROM award_facts WHERE key LIKE 'tmdb:%' AND fetched_at < now() - interval '178 days'");
   return n;
 }
+
+/** Nominees to draw a game with: one from each award in turn, people before what they're in, each once, only with a picture of their own. In the order the awards are given, so never a word of who won. */
+export async function nomineeFaces(seasonId: string, most = 24): Promise<{ name: string; photo: string }[]> {
+  const { rows } = await pool.query<{ name: string; photo: string }>(
+    `SELECT name, photo FROM (
+       SELECT DISTINCT ON (f.key) n.name, f.data->>'picture' AS photo, a.kind = 'person' AS person, a.position, (SELECT count(*) FROM award_nominees x WHERE x.season_id = n.season_id AND x.award_key = n.award_key AND x.key < n.key) AS turn
+         FROM award_nominees n JOIN season_awards a ON a.season_id = n.season_id AND a.key = n.award_key AND a.state = 'in' JOIN award_facts f ON f.key = n.fact
+        WHERE n.season_id = $1 AND n.state = 'in' AND f.data->>'picture' IS NOT NULL
+        ORDER BY f.key, a.position) p
+      ORDER BY person DESC, turn, position LIMIT $2`,
+    [seasonId, most]
+  );
+  return rows;
+}
