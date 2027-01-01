@@ -120,7 +120,10 @@ function audit(t, saved, bank, { name, live = false, moments = {}, end = t.facts
     }
     app++;
     // (The one from before the kickoff comes up with it, played back.)
-    const then = questionsOf(t.input(plays.slice(0, Math.max(0, askedAt(q, plays)) + 1), first)).find((x) => x.id === q.id);
+    // (And one up before the players' averages had come is the one there is without them.)
+    const at = (men) => questionsOf(t.input(plays.slice(0, Math.max(0, askedAt(q, plays)) + 1), first, men)).find((x) => x.id === q.id);
+    const bare = q.at < saved.joined + 15_000 ? at([]) : null;
+    const then = bare?.text === q.text ? bare : at();
     // (A flag's play is put half a minute on till the next one says when it was over, football.ts: the same question, pinned to the same play, up to a minute apart.)
     const pinned = (k, v) => (k === "from" && v.at ? { ...v, at: 0 } : v);
     const apart = then && ["text", "odds", "make"].filter((k) => JSON.stringify(then[k], pinned) !== JSON.stringify(q[k], pinned)).concat(Math.abs(then.at - q.at) > min ? ["at"] : []);
@@ -150,8 +153,10 @@ function audit(t, saved, bank, { name, live = false, moments = {}, end = t.facts
 function early(t, x, plays, name) {
   const [away, home] = t.facts.sides;
   const of = (p) => `${p?.score?.[away.id] ?? 0}-${p?.score?.[home.id] ?? 0}`;
-  // A touchdown's points come with the ball, so the score before the last play is right too.
-  const may = new Set([of(plays.at(-1)), of(plays.at(-2))]);
+  // A touchdown's points come with the ball, so the score before the last play is right too; and with a play every few seconds, whatever it's been since
+  // the phone last asked.
+  const since = FOOTBALL ? 1 : Math.max(1, plays.filter((p) => timeOf(p) > timeOf(plays.at(-1)) - 30_000).length);
+  const may = new Set(plays.slice(-since - 1).map(of));
   if (x.score && !may.has(x.score)) ok(false, `${name}: the score's never ahead`, `${x.score} with ${[...may].join(" or ")} after ${plays.length} plays`);
   const have = new Set(plays.map((p) => p.id));
   const ahead = x.rows.filter((id) => !have.has(id));
