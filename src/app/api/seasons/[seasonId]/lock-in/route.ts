@@ -5,6 +5,7 @@ import { apiRoute } from "@/lib/server/api-route";
 import { requireAuth, isUuid } from "@/lib/server/auth-helpers";
 import { HttpError, withLeagueLock } from "@/lib/server/db";
 import { gamesHere } from "@/lib/server/season-games";
+import { undoLockFor } from "@/lib/game/watch-along";
 
 // The episode-night strip's Lock in (docs/design-round/strip-night-spec.md; the user, 2026-11-18: "I made my picks, I'm about to
 // watch"; a real lock since 2026-11-19). POST { episode }: you've started watching it, so your moves for it close in every game you
@@ -13,20 +14,20 @@ import { gamesHere } from "@/lib/server/season-games";
 // Catching up (2026-12-02), your week's moves close too (GhostLogic.applyAs), and a game at your own pace's computer players make
 // theirs for it then (bot-logic.js readyFor), so the live card while you watch has their lineups.
 // Lock in, Your moves' "Yes, I'm watching" and Watch along all send it. DELETE { episode } undoes it for a moment only (the toast's
-// Undo, within UNDO_MS of it), never later: a mis-tap, not a change of heart mid-episode. Answers { leagues }: the games it changed.
-const UNDO_MS = 60_000;
+// Undo, within UNDO_LOCK_MS of it): a mis-tap, not a change of heart mid-episode. { episode, unseen: true }, a start taken back later than that, for
+// somebody nothing about the episode has reached (undoLockFor). Answers { leagues }: the games it changed.
 
-async function episodeOf(req: Request): Promise<number> {
-  const { episode } = (await req.json().catch(() => ({}))) as { episode?: unknown };
+async function askedOf(req: Request): Promise<{ n: number; unseen: boolean }> {
+  const { episode, unseen } = (await req.json().catch(() => ({}))) as { episode?: unknown; unseen?: unknown };
   if (!Number.isInteger(episode) || (episode as number) < 1) throw new HttpError(400, "episode must be an episode number");
-  return episode as number;
+  return { n: episode as number, unseen: unseen === true };
 }
 
 export const POST = apiRoute(async (req, { params }: { params: Promise<{ seasonId: string }> }) => {
   const { seasonId } = await params;
   const user = await requireAuth(req);
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
-  const n = await episodeOf(req);
+  const { n } = await askedOf(req);
   const { here } = await gamesHere(user, seasonId, null);
   const leagues: string[] = [];
   for (const h of here) {
@@ -62,7 +63,7 @@ export const DELETE = apiRoute(async (req, { params }: { params: Promise<{ seaso
   const { seasonId } = await params;
   const user = await requireAuth(req);
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
-  const n = await episodeOf(req);
+  const { n, unseen } = await askedOf(req);
   const { here } = await gamesHere(user, seasonId, null);
   const now = Date.now();
   const leagues: string[] = [];
@@ -70,7 +71,7 @@ export const DELETE = apiRoute(async (req, { params }: { params: Promise<{ seaso
     if (!h.state.episodes?.find((e) => e.number === n)?.lockedIn?.[h.playerId]) continue;
     let undone = false;
     await withLeagueLock(h.game.leagueId, (s) => {
-      undone = StateLogic.GhostLogic.unlockIn(s, h.playerId, n, now, UNDO_MS);
+      undone = StateLogic.GhostLogic.unlockIn(s, h.playerId, n, now, undoLockFor({ mark: h.mark, episode: n, unseen }));
     });
     if (undone) leagues.push(h.game.leagueId);
   }

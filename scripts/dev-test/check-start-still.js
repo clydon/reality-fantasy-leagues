@@ -123,8 +123,8 @@ const wrong = (at) => {
             } else await p.goto(url(fx), { waitUntil: "load", timeout: 120000 });
             if (c === "clock") {
               await p.locator('[data-start="set"]').click({ timeout: 30000 });
-              await p.locator("[data-watch-time]").fill("12:00");
-              await p.locator(sheet).locator("button[type=submit]").first().click();
+              await p.locator("[data-start-where-time]").fill("12:00");
+              await p.locator("[data-start-where-go]").click();
               await wait(1500);
               // Away and back by the return bar, on a page loaded afresh: nothing of the episode's on the phone yet.
               await p.goto(`${BASE}/home`, { waitUntil: "load" });

@@ -103,6 +103,12 @@ export function runtimeText(ms: number): string {
   return h ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
 }
 
+/** A time typed as digits alone, its colons put in as it's typed ("2825" is 28:25, "10215" 1:02:15): a number pad has no colon. One pasted with them comes out the same. */
+export function typedTime(v: string, most = 6): string {
+  const d = v.replace(/\D/g, "").slice(0, most);
+  return d.length <= 2 ? d : d.length <= 4 ? `${d.slice(0, -2)}:${d.slice(-2)}` : `${d.slice(0, -4)}:${d.slice(-4, -2)}:${d.slice(-2)}`;
+}
+
 /** "12:03" (or "12", "1:02:03") read back as milliseconds; null for anything else. */
 export function parseRuntime(s: string): number | null {
   const parts = s.trim().split(":");
@@ -127,6 +133,10 @@ export function clockAt(c: Clock, now: number): number {
   return Math.min(MAX_RUNTIME_MS, c.since === null ? c.at : c.at + Math.max(0, now - c.since));
 }
 
+/** The place everything that comes by the clock is read, said and scored at. Past the end of somebody's own copy (`lengthMs`) that's past the end of the airing too
+ *  (`slotMs`): a copy without the ads ends sooner, and what was timed to the show's last minutes has reached them all the same. */
+export const placeAt = (at: number, lengthMs: number, slotMs: number): number => (at >= lengthMs ? at + Math.max(0, slotMs - lengthMs) : at);
+
 export const runClock = (c: Clock, now: number): Clock => (c.since === null ? { at: c.at, since: now } : c);
 export const stopClock = (c: Clock, now: number): Clock => ({ at: clockAt(c, now), since: null });
 /** Moved by `byMs` (−10 s, +10 s) or set to `toMs`, running on if it was. */
@@ -147,6 +157,12 @@ export const NO_LAG: Lag = { ms: 0, since: null };
 export const lagAt = (l: Lag, now: number): number => l.ms + (l.since === null ? 0 : Math.max(0, now - l.since));
 /** The clock moved by `byMs`: back is further behind, on catches up (never past live). */
 export const moveLag = (l: Lag, now: number, byMs: number): Lag => ({ ms: Math.max(0, lagAt(l, now) - byMs), since: l.since === null ? null : now });
+
+/** Starting an episode locks your picks for it; how long after they can be opened again (the lock-in route). Said by mistake, a minute whatever's happened since.
+ *  Later than that it's only for somebody nothing about the episode has reached: its results aren't theirs yet (`mark`), and their phone has shown them nothing
+ *  from it (`unseen`: no result, no friend's line, nothing of Reddit's from inside it). */
+export const UNDO_LOCK_MS = 60_000;
+export const undoLockFor = (o: { mark: number | null; episode: number; unseen: boolean }): number => (o.unseen && o.mark === o.episode - 1 ? Infinity : UNDO_LOCK_MS);
 
 // ---------- who's on now (step 13 part 2) ----------
 
@@ -193,6 +209,10 @@ export const COPY_LEAST = 0.6;
 export const copyTooShort = (copyMs: number, slotMs: number): boolean => copyMs < slotMs * COPY_LEAST;
 /** A length that says something about the ads: under the slot, and not a slip. */
 const stretches = (slotMs: number, copyMs: number | null): copyMs is number => copyMs != null && copyMs < slotMs && !copyTooShort(copyMs, slotMs);
+
+/** How long the episode is on somebody's own clock, for its bar and its end: what they've said their player shows (`typedMs`), a slip aside; else as long as it was on TV. Never
+ *  our guess: called over too soon it's wrong, a little late it isn't. */
+export const lengthOn = (slotMs: number, typedMs: number | null): number => (typedMs != null && !copyTooShort(typedMs, slotMs) ? typedMs : slotMs);
 
 /** How far into the broadcast (ads and all) someone `at` ms into their copy surely is; `copyMs` null: their copy has the ads. */
 export function broadcastAt(at: number, slotMs: number, copyMs: number | null): number {

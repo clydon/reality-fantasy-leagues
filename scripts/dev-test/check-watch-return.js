@@ -2,11 +2,11 @@
 // the app ... the most likely thing is to continue as if the show never paused"): show/watch-return.tsx's bar and watch-along.tsx's
 // restored clock. On new-fixture.js's couch, as riley on the ZT Traitors (a show she only watches, through Episode 2: no games, so
 // nothing locks), in a real browser at --width (390 by default):
-//   - started and set to 5:00, closed: the bar over Tonight (running, Ep 3, its clock), above the tab bar, nothing wider than the
-//     screen; on the hub too;
-//   - opened again from Tonight's Start card: Back to Episode 3, three ways in (the user, 2026-12-02): Carry on with its clock
+//   - started and set to 5:00, closed: Tonight's big button is Rejoin Episode 3 with its clock, yellow, with no bar over it (BACKLOG 1147);
+//     on the show's other tabs and the hub, the bar (running, Ep 3, its clock), above the tab bar, nothing wider than the screen;
+//   - opened again by its address: Back to Episode 3, three ways in (the user, 2026-12-02): Carry on with its clock
 //     running in the button, Pick up at filled with where she left off, From the start (not on air); no lock list;
-//   - a tap on the bar after a few seconds away: straight back in, no Start, the clock carried on through the time away, the toast
+//   - a tap on Rejoin, or on the bar, after a few seconds away: straight back in, no Start, the clock carried on through the time away, the toast
 //     says so;
 //   - paused, closed: the bar says Paused; back in, the clock where she paused it, still paused;
 //   - X lets the bar go (and it stays gone on a reload); Pick up at a time she types; End takes it away;
@@ -58,6 +58,12 @@ const check = (ok, what, detail = "") => {
     };
     const layer = "[data-watch-along]";
     const bar = pg.locator('[data-watch-return="3"]');
+    const rejoin = pg.locator('[data-watch-rejoin="3"]');
+    /** The show's Episodes: a page with the bar and no Rejoin of its own as big as Tonight's. */
+    const elsewhere = async () => {
+      await pg.goto(`${BASE}/show/${tsid}/episodes`, { waitUntil: "load" });
+      await bar.waitFor({ timeout: 20_000 });
+    };
     const clockOf = async () => Number(await pg.locator("[data-watch-clock]").getAttribute("data-watch-clock"));
     const close = async () => {
       await pg.locator(`${layer} button[aria-label="Close"]`).first().click();
@@ -83,28 +89,39 @@ const check = (ok, what, detail = "") => {
     await pg.waitForTimeout(600);
     check((await bar.count()) === 0, "inside the watch along: no return bar");
 
-    // Out to Tonight: the bar, running.
+    // Out to Tonight: its button, and no bar over it.
     await close();
-    check(await bar.waitFor({ timeout: 5000 }).then(() => true, () => false), "closed: the return bar over Tonight");
+    check(await rejoin.waitFor({ timeout: 8000 }).then(() => true, () => false), "closed: Tonight's button is Rejoin");
+    check(/Rejoin Episode 3/i.test(await rejoin.innerText()) && /5:0\d/.test(await rejoin.innerText()) && (await rejoin.getAttribute("data-start-yellow")) === "true", "Rejoin Episode 3, at 5:0x, the yellow", (await rejoin.innerText()).replace(/\n/g, " | "));
+    await pg.waitForTimeout(5000);
+    check((await bar.count()) === 0, "and no bar over it");
+    await wide("Tonight with Rejoin");
+    await shot("rejoin-tonight");
+    await rejoin.click();
+    await pg.locator(layer).waitFor({ timeout: 20_000 });
+    await pg.waitForTimeout(800);
+    check((await pg.locator("[data-watch-start]").count()) === 0 && (await clockOf()) >= 305, "Rejoin: straight back in, nothing asked", `at ${await clockOf()}s`);
+    await close();
+    // Anywhere else: the bar, running.
+    await elsewhere();
     const text = await bar.innerText();
-    check((await bar.getAttribute("data-watch-return-state")) === "running" && /Watching along/.test(text) && /Ep 3/.test(text) && /5:0\d/.test(text), "it says Watching along, Ep 3, at 5:0x, running", text.replace(/\n/g, " | "));
+    check((await bar.getAttribute("data-watch-return-state")) === "running" && /Watching along/.test(text) && /Ep 3/.test(text) && /5:\d\d/.test(text), "it says Watching along, Ep 3, at 5:xx, running", text.replace(/\n/g, " | "));
     const box = await bar.boundingBox();
     const tabs = await pg.locator(".nd-tabbar").first().boundingBox();
     check(!!box && !!tabs && box.y + box.height <= tabs.y + 0.5, "it sits above the tab bar", JSON.stringify({ box, tabs }));
-    await wide("Tonight with the bar");
-    await shot("bar-tonight");
+    await wide("Episodes with the bar");
+    await shot("bar-episodes");
     await pg.waitForTimeout(1500);
-    check(/5:0[2-9]/.test(await bar.innerText()), "its clock moves on", await bar.innerText());
+    check((await bar.innerText()) !== text, "its clock moves on", await bar.innerText());
     await pg.goto(`${BASE}/`, { waitUntil: "load" });
     check(await bar.waitFor({ timeout: 15_000 }).then(() => true, () => false), "on the hub too");
     await shot("bar-hub");
 
-    // Opened again from Tonight's Start card: the three ways in.
-    await pg.goto(`${BASE}/show/${tsid}/tonight`, { waitUntil: "load" });
-    await card.waitFor({ timeout: 30_000 });
-    await card.click();
+    // Opened again by its address: the three ways in.
+    const asked = () => pg.goto(`${BASE}/show/${tsid}/tonight?page=watch&ep=3`, { waitUntil: "load" });
+    await asked();
     const panel = pg.locator('[data-watch-start="back"]');
-    check(await panel.waitFor({ timeout: 20_000 }).then(() => true, () => false), "the Start card: Back to Episode 3");
+    check(await panel.waitFor({ timeout: 20_000 }).then(() => true, () => false), "opened by its address: Back to Episode 3");
     await pg.waitForTimeout(1200);
     const carryClock = async () => {
       const [m, s2] = (await pg.locator("[data-start-carry-clock]").innerText()).split(":").map(Number);
@@ -115,14 +132,15 @@ const check = (ok, what, detail = "") => {
     const c2 = await carryClock();
     check(c1 >= 305 && c2 > c1, "Carry on: its clock running in the button, on from where she left", `${c1} → ${c2}`);
     const pick = await pg.locator("[data-start-pick-time]").inputValue();
-    check(/^5:0\d$/.test(pick), "Pick up at: where she left off", pick);
+    check(/^5:\d\d$/.test(pick), "Pick up at: where she left off", pick);
     check((await pg.locator('[data-start="from-start"]').count()) === 1 && (await pg.locator("[data-lock]").count()) === 0, "From the start (not on air); no lock list");
-    check(/You left 5 min in/i.test(await pg.locator("[data-start-tag]").innerText()), "it says where she left", await pg.locator("[data-start-tag]").innerText());
+    check(/You left \d+ min in/i.test(await pg.locator("[data-start-tag]").innerText()), "it says where she left", await pg.locator("[data-start-tag]").innerText());
     await wide("Back to Episode 3");
     await shot("back-choices");
     await pg.locator(`${layer} [data-watch-start] button[aria-label="Close"]`).click();
     await pg.locator(layer).waitFor({ state: "detached", timeout: 10_000 });
-    check(await bar.waitFor({ timeout: 5000 }).then(() => true, () => false), "closing it leaves the bar as it was");
+    check(await rejoin.waitFor({ timeout: 8000 }).then(() => true, () => false), "closing it leaves the way back as it was");
+    await elsewhere();
 
     // The bar: no Start, carried on.
     await pg.waitForTimeout(2000);
@@ -139,7 +157,8 @@ const check = (ok, what, detail = "") => {
     await pg.waitForTimeout(400);
     const paused = await clockOf();
     await close();
-    await bar.waitFor({ timeout: 5000 });
+    check(await rejoin.waitFor({ timeout: 8000 }).then(async () => /Paused at/.test(await rejoin.innerText()), () => false), "paused and closed: Rejoin says where it's paused");
+    await elsewhere();
     check((await bar.getAttribute("data-watch-return-state")) === "paused" && /paused/i.test(await bar.innerText()), "paused and closed: the bar says Paused", await bar.innerText());
     await shot("bar-paused");
     await pg.waitForTimeout(2000);
@@ -150,7 +169,7 @@ const check = (ok, what, detail = "") => {
 
     // X lets the bar go, and it stays gone.
     await close();
-    await bar.waitFor({ timeout: 5000 });
+    await elsewhere();
     await bar.locator("[data-watch-return-drop]").click();
     check(await bar.waitFor({ state: "detached", timeout: 3000 }).then(() => true, () => false), "X: the bar goes");
     await pg.reload({ waitUntil: "load" });
@@ -158,8 +177,7 @@ const check = (ok, what, detail = "") => {
     check((await bar.count()) === 0, "and stays gone on a reload");
 
     // Pick up at a time she types.
-    await card.waitFor({ timeout: 30_000 });
-    await card.click();
+    await asked();
     await panel.waitFor({ timeout: 20_000 });
     await pg.locator("[data-start-pick-time]").fill("200");
     check((await pg.locator("[data-start-pick-time]").inputValue()) === "2:00", "typing 200 reads 2:00");
@@ -185,7 +203,8 @@ const check = (ok, what, detail = "") => {
       localStorage.setItem("gys-watching", JSON.stringify({ seasonId: sid, episode: 3, planId: null, clock: { at: 0, since: t - 2 * 3_600_000 }, ad: false, runtimeMs: 3_600_000, tag: "Ep 3", show: { name: "x", artUrl: null }, savedAt: t }));
       window.dispatchEvent(new Event("gys-watching"));
     }, tsid);
-    await pg.waitForTimeout(1500);
+    // (On Tonight the bar waits a moment for its button before it looks.)
+    await pg.waitForTimeout(6000);
     check((await bar.count()) === 0 && (await pg.evaluate(() => localStorage.getItem("gys-watching"))) === null, "run past the episode's end: not offered, and let go");
 
     const errs = b.errors.filter((x) => !/Failed to load resource/.test(x));
@@ -214,8 +233,7 @@ const check = (ok, what, detail = "") => {
     await sp.waitForTimeout(6500);
     await sp.locator(`${layer} button[aria-label="Close"]`).first().click();
     await sp.locator(layer).waitFor({ state: "detached", timeout: 10_000 });
-    await scard.waitFor({ timeout: 30_000 });
-    await scard.click();
+    await sp.goto(`${BASE}/show/${fx.seasonId}/tonight?page=watch&ep=6`, { waitUntil: "load" });
     await sp.locator('[data-watch-start="back"]').waitFor({ timeout: 20_000 });
     await sp.waitForTimeout(2500);
     check((await sp.locator("[data-lock]").count()) === 0, "back in after starting: no lock list (they're locked)");

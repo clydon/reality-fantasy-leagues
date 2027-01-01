@@ -15,6 +15,7 @@ import { Avatar } from "../ui/bars";
 import type { CouchDoor } from "../ui/here";
 import { JustMe, JustYou } from "../ui/just-me";
 import { Sheet } from "../ui/sheet";
+import { TimeBox } from "../ui/time-box";
 import { MoreAction, PlayPlate, TeamMark } from "./parts";
 import type { Side } from "./live-strip";
 import { clockSecs, countsDown, elapsedClock, gameTimeAt, mmss, periodSeconds, scoringOf } from "./play-words";
@@ -174,19 +175,16 @@ export function WatchFrom(p: {
                 if (valid) go();
               }}
             >
-              <input
+              <TimeBox
                 data-watch-clock
                 value={text}
-                // Digits alone, the colon put in as you type ("1114" is 11:14), as the clock sheet does: a number pad has no colon.
-                onChange={(e) => {
-                  const d = e.target.value.replace(/\D/g, "").slice(0, 4);
-                  setText(d.length > 2 ? `${d.slice(0, -2)}:${d.slice(-2)}` : d);
+                most={4}
+                onChange={(v) => {
+                  setText(v);
                   setWhy(null);
                 }}
-                inputMode="numeric"
                 placeholder={startOf(per)}
                 aria-label={`The game clock on your screen, ${words.words}`}
-                // Its size inline: the phones' 16px rule for fields (globals.css, against iOS's zoom) sits outside Tailwind's layers.
                 style={{ fontSize: 40 }}
                 className="type-num h-16 w-[148px] flex-none rounded-[4px] bg-background text-center outline-[1.5px] -outline-offset-[1.5px] outline-edge placeholder:text-foreground focus:outline-foreground"
               />

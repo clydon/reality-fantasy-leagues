@@ -2,7 +2,7 @@ import { goneBefore } from "@/lib/game/calls";
 import { askable, type Viewer } from "@/lib/game/askable";
 import { called } from "@/lib/game/cast-name.js";
 import type { RulebookBlocks } from "@/lib/game/formats/rulebook-schema";
-import { canSay, nightPolls, type Given, type NightPoll } from "@/lib/game/night-polls";
+import { canSay, nightPolls, stillAsked, type Given, type NightPoll } from "@/lib/game/night-polls";
 import { publicMediaSrc } from "@/lib/game/selectors";
 import { kindOfShow } from "@/lib/game/sip/own";
 import { LATE_MS, MAX_RUNTIME_MS } from "@/lib/game/watch-along";
@@ -89,7 +89,7 @@ const nightFor = (seasonId: string, n: number): Promise<NightPoll[]> =>
   keep(nightKept, `${seasonId}:${n}`, KEPT_MS, async () => {
     const read = async () => (await pool.query<{ polls: NightPoll[] }>("SELECT polls FROM night_polls WHERE season_id = $1 AND episode = $2", [seasonId, n])).rows[0]?.polls ?? null;
     const had = await read();
-    if (had) return had;
+    if (had) return stillAsked(had);
     const [{ rows: show }, book, schedules, people] = await Promise.all([
       pool.query<{ kind: string | null; type: string | null }>("SELECT sh.kind, sh.listing->>'type' AS type FROM show_seasons ss JOIN shows sh ON sh.id = ss.show_id WHERE ss.id = $1", [seasonId]),
       // (As its rules were known going into it: a question never says what the show's about to spring.)
@@ -104,7 +104,7 @@ const nightFor = (seasonId: string, n: number): Promise<NightPoll[]> =>
     const schedule = schedules.get(seasonId);
     const polls = nightPolls({ kind, blocks, episode: n, lastEpisode: schedule?.episodeCount ?? null, phaseStarts: book?.phaseStarts, runtimeMin: schedule?.episodes.find((e) => e.number === n)?.runtimeMin ?? DEFAULT_RUNTIME_MIN, people: people.length });
     await pool.query("INSERT INTO night_polls (season_id, episode, polls) VALUES ($1, $2, $3) ON CONFLICT (season_id, episode) DO NOTHING", [seasonId, n, JSON.stringify(polls)]);
-    return (await read()) ?? polls;
+    return stillAsked((await read()) ?? polls);
   });
 
 /** Which ones the phone says were put away. */

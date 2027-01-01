@@ -197,21 +197,22 @@ The roar can go in with any of them.
 | The rules have | In an hour | Longer, one more |
 |---|---|---|
 | A vote, or somebody picks who goes | Who should go home? · Right call? · Who had the best night? | Early on: Who do you want to win tonight? |
-| The two of them settle it, after others put them up | Who would you put up? · Happy with that? · Who had the best night? | |
-| A secret at the table | Who would you banish? · Feeling better or worse? · Who had the best night? | Early on: Who's playing this best? |
-| A race | Who do you want to come first? · Happy with that? · Who had the best night? | Early on: Who are you rooting for tonight? |
+| The two of them settle it, after others put them up | Who would you put up? · Who had the best night? | Early on: Who do you want to win tonight? |
+| A secret at the table | Who's playing this best? · Who would you banish? · Who had the best night? | |
+| A race | Who are you rooting for tonight? · Who do you want to come first? · Who had the best night? | |
 | Judges, and people who cook | as the vote's | Early on: Whose would you eat? |
 | Nobody wins and nobody has to leave | Who would you hire? (or share a room with) · Would you last a week there? · Who had the best night? | Whose side are you on? |
-| A story | Who are you worried about? · How are you holding up? · Who did you like best tonight? | |
+| A story | Who are you worried about? · Could you turn it off right now? · Who did you like best tonight? | |
 | A talk show | Good one so far? · Worth staying up for? · Who had the best night? | |
 | Its last night | Who's playing this best? · Who should win the whole thing? · Right winner? | |
 
-Each has another way of being asked for the week after, by the episode's number, and every other week ends on "How was that one?", out of ten.
+Each has another way of being asked for the week after, by the episode's number, and every other week ends on "Rate Episode 9", out of ten. Nobody's asked how they're
+feeling (the user, 2026-12-31, 1151): "You feel better" was nothing to anybody.
 
 **Where it differs from the plan**
 - **"Who do you suspect?" isn't asked.** On The Traitors whoever's watching has been told since the first episode. "Who's playing this best?" is as good a question for somebody who knows.
 - **"Whose side are you on?" and "Who was in the right?" aren't an ordinary week's.** Each says there's been a row, and nobody's told the app there has. The first is only asked in a long one, late on.
-- **"Right call?" is only for a night somebody goes every week, by somebody's call.** Otherwise it's "Happy with that?", which is a fair question whatever happened. It's the rules that say which, never the results.
+- **"Right call?" is only for a night somebody goes every week, by somebody's call.** Otherwise nothing's asked there. It's the rules that say which, never the results.
 - **The last two can be close.** Where the vote's the last thing in the episode, "Right call?" is asked a minute or two before it ends and the last one as it ends, when it's over nothing.
 - **On your own clock, with no word of whether the adverts are in it,** what's asked *before* comes early enough for a copy with none, and what's asked *after* waits for the page at the end.
 - **On a night planned with the couch** ("watch together", live) a pause is the adverts, since that's the button there is: they're asked by the airing's clock on every phone, in the break too.
