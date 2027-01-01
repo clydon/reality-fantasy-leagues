@@ -316,8 +316,8 @@ async function whole() {
           await shot(main.page, `whole-${nn}c-${mine}-untold`);
         }
         if (v.who === "live" && (await riley.page.locator("[data-mid-result]").count())) wrong.push(`riley, who never answered, was told how ${nn} came out`);
-        // The page opened again in the middle of the game: your points are there without a tap.
-        if (v.who === "live" && !again && n >= 3) {
+        // The page opened again in the middle of the game: your points are there without a tap. (Not with one up: one that's been up doesn't come up again, it's in Calls.)
+        if (v.who === "live" && !again && n >= 3 && !list.some((q) => q.at <= nowIn(w) + 45_000 && q.shuts > nowIn(w))) {
           const was = await points(alex);
           await shot(alex.page, `whole-${nn}d-alex-before`);
           await watch(alex, w);
