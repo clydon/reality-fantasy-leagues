@@ -48,7 +48,9 @@ The rule is football's (`ask-pace.ts`): one at each of these, a quick one unless
 - **Hockey.** Nobody calls them: ESPN names some "TV Timeout" and not others. The rule is the first whistle after 6, 10 and 14 minutes of a period, never after an icing, never within 2 seconds after a goal, never on a power
   play. It finds 8.4 a game and 94 in 100 of those really are long (145 s in the middle; other whistles 27). The two intermissions, and again 3 minutes before each ends.
 - **Baseball.** Each time a half inning ends (138 s in the middle). ESPN's "end of inning" lines aren't read by the app's reader: it's the play where the outs reach 3.
-- All three: one before the start ("Who scores first?").
+- All three: one before the start ("Who scores first?"), three minutes before it really begins and not before it's listed for. An NBA game's first play is 10 to 14 minutes after its listed time (314 games, nine in ten of them),
+  a hockey game's 8 to 18 (308), baseball's within 5 (323): `begins`, a number in each sport's file, 10, 8 and none. By the listed time it was asked at 7:27 for a 7:40 tip, and gone before most people had sat down. Till there's a
+  play it's still brought up for somebody who opens the page a few minutes later.
 
 Quiet: basketball's last 2:00, hockey's last 3:00, baseball's 9th inning on. In a blowout (20 in the 4th, 4 goals in the 3rd, 7 runs from the 7th) only who shoots what, the next face-off or shot, the next pitch or who bats.
 Nothing in overtime or extra innings yet.
@@ -117,27 +119,17 @@ Whoever runs out is somebody who puts 40 on everything, and mostly has it riding
 
 ## Putting it on a screen
 
-Football's first piece has the shared parts: the card, the chips, `quick.ts` (what's kept and sent) and `ask-pace.ts` (when). These three are written to go under them.
+**Basketball is on the couch's watch along** (January 1); hockey and baseball go the same way. Football's card, chips, kept calls and Calls row are all as they are: nothing was drawn.
 
-1. **`quick.ts`** keeps what's asked and not its words, as these do, so each of these is one too: `{ kind: "quick", ...ask }`. `QuickAsk` needs seven more things it can have: `and` (a second player), `to` (a number to get
-   to), `by`, `period`, `half`, `clock`. Every kind of the three goes that way, the long ones too, so each settles in its own file and nowhere else. (Football's long ones are calls of the older sort.)
-2. **Each sport's line in `QUICKS`** is `fine`, `says`, `when`, `result`, `came`, `about`, `far`, `snap` as they are here. Three differences: `says` and `result` are handed a way to say anybody by their id, not one name
-   (baseball's "Judge, Soto and Stanton up"); `far` can be 9, the end; `standing` is a number and where it's going, which is the climb (`call-view.ts track`).
-3. **Each sport's line in `paces`** is `breakQuestions`, `breakAsks` at a play and `breakFirst`. `soon` and `words` are here. "When the next one comes" is still to write, a sentence a sport: at the next timeout, at the next
-   whistle, when the half inning's over. Baseball has nothing for somebody who walks in mid-inning: the next break is seven minutes off at the most, and it says so.
-4. **Two people in one question** (`and`) is new to whatever checks a name: `questions.ts named`, `midgame.ts`.
-
-**What they need to know that football's don't** (`PromptIn` has none of it):
-
-| | What | Where it comes from |
-|---|---|---|
-| All three | What each player makes a game this season, and in how many | ESPN's page of a team's players, the one football's averages come off (`/teams/<id>/athletes/statistics`; one of each looked at, January 1). Basketball: table `game`, `avgPoints`, `avgFieldGoalsAttempted`, `avgThreePointFieldGoalsAttempted`, `avgThreePointFieldGoalsMade`, `gamesPlayed`. Hockey: `team`, `shotsTotal`, `goals` and `assists` over `games`. Baseball: `batting`, `hits` and `plateAppearances` over `gamesPlayed`; `pitching`, `strikeouts` and `innings` (in thirds) over `gamesPlayed` |
-| Hockey, baseball | Who's likelier to win | The book's money, now kept with the line (`matchup.ts` `Odds.money`, `edgeOf`). Use the line from before the start, as the total is (`lineAtStart`), or two phones have two numbers. Never shown |
-| Basketball | Who's out | The injury report, as football's |
-| Baseball | The nine, in order | The plays have them now (`spot.next.due`: all nine, and the strip shows three) |
-| All three | When it was to begin | As football's, for the one before it |
-
-Without the averages there's still a question at every break, about the teams alone.
+- **`quick-breaks.ts`** makes any of these sports one of football's `QuickSport`s (what's kept and sent, how it reads, what settles it), and **`pace-breaks.ts`** one of its `PaceSport`s (when, what's next, the NBA alone and not
+  the WNBA or college). Neither says anything about a sport. A sport is a line at the foot of each, a line in `QUICKS` and one in `paces`.
+- **Every question of theirs is a quick one in how it's kept**, the long ones too: what's asked and never its words, so each settles in its own sport's file. Two people in one go in its one name, "Judge and Soto".
+- **Where the two sports differ, the sport says so** and football has nothing (so it's as it was): `breaks` (what makes a break, for one that's taken back), `standing` (a number that's climbing), `fact` (the play that settled it:
+  "3:32 left"), `began` (an answer that came too late isn't "After the snap"), `far` 9 for the end.
+- **A sport's own file says, for this:** `text` (the question whole, by itself), `ahead` (another break, halftime's own, the 2nd half's, no more), `fact`, `reads` (which of a player's averages), `begins`, and `words.began`.
+- **What each player makes a game** comes with the game's own read (`PickMatchup.averages`), from the league's list our server has already, read every three hours for everybody. Till it's there nothing's asked, so two phones never
+  ask two things; where there's none to be had, it's the questions about the teams. **Who's likelier to win** is the book's money, from before the start (`edge`).
+- **A challenge that's won** is about one game in five. ESPN puts the play right a few seconds after the timeout, and the question it was asked at goes with it: shut, or called off, with everybody's chips back.
 
 ## A second sport in a public room
 

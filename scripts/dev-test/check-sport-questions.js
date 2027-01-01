@@ -42,7 +42,13 @@ const BASE = process.env.BASE || "http://localhost:3000";
 const readJson = (f) => JSON.parse(/\.gz$/.test(f) ? zlib.gunzipSync(fs.readFileSync(f)) : fs.readFileSync(f, "utf8"));
 const GAME = arg("game", "") ? readJson(arg("game", "")) : null;
 const AVERAGES = arg("averages", "") ? readJson(arg("averages", "")) : null;
-if (GAME) GAME._recorded ??= { event: String(GAME.header.id) };
+if (GAME) {
+  GAME._recorded ??= { event: String(GAME.header.id) };
+  // (A summary says who's hurt on the day it's fetched, weeks after the game: nothing of that night's.)
+  delete GAME.injuries;
+}
+// The faces are the real league's, where the stand-in's own has none (browser.js).
+process.env.ZT_SPORT ??= SPORT;
 fs.mkdirSync(OUT, { recursive: true });
 
 let failed = 0;
@@ -64,7 +70,7 @@ const browsers = [];
 async function phone(who, w, o = {}) {
   const b = await open({ user: fixture.username(who), pass: fixture.PASSWORD, width: 390, height: HEIGHT, headers: w.headers, ...o });
   // The game jumps on by minutes here, which the page takes for having been away: carry on, as somebody watching would be.
-  const on = b.page.getByRole("button", { name: /carry on live/i });
+  const on = b.page.getByRole("button", { name: /^carry on/i });
   await b.page.addLocatorHandler(on, () => on.click());
   // The phone's own clock is the recording's (`w.skew`), moved on with it.
   await b.page.context().addInitScript((k) => {
@@ -97,10 +103,12 @@ const nowIn = (w) => Date.now() + w.skew;
 /** The watch along, live, or on a clock of their own (`at`: where they are). */
 async function watch(b, w, at = null) {
   const p = b.page;
-  await p.goto(`${BASE}/offline.html`, { waitUntil: "load" });
+  // (A server that's just up can still be building the page as it's asked for, and the first load is cut short.)
+  const to = (url) => p.goto(url, { waitUntil: "load" }).catch(() => p.waitForTimeout(3000).then(() => p.goto(url, { waitUntil: "load" })));
+  await to(`${BASE}/offline.html`);
   const clock = at == null ? null : { mode: "synced", at, wall: nowIn(w), running: true };
   await p.evaluate(([k, c]) => (c ? localStorage.setItem(k, JSON.stringify(c)) : localStorage.removeItem(k)), [`gys-sport-clock:${w.league}:${w.event}`, clock]);
-  await p.goto(`${BASE}/league/${w.league}/week?page=live&league=${encodeURIComponent(w.league)}&event=${w.event}${clock ? "" : "&go=live"}`, { waitUntil: "load" });
+  await to(`${BASE}/league/${w.league}/week?page=live&league=${encodeURIComponent(w.league)}&event=${w.event}${clock ? "" : "&go=live"}`);
   const ready = p.locator("[data-sport-chat-input]");
   const pick = p.locator('[data-watch-other="live"]');
   await ready.or(pick).first().waitFor({ timeout: 90000 });
@@ -153,7 +161,10 @@ async function planOf(w, reader) {
   const line = read?.line ?? null;
   const homeBy = line?.even ? 0 : line?.favorite && line.by != null ? (line.favorite === w.home.id ? line.by : -line.by) : book?.spread == null ? null : -book.spread;
   const input = { league: w.league, plays, sides, total: book?.overUnder ?? line?.total ?? null, homeBy, edge: edgeOf(book?.money ?? null), averages: read?.averages, projections: read?.players ?? [], people: Object.values(people), injuries: [], calls: [], starts: Date.parse(s.header.competitions[0].date) };
-  const plan = questionsOf(input).map((x) => {
+  // The first one's asked by when it's to begin, before there's a play to say when it did.
+  const early = questionsOf({ ...input, plays: [] })[0];
+  const plan = questionsOf(input).map((q) => {
+    const x = early && q.id === early.id ? { ...q, at: early.at } : q;
     const c = { play: x.id, at: x.at, make: x.make };
     const end = standingOf(x.make, plays, true);
     const off = offIn(c, plays, input, w.league);
@@ -162,8 +173,9 @@ async function planOf(w, reader) {
   return { plan, plays, sides, people };
 }
 
+/** (From before it begins: what our server's had of a game stays had, and a phone would open on plays from later.) */
 async function game(o, run) {
-  const w = await live.up(db, { into: 20, speed: 1, sport: SPORT, ...(GAME ? { summary: GAME } : {}), ...(AVERAGES ? { averages: AVERAGES } : {}), ...o });
+  const w = await live.up(db, { into: -12, speed: 1, sport: SPORT, ...(GAME ? { summary: GAME } : {}), ...(AVERAGES ? { averages: AVERAGES } : {}), ...o });
   w.replay.pause();
   try {
     const reader = await signIn({ user: fixture.username("alex"), pass: fixture.PASSWORD, headers: w.headers });
@@ -205,6 +217,7 @@ async function whole() {
       }
     });
     for (const b of [alex, riley]) await watch(b, w);
+    await shot(alex.page, "whole-00-alex-opens");
     // Each thing there is to see, when the game gets there: a question, its shutting and how it came out, for the two live, and the same for sam that much later.
     const visits = list.flatMap((x) => {
       const n = plan.indexOf(x);
@@ -285,15 +298,17 @@ async function whole() {
       }
     }
     await toMoment(w, w.last + 70_000);
-    for (const b of [alex, riley]) {
-      await there(b.page, "[data-mid-tally]", 25000);
-      console.log(`       ${b.who} at the end: ${(await text(b.page, "[data-mid-tally]")) || "nothing of questions"}`);
+    // The card's up for ten seconds, and the line under the chat stays.
+    const END = "[data-mid-tally], [data-call-tally]";
+    const ended = async (b) => {
+      const on = await there(b.page, END, 40000);
+      if (!on) wrong.push(`${b.who} had nothing of the questions at the end`);
+      console.log(`       ${b.who} at the end: ${await text(b.page, END)}`);
       await shot(b.page, `whole-end-${b.who}`);
-    }
+    };
+    await Promise.all([alex, riley].map(ended));
     await toMoment(w, w.last + BEHIND + 70_000);
-    await there(sam.page, "[data-mid-tally]", 40000);
-    console.log(`       sam at the end: ${(await text(sam.page, "[data-mid-tally]")) || "nothing of questions"}`);
-    await shot(sam.page, "whole-end-sam");
+    await ended(sam);
     console.log(`       asked ${JSON.stringify(asked)} of ${list.length}; told as it came out ${JSON.stringify(told)}; sam's reads: ${read.n}, ${read.calls} questions in them`);
     const { rows } = await db.query(
       `SELECT c.play, c.came, (SELECT json_object_agg(u.username, a.answer) FROM midgame_call_answers a JOIN "user" u ON u.id = a.user_id WHERE a.call_id = c.id) AS said FROM midgame_calls c WHERE c.couch_id = $1 ORDER BY c.at`,
@@ -409,7 +424,9 @@ async function look() {
         ok((await b.page.locator('[data-chat-switch="prompts"]').count()) === 0, "no switch for it");
       }
       await toMoment(w, w.last + 70_000);
-      await b.page.waitForTimeout(16000);
+      await b.page.waitForTimeout(6000);
+      await b.page.getByRole("button", { name: /^carry on/i }).click({ timeout: 2000 }).catch(() => {});
+      await b.page.waitForTimeout(10000);
       await shot(b.page, `look-${width}-end`);
       await b.close();
       browsers.splice(browsers.indexOf(b), 1);

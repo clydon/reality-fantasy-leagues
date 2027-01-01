@@ -169,7 +169,8 @@ function says(a: BreakAsk, called: Called, seen: Play[], sides: [AskSide, AskSid
   const name = a.who ? called(bare(a.who)) : "";
   const side = shortOf(sides, a.team);
   const time = whereOf(seen[last]);
-  const has = side ? `${side} ball` : time;
+  // (In a long rest nobody has it yet.)
+  const has = !side ? time : seen[last] && ends(seen[last]) ? `${side} ball to start the ${ord(seen[last].period + 1)}` : `${side} ball`;
   const until = a.by === "period" ? "before the quarter ends" : first(seen) ? "before the first timeout" : "before the next timeout";
   const points = a.who ? sumStat(seen, 0, last, bare(a.who), "PTS") : 0;
   const apart = Math.abs(leadOf(seen, last, a.team ?? ""));
@@ -179,7 +180,7 @@ function says(a: BreakAsk, called: Called, seen: Play[], sides: [AskSide, AskSid
     case "man":
       return { lead: hasN(name, points, "point"), ask: `Does he score ${until}?`, short: `${name} scores?`, title: `${name} scores`, chip: `${name} scores`, answers: YES_NO };
     case "trip":
-      return { lead: has, ask: "Do they score this time down?", short: `${side} score?`, title: `${side} score this time down`, chip: `${side} score`, answers: YES_NO };
+      return { lead: has, ask: "Do they score this time down?", short: `${side} score?`, title: `${side} score`, chip: `${side} score`, answers: YES_NO };
     case "three":
       return { lead: has, ask: "Who hits the next three?", short: "Who hits the next three?", title: "The next three", chip: "Next three", answers: twoOf(sides) };
     case "first":
@@ -188,14 +189,14 @@ function says(a: BreakAsk, called: Called, seen: Play[], sides: [AskSide, AskSid
       return { lead: time, ask: `Who scores more ${until}?`, short: "Who scores more?", title: "Who scores more", chip: "Who scores more", answers: twoOf(sides) };
     case "player": {
       const to = `${a.to}${a.by === "half" ? " by halftime" : ""}`;
-      return { lead: hasN(name, points, "point"), ask: `Does he get to ${to}?`, short: `${name} to ${to}?`, title: `${name} to ${to}`, chip: `${name} to ${a.to}`, answers: YES_NO };
+      return { lead: hasN(name, points, "point"), ask: `Does he get to ${to}?`, short: `${name} to ${to}?`, title: `${name} to ${a.to}`, chip: `${name} to ${a.to}`, answers: YES_NO };
     }
     case "quarter":
       return { lead: time, ask: `Who wins the ${ord(a.period!)} quarter?`, short: `Who wins the ${ord(a.period!)}?`, title: `The ${ord(a.period!)} quarter`, chip: `Wins the ${ord(a.period!)}`, answers: twoOf(sides) };
     case "half":
       return { lead: time, ask: "Who wins the 2nd half?", short: "Who wins the 2nd half?", title: "The 2nd half", chip: "Wins the 2nd half", answers: twoOf(sides) };
     case "margin":
-      return { lead: `${side} by ${apart}`, ask: `Do they win by ${a.to} or more?`, short: `${side} win by ${a.to} or more?`, title: `${side} by ${a.to} or more`, chip: `${side} by ${a.to}`, answers: YES_NO };
+      return { lead: `${side} by ${apart}`, ask: `Do they win by ${a.to} or more?`, short: `${side} win by ${a.to} or more?`, title: `${side} by ${a.to}+`, chip: `${side} by ${a.to}`, answers: YES_NO };
     default:
       return { lead: `${side} down ${apart}`, ask: "Do they get the lead before it\u2019s over?", short: `${side} get the lead?`, title: `${side} get the lead`, chip: `${side} get the lead`, answers: YES_NO };
   }
@@ -328,6 +329,8 @@ export const BASKETBALL: BreakSport = {
   league: "basketball/nba",
   reads: ["PTS", "FGA", "3PA", "3PM"],
   of: KINDS,
+  // (The first play of 314 games: ten minutes or more after the listed time in all but a few, fourteen at the most.)
+  begins: 10 * 60_000,
   soon: new Set(["opens", "man", "trip", "three", "first", "run"]),
   stops,
   asks,

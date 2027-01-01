@@ -130,6 +130,8 @@ export interface BreakSport {
   /** What it reads of somebody's season (`AskGame.avg`), by the league's own leaders' keys (leaders.ts). */
   reads?: readonly string[];
   of: readonly string[];
+  /** How long after the time it's listed for it begins, at the least (ms): an NBA game that says 7:30 tips at 7:40. */
+  begins?: number;
   /** Which of them are about the next few minutes, and not one of the big ones. */
   soon: ReadonlySet<string>;
   /** Every ad break there's been, in order, with the one before it begins and a long rest's second. */
@@ -268,12 +270,16 @@ export const EVEN = 0.63;
 export const FAIR = 2 / 3;
 /** How long before it begins the first one's up. */
 export const OPENS_MS = 3 * 60_000;
+/** And how much later than that it can be, with the first one still worth bringing up to somebody who's just sat down. */
+const LATER_MS = 6 * 60_000;
+/** A sport's stops, the one before it begins by when it does and not by what it's listed for. */
+export const stopsOf = (sport: BreakSport, plays: Play[], starts: number | null | undefined): Stop[] => sport.stops(plays, starts == null ? null : starts + (sport.begins ?? 0));
 /** Every question of the game so far, in order: the same plays give the same ones on every phone, and more plays never change one that's been asked. */
 export function breakQuestions(sport: BreakSport, g: AskGame): BreakQuestion[] {
   const plays = g.plays;
   const out: BreakQuestion[] = [];
   let last = -Infinity;
-  for (const s of sport.stops(plays, g.starts ?? null)) {
+  for (const s of stopsOf(sport, plays, g.starts)) {
     // A long rest always has its own: where the last one's barely up, it waits its four minutes, and there's time. (A break nobody has the time of has none: nobody'd know when it was up.)
     const at = s.brk === "half" ? Math.max(s.at, last + GAP_MS) : s.at;
     if (!(at - last >= GAP_MS) || sport.quiet(plays, s) || g.calls?.some((c) => c.at <= at && at - c.at < GAP_MS)) continue;
@@ -299,7 +305,7 @@ export function breakQuestions(sport: BreakSport, g: AskGame): BreakQuestion[] {
     const q = big ? (long() ?? quick()) : (quick() ?? long());
     if (!q) continue;
     const id = s.i < 0 ? "opens" : `${plays[s.i].id}${s.brk === "again" ? ".3" : ""}`;
-    out.push({ ...q, id, i: s.i, at, until: at + s.life, brk: s.brk, quick: sport.soon.has(q.kind), late: sport.late(plays, s.i) });
+    out.push({ ...q, id, i: s.i, at, until: at + s.life + (s.i < 0 && !plays.some((p) => p.at) ? LATER_MS : 0), brk: s.brk, quick: sport.soon.has(q.kind), late: sport.late(plays, s.i) });
     last = at;
   }
   return out;

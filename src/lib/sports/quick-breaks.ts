@@ -27,7 +27,8 @@ export function quickSport(sport: BreakSport): QuickSport {
     of: sport.of,
     fine: (a, sides) => sport.fine(whole(a), sides),
     text: (a, name) => (a.who || a.team ? (name ? (sport.text?.(whole(a), calledIn(a, name), name) ?? null) : null) : (sport.text?.(whole(a), () => "", "") ?? null)),
-    says: (a, name, seen, sides) => sport.says(whole(a), calledIn(a, name), seen, two(sides)),
+    // (Our server hasn't the two teams till there's a play: the one before it begins has no answers of theirs to check it by, as football's.)
+    says: (a, name, seen, sides) => ((v) => ({ ...v, answers: v.answers.filter((x) => x.value) }))(sport.says(whole(a), calledIn(a, name), seen, two(sides))),
     when: (a, seen) => sport.when(whole(a), seen),
     near(a, plays) {
       const s = sport.standing(whole(a), plays);

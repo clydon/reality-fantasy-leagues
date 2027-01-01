@@ -53,6 +53,27 @@ test("one's kept as what it asks and never its words, and every phone reads the 
   });
 });
 
+test("an answer to the first one is taken before there's a play, when our server hasn't the two teams yet", () => {
+  const { g } = GAMES[0];
+  const [q] = A.questionsOf({ ...input(g), plays: [], starts: timeOf(g.plays[0]) });
+  const quick = Q.quickOf(q.make.part.asks);
+  assert.equal(q.id, "opens");
+  // (server/sports/midgame.ts makeOf: where the sport names no answers, they're the two teams there are odds for.)
+  assert.ok(quick.sport.fine(quick.a, []));
+  assert.deepEqual(quick.sport.says(quick.a, "", [], []).answers, []);
+  assert.deepEqual(quick.sport.says(quick.a, "", [], SIDES).answers.map((x) => x.value), Object.keys(q.odds));
+});
+
+test("in a long rest nobody has the ball yet: it's theirs to start the next quarter", () => {
+  const { g } = GAMES[0];
+  const half = g.plays.findIndex((p) => p.kind === "period-end" && p.period === 2);
+  const quick = Q.quickOf({ kind: "quick", of: "basketball-first", team: "1" });
+  const lead = (n) => quick.sport.says(quick.a, SIDES[0].short, g.plays.slice(0, n), SIDES).lead;
+  assert.ok(half > 0);
+  assert.equal(lead(half + 1), `${SIDES[0].short} ball to start the 3rd`);
+  assert.equal(lead(half), `${SIDES[0].short} ball`);
+});
+
 test("the plays coming one at a time never change one that's been asked", () => {
   const { g } = GAMES[0];
   const all = A.questionsOf(input(g));
@@ -120,7 +141,7 @@ test("when the next one comes: what's known and no more", () => {
   const all = A.questionsOf(input(g));
   /** As a phone has it once the play at `i` is here and everything up to it's been asked. */
   const at = (i) => A.nextAsk(LEAGUE, { plays: g.plays.slice(0, i + 1), starts, asked: all.filter((q) => q.at <= timeOf(g.plays[i])).map((q) => ({ at: q.at })), quiet: null, over: false });
-  assert.deepEqual(A.nextAsk(LEAGUE, { plays: [], starts, asked: [], quiet: null, over: false }), { k: "break", at: starts - 3 * 60_000 + 8_000 });
+  assert.deepEqual(A.nextAsk(LEAGUE, { plays: [], starts, asked: [], quiet: null, over: false }), { k: "break", at: starts + 7 * 60_000 + 8_000 });
   const ends = g.plays.flatMap((p, i) => (p.kind === "period-end" ? [i] : []));
   const outs = g.plays.flatMap((p, i) => (p.kind === "timeout" ? [i] : []));
   // Halftime: its second comes by the clock, twelve minutes after it began.

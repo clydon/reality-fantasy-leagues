@@ -333,6 +333,8 @@ export const HOCKEY: BreakSport = {
   name: "hockey",
   league: "hockey/nhl",
   of: KINDS,
+  // (The first play of 308 games: eight minutes or more after the listed time in all but one in twenty.)
+  begins: 8 * 60_000,
   soon: new Set(["opens", "draw", "shot", "goal", "two", "five", "penalty"]),
   stops,
   asks,

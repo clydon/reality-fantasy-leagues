@@ -1,4 +1,4 @@
-import { breakAsks, breakFirst, breakQuestions, GAP_MS, OPENS_MS, timeOf, type AskGame, type BreakSport, type Made, type Stop } from "./ask-breaks";
+import { breakAsks, breakFirst, breakQuestions, GAP_MS, OPENS_MS, stopsOf, timeOf, type AskGame, type BreakSport, type Made, type Stop } from "./ask-breaks";
 import { BASKETBALL } from "./ask-basketball";
 import { chipped, type PaceSport } from "./ask-pace";
 import { SETTLE_MS, type CallPrompt, type NextCall, type PromptIn } from "./call-prompt";
@@ -59,7 +59,7 @@ export function breakPace(sport: BreakSport): PaceSport {
     },
     quick(o, i) {
       const g = gameOf(o);
-      return sport.stops(g.plays, g.starts ?? timeOf(g.plays[0])).filter((s) => s.i === i).flatMap((s: Stop) => breakAsks(sport, g, s).map((q) => made(g, q, { id: i < 0 ? "opens" : g.plays[i].id, i, at: s.at, until: s.at, late: sport.late(g.plays, i) })));
+      return stopsOf(sport, g.plays, g.starts ?? timeOf(g.plays[0])).filter((s) => s.i === i).flatMap((s: Stop) => breakAsks(sport, g, s).map((q) => made(g, q, { id: i < 0 ? "opens" : g.plays[i].id, i, at: s.at, until: s.at, late: sport.late(g.plays, i) })));
     },
     first(o, moment) {
       const g = gameOf(o);
@@ -71,12 +71,12 @@ export function breakPace(sport: BreakSport): PaceSport {
       const plays = o.plays.filter((p) => !p.final);
       const last = plays.length - 1;
       const newest = Math.max(-Infinity, ...o.asked.flatMap((a) => (a.off ? [] : [a.at])));
-      if (last < 0) return o.starts == null ? null : o.asked.length ? { k: "break" } : { k: "break", at: o.starts - OPENS_MS + SETTLE_MS };
+      if (last < 0) return o.starts == null ? null : o.asked.length ? { k: "break" } : { k: "break", at: o.starts + (sport.begins ?? 0) - OPENS_MS + SETTLE_MS };
       const ahead = o.over ? "none" : (sport.ahead?.(plays, newest >= timeOf(plays[last]) - 1_000) ?? "break");
       if (ahead === "none") return { k: "none" };
       const least = Math.max(newest, o.quiet ?? -Infinity) + GAP_MS;
       // The second of a long rest comes by the clock, so when is known.
-      const rest = sport.stops(plays, o.starts ?? null).findLast((s) => s.i === last && s.at > timeOf(plays[last]));
+      const rest = stopsOf(sport, plays, o.starts).findLast((s) => s.i === last && s.at > timeOf(plays[last]));
       if (rest && newest < rest.at) return newest < timeOf(plays[last]) - 1_000 ? { k: "break" } : { k: "break", at: Math.max(rest.at, least) + SETTLE_MS };
       const at = least + SETTLE_MS + FEED_MS;
       return { k: ahead, ...(Number.isFinite(at) && { at }) };

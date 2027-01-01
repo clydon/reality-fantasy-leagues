@@ -150,12 +150,18 @@ test("everything somebody could ask at a break: ours is among them", () => {
   });
 });
 
-test("before it begins there's one by the clock it's to start at; with no clock at all there's none", () => {
+test("before it begins there's one by when it really will, which isn't when it's listed for; with no clock at all there's none", () => {
   for (const sport of [BASKETBALL, HOCKEY, BASEBALL]) {
     const g = { sides: SIDES, plays: [], people: PEOPLE, total: null, homeBy: null, edge: null, avg: {} };
     assert.deepEqual(B.breakQuestions(sport, g), []);
     const starts = Date.parse("2027-01-02T00:00:00Z");
     const [q] = B.breakQuestions(sport, { ...g, starts });
-    assert.deepEqual([q.kind, q.id, q.at], ["opens", "opens", starts - B.OPENS_MS]);
+    assert.deepEqual([q.kind, q.id, q.at], ["opens", "opens", starts + (sport.begins ?? 0) - B.OPENS_MS]);
+    // Somebody who sits down minutes after that is still asked, if it hasn't begun; once it has, it's three minutes before the first play and shut at it.
+    assert.ok(q.until >= q.at + 8 * 60_000);
+  }
+  // An NBA game that's listed for 7:30 tips at 7:40 or later: asked at 7:27, nearly everybody'd be too late for it.
+  assert.deepEqual([BASKETBALL, HOCKEY, BASEBALL].map((s) => (s.begins ?? 0) / 60_000), [10, 8, 0]);
+  {
   }
 });
