@@ -110,7 +110,7 @@ As of January 1, 2027, 3:37 PM ET. A folder is a worktree beside this one (`C:/U
 - `plays-build` (rfl-sports-l6): what the "who" questions pay, head to head's half a team, what each kind of show leads with (1219, 1221, 1222). New games only.
 - `cap-build` (rfl-release): Salary cap's tile, and whole seasons played through it (1113, 1213, 1216; `CAP-ONE.md`). Buy and sell and On a budget come out of Start a game when it goes in.
 
-**Said yes to, nobody on it yet:** Take a sip as one list (1130, 1195; spec `docs/design-round/take-a-sip-list-spec.md`; `TAKE-A-SIP-BUILD.md`).
+- `sip-build` (rfl-r4): Take a sip as one list (1130, 1195; spec `docs/design-round/take-a-sip-list-spec.md`; `TAKE-A-SIP-BUILD.md`).
 
 **Paused by the user January 1, to pick up later:** what takes over from Reddit's comments when its access ends, January 12 at the soonest (1107, 1234 to 1239). Nothing is built, tested or sent till they bring it back. Where it stands is in `REDDIT-NOTES.md`, on this PC only.
 
@@ -132,7 +132,7 @@ As of January 1, 2027, 3:37 PM ET. A folder is a worktree beside this one (`C:/U
 6. **Then the bigger ones:** the lobbies' second week ([PLAN-lobbies.md](PLAN-lobbies.md): the email, longer lobbies, loading a show; 1109); a show's night, steps 2 to 4 ([PLAN-show-nights.md](PLAN-show-nights.md)); Talk's answering and notes (850); Scoring's releases 3 to 6 (831); the scripted shows' other games, a release each (1085).
 7. **With a date:** Reddit's free access may end from January 12, 2027 (1107: build nothing new on Reddit alone); The Traitors 6 starts January 14; the NFL's playoffs in January.
 
-**Waiting on the owner:** Secret Traitors, keep it or drop it (1165); the code being public (1106); Reddit (1107); subtitles as a source (1098); asking friends what they watch (760); an address that takes mail (695); terms (924); then BACKLOG's "Waiting on you", each with a recommendation.
+**Waiting on the owner:** the code being public (1106); Reddit (1107); subtitles as a source (1098); asking friends what they watch (760); an address that takes mail (695); terms (924); then BACKLOG's "Waiting on you", each with a recommendation.
 
 ## Production
 
