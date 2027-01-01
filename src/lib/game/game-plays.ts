@@ -34,6 +34,8 @@ export interface PickNight {
   skipped?: boolean;
   /** docs/PLAN-at-risk.md: how a right pick left all the same, a way out the pool doesn't count ("Murdered"). */
   leftAnyway?: string;
+  /** They left it: a guess put in for them (StateLogic.GuessLogic), never their own say. */
+  guessed?: true;
 }
 /** A pool's night in one kind (Round 5, B2): its outcome, a wrong second pick that counted included; null while it's undecided. */
 export type NightKind = "stayed" | "home" | "missed" | "forgiven" | "bought" | "skipped";
@@ -213,8 +215,8 @@ export function playsOf(view: LeagueState, i: PlaysIn): GamePlays {
       if (kind === "pick") {
         const pk = picks.get(n);
         if (pk) {
-          const { castawayId, correct, second, forgiven, boughtBack, lifeLost, skipped, leftAnyway } = pk;
-          sq.pick = { id: castawayId, correct, second, forgiven, boughtBack, lifeLost, skipped, ...(leftAnyway ? { leftAnyway } : {}) };
+          const { castawayId, correct, second, forgiven, boughtBack, lifeLost, skipped, leftAnyway, guessed } = pk;
+          sq.pick = { id: castawayId, correct, second, forgiven, boughtBack, lifeLost, skipped, ...(leftAnyway ? { leftAnyway } : {}), ...(guessed ? { guessed } : {}) };
         }
       }
       if (results) {

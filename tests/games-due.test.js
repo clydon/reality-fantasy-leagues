@@ -94,6 +94,9 @@ test("Home, a pick that never went in: said once it's closed, and not to somebod
   const game = (o = {}) => [{ leagueId: "P", life: "on", ...o }];
   assert.deepEqual(missedHere(home(), [], game(), "jo"), { title: "Pool Party: no pick for Ep 6", line: "The next opens after its results" });
   assert.equal(missedHere(home({ episodeCount: 6 }), [], game(), "jo").line, null, "nothing opens after the last");
+  const guessed = home();
+  guessed.progress = guessed.progress.map((p) => ({ ...p, people: p.people.map((y) => (y.userId === "jo" ? { ...y, guessed: true } : y)) }));
+  assert.equal(missedHere(guessed, [], game(), "jo").title, "Pool Party: we guessed your pick for Ep 6", "a game that guesses for her says so");
   assert.equal(missedHere(home(), [], game(), "al"), null, "hers went in");
   assert.equal(missedHere(home(), [{ leagueId: "P" }], game(), "jo"), null, "still open to her");
   assert.equal(missedHere(home(), [], game({ out: true }), "jo"), null, "out of the pool");

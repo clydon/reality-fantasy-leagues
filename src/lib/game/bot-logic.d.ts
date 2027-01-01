@@ -16,6 +16,12 @@ export interface BotLevelWeights {
   gut: number;
   swap: number;
 }
+/** The guesses due now for people who left an episode, drawn from what could be seen before it (GuessLogic); changes nothing. */
+export function guesses(
+  state: LeagueState,
+  rows: { playerId: string; question: string; episode: number; answer?: unknown }[],
+  o?: { now?: number; seats?: Set<string> }
+): { picks: { playerId: string; epId: string; pick: import("./types").PickEmPick }[]; answers: { playerId: string; question: string; episode: number; answer: unknown }[] };
 export const LEVELS: Record<BotLevel, BotLevelWeights>;
 export const DEFAULT_LEVEL: BotLevel;
 

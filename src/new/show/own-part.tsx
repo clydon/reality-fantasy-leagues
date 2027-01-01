@@ -443,8 +443,8 @@ export function TogetherPart({ show, wg, gl }: Own) {
   const asks = new Set(asked.length ? asked.map((n) => n.question).filter(Boolean) : wg.page.questions.map((q) => q.ask));
   const people = gl.field
     .map((x) => {
-      const mine = asked.flatMap((n) => n.answers.filter((a) => a.seat === x.playerId && a.right !== null));
-      const alone = asked.filter((n) => n.saved && n.answers.filter((a) => a.right).length === 1 && n.answers.some((a) => a.seat === x.playerId && a.right)).length;
+      const mine = asked.flatMap((n) => n.answers.filter((a) => a.seat === x.playerId && a.right !== null && !a.guessed));
+      const alone = asked.filter((n) => n.saved && n.answers.filter((a) => a.right).length === 1 && n.answers.some((a) => a.seat === x.playerId && a.right && !a.guessed)).length;
       return { x, right: mine.filter((a) => a.right).length, of: mine.length, alone };
     })
     .sort((a, b) => b.right - a.right || Number(b.x.you) - Number(a.x.you));

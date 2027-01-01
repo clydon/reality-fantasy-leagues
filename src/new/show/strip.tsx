@@ -756,7 +756,7 @@ function NightRow({ g, stand, plate, all, onGo }: { g: NightGroup; /** Its first
               ? g.kind === "pick" ? "No pick yet" : "Nobody yet"
               : null;
   // Your people in words beside their photos: three by name, more (a best ball's five, a sport's nine) as a count.
-  const people = !who.length ? null : who.length > 3 ? `${who.length} ${g.kind === "none" ? "on your team" : "starting"}` : `${names(who)}${g.still ? " still in" : ""}`;
+  const people = !who.length ? null : who.length > 3 ? `${who.length} ${g.kind === "none" ? "on your team" : "starting"}` : `${names(who)}${g.still ? " still in" : g.guessed ? ", our guess" : ""}`;
   const short = g.kind === "lineup" && g.open ? `${g.open} open` : null;
   const lead = move ?? stand?.fact ?? people ?? "";
   // A later one already in is what's yours to know here: it's their names' place.
