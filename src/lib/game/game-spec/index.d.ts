@@ -234,6 +234,9 @@ export interface SpecRank {
   odd?: "median" | "bye";
   /** A night nobody scores: counts for nobody (MATCHUPS' default) or ties everyone. */
   quiet?: "skip" | "tie";
+  /** A level game on points: half a win each (MATCHUPS' default, every league made before the dial) or to whoever has more points this
+   *  season (NEW_TIE, a league made from now on). */
+  tie?: "half" | "season";
   /** A11 part 5, teams of players: the couch split into `of` teams (2 to 6) that score together, each of you playing your own game;
    *  drawn at the game's start or chosen before it (TEAMS' defaults: drawn, the mean, the smallest team); "group" is part 5c's. */
   teams?: { of: number; made?: "draw" | "choose" | "group"; score?: "sum" | "mean"; unplaced?: "smallest" | "none"; names?: string[] };
@@ -1237,10 +1240,13 @@ export interface HandicapParts {
 export function handicapParts(spec: GameSpec | SpecInput | null | undefined): HandicapParts | null;
 /** A11 part 4: head to head's defaults (the one the round robin leaves out plays the median; a night nobody scores counts for
  *  nobody), the playoffs' most, and how many rounds the top `teams` take, one an episode. */
-export const MATCHUPS: { odd: "median" | "bye"; quiet: "skip" | "tie" };
+export const MATCHUPS: { odd: "median" | "bye"; quiet: "skip" | "tie"; tie: "half" | "season" };
+/** How a level game is settled in a league made from now on, and what writes it into one as it's made. */
+export const NEW_TIE: "half" | "season";
+export function newTies<T>(spec: T): T;
 export const MAX_PLAYOFF_TEAMS: number;
-/** The rank keys that are head to head's: playoffs, odd, quiet. */
-export const MATCHUP_KEYS: readonly ("playoffs" | "odd" | "quiet")[];
+/** The rank keys that are head to head's: playoffs, odd, quiet, tie. */
+export const MATCHUP_KEYS: readonly ("playoffs" | "odd" | "quiet" | "tie")[];
 export function playoffRounds(teams: number): number;
 /** L4 part 1b: how many categories a game compares; a categories game's ranks; a spec's categories (null when it has none). */
 export const MAX_CATEGORIES: number;
@@ -1269,6 +1275,8 @@ export function squaresParts(spec: GameSpec | SpecInput | null | undefined): Squ
 export interface MatchupParts {
   odd: "median" | "bye";
   quiet: "skip" | "tie";
+  /** A level game: half a win each, or to whoever has more points this season. */
+  tie: "half" | "season";
   /** `from`: its first round when the spec says it, else null (the game's last `rounds` episodes). */
   playoffs: { teams: number; rounds: number; from: number | null } | null;
 }

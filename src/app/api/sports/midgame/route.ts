@@ -9,7 +9,7 @@ const asked = (req: Request) => {
   const q = new URL(req.url).searchParams;
   const couch = q.get("couch") ?? "";
   if (!/^[0-9a-f-]{36}$/i.test(couch)) throw new HttpError(400, "Say which couch: ?couch=");
-  return { couch, league: (q.get("league") ?? "").toLowerCase(), event: q.get("event") ?? "", at: q.get("at") };
+  return { couch, league: (q.get("league") ?? "").toLowerCase(), event: q.get("event") ?? "", at: q.get("at"), v: q.get("v") };
 };
 
 export const GET = apiRoute(async (req) => {

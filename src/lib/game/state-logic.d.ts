@@ -1529,6 +1529,8 @@ declare const StateLogic: {
     /** Whose side a seat is on: itself, or (A11 part 5) the team of players it plays for (null: none). */
     sideOf(state: LeagueState): (playerId: string) => string | null;
     run(state: LeagueState): MatchupWalk | null;
+    /** Who a side plays at episode n, off a walk: null when it plays nobody then (out of the playoffs, or the game over). */
+    gameAt(state: LeagueState, walk: MatchupWalk, parts: import("./game-spec/index.js").MatchupParts, side: string, n: number): MatchupGame | null;
     apply(state: LeagueState, rows: ScoreRow[]): ScoreRow[];
     view(state: LeagueState, playerId: string): MatchupView | null;
     byRight(state: LeagueState): boolean;
@@ -1948,7 +1950,7 @@ export interface CoopWalk {
  *  play, the median's points or a bye's null; result null: it counts for nobody), the records, the playoffs' first round, the
  *  seeds once known, the bracket's rounds up to the first still to play, who's still in, the champion, and how far each went. */
 export interface MatchupWalk {
-  weeks: { number: number; quiet: boolean; games: { a: string; b: string | null; aPoints: number; bPoints: number | null; result: "a" | "b" | "tie" | null }[] }[];
+  weeks: { number: number; quiet: boolean; games: { a: string; b: string | null; aPoints: number; bPoints: number | null; result: "a" | "b" | "tie" | null; /** Level on the episode's points, settled by the season's (rank.tie). */ level?: true }[] }[];
   records: Map<string, import("./types").MatchupRecord>;
   from: number | null;
   seeds: string[] | null;
@@ -1960,7 +1962,7 @@ export interface MatchupWalk {
 export interface MatchupRound {
   number: number;
   played: boolean;
-  games: { a: string | null; b: string | null; aSeed: number | null; bSeed: number | null; aPoints: number | null; bPoints: number | null; winner: string | null }[];
+  games: { a: string | null; b: string | null; aSeed: number | null; bSeed: number | null; aPoints: number | null; bPoints: number | null; winner: string | null; level?: true }[];
 }
 /** A11 part 4: a seat's matchup (MatchupLogic.view): the episode, the playoffs' round (null: the regular season), the opponent, or
  *  who stands in for none (the median, a bye). */

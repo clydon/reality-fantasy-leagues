@@ -1,5 +1,6 @@
 "use client";
 
+import { paysDown } from "@/lib/game/ranking-words";
 import { firstOut, type Away } from "@/lib/game/away";
 import { called as first } from "@/lib/game/cast-name.js";
 import { countPairs } from "@/lib/game/outlast";
@@ -806,6 +807,8 @@ export function SheetResultRow({ target, heading, onOpen, short = false }: { tar
   // Off (nobody went home) is settled too: it just doesn't count.
   const settling = each.some((q) => !q.verdict || q.verdict.state === "waiting");
   const ep = short ? `Ep ${d.episode}` : epOf(d, d.episode!);
+  // All together counts no points: what an episode did is the lives it cost.
+  const went = !known.length ? "still settling" : d.coop ? ((n) => (n === 1 ? "a life lost" : n ? `${n} lives lost` : "no lives lost"))(d.coop.lost.filter((x) => x.episode === d.episode).length) : `${tally}${earned ? ` · +${pts(earned)}` : tally === "no points" ? "" : " · no points"}`;
   const row = (
     <button
       type="button"
@@ -816,7 +819,7 @@ export function SheetResultRow({ target, heading, onOpen, short = false }: { tar
     >
       <span className="min-w-0 flex-1">
         <b className="type-row block">
-          {mine.length ? (known.length ? `${ep}: ${tally}${earned ? ` · +${pts(earned)}` : tally === "no points" ? "" : " · no points"}` : `${ep}: still settling`) : `${ep}: the couch's answers`}
+          {mine.length ? `${ep}: ${went}` : `${ep}: the couch's answers`}
         </b>
         {mine.length > 0 ? (
           <span data-sheet-marks className="mt-2 flex flex-wrap items-start gap-2.5">
@@ -1281,7 +1284,7 @@ export function SheetRows({ target, d, lock, onPlayer, last, rule }: { target: S
           const ask = (
             <span className="min-w-0 flex-1">
               <b className="type-row block">{q.ask}</b>
-              <small className="type-small block text-muted-foreground">{payoffWords(q)}</small>
+              {!d.coop && <small className="type-small block text-muted-foreground">{payoffWords(q)}</small>}
             </span>
           );
           if (q.status !== "open")
@@ -1351,7 +1354,7 @@ export function SheetRows({ target, d, lock, onPlayer, last, rule }: { target: S
         })}
       </ul>
       {last}
-      <PickerSheet q={picked} value={picked ? valueOf(picked) : null} others={d.questions} onPlayer={onPlayer} onClose={() => setPicking(null)} onSave={(v) => picked && void save(picked, v)} />
+      <PickerSheet q={picked} value={picked ? valueOf(picked) : null} others={d.questions} plain={!!d.coop} onPlayer={onPlayer} onClose={() => setPicking(null)} onSave={(v) => picked && void save(picked, v)} />
     </div>
   );
 }
@@ -1720,15 +1723,14 @@ export function RankingRows({ target, d, lock, onPlayer, last }: { target: Sheet
         Rank who goes home · surest first
       </b>
       <p className="mt-1 flex items-center gap-2">
-        <span className="type-small text-muted-foreground">{open ? (mine.length ? `${value.length} of ${top} ranked` : "Filled in · not saved yet") : q.status === "behind" && q.catchUp ? `See Ep ${q.catchUp} first` : "Locked"}</span>
+        <span data-ranking-filled={prefilled || undefined} className="type-small text-muted-foreground">{open ? (prefilled ? "Filled in for you. Change anything" : `${value.length} of ${top} ranked`) : q.status === "behind" && q.catchUp ? `See Ep ${q.catchUp} first` : "Locked"}</span>
         {lock && <span className="type-small ml-auto whitespace-nowrap font-semibold text-muted-foreground">{lock}</span>}
       </p>
       <small data-ranking-pays className="type-small mt-1 block text-muted-foreground">
-        {[0, 1, 2].filter((i) => top - i > 0).map((i) => `${ordinal(i + 1)} · ${(top - i) * pts} ${(top - i) * pts === 1 ? "point" : "points"}`).join(" · ")} … if they go home
+        {paysDown(top, pts)}
       </small>
       {open && (
         <div className="mt-3">
-          {prefilled && <small data-ranking-filled className="type-small mb-2 block text-muted-foreground">Filled in from the season so far · yours to change</small>}
           <Answer q={q} value={value} plain others={d.questions} onPlayer={onPlayer} onValue={(v) => setDraft(idsOf(v))} />
           <div className="mt-3 flex items-center gap-3">
             {value.length > 0 && (
@@ -1752,7 +1754,7 @@ const ordinal = (n: number) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n
 /** A question's picker (lane 5, C4): the question, its payoff, then the faces (the cast's order, nothing under them, Stats a tap
  *  away). One person, one group or one choice saves on the tap and closes; anything with more to it (several names, a number) saves
  *  with its button. */
-function PickerSheet({ q, value, others, onPlayer, onClose, onSave }: { q: QuestionView | null; value: unknown; others: QuestionView[]; onPlayer?: (id: string, name: string) => void; onClose: () => void; onSave: (v: unknown) => void }) {
+function PickerSheet({ q, value, others, plain = false, onPlayer, onClose, onSave }: { q: QuestionView | null; value: unknown; others: QuestionView[]; /** Nobody's points are counted: what it pays isn't said. */ plain?: boolean; onPlayer?: (id: string, name: string) => void; onClose: () => void; onSave: (v: unknown) => void }) {
   const [draft, setDraft] = useState<{ id: string; v: unknown } | null>(null);
   const v = q && draft?.id === q.id ? draft.v : value;
   const tapped = q ? oneTap(q) : false;
@@ -1761,7 +1763,7 @@ function PickerSheet({ q, value, others, onPlayer, onClose, onSave }: { q: Quest
     onClose();
   };
   return (
-    <Sheet open={!!q} onOpenChange={(o) => !o && close()} title={q?.ask ?? ""} subtitle={q ? payoffWords(q) : undefined}>
+    <Sheet open={!!q} onOpenChange={(o) => !o && close()} title={q?.ask ?? ""} subtitle={q && !plain ? payoffWords(q) : undefined}>
       {q && (
         <div data-picker-sheet={q.id}>
           <Answer

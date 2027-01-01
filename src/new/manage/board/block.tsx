@@ -160,7 +160,7 @@ const Asks = ({ d, fixed }: { d: Of<"asks">; fixed: boolean }) => (
       {d.asks.map((q, i) => (
         <span key={q.id} className="flex min-h-10 items-center gap-2.5 rounded-[3px] bg-foreground/[.07] py-1 pl-1.5 pr-3">
           <AnswerArt q={q} i={i} />
-          <span className="line-clamp-2 min-w-0 flex-1 text-row font-semibold leading-tight">{q.says}</span>
+          <span className="min-w-0 flex-1 text-row font-semibold leading-tight">{q.says}</span>
           <Num size={22}>{q.worth}</Num>
           {q.each && <span className="-ml-1 text-detail font-semibold text-muted-foreground">{q.each}</span>}
         </span>

@@ -4,7 +4,7 @@ import { matchOf, type MatchIn } from "./match-words";
 import { LEVEL_WORDS, runWords, wonFinal } from "./playoff-runs";
 export { matchOf, roundName, type MatchIn } from "./match-words";
 import type { GamePage } from "./game-page/compile";
-import { GLANCE, nothingIn, num, seasonWinnerOf, TO_COME, type GlanceDesign, type GlanceM } from "./glance";
+import { GLANCE, nothingIn, num, recordWords, seasonWinnerOf, TO_COME, type GlanceDesign, type GlanceM } from "./glance";
 export { bestWords } from "./glance";
 import type { GameView } from "./game-view";
 import { nextUp, whoAt } from "./next-up";
@@ -331,9 +331,7 @@ export function amountOf(n: number, unit: LeadIn["unit"] = "points"): string {
 export const placeWords = (place: number, tied: boolean) => `${tied ? "Tied " : ""}${ordinal(place)}`;
 
 const record = (r: Seat["record"]) => {
-  if (!r) return "no games yet";
-  const w = `${r.wins} ${r.wins === 1 ? "win" : "wins"}, ${r.losses} ${r.losses === 1 ? "loss" : "losses"}`;
-  return r.ties ? `${w}, ${r.ties} ${r.ties === 1 ? "tie" : "ties"}` : w;
+  return r ? recordWords(r) : "no games yet";
 };
 export const andList = (xs: string[]) => (xs.length <= 1 ? xs.join("") : xs.length === 2 ? `${xs[0]} and ${xs[1]}` : `${xs[0]} and ${xs.length - 1} more`);
 
@@ -543,7 +541,8 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
       // the page and the bell ("Beat Sam in Wk 12 · 6 right to 4"), never a margin read as points.
       const count = m.right && l?.points != null && l.theirs != null && l.result !== "tie" ? ` · ${n1(l.points)} right to ${n1(l.theirs)}` : "";
       const news = l?.result && l.vs ? `${l.result === "win" ? "Beat" : l.result === "loss" ? "Lost to" : "Tied"} ${first(l.vs)} in ${ep(l.episode)}${count}` : null;
-      const after = tail;
+      // (Who you play in the one you're watching, with their side still kept from you: never "next".)
+      const after = x.tonight && next ? `against ${first(next)} tonight` : tail;
       const both = [news, after].filter(Boolean).join(" · ");
       const fact = cap(x.tonight && after ? after : both.length <= FACT_ROOM ? both : (news ?? after ?? record(you.record)));
       return { line, chip: mine, watcher, fact };

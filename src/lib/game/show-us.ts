@@ -104,8 +104,7 @@ export function pairOf<G extends Told & Pick<GameView, "stageOf" | "archived" | 
   return out;
 }
 
-const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
-/** Somebody's number in a game, in that game's own words, which is what its place is from: "22 points", "Best run 5", "2 wins, 1 tie". A run is the best one
+/** Somebody's number in a game, in that game's own words, which is what its place is from: "22 points", "Best run 5", "Won 2 · Lost 0 · Tied 1". A run is the best one
  *  they've had: "5 in a row" was read as one that's still going. `cell`: under a place, in a column of the table ("best run 5", "2 wins"). */
 export function numberWords(gl: Pick<GlanceM, "you" | "design">, g: Pick<GameView, "page">, cell = false): string | null {
   const p = gl.you;
@@ -136,8 +135,7 @@ export function numberWords(gl: Pick<GlanceM, "you" | "design">, g: Pick<GameVie
       return `${num(p.value)} ${one ? "episode" : "episodes"} won`;
     case "record": {
       // (Drawn every time: "0 wins" beside a 1st is a question.)
-      const r = p.record;
-      return r && !r.wins && !r.losses && r.ties ? `${r.ties} ${r.ties === 1 ? "tie" : "ties"}` : cap(recordWords(r));
+      return recordWords(p.record);
     }
     case "worth":
       return amountOf(p.value, "worth");

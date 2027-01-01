@@ -5,8 +5,8 @@
 //   node scripts/dev-test/check-play-alone.js [parts, by comma: back,live,reload,tabs,signal,ends,overtime,tie,off,down,nothing,quick,door,week,odds]
 //        [--games=401873136,401873137] (back's) [--dir=.play] [--shots=<dir>]
 //
-//   back      a game played back whole: some answered, some let go, put down twice. Every question is the one promptsOf (or, walking in,
-//             bestCalls) has at that play and nothing later; every result standingOf's, never before its play; the bank ledgerOf's; the score,
+//   back      a game played back whole: some answered, some let go, put down twice. Every question is the one questionsOf (or, walking in,
+//             firstAt) has at that play and nothing later; every result standingOf's, never before its play; the bank ledgerOf's; the score,
 //             the plays and the page's words never ahead of where you are; and about 20 minutes. Everything asked for is the page's own or ESPN's
 //   live      a game that's on, from the 1st quarter to the final as ESPN would answer it: the same, by the game's own clock
 //   reload · tabs · signal · ends (over while you're away) · overtime · tie · off (called off) · down (ESPN's away) · nothing (nothing on)
@@ -21,9 +21,11 @@ const path = require("path");
 const { stage, recorded, every } = require("./play-stage");
 const ROOT = path.join(__dirname, "..", "..");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(ROOT, "src") } });
-const { promptsOf, bestCalls, opened } = jiti("../../src/lib/sports/call-prompt.ts");
+const { opened } = jiti("../../src/lib/sports/call-prompt.ts");
+const { askedAt, firstAt, questionsOf } = jiti("../../src/lib/sports/ask-pace.ts");
+const { changesAt } = jiti("../../src/lib/sports/call-fair.ts");
 const { standingOf } = jiti("../../src/lib/sports/call-view.ts");
-const { ledgerOf, winOf, START, fits } = jiti("../../src/lib/sports/call-points.ts");
+const { chipsOf, ledgerOf, winOf, START, fits } = jiti("../../src/lib/sports/call-points.ts");
 const { factsOf, inputOf } = jiti("../../src/play/facts.ts");
 const { averagesOf, linesOf } = jiti("../../src/play/espn.ts");
 const { COMPUTERS, answerOf } = jiti("../../src/play/computers.ts");
@@ -72,7 +74,7 @@ const tap = (p, sel, n = 0) => p.locator(sel).nth(n).evaluate((e) => e.click());
 /** The door, then the game. */
 async function enter(s, event, name = "Theo") {
   await s.run(1500);
-  await s.page.locator("[data-name]").fill(name);
+  if (await s.page.locator("[data-name]").count()) await s.page.locator("[data-name]").first().fill(name);
   if (await s.page.locator(`[data-lead="${event}"]`).count()) await tap(s.page, '[data-bar="play"]');
   else await tap(s.page, `[data-game="${event}"]`);
   await s.run(1500);
@@ -85,12 +87,12 @@ const strangers = (s) => [...new Set(s.asked.filter((a) => !/^(localhost:\d+|sit
 function truth(g, s) {
   // The page's own game comes with what it was read as (scripts/play/keep-game.js).
   const own = JSON.parse(fs.readFileSync(path.join(ROOT, "src/play/kept-game.json"), "utf8"));
-  if (own.facts.event === g.event && g.state !== "live") return { ...own, input: (plays, first) => inputOf(own.facts, plays, own.averages, first ? [first] : []) };
+  if (own.facts.event === g.event && g.state !== "live") return { ...own, input: (plays, first, men = own.averages) => inputOf(own.facts, plays, men, first ? [first] : []) };
   const facts = factsOf(g.event, g.summary);
   const page = (id) => s.teamPage(id);
   const less = linesOf(facts);
   const averages = facts.sides.flatMap((x) => averagesOf(page(x.id), x.id, g.state === "live" ? null : less));
-  return { facts, averages, input: (plays, first) => inputOf(facts, plays, averages, first ? [first] : []) };
+  return { facts, averages, input: (plays, first, men = averages) => inputOf(facts, plays, men, first ? [first] : []) };
 }
 
 /** Everything the phone kept of a game, held against the app's code. `end`: the plays it got to. */
@@ -102,20 +104,24 @@ function audit(t, saved, bank, { name, live = false, moments = {}, end = t.facts
     const q = a.q;
     if (first && q.at === first.at) {
       walked++;
-      // The one you walk in on: the game button's best at that play, of two answers.
-      const upTo = live ? plays.filter((p) => timeOf(p) <= q.at) : plays.slice(0, 1);
-      const best = bestCalls(t.input(upTo, null), q.at, []).filter((x) => x.odds && Object.keys(x.odds).length === 2);
-      ok(best.some((x) => x.text === q.text && same(x.odds, q.odds)), `${name}: the question walked in on is the app's best at that moment`, `"${q.text}" of ${best.map((x) => x.text).join(" / ")}`);
+      // The one you walk in on: with the players' averages, or from before they'd come (nobody's kept waiting for them).
+      const best = [undefined, []].map((men) => firstAt(t.input(plays.filter((p) => timeOf(p) <= q.at), null, men), q.at));
+      ok(best.some((b) => b?.text === q.text && same(b.odds, q.odds)), `${name}: the question walked in on is the app's first at that moment`, `"${q.text}", and not ${best.map((b) => `"${b?.text}"`).join(" or ")}`);
       continue;
     }
     app++;
-    const i = plays.findIndex((p) => p.id === q.id);
-    const then = promptsOf(t.input(plays.slice(0, i + 1), first)).at(-1);
-    ok(then && then.id === q.id && then.text === q.text && same(then.odds, q.odds) && same(then.make, q.make), `${name}: "${q.text}" is what the app asks at that play`, then ? `the app: "${then.text}"` : "the app asks nothing there");
-    if (a.mine && moments[q.id]) ok(!opened(plays.slice(0, moments[q.id]), q.make.part), `${name}: "${q.text}" was answered before its own plays began`);
+    // (The one from before the kickoff comes up with it, played back.)
+    const then = questionsOf(t.input(plays.slice(0, Math.max(0, askedAt(q, plays)) + 1), first)).find((x) => x.id === q.id);
+    // (A flag's play is put half a minute on till the next one says when it was over, football.ts: the same question, pinned to the same play, up to a minute apart.)
+    const pinned = (k, v) => (k === "from" && v.at ? { ...v, at: 0 } : v);
+    const apart = then && ["text", "odds", "make"].filter((k) => JSON.stringify(then[k], pinned) !== JSON.stringify(q[k], pinned)).concat(Math.abs(then.at - q.at) > min ? ["at"] : []);
+    ok(then && !apart.length, `${name}: "${q.text}" is what the app asks at that play`, then ? apart.map((k) => `${k}: ${JSON.stringify(q[k])} and the app ${JSON.stringify(then[k])}`).join("; ") : "the app asks nothing there");
+    // (The one from before the kickoff comes up on it, played back: till somebody's scored.)
+    const begun = (seen) => (q.make.part.from.kind === "start" ? changesAt(q, seen) != null : opened(seen, q.make.part));
+    if (a.mine && moments[q.id]) ok(!begun(plays.slice(0, moments[q.id])), `${name}: "${q.text}" was answered before its own plays began`);
   }
   // None of the app's left out: every one from when you came in was asked, or went by while you were away.
-  const all = promptsOf(t.input(plays, first)).filter((q) => q.at > saved.joined && !saved.asked.some((a) => a.q.id === q.id));
+  const all = questionsOf(t.input(plays, first)).filter((q) => q.at > saved.joined && !saved.asked.some((a) => a.q.id === q.id));
   ok(all.length === 0, `${name}: none of the app's questions is missing`, all.map((q) => q.text).join(" / "));
   // The points: your answers on the app's results.
   const calls = saved.asked.map((a) => {
@@ -168,19 +174,25 @@ RUN.back = async () => {
         // Answer two of three: the likelier, the longer, then let one go.
         if (asks % 3) {
           await tap(s.page, "[data-mid-answer]", asks % 2);
-          if (asks % 5 === 0) await tap(s.page, '[data-mid-size="40"]').catch(() => {});
+          if (asks % 5 === 0) await tap(s.page, '[data-mid-size="20"]').catch(() => {});
           moments[x.ask.ask] = reached;
         } else if (asks % 2) await tap(s.page, '[data-act="Skip this one"]');
       }
       if (key !== last && x.play === "result") {
-        results++;
         const saved = await keptIn(s.page, event, "back");
-        const a = saved.asked.find((y) => y.q.id === x.came.cameOf);
-        const now = standingOf(a.q.make, t.facts.plays.slice(0, reached), reached === t.facts.plays.length);
-        ok(now.answer, `${name}: a result comes once it's known`, x.cameSays);
-        ok(x.came.came === (now.answer === "off" ? "off" : now.answer === a.mine.answer ? "won" : "lost"), `${name}: "${a.q.text}" went the way the app says`, `${x.came.came}, ${now.answer} for ${a.mine.answer}`);
-        ok(!told.has(x.came.cameOf), `${name}: a result's told once`);
-        told.add(x.came.cameOf);
+        // Two that one play settled are told on one card, by what they come to.
+        const ids = x.came.cameOf.split(" ");
+        results += ids.length;
+        let [sum, counts] = [0, 0];
+        for (const id of ids) {
+          const a = saved.asked.find((y) => y.q.id === id);
+          const now = standingOf(a.q.make, t.facts.plays.slice(0, reached), reached === t.facts.plays.length);
+          ok(now.answer, `${name}: a result comes once it's known`, x.cameSays);
+          ok(!told.has(id), `${name}: a result's told once`);
+          told.add(id);
+          if (now.answer !== "off") counts++, (sum += ids.length < 2 ? (now.answer === a.mine.answer ? 1 : -1) : now.answer === a.mine.answer ? winOf(a.mine.bet, a.q.odds[a.mine.answer]) : -a.mine.bet);
+        }
+        ok(x.came.came === (!counts ? "off" : sum > 0 ? "won" : "lost"), `${name}: ${ids.map((id) => `"${saved.asked.find((y) => y.q.id === id).q.text}"`).join(" and ")} went the way the app says`, `${x.came.came}, ${sum}`);
       }
       last = key;
       // Put down twice, once with a question up: it waits.
@@ -583,7 +595,7 @@ RUN.odds = async () => {
   const nights = every().map((e) => {
     const g = recorded(e);
     const t = truth(g, s);
-    return promptsOf(t.input(t.facts.plays, null)).filter((q) => q.odds);
+    return questionsOf(t.input(t.facts.plays, null)).filter((q) => q.odds);
   });
   await s.close();
   const banks = Object.fromEntries([...COMPUTERS.map((c) => c.id), "even"].map((id) => [id, []]));
@@ -594,7 +606,7 @@ RUN.odds = async () => {
         const [[a, pa], [b]] = Object.entries(q.odds);
         const came = rng() * 100 < pa ? a : b;
         const pay = (id, said) => said && (bank[id] += said.answer === came ? winOf(said.bet, q.odds[said.answer]) : -said.bet);
-        for (const c of COMPUTERS) pay(c.id, answerOf(c, `${deal}:${n}:${k}`, q.odds, bank[c.id], bank[c.id]));
+        for (const c of COMPUTERS) pay(c.id, answerOf(c, `${deal}:${n}:${k}`, q.odds, bank[c.id], bank[c.id], chipsOf(q.make)));
         pay("even", { answer: rng() < 0.5 ? a : b, bet: fits(20, bank.even) });
       });
       for (const id of Object.keys(banks)) banks[id].push(bank[id]);

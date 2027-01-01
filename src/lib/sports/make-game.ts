@@ -1,5 +1,6 @@
 import type { PlayAsk, PlayWindow } from "./window";
 import { lineFor, partShare } from "./lines";
+import { quickOf as quickAsk } from "./quick";
 import { sportOf } from "./index";
 import type { Play, StatDef, TeamSport } from "./sport";
 import FREQ from "./stat-frequency.json";
@@ -41,6 +42,8 @@ export interface MakeAsk {
   prompt?: boolean;
   /** How likely each answer was as it was asked, whole percent by its value: what the computer players answer by. */
   odds?: Record<string, number>;
+  /** The chips there are to put on it, where a break's has its own (call-points.ts): the 4th quarter's are double. */
+  chips?: number[];
 }
 
 /**
@@ -50,7 +53,7 @@ export interface MakeAsk {
  * call (`MakeAsk.prompt`) may be an over/under or a part's winner too. The two-answer ones (window.ts PlayAsk): `yes` (do they score on
  * this drive, does he get to 60, a touchdown before the half), `more` (one player against another) and `outscores` (the 2nd half).
  */
-export type CallKind = "drive" | "next" | "reach" | "half" | "ou" | "winner" | "yes" | "more" | "outscores";
+export type CallKind = "drive" | "next" | "reach" | "half" | "ou" | "winner" | "yes" | "more" | "outscores" | "quick";
 
 /** How a drive ends, its call's four answers (schema.js DRIVE_ENDS; window.ts windowCall's words). */
 export const DRIVE_ENDS = ["Touchdown", "Field goal", "Punt", "Turnover"] as const;
@@ -613,6 +616,8 @@ export function byWords(part: Pick<PlayWindow, "to">): string {
 }
 /** A two-answer call's question, whole, as every screen away from the plate says it; null where a name it needs isn't one. */
 function askedOf(league: string, part: PlayWindow, a: PlayAsk, name: string | null): string | null {
+  const quick = quickAsk(a);
+  if (quick || a.kind === "quick") return quick && quick.sport.text(quick.a, name);
   const by = byWords(part);
   if (a.kind === "outscores") return "Who scores more in the 2nd half?";
   if (a.kind === "scores") {

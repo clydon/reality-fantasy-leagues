@@ -5,7 +5,7 @@ import type { Castaway, LeagueState, ScoreRow } from "./types";
 import { awayOf, type Away } from "./away";
 import StateLogic from "./state-logic.js";
 import { seatDone, type SeatDone } from "./seat-done.js";
-import { openSeats, type StillToWatch } from "./still-to-watch";
+import { othersCanSet, openSeats, type StillToWatch } from "./still-to-watch";
 import * as Spec from "./game-spec/index.js";
 import { copyJson } from "./copy-state.js";
 import type { AskedNights } from "./asked-nights";
@@ -33,6 +33,8 @@ import { pageSeasonOf, type PageSeason } from "./page-season";
 import { inOrder, listed } from "./list-order";
 import { castWeeks, leagueWeek, lockedMatchup, sideBetHistory, statWeeksOf, type CastWeeks, type SideBetHistory, type WeekGame } from "./week-view";
 import { splitOf, type Split } from "./level-split";
+import { h2hAt, h2hOf } from "./h2h/read";
+import type { H2HRead, MatchRead } from "./h2h/match";
 import { yardOf } from "./alone";
 import { mostOf } from "./captain";
 
@@ -580,6 +582,9 @@ export interface GameView extends GameRefIn {
   /** Step A11 part 4: head to head, as far as you've seen: your record, this week's matchup and the last one, the playoffs (the
    *  seeds, the bracket so far, the champion); null for any other game, or with no seat. What it shows is U1's. */
   matchups: MatchupView | null;
+  /** Head to head between two lineups (or best fews) on a show: everybody's every game, where everybody stands, and your next and last whole (h2h/read.ts). Null for any
+   *  other game, head to head or not. */
+  h2h: H2HRead | null;
   /** Step A11 part 5: teams of players, as far as you've seen: how they're made and scored, whether they're set, yours, and each
    *  team (its members now, its points, its place); null for any other game. What it shows is U1's. */
   teams: TeamView | null;
@@ -763,6 +768,16 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
   // Head to head: a matchup that waits on someone's late move isn't final yet, on either side of it: its squares say so, and
   // its result (played on the lineup they carried in) is left out of both records until it's set. The order stays the engine's.
   const matchups = seat ? StateLogic.MatchupLogic.view(view, me) : null;
+  const castWks = reads && people ? castWeeks(view) : null;
+  const canChange = (id: string, n: number) => othersCanSet(full, own?.marks, seat ? me : null, id, n, now);
+  // Every game of it worked out once (h2h/read.ts), which the page, its rows and the season read.
+  const h2h = reads && !isPublic && !drafting
+    ? h2hOf(view, {
+        me: seat ? me : null, set: nextIn?.set ?? null, castWeeks: castWks, now,
+        canChange,
+        open: (n) => (lineup?.episode === n ? !lineup.locked : null),
+      })
+    : null;
   for (const w of waiting) {
     for (const [pid, squares] of Object.entries(plays.rows)) {
       const sq = squares.find((x) => x.episode === w.episode);
@@ -773,6 +788,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
       if (pid === me && matchups) matchups.record = withoutResult(matchups.record, sq.result);
     }
   }
+  if (h2h) unsettled(everyone, plays, matchups, h2h);
   return {
     ...game,
     playerId: me,
@@ -856,14 +872,15 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     board: drafting ? null : boardOf(view),
     merge: [...view.episodes].sort((a, b) => a.number - b.number).find((e) => (e as { postMerge?: boolean }).postMerge && e.number <= through)?.number ?? null,
     bets: reads ? sideBetHistory(view, through) : null,
-    locked: seat && pieces.hasActiveRoster ? lockedMatchup(view, me, matchups?.next, now) : null,
+    locked: seat && pieces.hasActiveRoster ? lockedMatchup(view, me, matchups?.next, now, canChange) : null,
     weekLive: seat && pieces.hasActiveRoster ? weekLiveOf(view, me, matchups?.next ?? null, now) : null,
     weekBegun: seat && pieces.hasActiveRoster ? weekBegunOf(view, matchups?.next ?? null, now) : null,
-    castWeeks: reads && people ? castWeeks(view) : null,
+    castWeeks: castWks,
+    h2h,
     ...((s) => (s.by === "stats" && s.points ? { scoring: s.points } : {}))(StateLogic.gameOf(view).score as { by?: string; points?: Record<string, number> }),
     card: cardDays(view, pick?.episode ?? null),
     season: reads && !isPublic ? pageSeasonOf(view, me) : null,
-    games: matchups && pieces.hasActiveRoster && !isPublic ? leagueWeek(view, everyone.map((r) => r.playerId), nextIn?.set ?? null, now) : null,
+    games: matchups && pieces.hasActiveRoster && !isPublic ? leagueWeek(view, everyone.map((r) => r.playerId), nextIn?.set ?? null, now, canChange) : null,
     was: reads && !isPublic && !pieces.hasCalls && !pieces.hasBingo && !calls?.walk && !calls?.lines ? (pieces.hasQuestions ? placesFromPlays(plays, through) : placesBefore(full, me, through, userOf)) : null,
   };
 }
@@ -893,6 +910,36 @@ export interface OwnPace {
   watcher?: boolean;
   /** The lineup open ahead of the seat's locked week, on the team as the seat has seen it (GET .../games?only=&ahead=blind). */
   aheadBlind?: boolean;
+}
+
+/** Head to head: every game of one episode whole, as the same person reads them: from their copy of the league, by the rules their view was made by (`got`: gameView's, of
+ *  that copy), so nothing it holds back is said here. */
+export function matchupsAt(full: LeagueState, playerId: string | null, seen: number | null, got: GameView, marks: Map<string, number> | undefined, n: number, now = Date.now()): MatchRead[] {
+  if (!got.h2h) return [];
+  const view = StateLogic.spanView(StateLogic.GhostLogic.viewFor(full, playerId, seen)) as LeagueState;
+  return h2hAt(view, {
+    me: playerId, set: got.plays.next?.set ?? null, castWeeks: got.castWeeks ?? null, now, canChange: (id, k) => othersCanSet(full, marks, playerId, id, k, now),
+    open: (k) => (got.lineup?.episode === k ? !got.lineup.locked : null),
+  }, n);
+}
+
+/** A game isn't a win until both have watched it (h2h/read.ts `soFar`): while one of them still can change theirs, it's on neither record, its squares say it waits, and
+ *  the table is in the order the records come to. Nothing of the league's own moves: it's how it's told to somebody who's ahead. */
+function unsettled(table: TableRow[], plays: GamePlays, matchups: MatchupView | null, h: H2HRead): void {
+  const open = h.weeks.flatMap((w) => w.games.filter((g) => g.soFar).flatMap((g) => [g.a, g.b].filter((id): id is string => !!id).map((id) => [id, w.n] as const)));
+  if (!open.length) return;
+  for (const [id, n] of open) { const sq = plays.rows[id]?.find((x) => x.episode === n); if (sq?.result) sq.waiting = true; }
+  const at = new Map(h.rows.map((r, i) => [r.id, { ...r, i }]));
+  for (const r of table) {
+    const x = at.get(r.playerId);
+    if (!x || !r.record || x.place === null) continue;
+    r.record = { ...r.record, wins: x.rec.won, losses: x.rec.lost, ties: x.rec.tied, for: x.points };
+    r.place = x.place;
+    r.rank = `${h.rows.filter((y) => y.place === x.place).length > 1 ? "T" : ""}${x.place}`;
+    delete r.split;
+    if (r.you && matchups) matchups.record = { ...matchups.record, wins: x.rec.won, losses: x.rec.lost, ties: x.rec.tied, for: x.points };
+  }
+  table.sort((a, b) => (at.get(a.playerId)?.i ?? 1e9) - (at.get(b.playerId)?.i ?? 1e9));
 }
 
 /** A head-to-head record without one matchup's result (one that waits on a late move). */

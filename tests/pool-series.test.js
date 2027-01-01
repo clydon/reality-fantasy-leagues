@@ -90,7 +90,7 @@ test("a pool ranked by its points, head to head, in teams or with a handicap: it
   assert.deepEqual(G.settingsOf(teams).rankTeams, { of: 2, score: "sum" });
   assert.deepEqual(G.settingsOf(handicap).rankHandicap, { points: 1 });
   assert.ok(G.poolByPoints(G.fullSpec(total)) && G.poolByPoints(G.fullSpec(h2h)) && !G.poolByPoints(G.fullSpec(POOL)));
-  assert.deepEqual(G.matchupParts(G.fullSpec(h2h)), { odd: "median", quiet: "skip", playoffs: { teams: 2, rounds: 1, from: null } });
+  assert.deepEqual(G.matchupParts(G.fullSpec(h2h)), { odd: "median", quiet: "skip", tie: "half", playoffs: { teams: 2, rounds: 1, from: null } });
   assert.equal(G.teamParts(G.fullSpec(teams)).score, "sum");
   assert.deepEqual(G.handicapParts(G.fullSpec(handicap)), { points: 1, who: "new", newTo: "couch" });
   // With lives, a pool knocks players out: by its streak or last one standing, never by its points or head to head, nor its teams

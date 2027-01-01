@@ -34,11 +34,12 @@ export function sideBetHistory(view: LeagueState, through: number): SideBetHisto
   return episodes.length ? { episodes } : null;
 }
 
-/** Both sides of your matchup before its results: who each of you started. Before the week's lock too (`open`), unless the game
- *  keeps starters secret till then (settings.hideStartersUntilLock, off by default: "starters show the moment they're set"; the user,
- *  piece 1: "Don't hide picks until kickoff"; every fantasy app shows your opponent's lineup all week). Null after results (the week's
- *  own lines say it) and while secret. */
-export function lockedMatchup(view: LeagueState, me: string, next: { episode: number; opponent: string | null } | null | undefined, now?: number): { episode: number; mine: string[]; theirs: string[] | null; open?: boolean; hidden?: number; captains?: { mine: string | null; theirs: string | null } } | null {
+/** Both sides of your matchup before its results: who each of you started. On a show, who they start is theirs until it locks, whatever
+ *  the game's settings say (docs/design-round/h2h-spec.md, settled: somebody ahead could copy a lineup and be safe), so `theirs` is null
+ *  while it's open, and so is their captain. A sport's show the moment they're set (`open`), unless the game keeps them secret till kickoff
+ *  (settings.hideStartersUntilLock, off by default; the user, piece 1: "Don't hide picks until kickoff"; every fantasy app shows your
+ *  opponent's lineup all week). Null after results (the week's own lines say it). */
+export function lockedMatchup(view: LeagueState, me: string, next: { episode: number; opponent: string | null } | null | undefined, now?: number, canChange: CanChange = () => null): { episode: number; mine: string[]; theirs: string[] | null; open?: boolean; hidden?: number; captains?: { mine: string | null; theirs: string | null } } | null {
   if (!next) return null;
   const ep = view.episodes.find((e) => e.number === next.episode);
   if (!ep || StateLogic.episodeHasResults(ep)) return null;
@@ -55,7 +56,8 @@ export function lockedMatchup(view: LeagueState, me: string, next: { episode: nu
     if (!theirs.length) return null;
     return { open: true, episode: ep.number, mine: StateLogic.activeRosterLineupFor(view, ep.id, me), theirs, hidden: all.length - theirs.length, ...captains(theirs) };
   }
-  const theirs = next.opponent ? (StateLogic.activeRosterLineupFor(view, ep.id, next.opponent) as string[]) : null;
+  const secret = !StateLogic.StatsLogic.on(view) && (open || (!!next.opponent && canChange(next.opponent, next.episode) !== false));
+  const theirs = next.opponent && !secret ? (StateLogic.activeRosterLineupFor(view, ep.id, next.opponent) as string[]) : null;
   return {
     ...(open ? { open: true } : {}),
     episode: ep.number,
@@ -64,6 +66,10 @@ export function lockedMatchup(view: LeagueState, me: string, next: { episode: nu
     ...captains(theirs),
   };
 }
+
+/** Whether somebody can still change who they start in an episode that's aired (still-to-watch.ts othersCanSet): they haven't watched it, or whoever's reading hasn't. Null where nobody can say, and
+ *  a secret is kept on a doubt. */
+export type CanChange = (id: string, n: number) => boolean | null;
 
 /** Whose points count more for a seat that episode, in a game with a captain; null where it has none. */
 const captainOf = (view: LeagueState, epId: string): ((id: string) => string | null) | null => (StateLogic.ActiveRosterLogic.captainTimes(view) ? (id) => StateLogic.ActiveRosterLogic.captainFor(view, epId, id) : null);
@@ -94,13 +100,15 @@ export interface WeekGame {
  * the schedule sets it (MatchupLogic.view per seat: the same round robin the engine plays, nothing re-derived). Who's set comes
  * from `set` (the table's next-week marks); lineups only once the week has locked. Null outside head to head or between weeks.
  */
-export function leagueWeek(view: LeagueState, seats: string[], set: Record<string, boolean | null> | null, now?: number): { episode: number; games: WeekGame[] } | null {
+export function leagueWeek(view: LeagueState, seats: string[], set: Record<string, boolean | null> | null, now?: number, canChange: CanChange = () => null): { episode: number; games: WeekGame[] } | null {
   const ML = StateLogic.MatchupLogic;
   const nexts = seats.map((id) => ({ id, next: ML.view(view, id)?.next ?? null })).filter((x) => x.next);
   if (!nexts.length) return null;
   const episode = Math.min(...nexts.map((x) => x.next!.episode));
   const ep = view.episodes.find((e) => e.number === episode);
   const locked = !!ep && !StateLogic.episodeHasResults(ep) && StateLogic.ActiveRosterLogic.isLineupLocked(view, ep.id, now);
+  const sport = StateLogic.StatsLogic.on(view);
+  const shut = (id: string) => sport || canChange(id, episode) === false;
   const lineupOf = (id: string) => (ep ? StateLogic.activeRosterLineupFor(view, ep.id, id) : []);
   const captain = ep && locked ? captainOf(view, ep.id) : null;
   const seen = new Set<string>();
@@ -115,7 +123,7 @@ export function leagueWeek(view: LeagueState, seats: string[], set: Record<strin
       b,
       stand: next!.stand,
       set: { a: !!set?.[id], b: b ? !!set?.[b] : null },
-      locked: locked ? { a: lineupOf(id), b: b ? lineupOf(b) : null, ...(captain ? { captains: { a: captain(id), b: b ? captain(b) : null } } : {}) } : null,
+      locked: locked && shut(id) && (!b || shut(b)) ? { a: lineupOf(id), b: b ? lineupOf(b) : null, ...(captain ? { captains: { a: captain(id), b: b ? captain(b) : null } } : {}) } : null,
     });
   }
   return { episode, games };

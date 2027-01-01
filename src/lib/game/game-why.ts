@@ -215,6 +215,7 @@ export const WHY: Record<string, string | Record<string, string>> = {
   "matchups.playoffs": { 0: "There’s no final: the most wins at the end is what counts.", "*": "The top of the table play each other at the end." },
   "matchups.from": "The top of the table play each other from here, a round each {part}. Once they’re done, so’s the game.",
   "matchups.quiet": { skip: "When nobody scores, that {part} counts for nobody.", tie: "When nobody scores, that {part} is a tie for everybody." },
+  "matchups.tie": { season: "Level on a {part}’s points, the win goes to whoever has more points this season.", half: "Level on a {part}’s points, you get half a win each." },
   "matchups.odd": { median: "With an odd number of you, somebody has nobody to play. They’re up against the middle score of everybody else’s.", bye: "With an odd number of you, one of you has the {part} off." },
   "weeks.ties": { all: "If you tie for the most, each of you wins it.", split: "If you tie for the most, you share the win.", none: "If you tie for the most, nobody wins it." },
   "knockouts.tie": { keep: "If two of you tie for the lowest, you both stay.", all: "If two of you tie for the lowest, you’re both out." },

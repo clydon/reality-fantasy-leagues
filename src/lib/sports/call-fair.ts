@@ -15,6 +15,7 @@
 import { keptPlays } from "./final";
 import { hurtIn } from "./live-status";
 import type { MakeAsk } from "./make-game";
+import { quickOf } from "./quick";
 import type { Play } from "./sport";
 import { statBy, windowFirst } from "./window";
 
@@ -66,9 +67,11 @@ const turned = (p: Play) => p.kind !== "punt" && !kick(p) && !PAUSE.test(p.kind)
 const BIG = 20;
 const big = (p: Play) => Object.values(p.deltas ?? {}).some((d) => (d.PYDS ?? 0) >= BIG || (d.RYDS ?? 0) >= BIG);
 
+/** The play a call came after, by its number: the call's own, but for the second one a long break has, which is that and a ".3" (ask-football.ts, the 2nd half's own). */
+export const playOf = (id: string) => id.replace(/\.\d$/, "");
 /** Where a call's break is among the plays: the first after it. One ESPN's written again under another id is found by its time. */
 function after(plays: Play[], c: Pick<FairCall, "id" | "at">): number {
-  const i = plays.findIndex((p) => p.id === c.id);
+  const i = plays.findIndex((p) => p.id === playOf(c.id));
   if (i >= 0) return i + 1;
   const k = plays.findIndex((p) => timeOf(p) > c.at);
   return k < 0 ? plays.length : k;
@@ -77,14 +80,14 @@ function after(plays: Play[], c: Pick<FairCall, "id" | "at">): number {
 /** Whoever a call's about, by ESPN's numbers. */
 export function peopleOf(make: MakeAsk): string[] {
   const a = make.part?.asks;
-  return a?.kind === "total" ? (a.of ? [bare(a.of)] : []) : a?.kind === "more" ? a.of.map((x) => bare(x.id)) : [];
+  return a?.kind === "total" ? (a.of ? [bare(a.of)] : []) : a?.kind === "more" ? a.of.map((x) => bare(x.id)) : a?.kind === "quick" && a.who ? [bare(a.who)] : [];
 }
 
 /**
  * The first play after a call that settles it or plainly changes it, or null while there's none. A score or the ball going over does, whatever it asks.
  * What's about a drive, or the next score, or one last drive before the half: its first snap from scrimmage (a kick into the end zone tells nobody
  * anything). A player's number: a play that adds to it. Both teams' points: a gain of twenty. (Those two, only from when it came up: a carry that everybody
- * had seen by then gives nobody anything on anybody, and the first question of a night comes up in the middle of a drive.)
+ * had seen by then gives nobody anything on anybody, and the first question of a night comes up in the middle of a drive.) A quick one, whatever it's about: the next play that's played.
  */
 export function changer(c: FairCall, all: Play[]): Play | null {
   const plays = all.filter((p) => !p.final);
@@ -98,7 +101,7 @@ export function changer(c: FairCall, all: Play[]): Play | null {
     if (w == null) return null;
     from = Math.max(from, plays.findIndex((p) => p.id === kept[w].id));
   }
-  const soon = part.to.kind === "unit" || part.to.kind === "score" || (a?.kind === "scores" && !a.team);
+  const soon = part.to.kind === "unit" || part.to.kind === "score" || a?.kind === "quick" || (a?.kind === "scores" && !a.team);
   const who = peopleOf(c.make);
   const stat = a && "stat" in a ? a.stat : null;
   const to = a?.kind === "total" && a.of ? a : null;
@@ -142,13 +145,14 @@ export function calledOff(c: FairCall, all: Play[], o: { sides: Side[]; people: 
   const plays = all.filter((p) => !p.final);
   const [part, a] = [c.make.part, c.make.part?.asks];
   if (!part) return null;
-  const i = plays.findIndex((p) => p.id === c.id);
+  const quick = quickOf(a);
+  const i = plays.findIndex((p) => p.id === playOf(c.id));
   const from = after(plays, c);
   const out: Off[] = [];
 
   // Hurt, or ruled out, before he's added anything since. The break's own play says so too, once somebody's written it there.
   const who = peopleOf(c.make);
-  const stat = a && "stat" in a ? a.stat : null;
+  const stat = quick?.sport.touch ?? (a && "stat" in a ? a.stat : null);
   const playing = new Set(who);
   for (let k = Math.max(0, from - 1); who.length && k < plays.length && playing.size && timeOf(plays[k]) <= c.at + HURT_MS; k++) {
     const p = plays[k];
@@ -161,11 +165,16 @@ export function calledOff(c: FairCall, all: Play[], o: { sides: Side[]; people: 
   }
 
   // The play the break came from isn't one any more: a review, or a flag. At once where its own words say so; else once there's been a snap since, by when it's been put right for good.
-  if (Number.isFinite(c.until ?? NaN) && c.until !== 0) {
+  if (Number.isFinite(c.until ?? NaN) && c.until !== 0 && part.from.kind !== "start") {
     const next = plays.slice(from).find((p) => !PAUSE.test(p.kind));
     if (i >= 0 ? !o.isBreak(plays, i) && (TAKEN.test(plays[i].text) || next) : next && !plays.some((p, k) => Math.abs(timeOf(p) - c.at) < NEAR_MS && o.isBreak(plays, k))) out.push({ why: "back", at: Math.max(c.at, i >= 0 ? timeOf(plays[i]) : timeOf(next!)) });
   }
 
+  // A drive that was about to be theirs, and wasn't.
+  if (quick?.sport.next(quick.a)) {
+    const first = plays.slice(from).find(quick.sport.snap);
+    if (first?.team && first.team !== quick.a.team) out.push({ why: "none", at: timeOf(first) });
+  }
   // "Do the Jets score on their next drive?", and it was never theirs: a kick got back by the side that kicked it.
   if (part.to.kind === "unit" && a?.kind === "scores" && a.team) {
     const kept = keptPlays(plays);

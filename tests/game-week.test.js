@@ -29,13 +29,13 @@ test("due: who you play this week and their record, your lineup not set, last we
   const { g, w } = card("show-due");
   assert.equal(w.kind, "matchup");
   assert.equal(w.them.playerId, g.matchups.next.opponent);
-  assert.match(w.them.record, /^\d+–\d+(–\d+)?$/);
+  assert.match(w.them.record, /^Won \d+ · Lost \d+( · Tied \d+)?$/);
   assert.equal(w.tone, "due");
   assert.match(w.state, /isn't set/);
-  // Lane 6 part 3 (decisions.md): their starters show as they stand all week, unless the game keeps them secret till the lock
-  // (settings.hideStartersUntilLock, off by default).
+  // Who they start is theirs till it locks, on a show (docs/design-round/h2h-spec.md: somebody ahead could copy a lineup and be safe).
   assert.ok(g.locked?.open, "before the lock");
-  assert.deepEqual(w.theirs, g.locked.theirs, "their starters as they stand, before the lock");
+  assert.equal(g.locked.theirs, null, "who they start isn't sent before the lock");
+  assert.ok(!Array.isArray(w.theirs), "and the card has none of them");
   assert.equal(w.last.episode, 3);
   assert.match(w.last.line, /^Ep 3 · (Beat|Lost to|Tied) /);
 });
@@ -66,7 +66,7 @@ test("the playoffs: out of them is said as such, never OUT; you lead, the final 
   assert.equal(w.tone, "out");
   assert.equal(w.you.name, "You");
   // Lane 7 part 12: how far they went, in the ladder's words, then the record in words (lane 2, l2-shape.md §D).
-  assert.match(w.state, /^(Missed the playoffs|Out in the \w+) · .* · \d+ wins?, /);
+  assert.match(w.state, /^(Missed the playoffs|Out in the \w+) · .* · Won \d+ · Lost \d+/);
   assert.doesNotMatch(w.state, /\bOUT\b/);
   assert.match(w.label, /The final/);
   assert.match(w.last.line, /The final · \w+ \(1\) vs \w+ \(2\)/);

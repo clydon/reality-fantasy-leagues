@@ -119,7 +119,7 @@ test("what a question asks about is what somebody wins in a third of the episode
   const [rare, usual, odd] = ms.map((m, i) => ({ ...m, label: ["Defeated a Mercenary", "Won the daily challenge", "Got a clue"][i], defaultPoints: [9, 2, 1][i] }));
   const on = { ...pg, moments: [rare, usual, odd], ctx: { ...pg.ctx, moments: [rare, usual, odd], often: { ...pg.ctx.often, moments: { [rare.id]: { share: 0.1, many: 1 }, [usual.id]: { share: 0.8, many: 2 }, [odd.id]: { share: 0.5, many: 1 } } } } };
   const asked = C.baseSpec(C.baseById("sheet"), { from: 1, to: null }, on).ask;
-  assert.deepEqual(asked.slice(1).map((q) => q.ask), ["Who won the daily challenge?", "Does it happen: Got a clue?"]);
+  assert.deepEqual(asked.slice(1).map((q) => q.ask), ["Who won the daily challenge?", "Somebody got a clue this episode?"]);
 });
 test("how often things happen: ordinary episodes only, who's gone isn't counted, and a season still on is read no further than it's been seen", () => {
   const blocks = GOES, id = "zz";
@@ -132,4 +132,36 @@ test("how often things happen: ordinary episodes only, who's gone isn't counted,
   assert.deepEqual([o.episodes, o.goes, o.moments[id]], [4, 0.25, { share: 1, many: 1 }]);
   assert.deepEqual(Often.oftenFrom([S(4)]), Often.oftenFrom([S(4, [{ n: 5, kind: "elimination", name: "B", method: "out", event: "" }])]), "nothing after what's been seen changes it");
   assert.equal(Often.oftenFrom([S(3)]), null, "two episodes say nothing");
+});
+test("whether something happens is asked as somebody would say it, never \"Does it happen:\"", () => {
+  const ask = (label, who, asked = "each") => C.askWords({ answer: "yesNo", asked, settle: { by: "moment", take: "happened", moment: "m", ...(who ? { who } : {}) } }, { moments: [{ id: "m", label }], cast: [{ id: "k", name: "Kim" }] });
+  assert.equal(ask("Hidden idol played"), "A hidden idol played this episode?");
+  assert.equal(ask("Idol/advantage found"), "An idol/advantage found this episode?");
+  assert.equal(ask("Got a clue"), "Somebody got a clue this episode?");
+  assert.equal(ask("Nominated for the Arena"), "Somebody’s nominated for the Arena this episode?");
+  assert.equal(ask("A surprise cameo appears"), "A surprise cameo appears this episode?");
+  assert.equal(ask("Got a clue", "k", "once"), "Kim got a clue?");
+  assert.equal(ask("Hidden idol played", "k"), "A hidden idol played, by Kim, this episode?");
+});
+test("what a kind's page says: once for a draft that replaces, and that somebody new comes", () => {
+  const { stepsOf } = jiti("../src/lib/game/game-steps.ts"), { cellsOf, askOf } = jiti("../src/lib/game/game-board.ts"), { factsOf } = jiti("../src/lib/game/start-board.ts"), W = require("../src/lib/game/start-gallery/wall.js");
+  assert.equal(W.oftenOf(C.baseById("draft").effort, "Weekly"), "Once");
+  assert.equal(stepsOf(made("draft", page()), { part: "episode" })[1], "Lose one, pick another");
+  assert.notEqual(stepsOf(made("outlast", page()), { part: "episode" })[1], "Lose one, pick another", "only at the merge");
+  // Together against the show, nobody's points are counted: no number on what it asks.
+  const coop = made("coop", page());
+  assert.equal(askOf(coop.ask[0], coop).worth, "");
+  assert.equal(askOf(made("confidence", page()).ask[0]).worth, "5–1", "the surest to the least sure");
+  // Out of a hat: whoever's over stays in it.
+  const on = (n) => ({ season: { part: "episode", parts: "episodes", total: 13, next: 8, end: "finale" }, facts: { sport: null }, people: [{ id: "a" }, { id: "b" }, { id: "c" }], cast: Array.from({ length: n }, (_, i) => ({ id: `c${i}` })), worth: [], saved: [], runs: {} });
+  const hat = (n) => { const s = { get: { by: "draft", order: "draw", own: "exclusive", each: 4 }, score: { by: "place" }, rank: { by: "total" } }, b = on(n); return cellsOf(s, b.season, factsOf(b, { spec: s, run: {}, bots: null })).find((c) => c.id === "team").draw.beside; };
+  assert.deepEqual(hat(13), { n: 1, says: "stays in the hat" });
+  assert.deepEqual(hat(14), { n: 2, says: "stay in the hat" });
+  assert.equal(hat(12), null);
+});
+test("how a ranking pays, in one line", () => {
+  const { paysDown } = jiti("../src/lib/game/ranking-words.ts");
+  assert.equal(paysDown(5, 1), "5 points if your 1st goes home, then 4, 3, 2, 1");
+  assert.equal(paysDown(1, 1), "1 point if your 1st goes home");
+  assert.equal(paysDown(12, 2), "24 points if your 1st goes home, then 22, 20, 18 … 2");
 });

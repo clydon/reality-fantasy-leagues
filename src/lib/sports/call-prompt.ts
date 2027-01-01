@@ -7,6 +7,7 @@ import { ruledOut, statusesAt, type GameInjury } from "./live-status";
 import { FROM_NOW_MS, byWords, callChoices, makeWords, nextDrive, type GameAt, type MakeAsk, type PartWords } from "./make-game";
 import { surname as surnameOf } from "./matchup-game";
 import type { ProjectedPlayer } from "./projections";
+import type { FootballQuick } from "./quick-football";
 import type { Play, Stats } from "./sport";
 import { windowOpenedAt, type PlayWindow } from "./window";
 
@@ -30,7 +31,9 @@ import { windowOpenedAt, type PlayWindow } from "./window";
 // deals the same questions, best first (`bestCalls`), and how the next drive ends (its four endings), without the rules that space them
 // out, never one already asked. A person's call stays open two minutes, so whoever's watching has the time to get in.
 
-export type PromptKind = "drive" | "player" | "pair" | "points" | "half" | "touchdown" | "again" | "next" | "ends";
+export type PromptKind = "drive" | "player" | "pair" | "points" | "half" | "touchdown" | "again" | "next" | "ends" | QuickKind;
+/** The ones about the next few minutes, each with its sport's name in front (quick.ts), which are asked by another rule (ask-pace.ts). */
+export type QuickKind = FootballQuick;
 
 export interface PromptSide {
   id: string;
@@ -53,6 +56,8 @@ export interface PromptIn {
   plays: Play[];
   /** Away first. */
   sides: PromptSide[];
+  /** When it was to begin (ms), for what's asked before it does. */
+  starts?: number | null;
   /** The pregame line's total, or null. */
   total: number | null;
   /** Its margin: the home side's (3.5: favoured by it; -3.5: the away side is), or null. */
@@ -99,7 +104,7 @@ export const FAIR = 2 / 3;
 export const SAME_BREAK_MS = 4 * 60_000;
 
 const QUARTER_S = 900;
-type Break = "score" | "turnover" | "timeout" | "two-minute" | "quarter" | "half";
+export type Break = "score" | "turnover" | "timeout" | "two-minute" | "quarter" | "half";
 /** How long after its break one is still worth bringing up. It's gone at the next play whatever this says (promptNow); this is for a
  *  break whose next play is slow to reach the phone. */
 const LIFE_MS: Record<Break, number> = { score: 75_000, turnover: 60_000, timeout: 80_000, "two-minute": 90_000, quarter: 110_000, half: 9 * 60_000 };
@@ -194,7 +199,7 @@ export function partFor(now: Now, least: number): { to: PlayWindow["to"]; second
 export const cellOf = (to: PlayWindow["to"], lead: number): Cell => (to.kind === "period" ? (to.period <= 2 ? "first" : "third") : lead <= -7 ? "trail" : lead >= 7 ? "ahead" : "close");
 
 /** The game as it's asked about: where it is, its plays up to then and everyone's numbers from them. */
-interface Stand {
+export interface Stand {
   now: Now;
   plays: Play[];
   lines: Record<string, Stats>;
@@ -204,7 +209,7 @@ interface Stand {
   after?: string;
 }
 
-const addLines = (lines: Record<string, Stats>, p: Play) => {
+export const addLines = (lines: Record<string, Stats>, p: Play) => {
   for (const [who, d] of Object.entries(p.deltas ?? {})) for (const [k, v] of Object.entries(d)) (lines[who] ??= {})[k] = (lines[who][k] ?? 0) + v;
 };
 
@@ -245,8 +250,8 @@ function passer(plays: Play[], team: string): string | null {
   return null;
 }
 
-type Made = Omit<CallPrompt, "id" | "at" | "until" | "text"> & { chances: number[] };
-type Used = Pick<CallPrompt, "kind" | "team" | "people">[];
+export type Made = Omit<CallPrompt, "id" | "at" | "until" | "text"> & { chances: number[] };
+export type Used = Pick<CallPrompt, "kind" | "team" | "people">[];
 
 /** The odds are the NFL's own (a check's stand-in league replays its games). */
 export const saysOdds = (league: string) => /^football\/(nfl|zt-)/.test(league);
@@ -267,7 +272,7 @@ function asked(o: PromptIn, kind: PromptKind, make: MakeAsk, by: Record<string, 
 const yes = (p: number) => ({ yes: p, no: 1 - p });
 
 /** What can be asked of a kind, best first (several of the players'), whatever its odds. */
-function ofKind(o: PromptIn, k: PromptKind, at: Stand, used: Used): Made[] {
+export function ofKind(o: PromptIn, k: PromptKind, at: Stand, used: Used): Made[] {
   const { now, plays } = at;
   const last = plays[plays.length - 1];
   const [away, home] = o.sides;
@@ -385,8 +390,8 @@ function pairs(o: PromptIn, at: Stand, used: Used, from: PlayWindow["from"], bal
   return out.sort((x, y) => x.order - y.order).map((x) => x.made);
 }
 
-const fairOf = (o: PromptIn, m: Made) => !oddsIn(o) || m.chances.every((x) => x <= FAIR);
-function built(o: PromptIn, m: Made, id: string, at: number, until: number): CallPrompt {
+export const fairOf = (o: PromptIn, m: Made) => !oddsIn(o) || m.chances.every((x) => x <= FAIR);
+export function built(o: PromptIn, m: Made, id: string, at: number, until: number): CallPrompt {
   const { kind, odds, team, people } = m;
   const make = odds ? { ...m.make, odds } : m.make;
   return { id, kind, at, until, text: makeWords(o.league, make).sentence, odds, make, team, people };
@@ -406,13 +411,13 @@ export function breakOf(plays: Play[], i: number, sides: PromptSide[]): { kind: 
   if ((p.period === 2 && !between && left < 75) || gone < 150 || (p.period === 4 && left < 150)) return null;
   return { kind, at, now: { period: p.period, left, gone, between } };
 }
-const standAt = (plays: Play[], i: number, b: { at: number; now: Now }, lines: Stand["lines"]): Stand => ({ now: b.now, plays: plays.slice(0, i + 1), lines, from: b.at + 1, after: plays[i].id });
+export const standAt = (plays: Play[], i: number, b: { at: number; now: Now }, lines: Stand["lines"]): Stand => ({ now: b.now, plays: plays.slice(0, i + 1), lines, from: b.at + 1, after: plays[i].id });
 
 /** Whether a question's been asked already and nothing's settled it since, at this number or another: "Bigsby gets to 80 by the end of the game?" came up at
  *  64 yards and again at 66, twenty minutes later (Texans at Eagles, 2026-12-24). Once it's settled it can be asked anew: who scores next, a higher number.
  *  Nor one a person on the couch has asked, where only the end of its part settles it (theirs is known by its words alone). */
 const ENDS_IT = new Set<PromptKind>(["player", "pair", "points", "half", "touchdown"]);
-const stillUp = (o: PromptIn, x: Made, stand: Stand, out: CallPrompt[]): boolean => {
+export const stillUp = (o: PromptIn, x: Made, stand: Stand, out: CallPrompt[]): boolean => {
   const key = askKey(makeWords(o.league, x.make).sentence);
   return out.some((u) => askKey(u.text) === key && standingOf(u.make, stand.plays, false).answer == null) || (ENDS_IT.has(x.kind) && o.calls.some((c) => c.at < stand.from && askKey(c.text) === key));
 };
@@ -501,7 +506,7 @@ export interface NextCall {
  * that it's at a break in the game, and nobody knows when that'll be (in the middle, six and a half minutes later: scripts/dev-test/calls-minute.js), so nothing here says. `asked`: the breaks that
  * have had one, and whether it was called off (it keeps nothing waiting, but its break's been had); `quiet`: a call a person made, or the one a night began with.
  */
-export function nextCall(o: { plays: Play[]; asked: { at: number; off?: boolean }[]; quiet: number | null; over: boolean }): NextCall {
+export function nextCall(o: { plays: Play[]; asked: { at: number; off?: boolean }[]; quiet: number | null; over: boolean }, pace = { gap: PROMPT_GAP_MS, quiet: AFTER_CALL_MS }): NextCall {
   const last = o.plays.filter((p) => !p.final).at(-1);
   if (!last) return { k: "break" };
   const left = clockS(last.clock) ?? QUARTER_S;
@@ -510,7 +515,7 @@ export function nextCall(o: { plays: Play[]; asked: { at: number; off?: boolean 
   if (o.over || last.period > 4 || (last.period === 4 && (between || left < 150))) return { k: "none" };
   const newest = Math.max(-Infinity, ...o.asked.flatMap((a) => (a.off ? [] : [a.at])));
   if (last.kind === "end-of-half") return o.asked.some((a) => a.at >= timeOf(last) - 1_000) ? { k: "second" } : { k: "break" };
-  const at = Math.max(newest + PROMPT_GAP_MS, (o.quiet ?? -Infinity) + AFTER_CALL_MS) + SETTLE_MS + FEED_LEAST_MS;
+  const at = Math.max(newest + pace.gap, (o.quiet ?? -Infinity) + pace.quiet) + SETTLE_MS + FEED_LEAST_MS;
   return { k: last.period === 2 && left < 75 ? "half" : "break", ...(Number.isFinite(at) && { at }) };
 }
 

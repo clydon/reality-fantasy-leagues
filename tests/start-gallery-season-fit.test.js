@@ -45,6 +45,8 @@ const biggest = (pg) => pg.moments.map((m, i) => ({ m, i })).sort((a, b) => wort
 const labelOf = (pg, id) => pg.moments.find((m) => m.id === id).label;
 
 /** Who does a moment, as it's asked: a label that says what somebody did reads as that. */
+/** A moment that happens, as it's asked: never "Does it happen: " before it. */
+const happens = (label) => C.askWords({ answer: "yesNo", asked: "each", settle: { by: "moment", take: "happened", moment: "m" } }, { moments: [{ id: "m", label }] });
 const whoAsks = (label) => (/^(was|won|lost|got|had|made|found|gave|took|went|left|led|held|told|sent|said|broke|did|ran|became|[a-z]{2,}ed)\b/i.test(label) ? `Who ${label[0].toLowerCase()}${label.slice(1)}?` : `Who does it: ${label}?`);
 test("Survivor 51: every base's game is exactly the base's own, nothing taken from the season (the fit names nothing it lacks)", () => {
   for (const b of [...C.BASES, ...C.SPORT].filter((x) => x.spec)) {
@@ -131,7 +133,7 @@ test("The Prediction sheet and the Betting pool still ask three things each epis
       assert.deepEqual(sheet.ask.map((q) => q.ask), ["Who's murdered?", "Who's banished?", whoAsks(first.label)], name);
     } else {
       assert.deepEqual(sheet.ask.map((q) => q.id), ["boot", "imm", "idol"], name);
-      assert.deepEqual(sheet.ask.slice(1).map((q) => [q.settle.moment, q.ask]), [[first.id, whoAsks(first.label)], [second.id, `Does it happen: ${second.label}?`]], name);
+      assert.deepEqual(sheet.ask.slice(1).map((q) => [q.settle.moment, q.ask]), [[first.id, whoAsks(first.label)], [second.id, happens(second.label)]], name);
     }
     const bank = plays("bank", pg);
     assert.deepEqual(bank.ask.map((q) => q.id), ["boot", "imm", "idol", "ticket"], name);

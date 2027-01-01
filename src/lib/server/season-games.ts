@@ -5,7 +5,8 @@ import * as Spec from "@/lib/game/game-spec/index.js";
 import { draftKindOf } from "@/lib/game/action-items.js";
 import { asItStands, finaleEpisode, keepsAnswers, leagueAnswers, storedAnswers, type AnswerRow } from "./answer-points";
 import { sheetOf } from "./answers";
-import { gameView, weekProgress, type GameRefIn, type GameView, type UserOf, type WeekProgress } from "@/lib/game/game-view";
+import { gameView, matchupsAt, weekProgress, type GameRefIn, type GameView, type UserOf, type WeekProgress } from "@/lib/game/game-view";
+import type { MatchRead } from "@/lib/game/h2h/match";
 import { glanceOf } from "@/lib/game/glance";
 import { amountOf, glanceEnd } from "@/lib/game/modules";
 import type { LeagueState } from "@/lib/game/types";
@@ -13,7 +14,7 @@ import type { SessionUser } from "./auth-helpers";
 import { leagueBingo } from "./bingo";
 import { leagueCalls } from "./calls";
 import { leaguePhases } from "./phase-starts";
-import { pool } from "./db";
+import { HttpError, pool } from "./db";
 import { EVERYTHING, seenThrough } from "./guard";
 import { momentMarkOf, momentsKey, momentsWith, type At, type Moments } from "@/lib/sports/moment-read";
 import { readyLeague, readyOnce } from "./league-read";
@@ -430,6 +431,18 @@ export async function gameHere(user: SessionUser, seasonId: string, couchId: str
   const [{ users }, states] = await Promise.all([seatsIn(user.id, [leagueId]), readStates([leagueId])]);
   const state = states.get(leagueId);
   return state ? watchedHere(user, seasonId, g, state, seen, users.get(leagueId), true) : null;
+}
+
+/** Head to head: every game of Episode `n` whole, yours first, for its page's arrows and anybody else's game. The league's read as its page's is (yours, or its couch's
+ *  for somebody watching), and the games come out of that same read at your mark: who anybody starts stays out until it locks (game-view.ts matchupsAt). */
+export async function matchups(user: SessionUser, seasonId: string, couchId: string | null, leagueId: string, n: number, ro: ReadOnly | null = null): Promise<MatchRead[]> {
+  const h = ro || !couchId ? (await gamesHere(user, seasonId, couchId, ro, leagueId)).here[0] : await gameHere(user, seasonId, couchId, leagueId);
+  if (!h || h.game.leagueId !== leagueId) throw new HttpError(404, "No such game");
+  const memo: MarkMemo = new Map();
+  const view = await viewWithCalls(user, seasonId, h, memo);
+  // (Nobody's mark known: everybody's still theirs to change, so nothing's shown that could be.)
+  const marks = await paceMarks(leagueId, h.state, undefined, memo).catch(() => undefined);
+  return matchupsAt(h.state, h.readOnly ? null : h.playerId, h.mark, view, marks, n);
 }
 
 /** The game open read-only (read-only.ts), at your own mark: no seat, so no late joiner's week of yours either. */

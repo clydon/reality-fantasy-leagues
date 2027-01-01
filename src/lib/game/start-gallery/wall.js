@@ -34,7 +34,7 @@ const NOBODY_GOES = { calls: 'Two guesses' };
 function oftenOf(effort, each) {
   const e = String(effort || '');
   if (/^nothing/i.test(e)) return 'Just watch';
-  if (/just watch|^once|^take squares|^1 guess, /i.test(e)) return 'Once';
+  if (/just watch|^once|^pick once|^take squares|^1 guess, /i.test(e)) return 'Once';
   return each;
 }
 /** The game's own number, where its cover has one. */

@@ -122,7 +122,8 @@
 //            over the game's last episodes (its span's end, else the season's as its schedule says) or from `from`; the
 //            game ends with its final. odd median (with an odd number of you, whoever the round robin leaves out plays the
 //            median of everyone else's points that episode) | bye (sits it out); quiet skip (a night nobody scores counts
-//            for nobody) | tie (everyone ties). MatchupLogic in state-logic.js; the defaults MATCHUPS. A11 part 4b: a game of
+//            for nobody) | tie (everyone ties); tie half (a level game is half a win each) | season (it goes to whoever has more
+//            points this season; a tie still when they're level on those too). MatchupLogic in state-logic.js; the defaults MATCHUPS. A11 part 4b: a game of
 //            questions' too, each episode's points what its answers settled by then add (AnswerLogic.walk's series), nobody
 //            racing, cut or losing a life beside it.
 //            A11 part 5b: handicap { points, who?, newTo? }, `points` (1 to MAX_HANDICAP) each episode the game plays, from their
@@ -389,6 +390,8 @@ const VOCAB = {
   // points that episode, or sits it out (a bye); and a night nobody in the game scores: it counts for nobody, or everyone ties.
   'rank.odd': { median: 'now', bye: 'now' },
   'rank.quiet': { skip: 'now', tie: 'now' },
+  // A level game (head to head on points): half a win each, or to whoever has more points this season.
+  'rank.tie': { half: 'now', season: 'now' },
   // A11 part 5: teams of players (rank.teams), the couch split into teams that score together. How they're made (drawn at the
   // game's start, seeded and recorded; each of you choosing before it), what a team's points are (its members' summed, or their
   // mean: fair however big each team is), and where someone on no team goes once they count (a late joiner, someone who didn't
@@ -980,11 +983,15 @@ const COOP = { saves: 'one' };
 // A11 part 4: head to head's fallbacks when the spec leaves them out (the user's to set: Noticed): with an odd number of you,
 // whoever the round robin leaves out plays the median of everyone else's points; a night nobody scores counts for nobody. Read by
 // matchupParts, never filled in. The playoffs take 2 to MAX_PLAYOFF_TEAMS, a round an episode (playoffRounds).
-const MATCHUPS = { odd: 'median', quiet: 'skip' };
+const MATCHUPS = { odd: 'median', quiet: 'skip', tie: 'half' };
+/** How a level game is settled in a league made from now on (rank.tie): 'season', to whoever has more points this season. A league that
+ *  says nothing plays MATCHUPS.tie, as every one made before the dial does, so nothing anybody has seen moves. This is the one place to
+ *  change it: newTies writes it into a game as it's made. */
+const NEW_TIE = 'season';
 const MAX_PLAYOFF_TEAMS = 8;
 /** The rank keys that are head to head's (beside rank.by 'matchups'): a rank that says one is head to head, and the settings carry
  *  them (rankMatchups). */
-const MATCHUP_KEYS = ['playoffs', 'odd', 'quiet'];
+const MATCHUP_KEYS = ['playoffs', 'odd', 'quiet', 'tie'];
 /** How many rounds the playoffs take, one an episode: 2 teams 1 (the final), 3 or 4 two, 5 to 8 three (a bracket short of
  *  seeds gives the top seeds byes). */
 const playoffRounds = (teams) => Math.ceil(Math.log2(teams));
@@ -998,7 +1005,15 @@ function matchupParts(s) {
   if (!isObj(s) || !isObj(s.rank) || s.rank.by !== 'matchups' || !isObj(s.get) || !perEpisode(s)) return null;
   // L4 part 1b: head to head on categories isn't on points: categoryParts reads it.
   if (categoriesOf(s)) return null;
-  return h2hParts(s.rank);
+  return { ...h2hParts(s.rank), tie: own(VOCAB['rank.tie'], s.rank.tie) ? s.rank.tie : MATCHUPS.tie };
+}
+/** A game being made settles a level game as leagues do from now on (NEW_TIE), in it and each of its stages, unless it says. Only for a
+ *  game being made: one that's there keeps what it has. */
+function newTies(s) {
+  if (!isObj(s)) return s;
+  if (Array.isArray(s.stages)) for (const st of s.stages) if (isObj(st)) newTies(st.game);
+  if (isObj(s.rank) && s.rank.by === 'matchups' && s.rank.tie === undefined && !(isObj(s.score) && Array.isArray(s.score.categories))) s.rank = { ...s.rank, tie: NEW_TIE };
+  return s;
 }
 /** Head to head's parts from a rank (matchupParts', and categoryParts' head to head by categories): its odd one out and quiet week
  *  as said, else MATCHUPS', and its playoffs. */
@@ -4139,6 +4154,11 @@ function matchupProblems(rank, s, league) {
     if (!on) out.push(['rank.quiet', "A night nobody scores is head to head's: rank.by 'matchups' (or 'categories')"]);
     else if (own(VOCAB['rank.quiet'], rank.quiet) === undefined) out.push(['rank.quiet', 'A night nobody scores counts for nobody (skip) or ties everyone (tie)']);
   }
+  if (rank.tie !== undefined) {
+    // By categories, a level week is its own (most of them each, or a category tied): nobody's points settle it.
+    if (rank.by !== 'matchups' || categoriesOf(s)) out.push(['rank.tie', "How a tie is settled is head to head's on points: rank.by 'matchups'"]);
+    else if (own(VOCAB['rank.tie'], rank.tie) === undefined) out.push(['rank.tie', 'A tie is half a win each (half) or goes to whoever has more points this season (season)']);
+  }
   return out;
 }
 
@@ -5331,7 +5351,7 @@ module.exports = {
   DRAFT_ACROSS, DRAW_OWN, spreadBounds, needsProblems, slotsProblems, MAX_BUDGET, BUDGET, CAP, AUCTION, MAX_BIDS, ceilingFor, budgetParts, PAID_EACH, paidOf, paidWaivers, TRADE, MARKET_LEFT,
   marketWaivers, marketOf, waiverOwnOf, waiverMoves, KEEP, keepParts, SEATS, MAX_SEAT_PEOPLE, seatPeople, teamsOf,
   MAX_RACE, MAX_CUTS, MAX_CUT_OUT, CUT, CUT_AT, knockoutParts, DRAFT_END, POOL_END, ANSWERS_END, COOP, answerParts, livesQuestion, questionsGame, isPool, poolByPoints,
-  MATCHUPS, MATCHUP_KEYS, MAX_PLAYOFF_TEAMS, playoffRounds, matchupParts, TEAMS, MAX_PLAYER_TEAMS, MAX_TEAM_NAME, teamParts,
+  MATCHUPS, MATCHUP_KEYS, NEW_TIE, newTies, MAX_PLAYOFF_TEAMS, playoffRounds, matchupParts, TEAMS, MAX_PLAYER_TEAMS, MAX_TEAM_NAME, teamParts,
   MAX_CATEGORIES, CATEGORY_RANKS, categoriesOf, categoryParts,
   LINE_GAME, SQUARE_GRIDS, SQUARE_TAKES, SQUARE_EMPTY, SQUARE_UNREAD, SQUARES, MAX_SQUARE_PAYS, BRACKET_ROUNDS, squaresParts, ordinalWord,
   HANDICAP, MAX_HANDICAP, handicapParts,

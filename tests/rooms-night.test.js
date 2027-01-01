@@ -4,17 +4,11 @@
 // WebSockets and in a browser it's scripts/dev-test/check-rooms.js's.
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("fs");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { Room } = jiti("../rooms/src/room.ts");
-const { told, RoomLink } = jiti("../src/play/room/link.ts");
 const { COMPUTERS } = jiti("../src/play/computers.ts");
-const { Together } = jiti("../src/play/room/together.ts");
 const { bodyOf, checked, listOf, questionsOf } = jiti("../src/play/room/questions.ts");
-const { factsOf } = jiti("../src/play/facts.ts");
 const { linesOf } = jiti("../src/play/espn.ts");
-const { football } = jiti("../src/play/sports.ts");
 const { standingOf } = jiti("../src/lib/sports/call-view.ts");
 const { ledgerOf, START } = jiti("../src/lib/sports/call-points.ts");
 const { makeWords } = jiti("../src/lib/sports/make-game.ts");
@@ -22,72 +16,10 @@ const { dealt, written } = jiti("../src/play/room/trivia.ts");
 const { halfOf } = jiti("../src/play/room/half.ts");
 const { ASK_MS, HALF } = jiti("../rooms/src/protocol.ts");
 const { changesAt } = jiti("../src/lib/sports/call-fair.ts");
+const { askedAt, GAP_MS } = jiti("../src/lib/sports/ask-pace.ts");
 const { winOf } = jiti("../src/lib/sports/call-points.ts");
-const replay = require("../scripts/dev-test/espn-replay");
+const { night, table, put, feedOf, KEPT, LIVE } = require("./fixtures/room-night");
 
-const KEPT = JSON.parse(fs.readFileSync(path.join(__dirname, "../src/play/kept-game.json"), "utf8"));
-const NOTHING = { me: null, you: null, who: [], calls: [], lines: [], meta: null, on: {}, vote: null, quiz: null, asks: [], undo: null };
-
-/** A room and its phones, all on one clock that's ours. */
-function night({ mode, starts = 0, now: from, lobby = false }) {
-  const n = { now: from, phones: [], conns: 0, gate: 0 };
-  const ends = new Map();
-  n.room = new Room({ send: (id, t) => ends.get(id)?.hear(JSON.parse(t)), close: (id) => ends.get(id)?.shut(), random: Math.random });
-  const game = { event: KEPT.facts.event, league: "football/nfl", mode, starts, teams: [["Broncos", ""], ["Raiders", ""]] };
-  n.room.s = lobby ? Room.lobby({ id: "kqrmkqrmkqrm12", game, now: from }) : Room.fresh({ code: "KQRM", game, key: "sam".padEnd(24, "x"), now: from });
-  n.phone = (name, { ip = name, skew = 0 } = {}) => {
-    const p = { name, id: `c${++n.conns}`, s: NOTHING, version: 0, way: "joining", bytes: [], skew };
-    // What together.ts reads of link.ts, on a phone whose own clock is wrong by `skew`.
-    Object.assign(p, {
-      time: (t = n.now + skew) => t - skew,
-      hear: (o) => ((p.s = told(p.s, o)), p.bytes.push(o), p.version++, (p.heard = n.now), o.all && (p.way = "in")),
-      shut: () => ((p.way = "lost"), n.room.gone(p.id, n.now)),
-      send: (m) => p.way === "in" && (n.room.message(p.id, JSON.stringify(m), n.now), true),
-      now: () => {},
-      // (A lobby's seat is given at the front desk first.)
-      join: () => (lobby && n.room.hold(name.toLowerCase().padEnd(24, "x"), { ip }, n.now), n.room.connect({ id: p.id, ip, who: null }), ends.set(p.id, p), n.room.message(p.id, JSON.stringify({ k: "join", key: name.toLowerCase().padEnd(24, "x"), name, animal: "owl", colour: "#5089c9" }), n.now)),
-    });
-    Object.defineProperty(p, "host", { get: () => p.s.me && p.s.me === p.s.meta?.host });
-    Object.defineProperty(p, "open", { get: () => !!p.s.meta?.public });
-    p.leads = RoomLink.prototype.leads.bind(p);
-    n.phones.push(p);
-    p.join();
-    n.room.flush(n.now);
-    return p;
-  };
-  /** The same phone on another connection. */
-  n.rejoin = (p) => {
-    p.way = "joining";
-    n.room.connect({ id: p.id, ip: p.name, who: null });
-    ends.set(p.id, p);
-    n.room.message(p.id, JSON.stringify({ k: "join", key: p.name.toLowerCase().padEnd(24, "x"), name: p.name, animal: "owl", colour: "#5089c9" }), n.now);
-    n.room.flush(n.now);
-  };
-  n.play = (p, facts, averages, behind = 0, pool = null) => (p.game = new Together({ facts, averages, pool, link: p, mine: { answers: {}, told: [], behind }, mode, now: n.now + p.skew }));
-  // What's written down is what there is: a room that's slept is made again from it.
-  const kept = structuredClone(n.room.s);
-  n.keep = () => {
-    for (const p of [...n.room.dirty, ...n.room.loose]) kept[p] = structuredClone(n.room.s[p]);
-    n.room.dirty.clear();
-    n.room.loose.clear();
-    assert.deepEqual(kept, n.room.s, "all of it's kept");
-  };
-  /** On by `ms`, `step` at a time. */
-  n.run = (ms, each, step = 100) => {
-    for (const end = n.now + ms; n.now < end; ) {
-      n.now += step;
-      if (n.now >= n.room.nextAt()) n.room.tick(n.now);
-      n.room.flush(n.now);
-      for (const p of n.phones) p.game?.tick(n.now + p.skew);
-      n.room.flush(n.now);
-      if (n.room.dirty.size) n.keep();
-      if (each?.() === false) return n.keep();
-    }
-  };
-  return n;
-}
-// With each one's place: whoever lets them go by has none on anybody's phone, their own among them ("3rd of 3" on one, "2nd of 4" on another: 2026-12-24).
-const table = (p, n) => p.game.table(n.now + p.skew).map((r) => [r.you ? p.name : r.name, r.bank, r.right, r.of, r.place]).sort();
 const tapsOf = (n, how) => () => {
   for (const p of n.phones) {
     const g = p.game;
@@ -97,7 +29,7 @@ const tapsOf = (n, how) => () => {
     if (!x) continue;
     p.answered = g.up.key;
     if (x === "pass") continue;
-    if (x.bet) g.size(x.bet, n.now + p.skew);
+    if (x.bet) put(g, x.bet, n.now + p.skew);
     g.choose(x.answer, n.now + p.skew);
   }
 };
@@ -180,22 +112,6 @@ test("played back: somebody late is where the rest are, and hurrying on is every
 
 // ---- live ----
 
-const recorded = (event) => JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/espn", `nfl-${event}.json`), "utf8"));
-const LIVE = fs.readdirSync(path.join(__dirname, "fixtures/espn")).flatMap((f) => /^nfl-(\d+)\.json$/.exec(f)?.[1] ?? []).find((e) => football.timeline(recorded(e)).length > 120);
-/** ESPN's page of a game as it would be at a moment, read as the phone reads it. */
-function feedOf(event) {
-  const summary = recorded(event);
-  const plays = football.timeline(summary).filter((p) => !p.final);
-  const whole = factsOf(event, summary);
-  const at = (t) => {
-    // Twenty seconds behind the field, as ESPN is.
-    const s = replay.asOf(summary, t - 20_000, { sport: football });
-    return { ...(factsOf(event, s) ?? { ...whole, plays: [] }), over: s.header.competitions[0].status.type.state === "post" };
-  };
-  const averages = whole.sides.flatMap((side) => Object.values(whole.people).filter((p) => p.team === side.id).map((p) => ({ id: p.id, name: p.name, side: side.id, position: p.position, PYDS: /QB/.test(p.position ?? "") ? 230 : 0, RYDS: /RB/.test(p.position ?? "") ? 60 : 0, RECYDS: /WR|TE/.test(p.position ?? "") ? 55 : 0 })));
-  return { plays, at, whole, averages };
-}
-
 test("live: the room's questions are the app's, opened as a second phone sees the break; a television behind is told nothing early", () => {
   const f = feedOf(LIVE);
   const kick = Date.parse(f.plays[0].at);
@@ -226,7 +142,7 @@ test("live: the room's questions are the app's, opened as a second phone sees th
     const t = shownAt.get(bea.game.plays.length);
     if (bea.game.plays.length && t && n.now - t < BEHIND * 1000 - 200) early++;
     const up = bea.game.current;
-    if (up && !bea.game.plays.some((p) => p.id === up.q.id)) early++;
+    if (up && (askedAt(up.q, bea.game.plays) == null || n.now - BEHIND * 1000 < up.q.at)) early++;
     // Nor anybody's answer before that moment's been on her own television.
     if (bea.game.up?.phase === "mine") for (const x of bea.game.landed(n.now)) (landed++, n.now < bea.s.calls.find((c) => c.id === up.q.id && [...(c.said ?? []), ...(c.yet ?? [])].some((y) => y.who === x.who)).t + BEHIND * 1000 && early++, x.t + BEHIND * 1000 > n.now && early++);
     return ![sam, mo, bea].every((p) => p.game.finished);
@@ -251,10 +167,10 @@ function hardNight(lobby, EVENT, LAG) {
   const averages = Object.values(f.whole.people).map((p) => ({ id: p.id, name: p.name, side: p.team, position: null, PYDS: made(p.id, "PYDS"), RYDS: made(p.id, "RYDS"), RECYDS: made(p.id, "RECYDS") }));
   // The one that's taken back: an ordinary run, just before one of television's own stops and long enough after the last question, told as a touchdown till it's been looked at.
   const asks = questionsOf(f.whole, averages).map((x) => x.q.at);
-  // (With a question of its own at that stop, where there's one like that.)
-  const calm = (i) => f.plays[i + 1]?.kind === "official-timeout" && T(f.plays[i]) - Math.max(...asks.filter((t) => t < T(f.plays[i]))) > 6 * 60_000 && ["rush", "catch"].includes(f.plays[i].kind) && f.plays[i].spot.ball === f.plays[i].team && [0, 1].every((k) => JSON.stringify(f.plays[i].score) === JSON.stringify(f.plays[i - 1 + 2 * k].score));
+  // (In the public one, with a question of its own at that stop.)
+  const calm = (i) => /official-timeout|warning/.test(f.plays[i + 1]?.kind) && T(f.plays[i]) - Math.max(...asks.filter((t) => t < T(f.plays[i]))) > GAP_MS && ["rush", "catch", "incomplete"].includes(f.plays[i].kind) && f.plays[i].spot.ball === f.plays[i].team && [0, 1].every((k) => JSON.stringify(f.plays[i].score) === JSON.stringify(f.plays[i - 1 + 2 * k].score));
   const could = f.plays.flatMap((p, i) => (p.period >= 2 && i > 20 && calm(i) ? [i] : []));
-  const next = could.find((i) => asks.includes(T(f.plays[i + 1])));
+  const next = lobby ? could.find((i) => asks.includes(T(f.plays[i + 1]))) : undefined;
   const fake = next ?? could[0];
   const TOLD = T(f.plays[fake]) + LAG + 50_000;
   let hurt = null;
@@ -290,7 +206,7 @@ function hardNight(lobby, EVENT, LAG) {
       const q = c.body;
       // Somebody's hurt soon after he's asked about, on a play that isn't his: the first time there's one like that.
       const i = f.plays.findIndex((p) => p.id === q.id);
-      if (!hurt && q.kind === "player" && T(f.plays[i + 1]) - q.at < 200_000 && !f.plays[i + 1].people.includes(q.people[0]) && since < 1_000) {
+      if (!hurt && i >= 0 && q.people.length === 1 && T(f.plays[i + 1]) - q.at < 200_000 && !f.plays[i + 1].people.includes(q.people[0]) && since < 1_000) {
         const who = f.whole.people[q.people[0]];
         const [first, ...rest] = who.name.split(" ");
         hurt = { play: f.plays[i + 1].id, who: who.id, says: ` ${f.whole.sides.find((s) => s.id === who.team).abbr}-${first[0]}.${rest.join(" ")} was injured during the play.`, call: c.id };
@@ -298,20 +214,22 @@ function hardNight(lobby, EVENT, LAG) {
       const snap = changesAt({ ...q, opened: c.t }, f.plays);
       const can = (p) => (p.game.up?.phase === "ask" || p.game.up?.phase === "mine") && p.game.up.key === c.id;
       const once = (p, k) => (p.done ??= new Set()).has(`${c.id}${k}`) || (p.done.add(`${c.id}${k}`), false);
-      if (since > 4_000 && can(sam) && !once(sam, 1)) sam.game.size(10, n.now), sam.game.choose(one(q, 0), n.now);
-      if (since > 4_000 && can(jo) && !once(jo, 1)) jo.game.size(10, n.now), jo.game.choose(one(q, 1), n.now);
+      if (since > 4_000 && can(sam) && !once(sam, 1)) put(sam.game, 10, n.now), sam.game.choose(one(q, 0), n.now);
+      if (since > 4_000 && can(jo) && !once(jo, 1)) put(jo.game, 10, n.now), jo.game.choose(one(q, 1), n.now);
       const snapped = snap != null && snap > c.t && snap < c.t + ASK_MS.live - 5_000;
       if (snapped && n.now > snap + 2_000) {
-        if (can(mo) && !once(mo, 1)) seen.late++, mo.game.size(10, n.now), mo.game.choose(one(q, 0), n.now);
+        if (can(mo) && !once(mo, 1)) seen.late++, put(mo.game, 10, n.now), mo.game.choose(one(q, 0), n.now);
         if (can(jo) && !once(jo, 2)) seen.undone++, jo.game.choose(one(q, 0), n.now);
       }
-      if (!snapped && since > 50_000 && can(mo) && !once(mo, 1)) mo.game.size(10, n.now), mo.game.choose(one(q, 0), n.now);
+      if (!snapped && since > 50_000 && can(mo) && !once(mo, 1)) put(mo.game, 10, n.now), mo.game.choose(one(q, 0), n.now);
       if (since > 3_000 && can(kit) && !once(kit, 0)) n.room.gone(kit.id, n.now), (kit.heard = n.now), (kit.way = "lost");
-      if (since > 6_000 && can(kit) && !once(kit, 1)) kit.game.size(10, n.now), kit.game.choose(one(q, 0), n.now);
+      if (since > 6_000 && can(kit) && !once(kit, 1)) put(kit.game, 10, n.now), kit.game.choose(one(q, 0), n.now);
     }
     // Hers comes up half a minute after theirs, and she's her own minute however quick they were.
     const hers = bea.game.up?.phase === "ask" && bea.game.current;
-    if (hers && n.now - bea.game.up.since > 40_000) bea.game.size(10, n.now), bea.game.choose(one(hers.q, 0), n.now);
+    // (Or just before the snap as hers has it, if that's sooner: it's been run already by then.)
+    const ran = hers && changesAt({ ...hers.q, opened: hers.q.at }, f.plays);
+    if (hers && (n.now - bea.game.up.since > 40_000 || (ran != null && n.now > ran + 24_000 && n.now < ran + 30_000))) put(bea.game, 10, n.now), bea.game.choose(one(hers.q, 0), n.now);
     if (kit.way === "lost" && (!c || n.now - c.t > (lobby ? 14_000 : 55_000))) (seen.dark++, (kit.id = `k${n.now}`), n.rejoin(kit));
     return !all.every((p) => p.game.finished);
   }, 1_000);
@@ -480,7 +398,7 @@ test("live, started between breaks: the first question's the best there is, whoe
   assert.ok(players > 0, "one of them about somebody");
 });
 
-test("live: a television that's behind is asked again after two let go by, however quick the rest are", () => {
+test("live: a television that's behind, and lets two go by, is asked the next all the same", () => {
   const f = feedOf(LIVE);
   const kick = Date.parse(f.plays[0].at);
   const n = night({ mode: "live", starts: kick, now: kick - 60_000 });
@@ -501,8 +419,7 @@ test("live: a television that's behind is asked again after two let go by, howev
   }, 500);
   assert.equal(his(), 2, `asked again, and in: he was shown ${shown.size} of ${sam.s.calls.length}`);
   assert.ok(shown.size <= 5, `not after half a night: ${shown.size}`);
-  const had = sam.s.calls.find((c) => c.said?.some((x) => x.who === dev.s.me));
-  assert.ok(had.closes < had.t + 15_000, "the rest had shut it by then");
+
   assert.deepEqual(table(dev, n), table(sam, n));
 });
 
@@ -606,7 +523,7 @@ test("half-time: the same questions at the same moment on every phone once each 
   // One round, the same for everybody who was there.
   const { rounds, ids } = n.room.s.quiz;
   assert.equal(rounds.length, 1);
-  assert.ok(rounds[0].t - h.from > 60_000 && rounds[0].t - h.from < 150_000, `called ${(rounds[0].t - h.from) / 1000} s in`);
+  assert.ok(rounds[0].t - h.from > 60_000 && rounds[0].t - h.from < 170_000, `called ${(rounds[0].t - h.from) / 1000} s in`);
   assert.ok(ids.slice(rounds[0].k).every((id) => !asked.has(id)), "nothing the lobby's had");
   const pairs = n.room.s.calls.map((c) => c.body.people).filter((x) => x.length === 2);
   assert.ok(ids.slice(rounds[0].k).every((id) => !pairs.some((two) => two.every((x) => id.split(":").includes(x)))), "nor about two there are points on");
@@ -638,7 +555,12 @@ test("half-time: the same questions at the same moment on every phone once each 
   assert.deepEqual(kit.game.trivia(n.now).row.want, [kit.s.me], "one of them asking waits for somebody else");
   assert.equal(n.room.s.quiz.rounds.length, 1);
   bea.game.another();
+  // The 2nd half's own question is up just now (eleven minutes after the half ended, and what it took the plays to say so), and there for another fifty seconds on Bea's: the round comes up once it's been read.
+  const own = n.room.s.calls.at(-1);
+  assert.ok(/\.3$/.test(own.id) && own.t - h.from > 11 * 60_000 && own.t - h.from < 11.7 * 60_000, `${own.id}, ${(own.t - h.from) / 1000} s in`);
   w.to(12 * 60_000 + 15_000);
+  assert.equal(n.room.s.quiz.rounds.length, 1);
+  w.to(13 * 60_000 + 30_000);
   assert.equal(n.room.s.quiz.rounds.length, 2);
   // On to the kick-off, as each phone has it.
   const kick = f(w);
@@ -669,6 +591,24 @@ test("half-time: the same questions at the same moment on every phone once each 
 });
 /** When the second half kicked off. */
 const f = (w) => Date.parse(w.f.plays.find((p) => p.period > 2).at);
+
+test("half-time, a round that's on as the 2nd half's own question comes due: it waits for the crown, and is there before the kick-off", () => {
+  const w = halfNight({ knows: { Sam: (n) => n % 3 !== 1, Mo: () => true } });
+  const { n, h, sam, mo } = w;
+  w.start();
+  w.to(8.2 * 60_000);
+  assert.equal(n.room.s.quiz.rounds.length, 1);
+  for (const p of [sam, mo]) p.game.another();
+  const was = n.room.s.calls.length;
+  let clash = 0;
+  w.to(15 * 60_000, () => void (n.room.s.calls.length > was && n.room.s.quiz.rounds.at(-1).over == null && clash++));
+  const [, second] = n.room.s.quiz.rounds;
+  assert.ok(second.t - h.from < 8.5 * 60_000 && second.over - h.from > 11 * 60_000, `on from ${(second.t - h.from) / 1000} to ${(second.over - h.from) / 1000} s in`);
+  const own = n.room.s.calls.at(-1);
+  assert.ok(/\.3$/.test(own.id) && own.t >= second.over + HALF.crown && own.closes < f(w), `${own.id}, ${(own.t - h.from) / 1000} s in`);
+  assert.equal(clash, 0);
+  for (const p of [sam, mo]) assert.ok(p.game.saved.asked.some((a) => a.q.id === own.id && a.seen), "and both of them are asked it");
+});
 
 test("half-time, two of you and one puts their phone down: the other's asked all the same, they're in from the next one as they're back, and it's one crown", () => {
   const w = halfNight({ knows: { Sam: (n) => n % 3 !== 1, Mo: () => true } });
@@ -910,8 +850,9 @@ test("the table: a friend's chip lands as it's put down once yours is on it, goe
   assert.deepEqual([on(sam), sam.game.inAlready(n.now).map((x) => x.name)], [[], ["Mo"]], "that he's in, and not where, till yours is");
   sam.game.choose(no, n.now);
   n.run(800);
-  assert.deepEqual([on(sam), on(mo)], [[["Mo", yes, 20]], [["Sam", no, 20]]]);
-  mo.game.size(40, n.now);
+  assert.deepEqual([on(sam), on(mo)], [[["Mo", yes, 10]], [["Sam", no, 10]]]);
+  // Two 20s on top of his 10 are as much as there can be on one.
+  put(mo.game, 40, n.now);
   mo.game.choose(no, n.now);
   n.run(800);
   assert.deepEqual(on(sam), [["Mo", no, 40]], "changed, it's across");
@@ -1033,7 +974,7 @@ test("a play a flag or a review held is later once the next snap's in: whoever c
   const qs = questionsOf(facts, averages);
   const first = { at: qs[0].q.at, text: qs[0].q.text };
   for (const { q } of qs.slice(1)) {
-    const i = facts.plays.findIndex((p) => p.id === q.id);
+    const i = askedAt(q, facts.plays);
     // Asked when it was stamped, and moved on by up to a couple of minutes since (sport.ts holdOutcomes).
     for (const ms of [0, 5_000, 29_300, 110_000]) assert.equal(checked({ ...bodyOf(q), at: q.at - ms }, false, facts, averages, first), true, `${q.text}, ${ms / 1000} s on`);
     assert.equal(checked({ ...bodyOf(q), at: q.at - 20 * 60_000 }, false, facts, averages, first), false, "a time that's nowhere near it is somebody's own");

@@ -124,7 +124,7 @@ export function ReadyCard(p: ReadyCardProps) {
       {/* What the tap does, said before it and over the faces, so a cast of twenty-four doesn't push it off a small phone. */}
       {ask && !p.off && (
         <p data-ready-how role="status" className={`font-bold leading-snug ${small ? "mt-1 text-body-small" : "mt-1.5 text-body"}`}>
-          {p.busy ? "Starting your game…" : !several ? "Tap one and it’s started." : left === n ? `Tap ${n}.` : left > 0 ? `${left} more.` : ask.kind === "team" ? "That’s your team." : "That’s your picks."}
+          {p.busy ? "Starting your game…" : !several ? `Tap one and it’s started.${ask.kind === "pick" && ask.spent ? " You can’t pick them again." : ""}` : left === n ? `Tap ${n}.` : left > 0 ? `${left} more.` : ask.kind === "team" ? "That’s your team." : "That’s your picks."}
           {!p.busy && ask.kind === "team" && ask.starts > 0 && left > 0 ? <span className="font-medium text-muted-foreground">{small ? ` The first ${ask.starts} score for you.` : ` Your first ${ask.starts} play, the rest wait on the bench.`}</span> : null}
           {!p.busy && !several && small ? <span className="font-medium text-muted-foreground"> You can take it back.</span> : null}
           {!p.busy && !several && !small && p.tells ? <span className="font-medium text-muted-foreground"> Then {p.tells} hear{/ and /.test(p.tells) ? "" : "s"} about it.</span> : null}
