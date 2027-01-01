@@ -75,13 +75,22 @@ const check = (ok, what, detail = "") => {
     const url = `${BASE}/show/${sid}/tonight?page=watch&ep=${EP}`;
     const shot = (name) => p.screenshot({ path: path.join(OUT, `${name}.png`) });
     const lines = p.locator("[data-watch-chat] [data-reddit-id]");
-    /** A stretch opened whole: every one of it drawn. */
+    /** The newest stretch opened whole, every one of it drawn: where your clock's got to. (A poll or a friend's line stands between two of them, and one's open at a time.) */
+    const rows = p.locator("[data-talk-stretch]");
+    /** A poll that's come up lies over the top of the talk: put away, as anybody reading would. */
+    const pollAway = async () => {
+      const x = p.locator("[data-poll] [data-mid-away]:visible").first();
+      if (await x.count()) await x.click().catch(() => {});
+      await p.waitForTimeout(300);
+    };
     const whole = async () => {
-      const row = p.locator("[data-talk-stretch]").first();
-      if (await row.count()) await row.click();
+      await pollAway();
+      const shut = await p.locator("[data-talk-stretch], [data-talk-stretch-open]").evaluateAll((els) => !!els.at(-1)?.hasAttribute("data-talk-stretch"));
+      if (shut) await rows.last().click();
       await p.waitForTimeout(300);
       while (await p.locator("[data-talk-all]").count()) {
-        await p.locator("[data-talk-all]").click();
+        await pollAway();
+        await p.locator("[data-talk-all]").first().click();
         await p.waitForTimeout(1200);
       }
     };
@@ -140,16 +149,17 @@ const check = (ok, what, detail = "") => {
     check((await p.locator("[data-start-where-time]").inputValue()) === "40:00", "part way: its colon goes in by itself (1120)");
     await p.locator("[data-start-where-time]").press("Enter");
     const t0 = Date.now();
-    // Nobody's spoken yet, so Reddit has the whole talk: its last fourteen, and (once alex has said something) one row of all that's passed.
+    // Nobody's spoken yet, so Reddit has the whole talk: its last fourteen, and (once alex has said something) rows of all that's passed, a poll between them.
     const some = await until(async () => (await lines.count()) >= 12);
     check(some, `back: the thread up to your mark is there in ${((Date.now() - t0) / 1000).toFixed(1)} s (${await lines.count()})`);
     const back = await aired();
     check(back.every((x, i) => !i || x > back[i - 1]), `back: the best of them, in order (${back.join(", ")})`);
     await p.locator("[data-watch-say]").fill("zt: here now");
     await p.locator("[data-watch-say]").press("Enter");
-    const row = p.locator("[data-talk-stretch]");
-    await row.waitFor({ timeout: 10000 });
-    check(Math.abs(Number(await row.getAttribute("data-talk-stretch")) - 44) <= 2, `back: everything since the thread's first is counted (${await row.getAttribute("data-talk-stretch")})`);
+    await rows.first().waitFor({ timeout: 10000 });
+    const counts = await rows.evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-talk-stretch"))));
+    const counted = counts.reduce((a, b) => a + b, 0);
+    check(Math.abs(counted - 44) <= 2, `back: everything since the thread's first is counted, once (${counts.join(" + ")})`);
     const top = await p.locator("ol[data-watch-chat]").first().evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight);
     check(top < 60, `back: the newest at the bottom, in view (${Math.round(top)} px from it)`);
     // Scrolled back to the thread's start (a picture), then down again.
@@ -198,12 +208,15 @@ const check = (ok, what, detail = "") => {
       await p.locator('[data-start="carry"]').click();
     }
     await p.locator("[data-talk-stretch]").first().waitFor({ timeout: 15000 }).catch(() => {});
-    await whole();
-    check(await until(async () => (await lines.count()) >= 40), `again: the thread up to your mark there on coming back (${await lines.count()})`);
+    const shutOnes = async () => (await rows.evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-talk-stretch"))))).reduce((a, b) => a + b, 0);
+    const there = async () => (await lines.count()) + (await shutOnes());
+    check(await until(async () => (await there()) >= 40), `again: the thread up to your mark there on coming back (${await lines.count()} drawn, ${await shutOnes()} more in the rows still shut)`);
 
     await p.locator("[data-watch-clock]").click();
     await p.locator('[role="dialog"] [data-ads="with"]').last().click();
     await p.keyboard.press("Escape");
+    await p.waitForTimeout(700);
+    await whole();
     const now = Number(await p.locator("[data-watch-clock]").getAttribute("data-watch-clock")) / 60;
     check(await until(async () => (await last()) <= now + 0.1 && (await lines.count()) >= 5), `ads: With ads, nothing past your clock's ${now.toFixed(1)} min (${await last()})`);
     await p.locator("[data-watch-clock]").click();
@@ -213,7 +226,8 @@ const check = (ok, what, detail = "") => {
     await p.locator('[data-mode="stream"]').click();
 
     const fresh = async () => {
-      const clear = () => p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("gys-watch")).forEach((k) => localStorage.removeItem(k)));
+      // (What was in hand too: the clock's sheet, left open, would come back over the Start.)
+      const clear = () => p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("gys-watch") || k === "gys.in-hand").forEach((k) => localStorage.removeItem(k)));
       await clear();
       await p.goto(`${BASE}/`, { waitUntil: "load" });
       await p.waitForTimeout(4000); // "/" goes on to the hub by itself
