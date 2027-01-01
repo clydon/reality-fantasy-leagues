@@ -48,9 +48,9 @@ export function Shot({ src, who, name, corner, className = "", style, ...props }
     return <img src={src} alt="" {...props} style={style} onError={() => setBroken(src)} className={`object-cover object-[center_20%] ${className}`} />;
   return (
     <span aria-hidden data-shirt={shirt?.number ?? ""} className={`grid place-items-center overflow-hidden bg-secondary [container-type:size] ${corner ? "pb-[16%] pr-[18%]" : ""} ${className}`} style={{ ...style, ...(shirt && { background: ground(shirt.color) }) }}>
-      <b className="type-num not-italic leading-none text-foreground" style={{ fontSize: "56cqmin" }}>
+      <span className="type-num not-italic leading-none text-foreground" style={{ fontSize: "56cqmin" }}>
         {shirt?.number ?? (name || shirt?.name || "?").slice(0, 1)}
-      </b>
+      </span>
     </span>
   );
 }

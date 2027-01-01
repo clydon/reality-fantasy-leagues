@@ -553,9 +553,9 @@ function Portrait({ src, shirt, bare, className }: { src: string; shirt: Shirt |
   if (!gone) return <img src={src} alt="" onError={() => setGone(true)} className={`block max-w-none object-cover ${className}`} />;
   return shirt?.number ? (
     <span data-shirt={shirt.number} className={`grid place-items-center [container-type:size] ${className}`} style={bare ? undefined : { background: ground(shirt.color) }}>
-      <b className="type-num not-italic leading-none text-foreground" style={{ fontSize: "66cqmin" }}>
+      <span className="type-num not-italic leading-none text-foreground" style={{ fontSize: "66cqmin" }}>
         {shirt.number}
-      </b>
+      </span>
     </span>
   ) : null;
 }
