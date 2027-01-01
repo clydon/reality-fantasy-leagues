@@ -1,7 +1,8 @@
 // Dev-only: Start a game's wall on real pages (src/new/start; docs/design-round/game-board-shape.md), tapped as a thumb would: opened from a show's Games tab, a league's and a matchup, how
 // long, the groups, finding one, Back to where you were, a game started and taken away again, and how many taps that took.
+// `--only=kinds` takes a picture of each kind's own page on every show named, and of what each thing typed into the find comes to (the kinds no longer on the wall).
 //
-//   BASE=http://localhost:<port> node scripts/dev-test/check-start-wall.js --who=zt_es_alex --show=<season id> [--more=crew:<id>,challenge:<id>] [--league=football/nfl,basketball/nba] [--width=412 --height=844] [--out=<dir>] [--only=show,start,more,sport]
+//   BASE=http://localhost:<port> node scripts/dev-test/check-start-wall.js --who=zt_es_alex --show=<season id> [--more=crew:<id>,challenge:<id>] [--league=football/nfl,basketball/nba] [--width=412 --height=844] [--out=<dir>] [--only=show,start,more,sport,kinds] [--kinds=picks,coop] [--say="survival pool,best ball"]
 //
 // Needs a server on this folder's own local database and a zt_ person in it (every-show-world.js's couch, say); pictures of real casts go outside the repo or in an ignored folder.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
@@ -95,7 +96,7 @@ if (!/@(localhost|127\.0\.0\.1)[:/]/.test(process.env.AUTH_DATABASE_URL) || !/^z
       await settle();
       // (Three, where its whole first move is one: Start a game, the cover, the face.)
       if (await page.locator("[data-length=next]").count()) await page.locator("[data-length=next]").click();
-      await tap("[data-kind=out], [data-kind=pool]");
+      await tap("[data-kind=picks]");
       await page.locator("[data-tap]").first().waitFor();
       await shot("one-tap");
       await tap("[data-tap]");
@@ -116,6 +117,29 @@ if (!/@(localhost|127\.0\.0\.1)[:/]/.test(process.env.AUTH_DATABASE_URL) || !/^z
         await shot(`more-${name}`);
         const n = (await ids()).length;
         ok(n > 5 && n === (await all()), `${name}: ${n} kinds, All says so`);
+      }
+    if (only.includes("kinds"))
+      for (const [name, id] of [["show", arg("show")], ...arg("more").split(",").filter(Boolean).map((x) => x.split(":"))]) {
+        await show(id);
+        await shot(`${name}-wall`);
+        for (const words of arg("say").split(",").filter(Boolean)) {
+          await page.locator("[data-find]").fill(words);
+          await page.waitForTimeout(400);
+          console.log(`${name}: "${words}" finds`, await page.$$eval("[data-found] [data-kind]", (x) => x.map((e) => e.dataset.kind)));
+          await shot(`${name}-find-${words.replace(/\W+/g, "-")}`);
+          await page.locator("[data-find-clear]").click();
+        }
+        for (const kind of arg("kinds", "picks").split(",")) {
+          if (!(await page.locator(Start.KIND(kind)).count())) {
+            console.log(`${name}: no ${kind} on the wall`);
+            continue;
+          }
+          await Start.pick(page, kind);
+          await page.waitForTimeout(700);
+          await shot(`${name}-${kind}`);
+          await page.goBack();
+          await page.locator(Start.ONE).waitFor({ state: "detached" });
+        }
       }
     if (only.includes("sport"))
       for (const league of arg("league", "football/nfl").split(",")) {

@@ -48,6 +48,7 @@ const DRAWN: Record<string, (b: Board) => ReactNode> = {
   "pickmeans.means.scores": () => <Box><Cast face={null} w={24} h={30} /><Num size={22}>+</Num></Box>,
   "pickmeans.means.points": () => <Box><Cast face={null} w={24} h={30} /><Num size={20}>8.5</Num></Box>,
   "coop.saves.one": (b) => <Box>{[0, 1, 2].map((i) => <Person key={i} who={b.p.people[i] ?? null} size={i ? 20 : 26} dim={i > 0} />)}</Box>,
+  "coop.saves.third": (b) => <Box>{[0, 1, 2, 3, 4, 5].map((i) => <Person key={i} who={b.p.people[i] ?? null} size={i > 1 ? 14 : 20} dim={i > 1} />)}</Box>,
   "coop.saves.most": (b) => <Box>{[0, 1, 2].map((i) => <Person key={i} who={b.p.people[i] ?? null} size={i > 1 ? 20 : 24} dim={i > 1} />)}</Box>,
   "coop.saves.all": (b) => <Box>{[0, 1, 2].map((i) => <Person key={i} who={b.p.people[i] ?? null} size={24} />)}</Box>,
   "join.join.open": () => <Box><Person who={null} size={30} /><Tick size={18} /></Box>,

@@ -46,6 +46,40 @@ export function openSeats(full: LeagueState, view: LeagueState, through: number)
   return out;
 }
 
+/** Whether a seat can still change who it starts (or its pick) for Episode `n`, which has aired: it hasn't watched it, and nothing has closed it. Null where nobody
+ *  can say (its mark wasn't read), so whoever asks can keep a secret on a doubt and claim nothing from it. `marks`: how far each seat has watched (paceMarks). */
+export function canStillSet(full: LeagueState, marks: ReadonlyMap<string, number> | null | undefined, id: string, n: number, now?: number): boolean | null {
+  const G = StateLogic.GhostLogic;
+  const p = full.players.find((x) => x.id === id);
+  const ep = full.episodes.find((e) => e.number === n);
+  if (!p || !ep || p.ghost || p.disabled || p.active === false || p.automated || G.kicksOff(full) || G.pace(full) === "strict" || ep.lineupsLocked || ep.lockedIn?.[id]) return false;
+  const lj = G.lateJoinOf(full, id);
+  if (lj?.catchingUp && Number.isInteger(lj.seenThrough)) return (lj.seenThrough as number) < n;
+  const mark = marks?.get(id);
+  if (typeof mark !== "number") return null;
+  return G.ownPace(full) ? mark < n : G.lateWindow(full, id, mark, now)?.episode === n;
+}
+
+/** The same, as it's told to somebody: while they can still change their own for an episode, everybody else's may as well not be locked. Somebody behind could read
+ *  who the ones ahead started and copy it. `me`: whoever's reading; null, somebody who plays none of it. */
+export function othersCanSet(full: LeagueState, marks: ReadonlyMap<string, number> | null | undefined, me: string | null, id: string, n: number, now?: number): boolean | null {
+  const mine = me === null || me === id ? false : canStillSet(full, marks, me, n, now);
+  if (mine === true) return true;
+  const theirs = canStillSet(full, marks, id, n, now);
+  return mine === null && theirs === false ? null : theirs;
+}
+
+/** A league with nothing said of who `ids` have starting in Episode `n` (a lineup that's still theirs to change, read by somebody else): they're left as they were the
+ *  episode before, so nothing worked out from it can tell. */
+export function withoutLineups(view: LeagueState, n: number, ids: ReadonlySet<string>): LeagueState {
+  if (!ids.size) return view;
+  const less = <T,>(x: Record<string, T> | undefined) => (x ? Object.fromEntries(Object.entries(x).filter(([id]) => !ids.has(id))) : undefined);
+  return {
+    ...view,
+    episodes: view.episodes.map((e) => (e.number !== n ? e : { ...e, lineups: less(e.lineups) ?? {}, ...(e.captains ? { captains: less(e.captains) } : {}), ...(e.lineupsAt ? { lineupsAt: less(e.lineupsAt) } : {}) })),
+  };
+}
+
 /** Someone a finished game waits on: a seat's name ("" for someone who doesn't share where they are: counted, never named) and the
  *  episodes they have to watch. */
 export interface StillToWatch {

@@ -25,7 +25,7 @@ import { seasonFor } from "./said-out";
 import { DEFAULT_RUNTIME_MIN, finalAtOf, seasonSchedules } from "./schedule";
 import type { ReadOnly } from "./read-only";
 import { archivedOf, gamesHere, listedOnly, viewWithCalls, wantsHere, type ArchivedGame, type GameHere, type GamesVia } from "./season-games";
-import type { MarkMemo } from "./own-pace-seats";
+import { paceMarks, type MarkMemo } from "./own-pace-seats";
 import { seasonFactsFor } from "./season-stats";
 import { accountsOn, stillToWatch } from "./still-to-watch";
 import { keepsAnswers, leagueAnswers, sheetNights, storedAnswers } from "./answer-points";
@@ -146,7 +146,9 @@ async function partOf(h: GameHere, n: number, sheet: RevealSheet | undefined): P
     : sheet?.now?.waiting
       ? sheet.now.waiting.length > 0
       : (await stillToWatch({ full: h.state, view, through: n, seasonId: h.game.seasonId, accounts: () => accountsOn(h.game.leagueId) }).catch(() => [])).length > 0;
-  return revealIn(h.ref, h.state, h.playerId, n, h.userOf, sheet, waits);
+  // Head to head: a game isn't a win until both have watched it. (Marks that can't be read: nothing's said to wait, and who somebody starts stays theirs.)
+  const marks = StateLogic.MatchupLogic.on(h.state) ? await paceMarks(h.game.leagueId, h.state).catch(() => null) : null;
+  return revealIn(h.ref, h.state, h.playerId, n, h.userOf, sheet, waits, marks);
 }
 
 /** One of your games' part in the reveal of an episode you've seen, for the bell (push-events.ts; lane 7 part 14): the slide's own read, your

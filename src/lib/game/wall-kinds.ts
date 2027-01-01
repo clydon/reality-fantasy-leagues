@@ -3,8 +3,8 @@
 // would play first: a season's are in within some minutes at the lowest priority, the first eleven in a couple. There were only the eleven till 2026-12-26 (the user: "I feel like I've seen repeats":
 // nine of them on Below Deck, where nobody's voted out). Not here: bingo, which isn't promoted, and what's for one person alone. The admins' wall (Find › The wall) plays every kind there is.
 export const WALL_KINDS = [
-  ...["pool", "outlast", "guillotine", "fantasy", "coop", "hat", "market", "bank", "h2h", "picks", "majority"],
-  ...["draft", "teams", "race", "lives", "double", "props", "sheet", "h2hpicks", "cap", "twist", "jackpot", "bounty", "objectives", "auction", "norepeat", "pot", "parlay", "onemoment", "bestball", "reverse", "trivia"],
+  ...["picks", "outlast", "fantasy", "guillotine", "coop", "hat", "draft", "bank", "h2h", "market", "majority"],
+  ...["teams", "lives", "sheet", "cap", "bounty", "auction", "race", "double", "props", "twist", "jackpot", "objectives", "pot", "parlay", "onemoment", "bestball", "reverse", "trivia"],
 ];
 
 type Week = { table?: { playerId: string; total?: number; outAt?: number | null }[]; coop?: { lives: number; of: number } | null };

@@ -121,7 +121,7 @@ test("co-op on a game of questions: its shape, defaults, words and settings; wha
   assert.deepEqual([mixed.rank.by, ats(G.specProblems(mixed, SURVIVOR_CTX))], ["coop", ["rank.by"]]);
   // Refused.
   assert.deepEqual(at(game([BANISHED])), ["score.lives"], "co-op needs lives");
-  assert.deepEqual(at(game([BANISHED], { lives: 6 })), ["score.lives"]);
+  assert.deepEqual(at(game([BANISHED], { lives: 11 })), ["score.lives"]);
   assert.deepEqual(at(game([WINNER], { lives: 2 })), ["score.lives"], "nothing asked each episode to ride on");
   assert.deepEqual(at(game([BANISHED], { lives: 2, saves: "some" })), ["score.saves"]);
   assert.deepEqual(at(game([BANISHED], { lives: 2, saves: "one" }, { by: "standing" })), ["score.saves"], "who saves a night is co-op's");

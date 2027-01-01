@@ -28,6 +28,10 @@ test("the line under the name: what you do, then how you win", () => {
   assert.equal(line({ ...lineup, rank: { by: "standing", cut: [{ at: { every: 4 } }] } }), "Start 3 each episode · last place goes every 4 episodes");
   assert.equal(line({ ...lineup, rank: { by: "standing", cut: [{ at: { every: 2 }, out: "half" }] } }), "Start 3 each episode · the bottom half goes every 2 episodes");
   assert.equal(line({ get: { by: "pick", each: 1 }, score: { by: "moments" }, rank: { by: "matchups" } }), "Pick someone each episode · head to head");
+  // Nobody twice is the whole of One and done: said in the line, one pick or two.
+  const once = { get: { by: "pick", each: 1, repeat: "cycle" }, score: { by: "moments" }, rank: { by: "total" } };
+  assert.equal(line(once), "Pick someone new each episode · most fantasy points wins");
+  assert.match(line({ ...once, get: { ...once.get, each: 2 } }), /^Pick 2 new people each episode · most fantasy points wins$/);
   assert.equal(line({ get: { by: "draft", each: 3 }, score: { by: "place" }, rank: { by: "total" } }), "A team of 3 · the longer they last, the better");
   assert.equal(line({ get: { by: "draft", each: 3 }, score: { by: "place", reverse: true }, rank: { by: "total" } }), "A team of 3 · the sooner they go, the better");
   assert.equal(line({ ...lineup, rank: { by: "total", teams: { of: 2 } } }), "Start 3 each episode · the best team total wins");

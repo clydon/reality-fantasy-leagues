@@ -12,6 +12,7 @@ import { askBot, askBotStatus } from "./ask-bot";
 import { comersOf, SHOWN, teamThere, toCome } from "./came-in";
 import { isSuperAdminUser, isUuid, type SessionUser } from "./auth-helpers";
 import { couchMembers, requireCouch } from "./couches";
+import { oftenOn } from "./show-often";
 import { HttpError, pool } from "./db";
 import { stageContext } from "./engine-lab";
 import { seenThrough } from "./guard";
@@ -199,7 +200,7 @@ export async function packFor(user: SessionUser, seasonId: string, couchId: stri
   // (a matchup's is "Not a game yet" until someone plays one).
   if (!sport && showRules instanceof Error) throw showRules;
   const rules: SpecContext = sport ? sport.ctx : (showRules as SpecContext);
-  const [{ rows: cast }, at, members, here, now_, comers] = await Promise.all([
+  const [{ rows: cast }, at, members, here, now_, comers, often] = await Promise.all([
     // A sport's people are shown from the game whose box score brought them in (season_cast.shown_from), a show's from the episode they come in at (came-in.ts): through their mark only.
     pool.query(`SELECT id, name, goes_by, tribe_name, role, shown_from, provider_ids IS NOT NULL AS linked FROM season_cast c WHERE season_id = $1 AND ${sport ? "(shown_from IS NULL OR shown_from <= $2)" : SHOWN("c", "$2")} ORDER BY ${castOrder()}`, [seasonId, mark]),
     // Who's gone, and who's with whom: a show's (nobody goes home in a sport, and its groups are its teams).
@@ -212,6 +213,8 @@ export async function packFor(user: SessionUser, seasonId: string, couchId: stri
     sport ? Promise.resolve(null) : groupsGoingInto(pool, seasonId, mark + 1),
     // Whoever comes in after that, for a starting team named after one.
     sport ? Promise.resolve([]) : comersOf(seasonId).then((all) => toCome(all, mark)),
+    // How often things happen on the show. (A game starts without it: then it goes by the rules alone.)
+    sport ? Promise.resolve(null) : oftenOn(seasonId, mark).catch(() => null),
   ]);
   const eps = schedule?.episodes ?? [];
   const next = startFrom(schedule, now);
@@ -257,7 +260,7 @@ export async function packFor(user: SessionUser, seasonId: string, couchId: stri
   // None yet (a team's season made just now, its players still filling): not counted, as a pool with nobody listed isn't.
   // (Round e3x: with each one's roster position as a property, so a pool held to the positions a lineup takes counts right.)
   const poolOf = sportIs ? cast.filter((c) => c.linked).map((c) => ({ team: teamIdOf.get(String(c.tribe_name ?? "").toLowerCase()) ?? null, position: groupOf(sportIs, c.role as string | null), ...(typeof c.role === "string" && c.role.trim() ? { props: { position: [c.role.trim()] } } : {}) })) : null;
-  const ctx: SpecContext = { ...rules, show: label, ...(h.episodeCount ? { total: h.episodeCount } : {}), ...(people ? { couch: people } : {}), ...(pack.cast.length ? { pool: pack.stillIn } : {}), ...(poolOf?.length ? { poolOf } : {}), ...(sport?.teams.length ? { teamList: sport.teams } : {}) };
+  const ctx: SpecContext = { ...rules, ...(often ? { often } : {}), show: label, ...(h.episodeCount ? { total: h.episodeCount } : {}), ...(people ? { couch: people } : {}), ...(pack.cast.length ? { pool: pack.stillIn } : {}), ...(poolOf?.length ? { poolOf } : {}), ...(sport?.teams.length ? { teamList: sport.teams } : {}) };
   return { pack, ctx, kind, show: h.show.name, games: sport?.games ?? [] };
 }
 

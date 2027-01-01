@@ -9,6 +9,7 @@ import { nextUp } from "./next-up";
 import { cutFact, cutLineAt, cutRule, cutSide } from "./cut-stand";
 import { runWords } from "./playoff-runs";
 import { levelWords } from "./level-split";
+import { recordSaid } from "./h2h/match";
 
 // Every game's glance, generated (docs/design-round/game-glance.md, round 2; game-compare.md, round 3; the league page,
 // game-page-league.md). Every game the engine makes resolves to a main block (game-page/grammar.ts mainOf); GLANCE says, per main
@@ -89,14 +90,11 @@ export const ord = (n: number) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 &
 export const plural = (n: number, one: string, many = `${one}s`) => `${num(n)} ${Math.abs(n) === 1 ? one : many}`;
 /** Anyone's short name: a cast member's by what they go by (cast-name.js), else the first name. */
 export const firstName = (n: string | null | undefined) => called(n);
-/** A record: "4–3–1" (ties only when there are any). */
+/** A record in figures alone, "4–3–1" (ties only when there are any): only where a column has no room for the words. */
 export const rec = (r: TableRow["record"]) => (r ? `${r.wins}–${r.losses}${r.ties ? `–${r.ties}` : ""}` : "0–0");
-/** A record in words (lane 2, l2-shape.md §D: never "0–2–2" at a first view): the wins always, losses and ties when there are some
- *  ("0 wins, 2 losses, 2 ties", "2 wins, 2 ties", "3 wins"). */
-export const recordWords = (r: TableRow["record"]) => {
-  const w = r?.wins ?? 0, l = r?.losses ?? 0, t = r?.ties ?? 0;
-  return [`${w} ${w === 1 ? "win" : "wins"}`, l ? `${l} ${l === 1 ? "loss" : "losses"}` : null, t ? `${t} ${t === 1 ? "tie" : "ties"}` : null].filter(Boolean).join(", ");
-};
+/** A record as it's said everywhere (docs/design-round/h2h-spec.md): "Won 3 · Lost 1 · Tied 6", the word before every number and a tie only where
+ *  there's been one. */
+export const recordWords = (r: { wins: number; losses: number; ties: number } | null | undefined) => recordSaid({ won: r?.wins ?? 0, lost: r?.losses ?? 0, tied: r?.ties ?? 0 });
 
 /** The game's kind in two words, from its compiled page (how you play · how you win): never the base game's name. */
 export function kindOf(page: Pick<GamePage, "main" | "rank" | "get" | "facts">): string {
@@ -438,7 +436,7 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
       const second = byPlace.find((p) => p !== leader && p.value < leader.value);
       standing = ties.length ? `${leader.first} and ${ties.length === 1 ? ties[0].first : plural(ties.length, "other")} lead` : `${leader.first} leads`;
       // A streak's bare number reads oddly ("lead · on 5"): it says what it is (piece 6's cold read).
-      goal = design.value === "record" ? `at ${rec(leader.record)}` : design.value === "streak" ? `streak of ${num(leader.value)}` : ties.length ? `on ${amount(leader.value)}` : second ? `by ${design.value === "weeks" ? plural(leader.value - second.value, "episode") : gapOf(leader.value - second.value)}` : "";
+      goal = design.value === "record" ? recordWords(leader.record) : design.value === "streak" ? `streak of ${num(leader.value)}` : ties.length ? `on ${amount(leader.value)}` : second ? `by ${design.value === "weeks" ? plural(leader.value - second.value, "episode") : gapOf(leader.value - second.value)}` : "";
     }
   } else if (design.goal === "line") {
     if (you.out) {

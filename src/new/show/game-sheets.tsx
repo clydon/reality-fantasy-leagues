@@ -12,8 +12,6 @@ import { Bot, Check, RotateCcw, ShieldCheck, X } from "lucide-react";
 import { moves as write, useAfterSave, useEpisodeBingo, useEpisodeCalls, useGameQuestions, useRoster, useSeasonStats, type GameView, type QuestionFace, type TableRow } from "../data";
 import { Btn } from "../ui/parts";
 import { toast } from "../ui/toast";
-import { useNav } from "../nav";
-import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
 import { ordinal, ownName } from "../games";
 import { gameMark } from "../ui/game-mark";
@@ -31,7 +29,9 @@ import { Face } from "./parts";
 import { useSwap } from "./replace/on-team";
 import { answerWords, verdictWords } from "./questions";
 import { CompareBody, EpisodeGames, GameTable, MatchupBody, MatchupTitle, PersonSeason } from "./game-week";
+import { Duel, duelSheet, isDuel, Somebody } from "./matchup/page";
 import { oneGame } from "./this-week";
+import { recordWords } from "@/lib/game/glance";
 import { PriceEnd } from "./price-end";
 import { seasonTail } from "@/lib/game/season-name.js";
 
@@ -225,7 +225,7 @@ function Level({ level, drill, crumb, plain, ...ctx }: Ctx & { level: Level; dri
         crumb={crumb}
         plain={plain}
         title={r?.name ?? ""}
-        subtitle={r ? personLine(g, r) : undefined}
+        subtitle={!r ? undefined : isDuel(g) ? (crumb ? undefined : ownName(g)) : personLine(g, r)}
         stepper={people.length > 1 ? { prev: people[at - 1]?.name ?? null, next: people[at + 1]?.name ?? null, onStep: step } : undefined}
       >
         {r && (
@@ -261,6 +261,19 @@ function Level({ level, drill, crumb, plain, ...ctx }: Ctx & { level: Level; dri
   if (d.kind === "matchup") {
     // A week of head to head, two lineups on one scale (game-week.tsx); ‹ › through the weeks played and the one to come.
     const wg = gctx.wg ?? g;
+    if (isDuel(wg)) {
+      // Two lineups on a show (matchup/page.tsx): the page Matchup is, for whoever's row was tapped.
+      const t = duelSheet(show, wg, d.episode);
+      const to = (n: number) => drill.swap(level.key, { ...d, episode: n });
+      const tag = (n: number | null) => (n === null ? null : epName(show.words, n, "tag"));
+      return (
+        <Sheet open={level.open} onOpenChange={onOpenChange} crumb={crumb} plain={plain} title={t.title} subtitle={crumb ? undefined : ownName(wg)} stepper={t.prev !== null || t.next !== null ? { prev: tag(t.prev), next: tag(t.next), onStep: (dir) => { const n = dir < 0 ? t.prev : t.next; if (n !== null) to(n); } } : undefined}>
+          <div key={`${d.playerId}:${d.episode}`} data-duel-sheet={d.playerId}>
+            <Duel show={show} wg={wg} of={d.playerId} n={d.episode} onStep={to} locks={null} stepper={false} place={{ sheet: true, onCast: (id, n) => go.open({ kind: "cast", id, episode: n }), onGame: (playerId, episode) => go.open({ kind: "matchup", playerId, episode }), onPerson: (playerId) => go.open({ kind: "person", playerId, episode: null }) }} />
+          </div>
+        </Sheet>
+      );
+    }
     const eps = [...wg.plays.episodes, ...(wg.plays.next && !wg.plays.episodes.includes(wg.plays.next.episode) ? [wg.plays.next.episode] : [])];
     const at = eps.indexOf(d.episode);
     const t = MatchupTitle(wg, d.playerId, d.episode, show.words);
@@ -275,10 +288,10 @@ function Level({ level, drill, crumb, plain, ...ctx }: Ctx & { level: Level; dri
         crumb={crumb}
         plain={plain}
         title={t.title}
-        subtitle={t.subtitle}
+        subtitle={sport && !wg.categories ? (crumb ? undefined : ownName(wg)) : t.subtitle}
         stepper={eps.length > 1 ? { prev: at > 0 ? `${epName(show.words, eps[at - 1], "tag")}` : null, next: at >= 0 && at < eps.length - 1 ? `${epName(show.words, eps[at + 1], "tag")}` : null, onStep: step } : undefined}
       >
-        <MatchupBody key={`${d.playerId}:${d.episode}`} g={wg} pid={d.playerId} n={d.episode} words={show.words} sport={sport} league={show.header?.sportsLeague ?? null} onFace={(id) => go.open({ kind: "cast", id, episode: d.episode })} onCompare={(a, b) => go.open({ kind: "compare", a, b, episode: d.episode })} onPerson={(playerId) => go.open({ kind: "person", playerId, episode: d.episode })} />
+        <MatchupBody key={`${d.playerId}:${d.episode}`} g={wg} pid={d.playerId} n={d.episode} words={show.words} sport={sport} league={show.header?.sportsLeague ?? null} onFace={(id) => go.open({ kind: "cast", id, episode: d.episode })} onCompare={(a, b) => go.open({ kind: "compare", a, b, episode: d.episode })} onPerson={(playerId) => go.open({ kind: "person", playerId, episode: d.episode })} onGame={(playerId, episode) => go.open({ kind: "matchup", playerId, episode })} />
       </Sheet>
     );
   }
@@ -427,7 +440,7 @@ function personLine(g: GameView, r: TableRow): string {
 export function totalWords(g: GameView, r: TableRow): string {
   const k = g.plays.kind;
   // A categories game keeps its ties ("21–15–0" beside "20–15–1": lane 6 part 13's check, one record form everywhere).
-  if (k === "result" && r.record) return `${r.record.wins}–${r.record.losses}${r.record.ties || g.categories?.by === "categories" ? `–${r.record.ties}` : ""}`;
+  if (k === "result" && r.record) return g.categories?.by === "categories" ? `${r.record.wins}–${r.record.losses}–${r.record.ties}` : recordWords(r.record);
   if (k === "pick") return `best streak ${r.total}`;
   if (k === "won" && g.weeksWon) {
     const w = g.weeksWon[r.playerId] ?? 0;
@@ -459,6 +472,9 @@ const userOfRow = (r: TableRow) => r.userId ?? r.playerId;
 /** A lineup's weeks are today's lineup sheet; any other game, the strip in its own terms, the chosen episode, then the season. */
 export function PersonBody({ g, show, seasonId, r, episode, onEpisode, go, onClose, compact }: GameCtx & { r: TableRow; episode: number | null; onEpisode: (n: number) => void; go: Drill; onClose: () => void; compact?: boolean }) {
   const lineup = r.weeks.length > 0 || (g.gameType === "active-roster" && g.plays.blocks.includes("lineup"));
+  // Head to head between two lineups: their games, then who's scored for them (matchup/page.tsx). Each game's their lineup that episode, and who they'd got it from.
+  if (isDuel(g) && r.weeks.length > 0 && !compact)
+    return <Somebody show={show} wg={g} r={r} place={{ sheet: true, onCast: (id, n) => go.open({ kind: "cast", id, episode: n }), onGame: (playerId, n) => go.open({ kind: "matchup", playerId, episode: n }) }} />;
   if (lineup)
     return (
       <>
@@ -511,7 +527,7 @@ function Strip({ g, r, sel, onPick, words }: { g: GameView; r: TableRow; sel: nu
     k === "pick"
       ? `streak now ${r.week ?? 0}`
       : k === "result" && r.record
-        ? `${r.record.wins}–${r.record.losses}${r.record.ties ? `–${r.record.ties}` : ""} · ${fmt(r.record.for)} ${g.matchups?.right ? "right" : "for"}`
+        ? `${recordWords(r.record)} · ${fmt(r.record.for)} ${g.matchups?.right ? "right" : "for"}`
         : k === "won"
           ? `${sq.filter((s) => s.won).length} won`
           : vals.length

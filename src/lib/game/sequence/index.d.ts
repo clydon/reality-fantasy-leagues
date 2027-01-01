@@ -216,7 +216,7 @@ export function weeks(series: SeriesEpisode[], o: { ties: "all" | "split" | "non
   points: Map<string, number>;
 };
 export function matchups(series: SeriesEpisode[], o: {
-  parts: { odd: "median" | "bye"; quiet: "skip" | "tie"; playoffs: { teams: number; rounds: number } | null };
+  parts: { odd: "median" | "bye"; quiet: "skip" | "tie"; tie?: "half" | "season"; playoffs: { teams: number; rounds: number } | null };
   start: number;
   from: number | null;
   finale: number | null;
@@ -224,17 +224,17 @@ export function matchups(series: SeriesEpisode[], o: {
   sides: string[];
   seatsAt: (k: number) => string[];
 }): {
-  weeks: { number: number; quiet: boolean; games: { a: string; b: string | null; aPoints: number; bPoints: number | null; result: "a" | "b" | "tie" | null }[] }[];
+  weeks: { number: number; quiet: boolean; games: { a: string; b: string | null; aPoints: number; bPoints: number | null; result: "a" | "b" | "tie" | null; /** Level on the episode's points, settled by the season's. */ level?: true }[] }[];
   records: Map<string, { wins: number; losses: number; ties: number; for: number; against: number }>;
   from: number | null;
   seeds: string[] | null;
-  rounds: { number: number; played: boolean; games: { a: string | null; b: string | null; aSeed: number | null; bSeed: number | null; aPoints: number | null; bPoints: number | null; winner: string | null }[] }[];
+  rounds: { number: number; played: boolean; games: { a: string | null; b: string | null; aSeed: number | null; bSeed: number | null; aPoints: number | null; bPoints: number | null; winner: string | null; level?: true }[] }[];
   alive: Set<string>;
   champion: string | null;
   tiers: Map<string, number>;
 };
 export function teamStep(run: Map<string, number>, grown: Map<string, number[]>, how: "sum" | "mean" | string): void;
-export function saved(said: number, right: number, saves: "one" | "most" | "all" | string): boolean;
+export function saved(said: number, right: number, saves: "one" | "third" | "most" | "all" | string): boolean;
 export function coop(series: CoopNight[], o: { lives: number; waits?: (k: number) => boolean; kept?: KeptOut | null }): { lives: number; lost: { episode: number; question: string }[]; ends: number | null; walked: SeriesEpisode[]; keep?: KeptOut; waiting: boolean };
 export function total(row: { locked: number; bonus: number; finale: number; questions?: number; bounty?: number; role?: number }, bets: boolean, rounded: boolean): number;
 export function compareKeys(a: number[], b: number[]): number;

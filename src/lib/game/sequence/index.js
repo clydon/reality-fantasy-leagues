@@ -784,9 +784,11 @@ function bracket(size) {
  * Head to head walked over the sides' series ([{ number, totals }]: each side's points through each episode played): each
  * regular-season episode a round robin of the sides playing then, on what that episode added (grown); more wins it, the same is a
  * tie; whoever an odd list leaves out plays the median of everyone else (odd 'median') or sits out ('bye'); a night nobody scores
- * counts for nobody (quiet 'skip') or ties everyone ('tie'). The standings: wins (a tie half), then the regular season's points.
+ * counts for nobody (quiet 'skip') or ties everyone ('tie'). A level game is half a win each (parts.tie 'half') or goes to whoever has
+ * more points this season ('season': the regular season's, still a tie when they're level on those too, or against the middle score), its
+ * game `level` so the screens can say why. The standings: wins (a tie half), then the regular season's points.
  * The playoffs from `from`: the top `teams` seeded once every episode before them has been played (or the season ended first), a
- * bracket a round an episode, a tie or a quiet night to the better seed, a seed past the field a bye; nothing after the season's
+ * bracket a round an episode, a tie (by the same rule first) or a quiet night to the better seed, a seed past the field a bye; nothing after the season's
  * finale plays (a season over with rounds still to play: the best seed still in wins).
  *   o: { parts: { odd, quiet, playoffs: { teams, rounds } | null }, start, from (null: no playoffs, or not placed yet), finale (the
  *   season's finale's number once it's over, else null), ended (the season over), sides: [id], seatsAt(k): [id] (the sides in it at
@@ -829,12 +831,14 @@ function matchups(series, o) {
       const aPoints = pts.get(a) || 0;
       if (b === null && parts.odd === "bye") return { a, b: null, aPoints, bPoints: null, result: null };
       const bPoints = b === null ? median(seats.filter((id) => id !== a).map((id) => pts.get(id) || 0)) : pts.get(b) || 0;
-      const result = quiet ? (parts.quiet === "tie" ? "tie" : null) : aPoints > bPoints ? "a" : bPoints > aPoints ? "b" : "tie";
+      // (`for` has this episode in it already: level on it, they're apart by what they had before.)
+      const more = !quiet && aPoints === bPoints && b !== null && parts.tie === "season" ? rec(a).for - rec(b).for : 0;
+      const result = quiet ? (parts.quiet === "tie" ? "tie" : null) : aPoints > bPoints ? "a" : bPoints > aPoints ? "b" : more > 0 ? "a" : more < 0 ? "b" : "tie";
       if (result !== null) {
         tally(a, bPoints, result === "a" ? "win" : result === "b" ? "loss" : "tie");
         if (b !== null) tally(b, aPoints, result === "b" ? "win" : result === "a" ? "loss" : "tie");
       }
-      return { a, b, aPoints, bPoints, result };
+      return more ? { a, b, aPoints, bPoints, result, level: true } : { a, b, aPoints, bPoints, result };
     });
     weeks.push({ number: k, quiet, games });
   }
@@ -871,8 +875,10 @@ function matchups(series, o) {
       } else if (pts) {
         game.aPoints = pts.get(game.a) || 0;
         game.bPoints = pts.get(game.b) || 0;
-        // A tie, or a night nobody scores, goes to the better seed.
-        w = game.aPoints > game.bPoints ? a : game.bPoints > game.aPoints ? b : Math.min(a, b);
+        // A tie goes by the season's points where the game settles one so, else (and a night nobody scores) to the better seed.
+        const more = game.aPoints === game.bPoints && game.aPoints && parts.tie === "season" ? (records.get(game.a)?.for ?? 0) - (records.get(game.b)?.for ?? 0) : 0;
+        w = game.aPoints > game.bPoints ? a : game.bPoints > game.aPoints ? b : more > 0 ? a : more < 0 ? b : Math.min(a, b);
+        if (more) game.level = true;
       }
       if (Number.isInteger(w) && (pts || a === null || b === null)) game.winner = seeds[w - 1];
       next.push(pts ? (Number.isInteger(w) ? w : null) : undefined);
@@ -939,9 +945,9 @@ function teamStep(run, grown, how) {
   });
 }
 /** Co-op's night: saved (no life lost) when enough of those who answered (`said`) saw it coming (`right`): one of them (saves
- *  'one'), more than half ('most') or every one ('all'). */
+ *  'one'), a third of them ('third': one of three, two of six), more than half ('most') or every one ('all'). */
 function saved(said, right, saves) {
-  return saves === "all" ? said > 0 && right === said : saves === "most" ? right * 2 > said : right > 0;
+  return saves === "all" ? said > 0 && right === said : saves === "most" ? right * 2 > said : saves === "third" ? right > 0 && right * 3 >= said : right > 0;
 }
 /**
  * Co-op walked over its series (C2 part 3: rank.by 'coop', a game of questions'): the couch's lives together (o.lives), nobody

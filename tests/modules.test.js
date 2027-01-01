@@ -95,7 +95,7 @@ test("each lead's chip form and watcher's form", () => {
   const seatsH = seats([["Alex", 3, 3, true, { record: { wins: 3, losses: 2, ties: 0 } }]]);
   assert.equal(M.leadWords({ lead: "head-to-head", seats: seatsH, next: "Riley", live: { you: 12, them: 9 }, tonight: true }).fact, "Up 3 on Riley");
   assert.equal(M.leadWords({ lead: "head-to-head", seats: seatsH, next: "Riley", live: { you: 0, them: 0 }, tonight: true }).fact, "Level with Riley");
-  assert.equal(h2h.watcher, "Jordan leads · 4 wins, 1 loss");
+  assert.equal(h2h.watcher, "Jordan leads · Won 4 · Lost 1");
   const between = M.leadWords({ lead: "head-to-head", seats: seats([["Alex", 3, 3, true, { record: { wins: 3, losses: 2, ties: 0 } }]]), next: "Riley", result: "win" });
   assert.equal(between.line, "3rd · Riley next");
   assert.equal(between.chip, "Won");

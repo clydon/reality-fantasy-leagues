@@ -113,7 +113,8 @@ async function stage({ games = [], now = Date.parse("2026-12-22T20:00:00Z"), wid
       if (u.protocol !== "data:") asked.push({ host: u.host, path: u.pathname + u.search, method: r.method(), at: clock });
     });
     p.on("pageerror", (e) => errors.push(String(e)));
-    p.on("console", (m) => m.type() === "error" && !/Failed to load resource|net::ERR/.test(m.text()) && errors.push(m.text()));
+    // (The shows on the door are asked of www.gameyourshow.com alone: served from here, the page's own rule refuses it.)
+    p.on("console", (m) => m.type() === "error" && !/Failed to load resource|net::ERR|\/api\/party\/shows/.test(m.text()) && errors.push(m.text()));
     await p.addInitScript(() => {
       let seen = "visible";
       Object.defineProperty(document, "visibilityState", { get: () => seen });

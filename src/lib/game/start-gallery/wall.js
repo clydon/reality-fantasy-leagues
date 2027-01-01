@@ -7,18 +7,18 @@ const { KIND_GROUPS, KIND_LINES } = require('./menu.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 /** What people reach for first; the rest follow by group. ("What happens next?" is any show's, and a story's first: STORY_ORDER.) */
-const SEASON_ORDER = ['fantasy', 'outlast', 'draft', 'see', 'pool', 'sheet', 'few', 'bank', 'h2h', 'seasonpred', 'lives', 'bestball', 'coop', 'cap', 'guillotine', 'hat', 'auction', 'bounty', 'teams', 'race', 'confidence', 'majority'];
+const SEASON_ORDER = ['fantasy', 'outlast', 'draft', 'see', 'picks', 'sheet', 'few', 'bank', 'h2h', 'seasonpred', 'lives', 'bestball', 'coop', 'cap', 'guillotine', 'hat', 'auction', 'bounty', 'teams', 'race', 'confidence', 'majority'];
 
 /** One night's: by what you'd say you want to do in it, the quickest first. A kind that's only itself over a few episodes (two misses, a new team halfway, first to 50) isn't here; its own
  *  page still takes it down to one. [how long it takes you before it starts, a line of its own where the season's wouldn't be so] */
 const NIGHT = {
-  quick: { see: ['1 min', 'Five guesses'], out: ['10 sec', 'Pick one'], sheet: ['1 min', 'About tonight'], sip: ['10 sec', 'See it, sip'], own: ['1 min', 'Ask anything'], overunder: ['10 sec', 'Higher or lower?'], pool: ['10 sec', 'Pick 1 who stays'], most: ['10 sec', 'Name one person'], confidence: ['2 min', 'Rank who goes'], pot: ['10 sec', 'Right ones share'], calls: ['1 min', 'Who goes, who’s safe'], beatbot: ['10 sec', 'Outguess it'], solo: ['10 sec', 'Just you'], bingo: ['1 min', 'Tick what happens'] },
+  quick: { see: ['1 min', 'Five guesses'], out: ['10 sec', 'Pick one'], sheet: ['1 min', 'About tonight'], sip: ['10 sec', 'See it, sip'], own: ['1 min', 'Ask anything'], overunder: ['10 sec', 'Higher or lower?'], pool: ['10 sec', 'Pick 1 who stays'], most: ['10 sec', 'Name one person'], confidence: ['1 min', 'Name five'], pot: ['10 sec', 'Right ones share'], calls: ['1 min', 'Who goes, who’s safe'], beatbot: ['10 sec', 'Outguess it'], solo: ['10 sec', 'Just you'], bingo: ['1 min', 'Tick what happens'] },
   team: { draft: ['5 min', '3 people each'], few: ['1 min', 'Fantasy points'], cap: ['3 min', '$100 for a team'], picks: ['10 sec', 'Get their points'], onemoment: ['1 min', 'One thing scores'], bestball: ['1 min', 'Your best 3 count'], objectives: ['1 min', 'Hit the goals'], reverse: ['1 min', 'First out scores'], auction: ['5 min', 'Bid for people'] },
   bets: { bank: ['2 min', 'Bet on guesses'], parlay: ['1 min', 'Both right: ×3'], props: ['2 min', 'A few bets'], double: ['10 sec', 'Risk your points'] },
   twist: { majority: ['1 min', 'Say what they’ll say'], coop: ['1 min', 'You vs the show'], host: ['3 min', 'You ask'], teams: ['5 min', 'Split into sides'], h2hpicks: ['10 sec', 'Pick vs pick'], bounty: ['5 min', 'Vote theirs out'] },
 };
 const NIGHT_GROUPS = [['quick', 'Quick'], ['team', 'Pick people'], ['bets', 'Bets'], ['twist', 'Twists']];
-const NIGHT_ORDER = ['out', 'see', 'draft', 'few', 'sheet', 'sip', 'bank', 'majority', 'own', 'coop', 'overunder', 'cap', 'host', 'parlay'];
+const NIGHT_ORDER = ['see', 'draft', 'few', 'picks', 'sheet', 'sip', 'bank', 'majority', 'own', 'coop', 'overunder', 'cap', 'host', 'parlay'];
 /** Room for a word or two more than under a small picture (menu.js KIND_LINES). */
 const LINES = { calls: 'Who goes, who’s safe', split: 'How the jury votes', majority: 'Say what they’ll say', bank: 'Bet on anything', few: 'Fantasy points', own: 'Ask anything' };
 /** A story's: what somebody can say of an episode nobody's written up yet, then whatever goes by the things somebody's added to count on it. (Trivia is on Tonight for every other show; here it's a game too, with so
@@ -34,7 +34,7 @@ const NOBODY_GOES = { calls: 'Two guesses' };
 function oftenOf(effort, each) {
   const e = String(effort || '');
   if (/^nothing/i.test(e)) return 'Just watch';
-  if (/just watch|^once|^take squares|^1 guess, /i.test(e)) return 'Once';
+  if (/just watch|^once|^pick once|^take squares|^1 guess, /i.test(e)) return 'Once';
   return each;
 }
 /** The game's own number, where its cover has one. */
@@ -59,27 +59,30 @@ const grouped = (groups, kinds) => ({ groups: groups.map(([id, name]) => ({ id, 
 
 /**
  * A show's wall. `state(id)`: its verdict here for this long ({ state, need, bots }, start-gallery's galleryFor). `one`: just one episode. `each`: how a season's comes round.
- * On a show nobody's voted out of, a kind that's about who goes home stands after everything that does something there (its verdict's `still`). `story`: it's a story.
+ * A kind it doesn't lead with (its verdict's `gone`) is in `typed` instead, to be found by typing; one for the watch along's there alone (`along`: this is the watch along's). `story`: it's a story.
  * `own`: your own question can be asked here. `sip`: there's a night of it to watch along. `playing`: the kinds the couch has going here already. `goes`: somebody's voted out on it.
  */
-function showWall({ bases, state, one = false, each = 'Weekly', own = false, playing = new Set(), goes = true, sip = false, story = false }) {
+function showWall({ bases, state, one = false, each = 'Weekly', own = false, playing = new Set(), goes = true, sip = false, story = false, along = false }) {
   const byId = new Map(bases.map((b) => [b.id, b]));
   const quiz = one ? 'quick' : 'each';
   const groups = (one ? Object.entries(NIGHT).map(([g, of]) => [g, Object.keys(of)]) : KIND_GROUPS.map((g) => [g.id, g.kinds])).map(([g, of]) => [g, story && g === quiz ? [...of, 'trivia'] : of]);
+  const typed = [];
   const kinds = groups.flatMap(([group, ids]) =>
     ids.flatMap((id) => {
       const [b, v] = [byId.get(id), state(id)];
       if (!b || !v || !['plays', 'small'].includes(v.state)) return [];
       const night = one ? (NIGHT[group][id] ?? ['1 min', TRIVIA]) : null;
-      return [{ id, group, name: set(b.name), line: (!goes && NOBODY_GOES[id]) || (night ? night[1] : set(LINES[id] || KIND_LINES[id] || (id === 'trivia' ? TRIVIA : b.plain))), often: night ? night[0] : oftenOf(b.effort, each), need: v.state === 'small' ? v.need : null, bots: (v.state === 'small' && v.bots) || 0, n: numberOf(b) }];
+      const k = { id, group, name: set(b.name), line: (!goes && NOBODY_GOES[id]) || (night ? night[1] : set(LINES[id] || KIND_LINES[id] || (id === 'trivia' ? TRIVIA : b.plain))), often: night ? night[0] : oftenOf(b.effort, each), need: v.state === 'small' ? v.need : null, bots: (v.state === 'small' && v.bots) || 0, n: numberOf(b) };
+      if (!v.gone || (along && v.gone === 'along')) return [k];
+      if (v.gone === 'typed') typed.push({ ...k, typed: true });
+      return [];
     })
   );
   if (sip && (one || story)) kinds.push({ ...SIP, group: quiz, ...(one ? {} : { often: 'Any night' }) });
   if (own) kinds.push({ id: 'own', group: one ? 'quick' : 'each', name: 'Your own', line: LINES.own, often: one ? '1 min' : each, need: null, bots: 0, n: null });
   const order = one ? NIGHT_ORDER : SEASON_ORDER;
   const all = led(inOrder(kinds, story ? [...STORY_ORDER, ...order.filter((id) => !STORY_ORDER.includes(id))] : order), playing);
-  const still = (k) => !!(state(k.id) || {}).still;
-  return grouped(one ? NIGHT_GROUPS : KIND_GROUPS.map((g) => [g.id, g.name]), [...all.filter((k) => !still(k)), ...all.filter(still)]);
+  return { ...grouped(one ? NIGHT_GROUPS : KIND_GROUPS.map((g) => [g.id, g.name]), all), typed };
 }
 
 // ---------- a sport's ----------
@@ -131,7 +134,7 @@ const KIND_ORDER = [...new Set([...SEASON_ORDER, ...KIND_GROUPS.flatMap((g) => g
 
 const plain = (s) => String(s || '').toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9$×]+/g, ' ').trim();
 /**
- * What's typed at the foot, found on the wall: by a kind's name first, then what it's called elsewhere, then what you do in it. Every word has to be there, a word being typed by its start.
+ * What's typed at the foot, found on the wall, then among what the wall doesn't lead with (`typed`): by a kind's name first, then what it's called elsewhere, then what you do in it. Every word has to be there, a word being typed by its start.
  */
 function findKinds(q, kinds, bases) {
   const words = plain(q).split(' ').filter((w) => w && !['a', 'an', 'the', 'game', 'games', 'of', 'and'].includes(w));
@@ -150,7 +153,7 @@ function findKinds(q, kinds, bases) {
     }
     out.push([k, score, i]);
   });
-  return out.sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(([k]) => k);
+  return out.sort((a, b) => !!a[0].typed - !!b[0].typed || b[1] - a[1] || a[2] - b[2]).map(([k]) => k);
 }
 
 module.exports = { KIND_ORDER, NIGHT, SEASON_ORDER, SPORT_LINES, SPORT_ORDER, showWall, sportWall, findKinds, oftenOf };

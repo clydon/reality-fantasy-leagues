@@ -63,7 +63,7 @@ export function openToAll(on: On, spec: Spec, base: Base): Spec | null {
 export function settingOf(on: On, base: Base, x: { spec?: Spec | null; span?: Span | null; door?: Door; from?: Setting["from"]; name?: string; bots?: Bots; moment?: string | null } = {}): Setting | null {
   const { gm, input, sport, o } = on;
   const pg = x.bots ? { ...input.pg, bots: x.bots.n } : input.pg;
-  const on1 = (span: Span) => (x.spec ? withSpan(x.spec, span) : gm.baseSpec(base, span, input.pg, x.moment ?? undefined));
+  const on1 = (span: Span) => (x.spec ? withSpan(x.spec, span) : gm.baseSpec(base, span, pg, x.moment ?? undefined));
   const plays = (span: Span | null, page = pg) => {
     const s = span && on1(span);
     return s && gm.check(scoped(s, whoseOf(o, span)), page).ok ? span : null;
@@ -134,7 +134,7 @@ export function shortOf(on: On, x: Setting): { title: string; line: string; shar
   return {
     title: "Not enough players",
     line: `${small.seats} of you × ${small.each}, and ${whosePossessive(whose!)} ${small.pool}`,
-    share: { ...x, g: { ...x.g, spec: { ...spec, get: { ...get, own: "shared", order: "blind" } } as Spec } },
+    share: { ...x, g: { ...x.g, spec: on.gm.shareOut({ ...spec, get } as Spec) } },
   };
 }
 /** Somebody behind, who'd miss a move the way it's played now: who, and whether it can wait for them. */

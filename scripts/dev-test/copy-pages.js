@@ -4,7 +4,7 @@
 //
 //   node scripts/dev-test/copy-pages.js --db=restore_<name> --port=<port> --shots=<dir> --who=1 [--width=412] [--height=760] <name>=<path>[>>tap>>tap...] ...
 //     e.g. "shelf=/home?page=trophies" "head=/home?page=rankings>>[data-rank-tab=h2h]" "season=/show/{survivor 51}/games?page=archive"
-//     {a show's name and season} is that season's id; a tap is a selector, or text=...
+//     {a show's name and season} is that season's id; a tap is a selector, or text=...; start is a show's Games tab to its Start a game, whichever way that page has
 //
 // A restore_ database on this machine only; a session for them that's taken out again; it moves nobody's mark.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
@@ -69,7 +69,8 @@ const TOP = `([...document.querySelectorAll('[role="dialog"]')].filter((d) => d.
           };
           await settle();
           for (const t of taps) {
-            await p.locator(t).first().click();
+            if (t === "start") await require("./show-tab").start(p, { timeout: 60000 });
+            else await p.locator(t).first().click();
             await settle();
           }
           const file = path.join(OUT, `p${n}-${name}`);

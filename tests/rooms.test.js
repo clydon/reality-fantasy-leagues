@@ -5,7 +5,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { Room } = jiti("../rooms/src/room.ts");
+const { Room, MOST: ROOM } = jiti("../rooms/src/room.ts");
 const { heightOf } = jiti("../rooms/src/piles.ts");
 const { isPaletteColour } = jiti("../src/lib/people.ts");
 const { nameOf, textOf, codeOk, codeFrom, alike, works } = jiti("../rooms/src/filter.ts");
@@ -387,7 +387,7 @@ test("dead-zone, down the old line: the answer that was waiting in it is believe
   assert.equal(said(1, dee)?.answer, "yes");
 });
 test("dead-zone: tapped in time and held up by no signal, it counts for five minutes; a phone that was connected is still late", () => {
-  const MOST = 12;
+  const MOST = ROOM.late;
   const r = room();
   const [mo, dee, kit] = ["Mo", "Dee", "Kit"].map((n) => r.phone(n));
   r.start();

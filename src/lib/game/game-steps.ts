@@ -36,13 +36,18 @@ function first(s: Spec, part: string): string {
       const often = asks.every((q) => (q.asked ?? "once") === "once") ? "" : each;
       if (summed(s)) return `Pick any ${summed(s)!.pick ?? 1}`;
       if (asks[0].answer === "bracket") return "Fill in a bracket";
+      const named = Number((asks[0] as { pick?: number }).pick ?? 1);
+      if (asks.length === 1 && asks[0].answer === "confidence" && named <= 10) return `Rank ${named}${often}`;
       if (asks.length === 1 && RANKED[asks[0].answer ?? ""]) return `${RANKED[asks[0].answer!]}${often}`;
+      if (asks.length === 1 && asks[0].answer === "person" && named > 1) return `Name ${named}${often}`;
       // (An episode's five are one question of the game's, and five to whoever answers them: docs/PLAN-story-games.md.)
       const n = asks.reduce((x, q) => x + (q.answer === "see" ? 5 : 1), 0);
       return `${n === 1 ? "One guess" : `${n} guesses`}${often}`;
     }
   }
 }
+/** Somebody new for one who goes, as they go: not once, at a stage further on (Outlast's). */
+const replaces = (s: Spec) => ((w) => !!w && !w.from && (w.replace === "always" || w.replace === "whenShort"))(s.extras?.waivers as { replace?: string; from?: unknown } | null | undefined);
 function then(s: Spec, sport: string | null): string {
   const st = s.score ?? {};
   const n = Number(s.get?.each ?? 1);
@@ -53,6 +58,9 @@ function then(s: Spec, sport: string | null): string {
   if (st.roles) return `Find the ${String(st.roles.name ?? "traitor").trim().toLowerCase().split(" ").pop() || "traitor"}`;
   if (st.lives) return "Miss, lose a life";
   if (st.by === "survive") return st.means === "scores" ? "They have to score" : "They have to last";
+  // (A team that's all in play, where one who goes is replaced: it's what you do after the draft. Where some of them sit, who plays is said first.)
+  if (!sport && !one(s) && kindOf(s) === "draft" && replaces(s)) return "Lose one, pick another";
+  if (kindOf(s) === "pick" && (s.get as { repeat?: string }).repeat && (s.get as { repeat?: string }).repeat !== "any" && !one(s)) return "Nobody twice";
   if (st.by === "place") return st.reverse ? "They go early" : "They stay in";
   if (Array.isArray(st.categories)) return "They fill the stats";
   if (st.by === "stats") return countsOf(sport, st.points)?.name ?? "Fantasy points";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { restingOf } from "@/lib/game/captain";
+import { restingOf, timesSay } from "@/lib/game/captain";
 import { epName } from "@/lib/game/show-words";
 import { moves as write, useAfterSave, type GameView } from "../data";
 import type { ShowData } from "../screens/show-space";
@@ -15,8 +15,7 @@ import { toast } from "./toast";
 // A team's captain, drawn and said one way wherever a team, a lineup or its points show (BACKLOG 1186): a ×2 in the corner of one face, and the word Captain beside the name. And how it's
 // changed: a tap on another of your faces. Never a white block, never over a face or a name. (The rule: src/lib/game/captain.ts.)
 
-/** How many times over, as a person reads it: 2, 1½. */
-export const timesSay = (x: number): string => (Number.isInteger(x) ? String(x) : Number.isInteger(x * 2) ? `${Math.floor(x) || ""}½` : String(x));
+export { timesSay };
 /** What it does, in words. */
 export const scoresSay = (x: number): string => (x === 2 ? "scores double" : x === 3 ? "scores triple" : `scores ${timesSay(x)} times`);
 

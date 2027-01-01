@@ -106,7 +106,7 @@ function pageOf(page) {
   const starts = new Map(((pack && pack.phases) || []).filter(isObj).map((x) => [x.id, x.starts]));
   const phases = (Array.isArray(ctx.phases) ? ctx.phases : []).filter((x) => isObj(x) && x.id);
   // A phase a game can start at or end before: not the first, and not started by the episode the game starts with.
-  const later = phases.slice(1).filter((x) => !(isInt(starts.get(x.id), 1) && starts.get(x.id) <= from)).map((x) => ({ id: x.id, name: x.name || x.id }));
+  const later = phases.slice(1).filter((x) => !(isInt(starts.get(x.id), 1) && starts.get(x.id) <= from)).map((x) => ({ id: x.id, name: x.name || x.id, ...(x.merge ? { merge: true } : {}) }));
   const all = (Array.isArray(ctx.moments) ? ctx.moments : []).filter((m) => isObj(m) && m.id && !m.off);
   const moments = all.filter((m) => !m.auto && m.answeredBy !== 'league');
   // The couch's word (research doesn't answer it): a game scored by the rulebook's points scores it 0, by our check's rule.
@@ -268,7 +268,7 @@ const WINS = [
     apply: (s, d, pg) => {
       const len = lengthOf(s, pg);
       const playoffs = len && len >= 6 && (!pg.couch || pg.couch >= 4) && d.chance(0.5) ? { teams: pg.couch && pg.couch < 6 ? 2 : 4 } : null;
-      return { ...s, rank: { by: 'matchups', ...(playoffs ? { playoffs } : {}) } };
+      return { ...s, rank: { by: 'matchups', tie: schema.NEW_TIE, ...(playoffs ? { playoffs } : {}) } };
     },
     seen: (s) => isObj(s.rank) && s.rank.by === 'matchups',
   },

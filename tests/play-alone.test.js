@@ -169,6 +169,19 @@ test("a game played back: the app's questions at the app's plays, settled as the
   assert.equal(new Set(table.map((r) => r.who)).size, COMPUTERS.length + 1);
 });
 
+test("played back, a kickoff that's run all the way back: nobody's asked who scores first, having just watched them", () => {
+  const [kick, ...rest] = facts.plays;
+  const asked = (plays) => {
+    const g = begin("back", 0, { ...facts, plays });
+    for (let now = 200; now < 60_000 && !g.up; now += 200) g.tick(now);
+    return g.current?.q.text;
+  };
+  assert.equal(asked(facts.plays), "Who scores first?");
+  const six = (p) => ({ ...p, score: { ...p.score, [facts.sides[0].id]: 6 + (p.score[facts.sides[0].id] ?? 0) } });
+  const then = asked([{ ...six(kick), kind: "touchdown" }, ...rest.map(six)]);
+  assert.ok(then && then !== "Who scores first?", then);
+});
+
 test("it waits while you look away, and a reload is where you were", () => {
   const g = begin("back", 0);
   let was = 0;

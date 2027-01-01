@@ -29,6 +29,7 @@ import { Segmented } from "../settings/controls";
 import { signed } from "./lineup-sheet";
 import { hurtWord } from "@/lib/sports/lineup-words";
 import { castName, faceIn, first, openMoves } from "./moves";
+import { SportHead, sportMatch, SportRest, sportRest, SportTop } from "./matchup/sport";
 import { Face } from "./parts";
 import { liveWords, oneGame, recordWords, scoreWords, type WeekCard, type WeekSide, weekShowOf } from "./this-week";
 import { num, recordWords as recordSaid } from "@/lib/game/glance";
@@ -241,7 +242,7 @@ export function lineupChangeable(l: GameView["lineup"] | null | undefined): bool
 const proj1 = (n: number) => n.toFixed(1).replace("-", "−");
 
 /** A side's projected total for the week the projections are for (each starter's at this game's table), or null. */
-function projTotal(g: GameView, ids: string[] | "hidden" | null, n: number | null): number | null {
+export function projTotal(g: GameView, ids: string[] | "hidden" | null, n: number | null): number | null {
   if (!Array.isArray(ids) || !ids.length || n === null || g.projFor !== n) return null;
   // A starter with no game this week projects nothing (the part 8 check: a bye's projection counted in the side's total).
   const bye = (id: string) => g.weekLive?.players[id]?.state === "bye" || !!g.lineup?.games?.[id]?.bye;
@@ -337,6 +338,9 @@ export function WeekBlock({ g, w, colour, note, move, reveal, revealHere = false
   const sportTag = anyLive ? "Live" : nextKick !== null && (played || begunHeld) ? `Next game ${airTime(nextKick)}` : null;
   const [tag, ...rest0] = w.label.split(" · ");
   const rest = behind && played ? [behind] : sportTag ? [sportTag] : rest0;
+  // By points, the two of them stand as they do on a show (by categories, each side is a count of them), the week's own points once it's being played.
+  const duel = w.kind === "matchup" && league && !g.categories && w.episode !== null ? sportMatch(g, w.you.playerId, w.episode) : null;
+  const seeds = w.them && w.you.seed !== null && w.them.seed !== null ? `Seed ${w.you.seed} against seed ${w.them.seed}` : null;
   const label = w.them ? `Open the matchup: you, ${w.you.record ?? ""}, against ${w.them.name}, ${w.them.record ?? ""}` : "Open your week";
   return (
     <section className="relative px-4 pb-1" data-week-card data-week-tone={w.tone} data-week-kind={w.kind}>
@@ -360,6 +364,10 @@ export function WeekBlock({ g, w, colour, note, move, reveal, revealHere = false
             <b className="type-caption block text-[30px] italic leading-[.95]">{champion.name === "You" ? "You won it" : `${champion.name} won it`}</b>
             <span className="type-num mt-1 block text-num-row text-muted-foreground">{champion.record}</span>
           </span>
+        </button>
+      ) : duel ? (
+        <button type="button" data-open-matchup onClick={() => onMatchup(w.episode)} aria-label={label} className="nd-press mt-2.5 block w-full text-left">
+          <SportTop g={g} m={duel} words={words} seeds={seeds} />
         </button>
       ) : w.kind === "matchup" ? (
         <button type="button" data-open-matchup onClick={() => onMatchup(w.episode)} aria-label={label} className="nd-press mx-auto mt-3 grid w-full max-w-[340px] grid-cols-[1fr_auto_1fr] items-start gap-1">
@@ -465,7 +473,7 @@ export function WeekBlock({ g, w, colour, note, move, reveal, revealHere = false
           </span>
         </button>
       )}
-      {!paired && !small && w.kind === "matchup" && w.mine && w.mine.length > 0 && (
+      {!paired && (!small || duel) && w.kind === "matchup" && w.mine && w.mine.length > 0 && (
         // A sport's lineup: yours by position, theirs under it the same way once the game shows it (lane 6 part 3, the main session:
         // every fantasy app shows your opponent's lineup all week), each row under its owner's name; else theirs in one line.
         <div className="mt-3" data-week-rows>
@@ -486,9 +494,9 @@ export function WeekBlock({ g, w, colour, note, move, reveal, revealHere = false
       )}
       {w.state && (
         <p className={`mt-3 type-body text-foreground/90 ${weekShow ? "flex items-center justify-between gap-3" : ""}`} data-week-state>
-          {!small && w.them ? w.state.replace(/ · [^·]*'s (shows when it locks|starters show as each game starts)$/, "") : w.state}
+          {(!small || duel) && w.them ? w.state.replace(/ · [^·]*'s (shows when it locks|starters show as each game starts)$/, "") : w.state}
           {/* Lane 6 part 6: set, the week ahead as projected ("You're set · projected to win by 14.2"). */}
-          {projOn && !w.score && pYou !== null && pThem !== null && /^You're set\b/.test(w.state) && (pYou === pThem ? " · projected even" : ` · projected to ${pYou > pThem ? "win" : "lose"} by ${proj1(Math.abs(pYou - pThem))}`)}
+          {projOn && !duel && !w.score && pYou !== null && pThem !== null && /^You're set\b/.test(w.state) && (pYou === pThem ? " · projected even" : ` · projected to ${pYou > pThem ? "win" : "lose"} by ${proj1(Math.abs(pYou - pThem))}`)}
           {/* Lane 6 part 8: a week under way but held for you: its one Show (asked first: it counts the week as watched for you). */}
           {weekShow && begunHeld && league && <ShowButton ids={begunHeld.events} later={begunHeld.later} week={epName(words, begunHeld.episode, "short")} what={heldNames.length === 1 ? `Show ${heldNames[0]}` : heldNames.length ? `Show ${heldNames.length} hidden` : null} league={league} data={{ "data-week-show": String(begunHeld.episode) }} />}
         </p>
@@ -868,8 +876,10 @@ function sideLines(g: GameView, who: TableRow | null, w: TableRow["weeks"][numbe
  *  starters on one signed points scale, then its bench (or, before the lock, the other side's whole team, by position); once
  *  played, each side's best lineup from the same people, named as the swap that would have made it (shows only: a sport's slots
  *  by position would make it wrong). Your side, before the lock, opens your lineup. */
-export function MatchupBody({ g, pid, n, words, sport, league = null, onFace, onCompare, onPerson }: { g: GameView; pid: string; n: number; words: ShowData["words"]; sport?: boolean; league?: string | null; onFace: (id: string, holder?: string) => void; onCompare: (a: string, b: string) => void; onPerson?: (playerId: string) => void }) {
+export function MatchupBody({ g, pid, n, words, sport, league = null, onFace, onCompare, onPerson, onGame }: { /** Somebody else's matchup that week. */ onGame?: (id: string, n: number) => void; g: GameView; pid: string; n: number; words: ShowData["words"]; sport?: boolean; league?: string | null; onFace: (id: string, holder?: string) => void; onCompare: (a: string, b: string) => void; onPerson?: (playerId: string) => void }) {
   const m = matchupOf(g, pid, n);
+  // By points, the two of them stand as they do on a show; by categories the week is its strip's.
+  const duel = sport && !g.categories ? sportMatch(g, pid, n) : null;
   // Lane 6 part 6 (BACKLOG 472, the user: "scroll thru projected individual stats, then toggle actual"): this week's projections,
   // Actual by default once it's played; no switch before (Actual would be all dashes) or in a week held for you.
   const projHere = g.projFor === n && g.cast.some((c) => c.projected != null);
@@ -971,11 +981,13 @@ export function MatchupBody({ g, pid, n, words, sport, league = null, onFace, on
   const lensWord = sport ? (projHere && !counted ? "projected" : null) : "season points";
   return (
     <div className="pb-3" data-matchup-sheet={`${pid}:${n}`}>
+      {duel ? <SportHead g={g} m={duel} words={words} onPerson={onPerson} /> : (
       <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-2" data-matchup-head>
         {head(m.a, m.sq?.result?.us ?? A.total, projSide(A))}
         <span className="mt-3 flex justify-center">{res ? <ResultSquare r={res.r === "W" ? "win" : res.r === "L" ? "loss" : "tie"} /> : live && Object.values(live.players).some((x) => x.state === "live") ? <i aria-label="Live" data-matchup-live className="mt-1.5 size-1.5 rounded-full bg-live" /> : <span className="type-caption text-row tracking-[0.06em] text-muted-foreground">and</span>}</span>
         {head(m.b, m.sq?.result?.them ?? B.total, projSide(B))}
       </div>
+      )}
       {(!begun || !(pairs && jumpIds.length > 0)) && change}
       {/* Under way: who's on now (a tap finds his pair), and the lineup's door beside it while a game of yours is still open (the
           part 9 check: under the pairs it sat 2400 px down on a Sunday with Jacobs to come). */}
@@ -1077,6 +1089,7 @@ export function MatchupBody({ g, pid, n, words, sport, league = null, onFace, on
           (in the totals)
         </p>
       ) : null}
+      {duel && onGame && <SportRest list={sportRest(g, pid, n)} words={words} onGame={onGame} />}
     </div>
   );
 }
@@ -1157,7 +1170,7 @@ function Column({ g, who, total, lines: given, max, neg, played, dim, noBars, la
 
 /** The league's other games this week (head to head): the two faces and records, then whether each is set, locked, or the
  *  score; each opens that matchup. Yours isn't repeated (it's the card above). */
-export function WeekGames({ g, words, onOpen, behind = false }: { g: GameView; words: ShowData["words"]; onOpen: (playerId: string, episode: number) => void; behind?: boolean }) {
+export function WeekGames({ g, words, onOpen, behind = false, sport = false }: { /** A sport's, by points: the same rows as in its week's matchup. */ sport?: boolean; g: GameView; words: ShowData["words"]; onOpen: (playerId: string, episode: number) => void; behind?: boolean }) {
   const wk = g.games;
   if (!wk) return null;
   const others = wk.games.filter((x) => x.a !== g.playerId && x.b !== g.playerId);
@@ -1191,6 +1204,7 @@ export function WeekGames({ g, words, onOpen, behind = false }: { g: GameView; w
     if (!out.length) return x.b ? "Both set" : "Set";
     return `${out.map((r) => first(r.name)).join(" and ")} not set`;
   };
+  if (sport && !g.categories) return <div className="mx-4" data-week-games><SportRest list={sportRest(g, g.playerId, wk.episode)} words={words} onGame={onOpen} title={final ? "The championship" : undefined} sheet={false} /></div>;
   return (
     <section className="mx-4 mt-5" data-week-games>
       <div className="mb-1 flex items-baseline justify-between gap-3">

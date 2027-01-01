@@ -1091,7 +1091,7 @@ function knockoutPhrases(s, w) {
 }
 /** A11 part 3: who has to get a question right for a co-op night to cost nothing, in words: "none of you gets it right" is what
  *  costs one with saves 'one'. `it`: the question, or "it". */
-const coopMiss = (saves, it) => ({ one: `none of you gets ${it} right`, most: `half or more of you get ${it} wrong`, all: `any of you gets ${it} wrong` })[saves];
+const coopMiss = (saves, it) => ({ one: `none of you gets ${it} right`, third: `fewer than a third of you get ${it} right`, most: `half or more of you get ${it} wrong`, all: `any of you gets ${it} wrong` })[saves];
 /** The sentence's words for co-op (A11 part 3): "Together you have five lives: each time none of you gets it right, you lose one.
  *  Keep one to the end and you all win." */
 function coopPhrases(s, a) {
@@ -1106,7 +1106,7 @@ function coopPhrases(s, a) {
 function coopRules(s, a, w) {
   const asks = livesAsks(s, a);
   const which = asks ? ` (${listOf(asks)})` : '';
-  const saves = { one: 'one of you gets it right', most: 'more than half of you who answered get it right', all: 'everyone who answered gets it right' }[a.coop.saves];
+  const saves = { one: 'one of you gets it right', third: 'at least a third of you who answered get it right (one of three, two of six)', most: 'more than half of you who answered get it right', all: 'everyone who answered gets it right' }[a.coop.saves];
   return [
     `You play together, against the show: ${say(a.lives)} ${a.lives === 1 ? 'life' : 'lives'} for all of you, not each. A question asked each ${w.part}${which} costs one once it's settled, unless ${saves}.`,
     `Not answering doesn't count against you, but ${article(w.part)} ${w.part} nobody answers costs one.`,
@@ -1380,12 +1380,13 @@ function matchupRules(s, w) {
   const asks = questionsGame(s);
   // A11 part 5: between teams of players, the teams play each other (their points the teams', teamRules).
   const teams = !!teamParts(s);
+  const level = (what) => (h.tie === 'season' ? `goes to whoever has more ${what} this season (still level on those, it's a tie, half a win each)` : 'is a tie (half a win)');
   const out = [teams
-    ? `Each ${w.part} your team plays another head to head, every team in turn: more points that ${w.part} wins it, and the same points is a tie (half a win).`
+    ? `Each ${w.part} your team plays another head to head, every team in turn: more points that ${w.part} wins it, and the same points ${level('points')}.`
     : asks && s.ask.every((q) => q && q.points === 1) && !bankOf(s)
       // Lane 6 part 52: picks each worth a point (the Head-to-head pick'em, state-logic.js MatchupLogic.byRight) are counted, never "points".
-      ? `Each ${w.part} you play one of the others head to head, everyone in turn: more picks right that ${w.part} wins it, and the same number is a tie (half a win).`
-      : `Each ${w.part} you play one of the others head to head, everyone in turn: more points that ${w.part} wins it, and the same points is a tie (half a win).`];
+      ? `Each ${w.part} you play one of the others head to head, everyone in turn: more picks right that ${w.part} wins it, and the same number ${level('picks right')}.`
+      : `Each ${w.part} you play one of the others head to head, everyone in turn: more points that ${w.part} wins it, and the same points ${level('points')}.`];
   if (asks) {
     // Only what this game asks: a question over more than one episode (a run, a phase), or about the whole game.
     const longer = s.ask.some((q) => q.asked !== 'once' && !livesQuestion(q));
@@ -1400,7 +1401,7 @@ function matchupRules(s, w) {
   out.push('The standings: the most wins (a tie is half), then the most points.');
   if (h.playoffs) {
     const p = h.playoffs;
-    out.push(playoffRule(p, w, teams, 'whoever wins goes through; a tie goes to the better seed'));
+    out.push(playoffRule(p, w, teams, h.tie === 'season' ? 'whoever wins goes through; a tie goes to whoever has more points this season, then the better seed' : 'whoever wins goes through; a tie goes to the better seed'));
     out.push(finalRule(p));
   } else {
     out.push('Most wins at the end wins.');
@@ -1850,7 +1851,7 @@ function rulesOf(s, w) {
     rules.push(`Most right calls ${byEnd(s, w)} wins.`);
   } else if (by === 'card') {
     at('each');
-    rules.push('No draft, no team. Every show you get a new bingo card: eight things that might happen, the middle one free.');
+    rules.push('No draft, no team. Every show you get a new bingo card: nine things that might happen.');
     rules.push('Tick a square when it happens. Three in a row, down or across makes a line.');
     rules.push('A square counts once the couch agrees it happened: two of you ticking it, or saying so, settles it.');
     at('win');
