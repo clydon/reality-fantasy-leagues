@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiRoute } from "@/lib/server/api-route";
 import { requireAuth } from "@/lib/server/auth-helpers";
+import { saysIn } from "@/lib/server/whose-copy";
 import { gifsFor } from "@/lib/server/gifs";
 import { sayAt, watchRead } from "@/lib/server/watch-along";
 
@@ -22,7 +23,7 @@ export const GET = apiRoute(async (req, { params }: Params) => {
   const { seasonId, n } = await params;
   const user = await requireAuth(req);
   const q = new URL(req.url).searchParams;
-  return NextResponse.json(await watchRead(user, seasonId, q.get("couch"), n, { at: q.get("at"), since: q.get("since"), heard: q.get("heard"), open: q.get("open") === "1", beat: q.get("beat") === "1", together: q.get("together"), sv: q.get("sv"), rv: q.get("rv"), games: q.get("games") }, !!gifsFor(req)));
+  return NextResponse.json(await watchRead(user, seasonId, q.get("couch"), n, { at: q.get("at"), since: q.get("since"), heard: q.get("heard"), open: q.get("open") === "1", beat: q.get("beat") === "1", together: q.get("together"), sv: q.get("sv"), rv: q.get("rv"), games: q.get("games"), ...saysIn(q) }, !!gifsFor(req)));
 });
 
 export const POST = apiRoute(async (req, { params }: Params) => {

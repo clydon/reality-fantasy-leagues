@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiRoute } from "@/lib/server/api-route";
 import { requireAuth } from "@/lib/server/auth-helpers";
+import { saysIn } from "@/lib/server/whose-copy";
 import { actOnCall, undoCall } from "@/lib/server/show-calls";
 
 // One show call (src/lib/server/show-calls.ts), on a couch (`?couch=`):
@@ -22,5 +23,5 @@ export const DELETE = apiRoute(async (req, { params }: Params) => {
   const { seasonId, n, callId } = await params;
   const user = await requireAuth(req);
   const q = new URL(req.url).searchParams;
-  return NextResponse.json(await undoCall(user, seasonId, q.get("couch"), n, callId, { at: q.get("at") }));
+  return NextResponse.json(await undoCall(user, seasonId, q.get("couch"), n, callId, { at: q.get("at"), ...saysIn(q) }));
 });

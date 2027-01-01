@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiRoute } from "@/lib/server/api-route";
 import { requireAuth } from "@/lib/server/auth-helpers";
+import { saysIn } from "@/lib/server/whose-copy";
 import { addLiveResult } from "@/lib/server/live-results-write";
 import { stageRead } from "@/lib/server/score-stage";
 
@@ -26,5 +27,5 @@ export const GET = apiRoute(async (req, { params }: Params) => {
   const { seasonId, n } = await params;
   const user = await requireAuth(req);
   const q = new URL(req.url).searchParams;
-  return NextResponse.json(await stageRead(user, seasonId, q.get("couch"), n, { entry: q.get("entry"), at: q.get("at") }));
+  return NextResponse.json(await stageRead(user, seasonId, q.get("couch"), n, { entry: q.get("entry"), at: q.get("at"), ...saysIn(q) }));
 });
