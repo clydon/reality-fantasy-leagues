@@ -29,7 +29,7 @@ export function FilmFriend({ f }: { f: Friend }) {
       <Top back={homeName} onBack={() => up("your-ballot")} />
       <div className="flex items-center gap-4 px-4 pb-4 pt-1">
         <span className="flex flex-none">{me && <Face f={me} size={64} />}<Face f={f} size={64} style={{ marginLeft: me ? -10 : 0 }} /></span>
-        <span className="min-w-0 flex-1"><h1 className="type-title"><FitLine two="first" leading={0.9} sizes={[38, 34, 30, 26]}>{me ? `You and ${f.name}` : f.name}</FitLine></h1><span className="type-row mt-1.5 block text-[#c9d1e0]">{!me ? `Up for ${f.picked} of the ${b.awards.length} awards` : !met.length ? "Never up for the same award" : given ? `Against each other: ${won("yours")} to ${won("his")}` : `Up against each other ${met.length === 1 ? "once" : `${met.length} times`}`}</span></span>
+        <span className="min-w-0 flex-1"><h1 className="type-title"><FitLine two="first" leading={0.9} sizes={[38, 34, 30, 26]}>{me ? `You and ${f.name}` : f.name}</FitLine></h1><span className="type-row mt-1.5 block text-balance text-[#c9d1e0]">{!me ? `Up for ${f.picked} of the ${b.awards.length} awards` : !met.length ? "Never up for the same award" : given ? `Against each other: ${won("yours")} to ${won("his")}` : `Up against each other ${met.length === 1 ? "once" : `${met.length} times`}`}</span></span>
       </div>
       {f.phone && <p className="type-small px-4 pb-3 text-[#c9d1e0]">{f.yours ? `${f.name} is here on your phone.` : `On ${possessive(f.phone)} phone.`}</p>}
       {f.yours && !begun && <div className="px-4 pb-4"><Btn wide data-take-off action={async () => { await here.drop(f.id); up("your-ballot"); }}>Take {f.name} off</Btn></div>}

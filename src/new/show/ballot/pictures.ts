@@ -46,11 +46,20 @@ const tintFrom = (url: string) => read(url, 16, 24, (d) => {
   const light = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255, k = light > 0.17 ? 0.17 / light : Math.min(1.5, 0.11 / Math.max(light, 0.02));
   learn(url, { tint: `rgb(${[r, g, b].map((v) => Math.round(Math.min(255, v * k))).join(" ")})` });
 });
-/** Lettering made for a white poster can't be read on a dark page. */
+/** Lettering made for a white poster can't be read on a dark page; nor can one all in a gray or a dull blue, made for a pale sky. A red or an orange can, and two colors together are left as they are. */
 const markFrom = (url: string) => read(url, 48, 24, (d, i) => {
-  let sum = 0, t = 0;
-  for (let p = 0; p < d.length; p += 4) { const a = d[p + 3] / 255; sum += a * (0.2126 * d[p] + 0.7152 * d[p + 1] + 0.0722 * d[p + 2]); t += a; }
-  learn(url, { dark: t > 0 && sum / t < 62, shape: i.naturalWidth / Math.max(1, i.naturalHeight) });
+  const c = [0, 0, 0], lights: number[] = [];
+  let t = 0;
+  for (let p = 0; p < d.length; p += 4) {
+    const a = d[p + 3] / 255, l = 0.2126 * d[p] + 0.7152 * d[p + 1] + 0.0722 * d[p + 2];
+    c.forEach((_, k) => (c[k] += a * d[p + k]));
+    t += a;
+    if (a > 0.9) lights.push(l);
+  }
+  lights.sort((x, y) => x - y);
+  const light = (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / (t || 1), even = lights.length > 9 && lights[Math.floor(lights.length * 0.95)] - lights[Math.floor(lights.length * 0.05)] < 40;
+  const dull = even && (Math.max(...c) - Math.min(...c)) / t < 80;
+  learn(url, { dark: t > 0 && light < (dull ? 120 : 62), shape: i.naturalWidth / Math.max(1, i.naturalHeight) });
 });
 
 const tintUrl = (n: Nominee) => sized(n.poster ?? (n.kind === "work" ? n.picture : null) ?? n.still, "w92");
