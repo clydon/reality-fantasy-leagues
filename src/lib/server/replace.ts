@@ -1,5 +1,6 @@
 import type { PoolClient } from "pg";
 import StateLogic from "@/lib/game/state-logic.js";
+import { capTurn, type CapTurn } from "@/lib/game/cap-view";
 import { lasts, pickTurn, replacedRows, type PickTurn, type ReplacedRow } from "@/lib/game/pick-view";
 import type { LeagueState, PickAsk } from "@/lib/game/types";
 import type { LeagueMembership, SessionUser } from "./auth-helpers";
@@ -181,6 +182,8 @@ export interface Replacements {
   list: ReplacedRow[];
   /** A friend's turn, asked for (`player`), to pick for them. */
   turn: PickTurn | null;
+  /** The same friend's, where what you paid is what they cost (cap-view.ts). Absent in any other game. */
+  cap?: CapTurn | null;
 }
 
 /** Everybody one game of yours has replaced, as far as you've watched; with `player`, that friend's turn too, for whoever runs it. */
@@ -198,5 +201,5 @@ export async function replacements(user: SessionUser, seasonId: string, couchId:
   const asks = await waitingPicks(leagueId, h.state, player, true);
   const turn = pickTurn(h.state, player, markOr(marks.get(player)), { userOf: h.userOf, asks });
   if (turn && h.mark !== null && h.mark < turn.after) throw new HttpError(409, seeFirst(h.state, turn.after));
-  return { ...says, turn };
+  return { ...says, turn, ...(StateLogic.PaidLogic.on(h.state) ? { cap: capTurn(h.state, player, A.window(h.state, player, markOr(marks.get(player)))) } : {}) };
 }

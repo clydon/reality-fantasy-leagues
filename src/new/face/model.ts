@@ -55,6 +55,8 @@ export interface GameRow {
   /** Where that puts them among everybody: "2nd of 21". */
   place: string | null;
   holders: { id: string; name: string; you: boolean; line: string; points: number | null }[];
+  /** Where they're bought (GameView.cap): what they've cost going into each episode, and the ones they were yours. Absent in any other game. */
+  costs?: { name: string; cost: number | null; mine: boolean }[];
 }
 export interface VoteRow {
   n: number;
@@ -182,6 +184,7 @@ export function gameRow(g: GameView, name: string, ep: (n: number) => string): G
         };
       })
       .sort((a, b) => Number(b.you) - Number(a.you)),
+    ...(c && g.cap?.prices.of[c.id] ? { costs: g.cap.prices.eps.map((n, i) => ({ name: ep(n), cost: g.cap!.prices.of[c.id][i], mine: !!seats.find((r) => r.you)?.weeks.some((w) => w.episode === n && w.started.some((x) => x.id === c.id)) || (g.cap!.next?.n === n && g.cap!.next.team.some((h) => h.id === c.id)) })) } : {}),
   };
 }
 

@@ -358,7 +358,7 @@ function CastLevel({ show, seasonId, g, d, sheet, go }: { show: ShowData; season
   const canPick = pool && g!.pick!.available.includes(pickId!) && g!.pick!.pick !== pickId && g!.pick!.second?.id !== pickId;
   const swapFoot = swap && (
     <Btn wide data-swap-free onClick={() => (sheet.onOpenChange(false), swap())}>
-      Swap for somebody free
+      {g?.cap ? `Change ${first(name)}` : "Swap for somebody free"}
     </Btn>
   );
   return <ShowFace {...at} key={name} show={show} seasonId={seasonId} name={name} photo={face?.photo ?? null} foot={swapFoot ? swapFoot : canPick ? <PickFoot show={show} g={g!} id={pickId!} /> : pool ? <PickedFoot show={show} g={g!} id={pickId!} /> : undefined} />;
