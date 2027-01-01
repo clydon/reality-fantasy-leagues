@@ -15,7 +15,7 @@ import type { StartBoard } from "@/lib/game/start-board";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { recordChange } from "./change-log";
 import { firstMoveOf, makeFirstMove } from "./first-move";
-import { couchMembers, ownCouch } from "./couches";
+import { ownCouch } from "./couches";
 import { HttpError, pool, withLeagueLock } from "./db";
 import { deleteLeague } from "./end-game";
 import { makeStages } from "./engine-lab";
@@ -29,6 +29,7 @@ import { refused } from "./game-writes";
 import { makeLeague, readSeason } from "./new-game";
 import { untoldMoments } from "@/lib/game/formats/told.js";
 import { seenThrough } from "./guard";
+import { whoHears } from "./who-hears";
 import { copyOf } from "./ours";
 import { addOwnMoments, ownMomentsOf } from "./own-moments";
 import { suggestedMoments, type SuggestedMoment } from "./suggested-moments";
@@ -42,7 +43,7 @@ import { inRequest, wrote } from "./request-once";
 import { sportsGameNames } from "./sports/game-names";
 import { seenTo } from "./sports/places";
 import { seasonHeaders } from "./show-space";
-import { applyPace, couchGamesOn, gameName, linkIn, locksByGame, paceAsked, startOptions, watchersOf, type StartOptions } from "./start-game";
+import { applyPace, couchGamesOn, gameName, linkIn, locksByGame, paceAsked, startOptions, type StartOptions } from "./start-game";
 
 // Start a game, the wizard (docs/PLAN-start-a-game-gpt.md U1; U0's settled board "B, settled"). The sheet rolls, checks and words
 // every game on the phone (the engine's rollSpec, specProblems and describeSpec, bundled for the browser) from the page this reads:
@@ -103,7 +104,7 @@ export async function wizardOptions(user: SessionUser, seasonId: string, couchId
   const opts = await startOptions(user, seasonId, couchId, again, now, late, start);
   // An aired season at your own pace takes the wizard too (the user, 2026-11-09): it starts where the season's starts say.
   if (opts.blocked) return { ...opts, wizard: null, againSpec: null };
-  const [{ pack, ctx }, asks, tells, made, teams, suggested] = await Promise.all([packFor(user, seasonId, opts.couch.id, now, opts.ownPace ? opts.from : null).then((p) => justYou(opts, p)), asksToday(user), (opts.couch.id ? audience(user, opts.couch.id, seasonId) : Promise.resolve([])), madeGames(seasonId), teamScopeOf(seasonId), suggestedMoments(seasonId)]);
+  const [{ pack, ctx }, asks, tells, made, teams, suggested] = await Promise.all([packFor(user, seasonId, opts.couch.id, now, opts.ownPace ? opts.from : null).then((p) => justYou(opts, p)), asksToday(user), (opts.couch.id ? whoHears({ couchId: opts.couch.id, seasonId, by: user.id }).then((t) => t.named) : Promise.resolve([])), madeGames(seasonId), teamScopeOf(seasonId), suggestedMoments(seasonId)]);
   const scope = pack.kind === "sport" ? { team: teams && teams.length === 1 ? teams[0] : null, filling: !(Array.isArray(ctx.poolOf) && ctx.poolOf.length) } : null;
   const listed = Math.max(0, ...opts.starts.map((e) => e.number));
   const last = pack.episodes.total ?? (listed >= opts.from ? listed : null);
@@ -152,12 +153,6 @@ async function againSpecOf(leagueId: string, canAsk: string[] | null, seen: numb
   return spec;
 }
 
-/** Who Start it tells: the couch's members who watch the show or play it here, never the starter. */
-async function audience(user: SessionUser, couchId: string, seasonId: string) {
-  const [members, here] = await Promise.all([couchMembers([couchId]), couchGamesOn(user, couchId, seasonId)]);
-  return watchersOf(user, members.get(couchId) ?? [], seasonId, here);
-}
-
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const phaseOf = (v: unknown): string | null => (isObj(v) && typeof v.phase === "string" ? v.phase : null);
 
@@ -168,8 +163,9 @@ export interface SpecStarted {
   from: number | null;
   to: number | null;
   linked: boolean;
-  /** How many the push goes to after the hold (0: Tell the couch was off, or nobody else watches). */
+  /** How many it can be said the push goes to after the hold (0: Tell the couch was off, or nobody else watches), and who (lib/who-hears.ts). */
   told: number;
+  tells?: string[];
   /** How long the push is held for Undo. */
   holdMs: number;
   /** BACKLOG 344: nothing was started: the couch has this game already (`leagueId`), opened instead; `another: true` starts a second. */
@@ -485,19 +481,20 @@ async function startOn(user: SessionUser, seasonId: string, couchId: string | nu
   // At your own pace, bingo needs a bank the season may not have: asked of our bot, not waited on (start-game.ts's).
   if (opts.ownPace && o.origin) after(() => queueSeasonBingo(user.id, seasonId, o.origin!, now, o.bot));
 
-  const told = body.tell === false || !couch ? [] : (await audience(user, couch, seasonId)).map((p) => p.userId);
+  const told = body.tell === false || !couch ? { userIds: [], named: [] } : await whoHears({ couchId: couch, seasonId, by: user.id });
   notifyGameStarted({
-    userIds: told,
+    userIds: told.userIds,
     seasonId,
     leagueId,
     starter,
     gameName: name,
     label: opts.label,
+    episode: fromPhase ? settled : (span.from as number),
     from: fromPhase ? `when ${opts.phases.find((p) => p.id === fromPhase)?.name ?? "it"} starts` : `${P} ${span.from}`,
     span: spanWords,
     hold: { ms: TELL_HOLD_MS, still: async () => (await pool.query("SELECT 1 FROM leagues WHERE id = $1 AND deleted_at IS NULL", [leagueId])).rows.length > 0 },
   });
-  return { leagueId, name, from: fromPhase ? settled : (span.from as number), to, linked, told: told.length, holdMs: TELL_HOLD_MS, ...(alone && couch ? { couchId: couch } : {}) };
+  return { leagueId, name, from: fromPhase ? settled : (span.from as number), to, linked, told: told.named.length, tells: told.named.map((p) => p.name), holdMs: TELL_HOLD_MS, ...(alone && couch ? { couchId: couch } : {}) };
 }
 
 /** Where someone was on a season before a game at their own pace took their place back to its start (`to`), kept with the start. */

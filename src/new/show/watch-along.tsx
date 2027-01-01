@@ -95,6 +95,7 @@ import { useRedditPacer, useRedditTalk } from "../ui/reddit-pacer";
 import { TakeDown, Talk, type TalkLine } from "../ui/talk";
 import { useLobbyWatch, type FromLobby } from "../lobbies/watching";
 import { Here, lastHeard, type CouchDoor, type InIt } from "../ui/here";
+import { doneAndTells } from "@/lib/who-hears";
 import { couchDoor } from "../ui/couch-door";
 import { JustYou } from "../ui/just-me";
 import { REDDIT_DELAY } from "@/lib/sports/reddit-delay";
@@ -1384,14 +1385,15 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
       toast.quiet("No signal. Make it when you're back");
       return false;
     }
-    let made: { id: string } | null = null;
+    let made: { id: string; tells?: string[] } | null = null;
     const ok = await callWrite(async () => {
       made = await showCallsApi.make(seasonId, couchId, n, { ...b, at: clockAt(clockRef.current, wallClock()), mode });
     });
     if (ok && made) {
-      const id = (made as { id: string }).id;
+      const { id, tells = [] } = made as { id: string; tells?: string[] };
       // Undo takes it back and opens its setup again, as it was (docs/PLAN-create-a-game.md B4; the journey's path 6).
-      toast(couchId ? "Made · the couch hears in 10 s" : "Made", {
+      toast(doneAndTells("Made", tells, 10_000), {
+        ms: 10_000,
         undo: () =>
           void callWrite(() => showCallsApi.undo(seasonId, couchId, n, id)).then((back) => {
             if (!back) return;

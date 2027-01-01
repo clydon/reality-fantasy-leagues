@@ -472,7 +472,7 @@ function sendTogether() {
   }
 }
 
-const HOME_KEY = ["new-design", "home"] as const;
+export const HOME_KEY = ["new-design", "home"] as const;
 
 /** The home read, saying the time zone this phone is in (kept so a push says your time: step 15 part 2). */
 const homeUrl = () => `/api/me/home?tz=${encodeURIComponent(phoneTimeZone())}`;
@@ -2668,7 +2668,7 @@ export const savedApi = {
 };
 
 export const wizardApi = {
-  /** Start from a spec: the wizard's game, checked again on the server; the couch hears after the hold. */
+  /** Start from a spec: the wizard's game, checked again on the server; whoever on the couch follows the show hears after the hold (who-hears.ts). */
   // C4: couchId null starts your own game (a sport's, on no couch).
   start: (seasonId: string, couchId: string | null, body: { spec: unknown; name?: string; /** They wrote the name themselves. */ typed?: true; tell: boolean; bots?: number; level?: BotLevel; late?: boolean; made?: Record<string, unknown>; pace?: "own" | "live" | "strict"; timing?: "final"; another?: boolean; own?: { label: string; counted: "yesNo" | "eachTime"; points: number }[]; first?: FirstMove }) =>
     post<SpecStarted>(seasonUrl(seasonId, "/start", couchId ? { couch: couchId } : {}), body),
@@ -3338,7 +3338,7 @@ export const showCallsApi = {
       note: { value: body.answer },
     }),
   make: (seasonId: string, couchId: string | null, episode: number, body: { offer: string; at: number; span?: number; mode?: "stream" | "live"; question?: string; choices?: string[]; people?: boolean; pair?: string[]; line?: number; answer?: string | null; bots?: number }) =>
-    post<{ id: string; undoUntil: number }>(seasonUrl(seasonId, `/watch/${episode}/calls`, couchQuery(couchId)), { ...body, at: Math.floor(body.at) }),
+    post<{ id: string; undoUntil: number; tells?: string[] }>(seasonUrl(seasonId, `/watch/${episode}/calls`, couchQuery(couchId)), { ...body, at: Math.floor(body.at) }),
   act: (seasonId: string, couchId: string | null, episode: number, id: string, body: { answer: string | null; at?: number; before?: boolean } | { said: string; at: number } | { end: true } | { carry: true } | { uncarry: true } | { letGo: true }) =>
     post<{ ok: true; id?: string; undoUntil?: number }>(seasonUrl(seasonId, `/watch/${episode}/calls/${encodeURIComponent(id)}`, couchQuery(couchId)), "at" in body && typeof body.at === "number" ? { ...body, at: Math.floor(body.at) } : body),
   /** Your answer while you watch, or what happened on the couch's own: kept till it's answered (src/new/outbox.ts). `stopped`: it's open where you are, and

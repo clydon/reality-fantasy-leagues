@@ -35,6 +35,7 @@ import { isUuid, type SessionUser } from "./auth-helpers";
 import { requireCouch } from "./couches";
 import { HttpError, pool, tx } from "./db";
 import { followsOpenly, keepsTo, seenThrough } from "./guard";
+import { whoHears } from "./who-hears";
 import { LATE_MS } from "@/lib/game/watch-along";
 import { couchResults, groupsAt, researchEarly, researchFinalAt, scoreBook } from "./live-results";
 import { firstAfter, type NightNext } from "./night";
@@ -454,7 +455,7 @@ export interface MakeBody {
  * by default). `answer`: yours, made with it. It reaches nobody until its 10-second Undo has passed; and watched privately, or not on your
  * shows, nobody at all: it's yours alone, on no couch, as what you say there is (watch-along.ts sayAt).
  */
-export async function makeCall(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, body: MakeBody, now = new Date()): Promise<{ id: string; undoUntil: number }> {
+export async function makeCall(user: SessionUser, seasonId: string, couchId: string | null, nIn: unknown, body: MakeBody, now = new Date()): Promise<{ id: string; undoUntil: number; /** Who hears of it once its Undo has passed, by name (lib/who-hears.ts). */ tells: string[] }> {
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
   const { n, couch, aired } = await watchAccess(user, seasonId, couchId, nIn, now);
   const to = couch && !(await keepsTo(user.id, seasonId)) ? couch : null;
@@ -512,11 +513,13 @@ export async function makeCall(user: SessionUser, seasonId: string, couchId: str
     }
     await client.query("COMMIT");
     // The couch hears once its Undo has passed (a call undone never reaches anyone); alone, nobody to tell.
+    let tells: string[] = [];
     if (to) {
+      tells = (await whoHears({ couchId: to, seasonId, by: user.id, seen: n - 1 })).named.map((p) => p.name);
       const { rows: me } = await pool.query<{ name: string }>(`SELECT COALESCE(NULLIF(name, ''), username) AS name FROM "user" WHERE id = $1`, [user.id]);
       notifyShowCall({ callId: rows[0].id, couchId: to, seasonId, episode: n, question: ask.form === "own" ? null : ask.question, spanMin, byUserId: user.id, byName: me[0]?.name ?? "Someone", holdMs: UNDO_MS + 500 });
     }
-    return { id: rows[0].id, undoUntil: msOf(rows[0].created_at) + UNDO_MS };
+    return { id: rows[0].id, undoUntil: msOf(rows[0].created_at) + UNDO_MS, tells };
   } catch (e) {
     await client.query("ROLLBACK").catch(() => {});
     throw e;

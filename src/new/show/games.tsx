@@ -780,7 +780,7 @@ function StartRow({ show }: { show: ShowData }) {
             <RotateCcw className="size-6 flex-none" aria-hidden />
             <span>
               <b className="block text-base">Play it again on {next.label}</b>
-              <small className="block text-detail leading-snug text-muted-foreground">{finished ? ownName(finished) : "The same game"}, from its first episode. The couch hears about it.</small>
+              <small className="block text-detail leading-snug text-muted-foreground">{finished ? ownName(finished) : "The same game"}, from its first episode.</small>
             </span>
           </button>
         )}

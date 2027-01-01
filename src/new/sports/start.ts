@@ -5,6 +5,7 @@ import { sportsApi, useAfterReveal, useHome, useCurrentCouch, wizardApi } from "
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { toast } from "../ui/toast";
+import { doneAndTells } from "@/lib/who-hears";
 
 // Starting a sport's game (docs/PLAN-start-a-game-gpt.md U1's sports slice; src/lib/server/sports/start.ts), as the wizard's Start
 // it does (start-wizard.tsx): the couch hears after a 10-second Undo, said in the toast; then the game's own page. Play the next game
@@ -41,7 +42,7 @@ export function useStartSport() {
         nav.push(paths.gamePage(r.seasonId, r.leagueId));
         return;
       }
-      toast(`${r.name} on ${r.game ?? r.season} started${r.told ? " · the couch hears in 10 seconds" : ""}`, {
+      toast(doneAndTells(`${r.name} on ${r.game ?? r.season} started`, r.tells ?? [], r.holdMs), {
         ms: r.holdMs,
         undo: () => {
           wizardApi.undo(r.seasonId, couch.id, r.leagueId).then(
