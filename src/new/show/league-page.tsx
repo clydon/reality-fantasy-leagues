@@ -40,7 +40,8 @@ import { GameTitleCard } from "./game-title";
 import { EpisodeGames, waiverLine, WeekGames } from "./game-week";
 import { openMove } from "./moves";
 import { BetFlow } from "./bet-flow";
-import { answerWords, CallsBoard, rankingOf, RankingRows, offReason, rowsFit, SeasonCalls, SheetResultRow, SheetRows, StillInPlay, verdictLine, verdictWords } from "./questions";
+import { savers } from "@/lib/game/finale-need";
+import { answerWords, CallsBoard, idsOf, rankingOf, RankingRows, offReason, rowsFit, SeasonCalls, SheetResultRow, SheetRows, StillInPlay, verdictLine, verdictWords } from "./questions";
 import { CallResultLine, CallRows, CallsSaid, type CallTarget } from "./calls";
 import { Face } from "./parts";
 import { YourAnswers } from "./your-answers";
@@ -825,6 +826,7 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
           target={{ seasonId, leagueId: wg.leagueId, episode: null, game: wg.name }}
           d={rows}
           lock={lockWords(p).replace(/^Locks/, "locks")}
+          rule={wg.coop ? savesWords(wg, gl) : undefined}
           onPlayer={(_, name) => drill.open({ kind: "cast", name })}
           last={
             gl.last.ep >= Math.max(1, wg.from ?? 1) ? (
@@ -851,7 +853,7 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
             </span>
           </p>
         )}
-        {gl.design.measure === "hearts" && wg.coop && <p className="mt-1 text-detail text-muted-foreground">{gl.field.length === 1 ? "You have" : "The couch has"} {plural(wg.coop.lives, "life", "lives")} left: it&apos;s lost if nobody gets this one.</p>}
+        {gl.design.measure === "hearts" && wg.coop && <p className="mt-1 text-detail text-muted-foreground">{gl.field.length === 1 ? "You have" : "The couch has"} {plural(wg.coop.lives, "life", "lives")} left. {savesWords(wg, gl)}</p>}
         <div className={parlay ? "relative mt-1 border-l-2 border-foreground/70 pl-3 before:absolute before:-left-0.5 before:top-0 before:w-3 before:border-t-2 before:border-foreground/70 before:content-[''] after:absolute after:-left-0.5 after:bottom-0 after:w-3 after:border-b-2 after:border-foreground/70 after:content-['']" : undefined} data-parlay-bracket={parlay ? "" : undefined}>
           <InPlaceQuestions inPanel seasonId={seasonId} g={g} titledBy={!parlay && n.title && n.state === "due" ? n.title : null} onPlayer={(_, name) => drill.open({ kind: "cast", name })} />
         </div>
@@ -2684,6 +2686,9 @@ function Schedule({ show, wg, gl }: { show: ShowData; wg: GameView; gl: GlanceM 
   );
 }
 
+/** What keeps a life, by how many of you play: "Two of you right saves the night." */
+const savesWords = (wg: GameView, gl: GlanceM) => `${gl.field.length === 1 ? "Right" : `${savers(wg.page.facts.saves ?? "one", gl.field.length)} right`} saves the night.`;
+
 /** Co-op's second tab (lane 4, l4-shape.md A26): the rule once, the couch's lives, then a night a row, newest first: its question,
  *  everyone's answer as their face with the answer under it (right in full ink, wrong faded), and what the night did ("Saved by Riley
  *  and Sam", "Lost a life"). A night with nothing to answer for (nobody went home) says so. */
@@ -2692,7 +2697,9 @@ function CouchTab({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
   if (!c) return null;
   const seat = (id: string) => wg.table.find((r) => r.playerId === id);
   const who = (id: string) => (seat(id)?.you ? "you" : firstName(seat(id)?.name ?? "someone"));
-  const answerOf = (a: unknown) => (typeof a === "string" ? (wg.cast.find((x) => x.id === a)?.name ?? null) : null);
+  // (Each one named, where it's several.)
+  const answerOf = (a: unknown) => idsOf(a).flatMap((id) => { const x = wg.cast.find((c) => c.id === id); return x ? [firstName(x.name)] : []; }).join(", ") || null;
+  const several = (c.nights ?? []).some((n) => n.answers.some((a) => Array.isArray(a.answer) && a.answer.length > 1));
   const nights = [...(c.nights ?? [])].reverse();
   // One question every night is said once, above (own-part.tsx TogetherPart), never cut on every row.
   const one = new Set(nights.map((n) => n.question).filter(Boolean)).size === 1;
@@ -2727,9 +2734,9 @@ function CouchTab({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
                           {a.right && <Check aria-hidden strokeWidth={4} className="absolute -bottom-1 -right-1 size-3.5 rounded-full bg-good p-0.5 text-good-foreground" />}
                         </span>
                         {/* Four fit two and two, each name beside its answer; more go three across, the answer under the name. */}
-                        <span className={`flex min-w-0 leading-tight ${n.answers.length > 4 ? "flex-col" : "gap-1.5"} ${a.right ? "" : "text-muted-foreground"}`}>
+                        <span className={`flex min-w-0 leading-tight ${several || n.answers.length > 4 ? "flex-col" : "gap-1.5"} ${a.right ? "" : "text-muted-foreground"}`}>
                           <b className="text-detail font-semibold">{p?.you ? "You" : firstName(p?.name ?? "")}</b>
-                          <span className="text-detail text-muted-foreground">{said ? firstName(said) : "—"}</span>
+                          <span className="text-detail text-muted-foreground">{said ?? "—"}</span>
                         </span>
                       </li>
                     );

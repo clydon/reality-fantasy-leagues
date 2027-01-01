@@ -199,7 +199,9 @@ async function doors(page, g) {
     }
   };
   await page.goto(`${BASE}/show/${g.season_id}/game/${g.id}`);
-  await page.waitForSelector("[data-game-grid]", { timeout: 45000 });
+  // (A couch's game against the show has no grid of who's ahead: no doors to open.)
+  await page.waitForSelector("[data-game-page]", { timeout: 45000 });
+  if (!(await page.waitForSelector("[data-game-grid]", { timeout: 8000 }).catch(() => null))) return bad;
   await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
   const eps = await page.locator("[data-game-grid] [data-door-episode]").evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-door-episode"))));
   const names = page.locator("[data-game-grid] button[data-door-person]");

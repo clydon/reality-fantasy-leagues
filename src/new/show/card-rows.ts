@@ -228,9 +228,10 @@ export function cardList({ whole, wholeGl, played, playedGl, n, ep, over, watche
       const nights = (whole.coop.nights ?? []).map((x) => ({ n: x.episode, a: x.answers.find((a) => a.seat === p.playerId) }));
       const settled = nights.filter((x) => x.a && x.a.right !== null);
       const here = nights.find((x) => x.n === n)?.a ?? null;
-      const id = typeof here?.answer === "string" ? here.answer : null;
+      const ids = (Array.isArray(here?.answer) ? here.answer : [here?.answer]).filter((x): x is string => typeof x === "string" && !!cast(x));
       row.value = `${settled.filter((x) => x.a!.right).length} of ${settled.length}`;
-      if (id && cast(id)) row.plays = [play(id, { gone: false, word: here!.right == null ? null : here!.right ? "right" : "wrong" })];
+      // (Of several named, the word is the night's, on the first: which of them it was isn't known here.)
+      if (ids.length) row.plays = ids.map((id, i) => play(id, { gone: false, word: i || here!.right == null ? null : here!.right ? "right" : "wrong" }));
       else row.words = here ? (here.right ? "right" : "wrong") : "no answer";
       return row;
     }

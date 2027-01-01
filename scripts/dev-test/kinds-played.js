@@ -88,15 +88,17 @@ async function up(pool, app) {
         // Everybody's moves, as they'd have made them: from who was still in going into each episode.
         const now = (await pool.query("SELECT state FROM leagues WHERE id = $1", [league])).rows[0].state;
         S.ensureEpisodeNumber(now, next, false);
-        const outAt = new Map(now.episodes.flatMap((e) => (e.events ?? []).filter((x) => x.type === "elimination").map((x) => [x.castawayId, e.number])));
+        const outAt = new Map(now.episodes.flatMap((e) => (e.events ?? []).filter((x) => !x.type || x.type === "elimination").map((x) => [x.castawayId, e.number])));
         for (let e = from; e <= next; e++) {
           const here = now.castaways.filter((c) => (outAt.get(c.id) ?? 99) >= e).map((c) => c.id), ep = now.episodes.find((x) => x.number === e);
           for (const [i] of who.entries()) {
             if (e === next && (i === 0 || i % 3 === 2)) continue;
             if (spec.get?.by === "pick") {
-              const used = new Set(spec.get.repeat === "never" || spec.get.repeat === "cycle" ? now.episodes.filter((x) => x.number < e).flatMap((x) => [x.picks?.[pid(i)] ?? []].flat()) : []);
+              const used = new Set(spec.get.repeat === "never" || spec.get.repeat === "cycle" ? now.episodes.filter((x) => x.number < e).flatMap((x) => (x.picks ?? []).filter((k) => k.playerId === pid(i)).flatMap((k) => [k.castawayId, ...(k.more ?? [])])) : []);
               const free = here.filter((c) => !used.has(c));
-              for (const c of some(free.length ? free : here, spec.get.each ?? 1)) { const no = S.setPickEmPick(now, ep.id, pid(i), c); if (no && no.error) console.log(slug, e, no.error); }
+              // (Written as it's kept: the app takes no pick for an episode that's over.)
+              const [first, ...more] = some(free.length ? free : here, spec.get.each ?? 1);
+              (ep.picks ??= []).push({ playerId: pid(i), castawayId: first, ...(more.length ? { more } : {}) });
             }
             for (const q of (spec.ask ?? []).filter((x) => x.asked === "each" && ["person", "confidence"].includes(x.answer))) {
               const a = q.pick > 1 ? some(here, q.pick) : some(here, 1)[0];

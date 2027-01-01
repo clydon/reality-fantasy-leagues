@@ -815,7 +815,7 @@ function Picks({ picks, livesOf, scored = false, coop = null, rows, sc, onFace }
             ? scored
               ? [p.castaway, p.second].filter((x): x is string => !!x).map((c, i) => `${first(c)} ${signed(p.points?.[i] ?? 0)}`).join(" · ")
               : p.second
-                ? `${first(p.castaway)} and ${first(p.second)}`
+                ? ((xs) => `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`)([p.castaway, p.second, ...(p.more ?? [])].map(first))
                 : first(p.castaway)
             : p.sealed
               ? coop
@@ -846,6 +846,7 @@ function Picks({ picks, livesOf, scored = false, coop = null, rows, sc, onFace }
                     <span className="flex -space-x-2">
                       <CastFace name={p.castaway} sc={sc} size={28} />
                       <CastFace name={p.second} sc={sc} size={28} />
+                      {(p.more ?? []).slice(0, 2).map((c) => <CastFace key={c} name={c} sc={sc} size={28} />)}
                     </span>
                   ) : (
                     <CastFace name={p.castaway} sc={sc} size={32} />

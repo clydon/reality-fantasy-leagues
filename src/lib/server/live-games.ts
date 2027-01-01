@@ -144,7 +144,7 @@ export type LiveGamePicture =
    *  as Picks' "Picked"): picked, but not who. */
   | { kind: "picks"; livesOf?: number | null; /** Fresh picks scored by their moments (lane 4, A21): each pick's points tonight, never a
      *  streak; `second` is the night's second pick. */ scored?: boolean; /** Co-op (lane 4, A27): tonight's answers (`castaway`: the answer,
-     *  sealed until the lock) and the couch's lives at your mark. */ coop?: { lives: number; of: number; question: string | null; /** The couch's result once the game's over (lane 7 part 5). */ result?: "won" | "lost" | null } | null; picks: { playerId: string; castaway: string | null; second?: string | null; streak: number; out: boolean; sealed?: boolean; lives?: number | null; runs?: boolean[]; /** A pool's extras still held (lane 7 part 5), for the door: "1 mulligan left", "a buyback left", "1 mulligan and a buyback left". */ extra?: string | null; /** The one that can save you tonight, for the row (Home's rule, A11): a mulligan unspent, or on the last life a buyback. */ save?: string | null; /** Scored: each pick's points tonight, in the picks' order, and their sum. */ points?: number[]; total?: number; /** An episode's goals (lane 8 part 3): how many each pick hit, in the picks' order, `more` the names past the second. */ goals?: number[]; more?: string[] }[] }
+     *  sealed until the lock) and the couch's lives at your mark. */ coop?: { lives: number; of: number; question: string | null; /** The couch's result once the game's over (lane 7 part 5). */ result?: "won" | "lost" | null } | null; picks: { playerId: string; castaway: string | null; second?: string | null; /** Everybody named past two (a couch's "name three"). */ more?: string[]; streak: number; out: boolean; sealed?: boolean; lives?: number | null; runs?: boolean[]; /** A pool's extras still held (lane 7 part 5), for the door: "1 mulligan left", "a buyback left", "1 mulligan and a buyback left". */ extra?: string | null; /** The one that can save you tonight, for the row (Home's rule, A11): a mulligan unspent, or on the last life a buyback. */ save?: string | null; /** Scored: each pick's points tonight, in the picks' order, and their sum. */ points?: number[]; total?: number; /** An episode's goals (lane 8 part 3): how many each pick hit, in the picks' order, `more` the names past the second. */ goals?: number[]; more?: string[] }[] }
   /** Lane 5 (C20, C21): a game scored by the show's calls, or by bingo cards: tonight's calls or card are the calls' and the card's
    *  own reads (the client's, at your moment), so the picture only names which. */
   | { kind: "calls"; episode: number }
@@ -727,8 +727,8 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
           picks: season.map((r) => {
             const a = ask ? answerRows.find((x) => x.league_id === l.id && x.player_id === r.playerId && x.question === ask.id && x.episode === n) : undefined;
             if (a && !r.you && sealedNow) return { playerId: r.playerId, castaway: null, streak: 0, out: false, sealed: true };
-            const said = typeof a?.answer === "string" ? drafted.castaways.find((c) => c.id === a.answer) : undefined;
-            return { playerId: r.playerId, castaway: said?.name ?? null, streak: 0, out: false };
+            const [said, second, ...more] = (Array.isArray(a?.answer) ? a.answer : [a?.answer]).flatMap((id) => drafted.castaways.find((c) => c.id === id)?.name ?? []);
+            return { playerId: r.playerId, castaway: said ?? null, ...(second ? { second } : {}), ...(more.length ? { more } : {}), streak: 0, out: false };
           }),
         }
       : out
