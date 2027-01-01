@@ -280,6 +280,8 @@ What the user sends from December 28 on, in their words, written down and not lo
 - **1235** **How the crowd's comments are shown, and how often.** Goes with 1234; same file.
 - **1236** **How far behind a live comment is, each way tried.** Goes with 1234; same file.
 - **1237** **The same, measured over a real game.** Goes with 1234; same file.
+- **1238** **What takes over from Reddit's comments has to be free.** The user, 2027-01-01, about 12:30 PM: "We need a free solution. This is a must... I want something that won't end up charging me a lot (consider all the NFL games, big four games, MLB, shows, etc) that could dangerously add up." So no paid service, not even as the spare. Goes with 1234; what was tried is in the same file on this PC.
+<!-- thursday: new ones go above this line -->
 
 ## Dated
 
