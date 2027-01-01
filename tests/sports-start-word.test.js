@@ -24,8 +24,8 @@ test("each sport's start word, and none borrowed from another sport", () => {
   assert.equal(startWord("tennis/atp"), "the start");
 });
 
-// The football play parsers and the field's motion name a kickoff as a play, not a start.
-const PLAYS = new Set(["src/lib/sports/football.ts", "src/lib/sports/college-football.ts", "src/lib/sports/football-log.ts", "src/new/sports/field-motion.js"]);
+// The football play parsers and the field's motion (the app's, and the watch along's drawing of it) name a kickoff as a play, not a start.
+const PLAYS = new Set(["src/lib/sports/football.ts", "src/lib/sports/college-football.ts", "src/lib/sports/football-log.ts", "src/new/sports/field-motion.js", "src/new/dev/watch-lab/field.js", "src/new/dev/watch-lab/paint.js"]);
 const KICK = /\bkick(?:off|offs|s off|ed off|ing off)\b/i;
 
 function files(dir, out = []) {
