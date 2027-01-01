@@ -33,6 +33,7 @@ const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, ".
 const { questionsOf } = jiti("../../src/lib/sports/ask-pace.ts");
 const { standingOf, viewOf } = jiti("../../src/lib/sports/call-view.ts");
 const { sportOf } = jiti("../../src/lib/sports/index.ts");
+const { shutsAt } = jiti("../../src/lib/sports/mid-judge.ts");
 
 const { chipsOf, mostOf, usualOf, winOf } = jiti("../../src/lib/sports/call-points.ts");
 
@@ -84,7 +85,10 @@ async function watch(b, w, clock = null) {
     }
   }
   await ready.waitFor({ timeout: 20000 });
+  await handOff(b);
 }
+/** The mouse, off whatever it last tapped: a question's held for as long as there's one over it, and a phone has none. */
+const handOff = (b) => b.page.mouse.move(2, 2);
 const ASK = "[data-mid-ask]";
 const text = (p, sel) => p.locator(sel).first().textContent({ timeout: 2500 }).then((x) => x.replace(/\s+/g, " ").trim(), () => "");
 const there = (p, sel, timeout) => p.locator(sel).first().waitFor({ timeout }).then(() => true, () => false);
@@ -115,8 +119,6 @@ async function onTheClock(b, w) {
   }, w.skew);
   return b;
 }
-/** The play a break comes after: one asked before the kickoff has none, and the one as the 2nd half starts is the half's end and a bit (`.3`), so it's the last there's been by then. */
-const playBefore = (plays, x) => ((i) => (i < 0 ? plays.findLastIndex((p) => Date.parse(p.at) <= x.at) : i))(plays.findIndex((p) => p.id === x.id));
 /** The one that's asked as the half ends. (Nothing settles it till they're back, so it's up its whole minute.) */
 const atHalf = (plays, x) => plays.find((p) => p.id === x.id)?.kind === "end-of-half";
 /** What the plate lies over that it shouldn't: the score, the field, your games' row, the input, the seam's buttons. */
@@ -197,10 +199,10 @@ async function whole() {
     for (const [n, x] of plan.entries()) {
       if (CALLS && !CALLS.includes(n + 1)) continue;
       const nn = String(n + 1).padStart(2, "0");
-      const i = playBefore(plays, x);
       await begun(w, plan, n, here());
       if (n && atHalf(plays, plan[n - 1])) for (const b of here()) await goes(b.page, ASK, 70_000);
       await toMoment(w, x.at - 12_000);
+      for (const b of here()) await handOff(b);
       await alex.page.waitForTimeout(7500);
       for (const b of here()) if (await b.page.locator(`${ASK}[data-mid-phase="ask"]`).count()) wrong.push(`${b.who} asked before the break at ${n + 1}`);
       await toMoment(w, x.at + 1000);
@@ -241,13 +243,16 @@ async function whole() {
       } else await alex.page.waitForTimeout(2600);
       // Left alone, all its time: a minute of it.
       if (n % 3 === 2 && !(await goes(riley.page, `${ASK}[data-mid-phase="ask"]`, 65000))) wrong.push(`riley's stayed at ${n + 1}`);
-      // What opens its window is there: whatever's still asking goes at once.
-      const opens = plays.slice(i + 1).find((p) => (x.make.part.from.kind === "next-unit" ? p.unit && p.unit !== plays[i]?.unit && p.kind !== "kickoff" : !/^end|timeout|warning/.test(p.kind)) && Date.parse(p.at) > x.at);
-      await toMoment(w, Date.parse(opens.at) + 1500);
+      // What shuts it is there, as the app has it: whatever's still asking goes at once. (One that nothing shuts before the next break goes as its minute does.)
+      const opens = plays.find((p, k) => shutsAt({ play: x.id, at: x.at, make: x.make }, plays.slice(0, k + 1), w.league) != null);
+      const next = plan[n + 1]?.at ?? w.last;
+      const soon = !!opens && Date.parse(opens.at) + 1500 < next - 40_000;
+      await toMoment(w, soon ? Date.parse(opens.at) + 1500 : Math.max(Date.now() + w.skew, next - 75_000));
       const from = Date.now();
-      const left = await Promise.all(here().map(async (b) => ({ b, was: await b.page.locator(`${ASK}[data-mid-phase="ask"]`).count(), off: await goes(b.page, `${ASK}[data-mid-phase="ask"]`, 35000), ms: Date.now() - from })));
-      for (const { b, off } of left) if (!off) wrong.push(`${b.who}'s still asking after the next play at ${n + 1}`);
-      if (left.some((x) => x.was)) console.log(`       gone after the next play: ${left.filter((x) => x.was).map((x) => `${x.b.who} ${Math.round(x.ms / 1000)}s`).join(" · ")}`);
+      const left = await Promise.all(here().map(async (b) => ({ b, was: await b.page.locator(`${ASK}[data-mid-phase="ask"]`).count(), off: await goes(b.page, `${ASK}[data-mid-phase="ask"]`, soon ? 35_000 : 65_000), ms: Date.now() - from })));
+      for (const { b, off } of left) if (!off) wrong.push(`${b.who}'s still asking after ${soon ? "the play that shuts it" : "its minute"} at ${n + 1}`);
+      for (const { b, off } of left) if (!off) console.log(`       ${b.who}: ${await text(b.page, "[data-mid-ask]")} | the mouse on it: ${await b.page.evaluate(() => !!document.querySelector("[data-mid-plate] > div:hover"))} | asked ${await b.page.evaluate(() => Object.entries(localStorage).filter(([k]) => /midgame|mid-|:up$/.test(k)).map(([k, v]) => `${k.slice(-28)} ${v.slice(-260)}`).join(" ; "))} | the play ${opens?.id} ${opens?.kind} ${opens?.at}, now ${new Date(Date.now() + w.skew).toISOString()}`);
+      if (left.some((x) => x.was)) console.log(`       gone after ${soon ? "the play that shuts it" : "its minute"}: ${left.filter((x) => x.was).map((x) => `${x.b.who} ${Math.round(x.ms / 1000)}s`).join(" · ")}`);
       // On to where it settles, if that's before the next break, to see how it's told.
       const end = settles(x);
       if (end.at < (plan[n + 1]?.at ?? w.last) - 30_000) {

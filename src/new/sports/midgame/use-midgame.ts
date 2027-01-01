@@ -238,8 +238,9 @@ export function useMidgame(o: {
   const ours = usePromptInput({ league, game, plays, sides, matchup: o.matchup, calls: made.calls });
   // eslint-disable-next-line react-hooks/exhaustive-deps -- by which they are: the rest of them move with every answer
   const input = useMemo(() => (theirs.length ? { ...ours, theirs: theirs.map(promptFrom) } : ours), [ours, theirsSig]);
-  /** The game as live had told it by then. */
-  const toldPlays = useMemo(() => (toldTo && !live ? (game?.plays ?? []).filter((p) => !p.final && (playMoment(p) ?? Infinity) <= toldTo) : []), [toldTo, live, game]);
+  /** The game as live had told it by then. (Opened again, a page knows how far that was before it has the plays.) */
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the plays grow in place
+  const toldPlays = useMemo(() => (toldTo && !live ? (game?.plays ?? []).filter((p) => !p.final && (playMoment(p) ?? Infinity) <= toldTo) : []), [toldTo, live, game, game?.plays.length]);
   const all = useMemo(() => (on && !over ? questionsOf(input) : []), [on, over, input]);
 
   // ---- the clock it all runs on: a tick a second while the game does ----
