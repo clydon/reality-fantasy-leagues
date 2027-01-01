@@ -385,6 +385,8 @@ export interface RevealStarter {
   also?: { id: string; name: string }[];
   /** Lane 7 part 2: went home in this episode (the slide greys them, as the team faces do). */
   out?: boolean;
+  /** Went home, in a game of three people for $100: what was paid for them, which is the person's to spend again. */
+  back?: number;
   /** Lane 8 part 1: what the game's rule says of them, after the name: "Captain ×2", their group where the game asks one from each
    *  (its colour with it). */
   tag?: { word: string; colour?: string | null } | null;
@@ -531,6 +533,8 @@ export interface RevealPart {
     other?: { label: string; points: number }[];
     /** Lane 8 part 1: picked for the night, not started ("Also picked"). */
     picked?: boolean;
+    /** Everybody on it counts, so nobody's started either: three people for $100. */
+    all?: boolean;
     /** Lane 8 part 1, group slots: the group each of your slots held tonight, its people and its points. */
     slots?: { group: string | null; /** The show's word for one, small ("tribe"). */ word: string; colour: string | null; points: number; members: { name: string; photo: string | null }[] }[];
   } | null;
@@ -678,15 +682,19 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
     starterIds = b.started.map((s) => s.c.id);
     predicted = b.predictions;
     const wentNow = (c: Castaway) => exitNumber(after, c) === n && isKnockedOut(after, c);
+    // Three people for $100: whoever went home gives back what was paid for them, while there's an episode left to spend it on.
+    const paid = StateLogic.PaidLogic.on(after);
+    const back = paid && !StateLogic.gameOver(after) ? new Map((StateLogic.PaidLogic.seat(after, me, n)?.gone ?? []).map((h) => [h.id, h.paid] as const)) : null;
     lineup = {
       gameName: game.name || game.gameName,
-      starters: b.started.map((s) => ({ name: s.c.name, ...goes(s.c), ...athleteOf(full, s.c.id), photo: publicMediaSrc(s.c.photoUrl), points: s.points, why: said(s).map((i) => i.label).join(" · "), items: said(s), ...(tagOf(s.c) ? { tag: tagOf(s.c) } : {}), ...(b.captain === s.c.id ? { captain: b.captainTimes * b.times } : {}), ...(wentNow(s.c) ? { out: true } : {}), tribe: tribeIn(after, s.c, n), ...(forOf.get(s.c.id) ? { cameInFor: forOf.get(s.c.id) } : {}) })),
+      starters: b.started.map((s) => ({ name: s.c.name, ...goes(s.c), ...athleteOf(full, s.c.id), photo: publicMediaSrc(s.c.photoUrl), points: s.points, why: said(s).map((i) => i.label).join(" · "), items: said(s), ...(tagOf(s.c) ? { tag: tagOf(s.c) } : {}), ...(b.captain === s.c.id ? { captain: b.captainTimes * b.times } : {}), ...(wentNow(s.c) ? { out: true } : {}), ...(back?.has(s.c.id) ? { back: back.get(s.c.id)! } : {}), tribe: tribeIn(after, s.c, n), ...(forOf.get(s.c.id) ? { cameInFor: forOf.get(s.c.id) } : {}) })),
       total: b.total,
       soFar: stage === "early",
       ...(left.length > came.length ? { empty: left.slice(came.length) } : {}),
       // Who sat out (gone home before it: not on the bench), the most points first.
       ...(b.benched.length ? { bench: [...b.benched].filter((l) => !(l.c.status === "eliminated" && (exitNumber(after, l.c) ?? n) < n)).sort((x, y) => y.points - x.points).map((l) => ({ name: l.c.name, ...goes(l.c), photo: publicMediaSrc(l.c.photoUrl), points: l.points, why: "", items: said(l), ...(wentNow(l.c) ? { out: true } : {}) })) } : {}),
       ...(pieces.hasBestBall ? { best: true } : {}),
+      ...(paid ? { all: true } : {}),
       ...(b.slots.length
         ? { slots: b.slots.filter((x) => x.group || StateLogic.GroupSlotLogic.offered(after, n).groups.length > 0).map((x) => ({ group: x.group, word: String(StateLogic.formatOf(after).terms?.tribe || "group").toLowerCase(), colour: after.tribes.find((t) => t.name === x.group)?.color ?? null, points: Math.round(x.points * 10) / 10, members: x.members.map((c) => ({ name: c.name, photo: publicMediaSrc(c.photoUrl) })) })) }
         : {}),
