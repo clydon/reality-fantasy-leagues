@@ -5,11 +5,14 @@
 //   node scripts/dev-test/check-play-alone.js [parts, by comma: back,live,reload,tabs,signal,ends,overtime,tie,off,down,nothing,quick,door,week,odds]
 //        [--games=401873136,401873137] (back's) [--dir=.play] [--shots=<dir>]
 //        live --league=basketball/nba [--event=401810157]     that part, on another sport's kept game (play-stage.js says where they are)
+//        tape --tape=<record-espn-live.js's folder> --league=hockey/nhl --event=401893042     a game recorded while it was on
 //
 //   back      a game played back whole: some answered, some let go, put down twice. Every question is the one questionsOf (or, walking in,
 //             firstAt) has at that play and nothing later; every result standingOf's, never before its play; the bank ledgerOf's; the score,
 //             the plays and the page's words never ahead of where you are; and about 20 minutes. Everything asked for is the page's own or ESPN's
 //   live      a game that's on, from the 1st quarter to the final as ESPN would answer it: the same, by the game's own clock
+//   tape      a game that's on with every answer of ESPN's at the moment it was really given, a minute or three after each play and some of them put right later: every answer's told how it came out, once, and
+//             never over a question that could still be answered; the points are what the plays say in the end. Says how late each was
 //   reload · tabs · signal · ends (over while you're away) · overtime · tie · off (called off) · down (ESPN's away) · nothing (nothing on)
 //   quick     how long a phone that's never been here takes to its first question, on a slow line
 //   door      nothing on the door tells a score: a live one or a finished one's, in its words or its page
@@ -17,6 +20,7 @@
 //             longest pair of names there is whole on its card, on phones from 320 wide
 //   odds      no computer beats its odds over many games, and which are easier and harder to finish in front of
 // Reads and writes no database. Its recordings: play-stage.js. Prints what it checked, and fails with what was wrong.
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
 const fs = require("fs");
 const path = require("path");
 const { stage, recorded, every } = require("./play-stage");
@@ -293,6 +297,53 @@ RUN.live = async () => {
   ok(!s.errors.length, `${name}: no errors`, s.errors.slice(0, 3).join(" | "));
   await shot(s, "live-end");
   console.log(`  a whole game live: ${n.app + n.walked} questions, ${n.answered} answered; ${boards} reads of the scores, ${pages} of the game: about ${((boards * 13 + pages * 48) / 1024).toFixed(0)} MB`);
+  await s.close();
+};
+
+RUN.tape = async () => {
+  const tape = require("./espn-tape").tapeOf(arg("tape", ""));
+  const event = arg("event", String(tape.last().header.id));
+  const g = { event, league: LEAGUE, summary: tape.last(), tape: tape.at, state: "live", from: tape.from + 1_000 };
+  const s = await stage({ games: [g, recorded("401873137")], now: g.from, dir: DIR, pictures: false });
+  await enter(s, event);
+  await s.run(2500);
+  const told = new Map();
+  let [asks, last, since, asking] = [0, "", 0, null];
+  const end = await watchLive(s, {
+    step: 2000,
+    until: tape.to + 3 * min,
+    answer: () => true,
+    each: async (x) => {
+      const key = `${x.play}:${x.ask?.ask ?? x.came?.cameOf ?? ""}`;
+      if (key === last) return;
+      if (x.play === "ask") (asks++, (since = s.now()), (asking = x.ask?.ask));
+      if (x.play === "result") {
+        const saved = await keptIn(s.page, event, "live");
+        for (const id of x.came.cameOf.split(" ")) {
+          const a = saved.asked.find((y) => y.q.id === id);
+          const st = standingOf(a.q.make, factsOf(event, tape.at(s.now()), LEAGUE).plays, false);
+          ok(!told.has(id), "tape: a result's told once", a.q.text);
+          told.set(id, (told.get(id) ?? 0) + 1);
+          console.log(`  ${a.q.text}  ${x.came.came}${st.at ? `, told ${Math.round((s.now() - st.at) / 1000)} s after the play` : ""}`);
+        }
+        // (Answered, it's three seconds his to change, and then there's nothing of it to cover.)
+        ok(!(last.startsWith("ask:") && s.now() - since < 58_000), "tape: a result never comes up over a question", `${x.cameSays} over ${asking}`);
+      }
+      last = key;
+    },
+  });
+  const saved = await keptIn(s.page, event, "live");
+  const plays = factsOf(event, tape.last(), LEAGUE).plays;
+  const over = end.at === "end";
+  const calls = saved.asked.map((a) => ((st) => ({ at: a.q.at, odds: a.q.odds, right: st.answer ? [st.answer] : null, off: st.answer === "off", settled: st.at, answers: a.mine && !a.late ? [{ who: "you", name: "You", you: true, ...a.mine }] : [] }))(standingOf(a.q.make, plays, over)));
+  const bank = over ? await s.page.evaluate(() => document.querySelector('[data-end] [data-row="You"] b:last-child').textContent) : (await look(s.page)).bank;
+  const open = saved.asked.filter((a) => a.mine && !a.late && !a.told);
+  const gone = saved.asked.filter((a) => a.late).length;
+  ok(asks > 0 && saved.asked.filter((a) => a.mine && !a.late && a.told).every((a) => told.has(a.q.id)), "tape: every answer that's settled was told", saved.asked.filter((a) => a.mine && a.told && !told.has(a.q.id)).map((a) => a.q.text).join(" / "));
+  ok(Number(bank) === ledgerOf(calls, "you").bank, "tape: the points are what the plays say", `the page has ${bank}, the plays ${ledgerOf(calls, "you").bank}`);
+  ok(!s.errors.length, "tape: no errors", s.errors.slice(0, 3).join(" | "));
+  await shot(s, "tape-end");
+  console.log(`  a recorded game alone, ${over ? "to the end" : "as far as it goes"}: ${asks} questions, ${told.size} told, ${open.length} still open, ${gone} given back; ${bank} points`);
   await s.close();
 };
 
