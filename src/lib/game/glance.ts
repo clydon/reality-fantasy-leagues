@@ -634,10 +634,6 @@ function nowOf(g: GameView, design: GlanceDesign, you: GPerson | null, watcher: 
       now.title = L.starters.length === 0 ? "Set your lineup" : `Lineup ${short} short`;
       const gone = L.roster.filter((id) => g.cast.find((c) => c.id === id)?.out === g.through).map(castName);
       now.sub = gone.length ? `${gone.join(" and ")} went home` : "";
-    } else if (L.captainless) {
-      now.state = "due";
-      now.title = "Pick a captain";
-      now.sub = "";
     } else if (now.thin) {
       now.state = "set";
       now.title = `${L.starters.length} of ${L.slots} starting`;

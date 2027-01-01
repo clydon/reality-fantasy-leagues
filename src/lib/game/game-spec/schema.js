@@ -54,7 +54,8 @@
 //   count    what of yours counts each episode: { start: n } (your lineup) | { all: true } | { pick: true } | { best: n }
 //            (A9 part 2: best ball, your best n each episode, no lineups; shows and sports) | null (nothing held)
 //   score    { by: 'moments', points, captain?, times? } (points: moment id -> points over the rulebook's own; null = its
-//            own. A9 part 2: captain { times }, a lineup's captain, one of your starters you name each episode, whose points
+//            own. A9 part 2: captain { times, rest?, from? }, a lineup's captain (1186: or anyone's on best ball's team), your first pick
+//            playing that episode until you name one, whose points
 //            multiply; times [{ times, episode | from (to) | phase | finale }], an episode, a run of them, a phase of the
 //            season or its finale whose points multiply: "double in the finale", "the first three count triple"; C3's
 //            multiply [{ times, joined, then?, per? }], a draft's (a lineup, best ball or an Outlast) multiplier on how a holding
@@ -2886,8 +2887,11 @@ function specProblems(spec, ctx, opts) {
   if (lineup && score.captain !== undefined) {
     const c = score.captain;
     if (!(isObj(c) && isNum(c.times) && c.times > 1 && c.times <= MAX_TIMES)) add('score.captain', `A captain's points multiply by more than 1, up to ${MAX_TIMES}: { times: 2 }`);
-    // BACKLOG 471 (13): or anyone on a sport's drafted team whose whole team counts (DraftKings' Showdown captain).
-    else if (count !== 'start' && !(count === 'all' && score.by === 'stats' && isObj(s.get) && s.get.by === 'draft')) add('score.captain', "A captain is one of your starters, named each episode: a lineup ({ start: n }), or anyone on a sport's drafted team that all counts ({ all: true })");
+    // BACKLOG 471 (13): or anyone on a team with no lineup: a sport's that all counts (DraftKings' Showdown captain), and (1186) best ball's.
+    else if (!captainHolds(s)) add('score.captain', 'A captain is one of a drafted team scored by points: a lineup ({ start: n }), your best few ({ best: n }), or a sport\'s team that all counts ({ all: true })');
+    // 1186: nobody captain two episodes in a row; and the first episode there's a captain in, for one put in a game that's going.
+    if (isObj(c) && c.rest !== undefined && c.rest !== true) add('score.captain.rest', 'Nobody twice in a row: rest is true, or leave it out');
+    if (isObj(c) && c.from !== undefined && !isInt(c.from, 1)) add('score.captain.from', 'from is the first episode with a captain: 1 or more, or leave it out');
   }
   if (lineup && score.times !== undefined) timesProblems(score.times, s, league).forEach(([at, p]) => add(`score.times${at}`, p));
   // C5: only these moments count, and hits counted.
@@ -3405,7 +3409,7 @@ const KEYS = {
   parlay: ['of', 'times'],
   bank: ['start', 'out', 'bonus', 'most', 'one'],
   ticketLegs: ['min', 'max'],
-  captain: ['times'],
+  captain: ['times', 'rest', 'from'],
   when: ['times', 'episode', 'from', 'to', 'phase', 'finale'],
   multiply: ['times', 'joined', 'then', 'per'],
   bounty: ['points', 'on'],
@@ -4581,6 +4585,54 @@ function bountyOf(spec) {
   if (!(sc.by === 'moments' || sc.by === 'place') || !isObj(sc.bounty) || !isNum(sc.bounty.points)) return null;
   return { ...BOUNTY, ...sc.bounty };
 }
+// ---- a captain wherever two of you can have the same person (the user, 2026-12-31, BACKLOG 1186) ----
+/** Whether what a game holds has a captain in it: a drafted team scored by points (a lineup, best ball's best few, a sport's team that all counts). */
+function captainHolds(s) {
+  const score = isObj(s.score) ? s.score : {}, count = countKind(s.count);
+  if (!(isObj(s.get) && s.get.by === 'draft')) return false;
+  return (score.by === 'moments' || score.by === 'stats') && (count === 'start' || count === 'best' || (count === 'all' && score.by === 'stats'));
+}
+/** Whether a captain can go on this game: what it holds has one, points are what it's won on (not what a team's worth, nor categories), and nothing else it plays by can't (a lineup locked a
+ *  game at a time, each objective counted once for you). */
+function canCaptain(s) {
+  const by = isObj(s) && isObj(s.rank) ? s.rank.by : null;
+  return isObj(s) && captainHolds(s) && s.closes !== 'game' && s.score.hits !== 'objective' && !Array.isArray(s.score.categories) && !['worth', 'categories', 'roto'].includes(by);
+}
+/** What a captain's points are times when a game comes with one. */
+const CAPTAIN_TIMES = 2;
+/**
+ * The one rule: where two of you can have the same castaway, each of you has a captain, since without one two people with the same team tie. Whether this game comes with one: teams anyone can
+ * share, with more than one of them counting (a captain who's the only one would double everybody).
+ */
+function wantsCaptain(s) {
+  return canCaptain(s) && s.get.own === 'shared' && s.get.each > 1 && !(s.count.start === 1);
+}
+/** A game with its captain's multiplier set, or (0) with none. What else its captain had (nobody twice in a row) stays. */
+function withCaptain(s, times) {
+  const { captain, ...score } = isObj(s.score) ? s.score : {};
+  return { ...s, score: times ? { ...score, captain: { ...(isObj(captain) ? captain : {}), times } } : score };
+}
+/**
+ * A game as it's made or changed, its captain coming with sharing and going with it: `was`, the game before the change (left out: one being made). Somebody who took it off, or put it on
+ * where nobody shares, keeps what they chose until whether teams are shared changes. A game in stages, each of its own.
+ */
+function captainToo(s, was) {
+  if (isObj(s) && Array.isArray(s.stages)) {
+    const had = was && Array.isArray(was.stages) ? was.stages : [];
+    const stages = s.stages.map((x, i) => {
+      const old = had.find((y) => isObj(y) && y.id === (x && x.id)) || had[i];
+      const game = isObj(x) && isObj(x.game) ? captainToo(x.game, old && old.game) : null;
+      return game && game !== x.game ? { ...x, game } : x;
+    });
+    return stages.some((x, i) => x !== s.stages[i]) ? { ...s, stages } : s;
+  }
+  const has = isObj(s) && isObj(s.score) && s.score.captain !== undefined;
+  if (has && !canCaptain(s)) return withCaptain(s, 0);
+  const now = wantsCaptain(s), before = was ? wantsCaptain(was) : false;
+  if (now && !before && !has) return withCaptain(s, CAPTAIN_TIMES);
+  return has && before && !now ? withCaptain(s, 0) : s;
+}
+
 /**
  * C3: every multiplier a spec has, as one piece keyed by a condition (the sequence's factorOf): [{ on, times, ...condition }]. A
  * lineup's captain (score.captain, on 'captain'), each of score.times ('when', its window), each of score.multiply ('joined', with
@@ -5244,6 +5296,7 @@ function stagedWaits(s) {
 }
 
 module.exports = {
+  canCaptain, wantsCaptain, withCaptain, captainToo, CAPTAIN_TIMES,
   KEYS, SPEC_VERSION, VOCAB, SPORT_WAITS, TAKES, SETTLES_FOR, SEASON_TAKES, EACH_SETTLES_FOR, NAMES, NUMBERS, MAX_WINDOW, LATE_HOURS, windowed,
   RANKS, MAX_ORDER, MAX_WITHIN, MAX_CHIPS, MAX_PAIRS, WAGERS, WAGER_TOTAL, ODDS, oddsTimes, MAX_SPLIT, SPLIT_LEAST, SPLIT_STEP, splitBet, MAX_BANK, BANK, MAX_BONUS, BONUS_LINE, bankOf, drawsOnBank, isTicket, ticketOf, MAX_TICKET_LEGS, MAX_PAYS, TICKET, SHARES, SHRINK_PER, LEGS, MAX_LEGS, MAX_TIMES, MAX_WHEN, WHEN, MAX_JOINED, JOINED, multipliersOf, MAX_BOUNTY, BOUNTY, bountyOf, MAX_ROLE_SEATS, MAX_ROLE_POINTS, MAX_ROLE_NAME, ROLES, rolesOf, MAX_TWISTS, MAX_TWIST_NAME, MAX_TWIST_HOURS, TWIST, twistOf, PRESETS, PRESET_TYPES, TYPE_PRESETS, PRESET_LABELS, NO_WAIVERS, DRAFT_ROOM,
   MAX_GROUP_SLOTS, GROUP_SLOTS, MAX_IR, covers, poolFilter, needsPeople, poolCount, inFilter, MAX_LIVES, MAX_BUYBACKS, MAX_MULLIGANS, MAX_BUYBACK_COST, BUYBACK, SECOND_PICK, NEVER, poolParts, poolWays,

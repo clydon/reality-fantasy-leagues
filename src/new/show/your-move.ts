@@ -194,11 +194,7 @@ export function movesOf(g: GameView, o: MoveContext): YourMove[] {
     const title = `Your ${epAt(L.episode)} lineup`;
     const faces = L.starters.slice(0, L.slots);
     const lineup = { kind: "lineup" as const, faces, out: [], go: { tab: "lineup" as const } };
-    // What's missing: people, or only who counts double.
-    // Why it's asking again: whoever was captain went home, or sits on your bench.
-    const why = L.captainless && L.captainWas ? `${castName(L.captainWas.id)}${L.captainWas.out ? " went home" : "'s on your bench"} · ` : "";
-    const setVerb = L.captainless ? "Pick" : "Set";
-    const toSet = L.captainless ? "Pick a captain" : `Set your ${epAt(L.episode)} lineup`;
+    const toSet = `Set your ${epAt(L.episode)} lineup`;
     const need = g.lineupDue;
     if (need) {
       // A sport's open week needs you (lane 6 part 57), whatever week your mark is on: Home's words, by the reminder's rule.
@@ -214,7 +210,7 @@ export function movesOf(g: GameView, o: MoveContext): YourMove[] {
     } else if (late && late.episode === L.episode && !L.locked) {
       found.push(
         !L.set
-          ? { ...lineup, empty: Math.max(0, L.need - faces.length), title: toSet, line: lateWhy, action: setVerb, due: true }
+          ? { ...lineup, empty: Math.max(0, L.need - faces.length), title: toSet, line: lateWhy, action: "Set", due: true }
           : { ...lineup, empty: 0, title, line: L.carried ? "Last week's lineup · locks when you start watching" : lateOpen, action: "Edit", due: false }
       );
     } else if (g.revealFirst) {
@@ -226,15 +222,15 @@ export function movesOf(g: GameView, o: MoveContext): YourMove[] {
       // Game by game (TEMP-UI, Designs needed item 38): each player locks at their own game, the whole lineup by the week's last.
       const by = L.eachGame.until ? ` · all by ${o.when(L.eachGame.until)}` : "";
       found.push(!L.set
-        ? { ...lineup, empty: Math.max(0, L.need - faces.length), title: toSet, line: `Each player locks at their game${by}`, action: setVerb, due: true }
+        ? { ...lineup, empty: Math.max(0, L.need - faces.length), title: toSet, line: `Each player locks at their game${by}`, action: "Set", due: true }
         : { ...lineup, empty: 0, title, line: `Each player locks at their game${by}`, action: "Edit", due: false });
     } else if (!L.set) {
       found.push({
         ...lineup,
         empty: Math.max(0, L.need - faces.length),
         title: toSet,
-        line: (L.locksAt ?? L.airsAt) ? `${why}${why ? "locks" : "Locks"} ${o.when((L.locksAt ?? L.airsAt)!)}${L.carried && !L.captainless ? " · last week's stands in till then" : ""}` : g.catchingUp ? "Until you start watching" : "Locks at airtime",
-        action: setVerb,
+        line: (L.locksAt ?? L.airsAt) ? `Locks ${o.when((L.locksAt ?? L.airsAt)!)}${L.carried ? " · last week's stands in till then" : ""}` : g.catchingUp ? "Until you start watching" : "Locks at airtime",
+        action: "Set",
         due: true,
       });
     } else {

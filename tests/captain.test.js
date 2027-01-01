@@ -1,0 +1,274 @@
+// A captain wherever two of you can have the same person (BACKLOG 1186): there's always one, and nobody has to do anything. Until a seat chooses, it's the first it picked who's playing that
+// episode: the order it picked in, kept however its team was made (a private draft's sheet, by turns, dealt, its own at its own pace, a late joiner's, one it was given, whoever comes in
+// since). Whoever it chooses stays captain until it chooses another, and an episode they've gone home before, or sit out, is the next pick's. The twist: nobody twice in a row. Best ball and
+// a whole team; what a screen works out before it's saved (game/captain.ts) is the server's answer. Run with `npm test`.
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, as node --test runs it */
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const path = require("path");
+const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src"), "@db": path.join(__dirname, "..", "db") } });
+const S = require("../src/lib/game/state-logic.js");
+const G = require("../src/lib/game/game-spec/index.js");
+const Bots = require("../src/lib/game/bot-logic.js");
+const { captainAmong } = jiti("../src/lib/game/captain.ts");
+const { twistsOf } = jiti("../src/lib/game/game-twists.ts");
+const { steady } = require("./fixtures/steady-points.js");
+const A = S.ActiveRosterLogic;
+
+const CTX = {
+  moments: [
+    { id: "individualImmunity", label: "Won immunity", defaultPoints: { exclusive: 3, shared: 4 }, answeredBy: "research" },
+    { id: "idolFound", label: "Found an idol", defaultPoints: 2, answeredBy: "research" },
+    { id: "satOut", label: "Sat out", defaultPoints: -0.5, answeredBy: "research" },
+  ],
+  results: true, winner: true, roles: [], grouped: true, jury: true, phases: [{ id: "tribes" }, { id: "merged" }],
+};
+const shared = (count, each, captain = { times: 2 }, more = {}) => ({ preset: "weekly-lineup", get: { by: "draft", each, order: "blind", own: "shared" }, count, score: { by: "moments", points: null, captain }, ...more });
+/** Eight castaways (C0 to C7), ann and bo, six episodes, nobody on a team yet. */
+function league(spec) {
+  const s = S.defaultState();
+  S.updateSettings(s, "showId", "survivor");
+  for (let i = 0; i < 8; i++) S.addCastaway(s, `C${i}`);
+  s.players = ["ann", "bo"].map((id) => ({ id, name: id, color: "#000" }));
+  s.draftOrder = ["ann", "bo"];
+  S.updateSettings(s, "setupComplete", true);
+  assert.deepEqual(S.setGame(s, spec, { ctx: CTX }), []);
+  for (let n = 1; n <= 6; n++) S.ensureEpisodeNumber(s, n, false);
+  return steady(s);
+}
+const ep = (s, n) => s.episodes.find((e) => e.number === n);
+const cid = (s, i) => s.castaways[i].id;
+const ids = (s, xs) => xs.map((i) => cid(s, i));
+const no = (s, id) => s.castaways.findIndex((c) => c.id === id);
+/** A private draft, turned over: each seat's picks in the order they tapped them. */
+const drafted = (spec, ann, bo) => { const s = league(spec); assert.ok(S.BlindDraftLogic.reveal(s, { ann: ids(s, ann), bo: ids(s, bo) })); return s; };
+/** Who's captain in episode `n`, by number ("C3" is 3); null: nobody. */
+const cap = (s, n, who = "ann") => { const id = A.captainFor(s, ep(s, n).id, who); return id === null ? null : no(s, id); };
+const total = (s, who) => S.computeScores(s).find((r) => r.playerId === who).total;
+const lineup = (s, n, who, xs) => assert.ok(A.setLineup(s, ep(s, n).id, who, ids(s, xs)));
+function results(s, n, events, gone) {
+  for (const [i, type] of events) assert.ok(S.addScoringEvent(s, ep(s, n).id, type, cid(s, i)), type);
+  if (gone !== undefined) S.addElimination(s, ep(s, n).id, cid(s, gone), "Voted Out");
+}
+
+test("the order somebody picked in is kept however their team was made, and the first of it is captain", () => {
+  // A private draft: the order they tapped them, which is never the cast's own.
+  const blind = drafted(shared({ best: 3 }, 3), [5, 2, 7], [2, 5, 7]);
+  assert.deepEqual([S.PickOrder.of(blind, "ann"), S.PickOrder.of(blind, "bo")], [ids(blind, [5, 2, 7]), ids(blind, [2, 5, 7])]);
+  assert.deepEqual([cap(blind, 1), cap(blind, 1, "bo")], [5, 2], "the same three, and two different captains");
+  // By turns, and dealt: the draft's own log.
+  const turns = league({ ...shared({ best: 2 }, 2), get: { by: "draft", each: 2, order: "snake", own: "exclusive" } });
+  S.DraftLogic.forceStart(turns);
+  for (const i of [6, 1, 0, 3]) S.DraftLogic.pick(turns, cid(turns, i));
+  assert.deepEqual(turns.draftLog.map((e) => [no(turns, e.castawayId), e.playerId]), [[6, "ann"], [1, "bo"], [0, "bo"], [3, "ann"]]);
+  assert.deepEqual([cap(turns, 1), cap(turns, 1, "bo")], [6, 1]);
+  const dealt = league({ ...shared({ best: 2 }, 2), get: { by: "draft", each: 2, order: "draw", own: "shared" } });
+  S.DraftLogic.forceStart(dealt);
+  if (!dealt.draw) assert.ok(S.DrawLogic.draw(dealt, "seed"));
+  assert.equal(A.captainFor(dealt, ep(dealt, 1).id, "ann"), dealt.draftLog.find((e) => e.playerId === "ann").castawayId, "the first out of the hat");
+  // At your own pace: each picks their own.
+  const pace = league(shared({ best: 3 }, 3));
+  results(pace, 1, [[0, "idolFound"]], 7);
+  S.GhostLogic.paceAll(pace, 1);
+  assert.equal(S.GhostLogic.pickTeam(pace, "ann", ids(pace, [4, 0, 6])), null);
+  assert.equal(cap(pace, 1), 4);
+  // One given after the draft.
+  const given = drafted(shared({ best: 2 }, 2), [0, 1], [1, 0]);
+  given.players.push({ id: "di", name: "di", color: "#000", active: false });
+  S.activatePlayer(given, "di", ids(given, [6, 4]));
+  assert.equal(cap(given, 1, "di"), 6);
+});
+
+test("one who goes home: the next pick who's playing, from the episode after; a choice holds till they go", () => {
+  const s = drafted(shared({ best: 2 }, 4), [3, 1, 6, 0], [0, 1, 2, 3]);
+  results(s, 1, [[3, "individualImmunity"]], 3);
+  assert.deepEqual([cap(s, 1), cap(s, 2)], [3, 1], "captain in the episode they left in, and not the one after");
+  assert.ok(A.setCaptain(s, ep(s, 2).id, "ann", cid(s, 6)));
+  assert.deepEqual([cap(s, 1), cap(s, 2), cap(s, 3)], [3, 6, 6], "theirs from there on, and nothing before it moves");
+  results(s, 3, [], 6);
+  assert.deepEqual([cap(s, 3), cap(s, 4)], [6, 1]);
+  // Back to the first pick, asked for.
+  assert.ok(A.setCaptain(s, ep(s, 4).id, "ann", cid(s, 0)));
+  assert.equal(cap(s, 5), 0);
+  assert.ok(A.setCaptain(s, ep(s, 5).id, "ann", null));
+  assert.deepEqual([cap(s, 4), cap(s, 5)], [0, 1]);
+  assert.match(A.validateCaptain(s, ep(s, 4).id, "ann", cid(s, 3)), /one of your team/, "nobody who's gone");
+});
+
+test("one who's benched: the next pick who's starting; back in the lineup, whoever was chosen has it again", () => {
+  const s = drafted(shared({ start: 2 }, 4), [5, 2, 7, 0], [0, 1, 2, 3]);
+  lineup(s, 1, "ann", [2, 7]);
+  assert.equal(cap(s, 1), 2, "the first pick isn't starting");
+  lineup(s, 1, "ann", [7, 5]);
+  assert.equal(cap(s, 1), 5);
+  assert.ok(A.setCaptain(s, ep(s, 1).id, "ann", cid(s, 7)));
+  lineup(s, 2, "ann", [0, 2]);
+  assert.deepEqual([cap(s, 1), cap(s, 2)], [7, 2]);
+  lineup(s, 3, "ann", [0, 7]);
+  assert.equal(cap(s, 3), 7);
+  assert.equal(A.validateCaptain(s, ep(s, 3).id, "ann", cid(s, 2)), "Your captain is one of your starters");
+  // Nothing of it is ever due, and a game with none never says a word.
+  const { actionItems } = require("../src/lib/game/action-items.js");
+  assert.deepEqual(actionItems(s, "ann", 0).filter((x) => x.kind === "lineup"), []);
+});
+
+test("a first lineup nobody set is their first picks, in the order they tapped them, so there's a captain in it", () => {
+  const s = drafted(shared({ start: 2 }, 4), [5, 2, 7, 0], [0, 1, 2, 3]);
+  assert.equal(Bots.draftFill(s), 2);
+  assert.deepEqual(ep(s, 1).lineups.ann, ids(s, [5, 2]));
+  assert.equal(cap(s, 1), 5);
+  // A team made before the order was kept is left to its person, as it always was.
+  const old = drafted(shared({ start: 2 }, 4), [5, 2, 7, 0], [0, 1, 2, 3]);
+  old.players.forEach((p) => { delete p.teamOrder; });
+  assert.equal(Bots.draftFill(old), 0);
+});
+
+test("whoever comes in since is last in line, whoever they're in for", () => {
+  const s = drafted(shared({ best: 2 }, 3), [3, 1, 6], [0, 1, 2]);
+  results(s, 1, [], 3);
+  S.Core.removeOwner(s, cid(s, 3), "ann");
+  S.Core.addOwner(s, cid(s, 4), "ann");
+  s.midSeason = { ...(s.midSeason || {}), log: [{ id: "m1", kind: "replace", playerId: "ann", droppedCastawayId: cid(s, 3), addedCastawayId: cid(s, 4), episode: 1, at: "2099-01-01T00:00:00Z" }] };
+  assert.deepEqual(S.PickOrder.of(s, "ann"), ids(s, [3, 1, 6, 4]));
+  assert.deepEqual([cap(s, 1), cap(s, 2)], [3, 1], "their second pick, not who came in");
+  results(s, 2, [], 1);
+  results(s, 3, [], 6);
+  assert.deepEqual([cap(s, 3), cap(s, 4)], [6, 4]);
+});
+
+test("best ball: doubled first, then the best few count; all of them, where all count", () => {
+  const s = drafted(shared({ best: 2 }, 3), [0, 1, 2], [1, 0, 2]);
+  // Ann: 4 doubled is 8, an 8 and a 4: her captain and the 8 count. Bo: 8 doubled, and a 4.
+  results(s, 1, [[0, "idolFound"], [1, "individualImmunity"], [2, "idolFound"]]);
+  assert.deepEqual([total(s, "ann"), total(s, "bo")], [16, 20], "no longer a tie");
+  const lines = A.episodeScore(s, ep(s, 1), "ann").lines;
+  assert.deepEqual(lines.map((l) => [no(s, l.castawayId), l.points, l.counted, l.captain]), [[0, 8, true, true], [1, 8, true, false], [2, 4, false, false]]);
+  const all = drafted(shared({ best: 3 }, 3), [2, 1, 0], [1, 0, 2]);
+  results(all, 1, [[0, "idolFound"], [1, "individualImmunity"], [2, "satOut"]]);
+  assert.deepEqual([total(all, "ann"), total(all, "bo")], [10, 19], "a captain's loss counts double too");
+  // Without one it's what it always was.
+  const plain = drafted({ ...shared({ best: 2 }, 3), score: { by: "moments", points: null } }, [0, 1, 2], [1, 0, 2]);
+  results(plain, 1, [[0, "idolFound"], [1, "individualImmunity"], [2, "idolFound"]]);
+  assert.deepEqual([total(plain, "ann"), total(plain, "bo")], [12, 12]);
+});
+
+test("nobody twice in a row: the choice refused, the automatic one skips, and the only one left can be it again", () => {
+  const s = drafted(shared({ best: 3 }, 3, { times: 2, rest: true }), [3, 1, 6], [0, 1, 2]);
+  assert.deepEqual([1, 2, 3, 4].map((n) => cap(s, n)), [3, 1, 3, 1], "her first two picks turn about");
+  // She chooses her third for Episode 2: theirs then, her first pick's the one after, and theirs again after that.
+  assert.ok(A.setCaptain(s, ep(s, 2).id, "ann", cid(s, 6)));
+  assert.deepEqual([1, 2, 3, 4].map((n) => cap(s, n)), [3, 6, 3, 6]);
+  assert.equal(A.setCaptain(s, ep(s, 3).id, "ann", cid(s, 6)), false);
+  assert.equal(A.validateCaptain(s, ep(s, 3).id, "ann", cid(s, 6)), "C6 was your captain last time. Pick somebody else this time");
+  assert.equal(A.validateCaptain(s, ep(s, 3).id, "ann", cid(s, 1)), null);
+  // Down to one: captain again and again.
+  results(s, 1, [], 3);
+  results(s, 2, [], 1);
+  assert.deepEqual([cap(s, 2), cap(s, 3), cap(s, 4)], [6, 6, 6]);
+  assert.equal(A.validateCaptain(s, ep(s, 4).id, "ann", cid(s, 6)), null);
+  // In a lineup, it's of who's starting; and the walk over the season says what each episode says alone.
+  const l = drafted(shared({ start: 2 }, 4, { times: 2, rest: true }), [5, 2, 7, 0], [0, 1, 2, 3]);
+  lineup(l, 1, "ann", [5, 2]);
+  lineup(l, 1, "bo", [0, 1]);
+  assert.deepEqual([1, 2, 3].map((n) => cap(l, n)), [5, 2, 5]);
+  assert.match(A.validateCaptain(l, ep(l, 2).id, "ann", cid(l, 5), ids(l, [5, 2])), /was your captain last time/);
+  assert.equal(A.validateCaptain(l, ep(l, 2).id, "ann", cid(l, 5), ids(l, [5])), null, "starting only them");
+  for (const n of [1, 2, 3]) results(l, n, [[5, "idolFound"], [2, "idolFound"], [0, "idolFound"]]);
+  const alone = (who) => [1, 2, 3].reduce((t, n) => t + A.episodeScore(l, ep(l, n), who).total, 0);
+  assert.deepEqual([total(l, "ann"), total(l, "bo")], [36, 20]);
+  assert.deepEqual([alone("ann"), alone("bo")], [36, 20]);
+  // A computer player's is its best, or its next best where that was theirs last time.
+  const b = drafted(shared({ start: 2 }, 3, { times: 2, rest: true }), [5, 2, 7], [0, 1, 2]);
+  b.players[1].automated = true;
+  lineup(b, 1, "ann", [5, 2]);
+  Bots.run(b);
+  const first = cap(b, 1, "bo");
+  results(b, 1, [[first, "individualImmunity"], [first, "individualImmunity"]]);
+  Bots.run(b);
+  assert.ok(ep(b, 2).lineups.bo.includes(cid(b, first)) && cap(b, 2, "bo") !== first);
+  assert.equal(Bots.hasWork(b), false);
+});
+
+test("a late joiner's is their own first pick, from their own start; the twist never looks before it", () => {
+  const s = drafted(shared({ best: 2 }, 3, { times: 2, rest: true }), [3, 1, 6], [0, 1, 2]);
+  results(s, 1, [[4, "idolFound"]], 7);
+  results(s, 2, [[4, "idolFound"]]);
+  const p = S.RosterLogic.addPlayer(s, "cy", "#000", undefined, { late: true }) || s.players.at(-1);
+  if (!p.lateJoin) p.lateJoin = { startEpisode: null, catchingUp: true };
+  assert.equal(S.GhostLogic.begin(s, p.id, 2, ids(s, [4, 0, 5])), null);
+  assert.deepEqual([cap(s, 2, p.id), cap(s, 3, p.id), cap(s, 4, p.id)], [4, 0, 4]);
+  // Nobody else can see them, captain and all.
+  const seen = S.GhostLogic.viewFor(s, "ann", 2);
+  assert.equal(JSON.stringify(seen).includes(p.id), false);
+});
+
+test("at your own pace: in your copy it's as it was then, and nothing from a later episode says otherwise", () => {
+  const s = league(shared({ best: 3 }, 3));
+  results(s, 1, [[4, "idolFound"]]);
+  results(s, 2, [[0, "idolFound"]], 4);
+  results(s, 3, [[0, "idolFound"]], 0);
+  S.GhostLogic.paceAll(s, 1);
+  assert.equal(S.GhostLogic.pickTeam(s, "ann", ids(s, [4, 0, 6])), null);
+  const mine = S.GhostLogic.viewFor(s, "ann", 1);
+  assert.equal(A.captainFor(mine, ep(mine, 2).id, "ann"), cid(s, 4), "still captain: they go home in the one to watch");
+  const t = twistsOf(mine, "ann", 2, new Map()).captain;
+  assert.deepEqual([t.castawayId, t.among.length, t.order, t.named, t.rests, t.team, t.open], [cid(s, 4), 3, ids(s, [4, 0, 6]), null, null, true, true]);
+  assert.equal(S.GhostLogic.applyAs(s, "ann", 1, ep(s, 2).id, (v) => { assert.ok(A.setCaptain(v, ep(v, 2).id, "ann", cid(s, 6))); return null; }), null);
+  assert.deepEqual([cap(s, 1), cap(s, 2), cap(s, 3)], [4, 6, 6]);
+});
+
+test("a result put right never changes who was captain", () => {
+  const s = drafted(shared({ best: 2 }, 3, { times: 2, rest: true }), [3, 1, 6], [6, 1, 3]);
+  results(s, 1, [[3, "satOut"], [1, "idolFound"], [6, "individualImmunity"]]);
+  results(s, 2, [[1, "idolFound"]]);
+  const was = [1, 2, 3].flatMap((n) => [cap(s, n), cap(s, n, "bo")]);
+  const before = total(s, "ann");
+  s.episodes[0].scoringEvents = [];
+  results(s, 1, [[3, "individualImmunity"]]);
+  assert.notEqual(total(s, "ann"), before);
+  assert.deepEqual([1, 2, 3].flatMap((n) => [cap(s, n), cap(s, n, "bo")]), was);
+});
+
+test("put in a game that's going, it starts with the next episode: nothing already played is scored again", () => {
+  const s = drafted({ ...shared({ best: 2 }, 3), score: { by: "moments", points: null } }, [3, 1, 6], [6, 1, 3]);
+  results(s, 1, [[3, "idolFound"], [6, "idolFound"]]);
+  const was = [total(s, "ann"), total(s, "bo")];
+  assert.deepEqual(S.setGame(s, { ...S.gameOf(s), score: { ...S.gameOf(s).score, captain: { times: 2, rest: true, from: 2 } } }, { ctx: CTX }), []);
+  assert.deepEqual([total(s, "ann"), total(s, "bo")], was);
+  assert.deepEqual([cap(s, 1), cap(s, 2), cap(s, 3)], [null, 3, 1]);
+  assert.deepEqual(G.specOf(s.settings).score.captain, { times: 2, rest: true, from: 2 });
+});
+
+test("where two can have the same person there's a captain, and it goes with sharing; what the maker chose stays", () => {
+  const plain = { ...shared({ best: 3 }, 3), score: { by: "moments", points: null }, rank: { by: "total" } };
+  const alone = { ...plain, get: { ...plain.get, own: "exclusive", order: "snake" } };
+  const times = (s) => s.score.captain?.times ?? 0;
+  assert.deepEqual([times(G.captainToo(plain)), times(G.captainToo(alone))], [2, 0]);
+  const on = G.captainToo(plain);
+  assert.deepEqual([times(G.captainToo({ ...on, get: alone.get }, on)), times(G.captainToo(plain, alone))], [0, 2], "no sharing and it goes, sharing and it's back");
+  // Taken off, it stays off whatever else changes; put on where nobody shares, it stays on.
+  assert.equal(times(G.captainToo({ ...plain, get: { ...plain.get, each: 4 } }, plain)), 0);
+  const put = G.withCaptain(alone, 3);
+  assert.equal(times(G.captainToo({ ...put, get: { ...put.get, each: 4 } }, put)), 3);
+  // Not where points don't decide it, nor where it would double everybody, nor where the engine can't have one.
+  for (const [s, why] of [[{ ...plain, rank: { by: "worth" } }, "by worth"], [{ ...plain, count: { start: 1 } }, "one starter"], [{ ...plain, get: { ...plain.get, each: 1 }, count: { best: 1 } }, "one each"], [{ ...plain, closes: "game" }, "locked a game at a time"], [{ ...plain, score: { ...plain.score, hits: "objective" } }, "each objective once"], [{ get: plain.get, count: { all: true }, score: { by: "place" } }, "how long they last"], [{ get: { by: "none" }, count: null, score: { by: "answers" } }, "questions"]]) assert.equal(G.wantsCaptain(s), false, why);
+  assert.equal(times(G.captainToo({ ...on, closes: "game" }, on)), 0, "one that can't have it any more loses it");
+  assert.ok(G.wantsCaptain({ get: { by: "draft", each: 3, own: "shared" }, count: { all: true }, score: { by: "stats", points: {} }, rank: { by: "total" } }), "a sport's whole team");
+});
+
+test("what a screen works out before it's saved is what the server says", () => {
+  const pick = (xs, n) => xs[n % xs.length];
+  for (let k = 0; k < 60; k++) {
+    const rest = k % 2 === 1;
+    const order = [0, 1, 2, 3, 4, 5].map((i) => (i * (k % 5 === 4 ? 1 : 5) + k) % 6).filter((x, i, a) => a.indexOf(x) === i).slice(0, 4);
+    const s = drafted(shared({ start: 2 }, order.length, { times: 2, ...(rest ? { rest: true } : {}) }), order, order);
+    lineup(s, 1, "ann", [order[0], order[1]]);
+    const two = [pick(order, k), pick(order, k + 1 + (k % 2))].filter((x, i, a) => a.indexOf(x) === i);
+    lineup(s, 2, "ann", two);
+    const named = k % 3 ? cid(s, pick(two, k)) : null;
+    const view = twistsOf(s, "ann", 2, new Map()).captain;
+    const mine = captainAmong(ids(s, two), view, named);
+    if (named) A.setCaptain(s, ep(s, 2).id, "ann", named);
+    assert.equal(mine, A.captainFor(s, ep(s, 2).id, "ann"), `case ${k}`);
+  }
+});

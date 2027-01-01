@@ -28,6 +28,9 @@ export interface Player {
   /** Step A11 part 5c of docs/PLAN-start-a-game-gpt.md: what a team given after the draft cost under a price (a late joiner's own
    *  draft, or castaways whoever runs the game gave them): a stock market's cash counts it as it counts the draft's log. */
   joinPaid?: number;
+  /** The order this seat picked its team in, where the draft's log doesn't have it (a private draft's sheet, a team of its own at its own pace, a late joiner's):
+   *  StateLogic.PickOrder (BACKLOG 1186). Absent: a team made before it was kept, or one the log has. */
+  teamOrder?: string[];
   /** Before 2026-11-13, one seat's switch (Backstage › Members, "Plays at their own pace"); now the game's setting, for everyone
    *  (StateLogic.GhostLogic.pace: any game that isn't strict). Read nowhere; a seat that still carries it is covered, and setPace clears it. It kept their
    *  moves for an aired episode stay open until they've watched it or the next one airs (StateLogic.GhostLogic.lateWindow). */
@@ -248,8 +251,8 @@ export interface Episode {
   scoringEvents: ScoringEvent[];
   lineups: Record<string, string[]>;
   lineupsLocked: boolean;
-  /** A lineup's captain for this episode (step A9 part 2, a game with a captain): castaway id, or null for none. Absent: the
-   *  last one named carries (ActiveRosterLogic.captainFor). */
+  /** Who a seat named captain for this episode (step A9 part 2, a game with a captain): castaway id, or null, back to the first it picked. Absent: the
+   *  last one named carries. Who it is then is ActiveRosterLogic.captainFor's to say (never this on its own). */
   captains?: Record<string, string | null>;
   /** Step A10 part 1, a game with group slots (the spec's get.groups): each player's slots picked for this episode, by the
    *  slot's number (null: emptied), carried until a later episode's pick (GroupSlotLogic.standing). Absent: nothing picked here. */
@@ -406,6 +409,9 @@ export interface LeagueSettings {
    *  Outlast in reverse (score.reverse). */
   bestBall?: boolean;
   captainTimes?: number;
+  /** BACKLOG 1186, absent unless a game says it: nobody captain two episodes in a row (score.captain.rest); the first episode with a captain (score.captain.from). */
+  captainRest?: boolean;
+  captainFrom?: number;
   pointsTimes?: import("./game-spec/index.js").SpecWhen[];
   /** Step C3, absent unless a game says it: a draft's multiplier on how a holding joined (the spec's score.multiply). */
   joinedTimes?: import("./game-spec/index.js").SpecJoined[];

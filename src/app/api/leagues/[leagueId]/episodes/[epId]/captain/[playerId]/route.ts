@@ -8,10 +8,10 @@ import { lateMark } from "@/lib/server/own-pace-seats";
 import { forPlayerChange } from "@/lib/server/change-log";
 import { cameLate, lateMoment, tapOn, tooLate } from "@/lib/server/late-pick";
 
-// BACKLOG 471 (13): name a captain in a game with no lineups, a sport's draft whose whole team counts (the Game-night draft): anyone
-// on your team for the episode, whose points multiply (the spec's score.captain), until the episode locks at its game's start
-// (ActiveRosterLogic.validateCaptain). Nobody named, the game counts your first pick (captainFor). A lineup's captain is named with its
-// lineup (the lineups route). A member names their own; whoever runs the game anyone's, logged as theirs. Refused with the reason.
+// BACKLOG 471 (13), 1186: name a captain on its own, one tap: anyone on your team for the episode where nobody sets a lineup, one of the
+// starters it has where they do (a lineup being changed names its own with it: the lineups route). Their points multiply (the spec's
+// score.captain), until the episode locks (ActiveRosterLogic.validateCaptain). Nobody named, or null: your first pick who's playing
+// (captainFor). A member names their own; whoever runs the game anyone's, logged as theirs. Refused with the reason.
 export const PUT = apiRoute(
   async (req, { params }: { params: Promise<{ leagueId: string; epId: string; playerId: string }> }) => {
     const { leagueId, epId, playerId } = await params;
@@ -22,8 +22,7 @@ export const PUT = apiRoute(
     if (membership.role !== "commissioner" && membership.role !== "admin" && playerId !== membership.playerId) {
       throw new HttpError(403, "You can only name your own captain");
     }
-    const problemIn = (v: LeagueState, at?: number) =>
-      StateLogic.StatsLogic.wholeTeam(v) ? StateLogic.ActiveRosterLogic.validateCaptain(v, epId, playerId, captainId, undefined, at) : "This game's captain is named with its lineup";
+    const problemIn = (v: LeagueState, at?: number) => StateLogic.ActiveRosterLogic.validateCaptain(v, epId, playerId, captainId, undefined, at);
     let cameAt: number | null = null;
     await withLeagueLock(leagueId, async (s) => {
       // A late joiner catching up, or someone at their own pace: their episode, as they see the league (the lineups route's way).

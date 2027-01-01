@@ -361,6 +361,14 @@ function nameOf(s) {
 
 /** A multiplier in words (A9 part 2): "double", "triple", "half", "1.5 times". */
 const timesWord = (x) => ({ 2: 'double', 3: 'triple', 4: 'quadruple', 0.5: 'half', 1.5: '1½ times' })[x] || `${x} times`;
+/** A game's captain (score.captain), or null. */
+const captainOf = (s) => (isObj(s.score) && isObj(s.score.captain) && isNum(s.score.captain.times) ? s.score.captain : null);
+/** Who it is and what it does, one line everywhere the rules are read (BACKLOG 1186: there's always one). */
+function captainRule(s, w) {
+  const c = captainOf(s), word = timesWord(c.times);
+  // (Put in with the game on, it counts from the next one played: `from`.)
+  return `${isInt(c.from, 1) ? `From ${cap(w.part)} ${c.from}, your` : 'Your'} captain scores ${/times$/.test(word) ? `${word} as much` : word}. It's your first pick${countKind(s.count) === 'start' ? " who's starting" : ''}, until you choose somebody else.${c.rest === true ? ` Nobody is your captain two ${w.parts} in a row.` : ''}`;
+}
 /** When a draft's points multiply (A9 part 2: score.times), as a phrase: "in the finale", "in Episode 7", "in Episodes 1–3",
  *  "from Episode 10 on", "in Merged". */
 function whenPhrase(t, w) {
@@ -570,12 +578,12 @@ function sentenceParts(s, w) {
     else if (budget && !budget.auction) put(` under a salary cap of ${budget.total}`, 'get');
     if (budget && budget.trade && tradeWhen(s, w)) put(`, then buys and sells ${tradeWhen(s, w)}`, 'get');
     if (count === 'start') put(` and starts ${s.count.start} each ${w.part}${slotsOf(s) ? ` (${slotsPhrase(s)})` : ''}`, 'count');
-    // A9 part 2: a lineup's captain.
-    if (count === 'start' && isObj(s.score.captain) && isNum(s.score.captain.times)) put(`, one of them a captain who scores ${timesWord(s.score.captain.times)}`, 'score');
-    // BACKLOG 471 (13): a whole team's captain (a sport's draft where everyone counts).
-    if (count === 'all' && isObj(s.score.captain) && isNum(s.score.captain.times)) put(`, one of them a captain who scores ${timesWord(s.score.captain.times)}`, 'score');
+    // A captain: of a lineup (A9 part 2), or of a team with none (BACKLOG 471, 13; best ball's after how many count, 1186).
+    const captain = captainOf(s);
+    if (captain && count !== 'best') put(`, one of them a captain who scores ${timesWord(captain.times)}`, 'score');
     // Best ball of the whole team: "all 3 count", never "best 3 of 3" (impeccable's clarify, 2026-11-08).
     if (count === 'best') put(wholeTeam(s) ? `, and all ${s.count.best} count each ${w.part}` : `, and their best ${s.count.best} count each ${w.part}${slotsOf(s) ? ` (${slotsPhrase(s)})` : ''}`, 'count');
+    if (captain && count === 'best') put(`, with a captain who scores ${timesWord(captain.times)}`, 'score');
     // A10 part 1: group slots.
     const slots = groupSlotsOf(s);
     if (slots) put(`, plus ${slots.slots === 1 ? 'a slot' : `${say(slots.slots)} slots`} for a pair or team the show forms`, 'get');
@@ -1661,18 +1669,13 @@ function rulesOf(s, w) {
     at('each');
     if (count === 'start') rules.push(`Before each ${w.part}, start ${say(s.count.start)}. Only starters score.`);
     // (Round 5, B2: the captain's step beside starting, so How it plays' first steps say it.)
-    if (count === 'start' && isObj(s.score.captain) && isNum(s.score.captain.times)) {
-      rules.push(`Name one of your starters captain each ${w.part}: their points count ${timesWord(s.score.captain.times)}. Name nobody and your last captain keeps it, while they're starting.`);
-    }
+    if (count === 'start' && captainOf(s)) rules.push(captainRule(s, w));
     // Cast properties (chunk 5): the lineup's slots.
     if (slotsOf(s)) rules.push(`The lineup is ${slotsPhrase(s)}: each starter fills a slot that takes them${slotsOf(s).some((x) => x.values.length > 1) ? ', a flex any of its positions' : ''}.${count === 'best' ? ' Your best that fit the slots count.' : ''}`);
     // A9 part 2: best ball, a lineup's captain, when the points multiply, Outlast in reverse.
     if (count === 'best') rules.push(wholeTeam(s) ? `Each ${w.part}, all ${say(s.count.best)} count: no lineups to set.` : `Each ${w.part}, your best ${say(s.count.best)} count, whoever they are: no lineups to set.`);
     if (count === 'all' && s.score.by !== 'place') rules.push('Everyone you draft scores.');
-    // BACKLOG 471 (13): a whole team's captain, named until the game starts; nobody named, your first pick.
-    if (count === 'all' && isObj(s.score.captain) && isNum(s.score.captain.times)) {
-      rules.push(`One of your team is your captain: their points count ${timesWord(s.score.captain.times)}. It's your first pick unless you name another before the ${w.part}.`);
-    }
+    if (count !== 'start' && captainOf(s)) rules.push(captainRule(s, w));
     if (s.score.by === 'moments') rules.push(w.groups.length ? `${s.score.only === undefined && s.score.hits === undefined ? 'Fantasy points' : 'Points'} come from what happens: ${listOf(w.groups)}.` : `${s.score.only === undefined && s.score.hits === undefined ? 'Fantasy points' : 'Points'} come from what happens in each ${w.part}.`);
     rules.push(...newMomentsRule(s, w));
     if (s.score.by === 'stats' && longTable(s.score, w)) rules.push(`Points come from ${statTableOf(s.score, w).length} of their stats, each worth its own.`);
@@ -2191,6 +2194,7 @@ function twistShorts(s, w) {
   const rank = s.rank || {};
   const asks = Array.isArray(s.ask) ? s.ask.filter(isObj) : [];
   if (isObj(sc.captain) && isNum(sc.captain.times)) out.push(`Captain scores ${timesShort(sc.captain.times)}`);
+  if (isObj(sc.captain) && sc.captain.rest === true) out.push('No captain twice in a row');
   for (const t of Array.isArray(sc.times) ? sc.times.filter(isObj) : []) out.push(t.finale ? `Finale counts ${timesShort(t.times)}` : isNum(t.episode) ? `${w.Part} ${t.episode} counts ${timesShort(t.times)}` : `Some ${w.parts} count ${timesShort(t.times)}`);
   if (sc.reverse && !(g.by === 'draft' && sc.by === 'place')) out.push('First out scores most');
   if (isObj(sc.bounty)) out.push('Bounties');

@@ -348,7 +348,7 @@ function MovesBody({
   const open = (t: SheetTab): boolean => {
     const g = game(t.leagueId);
     if (g && pickup(g.leagueId)) return true;
-    if (t.kind === "lineup") return !!g && lineupOpen(g) && ((lineups[g.leagueId]?.length ?? 0) < g.lineup!.need || (!!g.lineup!.captainless && !captains[g.leagueId]));
+    if (t.kind === "lineup") return !!g && lineupOpen(g) && ((lineups[g.leagueId]?.length ?? 0) < g.lineup!.need);
     if (t.kind === "pool") return !!g && pickOpen(g) && (picks[g.leagueId]?.length ?? 0) < (g.pick?.each ?? 1);
     return false;
   };
@@ -603,7 +603,7 @@ function MovesBody({
   // (The only thing in the sheet, whatever else of yours is on this league.)
   const solo = sport && tabs.length === 1 && tabs[0].kind === "lineup" ? (game(tabs[0].leagueId) ?? null) : null;
   const own = solo?.lineup ?? null;
-  const asIs = !!solo && !!own?.games && own.set && !own.captainless && !pickup(solo.leagueId) && sameSet(lineups[solo.leagueId] ?? [], own.starters);
+  const asIs = !!solo && !!own?.games && own.set && !pickup(solo.leagueId) && sameSet(lineups[solo.leagueId] ?? [], own.starters);
   const onAir = !!show.upNext?.live && show.upNext.number === lateEp;
   const resultsIn = lateEp != null && show.episodes?.reveal?.episode === lateEp;
   return (
