@@ -157,11 +157,11 @@ const flat = (t) => t.replace(/\s+/g, " ").trim();
     await sam.shot("1-alone");
     await sam.p.locator("[data-invite]").click();
     await sam.p.locator('[data-come-in="letters"]').waitFor();
-    check(await until(async () => /^[AEUY][BCDFGHJKLMNPQRTWXZ]{3}$/.test((await sam.p.locator("[data-letters]").getAttribute("data-letters")) ?? "")), "one tap, and there are four letters");
-    const letters = await sam.p.locator("[data-letters]").getAttribute("data-letters");
+    check(await until(async () => /^[AEUY][BCDFGHJKLMNPQRTWXZ]{3}$/.test((await sam.p.locator("div[data-letters]").getAttribute("data-letters")) ?? "")), "one tap, and there are four letters");
+    const letters = await sam.p.locator("div[data-letters]").getAttribute("data-letters");
     await wait(600);
     await sam.shot("2-letters");
-    const PARTS = ["[data-couch-switch]", "[data-letters-switch]", "[data-letters]", "[data-letters-send]"];
+    const PARTS = ["[data-couch-switch]", "[data-letters-switch]", "div[data-letters]", "[data-letters-send]"];
     if (on("ask")) {
       const [body, sheet] = [await sam.text("[data-come-in]"), await sam.p.locator("[data-come-in]").evaluate((el) => el.closest("[role=dialog]").scrollHeight - el.closest("[role=dialog]").clientHeight)];
       check(!/[—–]/.test(body) && body.includes(`gameyourshow.com/${letters}`) && sheet <= 1, "the address under them, and all of it on one screen", { body, sheet });
@@ -172,7 +172,7 @@ const flat = (t) => t.replace(/\s+/g, " ").trim();
       for (const [w_, h] of [[W, H], ...ALSO]) {
         await sam.p.setViewportSize({ width: w_, height: h });
         await wait(400);
-        const over = await sam.p.locator("[data-letters] b[aria-hidden]").evaluateAll((els) => els.map((e) => ((t) => ((e.textContent = "W"), e.scrollWidth - e.clientWidth, [e.scrollWidth - e.clientWidth, (e.textContent = t)][0]))(e.textContent)));
+        const over = await sam.p.locator("div[data-letters] b[aria-hidden]").evaluateAll((els) => els.map((e) => ((t) => ((e.textContent = "W"), e.scrollWidth - e.clientWidth, [e.scrollWidth - e.clientWidth, (e.textContent = t)][0]))(e.textContent)));
         check(over.length === 4 && over.every((n) => n <= 0), `a W fits its tile at ${w_}`, over);
       }
       await sam.p.setViewportSize({ width: W, height: H });
@@ -185,15 +185,16 @@ const flat = (t) => t.replace(/\s+/g, " ").trim();
       check(JSON.stringify(was) === JSON.stringify(off) && (await sam.p.locator("[data-letters-send]").isDisabled()), "the letters off: nothing moves, and there's nothing to send", { was, off });
       await sam.shot("2b-letters-off");
       await sam.p.locator("[data-letters-switch]").click();
-      check(await until(async () => (await sam.p.locator('[data-letters-switch="on"]').count()) === 1 && (await sam.p.locator("[data-letters]").getAttribute("data-letters")) === letters), "on again, and they're the same ones");
+      check(await until(async () => (await sam.p.locator('[data-letters-switch="on"]').count()) === 1 && (await sam.p.locator("div[data-letters]").getAttribute("data-letters")) === letters), "on again, and they're the same ones");
       await sam.p.locator("[data-couch-switch=on]").click();
-      check(await until(async () => (await sam.p.locator('[data-come-in="nobody"]').count()) === 1) && /Needs the couch on/.test(await sam.text("[data-letters-switch]")), "the couch off: no letters either, and it says what they need", await sam.text("[data-come-in]"));
+      check(await until(async () => (await sam.p.locator('[data-come-in="nobody"]').count()) === 1) && /Let your friends join first/.test(await sam.text("[data-letters-switch]")), "the couch off: no letters either, and it says what they need", await sam.text("[data-come-in]"));
       check(JSON.stringify(was.slice(0, 2).map((x) => x[0])) === JSON.stringify((await places(sam.p, PARTS)).slice(0, 2).map((x) => x[0])), "and neither switch has moved", await places(sam.p, PARTS));
       await sam.shot("2c-couch-off");
+      await sam.p.waitForTimeout(600); // (Two quick taps of it are one.)
       await sam.p.locator("[data-couch-switch=off]").click();
       await until(async () => (await sam.p.locator('[data-come-in="couch"]').count()) === 1);
       await sam.p.locator("[data-letters-switch]").click();
-      check(await until(async () => (await sam.p.locator('[data-letters-switch="on"]').count()) === 1 && (await sam.p.locator("[data-letters]").getAttribute("data-letters")) === letters), "the couch on, and the letters as they were");
+      check(await until(async () => (await sam.p.locator('[data-letters-switch="on"]').count()) === 1 && (await sam.p.locator("div[data-letters]").getAttribute("data-letters")) === letters), "the couch on, and the letters as they were");
     }
     await sam.p.locator("[role=dialog] button[aria-label=Close]").last().click();
     await sam.p.locator("[data-come-in]").waitFor({ state: "detached" });
@@ -318,7 +319,8 @@ const flat = (t) => t.replace(/\s+/g, " ").trim();
         await r.shot("8-riley");
         await r.list();
         await r.shot("9-list");
-        check(/Dev \S+ Sam’s letters with you Take out/.test(await r.text("[data-talk-here-list]")) && /Who can join The couch, [A-Z]{4}$/.test(await r.text("[data-talk-here-list]")), "his row: whose letters, who he says, and out", await r.text("[data-talk-here-list]"));
+        // (His team is its letters, drawn.)
+        check(/Dev Sam’s letters with you Take out/.test(await r.text("[data-talk-here-list]")) && (await r.p.locator("[data-talk-here-list] svg[data-letters]").count()) === 1 && /Who can join The couch, [A-Z]{4}$/.test(await r.text("[data-talk-here-list]")), "his row: whose letters, who he says, and out", await r.text("[data-talk-here-list]"));
         await r.p.locator('[data-guest-out="Dev"]').click();
         check(await until(async () => !(await r.p.locator('[data-talk-person="Dev"]').count()) && !(await r.p.locator("[data-guest-note]").count())), "out: he's gone from hers, with what he said");
         check(await until(async () => /^You’re out of Sam’s watch along$|^You're out of Sam's watch along$/.test(await dev.text("[data-ended]"))), "his phone says so", await dev.text("[data-ended]"));
