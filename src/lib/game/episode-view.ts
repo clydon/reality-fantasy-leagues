@@ -12,6 +12,7 @@ import { calledOf } from "./cast-name.js";
 import { shownGroups } from "./one-group";
 import { gameView, type GameCalls, type GameRefIn, type TableRow, type UserOf } from "./game-view";
 import { rec, recordWords } from "./glance";
+import type { OnTeam } from "./out-words";
 import { LEVEL_WORDS, playoffRun, runWords } from "./playoff-runs";
 import { nextUp } from "./next-up";
 import { cutRule, cutSide } from "./cut-stand";
@@ -71,6 +72,8 @@ export interface OutFace {
   role?: string;
   /** On the viewer's team (round e3r §6: the out slide tags your own). */
   mine?: boolean;
+  /** In which of the viewer's games, and whether they sat it out (out-words.ts). */
+  on?: OnTeam[];
 }
 
 /** Somebody who came back into the game in an episode (docs/PLAN-returns.md): their face, and the episode they'd left in. */
@@ -1003,7 +1006,11 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
   const stages = stageTrack(after, n);
 
   const team = new Set(at(now, me)?.team ?? []);
-  const out = outsOf(after, ep).map((o) => (team.has(o.id) ? { ...o, mine: true } : o));
+  // (Best ball's own is who didn't count, never a bench of yours.)
+  const sat = new Set(lineup && !lineup.best ? (lineup.bench ?? []).filter((x) => x.out).map((x) => x.name) : []);
+  // Yours that night, whoever has come in for them since (an open place filled, a lineup you pick afresh): a game that lost them says so.
+  const lost = new Set([...(lineup ? [...lineup.starters, ...(lineup.bench ?? [])].filter((x) => x.out).map((x) => x.name) : []), ...(teamGame ? (part?.faces ?? []).filter((x) => x.fate === "out" && x.outEp === n).map((x) => x.name) : [])]);
+  const out = outsOf(after, ep).map((o) => (team.has(o.id) || lost.has(o.name) ? { ...o, mine: true, ...(ended ? {} : { on: [{ game: game.name || game.gameName, ...(sat.has(o.name) ? { bench: true } : {}) }] }) } : o));
   const back = backsOf(after, ep).back?.map((b) => (team.has(b.id) ? { ...b, mine: true } : b));
   const roto = nowView.categories?.by === "roto" ? rotoPlaces(nowView.categories, wasView.categories ?? null, me) : [];
   return { ...(roto.length ? { roto } : {}), leagueId: game.leagueId, stageOf: game.stageOf ?? null, gameType: game.gameType, scores: pieces.scores, stage, out, ...(back ? { back } : {}), happened: happenedIn(after, ep), lineup, game: part, predictions, table, match, seasonEnd, night: night?.night ?? null, name: game.name || game.gameName, ...(note ? { note } : {}), ...(moved.length ? { moved } : {}), ...(goals ? { goals } : {}), ...(stages.length > 1 ? { stages } : {}), ...(ended ? { ended } : {}), ...(!part && sheet?.answers?.length ? { answers: sheet.answers } : {}) };
@@ -1196,8 +1203,9 @@ function nightOf(o: {
     Object.assign(words, last && !o.table.nights ? { body: [o.part.title, ...left.split(" · ").slice(1)].join(" · ") } : { head: o.part.title, body: left });
   }
   const passes = bench && words.body.startsWith("Starting ") ? words.body : null;
+  const won = benchWon(o.match, bench);
   const standing = passes ? (teamNightWords(read, n, { cut, lead, values, gone: told.map((c) => calledOf(c)) })?.body ?? "").replace(/^No points/, moments ? "0 points" : "No points") : words.body;
-  return { night: { head: words.head, body: words.body, standing, cost: (!!cut?.you && !last) || danger || (told.length > 0 && !o.match && !last), bench: bench && passes ? { name: bench.name, passes } : null }, table: extra };
+  return { night: { head: words.head, body: words.body, standing, cost: (!!cut?.you && !last) || danger || (told.length > 0 && !o.match && !last), bench: bench && (passes ?? won) ? { name: bench.name, passes: (passes ?? won)! } : null }, table: extra };
 }
 
 /** The reveal's main table across every game's part: a lineup's final table first, else a pool's, a placement game's, an early lineup's.
@@ -1216,8 +1224,18 @@ export function revealAcross(parts: RevealPart[]) {
   const first = parts.find((p) => p.out.length || p.happened.length) ?? parts[0];
   return {
     stage: parts.some((p) => p.stage === "early") ? ("early" as const) : ("final" as const),
-    out: first.out.map((o) => (parts.some((p) => p.out.some((x) => x.id === o.id && x.mine)) ? { ...o, mine: true } : o)),
-    ...(first.back ? { back: first.back.map((b) => (parts.some((p) => p.back?.some((x) => x.id === b.id && x.mine)) ? { ...b, mine: true } : b)) } : {}),
+    // By name: each game has its own id for the same person.
+    out: first.out.map((o) => {
+      if (!parts.some((p) => p.out.some((x) => x.name === o.name && x.mine))) return o;
+      // A stage is its whole game's, by that one's name, and says whether they started it.
+      const on = parts.flatMap((p) => {
+        const whole = p.stageOf ? parts.find((x) => x.leagueId === p.stageOf) : undefined;
+        const at = p.out.find((x) => x.name === o.name)?.on?.[0];
+        return !at || (!p.lineup && parts.some((x) => x.stageOf === p.leagueId && x.lineup && !x.ended)) ? [] : [{ ...at, game: whole?.name ?? at.game }];
+      });
+      return { ...o, mine: true, on: on.filter((x, i) => on.findIndex((y) => y.game === x.game && !y.bench === !x.bench) === i) };
+    }),
+    ...(first.back ? { back: first.back.map((b) => (parts.some((p) => p.back?.some((x) => x.name === b.name && x.mine)) ? { ...b, mine: true } : b)) } : {}),
     happened: first.happened,
     lineup: parts.find((p) => p.lineup)?.lineup ?? null,
     games: parts.map((p) => p.game).filter((g) => !!g),
@@ -1335,7 +1353,10 @@ export function teamNightWords(
   const lost = gone.length ? `${andNames(gone)} went home` : null;
   const head = cut ?? lost ?? change;
   // The bench only when it would have moved you up: your best bench player in for your lowest starter passes the next seat above.
-  const above = t.rows.filter((r) => r.after.total > me.after.total).sort((a, b) => a.after.total - b.after.total)[0];
+  // Never where points don't place you: head to head goes by its record (benchWon says what the bench would have done to your matchup), and
+  // whoever a cut has taken out is nobody to pass.
+  const ranked = me.record ? [] : t.rows.filter((r) => !t.outs?.includes(r.playerId));
+  const above = ranked.filter((r) => r.after.total > me.after.total).sort((a, b) => a.after.total - b.after.total)[0];
   // The bench's pass for every game counting points (a race's too: the check found it said on Lineup League and not on Race to 50).
   const bench = extra.bench && (!own || own.module === "race") && extra.lead?.module !== "teams" && above && me.after.total + extra.bench.gain > above.after.total ? extra.bench : null;
   // A night's points only where points are what it counts (episodes won or worth say their own).
@@ -1344,8 +1365,8 @@ export function teamNightWords(
   // ("would've passed Jordan" read as Mike being someone else's: lane 7 part 14's cold read), so it says where it would have put you.
   if (bench) {
     const had = me.after.total + bench.gain;
-    const place = 1 + t.rows.filter((r) => r !== me && r.after.total > had).length;
-    return { head, body: `Starting ${bench.name} would've ${me.before.place === place && me.after.place !== place ? "kept" : "put"} you ${placeWords(place, t.rows.some((r) => r !== me && r.after.total === had)).toLowerCase()}` };
+    const place = 1 + ranked.filter((r) => r !== me && r.after.total > had).length;
+    return { head, body: `Starting ${bench.name} would've ${me.before.place === place && me.after.place !== place ? "kept" : "put"} you ${placeWords(place, ranked.some((r) => r !== me && r.after.total === had)).toLowerCase()}` };
   }
   // Worth (a market): the team's worth and the gap in dollars, the night's change when you lead.
   if (own?.module === "worth") {
@@ -1364,6 +1385,12 @@ export function teamNightWords(
   const [won, lost0, tied0] = (me.record ?? "").split("–").map(Number);
   const facts = me.record ? [[`${won} ${won === 1 ? "win" : "wins"}`, `${lost0} ${lost0 === 1 ? "loss" : "losses"}`, tied0 ? `${tied0} ${tied0 === 1 ? "tie" : "ties"}` : null].filter(Boolean).join(", ")] : gap.split(" · ").filter((x) => !(t.unit === "bank" && /^Bank /.test(x))).map((x) => x.replace(/^With /, "level with "));
   return { head, body: [first, ...facts].filter(Boolean).slice(0, 2).join(" · ") };
+}
+/** Head to head by points: your bench's best would have won the matchup you didn't, said as that, and null when it wouldn't have (or there was
+ *  none). */
+export function benchWon(match: RevealPart["match"], bench: { name: string; gain: number } | null): string | null {
+  const s = match?.score;
+  return s && bench && !match.cats && (match.result === "loss" || match.result === "tie") && s.you + bench.gain > s.them ? `Starting ${bench.name} would've won it for you` : null;
 }
 /** A night with nobody else in the game (l7-p19-alone-shape.md S8): who of yours went home, else that it was your best night yet (only
  *  when it was), else what you got; then what you have, against what the game measures it by. */

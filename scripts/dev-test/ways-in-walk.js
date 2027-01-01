@@ -252,7 +252,7 @@ const STEPS = {
     await p.page.waitForSelector("[data-game-menu]");
     await p.shot("his-weeks-menu");
     ok(await p.has("[data-leave-game]"), "he can leave it");
-    ok(!(await p.has("[data-send-it]")), "and it isn't his to send on");
+    ok(!(await p.has("[data-invite-game], [data-send-it]")), "and it isn't his to send on");
     for (const tab of ["schedule", "games", "players", "chat"]) {
       await p.go(`/league/${NFL}/${tab}`);
       await p.shot(`nfl-${tab}`);
@@ -342,6 +342,7 @@ const STEPS = {
       await p.shot("send-it");
       return p.close();
     }
+    await p.tap("[data-game-menu] [data-invite-game]");
     await p.page.waitForSelector("[data-send-it] [data-send-code]");
     await p.shot("send-just-the-picks");
     const code = await p.text("[data-send-code]");
