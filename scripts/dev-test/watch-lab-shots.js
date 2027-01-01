@@ -1,0 +1,83 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other scripts */
+// Dev-only: the watch along's drawing (docs/design-round/watch-along-one-spec.md; src/new/dev/watch-lab/), every picture of it, from the still page (lab-static.js: no Next server, no database,
+// nobody signed in). Says words over words, what's cut or off the edge, small targets, pictures that didn't come and the page's errors. ESPN's logos and a player's picture are downloaded beside
+// the pictures and handed over: never in the repo.
+//   node scripts/dev-test/watch-lab-shots.js [--only=first,card] [--width=412] [--height=760] [--out=<folder>] [--art=<folder>] [--keep]     --keep: the lab as last bundled
+const fs = require("fs");
+const path = require("path");
+const sharp = require("sharp");
+const { open } = require("./browser");
+const { overlapsIn } = require("./overlaps");
+const lab = require("./lab-static")("watch-lab");
+const arg = (k, d = "") => (process.argv.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);
+const W = Number(arg("width", "412"));
+const H = Number(arg("height", "760"));
+const OUT = path.resolve(arg("out", path.join(lab.base, `shots-${W}`)));
+const ART = path.resolve(arg("art", path.join(lab.base, "art")));
+const only = arg("only").split(",").filter(Boolean);
+const NAMES = ["start", "start-unset", "first", "ask", "asked", "guess", "riding", "card", "scored", "name", "phrase", "any", "them", "now", "back", "games", "where", "paused", "paused-late", "ended", "doors", "friends-first", "friends-ask", "friends-asked", "too", "friends", "who", "friends-paused", "friends-ended", "open", "open-ended", "sport", "sport-ask", "sport-paused", "sport-ended", "sport-open", "sport-open-ask"];
+
+/** The two teams' logos and McBride, asked for once. */
+async function art() {
+  const file = path.join(ART, "art.json");
+  if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, "utf8"));
+  fs.mkdirSync(ART, { recursive: true });
+  const uri = async (href, size) => `data:image/png;base64,${(await sharp(Buffer.from(await (await fetch(href)).arrayBuffer())).resize(size, size, { fit: "cover", position: "top" }).png({ palette: true }).toBuffer()).toString("base64")}`;
+  const all = (await (await fetch("https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams?limit=40")).json()).sports[0].leagues[0].teams.map((x) => x.team);
+  const logos = {};
+  for (const t of all.filter((x) => ["ARI", "SF"].includes(x.abbreviation))) {
+    const on = (k) => uri(t.logos.find((x) => x.rel.includes(`primary_logo_on_${k}_color`)).href, 180);
+    logos[t.id] = { main: t.color, alt: t.alternateColor, onMain: await on("primary"), onAlt: await on("secondary") };
+  }
+  const out = { logos, heads: { mcbride: await uri("https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/4361307.png&w=160&h=160&scale=crop", 160).catch(() => null) } };
+  fs.writeFileSync(file, JSON.stringify(out));
+  return out;
+}
+module.exports = { art, lab, NAMES };
+
+if (require.main === module)
+  (async () => {
+    fs.mkdirSync(OUT, { recursive: true });
+    const a = await art();
+    if (!process.argv.includes("--keep")) await lab.build();
+    const s = await lab.serve();
+    const b = await open({ width: W, height: H, motion: "reduce" });
+    await b.page.addInitScript((x) => ((window.__LOGOS = x.logos), (window.__HEADS = x.heads)), a);
+    const errors = [];
+    b.page.on("pageerror", (e) => errors.push(e.message.slice(0, 300)));
+    let found = 0;
+    for (const name of NAMES) {
+      if (only.length && !only.includes(name)) continue;
+      await b.page.goto(`${s.url}?at=${name}`, { waitUntil: "load" });
+      await b.page.locator("[data-screen]").first().waitFor({ timeout: 15000, state: "attached" }).catch(() => {});
+      await b.page.evaluate(() => document.fonts.ready);
+      await b.page.waitForTimeout(450);
+      await b.page.screenshot({ path: path.join(OUT, `${name}.png`) });
+      const got = await b.page.evaluate(() => {
+        const all = [...document.querySelectorAll("main *, [role=dialog] *")];
+        const text = (e) => (e.textContent || e.getAttribute("aria-label") || "").trim().slice(0, 40);
+        const box = (e) => e.getBoundingClientRect();
+        const slides = (e) => e.closest("[data-cast]");
+        const shown = (e) => { const r = box(e), t = e.closest("[data-talk]"); return r.width && r.bottom > 0 && r.top < innerHeight && (!t || r.top >= box(t).top); };
+        return {
+          wide: document.scrollingElement.scrollWidth > innerWidth + 1,
+          tall: document.scrollingElement.scrollHeight > innerHeight + 1,
+          cut: all.filter((e) => !e.children.length && e.textContent.trim() && !e.closest(".sr-only") && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX === "hidden").map(text),
+          off: all.filter((e) => !e.children.length && e.textContent.trim() && !slides(e)).filter((e) => ((r) => r.width && (r.right > innerWidth + 1 || r.left < -1))(box(e))).map(text),
+          low: all.filter((e) => e.matches("button, input") && !e.closest("[data-talk]")).filter((e) => box(e).bottom > innerHeight + 1).map(text),
+          broken: [...document.images].filter((i) => i.complete && !i.naturalWidth).map((i) => i.src.slice(-40)),
+          small: all.filter((e) => e.matches("button")).filter((e) => shown(e) && (box(e).height < 44 || box(e).width < 40)).map(text),
+          lines: document.querySelectorAll("[data-talk] li").length ? [...document.querySelectorAll("[data-talk] li")].filter((e) => shown(e)).length : null,
+        };
+      });
+      const over = await overlapsIn(b.page, H);
+      const say = [got.wide && "TOO WIDE", got.tall && "TOO TALL", ...["cut", "off", "low", "broken", "small"].map((k) => got[k].length && `${k} ${got[k].join("|")}`), over?.length && `over ${JSON.stringify(over).slice(0, 300)}`].filter(Boolean);
+      found += say.length;
+      console.log(`${name}: ${got.lines ?? "-"} lines  ${say.join("  ")}`);
+    }
+    if (errors.length) console.log("ERRORS", [...new Set(errors)].join("\n"));
+    await b.close();
+    await s.close();
+    console.log(found || errors.length ? `${found} to look at` : "clean");
+    process.exit(errors.length ? 1 : 0);
+  })();
