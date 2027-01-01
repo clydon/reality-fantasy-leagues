@@ -285,6 +285,9 @@ What the user sends from December 28 on, in their words, written down and not lo
 - **1240** **Lobbies: the faces you pick from have no i.** Seen while trying 5.77 (January 1), left alone. Everywhere else in the app a face you tap opens that person's card, or has a small i in its corner that does; the check `tests/one-face.test.js` watches for it. A lobby's two pages of faces don't: the team you pick (`src/new/lobbies/pick.tsx`, `Lineup`'s wall) and the row of people under a question (`Question`). They draw faces with their own `Shot`, which the check doesn't know, so nothing failed.
   
   Somebody in a lobby for a show they haven't seen picks from faces they can't look up. The i should open the card as it stands before the episode the lobby plays (who they are, how they've done so far), with nothing from that episode or later. The betting pages' way in 5.77 (`<Peek snug …>`) is the one to copy. Then teach the check lobbies' `Shot` as well.
+- **1241** **Somebody's picks for an episode they haven't watched: hidden in the reveal, shown on the game's own page.** Noticed January 1 while building the new reveal, left alone. The reveal never shows what somebody picked, bet or started for an episode until they've watched it: their place in the row says where they've got to, and no picks. A game's own page and the Games tab do show them, once the picks are locked for whoever's looking.
+  
+  Nobody can use it to win: whoever sees it has locked their own. But it's two answers to one question. Look at a game's own page (Bets, Picks, Rankings, the lineups) and the Games tab as somebody ahead of a friend, and make them say the same as the reveal, or write down why not. A game played live, where everybody's picks lock as it airs, is the case for showing them.
 <!-- thursday: new ones go above this line -->
 
 ---
