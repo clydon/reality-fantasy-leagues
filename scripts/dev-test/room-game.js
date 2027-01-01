@@ -319,7 +319,8 @@ function side() {
     const lates = new Set((first?.game.lates(c.now) ?? []).map((x) => x.who));
     for (const [id, n] of Object.entries(sum)) {
       const r = table.find((x) => x[0] === nameOf(id));
-      if (r && r[1] !== n) bad("points that aren't the sum of what was said", `${nameOf(id)} has ${r[1]}, and the plays say ${n}`);
+      // (Stopped partway by --to, the plays are the whole game's, and say more than anybody's been told.)
+      if (r && r[1] !== n && (o.live || over)) bad("points that aren't the sum of what was said", `${nameOf(id)} has ${r[1]}, and the plays say ${n}`);
     }
     if (over && first && !first.game.ended) bad("it never ends", when());
     return { calls: calls.map((q) => ({ id: q.id, text: q.body.text, t: q.t, off: !!q.off, by: !!q.by })), own, theirs, off, list: list.length, table, counts, log, wrong, lates: lates.size, over, here: first?.s.who.filter((w) => !w.out).length ?? 0 };

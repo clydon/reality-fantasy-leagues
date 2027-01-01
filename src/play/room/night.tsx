@@ -160,7 +160,8 @@ function CameLine({ g, id, now, names: who }: { g: Together; id: string; now: nu
           {had.slice(0, 5).map((x) => (
             <Pet key={x.who} id={x.you ? "you" : x.who} size={18} />
           ))}
-          <span className={`min-w-0 truncate ${had.length ? "ml-1" : ""}`}>{c.off ? (g.standing(a, now).why ? `Called off. ${cameOf(g, a, v, now).what}` : "It counts for nobody") : !had.length ? "Nobody had it" : had.length > 2 ? `${had.length} of ${c.answers.length} had it` : `${names.join(" and ")} had it`}</span>
+          {/* (Why it was called off is a sentence, and has a second line for it.) */}
+          <span className={`min-w-0 ${c.off ? "" : "truncate"} ${had.length ? "ml-1" : ""}`}>{c.off ? (g.standing(a, now).why ? `Called off. ${cameOf(g, a, v, now).what}` : "It counts for nobody") : !had.length ? "Nobody had it" : had.length > 2 ? `${had.length} of ${c.answers.length} had it` : `${names.join(" and ")} had it`}</span>
         </span>
       </span>
       {!!mine?.bet && !c.off && <b className={`type-num gl-22 flex-none ${mine.came === "won" ? "text-good" : "text-muted-foreground"}`}>{mine.came === "won" ? `+${mine.win}` : `−${mine.bet}`}</b>}
