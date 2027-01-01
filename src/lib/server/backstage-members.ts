@@ -93,9 +93,9 @@ export async function freeSeat(
   // as it would before a draft, rather than staying in the standings unplayed (the user, 2026-10-31).
   // So does one who joined live and has no episode with results yet (GhostLogic.yetToPlay): the join's Undo takes them back out whole.
   // Not in a game in stages, whose seat stays the one seat in every stage (above).
-  // Nor in head to head at your own pace once somebody has seen a game it was there for (MatchupLogic.holdsSeat): everybody's catching
+  // Nor in head to head at your own pace once somebody has seen a game it was there for (GhostLogic.holdsSeat): everybody's catching
   // up there, and without its seat every week's pairs would be drawn again.
-  const held = !!seat && StateLogic.MatchupLogic.holdsSeat(s, seat.id);
+  const held = !!seat && StateLogic.GhostLogic.holdsSeat(s, seat.id);
   const catchingUp = !!seat && !held && (StateLogic.GhostLogic.isCatchingUp(s, seat.id) || (!StateLogic.StageLogic.on(s) && StateLogic.GhostLogic.yetToPlay(s, seat.id)));
   const removed = held ? false : catchingUp || (StateLogic.StageLogic.on(s) ? !(await stagesBegun(client, leagueId)) : !s.draftPicksMade && !(keep.played && seat && (await hasPlayed(client, leagueId, s, seat.id))));
   if (!seat) return removed;
@@ -178,13 +178,13 @@ export interface OutPreview {
   problem: string | null;
 }
 
-/** What freeSeat reads of `userId`'s seat in a game: `held`, it stays (MatchupLogic.holdsSeat); `yet`, not in stages, it joined late and
+/** What freeSeat reads of `userId`'s seat in a game: `held`, it stays (GhostLogic.holdsSeat); `yet`, not in stages, it joined late and
  *  has no episode with results yet (GhostLogic.yetToPlay). */
 async function seatNow(leagueId: string, userId: string): Promise<{ held: boolean; yet: boolean }> {
   const { rows } = await pool.query("SELECT player_id FROM league_memberships WHERE league_id = $1 AND user_id = $2", [leagueId, userId]);
   const s = rows[0]?.player_id ? (await leagueStates([leagueId])).get(leagueId) : null;
   if (!s) return { held: false, yet: false };
-  return { held: StateLogic.MatchupLogic.holdsSeat(s, rows[0].player_id), yet: !StateLogic.StageLogic.on(s) && StateLogic.GhostLogic.yetToPlay(s, rows[0].player_id) };
+  return { held: StateLogic.GhostLogic.holdsSeat(s, rows[0].player_id), yet: !StateLogic.StageLogic.on(s) && StateLogic.GhostLogic.yetToPlay(s, rows[0].player_id) };
 }
 
 export async function outPreview(here: Game[], userId: string): Promise<OutPreview> {

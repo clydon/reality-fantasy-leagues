@@ -652,6 +652,10 @@ declare const StateLogic: {
     moveTo(state: LeagueState, playerId: string, to: number): void;
     /** A game at your own pace (docs/PLAN-own-pace-games.md): settings.ownPace, every seat a late joiner from the start. */
     ownPace(state: LeagueState): boolean;
+    /** At your own pace on what's already out (not a season still being played live): played is what anybody has seen. */
+    paceOut(state: LeagueState): boolean;
+    /** Whether a seat leaving stays in the table even while it's catching up: somebody has seen a game it played in, or points it brought its team. */
+    holdsSeat(state: LeagueState, playerId: string): boolean;
     /** The furthest episode anybody in the game has seen, or started watching. */
     seenByAnyone(state: LeagueState): number;
     /** Anyone (a computer player too) still catching up: a game on a finished season isn't over for them. */
@@ -1473,6 +1477,8 @@ declare const StateLogic: {
     kept(state: LeagueState): Record<string, { team: string | null; from: number; left?: string }[]> | null;
     fixed(state: LeagueState): boolean;
     started(state: LeagueState, now?: number): boolean;
+    /** Whether the teams are set: the game has started; at your own pace on what's already out, once somebody has seen its first episode. */
+    begun(state: LeagueState, now?: number): boolean;
     drawn(state: LeagueState): Map<string, string>;
     teamAt(state: LeagueState, playerId: string, n: number): string | null;
     sideOf(state: LeagueState, playerId: string): string | null;

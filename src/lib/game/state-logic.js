@@ -2064,7 +2064,7 @@ class MatchupLogic {
       return true;
     }
     const pace = GhostLogic.ownPace(state);
-    const live = !pace || ((state.settings.startedTogether || GhostLogic.kicksOff(state)) && !seasonEnded(state));
+    const live = !GhostLogic.paceOut(state);
     let open = SpoilerLogic.latestWithResults(state) + 1;
     let fresh = !kept;
     if(kept && pace){
@@ -2214,6 +2214,9 @@ class WeekLogic {
 //   - Whoever runs the game can move a seat to another team (choose): before the start, as chosen; after it, from the first episode
 //     still to play (not locked, nor with results: openFor), so nothing played or in play changes. A late joiner, a disabled seat
 //     and one reclaimed are placed from there too.
+//   - At your own pace on what's already out (GhostLogic.paceOut) everybody's catching up, so that keeps nobody off a team, and played
+//     is what anybody has seen: the teams are set once somebody has seen the first episode, and a change after counts from the first
+//     episode nobody has (begun, nextEpisode).
 //   - A team's points: each episode the game has played (its series: MatchupLogic.seatSeries, a draft's from its own scoring, a
 //     game of questions' from its answers' walk), what its members on it then earned in it, summed (score 'sum') or their mean
 //     (score 'mean': over the members on it that episode, so a team of three and one of two weigh the same); then what they've
@@ -2246,6 +2249,13 @@ class TeamLogic {
     const ep = (state.episodes || []).find(e => e.number === start);
     return !!ep && closedForPlay(ep, now);
   }
+  // Whether the teams are set: the game has started; at your own pace on what's already out (GhostLogic.paceOut), once somebody has
+  // seen its first episode, whose results have been in all along.
+  static begun(state, now){
+    if(!GhostLogic.paceOut(state)) return TeamLogic.started(state, now);
+    const start = startEpisode(state);
+    return start !== null && GhostLogic.seenByAnyone(state) >= start;
+  }
   // The seats a team can hold: in the game's rotation playing the league's own season (not a ghost, not one still to be brought in),
   // in the order they joined; `all` keeps a disabled one.
   static seats(state, all){
@@ -2257,13 +2267,13 @@ class TeamLogic {
     state.teamDraw = { ...(state.teamDraw || {}), seed: Core.uid('teams') };
     return true;
   }
-  // A draw's teams before it's kept (Map playerId -> team): the seats there from the game's start, not catching up, in the order the
-  // seed deals them, a team each in turn. Worked out once for the same seats, start and seed.
+  // A draw's teams before it's kept (Map playerId -> team): the seats there from the game's start, not catching up (at your own pace
+  // everybody is: MatchupLogic.plays), in the order the seed deals them, a team each in turn. Worked out once for the same seats, start and seed.
   static drawn(state){
     const ids = TeamLogic.ids(state);
     const start = startEpisode(state);
     const seed = state.teamDraw && typeof state.teamDraw.seed === 'string' ? state.teamDraw.seed : 'teams';
-    const seats = TeamLogic.seats(state).filter(p => !GhostLogic.isCatchingUp(state, p.id) && (start === null || (GhostLogic.startFor(state, p.id) || start) <= start)).map(p => p.id);
+    const seats = TeamLogic.seats(state).filter(p => MatchupLogic.plays(state, p) && (start === null || (GhostLogic.startFor(state, p.id) || start) <= start)).map(p => p.id);
     const sig = `${seed}|${start}|${ids.length}|${seats.join(',')}`;
     const was = teamDraws.get(state);
     if(was && was.sig === sig) return was.map;
@@ -2492,14 +2502,24 @@ class TeamLogic {
       n++;
     }
   }
-  // The first episode a move made now counts from: the seat's own start before the game has started, else the first not played or
-  // locked (openEpisode), never before the seat's own start.
+  // The first episode a change to the teams counts from: openEpisode, or at your own pace on what's already out, the first nobody in
+  // the game has seen (never into playoffs whose bracket somebody has seen drawn), so nothing anybody has seen changes.
+  static nextEpisode(state, now){
+    if(!GhostLogic.paceOut(state)) return TeamLogic.openEpisode(state, now);
+    const start = startEpisode(state);
+    if(start === null) return null;
+    const seen = GhostLogic.seenByAnyone(state);
+    const from = MatchupLogic.playoffsFrom(state);
+    return Math.max(start, from !== null && seen === from - 1 ? from + 1 : seen + 1);
+  }
+  // The first episode a move made now counts from: the seat's own start before the teams are set, else the first still to play
+  // (nextEpisode), never before the seat's own start.
   static openFor(state, playerId, now){
     const start = startEpisode(state);
     if(start === null) return null;
     const own = GhostLogic.startFor(state, playerId) || start;
-    if(!TeamLogic.started(state, now)) return own;
-    return Math.max(own, TeamLogic.openEpisode(state, now));
+    if(!TeamLogic.begun(state, now)) return own;
+    return Math.max(own, TeamLogic.nextEpisode(state, now));
   }
   // Why a seat can't be put on `team` now, or null: by itself (`opts.by` 'self': only in a game whose teams are chosen, before it
   // starts) or by whoever runs the game ('runs': before the start in a chosen game, and from the next episode once it's started).
@@ -2517,13 +2537,13 @@ class TeamLogic {
     if(ko && ko.teams.out.has(team)) return 'That team is out of the game';
     if(startEpisode(state) === null) return "This game hasn't started: it waits for its phase of the season";
     const now = opts && opts.now;
-    const started = TeamLogic.started(state, now);
+    const started = TeamLogic.begun(state, now);
     const self = !opts || opts.by !== 'runs';
     if(self){
       if(parts.made !== 'choose') return "The teams are drawn at the game's start";
       if(started) return 'The teams are set: the game has started';
     } else if(!started && parts.made !== 'choose') return "The teams are drawn at the game's start: move someone once it has";
-    if(GhostLogic.isCatchingUp(state, playerId)) return "They're still catching up: they join a team once they have";
+    if(TeamLogic.waits(state, p, !started)) return "They're still catching up: they join a team once they have";
     const over = KnockoutLogic.moveProblem(state, playerId, TeamLogic.openFor(state, playerId, now));
     return over;
   }
@@ -2536,6 +2556,25 @@ class TeamLogic {
     state.teamSeats = kept;
     return true;
   }
+  // Whether a seat waits to be put on a team until it has caught up: a late joiner to a live season. At your own pace everybody is
+  // catching up, so only one still choosing where to start waits, and a newcomer while its season is still airing (`first`: the teams
+  // are being set, so everyone there is in them).
+  static waits(state, p, first){
+    if(!MatchupLogic.plays(state, p)) return true;
+    if(first || GhostLogic.paceOut(state) || !GhostLogic.isCatchingUp(state, p.id)) return false;
+    return !((TeamLogic.kept(state) || {})[p.id] || []).length;
+  }
+  // How many seats were on a team (or on none, where that's the rule) for an episode somebody has seen, at your own pace.
+  static played(state){
+    const seen = GhostLogic.seenByAnyone(state);
+    return Object.values(TeamLogic.kept(state) || {}).filter(l => Array.isArray(l) && l.some(s => s.from <= seen)).length;
+  }
+  // Whether a seat leaving stays in the table even while it's catching up (GhostLogic.holdsSeat): its team has points somebody has seen.
+  static holdsSeat(state, playerId){
+    if(!TeamLogic.on(state) || !GhostLogic.ownPace(state)) return false;
+    const seen = GhostLogic.seenByAnyone(state);
+    return ((TeamLogic.kept(state) || {})[playerId] || []).some(s => s.team && s.from <= seen);
+  }
   // A seat's spells with `team` from `from` on: a spell from then or later is replaced, the same team as before changes nothing.
   static withSpell(spells, team, from, extra){
     const list = (Array.isArray(spells) ? spells : []).filter(s => Number.isInteger(s.from) && s.from < from);
@@ -2547,6 +2586,9 @@ class TeamLogic {
   // the choices, everyone unplaced placed by the spec's fallback), a seat new to the game (a late joiner caught up, one brought in)
   // placed from the first episode still to play, a disabled seat off its team from then and back on reclaimed, a seat whose team the
   // spec no longer has placed again. Everything goes when the game isn't played in teams. True when anything changed.
+  // At your own pace on what's already out, they're kept once somebody has seen the first episode, with everyone there on one, and
+  // whoever comes later is placed from the first episode nobody has seen; teams kept with nobody on them, as they were before this
+  // rule, are made again on the next write.
   static settle(state, now){
     const parts = TeamLogic.parts(state);
     if(!parts){
@@ -2557,12 +2599,27 @@ class TeamLogic {
     }
     let changed = TeamLogic.seed(state);
     const start = startEpisode(state);
-    if(start === null || !TeamLogic.started(state, now)) return changed;
+    if(start === null) return changed;
+    const fixed = TeamLogic.fixed(state);
+    const out = GhostLogic.paceOut(state);
+    const empty = fixed && GhostLogic.ownPace(state) && (out ? !TeamLogic.played(state) : !Object.keys(TeamLogic.kept(state) || {}).length);
+    if(!TeamLogic.begun(state, now)){
+      if(!empty || !out) return changed;
+      state.teamDraw = { seed: state.teamDraw.seed };
+      if(parts.made === 'draw' || !Object.keys(TeamLogic.kept(state) || {}).length) delete state.teamSeats;
+      return true;
+    }
     const ids = TeamLogic.ids(state);
-    const first = !TeamLogic.fixed(state);
+    const first = !fixed || empty;
+    // One of you playing alone had no team to beat: whoever joins is in from their own start.
+    const alone = out && !first && TeamLogic.played(state) < 2;
+    if(empty){
+      state.teamDraw = { seed: state.teamDraw.seed };
+      delete state.teamSeats;
+    }
     const draw = first && parts.made === 'draw' ? TeamLogic.drawn(state) : null;
     const kept = { ...(TeamLogic.kept(state) || {}) };
-    const open = TeamLogic.openEpisode(state, now);
+    const open = TeamLogic.nextEpisode(state, now);
     // Who's on each team at `open`, as the spells stand so far: the smallest is counted on them.
     const size = () => {
       const n = new Map(ids.map(t => [t, 0]));
@@ -2585,9 +2642,9 @@ class TeamLogic {
     const all = TeamLogic.seats(state, true);
     const has = p => (Array.isArray(kept[p.id]) && kept[p.id].length > 0) || (!!draw && draw.has(p.id));
     [...all.filter(has), ...all.filter(p => !has(p))].forEach(p => {
-      if(GhostLogic.isCatchingUp(state, p.id)) return;
+      if(TeamLogic.waits(state, p, first)) return;
       const own = GhostLogic.startFor(state, p.id) || start;
-      const from = first ? own : Math.max(own, open);
+      const from = first || alone ? own : Math.max(own, open);
       const spells = Array.isArray(kept[p.id]) ? kept[p.id] : [];
       const last = spells.length ? spells[spells.length - 1] : null;
       let want;
@@ -12147,6 +12204,15 @@ class GhostLogic {
       return GhostLogic.lockedInFor(state, p.id, seen) ?? seen;
     }));
   }
+  // At your own pace on what's already out (made on episodes that had aired, or its season over since): "played" is what anybody has
+  // seen (seenByAnyone), not what has results. Not one whose season is still being played live (made before it aired, or a sport's,
+  // whose moves lock at the real starts).
+  static paceOut(state){
+    return GhostLogic.ownPace(state) && !((state.settings.startedTogether || GhostLogic.kicksOff(state)) && !seasonEnded(state));
+  }
+  // Whether a seat leaving has to stay in the table even while it's catching up: somebody has seen a game it played in, or points it
+  // brought its team, and taken out whole they'd change (MatchupLogic.holdsSeat, TeamLogic.holdsSeat).
+  static holdsSeat(state, playerId){ return MatchupLogic.holdsSeat(state, playerId) || TeamLogic.holdsSeat(state, playerId); }
   // Anyone still catching up, a computer player too. A game on a finished season is over on the full state at once
   // (seasonEnded), not for them: whatever reads "over" on the full state asks here first.
   static anyCatchingUp(state){
