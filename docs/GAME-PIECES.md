@@ -172,7 +172,7 @@ People picked fresh each episode, no draft. Two games ride on it, by how the pic
   "pick": true }, "score": { "by": "moments", "only": [...], "hits": "pick" } }`. Picks lock as each episode starts; nobody's
   drafted, so two of you can pick the same person. It ranks by its points, weeks won or head to head (in teams, with a handicap);
   not knocked out or racing yet ("knocking players out, or a race, is a draft's or a game of questions' for now"), and questions
-  beside it play in a stage alongside it, as beside a pool. A captain is a lineup's.
+  beside it play in a stage alongside it, as beside a pool. A captain is a drafted team's.
 - `repeat`: `cycle` (nobody again until you've used everyone still in, never twice running: a pool's default), `never` (nobody twice
   in the game), with `fallback` for a night you've picked everyone still in: `miss` (a missed pick) or `skip` (nothing counts that
   night), or `any` (anyone still in, every episode: a pick scored by moments' default, where picking the same star every week is
@@ -281,8 +281,11 @@ Each one's own options:
     `pick` (each objective once for each of yours that hit it, however often they do it) or `objective` (each objective once for
     you, however many of yours hit it: credited to the first of them, so not beside a captain, best ball, a multiplier on how a
     holding joined or group slots: "count hits per pick"). Left out, moments score their points as always.
-  - `captain: { times }`: one of your starters, named each episode, whose points multiply (more than 1, up to 10). A lineup
-    only ("A captain is one of your starters, named each episode").
+  - `captain: { times, rest? }`: one of yours who's playing, whose points multiply (more than 1, up to 10): a lineup's starters, a
+    whole team that counts, or best ball (multiplied first, then the best few count). There's always one: until you name somebody it's
+    the first you picked who's playing that episode, and when yours goes home or sits it's the next (state-logic.js `captainFor`).
+    `rest: true`: nobody twice in a row, which is how it comes when it's switched on (`withCaptain`, schema.js). No game has one until
+    somebody does.
   - `times: [{ times, episode | from (to) | phase | finale }]`: when points multiply (up to 8 of them; more than 0, not 1, up
     to 10, so half is 0.5): one episode, a run, a phase, or the finale. An episode in two multiplies by both. Example:
     `"times": [{ "times": 2, "finale": true }]` → "Points in the finale count double".

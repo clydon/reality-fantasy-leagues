@@ -7002,3 +7002,30 @@ under it; Start a game on a couch of one shows half its kinds faded ("With a com
   couch and how far each has watched). The looks pass proposed both; they go in with the user's yes to its four sets of pages (Dec 24, 9:13 AM), as the main session relayed it.
 - Changed everywhere they were said: the screens, what a screen reader says, the checks and tests, and the docs that say what the app has now. Files, functions and data attributes keep their names (`where-sheet.tsx`, `ranItBack`), and so do dated
   records and the user's own words, so an older note may still use the first ones.
+
+## 2026-12-31 · A captain is something you switch on; once on, there's always one (BACKLOG 1186)
+
+- **The user's words, first:** "I think shared drafts should have the captain (multiplier on by default as it protects ties. Can't pick same captain twice in a row? Maybe not by default but it's a good twist)".
+- **And then, the same day, which is what holds:** "Maybe I was over zealous about having it in by default. I don't want it to spoil game 'oh you had Mike a immunity challenge beast, of course you'd captain him'. In other words
+  it's a good game mechano but default it might result in some runaway winners."
+- **So no new game has a captain.** In Start a game it's the first of the Extras, a ×2 on one face: "Captain counts twice". One tap puts it in, another takes it out. Randomize rolls it now and then; a game typed in words has one
+  when the words ask. A game without one shows nothing of it on any page: no mark, no line, no empty place.
+- **Switched on, it's a new captain each time, and that can be switched off** ("A new captain each time"). Played through 51 seasons: with the same one allowed, whoever has done best so far is the same person as last time 61 times
+  in 100, so the choice is obvious and hardly matters (whoever leads halfway wins 65 times in 100, where it's 66 with no captain; no runaways, no comebacks). With a new one each time it's a real choice: the leader halfway wins 61,
+  and the finale changes who wins 10 times in 100 instead of 2. With one of yours left, they can be it again.
+- **Nobody has to do anything.** Until you choose, your captain is your first pick who's playing that episode, in the order you picked. Choose somebody and they stay it till you change it (or till the next episode, when it's a new
+  one each time); when they go home or sit, it's your next pick who's playing. This undoes two entries above: November 19's "Nobody is named captain for you" and December 22's "Pick a captain" as a move that's due.
+- **Why that changed:** that answer was ours, while the user's wasn't in, and it made a chore that cost somebody double points each time they forgot.
+- **Why the order you picked in, and never points so far:** over 70 seasons, when everybody's captain is whoever has scored most, everybody has the same one and no tie is broken. And points are put right later, which would
+  change who it had been. The order is fixed the day the team's made.
+- **Any kind of team can have one:** a lineup's starters, a whole team that counts, and best ball (the captain's points are doubled first, then the best few count). Not where points don't decide it (Buy and sell, a place, the last
+  one standing), nor a lineup that locks a game at a time.
+- **One mark, one word, everywhere:** a small dark ×2 in the top left corner of one face, and "Captain" in words where there's a line for it. The top right is the i's. Never a white block (BACKLOG 575.3), never over a face or a name.
+- **A big team's faces swipe sideways** (the user, the same day: "if the number of players in the game is a lot, we could maybe have some horizontal swipe scrolling for the rest of the players that don't fit on the screen"). Up to
+  five sit beside the words; with more they're one line across the phone, sized so the last one you can see is always cut in half by the edge. Whoever you make captain goes to the front, and the row goes back there with them.
+- **Somebody who joins late** starts with the first they picked, as in any team, captain or not (they had nobody starting before).
+- **A captain put in partway** counts from the next episode: nothing already played moves. No game from before this has one.
+- **Somebody else's captain shows exactly where their lineup does,** and is hidden wherever it is.
+- **None in a lobby or a sport's pick-up game:** nobody makes those up, so nobody's there to switch one on.
+- Rejected: the top scorer named by itself (above); a second tap on a face in the wall to name them (that tap takes them off the team); a page of its own to choose on.
+- Rests on: `src/lib/game/state-logic.js` (ActiveRosterLogic.captainFor, PickOrder), `src/lib/game/game-spec/schema.js` (canCaptain, withCaptain, captainFits), `src/new/ui/captain.tsx`; tests/captain.test.js; scripts/dev-test/check-captain.js.
