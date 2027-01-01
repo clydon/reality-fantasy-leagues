@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other scripts */
 // Dev-only: the watch along's drawing (docs/design-round/watch-along-one-spec.md; src/new/dev/watch-lab/), every picture of it, from the still page (lab-static.js: no Next server, no database,
-// nobody signed in). Says words over words, what's cut or off the edge, small targets, pictures that didn't come and the page's errors. ESPN's logos and a player's picture are downloaded beside
+// nobody signed in). Says words over words, what's cut, off the edge or under the clock, small targets, pictures that didn't come and the page's errors. ESPN's logos and a player's picture are downloaded beside
 // the pictures and handed over: never in the repo.
 //   node scripts/dev-test/watch-lab-shots.js [--only=first,card] [--width=412] [--height=760] [--out=<folder>] [--art=<folder>] [--keep]     --keep: the lab as last bundled
 const fs = require("fs");
@@ -15,7 +15,7 @@ const H = Number(arg("height", "760"));
 const OUT = path.resolve(arg("out", path.join(lab.base, `shots-${W}`)));
 const ART = path.resolve(arg("art", path.join(lab.base, "art")));
 const only = arg("only").split(",").filter(Boolean);
-const NAMES = ["start", "start-unset", "first", "ask", "asked", "guess", "riding", "card", "scored", "name", "phrase", "any", "them", "now", "back", "games", "where", "paused", "paused-late", "ended", "doors", "friends-first", "friends-ask", "friends-asked", "too", "friends", "who", "friends-paused", "friends-ended", "open", "open-ended", "sport", "sport-ask", "sport-paused", "sport-ended", "sport-open", "sport-open-ask"];
+const NAMES = ["start", "start-unset", "first", "ask", "asked", "guess", "riding", "card", "scored", "name", "phrase", "any", "them", "now", "back", "games", "where", "paused", "paused-late", "ended", "doors", "friends-first", "friends-ask", "friends-asked", "too", "friends", "who", "friends-paused", "friends-ended", "open", "open-ended", "sport", "sport-ask", "sport-paused", "sport-ended", "sport-open", "sport-open-ask", "start-live", "start-part", "late", "live", "live-moved", "live-late", "where-live", "rec", "ads", "ads-past", "gone", "asleep", "asleep-over", "put", "same", "dev-paused", "boards", "sport-late", "sport-behind", "sport-rec", "sport-half", "sport-tv", "sport-away"];
 
 /** The two teams' logos and McBride, asked for once. */
 async function art() {
@@ -64,6 +64,8 @@ if (require.main === module)
           tall: document.scrollingElement.scrollHeight > innerHeight + 1,
           cut: all.filter((e) => !e.children.length && e.textContent.trim() && !e.closest(".sr-only") && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX === "hidden").map(text),
           off: all.filter((e) => !e.children.length && e.textContent.trim() && !slides(e)).filter((e) => ((r) => r.width && (r.right > innerWidth + 1 || r.left < -1))(box(e))).map(text),
+          // The head's left half never runs under its clock, mark or words.
+          under: [...document.querySelectorAll("header [data-who]")].flatMap((w) => [...w.querySelectorAll("*")].filter((e) => box(e).width && box(e).right > box(w).right + 1)).map((e) => text(e) || e.tagName),
           low: all.filter((e) => e.matches("button, input") && !e.closest("[data-talk]")).filter((e) => box(e).bottom > innerHeight + 1).map(text),
           broken: [...document.images].filter((i) => i.complete && !i.naturalWidth).map((i) => i.src.slice(-40)),
           small: all.filter((e) => e.matches("button")).filter((e) => shown(e) && (box(e).height < 44 || box(e).width < 40)).map(text),
@@ -71,7 +73,7 @@ if (require.main === module)
         };
       });
       const over = await overlapsIn(b.page, H);
-      const say = [got.wide && "TOO WIDE", got.tall && "TOO TALL", ...["cut", "off", "low", "broken", "small"].map((k) => got[k].length && `${k} ${got[k].join("|")}`), over?.length && `over ${JSON.stringify(over).slice(0, 300)}`].filter(Boolean);
+      const say = [got.wide && "TOO WIDE", got.tall && "TOO TALL", ...["cut", "off", "under", "low", "broken", "small"].map((k) => got[k].length && `${k} ${got[k].join("|")}`), over?.length && `over ${JSON.stringify(over).slice(0, 300)}`].filter(Boolean);
       found += say.length;
       console.log(`${name}: ${got.lines ?? "-"} lines  ${say.join("  ")}`);
     }

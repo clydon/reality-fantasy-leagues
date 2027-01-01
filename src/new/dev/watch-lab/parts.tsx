@@ -27,7 +27,7 @@ export function With({ who, words, short = words }: { who: string[]; words: stri
   );
 }
 /** `title`: an episode or a score; `time`: your clock or the game's. A tap on the left is who's with you, on the time where you are. */
-export function Head({ title, by, time, over = null, far, marks = [], ground, onWho, onTime, onPause, onLeave }: { title: ReactNode; by: ReactNode; time: string; /** Over a game's clock: the down. */ over?: ReactNode; /** How far in, 0 to 1. */ far: number | null; marks?: number[]; /** The show's own colour, behind its name. */ ground?: string; onWho: () => void; onTime: () => void; onPause: (() => void) | null; onLeave: () => void }) {
+export function Head({ title, by, time, over = null, far, marks = [], ground, onWho, onTime, onAds = null, onPause, onLeave }: { title: ReactNode; by: ReactNode; time: string; /** The commercials have started: only where their copy has any. */ onAds?: (() => void) | null; /** Over a game's clock: the down. */ over?: ReactNode; /** How far in, 0 to 1. */ far: number | null; marks?: number[]; /** The show's own colour, behind its name. */ ground?: string; onWho: () => void; onTime: () => void; onPause: (() => void) | null; onLeave: () => void }) {
   return (
     <header className="flex-none" style={ground ? { background: `linear-gradient(90deg, ${ground} 0%, color-mix(in oklab, ${ground} 45%, transparent) 38%, transparent 72%)` } : undefined}>
       <div className="flex h-[74px] items-center gap-2.5 pl-3 pr-3">
@@ -43,6 +43,9 @@ export function Head({ title, by, time, over = null, far, marks = [], ground, on
             {over}
             <b className={`type-num ${over ? "pr-1 text-body" : "text-headline-card"}`}>{time}</b>
           </button>
+          {onAds && (
+            <button type="button" data-ads onClick={onAds} className={`nd-press w-[50px] border-l-2 border-background text-row font-bold ${RING}`}>Ads</button>
+          )}
           {onPause && (
             <button type="button" data-pause aria-label="Pause" onClick={onPause} className={`nd-press grid w-12 place-items-center border-l-2 border-background ${RING}`}>
               <Pause className="size-6 fill-current" strokeWidth={0} aria-hidden />
@@ -67,14 +70,14 @@ function Bar({ far, marks }: { far: number; marks: number[] }) {
 
 /* ---- Stopped: the same place, yellow ---- */
 /** Paused, or finished. Paused, all of it is one button that goes on. */
-export function Stopped({ title, by, time, under, onGo, onLeave, onDone, done }: { title: string; by: ReactNode; time: string; /** A sport's last play. */ under?: string; onGo: () => void; onLeave: () => void; onDone: () => void; /** "Finish Episode 9". */ done: string }) {
+export function Stopped({ title, by, time, word = "Paused", go = "Watch", under, onGo, onLeave, onDone, done }: { title: ReactNode; by: ReactNode; /** Why it's stopped: "Dev paused", "Ads". */ word?: string; /** What the way on is called. */ go?: string; time: string; /** A sport's last play. */ under?: string; onGo: () => void; onLeave: () => void; onDone: () => void; /** "Finish Episode 9"; null where finishing isn't the thing. */ done: string | null }) {
   return (
     <div className="flex-none">
       <div className="relative bg-chyron text-chyron-foreground">
-        <button type="button" data-go aria-label={`Paused at ${time}. Watch`} onClick={onGo} className="nd-press block w-full px-4 pb-4 pt-[72px] text-left focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-black">
+        <button type="button" data-go aria-label={`${word} at ${time}. ${go}`} onClick={onGo} className="nd-press block w-full px-4 pb-4 pt-[72px] text-left focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-black">
           <span className="flex items-end gap-3">
             <span className="min-w-0 flex-1">
-              <b className="type-caption block text-num-lead">Paused</b>
+              <b className="type-caption block text-num-lead">{word}</b>
               <span data-stopped-at className="wl-held mt-1 block">
                 <FitLine sizes={[124, 112, 100, 88, 76]} className="type-num !leading-[.84]">{time}</FitLine>
               </span>
@@ -84,7 +87,7 @@ export function Stopped({ title, by, time, under, onGo, onLeave, onDone, done }:
               <span className="grid size-[76px] place-items-center rounded-full bg-chyron-foreground text-chyron">
                 <Play className="ml-1 size-10 fill-current" strokeWidth={0} aria-hidden />
               </span>
-              <b className="text-row font-bold leading-none">Watch</b>
+              <b className="whitespace-nowrap text-row font-bold leading-none">{go}</b>
             </span>
           </span>
         </button>
@@ -98,7 +101,7 @@ export function Stopped({ title, by, time, under, onGo, onLeave, onDone, done }:
           </span>
         </div>
       </div>
-      <Hold words={done} onDone={onDone} />
+      {done && <Hold words={`Hold to ${done}`} onDone={onDone} />}
     </div>
   );
 }
@@ -130,7 +133,7 @@ export function Hold({ words, onDone, at = null }: { words: string; onDone: () =
       className={`relative flex h-[52px] w-full touch-none select-none items-center justify-center overflow-hidden bg-card text-row font-bold ${RING}`}
     >
       <i ref={fill} aria-hidden className="absolute inset-0 origin-left bg-edge" style={{ transform: `scaleX(${at ?? (down ? 1 : 0)})`, transition: at !== null ? undefined : down ? `transform ${HOLD_MS}ms linear` : "transform 200ms" }} />
-      <span className="relative">{tapped && !down ? "Hold it down a moment" : `Hold to ${words}`}</span>
+      <span className="relative">{tapped && !down ? "Hold it down a moment" : words}</span>
     </button>
   );
 }
@@ -152,6 +155,65 @@ export function Ended({ title, by, results, over, onResults, onOver, onLeave }: 
         <button type="button" data-results onClick={onResults} className={`nd-press h-14 rounded-[3px] bg-secondary text-body font-bold outline-1 -outline-offset-1 outline-edge ${RING}`}>{results}</button>
         {over && <button type="button" data-not-over onClick={onOver} className={`nd-press h-14 rounded-[3px] text-row font-semibold text-muted-foreground ${RING}`}>{over}</button>}
       </div>
+    </div>
+  );
+}
+
+/* ---- Coming back to it ---- */
+const TIME = "type-num !leading-[.84]";
+/** Untouched for twenty minutes, or left and come back to: nothing since is showing till they say where they are. */
+export function Away({ title, by, at, now, unit = "", onBack, onNow, onAll, onOther, onLeave }: { title: ReactNode; by: ReactNode; /** Where they last touched it. */ at: string; /** Where the clock's got to, or "Go to live"; null once it's over. */ now: string | null; /** What's being covered: "Episode 9". */ unit?: string; onBack: () => void; onNow: () => void; onAll: () => void; onOther: () => void; onLeave: () => void }) {
+  return (
+    <div data-away className="absolute inset-0 flex flex-col bg-background text-foreground">
+      <div className="flex h-[74px] flex-none items-center gap-2.5 px-3">
+        <button type="button" aria-label="Leave the watch along" onClick={onLeave} className={`nd-press grid size-11 flex-none place-items-center rounded-full bg-card ${RING}`}>
+          <X className="size-5" aria-hidden />
+        </button>
+        <span className="min-w-0">
+          {title}
+          {by}
+        </span>
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col justify-center px-4">
+        <b className="type-caption block text-num-lead text-muted-foreground">You were last here at</b>
+        <span data-last className="mt-3 block"><FitLine sizes={[148, 132, 116, 100, 84]} className={TIME}>{at}</FitLine></span>
+        <span className="mt-5 block text-row text-muted-foreground">Nothing after that is showing.</span>
+      </div>
+      <div className="flex-none px-3 pb-3">
+        <button type="button" data-back-to onClick={onBack} className="nd-press flex h-[76px] w-full items-center justify-center gap-3 rounded-[3px] bg-chyron type-caption text-num-lead text-chyron-foreground focus-visible:outline-2 focus-visible:outline-foreground">
+          <Play className="size-7 fill-current" strokeWidth={0} aria-hidden />
+          Back to {at}
+        </button>
+        <span className="mt-2 block overflow-hidden rounded-[3px]">
+          {now ? <button type="button" data-now onClick={onNow} className={`nd-press h-[60px] w-full rounded-[3px] bg-card text-body font-bold ${RING}`}>{now}</button> : <Hold words={`Hold if you saw all of ${unit}`} onDone={onAll} />}
+        </span>
+        <button type="button" data-other-time onClick={onOther} className={`nd-press mt-1 h-12 w-full rounded-[3px] text-row font-semibold text-muted-foreground ${RING}`}>Somewhere else</button>
+      </div>
+    </div>
+  );
+}
+/** Gone a few minutes, the same question where the talk would go on. */
+export function Gone({ at, now, onBack, onNow }: { at: string; now: string; onBack: () => void; onNow: () => void }) {
+  return (
+    <div data-gone className="mx-3 mb-2.5 mt-2 flex-none rounded-[4px] bg-plate p-3 text-plate-foreground">
+      <b className="type-caption block pb-2.5 text-num">You were last here at {at}</b>
+      <span className="grid grid-cols-2 gap-2">
+        {([["back", `Back to ${at}`, onBack], ["now", now, onNow]] as const).map(([k, words, go]) => (
+          <button key={k} type="button" data-gone-to={k} onClick={go} className={`nd-press h-[52px] rounded-[3px] bg-plate-foreground/10 text-body font-bold ${RING}`}>{words}</button>
+        ))}
+      </span>
+    </div>
+  );
+}
+
+/* ---- How late the talk runs ---- */
+/** One short line over the talk, and the one tap for when something beat their television: it all goes back half a minute, as often as it's tapped. */
+export function Late({ words, moved, onSoon, onUndo }: { /** Null: what it always is, a minute. */ words: string | null; /** It's just been moved: what was done, and the way out of it. */ moved: string | null; onSoon: () => void; onUndo: () => void }) {
+  return (
+    <div data-late className="mx-3 mt-1 flex h-11 flex-none items-center gap-1">
+      <span className={`min-w-0 flex-1 whitespace-nowrap text-body-small ${moved ? "font-bold" : "text-muted-foreground"}`}>{moved ?? words ?? "Talk is a minute late, on purpose"}</span>
+      {moved && <button type="button" data-late-undo onClick={onUndo} className={`nd-press h-11 rounded-[3px] px-2.5 text-row font-semibold text-muted-foreground ${RING}`}>Undo</button>}
+      <button type="button" data-soon onClick={onSoon} className={`nd-press -mr-1 flex h-11 items-center rounded-[3px] px-1 ${RING}`}><span className="grid h-9 place-items-center rounded-[3px] bg-card px-3 text-row font-bold">Too soon?</span></button>
     </div>
   );
 }

@@ -17,9 +17,11 @@ import { YouRow } from "../../../play/you-row";
 import { SpotStrip, type FieldState, type Side } from "../../sports/live-strip";
 import { Table } from "../../sports/midgame/table";
 import drive from "./drive.json";
-import { Ended, Fan, Foot, Head, Night, Stopped, Talk, With, type Line } from "./parts";
+import { Away, Ended, Fan, Foot, Head, Late, Night, Stopped, Talk, With, type Line } from "./parts";
 import { artOf } from "./pictures";
-import { PEOPLE } from "./world";
+import { BoardSet, GameTv, type Board } from "./sheets";
+import { back, PEOPLE } from "./world";
+import { startWord } from "@/lib/sports/make-game";
 
 const D = drive as unknown as { sides: Side[]; from: number; plays: Play[] };
 const [ARI, SF] = D.sides;
@@ -45,7 +47,7 @@ function NightMark({ side }: { side: Side }) {
 function PlayRow({ p, side }: { p: Play; side: Side | undefined }) {
   const y = /for (-?\d+) yards?/.exec(p.text)?.[1];
   const who = p.text.replace(/^\([^)]*\) /, "").replace(/ (to|ran ob at|pushed ob at) [A-Z]{2,3} \d+.*$/, "").replace(/ pass (?:incomplete )?(short|deep) (left|middle|right) to /, " to ").replace(/\s*\(.*$/, "").replace(/ (punts|kicks).*$/, "").replace(/\.$/, "");
-  const type = p.kind === "rush" ? "Run" : p.kind === "catch" ? "Pass" : p.kind === "incomplete" ? "No catch" : p.kind === "kickoff" ? "Kickoff" : "Play";
+  const type = p.kind === "rush" ? "Run" : p.kind === "catch" ? "Pass" : p.kind === "incomplete" ? "No catch" : p.kind === "kickoff" ? "Kick" : "Play";
   const n = y == null || p.kind === "kickoff" ? null : Number(y);
   return (
     <span className="flex items-baseline gap-2 text-body-small text-muted-foreground">
@@ -67,9 +69,15 @@ function Counting() {
   );
 }
 
-export function Sport({ open = false, asking = false, state: first = "on", upTo = 10 }: { /** The public one: nobody's signed in. */ open?: boolean; asking?: boolean; state?: "on" | "paused" | "ended"; upTo?: number }) {
+export type GameState = "on" | "paused" | "ended" | "ads" | "half" | "away" | "put";
+export function Sport({ open = false, asking = false, state: first = "on", upTo = 10, copy = "live", late: behind = 0, moved: just = false, tv = false }: { /** The public one: nobody's signed in. */ open?: boolean; asking?: boolean; state?: GameState; upTo?: number; copy?: "live" | "rec"; /** Put behind live by this much, and whether it's what they've just done. */ late?: number; moved?: boolean; /** What their television says, open. */ tv?: boolean }) {
   const [field, setField] = useState<(FieldState & { down?: string | null; ball?: string; left?: boolean }) | null>(null);
   const [state, setState] = useState(first);
+  const [live1, setLive] = useState(copy === "live");
+  const [late, setLate] = useState(behind);
+  const [moved, setMoved] = useState(just);
+  const [sheet, setSheet] = useState(tv);
+  const [board, setBoard] = useState<Board>({ parts: ["1st", "2nd", "3rd", "4th"], part: 0, clock: "10:30" });
   const [fans, setFans] = useState<Fans>({ off: [], often: "every" } as Fans);
   const [faces, setFaces] = useState<ReadonlySet<string>>(new Set(open ? [] : ["f8-0"]));
   const [mine, setMine] = useState<string | null>(null);
@@ -82,18 +90,24 @@ export function Sport({ open = false, asking = false, state: first = "on", upTo 
   const mark = (s: Side) => (
     <NightMark side={s} />
   );
+  // One team over the other, as a scoreboard has it: side by side, three figures each or an Ads button ran it into the clock.
+  const rec1 = state === "on" && !live1;
   const title = (
-    <span className="flex items-center gap-1.5">
-      {mark(ARI)}
-      <b className="type-num min-w-7 text-center text-headline-card">{score[ARI.id] ?? 0}</b>
-      <b className="type-num min-w-7 text-center text-headline-card">{score[SF.id] ?? 0}</b>
-      {mark(SF)}
-    </span>
-  );
-  const live = (
-    <span className="mt-1 flex items-center gap-1.5">
-      {state === "on" && <i aria-hidden className="mt-1 size-2 flex-none rounded-full bg-live" />}
-      <With who={open ? [] : ["dev", "rose"]} words={open ? `${state === "on" ? "Live, " : ""}31 watching` : state === "on" ? "Live" : ""} />
+    <span className="flex items-center gap-3">
+      <span data-score className="grid flex-none grid-cols-[auto_auto] items-center gap-x-2 gap-y-1">
+        {[ARI, SF].map((x) => (
+          <span key={x.id} className="contents">
+            <NightMark side={x} />
+            <b className="type-num text-right text-num !leading-none">{score[x.id] ?? 0}</b>
+          </span>
+        ))}
+      </span>
+      <span className={`min-w-0 ${rec1 ? "max-[374px]:hidden" : ""}`}>
+        {over ? <b className="type-caption block text-num-lead">Final</b> : state === "on" && live1 ? (
+          <span className="flex h-5 items-center gap-1.5 text-detail font-bold"><i aria-hidden className="size-2 flex-none rounded-full bg-live" />Live</span>
+        ) : null}
+        <With who={open ? [] : ["dev", "rose"]} words={open ? "31 watching" : ""} />
+      </span>
     </span>
   );
   const ball = D.sides.find((x) => x.id === field?.ball);
@@ -113,13 +127,23 @@ export function Sport({ open = false, asking = false, state: first = "on", upTo 
   ]));
   // Once it's over the last thing said is about all of it.
   if (over) lines.push(...LAST.map(([who, text, up], i): Line => (typeof who === "string" ? { id: `z${i}`, t: 900 + i, kind: "friend", who, text } : { id: `z${i}`, t: 900 + i, kind: "play", node: <Fan id={`z${i}`} mark={ground(D.sides[who])} edge text={text} up={up} theirs={[]} on={faces.has(`z${i}`)} hint={false} onFace={open ? null : () => setFaces((x) => ((n) => (n.has(`z${i}`) ? n.delete(`z${i}`) : n.add(`z${i}`), n))(new Set(x)))} /> })).filter((x) => !open || x.kind !== "friend"));
-  const head = state === "paused" ? (
-    <Stopped title={title} by={live} time={clock} under="No catch, Brissett to Wilson" done="finish watching" onGo={() => setState("on")} onDone={() => setState("ended")} onLeave={() => {}} />
+  const head = state === "ads" || state === "half" ? (
+    <Stopped title={title} by={null} time={state === "half" ? "Q2 0:00" : clock} word={state === "half" ? "Halftime" : "Ads"} under="Skip it or sit through it" go="Game’s back" done={null} onGo={() => setState("on")} onDone={() => {}} onLeave={() => {}} />
+  ) : state === "put" ? (
+    <Stopped title={title} by={null} time={clock} word="Put your TV at" under="No catch, Brissett to Wilson" done={null} onGo={() => setState("on")} onDone={() => {}} onLeave={() => {}} />
+  ) : state === "paused" ? (
+    <Stopped title={title} by={null} time={clock} under="No catch, Brissett to Wilson" done="finish watching" onGo={() => setState("on")} onDone={() => setState("ended")} onLeave={() => {}} />
   ) : over ? (
-    <Ended title={<span className="flex items-center gap-3">{title}<span>Final</span></span>} by={live} results={open ? "Back to the lobby" : "See the results"} over="" onResults={() => {}} onOver={() => {}} onLeave={() => {}} />
+    <Ended title={title} by={null} results={open ? "Back to the lobby" : "See the results"} over="" onResults={() => {}} onOver={() => {}} onLeave={() => {}} />
   ) : (
-    <Head title={title} by={live} time={clock} over={down} far={null} onWho={() => {}} onTime={() => {}} onPause={() => setState("paused")} onLeave={() => {}} />
+    <Head title={title} by={null} time={clock} over={down} far={null} onWho={() => {}} onTime={() => setSheet(true)} onAds={live1 ? null : () => setState("ads")} onPause={() => setState("paused")} onLeave={() => {}} />
   );
+  if (state === "away")
+    return (
+      <div data-screen="sport" data-state="away" className="absolute inset-0">
+        <Away title={<span className="flex items-center gap-1.5">{mark(ARI)}{mark(SF)}</span>} by={<span className="mt-1 block text-detail text-muted-foreground">The score’s covered too</span>} at={clock} now="Go to live" onBack={() => setState("put")} onNow={() => setState("on")} onAll={() => setState("ended")} onOther={() => setSheet(true)} onLeave={() => {}} />
+      </div>
+    );
   return (
     <div data-screen="sport" data-down="clock" data-state={state} className="dark absolute inset-0 flex flex-col overflow-hidden bg-background text-foreground">
       {head}
@@ -134,7 +158,7 @@ export function Sport({ open = false, asking = false, state: first = "on", upTo 
       )}
       {state === "on" && (
         <div className="mt-1.5 flex-none [&>section]:mt-0">
-          <SpotStrip league={LEAGUE} sides={D.sides} plays={plays} lines={{}} people={{}} onField={setField} rest={{ sport: "football", words: "Kickoff 8:20" }} />
+          <SpotStrip league={LEAGUE} sides={D.sides} plays={plays} lines={{}} people={{}} onField={setField} rest={{ sport: "football", words: `${startWord("football")} 8:20` }} />
         </div>
       )}
       {asking && mine && state === "on" && (
@@ -152,8 +176,29 @@ export function Sport({ open = false, asking = false, state: first = "on", upTo 
         </div>
       )}
       {!asking && state === "on" && <Counting />}
+      {state === "on" && <Late words={late ? `${back(late)} behind live, like your TV` : live1 ? "As it happens" : null} moved={moved ? `Moved back ${back(late)}` : null} onSoon={() => (setLate(late + 30), setMoved(true))} onUndo={() => (setLate(Math.max(0, late - 30)), setMoved(false))} />}
       <Talk lines={lines} faces={faces} friends={!open} last={null} onFace={() => {}} onUndo={() => {}} onToo={() => {}} onUnfold={() => {}} />
       <Foot says={open ? "Tell everybody here" : "Tell Rose and Dev"} typed="" onType={() => {}} onSend={() => {}} reddit={<FromFans subs={[{ team: ARI.id, sub: "AZCardinals", color: ARI.color! }, { team: SF.id, sub: "49ers", color: SF.color! }]} fans={fans} onFans={setFans} />} />
+      {sheet && <GameTv live={live1} late={late} board={board} onBoard={setBoard} onLive={setLive} onMove={(n) => setLate((x) => Math.max(0, x - n))} onClose={() => setSheet(false)} />}
+    </div>
+  );
+}
+const OTHERS: [sport: string, board: Board][] = [
+  ["Basketball", { parts: ["1st", "2nd", "3rd", "4th"], part: 1, clock: "6:48" }],
+  ["Hockey", { parts: ["1st", "2nd", "3rd"], part: 2, clock: "12:05" }],
+  ["Baseball", { parts: ["1", "2", "3", "4", "5", "6", "7", "8", "9"], part: 4, clock: null, half: "top", outs: 1 }],
+];
+/** What a television says in the other three: each sport's own corner of the screen. */
+export function Boards() {
+  const [all, setAll] = useState(OTHERS);
+  return (
+    <div data-screen="boards" className="absolute inset-0 flex flex-col gap-6 overflow-hidden bg-card px-4 pt-5 text-foreground">
+      {all.map(([name, b], i) => (
+        <section key={name}>
+          <b className="type-caption mb-2 block text-num">{name}</b>
+          <BoardSet b={b} onBoard={(n) => setAll(all.map((x, j) => (j === i ? [x[0], n] : x)))} />
+        </section>
+      ))}
     </div>
   );
 }

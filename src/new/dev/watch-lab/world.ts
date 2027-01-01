@@ -44,7 +44,23 @@ export interface Call { id: number; who: string; moment: string; t: number }
 
 /** An hour and six minutes with no adverts. */
 export const LENGTH = 66 * 60;
-export const LENGTHS: [name: string, secs: number][] = [["No ads", LENGTH], ["With ads", 90 * 60]];
+/** How it's being watched, which is all that has to be known: what the number on their television counts, and whether anything stops it. */
+export type Copy = "live" | "stream" | "ads" | "rec";
+export const COPIES: Record<Copy, { name: string; secs: number | null }> = { live: { name: "Live on TV", secs: null }, stream: { name: "Streaming", secs: LENGTH }, ads: { name: "Streaming", secs: LENGTH }, rec: { name: "Recording", secs: 90 * 60 } };
+/** Where the commercials fell, and how long each was: as people on a recording showed it, by sitting through one or putting their clock right after it. */
+const BREAKS: [from: number, secs: number][] = [[570, 200], [1060, 205], [1450, 210], [1880, 205], [2360, 200], [2830, 210], [3360, 210]];
+/** The number on their television: a recording's counts the commercials it's been through. */
+export const onTv = (t: number, copy: Copy) => t + (copy === "rec" || copy === "live" ? BREAKS.reduce((n, [from, secs]) => n + (from < t ? secs : 0), 0) : 0);
+/** And back: where in the episode that is (in the middle of a break, its start). */
+export const fromTv = (n: number, copy: Copy) => {
+  let t = 0;
+  for (let s = 0; s <= LENGTH; s++) if (onTv(s, copy) <= n) t = s;
+  return t;
+};
+/** The break they're at, near enough. */
+export const breakAt = (t: number) => BREAKS.find(([from]) => Math.abs(from - t) < 45) ?? null;
+/** A clock moved back, said: "30 sec", "1 min", "1 min 30". */
+export const back = (secs: number) => (secs < 60 ? `${secs} sec` : `${Math.floor(secs / 60)} min${secs % 60 ? ` ${secs % 60}` : ""}`);
 export const at = (m: number, s = 0) => m * 60 + s;
 export const clock = (t: number) => {
   const [h, m, s] = [Math.floor(t / 3600), Math.floor((t % 3600) / 60), Math.floor(t % 60)];

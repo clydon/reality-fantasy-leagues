@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Check, ChevronRight, GlassWater, Pencil, Plus } from "lucide-react";
 import { Sheet } from "../../ui/sheet";
 import { Moments, Photo, Who } from "./parts";
-import { CAST, castOf, clock, LENGTHS, likely, momentOf, nameOf, signed, th, type Call, type GameRow, type Moment } from "./world";
+import { back, CAST, castOf, clock, COPIES, likely, momentOf, nameOf, signed, th, type Call, type Copy, type GameRow, type Moment } from "./world";
 
 const RING = "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground";
 const ROW = `nd-press flex w-full items-center gap-3 border-t border-border px-4 text-left first:border-t-0 ${RING}`;
@@ -96,47 +96,117 @@ export function Card({ who, t, calls, start = null, onScore, onClose }: { who: s
   );
 }
 
+/** Said where somebody would wonder: before they start, and by their clock. */
+export const GUESS_LINE = "Times are a guess, so the talk comes a minute late on purpose.";
 const secsOf = (digits: string) => ((n) => Math.floor(n / 10000) * 3600 + (Math.floor(n / 100) % 100) * 60 + (n % 100))(Number(digits));
-/** Where you are, and how long it is. */
-export function Where({ t, length, onMove, onLength, onClose }: { t: number; length: number; onMove: (by: number) => void; onLength: (secs: number) => void; onClose: () => void }) {
+/** The digits go in from the right, the way a microwave takes them: 1834 is 18:34. */
+function Digits({ shown, most = 5, onSet, label }: { shown: string; most?: number; onSet: (secs: number) => void; label: string }) {
   const [typed, setTyped] = useState("");
   return (
-    <Sheet open onOpenChange={onClose} title="Where are you?" done>
+    <label className="relative flex h-[104px] w-full items-center justify-center gap-3 rounded-[4px] bg-background focus-within:outline-2 focus-within:outline-ring">
+      {/* eslint-disable-next-line design-system/no-hand-typed-size -- read from where the phone's lying while it's set against the television */}
+      <b className="type-num text-[72px]">{typed ? clock(secsOf(typed)) : shown}</b>
+      <Pencil className="size-5 text-muted-foreground" aria-hidden />
+      <input data-where-at aria-label={label} inputMode="numeric" enterKeyHint="done" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value.replace(/\D/g, "").slice(0, most))} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} onBlur={() => typed && (onSet(secsOf(typed)), setTyped(""))} className="absolute inset-0 cursor-pointer opacity-0" />
+    </label>
+  );
+}
+function Steps({ by, onMove }: { by: readonly (readonly [n: number, words: string, off?: boolean])[]; onMove: (n: number) => void }) {
+  return (
+    <div className={`mt-2 grid gap-px overflow-hidden rounded-[4px] bg-border ${by.length === 2 ? "grid-cols-2" : "grid-cols-4"}`}>
+      {by.map(([n, words, off]) => (
+        <button key={n} type="button" data-move={n} disabled={off} onClick={() => onMove(n)} className={`nd-press h-14 whitespace-nowrap bg-secondary text-row font-bold disabled:text-muted-foreground/50 ${RING}`}>{words}</button>
+      ))}
+    </div>
+  );
+}
+/** What their television says: the number on its bar, or live and how far behind. */
+export function YourTv({ n, copy, late, onSet, onMove, onCopy, airing, onClose }: { /** The number on their television. */ n: number; copy: Copy; /** Live: how far behind it's been put, in seconds. */ late: number; onSet: (n: number) => void; onMove: (by: number) => void; onCopy: (c: Copy) => void; /** It's on now. */ airing: boolean; onClose: () => void }) {
+  return (
+    <Sheet open onOpenChange={onClose} title={copy === "live" ? "Your TV" : "Your TV says"} done>
       <div data-where>
-        {/* The digits go in from the right, the way a microwave takes them: 1834 is 18:34. */}
-        <label className={`relative flex h-[104px] w-full items-center justify-center gap-3 rounded-[4px] bg-background focus-within:outline-2 focus-within:outline-ring`}>
-          {/* eslint-disable-next-line design-system/no-hand-typed-size -- read from where the phone's lying while it's set against the television */}
-          <b className="type-num text-[72px]">{typed ? clock(secsOf(typed)) : clock(t)}</b>
-          <Pencil className="size-5 text-muted-foreground" aria-hidden />
-          <input data-where-at aria-label="The time on your screen" inputMode="numeric" enterKeyHint="done" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value.replace(/\D/g, "").slice(0, 5))} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} onBlur={() => typed && (onMove(secsOf(typed) - t), setTyped(""))} className="absolute inset-0 cursor-pointer opacity-0" />
-        </label>
-        <div className="mt-2 grid grid-cols-4 gap-px overflow-hidden rounded-[4px] bg-border">
-          {([[-60, "−1 min"], [-10, "−10 sec"], [10, "+10 sec"], [60, "+1 min"]] as const).map(([n, words]) => (
-            <button key={n} type="button" data-move={n} onClick={() => onMove(n)} className={`nd-press h-14 whitespace-nowrap bg-secondary text-row font-bold ${RING}`}>{words}</button>
-          ))}
-        </div>
-        <b className="mt-5 block text-row font-bold">How long is it?</b>
-        <div role="radiogroup" aria-label="How long is it?" className="mt-2"><Lengths length={length} onLength={onLength} /></div>
+        {copy === "live" ? (
+          <>
+            <b data-live-by className="type-num flex h-[104px] items-center justify-center whitespace-nowrap rounded-[4px] bg-background text-headline-card">{late ? `${back(late)} behind live` : "Live"}</b>
+            <Steps by={[[-30, "30 sec back"], [30, "30 sec on", !late]]} onMove={onMove} />
+          </>
+        ) : (
+          <>
+            <Digits shown={clock(n)} onSet={onSet} label="The time on your TV" />
+            <Steps by={[[-60, "−1 min"], [-10, "−10 sec"], [10, "+10 sec"], [60, "+1 min"]]} onMove={onMove} />
+          </>
+        )}
+        <b className="mt-5 block text-row font-bold">How are you watching?</b>
+        <div className="mt-2"><Copies copy={copy} airing={airing} onCopy={onCopy} /></div>
+        <p data-guess className="mt-3 text-detail text-muted-foreground">{GUESS_LINE}</p>
       </div>
     </Sheet>
   );
 }
-/** Each answer is its own length. */
-export function Lengths({ length, onLength }: { length: number; onLength: (secs: number) => void }) {
+/** How they're watching, each with how long its player says it is. */
+export function Copies({ copy, airing, onCopy }: { copy: Copy; airing: boolean; onCopy: (c: Copy) => void }) {
+  const all: Copy[] = [...(airing ? (["live"] as const) : []), "stream", "ads", "rec"];
   return (
-    <span className="grid grid-cols-3 gap-px overflow-hidden rounded-[4px] bg-border">
-      {[...LENGTHS, ["Another", 0] as [string, number]].map(([name, secs]) => (
-        <button key={name} type="button" role="radio" aria-checked={length === secs} data-length={secs} onClick={() => secs && onLength(secs)} className={`nd-press h-[60px] bg-secondary text-center ${length === secs ? "chosen" : ""} ${RING}`}>
-          <b className="type-num grid h-[22px] place-items-center text-num">{secs ? clock(secs).replace(/:00$/, "") : <Pencil className="size-5" aria-hidden />}</b>
-          <span className={`mt-1 block text-detail leading-none ${length === secs ? "" : "text-muted-foreground"}`}>{name}</span>
-        </button>
-      ))}
+    <span role="radiogroup" aria-label="How are you watching?" className={`grid gap-px overflow-hidden rounded-[4px] bg-border ${all.length === 4 ? "grid-cols-2" : "grid-cols-3"}`}>
+      {all.map((id) => {
+        const { name, secs } = COPIES[id], on = copy === id;
+        return (
+          <button key={id} type="button" role="radio" aria-checked={on} data-copy={id} onClick={() => onCopy(id)} className={`nd-press flex h-[60px] flex-col items-center justify-center bg-secondary px-1 text-center ${on ? "chosen" : ""} ${RING}`}>
+            <b className="whitespace-nowrap text-row font-bold leading-tight">{name}</b>
+            <span className={`mt-1 text-detail leading-none ${on ? "" : "text-muted-foreground"}`}>{secs ? `${id === "stream" ? "No ads, " : id === "ads" ? "With ads, " : ""}${clock(secs).replace(/:00$/, "")}` : "On now"}</span>
+          </button>
+        );
+      })}
     </span>
   );
 }
 
+/* ---- A game: what's on its scoreboard ---- */
+export interface Board { /** The parts there are, as far as they've got: overtime isn't one till they're in it. */ parts: string[]; part: number; /** Left in it; null where there's no clock. */ clock: string | null; half?: "top" | "bottom"; outs?: number }
+const pick = (on: boolean) => `nd-press h-12 whitespace-nowrap bg-secondary text-row font-bold ${on ? "chosen" : ""} ${RING}`;
+/** The same three things a broadcast has in its corner, in its order. */
+export function BoardSet({ b, onBoard }: { b: Board; onBoard: (b: Board) => void }) {
+  return (
+    <div data-board>
+      <span role="radiogroup" aria-label="Which part" className={`grid gap-px overflow-hidden rounded-[4px] ${b.parts.length > 5 ? "" : "bg-border"}`} style={{ gridTemplateColumns: `repeat(${Math.min(5, b.parts.length)}, minmax(0, 1fr))` }}>
+        {b.parts.map((p, i) => <button key={p} type="button" role="radio" aria-checked={b.part === i} data-part={p} onClick={() => onBoard({ ...b, part: i })} className={pick(b.part === i)}>{p}</button>)}
+      </span>
+      {b.clock !== null ? <div className="mt-2"><Digits shown={b.clock} most={4} onSet={(n) => onBoard({ ...b, clock: clock(n) })} label="The game clock on your TV" /></div> : (
+        <>
+          <span role="radiogroup" aria-label="Top or bottom" className="mt-2 grid grid-cols-2 gap-px overflow-hidden rounded-[4px] bg-border">
+            {(["top", "bottom"] as const).map((h) => <button key={h} type="button" role="radio" aria-checked={b.half === h} onClick={() => onBoard({ ...b, half: h })} className={pick(b.half === h)}>{h === "top" ? "Top" : "Bottom"}</button>)}
+          </span>
+          <span role="radiogroup" aria-label="Outs" className="mt-2 grid grid-cols-3 gap-px overflow-hidden rounded-[4px] bg-border">
+            {[0, 1, 2].map((o) => <button key={o} type="button" role="radio" aria-checked={b.outs === o} onClick={() => onBoard({ ...b, outs: o })} className={pick(b.outs === o)}>{o === 1 ? "1 out" : o ? "2 outs" : "No outs"}</button>)}
+          </span>
+        </>
+      )}
+    </div>
+  );
+}
+/** A game on their television: live, or the scoreboard it shows. */
+export function GameTv({ live, late, board, onBoard, onLive, onMove, onClose }: { live: boolean; late: number; board: Board; onBoard: (b: Board) => void; onLive: (live: boolean) => void; onMove: (by: number) => void; onClose: () => void }) {
+  const [b, setB] = useState(board);
+  return (
+    <Sheet open onOpenChange={() => (live || onBoard(b), onClose())} title={live ? "Your TV" : "Your TV says"} done>
+      <div data-where>
+        {live ? (
+          <>
+            <b data-live-by className="type-num flex h-[104px] items-center justify-center whitespace-nowrap rounded-[4px] bg-background text-headline-card">{late ? `${back(late)} behind live` : "Live"}</b>
+            <Steps by={[[-30, "30 sec back"], [30, "30 sec on", !late]]} onMove={onMove} />
+          </>
+        ) : <BoardSet b={b} onBoard={setB} />}
+        <b className="mt-5 block text-row font-bold">How are you watching?</b>
+        <span role="radiogroup" aria-label="How are you watching?" className="mt-2 grid grid-cols-2 gap-px overflow-hidden rounded-[4px] bg-border">
+          {([[true, "Live on TV"], [false, "Recording"]] as const).map(([v, words]) => <button key={words} type="button" role="radio" aria-checked={live === v} onClick={() => onLive(v)} className={pick(live === v)}>{words}</button>)}
+        </span>
+      </div>
+    </Sheet>
+  );
+}
+
 /** Who's with you, where each of them is, and whether anybody can come in. */
-export function WithYou({ t, here, can, onCan, onGo, onClose }: { t: number; here: { who: string; t: number }[]; can: boolean; onCan: () => void; onGo: (t: number) => void; onClose: () => void }) {
+export function WithYou({ t, here, can, onCan, onGo, same = [], onSame, onClose }: { t: number; here: { who: string; t: number }[]; /** On the same television as you: one pause stops you all. */ same?: string[]; onSame: (who: string) => void; can: boolean; onCan: () => void; onGo: (t: number) => void; onClose: () => void }) {
   return (
     <Sheet open onOpenChange={onClose} title="Who’s with you">
       <div data-with className="-mx-4">
@@ -147,10 +217,11 @@ export function WithYou({ t, here, can, onCan, onGo, onClose }: { t: number; her
               <Who id={x.who} size={40} />
               <span className="min-w-0 flex-1">
                 <b className="block text-body font-bold leading-tight">{x.who === "jo" ? "You" : nameOf(x.who)}</b>
-                <span className="block text-row text-muted-foreground">{x.who === "jo" ? "Episode 9" : off > 0 ? `${off} min behind you` : off < 0 ? `${-off} min ahead of you` : "With you"}</span>
+                <span className="block text-row text-muted-foreground">{x.who === "jo" ? "Episode 9" : same.includes(x.who) ? "Pause stops you both" : off > 0 ? `${off} min behind` : off < 0 ? `${-off} min ahead` : "With you"}</span>
               </span>
-              <b className="type-num flex-none text-num">{clock(x.t)}</b>
-              {off > 0 && <button type="button" data-go-to={x.who} onClick={() => onGo(x.t)} className={`nd-press h-11 flex-none rounded-[3px] bg-secondary px-3.5 text-row font-bold ${RING}`}>Go back to {nameOf(x.who)}</button>}
+              {(x.who === "jo" || off !== 0) && <b className="type-num flex-none text-num">{clock(x.t)}</b>}
+              {x.who !== "jo" && !off && <button type="button" data-same={x.who} aria-pressed={same.includes(x.who)} onClick={() => onSame(x.who)} className={`nd-press h-11 flex-none rounded-[3px] bg-secondary px-3.5 text-row font-bold ${same.includes(x.who) ? "chosen" : ""} ${RING}`}>Same TV</button>}
+              {off > 0 && <button type="button" data-go-to={x.who} onClick={() => onGo(x.t)} className={`nd-press h-11 flex-none rounded-[3px] bg-secondary px-3.5 text-row font-bold ${RING}`}>Go back<span className="max-[374px]:sr-only"> to {nameOf(x.who)}</span></button>}
             </div>
           );
         })}
