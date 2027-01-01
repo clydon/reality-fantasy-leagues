@@ -561,12 +561,18 @@ On one question:
   the stake lost. On one answer only: a yes or no, a choice, an over/under, or one person or group. Since C6 the stake is a line
   of its own beside the question's points, so a wager goes with a share, a rollover or a shrink (the points do what they'd do
   without it; the stake is never shared, carried or shrunk), and a parlay multiplies a staked leg.
-- `odds: "even" | "pool" | n` (C6, money, with a wager): what a right stake pays. A number (round e3b, 2026-12-11): a fixed payout,
+- `odds: "even" | "pool" | "likely" | n` (C6, money, with a wager): what a right stake pays. A number (round e3b, 2026-12-11): a fixed payout,
   what a right stake returns, times: more than 1 up to 10, in halves (`3`: the stake back and twice it won; `even` is 2).
   `even` (the default): the stake, double or nothing.
   `pool`: the couch's own odds (a tote): the window's wrong stakes are a pot split between the right ones by their stakes, each
   share to the cent; nobody right, every stake comes back. Odds only from data: nobody writes a line. "Stake any of your bank on
   each: right, a share of the wrong stakes; wrong, you lose it."
+  `likely` (note 1221): by how likely the bet is (`likely.js`). Somebody by name: half of how many it could be, over how many it
+  usually is at once (`usual`), at least 1.5; a team out of two or three, a little under how many there are. A yes or no: by how often
+  it's happened on the show (`usual`, the share of its last five seasons' episodes). A ticket: its parts multiplied, no `pays` of its
+  own. Nothing under 1.1 or over 10. Start a game fills `usual` in from the show's own seasons (`show-often.ts`).
+- `teams: { moment, ask, points? }` (note 1221): while the cast plays in teams nobody can win the question's moment alone, so it's asked
+  of the teams instead ("Which tribe wins immunity?"), settled by the whole team's own moment, for its own points.
 - `beat: { by: "bot", none }`: played against the bot's own call (see "The players' own mechanics").
 
 **Bonus bets and a limit an episode** (round e3b, the user's rules of 2026-12-11; the arithmetic is the wallet's,
@@ -882,6 +888,7 @@ carries from the start, and no game waits for a person:
 | A night nobody goes home, at a cut | `rank.cut[].quiet` | `cut`, `skip` |
 | An exclusive draft that no longer covers every pick (a later stage) | (by itself) | played shared |
 | Head to head with an odd number | `rank.odd` | `median`, `bye` |
+| Two who finish level | `rank.level` | `made`, `lasted` |
 | A level game, head to head on points | `rank.tie` | `half`, `season` |
 | A week two or more top (weeks won) | `rank.ties` | `all`, `split`, `none` |
 | A week nobody scores in (a quiet night, a format change voiding it) | (by itself) | won by nobody |
@@ -958,7 +965,7 @@ The details nobody asked about: recommended, out of sight, changeable later. **`
 
 | Field | What | Goes with |
 |---|---|---|
-| `waivers` | a draft's mid-season moves: `feel` (casual, balanced, competitive), `replace` (always, whenShort, windows, never: when someone gone home is replaced), `short`, `windows` (`schedule`: everyEpisode, every, manual; `every`; `swaps`), `order` (rolling, leastPoints, mostPoints), `hours` (12, 24, 48 before), `freeAgency`, `autoFill`, `from: { phase }`, `own: { replace, swap }` (C4: where each move comes from, exclusive or shared; see "Ownership") | a draft whose people can come free (not a shared Outlast). Left out, they're off (`fullSpec` fills waivers off: nothing replaced, windows only when opened; a stock market's, a window after every episode); `null` is refused there, since it means no waivers can happen |
+| `waivers` | a draft's mid-season moves: `feel` (casual, balanced, competitive), `replace` (always, whenShort, windows, never: when someone gone home is replaced), `short`, `windows` (`schedule`: everyEpisode, every, manual; `every`; `swaps`), `order` (rolling, leastPoints, mostPoints), `hours` (12, 24, 48 before), `freeAgency`, `autoFill`, `from: { phase }` or `from: { episode }` (everybody fills up once that one is in: halfway, on a show with no merge), `own: { replace, swap }` (C4: where each move comes from, exclusive or shared; see "Ownership") | a draft whose people can come free (not a shared Outlast). Left out, they're off (`fullSpec` fills waivers off: nothing replaced, windows only when opened; a stock market's, a window after every episode); `null` is refused there, since it means no waivers can happen |
 | `bets` | side bets, `{ points }` or null | a draft |
 | `calls` | a pool's weekly Who goes home? call, counted, not ranked | a pick |
 | `draft` | the draft room: `at` (a time with its zone, or null), `timer` (0, 60, 120 seconds), `away` (wait, queue), `opens` (any, start) | a draft (required) |

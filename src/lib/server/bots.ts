@@ -127,7 +127,7 @@ async function contextFor(leagueId: string, state: LeagueState, rows: AnswerRow[
   const faces = new Map<string, unknown>();
   for (const q of Bots.answeredQuestions(state)) {
     const ep = q.asked === "once" ? 0 : (week ?? AL.windowAt(state, q, AL.episodeNow(state)));
-    if (ep === null || ep === undefined) continue;
+    if (ep === null || ep === undefined || (q.when && !AL.opensAt(state, q, ep))) continue;
     // E1e: a game's line kept as it opens, as a person's read keeps it (answers.ts openLines).
     if (q.line === Spec.LINE_GAME) await openLinesFor(leagueId, w.facts, q, ep, now, db as never);
     if (!fromFacts(q)) continue;

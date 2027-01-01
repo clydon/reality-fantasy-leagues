@@ -298,7 +298,7 @@ export function hitOfListing(l: Pick<WeekListing, "tvmazeId" | "name" | "type" |
   return {
     tvmazeId: l.tvmazeId,
     name: l.name,
-    kind: kindOf(l.type),
+    kind: kindOf(l.type, [], l.name),
     type: l.type,
     network: l.network,
     country: l.country,

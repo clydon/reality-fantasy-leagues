@@ -107,7 +107,7 @@ export function only(worth: Worth, units: Map<string, number>): Map<string, numb
 export function onlyEach(worth: Worth, by: Map<string, string[]>): Map<string, number>;
 /** C6, money: a window's stakes as lines (even money, the pool's share of the wrong stakes, or (round e3b) a fixed payout: what a
  *  right stake returns, times), and two sources' lines added up. */
-export function stakes(bets: { playerId: string; stake: number; right: boolean }[], odds: "even" | "pool" | number): Map<string, number>;
+export function stakes(bets: { playerId: string; stake: number; right: boolean; times?: number }[], odds: "even" | "pool" | "likely" | number): Map<string, number>;
 export function plus(a: Map<string, number>, b: Map<string, number>): Map<string, number>;
 export function add(running: number, x: number): number;
 /** C2 part 3: a count's running total through each episode (Weekly Calls', bingo's). */
@@ -240,5 +240,5 @@ export function total(row: { locked: number; bonus: number; finale: number; ques
 export function compareKeys(a: number[], b: number[]): number;
 export function byTotal<T extends { total: number }>(rows: T[]): T[];
 export function byKey<T>(rows: T[], key: (row: T) => number[]): T[];
-export function standingKey(r: { out?: number | null; total: number; lives?: number | null; shared?: boolean }): number[];
+export function standingKey(r: { out?: number | null; total: number; lives?: number | null; shared?: boolean; made?: number }): number[];
 export function recordKey(m: { tier: number; wins: number; ties: number; for: number; seed?: number | null }): number[];

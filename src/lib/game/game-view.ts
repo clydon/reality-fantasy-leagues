@@ -13,7 +13,7 @@ import type { AnswerLines, AnswerWalk, CoopWalk, HandicapView, MatchupView, Team
 import { castawayEventStats } from "./active-roster-rows";
 import { castawayPoints, teamOrder } from "./classic-view";
 import { latestScoredEpisode } from "./episode-team-summary";
-import { startWord } from "./waiver-sentences";
+import { fillWord } from "./waiver-sentences";
 import { gameRules, gameWords } from "./game-rules";
 import { compileGame, type GamePage } from "./game-page/compile";
 import * as Explain from "./start-gallery/explain.js";
@@ -353,8 +353,12 @@ export interface SheetMove {
 
 /** What a game reads of its players' calls or bingo cards (they aren't in its state): each one's right calls (Weekly Bingo: lines
  *  that count), your move, and (Weekly Calls, Weekly Bingo) the episode its table is through and whether the season's over. */
+/** What each player has (calls, lines, points), which a table ranks by. `level`: what puts one of two people level on it ahead, where anything does (rank.level; a ballot's last award: awards/ballot.js
+ *  levelBy), a key to compare in order and each part's name. It goes wherever the points go. */
+export type Right = ((playerId: string) => number) & { level?: { on: string[]; key: (playerId: string) => number[] } };
+
 export interface GameCalls {
-  right: (playerId: string) => number;
+  right: Right;
   move: CallMove | null;
   bingo?: BingoMove | null;
   through?: number;
@@ -421,7 +425,7 @@ export interface GameRefIn {
   /** A refill at a later stage (Outlast's "Refill at the merge": nobody's replaced till a phase, then everybody fills their team up), as far as you've seen:
    *  the episode it opens at (null until known) and whether it's still to come (or open now), so no screen calls a team a lost cause before it (round e3o).
    *  `word`: "the merge"; `waits`: it hasn't started, as far as you've seen. */
-  refill?: { phase: string; word: string; episode: number | null; waits: boolean; pending: boolean } | null;
+  refill?: { /** Null: after `episode`, halfway. */ phase: string | null; word: string; episode: number | null; waits: boolean; pending: boolean } | null;
   /** It replaces as you go (StateLogic.AsYouGoLogic): somebody of yours is out, you pick someone new there and then, and there's no Waivers page. */
   asYouGo?: boolean;
   /** One-of-a-kind teams at your own pace: somebody new can be on two of them (MidSeasonLogic.bothGet), so yours says who else has them. */
@@ -974,7 +978,7 @@ export function poolTop(rows: TableRow[]): TableRow[] {
 
 /** `right`: each player's right calls (Call it), for Weekly Calls' table and a pool's "N called", or their lines (Weekly Bingo's
  *  table); none read, none counted. */
-export function tableOf(view: LeagueState, me: string, userOf: UserOf, right: (playerId: string) => number = () => 0): TableRow[] {
+export function tableOf(view: LeagueState, me: string, userOf: UserOf, right: Right = () => 0): TableRow[] {
   const pieces = StateLogic.piecesOf(view);
   const knocks = StateLogic.KnockoutLogic.on(view);
   // C5: a pick scored by what they do has a week as a lineup does (its picks' points that episode), not a pool's.
@@ -1002,7 +1006,7 @@ export function tableOf(view: LeagueState, me: string, userOf: UserOf, right: (p
   // Step A11 part 2b: a game of questions that races or knocks players out ranks as the engine does, its rows carrying its walk
   // (who's out, their points frozen there).
   const walked = !!StateLogic.AnswerLogic.walkOf(view);
-  const key = (r: ScoreRow): number[] => (callsGame && !walked ? [right(r.playerId)] : StateLogic.rankKey(view, r));
+  const key = (r: ScoreRow): number[] => (callsGame && !walked ? [right(r.playerId), ...(right.level?.key(r.playerId) ?? [])] : StateLogic.rankKey(view, r));
   const rows = [...StateLogic.computeScores(view)].sort((a, b) => StateLogic.PickEmScoringStrategy.compareKeys(key(b), key(a)));
   // A pool's seasons, read once (step A11 part 2: a pool that walks everyone together walks once for the table).
   const histories = pool ? StateLogic.PickEmLogic.histories(view) : null;
@@ -1081,7 +1085,7 @@ export function tableOf(view: LeagueState, me: string, userOf: UserOf, right: (p
     const you = r.playerId === me;
     const below = rows[i + 1];
     // (Couch teams share their team's place, by its own number.)
-    const split = below && !r.team && !below.team && keys[i] !== keys[i + 1] ? splitOf(StateLogic.gameOf(view) as Parameters<typeof splitOf>[0], { row: r, key: rawKeys[i] }, { row: below, key: rawKeys[i + 1] }) : null;
+    const split = below && !r.team && !below.team && keys[i] !== keys[i + 1] ? splitOf(StateLogic.gameOf(view) as Parameters<typeof splitOf>[0], { row: r, key: rawKeys[i] }, { row: below, key: rawKeys[i + 1] }, callsGame && !walked ? right.level?.on : undefined) : null;
     return {
       ...(split ? { split: { ...split, over: below!.playerId === me ? "you" : called(left.get(below!.playerId) ?? below!.name) } } : {}),
       ...(rows.length === 1 && spec.rank.by !== "coop" ? { alone: yardstick(r, callsGame ? right(r.playerId) : streak ? (r.longestStreak ?? 0) : worth ? (r.worth ?? 0) : r.total) } : {}),
@@ -1479,7 +1483,7 @@ function refillOf(view: LeagueState): GameView["refill"] {
   // (Replacing as you go, it's open from its first episode's results till the next one's: StateLogic.AsYouGoLogic.fills.)
   const now = StateLogic.AsYouGoLogic.kind(view) ? at.at === n && !StateLogic.gameOver(view) : !!cur && cur.phase === "open" && cur.episode === at.at;
   const waits = StateLogic.AsYouGoLogic.fills(view) !== null && W.waiting(view, n);
-  return { phase: at.phase, word: startWord(view, at.phase), episode: at.at, waits, pending: waits || now };
+  return { phase: at.phase, word: fillWord(view, at), episode: at.at, waits, pending: waits || now };
 }
 
 /** The lineup still open past a behind seat's own (locked) week, on the game as it stands: its episode, its lock, whether a lineup

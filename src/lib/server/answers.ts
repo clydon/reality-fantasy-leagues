@@ -21,6 +21,7 @@ import { contextOf } from "@/lib/game/question-choices";
 import type { SheetMove } from "@/lib/game/game-view";
 import { publicMediaSrc } from "@/lib/game/selectors";
 import { isUuid, type SessionUser } from "./auth-helpers";
+import { toldTo } from "./award-night";
 import { HttpError, pool, withLeagueLock } from "./db";
 import { seasonSchedules, type SeasonSchedule } from "./schedule";
 import { finaleEpisode, keepsAnswers, readsTimeline, storedAnswers, walked, type AnswerRow } from "./answer-points";
@@ -193,6 +194,8 @@ export interface QuestionView {
   /** Step C6: what a right stake pays: even money, or a share of the pool (the window's wrong stakes); null without a wager. Round
    *  e3b: or a number, a fixed payout: what a right stake returns, times (3: the stake back and twice it won). */
   odds: "even" | "pool" | number | null;
+  /** A yes or no paying by how likely it is: what each returns, times (bet-times.ts reads it; anybody by name pays `odds`, the same whoever it is). */
+  oddsOf?: Record<string, number>;
   /** A split bet (the user, 2026-12-12: "Can't decide? Pick two."): up to `most` picks sharing the stake evenly, each right one
    *  returning `odds` times its share, at least `least` on each, in `step`s; null when it can't be split. */
   split: { most: number; odds: number; least: number; step: number } | null;
@@ -203,7 +206,7 @@ export interface QuestionView {
   bankCanAdd?: boolean;
   /** Step C6 part 2, a ticket: the questions it's built from, how many legs it takes, and its stake's winnings for each number of
    *  legs right from its least (answered { legs: [question ids], stake }, each leg your own answer to it there); null for any other. */
-  ticket: { of: string[]; min: number; max: number; pays: number[] } | null;
+  ticket: { of: string[]; min: number; max: number; pays: number[]; /** What its parts pay, multiplied: no `pays` of its own. */ likely?: true } | null;
   /** Step C7, a line of the game's card (a question on it, asked for each of its lines: `<id>.<n>`): the question it's from, and the
    *  moment it's about this window, in the league's rules' words; null for any other question. */
   /** Step C7 part 2: `waiting`, a card the bot chooses that isn't out yet (its moment and label null till then). */
@@ -501,6 +504,15 @@ function keepStarted(r: Read, q: Question, ep: number, value: unknown): unknown 
   return value === null && !Object.keys(out).length ? null : out;
 }
 
+/** A ballot's picks with every award somebody's been told left as it was. */
+function keepTold(value: unknown, had: unknown, told: "all" | Set<string>): unknown {
+  const [now, was] = [value, had].map((v) => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {}));
+  const shut = [...new Set([...Object.keys(now), ...Object.keys(was)])].filter((k) => told === "all" || told.has(k));
+  if (!shut.length) return value;
+  const out = Object.fromEntries([...Object.entries(now).filter(([k]) => !shut.includes(k)), ...shut.filter((k) => k in was).map((k) => [k, was[k]] as const)]);
+  return Object.keys(out).length ? out : null;
+}
+
 /** A pairs question's pairs (step A8): drawn from who was in at the game's start (AnswerLogic.startIn, as the grader draws them),
  *  the same every time, each with its key (its answers' { "a|b": who }). */
 function pairsOf(state: LeagueState, q: Question): { key: string; ids: string[] }[] {
@@ -713,7 +725,16 @@ const startedNow = (r: Read) =>
 function ticketView(q: Question): QuestionView["ticket"] {
   const t = Spec.ticketOf(q);
   if (!t) return null;
-  return { of: t.of, min: t.min, max: t.max, pays: t.payouts };
+  return { of: t.of, min: t.min, max: t.max, pays: t.payouts, ...(t.likely ? { likely: true as const } : {}) };
+}
+/** What a right stake pays, as the page has it: the question's own, or, by how likely it is, worked out for the episode it's for. */
+function oddsView(r: Read, q: Question, ep: number, v: Verdict | null): Pick<QuestionView, "odds" | "oddsOf" | "split"> {
+  const split = Spec.splitBet(q);
+  if (q.odds !== "likely" || Spec.isTicket(q)) return { odds: q.wager !== undefined && !Spec.isTicket(q) ? ((q.odds as "even" | "pool" | number | undefined) ?? Spec.ODDS) : null, split: split as QuestionView["split"] };
+  const could = (v?.state === "known" ? v.could : undefined) ?? StateLogic.AnswerLogic.couldBe(r.view, q, ep, r.finale?.number ?? null);
+  const times = (a: string) => Spec.timesOf(q, could, a) ?? 2;
+  if (q.answer === "yesNo") return { odds: "even", oddsOf: { yes: times("yes"), no: times("no") }, split: null };
+  return { odds: times(""), split: split && { ...split, odds: times("") } };
 }
 
 /** Step C7: a line of the game's card at a window: the question it's from and the moment it's about there (as the league's rules
@@ -831,7 +852,9 @@ const weekOf = (r: Read) => {
 /** The window a question is answered for at an episode (step A7: its own asked each; the run or phase it's in), or 0 asked once,
  *  or null when it has none there. A phase's window shows once you're up to the episode before it: someone further behind never
  *  learns the phase began. */
-const windowFor = (r: Read, q: Question, episode: number | null) => (q.asked === "once" ? 0 : StateLogic.AnswerLogic.windowAt(r.h.state, q, episode, r.h.mark));
+const windowFor = (r: Read, q: Question, episode: number | null) =>
+  // (Asked of them one by one or as teams goes by how they stand as far as you've seen: which it is would say they'd merged.)
+  q.asked === "once" ? 0 : StateLogic.AnswerLogic.windowAt(q.when ? r.view : r.h.state, q, episode, r.h.mark);
 
 /** The episode before the one a person or group answer (or a question about each person) needs to have been seen (who's still in,
  *  and on what group), or null when nothing is needed. */
@@ -970,8 +993,7 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
       within: q.answer === "order" ? (q.within ?? 0) : null,
       chips: q.answer === "chips" ? (q.chips ?? null) : null,
       wager: q.wager ?? null,
-      odds: q.wager !== undefined && !Spec.isTicket(q) ? (q.odds ?? Spec.ODDS) : null,
-      split: Spec.splitBet(q),
+      ...oddsView(r, q, ep, v),
       ticket: ticketView(q),
       card: line,
       share: q.share ?? null,
@@ -1379,6 +1401,8 @@ async function answerAt(user: SessionUser, seasonId: string, leagueId: unknown, 
     if (q.line === Spec.LINE_GAME && q.each !== "game" && value !== null && keptLine(r.facts, q, ep, "") === null) throw new HttpError(409, "The line isn't out yet: you can answer once it is");
     // L3 part 2f part 2: a question about each game, each started game's pick kept as it was.
     if (q.each === "game") value = keepStarted(r, q, ep, value);
+    // A ballot at their own pace: an award they've been told who won keeps the pick it had.
+    if (Spec.isSee(q) && q.awards === true && StateLogic.GhostLogic.ownPace(h.state)) value = keepTold(value, r.rows.find((a) => a.playerId === h.playerId && a.question === q.id && a.episode === ep)?.answer, await toldTo(user.id, seasonId, h.mark));
     if (value !== null) {
       // Step C7 part 2: a line of a card the bot chooses waits for its card (its moment isn't known till then).
       if (Spec.cardWaiting(q, ep, r.facts.cardChoices?.get(ep))) {

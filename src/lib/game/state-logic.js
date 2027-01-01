@@ -860,6 +860,10 @@ class PickEmScoringStrategy {
       // A11 part 2: out the night everyone left went out, sharing the win (allOut 'share').
       if(h.shared) results[p.id].shared = true;
     });
+    if(gameOf(state).rank.level === 'made'){
+      const made = PickEmLogic.made(state);
+      state.players.forEach(p => { results[p.id].made = Seq.round(all.get(p.id).rows.reduce((n, r) => n + made(r), 0)); });
+    }
     const rows = Object.values(results);
     if(parts && parts.standing) return rows.sort((a,b) => PickEmScoringStrategy.compareKeys(PickEmScoringStrategy.standingKey(b), PickEmScoringStrategy.standingKey(a)));
     // C2 part 4b: a pool ranked by its points (or head to head on them, its teams and handicap: their own apply ranks them after) by
@@ -6965,6 +6969,20 @@ class PickEmLogic {
     steps.forEach((st, id) => { if(st.t.out !== null && st.t.out <= keep.through) keep.out[id] = st.t.out; });
     return { of, ends, keep };
   }
+  // What a night's picks made by the show's own points (rank.level 'made': who's ahead where they've lasted as long and been right as often):
+  // a history's row to a number. Nothing for a night still to decide, or one nobody has scored yet.
+  static made(state){
+    const by = new Map();
+    const of = n => {
+      if(!by.has(n)){
+        const ep = (state.episodes || []).find(e => e.number === n), m = new Map();
+        if(ep && EpisodeLogic.resultsStage(ep) === 'final') ActiveRosterLogic.episodeEvents(state, ep).forEach(ev => { if(ev.castawayId) m.set(ev.castawayId, (m.get(ev.castawayId) || 0) + ActiveRosterLogic.eventPoints(state, ev, n)); });
+        by.set(n, m);
+      }
+      return by.get(n);
+    };
+    return r => (r.correct === null ? 0 : of(r.episode).get(r.castawayId) || 0) + (r.second && r.second.correct !== null ? of(r.episode).get(r.second.castawayId) || 0 : 0);
+  }
   // Every player's history at once (Map playerId -> history), one walk for a pool that walks everyone together: the table's.
   static histories(state){
     const parts = PickEmLogic.parts(state);
@@ -8633,7 +8651,7 @@ function readsPhases(state){
   // A pool's buyback until a phase starts (A10 part 2: PickEmLogic.canBuyBack).
   if(score.by === 'survive' && score.buyback && score.buyback.before && typeof score.buyback.before.phase === 'string') return true;
   // A draft whose waivers start when a phase does (WaiverLogic.startsAt).
-  if(WaiverLogic.startsAt(state)) return true;
+  if((WaiverLogic.startsAt(state) || {}).phase) return true;
   // A draft that cuts players before a phase starts (A11 part 1: KnockoutLogic).
   const rank = gameOf(state).rank;
   if(Array.isArray(rank.cut) && rank.cut.some(c => c && c.at && typeof c.at.phase === 'string')) return true;
@@ -9033,8 +9051,11 @@ class WaiverLogic {
   // its first episode open a window that replaces everyone who's out (opensAtStart: whatever the rule, with the windows'
   // swaps), and the usual schedule runs on from there, its windows counted from it. A phase that started before the game did
   // holds nothing back. A window the commissioner opens is theirs to open any time.
+  // Or at an episode of their own (waivers.from { episode }, settings.waiverStartEpisode: halfway, on a show with no later stage to wait
+  // for): { phase: null, episode, at: that episode }.
   static startsAt(state){
     const from = WaiverLogic.supported(state) ? WaiverLogic.waivers(state).from : null;
+    if(from && Number.isInteger(from.episode)) return { phase: null, episode: from.episode, at: from.episode };
     if(!from || typeof from.phase !== 'string' || !from.phase) return null;
     const at = state.phaseStarts && state.phaseStarts[from.phase];
     return { phase: from.phase, at: Number.isInteger(at) ? at : null };
@@ -9123,6 +9144,11 @@ class WaiverLogic {
       case 'waiverStartPhase':
         if(typeof value === 'string' && value) st.waiverStartPhase = value;
         else delete st.waiverStartPhase;
+        break;
+      // Or an episode: whose results everybody's team is filled up after (halfway).
+      case 'waiverStartEpisode':
+        if(Number.isInteger(value) && value >= 1) st.waiverStartEpisode = value;
+        else delete st.waiverStartEpisode;
         break;
       case 'waiverRecommendation':
         WaiverLogic.applyRecommendation(state, WAIVER_FEELS.includes(value) ? value : c.waiverFeel);
@@ -9665,7 +9691,8 @@ class WaiverLogic {
     // It replaces everyone who's out, whatever the rule; `starts` names the phase it starts with.
     if(starts){
       p.replace = true;
-      p.starts = WaiverLogic.startsAt(state).phase;
+      const from = WaiverLogic.startsAt(state);
+      p.starts = from.phase || `episode ${from.at}`;
     }
     Object.assign(p, WaiverLogic.schedule(state, p));
     state.midSeason.waivers.periods.push(p);
@@ -10260,7 +10287,7 @@ class AsYouGoLogic {
   // left empty since Episode 4 had somebody in it they'd never picked). midSeason.turns: { by: the rule it's been kept for, since: the episode that turn is after, or null, from the start }.
   static ruleNow(state){
     const w = WaiverLogic.windows(state), rule = WaiverLogic.replaceRule(state);
-    return [rule, rule === 'whenShort' ? WaiverLogic.shortAt(state) : '', rule === 'windows' ? w.schedule + w.every : '', (state.settings || {}).waiverStartPhase || ''].join(':');
+    return [rule, rule === 'whenShort' ? WaiverLogic.shortAt(state) : '', rule === 'windows' ? w.schedule + w.every : '', (state.settings || {}).waiverStartPhase || (state.settings || {}).waiverStartEpisode || ''].join(':');
   }
   /** Kept by the server's clock on every write (waivers.js syncWaivers). Whether this is the first it's seen of the game, or of its rule. */
   static keepSince(state, now){
@@ -11387,6 +11414,7 @@ class AnswerLogic {
     // them (a question on the next one voted out).
     const voteExits = BountyLogic.exitsOf(state);
     eps.forEach(ep => {
+      const before = new Map(group);
       (ep.groups || []).forEach(g => group.set(g.castawayId, g.tribeId || null));
       (ep.roles || []).forEach(r => role.set(r.castawayId, r.role));
       if(!inPlay(state, ep.number)) return;
@@ -11394,6 +11422,9 @@ class AnswerLogic {
       if(!stage) return;
       // Still in at its start: nobody who left in an episode before it.
       const stillIn = cast.filter(c => !stints.goneBefore(c, ep.number)).map(c => c.id);
+      // Who it could have been, before it: a bet paying by how likely it is goes by how many (AnswerLogic.couldBe, the same before it airs).
+      const late = ComeInLogic.later(state, ep.number - 1);
+      const could = stillIn.filter(id => !late.has(id));
       // Who went home in it, as a pool grades it (R1 part 3, nightOf): its exits but a winner's, and on the winner's night
       // anyone else still in whose exit isn't recorded.
       const night = nightOf(state, ep);
@@ -11439,7 +11470,7 @@ class AnswerLogic {
       }
       // Who came back into the game in it and was still in at its end (docs/PLAN-returns.md).
       const back = (ep.returns || []).map(r => r.castawayId).filter(id => !stints.gone(Core.getCastaway(state, id), ep.number));
-      episodes.set(ep.number, { out, ...(back.length ? { back } : {}), ways, events, who, in: stillIn, groups: new Map(group), roles: roleOf, points, votedOut, ...(votesAgainst === undefined ? {} : { votesAgainst }) });
+      episodes.set(ep.number, { out, ...(back.length ? { back } : {}), ways, events, who, in: stillIn, of: could.length, teams: new Set(could.map(id => before.get(id)).filter(Boolean)).size, groups: new Map(group), roles: roleOf, points, votedOut, ...(votesAgainst === undefined ? {} : { votesAgainst }) });
     });
     const winner = seasonWinner(state);
     const ended = seasonEnded(state);
@@ -11485,6 +11516,16 @@ class AnswerLogic {
       .map(c => ({ id: c.id, k: key(c) }))
       .sort((a, b) => { for(let i = 0; i < a.k.length; i++){ if(a.k[i] !== b.k[i]) return b.k[i] - a.k[i]; } return 0; })
       .map(x => x.id);
+  }
+  // How long the people each of you said would make the end have lasted (rank.level 'lasted'): of the whole cast, how many each has outlasted
+  // or finished level with, added up. Playing to now, so it stands all season; whoever's still in counts the most there is. Map playerId -> n.
+  static lasted(state, answers){
+    const q = gameOf(state).rank.level === 'lasted' ? Spec.lastedQuestion(gameOf(state)) : null;
+    if(!q) return null;
+    const order = AnswerLogic.finishOrder(state), all = (state.castaways || []).length;
+    const at = new Map(order.map((id, i) => [id, order.length - i]));
+    const ids = new Set((state.castaways || []).map(c => c.id));
+    return new Map((answers || []).filter(a => a.question === q.id).map(a => [a.playerId, [...new Set([].concat(a.answer))].filter(id => ids.has(id)).reduce((n, id) => n + (at.get(id) || all), 0)]));
   }
   // C7 part 2: a card the bot chooses, each episode's choice as the league's stamp has it (cardChoiceAt), for the grader. A14 part 6:
   // a card a host writes, the same (its stamp names the host too).
@@ -11562,17 +11603,35 @@ class AnswerLogic {
     }
     const step = q.asked === 'every' ? q.every : 1;
     const out = [];
-    for(let n = first; n <= upTo; n += step) out.push(n);
+    for(let n = first; n <= upTo; n += step) if(!q.when || AnswerLogic.asksIn(state, q, n)) out.push(n);
     return out;
   }
   // Whether the game asks a question by this episode: one that's been in it from the start always does (`since`: the first it's
   // asked for, for one put in later).
   static askedBy(q, episode){ return !Number.isInteger(q.since) || q.since <= episode; }
+  // Whether it's asked that episode: one asked of the teams while they're in teams is two (Spec.askOf), and how they go into the episode says which.
+  static asksIn(state, q, episode){ return AnswerLogic.askedBy(q, episode) && (!q.when || (q.when === 'teams') === AnswerLogic.goingInto(state, episode).teams > 1); }
+  // Who goes into an episode, from the episodes before it alone (so it's the same before it airs and after): { of: how many people, teams: how many teams they're in }.
+  static goingInto(state, episode){
+    const on = new Map((state.castaways || []).map(c => [c.id, (c.startTribeId !== undefined ? c.startTribeId : c.tribeId) || null]));
+    [...(state.episodes || [])].filter(e => e.number < episode).sort((a, b) => a.number - b.number).forEach(e => (e.groups || []).forEach(g => on.set(g.castawayId, g.tribeId || null)));
+    const stints = StintLogic.at(state);
+    const late = ComeInLogic.later(state, episode - 1);
+    const live = (state.castaways || []).filter(c => !stints.goneBefore(c, episode) && !late.has(c.id));
+    return { of: live.length, teams: new Set(live.map(c => on.get(c.id)).filter(Boolean)).size };
+  }
+  // What a bet paying by how likely it is goes by for an episode still to come (Spec.timesOf's `could`; once it's in, the grader's says the same). `finale`: the season's last, from its schedule.
+  static couldBe(state, q, episode, finale){
+    const first = startEpisode(state);
+    const at = q.asked === 'once' ? (first === null ? 1 : first) : episode;
+    const g = AnswerLogic.goingInto(state, at);
+    return { of: q.answer === 'group' ? g.teams : g.of, last: at === finale };
+  }
   // Whether a question's window opens at `episode` (its answers' key), and the one an episode is in (the latest that opens at or
   // before it), or null.
   static opensAt(state, q, episode){
     if(q.asked === 'once') return episode === 0;
-    if(q.asked === 'each') return inPlay(state, episode) && AnswerLogic.askedBy(q, episode);
+    if(q.asked === 'each') return inPlay(state, episode) && AnswerLogic.asksIn(state, q, episode);
     return inPlay(state, episode) && AnswerLogic.windowStarts(state, q).includes(episode);
   }
   static windowAt(state, q, episode, seen){

@@ -72,7 +72,7 @@ export async function deskCrowd(): Promise<Crowd> {
     devices: tally(about.map((a) => (a.device ? (a.device as string).split(" · ")[0] : null))),
     installed: about.filter((a) => a.app).length,
     languages: tally(about.map((a) => localeSaid(a.locale))),
-    ways: tally(made.map((m) => (m.invited ? "A friend’s invite" : m.way === "letters" ? "A watch along’s letters" : m.way === "party" ? "The party game" : m.way === "lobby" ? "A public lobby" : m.came_from === null ? "Not known" : fromName(m.came_from)))),
+    ways: tally(made.map((m) => (m.invited ? "A friend’s invite" : m.way === "letters" ? "A watch along’s letters" : m.way === "party" ? "The party game" : m.way === "lobby" ? "A public lobby" : m.way === "game" ? "A game’s link" : m.came_from === null ? "Not known" : fromName(m.came_from)))),
     since: made[0]?.since ? (made[0].since as Date).toISOString() : null,
     hours: Array.from({ length: 24 }, (_, h) => by.get(h) ?? 0),
   };

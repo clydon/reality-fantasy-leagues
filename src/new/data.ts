@@ -222,6 +222,8 @@ export interface SeasonHeader {
   status: string | null;
   episodeCount: number | null;
   premiereDate: string | null;
+  /** An award show's: how many awards it has nominees for (0 till they're announced). */
+  awards?: number;
   /** Weekly (or nightly), or a streaming drop (step 14). */
   release?: "weekly" | "nightly" | "binge";
   /** When a streaming season drops every episode (step 14), else null. */
@@ -236,7 +238,7 @@ export interface SeasonHeader {
     id: string;
     slug: string;
     name: string;
-    kind: "competition" | "series" | "talk" | "sport";
+    kind: "competition" | "series" | "talk" | "sport" | "awards";
     artUrl: string | null;
     /** A landscape image for the show bar (TMDB's backdrop), else null: the bar uses the poster. */
     backdropUrl?: string | null;

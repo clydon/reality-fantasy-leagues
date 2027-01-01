@@ -562,7 +562,7 @@ const NotSeen = memo(function NotSeen({ seasonId, show, n, last: ends, row, lab 
   const out = n <= show.latestAired;
   // What's known of one still to air: that it's the last, how long until it's on, and who's set for it.
   const last = !!show.header?.episodeCount && n === show.header.episodeCount;
-  const ahead = [last ? "The finale" : null, at != null && at > now ? soon(at, now) : null, progressLine(show)].filter(Boolean).join(" · ");
+  const ahead = [last && n > 1 ? "The finale" : null, at != null && at > now ? soon(at, now) : null, progressLine(show)].filter(Boolean).join(" · ");
   // Not watched yet, however far its results are: the next one to watch, and I've seen it beside it (partway-spec.md), never a yellow Reveal.
   const s: { icon: typeof Eye; big: string; small: string | null; act?: { label: string; yellow?: boolean; run: () => void }; watch?: { n: number; seen: () => void } } | null = hidden
     ? {
@@ -606,7 +606,7 @@ const NotSeen = memo(function NotSeen({ seasonId, show, n, last: ends, row, lab 
       {s?.watch && <WatchOrSeen show={show} n={s.watch.n} yellow={stripState(show)?.tone !== "due"} className="mt-5" seen={{ "data-not-seen-act": true, ...(hidden ? { "data-reveal-plate": true } : {}) }} busy={paced.busy} onSeen={s.watch.seen} />}
       {out && !ro && knownMark(show) != null && (
         <button type="button" data-where-door onClick={() => openWhere(show, openReveal)} className="nd-press type-row mt-3 flex min-h-11 items-center font-semibold text-muted-foreground underline decoration-border underline-offset-4">
-          {mark ? `You’re on Episode ${mark}. Change it` : "You haven’t started. Change it"}
+          {show.header?.show.kind === "awards" ? (mark ? "You’ve seen it. Change it" : "You haven’t seen it. Change it") : mark ? `You’re on Episode ${mark}. Change it` : "You haven’t started. Change it"}
         </button>
       )}
       {paced.node}

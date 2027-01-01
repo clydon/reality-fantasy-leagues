@@ -38,6 +38,7 @@ const TITLE: Record<FillStep, (w: FillState["words"]) => string> = {
   rules: () => "How it's played",
   scores: () => "What counts",
   cast: (w) => `The ${w.people.toLowerCase()}`,
+  nominees: () => "Who’s nominated",
   episodes: (w) => `${w.episodes}`,
 };
 
@@ -78,7 +79,8 @@ export function useFillSync(seasonId: string, f: FillState | undefined) {
       again("home");
       again("make", seasonId);
     }
-    if (before.status === "going" && now.status === "done") toast(`${f.label} is ready`);
+    // (An award show whose nominees aren't out yet isn't ready: its own line says when they are.)
+    if (before.status === "going" && now.status === "done" && !f.waits) toast(`${f.label} is ready`);
   }, [f, qc, seasonId]);
   useEffect(() => {
     if (!f?.due || went.current === f.v) return;
@@ -204,10 +206,10 @@ export function CallSheet({ f, onPaste, pasteData = { "data-fill-paste": "" }, m
   const p = useFillProgress(f);
   const results = resultsPhase(f);
   // (On hold because our bot's done all it can today for somebody new, it's said: newcomers.ts.)
-  const line = f.phase === "photos" ? "Finding their photos" : f.away && f.message ? f.message : fillLine({ step: f.step, status: f.status, tiles, full: litOf(f), away: f.away }, f.words);
+  const line = f.phase === "photos" ? "Finding their photos" : f.away && f.message ? f.message : f.waits && !going ? f.waits : fillLine({ step: f.step, status: f.status, tiles, full: litOf(f), away: f.away }, f.words);
   // What's being got now can be pasted instead (free, always), and never has to be: it carries on by itself, our bot away or not, so it's never the page's yellow. Not the photos,
   // nor the results one at a time (those are our bot's).
-  const pasteable = going && !!f.step && !f.phase && f.steps.some((s) => s.key === f.step && s.state === "working") && !(f.step === "episodes" && !f.episodes.some((e) => e.state === "waiting"));
+  const pasteable = (!going && !!f.waits) || (going && !!f.step && !f.phase && f.steps.some((s) => s.key === f.step && s.state === "working") && !(f.step === "episodes" && !f.episodes.some((e) => e.state === "waiting")));
   // Once Episode 1's in (what happened in it, or everything), the rest come one at a time: browse meanwhile, and we'll say when.
   const first = f.episodes[0];
   const browse = going && results && !!first && first.state !== "waiting" && first.state !== "asking";
@@ -236,7 +238,7 @@ export function CallSheet({ f, onPaste, pasteData = { "data-fill-paste": "" }, m
           index={i}
           title={TITLE[s.key](f.words)}
           // (With no number of its own, whose doing it was: a tick alone read as something you'd done.)
-          count={s.key === "cast" && f.cast.count ? String(f.cast.count) : s.key === "episodes" && s.state !== "next" && f.episodes.length ? `${litOf(f)}/${f.episodes.length}` : f.needsLook && s.state === "stuck" ? "To check" : s.state === "done" ? "Found" : s.state === "working" ? (f.away ? "On hold" : "Looking") : null}
+          count={s.key === "cast" && f.cast.count ? String(f.cast.count) : s.key === "episodes" && s.state !== "next" && f.episodes.length ? `${litOf(f)}/${f.episodes.length}` : f.needsLook && s.state === "stuck" ? "To check" : s.key === "nominees" && f.waits ? "To come" : s.state === "done" ? "Found" : s.state === "working" ? (f.away ? "On hold" : "Looking") : null}
           progress={s.state === "working" && s.key === f.step ? p.step : null}
         >
           {s.key === "cast" && s.state !== "next" ? (
@@ -261,7 +263,7 @@ export function CallSheet({ f, onPaste, pasteData = { "data-fill-paste": "" }, m
       {f.status === "stuck" && f.message && !f.needsLook && <p className="text-detail font-semibold leading-snug text-live">{f.message}</p>}
       {pasteable && onPaste && (
         <Btn wide {...pasteData} onClick={onPaste}>
-          Or look it up yourself with ChatGPT, free
+          {f.waits && !going ? "Are they out? Look them up with ChatGPT, free" : "Or look it up yourself with ChatGPT, free"}
         </Btn>
       )}
     </div>
@@ -271,7 +273,7 @@ export function CallSheet({ f, onPaste, pasteData = { "data-fill-paste": "" }, m
 /** Ask ChatGPT yourself for the step it's on (Ask an AI's sheet: open the question in ChatGPT, paste its answer back; free). */
 export function FillPasteSheet({ f, open, onOpenChange }: { f: FillState; open: boolean; onOpenChange: (o: boolean) => void }) {
   const qc = useQueryClient();
-  const step = f.step ?? "rules";
+  const step = f.step ?? (f.waits ? "nominees" : "rules");
   const what =
     step === "rules"
       ? `Ask an AI how ${f.label} works: what happens in an episode, how people leave and what could score. Then paste its whole answer back here.`
@@ -279,6 +281,8 @@ export function FillPasteSheet({ f, open, onOpenChange }: { f: FillState; open: 
         ? `Ask an AI to put every moment of ${f.label} on our ladder, the same moment on the same rung every time, and to find what's missing. Then paste its whole answer back here.`
       : step === "cast"
         ? `Ask an AI who's in ${f.label}: their names, photos and the groups they start in. Then paste its whole answer back here.`
+      : step === "nominees"
+        ? `Ask an AI who’s nominated at ${f.label}: every award, and everybody up for it. Then paste its whole answer back here.`
         : `Ask an AI what happened in each ${f.words.episode.toLowerCase()} of ${f.label} that's out. Then paste its whole answer back here.`;
   return (
     <AskAiPasteSheet
@@ -295,8 +299,9 @@ export function FillPasteSheet({ f, open, onOpenChange }: { f: FillState; open: 
       question={{ key: ["new-design", "fill-prompt", f.seasonId, step, f.v], load: () => fill.prompt(f.seasonId) }}
       check={looksWhole}
       onUse={async (answer) => {
-        qc.setQueryData(["new-design", "fill", f.seasonId], await fill.paste(f.seasonId, answer));
-        toast(step === "episodes" ? "Filled in what happened" : "Got it");
+        const after = await fill.paste(f.seasonId, answer);
+        qc.setQueryData(["new-design", "fill", f.seasonId], after);
+        toast(step === "episodes" ? "Filled in what happened" : step !== "nominees" ? "Got it" : after.waits ? "They aren’t out yet" : "The nominees are in");
         onOpenChange(false);
       }}
     />
@@ -381,7 +386,7 @@ export function ReadyChip({ f }: { f: FillState }) {
     <button type="button" data-ready-chip={f.status} onClick={() => openGettingReady(f.seasonId)} className="nd-press -mx-[9px] -my-1.5 flex min-h-11 items-center gap-1.5 px-[9px]">
       {f.status !== "stuck" && <i className={`size-2 rounded-full bg-live ${f.status === "going" && !f.away ? "nd-tally" : ""}`} aria-hidden />}
       <span className="text-balance text-center leading-tight">
-        {f.status === "stuck" ? "Try looking it up again" : f.away ? "On hold for now" : f.step === "episodes" && f.episodes.length ? `Looking up ${f.words.episodes.toLowerCase()}, ${litOf(f)} of ${f.episodes.length} in` : f.step === "rules" ? "Looking up how it’s played" : f.step === "scores" ? "Working out what counts" : f.step ? `Looking up the ${f.words.people.toLowerCase()}` : "Almost there"}
+        {f.status === "stuck" ? "Try looking it up again" : f.away ? "On hold for now" : f.step === "episodes" && f.episodes.length ? `Looking up ${f.words.episodes.toLowerCase()}, ${litOf(f)} of ${f.episodes.length} in` : f.step === "rules" ? "Looking up how it’s played" : f.step === "scores" ? "Working out what counts" : f.step === "nominees" ? "Finding out who’s nominated" : f.step ? `Looking up the ${f.words.people.toLowerCase()}` : "Almost there"}
       </span>
     </button>
   );

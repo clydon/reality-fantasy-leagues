@@ -51,7 +51,7 @@ test("the kind of show from its listing's type (reality is taken as a competitio
   assert.equal(L.kindOf("Documentary"), "series");
   assert.equal(L.kindOf("Talk Show"), "talk");
   assert.equal(L.kindOf("Variety"), "talk");
-  assert.equal(L.kindOf("Award Show"), "talk");
+  assert.equal(L.kindOf("Award Show"), "awards");
   assert.equal(L.kindOf("Sports"), "sport");
   assert.equal(L.kindOf("Reality", ["Sports"]), "sport");
   assert.equal(L.kindOf(null), "competition");

@@ -16,6 +16,7 @@ import { useOpenReveal } from "./reveal";
 import { upNextEpisode } from "./up-next";
 import { WatchedSheet } from "./reveal-ask";
 import { useCatchingUp } from "./behind-ask";
+import { itsName } from "./next-watch";
 import { useOpenWatch } from "./watch-open";
 import { paceReveal, usePaceReveal } from "./pace-plate";
 import { useStartWatch } from "./start-watch";
@@ -61,8 +62,11 @@ export function progressWords(show: ShowData, now: number): ProgressWords {
   const aired = show.latestAired;
   const up = show.upNext;
   let mark: string | null = null;
+  // An award show is one night: it's seen or it isn't, and before it's on there's nothing to say of you.
+  const night = show.header?.show.kind === "awards" && count === 1;
   if (seen != null) {
-    if (!sport) mark = markWords(seen, aired, total);
+    if (night) mark = seen > 0 ? "Seen it" : aired > 0 ? "Haven’t seen it" : null;
+    else if (!sport) mark = markWords(seen, aired, total);
     else if (seen <= 0) mark = "Not started";
     else if (total > 0 && seen >= total && (show.ownPace || seen >= aired)) mark = "You finished it";
     else if (seen < aired) mark = `Through ${epName(show.words, seen, "short")} · ${aired - seen} behind`;
@@ -73,18 +77,19 @@ export function progressWords(show: ShowData, now: number): ProgressWords {
   let next: string | null = null;
   const t = up?.airAt ? Date.parse(up.airAt) : null;
   if (show.dropAt != null && show.dropAt > now) next = sport ? `Drops ${airTime(show.dropAt)}` : `Drops ${at(show.dropAt).slice(2)}`;
-  else if (up?.live && !(seen != null && seen >= up.number)) next = `${epName(show.words, up.number, "tag")} · ${sport ? "on air now" : "on now"}`;
+  else if (up?.live && !(seen != null && seen >= up.number)) next = night ? "On now" : `${epName(show.words, up.number, "tag")} · ${sport ? "on air now" : "on now"}`;
   else if (total > 0 && seen != null && seen >= total && seen >= aired) next = over;
   // (Results in are news once it's the newest one: further behind it's the next one to watch, below.)
   else if (show.plays && show.episodes?.reveal && (sport || seen == null || seen >= aired - 1)) next = `${epName(show.words, show.episodes.reveal.episode, "short")} ${show.episodes.reveal.stage === "early" ? "early results are in" : "results are in"}`;
   // Only once they're up to it: somebody on Episode 6 is told what's next for them, never that 11 has aired.
   else if (show.plays && show.episodes?.waiting && (seen == null || seen >= show.episodes.waiting.episode - 1)) next = `${epName(show.words, show.episodes.waiting.episode, "short")} ${justAired(show.episodes.waiting.airAt) ? "just aired" : "aired"} · results soon`;
   // Some out you haven't seen: the next one for you, never that they're out (the user, 2026-12-22, at their own pace: "I know"). A sport says its own.
-  else if (seen != null && seen < aired) next = !sport ? `Up next: ${epName(show.words, seen + 1, "short")}` : aired - seen === 1 ? `${epName(show.words, aired, "short")} is out` : aired - seen === 2 ? `${ep} ${seen + 1} and ${aired} are out` : `${ep} ${seen + 1} to ${aired} are out`;
+  else if (seen != null && seen < aired) next = night ? null : !sport ? `Up next: ${epName(show.words, seen + 1, "short")}` : aired - seen === 1 ? `${epName(show.words, aired, "short")} is out` : aired - seen === 2 ? `${ep} ${seen + 1} and ${aired} are out` : `${ep} ${seen + 1} to ${aired} are out`;
   // (Watched while it's still on: nothing more to say about it.)
-  else if (up && t != null && !(up.live && seen != null && seen >= up.number)) next = `${epName(show.words, up.number, "tag")} ${at(t)}`;
+  else if (up && t != null && !(up.live && seen != null && seen >= up.number)) next = night ? at(t).slice(2) : `${epName(show.words, up.number, "tag")} ${at(t)}`;
   else if (show.ownPace && !up && total > 0 && (seen ?? 0) < total) next = sport ? over : cap(allOutWords(show.words.episode, total));
   else if (seasonOver(show)) next = over;
+  if (night && next === over) next = null;
   return { mark, next, live: !!up?.live && !(seen != null && seen >= up.number) };
 }
 
@@ -233,10 +238,10 @@ export function ProgressControl({
     ) : toWatch != null ? (
         <span className="flex flex-none gap-1.5">
           <SmallButton primary={watchYellow} data-progress-next-watch={toWatch} className="px-3" onClick={() => (going ? going.rejoin() : openWatch(toWatch))}>
-            {going ? "Rejoin" : "Watch"} {epName(show.words, toWatch, "short")}
+            {going ? "Rejoin" : "Watch"} {itsName(show, toWatch, "short")}
           </SmallButton>
           {/* Both answers on every tab (the cold readers: finished on the TV, the Games tab had no way to say so). */}
-          <SmallButton data-progress-seen={toWatch} aria-label={`I've seen ${epName(show.words, toWatch)}`} className="px-3" disabled={paced.busy} onClick={() => (action!.kind === "pace" ? paced.start() : behind ? setGuard(true) : setConfirm(true))}>
+          <SmallButton data-progress-seen={toWatch} aria-label={`I've seen ${itsName(show, toWatch)}`} className="px-3" disabled={paced.busy} onClick={() => (action!.kind === "pace" ? paced.start() : behind ? setGuard(true) : setConfirm(true))}>
             Seen it
           </SmallButton>
         </span>
@@ -250,7 +255,7 @@ export function ProgressControl({
         </SmallButton>
       ) : action?.kind === "watched" ? (
         <SmallButton data-progress-watched={action.n} onClick={() => setConfirm(true)}>
-          I watched {epName(show.words, action.n, "short")}
+          I watched {itsName(show, action.n, "short")}
         </SmallButton>
       ) : action?.kind === "live" && !watchBelow ? (
         <SmallButton primary={!!going} data-progress-watch={action.n} onClick={() => (going ? going.rejoin() : startWatch(action.n))}>
@@ -337,7 +342,7 @@ export function ProgressControl({
           </GroundButton>
         ) : action.kind === "watched" ? (
           <GroundButton data-progress-watched={action.n} onClick={() => setConfirm(true)}>
-            I watched {epName(show.words, action.n, "short")}
+            I watched {itsName(show, action.n, "short")}
           </GroundButton>
         ) : null
       ) : null;
@@ -483,7 +488,7 @@ export function ProgressControl({
             </PlateButton>
           ) : action.kind === "watched" ? (
             <PlateButton fill data-progress-watched={action.n} onClick={() => setConfirm(true)}>
-              I watched {epName(show.words, action.n, "short")}
+              I watched {itsName(show, action.n, "short")}
             </PlateButton>
           ) : null}
           <PlateButton primary={!!going} fill={action.kind === "live"} data-progress-watch={action.n} onClick={() => (going ? going.rejoin() : startWatch(action.n))}>

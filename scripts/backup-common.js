@@ -47,6 +47,8 @@ const SEASON_TABLES = [
   "lobbies", "lobby_seats", "lobby_out", "lobby_started", "lobby_asks", "lobby_says", "lobby_settled", "lines_down",
   // An episode's questions: what was asked of each episode, how it came out, and what everybody who watched said (0530). A game of them is graded on these every time.
   "story_questions", "story_says", "story_asks", "story_counts", "story_watch",
+  // An award show's awards and nominees, which every ballot's picks are of, and who said so (0563).
+  "season_awards", "award_nominees", "award_reads", "award_voices", "award_told", "award_words", "award_deserved",
   // What time a season's episodes come out, where its listing doesn't say, and the page that does; and who's said one was out before anybody could (0538).
   "season_hours", "season_outs", "season_calls",
   // A sport's season is its games, and every sports score is read from them each time. No job asks the provider again for one over
@@ -87,6 +89,7 @@ const NOT_KEPT = {
     room_versions: "0479's triggers, as rows go in",
     episode_text_chunks: "vectors of episode_research's words, for the old side bets' Suggested answer: nothing has written or read them since 2026-12-23",
     tv_listings: "TVmaze's next eight days, read again once a day",
+    award_facts: "what TMDB and Apple say of a nominee, asked again twice a year as their terms want (0563); who's nominated is award_nominees, kept",
     tv_fame: "how well known TMDB says each of those is, and what's trending, asked again once a day",
     sports_cache: "the sports providers' answers, asked again when next wanted (what a score reads of them is in sports_events, kept)",
     reddit_threads: "Reddit's own threads, read again while someone watches; kept two days",
@@ -213,6 +216,13 @@ const LATER_TABLES = {
   season_hours: { since: "0538", fill: null },
   season_calls: { since: "0539", fill: null },
   season_outs: { since: "0538", fill: null },
+  season_awards: { since: "0563", fill: null },
+  award_nominees: { since: "0563", fill: null },
+  award_reads: { since: "0563", fill: null },
+  award_voices: { since: "0565", fill: null },
+  award_told: { since: "0565", fill: null },
+  award_words: { since: "0566", fill: null },
+  award_deserved: { since: "0569", fill: null },
   point_sets: { since: "0509", fill: null },
   couch_moment_checks: { since: "0506", fill: null },
   couch_moment_looks: { since: "0506", fill: null },

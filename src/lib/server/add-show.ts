@@ -3,6 +3,7 @@ import {
   airTimeOf,
   episodesOf,
   hitOf,
+  kindByName,
   nameParts,
   pickSeason,
   releaseOf,
@@ -66,6 +67,8 @@ export const termsOf = (kind: ShowKind) =>
     ? { castaway: "Contestant", tribe: "Team", episode: "Episode" }
     : kind === "sport"
       ? { castaway: "Player", tribe: "Team", episode: "Event" }
+      : kind === "awards"
+        ? { castaway: "Nominee", tribe: "Group", episode: "Episode" }
       : { castaway: "Cast member", tribe: "Group", episode: "Episode" };
 
 async function newSlug(db: Db, name: string): Promise<string> {
@@ -89,7 +92,7 @@ export async function makeShow(
   cap = true
 ): Promise<string> {
   if (cap && userId && (await madeToday(userId)) >= NEW_SHOWS_A_DAY) throw new HttpError(429, `You've added ${NEW_SHOWS_A_DAY} new shows today. Try again tomorrow.`);
-  const kind = listing?.hit.kind ?? "competition";
+  const kind = listing?.hit.kind ?? kindByName(name);
   const t = termsOf(kind);
   // Another country's by the same name is here: whichever isn't American says its own (lib/game/listing.ts toldApart). Never a sport's.
   const apart = kind === "sport" || !listing ? null : toldApart({ name, country: listing.hit.country }, (await db.query<NamedShow>("SELECT id, name, listing FROM shows WHERE kind <> 'sport' AND archived = false AND tvmaze_id IS DISTINCT FROM $1", [listing.hit.tvmazeId])).rows);

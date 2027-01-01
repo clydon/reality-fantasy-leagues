@@ -287,9 +287,10 @@ export function Outs({ b, pg, open, tap, facts }: Part & { facts: BoardFacts }) 
     return [...(fits("replacements") ? ["always", ...(s.count?.start ? ["whenShort"] : [])] : []), ...(fits("refill") ? ["refill"] : []), "none"] as OutWay[];
   }, [held, s, pg]);
   const how = outWay(s);
-  // The stage it fills up at, as the show says it: the one it's on, else the next to come.
+  // The stage it fills up at, as the show says it: the one it's on, else the next to come; or halfway, where there's no merge.
+  const fills = s.extras?.waivers?.from ?? C.fillsUpAt(s.span, pg);
   const stage = facts.phases?.[s.extras?.waivers?.from?.phase ?? ""] ?? facts.phases?.[pg.later?.[0]?.id ?? ""] ?? "";
-  const NAMES: Record<OutWay | "windows", string> = { always: "Pick new", whenShort: "When short", windows: "At set times", refill: stage && stage.split(" ").length < 3 ? cap(`at ${stage}`) : "Later on", none: `Out is out` };
+  const NAMES: Record<OutWay | "windows", string> = { always: "Pick new", whenShort: "When short", windows: "At set times", refill: typeof fills?.episode === "number" ? "Halfway" : stage && stage.split(" ").length < 3 ? cap(`at ${stage}`) : "Later on", none: `Out is out` };
   const DRAW = { always: "new", whenShort: "short", windows: "new", refill: "later", none: "none" } as const;
   const ways: (OutWay | "windows")[] = how === "windows" ? [...can, "windows"] : can.includes(how) ? can : [...can, how];
   // One of theirs who's still in, for somebody else: how many each time, and how often. (Filling up comes with one.)

@@ -28,13 +28,14 @@ function nickOf(name: string, nicks: Map<string, string>, id: string): string {
   return nicks.get(id) ?? name.split(" ").slice(-1)[0] ?? name;
 }
 
-/** Each team-season's games' names, by season id and episode; a season that isn't a team's has none. `providers`: a request's own
+/** Each team-season's games' names, by season id and episode; an award show's night by its show's; any other show's season has none. `providers`: a request's own
  *  (a check's stand-in), else ESPN. */
 export async function sportsGameNames(seasonIds: string[], providers: SportsProvider[] = sportsProviders()): Promise<Map<string, Record<number, GameLabel>>> {
   const out = new Map<string, Record<number, GameLabel>>();
   if (!seasonIds.length) return out;
   // An event with no teams (a golf tournament, a tennis major: a tour's season, lane 6 part 25) by its own name, whatever season it's
   // in ("TOUR Championship", never "Game 1"); a team's game below takes its episode's name over it.
+  // An award show's one night goes by the show's own name the same way, never "Episode 1".
   // And a league's season cut by the day, a day at a time: "Christmas", "Sat, Dec 26" (it was "Day 63").
   const eventsRead = ask(
     pool,
@@ -44,6 +45,8 @@ export async function sportsGameNames(seasonIds: string[], providers: SportsProv
      UNION ALL
      SELECT x.season_id, e.episode, NULL, min(e.starts_at), x.league FROM sports_slates x JOIN season_events e ON e.season_id = x.season_id
       WHERE x.season_id = ANY($1::uuid[]) AND x.cadence = 'day' AND e.starts_at IS NOT NULL GROUP BY x.season_id, x.league, e.episode
+     UNION ALL
+     SELECT ss.id, 1, s.name, NULL, NULL FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = ANY($1::uuid[]) AND s.kind = 'awards' AND COALESCE(ss.episode_count, 1) <= 1
       ORDER BY 1, 2`,
     [seasonIds]
   );

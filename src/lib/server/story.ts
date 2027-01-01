@@ -23,7 +23,7 @@ import { seenThrough } from "./guard";
 import { notifyStoryAsk } from "./push-events";
 import { latestAired, seasonSchedules } from "./schedule";
 import { seasonHeaders } from "./show-space";
-import { choicesOf, keysOf, storyKeyFor, takesBook, type ChoiceView } from "./story-key";
+import { asksAwards, choicesOf, keysOf, storyKeyFor, takesBook, type ChoiceView } from "./story-key";
 import { pastThrough } from "./story-past";
 import { settleByResults } from "./story-record";
 
@@ -182,7 +182,8 @@ export async function storyAhead(user: SessionUser, seasonId: string): Promise<S
 export async function saidAhead(seasonId: string, leagueId: string, state: LeagueState, said: unknown): Promise<Record<string, string>> {
   const given = new Map(Object.entries(said && typeof said === "object" ? said : {}).filter((x): x is [string, string] => typeof x[1] === "string"));
   const n = StateLogic.startEpisode(state) ?? 1;
-  await ensureFive(seasonId, n, { book: takesBook(state) });
+  // (A ceremony's awards are its list: nothing to work out.)
+  if (!asksAwards(state)) await ensureFive(seasonId, n, { book: takesBook(state) });
   const has = (await storyKeyFor(state, leagueId, n - 1))?.get(n) ?? [];
   return Object.fromEntries(has.flatMap((q) => ((v) => (v && keysOf(q).includes(v) ? [[q.id, v]] : []))(given.get(q.question ?? ""))));
 }
@@ -325,7 +326,7 @@ export async function storyPage(user: SessionUser, seasonId: string, leagueId: u
   const n = episodeIn === undefined || episodeIn === null || episodeIn === "" ? upTo : episodeOf(episodeIn);
   const seen = mark >= n;
   // Up to it: they're there now.
-  if (n >= start && n <= last && mark >= n - 1) await ensureFive(seasonId, n, { book: withBook });
+  if (n >= start && n <= last && mark >= n - 1 && !asksAwards(h.state)) await ensureFive(seasonId, n, { book: withBook });
   if (seen) await Promise.all([settleLate(id, seasonId, n), settleByResults(seasonId, n)]);
   const [g, accounts, set, asks, bot, eps, headers, schedules, given, own] = await Promise.all([
     gameQuestions(user, seasonId, id, n),

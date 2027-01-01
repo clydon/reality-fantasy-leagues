@@ -221,7 +221,7 @@ export const DESK_KINDS = ["fact", "season", "castaway", "couch", "person", "sho
 export type DeskKind = (typeof DESK_KINDS)[number];
 export const isDeskKind = (v: string): v is DeskKind => (DESK_KINDS as readonly string[]).includes(v);
 /** The pages under a season: its Setup (step 3), its Research and the bot and Bingo bank (step 4), its Cast (step 5). */
-export const DESK_SEASON_PAGES = ["setup", "research", "bingo", "cast"] as const;
+export const DESK_SEASON_PAGES = ["setup", "research", "bingo", "cast", "awards"] as const;
 export type DeskSeasonPage = (typeof DESK_SEASON_PAGES)[number];
 export const isDeskSeasonPage = (v: string | undefined): v is DeskSeasonPage => !!v && (DESK_SEASON_PAGES as readonly string[]).includes(v);
 /** The pages under a show: its Research sites (step 7, part 7a). */

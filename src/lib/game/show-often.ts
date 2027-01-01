@@ -11,6 +11,8 @@ export interface Often {
   episodes: number;
   /** The share of them somebody goes home in, 0 to 1. */
   goes: number;
+  /** How many go in one where somebody does. */
+  leave: number;
   /** Of the people still in it, the share who score anything in one. */
   scoring: number;
   /** Each moment that's ever come up: the share of episodes it does in, and how many it happens to when it does. */
@@ -29,7 +31,7 @@ const worth = (p: unknown): number => Math.max(...(p && typeof p === "object" ? 
 
 export function oftenFrom(seasons: Counted[]): Often | null {
   const had: Record<string, { on: number; who: number }> = {};
-  let [episodes, goes, scoring, counted] = [0, 0, 0, 0];
+  let [episodes, goes, left, scoring, counted] = [0, 0, 0, 0, 0];
   for (const s of seasons) {
     const book = s.book as { blocks: Parameters<typeof momentsFor>[0]; aliases?: { events?: Record<string, string> } | null; implied?: { award?: string; whenExit?: string | string[] }[] };
     const pays = new Set(momentsFor(book.blocks).filter((m) => !m.off && worth(m.defaultPoints) > 0).map((m) => book.aliases?.events?.[m.id] ?? m.id));
@@ -54,6 +56,7 @@ export function oftenFrom(seasons: Counted[]): Often | null {
       if (n > 1) {
         episodes++;
         if (out) goes++;
+        left += out;
         if (here.size) {
           counted++;
           scoring += [...scored].filter((x) => here.has(x)).length / here.size;
@@ -70,5 +73,5 @@ export function oftenFrom(seasons: Counted[]): Often | null {
   }
   if (episodes < ENOUGH) return null;
   const part = (x: number, of: number) => Math.round((1000 * x) / Math.max(1, of)) / 1000;
-  return { seasons: seasons.length, episodes, goes: part(goes, episodes), scoring: part(scoring, counted), moments: Object.fromEntries(Object.entries(had).map(([id, x]) => [id, { share: part(x.on, episodes), many: part(x.who, x.on) }])) };
+  return { seasons: seasons.length, episodes, goes: part(goes, episodes), leave: goes ? part(left, goes) : 1, scoring: part(scoring, counted), moments: Object.fromEntries(Object.entries(had).map(([id, x]) => [id, { share: part(x.on, episodes), many: part(x.who, x.on) }])) };
 }

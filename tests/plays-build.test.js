@@ -44,9 +44,13 @@ test("Out of a hat is off when there are more of you than people to deal, and sa
   assert.deepEqual([of(12, 11).state, of(12, 11).why], ["off", "There are more of you than people left: 11"]);
   assert.equal(of(10, 11, 2).state, "off", "the computer's are dealt to as well");
 });
-test("Outlast is back up to three at a merge, whatever it's called, and nowhere else for now", () => {
+test("Outlast is back up to three at a merge, whatever it's called, and halfway through the episodes where there isn't one", () => {
   assert.deepEqual(made("outlast", page({ phases: MERGE })).extras.waivers.from, { phase: "m" });
-  for (const phases of [FINAL, BOOT]) assert.ok(!made("outlast", page({ phases })).extras?.waivers?.from, phases.at(-1).name);
+  for (const phases of [FINAL, BOOT]) assert.deepEqual(made("outlast", page({ phases })).extras.waivers.from, { episode: 7 }, phases.at(-1).name);
+  const half = (total, span) => made("outlast", page({ phases: BOOT, total }), span).extras?.waivers?.from?.episode;
+  assert.deepEqual([10, 20].map((n) => half(n)), [5, 10]);
+  assert.equal(half(14, { from: 5, to: 14 }), 9, "of the episodes it plays");
+  assert.equal(half(14, { from: 1, to: 1 }), undefined, "one night has no halfway");
   const shared = C.setControl(made("outlast", page({ phases: MERGE })), "draft", "own", "shared", page({ phases: MERGE }));
   assert.ok(C.check(shared, page({ phases: MERGE })).ok, "two of you on the same one: it still plays, with nobody replaced");
   const crowd = made("outlast", page({ phases: MERGE, couch: 12 }));
@@ -57,8 +61,11 @@ test("Outlast is back up to three at a merge, whatever it's called, and nowhere 
 test("All together: three names each, a third of you, and misses by how long it is", () => {
   const at = (total, span) => made("coop", page({ total }), span);
   const s = at(14);
-  assert.deepEqual([s.ask[0].pick, s.score.saves, s.score.lives], [3, "third", 4]);
-  assert.deepEqual([10, 12, 16, 24].map((n) => at(n).score.lives), [3, 4, 5, 7]);
+  assert.deepEqual([s.ask[0].pick, s.score.saves], [3, "third"]);
+  const lives = [8, 10, 14, 24].map((n) => at(n).score.lives);
+  assert.ok(lives.every((n, i) => n >= 2 && n <= 6 && (!i || n >= lives[i - 1])) && lives[3] > lives[0], `longer, more: ${lives}`);
+  // On your own you miss more than a table does between you.
+  assert.ok(made("coop", page({ couch: 1 })).score.lives >= made("coop", page({ couch: 6 })).score.lives);
   assert.equal(at(14, { from: 1, to: 1 }).score.lives, 1, "one night's can be lost");
   assert.equal(made("coop", page({ total: null })).score.lives, 4, "its length not known");
   // (said, right): one of two or three, two of six, four of twelve.
@@ -87,10 +94,10 @@ test("a setting of Fantasy league: no lineups, your best three count", () => {
   assert.ok(C.check(s, pg).ok);
 });
 
-test("a season twice as long has misses enough, for the couch together alone", () => {
+test("a season twice as long has as many lives as there are, for the couch together alone", () => {
   const pg = page({ total: 26 });
   const s = made("coop", pg);
-  assert.equal(s.score.lives, 8);
+  assert.equal(s.score.lives, 6, "never more hearts than fit a line");
   assert.ok(!C.check({ ...s, score: { ...s.score, lives: 11 } }, pg).ok);
 });
 
@@ -164,4 +171,57 @@ test("how a ranking pays, in one line", () => {
   assert.equal(paysDown(5, 1), "5 points if your 1st goes home, then 4, 3, 2, 1");
   assert.equal(paysDown(1, 1), "1 point if your 1st goes home");
   assert.equal(paysDown(12, 2), "24 points if your 1st goes home, then 22, 20, 18 … 2");
+});
+test("as many of you as sit down before it's begun, the lives are worked out again; ones you set yourselves stay", () => {
+  const S = require("../src/lib/game/state-logic.js");
+  const { evened } = jiti("../src/lib/server/even-lives.ts");
+  const { evenLives } = require("../src/lib/game/start-gallery/lives.js");
+  const league = (lives, people) => {
+    const s = S.defaultState();
+    S.updateSettings(s, "showId", "survivor");
+    S.updateSettings(s, "leagueTypeId", "questions");
+    for (let i = 0; i < 18; i++) S.addCastaway(s, `C${i}`);
+    s.players = Array.from({ length: people }, (_, i) => ({ id: `p${i}`, name: `P${i}`, color: "#000" }));
+    S.updateSettings(s, "setupComplete", true);
+    S.updateSettings(s, "startEpisode", 1);
+    const spec = made("coop", page());
+    assert.deepEqual(S.setGame(s, { ...spec, span: { from: 1, to: null }, score: { ...spec.score, lives } }, { ctx: page().ctx }), []);
+    return s;
+  };
+  const of = (people) => evenLives({ people, left: 18, nights: 14, goes: 1 });
+  assert.notEqual(of(1), of(6), "a case where it matters");
+  assert.equal(evened(league(of(1), 6), 14, 1), of(6));
+  assert.equal(evened(league(of(6), 6), 14, 1), null, "right already");
+  assert.equal(evened(league(2, 6), 14, 1), null, "two lives is a choice somebody made");
+  const on = league(of(1), 6);
+  S.EpisodeLogic.setNoExit(on, S.ensureEpisodeNumber(on, 1, false).id, true);
+  assert.equal(evened(on, 14, 1), null, "never once it's begun");
+});
+test("who wins it is asked of the teams too, by what the show calls it, whatever its ids are; a show with no teams has none", () => {
+  const pg = page();
+  const with2 = (won, team, word = "Tribe") => ({ ...pg, grouped: true, moments: [{ id: "individualImmunity", label: won, defaultPoints: 6, answeredBy: "research" }, { id: "tribeImmunity", label: team, defaultPoints: 2, answeredBy: "research" }], ctx: { ...pg.ctx, grouped: true, group: word, moments: [{ id: "individualImmunity", label: won, defaultPoints: 6, answeredBy: "research" }, { id: "tribeImmunity", label: team, defaultPoints: 2, answeredBy: "research" }] } });
+  const q = (x, id = "sheet") => C.baseSpec(C.baseById(id), { from: 1, to: null }, x).ask.find((y) => y.id === "imm");
+  assert.deepEqual(q(with2("Won the Immunity challenge", "Tribe won the Immunity challenge")).teams, { moment: "tribeImmunity", ask: "Which tribe wins immunity?", points: 1 });
+  assert.equal(q(with2("Won the Immunity challenge", "Kitchen won the Dinner")).teams, undefined);
+  assert.equal(q({ ...with2("Won the Immunity challenge", "Tribe won the Immunity challenge"), grouped: false }).teams, undefined);
+  assert.equal(q(with2("Won the Immunity challenge", "Tribe won the Immunity challenge"), "parlay")?.teams, undefined, "only where a question can be asked two ways");
+});
+test("where nothing anybody wins comes up in a third of the episodes, who goes home is asked, each of the two ways it happens", () => {
+  const two = [{ id: "a", word: "banished", exits: ["Banished"] }, { id: "b", word: "murdered", exits: ["Murdered"] }];
+  const label = (rare, moments) => { const pg = with_({ scoring: 0.5, goes: 1, moments: {} }); const ms = ["Won a shield", "Got a clue", "Told a lie"].map((l, i) => ({ ...pg.moments[i], label: l, defaultPoints: 3 - i })); return { ...pg, ways: two, moments: ms, ctx: { ...pg.ctx, moments: ms, often: { ...pg.ctx.often, moments: { [ms[0].id]: { share: rare, many: 1 }, [ms[1].id]: { share: 0.5, many: 1 }, ...moments } } } }; };
+  const asked = (pg) => C.baseSpec(C.baseById("bank"), { from: 1, to: null }, pg).ask.slice(0, 3).map((q) => q.ask);
+  assert.deepEqual(asked(label(0.1)), ["Who's banished?", "Who's murdered?", "Somebody got a clue this episode?"]);
+  assert.deepEqual(asked(label(0.6)).slice(0, 2), ["Who goes home?", "Who won a shield?"]);
+  const bets = C.baseSpec(C.baseById("bank"), { from: 1, to: null }, label(0.6)).ask;
+  assert.deepEqual(bets.map((q) => [q.odds, q.usual]).slice(1, 3), [["likely", 1], ["likely", 0.5]], "what a bet pays goes by the show's own seasons");
+});
+test("what happens nearly every episode is asked as who it happens to, never as a yes or no; once by a team and once by somebody is the one thing", () => {
+  const pg = with_({ scoring: 0.5, goes: 1, moments: {} });
+  const on = (...x) => { const ms = x.map(([label, , , each], i) => ({ id: `m${i}`, label, defaultPoints: 9 - i, answeredBy: "research", ...(each ? { each: true } : {}) })); return { ...pg, moments: ms, ctx: { ...pg.ctx, moments: ms, often: x[0][1] === undefined ? undefined : { ...pg.ctx.often, leave: 2, moments: Object.fromEntries(x.flatMap(([, share, many], i) => (share ? [[`m${i}`, { share, many }]] : []))) } } }; };
+  const third = (p) => { const q = C.baseSpec(C.baseById("bank"), { from: 1, to: null }, p).ask[2]; return [q.ask, q.answer, q.usual, !!q.split]; };
+  assert.deepEqual(third(on(["Won the Arena", 0.9, 2], ["Won the Daily", 0.95, 3])), ["Who won the Daily?", "person", 3, true]);
+  assert.deepEqual(third(on(["Won the Arena", 0.9, 2], ["Won the Daily", 0.5, 3], ["Team won the Daily", 0.45, 6])), ["Who won the Daily?", "person", 3, true], "as often as both");
+  assert.deepEqual(third(on(["Won the Arena", 0.9, 2], ["Got a clue", 0.5, 3])), ["Somebody got a clue this episode?", "yesNo", 0.5, false]);
+  assert.deepEqual(third(on(["Won the Arena", undefined, 0, true], ["Won the Daily", undefined, 0, true])).slice(0, 2), ["Who won the Daily?", "person"], "a show with no seasons to go by, by its rules");
+  assert.deepEqual(third(on(["Won the Arena", undefined, 0, true], ["Got a clue"])), ["Somebody got a clue this episode?", "yesNo", 0.25, false], "and a yes or no pays by what's usual anywhere");
 });

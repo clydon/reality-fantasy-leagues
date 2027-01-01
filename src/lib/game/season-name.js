@@ -5,6 +5,8 @@
 //   seasonTail   after the show's name      " 5"        ": New Blood"
 //   seasonWord   on its own                 "Season 5"  "New Blood"
 //   seasonShort  a corner's                 "S5"        "New Blood"
+// A show numbered by the year (an award show, a talk show) is "2027" on its own, never "Season 2027".
+//
 //   seasonSaid   the number people say      5           null
 //   askedSeason  after "season", to an AI   5           "New Blood" (in its quotes)
 //
@@ -20,13 +22,14 @@ function seasonTail(s) {
   const { number, name } = said(s);
   return name ? `: ${name}` : number ? ` ${number}` : '';
 }
+const isYear = (n) => /^(?:19|20)\d\d$/.test(n || '');
 function seasonWord(s) {
   const { number, name } = said(s);
-  return name || (number ? `Season ${number}` : '');
+  return name || (isYear(number) ? number : number ? `Season ${number}` : '');
 }
 function seasonShort(s) {
   const { number, name } = said(s);
-  return name || (number ? `S${number}` : null);
+  return name || (isYear(number) ? number : number ? `S${number}` : null);
 }
 
 /** The number a season goes by outside the app (a Reddit thread's "S05E01"); null where it goes by a name. */

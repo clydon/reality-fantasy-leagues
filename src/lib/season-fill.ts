@@ -3,13 +3,16 @@
 // order: how it's played (its rulebook), what scores (every moment priced on the ladder, docs/PLAN-rulebook-research.md: the
 // first prompt names the moments and never a number), who's in it (its cast), then what happened in each aired episode
 // (recaps, and results where they're ours to look up). Each step is skipped when what it gets is there already, or isn't ours.
+// An award show (docs/PLAN-award-shows.md) has nobody cast and nothing to price: what it's got ready with is who's nominated.
 
-export const FILL_STEPS = ["rules", "scores", "cast", "episodes"] as const;
+import { ASKED_FROM } from "./game/awards/due.js";
+
+export const FILL_STEPS = ["rules", "scores", "cast", "nominees", "episodes"] as const;
 export type FillStep = (typeof FILL_STEPS)[number];
 
 /** What a season has, as the job sees it before each step. */
 export interface FillFacts {
-  /** shows.kind: competition, series, talk or sport. */
+  /** shows.kind: competition, series, talk, sport or awards. */
   kind: string;
   /** A game already (shows.set_up_at). */
   setUp: boolean;
@@ -26,6 +29,8 @@ export interface FillFacts {
   startsIn: number | null;
   /** Whoever added it wants the episodes looked up (Add's switch). */
   episodes: boolean;
+  /** An award show's nominees: none yet, listed (its own page had them), or our question's been answered too: what's likely, and the order people care about, are only in that. */
+  nominees?: "none" | "listed" | "asked";
   /** Aired episodes with no recap yet. */
   recapsMissing: number;
   /** Aired episodes whose results are ours to look up and nobody has asked about (research-asks.ts). */
@@ -41,24 +46,34 @@ export type StepAction = "skip" | "now" | "bot";
 
 export function stepAction(step: FillStep, f: FillFacts): StepAction {
   const sport = f.kind === "sport";
+  const awards = f.kind === "awards";
+  if (step === "nominees") {
+    if (!awards || f.nominees === "asked") return "skip";
+    // Too long before for anybody to have been named: its page is looked for, and nobody's asked.
+    return f.startsIn !== null && f.startsIn > ASKED_FROM ? "now" : "bot";
+  }
   if (step === "rules") {
     // A sport plays by its own rules, its people from its sports data (sports/season.ts).
     if (sport) return "skip";
     if (f.setUp) return f.hasRulebook ? "skip" : "now";
+    // Every award show's played the same way: written here, and nobody's asked.
+    if (awards) return "now";
     // A brand-new show: Make it a game, by itself (how it works, then who's in it, in one go).
     return "bot";
   }
   // What scores: once there's a rulebook and it hasn't been priced; a sport plays by its own rules.
-  if (step === "scores") return sport || !f.hasRulebook || f.scored ? "skip" : "bot";
-  if (step === "cast") return sport || !f.setUp || f.cast > 0 || f.games > 0 || f.kind === "talk" || (f.startsIn !== null && f.startsIn > CAST_ASKED_FROM) ? "skip" : "bot";
-  if (!f.episodes) return "skip";
+  if (step === "scores") return sport || awards || !f.hasRulebook || f.scored ? "skip" : "bot";
+  if (step === "cast") return sport || awards || !f.setUp || f.cast > 0 || f.games > 0 || f.kind === "talk" || (f.startsIn !== null && f.startsIn > CAST_ASKED_FROM) ? "skip" : "bot";
+  // (An award show's one night is who won, which is its own question, and never what happened in it: award-night.ts.)
+  if (!f.episodes || awards) return "skip";
   if (f.recapsMissing > 0) return "bot";
   return f.resultsMissing > 0 ? "now" : "skip";
 }
 
-/** Which steps a season shows at all: a sport only its episodes, a talk show no cast, and the episodes once any have aired. */
+/** Which steps a season shows at all: a sport only its episodes, a talk show no cast, an award show only who's nominated, and the episodes once any have aired. */
 export function stepsShown(f: Pick<FillFacts, "kind" | "episodes">, aired: number): FillStep[] {
-  return FILL_STEPS.filter((s) => (s === "episodes" ? f.episodes && aired > 0 : f.kind !== "sport" && !(s === "cast" && f.kind === "talk")));
+  if (f.kind === "awards") return ["nominees"];
+  return FILL_STEPS.filter((s) => s !== "nominees" && (s === "episodes" ? f.episodes && aired > 0 : f.kind !== "sport" && !(s === "cast" && f.kind === "talk")));
 }
 
 /** A step as it's shown: in, being got now, its turn still to come, or stopped (Try again). */
@@ -113,6 +128,7 @@ export function fillLine(
   if (o.away) return "On hold for now. It carries on by itself.";
   if (o.step === "rules") return "Reading how it's played";
   if (o.step === "scores") return "Working out what counts";
+  if (o.step === "nominees") return "Finding out who’s nominated";
   if (o.step === "cast") return `Finding the ${w.people.toLowerCase()}`;
   if (o.tiles.length) {
     const n = o.tiles.length;
@@ -131,7 +147,7 @@ export function fillLine(
 
 /** What a step usually takes (our bot's asks, measured on production's VM: how a brand-new show works ~1 min, its cast ~1 min,
  *  every aired episode's recap in one ask ~1.5 min), and each episode's results on the bot's clock (~3 min). */
-export const EXPECT_MS: Record<FillStep, number> = { rules: 70_000, scores: 100_000, cast: 70_000, episodes: 90_000 };
+export const EXPECT_MS: Record<FillStep, number> = { rules: 70_000, scores: 100_000, cast: 70_000, nominees: 120_000, episodes: 90_000 };
 export const RESULT_MS = 180_000;
 
 /** How far along a step looks, 0 to 1, from how long it's been going against what it usually takes: steadily to 85% by then,

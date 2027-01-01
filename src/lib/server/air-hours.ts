@@ -94,6 +94,22 @@ export async function writeListed(db: Db, seasonId: string, episodes: ListedEpis
       [seasonId, now]
     );
   } else await place(db, seasonId, now);
+  await startEarlier(db, seasonId, now);
+}
+
+/**
+ * An award show's ballot locks when it starts, so one that starts late by our clock is open while winners are read out: where whoever was asked (award_reads.starts_at, the latest asked of them) has it
+ * earlier than its listing, the night starts then, and ends when it did. Never more than three hours, never once it's begun, and never over a time somebody set. Whether it moved.
+ */
+export async function startEarlier(db: Db, seasonId: string, now = new Date()): Promise<boolean> {
+  const { rowCount } = await db.query(
+    `UPDATE season_episodes e SET air_at = r.at, no_hour = false, runtime_min = CASE WHEN e.no_hour THEN e.runtime_min ELSE e.runtime_min + round(extract(epoch FROM e.air_at - r.at) / 60)::int END, updated_at = now()
+       FROM (SELECT starts_at AS at FROM award_reads WHERE season_id = $1 AND starts_at IS NOT NULL ORDER BY source = 'starts' DESC, tried_at DESC LIMIT 1) r, show_seasons ss
+      WHERE e.season_id = $1 AND ss.id = e.season_id AND ss.times_held_at IS NULL AND e.source <> 'admin' AND e.number = (SELECT min(number) FROM season_episodes WHERE season_id = $1)
+        AND r.at > $2 AND e.air_at > $2 AND ((e.air_at > r.at AND e.air_at <= r.at + interval '3 hours') OR (e.no_hour AND abs(extract(epoch FROM e.air_at - r.at)) < 43200))`,
+    [seasonId, now]
+  );
+  return !!rowCount;
 }
 
 /**

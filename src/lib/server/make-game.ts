@@ -38,6 +38,8 @@ import { NAMES_CAME } from "./season-cast";
 import { seasonHeaders, type SeasonHeader } from "./show-space";
 import { libraryTemplates, otherSeasonRulebook } from "./templates";
 import { askedSeason, seasonTail } from "@/lib/game/season-name.js";
+import { bookKind } from "@/lib/game/listing";
+import { awardsBlocks } from "@/lib/game/awards/rulebook.js";
 
 // Make it a game (docs/PLAN-new-design.md step 10 part 2a; the mock's rulebook.js makeGame; GET/POST
 // /api/seasons/[id]/make). A show someone added to follow ("Not a game yet", shows.set_up_at NULL) becomes a game for
@@ -190,7 +192,7 @@ async function templateOf(show: Show): Promise<{ ref: TemplateRef; blocks: Ruleb
   const other = await otherSeasonRulebook(pool, show.header.show.id, show.header.seasonId);
   if (other) return { ref: { from: "rulebook", id: other.id }, blocks: other.blocks };
   const library = await libraryTemplates();
-  const ref = templateFor({ name: show.header.show.name, kind: show.header.show.kind as RulebookKind, type: show.type }, library);
+  const ref = templateFor({ name: show.header.show.name, kind: bookKind(show.header.show.kind) as RulebookKind, type: show.type }, library);
   const blocks = templateBlocks(ref, library);
   return ref && blocks ? { ref, blocks } : null;
 }
@@ -271,7 +273,7 @@ function workOut(row: SetupRow, show: Show, seen: number): Worked | null {
   }
   const castNames = castOf(row, firstData, firstRead.blocks as RulebookBlocks).map((c) => c.name);
   const read = reviewRulebook(answer, { castNames });
-  const guessKey: RulebookKind = KINDS[read.blocks.kind as RulebookKind] ? (read.blocks.kind as RulebookKind) : ((h.show.kind as RulebookKind) ?? "competition");
+  const guessKey: RulebookKind = KINDS[read.blocks.kind as RulebookKind] ? (read.blocks.kind as RulebookKind) : ((bookKind(h.show.kind) as RulebookKind) ?? "competition");
   const guessStart: SeriesStart | null = guessKey === "series" ? ((read.blocks.start as SeriesStart) ?? startOf(show.type) ?? "reality") : null;
   const key = row.kind ?? guessKey;
   const start = key === "series" ? (row.start ?? (guessKey === "series" ? guessStart : startOf(show.type)) ?? "reality") : null;
@@ -425,8 +427,13 @@ async function withPhotos(seasonId: string, worked: Worked, base?: string): Prom
 /** Make it a game for this season, as you see it: who's at it, how far, and the review once how it works is in. `base`: the
  *  TV listings (a check's stand-in), where the review's photos are looked for. */
 export async function makeState(user: SessionUser, seasonId: string, couchId: string | null, bot?: string, base?: string): Promise<MakeState> {
-  const show = await showOf(seasonId);
+  let show = await showOf(seasonId);
   const couch = await onCouch(user.id, couchId);
+  // (Nobody's asked how an award show works.)
+  if (show.header.show.kind === "awards" && !show.header.ready) {
+    await makeAwards(seasonId);
+    show = await showOf(seasonId);
+  }
   const ready = show.header.ready;
   const row = ready ? null : await openRow(seasonId);
   let madeBy: string | null = null;
@@ -786,6 +793,17 @@ export async function makeFromFile(seasonId: string, file: { rules: string; cast
   await setUp({ id: null as unknown as string } as SessionUser, seasonId, null, undefined, { library: true, castLater: !file.cast });
 }
 
+/** An award show's rules, written here and asked of nobody (lib/game/awards/rulebook.js): every one of them is the same night. */
+export async function makeAwards(seasonId: string): Promise<void> {
+  const h = (await showOf(seasonId)).header;
+  await pool.query("INSERT INTO show_setups (season_id, started_by, via, stage, rules_answer) SELECT $1, NULL, 'paste', 'ready', $2 WHERE NOT EXISTS (SELECT 1 FROM show_setups WHERE season_id = $1 AND done_at IS NULL)", [
+    seasonId,
+    JSON.stringify(awardsBlocks({ show: h.show.name })),
+  ]);
+  await pool.query("UPDATE show_setups SET via = 'paste', stage = 'ready', rules_answer = $2, cast_answer = NULL, cast_from = NULL WHERE season_id = $1 AND done_at IS NULL", [seasonId, JSON.stringify(awardsBlocks({ show: h.show.name }))]);
+  await setUp({ id: null as unknown as string } as SessionUser, seasonId, null, undefined, { library: true, castLater: true, awards: true });
+}
+
 /** What a file's answers make, nothing written: why they can't be used, or their blocks (to hold beside a rulebook that's there). */
 export async function readFileRules(seasonId: string, rules: string, cast: string | null): Promise<{ blocks: RulebookBlocks; problems: string[]; dropped: string[]; leftOut: string[] } | null> {
   const row = { rules_answer: rules, cast_answer: cast, cast_from: cast ? "chat" : null, kind: null, start: null } as SetupRow;
@@ -793,7 +811,7 @@ export async function readFileRules(seasonId: string, rules: string, cast: strin
   return worked && { blocks: worked.blocks, problems: worked.review.problems, dropped: worked.review.dropped, leftOut: worked.review.leftOut };
 }
 
-async function setUp(user: SessionUser, seasonId: string, couchId: string | null, base: string | undefined, o: { auto?: boolean; library?: boolean; castLater?: boolean }): Promise<void> {
+async function setUp(user: SessionUser, seasonId: string, couchId: string | null, base: string | undefined, o: { auto?: boolean; library?: boolean; castLater?: boolean; awards?: boolean }): Promise<void> {
   const show = await notReady(seasonId);
   const h = show.header;
   const row = await openRow(seasonId);
@@ -834,7 +852,7 @@ async function setUp(user: SessionUser, seasonId: string, couchId: string | null
       base: null,
       aliases: { events: {}, exits: {} },
       phaseStarts,
-      provenance: { from: "made", via: row.via, by: user.id, couch: row.couch_id, setup: row.id, template, dropped: worked.review.dropped, leftOut: worked.review.leftOut, ...(o.auto ? { auto: true } : {}), ...(o.library ? { library: true } : {}) },
+      provenance: { from: "made", via: row.via, by: user.id, couch: row.couch_id, setup: row.id, template, dropped: worked.review.dropped, leftOut: worked.review.leftOut, ...(o.auto ? { auto: true } : {}), ...(o.awards ? { awards: true } : o.library ? { library: true } : {}) },
       reviewStatus: desk ? "reviewed" : "unreviewed",
       createdBy: user.id,
       ...(desk ? { approvedBy: user.id, approvedAt: new Date().toISOString() } : {}),
@@ -868,14 +886,15 @@ async function setUp(user: SessionUser, seasonId: string, couchId: string | null
       `UPDATE shows SET set_up_at = now(), kind = $2, format = $3, castaway_term = $4, tribe_term = $5,
               episode_term = COALESCE($6, CASE WHEN $2 = 'sport' THEN episode_term ELSE 'Episode' END), updated_at = now()
         WHERE id = $1`,
-      [h.show.id, key, formatId, data.terms.castaway, data.terms.tribe, episodeWordOf(blocks)]
+      // (An award show stays one: its rulebook is a talk show's.)
+      [h.show.id, key === "talk" && h.show.kind === "awards" ? "awards" : key, formatId, data.terms.castaway, data.terms.tribe, episodeWordOf(blocks)]
     );
     await c.query("UPDATE show_setups SET stage = 'done', done_at = now(), done_by = $2, rulebook_id = $3, updated_at = now() WHERE id = $1", [row.id, user.id, book.id]);
     await logDesk(c, {
       entity: "rulebook",
       entityId: book.id,
       action: "made",
-      text: `${labelOf(h)} made a game (${o.library ? "from the show library" : o.auto ? "by itself, as it was added" : row.via === "bot" ? "Ask ChatGPT for me" : row.via === "template" ? "from a template" : "copy and paste"}): ${kindName(key, worked.review.kind.start).toLowerCase()}, ${cast.length} in the cast`,
+      text: `${labelOf(h)} made a game (${o.awards ? "by itself: every award show is played the same way" : o.library ? "from the show library" : o.auto ? "by itself, as it was added" : row.via === "bot" ? "Ask ChatGPT for me" : row.via === "template" ? "from a template" : "copy and paste"}): ${kindName(key, worked.review.kind.start).toLowerCase()}, ${cast.length} in the cast`,
       userId: user.id,
     });
     await c.query("COMMIT");

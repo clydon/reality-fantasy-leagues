@@ -9,6 +9,7 @@ import { pool } from "./pool";
 //              one waits for a site admin as it did before the doors opened, and an invite still lets it straight in
 //   guests     somebody who's walked into a public lobby (show-lobbies.ts) has an account they never asked for. As many from one connection as real ones may be, in a count of their own, and they're no part of
 //              the day's hundred: a busy night in the lobbies mustn't shut the door on somebody who's come to stay
+//   a party    by a game's link, twenty-five a day to one game that starts within a day, whatever its Wi-Fi has made already: a houseful picking winners an hour before a show is past ten (game-guest.ts)
 //   letters    Resend gives a hundred a day and 3,000 a month. "Confirm your email" may have thirty of a day and the admins' own ten, so a forgotten password always has the most of them.
 //              Three a day to any one address, whoever asks, twelve from one connection, six for one account: nobody's inbox is filled from here
 
@@ -18,11 +19,12 @@ interface Counts {
   day: Made;
   guestHour: Made;
   guestDay: Made;
+  party: Made;
   to: Made;
   from: Made;
   reset: Made;
 }
-const at = ((globalThis as { gysSignUps?: Counts }).gysSignUps ??= { hour: new Made(10), day: new Made(25, DAY), guestHour: new Made(10), guestDay: new Made(25, DAY), to: new Made(3, DAY), from: new Made(12, DAY), reset: new Made(5, DAY) });
+const at = ((globalThis as { gysSignUps?: Counts }).gysSignUps ??= { hour: new Made(10), day: new Made(25, DAY), guestHour: new Made(10), guestDay: new Made(25, DAY), party: new Made(25, DAY), to: new Made(3, DAY), from: new Made(12, DAY), reset: new Made(5, DAY) });
 
 export const LOTS_FROM_HERE = "That’s a lot of new people from one place. Try again in an hour, or sign in.";
 export const LOTS_TODAY = "That’s a lot of new people from one place. Try again tomorrow, or sign in.";
@@ -61,6 +63,14 @@ export function notGuest(from: string): void {
   at.guestHour.back(from);
   at.guestDay.back(from);
 }
+/** The same of a party's: counted by its game alone. */
+export function takeParty(game: string): string | null {
+  return party().take(game) ? null : LOTS_FROM_HERE;
+}
+export const countParty = (game: string): void => party().keep(game);
+export const notParty = (game: string): void => party().back(game);
+/** (A server that was up before there was one has a count without it.) */
+const party = () => (at.party ??= new Made(25, DAY));
 /** SQL: account `u` was made by walking into a public lobby. */
 export const FROM_LOBBY = (u: string) => `EXISTS (SELECT 1 FROM new_accounts lobby_ WHERE lobby_.user_id = ${u}.id AND lobby_.way = 'lobby')`;
 

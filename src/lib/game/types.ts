@@ -18,6 +18,8 @@ export interface Player {
   automated?: boolean;
   /** How sharp a computer player plays (bot-logic.js's LEVELS); absent means "solid". */
   botLevel?: "casual" | "solid" | "sharp";
+  /** Somebody in the room with no phone of their own (server/ballot.ts): whose phone they're picking on (an account), who alone makes and changes their picks. Gone once they've the seat on one of their own. */
+  phone?: string;
   /** A sport's: they came for this game itself (its link, its button, or they started it), rather than onto a week's picks by tapping one winner
    *  somewhere (server/sports/week-picks.ts). One pick in, the rest of the week is still theirs to make (big-days.ts fewPicked is for the others). */
   came?: true;
@@ -365,6 +367,8 @@ export interface LeagueSettings {
   freeAgencyEnabled?: boolean;
   /** Waivers start when this phase of the season does ("When Merged starts": WaiverLogic.startsAt); unset: from the start. */
   waiverStartPhase?: string;
+  /** Or after this episode (halfway, on a show with no later stage to wait for). */
+  waiverStartEpisode?: number;
   /** Step 2.5 (docs/PLAN-sports-ready.md): a waiver period every game day, as the spec says it (extras.waivers.daily). */
   waiverDaily?: boolean;
   /** C4: whom a replacement or a swap brings in (the spec's extras.waivers.own), each left out the draft's ownershipMode. */
@@ -995,7 +999,7 @@ export interface WaiverPeriod {
   swaps?: number;
   /** This window's own say on replacements (Open a waiver window's toggle); unset: the league's rule decides. */
   replace?: boolean;
-  /** The window waivers start with, when their phase starts (WaiverLogic.startsAt): the phase. */
+  /** The window waivers start with, when their phase starts (WaiverLogic.startsAt): the phase, or "episode 7". */
   starts?: string;
   /** The commissioner opened or changed this window (Open a waiver window). */
   openedBy?: "commissioner";
@@ -1227,6 +1231,8 @@ export interface ScoreRow {
   formerRoster: Castaway[];
   /** Pick'em only: the longest run of correct picks (what players are ranked by), and the run now. */
   longestStreak?: number;
+  /** What their picks made on the show, where that splits two level (rank.level 'made'). */
+  made?: number;
   currentStreak?: number;
   /** A pool with lives, a buyback, mulligans or a second pick (step A10 part 2): lives left (null without lives), the episode
    *  they went out in for good (null while in), mulligans and buybacks left. A draft that knocks players out (step A11 part 1:

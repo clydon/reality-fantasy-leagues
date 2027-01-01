@@ -100,8 +100,9 @@ async function up(pool, app) {
               const [first, ...more] = some(free.length ? free : here, spec.get.each ?? 1);
               (ep.picks ??= []).push({ playerId: pid(i), castawayId: first, ...(more.length ? { more } : {}) });
             }
-            for (const q of (spec.ask ?? []).filter((x) => x.asked === "each" && ["person", "confidence"].includes(x.answer))) {
-              const a = q.pick > 1 ? some(here, q.pick) : some(here, 1)[0];
+            for (const q of (spec.ask ?? []).filter((x) => x.asked === "each" && ["person", "confidence", "yesNo"].includes(x.answer))) {
+              const said = q.answer === "yesNo" ? some(["yes", "no"], 1)[0] : q.pick > 1 ? some(here, q.pick) : some(here, 1)[0];
+              const a = q.wager !== undefined ? { answer: said, stake: 10 * (1 + Math.floor(rnd() * 6)) } : said;
               await pool.query("INSERT INTO game_answers (league_id, player_id, question, episode, answer, answered_by, late, changes) VALUES ($1, $2, $3, $4, $5::jsonb, $6, 0, 0) ON CONFLICT DO NOTHING", [league, pid(i), q.id, e, JSON.stringify(a), who[i].id]);
             }
           }

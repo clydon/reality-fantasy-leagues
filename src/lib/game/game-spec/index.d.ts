@@ -218,6 +218,8 @@ export interface SpecRank {
   /** C5, weeks won (rank.by "weeks": each episode's most points wins the week): a week two or more top, each wins it (all, WEEKS'
    *  default), they share one (split), or nobody does (none). */
   ties?: "all" | "split" | "none";
+  /** Two level at the end: what their picks made (a pool with lives), or whose picks for the end lasted longest (season guesses). */
+  level?: "made" | "lasted";
   /** A11 part 1, beside a draft (part 2b, a game of questions too): a race (the first to `to` points wins, the game ending there)
    *  and players knocked out. */
   race?: { to: number };
@@ -308,11 +310,17 @@ export interface SpecQuestion {
    *  of your points as they stand when you answer. */
   wager?: number | "total";
   /** A split bet: up to `most` picks sharing the stake, each right one returning `odds` times its share (less than the bet's own). */
-  split?: { most: number; odds: number };
+  split?: { most: number; odds?: number };
   /** C6: what a right stake pays: even money (the default: the stake), or the pool (the window's wrong stakes split between its right
    *  ones by their stakes; nobody right, every stake back). Round e3b: or a number, a fixed payout: what a right stake returns,
    *  times (3: the stake back and twice it won; even money is 2), more than 1, up to MAX_TIMES, in halves. */
-  odds?: "even" | "pool" | number;
+  odds?: "even" | "pool" | "likely" | number;
+  /** Paying by how likely it is: what it goes by. A yes or no's share of episodes (0 to 1), a name's how many it usually is at once. */
+  usual?: number;
+  /** In an episode they go into in teams, it's asked of the teams instead: these words, settled by this moment (schema.js `teams`). */
+  teams?: { moment: string; ask: string; points?: number };
+  /** As askOf makes one of those: which episodes it's asked in. */
+  when?: "teams" | "alone";
   /** C6 part 2, a ticket: the legs it takes (2 to the most it's built from), and its stake's winnings for each number of legs from 2. */
   legs?: { min?: number; max?: number };
   pays?: number[];
@@ -326,6 +334,8 @@ export interface SpecQuestion {
   rollover?: true;
   /** docs/PLAN-story-games.md: an episode's questions that can come out of the book the show's from. The game says so wherever it's shown. */
   book?: true;
+  /** docs/PLAN-award-shows.md: its questions are the ceremony's awards ("Pick the winners"), each settled by who won it. */
+  awards?: true;
   /** A9 (asked once, closing at the finale): its points shrink by `points` for each of the game's episodes that had started when
    *  the answer was made, or each change made once the game started; never below 0. */
   shrink?: { points: number; per: "episode" | "change" };
@@ -512,6 +522,12 @@ export interface SeeKeyItem {
   options?: import("../story-shapes").Option[] | null;
   /** What a right one's worth. */
   points?: number;
+  /** Where its choices aren't all worth the same (an award's nominees: awards/ballot.js), each one's own, by its key. */
+  worth?: Record<string, number>;
+  /** An award's favorite, by its key; null: nobody's called that. */
+  favorite?: string | null;
+  /** When an award was read out, once whoever's looking has been told it (ms). */
+  given?: number | null;
   /** Whose picture it wears (their name in the cast), or null: the show's own. */
   who?: string | null;
   /** Out of the book. */
@@ -561,6 +577,8 @@ export type Verdict =
   | { state: "off"; why: string; tally?: PlayersTally; sat?: string[] }
   | {
       state: "known";
+      /** A bet paying by how likely it is: what it goes by, as it stood before the episode (timesOf). */
+      could?: { of: number; last: boolean };
       /** A14 part 1, a question the players settle: what each of you said and how many, most first. */
       tally?: PlayersTally;
       right: string[];
@@ -815,6 +833,8 @@ export interface SpecContext {
   story?: boolean;
   /** A story whose people somebody's added something of their own to count by. */
   counts?: true;
+  /** An award show (docs/PLAN-award-shows.md): one night, and nobody in a cast. Start a game offers only what plays on one. */
+  awards?: true;
   /** docs/PLAN-story-games.md: whether the show's from a book, as its listing says (shows.from_book), for questions out of it. Left out: not checked. */
   book?: boolean;
   /** A14 part 7: whether the season is linked to its TVmaze listing (an outside number, an episode's rating, needs it). Left out:
@@ -898,6 +918,8 @@ export const NO_WAIVERS: SpecWaivers;
 export function waiversFit(spec: Partial<GameSpec>): boolean;
 /** Whether a game's leavers are replaced as you go: a show's (a sport's game keeps its waivers). */
 export function asYouGo(spec: Partial<GameSpec>): boolean;
+/** The episode everybody's team is filled up after, halfway through a game this long; null: too short. */
+export function halfwayAt(from: number, nights: number): number | null;
 /** Its swaps: how many each, every how many episodes; null with none. */
 export function swapsAsYouGo(spec: Partial<GameSpec>): { of: number; every: number; once?: boolean } | null;
 /** Side bets go with a draft: nothing else scores them (A4). */
@@ -1042,7 +1064,10 @@ export function gameStarted(g: SportsGameFacts | null | undefined, now: number):
 export function ticketVerdict(q: Question, legs: { q: Question; v: Verdict | undefined; answers: { playerId: string; answer: unknown }[] }[], answers: { playerId: string; answer: unknown }[], facts?: AnswerFacts): Verdict;
 /** C6 part 2: a ticket a player builds from the game's other questions; its parts; its limits and defaults. */
 export function isTicket(q: unknown): boolean;
-export function ticketOf(q: Question): { of: string[]; min: number; max: number; pays: (n: number) => number; payouts: number[] } | null;
+export function ticketOf(q: Question): { of: string[]; min: number; max: number; pays: (n: number) => number; payouts: number[]; likely?: true } | null;
+/** What a right bet returns, times what's on it (null: the pool's), and a ticket's with these parts (answers.js). */
+export function timesOf(q: Question, could: { of: number; last: boolean } | null | undefined, answer: unknown): number | null;
+export function ticketTimes(parts: { q: Question; could?: { of: number; last: boolean } | null; answer: unknown }[]): number;
 export const MAX_TICKET_LEGS: number;
 export const MAX_PAYS: number;
 export const TICKET: { min: number };
@@ -1070,7 +1095,7 @@ export const MAX_SPLIT: number;
 export const SPLIT_LEAST: number;
 export const SPLIT_STEP: number;
 /** A question's split bet as read ({ most, odds: what a right share returns, times; least; step }), or null. */
-export function splitBet(q: unknown): { most: number; odds: number; least: number; step: number } | null;
+export function splitBet(q: unknown): { most: number; odds: number | "likely"; least: number; step: number } | null;
 /** A split bet's losing shares in one window, by seat. */
 export function splitLost(q: Question, v: Verdict | undefined, answers: { playerId: string; answer: unknown }[], facts?: AnswerFacts): Map<string, number>;
 /** L3 part 3b: an over/under's line that's the game's own (Question.line), kept when the question opens in a league. */
@@ -1340,6 +1365,8 @@ export function isPool(spec: unknown): boolean;
 /** C2 part 4b: a pool ranked by its points or head to head on them, with nobody knocked out (no lives, race or cuts): its series of
  *  totals is its picks', so teams of players and a handicap play on it too. */
 export function poolByPoints(spec: unknown): boolean;
+/** The question whose people split two level at the end (rank.level 'lasted'): who makes the final three, said once. */
+export function lastedQuestion(spec: unknown): Question | null;
 /** A question a life can ride on: asked each episode, about that episode alone. */
 export function livesQuestion(q: unknown): boolean;
 /** A10 part 2: a pool's lives (null: none, nobody's out), mulligans (0: none), buyback (with lives, its defaults filled), second

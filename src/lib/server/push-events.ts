@@ -110,9 +110,9 @@ export async function seasonInfo(seasonId: string): Promise<{ label: string; air
   return rows[0] ? { label: seasonLabel(rows[0]), airTz: rows[0].air_tz || DEFAULT_TZ, showId: rows[0].show_id, sport: rows[0].kind === "sport" } : null;
 }
 
-/** A team's season's game names (sports/game-names.ts), read only for a sport's season; null for a show. */
-async function gameNames(seasonId: string | null | undefined, sport: boolean): Promise<Record<number, GameLabel> | null> {
-  return sport && seasonId ? ((await sportsGameNames([seasonId])).get(seasonId) ?? null) : null;
+/** A team's season's game names (sports/game-names.ts), and an award show's night by its own name; null for any other show. */
+async function gameNames(seasonId: string | null | undefined): Promise<Record<number, GameLabel> | null> {
+  return seasonId ? ((await sportsGameNames([seasonId])).get(seasonId) ?? null) : null;
 }
 
 /** An episode in a push (epName): "Episode 6", "Ep 6" as ever; a team's game by its name ("Chiefs at Bills, Week 12", "KC @ BUF"). */
@@ -323,7 +323,7 @@ export function notifyEpisodeResults(leagueId: string, state: LeagueState, epId:
     if (!userIds.length) return null;
     const ls = await leagueSeason(leagueId);
     const scope = ls.seasonId ?? leagueId;
-    const epTag = pushEp(await gameNames(ls.seasonId, ls.sport), n, "tag");
+    const epTag = pushEp(await gameNames(ls.seasonId), n, "tag");
     const R = `results:${scope}:${n}`;
     const F = `final:${scope}:${n}`;
     // Who went home, by name as the league holds them; at the end the winner won, and a finalist never went home (lib/game/exits.ts).
@@ -785,14 +785,12 @@ export function notifyCouchChat(posted: ChatPosted) {
     let seasonId = posted.seasonId ?? null;
     let label = "";
     let leagueIds: string[] = [];
-    let sport = false;
     const everyone = posted.saidIn === "couch";
     if (posted.leagueId) {
       const ls = await leagueSeason(posted.leagueId);
       couchId = ls.couchId;
       seasonId = ls.seasonId;
       label = ls.label;
-      sport = ls.sport;
       // The couch's games on the season, and the league's linked group (classic's conversation): one and the same today.
       const { rows } = couchId && seasonId
         ? await pool.query(
@@ -804,7 +802,6 @@ export function notifyCouchChat(posted: ChatPosted) {
     } else if (seasonId) {
       const info = await seasonInfo(seasonId);
       label = info?.label ?? "";
-      sport = !!info?.sport;
       if (everyone) {
         const { rows } = await pool.query(`SELECT l.id FROM leagues l ${LEAGUE_SEASON_JOIN} WHERE l.couch_id = $1 AND ss.id = $2 AND l.deleted_at IS NULL AND l.solo IS NULL`, [couchId, seasonId]);
         leagueIds = rows.map((r) => r.id as string);
@@ -841,7 +838,7 @@ export function notifyCouchChat(posted: ChatPosted) {
     const next = everyone ? `/chat?couch=${couchId}` : !seasonId ? "/home" : posted.saidIn === "episode" ? `/show/${seasonId}/episodes?page=ep${posted.episode}` : `/show/${seasonId}/chat`;
     // A team's games' names, read once and only when one that waits needs one.
     let names: Promise<Record<number, GameLabel> | null> | null = null;
-    const namesNow = () => (names ??= gameNames(seasonId, sport));
+    const namesNow = () => (names ??= gameNames(seasonId));
     return {
       userIds,
       // (A show kept quiet is that show's: what's said to the couch isn't on it.)
@@ -1036,7 +1033,7 @@ export function notifyLateJoinerStarted(leagueId: string, name: string, startEpi
     const { rows } = await pool.query("SELECT user_id FROM league_memberships WHERE league_id=$1 AND role='commissioner'", [leagueId]);
     if (!rows.length) return null;
     const ls = await leagueSeason(leagueId);
-    const from = epName({ episode: "episode", names: await gameNames(ls.seasonId, ls.sport) }, startEpisode);
+    const from = epName({ episode: "episode", names: await gameNames(ls.seasonId) }, startEpisode);
     return {
       userIds: rows.map((r) => r.user_id as string),
       seasonId: ls.seasonId,
@@ -1311,7 +1308,7 @@ export function notifyPlanned(o: { planId: string; userIds: string[]; seasonId: 
   notifyAfter("planned", async () => {
     const info = await seasonInfo(o.seasonId);
     if (!info) return null;
-    const ep = pushEp(await gameNames(o.seasonId, info.sport), o.episode);
+    const ep = pushEp(await gameNames(o.seasonId), o.episode);
     return {
       userIds: o.userIds,
       seasonId: o.seasonId,
@@ -1349,7 +1346,7 @@ export function notifyPlanOff(o: { planId: string; byUserId: string; byName: str
       if (!p?.cancelled_at || new Date(p.cancelled_at).toISOString() !== o.cancelledAt || !p.people.length) return;
       const info = await seasonInfo(p.season_id);
       if (!info) return;
-      const ep = pushEp(await gameNames(p.season_id, info.sport), p.episode);
+      const ep = pushEp(await gameNames(p.season_id), p.episode);
       await sendPush(
         pool,
         p.people,
@@ -1380,7 +1377,7 @@ export function notifyPoll(o: { pollId: string; couchId: string; seasonId: strin
     if (!info) return null;
     const { userIds } = await whoHears({ couchId: o.couchId, seasonId: o.seasonId, by: o.byUserId, seen: o.episode - 1 });
     if (!userIds.length) return null;
-    const ep = pushEp(await gameNames(o.seasonId, info.sport), o.episode);
+    const ep = pushEp(await gameNames(o.seasonId), o.episode);
     return {
       userIds,
       seasonId: o.seasonId,
@@ -1406,7 +1403,7 @@ export function notifyStoryAsk(o: { leagueId: string; seasonId: string; episode:
     if (!o.to.length) return null;
     const info = await seasonInfo(o.seasonId);
     if (!info) return null;
-    const ep = pushEp(await gameNames(o.seasonId, info.sport), o.episode);
+    const ep = pushEp(await gameNames(o.seasonId), o.episode);
     return {
       userIds: o.to,
       seasonId: o.seasonId,
@@ -1437,7 +1434,7 @@ export function notifyBingoLines(o: { seasonId: string; episode: number; lines: 
     if (!lines.length) return null;
     const info = await seasonInfo(o.seasonId);
     if (!info) return null;
-    const ep = pushEp(await gameNames(o.seasonId, info.sport), o.episode);
+    const ep = pushEp(await gameNames(o.seasonId), o.episode);
     // Each reader's notices: their own line, then whoever else's they may hear of.
     const about = new Map<string, { userId: string; name: string }[]>();
     for (const l of lines) {
@@ -1487,7 +1484,7 @@ export function notifyBingoCall(o: { seasonId: string; episode: number; couchId:
     if (!userIds.length || !rows.length) return null;
     // The caller as the app names a person (their first name, else their username), never the username first ("zt_nd_sam got a line").
     const name = personName({ name: rows[0].caller_name as string | null, username: rows[0].caller_username as string | null });
-    const ep = pushEp(await gameNames(o.seasonId, info.sport), o.episode);
+    const ep = pushEp(await gameNames(o.seasonId), o.episode);
     const key = `bingo:${o.seasonId}:${o.episode}:${o.caller}`;
     return {
       userIds,
@@ -1528,7 +1525,7 @@ export function notifyResearched(o: { userId: string; seasonId: string; episode:
     const w = showWords({ castaway: rows[0].castaway_term, people: rows[0].castaway_plural, episode: rows[0].episode_term });
     // The show's short word, number first ("Ep 12", "Game 4"), a team's game by its teams ("KC @ BUF"): a phone cuts the title
     // after a dozen letters or so.
-    const ep = epName({ ...w, names: await gameNames(o.seasonId, rows[0].kind === "sport") }, o.episode, "tag");
+    const ep = epName({ ...w, names: await gameNames(o.seasonId) }, o.episode, "tag");
     const found = o.found ?? 0;
     const words = o.ok
       ? {
@@ -1555,7 +1552,7 @@ export function notifyLibrary(userIds: string[], m: { title: string; body: strin
 export function notifyReady(o: { userId: string; seasonId: string; episodes: number; full: number }) {
   notifyAfter("researchDone", async () => {
     const { rows } = await pool.query(
-      "SELECT s.name AS show_name, s.episode_term, ss.season_number, ss.called FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1",
+      "SELECT s.name AS show_name, s.kind, s.episode_term, ss.season_number, ss.called FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1",
       [o.seasonId]
     );
     if (!rows[0]) return null;
@@ -1572,7 +1569,9 @@ export function notifyReady(o: { userId: string; seasonId: string; episodes: num
             ? restToCome(o.full, o.episodes, w, seen)
             : o.episodes
               ? `All ${o.episodes} ${o.episodes === 1 ? w.episode.toLowerCase() : w.episodes.toLowerCase()} are in${seen}.`
-              : "Its rules and cast are in.",
+              : rows[0].kind === "awards"
+                ? "Its nominees are in."
+                : "Its rules and cast are in.",
         // No one episode's news: the tab opens on the last one they've seen, or the first.
         next: `/show/${o.seasonId}/episodes`,
         tag: `ready-${o.seasonId}`,
@@ -1625,7 +1624,7 @@ export function notifyResultsChanged(o: { seasonId: string; batch: string; games
       seats.set(r.user_id, [...(seats.get(r.user_id) ?? []), { game, playerId: r.player_id }]);
     }
     if (!seats.size) return null;
-    const names = await gameNames(o.seasonId, info.sport);
+    const names = await gameNames(o.seasonId);
     const message = async (reader: PushReader): Promise<PushMessage | null> => {
       const mine = seats.get(reader.userId) ?? [];
       const mark = await markOf(reader.userId, o.seasonId, null);
@@ -1726,7 +1725,7 @@ export function notifyFlagsSettled(flags: { id: string; userId: string; seasonId
     notifyAfter("flagSettled", async () => {
       const info = await seasonInfo(f.seasonId);
       if (!info) return null;
-      const ep = pushEp(await gameNames(f.seasonId, info.sport), f.episode, "tag");
+      const ep = pushEp(await gameNames(f.seasonId), f.episode, "tag");
       // "Danny Kilby · individual immunity": the result as the flag named it (an event's id read as words).
       const [who, kind] = (f.what ?? "").split(" · ");
       const what = f.what ? `${who}${kind ? ` · ${kind.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase()}` : ""}: ` : "";
@@ -1768,7 +1767,7 @@ export function notifyFixSettled(o: { id: string; seasonId: string; episode: num
     const info = await seasonInfo(o.seasonId);
     if (!info) return null;
     const names = await o.names();
-    const ep = pushEp(await gameNames(o.seasonId, info.sport), o.episode, "tag");
+    const ep = pushEp(await gameNames(o.seasonId), o.episode, "tag");
     const message = async (reader: PushReader): Promise<PushMessage | null> => {
       if ((await markOf(reader.userId, o.seasonId, null)) < o.episode) return null;
       const mine = o.games.filter((g) => g.userId === reader.userId);
@@ -1796,7 +1795,7 @@ export function notifyOpinion(o: { id: string; seasonId: string; episode: number
     const info = await seasonInfo(o.seasonId);
     if (!info || (await markOf(o.to, o.seasonId, null)) < o.episode) return null;
     const names = await o.names();
-    const base = { from: o.from, ep: pushEp(await gameNames(o.seasonId, info.sport), o.episode, "tag"), show: info.label, who: names.call(o.about.name), what: whatOf(o.about.type, names) };
+    const base = { from: o.from, ep: pushEp(await gameNames(o.seasonId), o.episode, "tag"), show: info.label, who: names.call(o.about.name), what: whatOf(o.about.type, names) };
     return {
       userIds: [o.to],
       seasonId: o.seasonId,
@@ -1861,7 +1860,7 @@ export function notifyShowCall(o: { callId: string; couchId: string; seasonId: s
     );
     const out = userIds.filter((id) => !inIt.some((r) => r.user_id === id));
     if (!out.length) return null;
-    const ep = pushEp(await gameNames(o.seasonId, info.sport), o.episode);
+    const ep = pushEp(await gameNames(o.seasonId), o.episode);
     return {
       userIds: out,
       seasonId: o.seasonId,

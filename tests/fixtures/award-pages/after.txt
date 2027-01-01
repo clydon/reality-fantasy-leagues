@@ -1,0 +1,30 @@
+{{Infobox award
+| name = 12th Lantern Awards
+| date = March 7, 2027
+| network = [[Channel Nine]]
+}}
+==Winners and nominees==
+{| class=wikitable
+|-
+|
+{{Award category|#EEDD82|[[Lantern Award for Best Picture|Best Picture]]}}
+* '''''[[Paper Moons (film)|Paper Moons]]'''''{{double-dagger}}
+** ''[[The Long Ferry]]''
+** ''[[Salt: The Movie]]''
+** ''Hollow Hill''
+|
+{{Award category|#EEDD82|[[Lantern Award for Best Director|Best Director]]}}
+* '''[[Ada Quill]] – ''[[The Long Ferry]]'''''
+** [[Bo Marsh (director)|Bo Marsh]] – ''[[Paper Moons (film)|Paper Moons]]''
+** Cy Dunn and Di Dunn – ''Hollow Hill''
+|-
+|
+{{Award category|#EEDD82|[[Lantern Award for Best Actress|Best Actress]]}}
+* '''[[Edie Frost]] – ''[[The Long Ferry]]'' as Captain Wren'''
+* '''Zoë Hale – ''Hollow Hill'' as the Widow'''
+** [[Flo Garnet]] – ''[[Salt: The Movie]]'' as June Ash
+|
+{{Award category|#EEDD82|[[Lantern Award for Best Song|Best Original Song]]}}
+* "[[Row Me Over]]" (Ira Stone) – ''[[The Long Ferry]]''
+* "Paper, Paper" (Jo Vale and Kit Vale) – ''[[Paper Moons (film)|Paper Moons]]''
+|}
