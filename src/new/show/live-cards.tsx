@@ -1021,7 +1021,7 @@ export function GameDoor({ g, sc, n, cast, fold }: { g: Game; sc: ScoreIt | null
         game={g}
         sc={sc}
         results={cast?.results ?? []}
-        onFace={cast ? cast.onOpen : undefined}
+        onFace={cast?.onOpen}
         fold={fold}
         own={
           cast && g.picture?.kind === "sheet" ? (

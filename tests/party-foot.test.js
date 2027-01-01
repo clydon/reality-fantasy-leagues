@@ -214,7 +214,7 @@ test("a fan's words are never up before the play they came after, and one at a t
   const at = Together.prototype.fan;
   const T = 1_800_000_000_000;
   const plays = [{ id: "1", at: new Date(T).toISOString() }, { id: "2", at: new Date(T + 40_000).toISOString() }];
-  const g = (behind, ups) => ({ facts: { plays }, behind, ups: new Map(Object.entries(ups)), fan: at });
+  const g = (behind, ups) => ({ facts: { plays }, behind, ups: new Map(Object.entries(ups)), fan: at, cameHere: (_, t) => t });
   const up = { 1: T + 15_000, 2: T + 55_000 };
   assert.deepEqual(g(0, up).fan({ at: T + 8_000 }), { from: T + 8_000 + DRIP_MS, t: T + 15_001 });
   assert.deepEqual(g(0, up).fan({ at: T + 30_000 }), { from: T + 30_000 + DRIP_MS, t: T + 30_000 });

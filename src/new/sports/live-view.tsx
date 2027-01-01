@@ -69,7 +69,7 @@ import { lineOn } from "@/lib/sports/quick-football";
 import { PlayersCard, playersAt, playersSaid } from "./live-players";
 import { MidPlate, nextWords, Riding } from "./midgame/midgame";
 import { LineAt } from "./midgame/field-line";
-import { ShirtsContext, shirtsOf, Shot } from "./midgame/parts";
+import { ShirtsContext, shirtsOf } from "./midgame/parts";
 import { midAnswers, nightOf, pointOf, useMidgame, type Midgame } from "./midgame/use-midgame";
 import { openMakeGame } from "./make-open";
 import { SipFoot } from "../sip/foot";

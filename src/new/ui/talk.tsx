@@ -499,7 +499,7 @@ export function Talk({
     const top = pinned.current ? el.scrollTop : -1;
     for (const row of el.children as Iterable<HTMLElement>) {
       const cut = top > 0 && row.offsetTop < top && row.offsetTop + row.offsetHeight > top && row.offsetHeight < el.clientHeight / 2;
-      if (cut !== (row.style.visibility === "hidden")) row.style.visibility = cut ? "hidden" : "";
+      if (cut !== (row.style.visibility === "hidden")) row.style.setProperty("visibility", cut ? "hidden" : "");
     }
   }, [list]);
   const look = useCallback(() => {
