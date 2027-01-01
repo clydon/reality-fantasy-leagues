@@ -33,8 +33,12 @@ export function FitLine({ sizes, two = false, least, leading = 1.1, className = 
     // The faces' own fonts can land after the first paint: measured again once they have.
     let on = true;
     void document.fonts?.ready.then(() => on && fit());
+    // On a page that's still hidden (one kept from last time, before it's shown) nothing has a width, so anything fits: measured once it has.
+    const shown = el.offsetWidth ? null : new ResizeObserver(() => el.offsetWidth && (shown?.disconnect(), fit()));
+    shown?.observe(box);
     return () => {
       on = false;
+      shown?.disconnect();
     };
   }, [children, key, two, least, leading]);
   return (
@@ -65,8 +69,11 @@ export function FitFirst({ children }: { children: string[] }) {
     fit();
     let on = true;
     void document.fonts?.ready.then(() => on && fit());
+    const shown = el.offsetWidth ? null : new ResizeObserver(() => el.offsetWidth && (shown?.disconnect(), fit()));
+    shown?.observe(box);
     return () => {
       on = false;
+      shown?.disconnect();
     };
   }, [key]);
   return (
