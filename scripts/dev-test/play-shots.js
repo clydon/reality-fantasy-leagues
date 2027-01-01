@@ -1,7 +1,7 @@
 // Dev-only: gameyourshow.com/play's screens as built (node scripts/play/build.js), shot from recorded games on a phone whose clock and ESPN are
 // ours (play-stage.js), with ESPN's own pictures of the players.
 //
-//   node scripts/dev-test/play-shots.js [--only=door,ask,...] [--w=390] [--h=844] [--out=.ui-atlas/alone/shots] [--dir=.play] [--motion=reduce]
+//   node scripts/dev-test/play-shots.js [--only=door,ask,...] [--w=390] [--h=844] [--out=.ui-atlas/alone/shots] [--dir=.play] [--motion=reduce] [--bare: no player has a picture]
 //   --list: what there is. Files: <out>/<name>[-<w>][-<h>].png (390 by 844 say neither).
 // Prints words cut short or run into each other, a page that scrolls sideways, targets under 44 px and errors. No database.
 const fs = require("fs");
@@ -16,9 +16,9 @@ const ONLY = arg("only", null)?.split(",");
 const [RAMS, RAIDERS] = ["401873136", "401873137"];
 const q3 = Date.parse("2026-12-20T23:20:00Z");
 
-const fresh = (o = {}) => stage({ width: W, height: H, motion: MOTION, dir: DIR, games: [RAMS, "401873138", "401873131", RAIDERS].map(recorded).concat([{ ...recorded("401873124"), state: "pre", starts: Date.parse("2026-12-25T01:15:00Z") }]), ...o });
+const fresh = (o = {}) => stage({ width: W, height: H, motion: MOTION, dir: DIR, pictures: !process.argv.includes("--bare"), games: [RAMS, "401873138", "401873131", RAIDERS].map(recorded).concat([{ ...recorded("401873124"), state: "pre", starts: Date.parse("2026-12-25T01:15:00Z") }]), ...o });
 const live = (from = q3) => fresh({ now: from, games: [{ ...recorded(RAMS), state: "live", from }, { ...recorded("401873138"), state: "live", from: Date.parse("2026-12-21T02:00:00Z"), channel: "NBC" }, recorded("401873131"), recorded(RAIDERS)] });
-const state = (s) => s.page.evaluate(() => ({ play: document.querySelector("[data-play]")?.dataset.play ?? (document.querySelector("[data-end]") ? "end" : null), came: document.querySelector("[data-came]")?.dataset.came ?? null, face: !!document.querySelector("[data-ask] img[src*=headshots]"), asks: Number(document.querySelector("[data-play]")?.dataset.question ?? 0), riding: document.querySelectorAll("[data-riding]").length, line: !!document.querySelector("[data-line-at]") }));
+const state = (s) => s.page.evaluate(() => ({ play: document.querySelector("[data-play]")?.dataset.play ?? (document.querySelector("[data-end]") ? "end" : null), came: document.querySelector("[data-came]")?.dataset.came ?? null, face: !!document.querySelector("[data-ask] img[src*=headshots], [data-ask] [data-shirt]"), asks: Number(document.querySelector("[data-play]")?.dataset.question ?? 0), riding: document.querySelectorAll("[data-riding]").length, line: !!document.querySelector("[data-line-at]") }));
 const tap = (s, sel, n = 0) => s.page.locator(sel).nth(n).evaluate((e) => e.click());
 // (The door asks nobody's name now: a face is theirs to make once they're in.)
 const named = async (s) => (await s.run(1500), (await s.page.locator("[data-name]").count()) && s.page.locator("[data-name]").first().fill("Theo"));

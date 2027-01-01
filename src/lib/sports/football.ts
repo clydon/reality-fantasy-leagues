@@ -1,4 +1,4 @@
-import { TeamSport, addStats, cleanDeltas, count, headerTeams, kindStats, type PlayKind, idOf, inOrder, isFinal, num, pair, position as pos, per, rosterOf, str, val as n, type Box, type BoxPerson, type BoxTeam, type EspnPlay, type EspnSummary, type EspnTable, type Flag, type Hold, type LockCadence, type Periods, type Play, type Position, type PositionGroup, type SheetShape, type Spot, type StatDef, type Stats } from "./sport";
+import { TeamSport, addStats, cleanDeltas, count, headerTeams, kindStats, type PlayKind, idOf, inOrder, isFinal, num, numberIn, pair, position as pos, per, rosterOf, str, val as n, type Box, type BoxPerson, type BoxTeam, type EspnPlay, type EspnSummary, type EspnTable, type Flag, type Hold, type LockCadence, type Periods, type Play, type Position, type PositionGroup, type SheetShape, type Spot, type StatDef, type Stats } from "./sport";
 import { GAMES, RATE_GAMES, perGame, rateCol, total, type SportLeaders } from "./leaders";
 
 // Football (the NFL; college football's plays are written otherwise: college-football.ts reads them on this vocabulary and box
@@ -524,7 +524,7 @@ export class Football extends TeamSport {
         for (const row of table.athletes ?? []) {
           const id = idOf(row.athlete?.id);
           if (!id) continue;
-          const person = (people[id] ??= { id, name: str(row.athlete?.displayName) ?? "", ...(str(row.athlete?.lastName) ? { last: str(row.athlete?.lastName)! } : {}), team, position: this.positionKey(row.athlete?.position?.abbreviation ?? row.position?.abbreviation), stats: {} });
+          const person = (people[id] ??= { id, name: str(row.athlete?.displayName) ?? "", ...(str(row.athlete?.lastName) ? { last: str(row.athlete?.lastName)! } : {}), ...numberIn(row), team, position: this.positionKey(row.athlete?.position?.abbreviation ?? row.position?.abbreviation), stats: {} });
           const v = row.stats ?? [];
           if (!v.length) continue;
           // Only the columns this table has, zeros kept (the final's correction needs both).

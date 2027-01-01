@@ -233,6 +233,8 @@ export interface BoxPerson {
   /** Their last name as ESPN gives it ("Gyllenborg"; lane 6 part 53), for their surname (matchup-game.ts surname); absent when
    *  it gives none. */
   last?: string;
+  /** His number, as the box score has it: the NFL's, the NBA's and the NHL's do, baseball's doesn't. What he's known by where there's no picture of him. */
+  number?: string;
   /** ESPN's team id. */
   team: string;
   /** The sport's position key, when it's one the sport knows ("SS"); else ESPN's own abbreviation. */
@@ -885,6 +887,8 @@ export function periodEnds(plays: Play[], sides: string[], o: { final: boolean; 
 /** A team's tables in a game's box score. */
 export const boxTables = (summary: EspnSummary, team: string): EspnTable[] => (summary.boxscore?.players ?? []).find((s) => idOf(s.team?.id) === team)?.statistics ?? [];
 
+/** His number out of a box score's row, for `BoxPerson.number`. */
+export const numberIn = (row: NonNullable<EspnTable["athletes"]>[number]): { number?: string } => ((n) => (n ? { number: n } : {}))(str(row.athlete?.jersey));
 /** Someone in a box score's table as the Players sheet lists them (TeamSport.listed), or null for a row that names nobody. */
 export function listedRow(row: NonNullable<EspnTable["athletes"]>[number]): ListedPlayer | null {
   const id = idOf(row.athlete?.id);

@@ -2,6 +2,7 @@
 // rooms (room-stage.js), the game that comes with the page, and pretend friends who put theirs down one after another. Stills of each part of its life, and a film.
 //
 //   node scripts/dev-test/table-look.js [--friends=4] [--width=412] [--height=760] [--rounds=3] [--film [--whole]] [--win] [--still] [--slow=1] [--port=8787] [--dir=.play] [--out=.ui-atlas/table]
+//   --kind=pair: hurried on to the first of those      --bare: no player has a picture
 //   --friends: to 99, a room as full as one gets    --win: yours is always the right one, by the game's own plays
 //   Yours is two 20s, a chip at a time, and in the second round one of them's taken back; with a page from before they added up (--dir), the 40
 //   --film --whole: every second of it, the plays between and all, and nobody hurries it on
@@ -45,6 +46,7 @@ const COLOURS = ["#e86f9a", "#f2804b", "#8db85e", "#a78bea", "#42b7a4", "#d8a24a
   const o = await open({ width, height, ...(has("still") && { motion: "reduce" }) });
   const { page } = o;
   await page.context().route(/site(\.web)?\.api\.espn\.com/, (x) => x.abort());
+  if (has("bare")) await page.context().route(/\/headshots\//, (x) => x.abort());
   await page.goto(site.url);
   await page.waitForSelector("[data-door],[data-page]");
   await page.waitForTimeout(600);
@@ -78,6 +80,16 @@ const COLOURS = ["#e86f9a", "#f2804b", "#8db85e", "#a78bea", "#42b7a4", "#d8a24a
   };
   all[0].send({ k: "start", ...listOf(kept.facts, kept.averages, !has("old")) });
   if (slow > 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: slow });
+  const kind = arg("kind", "");
+  for (const before = kind ? questionsOf(kept.facts, kept.averages, !has("old")).map((x) => x.q) : []; before.length; ) {
+    await page.waitForSelector('[data-ask][data-phase="ask"]', { timeout: 120_000 });
+    const id = await page.locator("[data-ask]").getAttribute("data-ask");
+    if (before.find((q) => q.id === id)?.kind === kind) break;
+    all[0].send({ k: "skip" });
+    await page.waitForFunction((was) => document.querySelector("[data-ask]")?.dataset.ask !== was, id, { timeout: 60_000 });
+    await page.waitForTimeout(700);
+    all[0].send({ k: "skip" });
+  }
   for (let k = 0; k < rounds; k++) {
     await page.waitForSelector('[data-ask][data-phase="ask"]', { timeout: 120_000 });
     const from = Date.now();

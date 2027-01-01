@@ -20,6 +20,11 @@ import { TeamMark } from "../parts";
 import { flyHome, sweep, tossed, type Was } from "./moves";
 import { TOLD } from "./told";
 
+/** What a player's known by where there's no picture of him: his number, on his team's color. */
+export interface Shirt {
+  number: string | null;
+  color: string | null;
+}
 export interface TableAnswer {
   value: string;
   label: string;
@@ -28,10 +33,9 @@ export interface TableAnswer {
   team?: { id: string; abbr?: string | null; color?: string | null; alt?: string | null } | null;
   /** Its side's own colour, where it isn't a team's: a tribe's. */
   tint?: string | null;
-  /** A player's picture. */
+  /** A player's picture, and what's in its place where there isn't one. */
   photo?: string | null;
-  /** Nothing over his picture: in a crowd it's how many and yours, with no piles. */
-  clear?: boolean;
+  shirt?: Shirt | null;
   /** Told, his number. */
   n?: string;
 }
@@ -445,8 +449,7 @@ function Side({ a, i, p, pile, onBack, four, tight, crowd, here, mine, open, win
         {mine && <i className={`absolute inset-0 bg-foreground/10 ${t ? "tb-out" : ""}`} style={t ? delay(TOLD.tag) : undefined} />}
         {good && <i className={`tb-lit absolute inset-0 ${a.team || a.tint ? "bg-foreground/15" : "bg-good/20"}`} style={delay(TOLD.tag + 160)} />}
         {(mine || good) && <i className={`tb-rule absolute inset-x-0 top-0 h-[3px] ${flip ? "origin-right" : "origin-left"} ${good ? "bg-good" : "bg-foreground"}`} style={good ? delay(TOLD.tag + 160) : undefined} />}
-        {/* eslint-disable-next-line @next/next/no-img-element -- ESPN's own picture of a player; one it hasn't got leaves his name */}
-        {a.photo && <img src={a.photo} alt="" onError={(e) => (e.currentTarget.style.visibility = "hidden")} className={`absolute bottom-0 block max-w-none object-cover ${tight ? "size-[52px]" : "size-[68px]"} ${flip ? "right-0" : "right-2"}`} />}
+        {a.photo && <Portrait key={a.photo} src={a.photo} shirt={a.shirt ?? null} bare={!!a.team || !!a.tint} className={`absolute bottom-0 ${tight ? "size-[52px]" : "size-[68px]"} ${flip ? "right-0" : "right-2"}`} />}
         <i className="absolute inset-0 hidden border-[3px] border-foreground group-focus-visible/answer:block" />
       </span>
       <span className={`absolute inset-x-0 top-0 block ${flip ? "pl-[22px] pr-2" : "pl-3.5 pr-4"} ${tight ? "pt-2" : four ? "pt-2.5" : "pt-3"} ${wrong ? "tb-dim" : ""}`} style={wrong ? delay(TOLD.sweep + 200) : undefined}>
@@ -490,7 +493,7 @@ function Side({ a, i, p, pile, onBack, four, tight, crowd, here, mine, open, win
     </button>
       <span data-side={a.value} className={`pointer-events-none absolute block ${four ? `bottom-1.5 left-[46%] top-0 ${flip ? "right-2" : "right-4"}` : `bottom-1 ${flip ? "left-5 right-2" : "left-3 right-5"} ${tight ? "h-[46px]" : "h-[58px]"}`}`}>
         {crowd ? (
-          <Piles here={here} tight={tight || four} told={!!t} clear={!!a.photo && a.clear} own={(x, s, tall) => <Mine x={x} pile={pile} s={s} to={a.value} tall={tall} told={!!t} paid={good ? win : 0} onBack={onBack} />} />
+          <Piles here={here} tight={tight || four} told={!!t} clear={!!a.photo} own={(x, s, tall) => <Mine x={x} pile={pile} s={s} to={a.value} tall={tall} told={!!t} paid={good ? win : 0} onBack={onBack} />} />
         ) : (
           here.map((x, k) => {
             const at = placed(k, here.length, most, four, tight, p.bet == null);
@@ -542,8 +545,23 @@ function Side({ a, i, p, pile, onBack, four, tight, crowd, here, mine, open, win
   );
 }
 
+/** A player on his own side of it: his picture, or his number as large, on his team's color. `bare`: his side is that color already, and lighter once it's yours or right. With neither there's his name
+ *  over it, and nothing else. */
+function Portrait({ src, shirt, bare, className }: { src: string; shirt: Shirt | null; bare: boolean; className: string }) {
+  const [gone, setGone] = useState(false);
+  // eslint-disable-next-line @next/next/no-img-element -- ESPN's own picture of a player
+  if (!gone) return <img src={src} alt="" onError={() => setGone(true)} className={`block max-w-none object-cover ${className}`} />;
+  return shirt?.number ? (
+    <span data-shirt={shirt.number} className={`grid place-items-center [container-type:size] ${className}`} style={bare ? undefined : { background: ground(shirt.color) }}>
+      <b className="type-num not-italic leading-none text-foreground" style={{ fontSize: "66cqmin" }}>
+        {shirt.number}
+      </b>
+    </span>
+  ) : null;
+}
+
 /** A crowd: how many, yours as it always is, and everybody else's in three piles by how much, each as tall as how many there are: under the words over them, however many that is. With no points in it, the
- *  count and a few of the faces. */
+ *  count and a few of the faces. `clear`: there's a player's picture there, which nothing goes over: how many, and yours. */
 function Piles({ here, tight, told, clear = false, own }: { here: OnTable[]; tight: boolean; told: boolean; clear?: boolean; own: (x: OnTable, s: number, tall: number) => ReactNode }) {
   const three = useContext(SizesContext);
   const you = here.find((x) => x.you);
@@ -555,7 +573,7 @@ function Piles({ here, tight, told, clear = false, own }: { here: OnTable[]; tig
       <b data-side-count={here.length} className="type-num min-w-7 flex-none pb-1 text-headline-card leading-none">
         {here.length}
       </b>
-      {you?.bet != null && (
+      {you && (you.bet != null || clear) && (
         <span className="relative mb-1 block flex-none" style={{ width: yours, height: yours }}>
           {own(you, yours, tight ? RISE.tight : RISE.roomy)}
         </span>

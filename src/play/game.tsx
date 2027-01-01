@@ -16,7 +16,7 @@ import { ordinal, Sheet, Fields, Fit, textScale } from "./parts";
 import { CatchingUp, OLD, STEP } from "../new/sports/catching-up";
 import { SpotStrip, type FieldState, type Side } from "../new/sports/live-strip";
 import { downOf, MarkWithBall, ScoreClock } from "../new/sports/score-clock";
-import { Climb, headshotOf, Mark } from "../new/sports/midgame/parts";
+import { answersOn, Climb, Mark, shirtsOf } from "../new/sports/midgame/parts";
 import { backWords, factOf, whyWords } from "../new/sports/midgame/fact";
 import { LineAt } from "../new/sports/midgame/field-line";
 import { Fewer, OftenPick, RideRow } from "../new/sports/midgame/night-parts";
@@ -353,7 +353,7 @@ function cardOf(g: Alone, a: Asked, now: number, onSkip: () => void, numbers?: {
     aside: open ? numbers?.button : undefined,
     middle: open ? numbers?.body : (st && (v.track || st.both) ? <Climb v={v} s={st} league={LEAGUE} mine={mine} tall /> : undefined),
     league: LEAGUE,
-    answers: v.answers.map((x) => ({ value: x.value, label: x.label, pc: a.q.odds?.[x.value] ?? null, team: x.team ? (sides.find((s) => s.id === x.team) ?? null) : null, photo: x.person ? headshotOf(LEAGUE, x.person) : null })),
+    answers: answersOn(v, { odds: a.q.odds, sides, league: LEAGUE, shirts: shirtsOf(sides, g.facts.people) }),
     phase,
     bet: a.q.odds ? bet : null,
     left,

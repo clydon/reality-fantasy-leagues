@@ -753,7 +753,7 @@ export function midAnswers(list: MidStand[], sides: Side[], league: string, poin
         second: unsent ? "Waiting to send" : late ? (paceWords(league).began ?? "After the snap") : s.why ? "Called off" : s.answer === "off" ? "Counts for nobody" : `${item.make ? said : v.title}${now}`,
         state,
         ...(s.answer === "off" || late ? { off: true as const } : {}),
-        mark: face ? { photo: headshotOf(league, face), name: v.title } : side ? { team: side } : null,
+        mark: face ? { photo: headshotOf(league, face), name: v.title, who: face } : side ? { team: side } : null,
         opens: "plays" as const,
         about: item.by ? `${item.by.name}'s call` : undefined,
         late: cameLate(said_) ?? undefined,
