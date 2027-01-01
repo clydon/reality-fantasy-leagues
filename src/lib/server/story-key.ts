@@ -7,6 +7,7 @@ import { colourInName } from "@/lib/game/group-colour.js";
 import { publicMediaSrc } from "@/lib/game/selectors";
 import { unpacked, type Asked, type Option } from "@/lib/game/story-shapes";
 import { pool } from "./db";
+import { awardKeyFor } from "./award-night";
 
 // "What happens next?" (docs/PLAN-story-games.md): each episode's questions as one game has them, for its grade (facts.see) and its sheet. Kept apart from story.ts, which writes and settles
 // them, so what only reads a game doesn't bring that in.
@@ -40,12 +41,16 @@ export const asksStory = (state: LeagueState): boolean => StateLogic.AnswerLogic
 /** Whether it takes the ones out of the book the show's from (it says so wherever it's shown). */
 export const takesBook = (state: LeagueState): boolean => StateLogic.AnswerLogic.questions(state).some((q) => Spec.isSee(q) && q.book === true);
 
+/** Whether its questions are a ceremony's awards (docs/PLAN-award-shows.md, section 6). */
+export const asksAwards = (state: LeagueState): boolean => StateLogic.AnswerLogic.questions(state).some((q) => Spec.isSee(q) && q.awards === true);
+
 /**
  * The game's questions, by episode, in the order they're asked: undefined for a game that asks none, or on no season. An answer only for an episode the reader's seen (`mark`; null:
  * everything as it comes): this game's own word on it first ("Ask the couch"), else the one everybody shares; none, it's still open (or nobody's: `none`).
  */
-export async function storyKeyFor(state: LeagueState, leagueId: string, mark: number | null): Promise<Map<number, SeeKeyItem[]> | undefined> {
+export async function storyKeyFor(state: LeagueState, leagueId: string, mark: number | null, /** Whose eyes: an award can be told before the night's been seen. */ playerId: string | null = null): Promise<Map<number, SeeKeyItem[]> | undefined> {
   if (!asksStory(state)) return undefined;
+  if (asksAwards(state)) return awardKeyFor(state, leagueId, mark, playerId);
   const s = state.settings ?? {};
   if (!s.showId || s.wikiSeason == null) return undefined;
   const { rows } = await pool.query<Pick<Asked, "options"> & { id: string; n: number; own: boolean; question: string; who: string | null; book: boolean; shape: Asked["shape"] | null; points: number | null; answer: string | null; why: string | null; settled_by: "results" | "gpt" | "people" | "hand" | null; word: string | null; how: "couch" | "everyone" | "gpt" | null; said_why: string | null }>(

@@ -14,6 +14,7 @@ import { castByItself, castPastedByItself, castQuestion } from "./desk-cast-page
 import { mayFill, pasteRecaps, recapPromptFor, recapsByItself, recapsMissing } from "./episode-recaps";
 import { autoMake, castAtOnce, makeAwards, makePrompt, pasteMake } from "./make-game";
 import { fillAwardFacts, factsDue } from "./award-facts";
+import { askWinners, winnersDue } from "./award-night";
 import { askNominees, dueOn, nomineesIn, nomineesPrompt, NOT_OUT, pasteNominees, readNominations, seasonsToName } from "./awards";
 import { nextAsk, waitsLine } from "@/lib/game/awards/due.js";
 import { easternDay } from "@/lib/game/tv-listings";
@@ -619,7 +620,7 @@ async function lookAgain(): Promise<number> {
 /** When the next job comes due (null: none), for the clock's `next`. */
 export async function fillsNextAt(added: Date | null = null): Promise<Date | null> {
   await lookAgain();
-  let next: number | null = added ? null : ([await whoAgainAt(), ...(await namesDue()).map((s) => s.at), (await factsDue()) && Date.now()].filter((x): x is number => typeof x === "number").sort((a, b) => a - b)[0] ?? null);
+  let next: number | null = added ? null : ([await whoAgainAt(), ...(await namesDue()).map((s) => s.at), (await winnersDue())?.at, (await factsDue()) && Date.now()].filter((x): x is number => typeof x === "number").sort((a, b) => a - b)[0] ?? null);
   for (const r of await askableRows()) {
     if (added && r.created_at < added) continue;
     const at = dueAt(r);
@@ -643,6 +644,12 @@ export async function runDueFill(o: RunOpts & { added?: Date | null }): Promise<
     return !!at && at.getTime() <= now;
   });
   if (!due) {
+    // An award show that's over with somebody's win still to settle: asked the next morning.
+    const night = o.added ? null : await winnersDue();
+    if (night && night.at <= now && (await botUp(o.bot, o.base))) {
+      await askWinners(night.seasonId, { bot: o.bot, budgetMs: (o.budgetMs ?? 240_000) - 5_000 }).catch((e) => console.error("[season-fill] winners:", night.seasonId, e));
+      return night.seasonId;
+    }
     // Nothing to ask anybody: nominees still to be looked up (that's free, and only takes time).
     const faces = o.added ? null : await factsDue();
     if (faces) await fillAwardFacts(faces, { budgetMs: o.budgetMs ? o.budgetMs - 10_000 : undefined }).catch((e) => console.error("[season-fill] nominees' facts:", faces, e));

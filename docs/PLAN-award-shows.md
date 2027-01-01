@@ -385,7 +385,7 @@ Not a game: the same person would win every night. It's a line somewhere, "you'v
 **What could stop it**
 1. **The design.** The ballot's page has to be drawn, shown and answered before it's built. That's the longest wait.
 2. **"What happens next?" was made for five short questions.** Several places count on five (`game-board.ts:283`, `game-steps.ts:40`, `glance.ts:169`, `first-night.ts:21`), and saying what happened takes 20 at a time. Each is a screen that can look wrong.
-3. **Somebody who starts late.** Live, their picks close at 8 PM with everybody's. In a game at their own pace they close by their own mark, so they could pick after winners are public.
+3. **Somebody who starts late.** Live, their picks close at 8 PM with everybody's. In a game at their own pace they'd close by their own mark, so they could pick after winners are public. **As built:** a ballot started before the show is always live, whatever pace was asked. One started after the night is at each person's own pace still: whether to offer it at all goes with the screens.
 4. **A wrong winner.** With one source, D will show one at some point. It says "one source so far", and puts itself right.
 
 ## 11. Settled, and still to settle

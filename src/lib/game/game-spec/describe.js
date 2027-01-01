@@ -1880,6 +1880,7 @@ function rulesOf(s, w) {
     if (s.ask.some(isBallot)) {
       rules.push('Pick who wins each award. A right one is worth 1 to 10 points, and long shots are worth more.');
       rules.push('Any number of picks is fine. One you leave out scores nothing. If two people win one award, both are right.');
+      rules.push('Level at the end? The last award that told you apart settles it. The same picks all the way share the win.');
     } else if (sees) {
       const q = s.ask[0];
       rules.push(`${teamParts(s) ? 'No draft.' : 'No draft, no team.'} Say yes or no to ${say(SEES)} things that might happen in ${its === 'the' ? 'the' : 'each'} ${w.part}, the same for everyone. ${cap(pointsWord(q.points))} for each one right.`);

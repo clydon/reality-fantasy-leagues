@@ -354,8 +354,12 @@ export interface SheetMove {
 
 /** What a game reads of its players' calls or bingo cards (they aren't in its state): each one's right calls (Weekly Bingo: lines
  *  that count), your move, and (Weekly Calls, Weekly Bingo) the episode its table is through and whether the season's over. */
+/** What each player has (calls, lines, points), which a table ranks by. `level`: what puts one of two people level on it ahead, where anything does (a ballot's last award: awards/ballot.js
+ *  levelBy), a key to compare in order and each part's name. It goes wherever the points go. */
+export type Right = ((playerId: string) => number) & { level?: { on: string[]; key: (playerId: string) => number[] } };
+
 export interface GameCalls {
-  right: (playerId: string) => number;
+  right: Right;
   move: CallMove | null;
   bingo?: BingoMove | null;
   through?: number;
@@ -929,7 +933,7 @@ export function poolTop(rows: TableRow[]): TableRow[] {
 
 /** `right`: each player's right calls (Call it), for Weekly Calls' table and a pool's "N called", or their lines (Weekly Bingo's
  *  table); none read, none counted. */
-export function tableOf(view: LeagueState, me: string, userOf: UserOf, right: (playerId: string) => number = () => 0): TableRow[] {
+export function tableOf(view: LeagueState, me: string, userOf: UserOf, right: Right = () => 0): TableRow[] {
   const pieces = StateLogic.piecesOf(view);
   const knocks = StateLogic.KnockoutLogic.on(view);
   // C5: a pick scored by what they do has a week as a lineup does (its picks' points that episode), not a pool's.
@@ -957,7 +961,7 @@ export function tableOf(view: LeagueState, me: string, userOf: UserOf, right: (p
   // Step A11 part 2b: a game of questions that races or knocks players out ranks as the engine does, its rows carrying its walk
   // (who's out, their points frozen there).
   const walked = !!StateLogic.AnswerLogic.walkOf(view);
-  const key = (r: ScoreRow): number[] => (callsGame && !walked ? [right(r.playerId)] : StateLogic.rankKey(view, r));
+  const key = (r: ScoreRow): number[] => (callsGame && !walked ? [right(r.playerId), ...(right.level?.key(r.playerId) ?? [])] : StateLogic.rankKey(view, r));
   const rows = [...StateLogic.computeScores(view)].sort((a, b) => StateLogic.PickEmScoringStrategy.compareKeys(key(b), key(a)));
   // A pool's seasons, read once (step A11 part 2: a pool that walks everyone together walks once for the table).
   const histories = pool ? StateLogic.PickEmLogic.histories(view) : null;
@@ -1037,7 +1041,7 @@ export function tableOf(view: LeagueState, me: string, userOf: UserOf, right: (p
     const you = r.playerId === me;
     const below = rows[i + 1];
     // (Couch teams share their team's place, by its own number.)
-    const split = below && !r.team && !below.team && keys[i] !== keys[i + 1] ? splitOf(StateLogic.gameOf(view) as Parameters<typeof splitOf>[0], { row: r, key: rawKeys[i] }, { row: below, key: rawKeys[i + 1] }) : null;
+    const split = below && !r.team && !below.team && keys[i] !== keys[i + 1] ? splitOf(StateLogic.gameOf(view) as Parameters<typeof splitOf>[0], { row: r, key: rawKeys[i] }, { row: below, key: rawKeys[i + 1] }, callsGame && !walked ? right.level?.on : undefined) : null;
     return {
       ...(split ? { split: { ...split, over: below!.playerId === me ? "you" : called(left.get(below!.playerId) ?? below!.name) } } : {}),
       ...(rows.length === 1 && spec.rank.by !== "coop" ? { alone: yardstick(r, callsGame ? right(r.playerId) : streak ? (r.longestStreak ?? 0) : worth ? (r.worth ?? 0) : r.total) } : {}),

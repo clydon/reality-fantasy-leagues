@@ -3,7 +3,7 @@
 //
 //   worths     what each nominee of one award is worth, and who's the favorite
 //   ballotOf   the awards as questions, in the order people care about, with what won where that's known to whoever's asking
-//   apart      people level on points, put in order by the last award that told them apart
+//   levelBy    what puts one of two people level on points ahead: the last award that told them apart
 //
 // Plain CommonJS, pure. tests/award-ballot.test.js.
 
@@ -40,8 +40,9 @@ function worths(nominees) {
  * -> each as a question's key item (game-spec SeeKeyItem): its choices in the alphabet, what each is worth, and what was right. An award nobody's told them of is open: right is null.
  * @param {any[]} awards
  * @param {Record<string, string[]>} [won]
+ * @param {Record<string, number>} [given] when each was read out (ms), of those
  */
-function ballotOf(awards, won = {}) {
+function ballotOf(awards, won = {}, given = {}) {
   return awards.map((a) => {
     const up = a.nominees.filter((n) => !n.state || n.state === 'in');
     const { worth, favorite } = worths(up);
@@ -53,6 +54,7 @@ function ballotOf(awards, won = {}) {
       options: up.map((n) => ({ key: n.key, label: n.name })),
       right: right && right.length ? [...right] : null,
       points: 1,
+      given: right && right.length ? (given[a.key] ?? null) : null,
       worth,
       favorite,
     };
@@ -60,31 +62,24 @@ function ballotOf(awards, won = {}) {
 }
 
 /**
- * People level on points, in order: the last award given that one of them had right and another didn't puts whoever had it ahead, and among those still level the one before it, and so on back. The same
- * all the way are level for good.
- *   ids      whoever's level
- *   given    the awards given out, the first to the last: [{ id, right: [<nominee key>] }]
- *   pickOf   (id, award) -> what they picked, or nothing
- * -> [{ ids: [...], by: <the award that put them ahead of the next> | null }], the winner first
- * @param {string[]} ids
- * @param {{ id: string, right: string[] | null, worth?: Record<string, number> }[]} given
- * @param {(id: string, award: string) => string | null | undefined} pickOf
- * @returns {{ ids: string[], by: string | null }[]}
+ * People level on points at the end: the last award given out that one of them had right and another didn't puts whoever had it ahead; still level, the one before it, and so on back. The same all the
+ * way share the place. Null till everything's been given: nobody's put behind anybody in the middle of the night over which award came last.
+ *   ballot   ballotOf's, as whoever's looking has been told it
+ *   over     the night's gone by: an award nobody ever said stays out of it
+ * -> { on: the awards' names, the last given first, key: (their picks) -> what each of those came to for them, to be compared in order }
+ * @param {{ question?: string, right: string[] | null, worth?: Record<string, number>, id: string, given?: number | null }[]} ballot
+ * @param {boolean} [over]
+ * @returns {{ on: string[], key: (picks: Record<string, string> | null | undefined) => number[] } | null}
  */
-function apart(ids, given, pickOf) {
-  const sort = (group, at, by) => {
-    for (let i = at; i >= 0 && group.length > 1; i--) {
-      const g = given[i];
-      const right = g.right || [];
-      // What it came to for each: where it was given to two, one may have been worth more.
-      const got = (id) => ((p) => (p && right.includes(p) ? ((g.worth && g.worth[p]) || 1) : 0))(pickOf(id, g.id));
-      const levels = [...new Set(group.map(got))].sort((a, b) => b - a);
-      if (levels.length === 1) continue;
-      return levels.flatMap((n, k) => sort(group.filter((id) => got(id) === n), i - 1, k < levels.length - 1 ? g.id : by));
-    }
-    return [{ ids: group, by }];
+function levelBy(ballot, over = false) {
+  const given = ballot.map((a, i) => ({ a, i })).filter(({ a }) => a.right && a.right.length);
+  if (!given.length || (given.length < ballot.length && !over)) return null;
+  // (Two heard of in the same minute: the bigger one was last, as a night goes.)
+  const back = given.sort((x, y) => (y.a.given || 0) - (x.a.given || 0) || x.i - y.i).map(({ a }) => a);
+  return {
+    on: back.map((a) => a.question || ''),
+    key: (picks) => back.map((a) => ((p) => (p && a.right.includes(p) ? (a.worth && a.worth[p]) || 1 : 0))(picks ? picks[a.id] : null)),
   };
-  return ids.length ? sort(ids, given.length - 1, null) : [];
 }
 
-module.exports = { MOST, FAVORITE_FROM, worths, ballotOf, apart };
+module.exports = { MOST, FAVORITE_FROM, worths, ballotOf, levelBy };

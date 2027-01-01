@@ -128,6 +128,7 @@ async function begun(seasonId: string): Promise<boolean> {
 /** One of them said this. The list after it, what changed, and what wants looking at. */
 export async function hear(seasonId: string, source: Said, said: unknown[], o: { user?: string | null; page?: string | null; revision?: number | null; answer?: string | null } = {}): Promise<Heard> {
   const began = await begun(seasonId);
+  if (!began) void import("./award-night").then((m) => m.awardNightSoon()).catch(() => undefined);
   return tx(async (db) => {
     // One at a time: a page and a paste at once would each write what they found.
     await db.query("SELECT 1 FROM show_seasons WHERE id = $1 FOR UPDATE", [seasonId]);

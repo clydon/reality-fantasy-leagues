@@ -512,6 +512,8 @@ export interface SeeKeyItem {
   worth?: Record<string, number>;
   /** An award's favorite, by its key; null: nobody's called that. */
   favorite?: string | null;
+  /** When an award was read out, once whoever's looking has been told it (ms). */
+  given?: number | null;
   /** Whose picture it wears (their name in the cast), or null: the show's own. */
   who?: string | null;
   /** Out of the book. */

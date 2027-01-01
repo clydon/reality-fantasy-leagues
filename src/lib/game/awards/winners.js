@@ -4,6 +4,7 @@
 //   onPage    a page's winners right now, by our own keys
 //   heard     what a source said, kept: a page is believed once it's said the same thing twice, a minute apart
 //   decide    what stands, for everybody and for one couch
+//   givenAt   when it was read out, as near as anybody knows; reached: whether somebody's clock has gone past that
 //
 //   Who says so                                What it does
 //   somebody on your couch taps the winner     counts for your couch at once, and can be undone
@@ -62,6 +63,8 @@ const counts = (v) => !isPage(v) || v.last - v.since >= STEADY_MS;
 /**
  * -> { winners: [<nominee key>], how: 'final' | 'standing', who: [<voice>], against: [<voice>], at } or null while nobody's said.
  *   couch   whose eyes: their own tap counts for them; another couch's alone doesn't, and never shows.
+ * @param {any[]} voices
+ * @param {{ couch?: string | null }} [o]
  */
 function decide(voices, { couch = null } = {}) {
   const said = voices.filter((v) => v.keys.length && counts(v)).sort((a, b) => a.since - b.since);
@@ -81,4 +84,14 @@ function decide(voices, { couch = null } = {}) {
   return mine.length ? answer(setOf(mine[mine.length - 1].keys), 'standing') : null;
 }
 
-module.exports = { STEADY_MS, MOST_WINNERS, setOf, onPage, heard, unsaid, counts, decide };
+/** A friend's tap comes this long after its moment, as everywhere in a watch along (watch-along.ts LATE_MS): two screens never quite agree. */
+const LATE_MS = 30_000;
+/**
+ * When an award was read out: the first anybody said what stands now, whoever they were (a couch watching as it happened is the soonest). Somebody who had it wrong first doesn't count, and where
+ * nobody was quick it's later than it was: held back too long, never let out too soon.
+ */
+const givenAt = (voices, winners) => Math.min(...voices.filter((v) => setOf(v.keys) === setOf(winners)).map((v) => v.since));
+/** `clock`: the moment of the broadcast somebody's watching, in ms. */
+const reached = (given, clock) => given + LATE_MS <= clock;
+
+module.exports = { STEADY_MS, MOST_WINNERS, LATE_MS, setOf, onPage, heard, unsaid, counts, decide, givenAt, reached };

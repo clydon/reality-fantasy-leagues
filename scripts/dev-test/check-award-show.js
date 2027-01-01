@@ -180,6 +180,14 @@ async function main() {
   const lob = await lib("lib/server/show-lobbies.ts").lobbyPage(lan, null, ann.id).catch((e) => ({ said: e.message }));
   log("NOTE  its lobbies:", lob.lobbies ? lob.lobbies.filter((l) => l.open === true).map((l) => l.kind).join(", ") : lob.said);
 
+  // ---- a ballot, started as the app starts one ----
+  const one = { spec: 1, span: { from: 1, to: 1 }, get: { by: "none" }, score: { by: "answers" }, rank: { by: "total" }, ask: [{ id: "see", ask: "Pick the winners", answer: "see", settle: { by: "see" }, asked: "each", closes: "start", points: 1, awards: true }] };
+  const begun = await lib("lib/server/start-spec.ts").startFromSpec(ann, lan, couch.id, { spec: one, pace: "own", tell: false }).catch((e) => ({ said: e.message }));
+  const [kept] = begun.leagueId ? await q("SELECT state->'settings' AS s FROM leagues WHERE id = $1", [begun.leagueId]) : [];
+  check(kept && !kept.s.ownPace, "a ballot started at your own pace still locks when the show starts", begun);
+  await settle();
+  if (begun.leagueId) await q("DELETE FROM leagues WHERE id = $1", [begun.leagueId]);
+
   // ---- begun: nobody on or off ----
   await q("UPDATE season_awards SET created_at = now() - interval '10 days' WHERE season_id = $1", [lan]);
   const aired = await q("SELECT air_at FROM season_episodes WHERE season_id = $1", [lan]);
@@ -187,6 +195,98 @@ async function main() {
   await A.pasteNominees(ann, lan, answerOf(lanDay, (a) => (a[1].nominees.pop(), a[1].nominees.push({ name: "Somebody Else’s Film", likely: 5 }), a)));
   list = await A.awardsOf(lan);
   check(list.find((a) => a.name === "Best Picture").nominees.filter((n) => n.state === "in").map((n) => n.name).sort().join() === "Hollow Hill,Paper Moons,Salt: The Movie,The Long Ferry", "begun: an answer that comes in during the show puts nobody on and takes nobody off", await names(lan));
+
+  // ---- who won, while it's on ----
+  const N = lib("lib/server/award-night.ts");
+  const bo = { id: "zt_aw_bo", name: "Bo", username: "zt_aw_bo" };
+  await q(`INSERT INTO "user" (id, name, email, "emailVerified", username, "displayUsername", approved, "createdAt", "updatedAt") VALUES ('zt_aw_bo', 'Bo', 'zt_aw_bo@example.com', true, 'zt_aw_bo', 'zt_aw_bo', true, now() - interval '60 days', now())`);
+  const [other] = await q("INSERT INTO couches (name, created_by) VALUES ('ZT Cellar', $1) RETURNING id", [bo.id]);
+  await q("INSERT INTO couch_members (couch_id, user_id) VALUES ($1, $2), ($3, $2)", [other.id, bo.id, couch.id]);
+  const keyOf = (name) => list.find((a) => a.name === name).key;
+  const nom = (name, who) => list.find((a) => a.name === name).nominees.find((n) => n.name === who).key;
+  const [actress, picture, director] = [keyOf("Best Actress"), keyOf("Best Picture"), keyOf("Best Director")];
+  const refused = (p) => p.then(() => null, (e) => e.status ?? e.message);
+  await q("UPDATE season_episodes SET air_at = now() + interval '1 hour' WHERE season_id = $1", [lan]);
+  check((await refused(N.sayWon(ann, lan, couch.id, actress, [nom("Best Actress", "Edie Frost")]))) === 409, "the night: nobody says who won before it's begun");
+  check((await N.nightsOn()).on.length === 0 && Math.abs((await N.nightsOn()).next - Date.now() - 3_600_000) < 60_000, "the night: the reader waits for it to start", await N.nightsOn());
+  await q("UPDATE season_episodes SET air_at = now() - interval '20 minutes' WHERE season_id = $1", [lan]);
+  let won = await N.sayWon(ann, lan, couch.id, actress, [nom("Best Actress", "Zoë Hale")]);
+  check(won?.winners.length === 1 && !won.final && (await N.wonOf(lan, other.id)).size === 0 && (await N.wonOf(lan, null)).size === 0, "a tap: it counts for that couch at once, and nobody else hears of it", won);
+  check((await refused(N.sayWon(ann, lan, couch.id, actress, ["nobody"]))) === 400, "a tap: only somebody who's up for it");
+  outside.pages.set("12th ZT Lantern Awards", { rev: 2, text: pageOn("after.txt", lanDay) });
+  check((await N.readNight(lan)) && (await N.wonOf(lan, null)).size === 0, "the page: said once, it's nobody's yet");
+  // (Ann's tap was five minutes ago, and the page has said its own for one.)
+  await q("UPDATE award_voices SET since = since - CASE WHEN source = 'page' THEN interval '1 minute' ELSE interval '5 minutes' END WHERE season_id = $1", [lan]);
+  await N.lookAtNights();
+  won = await N.wonOf(lan, null);
+  check(won.size === 3 && !won.get(picture).final && won.get(actress).winners.length === 2, "the page: said again a minute on, by a page nobody's touched, it counts for everybody as one source so far; a tie's both", [...won]);
+  won = await N.wonOf(lan, couch.id);
+  check(won.get(actress).against.length === 1 && won.get(director).by.join() === "page", "the page and the couch differ: the later one counts, and both are there", [...won]);
+  check((await N.toldTo(bo.id, lan)).size === 0 && [...(await N.toldTo(ann.id, lan))].join() === actress, "told: only the one she said herself, and nobody else of it");
+
+  const ask = { id: "see", ask: "Pick the winners", answer: "see", settle: { by: "see" }, asked: "each", closes: "start", points: 1, awards: true };
+  const S = require("../../src/lib/game/state-logic.js");
+  const st = S.defaultState();
+  S.ensureNextEpisode(st);
+  const [slug] = await q("SELECT s.slug, ss.season_number AS n FROM shows s JOIN show_seasons ss ON ss.show_id = s.id WHERE ss.id = $1", [lan]);
+  S.updateSettings(st, "showId", slug.slug);
+  S.updateSettings(st, "wikiSeason", slug.n);
+  st.players = [{ id: "p-ann", name: "Ann", color: "#000" }, { id: "p-bo", name: "Bo", color: "#111" }];
+  S.updateSettings(st, "setupComplete", true);
+  const problems = S.setGame(st, { spec: 1, span: { from: 1, to: 1 }, get: { by: "none" }, score: { by: "answers" }, rank: { by: "total" }, ask: [ask] }, { ctx: { moments: [], results: false, winner: false, roles: [], grouped: false } });
+  const [ballot] = await q("INSERT INTO leagues (name, slug, join_code, state, created_by, couch_id) VALUES ('ZT Ballot', 'zt-ballot', 'ZTBALL', $1, $2, $3) RETURNING id", [JSON.stringify(st), ann.id, couch.id]);
+  await q("INSERT INTO league_memberships (league_id, user_id, role, player_id) VALUES ($1, $2, 'commissioner', 'p-ann'), ($1, $3, 'member', 'p-bo')", [ballot.id, ann.id, bo.id]);
+  const picks = (o) => JSON.stringify(o);
+  await q("INSERT INTO game_answers (league_id, player_id, question, episode, answer) VALUES ($1, 'p-ann', 'see', 1, $2), ($1, 'p-bo', 'see', 1, $3)", [
+    ballot.id, picks({ [actress]: nom("Best Actress", "Zoë Hale"), [picture]: nom("Best Picture", "The Long Ferry") }), picks({ [actress]: nom("Best Actress", "Edie Frost"), [picture]: nom("Best Picture", "Paper Moons") }),
+  ]);
+  const P = lib("lib/server/answer-points.ts");
+  const tableOf = async (playerId, mark) => {
+    const w = await P.walked({ leagueId: ballot.id, state: st, playerId, mark });
+    const Sp = require("../../src/lib/game/game-spec/index.js");
+    const out = Sp.pointsFor(ask, Sp.verdictOf(ask, 1, w.facts), w.rows.map((r) => ({ playerId: r.playerId, answer: r.answer })), w.facts);
+    return ["p-ann", "p-bo"].map((p) => out.get(p) ?? 0);
+  };
+  check(problems.length === 0, "the ballot: a game on a show with no cast", problems);
+  // (Zoë Hale's at 10 in 100: 10 points. Edie Frost's at 60: 2. Paper Moons' at 25: 4.)
+  const [whole, hers, his] = [await tableOf("p-ann", null), await tableOf("p-ann", 0), await tableOf("p-bo", 0)];
+  check(whole.join() === "10,6", "the ballot: everybody right at each pick's own worth, both halves of a tie whole", whole);
+  check(hers.join() === "10,2" && his.join() === "0,0", "the ballot: everybody's picks, over the awards each of them has been told", [hers, his]);
+  check((await N.openAward(bo, lan, couch.id, picture))?.winners.length === 1 && (await tableOf("p-bo", 0)).join() === "0,4", "told: tapped open, that award's in his table and no other");
+  // (As if the page had only just begun to say it.)
+  await q("UPDATE award_voices SET since = since + interval '1 minute', last = last + interval '1 minute' WHERE season_id = $1 AND source = 'page'", [lan]);
+  const early = await N.clockAt(bo, lan, couch.id, Date.now() - 3_600_000);
+  const upTo = await N.clockAt(bo, lan, couch.id, Date.now() + 60_000);
+  check(early.length === 0 && upTo.length === 0, "told: a clock that's behind is told nothing, nor one at the very second", [early, upTo]);
+  await q("UPDATE award_voices SET since = since - interval '2 minutes' WHERE season_id = $1", [lan]);
+  check((await N.clockAt(bo, lan, couch.id, Date.now())).sort().join() === [actress, director].sort().join(), "told: and one that's gone past them, those");
+  await N.answerSaid(lan, "bot", { [picture]: [nom("Best Picture", "Paper Moons")] });
+  check((await N.wonOf(lan, null)).get(picture).final, "two that agree: settled");
+  // (The morning after: what the page alone says is asked about, and only that.)
+  await q("UPDATE season_episodes SET air_at = now() - interval '12 hours' WHERE season_id = $1", [lan]);
+  await q("INSERT INTO show_follows (user_id, season_id, following) VALUES ($1, $2, true) ON CONFLICT (user_id, season_id) DO UPDATE SET following = true", [ann.id, lan]);
+  bot.asked.length = 0;
+  bot.answer = (text) => {
+    // As ChatGPT would write it: the address it's told to copy, with the code written beside each winner.
+    const copy = /Copy this exactly: (\S+)/.exec(text)?.[1];
+    return `Checked it.\n\`${copy}&a=${/^([A-Z]{3}) Ada Quill/m.exec(text)?.[1]}\``;
+  };
+  const dueNow = await N.winnersDue();
+  await fills.runDueFill(o);
+  const asked = bot.asked.find((a) => /Ada Quill/.test(a.prompt));
+  check(dueNow?.seasonId === lan && asked && /^Best Actress$/m.test(asked.prompt) && !/^Best Picture$/m.test(asked.prompt), "the morning after: our bot's asked only about what isn't settled", [dueNow, bot.asked.map((a) => a.prompt.slice(-700))]);
+  check((await N.wonOf(lan, null)).get(director)?.final, "the morning after: its answer and the page's agree, and that's settled", [...(await N.wonOf(lan, null))]);
+  check((await N.winnersDue())?.at > Date.now() + 19 * 3_600_000, "the morning after: it isn't asked again till tomorrow", await N.winnersDue());
+  await q("UPDATE season_episodes SET air_at = now() - interval '20 minutes' WHERE season_id = $1", [lan]);
+  await N.answerSaid(lan, "desk", { [picture]: [nom("Best Picture", "Hollow Hill")] }, ann.id);
+  check((await N.wonOf(lan, null)).get(picture).winners[0] === nom("Best Picture", "Hollow Hill") && (await tableOf("p-ann", null)).join() === "10,2", "put right at the desk: it's over everybody, and the points follow");
+  await N.deskUnsaid(lan, picture);
+  await N.sayWon(bo, lan, couch.id, actress, []);
+  check((await N.wonOf(lan, couch.id)).get(actress).against.length === 0, "a tap taken back, by anybody on the couch: the page's word stands alone");
+  outside.pages.set("12th ZT Lantern Awards", { rev: 4, text: pageOn("before.txt", lanDay) });
+  await N.readNight(lan);
+  check((await N.wonOf(lan, null)).size === 3, "a page that empties says nothing: nothing changes");
+  await q("DELETE FROM leagues WHERE id = $1", [ballot.id]);
   await q("UPDATE season_episodes SET air_at = $2 WHERE season_id = $1", [lan, aired[0].air_at]);
 
   // ---- not announced yet ----

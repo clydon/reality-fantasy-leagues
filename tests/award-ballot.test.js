@@ -3,10 +3,14 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, as node --test runs it */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { worths, ballotOf, apart } = require('../src/lib/game/awards/ballot.js');
+const { worths, ballotOf, levelBy } = require('../src/lib/game/awards/ballot.js');
 const Spec = require('../src/lib/game/game-spec/index.js');
 const Bots = require('../src/lib/game/bot-logic.js');
 const S = require('../src/lib/game/state-logic.js');
+const path = require('path');
+const jiti = require('jiti')(__filename, { alias: { '@': path.join(__dirname, '..', 'src') } });
+const { tableOf } = jiti('../src/lib/game/game-view.ts');
+const { aheadWords } = jiti('../src/lib/game/level-split.ts');
 
 const up = (...likely) => likely.map((l, i) => ({ key: 'abcdefgh'[i], name: `Name ${i}`, likely: l, state: 'in' }));
 const points = (...likely) => Object.values(worths(up(...likely)).worth);
@@ -48,23 +52,44 @@ test("an award's a question: only who's in, and what won only where it's said", 
   assert.deepEqual(ballotOf([award], { 'best-picture': ['b'] })[0].right, ['b']);
 });
 
-const NIGHT = [{ id: 'score', right: ['a'] }, { id: 'actress', right: ['b'] }, { id: 'picture', right: ['c'] }];
-const from = (picks) => (id, award) => picks[id][award];
+const NIGHT = [{ id: 'picture', question: 'Picture', right: ['c'], given: 300 }, { id: 'actress', question: 'Actress', right: ['b'], given: 200 }, { id: 'score', question: 'Score', right: ['a'], given: 100 }];
+/** Who's ahead of whom, and on what. */
+const ahead = (ballot, x, y, over) => {
+  const by = levelBy(ballot, over);
+  const [a, b] = [by.key(x), by.key(y)];
+  const at = a.findIndex((v, i) => v !== b[i]);
+  return at < 0 ? 'level' : `${a[at] > b[at] ? 'first' : 'second'} on ${by.on[at]}`;
+};
 
 test('level: the last award that told them apart settles it, and says which', () => {
-  const picks = { ann: { score: 'a', actress: 'x', picture: 'c' }, bo: { score: 'x', actress: 'b', picture: 'c' } };
-  assert.deepEqual(apart(['ann', 'bo'], NIGHT, from(picks)), [{ ids: ['bo'], by: 'actress' }, { ids: ['ann'], by: null }]);
+  assert.equal(ahead(NIGHT, { score: 'a', actress: 'x', picture: 'c' }, { score: 'x', actress: 'b', picture: 'c' }), 'second on Actress');
+  assert.equal(ahead(NIGHT, { picture: 'c' }, { actress: 'b', score: 'a' }), 'first on Picture');
+  assert.equal(ahead(NIGHT, { score: 'a', picture: 'x' }, { score: 'a', picture: 'y' }), 'level', 'both wrong two ways tells nobody apart');
+  assert.equal(ahead(NIGHT, { score: 'a' }, null), 'first on Score');
 });
 
-test('the same picks all the way share it, and both wrong in two ways tells nobody apart', () => {
-  const picks = { ann: { score: 'a', picture: 'x' }, bo: { score: 'a', picture: 'y' }, cy: { score: 'x' } };
-  assert.deepEqual(apart(['ann', 'bo', 'cy'], NIGHT, from(picks)), [{ ids: ['ann', 'bo'], by: 'score' }, { ids: ['cy'], by: null }]);
-  assert.deepEqual(apart(['ann'], NIGHT, from(picks)), [{ ids: ['ann'], by: null }]);
+test("level, on the table: a place each and why, and the same picks share one", () => {
+  const s = S.defaultState();
+  S.ensureNextEpisode(s);
+  s.players = ['ann', 'bo', 'cy'].map((id) => ({ id, name: id, color: '#000' }));
+  S.updateSettings(s, 'setupComplete', true);
+  S.setGame(s, GAME(), { ctx: { moments: [], results: false, winner: false, roles: [], grouped: false } });
+  const picks = { ann: { score: 'a' }, bo: { picture: 'c' }, cy: { picture: 'c' } };
+  const by = levelBy(NIGHT);
+  const right = Object.assign(() => 1, { level: { on: by.on, key: (p) => by.key(picks[p]) } });
+  const rows = tableOf(s, 'ann', () => null, right);
+  assert.deepEqual(rows.map((r) => [r.playerId, r.rank, r.total]), [['bo', 'T1', 1], ['cy', 'T1', 1], ['ann', '3', 1]]);
+  assert.equal(aheadWords(rows[1].split), 'ahead of you on Picture');
+  assert.deepEqual(tableOf(s, 'ann', () => null, () => 1).map((r) => r.rank), ['T1', 'T1', 'T1'], 'as every other game');
 });
 
-test('three level: each pair told apart by its own award', () => {
-  const picks = { ann: { picture: 'c' }, bo: { actress: 'b' }, cy: { score: 'a' } };
-  assert.deepEqual(apart(['cy', 'bo', 'ann'], NIGHT, from(picks)), [{ ids: ['ann'], by: 'picture' }, { ids: ['bo'], by: 'actress' }, { ids: ['cy'], by: null }]);
+test('level: by when they were given and not by how big, and only once they all have been', () => {
+  const early = NIGHT.map((a) => (a.id === 'picture' ? { ...a, given: 50 } : a));
+  assert.equal(ahead(early, { picture: 'c' }, { score: 'a' }), 'second on Score');
+  const open = NIGHT.map((a) => (a.id === 'picture' ? { ...a, right: null, given: null } : a));
+  assert.equal(levelBy(open), null);
+  assert.equal(ahead(open, { actress: 'b' }, { score: 'a' }, true), 'first on Actress', 'one nobody ever said stays out of it');
+  assert.equal(levelBy([]), null);
 });
 
 const ASK = { id: 'see', ask: 'Pick the winners', answer: 'see', settle: { by: 'see' }, asked: 'each', closes: 'start', points: 1, awards: true };

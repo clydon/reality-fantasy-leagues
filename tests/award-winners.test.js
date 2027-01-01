@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const { readPage } = require('../src/lib/game/awards/page.js');
 const { merge, askable } = require('../src/lib/game/awards/lists.js');
-const { onPage, heard, unsaid, decide, STEADY_MS } = require('../src/lib/game/awards/winners.js');
+const { onPage, heard, unsaid, decide, givenAt, reached, LATE_MS, STEADY_MS } = require('../src/lib/game/awards/winners.js');
 
 const page = (name) => readPage(fs.readFileSync(path.join(__dirname, 'fixtures', 'award-pages', `${name}.txt`), 'utf8'));
 const held = askable(merge([], page('before').awards, { source: 'page' }).list);
@@ -68,4 +68,10 @@ test('a tie is two together, and a person at the desk has the last word', () => 
   assert.deepEqual(say(v), ['a+b', 'final']);
   assert.deepEqual(say(heard(v, { source: 'desk', keys: ['c'], at: 9 })), ['c', 'final']);
   assert.equal(say([]), null);
+});
+
+test("when it was read out: the first to say what stands, and never somebody who had it wrong", () => {
+  const v = all(['page', ['a'], 10 * MIN], ['couch', ['b'], 2 * MIN, 'one'], ['couch', ['a'], 9 * MIN, 'two'], ['bot', ['a'], 600 * MIN]);
+  assert.equal(givenAt(v, ['a']), 9 * MIN);
+  assert.ok(!reached(9 * MIN, 9 * MIN) && reached(9 * MIN, 9 * MIN + LATE_MS));
 });
