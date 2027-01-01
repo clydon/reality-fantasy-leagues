@@ -1,7 +1,7 @@
 "use client";
 
 // Basketball's, hockey's and baseball's questions at their breaks (docs/design-round/other-sports-questions-spec.md; BACKLOG 1212, 1126, 796), on football's page with football's card. A drawing: nothing in
-// the app uses it. Everything about a game is read from its plays by the picker that would ask (kit.ts); who's watching, and what they answered, is made up.
+// the app uses it. Everything about a game is read from its plays by the app's own rule (src/lib/sports/ask-breaks.ts); who's watching, and what they answered, is made up.
 //
 //   ?sport=basketball|hockey|baseball&s=today|ours|told|ask|theirs|after[&n=2|6|12|100][&place=public|party|couch]
 //
@@ -10,8 +10,7 @@ import { useState } from "react";
 import { CrownContext, FacesContext, MeContext } from "../../../play/pet";
 import type { OnTable } from "../../sports/midgame/table";
 import { CAST, CROWD, FACES, nameOf, YOU } from "../questions-lab/night";
-import { askedAt, askOf, asksAt, cameAt, GAMES, type Night, type SportId } from "./games";
-import type { Question } from "./kit";
+import { askedAt, askOf, asksAt, cameAt, GAMES, type Night, type Question, type SportId } from "./games";
 import { MENU } from "./menu";
 import { Screen, type Asked, type Place, type Riding, type Scene } from "./screen";
 

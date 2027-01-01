@@ -1,59 +1,78 @@
-// Three real games (world-<family>.json, from sports-questions-world.js) and what each sport's picker asks of them. Everything a screen says about a game is read from its plays here. Who's watching is
-// football's lab's made-up people (questions-lab/night.ts).
+// Three real games (world-<family>.json, from sports-questions-world.js) and what the app's own rule asks of them (src/lib/sports/ask-breaks.ts, and each sport's own beside it). Everything a screen says
+// about a game is read from its plays here. Who's watching is football's lab's made-up people (questions-lab/night.ts).
+import { BASEBALL } from "@/lib/sports/ask-baseball";
+import { BASKETBALL } from "@/lib/sports/ask-basketball";
+import { breakAsks, breakQuestions, type Answer, type AskGame, type AskSide, type BreakAsk, type BreakSport, type Came, type Made } from "@/lib/sports/ask-breaks";
+import { HOCKEY } from "@/lib/sports/ask-hockey";
 import { winOf } from "@/lib/sports/call-points";
 import type { CallView, Standing } from "@/lib/sports/call-view";
 import type { Play, Stats } from "@/lib/sports/sport";
 import type { Side } from "../../sports/live-strip";
-import { baseball } from "./baseball";
-import { basketball } from "./basketball";
-import { hockey } from "./hockey";
-import { FAIR, oddsOf, questionsAt, THEIRS, type Game, type Pace, type Question, type Sport, type Stop } from "./kit";
 import worldBaseball from "./world-baseball.json";
 import worldBasketball from "./world-basketball.json";
 import worldHockey from "./world-hockey.json";
 
 export type SportId = "basketball" | "hockey" | "baseball";
-export interface Night extends Game {
+/** One as a screen reads it: what's asked (`of`), and its words as they are at its break. */
+export interface Question {
+  id: string;
+  i: number;
+  at: number;
+  brk: string;
+  kind: string;
+  quick: boolean;
+  of: BreakAsk;
+  lead: string;
+  ask: string;
+  short: string;
+  title: string;
+  answers: [Answer, Answer];
+  odds: Record<string, number>;
+  team: string | null;
+  people: string[];
+  when: string;
+}
+export interface Night extends AskGame {
   id: SportId;
   league: string;
-  sport: Sport;
-  sides: [Side, Side] & Game["sides"];
+  sport: BreakSport;
+  sides: [Side, Side] & [AskSide, AskSide];
   /** The night's questions, in order. */
   asked: Question[];
   /** How many a game, as it's said. */
   about: number;
 }
-const TV: Pace = { at: "tv", gapMs: 4 * 60_000, long: 3 };
-const load = (id: SportId, sport: Sport, world: unknown, pace: Pace, about: number): Night => {
-  const g = { ...(world as Omit<Night, "id" | "sport" | "asked" | "about">), id, sport, about, asked: [] as Question[] } as Night;
-  g.asked = questionsAt(sport, g, pace);
+const read = (g: Night, q: Made, at: Pick<Question, "id" | "i" | "at" | "brk">): Question => {
+  const seen = g.plays.slice(0, at.i + 1);
+  const { lead, ask, short, title, answers } = g.sport.says(q.ask, (id) => g.people[id]?.called ?? "", seen, g.sides);
+  const when = g.sport.when(q.ask, seen);
+  return { ...at, kind: q.kind, quick: g.sport.soon.has(q.kind), of: q.ask, lead, ask, short, title, answers, odds: q.odds, team: q.team, people: q.people, when: `${when[0].toUpperCase()}${when.slice(1)}` };
+};
+const load = (id: SportId, sport: BreakSport, world: unknown): Night => {
+  const g = { ...(world as Omit<Night, "id" | "sport" | "asked" | "about">), id, sport, about: sport.words.all, asked: [] as Question[] } as Night;
+  g.asked = breakQuestions(sport, g).map((q) => read(g, q, { id: q.id, i: q.i, at: q.at, brk: q.brk }));
   return g;
 };
-export const GAMES: Record<SportId, Night> = {
-  basketball: load("basketball", basketball, worldBasketball, TV, 13),
-  hockey: load("hockey", hockey, worldHockey, TV, 13),
-  baseball: load("baseball", baseball, worldBaseball, baseball.paces!.half, 17),
-};
+export const GAMES: Record<SportId, Night> = { basketball: load("basketball", BASKETBALL, worldBasketball), hockey: load("hockey", HOCKEY, worldHockey), baseball: load("baseball", BASEBALL, worldBaseball) };
 
 export const askedAt = (g: Night, i: number) => g.asked.find((q) => q.i === i)!;
 /** What somebody could ask at a stop, near enough even. */
 export const asksAt = (g: Night, i: number): Question[] => {
-  const s = g.sport.stops(g).find((x) => x.i === i) as Stop;
-  return g.sport.asks(g, s).filter((q) => oddsOf(q) <= (q.quick ? THEIRS : FAIR)).map((q, n) => ({ ...q, id: `${g.plays[i].id}:ask${n}`, i, at: s.at, brk: s.brk }));
+  const s = g.sport.stops(g.plays, null).find((x) => x.i === i)!;
+  return breakAsks(g.sport, g, s).map((q, n) => read(g, q, { id: `${g.plays[i].id}:ask${n}`, i, at: s.at, brk: s.brk }));
 };
 export const askOf = (g: Night, i: number, kind: string, who?: string) => asksAt(g, i).find((q) => q.kind === kind && (!who || q.people.includes(who)))!;
-export const cameAt = (g: Night, q: Question, upto: number) => g.sport.cameOf(g, q, upto, upto >= g.plays.length - 1);
+export const cameAt = (g: Night, q: Question, upto: number): Came => g.sport.came(q.of, g.plays.slice(0, upto + 1), q.i, upto >= g.plays.length - 1);
 export const winFor = (q: Question, answer: string, bet: number) => winOf(bet, q.odds[answer] ?? 50);
 export const labelOf = (q: Question, answer: string | null) => q.answers.find((a) => a.value === answer)?.label ?? "";
 
 /** One of them as the app's own parts read a call. */
 export const viewFor = (g: Night, q: Question): CallView => {
-  const to = Number(q.by.to);
-  const s = standingAt(g, q, q.i);
-  return { lead: q.lead, ask: q.ask, short: q.short, title: q.short.replace(/\?$/, ""), answers: q.answers, team: q.people.length === 2 && g.people[q.people[0]]?.team !== g.people[q.people[1]]?.team ? null : q.team, person: q.answers.some((a) => a.person) ? null : (q.people[0] ?? null), track: s && to ? { from: s.now ?? 0, to, unit: g.sport.standing?.(g, q, q.i)?.unit ?? "" } : null };
+  const s = g.sport.standing(q.of, g.plays.slice(0, q.i + 1));
+  return { lead: q.lead, ask: q.ask, short: q.short, title: q.title, answers: q.answers, team: q.team, person: q.answers.some((a) => a.person) ? null : (q.people[0] ?? null), track: s ? { from: s.now, to: s.to, unit: s.unit } : null };
 };
 export const standingAt = (g: Night, q: Question, upto: number): Standing | null => {
-  const s = g.sport.standing?.(g, q, Math.max(0, upto));
+  const s = g.sport.standing(q.of, g.plays.slice(0, Math.max(0, upto) + 1));
   return s ? { answer: cameAt(g, q, upto).answer, at: null, now: s.now, both: null } : null;
 };
 
@@ -103,7 +122,7 @@ export function lineOf(g: Night, i: number): PlayLine | null {
   const p = g.plays[i];
   if (!SHOWN[g.id].test(p.kind)) return null;
   const pause = g.id === "hockey" && p.kind === "stoppage";
-  const stop = (k: number) => /tv timeout/i.test(g.plays[k].text) || g.sport.stops(g).some((s) => s.i === k);
+  const stop = (k: number) => /tv timeout/i.test(g.plays[k].text) || g.sport.stops(g.plays, null).some((s) => s.i === k);
   if (pause && (!stop(i) || g.plays.slice(Math.max(0, i - 4), i).some((x, k) => x.kind === "stoppage" && stop(Math.max(0, i - 4) + k)))) return null;
   let words = named(g, p.text);
   if (g.id === "basketball") words = hoop(g, p, words);

@@ -16,11 +16,8 @@ const OUT = path.join(ROOT, "src", "new", "dev", "sports-questions-lab", `world-
 
 const g = read().find((x) => x.id === arg("event"));
 const sides = facing(...g.sides.map((s, i) => ({ ...s, name: s.short, home: i === 1 })));
-const ballAfter = FAM === "basketball" ? jiti(path.join(ROOT, "src", "new", "dev", "sports-questions-lab", "basketball.ts")).ballAfter : null;
-// (Basketball's `spot.ball` as ESPN's read for the app goes back to whoever scored at the first line after a basket; the court under a question says who has it, so it's put right here.)
-const spotOf = (p, i) => (ballAfter && p.spot && /^(timeout|substitution|official|review)/.test(p.kind) ? { ...p.spot, ball: ballAfter(g, i) ?? p.spot.ball } : p.spot);
-const plays = g.plays.map((p, i) => ({ id: p.id, at: p.at, period: p.period, half: p.half, clock: p.clock, text: p.text, kind: p.kind, team: p.team, people: p.people, score: p.score, deltas: p.deltas, spot: spotOf(p, i), shot: p.shot }));
+const plays = g.plays.filter((p) => !p.final).map((p) => ({ id: p.id, at: p.at, period: p.period, half: p.half, clock: p.clock, text: p.text, kind: p.kind, team: p.team, people: p.people, score: p.score, deltas: p.deltas, spot: p.spot, shot: p.shot }));
 const round = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Math.round(v * 1000) / 1000]));
 const keep = new Set(Object.keys(g.people));
-fs.writeFileSync(OUT, `${JSON.stringify({ league: LEAGUE, event: g.id, sides, total: g.total, homeBy: g.homeBy, edge: Math.round(g.edge * 1000) / 1000, order: g.order, people: g.people, avg: Object.fromEntries(Object.entries(g.avg).filter(([k]) => keep.has(k)).map(([k, v]) => [k, round(v)])), plays })}\n`);
+fs.writeFileSync(OUT, `${JSON.stringify({ league: LEAGUE, event: g.id, sides, total: g.total, homeBy: g.homeBy, edge: g.edge == null ? null : Math.round(g.edge * 1000) / 1000, people: g.people, avg: Object.fromEntries(Object.entries(g.avg).filter(([k]) => keep.has(k)).map(([k, v]) => [k, round(v)])), plays })}\n`);
 console.log(sides.map((s) => `${s.short} #${s.color}/${s.alt}`).join(", "), `${plays.length} plays, ${Math.round(fs.statSync(OUT).size / 1024)} KB`);

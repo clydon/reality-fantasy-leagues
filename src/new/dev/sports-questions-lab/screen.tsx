@@ -19,8 +19,7 @@ import { TeamMark } from "../../sports/parts";
 import { whenOf } from "../../sports/play-words";
 import { useTeamPicture } from "../../ui/team-pictures";
 import { CAST, nameOf, rowsOf, YOU } from "../questions-lab/night";
-import { cameAt, factOf, labelOf, lineOf, linesAt, standingAt, viewFor, winFor, type Night } from "./games";
-import type { Question } from "./kit";
+import { cameAt, factOf, labelOf, lineOf, linesAt, standingAt, viewFor, winFor, type Night, type Question } from "./games";
 import { MENU } from "./menu";
 
 const NO_CHANGES = {};
@@ -329,7 +328,7 @@ export function Screen({ g, s, place, onAnswer, onSkip, onOpenAsk, onAsk, onClos
           </div>
         )}
         <div className="relative mt-1.5 flex-none [&>section]:mt-0">
-          <SpotStrip league={g.league} sides={g.sides} plays={plays} lines={linesAt(g, s.upto)} people={g.people as never} />
+          <SpotStrip sides={g.sides} plays={plays} lines={linesAt(g, s.upto)} people={g.people as never} />
         </div>
         {couch && (
           <div className="mt-2 flex-none">

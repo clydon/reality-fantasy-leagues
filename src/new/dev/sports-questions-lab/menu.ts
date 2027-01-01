@@ -1,7 +1,7 @@
 // What somebody can ask, sport by sport, as it's said in the Ask menu (where it's about whatever's next, not the break you're in), and the line under it: what's true so far, or how often it happens.
 // The times in 100 are counted (sports-questions.js --fit, 2025-26 and 2026).
-import { ord, type Question } from "./kit";
-import type { Night, SportId } from "./games";
+import { ord } from "@/lib/sports/ask-breaks";
+import type { Night, Question, SportId } from "./games";
 
 const called = (g: Night, q: Question, n = 0) => g.people[q.people[n]]?.called ?? "";
 const side = (g: Night, q: Question) => g.sides.find((s) => s.id === q.team)?.short ?? "";
@@ -10,7 +10,7 @@ const kindOf = (g: Night, team: string, i: number, ...kinds: string[]) => g.play
 
 /** What each has scored since the stop before this one. */
 const since = (g: Night, q: Question) => {
-  const was = g.sport.stops(g).filter((s) => s.i < q.i).at(-1)?.i ?? 0;
+  const was = g.sport.stops(g.plays, null).filter((s) => s.i < q.i).at(-1)?.i ?? 0;
   return g.sides.map((s) => `${s.short} ${(g.plays[q.i].score?.[s.id] ?? 0) - (g.plays[was].score?.[s.id] ?? 0)}`).join(", ");
 };
 /** The card's own line, under a question that's just said the name. */
@@ -34,7 +34,7 @@ export const MENU: Record<SportId, Menu> = {
   },
   baseball: {
     kinds: ["two", "score", "hit", "walk", "up", "homer"],
-    words: (g, q) => ({ two: `A hit for ${called(g, q)} or ${called(g, q, 1)} next inning?`, score: `Does anybody score in the ${ord(Number(q.by.n))}?`, hit: `Do the ${side(g, q)} get a hit next inning?`, walk: `Does anybody walk in the ${ord(Number(q.by.n))}?`, up: `Does ${called(g, q)} bat next inning?`, homer: "Another home run before it’s over?" })[q.kind] ?? q.ask,
+    words: (g, q) => ({ two: `A hit for ${called(g, q)} or ${called(g, q, 1)} next inning?`, score: `Does anybody score in the ${ord(q.of.period ?? 1)}?`, hit: `Do the ${side(g, q)} get a hit next inning?`, walk: `Does anybody walk in the ${ord(q.of.period ?? 1)}?`, up: `Does ${called(g, q)} bat next inning?`, homer: "Another home run before it’s over?" })[q.kind] ?? q.ask,
     says: (g, q) => ({ two: "One of them does 39 times in 100", score: "Somebody does 46 times in 100", hit: "They do 57 times in 100", walk: "Somebody does 50 times in 100" })[q.kind] ?? his(g, q),
   },
 };

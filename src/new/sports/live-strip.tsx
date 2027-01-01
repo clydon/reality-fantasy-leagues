@@ -201,7 +201,7 @@ function Diamond({ spot, lines, people }: { spot: Extract<Spot, { sport: "baseba
   const on = ["first", "second", "third"].filter((_, i) => spot.bases[i]);
   const { next } = spot;
   const half = next && `${next.half === "top" ? "Top" : "Bot"} ${next.inning}`;
-  const due = (next?.due ?? []).map((id) => people[id]?.name).filter(Boolean).map((name) => surname(name));
+  const due = (next?.due.slice(0, 3) ?? []).map((id) => people[id]?.name).filter(Boolean).map((name) => surname(name));
   return (
     <section
       data-sport-strip="baseball"
