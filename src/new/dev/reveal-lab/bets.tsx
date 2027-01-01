@@ -7,7 +7,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { Btn } from "../../ui/parts";
 import { FitName } from "../../ui/fit-line";
 import { Face } from "../../show/parts";
-import { Disc } from "../../sports/midgame/table";
+import { Disc } from "../../ui/chip-tray";
 import { slideChip, type ChipKind } from "../../ui/chip";
 import { addedUp, all, back, profit, put, staked, type Bets, type Question } from "./bet-model";
 
@@ -115,7 +115,7 @@ export function useTable(start: Bets, bank: number, first: string | null = null)
     last.current = now;
     return now - was < 120;
   };
-  const fly = (q: Question, answer: string, from: DOMRect | null) => requestAnimationFrame(() => slideChip(document.querySelector(`[data-bets="${q.id}"] [data-answer="${answer}"] [data-chip-at=top] svg`), from));
+  const fly = (q: Question, answer: string, from: DOMRect | null) => requestAnimationFrame(() => slideChip(document.querySelector(`[data-bets="${q.id}"] [data-answer="${answer}"] [data-chip-at=top] .chip-land > span`), from));
   return {
     bets, on, setOn,
     left: bank - staked(bets),

@@ -50,7 +50,7 @@ export function factsOf(event: string, summary: unknown): Facts | null {
   const plays = football.timeline(s).filter((p) => !p.final);
   if (sides.length !== 2 || !box || !plays.length) return null;
   const book = s.pickcenter?.[0];
-  const people = Object.fromEntries(Object.values(box.people).map((p) => [p.id, { id: p.id, name: p.name, team: p.team, position: p.position }]));
+  const people = Object.fromEntries(Object.values(box.people).map((p) => [p.id, { id: p.id, name: p.name, team: p.team, position: p.position, ...(p.number && { number: p.number }) }]));
   return { event, starts: Date.parse(s.header?.competitions?.[0]?.date ?? "") || null, sides, plays, people, injuries: [], total: book?.overUnder ?? null, homeBy: book?.spread != null ? -book.spread : null };
 }
 

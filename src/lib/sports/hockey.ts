@@ -1,5 +1,5 @@
 import { rateCol, total, type SportLeaders } from "./leaders";
-import { TeamSport, addStats, cleanDeltas, count, headerTeams, kindStats, type PlayKind, idOf, inOrder, isFinal, num, position as pos, per, rosterOf, shotAt, str, val as n, type Box, type BoxPerson, type EspnSummary, type LockCadence, type Periods, type Play, type Position, type PositionGroup, type SheetShape, type Spot, type StatDef, type Stats } from "./sport";
+import { TeamSport, addStats, cleanDeltas, count, headerTeams, kindStats, type PlayKind, idOf, inOrder, isFinal, num, numberIn, position as pos, per, rosterOf, shotAt, str, val as n, type Box, type BoxPerson, type EspnSummary, type LockCadence, type Periods, type Play, type Position, type PositionGroup, type SheetShape, type Spot, type StatDef, type Stats } from "./sport";
 
 // Hockey (the NHL): its vocabulary and ESPN's readers.
 //
@@ -192,7 +192,7 @@ export class Hockey extends TeamSport {
         for (const row of table.athletes ?? []) {
           const id = idOf(row.athlete?.id);
           if (!id) continue;
-          const person = (people[id] ??= { id, name: str(row.athlete?.displayName) ?? "", ...(str(row.athlete?.lastName) ? { last: str(row.athlete?.lastName)! } : {}), team, position: this.positionKey(row.athlete?.position?.abbreviation ?? row.position?.abbreviation) ?? (name === "goalies" ? "G" : null), stats: {} });
+          const person = (people[id] ??= { id, name: str(row.athlete?.displayName) ?? "", ...(str(row.athlete?.lastName) ? { last: str(row.athlete?.lastName)! } : {}), ...numberIn(row), team, position: this.positionKey(row.athlete?.position?.abbreviation ?? row.position?.abbreviation) ?? (name === "goalies" ? "G" : null), stats: {} });
           const v = row.stats ?? [];
           if (!v.length) continue;
           // Only the columns this table has, zeros kept (the final's correction needs both).

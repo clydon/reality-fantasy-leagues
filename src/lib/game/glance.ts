@@ -148,7 +148,7 @@ export function askLine(page: Pick<GamePage, "main" | "rank" | "get" | "facts" |
   const f = page.facts;
   if (page.get === "card") return "A bingo card an episode";
   if (page.get !== "none") return kindOf(page);
-  if (f.bank != null) return f.bankBonus ? `Bet from your bank · ${num(f.bankBonus)} bonus bets an episode` : "Bet from your bank";
+  if (f.bank != null) return f.bankBonus ? `Bet from your bank · ${num(f.bankBonus)} free chips an episode` : "Bet from your bank";
   const qs = page.questions ?? [];
   if (!qs.length) return kindOf(page);
   if (qs.some((q) => q.control === "ballot")) return f.films ? "A point for every award yours win" : "Pick who wins each award";
@@ -698,7 +698,7 @@ function nowOf(g: GameView, design: GlanceDesign, you: GPerson | null, watcher: 
       now.state = answered ? "set" : "due";
       now.title = answered ? "Bets placed" : "Place your bets";
       // With bonus bets (the user, 2026-12-11): the move is theirs to place, and the ones still unplaced are said beside "placed".
-      now.sub = S.bank.bonus ? (answered ? ((S.bank.left ?? S.bank.bonus - S.bank.staked) > 0 ? `${S.bank.left ?? S.bank.bonus - S.bank.staked} bonus bets left` : "All bonus bets placed") : `${S.bank.bonus} bonus bets`) : answered ? `${S.bank.staked} on these` : `Bank ${S.bank.balance}`;
+      now.sub = S.bank.bonus ? (answered ? ((S.bank.left ?? S.bank.bonus - S.bank.staked) > 0 ? `${S.bank.left ?? S.bank.bonus - S.bank.staked} free chips left` : "All your free chips are down") : `${S.bank.bonus} free chips`) : answered ? `${S.bank.staked} on these` : `Bank ${S.bank.balance}`;
       return now;
     }
     if (answered < of) {

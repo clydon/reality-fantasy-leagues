@@ -6,10 +6,9 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { BarChart3 } from "lucide-react";
 import type { Side } from "../../new/sports/live-strip";
-import { headshotOf } from "../../new/sports/midgame/parts";
+import { headshotOf, Shot } from "../../new/sports/midgame/parts";
 import { Team } from "../team";
 import { teamField } from "../../new/sports/team-field";
-import { Face } from "../../new/show/parts";
 import { surname } from "../../lib/sports/matchup-game";
 import type { Stats } from "../../lib/sports/sport";
 import type { Alone, Asked } from "../alone";
@@ -137,7 +136,7 @@ export function PlayerSheet({ id, n, g, onClose }: { id: string | null; n: Numbe
       <div data-player={id}>
         <div className="flex items-stretch overflow-hidden rounded-[4px]" style={{ background: teamField(side.color, "rest") }}>
           <span className="block size-[104px] flex-none overflow-hidden" style={{ background: teamField(side.color, "lit") }}>
-            <Face src={headshotOf(LEAGUE, id)} name={p.name} alt="" className="block size-full" />
+            <Shot src={headshotOf(LEAGUE, id)} who={id} name={p.name} alt="" className="block size-full" />
           </span>
           <span className="flex min-w-0 flex-1 flex-col justify-center gap-1.5 px-3.5 py-2">
             <span className="flex items-baseline gap-1.5">

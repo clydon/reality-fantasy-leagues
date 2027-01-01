@@ -133,7 +133,7 @@ export function YourAnswers({ show, wg, gl, onNight }: { show: ShowData; wg: Gam
             {/* Bonus bets cover part of a losing stake: their own line, so the rows add up to the bank (the check: 120 unaccounted). */}
             {covered > 0 && (
               <p data-answer-covered className="flex items-baseline justify-between gap-2.5 border-t border-border pt-3 pb-1">
-                <span className="type-row">Bonus bets covered</span>
+                <span className="type-row">Your free chips covered</span>
                 <span className="type-num text-num-row">{signed(covered)}</span>
               </p>
             )}

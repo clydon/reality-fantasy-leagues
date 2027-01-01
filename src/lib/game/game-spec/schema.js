@@ -710,7 +710,7 @@ const BONUS_LINE = '$bonus';
  *  for the pool's (its share isn't known before the stakes are in) and for a question with no stake. */
 const oddsTimes = (q) => (!isObj(q) || q.wager === undefined || q.odds === 'pool' || q.odds === 'likely' ? null : isNum(q.odds) ? q.odds : 2);
 /**
- * A split bet (the user, 2026-12-12: "Can't decide? Pick two."): a stake on a person or group shared evenly between up to `most`
+ * A split bet (the user, 2026-12-12: "Can't decide? Pick two."): a stake on a person or group shared between up to `most` (a pile on each, or evenly where a bet was made without)
  * picks (2 to MAX_SPLIT), each share paying `odds` (what a right share returns, times: less than the single bet's, so one pick is
  * always worth more; the betting pool's 2.5, "wins 1½× each" beside a single's 3, "wins 2×"). Each share at least SPLIT_LEAST (a
  * win under 10 is never offered: the user's floor), in SPLIT_STEP's (10: at 1½× each a share wins a whole number). The question's `split`: { most, odds }.
@@ -1218,19 +1218,19 @@ function bankProblems(b, s) {
   if (!isObj(b)) return [['', `A bank is { start: 1 to ${top}, out?: true, bonus?: 1 to ${MAX_BONUS.toLocaleString('en-US')}, most?: 1 to ${top}, one?: fewer than the bonus }`]];
   const out = [];
   const bonus = b.bonus !== undefined;
-  if (bonus && !(isInt(b.bonus, 1) && b.bonus <= MAX_BONUS)) out.push(['.bonus', `Bonus bets each episode are a whole number, 1 to ${MAX_BONUS.toLocaleString('en-US')} (leave it out for none)`]);
+  if (bonus && !(isInt(b.bonus, 1) && b.bonus <= MAX_BONUS)) out.push(['.bonus', `Free chips each episode are a whole number, 1 to ${MAX_BONUS.toLocaleString('en-US')} (leave it out for none)`]);
   if (b.most !== undefined && !(isInt(b.most, 1) && b.most <= MAX_BANK)) out.push(['.most', `The most from a bank each episode is a whole number, 1 to ${top} (leave it out for no limit)`]);
   if (b.one !== undefined) {
-    if (!bonus) out.push(['.one', 'The most bonus bets on one bet needs bonus bets each episode']);
-    else if (!(isInt(b.one, 1) && isInt(b.bonus, 1) && b.one < b.bonus)) out.push(['.one', `The most bonus bets on one bet is a whole number, 1 to ${isInt(b.bonus, 2) ? b.bonus - 1 : 1} (leave it out for any of them)`]);
+    if (!bonus) out.push(['.one', 'The most free chips on one bet needs free chips each episode']);
+    else if (!(isInt(b.one, 1) && isInt(b.bonus, 1) && b.one < b.bonus)) out.push(['.one', `The most free chips on one bet is a whole number, 1 to ${isInt(b.bonus, 2) ? b.bonus - 1 : 1} (leave it out for any of them)`]);
   }
   // A bank of nothing is only a game with bonus bets to play (the pure use-or-lose game).
   if (!(isInt(b.start, bonus ? 0 : 1) && b.start <= MAX_BANK)) out.push(['.start', `A bank starts with ${bonus ? 0 : 1} to ${top}`]);
   if (b.out !== undefined && typeof b.out !== 'boolean') out.push(['.out', 'A bank at zero is out (true), or plays on (false)']);
-  else if (bonus && b.out === true) out.push(['.out', "With bonus bets nobody's bank is ever out of play"]);
+  else if (bonus && b.out === true) out.push(['.out', "With free chips each episode nobody's bank is ever out of play"]);
   if (!(Array.isArray(s.ask) && s.ask.some((q) => isObj(q) && q.wager !== undefined))) out.push(['', 'A bank is for stakes: stake on at least one question (a wager)']);
   // Bonus bets are an episode's: a stake asked once has none (the wallet's: outside any period).
-  else if (bonus && !s.ask.some((q) => isObj(q) && q.wager !== undefined && q.asked !== undefined && q.asked !== 'once')) out.push(['.bonus', 'Bonus bets are for each episode: stake on a question asked each episode']);
+  else if (bonus && !s.ask.some((q) => isObj(q) && q.wager !== undefined && q.asked !== undefined && q.asked !== 'once')) out.push(['.bonus', 'Free chips are for each episode: stake on a question asked each episode']);
   const rank = isObj(s.rank) ? s.rank : {};
   if (rank.by === 'matchups' || rank.by === 'weeks') out.push(['', "Head to head and weeks won read what each episode adds, and a bank's start is there before any: rank by the total"]);
   if (rank.by === 'coop') out.push(['', "Co-op plays for lives together: a bank has nothing to rank there"]);

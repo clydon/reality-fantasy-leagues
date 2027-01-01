@@ -77,8 +77,8 @@ test("the move's words: a week's picks counted by game, never one question", () 
   // Lane 5 (C37): a ranking, season calls, and a bank's bonus bets in the small line, never the title.
   assert.equal(sheetMoveText({ ...base, of: 1, ask: "Rank who goes, surest first", rank: true }), "Rank who goes home");
   assert.equal(sheetMoveText({ ...base, of: 3, once: true }), "Make your 3 season calls");
-  assert.equal(sheetMoveText({ ...base, of: 1, bank: { balance: 500, staked: 0, bonus: 100 } }), "Place your bets (100 bonus bets)");
-  assert.equal(sheetMoveText({ ...base, of: 1, answered: 1, bank: { balance: 500, staked: 60, bonus: 100, left: 40 } }), "Bets placed (40 bonus bets left)");
+  assert.equal(sheetMoveText({ ...base, of: 1, bank: { balance: 500, staked: 0, bonus: 100 } }), "Place your bets (100 free chips)");
+  assert.equal(sheetMoveText({ ...base, of: 1, answered: 1, bank: { balance: 500, staked: 60, bonus: 100, left: 40 } }), "Bets placed (40 free chips left)");
 });
 
 test("a week's picks as they came out (lane 6 part 54: the reveal said \"Answered\"): right of picked, a called-off game in neither", () => {
