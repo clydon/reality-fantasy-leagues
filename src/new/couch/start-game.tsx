@@ -25,6 +25,7 @@ import { MatchupRows } from "../sports/matchup-row";
 import { HeldHead, HeldShow, SportGlanceChip, SportGlanceLine, SportMatchupLine, SportRowMarks, useHeldRows } from "../sports/glance-words";
 import { Faces } from "../ui/bars";
 import { joinable } from "./join-game";
+import { tileArt } from "@/lib/game/adding";
 import { someNamed } from "@/lib/game/people-named";
 import { isNamedDay } from "@/lib/sports/big-days";
 import { leagueName } from "@/lib/sports/matchup";
@@ -488,7 +489,7 @@ function JoinIn({ couchId, onListed, onReady }: { couchId: string; onListed: (ev
           <div key={x.seasonId} data-play-show={x.seasonId}>
             {/* The show leads by its own art, at a matchup's mass (PFD R2: shows first to the eye too). */}
             <div className="relative h-[100px] overflow-hidden rounded-[2px]">
-              <ShowArt seasonId={`play-${x.seasonId}`} artUrl={x.artUrl} name={x.name} bare className="absolute inset-0 size-full" />
+              <ShowArt seasonId={`play-${x.seasonId}`} artUrl={tileArt({ wide: x.wideUrl, poster: x.artUrl })} name={x.name} bare className="absolute inset-0 size-full" />
               <span aria-hidden className="absolute inset-0 bg-[linear-gradient(90deg,rgba(6,8,12,.82),rgba(6,8,12,.2)_75%)]" />
               <b className="type-caption absolute bottom-2.5 left-3.5 right-3.5 truncate text-[24px] leading-none text-white">{x.name.replace(/\s*\([^)]*\)\s*$/, "")}</b>
             </div>
@@ -559,7 +560,7 @@ const lockOf = (iso: string) => new Date(iso).toLocaleString("en-US", { weekday:
  * into "Archive · 2 games". Then sports, a longer game a row each and the one-game games a row per matchup (organize by the game: never
  * a row a question), three and then More in place. Every row opens the game; nothing here is yellow.
  */
-function YourGames({ couchId, games, seasons, now }: { couchId: string; games: JoinGame[]; seasons: { seasonId: string; name: string; artUrl: string | null }[]; now: number }) {
+function YourGames({ couchId, games, seasons, now }: { couchId: string; games: JoinGame[]; seasons: { seasonId: string; name: string; artUrl: string | null; wideUrl: string | null }[]; now: number }) {
   const nav = useNav();
   const homeRead = useHome().data;
   const moves = homeRead?.moves ?? [];
@@ -573,12 +574,12 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
   // Your moves in games this couch doesn't hold (another couch's, a solo one): a row each under its show, so the dots here are
   // exactly Home's (PFD R5, R18).
   const listed = new Set(mine.map((g) => g.leagueId));
-  const away = new Map<string, { seasonId: string; name: string; artUrl: string | null; moves: Move[] }>();
+  const away = new Map<string, { seasonId: string; name: string; artUrl: string | null; wideUrl: string | null; moves: Move[] }>();
   for (const m of moves) {
     if (listed.has(m.leagueId)) continue;
     const s = homeRead?.shows.find((x) => x.show.kind !== "sport" && x.games.some((g) => g.leagueId === m.leagueId));
     if (!s) continue;
-    const b = away.get(s.seasonId) ?? { seasonId: s.seasonId, name: `${s.show.name}${seasonTail(s)}`, artUrl: s.show.artUrl, moves: [] };
+    const b = away.get(s.seasonId) ?? { seasonId: s.seasonId, name: `${s.show.name}${seasonTail(s)}`, artUrl: s.show.artUrl, wideUrl: s.show.backdropUrl ?? null, moves: [] };
     if (!b.moves.some((x) => x.leagueId === m.leagueId)) b.moves.push(m);
     away.set(s.seasonId, b);
   }
@@ -588,14 +589,14 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
   const finished = [...new Set(mine.filter((g) => !g.sport && g.seasonId && !listedSeasons.has(g.seasonId)).map((g) => g.seasonId!))].map((id) => {
     const s = homeRead?.shows.find((x) => x.seasonId === id);
     const h = (hub?.games ?? []).find((x) => x.seasonId === id);
-    return { seasonId: id, name: s ? `${s.show.name}${seasonTail(s)}` : (h?.label ?? "Your show"), artUrl: s ? s.show.backdropUrl || s.show.artUrl : (h?.artUrl ?? null) };
+    return { seasonId: id, name: s ? `${s.show.name}${seasonTail(s)}` : (h?.label ?? "Your show"), artUrl: s ? s.show.artUrl : (h?.artUrl ?? null), wideUrl: s?.show.backdropUrl ?? null };
   });
   const shows = [
     ...[...seasons, ...finished].map((x) => {
       const here = mine.filter((g) => !g.sport && g.seasonId === x.seasonId);
       return { ...x, games: here.filter((g) => !g.archived), archived: here.filter((g) => g.archived), away: away.get(x.seasonId)?.moves ?? [] };
     }),
-    ...[...away.values()].filter((b) => !seasons.some((x) => x.seasonId === b.seasonId)).map((b) => ({ seasonId: b.seasonId, name: b.name, artUrl: b.artUrl, games: [] as JoinGame[], archived: [] as JoinGame[], away: b.moves })),
+    ...[...away.values()].filter((b) => !seasons.some((x) => x.seasonId === b.seasonId)).map((b) => ({ seasonId: b.seasonId, name: b.name, artUrl: b.artUrl, wideUrl: b.wideUrl, games: [] as JoinGame[], archived: [] as JoinGame[], away: b.moves })),
   ].filter((x) => x.games.length || x.archived.length || x.away.length);
   // A matchup stays a day and a half past its start (the strip's 36 hours), a longer game while it has a lock ahead or just past; one
   // that's over stays with its result until it's archived.
@@ -724,7 +725,7 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
           return (
           <div key={x.seasonId} data-your-show={x.seasonId}>
             <div className="relative h-[64px] overflow-hidden rounded-[2px]">
-              <ShowArt seasonId={`yours-${x.seasonId}`} artUrl={x.artUrl} name={x.name} bare className="absolute inset-0 size-full" />
+              <ShowArt seasonId={`yours-${x.seasonId}`} artUrl={tileArt({ wide: x.wideUrl, poster: x.artUrl })} name={x.name} bare className="absolute inset-0 size-full" />
               <span aria-hidden className="absolute inset-0 bg-[linear-gradient(90deg,rgba(6,8,12,.82),rgba(6,8,12,.2)_75%)]" />
               {/* The show's shared fact under its name, in the band's own ink (the shape: a fact, not a tag; no colour). */}
               <span className="absolute bottom-2 left-3.5 right-3.5 flex flex-col gap-1">

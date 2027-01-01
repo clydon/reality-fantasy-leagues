@@ -199,6 +199,8 @@ export interface CouchSeason {
   /** What its network calls it, where that isn't its number (season-name.js). */
   seasonCalled: string | null;
   artUrl: string | null;
+  /** Its wide picture, for a band over its games. */
+  wideUrl: string | null;
   /** The next episode to air, and the last that has. */
   next: number | null;
   aired: number;
@@ -562,6 +564,7 @@ async function bySeason(list: JoinGame[]): Promise<CouchSeason[]> {
       name: h.show.name,
       seasonNumber: h.seasonNumber, seasonCalled: h.seasonCalled,
       artUrl: h.show.artUrl,
+      wideUrl: h.show.backdropUrl,
       next: next?.number ?? null,
       aired: latestAired(sched),
       games: list.filter((g) => g.seasonId === id),

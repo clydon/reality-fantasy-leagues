@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Crown, Shield, Tv, UserPlus, Users, type LucideIcon } from "lucide-react";
+import { tileArt } from "@/lib/game/adding";
 import { calledOf } from "@/lib/game/cast-name.js";
 import { COUCH_POINTS, leadWorthNaming, type PointKind } from "@/lib/game/couch-standings";
 import {
@@ -653,7 +654,7 @@ function ShowRecap({ s, shows, couch, onPick }: { s: HomeShow; shows: HomeShow[]
         </div>
       )}
       <section className="relative isolate mx-3 mt-3 flex h-[210px] flex-col justify-end overflow-hidden rounded-[4px] p-3.5">
-        <ShowArt seasonId={s.seasonId} artUrl={s.show.artUrl} name={s.show.name} className="absolute inset-0 -z-[2] size-full" />
+        <ShowArt seasonId={s.seasonId} artUrl={tileArt({ wide: s.show.backdropUrl, poster: s.show.artUrl })} name={s.show.name} className="absolute inset-0 -z-[2] size-full" />
         <span aria-hidden className="absolute inset-0 -z-[1] bg-[linear-gradient(180deg,rgba(16,14,21,.15),rgba(16,14,21,.92)_78%)]" />
         {w !== null && (
           <span data-po-safe className="absolute left-3 top-3 flex items-center gap-1.5 rounded-[3px] bg-[rgba(16,14,21,.8)] px-[9px] py-[5px] text-xs font-semibold">
