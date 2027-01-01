@@ -722,6 +722,8 @@ declare const StateLogic: {
     /** The game's pace (docs/PLAN-own-pace-games.md, "Pace is the game's setting"): at your own pace, live (a move stays open late: the
      *  default), or strict (everything locks at airtime). */
     pace(state: LeagueState): "own" | "live" | "strict";
+    /** Who wins each award of an award show: played live it's always strict, whatever the setting says. */
+    isBallot(state: LeagueState): boolean;
     /** A game at your own pace keeps waiting: seats that new results have left behind are catching up again (after every write);
      *  a game made before it aired (paceTogether) has its seats made late joiners here, at its first results. */
     settlePace(state: LeagueState): boolean;

@@ -3,6 +3,7 @@ import { apiRoute } from "@/lib/server/api-route";
 import { requireAuth } from "@/lib/server/auth-helpers";
 import { ballotBeside, ballotPage, clock, nomineeMore, openAward, pickAward, sayAward, sayDeserved } from "@/lib/server/ballot";
 import { HttpError } from "@/lib/server/db";
+import { tapOn } from "@/lib/server/late-pick";
 
 // An award show's ballot (ballot.ts; docs/PLAN-award-shows.md, section 6). `league` is the game.
 //   GET   ?league=&at=            the whole page. `at`: the moment of the broadcast you're watching, in ms; none is now
@@ -29,7 +30,7 @@ export const POST = apiRoute(async (req, { params }: Params) => {
   const { seasonId } = await params;
   const user = await requireAuth(req);
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
-  if (body.do === "pick") return NextResponse.json(await pickAward(user, seasonId, body));
+  if (body.do === "pick") return NextResponse.json(await pickAward(user, seasonId, tapOn(req, body)));
   if (body.do === "won") return NextResponse.json(await sayAward(user, seasonId, body));
   if (body.do === "open") return NextResponse.json(await openAward(user, seasonId, body));
   if (body.do === "deserved") return NextResponse.json(await sayDeserved(user, seasonId, body));

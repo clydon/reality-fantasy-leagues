@@ -11,8 +11,9 @@ import { answerOnly, gameHere } from "./answers";
 import type { SessionUser } from "./auth-helpers";
 import { awardWords } from "./award-asks";
 import { ballotAsk, openAwards, ready, sayWon, toldTo, wonOf, type Won } from "./award-night";
-import { askableAwards, nightOf, seasonOf, type Award } from "./awards";
+import { askableAwards, seasonOf, type Award } from "./awards";
 import { HttpError, pool, withLeagueLock } from "./db";
+import type { Tap } from "./late-pick";
 import { MAX_NAME } from "./person-name";
 import type { GameHere } from "./season-games";
 import { nameWontDo } from "./typed";
@@ -55,10 +56,15 @@ export interface BallotNominee {
   /** What most people would know them from (a person), or one plain line (a film). */
   line: string | null;
   picture: string | null;
-  /** The film's own, behind a face that's small or isn't there. */
+  /** The film's own, behind a face that's small or isn't there; `stills`, more of the same, for a film that's on a ballot more than once. */
   poster: string | null;
   still: string | null;
+  stills: string[];
   lettering: string | null;
+  /** Who a person plays in it. What to know them from, up to three, never what they're up for tonight. Who's in a film, four faces. */
+  as: string | null;
+  known: { name: string; picture: string | null }[];
+  cast: { name: string; picture: string | null }[];
   play: { is: "scene" | "trailer" | "listen"; youtube?: string; url?: string; title?: string; by?: string; courtesy?: string; link?: string } | null;
   /** The same for every award they're up for, so "also up for" is one look: a person's, and their film's. */
   self: string;
@@ -216,15 +222,21 @@ interface Fact {
   trailer?: { youtube: string; title?: string } | null;
   line?: string | null;
   about?: string | null;
-  known?: { id: string; name: string }[];
+  known?: { id: string; name: string; picture?: string | null }[];
+  cast?: { id: number; name: string; part?: string | null; picture?: string | null }[];
+  tmdb?: number;
   play?: string | null;
   link?: string | null;
   courtesy?: string;
+  more?: { still?: string[] };
 }
+/** On a card: who's in it, and how many more of its pictures go along. */
+const CAST = 4;
+const MORE_STILLS = 3;
 type Scene = { youtube: string; title: string; by: string };
 /** Each nominee's own card and their film's, without what only "More" shows. */
 async function factsIn(seasonId: string): Promise<Map<string, { scene: Scene | null; fact: string | null; work: string | null; data: Fact | null; film: Fact | null }>> {
-  const LESS = "- 'cast' - 'watch' - 'scenes' - 'imdb' - 'more'";
+  const LESS = "- 'watch' - 'scenes' - 'imdb'";
   const { rows } = await pool.query<{ award_key: string; key: string; scene: Scene | null; fact: string | null; work_fact: string | null; data: Fact | null; film: Fact | null }>(
     `SELECT n.award_key, n.key, n.scene, n.fact, n.work_fact, f.data ${LESS} AS data, CASE WHEN n.work_fact IS DISTINCT FROM n.fact THEN w.data ${LESS} END AS film
        FROM award_nominees n LEFT JOIN award_facts f ON f.key = n.fact LEFT JOIN award_facts w ON w.key = n.work_fact WHERE n.season_id = $1 AND n.state = 'in'`,
@@ -250,7 +262,8 @@ async function nomineesOf(seasonId: string, awards: Award[], ballot: Map<string,
           const person = a.kind === "person";
           const own = f?.data ?? null;
           const film = person || a.kind === "song" ? (f?.film ?? null) : own;
-          const line = person ? (words.people.get(plain(n.name)) ?? knownTonight(own, f?.fact ? (upFor.get(f.fact) ?? []) : [])[0]?.name ?? null) : (words.works.get(plain(n.name)) || oneLine(own?.about, n.name));
+          const known = person && own ? knownTonight(own, f?.fact ? (upFor.get(f.fact) ?? []) : []) : [];
+          const line = person ? (words.people.get(plain(n.name)) ?? known[0]?.name ?? null) : (words.works.get(plain(n.name)) || oneLine(own?.about, n.name));
           const play: BallotNominee["play"] = f?.scene
             ? { is: "scene", ...f.scene }
             : own?.play
@@ -258,7 +271,10 @@ async function nomineesOf(seasonId: string, awards: Award[], ballot: Map<string,
               : film?.trailer
                 ? { is: "trailer", youtube: film.trailer.youtube, title: film.trailer.title }
                 : null;
+          const cast = person ? [] : (film?.cast ?? []);
           return {
+            stills: (film?.more?.still ?? []).slice(0, MORE_STILLS), as: (person && own?.tmdb && film?.cast?.find((c) => c.id === own.tmdb)?.part) || null,
+            known: known.map((k) => ({ name: k.name, picture: k.picture ?? null })), cast: [...cast.filter((c) => c.picture), ...cast.filter((c) => !c.picture)].slice(0, CAST).map((c) => ({ name: c.name, picture: c.picture ?? null })),
             key: n.key, name: n.name, for: n.for ?? "", who: n.who ?? "", sings: (a.kind === "song" && words.songs.get(plain(n.name))) || null, worth: q.worth?.[n.key] ?? 1, favorite: q.favorite === n.key, line, picture: own?.picture ?? null, poster: film?.picture ?? null, still: film?.still ?? null,
             lettering: film?.lettering ?? null, play, self: f?.fact ?? plain(n.name), work: f?.work ?? (person && n.for ? plain(n.for) : null),
           };
@@ -365,7 +381,7 @@ export async function ballotPage(user: SessionUser, seasonId: string, league: un
   });
   const byWeight = list.map((a) => ({ key: a.key, won: t.won.get(a.key)?.winners ?? null, deserved: awards.find((x) => x.key === a.key)!.deserved }));
   return {
-    leagueId: r.leagueId, night: { name: nightOf(s), startsAt: r.startsAt?.toISOString() ?? null, begun: r.begun }, open: r.ownPace ? awards.some((a) => !shut(r, t.told, a.key)) : !r.begun, ownPace: r.ownPace, you: r.me, guest: r.guest, longShots: r.way.longShots, leaves: r.way.left, awards,
+    leagueId: r.leagueId, night: { name: s.show_name, startsAt: r.startsAt?.toISOString() ?? null, begun: r.begun }, open: r.ownPace ? awards.some((a) => !shut(r, t.told, a.key)) : !r.begun, ownPace: r.ownPace, you: r.me, guest: r.guest, longShots: r.way.longShots, leaves: r.way.left, awards,
     ...peopleOf(r, picks, t, list), couchAwards: couchAwards(byWeight, seats(r).filter((p) => r.h.userOf(p.id)).length === 1),
   };
 }
@@ -436,7 +452,7 @@ export async function nomineeMore(user: SessionUser, seasonId: string, league: u
  * guesses: what every award they've left would be filled in with, as it stands.
  * `tapped`: when it was, for one that had no signal and arrives after the start (answers.ts judges it, as any late pick).
  */
-export async function pickAward(user: SessionUser, seasonId: string, body: { league?: unknown; award?: unknown; pick?: unknown; seat?: unknown; tapped?: unknown }): Promise<Pick<BallotAward, "key" | "pick" | "picked" | "on"> & { guesses: Record<string, string> }> {
+export async function pickAward(user: SessionUser, seasonId: string, body: { league?: unknown; award?: unknown; pick?: unknown; seat?: unknown } & Tap): Promise<Pick<BallotAward, "key" | "pick" | "picked" | "on"> & { guesses: Record<string, string> }> {
   const r = await readBallot(user, seasonId, body.league);
   const list = await askableAwards(seasonId);
   const a = list.find((x) => x.key === body.award);
@@ -452,7 +468,7 @@ export async function pickAward(user: SessionUser, seasonId: string, body: { lea
     const had = { ...(picksOf(await storedAnswers(r.leagueId)).get(seat.id) ?? {}) };
     if (pick === null) delete had[a.key];
     else had[a.key] = pick;
-    await answerOnly(user, seasonId, r.leagueId, { answers: { [QUESTION]: Object.keys(had).length ? had : null }, tapped: body.tapped });
+    await answerOnly(user, seasonId, r.leagueId, { answers: { [QUESTION]: Object.keys(had).length ? had : null }, tapped: body.tapped, wall: body.wall, moved: body.moved, phone: body.phone } as { tapped?: unknown } & Tap);
   } else {
     // (The start again, in the same breath as it's written.)
     const inTime = "($1::boolean OR NOT EXISTS (SELECT 1 FROM season_episodes e WHERE e.season_id = $2 AND e.air_at <= now()))";

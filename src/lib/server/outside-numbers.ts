@@ -60,6 +60,12 @@ export async function chancesSaid(seasonId: string): Promise<boolean | undefined
   return rows[0]?.said;
 }
 
+/** Whether an award show's nominees are in (ctx.nominees): its ballot has nothing to pick from till they are. */
+export async function nomineesIn(seasonId: string): Promise<boolean> {
+  const { rows } = await pool.query("SELECT EXISTS (SELECT 1 FROM award_nominees n JOIN season_awards a ON a.season_id = n.season_id AND a.key = n.award_key WHERE n.season_id = $1 AND n.state = 'in' AND a.state = 'in') AS said", [seasonId]);
+  return rows[0]?.said === true;
+}
+
 /** Whether a season is linked to its TVmaze listing (our check's ctx.tvmaze: an outside number needs it). */
 export async function tvmazeLinked(seasonId: string): Promise<boolean> {
   const { rows } = await pool.query("SELECT listing_id FROM show_seasons WHERE id = $1", [seasonId]);

@@ -713,7 +713,10 @@ const triviaBefore = (r: Read, q: Question, ep: number) =>
 /** Whether a question is closed for an episode (the full state's lock: StateLogic.AnswerLogic.closed), for you: a game with a late
  *  lock (step A7) keeps it open while you haven't seen it. */
 function isClosed(r: Read, q: Question, episode: number): boolean {
-  const { airAt } = closing(r, q, episode);
+  const { at, airAt } = closing(r, q, episode);
+  // A ballot shuts as the show starts, by the schedule as it is now: an award show's start gets moved, and the game may still have the one it was made with.
+  const starts = q.awards === true && at !== null && !StateLogic.GhostLogic.ownPace(r.h.state) ? startsAt(r, at) : null;
+  if (starts && Date.parse(starts) <= r.now.getTime()) return true;
   // L3 part 2f part 2: a question about each game, at its episode's last game's start.
   const lastStart = q.each === "game" ? lastStartOf(r.facts, episode) : null;
   return StateLogic.AnswerLogic.closed(r.h.state, q, episode, { now: r.now.getTime(), finale: r.finale?.number ?? null, airAt, mark: r.h.mark, lastStart, player: r.h.playerId || null });
@@ -1674,7 +1677,7 @@ export function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> =
     called: open.length === 1 && typeof open[0].mine === "string" ? (g.cast.find((c) => c.id === open[0].mine)?.name ?? null) : null,
     ...(open.length === 1 && open[0].answer === "confidence" ? { rank: true } : {}),
     ...(open.length === 1 && open[0].answer === "trivia" ? { trivia: true, round: open[0].trivia?.length ?? 0 } : {}),
-    ...(open.length === 1 && open[0].see ? { see: { of: open[0].see.length, said: said(open[0]) } } : {}),
+    ...(open.length === 1 && open[0].see ? { see: { of: open[0].see.length, said: said(open[0]), ...(open[0].ballot ? { ballot: true as const } : {}) } } : {}),
     ...(open.length === 1 && open[0].pairs?.length ? { pairs: { of: open[0].pairs.length, picked: countPairs(open[0].pairs, open[0].mine).picked } } : {}),
     ...(open.length && open.every((q) => q.asked === "once") && !finale ? { once: true } : {}),
     ...(starts.length ? { games: { first: new Date(Math.min(...starts)).toISOString(), last: new Date(Math.max(...starts)).toISOString(), next: toCome.length ? new Date(Math.min(...toCome)).toISOString() : null, due: unpicked.length ? new Date(Math.min(...unpicked)).toISOString() : null } } : {}),
@@ -1997,6 +2000,7 @@ export function sheetMoveText(m: SheetMove): string {
   // One call says itself and what it's worth ("Who wins? · +3": round e3o; Outlast's only move after the draft read "Fill in your sheet").
   if (m.rank && !m.answered) return "Rank who goes home";
   if (m.trivia && !m.answered) return "Play the trivia";
+  if (m.see?.ballot && !m.answered) return "Make your picks";
   if (m.see && !m.answered) return m.see.said ? `Answer ${m.see.of - m.see.said} more (${m.see.said} of ${m.see.of} answered)` : `Answer ${m.see.of} questions`;
   if (m.pairs && !m.answered) return m.pairs.picked ? `Finish your pairs (${m.pairs.of - m.pairs.picked} to go)` : `Say who outlasts whom (${m.pairs.of} ${m.pairs.of === 1 ? "pair" : "pairs"})`;
   if (m.once) return m.answered ? `Make ${m.of - m.answered} more (${m.answered} of ${m.of} made)` : `Make your ${m.of} season ${m.of === 1 ? "call" : "calls"}`;
